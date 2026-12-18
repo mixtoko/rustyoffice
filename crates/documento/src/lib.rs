@@ -1,5 +1,6 @@
 //! Modelo de un documento de Word con todas las propiedades ya resueltas. Medidas en puntos.
 mod estilos;
+pub mod idioma;
 mod lector;
 pub mod edicion;
 mod numeracion;
@@ -44,6 +45,8 @@ pub struct PropC {
     pub comentario: Option<Arc<str>>,
     /// Cambio registrado del que forma parte.
     pub cambio: Option<Arc<Revision>>,
+    /// Idioma para la ortografía: ver `idioma`.
+    pub idioma: u16,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TipoRev {
@@ -90,6 +93,7 @@ impl Default for PropC {
             enlace: None,
             comentario: None,
             cambio: None,
+            idioma: idioma::SIN_INDICAR,
         }
     }
 }

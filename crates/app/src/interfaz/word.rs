@@ -44,7 +44,7 @@ impl App {
             return Err(e.clone());
         }
         let antes = sello(&p.ruta);
-        let b = std::fs::read(&p.ruta);
+        let b = crate::formatos::leer(&p.ruta).map(|x| x.0);
         if antes.is_none() || antes != p.sello || antes != sello(&p.ruta) {
             self.recargar();
             return Err("El archivo ha cambiado: se vuelve a leer".into());
@@ -52,7 +52,7 @@ impl App {
         // Un documento raro no debe tumbar la aplicación.
         let fuentes = &mut self.fuentes;
         let r = b.map_err(|e| e.to_string()).and_then(|b| {
-            catch_unwind(AssertUnwindSafe(|| Editor::nuevo(b).map(|e| v.poner_editor(e, fuentes)))).unwrap_or_else(|_| Err("tiene algo que Oficina no sabe cambiar".into()))
+            catch_unwind(AssertUnwindSafe(|| Editor::nuevo(b).map(|e| v.poner_editor(e, fuentes)))).unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe cambiar".into()))
         });
         if let Err(e) = &r {
             v.no_editable = Some(format!("No se puede editar: {e}"));
@@ -215,6 +215,7 @@ impl App {
                     return false;
                 }
                 self.en_word(|v, f| v.escribir(f, &s));
+                self.autocorregir(&s);
             }
             _ => return false,
         }

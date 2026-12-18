@@ -2,6 +2,8 @@
 name="app"
 version.workspace=true
 edition.workspace=true
+license.workspace=true
+repository.workspace=true
 [dependencies]
 ooxml.workspace=true
 dibujo.workspace=true
@@ -11,6 +13,8 @@ maquetacion.workspace=true
 pdf.workspace=true
 presentacion.workspace=true
 odf.workspace=true
+binario.workspace=true
+ortografia.workspace=true
 winit={version="0.30",default-features=false,features=["wayland","wayland-dlopen","x11","rwh_06"]}
 softbuffer="0.4"
 smithay-clipboard="0.7"
@@ -19,6 +23,8 @@ image={version="0.25",default-features=false,features=["png"]}
 libc="0.2"
 wayland-client="0.31"
 wayland-backend={version="0.3",features=["client_system"]}
+# Ya la compila winit; aquí solo para xdg-activation.
+wayland-protocols={version="0.32",default-features=false,features=["client","staging"]}
 [[bin]]
-name="oficina"
+name="rustyoffice"
 path="src/main.rs"

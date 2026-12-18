@@ -1,6 +1,7 @@
 //! Vista de un documento de Word: hojas separadas con desplazamiento continuo.
 mod edicion;
 pub mod mas;
+pub mod ortografia;
 use crate::{Caja, Tema};
 use dibujo::{Lienzo, Orden, Pintor};
 use maquetacion::{Pagina, TextoPag, Tras};
@@ -46,6 +47,8 @@ pub struct VistaWord {
     /// Se editan los encabezados y pies, y no el cuerpo.
     en_zona: bool,
     cuenta: mas::Cuentas,
+    /// Palabras desconocidas de cada página.
+    pub erratas: ortografia::Erratas,
 }
 
 impl VistaWord {
@@ -173,6 +176,7 @@ impl VistaWord {
             l.meter_recorte(dx, dy, w * e, h * e);
             p.pintar(l, &g.ordenes, k * e, dx, dy);
             let mut velos: Vec<Orden> = g.comentarios.iter().map(|c| Orden::Velo { x: c.caja[0], y: c.caja[1], w: c.caja[2], h: c.caja[3], color: 0xFFC400, alfa: 0.25 }).collect();
+            ortografia::pintar(&mut self.erratas, i, g, self.sel.filter(|s| s.0 == s.1 && self.edita.is_some()).map(|s| s.1), k, &mut velos);
             let mut marca = |t: &TextoPag, a: usize, b: usize, color, alfa| {
                 let (xa, xb) = (edicion::x_de(t, a), edicion::x_de(t, b));
                 velos.push(Orden::Velo { x: t.x + xa, y: t.y, w: (xb - xa).max(0.), h: t.h, color, alfa });
