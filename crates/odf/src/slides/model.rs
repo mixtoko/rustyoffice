@@ -1,0 +1,459 @@
+//! What ODP and PPTX have in common: each format is read into this and written from this.
+//!
+//! Measurements in EMU (360000 per centimetre), angles in degrees clockwise and colours
+//! already resolved (no themes). `None` means "inherited" from its master or style.
+
+pub type Emu = i64;
+pub const CM: f64 = 360_000.;
+pub const PT: f64 = 12_700.;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Color {
+    pub rgb: u32,
+    /// From 0 (transparent) to 1.
+    pub alpha: f32,
+}
+impl Color {
+    pub fn from_rgb(rgb: u32) -> Color {
+        Color { rgb, alpha: 1. }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Fill {
+    Nothing,
+    Solid(Color),
+    Gradient(Gradient),
+    Image { middle: usize, tile: bool },
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Gradient {
+    /// Position from 0 to 1 and colour.
+    pub stops: Vec<(f32, Color)>,
+    /// Direction it advances, as in OOXML: 0 from left to right, 90 from top to bottom.
+    pub angle: f32,
+    pub radial: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum DashStyle {
+    Solid,
+    Point,
+    Dash,
+    DashDot,
+    LongDash,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ArrowHead {
+    Triangle,
+    Arrow,
+    Stealth,
+    Oval,
+    Diamond,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Line {
+    /// `None`: no line.
+    pub color: Option<Color>,
+    pub width: Emu,
+    pub dash: DashStyle,
+    pub begin: Option<ArrowHead>,
+    pub end: Option<ArrowHead>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Rect {
+    pub x: Emu,
+    pub y: Emu,
+    pub w: Emu,
+    pub h: Emu,
+    pub rot: f64,
+    pub fh: bool,
+    pub fv: bool,
+}
+impl Rect {
+    /// Point of the unrotated box, in fractions of its width and height.
+    fn point(&self, fx: f64, fy: f64) -> (f64, f64) {
+        (self.x as f64 + self.w as f64 * fx, self.y as f64 + self.h as f64 * fy)
+    }
+    /// Start and end of a line or connector: opposite corners according to the flips, already rotated.
+    pub fn ends(&self) -> ((f64, f64), (f64, f64)) {
+        let (mut a, mut b) = (self.point(0., 0.), self.point(1., 1.));
+        if self.fh {
+            std::mem::swap(&mut a.0, &mut b.0);
+        }
+        if self.fv {
+            std::mem::swap(&mut a.1, &mut b.1);
+        }
+        if self.rot.abs() > 0.01 {
+            let (cx, cy) = self.point(0.5, 0.5);
+            let (s, co) = self.rot.to_radians().sin_cos();
+            let g = |p: (f64, f64)| (cx + (p.0 - cx) * co - (p.1 - cy) * s, cy + (p.0 - cx) * s + (p.1 - cy) * co);
+            (a, b) = (g(a), g(b));
+        }
+        (a, b)
+    }
+    /// Connection point `idx` with the OOXML convention for a rectangle: 0 top, 1 left,
+    /// 2 bottom, 3 right (middle of the side). With rotation, the point rotates with the shape.
+    pub fn connection(&self, idx: u32) -> Option<(f64, f64)> {
+        let (fx, fy) = match idx {
+            0 => (0.5, 0.),
+            1 => (0., 0.5),
+            2 => (0.5, 1.),
+            3 => (1., 0.5),
+            _ => return None,
+        };
+        let p = self.point(fx, fy);
+        if self.rot.abs() <= 0.01 {
+            return Some(p);
+        }
+        let (cx, cy) = self.point(0.5, 0.5);
+        let (s, co) = self.rot.to_radians().sin_cos();
+        Some((cx + (p.0 - cx) * co - (p.1 - cy) * s, cy + (p.0 - cx) * s + (p.1 - cy) * co))
+    }
+}
+
+/// Which shapes each end of a connector is glued to: shape id and connection point (OOXML
+/// convention, see `Rect::connection`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Link {
+    pub begin: Option<(u32, u32)>,
+    pub end: Option<(u32, u32)>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Cmd {
+    M(f64, f64),
+    L(f64, f64),
+    C([f64; 6]),
+    Q([f64; 4]),
+    Z,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Path {
+    pub w: f64,
+    pub h: f64,
+    pub cmds: Vec<Cmd>,
+    pub fill: bool,
+    pub line: bool,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Kind {
+    /// OOXML preset shape (`rect`, `ellipse`, `star5`...) with its adjust values.
+    Geom { prst: String, aj: Vec<(String, i64)> },
+    Custom(Vec<Path>),
+    /// Crop as fractions of each side: left, top, right, bottom.
+    Image { middle: usize, clip: [f64; 4] },
+    Table(Table),
+    Group(Vec<Shape>),
+    /// `line`, `straightConnector1`, `bentConnector3`, `curvedConnector3`.
+    Connector(String),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Class {
+    Title,
+    CenteredTitle,
+    Subtitle,
+    Body,
+    Object,
+    Notes,
+    Date,
+    Footer,
+    Number,
+    Header,
+    SlideImage,
+    Image,
+    Chart,
+    Table,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Bookmark {
+    pub class: Class,
+    pub idx: Option<u32>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Shape {
+    pub name: String,
+    pub bbox: Rect,
+    pub kind: Kind,
+    pub fill: Option<Fill>,
+    pub line: Option<Line>,
+    pub text: Option<Body>,
+    pub placeholder: Option<Bookmark>,
+    /// Placeholder without content of its own: shows the master's prompt text.
+    pub empty: bool,
+    pub description: Option<String>,
+    /// Identifier of the shape on its slide, only if something can name it (a connector).
+    pub id: Option<u32>,
+    /// Shapes a connector is glued to.
+    pub link: Option<Link>,
+}
+impl Shape {
+    pub fn fresh(kind: Kind) -> Shape {
+        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TextAnchor {
+    Top,
+    Medium,
+    Bottom,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Wrap {
+    Nothing,
+    /// Font shrunk to fit (scale from 0 to 1, or 1 if unknown).
+    Shrink(f32),
+    /// The shape grows with the text.
+    Shape,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Body {
+    pub paragraphs: Vec<Paragraph>,
+    pub anchor: Option<TextAnchor>,
+    /// Left, top, right, bottom.
+    pub margins: Option<[Emu; 4]>,
+    pub fitting: Option<Wrap>,
+    pub wrap: Option<bool>,
+    /// Text rotated 90 degrees.
+    pub vertical: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Align {
+    Left,
+    Center,
+    Right,
+    Just,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Space {
+    /// 1 = single.
+    Pct(f32),
+    Pt(f32),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Bullet {
+    Nothing,
+    CharProps { c: String, font: Option<String>, color: Option<Color>, size: Option<f32> },
+    /// OOXML `buAutoNum` type (`arabicPeriod`, `alphaLcParenR`...).
+    Num { kind: String, start: u32 },
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Char {
+    pub font: Option<String>,
+    pub size: Option<f32>,
+    pub bold: Option<bool>,
+    pub italic: Option<bool>,
+    pub underline: Option<bool>,
+    pub strike: Option<bool>,
+    pub color: Option<Color>,
+    /// Vertical offset in percent (positive, superscript).
+    pub base: Option<i32>,
+    pub link: Option<String>,
+}
+impl Char {
+    /// Fills in what is missing from `o`.
+    pub fn overlay(&mut self, o: &Char) {
+        macro_rules! c {
+            ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
+        }
+        c!(font, size, bold, italic, underline, strike, color, base, link);
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Field {
+    Number,
+    Date,
+    Hour,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Run {
+    Text(String, Char),
+    Break(Char),
+    Field(Field, String, Char),
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Paragraph {
+    /// From 0 to 8.
+    pub level: u8,
+    pub align: Option<Align>,
+    pub bullet: Option<Bullet>,
+    pub margin_left: Option<Emu>,
+    /// First-line indent (negative to hang the bullet).
+    pub indent: Option<Emu>,
+    pub line_spacing: Option<Space>,
+    pub before: Option<Space>,
+    pub after: Option<Space>,
+    pub runs: Vec<Run>,
+    /// Font at the end of the paragraph (gives empty paragraphs their height).
+    pub end: Char,
+}
+impl Paragraph {
+    pub fn text(&self) -> String {
+        self.runs
+            .iter()
+            .map(|t| match t {
+                Run::Text(s, _) | Run::Field(_, s, _) => s.as_str(),
+                Run::Break(_) => "\n",
+            })
+            .collect()
+    }
+    /// Fills in what is missing from `o` (without text).
+    pub fn overlay(&mut self, o: &Paragraph) {
+        macro_rules! c {
+            ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
+        }
+        c!(align, bullet, margin_left, indent, line_spacing, before, after);
+        self.end.overlay(&o.end);
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Cell {
+    pub body: Body,
+    pub fill: Option<Fill>,
+    /// Left, right, top, bottom.
+    pub borders: [Option<Line>; 4],
+    pub cols: u32,
+    pub rows: u32,
+    /// Covered by another merged cell.
+    pub covered: bool,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Table {
+    pub cols: Vec<Emu>,
+    pub rows: Vec<(Emu, Vec<Cell>)>,
+    pub first_row: bool,
+    pub bands: bool,
+}
+
+/// Format of one text level of a master: paragraph without text and its font in `end`.
+pub type Level = Paragraph;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Master {
+    pub name: String,
+    pub background: Option<Fill>,
+    /// Includes the placeholders (title, body, footer...) with their positions.
+    pub shapes: Vec<Shape>,
+    pub title: Level,
+    pub subtitle: Level,
+    /// Nine levels.
+    pub body: Vec<Level>,
+    pub other: Level,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Transition {
+    /// Name of the OOXML element: `fade`, `push`, `wipe`, `cover`...
+    pub name: String,
+    /// Attributes of that element (`dir`, `orient`...).
+    pub attrs: Vec<(String, String)>,
+    pub dur_ms: Option<u32>,
+    pub auto_ms: Option<u32>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Slide {
+    pub master: usize,
+    pub name: Option<String>,
+    pub background: Option<Fill>,
+    pub shapes: Vec<Shape>,
+    pub notes: Vec<Paragraph>,
+    pub hidden: bool,
+    /// Whether the master's shapes are shown.
+    pub show_master_shapes: bool,
+    pub transition: Option<Transition>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Medium {
+    /// Path inside the source file.
+    pub origin: String,
+    /// Lower-case extension (`png`, `jpeg`...).
+    pub ext: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Pres {
+    pub width: Emu,
+    pub height: Emu,
+    pub masters: Vec<Master>,
+    pub slides: Vec<Slide>,
+    pub media: Vec<Medium>,
+    pub title: Option<String>,
+    pub author: Option<String>,
+    pub warnings: std::collections::BTreeSet<String>,
+}
+impl Pres {
+    /// Index of the media item, without repeating it.
+    pub fn middle(&mut self, origin: &str) -> usize {
+        if let Some(i) = self.media.iter().position(|m| m.origin == origin) {
+            return i;
+        }
+        let ext = origin.rsplit_once('.').map(|x| x.1.to_ascii_lowercase()).filter(|e| e.len() <= 5 && !e.contains('/')).unwrap_or_else(|| "png".into());
+        let ext = if ext == "jpg" { "jpeg".into() } else { ext };
+        self.media.push(Medium { origin: origin.into(), ext });
+        self.media.len() - 1
+    }
+}
+
+/// Removes from a placeholder what its master already says.
+pub fn shrink(f: &mut Shape, master_def: &Master) {
+    let Some(m) = f.placeholder else { return };
+    let Some(t) = &mut f.text else { return };
+    for p in &mut t.paragraphs {
+        let n = match m.class {
+            Class::Title | Class::CenteredTitle => &master_def.title,
+            Class::Subtitle => &master_def.subtitle,
+            Class::Body | Class::Object => master_def.body.get(p.level as usize).unwrap_or(&master_def.other),
+            _ => continue,
+        };
+        macro_rules! q {
+            ($o:expr, $b:expr, $($k:ident),*) => {$( if $o.$k.is_some() && $o.$k == $b.$k { $o.$k = None; } )*};
+        }
+        q!(p, n, align, bullet, margin_left, indent, line_spacing, before, after);
+        q!(p.end, n.end, font, size, bold, italic, underline, strike, color, base);
+        for tr in &mut p.runs {
+            let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l)) = tr;
+            q!(l, n.end, font, size, bold, italic, underline, strike, color, base);
+        }
+    }
+}
+
+/// The opposite of `shrink`: puts into a placeholder what it inherited from its master, to write it
+/// as an ordinary shape (a drawing has no placeholders).
+pub fn expand(f: &mut Shape, master_def: &Master) {
+    let Some(m) = f.placeholder else { return };
+    let Some(t) = &mut f.text else { return };
+    for p in &mut t.paragraphs {
+        let n = match m.class {
+            Class::Title | Class::CenteredTitle => &master_def.title,
+            Class::Subtitle => &master_def.subtitle,
+            Class::Body | Class::Object => master_def.body.get(p.level as usize).unwrap_or(&master_def.other),
+            _ => &master_def.other,
+        };
+        p.overlay(n);
+        for tr in &mut p.runs {
+            let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l)) = tr;
+            l.overlay(&n.end);
+        }
+    }
+}

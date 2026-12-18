@@ -1,0 +1,218 @@
+//! Comments and hyperlinks of a cell: menu, dialogs and always-visible notes.
+use super::*;
+use ::spreadsheet::{letters, Range};
+
+/// Comment lines: one field each.
+const LINES: u8 = 8;
+const MAX_NOTES: usize = 40;
+
+/// Standalone menu commands, with no dialog.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(in super::super) enum Cmd {
+    DeleteNote,
+    ShowNote(bool),
+    RemoveLink,
+}
+
+struct Note {
+    sheet: usize,
+    cell: (u32, u32),
+    before: String,
+}
+struct Hyperlink {
+    sheet: usize,
+    cell: (u32, u32),
+    existing: bool,
+    text: String,
+}
+
+fn name(c: (u32, u32)) -> String {
+    format!("{}{}", letters(c.1), c.0 + 1)
+}
+
+impl App {
+    /// Entries of a cell's menu for its comment and its link.
+    pub(super) fn note_options(&mut self, v: &mut Vec<bar::Choice>) {
+        let Some((_, _, p)) = self.active() else { return };
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+        let opener = |a: Open| Action::Dialog(Act::Open(a));
+        let cmd = |a: Cmd| Action::Dialog(Act::Do(a));
+        if h.comments.contains_key(&p) {
+            let show = h.visible_notes.contains(&p);
+            v.extend([op("Editar comentario…", "Ctrl+Alt+C", opener(Open::Note)), op(if show { "Ocultar comentario" } else { "Mostrar comentario" }, "", cmd(Cmd::ShowNote(!show))), op("Borrar comentario", "", cmd(Cmd::DeleteNote))]);
+        } else {
+            v.push(op("Insertar comentario…", "Ctrl+Alt+C", opener(Open::Note)));
+        }
+        if h.link(p.0, p.1).is_some() {
+            v.extend([op("Editar hipervínculo…", "Ctrl+Alt+K", opener(Open::Link)), op("Quitar hipervínculo", "", cmd(Cmd::RemoveLink))]);
+        } else {
+            v.push(op("Insertar hipervínculo…", "Ctrl+Alt+K", opener(Open::Link)));
+        }
+    }
+    /// Sheet shortcuts that open dialogs.
+    pub(in super::super) fn sheet_shortcut(&mut self, k: Key, m: Mods) -> bool {
+        match k {
+            Key::Char('1') if m.ctrl && !m.alt => self.open_format(),
+            // Ctrl+K is italic, as in Calc and Excel in Spanish.
+            Key::Char('k') if m.ctrl && m.alt => self.open_link(),
+            Key::Char('c') if m.ctrl && m.alt => self.open_note(),
+            _ => return false,
+        }
+        true
+    }
+    pub(super) fn cell_op(&mut self, a: Cmd) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some((sheet, _, p)) = self.active() else { return };
+        match a {
+            Cmd::DeleteNote => self.edit(|e, v| e.set_comment(&mut v.workbook, sheet, p, None)),
+            Cmd::ShowNote(on) => self.edit(|e, v| e.show_comment(&mut v.workbook, sheet, p, on)),
+            Cmd::RemoveLink => self.edit(|e, v| e.link(&mut v.workbook, sheet, p, None, None)),
+        };
+    }
+    pub(super) fn open_note(&mut self) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some((sheet, _, p)) = self.active() else { return };
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+        if h.protected {
+            return self.warn("La hoja está protegida");
+        }
+        let before = h.comments.get(&p).cloned().unwrap_or_default();
+        // Whatever does not fit in the lines goes into the last one.
+        let mut lines: Vec<String> = before.split('\n').map(String::from).collect();
+        if lines.len() > LINES as usize {
+            let rest = lines.split_off(LINES as usize - 1).join(" ");
+            lines.push(rest);
+        }
+        let fields = (0..LINES).map(|i| (i + 1, lines.get(i as usize).cloned().unwrap_or_default())).collect();
+        let focus = (lines.len().clamp(1, LINES as usize)) as u8;
+        self.open_dialog(Box::new(Note { sheet, cell: p, before }), fields, focus);
+    }
+    pub(super) fn open_link(&mut self) {
+        if !self.can_edit() || !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some((sheet, _, p)) = self.active() else { return };
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet() else { return };
+        if h.protected {
+            return self.warn("La hoja está protegida");
+        }
+        let target = h.link(p.0, p.1).map(String::from);
+        let text = v.workbook.visible(&h, p.0, p.1);
+        let d = Hyperlink { sheet, cell: p, existing: target.is_some(), text: text.clone() };
+        self.open_dialog(Box::new(d), vec![(1, text), (2, target.unwrap_or_default())], 2);
+    }
+    /// Notes that are always shown, next to their cell.
+    pub(in super::super) fn paint_pinned_comments(&mut self, o: &mut Vec<Command>, t: &Theme) {
+        let Some(v) = self.sheet_view() else { return };
+        let Some(h) = v.sheet().filter(|h| !h.visible_notes.is_empty()) else { return };
+        let body = v.body();
+        let mut notes = vec![];
+        // Only those of the visible cells.
+        for p in h.visible_notes.iter().take(10_000) {
+            let b = v.bbox(h.merged_at(p.0, p.1).unwrap_or(Range::single(p.0, p.1)));
+            if b[0] + b[2] < body[0] || b[1] + b[3] < body[1] || b[0] > body[0] + body[2] || b[1] > body[1] + body[3] {
+                continue;
+            }
+            if let Some(s) = h.comments.get(p) {
+                notes.push((b, s.clone()));
+            }
+            if notes.len() >= MAX_NOTES {
+                break;
+            }
+        }
+        if notes.is_empty() {
+            return;
+        }
+        o.push(Command::Clip { x: body[0], y: body[1], w: body[2], h: body[3] });
+        for (b, s) in notes {
+            let v = self.lines(&s, 200., SIZE, 8);
+            let w = v.iter().map(|l| self.raw_width(l, SIZE, false)).fold(0f32, f32::max).min(200.) + 16.;
+            let hh = v.len() as f32 * 18. + 10.;
+            let (x, y) = (b[0] + b[2] + 14., b[1] - 4.);
+            o.push(Command::Line { x0: b[0] + b[2], y0: b[1] + 2., x1: x, y1: y + 8., thickness: 1., color: 0x404040, dash: render::Dash::Solid });
+            o.push(Command::Overlay { x: x + 2., y: y + 3., w, h: hh, color: 0, alpha: 0.15 });
+            o.push(Command::Rect { x, y, w, h: hh, color: if self.dark { t.bar } else { 0xFFFFE1 } });
+            o.extend(render::frame(x, y, w, hh, 1., if self.dark { t.line } else { 0x808080 }));
+            for (i, l) in v.iter().enumerate() {
+                self.raw_clipped(o, l, x + 8., y + 14. + i as f32 * 18., w - 12., SIZE, t.text);
+            }
+        }
+        o.push(Command::EndClip);
+    }
+}
+
+impl Content for Note {
+    fn title(&self) -> String {
+        trf!("Comentario de {}", name(self.cell))
+    }
+    fn width(&self) -> f32 {
+        440.
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let mut f: Vec<Vec<Control>> = (1..=LINES).map(|i| vec![Control::TextField { id: i, width: 400. }]).collect();
+        f.push(vec![Control::Muted("Tab pasa a la línea siguiente. Sin texto, se borra.".into())]);
+        f
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let mut v: Vec<&str> = (1..=LINES).map(|i| d.text(i).trim_end()).collect();
+        while v.last().is_some_and(|x| x.is_empty()) {
+            v.pop();
+        }
+        let s = v.join("\n");
+        if s == self.before.trim_end() {
+            return Ok(());
+        }
+        let (sheet, p) = (self.sheet, self.cell);
+        let t = (!s.trim().is_empty()).then_some(s);
+        app.edit(|e, w| e.set_comment(&mut w.workbook, sheet, p, t)).ok_or_else(|| conditional::note(app))
+    }
+}
+
+impl Content for Hyperlink {
+    fn title(&self) -> String {
+        trf!("Hipervínculo de {}", name(self.cell))
+    }
+    fn width(&self) -> f32 {
+        500.
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let rot = |s: &str| Control::Label(s.into());
+        let mut f = vec![
+            vec![rot("Texto       "), Control::TextField { id: 1, width: 360. }],
+            vec![rot("Dirección "), Control::TextField { id: 2, width: 360. }],
+            vec![Control::Muted("Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).".into())],
+            vec![Control::Muted("En la hoja se abre con Ctrl+clic.".into())],
+        ];
+        if self.existing {
+            f.push(vec![Control::Button { id: 20, text: "Quitar el hipervínculo".into() }]);
+        }
+        f
+    }
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
+        if a == Act::Button(20) {
+            let (sheet, p) = (self.sheet, self.cell);
+            if app.edit(|e, w| e.link(&mut w.workbook, sheet, p, None, None)).is_some() {
+                d.close = true;
+            } else {
+                d.note = Some(conditional::note(app));
+            }
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let target = ::spreadsheet::links::is_valid_target(d.text(2))?;
+        let t = d.text(1).trim().to_string();
+        // With no text, the cell shows the address.
+        let text = match (t.is_empty(), self.text.is_empty()) {
+            (true, true) => Some(target.trim_start_matches("mailto:").to_string()),
+            (false, _) if t != self.text => Some(t),
+            _ => None,
+        };
+        let (sheet, p) = (self.sheet, self.cell);
+        app.edit(|e, w| e.link(&mut w.workbook, sheet, p, Some(target), text)).ok_or_else(|| conditional::note(app))
+    }
+}

@@ -1,0 +1,623 @@
+//! Text of shapes: typing, deleting, splitting and formatting on top of the original XML.
+//! The work is done on a copy of the `txBody`, which is then put back in its place.
+use ooxml::tree::{insert, Tree, Elem, Child};
+
+/// Position in the text of a shape: paragraph and byte of its logical text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct BodyPos {
+    pub p: usize,
+    pub i: usize,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub enum TextFormat {
+    Bold(bool),
+    Italic(bool),
+    Underline(bool),
+    Strike(bool),
+    Size(f32),
+    Font(String),
+    Color(Option<u32>),
+    /// A link: the attribute (`r:id` with the slide's prefix) and the relationship id;
+    /// `None` removes it.
+    Link(Option<(String, String)>),
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ParaFormat {
+    /// 0 left, 1 centre, 2 right, 3 justified.
+    Align(u8),
+    Level(i32),
+    /// 0 none, 1 bullet, 2 number.
+    Bullet(u8),
+}
+
+const RPR_ORDER: &[&str] = &["ln", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "effectLst", "effectDag", "highlight", "uLnTx", "uLn", "uFillTx", "uFill", "latin", "ea", "cs", "sym", "hlinkClick", "hlinkMouseOver", "rtl", "extLst"];
+const PPR_ORDER: &[&str] = &["lnSpc", "spcBef", "spcAft", "buClrTx", "buClr", "buSzTx", "buSzPct", "buSzPts", "buFontTx", "buFont", "buNone", "buAutoNum", "buChar", "buBlip", "tabLst", "defRPr", "extLst"];
+const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
+const BULLETS: [&str; 5] = ["buNone", "buAutoNum", "buChar", "buBlip", "buFont"];
+
+/// Length of a paragraph child in the logical text.
+fn child_len(e: &Elem) -> usize {
+    match e.local() {
+        "r" | "fld" => e.child("t").map_or(0, |t| t.text().len()),
+        "br" => 1,
+        _ => 0,
+    }
+}
+pub fn logical(p: &Elem) -> String {
+    let mut s = String::new();
+    for e in p.elems() {
+        match e.local() {
+            "r" | "fld" => s.push_str(&e.child("t").map_or(String::new(), |t| t.text())),
+            "br" => s.push('\n'),
+            _ => {}
+        }
+    }
+    s
+}
+fn paragraphs(tx: &Elem) -> Vec<usize> {
+    tx.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(e) if e.is("p"))).map(|x| x.0).collect()
+}
+pub fn para_count(tx: &Elem) -> usize {
+    paragraphs(tx).len()
+}
+fn para(tx: &Elem, p: usize) -> Option<&Elem> {
+    tx.elems().filter(|e| e.is("p")).nth(p)
+}
+fn para_mut(tx: &mut Elem, p: usize) -> Option<&mut Elem> {
+    tx.elems_mut().filter(|e| e.is("p")).nth(p)
+}
+/// The link at `pos` (the run it is in, or the one it ends): its relationship id and the
+/// stretch of the paragraph the same link covers.
+pub fn link_at(tx: &Elem, pos: BodyPos) -> Option<(String, BodyPos, BodyPos)> {
+    let p = para(tx, pos.p)?;
+    // `r:id` (by its local name: hlinkClick has no other `id`).
+    let id = |k: usize| elem(p, k)?.child("rPr")?.child("hlinkClick")?.attr("id");
+    let t: Vec<(usize, usize, usize)> = runs(p).into_iter().filter(|(_, a, b)| a < b).collect();
+    let j = t.iter().position(|(_, a, b)| *a <= pos.i && pos.i <= *b && (pos.i < *b || *a < pos.i))?;
+    let r = id(t[j].0)?;
+    let mut a = j;
+    while a > 0 && id(t[a - 1].0).as_ref() == Some(&r) {
+        a -= 1;
+    }
+    let mut b = j;
+    while b + 1 < t.len() && id(t[b + 1].0).as_ref() == Some(&r) {
+        b += 1;
+    }
+    Some((r, BodyPos { p: pos.p, i: t[a].1 }, BodyPos { p: pos.p, i: t[b].2 }))
+}
+pub fn len(tx: &Elem, p: usize) -> usize {
+    para(tx, p).map_or(0, |p| p.elems().map(child_len).sum())
+}
+/// DrawingML prefix inside the body.
+fn pre(tx: &Elem) -> String {
+    tx.elems().find(|e| e.is("p") || e.is("bodyPr")).map_or("a".into(), |e| e.prefix().to_string())
+}
+fn name(pre: &str, l: &str) -> String {
+    if pre.is_empty() { l.into() } else { format!("{pre}:{l}") }
+}
+fn cut(s: &str, i: usize) -> usize {
+    let mut i = i.min(s.len());
+    while !s.is_char_boundary(i) {
+        i -= 1;
+    }
+    i
+}
+/// Child and start of each element of the paragraph.
+fn runs(p: &Elem) -> Vec<(usize, usize, usize)> {
+    let mut v = vec![];
+    let mut a = 0;
+    for (k, h) in p.children.iter().enumerate() {
+        if let Child::E(e) = h {
+            let n = child_len(e);
+            v.push((k, a, a + n));
+            a += n;
+        }
+    }
+    v
+}
+fn is_run(e: &Elem) -> bool {
+    matches!(e.local(), "r" | "br" | "fld")
+}
+fn elem(p: &Elem, k: usize) -> Option<&Elem> {
+    match p.children.get(k) {
+        Some(Child::E(e)) => Some(e),
+        _ => None,
+    }
+}
+fn elem_mut(p: &mut Elem, k: usize) -> Option<&mut Elem> {
+    match p.children.get_mut(k) {
+        Some(Child::E(e)) => Some(e),
+        _ => None,
+    }
+}
+/// Place for a new run: before `endParaRPr` and whatever goes at the end.
+fn end_of(p: &Elem) -> usize {
+    p.children.iter().position(|h| matches!(h, Child::E(e) if e.is("endParaRPr") || e.is("extLst"))).unwrap_or(p.children.len())
+}
+fn set_t(r: &mut Elem, s: &str) {
+    if let Some(t) = r.child_mut("t") {
+        t.set_text(s);
+    }
+}
+/// Format of a run made from the end-of-paragraph one.
+fn end_rpr_of(a: &mut Tree, p: &Elem, pre: &str) -> Elem {
+    match p.child("endParaRPr") {
+        Some(e) => {
+            let mut c = a.copy(e);
+            c.name = name(pre, "rPr").into();
+            c.remove_attr("dirty");
+            c
+        }
+        None => {
+            let mut c = a.new(&name(pre, "rPr"));
+            c.set_attr("lang", "es-ES");
+            c
+        }
+    }
+}
+fn chunk(a: &mut Tree, pre: &str, rpr: Elem, s: &str) -> Elem {
+    let mut r = a.new(&name(pre, "r"));
+    let mut t = a.new(&name(pre, "t"));
+    t.set_text(s);
+    r.children.push(Child::E(rpr));
+    r.children.push(Child::E(t));
+    r
+}
+/// Splits a text run at byte `k`; the second part ends up at `i + 1`.
+fn split_run(a: &mut Tree, p: &mut Elem, i: usize, k: usize) {
+    let Some(r) = elem(p, i).filter(|r| r.is("r")) else { return };
+    let t = r.child("t").map_or(String::new(), |t| t.text());
+    let k = cut(&t, k);
+    if k == 0 || k >= t.len() {
+        return;
+    }
+    let mut b = a.copy(r);
+    set_t(&mut b, &t[k..]);
+    if let Some(r) = elem_mut(p, i) {
+        set_t(r, &t[..k]);
+    }
+    p.children.insert(i + 1, Child::E(b));
+}
+/// Makes sure there is a boundary between runs at `i` and returns the child that starts there.
+fn isolate(a: &mut Tree, p: &mut Elem, i: usize) -> usize {
+    for (k, s, e) in runs(p) {
+        if s < i && i < e && elem(p, k).is_some_and(|x| x.is("r")) {
+            split_run(a, p, k, i - s);
+            return k + 1;
+        }
+        if s >= i && elem(p, k).is_some_and(is_run) {
+            return k;
+        }
+    }
+    end_of(p)
+}
+
+fn insert_at(a: &mut Tree, p: &mut Elem, i: usize, s: &str, format: &[TextFormat], pre: &str) {
+    if s.is_empty() {
+        return;
+    }
+    let ts = runs(p);
+    if format.is_empty() {
+        // Typing goes into the run that ends here or, failing that, the one that starts here.
+        let before = ts.iter().find(|(k, a0, e)| *a0 < i && i <= *e && elem(p, *k).is_some_and(|x| x.is("r")));
+        let after = ts.iter().find(|(k, a0, _)| *a0 == i && elem(p, *k).is_some_and(|x| x.is("r")));
+        if let Some(&(k, a0, _)) = before.or(after) {
+            let r = elem_mut(p, k).expect("trozo");
+            let mut t = r.child("t").map_or(String::new(), |t| t.text());
+            let j = cut(&t, i - a0);
+            t.insert_str(j, s);
+            if r.child("t").is_none() {
+                let n = a.new(&name(pre, "t"));
+                r.children.push(Child::E(n));
+            }
+            set_t(r, &t);
+            return;
+        }
+    }
+    // New run, with the format of the neighbouring one or of the paragraph end.
+    let neighbor = ts.iter().rev().find(|(k, a0, _)| *a0 < i && elem(p, *k).is_some_and(|x| x.is("r") || x.is("fld"))).or_else(|| ts.iter().find(|(k, _, _)| elem(p, *k).is_some_and(|x| x.is("r") || x.is("fld")))).map(|x| x.0);
+    let mut rpr = match neighbor.and_then(|k| elem(p, k)).and_then(|r| r.child("rPr")) {
+        Some(r) => a.copy(r),
+        None => end_rpr_of(a, p, pre),
+    };
+    for f in format {
+        apply(a, &mut rpr, f, pre);
+    }
+    let n = chunk(a, pre, rpr, s);
+    let k = isolate(a, p, i);
+    p.children.insert(k, Child::E(n));
+}
+
+/// Deletes `a..b` from a paragraph. If it is left with no text, the format moves to the paragraph end.
+fn delete_in(ar: &mut Tree, p: &mut Elem, a: usize, b: usize, pre: &str) {
+    if a >= b {
+        return;
+    }
+    let mut remove = vec![];
+    let mut last = None;
+    for (k, s, e) in runs(p) {
+        if e <= a || s >= b || s == e {
+            continue;
+        }
+        let Some(x) = elem_mut(p, k) else { continue };
+        match x.local() {
+            "r" => {
+                let t = x.child("t").map_or(String::new(), |t| t.text());
+                let (i, j) = (cut(&t, a.max(s) - s), cut(&t, b.min(e) - s));
+                let n = format!("{}{}", &t[..i], &t[j..]);
+                if n.is_empty() {
+                    last = x.child("rPr").cloned();
+                    remove.push(k);
+                } else {
+                    set_t(x, &n);
+                }
+            }
+            _ if a <= s && e <= b => remove.push(k),
+            _ => {}
+        }
+    }
+    for k in remove.into_iter().rev() {
+        p.children.remove(k);
+    }
+    if !p.elems().any(is_run) && p.child("endParaRPr").is_none() {
+        if let Some(r) = last {
+            let mut c = ar.copy(&r);
+            c.name = name(pre, "endParaRPr").into();
+            let k = p.children.iter().position(|h| matches!(h, Child::E(e) if e.is("extLst"))).unwrap_or(p.children.len());
+            p.children.insert(k, Child::E(c));
+        }
+    }
+}
+
+/// Applies a character format to some run properties.
+pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
+    let is_true = |b: bool| if b { "1" } else { "0" };
+    match f {
+        TextFormat::Bold(b) => rpr.set_attr("b", is_true(*b)),
+        TextFormat::Italic(b) => rpr.set_attr("i", is_true(*b)),
+        TextFormat::Underline(b) => rpr.set_attr("u", if *b { "sng" } else { "none" }),
+        TextFormat::Strike(b) => rpr.set_attr("strike", if *b { "sngStrike" } else { "noStrike" }),
+        TextFormat::Size(t) => rpr.set_attr("sz", &((t.clamp(1., 4000.) * 100.).round() as i64).to_string()),
+        TextFormat::Font(n) => {
+            rpr.remove("latin");
+            let mut l = a.new(&name(pre, "latin"));
+            l.set_attr("typeface", n);
+            insert(rpr, l, RPR_ORDER);
+        }
+        TextFormat::Link(e) => {
+            rpr.remove("hlinkClick");
+            if let Some((attr, id)) = e {
+                let mut h = a.new(&name(pre, "hlinkClick"));
+                h.set_attr(attr, id);
+                insert(rpr, h, RPR_ORDER);
+            }
+        }
+        TextFormat::Color(c) => {
+            for k in FILLS {
+                rpr.remove(k);
+            }
+            if let Some(c) = c {
+                let s = solid(a, pre, *c);
+                insert(rpr, s, RPR_ORDER);
+            }
+        }
+    }
+}
+pub(crate) fn solid(a: &mut Tree, pre: &str, c: u32) -> Elem {
+    let mut s = a.new(&name(pre, "solidFill"));
+    let mut v = a.new(&name(pre, "srgbClr"));
+    v.set_attr("val", &format!("{:06X}", c & 0xFFFFFF));
+    s.children.push(Child::E(v));
+    s
+}
+
+/// Change to a text body. Returns where the cursor ends up.
+pub(crate) fn with_body<T>(a: &mut Tree, body: u32, f: impl FnOnce(&mut Tree, &mut Elem, &str) -> T) -> Option<T> {
+    let mut tx = a.root.find(body)?.clone();
+    let pre = pre(&tx);
+    let r = f(a, &mut tx, &pre);
+    *a.root.find_mut(body)? = tx;
+    Some(r)
+}
+
+pub(crate) fn write(a: &mut Tree, tx: &mut Elem, pos: BodyPos, s: &str, format: &[TextFormat], pre: &str) -> BodyPos {
+    let s = s.replace("\r\n", "\n").replace(['\r', '\u{2029}'], "\n").replace('\u{b}', " ");
+    let mut pos = pos;
+    for (k, line) in s.split('\n').enumerate() {
+        if k > 0 {
+            pos = split(a, tx, pos, pre);
+        }
+        let line: String = line.chars().filter(|c| *c == '\t' || !c.is_control()).collect();
+        let Some(p) = para_mut(tx, pos.p) else { break };
+        let mut p2 = p.clone();
+        insert_at(a, &mut p2, pos.i, &line, format, pre);
+        *para_mut(tx, pos.p).expect("párrafo") = p2;
+        pos.i += line.len();
+    }
+    pos
+}
+
+pub(crate) fn delete(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, pre: &str) -> BodyPos {
+    let (from, until) = if from <= until { (from, until) } else { (until, from) };
+    if from.p == until.p {
+        if let Some(p) = para_mut(tx, from.p) {
+            let mut p2 = p.clone();
+            delete_in(a, &mut p2, from.i, until.i, pre);
+            *para_mut(tx, from.p).expect("párrafo") = p2;
+        }
+        return from;
+    }
+    let idx = paragraphs(tx);
+    let (Some(&kd), Some(&kh)) = (idx.get(from.p), idx.get(until.p)) else { return from };
+    let Some(Child::E(mut last)) = tx.children.get(kh).cloned() else { return from };
+    delete_in(a, &mut last, 0, until.i, pre);
+    let Some(Child::E(mut first)) = tx.children.get(kd).cloned() else { return from };
+    let n = child_len_total(&first);
+    delete_in(a, &mut first, from.i, n, pre);
+    // What is left of the last one moves to the first one.
+    let rest: Vec<Child> = last.children.into_iter().filter(|h| matches!(h, Child::E(e) if is_run(e))).collect();
+    let k = end_of(&first);
+    if !rest.is_empty() {
+        first.children.splice(k..k, rest);
+    }
+    tx.children[kd] = Child::E(first);
+    let remove: Vec<usize> = idx[from.p + 1..=until.p].to_vec();
+    for k in remove.into_iter().rev() {
+        tx.children.remove(k);
+    }
+    from
+}
+fn child_len_total(p: &Elem) -> usize {
+    p.elems().map(child_len).sum()
+}
+
+pub(crate) fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
+    let idx = paragraphs(tx);
+    let Some(&k) = idx.get(pos.p) else { return pos };
+    let Some(Child::E(mut p)) = tx.children.get(k).cloned() else { return pos };
+    let total = child_len_total(&p);
+    let i = pos.i.min(total);
+    let cut = isolate(a, &mut p, i);
+    let mut new = a.new(&p.name);
+    if let Some(ppr) = p.child("pPr") {
+        let c = a.copy(ppr);
+        new.children.push(Child::E(c));
+    }
+    let end = end_of(&p).max(cut);
+    let moved: Vec<Child> = p.children.drain(cut..end).filter(|h| matches!(h, Child::E(e) if is_run(e))).collect();
+    new.children.extend(moved);
+    // The new paragraph keeps the font of the end of the previous one.
+    let last = p.elems().filter(|e| e.is("r")).last().and_then(|r| r.child("rPr")).cloned();
+    let end_rpr = match (last, p.child("endParaRPr")) {
+        (Some(r), _) if !new.elems().any(is_run) => {
+            let mut c = a.copy(&r);
+            c.name = name(pre, "endParaRPr").into();
+            Some(c)
+        }
+        (_, Some(e)) => Some(a.copy(e)),
+        _ => None,
+    };
+    if let Some(e) = end_rpr {
+        new.children.push(Child::E(e));
+    }
+    if !p.elems().any(is_run) && p.child("endParaRPr").is_none() {
+        if let Some(r) = new.elems().find(|e| e.is("r")).and_then(|r| r.child("rPr")).cloned() {
+            let mut c = a.copy(&r);
+            c.name = name(pre, "endParaRPr").into();
+            let f = end_of(&p);
+            p.children.insert(f, Child::E(c));
+        }
+    }
+    tx.children[k] = Child::E(p);
+    tx.children.insert(k + 1, Child::E(new));
+    BodyPos { p: pos.p + 1, i: 0 }
+}
+
+/// Character format on a range. Without a range, it only counts in an empty paragraph.
+pub(crate) fn format_value(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, f: &TextFormat, pre: &str) {
+    let (from, until) = if from <= until { (from, until) } else { (until, from) };
+    for pi in from.p..=until.p {
+        let Some(p) = para_mut(tx, pi) else { break };
+        let mut p2 = p.clone();
+        let n = child_len_total(&p2);
+        let i0 = if pi == from.p { from.i.min(n) } else { 0 };
+        let i1 = if pi == until.p { until.i.min(n) } else { n };
+        if i0 < i1 {
+            isolate(a, &mut p2, i1);
+            isolate(a, &mut p2, i0);
+            let inside: Vec<usize> = runs(&p2).into_iter().filter(|(_, s, e)| *s >= i0 && *e <= i1 && e > s).map(|t| t.0).collect();
+            for k in inside {
+                let Some(x) = elem_mut(&mut p2, k).filter(|x| x.is("r") || x.is("fld")) else { continue };
+                if x.child("rPr").is_none() {
+                    let r = a.new(&name(pre, "rPr"));
+                    x.children.insert(0, Child::E(r));
+                }
+                let mut r = x.child("rPr").cloned().expect("rPr");
+                apply(a, &mut r, f, pre);
+                *x.child_mut("rPr").expect("rPr") = r;
+            }
+        }
+        // The same for what is typed at the end.
+        if i1 == n && (i0 < i1 || n == 0) {
+            if p2.child("endParaRPr").is_none() {
+                let mut e = a.new(&name(pre, "endParaRPr"));
+                e.set_attr("lang", "es-ES");
+                let k = end_of(&p2);
+                p2.children.insert(k, Child::E(e));
+            }
+            let mut r = p2.child("endParaRPr").cloned().expect("fin");
+            apply(a, &mut r, f, pre);
+            *p2.child_mut("endParaRPr").expect("fin") = r;
+        }
+        *para_mut(tx, pi).expect("párrafo") = p2;
+    }
+}
+
+/// Format of the paragraphs of a range. `level` and `bullet` are what is shown now.
+pub(crate) fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: usize, f: ParaFormat, current: &[(usize, u8)], pre: &str) {
+    for pi in from.min(until)..=until.max(from) {
+        let Some(p) = para_mut(tx, pi) else { break };
+        let mut p2 = p.clone();
+        if p2.child("pPr").is_none() {
+            let e = a.new(&name(pre, "pPr"));
+            let k = p2.children.iter().position(|h| matches!(h, Child::E(_))).unwrap_or(p2.children.len());
+            p2.children.insert(k, Child::E(e));
+        }
+        let mut ppr = p2.child("pPr").cloned().expect("pPr");
+        let (level, has_bullet) = current.get(pi - from.min(until)).copied().unwrap_or((0, 0));
+        match f {
+            ParaFormat::Align(k) => ppr.set_attr("algn", ["l", "ctr", "r", "just"][k as usize % 4]),
+            ParaFormat::Level(d) => {
+                let n = (level as i32 + d).clamp(0, 8);
+                if n == 0 {
+                    ppr.remove_attr("lvl");
+                } else {
+                    ppr.set_attr("lvl", &n.to_string());
+                }
+                // An indent of the previous level's own no longer applies.
+                if ppr.attr("marL").is_some() && has_bullet > 0 {
+                    ppr.set_attr("marL", &(342_900 + 457_200 * n as i64).to_string());
+                }
+            }
+            ParaFormat::Bullet(k) => {
+                for v in BULLETS {
+                    ppr.remove(v);
+                }
+                let new_ones: Vec<Elem> = match k {
+                    0 => {
+                        ppr.set_attr("marL", "0");
+                        ppr.set_attr("indent", "0");
+                        vec![a.new(&name(pre, "buNone"))]
+                    }
+                    _ => {
+                        let m = 342_900 + 457_200 * level as i64;
+                        ppr.set_attr("marL", &m.to_string());
+                        ppr.set_attr("indent", "-342900");
+                        if k == 2 {
+                            let mut n = a.new(&name(pre, "buAutoNum"));
+                            n.set_attr("type", "arabicPeriod");
+                            vec![n]
+                        } else {
+                            let mut fu = a.new(&name(pre, "buFont"));
+                            fu.set_attr("typeface", "Arial");
+                            let mut c = a.new(&name(pre, "buChar"));
+                            c.set_attr("char", "•");
+                            vec![fu, c]
+                        }
+                    }
+                };
+                for n in new_ones {
+                    insert(&mut ppr, n, PPR_ORDER);
+                }
+            }
+        }
+        *p2.child_mut("pPr").expect("pPr") = ppr;
+        *para_mut(tx, pi).expect("párrafo") = p2;
+    }
+}
+
+/// The text between two positions, with line breaks between paragraphs.
+pub fn text_between(tx: &Elem, from: BodyPos, until: BodyPos) -> String {
+    let (from, until) = if from <= until { (from, until) } else { (until, from) };
+    let mut o = String::new();
+    for (k, p) in tx.elems().filter(|e| e.is("p")).enumerate().skip(from.p).take(until.p + 1 - from.p) {
+        let s = logical(p);
+        let a = if k == from.p { cut(&s, from.i) } else { 0 };
+        let b = if k == until.p { cut(&s, until.i) } else { s.len() };
+        if k > from.p {
+            o.push('\n');
+        }
+        o.push_str(&s[a..b.max(a)]);
+    }
+    o
+}
+#[cfg(test)]
+pub fn text(tx: &Elem) -> String {
+    let n = para_count(tx);
+    text_between(tx, BodyPos::default(), BodyPos { p: n.saturating_sub(1), i: usize::MAX })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn body(s: &str) -> Tree {
+        Tree::read(format!("<p:txBody xmlns:p='p' xmlns:a='a'><a:bodyPr/><a:lstStyle/>{s}</p:txBody>").as_bytes()).unwrap()
+    }
+    fn xml(a: &Tree) -> String {
+        let s = String::from_utf8(a.write()).unwrap();
+        s[s.find("<a:lstStyle/>").unwrap() + 13..s.len() - 11].to_string()
+    }
+    fn with_body_of(a: &mut Tree, f: impl FnOnce(&mut Tree, &mut Elem, &str) -> BodyPos) -> BodyPos {
+        let id = a.root.id;
+        with_body(a, id, f).unwrap()
+    }
+    const P: &str = "<a:p><a:r><a:rPr lang='es-ES' b='1'/><a:t>Hola </a:t></a:r><a:r><a:rPr lang='es-ES'/><a:t>mundo</a:t></a:r><a:endParaRPr lang='es-ES'/></a:p>";
+
+    #[test]
+    fn types_and_deletes() {
+        let mut a = body(P);
+        let r = with_body_of(&mut a, |a, t, p| write(a, t, BodyPos { p: 0, i: 5 }, "gran ", &[], p));
+        assert_eq!(r, BodyPos { p: 0, i: 10 });
+        assert_eq!(text(&a.root), "Hola gran mundo");
+        // What is typed follows the run before it, in bold.
+        assert!(xml(&a).contains("<a:t>Hola gran </a:t>"));
+        with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 3 }, BodyPos { p: 0, i: 12 }, p));
+        assert_eq!(text(&a.root), "Holndo");
+        with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 6 }, p));
+        assert_eq!(text(&a.root), "");
+        assert_eq!(xml(&a), "<a:p><a:endParaRPr lang='es-ES'/></a:p>");
+        with_body_of(&mut a, |a, t, p| write(a, t, BodyPos::default(), "Nuevo\nDos", &[TextFormat::Italic(true)], p));
+        assert_eq!(text(&a.root), "Nuevo\nDos");
+        assert!(xml(&a).contains("<a:rPr lang=\"es-ES\" i=\"1\"/><a:t>Nuevo</a:t>"), "{}", xml(&a));
+    }
+    #[test]
+    fn splits_and_joins_paragraphs() {
+        let mut a = body(&P.replace("<a:p>", "<a:p><a:pPr algn='ctr'/>"));
+        let r = with_body_of(&mut a, |a, t, p| split(a, t, BodyPos { p: 0, i: 2 }, p));
+        assert_eq!(r, BodyPos { p: 1, i: 0 });
+        assert_eq!(text(&a.root), "Ho\nla mundo");
+        assert_eq!(xml(&a).matches("algn='ctr'").count(), 2, "{}", xml(&a));
+        with_body_of(&mut a, |a, t, p| split(a, t, BodyPos { p: 1, i: 8 }, p));
+        assert_eq!(text(&a.root), "Ho\nla mundo\n");
+        let r = with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 2 }, BodyPos { p: 1, i: 0 }, p));
+        assert_eq!((r, text(&a.root)), (BodyPos { p: 0, i: 2 }, "Hola mundo\n".into()));
+        with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 1 }, BodyPos { p: 1, i: 0 }, p));
+        assert_eq!(text(&a.root), "H");
+        assert_eq!(para_count(&a.root), 1);
+    }
+    #[test]
+    fn format_by_range() {
+        let mut a = body(P);
+        with_body_of(&mut a, |a, t, p| {
+            format_value(a, t, BodyPos { p: 0, i: 2 }, BodyPos { p: 0, i: 7 }, &TextFormat::Color(Some(0xFF0000)), p);
+            BodyPos::default()
+        });
+        assert_eq!(text(&a.root), "Hola mundo");
+        let s = xml(&a);
+        assert!(s.contains("<a:t>Ho</a:t>") && s.contains("<a:t>la </a:t>") && s.contains("<a:t>mu</a:t>") && s.contains("<a:t>ndo</a:t>"), "{s}");
+        assert_eq!(s.matches("FF0000").count(), 2, "{s}");
+        with_body_of(&mut a, |a, t, p| {
+            format_value(a, t, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 10 }, &TextFormat::Size(32.), p);
+            paragraphs_with(a, t, 0, 0, ParaFormat::Bullet(1), &[(0, 0)], p);
+            paragraphs_with(a, t, 0, 0, ParaFormat::Align(1), &[(0, 1)], p);
+            BodyPos::default()
+        });
+        let s = xml(&a);
+        assert_eq!(s.matches("sz=\"3200\"").count(), 5, "también el final: {s}");
+        assert!(s.starts_with("<a:p><a:pPr marL=\"342900\" indent=\"-342900\" algn=\"ctr\"><a:buFont typeface=\"Arial\"/><a:buChar char=\"•\"/></a:pPr>"), "{s}");
+        assert_eq!(text_between(&a.root, BodyPos { p: 0, i: 3 }, BodyPos { p: 0, i: 6 }), "a m");
+    }
+    #[test]
+    fn breaks_and_fields_count() {
+        let mut a = body("<a:p><a:r><a:t>uno</a:t></a:r><a:br/><a:fld type='slidenum'><a:t>7</a:t></a:fld></a:p>");
+        assert_eq!(text(&a.root), "uno\n7");
+        with_body_of(&mut a, |a, t, p| write(a, t, BodyPos { p: 0, i: 4 }, "n.º ", &[], p));
+        assert_eq!(text(&a.root), "uno\nn.º 7");
+        with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 2 }, BodyPos { p: 0, i: 5 }, p));
+        assert_eq!(text(&a.root), "un.º 7");
+        // Garbage: out-of-place positions break nothing.
+        with_body_of(&mut a, |a, t, p| write(a, t, BodyPos { p: 9, i: 99 }, "x", &[], p));
+        with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 99 }, BodyPos { p: 5, i: 0 }, p));
+        with_body_of(&mut a, |a, t, p| split(a, t, BodyPos { p: 0, i: 999 }, p));
+    }
+}

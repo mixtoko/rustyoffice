@@ -1,0 +1,494 @@
+use crate::edit::{Editor, Axis2};
+use crate::styles::HAlign;
+use crate::eval::{cell_value, Value};
+use crate::{Restyle, Workbook, Range};
+use ooxml::Package;
+
+fn r(s: &str) -> Range {
+    Range::read(s).unwrap()
+}
+fn open(b: &[u8]) -> (Workbook, Editor) {
+    let l = Workbook::from_package(&mut Package::from_bytes(b.to_vec()).unwrap(), &mut |_| {}).unwrap();
+    (l, Editor::new(b.to_vec(), false).unwrap())
+}
+fn empty() -> (Workbook, Editor) {
+    let b = crate::blank::template("Hoja1").write().unwrap();
+    open(&b)
+}
+fn put(e: &mut Editor, l: &mut Workbook, v: &[(&str, &str)]) {
+    for (c, t) in v {
+        let p = crate::cell_ref(c).unwrap();
+        e.write(l, 0, vec![(p.0, p.1, t.to_string())]).unwrap();
+    }
+}
+fn ve(l: &Workbook, i: usize, c: &str) -> String {
+    let p = crate::cell_ref(c).unwrap();
+    l.visible(&l.sheets[i], p.0, p.1)
+}
+fn f(l: &Workbook, i: usize, c: &str) -> String {
+    let p = crate::cell_ref(c).unwrap();
+    l.sheets[i].formula(p.0, p.1).unwrap_or_default()
+}
+/// Everything that is visible, to compare two workbooks.
+fn all(l: &Workbook) -> String {
+    let mut o = String::new();
+    for h in &l.sheets {
+        o += &format!("[{} {:?} {:?} {:?} {:?}]", h.name, h.merged, h.frozen, h.width.list().collect::<Vec<_>>(), h.height.list().map(|a| (a.0, a.1, a.2.round())).collect::<Vec<_>>());
+        for (f, c) in h.in_range(Range { f0: 0, c0: 0, f1: u32::MAX, c1: u32::MAX }) {
+            let e = l.styles.style(c.style);
+            o += &format!("{}{}={:?}|{:?}|{:?}{:?}{:?}\n", crate::letters(c.col as u32), f + 1, l.editable(h, f, c.col as u32), cell_value(l, h, f, c.col as u32), l.styles.font(e), e.fill, e.h);
+        }
+    }
+    o
+}
+fn saved(e: &mut Editor, l: &Workbook) -> Workbook {
+    open(&e.bytes(l).unwrap()).0
+}
+
+#[test]
+fn writes_computes_and_saves() {
+    let (mut l, mut e) = empty();
+    assert!(!e.is_modified());
+    put(&mut e, &mut l, &[("A1", "10"), ("A2", "2,5"), ("A3", "=SUMA(A1:A2)"), ("B3", "=A3*2"), ("C1", "Niño <&> \u{1}x"), ("C2", "'00123"), ("C3", "25 %"), ("C4", "17/12/2026"), ("C5", "VERDADERO"), ("C6", "12,50 €"), ("D1", "a\nb")]);
+    assert_eq!((ve(&l, 0, "A3"), ve(&l, 0, "B3"), ve(&l, 0, "C2")), ("12,5".into(), "25".into(), "00123".into()));
+    assert_eq!((ve(&l, 0, "C3"), ve(&l, 0, "C4"), ve(&l, 0, "C5"), ve(&l, 0, "C6")), ("25%".into(), "17/12/2026".into(), "VERDADERO".into(), "12,50 €".into()));
+    put(&mut e, &mut l, &[("A1", "20")]);
+    assert_eq!(ve(&l, 0, "B3"), "45");
+    let g = saved(&mut e, &l);
+    assert_eq!(all(&g), all(&l));
+    assert_eq!(f(&g, 0, "A3"), "SUM(A1:A2)");
+    e.mark_saved();
+    assert!(!e.is_modified());
+    e.undo(&mut l, false).unwrap();
+    assert!(e.is_modified());
+    assert_eq!((ve(&l, 0, "A1"), ve(&l, 0, "B3")), ("10".into(), "25".into()));
+    assert_eq!(all(&saved(&mut e, &l)), all(&l));
+    e.undo(&mut l, true).unwrap();
+    assert!(!e.is_modified());
+    assert_eq!(ve(&l, 0, "B3"), "45");
+    while e.undo(&mut l, false).is_some() {}
+    assert_eq!(l.sheets[0].num_cells(), 0);
+    assert!(e.write(&mut l, 0, vec![(0, 0, "=SUMA(".into()), (1, 0, "x".into())]).is_err());
+    assert_eq!(l.sheets[0].num_cells(), 0);
+}
+
+const ODD: &str = r#"<?xml version="1.0"?><x:worksheet xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:raro="urn:raro"><x:sheetPr raro:a="1"/><x:dimension ref="A1:C4"/><x:cols><x:col min="1" max="5" width="20" customWidth="1" raro:z="9"/></x:cols><x:sheetData raro:d="1"><!-- <x:row> --><x:row r="1" spans="1:3" raro:f="1"><x:c r="A1" raro:c="1"><x:v>1</x:v></x:c><x:c r="B1"><x:f t="shared" ref="B1:B4" si="0">A1*2</x:f><x:v>2</x:v></x:c><x:c r="C1" t="inlineStr"><x:is><x:r><x:t>dos </x:t></x:r><x:r><x:t>tramos</x:t></x:r></x:is></x:c></x:row><x:row r="2"><x:c r="A2"><x:v>2</x:v></x:c><x:c r="B2"><x:f t="shared" si="0"/><x:v>4</x:v></x:c></x:row><x:row r="4" ht="40" customHeight="1"><x:c r="A4"><x:v>4</x:v></x:c><x:c r="B4"><x:f t="shared" si="0"/><x:v>8</x:v></x:c><x:extLst><raro:q/></x:extLst></x:row></x:sheetData><x:mergeCells count="1"><x:mergeCell ref="E1:F2"/></x:mergeCells><x:extLst><x:ext uri="{A}"><raro:cosa t="&amp;"/></x:ext></x:extLst></x:worksheet>"#;
+
+#[test]
+fn keeps_the_unknown() {
+    let mut q = crate::blank::template("Hoja1");
+    q.set("xl/worksheets/sheet1.xml", ODD.into());
+    q.set("custom/datos.bin", vec![1, 2, 3]);
+    let (mut l, mut e) = open(&q.write().unwrap());
+    put(&mut e, &mut l, &[("A2", "5"), ("B1", "=A1*3"), ("C3", "nuevo")]);
+    assert_eq!((ve(&l, 0, "B2"), ve(&l, 0, "B4"), ve(&l, 0, "B1")), ("10".into(), "8".into(), "3".into()));
+    e.style(&mut l, 0, r("A4"), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    for x in ["raro:a=\"1\"", "raro:z=\"9\"", "raro:d=\"1\"", "<!-- <x:row> -->", "raro:f=\"1\"", "<x:c r=\"A1\" raro:c=\"1\"><x:v>1</x:v></x:c>", "<x:t>dos </x:t>", "<x:extLst><raro:q/></x:extLst>", "<raro:cosa t=\"&amp;\"/>", "<x:f>A2*2</x:f>", "<x:f>A4*2</x:f>", "ht=\"40\""] {
+        assert!(s.contains(x), "falta {x} en {s}");
+    }
+    assert!(!s.contains("spans") && !s.contains("t=\"shared\""));
+    assert_eq!(q.part("custom/datos.bin").unwrap(), [1, 2, 3]);
+    // Inserting a row moves everything, merged cells too.
+    e.insert(&mut l, 0, Axis2::Rows, 1, 2).unwrap();
+    assert_eq!((f(&l, 0, "B4"), ve(&l, 0, "B4"), l.sheets[0].merged.clone()), ("A4*2".into(), "10".into(), vec![r("E1:F4")]));
+    let s = String::from_utf8(Package::from_bytes(e.bytes(&l).unwrap()).unwrap().part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    assert!(s.contains("raro:f=\"1\"") && s.contains("<raro:q/>") && s.contains("<x:t>dos </x:t>"));
+}
+
+#[test]
+fn formats() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "1234,5"), ("B2", "x")]);
+    let z = r("A1:B2");
+    e.style(&mut l, 0, z, &|_, _| vec![Restyle::Bold(true), Restyle::Fill(Some(0xFFEE00)), Restyle::HAlign(HAlign::Center), Restyle::Color(Some(0x112233)), Restyle::Size(14.)]).unwrap();
+    e.style(&mut l, 0, r("A1"), &|_, _| vec![Restyle::Format("#,##0.00\\ \"€\"".into()), Restyle::Borders([Some(true); 4])]).unwrap();
+    let scan = |l: &Workbook| {
+        let s = l.styles.style(l.sheets[0].style(0, 0)).clone();
+        let fu = l.styles.font(&s).clone();
+        (ve(l, 0, "A1"), fu.bold, fu.size, fu.color, s.fill, s.h, l.styles.border(&s).left.is_some())
+    };
+    let ok = ("1.234,50 €".to_string(), true, 14., Some(0x112233), Some(0xFFEE00), HAlign::Center, true);
+    assert_eq!(scan(&l), ok);
+    assert_eq!(scan(&saved(&mut e, &l)), ok);
+    e.style(&mut l, 0, r("A1"), &|_, _| vec![Restyle::Decimals(-1), Restyle::Bold(false)]).unwrap();
+    assert_eq!((ve(&l, 0, "A1"), scan(&l).1), ("1.234,5 €".into(), false));
+    // Whole columns and rows.
+    let col = Range { f0: 0, c0: 1, f1: crate::MAX_ROWS - 1, c1: 2 };
+    e.style(&mut l, 0, col, &|_, _| vec![Restyle::Italic(true)]).unwrap();
+    e.style(&mut l, 0, Range { f0: 4, c0: 0, f1: 4, c1: crate::MAX_COLS - 1 }, &|_, _| vec![Restyle::Strike(true)]).unwrap();
+    for l in [&l, &saved(&mut e, &l)] {
+        let fu = |f, c| l.styles.font(l.styles.style(l.sheets[0].style(f, c))).clone();
+        assert!(fu(1, 1).italic && fu(1, 1).bold && fu(900, 2).italic && !fu(900, 3).italic);
+        assert!(fu(4, 2).strike && fu(4, 2).italic && fu(4, 9).strike && !fu(4, 9).italic);
+    }
+    e.width(&mut l, 0, 1, 1, 133.).unwrap();
+    e.height(&mut l, 0, 7, 8, 50.).unwrap();
+    e.merge(&mut l, 0, r("D1:E2")).unwrap();
+    e.freeze(&mut l, 0, 1, 1).unwrap();
+    let g = saved(&mut e, &l);
+    assert_eq!((g.sheets[0].width.size(1), g.sheets[0].height.size(8).round(), g.sheets[0].frozen, g.sheets[0].merged.len()), (133., 50., (1, 1), 1));
+    assert!(g.styles.font(g.styles.style(g.sheets[0].style(900, 1))).italic);
+    while e.undo(&mut l, false).is_some() {}
+    assert_eq!((l.sheets[0].num_cells(), l.sheets[0].frozen, l.sheets[0].width.size(1)), (0, (0, 0), 64.));
+    assert_eq!(all(&saved(&mut e, &l)), all(&l));
+}
+
+#[test]
+fn decimals() {
+    use crate::stylize::with_decimals as d;
+    assert_eq!((d("General", 1), d("0.00%", 1), d("0.0", -1)), ("0.0".into(), "0.000%".into(), "0".into()));
+    assert_eq!(d("#,##0.00\\ \"€\";[Red]-#,##0.00\\ \"€\"", -1), "#,##0.0\\ \"€\";[Red]-#,##0.0\\ \"€\"");
+    assert_eq!(d("dd/mm/yyyy", 1), "dd/mm/yyyy");
+}
+
+#[test]
+fn copy_move_and_fill() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "1"), ("A2", "2"), ("B1", "=A1*10"), ("C1", "=B1+$A$1"), ("D1", "lunes 1")]);
+    e.fill_in(&mut l, 0, r("B1"), r("B1:B4")).unwrap();
+    e.fill_in(&mut l, 0, r("A1:A2"), r("A1:A4")).unwrap();
+    e.fill_in(&mut l, 0, r("D1"), r("D1:D3")).unwrap();
+    assert_eq!((f(&l, 0, "B4"), ve(&l, 0, "B4"), ve(&l, 0, "A4"), ve(&l, 0, "D3")), ("A4*10".into(), "40".into(), "4".into(), "lunes 3".into()));
+    let c = Editor::copy(&l, 0, r("B1:C1"), String::new(), false);
+    assert_eq!(e.paste(&mut l, 0, r("B6"), &c, false).unwrap(), r("B6:C6"));
+    assert_eq!((f(&l, 0, "B6"), f(&l, 0, "C6")), ("A6*10".into(), "B6+$A$1".into()));
+    let c = Editor::copy(&l, 0, r("B1"), String::new(), false);
+    e.paste(&mut l, 0, r("F1:F3"), &c, true).unwrap();
+    assert_eq!((f(&l, 0, "F2"), ve(&l, 0, "F2")), ("".into(), "10".into()));
+    // When cutting, formulas follow what was moved.
+    let c = Editor::copy(&l, 0, r("A1:A4"), String::new(), true);
+    e.paste(&mut l, 0, r("H2"), &c, false).unwrap();
+    assert_eq!((f(&l, 0, "B1"), f(&l, 0, "C1"), ve(&l, 0, "C1"), ve(&l, 0, "A1")), ("H2*10".into(), "B1+$H$2".into(), "11".into(), "".into()));
+    assert_eq!(all(&saved(&mut e, &l)), all(&l));
+    e.undo(&mut l, false).unwrap();
+    assert_eq!((f(&l, 0, "B1"), ve(&l, 0, "C1"), ve(&l, 0, "A1")), ("A1*10".into(), "11".into(), "1".into()));
+    assert_eq!(e.paste_text(&mut l, 0, (9, 0), "a\t1,5\r\n\"x\ny\"\t=MAL(\r\n").unwrap(), r("A10:B11"));
+    assert_eq!((ve(&l, 0, "B10"), ve(&l, 0, "A11"), ve(&l, 0, "B11")), ("1,5".into(), "x\ny".into(), "=MAL(".into()));
+}
+
+#[test]
+fn sorts() {
+    let (mut l, mut e) = empty();
+    for (i, (a, b)) in [("pera", "3"), ("Árbol", "1"), ("", "9"), ("casa", "2")].iter().enumerate() {
+        put(&mut e, &mut l, &[(&format!("A{}", i + 1), a), (&format!("B{}", i + 1), b), (&format!("C{}", i + 1), &format!("=B{}*2", i + 1))]);
+    }
+    e.sort(&mut l, 0, r("A1:C4"), 1, true).unwrap();
+    assert_eq!(["B1", "B2", "B3", "B4", "C4"].map(|c| ve(&l, 0, c)), ["9", "3", "2", "1", "2"]);
+    assert_eq!(f(&l, 0, "C4"), "B4*2");
+    e.sort(&mut l, 0, r("A1:C4"), 0, false).unwrap();
+    assert_eq!(["A1", "A2", "A3", "A4"].map(|c| ve(&l, 0, c)), ["Árbol", "casa", "pera", ""]);
+}
+
+#[test]
+fn structure() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "1"), ("A2", "2"), ("A3", "3"), ("A4", "=SUMA(A1:A3)"), ("B1", "=FILA()")]);
+    assert_eq!(e.add_sheet(&mut l, 0).unwrap(), 1);
+    e.write(&mut l, 1, vec![(0, 0, "=Hoja1!A4*2".into()), (1, 0, "=Hoja1!A2".into())]).unwrap();
+    assert_eq!(ve(&l, 1, "A1"), "12");
+    e.insert(&mut l, 0, Axis2::Rows, 1, 1).unwrap();
+    assert_eq!((f(&l, 0, "A5"), f(&l, 1, "A1"), f(&l, 1, "A2")), ("SUM(A1:A4)".into(), "Hoja1!A5*2".into(), "Hoja1!A3".into()));
+    e.insert(&mut l, 0, Axis2::Rows, 2, -1).unwrap();
+    assert_eq!((f(&l, 0, "A4"), ve(&l, 0, "A4"), ve(&l, 1, "A1"), ve(&l, 1, "A2")), ("SUM(A1:A3)".into(), "4".into(), "8".into(), "#¡REF!".into()));
+    e.insert(&mut l, 0, Axis2::Columns, 0, 1).unwrap();
+    assert_eq!((f(&l, 0, "B4"), ve(&l, 0, "C1")), ("SUM(B1:B3)".into(), "1".into()));
+    e.rename(&mut l, 0, "Mis datos").unwrap();
+    assert_eq!((f(&l, 1, "A1"), ve(&l, 1, "A1")), ("'Mis datos'!B4*2".into(), "8".into()));
+    assert!(e.rename(&mut l, 0, "hoja2").is_err() && e.rename(&mut l, 0, "a/b").is_err());
+    let g = saved(&mut e, &l);
+    assert_eq!(all(&g), all(&l));
+    e.remove_sheet(&mut l, 0).unwrap();
+    assert_eq!((l.sheets.len(), ve(&l, 0, "A1")), (1, "#¡REF!".into()));
+    assert!(e.remove_sheet(&mut l, 0).is_err());
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    assert!(!q.exists("xl/worksheets/sheet1.xml") && !String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap().contains("sheet1.xml"));
+    for _ in 0..2 {
+        e.undo(&mut l, false).unwrap();
+    }
+    assert_eq!((l.sheets.len(), l.sheets[0].name.as_str(), ve(&l, 1, "A1")), (2, "Hoja1", "8".into()));
+    while e.undo(&mut l, false).is_some() {}
+    assert_eq!((l.sheets.len(), l.sheets[0].num_cells()), (1, 0));
+}
+
+#[test]
+fn csv() {
+    let ida = |b: &[u8], v: &[(u32, u32, &str)]| {
+        let mut l = crate::csv::read(crate::csv::decode(b.to_vec()), "a".into());
+        let mut e = Editor::new(b.to_vec(), true).unwrap();
+        for (f, c, t) in v {
+            e.write(&mut l, 0, vec![(*f, *c, t.to_string())]).unwrap();
+        }
+        (e.bytes(&l).unwrap(), l, e)
+    };
+    assert_eq!(ida("a;b\r\n\"x\";  2 ;\r\n\r\n".as_bytes(), &[(1, 1, "a;b")]).0, b"a;b\r\n\"x\";\"a;b\";\r\n\r\n");
+    assert_eq!(ida(b"a,b\n1,2", &[(3, 1, "di \"no\""), (0, 0, "")]).0, b",b\n1,2\n\n,\"di \"\"no\"\"\"\n");
+    assert_eq!(ida(b"a\xf1o;1\n", &[(0, 1, "\u{20ac}")]).0, b"a\xf1o;\x80\n");
+    assert_eq!(ida(b"a\xf1o;1\n", &[(0, 1, "\u{3b1}")]).0, "\u{feff}año;α\n".as_bytes());
+    assert_eq!(ida(b"\xff\xfea\0;\0b\0", &[(0, 1, "c")]).0, b"\xff\xfea\0;\0c\0");
+    assert_eq!(ida(b"", &[(0, 0, "x")]).0, b"x\n");
+    let (_, mut l, mut e) = ida(b"a;00123\n1,5;=x\n", &[]);
+    assert!(e.style(&mut l, 0, r("A1"), &|_, _| vec![Restyle::Bold(true)]).is_err() && e.add_sheet(&mut l, 0).is_err());
+    e.to_excel(&mut l).unwrap();
+    assert_eq!((cell_value(&l, &l.sheets[0], 1, 0), cell_value(&l, &l.sheets[0], 0, 1), ve(&l, 0, "B2")), (Value::Num(1.5), Value::Txt("00123".into()), "=x".into()));
+    assert_eq!(all(&saved(&mut e, &l)), all(&l));
+}
+
+/// Many random changes: what is saved is always what is visible, and undo goes back to the start.
+#[test]
+fn random_edits() {
+    let mut s = 12345u64;
+    let mut random = move |n: u64| {
+        s ^= s << 13;
+        s ^= s >> 7;
+        s ^= s << 17;
+        s % n
+    };
+    for roundtrip in 0..25 {
+        let (mut l, mut e) = if roundtrip % 2 == 0 {
+            empty()
+        } else {
+            let mut q = crate::blank::template("Hoja1");
+            q.set("xl/worksheets/sheet1.xml", ODD.into());
+            open(&q.write().unwrap())
+        };
+        let start = all(&l);
+        let mut states = vec![];
+        for _ in 0..40 {
+            let i = random(l.sheets.len() as u64) as usize;
+            let (f, c) = (random(8) as u32, random(6) as u32);
+            let g = Range { f0: f, c0: c, f1: f + random(3) as u32, c1: c + random(3) as u32 };
+            let before = all(&l);
+            let v = e.version();
+            let r = match random(12) {
+                0..=2 => e.write(&mut l, i, vec![(f, c, random(100).to_string())]),
+                3 | 4 => e.write(&mut l, i, vec![(f, c, format!("=SUMA(A{}:{}{})+{}{}", random(6) + 1, crate::letters(random(5) as u32), random(8) + 1, crate::letters(random(6) as u32), random(8) + 1))]),
+                5 => e.delete(&mut l, i, g),
+                6 => e.style(&mut l, i, g, &|f, _| vec![Restyle::Bold(f % 2 == 0)]),
+                7 => e.insert(&mut l, i, if f % 2 == 0 { Axis2::Rows } else { Axis2::Columns }, c, if random(2) == 0 { 1 } else { -1 }),
+                8 => {
+                    let c = Editor::copy(&l, i, g, String::new(), random(2) == 0);
+                    e.paste(&mut l, i, Range::single(random(8) as u32, random(6) as u32), &c, false).map(|_| ())
+                }
+                9 => e.fill_in(&mut l, i, Range { f1: f, ..g }, Range { f1: f + 3, ..g }),
+                10 => e.add_sheet(&mut l, i).map(|_| ()),
+                _ => e.rename(&mut l, i, &format!("Hoja {}", random(1000))),
+            };
+            match r {
+                Ok(()) => {
+                    if e.version() != v {
+                        states.push(before);
+                    }
+                }
+                Err(_) => assert_eq!(before, all(&l)),
+            }
+            if random(6) == 0 {
+                assert_eq!(all(&saved(&mut e, &l)), all(&l));
+            }
+        }
+        let end = all(&l);
+        assert_eq!(all(&saved(&mut e, &l)), end);
+        for x in states.iter().rev() {
+            e.undo(&mut l, false).unwrap();
+            assert_eq!(&all(&l), x);
+        }
+        assert_eq!(all(&l), start);
+        assert_eq!(all(&saved(&mut e, &l)), start);
+        while e.undo(&mut l, true).is_some() {}
+        assert_eq!(all(&l), end);
+        assert_eq!(all(&saved(&mut e, &l)), end);
+    }
+}
+#[test]
+fn legacy_and_modern_comments() {
+    let mut q = crate::blank::template("H");
+    let rel = |t: &str| format!("http://schemas.openxmlformats.org/officeDocument/2006/relationships/{t}");
+    q.set("xl/worksheets/_rels/sheet1.xml.rels", format!("<Relationships><Relationship Id='a' Type='{}' Target='../c.xml'/><Relationship Id='b' Type='{}' Target='../t.xml'/></Relationships>", rel("comments"), rel("threadedComment")).into_bytes());
+    q.set("xl/c.xml", "<comments><authors><author>Ana</author></authors><commentList><comment ref='B2' authorId='0'><text><r><t>Mira</t></r></text></comment><comment ref='C3' authorId='0'><text><t>relleno</t></text></comment></commentList></comments>".into());
+    q.set("xl/t.xml", "<ThreadedComments><threadedComment ref='C3' personId='1'><text>Hola</text></threadedComment><threadedComment ref='C3'><text>Adiós</text></threadedComment></ThreadedComments>".into());
+    q.set("xl/persons/person.xml", "<personList><person id='1' displayName='Eva'/></personList>".into());
+    let (l, _) = open(&q.write().unwrap());
+    let v: Vec<(&(u32, u32), &str)> = l.sheets[0].comments.iter().map(|c| (c.0, c.1.as_str())).collect();
+    assert_eq!(v, [(&(1, 1), "Ana:\nMira"), (&(2, 2), "Eva:\nHola\n\nAdiós")]);
+}
+#[test]
+fn paper_saves_and_undoes() {
+    use ooxml::paper::Page;
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "x")]);
+    let before = l.sheets[0].print.clone();
+    for p in [Page::Paper(1), Page::Rotated(true), Page::Margins(2), Page::Fit(Some((1, 0))), Page::Gridlines(true)] {
+        e.page(&mut l, 0, p).unwrap();
+    }
+    let i = open(&e.bytes(&l).unwrap()).0.sheets[0].print.clone();
+    assert_eq!((i.paper.0.round(), i.paper.1.round(), i.fit, i.gridlines), (1191., 842., Some((1, 0)), true));
+    assert_eq!(ooxml::paper::margins([i.margin[2], i.margin[1], i.margin[3], i.margin[0]]), Some(2));
+    e.page(&mut l, 0, Page::Fit(None)).unwrap();
+    assert_eq!(open(&e.bytes(&l).unwrap()).0.sheets[0].print.fit, None);
+    for _ in 0..6 {
+        e.undo(&mut l, false).unwrap();
+    }
+    assert_eq!(l.sheets[0].print, before);
+}
+#[test]
+fn header_and_footer() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "x")]);
+    e.set_header_footer(&mut l, 0, false, "Pérez & hijos", false).unwrap();
+    e.set_header_footer(&mut l, 0, true, "12 uvas", true).unwrap();
+    let i = open(&e.bytes(&l).unwrap()).0.sheets[0].print.clone();
+    assert_eq!(i.area(false), ("Pérez & hijos".into(), false, false));
+    assert_eq!(i.area(true), ("12 uvas".into(), true, false));
+    assert!(e.set_header_footer(&mut l, 0, true, &"a".repeat(300), true).is_err());
+    let unusual = crate::Print { footer: "&L&\"Arial,Bold\"&12Hola&R&D".into(), ..i };
+    assert_eq!(unusual.area(true), ("Hola".into(), false, true));
+}
+fn column(l: &Workbook, c: &str, n: u32) -> Vec<String> {
+    (1..=n).map(|f| ve(l, 0, &format!("{c}{f}"))).collect()
+}
+#[test]
+fn filter_hidden_rows_are_untouched() {
+    let make = || {
+        let (mut l, mut e) = empty();
+        let v = [("A1", "tipo"), ("B1", "n"), ("C1", "doble"), ("A2", "rojo"), ("A3", "azul"), ("A4", "rojo"), ("A5", "verde"), ("B2", "3"), ("B3", "2"), ("B4", "1"), ("B5", "4"), ("C2", "=B2*2"), ("C3", "=B3*2"), ("C4", "=B4*2"), ("C5", "=B5*2"), ("A6", "fin")];
+        put(&mut e, &mut l, &v);
+        e.filter_values(&mut l, 0, Some(r("A1:C5"))).unwrap();
+        e.filter_column(&mut l, 0, 0, Some(vec!["rojo".into(), "verde".into()])).unwrap();
+        (l, e)
+    };
+    let (mut l, mut e) = make();
+    e.delete(&mut l, 0, r("B2:B5")).unwrap();
+    assert_eq!(column(&l, "B", 5), ["n", "", "2", "", ""]);
+    e.undo(&mut l, false);
+    // Copying brings only what is visible, with the formulas adjusted to their new row.
+    let c = Editor::copy(&l, 0, r("A2:C5"), String::new(), false);
+    e.paste(&mut l, 0, r("A10"), &c, false).unwrap();
+    assert_eq!((column(&l, "A", 13)[9..].to_vec(), f(&l, 0, "C11"), ve(&l, 0, "C11")), (vec!["rojo".into(), "rojo".into(), "verde".into(), "".into()], "B11*2".into(), "2".into()));
+    e.style(&mut l, 0, r("A2:A5"), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+    let bold = |l: &Workbook, f: u32| l.styles.font(l.styles.style(l.sheets[0].style(f, 0))).bold;
+    assert_eq!((bold(&l, 1), bold(&l, 2), bold(&l, 3)), (true, false, true));
+    e.sort(&mut l, 0, r("A2:C5"), 1, false).unwrap();
+    assert_eq!(column(&l, "B", 5), ["n", "1", "2", "3", "4"]);
+    let (mut l, mut e) = make();
+    e.mark_saved();
+    e.remove_rows(&mut l, 0, 1, 4).unwrap();
+    assert_eq!(column(&l, "A", 4), ["tipo", "azul", "fin", ""]);
+    e.undo(&mut l, false);
+    assert_eq!(column(&l, "A", 6), ["tipo", "rojo", "azul", "rojo", "verde", "fin"]);
+    assert!(!e.is_modified());
+    e.fill_in(&mut l, 0, r("B2"), r("B2:B5")).unwrap();
+    assert_eq!(column(&l, "B", 5), ["n", "3", "2", "3", "3"]);
+}
+#[test]
+fn sheet_named_with_entities_or_lowercase() {
+    let mut l0 = empty();
+    l0.1.rename(&mut l0.0, 0, "Año").unwrap();
+    let i = l0.1.add_sheet(&mut l0.0, 0).unwrap();
+    put(&mut l0.1, &mut l0.0, &[("A5", "50")]);
+    l0.1.write(&mut l0.0, i, vec![(0, 0, "=Año!A5".into())]).unwrap();
+    let b = l0.1.bytes(&l0.0).unwrap();
+    for other in ["A&#241;o!A5", "año!A5"] {
+        let mut q = Package::from_bytes(b.clone()).unwrap();
+        let p = q.names().find(|n| n.contains("sheet2")).unwrap().to_string();
+        let s = String::from_utf8(q.part(&p).unwrap()).unwrap();
+        assert!(s.contains("Año!A5"), "{s}");
+        q.set(&p, s.replace("Año!A5", other).into_bytes());
+        let (mut l, mut e) = open(&q.write().unwrap());
+        e.insert(&mut l, 0, Axis2::Rows, 0, 1).unwrap();
+        assert_eq!((f(&l, i, "A1").to_lowercase(), ve(&l, i, "A1")), ("año!a6".into(), "50".into()), "{other}");
+    }
+}
+#[test]
+fn moving_cells_carries_names_and_rules() {
+    let mut q = crate::blank::template("H");
+    let p = q.names().find(|n| n.ends_with("workbook.xml")).unwrap().to_string();
+    let s = String::from_utf8(q.part(&p).unwrap()).unwrap();
+    q.set(&p, s.replace("</sheets>", "</sheets><definedNames><definedName name=\"Total\">H!$A$3</definedName></definedNames>").into_bytes());
+    let h = q.names().find(|n| n.contains("sheet1.xml") && !n.contains("rels")).unwrap().to_string();
+    let s = String::from_utf8(q.part(&h).unwrap()).unwrap();
+    let cf = "<conditionalFormatting sqref=\"C1:C5\"><cfRule type=\"expression\" priority=\"1\"><formula>$A$3&gt;1</formula></cfRule></conditionalFormatting>";
+    let s = if s.contains("<pageMargins") { s.replace("<pageMargins", &format!("{cf}<pageMargins")) } else { s.replace("</worksheet>", &format!("{cf}</worksheet>")) };
+    q.set(&h, s.into_bytes());
+    let (mut l, mut e) = open(&q.write().unwrap());
+    put(&mut e, &mut l, &[("A3", "30"), ("B1", "=Total*2"), ("B2", "=A3+1")]);
+    assert_eq!(ve(&l, 0, "B1"), "60");
+    let c = Editor::copy(&l, 0, r("A3"), String::new(), true);
+    e.paste(&mut l, 0, r("A10"), &c, false).unwrap();
+    assert_eq!((ve(&l, 0, "B1"), ve(&l, 0, "B2"), l.names[0].formula.as_str()), ("60".into(), "31".into(), "H!$A$10"));
+    put(&mut e, &mut l, &[("A10", "5")]);
+    assert_eq!(ve(&l, 0, "B1"), "10");
+    let x = String::from_utf8(Package::from_bytes(e.bytes(&l).unwrap()).unwrap().part(&h).unwrap()).unwrap();
+    assert!(x.contains("<formula>$A$10&gt;1"), "{x}");
+    e.undo(&mut l, false);
+    e.undo(&mut l, false);
+    assert_eq!((ve(&l, 0, "A3"), l.names[0].formula.as_str()), ("30".into(), "H!$A$3"));
+}
+#[test]
+fn dynamic_array_keeps_its_mark() {
+    let mut q = crate::blank::template("H");
+    let h = q.names().find(|n| n.contains("sheet1.xml") && !n.contains("rels")).unwrap().to_string();
+    q.set(&h, b"<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"C1\" cm=\"1\"><f t=\"array\" ref=\"C1:C2\">_xlfn.UNIQUE(A1:A2)</f><v>1</v></c></row><row r=\"2\"><c r=\"A2\"><v>2</v></c><c r=\"C2\"><v>2</v></c></row></sheetData></worksheet>".to_vec());
+    let (mut l, mut e) = open(&q.write().unwrap());
+    put(&mut e, &mut l, &[("A2", "7")]);
+    let x = String::from_utf8(Package::from_bytes(e.bytes(&l).unwrap()).unwrap().part(&h).unwrap()).unwrap();
+    assert!(x.contains("cm=\"1\"") && x.contains("t=\"array\" ref=\"C1:C2\""), "{x}");
+}
+#[test]
+fn indexed_lookups_stay_current() {
+    let (mut l, mut e) = empty();
+    put(&mut e, &mut l, &[("A1", "3"), ("A2", "pera"), ("A3", "=A1*3"), ("A4", "Pera"), ("A5", "7")]);
+    put(&mut e, &mut l, &[("B1", "=COINCIDIR(9;A1:A5;0)"), ("B2", "=CONTAR.SI(A1:A5;\"pera\")"), ("B3", "=SUMAR.SI(A1:A5;9;A1:A5)"), ("B4", "=BUSCARV(7;A1:A5;1;FALSO)"), ("B5", "=COINCIDIR(5;A1:A5)")]);
+    let v = |l: &Workbook| ["B1", "B2", "B3", "B4", "B5"].map(|c| ve(l, 0, c));
+    assert_eq!(v(&l), ["3", "2", "9", "7", "1"]);
+    // Changes a cell that is both data and a formula of the table: everything is recalculated with it.
+    put(&mut e, &mut l, &[("A1", "4")]);
+    assert_eq!(v(&l), ["#N/D", "2", "0", "7", "1"]);
+    put(&mut e, &mut l, &[("A2", "12")]);
+    assert_eq!(v(&l), ["#N/D", "1", "0", "7", "1"]);
+    e.undo(&mut l, false);
+    e.undo(&mut l, false);
+    assert_eq!(v(&l), ["3", "2", "9", "7", "1"]);
+}
+#[test]
+fn array_formulas_stay_current() {
+    let mut p = crate::blank::template("Hoja1");
+    let n = p.names().find(|n| n.contains("worksheets/")).unwrap().to_string();
+    let x = String::from_utf8(p.part(&n).unwrap()).unwrap();
+    let data = "<sheetData>\
+        <row r='1'><c r='A1'><v>3</v></c><c r='B1'><f t='array' ref='B1:B3'>A1:A3*2</f><v>6</v></c><c r='C1'><f t='array' ref='C1'>SUM(A1:A3*A1:A3)</f><v>14</v></c>\
+        <c r='D1' cm='1'><f t='array' ref='D1:D3'>_xlfn._xlws.SORT(A1:A3)</f><v>1</v></c></row>\
+        <row r='2'><c r='A2'><v>1</v></c><c r='B2'><v>2</v></c><c r='D2'><v>2</v></c></row>\
+        <row r='3'><c r='A3'><v>2</v></c><c r='B3'><v>4</v></c><c r='D3'><v>3</v></c><c r='E3'><f>SUM(B1:B3)</f><v>12</v></c></row></sheetData>";
+    let x = x.replacen("<sheetData/>", data, 1);
+    p.set(&n, x.into_bytes());
+    let (mut l, mut e) = open(&p.write().unwrap());
+    let v = |l: &Workbook| ["B1", "B2", "B3", "C1", "D1", "D2", "D3", "E3"].map(|c| ve(l, 0, c)).join(" ");
+    assert_eq!(v(&l), "6 2 4 14 1 2 3 12");
+    put(&mut e, &mut l, &[("A2", "10")]);
+    assert_eq!(v(&l), "6 20 4 113 2 3 10 30");
+    assert!(e.write(&mut l, 0, vec![(2, 1, "1".into())]).is_err());
+    e.undo(&mut l, false);
+    assert_eq!(v(&l), "6 2 4 14 1 2 3 12");
+}
+
+#[test]
+fn first_edit_with_prepared_graph() {
+    let (mut l, mut e) = empty();
+    let n = 6_000u32;
+    let v: Vec<(u32, u32, String)> = (0..n).flat_map(|i| [(i, 0, format!("{i}")), (i, 1, format!("=A{}*2", i + 1))]).collect();
+    e.write(&mut l, 0, v).unwrap();
+    let b = e.bytes(&l).unwrap();
+    let (mut l, mut e) = open(&b);
+    e.receive_graph(crate::recalc::prepare(&l));
+    put(&mut e, &mut l, &[("A10", "100")]);
+    assert_eq!((ve(&l, 0, "B10"), ve(&l, 0, "B11")), ("200".into(), "20".into()));
+    // A graph made from a workbook that changed since is not used.
+    let (mut l, mut e) = open(&b);
+    let pending = crate::recalc::prepare(&l);
+    put(&mut e, &mut l, &[("A1", "7")]);
+    e.receive_graph(pending);
+    put(&mut e, &mut l, &[("A2", "8"), ("B3", "=A1+A2")]);
+    put(&mut e, &mut l, &[("A1", "1")]);
+    assert_eq!((ve(&l, 0, "B1"), ve(&l, 0, "B2"), ve(&l, 0, "B3")), ("2".into(), "16".into(), "9".into()));
+}

@@ -1,0 +1,811 @@
+use crate::edit::*;
+use crate::*;
+use ooxml::Package;
+
+fn editor_with(body: &str) -> Editor {
+    let mut q = crate::blank::template();
+    q.set("word/document.xml", format!("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
+    Editor::new(q.write().unwrap()).unwrap()
+}
+fn texts(e: &Editor) -> Vec<String> {
+    let mut v = vec![];
+    for s in &e.doc.sections {
+        paragraphs(&s.blocks, &mut |p| v.push(p.logical()));
+    }
+    v
+}
+fn xml(e: &mut Editor) -> String {
+    let b = e.bytes().unwrap();
+    String::from_utf8(Package::from_bytes(b).unwrap().part("word/document.xml").unwrap().to_vec()).unwrap()
+}
+fn pos_at(e: &Editor, p: usize, i: u32) -> TextPos {
+    let mut s = e.start();
+    for _ in 0..p {
+        s.p = e.neighbor(s.p, 1).unwrap();
+    }
+    TextPos { i, ..s }
+}
+fn p(s: &str) -> String {
+    format!("<w:p><w:r><w:t>{s}</w:t></w:r></w:p>")
+}
+
+#[test]
+fn type_delete_and_undo() {
+    let mut e = Editor::blank();
+    let mut s = (e.start(), e.start());
+    for c in ["H", "o", "l", "a", " ", "ñ"] {
+        s = e.write(s, c, &[]).unwrap();
+    }
+    assert_eq!(texts(&e), ["Hola ñ"]);
+    s = e.split(s).unwrap();
+    s = e.write(s, "a\tb\nc", &[]).unwrap();
+    assert_eq!(texts(&e), ["Hola ñ", "a\tb\nc"]);
+    s = e.delete_forward(s.1, -1, false).unwrap();
+    s = e.delete_forward(s.1, -1, false).unwrap();
+    assert_eq!(texts(&e)[1], "a\tb");
+    s = e.delete_forward(TextPos { i: 0, ..s.1 }, -1, false).unwrap();
+    assert_eq!(texts(&e), ["Hola ña\tb"]);
+    assert_eq!(s.1.i, 7);
+    let x = xml(&mut e);
+    assert!(x.contains("<w:tab/>") && x.contains("xml:space") == x.contains("Hola ñ<") && e.is_modified());
+    while e.undo(false).is_some() {}
+    assert_eq!(texts(&e), [""]);
+    assert!(!e.is_modified());
+    while e.undo(true).is_some() {}
+    assert_eq!(texts(&e), ["Hola ña\tb"]);
+    // The first six letters are a single step.
+    let mut n = 0;
+    while e.undo(false).is_some() {
+        n += 1;
+    }
+    assert!(n <= 6, "{n}");
+}
+
+#[test]
+fn format_splits_runs() {
+    let mut e = editor_with(&p("uno dos tres"));
+    let s = (pos_at(&e, 0, 4), pos_at(&e, 0, 7));
+    e.format_value(s, &[CharFormat::Bold(true), CharFormat::Color(Some(0xFF0000)), CharFormat::Size(20.)]).unwrap();
+    assert_eq!(texts(&e), ["uno dos tres"]);
+    let q = e.paragraph(s.0.p).unwrap();
+    let v: Vec<_> = q.chunks.iter().map(|t| (matches!(&t.content, RunContent::Text(x) if x == "dos"), t.prop.bold, t.prop.size)).collect();
+    assert_eq!(v, [(false, false, 11.), (true, true, 20.), (false, false, 11.)]);
+    // What is typed after inherits, and removing it leaves no trace in the rest.
+    let t = e.write((s.1, s.1), "X", &[]).unwrap();
+    assert!(e.paragraph(s.0.p).unwrap().chunks.iter().any(|t| matches!(&t.content, RunContent::Text(x) if x == "dosX")));
+    e.write(t, "Y", &[CharFormat::Bold(false)]).unwrap();
+    assert!(e.paragraph(s.0.p).unwrap().chunks.iter().any(|t| matches!(&t.content, RunContent::Text(x) if x == "Y") && !t.prop.bold));
+    xml(&mut e);
+}
+
+#[test]
+fn nothing_is_lost() {
+    let unusual = "<w:p w:rsidR=\"00AA\"><w:pPr><w:jc w:val=\"center\"/><w:cosaRara w:val=\"7\"/></w:pPr><w:bookmarkStart w:id=\"1\" w:name=\"aqui\"/><w:r><w:t>antes </w:t></w:r><w:hyperlink r:id=\"rId9\"><w:r><w:t>enlace</w:t></w:r></w:hyperlink><w:bookmarkEnd w:id=\"1\"/><w:r><w:t> después</w:t></w:r></w:p>";
+    let mut e = editor_with(unusual);
+    // At the end of a link, typing goes outside it.
+    e.write((pos_at(&e, 0, 12), pos_at(&e, 0, 12)), "!", &[]).unwrap();
+    let x = xml(&mut e);
+    assert!(x.contains("cosaRara") && x.contains("aqui") && x.contains("00AA") && x.contains("<w:t>enlace</w:t>"), "{x}");
+    assert_eq!(texts(&e), ["antes enlace! después"]);
+    let s = e.split((pos_at(&e, 0, 8), pos_at(&e, 0, 8))).unwrap();
+    assert_eq!(texts(&e), ["antes en", "lace! después"]);
+    assert_eq!(s.1, pos_at(&e, 1, 0));
+    let x = xml(&mut e);
+    assert_eq!(x.matches("w:hyperlink r:id").count(), 2);
+    assert_eq!(x.matches("bookmarkStart").count(), 1);
+    e.delete((pos_at(&e, 0, 6), pos_at(&e, 1, 4))).unwrap();
+    assert_eq!(texts(&e), ["antes ! después"]);
+    assert!(!xml(&mut e).contains("hyperlink"));
+}
+
+#[test]
+fn sections_and_tables() {
+    let t = "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"100\"/><w:gridCol w:w=\"100\"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>a</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>b</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+    let mut e = editor_with(&format!("<w:p><w:pPr><w:sectPr/></w:pPr><w:r><w:t>primera</w:t></w:r></w:p>{}{t}{}", p("medio"), p("fin")));
+    assert_eq!(e.doc.sections.len(), 2);
+    e.split((pos_at(&e, 0, 3), pos_at(&e, 0, 3))).unwrap();
+    assert_eq!((e.doc.sections.len(), texts(&e)[..2].join("|")), (2, "pri|mera".into()));
+    // Deleting across the whole table takes it away; between cells it only empties.
+    let (a, b) = (pos_at(&e, 3, 0), pos_at(&e, 4, 1));
+    e.delete((a, b)).unwrap();
+    assert_eq!(texts(&e), ["pri", "mera", "medio", "", "", "fin"]);
+    e.undo(false);
+    let c = pos_at(&e, 3, 1);
+    e.table(c, false, false).unwrap();
+    e.table(c, true, false).unwrap();
+    assert_eq!(texts(&e), ["pri", "mera", "medio", "a", "", "b", "", "", "", "fin"]);
+    e.table(c, true, true).unwrap();
+    e.table(pos_at(&e, 4, 0), false, true).unwrap();
+    assert_eq!(texts(&e).len(), 6);
+    xml(&mut e);
+    // Backspace after a table does not break it.
+    let f = pos_at(&e, 5, 0);
+    assert_eq!(e.delete_forward(f, -1, false).unwrap().1, f);
+    e.delete((pos_at(&e, 2, 2), f)).unwrap();
+    assert_eq!(texts(&e), ["pri", "mera", "mefin"]);
+    xml(&mut e);
+}
+
+#[test]
+fn lists_styles_and_new_tables() {
+    let mut e = Editor::blank();
+    let s = (e.start(), e.start());
+    let s = e.write(s, "Título", &[]).unwrap();
+    let k = e.styles().into_iter().find(|x| x.1 == "Título 1").unwrap().0;
+    let s = e.paragraphs_with(s, &ParaFormat::Style(k)).unwrap();
+    assert_eq!(e.paragraph(s.1.p).unwrap().end.size, 18.);
+    let s = e.split(s).unwrap();
+    assert_eq!(e.paragraph(s.1.p).unwrap().end.size, 11.);
+    let s = e.write(s, "uno", &[]).unwrap();
+    let s = e.paragraphs_with(s, &ParaFormat::List(Some(true))).unwrap();
+    let s = e.split(s).unwrap();
+    let s = e.write(s, "dos", &[]).unwrap();
+    assert_eq!(e.paragraph(s.1.p).unwrap().mark.as_ref().unwrap().text, "2.");
+    let s = e.paragraphs_with(s, &ParaFormat::Level(1)).unwrap();
+    assert_eq!(e.paragraph(s.1.p).unwrap().mark.as_ref().unwrap().text, "a.");
+    let s = e.split(s).unwrap();
+    let s = e.split(s).unwrap();
+    assert!(e.paragraph(s.1.p).unwrap().mark.is_none());
+    let s = e.paragraphs_with(s, &ParaFormat::Align(Align::Center)).unwrap();
+    let s = e.insert_table(s, 2, 3).unwrap();
+    assert!(e.in_table(s.1.p));
+    let s = e.write(s, "celda", &[]).unwrap();
+    let s = e.insert_image(s, b"\x89PNG\r\n\x1a\nnada".to_vec(), "png", 100, 50).unwrap();
+    assert_eq!(e.logical(s.1.p), "celda\u{1}");
+    let b = e.bytes().unwrap();
+    let mut f = Editor::new(b).unwrap();
+    assert_eq!(texts(&f), texts(&e));
+    assert!(f.styles().iter().any(|x| x.1 == "Título 1" && !x.0.starts_with('+')));
+    f.remove_table(pos_at(&f, 5, 0)).unwrap();
+    xml(&mut f);
+}
+
+#[test]
+fn paste_and_replace() {
+    let mut e = editor_with(&format!("{}{}", p("Casa casa"), p("otra <w:b/>").replace("<w:b/>", "CASA")));
+    let s = e.paste_text((pos_at(&e, 0, 4), pos_at(&e, 0, 4)), "1\r\n2\n3").unwrap();
+    assert_eq!(texts(&e), ["Casa1", "2", "3 casa", "otra CASA"]);
+    assert_eq!(s.1, pos_at(&e, 2, 1));
+    let (n, _) = e.replace("casa", "piso", None, s).unwrap();
+    assert_eq!((n, texts(&e).join("|")), (3, "piso1|2|3 piso|otra piso".into()));
+    let r = e.copy((pos_at(&e, 0, 4), pos_at(&e, 2, 1))).unwrap();
+    let s = e.paste((pos_at(&e, 3, 5), pos_at(&e, 3, 5)), &r).unwrap();
+    assert_eq!(texts(&e).join("|"), "piso1|2|3 piso|otra 1|2|3piso");
+    assert_eq!(s.1, pos_at(&e, 5, 1));
+    let r = e.copy((pos_at(&e, 0, 0), pos_at(&e, 0, 2))).unwrap();
+    let s = e.paste((pos_at(&e, 4, 1), pos_at(&e, 4, 1)), &r).unwrap();
+    assert_eq!((texts(&e)[4].as_str(), s.1.i), ("2pi", 3));
+    xml(&mut e);
+}
+
+#[test]
+fn word_breaks() {
+    assert_eq!(skip("hola mundo", 10, -1, true), 5);
+    assert_eq!(skip("hola mundo", 0, 1, true), 5);
+    assert_eq!(skip("e\u{301}a", 0, 1, false), 3);
+    assert_eq!(skip("ae\u{301}", 4, -1, false), 1);
+    assert_eq!(find_in("ÁRBOL árbol", "árbol"), [(0, 6), (7, 13)]);
+}
+
+/// Random edits: the text comes out as in a simple model, everything can be undone and it saves well.
+#[test]
+fn random() {
+    let chunks = ["<w:r><w:t>hola </w:t></w:r>", "<w:hyperlink r:id=\"x\"><w:r><w:rPr><w:b/></w:rPr><w:t>enlace ñ</w:t></w:r></w:hyperlink>", "<w:r><w:t>a</w:t><w:tab/><w:t>b</w:t><w:br/></w:r>", "<w:ins w:id=\"1\"><w:r><w:t>nuevo</w:t></w:r></w:ins>", "<w:sdt><w:sdtPr><w:id w:val=\"5\"/></w:sdtPr><w:sdtContent><w:r><w:t>control</w:t></w:r></w:sdtContent></w:sdt>", "<w:r><w:t></w:t></w:r>"];
+    for seed in 1..200u64 {
+        let mut x = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let mut r = |n: usize| {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            (x % n.max(1) as u64) as usize
+        };
+        let body: String = (0..4).map(|_| format!("<w:p>{}</w:p>", (0..r(5)).map(|_| chunks[r(6)]).collect::<String>())).collect();
+        let mut e = editor_with(&body);
+        let initial = texts(&e);
+        let mut hist = vec![];
+        for _ in 0..40 {
+            let t = texts(&e);
+            let mut position = || {
+                let p = r(t.len());
+                let c: Vec<usize> = t[p].char_indices().map(|c| c.0).chain([t[p].len()]).collect();
+                (p, c[r(c.len())])
+            };
+            let (mut a, mut b) = (position(), position());
+            if b < a {
+                std::mem::swap(&mut a, &mut b);
+            }
+            let s = (pos_at(&e, a.0, a.1 as u32), pos_at(&e, b.0, b.1 as u32));
+            let mut want = t.clone();
+            let new = ["Z", "q w", "t\tu", "ñ\n"][r(4)];
+            let queue = want[b.0][b.1..].to_string();
+            want[a.0].truncate(a.1);
+            want.drain(a.0 + 1..=b.0);
+            let op = r(6);
+            let d = match op {
+                0 => {
+                    want[a.0] += &queue;
+                    e.delete(s)
+                }
+                1 => {
+                    want.insert(a.0 + 1, queue);
+                    e.split(s)
+                }
+                2 => {
+                    want = t.clone();
+                    e.format_value(s, &[CharFormat::Italic(true)])
+                }
+                3 => {
+                    let z = &mut want[a.0];
+                    *z += "uno";
+                    want.insert(a.0 + 1, format!("dos{queue}"));
+                    e.paste_text(s, "uno\ndos")
+                }
+                4 => {
+                    want = t.clone();
+                    let c = e.copy(s).unwrap();
+                    let v: Vec<String> = if a.0 == b.0 { vec![t[a.0][a.1..b.1].into()] } else { (a.0..=b.0).map(|k| if k == a.0 { t[k][a.1..].into() } else if k == b.0 { t[k][..b.1].into() } else { t[k].clone() }).collect() };
+                    let w = &mut want[a.0];
+                    let rest = w.split_off(a.1);
+                    let n = v.len();
+                    *w += &v[0];
+                    for (k, l) in v.into_iter().enumerate().skip(1) {
+                        want.insert(a.0 + k, l);
+                    }
+                    want[a.0 + n - 1] += &rest;
+                    e.paste((s.0, s.0), &c)
+                }
+                _ => {
+                    want[a.0] += &format!("{new}{queue}");
+                    e.write(s, new, if op == 5 { &[] } else { &[CharFormat::Bold(true)] })
+                }
+            };
+            let d = d.unwrap_or_else(|m| panic!("{seed} op {op}: {m}"));
+            assert_eq!(texts(&e), want, "semilla {seed} op {op} {a:?} {b:?}");
+            assert!(e.exists(d.1));
+            hist.push(want);
+            if r(8) == 0 {
+                e.bytes().unwrap();
+            }
+        }
+        e.bytes().unwrap();
+        while e.undo(false).is_some() {}
+        assert_eq!(texts(&e), initial, "semilla {seed}");
+        while e.undo(true).is_some() {}
+        assert_eq!(&texts(&e), hist.last().unwrap());
+    }
+}
+#[test]
+fn paper_per_section() {
+    use ooxml::paper::Page;
+    let mut e = editor_with("<w:p><w:pPr><w:sectPr><w:pgSz w:w=\"12240\" w:h=\"15840\" w:code=\"1\"/></w:sectPr></w:pPr><w:r><w:t>uno</w:t></w:r></w:p><w:p><w:r><w:t>dos</w:t></w:r></w:p>");
+    let s = e.final_();
+    assert_eq!(e.section_of(e.start().p), 0);
+    assert_eq!(e.section_of(s.p), 1);
+    e.page((s, s), Page::Paper(0)).unwrap();
+    e.page((s, s), Page::Rotated(true)).unwrap();
+    e.page((s, s), Page::Margins(1)).unwrap();
+    let m = |e: &Editor, i: usize| { let s = &e.doc.sections[i]; (s.width.round(), s.height.round(), s.margin[0]) };
+    assert_eq!(m(&e, 0), (612., 792., 72.));
+    assert_eq!(m(&e, 1), (842., 595., 36.));
+    let i = e.start();
+    e.page((i, i), Page::Paper(2)).unwrap();
+    assert_eq!(m(&e, 0), (420., 595., 72.));
+    let other = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!((m(&other, 0), m(&other, 1)), (m(&e, 0), m(&e, 1)));
+    for _ in 0..4 {
+        e.undo(false).unwrap();
+    }
+    assert_eq!(m(&e, 0), (612., 792., 72.));
+}
+#[test]
+fn new_header_and_footer() {
+    let mut e = editor_with("<w:p><w:r><w:t>uno</w:t></w:r></w:p>");
+    let i = e.start();
+    assert_eq!(e.area(i.p, true), (String::new(), false, false));
+    e.set_header_footer((i, i), false, "Informe <2026> & más", false).unwrap();
+    e.set_header_footer((i, i), true, "Pie", true).unwrap();
+    let other = Editor::new(e.bytes().unwrap()).unwrap();
+    for e in [&e, &other] {
+        let p = e.start().p;
+        assert_eq!(e.area(p, false), ("Informe <2026> & más".into(), false, false));
+        assert_eq!(e.area(p, true), ("Pie".into(), true, false));
+    }
+    e.set_header_footer((i, i), true, "", false).unwrap();
+    assert_eq!(e.area(i.p, true), (String::new(), false, false));
+    e.undo(false).unwrap();
+    assert_eq!(e.area(i.p, true).0, "Pie");
+    e.bytes().unwrap();
+}
+#[test]
+fn next_to_a_field_types_outside() {
+    let field = "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> DATE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r><w:r><w:t>hoy</w:t></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
+    let one = "<w:r><w:fldChar w:fldCharType=\"begin\"/><w:instrText> DATE </w:instrText><w:fldChar w:fldCharType=\"separate\"/><w:t>hoy</w:t><w:fldChar w:fldCharType=\"end\"/></w:r>";
+    let simple = "<w:fldSimple w:instr=\"DATE\"><w:r><w:t>hoy</w:t></w:r></w:fldSimple>";
+    for (k, c) in [field, one, simple].iter().enumerate() {
+        for (before, following) in [("", ""), ("<w:r><w:t>A</w:t></w:r>", "<w:r><w:t>B</w:t></w:r>"), ("<w:r><w:tab/></w:r>", "")] {
+            for s in ["x", "x\ty"] {
+                let mut e = editor_with(&format!("<w:p>{before}{c}{following}</w:p>"));
+                let p = e.start().p;
+                let n = if before.is_empty() { 0 } else { 1 };
+                let pos_at = |i| (TextPos { p, i }, TextPos { p, i });
+                e.write(pos_at(n + 3), s, &[]).unwrap();
+                e.write(pos_at(n), s, &[]).unwrap();
+                let a = match n { 0 => "", _ if before.contains("tab") => "\t", _ => "A" };
+                let b = if following.is_empty() { "" } else { "B" };
+                assert_eq!(e.logical(p), format!("{a}{s}hoy{s}{b}"), "{k} {before}");
+                // Without the field, everything else must remain.
+                let x = xml(&mut e);
+                let (begin, end) = if k == 2 { ("<w:fldSimple", "</w:fldSimple>") } else { ("<w:fldChar w:fldCharType=\"begin\"/>", "<w:fldChar w:fldCharType=\"end\"/>") };
+                let inside = &x[x.find(begin).unwrap()..x.find(end).unwrap()];
+                assert!(!inside.contains(">x"), "{k} {inside}");
+                // It can be split right there and everything undone.
+                e.write(pos_at(n + s.len() as u32 + 3), "", &[]).unwrap();
+                while e.can().0 {
+                    e.undo(false);
+                }
+                assert_eq!(e.logical(p), format!("{a}hoy{b}"));
+            }
+        }
+        let mut e = editor_with(&format!("<w:p><w:r><w:t>A</w:t></w:r>{c}<w:r><w:t>B</w:t></w:r></w:p>"));
+        let p = e.start().p;
+        let s = e.write((TextPos { p, i: 1 }, TextPos { p, i: 4 }), "ayer", &[]).unwrap();
+        assert_eq!(e.logical(p), "AayerB");
+        assert!(!xml(&mut e).contains("DATE"), "{k}");
+        e.split(s).unwrap();
+        e.undo(false);
+        e.undo(false);
+        e.delete((TextPos { p, i: 0 }, TextPos { p, i: 5 })).unwrap();
+        assert!(!xml(&mut e).contains("fld"), "{k}");
+        e.undo(false);
+        e.split((TextPos { p, i: 4 }, TextPos { p, i: 4 })).unwrap();
+        let x = xml(&mut e);
+        assert!(x.find("B</w:t>").unwrap() > x.rfind("<w:p>").unwrap() && (k == 2 || x.rfind("\"end\"").unwrap() < x.rfind("<w:p>").unwrap()), "{x}");
+    }
+}
+#[test]
+fn next_to_a_word_emoji() {
+    let ac = "<w:r><mc:AlternateContent xmlns:mc=\"m\"><mc:Choice Requires=\"w16se\"><w16se:symEx xmlns:w16se=\"s\"/></mc:Choice><mc:Fallback><w:t>😀</w:t></mc:Fallback></mc:AlternateContent></w:r>";
+    let mut e = editor_with(&format!("<w:p>{ac}</w:p>"));
+    let f = e.final_();
+    e.write((f, f), " yo", &[]).unwrap();
+    let i = e.start();
+    e.write((i, i), "y ", &[]).unwrap();
+    assert_eq!(e.logical(i.p), "y 😀 yo");
+    let x = xml(&mut e);
+    assert!(x.contains("<w:t>😀</w:t></mc:Fallback>") && x.contains("symEx"), "{x}");
+    e.delete((TextPos { p: i.p, i: 2 }, TextPos { p: i.p, i: 6 })).unwrap();
+    assert_eq!(e.logical(i.p), "y  yo");
+    assert!(!xml(&mut e).contains("AlternateContent"));
+}
+#[test]
+fn linked_control_is_unlinked() {
+    let pr = "<w:sdtPr><w:alias w:val=\"T\"/><w:showingPlcHdr/><w:dataBinding w:xpath=\"x\"/></w:sdtPr>";
+    let mut e = editor_with(&format!("<w:sdt>{pr}<w:sdtContent><w:p><w:r><w:t>viejo</w:t></w:r></w:p></w:sdtContent></w:sdt><w:p><w:sdt>{pr}<w:sdtContent><w:r><w:t>otro</w:t></w:r></w:sdtContent></w:sdt><w:r><w:t>fuera</w:t></w:r></w:p>"));
+    let (a, b) = (e.start(), e.final_());
+    e.write((b, b), "x", &[]).unwrap();
+    assert_eq!(xml(&mut e).matches("dataBinding").count(), 2);
+    e.write((a, a), "x", &[]).unwrap();
+    assert_eq!(xml(&mut e).matches("dataBinding").count(), 1);
+    let d = TextPos { p: b.p, i: 2 };
+    e.write((d, d), "x", &[]).unwrap();
+    let x = xml(&mut e);
+    assert!(!x.contains("dataBinding") && !x.contains("showingPlcHdr") && x.contains("alias"));
+    while e.can().0 {
+        e.undo(false);
+    }
+    assert_eq!(xml(&mut e).matches("dataBinding").count(), 2);
+}
+#[test]
+fn undo_to_limit_stays_modified() {
+    let mut e = editor_with("<w:p/>");
+    for _ in 0..MAX_STEPS + 5 {
+        let f = e.final_();
+        e.split((f, f)).unwrap();
+    }
+    while e.can().0 {
+        e.undo(false);
+    }
+    assert!(e.is_modified());
+}
+
+// ---------- Track changes ----------
+
+fn tracking(body: &str) -> Editor {
+    let mut e = editor_with(body);
+    e.author = "Ana".into();
+    e.doc.track_changes = true;
+    e
+}
+fn changes(e: &Editor) -> Vec<(String, RevisionKind)> {
+    let mut v = vec![];
+    for s in &e.doc.sections {
+        paragraphs(&s.blocks, &mut |p| {
+            for t in &p.chunks {
+                if let (Some(c), RunContent::Text(x)) = (&t.prop.change, &t.content) {
+                    v.push((x.to_string(), c.kind));
+                }
+            }
+        });
+    }
+    v
+}
+
+#[test]
+fn track_typing_and_deleting() {
+    let mut e = tracking(&p("Hola mundo"));
+    let mut s = (pos_at(&e, 0, 5), pos_at(&e, 0, 5));
+    for c in ["n", "u", "e", "v", "o", " "] {
+        s = e.write(s, c, &[]).unwrap();
+    }
+    assert_eq!(texts(&e), ["Hola nuevo mundo"]);
+    assert_eq!(changes(&e), [("nuevo ".to_string(), RevisionKind::Inserted)]);
+    assert!(e.doc.has_changes);
+    let x = xml(&mut e);
+    assert!(x.contains("w:author=\"Ana\"") && x.matches("<w:ins ").count() == 1, "{x}");
+    // Deleting your own text really removes it; earlier text is left struck through.
+    s = e.delete_forward(s.1, -1, false).unwrap();
+    assert_eq!(texts(&e), ["Hola nuevomundo"]);
+    let mut c = TextPos { i: 4, ..s.1 };
+    for _ in 0..4 {
+        c = e.delete_forward(c, -1, false).unwrap().1;
+    }
+    assert_eq!(c.i, 0);
+    assert_eq!(texts(&e), ["Hola nuevomundo"]);
+    assert_eq!(changes(&e), [("Hola".to_string(), RevisionKind::Deleted), ("nuevo".to_string(), RevisionKind::Inserted)]);
+    let x = xml(&mut e);
+    assert_eq!(x.matches("<w:del ").count(), 1, "los borrados seguidos van juntos: {x}");
+    assert!(x.contains(">Hola</w:delText>"), "{x}");
+    // Delete skips deleted text.
+    let d = e.delete_forward(TextPos { i: 10, ..c }, 1, false).unwrap();
+    assert_eq!(d.1.i, 11);
+    // Reading the saved file again gives the same.
+    let b = e.bytes().unwrap();
+    let mut another = Editor::new(b).unwrap();
+    assert_eq!(texts(&another), ["Hola nuevomundo"]);
+    assert_eq!(changes(&another), changes(&e));
+    assert!(another.doc.track_changes, "el registro sigue activo al abrirlo");
+    another.doc.track_changes = false;
+    // Accepting everything leaves the text as it looks accepted.
+    let s0 = (another.start(), another.start());
+    another.resolve_all_changes(s0, true).unwrap();
+    assert_eq!(texts(&another), [" nuevoundo"]);
+    let x = xml(&mut another);
+    assert!(!x.contains("<w:ins") && !x.contains("<w:del") && !x.contains("delText"), "{x}");
+    another.undo(false).unwrap();
+    another.resolve_all_changes(s0, false).unwrap();
+    assert_eq!(texts(&another), ["Hola mundo"]);
+    assert!(changes(&another).is_empty());
+    while e.undo(false).is_some() {}
+    assert_eq!(texts(&e), ["Hola mundo"]);
+    assert!(!xml(&mut e).contains("<w:ins"));
+}
+
+#[test]
+fn track_paragraphs_and_resolve_one() {
+    let mut e = tracking(&format!("{}{}", p("uno"), p("dos")));
+    let s = (pos_at(&e, 0, 3), pos_at(&e, 0, 3));
+    let s = e.split(s).unwrap();
+    e.write(s, "medio", &[]).unwrap();
+    assert_eq!(texts(&e), ["uno", "medio", "dos"]);
+    assert!(xml(&mut e).contains("<w:rPr><w:ins "));
+    // Deleting between paragraphs marks the paragraph mark as deleted.
+    e.delete((pos_at(&e, 1, 5), pos_at(&e, 2, 1))).unwrap();
+    assert_eq!(texts(&e), ["uno", "medio", "dos"]);
+    assert!(xml(&mut e).contains("<w:rPr><w:del "));
+    // Next change from the beginning: the inserted paragraph break.
+    let c = e.next_change(e.start(), 1).unwrap();
+    assert_eq!((c.0.i, c.1.i), (3, 3));
+    let c2 = e.next_change(c.1, 1).unwrap();
+    assert_eq!((c2.0.i, c2.1.i), (0, 5));
+    // Rejecting the paragraph insertion joins the first two.
+    e.decide(c, false).unwrap();
+    assert_eq!(texts(&e), ["unomedio", "dos"]);
+    // Accepting the deletion of the mark joins with the next one.
+    e.resolve_all_changes((e.start(), e.start()), true).unwrap();
+    assert_eq!(texts(&e), ["unomedioos"]);
+    e.undo(false).unwrap();
+    e.undo(false).unwrap();
+    assert_eq!(texts(&e), ["uno", "medio", "dos"]);
+}
+
+#[test]
+fn type_next_to_deleted_untracked() {
+    let mut e = editor_with("<w:p><w:r><w:t>ab</w:t></w:r><w:del w:id='1' w:author='Luis'><w:r><w:delText>XY</w:delText></w:r></w:del><w:r><w:t>cd</w:t></w:r></w:p>");
+    assert_eq!(texts(&e), ["abXYcd"]);
+    // Typed right after deleted text is not left deleted.
+    e.write((pos_at(&e, 0, 4), pos_at(&e, 0, 4)), "z", &[]).unwrap();
+    e.write((pos_at(&e, 0, 3), pos_at(&e, 0, 3)), "q", &[]).unwrap();
+    assert_eq!(texts(&e), ["abXqYzcd"]);
+    assert_eq!(changes(&e).iter().map(|c| c.0.as_str()).collect::<Vec<_>>(), ["X", "Y"]);
+    e.resolve_all_changes((e.start(), e.start()), true).unwrap();
+    assert_eq!(texts(&e), ["abqzcd"]);
+}
+
+#[test]
+fn copy_without_deleted() {
+    let e = editor_with("<w:p><w:r><w:t>ab</w:t></w:r><w:del w:id='1' w:author='Luis'><w:r><w:delText>XY</w:delText></w:r></w:del><w:ins w:id='2' w:author='Luis'><w:r><w:t>cd</w:t></w:r></w:ins></w:p>");
+    let r = e.copy((e.start(), e.final_())).unwrap();
+    let mut o = String::new();
+    r.0[0].write(&mut o);
+    assert!(!o.contains("XY") && !o.contains("ins") && o.contains("cd"), "{o}");
+}
+
+// ---------- Comments, notes, links, bookmarks, table of contents and paragraph ----------
+
+fn part(e: &mut Editor, n: &str) -> String {
+    let b = e.bytes().unwrap();
+    Package::from_bytes(b).unwrap().part(n).map(|x| String::from_utf8(x.to_vec()).unwrap()).unwrap_or_default()
+}
+
+#[test]
+fn comments_reply_resolve_and_delete() {
+    let mut e = editor_with(&p("Hola mundo cruel"));
+    e.author = "Ana Pi".into();
+    let s = (pos_at(&e, 0, 5), pos_at(&e, 0, 10));
+    e.set_comment(s, "Revisar\nesto").unwrap();
+    assert_eq!(texts(&e), ["Hola mundo cruel"]);
+    assert_eq!(e.doc.comments.len(), 1);
+    let c = &e.doc.comments[0];
+    assert_eq!((c.author.as_str(), c.text.as_str(), c.initials.as_str()), ("Ana Pi", "Revisar\nesto", "AP"));
+    assert_eq!(e.comment_at(pos_at(&e, 0, 7)), Some(0));
+    assert_eq!(e.comment_at(pos_at(&e, 0, 12)), None);
+    // With nothing selected, the word at the cursor.
+    e.set_comment((pos_at(&e, 0, 13), pos_at(&e, 0, 13)), "otro").unwrap();
+    assert_eq!(e.comment_at(pos_at(&e, 0, 12)), Some(1));
+    let s0 = (e.start(), e.start());
+    e.reply(s0, 0, "De acuerdo").unwrap();
+    assert_eq!(e.doc.comments.len(), 3);
+    let r = e.doc.comments.iter().position(|c| c.text == "De acuerdo").unwrap();
+    assert_eq!(e.doc.comments[r].parent, Some(0));
+    e.resolve_comment(s0, 0, true).unwrap();
+    assert!(e.doc.comments[0].resolved);
+    e.edit_comment(s0, 0, "Revisado").unwrap();
+    assert_eq!(e.doc.comments[0].text, "Revisado");
+    assert!(e.doc.comments[0].resolved, "cambiar el texto no pierde lo resuelto");
+    // After saving and opening again everything is still there.
+    let b = e.bytes().unwrap();
+    let mut o = Editor::new(b).unwrap();
+    let v: Vec<(String, Option<usize>, bool)> = o.doc.comments.iter().map(|c| (c.text.clone(), c.parent, c.resolved)).collect();
+    assert_eq!(v.len(), 3);
+    assert!(v.contains(&("Revisado".into(), None, true)) && v.contains(&("De acuerdo".into(), Some(0), false)));
+    let x = part(&mut o, "word/_rels/document.xml.rels");
+    assert!(x.contains("commentsExtended") && x.contains("schemas.microsoft.com/office/2011"), "{x}");
+    // Deleting the first one takes its reply and its marks.
+    o.delete_comment((o.start(), o.start()), 0).unwrap();
+    assert_eq!(o.doc.comments.len(), 1);
+    assert_eq!(o.doc.comments[0].text, "otro");
+    let x = xml(&mut o);
+    assert_eq!(x.matches("commentRangeStart").count(), 1, "{x}");
+    assert_eq!(x.matches("commentReference").count(), 1, "{x}");
+    assert_eq!(texts(&o), ["Hola mundo cruel"]);
+    while o.undo(false).is_some() {}
+    assert_eq!(o.doc.comments.len(), 3);
+    while e.undo(false).is_some() {}
+    assert!(e.doc.comments.is_empty());
+    assert!(!xml(&mut e).contains("comment"));
+}
+
+#[test]
+fn footnotes_and_endnotes() {
+    let mut e = editor_with(&format!("{}{}", p("Primero"), p("Segundo")));
+    let s = e.insert_note((pos_at(&e, 0, 7), pos_at(&e, 0, 7)), false).unwrap();
+    assert_eq!(e.doc.notes.len(), 1);
+    assert_eq!(e.doc.notes[0].mark, "1");
+    // The cursor ends up in the note, and typing goes into it.
+    assert!(!e.in_body(s.1.p));
+    e.write(s, "Fuente: yo", &[]).unwrap();
+    assert_eq!(e.note_reference(s.1.p).map(|r| r.i), Some(8));
+    let t = |e: &Editor| e.doc.notes.iter().map(|n| { let mut v = vec![]; paragraphs(&n.blocks, &mut |p| v.push(p.text())); v.join("|") }).collect::<Vec<_>>();
+    assert_eq!(t(&e), ["1 Fuente: yo"]);
+    e.insert_note((pos_at(&e, 0, 0), pos_at(&e, 0, 0)), false).unwrap();
+    // The numbering follows the order of the text.
+    assert_eq!(e.doc.notes.iter().map(|n| n.mark.as_str()).collect::<Vec<_>>().len(), 2);
+    e.insert_note((pos_at(&e, 1, 7), pos_at(&e, 1, 7)), true).unwrap();
+    assert!(e.doc.notes.iter().any(|n| n.final_));
+    let b = e.bytes().unwrap();
+    let o = Editor::new(b).unwrap();
+    assert_eq!(o.doc.notes.len(), 3);
+    assert!(t(&o).iter().any(|x| x.ends_with("Fuente: yo")));
+    while e.undo(false).is_some() {}
+    assert!(e.doc.notes.is_empty());
+}
+
+#[test]
+fn links_bookmarks_and_references() {
+    let mut e = editor_with(&format!("{}{}", p("Ver la web de antes"), p("Aquí")));
+    e.set_link((pos_at(&e, 0, 4), pos_at(&e, 0, 10)), "ejemplo.org", "").unwrap();
+    assert_eq!(e.link_at(pos_at(&e, 0, 5)).as_deref(), Some("https://ejemplo.org"));
+    assert_eq!(texts(&e)[0], "Ver la web de antes");
+    assert!(e.set_link((pos_at(&e, 0, 0), pos_at(&e, 0, 2)), "javascript:alert(1)", "").is_err());
+    // Change the target from the cursor.
+    e.set_link((pos_at(&e, 0, 6), pos_at(&e, 0, 6)), "https://otro.es", "").unwrap();
+    assert_eq!(e.link_at(pos_at(&e, 0, 5)).as_deref(), Some("https://otro.es"));
+    e.remove_link((pos_at(&e, 0, 6), pos_at(&e, 0, 6))).unwrap();
+    assert_eq!(e.link_at(pos_at(&e, 0, 5)), None);
+    assert!(!xml(&mut e).contains("hyperlink"));
+    // New link with nothing selected: types the text.
+    e.set_link((pos_at(&e, 1, 5), pos_at(&e, 1, 5)), "ana@correo.es", "").unwrap();
+    assert_eq!(texts(&e)[1], "Aquíana@correo.es");
+    assert_eq!(e.link_at(pos_at(&e, 1, 8)).as_deref(), Some("mailto:ana@correo.es"));
+    e.set_bookmark((pos_at(&e, 0, 0), pos_at(&e, 0, 3)), "inicio del texto").unwrap();
+    assert_eq!(e.bookmarks().iter().map(|m| m.0.as_str()).collect::<Vec<_>>(), ["inicio_del_texto"]);
+    assert!(e.set_bookmark((pos_at(&e, 0, 0), pos_at(&e, 0, 0)), "inicio del texto").is_err());
+    e.insert_reference((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), "inicio_del_texto", None).unwrap();
+    assert!(texts(&e)[1].starts_with("Ver la web de antes"));
+    e.insert_reference((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), "inicio_del_texto", Some(7)).unwrap();
+    assert!(texts(&e)[1].starts_with("7Ver"));
+    let x = xml(&mut e);
+    assert!(x.contains("PAGEREF inicio_del_texto") && x.contains("REF inicio_del_texto"));
+    e.insert_field((pos_at(&e, 1, 0), pos_at(&e, 1, 0)), NewField::Pages, 3, 12).unwrap();
+    assert!(texts(&e)[1].starts_with("\u{1}7Ver"), "{:?}", texts(&e));
+}
+
+#[test]
+fn toc_with_headings() {
+    let t = |n: u8, s: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"{n}\"/></w:pPr><w:r><w:t>{s}</w:t></w:r></w:p>");
+    let mut e = editor_with(&format!("{}{}{}{}", p("Portada"), t(0, "Uno"), p("texto"), t(1, "Uno y medio")));
+    let s = (pos_at(&e, 0, 0), pos_at(&e, 0, 0));
+    e.insert_toc(s, &|_| Some(4)).unwrap();
+    let v = texts(&e);
+    assert!(v.iter().any(|x| x.contains("Uno\t4")) && v.iter().any(|x| x.contains("Uno y medio\t4")), "{v:?}");
+    let x = xml(&mut e);
+    assert!(x.contains("Table of Contents") && x.contains("w:anchor=\"_Toc") && x.contains("w:leader=\"dot\""));
+    let m = x.split("w:anchor=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    let target = e.go_to_bookmark(&m).unwrap();
+    assert_eq!(e.logical(target.p), "Uno");
+    // Updating does not add another one: it changes the existing one.
+    e.insert_toc((e.start(), e.start()), &|_| Some(9)).unwrap();
+    let v = texts(&e);
+    assert!(v.iter().any(|x| x.contains("Uno\t9")) && !v.iter().any(|x| x.contains("\t4")), "{v:?}");
+    assert_eq!(xml(&mut e).matches("Table of Contents").count(), 1);
+    e.undo(false).unwrap();
+    e.undo(false).unwrap();
+    assert!(!xml(&mut e).contains("Table of Contents"));
+}
+
+#[test]
+fn paragraph_columns_and_sections() {
+    let mut e = editor_with(&format!("{}{}", p("uno"), p("dos")));
+    let d = ParaProps { left: 36., right: 0., first_line: -18., before: 6., after: 12., line_spacing: LineRule::Multiple(1.5), align: Align::Justified, keep_next: true, widow_control: false, border: true, background: Some(0xFFEE00), keep_lines: true, page_break_before: false };
+    e.paragraphs_with((pos_at(&e, 0, 1), pos_at(&e, 0, 1)), &ParaFormat::Data(d.clone())).unwrap();
+    let pr = &e.paragraph(pos_at(&e, 0, 0).p).unwrap().prop;
+    assert_eq!(ParaProps::from_props(pr), d);
+    e.columns((e.start(), e.start()), 2).unwrap();
+    assert_eq!(e.doc.sections[0].columns, 2);
+    e.section_break((pos_at(&e, 0, 3), pos_at(&e, 0, 3))).unwrap();
+    assert_eq!(e.doc.sections.len(), 2);
+    e.undo(false).unwrap();
+    assert_eq!(e.doc.sections.len(), 1);
+    e.column_break((pos_at(&e, 1, 1), pos_at(&e, 1, 1))).unwrap();
+    assert!(xml(&mut e).contains("w:type=\"column\""));
+    e.title_page((e.start(), e.start()), true).unwrap();
+    assert!(e.doc.sections[0].title_page && e.doc.sections[0].headers[1].is_some());
+}
+
+#[test]
+fn paste_html_and_export() {
+    let mut e = editor_with(&p("Antes después"));
+    let h = "<h2>Tema</h2><p>Texto <b>fuerte</b> y <a href='https://a.es'>web</a></p><ul><li>uno</li><li>dos</li></ul><table><tr><td>x</td><td>y</td></tr></table>";
+    e.paste_html((pos_at(&e, 0, 6), pos_at(&e, 0, 6)), h).unwrap();
+    let v = texts(&e);
+    assert_eq!(v[0], "Antes Tema");
+    assert!(v.contains(&"Texto fuerte y web".to_string()) && v.contains(&"uno".to_string()) && v.contains(&"x".to_string()), "{v:?}");
+    assert!(v.last().unwrap().ends_with("después"));
+    let txt = crate::export::plain_text(&e.doc);
+    assert!(txt.contains("x\ty\n") && txt.contains("Texto fuerte y web\n"), "{txt}");
+    let html = crate::export::html(&e.doc, "Prueba <1>");
+    assert!(html.contains("<title>Prueba &lt;1&gt;</title>") && html.contains("<b>fuerte</b>") && html.contains("<a href=\"https://a.es\">web</a>") && html.contains("<ul>") && html.contains("<table"), "{html}");
+    // Copy the selection as HTML.
+    let k = v.iter().position(|x| x.starts_with("Texto")).unwrap();
+    let c = e.html_of((pos_at(&e, k, 6), pos_at(&e, k, 12)));
+    assert!(c.contains("<p><b>fuerte</b></p>"), "{c}");
+    e.undo(false).unwrap();
+    assert_eq!(texts(&e), ["Antes después"]);
+}
+
+/// Leaves documents with changes, comments, notes and a table of contents in `FOLIO_MUESTRAS` to open them with LibreOffice.
+#[test]
+#[ignore]
+fn samples_for_libreoffice() {
+    let Ok(dir) = std::env::var("FOLIO_MUESTRAS") else { return };
+    let t = |n: u8, s: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"{n}\"/></w:pPr><w:r><w:t>{s}</w:t></w:r></w:p>");
+    let mut e = editor_with(&format!("{}{}{}{}", t(0, "Capítulo uno"), p("Hola mundo cruel y bello"), t(1, "Sección"), p("Otro párrafo")));
+    e.author = "Ana Pi".into();
+    e.doc.track_changes = true;
+    let s = e.write((pos_at(&e, 1, 5), pos_at(&e, 1, 5)), "nuevo ", &[]).unwrap();
+    e.delete((pos_at(&e, 1, 0), pos_at(&e, 1, 4))).unwrap();
+    let _ = s;
+    e.split((pos_at(&e, 3, 5), pos_at(&e, 3, 5))).unwrap();
+    e.doc.track_changes = false;
+    e.set_comment((pos_at(&e, 1, 11), pos_at(&e, 1, 16)), "Comentario de prueba").unwrap();
+    e.reply((e.start(), e.start()), 0, "Respuesta").unwrap();
+    let n = e.insert_note((pos_at(&e, 1, 3), pos_at(&e, 1, 3)), false).unwrap();
+    e.write(n, "Texto de la nota", &[]).unwrap();
+    e.insert_note((pos_at(&e, 3, 2), pos_at(&e, 3, 2)), true).unwrap();
+    e.insert_toc((e.start(), e.start()), &|_| Some(1)).unwrap();
+    e.set_link((pos_at(&e, 0, 0), pos_at(&e, 0, 0)), "https://ejemplo.org", "web").unwrap_or((e.start(), e.start()));
+    let end = e.normalized((e.start(), e.start())).0;
+    let _ = end;
+    let n = texts(&e).len();
+    let l = e.len(pos_at(&e, n - 1, 0).p);
+    let s = e.paste_html((pos_at(&e, n - 1, l), pos_at(&e, n - 1, l)), "<p>Pegado <b>fuerte</b> <a href='https://a.es'>web</a></p><table><tr><td>a</td><td>b</td></tr></table>").unwrap();
+    let s = e.insert_field(s, NewField::Pages, 1, 1).unwrap();
+    let s = e.title_page(s, true).unwrap();
+    e.columns(s, 2).unwrap();
+    std::fs::write(format!("{dir}/muestra.docx"), e.bytes().unwrap()).unwrap();
+}
+
+#[test]
+fn note_in_deleted_text_and_comments_without_relayout() {
+    let mut e = tracking(&p("Hola mundo"));
+    e.delete((pos_at(&e, 0, 0), pos_at(&e, 0, 4))).unwrap();
+    e.doc.track_changes = false;
+    // Inside deleted text, the note goes after it.
+    let s = e.insert_note((pos_at(&e, 0, 2), pos_at(&e, 0, 2)), false).unwrap();
+    assert!(!e.in_body(s.1.p));
+    assert_eq!(e.doc.notes.len(), 1);
+    e.set_comment((pos_at(&e, 0, 6), pos_at(&e, 0, 10)), "Uno").unwrap();
+    e.take_change();
+    // Changing the text of a comment does not move the document.
+    e.edit_comment((e.start(), e.start()), 0, "Dos").unwrap();
+    assert_eq!(e.take_change(), Change::Comments);
+    assert_eq!(e.doc.comments[0].text, "Dos");
+    e.resolve_comment((e.start(), e.start()), 0, true).unwrap();
+    assert_eq!(e.take_change(), Change::Comments);
+    assert!(e.doc.comments[0].resolved);
+    e.undo(false).unwrap();
+    assert!(!e.doc.comments[0].resolved);
+}
+
+#[test]
+fn find_with_options() {
+    use crate::edit::{find_with, Search};
+    let t = "Casa casas CASA, casa";
+    assert_eq!(find_with(t, "casa", Search::default()).len(), 4);
+    assert_eq!(find_with(t, "casa", Search { caps: true, word: false, regex: false }).len(), 2);
+    assert_eq!(find_with(t, "casa", Search { caps: false, word: true, regex: false }), [(0, 4), (11, 15), (17, 21)]);
+    let mut e = editor_with(&format!("{}{}", p("Casa casas casa"), p("casa")));
+    e.search = Search { caps: true, word: true, regex: false };
+    let (n, _) = e.replace("casa", "piso", None, (e.start(), e.start())).unwrap();
+    assert_eq!(n, 2);
+    assert_eq!(texts(&e), ["Casa casas piso", "piso"]);
+    // Everything done at once is undone at once.
+    e.undo(false).unwrap();
+    assert_eq!(texts(&e), ["Casa casas casa", "casa"]);
+    // With a regular expression each place gets its own replacement.
+    e.search = Search { caps: false, word: false, regex: true };
+    let (n, _) = e.replace("(c)(asa)", "$2-$1", None, (e.start(), e.start())).unwrap();
+    assert_eq!(n, 4);
+    assert_eq!(texts(&e), ["asa-C asa-cs asa-c", "asa-c"]);
+    assert!(e.replace("(", "x", None, (e.start(), e.start())).is_err());
+}
+
+#[test]
+fn note_after_comment_without_comment() {
+    let mut e = editor_with(&p("Hola mundo bonito"));
+    e.set_comment((pos_at(&e, 0, 11), pos_at(&e, 0, 17)), "Ojo").unwrap();
+    let s = e.insert_note((pos_at(&e, 0, 17), pos_at(&e, 0, 17)), false).unwrap();
+    e.write(s, "Cita", &[]).unwrap();
+    let mut v = vec![];
+    paragraphs(&e.doc.notes[0].blocks, &mut |p| v.extend(p.chunks.iter().map(|t| t.prop.comment.clone())));
+    assert!(v.iter().all(|c| c.is_none()), "{v:?}");
+}
+
+#[test]
+fn from_the_header() {
+    let mut e = editor_with(&p("Cuerpo"));
+    let s = (e.start(), e.start());
+    e.set_header_footer(s, false, "Arriba", false).unwrap();
+    let z = e.doc.sections[0].headers[0].clone().unwrap();
+    let mut id = 0;
+    paragraphs(&z, &mut |p| id = p.id);
+    assert!(e.in_story(id));
+    let s = (TextPos { p: id, i: 6 }, TextPos { p: id, i: 6 });
+    // Fields, different first page and no page breaks in the header.
+    let s = e.insert_field(s, NewField::Page, 3, 9).unwrap();
+    assert!(e.write(s, "\u{c}", &[]).is_err());
+    e.title_page(s, true).unwrap();
+    assert!(e.doc.sections[0].title_page);
+    let o = Editor::new(e.bytes().unwrap()).unwrap();
+    assert!(o.doc.sections[0].title_page && o.doc.sections[0].headers[1].is_some());
+}

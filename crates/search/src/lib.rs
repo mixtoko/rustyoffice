@@ -1,0 +1,733 @@
+//! Find and replace the way LibreOffice does it: match case, whole words and regular
+//! expressions, the same in every app.
+//!
+//! Regular expressions run on a small engine of our own: a backtracking machine that never
+//! visits the same (instruction, position) twice (RE2's "bit state"), so the time grows with
+//! text × pattern and no pattern can hang the window. The pattern has no backreferences;
+//! the replacement does (`$1`, `&`). Pure Rust, no dependencies.
+
+#[cfg(test)]
+mod tests;
+
+/// How to search.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Options {
+    /// Match case.
+    pub caps: bool,
+    /// Whole words only.
+    pub word: bool,
+    /// Regular expression.
+    pub regex: bool,
+}
+
+/// Why a regular expression is not valid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RegexError {
+    /// A `(` without `)`, or the other way round.
+    Paren,
+    /// A `[` without `]`, or a bad range.
+    Bracket,
+    /// `*`, `+`, `?` or `{n,m}` with nothing to repeat, or a bad `{n,m}`.
+    Repeat,
+    /// An unknown `\` escape.
+    Escape,
+    /// Too long or too deeply nested.
+    TooComplex,
+}
+
+/// No search returns more than this.
+pub const MAX_MATCHES: usize = 100_000;
+const MAX_PATTERN: usize = 2000;
+const MAX_INS: usize = 20_000;
+const MAX_DEPTH: usize = 64;
+const MAX_COUNT: u32 = 1000;
+/// Above this many (instruction, position) pairs the visited set would be too big: the
+/// machine counts steps instead.
+const MAX_BITS: usize = 1 << 26;
+/// Steps for one search at most, whatever the text.
+const MAX_STEPS: u64 = 60_000_000;
+
+/// Letter, digit or underscore: what joins a word.
+pub fn is_word_char(c: char) -> bool {
+    c.is_alphanumeric() || c == '_'
+}
+
+/// One character without case, the same width as the original (one character).
+fn fold(c: char, shift: bool) -> char {
+    let c = if c == '\u{a0}' { ' ' } else { c };
+    if shift {
+        c
+    } else if c.is_ascii() {
+        c.to_ascii_lowercase()
+    } else {
+        c.to_lowercase().next().unwrap_or(c)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Kind {
+    Digit,
+    Word,
+    Space,
+}
+impl Kind {
+    fn matches(self, c: char) -> bool {
+        match self {
+            Kind::Digit => c.is_numeric(),
+            Kind::Word => is_word_char(c),
+            Kind::Space => c.is_whitespace(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct Class {
+    neg: bool,
+    ranges: Vec<(char, char)>,
+    /// `\d`, `\w`, `\s`, and whether negated (`\D`…).
+    kinds: Vec<(Kind, bool)>,
+}
+impl Class {
+    fn dot_matches(c: char) -> bool {
+        c != '\n'
+    }
+    fn has(&self, c: char) -> bool {
+        self.ranges.iter().any(|r| r.0 <= c && c <= r.1) || self.kinds.iter().any(|(t, n)| t.matches(c) != *n)
+    }
+    /// `c` is the original character; without case both of its forms count.
+    fn contains(&self, c: char, shift: bool) -> bool {
+        let on = self.has(c) || !shift && (c.to_lowercase().any(|x| self.has(x)) || c.to_uppercase().any(|x| self.has(x)));
+        on != self.neg
+    }
+}
+
+#[derive(Clone, Debug)]
+enum Node {
+    Char(char),
+    Point,
+    Class(Class),
+    Start,
+    End,
+    Border(bool),
+    Group(Box<Node>, Option<usize>),
+    Series(Vec<Node>),
+    Alt(Vec<Node>),
+    /// What, at least, at most (`None`: no limit), greedy.
+    Rep(Box<Node>, u32, Option<u32>, bool),
+}
+
+#[derive(Clone, Copy, Debug)]
+enum Ins {
+    Char(char),
+    Point,
+    Class(usize),
+    /// Try the first, then the second.
+    Split(usize, usize),
+    Break(usize),
+    Mark(usize),
+    Start,
+    End,
+    Border(bool),
+    Done,
+}
+
+struct Reader {
+    v: Vec<char>,
+    i: usize,
+    groups: usize,
+}
+impl Reader {
+    fn show(&self) -> Option<char> {
+        self.v.get(self.i).copied()
+    }
+    fn alt(&mut self, depth: usize) -> Result<Node, RegexError> {
+        if depth > MAX_DEPTH {
+            return Err(RegexError::TooComplex);
+        }
+        let mut v = vec![self.series(depth)?];
+        while self.show() == Some('|') {
+            self.i += 1;
+            v.push(self.series(depth)?);
+        }
+        Ok(if v.len() == 1 { v.pop().unwrap_or(Node::Series(vec![])) } else { Node::Alt(v) })
+    }
+    fn series(&mut self, depth: usize) -> Result<Node, RegexError> {
+        let mut v = vec![];
+        while let Some(c) = self.show() {
+            if c == '|' || c == ')' {
+                break;
+            }
+            let a = self.atom(depth)?;
+            let a = self.count(a)?;
+            v.push(a);
+        }
+        Ok(Node::Series(v))
+    }
+    fn number(&mut self) -> Option<u32> {
+        let begin = self.i;
+        while self.show().is_some_and(|c| c.is_ascii_digit()) {
+            self.i += 1;
+        }
+        if self.i == begin {
+            return None;
+        }
+        self.v[begin..self.i].iter().collect::<String>().parse().ok()
+    }
+    fn count(&mut self, a: Node) -> Result<Node, RegexError> {
+        let (min, max) = match self.show() {
+            Some('*') => (0, None),
+            Some('+') => (1, None),
+            Some('?') => (0, Some(1)),
+            Some('{') => {
+                self.i += 1;
+                let min = self.number().ok_or(RegexError::Repeat)?;
+                let max = if self.show() == Some(',') {
+                    self.i += 1;
+                    self.number()
+                } else {
+                    Some(min)
+                };
+                if self.show() != Some('}') || max.is_some_and(|m| m < min) || min > MAX_COUNT || max.unwrap_or(0) > MAX_COUNT {
+                    return Err(RegexError::Repeat);
+                }
+                (min, max)
+            }
+            _ => return Ok(a),
+        };
+        self.i += 1;
+        if matches!(a, Node::Start | Node::End | Node::Border(_)) {
+            return Err(RegexError::Repeat);
+        }
+        let greedy = if self.show() == Some('?') {
+            self.i += 1;
+            false
+        } else {
+            true
+        };
+        if matches!(self.show(), Some('*' | '+' | '?' | '{')) {
+            return Err(RegexError::Repeat);
+        }
+        Ok(Node::Rep(Box::new(a), min, max, greedy))
+    }
+    fn atom(&mut self, depth: usize) -> Result<Node, RegexError> {
+        let c = self.show().ok_or(RegexError::Repeat)?;
+        self.i += 1;
+        Ok(match c {
+            '(' => {
+                let num = if self.v.get(self.i..self.i + 2) == Some(&['?', ':']) {
+                    self.i += 2;
+                    None
+                } else {
+                    self.groups += 1;
+                    Some(self.groups)
+                };
+                let n = self.alt(depth + 1)?;
+                if self.show() != Some(')') {
+                    return Err(RegexError::Paren);
+                }
+                self.i += 1;
+                Node::Group(Box::new(n), num)
+            }
+            ')' => return Err(RegexError::Paren),
+            '*' | '+' | '?' => return Err(RegexError::Repeat),
+            '[' => Node::Class(self.class()?),
+            '.' => Node::Point,
+            '^' => Node::Start,
+            '$' => Node::End,
+            '\\' => match self.show().ok_or(RegexError::Escape)? {
+                'b' | 'B' => {
+                    self.i += 1;
+                    Node::Border(self.v[self.i - 1] == 'b')
+                }
+                _ => match self.escape()? {
+                    Ok(c) => Node::Char(c),
+                    Err(t) => Node::Class(Class { kinds: vec![t], ..Default::default() }),
+                },
+            },
+            c => Node::Char(c),
+        })
+    }
+    /// After a `\`: a character, or a kind of character.
+    fn escape(&mut self) -> Result<Result<char, (Kind, bool)>, RegexError> {
+        let c = self.show().ok_or(RegexError::Escape)?;
+        self.i += 1;
+        let hex = |l: &mut Self, n: usize| -> Result<char, RegexError> {
+            let s: String = l.v.get(l.i..l.i + n).ok_or(RegexError::Escape)?.iter().collect();
+            l.i += n;
+            u32::from_str_radix(&s, 16).ok().and_then(char::from_u32).ok_or(RegexError::Escape)
+        };
+        Ok(match c {
+            'd' | 'D' => Err((Kind::Digit, c == 'D')),
+            'w' | 'W' => Err((Kind::Word, c == 'W')),
+            's' | 'S' => Err((Kind::Space, c == 'S')),
+            'n' => Ok('\n'),
+            't' => Ok('\t'),
+            'r' => Ok('\r'),
+            'x' => Ok(hex(self, 2)?),
+            'u' => Ok(hex(self, 4)?),
+            c if c.is_alphanumeric() => return Err(RegexError::Escape),
+            c => Ok(c),
+        })
+    }
+    fn class(&mut self) -> Result<Class, RegexError> {
+        let mut k = Class::default();
+        if self.show() == Some('^') {
+            self.i += 1;
+            k.neg = true;
+        }
+        let mut first = true;
+        loop {
+            let c = self.show().ok_or(RegexError::Bracket)?;
+            self.i += 1;
+            if c == ']' && !first {
+                return Ok(k);
+            }
+            first = false;
+            let from = match c {
+                '\\' => match self.escape()? {
+                    Ok(c) => c,
+                    Err(t) => {
+                        k.kinds.push(t);
+                        continue;
+                    }
+                },
+                c => c,
+            };
+            if self.show() == Some('-') && self.v.get(self.i + 1).is_some_and(|c| *c != ']') {
+                self.i += 1;
+                let h = self.show().ok_or(RegexError::Bracket)?;
+                self.i += 1;
+                let until = if h == '\\' {
+                    self.escape()?.map_err(|_| RegexError::Bracket)?
+                } else {
+                    h
+                };
+                if until < from {
+                    return Err(RegexError::Bracket);
+                }
+                k.ranges.push((from, until));
+            } else {
+                k.ranges.push((from, from));
+            }
+        }
+    }
+}
+
+/// A search ready to run on any number of texts.
+#[derive(Clone, Debug)]
+pub struct Pattern {
+    o: Options,
+    /// Without regular expressions: the characters to find, without case if so.
+    literal: Vec<char>,
+    prog: Vec<Ins>,
+    classes: Vec<Class>,
+    /// Capture groups, the whole match included.
+    groups: usize,
+}
+
+impl Pattern {
+    pub fn new(what: &str, o: Options) -> Result<Pattern, RegexError> {
+        let mut p = Pattern { o, literal: vec![], prog: vec![], classes: vec![], groups: 1 };
+        if !o.regex {
+            p.literal = what.chars().map(|c| fold(c, o.caps)).collect();
+            return Ok(p);
+        }
+        if what.chars().count() > MAX_PATTERN {
+            return Err(RegexError::TooComplex);
+        }
+        let mut l = Reader { v: what.chars().collect(), i: 0, groups: 0 };
+        let n = l.alt(0)?;
+        if l.i < l.v.len() {
+            return Err(RegexError::Paren);
+        }
+        p.groups = l.groups + 1;
+        p.prog.push(Ins::Mark(0));
+        p.emit(&n)?;
+        p.prog.push(Ins::Mark(1));
+        p.prog.push(Ins::Done);
+        Ok(p)
+    }
+    /// Finds nothing.
+    pub fn nothing() -> Pattern {
+        Pattern { o: Options::default(), literal: vec![], prog: vec![], classes: vec![], groups: 1 }
+    }
+    pub fn options(&self) -> Options {
+        self.o
+    }
+    /// Nothing to find.
+    pub fn empty(&self) -> bool {
+        if self.o.regex { self.prog.len() <= 3 } else { self.literal.is_empty() }
+    }
+    fn set(&mut self, i: Ins) -> Result<usize, RegexError> {
+        if self.prog.len() >= MAX_INS {
+            return Err(RegexError::TooComplex);
+        }
+        self.prog.push(i);
+        Ok(self.prog.len() - 1)
+    }
+    fn emit(&mut self, n: &Node) -> Result<(), RegexError> {
+        match n {
+            Node::Char(c) => {
+                self.set(Ins::Char(fold(*c, self.o.caps)))?;
+            }
+            Node::Point => {
+                self.set(Ins::Point)?;
+            }
+            Node::Class(k) => {
+                self.classes.push(k.clone());
+                self.set(Ins::Class(self.classes.len() - 1))?;
+            }
+            Node::Start => {
+                self.set(Ins::Start)?;
+            }
+            Node::End => {
+                self.set(Ins::End)?;
+            }
+            Node::Border(b) => {
+                self.set(Ins::Border(*b))?;
+            }
+            Node::Group(n, num) => {
+                if let Some(k) = num {
+                    self.set(Ins::Mark(2 * k))?;
+                }
+                self.emit(n)?;
+                if let Some(k) = num {
+                    self.set(Ins::Mark(2 * k + 1))?;
+                }
+            }
+            Node::Series(v) => {
+                for n in v {
+                    self.emit(n)?;
+                }
+            }
+            Node::Alt(v) => {
+                let mut breaks = vec![];
+                for (i, n) in v.iter().enumerate() {
+                    if i + 1 == v.len() {
+                        self.emit(n)?;
+                        break;
+                    }
+                    let r = self.set(Ins::Split(0, 0))?;
+                    self.emit(n)?;
+                    breaks.push(self.set(Ins::Break(0))?);
+                    self.prog[r] = Ins::Split(r + 1, self.prog.len());
+                }
+                let end = self.prog.len();
+                for s in breaks {
+                    self.prog[s] = Ins::Break(end);
+                }
+            }
+            Node::Rep(n, min, max, greedy) => {
+                for _ in 0..*min {
+                    self.emit(n)?;
+                }
+                let branch = |a: usize, b: usize| if *greedy { Ins::Split(a, b) } else { Ins::Split(b, a) };
+                match max {
+                    None => {
+                        let r = self.set(Ins::Split(0, 0))?;
+                        self.emit(n)?;
+                        self.set(Ins::Break(r))?;
+                        self.prog[r] = branch(r + 1, self.prog.len());
+                    }
+                    Some(m) => {
+                        let mut branches = vec![];
+                        for _ in *min..*m {
+                            branches.push(self.set(Ins::Split(0, 0))?);
+                            self.emit(n)?;
+                        }
+                        let end = self.prog.len();
+                        for r in branches {
+                            self.prog[r] = branch(r + 1, end);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Byte ranges of the matches, in order and not overlapping.
+    pub fn find_matches(&self, t: &str) -> Vec<(usize, usize)> {
+        self.find_matches_up_to(t, MAX_MATCHES)
+    }
+    pub fn find_matches_up_to(&self, t: &str, max: usize) -> Vec<(usize, usize)> {
+        self.walk(t, max).into_iter().map(|g| (g[0].unwrap_or(0), g[1].unwrap_or(0))).collect()
+    }
+    /// Whether there is at least one match.
+    pub fn any(&self, t: &str) -> bool {
+        !self.walk(t, 1).is_empty()
+    }
+    /// Each match with the text that replaces it (`$1`, `&`… expanded with regular expressions).
+    pub fn replacements(&self, t: &str, by: &str) -> Vec<(usize, usize, String)> {
+        self.walk(t, MAX_MATCHES).into_iter().map(|g| (g[0].unwrap_or(0), g[1].unwrap_or(0), self.expand(t, &g, by))).collect()
+    }
+    /// The text with every match replaced, and how many there were.
+    pub fn replace(&self, t: &str, by: &str) -> (String, usize) {
+        let v = self.replacements(t, by);
+        let mut s = String::with_capacity(t.len());
+        let mut end = 0;
+        for (a, b, x) in &v {
+            s += &t[end..*a];
+            s += x;
+            end = *b;
+        }
+        s += &t[end..];
+        (s, v.len())
+    }
+    /// What replaces the match at bytes `a..b` of `t` (the place must be one `find_matches` gave).
+    pub fn substitute(&self, t: &str, (a, b): (usize, usize), by: &str) -> String {
+        if !self.o.regex {
+            return by.to_string();
+        }
+        let x = Text::new(t, self.o.caps);
+        let Some(i) = x.b.iter().position(|p| *p == a) else { return by.to_string() };
+        let mut m = Machine::fresh(self, &x);
+        match m.attempt(self, &x, i) {
+            Some(_) if m.byte(&x, 1) == Some(b) => {
+                let g: Vec<Option<usize>> = (0..m.caps.len()).map(|k| m.byte(&x, k)).collect();
+                self.expand(t, &g, by)
+            }
+            _ => self.expand(t, &[Some(a), Some(b)], by),
+        }
+    }
+    /// `&` and `$0` the whole match, `$1`…`$9` a group, `\n` and `\t`, `\\`, `\&`, `\$`.
+    fn expand(&self, t: &str, g: &[Option<usize>], by: &str) -> String {
+        if !self.o.regex {
+            return by.to_string();
+        }
+        let group = |k: usize| match (g.get(2 * k).copied().flatten(), g.get(2 * k + 1).copied().flatten()) {
+            (Some(a), Some(b)) if a <= b && b <= t.len() => t.get(a..b).unwrap_or(""),
+            _ => "",
+        };
+        let mut s = String::new();
+        let mut c = by.chars().peekable();
+        while let Some(x) = c.next() {
+            match x {
+                '\\' => match c.next() {
+                    Some('n') => s.push('\n'),
+                    Some('t') => s.push('\t'),
+                    Some(o) => s.push(o),
+                    None => s.push('\\'),
+                },
+                '&' => s += group(0),
+                '$' => match c.peek().and_then(|d| d.to_digit(10)) {
+                    Some(d) => {
+                        c.next();
+                        s += group(d as usize);
+                    }
+                    None => s.push('$'),
+                },
+                o => s.push(o),
+            }
+        }
+        s
+    }
+    /// Groups (as byte places) of each match.
+    fn walk(&self, t: &str, max: usize) -> Vec<Vec<Option<usize>>> {
+        let mut r = vec![];
+        if self.empty() || max == 0 {
+            return r;
+        }
+        if !self.o.regex {
+            // Without copying the text: this runs on every cell of a sheet at each key.
+            let (a, m) = (&self.literal, self.o.caps);
+            let (mut before, mut from) = (None, 0);
+            for (i, c) in t.char_indices() {
+                if i >= from && fold(c, m) == a[0] {
+                    let mut end = i;
+                    let mut k = 0;
+                    for (j, d) in t[i..].char_indices() {
+                        if k == a.len() || fold(d, m) != a[k] {
+                            break;
+                        }
+                        k += 1;
+                        end = i + j + d.len_utf8();
+                    }
+                    let loose = !self.o.word || (!before.is_some_and(is_word_char) && !t[end..].chars().next().is_some_and(is_word_char));
+                    if k == a.len() && loose {
+                        r.push(vec![Some(i), Some(end)]);
+                        if r.len() >= max {
+                            break;
+                        }
+                        from = end;
+                    }
+                }
+                before = Some(c);
+            }
+            return r;
+        }
+        let x = Text::new(t, self.o.caps);
+        let n = x.c.len();
+        let mut m = Machine::fresh(self, &x);
+        let mut from = 0;
+        'outside: while from <= n && r.len() < max {
+            let start = from;
+            for s in start..=n {
+                let end = m.attempt(self, &x, s);
+                if m.exhausted() {
+                    break 'outside;
+                }
+                let Some(e) = end else { continue };
+                if e > s && self.loose(&x, s, e) {
+                    r.push((0..m.caps.len()).map(|k| m.byte(&x, k)).collect());
+                    from = e;
+                    m.clear();
+                    continue 'outside;
+                }
+                // Empty or not a whole word: what it visited is not a failure, forget it.
+                m.clear();
+            }
+            break;
+        }
+        r
+    }
+    fn loose(&self, x: &Text, a: usize, b: usize) -> bool {
+        !self.o.word || ((a == 0 || !is_word_char(x.o[a - 1])) && (b >= x.o.len() || !is_word_char(x.o[b])))
+    }
+}
+
+/// The text character by character: without case, original, and byte where it starts.
+struct Text {
+    c: Vec<char>,
+    o: Vec<char>,
+    b: Vec<usize>,
+    end: usize,
+}
+impl Text {
+    fn new(t: &str, shift: bool) -> Text {
+        let mut x = Text { c: vec![], o: vec![], b: vec![], end: t.len() };
+        for (i, c) in t.char_indices() {
+            x.c.push(fold(c, shift));
+            x.o.push(c);
+            x.b.push(i);
+        }
+        x
+    }
+    fn byte(&self, i: usize) -> usize {
+        self.b.get(i).copied().unwrap_or(self.end)
+    }
+}
+
+enum Step {
+    GoTo(usize, usize),
+    Restore(usize, Option<usize>),
+}
+
+struct Machine {
+    bits: Vec<u64>,
+    touched: Vec<usize>,
+    /// Without a visited set (too big): steps are counted instead.
+    tally: bool,
+    steps: u64,
+    width: usize,
+    /// Character positions of each group mark.
+    caps: Vec<Option<usize>>,
+    stack: Vec<Step>,
+}
+impl Machine {
+    fn fresh(p: &Pattern, x: &Text) -> Machine {
+        let width = x.c.len() + 1;
+        let total = p.prog.len().saturating_mul(width);
+        let tally = total > MAX_BITS;
+        Machine { bits: if tally { vec![] } else { vec![0; total.div_ceil(64)] }, touched: vec![], tally, steps: 0, width, caps: vec![None; 2 * p.groups], stack: vec![] }
+    }
+    fn exhausted(&self) -> bool {
+        self.steps > MAX_STEPS
+    }
+    fn clear(&mut self) {
+        for i in self.touched.drain(..) {
+            self.bits[i] = 0;
+        }
+    }
+    fn byte(&self, x: &Text, k: usize) -> Option<usize> {
+        self.caps.get(k).copied().flatten().map(|i| x.byte(i))
+    }
+    /// Already been here; if not, now it has.
+    fn seen(&mut self, pc: usize, pos: usize) -> bool {
+        self.steps += 1;
+        if self.tally {
+            return false;
+        }
+        let k = pc * self.width + pos;
+        let (w, b) = (k / 64, 1u64 << (k % 64));
+        if self.bits[w] & b != 0 {
+            return true;
+        }
+        if self.bits[w] == 0 {
+            self.touched.push(w);
+        }
+        self.bits[w] |= b;
+        false
+    }
+    /// The end of the best match that starts at `start`, if any.
+    fn attempt(&mut self, p: &Pattern, x: &Text, start: usize) -> Option<usize> {
+        let n = x.c.len();
+        self.caps.iter_mut().for_each(|c| *c = None);
+        self.stack.clear();
+        self.stack.push(Step::GoTo(0, start));
+        while let Some(step) = self.stack.pop() {
+            let (mut pc, mut pos) = match step {
+                Step::Restore(k, v) => {
+                    self.caps[k] = v;
+                    continue;
+                }
+                Step::GoTo(pc, pos) => (pc, pos),
+            };
+            loop {
+                if self.seen(pc, pos) || self.exhausted() {
+                    break;
+                }
+                let continues = match p.prog[pc] {
+                    Ins::Char(c) => pos < n && x.c[pos] == c,
+                    Ins::Point => pos < n && Class::dot_matches(x.o[pos]),
+                    Ins::Class(k) => pos < n && p.classes[k].contains(x.o[pos], p.o.caps),
+                    Ins::Split(a, b) => {
+                        self.stack.push(Step::GoTo(b, pos));
+                        pc = a;
+                        continue;
+                    }
+                    Ins::Break(a) => {
+                        pc = a;
+                        continue;
+                    }
+                    Ins::Mark(k) => {
+                        self.stack.push(Step::Restore(k, self.caps[k]));
+                        self.caps[k] = Some(pos);
+                        pc += 1;
+                        continue;
+                    }
+                    Ins::Start => {
+                        if pos == 0 || x.o[pos - 1] == '\n' {
+                            pc += 1;
+                            continue;
+                        }
+                        false
+                    }
+                    Ins::End => {
+                        if pos == n || x.o[pos] == '\n' {
+                            pc += 1;
+                            continue;
+                        }
+                        false
+                    }
+                    Ins::Border(b) => {
+                        let before = pos > 0 && is_word_char(x.o[pos - 1]);
+                        let after = pos < n && is_word_char(x.o[pos]);
+                        if (before != after) == b {
+                            pc += 1;
+                            continue;
+                        }
+                        false
+                    }
+                    Ins::Done => return Some(pos),
+                };
+                if !continues {
+                    break;
+                }
+                pc += 1;
+                pos += 1;
+            }
+        }
+        None
+    }
+}

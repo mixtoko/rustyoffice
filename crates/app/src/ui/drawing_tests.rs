@@ -1,0 +1,410 @@
+//! RustyDraw from the user's side: tools, gestures, menus, zoom and export.
+use super::stroke::{ends, shape_pos, GRID};
+use super::*;
+use crate::ui::tests::Bench;
+
+fn drawing() -> Bench {
+    let mut b = Bench::new();
+    b.app.new_drawing();
+    b.paint();
+    b
+}
+fn vd(b: &mut Bench) -> &mut SlidesView {
+    b.app.slides().expect("no es un dibujo")
+}
+/// From page points to the screen.
+fn pant(b: &mut Bench, p: (f32, f32)) -> (f32, f32) {
+    let s = vd(b).position;
+    (s.ox + p.0 * s.k, s.oy + p.1 * s.k)
+}
+fn drag(b: &mut Bench, a: (f32, f32), z: (f32, f32), steps: usize) {
+    b.app.move_to(a.0, a.1);
+    b.app.press(a.0, a.1, Mods::default(), 1);
+    for k in 1..=steps {
+        let t = k as f32 / steps as f32;
+        b.app.move_to(a.0 + (z.0 - a.0) * t, a.1 + (z.1 - a.1) * t);
+        b.paint();
+    }
+    b.app.release(z.0, z.1);
+    b.paint();
+}
+fn tool(b: &mut Bench, k: u8) {
+    b.app.make(Action::Impress(Op::Drawing(OpD::Herr(k))));
+}
+/// Draws with tool `k` from one page point to another; the new shape.
+fn draw_stroke(b: &mut Bench, k: u8, a: (f32, f32), z: (f32, f32)) -> u32 {
+    tool(b, k);
+    let (a, z) = (pant(b, a), pant(b, z));
+    drag(b, a, z, 6);
+    assert_eq!(vd(b).sel.len(), 1, "lo nuevo queda elegido");
+    vd(b).sel[0]
+}
+fn shape(b: &mut Bench, id: u32) -> ShapeView {
+    // The shapes as drawn are known after painting.
+    b.paint();
+    vd(b).shape(id).expect("forma").clone()
+}
+fn how_many(b: &mut Bench) -> usize {
+    b.paint();
+    vd(b).shapes().len()
+}
+fn center(f: &ShapeView) -> (f32, f32) {
+    (f.bbox[0] + f.bbox[2] / 2., f.bbox[1] + f.bbox[3] / 2.)
+}
+fn near(a: (f32, f32), b: (f32, f32), tol: f32) -> bool {
+    (a.0 - b.0).abs() <= tol && (a.1 - b.1).abs() <= tol
+}
+fn slide(b: &mut Bench) -> String {
+    let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+    let mut q = ooxml::Package::from_bytes(bytes).unwrap();
+    String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap()
+}
+
+#[test]
+fn new_drawing_without_notes_or_placeholders() {
+    let mut b = drawing();
+    assert_eq!(b.app.tabs[0].title, "Dibujo 1");
+    assert!(vd(&mut b).is_drawing() && vd(&mut b).without_notes);
+    assert!(vd(&mut b).shapes().is_empty());
+    let (w, h) = vd(&mut b).sizes();
+    assert!(w > h && (w - 841.9).abs() < 0.5, "A4 apaisado: {w}x{h}");
+    // The drawing toolbar, not the slides one.
+    assert!(b.app.areas.iter().any(|z| z.1 == Action::Impress(Op::Drawing(OpD::Herr(1)))));
+    assert!(!b.app.areas.iter().any(|z| z.1 == Action::Present));
+    b.app.new_drawing();
+    assert_eq!(b.app.tabs[1].title, "Dibujo 2");
+}
+
+#[test]
+fn shapes_following_connector_and_undo() {
+    let mut b = drawing();
+    let r = draw_stroke(&mut b, 5, (100., 100.), (250., 200.));
+    assert!(vd(&mut b).tool().is_none(), "la herramienta vale para una forma");
+    let e = draw_stroke(&mut b, 6, (500., 100.), (650., 220.));
+    let c = draw_stroke(&mut b, 3, (200., 150.), (580., 160.));
+    let s = slide(&mut b);
+    assert!(s.contains("prst=\"rect\"") && s.contains("prst=\"ellipse\""));
+    assert!(s.contains("stCxn") && s.contains("endCxn"), "{s}");
+    // Glued to the nearest sites: the rectangle's right side and the ellipse's left side.
+    let (fr, fe, fc) = (shape(&mut b, r), shape(&mut b, e), shape(&mut b, c));
+    let [a, z] = ends(&fc);
+    assert!(near(a, shape_pos(&fr, 3), 0.5) && near(z, shape_pos(&fe, 1), 0.5), "{a:?} {z:?}");
+    // Moving the rectangle down drags the connector's start with it.
+    let (from, until) = (pant(&mut b, center(&fr)), pant(&mut b, (center(&fr).0, center(&fr).1 + 200.)));
+    drag(&mut b, from, until, 4);
+    let (fr, fc) = (shape(&mut b, r), shape(&mut b, c));
+    assert!((fr.bbox[1] - 300.).abs() < 1.5, "{:?}", fr.bbox);
+    let [a, _] = ends(&fc);
+    assert!(near(a, shape_pos(&fr, 3), 0.5) || near(a, shape_pos(&fr, 0), 0.5), "{a:?}");
+    // Undo puts it all back in one step.
+    b.key(Key::Char('z'), true);
+    let (fr, fc) = (shape(&mut b, r), shape(&mut b, c));
+    assert!((fr.bbox[1] - 100.).abs() < 1.5);
+    assert!(near(ends(&fc)[0], shape_pos(&fr, 3), 0.5));
+    // Deleting a glued shape leaves a free line.
+    vd(&mut b).sel = vec![e];
+    b.key(Key::Delete, false);
+    assert!(!slide(&mut b).contains("endCxn"));
+    assert_eq!(how_many(&mut b), 2);
+}
+
+#[test]
+fn arrows_lines_and_their_endpoints() {
+    let mut b = drawing();
+    let f = draw_stroke(&mut b, 2, (300., 300.), (100., 100.));
+    let s = slide(&mut b);
+    assert!(s.contains("<a:tailEnd type=\"triangle\""), "{s}");
+    let fv = shape(&mut b, f);
+    assert!(fv.line);
+    let [a, z] = ends(&fv);
+    assert!(near(a, (300., 300.), 0.6) && near(z, (100., 100.), 0.6), "{a:?} {z:?}");
+    // Clicking near the middle of the line takes it; far from it inside its box does not.
+    let p = pant(&mut b, (200., 200.));
+    b.click(p.0, p.1);
+    assert_eq!(vd(&mut b).sel, vec![f]);
+    let p = pant(&mut b, (280., 120.));
+    b.click(p.0, p.1);
+    assert!(vd(&mut b).sel.is_empty());
+    // Its end is dragged on its own.
+    vd(&mut b).sel = vec![f];
+    b.paint();
+    let (de, a_) = (pant(&mut b, (100., 100.)), pant(&mut b, (100., 400.)));
+    drag(&mut b, de, a_, 4);
+    let [a, z] = ends(&shape(&mut b, f));
+    assert!(near(a, (300., 300.), 0.6) && near(z, (100., 400.), 0.6), "{a:?} {z:?}");
+    // Width, dash and heads from the menus.
+    b.app.drawing_op(OpD::Width(4));
+    b.app.drawing_op(OpD::DashStyle(2));
+    b.app.drawing_op(OpD::Arrowheads(3));
+    let s = slide(&mut b);
+    assert!(s.contains("w=\"38100\"") && s.contains("prstDash val=\"dash\"") && s.contains("<a:headEnd type=\"triangle\""), "{s}");
+    // A plain line has no heads.
+    draw_stroke(&mut b, 1, (400., 100.), (600., 100.));
+    assert!(slide(&mut b).contains("prst=\"line\""));
+}
+
+#[test]
+fn freehand_text_and_basic_shapes() {
+    let mut b = drawing();
+    tool(&mut b, 4);
+    let points: Vec<(f32, f32)> = (0..=40).map(|i| i as f32 / 40. * std::f32::consts::TAU).map(|t| (300. + 80. * t.cos(), 300. + 80. * t.sin())).collect();
+    let p0 = pant(&mut b, points[0]);
+    b.app.move_to(p0.0, p0.1);
+    b.app.press(p0.0, p0.1, Mods::default(), 1);
+    for p in &points[1..] {
+        let q = pant(&mut b, *p);
+        b.app.move_to(q.0, q.1);
+    }
+    let q = pant(&mut b, points[40]);
+    b.app.release(q.0, q.1);
+    b.paint();
+    let s = slide(&mut b);
+    assert!(s.contains("<a:custGeom>") && s.contains("<a:close/>"), "un trazo que vuelve a su principio se cierra");
+    // Shapes menu: a star.
+    b.app.drawing_op(OpD::Shape(11));
+    let p = pant(&mut b, (500., 100.));
+    let q = pant(&mut b, (600., 200.));
+    drag(&mut b, p, q, 3);
+    assert!(slide(&mut b).contains("prst=\"star5\""));
+    // Text box: writing right away.
+    let t = draw_stroke(&mut b, 8, (100., 450.), (400., 500.));
+    assert!(vd(&mut b).text.as_ref().is_some_and(|x| x.shape == t));
+    for c in "Hola".chars() {
+        b.app.key(Key::Char(c.to_ascii_lowercase()), Mods::default(), Some(&c.to_string()));
+    }
+    b.key(Key::Esc, false);
+    assert!(slide(&mut b).contains(">Hola<"));
+}
+
+#[test]
+fn rotate_flip_and_grid() {
+    let mut b = drawing();
+    b.app.drawing_op(OpD::Grid);
+    assert!(vd(&mut b).drawing.as_ref().unwrap().grid);
+    // With the grid, what is drawn starts and ends on it.
+    let r = draw_stroke(&mut b, 5, (101., 99.), (203., 152.));
+    let c = shape(&mut b, r).bbox;
+    for v in c {
+        assert!((v / GRID - (v / GRID).round()).abs() < 0.01, "{c:?}");
+    }
+    // The rotation handle above the shape, turned a quarter to the right: 90 degrees (on the
+    // grid, in steps of 15).
+    let f = shape(&mut b, r);
+    let (cx, cy) = center(&f);
+    let handle = pant(&mut b, (cx, f.bbox[1]));
+    let handle = (handle.0, handle.1 - 22.);
+    let d = pant(&mut b, (cx + 300., cy + 3.));
+    drag(&mut b, handle, d, 6);
+    assert!((shape(&mut b, r).rotation - 90.).abs() < 0.01, "{}", shape(&mut b, r).rotation);
+    b.app.make(Action::Impress(Op::Rotate(90)));
+    assert!((shape(&mut b, r).rotation - 180.).abs() < 0.01);
+    b.app.drawing_op(OpD::Flip(true));
+    assert!(slide(&mut b).contains("flipH=\"1\""));
+    // Moving snaps the corner to the grid.
+    let (p, q) = (pant(&mut b, (cx, cy)), pant(&mut b, (cx + 33., cy + 17.)));
+    drag(&mut b, p, q, 3);
+    let c = shape(&mut b, r).bbox;
+    assert!((c[0] / GRID - (c[0] / GRID).round()).abs() < 0.01, "{c:?}");
+}
+
+#[test]
+fn group_align_and_distribute() {
+    let mut b = drawing();
+    let ids = [draw_stroke(&mut b, 5, (50., 50.), (100., 100.)), draw_stroke(&mut b, 6, (200., 120.), (300., 160.)), draw_stroke(&mut b, 5, (500., 80.), (520., 200.))];
+    vd(&mut b).sel = ids.to_vec();
+    b.app.drawing_op(OpD::Align(3));
+    assert!(ids.iter().all(|id| (shape(&mut b, *id).bbox[1] - 50.).abs() < 0.5), "arriba");
+    b.app.drawing_op(OpD::Distribute(true));
+    let c: Vec<[f32; 4]> = ids.iter().map(|id| shape(&mut b, *id).bbox).collect();
+    let (h1, h2) = (c[1][0] - (c[0][0] + c[0][2]), c[2][0] - (c[1][0] + c[1][2]));
+    assert!((h1 - h2).abs() < 0.5 && (c[0][0] - 50.).abs() < 0.5 && (c[2][0] - 500.).abs() < 0.5, "{c:?}");
+    b.app.make(Action::Impress(Op::Group));
+    assert_eq!(how_many(&mut b), 1);
+    let g = vd(&mut b).sel[0];
+    assert!(slide(&mut b).contains("<p:grpSp>"));
+    // The group moves as one.
+    let f = shape(&mut b, g);
+    let (p, q) = (pant(&mut b, (60., 60.)), pant(&mut b, (60., 260.)));
+    drag(&mut b, p, q, 3);
+    assert!((shape(&mut b, g).bbox[1] - f.bbox[1] - 200.).abs() < 1.);
+    b.app.make(Action::Impress(Op::Ungroup));
+    assert_eq!(how_many(&mut b), 3);
+    assert_eq!(vd(&mut b).sel.len(), 3);
+    b.paint();
+    assert!(vd(&mut b).shapes().iter().all(|f| (f.bbox[1] - 250.).abs() < 1.), "las piezas quedan donde estaba el grupo");
+    for _ in 0..3 {
+        b.key(Key::Char('z'), true);
+    }
+    assert_eq!(how_many(&mut b), 3);
+    assert!(ids.iter().all(|id| (shape(&mut b, *id).bbox[1] - 50.).abs() < 0.5), "deshecho hasta la alineación");
+}
+
+#[test]
+fn zoom_wheel_and_pages() {
+    let mut b = drawing();
+    let k0 = vd(&mut b).position.k;
+    let s = vd(&mut b).position.canvas;
+    // The same zoom as RustyImpress, keeping the point under the mouse where it is.
+    // (Near an edge the scroll stops at the margin, so not every point can stay.)
+    let m = (s[0] + s[2] * 0.5, s[1] + s[3] * 0.4);
+    let low = |b: &mut Bench| {
+        let s = vd(b).position;
+        ((m.0 - s.ox) / s.k, (m.1 - s.oy) / s.k)
+    };
+    let p0 = low(&mut b);
+    b.app.move_to(m.0, m.1);
+    let ctrl = Mods { ctrl: true, ..Default::default() };
+    for _ in 0..3 {
+        b.app.wheel(0., -1., ctrl);
+    }
+    b.paint();
+    let k1 = vd(&mut b).position.k;
+    assert!((k1 / k0 - 1.5).abs() < 1e-3 && (vd(&mut b).zoom() - 1.5).abs() < 1e-4, "{k0} → {k1}");
+    let p1 = low(&mut b);
+    assert!((p1.0 - p0.0).abs() < 2. && (p1.1 - p0.1).abs() < 2., "{p0:?} {p1:?}");
+    // The wheel scrolls a zoomed drawing instead of changing page.
+    let oy = vd(&mut b).position.oy;
+    b.app.wheel(0., 40., Mods::default());
+    b.paint();
+    assert!(vd(&mut b).position.oy < oy);
+    b.action(Action::Zoom(0));
+    assert!((vd(&mut b).position.k - k0).abs() < 1e-4, "ver la página entera");
+    // Pages: new, then the thumbnails reorder them.
+    b.app.drawing_op(OpD::NewPage);
+    assert_eq!((vd(&mut b).num(), vd(&mut b).current), (2, 1));
+    assert!(vd(&mut b).shapes().is_empty(), "las páginas nuevas van en blanco");
+}
+
+#[test]
+fn export_page_to_png_and_svg() {
+    let mut b = drawing();
+    draw_stroke(&mut b, 6, (100., 100.), (300., 200.));
+    let d = std::env::temp_dir().join(format!("oficina-dibujo-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let id = b.app.tabs[0].id;
+    let Some(WindowCommand::SaveAs { name, .. }) = b.app.drawing_op(OpD::Export(false)) else { panic!("pide dónde") };
+    assert_eq!(name, "Dibujo 1-1.png");
+    b.app.save_to(id, d.join("a.png"));
+    let png = std::fs::read(d.join("a.png")).unwrap();
+    assert!(png.starts_with(b"\x89PNG"));
+    let im = image::load_from_memory(&png).unwrap();
+    // The same export as RustyImpress: 1920 pixels wide.
+    let (w, h) = vd(&mut b).sizes();
+    assert_eq!((im.width(), im.height()), (1920, (1920. * h / w).round() as u32));
+    assert!(w > h, "A4 apaisado");
+    b.app.save_to(id, d.join("a.svg"));
+    let svg = std::fs::read_to_string(d.join("a.svg")).unwrap();
+    assert!(svg.starts_with("<?xml") && svg.contains("<path d=\"M"), "{}", &svg[..svg.len().min(400)]);
+    // Exporting is a copy: the drawing is still unsaved and in memory.
+    assert!(b.app.tabs[0].is_modified());
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// Frame times while dragging on a busy page: `cargo test --release measure_drag -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn measure_drag() {
+    let mut b = drawing();
+    let mut ids = vec![];
+    for i in 0..120 {
+        let (x, y) = (20. + (i % 12) as f32 * 66., 20. + (i / 12) as f32 * 56.);
+        ids.push(draw_stroke(&mut b, [5, 6, 2][i % 3], (x, y), (x + 50., y + 40.)));
+    }
+    let measure = |b: &mut Bench, what: &str, a: (f32, f32), z: (f32, f32)| {
+        b.app.move_to(a.0, a.1);
+        b.app.press(a.0, a.1, Mods::default(), 1);
+        let mut t = vec![];
+        for k in 1..=60 {
+            let q = (a.0 + (z.0 - a.0) * k as f32 / 60., a.1 + (z.1 - a.1) * k as f32 / 60.);
+            let t0 = std::time::Instant::now();
+            b.app.move_to(q.0, q.1);
+            b.paint();
+            t.push(t0.elapsed().as_secs_f64() * 1000.);
+        }
+        b.app.release(z.0, z.1);
+        t.sort_by(f64::total_cmp);
+        println!("{what}: mediana {:.2} ms, peor {:.2} ms", t[30], t[59]);
+    };
+    let c = pant(&mut b, (45., 40.));
+    measure(&mut b, "mover una forma entre 120", c, (c.0 + 300., c.1 + 200.));
+    tool(&mut b, 5);
+    let (p, q) = (pant(&mut b, (300., 300.)), pant(&mut b, (500., 450.)));
+    measure(&mut b, "dibujar un rectángulo", p, q);
+    tool(&mut b, 4);
+    measure(&mut b, "mano alzada", p, q);
+    let f = shape(&mut b, ids[0]);
+    vd(&mut b).sel = vec![ids[0]];
+    b.paint();
+    let handle = pant(&mut b, (f.bbox[0] + f.bbox[2] / 2., f.bbox[1]));
+    measure(&mut b, "girar", (handle.0, handle.1 - 22.), (handle.0 + 200., handle.1 + 100.));
+}
+
+#[test]
+fn save_odg_and_reopen_it() {
+    let mut b = drawing();
+    let r = draw_stroke(&mut b, 5, (100., 100.), (250., 200.));
+    let e = draw_stroke(&mut b, 6, (500., 100.), (650., 220.));
+    draw_stroke(&mut b, 3, (200., 150.), (580., 160.));
+    let t = draw_stroke(&mut b, 8, (100., 400.), (400., 450.));
+    assert!(vd(&mut b).text.as_ref().is_some_and(|x| x.shape == t));
+    for c in "Esquema".chars() {
+        b.app.key(Key::Char(c.to_ascii_lowercase()), Mods::default(), Some(&c.to_string()));
+    }
+    b.key(Key::Esc, false);
+    vd(&mut b).sel = vec![r];
+    b.app.make(Action::Impress(Op::Rotate(30)));
+    b.app.drawing_op(OpD::NewPage);
+    b.app.drawing_op(OpD::Shape(11));
+    let (p, q) = (pant(&mut b, (300., 200.)), pant(&mut b, (400., 300.)));
+    drag(&mut b, p, q, 3);
+    let d = std::env::temp_dir().join(format!("oficina-dibujo-odg-{}", std::process::id()));
+    std::fs::create_dir_all(&d).unwrap();
+    let id = b.app.tabs[0].id;
+    let Some(WindowCommand::SaveAs { name, .. }) = b.app.make(Action::SaveAs) else { panic!("pide dónde") };
+    assert_eq!(name, "Dibujo 1.odg");
+    // Without an extension it gets the drawing's.
+    b.app.save_to(id, d.join("esquema"));
+    let path = d.join("esquema.odg");
+    assert_eq!(b.app.tabs[0].path, path, "{:?}", b.app.tabs[0].note);
+    assert!(!b.app.tabs[0].is_modified());
+    assert_eq!(crate::formats::odf(&path), Some(odf::Kind::Drawing));
+    if let Some(copy) = std::env::var_os("RUSTYDRAW_COPIA") {
+        std::fs::copy(&path, copy).unwrap();
+    }
+    // Opened again: still a drawing, two pages, glued connector and rotation kept.
+    let mut b = Bench::new();
+    b.app.open(path.clone());
+    b.wait();
+    assert!(vd(&mut b).is_drawing(), "{:?}", b.app.tabs[0].note);
+    assert_eq!(vd(&mut b).num(), 2);
+    b.app.prepare_slides().unwrap();
+    let s = slide(&mut b);
+    assert!(s.contains("stCxn") && s.contains("endCxn") && s.contains(">Esquema<") && s.contains("rot=\"1800000\""), "{s}");
+    b.paint();
+    let fs: Vec<ShapeView> = vd(&mut b).shapes().to_vec();
+    assert_eq!(fs.len(), 4);
+    let _ = e;
+    // Moving the rectangle still drags the connector.
+    let rect = fs.iter().find(|f| !f.line && f.rotation != 0.).expect("el rectángulo girado").clone();
+    let con = fs.iter().find(|f| f.line).unwrap().id;
+    let before = ends(&shape(&mut b, con));
+    let (p, q) = (pant(&mut b, center(&rect)), pant(&mut b, (center(&rect).0, center(&rect).1 + 150.)));
+    drag(&mut b, p, q, 4);
+    let after = ends(&shape(&mut b, con));
+    assert!((after[0].1 - before[0].1 - 150.).abs() < 2., "{before:?} {after:?}");
+    // Saved over the ODG it came from.
+    b.key(Key::Char('s'), true);
+    assert!(!b.app.tabs[0].is_modified(), "{:?}", b.app.tabs[0].note);
+    assert_eq!(crate::formats::odf(&path), Some(odf::Kind::Drawing));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn recovery_copy_comes_back_as_drawing() {
+    let mut b = drawing();
+    draw_stroke(&mut b, 5, (100., 100.), (200., 200.));
+    let bytes = b.app.tabs[0].bytes().unwrap();
+    let id = b.app.tab_from_bytes("Dibujo 1".into(), "odg", bytes).unwrap();
+    let i = b.app.tabs.iter().position(|p| p.id == id).unwrap();
+    assert!(matches!(&b.app.tabs[i].view, View::Slides(v) if v.is_drawing() && v.without_notes));
+}

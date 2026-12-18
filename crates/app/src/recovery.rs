@@ -1,0 +1,478 @@
+//! Recovery copies: what has not been saved is copied every few minutes to
+//! `$XDG_STATE_HOME/oficina/recuperacion/` so it is not lost if the application closes badly.
+//!
+//! Each process writes only its own files: `session-PID` (with the process start time, so it is not
+//! mistaken for another one that reuses the PID), and per document `PID-ID.ext` (the copy) and `PID-ID.info`
+//! (where it comes from). A clean exit leaves nothing behind. Whatever is left from a process that no
+//! longer exists belongs to a session that closed badly, and is offered on startup.
+//!
+//! Everything that touches the disk goes through a thread of its own, in order: writing, flushing and
+//! renaming do not slow down the interface, and a deletion never overtakes an earlier write.
+use crate::settings::{write_atomic, Settings};
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::mpsc::{channel, Sender};
+use std::sync::Arc;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+/// A larger copy is not offered: it is not ours or it is broken.
+const MAX_COPY: u64 = 512 << 20;
+const MAX_ENTRIES: usize = 2000;
+
+/// Where a copy comes from.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Info {
+    /// Original file; empty if the document had no name.
+    pub path: PathBuf,
+    pub title: String,
+    /// Extension of the copy, which says how to read it.
+    pub ext: String,
+    /// Seconds since 1970 when the copy was made.
+    pub date: u64,
+    /// Date and size of the original when it was read, so changes from another program are not overwritten.
+    pub stamp: Option<(SystemTime, u64)>,
+}
+impl Info {
+    fn text(&self) -> String {
+        let mut a = Settings::default();
+        let r = crate::platform::path_to_bytes(&self.path).unwrap_or_default();
+        let r = &r[..];
+        match std::str::from_utf8(r) {
+            Ok(s) if !s.chars().any(char::is_control) => a.set("ruta", s),
+            _ => a.set("ruta_hex", r.iter().map(|b| format!("{b:02x}")).collect::<String>()),
+        }
+        a.set("titulo", &self.title);
+        a.set("ext", &self.ext);
+        a.set("fecha", self.date.to_string());
+        if let Some((t, n)) = self.stamp {
+            let d = t.duration_since(UNIX_EPOCH).unwrap_or_default();
+            a.set("sello", format!("{} {} {n}", d.as_secs(), d.subsec_nanos()));
+        }
+        a.text()
+    }
+    fn parse(s: &str) -> Option<Info> {
+        let a = Settings::parse(s);
+        let path = match (a.value("ruta"), a.value("ruta_hex")) {
+            (Some(r), _) => PathBuf::from(r),
+            (None, Some(h)) if h.len() % 2 == 0 && h.is_ascii() => {
+                let b: Option<Vec<u8>> = (0..h.len()).step_by(2).map(|i| u8::from_str_radix(&h[i..i + 2], 16).ok()).collect();
+                b.and_then(|b| crate::platform::path_from_bytes(&b)).unwrap_or_default()
+            }
+            _ => PathBuf::new(),
+        };
+        let ext = a.value("ext")?.to_ascii_lowercase();
+        if ext.is_empty() || ext.len() > 5 || !ext.chars().all(|c| c.is_ascii_alphanumeric()) {
+            return None;
+        }
+        let stamp = a.value("sello").and_then(|s| {
+            let mut v = s.split(' ').map(|x| x.parse::<u64>().ok());
+            let (s, ns, n) = (v.next()??, v.next()??, v.next()??);
+            Some((UNIX_EPOCH + Duration::new(s, ns.min(999_999_999) as u32), n))
+        });
+        Some(Info { path, title: a.value("titulo").unwrap_or("Sin título").to_string(), ext, date: a.value("fecha").and_then(|f| f.parse().ok()).unwrap_or(0), stamp })
+    }
+}
+
+/// Copy from another session, which closed badly.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Orphan {
+    pub copy: PathBuf,
+    pub info: Info,
+    pid: u32,
+}
+impl Orphan {
+    fn token(&self) -> PathBuf {
+        self.copy.with_extension("info")
+    }
+}
+
+type Job = Box<dyn FnOnce() + Send>;
+
+pub struct Store {
+    pub dir: PathBuf,
+    pid: u32,
+    start: u64,
+    /// Documents with a copy, by their tab number.
+    alive: HashSet<u64>,
+    session: bool,
+    worker: Option<Sender<Job>>,
+    /// Set on a normal exit: copies still queued are not written any more.
+    closed: Arc<AtomicBool>,
+}
+
+/// Start time of the process (in ticks since the system booted).
+fn start_time(pid: u32) -> Option<u64> {
+    let s = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    // The name is in parentheses and may contain spaces: count from the last one.
+    s[s.rfind(')')? + 1..].split_whitespace().nth(19)?.parse().ok()
+}
+pub fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+impl Store {
+    pub fn new(dir: PathBuf) -> Store {
+        let pid = std::process::id();
+        Self::with_pid(dir, pid, start_time(pid).unwrap_or(0))
+    }
+    /// With another process, to simulate in tests a session that closed badly.
+    pub fn with_pid(dir: PathBuf, pid: u32, start: u64) -> Store {
+        Store { dir, pid, start, alive: HashSet::new(), session: false, worker: None, closed: Default::default() }
+    }
+    pub fn default_value() -> Option<Store> {
+        Some(Self::new(crate::settings::state_dir()?.join("recuperacion")))
+    }
+    fn send(&mut self, t: Job) {
+        if self.worker.is_none() {
+            let (tx, rx) = channel::<Job>();
+            // If the thread cannot be created, it is done right here.
+            let h = std::thread::Builder::new().name("recuperacion".into()).stack_size(256 << 10).spawn(move || rx.into_iter().for_each(|t| t()));
+            if h.is_err() {
+                return t();
+            }
+            self.worker = Some(tx);
+        }
+        if let Some(Err(e)) = self.worker.as_ref().map(|o| o.send(t)) {
+            (e.0)();
+        }
+    }
+    /// Waits for the disk to be up to date, at most `max`.
+    pub fn wait(&mut self, max: Duration) {
+        let (tx, rx) = channel();
+        self.send(Box::new(move || {
+            let _ = tx.send(());
+        }));
+        let _ = rx.recv_timeout(max);
+    }
+    fn name(&self, id: u64, ext: &str) -> PathBuf {
+        self.dir.join(format!("{}-{id}.{ext}", self.pid))
+    }
+    fn session_file(&self) -> PathBuf {
+        self.dir.join(format!("sesion-{}", self.pid))
+    }
+    pub fn has(&self, id: u64) -> bool {
+        self.alive.contains(&id)
+    }
+    /// Copy of a document. It replaces the previous one of the same document.
+    pub fn save(&mut self, id: u64, info: Info, b: Vec<u8>) {
+        let session = (!self.session).then(|| (self.session_file(), format!("pid={}\ninicio={}\n", self.pid, self.start)));
+        self.session = true;
+        self.alive.insert(id);
+        let (copy, token) = (self.name(id, &info.ext), self.name(id, "info"));
+        let text = info.text();
+        let closed = self.closed.clone();
+        self.send(Box::new(move || {
+            if closed.load(Relaxed) {
+                return;
+            }
+            if let Some((r, s)) = session {
+                let _ = write_atomic(&r, s.as_bytes());
+            }
+            // The info file goes afterwards: a copy without an info file is not offered.
+            if write_atomic(&copy, &b).is_ok() {
+                let _ = write_atomic(&token, text.as_bytes());
+            }
+        }));
+    }
+    /// Removes the copy of a document that was saved or closed without saving.
+    pub fn delete(&mut self, id: u64) {
+        if !self.alive.remove(&id) {
+            return;
+        }
+        let (token, pre) = (self.name(id, "info"), format!("{}-{id}.", self.pid));
+        let dir = self.dir.clone();
+        let session = self.alive.is_empty().then(|| self.session_file());
+        self.session &= session.is_none();
+        self.send(Box::new(move || {
+            // The info file first: if something is cut off halfway, what is left is no longer offered.
+            let _ = std::fs::remove_file(token);
+            delete_with_prefix(&dir, &pre);
+            if let Some(s) = session {
+                let _ = std::fs::remove_file(s);
+            }
+        }));
+    }
+    /// Normal exit: nothing of this session is left. Waits until it is done.
+    pub fn finalize(&mut self) {
+        if !self.session && self.alive.is_empty() {
+            // Deletions may still be queued (the last copy was just removed): they must reach the
+            // disk before the process ends, or a stale session file is left behind.
+            if self.worker.is_some() {
+                self.wait(Duration::from_secs(3));
+            }
+            return;
+        }
+        // Done here and not in the worker, which may be stuck behind a slow disk: nothing of this
+        // session may be left to be offered back. Queued copies are dropped.
+        self.closed.store(true, Relaxed);
+        let pre = format!("{}-", self.pid);
+        let sweep = |a: &Store| {
+            for id in &a.alive {
+                let _ = std::fs::remove_file(a.name(*id, "info"));
+            }
+            delete_with_prefix(&a.dir, &pre);
+            let _ = std::fs::remove_file(a.session_file());
+        };
+        sweep(self);
+        // A copy being written right now lands after the sweep: wait for it and sweep again.
+        self.wait(Duration::from_secs(3));
+        sweep(self);
+        self.alive.clear();
+        self.session = false;
+        self.closed = Default::default();
+    }
+
+    /// Copies from sessions that are no longer running. Without copies, only an empty directory is read.
+    pub fn orphans(&self) -> Vec<Orphan> {
+        let Ok(d) = std::fs::read_dir(&self.dir) else { return vec![] };
+        let names: Vec<String> = d.flatten().take(MAX_ENTRIES).map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        if names.is_empty() {
+            return vec![];
+        }
+        let mut alive: std::collections::HashMap<u32, bool> = Default::default();
+        let mut is_alive = |pid: u32| *alive.entry(pid).or_insert_with(|| self.session_alive(pid));
+        let mut v = vec![];
+        for n in &names {
+            let Some(base) = n.strip_suffix(".info") else { continue };
+            let Some(pid) = base.split_once('-').and_then(|(p, id)| id.parse::<u64>().ok().and(p.parse::<u32>().ok())) else { continue };
+            if pid == self.pid || is_alive(pid) {
+                continue;
+            }
+            let token = self.dir.join(n);
+            let Some(info) = std::fs::read_to_string(&token).ok().and_then(|s| Info::parse(&s)) else { continue };
+            let copy = self.dir.join(format!("{base}.{}", info.ext));
+            match std::fs::metadata(&copy) {
+                Ok(m) if m.is_file() && m.len() <= MAX_COPY => v.push(Orphan { copy, info, pid }),
+                _ => {}
+            }
+        }
+        v.sort_by(|a, b| b.info.date.cmp(&a.info.date).then(a.copy.cmp(&b.copy)));
+        v
+    }
+    fn session_alive(&self, pid: u32) -> bool {
+        let Ok(s) = std::fs::read_to_string(self.dir.join(format!("sesion-{pid}"))) else { return false };
+        let start = Settings::parse(&s).value("inicio").and_then(|v| v.parse::<u64>().ok());
+        match (start_time(pid), start) {
+            (Some(a), Some(i)) => a == i,
+            // Without /proc it cannot be known: check whether the process exists.
+            (None, _) if Path::new("/proc/self").exists() => false,
+            _ => crate::platform::process_alive(pid),
+        }
+    }
+    /// Takes over the copy from another session: nobody else will offer it. Returns its content.
+    pub fn adopt(&mut self, h: &Orphan, id: u64) -> Result<Vec<u8>, String> {
+        let mine = self.name(id, &h.info.ext);
+        std::fs::create_dir_all(&self.dir).map_err(|e| e.to_string())?;
+        // Renaming is atomic: if another window took it first, it fails.
+        std::fs::rename(&h.copy, &mine).map_err(|_| "otra ventana ya la ha recuperado".to_string())?;
+        let _ = std::fs::remove_file(h.token());
+        self.clean_session(h.pid);
+        let b = std::fs::read(&mine).map_err(|e| e.to_string())?;
+        // It stays protected until saved, like any other.
+        let session = (!self.session).then(|| (self.session_file(), format!("pid={}\ninicio={}\n", self.pid, self.start)));
+        self.session = true;
+        self.alive.insert(id);
+        let (token, text) = (self.name(id, "info"), h.info.text());
+        self.send(Box::new(move || {
+            if let Some((r, s)) = session {
+                let _ = write_atomic(&r, s.as_bytes());
+            }
+            let _ = write_atomic(&token, text.as_bytes());
+        }));
+        Ok(b)
+    }
+    /// Reads a copy without taking it over (to save it elsewhere).
+    pub fn read(h: &Orphan) -> Result<Vec<u8>, String> {
+        std::fs::read(&h.copy).map_err(|e| e.to_string())
+    }
+    pub fn discard(&self, h: &Orphan) {
+        let _ = std::fs::remove_file(h.token());
+        let _ = std::fs::remove_file(&h.copy);
+        self.clean_session(h.pid);
+    }
+    /// Removes what is left of a dead session if it has no more copies to offer.
+    fn clean_session(&self, pid: u32) {
+        let pre = format!("{pid}-");
+        let remaining = std::fs::read_dir(&self.dir).into_iter().flatten().flatten().any(|e| {
+            let n = e.file_name();
+            let n = n.to_string_lossy();
+            n.starts_with(&pre) && n.ends_with(".info")
+        });
+        if !remaining {
+            delete_with_prefix(&self.dir, &pre);
+            let _ = std::fs::remove_file(self.dir.join(format!("sesion-{pid}")));
+        }
+    }
+}
+
+/// Deletes the files in the folder that start like this (copies and half-written temporaries).
+fn delete_with_prefix(dir: &Path, pre: &str) {
+    for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        let n = e.file_name();
+        let n = n.to_string_lossy();
+        let tmp = n.strip_prefix('.').is_some_and(|r| r.starts_with(pre) && r.ends_with(".tmp"));
+        if n.starts_with(pre) || tmp {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn folder(n: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("oficina-recup-{n}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        d
+    }
+    /// PID of a process that has already ended.
+    #[cfg(target_os = "linux")]
+    fn dead_pid() -> u32 {
+        let mut h = std::process::Command::new("true").spawn().unwrap();
+        let pid = h.id();
+        h.wait().unwrap();
+        pid
+    }
+    fn info(path: &str, ext: &str) -> Info {
+        Info { path: path.into(), title: "Carta.docx".into(), ext: ext.into(), date: now(), stamp: Some((UNIX_EPOCH + Duration::new(1_700_000_000, 5), 42)) }
+    }
+
+    #[test]
+    fn info_round_trip() {
+        let i = info("/home/x/Documentos/carta=1.docx", "docx");
+        assert_eq!(Info::parse(&i.text()), Some(i));
+        // A name with line breaks or bytes that are not UTF-8.
+        #[cfg(unix)]
+        {
+            use std::os::unix::ffi::OsStringExt;
+            let unusual = PathBuf::from(std::ffi::OsString::from_vec(b"/tmp/a\nb\xff.docx".to_vec()));
+            let i = Info { path: unusual, ..info("", "xlsx") };
+            assert_eq!(Info::parse(&i.text()), Some(i));
+        }
+        assert_eq!(Info::parse("ext=../../x\n"), None);
+        assert_eq!(Info::parse("ruta_hex=zz\next=docx\n").map(|i| i.path), Some(PathBuf::new()));
+    }
+
+    #[test]
+    fn no_copies_nothing_offered() {
+        let d = folder("vacia");
+        let a = Store::new(d.clone());
+        assert!(a.orphans().is_empty());
+        assert!(!d.exists(), "mirar no crea la carpeta");
+    }
+
+    #[test]
+    fn exit_with_slow_disk() {
+        let d = folder("lento");
+        let mut a = Store::with_pid(d.clone(), 4_000_000, 1);
+        a.save(1, info("", "docx"), b"uno".to_vec());
+        a.wait(Duration::from_secs(5));
+        // The worker is stuck (a slow disk) with another copy queued behind.
+        let (loose, wait) = channel::<()>();
+        a.send(Box::new(move || {
+            let _ = wait.recv_timeout(Duration::from_secs(10));
+        }));
+        a.save(2, info("", "xlsx"), b"dos".to_vec());
+        let t = std::time::Instant::now();
+        a.wait(Duration::from_millis(10));
+        let close = std::thread::spawn(move || {
+            a.finalize();
+            a
+        });
+        std::thread::sleep(Duration::from_millis(50));
+        let _ = loose.send(());
+        let mut a = close.join().unwrap();
+        assert!(t.elapsed() < Duration::from_secs(5));
+        a.wait(Duration::from_secs(5));
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 0, "{:?}", std::fs::read_dir(&d).unwrap().collect::<Vec<_>>());
+        // It still works afterwards.
+        a.save(3, info("", "docx"), b"tres".to_vec());
+        a.wait(Duration::from_secs(5));
+        assert!(d.join("4000000-3.docx").exists());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn normal_exit_leaves_nothing() {
+        let d = folder("normal");
+        let mut a = Store::new(d.clone());
+        a.save(1, info("/x/a.docx", "docx"), b"uno".to_vec());
+        a.save(2, info("", "xlsx"), b"dos".to_vec());
+        a.save(1, info("/x/a.docx", "docx"), b"uno bis".to_vec());
+        a.wait(Duration::from_secs(5));
+        let pid = std::process::id();
+        assert_eq!(std::fs::read(d.join(format!("{pid}-1.docx"))).unwrap(), b"uno bis");
+        assert!(d.join(format!("sesion-{pid}")).exists());
+        // Our own are not orphans: this session is still alive.
+        assert!(Store::new(d.clone()).orphans().is_empty());
+        a.delete(1);
+        a.wait(Duration::from_secs(5));
+        assert!(!d.join(format!("{pid}-1.docx")).exists());
+        assert!(d.join(format!("sesion-{pid}")).exists());
+        a.finalize();
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 0, "{:?}", std::fs::read_dir(&d).unwrap().collect::<Vec<_>>());
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    // Needs /proc and `true`.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn unexpected_exit() {
+        let d = folder("cierre");
+        // A session cut off without finishing: its process no longer exists.
+        let dead = dead_pid();
+        let mut former = Store::with_pid(d.clone(), dead, 1);
+        former.save(7, info("/x/carta.docx", "docx"), b"contenido".to_vec());
+        former.save(8, info("", "xlsx"), b"libro".to_vec());
+        former.wait(Duration::from_secs(5));
+        drop(former);
+        // Half-written leftovers from the interrupted write: they are not offered.
+        std::fs::write(d.join(format!("{dead}-9.docx")), b"sin ficha").unwrap();
+        std::fs::write(d.join(format!(".{dead}-9.docx.{dead}.tmp")), b"a medias").unwrap();
+        // A live session of another window: not offered either.
+        let mut alive = Store::with_pid(d.clone(), std::process::id(), start_time(std::process::id()).unwrap());
+        alive.pid = 1; // init always exists...
+        alive.start = start_time(1).unwrap_or(0);
+        alive.save(1, info("/x/otra.docx", "docx"), b"viva".to_vec());
+        alive.wait(Duration::from_secs(5));
+
+        let mut fresh = Store::new(d.clone());
+        let h = fresh.orphans();
+        assert_eq!(h.len(), 2, "{h:?}");
+        let letter_doc = h.iter().find(|h| h.info.ext == "docx").unwrap();
+        assert_eq!(letter_doc.info.path, PathBuf::from("/x/carta.docx"));
+        assert_eq!(letter_doc.info.stamp, info("", "docx").stamp);
+        // Recover: this session takes it over, protected the same way.
+        assert_eq!(fresh.adopt(letter_doc, 3).unwrap(), b"contenido");
+        assert!(fresh.adopt(letter_doc, 4).is_err(), "solo una vez");
+        let workbook = fresh.orphans();
+        assert_eq!(workbook.len(), 1);
+        fresh.discard(&workbook[0]);
+        assert!(fresh.orphans().is_empty());
+        fresh.wait(Duration::from_secs(5));
+        let pid = std::process::id();
+        assert!(d.join(format!("{pid}-3.docx")).exists() && d.join(format!("{pid}-3.info")).exists());
+        // Nothing is left of the dead session.
+        let leftovers: Vec<String> = std::fs::read_dir(&d).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).filter(|n| n.contains(&dead.to_string())).collect();
+        assert!(leftovers.is_empty(), "{leftovers:?}");
+        fresh.finalize();
+        alive.finalize();
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), 0);
+        std::fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
+    fn reused_pid() {
+        let d = folder("reuso");
+        // The PID exists, but it is another process: it started at another time.
+        let mut a = Store::with_pid(d.clone(), 1, 12345);
+        a.save(1, info("/x/a.docx", "docx"), b"x".to_vec());
+        a.wait(Duration::from_secs(5));
+        // Without /proc (macOS, Windows) only whether PID 1 exists can be told.
+        let other = start_time(1).is_some() || !crate::platform::process_alive(1);
+        assert_eq!(Store::new(d.clone()).orphans().len(), if other { 1 } else { 0 });
+        std::fs::remove_dir_all(d).unwrap();
+    }
+}

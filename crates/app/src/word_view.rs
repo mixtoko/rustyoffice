@@ -1,0 +1,449 @@
+//! View of a Word document: separate pages with continuous scrolling.
+mod edit;
+pub mod more;
+mod paper;
+pub mod spelling;
+pub use edit::{ColumnBorder, NavChanges, ObjectView};
+use crate::{Rect, Theme};
+use render::{Canvas, Command, Painter};
+use layout::{Page, PageText, After};
+
+const FIGURE_SPACE: f32 = 14.;
+/// Pixels per point at 100 %.
+const PX_PER_PT: f32 = 96. / 72.;
+
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Default)]
+struct Pos {
+    page_idx: usize,
+    txt: usize,
+    byte: usize,
+}
+/// Presentations already have their own view (`ui::impress`).
+pub struct Slides;
+#[derive(Default)]
+pub struct WordView {
+    pub pages: Vec<Page>,
+    /// Vertical start of each page, in points and without counting the gaps.
+    cap: Vec<f64>,
+    width: f32,
+    pub zoom: f32,
+    x: f64,
+    y: f64,
+    area: Rect,
+    sel: Option<(Pos, Pos)>,
+    pub matches: Vec<(usize, Vec<(usize, usize, usize)>)>,
+    pub which: usize,
+    /// Match case and whole words only.
+    pub search: document::edit::Search,
+    /// Zoom set by the user: it is not fitted to the width again.
+    touched: bool,
+    editing: Option<Box<edit::EditState>>,
+    /// If it is a presentation, what is not on the pages.
+    pub slides: Option<Slides>,
+    /// Why it cannot be edited.
+    pub read_only: Option<String>,
+    /// Mail merge preview.
+    preview: Option<Box<edit::merge::Preview>>,
+    /// Comments column to the right of the pages, in points.
+    extra: f32,
+    /// The headers and footers are being edited, not the body.
+    in_story: bool,
+    count: more::WordCounts,
+    /// Unknown words on each page.
+    pub misspellings: spelling::Misspellings,
+}
+
+impl WordView {
+    pub fn fresh(p: Vec<Page>) -> Self {
+        let mut v = WordView { zoom: 1., ..Default::default() };
+        v.update(p);
+        v
+    }
+    /// Pages from a new read of the file.
+    pub fn update(&mut self, p: Vec<Page>) {
+        (self.editing, self.read_only, self.preview) = (None, None, None);
+        self.set_pages(p);
+    }
+    fn set_pages(&mut self, p: Vec<Page>) {
+        self.cap.clear();
+        let mut y = 0f64;
+        for g in &p {
+            self.cap.push(y);
+            y += g.height as f64;
+        }
+        self.cap.push(y);
+        self.width = p.iter().map(|g| g.width).fold(0., f32::max);
+        self.pages = p;
+        self.sel = None;
+        self.matches.clear();
+        self.measure_balloons();
+    }
+    fn k(&self) -> f32 {
+        self.zoom * PX_PER_PT
+    }
+    pub fn set_zoom(&mut self, z: f32) {
+        let z = z.clamp(0.25, 5.);
+        // What is in the centre stays in place.
+        let middle = self.area[3] as f64 / 2.;
+        let i = self.page_at(self.y + middle);
+        let inside = (self.y + middle - self.top(i)) / self.k() as f64;
+        self.zoom = z;
+        self.touched = true;
+        self.y = self.top(i) + inside * self.k() as f64 - middle;
+        self.shift(0., 0.);
+    }
+    pub fn fit_width(&mut self) {
+        if self.width > 0. {
+            self.set_zoom((self.area[2] - 2. * FIGURE_SPACE) / ((self.width + self.extra) * PX_PER_PT));
+            self.x = 0.;
+        }
+    }
+    /// Top edge of the page in logical pixels from the start.
+    fn top(&self, i: usize) -> f64 {
+        self.cap.get(i).copied().unwrap_or(0.) * self.k() as f64 + FIGURE_SPACE as f64 * (i + 1) as f64
+    }
+    fn page_at(&self, y: f64) -> usize {
+        let (mut a, mut b) = (0, self.pages.len());
+        while a + 1 < b {
+            let m = (a + b) / 2;
+            if self.top(m) <= y {
+                a = m
+            } else {
+                b = m
+            }
+        }
+        a
+    }
+    pub fn current_page(&self) -> usize {
+        self.page_at(self.y + self.area[3] as f64 * 0.4)
+    }
+    pub fn bar(&self, vertical: bool) -> (f64, f64, f64) {
+        if vertical {
+            (self.y, self.area[3] as f64, self.top(self.pages.len()).max(self.area[3] as f64))
+        } else {
+            (self.x, self.area[2] as f64, (((self.width + self.extra) * self.k() + 2. * FIGURE_SPACE) as f64).max(self.area[2] as f64))
+        }
+    }
+    pub fn scroll_to(&mut self, vertical: bool, p: f64) {
+        let (_, v, t) = self.bar(vertical);
+        let p = p.clamp(0., (t - v).max(0.));
+        if vertical {
+            self.y = p
+        } else {
+            self.x = p
+        }
+    }
+    pub fn shift(&mut self, dx: f64, dy: f64) {
+        self.scroll_to(false, self.x + dx);
+        self.scroll_to(true, self.y + dy);
+    }
+    pub fn screen(&mut self, d: f64) {
+        self.shift(0., d * self.area[3] as f64 * 0.9);
+    }
+    pub fn go_to_page(&mut self, i: usize) {
+        self.scroll_to(true, self.top(i.min(self.pages.len().saturating_sub(1))) - FIGURE_SPACE as f64);
+    }
+    fn origin(&self, i: usize) -> (f32, f32) {
+        let w = self.pages[i].width * self.k();
+        let free = self.area[2] - ((self.width + self.extra) * self.k()).max(w);
+        let x = self.area[0] + (free / 2.).max(FIGURE_SPACE) + (self.width * self.k() - w) / 2. - self.x as f32;
+        (x, self.area[1] + (self.top(i) - self.y) as f32)
+    }
+
+    pub fn paint(&mut self, l: &mut Canvas, p: &mut Painter, area: Rect, e: f32, t: &Theme) {
+        let fresh = self.area[2] != area[2];
+        self.area = area;
+        if fresh && !self.touched && self.width * PX_PER_PT + 2. * FIGURE_SPACE > area[2] {
+            // Narrow window: fit to width.
+            self.fit_width();
+            self.touched = false;
+        }
+        self.shift(0., 0.);
+        let [ax, ay, aw, ah] = area;
+        l.push_clip(ax * e, ay * e, aw * e, ah * e);
+        l.rect(ax * e, ay * e, aw * e, ah * e, t.workspace);
+        let k = self.k();
+        let mut i = self.page_at(self.y);
+        let cursor = self.cursor();
+        while i < self.pages.len() {
+            let (x, y) = self.origin(i);
+            if y > ay + ah {
+                break;
+            }
+            let g = &self.pages[i];
+            let (w, h) = (g.width * k, g.height * k);
+            let (dx, dy) = ((x * e).round(), (y * e).round());
+            l.rect(dx - 1., dy - 1., w * e + 2., h * e + 2., t.sheet_border);
+            l.rect(dx, dy, w * e, h * e, 0xFFFFFF);
+            l.push_clip(dx, dy, w * e, h * e);
+            p.paint(l, &g.commands, k * e, dx, dy);
+            let mut overlays: Vec<Command> = g.comments.iter().map(|c| Command::Overlay { x: c.bbox[0], y: c.bbox[1], w: c.bbox[2], h: c.bbox[3], color: 0xFFC400, alpha: 0.25 }).collect();
+            spelling::paint(&mut self.misspellings, i, g, self.sel.filter(|s| s.0 == s.1 && self.editing.is_some()).map(|s| s.1), k, &mut overlays);
+            let mut mark = |t: &PageText, a: usize, b: usize, color, alpha| {
+                let (xa, xb) = (edit::x_of(t, a), edit::x_of(t, b));
+                overlays.push(Command::Overlay { x: t.x + xa, y: t.y, w: (xb - xa).max(0.), h: t.h, color, alpha });
+            };
+            let n = self.matches.partition_point(|h| h.0 < i);
+            for (j, (_, v)) in self.matches[n..].iter().enumerate().take_while(|(_, h)| h.0 == i) {
+                for (q, a, b) in v {
+                    mark(&g.texts[*q], *a, *b, if n + j == self.which { 0xFF8C00 } else { 0xFFE000 }, 0.45);
+                }
+            }
+            if let Some((a, b)) = self.ordered_sel() {
+                if a.page_idx <= i && b.page_idx >= i {
+                    let q0 = if a.page_idx == i { a.txt } else { 0 };
+                    let q1 = if b.page_idx == i { b.txt + 1 } else { g.texts.len() };
+                    for q in q0..q1.min(g.texts.len()) {
+                        let t2 = &g.texts[q];
+                        let begin = if a.page_idx == i && q == a.txt { a.byte } else { 0 };
+                        let end = if b.page_idx == i && q == b.txt { b.byte } else { usize::MAX };
+                        mark(t2, begin, end, t.accent, 0.3);
+                    }
+                }
+            }
+            if let Some((_, c)) = cursor.filter(|c| c.0 == i) {
+                let g = (1.5 / k).max(1. / (k * e));
+                overlays.push(Command::Rect { x: c[0] - g / 2., y: c[1], w: g, h: c[3], color: 0x1F2328 });
+            }
+            p.paint(l, &overlays, k * e, dx, dy);
+            l.pop_clip();
+            i += 1;
+        }
+        l.pop_clip();
+    }
+
+    // ---------- Selection ----------
+
+    fn ordered_sel(&self) -> Option<(Pos, Pos)> {
+        self.sel.map(|(a, b)| if a <= b { (a, b) } else { (b, a) }).filter(|(a, b)| a != b)
+    }
+    fn in_page(&self, x: f32, y: f32) -> Option<(usize, f32, f32)> {
+        if self.pages.is_empty() {
+            return None;
+        }
+        let i = self.page_at(self.y + (y - self.area[1]) as f64);
+        let (ox, oy) = self.origin(i);
+        Some((i, (x - ox) / self.k(), (y - oy) / self.k()))
+    }
+    fn byte_at(&self, t: &PageText, x: f32) -> usize {
+        if t.source.fixed {
+            return (x > t.x + t.w / 2.) as usize * t.shape.text.len().max(1);
+        }
+        if x >= t.x + t.w { t.shape.text.len() } else { t.shape.byte_at((x - t.x) / t.size.max(0.1)) }
+    }
+    fn page_pos_at(&self, x: f32, y: f32) -> Option<Pos> {
+        self.pos_with(x, y, false)
+    }
+    fn editable_pos(&self, x: f32, y: f32) -> Option<Pos> {
+        self.pos_with(x, y, true)
+    }
+    fn pos_with(&self, x: f32, y: f32, editable: bool) -> Option<Pos> {
+        let (page_idx, x, y) = self.in_page(x, y)?;
+        let far = |p: f32, a: f32, t: f32| if p < a { a - p } else { (p - a - t).max(0.) };
+        let (txt, t) = self.pages[page_idx]
+            .texts
+            .iter()
+            .enumerate()
+            .filter(|t| (!editable || t.1.source.p != 0) && self.accepts(t.1.source.p))
+            .min_by(|(_, a), (_, b)| {
+                let d = |t: &PageText| far(y, t.y, t.h) * 100. + far(x, t.x, t.w);
+                d(a).total_cmp(&d(b))
+            })?;
+        Some(Pos { page_idx, txt, byte: self.byte_at(t, x) })
+    }
+    pub fn press(&mut self, x: f32, y: f32, extend: bool, times: u32) {
+        self.exit_preview();
+        self.touch_story(x, y, times);
+        let Some(p) = self.page_pos_at(x, y) else { return };
+        self.cursor_moved();
+        self.sel = Some(match (extend, self.sel) {
+            (true, Some((a, _))) => (a, p),
+            _ => (p, p),
+        });
+        if times >= 2 {
+            self.expand_selection(p, times >= 3);
+        }
+    }
+    /// Selects the word or the paragraph.
+    fn expand_selection(&mut self, p: Pos, paragraph: bool) {
+        let v = &self.pages[p.page_idx].texts;
+        let (mut a, mut b) = (p.txt, p.txt);
+        let es = |t: &PageText| t.shape.text.chars().all(|c| c.is_whitespace());
+        if paragraph {
+            while a > 0 && v[a - 1].following != After::Paragraph {
+                a -= 1;
+            }
+            while b + 1 < v.len() && v[b].following != After::Paragraph {
+                b += 1;
+            }
+        } else {
+            while a > 0 && v[a - 1].following == After::Nothing && !es(&v[a - 1]) && !es(&v[a]) {
+                a -= 1;
+            }
+            while b + 1 < v.len() && v[b].following == After::Nothing && !es(&v[b + 1]) && !es(&v[b]) {
+                b += 1;
+            }
+        }
+        self.sel = Some((Pos { txt: a, byte: 0, ..p }, Pos { txt: b, byte: v[b].shape.text.len(), ..p }));
+    }
+    pub fn drag(&mut self, x: f32, y: f32) {
+        let a = self.area;
+        if y < a[1] {
+            self.shift(0., (y - a[1]) as f64 * 0.6);
+        } else if y > a[1] + a[3] {
+            self.shift(0., (y - a[1] - a[3]) as f64 * 0.6);
+        }
+        if let (Some(p), Some(s)) = (self.page_pos_at(x, y), &mut self.sel) {
+            s.1 = p;
+        }
+    }
+    pub fn with_cursor(&self) -> bool {
+        self.sel.is_some()
+    }
+    /// Whether the point falls inside what is already selected.
+    pub fn in_selection(&self, x: f32, y: f32) -> bool {
+        self.ordered_sel().zip(self.page_pos_at(x, y)).is_some_and(|((a, b), p)| a <= p && p <= b)
+    }
+    pub fn has_selection(&self) -> bool {
+        self.ordered_sel().is_some()
+    }
+    pub fn all(&mut self) {
+        let Some((page_idx, t)) = self.pages.iter().enumerate().rev().find_map(|(i, p)| p.texts.last().map(|t| (i, t))) else { return };
+        let end = Pos { page_idx, txt: self.pages[page_idx].texts.len() - 1, byte: t.shape.text.len() };
+        self.sel = Some((Pos::default(), end));
+    }
+    pub fn copy(&self) -> String {
+        let Some((a, b)) = self.ordered_sel() else { return String::new() };
+        let mut s = String::new();
+        for i in a.page_idx..=b.page_idx {
+            for (q, t) in self.pages[i].texts.iter().enumerate() {
+                let (begin, end) = ((a.page_idx == i && q <= a.txt).then_some(a), (b.page_idx == i && q >= b.txt).then_some(b));
+                if begin.is_some_and(|a| q < a.txt) || end.is_some_and(|b| q > b.txt) {
+                    continue;
+                }
+                let x = &t.shape.text;
+                let (d, h) = (begin.map_or(0, |a| a.byte), end.map_or(x.len(), |b| b.byte));
+                s += x.get(d..h.max(d)).unwrap_or("");
+                if end.is_none() {
+                    match t.following {
+                        After::Nothing => {}
+                        After::Tab => s.push('\t'),
+                        After::Line | After::Paragraph => s.push('\n'),
+                    }
+                }
+            }
+        }
+        s
+    }
+    pub fn comment_at(&self, x: f32, y: f32) -> Option<String> {
+        let (i, x, y) = self.in_page(x, y)?;
+        self.pages[i].comments.iter().find(|e| crate::inside(e.bbox, x, y)).map(|e| e.target.to_string())
+    }
+    pub fn link_at(&self, x: f32, y: f32) -> Option<String> {
+        let (i, x, y) = self.in_page(x, y)?;
+        self.pages[i].links.iter().find(|e| crate::inside(e.bbox, x, y)).map(|e| e.target.to_string())
+    }
+    pub fn over_text(&self, x: f32, y: f32) -> bool {
+        self.in_page(x, y).is_some_and(|(i, x, y)| self.pages[i].texts.iter().any(|t| crate::inside([t.x, t.y, t.w, t.h], x, y)))
+    }
+
+    // ---------- Search ----------
+
+    pub fn find(&mut self, what: &str) {
+        self.find_matches(what);
+        let here = self.page_at(self.y);
+        self.which = self.matches.iter().position(|h| h.0 >= here).unwrap_or(0);
+        self.show();
+    }
+    /// Searches again after a change, without moving the view.
+    pub fn find_again(&mut self, what: &str) {
+        let before = self.which;
+        self.find_matches(what);
+        self.which = before.min(self.matches.len().saturating_sub(1));
+    }
+    fn find_matches(&mut self, what: &str) {
+        self.matches.clear();
+        self.which = 0;
+        let Ok(master) = search::Pattern::new(what, self.search) else { return };
+        if master.empty() {
+            return;
+        }
+        for (i, p) in self.pages.iter().enumerate() {
+            // The page as one text, with where each character comes from.
+            let (mut s, mut position) = (String::new(), vec![]);
+            for (q, t) in p.texts.iter().enumerate() {
+                for (b, c) in t.shape.text.char_indices() {
+                    position.push((s.len(), q, b, b + c.len_utf8()));
+                    s.push(c);
+                }
+                if t.following != After::Nothing {
+                    position.push((s.len(), q, usize::MAX, 0));
+                    s.push('\n');
+                }
+            }
+            let remaining = search::MAX_MATCHES.saturating_sub(self.matches.len());
+            for (a, b) in master.find_matches_up_to(&s, remaining) {
+                let (k0, k1) = (position.partition_point(|x| x.0 < a), position.partition_point(|x| x.0 < b));
+                let mut r: Vec<(usize, usize, usize)> = vec![];
+                for (_, q, a, b) in position[k0..k1].iter().filter(|x| x.2 != usize::MAX) {
+                    match r.last_mut() {
+                        Some(u) if u.0 == *q => u.2 = u.2.max(*b),
+                        _ => r.push((*q, *a, *b)),
+                    }
+                }
+                if !r.is_empty() {
+                    self.matches.push((i, r));
+                }
+            }
+        }
+    }
+    pub fn next(&mut self, d: i32) {
+        let n = self.matches.len() as i32;
+        if n > 0 {
+            self.which = (self.which as i32 + d).rem_euclid(n) as usize;
+            self.show();
+        }
+    }
+    fn show(&mut self) {
+        let Some((i, v)) = self.matches.get(self.which) else { return };
+        let Some(t) = v.first().and_then(|q| self.pages[*i].texts.get(q.0)) else { return };
+        let y = self.top(*i) + (t.y * self.k()) as f64;
+        let height = self.area[3] as f64;
+        if y < self.y + 20. || y + (t.h * self.k()) as f64 > self.y + height - 20. {
+            self.scroll_to(true, y - height / 3.);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Arc;
+    fn view() -> WordView {
+        let mut f = render::Fonts::default();
+        let c = f.find("Carlito", false, false);
+        let mut p = Page { width: 200., height: 100., ..Default::default() };
+        for (i, (s, following)) in [("Hola", After::Nothing), (" ", After::Nothing), ("MUN", After::Nothing), ("do", After::Paragraph), ("fin", After::Paragraph)].iter().enumerate() {
+            let shape = f.shape_text(&c, s);
+            p.texts.push(PageText { x: 20. * i as f32, y: 10., w: shape.width * 10., h: 12., size: 10., shape: Arc::clone(&shape), following: *following, source: Default::default() });
+        }
+        let mut v = WordView::fresh(vec![p.clone(), p]);
+        v.area = [0., 0., 600., 400.];
+        v
+    }
+    #[test]
+    fn finds_across_pieces_and_copies() {
+        let mut v = view();
+        v.find("la mundo");
+        assert_eq!(v.matches.len(), 2);
+        assert_eq!(v.matches[0].1, [(0, 2, 4), (1, 0, 1), (2, 0, 3), (3, 0, 2)]);
+        v.find("dofin");
+        assert!(v.matches.is_empty());
+        v.all();
+        assert_eq!(v.copy(), "Hola MUNdo\nfin\nHola MUNdo\nfin");
+        v.expand_selection(Pos { page_idx: 0, txt: 3, byte: 1 }, false);
+        assert_eq!(v.copy(), "MUNdo");
+        v.expand_selection(Pos { page_idx: 1, txt: 1, byte: 0 }, true);
+        assert_eq!(v.copy(), "Hola MUNdo");
+    }
+}

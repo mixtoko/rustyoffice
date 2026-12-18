@@ -1,51 +1,51 @@
 //! Conversion to PDF with LibreOffice, isolated and without macros.
-use crate::plataforma;
+use crate::platform;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 use std::sync::Mutex;
 use std::time::{Duration, Instant, SystemTime};
 
-const TIEMPO: Duration = Duration::from_secs(60);
-static TURNO: Mutex<()> = Mutex::new(());
+const TIMEOUT: Duration = Duration::from_secs(60);
+static TURN: Mutex<()> = Mutex::new(());
 
 pub fn cache() -> Option<PathBuf> {
-    plataforma::base_cache().map(|d| crate::componente::carpeta(&d))
+    platform::base_cache().map(|d| crate::component::folder(&d))
 }
 
-fn carpeta(p: &Path) -> std::io::Result<()> {
-    plataforma::carpeta_privada(p)
+fn folder(p: &Path) -> std::io::Result<()> {
+    platform::private_dir(p)
 }
 
 /// Own private folder for a temporary file. It is deleted after a day.
-pub fn carpeta_nueva() -> std::io::Result<PathBuf> {
+pub fn new_dir() -> std::io::Result<PathBuf> {
     static N: AtomicU32 = AtomicU32::new(0);
     let base = cache().ok_or_else(|| std::io::Error::other("no hay carpeta de caché"))?;
-    let d = base.join("pdf").join(format!("copia-{}-{}", std::process::id(), N.fetch_add(1, Relaxed)));
+    let d = base.join("pdf").join(format!("copy-{}-{}", std::process::id(), N.fetch_add(1, Relaxed)));
     let _ = std::fs::remove_dir_all(&d);
-    carpeta(&d)?;
+    folder(&d)?;
     Ok(d)
 }
 
 /// Deletes conversions older than a day.
-pub fn limpiar(base: &Path) {
+pub fn clear(base: &Path) {
     let Ok(d) = std::fs::read_dir(base.join("pdf")) else { return };
     for e in d.flatten() {
-        let viejo = e
+        let old = e
             .metadata()
             .and_then(|m| m.modified())
             .ok()
             .and_then(|t| SystemTime::now().duration_since(t).ok())
             .is_some_and(|t| t > Duration::from_secs(86_400));
-        if viejo && e.file_type().is_ok_and(|t| t.is_dir()) {
+        if old && e.file_type().is_ok_and(|t| t.is_dir()) {
             let _ = std::fs::remove_dir_all(e.path());
         }
     }
 }
 
-fn ajustes(macros: bool) -> String {
-    let p = |ruta: &str, n: &str, v: &str| {
-        format!("<item oor:path=\"/org.openoffice.{ruta}\"><prop oor:name=\"{n}\" oor:op=\"fuse\"><value>{v}</value></prop></item>\n")
+fn settings(macros: bool) -> String {
+    let p = |path: &str, n: &str, v: &str| {
+        format!("<item oor:path=\"/org.openoffice.{path}\"><prop oor:name=\"{n}\" oor:op=\"fuse\"><value>{v}</value></prop></item>\n")
     };
     let s = "Office.Common/Security/Scripting";
     let mut t = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<oor:items xmlns:oor=\"http://openoffice.org/2001/registry\" xmlns:xs=\"http://www.w3.org/2001/XMLSchema\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">\n");
@@ -59,42 +59,42 @@ fn ajustes(macros: bool) -> String {
     t
 }
 
-pub fn programa() -> Option<PathBuf> {
-    plataforma::soffice()
+pub fn program() -> Option<PathBuf> {
+    platform::soffice()
 }
 
-pub fn convertir(archivo: &Path, base: &Path, cancelar: &AtomicBool) -> Result<PathBuf, String> {
-    let p = programa().ok_or("LibreOffice no está instalado")?;
-    convertir_con(&p, archivo, base, cancelar, TIEMPO, false)
+pub fn convert(file: &Path, base: &Path, cancel: &AtomicBool) -> Result<PathBuf, String> {
+    let p = program().ok_or("LibreOffice no está instalado")?;
+    convert_with(&p, file, base, cancel, TIMEOUT, false)
 }
 
-fn convertir_con(programa: &Path, archivo: &Path, base: &Path, cancelar: &AtomicBool, tiempo: Duration, macros: bool) -> Result<PathBuf, String> {
+fn convert_with(program: &Path, file: &Path, base: &Path, cancel: &AtomicBool, timeout: Duration, macros: bool) -> Result<PathBuf, String> {
     static N: AtomicU32 = AtomicU32::new(0);
     let e = |x: std::io::Error| trf!("no se pudo preparar la conversión: {}", x);
     // A profile only allows one conversion at a time.
-    let _turno = TURNO.lock().unwrap_or_else(|e| e.into_inner());
-    if cancelar.load(Relaxed) {
+    let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
+    if cancel.load(Relaxed) {
         return Err("cancelado".into());
     }
-    let perfil = base.join("perfil");
-    carpeta(&perfil.join("user")).map_err(e)?;
+    let profile = crate::component::renamed(base, "perfil", "profile");
+    folder(&profile.join("user")).map_err(e)?;
     // Always rewritten: nothing can have turned macros back on.
-    std::fs::write(perfil.join("user/registrymodifications.xcu"), ajustes(macros)).map_err(e)?;
+    std::fs::write(profile.join("user/registrymodifications.xcu"), settings(macros)).map_err(e)?;
     let dir = base.join("pdf").join(format!("{}-{}", std::process::id(), N.fetch_add(1, Relaxed)));
     let _ = std::fs::remove_dir_all(&dir);
-    carpeta(&dir).map_err(e)?;
+    folder(&dir).map_err(e)?;
     // A name of our own: the original could be mistaken for an option or a filter.
-    let ext: String = archivo.extension().map(|x| x.to_string_lossy().chars().filter(char::is_ascii_alphanumeric).take(8).collect()).unwrap_or_default();
-    let copia = dir.join(format!("documento.{ext}"));
-    std::fs::copy(archivo, &copia).map_err(e)?;
-    plataforma::privado(&copia);
-    let perfil_uri = format!("-env:UserInstallation={}", plataforma::url_archivo(&perfil));
-    let mut h = plataforma::grupo_propio(
-        Command::new(programa)
-            .arg(perfil_uri)
+    let ext: String = file.extension().map(|x| x.to_string_lossy().chars().filter(char::is_ascii_alphanumeric).take(8).collect()).unwrap_or_default();
+    let copy = dir.join(format!("documento.{ext}"));
+    std::fs::copy(file, &copy).map_err(e)?;
+    platform::make_private(&copy);
+    let profile_uri = format!("-env:UserInstallation={}", platform::file_url(&profile));
+    let mut h = platform::own_process_group(
+        Command::new(program)
+            .arg(profile_uri)
             .args(["--headless", "--norestore", "--nolockcheck", "--convert-to", "pdf", "--outdir"])
             .arg(&dir)
-            .arg(&copia)
+            .arg(&copy)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null()),
@@ -102,40 +102,40 @@ fn convertir_con(programa: &Path, archivo: &Path, base: &Path, cancelar: &Atomic
     .spawn()
         .map_err(|e| trf!("no se pudo iniciar LibreOffice: {}", e))?;
     let t = Instant::now();
-    let fin = loop {
+    let end = loop {
         match h.try_wait() {
             Ok(Some(_)) => break Ok(()),
-            Ok(None) if cancelar.load(Relaxed) => break Err("cancelado".to_string()),
-            Ok(None) if t.elapsed() > tiempo => break Err("LibreOffice ha tardado demasiado".to_string()),
+            Ok(None) if cancel.load(Relaxed) => break Err("cancelado".to_string()),
+            Ok(None) if t.elapsed() > timeout => break Err("LibreOffice ha tardado demasiado".to_string()),
             Ok(None) => std::thread::sleep(Duration::from_millis(50)),
             Err(e) => break Err(e.to_string()),
         }
     };
-    if fin.is_err() {
-        plataforma::matar_grupo(&mut h);
+    if end.is_err() {
+        platform::kill_group(&mut h);
         let _ = h.wait();
         let _ = std::fs::remove_dir_all(&dir);
     }
-    fin?;
-    let _ = std::fs::remove_file(&copia);
+    end?;
+    let _ = std::fs::remove_file(&copy);
     let pdf = dir.join("documento.pdf");
     if !pdf.is_file() {
         let _ = std::fs::remove_dir_all(&dir);
         return Err("LibreOffice no pudo convertir el archivo".into());
     }
-    let nombre: String = archivo.file_stem().map(|s| s.to_string_lossy().replace('/', "_")).unwrap_or("documento".into());
-    let fin = dir.join(format!("{nombre}.pdf"));
-    Ok(if std::fs::rename(&pdf, &fin).is_ok() { fin } else { pdf })
+    let name: String = file.file_stem().map(|s| s.to_string_lossy().replace('/', "_")).unwrap_or("documento".into());
+    let end = dir.join(format!("{name}.pdf"));
+    Ok(if std::fs::rename(&pdf, &end).is_ok() { end } else { pdf })
 }
 
 /// Opens with the default program, without waiting.
-pub fn abrir_fuera(que: &std::ffi::OsStr) -> Result<(), String> {
-    plataforma::abrir_fuera(que)
+pub fn open_external(what: &std::ffi::OsStr) -> Result<(), String> {
+    platform::open_external(what)
 }
 
 // A shell script, process groups and /proc: Linux only.
 #[cfg(all(test, target_os = "linux"))]
-mod pruebas {
+mod tests {
     use super::*;
     fn base(n: &str) -> PathBuf {
         let d = std::env::temp_dir().join(format!("oficina-lo-{n}-{}", std::process::id()));
@@ -144,17 +144,17 @@ mod pruebas {
         d
     }
     #[test]
-    fn se_cancela_y_no_deja_procesos() {
+    fn cancels_and_leaves_no_processes() {
         use std::os::unix::fs::PermissionsExt;
         let d = base("cancela");
-        let falso = d.join("soffice");
-        std::fs::write(&falso, format!("#!/bin/sh\nsleep 30 &\necho $! > {}/pid\nwait\n", d.display())).unwrap();
-        std::fs::set_permissions(&falso, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let fake = d.join("soffice");
+        std::fs::write(&fake, format!("#!/bin/sh\nsleep 30 &\necho $! > {}/pid\nwait\n", d.display())).unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
         std::fs::write(d.join("a.odt"), "x").unwrap();
         let c = AtomicBool::new(false);
         let t = Instant::now();
         let r = std::thread::scope(|s| {
-            let h = s.spawn(|| convertir_con(&falso, &d.join("a.odt"), &d, &c, TIEMPO, false));
+            let h = s.spawn(|| convert_with(&fake, &d.join("a.odt"), &d, &c, TIMEOUT, false));
             while !std::fs::read_to_string(d.join("pid")).is_ok_and(|s| s.ends_with('\n')) {
                 std::thread::sleep(Duration::from_millis(20));
             }
@@ -165,48 +165,48 @@ mod pruebas {
         assert!(t.elapsed() < Duration::from_secs(10));
         std::thread::sleep(Duration::from_millis(100));
         let pid = std::fs::read_to_string(d.join("pid")).unwrap();
-        let vivo = std::fs::read_to_string(format!("/proc/{}/stat", pid.trim())).is_ok_and(|s| !s.contains(") Z"));
-        assert!(!vivo, "el nieto debe morir también");
-        let r = convertir_con(&falso, &d.join("a.odt"), &d, &AtomicBool::new(false), Duration::from_millis(200), false);
+        let alive = std::fs::read_to_string(format!("/proc/{}/stat", pid.trim())).is_ok_and(|s| !s.contains(") Z"));
+        assert!(!alive, "el nieto debe morir también");
+        let r = convert_with(&fake, &d.join("a.odt"), &d, &AtomicBool::new(false), Duration::from_millis(200), false);
         assert_eq!(r, Err("LibreOffice ha tardado demasiado".into()));
         std::fs::remove_dir_all(d).unwrap();
     }
     #[test]
-    fn macros_desactivadas() {
+    fn macros_disabled() {
         use std::os::unix::process::CommandExt;
-        let Some(p) = programa() else { return };
+        let Some(p) = program() else { return };
         let d = base("macros");
-        let testigo = d.join("testigo");
-        // When opened, its macro creates the file named by OFICINA_TESTIGO.
-        std::fs::write(d.join("m.odt"), include_bytes!("../pruebas/macro.odt")).unwrap();
+        let token = d.join("testigo");
+        // When opened, its macro creates the file named by RUSTYOFFICE_SENTINEL.
+        std::fs::write(d.join("m.odt"), include_bytes!("../tests/fixtures/macro.odt")).unwrap();
         let no = AtomicBool::new(false);
         // They never run when converting. The profile is also checked by opening the document,
         // with a control that proves the macro works if it is allowed.
-        let perfil = d.join("perfil/user");
-        carpeta(&perfil).unwrap();
-        let abrir = |macros, segundos| {
-            std::fs::write(perfil.join("registrymodifications.xcu"), ajustes(macros)).unwrap();
+        let profile = d.join("perfil/user");
+        folder(&profile).unwrap();
+        let open = |macros, seconds| {
+            std::fs::write(profile.join("registrymodifications.xcu"), settings(macros)).unwrap();
             let mut h = Command::new(&p)
-                .arg(format!("-env:UserInstallation={}", plataforma::url_archivo(&d.join("perfil"))))
+                .arg(format!("-env:UserInstallation={}", platform::file_url(&d.join("perfil"))))
                 .args(["--headless", "--norestore"])
                 .arg(d.join("m.odt"))
-                .env("OFICINA_TESTIGO", &testigo)
+                .env("RUSTYOFFICE_SENTINEL", &token)
                 .process_group(0)
                 .spawn()
                 .unwrap();
             let t = Instant::now();
-            while t.elapsed() < Duration::from_secs(segundos) && !testigo.exists() {
+            while t.elapsed() < Duration::from_secs(seconds) && !token.exists() {
                 std::thread::sleep(Duration::from_millis(50));
             }
             unsafe { libc::kill(-(h.id() as i32), libc::SIGKILL) };
             h.wait().unwrap();
-            testigo.exists()
+            token.exists()
         };
-        assert!(abrir(true, 30), "la prueba debe ser capaz de detectar la macro");
-        std::fs::remove_file(&testigo).unwrap();
-        assert!(!abrir(false, 6));
-        let pdf = convertir_con(&p, &d.join("m.odt"), &d, &no, TIEMPO, false).unwrap();
-        assert!(std::fs::read(pdf).unwrap().starts_with(b"%PDF") && !testigo.exists());
+        assert!(open(true, 30), "la prueba debe ser capaz de detectar la macro");
+        std::fs::remove_file(&token).unwrap();
+        assert!(!open(false, 6));
+        let pdf = convert_with(&p, &d.join("m.odt"), &d, &no, TIMEOUT, false).unwrap();
+        assert!(std::fs::read(pdf).unwrap().starts_with(b"%PDF") && !token.exists());
         std::fs::remove_dir_all(d).unwrap();
     }
 }

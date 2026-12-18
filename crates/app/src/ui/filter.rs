@@ -1,0 +1,187 @@
+//! Filter panel of a column: list of values with check boxes and a search box.
+use super::*;
+use ::spreadsheet::{filter::Choice, Range};
+
+pub(super) struct Panel {
+    tab: u64,
+    pub sheet: usize,
+    pub col: u32,
+    pub field: TextField,
+    position: (f32, f32),
+    options: Vec<Choice>,
+    missing: bool,
+    /// First visible line.
+    pub from: usize,
+}
+const WIDTH: f32 = 270.;
+const ROWS: usize = 10;
+
+impl Panel {
+    /// The ones that match the search.
+    fn list(&self) -> Vec<usize> {
+        let q = self.field.text.trim().to_lowercase();
+        self.options.iter().enumerate().filter(|(_, o)| q.is_empty() || o.text.to_lowercase().contains(&q)).map(|(i, _)| i).collect()
+    }
+    pub fn scroll(&mut self, d: f64) {
+        let max = self.list().len().saturating_sub(ROWS) as i64;
+        self.from = (self.from as i64 + d.signum() as i64 * 3).clamp(0, max) as usize;
+    }
+}
+
+impl App {
+    /// Sets or removes the filter on the data around the cursor.
+    pub(super) fn toggle_filter(&mut self) {
+        let Some((sheet, r, (f, c))) = self.active() else { return };
+        let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+        let z = match (&h.filter, (r.f0, r.c0) == (r.f1, r.c1)) {
+            (Some(_), _) => None,
+            (None, true) => Some(sheet::whole_block(&h, f, c)),
+            (None, false) => Some(Range { f1: r.f1.min(h.used.0.max(1) - 1), c1: r.c1.min(h.used.1.max(1) - 1), ..r }),
+        };
+        self.edit(|e, v| e.filter_values(&mut v.workbook, sheet, z));
+    }
+    pub(super) fn open_filter(&mut self, col: u32) {
+        if !self.can_edit() {
+            return;
+        }
+        let position = self.areas.iter().find(|z| z.1 == Action::FilterMenu(col)).map_or(self.mouse, |z| (z.0[0], z.0[1] + z.0[3] + 2.));
+        let Some(v) = self.sheet_view() else { return };
+        let (sheet, Some(h)) = (v.idx, v.sheet()) else { return };
+        let (options, missing) = v.workbook.filter_options(&h, col);
+        self.filter = Some(Panel { tab: self.tabs[self.current].id, sheet, col, field: TextField::new(""), position, options, missing, from: 0 });
+    }
+    pub(super) fn mark_filter(&mut self, which: Option<usize>) {
+        let Some(p) = &mut self.filter else { return };
+        match which {
+            Some(i) => {
+                if let Some(o) = p.options.get_mut(i) {
+                    o.visible = !o.visible;
+                }
+            }
+            None => {
+                // All the ones in the list, or none if they all already were.
+                let v = p.list();
+                let on = !v.iter().all(|i| p.options[*i].visible);
+                v.iter().for_each(|i| p.options[*i].visible = on);
+            }
+        }
+    }
+    pub(super) fn accept_filter(&mut self) {
+        let here = self.tabs.get(self.current).map(|p| p.id);
+        let Some(p) = self.filter.take().filter(|p| Some(p.tab) == here) else { return };
+        let mut show: Vec<bool> = p.options.iter().map(|o| o.visible).collect();
+        if !p.field.text.trim().is_empty() {
+            // With a search typed, what was found is kept.
+            let v: std::collections::HashSet<usize> = p.list().into_iter().collect();
+            show.iter_mut().enumerate().for_each(|(i, x)| *x &= v.contains(&i));
+        }
+        if !show.contains(&true) {
+            self.notify("No queda ningún valor elegido");
+            self.filter = Some(p);
+            return;
+        }
+        if p.missing && show.contains(&false) && p.field.text.trim().is_empty() {
+            self.notify("Hay más de 10.000 valores distintos: busca los que quieras dejar");
+            self.filter = Some(p);
+            return;
+        }
+        let v = show.contains(&false).then(|| p.options.iter().zip(&show).filter(|x| *x.1).map(|x| x.0.text.clone()).collect());
+        self.edit(|e, w| e.filter_column(&mut w.workbook, p.sheet, p.col, v));
+    }
+    pub(super) fn sort_filter(&mut self, desc: bool) {
+        let here = self.tabs.get(self.current).map(|p| p.id);
+        let Some(p) = self.filter.take().filter(|p| Some(p.tab) == here) else { return };
+        let Some(r) = self.sheet_view().and_then(|v| v.sheet()).and_then(|h| h.filter.as_ref().map(|g| g.range)) else { return };
+        let z = Range { f0: r.f0 + 1, ..r };
+        self.edit(|e, v| e.sort(&mut v.workbook, p.sheet, z, p.col, desc));
+    }
+    pub(super) fn filter_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
+        let p = self.filter.as_mut()?;
+        match k {
+            Key::Esc => self.filter = None,
+            Key::Enter => self.accept_filter(),
+            Key::Down => p.scroll(1.),
+            Key::Up => p.scroll(-1.),
+            Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
+            _ => {
+                p.field.key(k, m, text);
+                p.from = 0;
+            }
+        }
+        None
+    }
+    /// Buttons of the filtered headers.
+    pub(super) fn filter_buttons(&mut self) {
+        let Some(View::Sheet(v)) = self.view() else { return };
+        let b = v.buttons.clone();
+        self.areas.extend(b.into_iter().map(|(c, col)| (c, Action::FilterMenu(col))));
+    }
+    pub(super) fn paint_filter(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let Some(p) = &self.filter else { return };
+        let v = p.list();
+        let (field, from, missing) = (p.field.clone(), p.from.min(v.len().saturating_sub(ROWS)), p.missing);
+        let standard = Action::Dialog(dialog::Act::Open(dialog::Open::Standard(p.col.min(u16::MAX as u32 - 1) as u16)));
+        let all_items = !v.is_empty() && v.iter().all(|i| p.options[*i].visible);
+        let show: Vec<(Option<usize>, String, bool)> = std::iter::once((None, crate::lang::tr(if field.text.is_empty() { "(Todos)" } else { "(Todo lo encontrado)" }).to_string(), all_items))
+            .chain(v.iter().skip(from).take(ROWS).map(|i| {
+                let x = &p.options[*i];
+                (Some(*i), if x.text.is_empty() { crate::lang::tr("(Vacías)").into() } else { x.text.replace('\n', " ") }, x.visible)
+            }))
+            .collect();
+        let height = 8. + 3. * 26. + 8. + 34. + (ROWS + 1) as f32 * 22. + if missing { 22. } else { 0. } + 40.;
+        let (x, mut y) = (p.position.0.min(aw - WIDTH - 4.).max(2.), p.position.1.min(ah - height - 4.).max(2.));
+        self.areas.push(([0., 0., aw, ah], Action::FilterClose));
+        o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
+        o.push(Command::Rect { x, y, w: WIDTH, h: height, color: t.bar });
+        o.extend(render::frame(x, y, WIDTH, height, 1., t.line));
+        self.areas.push(([x, y, WIDTH, height], Action::TextField(FieldId::Filter)));
+        y += 4.;
+        for (s, d) in [("Ordenar de menor a mayor", false), ("Ordenar de mayor a menor", true)] {
+            self.button(o, s, x + 4., y, 26., Action::FilterSort(d), t);
+            y += 26.;
+        }
+        self.button(o, "Filtro estándar…", x + 4., y, 26., standard, t);
+        y += 26.;
+        o.push(Command::Rect { x: x + 8., y: y + 3., w: WIDTH - 16., h: 1. / self.e, color: t.line });
+        y += 8.;
+        let c = [x + 8., y, WIDTH - 16., 26.];
+        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.accent));
+        if field.text.is_empty() {
+            self.label(o, "Buscar", c[0] + 8., c[1] + 13., SIZE, t.muted, false);
+        }
+        let face = self.fonts.find("Carlito", false, false);
+        let e = self.paint_field(o, &field, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &face, SIZE, t.text, t);
+        self.drawn_fields.push((FieldId::Filter, e));
+        self.areas.push((c, Action::TextField(FieldId::Filter)));
+        y += 32.;
+        for (i, s, on) in show {
+            let c = [x + 4., y, WIDTH - 16., 22.];
+            if inside(c, self.mouse.0, self.mouse.1) {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
+            }
+            let q = [x + 10., y + 4., 14., 14.];
+            self.paint_check(o, q, on, t);
+            self.raw_clipped(o, &s, x + 32., y + 11., WIDTH - 48., SIZE, t.text);
+            self.areas.push((c, Action::FilterMark(i)));
+            y += 22.;
+        }
+        if v.len() > ROWS {
+            let (y0, h) = (y - ROWS as f32 * 22., ROWS as f32 * 22.);
+            let g = (h * ROWS as f32 / v.len() as f32).max(14.);
+            let k = from as f32 / (v.len() - ROWS) as f32;
+            o.push(Command::Rect { x: x + WIDTH - 8., y: y0 + (h - g) * k, w: 4., h: g, color: t.muted });
+        }
+        y = p_end(y, ROWS + 1, v.len() + 1);
+        if missing {
+            self.label(o, "Solo se enseñan los 10.000 primeros", x + 10., y + 11., 13., t.muted, false);
+            y += 22.;
+        }
+        let w = self.button(o, "Aceptar", x + 8., y + 5., 28., Action::FilterAccept, t);
+        self.button(o, "Cancelar", x + 14. + w, y + 5., 28., Action::FilterClose, t);
+    }
+}
+/// The panel keeps the same size even if the list is short.
+fn p_end(y: f32, rows: usize, any: usize) -> f32 {
+    y + rows.saturating_sub(any) as f32 * 22.
+}

@@ -1,0 +1,843 @@
+//! Compact model of an Excel workbook, read-only.
+pub mod parse;
+pub use ooxml::key;
+pub mod protection;
+pub mod names;
+pub mod pages;
+pub mod catalog;
+pub mod conditional;
+pub mod rules;
+pub mod labels;
+pub mod sparklines;
+pub mod validation;
+pub mod edit_chart;
+pub mod notes;
+pub mod links;
+pub mod paste;
+pub mod tabs;
+pub mod data;
+pub mod csv;
+pub mod pivot;
+pub mod outline;
+pub mod goal;
+mod pivot_edit;
+pub use pivot_edit::Target;
+pub mod input;
+pub mod styles;
+pub mod eval;
+pub mod functions;
+mod reader;
+pub mod objects;
+pub mod recalc;
+pub mod edit;
+#[cfg(test)]
+mod edit_tests;
+#[cfg(test)]
+mod locale_tests;
+mod stylize;
+mod structure;
+pub mod filter;
+pub mod blank;
+pub mod chunks;
+pub use stylize::{Restyle, BorderSide};
+pub mod dump;
+
+use styles::{HAlign, Styles, Font};
+use ooxml::format::{general, Formatted, Format};
+use ooxml::chart::Chart;
+use ooxml::theme::Color;
+pub use ooxml::Error;
+use std::sync::Arc;
+
+pub const MAX_ROWS: u32 = 1_048_576;
+pub const MAX_COLS: u32 = 16_384;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Kind {
+    Blank,
+    Num,
+    /// Index into the shared strings.
+    SharedStr,
+    /// Offset (40 bits) and length (24 bits) in `Sheet::texts`.
+    Inline,
+    Bool,
+    Error,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Cell {
+    pub(crate) datum: u64,
+    pub col: u16,
+    pub style: u16,
+    pub kind: Kind,
+    pub formula: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Row {
+    pub num: u32,
+    pub begin: u32,
+    pub style: Option<u16>,
+}
+
+/// Range with both ends included.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Range {
+    pub f0: u32,
+    pub c0: u32,
+    pub f1: u32,
+    pub c1: u32,
+}
+impl Range {
+    pub fn contains(&self, f: u32, c: u32) -> bool {
+        f >= self.f0 && f <= self.f1 && c >= self.c0 && c <= self.c1
+    }
+    pub fn read(s: &str) -> Option<Range> {
+        let s = s.rsplit('!').next()?;
+        let (a, b) = s.split_once(':').unwrap_or((s, s));
+        let (a, b) = (cell_ref(a)?, cell_ref(b)?);
+        Some(Range { f0: a.0.min(b.0), c0: a.1.min(b.1), f1: a.0.max(b.0), c1: a.1.max(b.1) })
+    }
+    /// `B2:C5`, or `B2` if it is a single cell.
+    pub fn a1(&self) -> String {
+        let a = format!("{}{}", letters(self.c0), self.f0 + 1);
+        if (self.f0, self.c0) == (self.f1, self.c1) { a } else { format!("{a}:{}{}", letters(self.c1), self.f1 + 1) }
+    }
+    pub fn single(f: u32, c: u32) -> Range {
+        Range { f0: f, c0: c, f1: f, c1: c }
+    }
+    pub fn list(s: &str) -> Vec<Range> {
+        s.split_whitespace().filter_map(Range::read).collect()
+    }
+}
+
+/// `$B$3` gives (2, 1). Indexes from zero.
+pub fn cell_ref(s: &str) -> Option<(u32, u32)> {
+    let (mut c, mut f, mut letters) = (0u32, 0u32, 0);
+    for b in s.bytes() {
+        match b {
+            b'$' => {}
+            b'A'..=b'Z' | b'a'..=b'z' if f == 0 => {
+                c = c.checked_mul(26)? + (b.to_ascii_uppercase() - b'A') as u32 + 1;
+                letters += 1;
+            }
+            b'0'..=b'9' => f = f.checked_mul(10)?.checked_add((b - b'0') as u32)?,
+            _ => return None,
+        }
+    }
+    (letters > 0 && f > 0 && c <= MAX_COLS && f <= MAX_ROWS).then(|| (f - 1, c - 1))
+}
+
+pub fn letters(mut c: u32) -> String {
+    let mut v = vec![];
+    loop {
+        v.push(b'A' + (c % 26) as u8);
+        if c < 26 {
+            break;
+        }
+        c = c / 26 - 1;
+    }
+    v.reverse();
+    String::from_utf8(v).unwrap_or_default()
+}
+
+/// Sizes of rows or columns: a default value and spans that differ. In pixels at 96 dpi.
+#[derive(Clone, Debug)]
+pub struct Axis {
+    pub default: f64,
+    /// (start, end excluded, size, start position)
+    runs: Vec<(u32, u32, f32, f64)>,
+}
+impl Axis {
+    pub fn new(default: f64, mut t: Vec<(u32, u32, f32)>) -> Axis {
+        t.sort_by_key(|x| x.0);
+        let mut e = Axis { default, runs: Vec::with_capacity(t.len()) };
+        for (a, b, s) in t {
+            let a = a.max(e.runs.last().map_or(0, |x| x.1));
+            if b <= a {
+                continue;
+            }
+            if let Some(u) = e.runs.last_mut() {
+                if u.1 == a && u.2 == s {
+                    u.1 = b;
+                    continue;
+                }
+            }
+            let p = e.pos(a);
+            e.runs.push((a, b, s, p));
+        }
+        e.runs.shrink_to_fit();
+        e
+    }
+    /// Spans with their own size: start, end excluded and size.
+    pub fn list(&self) -> impl Iterator<Item = (u32, u32, f32)> + '_ {
+        self.runs.iter().map(|t| (t.0, t.1, t.2))
+    }
+    /// Changes the size from `a` to `b`, both included.
+    pub fn set(&mut self, a: u32, b: u32, s: f32) {
+        let mut v = vec![(a, b + 1, s)];
+        for (x, y, t) in self.list() {
+            v.push((x, y.min(a), t));
+            v.push((x.max(b + 1), y, t));
+        }
+        v.retain(|t| t.0 < t.1);
+        *self = Axis::new(self.default, v);
+    }
+    pub fn pos(&self, i: u32) -> f64 {
+        let k = self.runs.partition_point(|t| t.0 <= i);
+        match k.checked_sub(1).map(|k| self.runs[k]) {
+            None => i as f64 * self.default,
+            Some((a, b, s, p)) if i <= b => p + (i - a) as f64 * s as f64,
+            Some((a, b, s, p)) => p + (b - a) as f64 * s as f64 + (i - b) as f64 * self.default,
+        }
+    }
+    pub fn size(&self, i: u32) -> f64 {
+        let k = self.runs.partition_point(|t| t.0 <= i);
+        match k.checked_sub(1).map(|k| self.runs[k]) {
+            Some((_, b, s, _)) if i < b => s as f64,
+            _ => self.default,
+        }
+    }
+    /// Visible index that contains position `x`.
+    pub fn index(&self, x: f64, max: u32) -> u32 {
+        let (mut a, mut b) = (0, max);
+        while a < b {
+            let m = (a + b) / 2;
+            if self.pos(m + 1) > x {
+                b = m;
+            } else {
+                a = m + 1;
+            }
+        }
+        a.min(max.saturating_sub(1))
+    }
+}
+
+#[derive(Clone, Debug)]
+pub(crate) enum Formula {
+    Own(Box<str>),
+    Shared(u32),
+}
+
+#[derive(Clone, Debug)]
+pub struct Link {
+    pub range: Range,
+    pub target: String,
+}
+
+#[derive(Clone, Debug)]
+pub enum Content {
+    Image(Arc<Vec<u8>>),
+    Chart(Arc<Chart>),
+    Shape { text: String, fill: Option<Color>, border: Option<Color>, color: Color },
+    Other(String),
+}
+/// Position in cells plus offset in pixels.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Point {
+    pub col: u32,
+    pub dx: f64,
+    pub row: u32,
+    pub dy: f64,
+}
+#[derive(Clone, Copy, Debug)]
+pub enum Anchor {
+    TwoCell(Point, Point),
+    OneCell(Point, f64, f64),
+}
+#[derive(Clone, Debug)]
+pub struct Object {
+    pub anchor: Anchor,
+    pub content: Content,
+    /// Which child of the drawing it is.
+    pub(crate) n: usize,
+}
+
+#[derive(Clone, Debug)]
+pub struct Table {
+    pub name: String,
+    pub columns: Vec<String>,
+    pub range: Range,
+    pub header: bool,
+    pub totals: bool,
+    pub banded_rows: bool,
+    pub style: Option<(TableStyleIntensity, Color)>,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TableStyleIntensity {
+    Light,
+    Media,
+    Dark,
+}
+
+#[derive(Clone, Debug)]
+pub struct Sheet {
+    pub name: String,
+    pub hidden: bool,
+    pub loaded: bool,
+    pub(crate) rows: Vec<Row>,
+    pub(crate) cells: Vec<Cell>,
+    pub(crate) texts: String,
+    /// Formulas that cannot be computed: they show their text.
+    pub(crate) no_value: std::collections::BTreeSet<(u32, u32)>,
+    /// Formulas that fill several cells at once.
+    pub(crate) matrices: Vec<Range>,
+    pub(crate) formulas: Vec<(u32, u16, Formula)>,
+    pub(crate) bases: std::collections::HashMap<u32, (u32, u16, Box<str>)>,
+    pub(crate) col_styles: Vec<(u32, u32, u16)>,
+    pub height: Axis,
+    /// Rows the user gave a height to.
+    pub(crate) fixed_heights: Vec<u32>,
+    pub width: Axis,
+    pub merged: Vec<Range>,
+    pub conditional: Vec<conditional::CfRule>,
+    pub validations: Vec<validation::Validation>,
+    /// Sparklines, by cell.
+    pub sparklines: Vec<sparklines::Sparkline>,
+    pub links: Vec<Link>,
+    /// Comments by cell, in order.
+    pub comments: std::collections::BTreeMap<(u32, u32), String>,
+    /// Notes that are always visible, not only on hover.
+    pub visible_notes: std::collections::BTreeSet<(u32, u32)>,
+    pub objects: Vec<Object>,
+    pub tables: Vec<Table>,
+    /// Frozen rows and columns.
+    pub frozen: (u32, u32),
+    pub origin: (u32, u32),
+    pub gridlines: bool,
+    pub zoom: f32,
+    pub tab_color: Option<Color>,
+    pub filter: Option<filter::Filter>,
+    /// Height the hidden rows had.
+    pub(crate) previous_heights: std::collections::BTreeMap<u32, f32>,
+    /// Rows and columns with something to show.
+    pub used: (u32, u32),
+    pub protected: bool,
+    /// What the protection still allows, and its password hashes.
+    pub permissions: protection::Permissions,
+    pub keys: key::Keys,
+    pub print: Print,
+    /// It could not be read entirely: it cannot be edited.
+    pub truncated: bool,
+    /// Location of the pivot tables.
+    pub(crate) pivots: Vec<Range>,
+    /// Part of each pivot table, in the same order.
+    pub(crate) pivot_parts: Vec<String>,
+    /// Grouped rows and columns.
+    pub outline: outline::Outline,
+    pub warnings: Vec<String>,
+}
+
+impl Default for Sheet {
+    fn default() -> Self {
+        Sheet {
+            name: String::new(),
+            hidden: false,
+            loaded: false,
+            rows: vec![],
+            cells: vec![],
+            texts: String::new(),
+            no_value: Default::default(),
+            matrices: vec![],
+            formulas: vec![],
+            bases: Default::default(),
+            col_styles: vec![],
+            height: Axis::new(20., vec![]),
+            fixed_heights: vec![],
+            width: Axis::new(64., vec![]),
+            merged: vec![],
+            conditional: vec![],
+            sparklines: vec![],
+            validations: vec![],
+            links: vec![],
+            comments: Default::default(),
+            visible_notes: Default::default(),
+            objects: vec![],
+            tables: vec![],
+            frozen: (0, 0),
+            origin: (0, 0),
+            gridlines: true,
+            zoom: 1.,
+            tab_color: None,
+            filter: None,
+            previous_heights: Default::default(),
+            used: (0, 0),
+            protected: false,
+            permissions: Default::default(),
+            keys: Default::default(),
+            print: Print::default(),
+            truncated: false,
+            pivots: vec![],
+            pivot_parts: vec![],
+            outline: Default::default(),
+            warnings: vec![],
+        }
+    }
+}
+
+impl Sheet {
+    fn row_range(&self, i: usize) -> &[Cell] {
+        let end = self.rows.get(i + 1).map_or(self.cells.len(), |f| f.begin as usize);
+        &self.cells[self.rows[i].begin as usize..end]
+    }
+    pub fn row(&self, f: u32) -> &[Cell] {
+        match self.rows.binary_search_by_key(&f, |x| x.num) {
+            Ok(i) => self.row_range(i),
+            Err(_) => &[],
+        }
+    }
+    pub fn cell(&self, f: u32, c: u32) -> Option<&Cell> {
+        let v = self.row(f);
+        v.binary_search_by_key(&c, |x| x.col as u32).ok().map(|i| &v[i])
+    }
+    /// All the cells inside the range, in order.
+    pub fn in_range(&self, r: Range) -> impl Iterator<Item = (u32, &Cell)> {
+        let a = self.rows.partition_point(|x| x.num < r.f0);
+        let b = self.rows.partition_point(|x| x.num <= r.f1);
+        (a..b).flat_map(move |i| {
+            let v = self.row_range(i);
+            let j = v.partition_point(|x| (x.col as u32) < r.c0);
+            let k = v.partition_point(|x| x.col as u32 <= r.c1);
+            v[j..k.max(j)].iter().map(move |c| (self.rows[i].num, c))
+        })
+    }
+    /// Effective style, also for cells that do not exist.
+    pub fn style(&self, f: u32, c: u32) -> u16 {
+        if let Some(x) = self.cell(f, c) {
+            return x.style;
+        }
+        if let Ok(i) = self.rows.binary_search_by_key(&f, |x| x.num) {
+            if let Some(e) = self.rows[i].style {
+                return e;
+            }
+        }
+        self.col_styles.iter().find(|e| c >= e.0 && c <= e.1).map_or(0, |e| e.2)
+    }
+    /// Original formula, in English and without the equals sign.
+    pub fn formula(&self, f: u32, c: u32) -> Option<String> {
+        let i = self.formulas.binary_search_by_key(&(f, c as u16), |x| (x.0, x.1)).ok()?;
+        match &self.formulas[i].2 {
+            Formula::Own(t) => Some(t.to_string()),
+            Formula::Shared(on) => {
+                // Excel does not accept more than 8,192 characters: copying it to thousands of cells would run out of time.
+                let (bf, bc, t) = self.bases.get(on).filter(|b| b.2.len() <= 4 * 8192)?;
+                Some(functions::shift(t, f as i64 - *bf as i64, c as i64 - *bc as i64))
+            }
+        }
+    }
+    pub fn merged_at(&self, f: u32, c: u32) -> Option<Range> {
+        self.merged.iter().find(|r| r.contains(f, c)).copied()
+    }
+    pub fn link(&self, f: u32, c: u32) -> Option<&str> {
+        self.links.iter().find(|e| e.range.contains(f, c)).map(|e| e.target.as_str())
+    }
+    pub fn num_cells(&self) -> usize {
+        self.cells.len()
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct SharedStrings {
+    pub(crate) arena: String,
+    pub(crate) end: Vec<u32>,
+    pub(crate) rich_runs: std::collections::HashMap<u32, Vec<Run>>,
+}
+#[derive(Clone, Debug)]
+pub struct Run {
+    pub begin: usize,
+    pub font: Font,
+}
+impl SharedStrings {
+    pub fn get(&self, i: usize) -> &str {
+        let a = if i == 0 { 0 } else { *self.end.get(i - 1).unwrap_or(&0) as usize };
+        self.end.get(i).and_then(|b| self.arena.get(a..*b as usize)).unwrap_or("")
+    }
+}
+
+/// Defined name, for the whole workbook or for one sheet.
+#[derive(Clone, Debug)]
+pub struct Name {
+    pub name: String,
+    pub sheet: Option<usize>,
+    pub formula: String,
+}
+
+/// How a sheet is laid out on paper. Measures in points.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Print {
+    /// Width and height of the paper, already rotated.
+    pub paper: (f32, f32),
+    /// Left, right, top, bottom, header and footer.
+    pub margin: [f32; 6],
+    pub scale: f32,
+    /// Pages wide and tall it has to fit in; zero is no limit.
+    pub fit: Option<(u32, u32)>,
+    pub gridlines: bool,
+    pub centered: (bool, bool),
+    /// Header and footer text, with Excel's codes.
+    pub header: String,
+    pub footer: String,
+    /// Manual breaks: the row or column starts a page.
+    pub breaks: (Vec<u32>, Vec<u32>),
+}
+impl Print {
+    /// Text of the header or footer, whether it has a page number and whether it has anything else.
+    pub fn area(&self, footer: bool) -> (String, bool, bool) {
+        let (mut t, mut num, mut more) = (String::new(), false, false);
+        let mut c = (if footer { &self.footer } else { &self.header }).chars().peekable();
+        while let Some(x) = c.next() {
+            if x != '&' {
+                t.push(x);
+                continue;
+            }
+            match c.next() {
+                Some('&') => t.push('&'),
+                Some('P') => num = true,
+                Some('L' | 'C' | 'R') => t.push(' '),
+                Some(d) => {
+                    more = true;
+                    if d == '"' {
+                        c.by_ref().find(|x| *x == '"');
+                    }
+                    while d.is_ascii_digit() && c.next_if(char::is_ascii_digit).is_some() {}
+                }
+                None => {}
+            }
+        }
+        (t.trim().to_string(), num, more)
+    }
+}
+impl Default for Print {
+    fn default() -> Self {
+        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, centered: (false, false), header: String::new(), footer: String::new(), breaks: (vec![], vec![]) }
+    }
+}
+impl Workbook {
+    /// Areas that are printed and rows repeated on every page.
+    pub fn print_area(&self, i: usize) -> (Vec<Range>, Option<(u32, u32)>) {
+        let name = |n: &str| self.names.iter().find(|x| x.sheet == Some(i) && x.name.eq_ignore_ascii_case(n)).map(|x| x.formula.as_str());
+        let areas = name("_xlnm.Print_Area").map(|s| parts(s).filter_map(Range::read).collect()).unwrap_or_default();
+        let rows = name("_xlnm.Print_Titles").and_then(|s| {
+            parts(s).find_map(|p| {
+                let (a, b) = p.rsplit('!').next()?.split_once(':')?;
+                let f = |x: &str| x.replace('$', "").parse::<u32>().ok().filter(|x| *x > 0 && *x <= MAX_ROWS).map(|x| x - 1);
+                Some((f(a)?, f(b)?)).filter(|x| x.0 <= x.1)
+            })
+        });
+        (areas, rows)
+    }
+}
+/// Splits by commas, except inside a quoted sheet name.
+fn parts(s: &str) -> impl Iterator<Item = &str> {
+    let mut inside = false;
+    s.split(move |c| {
+        inside ^= c == '\'';
+        c == ',' && !inside
+    })
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Workbook {
+    pub sheets: Vec<Arc<Sheet>>,
+    pub names: Arc<Vec<Name>>,
+    pub active: usize,
+    pub texts: Arc<SharedStrings>,
+    pub styles: Arc<Styles>,
+    pub f1904: bool,
+    /// It comes from a CSV: everything is text as it is.
+    pub csv: bool,
+    /// The structure is locked: no sheet can be added, removed, renamed, moved or hidden.
+    pub structure: bool,
+    pub workbook_keys: key::Keys,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct CellText {
+    pub formatted: Formatted,
+    pub align: HAlign,
+    pub number: Option<f64>,
+}
+
+const ERRORS: [(&str, &str); 9] = [
+    ("#NULL!", "#¡NULO!"),
+    ("#DIV/0!", "#¡DIV/0!"),
+    ("#VALUE!", "#¡VALOR!"),
+    ("#REF!", "#¡REF!"),
+    ("#NAME?", "#¿NOMBRE?"),
+    ("#NUM!", "#¡NUM!"),
+    ("#N/A", "#N/D"),
+    ("#SPILL!", "#¡DESBORDAMIENTO!"),
+    ("#CALC!", "#¡CALC!"),
+];
+
+/// `VERDADERO` or `TRUE`, as the locale writes it.
+pub(crate) fn logical(b: bool) -> &'static str {
+    let c = ooxml::regional::current();
+    if b { c.true_word } else { c.fake }
+}
+
+impl Workbook {
+    /// The chart with the values its cells have now.
+    /// Some programs save charts without a copy of their data.
+    pub fn lacks_cached_values(g: &Chart) -> bool {
+        g.groups.iter().flat_map(|g| &g.series).any(|s| s.values.is_empty() && s.refs[2].is_some())
+    }
+    pub fn refreshed_chart(&self, g: &Chart, sheet: usize) -> Chart {
+        let read = |r: &Option<String>| {
+            let r = r.as_deref()?;
+            let h = match r.rsplit_once('!') {
+                Some((n, _)) => self.sheet_index(&parse::sheet_name(&format!("{n}!")))?,
+                None => sheet,
+            };
+            let r = Range::read(r)?;
+            let n = (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64;
+            (n <= 20_000).then(|| (r.f0..=r.f1).flat_map(move |f| (r.c0..=r.c1).map(move |c| (h, f, c))).collect::<Vec<_>>())
+        };
+        let num = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.sheets[h].cell(f, c).and_then(|x| self.number(x)));
+        let txt = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.visible(&self.sheets[h], f, c)).collect::<Vec<_>>();
+        let mut g = g.clone();
+        for (points, s) in g.groups.iter_mut().flat_map(|g| {
+            let points = g.kind == ooxml::chart::Kind::Dispersion;
+            g.series.iter_mut().map(move |s| (points, s))
+        }) {
+            if let Some(v) = read(&s.refs[0]) {
+                s.name = txt(v).join(" ");
+            }
+            if let Some(v) = read(&s.refs[1]) {
+                if points || !s.xs.is_empty() {
+                    s.xs = num(v.clone()).enumerate().map(|(i, x)| x.unwrap_or(i as f64 + 1.)).collect();
+                }
+                s.categories = txt(v);
+            }
+            if let Some(v) = read(&s.refs[2]) {
+                s.values = num(v).collect();
+            }
+        }
+        g
+    }
+    pub fn sheet_index(&self, n: &str) -> Option<usize> {
+        self.sheets.iter().position(|h| h.name == n).or_else(|| {
+            let n = n.to_lowercase();
+            self.sheets.iter().position(|h| h.name.to_lowercase() == n)
+        })
+    }
+    /// Defined name as seen from a sheet: its own ones hide the workbook ones.
+    pub fn name(&self, n: &str, sheet: usize) -> Option<&Name> {
+        let n = n.to_lowercase();
+        let v = || self.names.iter().filter(|x| x.name.to_lowercase() == n);
+        v().find(|x| x.sheet == Some(sheet)).or_else(|| v().find(|x| x.sheet.is_none()))
+    }
+    /// `Table1[Column]`, `Table1[[#This Row],[Column]]` and similar.
+    pub(crate) fn table_ref(&self, t: &str, sheet: usize, cell: (u32, u32)) -> Option<(usize, Range)> {
+        let (n, rest) = t.split_once('[').map_or((t, ""), |(a, b)| (a, b));
+        let inside = |h: usize, x: &Table| if n.is_empty() { h == sheet && x.range.contains(cell.0, cell.1) } else { x.name.eq_ignore_ascii_case(n) };
+        let (h, x) = self.sheets.iter().enumerate().find_map(|(i, h)| h.tables.iter().find(|x| inside(i, x)).map(|x| (i, x)))?;
+        let body = rest.strip_suffix(']').unwrap_or(rest);
+        let mut parts = vec![];
+        if body.starts_with('[') {
+            let mut a = String::new();
+            let (mut p, mut xml_escape) = (0, false);
+            for c in body.chars() {
+                match c {
+                    _ if xml_escape => {
+                        a.push(c);
+                        xml_escape = false;
+                    }
+                    '\'' if p > 0 => xml_escape = true,
+                    '[' => p += 1,
+                    ']' => {
+                        p -= 1;
+                        parts.push(std::mem::take(&mut a));
+                    }
+                    ':' if p == 0 => parts.push(":".into()),
+                    ',' | ' ' if p == 0 => {}
+                    c => a.push(c),
+                }
+            }
+        } else if !body.is_empty() {
+            parts.push(body.replace('\'', ""));
+        }
+        let mut r = x.range;
+        let (header, tot) = (x.header as u32, x.totals as u32);
+        let (data0, data1) = (r.f0 + header, (r.f1 + 1).checked_sub(tot + 1)?);
+        let mut rows: Option<(u32, u32)> = None;
+        let mut cols: Option<(u32, u32)> = None;
+        for p in &parts {
+            let f = match p.to_lowercase().as_str() {
+                ":" => continue,
+                "#this row" => (data0..=data1).contains(&cell.0).then_some((cell.0, cell.0))?,
+                "#all" => (r.f0, r.f1),
+                "#data" => (data0, data1),
+                "#headers" => (header > 0).then_some((r.f0, r.f0))?,
+                "#totals" => (tot > 0).then_some((r.f1, r.f1))?,
+                _ => {
+                    let c = r.c0 + x.columns.iter().position(|y| y.to_lowercase() == p.to_lowercase())? as u32;
+                    cols = Some(cols.map_or((c, c), |k| (k.0.min(c), k.1.max(c))));
+                    continue;
+                }
+            };
+            rows = Some(rows.map_or(f, |k| (k.0.min(f.0), k.1.max(f.1))));
+        }
+        (r.f0, r.f1) = rows.unwrap_or((data0, data1));
+        if let Some(c) = cols {
+            (r.c0, r.c1) = c;
+        }
+        (r.f0 <= r.f1).then_some((h, r))
+    }
+    pub fn raw<'a>(&'a self, h: &'a Sheet, c: &Cell) -> &'a str {
+        match c.kind {
+            Kind::SharedStr => self.texts.get(c.datum as usize),
+            Kind::Inline => {
+                let (a, n) = ((c.datum >> 24) as usize, (c.datum & 0xFF_FFFF) as usize);
+                h.texts.get(a..a + n).unwrap_or("")
+            }
+            Kind::Error => functions::error_local(c.datum as usize),
+            _ => "",
+        }
+    }
+    pub fn rich_runs(&self, c: &Cell) -> Option<&[Run]> {
+        (c.kind == Kind::SharedStr)
+            .then(|| self.texts.rich_runs.get(&(c.datum as u32)))
+            .flatten()
+            .map(|v| v.as_slice())
+    }
+    pub fn number(&self, c: &Cell) -> Option<f64> {
+        (c.kind == Kind::Num).then(|| f64::from_bits(c.datum))
+    }
+    pub fn text(&self, h: &Sheet, c: &Cell) -> CellText {
+        let fmt = self.styles.format(c.style);
+        let (formatted, align, number) = match c.kind {
+            Kind::Blank => (Formatted::default(), HAlign::Left, None),
+            Kind::Num => {
+                let v = f64::from_bits(c.datum);
+                (fmt.number(v, self.f1904), HAlign::Right, Some(v))
+            }
+            Kind::Bool => {
+                let t = logical(c.datum != 0);
+                (Formatted { text: t.into(), ..Default::default() }, HAlign::Center, None)
+            }
+            Kind::Error => {
+                (Formatted { text: self.raw(h, c).into(), ..Default::default() }, HAlign::Center, None)
+            }
+            _ => (fmt.text(self.raw(h, c)), HAlign::Left, None),
+        };
+        CellText { formatted, align, number }
+    }
+    /// Content for the formula bar.
+    pub fn editable(&self, h: &Sheet, f: u32, c: u32) -> String {
+        if let Some(x) = h.formula(f, c) {
+            return if x.len() > 4 * 8192 { "=…".into() } else { format!("={}", functions::to_local(&x)) };
+        }
+        match h.cell(f, c) {
+            Some(x) if x.kind == Kind::Num => {
+                let v = f64::from_bits(x.datum);
+                let fm = self.styles.format(x.style);
+                if fm.is_date() {
+                    fm.number(v, self.f1904).text
+                } else {
+                    general(v, 15)
+                }
+            }
+            Some(x) => self.text(h, x).formatted.text,
+            None => String::new(),
+        }
+    }
+    /// Like `editable`, but writing it as it is into the cell leaves it the same.
+    pub fn edit_text(&self, h: &Sheet, f: u32, c: u32) -> String {
+        if let Some(x) = h.formula(f, c) {
+            return format!("={}", functions::to_local(&x));
+        }
+        let Some(x) = h.cell(f, c) else { return String::new() };
+        let fm = self.styles.format(x.style);
+        match x.kind {
+            Kind::Num => {
+                let v = f64::from_bits(x.datum);
+                if fm.is_date() && v >= 0. {
+                    let time = v.fract() != 0.;
+                    let secs = (v * 86400.).round() as i64 % 60 != 0;
+                    let date = ooxml::regional::current().short_date;
+                    let k = match (v >= 1., time, secs) {
+                        (true, false, _) => date.to_string(),
+                        (true, true, false) => format!("{date} h:mm"),
+                        (true, true, true) => format!("{date} h:mm:ss"),
+                        (false, _, false) => "h:mm".into(),
+                        (false, _, true) => "h:mm:ss".into(),
+                    };
+                    Format::parse(&k).number(v, self.f1904).text
+                } else if fm.is_percent() {
+                    format!("{}%", general(v * 100., 15))
+                } else {
+                    general(v, 15)
+                }
+            }
+            Kind::SharedStr | Kind::Inline => {
+                let t = self.raw(h, x);
+                let s = t.trim();
+                let cv = ooxml::regional::current();
+                let looks_like = t.starts_with(['=', '\''])
+                    || s.eq_ignore_ascii_case(cv.true_word)
+                    || s.eq_ignore_ascii_case(cv.fake)
+                    || ERRORS.iter().any(|e| e.1.eq_ignore_ascii_case(s) || e.0.eq_ignore_ascii_case(s))
+                    || input::number(s, 45_000., self.f1904).is_some();
+                if looks_like && !fm.is_text() && !self.csv { format!("'{t}") } else { t.to_string() }
+            }
+            _ => self.text(h, x).formatted.text,
+        }
+    }
+    /// Visible text with the alignment gaps turned into normal spaces.
+    pub fn visible(&self, h: &Sheet, f: u32, c: u32) -> String {
+        h.cell(f, c)
+            .map(|x| self.text(h, x).formatted.text.replace('\u{2007}', " "))
+            .unwrap_or_default()
+    }
+    pub fn find(&self, h: &Sheet, needle: &str) -> Vec<(u32, u32)> {
+        self.find_with(h, needle, &Default::default())
+    }
+    /// It stops as soon as `stop` is true.
+    pub fn find_with(&self, h: &Sheet, needle: &str, stop: &std::sync::atomic::AtomicBool) -> Vec<(u32, u32)> {
+        match search::Pattern::new(needle, Default::default()) {
+            Ok(p) => self.find_pattern(h, &p, stop),
+            Err(_) => vec![],
+        }
+    }
+    /// Cells whose text as shown matches; stops as soon as `stop` is true.
+    pub fn find_pattern(&self, h: &Sheet, p: &search::Pattern, stop: &std::sync::atomic::AtomicBool) -> Vec<(u32, u32)> {
+        if p.empty() {
+            return vec![];
+        }
+        let all = Range { f0: 0, c0: 0, f1: MAX_ROWS, c1: MAX_COLS };
+        h.in_range(all)
+            .take_while(|_| !stop.load(std::sync::atomic::Ordering::Relaxed))
+            .filter(|(_, c)| c.kind != Kind::Blank)
+            .filter(|(_, c)| p.any(&self.text(h, c).formatted.text))
+            .map(|(f, c)| (f, c.col as u32))
+            .take(search::MAX_MATCHES)
+            .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn references() {
+        assert_eq!(cell_ref("$B$3"), Some((2, 1)));
+        assert_eq!(cell_ref("XFD1048576"), Some((1_048_575, 16_383)));
+        assert_eq!((cell_ref("XFE1"), cell_ref("A0"), cell_ref("3B")), (None, None, None));
+        assert_eq!((letters(0), letters(25), letters(26), letters(16383)), ("A".into(), "Z".into(), "AA".into(), "XFD".into()));
+        assert_eq!(std::mem::size_of::<Cell>(), 16);
+    }
+    #[test]
+    fn axes() {
+        let e = Axis::new(10., vec![(2, 4, 20.), (6, 7, 0.)]);
+        assert_eq!([0, 2, 3, 4, 6, 7, 8].map(|i| e.pos(i)), [0., 20., 40., 60., 80., 80., 90.]);
+        assert_eq!((e.size(1), e.size(3), e.size(6)), (10., 20., 0.));
+        let mut p = e.clone();
+        p.set(3, 6, 5.);
+        assert_eq!(p.list().collect::<Vec<_>>(), [(2, 3, 20.), (3, 7, 5.)]);
+        p.set(5, 5, 1.);
+        assert_eq!(p.list().collect::<Vec<_>>(), [(2, 3, 20.), (3, 5, 5.), (5, 6, 1.), (6, 7, 5.)]);
+        assert_eq!((e.index(0., 100), e.index(45., 100), e.index(80., 100)), (0, 3, 7));
+    }
+}

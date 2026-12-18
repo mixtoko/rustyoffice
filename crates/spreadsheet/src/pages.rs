@@ -1,0 +1,164 @@
+//! Printing a sheet: fit to pages, rows and columns repeated on every page, manual page breaks.
+use crate::edit::{Editor, R};
+use crate::functions::quote_sheet;
+use crate::{letters, Workbook, Name, MAX_COLS, MAX_ROWS};
+use ooxml::tree::{Tree, Child};
+use std::sync::Arc;
+
+/// Excel keeps at most 1026 manual breaks of each kind.
+pub const MAX_BREAKS: usize = 1026;
+const TITLES: &str = "_xlnm.Print_Titles";
+
+impl Workbook {
+    /// Columns repeated on every printed page of sheet `i`.
+    pub fn repeated_columns(&self, i: usize) -> Option<(u32, u32)> {
+        let n = self.names.iter().find(|x| x.sheet == Some(i) && x.name.eq_ignore_ascii_case(TITLES))?;
+        n.formula.split(',').find_map(|p| {
+            let (a, b) = p.rsplit('!').next()?.split_once(':')?;
+            let c = |x: &str| {
+                let x = x.trim().replace('$', "");
+                (!x.is_empty() && x.chars().all(|c| c.is_ascii_alphabetic())).then(|| crate::cell_ref(&format!("{x}1")).map(|r| r.1)).flatten()
+            };
+            Some((c(a)?, c(b)?)).filter(|x| x.0 <= x.1)
+        })
+    }
+}
+
+/// Writes the manual breaks of the model; automatic ones in the file stay.
+pub(crate) fn write_breaks(a: &mut Tree, pre: &str, (rows, cols): &(Vec<u32>, Vec<u32>)) {
+    for (name, v, max) in [("rowBreaks", rows, MAX_COLS - 1), ("colBreaks", cols, MAX_ROWS - 1)] {
+        let mut e = a.root.child(name).cloned().unwrap_or_else(|| a.new(&format!("{pre}{name}")));
+        e.children.retain(|h| !matches!(h, Child::E(b) if b.is("brk") && matches!(b.attr("man").as_deref(), Some("1" | "true"))));
+        for i in v.iter().take(MAX_BREAKS) {
+            let mut b = a.new(&format!("{pre}brk"));
+            b.set_attr("id", &i.to_string());
+            b.set_attr("max", &max.to_string());
+            b.set_attr("man", "1");
+            e.children.push(Child::E(b));
+        }
+        let n = e.elems().filter(|b| b.is("brk")).count();
+        a.root.remove(name);
+        if n > 0 {
+            e.set_attr("count", &n.to_string());
+            e.set_attr("manualBreakCount", &v.len().min(MAX_BREAKS).to_string());
+            crate::dump::insert(&mut a.root, e, crate::dump::ORDER);
+        }
+    }
+}
+
+impl Editor {
+    /// Fits the printout in `fit` pages wide and tall (zero is any number), or prints it
+    /// at `scale` (1 is actual size).
+    pub fn fit_to_pages(&mut self, l: &mut Workbook, i: usize, fit: Option<(u32, u32)>, scale: f32) -> R<()> {
+        if fit.is_some_and(|(a, b)| a > 999 || b > 999 || a == 0 && b == 0) {
+            return Err("Escribe de 1 a 999 páginas de ancho o de alto".into());
+        }
+        if fit.is_none() && !(0.1..=4.).contains(&scale) {
+            return Err("La escala va del 10 % al 400 %".into());
+        }
+        self.whole(l, (i, crate::Range::single(0, 0)), |s, l| {
+            let p = &mut Arc::make_mut(&mut l.sheets[i]).print;
+            (p.fit, p.scale) = (fit, if fit.is_some() { 1. } else { scale });
+            s.k[i].print = true;
+            Ok(())
+        })
+    }
+    /// Rows and columns printed on every page; `None` is none.
+    pub fn print_titles(&mut self, l: &mut Workbook, i: usize, rows: Option<(u32, u32)>, cols: Option<(u32, u32)>) -> R<()> {
+        if self.is_csv() {
+            return Err("Un CSV no guarda cómo se imprime: guárdalo como Excel".into());
+        }
+        if rows.is_some_and(|f| f.0 > f.1 || f.1 >= MAX_ROWS) || cols.is_some_and(|c| c.0 > c.1 || c.1 >= MAX_COLS) {
+            return Err("Esas filas o columnas no existen".into());
+        }
+        let h = quote_sheet(&l.sheets[i].name);
+        let mut parts = vec![];
+        if let Some((a, b)) = cols {
+            parts.push(format!("{h}!${}:${}", letters(a), letters(b)));
+        }
+        if let Some((a, b)) = rows {
+            parts.push(format!("{h}!${}:${}", a + 1, b + 1));
+        }
+        let new = (!parts.is_empty()).then(|| Name { name: TITLES.into(), sheet: Some(i), formula: parts.join(",") });
+        let before = l.names.iter().find(|n| n.sheet == Some(i) && n.name.eq_ignore_ascii_case(TITLES)).map(|n| (n.name.clone(), n.sheet));
+        if before.is_none() && new.is_none() {
+            return Ok(());
+        }
+        self.whole(l, (i, crate::Range::single(0, 0)), |s, l| s.write_names(l, before.as_ref(), new.as_ref()))
+    }
+    /// Puts or takes away a manual page break before row (or column) `n`.
+    pub fn page_break(&mut self, l: &mut Workbook, i: usize, rows: bool, n: u32, set: bool) -> R<()> {
+        if n == 0 || n >= if rows { MAX_ROWS } else { MAX_COLS } {
+            return Err("Ahí no puede empezar una página".into());
+        }
+        let v = if rows { &l.sheets[i].print.breaks.0 } else { &l.sheets[i].print.breaks.1 };
+        if v.contains(&n) == set {
+            return Ok(());
+        }
+        if set && v.len() >= MAX_BREAKS {
+            return Err("Son demasiados saltos de página".into());
+        }
+        self.whole(l, (i, crate::Range::single(0, 0)), |s, l| {
+            let p = &mut Arc::make_mut(&mut l.sheets[i]).print;
+            let v = if rows { &mut p.breaks.0 } else { &mut p.breaks.1 };
+            if set {
+                v.push(n);
+                v.sort_unstable();
+            } else {
+                v.retain(|x| *x != n);
+            }
+            s.k[i].print = true;
+            Ok(())
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::edit::Editor;
+
+    fn reread(e: &mut Editor, l: &Workbook) -> (Workbook, String) {
+        let mut q = ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap();
+        let x = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+        (Workbook::from_package(&mut q, &mut |_| {}).unwrap(), x)
+    }
+
+    #[test]
+    fn fit_titles_and_breaks() {
+        let mut q = crate::blank::template("Hoja 1");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, vec![(0, 0, "x".into())]).unwrap();
+        e.fit_to_pages(&mut l, 0, Some((2, 0)), 1.).unwrap();
+        e.print_titles(&mut l, 0, Some((0, 1)), Some((0, 0))).unwrap();
+        e.page_break(&mut l, 0, true, 20, true).unwrap();
+        e.page_break(&mut l, 0, true, 10, true).unwrap();
+        e.page_break(&mut l, 0, false, 3, true).unwrap();
+        assert!(e.page_break(&mut l, 0, true, 0, true).is_err());
+        let (m, x) = reread(&mut e, &l);
+        let h = &m.sheets[0];
+        assert_eq!(h.print.fit, Some((2, 0)));
+        // LibreOffice writes `man="true"`.
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let y = x.replace("man=\"1\"", "man=\"true\"");
+        q.set("xl/worksheets/sheet1.xml", y.into_bytes());
+        let mut q = ooxml::Package::from_bytes(q.write().unwrap()).unwrap();
+        assert_eq!(Workbook::from_package(&mut q, &mut |_| {}).unwrap().sheets[0].print.breaks.0, [10, 20]);
+        assert_eq!(h.print.breaks, (vec![10, 20], vec![3]));
+        assert_eq!((m.print_area(0).1, m.repeated_columns(0)), (Some((0, 1)), Some((0, 0))));
+        assert!(x.contains(r#"<rowBreaks count="2" manualBreakCount="2"><brk id="10" max="16383" man="1"/><brk id="20" max="16383" man="1"/></rowBreaks>"#), "{x}");
+        // A scale, no titles, one break less.
+        e.fit_to_pages(&mut l, 0, None, 0.8).unwrap();
+        e.print_titles(&mut l, 0, None, None).unwrap();
+        e.page_break(&mut l, 0, true, 10, false).unwrap();
+        e.page_break(&mut l, 0, false, 3, false).unwrap();
+        let (m, x) = reread(&mut e, &l);
+        let h = &m.sheets[0];
+        assert_eq!((h.print.fit, h.print.scale, h.print.breaks.clone()), (None, 0.8, (vec![20], vec![])));
+        assert!(m.names.is_empty() && !x.contains("colBreaks"), "{x}");
+        assert!(e.fit_to_pages(&mut l, 0, None, 5.).is_err());
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(l.sheets[0].print.breaks.1, [3]);
+    }
+}

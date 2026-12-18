@@ -1,0 +1,159 @@
+use super::*;
+use render::Fonts;
+
+fn xml(e: &mut Editor, i: usize) -> String {
+    String::from_utf8(e.xml(i).unwrap().0.write()).unwrap()
+}
+fn near(a: (f32, f32), b: (f32, f32)) -> bool {
+    (a.0 - b.0).abs() < 0.05 && (a.1 - b.1).abs() < 0.05
+}
+fn ends(e: &mut Editor, i: usize, id: u32) -> [(f32, f32); 2] {
+    let (c, rot, fh, fv) = e.site_of(i, id).unwrap();
+    Xf { x: c[0], y: c[1], w: c[2], h: c[3], rot, fh, fv }.ends()
+}
+
+#[test]
+fn new_drawing_is_blank_a4_landscape() {
+    let mut e = Editor::blank_drawing();
+    let (w, h) = e.sizes();
+    assert!((w - 841.9).abs() < 0.2 && (h - 595.3).abs() < 0.2, "{w}x{h}");
+    assert_eq!(e.num(), 1);
+    assert_eq!(e.layouts().len(), 1);
+    let mut f = Fonts::default();
+    assert!(e.draw(0, &mut f).unwrap().1.is_empty(), "sin marcadores");
+    let i = e.new_slide(Some(0), 0).unwrap();
+    assert!(e.draw(i, &mut f).unwrap().1.is_empty());
+    let another = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!(another.num(), 2);
+    assert_eq!(another.sizes(), (w, h));
+}
+
+#[test]
+fn lines_and_arrows_any_direction() {
+    let mut e = Editor::blank_drawing();
+    let mut f = Fonts::default();
+    let id = e.insert_line(0, (300., 200.), (100., 50.), ["none", "triangle"], [None, None]).unwrap();
+    let [a, b] = ends(&mut e, 0, id);
+    assert!(near(a, (300., 200.)) && near(b, (100., 50.)), "{a:?} {b:?}");
+    let (_, v) = e.draw(0, &mut f).unwrap();
+    let fv = v.iter().find(|x| x.id == id).unwrap();
+    assert!(fv.line);
+    assert_eq!(fv.flip, (true, true));
+    assert!(xml(&mut e, 0).contains("tailEnd type=\"triangle\""));
+    e.set_arrowheads(0, &[id], Some("oval"), Some("none")).unwrap();
+    let s = xml(&mut e, 0);
+    assert!(s.contains("headEnd type=\"oval\"") && !s.contains("tailEnd"));
+    e.set_line(0, &[id], Some(3.), Some("dash")).unwrap();
+    let s = xml(&mut e, 0);
+    assert!(s.contains("w=\"38100\"") && s.contains("prstDash val=\"dash\""), "{s}");
+    // Moving one end.
+    e.set_ends(0, id, (10., 10.), (20., 100.), [None, None]).unwrap();
+    let [a, b] = ends(&mut e, 0, id);
+    assert!(near(a, (10., 10.)) && near(b, (20., 100.)));
+    // Everything undoes, one step each.
+    for _ in 0..4 {
+        assert!(e.undo(false));
+    }
+    assert!(!xml(&mut e, 0).contains("cxnSp"));
+    assert!(e.insert_line(0, (f32::NAN, 0.), (1., 1.), ["none", "none"], [None, None]).is_err());
+}
+
+#[test]
+fn connectors_follow_their_shapes() {
+    let mut e = Editor::blank_drawing();
+    let a = e.insert_geometry(0, "Rectángulo", "rect", [100., 100., 100., 50.]).unwrap();
+    let b = e.insert_geometry(0, "Elipse", "ellipse", [400., 100., 100., 50.]).unwrap();
+    let c = e.insert_line(0, (0., 0.), (1., 1.), ["none", "triangle"], [Some(Union { shape: a, position: 3 }), Some(Union { shape: b, position: 1 })]).unwrap();
+    // From the right side of A to the left side of B.
+    let [p, q] = ends(&mut e, 0, c);
+    assert!(near(p, (200., 125.)) && near(q, (400., 125.)), "{p:?} {q:?}");
+    assert_eq!(e.joins(0, c), [Some(Union { shape: a, position: 3 }), Some(Union { shape: b, position: 1 })]);
+    assert!(xml(&mut e, 0).contains("straightConnector1"));
+    // B goes below A: the connector now leaves A from the bottom and reaches B's top.
+    e.set_boxes(0, &[(b, [100., 400., 100., 50.])]).unwrap();
+    let [p, q] = ends(&mut e, 0, c);
+    assert!(near(p, (150., 150.)) && near(q, (150., 400.)), "{p:?} {q:?}");
+    // Rotating a shape moves its sites too.
+    e.rotate_shapes(0, &[(a, [0.; 4], 90.)]).unwrap();
+    let [p, _] = ends(&mut e, 0, c);
+    assert!(near(p, (150., 175.)), "{p:?}");
+    // Without B, that end stays where it was and is free.
+    e.delete_shapes(0, &[b]).unwrap();
+    assert_eq!(e.joins(0, c)[1], None);
+    assert!(e.joins(0, c)[0].is_some());
+    let mut another = Editor::new(e.bytes().unwrap()).unwrap();
+    assert!(xml(&mut another, 0).contains("stCxn"));
+}
+
+#[test]
+fn open_and_closed_freeforms() {
+    let mut e = Editor::blank_drawing();
+    let mut f = Fonts::default();
+    let p = [(10., 10.), (60., 30.), (20., 80.)];
+    let opened = e.insert_freeform(0, &p, false).unwrap();
+    let closed = e.insert_freeform(0, &p, true).unwrap();
+    let (_, v) = e.draw(0, &mut f).unwrap();
+    for id in [opened, closed] {
+        let fv = v.iter().find(|x| x.id == id).unwrap();
+        assert_eq!(fv.bbox, [10., 10., 50., 70.]);
+        assert!(fv.commands.1 > fv.commands.0, "se dibuja");
+    }
+    let s = xml(&mut e, 0);
+    assert!(s.contains("fill=\"none\"") && s.contains("<a:close/>"));
+    assert!(e.insert_freeform(0, &[(1., 1.)], false).is_err());
+}
+
+#[test]
+fn rotate_and_flip() {
+    let mut e = Editor::blank_drawing();
+    let mut f = Fonts::default();
+    let a = e.insert_geometry(0, "Estrella", "star5", [100., 100., 80., 80.]).unwrap();
+    e.rotate_shapes(0, &[(a, [0.; 4], 75.)]).unwrap();
+    let (_, v) = e.draw(0, &mut f).unwrap();
+    assert_eq!(v[0].rotation, 75.);
+    e.rotate_shapes(0, &[(a, [0.; 4], 360.)]).unwrap();
+    assert!(e.rotate_shapes(0, &[(a, [0.; 4], f32::NAN)]).is_err());
+    assert!(!xml(&mut e, 0).contains("rot="));
+    e.flip_shapes(0, &[a], true).unwrap();
+    assert!(xml(&mut e, 0).contains("flipH=\"1\""));
+    e.flip_shapes(0, &[a], true).unwrap();
+    assert!(!xml(&mut e, 0).contains("flipH"));
+    assert!(e.insert_geometry(0, "x", "a\"b", [0., 0., 1., 1.]).is_err());
+}
+
+#[test]
+fn group_move_and_ungroup() {
+    let mut e = Editor::blank_drawing();
+    let mut f = Fonts::default();
+    let a = e.insert_geometry(0, "Rectángulo", "rect", [100., 100., 50., 50.]).unwrap();
+    let b = e.insert_geometry(0, "Elipse", "ellipse", [200., 150., 60., 40.]).unwrap();
+    let c = e.insert_geometry(0, "Triángulo", "triangle", [10., 10., 20., 20.]).unwrap();
+    let g = e.group_shapes(0, &[(a, [0.; 4]), (b, [0.; 4])]).unwrap();
+    let (_, v) = e.draw(0, &mut f).unwrap();
+    assert_eq!(v.len(), 2, "el grupo es una forma");
+    let fg = v.iter().find(|x| x.id == g).unwrap();
+    assert_eq!(fg.bbox, [100., 100., 160., 90.]);
+    // The group keeps the stacking place of its top shape: under the triangle.
+    assert_eq!(v.last().unwrap().id, c);
+    // Moved and stretched to double width, then ungrouped: the shapes go with it.
+    e.set_boxes(0, &[(g, [110., 100., 320., 90.])]).unwrap();
+    let loose = e.ungroup(0, g).unwrap();
+    assert_eq!(loose, vec![a, b]);
+    let (_, v) = e.draw(0, &mut f).unwrap();
+    let bbox = |id: u32| v.iter().find(|x| x.id == id).unwrap().bbox;
+    assert_eq!(bbox(a), [110., 100., 100., 50.]);
+    assert_eq!(bbox(b), [310., 150., 120., 40.]);
+    assert!(e.ungroup(0, a).is_err());
+    assert!(e.group_shapes(0, &[(a, [0.; 4])]).is_err());
+    // A rotated group gives its turn to its shapes.
+    let g = e.group_shapes(0, &[(a, [0.; 4]), (b, [0.; 4])]).unwrap();
+    e.rotate_shapes(0, &[(g, [0.; 4], 180.)]).unwrap();
+    e.ungroup(0, g).unwrap();
+    let (_, v) = e.draw(0, &mut f).unwrap();
+    let fa = v.iter().find(|x| x.id == a).unwrap();
+    assert_eq!(fa.rotation, 180.);
+    assert!((fa.bbox[0] - 330.).abs() < 0.05 && (fa.bbox[1] - 140.).abs() < 0.05, "{:?}", fa.bbox);
+    // Undo goes back through all of it.
+    while e.undo(false) {}
+    assert!(e.draw(0, &mut f).unwrap().1.is_empty());
+}

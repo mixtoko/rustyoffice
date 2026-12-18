@@ -1,0 +1,477 @@
+//! From formula text (in English, as in the file) to an expression.
+use crate::eval::Value;
+use crate::functions::{tokens, ref_a1, Token};
+use crate::{Workbook, Range, MAX_COLS, MAX_ROWS};
+
+const MAX_FORMULA: usize = 8_192;
+
+/// Corner of a reference: column, absolute, row, absolute.
+pub(crate) type Corner = (u32, bool, u32, bool);
+#[derive(Clone, Debug, PartialEq)]
+pub struct CellRef {
+    /// Name of the sheet; without it, the formula's own sheet.
+    pub(crate) sheet: Option<Box<str>>,
+    pub(crate) a: Corner,
+    pub(crate) b: Corner,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub enum Expr {
+    V(Value),
+    R(CellRef),
+    /// Defined name or table reference.
+    Name(String),
+    Neg(Box<Expr>),
+    Pct(Box<Expr>),
+    Bin(String, Box<Expr>, Box<Expr>),
+    F(String, Vec<Expr>),
+    Matrix(Vec<Vec<Value>>),
+}
+
+/// Minimum, maximum and kind of arguments (see `catalog`).
+pub(crate) fn signature(n: &str) -> Option<(usize, usize, char)> {
+    crate::catalog::by_en_name(n).map(|f| (f.min, f.max, f.kind))
+}
+
+struct Parser {
+    v: Vec<Token>,
+    i: usize,
+    depth: usize,
+    ops: usize,
+}
+
+/// `$A` or `A`: column and whether it is absolute.
+pub(crate) fn col_a1(t: &str) -> Option<(u32, bool)> {
+    let r = t.strip_prefix('$').unwrap_or(t);
+    if r.is_empty() || r.len() > 3 || !r.bytes().all(|b| b.is_ascii_alphabetic()) {
+        return None;
+    }
+    Some((crate::cell_ref(&format!("{r}1"))?.1, r.len() != t.len()))
+}
+pub(crate) fn a1_row(t: &str) -> Option<(u32, bool)> {
+    let r = t.strip_prefix('$').unwrap_or(t);
+    if r.is_empty() || r.len() > 7 || !r.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let n: u32 = r.parse().ok()?;
+    (1..=MAX_ROWS).contains(&n).then_some((n - 1, r.len() != t.len()))
+}
+/// Removes the quotes and the `!` from a sheet name.
+pub(crate) fn sheet_name(t: &str) -> String {
+    let t = t.strip_suffix('!').unwrap_or(t);
+    match t.strip_prefix('\'').and_then(|t| t.strip_suffix('\'')) {
+        Some(t) => t.replace("''", "'"),
+        None => t.into(),
+    }
+}
+
+fn text(f: &Token) -> Option<&str> {
+    match f {
+        Token::Ident(t) | Token::Num(t) => Some(t),
+        _ => None,
+    }
+}
+/// Reference that starts at token `i`, and how many tokens it takes (not counting the sheet).
+pub(crate) fn read_ref(v: &[Token], i: usize) -> Option<(Corner, Corner, usize)> {
+    let a = text(v.get(i)?)?;
+    let two = v.get(i + 1) == Some(&Token::Op(":".into()));
+    let b = v.get(i + 2).and_then(text).filter(|_| two);
+    if let Some(p) = ref_a1(a) {
+        return Some(match b.and_then(ref_a1) {
+            Some(q) => (p, q, 3),
+            None => (p, p, 1),
+        });
+    }
+    let b = b?;
+    if let (Some(p), Some(q)) = (col_a1(a), col_a1(b)) {
+        return Some(((p.0, p.1, 0, true), (q.0, q.1, MAX_ROWS - 1, true), 3));
+    }
+    let (p, q) = (a1_row(a)?, a1_row(b)?);
+    Some(((0, true, p.0, p.1), (MAX_COLS - 1, true, q.0, q.1), 3))
+}
+
+fn unprefixed(n: &str) -> String {
+    let mut n = n;
+    while let Some(r) = n.strip_prefix("_xlfn.").or(n.strip_prefix("_xlws.")) {
+        n = r;
+    }
+    n.to_ascii_uppercase()
+}
+
+impl Parser {
+    fn op(&self) -> Option<&str> {
+        match self.v.get(self.i) {
+            Some(Token::Op(o)) => Some(o),
+            _ => None,
+        }
+    }
+    fn takes(&mut self, o: &str) -> Option<()> {
+        (self.op() == Some(o)).then(|| self.i += 1)
+    }
+    fn level(&mut self, n: usize) -> Option<Expr> {
+        const N: [&[&str]; 5] = [&["=", "<>", "<", ">", "<=", ">="], &["&"], &["+", "-"], &["*", "/"], &["^"]];
+        if n == N.len() {
+            return self.unary();
+        }
+        let mut a = self.level(n + 1)?;
+        while let Some(o) = self.op().filter(|o| N[n].contains(o)).map(String::from) {
+            self.i += 1;
+            // Each chained operator is one more level when evaluating.
+            self.ops += 1;
+            if self.ops > 1000 {
+                return None;
+            }
+            a = Expr::Bin(o, a.into(), self.level(n + 1)?.into());
+        }
+        Some(a)
+    }
+    fn unary(&mut self) -> Option<Expr> {
+        self.depth += 1;
+        if self.depth > 64 {
+            return None;
+        }
+        let r = if self.takes("-").is_some() {
+            Expr::Neg(self.unary()?.into())
+        } else if self.takes("+").is_some() {
+            self.unary()?
+        } else {
+            let mut a = self.atom()?;
+            while self.takes("%").is_some() {
+                a = Expr::Pct(a.into());
+            }
+            a
+        };
+        self.depth -= 1;
+        Some(r)
+    }
+    fn constant(&mut self) -> Option<Value> {
+        let neg = self.takes("-").is_some();
+        let v = match self.v.get(self.i)? {
+            Token::Num(n) => Value::Num(n.parse::<f64>().ok()? * if neg { -1. } else { 1. }),
+            _ if neg => return None,
+            Token::Str(s) => string(s)?,
+            Token::Ident(t) if t.eq_ignore_ascii_case("TRUE") => Value::Log(true),
+            Token::Ident(t) if t.eq_ignore_ascii_case("FALSE") => Value::Log(false),
+            _ => return None,
+        };
+        self.i += 1;
+        Some(v)
+    }
+    fn atom(&mut self) -> Option<Expr> {
+        if let Some((a, b, n)) = read_ref(&self.v, self.i).filter(|r| self.v.get(self.i + r.2) != Some(&Token::Op("(".into()))) {
+            self.i += n;
+            return Some(Expr::R(CellRef { sheet: None, a, b }));
+        }
+        let f = self.v.get(self.i)?.clone();
+        self.i += 1;
+        Some(match f {
+            Token::Num(n) => Expr::V(Value::Num(n.parse().ok()?)),
+            Token::Str(s) => Expr::V(string(&s)?),
+            Token::Error(e) => {
+                let e = e.to_ascii_uppercase();
+                Expr::V(Value::Error(crate::ERRORS.iter().position(|x| x.0 == e)? as u8))
+            }
+            Token::Op(o) if o == "(" => {
+                let e = self.level(0)?;
+                self.takes(")")?;
+                e
+            }
+            Token::Op(o) if o == "{" => {
+                let mut m = vec![vec![]];
+                loop {
+                    let c = self.constant()?;
+                    m.last_mut()?.push(c);
+                    if self.takes(",").is_some() {
+                        continue;
+                    }
+                    if self.takes(";").is_none() {
+                        break;
+                    }
+                    m.push(vec![]);
+                }
+                self.takes("}")?;
+                let n = m[0].len();
+                if m.iter().any(|f| f.len() != n) {
+                    return None;
+                }
+                Expr::Matrix(m)
+            }
+            Token::Op(_) => return None,
+            Token::Ident(t) if t.ends_with('!') => {
+                // Another workbook, or several sheets at once.
+                if t.contains(['[', ':']) {
+                    return None;
+                }
+                if matches!(self.v.get(self.i), Some(Token::Error(_))) {
+                    self.i += 1;
+                    return Some(Expr::V(Value::Error(crate::eval::REF)));
+                }
+                let (a, b, n) = read_ref(&self.v, self.i)?;
+                self.i += n;
+                Expr::R(CellRef { sheet: Some(sheet_name(&t).into()), a, b })
+            }
+            Token::Ident(t) => {
+                if self.takes("(").is_some() {
+                    let mut a = vec![];
+                    if self.takes(")").is_none() {
+                        loop {
+                            // An empty argument counts: SI(A1;;3).
+                            a.push(if matches!(self.op(), Some("," | ")")) { Expr::V(Value::Empty) } else { self.level(0)? });
+                            if self.takes(",").is_none() {
+                                break;
+                            }
+                        }
+                        self.takes(")")?;
+                    }
+                    return Some(Expr::F(unprefixed(&t), a));
+                }
+                match t.to_ascii_uppercase().as_str() {
+                    "TRUE" => Expr::V(Value::Log(true)),
+                    "FALSE" => Expr::V(Value::Log(false)),
+                    _ => Expr::Name(t),
+                }
+            }
+        })
+    }
+}
+fn string(s: &str) -> Option<Value> {
+    (s.len() > 1 && s.ends_with('"')).then(|| Value::Txt(s[1..s.len() - 1].replace("\"\"", "\"")))
+}
+
+/// Only the grammar: it may contain functions that cannot be computed.
+pub fn parse(f: &str) -> Option<Expr> {
+    if f.chars().take(MAX_FORMULA + 1).count() > MAX_FORMULA {
+        return None;
+    }
+    let v = tokens(f.trim_start_matches('='))
+        .into_iter()
+        .filter(|x| !matches!(x, Token::Op(o) if o.trim().is_empty()))
+        .collect();
+    let mut a = Parser { v, i: 0, depth: 0, ops: 0 };
+    let e = a.level(0)?;
+    (a.i == a.v.len()).then_some(e)
+}
+
+/// Functions that return a reference.
+pub(crate) fn da_ref(e: &Expr) -> bool {
+    matches!(e, Expr::F(n, _) if matches!(n.as_str(), "INDEX" | "OFFSET" | "INDIRECT"))
+}
+/// A range where a single value goes is an array formula: it cannot be computed.
+fn valid(e: &Expr, matrix: bool) -> bool {
+    match e {
+        Expr::V(_) | Expr::Name(_) => true,
+        Expr::R(r) => matrix || r.a == r.b,
+        Expr::Matrix(_) => matrix,
+        Expr::Neg(a) | Expr::Pct(a) => valid(a, matrix),
+        Expr::Bin(_, a, b) => valid(a, matrix) && valid(b, matrix),
+        Expr::F(n, a) => {
+            let Some((min, max, kind)) = signature(n).filter(|f| f.2 != 'x') else { return false };
+            let only_ref = matches!(n.as_str(), "ROW" | "COLUMN" | "ISFORMULA" | "COUNTBLANK" | "OFFSET");
+            let even_pages = matches!(n.as_str(), "COUNTIF" | "COUNTIFS" | "SUMIF" | "SUMIFS" | "AVERAGEIF" | "AVERAGEIFS" | "MAXIFS" | "MINIFS");
+            (min..=max).contains(&a.len())
+                && a.iter().enumerate().all(|(i, x)| {
+                    let range = match kind {
+                        'r' | 'm' => true,
+                        'e' => false,
+                        d => i < d.to_digit(10).unwrap_or(0) as usize,
+                    };
+                    let is_ref = matches!(x, Expr::R(_) | Expr::Name(_)) || da_ref(x);
+                    if (only_ref && i == 0 || even_pages && i == 0) && !is_ref {
+                        return false;
+                    }
+                    match x {
+                        Expr::R(_) | Expr::Matrix(_) if range => true,
+                        _ => valid(x, kind == 'm' || matrix),
+                    }
+                })
+        }
+    }
+}
+
+/// `None` if it uses something that cannot be computed.
+pub fn compile(f: &str) -> Option<Expr> {
+    parse(f).filter(|e| valid(e, false))
+}
+/// For an array formula ({=…} in Excel), where ranges operate cell by cell.
+pub fn compile_array(f: &str) -> Option<Expr> {
+    parse(f).filter(|e| valid(e, true))
+}
+
+/// Cells a formula depends on, even if it cannot be computed.
+#[derive(Default, Debug, PartialEq)]
+pub struct Deps {
+    pub(crate) ranges: Vec<(usize, Corner, Corner)>,
+    /// Uses something that changes from one row to another without being a relative reference.
+    pub(crate) row: bool,
+    /// Cannot be known: it depends on any change.
+    pub always: bool,
+}
+pub(crate) fn bbox(a: &Corner, b: &Corner) -> Range {
+    Range { f0: a.2.min(b.2), c0: a.0.min(b.0), f1: a.2.max(b.2), c1: a.0.max(b.0) }
+}
+/// Token of a simple formula, borrowed from its text.
+#[derive(Clone, Copy, PartialEq)]
+enum Piece<'a> {
+    Ident(&'a str),
+    Num(&'a str),
+    Op(u8),
+}
+/// The tokens of a formula made only of references on its own sheet, numbers, operators and
+/// functions, without allocating; `None` for anything else (text, names, other sheets...).
+/// Tokens follow `functions::tokens`, so `deps` finds the same.
+fn pieces(f: &str) -> Option<Vec<Piece<'_>>> {
+    let b = f.as_bytes();
+    let mut v = Vec::with_capacity(8);
+    let mut i = 0;
+    while i < b.len() {
+        let begin = i;
+        let x = b[i];
+        if x.is_ascii_digit() || x == b'.' && b.get(i + 1).is_some_and(|d| d.is_ascii_digit()) {
+            while i < b.len() && (b[i].is_ascii_digit() || b[i] == b'.') {
+                i += 1;
+            }
+            if matches!(b.get(i), Some(b'E' | b'e')) {
+                let s = matches!(b.get(i + 1), Some(b'+' | b'-')) as usize;
+                if b.get(i + 1 + s).is_some_and(|d| d.is_ascii_digit()) {
+                    i += 1 + s;
+                    while i < b.len() && b[i].is_ascii_digit() {
+                        i += 1;
+                    }
+                }
+            }
+            v.push(Piece::Num(&f[begin..i]));
+        } else if x.is_ascii_alphabetic() || matches!(x, b'_' | b'$' | b'\\') {
+            while i < b.len() && (b[i].is_ascii_alphanumeric() || matches!(b[i], b'_' | b'$' | b'.' | b'\\')) {
+                i += 1;
+            }
+            if matches!(b.get(i), Some(b'[' | b'!')) {
+                return None;
+            }
+            v.push(Piece::Ident(&f[begin..i]));
+        } else if x.is_ascii() && !matches!(x, b'"' | b'\'' | b'#' | b'[' | b']' | b'{' | b'}' | b'!' | b'@') && !x.is_ascii_alphanumeric() {
+            i += 1;
+            if !x.is_ascii_whitespace() {
+                v.push(Piece::Op(x));
+            }
+        } else {
+            return None;
+        }
+    }
+    Some(v)
+}
+/// `deps` for simple formulas, which are most of them, at a fraction of the cost.
+fn simple_deps(sheet: usize, f: &str, d: &mut Deps) -> Option<()> {
+    let v = pieces(f)?;
+    fn text<'a>(p: Option<&Piece<'a>>) -> Option<&'a str> {
+        match p {
+            Some(Piece::Ident(t) | Piece::Num(t)) => Some(t),
+            _ => None,
+        }
+    }
+    let mut ranges = vec![];
+    let mut i = 0;
+    while i < v.len() {
+        if let Piece::Ident(t) = v[i] {
+            if v.get(i + 1) == Some(&Piece::Op(b'(')) {
+                if matches!(unprefixed(t).as_str(), "OFFSET" | "INDIRECT" | "CELL" | "GETPIVOTDATA") {
+                    return None;
+                }
+                i += 1;
+                continue;
+            }
+        }
+        let Some(a) = text(v.get(i)) else {
+            i += 1;
+            continue;
+        };
+        let b = text(v.get(i + 2)).filter(|_| v.get(i + 1) == Some(&Piece::Op(b':')));
+        if let Some(p) = ref_a1(a) {
+            match b.and_then(ref_a1) {
+                Some(q) => (ranges.push((sheet, p, q)), i += 3),
+                None => (ranges.push((sheet, p, p)), i += 1),
+            };
+        } else if let Some((p, q)) = b.and_then(|b| Some((col_a1(a)?, col_a1(b)?))) {
+            ranges.push((sheet, (p.0, p.1, 0, true), (q.0, q.1, MAX_ROWS - 1, true)));
+            i += 3;
+        } else if let Some((p, q)) = b.and_then(|b| Some((a1_row(a)?, a1_row(b)?))) {
+            ranges.push((sheet, (0, true, p.0, p.1), (MAX_COLS - 1, true, q.0, q.1)));
+            i += 3;
+        } else if matches!(v[i], Piece::Num(_)) {
+            i += 1;
+        } else {
+            // A name, TRUE, a table...: the full analysis knows.
+            return None;
+        }
+    }
+    d.ranges.extend(ranges);
+    Some(())
+}
+
+pub fn deps(l: &Workbook, sheet: usize, cell: (u32, u32), f: &str, depth: usize, d: &mut Deps) {
+    if simple_deps(sheet, f, d).is_none() {
+        all_deps(l, sheet, cell, f, depth, d);
+    }
+}
+fn all_deps(l: &Workbook, sheet: usize, cell: (u32, u32), f: &str, depth: usize, d: &mut Deps) {
+    let v: Vec<Token> = tokens(f).into_iter().filter(|x| !matches!(x, Token::Op(o) if o.trim().is_empty())).collect();
+    let mut i = 0;
+    let mut en = Some(sheet);
+    while i < v.len() {
+        let func = v.get(i + 1) == Some(&Token::Op("(".into()));
+        if let Token::Ident(t) = &v[i] {
+            if t.ends_with('!') {
+                let n = sheet_name(t);
+                d.always |= i > 0 && v[i - 1] == Token::Op(":".into()) || n.contains(':');
+                en = l.sheet_index(&n);
+                i += 1;
+                continue;
+            }
+            if func {
+                d.always |= matches!(unprefixed(t).as_str(), "OFFSET" | "INDIRECT" | "CELL" | "GETPIVOTDATA");
+                i += 1;
+                continue;
+            }
+        }
+        if let Some((a, b, n)) = read_ref(&v, i) {
+            if let Some(h) = en {
+                d.ranges.push((h, a, b));
+            }
+            i += n;
+        } else {
+            if let Token::Ident(t) = &v[i] {
+                if let Some((h, r)) = l.table_ref(t, sheet, cell) {
+                    d.ranges.push((h, (r.c0, true, r.f0, true), (r.c1, true, r.f1, true)));
+                    d.row |= t.contains("This Row");
+                } else if t.contains('[') {
+                    d.always = true;
+                } else if let Some(n) = l.name(t, sheet).filter(|_| depth < 8) {
+                    deps(l, sheet, cell, &n.formula, depth + 1, d);
+                }
+            }
+            i += 1;
+        }
+        en = Some(sheet);
+    }
+}
+
+#[cfg(test)]
+mod dependency_tests {
+    use super::*;
+    #[test]
+    fn simple_match_full() {
+        let l = Workbook::default();
+        let cases = [
+            "A1*2+1", "SUM(A1:B5)", "$A$1+B$2*$C3", "SUM(A:A)", "SUM($B:C)", "SUM(1:3)", "SUM($2:$2)", "A1:B2:C3", "1.5E+3+A1", ".5*B2",
+            "ROUND(A1, 2)", "IF(A1<=3,B1,C1)", "A1 : B2", "_xlfn.STDEV.S(A1:A9)", "LOG10(A1)", "-A1%", "MAX( A1 , B2 )", "A1^2&B1", "IV1+XFD3",
+            "SUM(A1:A3)+1:2", "A1:", ":A1", "",
+        ];
+        for f in cases {
+            let (mut a, mut b) = (Deps::default(), Deps::default());
+            assert!(simple_deps(0, f, &mut a).is_some(), "{f}");
+            all_deps(&l, 0, (0, 0), f, 0, &mut b);
+            assert_eq!((a.ranges, a.row, a.always), (b.ranges, b.row, b.always), "{f}");
+        }
+        for f in ["Hoja2!A1", "'Mi hoja'!A1", "\"a\"&A1", "Tabla1[Col]", "OFFSET(A1,1,1)", "INDIRECT(\"A1\")", "TRUE", "precio*2", "#REF!+1", "{1,2}", "Ñ1", "A1:precio", "ZZZZ1", "A0", "A"] {
+            assert!(simple_deps(0, f, &mut Deps::default()).is_none(), "{f}");
+        }
+    }
+}

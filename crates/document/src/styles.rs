@@ -1,0 +1,384 @@
+//! Word styles: inheritance and application of properties.
+use crate::*;
+use ooxml::theme::{hex, mix, Theme};
+use ooxml::xml::Node;
+use std::collections::HashMap;
+
+pub struct Styles {
+    pub theme: Theme,
+    nodes: HashMap<String, Node>,
+    def_r: Option<Node>,
+    def_p: Option<Node>,
+    pub default_para: Option<String>,
+    pub default_table: Option<String>,
+    cache: HashMap<String, (PropP, PropC)>,
+}
+
+pub fn twips(n: &Node, k: &str) -> Option<f32> {
+    let s = n.attr(k)?.trim();
+    let v = if let Some(p) = s.strip_suffix("pt") {
+        p.parse::<f32>().ok()?
+    } else if let Some(p) = s.strip_suffix("cm") {
+        p.parse::<f32>().ok()? * 28.3465
+    } else if let Some(p) = s.strip_suffix("in") {
+        p.parse::<f32>().ok()? * 72.
+    } else {
+        s.parse::<f32>().ok()? / 20.
+    };
+    v.is_finite().then_some(v.clamp(-3000., 3000.))
+}
+
+pub fn shadow(n: &Node, t: &Theme) -> Option<Color> {
+    let con = |theme: &str, dir: &str, tint_amount: &str, shadow: &str| {
+        n.attr(theme)
+            .and_then(|x| t.by_name(x))
+            .map(|c| vary(c, n.attr(tint_amount), n.attr(shadow)))
+            .or_else(|| n.attr(dir).and_then(hex))
+    };
+    let background = con("themeFill", "fill", "themeFillTint", "themeFillShade");
+    match n.attr("val") {
+        Some("solid") => con("themeColor", "color", "themeTint", "themeShade").or(Some(0)),
+        Some(p) if p.starts_with("pct") => {
+            let k = p[3..].parse::<f64>().unwrap_or(0.) / 100.;
+            Some(mix(background.unwrap_or(0xFFFFFF), n.attr("color").and_then(hex).unwrap_or(0), k))
+        }
+        _ => background,
+    }
+}
+
+fn vary(c: Color, tint_amount: Option<&str>, shadow: Option<&str>) -> Color {
+    let k = |s: &str| u8::from_str_radix(s, 16).ok().map(|v| v as f64 / 255.);
+    if let Some(k) = tint_amount.and_then(k) {
+        return mix(0xFFFFFF, c, k);
+    }
+    if let Some(k) = shadow.and_then(k) {
+        return mix(0, c, k);
+    }
+    c
+}
+
+pub fn color(n: &Node, t: &Theme) -> Option<Color> {
+    n.attr("themeColor")
+        .and_then(|x| t.by_name(x))
+        .map(|c| vary(c, n.attr("themeTint"), n.attr("themeShade")))
+        .or_else(|| n.attr("val").and_then(hex))
+}
+
+/// `Some(None)` is a border removed on purpose.
+pub fn side(n: Option<&Node>, t: &Theme) -> Option<Option<Side>> {
+    let n = n?;
+    let style = match n.attr("val")? {
+        "nil" | "none" => return Some(None),
+        "double" | "triple" | "thinThickSmallGap" | "thickThinSmallGap" => BorderStyle::Double,
+        "dotted" => BorderStyle::Points,
+        v if v.to_ascii_lowercase().contains("dash") => BorderStyle::Dashed,
+        _ => BorderStyle::Simple,
+    };
+    let c = n
+        .attr("themeColor")
+        .and_then(|x| t.by_name(x))
+        .map(|c| vary(c, n.attr("themeTint"), n.attr("themeShade")))
+        .or_else(|| n.attr("color").and_then(hex))
+        .unwrap_or(0);
+    Some(Some(Side {
+        thickness: (n.num::<f32>("sz").unwrap_or(4.) / 8.).clamp(0.25, 12.),
+        color: c,
+        style,
+        space: n.num::<f32>("space").unwrap_or(0.).clamp(0., 31.),
+    }))
+}
+
+pub fn align(v: &str) -> Align {
+    match v {
+        "center" => Align::Center,
+        "right" | "end" => Align::Right,
+        "both" | "distribute" | "thaiDistribute" => Align::Justified,
+        _ => Align::Left,
+    }
+}
+
+impl Styles {
+    pub fn read(n: Option<&Node>, theme: Theme) -> Styles {
+        let mut e = Styles {
+            theme,
+            nodes: HashMap::new(),
+            def_r: None,
+            def_p: None,
+            default_para: None,
+            default_table: None,
+            cache: HashMap::new(),
+        };
+        let Some(n) = n else { return e };
+        let d = n.child("docDefaults");
+        e.def_r = d.and_then(|d| d.path(&["rPrDefault", "rPr"])).cloned();
+        e.def_p = d.and_then(|d| d.path(&["pPrDefault", "pPr"])).cloned();
+        for s in n.all_items("style") {
+            let Some(id) = s.attr("styleId") else { continue };
+            if matches!(s.attr("default"), Some("1" | "true")) {
+                match s.attr("type") {
+                    Some("paragraph") => e.default_para = Some(id.into()),
+                    Some("table") => e.default_table = Some(id.into()),
+                    _ => {}
+                }
+            }
+            e.nodes.insert(id.into(), s.clone());
+        }
+        e
+    }
+
+    /// Style and its ancestors, from the most general to the most specific. Breaks cycles.
+    pub fn string(&self, id: &str) -> Vec<&Node> {
+        let mut v: Vec<&Node> = vec![];
+        let mut a = self.nodes.get(id);
+        while let Some(n) = a {
+            if v.len() > 64 || v.iter().any(|x| std::ptr::eq(*x, n)) {
+                break;
+            }
+            v.push(n);
+            a = n.child("basedOn").and_then(|b| b.attr("val")).and_then(|b| self.nodes.get(b));
+        }
+        v.reverse();
+        v
+    }
+
+    pub fn num_of(&self, id: &str) -> Option<i64> {
+        self.nodes.get(id)?.path(&["pPr", "numPr", "numId"])?.num("val")
+    }
+
+    pub fn base(&self) -> (PropP, PropC) {
+        let (mut p, mut c) = (PropP::default(), PropC::default());
+        if let Some(n) = &self.def_p {
+            self.apply_para(&mut p, n);
+        }
+        if let Some(n) = &self.def_r {
+            self.apply_char(&mut c, n);
+        }
+        (p, c)
+    }
+
+    /// Properties of the paragraph style. `table`: those imposed by the style of the table that contains it.
+    pub fn paragraph(&mut self, id: Option<&str>, table: &[&Node]) -> (PropP, PropC) {
+        let id = id.filter(|i| self.nodes.contains_key(*i)).or(self.default_para.as_deref()).unwrap_or("").to_string();
+        if table.is_empty() {
+            if let Some(x) = self.cache.get(&id) {
+                return x.clone();
+            }
+        }
+        let (mut p, mut c) = self.base();
+        for t in table {
+            if let Some(n) = t.child("pPr") {
+                self.apply_para(&mut p, n);
+            }
+            if let Some(n) = t.child("rPr") {
+                self.apply_char(&mut c, n);
+            }
+        }
+        let normal = self.default_para.clone().unwrap_or_default();
+        for n in self.string(&id) {
+            // The table style beats what the normal style only repeats from the defaults.
+            let is_normal = n.attr("styleId") == Some(&normal);
+            if let Some(x) = n.child("pPr") {
+                self.apply_para(&mut p, x);
+            }
+            if let Some(x) = n.child("rPr") {
+                if is_normal && !table.is_empty() {
+                    let (size, color) = (c.size, c.color);
+                    self.apply_char(&mut c, x);
+                    if table.iter().any(|t| t.path(&["rPr", "sz"]).is_some()) {
+                        c.size = size;
+                    }
+                    c.color = color.or(c.color);
+                } else {
+                    self.apply_char(&mut c, x);
+                }
+            }
+        }
+        p.style = id.clone();
+        if table.is_empty() {
+            self.cache.insert(id, (p.clone(), c.clone()));
+        }
+        (p, c)
+    }
+
+    pub fn character(&self, c: &mut PropC, id: &str) {
+        for n in self.string(id) {
+            if let Some(x) = n.child("rPr") {
+                self.apply_char(c, x);
+            }
+        }
+    }
+
+    pub fn apply_char(&self, c: &mut PropC, n: &Node) {
+        for x in &n.children {
+            let v = x.attr("val");
+            match &*x.name {
+                "rFonts" => {
+                    let from_theme = |k: &str| {
+                        x.attr(k).map(|t| if t.starts_with("major") { self.theme.major.clone() } else { self.theme.minor.clone() })
+                    };
+                    let f = from_theme("asciiTheme")
+                        .or_else(|| x.attr("ascii").map(Into::into))
+                        .or_else(|| from_theme("hAnsiTheme"))
+                        .or_else(|| x.attr("hAnsi").map(Into::into));
+                    if let Some(f) = f.filter(|f| !f.is_empty()) {
+                        c.font = f.into();
+                    }
+                }
+                "sz" => {
+                    if let Some(t) = x.num::<f32>("val").filter(|t| t.is_finite() && *t > 0.) {
+                        c.size = (t / 2.).clamp(1., 1638.);
+                    }
+                }
+                "b" => c.bold = x.active(),
+                "i" => c.italic = x.active(),
+                "strike" | "dstrike" => c.strike = x.active(),
+                "caps" => c.caps = x.active(),
+                "smallCaps" => c.small_caps = x.active(),
+                "vanish" => c.hidden = x.active(),
+                // After `noProof` in the same rPr comes `lang`, which does not cancel it.
+                "noProof" if x.active() => c.lang = crate::lang::NO_PROOFING,
+                "noProof" if c.lang == crate::lang::NO_PROOFING => c.lang = crate::lang::UNSPECIFIED,
+                "lang" if c.lang != crate::lang::NO_PROOFING => {
+                    if let Some(n) = v.map(crate::lang::number).filter(|n| *n != crate::lang::UNSPECIFIED) {
+                        c.lang = n;
+                    }
+                }
+                "u" => {
+                    c.underline = match v {
+                        None | Some("none") => None,
+                        Some("double") => Some(Underline::Double),
+                        Some(s) if s.starts_with("dotted") => Some(Underline::Points),
+                        Some(s) if s.to_ascii_lowercase().contains("dash") => Some(Underline::Dashed),
+                        _ => Some(Underline::Simple),
+                    }
+                }
+                "color" => c.color = color(x, &self.theme),
+                "highlight" => {
+                    c.background = Some(match v.unwrap_or("none") {
+                        "yellow" => 0xFFFF00,
+                        "green" => 0x00FF00,
+                        "cyan" => 0x00FFFF,
+                        "magenta" => 0xFF00FF,
+                        "blue" => 0x0000FF,
+                        "red" => 0xFF0000,
+                        "darkBlue" => 0x000080,
+                        "darkCyan" => 0x008080,
+                        "darkGreen" => 0x008000,
+                        "darkMagenta" => 0x800080,
+                        "darkRed" => 0x800000,
+                        "darkYellow" => 0x808000,
+                        "darkGray" => 0x808080,
+                        "lightGray" => 0xC0C0C0,
+                        "black" => 0,
+                        _ => {
+                            c.background = None;
+                            continue;
+                        }
+                    })
+                }
+                "shd" => c.background = shadow(x, &self.theme).or(c.background),
+                "vertAlign" => {
+                    c.position = match v {
+                        Some("superscript") => 1,
+                        Some("subscript") => -1,
+                        _ => 0,
+                    }
+                }
+                "position" => c.raise = x.num::<f32>("val").filter(|t| t.is_finite()).unwrap_or(0.).clamp(-200., 200.) / 2.,
+                "spacing" => c.char_spacing = twips(x, "val").unwrap_or(0.).clamp(-20., 100.),
+                _ => {}
+            }
+        }
+    }
+
+    pub fn apply_para(&self, p: &mut PropP, n: &Node) {
+        for x in &n.children {
+            let v = x.attr("val");
+            match &*x.name {
+                "jc" => p.align = align(v.unwrap_or("")),
+                "ind" => {
+                    if let Some(i) = twips(x, "left").or(twips(x, "start")) {
+                        p.left = i;
+                    }
+                    if let Some(i) = twips(x, "right").or(twips(x, "end")) {
+                        p.right = i;
+                    }
+                    if let Some(i) = twips(x, "hanging") {
+                        p.first_line = -i;
+                    } else if let Some(i) = twips(x, "firstLine") {
+                        p.first_line = i;
+                    }
+                }
+                "spacing" => {
+                    let on = |k: &str| matches!(x.attr(k), Some("1" | "true" | "on"));
+                    if on("beforeAutospacing") {
+                        p.before = 14.;
+                    } else if let Some(i) = twips(x, "before") {
+                        p.before = i.max(0.);
+                    }
+                    if on("afterAutospacing") {
+                        p.after = 14.;
+                    } else if let Some(i) = twips(x, "after") {
+                        p.after = i.max(0.);
+                    }
+                    if let Some(l) = x.num::<f32>("line").filter(|l| l.is_finite() && *l > 0.) {
+                        p.line_spacing = match x.attr("lineRule") {
+                            Some("exact") => LineRule::Exact((l / 20.).max(1.)),
+                            Some("atLeast") => LineRule::AtLeast(l / 20.),
+                            _ => LineRule::Multiple((l / 240.).clamp(0.06, 132.)),
+                        };
+                    }
+                }
+                "contextualSpacing" => p.contextual = x.active(),
+                "keepNext" => p.keep_next = x.active(),
+                "keepLines" => p.keep_lines = x.active(),
+                "pageBreakBefore" => p.page_break_before = x.active(),
+                "widowControl" => p.widow_control = x.active(),
+                "outlineLvl" => p.outline = x.num::<u8>("val").filter(|n| *n < 9),
+                "shd" => p.background = shadow(x, &self.theme),
+                "pBdr" => {
+                    for (i, k) in ["top", "right", "bottom", "left"].iter().enumerate() {
+                        if let Some(l) = side(x.child(k), &self.theme) {
+                            p.borders[i] = l;
+                        }
+                    }
+                }
+                "tabs" => {
+                    for t in x.all_items("tab") {
+                        let Some(pos) = twips(t, "pos") else { continue };
+                        p.tabs.retain(|y| (y.pos - pos).abs() > 0.5);
+                        let kind = t.attr("val").unwrap_or("left");
+                        if kind == "clear" || kind == "bar" {
+                            continue;
+                        }
+                        p.tabs.push(TabStop {
+                            pos,
+                            kind: align(kind),
+                            decimal: kind == "decimal",
+                            leader: match t.attr("leader") {
+                                Some("dot" | "middleDot") => Some('.'),
+                                Some("hyphen") => Some('-'),
+                                Some("underscore" | "heavy") => Some('_'),
+                                _ => None,
+                            },
+                        });
+                    }
+                    p.tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+                    p.tabs.truncate(200);
+                }
+                "numPr" => {
+                    let id = x.child("numId").and_then(|i| i.num::<i64>("val"));
+                    let l = x.child("ilvl").and_then(|i| i.num::<usize>("val"));
+                    let ant = p.num;
+                    p.num = match (id, l) {
+                        (Some(0), _) => None,
+                        (Some(i), l) => Some((i, l.unwrap_or(0).min(8))),
+                        (None, Some(l)) => ant.map(|a| (a.0, l.min(8))),
+                        _ => ant,
+                    };
+                }
+                _ => {}
+            }
+        }
+    }
+}

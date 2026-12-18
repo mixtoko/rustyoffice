@@ -1,0 +1,76 @@
+//! Tests for selectable objects and preset shapes.
+use super::*;
+use document::*;
+
+fn para(t: &str, id: u32) -> Paragraph {
+    let prop = Arc::new(PropC { font: "Carlito".into(), size: 12., ..Default::default() });
+    let mut p = Paragraph { end: prop.clone(), id, ..Default::default() };
+    p.chunks.push(Run { prop, content: RunContent::Text(t.into()) });
+    p
+}
+fn object(p: &mut Paragraph, anchor: Option<Anchor>, drawing: Drawing) {
+    let prop = p.end.clone();
+    p.chunks.push(Run { prop, content: RunContent::Object(Arc::new(Object { width: 40., height: 30., anchor, drawing })) });
+}
+
+#[test]
+fn objects_with_their_position() {
+    let mut a = para("antes ", 7);
+    object(&mut a, None, Drawing::Stub("x".into()));
+    let mut b = para("flotante", 9);
+    let an = Anchor { h: (RelativeTo::Page, Place::Offset(100.)), v: (RelativeTo::Text, Place::Offset(5.)), fitting: Wrap::Square, behind: false, distance: [0.; 4] };
+    let fig = Drawing::Figure { geometry: "rightArrow".into(), background: Some(0xFF0000), border: Some((1., 0)), inside: None };
+    object(&mut b, Some(an), fig);
+    let d = Document { sections: vec![Section { width: 300., height: 300., margin: [20.; 4], blocks: vec![Block::Paragraph(a), Block::Paragraph(b)], ..Default::default() }], default_tab: 36., ..Default::default() };
+    let p = layout(&d, &mut render::Fonts::default());
+    let o = &p[0].objects;
+    assert_eq!(o.len(), 2);
+    let inline = o.iter().find(|x| !x.floating).unwrap();
+    assert_eq!((inline.source.p, inline.source.begin, inline.bbox[2], inline.bbox[3]), (7, 6, 40., 30.));
+    let f = o.iter().find(|x| x.floating).unwrap();
+    assert_eq!((f.source.p, f.source.begin, f.bbox[0]), (9, 8, 100.));
+    // The arrow is a filled polygon with its outline.
+    assert!(p[0].commands.iter().any(|x| matches!(x, render::Command::Figure(f) if matches!(f.fill, Some(render::Paint::Solid(0xFF0000, _))))));
+}
+
+#[test]
+fn glimpse_matches_full() {
+    let b: Vec<Block> = (0..400).map(|i| Block::Paragraph(para(&format!("párrafo {i} con algo de texto para llenar la línea entera y un poco más"), i + 1))).collect();
+    let d = Document { sections: vec![Section { width: 300., height: 300., margin: [20.; 4], blocks: b, ..Default::default() }], default_tab: 36., ..Default::default() };
+    let mut f = render::Fonts::default();
+    let (p, h) = layout_editable(&d, &mut f);
+    assert!(p.len() > 20);
+    let (from, v) = preview(&d, &mut f, 12, 3, &h).unwrap();
+    assert_eq!((from, v.len()), (12, 3));
+    for (a, b) in v.iter().zip(&p[12..15]) {
+        assert_eq!(a.text(), b.text());
+    }
+    // Near the end there are fewer.
+    let (_, v) = preview(&d, &mut f, p.len() - 1, 3, &h).unwrap();
+    assert_eq!(v.len(), 1);
+}
+
+#[test]
+fn page_borders_watermark_and_column_line() {
+    use render::Command;
+    let mut f = Fonts::default();
+    let side = Side { thickness: 2., color: 0xFF0000, style: BorderStyle::Simple, space: 10. };
+    let r = Label { text: "BORRADOR".into(), font: "Carlito".into(), color: 0, opacity: 0.5, rotation: 45., watermark: true };
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Margin, Place::Aligned(0.5)), fitting: Wrap::Nothing, behind: true, distance: [0.; 4] };
+    let mut c = Paragraph::default();
+    c.chunks.push(Run { prop: Default::default(), content: RunContent::Object(Arc::new(Object { width: 200., height: 50., anchor: Some(anchor), drawing: Drawing::Label(Arc::new(r)) })) });
+    let text: Vec<Block> = (0..40).map(|i| Block::Paragraph(Paragraph { chunks: vec![Run { prop: Default::default(), content: RunContent::Text(format!("línea {i}")) }], ..Default::default() })).collect();
+    let s = Section { width: 300., height: 300., margin: [20.; 4], borders: [Some(side); 4], text_borders: true, columns: 2, column_line: true, headers: [Some(Arc::new(vec![Block::Paragraph(c)])), None, None], blocks: text, ..Default::default() };
+    let d = Document { sections: vec![s], default_tab: 36., ..Default::default() };
+    let p = &layout(&d, &mut f)[0];
+    let red = p.commands.iter().filter(|o| matches!(o, Command::Line { color: 0xFF0000, .. })).count();
+    assert_eq!(red, 4);
+    // Measured from the text: 10 pt outside the margins plus half the line.
+    assert!(p.commands.iter().any(|o| matches!(o, Command::Line { x0, color: 0xFF0000, .. } if (*x0 - 9.).abs() < 0.01)));
+    // The watermark goes turned, lightened and before the text.
+    let mark = p.commands.iter().position(|o| matches!(o, Command::Text { rotation, color, .. } if *rotation == 45. && *color == 0x808080)).expect("marca de agua");
+    let first_text = p.commands.iter().position(|o| matches!(o, Command::Text { rotation, .. } if *rotation == 0.)).unwrap();
+    assert!(mark < first_text);
+    // One line in the middle of the two columns.
+    assert!(p.commands.iter().any(|o| matches!(o, Command::Line { x0, x1, color: 0, .. } if (*x0 - 150.).abs() < 0.01 && x0 == x1)));
+}

@@ -1,0 +1,532 @@
+//! Drawing of the editing view: thumbnails, slide, selection marks, notes and bar.
+use super::*;
+use render::Dash;
+
+const INK: u32 = 0x1A6FD4;
+const NOTES_SIZE: f32 = 14.;
+
+impl SlidesView {
+    /// Splits the space: thumbnails on the left, the slide and the notes below it.
+    fn measure(&mut self, area: Rect) {
+        let [x, y, w, h] = area;
+        let pw = (w * 0.16).clamp(110., 210.).min(w * 0.45);
+        let nh = if self.in_master() {
+            super::master::MASTER_BAR_HEIGHT
+        } else if self.without_notes {
+            0.
+        } else {
+            (h * 0.2).clamp(54., 170.).min(h * 0.4)
+        };
+        let (sw, sh) = self.sizes();
+        let canvas = [x + pw, y, (w - pw).max(1.), (h - nh).max(1.)];
+        let k = ((canvas[2] - 40.) / sw).min((canvas[3] - 36.) / sh).max(0.01);
+        let mw = (pw - 40.).max(20.);
+        let mh = mw * sh / sw.max(1.);
+        self.position = TextPos {
+            panel: [x, y, pw, h],
+            canvas,
+            notes: [x + pw, y + h - nh, (w - pw).max(1.), nh],
+            ox: (canvas[0] + (canvas[2] - sw * k) / 2.).round(),
+            oy: (canvas[1] + (canvas[3] - sh * k) / 2.).round(),
+            k,
+            mini: (mw, mh),
+            step: mh + 16.,
+        };
+        self.place(k);
+        let total = 10. + self.num() as f32 * self.position.step;
+        self.scroll_off = self.scroll_off.min((total - h + 10.).max(0.)).max(0.);
+    }
+    pub fn paint(&mut self, l: &mut Canvas, painter: &mut Painter, f: &mut Fonts, area: Rect, e: f32, t: &Theme) {
+        self.ensure(f);
+        if self.extra.mode == Mode::Sorter {
+            return self.paint_mode(l, painter, f, area, e, t);
+        }
+        self.measure(area);
+        if self.in_master() {
+            self.paint_master_panel(l, painter, f, e, t);
+        } else {
+            self.paint_panel(l, painter, f, e, t);
+        }
+        // Zoomed in, the slide stays inside its area.
+        let lz = self.position.canvas;
+        l.push_clip(lz[0] * e, lz[1] * e, lz[2] * e, lz[3] * e);
+        self.paint_slide(l, painter, e);
+        let mut o = vec![];
+        self.layer(&mut o, t);
+        self.badges(&mut o, f, t);
+        self.drawing_layer(&mut o, t);
+        painter.paint(l, &o, e, 0., 0.);
+        l.pop_clip();
+    }
+    fn paint_panel(&mut self, l: &mut Canvas, painter: &mut Painter, f: &mut Fonts, e: f32, t: &Theme) {
+        let s = self.position;
+        let [x, y, w, h] = s.panel;
+        l.rect(x * e, y * e, w * e, h * e, t.bar);
+        l.rect((x + w) * e - 1., y * e, 1., h * e, t.line);
+        l.push_clip(x * e, y * e, w * e, h * e);
+        let (mw, mh) = s.mini;
+        let (wp, hp) = ((mw * e).round() as usize, (mh * e).round() as usize);
+        if self.thumbs_width != (wp, hp) {
+            self.thumbnails.clear();
+            self.thumbs_width = (wp, hp);
+        }
+        let n = self.num();
+        let face = f.find("Carlito", false, false);
+        let mut o = vec![];
+        let first = ((self.scroll_off - 10.) / s.step).floor().max(0.) as usize;
+        for i in first..n {
+            let ty = y + 10. + i as f32 * s.step - self.scroll_off;
+            if ty > y + h {
+                break;
+            }
+            let tx = x + 28.;
+            let show = self.show(i);
+            if !self.thumbnails.contains_key(&show) {
+                if let Some(p) = self.page(i, f) {
+                    self.thumbnails.insert(show, Map::from_page(&p, wp, hp, 0xFFFFFF, painter));
+                }
+            }
+            if i == self.current {
+                l.rect((tx - 3.) * e, (ty - 3.) * e, (mw + 6.) * e, (mh + 6.) * e, t.accent);
+            } else {
+                l.rect((tx - 1.) * e, (ty - 1.) * e, (mw + 2.) * e, (mh + 2.) * e, t.line);
+            }
+            if let Some(m) = self.thumbnails.get(&show) {
+                l.dump((tx * e).round() as i32, (ty * e).round() as i32, m.w, m.h, &m.px);
+            }
+            let hidden = self.hidden(i);
+            if hidden {
+                l.overlay(tx * e, ty * e, mw * e, mh * e, t.bar, 0.55);
+                o.push(Command::Line { x0: tx, y0: ty + mh, x1: tx + mw, y1: ty, thickness: 1., color: t.muted, dash: Dash::Solid });
+            }
+            let num = f.shape_text(&face, &(i + 1).to_string());
+            let color = if i == self.current { t.accent } else if hidden { t.muted } else { t.text };
+            o.push(Command::Text { x: x + 22. - num.width * 13., y: ty + 12., size: 13., color, shape: num, rotation: 0. });
+        }
+        if let Gesture::Mini { a, moved: true, .. } = self.gesture {
+            let ty = y + 10. + a as f32 * s.step - self.scroll_off - 8.;
+            o.push(Command::Rect { x: x + 8., y: ty - 1.5, w: w - 16., h: 3., color: t.accent });
+        }
+        painter.paint(l, &o, e, 0., 0.);
+        l.pop_clip();
+        // Thumbnails of versions that no longer exist.
+        if self.thumbnails.len() > 2 * n + 64 {
+            let alive: std::collections::HashSet<u64> = (0..n).map(|i| self.show(i)).collect();
+            self.thumbnails.retain(|v, _| alive.contains(v));
+        }
+    }
+    fn paint_slide(&mut self, l: &mut Canvas, painter: &mut Painter, e: f32) {
+        let s = self.position;
+        let (sw, sh) = self.sizes();
+        let ke = s.k * e;
+        let (x0, y0, w, h) = (s.ox * e, s.oy * e, sw * ke, sh * ke);
+        l.overlay(x0 + 2. * e, y0 + 3. * e, w, h, 0, 0.2);
+        l.push_clip(x0, y0, w, h);
+        l.rect(x0, y0, w, h, 0xFFFFFF);
+        let page_idx = match &self.sheet {
+            Some(hj) => Some(hj.page.clone()),
+            None => {
+                let i = self.current;
+                let show = self.show(i);
+                (show >= 1).then(|| self.read_cells.get(show as usize - 1).cloned()).flatten()
+            }
+        };
+        let Some(page_idx) = page_idx else {
+            l.pop_clip();
+            return;
+        };
+        let d = match self.gesture {
+            Gesture::Move { d, .. } if d != (0., 0.) => d,
+            _ => (0., 0.),
+        };
+        let mut moved: Vec<(usize, usize)> = if d != (0., 0.) { self.shapes().iter().filter(|f| self.sel.contains(&f.id)).map(|f| f.commands).collect() } else { vec![] };
+        moved.sort();
+        let cmds = &page_idx.commands;
+        let mut a = 0;
+        // What is being moved, in its place in the stack and offset.
+        for (i0, i1) in moved {
+            let (i0, i1) = (i0.clamp(a, cmds.len()), i1.clamp(a, cmds.len()));
+            painter.paint(l, &cmds[a..i0], ke, x0, y0);
+            painter.paint(l, &cmds[i0..i1], ke, x0 + d.0 * ke, y0 + d.1 * ke);
+            a = i1;
+        }
+        painter.paint(l, &cmds[a..], ke, x0, y0);
+        // Sample text of empty placeholders, except where text is being typed.
+        let type_text = self.text.as_ref().map(|t| t.shape);
+        for fv in self.shapes() {
+            if !fv.track.is_empty() && Some(fv.id) != type_text {
+                let dd = if self.sel.contains(&fv.id) { d } else { (0., 0.) };
+                painter.paint(l, &fv.track, ke, x0 + dd.0 * ke, y0 + dd.1 * ke);
+            }
+        }
+        if d == (0., 0.) {
+            let o = self.underline(&page_idx, ke / e);
+            painter.paint(l, &o, ke, x0, y0);
+        }
+        l.pop_clip();
+    }
+    /// From the slide to the screen, with the shape's rotation.
+    pub(in crate::ui) fn to_screen(&self, fv: Option<&ShapeView>, p: (f32, f32)) -> (f32, f32) {
+        let p = match fv.filter(|f| f.rotation != 0.) {
+            Some(f) => rotate(p, f, f.rotation),
+            None => p,
+        };
+        (self.position.ox + p.0 * self.position.k, self.position.oy + p.1 * self.position.k)
+    }
+    /// Marks on the slide: the selection, its handles, the cursor and the text selection.
+    fn layer(&self, o: &mut Vec<Command>, t: &Theme) {
+        let s = self.position;
+        let d = match self.gesture {
+            Gesture::Move { d, .. } => d,
+            _ => (0., 0.),
+        };
+        let line = |o: &mut Vec<Command>, a: (f32, f32), b: (f32, f32), color: u32, p: Dash| o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.2, color, dash: p });
+        for fv in self.shapes() {
+            let type_text = self.text.as_ref().is_some_and(|x| x.shape == fv.id);
+            if !self.sel.contains(&fv.id) && !type_text {
+                continue;
+            }
+            if fv.line && !type_text {
+                // A line is taken by its ends.
+                for (px, py) in self.screen_endpoints(fv) {
+                    let (px, py) = (px + d.0 * s.k, py + d.1 * s.k);
+                    o.push(Command::Rect { x: px - 4., y: py - 4., w: 8., h: 8., color: t.accent });
+                    o.push(Command::Rect { x: px - 3., y: py - 3., w: 6., h: 6., color: 0xFFFFFF });
+                }
+                continue;
+            }
+            let [x, y, w, h] = fv.bbox;
+            let c: Vec<(f32, f32)> = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].iter().map(|p| self.to_screen(Some(fv), (p.0 + d.0, p.1 + d.1))).collect();
+            let master = if type_text { Dash::Dashed } else { Dash::Solid };
+            for k in 0..4 {
+                line(o, c[k], c[(k + 1) % 4], t.accent, master);
+            }
+            if !type_text && self.gesture == Gesture::Nothing || matches!(self.gesture, Gesture::Move { .. }) && !type_text {
+                for (px, py) in self.handles(fv) {
+                    let (px, py) = (px + d.0 * s.k, py + d.1 * s.k);
+                    o.push(Command::Rect { x: px - 4., y: py - 4., w: 8., h: 8., color: t.accent });
+                    o.push(Command::Rect { x: px - 3., y: py - 3., w: 6., h: 6., color: 0xFFFFFF });
+                }
+                if let Some((gx, gy)) = self.rotation_handle(fv).filter(|_| self.sel.len() == 1) {
+                    let (gx, gy) = (gx + d.0 * s.k, gy + d.1 * s.k);
+                    let (ax, ay) = self.handles(fv)[1];
+                    line(o, (ax + d.0 * s.k, ay + d.1 * s.k), (gx, gy), t.accent, Dash::Solid);
+                    o.push(Command::Polygon { points: circle(gx, gy, 5.), color: t.accent });
+                    o.push(Command::Polygon { points: circle(gx, gy, 3.5), color: 0xFFFFFF });
+                }
+            }
+            if type_text {
+                self.text_marks(o, fv);
+            }
+        }
+        match self.gesture {
+            Gesture::Size { bbox, id, .. } => {
+                let fv = self.shape(id);
+                let [x, y, w, h] = bbox;
+                let c: Vec<(f32, f32)> = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].iter().map(|p| self.to_screen(fv, *p)).collect();
+                for k in 0..4 {
+                    line(o, c[k], c[(k + 1) % 4], t.accent, Dash::Dashed);
+                }
+            }
+            Gesture::Rotate { id, g, .. } => {
+                if let Some(fv) = self.shape(id) {
+                    let [x, y, w, h] = fv.bbox;
+                    let c: Vec<(f32, f32)> = [(x, y), (x + w, y), (x + w, y + h), (x, y + h)].iter().map(|p| rotate(*p, fv, g)).map(|p| (s.ox + p.0 * s.k, s.oy + p.1 * s.k)).collect();
+                    for k in 0..4 {
+                        line(o, c[k], c[(k + 1) % 4], t.accent, Dash::Dashed);
+                    }
+                }
+            }
+            Gesture::Frame { from, until } => {
+                let (a, b) = (self.to_screen(None, from), self.to_screen(None, until));
+                let (x, y, w, h) = (a.0.min(b.0), a.1.min(b.1), (a.0 - b.0).abs(), (a.1 - b.1).abs());
+                o.push(Command::Overlay { x, y, w, h, color: t.accent, alpha: 0.12 });
+                o.extend(render::frame(x, y, w, h, 1., t.accent));
+            }
+            _ => {}
+        }
+    }
+    fn text_marks(&self, o: &mut Vec<Command>, fv: &ShapeView) {
+        let (Some(t), Some(tv)) = (&self.text, self.current_text_view()) else { return };
+        let k = self.position.k;
+        let (a, b) = t.range();
+        if a != b && fv.rotation == 0. {
+            for h in &tv.checkpoints {
+                if h.para < a.p || h.para > b.p {
+                    continue;
+                }
+                let lo = if h.para == a.p { a.i.max(h.begin) } else { h.begin };
+                let hi = if h.para == b.p { b.i.min(h.end) } else { h.end };
+                let rest = if h.para < b.p && hi == h.end { h.size * 0.3 } else { 0. };
+                if lo > hi || lo == hi && rest == 0. {
+                    continue;
+                }
+                let x0 = h.x + if lo <= h.begin { 0. } else { h.x_of(lo) };
+                let x1 = h.x + h.x_of(hi) + rest;
+                let p = self.to_screen(None, (x0, h.y));
+                o.push(Command::Overlay { x: p.0, y: p.1, w: (x1 - x0) * k, h: h.h * k, color: INK, alpha: 0.3 });
+            }
+        }
+        if let Some((x, y, h)) = cursor_pos(tv, t.cur) {
+            let (a, b) = (self.to_screen(Some(fv), (x, y)), self.to_screen(Some(fv), (x, y + h)));
+            o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.6, color: INK, dash: Dash::Solid });
+        }
+    }
+    /// Handle to turn a shape, above its top side. Tables do not turn.
+    pub(in crate::ui) fn rotation_handle(&self, fv: &ShapeView) -> Option<(f32, f32)> {
+        if !fv.cells.is_empty() || fv.line || self.text.is_some() {
+            return None;
+        }
+        let [x, y, w, _] = fv.bbox;
+        Some(self.to_screen(Some(fv), (x + w / 2., y - 22. / self.position.k.max(0.01))))
+    }
+    /// Order of the effects of each animated shape, as Impress shows them while editing.
+    fn badges(&mut self, o: &mut Vec<Command>, f: &mut Fonts, t: &Theme) {
+        if self.editor.is_none() {
+            return;
+        }
+        let effects = self.visible_effects().to_vec();
+        if effects.is_empty() {
+            return;
+        }
+        let face = f.find("Carlito", false, false);
+        let mut placed: Vec<(u32, f32)> = vec![];
+        for (id, click, output) in effects {
+            let Some(fv) = self.shape(id) else { continue };
+            let (x, y) = self.to_screen(None, (fv.bbox[0], fv.bbox[1]));
+            let dx = placed.iter().filter(|p| p.0 == id).map(|p| p.1).sum::<f32>();
+            let shape = f.shape_text(&face, &(click + 1).to_string());
+            let w = shape.width * 11. + 8.;
+            let (bx, by) = (x - w - 3. - dx, y);
+            o.push(Command::Rect { x: bx, y: by, w, h: 15., color: if output { 0xC0504D } else { t.accent } });
+            o.push(Command::Text { x: bx + 4., y: by + 11.5, size: 11., color: 0xFFFFFF, shape, rotation: 0. });
+            placed.push((id, w + 2.));
+        }
+    }
+    /// Handles of a shape, on screen: corners and sides in clockwise order.
+    pub(in crate::ui) fn handles(&self, fv: &ShapeView) -> [(f32, f32); 8] {
+        let [x, y, w, h] = fv.bbox;
+        let p = [(x, y), (x + w / 2., y), (x + w, y), (x + w, y + h / 2.), (x + w, y + h), (x + w / 2., y + h), (x, y + h), (x, y + h / 2.)];
+        p.map(|q| self.to_screen(Some(fv), q))
+    }
+}
+
+/// A small circle as a polygon.
+fn circle(x: f32, y: f32, r: f32) -> Vec<(f32, f32)> {
+    (0..16).map(|k| (k as f32 * std::f32::consts::TAU / 16.).sin_cos()).map(|(s, c)| (x + r * c, y + r * s)).collect()
+}
+/// Rotates a point around the centre of the shape.
+pub(in crate::ui) fn rotate(p: (f32, f32), f: &ShapeView, degrees: f32) -> (f32, f32) {
+    let [x, y, w, h] = f.bbox;
+    let (cx, cy) = (x + w / 2., y + h / 2.);
+    let (s, c) = degrees.to_radians().sin_cos();
+    let (dx, dy) = (p.0 - cx, p.1 - cy);
+    (cx + dx * c - dy * s, cy + dx * s + dy * c)
+}
+/// Where the cursor goes: x, top and height, in slide points.
+pub(in crate::ui) fn cursor_pos(tv: &presentation::TextView, pos: BodyPos) -> Option<(f32, f32, f32)> {
+    let hs = || tv.checkpoints.iter().filter(|h| h.para == pos.p);
+    let h = hs().find(|h| h.begin <= pos.i && pos.i < h.end).or_else(|| hs().filter(|h| h.end <= pos.i).last()).or_else(|| hs().next())?;
+    let x = h.x + if pos.i <= h.begin { 0. } else { h.x_of(pos.i) };
+    Some((x, h.y, h.h))
+}
+/// Layout of the notes when not typing in them, the same as the field's.
+fn notes_box(s: &str, n: Rect, face: &Arc<render::Face>) -> Rect {
+    let step = face.height() * NOTES_SIZE;
+    let single = !s.contains('\n');
+    [n[0] + 12., n[1] + 8., n[2] - 24., if single { step } else { (n[3] - 14.).max(step) }]
+}
+pub(in crate::ui) fn notes_byte_at(s: &str, n: Rect, x: f32, y: f32, f: &mut Fonts) -> usize {
+    let face = f.find("Carlito", false, false);
+    let c = notes_box(s, n, &face);
+    let step = face.height() * NOTES_SIZE;
+    let y0 = if s.contains('\n') { c[1] + 1. } else { c[1] };
+    let l = ((y - y0) / step).floor().max(0.) as usize;
+    let mut begin = 0;
+    let lines: Vec<&str> = s.split('\n').collect();
+    for (k, t) in lines.iter().enumerate() {
+        if k == l.min(lines.len() - 1) {
+            return begin + f.shape_text(&face, t).byte_at((x - c[0]) / NOTES_SIZE).min(t.len());
+        }
+        begin += t.len() + 1;
+    }
+    s.len()
+}
+
+impl App {
+    /// Speaker notes below the slide.
+    pub(in crate::ui) fn paint_over_slides(&mut self, o: &mut Vec<Command>, t: &Theme) {
+        let Some(v) = self.slides() else { return };
+        if v.in_master() {
+            return self.master_bar(o, t);
+        }
+        let n = v.position.notes;
+        if n[3] < 10. {
+            return;
+        }
+        let i = v.current;
+        let field = v.notes_field.clone();
+        let text = match &field {
+            Some(c) => c.text.clone(),
+            None => v.notes_of(i),
+        };
+        o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: n[3], color: t.field });
+        o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: 1., color: t.line });
+        let face = self.fonts.find("Carlito", false, false);
+        let c = notes_box(&text, n, &face);
+        match field {
+            Some(k) => {
+                o.extend(render::frame(n[0] + 2., n[1] + 2., n[2] - 4., n[3] - 4., 1.5, t.accent));
+                let e = self.paint_field(o, &k, c, &face, NOTES_SIZE, t.text, t);
+                self.underline_field(o, &k.text, &e, Some(k.cur), Some(i));
+                self.drawn_fields.push((FieldId::Notes, e));
+                self.areas.push((n, Action::TextField(FieldId::Notes)));
+            }
+            None => {
+                if text.is_empty() {
+                    self.label(o, "Haga clic para añadir notas", c[0], c[1] + c[3].min(face.height() * NOTES_SIZE) / 2., NOTES_SIZE, t.muted, false);
+                } else {
+                    let step = face.height() * NOTES_SIZE;
+                    let y0 = if text.contains('\n') { c[1] + 1. } else { c[1] };
+                    o.push(Command::Clip { x: n[0], y: n[1] + 1., w: n[2], h: n[3] - 1. });
+                    for (l, s) in text.split('\n').enumerate() {
+                        let base = y0 + l as f32 * step + (face.ascent + face.line_gap) * NOTES_SIZE;
+                        if base > n[1] + n[3] + step {
+                            break;
+                        }
+                        let shape = self.fonts.shape_text(&face, s);
+                        o.push(Command::Text { x: c[0], y: base, size: NOTES_SIZE, color: t.text, shape, rotation: 0. });
+                    }
+                    let e = bar::DrawnField { bbox: [c[0], n[1] + 1., n[2], n[3] - 1.], dx: 0., y0, step, size: NOTES_SIZE, face: face.clone() };
+                    self.underline_field(o, &text, &e, None, Some(i));
+                    o.push(Command::EndClip);
+                }
+                self.areas.push((n, Action::Impress(Op::Notes)));
+            }
+        }
+    }
+    /// Format bar of presentations.
+    pub(in crate::ui) fn slides_bar(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
+        use bar::Icon;
+        let y = TAB_HEIGHT + BAR_HEIGHT;
+        let height = bar::FORMAT_BAR_HEIGHT;
+        o.push(Command::Rect { x: 0., y, w: aw, h: height, color: t.bar });
+        o.push(Command::Rect { x: 0., y: y + height - 1. / self.e, w: aw, h: 1. / self.e, color: t.line });
+        let Some(v) = self.slides() else { return };
+        let e = v.appearance();
+        let m = y + height / 2.;
+        enum B {
+            I(Icon, bool, Action),
+            T(&'static str, bool, Action),
+            L(String, f32, Action),
+            Separator,
+        }
+        use B::*;
+        let p = Action::Impress;
+        let size = if e.size > 0. { format!("{}", (e.size * 10.).round() / 10.).replace('.', ",") } else { String::new() };
+        let v = vec![
+            I(Icon::Undo, false, Action::Undo),
+            I(Icon::Redo, false, Action::Redo),
+            Separator,
+            L("Nueva".into(), 66., p(Op::NewSlideMenu)),
+            L("Insertar".into(), 78., p(Op::InsertMenu)),
+            Separator,
+            L(e.font.clone(), 112., Action::FontsMenu),
+            T("−", false, Action::Size(-1)),
+            L(size, 44., Action::MenuSize),
+            T("+", false, Action::Size(1)),
+            Separator,
+            T("N", e.bold, Action::Bold),
+            T("K", e.italic, Action::Italic),
+            T("S", e.underline, Action::Underline),
+            I(Icon::Char(e.color), false, Action::MenuColor(false)),
+            I(Icon::Fill(None), false, Action::MenuColor(true)),
+            L("Contorno".into(), 86., p(Op::OutlineMenu)),
+            Separator,
+            I(Icon::Left, e.align == 0, Action::HAlign(0)),
+            I(Icon::Center, e.align == 1, Action::HAlign(1)),
+            I(Icon::Right, e.align == 2, Action::HAlign(2)),
+            I(Icon::Justify, e.align == 3, Action::HAlign(3)),
+            Separator,
+            I(Icon::Bullets, e.list == 1, Action::ListText(false)),
+            I(Icon::Numbers, e.list == 2, Action::ListText(true)),
+            I(Icon::Indent(false), false, Action::Indent(-1)),
+            I(Icon::Indent(true), false, Action::Indent(1)),
+            Separator,
+            L("Organizar".into(), 90., p(Op::ArrangeMenu)),
+            L("Diseño".into(), 72., p(Op::LayoutMenu)),
+            L("Animación".into(), 94., p(Op::AnimationMenu)),
+            L("Transición".into(), 94., p(Op::TransitionMenu)),
+            L(trf!("Ver {}%", (v.zoom() * 100.).round()), 86., p(Op::ViewMenu)),
+        ];
+        // The menus at the end that do not fit go into a "»" menu.
+        let end = v.len() - super::master::TAIL_MENUS.len();
+        let widths: Vec<f32> = v[end..].iter().map(|b| if let L(_, w, _) = b { *w + 2. } else { 0. }).collect();
+        let mut x = 6.;
+        for (k, b) in v.into_iter().enumerate() {
+            if k >= end {
+                let remaining: f32 = widths[k - end..].iter().sum();
+                if x + remaining > aw - 6. && x + widths[k - end] + 34. > aw - 6. {
+                    let a = p(Op::Master(super::OpP::Extra((widths.len() - (k - end)) as u8)));
+                    let c = self.checkbox(o, x, 30., false, a, t);
+                    self.label(o, "»", c[0] + 15., m, 16., t.text, true);
+                    break;
+                }
+            }
+            if x > aw - 30. {
+                break;
+            }
+            let (c, a) = match b {
+                Separator => {
+                    o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: height - 16., color: t.line });
+                    x += 7.;
+                    continue;
+                }
+                I(i, active, a) => {
+                    let c = self.checkbox(o, x, 28., active, a, t);
+                    let gray = a == Action::Undo && !e.can.0 || a == Action::Redo && !e.can.1;
+                    self.icon(o, i, c[0] + 14., m, if gray { t.line } else { t.text }, t);
+                    x += 29.;
+                    (c, a)
+                }
+                T(s, active, a) => {
+                    let s = super::super::bar::format_letter(s, a);
+                    let w = (self.width(s, SIZE, false) + 14.).max(26.);
+                    let c = self.checkbox(o, x, w, active, a, t);
+                    if matches!(a, Action::Bold | Action::Italic) {
+                        let face = self.fonts.find("Carlito", a == Action::Bold, a == Action::Italic);
+                        let shape = self.fonts.shape_text(&face, s);
+                        o.push(Command::Text { x: c[0] + (w - shape.width * 15.) / 2., y: m + 5., size: 15., color: t.text, shape, rotation: 0. });
+                    } else {
+                        self.label(o, s, c[0] + w / 2., m, 15., t.text, true);
+                        if a == Action::Underline {
+                            o.push(Command::Line { x0: c[0] + w / 2. - 5., y0: m + 8., x1: c[0] + w / 2. + 5., y1: m + 8., thickness: 1.3, color: t.text, dash: Dash::Solid });
+                        }
+                    }
+                    x += w + 1.;
+                    (c, a)
+                }
+                L(s, w, a) => {
+                    let c = self.checkbox(o, x, w, false, a, t);
+                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1. / self.e, t.line));
+                    if super::super::bar::is_document_cmd(Some(a)) {
+                        self.raw_clipped(o, &s, x + 6., m, w - 20., SIZE, t.text);
+                    } else {
+                        self.clipped(o, &s, x + 6., m, w - 20., SIZE, t.text);
+                    }
+                    let fx = x + w - 9.;
+                    for (a0, b0) in [((fx - 3., m - 1.5), (fx, m + 1.5)), ((fx, m + 1.5), (fx + 3., m - 1.5))] {
+                        o.push(Command::Line { x0: a0.0, y0: a0.1, x1: b0.0, y1: b0.1, thickness: 1.3, color: t.muted, dash: Dash::Solid });
+                    }
+                    x += w + 2.;
+                    (c, a)
+                }
+            };
+            if let Action::Impress(op) = a {
+                if inside(c, self.mouse.0, self.mouse.1) {
+                    self.help = Some((op_help(op), c[0], c[1] + c[3]));
+                }
+            }
+        }
+    }
+}

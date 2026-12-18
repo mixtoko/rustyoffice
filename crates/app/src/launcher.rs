@@ -1,0 +1,699 @@
+//! RustyOffice window without files: new document, open, and recent files.
+//! Whatever is chosen opens in its component and the launcher closes.
+use crate::support;
+use crate::component::{Component, EDITORS};
+use crate::ui::{Cursor, EventSender, Event, Mods, WindowCommand, Key};
+use crate::recent::{self, Recent};
+use crate::dispatch;
+use crate::{inside, Rect, Theme};
+use render::{Fonts, Canvas, Command, Painter};
+use std::path::PathBuf;
+
+const PANEL: f32 = 248.;
+const ROW_H: f32 = 52.;
+const LIST_TOP: f32 = 58.;
+const SIZE: f32 = 14.;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum Button {
+    New(Component),
+    Templates,
+    Open,
+    Row(usize),
+    Remove(usize),
+    /// The donate link at the bottom of the panel.
+    Donate,
+    Warning(support::Piece),
+}
+
+pub struct Launcher {
+    fonts: Fonts,
+    painter: Painter,
+    dark: bool,
+    list: Vec<Recent>,
+    /// Whether each one is still in place; empty while it is being checked.
+    exists: Vec<bool>,
+    areas: Vec<(Rect, Button)>,
+    mouse: (f32, f32),
+    selected: Option<usize>,
+    /// Scroll offset of the list, in pixels.
+    down: f32,
+    /// Visible height of the list in the last draw.
+    list_height: f32,
+    note: Option<String>,
+    dropping: bool,
+    /// What is handed over as soon as the activation token arrives.
+    pending: Vec<(Component, Vec<PathBuf>)>,
+    /// Donate link; `None` hides it.
+    donate: Option<&'static str>,
+    /// The donate banner of this session, at the bottom.
+    warning: bool,
+}
+
+impl Launcher {
+    pub fn new(sender: EventSender, dark: bool) -> Launcher {
+        Launcher::with_list(sender, dark, recent::read())
+    }
+    fn with_list(sender: EventSender, dark: bool, list: Vec<Recent>) -> Launcher {
+        // Checking whether they exist can take a while (network drives): in another thread.
+        let paths: Vec<PathBuf> = list.iter().map(|r| r.path.clone()).collect();
+        let em = sender;
+        std::thread::spawn(move || em(Event::Exist(paths.iter().map(|r| r.is_file()).collect())));
+        Launcher {
+            fonts: Fonts::default(),
+            painter: Painter::default(),
+            dark,
+            list,
+            exists: vec![],
+            areas: vec![],
+            mouse: (-1., -1.),
+            selected: None,
+            down: 0.,
+            list_height: 0.,
+            note: None,
+            dropping: false,
+            pending: vec![],
+            donate: support::link(support::DONATE_URL),
+            warning: support::banner_at_start(),
+        }
+    }
+    fn theme(&self) -> &'static Theme {
+        crate::ui::theme_for(self.dark)
+    }
+    fn exists(&self, i: usize) -> bool {
+        self.exists.get(i).copied().unwrap_or(true)
+    }
+
+    // ---------- Actions ----------
+
+    /// Opens the files in their components.
+    fn distribute(&mut self, v: Vec<PathBuf>) -> Option<WindowCommand> {
+        self.deliver(dispatch::group(v, Component::Writer))
+    }
+    /// First a token is requested, so that the window receiving this comes to the front.
+    fn deliver(&mut self, g: Vec<(Component, Vec<PathBuf>)>) -> Option<WindowCommand> {
+        if g.is_empty() {
+            return None;
+        }
+        self.pending = g;
+        Some(WindowCommand::ActivationToken)
+    }
+    fn make(&mut self, b: Button) -> Option<WindowCommand> {
+        self.note = None;
+        match b {
+            Button::New(c) if !c.token().creates => {
+                self.note = Some(trf!("{} todavía no sabe crear documentos nuevos", c.name()));
+                None
+            }
+            Button::New(c) => self.deliver(vec![(c, vec![dispatch::NEW_DOC.into()])]),
+            Button::Open => Some(WindowCommand::Dialog),
+            // The gallery has a tab per component: it opens in a RustyWriter window.
+            Button::Templates => self.deliver(vec![(Component::Writer, vec![dispatch::TEMPLATES.into()])]),
+            Button::Donate => self.donate.map(|u| WindowCommand::OpenExternal(u.into())),
+            Button::Warning(p) => {
+                self.warning = false;
+                match p {
+                    support::Piece::Donate => return self.donate.map(|u| WindowCommand::OpenExternal(u.into())),
+                    support::Piece::DontShow => support::dont_show_again(),
+                    support::Piece::Close => {}
+                }
+                None
+            }
+            Button::Row(i) => {
+                self.selected = Some(i);
+                let r = self.list.get(i)?.path.clone();
+                if !r.is_file() {
+                    if let Some(e) = self.exists.get_mut(i) {
+                        *e = false;
+                    }
+                    self.note = Some(crate::lang::tr("Ese archivo ya no está en su sitio: quítalo de la lista con ×").into());
+                    return None;
+                }
+                self.distribute(vec![r])
+            }
+            Button::Remove(i) => {
+                if i < self.list.len() {
+                    let r = self.list.remove(i);
+                    if i < self.exists.len() {
+                        self.exists.remove(i);
+                    }
+                    self.selected = self.selected.filter(|_| !self.list.is_empty()).map(|e| e.min(self.list.len() - 1));
+                    std::thread::spawn(move || recent::remove(&r.path));
+                }
+                None
+            }
+        }
+    }
+    fn area(&self, x: f32, y: f32) -> Option<Button> {
+        self.areas.iter().rev().find(|z| inside(z.0, x, y)).map(|z| z.1)
+    }
+    /// Scrolls the selected one into view.
+    fn into_view(&mut self) {
+        if let Some(i) = self.selected {
+            let y = i as f32 * ROW_H;
+            self.down = self.down.min(y).max(y + ROW_H - self.list_height);
+            self.clamp_scroll();
+        }
+    }
+    fn clamp_scroll(&mut self) {
+        let max = (self.list.len() as f32 * ROW_H - self.list_height).max(0.);
+        self.down = self.down.clamp(0., max);
+    }
+
+    // ---------- Drawing ----------
+
+    /// Interface string, in the interface language.
+    #[allow(clippy::too_many_arguments)]
+    fn label(&mut self, o: &mut Vec<Command>, s: &str, x: f32, y: f32, size: f32, color: u32, bold: bool) -> f32 {
+        self.raw_label(o, crate::lang::tr(s), x, y, size, color, bold)
+    }
+    /// File names, folders and dates: drawn as they are.
+    #[allow(clippy::too_many_arguments)]
+    fn raw_label(&mut self, o: &mut Vec<Command>, s: &str, x: f32, y: f32, size: f32, color: u32, bold: bool) -> f32 {
+        let c = self.fonts.find("Carlito", bold, false);
+        let shape = self.fonts.shape_text(&c, s);
+        let w = shape.width * size;
+        o.push(Command::Text { x, y: y + c.x_height * size * 0.62, size, color, shape, rotation: 0. });
+        w
+    }
+    fn width(&mut self, s: &str, size: f32) -> f32 {
+        let c = self.fonts.find("Carlito", false, false);
+        self.fonts.width(&c, crate::lang::tr(s)) * size
+    }
+    /// Text no wider than `w`, cut with an ellipsis. Never translated: names and paths.
+    #[allow(clippy::too_many_arguments)]
+    fn clipped(&mut self, o: &mut Vec<Command>, s: &str, x: f32, y: f32, w: f32, size: f32, color: u32, bold: bool) {
+        let s: String = s.chars().take(300).map(|c| if c.is_control() { ' ' } else { c }).collect();
+        let c = self.fonts.find("Carlito", bold, false);
+        let f = self.fonts.shape_text(&c, &s);
+        if f.width * size <= w {
+            self.raw_label(o, &s, x, y, size, color, bold);
+            return;
+        }
+        let mut b = f.byte_at(((w - size * 0.8) / size).max(0.)).min(s.len());
+        while !s.is_char_boundary(b) {
+            b -= 1;
+        }
+        let s = format!("{}…", s[..b].trim_end());
+        self.raw_label(o, &s, x, y, size, color, bold);
+    }
+
+    fn panel(&mut self, o: &mut Vec<Command>, ah: f32, t: &Theme) {
+        o.push(Command::Rect { x: 0., y: 0., w: PANEL, h: ah, color: t.bar });
+        o.push(Command::Rect { x: PANEL - 1., y: 0., w: 1., h: ah, color: t.line });
+        icon(o, Component::Office, 22., 18., 30.);
+        self.label(o, Component::Office.name(), 62., 33., 22., t.text, true);
+        let mut y = 74.;
+        let buttons: Vec<(Button, &str, &str)> = EDITORS.iter().map(|c| (Button::New(*c), c.token().new, "")).chain([(Button::Templates, "Desde plantilla…", ""), (Button::Open, "Abrir…", "Ctrl+O")]).collect();
+        for (b, s, shortcut) in buttons {
+            if b == Button::Open {
+                o.push(Command::Rect { x: 20., y: y + 6., w: PANEL - 40., h: 1., color: t.line });
+                y += 13.;
+            }
+            let c = [12., y, PANEL - 24., 42.];
+            if inside(c, self.mouse.0, self.mouse.1) {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
+            }
+            match b {
+                Button::New(k) => icon(o, k, 22., y + 9., 24.),
+                Button::Templates => icon(o, Component::Office, 22., y + 9., 24.),
+                _ => folder(o, 22., y + 9., 24., t.muted),
+            }
+            let disabled = matches!(b, Button::New(k) if !k.token().creates);
+            self.label(o, s, 58., y + 21., 15., if disabled { t.muted } else { t.text }, false);
+            if !shortcut.is_empty() {
+                let w = self.width(shortcut, 12.5);
+                self.label(o, shortcut, PANEL - 24. - w, y + 21., 12.5, t.muted, false);
+            }
+            self.areas.push((c, b));
+            y += 44.;
+        }
+        self.footer(o, ah, t);
+    }
+    /// Version and, if there is one, the donate link: small, at the bottom, never in the way.
+    fn footer(&mut self, o: &mut Vec<Command>, ah: f32, t: &Theme) {
+        let y = ah - 22.;
+        let v = trf!("Versión {}", support::VERSION);
+        self.label(o, &v, 22., y, 12.5, t.muted, false);
+        let Some(_) = self.donate else { return };
+        let w = self.width(support::LABEL, 12.5);
+        let x = PANEL - 22. - w;
+        let c = [x - 4., y - 11., w + 8., 22.];
+        let over = inside(c, self.mouse.0, self.mouse.1);
+        let color = if over { t.accent } else { t.muted };
+        self.label(o, support::LABEL, x, y, 12.5, color, false);
+        if over {
+            o.push(Command::Rect { x, y: y + 7., w, h: 1., color });
+        }
+        self.areas.push((c, Button::Donate));
+    }
+
+    fn list(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let x0 = PANEL;
+        let w = aw - x0;
+        o.push(Command::Rect { x: x0, y: 0., w, h: ah, color: t.field });
+        self.label(o, "Recientes", x0 + 24., 32., 17., t.text, true);
+        let footer = if self.note.is_some() { 34. } else { 0. };
+        self.list_height = (ah - LIST_TOP - footer).max(0.);
+        self.clamp_scroll();
+        if self.list.is_empty() {
+            let s = "Aquí saldrán los documentos que abras";
+            let a = self.width(s, 15.);
+            self.label(o, s, x0 + (w - a) / 2., LIST_TOP + self.list_height / 2. - 10., 15., t.muted, false);
+            return;
+        }
+        o.push(Command::Clip { x: x0, y: LIST_TOP, w, h: self.list_height });
+        let first_line = (self.down / ROW_H) as usize;
+        let how_many = (self.list_height / ROW_H).ceil() as usize + 1;
+        for i in first_line..(first_line + how_many).min(self.list.len()) {
+            let y = LIST_TOP + i as f32 * ROW_H - self.down;
+            let c = [x0 + 8., y, w - 16., ROW_H - 2.];
+            let over = inside(c, self.mouse.0, self.mouse.1) && self.mouse.1 >= LIST_TOP && self.mouse.1 < LIST_TOP + self.list_height;
+            if self.selected == Some(i) {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.active_header });
+            } else if over {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
+            }
+            let r = self.list[i].clone();
+            let present = self.exists(i);
+            let k = Component::from_extension(&r.path);
+            match k {
+                Some(k) => icon(o, k, x0 + 22., y + 12., 26.),
+                None => folder(o, x0 + 22., y + 12., 26., t.muted),
+            }
+            if !present {
+                // Dimmed: the icon sits behind a veil of the background colour.
+                o.push(Command::Overlay { x: x0 + 20., y: y + 10., w: 30., h: 30., color: t.field, alpha: 0.6 });
+            }
+            let date = recent::local_date(r.when_text);
+            let face = self.fonts.find("Carlito", false, false);
+            let wf = self.fonts.width(&face, &date) * 12.5;
+            let right_side = x0 + w - 24.;
+            let name = r.path.file_name().map_or_else(|| r.path.display().to_string(), |n| n.to_string_lossy().into_owned());
+            let stub = (right_side - wf - 16. - (x0 + 62.)).max(10.);
+            self.clipped(o, &name, x0 + 62., y + 18., stub, 15., if present { t.text } else { t.muted }, false);
+            let place = if present { recent::folder(&r.path) } else { trf!("No está · {}", recent::folder(&r.path)) };
+            self.clipped(o, &place, x0 + 62., y + 36., stub, 12.5, t.muted, false);
+            if over || self.selected == Some(i) {
+                // To remove it from the list.
+                let q = [right_side - 24., y + (ROW_H - 2.) / 2. - 12., 24., 24.];
+                if inside(q, self.mouse.0, self.mouse.1) {
+                    o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
+                }
+                cross(o, q[0] + 12., q[1] + 12., 4.5, t.text);
+                self.areas.push((c, Button::Row(i)));
+                self.areas.push((q, Button::Remove(i)));
+            } else {
+                self.raw_label(o, &date, right_side - wf, y + 26., 12.5, t.muted, false);
+                self.areas.push((c, Button::Row(i)));
+            }
+        }
+        o.push(Command::EndClip);
+        // What sticks out of the list cannot be clicked.
+        self.areas.retain(|z| !matches!(z.1, Button::Row(_) | Button::Remove(_)) || (z.0[1] + z.0[3] > LIST_TOP && z.0[1] < LIST_TOP + self.list_height));
+        let total = self.list.len() as f32 * ROW_H;
+        if total > self.list_height {
+            let g = (self.list_height / total * self.list_height).max(24.);
+            let p = self.down / (total - self.list_height) * (self.list_height - g);
+            o.push(Command::Rect { x: aw - 7., y: LIST_TOP + p, w: 4., h: g, color: t.handle });
+        }
+    }
+}
+
+/// Component icon, like the ones in `install/`: `s` is the side.
+fn icon(o: &mut Vec<Command>, c: Component, x: f32, y: f32, s: f32) {
+    let k = s / 128.;
+    let r = |o: &mut Vec<Command>, a: f32, b: f32, w: f32, h: f32, color: u32| o.push(Command::Polygon { points: rounded(x + a * k, y + b * k, w * k, h * k, 9. * k), color });
+    let rule = |o: &mut Vec<Command>, a: f32, b: f32, w: f32, h: f32, color: u32| o.push(Command::Rect { x: x + a * k, y: y + b * k, w: w * k, h: h * k, color });
+    let token = c.token();
+    match c {
+        Component::Writer => {
+            r(o, 22., 8., 84., 112., token.color);
+            for (i, l) in [52., 52., 52., 32.].iter().enumerate() {
+                rule(o, 38., 34. + i as f32 * 18., *l, 8., 0xFFFFFF);
+            }
+        }
+        Component::Calc => {
+            r(o, 10., 14., 108., 100., token.color);
+            for b in [41., 66., 91.] {
+                rule(o, 10., b, 108., 6., 0xFFFFFF);
+            }
+            for a in [43., 79.] {
+                rule(o, a, 14., 6., 100., 0xFFFFFF);
+            }
+        }
+        Component::Impress => {
+            r(o, 8., 20., 112., 76., token.color);
+            o.push(Command::Polygon { points: vec![(x + 52. * k, y + 40. * k), (x + 52. * k, y + 76. * k), (x + 82. * k, y + 58. * k)], color: 0xFFFFFF });
+            rule(o, 60., 96., 8., 16., token.color);
+            r(o, 40., 110., 48., 8., token.color);
+        }
+        Component::Draw => {
+            r(o, 10., 10., 108., 108., token.color);
+            o.push(Command::Polygon { points: rounded(x + 26. * k, y + 26. * k, 44. * k, 44. * k, 22. * k), color: 0xFFFFFF });
+            o.push(Command::Polygon { points: vec![(x + 82. * k, y + 50. * k), (x + 106. * k, y + 94. * k), (x + 58. * k, y + 94. * k)], color: 0xFFFFFF });
+            rule(o, 24., 92., 40., 8., 0xFFFFFF);
+        }
+        Component::Office => {
+            r(o, 48., 4., 70., 88., Component::Impress.token().color);
+            r(o, 32., 16., 72., 92., Component::Calc.token().color);
+            r(o, 14., 28., 72., 94., Component::Writer.token().color);
+            for (i, l) in [44., 44., 44., 28.].iter().enumerate() {
+                rule(o, 28., 49. + i as f32 * 14., *l, 6., 0xFFFFFF);
+            }
+        }
+    }
+    // Only on the big one: on the small ones in the list it would be noise.
+    if s >= 30. {
+        gear(o, x, y, k);
+    }
+}
+/// The rusty gear of the icons, in the corner; `k` is the scale relative to 128.
+fn gear(o: &mut Vec<Command>, x: f32, y: f32, k: f32) {
+    let (cx, cy) = (x + 106. * k, y + 106. * k);
+    let circle = |r: f32| rounded(cx - r * k, cy - r * k, 2. * r * k, 2. * r * k, r * k);
+    o.push(Command::Polygon { points: circle(21.), color: 0xFFFFFF });
+    // Eight teeth: each one, two points outside and two inside.
+    let points = (0..32)
+        .map(|i| {
+            let a = (i as f32 * 11.25 + 5.6).to_radians();
+            let r = if (i / 2) % 2 == 0 { 19. } else { 12. };
+            (cx + r * k * a.cos(), cy + r * k * a.sin())
+        })
+        .collect();
+    o.push(Command::Polygon { points, color: 0xB7410E });
+    o.push(Command::Polygon { points: circle(4.5), color: 0xFFFFFF });
+}
+/// Simple folder for «Abrir» and for whatever belongs to no component.
+fn folder(o: &mut Vec<Command>, x: f32, y: f32, s: f32, color: u32) {
+    let k = s / 24.;
+    o.push(Command::Polygon { points: vec![(x + 2. * k, y + 5. * k), (x + 9. * k, y + 5. * k), (x + 11. * k, y + 7. * k), (x + 22. * k, y + 7. * k), (x + 22. * k, y + 20. * k), (x + 2. * k, y + 20. * k)], color });
+}
+fn cross(o: &mut Vec<Command>, x: f32, y: f32, r: f32, color: u32) {
+    for s in [1., -1.] {
+        o.push(Command::Line { x0: x - r, y0: y - r * s, x1: x + r, y1: y + r * s, thickness: 1.4, color, dash: render::Dash::Solid });
+    }
+}
+/// Rounded rectangle as a polygon.
+fn rounded(x: f32, y: f32, w: f32, h: f32, r: f32) -> Vec<(f32, f32)> {
+    let r = r.min(w / 2.).min(h / 2.);
+    let mut v = Vec::with_capacity(24);
+    for (cx, cy, a0) in [(x + w - r, y + r, -90f32), (x + w - r, y + h - r, 0.), (x + r, y + h - r, 90.), (x + r, y + r, 180.)] {
+        for i in 0..=5 {
+            let a = (a0 + i as f32 * 18.).to_radians();
+            v.push((cx + r * a.cos(), cy + r * a.sin()));
+        }
+    }
+    v
+}
+
+impl crate::window::Screen for Launcher {
+    fn id(&self) -> &'static str {
+        Component::Office.id()
+    }
+    fn size(&self) -> ((f64, f64), (f64, f64)) {
+        ((760., 480.), (560., 340.))
+    }
+    fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
+        let t = self.theme();
+        let (aw, ah) = (w as f32 / e, h as f32 / e);
+        self.areas.clear();
+        let mut o = vec![];
+        // The banner takes the bottom: the rest is laid out as in a shorter window.
+        let warning = if self.warning && self.donate.is_some() { support::height(&mut self.fonts, aw) } else { 0. };
+        let ah = ah - warning;
+        self.panel(&mut o, ah, t);
+        self.list(&mut o, aw, ah, t);
+        if warning > 0. {
+            let z = support::paint(&mut o, &mut self.fonts, 0., ah, aw, self.mouse, t);
+            self.areas.extend(z.into_iter().map(|(c, p)| (c, Button::Warning(p))));
+        }
+        if let Some(n) = self.note.clone() {
+            o.push(Command::Rect { x: PANEL, y: ah - 34., w: aw - PANEL, h: 34., color: t.warning });
+            self.clipped(&mut o, &n, PANEL + 20., ah - 17., aw - PANEL - 40., SIZE, t.text, false);
+        }
+        if self.dropping {
+            o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: t.accent, alpha: 0.25 });
+            o.extend(render::frame(0., 0., aw, ah, 3., t.accent));
+            let s = "Suelta para abrir";
+            let a = self.width(s, 20.);
+            self.label(&mut o, s, (aw - a) / 2., ah / 2., 20., t.text, false);
+        }
+        let mut l = Canvas::new(px, w, h);
+        l.rect(0., 0., w as f32, h as f32, t.background);
+        self.painter.paint(&mut l, &o, e, 0., 0.);
+    }
+    fn partial(&self) -> bool {
+        false
+    }
+    fn title(&self) -> String {
+        Component::Office.name().into()
+    }
+    fn length(&self) -> Option<bool> {
+        Some(true)
+    }
+    fn handle_event(&mut self, e: Event) -> Option<WindowCommand> {
+        match e {
+            Event::Open(v) => {
+                self.dropping = false;
+                return self.distribute(v);
+            }
+            Event::Exist(v) if v.len() == self.list.len() => self.exists = v,
+            Event::Dark(o) => self.dark = o,
+            Event::Dragging(b) => self.dropping = b,
+            _ => {}
+        }
+        None
+    }
+    fn check(&mut self) {}
+    fn move_to(&mut self, x: f32, y: f32) -> (bool, Cursor) {
+        let before = self.area(self.mouse.0, self.mouse.1);
+        let was_inside = self.mouse.0 >= PANEL;
+        self.mouse = (x, y);
+        let now = self.area(x, y);
+        let cursor = if now.is_some() { Cursor::Hand } else { Cursor::Arrow };
+        // When changing row the × appears or goes away, even when staying in the same zone.
+        (before != now || was_inside != (x >= PANEL), cursor)
+    }
+    fn press(&mut self, x: f32, y: f32, _: Mods, _: u32) -> Option<WindowCommand> {
+        self.mouse = (x, y);
+        let b = self.area(x, y)?;
+        self.make(b)
+    }
+    fn release(&mut self, _: f32, _: f32) -> Option<WindowCommand> {
+        None
+    }
+    fn press_middle(&mut self, _: f32, _: f32) {}
+    fn right_click(&mut self, _: f32, _: f32) {}
+    fn wheel(&mut self, _: f64, dy: f64, _: Mods) {
+        self.down += dy as f32;
+        self.clamp_scroll();
+    }
+    fn key(&mut self, k: Key, m: Mods, _: Option<&str>) -> Option<WindowCommand> {
+        let n = self.list.len();
+        let page = ((self.list_height / ROW_H) as usize).max(1);
+        let move_to = |e: Option<usize>, d: isize| -> Option<usize> {
+            (n > 0).then(|| e.map_or(if d > 0 { 0 } else { n - 1 }, |e| (e as isize + d).clamp(0, n as isize - 1) as usize))
+        };
+        match k {
+            Key::Char('o') if m.ctrl => return Some(WindowCommand::Dialog),
+            Key::Char('q' | 'w') if m.ctrl => return Some(WindowCommand::Quit),
+            Key::Esc => return Some(WindowCommand::Quit),
+            Key::Down => self.selected = move_to(self.selected, 1),
+            Key::Up => self.selected = move_to(self.selected, -1),
+            Key::PageDown => self.selected = move_to(self.selected, page as isize),
+            Key::PageUp => self.selected = move_to(self.selected, -(page as isize)),
+            Key::Home => self.selected = move_to(Some(0), 0),
+            Key::End => self.selected = move_to(Some(n.saturating_sub(1)), 0),
+            Key::Enter => {
+                let i = self.selected.or((n > 0).then_some(0))?;
+                return self.make(Button::Row(i));
+            }
+            Key::Delete => {
+                let i = self.selected?;
+                return self.make(Button::Remove(i));
+            }
+            _ => return None,
+        }
+        self.into_view();
+        None
+    }
+    fn paste(&mut self, _: &str) {}
+    fn decimal_comma(&self) -> bool {
+        false
+    }
+    fn quit(&mut self) -> Option<WindowCommand> {
+        Some(WindowCommand::Quit)
+    }
+    fn flush(&mut self) {}
+    /// Hands over what is pending. If all goes well, the launcher is no longer needed.
+    fn with_token(&mut self) -> Option<WindowCommand> {
+        let g = std::mem::take(&mut self.pending);
+        if g.is_empty() {
+            return None;
+        }
+        let mut failure = None;
+        for (c, v) in g {
+            if let Err(e) = dispatch::forward(c, v) {
+                failure = Some(e);
+            }
+        }
+        match failure {
+            None => Some(WindowCommand::Quit),
+            Some(e) => {
+                self.note = Some(e);
+                None
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::window::Screen;
+    use std::sync::mpsc::{channel, Receiver};
+    use std::sync::{Arc, Mutex};
+
+    fn launcher(list: Vec<Recent>) -> (Launcher, Receiver<Event>) {
+        let (tx, rx) = channel();
+        let tx = Mutex::new(tx);
+        (Launcher::with_list(Arc::new(move |e| drop(tx.lock().unwrap().send(e))), false, list), rx)
+    }
+    fn paint(l: &mut Launcher) {
+        let mut px = vec![0; 760 * 480];
+        l.paint(&mut px, 760, 480, 1.);
+    }
+    fn center(l: &Launcher, b: Button) -> (f32, f32) {
+        let c = l.areas.iter().find(|z| z.1 == b).unwrap_or_else(|| panic!("{b:?} no está")).0;
+        (c[0] + c[2] / 2., c[1] + c[3] / 2.)
+    }
+    fn list(n: usize) -> Vec<Recent> {
+        let d = std::env::temp_dir();
+        let exts = ["docx", "xlsx", "pptx", "odt", "txt"];
+        (0..n).map(|i| Recent { path: d.join(format!("oficina-lanzador-no-existe-{i}.{}", exts[i % 5])), when_text: 1_800_000_000 - i as u64 * 50_000 }).collect()
+    }
+
+    #[test]
+    fn new_and_open() {
+        let (mut l, _rx) = launcher(vec![]);
+        paint(&mut l);
+        let (x, y) = center(&l, Button::New(Component::Calc));
+        assert_eq!(l.press(x, y, Mods::default(), 1), Some(WindowCommand::ActivationToken));
+        assert_eq!(l.with_token(), Some(WindowCommand::Quit));
+        assert!(dispatch::FORWARDED.lock().unwrap().contains(&(Component::Calc, vec![PathBuf::from(dispatch::NEW_DOC)])));
+        let (x, y) = center(&l, Button::New(Component::Impress));
+        assert_eq!(l.press(x, y, Mods::default(), 1), Some(WindowCommand::ActivationToken));
+        assert_eq!(l.with_token(), Some(WindowCommand::Quit));
+        assert!(dispatch::FORWARDED.lock().unwrap().contains(&(Component::Impress, vec![PathBuf::from(dispatch::NEW_DOC)])));
+        let (x, y) = center(&l, Button::Templates);
+        assert_eq!(l.press(x, y, Mods::default(), 1), Some(WindowCommand::ActivationToken));
+        assert_eq!(l.with_token(), Some(WindowCommand::Quit));
+        assert!(dispatch::FORWARDED.lock().unwrap().contains(&(Component::Writer, vec![PathBuf::from(dispatch::TEMPLATES)])));
+        let (x, y) = center(&l, Button::Open);
+        assert_eq!(l.press(x, y, Mods::default(), 1), Some(WindowCommand::Dialog));
+        assert_eq!(l.key(Key::Char('o'), Mods { ctrl: true, ..Default::default() }, None), Some(WindowCommand::Dialog));
+        // What was chosen in the dialog, or dropped, is dispatched.
+        let v = vec![PathBuf::from("/lanzador/a.ods"), "/lanzador/b.pptx".into()];
+        assert_eq!(l.handle_event(Event::Open(v)), Some(WindowCommand::ActivationToken));
+        assert_eq!(l.with_token(), Some(WindowCommand::Quit));
+        assert_eq!(l.with_token(), None, "ya no queda nada");
+        let p = dispatch::FORWARDED.lock().unwrap();
+        assert!(p.contains(&(Component::Calc, vec![PathBuf::from("/lanzador/a.ods")])));
+        assert!(p.contains(&(Component::Impress, vec![PathBuf::from("/lanzador/b.pptx")])));
+        drop(p);
+        assert_eq!(l.key(Key::Esc, Mods::default(), None), Some(WindowCommand::Quit));
+    }
+    #[test]
+    fn recent_dimmed_and_remove() {
+        let (mut l, rx) = launcher(list(3));
+        let Ok(e) = rx.recv_timeout(std::time::Duration::from_secs(5)) else { panic!("no llegó la comprobación") };
+        l.handle_event(e);
+        assert_eq!(l.exists, vec![false; 3]);
+        paint(&mut l);
+        // It does not exist: warns and does not close.
+        let (x, y) = center(&l, Button::Row(1));
+        l.move_to(x, y);
+        paint(&mut l);
+        assert_eq!(l.press(x, y, Mods::default(), 1), None);
+        assert!(l.note.is_some());
+        // The × appears on hover.
+        paint(&mut l);
+        let (x, y) = center(&l, Button::Remove(1));
+        l.press(x, y, Mods::default(), 1);
+        assert_eq!(l.list.len(), 2);
+        assert!(l.list[1].path.to_string_lossy().ends_with("-2.pptx"));
+        // With the keyboard.
+        l.key(Key::Down, Mods::default(), None);
+        assert_eq!(l.selected, Some(1));
+        l.key(Key::Delete, Mods::default(), None);
+        assert_eq!(l.list.len(), 1);
+        assert_eq!(l.selected, Some(0));
+    }
+    #[test]
+    fn opens_existing_in_its_component() {
+        let p = std::env::temp_dir().join(format!("oficina-lanzador-{}.ods", std::process::id()));
+        std::fs::write(&p, b"x").unwrap();
+        let (mut l, _rx) = launcher(vec![Recent { path: p.clone(), when_text: 1 }]);
+        assert_eq!(l.key(Key::Enter, Mods::default(), None), Some(WindowCommand::ActivationToken));
+        assert_eq!(l.with_token(), Some(WindowCommand::Quit));
+        assert!(dispatch::FORWARDED.lock().unwrap().contains(&(Component::Calc, vec![p.clone()])));
+        std::fs::remove_file(p).unwrap();
+    }
+    #[test]
+    fn support_link_only_with_address() {
+        let (mut l, _rx) = launcher(vec![]);
+        paint(&mut l);
+        let (x, y) = center(&l, Button::Donate);
+        assert_eq!(l.press(x, y, Mods::default(), 1), Some(WindowCommand::OpenExternal(support::DONATE_URL.into())));
+        assert!(l.note.is_none() && l.pending.is_empty(), "nothing else happens");
+        // Emptied constant: no link, and its place does nothing.
+        l.donate = support::link("");
+        paint(&mut l);
+        assert!(!l.areas.iter().any(|z| z.1 == Button::Donate));
+        assert_eq!(l.press(x, y, Mods::default(), 1), None);
+    }
+    #[test]
+    fn donation_banner() {
+        let (mut l, _rx) = launcher(vec![]);
+        // Off unless the desktop start asks for it.
+        assert!(!l.warning);
+        paint(&mut l);
+        assert!(!l.areas.iter().any(|z| matches!(z.1, Button::Warning(_))));
+        l.warning = true;
+        paint(&mut l);
+        // The banner pushes the panel up: the donate link stays above it.
+        let banner = l.areas.iter().find(|z| z.1 == Button::Warning(support::Piece::Close)).unwrap().0;
+        let link = l.areas.iter().find(|z| z.1 == Button::Donate).unwrap().0;
+        assert!(link[1] + link[3] <= banner[1]);
+        let (x, y) = center(&l, Button::Warning(support::Piece::Donate));
+        assert_eq!(l.press(x, y, Mods::default(), 1), Some(WindowCommand::OpenExternal(support::DONATE_URL.into())));
+        assert!(!l.warning, "donating hides it for the session");
+        l.warning = true;
+        paint(&mut l);
+        let (x, y) = center(&l, Button::Warning(support::Piece::Close));
+        assert_eq!(l.press(x, y, Mods::default(), 1), None);
+        assert!(!l.warning);
+        paint(&mut l);
+        assert!(!l.areas.iter().any(|z| matches!(z.1, Button::Warning(_))));
+        // Without a link, no banner even if asked for.
+        l.warning = true;
+        l.donate = support::link("");
+        paint(&mut l);
+        assert!(!l.areas.iter().any(|z| matches!(z.1, Button::Warning(_)) || z.1 == Button::Donate));
+    }
+    #[test]
+    fn long_list_scrolls() {
+        let (mut l, _rx) = launcher(list(40));
+        paint(&mut l);
+        // Only the visible rows are drawn.
+        let rows = l.areas.iter().filter(|z| matches!(z.1, Button::Row(_))).count();
+        assert!(rows > 4 && rows < 12, "{rows}");
+        l.key(Key::End, Mods::default(), None);
+        paint(&mut l);
+        assert!(l.areas.iter().any(|z| z.1 == Button::Row(39)));
+        l.wheel(0., -1e6, Mods::default());
+        paint(&mut l);
+        assert!(l.areas.iter().any(|z| z.1 == Button::Row(0)));
+    }
+}

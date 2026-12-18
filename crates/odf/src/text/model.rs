@@ -1,0 +1,586 @@
+//! Neutral text document, between ODT and DOCX.
+//!
+//! Each format is read into this model and written from it: that way each format's rules live in
+//! a single place and the round trip can be checked. Measurements in points; colours as `RRGGBB`.
+//! Tab positions count from the page margin, as in Word.
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Sub {
+    No,
+    Simple,
+    Double,
+    Thick,
+    Points,
+    Dashed,
+    Wave,
+    Words,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Vert {
+    Normal,
+    Super,
+    Sub,
+}
+
+/// Character formatting. `None` means inherit.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PropC {
+    pub font: Option<String>,
+    pub font_east_asia: Option<String>,
+    pub font_complex: Option<String>,
+    pub size: Option<f32>,
+    pub bold: Option<bool>,
+    pub italic: Option<bool>,
+    pub underline: Option<Sub>,
+    /// 0 no strikethrough, 1 single, 2 double.
+    pub strike: Option<u8>,
+    pub vertical: Option<Vert>,
+    /// `RRGGBB` or `auto`.
+    pub color: Option<String>,
+    /// Background colour of the text (highlight).
+    pub highlight: Option<String>,
+    pub small_caps: Option<bool>,
+    pub caps: Option<bool>,
+    pub hidden: Option<bool>,
+    pub char_spacing: Option<f32>,
+    /// Horizontal scale in %.
+    pub scale: Option<u16>,
+    /// `es-ES`.
+    pub lang: Option<String>,
+    pub shape_outline: Option<bool>,
+    pub shadow: Option<bool>,
+}
+impl PropC {
+    /// Overlays what `o` defines.
+    pub fn over(&mut self, o: &PropC) {
+        macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
+        m!(font, font_east_asia, font_complex, size, bold, italic, underline, strike, vertical, color, highlight, small_caps, caps, hidden, char_spacing, scale, lang, shape_outline, shadow);
+    }
+    pub fn empty(&self) -> bool {
+        *self == PropC::default()
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Align {
+    Left,
+    Center,
+    Right,
+    Just,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum LineRule {
+    /// Multiple of single line spacing.
+    Prop(f32),
+    Exact(f32),
+    AtLeast(f32),
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TabKind {
+    Left,
+    Center,
+    Right,
+    Decimal,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Tab {
+    pub pos: f32,
+    pub kind: TabKind,
+    pub fill: Option<char>,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum BorderStyle {
+    Simple,
+    Double,
+    Points,
+    Dashed,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Border {
+    pub width: f32,
+    pub style: BorderStyle,
+    pub color: String,
+    /// Spacing from the text.
+    pub space: f32,
+}
+/// Top, bottom, left, right. `Some(None)` is an explicit "no border".
+pub type Borders = [Option<Option<Border>>; 4];
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PropP {
+    pub align: Option<Align>,
+    pub left: Option<f32>,
+    pub right: Option<f32>,
+    /// First-line indent; negative is a hanging indent.
+    pub first_line: Option<f32>,
+    pub before: Option<f32>,
+    pub after: Option<f32>,
+    pub line_spacing: Option<LineRule>,
+    pub tabs: Option<Vec<Tab>>,
+    pub keep_next: Option<bool>,
+    pub keep_lines: Option<bool>,
+    pub widow_control: Option<bool>,
+    pub page_break_before: Option<bool>,
+    pub background: Option<String>,
+    pub borders: Option<Borders>,
+    /// Outline level, 1 to 9.
+    pub outline: Option<u8>,
+    pub rtl: Option<bool>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum StyleKind {
+    Paragraph,
+    Character,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Style {
+    /// Internal name in the source format (`Heading_20_1`, `Heading1`…).
+    pub id: String,
+    /// Name the user sees.
+    pub name: String,
+    pub kind: StyleKind,
+    pub parent: Option<String>,
+    pub next: Option<String>,
+    pub pp: PropP,
+    pub pc: PropC,
+    /// List and level set by the style (numbered headings).
+    pub list: Option<(usize, u8)>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum NumFormat {
+    Decimal,
+    DecimalZero,
+    LowerLetter,
+    UpperLetter,
+    RomanLower,
+    RomanUpper,
+    Bullet,
+    Nothing,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Continue {
+    Tab,
+    Space,
+    Nothing,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Level {
+    pub format: NumFormat,
+    /// As in Word: `%1.%2.`; for bullets, the character.
+    pub text: String,
+    pub start: u32,
+    pub left: f32,
+    /// Hanging indent (positive).
+    pub indent: f32,
+    pub tab: Option<f32>,
+    pub continues: Continue,
+    pub align: Align,
+    pub pc: PropC,
+}
+impl Default for Level {
+    fn default() -> Level {
+        Level { format: NumFormat::Decimal, text: "%1.".into(), start: 1, left: 36., indent: 18., tab: None, continues: Continue::Tab, align: Align::Left, pc: PropC::default() }
+    }
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct List {
+    /// Name of the ODF list style, if it had one.
+    pub name: Option<String>,
+    pub levels: Vec<Level>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ListRef {
+    pub list: usize,
+    /// Numberings that continue the count share an instance.
+    pub instance: u32,
+    pub level: u8,
+    /// Restarts the count here at this number.
+    pub restart: Option<u32>,
+    /// Paragraph inside the list but without a number (`list-header`).
+    pub unnumbered: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Break {
+    Line,
+    Page,
+    Column,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub enum Field {
+    Page,
+    Pages,
+    Date,
+    Hour,
+    Title,
+    Subject,
+    Author,
+    File,
+    Words,
+    /// A numbered sequence (captions): `SEQ name`, `text:sequence`.
+    Sequence(String),
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum RelH {
+    Page,
+    Margin,
+    Column,
+    Character,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum RelV {
+    Page,
+    Margin,
+    Paragraph,
+    Line,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum HAlign {
+    Left,
+    Center,
+    Right,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum VAlign {
+    Top,
+    Center,
+    Bottom,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Wrap {
+    Square,
+    TopAndBottom,
+    Behind,
+    InFront,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Anchor {
+    pub x: f32,
+    pub y: f32,
+    pub rel_h: RelH,
+    pub rel_v: RelV,
+    pub h_align: Option<HAlign>,
+    pub v_align: Option<VAlign>,
+    pub fitting: Wrap,
+    /// Spacing from the surrounding text.
+    pub margin: f32,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Image {
+    /// Index into `Doc::media`.
+    pub middle: usize,
+    pub width: f32,
+    pub height: f32,
+    /// `None` sits inline with the text.
+    pub anchor: Option<Anchor>,
+    pub description: String,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct TextBox {
+    pub width: f32,
+    pub height: f32,
+    pub anchor: Option<Anchor>,
+    pub background: Option<String>,
+    pub border: Option<Border>,
+    pub blocks: Vec<Block>,
+}
+/// Text drawn as a shape (watermarks, WordArt): stretched to its box and turned.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Label {
+    pub text: String,
+    pub font: String,
+    /// `RRGGBB`.
+    pub color: String,
+    /// 1 is opaque.
+    pub opacity: f32,
+    /// Degrees, anticlockwise.
+    pub rotation: f32,
+    pub width: f32,
+    pub height: f32,
+    pub anchor: Option<Anchor>,
+    /// Made as the page watermark (Word's `PowerPlusWaterMarkObject`).
+    pub watermark: bool,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ChangeKind {
+    Insertion,
+    Deleted,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Ins {
+    Text { t: String, style: Option<String>, pc: PropC },
+    Tab { pc: PropC },
+    Break(Break),
+    Field { field: Field, text: String, pc: PropC },
+    /// Target: address or `#bookmark`.
+    LinkStart(String),
+    LinkEnd,
+    BookmarkStart(String),
+    BookmarkEnd(String),
+    Note { final_: bool, body: Vec<Block>, pc: PropC },
+    Image(Image),
+    TextBox(Box<TextBox>),
+    Label(Box<Label>),
+    /// Index into `Doc::comments`.
+    CommentStart(usize),
+    CommentEnd(usize),
+    ChangeStart { id: usize, kind: ChangeKind, author: String, date: String },
+    ChangeEnd(usize),
+    /// An equation (MathML in ODF, OMML in Word).
+    Formula(Box<equations::Equation>),
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Paragraph {
+    pub style: Option<String>,
+    pub pp: PropP,
+    /// Formatting of the end-of-paragraph mark.
+    pub pc: PropC,
+    pub list: Option<ListRef>,
+    pub ins: Vec<Ins>,
+}
+impl Paragraph {
+    pub fn text(&self) -> String {
+        let mut o = String::new();
+        for i in &self.ins {
+            match i {
+                Ins::Text { t, .. } => o.push_str(t),
+                Ins::Tab { .. } => o.push('\t'),
+                Ins::Break(Break::Line) => o.push('\n'),
+                _ => {}
+            }
+        }
+        o
+    }
+}
+
+impl Paragraph {
+    /// The paragraph split at its page and column breaks, which in ODF go between paragraphs:
+    /// break before, content and break after. Empty pieces are removed.
+    pub fn chunks(&self) -> Vec<(Option<Break>, &[Ins], Option<Break>)> {
+        let es = |i: &Ins| matches!(i, Ins::Break(Break::Page | Break::Column));
+        if !self.ins.iter().any(es) {
+            return vec![(None, &self.ins[..], None)];
+        }
+        let mut v: Vec<(Option<Break>, &[Ins], Option<Break>)> = vec![];
+        let mut before = None;
+        let mut begin = 0;
+        for (k, i) in self.ins.iter().enumerate() {
+            if let Ins::Break(s @ (Break::Page | Break::Column)) = i {
+                if k > begin {
+                    v.push((before.take(), &self.ins[begin..k], None));
+                }
+                before = Some(*s);
+                begin = k + 1;
+            }
+        }
+        if begin < self.ins.len() {
+            v.push((before.take(), &self.ins[begin..], None));
+        }
+        if let Some(s) = before {
+            match v.last_mut() {
+                Some(u) => u.2 = Some(s),
+                None => v.push((None, &[], Some(s))),
+            }
+        }
+        v
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum VMerge {
+    No,
+    Start,
+    Continue,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum CellVAlign {
+    Top,
+    Center,
+    Bottom,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cell {
+    pub span: u32,
+    pub vmerge: VMerge,
+    pub background: Option<String>,
+    pub borders: Borders,
+    /// Top, bottom, left, right.
+    pub fill: Option<[f32; 4]>,
+    pub valign: Option<CellVAlign>,
+    pub blocks: Vec<Block>,
+}
+impl Default for Cell {
+    fn default() -> Cell {
+        Cell { span: 1, vmerge: VMerge::No, background: None, borders: Default::default(), fill: None, valign: None, blocks: vec![] }
+    }
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Row {
+    /// Height and whether it is exact (otherwise, minimum).
+    pub height: Option<(f32, bool)>,
+    pub header: bool,
+    pub cant_split: bool,
+    pub cells: Vec<Cell>,
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Table {
+    pub width: Option<f32>,
+    pub align: Option<Align>,
+    pub indent: Option<f32>,
+    pub columns: Vec<f32>,
+    pub rows: Vec<Row>,
+    pub background: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Block {
+    P(Paragraph),
+    T(Table),
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct HeaderSet {
+    pub normal: Option<Vec<Block>>,
+    /// `Some` if the first page is different (even if it is empty).
+    pub first_line: Option<Vec<Block>>,
+    pub even_pages: Option<Vec<Block>>,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Page {
+    pub width: f32,
+    pub height: f32,
+    pub horizontal: bool,
+    /// Top, right, bottom, left; as in Word: up to the body text.
+    pub margin: [f32; 4],
+    /// From the edge of the paper to the header and to the footer.
+    pub header_dist: f32,
+    pub footer_dist: f32,
+    pub header: HeaderSet,
+    pub footer: HeaderSet,
+    pub page_num_start: Option<u32>,
+    pub columns: u32,
+    pub column_gap: f32,
+    /// A line between the columns.
+    pub col_separator: bool,
+    pub background: Option<String>,
+    /// Page number format as Word names it (`lowerRoman`…); `None` is 1, 2, 3.
+    pub page_num_format: Option<String>,
+    /// Page borders, top, bottom, left, right; `space` is the gap to the text.
+    pub borders: [Option<Border>; 4],
+}
+impl Default for Page {
+    fn default() -> Page {
+        // A4 with LibreOffice's margins.
+        Page {
+            width: 595.3,
+            height: 841.9,
+            horizontal: false,
+            margin: [56.7; 4],
+            header_dist: 35.4,
+            footer_dist: 35.4,
+            header: Default::default(),
+            footer: Default::default(),
+            page_num_start: None,
+            columns: 1,
+            column_gap: 36.,
+            col_separator: false,
+            background: None,
+            page_num_format: None,
+            borders: Default::default(),
+        }
+    }
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Section {
+    pub page: Page,
+    /// Continues on the same page as the previous one (only the columns change).
+    pub continuous: bool,
+    pub blocks: Vec<Block>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Comment {
+    pub author: String,
+    pub initials: String,
+    pub date: String,
+    pub blocks: Vec<Block>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Doc {
+    pub styles: Vec<Style>,
+    pub default_pp: PropP,
+    pub default_rp: PropC,
+    pub lists: Vec<List>,
+    pub sections: Vec<Section>,
+    pub comments: Vec<Comment>,
+    /// Name (with extension) and contents.
+    pub media: Vec<(String, Vec<u8>)>,
+    pub title: Option<String>,
+    pub author: Option<String>,
+    pub default_tab: Option<f32>,
+    pub warnings: Vec<String>,
+}
+impl Doc {
+    pub fn warn(&mut self, s: &str) {
+        if !self.warnings.iter().any(|a| a == s) {
+            self.warnings.push(s.to_string());
+        }
+    }
+    pub fn style(&self, id: &str) -> Option<&Style> {
+        self.styles.iter().find(|e| e.id == id)
+    }
+    /// Text of all the body paragraphs, to check conversions.
+    pub fn texts(&self) -> Vec<String> {
+        let mut v = vec![];
+        for s in &self.sections {
+            texts(&s.blocks, &mut v);
+        }
+        v
+    }
+}
+fn texts(b: &[Block], v: &mut Vec<String>) {
+    for x in b {
+        match x {
+            Block::P(p) => {
+                for (_, ins, _) in p.chunks() {
+                    v.push(Paragraph { ins: ins.to_vec(), ..Default::default() }.text());
+                }
+            }
+            // The contents of a cell merged with the one above are not visible.
+            Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).filter(|c| c.vmerge != VMerge::Continue).for_each(|c| texts(&c.blocks, v)),
+        }
+    }
+}
+
+/// ODF length (`2.5cm`, `12pt`, `0.5in`…) in points.
+pub fn length(s: &str) -> Option<f32> {
+    let s = s.trim();
+    let i = s.find(|c: char| c.is_ascii_alphabetic() || c == '%').unwrap_or(s.len());
+    let v: f32 = s[..i].trim().parse().ok()?;
+    if !v.is_finite() {
+        return None;
+    }
+    let k = match &s[i..] {
+        "pt" | "" => 1.,
+        "cm" => 72. / 2.54,
+        "mm" => 72. / 25.4,
+        "in" | "inch" => 72.,
+        "pc" => 12.,
+        "px" => 0.75,
+        "twip" => 0.05,
+        _ => return None,
+    };
+    Some((v * k).clamp(-1e6, 1e6))
+}
+/// Points written for ODF.
+pub fn pt(v: f32) -> String {
+    let s = format!("{:.2}", v);
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    format!("{}pt", if s == "-0" { "0" } else { s })
+}

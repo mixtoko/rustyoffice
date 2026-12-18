@@ -1,0 +1,417 @@
+//! Pivot table panel: fields to filters, columns, rows and values.
+use super::data::{DataAction, Panel, ROW_H};
+use super::*;
+use ::spreadsheet::pivot::{self as din, Definition, Function, Item};
+use ::spreadsheet::{Target, Range};
+
+pub(super) struct PivotPanel {
+    pub tab: u64,
+    pub def: Definition,
+    names: Vec<String>,
+    /// Whether the first value of each field is a number.
+    numbers: Vec<bool>,
+    /// Sheet and index of the table being changed; if none, a new one is created.
+    changes: Option<(usize, usize)>,
+    selected: usize,
+    from: usize,
+    /// Field whose items are being chosen, with its items and whether they are shown.
+    items: Option<(usize, Vec<(Item, bool)>)>,
+    pub grabbed: Option<usize>,
+    add_sheet: bool,
+    pub cell: TextField,
+    pub focus: bool,
+}
+const WIDTH: f32 = 660.;
+const HEIGHT: f32 = 480.;
+const LIST: usize = 13;
+const BOXES: [&str; 4] = ["Filtros", "Columnas", "Filas", "Valores"];
+
+impl PivotPanel {
+    fn len(&self) -> usize {
+        self.items.as_ref().map_or(self.names.len(), |e| e.1.len())
+    }
+    pub fn scroll(&mut self, d: f64) {
+        let max = self.len().saturating_sub(LIST) as i64;
+        self.from = (self.from as i64 + d.signum() as i64 * 3).clamp(0, max) as usize;
+    }
+    fn show(&mut self) {
+        let n = self.len();
+        self.selected = self.selected.min(n.saturating_sub(1));
+        if self.selected < self.from {
+            self.from = self.selected;
+        } else if self.selected >= self.from + LIST {
+            self.from = self.selected + 1 - LIST;
+        }
+    }
+    /// Moves a field into a box.
+    pub fn set(&mut self, c: usize, k: u8) {
+        let d = &mut self.def;
+        if k == 3 {
+            let f = if self.numbers.get(c) == Some(&true) { Function::Sum } else { Function::Count };
+            d.values.push((c, f));
+            return;
+        }
+        d.rows.retain(|x| *x != c);
+        d.columns.retain(|x| *x != c);
+        d.filters.retain(|x| *x != c);
+        match k {
+            0 => d.filters.push(c),
+            1 => d.columns.push(c),
+            _ => d.rows.push(c),
+        }
+    }
+    fn bbox(&self, k: u8) -> Vec<String> {
+        let d = &self.def;
+        let n = |c: &usize| self.names.get(*c).cloned().unwrap_or_default();
+        match k {
+            0 => d.filters.iter().map(n).collect(),
+            1 => d.columns.iter().map(n).collect(),
+            2 => d.rows.iter().map(n).collect(),
+            _ => d.values.iter().map(|(c, f)| trf!("{} de {}", crate::lang::tr(f.name().trim_end_matches('.')), n(c))).collect(),
+        }
+    }
+    fn remove(&mut self, k: u8, i: usize) {
+        let d = &mut self.def;
+        match k {
+            0 if i < d.filters.len() => drop(d.filters.remove(i)),
+            1 if i < d.columns.len() => drop(d.columns.remove(i)),
+            2 if i < d.rows.len() => drop(d.rows.remove(i)),
+            3 if i < d.values.len() => drop(d.values.remove(i)),
+            _ => {}
+        }
+    }
+    /// Keeps the choice made in the item list and goes back to the fields.
+    fn go_back(&mut self) {
+        if let Some((c, v)) = self.items.take() {
+            let hidden: std::collections::BTreeSet<String> = v.iter().filter(|x| !x.1).map(|x| x.0.key()).collect();
+            if hidden.is_empty() {
+                self.def.hidden.remove(&c);
+            } else {
+                self.def.hidden.insert(c, hidden);
+            }
+            self.selected = c;
+            self.from = 0;
+            self.show();
+        }
+    }
+}
+
+impl App {
+    /// Pivot table under the cursor: sheet and index.
+    pub(super) fn pivot_here(&mut self) -> Option<(usize, usize)> {
+        let (sheet, _, (f, c)) = self.active()?;
+        let v = self.sheet_view()?;
+        ::spreadsheet::edit::Editor::pivot_at(&v.workbook, sheet, f, c).map(|k| (sheet, k))
+    }
+    pub(super) fn open_pivot(&mut self) {
+        let Some((sheet, r, (f, c))) = self.sheet_and_selection() else { return };
+        let changes = self.pivot_here();
+        let def = match changes {
+            Some((h, k)) => match self.edit(|e, v| e.read_pivot(&v.workbook, h, k)) {
+                Some(d) => d,
+                None => return,
+            },
+            None => {
+                let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
+                let origin = if (r.f0, r.c0) == (r.f1, r.c1) { super::sheet::whole_block(&h, f, c) } else { Range { f1: r.f1.min(h.used.0.max(1) - 1), c1: r.c1.min(h.used.1.max(1) - 1), ..r } };
+                if origin.f1 <= origin.f0 {
+                    return self.notify("Pon el cursor en una tabla con títulos y datos, o elígela entera");
+                }
+                Definition::fresh(sheet, origin)
+            }
+        };
+        let Some(v) = self.sheet_view() else { return };
+        let names = din::fields(&v.workbook, &def);
+        let font = &v.workbook.sheets[def.sheet];
+        let numbers = (0..names.len()).map(|i| font.cell(def.origin.f0 + 1, def.origin.c0 + i as u32).is_some_and(|x| x.kind == ::spreadsheet::Kind::Num)).collect();
+        let cell = TextField::new(&format!("{}{}", ::spreadsheet::letters((def.origin.c1 + 2).min(::spreadsheet::MAX_COLS - 1)), def.origin.f0 + 1));
+        self.data.panel = Some(Panel::Pivot(PivotPanel { tab: self.current_tab(), def, names, numbers, changes, selected: 0, from: 0, items: None, grabbed: None, add_sheet: true, cell, focus: false }));
+    }
+    pub(super) fn refresh_pivot(&mut self) {
+        let Some((h, k)) = self.pivot_here() else { return self.notify("Pon el cursor en una tabla dinámica") };
+        if self.edit(|e, v| e.refresh_pivot(&mut v.workbook, h, k)).is_some() {
+            self.notify("Tabla dinámica actualizada");
+        }
+    }
+    pub(super) fn remove_pivot(&mut self) {
+        let Some((h, k)) = self.pivot_here() else { return };
+        self.edit(|e, v| e.remove_pivot(&mut v.workbook, h, k));
+    }
+    pub(super) fn toggle_pivot_item(&mut self) {
+        let Some((sheet, _, (f, c))) = self.active() else { return };
+        self.edit(|e, v| e.toggle_pivot_item(&mut v.workbook, sheet, f, c));
+    }
+    /// Opens the item list of a field, to choose which ones count.
+    fn items_of(&mut self, c: usize) {
+        let Some(Panel::Pivot(p)) = &self.data.panel else { return };
+        let def = p.def.clone();
+        let Some(v) = self.sheet_view() else { return };
+        let list = din::items(&v.workbook, &def, c);
+        let Some(Panel::Pivot(p)) = &mut self.data.panel else { return };
+        let hidden = p.def.hidden.get(&c);
+        p.items = Some((c, list.into_iter().map(|i| { let on = !hidden.is_some_and(|s| s.contains(&i.key())); (i, on) }).collect()));
+        (p.selected, p.from) = (0, 0);
+    }
+    pub(super) fn pivot_action(&mut self, a: DataAction) {
+        let Some(Panel::Pivot(p)) = &mut self.data.panel else { return };
+        p.focus = false;
+        let mut open = None;
+        match a {
+            DataAction::DField(i) => {
+                let i = i as usize;
+                if let Some((_, v)) = &mut p.items {
+                    if let Some(x) = v.get_mut(i) {
+                        x.1 = !x.1;
+                    }
+                    p.selected = i;
+                } else {
+                    p.selected = i;
+                    p.grabbed = Some(i);
+                }
+            }
+            DataAction::DBox(k) => {
+                if p.items.is_none() && p.selected < p.names.len() {
+                    let c = p.selected;
+                    p.set(c, k);
+                }
+            }
+            DataAction::DRemove(k, i) => p.remove(k, i as usize),
+            DataAction::DFunction(i) => {
+                if let Some(v) = p.def.values.get_mut(i as usize) {
+                    v.1 = v.1.next();
+                }
+            }
+            DataAction::DItem(i) => {
+                if let Some((_, v)) = &mut p.items {
+                    match i {
+                        Some(i) => {
+                            if let Some(x) = v.get_mut(i as usize) {
+                                x.1 = !x.1;
+                            }
+                        }
+                        None => {
+                            let on = !v.iter().all(|x| x.1);
+                            v.iter_mut().for_each(|x| x.1 = on);
+                        }
+                    }
+                } else {
+                    // From a box: opens the items of that field.
+                    open = i;
+                }
+            }
+            DataAction::DBack => p.go_back(),
+            DataAction::DOption(k) => match k {
+                0 => p.def.total_rows = !p.def.total_rows,
+                1 => p.def.total_columns = !p.def.total_columns,
+                2 => p.def.subtotals = !p.def.subtotals,
+                3 => p.add_sheet = true,
+                _ => {
+                    p.add_sheet = false;
+                    p.focus = true;
+                    p.cell.all();
+                }
+            },
+            _ => {}
+        }
+        if let Some(c) = open {
+            self.items_of(c as usize);
+        }
+    }
+    pub(super) fn accept_pivot(&mut self) {
+        let Some(Panel::Pivot(p)) = &mut self.data.panel else { return };
+        if p.items.is_some() {
+            p.go_back();
+            return;
+        }
+        let (d, changes, fresh, cell) = (p.def.clone(), p.changes, p.add_sheet, p.cell.text.trim().to_string());
+        let target = if fresh {
+            Target::NewSheet
+        } else {
+            let Some(v) = self.sheet_view() else { return };
+            let (sheet, r) = match cell.rsplit_once('!') {
+                Some((n, r)) => (v.workbook.sheet_index(n.trim_matches('\'')), r),
+                None => (Some(v.idx), cell.as_str()),
+            };
+            match (sheet, ::spreadsheet::cell_ref(r)) {
+                (Some(h), Some((f, c))) => Target::Cell(h, f, c),
+                _ => return self.notify("Escribe la celda donde va la tabla, como H1"),
+            }
+        };
+        let r = match changes {
+            Some((h, k)) => self.edit(|e, v| e.change_pivot(&mut v.workbook, h, k, &d).map(|_| (h, v.workbook.sheets[h].pivots().get(k).copied().unwrap_or(Range::single(0, 0))))),
+            None => self.edit(|e, v| e.create_pivot(&mut v.workbook, &d, target)),
+        };
+        let Some((h, r)) = r else { return };
+        self.data.panel = None;
+        if let Some(v) = self.sheet_view() {
+            v.go_to_sheet(h);
+            v.go_to_cell(r.f0, r.c0);
+        }
+    }
+    pub(super) fn pivot_key(&mut self, k: Key, m: Mods, text: Option<&str>) {
+        let Some(Panel::Pivot(p)) = &mut self.data.panel else { return };
+        if p.focus && !matches!(k, Key::Enter | Key::Esc | Key::Tab) {
+            p.cell.key(k, m, text);
+            return;
+        }
+        match k {
+            Key::Esc if p.focus => p.focus = false,
+            Key::Esc if p.items.is_some() => p.go_back(),
+            Key::Esc => self.data.panel = None,
+            Key::Enter => self.accept_pivot(),
+            Key::Tab if p.changes.is_none() => {
+                p.focus = !p.focus;
+                p.add_sheet = !p.focus && p.add_sheet;
+                p.cell.all();
+            }
+            Key::Up => {
+                p.selected = p.selected.saturating_sub(1);
+                p.show();
+            }
+            Key::Down => {
+                p.selected += 1;
+                p.show();
+            }
+            Key::Delete | Key::Backspace if p.items.is_none() => {
+                let c = p.selected;
+                p.def.remove(c);
+            }
+            Key::Char(' ') => {
+                if let Some((_, v)) = &mut p.items {
+                    if let Some(x) = v.get_mut(p.selected) {
+                        x.1 = !x.1;
+                    }
+                }
+            }
+            Key::Char(c @ '1'..='4') if p.items.is_none() && p.selected < p.names.len() => {
+                let e = p.selected;
+                p.set(e, c as u8 - b'1');
+            }
+            Key::Char('e') if p.items.is_none() => {
+                let c = p.selected;
+                self.items_of(c);
+            }
+            _ => {}
+        }
+    }
+    pub(super) fn paint_pivot(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let Some(Panel::Pivot(p)) = &self.data.panel else { return };
+        let title = if p.changes.is_some() { "Cambiar la tabla dinámica" } else { "Tabla dinámica" };
+        let (names, def, items, selected, from, changes, fresh, cell, focus) = (p.names.clone(), p.def.clone(), p.items.clone(), p.selected, p.from, p.changes, p.add_sheet, p.cell.clone(), p.focus);
+        let bboxes: Vec<Vec<String>> = (0..4).map(|k| p.bbox(k)).collect();
+        let grabbed = p.grabbed.and_then(|c| names.get(c).cloned());
+        let (x, y) = self.panel_frame(o, aw, ah, WIDTH, HEIGHT, title, t);
+        let origin = trf!("Datos: {}", def.origin.a1());
+        let w = self.width(&origin, 13., false);
+        self.label(o, &origin, x + WIDTH - 12. - w, y + 18., 13., t.muted, false);
+        // Left list: fields, or the items of one.
+        let (lx, ly, lw) = (x + 12., y + 40., 210.);
+        let total = items.as_ref().map_or(names.len(), |e| e.1.len());
+        match &items {
+            Some((c, v)) => {
+                let w = self.button(o, "← Campos", lx - 6., ly - 4., 24., Action::Data(DataAction::DBack), t);
+                self.clipped(o, &names[*c], lx + w + 4., ly + 8., lw - w - 4., SIZE, t.text);
+                let all_items = v.iter().all(|x| x.1);
+                self.panel_checkbox(o, lx, ly + 24., "(Todos)", all_items, Action::Data(DataAction::DItem(None)), t);
+            }
+            None => {
+                self.label(o, "Campos", lx, ly + 8., SIZE, t.muted, false);
+            }
+        }
+        let y0 = ly + if items.is_some() { 48. } else { 24. };
+        let rows = if items.is_some() { LIST - 1 } else { LIST };
+        o.push(Command::Rect { x: lx - 2., y: y0 - 2., w: lw + 4., h: rows as f32 * ROW_H + 4., color: t.field });
+        o.extend(render::frame(lx - 2., y0 - 2., lw + 4., rows as f32 * ROW_H + 4., 1., t.line));
+        for i in from..(from + rows).min(total) {
+            let yy = y0 + (i - from) as f32 * ROW_H;
+            let c = [lx, yy, lw, ROW_H];
+            if i == selected {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.active_header });
+            } else if inside(c, self.mouse.0, self.mouse.1) {
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
+            }
+            match &items {
+                Some((_, v)) => {
+                    let (it, on) = &v[i];
+                    self.paint_check(o, [lx + 4., yy + 4., 14., 14.], *on, t);
+                    self.clipped(o, &it.text(), lx + 24., yy + 11., lw - 28., SIZE, t.text);
+                }
+                None => {
+                    let in_use = def.rows.contains(&i) || def.columns.contains(&i) || def.filters.contains(&i) || def.values.iter().any(|v| v.0 == i);
+                    let n = if names[i].is_empty() { "(sin título)" } else { &names[i] };
+                    self.clipped(o, n, lx + 6., yy + 11., lw - 12., SIZE, if in_use { t.accent } else { t.text });
+                }
+            }
+            self.areas.push((c, Action::Data(DataAction::DField(i as u16))));
+        }
+        if total > rows {
+            let (h, g) = (rows as f32 * ROW_H, (rows as f32 * ROW_H * rows as f32 / total as f32).max(14.));
+            let k = from as f32 / (total - rows) as f32;
+            o.push(Command::Rect { x: lx + lw - 4., y: y0 + (h - g) * k, w: 4., h: g, color: t.muted });
+        }
+        // The four boxes.
+        let (cx, cw, ch) = (x + 240., (WIDTH - 240. - 20.) / 2., 150.);
+        for k in 0..4u8 {
+            let bx = cx + (k % 2) as f32 * (cw + 8.);
+            let by = ly + (k / 2) as f32 * (ch + 10.);
+            self.label(o, BOXES[k as usize], bx, by + 8., SIZE, t.muted, false);
+            let c = [bx, by + 20., cw, ch - 20.];
+            let over = inside(c, self.mouse.0, self.mouse.1);
+            o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if over && grabbed.is_some() { t.active_header } else { t.field } });
+            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
+            self.areas.push((c, Action::Data(DataAction::DBox(k))));
+            for (i, s) in bboxes[k as usize].iter().enumerate().take(5) {
+                let yy = c[1] + 2. + i as f32 * ROW_H;
+                let field = match k {
+                    0 => def.filters.get(i),
+                    1 => def.columns.get(i),
+                    2 => def.rows.get(i),
+                    _ => def.values.get(i).map(|v| &v.0),
+                };
+                let filtered = field.is_some_and(|c| def.hidden.contains_key(c)) && k < 3;
+                let e = [bx + 2., yy, cw - 26., ROW_H];
+                if inside(e, self.mouse.0, self.mouse.1) {
+                    o.push(Command::Rect { x: e[0], y: e[1], w: e[2], h: e[3], color: t.over });
+                }
+                let s = if k == 3 { format!("{s} ▾") } else if filtered { format!("{s}  (filtrado)") } else { s.clone() };
+                self.clipped(o, &s, bx + 8., yy + 11., cw - 34., SIZE, t.text);
+                let a = if k == 3 { DataAction::DFunction(i as u16) } else { DataAction::DItem(field.map(|c| *c as u16)) };
+                self.areas.push((e, Action::Data(a)));
+                let q = [bx + cw - 22., yy + 2., 18., 18.];
+                if inside(q, self.mouse.0, self.mouse.1) {
+                    o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
+                }
+                Self::cross(o, q[0] + 9., q[1] + 9., 4., t.muted);
+                self.areas.push((q, Action::Data(DataAction::DRemove(k, i as u16))));
+            }
+            if bboxes[k as usize].len() > 5 {
+                self.label(o, &format!("y {} más", bboxes[k as usize].len() - 5), bx + 8., c[1] + c[3] - 10., 12., t.muted, false);
+            }
+        }
+        // Options.
+        let mut oy = ly + 2. * (ch + 10.) + 4.;
+        let mut ox = cx;
+        ox += self.panel_checkbox(o, ox, oy, "Total de filas", def.total_rows, Action::Data(DataAction::DOption(0)), t);
+        ox += self.panel_checkbox(o, ox, oy, "Total de columnas", def.total_columns, Action::Data(DataAction::DOption(1)), t);
+        self.panel_checkbox(o, ox, oy, "Subtotales", def.subtotals, Action::Data(DataAction::DOption(2)), t);
+        oy += ROW_H + 6.;
+        if changes.is_none() {
+            let mut ox = cx;
+            self.label(o, "Dónde:", ox, oy + 11., SIZE, t.muted, false);
+            ox += 52.;
+            ox += self.panel_option(o, ox, oy, "Hoja nueva", fresh, Action::Data(DataAction::DOption(3)), t);
+            ox += self.panel_option(o, ox, oy, "En la celda", !fresh, Action::Data(DataAction::DOption(4)), t);
+            self.panel_field(o, &cell, [ox, oy - 1., 96., 24.], 0, focus, t);
+        }
+        self.label(o, "Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.", x + 12., y + HEIGHT - 52., 12., t.muted, false);
+        let w = self.button(o, "Aceptar", x + 8., y + HEIGHT - 38., 30., Action::Data(DataAction::Accept), t);
+        self.button(o, "Cancelar", x + 14. + w, y + HEIGHT - 38., 30., Action::Data(DataAction::Cancel), t);
+        // The dragged field follows the mouse.
+        if let Some(s) = grabbed.filter(|_| (self.mouse.0 - self.pressed.0).abs() >= 4. || (self.mouse.1 - self.pressed.1).abs() >= 4.) {
+            let w = self.width(&s, SIZE, false) + 16.;
+            let (mx, my) = (self.mouse.0 + 8., self.mouse.1 + 4.);
+            o.push(Command::Overlay { x: mx, y: my, w, h: ROW_H, color: t.accent, alpha: 0.25 });
+            self.label(o, &s, mx + 8., my + 11., SIZE, t.text, false);
+        }
+    }
+}

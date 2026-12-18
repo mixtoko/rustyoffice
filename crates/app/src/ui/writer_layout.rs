@@ -1,0 +1,274 @@
+//! Layout and structure in RustyWriter: the styles panel (F11), the navigator (Ctrl+F5),
+//! floating objects and shapes, and the small dialogs they need.
+use super::*;
+use crate::word_view::ObjectView;
+use document::edit::{Editor, Selection};
+
+mod dialog;
+mod styles;
+mod navigator;
+mod objects;
+mod page;
+pub(super) mod paragraph_extra;
+mod tables;
+#[cfg(test)]
+mod tests;
+#[cfg(test)]
+mod page_tests;
+
+/// Width of the side panels.
+const PANEL_WIDTH: f32 = 260.;
+const ROW_H: f32 = 24.;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Am {
+    Nothing,
+    ViewMenu,
+    Navigator,
+    Styles,
+    // Styles panel.
+    Apply(u16),
+    Modify(u16),
+    Backspace(u16),
+    NewStyle,
+    Others,
+    // Navigator.
+    GoTo(u32),
+    Collapse(u8),
+    Chapter(bool),
+    // Objects.
+    WrapMenu,
+    Wrap(u8),
+    Rotate(bool),
+    Size,
+    Crop,
+    Border,
+    Fill,
+    AltText,
+    ShapeText,
+    DeleteObject,
+    ShapesMenu,
+    Shape(u8),
+    // Tables.
+    TableBefore(bool),
+    Merge,
+    Divide,
+    CellsMenu,
+    Cells(u8, u8),
+    Sort,
+    TableToText,
+    TextToTable,
+    // Page.
+    Columns(u8),
+    PageColorMenu,
+    PageColor(u8),
+    ColumnLine,
+    EvenOdd,
+    PageXOfY,
+    PageFormat,
+    PageBorders,
+    Watermark,
+    TabStops,
+    /// Restart the list at 1, go on from the previous one, or ask where to start.
+    RestartList,
+    ContinueList,
+    StartList,
+    Legend,
+    FiguresIndex,
+    // Dialog.
+    Focus(u8),
+    Change(u8, i8),
+    Accept,
+    Cancel,
+}
+
+#[derive(Default)]
+pub(super) struct WriterLayout {
+    styles: Option<styles::Panel>,
+    nav: Option<navigator::Nav>,
+    dialog: Option<dialog::Dialog>,
+    object: Option<objects::Selected>,
+    drag_obj: Option<objects::ObjectDrag>,
+    column: Option<tables::Column>,
+}
+
+impl App {
+    fn vw_layout(&mut self) -> Option<&mut WordView> {
+        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Word(v)) if v.slides.is_none() => Some(v),
+            _ => None,
+        }
+    }
+    fn is_word_layout(&self) -> bool {
+        matches!(self.view(), Some(View::Word(v)) if v.slides.is_none())
+    }
+    fn layout_tab(&self) -> u64 {
+        self.tabs.get(self.current).map_or(0, |p| p.id)
+    }
+
+    /// Before laying out the window: the side panels take their room from the document.
+    pub(super) fn reserve_layout(&mut self) {
+        if !self.is_word_layout() {
+            return;
+        }
+        let c = &mut self.content;
+        if self.writer_layout.nav.is_some() && c[2] > PANEL_WIDTH + 200. {
+            c[0] += PANEL_WIDTH;
+            c[2] -= PANEL_WIDTH;
+        }
+        if self.writer_layout.styles.is_some() && c[2] > PANEL_WIDTH + 200. {
+            c[2] -= PANEL_WIDTH;
+        }
+    }
+    /// Box of a side panel (`right_side` is the styles one).
+    fn panel_box(&self, right_side: bool, ah: f32) -> Rect {
+        let c = self.content;
+        let height = (ah - FOOTER_HEIGHT - c[1]).max(1.);
+        if right_side { [c[0] + c[2] + SCROLLBAR_WIDTH, c[1], PANEL_WIDTH, height] } else { [0., c[1], PANEL_WIDTH, height] }
+    }
+    pub(super) fn paint_layout(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        if !self.is_word_layout() {
+            self.writer_layout.object = None;
+            return;
+        }
+        self.paint_object(o, t);
+        self.paint_column(o, t);
+        if self.writer_layout.nav.is_some() && self.content[0] > 0. {
+            self.paint_nav(o, self.panel_box(false, ah), t);
+        }
+        if self.writer_layout.styles.is_some() && self.content[0] + self.content[2] + SCROLLBAR_WIDTH < aw - 1. {
+            self.paint_styles(o, self.panel_box(true, ah), t);
+        }
+        self.paint_layout_dialog(o, aw, ah, t);
+    }
+    /// Header of a side panel, with its close button.
+    fn panel_header(&mut self, o: &mut Vec<Command>, c: Rect, title: &str, close: Am, t: &Theme) {
+        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.bar });
+        let border = if c[0] > 0. { c[0] } else { c[0] + c[2] - 1. / self.e };
+        o.push(Command::Rect { x: border, y: c[1], w: 1. / self.e, h: c[3], color: t.line });
+        self.areas.push((c, Action::WriterLayout(Am::Nothing)));
+        self.label(o, title, c[0] + 12., c[1] + 16., SIZE, t.text, false);
+        let q = [c[0] + c[2] - 28., c[1] + 5., 22., 22.];
+        if inside(q, self.mouse.0, self.mouse.1) {
+            o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.line });
+        }
+        Self::cross(o, q[0] + 11., q[1] + 11., 4., t.muted);
+        self.areas.push((q, Action::WriterLayout(close)));
+    }
+
+    pub(super) fn writer_layout_cmd(&mut self, a: Am) -> Option<WindowCommand> {
+        match a {
+            Am::Nothing => {}
+            Am::ViewMenu => {
+                let c = self.areas.iter().find(|z| z.1 == Action::WriterLayout(Am::ViewMenu)).map(|z| z.0).unwrap_or([self.menu_pos.0, self.menu_pos.1, 0., 0.]);
+                self.menu_pos = (c[0], c[1] + c[3] + 1.);
+                let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
+                let v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "Ctrl+F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles))];
+                self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
+            }
+            Am::Navigator => self.toggle_nav(),
+            Am::Styles => self.toggle_styles(),
+            Am::Apply(_) | Am::Modify(_) | Am::Backspace(_) | Am::NewStyle | Am::Others => self.styles_cmd(a),
+            Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) => self.nav_cmd(a),
+            Am::Focus(_) | Am::Change(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
+            Am::TableBefore(_) | Am::Merge | Am::Divide | Am::CellsMenu | Am::Cells(..) | Am::Sort | Am::TableToText | Am::TextToTable => self.layout_table_cmd(a),
+            Am::Columns(_) | Am::PageColorMenu | Am::PageColor(_) | Am::ColumnLine | Am::EvenOdd | Am::PageXOfY | Am::PageFormat | Am::PageBorders | Am::Watermark => self.layout_page_cmd(a),
+            Am::TabStops => self.tabs_dialog(),
+            Am::RestartList | Am::ContinueList | Am::StartList => self.list_cmd(a),
+            Am::Legend | Am::FiguresIndex => self.caption_dialog(a == Am::FiguresIndex),
+            _ => self.object_cmd(a),
+        }
+        None
+    }
+    /// Keys for the panels, the dialog and the chosen object. `Some` if they were theirs.
+    pub(super) fn layout_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<Option<WindowCommand>> {
+        if self.writer_layout.dialog.is_some() {
+            return Some(self.layout_dialog_key(k, m, text));
+        }
+        if !self.is_word_layout() {
+            return None;
+        }
+        match k {
+            Key::F11 if !m.shift => self.toggle_styles(),
+            Key::F5 if m.ctrl => self.toggle_nav(),
+            Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
+            Key::Esc if self.object_selected() => self.writer_layout.object = None,
+            _ => {
+                // Typing goes back to the text.
+                if !m.ctrl {
+                    self.writer_layout.object = None;
+                }
+                return None;
+            }
+        }
+        Some(None)
+    }
+    /// The wheel over a side panel moves its list.
+    pub(super) fn layout_wheel(&mut self, dy: f64) -> bool {
+        if !self.is_word_layout() || self.writer_layout.dialog.is_some() {
+            return self.writer_layout.dialog.is_some();
+        }
+        let (x, y) = self.mouse;
+        let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i32;
+        let height = self.content[1] + self.content[3] + 200.;
+        if self.writer_layout.nav.is_some() && inside(self.panel_box(false, height), x, y) && self.content[0] > 0. {
+            if let Some(p) = &mut self.writer_layout.nav {
+                p.from = (p.from as i32 + n).max(0) as usize;
+            }
+            return true;
+        }
+        if self.writer_layout.styles.is_some() && inside(self.panel_box(true, height), x, y) {
+            if let Some(p) = &mut self.writer_layout.styles {
+                p.from = (p.from as i32 + n).max(0) as usize;
+            }
+            return true;
+        }
+        false
+    }
+    pub(super) fn paste_layout(&mut self, s: &str) -> bool {
+        let Some(d) = &mut self.writer_layout.dialog else { return false };
+        d.paste(s);
+        true
+    }
+    /// The whole layout made in another thread is ready.
+    pub(super) fn layout_ready(&mut self, id: u64) {
+        if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) {
+            if let View::Word(v) = &mut p.view {
+                v.receive_background();
+            }
+        }
+    }
+    /// A change that may touch the whole document: the visible pages at once, the rest after.
+    fn edit_in_background(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> bool {
+        if let Err(e) = self.prepare_word() {
+            self.notify(e);
+            return false;
+        }
+        let em = self.sender.clone();
+        let Some(p) = self.tabs.get_mut(self.current) else { return false };
+        let id = p.id;
+        let View::Word(v) = &mut p.view else { return false };
+        match v.edit_background(&mut self.fonts, op, move || em(Event::WriterLayout(id))) {
+            Ok(()) => {
+                v.refresh_styles();
+                p.note = None;
+                true
+            }
+            Err(e) => {
+                p.note = Some(e);
+                false
+            }
+        }
+    }
+}
+
+/// Points in a centimetre, for the dialogs.
+const CM: f32 = 72. / 2.54;
+fn cm(v: f32) -> String {
+    let s = format!("{:.2}", v / CM);
+    let s = s.trim_end_matches('0').trim_end_matches(['.', ',']);
+    s.replace('.', ",")
+}
+fn number(s: &str) -> Option<f32> {
+    s.trim().replace(',', ".").parse::<f32>().ok().filter(|v| v.is_finite())
+}

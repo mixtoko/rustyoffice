@@ -1,0 +1,530 @@
+//! Autofilter: which values of each column are shown.
+use crate::edit::Editor;
+use crate::{Axis, Sheet, Workbook, Range, MAX_COLS, MAX_ROWS};
+use ooxml::tree::{Tree, Elem, Child};
+use ooxml::xml::Node;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::Arc;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Criterion {
+    /// Texts that are shown, in lower case. The empty one stands for blank cells.
+    Values(BTreeSet<String>),
+    /// One or two conditions (standard filter, Excel's custom filter); `y` joins them with AND.
+    Conditions { y: bool, list: Vec<Condition> },
+    /// The `n` largest or smallest values, or that percent of them.
+    Top { top: bool, percent: bool, n: f64 },
+    /// Of another kind (by color, above average…): it is respected, but not changed here.
+    Other,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Comparison {
+    Equals,
+    NotEquals,
+    LessThan,
+    LessOrEqual,
+    Greater,
+    GreaterOrEqual,
+}
+const OPERATORS: [(Comparison, &str); 6] = [
+    (Comparison::Equals, "equal"),
+    (Comparison::NotEquals, "notEqual"),
+    (Comparison::LessThan, "lessThan"),
+    (Comparison::LessOrEqual, "lessThanOrEqual"),
+    (Comparison::Greater, "greaterThan"),
+    (Comparison::GreaterOrEqual, "greaterThanOrEqual"),
+];
+#[derive(Clone, Debug, PartialEq)]
+pub struct Condition {
+    pub op: Comparison,
+    /// As the file has it: numbers with a point; in texts `*` and `?` are wildcards and `~`
+    /// escapes them, so «begins with» is `abc*` and «contains» is `*abc*`.
+    pub value: String,
+}
+impl Condition {
+    pub fn matches(&self, text: &str, num: Option<f64>) -> bool {
+        use std::cmp::Ordering::*;
+        let v = self.value.trim();
+        let order = match (num, v.parse::<f64>().ok().filter(|x| x.is_finite())) {
+            (Some(n), Some(x)) => n.partial_cmp(&x),
+            // Numbers and texts never compare as less or greater.
+            (Some(_), None) | (None, Some(_)) if !matches!(self.op, Comparison::Equals | Comparison::NotEquals) => return false,
+            _ if matches!(self.op, Comparison::Equals | Comparison::NotEquals) => {
+                let t: Vec<char> = text.trim().to_lowercase().chars().collect();
+                let p: Vec<char> = v.to_lowercase().chars().collect();
+                let on = crate::eval::wildcard_match(&t, &p);
+                return on == (self.op == Comparison::Equals);
+            }
+            _ => Some(text.trim().to_lowercase().cmp(&v.to_lowercase())),
+        };
+        let Some(o) = order else { return false };
+        match self.op {
+            Comparison::Equals => o == Equal,
+            Comparison::NotEquals => o != Equal,
+            Comparison::LessThan => o == Less,
+            Comparison::LessOrEqual => o != Greater,
+            Comparison::Greater => o == Greater,
+            Comparison::GreaterOrEqual => o != Less,
+        }
+    }
+}
+/// A criterion ready to test rows: the threshold of a top/bottom filter is known.
+enum Check<'a> {
+    Values(&'a BTreeSet<String>),
+    Conditions(bool, &'a [Condition]),
+    Threshold(bool, f64),
+    /// Nothing passes: a top filter on a column without numbers.
+    Nothing,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct Filter {
+    /// The first row is the header.
+    pub range: Range,
+    pub criteria: BTreeMap<u32, Criterion>,
+}
+/// Most distinct values offered.
+pub const MAX_VALUES: usize = 10_000;
+
+fn key(s: &str) -> String {
+    s.trim().to_lowercase()
+}
+impl Filter {
+    pub(crate) fn read(n: &Node) -> Option<Filter> {
+        let range = Range::read(n.attr("ref")?)?;
+        let mut criteria = BTreeMap::new();
+        for k in n.all_items("filterColumn") {
+            let Some(c) = k.num::<u32>("colId").map(|c| c.saturating_add(range.c0)).filter(|c| *c <= range.c1) else { continue };
+            let x = match k.child("filters") {
+                Some(f) if f.children.iter().all(|x| x.is("filter")) => {
+                    let mut v: BTreeSet<String> = f.children.iter().filter_map(|x| x.attr("val")).map(key).collect();
+                    if matches!(f.attr("blank"), Some("1" | "true")) {
+                        v.insert(String::new());
+                    }
+                    Criterion::Values(v)
+                }
+                None if k.children.is_empty() => continue,
+                _ => match (k.child("customFilters"), k.child("top10")) {
+                    (Some(f), _) if k.children.len() == 1 && (1..=2).contains(&f.children.len()) && f.children.iter().all(|x| x.is("customFilter")) => {
+                        let list: Option<Vec<Condition>> = f
+                            .children
+                            .iter()
+                            .map(|x| {
+                                let op = x.attr("operator").unwrap_or("equal");
+                                let op = OPERATORS.iter().find(|o| o.1 == op)?.0;
+                                Some(Condition { op, value: x.attr("val").unwrap_or("").to_string() })
+                            })
+                            .collect();
+                        match list {
+                            Some(list) => Criterion::Conditions { y: matches!(f.attr("and"), Some("1" | "true")), list },
+                            None => Criterion::Other,
+                        }
+                    }
+                    (_, Some(t)) if k.children.len() == 1 => match t.attr("val").and_then(|v| v.trim().parse::<f64>().ok()).filter(|n| *n > 0. && n.is_finite()) {
+                        Some(n) => Criterion::Top { top: !matches!(t.attr("top"), Some("0" | "false")), percent: matches!(t.attr("percent"), Some("1" | "true")), n },
+                        None => Criterion::Other,
+                    },
+                    _ => Criterion::Other,
+                },
+            };
+            criteria.insert(c, x);
+        }
+        Some(Filter { range, criteria })
+    }
+    /// Writes the filter into the sheet tree. Whatever is not understood is kept.
+    pub(crate) fn write(&self, a: &mut Tree, pre: &str) -> Elem {
+        let old = a.root.child("autoFilter").cloned();
+        let mut e = a.new(&format!("{pre}autoFilter"));
+        e.set_attr("ref", &self.range.a1());
+        for (c, k) in &self.criteria {
+            let id = (c - self.range.c0).to_string();
+            match k {
+                Criterion::Other => {
+                    let x = old.as_ref().and_then(|v| v.elems().find(|x| x.is("filterColumn") && x.attr("colId").as_deref() == Some(&id)).cloned());
+                    e.children.extend(x.map(Child::E));
+                }
+                Criterion::Values(v) => {
+                    let mut x = a.new(&format!("{pre}filterColumn"));
+                    x.set_attr("colId", &id);
+                    let mut f = a.new(&format!("{pre}filters"));
+                    if v.contains("") {
+                        f.set_attr("blank", "1");
+                    }
+                    for t in v.iter().filter(|t| !t.is_empty()) {
+                        let mut y = a.new(&format!("{pre}filter"));
+                        y.set_attr("val", t);
+                        f.children.push(Child::E(y));
+                    }
+                    x.children.push(Child::E(f));
+                    e.children.push(Child::E(x));
+                }
+                Criterion::Conditions { y, list } => {
+                    let mut x = a.new(&format!("{pre}filterColumn"));
+                    x.set_attr("colId", &id);
+                    let mut f = a.new(&format!("{pre}customFilters"));
+                    if *y && list.len() > 1 {
+                        f.set_attr("and", "1");
+                    }
+                    for k in list {
+                        let mut z = a.new(&format!("{pre}customFilter"));
+                        if k.op != Comparison::Equals {
+                            z.set_attr("operator", OPERATORS.iter().find(|o| o.0 == k.op).map_or("equal", |o| o.1));
+                        }
+                        z.set_attr("val", &k.value);
+                        f.children.push(Child::E(z));
+                    }
+                    x.children.push(Child::E(f));
+                    e.children.push(Child::E(x));
+                }
+                Criterion::Top { top, percent, n } => {
+                    let mut x = a.new(&format!("{pre}filterColumn"));
+                    x.set_attr("colId", &id);
+                    let mut t = a.new(&format!("{pre}top10"));
+                    if !top {
+                        t.set_attr("top", "0");
+                    }
+                    if *percent {
+                        t.set_attr("percent", "1");
+                    }
+                    t.set_attr("val", &n.to_string());
+                    x.children.push(Child::E(t));
+                    e.children.push(Child::E(x));
+                }
+            }
+        }
+        e
+    }
+}
+
+/// One line of a filter's list.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Choice {
+    pub text: String,
+    pub visible: bool,
+}
+
+impl crate::Sheet {
+    /// Row hidden by the filter, not by hand.
+    pub fn filtered(&self, f: u32) -> bool {
+        self.filter.as_ref().is_some_and(|g| !g.criteria.is_empty() && f > g.range.f0 && f <= g.range.f1) && self.height.size(f) == 0.
+    }
+    pub fn has_filtered(&self, f0: u32, f1: u32) -> bool {
+        let Some(g) = self.filter.as_ref().filter(|g| !g.criteria.is_empty()) else { return false };
+        (f0.max(g.range.f0)..=f1.min(g.range.f1)).any(|f| self.filtered(f))
+    }
+}
+impl Workbook {
+    fn filter_text(&self, h: &Sheet, f: u32, c: u32) -> String {
+        self.visible(h, f, c)
+    }
+    /// Values of a filter column that the other columns let through, sorted. And whether some are missing for being too many.
+    pub fn filter_options(&self, h: &Sheet, col: u32) -> (Vec<Choice>, bool) {
+        let Some(g) = &h.filter else { return (vec![], false) };
+        let other_ones = self.tests(h, g, Some(col));
+        let own = match g.criteria.get(&col) {
+            Some(Criterion::Values(v)) => Some(v),
+            _ => None,
+        };
+        // First the numbers by value, then the texts and at the end the empty ones.
+        let mut v: BTreeMap<(u8, i128, String), String> = BTreeMap::new();
+        let mut seen = std::collections::HashSet::new();
+        let mut missing = false;
+        for f in g.range.f0 + 1..=self.filter_end(h, g) {
+            let t = self.filter_text(h, f, col);
+            let k = key(&t);
+            if seen.contains(&k) || !self.passes(h, f, &other_ones) {
+                continue;
+            }
+            if seen.len() >= MAX_VALUES {
+                missing = true;
+                break;
+            }
+            seen.insert(k.clone());
+            let n = h.cell(f, col).and_then(|c| self.number(c));
+            let order = match n {
+                _ if k.is_empty() => 2,
+                Some(_) => 0,
+                None => 1,
+            };
+            v.insert((order, n.map_or(0, |n| (n * 1e6) as i128), k), t.trim().to_string());
+        }
+        (v.into_iter().map(|((_, _, k), t)| Choice { visible: own.is_none_or(|p| p.contains(&k)), text: t }).collect(), missing)
+    }
+    /// The criteria of the filter but `except`'s, ready to test rows.
+    fn tests<'a>(&self, h: &Sheet, g: &'a Filter, except: Option<u32>) -> Vec<(u32, Check<'a>)> {
+        let end = self.filter_end(h, g);
+        g.criteria
+            .iter()
+            .filter(|k| Some(*k.0) != except)
+            .filter_map(|(c, k)| {
+                let p = match k {
+                    Criterion::Values(v) => Check::Values(v),
+                    Criterion::Conditions { y, list } => Check::Conditions(*y, list),
+                    Criterion::Top { top, percent, n } => {
+                        let mut v: Vec<f64> = (g.range.f0 + 1..=end).filter_map(|f| h.cell(f, *c).and_then(|x| self.number(x))).collect();
+                        if v.is_empty() {
+                            Check::Nothing
+                        } else {
+                            v.sort_unstable_by(|a, b| if *top { b.total_cmp(a) } else { a.total_cmp(b) });
+                            let k = if *percent { (v.len() as f64 * n / 100.).floor() } else { n.floor() };
+                            Check::Threshold(*top, v[(k.max(1.) as usize).min(v.len()) - 1])
+                        }
+                    }
+                    Criterion::Other => return None,
+                };
+                Some((*c, p))
+            })
+            .collect()
+    }
+    fn passes(&self, h: &Sheet, f: u32, tests: &[(u32, Check)]) -> bool {
+        tests.iter().all(|(c, p)| match p {
+            Check::Values(v) => v.contains(&key(&self.filter_text(h, f, *c))),
+            Check::Conditions(y, list) => {
+                let (t, n) = (self.filter_text(h, f, *c), h.cell(f, *c).and_then(|x| self.number(x)));
+                let mut v = list.iter().map(|k| k.matches(&t, n));
+                if *y { v.all(|x| x) } else { v.any(|x| x) }
+            }
+            Check::Threshold(top, u) => h.cell(f, *c).and_then(|x| self.number(x)).is_some_and(|n| if *top { n >= *u } else { n <= *u }),
+            Check::Nothing => false,
+        })
+    }
+    /// Last filtered row: also whatever is added later right below.
+    fn filter_end(&self, h: &Sheet, g: &Filter) -> u32 {
+        let mut f = g.range.f1.min(h.used.0.saturating_sub(1)).max(g.range.f0);
+        if f == g.range.f1 {
+            while f + 1 < h.used.0 && h.row(f + 1).iter().any(|c| c.kind != crate::Kind::Blank && c.col as u32 >= g.range.c0 && c.col as u32 <= g.range.c1) {
+                f += 1;
+            }
+        }
+        f
+    }
+}
+
+impl Editor {
+    /// Puts the filter on a range with a header, or removes it.
+    pub fn filter_values(&mut self, l: &mut Workbook, i: usize, r: Option<Range>) -> Result<(), String> {
+        if let Some(r) = r {
+            if r.f1 <= r.f0 || r.f1 >= MAX_ROWS || r.c1 >= MAX_COLS {
+                return Err("El filtro necesita una fila de títulos y datos debajo".into());
+            }
+            if l.sheets[i].tables.iter().any(|t| t.range.f0 <= r.f1 && t.range.f1 >= r.f0 && t.range.c0 <= r.c1 && t.range.c1 >= r.c0) {
+                return Err("El filtro de una tabla todavía no se puede cambiar aquí".into());
+            }
+        }
+        self.with_filter(l, i, |_| Ok(r.map(|range| Filter { range, criteria: BTreeMap::new() })))
+    }
+    /// Shows only some values of a column, or all of them.
+    pub fn filter_column(&mut self, l: &mut Workbook, i: usize, col: u32, show: Option<Vec<String>>) -> Result<(), String> {
+        self.filter_by(l, i, col, show.map(|v| Criterion::Values(v.iter().map(|t| key(t)).collect())), None)
+    }
+    /// Filters a column by any criterion, or shows all of it. Without a filter yet, `new`
+    /// is the range that gets one, in the same step.
+    pub fn filter_by(&mut self, l: &mut Workbook, i: usize, col: u32, k: Option<Criterion>, new: Option<Range>) -> Result<(), String> {
+        match &k {
+            Some(Criterion::Conditions { list, .. }) if list.is_empty() || list.len() > 2 => return Err("Un filtro lleva una o dos condiciones".into()),
+            Some(Criterion::Top { percent, n, .. }) if !(*n >= 1. && *n <= if *percent { 100. } else { 500. }) => {
+                return Err(if *percent { "El porcentaje va de 1 a 100" } else { "Son de 1 a 500 elementos" }.into());
+            }
+            Some(Criterion::Other) => return Err("Ese filtro no se sabe aplicar".into()),
+            _ => {}
+        }
+        if l.sheets[i].filter.is_none() {
+            if let Some(r) = new {
+                if r.f1 <= r.f0 || r.f1 >= MAX_ROWS || r.c1 >= MAX_COLS || col < r.c0 || col > r.c1 {
+                    return Err("El filtro necesita una fila de títulos y datos debajo".into());
+                }
+            }
+        }
+        self.with_filter(l, i, |g| {
+            let mut g = g.or(new.map(|range| Filter { range, criteria: BTreeMap::new() })).ok_or("No hay ningún filtro")?;
+            if col < g.range.c0 || col > g.range.c1 {
+                return Err("Esa columna está fuera del filtro".into());
+            }
+            match k {
+                Some(k) => g.criteria.insert(col, k),
+                None => g.criteria.remove(&col),
+            };
+            if g.criteria.values().any(|k| *k == Criterion::Other) {
+                return Err("Hay otra columna con un filtro especial (por color, por condición…) que aquí no se sabe aplicar".into());
+            }
+            Ok(Some(g))
+        })
+    }
+    fn with_filter(&mut self, l: &mut Workbook, i: usize, f: impl FnOnce(Option<Filter>) -> Result<Option<Filter>, String>) -> Result<(), String> {
+        let h = &l.sheets[i];
+        crate::protection::allowed(h, crate::protection::Permission::Filter)?;
+        let old = h.filter.clone();
+        let mut new = f(old.clone())?;
+        if let Some(g) = &mut new {
+            g.range.f1 = l.filter_end(h, g).max(g.range.f1);
+        }
+        let Some(r) = new.as_ref().or(old.as_ref()).map(|g| g.range) else { return Ok(()) };
+        if self.is_csv() {
+            // A CSV does not store filters: only what is shown changes.
+            self.apply_filter(l, i, new, r);
+            return Ok(());
+        }
+        self.whole(l, (i, Range { f1: r.f0, ..r }), |s, l| {
+            s.apply_filter(l, i, new, r);
+            Ok(())
+        })
+    }
+    fn apply_filter(&mut self, l: &mut Workbook, i: usize, new: Option<Filter>, r: Range) {
+        let h = &l.sheets[i];
+        let (a, b) = (r.f0 + 1, r.f1.min(h.used.0.max(r.f0 + 1)));
+        let tests = new.as_ref().map(|g| l.tests(h, g, None)).unwrap_or_default();
+        let mut heights: Vec<(u32, u32, f32)> = vec![];
+        for (x, y, t) in h.height.list() {
+            heights.push((x, y.min(a), t));
+            heights.push((x.max(b + 1), y, t));
+        }
+        let (mut previous, mut changing) = (h.previous_heights.clone(), vec![]);
+        for f in a..=b {
+            let show = l.passes(h, f, &tests);
+            let t = h.height.size(f) as f32;
+            let n = match (show, t == 0.) {
+                (false, true) | (true, false) => t,
+                (false, false) => {
+                    previous.insert(f, t);
+                    0.
+                }
+                (true, true) => previous.remove(&f).unwrap_or(h.height.default as f32),
+            };
+            if n != t {
+                changing.push((f, n));
+            }
+            if n != h.height.default as f32 {
+                heights.push((f, f + 1, n));
+            }
+        }
+        heights.retain(|t| t.0 < t.1);
+        let height = Axis::new(h.height.default, heights);
+        let h = Arc::make_mut(&mut l.sheets[i]);
+        (h.height, h.previous_heights, h.filter) = (height, previous, new);
+        self.k[i].filter = true;
+        for (f, t) in changing {
+            self.k[i].rows.entry(f).or_default().0 = Some((t, h.fixed_heights.binary_search(&f).is_ok()));
+        }
+        // Subtotals do not count what is hidden.
+        let mut what = vec![];
+        for (j, h) in l.sheets.iter().enumerate() {
+            for (f, c, _) in &h.formulas {
+                if h.formula(*f, *c as u32).is_some_and(|t| { let t = t.to_ascii_uppercase(); t.contains("SUBTOTAL(") || t.contains("AGGREGATE(") }) {
+                    what.push((j, *f, *c as u32));
+                }
+            }
+        }
+        if !what.is_empty() {
+            let g = self.take_graph(l);
+            what.extend(g.affected(l, &what));
+            what.sort_unstable();
+            what.dedup();
+            self.recompute(l, &what, &mut vec![]);
+            self.graph = Some(g);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::blank;
+
+    #[test]
+    fn filter_save_and_undo() {
+        let mut q = blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let data = ["Tipo", "Rojo", "azul", "rojo", "", "Verde"];
+        let mut v: Vec<(u32, u32, String)> = data.iter().enumerate().map(|(i, t)| (i as u32, 0, t.to_string())).collect();
+        v.push((0, 1, "N".into()));
+        v.extend((1..6).map(|i| (i, 1, (i * 10).to_string())));
+        v.push((8, 1, "=SUBTOTALES(9;B2:B6)".into()));
+        e.write(&mut l, 0, v).unwrap();
+        e.height(&mut l, 0, 2, 2, 50.).unwrap();
+        e.filter_values(&mut l, 0, Some(Range { f0: 0, c0: 0, f1: 5, c1: 1 })).unwrap();
+        let o: Vec<String> = l.filter_options(&l.sheets[0], 0).0.into_iter().map(|o| o.text).collect();
+        assert_eq!(o, ["azul", "Rojo", "Verde", ""]);
+        e.filter_column(&mut l, 0, 0, Some(vec!["Rojo".into(), "".into()])).unwrap();
+        let vis = |l: &Workbook| (0..9).filter(|f| l.sheets[0].height.size(*f) > 0.).collect::<Vec<u32>>();
+        assert_eq!(vis(&l), [0, 1, 3, 4, 6, 7, 8]);
+        assert_eq!(l.visible(&l.sheets[0], 8, 1), "80");
+        // The other column only offers what is shown.
+        assert_eq!(l.filter_options(&l.sheets[0], 1).0.len(), 3);
+        let b = e.bytes(&l).unwrap();
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let mut m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        assert_eq!(vis(&m), vis(&l));
+        assert_eq!(m.sheets[0].filter, l.sheets[0].filter);
+        // When removing it in the reread file, the row gets back the height it had.
+        let mut e2 = Editor::from_package(q).unwrap();
+        e2.filter_values(&mut m, 0, None).unwrap();
+        assert_eq!((vis(&m).len(), m.sheets[0].height.size(2)), (9, 50.));
+        assert_eq!(m.visible(&m.sheets[0], 8, 1), "150");
+        e.undo(&mut l, false);
+        assert_eq!(vis(&l).len(), 9);
+        assert!(l.sheets[0].filter.is_some());
+    }
+
+    fn condition(op: Comparison, v: &str) -> Condition {
+        Condition { op, value: v.into() }
+    }
+
+    #[test]
+    fn single_conditions() {
+        use Comparison::*;
+        let c = |op, v: &str, t: &str, n: Option<f64>| condition(op, v).matches(t, n);
+        assert!(c(Equals, "rojo", " Rojo ", None));
+        assert!(c(Equals, "ro*", "Rosa", None) && !c(Equals, "ro*", "aro", None));
+        assert!(c(Equals, "*sa", "Rosa", None) && c(Equals, "*o*", "Rosa", None) && c(Equals, "r?sa", "rosa", None));
+        assert!(c(NotEquals, "*o*", "azul", None) && !c(NotEquals, "*o*", "rojo", None));
+        assert!(c(Equals, "~*", "*", None) && !c(Equals, "~*", "a", None));
+        assert!(c(Greater, "10", "12", Some(12.)) && !c(Greater, "10", "10", Some(10.)) && c(GreaterOrEqual, "10", "10", Some(10.)));
+        assert!(c(LessThan, "1.5", "1", Some(1.)) && c(Equals, "1.5", "1,5", Some(1.5)));
+        // Texts and numbers are never less or greater than each other.
+        assert!(!c(Greater, "10", "abc", None) && !c(LessThan, "abc", "1", Some(1.)));
+        assert!(c(LessThan, "m", "casa", None) && !c(LessThan, "m", "pera", None));
+        // Empty: blank cells.
+        assert!(c(Equals, "", "", None) && c(NotEquals, "", "x", None));
+    }
+
+    #[test]
+    fn by_condition_and_top() {
+        let mut q = blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let data = [("Nombre", "Importe"), ("Ana", "50"), ("Berta", "10"), ("Carlos", "30"), ("Andrés", "40"), ("Beatriz", "20")];
+        let v: Vec<(u32, u32, String)> = data.iter().enumerate().flat_map(|(i, (a, b))| [(i as u32, 0, a.to_string()), (i as u32, 1, b.to_string())]).collect();
+        e.write(&mut l, 0, v).unwrap();
+        let vis = |l: &Workbook| (1..6).filter(|f| l.sheets[0].height.size(*f) > 0.).collect::<Vec<u32>>();
+        // A filter is put on and used in one step.
+        let r = Range { f0: 0, c0: 0, f1: 5, c1: 1 };
+        let k = Criterion::Conditions { y: false, list: vec![condition(Comparison::Equals, "a*"), condition(Comparison::Equals, "*z")] };
+        e.filter_by(&mut l, 0, 0, Some(k.clone()), Some(r)).unwrap();
+        assert_eq!(vis(&l), [1, 4, 5]);
+        let y = Criterion::Conditions { y: true, list: vec![condition(Comparison::GreaterOrEqual, "20"), condition(Comparison::LessThan, "50")] };
+        e.filter_by(&mut l, 0, 1, Some(y.clone()), None).unwrap();
+        assert_eq!(vis(&l), [4, 5]);
+        // The values offered in the other column are only those left.
+        assert_eq!(l.filter_options(&l.sheets[0], 0).0.len(), 3);
+        e.filter_column(&mut l, 0, 0, None).unwrap();
+        assert_eq!(vis(&l), [3, 4, 5]);
+        let m = Criterion::Top { top: true, percent: false, n: 2. };
+        e.filter_by(&mut l, 0, 1, Some(m.clone()), None).unwrap();
+        assert_eq!(vis(&l), [1, 4]);
+        e.filter_by(&mut l, 0, 1, Some(Criterion::Top { top: false, percent: true, n: 40. }), None).unwrap();
+        assert_eq!(vis(&l), [2, 5]);
+        assert!(e.filter_by(&mut l, 0, 1, Some(Criterion::Top { top: false, percent: true, n: 140. }), None).is_err());
+        // Saved and read again, the same.
+        e.filter_by(&mut l, 0, 0, Some(k), None).unwrap();
+        e.filter_by(&mut l, 0, 1, Some(m), None).unwrap();
+        let b = e.bytes(&l).unwrap();
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let x = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+        assert!(x.contains(r#"<customFilters><customFilter val="a*"/><customFilter val="*z"/></customFilters>"#), "{x}");
+        assert!(x.contains(r#"<top10 val="2"/>"#), "{x}");
+        let m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        assert_eq!(m.sheets[0].filter, l.sheets[0].filter);
+        assert_eq!(vis(&m), [1, 4]);
+        let _ = y;
+    }
+}

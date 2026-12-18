@@ -1,0 +1,680 @@
+//! Format bar, menus, questions and text fields.
+use super::*;
+use render::{Face, Dash};
+
+pub(super) const FORMAT_BAR_HEIGHT: f32 = 34.;
+const ROW_H: f32 = 26.;
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct Choice {
+    pub text: String,
+    pub shortcut: &'static str,
+    /// Without a command it is a separator line.
+    pub order: Option<Action>,
+}
+#[derive(Clone, Debug)]
+pub(super) enum List {
+    Options(Vec<Choice>),
+    /// Font or fill colours.
+    Palette(bool),
+    /// Size of a new table.
+    Grid,
+}
+#[derive(Clone, Debug)]
+pub(super) struct Menu {
+    pub x: f32,
+    pub y: f32,
+    pub what: List,
+    /// Option highlighted with the keyboard.
+    pub which: Option<usize>,
+}
+pub(super) fn op(text: impl Into<String>, shortcut: &'static str, order: Action) -> Choice {
+    Choice { text: text.into(), shortcut, order: Some(order) }
+}
+pub(super) fn rule() -> Choice {
+    Choice::default()
+}
+/// Menus and boxes whose text comes from the document (style and font names): not translated.
+pub(super) fn is_document_cmd(a: Option<Action>) -> bool {
+    matches!(a, Some(Action::Style(_) | Action::Font(_) | Action::StylesMenu | Action::FontsMenu))
+}
+/// N, K, S on the bold, italic and underline buttons are B, I, U in English.
+pub(super) fn format_letter(s: &'static str, a: Action) -> &'static str {
+    if !crate::lang::english() {
+        return s;
+    }
+    match a {
+        Action::Bold => "B",
+        Action::Italic => "I",
+        Action::Underline => "U",
+        _ => s,
+    }
+}
+
+const COLORS: [u32; 40] = [
+    0x000000, 0x404040, 0x7F7F7F, 0xA6A6A6, 0xD9D9D9, 0xF2F2F2, 0xFFFFFF, 0x1F3864, 0x833C0B, 0x385623, //
+    0xC00000, 0xFF0000, 0xFFC000, 0xFFFF00, 0x92D050, 0x00B050, 0x00B0F0, 0x0070C0, 0x002060, 0x7030A0, //
+    0xF4B6B6, 0xFAD7AC, 0xFFF2CC, 0xFFFFCC, 0xE2EFDA, 0xC6E0B4, 0xDDEBF7, 0xBDD7EE, 0xD9E1F2, 0xE4DFEC, //
+    0xE06666, 0xF6B26B, 0xFFD966, 0xFFF176, 0xA9D08E, 0x63BE7B, 0x9BC2E6, 0x5B9BD5, 0x8EA9DB, 0xB4A7D6,
+];
+
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Icon {
+    Undo,
+    Redo,
+    Left,
+    Center,
+    Right,
+    Justify,
+    Fit,
+    Merge,
+    Borders,
+    Fill(Option<u32>),
+    Char(Option<u32>),
+    Bullets,
+    Numbers,
+    Indent(bool),
+    LineRule,
+    Chart,
+}
+fn line(o: &mut Vec<Command>, a: (f32, f32), b: (f32, f32), g: f32, color: u32) {
+    o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: g, color, dash: Dash::Solid });
+}
+
+impl App {
+    /// Icon centred on (x, y), about 16 pixels across.
+    pub(super) fn icon(&mut self, o: &mut Vec<Command>, i: Icon, x: f32, y: f32, color: u32, t: &Theme) {
+        let mut rows = |v: [(f32, f32); 4]| v.iter().enumerate().for_each(|(k, (a, b))| line(o, (x + a, y - 6. + k as f32 * 4.), (x + b, y - 6. + k as f32 * 4.), 1.4, color));
+        match i {
+            Icon::Left => rows([(-7., 7.), (-7., 2.), (-7., 7.), (-7., 0.)]),
+            Icon::Center => rows([(-7., 7.), (-4., 4.), (-7., 7.), (-3., 3.)]),
+            Icon::Right => rows([(-7., 7.), (-2., 7.), (-7., 7.), (0., 7.)]),
+            Icon::Justify => rows([(-7., 7.); 4]),
+            Icon::Chart => {
+                line(o, (x - 7., y + 6.5), (x + 7., y + 6.5), 1.4, color);
+                for (a, al, c) in [(-5.5, 6., color), (-1.5, 11., t.accent), (2.5, 8., color)] {
+                    o.push(Command::Rect { x: x + a, y: y + 5. - al, w: 3., h: al, color: c });
+                }
+            }
+            Icon::Bullets => {
+                rows([(-2., 7.), (-2., -2.), (-2., 7.), (-2., 7.)]);
+                o.truncate(o.len() - 4);
+                for k in [-5., 0., 5.] {
+                    line(o, (x - 2., y + k), (x + 7., y + k), 1.4, color);
+                    o.push(Command::Rect { x: x - 7., y: y + k - 1.2, w: 2.6, h: 2.6, color });
+                }
+            }
+            Icon::Numbers => {
+                for (n, k) in [("1", -5.), ("2", 0.), ("3", 5.)] {
+                    line(o, (x - 1., y + k), (x + 7., y + k), 1.4, color);
+                    self.label(o, n, x - 5., y + k, 8., color, true);
+                }
+            }
+            Icon::Indent(more) => {
+                line(o, (x - 7., y - 6.), (x + 7., y - 6.), 1.4, color);
+                line(o, (x, y - 2.), (x + 7., y - 2.), 1.4, color);
+                line(o, (x, y + 2.), (x + 7., y + 2.), 1.4, color);
+                line(o, (x - 7., y + 6.), (x + 7., y + 6.), 1.4, color);
+                let (a, b) = if more { (-7., -3.) } else { (-3., -7.) };
+                o.push(Command::Polygon { points: vec![(x + a, y - 3.), (x + b, y), (x + a, y + 3.)], color });
+            }
+            Icon::LineRule => {
+                for k in [-5., 0., 5.] {
+                    line(o, (x - 1., y + k), (x + 7., y + k), 1.4, color);
+                }
+                line(o, (x - 5., y - 4.), (x - 5., y + 4.), 1.2, color);
+                for s in [-1., 1.] {
+                    o.push(Command::Polygon { points: vec![(x - 7.5, y + s * 3.), (x - 2.5, y + s * 3.), (x - 5., y + s * 7.)], color });
+                }
+            }
+            Icon::Undo | Icon::Redo => {
+                let s = if i == Icon::Undo { 1. } else { -1. };
+                let p = [(-6., -2.), (2., -2.), (5.5, 0.), (6.5, 3.), (5., 6.), (1., 6.5)];
+                for w in p.windows(2) {
+                    line(o, (x + s * w[0].0, y + w[0].1), (x + s * w[1].0, y + w[1].1), 1.5, color);
+                }
+                line(o, (x - s * 6., y - 2.), (x - s * 2., y - 6.), 1.5, color);
+                line(o, (x - s * 6., y - 2.), (x - s * 2., y + 2.), 1.5, color);
+            }
+            Icon::Fit => {
+                line(o, (x - 7., y - 5.), (x + 7., y - 5.), 1.4, color);
+                line(o, (x - 7., y), (x + 5., y), 1.4, color);
+                line(o, (x + 5., y), (x + 6.5, y + 2.5), 1.4, color);
+                line(o, (x + 6.5, y + 2.5), (x + 5., y + 5.), 1.4, color);
+                line(o, (x + 5., y + 5.), (x, y + 5.), 1.4, color);
+                line(o, (x, y + 5.), (x + 2.5, y + 2.7), 1.4, color);
+                line(o, (x, y + 5.), (x + 2.5, y + 7.3), 1.4, color);
+                line(o, (x - 7., y + 5.), (x - 4., y + 5.), 1.4, color);
+            }
+            Icon::Merge => {
+                o.extend(render::frame(x - 8., y - 6., 16., 12., 1.2, color));
+                line(o, (x - 5., y), (x + 5., y), 1.3, color);
+                for s in [-1., 1.] {
+                    line(o, (x + s * 1.5, y), (x + s * 4., y - 2.5), 1.3, color);
+                    line(o, (x + s * 1.5, y), (x + s * 4., y + 2.5), 1.3, color);
+                }
+            }
+            Icon::Borders => {
+                o.extend(render::frame(x - 7., y - 7., 14., 14., 1.4, color));
+                line(o, (x, y - 6.), (x, y + 6.), 1., t.muted);
+                line(o, (x - 6., y), (x + 6., y), 1., t.muted);
+            }
+            Icon::Fill(c) => {
+                o.push(Command::Polygon { points: vec![(x - 6., y - 1.), (x, y - 7.), (x + 6., y - 1.), (x, y + 4.)], color });
+                o.push(Command::Polygon { points: vec![(x + 6.5, y - 1.), (x + 8.5, y + 3.), (x + 5., y + 3.)], color });
+                o.push(Command::Rect { x: x - 8., y: y + 5., w: 16., h: 3.5, color: c.unwrap_or(t.line) });
+            }
+            Icon::Char(c) => {
+                self.label(o, "A", x, y - 2.5, 15., color, true);
+                o.push(Command::Rect { x: x - 8., y: y + 5., w: 16., h: 3.5, color: c.unwrap_or(color) });
+                o.extend(c.map(|_| render::frame(x - 8., y + 5., 16., 3.5, 0.5, t.line)).into_iter().flatten());
+            }
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn checkbox(&mut self, o: &mut Vec<Command>, x: f32, w: f32, active: bool, a: Action, t: &Theme) -> Rect {
+        let c = [x, TAB_HEIGHT + BAR_HEIGHT + 4., w, FORMAT_BAR_HEIGHT - 8.];
+        let over = inside(c, self.mouse.0, self.mouse.1);
+        if active || over {
+            o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if active { t.active_header } else { t.over } });
+        }
+        if over {
+            self.help = Some((help(a), x, c[1] + c[3]));
+        }
+        self.areas.push((c, a));
+        c
+    }
+    pub(super) fn format(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
+        let y = TAB_HEIGHT + BAR_HEIGHT;
+        o.push(Command::Rect { x: 0., y, w: aw, h: FORMAT_BAR_HEIGHT, color: t.bar });
+        o.push(Command::Rect { x: 0., y: y + FORMAT_BAR_HEIGHT - 1. / self.e, w: aw, h: 1. / self.e, color: t.line });
+        let Some(e) = self.appearance() else { return };
+        let m = y + FORMAT_BAR_HEIGHT / 2.;
+        let mut x = 6.;
+        enum B {
+            I(Icon, bool, Action),
+            T(&'static str, bool, Action),
+            /// Text with its fixed width and an arrow.
+            L(String, f32, Action),
+            Separator,
+        }
+        use B::*;
+        let mut v = vec![I(Icon::Undo, false, Action::Undo), I(Icon::Redo, false, Action::Redo), Separator];
+        if let Some(n) = &e.paragraph {
+            v.push(L(n.clone(), 120., Action::StylesMenu));
+        }
+        v.push(L(e.font.clone(), 120., Action::FontsMenu));
+        v.extend([
+            T("−", false, Action::Size(-1)),
+            L(if e.size > 0. { format!("{}", (e.size * 10.).round() / 10.).replace('.', ",") } else { String::new() }, 44., Action::MenuSize),
+            T("+", false, Action::Size(1)),
+            Separator,
+            T("N", e.bold, Action::Bold),
+            T("K", e.italic, Action::Italic),
+            T("S", e.underline, Action::Underline),
+            I(Icon::Char(e.color), false, Action::MenuColor(false)),
+            I(Icon::Fill(e.fill), false, Action::MenuColor(true)),
+        ]);
+        if e.paragraph.is_none() {
+            v.push(I(Icon::Borders, false, Action::BordersMenu));
+        }
+        v.extend([Separator, I(Icon::Left, e.align == 0, Action::HAlign(0)), I(Icon::Center, e.align == 1, Action::HAlign(1)), I(Icon::Right, e.align == 2, Action::HAlign(2))]);
+        if e.paragraph.is_some() {
+            v.extend([I(Icon::Justify, e.align == 3, Action::HAlign(3)), Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu), Separator, L("Insertar".into(), 78., Action::InsertMenu), L("Revisar".into(), 78., Action::Writer(super::writer::Extra::ReviewMenu))]);
+        } else {
+            v.extend([
+                I(Icon::Fit, e.wrap_text, Action::WrapText),
+                I(Icon::Merge, e.merged_at, Action::Merge),
+                Separator,
+                L(e.format.clone(), 104., Action::FormatMenu),
+                T(::ooxml::regional::current().currency, false, Action::Format(3)),
+                T("%", false, Action::Format(5)),
+                T(",0−", false, Action::Decimals(-1)),
+                T(",0+", false, Action::Decimals(1)),
+                Separator,
+                T("Σ", false, Action::Sum),
+                T("A↓Z", false, Action::Sort(false)),
+                T("Z↓A", false, Action::Sort(true)),
+                I(Icon::Chart, false, Action::ChartMenu),
+            ]);
+        }
+        for b in v {
+            if x > aw - 30. {
+                break;
+            }
+            match b {
+                Separator => {
+                    o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: FORMAT_BAR_HEIGHT - 16., color: t.line });
+                    x += 7.;
+                }
+                I(i, active, a) => {
+                    let c = self.checkbox(o, x, 28., active, a, t);
+                    let gray = matches!(a, Action::Undo) && !e.can.0 || matches!(a, Action::Redo) && !e.can.1;
+                    self.icon(o, i, c[0] + 14., m, if gray { t.line } else { t.text }, t);
+                    x += 29.;
+                }
+                T(s, active, a) => {
+                    let s = format_letter(s, a);
+                    let w = (self.width(s, SIZE, false) + 14.).max(26.);
+                    let c = self.checkbox(o, x, w, active, a, t);
+                    match a {
+                        Action::Bold | Action::Italic => {
+                            let face = self.fonts.find("Carlito", a == Action::Bold, a == Action::Italic);
+                            let shape = self.fonts.shape_text(&face, s);
+                            o.push(Command::Text { x: c[0] + (w - shape.width * 15.) / 2., y: m + 5., size: 15., color: t.text, shape, rotation: 0. });
+                        }
+                        _ => {
+                            self.label(o, s, c[0] + w / 2., m, 15., t.text, true);
+                            if a == Action::Underline {
+                                line(o, (c[0] + w / 2. - 5., m + 8.), (c[0] + w / 2. + 5., m + 8.), 1.3, t.text);
+                            }
+                        }
+                    }
+                    x += w + 1.;
+                }
+                L(s, w, a) => {
+                    let c = self.checkbox(o, x, w, false, a, t);
+                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1. / self.e, t.line));
+                    if is_document_cmd(Some(a)) {
+                        self.raw_clipped(o, &s, x + 6., m, w - 20., SIZE, t.text);
+                    } else {
+                        self.clipped(o, &s, x + 6., m, w - 20., SIZE, t.text);
+                    }
+                    let fx = x + w - 9.;
+                    line(o, (fx - 3., m - 1.5), (fx, m + 1.5), 1.3, t.muted);
+                    line(o, (fx, m + 1.5), (fx + 3., m - 1.5), 1.3, t.muted);
+                    x += w + 2.;
+                }
+            }
+        }
+    }
+    /// What the button under the mouse does.
+    pub(super) fn paint_help(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
+        let Some((s, x, y)) = self.help.take().filter(|a| !a.0.is_empty() && self.menu.is_none()) else { return };
+        let w = self.width(s, 13., false) + 14.;
+        let x = x.min(aw - w - 4.).max(2.);
+        o.push(Command::Rect { x, y: y + 8., w, h: 22., color: t.text });
+        self.label(o, s, x + 7., y + 19., 13., t.bar, false);
+    }
+
+    // ---------- Menus ----------
+
+    pub(super) fn open_menu(&mut self, x: f32, y: f32, v: Vec<Choice>) {
+        self.menu = Some(Menu { x, y, what: List::Options(v), which: None });
+        // Whatever drops down from it opens in the same place.
+        self.menu_pos = (x, y);
+    }
+    /// Opens a button's menu, just below it.
+    pub(super) fn drop_down(&mut self, a: Action) {
+        // These come out of another menu, in the same place.
+        let continues = matches!(a, Action::TableMenu | Action::PageMenu | Action::ChartMenu);
+        let Some(c) = self.areas.iter().find(|z| z.1 == a).map(|z| z.0).or(continues.then_some([0.; 4])) else { return };
+        let (x, y) = if continues { self.menu_pos } else { (c[0], c[1] + c[3] + 1.) };
+        self.menu_pos = (x, y);
+        let any = matches!(self.view(), Some(View::Sheet(_) | View::Word(_)));
+        let v = match a {
+            Action::FileMenu => {
+                let mut v = self.new_options();
+                v.insert(1, op("Nuevo desde plantilla…", "", Action::Common(super::common::Op::Templates)));
+                if self.is_current_drawing() {
+                    v.extend(super::impress::drawing_file_menu());
+                } else if self.is_presentation() {
+                    v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Presentar", "F5", Action::Present), op("Exportar a PDF…", "", Action::ExportPdf), op("Exportar diapositiva como PNG…", "", Action::Impress(super::impress::Op::ExportPng)), op("Exportar todas como PNG…", "", Action::Impress(super::impress::Op::Master(super::impress::OpP::PngAll))), op("Exportar diapositiva como SVG…", "", Action::Impress(super::impress::Op::Drawing(super::impress::OpD::Export(true)))), op("Imprimir…", "Ctrl+P", Action::Print)]);
+                } else if any {
+                    v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs)]);
+                }
+                if matches!(self.view(), Some(View::Sheet(_) | View::Word(_))) {
+                    v.push(op("Guardar como plantilla…", "", Action::Common(super::common::Op::SaveTemplate)));
+                }
+                if matches!(self.view(), Some(View::Sheet(_) | View::Word(_))) {
+                    v.extend([op("Configurar página…", "", Action::PageMenu), op("Encabezado…", "", Action::OpenHeaderFooter(false)), op("Pie y número de página…", "", Action::OpenHeaderFooter(true)), op("Exportar a PDF…", "", Action::ExportPdf), op("Imprimir…", "Ctrl+P", Action::Print)]);
+                }
+                v.extend(self.tools_file_menu());
+                if !self.tabs.is_empty() {
+                    v.extend([rule(), op("Ver con LibreOffice", "", Action::Libreoffice), op("Cerrar", "Ctrl+W", Action::CloseCurrent)]);
+                }
+                v
+            }
+            Action::FontsMenu => super::sheet::FONTS.iter().enumerate().map(|(i, f)| op(*f, "", Action::Font(i as u8))).collect(),
+            Action::MenuSize => super::sheet::SIZES.iter().enumerate().map(|(i, f)| op(f.to_string(), "", Action::SetSize(i as u8))).collect(),
+            Action::FormatMenu => (0..super::sheet::FORMATS.len()).map(|i| op(super::sheet::format_label(i), "", Action::Format(i as u8))).collect(),
+            Action::BordersMenu => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Action::Borders(i as u8))).collect(),
+            Action::ChartMenu => ::spreadsheet::objects::CHARTS.iter().enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8))).collect(),
+            Action::StylesMenu => match self.view() {
+                Some(View::Word(v)) => v.styles().into_iter().enumerate().map(|(i, s)| op(s, "", Action::Style(i as u8))).collect(),
+                _ => return,
+            },
+            Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(format!("{f}").replace('.', ","), "", Action::LineRule(i as u8))).collect(),
+            Action::InsertMenu => {
+                let mut v = vec![op("Tabla…", "", Action::TableMenu), op("Imagen…", "", Action::Image), op("Ecuación…", "", Action::Equation), op("Salto de página", "Ctrl+Intro", Action::PageBreak)];
+                v.extend(self.writer_insert_menu());
+                if matches!(self.view(), Some(View::Word(_))) {
+                    v.extend(self.layout_insert_options());
+                }
+                if matches!(self.view(), Some(View::Word(v)) if v.in_table()) {
+                    v.extend(super::word::table_options());
+                }
+                v
+            }
+            Action::PageMenu => self.page_options(),
+            Action::TableMenu => {
+                self.menu = Some(Menu { x, y, what: List::Grid, which: None });
+                return;
+            }
+            Action::MenuColor(fill) => {
+                self.menu = Some(Menu { x, y, what: List::Palette(fill), which: None });
+                return;
+            }
+            _ => return,
+        };
+        self.open_menu(x, y, v);
+    }
+    fn page_options(&mut self) -> Vec<Choice> {
+        use ooxml::paper::{self, Page, MARGINS, PAPERS};
+        if matches!(self.view(), Some(View::Word(_))) {
+            if let Err(e) = self.prepare_word() {
+                self.notify(e);
+                return vec![];
+            }
+        }
+        let (w, h, m, excel) = match self.view() {
+            Some(View::Sheet(v)) => {
+                let Some(h) = v.sheet() else { return vec![] };
+                let (p, m) = (h.print.paper, h.print.margin);
+                (p.0, p.1, [m[2], m[1], m[3], m[0]], Some((h.print.fit, h.print.scale, h.print.gridlines)))
+            }
+            Some(View::Word(v)) => {
+                let Some(s) = v.section() else { return vec![] };
+                (s.width, s.height, s.margin, None)
+            }
+            _ => return vec![],
+        };
+        let o = |on: bool, t: &str, p: Page| op(format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(t)), "", Action::Page(p));
+        let mut v = vec![o(w <= h, crate::lang::trc("papel", "Vertical"), Page::Rotated(false)), o(w > h, crate::lang::trc("papel", "Horizontal"), Page::Rotated(true)), rule()];
+        v.extend(PAPERS.iter().enumerate().map(|(i, p)| o(paper::paper(w, h) == Some(i as u8), p.0, Page::Paper(i as u8))));
+        v.push(rule());
+        v.extend(MARGINS.iter().enumerate().map(|(i, p)| o(paper::margins(m) == Some(i as u8), p.0, Page::Margins(i as u8))));
+        v.extend(self.layout_page_options());
+        if let Some((a, e, c)) = excel {
+            v.push(rule());
+            for (t, x) in [("Tamaño real", None), ("Ajustar las columnas a una página", Some((1, 0))), ("Ajustar la hoja a una página", Some((1, 1)))] {
+                v.push(o(a == x && (x.is_some() || e == 1.), t, Page::Fit(x)));
+            }
+            v.extend([rule(), o(c, "Imprimir las líneas de la cuadrícula", Page::Gridlines(!c))]);
+        }
+        v
+    }
+    pub(super) fn paint_menu(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let Some(m) = self.menu.clone() else { return };
+        // Clicking outside closes it.
+        self.areas.push(([0., 0., aw, ah], Action::CloseMenu));
+        let frame = |o: &mut Vec<Command>, c: Rect| {
+            o.push(Command::Overlay { x: c[0] + 2., y: c[1] + 3., w: c[2], h: c[3], color: 0, alpha: 0.18 });
+            o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.bar });
+            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
+        };
+        match m.what {
+            List::Options(v) => {
+                let mut w = 120f32;
+                for x in &v {
+                    let a = if x.shortcut.is_empty() { 0. } else { self.width(x.shortcut, 13., false) + 24. };
+                    let tw = if is_document_cmd(x.order) { self.raw_width(&x.text, SIZE, false) } else { self.width(&x.text, SIZE, false) };
+                    w = w.max(tw + a + 32.);
+                }
+                let height = |x: &Choice| if x.order.is_some() { ROW_H } else { 9. };
+                let h: f32 = v.iter().map(height).sum::<f32>() + 8.;
+                // In two columns if it does not fit vertically.
+                let cols = (h / (ah - 8.)).ceil().max(1.);
+                let by = (v.len() as f32 / cols).ceil() as usize;
+                let h = v.chunks(by.max(1)).map(|c| c.iter().map(height).sum::<f32>()).fold(0., f32::max) + 8.;
+                let (x, y) = (m.x.min(aw - w * cols - 4.).max(2.), if m.y + h > ah { (ah - h - 2.).max(2.) } else { m.y });
+                frame(o, [x, y, w * cols, h]);
+                for (k, group) in v.chunks(by.max(1)).enumerate() {
+                    let (x, mut yy) = (x + k as f32 * w, y + 4.);
+                    for (i, q) in group.iter().enumerate() {
+                        let Some(a) = q.order else {
+                            o.push(Command::Rect { x: x + 8., y: yy + 4., w: w - 16., h: 1. / self.e, color: t.line });
+                            yy += 9.;
+                            continue;
+                        };
+                        let c = [x + 3., yy, w - 6., ROW_H];
+                        if inside(c, self.mouse.0, self.mouse.1) || m.which == Some(k * by + i) {
+                            o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.over });
+                        }
+                        // The keyboard's entry, visible as such.
+                        if m.which == Some(k * by + i) {
+                            o.extend(render::frame(c[0], c[1], c[2], c[3], 1.5, t.accent));
+                        }
+                        if is_document_cmd(q.order) {
+                            self.raw_label(o, &q.text, x + 14., yy + ROW_H / 2., SIZE, t.text, false);
+                        } else {
+                            self.label(o, &q.text, x + 14., yy + ROW_H / 2., SIZE, t.text, false);
+                        }
+                        if !q.shortcut.is_empty() {
+                            let a = self.width(q.shortcut, 13., false);
+                            self.label(o, q.shortcut, x + w - a - 12., yy + ROW_H / 2., 13., t.muted, false);
+                        }
+                        self.areas.push((c, a));
+                        yy += ROW_H;
+                    }
+                }
+            }
+            List::Grid => {
+                let c = [m.x.min(aw - 196.).max(2.), m.y, 192., 214.];
+                frame(o, c);
+                let mut size = (0, 0);
+                for f in 0..8u8 {
+                    for k in 0..8u8 {
+                        let q = [c[0] + 8. + k as f32 * 22., c[1] + 30. + f as f32 * 22., 22., 22.];
+                        if inside(q, self.mouse.0, self.mouse.1) {
+                            size = (f + 1, k + 1);
+                        }
+                        self.areas.push((q, Action::Table(f + 1, k + 1)));
+                    }
+                }
+                for f in 0..8u8 {
+                    for k in 0..8u8 {
+                        let (x, y) = (c[0] + 9. + k as f32 * 22., c[1] + 31. + f as f32 * 22.);
+                        let on = f < size.0 && k < size.1;
+                        o.push(Command::Rect { x, y, w: 19., h: 19., color: if on { t.active_header } else { t.field } });
+                        o.extend(render::frame(x, y, 19., 19., 1., if on { t.accent } else { t.line }));
+                    }
+                }
+                let s = if size.0 > 0 { trf!("{} filas × {} columnas", size.0, size.1) } else { "Tamaño de la tabla".into() };
+                self.label(o, &s, c[0] + 10., c[1] + 16., SIZE, t.text, false);
+            }
+            List::Palette(fill) => {
+                let c = [m.x.min(aw - 238.).max(2.), m.y, 234., 4. * 22. + ROW_H + 18.];
+                frame(o, c);
+                let s = if fill { "Sin relleno" } else { "Automático" };
+                self.button(o, s, c[0] + 5., c[1] + 5., ROW_H, Action::Color(fill, None), t);
+                for (i, k) in COLORS.iter().enumerate() {
+                    let q = [c[0] + 8. + (i % 10) as f32 * 22., c[1] + ROW_H + 10. + (i / 10) as f32 * 22., 19., 19.];
+                    o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: *k });
+                    let over = inside(q, self.mouse.0, self.mouse.1);
+                    o.extend(render::frame(q[0], q[1], q[2], q[3], if over { 2. } else { 1. }, if over { t.accent } else { t.line }));
+                    self.areas.push((q, Action::Color(fill, Some(*k))));
+                }
+            }
+        }
+    }
+    /// Keys while a menu is open. Returns the chosen command.
+    pub(super) fn menu_key(&mut self, k: Key) -> Option<Action> {
+        let m = self.menu.as_mut()?;
+        let List::Options(v) = &m.what else {
+            if k == Key::Esc {
+                self.menu = None;
+            }
+            return None;
+        };
+        let n = v.len() as i32;
+        let step = |i: i32, d: i32| (1..=n).map(|k| (i + d * k).rem_euclid(n)).find(|i| v[*i as usize].order.is_some()).map(|i| i as usize);
+        match k {
+            Key::Down => m.which = step(m.which.map_or(-1, |c| c as i32), 1),
+            Key::Up => m.which = step(m.which.map_or(n, |c| c as i32), -1),
+            Key::Enter => {
+                let a = m.which.and_then(|i| v[i].order);
+                self.menu = None;
+                return a;
+            }
+            Key::Esc => self.menu = None,
+            _ => {}
+        }
+        None
+    }
+
+    // ---------- Questions ----------
+
+    pub(super) fn paint_prompt(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        let Some(p) = self.prompt.take() else { return };
+        self.areas.clear();
+        o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.35 });
+        let widths: Vec<f32> = p.buttons.iter().map(|b| self.width(b.0, SIZE, false) + 32.).collect();
+        let w = (self.width(&p.text, 17., false) + 48.).max(self.width(&p.detail, SIZE, false) + 48.).max(widths.iter().sum::<f32>() + 60.).clamp(320f32.min(aw - 10.), (aw - 10.).max(320f32.min(aw)));
+        let h = 138.;
+        let (x, y) = ((aw - w) / 2., ((ah - h) / 2.).max(2.));
+        o.push(Command::Rect { x, y, w, h, color: t.bar });
+        o.extend(render::frame(x, y, w, h, 1., t.line));
+        self.clipped(o, &p.text, x + 24., y + 32., w - 48., 17., t.text);
+        self.clipped(o, &p.detail, x + 24., y + 60., w - 48., SIZE, t.muted);
+        let mut bx = x + w - 20.;
+        for (i, (s, a)) in p.buttons.iter().enumerate().rev() {
+            bx -= widths[i];
+            let c = [bx, y + h - 46., widths[i], 30.];
+            let over = inside(c, self.mouse.0, self.mouse.1);
+            let color = if i == 0 { t.accent } else if over { t.over } else { t.field };
+            o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color });
+            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if over { t.text } else { t.line }));
+            self.label(o, s, bx + widths[i] / 2., c[1] + 15., SIZE, if i == 0 { 0xFFFFFF } else { t.text }, true);
+            self.areas.push((c, *a));
+            bx -= 8.;
+        }
+        self.prompt = Some(p);
+    }
+
+    // ---------- Text fields ----------
+
+    /// Draws an editable text with its selection and cursor. Returns how far it scrolled.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn paint_field(&mut self, o: &mut Vec<Command>, c: &TextField, bbox: Rect, face: &Arc<Face>, size: f32, color: u32, t: &Theme) -> DrawnField {
+        let [x, y, w, h] = bbox;
+        let step = face.height() * size;
+        let lines: Vec<&str> = c.text.split('\n').collect();
+        let single = lines.len() == 1;
+        let shapes: Vec<_> = lines.iter().map(|l| self.fonts.shape_text(face, l)).collect();
+        // Line and position of the cursor.
+        let position = |i: usize| {
+            let l = c.text[..i].matches('\n').count();
+            let begin = c.text[..i].rfind('\n').map_or(0, |k| k + 1);
+            (l, shapes[l].x_of(i - begin) * size)
+        };
+        let (lc, xc) = position(c.cur);
+        let dx = (xc - w + 4.).max(0.);
+        let y0 = if single { y + (h - step) / 2. } else { y + 1. - ((lc + 1) as f32 * step - h + 2.).max(0.) };
+        o.push(Command::Clip { x: x - 1., y, w: w + 2., h });
+        let (a, b) = c.range();
+        if a != b {
+            let ((la, xa), (lb, xb)) = (position(a), position(b));
+            for (l, f) in shapes.iter().enumerate().take(lb + 1).skip(la) {
+                let p = if l == la { xa } else { 0. };
+                let q = if l == lb { xb } else { f.width * size + size * 0.3 };
+                o.push(Command::Overlay { x: x + p - dx, y: y0 + l as f32 * step, w: q - p, h: step, color: t.accent, alpha: 0.3 });
+            }
+        }
+        for (l, f) in shapes.iter().enumerate() {
+            let base = y0 + l as f32 * step + (face.ascent + face.line_gap) * size;
+            if base > y - step && base < y + h + step {
+                o.push(Command::Text { x: x - dx, y: base, size, color, shape: f.clone(), rotation: 0. });
+            }
+        }
+        o.push(Command::Rect { x: x + xc - dx, y: y0 + lc as f32 * step, w: 1.3, h: step, color });
+        o.push(Command::EndClip);
+        DrawnField { bbox, dx, y0, step, size, face: face.clone() }
+    }
+    /// Position in the text under the mouse.
+    pub(super) fn byte_at(&mut self, c: &TextField, e: &DrawnField, x: f32, y: f32) -> usize {
+        let l = ((y - e.y0) / e.step).floor().max(0.) as usize;
+        let mut begin = 0;
+        let n = c.text.matches('\n').count();
+        for (k, s) in c.text.split('\n').enumerate() {
+            if k == l.min(n) {
+                let f = self.fonts.shape_text(&e.face, s);
+                return begin + f.byte_at((x - e.bbox[0] + e.dx) / e.size).min(s.len());
+            }
+            begin += s.len() + 1;
+        }
+        c.text.len()
+    }
+}
+/// How a field was drawn, to know where a click lands.
+#[derive(Clone)]
+pub(super) struct DrawnField {
+    pub bbox: Rect,
+    pub dx: f32,
+    pub y0: f32,
+    pub step: f32,
+    pub size: f32,
+    pub face: Arc<Face>,
+}
+
+/// Format of the selection, for the bar.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Appearance {
+    pub font: String,
+    pub size: f32,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strike: bool,
+    pub color: Option<u32>,
+    pub fill: Option<u32>,
+    /// 0 left, 1 centre, 2 right, 3 justified.
+    pub align: u8,
+    pub wrap_text: bool,
+    pub merged_at: bool,
+    pub format: String,
+    /// Paragraph style, only in Word.
+    pub paragraph: Option<String>,
+    pub list: u8,
+    pub can: (bool, bool),
+}
+
+fn help(a: Action) -> &'static str {
+    match a {
+        Action::Undo => "Deshacer (Ctrl+Z)",
+        Action::Redo => "Rehacer (Ctrl+Y)",
+        Action::Bold => "Negrita (Ctrl+N)",
+        Action::Italic => "Cursiva (Ctrl+K)",
+        Action::Underline => "Subrayado (Ctrl+U)",
+        Action::MenuColor(false) => "Color de la letra",
+        Action::MenuColor(true) => "Color de fondo",
+        Action::BordersMenu => "Bordes",
+        Action::ChartMenu => "Insertar gráfico",
+        Action::HAlign(0) => "Alinear a la izquierda",
+        Action::HAlign(1) => "Centrar",
+        Action::HAlign(2) => "Alinear a la derecha",
+        Action::HAlign(_) => "Justificar",
+        Action::WrapText => "Ajustar el texto a la celda",
+        Action::Merge => "Combinar o separar celdas",
+        Action::FormatMenu => "Formato de número",
+        Action::Format(3) if ::ooxml::regional::current().currency != "€" => "Moneda",
+        Action::Format(3) => "Euros",
+        Action::Format(5) => "Porcentaje",
+        Action::Decimals(1) => "Más decimales",
+        Action::Decimals(_) => "Menos decimales",
+        Action::Sum => "Sumar (Alt+=)",
+        Action::Sort(false) => "Ordenar de menor a mayor",
+        Action::Sort(true) => "Ordenar de mayor a menor",
+        Action::Size(1) => "Letra más grande",
+        Action::Size(_) | Action::MenuSize => "Tamaño de la letra",
+        Action::FontsMenu => "Tipo de letra",
+        Action::StylesMenu => "Estilo del párrafo",
+        Action::ListText(false) => "Lista con viñetas",
+        Action::ListText(true) => "Lista numerada",
+        Action::Indent(-1) => "Menos sangría",
+        Action::Indent(_) => "Más sangría",
+        Action::LineSpacingMenu => "Espacio entre líneas",
+        Action::InsertMenu => "Insertar tabla, imagen o salto",
+        _ => "",
+    }
+}
