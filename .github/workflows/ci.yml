@@ -32,6 +32,42 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # TEMPORARY diagnosis of the Windows screenshot crash (removed before merging).
+      - name: Diagnose the Windows screenshot crash under cdb (temporary)
+        if: runner.os == 'Windows'
+        continue-on-error: true
+        timeout-minutes: 40
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $ErrorActionPreference = 'Continue'
+          cargo build --release --locked -p app
+          $cdb = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\Debuggers\x64\cdb.exe'
+          "cdb present: $(Test-Path $cdb)"
+          $env:_NT_SYMBOL_PATH = "srv*$env:RUNNER_TEMP\sym*https://msdl.microsoft.com/download/symbols"
+          $script = Join-Path $env:RUNNER_TEMP 'cdb.txt'
+          Set-Content -Path $script -Value @(
+            'sxe -c ".echo ===== ACCESS VIOLATION =====; .lastevent; r; kb 30; !address @rip; !analyze -v; lm; ~*kb 12; q" av',
+            'g',
+            'q'
+          )
+          foreach ($i in 1..3) {
+            "===== screenshot run $i ====="
+            $null | & $cdb -G -cf $script target\release\rustyoffice.exe --screenshot +docx "w$i.png" --component rustywriter
+            "cdb exit code: $LASTEXITCODE"
+          }
+          "===== screenshot with typed words (the main thread waits for the system languages) ====="
+          $null | & $cdb -G -cf $script target\release\rustyoffice.exe --screenshot +docx w4.png --component rustywriter --script 't:Hola mundo'
+          "cdb exit code: $LASTEXITCODE"
+          "===== plain runs without a debugger ====="
+          foreach ($i in 1..3) {
+            # Piped, so PowerShell waits for a GUI-subsystem program and sees its exit code.
+            & target\release\rustyoffice.exe --screenshot +docx "p$i.png" --component rustywriter | Out-Host
+            "exit code: $LASTEXITCODE ($('{0:X8}' -f $LASTEXITCODE))"
+          }
+          "===== the real Windows checker, in a test ====="
+          cargo test --locked -p spellcheck windows_checker -- --nocapture
+          "test exit code: $LASTEXITCODE"
       - run: cargo test --workspace --locked
       - run: cargo build --release --locked -p app
       - name: Smoke test (help, drawing without a window, PDF)
@@ -68,6 +104,15 @@ jobs:
           for _ in $(seq 50); do [ -e /tmp/.X11-unix/X99 ] && break; sleep .1; done
           RUSTYOFFICE_X11_TEST_DISPLAY=:99 cargo test --locked -p app x11_clipboard -- --test-threads=1
           kill %1
+      # TEMPORARY diagnosis of weston not starting (removed before merging).
+      - name: Why weston does not start (temporary)
+        continue-on-error: true
+        shell: bash
+        run: |
+          weston --version
+          d=$(mktemp -d); chmod 700 "$d"
+          XDG_RUNTIME_DIR=$d timeout 5 weston --backend=headless --fake-seat --shell=kiosk --no-config --socket=probe --idle-time=0 2>&1 | head -40 || true
+          rm -rf "$d"
       # The Wayland ones on a headless weston that the script starts and stops.
       - name: Wayland clipboard against a headless weston
         shell: bash

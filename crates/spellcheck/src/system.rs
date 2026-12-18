@@ -477,6 +477,31 @@ mod tests {
         assert!(Checker::threaded(|| Err("no".into())).is_err());
     }
 
+    /// The real checker on Windows: its threads start and end without touching a COM object
+    /// after leaving the apartment (an enumerator released after `CoUninitialize` crashed the
+    /// program while it exited).
+    #[cfg(windows)]
+    #[test]
+    fn windows_checker_threads_start_and_end_cleanly() {
+        let mut tags = vec![];
+        for _ in 0..3 {
+            tags = native::languages();
+        }
+        // Without the Spell Checking API or any language there is nothing more to try.
+        let Some(tag) = tags.iter().find(|t| t.starts_with("en")).or(tags.first()).cloned() else { return };
+        for _ in 0..3 {
+            let t = tag.clone();
+            let c = Checker::threaded(move || native::open(&t)).unwrap();
+            if tag.starts_with("en") {
+                assert_eq!(c.check_now(&["hello", "qzxwvkjq"]), [false, true]);
+                assert!(c.suggest("helo", 5).len() <= 5);
+            } else {
+                assert_eq!(c.check_now(&["a", "b"]).len(), 2);
+            }
+            drop(c);
+        }
+    }
+
     #[test]
     fn inline_works_only_on_its_thread() {
         let c = Arc::new(Checker::inline(Box::new(Fake)));
