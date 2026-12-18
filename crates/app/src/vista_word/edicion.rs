@@ -47,6 +47,10 @@ impl VistaWord {
     pub fn con_editor(&self) -> bool {
         self.edita.is_some()
     }
+    /// The document being edited, whose paragraphs carry ids.
+    pub fn documento(&self) -> Option<&documento::Documento> {
+        self.edita.as_ref().map(|e| &e.ed.doc)
+    }
     pub fn cambiado(&self) -> bool {
         self.edita.as_ref().is_some_and(|e| e.ed.cambiado())
     }
