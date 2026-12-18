@@ -2,6 +2,7 @@
 pub mod analizar;
 pub mod condicional;
 pub mod csv;
+pub mod dinamica;
 pub mod entrada;
 pub mod estilos;
 pub mod evaluar;
