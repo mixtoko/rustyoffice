@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress and RustyDraw](docs/images/hero.png)
 
-> **Status: alpha.** v0.1.0-alpha is the first public release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
+> **Status: alpha.** v0.2.0-alpha is the latest release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
 
 ## The suite
 | App | For | Opens and saves |
