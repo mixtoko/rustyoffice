@@ -89,3 +89,34 @@ fn bordes_marca_de_agua_y_pares() {
     let t = vw(&mut b).documento().unwrap().secciones[0].bloques.iter().find_map(|x| if let documento::Bloque::Parrafo(p) = x { Some(p.trozos.iter().filter(|t| matches!(t.cont, documento::Cont::NumPagina | documento::Cont::NumPaginas)).count()) } else { None });
     assert_eq!(t, Some(2));
 }
+
+#[test]
+fn tabulaciones_con_relleno_desde_el_dialogo() {
+    let mut b = banco();
+    b.app.orden_maq(Am::Tabulaciones);
+    assert!(b.app.maq.dialogo.is_some());
+    b.pintar();
+    poner(&mut b, 0, "12,5");
+    elegir(&mut b, 1, 2);
+    elegir(&mut b, 2, 1);
+    aceptar(&mut b);
+    let tabs = |b: &mut Banco| {
+        let v = vw(b);
+        let s = v.seleccion_actual().unwrap();
+        v.editor().unwrap().parrafo(s.1.p).unwrap().prop.tabs.clone()
+    };
+    let t = tabs(&mut b);
+    assert_eq!(t.len(), 1);
+    assert!((t[0].pos - 12.5 * 28.3465).abs() < 0.5 && t[0].tipo == documento::Alin::Derecha && t[0].lider == Some('.'), "{t:?}");
+    // A wrong position keeps the dialog open; «remove» clears them.
+    b.app.orden_maq(Am::Tabulaciones);
+    poner(&mut b, 0, "abc");
+    b.app.orden_maq(Am::Aceptar);
+    assert!(b.app.maq.dialogo.as_ref().is_some_and(|d| d.error.is_some()));
+    poner(&mut b, 0, "");
+    if let Some((_, Valor::Si(x))) = b.app.maq.dialogo.as_mut().unwrap().campos.get_mut(3) {
+        *x = true;
+    }
+    aceptar(&mut b);
+    assert!(tabs(&mut b).is_empty());
+}

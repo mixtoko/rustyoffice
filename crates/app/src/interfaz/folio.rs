@@ -370,6 +370,7 @@ impl App {
             op("Campos y primera página…", "", f(Mas::MenuCampos)),
             raya(),
             op("Párrafo…", "", f(Mas::Parrafo)),
+            op("Tabulaciones…", "", Accion::Maq(super::maqueta::Am::Tabulaciones)),
         ]
     }
     /// Lo que Folio añade al menú del botón derecho.
@@ -392,6 +393,7 @@ impl App {
             o.extend([op("Aceptar el cambio", "", f(Mas::Decidir(true))), op("Rechazar el cambio", "", f(Mas::Decidir(false)))]);
         }
         o.push(op("Párrafo…", "", f(Mas::Parrafo)));
+        o.push(op("Tabulaciones…", "", Accion::Maq(super::maqueta::Am::Tabulaciones)));
         o
     }
     /// Atajos propios. Devuelve si la tecla era suya.
@@ -466,7 +468,7 @@ impl App {
                     ("Primera línea (cm)", c(cm(x.primera))),
                     ("Espacio antes (pt)", c(format!("{}", x.antes.round()))),
                     ("Espacio después (pt)", c(format!("{}", x.despues.round()))),
-                    ("Interlineado (veces)", c(format!("{}", (x.interlinea * 100.).round() / 100.).replace('.', ","))),
+                    ("Interlineado (veces, pt o mín pt)", c(super::maqueta::parrafo_mas::texto_interlinea(x.interlinea))),
                 ];
                 d.alin = match x.alin {
                     Alin::Centro => 1,
@@ -474,7 +476,14 @@ impl App {
                     Alin::Justificado => 3,
                     _ => 0,
                 };
-                d.marcas = vec![("Mantener con el siguiente", x.con_siguiente), ("Control de viudas y huérfanas", x.viudas), ("Borde alrededor", x.borde), ("Sombreado", x.fondo.is_some())];
+                d.marcas = vec![
+                    ("Mantener con el siguiente", x.con_siguiente),
+                    ("Control de viudas y huérfanas", x.viudas),
+                    ("Borde alrededor", x.borde),
+                    ("Sombreado", x.fondo.is_some()),
+                    ("No dividir el párrafo", x.juntas),
+                    ("Salto de página antes", x.salto_antes),
+                ];
                 d.fondo = x.fondo;
             }
             Que::Especiales => d.campos.push(("Buscar", Campo::default())),
@@ -535,7 +544,7 @@ impl App {
             Que::Parrafo => {
                 let n = |i: usize| numero(&texto(i));
                 let k = 28.3465;
-                let (Some(izq), Some(der), Some(pri), Some(antes), Some(desp), Some(int)) = (n(0), n(1), n(2), n(3), n(4), n(5)) else {
+                let (Some(izq), Some(der), Some(pri), Some(antes), Some(desp), Some(int)) = (n(0), n(1), n(2), n(3), n(4), super::maqueta::parrafo_mas::leer_interlinea(&texto(5))) else {
                     self.folio.dialogo = Some(d);
                     self.foco = Some(Cual::Folio(0));
                     return self.anotar("Revisa los números del párrafo");
@@ -547,12 +556,14 @@ impl App {
                     primera: (pri * k).clamp(-1000., 1000.),
                     antes: antes.clamp(0., 1500.),
                     despues: desp.clamp(0., 1500.),
-                    interlinea: int.clamp(0.5, 10.),
+                    interlinea: int,
                     alin: [Alin::Izquierda, Alin::Centro, Alin::Derecha, Alin::Justificado][d.alin as usize % 4],
                     con_siguiente: m(0),
                     viudas: m(1),
                     borde: m(2),
                     fondo: m(3).then(|| d.fondo.unwrap_or(0xE7E6E6)),
+                    juntas: m(4),
+                    salto_antes: m(5),
                 };
                 self.editar_word(|e, s| e.parrafos_con(s, &FormatoP::Datos(x)));
             }

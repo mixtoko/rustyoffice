@@ -155,3 +155,35 @@ fn rotulo_de_word_con_colores_y_opacidad() {
     assert!(s.bordes[1].is_none());
     assert!(!d.avisos.iter().any(|a| a.contains("marca de agua")), "{:?}", d.avisos);
 }
+
+#[test]
+fn tabuladores_con_relleno() {
+    let estilo = "<w:p><w:pPr><w:tabs><w:tab w:val=\"left\" w:pos=\"1440\"/></w:tabs></w:pPr><w:r><w:t>a</w:t></w:r></w:p>";
+    let mut e = con(estilo);
+    let s = (e.inicio(), e.inicio());
+    let t = Tabulador { pos: 300., tipo: Alin::Derecha, decimal: false, lider: Some('.') };
+    e.tabuladores(s, &[t]).unwrap();
+    let p = &e.parrafo(e.inicio().p).unwrap().prop;
+    assert_eq!(p.tabs, vec![t]);
+    let x = parte(&mut e, "word/document.xml");
+    assert!(x.contains("w:val=\"clear\" w:pos=\"1440\"") && x.contains("w:val=\"right\" w:pos=\"6000\" w:leader=\"dot\""), "{x}");
+    e.tabuladores(s, &[]).unwrap();
+    assert!(e.parrafo(e.inicio().p).unwrap().prop.tabs.is_empty());
+}
+
+#[test]
+fn parrafo_con_interlineado_exacto_y_saltos() {
+    let mut e = con(&p("uno"));
+    let s = (e.inicio(), e.inicio());
+    let mut d = DatosParrafo::de(&e.parrafo(e.inicio().p).unwrap().prop);
+    d.interlinea = Interlinea::Exacto(14.);
+    d.juntas = true;
+    d.salto_antes = true;
+    e.parrafos_con(s, &FormatoP::Datos(d.clone())).unwrap();
+    let pr = &e.parrafo(e.inicio().p).unwrap().prop;
+    assert_eq!(DatosParrafo::de(pr), d);
+    assert!(pr.lineas_juntas && pr.salto_antes && pr.interlinea == Interlinea::Exacto(14.));
+    d.interlinea = Interlinea::Minimo(20.);
+    e.parrafos_con(s, &FormatoP::Datos(d.clone())).unwrap();
+    assert_eq!(e.parrafo(e.inicio().p).unwrap().prop.interlinea, Interlinea::Minimo(20.));
+}

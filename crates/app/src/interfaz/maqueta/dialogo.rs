@@ -22,6 +22,8 @@ pub(super) enum Para {
     Forma(TipoForma),
     Ordenar,
     Pagina(Box<documento::edicion::DatosPagina>),
+    /// The tab stops the paragraph had.
+    Tabulaciones(Vec<documento::Tabulador>),
     BordesPagina,
     MarcaAgua,
 }
@@ -243,6 +245,7 @@ impl App {
             Para::NuevoEstilo | Para::ModEstilo(..) => self.aceptar_estilo(&d),
             Para::Ordenar => self.aceptar_tabla(&d),
             Para::Pagina(_) | Para::BordesPagina | Para::MarcaAgua => self.aceptar_pagina(&d),
+            Para::Tabulaciones(_) => self.aceptar_tabuladores(&d),
             _ => self.aceptar_objeto(&d),
         };
         if let Err(e) = r {
