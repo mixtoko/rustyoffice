@@ -24,6 +24,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Command line
 - English options and help: `--help`, `--version`, `--new`, `--templates`, `--component`; release builds report their full version.
 
+### Packages
+- Every package is installed and run before a release is published: the `.deb`, `.rpm`, Arch package, `.tar.gz` and AppImage on Debian 12 and 13, Ubuntu 22.04 and 24.04, Fedora, openSUSE Leap and Tumbleweed and Arch Linux (x86_64 and aarch64), the Flatpak, the Windows `.zip` and installer on x64 and Arm64, and the `.dmg` on Apple silicon and Intel Macs.
+- New formats: a Flatpak bundle (`.flatpak`) and an Arch Linux package (`.pkg.tar.zst`).
+- The Linux build is checked against its glibc 2.35 baseline and its list of shared libraries.
+
 ## [0.1.0-alpha] - 2026-12-18
 
 The first public release: a preview to try on everyday documents. Keep backups of anything important.
