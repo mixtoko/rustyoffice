@@ -12,6 +12,7 @@ mod formulas;
 mod zona;
 mod ecuacion;
 mod hoja;
+mod consola;
 mod laminas;
 mod ortografia;
 mod papel;
@@ -1636,7 +1637,7 @@ impl App {
     /// Devuelve si hay que volver a dibujar y qué cursor toca.
     pub fn mover(&mut self, x: f32, y: f32) -> (bool, Cursor) {
         if self.pase.is_some() {
-            return (false, Cursor::Flecha);
+            return self.mover_pase_ventana(x, y);
         }
         let antes = self.zona(self.raton.0, self.raton.1);
         self.raton = (x, y);
@@ -1745,7 +1746,7 @@ impl App {
     }
     pub fn pulsar(&mut self, x: f32, y: f32, m: Mods, veces: u32) -> Option<Orden2> {
         if self.pase.is_some() {
-            return self.mover_pase(1);
+            return self.pulsar_pase_ventana(x, y);
         }
         self.raton = (x, y);
         self.pulsado = (x, y);
@@ -1915,7 +1916,7 @@ impl App {
     }
     pub fn pulsar_derecho(&mut self, x: f32, y: f32) {
         if self.pase.is_some() {
-            self.mover_pase(-1);
+            self.derecho_pase_ventana(x, y);
             return;
         }
         self.raton = (x, y);
@@ -1946,13 +1947,7 @@ impl App {
     }
     pub fn rueda(&mut self, dx: f64, dy: f64, m: Mods) {
         if self.pase.is_some() {
-            if dy != 0. {
-                // Con la rueda no se sale.
-                let fin = self.pase.as_ref().is_some_and(|p| p.al_final());
-                if dy < 0. || !fin {
-                    self.mover_pase(dy.signum() as i32);
-                }
-            }
+            self.rueda_pase_ventana(dy);
             return;
         }
         if self.imp.dialogo.is_some() {

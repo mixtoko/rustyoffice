@@ -330,7 +330,7 @@ fn entradas_en_orden_de_clic_al_presentar() {
     b.vl().sel = vec![id];
     b.pulsa(Tecla::Supr, false, false);
     let mut e = b.releer();
-    assert_eq!(e.entradas(0).len(), 1);
+    assert_eq!(e.efectos(0).len(), 1);
     std::fs::remove_file(ruta).unwrap();
 }
 
@@ -355,4 +355,138 @@ fn un_odp_se_edita_y_se_guarda_como_odp() {
     let (_, f) = e.dibujar(0, &mut b.app.fuentes).unwrap();
     assert!(f.iter().any(|f| f.texto.as_ref().is_some_and(|t| t.hitos.iter().any(|h| h.log.contains("ODP")))));
     std::fs::remove_file(ruta).unwrap();
+}
+
+/// A new presentation with three slides, the second one with notes, shown from the first.
+fn en_pase() -> Banco {
+    let mut b = Banco::presentacion();
+    b.pulsa(Tecla::Letra('m'), true, false);
+    b.pulsa(Tecla::Letra('m'), true, false);
+    b.vl().editor.as_mut().unwrap().poner_notas(1, "Recordar la cifra de ventas").unwrap();
+    b.vl().ir(0).unwrap();
+    assert_eq!(b.pulsa(Tecla::F5, false, false), Some(Orden2::Completa(true)));
+    b
+}
+fn pos(b: &Banco) -> Option<usize> {
+    b.app.pase.as_ref().map(|p| p.i)
+}
+
+#[test]
+fn el_pase_se_maneja_con_teclas_menu_y_numero() {
+    use super::laminas::FILA_MENU;
+    let mut b = en_pase();
+    // Black screen: the next key brings the slide back without moving.
+    b.pulsa(Tecla::Letra('b'), false, false);
+    assert_eq!(b.app.pase.as_ref().unwrap().pantalla, Some(0));
+    b.pulsa(Tecla::Der, false, false);
+    assert_eq!((pos(&b), b.app.pase.as_ref().unwrap().pantalla), (Some(0), None));
+    b.pulsa(Tecla::Letra('w'), false, false);
+    assert_eq!(b.app.pase.as_ref().unwrap().pantalla, Some(0xFFFFFF));
+    b.pulsa(Tecla::Letra('w'), false, false);
+    assert_eq!(b.app.pase.as_ref().unwrap().pantalla, None);
+    // A number and Enter jump to that slide; Home and End go to the ends.
+    b.pulsa(Tecla::Letra('3'), false, false);
+    assert_eq!(b.app.pase.as_ref().unwrap().numero, "3");
+    b.pulsa(Tecla::Intro, false, false);
+    assert_eq!(pos(&b), Some(2));
+    b.pulsa(Tecla::Inicio, false, false);
+    assert_eq!(pos(&b), Some(0));
+    b.pulsa(Tecla::Fin, false, false);
+    assert_eq!(pos(&b), Some(2));
+    // The right button opens a menu; its second item goes back.
+    b.app.pulsar_derecho(100., 100.);
+    b.pintar();
+    assert!(b.app.pase.as_ref().unwrap().menu.is_some());
+    b.clic(140., 100. + 4. + FILA_MENU * 1.5);
+    assert_eq!(pos(&b), Some(1));
+    assert!(b.app.pase.as_ref().unwrap().menu.is_none());
+    // "Go to slide" opens the list beside it, and a slide of it is chosen.
+    b.app.pulsar_derecho(100., 100.);
+    b.clic(140., 100. + 4. + FILA_MENU * 2.5);
+    assert!(b.app.pase.as_ref().unwrap().menu.is_some(), "the list stays open");
+    b.clic(100. + 270. + 40., 100. + 2. * FILA_MENU + 4. + FILA_MENU * 0.5);
+    assert_eq!(pos(&b), Some(0));
+    // A click advances; the laser pointer hides the system one.
+    b.clic(400., 300.);
+    assert_eq!(pos(&b), Some(1));
+    b.pulsa(Tecla::Letra('l'), false, false);
+    assert!(b.app.cursor_oculto());
+    assert_eq!(b.pulsa(Tecla::Esc, false, false), Some(Orden2::Completa(false)));
+    assert_eq!(b.vl().actual, 1, "the editor stays on the last slide shown");
+}
+
+#[test]
+fn la_consola_del_presentador_lleva_reloj_notas_y_miniaturas() {
+    use super::laminas::Mando;
+    use std::time::{Duration, Instant};
+    let mut b = en_pase();
+    assert!(b.app.proximo_tic().is_some_and(|t| t <= Instant::now() + super::laminas::CURSOR_QUIETO), "only to hide the pointer");
+    b.pulsa(Tecla::Letra('c'), false, false);
+    assert!(b.app.pase.as_ref().unwrap().consola.visible);
+    // While it is visible the clock ticks, at most once a second.
+    let t = b.app.proximo_tic().unwrap();
+    assert!(t <= Instant::now() + Duration::from_millis(1001), "{t:?}");
+    // Its thumbnails jump to their slide.
+    let z = b.app.zonas.iter().find(|z| z.1 == Accion::Proyector(Op::Pase(Mando::Ir(1)))).map(|z| z.0).expect("thumbnail of slide 2");
+    b.clic(z[0] + z[2] / 2., z[1] + 10.);
+    assert_eq!(pos(&b), Some(1));
+    // Buttons: next, and the notes text size.
+    let tam = b.app.pase.as_ref().unwrap().consola.tam;
+    let z = b.app.zonas.iter().find(|z| z.1 == Accion::Proyector(Op::Pase(Mando::Letra(1)))).map(|z| z.0).unwrap();
+    b.clic(z[0] + 4., z[1] + 4.);
+    assert!(b.app.pase.as_ref().unwrap().consola.tam > tam);
+    b.app.rueda(0., 120., Mods::default());
+    // The timer stops while paused and starts again from zero.
+    b.app.mando_pase(Mando::Pausa);
+    let a = b.app.pase.as_ref().unwrap().consola.transcurrido();
+    std::thread::sleep(Duration::from_millis(15));
+    assert_eq!(b.app.pase.as_ref().unwrap().consola.transcurrido(), a);
+    b.app.mando_pase(Mando::Reiniciar);
+    assert_eq!(b.app.pase.as_ref().unwrap().consola.transcurrido(), Duration::ZERO);
+    b.app.mando_pase(Mando::Pausa);
+    // Back to the show: no clock any more, and the pointer hides when still.
+    b.pulsa(Tecla::Letra('c'), false, false);
+    b.app.pase.as_mut().unwrap().movido = Instant::now() - super::laminas::CURSOR_QUIETO;
+    assert!(b.app.cursor_oculto() && b.app.proximo_tic().is_none());
+    // With its own window, the show is drawn there and this one is the console.
+    b.app.pase_aparte(true);
+    let mut px = vec![0u32; 320 * 200];
+    b.app.pintar_aparte(&mut px, 320, 200, 1.);
+    assert!(px.iter().any(|p| *p == 0xFFFFFF), "the slide is drawn in the other window");
+    b.pintar();
+    assert!(b.app.zonas.iter().any(|z| z.1 == Accion::Proyector(Op::Pase(Mando::Cambiar))));
+    assert!(!b.app.cursor_oculto() || b.app.pase.as_ref().unwrap().aparte);
+}
+
+#[test]
+fn las_formas_entran_y_salen_volando_barriendo_o_con_zoom() {
+    use presentacion::animacion::Efecto;
+    use presentacion::transicion::Dir;
+    let mut b = Banco::presentacion();
+    b.app.hacer(Accion::Proyector(Op::Forma(0)));
+    b.pintar();
+    let id = b.vl().sel[0];
+    let e = b.vl().editor.as_mut().unwrap();
+    e.poner_efecto(0, &[id], Some((Efecto::Volar(Dir::Aba), false))).unwrap();
+    e.poner_efecto(0, &[id], Some((Efecto::Zoom, true))).unwrap();
+    assert_eq!(e.efectos(0).len(), 2);
+    b.pulsa(Tecla::F5, false, false);
+    assert_eq!(b.app.pasos_pase(0), 2);
+    let n = |b: &mut Banco, c: usize| b.app.pagina_pase(0, c).unwrap().ordenes.len();
+    assert!(n(&mut b, 0) < n(&mut b, 1) && n(&mut b, 2) == n(&mut b, 0), "in after the first click, out after the second");
+    b.pulsa(Tecla::Der, false, false);
+    assert!(b.app.animando(), "it flies in");
+    for _ in 0..3 {
+        b.pintar();
+    }
+    std::thread::sleep(std::time::Duration::from_millis(520));
+    b.pintar();
+    assert!(!b.app.animando());
+    b.pulsa(Tecla::Der, false, false);
+    assert!(b.app.animando(), "it zooms out");
+    b.pulsa(Tecla::Esc, false, false);
+    // Removing the effects leaves the slide without timing.
+    let e = b.vl().editor.as_mut().unwrap();
+    e.poner_efecto(0, &[id], None).unwrap();
+    assert!(e.efectos(0).is_empty());
 }
