@@ -444,7 +444,7 @@ impl App {
             L("Diseño".into(), 72., p(Op::MenuDiseno)),
             L("Animación".into(), 94., p(Op::MenuAnimacion)),
             L("Transición".into(), 94., p(Op::MenuTransicion)),
-            L(format!("Ver {}%", (v.zoom() * 100.).round()), 86., p(Op::MenuVer)),
+            L(trf!("Ver {}%", (v.zoom() * 100.).round()), 86., p(Op::MenuVer)),
         ];
         let mut x = 6.;
         for b in v {
