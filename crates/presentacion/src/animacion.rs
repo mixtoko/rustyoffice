@@ -60,6 +60,9 @@ pub struct Animo {
     pub inicio: Inicio,
     /// Within its click, how many "after previous" waits come before it.
     pub fase: u8,
+    /// When it starts, in milliseconds from its click, and how long it lasts.
+    pub ini_ms: u32,
+    pub dur_ms: u32,
 }
 /// What happens on each click.
 pub type Pasos = Vec<Vec<Animo>>;
@@ -102,7 +105,7 @@ fn fin_de_camino(d: &str) -> Option<(i16, i16)> {
     Some((c(*x), c(*y)))
 }
 /// The effect of a preset, or `None` for what is not one of ours.
-fn efecto_de(c: &Elem) -> Option<(Efecto, bool)> {
+pub(crate) fn efecto_de(c: &Elem) -> Option<(Efecto, bool)> {
     let salida = match c.atr("presetClass").as_deref() {
         Some("entr") => false,
         Some("exit") => true,
@@ -135,7 +138,7 @@ fn efecto_de(c: &Elem) -> Option<(Efecto, bool)> {
 }
 
 /// `cNvPr` ids inside each top-level shape, mapped to that shape's tree id.
-fn formas(raiz: &Elem) -> BTreeMap<String, u32> {
+pub(crate) fn formas(raiz: &Elem) -> BTreeMap<String, u32> {
     let mut m = BTreeMap::new();
     let Some(t) = raiz.hijo("cSld").and_then(|c| c.hijo("spTree")) else { return m };
     for f in t.elems().filter(|e| !e.es("nvGrpSpPr") && !e.es("grpSpPr")) {
@@ -150,7 +153,7 @@ fn formas(raiz: &Elem) -> BTreeMap<String, u32> {
     m
 }
 
-fn spids(e: &Elem) -> Vec<String> {
+pub(crate) fn spids(e: &Elem) -> Vec<String> {
     let mut v = vec![];
     e.recorrer(&mut |x| {
         if x.es("spTgt") {
@@ -161,7 +164,7 @@ fn spids(e: &Elem) -> Vec<String> {
 }
 
 /// Main sequence: the one that advances on clicks.
-fn principal(raiz: &Elem) -> Option<&Elem> {
+pub(crate) fn principal(raiz: &Elem) -> Option<&Elem> {
     let mut r = None;
     raiz.hijo("timing")?.recorrer(&mut |e| {
         if r.is_none() && e.es("seq") && e.hijo("cTn").is_some_and(|c| c.atr("nodeType").as_deref() == Some("mainSeq")) {
@@ -181,31 +184,57 @@ pub fn efectos(raiz: &Elem) -> Pasos {
     for clic in lista.elems().filter(|e| e.es("par")).take(MAX_PASOS) {
         let mut paso = vec![];
         let mut fase = 0u8;
-        clic.recorrer(&mut |e| {
-            let Some(c) = e.hijo("cTn").filter(|_| e.es("par")) else { return };
-            let Some((efecto, salida)) = efecto_de(c) else { return };
-            let inicio = match c.atr("nodeType").as_deref() {
-                Some("withEffect") => Inicio::ConAnterior,
-                Some("afterEffect") => Inicio::TrasAnterior,
-                _ => Inicio::Clic,
-            };
-            if inicio == Inicio::TrasAnterior && !paso.is_empty() {
-                fase = fase.saturating_add(1).min(20);
-            }
-            for s in spids(e) {
-                if let Some(id) = mapa.get(&s) {
-                    // One entrance and one exit per shape: later ones would contradict them.
-                    if efecto.enfasis() || vistas.insert((*id, salida)) {
-                        paso.push(Animo { id: *id, efecto, salida, inicio, fase });
+        // Groups of the click, each starting at its own delay; a click without them is one group.
+        let grupos: Vec<&Elem> = hijos_de(clic).map(|l| hijos_par(l).collect()).filter(|v: &Vec<&Elem>| !v.is_empty()).unwrap_or_else(|| vec![clic]);
+        for g in grupos {
+            let base = if std::ptr::eq(g, clic) { 0 } else { retraso(g) };
+            g.recorrer(&mut |e| {
+                let Some(c) = e.hijo("cTn").filter(|_| e.es("par")) else { return };
+                let Some((efecto, salida)) = efecto_de(c) else { return };
+                let inicio = match c.atr("nodeType").as_deref() {
+                    Some("withEffect") => Inicio::ConAnterior,
+                    Some("afterEffect") => Inicio::TrasAnterior,
+                    _ => Inicio::Clic,
+                };
+                if inicio == Inicio::TrasAnterior && !paso.is_empty() {
+                    fase = fase.saturating_add(1).min(20);
+                }
+                let ini_ms = if std::ptr::eq(e, g) { base } else { base.saturating_add(retraso(e)) };
+                let dur_ms = duracion(e);
+                for s in spids(e) {
+                    if let Some(id) = mapa.get(&s) {
+                        // One entrance and one exit per shape: later ones would contradict them.
+                        if efecto.enfasis() || vistas.insert((*id, salida)) {
+                            paso.push(Animo { id: *id, efecto, salida, inicio, fase, ini_ms, dur_ms });
+                        }
                     }
                 }
-            }
-        });
+            });
+        }
         if !paso.is_empty() {
             pasos.push(paso);
         }
     }
     pasos
+}
+
+/// Delay of a timing node (`par` or `cTn` holder), in milliseconds, if it is a number.
+pub(crate) fn retraso(par: &Elem) -> u32 {
+    par.hijo("cTn").and_then(|c| c.hijo("stCondLst")).and_then(|c| c.hijo("cond")).and_then(|c| c.atr("delay")).and_then(|d| d.parse::<u32>().ok()).unwrap_or(0).min(600_000)
+}
+/// How long an effect lasts once started: its longest behaviour (twice if it goes back).
+pub(crate) fn duracion(ef: &Elem) -> u32 {
+    let Some(l) = ef.hijo("cTn").and_then(|c| c.hijo("childTnLst")) else { return 0 };
+    let num = |e: &Elem, k: &str| e.atr(k).and_then(|x| x.parse::<u32>().ok()).unwrap_or(0).min(600_000);
+    let mut fin = 0u32;
+    l.recorrer(&mut |e| {
+        if e.es("cTn") {
+            let d = num(e, "dur") * if e.atr("autoRev").as_deref() == Some("1") { 2 } else { 1 };
+            let r = e.hijo("stCondLst").and_then(|c| c.hijo("cond")).map_or(0, |c| num(c, "delay"));
+            fin = fin.max(d + r);
+        }
+    });
+    fin
 }
 
 /// Whether a shape is visible after `clic` clicks of these steps.
@@ -224,7 +253,7 @@ pub fn desplazamiento(pasos: &Pasos, id: u32, clic: usize) -> (i32, i32) {
 }
 
 /// XML of one click with one effect per shape. `ids`: `cNvPr` ids; `n`: first free `cTn` id.
-fn clic_xml(p: &str, ids: &[String], efecto: Efecto, salida: bool, n: &mut u32) -> String {
+pub(crate) fn clic_xml(p: &str, ids: &[String], efecto: Efecto, salida: bool, n: &mut u32) -> String {
     let mut sig = || {
         *n += 1;
         *n - 1
@@ -483,25 +512,25 @@ pub(crate) fn poner_inicio(a: &mut Arbol, forma: u32, inicio: Inicio) -> Result<
     Ok(())
 }
 
-fn lista_principal(raiz: &mut Elem) -> Option<&mut Elem> {
+pub(crate) fn lista_principal(raiz: &mut Elem) -> Option<&mut Elem> {
     let id = principal(raiz)?.hijo("cTn")?.hijo("childTnLst")?.id;
     let c = raiz.camino(id)?;
     raiz.en_mut(&c)
 }
-fn hijos_par(l: &Elem) -> impl Iterator<Item = &Elem> {
+pub(crate) fn hijos_par(l: &Elem) -> impl Iterator<Item = &Elem> {
     l.elems().filter(|e| e.es("par"))
 }
-fn hijos_de(par: &Elem) -> Option<&Elem> {
+pub(crate) fn hijos_de(par: &Elem) -> Option<&Elem> {
     par.hijo("cTn")?.hijo("childTnLst")
 }
-fn hijos_de_mut(par: &mut Elem) -> Option<&mut Elem> {
+pub(crate) fn hijos_de_mut(par: &mut Elem) -> Option<&mut Elem> {
     par.hijo_mut("cTn")?.hijo_mut("childTnLst")
 }
-fn nth_par_mut(l: &mut Elem, k: usize) -> Option<&mut Elem> {
+pub(crate) fn nth_par_mut(l: &mut Elem, k: usize) -> Option<&mut Elem> {
     l.elems_mut().filter(|e| e.es("par")).nth(k)
 }
 /// Takes out the `k`-th `par` of a list.
-fn quitar_par(l: &mut Elem, k: usize) -> Option<Elem> {
+pub(crate) fn quitar_par(l: &mut Elem, k: usize) -> Option<Elem> {
     let pos = l.hijos.iter().enumerate().filter(|(_, h)| matches!(h, Hijo::E(e) if e.es("par"))).nth(k)?.0;
     match l.hijos.remove(pos) {
         Hijo::E(e) => Some(e),
@@ -509,12 +538,12 @@ fn quitar_par(l: &mut Elem, k: usize) -> Option<Elem> {
     }
 }
 /// Puts a `par` so that it becomes the `k`-th of the list (or the last).
-fn insertar_par(l: &mut Elem, k: usize, e: Elem) {
+pub(crate) fn insertar_par(l: &mut Elem, k: usize, e: Elem) {
     let pos = l.hijos.iter().enumerate().filter(|(_, h)| matches!(h, Hijo::E(e) if e.es("par"))).nth(k).map_or(l.hijos.len(), |x| x.0);
     l.hijos.insert(pos, Hijo::E(e));
 }
 /// Puts an effect into the innermost empty list of a new click or group.
-fn meter_en_grupo(nuevo: &mut Elem, ef: Elem) {
+pub(crate) fn meter_en_grupo(nuevo: &mut Elem, ef: Elem) {
     let mut ef = Some(ef);
     nuevo.recorrer_mut(&mut |e| {
         if ef.is_some() && e.es("childTnLst") && e.elems().next().is_none() {
@@ -524,7 +553,7 @@ fn meter_en_grupo(nuevo: &mut Elem, ef: Elem) {
 }
 /// When a group of effects ends, in milliseconds from its click: its delay and its longest
 /// behaviour (twice if it goes back).
-fn fin_de_grupo(g: &Elem) -> u32 {
+pub(crate) fn fin_de_grupo(g: &Elem) -> u32 {
     let num = |e: &Elem, k: &str| e.atr(k).and_then(|x| x.parse::<u32>().ok()).unwrap_or(0);
     let retraso = g.hijo("cTn").and_then(|c| c.hijo("stCondLst")).and_then(|c| c.hijo("cond")).map_or(0, |c| num(c, "delay"));
     let mut fin = 0u32;
@@ -626,7 +655,7 @@ mod pruebas {
         let a = Arbol::leer(DIAPO.as_bytes()).unwrap();
         let t = a.raiz.hijo("cSld").unwrap().hijo("spTree").unwrap();
         let ids: Vec<u32> = t.elems().filter(|e| e.es("sp")).map(|e| e.id).collect();
-        let a0 = Animo { id: ids[0], efecto: Efecto::Aparecer, salida: false, inicio: Inicio::Clic, fase: 0 };
+        let a0 = Animo { id: ids[0], efecto: Efecto::Aparecer, salida: false, inicio: Inicio::Clic, fase: 0, ini_ms: 0, dur_ms: 0 };
         assert_eq!(efectos(&a.raiz), vec![vec![a0], vec![Animo { id: ids[1], efecto: Efecto::Desvanecer, ..a0 }]]);
     }
 
@@ -652,9 +681,9 @@ mod pruebas {
         anadir(&mut a, &[ids[0]], Efecto::Barrido(Dir::Izq), true).unwrap();
         let p = efectos(&a.raiz);
         assert_eq!(p.len(), 3, "{p:?}");
-        assert_eq!(p[0], vec![Animo { id: ids[0], efecto: Efecto::Volar(Dir::Aba), salida: false, inicio: Inicio::Clic, fase: 0 }]);
+        assert_eq!(p[0], vec![Animo { id: ids[0], efecto: Efecto::Volar(Dir::Aba), salida: false, inicio: Inicio::Clic, fase: 0, ini_ms: 0, dur_ms: 500 }]);
         assert_eq!(p[1][0].efecto, Efecto::Zoom);
-        assert_eq!(p[2], vec![Animo { id: ids[0], efecto: Efecto::Barrido(Dir::Izq), salida: true, inicio: Inicio::Clic, fase: 0 }]);
+        assert_eq!(p[2], vec![Animo { id: ids[0], efecto: Efecto::Barrido(Dir::Izq), salida: true, inicio: Inicio::Clic, fase: 0, ini_ms: 0, dur_ms: 500 }]);
         // Visible between its entrance and its exit.
         assert!(!visible(&p, ids[0], 0) && visible(&p, ids[0], 1) && visible(&p, ids[0], 2) && !visible(&p, ids[0], 3));
         // Replacing an entrance keeps the exit; the cTn ids stay unique.
@@ -721,7 +750,7 @@ mod pruebas {
         poner_inicio(&mut a, ids[1], Inicio::TrasAnterior).unwrap();
         let p = efectos(&a.raiz);
         assert_eq!(p.len(), 1);
-        assert_eq!((p[0][1].inicio, p[0][1].fase), (Inicio::TrasAnterior, 1));
+        assert_eq!((p[0][1].inicio, p[0][1].fase, p[0][1].ini_ms, p[0][1].dur_ms), (Inicio::TrasAnterior, 1, 500, 500));
         let x = String::from_utf8(a.escribir()).unwrap();
         assert!(x.contains("<p:cond delay=\"500\"/>") && x.contains("nodeType=\"afterEffect\""), "starts when the fade ends: {x}");
         // Back to its own click.

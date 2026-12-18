@@ -13,6 +13,7 @@ use ooxml::{resolver, Paquete, Relacion, Relaciones};
 use std::collections::{BTreeSet, HashSet};
 use std::sync::Arc;
 
+mod animations;
 mod patron;
 mod pie;
 mod trazo;
