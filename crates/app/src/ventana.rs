@@ -500,6 +500,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
                         NamedKey::F3 => Tecla::F3,
                         NamedKey::F5 => Tecla::F5,
                         NamedKey::F7 => Tecla::F7,
+                        NamedKey::F11 => Tecla::F11,
                         NamedKey::Space => Tecla::Letra(' '),
                         _ => return,
                     },

@@ -3,6 +3,7 @@ mod edicion;
 pub mod mas;
 mod papel;
 pub mod ortografia;
+pub use edicion::{BordeColumna, CambiosNav, ObjetoVisto};
 use crate::{Caja, Tema};
 use dibujo::{Lienzo, Orden, Pintor};
 use maquetacion::{Pagina, TextoPag, Tras};

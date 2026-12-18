@@ -153,10 +153,15 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
     let n = Mods::default();
     // Un portapapeles de mentira, para probar copiar y pegar.
     let mut pp = String::new();
+    // Latency of each step until it is drawn, for the bench (herramientas/banco.sh).
+    let mut lat: Vec<std::time::Duration> = vec![];
+    let mut t = None::<std::time::Instant>;
     for p in g.split('|') {
         let Some((k, v)) = p.split_once(':') else { continue };
         let xy = v.split_once(',').and_then(|(a, b)| Some((a.trim().parse::<f32>().ok()?, b.trim().parse::<f32>().ok()?)));
         pintar(app);
+        lat.extend(t.map(|t| t.elapsed()));
+        t = Some(std::time::Instant::now());
         match (k.trim(), xy) {
             ("c" | "d", Some((x, y))) => {
                 app.mover(x, y);
@@ -211,6 +216,7 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
                     "Supr" => Tecla::Supr,
                     "F5" => Tecla::F5,
                     "F7" => Tecla::F7,
+                    "F11" => Tecla::F11,
                     "AvPag" => Tecla::AvPag,
                     "RePag" => Tecla::RePag,
                     o => Tecla::Letra(o.chars().next().unwrap_or(' ')),
@@ -226,6 +232,13 @@ fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut
             }
             _ => {}
         }
+    }
+    if let Some(t) = t {
+        pintar(app);
+        lat.push(t.elapsed());
+        let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+        let max = lat.iter().copied().max().unwrap_or_default();
+        println!("steps {}, mean {:.2} ms, max {:.2} ms", lat.len(), lat.iter().map(|d| ms(*d)).sum::<f64>() / lat.len() as f64, ms(max));
     }
 }
 
@@ -306,6 +319,7 @@ fn captura(a: &[String]) -> Result<(), String> {
     if a.iter().any(|x| x == "--recuperar") {
         app.iniciar_recuperacion();
     }
+    let ini = std::time::Instant::now();
     match archivo.as_str() {
         "+xlsx" => app.nuevo_libro(),
         "+docx" => app.nuevo_documento(),
@@ -316,8 +330,10 @@ fn captura(a: &[String]) -> Result<(), String> {
     while app.leyendo() {
         let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
     }
+    let leido = ini.elapsed();
     let mut px = vec![0u32; w * h];
     app.pintar(&mut px, w, h, e);
+    println!("read {leido:.1?}, first draw {:.1?}", ini.elapsed() - leido);
     app.preparar(num("--hoja").map(|n| (n as usize).saturating_sub(1)), num("--zoom"), num("--baja").unwrap_or(0.) as f64, op("--buscar"));
     while app.leyendo() {
         let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);

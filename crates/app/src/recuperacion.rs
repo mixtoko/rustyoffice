@@ -196,8 +196,8 @@ impl Almacen {
     /// Cierre normal: no queda nada de esta sesión. Espera a que esté hecho.
     pub fn terminar(&mut self) {
         if !self.sesion && self.vivas.is_empty() {
-            // The last `borrar` may still be queued: the process must not end before it is done,
-            // or its copy is offered back next time.
+            // Deletions may still be queued (the last copy was just removed): they must reach the
+            // disk before the process ends, or a stale session file is left behind.
             if self.obrero.is_some() {
                 self.esperar(Duration::from_secs(3));
             }
