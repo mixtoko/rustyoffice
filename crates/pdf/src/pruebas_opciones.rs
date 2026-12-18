@@ -116,8 +116,7 @@ fn enlaces_internos_externos_y_notas() {
     let mut p = paginas(2);
     let e = |d: &str, x: f32| EnlacePag { caja: [x, 100., 50., 12.], destino: d.into() };
     p[0].enlaces = vec![e("https://ejemplo.org/a b", 10.), e("#_Toc1", 70.), e("#sin_sitio", 130.), e("file:///etc/passwd", 190.)];
-    p[1].comentarios = vec![e("Ana: revisar esto", 10.)];
-    let mut op = Opciones { comentarios: true, ..Default::default() };
+    let mut op = Opciones { notas: vec![Nota { pagina: 1, caja: [10., 100., 50., 12.], texto: "Ana: revisar esto".into() }], ..Default::default() };
     op.destinos.insert("#_Toc1".into(), (1, 200.));
     let l = crear_ya(&p, &op);
     let t = l.todos().join("\n");
@@ -129,7 +128,7 @@ fn enlaces_internos_externos_y_notas() {
     let nota = paginas[1].split("/Subtype/Text").nth(1).unwrap();
     assert_eq!(texto(nota, "/Contents"), "Ana: revisar esto");
     // Sin enlaces ni notas.
-    let l = crear_ya(&p, &Opciones { enlaces: false, ..Default::default() });
+    let l = crear_ya(&p, &Opciones { enlaces: false, notas: vec![], ..op.clone() });
     let t = l.todos().join("\n");
     assert!(!t.contains("/Subtype/Link") && !t.contains("/Subtype/Text"));
     if let Some(s) = herramienta("pdftotext", &crear_con(&p, &op, &AtomicBool::new(false)).unwrap(), &["-f", "2", "-l", "2"]) {

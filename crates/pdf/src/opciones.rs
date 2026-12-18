@@ -24,6 +24,15 @@ impl Default for Imagenes {
     }
 }
 
+/// Comentario sobre una parte de una página.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Nota {
+    pub pagina: usize,
+    /// x, y, ancho y alto de lo comentado; y desde arriba.
+    pub caja: [f32; 4],
+    pub texto: String,
+}
+
 /// Entrada del índice lateral del lector de PDF.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Marcador {
@@ -45,13 +54,13 @@ pub struct Opciones {
     pub enlaces: bool,
     /// Destino de los enlaces internos (`#nombre`): página y altura desde arriba.
     pub destinos: HashMap<String, (usize, f32)>,
-    /// Los comentarios van como notas del PDF.
-    pub comentarios: bool,
+    /// Comentarios, que van como notas del PDF.
+    pub notas: Vec<Nota>,
     pub imagenes: Imagenes,
 }
 impl Default for Opciones {
     fn default() -> Self {
-        Opciones { titulo: String::new(), autor: String::new(), asunto: String::new(), marcadores: vec![], enlaces: true, destinos: HashMap::new(), comentarios: false, imagenes: Imagenes::default() }
+        Opciones { titulo: String::new(), autor: String::new(), asunto: String::new(), marcadores: vec![], enlaces: true, destinos: HashMap::new(), notas: vec![], imagenes: Imagenes::default() }
     }
 }
 impl Opciones {

@@ -1,7 +1,7 @@
 //! Escribe páginas ya compuestas en un PDF con texto que se puede buscar y copiar.
 mod opciones;
 mod tipos;
-pub use opciones::{Calidad, Imagenes, Marcador, Opciones};
+pub use opciones::{Calidad, Imagenes, Marcador, Nota, Opciones};
 use dibujo::{Figura, Orden, Patron, Pintura};
 use maquetacion::Pagina;
 use std::collections::{BTreeMap, HashMap};
@@ -245,8 +245,8 @@ impl Estado<'_> {
             };
             let _ = write!(enlaces, "<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[{} {} {} {}]{accion}>>", n(x), n(h - y - a), n(x + w), n(h - y));
         }
-        for c in p.comentarios.iter().filter(|_| self.op.comentarios).take(500) {
-            enlaces += &opciones::nota(c.caja, &c.destino, h);
+        for c in self.op.notas.iter().filter(|c| c.pagina == num).take(500) {
+            enlaces += &opciones::nota(c.caja, &c.texto, h);
         }
         let f: String = letras.iter().map(|(k, v)| format!("/{k} {v} 0 R")).collect();
         let g: String = velos.iter().map(|(k, v)| format!("/V{k}<</ca {}>>", n(*v))).collect();
