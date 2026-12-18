@@ -379,7 +379,7 @@ impl Esc<'_> {
             let _ = write!(o, " fo:background-color=\"#{f}\"");
         }
         if let Some(b) = &p.bordes {
-            o.push_str(&bordes(b));
+            o.push_str(&bordes(b, true));
         }
         if let Some(v) = p.dcha_izq {
             let _ = write!(o, " style:writing-mode=\"{}\"", if v { "rl-tb" } else { "lr-tb" });
@@ -1106,7 +1106,7 @@ impl Esc<'_> {
                 if let Some(f) = &c.fondo {
                     let _ = write!(cp, " fo:background-color=\"#{f}\"");
                 }
-                cp.push_str(&bordes(&c.bordes));
+                cp.push_str(&bordes(&c.bordes, c.relleno.is_none()));
                 if !c.bordes.iter().any(|b| matches!(b, Some(Some(_)))) {
                     if !c.bordes.iter().any(|b| b.is_some()) {
                         cp.push_str(" fo:border=\"none\"");
@@ -1228,13 +1228,14 @@ fn texto(o: &mut String, t: &str, esp: &mut bool) {
     soltar(o, &mut espacios, esp);
 }
 
-fn bordes(b: &Bordes) -> String {
+/// Con `relleno`, la separación de cada borde va como relleno de ese lado.
+fn bordes(b: &Bordes, relleno: bool) -> String {
     let mut o = String::new();
     for (i, (k, pad)) in [("fo:border-top", "fo:padding-top"), ("fo:border-bottom", "fo:padding-bottom"), ("fo:border-left", "fo:padding-left"), ("fo:border-right", "fo:padding-right")].iter().enumerate() {
         match &b[i] {
             Some(Some(x)) => {
                 let _ = write!(o, " {k}=\"{}\"", borde(x));
-                if x.espacio > 0. {
+                if relleno && x.espacio > 0. {
                     let _ = write!(o, " {pad}=\"{}\"", pt(x.espacio));
                 }
             }

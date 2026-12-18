@@ -48,6 +48,24 @@ fn rico() -> Vec<u8> {
     odt("", &autos, cuerpo, MAESTRAS)
 }
 
+/// Cada parte XML se lee y ningún elemento repite atributo.
+pub fn bien_formado(b: &[u8]) {
+    let mut q = ooxml::Paquete::de_bytes(b.to_vec()).unwrap();
+    let nombres: Vec<String> = q.nombres().map(String::from).collect();
+    for n in nombres.iter().filter(|n| n.ends_with(".xml") || n.ends_with(".rels")) {
+        let x = q.parte(n).unwrap();
+        let e = dom::leer(&x).unwrap_or_else(|e| panic!("{n}: {e}"));
+        fn mirar(e: &dom::E, n: &str) {
+            let mut vistos = std::collections::HashSet::new();
+            for (k, _) in &e.a {
+                assert!(vistos.insert(k), "{n}: <{}> repite {k}", e.n);
+            }
+            e.elems().for_each(|x| mirar(x, n));
+        }
+        mirar(&e, n);
+    }
+}
+
 fn textos_doc(d: &Documento) -> Vec<String> {
     let mut v = vec![];
     for s in &d.secciones {
@@ -141,7 +159,9 @@ fn odt_a_docx_lo_habitual() {
 fn ida_y_vuelta_odt_docx_odt() {
     let original = odt_leer::leer(&rico()).unwrap();
     let docx = a_docx(&rico()).unwrap().bytes;
+    bien_formado(&docx);
     let odt2 = de_docx(&docx).unwrap().bytes;
+    bien_formado(&odt2);
     let vuelta = odt_leer::leer(&odt2).unwrap();
     assert_eq!(original.textos(), vuelta.textos());
     // Y otra vez: estable.
