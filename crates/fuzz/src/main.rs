@@ -190,15 +190,24 @@ fn main() -> ExitCode {
 // ---- Panics: the first one of each input, with where it happened. ----
 
 static PANIC: Mutex<Option<String>> = Mutex::new(None);
+/// Whether a panic keeps where it came from (the frames in this workspace): in `--replay`.
+static TRACE: AtomicBool = AtomicBool::new(false);
 
 fn quiet_panics() {
     std::panic::set_hook(Box::new(|info| {
         let msg = info.payload().downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| info.payload().downcast_ref::<String>().cloned()).unwrap_or_default();
         let at = info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column())).unwrap_or_default();
+        let trace = if TRACE.load(Relaxed) {
+            let b = std::backtrace::Backtrace::force_capture().to_string();
+            let frames: Vec<&str> = b.lines().map(str::trim).filter(|l| l.starts_with("at ./crates/") || l.starts_with("at crates/")).filter(|l| !l.contains("crates/fuzz/")).take(12).collect();
+            format!("\n    {}", frames.join("\n    "))
+        } else {
+            String::new()
+        };
         let mut p = PANIC.lock().unwrap_or_else(|e| e.into_inner());
         // The first one counts: a scoped thread's panic is raised again by its parent.
         if p.is_none() {
-            *p = Some(format!("{at}\t{msg}"));
+            *p = Some(format!("{at}\t{msg}{trace}"));
         }
     }));
 }
@@ -213,6 +222,7 @@ fn short(s: &str, n: usize) -> String {
 
 fn replay(o: &Options) -> ExitCode {
     quiet_panics();
+    TRACE.store(true, Relaxed);
     let mut r = fuzz::targets::Runner::default();
     let mut bad = false;
     for p in &o.replay {
@@ -233,7 +243,7 @@ fn replay(o: &Options) -> ExitCode {
             Err(_) => {
                 bad = true;
                 let m = PANIC.lock().unwrap_or_else(|e| e.into_inner()).take().unwrap_or_default();
-                println!("{}: PANIC at {} in {took:.1?}", p.display(), short(&m, 400));
+                println!("{}: PANIC at {} in {took:.1?}", p.display(), short(&m, 2000));
             }
         }
     }
