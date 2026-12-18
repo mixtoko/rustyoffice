@@ -137,3 +137,26 @@ fn listas_reiniciadas_y_seguidas_por_odt() {
     let vuelta = abrir(&a_docx(&de_docx(&docx).unwrap().bytes).unwrap().bytes);
     assert_eq!(marcas(&vuelta)[..6], antes[..6]);
 }
+
+#[test]
+fn leyendas_por_odt() {
+    use documento::edicion::Sitio;
+    let mut e = Editor::en_blanco();
+    let s = (e.inicio(), e.inicio());
+    let s = e.escribir(s, "imagen", &[]).unwrap();
+    e.insertar_leyenda(s, "Tabla", "Ventas").unwrap();
+    let ini = e.inicio().p;
+    e.insertar_tabla_ilustraciones((Sitio { p: ini, i: 0 }, Sitio { p: ini, i: 0 }), "Tabla", "Índice de tablas", &|_| Some(1)).unwrap();
+    let docx = e.bytes().unwrap();
+    let o = de_docx(&docx).unwrap();
+    bien_formado(&o.bytes);
+    let c = parte(&o.bytes, "content.xml");
+    assert!(c.contains("<text:sequence-decl text:display-outline-level=\"0\" text:name=\"Tabla\"/>") && c.contains("text:name=\"Tabla\" text:formula=\"ooow:Tabla+1\" style:num-format=\"1\">1</text:sequence>"), "{c}");
+    let v = a_docx(&o.bytes).unwrap().bytes;
+    let x = parte(&v, "word/document.xml");
+    assert!(x.contains("SEQ Tabla \\* ARABIC"), "{x}");
+    let mut t = vec![];
+    documento::parrafos(&abrir(&v).secciones[0].bloques, &mut |p| t.push(p.texto()));
+    assert!(t.iter().any(|t| t == "Tabla 1: Ventas"), "{t:?}");
+    assert!(t.iter().any(|t| t == "Tabla 1: Ventas\t1"), "{t:?}");
+}

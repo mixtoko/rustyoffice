@@ -34,6 +34,8 @@ struct Esc<'a> {
     d: &'a Doc,
     nombres: HashMap<String, String>,
     fuentes: BTreeSet<String>,
+    /// Sequences used (captions), declared at the start of the text.
+    secuencias: BTreeSet<String>,
     autos_c: Pool,
     autos_s: Pool,
     en_estilos: bool,
@@ -68,6 +70,7 @@ pub fn escribir(d: &Doc) -> Result<Vec<u8>, String> {
         d,
         nombres: HashMap::new(),
         fuentes: BTreeSet::new(),
+        secuencias: BTreeSet::new(),
         autos_c: Pool::default(),
         autos_s: Pool::default(),
         en_estilos: false,
@@ -126,6 +129,12 @@ pub fn escribir(d: &Doc) -> Result<Vec<u8>, String> {
     let estilos_comunes = e.comunes();
     let fuentes: String = e.fuentes.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", esc(f), esc(&if f.contains(' ') { format!("'{f}'") } else { f.clone() }))).collect();
     let cambios = if e.cambios.is_empty() { String::new() } else { format!("<text:tracked-changes text:track-changes=\"false\">{}</text:tracked-changes>", e.cambios) };
+    let cambios = if e.secuencias.is_empty() {
+        cambios
+    } else {
+        let d: String = e.secuencias.iter().map(|n| format!("<text:sequence-decl text:display-outline-level=\"0\" text:name=\"{}\"/>", esc(n))).collect();
+        format!("<text:sequence-decls>{d}</text:sequence-decls>{cambios}")
+    };
     let contenido = format!(
         "{X}<office:document-content {ESPACIOS}><office:font-face-decls>{fuentes}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body><office:text>{cambios}{cuerpo}</office:text></office:body></office:document-content>",
         e.autos_c.xml
@@ -804,7 +813,13 @@ impl Esc<'_> {
                 }
                 Ins::Salto(_) => {}
                 Ins::Campo { campo, texto: t, pc } => {
+                    let seq;
                     let (e, extra) = match campo {
+                        Campo::Secuencia(n) => {
+                            self.secuencias.insert(n.clone());
+                            seq = format!(" text:name=\"{0}\" text:formula=\"ooow:{0}+1\" style:num-format=\"1\"", esc(n));
+                            ("text:sequence", seq.as_str())
+                        }
                         Campo::Pagina => ("text:page-number", " text:select-page=\"current\""),
                         Campo::Paginas => ("text:page-count", ""),
                         Campo::Fecha => ("text:date", ""),

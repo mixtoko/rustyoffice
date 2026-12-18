@@ -450,13 +450,13 @@ impl Editor {
         }
         Ok(sdt)
     }
-    fn campo_inicio(&mut self, instr: &str) -> Vec<Hijo> {
+    pub(super) fn campo_inicio(&mut self, instr: &str) -> Vec<Hijo> {
         let mut v = self.campo(instr, "", None);
         v.truncate(3);
         v.into_iter().map(Hijo::E).collect()
     }
     /// Marcador `_Toc…` de un título, poniéndolo si no tiene.
-    fn marca_indice(&mut self, p: u32) -> String {
+    pub(super) fn marca_indice(&mut self, p: u32) -> String {
         let Ok((pp, i, mut x)) = self.donde(p) else { return String::new() };
         if let Some(n) = x.elems().filter(|y| y.es("bookmarkStart")).filter_map(|y| y.atr("name")).find(|n| n.starts_with("_Toc")) {
             return n;

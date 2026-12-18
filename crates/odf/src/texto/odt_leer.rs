@@ -1040,6 +1040,10 @@ impl<'a> Lector<'a> {
             "text:initial-creator" | "text:author-name" | "text:creator" => campo(o, Campo::Autor, x, ctx),
             "text:file-name" => campo(o, Campo::Archivo, x, ctx),
             "text:word-count" => campo(o, Campo::Palabras, x, ctx),
+            "text:sequence" => match x.atr("text:name").and_then(super::docx_leer::nombre_secuencia) {
+                Some(n) => campo(o, Campo::Secuencia(n), x, ctx),
+                None => self.en_linea(x, ctx, o, esp),
+            },
             "text:ruby" => {
                 if let Some(b) = x.hijo("text:ruby-base") {
                     self.en_linea(b, ctx, o, esp);

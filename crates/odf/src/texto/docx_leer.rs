@@ -1131,8 +1131,14 @@ fn tipo_campo(instr: &str) -> Option<Campo> {
         "AUTHOR" | "LASTSAVEDBY" => Campo::Autor,
         "FILENAME" => Campo::Archivo,
         "NUMWORDS" => Campo::Palabras,
+        "SEQ" => Campo::Secuencia(nombre_secuencia(instr.split_whitespace().nth(1)?)?),
         _ => return None,
     })
+}
+/// The name of a sequence, as a safe identifier for both formats.
+pub(super) fn nombre_secuencia(s: &str) -> Option<String> {
+    let n: String = s.trim_matches('"').chars().filter(|c| c.is_alphanumeric() || *c == '_').take(40).collect();
+    (!n.is_empty()).then_some(n)
 }
 fn enlace_campo(instr: &str) -> Option<String> {
     let mut p = instr.split_whitespace();
