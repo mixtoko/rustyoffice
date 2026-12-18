@@ -609,8 +609,7 @@ impl App {
                 Err(_) => Evento::Fallo(id, "El archivo tiene algo que RustyOffice no sabe leer.".into()),
             });
             // Devuelve al sistema la memoria usada solo durante la lectura.
-            // SAFETY: función de glibc sin condiciones previas.
-            unsafe { libc::malloc_trim(0) };
+            crate::plataforma::soltar_memoria();
         };
         let creado = std::thread::Builder::new().stack_size(64 << 20).spawn(hilo);
         if creado.is_err() {
@@ -643,8 +642,7 @@ impl App {
         drop(p);
         self.pintor.vaciar_imagenes();
         self.resumen = None;
-        // SAFETY: función de glibc sin condiciones previas.
-        unsafe { libc::malloc_trim(0) };
+        crate::plataforma::soltar_memoria();
         self.nombre_hoja = None;
         self.actual = if i < self.actual { self.actual - 1 } else { self.actual };
         self.elegir(self.actual);

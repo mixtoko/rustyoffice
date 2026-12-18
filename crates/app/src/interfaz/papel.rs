@@ -45,8 +45,7 @@ impl App {
         let hilo = move || {
             let r = catch_unwind(AssertUnwindSafe(|| componer(origen, &archivo, ruta, &c))).unwrap_or_else(|_| Err("hay algo en el archivo que no se puede pasar a PDF".into()));
             em(Evento::Pdf(id, r, imprime));
-            // SAFETY: función de glibc sin condiciones previas.
-            unsafe { libc::malloc_trim(0) };
+            crate::plataforma::soltar_memoria();
         };
         if std::thread::Builder::new().stack_size(16 << 20).spawn(hilo).is_err() {
             p.conversion = None;

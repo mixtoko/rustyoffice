@@ -10,7 +10,6 @@ use winit::application::ApplicationHandler;
 use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, NamedKey};
-use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 use winit::window::{CursorIcon, UserAttentionType, Window, WindowId};
 use crate::componente::Componente;
 
@@ -112,7 +111,7 @@ struct Marco<P: Pantalla> {
     app: P,
     emisor: Emisor,
     ventana: Option<(Rc<Window>, Superficie)>,
-    portapapeles: Option<smithay_clipboard::Clipboard>,
+    portapapeles: crate::plataforma::Portapapeles,
     mods: Mods,
     raton: (f32, f32),
     clic: (Instant, (f32, f32), u32),
@@ -154,6 +153,7 @@ fn ejecutar<P: Pantalla>(crear: impl FnOnce(Emisor, bool) -> P, oscuro: Option<b
     });
     let app = crear(emisor.clone(), oscuro.unwrap_or(false));
     escucha(emisor.clone());
+    crate::plataforma::documentos_de_fuera(emisor.clone());
     if oscuro.is_none() {
         let em = emisor.clone();
         std::thread::spawn(move || {
@@ -166,7 +166,7 @@ fn ejecutar<P: Pantalla>(crear: impl FnOnce(Emisor, bool) -> P, oscuro: Option<b
         app,
         emisor,
         ventana: None,
-        portapapeles: None,
+        portapapeles: Default::default(),
         mods: Mods::default(),
         raton: (-1., -1.),
         clic: (inicio, (-9., -9.), 0),
@@ -207,13 +207,9 @@ impl<P: Pantalla> Marco<P> {
         }
     }
     fn activar(&self, e: &ActiveEventLoop, t: String) {
-        use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
         let Some((w, _)) = &self.ventana else { return };
-        if let (Ok(RawDisplayHandle::Wayland(d)), Ok(RawWindowHandle::Wayland(s))) = (e.display_handle().map(|d| d.as_raw()), w.window_handle().map(|h| h.as_raw())) {
-            // SAFETY: la pantalla y la superficie son las de esta ventana, que sigue viva.
-            if unsafe { crate::activar::activar(d.display.as_ptr(), s.surface.as_ptr(), t) }.is_some() {
-                return;
-            }
+        if crate::plataforma::activar(e, w, t) {
+            return;
         }
         w.request_user_attention(Some(UserAttentionType::Informational));
     }
@@ -239,12 +235,9 @@ impl<P: Pantalla> Marco<P> {
                     }
                 });
             }
-            Some(Orden2::Copiar(s)) => match &self.portapapeles {
-                Some(p) => p.store(s),
-                None => copiar_x11(s),
-            },
+            Some(Orden2::Copiar(s)) => self.portapapeles.copiar(s),
             Some(Orden2::Pegar) => {
-                if let Some(s) = self.portapapeles.as_ref().and_then(|p| p.load().ok()) {
+                if let Some(s) = self.portapapeles.pegar() {
                     self.app.pegar(&s);
                 }
             }
@@ -286,9 +279,8 @@ impl<P: Pantalla> Marco<P> {
             }
             Some(Orden2::Salir) => e.exit(),
             Some(Orden2::Testigo) => {
-                use winit::platform::startup_notify::WindowExtStartupNotify;
                 // La respuesta llega en `ActivationTokenDone`.
-                if self.ventana.as_ref().is_none_or(|(w, _)| w.request_activation_token().is_err()) {
+                if self.ventana.as_ref().is_none_or(|(w, _)| !crate::plataforma::pedir_testigo(w)) {
                     let o = self.app.con_testigo();
                     return self.cumplir(e, o);
                 }
@@ -299,40 +291,19 @@ impl<P: Pantalla> Marco<P> {
     }
 }
 
-/// En X11 se usa `xclip`, si está.
-fn copiar_x11(s: String) {
-    use std::io::Write;
-    use std::process::{Command, Stdio};
-    std::thread::spawn(move || {
-        let h = Command::new("xclip").args(["-selection", "clipboard"]).stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null()).spawn();
-        if let Ok(mut h) = h {
-            if let Some(mut i) = h.stdin.take() {
-                let _ = i.write_all(s.as_bytes());
-            }
-            let _ = h.wait();
-        }
-    });
-}
-
 impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
     fn resumed(&mut self, e: &ActiveEventLoop) {
         if self.ventana.is_some() {
             return;
         }
-        use winit::platform::startup_notify::{EventLoopExtStartupNotify, WindowAttributesExtStartupNotify};
-        use winit::platform::wayland::WindowAttributesExtWayland;
         let ((w, h), (mw, mh)) = self.app.tamano();
         let id = self.app.id();
-        let mut a = Window::default_attributes()
+        let a = Window::default_attributes()
             .with_title(self.app.titulo())
             .with_inner_size(winit::dpi::LogicalSize::new(w, h))
-            .with_min_inner_size(winit::dpi::LogicalSize::new(mw, mh))
-            .with_name(id, id);
-        // Con el testigo del lanzador el escritorio le da el foco a la ventana nueva.
-        if let Some(t) = e.read_token_from_env() {
-            winit::platform::startup_notify::reset_activation_token_env();
-            a = a.with_activation_token(t);
-        }
+            .with_min_inner_size(winit::dpi::LogicalSize::new(mw, mh));
+        // Nombre de la ventana y testigo del lanzador, según el sistema.
+        let a = crate::plataforma::atributos(a, e, id);
         let s = e.create_window(a).map_err(|e| e.to_string()).and_then(|w| {
             let w = Rc::new(w);
             let c = softbuffer::Context::new(w.clone()).map_err(|e| e.to_string())?;
@@ -346,12 +317,8 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
                 std::process::exit(1);
             }
         }
-        if let Ok(RawDisplayHandle::Wayland(d)) = e.display_handle().map(|d| d.as_raw()) {
-            // SAFETY: la conexión vive hasta `exiting`, que termina el proceso.
-            unsafe {
-                self.portapapeles = Some(smithay_clipboard::Clipboard::new(d.display.as_ptr()));
-                crate::arrastre::escuchar(d.display.as_ptr(), self.emisor.clone());
-            }
+        if let Some((w, _)) = &self.ventana {
+            self.portapapeles.conectar(e, w, self.emisor.clone());
         }
         self.repintar();
     }
@@ -377,7 +344,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
             let _ = std::fs::remove_file(r);
         }
         // Termina antes de que se cierre la conexión que usan los otros hilos.
-        self.portapapeles = None;
+        self.portapapeles.soltar();
         std::process::exit(0);
     }
     fn window_event(&mut self, e: &ActiveEventLoop, _: WindowId, ev: WindowEvent) {
@@ -394,7 +361,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
             WindowEvent::RedrawRequested => self.dibujar(),
             WindowEvent::ActivationTokenDone { token, .. } => {
                 // La ventana que se abra, o la que reciba los archivos, lo usará para ponerse delante.
-                winit::platform::startup_notify::set_activation_token_env(token);
+                crate::plataforma::testigo_recibido(token);
                 let o = self.app.con_testigo();
                 self.cumplir(e, o);
             }
@@ -405,7 +372,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
             }
             WindowEvent::ModifiersChanged(m) => {
                 let s = m.state();
-                self.mods = Mods { ctrl: s.control_key(), mayus: s.shift_key(), alt: s.alt_key() };
+                self.mods = Mods { ctrl: crate::plataforma::ctrl(s), mayus: s.shift_key(), alt: s.alt_key() };
             }
             WindowEvent::CursorMoved { position: p, .. } => {
                 self.raton = (p.x as f32 / escala, p.y as f32 / escala);
