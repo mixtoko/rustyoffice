@@ -18,7 +18,7 @@ mod pie;
 mod trazo;
 pub use patron::{Clase as ClasePatron, Fondo, InfoPatron, PATRON, TEMAS};
 pub use pie::{fecha_de_hoy, FechaPie, Pie};
-pub use trazo::{Union, GUIONES, PUNTAS};
+pub use trazo::{ConnectorKind, Union, GUIONES, PUNTAS};
 
 type R<T> = Result<T, String>;
 fn err(e: ooxml::Error) -> String {

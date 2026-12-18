@@ -1165,5 +1165,8 @@ mod pruebas;
 #[path = "pruebas_dibujo.rs"]
 mod pruebas_dibujo;
 #[cfg(test)]
+#[path = "draw_tests.rs"]
+mod draw_tests;
+#[cfg(test)]
 #[path = "pruebas_patron.rs"]
 mod pruebas_patron;

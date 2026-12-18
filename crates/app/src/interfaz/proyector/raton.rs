@@ -104,6 +104,9 @@ impl VistaLaminas {
 }
 /// Whether a point falls inside the shape, taking its rotation into account.
 fn encima(f: &FormaVista, sx: f32, sy: f32, tol: f32) -> bool {
+    if let Some(d) = super::trazo::connector_distance(f, (sx, sy)) {
+        return d <= tol * 1.5;
+    }
     if f.linea {
         // Near the segment, not anywhere in its box.
         let [a, b] = super::trazo::extremos(f);

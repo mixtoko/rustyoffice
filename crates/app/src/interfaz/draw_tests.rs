@@ -1,0 +1,122 @@
+//! RustyDraw tools added in `proyector/draw_*.rs`, from the user's side.
+use super::trazo::{extremos, DrawCmd};
+use super::*;
+use crate::interfaz::pruebas::Banco;
+
+fn drawing() -> Banco {
+    let mut b = Banco::nuevo();
+    b.app.nuevo_dibujo();
+    b.pintar();
+    b
+}
+fn vd(b: &mut Banco) -> &mut VistaLaminas {
+    b.app.laminas().expect("not a drawing")
+}
+fn screen(b: &mut Banco, p: (f32, f32)) -> (f32, f32) {
+    let s = vd(b).sitio;
+    (s.ox + p.0 * s.k, s.oy + p.1 * s.k)
+}
+fn drag(b: &mut Banco, a: (f32, f32), z: (f32, f32)) {
+    let (a, z) = (screen(b, a), screen(b, z));
+    b.app.mover(a.0, a.1);
+    b.app.pulsar(a.0, a.1, Mods::default(), 1);
+    for k in 1..=5 {
+        let t = k as f32 / 5.;
+        b.app.mover(a.0 + (z.0 - a.0) * t, a.1 + (z.1 - a.1) * t);
+        b.pintar();
+    }
+    b.app.soltar(z.0, z.1);
+    b.pintar();
+}
+fn tool(b: &mut Banco, k: u8) {
+    b.app.hacer(Accion::Proyector(Op::Dibujo(OpD::Herr(k))));
+}
+fn cmd(c: DrawCmd) -> Accion {
+    Accion::Proyector(Op::Dibujo(OpD::Tool(c)))
+}
+fn slide(b: &mut Banco) -> String {
+    let bytes = b.app.pestanas[b.app.actual].bytes().unwrap();
+    let mut q = ooxml::Paquete::de_bytes(bytes).unwrap();
+    let i = vd(b).actual + 1;
+    String::from_utf8(q.parte(&format!("ppt/slides/slide{i}.xml")).unwrap()).unwrap()
+}
+fn menu_texts(b: &Banco) -> Vec<String> {
+    match &b.app.menu {
+        Some(barra::Menu { que: barra::Lista::Opciones(v), .. }) => v.iter().map(|o| o.texto.clone()).collect(),
+        _ => vec![],
+    }
+}
+/// Two rectangles side by side; returns their ids.
+fn two_boxes(b: &mut Banco) -> (u32, u32) {
+    tool(b, 5);
+    drag(b, (100., 100.), (250., 200.));
+    let r1 = vd(b).sel[0];
+    tool(b, 5);
+    drag(b, (500., 300.), (650., 400.));
+    (r1, vd(b).sel[0])
+}
+
+#[test]
+fn connector_kinds_from_the_toolbar_and_the_context_menu() {
+    let mut b = drawing();
+    let (r1, r2) = two_boxes(&mut b);
+    // Standard (elbow) by default, as in LibreOffice.
+    tool(&mut b, 3);
+    drag(&mut b, (200., 150.), (580., 350.));
+    let c = vd(&mut b).sel[0];
+    assert!(slide(&mut b).contains("prst=\"bentConnector3\""), "{}", slide(&mut b));
+    // The kind menu next to the tool: curved, and the tool is picked.
+    b.accion(cmd(DrawCmd::ConnectorMenu));
+    assert_eq!(menu_texts(&b).len(), 3);
+    assert!(menu_texts(&b)[0].starts_with('✓'));
+    vd(&mut b).sel.clear();
+    b.accion(cmd(DrawCmd::Connector(2)));
+    assert!(vd(&mut b).herramienta().is_some(), "the connector tool is on");
+    drag(&mut b, (240., 110.), (520., 320.));
+    let c2 = vd(&mut b).sel[0];
+    assert_ne!(c, c2);
+    assert!(slide(&mut b).contains("curvedConnector"));
+    // Right click on the first connector offers the kinds; straight changes it in one step.
+    b.pintar();
+    let f = vd(&mut b).forma(c).unwrap().clone();
+    let [p, q] = extremos(&f);
+    let mid = screen(&mut b, ((p.0 + q.0) / 2., p.1));
+    vd(&mut b).sel = vec![c];
+    b.app.pulsar_derecho(mid.0, mid.1);
+    assert!(menu_texts(&b).iter().any(|t| t.contains("Conector recto")), "{:?}", menu_texts(&b));
+    b.app.menu = None;
+    vd(&mut b).sel = vec![c];
+    b.app.op_dibujo(OpD::Tool(DrawCmd::Connector(1)));
+    let s = slide(&mut b);
+    assert_eq!(s.matches("straightConnector1").count(), 1, "{s}");
+    // Moving a box keeps both connectors glued.
+    vd(&mut b).sel = vec![r2];
+    b.app.op_dibujo(OpD::Alinear(0));
+    assert!(slide(&mut b).contains("stCxn") && vd(&mut b).forma(r1).is_some());
+    b.tecla(Tecla::Letra('z'), true);
+    b.tecla(Tecla::Letra('z'), true);
+    assert!(slide(&mut b).contains("bentConnector3"));
+}
+
+#[test]
+fn shape_gallery_picks_any_group() {
+    let mut b = drawing();
+    b.accion(Accion::Proyector(Op::Dibujo(OpD::MenuFormas)));
+    assert!(matches!(b.app.menu, Some(barra::Menu { que: barra::Lista::Galeria(0), .. })));
+    // Another group keeps the gallery open, on that group.
+    b.accion(cmd(DrawCmd::Gallery(3)));
+    assert!(matches!(b.app.menu, Some(barra::Menu { que: barra::Lista::Galeria(3), .. })));
+    b.accion(cmd(DrawCmd::Shape(3, 2)));
+    assert!(b.app.menu.is_none());
+    drag(&mut b, (300., 200.), (400., 280.));
+    assert!(slide(&mut b).contains("prst=\"flowChartDecision\""));
+    // The gallery opens again on the last group, with that shape marked.
+    b.accion(Accion::Proyector(Op::Dibujo(OpD::MenuFormas)));
+    assert!(matches!(b.app.menu, Some(barra::Menu { que: barra::Lista::Galeria(3), .. })));
+    // Every shape of the library is drawn by the geometry engine.
+    for (g, (_, v)) in super::trazo::LIBRARY.iter().enumerate() {
+        for (k, (n, prst)) in v.iter().enumerate() {
+            assert!(dibujo::geometria::prefijada(prst, &|_| None, 40., 30.).is_some_and(|t| !t.is_empty()), "{g}.{k} {n} {prst}");
+        }
+    }
+}

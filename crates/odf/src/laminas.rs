@@ -2,6 +2,7 @@
 //!
 //! Each format is read into a common model (`modelo`) and written from it. Images are not
 //! decompressed: they are copied as they are from one ZIP to the other.
+mod connectors;
 mod dom;
 mod escribir_odp;
 mod escribir_pptx;

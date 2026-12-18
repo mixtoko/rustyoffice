@@ -56,6 +56,8 @@ pub struct FormaVista {
     pub pista: Vec<Orden>,
     /// A table's cells, each with its own text.
     pub celdas: Vec<CeldaVista>,
+    /// Preset of an elbow or curved connector, whose path is not the straight line between its ends.
+    pub connector_preset: Option<String>,
 }
 /// A table cell as drawn, for writing in it.
 #[derive(Clone, Debug, Default)]
@@ -499,7 +501,7 @@ impl Lamina<'_, '_> {
         o.hitos.truncate(h0);
         o.pars.truncate(p0);
         let celdas = if s.es("graphicFrame") { std::mem::take(&mut self.celdas) } else { vec![] };
-        self.formas.push(FormaVista { id: s.id, caja: [g.x, g.y, g.w, g.h], giro: g.giro, ordenes: (o0, o.ord.len()), marcador: marcador(s).map(|m| m.0.to_string()), linea, volteo: (g.fh, g.fv), texto, pista, celdas });
+        self.formas.push(FormaVista { id: s.id, caja: [g.x, g.y, g.w, g.h], giro: g.giro, ordenes: (o0, o.ord.len()), marcador: marcador(s).map(|m| m.0.to_string()), linea, volteo: (g.fh, g.fv), texto, pista, celdas, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()) });
     }
     fn una_forma(&mut self, s: &Nodo, rels: &Arc<Relaciones>, paso: Paso, marcadores: bool, prof: usize, o: &mut Lote) {
         {
