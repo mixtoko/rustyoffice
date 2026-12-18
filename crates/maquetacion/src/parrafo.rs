@@ -1,4 +1,4 @@
-//! De un párrafo a líneas.
+//! From a paragraph to lines.
 use crate::paginas::Motor;
 use crate::{color_autor, mayusculas, Dibujado, EnlacePag, Globo, Sale, TextoPag, Tras};
 use dibujo::{Cara, Forma, Orden, Patron};
@@ -15,21 +15,21 @@ pub(crate) enum Tipo {
     SaltoLinea,
     SaltoPagina,
     SaltoColumna,
-    /// Sin tamaño: solo lleva la nota o el objeto flotante.
+    /// No size: it only carries the note or the floating object.
     Ancla,
 }
 #[derive(Clone, Debug)]
 pub(crate) struct Atomo {
     pub tipo: Tipo,
     pub ancho: f32,
-    /// Se puede cortar la línea después.
+    /// The line can be broken after it.
     pub corte: bool,
     pub prop: Arc<PropC>,
     pub cara: Arc<Cara>,
     pub tam: f32,
     pub sube: f32,
     pub nota: Option<usize>,
-    /// Desplazamiento al dibujar (marcas de lista a la derecha).
+    /// Offset when drawing (list markers to the right).
     pub desv: f32,
     pub sale: Sale,
 }
@@ -116,7 +116,7 @@ impl Motor<'_> {
         for (a, b, es, corte) in trozos {
             let t = &s[a..b];
             if prop.versalitas && !es && t.chars().any(char::is_lowercase) {
-                // Minúsculas como mayúsculas pequeñas.
+                // Lower case as small capitals.
                 let mut k = 0;
                 while k < t.len() {
                     let min = t[k..].chars().next().is_some_and(char::is_lowercase);
@@ -183,7 +183,7 @@ impl Motor<'_> {
                 }
             }
             if k > 0. {
-                // La marca se dibuja hacia la izquierda: no ocupa todo su ancho.
+                // The marker is drawn towards the left: it does not take its whole width.
                 if let Some(u) = v.last_mut() {
                     u.ancho -= an * k;
                 }
@@ -199,7 +199,7 @@ impl Motor<'_> {
         for t in &p.trozos {
             let sale = Sale { p: p.id, ini: pos, fijo: !matches!(t.cont, Cont::Texto(_)), idioma: t.prop.idioma };
             pos += t.cont.largo() as u32;
-            // Como aceptados: lo borrado no se ve, pero sigue ocupando su sitio en el párrafo.
+            // As if accepted: what is deleted is not shown, but it still takes its place in the paragraph.
             if !self.doc.ver_cambios && t.prop.cambio.as_ref().is_some_and(|c| c.tipo == TipoRev::Borrado) {
                 continue;
             }
@@ -207,7 +207,7 @@ impl Motor<'_> {
             let cara = |s: &mut Self| s.cara_de(&t.prop);
             match &t.cont {
                 Cont::Texto(s) => {
-                    // Tabuladores y saltos sueltos dentro del texto cuentan como espacios.
+                    // Tabs and stray breaks inside the text count as spaces.
                     if s.contains(['\n', '\r', '\t']) {
                         self.texto(&s.replace(['\n', '\r', '\t'], " "), &t.prop, sale, &mut v)
                     } else {
@@ -277,7 +277,7 @@ impl Motor<'_> {
                 }
             }
         }
-        // Un sitio para el cursor en una lista sin texto o tras un salto de línea final.
+        // A place for the cursor in a list with no text or after a final line break.
         let salto = matches!(p.trozos.last(), Some(Trozo { cont: Cont::SaltoLinea, .. }));
         if salto || p.trozos.is_empty() && !v.is_empty() {
             let c = self.cara_de(&p.fin);
@@ -288,7 +288,7 @@ impl Motor<'_> {
         v
     }
 
-    /// Altura natural: ascenso y descenso.
+    /// Natural height: ascent and descent.
     fn metricas(a: &Atomo) -> (f32, f32) {
         match &a.tipo {
             Tipo::Objeto(o) if o.ancla.is_none() => (o.alto, 0.),
@@ -312,7 +312,7 @@ impl Motor<'_> {
         altura(&p.prop.interlinea, (c.ascenso + c.entrelinea) * p.fin.tam, c.descenso * p.fin.tam).0
     }
 
-    /// Compone la línea que empieza en el átomo `i`. `x0` y `x1`: límites respecto a la columna.
+    /// Lays out the line that starts at atom `i`. `x0` and `x1`: limits relative to the column.
     pub(crate) fn linea(&mut self, p: &Parrafo, v: &mut Vec<Atomo>, i: usize, x0: f32, x1: f32, ancho_col: f32) -> (Linea, usize) {
         let pr = &p.prop;
         let primera = i == 0;
@@ -324,7 +324,7 @@ impl Motor<'_> {
         let mut pos: Vec<f32> = vec![];
         let mut x = ini;
         let mut j = i;
-        // Último corte posible: siguiente átomo.
+        // Last possible break: next atom.
         let mut corte: Option<usize> = None;
         let mut tras_tab = 0;
         let mut lideres: Vec<(f32, f32, char, usize)> = vec![];
@@ -349,7 +349,7 @@ impl Motor<'_> {
                 Tipo::Tab => {
                     let (hasta, lider) = self.tabulador(pr, v, j, x, der);
                     if hasta > der + 0.5 && j > i && x > izq + 1. && corte.is_some() {
-                        // No cabe: pasa a la línea siguiente.
+                        // Does not fit: moves to the next line.
                         break;
                     }
                     if let Some(l) = lider {
@@ -371,7 +371,7 @@ impl Motor<'_> {
                     pos.truncate(c - i);
                     break;
                 }
-                // Nada donde cortar: se parte la palabra.
+                // Nowhere to break: the word is split.
                 let solo = j == i || pos.iter().zip(&v[i..]).all(|(_, a)| a.ancho == 0.);
                 if let Tipo::Texto(f) = &a.tipo {
                     let f = f.clone();
@@ -412,7 +412,7 @@ impl Motor<'_> {
             }
         }
         if j == i {
-            // Siempre se avanza.
+            // Always advance.
             pos.push(x);
             j = i + 1;
         }
@@ -420,7 +420,7 @@ impl Motor<'_> {
         lideres.retain(|l| l.3 < j);
         let ultima = j >= v.len();
         let at = &v[i..j];
-        // Ancho útil, sin los espacios del final.
+        // Usable width, without the trailing spaces.
         let mut util = at.len();
         while util > 0 && (matches!(at[util - 1].tipo, Tipo::Espacio(_) | Tipo::SaltoLinea | Tipo::SaltoPagina | Tipo::SaltoColumna)) {
             util -= 1;
@@ -454,9 +454,9 @@ impl Motor<'_> {
         }
         let hay_objeto = at.iter().any(|a| matches!(&a.tipo, Tipo::Objeto(o) if o.ancla.is_none()));
         let (alto, base) = match pr.interlinea {
-            // Las imágenes no se recortan por un interlineado fijo.
+            // Images are not clipped by an exact line spacing.
             Interlinea::Exacto(e) if hay_objeto && asc > e => (asc + desc, asc),
-            // El interlineado múltiple solo agranda el texto, no la imagen.
+            // Multiple line spacing only enlarges the text, not the image.
             Interlinea::Multiple(m) if hay_objeto => {
                 let c = self.cara_de(&p.fin);
                 let extra = (c.alto() * p.fin.tam * (m - 1.)).max(0.);
@@ -485,7 +485,7 @@ impl Motor<'_> {
             if let Some(c) = a.prop.fondo.filter(|_| w > 0. && k < util.max(1)) {
                 l.d.ord.push(Orden::Rect { x, y: base - asc, w, h: asc + desc, color: c });
             }
-            // Lo que no es texto también ocupa un sitio, para el cursor y para copiar.
+            // What is not text also takes a place, for the cursor and for copying.
             let vacio = |l: &mut Linea, w: f32, tras| l.d.textos.push(TextoPag { x, y: 0., w, h: alto, tam: a.tam, forma: nada.clone(), tras, sale: a.sale });
             match &a.tipo {
                 Tipo::Texto(f) | Tipo::Espacio(f) => {
@@ -579,7 +579,7 @@ impl Motor<'_> {
             if paso <= 0. {
                 continue;
             }
-            // Alineados entre líneas: posiciones múltiplos del paso.
+            // Aligned across lines: positions that are multiples of the step.
             let (ia, ib) = ((a / paso).ceil() as i32 + 1, (b / paso).floor() as i32 - 1);
             let n = (ib - ia).clamp(0, 600) as usize;
             if n > 0 {
@@ -595,7 +595,7 @@ impl Motor<'_> {
             }
         }
         if cambiada || p.cambio_marca.is_some() && self.doc.ver_cambios && ultima {
-            // Barra en el margen, como en LibreOffice.
+            // Bar in the margin, like in LibreOffice.
             l.d.ord.push(Orden::Linea { x0: -10., y0: 0., x1: -10., y1: alto, grosor: 1., color: 0x404040, patron: Patron::Continuo });
         }
         if let Some(t) = l.d.textos.last_mut() {
@@ -610,7 +610,7 @@ impl Motor<'_> {
         (l, j)
     }
 
-    /// Color del autor de un cambio, si se enseñan.
+    /// Colour of the author of a change, if they are shown.
     fn color_cambio(&self, a: &Atomo) -> Option<u32> {
         let c = a.prop.cambio.as_ref().filter(|c| c.tipo != TipoRev::Formato && self.doc.ver_cambios)?;
         Some(color_autor(&c.autor))
@@ -626,7 +626,7 @@ impl Motor<'_> {
             let d = self.doc.tab_defecto.max(1.);
             return (((x + 0.5) / d).floor() * d + d, None);
         };
-        // Algunos índices ponen el tabulador más allá del margen: se trae dentro para que el número se vea.
+        // Some indexes put the tab beyond the margin: it is brought inside so the number shows.
         let pos = if t.pos > der && t.tipo != Alin::Izquierda { der.max(x) } else { t.pos };
         if t.tipo == Alin::Izquierda && !t.decimal {
             return (pos, t.lider);
@@ -650,7 +650,7 @@ impl Motor<'_> {
     }
 }
 
-/// Color automático: blanco sobre fondos oscuros.
+/// Automatic colour: white on dark backgrounds.
 fn auto(fondo: Option<Color>) -> Color {
     match fondo {
         Some(c) if (c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114 < 96_000 => 0xFFFFFF,
@@ -658,7 +658,7 @@ fn auto(fondo: Option<Color>) -> Color {
     }
 }
 
-/// Alto de la línea y posición de la base.
+/// Line height and baseline position.
 fn altura(i: &Interlinea, asc: f32, desc: f32) -> (f32, f32) {
     let n = asc + desc;
     match i {
