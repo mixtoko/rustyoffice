@@ -143,7 +143,7 @@ impl App {
             }
             v.ir_a_celda(f, col);
             let igual = v.hoja().is_some_and(|h| v.libro.para_editar(&h, f, col) == texto);
-            if !igual && self.editar(|e, v| e.escribir(&mut v.libro, c.hoja, vec![(f, col, texto)])).is_none() {
+            if !igual && (self.editar(|e, v| e.escribir(&mut v.libro, c.hoja, vec![(f, col, texto)])).is_none() || !self.validar_escrito(c.hoja, f, col)) {
                 // Sigue abierta para corregirla.
                 if let Some(p) = self.pestanas.get_mut(self.actual) {
                     p.celda = Some(EditaCelda { punta: None, directa: false, ..c });
@@ -392,6 +392,11 @@ impl App {
         let limpio = |s: &str| s.replace("\r\n", "\n").trim_end().to_string();
         let id = self.pestanas[self.actual].id;
         let propio = self.interno.take().filter(|c| c.0 == id && limpio(&c.1.texto) == limpio(s));
+        // Ctrl+Mayús+V con algo copiado aquí: el pegado especial.
+        if let Some(c) = propio.as_ref().filter(|_| valores).map(|c| c.1.clone()) {
+            self.interno = propio;
+            return self.abrir_pegado(c);
+        }
         let hecho = match &propio {
             Some((_, c, _)) => self.editar(|e, v| e.pegar(&mut v.libro, hoja, r, c, valores)),
             None if s.is_empty() => None,
@@ -602,6 +607,7 @@ impl App {
             }
         }
         match k {
+            _ if self.atajo_hoja(k, m) => {}
             Tecla::F2 => {
                 self.empezar_celda(None);
             }
@@ -749,7 +755,9 @@ impl App {
         let Some(vh) = self.vista_hoja() else { return };
         if let Some((i, _)) = vh.objeto_en(x, y) {
             vh.elegido = Some(i);
-            return self.abrir_menu(x, y, vec![op("Eliminar", "Supr", Accion::QuitarObjeto)]);
+            let mut v = self.opciones_objeto(i);
+            v.push(op("Eliminar", "Supr", Accion::QuitarObjeto));
+            return self.abrir_menu(x, y, v);
         }
         let Some((f, c)) = vh.donde(x, y) else { return };
         let Some((r, _)) = vh.seleccion() else { return };
@@ -759,8 +767,9 @@ impl App {
         }
         let filtrada = vh.hoja().is_some_and(|h| h.filtro.is_some());
         let fijas = vh.hoja().is_some_and(|h| h.fijas != (0, 0));
-        v.extend([op("Pegar solo valores", "Ctrl+Mayús+V", Accion::PegarValores), op("Borrar contenido", "Supr", Accion::Borrar), op("Quitar formato", "", Accion::QuitarFormato), raya()]);
-        v.extend(self.opciones_datos());
+        v.extend([op("Pegado especial…", "Ctrl+Mayús+V", Accion::PegarValores), op("Borrar contenido", "Supr", Accion::Borrar), op("Formato de celdas…", "Ctrl+1", Accion::Dialogo(super::dialogo::Act::Abrir(super::dialogo::Abre::Formato))), op("Quitar formato", "", Accion::QuitarFormato)]);
+        self.opciones_celda(&mut v);
+        v.extend(self.opciones_dinamica());
         if c.is_some() || f.is_some() && c.is_none() {
             if f.is_some() {
                 v.extend([op("Insertar filas encima", "", Accion::Filas(1)), op("Insertar filas debajo", "", Accion::Filas(2)), op("Eliminar filas", "", Accion::Filas(-1))]);

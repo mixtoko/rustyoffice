@@ -4,7 +4,6 @@ use super::*;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Acc {
-    Menu,
     // Pivot tables.
     Dinamica,
     Actualizar,
@@ -78,7 +77,6 @@ impl App {
             return None;
         }
         match a {
-            Acc::Menu => self.menu_datos(),
             Acc::Dinamica => self.abrir_dinamica(),
             Acc::Actualizar => self.actualizar_dinamica(),
             Acc::QuitarDinamica => self.quitar_dinamica(),
@@ -104,15 +102,15 @@ impl App {
         None
     }
     fn es_del_panel(&self, a: Acc) -> bool {
-        !matches!(a, Acc::Menu | Acc::Dinamica | Acc::Actualizar | Acc::QuitarDinamica | Acc::Plegar | Acc::Agrupar(_) | Acc::Desagrupar(_) | Acc::Detalle(_) | Acc::QuitarEsquema | Acc::Nivel(..) | Acc::Grupo(..) | Acc::Subtotales | Acc::ImportarCsv | Acc::CsvSalida | Acc::Objetivo | Acc::Estadisticas)
+        !matches!(a, Acc::Dinamica | Acc::Actualizar | Acc::QuitarDinamica | Acc::Plegar | Acc::Agrupar(_) | Acc::Desagrupar(_) | Acc::Detalle(_) | Acc::QuitarEsquema | Acc::Nivel(..) | Acc::Grupo(..) | Acc::Subtotales | Acc::ImportarCsv | Acc::CsvSalida | Acc::Objetivo | Acc::Estadisticas)
     }
     /// Id of the visible tab: a panel belongs to one tab.
     pub(super) fn pestana_actual(&self) -> u64 {
         self.pestanas.get(self.actual).map_or(0, |p| p.id)
     }
-    fn menu_datos(&mut self) {
-        let Some(c) = self.zonas.iter().find(|z| z.1 == Accion::Datos(Acc::Menu)).map(|z| z.0) else { return };
-        let mut v = vec![];
+    /// Entries of the «Datos» menu that belong to this module.
+    pub(super) fn entradas_datos(&mut self) -> Vec<barra::Opcion> {
+        let mut v = vec![raya()];
         let en_dinamica = self.dinamica_aqui().is_some();
         v.push(op(if en_dinamica { "Cambiar la tabla dinámica…" } else { "Tabla dinámica…" }, "", Accion::Datos(Acc::Dinamica)));
         if en_dinamica {
@@ -134,21 +132,14 @@ impl App {
             op("Estadísticas descriptivas", "", Accion::Datos(Acc::Estadisticas)),
             op("Buscar objetivo…", "", Accion::Datos(Acc::Objetivo)),
         ]);
-        self.abrir_menu(c[0], c[1] + c[3] + 1., v);
+        v
     }
     /// Data entries for the right-click menu.
-    pub(super) fn opciones_datos(&mut self) -> Vec<barra::Opcion> {
+    pub(super) fn opciones_dinamica(&mut self) -> Vec<barra::Opcion> {
         if self.dinamica_aqui().is_none() {
             return vec![];
         }
         vec![op("Actualizar la tabla dinámica", "", Accion::Datos(Acc::Actualizar)), op("Cambiar la tabla dinámica…", "", Accion::Datos(Acc::Dinamica)), op("Mostrar u ocultar el detalle", "", Accion::Datos(Acc::Plegar)), raya()]
-    }
-    /// Menu button in the top bar.
-    pub(super) fn boton_datos(&mut self, o: &mut Vec<Orden>, x: f32, y: f32, h: f32, t: &Tema) -> f32 {
-        if !matches!(self.vista(), Some(Vista::Hoja(_))) {
-            return 0.;
-        }
-        self.boton(o, "Datos ▾", x, y, h, Accion::Datos(Acc::Menu), t) + 2.
     }
     pub(super) fn cerrar_datos(&mut self) {
         self.datos.panel = None;

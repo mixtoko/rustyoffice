@@ -60,26 +60,33 @@ fn cabecera(s: &str, pag: usize, total: usize, hoja: &str, archivo: &str) -> [St
 
 impl VistaHoja {
     /// Páginas de las hojas pedidas. Devuelve además si se ha cortado por larga.
-    pub fn paginas(libro: Libro, editado: bool, hojas: &[usize], archivo: &str, f: &mut Fuentes, cancelar: &std::sync::atomic::AtomicBool) -> (Vec<Pagina>, bool) {
+    /// `solo` replaces the print area of the first sheet (printing the selection); also returns each sheet's first page.
+    #[allow(clippy::too_many_arguments)]
+    pub fn paginas_con(libro: Libro, editado: bool, hojas: &[usize], archivo: &str, f: &mut Fuentes, cancelar: &std::sync::atomic::AtomicBool, mut solo: Option<Rango>) -> (Vec<Pagina>, bool, Vec<(usize, usize)>) {
         let mut v = VistaHoja::nueva(libro);
         (v.papel, v.editado) = (true, editado);
         // Línea fina de tres cuartos de punto.
         v.e = 96. / 72.;
         let mut todas = vec![];
+        let mut primeras = vec![];
         for i in hojas {
             if cancelar.load(std::sync::atomic::Ordering::Relaxed) || todas.len() >= MAX_PAGINAS {
                 break;
             }
             v.ir_a_hoja(*i);
-            v.una_hoja(archivo, f, &mut todas, cancelar);
+            primeras.push((*i, todas.len()));
+            v.una_hoja(archivo, f, &mut todas, cancelar, solo.take());
         }
         let cortado = todas.len() >= MAX_PAGINAS;
-        (todas, cortado)
+        (todas, cortado, primeras)
     }
-    fn una_hoja(&mut self, archivo: &str, f: &mut Fuentes, todas: &mut Vec<Pagina>, cancelar: &std::sync::atomic::AtomicBool) {
+    fn una_hoja(&mut self, archivo: &str, f: &mut Fuentes, todas: &mut Vec<Pagina>, cancelar: &std::sync::atomic::AtomicBool, solo: Option<Rango>) {
         let Some(h) = self.hoja() else { return };
         let im = h.impresion.clone();
         let (mut zonas, titulos) = self.libro.zona_impresa(self.idx);
+        if let Some(r) = solo {
+            zonas = vec![r];
+        }
         if zonas.is_empty() {
             let Some(r) = self.con_contenido(&h, f) else { return };
             zonas.push(r);

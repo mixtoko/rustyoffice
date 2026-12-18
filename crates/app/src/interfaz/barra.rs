@@ -280,6 +280,8 @@ impl App {
 
     pub(super) fn abrir_menu(&mut self, x: f32, y: f32, v: Vec<Opcion>) {
         self.menu = Some(Menu { x, y, que: Lista::Opciones(v), cual: None });
+        // Lo que se despliega desde él sale en su mismo sitio.
+        self.pos_menu = (x, y);
     }
     /// Abre el menú de un botón, justo debajo.
     pub(super) fn desplegar(&mut self, a: Accion) {
@@ -316,7 +318,7 @@ impl App {
             },
             Accion::MenuInterlinea => super::word::INTERLINEAS.iter().enumerate().map(|(i, f)| op(format!("{f}").replace('.', ","), "", Accion::Interlinea(i as u8))).collect(),
             Accion::MenuInsertar => {
-                let mut v = vec![op("Tabla…", "", Accion::MenuTabla), op("Imagen…", "", Accion::Imagen), op("Salto de página", "Ctrl+Intro", Accion::SaltoPagina)];
+                let mut v = vec![op("Tabla…", "", Accion::MenuTabla), op("Imagen…", "", Accion::Imagen), op("Ecuación…", "", Accion::Ecuacion), op("Salto de página", "Ctrl+Intro", Accion::SaltoPagina)];
                 v.extend(self.insertar_folio());
                 if matches!(self.vista(), Some(Vista::Word(v)) if v.en_tabla()) {
                     v.extend(super::word::opciones_tabla());

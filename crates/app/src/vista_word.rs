@@ -1,6 +1,7 @@
 //! Vista de un documento de Word: hojas separadas con desplazamiento continuo.
 mod edicion;
 pub mod mas;
+mod papel;
 pub mod ortografia;
 use crate::{Caja, Tema};
 use dibujo::{Lienzo, Orden, Pintor};
@@ -40,6 +41,8 @@ pub struct VistaWord {
     pub laminas: Option<Laminas>,
     /// Por qué no se puede editar.
     pub no_editable: Option<String>,
+    /// Mail merge preview.
+    previa: Option<Box<edicion::combinar::Previa>>,
     /// Columna de comentarios a la derecha de las páginas, en puntos.
     extra: f32,
     /// Se editan los encabezados y pies, y no el cuerpo.
@@ -57,7 +60,7 @@ impl VistaWord {
     }
     /// Páginas de una lectura nueva del archivo.
     pub fn actualizar(&mut self, p: Vec<Pagina>) {
-        (self.edita, self.no_editable) = (None, None);
+        (self.edita, self.no_editable, self.previa) = (None, None, None);
         self.poner_paginas(p);
     }
     fn poner_paginas(&mut self, p: Vec<Pagina>) {
@@ -248,6 +251,7 @@ impl VistaWord {
         Some(Pos { pag, txt, byte: self.byte_en(t, x) })
     }
     pub fn pulsar(&mut self, x: f32, y: f32, ampliar: bool, veces: u32) {
+        self.salir_previa();
         self.tocar_zona(x, y, veces);
         let Some(p) = self.posicion(x, y) else { return };
         self.cursor_movido();

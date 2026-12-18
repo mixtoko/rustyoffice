@@ -4,6 +4,9 @@ use crate::interfaz::{Aspecto, Tecla};
 use dibujo::Fuentes;
 use documento::edicion::{Cambio, Editor, FormatoC, Recorte, Seleccion, Sitio};
 use documento::{Alin, Cont, PropC};
+pub(super) mod combinar;
+
+mod ecuacion;
 
 /// Lo necesario para editar. Existe desde que se pone el cursor.
 pub(super) struct Edita {
@@ -45,6 +48,10 @@ impl VistaWord {
     }
     pub fn con_editor(&self) -> bool {
         self.edita.is_some()
+    }
+    /// The document being edited, whose paragraphs carry ids.
+    pub fn documento(&self) -> Option<&documento::Documento> {
+        self.edita.as_ref().map(|e| &e.ed.doc)
     }
     pub fn cambiado(&self) -> bool {
         self.edita.as_ref().is_some_and(|e| e.ed.cambiado())

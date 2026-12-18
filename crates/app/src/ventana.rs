@@ -312,6 +312,7 @@ impl<P: Pantalla> Marco<P> {
                     w.set_fullscreen(b.then_some(winit::window::Fullscreen::Borderless(None)));
                 }
             }
+            Some(Orden2::Combinar(p)) => crate::interfaz::dialogo_combinar(p, self.emisor.clone()),
             Some(Orden2::Salir) => e.exit(),
             Some(Orden2::Testigo) => {
                 use winit::platform::startup_notify::WindowExtStartupNotify;

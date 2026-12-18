@@ -43,7 +43,7 @@ impl Banco {
 #[test]
 fn tabla_dinamica_desde_el_menu() {
     let mut b = Banco::tabla();
-    b.accion(Accion::Datos(Acc::Menu));
+    b.accion(Accion::Dialogo(super::dialogo::Act::MenuDatos));
     b.accion(Accion::Datos(Acc::Dinamica));
     let Some(Panel::Dinamica(p)) = &b.app.datos.panel else { panic!("no panel") };
     assert_eq!(p.def.origen, ::hoja::Rango::leer("A1:B5").unwrap());
@@ -80,7 +80,7 @@ fn tabla_dinamica_desde_el_menu() {
     b.tecla(Tecla::Letra('z'), true);
     assert_eq!(b.celda("B5"), "42");
     // Changing it: Ventas becomes a count.
-    b.accion(Accion::Datos(Acc::Menu));
+    b.accion(Accion::Dialogo(super::dialogo::Act::MenuDatos));
     b.accion(Accion::Datos(Acc::Dinamica));
     b.accion(Accion::Datos(Acc::DFuncion(0)));
     b.accion(Accion::Datos(Acc::Aceptar));
@@ -109,7 +109,7 @@ fn agrupar_plegar_y_subtotales() {
     assert!(b.libro_datos().hoja().unwrap().esquema.filas.vacio());
     // Subtotals by region on Ventas, with the panel.
     b.a("A1");
-    b.accion(Accion::Datos(Acc::Menu));
+    b.accion(Accion::Dialogo(super::dialogo::Act::MenuDatos));
     b.accion(Accion::Datos(Acc::Subtotales));
     assert!(matches!(b.app.datos.panel, Some(Panel::Subtotales(_))));
     b.tecla(Tecla::Intro, false);
@@ -149,7 +149,7 @@ fn buscar_objetivo_y_estadisticas() {
     b.a("C1");
     b.teclear("=B2*2");
     b.a("C1");
-    b.accion(Accion::Datos(Acc::Menu));
+    b.accion(Accion::Dialogo(super::dialogo::Act::MenuDatos));
     b.accion(Accion::Datos(Acc::Objetivo));
     // The cursor was on the formula: the target value has the focus.
     for c in "50".chars() {
@@ -170,7 +170,7 @@ fn buscar_objetivo_y_estadisticas() {
     assert_eq!(b.celda("B2"), "10");
     // Statistics of the table around the cursor, on a new sheet.
     b.a("B2");
-    b.accion(Accion::Datos(Acc::Menu));
+    b.accion(Accion::Dialogo(super::dialogo::Act::MenuDatos));
     b.accion(Accion::Datos(Acc::Estadisticas));
     let v = b.libro_datos();
     assert_eq!((v.idx, v.libro.hojas[v.idx].nombre.as_str()), (1, "Estadísticas"));

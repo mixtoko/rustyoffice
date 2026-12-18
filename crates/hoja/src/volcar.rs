@@ -34,7 +34,7 @@ impl Cambios {
 }
 
 /// Orden que exige el formato para las partes de una hoja.
-const ORDEN: &[&str] = &[
+pub(crate) const ORDEN: &[&str] = &[
     "sheetPr", "dimension", "sheetViews", "sheetFormatPr", "cols", "sheetData", "sheetCalcPr", "sheetProtection", "protectedRanges", "scenarios",
     "autoFilter", "sortState", "dataConsolidate", "customSheetViews", "mergeCells", "phoneticPr", "conditionalFormatting", "dataValidations",
     "hyperlinks", "printOptions", "pageMargins", "pageSetup", "headerFooter", "rowBreaks", "colBreaks", "customProperties", "cellWatches",
