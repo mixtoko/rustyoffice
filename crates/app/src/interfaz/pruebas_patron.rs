@@ -143,3 +143,38 @@ fn una_imagen_de_fondo() {
     let p = ooxml::Paquete::de_bytes(bytes).unwrap();
     assert!(p.nombres().any(|n| n.starts_with("ppt/media/fondo")));
 }
+
+#[test]
+fn el_patron_editado_pasa_por_odp() {
+    let mut b = presentacion();
+    b.app.hacer(Accion::Proyector(Op::Nueva(1)));
+    b.app.hacer(Accion::Proyector(Op::Patron(OpP::Fondo(Some(0x1F3864)))));
+    b.app.hacer(Accion::Proyector(Op::Patron(OpP::FondoTodas)));
+    b.app.hacer(Accion::Proyector(Op::Patron(OpP::Tema(3))));
+    // A box on the master, moved title.
+    b.app.hacer(Accion::Proyector(Op::Modo(2)));
+    ir_al_patron(&mut b);
+    let ids: Vec<u32> = vl(&mut b).formas().iter().filter(|f| f.marcador.as_deref() == Some("title")).map(|f| f.id).collect();
+    vl(&mut b).sel = ids;
+    for _ in 0..6 {
+        tecla(&mut b, Tecla::Aba);
+    }
+    let y_patron = caja(&mut b, "title")[1];
+    tecla(&mut b, Tecla::Esc);
+    tecla(&mut b, Tecla::Esc);
+    let y_diapo = caja(&mut b, "title")[1];
+    let bytes = b.app.pestanas[0].bytes().unwrap();
+    let odp = odf::laminas::de_pptx(&bytes).unwrap();
+    let vuelta = odf::laminas::a_pptx(&odp.bytes).unwrap();
+    let mut e = Editor::nuevo(vuelta.bytes).unwrap();
+    assert_eq!(e.num(), 2);
+    let k = e.patron_de(1).unwrap();
+    let master = PATRON + e.patrones()[k - PATRON].patron;
+    let fondo = e.color_fondo(master).or_else(|| e.color_fondo(k)).or_else(|| e.color_fondo(1));
+    assert_eq!(fondo, Some(0x1F3864), "background kept through ODP");
+    let mut f = std::mem::take(&mut b.app.fuentes);
+    let formas = e.dibujar(1, &mut f).unwrap().1;
+    b.app.fuentes = f;
+    let t = formas.iter().find(|x| x.marcador.as_deref() == Some("title")).expect("title");
+    assert!((t.caja[1] - y_diapo).abs() < 1., "title where the master put it: {} vs {y_diapo} ({y_patron})", t.caja[1]);
+}
