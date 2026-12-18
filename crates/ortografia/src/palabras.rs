@@ -15,8 +15,8 @@ fn union(c: char) -> bool {
 }
 
 fn es_direccion(t: &str) -> bool {
-    let l = t.to_lowercase();
-    if l.contains("://") || l.starts_with("www.") || l.starts_with("mailto:") || t.contains('\\') {
+    let empieza = |p: &str| t.get(..p.len()).is_some_and(|x| x.eq_ignore_ascii_case(p));
+    if t.contains("://") || empieza("www.") || empieza("mailto:") || t.contains('\\') {
         return true;
     }
     if let Some(i) = t.find('@') {
@@ -46,31 +46,31 @@ pub fn palabras(s: &str) -> Vec<(usize, usize)> {
         if t.is_empty() || es_direccion(t) {
             continue;
         }
-        let cs: Vec<(usize, char)> = t.char_indices().collect();
-        let fin = |j: usize| cs.get(j).map_or(t.len(), |x| x.0);
-        let mut k = 0;
-        while k < cs.len() {
-            if !letra(cs[k].1) {
-                k += 1;
+        // Sin copiar: se recorre con dos pasos de anticipación.
+        let mut it = t.char_indices().peekable();
+        while let Some((i, c)) = it.next() {
+            if !letra(c) {
                 continue;
             }
-            let a = k;
-            let mut j = k + 1;
+            let mut fin = i + c.len_utf8();
             loop {
-                while j < cs.len() && (letra(cs[j].1) || invisible(cs[j].1)) {
-                    j += 1;
+                while let Some(&(j, d)) = it.peek().filter(|x| letra(x.1) || invisible(x.1)) {
+                    fin = j + d.len_utf8();
+                    it.next();
                 }
-                if j + 1 < cs.len() && union(cs[j].1) && letra(cs[j + 1].1) {
-                    j += 2;
-                    continue;
+                // Un apóstrofo o guion con letra detrás sigue la palabra.
+                let mut otra = it.clone();
+                match (otra.next(), otra.next()) {
+                    (Some((_, u)), Some((j, d))) if union(u) && letra(d) => {
+                        fin = j + d.len_utf8();
+                        it = otra;
+                    }
+                    _ => break,
                 }
-                break;
             }
-            let w = &t[cs[a].0..fin(j)];
-            if revisable(w) {
-                v.push((base + cs[a].0, base + fin(j)));
+            if revisable(&t[i..fin]) {
+                v.push((base + i, base + fin));
             }
-            k = j;
         }
     }
     v

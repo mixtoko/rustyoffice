@@ -463,8 +463,15 @@ impl App {
     }
     /// Para medir: lo que tardó cada diccionario.
     pub fn informe_ortografia(&self) -> Option<String> {
+        use crate::vista_word::ortografia::GASTO;
+        use std::sync::atomic::Ordering::Relaxed;
         let r = self.rev();
-        (!r.cargas.is_empty()).then(|| r.cargas.iter().map(|(c, t)| format!("{c} cargado en {t:.1?}")).collect::<Vec<_>>().join(", "))
+        let mut v: Vec<String> = r.cargas.iter().map(|(c, t)| format!("{c} cargado en {t:.1?}")).collect();
+        let (ns, n) = (GASTO[0].load(Relaxed), GASTO[1].load(Relaxed));
+        if n > 0 {
+            v.push(format!("{n} páginas mostradas, {:.1?} mirándolas en total", Duration::from_nanos(ns)));
+        }
+        (!v.is_empty()).then(|| v.join(", "))
     }
 }
 
@@ -524,6 +531,30 @@ mod pruebas {
         b.app.pulsar_derecho(c[0] + 5., c[1] + c[3] - 5.);
         let Some(barra::Menu { que: barra::Lista::Opciones(v), .. }) = &b.app.menu else { panic!("sin menú") };
         assert_eq!(v[0].texto, "Cortar");
+    }
+
+    #[test]
+    fn sugerencias_que_llegan_tarde() {
+        let mut b = banco();
+        teclea(&mut b, "hola camion ");
+        let (x, y) = vw(&mut b).punto_errata(0).unwrap();
+        b.app.pulsar_derecho(x, y);
+        // Como si no hubieran llegado a tiempo: el menú lo dice y se rehace al llegar.
+        b.app.orto.palabra.as_mut().unwrap().sug = None;
+        let (mx, my) = b.app.orto.en_menu.unwrap();
+        b.app.abrir_menu(mx, my, b.app.opciones_palabra());
+        let primera = |b: &Banco| match &b.app.menu {
+            Some(barra::Menu { que: barra::Lista::Opciones(v), .. }) => v[0].texto.clone(),
+            _ => String::new(),
+        };
+        assert_eq!(primera(&b), "Buscando sugerencias…");
+        b.app.ortografia_lista();
+        assert_eq!(primera(&b), "camión");
+        // Si el menú ya se cerró, no se vuelve a abrir.
+        b.app.menu = None;
+        b.app.orto.palabra.as_mut().unwrap().sug = None;
+        b.app.ortografia_lista();
+        assert!(b.app.menu.is_none());
     }
 
     #[test]
