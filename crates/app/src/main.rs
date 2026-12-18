@@ -1,9 +1,12 @@
 //! Oficina: visor rápido de documentos de Word y Excel.
+mod ajustes;
 mod arrastre;
 mod campo;
 mod instancia;
 mod interfaz;
 mod libreoffice;
+mod plantillas;
+mod recuperacion;
 mod texto;
 mod ventana;
 mod vista_hoja;
