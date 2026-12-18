@@ -224,6 +224,8 @@ pub fn leer_arboles(contenido: &El, estilos: &El, meta: Option<&El>, z: &mut Zip
     if p.laminas.is_empty() {
         p.laminas.push(Lamina { con_patron: true, ..Default::default() });
     }
+    let nombres: Vec<Option<&str>> = pres_el.todos("draw:page").map(|pg| pg.atr("draw:name")).collect();
+    p.show = super::show::from_odp(pres_el, &nombres);
     Ok(p)
 }
 

@@ -15,6 +15,8 @@ use std::sync::Arc;
 
 mod animations;
 mod patron;
+mod show;
+pub use show::{CustomShow, ShowRange, ShowSettings};
 mod pie;
 mod trazo;
 pub use patron::{Clase as ClasePatron, Fondo, InfoPatron, PATRON, TEMAS};
@@ -57,6 +59,8 @@ struct Estado {
     patrones: Vec<Arc<Diapo>>,
     /// Bumped by every change to a master, layout or theme: every slide looks different then.
     gen: u64,
+    /// Slide show settings, once changed.
+    show: Option<Arc<show::Stored>>,
 }
 struct Paso {
     id: u64,
@@ -112,6 +116,8 @@ pub struct Editor {
     sincro: std::collections::HashMap<String, u64>,
     /// What the package had for each edited master, layout or theme (and its relations) before.
     previos: std::collections::HashMap<String, [Option<(String, Option<Arc<Vec<u8>>>)>; 2]>,
+    /// Slide show settings as the file had them, read the first time they are needed.
+    show_file: Option<show::Stored>,
 }
 
 fn clave(n: &str) -> String {
@@ -268,6 +274,7 @@ impl Editor {
             patrones_leidos: false,
             sincro: Default::default(),
             previos: Default::default(),
+            show_file: None,
         };
         e.disenos = e.leer_disenos();
         Ok(e)
@@ -1214,6 +1221,7 @@ impl Editor {
         if !lista.hijos.is_empty() {
             insertar(&mut pres.raiz, lista, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz"]);
         }
+        self.write_show(&mut pres, &mut pres_rels, &mut nuevas_ct, &mut escritas)?;
         // Content types.
         let tp = tipos.raiz.prefijo().to_string();
         let nombre = |l: &str| if tp.is_empty() { l.to_string() } else { format!("{tp}:{l}") };

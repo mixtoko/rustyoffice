@@ -10,6 +10,7 @@ mod geometria;
 mod leer_odp;
 mod leer_pptx;
 mod modelo;
+mod show;
 #[cfg(test)]
 mod pruebas;
 #[cfg(test)]

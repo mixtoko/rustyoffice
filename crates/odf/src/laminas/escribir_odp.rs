@@ -290,7 +290,7 @@ fn contenido(p: &Pres, com: &mut Comunes, medios: &[String], tamanos: &HashMap<u
     format!(
         "{CAB}<office:document-content {NS}><office:font-face-decls>{fuentes}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body>{}</office:body></office:document-content>",
         ctx.auto.xml(),
-        if dibujo { format!("<office:drawing>{cuerpo}</office:drawing>") } else { format!("<office:presentation>{pies}{cuerpo}<presentation:settings presentation:mouse-visible=\"true\"/></office:presentation>") }
+        if dibujo { format!("<office:drawing>{cuerpo}</office:drawing>") } else { format!("<office:presentation>{pies}{cuerpo}{}</office:presentation>", super::show::to_odp(&p.show, &|k| p.laminas.get(k).map(|l| l.nombre.clone().unwrap_or_else(|| format!("page{}", k + 1))))) }
     )
 }
 

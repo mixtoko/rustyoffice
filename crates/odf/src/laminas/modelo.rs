@@ -403,6 +403,8 @@ pub struct Pres {
     pub titulo: Option<String>,
     pub autor: Option<String>,
     pub avisos: std::collections::BTreeSet<String>,
+    /// Slide show settings and custom shows.
+    pub show: super::show::Show,
 }
 impl Pres {
     /// Index of the media item, without repeating it.

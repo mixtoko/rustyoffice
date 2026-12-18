@@ -77,7 +77,8 @@ fn label(k: usize, e: &PaneEffect) -> String {
         Inicio::ConAnterior => "  ↔",
         Inicio::TrasAnterior => "  →",
     };
-    format!("{}.{inicio}  {nombre} · {efecto} · {} s", k + 1, seconds(e.dur_ms))
+    let largo = if e.dur_ms > 1 { format!(" · {} s", seconds(e.dur_ms)) } else { String::new() };
+    format!("{}.{inicio}  {nombre} · {efecto}{largo}", k + 1)
 }
 
 pub(in crate::interfaz) struct AnimationPane {
