@@ -109,3 +109,44 @@ fn notes_page_places_slide_and_notes_on_a_page() {
     b.app.make(Action::Impress(Op::Mode(0)));
     assert_eq!(b.app.slides().unwrap().editor.as_mut().unwrap().notes(0), "Hola");
 }
+
+#[test]
+fn long_notes_and_outline_lines_wrap() {
+    let long = "palabra ".repeat(60);
+    let mut b = Bench::new();
+    b.app.new_presentation();
+    b.paint();
+    // Notes page: the notes wrap to the page, and a click on the second row lands there.
+    b.app.make(Action::Impress(Op::Mode(4)));
+    b.paint();
+    let s = b.app.slides().unwrap().position;
+    let (x, y) = (s.notes[0] + 20., s.notes[1] + 20.);
+    b.app.move_to(x, y);
+    b.app.press(x, y, Mods::default(), 1);
+    b.app.release(x, y);
+    b.paint();
+    type_text(&mut b, long.trim_end());
+    let e = b.app.drawn_fields.iter().find(|f| f.0 == FieldId::Notes).map(|f| f.1.clone()).unwrap();
+    assert!(e.wrap.len() > 3, "{:?}", e.wrap);
+    let second = e.wrap[1];
+    assert_eq!(&long[second - 8..second], "palabra ", "rows break after a space");
+    let (x, y) = (e.bbox[0] + 1., e.y0 + e.step * 1.5);
+    b.app.press(x, y, Mods::default(), 1);
+    b.app.release(x, y);
+    b.paint();
+    let notes = b.app.slides().unwrap().notes_field.clone().unwrap();
+    assert_eq!(notes.cur, second);
+    // Outline: the title wraps, its line grows, and a click on its second row lands there.
+    b.app.make(Action::Impress(Op::Mode(3)));
+    b.paint();
+    type_text(&mut b, long.trim_end());
+    let o = &b.app.slides().unwrap().extra.outline;
+    let (_, top, h) = o.tops[0];
+    assert!(h > TITLE_SIZE * 1.9 + row_step(TITLE_SIZE) * 2., "{h}");
+    let starts = o.rows[0].1.clone();
+    let x = o.area[0] + LEFT + 1.;
+    b.app.press(x, top + TITLE_SIZE * 1.9 + 2., Mods::default(), 1);
+    b.app.release(x, top + TITLE_SIZE * 1.9 + 2.);
+    b.paint();
+    assert_eq!(b.app.slides().unwrap().extra.outline.cur, (0, starts[1]));
+}

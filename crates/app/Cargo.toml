@@ -24,23 +24,40 @@ softbuffer={version="0.4",default-features=false,features=["x11","x11-dlopen","w
 rfd={version="0.18",default-features=false}
 image={version="0.25",default-features=false,features=["png"]}
 libc="0.2"
+# Screen readers (AccessKit, MIT/Apache-2.0): the tree types; the adapters are per system below.
+accesskit="0.25"
+# Inflates the packed interface translations (see build.rs); zip already builds it with zlib-rs.
+flate2={version="1.1",default-features=false,features=["zlib-rs"]}
+[build-dependencies]
+flate2={version="1.1",default-features=false,features=["zlib-rs"]}
 # Wayland and X11 only on Linux and BSD. Windows and macOS use their own (see plataforma.rs).
 [target.'cfg(all(unix, not(target_os="macos")))'.dependencies]
 winit={version="0.30",default-features=false,features=["wayland","wayland-dlopen","x11","rwh_06"]}
-smithay-clipboard="0.7"
 rfd={version="0.18",default-features=false,features=["xdg-portal"]}
 wayland-client="0.31"
 wayland-backend={version="0.3",features=["client_system"]}
-# Ya la compila winit; aquí solo para xdg-activation.
-wayland-protocols={version="0.32",default-features=false,features=["client","staging"]}
+# Ya la compila winit; aquí para xdg-activation y la selección PRIMARY (unstable, which winit's
+# toolkit already builds).
+wayland-protocols={version="0.32",default-features=false,features=["client","staging","unstable"]}
 # The X11 clipboard (CLIPBOARD, PRIMARY, INCR). winit and softbuffer already build it with these
 # features: nothing new is compiled, and libxcb is the one winit loads.
 x11rb={version="0.13",default-features=false,features=["allow-unsafe-code","dl-libxcb"]}
+# AT-SPI for Orca. Used directly (not through accesskit_winit) so that it starts after the first
+# frame and only when no NO_AT_BRIDGE says otherwise; it reaches the accessibility bus only
+# while a screen reader is on.
+accesskit_unix={version="0.24",default-features=false,features=["async-io"]}
 # Language of the interface where there is no LANG (MIT/Apache-2.0, no dependencies there).
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
 sys-locale={version="0.3",default-features=false}
+# UI Automation (NVDA, Narrator) and NSAccessibility (VoiceOver); both answer only when asked.
+accesskit_winit={version="0.34",default-features=false,features=["rwh_06"]}
+[dev-dependencies]
+# Reads the trees back in the tests, the way the adapters do.
+accesskit_consumer="0.39"
+testdir.workspace=true
 [[bin]]
 name="rustyoffice"
 path="src/main.rs"
-[dev-dependencies]
-testdir.workspace=true
+# `--cfg clip_check` type-checks the Windows and macOS clipboard code on Linux (see clip_win.rs).
+[lints.rust]
+unexpected_cfgs={level="warn",check-cfg=["cfg(clip_check)"]}

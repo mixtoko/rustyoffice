@@ -1,0 +1,2226 @@
+# Interface strings: Spanish<TAB>Portuguese. Same keys as en.tsv.
+# Suite and launcher
+Crear documentos y abrir los recientes	Criar documentos e abrir os recentes
+Crear, editar y presentar diapositivas	Criar, editar e apresentar diapositivos
+Documentos	Documentos
+Documentos, hojas de cálculo y presentaciones	Documentos, folhas de cálculo e apresentações
+Escribir y editar documentos de texto	Escrever e editar documentos de texto
+Hacer cuentas, tablas y gráficos	Cálculos, tabelas e gráficos
+Hoja de cálculo	Folha de cálculo
+Hojas de cálculo	Folhas de cálculo
+Nueva hoja	Nova folha de cálculo
+Nueva presentación	Nova apresentação
+Nuevo texto	Novo documento
+Presentaciones	Apresentações
+Procesador de textos	Processador de texto
+Textos	Documentos de texto
+Abrir…	Abrir…
+Aquí saldrán los documentos que abras	Os documentos que abrir aparecerão aqui
+Ese archivo ya no está en su sitio: quítalo de la lista con ×	Esse ficheiro já não está no mesmo sítio: remova-o da lista com ×
+No está · {}	Não encontrado · {}
+Recientes	Recentes
+{} todavía no sabe crear documentos nuevos	{} ainda não consegue criar documentos novos
+hoy, {}	hoje, {}
+ayer, {}	ontem, {}
+ene	jan
+feb	fev
+mar	mar
+abr	abr
+may	mai
+jun	jun
+jul	jul
+ago	ago
+sept	set
+oct	out
+nov	nov
+dic	dez
+Abre un Word, un Excel o un PowerPoint	Abra um ficheiro Word, Excel ou PowerPoint
+Abre {}	Abrir {}
+Abrir archivo	Abrir ficheiro
+No hay documentos recientes	Não há documentos recentes
+Nuevo documento	Novo documento
+Nuevo libro	Nova folha de cálculo
+Pulsa Ctrl+O o arrastra aquí tus archivos	Prima Ctrl+O ou arraste os seus ficheiros para aqui
+Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo con Ctrl+Mayús+N	Prima Ctrl+O, arraste os seus ficheiros para aqui ou crie um novo com Ctrl+Shift+N
+Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo	Prima Ctrl+O, arraste os seus ficheiros para aqui ou crie um novo a partir de Ficheiro
+un texto	um documento de texto
+una hoja de cálculo	uma folha de cálculo
+una presentación	uma apresentação
+Ctrl+Mayús+N	Ctrl+Shift+N
+# Opening files
+El archivo tiene contraseña: todavía no se pueden abrir .doc, .xls ni .ppt cifrados.	O ficheiro tem palavra-passe: ainda não é possível abrir ficheiros .doc, .xls nem .ppt encriptados.
+No se reconoce el contenido de este archivo.	O conteúdo deste ficheiro não é reconhecido.
+los formatos antiguos de Office no se escriben: usa Guardar como	os formatos antigos do Office não podem ser escritos: utilize Guardar como
+no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods u .odp	o OpenDocument plano não pode ser escrito: utilize Guardar como para escolher .odt, .ods ou .odp
+Abierto en el visor de PDF	Aberto no visualizador de PDF
+Abriendo…	A abrir…
+Abrir	Abrir
+Ajustar	Ajustar
+Aviso: 1	Aviso: 1
+Avisos: {}	Avisos: {}
+Buscando…	A procurar…
+Buscar	Localizar
+Cambiar nombre…	Mudar nome…
+Cancelar	Cancelar
+Cerrar	Fechar
+Convirtiendo con LibreOffice…	A converter com o LibreOffice…
+Ctrl+Mayús+S	Ctrl+Shift+S
+Datos ▾	Dados ▾
+El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	O ficheiro foi alterado e não pode ser lido: está a ver a versão anterior (F5 tenta novamente)
+El archivo no existe.	O ficheiro não existe.
+El archivo tiene algo que RustyOffice no sabe leer.	O ficheiro contém algo que o RustyOffice não consegue ler.
+Eliminar hoja	Eliminar folha
+Este enlace no se abre por seguridad	Esta ligação não é aberta por motivos de segurança
+Este tipo de archivo no se puede abrir.	Este tipo de ficheiro não pode ser aberto.
+Guardar como…	Guardar como…
+Hay cambios sin guardar: guárdalos antes de volver a leer el archivo	Há alterações por guardar: guarde-as antes de voltar a ler o ficheiro
+Herramientas ▾	Ferramentas ▾
+Insertar hoja	Inserir folha
+La presentación no tiene diapositivas.	A apresentação não tem diapositivos.
+Leyendo…	A ler…
+LibreOffice no está instalado	O LibreOffice não está instalado
+Mayús+F11	Shift+F11
+No es un archivo.	Não é um ficheiro.
+No hay memoria para abrir el archivo.	Não há memória suficiente para abrir o ficheiro.
+No se ha podido abrir	Não foi possível abrir
+No se puede leer el archivo: {}	Não é possível ler o ficheiro: {}
+No se puede mostrar este archivo.	Este ficheiro não pode ser mostrado.
+No tienes permiso para leer este archivo.	Não tem permissão para ler este ficheiro.
+Notas	Notas
+Otro programa ha cambiado el archivo: aquí siguen tus cambios	Outro programa alterou o ficheiro: as suas alterações continuam aqui
+Preparando el PDF…	A preparar o PDF…
+Preparando páginas…	A preparar as páginas…
+Presentar	Iniciar apresentação
+Reemplazar	Substituir
+Reemplazar por	Substituir por
+RustyOffice todavía no tiene vista propia para este formato.	O RustyOffice ainda não consegue mostrar este formato por si próprio.
+Se ha cancelado la conversión para volver a leer el archivo	A conversão foi cancelada para voltar a ler o ficheiro
+Sin resultados	Sem resultados
+Sin vista propia	Sem visualizador próprio
+Suelta para abrir	Largue para abrir
+Tema claro	Tema claro
+Tema oscuro	Tema escuro
+Toda la hoja	Toda a folha
+Todo	Tudo
+Ver con LibreOffice	Abrir no LibreOffice
+Ver con LibreOffice: {}	Abrir no LibreOffice: {}
+la fuente {} no está instalada: se usa {}	o tipo de letra {} não está instalado: a usar {}
+y {} más	e mais {}
+{} de {}	{} de {}
+# Saving
+Guardar	Guardar
+Archivo ▾	Ficheiro ▾
+Página {} de {}	Página {} de {}
+Diapositiva {} de {}	Diapositivo {} de {}
+Copia {} guardada en {}	Cópia {} guardada em {}
+El archivo ha cambiado: se vuelve a leer	O ficheiro foi alterado: a ler novamente
+El archivo no se ha podido leer entero: no se edita para no estropearlo	Não foi possível ler o ficheiro completo: não é editado para não o danificar
+El archivo ya no está en su sitio	O ficheiro já não está no mesmo sítio
+Espera a que termine de leerse para editar	Aguarde até terminar o carregamento para editar
+Guardado	Guardado
+Guardado, aunque puede faltar algo: {}	Guardado, embora possa faltar algo: {}
+Libro {}	Folha de cálculo {}
+No guardar	Não guardar
+No hay cambios que guardar	Não há alterações para guardar
+No se ha exportado: ya existe {}	Não exportado: {} já existe
+No se ha guardado: ese archivo está abierto en otra pestaña	Não guardado: esse ficheiro está aberto noutro separador
+No se ha guardado: ya existe {}	Não guardado: {} já existe
+No se ha guardado: {}	Não guardado: {}
+No se puede editar: {}	Não é possível editar: {}
+Otro programa ha cambiado el archivo	Outro programa alterou o ficheiro
+Si lo sobrescribes se pierde lo que tenga ahora.	Se o substituir, perde-se o que contém agora.
+Si no los guardas, se pierden.	Se não as guardar, perdem-se.
+Sobrescribir	Substituir
+de esta hoja	desta folha
+del documento	do documento
+no hay cambios	sem alterações
+no hay nada que guardar	não há nada para guardar
+no se pudieron leer	não foi possível ler
+¿Guardar los cambios de «{}»?	Guardar as alterações a “{}”?
+Documento {}	Documento {}
+Presentación {}	Apresentação {}
+# Toolbar, tooltips and menus
+Ajustar el texto a la celda	Moldar texto
+Ajustar la hoja a una página	Ajustar folha a uma página
+Ajustar las columnas a una página	Ajustar todas as colunas a uma página
+Alinear a la derecha	Alinhar à direita
+Alinear a la izquierda	Alinhar à esquerda
+Automático	Automático
+Borde exterior	Contorno exterior
+Borde inferior	Contorno inferior
+Borde superior	Contorno superior
+Bordes	Contornos
+Centrar	Centrar
+Color de fondo	Cor de fundo
+Color de la letra	Cor do tipo de letra
+Combinar o separar celdas	Unir ou separar células
+Configurar página…	Configurar página…
+Ctrl+Intro	Ctrl+Enter
+Cursiva (Ctrl+K)	Itálico (Ctrl+I)
+Deshacer (Ctrl+Z)	Desfazer (Ctrl+Z)
+Ecuación…	Objeto de fórmula…
+Encabezado…	Cabeçalho…
+Espacio entre líneas	Espaçamento entre linhas
+Estilo del párrafo	Estilo de parágrafo
+Euros	Euro
+Exportar a PDF…	Exportar como PDF…
+Formato de número	Formato numérico
+Horizontal	Horizontal
+Imagen…	Imagem…
+Imprimir las líneas de la cuadrícula	Imprimir linhas da grelha
+Imprimir…	Imprimir…
+Insertar	Inserir
+Insertar gráfico	Inserir gráfico
+Insertar tabla, imagen o salto	Inserir tabela, imagem ou quebra
+Justificar	Justificado
+Letra más grande	Aumentar tamanho do tipo de letra
+Lista con viñetas	Lista com marcadores
+Lista numerada	Lista numerada
+Menos decimales	Eliminar casa decimal
+Menos sangría	Diminuir avanço
+Más decimales	Adicionar casa decimal
+Más sangría	Aumentar avanço
+Negrita (Ctrl+N)	Negrito (Ctrl+B)
+Ordenar de mayor a menor	Ordem descendente
+Ordenar de menor a mayor	Ordem ascendente
+Pie y número de página…	Rodapé e número de página…
+Porcentaje	Percentagem
+Rehacer (Ctrl+Y)	Refazer (Ctrl+Y)
+Revisar	Rever
+Salto de página	Quebra de página
+Sin bordes	Sem contornos
+Sin relleno	Sem preenchimento
+Subrayado (Ctrl+U)	Sublinhado (Ctrl+U)
+Tabla…	Tabela…
+Tamaño de la letra	Tamanho do tipo de letra
+Tamaño de la tabla	Tamanho da tabela
+Tamaño real	Tamanho real
+Tipo de letra	Tipo de letra
+Todos los bordes	Todos os contornos
+Vertical	Vertical
+{} filas × {} columnas	{} linhas × {} colunas
+las páginas empiezan en 1	as páginas começam em 1
+no hay páginas	não há páginas
+Aceptar	Aceitar
+Formato condicional…	Formatação condicional…
+Formato de celdas…	Formatar células…
+Nueva regla condicional…	Nova regra condicional…
+Sin color	Sem cor
+Validación de datos…	Validação…
+# Context-dependent: paper orientation
+papel::Vertical	Vertical
+papel::Horizontal	Horizontal
+# Comments and hyperlinks
+Borrar comentario	Eliminar comentário
+Comentario de {}	Comentário em {}
+Dirección 	Endereço 
+Editar comentario…	Editar comentário…
+En la hoja se abre con Ctrl+clic.	Na folha abre-se com Ctrl+clique.
+Hipervínculo de {}	Hiperligação em {}
+Insertar comentario…	Inserir comentário…
+Insertar hipervínculo…	Inserir hiperligação…
+La hoja está protegida	A folha está protegida
+Mostrar comentario	Mostrar comentário
+Ocultar comentario	Ocultar comentário
+Quitar el hipervínculo	Remover hiperligação
+Tab pasa a la línea siguiente. Sin texto, se borra.	Tab passa para a linha seguinte. Sem texto, é eliminada.
+Texto       	Texto      
+Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Um sítio web (https://…), um e-mail (ana@…) ou um local da folha de cálculo (#Folha2!A1).
+# Conditional formatting
+2 colores	2 cores
+3 banderas	3 bandeiras
+3 colores	3 cores
+3 flechas	3 setas
+3 flechas grises	3 setas cinzentas
+3 semáforos	3 semáforos
+3 semáforos con marco	3 semáforos com aro
+3 señales	3 sinais
+3 símbolos	3 símbolos
+3 símbolos en círculo	3 símbolos em círculo
+4 barras	4 barras
+4 de rojo a negro	4 de vermelho a preto
+4 flechas	4 setas
+4 flechas grises	4 setas cinzentas
+4 semáforos	4 semáforos
+5 barras	5 barras
+5 cuartos	5 quartos
+5 flechas	5 setas
+5 flechas grises	5 setas cinzentas
+Al revés	Inverter
+Bajar	Mover para baixo
+Barra de datos	Barra de dados
+Celdas	Células
+Color de la barra	Cor da barra
+Comparado con la media	Comparado com a média
+Conjunto de iconos	Conjunto de ícones
+Dar formato a las celdas con	Formatar células com
+Detener si se cumple	Parar se verdadeiro
+Duplicados o únicos	Duplicados ou únicos
+Editar regla	Editar regra
+Esa fórmula no se entiende	Essa fórmula não é válida
+Escala de colores	Escala de cores
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Introduza quantos, de 1 a 1000 (ou até 100 %)
+Escribe el texto que se busca	Introduza o texto a procurar
+Escribe una fórmula que dé VERDADERO o FALSO	Introduza uma fórmula que devolva VERDADEIRO ou FALSO
+Ese rango no vale: escríbelo como A1:B10	Esse intervalo não é válido: escreva-o como A1:B10
+Esta hoja no tiene reglas. Pulsa «Nueva» para crear una.	Esta folha não tem regras. Prima “Nova” para criar uma.
+Falta un valor	Falta um valor
+Fecha de	A data é
+Fechas	Datas
+Formato	Formato
+Formato condicional	Formatação condicional
+Fórmula	Fórmula
+Iconos	Ícones
+Igual o 	Igual ou 
+Inferiores	Inferiores
+Medio	Médio
+Máximo	Máximo
+Mínimo	Mínimo
+Negrita	Negrito
+No se ha podido hacer	Não foi possível fazer
+Nueva regla	Nova regra
+Nueva…	Nova…
+Personalizado	Personalizado
+Por tramos iguales entre el mínimo y el máximo del rango	Em passos iguais entre o mínimo e o máximo do intervalo
+Relleno	Preenchimento
+Relleno amarillo y texto marrón	Preenchimento amarelo com texto amarelo escuro
+Relleno rojo claro	Preenchimento vermelho claro
+Relleno rojo claro y texto rojo oscuro	Preenchimento vermelho claro com texto vermelho escuro
+Relleno verde y texto verde oscuro	Preenchimento verde com texto verde escuro
+Se aplica a	Aplica-se a
+Se aplican de arriba abajo; la primera manda si dos dan el mismo formato.	As regras aplicam-se de cima para baixo; a primeira prevalece se duas definirem o mesmo formato.
+Solo el icono	Mostrar apenas o ícone
+Subir	Mover para cima
+Superiores	Superiores
+Superiores o inferiores	Superiores ou inferiores
+Texto que	Texto que
+Texto rojo	Texto vermelho
+Vacías o con errores	Vazias ou com erros
+Valor	Valor
+Valor de la celda	Valor da célula
+Valores	Valores
+Valores duplicados	Valores duplicados
+Valores únicos	Valores únicos
+con errores	com erros
+distinto de	diferente de
+el mes pasado	o mês passado
+el mes que viene	o próximo mês
+empieza por	começa com
+en %	em %
+esta semana	esta semana
+este mes	este mês
+igual a	igual a
+igual o por debajo	igual ou abaixo
+igual o por encima	igual ou acima
+la semana pasada	a semana passada
+la semana que viene	a próxima semana
+mayor o igual que	maior ou igual a
+mayor que	maior que
+mañana	amanhã
+menor o igual que	menor ou igual a
+menor que	menor que
+no contiene	não contém
+no entre	não está entre
+no vacías	não vazias
+por debajo	abaixo
+por debajo de la media	abaixo da média
+por encima	acima
+por encima de la media	acima da média
+sin errores	sem erros
+termina en	termina com
+vacías	vazias
+últimos 7 días	últimos 7 dias
+únicos	únicos
+Valor {} {} y {}	Valor {} {} e {}
+Valor {} {}	Valor {} {}
+Texto que {} «{}»	Texto que {} “{}”
+Fecha de {}	A data é {}
+{}{} de la media	{}{} da média
+Celdas {}	Células {}
+Fórmula: {}	Fórmula: {}
+Escala de {} colores	Escala de {} cores
+Iconos: {}	Ícones: {}
+Regla «{}» (se conserva)	Regra “{}” (mantida)
+# Data menu dialogs
+(al final)	(mover para o fim)
+Ascendente	Ascendente
+Año	Ano
+Color 	Cor 
+Color de la pestaña «{}»	Cor do separador de “{}”
+Color de pestaña…	Cor do separador…
+Columna {}	Coluna {}
+Coma	Vírgula
+Definir área de impresión	Definir área de impressão
+Delante de:	Inserir antes de:
+Descendente	Descendente
+Dirección    	Direção    
+Día	Dia
+Día laborable	Dia útil
+El incremento tiene que ser un número	O incremento tem de ser um número
+El límite tiene que ser un número o una fecha	O valor final tem de ser um número ou uma data
+Elige hasta dónde llenar o pon un límite	Escolha até onde preencher ou introduza um valor final
+Elige un separador	Escolha um separador
+Elige una sola columna para separar su texto	Selecione uma só coluna para separar o seu texto
+Empieza en la primera celda de lo elegido. Sin límite, llena lo elegido.	Começa na primeira célula selecionada. Sem valor final, preenche a seleção.
+Espacio	Espaço
+Geométrica	Geométrica
+Hacer una copia	Copiar
+Hacia abajo	Para baixo
+Hacia la derecha	Para a direita
+Hoja desprotegida	Folha desprotegida
+Hoja protegida: las celdas bloqueadas no se pueden cambiar	Folha protegida: as células bloqueadas não podem ser alteradas
+Incremento  	Incremento  
+Juntar los separadores seguidos	Unir delimitadores
+La copia no lleva gráficos, imágenes, comentarios ni tablas	A cópia não inclui gráficos, imagens, comentários nem tabelas
+La primera fila es el encabezado	O intervalo contém etiquetas de colunas
+Lineal	Linear
+Lo de la derecha de la columna se sobrescribe.	O que estiver à direita da coluna é substituído.
+Luego por      	Depois por      
+Límite          	Valor final   
+Mes	Mês
+Mostrar hoja oculta	Mostrar folha oculta
+Mostrar hojas ocultas…	Mostrar folhas ocultas…
+Mover o copiar «{}»	Mover ou copiar “{}”
+Mover o copiar…	Mover ou copiar…
+No había filas repetidas	Não havia linhas duplicadas
+No hay hojas ocultas	Não há folhas ocultas
+Ocultar hoja	Ocultar folha
+Ordenar por  	Ordenar por  
+Ordenar {}	Ordenar {}
+Ordenar…	Ordenar…
+Otro 	Outro 
+Punto y coma	Ponto e vírgula
+Quitada 1 fila repetida	Removida 1 linha duplicada
+Quitadas {} filas repetidas	Removidas {} linhas duplicadas
+Quitar duplicados de {}	Remover duplicados de {}
+Quitar duplicados…	Remover duplicados…
+Quitar área de impresión	Limpar área de impressão
+Rellenar serie	Preencher série
+Rellenar serie…	Preencher série…
+Separar por:	Separado por:
+Sin área de impresión: se imprime toda la hoja	Sem área de impressão: imprime-se a folha inteira
+Tabulación	Tabulação
+Texto en columnas	Texto para colunas
+Texto en columnas…	Texto para colunas…
+Tipo             	Tipo             
+Una fila se repite si coincide en estas columnas:	Uma linha é duplicada se coincidir nestas colunas:
+Unidad         	Unidade de tempo  
+Y luego por   	E depois por   
+Área de impresión: {}	Área de impressão: {}
+# Format Cells
+(1.234,10) en rojo	(1.234,10) a vermelho
+-1.234,10 en rojo	-1.234,10 a vermelho
+Abajo	Inferior
+Ajustar texto	Moldar texto automaticamente
+Arriba	Superior
+Bloqueada	Protegida
+Centrar en la selección	Centrar na seleção
+Centro	Centro
+Científico	Científico
+Color	Cor
+Contabilidad	Contabilidade
+Contorno	Contorno
+Cursiva	Itálico
+Código	Código de formato
+Decimales	Casas decimais
+Diagonal ↗	Diagonal ↗
+Diagonal ↘	Diagonal ↘
+Doble	Duplo
+El giro va de -90 a 90 grados	A rotação vai de -90 a 90 graus
+El tamaño va de 1 a 409 puntos	O tamanho vai de 1 a 409 pontos
+Escribe un código de formato	Introduza um código de formato
+Ese código de formato no se entiende	Esse código de formato não é válido
+Fino	Fino
+Formato de celdas	Formatar células
+Fracción	Fração
+Fuente	Tipo de letra
+Girar (grados, de -90 a 90)	Rodar (graus, de -90 a 90)
+Grueso	Espesso
+Interior	Interior
+Interior horizontal	Interior horizontal
+Interior vertical	Interior vertical
+La sangría va de 0 a 250	O avanço vai de 0 a 250
+Línea	Linha
+Negativos	Números negativos
+Negativos en rojo	Negativos a vermelho
+Ninguno	Nenhum
+No se ha podido aplicar	Não foi possível aplicar
+Normal	Normal
+Números	Números
+Ocultar la fórmula	Ocultar fórmula
+Posición	Posição
+Protección	Proteção de células
+Puntos	Pontilhado
+Rayas	Tracejado
+Reducir hasta ajustar	Ajustar ao tamanho da célula
+Rellenar	Preenchido
+Sangría	Avanço
+Separador de miles	Separador de milhares
+Sin símbolo	Sem símbolo
+Solo tiene efecto cuando la hoja está protegida.	Só tem efeito quando a folha estiver protegida.
+Subrayado	Sublinhado
+Subíndice	Subscrito
+Superíndice	Sobrescrito
+Símbolo	Símbolo
+Tamaño	Tamanho
+Texto apilado	Empilhado verticalmente
+Todos	Todos
+Vertical    	Vertical    
+Izquierda	Esquerda
+Derecha	Direita
+Alineación	Alinhamento
+General	Geral
+Número	Número
+Moneda	Moeda
+Fecha	Data
+Hora	Hora
+Texto	Texto
+# Charts
+Colores de las series	Cores das séries
+Datos     	Dados      
+Editar gráfico	Editar gráfico
+Editar gráfico…	Editar gráfico…
+Eje X     	Eixo X    
+Eje Y     	Eixo Y    
+Elige antes un gráfico pulsando en él	Primeiro, selecione um gráfico clicando nele
+Escribe los datos como A1:C10 o Hoja2!A1:C10	Introduza os dados como A1:C10 ou Folha2!A1:C10
+Leyenda 	Legenda 
+Sin leyenda	Sem legenda
+Tipo      	Tipo      
+Título    	Título    
+Serie {}	Série {}
+Barras	Barras
+Circular	Circular
+Columnas	Colunas
+Dispersión	XY (dispersão)
+Líneas	Linhas
+Áreas	Área
+No hay números que dibujar en lo seleccionado	Não há números para representar na seleção
+Para un gráfico de dispersión hacen falta dos columnas: X e Y	Um gráfico XY (dispersão) precisa de duas colunas: X e Y
+Son demasiados datos para un gráfico	Há demasiados dados para um gráfico
+Un CSV no guarda gráficos: guárdalo como Excel para crearlos	Um ficheiro CSV não guarda gráficos: guarde-o como Excel para os criar
+ese objeto ya no está	esse objeto já não existe
+este objeto no se puede cambiar	este objeto não pode ser alterado
+no se encuentra el dibujo	não foi possível encontrar o desenho
+# Paste Special
+Dividir	Dividir
+Fórmulas, sin formatos	Fórmulas, sem formatos
+Lo cortado solo se pega entero: cópialo para el pegado especial	As células cortadas só podem ser coladas inteiras: copie-as para usar o colar especial
+Multiplicar	Multiplicar
+Ninguna	Nenhuma
+Operación	Operação
+Pegado especial	Colar especial
+Restar	Subtrair
+Saltar las celdas vacías	Ignorar células vazias
+Solo formatos	Apenas formatos
+Solo valores	Apenas valores
+Sumar	Adicionar
+Trasponer	Transpor
+Valores y formatos	Valores e formatos
+# Validity
+Advertencia	Aviso
+Avisar al escribir un valor que no vale	Mostrar mensagem de erro ao introduzir valores inválidos
+Criterio	Critério
+Cualquier valor	Todos os valores
+Datos	Dados
+Dejar en blanco	Permitir células vazias
+Detener	Parar
+El valor no cumple la validación de esta celda.	O valor não cumpre a regra de validação desta célula.
+Escribe la fórmula	Introduza a fórmula
+Estilo 	Ação 
+Flecha para desplegar la lista en la celda	Mostrar lista de seleção
+Fórmula propia	Personalizado
+Horas como 9:30	Horas como 9:30
+Información	Informação
+La lista de esta celda está vacía	A lista desta célula está vazia
+La lista escrita no puede pasar de 255 caracteres: usa un rango	Uma lista escrita não pode ter mais de 255 caracteres: utilize um intervalo
+Lista	Lista
+Longitud del texto	Tamanho do texto
+Mensaje	Mensagem
+Mensaje de entrada	Ajuda para dados
+Mensaje de error	Mensagem de erro
+Mostrar este mensaje al elegir la celda	Mostrar ajuda de dados ao selecionar a célula
+No deja escribirlo.	Não permite introduzi-lo.
+Número de caracteres	Número de caracteres
+Número decimal	Decimal
+Número entero	Números inteiros
+Origen	Origem
+Permitir	Permitir
+Pregunta si se quiere dejar así.	Pergunta se o quer manter.
+Quitar la validación	Limpar validação
+Reintentar	Tentar novamente
+Se puede escribir cualquier cosa.	Pode introduzir-se qualquer coisa.
+Sí	Sim
+Título 	Título 
+Validación de datos	Validação
+Valor no válido	Valor inválido
+¿Quieres dejarlo así?	Quer mantê-lo assim?
+«{}» no es un número, una fecha ni una hora	“{}” não é um número, uma data nem uma hora
+# Equations
+Cambiar ecuación	Editar fórmula
+Insertar ecuación	Inserir fórmula
+Sintaxis de LibreOffice Math	Sintaxe do LibreOffice Math
+# Outline and filter
+no es un documento de texto	não é um documento de texto
+(Todo lo encontrado)	(Todos os resultados)
+(Todos)	(Todos)
+(Vacías)	(Vazias)
+Hay más de 10.000 valores distintos: busca los que quieras dejar	Há mais de 10 000 valores diferentes: procure os que quer manter
+No queda ningún valor elegido	Nenhum valor selecionado
+Solo se enseñan los 10.000 primeros	Só são mostrados os primeiros 10 000
+# RustyWriter
+{} columnas	{} colunas
+A aguda mayúscula	A maiúsculo com acento agudo
+Aceptar el cambio	Aceitar alteração
+Aceptar este cambio	Aceitar esta alteração
+Aceptar todos	Aceitar todas
+Añadir marcador	Adicionar marcador
+Borde alrededor	Contorno à volta
+Cambio anterior	Alteração anterior
+Campos y primera página…	Campos e primeira página…
+Caracteres especiales	Caracteres especiais
+Caracteres especiales…	Carácter especial…
+Ce cedilla mayúscula	C maiúsculo cedilhado
+Centrada	Centrado
+Columnas…	Colunas…
+Comentario…	Comentário…
+Control de viudas y huérfanas	Controlo de viúvas e órfãs
+Ctrl+Mayús+C	Ctrl+Shift+C
+Ctrl+Mayús+Intro	Ctrl+Shift+Enter
+Dirección	Endereço
+E aguda mayúscula	E maiúsculo com acento agudo
+Editar el comentario	Editar comentário
+Editar el comentario…	Editar comentário…
+Editar hipervínculo…	Editar hiperligação…
+Editar…	Editar…
+Eliminar	Eliminar
+Eliminar el comentario	Eliminar comentário
+Encabezado	Cabeçalho
+Ese marcador no está en el documento	Esse marcador não está no documento
+Espacio antes (pt)	Espaço acima (pt)
+Espacio después (pt)	Espaço abaixo (pt)
+Eñe mayúscula	N maiúsculo com til
+Hipervínculo	Hiperligação
+Hipervínculo…	Hiperligação…
+I aguda mayúscula	I maiúsculo com acento agudo
+Interlineado (veces)	Espaçamento entre linhas (vezes)
+Ir	Ir para
+Justificada	Justificado
+Mantener con el siguiente	Manter com o parágrafo seguinte
+Marcador y referencia…	Marcador e referência cruzada…
+Marcadores del documento	Marcadores do documento
+Marcadores y referencias	Marcadores e referências cruzadas
+Mayús+Intro: otra línea	Shift+Enter: nova linha
+No hay cambios registrados	Não há alterações registadas
+No hay ninguno con ese nombre	Não há nenhum com esse nome
+Nombre	Nome
+Nota al final	Nota final
+Nota al pie	Nota de rodapé
+Nuevo comentario	Novo comentário
+Nuevo comentario…	Novo comentário…
+Número de página	Número de página
+O aguda mayúscula	O maiúsculo com acento agudo
+Pie de página	Rodapé
+Pon el cursor en el texto del documento	Coloque o cursor no texto do documento
+Primera línea (cm)	Primeira linha (cm)
+Párrafo	Parágrafo
+Párrafo…	Parágrafo…
+Quitar hipervínculo	Remover hiperligação
+Reabrir	Reabrir
+Rechazar el cambio	Rejeitar alteração
+Rechazar este cambio	Rejeitar esta alteração
+Rechazar todos	Rejeitar todas
+Registrar cambios	Gravar alterações
+Resolver	Resolver
+Resolver o reabrir	Resolver ou reabrir
+Responder	Responder
+Responder al comentario	Responder ao comentário
+Responder al comentario…	Responder ao comentário…
+Responder…	Responder…
+Resuelto	Resolvido
+Revisa los números del párrafo	Verifique os números do parágrafo
+Salto de columna	Quebra de coluna
+Salto de sección	Quebra de secção
+Sangría derecha (cm)	Avanço após o texto (cm)
+Sangría izquierda (cm)	Avanço antes do texto (cm)
+Se registran los cambios	As alterações estão a ser gravadas
+Siguiente cambio	Alteração seguinte
+Sin dirección se quita el enlace	Sem endereço, a ligação é removida
+Sombreado	Sombreado
+Su página	A sua página
+Su texto	O seu texto
+Total de páginas	Total de páginas
+U aguda mayúscula	U maiúsculo com acento agudo
+U diéresis mayúscula	U maiúsculo com trema
+Una columna	Uma coluna
+Ver los cambios	Mostrar alterações
+Ya no se registran los cambios	As alterações já não são gravadas
+Índice	Índice
+a aguda	a com acento agudo
+a grave	a com acento grave
+abrir exclamación	ponto de exclamação invertido
+abrir interrogación	ponto de interrogação invertido
+aproximadamente igual	aproximadamente igual
+aspa cruz	cruz de voto x
+calderón marca de párrafo	pé de mosca sinal de parágrafo
+casilla marcada	caixa marcada
+casilla vacía	caixa vazia
+ce cedilla	c cedilhado
+comilla simple abrir	aspa simples de abertura
+comilla simple cerrar apóstrofo	aspa simples de fecho apóstrofo
+comillas angulares abrir	aspas angulares de abertura
+comillas angulares cerrar	aspas angulares de fecho
+comillas inglesas abrir	aspas duplas de abertura
+comillas inglesas cerrar	aspas duplas de fecho
+copyright derechos de autor	copyright direitos de autor
+corazón	coração
+cruz obelisco	cruz adaga obelisco
+cuadrado blanco	quadrado branco
+cuadrado negro	quadrado preto
+círculo blanco	círculo branco
+círculo negro	círculo preto
+derivada parcial	derivada parcial
+distinto no igual	diferente não igual
+dividido división	dividido sinal de divisão
+doble cruz	cruz dupla adaga dupla
+doble prima segundo	duplo primo segundos
+dólar	dólar
+e aguda	e com acento agudo
+e grave	e com acento grave
+equivale si y solo si	equivale se e só se
+espacio de ancho cero	espaço de largura zero
+espacio de no separación duro	espaço sem quebra
+espacio fino	espaço fino
+estrella vacía	estrela vazia
+eñe	n com til
+flecha abajo	seta para baixo
+flecha arriba	seta para cima
+flecha derecha	seta para a direita
+flecha doble	seta dupla esquerda direita
+flecha izquierda	seta para a esquerda
+guion de no separación	hífen sem quebra
+guion opcional	hífen opcional
+i aguda	i com acento agudo
+i diéresis	i com trema
+implica flecha doble derecha	implica seta dupla para a direita
+incremento delta	incremento delta
+marca comercial	marca comercial
+marca de verificación visto	marca de verificação visto
+marca registrada	marca registada
+mayor o igual	maior ou igual
+menor o igual	menor ou igual
+más menos	mais menos
+no se ha podido crear	não foi possível criar
+nota musical	nota musical
+o aguda	o com acento agudo
+o grave	o com acento grave
+omega ohmio	ómega ohm
+ordinal femenino	indicador ordinal feminino
+ordinal masculino	indicador ordinal masculino
+por ciento	por cento
+por mil	por mil
+por multiplicación	vezes sinal de multiplicação
+prima minuto	primo minutos
+punto volado ele geminada	ponto médio
+puntos suspensivos	reticências
+párrafo sección	parágrafo secção
+raya guion largo	travessão
+raíz cuadrada	raiz quadrada
+semirraya guion medio	meia-risca traço médio
+sin editor	sem editor
+superíndice dos al cuadrado	expoente dois ao quadrado
+superíndice ene	expoente n
+superíndice tres al cubo	expoente três ao cubo
+superíndice uno	expoente um
+tres cuartos	três quartos
+triángulo derecha	triângulo para a direita
+u aguda	u com acento agudo
+u diéresis	u com trema
+un cuarto	um quarto
+un medio	um meio
+viñeta punto	marca ponto
+1 cambio	1 alteração
+{} cambios	{} alterações
+Eliminar columna	Eliminar coluna
+Eliminar fila	Eliminar linha
+Eliminar tabla	Eliminar tabela
+Insertar columna a la derecha	Inserir coluna após
+Insertar fila debajo	Inserir linha abaixo
+no es un documento	não é um documento
+tiene algo que RustyOffice no sabe cambiar	contém algo que o RustyOffice não consegue alterar
+No se ha insertado: {}	Não inserido: {}
+Sustituye al actual, que lleva más cosas.	Substitui o atual, que contém mais coisas.
+los encabezados, pies y notas no se editan aquí	os cabeçalhos, rodapés e notas não são editados aqui
+sin cambios	sem alterações
+sin resultados	sem resultados
+el documento no se puede leer para exportarlo	o documento não pode ser lido para o exportar
+{} y {} caracteres elegidos, de {}	{} e {} caracteres selecionados, de {}
+{}, {} caracteres	{}, {} caracteres
+palabra	palavra
+palabras	palavras
+Aquí no se puede cambiar el texto	Aqui não é possível alterar o texto
+El texto ha cambiado: vuelve a pulsar sobre la palabra	O texto foi alterado: clique novamente na palavra
+diccionario dañado	dicionário danificado
+# RustyCalc
+1 celda cambiada	1 célula alterada
+{} celdas cambiadas	{} células alteradas
+{} de {}: el resto es el resultado de una fórmula o un formato	{} de {}: o resto é o resultado de uma fórmula ou de um formato
+Hoja «{}» eliminada (Ctrl+Z la recupera)	Folha “{}” eliminada (Ctrl+Z recupera-a)
+Alinear arriba	Alinhar ao topo
+Borrar contenido	Eliminar conteúdo
+Centrar en vertical	Centrar na vertical
+Contabilidad  €	Contabilidade  €
+Copiar	Copiar
+Cortar	Cortar
+Ctrl+Mayús+L	Ctrl+Shift+L
+Ctrl+Mayús+V	Ctrl+Shift+V
+El contenido de esta celda es demasiado largo para editarlo aquí	O conteúdo desta célula é demasiado longo para ser editado aqui
+Eliminar columnas	Eliminar colunas
+Eliminar filas	Eliminar linhas
+Entero  1.235	Inteiro  1.235
+Euros  1.234,50 €	Euro  1.234,50 €
+Fecha  17/12/2026	Data  17/12/2026
+Fecha larga	Data longa
+Filtrar	Filtro automático
+Hay datos al lado de lo seleccionado	Há dados ao lado da seleção
+Hora  14:30	Hora  14:30
+Inmovilizar hasta aquí	Fixar linhas e colunas
+Insertar columnas a la derecha	Inserir colunas após
+Insertar columnas a la izquierda	Inserir colunas antes
+Insertar filas debajo	Inserir linhas abaixo
+Insertar filas encima	Inserir linhas acima
+Insertar gráfico…	Inserir gráfico…
+La hoja está protegida: esta celda no se puede cambiar	A folha está protegida: esta célula não pode ser alterada
+Mostrar	Mostrar
+Movilizar filas y columnas	Libertar linhas e colunas
+Número  1.234,50	Número  1.234,50
+Ocultar	Ocultar
+Ordenar toda la tabla	Ordenar a tabela inteira
+Pegado especial…	Colar especial…
+Pegar	Colar
+Pegar sin formato	Colar texto não formatado
+Porcentaje  12,50 %	Percentagem  12,50 %
+Quitar el filtro	Remover filtro automático
+Quitar formato	Limpar formatação direta
+Selecciona solo las filas o columnas que quieras cambiar	Selecione só as linhas ou colunas que quer alterar
+Seleccionar todo	Selecionar tudo
+Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se ordenar só a seleção, as suas linhas deixarão de corresponder ao resto.
+Solo la selección	Apenas a seleção atual
+Tachado	Rasurado
+Promedio: {}    Recuento: {}    Suma: {}	Média: {}    Contagem: {}    Soma: {}
+Recuento: {}	Contagem: {}
+# Printing
+CUPS no contesta	O CUPS não responde
+CUPS no está instalado	O CUPS não está instalado
+Carta	Carta
+Oficio	Legal
+error desconocido	erro desconhecido
+este sistema no imprime con CUPS	este sistema não imprime com o CUPS
+ (solo las primeras 3000 páginas)	 (apenas as primeiras 3000 páginas)
+ (predeterminada)	 (predefinida)
+1 hoja de papel	1 folha de papel
+{} hojas de papel	{} folhas de papel
+150 ppp	150 ppp
+300 ppp	300 ppp
+3 por página	3 por página
+6 por página	6 por página
+Abrir en el visor	Abrir no visualizador
+Abrir en el visor de PDF	Abrir no visualizador de PDF
+Asunto	Assunto
+Autor	Autor
+Buscando impresoras…	A procurar impressoras…
+Caras	Faces
+Comentarios como notas del PDF	Comentários como anotações PDF
+Con notas	Com notas
+Contenido	Conteúdo
+Copias	Cópias
+Diapositivas	Diapositivos
+Doble: borde corto	Frente e verso: margem curta
+Doble: borde largo	Frente e verso: margem longa
+Enlaces activos (web e índice)	Ligações ativas (web e índice)
+Enviado a la impresora	Enviado para a impressora
+Espera a que termine de leerse	Aguarde até terminar o carregamento
+Estas:	Estas:
+Exportar como PDF	Exportar como PDF
+Exportar…	Exportar…
+Hoja activa	Folha ativa
+Impresora	Impressora
+Imprimir	Imprimir
+Intercaladas	Agrupar
+La actual	A atual
+La que se ve	Diapositivo atual
+Lo elegido	Seleção
+Marcadores con las diapositivas	Marcadores para os diapositivos
+Marcadores con las hojas	Marcadores para as folhas
+Marcadores con los títulos	Marcadores para os títulos
+Nada que imprimir	Nada para imprimir
+No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.	Não há impressoras CUPS: pode abri-lo no visualizador de PDF e imprimir a partir daí.
+No hay ninguna impresora	Não há nenhuma impressora
+Orientación	Orientação
+Papel	Papel
+Por hoja	Por folha
+Preparando la vista previa…	A preparar a pré-visualização…
+Páginas	Páginas
+Resolución	Resolução
+Selección	Seleção
+Sin pérdidas	Sem perdas
+Todas	Todas
+Todo el libro	Toda a folha de cálculo
+Título	Título
+Una cara	Uma face
+Imágenes	Imagens
+Márgenes anchos (5 cm a los lados)	Margens largas (5 cm nos lados)
+Márgenes estrechos (1,27 cm)	Margens estreitas (1,27 cm)
+Márgenes normales (2,5 cm)	Margens normais (2,5 cm)
+Abierto en el visor de PDF: imprime desde ahí{}	Aberto no visualizador de PDF: imprima a partir daí{}
+Espera a que termine el PDF anterior	Aguarde que o PDF anterior termine
+Exportado a {}{}	Exportado para {}{}
+hay algo en el archivo que no se puede pasar a PDF	há algo no ficheiro que não pode ser convertido para PDF
+no hay nada que imprimir	não há nada para imprimir
+# RustyImpress
+Fin de la presentación. Pulsa para salir.	Fim da apresentação. Clique para sair.
+Amarillo	Amarelo
+Aplicar a todas	Aplicar a todos os diapositivos
+Azul	Azul
+Blanco	Branco
+Color del contorno	Cor da linha
+Cuadro de texto	Caixa de texto
+Diapositiva nueva	Novo diapositivo
+Diapositiva nueva (Ctrl+M)	Novo diapositivo (Ctrl+M)
+Duplicar	Duplicar diapositivo
+Enviar al fondo	Enviar para trás
+Gris	Cinzento
+Insertar cuadro de texto, imagen, forma o tabla	Inserir caixa de texto, imagem, forma ou tabela
+Mayús+F5	Shift+F5
+Naranja	Laranja
+Negro	Preto
+No hay nada que deshacer	Não há nada para desfazer
+No hay nada que rehacer	Não há nada para refazer
+Presentar desde aquí	Iniciar no diapositivo atual
+Presentar desde el principio	Iniciar no primeiro diapositivo
+Rojo	Vermelho
+Sin contorno	Sem linha
+Traer al frente	Trazer para a frente
+Traer al frente o enviar al fondo	Trazer para a frente ou enviar para trás
+Transición al llegar a esta diapositiva	Transição ao aparecer este diapositivo
+Transición…	Transição…
+Verde	Verde
+ese archivo no es una imagen PNG, JPEG, GIF o BMP	esse ficheiro não é uma imagem PNG, JPEG, GIF ou BMP
+hay algo en la presentación que no se puede guardar	há algo na apresentação que não pode ser guardado
+la imagen es demasiado grande	a imagem é demasiado grande
+no es una presentación	não é uma apresentação
+no hay nada abierto	não há nada aberto
+no se está escribiendo	não está a editar texto
+no se ha podido hacer	não foi possível fazer
+no se puede editar	não pode ser editado
+tiene algo que no se sabe cambiar	contém algo que não se consegue alterar
+Haga clic para añadir notas	Clique para adicionar notas
+Nueva	Nova
+Organizar	Dispor
+Transición	Transição
+# Spelling
+(Sin sugerencias)	(Sem sugestões)
+Alemania	Alemanha
+Alemán	Alemão
+Aragonés	Aragonês
+Argentina	Argentina
+Asturiano	Asturiano
+Autocorrección al escribir	Correção automática ao escrever
+Añadir al diccionario	Adicionar ao dicionário
+Brasil	Brasil
+Buscando sugerencias…	A procurar sugestões…
+Cambiar	Corrigir
+Cargando el diccionario…	A carregar o dicionário…
+Catalán	Catalão
+El de cada texto	O de cada texto
+España	Espanha
+Español	Espanhol
+Estados Unidos	Estados Unidos
+Euskera	Basco
+Francia	França
+Francés	Francês
+Gallego	Galego
+Idioma del documento…	Idioma do documento…
+Ignorar	Ignorar uma vez
+Ignorar todo	Ignorar todas
+Inglés	Inglês
+Italia	Itália
+Italiano	Italiano
+México	México
+Neerlandés	Neerlandês
+No está en el diccionario:	Não consta do dicionário:
+No hay diccionarios instalados	Não há dicionários instalados
+No quedan palabras por revisar.	A verificação ortográfica está concluída.
+Ortografía	Ortografia
+Ortografía…	Ortografia…
+Portugal	Portugal
+Portugués	Português
+Reino Unido	Reino Unido
+Revisar al escribir	Verificação ortográfica automática
+Sugerencias:	Sugestões:
+Ortografía: {}	Ortografia: {}
+# LibreOffice and file dialogs
+LibreOffice ha tardado demasiado	O LibreOffice demorou demasiado
+LibreOffice no pudo convertir el archivo	O LibreOffice não conseguiu converter o ficheiro
+no hay carpeta de caché	não há pasta de cache
+ (primer contenido)	 (primeiro conteúdo)
+CSV (solo esta hoja)	CSV (apenas esta folha)
+Documento de Word	Documento do Word
+Documento de texto ODF	Documento de texto ODF
+Exportar a PDF	Exportar como PDF
+Guardar como	Guardar como
+Hoja de cálculo ODF	Folha de cálculo ODF
+Insertar imagen	Inserir imagem
+Libro de Excel	Livro do Excel
+Mismo formato	Mesmo formato
+Página web	Página web
+Texto sin formato	Texto simples
+Todos los archivos	Todos os ficheiros
+Todos los documentos	Todos os documentos
+ (trabajo {})	 (trabalho {})
+Enviado a {}{}{}	Enviado para {}{}{}
+Borrar	Eliminar
+Debe dar VERDADERO; como si fuera la de la primera celda	Deve devolver VERDADEIRO; escrita como para a primeira célula
+Solo lo dice; se puede dejar o cancelar.	Só informa; o valor pode ser mantido ou cancelado.
+Hoja1	Folha1
+Haga clic para añadir un título	Clique para adicionar um título
+Haga clic para añadir un subtítulo	Clique para adicionar texto
+Haga clic para añadir texto	Clique para adicionar texto
+Haga clic para añadir una imagen	Clique para adicionar uma imagem
+Supr	Delete
+Intro	Enter
+Inicio	Home
+Fin	End
+RePag	Page Up
+AvPag	Page Down
+Código: {}	Código de formato: {}
+no se puede abrir {}: {}	não é possível abrir {}: {}
+no se pudo preparar la conversión: {}	não foi possível preparar a conversão: {}
+no se pudo iniciar LibreOffice: {}	não foi possível iniciar o LibreOffice: {}
+no se pudo abrir: {}	não foi possível abrir: {}
+no se ha guardado: {}	não guardado: {}
+Primera página distinta	Primeira página diferente
+No se ha impreso: {}	Não impresso: {}
+Sin impresoras: {}	Sem impressoras: {}
+ × {} copias	 × {} cópias
+«{}» no es un número de página	“{}” não é um número de página
+escribe páginas entre 1 y {}, como 1-3, 5	introduza páginas entre 1 e {}, como 1-3, 5
+[{} formas]	[{} formas]
+# Preferences, donate, help
+no se sabe dónde guardar las preferencias	não há onde guardar as preferências
+ruta sin carpeta	caminho sem pasta
+Donar	Doar
+No volver a mostrar	Não mostrar novamente
+RustyOffice es una suite ofimática libre, hecha para ser rápida y ligera.	O RustyOffice é um pacote de escritório livre, feito para ser rápido e leve.
+Si te resulta útil, un donativo ayuda a seguir desarrollándola.	Se lhe for útil, um donativo ajuda a continuar o seu desenvolvimento.
+Ver ▾	Ver ▾
+Ver {}%	Ver {}%
+Acerca de RustyOffice…	Acerca do RustyOffice…
+Ayuda ▾	Ajuda ▾
+Código fuente	Código fonte
+Preferencias…	Preferências…
+Preferencias	Preferências
+Cada minuto	A cada minuto
+Cada {} minutos	A cada {} minutos
+Centímetros	Centímetros
+Claro	Claro
+Oscuro	Escuro
+Copia de recuperación	Cópia de recuperação
+Del sistema	Sistema
+Guardar automáticamente los que ya tienen nombre	Guardar automaticamente os documentos que já têm nome
+Idioma del corrector	Idioma do corretor ortográfico
+Letra de los nuevos	Tipo de letra dos documentos novos
+Nunca	Nunca
+Para comentarios y control de cambios	Para comentários e controlo de alterações
+Pulgadas	Polegadas
+Revisar la ortografía al escribir	Verificar ortografia ao escrever
+Tema	Tema
+Tu nombre	O seu nome
+Unidades	Unidades
+Idioma de la interfaz	Idioma da interface
+# Templates and recovery
+Guardar como plantilla…	Guardar como modelo…
+Nuevo desde plantilla…	Novo a partir de modelo…
+Desde plantilla…	A partir de modelo…
+La plantilla es demasiado grande.	O modelo é demasiado grande.
+este tipo de documento no se puede crear aquí	este tipo de documento não pode ser criado aqui
+no se ha podido leer entero	não foi possível lê-lo por completo
+tiene algo que RustyOffice no sabe leer	contém algo que o RustyOffice não consegue ler
+Abrir la carpeta	Abrir pasta
+Guardar como plantilla	Guardar como modelo
+Nuevo desde plantilla	Novo a partir de modelo
+el documento se ha cerrado	o documento foi fechado
+falta el nombre	falta o nome
+no hay carpeta de plantillas	não há pasta de modelos
+no se puede leer entero	não pode ser lido por completo
+un CSV no puede ser plantilla: guárdalo antes como libro de Excel	um ficheiro CSV não pode ser modelo: guarde-o primeiro como livro do Excel
+ya hay demasiadas con ese nombre	já existem demasiados com esse nome
+Plantillas	Modelos
+Carta formal	Carta formal
+Currículum	Currículo
+Informe	Relatório
+Fax o nota	Fax ou memorando
+Factura	Fatura
+Presupuesto	Orçamento
+Gastos mensuales	Orçamento mensal
+Horario semanal	Horário semanal
+Presentación clara	Apresentação clara
+Presentación oscura	Apresentação escura
+el archivo está dañado	o ficheiro está danificado
+este documento no se puede guardar como plantilla	este documento não pode ser guardado como modelo
+no es una plantilla que se sepa abrir	não é um modelo que possa ser aberto
+Descartar todos	Descartar tudo
+Documento nuevo, nunca guardado	Documento novo, nunca guardado
+Guardar en…	Guardar em…
+Más tarde	Mais tarde
+Recuperar	Recuperar
+Recuperar documentos	Recuperação de documentos
+Recuperar todos	Recuperar tudo
+no se ha abierto	não foi aberto
+sin carpeta de recuperación	sem pasta de recuperação
+Sin título	Sem título
+otra ventana ya la ha recuperado	outra janela já o recuperou
+# Subtotals, pivot tables, goal seek, CSV
+(sin título)	(sem título)
+Agrupar por	Agrupar por
+Función	Função
+La hoja no tiene grupos	A folha não tem grupos
+Pon el cursor en un grupo o en su fila de total	Coloque o cursor num grupo ou na sua linha de total
+Pon el cursor en una tabla con títulos y datos, o elígela entera	Coloque o cursor numa tabela com títulos e dados, ou selecione-a inteira
+Subtotales	Subtotais
+Sumar en:	Calcular subtotais para:
+Actualizar la tabla dinámica	Atualizar tabela dinâmica
+Agrupar columnas	Agrupar colunas
+Agrupar filas	Agrupar linhas
+Alt+Mayús+←	Alt+Shift+←
+Alt+Mayús+→	Alt+Shift+→
+Buscar objetivo…	Atingir objetivo…
+Cambiar la tabla dinámica…	Editar tabela dinâmica…
+Desagrupar columnas	Desagrupar colunas
+Desagrupar filas	Desagrupar linhas
+Estadísticas descriptivas	Estatística descritiva
+Importar CSV…	Importar CSV…
+Mostrar detalle	Mostrar detalhes
+Mostrar u ocultar el detalle	Mostrar ou ocultar detalhes
+Ocultar detalle	Ocultar detalhes
+Opciones al guardar como CSV…	Opções ao guardar como CSV…
+Quitar el esquema	Remover esquema
+Quitar la tabla dinámica	Eliminar tabela dinâmica
+Subtotales…	Subtotais…
+Tabla dinámica…	Tabela dinâmica…
+Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Arraste os campos para as caixas, ou selecione um e prima 1 a 4. Clique num campo de uma caixa para escolher os seus elementos.
+Cambiar la tabla dinámica	Editar tabela dinâmica
+Campos	Campos
+Dónde:	Onde:
+En la celda	Na célula
+Escribe la celda donde va la tabla, como H1	Introduza a célula onde fica a tabela, como H1
+Filas	Linhas
+Filtros	Filtros
+Hoja nueva	Nova folha
+Pon el cursor en una tabla dinámica	Coloque o cursor numa tabela dinâmica
+Tabla dinámica	Tabela dinâmica
+Tabla dinámica actualizada	Tabela dinâmica atualizada
+Total de columnas	Totais de colunas
+Total de filas	Totais de linhas
+← Campos	← Campos
+Aplicar	Aplicar
+Buscar objetivo	Atingir objetivo
+Celda con la fórmula	Célula da fórmula
+Celda variable	Célula variável
+Descartar	Descartar
+Escribe el valor buscado, un número	Introduza o valor de destino, um número
+Escribe la celda de la fórmula, como B5	Introduza a célula da fórmula, como B5
+Escribe la celda variable, como B2	Introduza a célula variável, como B2
+Valor buscado	Valor de destino
+Codificación:	Conjunto de caracteres:
+Comillas en todos los textos	Aspas em todas as células de texto
+Comillas:	Delimitador de cadeia:
+Decimales con punto (1.5)	Ponto decimal (1.5)
+Desde la fila:	Da linha:
+Dobles "	Duplas "
+Escribe el separador, un solo carácter	Introduza o separador, um único carácter
+Juntar separadores	Unir delimitadores
+Las hojas se guardarán así como CSV	As folhas serão guardadas assim como CSV
+No hay nada que leer con estas opciones	Não há nada para ler com estas opções
+Opciones al guardar como CSV	Opções ao guardar como CSV
+Otro	Outro
+Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Clique no título de uma coluna, ou prima Espaço, para alterar o seu tipo. ← → selecionam a coluna.
+Separador:	Separador:
+Simples '	Simples '
+Tabulador	Tabulação
+# Mail merge
+(vacía)	(vazia)
+1 copia	1 cópia
+Aviso:	Aviso:
+Aviso: el documento no tiene campos, todas las copias serán iguales	Aviso: o documento não tem campos, todas as cópias serão iguais
+Campos (se ponen en el cursor)	Campos (inseridos no cursor)
+Cancelado	Cancelado
+Combinar correspondencia	Impressão em série
+Combinar correspondencia es para documentos de texto	A impressão em série destina-se a documentos de texto
+Combinar correspondencia…	Impressão em série…
+Componiendo las páginas…	A compor as páginas…
+Documento	Documento
+Elegir…	Escolher…
+Excel, ODS o CSV	Excel, ODS ou CSV
+Filtrar…	Filtro…
+Generar	Gerar
+La primera fila da los nombres de los campos	A primeira linha dá os nomes dos campos
+Leyendo los datos…	A ler os dados…
+Ningún registro coincide	Nenhum registo coincide
+No hay registros elegidos	Não há registos selecionados
+Nombre de cada PDF:	Nome de cada PDF:
+PDF por registro…	Um PDF por registo…
+Primero elige los datos	Escolha primeiro os dados
+Registros	Registos
+Ver con datos	Pré-visualizar com dados
+Vista previa	Pré-visualizar
+hacer el PDF	criar o PDF
+no se ha podido leer ese archivo	não foi possível ler esse ficheiro
+Carpeta para los PDF	Pasta para os PDF
+Datos para combinar	Dados para a impressão em série
+El archivo de datos es demasiado grande	O ficheiro de dados é demasiado grande
+El libro no tiene hojas visibles	A folha de cálculo não tem folhas visíveis
+Ese archivo no es una hoja de cálculo	Esse ficheiro não é uma folha de cálculo
+Guardar el PDF combinado	Guardar o PDF combinado
+Hojas de cálculo y CSV	Folhas de cálculo e CSV
+No es un archivo	Não é um ficheiro
+hay algo en el documento que no se puede combinar	há algo no documento que não pode ser combinado
+no se ha podido empezar	não foi possível começar
+El documento no tiene campos de combinación: ponlos con los botones del panel	O documento não tem campos de impressão em série: adicione-os com os botões do painel
+Pon el cursor en el documento para poder combinarlo	Coloque o cursor no documento para o poder combinar
+# Writer: styles, navigator, objects, tables, page
+Estilos	Estilos
+Navegador	Navegador
+Azul claro	Azul claro
+(el mismo)	(o mesmo)
+1,5 líneas	1,5 linhas
+Actualizando…	A atualizar…
+Basado en	Herdar de
+Carácter	Carácter
+El estilo necesita un nombre	O estilo precisa de um nome
+El tamaño va de 1 a 1638 puntos	O tamanho vai de 1 a 1638 pontos
+En uso	Estilos aplicados
+Espacio antes	Espaço acima
+Espacio después	Espaço abaixo
+Estilo siguiente	Estilo seguinte
+Interlineado	Espaçamento entre linhas
+Mi estilo	O meu estilo
+Nuevo desde la selección…	Novo estilo a partir da seleção…
+Nuevo estilo desde la selección	Novo estilo a partir da seleção
+Pon un nombre al estilo	Dê um nome ao estilo
+Primera línea	Primeira linha
+Sangría derecha	Avanço após o texto
+Sangría izquierda	Avanço antes do texto
+Sencillo	Simples
+Tamaño (pt)	Tamanho (pt)
+Tipo	Tipo
+Triple	Triplo
+Ya hay un estilo con ese nombre	Já existe um estilo com esse nome
+Comentarios	Comentários
+Imágenes y objetos	Imagens e objetos
+Marcadores	Marcadores
+No hay títulos, tablas ni imágenes.	Não há títulos, tabelas nem imagens.
+Tablas	Tabelas
+Títulos	Títulos
+Ajuste del texto…	Moldar…
+Alto	Altura
+Alto (cm)	Altura (cm)
+Ancho	Largura
+Ancho (cm)	Largura (cm)
+Arriba y abajo	Superior e inferior
+Borde	Contorno
+Borde…	Contorno…
+Cada lado va de 0 a 90 y tiene que quedar algo que ver	Cada lado vai de 0 a 90 e tem de ficar algo visível
+Contorno…	Linha…
+Convertir texto en tabla	Converter texto em tabela
+Cuadrado	Quadrado
+Cuadro de texto…	Caixa de texto…
+Delante del texto	À frente do texto
+Descripción	Descrição
+Detrás del texto	Atrás do texto
+El grosor va de 0,25 a 20 puntos	A largura vai de 0,25 a 20 pontos
+Elipse	Elipse
+En línea con el texto (como carácter)	Em linha com o texto (como carácter)
+Ese tamaño no cabe en una página	Esse tamanho não cabe numa página
+Ese tamaño no vale	Esse tamanho não é válido
+Esta imagen no se puede girar	Esta imagem não pode ser rodada
+Estrecho	Justo
+Flecha	Seta
+Forma…	Forma…
+Girar 90° a la derecha	Rodar 90° à direita
+Girar 90° a la izquierda	Rodar 90° à esquerda
+Grosor	Largura
+Grosor (pt)	Largura (pt)
+Mantener la proporción	Manter proporção
+Recortar (en % de la imagen)	Recortar (em % da imagem)
+Recortar…	Recortar…
+Rectángulo	Retângulo
+Rectángulo redondeado	Retângulo arredondado
+Relleno…	Preenchimento…
+Tamaño…	Tamanho…
+Texto alternativo	Texto alternativo
+Texto alternativo…	Texto alternativo…
+Texto de la forma (Mayús+Intro: otra línea)	Texto da forma (Shift+Enter: nova linha)
+Texto de la forma…	Texto da forma…
+     Color de página ▸	     Cor da página ▸
+Dos columnas	Duas colunas
+Tres columnas	Três colunas
+Alinear abajo	Alinhar à base
+Alinear al centro	Alinhar ao centro
+Bordes: ninguno	Contornos: nenhum
+Bordes: solo el contorno	Contornos: só o exterior
+Bordes: todos	Contornos: todos
+Combinar celdas	Unir células
+Convertir tabla en texto	Converter tabela em texto
+De mayor a menor	Descendente
+De menor a mayor	Ascendente
+Dividir celda	Dividir células
+El cursor no está en una tabla	O cursor não está numa tabela
+Insertar columna a la izquierda	Inserir coluna antes
+Insertar fila encima	Inserir linha acima
+La primera fila es la cabecera	A primeira linha é o cabeçalho
+No partir la fila entre páginas	Não dividir a linha entre páginas
+Orden	Ordem
+Ordenar filas	Ordenar linhas
+Ordenar filas…	Ordenar linhas…
+Por la columna	Pela coluna
+Propiedades de celda ▸	Propriedades da célula ▸
+Repetir como cabecera en cada página	Repetir linha de cabeçalho em cada página
+# Messages of the merged features
+Datos: {}	Dados: {}
+# Pivot table functions
+Suma	Soma
+Cuenta	Contar
+Promedio	Média
+Máx	Máx
+Mín	Mín
+Producto	Produto
+Contar números	Contar números
+DesvEst	DesvPad
+DesvEstP	DesvPadP
+Parte de {} · 	Parte de {} · 
+No se puede leer la plantilla: {}	Não é possível ler o modelo: {}
+no se puede editar: {}	não é possível editar: {}
+Documento combinado con {}: guárdalo donde quieras	Documento combinado com {}: guarde-o onde quiser
+Hecho: «Combinado {}», {}	Concluído: “Combinado {}”, {}
+Hoja: {}	Folha: {}
+No se encuentra {}: elige dónde están los datos	Não foi possível encontrar {}: escolha onde estão os dados
+No se ha podido enlazar: {}	Não foi possível ligar: {}
+No se puede combinar: {}	Não é possível combinar: {}
+PDF de {} páginas guardado en {}	PDF de {} páginas guardado em {}
+{} PDF guardados en {}	{} PDF guardados em {}
+No se encuentra {}	Não foi possível encontrar {}
+Solo se usan los primeros {} registros	Só são usados os primeiros {} registos
+{} no tiene datos	{} não tem dados
+Guardado como plantilla en {}	Guardado como modelo em {}
+No se ha creado el documento: {}	O documento não foi criado: {}
+No se ha guardado la plantilla: {}	O modelo não foi guardado: {}
+No se puede crear {}: {}	Não é possível criar {}: {}
+Se guarda en {}	É guardado em {}
+Tus plantillas: {}	Os seus modelos: {}
+Importar {}	Importar {}
+Modificar el estilo «{}»	Modificar o estilo “{}”
+{} Otros estilos ({})	{} Outros estilos ({})
+{}: escribe un número	{}: introduza um número
+Sombreado: {}	Sombreado: {}
+La fórmula da {}. ¿Poner ese valor en la celda?	A fórmula dá {}. Colocar esse valor na célula?
+No se ha podido hacer la copia de recuperación: {}	Não foi possível fazer a cópia de recuperação: {}
+No se ha recuperado «{}»: {}	“{}” não foi recuperado: {}
+Recuperado de la copia {}: revísalo y guárdalo	Recuperado da cópia {}: reveja-o e guarde-o
+de ayer a las {}	de ontem às {}
+de hoy a las {}	de hoje às {}
+del {}-{}-{} a las {}	de {}-{}-{} às {}
+y {} más: aparecerán al recuperar o descartar estos	e mais {}: aparecerão depois de recuperar ou descartar estes
+{} no se cerró bien. Tenías estos cambios sin guardar:	O {} não fechou corretamente. Tinha estas alterações por guardar:
+Versión {}	Versão {}
+Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla	Os seus modelos também aparecerão aqui: guarde-os com Ficheiro > Guardar como modelo
+# Impress: presenter console, slide sorter, master, animation
+Exportar diapositiva como PNG…	Exportar diapositivo como PNG…
+Actual	Atual
+Cambiar pantallas	Trocar ecrãs
+Esta diapositiva no tiene notas	Este diapositivo não tem notas
+Fin de la presentación	Fim da apresentação
+Pantalla negra	Ecrã preto
+Pausa	Pausa
+Reiniciar	Reiniciar
+Seguir	Retomar
+Siguiente	Seguinte
+Siguiente  ▶	Seguinte  ▶
+Siguiente: fin de la presentación	Seguinte: fim da apresentação
+Terminar	Terminar
+Ver la presentación (C)	Mostrar o diapositivo (C)
+Volver de negro	Sair do ecrã preto
+◀  Anterior	◀  Anterior
+Anterior	Anterior
+Consola del presentador (C)	Consola do apresentador (C)
+Diapositiva	Diapositivo
+Ir a la diapositiva ›	Ir para o diapositivo ›
+Terminar la presentación	Terminar apresentação
+Agrupar	Agrupar
+Animación…	Animação…
+Desagrupar	Desagrupar
+Diseño de esta diapositiva	Esquema deste diapositivo
+Diseño…	Esquema…
+Efecto de entrada o salida de lo elegido	Efeito de entrada ou saída da seleção
+Exportar como imagen PNG…	Exportar como imagem PNG…
+Normal, clasificador de diapositivas, patrón y zoom	Normal, organizador de diapositivos, modelo global e zoom
+Patrón de diapositivas (solo lectura)	Modelo global (só de leitura)
+Acercar	Ampliar
+Ajustar a la ventana	Ajustar à janela
+Alejar	Reduzir
+Clasificador de diapositivas	Organizador de diapositivos
+Ctrl+−	Ctrl+−
+Elige antes una forma para animarla	Selecione primeiro uma forma para a animar
+Elige una forma para animarla	Selecione uma forma para a animar
+Entrada	Entrada
+Patrón de diapositivas	Modelo global
+Pulsa antes en una celda de la tabla	Clique primeiro numa célula da tabela
+Quitar animación	Remover animação
+Salida	Saída
+elige un grupo	selecione um grupo
+Animación	Animação
+Diseño	Esquema
+Diapositiva {} de {} · pantalla negra	Diapositivo {} de {} · ecrã preto
+Diapositiva {} de {} · pantalla blanca	Diapositivo {} de {} · ecrã branco
+Diapositiva {} de {} · clic {} de {}	Diapositivo {} de {} · clique {} de {}
+Exportada la diapositiva {} a {}	Diapositivo {} exportado para {}
+No se ha exportado: {}	Não exportado: {}
+# RustyDraw
+RustyDraw	RustyDraw
+Dibujo	Desenho
+Dibujos	Desenhos
+Dibujo {}	Desenho {}
+Nuevo dibujo	Novo desenho
+un dibujo	um desenho
+Hacer dibujos, esquemas y diagramas	Fazer desenhos, esboços e diagramas
+Dibujo ODF	Desenho ODF
+Imagen PNG	Imagem PNG
+Imagen SVG	Imagem SVG
+Imagen PNG (esta página)	Imagem PNG (esta página)
+Imagen SVG (esta página)	Imagem SVG (esta página)
+Exportada la página {} a {}	Página {} exportada para {}
+Exportar la página como PNG…	Exportar página como PNG…
+Exportar la página como SVG…	Exportar página como SVG…
+no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods, .odp u .odg	o OpenDocument plano não é escrito: utilize Guardar como para escolher .odt, .ods, .odp ou .odg
+Página nueva	Nova página
+Duplicar página	Duplicar página
+Eliminar página	Eliminar página
+Ver la página entera	Página inteira
+Elegir y mover (Esc)	Selecionar e mover (Esc)
+Conector: une dos formas y las sigue al moverlas	Conector: une duas formas e segue-as quando se movem
+Línea a mano alzada	Linha livre
+Formas	Formas
+Formas básicas	Formas elementares
+Trazo	Estilo
+Estilo de la línea	Estilo de linha
+Grosor de la línea	Largura da linha
+Puntas	Setas
+Puntas de flecha	Pontas de seta
+Sin puntas	Sem setas
+Flecha al final	Seta no fim
+Flecha al principio	Seta no início
+Flechas en los dos extremos	Setas nas duas extremidades
+Flecha abierta al final	Seta aberta no fim
+Flecha fina al final	Seta fina no fim
+Círculo al final	Círculo no fim
+Rombo al final	Losango no fim
+Voltear horizontalmente	Inverter horizontalmente
+Voltear verticalmente	Inverter verticalmente
+Alinear	Alinhar
+Alinear…	Alinhar…
+Alinear y distribuir	Alinhar e distribuir
+Alinear y distribuir…	Alinhar e distribuir…
+Distribuir en horizontal	Distribuir horizontalmente
+Distribuir en vertical	Distribuir verticalmente
+Traer al frente o enviar al fondo, agrupar, girar, voltear y alinear	Trazer para a frente ou enviar para trás, agrupar, rodar, inverter e alinhar
+Ajustar a la rejilla	Alinhar à grelha
+Ajustar a la rejilla (y los giros, de 15 en 15 grados)	Alinhar à grelha (e a rotação, em passos de 15 graus)
+Elige antes una forma	Selecione primeiro uma forma
+Para distribuir hacen falta tres formas o más	Para distribuir são necessárias três ou mais formas
+Triángulo	Triângulo
+Triángulo rectángulo	Triângulo retângulo
+Rombo	Losango
+Paralelogramo	Paralelogramo
+Trapecio	Trapézio
+Pentágono	Pentágono
+Hexágono	Hexágono
+Octágono	Octógono
+Estrella	Estrela
+Flecha a la derecha	Seta para a direita
+Flecha a la izquierda	Seta para a esquerda
+Flecha arriba	Seta para cima
+Flecha abajo	Seta para baixo
+Corazón	Coração
+Nube	Nuvem
+Cubo	Cubo
+Cilindro	Cilindro
+# Spelling in Calc and Impress, AutoCorrect
+Opciones de autocorrección	Opções de correção automática
+Opciones de autocorrección…	Opções de correção automática…
+Opciones	Opções
+Idioma	Idioma
+Añadir o cambiar	Adicionar ou alterar
+Restaurar la tabla	Restaurar a tabela
+Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Ligações e conclusão: só no RustyWriter. Negrito e sublinhado: Writer e Impress.
+Poner en mayúscula la primera letra de cada frase	Colocar em maiúscula a primeira letra de cada frase
+Corregir DOs MAyúsculas iniciales	Corrigir DUas INiciais MAiúsculas
+Usar la tabla de reemplazo	Usar a tabela de substituição
+Comillas dobles tipográficas	Aspas duplas tipográficas
+Comillas simples y apóstrofo tipográficos	Aspas simples e apóstrofo tipográficos
+Reemplazar guiones (-- y « - » por –)	Substituir traços (-- e " - " por –)
+*Negrita* y _subrayado_ automáticos	*Negrito* e _sublinhado_ automáticos
+Reconocer direcciones web y de correo	Reconhecer endereços web e de e-mail
+Completar palabras	Conclusão de palavras
+no se ha podido guardar la tabla de reemplazo: {}	não foi possível guardar a tabela de substituição: {}
+El predeterminado ({})	O predefinido ({})
+sin carpeta	sem pasta
+el texto ha cambiado	o texto foi alterado
+la celda ha cambiado	a célula foi alterada
+la celda no se puede cambiar	a célula não pode ser alterada
+la hoja ya no está	a folha já não existe
+no es una hoja	não é uma folha de cálculo
+no se ha podido cambiar la celda	não foi possível alterar a célula
+ya no se está escribiendo	já não está a ser editado
+las notas han cambiado	as notas foram alteradas
+# Common tools: find options and results
+1 resultado	1 resultado
+{} resultados	{} resultados
+Corchete sin cerrar	Parêntese reto não fechado
+Diapositiva {}	Diapositivo {}
+Página {}	Página {}
+Distinguir mayúsculas (Alt+C)	Maiúsculas/minúsculas (Alt+C)
+Solo palabras completas (Alt+W)	Apenas palavras completas (Alt+W)
+Expresiones regulares (Alt+R)	Expressões regulares (Alt+R)
+Escape desconocido	Escape desconhecido
+Expresión demasiado larga	Expressão demasiado longa
+Falta un paréntesis	Falta um parêntese
+Repetición sin nada antes	Nada para repetir
+# Common tools: document properties
+Propiedades…	Propriedades…
+ por {}	 por {}
+1 diapositiva	1 diapositivo
+1 hoja	1 folha
+1 página	1 página
+Creado: {}	Criado: {}
+Estadísticas: {}	Estatísticas: {}
+Los cambios se guardan con el documento.	As alterações são guardadas com o documento.
+Modificado: {}	Modificado: {}
+Palabras clave	Palavras-chave
+Propiedades cambiadas: se guardan con el documento	Propriedades alteradas: são guardadas com o documento
+Propiedades del documento	Propriedades do documento
+Tamaño: {} KB	Tamanho: {} KB
+las propiedades del documento no se han podido guardar	não foi possível guardar as propriedades do documento
+no hay documento	não há documento
+{} celdas con datos en esta	{} células com dados nesta
+{} diapositivas	{} diapositivos
+{} hojas	{} folhas
+{} páginas	{} páginas
+Categoría	Categoria
+# Common tools: special characters
+Buscar por nombre o código (U+20AC)	Procurar por nome ou código (U+20AC)
+Flechas para elegir, Intro inserta y Esc cierra.	Setas para escolher, Enter insere e Esc fecha.
+Los primeros son los últimos usados. Intro inserta; Esc cierra.	Os primeiros são os últimos usados. Enter insere; Esc fecha.
+Para insertar un carácter, escribe dentro de un cuadro de texto o una forma	Para inserir um carácter, escreva dentro de uma caixa de texto ou de uma forma
+# Common tools: accessibility
+Alto contraste	Alto contraste
+# Common tools: export
+Exportar diapositiva como SVG…	Exportar diapositivo como SVG…
+Presentación ODF	Apresentação ODF
+Presentación de PowerPoint	Apresentação do PowerPoint
+Texto enriquecido (RTF)	Texto formatado (RTF)
+# Common tools: hyperlinks in slides and drawings
+Abrir hipervínculo	Abrir hiperligação
+Para poner un enlace, escribe o elige texto dentro de un cuadro	Para adicionar uma ligação, escreva ou selecione texto dentro de uma caixa
+Solo se admiten enlaces a páginas web y a correos	Só são permitidas ligações para páginas web e endereços de e-mail
+Una página web o un correo. Sin dirección se quita el enlace.	Uma página web ou um endereço de e-mail. Sem endereço, a ligação é removida.
+el texto ya no está	o texto já não existe
+# RustyImpress: master view, backgrounds and designs
+Colores y fuentes…	Cores e tipos de letra…
+Colores y fuentes de toda la presentación	Cores e tipos de letra de toda a apresentação
+Editar el patrón	Editar modelo global
+Fondo…	Fundo…
+Fondo de la diapositiva	Fundo do diapositivo
+Cerrar vista de patrón	Fechar vista de modelo global
+Patrón: {}	Modelo global: {}
+Diseño: {}	Esquema: {}
+Patrón	Modelo global
+Este fondo en todas las diapositivas	Este fundo em todos os diapositivos
+Sin fondo propio	Sem fundo próprio
+Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto faz-se nos diapositivos: feche primeiro a vista de modelo global
+No se ha puesto el fondo: {}	O fundo não foi definido: {}
+esta diapositiva no tiene un color de fondo propio	este diapositivo não tem uma cor de fundo própria
+la presentación no tiene patrón	a apresentação não tem modelo global
+esto no tiene fondo	isto não tem fundo
+no existe ese diseño	esse design não existe
+la presentación no tiene tema	a apresentação não tem tema
+el tema está dañado	o tema está danificado
+Azul oscuro	Azul escuro
+Crema	Creme
+Granate	Grená
+Gris claro	Cinzento claro
+Gris oscuro	Cinzento escuro
+Verde claro	Verde claro
+Verde oscuro	Verde escuro
+Cálido	Quente
+Violeta	Violeta
+Mar	Mar
+Clásico	Clássico
+Grises	Cinzentos
+Más menús	Mais menus
+Ver	Ver
+Encabezado y pie de página…	Cabeçalho e rodapé…
+Encabezado y pie de página	Cabeçalho e rodapé
+Aplicar solo a esta	Aplicar só a este diapositivo
+No mostrar en la diapositiva de título	Não mostrar no diapositivo de título
+Número de diapositiva	Número do diapositivo
+Se actualiza sola	Atualizar automaticamente
+# RustyImpress: animation effects
+Empezar al hacer clic	Iniciar ao clicar
+Empezar con la anterior	Iniciar com o anterior
+Empezar después de la anterior	Iniciar após o anterior
+Énfasis	Ênfase
+Aparecer	Aparecer
+Desvanecer	Desvanecer
+Volar	Surgir
+Barrido	Limpar
+Zoom	Zoom
+Pulso	Pulsar
+Girar	Rodar
+Trayectoria a la derecha	Trajetória: direita
+Trayectoria a la izquierda	Trajetória: esquerda
+Trayectoria hacia abajo	Trajetória: para baixo
+Trayectoria hacia arriba	Trajetória: para cima
+Exportar todas como PNG…	Exportar todos os diapositivos como PNG…
+Exportadas {} diapositivas como {}-N.png	Exportados {} diapositivos como {}-N.png
+Este tiempo en todas	Esta temporização em todos os diapositivos
+Pasar al hacer clic	Avançar ao clicar
+Pasar sola a los {} s	Avançar após {} s
+Pares e impares distintos	Páginas pares e ímpares diferentes
+Página X de Y	Página X de Y
+     Bordes de página…	     Contornos da página…
+     Formato de página…	     Formato da página…
+     Marca de agua…	     Marca de água…
+ de 	 de 
+Página 	Página 
+Alineación vertical	Alinhamento vertical
+BORRADOR	RASCUNHO
+Bordes de página	Contornos da página
+Con borde	Com contorno
+Continuo	Contínuo
+Diagonal	Diagonal
+Distancia	Distância
+Distancia al texto (pt)	Distância ao texto (pt)
+El grosor va de 0,25 a 12 puntos	A largura vai de 0,25 a 12 pontos
+El número de la primera página va de 0 a 99999	O número da primeira página vai de 0 a 99999
+Empezar en (vacío: seguir)	Iniciar em (vazio: continuar)
+Encabezado desde el borde (cm)	Cabeçalho a partir da margem (cm)
+Estilo	Estilo
+Formato de página	Formato da página
+La distancia va de 0 a 31 puntos	A distância vai de 0 a 31 pontos
+La transparencia va de 0 a 100	A transparência vai de 0 a 100
+Línea entre columnas	Linha entre colunas
+Marca de agua	Marca de água
+Margen derecho	Margem direita
+Margen derecho (cm)	Margem direita (cm)
+Margen inferior	Margem inferior
+Margen inferior (cm)	Margem inferior (cm)
+Margen izquierdo	Margem esquerda
+Margen izquierdo (cm)	Margem esquerda (cm)
+Margen superior	Margem superior
+Margen superior (cm)	Margem superior (cm)
+No se pudo cambiar la página	Não foi possível alterar a página
+Números de página	Números de página
+Pie	Rodapé
+Pie desde el borde (cm)	Rodapé a partir da margem (cm)
+Texto (vacío: sin marca)	Texto (vazio: sem marca de água)
+Transparencia	Transparência
+Transparencia (%)	Transparência (%)
+Interlineado (veces, pt o mín pt)	Espaçamento entre linhas (vezes, pt ou mín. pt)
+No dividir el párrafo	Manter as linhas juntas
+Salto de página antes	Quebra de página antes
+Tabulaciones…	Tabulações…
+Decimal	Decimal
+Escribe la posición de la tabulación	Introduza a posição da tabulação
+Guiones ------	Hífenes ------
+La posición va de 0 a 50 cm	A posição vai de 0 a 50 cm
+Posición (cm)	Posição (cm)
+Puntos ......	Pontos ......
+Quitar las que hay	Remover as existentes
+Tabulaciones	Tabulações
+hay	definidas
+mín	mín
+ninguna	nenhuma
+Reiniciar la numeración	Reiniciar numeração
+Seguir la numeración anterior	Continuar a numeração anterior
+Empezar la numeración en…	Iniciar numeração em…
+Empezar la numeración en	Iniciar numeração em
+El número va de 0 a 99999	O número vai de 0 a 99999
+Leyenda…	Legenda…
+Índice de ilustraciones…	Índice de figuras…
+Ecuación	Equação
+Etiqueta	Etiqueta
+Ilustración	Ilustração
+Leyenda	Legenda
+Tabla	Tabela
+Índice de ilustraciones	Índice de figuras
+Cambiar el alto de las filas	Alterar a altura das linhas
+Cambiar el ancho de las columnas	Alterar a largura das colunas
+Contraseña	Palavra-passe
+Dar formato a las celdas	Formatar células
+Desproteger hoja…	Desproteger folha…
+Desproteger la estructura del libro	Desproteger a estrutura do livro
+Desproteger la estructura del libro…	Desproteger a estrutura do livro…
+Desproteger la hoja	Desproteger folha
+Estructura del libro desprotegida	Estrutura do livro desprotegida
+Estructura del libro protegida	Estrutura do livro protegida
+Insertar columnas	Inserir colunas
+Insertar filas	Inserir linhas
+Insertar hipervínculos	Inserir hiperligações
+Las contraseñas no coinciden	As palavras-passe não coincidem
+No se podrán añadir, eliminar, mover, ocultar ni renombrar hojas.	Não será possível adicionar, eliminar, mover, ocultar nem mudar o nome das folhas.
+Ordenar	Ordenar
+Proteger hoja…	Proteger folha…
+Proteger la estructura del libro	Proteger a estrutura do livro
+Proteger la estructura del libro…	Proteger a estrutura do livro…
+Proteger la hoja «{}»	Proteger folha “{}”
+Repetir contraseña	Confirmar palavra-passe
+Seleccionar celdas protegidas	Selecionar células protegidas
+Seleccionar celdas sin proteger	Selecionar células não protegidas
+Sin contraseña, cualquiera puede quitar la protección.	Sem palavra-passe, qualquer pessoa pode remover a proteção.
+Todos los usuarios de esta hoja pueden:	Todos os utilizadores desta folha podem:
+Usar el filtro automático	Usar o filtro automático
+Gestionar nombres…	Gerir nomes…
+(no hay nombres)	(sem nomes)
+Añadir	Adicionar
+Elige en la lista el nombre que quieres cambiar	Escolha na lista o nome que quer alterar
+Elige en la lista el nombre que quieres eliminar	Escolha na lista o nome que quer eliminar
+Está en una hoja oculta	Está numa folha oculta
+Gestionar nombres	Gerir nomes
+Libro	Livro
+Nombre «{}» definido para {}	Nome “{}” definido para {}
+Se refiere a	Refere-se a
+«{}» no es una referencia ni un nombre válido	“{}” não é uma referência nem um nome válido
+«{}» no se refiere a un rango	“{}” não se refere a um intervalo
+Ámbito	Âmbito
+(ninguna)	(nenhuma)
+Columna	Coluna
+El filtro necesita una fila de títulos y datos debajo	O filtro precisa de uma linha de títulos com dados por baixo
+En los textos, * es cualquier texto y ? cualquier letra con «es igual a» y «no es igual a».	Nos textos, * é qualquer texto e ? qualquer letra com “é igual a” e “não é igual a”.
+Escribe cuántos, con un número entero	Introduza quantos, como número inteiro
+Filtro estándar	Filtro padrão
+Quitar el filtro de esta columna	Remover o filtro desta coluna
+el N % mayor	os N % maiores
+el N % menor	os N % menores
+es igual a	é igual a
+es mayor o igual que	é maior ou igual a
+es mayor que	é maior que
+es menor o igual que	é menor ou igual a
+es menor que	é menor que
+los N mayores	os N maiores
+los N menores	os N menores
+no empieza por	não começa com
+no es igual a	não é igual a
+no termina en	não termina com
+o bien	ou
+y además	e
+Filtro estándar…	Filtro padrão…
+Impresión de la hoja…	Impressão da folha…
+Ajustar a páginas	Ajustar a páginas
+Columnas que se repiten	Colunas a repetir
+Escala	Escala
+Escala (%)	Escala (%)
+Escribe la escala	Introduza a escala
+Escribe las columnas así: A:B	Introduza as colunas assim: A:B
+Escribe las filas así: 1:2	Introduza as linhas assim: 1:2
+Escribe un número	Introduza um número
+Filas que se repiten	Linhas a repetir
+Impresión de «{}»	Impressão de “{}”
+Páginas de alto	Páginas de altura
+Páginas de ancho	Páginas de largura
+Quitar el salto de página de esta columna	Remover a quebra de página desta coluna
+Quitar el salto de página de esta fila	Remover a quebra de página desta linha
+Salto de página antes de esta columna	Quebra de página antes desta coluna
+Salto de página antes de esta fila	Quebra de página antes desta linha
+por ejemplo, 1:2	por exemplo, 1:2
+por ejemplo, A:B	por exemplo, A:B
+vacío: las que hagan falta	vazio: as que forem necessárias
+Insertar imagen…	Inserir imagem…
+Esa imagen no es PNG, JPEG, GIF ni BMP	Essa imagem não é PNG, JPEG, GIF nem BMP
+La imagen está vacía	A imagem está vazia
+Un CSV no guarda imágenes: guárdalo como Excel	Um ficheiro CSV não guarda imagens: guarde-o como Excel
+# Spreadsheet locale
+Configuración regional	Configuração regional
+Predeterminada: {}	Predefinida: {}
+Español (España)	Espanhol (Espanha)
+Inglés (Estados Unidos)	Inglês (EUA)
+Inglés (Reino Unido)	Inglês (Reino Unido)
+El archivo cifrado está dañado o se ha modificado.	O ficheiro encriptado está danificado ou foi adulterado.
+Este archivo está protegido con contraseña.	Este ficheiro está protegido com palavra-passe.
+Este archivo usa un cifrado que RustyOffice no conoce ({}).	Este ficheiro usa uma encriptação que o RustyOffice não conhece ({}).
+La contraseña no es correcta.	A palavra-passe está errada.
+no se ha podido cifrar: {}	não foi possível encriptar: {}
+Contraseña de «{}»	Palavra-passe de “{}”
+Escribe la contraseña	Introduza a palavra-passe
+Escribir la contraseña…	Introduzir palavra-passe…
+Guardado sin contraseña	Guardado sem palavra-passe
+Guardar con contraseña	Guardar com palavra-passe
+Guardar con contraseña…	Guardar com palavra-passe…
+Quitar la contraseña	Remover palavra-passe
+Si la olvidas, no hay forma de recuperar el archivo.	Se a esquecer, não há forma de recuperar o ficheiro.
+Protegido con contraseña	Protegido com palavra-passe
+Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Os ficheiros com palavra-passe não são passados ao LibreOffice: abra o ficheiro diretamente nele
+El archivo cifrado no tiene comprobación de integridad: no se puede saber si alguien lo ha cambiado.	O ficheiro encriptado não tem verificação de integridade: não é possível saber se alguém o alterou.
+Este formato no admite contraseña: guárdalo como .docx, .xlsx, .pptx, .odt, .ods, .odp u .odg.	Este formato não admite palavra-passe: guarde-o como .docx, .xlsx, .pptx, .odt, .ods, .odp ou .odg.
+Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Esse formato não pode ser encriptado: qualquer pessoa poderá ler a cópia.
+Guardar sin contraseña	Guardar sem palavra-passe
+«{}» se guardará sin contraseña	“{}” será guardado sem palavra-passe
+Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Um documento com palavra-passe não pode ser guardado como modelo: os modelos não são encriptados. Remova primeiro a palavra-passe.
+Ese formato no se puede cifrar: cualquiera podrá leerlos.	Esse formato não pode ser encriptado: qualquer pessoa os poderá ler.
+Hacer los PDF sin contraseña	Criar os PDF sem palavra-passe
+Los PDF combinados quedarán sin contraseña	Os PDF combinados ficarão sem palavra-passe
+Conector curvo	Conector curvo
+Conector estándar	Conector padrão
+Conector recto	Conector reto
+Tipo de conector: estándar, recto o curvo	Tipo de conector: padrão, reto ou curvo
+Almacenamiento interno	Armazenamento interno
+Anillo	Anel
+Arco de bloque	Arco cheio
+Bisel	Bisel
+Cara sonriente	Cara sorridente
+Cheurón	Divisa
+Cinta perforada	Fita perfurada
+Combinar	Unir
+Conector	Conector
+Conector fuera de página	Conector fora de página
+Corchete derecho	Parêntese reto direito
+Corchete izquierdo	Parêntese reto esquerdo
+Cruz	Cruz
+Cuerda	Corda
+Decisión	Decisão
+Decágono	Decágono
+Diagrama de flujo	Fluxograma
+Disco magnético	Disco magnético
+Dobles corchetes	Parênteses retos duplos
+Dobles llaves	Chavetas duplas
+Entrada manual	Entrada manual
+Esquina doblada	Canto dobrado
+Estrella de 10 puntas	Estrela de 10 pontas
+Estrella de 12 puntas	Estrela de 12 pontas
+Estrella de 16 puntas	Estrela de 16 pontas
+Estrella de 24 puntas	Estrela de 24 pontas
+Estrella de 32 puntas	Estrela de 32 pontas
+Estrella de 4 puntas	Estrela de 4 pontas
+Estrella de 5 puntas	Estrela de 5 pontas
+Estrella de 6 puntas	Estrela de 6 pontas
+Estrella de 7 puntas	Estrela de 7 pontas
+Estrella de 8 puntas	Estrela de 8 pontas
+Estrellas	Estrelas
+Explosión 1	Explosão 1
+Explosión 2	Explosão 2
+Extraer	Extrair
+Flecha a rayas	Seta listrada
+Flecha arriba y abajo	Seta para cima e para baixo
+Flecha con muesca	Seta entalhada
+Flecha doblada	Seta dobrada
+Flecha doblada hacia arriba	Seta dobrada para cima
+Flecha en cuatro direcciones	Seta nos 4 sentidos
+Flecha izquierda y derecha	Seta para a esquerda e para a direita
+Flechas de bloque	Setas largas
+Formas de símbolo	Símbolos
+Heptágono	Heptágono
+Igual	Igual
+Intercalar	Agrupar
+Llamada de flecha a la derecha	Chamada com seta para a direita
+Llamada de flecha a la izquierda	Chamada com seta para a esquerda
+Llamada de flecha abajo	Chamada com seta para baixo
+Llamada de flecha arriba	Chamada com seta para cima
+Llamada de nube	Chamada em nuvem
+Llamada ovalada	Chamada oval
+Llamada rectangular	Chamada retangular
+Llamada rectangular redondeada	Chamada retangular arredondada
+Llamadas	Chamadas
+Llave derecha	Chaveta direita
+Llave izquierda	Chaveta esquerda
+Luna	Lua
+Lágrima	Lágrima
+Marco	Moldura
+Menos	Menos
+Más	Mais
+Onda	Onda
+Operación manual	Operação manual
+Pentágono de flecha	Seta pentagonal
+Preparación	Preparação
+Proceso	Processo
+Proceso alternativo	Processo alternativo
+Proceso predefinido	Processo predefinido
+Prohibido	Proibido
+Rayo	Relâmpago
+Rectángulo con esquina cortada	Retângulo com canto cortado
+Retraso	Atraso
+Sector circular	Setor de círculo
+Sol	Sol
+Tarjeta	Cartão
+Terminador	Terminador
+Unión	Junção de soma
+Estilo de relleno: degradado, trama o transparencia	Estilo de preenchimento: gradiente, trama ou transparência
+Color liso	Cor simples
+Degradado diagonal	Gradiente diagonal
+Degradado horizontal	Gradiente horizontal
+Degradado radial	Gradiente radial
+Degradado vertical	Gradiente vertical
+Las formas se quedan donde están	As formas ficam onde estão
+Pantalla 16:9	Ecrã 16:9
+Página	Página
+Sin transparencia	Sem transparência
+Transparencia del 50 %	Transparência de 50 %
+Transparencia del 75 %	Transparência de 75 %
+el ancho y el alto van en centímetros	a largura e a altura são em centímetros
+Estilo de relleno…	Estilo de preenchimento…
+Página…	Página…
+Líneas horizontales	Linhas horizontais
+Líneas verticales	Linhas verticais
+Diagonales ascendentes	Diagonais ascendentes
+Diagonales descendentes	Diagonais descendentes
+Cuadrícula	Grelha
+Cuadrícula diagonal	Grelha diagonal
+Capa nueva	Nova camada
+Capa por defecto	Camada predefinida
+Capas	Camadas
+Elige antes las formas que quieres mover	Selecione primeiro as formas que quer mover
+Escribe antes el nombre de la capa	Introduza primeiro o nome da camada
+Mover aquí	Mover para aqui
+No caben más capas	Não há espaço para mais camadas
+Para mover formas a una capa, elígelas antes de abrir esto	Para mover formas para uma camada, selecione-as antes de abrir isto
+Se imprime	Imprime-se
+Siempre visible	Sempre visível
+Visible	Visível
+Ya hay una capa con ese nombre	Já existe uma camada com esse nome
+Capas…	Camadas…
+Capa…	Camada…
+Línea de cota: mide lo que va de un punto a otro	Linha de cota: mede de um ponto a outro
+Elige antes las formas que quieres exportar	Selecione primeiro as formas que quer exportar
+Exportada la selección a {}	Seleção exportada para {}
+las formas ya no están	as formas já não existem
+seleccion	seleção
+Exportar la selección como PNG…	Exportar a seleção como PNG…
+Exportar la selección como SVG…	Exportar a seleção como SVG…
+Ajustar a las formas	Alinhar às formas
+Reglas	Réguas
+Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Inserido; não foi possível importar {} elementos do SVG (textos, imagens…)
+el SVG es demasiado grande	o SVG é demasiado grande
+Al hacer clic	Ao clicar
+Con la anterior	Com o anterior
+Desde abajo	De baixo
+Desde arriba	De cima
+Desde la derecha	Da direita
+Desde la izquierda	Da esquerda
+Después de la anterior	Após o anterior
+Duración (s)	Duração (s)
+Efecto	Efeito
+Entrada: Aparecer	Entrada: Aparecer
+Entrada: Barrido	Entrada: Limpar
+Entrada: Desvanecer	Entrada: Desvanecer
+Entrada: Volar	Entrada: Surgir
+Entrada: Zoom	Entrada: Zoom
+Esta diapositiva no tiene animaciones. Elige una forma y usa el menú Animación.	Este diapositivo não tem animações. Selecione uma forma e utilize o menu Animação.
+Forma	Forma
+Otro efecto	Outro efeito
+Otro efecto (se conserva tal cual)	Outro efeito (mantido tal como está)
+Panel de animación	Painel de animação
+Quitar	Remover
+Retraso (s)	Atraso (s)
+Salida: Barrido	Saída: Limpar
+Salida: Desaparecer	Saída: Desaparecer
+Salida: Desvanecer	Saída: Desvanecer
+Salida: Volar	Saída: Sair voando
+Salida: Zoom	Saída: Zoom
+el retraso tiene que ser un número de segundos	o atraso tem de ser um número de segundos
+esta diapositiva tiene animaciones que aquí no se saben cambiar	este diapositivo tem animações que não podem ser alteradas aqui
+la duración tiene que ser un número de segundos	a duração tem de ser um número de segundos
+Énfasis: Girar	Ênfase: Rodar
+Énfasis: Pulso	Ênfase: Pulsar
+Efectos de la diapositiva en orden	Efeitos do diapositivo por ordem
+Presentar, ensayar los tiempos y configurar la presentación	Apresentar, ensaiar os tempos e configurar a apresentação
+Esquema	Tópicos
+Panel de animación…	Painel de animação…
+Página de notas	Página de notas
+esta diapositiva no tiene sitio para este texto	este diapositivo não tem marcador de posição para este texto
+solo un título sin texto puede pasar a la diapositiva anterior	só um título sem texto pode passar para o diapositivo anterior
+Presentación	Apresentação de diapositivos
+Configuración de la presentación	Definições da apresentação
+Configuración de la presentación…	Definições da apresentação…
+Desde el principio	Do início
+Desde la diapositiva	A partir do diapositivo
+Desde la diapositiva actual	A partir do diapositivo atual
+Ensayar los tiempos	Ensaiar os tempos
+Guardar cambios	Guardar alterações
+Números del 1 al {}, por ejemplo 1, 3, 5-7	Números de 1 a {}, por exemplo 1, 3, 5-7
+Pasar las diapositivas con sus tiempos	Avançar os diapositivos com os seus tempos
+Personalizada: {}	Personalizada: {}
+Presentaciones personalizadas	Apresentações personalizadas
+Presentaciones personalizadas…	Apresentações personalizadas…
+Presentar «{}»	Apresentar “{}”
+Repetir hasta pulsar Esc	Repetir até premir Esc
+Todas las diapositivas	Todos os diapositivos
+Todavía no hay ninguna. Escribe un nombre y sus diapositivas y pulsa «Nueva».	Ainda não há nenhuma. Introduza um nome e os seus diapositivos e prima “Nova”.
+demasiadas diapositivas	demasiados diapositivos
+escribe qué diapositivas, por ejemplo 1, 3, 5-7	introduza quais diapositivos, por exemplo 1, 3, 5-7
+escribe un nombre	introduza um nome
+escribe un número de diapositiva entre 1 y {}	introduza um número de diapositivo entre 1 e {}
+«{}» no es una diapositiva entre 1 y {}	“{}” não é um diapositivo entre 1 e {}
+Tiempos guardados en {} diapositivas	Tempos guardados em {} diapositivos
+no se puede leer el vídeo o sonido	não é possível ler o vídeo ou som
+Descubrir	Descobrir
+Disolver	Dissolver
+Total	Total
+Cubrir	Cobrir
+Este vídeo o sonido no se puede reproducir por seguridad	Este vídeo ou som não pode ser reproduzido por motivos de segurança
+no hay dónde dejar el vídeo o sonido	não há onde colocar o vídeo ou som
+Letra capital…	Capitulares…
+Cada página	Cada página
+Cada sección	Cada secção
+Continua	Contínua
+Distancia al texto (cm)	Distância ao texto (cm)
+Distancia al texto (cm, 0: automática)	Distância ao texto (cm, 0: automática)
+Empezar en	Iniciar em
+Escribe un número de 1 a 100 y un comienzo de 1 a 100000	Introduza um número de 1 a 100 e um início de 1 a 100000
+La letra capital ocupa de 2 a 10 líneas	A capitular ocupa de 2 a 10 linhas
+La letra capital tiene de 1 a 20 letras	A capitular tem de 1 a 20 letras
+Letra capital	Capitular
+Letras	Letras
+Mostrar cada	Mostrar a cada
+Mostrar cada (líneas)	Mostrar a cada (linhas)
+No hay diccionario de sinónimos para {}	Não há dicionário de sinónimos para {}
+No hay sinónimos de «{}»	Não há sinónimos para “{}”
+No se pudo cambiar la numeración	Não foi possível alterar a numeração de linhas
+Nombre del archivo	Nome do ficheiro
+Numeración de líneas	Numeração de linhas
+Numeración de líneas…	Numeração de linhas…
+Numerar las líneas	Numerar as linhas
+Numerar las líneas de este párrafo	Numerar as linhas deste parágrafo
+Palabra	Palavra
+Pon el cursor en una palabra	Coloque o cursor numa palavra
+Separación silábica automática	Hifenização automática
+Separar sílabas en este párrafo	Hifenizar este parágrafo
+Sinónimos	Dicionário de sinónimos
+Sinónimos…	Dicionário de sinónimos…
+Volver a empezar	Recomeçar
+Marca de agua con imagen…	Marca de água com imagem…
+Marca de agua con imagen	Marca de água com imagem
+Archivo de la imagen	Ficheiro da imagem
+Desvaída	Desbotada
+Quitar la marca de agua	Remover a marca de água
+Escribe dónde está la imagen	Introduza onde está a imagem
+La imagen es demasiado grande	A imagem é demasiado grande
+Ese archivo no es una imagen PNG, JPEG, GIF o BMP	Esse ficheiro não é uma imagem PNG, JPEG, GIF ou BMP
+No se pudo poner la marca de agua	Não foi possível colocar a marca de água
+     Marca de agua con imagen…	     Marca de água com imagem…
+# RustyCalc: Function Wizard
+Asistente de funciones (Ctrl+F2)	Assistente de funções (Ctrl+F2)
+Asistente de funciones	Assistente de funções
+Base de datos	Base de dados
+Búsqueda y referencia	Pesquisa e referência
+El texto de la celda ha cambiado	O texto da célula foi alterado
+Elige una función	Escolha uma função
+Escribe los argumentos y pulsa Intro	Introduza os argumentos e prima Enter
+Estadística	Estatística
+Fecha y hora	Data e hora
+Financieras	Financeiras
+Ingeniería	Engenharia
+Lógicas	Lógicas
+Matemáticas y trigonometría	Matemáticas e trigonométricas
+Ninguna función coincide	Nenhuma função coincide
+Resultado: no se puede calcular todavía	Resultado: ainda não pode ser calculado
+Resultado: {}	Resultado: {}
+Usadas recientemente	Utilizadas recentemente
+Entrada automática	Preenchimento automático
+Dividir ventana	Dividir janela
+Quitar la división	Remover divisão
+# RustyCalc: split window and cell styles
+Estilo de la celda	Estilo de célula
+Actualizar el estilo con la selección	Atualizar o estilo a partir da seleção
+Borrar el estilo «{}»	Eliminar o estilo “{}”
+Bueno	Bom
+Crear	Criar
+Cálculo	Cálculo
+Encabezado 1	Título 1
+Encabezado 2	Título 2
+Entrada de datos	Entrada de dados
+Escribe un nombre para el estilo	Introduza um nome para o estilo
+Malo	Mau
+Neutral	Neutro
+Nombre del estilo	Nome do estilo
+Nota	Nota
+Nuevo estilo a partir de la selección…	Novo estilo a partir da seleção…
+Nuevo estilo de celda	Novo estilo de célula
+Predeterminado	Predefinido
+Salida de datos	Saída
+Texto de advertencia	Texto de aviso
+Toma el formato de la celda activa y se aplica a la selección	Usa o formato da célula ativa e aplica-o à seleção
+Énfasis 1	Destaque 1
+Énfasis 2	Destaque 2
+Énfasis 3	Destaque 3
+La celda no tiene un estilo con nombre	A célula não tem um estilo com nome
+El estilo predeterminado no se puede borrar	O estilo predefinido não pode ser eliminado
+El libro ya tiene demasiados estilos	O livro já tem demasiados estilos
+La primera columna tiene los rótulos	A primeira coluna tem os rótulos
+De arriba abajo (filas)	De cima para baixo (linhas)
+De izquierda a derecha (columnas)	Da esquerda para a direita (colunas)
+Dirección                   	Direção                   
+Distinguir mayúsculas y minúsculas	Maiúsculas/minúsculas
+Fila {}	Linha {}
+Orden natural (2 antes que 10)	Ordem natural (2 antes de 10)
+Orden personalizado 	Ordenação personalizada 
+(ninguno)	(nenhum)
+# Interface language and more spreadsheet locales
+Francés (Francia)	Francês (França)
+Alemán (Alemania)	Alemão (Alemanha)
+Italiano (Italia)	Italiano (Itália)
+Portugués (Portugal)	Português (Portugal)
+Portugués (Brasil)	Português (Brasil)
+Catalán (España)	Catalão (Espanha)
+Español (México)	Espanhol (México)
+Inglés (Australia)	Inglês (Austrália)
+Inglés (Canadá)	Inglês (Canadá)
+Inglés (India)	Inglês (Índia)
+Del sistema: {}	Do sistema: {}
+# Screen reader names (accessibility)
+Quitar de la lista	Remover da lista
+Ampliar	Ampliar
+Reducir	Reduzir
+Barra de diapositivas	Barra de diapositivos
+Barra de estado	Barra de estado
+Barra de formato	Barra de formatação
+Barra de fórmulas	Barra de fórmulas
+Barra principal	Barra principal
+Campo de texto	Campo de texto
+Celda	Célula
+Cerrar la búsqueda	Fechar a pesquisa
+Cuadro de nombre	Caixa de nome
+Hojas anteriores	Folhas anteriores
+Hojas siguientes	Folhas seguintes
+Nombre de la hoja	Nome da folha
+Fórmula {}	Fórmula {}
+Hoja {} de {}	Folha {} de {}
+Selección {}{}:{}{}	Seleção {}{}:{}{}
+{} y {} más	{} e mais {}
+Letra más pequeña	Diminuir tamanho do tipo de letra
+# Languages and Dictionaries
+Australia	Austrália
+Austria	Áustria
+Canadá	Canadá
+Colombia	Colômbia
+Suiza	Suíça
+Idiomas y diccionarios…	Idiomas e dicionários…
+Idiomas y diccionarios	Idiomas e dicionários
+Checo	Checo
+Croata	Croata
+Danés	Dinamarquês
+Eslovaco	Eslovaco
+Esloveno	Esloveno
+Finés	Finlandês
+Griego	Grego
+Hebreo	Hebraico
+Húngaro	Húngaro
+Noruego (bokmål)	Norueguês (bokmål)
+Noruego (nynorsk)	Norueguês (nynorsk)
+Occitano	Occitano
+Polaco	Polaco
+Rumano	Romeno
+Ruso	Russo
+Sueco	Sueco
+Turco	Turco
+Ucraniano	Ucraniano
+Árabe	Árabe
+Descargar	Transferir
+Diccionarios de LibreOffice para descargar	Dicionários do LibreOffice para transferir
+Ese idioma no tiene nada descargado: lo da el sistema o el equipo.	Nada foi transferido para esse idioma: vem do sistema ou deste computador.
+Extensión de LibreOffice	Extensão do LibreOffice
+Idiomas que se pueden revisar	Idiomas que podem ser verificados
+Instalado: {}	Instalado: {}
+Instalando {}… {} %	A instalar {}… {} %
+Instalar desde un archivo .oxt…	Instalar a partir de um ficheiro .oxt…
+Instalar diccionarios	Instalar dicionários
+Licencia ({}): {}	Licença ({}): {}
+Ninguno: descarga uno de la lista de abajo.	Nenhum: transfira um da lista abaixo.
+No se pudo: {}	Não foi possível: {}
+Quitado: {}	Removido: {}
+Quitar el descargado	Remover o transferido
+Solo se descarga al pulsar «Descargar», por HTTPS, de {}.	Só se transfere ao premir «Transferir», por HTTPS, de {}.
+Tienen sus propias licencias libres (GPL, LGPL, MPL…): se descargan aparte, no forman	Têm as suas próprias licenças livres (GPL, LGPL, MPL…): são transferidos à parte, não fazem
+parte de RustyOffice. Cada archivo se comprueba antes de instalarlo.	parte do RustyOffice. Cada ficheiro é verificado antes de ser instalado.
+Ya se está instalando un diccionario	Já está a ser instalado um dicionário
+del equipo	este computador
+del sistema	o sistema
+descargado	transferido
+error interno	erro interno
+guiones	hifenização
+no hay carpeta de datos del usuario	não há pasta de dados do utilizador
+no se pudo empezar	não foi possível começar
+ortografía	ortografia
+sinónimos	sinónimos
+{} — ortografía: {} · guiones: {} · sinónimos: {}	{} — ortografia: {} · hifenização: {} · sinónimos: {}
+{}: {} ({})	{}: {} ({})
+Cancelar la descarga	Cancelar a transferência
+Descarga cancelada	Transferência cancelada
+# Writer: alphabetical index, hyphenation options, tables and frames
+Entrada de índice…	Entrada de índice…
+Índice alfabético…	Índice remissivo…
+Entrada de índice	Entrada de índice
+Escribe el texto de la entrada	Escreva o texto da entrada
+Separadores alfabéticos	Separadores alfabéticos
+Subentrada (opcional)	Subentrada (opcional)
+Índice alfabético	Índice remissivo
+Guiones seguidos como máximo (0: sin límite)	Máximo de hífenes seguidos (0: sem limite)
+La zona va de 0 a 5 cm	A zona vai de 0 a 5 cm
+Los guiones seguidos van de 0 a 99	Os hífenes seguidos vão de 0 a 99
+No separar palabras en MAYÚSCULAS	Não hifenizar palavras em MAIÚSCULAS
+Opciones de separación silábica	Opções de hifenização
+Zona de separación (cm)	Zona de hifenização (cm)
+Opciones de separación silábica…	Opções de hifenização…
+Actualizar fórmulas	Atualizar fórmulas
+Ancho (cm; vacío: automático)	Largura (cm; vazio: automática)
+Autoformato de tabla	Formatação automática da tabela
+Autoformato de tabla…	Formatação automática da tabela…
+Dividir tabla	Dividir tabela
+El ancho va de 0,5 a 100 cm	A largura vai de 0,5 a 100 cm
+Formato del número	Formato do número
+Fórmula…	Fórmula…
+La sangría va de -20 a 50 cm	O avanço vai de -20 a 50 cm
+No hay fórmulas en las tablas	Não há fórmulas nas tabelas
+Permitir que las filas se partan entre páginas	Permitir que as linhas se dividam entre páginas
+Pon el cursor en una celda de una tabla	Coloque o cursor numa célula de uma tabela
+Propiedades de la tabla	Propriedades da tabela
+Propiedades de la tabla…	Propriedades da tabela…
+Repetir la primera fila en cada página	Repetir a primeira linha em cada página
+Sangría desde la izquierda (cm)	Avanço à esquerda (cm)
+Unir con la tabla siguiente	Unir com a tabela seguinte
+Sencilla	Simples
+A ambos lados	Em ambos os lados
+Distancia horizontal (cm)	Distância horizontal (cm)
+Distancia vertical (cm)	Distância vertical (cm)
+El objeto va en línea con el texto: elige antes otro ajuste	O objeto está alinhado com o texto: escolha antes outra moldagem
+El texto va	O texto fica
+En el lado más ancho	No lado mais largo
+Horizontal: desde	Horizontal: a partir de
+La distancia va de -70 a 140 cm	A distância vai de -70 a 140 cm
+Margen	Margem
+Solo antes (a la izquierda)	Só antes (à esquerda)
+Solo después (a la derecha)	Só depois (à direita)
+Vertical: desde	Vertical: a partir de
+Posición…	Posição…
+# Impress: paragraph builds, triggers and media
+Al hacer clic en {}	Ao clicar em {}
+Como un objeto	Como um objeto
+Con la secuencia de clics	Com a sequência de cliques
+Desencadenador	Acionador
+Por párrafos de 1.er nivel	Por parágrafos de 1.º nível
+Por párrafos de 2.º nivel	Por parágrafos de 2.º nível
+Por párrafos de 3.er nivel	Por parágrafos de 3.º nível
+Audio o vídeo…	Áudio ou vídeo…
+el vídeo o sonido es demasiado grande	o vídeo ou som é demasiado grande
+ese archivo no es un vídeo o sonido conocido	esse ficheiro não é um vídeo ou som conhecido
+no es un archivo	não é um ficheiro
+Insertar audio o vídeo	Inserir áudio ou vídeo
+Vídeos y sonidos	Vídeos e sons
+sin vista propia	sem vista própria

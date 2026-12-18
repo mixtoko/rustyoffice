@@ -18,7 +18,7 @@ Thanks for your interest! Issues and pull requests are welcome in English or Spa
 Commit messages are in English, in the imperative mood, with a short first line.
 
 ## Code style
-Code and comments are in English; interface strings are written in Spanish and translated in `crates/app/i18n/en.tsv`. Keep comments short and about *why*. Run `rustfmt` only on files you write; do not reformat unrelated code.
+Code and comments are in English; interface strings are written in Spanish and translated in `crates/app/i18n/<lang>.tsv` (English, French, German, Italian, Portuguese, Brazilian overlay, Catalan); `tools/i18n_extract.py` must report `0 missing` for every language, and `--lang fr` lists what a table lacks. Keep comments short and about *why*. Run `rustfmt` only on files you write; do not reformat unrelated code.
 
 ## Testing the UI without a window
 `rustyoffice --screenshot FILE out.png --script 'c:x,y|t:text|k:^z'` renders the window to an image and simulates clicks (`c:`), double clicks (`d:`), right clicks (`r:`), typing (`t:`) and keys (`k:`, `^` = Ctrl, `+` = Shift). Test files are created in code or generated small; never commit real documents.

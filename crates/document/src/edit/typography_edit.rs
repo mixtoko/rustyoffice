@@ -27,7 +27,7 @@ pub enum FieldKind {
 }
 
 /// What comes before `autoHyphenation` in `w:settings`.
-const BEFORE_HYPHENATION: &[&str] = &[
+pub(super) const BEFORE_HYPHENATION: &[&str] = &[
     "writeProtection", "view", "zoom", "removePersonalInformation", "removeDateAndTime", "doNotDisplayPageBoundaries", "displayBackgroundShape", "printPostScriptOverText",
     "printFractionalCharacterWidth", "printFormsData", "embedTrueTypeFonts", "embedSystemFonts", "saveSubsetFonts", "saveFormsData", "mirrorMargins", "alignBordersAndEdges",
     "bordersDoNotSurroundHeader", "bordersDoNotSurroundFooter", "gutterAtTop", "hideSpellingErrors", "hideGrammaticalErrors", "activeWritingStyle", "proofState", "formsDesign",

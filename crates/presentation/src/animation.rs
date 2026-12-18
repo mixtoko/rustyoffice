@@ -63,6 +63,8 @@ pub struct Animation {
     /// When it starts, in milliseconds from its click, and how long it lasts.
     pub ini_ms: u32,
     pub dur_ms: u32,
+    /// Only this paragraph of the shape's text (text built paragraph by paragraph).
+    pub para: Option<u32>,
 }
 /// What happens on each click.
 pub type Steps = Vec<Vec<Animation>>;
@@ -178,7 +180,59 @@ pub(crate) fn primary(root: &Elem) -> Option<&Elem> {
 pub fn effects(root: &Elem) -> Steps {
     let Some(seq) = primary(root) else { return vec![] };
     let mapping = shapes(root);
-    let Some(list) = seq.child("cTn").and_then(|c| c.child("childTnLst")) else { return vec![] };
+    seq.child("cTn").and_then(|c| c.child("childTnLst")).map_or(vec![], |l| steps_of(l, &mapping))
+}
+
+/// Interactive sequences: effects that start on a click on a shape (their trigger), as
+/// (trigger's top-level tree id, its clicks). Each click on the trigger plays its next click.
+pub fn triggers(root: &Elem) -> Vec<(u32, Steps)> {
+    let mapping = shapes(root);
+    let mut v = vec![];
+    let Some(tm) = root.child("timing") else { return v };
+    tm.walk(&mut |e| {
+        if v.len() >= 64 || !e.is("seq") {
+            return;
+        }
+        let Some(c) = e.child("cTn") else { return };
+        let Some(t) = trigger_of(e).and_then(|s| mapping.get(&s)) else { return };
+        let steps = c.child("childTnLst").map_or(vec![], |l| steps_of(l, &mapping));
+        if !steps.is_empty() {
+            v.push((*t, steps));
+        }
+    });
+    v
+}
+
+/// `cNvPr` id of the shape whose click starts an interactive sequence.
+pub(crate) fn trigger_of(seq: &Elem) -> Option<String> {
+    let c = seq.child("cTn").filter(|c| c.attr("nodeType").as_deref() == Some("interactiveSeq"))?;
+    let cond = c.child("stCondLst")?.elems().find(|x| x.is("cond") && x.attr("evt").as_deref() == Some("onClick"))?;
+    cond.child("tgtEl")?.child("spTgt")?.attr("spid")
+}
+
+/// Different targets kept for one effect: more than any slide has shapes and paragraphs.
+const MAX_TARGETS: usize = 10_000;
+
+/// Shapes (`cNvPr` ids) an effect animates, with the paragraph when it is only one of them.
+pub(crate) fn targets_of(e: &Elem) -> Vec<(String, Option<u32>)> {
+    let mut v = vec![];
+    // Seen ones in a set: a file may repeat the same target hundreds of thousands of times.
+    let mut seen = std::collections::HashSet::new();
+    e.walk(&mut |x| {
+        if x.is("spTgt") && v.len() < MAX_TARGETS {
+            if let Some(s) = x.attr("spid") {
+                let para = x.child("txEl").and_then(|t| t.child("pRg")).and_then(|r| r.attr("st")).and_then(|n| n.parse::<u32>().ok()).map(|n| n.min(100_000));
+                if seen.insert((s.clone(), para)) {
+                    v.push((s, para));
+                }
+            }
+        }
+    });
+    v
+}
+
+/// The clicks of a sequence's list.
+fn steps_of(list: &Elem, mapping: &BTreeMap<String, u32>) -> Steps {
     let mut views = BTreeSet::new();
     let mut steps = vec![];
     for click in list.elems().filter(|e| e.is("par")).take(MAX_STEPS) {
@@ -201,11 +255,11 @@ pub fn effects(root: &Elem) -> Steps {
                 }
                 let ini_ms = if std::ptr::eq(e, g) { base } else { base.saturating_add(delay(e)) };
                 let dur_ms = duration(e);
-                for s in spids(e) {
+                for (s, para) in targets_of(e) {
                     if let Some(id) = mapping.get(&s) {
                         // One entrance and one exit per shape: later ones would contradict them.
-                        if effect.emphasis() || views.insert((*id, output)) {
-                            step.push(Animation { id: *id, effect, output, start, phase, ini_ms, dur_ms });
+                        if effect.emphasis() || views.insert((*id, para, output)) {
+                            step.push(Animation { id: *id, effect, output, start, phase, ini_ms, dur_ms, para });
                         }
                     }
                 }
@@ -239,7 +293,15 @@ pub(crate) fn duration(ef: &Elem) -> u32 {
 
 /// Whether a shape is visible after `click` clicks of these steps.
 pub fn visible(steps: &Steps, id: u32, click: usize) -> bool {
-    steps.iter().enumerate().all(|(j, p)| p.iter().filter(|a| a.id == id && !a.effect.emphasis()).all(|a| if a.output { j >= click } else { j < click }))
+    visible_part(steps, id, None, click)
+}
+/// The same for one paragraph of its text (`None`: the shape as a whole).
+pub fn visible_part(steps: &Steps, id: u32, para: Option<u32>, click: usize) -> bool {
+    steps.iter().enumerate().all(|(j, p)| p.iter().filter(|a| a.id == id && a.para == para && !a.effect.emphasis()).all(|a| if a.output { j >= click } else { j < click }))
+}
+/// Paragraphs of a shape that some effect of these steps builds by itself.
+pub fn built_paragraphs(steps: &Steps, id: u32) -> BTreeSet<u32> {
+    steps.iter().flatten().filter(|a| a.id == id).filter_map(|a| a.para).collect()
 }
 /// Where the motion paths of the first `click` clicks have taken a shape, in thousandths.
 pub fn offset(steps: &Steps, id: u32, click: usize) -> (i32, i32) {
@@ -385,33 +447,20 @@ pub(crate) fn add(a: &mut Tree, shape_ids: &[u32], effect: Effect, output: bool)
                 l.children.extend(new.take().map(Child::E));
             }
         });
-        if new.is_some() {
-            return Err("esta diapositiva tiene animaciones que aquí no se saben cambiar".into());
+        if let Some(click) = new {
+            // Only trigger sequences so far: the main one goes first in the root.
+            let id = n.max(click_max(&click) + 1);
+            let text = format!("<{p}:seq concurrent=\"1\" nextAc=\"seek\"><{p}:cTn id=\"{id}\" dur=\"indefinite\" nodeType=\"mainSeq\"><{p}:childTnLst/></{p}:cTn><{p}:prevCondLst><{p}:cond evt=\"onPrev\" delay=\"0\"><{p}:tgtEl><{p}:sldTgt/></{p}:tgtEl></{p}:cond></{p}:prevCondLst><{p}:nextCondLst><{p}:cond evt=\"onNext\" delay=\"0\"><{p}:tgtEl><{p}:sldTgt/></{p}:tgtEl></{p}:cond></{p}:nextCondLst></{p}:seq>");
+            let mut seq = a.from_text(&text);
+            if let Some(l) = seq.child_mut("cTn").and_then(|c| c.child_mut("childTnLst")) {
+                l.children.push(Child::E(click));
+            }
+            let root = a.root.child_mut("timing").and_then(|t| t.child_mut("tnLst")).and_then(|l| l.child_mut("par")).and_then(children_of_mut).ok_or("esta diapositiva tiene animaciones que aquí no se saben cambiar")?;
+            root.children.insert(0, Child::E(seq));
         }
     }
     // Shapes with text are built as one piece, as PowerPoint writes them.
-    let tm = a.root.child("timing").ok_or("no se puede")?;
-    let already: BTreeSet<(String, String)> = tm.child("bldLst").into_iter().flat_map(|l| l.elems()).filter_map(|b| Some((b.attr("spid")?, b.attr("grpId")?))).collect();
-    let grp = match effect.class(output) {
-        "entr" => "0",
-        "exit" => "1",
-        "emph" => "2",
-        _ => "3",
-    };
-    let missing: Vec<Elem> = ids
-        .iter()
-        .filter(|x| x.1 && !already.contains(&(x.0.clone(), grp.to_string())))
-        .map(|x| a.from_text(&format!("<{p}:bldP spid=\"{}\" grpId=\"{grp}\" animBg=\"1\"/>", x.0)))
-        .collect();
-    if !missing.is_empty() {
-        let list = a.new(&format!("{p}:bldLst"));
-        let tm = a.root.child_mut("timing").ok_or("no se puede")?;
-        if tm.child("bldLst").is_none() {
-            insert(tm, list, &["tnLst", "bldLst", "extLst"]);
-        }
-        let l = tm.child_mut("bldLst").ok_or("no se puede")?;
-        l.children.extend(missing.into_iter().map(Child::E));
-    }
+    crate::animation_pane::sync_build_list(a);
     Ok(())
 }
 
@@ -512,6 +561,17 @@ pub(crate) fn set_start(a: &mut Tree, shape: u32, start: Start) -> Result<(), St
     Ok(())
 }
 
+/// Highest `cTn` id inside an element.
+fn click_max(e: &Elem) -> u32 {
+    let mut m = 0;
+    e.walk(&mut |x| {
+        if x.is("cTn") {
+            m = m.max(x.attr("id").and_then(|i| i.parse::<u32>().ok()).unwrap_or(0));
+        }
+    });
+    m
+}
+
 pub(crate) fn main_list(root: &mut Elem) -> Option<&mut Elem> {
     let id = primary(root)?.child("cTn")?.child("childTnLst")?.id;
     let c = root.path(id)?;
@@ -602,6 +662,30 @@ fn remove_class(root: &mut Elem, removed: &BTreeSet<String>, class: Option<&str>
         return;
     }
     prune_empty(t, removed, class, 0);
+    // Sequences started by a click on a shape that is gone go with it.
+    if class.is_none() {
+        let gone: Vec<u32> = {
+            let mut v = vec![];
+            t.walk(&mut |e| {
+                if e.is("seq") && trigger_of(e).is_some_and(|s| removed.contains(&s)) {
+                    v.push(e.id);
+                }
+            });
+            v
+        };
+        for id in gone {
+            if let Some(path) = t.path(id) {
+                if let Some((last, up)) = path.split_last() {
+                    if let Some(parent) = t.at_path_mut(up) {
+                        parent.children.remove(*last);
+                    }
+                }
+            }
+        }
+        if t.child("tnLst").and_then(|l| l.child("par")).and_then(children_of).is_some_and(|l| l.elems().next().is_none()) {
+            t.remove("tnLst");
+        }
+    }
     // Build entries go with the last effect of their shape.
     let remaining: BTreeSet<String> = t.child("tnLst").map(spids).unwrap_or_default().into_iter().collect();
     let outside: BTreeSet<String> = removed.iter().filter(|s| !remaining.contains(*s)).cloned().collect();
@@ -655,7 +739,7 @@ mod tests {
         let a = Tree::read(SLIDE.as_bytes()).unwrap();
         let t = a.root.child("cSld").unwrap().child("spTree").unwrap();
         let ids: Vec<u32> = t.elems().filter(|e| e.is("sp")).map(|e| e.id).collect();
-        let a0 = Animation { id: ids[0], effect: Effect::Appear, output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 0 };
+        let a0 = Animation { id: ids[0], effect: Effect::Appear, output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 0, para: None };
         assert_eq!(effects(&a.root), vec![vec![a0], vec![Animation { id: ids[1], effect: Effect::Fade, ..a0 }]]);
     }
 
@@ -681,9 +765,9 @@ mod tests {
         add(&mut a, &[ids[0]], Effect::Wipe(Direction::Left), true).unwrap();
         let p = effects(&a.root);
         assert_eq!(p.len(), 3, "{p:?}");
-        assert_eq!(p[0], vec![Animation { id: ids[0], effect: Effect::FlyIn(Direction::Down), output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 500 }]);
+        assert_eq!(p[0], vec![Animation { id: ids[0], effect: Effect::FlyIn(Direction::Down), output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 500, para: None }]);
         assert_eq!(p[1][0].effect, Effect::Zoom);
-        assert_eq!(p[2], vec![Animation { id: ids[0], effect: Effect::Wipe(Direction::Left), output: true, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 500 }]);
+        assert_eq!(p[2], vec![Animation { id: ids[0], effect: Effect::Wipe(Direction::Left), output: true, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 500, para: None }]);
         // Visible between its entrance and its exit.
         assert!(!visible(&p, ids[0], 0) && visible(&p, ids[0], 1) && visible(&p, ids[0], 2) && !visible(&p, ids[0], 3));
         // Replacing an entrance keeps the exit; the cTn ids stay unique.
@@ -762,5 +846,21 @@ mod tests {
         // Removing the shape that was alone in its click leaves no empty click.
         remove(&mut a, &[ids[1]]);
         assert_eq!(effects(&a.root).len(), 1);
+    }
+
+    #[test]
+    fn many_repeated_targets_are_quick() {
+        // 200 000 targets in one effect (repeated and different) used to make the show wait.
+        let mut x = String::from("<p:par xmlns:p=\"p\">");
+        for k in 0..200_000 {
+            x += &format!("<p:spTgt spid=\"{}\"/>", k % 30_000);
+        }
+        x += "</p:par>";
+        let e = Tree::read(x.as_bytes()).unwrap();
+        let t = std::time::Instant::now();
+        let v = targets_of(&e.root);
+        assert!(t.elapsed() < std::time::Duration::from_secs(2), "{:?}", t.elapsed());
+        assert_eq!(v.len(), MAX_TARGETS);
+        assert_eq!(v[0].0, "0");
     }
 }

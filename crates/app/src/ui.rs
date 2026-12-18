@@ -3,6 +3,7 @@ mod file;
 mod help;
 mod bar;
 mod clipboard;
+mod clip_io;
 mod common;
 mod gallery;
 mod preferences;
@@ -37,6 +38,8 @@ mod mail_merge;
 /// Find options and results, and the other tools every app shares.
 mod tools;
 mod calc_tools;
+pub(crate) mod access;
+mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
 pub(crate) use mail_merge::dialog as merge_dialog;
 use crate::text_field::TextField;
@@ -52,6 +55,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 use file::After;
 pub(crate) use bar::Appearance;
+pub(crate) use impress::MEDIA_EXTENSIONS;
 use bar::{op, rule};
 
 pub enum Event {
@@ -68,6 +72,7 @@ pub enum Event {
     /// Answer from the save dialog.
     Save(u64, Option<PathBuf>),
     Image(u64, PathBuf),
+    Media(u64, PathBuf),
     /// Result of search number so-and-so.
     Found(u64, Vec<(u32, u32)>),
     Dark(bool),
@@ -87,6 +92,8 @@ pub enum Event {
     WriterLayout(u64),
     /// Another X11 program wants the text selected here (PRIMARY); the window answers it.
     PrimaryRequested,
+    /// A screen reader asks for the window or acts on it (`crate::a11y`).
+    Access(crate::a11y::Request),
 }
 pub type EventSender = Arc<dyn Fn(Event) + Send + Sync>;
 
@@ -100,6 +107,8 @@ pub enum WindowCommand {
     SaveAs { id: u64, name: String, folder: Option<PathBuf>, pdf: bool },
     /// Choose an image for the tab.
     Image(u64),
+    /// Choose a video or sound for the tab.
+    Media(u64),
     /// Enter or leave full screen.
     Fullscreen(bool),
     /// Mail merge dialog.
@@ -128,6 +137,10 @@ pub enum Key {
     F4,
     F5,
     F7,
+    /// Moves between the bars and the document, as in LibreOffice.
+    F6,
+    /// The context menu key (Shift+F10 does the same).
+    ContextMenu,
     /// Opens the menus from the keyboard.
     F10,
     F11,
@@ -417,6 +430,8 @@ pub struct App {
     /// What was copied here: source tab, cells and sheet.
     internal: Option<(u64, ::spreadsheet::edit::Clipboard, usize)>,
     copy: Option<word::CopiedDoc>,
+    /// Formats of the last copy besides text, made when another program asks (`clip_io`).
+    outgoing: Option<Arc<dyn crate::clip::Render>>,
     /// Where the last menu was opened.
     menu_pos: (f32, f32),
     values_only: bool,
@@ -449,6 +464,8 @@ pub struct App {
     herr: tools::Tools,
     password: password::State,
     calc: calc_tools::CalcState,
+    /// Screen readers and keyboard focus on the bars (`access`).
+    access: access::State,
 }
 
 const TAB_HEIGHT: f32 = 34.;
@@ -609,6 +626,7 @@ impl App {
             help: None,
             internal: None,
             copy: None,
+            outgoing: None,
             menu_pos: (0., 0.),
             values_only: false,
             search_seq: 0,
@@ -633,6 +651,7 @@ impl App {
             writer_layout: Default::default(),
             herr: Default::default(),
             password: Default::default(),
+            access: Default::default(),
         }
     }
     fn theme(&self) -> &'static Theme {
@@ -877,6 +896,7 @@ impl App {
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Slides(_))) => self.slides_image(id, r),
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Sheet(_))) => self.set_sheet_image(id, r),
             Event::Image(id, r) => self.set_image(id, r),
+            Event::Media(id, r) => self.slides_media(id, r),
             Event::Found(n, r) => {
                 if n == self.search_seq && self.searching.take().is_some() {
                     if let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -888,7 +908,7 @@ impl App {
             Event::Dragging(b) => self.dropping = b,
             Event::Merge(m) => return self.merge_event(m),
             Event::Printer(a) => self.print_notice(a),
-            Event::Exist(_) | Event::Activate(_) | Event::PrimaryRequested => {}
+            Event::Exist(_) | Event::Activate(_) | Event::PrimaryRequested | Event::Access(_) => {}
             Event::Spelling => self.spelling_ready(),
             Event::Recover => self.recovery_tick(),
             Event::WriterLayout(id) => self.layout_ready(id),
@@ -904,6 +924,7 @@ impl App {
         let t = self.theme();
         let (aw, ah) = (w as f32 / e, h as f32 / e);
         self.areas.clear();
+        access::begin(aw, ah, e);
         let mut l = Canvas::new(px, w, h);
         self.drawn_fields.clear();
         if self.show.is_some() {
@@ -1004,6 +1025,7 @@ impl App {
         self.paint_tools(&mut o, aw, ah, t);
         self.paint_menu(&mut o, aw, ah, t);
         self.paint_prompt(&mut o, aw, ah, t);
+        self.paint_access(&mut o, t);
         self.painter.paint(&mut l, &o, e, 0., 0.);
     }
     fn view(&self) -> Option<&View> {
@@ -1032,6 +1054,7 @@ impl App {
         let shape = self.fonts.shape_text(&c, s);
         let w = shape.width * size;
         let x = if center { x - w / 2. } else { x };
+        access::text(s, x, y, w, size, self.areas.len());
         o.push(Command::Text { x, y: y + c.x_height * size * 0.62, size, color, shape, rotation: 0. });
         w
     }
@@ -2247,6 +2270,9 @@ impl App {
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         if self.show.is_some() {
             return self.show_key(k);
+        }
+        if let Some(r) = self.access_key(k, m) {
+            return r;
         }
         if let Some(p) = &self.prompt {
             let a = match k {

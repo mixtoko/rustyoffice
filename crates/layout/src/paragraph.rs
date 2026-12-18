@@ -17,8 +17,9 @@ pub(crate) enum Kind {
     ColumnBreak,
     /// No size: it only carries the note or the floating object.
     Anchor,
-    /// The hyphen of a word split by hyphenation: drawn only if it ends the line.
-    Hyphen(Arc<Shape>),
+    /// The hyphen of a word split by hyphenation: drawn only if it ends the line. With `true` it
+    /// is a soft hyphen of the text (U+00AD), which takes its place for the cursor.
+    Hyphen(Arc<Shape>, bool),
 }
 #[derive(Clone, Debug)]
 pub(crate) struct Atom {
@@ -79,7 +80,10 @@ impl Engine<'_> {
         self.f.find(&c.font, c.bold, c.italic)
     }
 
-    fn text(&mut self, s: &str, prop: &Arc<PropC>, source: SourcePos, v: &mut Vec<Atom>) {
+    pub(crate) fn text(&mut self, s: &str, prop: &Arc<PropC>, source: SourcePos, v: &mut Vec<Atom>) {
+        if s.contains('\u{AD}') {
+            return self.soft_hyphens(s, prop, source, v);
+        }
         let face = self.face_of(prop);
         let mut size = prop.size;
         let mut rise = prop.raise;
@@ -370,7 +374,7 @@ impl Engine<'_> {
                     after_tab = j;
                     continue;
                 }
-                Kind::Hyphen(_) => {
+                Kind::Hyphen(..) => {
                     // Left by an earlier layout: it only counts if the line ends here.
                     pos.push(x);
                     j += 1;
@@ -386,7 +390,7 @@ impl Engine<'_> {
             let hanging = matches!(a.kind, Kind::Space(_));
             if x + a.width > right + 0.05 && !hanging && a.width > 0. {
                 // The word that starts here does not fit: part of it, with a hyphen.
-                if (cut == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation {
+                if (cut == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation && self.may_hyphenate(p, i, right - x) {
                     if let Some([m, g, n]) = self.hyphenate_atom(&v[j], right - x) {
                         pos.push(x);
                         pos.push(x + m.width);
@@ -448,6 +452,7 @@ impl Engine<'_> {
             j = i + 1;
         }
         pos.truncate(j - i);
+        self.count_hyphen(p, &v[i..j], j);
         leaders.retain(|l| l.3 < j);
         let last = j >= v.len();
         let at = &v[i..j];
@@ -508,7 +513,7 @@ impl Engine<'_> {
             if matches!(a.kind, Kind::Tab) {
                 w = pos.get(k + 1).map_or(0., |s| s - pos[k]);
             }
-            if matches!(a.kind, Kind::Hyphen(_)) && k + 1 < at.len() {
+            if matches!(a.kind, Kind::Hyphen(..)) && k + 1 < at.len() {
                 w = 0.;
             }
             if extra > 0. && k < useful && k + i >= after_tab && matches!(a.kind, Kind::Space(_)) {
@@ -553,10 +558,15 @@ impl Engine<'_> {
                     empty(&mut l, 0., After::Nothing);
                 }
                 Kind::Tab => empty(&mut l, w, After::Tab),
-                Kind::Hyphen(f) => {
+                Kind::Hyphen(f, soft) => {
                     if k + 1 == at.len() {
                         let color = a.prop.color.unwrap_or_else(|| auto(a.prop.background.or(pr.background)));
                         l.d.cmds.push(Command::Text { x, y: base - a.rise, size: a.size, color, shape: f.clone(), rotation: 0. });
+                    }
+                    if *soft {
+                        // Two bytes of the text with no width: the cursor can stand after it.
+                        let shape = Arc::new(Shape { text: "\u{AD}".into(), faces: f.faces.clone(), glyphs: vec![], width: 0. });
+                        l.d.texts.push(PageText { x, y: 0., w: 0., h: height, size: a.size, shape, following: After::Nothing, source: a.source });
                     }
                 }
                 Kind::Anchor | Kind::LineBreak | Kind::PageBreak | Kind::ColumnBreak => empty(&mut l, 0., After::Nothing),

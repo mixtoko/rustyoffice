@@ -1,5 +1,5 @@
 //! Tools > Preferences: user name, recovery, theme, spell checker, units, the font of new
-//! documents and the locale of spreadsheets.
+//! documents, the interface language and the locale of spreadsheets.
 use super::common::{Dialog, Op};
 use super::*;
 use crate::settings;
@@ -25,6 +25,16 @@ pub(super) struct Pref {
     autocorrect: bool,
     /// `None`: what the interface language and the system give.
     regional: Option<Regional>,
+    /// `None`: the system's.
+    ui_lang: Option<crate::lang::Lang>,
+    ui_lang_before: Option<crate::lang::Lang>,
+}
+/// Text of the interface language choice: each language by its own name.
+fn ui_lang_text(l: Option<crate::lang::Lang>) -> String {
+    match l {
+        Some(l) => l.native_name().to_string(),
+        None => trf!("Del sistema: {}", crate::lang::system_default().native_name()),
+    }
 }
 /// Text of the locale choice.
 fn regional_text(r: Option<Regional>) -> String {
@@ -74,6 +84,8 @@ impl App {
             check,
             autocorrect,
             regional: crate::regional::saved(&a),
+            ui_lang: crate::lang::from_settings(&a),
+            ui_lang_before: crate::lang::from_settings(&a),
         };
         self.common.dialog = Some(Dialog::Preferences(Box::new(p)));
         self.focus = Some(FieldId::Common);
@@ -98,6 +110,11 @@ impl App {
                 .enumerate()
                 .map(|(i, r)| op(mark(r == p.regional, regional_text(r)), "", Action::Common(Op::Regional(i as u8))))
                 .collect(),
+            Op::MenuUiLang => std::iter::once(None)
+                .chain(crate::lang::Lang::ALL.map(Some))
+                .enumerate()
+                .map(|(i, l)| op(mark(l == p.ui_lang, ui_lang_text(l)), "", Action::Common(Op::UiLang(i as u8))))
+                .collect(),
             _ => return,
         };
         self.menu_pos = (c[0], c[1] + c[3] + 1.);
@@ -120,6 +137,7 @@ impl App {
             Op::Font(i) => p.font = sheet::FONTS.get(i as usize).map_or(p.font.clone(), |f| f.to_string()),
             Op::Size(i) => p.size = sheet::SIZES.get(i as usize).copied().unwrap_or(p.size),
             Op::Regional(i) => p.regional = (i as usize).checked_sub(1).and_then(|i| Regional::ALL.get(i).copied()),
+            Op::UiLang(i) => p.ui_lang = (i as usize).checked_sub(1).and_then(|i| crate::lang::Lang::ALL.get(i).copied()),
             _ => {}
         }
     }
@@ -146,6 +164,10 @@ impl App {
                 Some(r) => a.set(crate::regional::KEY, r.conventions().code),
                 None => a.remove(crate::regional::KEY),
             }
+            match p.ui_lang {
+                Some(l) => a.set(crate::lang::KEY, l.code()),
+                None => a.remove(crate::lang::KEY),
+            }
             if p.contrast {
                 a.set(super::tools::contrast::KEY, "alto");
             } else {
@@ -153,6 +175,10 @@ impl App {
             }
         });
         super::tools::contrast::set(p.contrast);
+        // The interface speaks the new language from the next frame (RUSTYOFFICE_LANG still wins).
+        if p.ui_lang != p.ui_lang_before && std::env::var_os("RUSTYOFFICE_LANG").is_none() {
+            crate::lang::set_global(p.ui_lang.unwrap_or_else(crate::lang::system_default));
+        }
         // Spreadsheets are drawn with it from the next frame; files do not change.
         let now = match p.regional {
             Some(r) => r,
@@ -203,16 +229,20 @@ impl App {
             (p.name.clone(), p.minutes, p.auto, p.theme, p.lang.clone(), p.inches, p.font.clone(), p.size, p.check, p.autocorrect, p.regional);
         let contrast = p.contrast;
         const ROW_H: f32 = 36.;
-        let (w, h) = (600., 56. + 11. * ROW_H + 66.);
+        let ui_lang = p.ui_lang;
+        // The label column fits the longest label (German ones run long).
+        let tags = ["Tu nombre", "Copia de recuperación", "Tema", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Idioma de la interfaz", "Configuración regional"];
+        let col = tags.iter().map(|s| self.width(s, SIZE, false)).fold(176f32, f32::max) + 12.;
+        let (w, h) = (412. + col, 56. + 12. * ROW_H + 66.);
         let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Preferencias", t);
-        let (xl, xc) = (x + 22., x + 210.);
+        let (xl, xc) = (x + 22., x + 22. + col);
         let row = |i: f32| y + 56. + i * ROW_H;
         let tag = |a: &mut App, o: &mut Vec<Command>, s: &str, i: f32| {
             a.label(o, s, xl, row(i) + 13., SIZE, t.text, false);
         };
         // Who you are.
         tag(self, o, "Tu nombre", 0.);
-        self.paint_common_field(o, &name, [xc, row(0.), w - 242., 26.], t);
+        self.paint_common_field(o, &name, [xc, row(0.), w - col - 54., 26.], t);
         self.label(o, "Para comentarios y control de cambios", xc, row(0.) + 38., 12., t.muted, false);
         // Recovery and autosave.
         tag(self, o, "Copia de recuperación", 1.4);
@@ -237,9 +267,12 @@ impl App {
         tag(self, o, "Letra de los nuevos", 9.);
         self.dropdown(o, &font, xc, row(9.), 190., Action::Common(Op::FontMenu), t);
         self.dropdown(o, &size_text(size), xc + 198., row(9.), 70., Action::Common(Op::MenuSize), t);
+        // Language of menus and messages.
+        tag(self, o, "Idioma de la interfaz", 10.);
+        self.dropdown(o, &ui_lang_text(ui_lang), xc, row(10.), 300., Action::Common(Op::MenuUiLang), t);
         // Numbers, dates and function names in spreadsheets.
-        tag(self, o, "Configuración regional", 10.);
-        self.dropdown(o, &regional_text(regional), xc, row(10.), 300., Action::Common(Op::MenuRegional), t);
+        tag(self, o, "Configuración regional", 11.);
+        self.dropdown(o, &regional_text(regional), xc, row(11.), 300., Action::Common(Op::MenuRegional), t);
         let yb = y + h - 46.;
         let mut bx = x + w - 20.;
         for (s, a, primary) in [("Cancelar", Op::Close, false), ("Aceptar", Op::PrefsAccept, true)] {

@@ -31,35 +31,11 @@ pub(super) const FORMATS: [(&str, &str); 10] = [
 ];
 /// Code of the quick format `i`: currency and dates as the locale writes them.
 pub(super) fn quick_format(i: usize) -> &'static str {
-    use ::ooxml::regional::Regional::*;
-    let i = i % FORMATS.len();
-    match (i, ::ooxml::regional::current().regional) {
-        (3, EnUs) => "\"$\"#,##0.00",
-        (3, EnGb) => "\"£\"#,##0.00",
-        (4, EnUs) => "_(\"$\"* #,##0.00_);_(\"$\"* \\(#,##0.00\\);_(\"$\"* \"-\"??_);_(@_)",
-        (4, EnGb) => "_-\"£\"* #,##0.00_-;\\-\"£\"* #,##0.00_-;_-\"£\"* \"-\"??_-;_-@_-",
-        (6, EnUs) => "m/d/yyyy",
-        (7, EnUs) => "mmmm d, yyyy",
-        (7, EnGb) => "d mmmm yyyy",
-        _ => FORMATS[i].1,
-    }
+    super::locale_ui::quick_format(i)
 }
 /// Its name in the menu, with a sample drawn in the locale (the Spanish one is the table's).
 pub(super) fn format_label(i: usize) -> String {
-    let i = i % FORMATS.len();
-    if !::ooxml::regional::current().english {
-        return FORMATS[i].0.to_string();
-    }
-    let name = if i == 3 { "Moneda" } else { FORMATS[i].0.split("  ").next().unwrap_or("") };
-    let sample = match i {
-        1..=4 => 1234.5,
-        5 => 0.125,
-        6 | 7 => 46373.,
-        8 => 14.5 / 24.,
-        _ => return crate::lang::tr(name).to_string(),
-    };
-    let m = ::ooxml::format::format_value(sample, quick_format(i), false).text;
-    format!("{}  {}", crate::lang::tr(name), m.trim())
+    super::locale_ui::format_label(i)
 }
 
 impl App {
@@ -419,11 +395,17 @@ impl App {
     // ---------- Commands ----------
 
     pub(super) fn copy_sheet(&mut self, cut: bool) -> Option<WindowCommand> {
+        if let Some(r) = self.copy_sheet_object(cut) {
+            return r;
+        }
         let (sheet, r, _) = self.active()?;
         let v = self.sheet_view()?;
-        let s = v.copy();
+        // Text now; the HTML table when another program asks for it.
+        let t = ::spreadsheet::clip_table::Table::copy(&v.workbook, &*v.sheet()?, r);
+        let s = t.tsv();
         let c = Editor::copy(&v.workbook, sheet, r, s.clone(), cut);
         self.internal = Some((self.tabs[self.current].id, c, sheet));
+        self.offer(super::clip_io::Cells(t));
         self.mark();
         // An empty cell can be copied too, to paste its format.
         Some(WindowCommand::Copy(if s.is_empty() { " ".into() } else { s }))

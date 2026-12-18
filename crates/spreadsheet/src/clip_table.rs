@@ -1,0 +1,926 @@
+//! Cells on the clipboard for other programs: a copied range as tab-separated text and as an HTML
+//! table (values, numbers that LibreOffice, Excel and Google Sheets read back exactly, bold,
+//! italic, colours, alignment, merged cells and column widths), and HTML tables from spreadsheets
+//! and web pages turned into cells. The HTML is untrusted data: size, cell and span limits.
+use crate::edit::{Content, Editor, R, MAX_CELLS};
+use crate::eval::Value;
+use crate::styles::HAlign;
+use crate::stylize::Restyle;
+use crate::{Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
+use std::collections::HashMap;
+
+/// How a cell looks, as far as other programs understand it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Look {
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: bool,
+    pub strike: bool,
+    pub color: Option<u32>,
+    pub fill: Option<u32>,
+    pub align: Option<HAlign>,
+    pub font: Option<String>,
+    pub size: Option<f32>,
+}
+impl Look {
+    fn css(&self) -> String {
+        let mut s = String::new();
+        if let Some(f) = &self.font {
+            s += &format!("font-family:'{}';", escape(&f.replace(['\'', ';', '"'], "")));
+        }
+        if let Some(z) = self.size {
+            s += &format!("font-size:{}pt;", (z * 10.).round() / 10.);
+        }
+        if self.bold {
+            s += "font-weight:bold;";
+        }
+        if self.italic {
+            s += "font-style:italic;";
+        }
+        match (self.underline, self.strike) {
+            (true, true) => s += "text-decoration:underline line-through;",
+            (true, false) => s += "text-decoration:underline;",
+            (false, true) => s += "text-decoration:line-through;",
+            _ => {}
+        }
+        if let Some(c) = self.color {
+            s += &format!("color:#{:06X};", c & 0xFFFFFF);
+        }
+        if let Some(c) = self.fill {
+            s += &format!("background:#{:06X};", c & 0xFFFFFF);
+        }
+        if let Some(a) = self.align {
+            s += match a {
+                HAlign::Left => "text-align:left;",
+                HAlign::Center | HAlign::CenterContinuous => "text-align:center;",
+                HAlign::Right => "text-align:right;",
+                HAlign::Justify => "text-align:justify;",
+                _ => "",
+            };
+        }
+        s
+    }
+    /// Changes that make a cell look like this; the font and size are left to the sheet.
+    fn restyles(&self) -> Vec<Restyle> {
+        let mut v = vec![];
+        if self.bold {
+            v.push(Restyle::Bold(true));
+        }
+        if self.italic {
+            v.push(Restyle::Italic(true));
+        }
+        if self.underline {
+            v.push(Restyle::Underline(true));
+        }
+        if self.strike {
+            v.push(Restyle::Strike(true));
+        }
+        if let Some(c) = self.color.filter(|c| *c != 0) {
+            v.push(Restyle::Color(Some(c)));
+        }
+        if let Some(c) = self.fill.filter(|c| *c != 0xFFFFFF) {
+            v.push(Restyle::Fill(Some(c)));
+        }
+        if let Some(a) = self.align.filter(|a| *a != HAlign::General) {
+            v.push(Restyle::HAlign(a));
+        }
+        v
+    }
+}
+
+/// A copied cell.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CopiedCell {
+    pub col: u32,
+    pub text: String,
+    pub number: Option<f64>,
+    /// Index into `Table::looks`.
+    pub look: u16,
+    /// Rows and columns it covers when it starts a merge.
+    pub span: Option<(u32, u32)>,
+}
+
+/// A copied range: made once on copying, it gives the text right away and the HTML only when
+/// another program asks for it (on the clipboard's thread).
+#[derive(Clone, Debug, Default)]
+pub struct Table {
+    /// Rows, each with its cells left to right; columns are relative to the range.
+    pub rows: Vec<Vec<CopiedCell>>,
+    pub cols: u32,
+    pub looks: Vec<Look>,
+    /// Width of each column in pixels.
+    pub widths: Vec<f32>,
+    /// One cell (or one merge): its text goes without quotes or a line end.
+    pub single: bool,
+}
+
+const MAX_TEXT: usize = 64 << 20;
+
+impl Table {
+    /// What is shown in range `r` of sheet `h`, as `copy` puts it on the clipboard.
+    pub fn copy(l: &Workbook, h: &Sheet, r: Range) -> Table {
+        let mut t = Table::default();
+        let mut ids: HashMap<(u16, Option<u32>, bool), u16> = HashMap::new();
+        let mut look_of = |style: u16, color: Option<u32>, number: bool, t: &mut Table| -> u16 {
+            *ids.entry((style, color, number)).or_insert_with(|| {
+                let e = l.styles.style(style);
+                let f = l.styles.font(e);
+                let base = crate::styles::Font::default();
+                t.looks.push(Look {
+                    bold: f.bold,
+                    italic: f.italic,
+                    underline: f.underline,
+                    strike: f.strike,
+                    color: color.or(f.color).filter(|c| *c & 0xFFFFFF != 0),
+                    fill: e.fill,
+                    align: match e.h {
+                        HAlign::General if number => Some(HAlign::Right),
+                        HAlign::General | HAlign::Fill => None,
+                        a => Some(a),
+                    },
+                    font: (f.name != base.name && !f.name.is_empty()).then(|| f.name.clone()),
+                    size: (f.size != base.size && f.size > 0.).then_some(f.size),
+                });
+                (t.looks.len() - 1) as u16
+            })
+        };
+        let single = r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(r.f0, r.c0) == Some(r);
+        if single {
+            t.single = true;
+            t.cols = 1;
+            let mut row = vec![];
+            if let Some(x) = h.cell(r.f0, r.c0) {
+                let s = l.text(h, x);
+                let look = look_of(x.style, s.formatted.color, s.number.is_some(), &mut t);
+                row.push(CopiedCell { col: 0, text: s.formatted.text.replace('\u{2007}', " "), number: s.number, look, span: None });
+            }
+            t.rows.push(row);
+            t.widths.push(h.width.size(r.c0) as f32);
+            return t;
+        }
+        let (f1, c1) = (r.f1.min(h.used.0.saturating_sub(1)), r.c1.min(h.used.1.saturating_sub(1)));
+        t.cols = c1.max(r.c0) - r.c0 + 1;
+        t.widths = (r.c0..=c1.max(r.c0)).map(|c| h.width.size(c) as f32).collect();
+        let merges: Vec<Range> = h.merged.iter().filter(|m| m.f0 >= r.f0 && m.c0 >= r.c0 && m.f0 <= f1 && m.c0 <= c1).copied().collect();
+        let mut size = 0;
+        for f in r.f0..=f1.max(r.f0) {
+            if f > f1 || size > MAX_TEXT {
+                break;
+            }
+            // Rows hidden by a filter are not copied.
+            if h.filter.is_some() && h.height.size(f) == 0. {
+                continue;
+            }
+            let mut row = vec![];
+            for x in h.row(f).iter().filter(|x| x.col as u32 >= r.c0 && x.col as u32 <= c1) {
+                let s = l.text(h, x);
+                let text = s.formatted.text.replace('\u{2007}', " ");
+                size += text.len() + 1;
+                let look = look_of(x.style, s.formatted.color, s.number.is_some(), &mut t);
+                let c = x.col as u32;
+                let span = merges.iter().find(|m| m.f0 == f && m.c0 == c).map(|m| (m.f1.min(f1) - m.f0 + 1, m.c1.min(c1) - m.c0 + 1));
+                row.push(CopiedCell { col: c - r.c0, text, number: s.number, look, span });
+            }
+            // Merges whose first cell is empty still cover their area.
+            let empty: Vec<Range> = merges.iter().filter(|m| m.f0 == f && !row.iter().any(|x: &CopiedCell| x.col == m.c0 - r.c0)).copied().collect();
+            for m in empty {
+                let k = row.partition_point(|x| x.col < m.c0 - r.c0);
+                row.insert(k, CopiedCell { col: m.c0 - r.c0, span: Some((m.f1.min(f1) - m.f0 + 1, m.c1.min(c1) - m.c0 + 1)), ..Default::default() });
+            }
+            t.rows.push(row);
+        }
+        t
+    }
+
+    /// Tab-separated text, as Excel copies it: a field with a tab, a line end or quotes goes
+    /// between quotes.
+    pub fn tsv(&self) -> String {
+        if self.single {
+            return self.rows.first().and_then(|r| r.first()).map(|c| c.text.clone()).unwrap_or_default();
+        }
+        let mut s = String::new();
+        for row in &self.rows {
+            let mut c = 0;
+            for x in row.iter().filter(|x| !x.text.is_empty() || x.span.is_none()) {
+                while c < x.col {
+                    s.push('\t');
+                    c += 1;
+                }
+                if x.text.contains(['\t', '\n', '"']) {
+                    s.push('"');
+                    s += &x.text.replace('"', "\"\"");
+                    s.push('"');
+                } else {
+                    s += &x.text;
+                }
+            }
+            while c + 1 < self.cols {
+                s.push('\t');
+                c += 1;
+            }
+            s.push('\n');
+        }
+        s
+    }
+
+    /// An HTML table other spreadsheets, word processors, mail programs and web editors paste
+    /// as a table.
+    pub fn html(&self) -> String {
+        let mut o = String::with_capacity(256 + self.rows.iter().map(|r| r.len() * 48).sum::<usize>());
+        o += "<html><head><meta charset=\"utf-8\"><meta name=\"generator\" content=\"RustyOffice\"></head><body><!--StartFragment-->";
+        o += "<table cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse\"><colgroup>";
+        for w in &self.widths {
+            o += &format!("<col width=\"{}\">", w.round().max(1.));
+        }
+        o += "</colgroup>\n";
+        // Cells a merge covers above, per column: until which row.
+        let mut covered: HashMap<u32, (usize, u32)> = HashMap::new();
+        for (fi, row) in self.rows.iter().enumerate() {
+            o += "<tr>";
+            let mut c = 0;
+            let mut cells = row.iter().peekable();
+            while c < self.cols {
+                if let Some((_, w)) = covered.get(&c).copied().filter(|(u, _)| fi < *u) {
+                    c += w;
+                    continue;
+                }
+                match cells.peek() {
+                    Some(x) if x.col == c => {
+                        let x = cells.next().unwrap_or_else(|| unreachable!());
+                        o += "<td";
+                        if let Some((rs, cs)) = x.span {
+                            if rs > 1 {
+                                o += &format!(" rowspan=\"{rs}\"");
+                            }
+                            if cs > 1 {
+                                o += &format!(" colspan=\"{cs}\"");
+                            }
+                            if rs > 1 || cs > 1 {
+                                covered.insert(c, (fi + rs as usize, cs));
+                            }
+                        }
+                        if let Some(v) = x.number.filter(|v| v.is_finite()) {
+                            // LibreOffice and Excel read the exact value back from these.
+                            o += &format!(" sdval=\"{v}\" x:num=\"{v}\"");
+                        }
+                        let css = self.looks.get(x.look as usize).map(Look::css).unwrap_or_default();
+                        if !css.is_empty() {
+                            o += &format!(" style=\"{css}\"");
+                        }
+                        o += ">";
+                        o += &escape(&x.text).replace('\n', "<br>");
+                        o += "</td>";
+                        c += x.span.map_or(1, |s| s.1.max(1));
+                    }
+                    _ => {
+                        o += "<td></td>";
+                        c += 1;
+                    }
+                }
+                // Cells a merge on this row covers to its right.
+                while cells.peek().is_some_and(|x| x.col < c) {
+                    cells.next();
+                }
+            }
+            o += "</tr>\n";
+        }
+        o += "</table><!--EndFragment--></body></html>";
+        o
+    }
+}
+
+fn escape(s: &str) -> String {
+    let mut o = String::with_capacity(s.len());
+    for c in s.chars() {
+        match c {
+            '<' => o += "&lt;",
+            '>' => o += "&gt;",
+            '&' => o += "&amp;",
+            '"' => o += "&quot;",
+            // Spaces collapse in HTML: a tab written as a reference survives a round trip.
+            '\t' => o += "&#9;",
+            c if c.is_control() && c != '\n' => {}
+            c => o.push(c),
+        }
+    }
+    o
+}
+
+// ---------- HTML tables from other programs ----------
+
+/// A cell read from another program's HTML table.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PastedCell {
+    pub text: String,
+    /// The exact value, when the program wrote it apart from the text shown.
+    pub number: Option<f64>,
+    pub look: Look,
+}
+/// Cells by row and column, after spreading the merged ones.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Pasted {
+    pub rows: Vec<Vec<Option<PastedCell>>>,
+}
+
+const MAX_HTML: usize = 16 << 20;
+const MAX_SPAN: u32 = 1000;
+
+fn entity(s: &str) -> Option<char> {
+    Some(match s {
+        "amp" => '&',
+        "lt" => '<',
+        "gt" => '>',
+        "quot" => '"',
+        "apos" => '\'',
+        "nbsp" => ' ',
+        "euro" => '€',
+        "ndash" => '–',
+        "mdash" => '—',
+        "hellip" => '…',
+        "laquo" => '«',
+        "raquo" => '»',
+        "deg" => '°',
+        "copy" => '©',
+        "reg" => '®',
+        "middot" => '·',
+        _ => {
+            let n = s.strip_prefix('#')?;
+            let v = match n.strip_prefix(['x', 'X']) {
+                Some(h) => u32::from_str_radix(h, 16).ok()?,
+                None => n.parse().ok()?,
+            };
+            match char::from_u32(v)? {
+                '\u{a0}' => ' ',
+                c if c.is_control() && c != '\t' && c != '\n' => return None,
+                c => c,
+            }
+        }
+    })
+}
+fn unescape(s: &str) -> String {
+    let mut o = String::with_capacity(s.len());
+    let mut r = s;
+    while let Some(i) = r.find('&') {
+        o += &r[..i];
+        r = &r[i..];
+        match r[1..].find(';').filter(|f| *f <= 10).and_then(|f| entity(&r[1..1 + f]).map(|c| (c, f))) {
+            Some((c, f)) => {
+                o.push(c);
+                r = &r[f + 2..];
+            }
+            None => {
+                o.push('&');
+                r = &r[1..];
+            }
+        }
+    }
+    o += r;
+    o.replace('\u{a0}', " ")
+}
+/// Attributes of a tag, names in lower case.
+fn attributes(tag: &str) -> Vec<(String, String)> {
+    let mut v = vec![];
+    let b = tag.as_bytes();
+    let mut i = tag.find(|c: char| c.is_whitespace() || c == '/').unwrap_or(tag.len());
+    while i < b.len() && v.len() < 64 {
+        while i < b.len() && (b[i].is_ascii_whitespace() || b[i] == b'/') {
+            i += 1;
+        }
+        let a = i;
+        while i < b.len() && !b[i].is_ascii_whitespace() && b[i] != b'=' && b[i] != b'/' {
+            i += 1;
+        }
+        if a == i {
+            break;
+        }
+        let name = tag[a..i].to_ascii_lowercase();
+        while i < b.len() && b[i].is_ascii_whitespace() {
+            i += 1;
+        }
+        let mut value = String::new();
+        if i < b.len() && b[i] == b'=' {
+            i += 1;
+            while i < b.len() && b[i].is_ascii_whitespace() {
+                i += 1;
+            }
+            if i < b.len() && (b[i] == b'"' || b[i] == b'\'') {
+                let q = b[i];
+                let s = i + 1;
+                i = s + b[s..].iter().position(|x| *x == q).unwrap_or(b.len() - s);
+                value = unescape(&tag[s..i]);
+                i += 1;
+            } else {
+                let s = i;
+                while i < b.len() && !b[i].is_ascii_whitespace() {
+                    i += 1;
+                }
+                value = unescape(&tag[s..i]);
+            }
+        }
+        v.push((name, value));
+    }
+    v
+}
+fn attr<'a>(v: &'a [(String, String)], k: &str) -> Option<&'a str> {
+    v.iter().find(|x| x.0 == k).map(|x| x.1.as_str())
+}
+
+const NAMED: [(&str, u32); 20] = [
+    ("black", 0x000000), ("white", 0xFFFFFF), ("red", 0xFF0000), ("green", 0x008000), ("blue", 0x0000FF), ("yellow", 0xFFFF00), ("gray", 0x808080),
+    ("grey", 0x808080), ("silver", 0xC0C0C0), ("maroon", 0x800000), ("navy", 0x000080), ("purple", 0x800080), ("teal", 0x008080), ("olive", 0x808000),
+    ("lime", 0x00FF00), ("aqua", 0x00FFFF), ("cyan", 0x00FFFF), ("fuchsia", 0xFF00FF), ("magenta", 0xFF00FF), ("orange", 0xFFA500),
+];
+/// A CSS or HTML colour: `#rgb`, `#rrggbb`, `rgb(…)`, `rgba(…)` not transparent, or a basic name.
+fn color(s: &str) -> Option<u32> {
+    let s = s.trim().trim_end_matches("!important").trim().to_ascii_lowercase();
+    if let Some(h) = s.strip_prefix('#') {
+        let h: String = h.chars().take_while(char::is_ascii_hexdigit).collect();
+        return match h.len() {
+            3 => u32::from_str_radix(&h.chars().flat_map(|c| [c, c]).collect::<String>(), 16).ok(),
+            6 | 8 => u32::from_str_radix(&h[..6], 16).ok(),
+            _ => None,
+        };
+    }
+    if let Some(r) = s.strip_prefix("rgba(").or_else(|| s.strip_prefix("rgb(")) {
+        let v: Vec<f32> = r.trim_end_matches(')').split([',', ' ', '/']).filter(|x| !x.is_empty()).filter_map(|x| x.trim_end_matches('%').parse().ok()).collect();
+        if v.len() < 3 || v.get(3).is_some_and(|a| *a == 0.) {
+            return None;
+        }
+        let c = |x: f32| x.clamp(0., 255.) as u32;
+        return Some(c(v[0]) << 16 | c(v[1]) << 8 | c(v[2]));
+    }
+    NAMED.iter().find(|n| n.0 == s).map(|n| n.1)
+}
+/// Applies CSS declarations (`a:b;c:d`) to a look.
+fn apply_css(l: &mut Look, css: &str) {
+    for d in css.split(';') {
+        let Some((k, v)) = d.split_once(':') else { continue };
+        let (k, v) = (k.trim().to_ascii_lowercase(), v.trim().to_ascii_lowercase());
+        match k.as_str() {
+            "font-weight" => l.bold = v.starts_with("bold") || v.parse::<u32>().is_ok_and(|n| n >= 600),
+            "font-style" => l.italic = v.starts_with("italic") || v.starts_with("oblique"),
+            "text-decoration" | "text-decoration-line" => {
+                l.underline |= v.contains("underline");
+                l.strike |= v.contains("line-through");
+            }
+            "color" => l.color = color(&v).or(l.color),
+            "background" | "background-color" => {
+                // The first colour in the shorthand (Excel adds `mso-pattern` and the like).
+                if let Some(c) = v.split_whitespace().find_map(color).or_else(|| color(&v)) {
+                    l.fill = Some(c);
+                } else if v.contains("transparent") || v == "none" {
+                    l.fill = None;
+                }
+            }
+            "text-align" => {
+                l.align = match v.as_str() {
+                    "left" | "start" => Some(HAlign::Left),
+                    "center" => Some(HAlign::Center),
+                    "right" | "end" => Some(HAlign::Right),
+                    "justify" => Some(HAlign::Justify),
+                    _ => l.align,
+                }
+            }
+            _ => {}
+        }
+    }
+}
+/// Most CSS kept for one class, and for all of them: Excel's rules are a few hundred bytes.
+const MAX_CLASS_CSS: usize = 4 << 10;
+const MAX_RULES_CSS: usize = 1 << 20;
+/// Classes of one element that are looked at.
+const MAX_CLASSES: usize = 8;
+/// Simple class rules of a `<style>` block (`.xl65 {…}`, `td.x {…}`), as Excel writes them.
+fn class_rules(css: &str, rules: &mut HashMap<String, String>, total: &mut usize) {
+    let mut r = css;
+    while let Some(a) = r.find('{') {
+        let Some(b) = r[a..].find('}').map(|b| a + b) else { break };
+        let decls = &r[a + 1..b];
+        let mut seen: Vec<&str> = vec![];
+        for sel in r[..a].split(',') {
+            let sel = sel.trim();
+            let Some((_, class)) = sel.rsplit_once('.') else { continue };
+            // `.a,.a,.a` is one rule, not three copies of it.
+            if class.is_empty() || !class.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') || seen.contains(&class) || seen.len() >= 64 {
+                continue;
+            }
+            seen.push(class);
+            if rules.len() >= 10_000 && !rules.contains_key(class) {
+                continue;
+            }
+            let e = rules.entry(class.to_string()).or_default();
+            if e.len() + decls.len() < MAX_CLASS_CSS && *total + decls.len() < MAX_RULES_CSS {
+                e.push(';');
+                e.push_str(decls);
+                *total += decls.len() + 1;
+            }
+        }
+        r = &r[b + 1..];
+    }
+}
+/// Where the first table starts, past comments, scripts and style blocks (whose rules are
+/// collected): a `<table` inside them is not one.
+fn first_table(html: &str, lower: &str, rules: &mut HashMap<String, String>) -> Option<usize> {
+    let mut total = 0;
+    let mut p = 0;
+    while let Some(k) = lower[p..].find('<').map(|k| p + k) {
+        let r = &lower[k..];
+        if r.starts_with("<table") {
+            return Some(k);
+        }
+        p = if r.starts_with("<!--") {
+            k + r.find("-->")? + 3
+        } else if r.starts_with("<style") || r.starts_with("<script") {
+            let close = if r.starts_with("<style") { "</style" } else { "</script" };
+            let end = k + r.find(close)?;
+            if r.starts_with("<style") {
+                if let Some(g) = lower[k..end].find('>') {
+                    class_rules(&html[k + g + 1..end], rules, &mut total);
+                }
+            }
+            end + close.len()
+        } else {
+            k + 1
+        };
+    }
+    None
+}
+/// What the classes of an element give, worked out once per `class` value.
+fn classes_look(cache: &mut HashMap<(String, bool), Look>, rules: &HashMap<String, String>, classes: &str, th: bool) -> Look {
+    let key = (classes.chars().take(512).collect::<String>(), th);
+    if let Some(l) = cache.get(&key) {
+        return l.clone();
+    }
+    let mut l = Look { bold: th, ..Default::default() };
+    for class in key.0.split_whitespace().take(MAX_CLASSES) {
+        if let Some(r) = rules.get(class) {
+            apply_css(&mut l, r);
+        }
+    }
+    if cache.len() < 10_000 {
+        cache.insert(key, l.clone());
+    }
+    l
+}
+/// Ends the cell's line (`<br>`, a block), within the length a cell holds.
+fn new_line(t: &mut String) {
+    while t.ends_with(' ') {
+        t.pop();
+    }
+    if t.len() < MAX_CELL_TEXT {
+        t.push('\n');
+    }
+}
+/// The most text a cell holds.
+const MAX_CELL_TEXT: usize = 32_767;
+
+/// Numbers written next to the text: `sdval` (LibreOffice), `x:num` (Excel) and
+/// `data-sheets-value` (Google Sheets).
+fn exact_number(a: &[(String, String)], text: &str) -> Option<f64> {
+    if let Some(v) = attr(a, "sdval").and_then(|v| v.trim().parse::<f64>().ok()) {
+        return Some(v).filter(|v| v.is_finite());
+    }
+    if let Some(v) = attr(a, "x:num").and_then(|v| v.trim().parse::<f64>().ok()) {
+        return Some(v).filter(|v| v.is_finite());
+    }
+    // {"1":3,"3":1234.5}: type 3 is a number, under key "3".
+    if let Some(j) = attr(a, "data-sheets-value") {
+        let k = j.find("\"3\":")? + 4;
+        let n: String = j[k..].trim_start().chars().take_while(|c| c.is_ascii_digit() || matches!(c, '-' | '+' | '.' | 'e' | 'E')).collect();
+        return n.parse::<f64>().ok().filter(|v| v.is_finite());
+    }
+    let _ = text;
+    None
+}
+
+struct Building {
+    text: String,
+    look: Look,
+    number: Option<f64>,
+    span: (u32, u32),
+    /// Characters shown, and how many with each inline format.
+    shown: usize,
+    marks: [usize; 4],
+    colors: HashMap<u32, usize>,
+}
+
+/// Reads the first table of some HTML; `None` if it has none (then it is pasted as text).
+pub fn read_html(html: &str) -> Option<Pasted> {
+    let html = &html[..html.len().min(MAX_HTML)];
+    let html = &html[..(0..=html.len()).rev().find(|i| html.is_char_boundary(*i)).unwrap_or(0)];
+    let lower = html.to_ascii_lowercase();
+    // Styles before the table (Excel puts its classes in the head).
+    let mut rules = HashMap::new();
+    let start = first_table(html, &lower, &mut rules)?;
+    let mut looks_of_classes = HashMap::new();
+    let mut grid: Vec<Vec<Option<PastedCell>>> = vec![];
+    // For each column, the first row not covered by a span from above.
+    let mut busy: Vec<usize> = vec![];
+    // Places in the grid so far, spans included: a few bytes of HTML must not become a huge grid.
+    let mut area = 0u64;
+    let mut cells = 0u64;
+    let mut depth = 0usize;
+    let mut row: Option<usize> = None;
+    let mut cell: Option<Building> = None;
+    // Inline formatting open inside the cell: (tag, bold, italic, underline, strike, colour).
+    let mut inline: Vec<(String, [bool; 4], Option<u32>)> = vec![];
+    let mut skip = 0usize;
+    let mut i = start;
+    let b = html.as_bytes();
+    let finish = |c: Building, grid: &mut Vec<Vec<Option<PastedCell>>>, busy: &mut Vec<usize>, area: &mut u64, f: usize| -> bool {
+        let mut look = c.look;
+        let n = c.shown.max(1);
+        // Inline formatting counts when it covers the whole text.
+        look.bold |= c.marks[0] >= n;
+        look.italic |= c.marks[1] >= n;
+        look.underline |= c.marks[2] >= n;
+        look.strike |= c.marks[3] >= n;
+        if let Some((k, _)) = c.colors.iter().find(|x| *x.1 >= n) {
+            look.color = Some(*k);
+        }
+        let text = c.text.trim_matches(|c: char| c == ' ' || c == '\n' || c == '\r' || c == '\t').to_string();
+        let row = &mut grid[f];
+        let mut col = row.len();
+        while busy.get(col).is_some_and(|b| *b > f) {
+            col += 1;
+        }
+        if col >= MAX_COLS as usize {
+            return true;
+        }
+        let (rs, cs) = (c.span.0.clamp(1, MAX_SPAN) as usize, (c.span.1.clamp(1, MAX_SPAN) as usize).min(MAX_COLS as usize - col));
+        // What the cell covers, and the empty places its row gets before it.
+        *area += (rs * cs + (col - row.len())) as u64;
+        if *area > MAX_CELLS {
+            return false;
+        }
+        if row.len() < col + cs {
+            row.resize(col + cs, None);
+        }
+        row[col] = Some(PastedCell { text, number: c.number, look });
+        if rs > 1 {
+            if busy.len() < col + cs {
+                busy.resize(col + cs, 0);
+            }
+            for b in &mut busy[col..col + cs] {
+                *b = (*b).max(f + rs);
+            }
+        }
+        true
+    };
+    while i < b.len() {
+        if b[i] != b'<' {
+            let e = html[i..].find('<').map_or(b.len(), |k| i + k);
+            if let (Some(c), 0) = (cell.as_mut(), skip) {
+                let raw = &html[i..e];
+                // Spaces and line ends of the source are only spaces.
+                let t = unescape(&raw.split_whitespace().collect::<Vec<_>>().join(" "));
+                let t = if raw.starts_with(char::is_whitespace) && !c.text.is_empty() && !c.text.ends_with([' ', '\n']) { format!(" {t}") } else { t };
+                let t = if raw.ends_with(char::is_whitespace) && !t.is_empty() { format!("{t} ") } else { t };
+                let n = t.chars().filter(|c| !c.is_whitespace()).count();
+                c.shown += n;
+                let (mut m, mut col) = ([false; 4], None);
+                for x in &inline {
+                    for k in 0..4 {
+                        m[k] |= x.1[k];
+                    }
+                    col = x.2.or(col);
+                }
+                for k in 0..4 {
+                    if m[k] {
+                        c.marks[k] += n;
+                    }
+                }
+                if let Some(k) = col {
+                    *c.colors.entry(k).or_default() += n;
+                }
+                if c.text.len() < MAX_CELL_TEXT {
+                    let room = MAX_CELL_TEXT - c.text.len();
+                    let k = (0..=t.len().min(room)).rev().find(|k| t.is_char_boundary(*k)).unwrap_or(0);
+                    c.text += &t[..k];
+                }
+            }
+            i = e;
+            continue;
+        }
+        if html[i..].starts_with("<!--") {
+            i = html[i..].find("-->").map_or(b.len(), |k| i + k + 3);
+            continue;
+        }
+        let e = html[i..].find('>').map_or(b.len(), |k| i + k);
+        let tag = &html[i + 1..e.max(i + 1)];
+        i = e + 1;
+        let closing = tag.starts_with('/');
+        let name: String = tag.trim_start_matches('/').chars().take_while(|c| c.is_ascii_alphanumeric() || *c == ':').collect::<String>().to_ascii_lowercase();
+        if matches!(name.as_str(), "script" | "style" | "head" | "title") {
+            if closing {
+                skip = skip.saturating_sub(1);
+            } else if !tag.ends_with('/') {
+                skip += 1;
+            }
+            continue;
+        }
+        if skip > 0 {
+            continue;
+        }
+        match (name.as_str(), closing) {
+            ("table", false) => {
+                depth += 1;
+                if depth > 64 {
+                    return None;
+                }
+            }
+            ("table", true) => {
+                depth = depth.saturating_sub(1);
+                if depth == 0 {
+                    if let (Some(c), Some(f)) = (cell.take(), row) {
+                        if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                        return None;
+                    }
+                    }
+                    break;
+                }
+            }
+            ("tr", false) if depth == 1 => {
+                if let (Some(c), Some(f)) = (cell.take(), row) {
+                    if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                        return None;
+                    }
+                }
+                if grid.len() as u32 >= MAX_ROWS {
+                    break;
+                }
+                grid.push(vec![]);
+                row = Some(grid.len() - 1);
+                inline.clear();
+            }
+            ("td" | "th", false) if depth == 1 => {
+                if row.is_none() {
+                    grid.push(vec![]);
+                    row = Some(grid.len() - 1);
+                }
+                if let (Some(c), Some(f)) = (cell.take(), row) {
+                    if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                        return None;
+                    }
+                }
+                cells += 1;
+                if cells > MAX_CELLS {
+                    return None;
+                }
+                inline.clear();
+                let a = attributes(tag);
+                let mut look = classes_look(&mut looks_of_classes, &rules, attr(&a, "class").unwrap_or(""), name == "th");
+                if let Some(c) = attr(&a, "bgcolor").and_then(color) {
+                    look.fill = Some(c);
+                }
+                if let Some(al) = attr(&a, "align") {
+                    apply_css(&mut look, &format!("text-align:{al}"));
+                }
+                if let Some(s) = attr(&a, "style") {
+                    apply_css(&mut look, s);
+                }
+                let span = |k: &str| attr(&a, k).and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(1);
+                let number = exact_number(&a, "");
+                // Right is where numbers go anyway: not kept as a choice of the cell.
+                if number.is_some() && look.align == Some(HAlign::Right) {
+                    look.align = None;
+                }
+                cell = Some(Building { text: String::new(), look, number, span: (span("rowspan"), span("colspan")), shown: 0, marks: [0; 4], colors: HashMap::new() });
+            }
+            ("td" | "th", true) if depth == 1 => {
+                if let (Some(c), Some(f)) = (cell.take(), row) {
+                    if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                        return None;
+                    }
+                }
+            }
+            ("br", _) => {
+                if let Some(c) = cell.as_mut() {
+                    new_line(&mut c.text);
+                }
+            }
+            ("p" | "div" | "li" | "tr", false) => {
+                // A block inside a cell (or a nested table's row) starts a new line.
+                if let Some(c) = cell.as_mut().filter(|c| !c.text.trim().is_empty() && !c.text.ends_with('\n')) {
+                    new_line(&mut c.text);
+                }
+            }
+            ("td" | "th", false) => {
+                if let Some(c) = cell.as_mut().filter(|c| !c.text.is_empty() && !c.text.ends_with([' ', '\n', '\t'])) {
+                    c.text.push(' ');
+                }
+            }
+            (n, false) if cell.is_some() && !tag.ends_with('/') && inline.len() < 256 => {
+                let a = attributes(tag);
+                // Classes first: the element's own style wins over them, as in CSS.
+                let mut l = classes_look(&mut looks_of_classes, &rules, attr(&a, "class").unwrap_or(""), false);
+                match n {
+                    "b" | "strong" => l.bold = true,
+                    "i" | "em" => l.italic = true,
+                    "u" | "ins" => l.underline = true,
+                    "s" | "strike" | "del" => l.strike = true,
+                    _ => {}
+                }
+                if let Some(c) = attr(&a, "color").and_then(color) {
+                    l.color = Some(c);
+                }
+                if let Some(s) = attr(&a, "style") {
+                    apply_css(&mut l, s);
+                }
+                inline.push((n.to_string(), [l.bold, l.italic, l.underline, l.strike], l.color));
+            }
+            (n, true) if cell.is_some() => {
+                if let Some(k) = inline.iter().rposition(|x| x.0 == n) {
+                    inline.truncate(k);
+                }
+            }
+            _ => {}
+        }
+    }
+    if let (Some(c), Some(f)) = (cell.take(), row) {
+        if !finish(c, &mut grid, &mut busy, &mut area, f) {
+                        return None;
+                    }
+    }
+    // Rows a span reaches below the last one written are not needed.
+    while grid.last().is_some_and(|r| r.iter().all(Option::is_none)) {
+        grid.pop();
+    }
+    (!grid.is_empty()).then_some(Pasted { rows: grid })
+}
+
+impl Editor {
+    /// Pastes a table from another program at `at`: values as if typed (numbers, dates and
+    /// percentages in the language set), the exact number where the program wrote one, and bold,
+    /// italic, underline, colours and alignment. One step to undo. Returns the cells written.
+    pub fn paste_table(&mut self, l: &mut Workbook, i: usize, at: (u32, u32), t: &Pasted, formats: bool) -> R<Range> {
+        let rows = t.rows.len() as u64;
+        let cols = t.rows.iter().map(|r| r.len()).max().unwrap_or(0) as u64;
+        if rows * cols.max(1) > MAX_CELLS {
+            return Err("Son demasiadas celdas de una vez".into());
+        }
+        if at.0 as u64 + rows > MAX_ROWS as u64 || at.1 as u64 + cols > MAX_COLS as u64 {
+            return Err("No cabe en la hoja".into());
+        }
+        if formats {
+            self.table_styles()?;
+        }
+        let csv = self.csv.is_some();
+        let mut memo: HashMap<(u16, usize, Option<&'static str>), u16> = HashMap::new();
+        // Formats told apart by what they are: thousands of cells may share a handful.
+        let mut looks: HashMap<String, usize> = HashMap::new();
+        let mut v = Vec::with_capacity((rows * cols) as usize);
+        for (df, row) in t.rows.iter().enumerate() {
+            for (dc, x) in row.iter().enumerate() {
+                let (f, c) = (at.0 + df as u32, at.1 + dc as u32);
+                let Some(x) = x else {
+                    v.push((f, c, Some(Content::empty()), None));
+                    continue;
+                };
+                // Another program's `=…` is text: a web page must not write formulas here.
+                let (mut content, mut fmt) = if x.text.starts_with('=') { (Content::from_value(Value::Txt(x.text.clone())), None) } else { self.read(l, i, f, c, &x.text)? };
+                // Where the text read means something else than the value the program wrote
+                // (another language, fewer decimals shown), the value wins.
+                if let Some(n) = x.number {
+                    let same = matches!(content.value, Value::Num(m) if (m - n).abs() <= 1e-9 * n.abs().max(1.)) && content.formula.is_none();
+                    if !same && !csv {
+                        (content, fmt) = (Content::from_value(Value::Num(n)), None);
+                    }
+                }
+                let base = l.sheets[i].style(f, c);
+                let style = if formats || fmt.is_some() {
+                    let n = looks.len();
+                    let k = *looks.entry(format!("{:?}", x.look)).or_insert(n);
+                    let key = (base, if formats { k } else { usize::MAX }, fmt);
+                    match memo.get(&key) {
+                        Some(s) => Some(*s),
+                        None => {
+                            let mut s = base;
+                            if formats {
+                                for r in x.look.restyles() {
+                                    s = self.derive(l, s, &r)?;
+                                }
+                            }
+                            if let Some(k) = fmt {
+                                s = self.derive(l, s, &Restyle::Format(k.into()))?;
+                            }
+                            memo.insert(key, s);
+                            Some(s)
+                        }
+                    }
+                } else {
+                    None
+                };
+                v.push((f, c, Some(content), style.filter(|s| *s != base)));
+            }
+        }
+        let r = Range { f0: at.0, c0: at.1, f1: at.0 + rows.max(1) as u32 - 1, c1: at.1 + cols.max(1) as u32 - 1 };
+        self.change(l, i, v, r)?;
+        self.heights(l, i, (r.f0..=r.f1).collect());
+        Ok(r)
+    }
+}
+
+#[cfg(test)]
+#[path = "clip_table_tests.rs"]
+mod tests;

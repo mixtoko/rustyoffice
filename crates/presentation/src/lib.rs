@@ -63,6 +63,9 @@ pub struct ShapeView {
     pub cells: Vec<CellView>,
     /// Preset of an elbow or curved connector, whose path is not the straight line between its ends.
     pub connector_preset: Option<String>,
+    /// Each paragraph of its text: (position in the text, its orders, its box), for showing the
+    /// text paragraph by paragraph.
+    pub paragraphs: Vec<(u32, (usize, usize), [f32; 4])>,
 }
 /// A table cell as drawn, for writing in it.
 #[derive(Clone, Debug, Default)]
@@ -149,9 +152,13 @@ pub(crate) struct Batch {
     /// Only when editing.
     pub checkpoints: Vec<Checkpoint>,
     pub pars: Vec<ParaInfo>,
+    /// Paragraphs drawn: (position in their text, orders, box).
+    pub para_marks: Vec<(u32, (usize, usize), [f32; 4])>,
 }
 impl Batch {
     pub fn put(&mut self, mut o: Batch) {
+        let base = self.cmds.len();
+        self.para_marks.extend(o.para_marks.drain(..).map(|(k, r, b)| (k, (r.0 + base, r.1 + base), b)));
         self.cmds.append(&mut o.cmds);
         self.texts.append(&mut o.texts);
         self.links.append(&mut o.links);
@@ -167,7 +174,12 @@ impl Batch {
         };
         let bbox = |x: f32, y: f32, w: f32, h: f32| vec![(vec![f((x, y)), f((x + w, y)), f((x + w, y + h)), f((x, y + h))], true)];
         // A rotated crop does not exist: it is removed.
+        let had = self.cmds.len();
         self.cmds.retain(|o| !matches!(o, Command::Clip { .. } | Command::EndClip));
+        // The paragraphs' orders moved: they can no longer be told apart.
+        if self.cmds.len() != had {
+            self.para_marks.clear();
+        }
         for o in &mut self.cmds {
             match o {
                 Command::Text { x, y, rotation, .. } => {
@@ -480,13 +492,17 @@ impl Slide<'_, '_> {
             }
             self.m.shapes -= 1;
             let points = self.m.edit && bookmarks && depth == 0 && editable;
-            let (o0, h0, p0) = (o.cmds.len(), o.checkpoints.len(), o.pars.len());
+            let (o0, h0, p0, m0) = (o.cmds.len(), o.checkpoints.len(), o.pars.len(), o.para_marks.len());
             self.last = None;
             self.cells.clear();
             self.one_shape(s, rels, step, bookmarks, depth, o);
             if points {
                 self.record(s, o, (o0, h0, p0));
+                if let Some(f) = self.shapes.last_mut().filter(|f| f.id == s.id) {
+                    f.paragraphs = o.para_marks.get(m0..).map(|m| m.to_vec()).unwrap_or_default();
+                }
             }
+            o.para_marks.truncate(m0);
         }
     }
     /// What is needed to select, move and type in a shape of the slide.
@@ -510,7 +526,7 @@ impl Slide<'_, '_> {
         o.checkpoints.truncate(h0);
         o.pars.truncate(p0);
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()) });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![] });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -1052,6 +1068,9 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
     let mut shapes = std::mem::take(&mut l.shapes);
     for f in &mut shapes {
         f.commands = (f.commands.0 + base, f.commands.1 + base);
+        for m in &mut f.paragraphs {
+            m.1 = (m.1 .0 + base, m.1 .1 + base);
+        }
     }
     shapes
 }

@@ -29,9 +29,12 @@ impl App {
             if cur.is_some_and(|c| a <= c && c <= b) {
                 continue;
             }
-            let l = text[..a].matches('\n').count();
-            let begin = text[..a].rfind('\n').map_or(0, |i| i + 1);
-            let end = text[a..].find('\n').map_or(text.len(), |i| a + i);
+            let (l, begin, end) = if e.wrap.is_empty() {
+                (text[..a].matches('\n').count(), text[..a].rfind('\n').map_or(0, |i| i + 1), text[a..].find('\n').map_or(text.len(), |i| a + i))
+            } else {
+                crate::ui::impress::wrap::row_around(text, &e.wrap, a)
+            };
+            let b = b.min(end);
             let shape = self.fonts.shape_text(k, &text[begin..end]);
             let x = e.bbox[0] - e.dx;
             let (xa, xb) = (x + shape.x_of(a - begin) * e.size, x + shape.x_of(b - begin) * e.size);

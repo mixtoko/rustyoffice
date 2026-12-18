@@ -86,7 +86,8 @@ impl Elem {
         self.children.retain(|h| !matches!(h, Child::E(e) if e.is(n)));
         a != self.children.len()
     }
-    fn list(&self) -> Vec<(&str, &str)> {
+    /// Attributes as written: names with their prefix, values still escaped.
+    pub fn list(&self) -> Vec<(&str, &str)> {
         let mut v = vec![];
         let mut r: &str = &self.attrs;
         while let Some(i) = r.find('=') {
