@@ -1,5 +1,5 @@
-//! .xls hechos con LibreOffice desde un XLSX escrito a mano (`pruebas/generar.py`): se
-//! traducen y se comprueba lo que ve y edita `hoja`.
+//! .xls files made with LibreOffice from a hand-written XLSX (`pruebas/generar.py`): they are
+//! translated and what `hoja` sees and edits is checked.
 use hoja::edicion::Editor;
 use hoja::Libro;
 use ooxml::Paquete;
@@ -26,18 +26,18 @@ fn valores_formulas_y_formato() {
     assert_eq!(n, [("Ventas", false), ("Datos", false), ("Hoja con espacios", false), ("Oculta", true)]);
     let h = &l.hojas[0];
     let v = |f, c| l.visible(h, f, c);
-    // Texto compartido, con acentos y caracteres que XML escapa.
+    // Shared text, with accents and characters that XML escapes.
     assert_eq!(v(0, 0), "Nombre");
     assert_eq!(v(2, 0), "Pera & uva <dulce>");
     assert_eq!(v(3, 0), "Ñandú cigüeña €");
     assert_eq!(v(0, 3), "Normal negrita roja");
-    // Formatos de número: propio, fecha, porcentaje y miles.
+    // Number formats: custom, date, percentage and thousands.
     assert_eq!(v(1, 1), "1,500");
     assert_eq!(v(1, 2), "01/01/2024");
     assert_eq!(v(2, 3), "12,50\u{a0}%");
     assert_eq!(v(2, 4), "1.234.567,89");
     assert_eq!(v(1, 3), "VERDADERO");
-    // Fórmulas: texto en inglés y valor guardado.
+    // Formulas: English text and stored value.
     let f = |fi, c| h.formula(fi, c).unwrap_or_default();
     assert_eq!(f(5, 1), "SUM(B2:B4)");
     assert_eq!(f(5, 2), "IF(B6>0,\"positivo\",\"negativo\")");
@@ -52,7 +52,7 @@ fn valores_formulas_y_formato() {
     assert_eq!(f(7, 1), "'Hoja con espacios'!A1&\"!\"");
     assert_eq!(v(7, 1), "hola!");
     assert_eq!(f(12, 2), "B13+$A$10");
-    // Estructura: combinadas, ocultas, altos, anchos, enlaces y comentarios.
+    // Structure: merged and hidden cells, heights, widths, links and comments.
     assert!(h.combinada(8, 0).is_some());
     assert_eq!(h.alto.tam(4), 0.);
     assert_eq!(h.ancho.tam(6), 0.);
@@ -77,7 +77,7 @@ fn se_edita_y_se_guarda() {
     assert_eq!(m.visible(&m.hojas[0], 5, 2), "negativo");
 }
 
-/// Variantes estropeadas: ni pánicos ni cuelgues, y lo que sale lo lee `hoja`.
+/// Corrupted variants: no panics or hangs, and whatever comes out is readable by `hoja`.
 #[test]
 fn archivos_rotos() {
     let mut s = 0x9E37_79B9_7F4A_7C15u64;
@@ -95,7 +95,7 @@ fn archivos_rotos() {
         let n = 1 + azar() % 12;
         for _ in 0..n {
             let i = (azar() as usize) % b.len();
-            // Más golpes en el flujo de datos (detrás del directorio) que en la cabecera.
+            // More hits on the data stream (after the directory) than on the header.
             let i = if k % 3 == 0 { i % 512 } else { i };
             b[i] = match azar() % 4 {
                 0 => 0xFF,

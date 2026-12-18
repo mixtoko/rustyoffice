@@ -1,9 +1,9 @@
 //! ODS ↔ XLSX.
 //!
-//! Al abrir, el ODS se lee en flujo (nunca un árbol del `content.xml` entero) y se escribe un XLSX
-//! completo que el motor de `hoja` lee y edita como cualquier otro. Al guardar, el XLSX editado se
-//! traduce de vuelta. Las repeticiones de ODF (`number-rows-repeated`…) no se expanden a ciegas:
-//! las filas y celdas vacías repetidas no cuestan nada.
+//! On open, the ODS is read as a stream (never as a tree of the whole `content.xml`) and a complete
+//! XLSX is written that the `hoja` engine reads and edits like any other. On save, the edited XLSX is
+//! translated back. ODF repetitions (`number-rows-repeated`…) are not expanded blindly:
+//! repeated empty rows and cells cost nothing.
 use crate::Resultado;
 
 mod formulas;
@@ -16,17 +16,17 @@ mod pruebas;
 #[cfg(test)]
 mod pruebas_regional;
 
-/// ODS, OTS o FODS (ODF plano) a XLSX, en memoria.
+/// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
 pub fn a_xlsx(odf: &[u8]) -> Resultado {
     leer_ods::convertir(odf)
 }
 
-/// XLSX a ODS, en memoria.
+/// XLSX to ODS, in memory.
 pub fn de_xlsx(ooxml: &[u8]) -> Resultado {
     escribir_ods::convertir(ooxml)
 }
 
-/// Columna desde cero a letras: 0 da `A`.
+/// Zero-based column to letters: 0 gives `A`.
 pub(crate) fn col_letras(mut c: u32) -> String {
     let mut v = [0u8; 4];
     let mut n = 0;
@@ -42,7 +42,7 @@ pub(crate) fn col_letras(mut c: u32) -> String {
     String::from_utf8_lossy(&v[..n]).into_owned()
 }
 
-/// Letras a columna desde cero; `None` si no son letras o pasan de 16.384.
+/// Letters to zero-based column; `None` if they are not letters or exceed 16,384.
 pub(crate) fn col_numero(s: &str) -> Option<u32> {
     if s.is_empty() || s.len() > 3 {
         return None;
@@ -57,7 +57,7 @@ pub(crate) fn col_numero(s: &str) -> Option<u32> {
     (c <= 16_384).then(|| c - 1)
 }
 
-/// Escribe `A1`.
+/// Writes `A1`.
 pub(crate) fn celda(o: &mut String, f: u32, c: u32) {
     o.push_str(&col_letras(c));
     push_num(o, f + 1);
@@ -78,7 +78,7 @@ pub(crate) fn push_num(o: &mut String, n: u32) {
     o.push_str(std::str::from_utf8(&b[i..]).unwrap_or("0"));
 }
 
-/// Añade `s` escapado para XML (también vale dentro de atributos).
+/// Appends `s` escaped for XML (also valid inside attributes).
 pub(crate) fn esc(o: &mut String, s: &str) {
     if !s.bytes().any(|b| matches!(b, b'&' | b'<' | b'>' | b'"' | b'\n' | b'\r' | b'\t') || b < 32) {
         o.push_str(s);
@@ -104,7 +104,7 @@ pub(crate) fn escapado(s: &str) -> String {
     o
 }
 
-/// Medida de ODF (`2.5cm`, `10pt`, `0.4in`, `3mm`, `12px`) en puntos.
+/// ODF measurement (`2.5cm`, `10pt`, `0.4in`, `3mm`, `12px`) in points.
 pub(crate) fn puntos(s: &str) -> Option<f64> {
     let s = s.trim();
     let fin = s.find(|c: char| c.is_ascii_alphabetic() || c == '%').unwrap_or(s.len());
@@ -122,20 +122,20 @@ pub(crate) fn puntos(s: &str) -> Option<f64> {
     p.is_finite().then_some(p)
 }
 
-/// Número corto para el XML: sin ceros de más.
+/// Short number for the XML: without extra zeros.
 pub(crate) fn corto(v: f64) -> String {
     let s = format!("{:.4}", v);
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s == "-0" { "0".into() } else { s.into() }
 }
 
-/// `#RRGGBB` (o `RRGGBB`) a `RRGGBB` en mayúsculas.
+/// `#RRGGBB` (or `RRGGBB`) to upper-case `RRGGBB`.
 pub(crate) fn color_hex(s: &str) -> Option<String> {
     let s = s.trim().trim_start_matches('#');
     (s.len() == 6 && s.bytes().all(|b| b.is_ascii_hexdigit())).then(|| s.to_ascii_uppercase())
 }
 
-/// Días civiles desde 1970-01-01 (algoritmo de Howard Hinnant).
+/// Civil days since 1970-01-01 (Howard Hinnant's algorithm).
 pub(crate) fn dias(y: i64, m: u32, d: u32) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
     let era = if y >= 0 { y } else { y - 399 } / 400;
@@ -146,7 +146,7 @@ pub(crate) fn dias(y: i64, m: u32, d: u32) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// Fecha civil a partir de días desde 1970-01-01.
+/// Civil date from days since 1970-01-01.
 pub(crate) fn civil(z: i64) -> (i64, u32, u32) {
     let z = z + 719_468;
     let era = if z >= 0 { z } else { z - 146_096 } / 146_097;

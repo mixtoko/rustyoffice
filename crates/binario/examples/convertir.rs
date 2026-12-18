@@ -1,5 +1,5 @@
-//! Traduce un .xls, .doc o .ppt a OOXML y dice cuánto tarda.
-//! Uso: cargo run --release -p binario --example convertir -- ENTRADA [SALIDA]
+//! Translates a .xls, .doc or .ppt into OOXML and reports how long it takes.
+//! Usage: cargo run --release -p binario --example convertir -- INPUT [OUTPUT]
 fn main() {
     let a: Vec<String> = std::env::args().collect();
     let Some(e) = a.get(1) else {

@@ -1,7 +1,7 @@
-//! Lo que tienen en común ODP y PPTX: cada formato se lee a esto y se escribe desde esto.
+//! What ODP and PPTX have in common: each format is read into this and written from this.
 //!
-//! Medidas en EMU (360000 por centímetro), ángulos en grados en el sentido de las agujas del
-//! reloj y colores ya resueltos (sin temas). `None` es «heredado» de su patrón o estilo.
+//! Measurements in EMU (360000 per centimetre), angles in degrees clockwise and colours
+//! already resolved (no themes). `None` means "inherited" from its master or style.
 
 pub type Emu = i64;
 pub const CM: f64 = 360_000.;
@@ -10,7 +10,7 @@ pub const PT: f64 = 12_700.;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Color {
     pub rgb: u32,
-    /// De 0 (transparente) a 1.
+    /// From 0 (transparent) to 1.
     pub alfa: f32,
 }
 impl Color {
@@ -29,9 +29,9 @@ pub enum Relleno {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Degradado {
-    /// Posición de 0 a 1 y color.
+    /// Position from 0 to 1 and colour.
     pub paradas: Vec<(f32, Color)>,
-    /// Hacia dónde avanza, como en OOXML: 0 de izquierda a derecha, 90 de arriba abajo.
+    /// Direction it advances, as in OOXML: 0 from left to right, 90 from top to bottom.
     pub angulo: f32,
     pub radial: bool,
 }
@@ -56,7 +56,7 @@ pub enum Punta {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Linea {
-    /// `None`: sin línea.
+    /// `None`: no line.
     pub color: Option<Color>,
     pub ancho: Emu,
     pub guion: Guion,
@@ -75,11 +75,11 @@ pub struct Caja {
     pub fv: bool,
 }
 impl Caja {
-    /// Punto de la caja sin girar, en fracciones de su ancho y su alto.
+    /// Point of the unrotated box, in fractions of its width and height.
     fn punto(&self, fx: f64, fy: f64) -> (f64, f64) {
         (self.x as f64 + self.w as f64 * fx, self.y as f64 + self.h as f64 * fy)
     }
-    /// Principio y fin de una línea o un conector: esquinas opuestas según los volteos, ya giradas.
+    /// Start and end of a line or connector: opposite corners according to the flips, already rotated.
     pub fn extremos(&self) -> ((f64, f64), (f64, f64)) {
         let (mut a, mut b) = (self.punto(0., 0.), self.punto(1., 1.));
         if self.fh {
@@ -96,8 +96,8 @@ impl Caja {
         }
         (a, b)
     }
-    /// Punto de conexión `idx` con la convención de OOXML para un rectángulo: 0 arriba, 1 izquierda,
-    /// 2 abajo, 3 derecha (mitad del lado). Con giro, el punto gira con la forma.
+    /// Connection point `idx` with the OOXML convention for a rectangle: 0 top, 1 left,
+    /// 2 bottom, 3 right (middle of the side). With rotation, the point rotates with the shape.
     pub fn conexion(&self, idx: u32) -> Option<(f64, f64)> {
         let (fx, fy) = match idx {
             0 => (0.5, 0.),
@@ -116,8 +116,8 @@ impl Caja {
     }
 }
 
-/// A qué formas se pega cada extremo de un conector: id de la forma y punto de conexión (convención
-/// de OOXML, ver `Caja::conexion`).
+/// Which shapes each end of a connector is glued to: shape id and connection point (OOXML
+/// convention, see `Caja::conexion`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Enlace {
     pub ini: Option<(u32, u32)>,
@@ -144,10 +144,10 @@ pub struct Camino {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Tipo {
-    /// Forma prefijada de OOXML (`rect`, `ellipse`, `star5`...) con sus ajustes.
+    /// OOXML preset shape (`rect`, `ellipse`, `star5`...) with its adjust values.
     Geom { prst: String, aj: Vec<(String, i64)> },
     Caminos(Vec<Camino>),
-    /// Recorte en fracciones de cada lado: izquierda, arriba, derecha, abajo.
+    /// Crop as fractions of each side: left, top, right, bottom.
     Imagen { medio: usize, recorte: [f64; 4] },
     Tabla(Tabla),
     Grupo(Vec<Forma>),
@@ -188,12 +188,12 @@ pub struct Forma {
     pub linea: Option<Linea>,
     pub texto: Option<Cuerpo>,
     pub marcador: Option<Marcador>,
-    /// Marcador sin contenido propio: enseña el texto de ayuda del patrón.
+    /// Placeholder without content of its own: shows the master's prompt text.
     pub vacio: bool,
     pub descripcion: Option<String>,
-    /// Identificador de la forma en su lámina, solo si algo lo puede nombrar (un conector).
+    /// Identifier of the shape on its slide, only if something can name it (a connector).
     pub id: Option<u32>,
-    /// Formas a las que se pega un conector.
+    /// Shapes a connector is glued to.
     pub enlace: Option<Enlace>,
 }
 impl Forma {
@@ -211,9 +211,9 @@ pub enum Anclaje {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Ajuste {
     Nada,
-    /// Letra encogida para que quepa (escala de 0 a 1, o 1 si no se sabe).
+    /// Font shrunk to fit (scale from 0 to 1, or 1 if unknown).
     Encoger(f32),
-    /// La forma crece con el texto.
+    /// The shape grows with the text.
     Forma,
 }
 
@@ -221,11 +221,11 @@ pub enum Ajuste {
 pub struct Cuerpo {
     pub parrafos: Vec<Parrafo>,
     pub anclaje: Option<Anclaje>,
-    /// Izquierda, arriba, derecha, abajo.
+    /// Left, top, right, bottom.
     pub margenes: Option<[Emu; 4]>,
     pub ajuste: Option<Ajuste>,
     pub envolver: Option<bool>,
-    /// Texto girado 90 grados.
+    /// Text rotated 90 degrees.
     pub vertical: bool,
 }
 
@@ -238,7 +238,7 @@ pub enum Alin {
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Espacio {
-    /// 1 = sencillo.
+    /// 1 = single.
     Pct(f32),
     Pt(f32),
 }
@@ -247,7 +247,7 @@ pub enum Espacio {
 pub enum Vineta {
     Nada,
     Car { c: String, fuente: Option<String>, color: Option<Color>, tam: Option<f32> },
-    /// Tipo de `buAutoNum` de OOXML (`arabicPeriod`, `alphaLcParenR`...).
+    /// OOXML `buAutoNum` type (`arabicPeriod`, `alphaLcParenR`...).
     Num { tipo: String, inicio: u32 },
 }
 
@@ -260,12 +260,12 @@ pub struct Letra {
     pub subrayado: Option<bool>,
     pub tachado: Option<bool>,
     pub color: Option<Color>,
-    /// Desplazamiento vertical en porcentaje (positivo, superíndice).
+    /// Vertical offset in percent (positive, superscript).
     pub base: Option<i32>,
     pub enlace: Option<String>,
 }
 impl Letra {
-    /// Completa lo que falta con `o`.
+    /// Fills in what is missing from `o`.
     pub fn sobre(&mut self, o: &Letra) {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
@@ -290,18 +290,18 @@ pub enum Tramo {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Parrafo {
-    /// De 0 a 8.
+    /// From 0 to 8.
     pub nivel: u8,
     pub alin: Option<Alin>,
     pub vineta: Option<Vineta>,
     pub marg_izq: Option<Emu>,
-    /// Sangría de la primera línea (negativa para colgar la viñeta).
+    /// First-line indent (negative to hang the bullet).
     pub sangria: Option<Emu>,
     pub interlineado: Option<Espacio>,
     pub antes: Option<Espacio>,
     pub despues: Option<Espacio>,
     pub tramos: Vec<Tramo>,
-    /// Letra del final del párrafo (da la altura de los vacíos).
+    /// Font at the end of the paragraph (gives empty paragraphs their height).
     pub fin: Letra,
 }
 impl Parrafo {
@@ -314,7 +314,7 @@ impl Parrafo {
             })
             .collect()
     }
-    /// Completa lo que falta con `o` (sin texto).
+    /// Fills in what is missing from `o` (without text).
     pub fn sobre(&mut self, o: &Parrafo) {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
@@ -328,11 +328,11 @@ impl Parrafo {
 pub struct Celda {
     pub cuerpo: Cuerpo,
     pub relleno: Option<Relleno>,
-    /// Izquierda, derecha, arriba, abajo.
+    /// Left, right, top, bottom.
     pub bordes: [Option<Linea>; 4],
     pub cols: u32,
     pub filas: u32,
-    /// Tapada por otra combinada.
+    /// Covered by another merged cell.
     pub tapada: bool,
 }
 
@@ -344,27 +344,27 @@ pub struct Tabla {
     pub bandas: bool,
 }
 
-/// Formato de un nivel de texto de un patrón: párrafo sin texto y su letra en `fin`.
+/// Format of one text level of a master: paragraph without text and its font in `fin`.
 pub type Nivel = Parrafo;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Patron {
     pub nombre: String,
     pub fondo: Option<Relleno>,
-    /// Incluye los marcadores (título, cuerpo, pie...) con su sitio.
+    /// Includes the placeholders (title, body, footer...) with their positions.
     pub formas: Vec<Forma>,
     pub titulo: Nivel,
     pub subtitulo: Nivel,
-    /// Nueve niveles.
+    /// Nine levels.
     pub cuerpo: Vec<Nivel>,
     pub otro: Nivel,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Transicion {
-    /// Nombre del elemento de OOXML: `fade`, `push`, `wipe`, `cover`...
+    /// Name of the OOXML element: `fade`, `push`, `wipe`, `cover`...
     pub nombre: String,
-    /// Atributos de ese elemento (`dir`, `orient`...).
+    /// Attributes of that element (`dir`, `orient`...).
     pub atrs: Vec<(String, String)>,
     pub dur_ms: Option<u32>,
     pub auto_ms: Option<u32>,
@@ -378,16 +378,16 @@ pub struct Lamina {
     pub formas: Vec<Forma>,
     pub notas: Vec<Parrafo>,
     pub oculta: bool,
-    /// Si se ven las formas del patrón.
+    /// Whether the master's shapes are shown.
     pub con_patron: bool,
     pub transicion: Option<Transicion>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Medio {
-    /// Ruta dentro del archivo de origen.
+    /// Path inside the source file.
     pub origen: String,
-    /// Extensión en minúsculas (`png`, `jpeg`...).
+    /// Lower-case extension (`png`, `jpeg`...).
     pub ext: String,
 }
 
@@ -403,7 +403,7 @@ pub struct Pres {
     pub avisos: std::collections::BTreeSet<String>,
 }
 impl Pres {
-    /// Índice del medio, sin repetirlo.
+    /// Index of the media item, without repeating it.
     pub fn medio(&mut self, origen: &str) -> usize {
         if let Some(i) = self.medios.iter().position(|m| m.origen == origen) {
             return i;
@@ -415,7 +415,7 @@ impl Pres {
     }
 }
 
-/// Quita a un marcador lo que ya dice su patrón.
+/// Removes from a placeholder what its master already says.
 pub fn reducir(f: &mut Forma, pat: &Patron) {
     let Some(m) = f.marcador else { return };
     let Some(t) = &mut f.texto else { return };
@@ -438,8 +438,8 @@ pub fn reducir(f: &mut Forma, pat: &Patron) {
     }
 }
 
-/// Lo contrario de `reducir`: pone en un marcador lo que heredaba de su patrón, para escribirlo
-/// como una forma corriente (un dibujo no tiene marcadores).
+/// The opposite of `reducir`: puts into a placeholder what it inherited from its master, to write it
+/// as an ordinary shape (a drawing has no placeholders).
 pub fn expandir(f: &mut Forma, pat: &Patron) {
     let Some(m) = f.marcador else { return };
     let Some(t) = &mut f.texto else { return };

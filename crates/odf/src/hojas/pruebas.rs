@@ -1,11 +1,11 @@
-//! Pruebas de ida y vuelta ODS ↔ XLSX, leídas con el motor de `hoja`.
+//! ODS ↔ XLSX round-trip tests, read back with the `hoja` engine.
 use super::{a_xlsx, de_xlsx};
 use hoja::{Libro, Tipo};
 use ooxml::Paquete;
 
 const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:tableooo=\"http://openoffice.org/2009/table\"";
 
-/// ODS empaquetado con el contenido, los estilos y los ajustes que se den.
+/// ODS packaged with the given content, styles and settings.
 pub(super) fn ods(auto: &str, cuerpo: &str, estilos: &str, ajustes: &str) -> Vec<u8> {
     let c = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-content {NS} office:version=\"1.3\"><office:automatic-styles>{auto}</office:automatic-styles><office:body><office:spreadsheet>{cuerpo}</office:spreadsheet></office:body></office:document-content>");
     let s = format!("<?xml version=\"1.0\" encoding=\"UTF-8\"?><office:document-styles {NS} office:version=\"1.3\"><office:styles><style:default-style style:family=\"table-cell\"><style:text-properties style:font-name=\"Liberation Sans\" fo:font-size=\"10pt\"/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"/>{estilos}</office:styles></office:document-styles>");
@@ -102,10 +102,10 @@ fn ods_completo_a_xlsx() {
     assert!(h.filtro.is_some());
     assert_eq!(h.condicional.len(), 2);
     assert!(h.color_pestana.is_some());
-    // Columna de 4 cm y fila de 1 cm.
+    // 4 cm column and 1 cm row.
     assert!((h.ancho.tam(0) - 151.).abs() < 2., "{}", h.ancho.tam(0));
     assert!((h.alto.tam(0) - 37.8).abs() < 1., "{}", h.alto.tam(0));
-    // Estilo de A1: negrita, roja, 14 pt, fondo amarillo, centrada.
+    // Style of A1: bold, red, 14 pt, yellow background, centred.
     let e = l.estilos.estilo(h.celda(0, 0).unwrap().estilo);
     let f = l.estilos.fuente(e);
     assert!(f.negrita && f.subrayado);
@@ -121,7 +121,7 @@ fn ods_completo_a_xlsx() {
     let (zonas, titulos) = l.zona_impresa(0);
     assert_eq!(zonas.first().map(|r| r.a1()), Some("A1:D3".into()));
     assert_eq!(titulos, Some((0, 0)));
-    // La validación de lista llega al XLSX.
+    // The list validation reaches the XLSX.
     let mut q = Paquete::de_bytes(x.bytes.clone()).unwrap();
     let s = String::from_utf8(q.parte("xl/worksheets/sheet1.xml").unwrap()).unwrap();
     assert!(s.contains("<dataValidation type=\"list\" allowBlank=\"1\" showErrorMessage=\"1\" errorTitle=\"Mal\" error=\"Elige si o no\" sqref=\"D1 B4:B5\"><formula1>&quot;si,no&quot;</formula1>"), "{s}");
@@ -140,12 +140,12 @@ fn repeticiones_enormes_no_cuestan() {
     assert!(x.bytes.len() < 200_000, "{}", x.bytes.len());
     let l = libro(&x.bytes);
     assert_eq!(ver(&l, 0, "A1"), "1");
-    // Las filas vacías de 0,6 cm pasan a ser el alto por defecto.
+    // The empty 0.6 cm rows become the default height.
     assert!((l.hojas[0].alto.tam(5) - 22.7).abs() < 1., "{}", l.hojas[0].alto.tam(5));
     assert_eq!(ver(&l, 1, "A1000001"), "fin");
 }
 
-/// XLSX hecho a mano con lo más común.
+/// Hand-made XLSX with the most common features.
 pub(super) fn xlsx() -> Vec<u8> {
     const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     const M: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -239,7 +239,7 @@ fn xlsx_a_ods_y_vuelta() {
     let x = a_xlsx(&o.bytes).unwrap();
     assert!(x.avisos.is_empty(), "{:?}", x.avisos);
     comprobar_xlsx(&libro(&x.bytes));
-    // Y una segunda vuelta no cambia nada.
+    // And a second round trip changes nothing.
     let o2 = de_xlsx(&x.bytes).unwrap();
     let x2 = a_xlsx(&o2.bytes).unwrap();
     comprobar_xlsx(&libro(&x2.bytes));
@@ -311,7 +311,7 @@ fn entradas_rotas_no_revientan() {
     assert!(a_xlsx(&ods("", "<table:table table:name=\"A\"><table:table-row>", "", "")).is_err());
     let texto = ods("", "<text:p>hola</text:p>", "", "");
     let _ = a_xlsx(&texto);
-    // Mutaciones al azar del ejemplo: ni pánicos ni cuelgues.
+    // Random mutations of the sample: no panics or hangs.
     let base = ejemplo();
     let xl = xlsx();
     let mut s = 0x2545_F491_4F6C_DD1Du64;
@@ -332,14 +332,14 @@ fn entradas_rotas_no_revientan() {
             let _ = de_xlsx(&v);
         }
     }
-    // Un content.xml descomprimido a mano con XML roto en medio de una celda.
+    // A hand-uncompressed content.xml with broken XML in the middle of a cell.
     let roto = ods("", "<table:table table:name=\"A\"><table:table-row><table:table-cell office:value-type=\"float\" office:value=\"1e400\"/><table:table-cell table:number-columns-repeated=\"99999999999\"/><table:table-cell table:formula=\"of:=[.A1\"/></table:table-row></table:table>", "", "");
     let x = a_xlsx(&roto).unwrap();
     assert!(!x.avisos.is_empty());
     let _ = libro(&x.bytes);
 }
 
-/// 100.000 filas por 10 columnas: se mide en `--release` con `cargo test -p odf --release -- --ignored rendimiento --nocapture`.
+/// 100,000 rows by 10 columns: measured in `--release` with `cargo test -p odf --release -- --ignored rendimiento --nocapture`.
 #[test]
 #[ignore]
 fn rendimiento() {
@@ -359,7 +359,7 @@ fn rendimiento() {
     let o = ods("", &c, "", "");
     drop(c);
     println!("ODS: {} bytes", o.len());
-    // Memoria: pico de cada paso por encima de lo que había al empezarlo (Linux).
+    // Memory: peak of each step above what there was when it started (Linux).
     let mem = |k: &str| -> f64 {
         let s = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
         s.lines().find(|l| l.starts_with(k)).and_then(|l| l.split_whitespace().nth(1)?.parse::<f64>().ok()).unwrap_or(0.) / 1024.
@@ -391,8 +391,8 @@ fn rendimiento() {
     let _ = Tipo::Num;
 }
 
-/// LibreOffice abre los ODS que se escriben y ve lo mismo. Lento (arranca soffice): se lanza con
-/// `cargo test -p odf -- --ignored libreoffice`. Usa un perfil temporal propio y nunca abre ventanas.
+/// LibreOffice opens the ODS files written here and sees the same. Slow (starts soffice): run it with
+/// `cargo test -p odf -- --ignored libreoffice`. Uses its own temporary profile and never opens windows.
 #[test]
 #[ignore]
 fn libreoffice_abre_los_ods() {
@@ -410,7 +410,7 @@ fn libreoffice_abre_los_ods() {
             .stderr(std::process::Stdio::null())
             .status()
     };
-    // Un ODS hecho por LibreOffice a partir de un XLSX.
+    // An ODS made by LibreOffice from an XLSX.
     std::fs::write(dir.join("hecho_por_lo.xlsx"), xlsx()).unwrap();
     let Ok(st) = soffice("ods", &[dir.join("hecho_por_lo.xlsx")]) else {
         eprintln!("sin soffice: se salta");
@@ -418,7 +418,7 @@ fn libreoffice_abre_los_ods() {
     };
     assert!(st.success(), "soffice falló");
     let ods_lo = std::fs::read(dir.join("sal/hecho_por_lo.ods")).unwrap();
-    // Los ODS escritos aquí; LibreOffice los pasa a XLSX y se comparan con lo que se le dio.
+    // The ODS files written here; LibreOffice converts them to XLSX and they are compared with what it was given.
     let casos = [("de_xlsx", xlsx()), ("de_ods", a_xlsx(&ejemplo()).unwrap().bytes)];
     let mut entradas = vec![dir.join("sal/hecho_por_lo.ods")];
     for (n, x) in &casos {
@@ -431,7 +431,7 @@ fn libreoffice_abre_los_ods() {
         let b = std::fs::read(dir.join("sal").join(format!("{n}.xlsx"))).unwrap_or_else(|_| panic!("LibreOffice no convirtió {n}.ods"));
         pares.push((n.to_string(), libro(x), libro(&b)));
     }
-    // El ODS de LibreOffice traducido aquí frente al XLSX que saca él mismo.
+    // LibreOffice's ODS translated here versus the XLSX it produces itself.
     let x = a_xlsx(&ods_lo).unwrap();
     pares.push(("ods_de_lo".into(), libro(&x.bytes), libro(&std::fs::read(dir.join("sal/hecho_por_lo.xlsx")).unwrap())));
     for (n, a, lo) in &pares {
@@ -445,9 +445,9 @@ fn libreoffice_abre_los_ods() {
                 for c in 0..7 {
                     let (va, vb) = (a.visible(ha, f, c), lo.visible(hb, f, c));
                     assert_eq!(va, vb, "{n} hoja {i} celda {}", hoja::Rango::una(f, c).a1());
-                    // LibreOffice escribe TRUE() y quita prefijos; se comparan sin espacios ni `_xlfn.`.
+                    // LibreOffice writes TRUE() and drops prefixes; compared without spaces or `_xlfn.`.
                     let limpia = |s: Option<String>| s.map(|s| s.replace("_xlfn.", "").replace(' ', ""));
-                    // En los textos con formato LibreOffice saca la letra de la celda de los tramos; los enlaces los pinta él.
+                    // In rich texts LibreOffice moves the cell's font out of the runs; it colours links itself.
                     if let Some((x, y)) = ha.celda(f, c).zip(hb.celda(f, c)).filter(|(x, _)| a.ricos(x).is_none() && ha.enlace(f, c).is_none()) {
                         let (ea, eb) = (a.estilos.estilo(x.estilo), lo.estilos.estilo(y.estilo));
                         let (fa, fb) = (a.estilos.fuente(ea), lo.estilos.fuente(eb));
@@ -456,7 +456,7 @@ fn libreoffice_abre_los_ods() {
                         assert_eq!((ea.relleno, ea.ajustar, ea.giro), (eb.relleno, eb.ajustar, eb.giro), "{n} hoja {i} {celda}");
                         assert_eq!(a.estilos.borde(ea).aba.is_some(), lo.estilos.borde(eb).aba.is_some(), "{n} hoja {i} {celda}");
                     }
-                    // Un error escrito sin fórmula solo puede ser una fórmula en ODF (`NA()`).
+                    // An error typed without a formula can only be a formula in ODF (`NA()`).
                     let error_suelto = ha.formula(f, c).is_none() && ha.celda(f, c).is_some_and(|x| x.tipo == Tipo::Error);
                     if !error_suelto {
                         assert_eq!(limpia(ha.formula(f, c)), limpia(hb.formula(f, c)), "{n} hoja {i} celda {}", hoja::Rango::una(f, c).a1());
@@ -468,7 +468,7 @@ fn libreoffice_abre_los_ods() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Diferencias de valores visibles, fórmulas y letra entre dos libros (las primeras `max` filas y columnas).
+/// Differences in visible values, formulas and fonts between two workbooks (the first `max` rows and columns).
 fn diferencias(a: &Libro, b: &Libro, max: u32) -> Vec<String> {
     let mut v = vec![];
     if a.hojas.len() != b.hojas.len() {
@@ -505,9 +505,9 @@ fn diferencias(a: &Libro, b: &Libro, max: u32) -> Vec<String> {
     v
 }
 
-/// Compara la traducción de ODS reales con lo que saca LibreOffice: `ODF_COMPARAR=a.ods:b.ods cargo test -p odf
-/// -- --ignored comparar_con_libreoffice --nocapture`. Para cada ODS: ODS→XLSX aquí frente a LibreOffice, y
-/// XLSX de LibreOffice→ODS aquí→XLSX de LibreOffice frente al de partida.
+/// Compares the translation of real ODS files with what LibreOffice produces: `ODF_COMPARAR=a.ods:b.ods cargo test -p odf
+/// -- --ignored comparar_con_libreoffice --nocapture`. For each ODS: ODS→XLSX here versus LibreOffice, and
+/// LibreOffice's XLSX→ODS here→LibreOffice's XLSX versus the original one.
 #[test]
 #[ignore]
 fn comparar_con_libreoffice() {
@@ -565,7 +565,7 @@ fn comparar_con_libreoffice() {
 
 #[test]
 fn imagenes_de_ida_y_vuelta() {
-    // PNG de 1×1.
+    // 1×1 PNG.
     let png: &[u8] = &[
         0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0D, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0xF8,
         0xCF, 0xC0, 0xF0, 0x1F, 0, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99, 0x3D, 0x1D, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
@@ -580,14 +580,14 @@ fn imagenes_de_ida_y_vuelta() {
     let imagenes = |l: &Libro| l.hojas[0].objetos.iter().filter(|o| matches!(&o.contenido, hoja::Contenido::Imagen(b) if b.as_slice() == png)).count();
     assert_eq!(imagenes(&l), 2);
     assert!(l.hojas[0].objetos.iter().any(|o| matches!(o.ancla, hoja::Ancla::Dos(a, b) if a.col == 1 && b.col == 3 && b.fila == 5)));
-    // Y de vuelta a ODS siguen ahí.
+    // And back in ODS they are still there.
     let o2 = de_xlsx(&x.bytes).unwrap();
     assert!(o2.avisos.is_empty(), "{:?}", o2.avisos);
     let l2 = libro(&a_xlsx(&o2.bytes).unwrap().bytes);
     assert_eq!(imagenes(&l2), 2);
 }
 
-/// Contraseñas de hoja y de libro: la clave de ODS vuelve igual y la de Excel se reconoce.
+/// Sheet and workbook passwords: the ODS key comes back unchanged and the Excel one is recognised.
 #[test]
 fn proteccion_con_contrasena() {
     use ooxml::clave::{odf, ODF_LEGADO, ODF_SHA1, ODF_SHA256};
@@ -625,7 +625,7 @@ fn proteccion_con_contrasena() {
     assert!(!c.contains("abc"));
 }
 
-/// Una hoja de Excel con la contraseña nueva (SHA-512) no puede llevarla a ODS: se avisa.
+/// An Excel sheet with the new password (SHA-512) cannot carry it to ODS: a warning is given.
 #[test]
 fn proteccion_de_excel_a_ods() {
     let mut q = hoja::nuevo::plantilla("H");

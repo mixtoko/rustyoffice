@@ -1,10 +1,10 @@
-//! Fórmulas: OpenFormula (lo que guarda Calc) ↔ la sintaxis de Excel que va dentro del XML.
+//! Formulas: OpenFormula (what Calc stores) ↔ the Excel syntax that goes inside the XML.
 //!
-//! Las dos son casi iguales salvo en las referencias (`[$Hoja2.A1:.B3]` frente a `Hoja2!A1:B3`), los
-//! separadores (`;` frente a `,`, y `|` frente a `;` en las matrices) y algunos nombres de funciones.
+//! The two are almost the same except for references (`[$Hoja2.A1:.B3]` versus `Hoja2!A1:B3`),
+//! separators (`;` versus `,`, and `|` versus `;` in arrays) and some function names.
 use super::{col_letras, col_numero};
 
-/// Funciones con nombre distinto: (OpenFormula, Excel).
+/// Functions with different names: (OpenFormula, Excel).
 const RENOMBRADAS: &[(&str, &str)] = &[
     ("FORMULA", "_xlfn.FORMULATEXT"),
     ("SKEWP", "_xlfn.SKEW.P"),
@@ -22,12 +22,12 @@ const RENOMBRADAS: &[(&str, &str)] = &[
     ("COM.MICROSOFT.WORKDAY.INTL", "WORKDAY.INTL"),
     ("COM.MICROSOFT.FILTER", "_xlfn._xlws.FILTER"),
     ("COM.MICROSOFT.SORT", "_xlfn._xlws.SORT"),
-    // Las de Calc sin prefijo: Excel las tiene con otro nombre.
+    // Calc's functions without a prefix: Excel has them under another name.
     ("CEILING", "_xlfn.CEILING.MATH"),
     ("FLOOR", "_xlfn.FLOOR.MATH"),
 ];
 
-/// Funciones que OpenFormula llama igual que Excel, pero que en el XML de Excel llevan `_xlfn.`.
+/// Functions OpenFormula names the same as Excel, but which carry `_xlfn.` in Excel's XML.
 const NUEVAS: &[&str] = &[
     "ACOT", "ACOTH", "ARABIC", "BASE", "BITAND", "BITLSHIFT", "BITOR", "BITRSHIFT", "BITXOR", "COMBINA", "COT", "COTH",
     "CSC", "CSCH", "DAYS", "DECIMAL", "GAMMA", "GAUSS", "IFNA", "IMCOSH", "IMCOT", "IMCSC", "IMCSCH", "IMSEC", "IMSECH",
@@ -46,13 +46,13 @@ fn a_nombre_excel(n: &str) -> String {
     if NUEVAS.contains(&u.as_str()) {
         return format!("_xlfn.{u}");
     }
-    // Excel guarda las funciones en mayúsculas y no reconoce otra cosa.
+    // Excel stores functions in upper case and recognises nothing else.
     u
 }
 
 fn a_nombre_odf(n: &str) -> String {
     let u = n.to_ascii_uppercase();
-    // Con o sin `_xlfn.`: quien guarda el XLSX no siempre lo pone.
+    // With or without `_xlfn.`: whoever saves the XLSX does not always add it.
     fn sin(x: &str) -> &str {
         let mut x = x;
         while x.len() > 6 && (x[..6].eq_ignore_ascii_case("_xlfn.") || x[..6].eq_ignore_ascii_case("_xlws.")) {
@@ -83,7 +83,7 @@ fn a_nombre_odf(n: &str) -> String {
     }
 }
 
-/// Sin comillas si es una palabra simple; si no, entre comillas simples.
+/// Unquoted if it is a simple word; otherwise in single quotes.
 fn hoja_excel(h: &str) -> String {
     let simple = !h.is_empty()
         && !h.starts_with(|c: char| c.is_ascii_digit())
@@ -95,7 +95,7 @@ fn hoja_odf(h: &str) -> String {
     let simple = !h.is_empty() && !h.starts_with(|c: char| c.is_ascii_digit()) && h.chars().all(|c| c.is_alphanumeric() || c == '_');
     if simple { h.into() } else { format!("'{}'", h.replace('\'', "''")) }
 }
-/// `A1`, `R1C1`, `XFD3`... confundirían a Excel si fueran nombres de hoja sin comillas.
+/// `A1`, `R1C1`, `XFD3`... would confuse Excel if they were unquoted sheet names.
 fn parece_ref(h: &str) -> bool {
     let l = h.bytes().take_while(|b| b.is_ascii_alphabetic()).count();
     let u = h.to_ascii_uppercase();
@@ -105,10 +105,10 @@ fn parece_ref(h: &str) -> bool {
         || u == "C"
 }
 
-/// Una celda, una columna o una fila dentro de una referencia.
+/// A cell, a column or a row inside a reference.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Punto {
-    /// Columna desde cero y si va fija; `None` en una fila entera.
+    /// Zero-based column and whether it is absolute; `None` for a whole row.
     pub col: Option<(u32, bool)>,
     pub fila: Option<(u32, bool)>,
 }
@@ -170,7 +170,7 @@ impl Punto {
     }
 }
 
-/// Referencia ya separada: hojas (la segunda solo en 3D) y extremos.
+/// Reference already split: sheets (the second only in 3D) and ends.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ref {
     pub hoja: Option<String>,
@@ -179,14 +179,14 @@ pub struct Ref {
     pub b: Option<Punto>,
 }
 impl Ref {
-    /// En la sintaxis de Excel, sin `=`.
+    /// In Excel syntax, without `=`.
     pub fn excel(&self) -> String {
         let mut o = String::new();
         if let Some(h) = &self.hoja {
             match &self.hoja2 {
                 Some(h2) if h2 != h => {
                     let s = hoja_excel(&format!("{h}:{h2}"));
-                    // Las comillas envuelven las dos: 'Hoja 1:Hoja 3'!A1.
+                    // The quotes wrap both: 'Hoja 1:Hoja 3'!A1.
                     o.push_str(&s);
                 }
                 _ => o.push_str(&hoja_excel(h)),
@@ -200,7 +200,7 @@ impl Ref {
         }
         o
     }
-    /// En OpenFormula, sin corchetes: `$Hoja1.A1:.B2`.
+    /// In OpenFormula, without brackets: `$Hoja1.A1:.B2`.
     pub fn odf(&self) -> String {
         let mut o = String::new();
         match &self.hoja {
@@ -212,7 +212,7 @@ impl Ref {
         }
         o.push('.');
         self.a.escribir(&mut o);
-        // En 3D hace falta el segundo extremo aunque sea la misma celda.
+        // In 3D the second end is needed even if it is the same cell.
         let tres_d = self.hoja2.is_some() && self.hoja2 != self.hoja;
         if let Some(b) = self.b.as_ref().or(tres_d.then_some(&self.a)) {
             o.push(':');
@@ -227,7 +227,7 @@ impl Ref {
     }
 }
 
-/// Parte una referencia de OpenFormula sin corchetes: `$'Hoja 1'.A1:.B2`, `.A:.A`, `Hoja1.A1`.
+/// Splits an OpenFormula reference without brackets: `$'Hoja 1'.A1:.B2`, `.A:.A`, `Hoja1.A1`.
 pub fn leer_ref_odf(s: &str) -> Result<Ref, String> {
     if s.contains('#') && (s.contains("#REF") || s.contains("#ref")) {
         return Err("#REF!".into());
@@ -246,7 +246,7 @@ pub fn leer_ref_odf(s: &str) -> Result<Ref, String> {
         hojas.push(h);
         puntos.push(Punto::leer(c).ok_or_else(|| format!("referencia rara: {c}"))?);
     }
-    // Una columna o una fila sueltas solo valen en rangos.
+    // A lone column or row is only valid in ranges.
     if puntos.len() == 1 && (puntos[0].col.is_none() || puntos[0].fila.is_none()) {
         return Err("referencia rara".into());
     }
@@ -270,7 +270,7 @@ fn partir_fuera_comillas(s: &str, sep: u8) -> Vec<&str> {
     v
 }
 
-/// `$'Hoja 1'.A1` da (Some("Hoja 1"), "A1"); `.A1` da (None, "A1").
+/// `$'Hoja 1'.A1` gives (Some("Hoja 1"), "A1"); `.A1` gives (None, "A1").
 fn hoja_y_celda(p: &str) -> Result<(Option<String>, &str), String> {
     let p = p.strip_prefix('$').unwrap_or(p);
     if let Some(r) = p.strip_prefix('\'') {
@@ -298,7 +298,7 @@ fn hoja_y_celda(p: &str) -> Result<(Option<String>, &str), String> {
     }
 }
 
-/// OpenFormula a Excel. Acepta `of:=…`, `oooc:=…`, `msoxl:=…` o solo `=…`; devuelve sin el `=`.
+/// OpenFormula to Excel. Accepts `of:=…`, `oooc:=…`, `msoxl:=…` or just `=…`; returns it without the `=`.
 pub fn a_excel(f: &str) -> Result<String, String> {
     let f = f.trim_start();
     if let Some(r) = f.strip_prefix("msoxl:=") {
@@ -323,7 +323,7 @@ pub fn a_excel(f: &str) -> Result<String, String> {
                 i = fin;
             }
             b'[' => {
-                // Hasta el corchete que cierra, sin hacer caso a los que van entre comillas.
+                // Up to the closing bracket, ignoring those inside quotes.
                 let mut j = i + 1;
                 let mut q = false;
                 while j < b.len() && (q || b[j] != b']') {
@@ -452,8 +452,8 @@ fn fin_error(b: &[u8], i: usize) -> usize {
     i + 1
 }
 
-/// Excel a OpenFormula, con `of:=` delante. `df` y `dc` mueven las referencias relativas
-/// (para las fórmulas compartidas de Excel, que se escriben una vez para muchas celdas).
+/// Excel to OpenFormula, with `of:=` in front. `df` and `dc` shift the relative references
+/// (for Excel's shared formulas, which are written once for many cells).
 pub fn a_odf(f: &str, df: i64, dc: i64) -> Result<String, String> {
     let s = f.trim_start_matches('=');
     let b = s.as_bytes();
@@ -461,7 +461,7 @@ pub fn a_odf(f: &str, df: i64, dc: i64) -> Result<String, String> {
     o.push_str("of:=");
     let mut i = 0;
     let mut llaves = 0;
-    // Lo último escrito era un operando por la derecha (referencia o paréntesis que cierra).
+    // The last thing written was a right-hand operand (a reference or a closing parenthesis).
     let mut operando = false;
     while i < b.len() {
         let c = b[i];
@@ -492,7 +492,7 @@ pub fn a_odf(f: &str, df: i64, dc: i64) -> Result<String, String> {
                 i += 1;
             }
             b' ' => {
-                // Un espacio entre dos referencias es la intersección.
+                // A space between two references is the intersection.
                 let mut k = i;
                 while k < b.len() && b[k] == b' ' {
                     k += 1;
@@ -576,12 +576,12 @@ fn mover(r: Ref, df: i64, dc: i64) -> Option<Ref> {
     Some(Ref { a, b, ..r })
 }
 
-/// Intenta leer una referencia de Excel que empieza en `i`: `A1`, `$A$1:B2`, `Hoja!A:A`, `'H 1'!1:3`,
-/// `H1:H3!A1`. Devuelve la referencia y dónde acaba, o `None` si lo que hay no es una referencia.
+/// Tries to read an Excel reference starting at `i`: `A1`, `$A$1:B2`, `Hoja!A:A`, `'H 1'!1:3`,
+/// `H1:H3!A1`. Returns the reference and where it ends, or `None` if what is there is not a reference.
 fn leer_ref_excel(s: &str, i: usize) -> Result<Option<(Ref, usize)>, String> {
     let b = s.as_bytes();
     let (mut hoja, mut hoja2, mut j) = (None, None, i);
-    // Nombre de hoja entre comillas o palabra seguida de `!`.
+    // Sheet name in quotes, or a word followed by `!`.
     if b[i] == b'\'' {
         let mut k = i + 1;
         let mut n = String::new();
@@ -631,7 +631,7 @@ fn leer_ref_excel(s: &str, i: usize) -> Result<Option<(Ref, usize)>, String> {
         while e < b.len() && (b[e].is_ascii_alphanumeric() || b[e] == b'$') {
             e += 1;
         }
-        // Un nombre o una función no son referencias: `LOG10(`, `A1B`, `Tabla1[`.
+        // A name or a function is not a reference: `LOG10(`, `A1B`, `Tabla1[`.
         if e == k || matches!(b.get(e), Some(b'(' | b'[' | b'_' | b'.' | b'\\' | b'?')) || b.get(e).is_some_and(|x| *x >= 0x80) {
             return None;
         }
@@ -639,7 +639,7 @@ fn leer_ref_excel(s: &str, i: usize) -> Result<Option<(Ref, usize)>, String> {
     };
     let Some((a, e)) = punto(j) else {
         if hoja.is_some() {
-            // `Hoja1!Nombre`: un nombre de una hoja.
+            // `Hoja1!Nombre`: a name scoped to a sheet.
             return Err("nombres de una hoja concreta".into());
         }
         return Ok(None);
@@ -648,7 +648,7 @@ fn leer_ref_excel(s: &str, i: usize) -> Result<Option<(Ref, usize)>, String> {
         (Some(b':'), Some((p, f))) => (Some(p), f),
         _ => (None, e),
     };
-    // Una columna o fila suelta (`A` o `3`) no es una referencia.
+    // A lone column or row (`A` or `3`) is not a reference.
     let completa = |p: &Punto| p.col.is_some() && p.fila.is_some();
     match bp {
         None if !completa(&a) => return Ok(None),
@@ -658,7 +658,7 @@ fn leer_ref_excel(s: &str, i: usize) -> Result<Option<(Ref, usize)>, String> {
     Ok(Some((Ref { hoja, hoja2, a, b: bp }, fin)))
 }
 
-/// Dirección de celda o rango de ODF sin corchetes (`$Hoja1.$A$1:.$B$2`) en la forma de Excel.
+/// ODF cell or range address without brackets (`$Hoja1.$A$1:.$B$2`) in Excel form.
 pub fn direccion_a_excel(s: &str) -> Result<String, String> {
     leer_ref_odf(s.trim()).map(|r| r.excel())
 }
@@ -685,7 +685,7 @@ pub fn direcciones(s: &str) -> Vec<&str> {
     v
 }
 
-/// Referencia de Excel con hoja (`Hoja1!$A$1:$B$2`) a dirección de ODF (`$Hoja1.$A$1:.$B$2`).
+/// Excel reference with a sheet (`Hoja1!$A$1:$B$2`) to an ODF address (`$Hoja1.$A$1:.$B$2`).
 pub fn direccion_a_odf(s: &str) -> Option<String> {
     match leer_ref_excel(s.trim(), 0) {
         Ok(Some((r, fin))) if fin == s.trim().len() => Some(r.odf()),
@@ -740,7 +740,7 @@ mod pruebas {
         assert_eq!(t("'It''s'!A1"), "of:=[$'It''s'.A1]");
         assert!(a_odf("Tabla1[Col]", 0, 0).is_err());
         assert!(a_odf("[1]Hoja1!A1", 0, 0).is_err());
-        // Compartida: se mueve lo relativo.
+        // Shared: the relative parts are shifted.
         assert_eq!(a_odf("A1+$B$1+B$1+Hoja2!$A2", 2, 1).unwrap(), "of:=[.B3]+[.$B$1]+[.C$1]+[$Hoja2.$A4]");
         assert_eq!(a_odf("A1", -1, 0).unwrap(), "of:=#REF!");
     }

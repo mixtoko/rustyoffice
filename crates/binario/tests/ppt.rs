@@ -1,5 +1,5 @@
-//! .ppt hecho con LibreOffice desde un PPTX escrito a mano (`pruebas/generar.py`): se traduce
-//! y se comprueba lo que enseña `presentacion`.
+//! .ppt made with LibreOffice from a hand-written PPTX (`pruebas/generar.py`): it is translated
+//! and what `presentacion` shows is checked.
 use ooxml::Paquete;
 use std::io::Read;
 
@@ -34,15 +34,15 @@ fn diapositivas_texto_formas_e_imagenes() {
     assert_eq!(p.notas[0], "Notas de la primera diapositiva");
     assert_eq!(p.notas[1], "");
     assert_eq!(p.notas[2], "Notas finales");
-    // Formato: título de 44 puntos en negrita y azul, viñetas, color, fuente y subrayado.
+    // Formatting: 44-point bold blue title, bullets, colour, font and underline.
     let s1 = parte(&c.bytes, "ppt/slides/slide1.xml");
     assert!(s1.contains(r#"sz="4400" b="1" i="0"><a:solidFill><a:srgbClr val="1F497D"/>"#), "{s1}");
     assert!(s1.contains(r#"<a:buChar char="•"/>"#));
     assert!(s1.contains(r#"<a:srgbClr val="FF0000"/>"#));
-    // LibreOffice guarda la Liberation Mono como su equivalente de Windows.
+    // LibreOffice stores Liberation Mono as its Windows equivalent.
     assert!(s1.contains(r#"u="sng""#) && s1.contains(r#"typeface="Courier New""#));
     assert!(s1.contains(r#"algn="ctr""#) && s1.contains(r#"algn="r""#));
-    // Rectángulo relleno con borde, elipse e imagen en su sitio (914400 EMU = 1 pulgada).
+    // Filled rectangle with a border, ellipse and image in place (914400 EMU = 1 inch).
     let s2 = parte(&c.bytes, "ppt/slides/slide2.xml");
     assert!(s2.contains(r#"<a:off x="914400" y="914400"/><a:ext cx="2743200" cy="1371600"/>"#), "{s2}");
     assert!(s2.contains(r#"<a:srgbClr val="4F81BD"/>"#) && s2.contains(r#"prst="ellipse""#));
@@ -51,7 +51,7 @@ fn diapositivas_texto_formas_e_imagenes() {
     assert!(z.by_name("ppt/media/imagen1.png").is_ok_and(|f| f.size() > 50));
 }
 
-/// Variantes estropeadas: ni pánicos ni cuelgues, y lo que sale lo lee `presentacion`.
+/// Corrupted variants: no panics or hangs, and whatever comes out is readable by `presentacion`.
 #[test]
 fn archivos_rotos() {
     let mut s = 0x9E37_79B9_7F4A_7C15u64;
@@ -67,7 +67,7 @@ fn archivos_rotos() {
     for k in 0..n {
         let mut b = VARIADO.to_vec();
         for _ in 0..1 + azar() % 12 {
-            // Casi todo lo interesante está en el flujo PowerPoint Document, al principio.
+            // Almost everything interesting is in the PowerPoint Document stream, at the start.
             let i = (azar() as usize) % if k % 2 == 0 { 20_000.min(b.len()) } else { b.len() };
             b[i] = match azar() % 4 {
                 0 => 0xFF,

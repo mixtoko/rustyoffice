@@ -1,4 +1,4 @@
-//! DOCX al modelo neutro.
+//! DOCX to the neutral model.
 use super::dom::{self, E, H};
 use super::modelo::*;
 use super::odt_leer::extension;
@@ -32,7 +32,7 @@ struct L {
     rels: Relaciones,
     tabla_estilos: HashMap<String, [Option<Option<Borde>>; 6]>,
     abstractos: HashMap<String, usize>,
-    /// numId → lista, inicios cambiados y si tiene numeración propia.
+    /// numId → list, changed start values and whether it has its own numbering.
     nums: HashMap<String, (usize, Vec<(u8, u32)>)>,
     inst_num: HashMap<String, u32>,
     inst_abs: HashMap<usize, u32>,
@@ -174,7 +174,7 @@ impl L {
         }
     }
 
-    // ---------- Estilos ----------
+    // ---------- Styles ----------
 
     fn estilos(&mut self, s: &E) {
         if let Some(d) = s.hijo("w:docDefaults") {
@@ -288,7 +288,7 @@ impl L {
         (estilo, c)
     }
 
-    // ---------- Numeración ----------
+    // ---------- Numbering ----------
 
     fn numeracion(&mut self, n: &E) {
         for a in n.hijos("w:abstractNum") {
@@ -354,7 +354,7 @@ impl L {
 
     fn en_lista(&mut self, num: &str, nivel: u8) -> Option<EnLista> {
         let (lista, cambios) = self.nums.get(num)?.clone();
-        // Los números del mismo formato abstracto siguen la cuenta, salvo que empiecen de nuevo.
+        // Numbers with the same abstract format continue the count, unless they start over.
         let inst = if cambios.is_empty() {
             *self.inst_abs.entry(lista).or_insert_with(|| {
                 self.sig_inst += 1;
@@ -374,7 +374,7 @@ impl L {
         Some(EnLista { lista, instancia: inst, nivel: nivel.min(8), reinicio, sin_numero: false })
     }
 
-    // ---------- Secciones ----------
+    // ---------- Sections ----------
 
     fn pagina_basica(&self, s: &E) -> Pagina {
         let mut p = Pagina::default();
@@ -432,7 +432,7 @@ impl L {
         if val(s, "w:vAlign").is_some_and(|v| v != "top") {
             self.doc.avisar("La alineación vertical de la página no se guarda en ODT.");
         }
-        // Lo que no se dice se hereda de la sección anterior.
+        // Whatever is not specified is inherited from the previous section.
         for x in s.elems() {
             let pie = x.es("w:footerReference");
             if !pie && !x.es("w:headerReference") {
@@ -465,14 +465,14 @@ impl L {
         Seccion { pagina: p, continua, bloques }
     }
 
-    // ---------- Cuerpo ----------
+    // ---------- Body ----------
 
     fn en_cuerpo(&mut self, c: &E, bloques: &mut Vec<Bloque>, cabs: &mut [Option<String>; 6]) {
         match c.n.as_str() {
             "w:p" => {
                 let p = self.parrafo(c);
                 let s = c.ruta(&["w:pPr", "w:sectPr"]);
-                // Word necesita un párrafo para cerrar la sección tras una tabla; ese no se ve.
+                // Word needs a paragraph to close the section after a table; that one is not visible.
                 let solo_cierre = s.is_some() && p.ins.is_empty() && matches!(bloques.last(), Some(Bloque::T(_)));
                 if !solo_cierre {
                     bloques.push(Bloque::P(p));
@@ -525,7 +525,7 @@ impl L {
                     r.lista = self.en_lista(num, nivel);
                 }
             } else if let Some((l, nivel)) = r.estilo.as_deref().and_then(|s| self.doc.estilo(s)).and_then(|s| s.lista) {
-                // Numeración puesta por el estilo: se deja en el estilo.
+                // Numbering set by the style: it is left in the style.
                 let _ = (l, nivel);
             }
             if let Some(m) = pr.hijo("w:rPr") {
@@ -632,8 +632,8 @@ impl L {
                         continue;
                     }
                     let t: String = x.texto().chars().filter(|c| *c != '\r').collect();
-                    // El resultado de un campo empieza aparte: si se pegara al texto de
-                    // antes, al cerrarse el campo se quedaría también ese texto.
+                    // The result of a field starts separately: if it were glued to the text
+                    // before it, that text would also be kept when the field is closed.
                     if self.campos.last().is_some_and(|c| c.resultado && c.desde == o.len()) && !t.is_empty() {
                         o.push(Ins::Texto { t: String::new(), estilo: estilo.clone(), pc: pc.clone() });
                     }
@@ -682,7 +682,7 @@ impl L {
                                 let desde = if c.resultado { c.desde.min(o.len()) } else { o.len() };
                                 let v: Vec<Ins> = o.drain(desde..).collect();
                                 let pc = v.iter().find_map(|i| if let Ins::Texto { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or(pc.clone());
-                                // Lo que no es texto del resultado se queda.
+                                // Whatever is not result text stays.
                                 let resto: Vec<Ins> = v.iter().filter(|i| !matches!(i, Ins::Texto { .. } | Ins::Tab { .. })).cloned().collect();
                                 o.push(Ins::Campo { campo: t, texto: textos(&v), pc });
                                 o.extend(resto);
@@ -709,7 +709,7 @@ impl L {
                     let mut cuerpo = self.bloques(&n);
                     self.campos = campos;
                     self.rels = guardadas;
-                    // La marca de la nota va aparte en ODF: fuera el espacio que la sigue.
+                    // The note mark goes separately in ODF: drop the space that follows it.
                     if let Some(Bloque::P(p)) = cuerpo.first_mut() {
                         if matches!(p.ins.first(), Some(Ins::Tab { .. })) {
                             p.ins.remove(0);
@@ -728,7 +728,7 @@ impl L {
                     o.push(Ins::Nota { final_, cuerpo, pc: pn });
                 }
                 "w:commentReference" => {
-                    // Comentario sin rango: va en este punto.
+                    // Comment without a range: it goes at this point.
                     let id = x.atr("w:id").unwrap_or("");
                     if let Some(i) = self.comentarios.get(id).copied() {
                         if !o.iter().any(|y| matches!(y, Ins::ComentFin(k) if *k == i)) && !self.coment_abiertos.contains(id) {
@@ -885,7 +885,7 @@ impl L {
         Some(Ins::Imagen(Imagen { medio, ancho, alto, ancla: None, descr: String::new() }))
     }
 
-    // ---------- Tablas ----------
+    // ---------- Tables ----------
 
     fn tabla(&mut self, t: &E) -> Tabla {
         let mut r = Tabla::default();
@@ -966,7 +966,7 @@ impl L {
                         celda.relleno = Some([v("w:top", "w:top", b[0]), v("w:bottom", "w:bottom", b[1]), v("w:left", "w:start", b[2]), v("w:right", "w:end", b[3])]);
                     }
                 }
-                // Los bordes de la tabla se reparten por celdas, como los quiere ODF.
+                // The table borders are distributed over the cells, as ODF wants them.
                 let fin = col + celda.span as usize >= r.columnas.len().max(1) || j + 1 == m;
                 let mut b: Bordes = [
                     if i == 0 { bt[0].clone() } else { bt[4].clone() },
@@ -1084,7 +1084,7 @@ fn recoger_celdas<'a>(t: &'a E, v: &mut Vec<&'a E>) {
     }
 }
 
-/// La rama de `mc:AlternateContent` que se entiende.
+/// The branch of `mc:AlternateContent` that we understand.
 fn elegir(x: &E) -> Option<&E> {
     let choice = x.hijos("mc:Choice").find(|c| c.atr("Requires").is_some_and(|r| r.split_whitespace().all(|p| matches!(p, "wps" | "wpg" | "w14" | "w15" | "wp14" | "a14"))));
     choice.or(x.hijo("mc:Fallback"))
@@ -1164,7 +1164,7 @@ fn enlace_campo(instr: &str) -> Option<String> {
     None
 }
 
-/// Viñetas de las fuentes de símbolos (zona privada de Unicode) a caracteres normales.
+/// Bullets from symbol fonts (Unicode private use area) to normal characters.
 fn vineta(s: &str) -> String {
     let c = s.chars().next().unwrap_or('•');
     let r = match c as u32 {
@@ -1257,7 +1257,7 @@ pub fn pp_de(p: &E) -> PropP {
     r
 }
 
-/// Arriba, abajo, izquierda, derecha, entre filas y entre columnas.
+/// Top, bottom, left, right, between rows and between columns.
 fn bordes_tabla(b: &E) -> [Option<Option<Borde>>; 6] {
     let mut r: [Option<Option<Borde>>; 6] = Default::default();
     for (i, ks) in [["w:top", "w:top"], ["w:bottom", "w:bottom"], ["w:left", "w:start"], ["w:right", "w:end"], ["w:insideH", "w:insideH"], ["w:insideV", "w:insideV"]].iter().enumerate() {

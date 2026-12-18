@@ -1,9 +1,9 @@
-//! Formatos de número: estilos de datos de ODF (`number:*-style`) ↔ códigos de Excel.
+//! Number formats: ODF data styles (`number:*-style`) ↔ Excel codes.
 use ooxml::arbol::escapar;
 use ooxml::xml::Nodo;
 use std::collections::HashMap;
 
-/// Idiomas más comunes: (idioma, país, LCID de Windows).
+/// Most common languages: (language, country, Windows LCID).
 const LOCALES: &[(&str, &str, u32)] = &[
     ("es", "ES", 0x0C0A),
     ("es", "MX", 0x080A),
@@ -25,7 +25,7 @@ const LOCALES: &[(&str, &str, u32)] = &[
     ("zh", "CN", 0x0804),
 ];
 
-/// Código de Excel para un estilo de datos de ODF; `None` si es el general.
+/// Excel code for an ODF data style; `None` if it is the general one.
 pub fn a_excel(nombre: &str, estilos: &HashMap<String, Nodo>) -> Option<String> {
     let n = estilos.get(nombre)?;
     let mapas: Vec<(String, String)> = n
@@ -45,7 +45,7 @@ pub fn a_excel(nombre: &str, estilos: &HashMap<String, Nodo>) -> Option<String> 
         return Some(propia);
     }
     let codigo = match cs.iter().map(|s| s.as_str()).collect::<Vec<_>>()[..] {
-        // Lo que escribe Calc para «positivo;negativo» y «positivo;negativo;cero».
+        // What Calc writes for "positive;negative" and "positive;negative;zero".
         [">=0"] | [">0"] => format!("{};{}", otra(&mapas[0].1), propia),
         [">0", "<0"] => format!("{};{};{}", otra(&mapas[0].1), otra(&mapas[1].1), propia),
         _ => {
@@ -73,7 +73,7 @@ fn color_excel(c: &str) -> Option<&'static str> {
     colores.iter().min_by_key(|x| (x.1 - r).pow(2) + (x.2 - g).pow(2) + (x.3 - b).pow(2)).map(|x| x.0)
 }
 
-/// Texto literal en un código de Excel.
+/// Literal text in an Excel code.
 fn literal(t: &str, o: &mut String, pct: bool, fecha: bool) {
     for ch in t.chars() {
         match ch {
@@ -88,7 +88,7 @@ fn literal(t: &str, o: &mut String, pct: bool, fecha: bool) {
             }
         }
     }
-    // Comillas seguidas: "a""b" se lee como dos trozos; se juntan.
+    // Consecutive quotes: "a""b" is read as two pieces; they are joined.
     let junto = o.replace("\"\"", "");
     *o = junto;
 }
@@ -125,14 +125,14 @@ fn seccion(n: &Nodo) -> Option<String> {
                 let d = num("decimal-places").unwrap_or(0).min(30);
                 let m = num("min-decimal-places").unwrap_or(d).min(d);
                 let mut e = entero(num("min-integer-digits").unwrap_or(1).min(30), h.atr("grouping") == Some("true"));
-                // Texto metido entre las cifras (`number:embedded-text`).
+                // Text placed among the digits (`number:embedded-text`).
                 let mut incrustado: Vec<(usize, String)> =
                     h.todos("embedded-text").filter_map(|t| Some((t.num::<usize>("position")?, t.texto.clone()))).collect();
                 incrustado.sort_by_key(|x| std::cmp::Reverse(x.0));
                 for (p, t) in incrustado {
                     let cifras = e.chars().filter(|c| matches!(c, '0' | '#')).count();
                     if p <= cifras {
-                        // Posición contando cifras desde la derecha.
+                        // Position counting digits from the right.
                         let mut vistas = 0;
                         let mut corte = 0;
                         for (i, c) in e.char_indices().rev() {
@@ -252,7 +252,7 @@ fn seccion(n: &Nodo) -> Option<String> {
         }
     }
     if !algo {
-        // Solo texto, o vacío: Excel necesita algo que enseñar.
+        // Only text, or empty: Excel needs something to show.
         if o.is_empty() {
             return None;
         }
@@ -263,7 +263,7 @@ fn seccion(n: &Nodo) -> Option<String> {
     Some(o)
 }
 
-/// Lo que se sabe de un código de Excel para elegir el tipo de valor en ODF.
+/// What is known about an Excel code, to choose the ODF value type.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Clase {
     Numero,
@@ -274,7 +274,7 @@ pub enum Clase {
     Texto,
 }
 
-/// Un trozo de una sección de un código de Excel.
+/// A piece of a section of an Excel code.
 #[derive(Clone, Debug, PartialEq)]
 enum Pieza {
     Lit(String),
@@ -333,7 +333,7 @@ fn leer_seccion(s: &str) -> Seccion {
             p.push(Pieza::Lit(std::mem::take(lit)));
         }
     };
-    // Para distinguir minutos de meses.
+    // To tell minutes from months.
     let mut tras_hora = false;
     while i < c.len() {
         let ch = c[i];
@@ -416,7 +416,7 @@ fn leer_seccion(s: &str) -> Seccion {
                 lit.push('%');
             }
             '0' | '#' | '?' | '.' | ',' => {
-                // Un bloque de cifras: entero, decimales, exponente o fracción.
+                // A block of digits: integer, decimals, exponent or fraction.
                 let ini = i;
                 let mut j = i;
                 while j < c.len() && matches!(c[j], '0' | '#' | '?' | '.' | ',' | '/' | 'E' | 'e' | '+' | '-' | ' ' | '1'..='9') {
@@ -473,7 +473,7 @@ fn leer_seccion(s: &str) -> Seccion {
                             Pieza::Fecha(if rep > 1 { "hh" } else { "h" }, false)
                         }
                         's' => {
-                            // Décimas: `ss.00`.
+                            // Tenths: `ss.00`.
                             let mut d = 0;
                             if c.get(i + rep) == Some(&'.') {
                                 d = c[i + rep + 1..].iter().take_while(|k| **k == '0').count();
@@ -565,21 +565,21 @@ impl Seccion {
     }
 }
 
-/// Clase de valor de un código de Excel (para elegir el `office:value-type`).
+/// Value kind of an Excel code (to choose the `office:value-type`).
 pub fn clase(codigo: &str) -> Clase {
     let s = partir(codigo);
     leer_seccion(s.first().map_or("", |s| s.as_str())).clase()
 }
 
-/// Estilo de datos de ODF para un código de Excel: el XML de uno o varios elementos, el principal
-/// con `nombre`. `None` si es el general.
+/// ODF data style for an Excel code: the XML of one or more elements, the main one
+/// named `nombre`. `None` if it is the general one.
 pub fn a_odf(nombre: &str, codigo: &str) -> Option<String> {
     let codigo = codigo.trim();
     if codigo.is_empty() || codigo.eq_ignore_ascii_case("general") {
         return None;
     }
     let mut secs: Vec<Seccion> = partir(codigo).iter().map(|s| leer_seccion(s)).collect();
-    // La cuarta sección es para el texto: ODF no la tiene.
+    // The fourth section is for text: ODF does not have it.
     secs.truncate(3);
     let explicitas = secs.iter().any(|s| s.cond.is_some());
     let mut o = String::new();
@@ -588,7 +588,7 @@ pub fn a_odf(nombre: &str, codigo: &str) -> Option<String> {
         escribir_estilo(&mut o, nombre, &secs[0], &[]);
         return Some(o);
     }
-    // Las primeras secciones van aparte, y la última es la principal y las enlaza.
+    // The first sections go separately, and the last one is the main one and links them.
     let mut mapas = vec![];
     for (k, s) in secs[..n - 1].iter().enumerate() {
         let sub = format!("{nombre}P{k}");
@@ -599,7 +599,7 @@ pub fn a_odf(nombre: &str, codigo: &str) -> Option<String> {
             (None, 1, _, _) => "value()<0".into(),
             _ => continue,
         };
-        // Excel enseña el valor absoluto en la sección de los negativos.
+        // Excel shows the absolute value in the negative section.
         escribir_estilo(&mut o, &sub, s, &[]);
         mapas.push((cond, sub));
     }
@@ -711,7 +711,7 @@ fn escribir_estilo(o: &mut String, nombre: &str, s: &Seccion, mapas: &[(String, 
                     "min1" | "min2" => format!("<number:minutes{}/>", largo(*t != "min1")),
                     _ => String::new(),
                 };
-                // En una hora, `mm` son minutos.
+                // Within a time, `mm` means minutes.
                 let e = if clase == Clase::Hora && e.starts_with("<number:month") && !e.contains("textual") {
                     e.replace("number:month", "number:minutes")
                 } else {
@@ -768,7 +768,7 @@ mod pruebas {
             let n = Nodo::leer(format!("<r>{x}</r>").as_bytes()).unwrap_or_else(|e| panic!("{c}: {e} {x}"));
             let e: HashMap<String, Nodo> = n.hijos.into_iter().map(|h| (h.atr("name").unwrap().to_string(), h)).collect();
             let v = a_excel("N", &e).unwrap();
-            // Los literales salen entre comillas: se comparan sin ellas.
+            // Literals come out in quotes: they are compared without them.
             assert_eq!(v.replace('"', ""), c, "{x}");
         }
         assert_eq!(clase("dd/mm/yyyy"), Clase::Fecha);

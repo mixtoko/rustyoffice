@@ -1,4 +1,4 @@
-//! Modelo neutro a DOCX.
+//! Neutral model to DOCX.
 use super::dom::esc;
 use super::modelo::*;
 use std::collections::HashMap;
@@ -9,7 +9,7 @@ const T: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml"
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 const ESPACIOS: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\"";
 
-/// Nombres de estilo conocidos: ODF, identificador de Word y nombre de Word.
+/// Known style names: ODF, Word identifier and Word name.
 pub const CONOCIDOS: &[(&str, &str, &str)] = &[
     ("Standard", "Normal", "Normal"),
     ("Heading", "Heading", "Heading"),
@@ -82,12 +82,12 @@ struct Esc<'a> {
     marcas: HashMap<String, u32>,
     sig_marca: u32,
     cambio: Option<(TipoCambio, usize, String, String)>,
-    /// Lo que va al principio del próximo párrafo (la marca de una nota).
+    /// What goes at the start of the next paragraph (the mark of a note).
     prefijo: Option<String>,
     partes: Vec<(String, String, Rels)>,
     cabeceras: Vec<(Vec<Bloque>, String)>,
     pares: bool,
-    /// Relaciones de las notas al pie y finales (sus imágenes y enlaces).
+    /// Relationships of the footnotes and endnotes (their images and links).
     rnotas: Rels,
     rfinales: Rels,
 }
@@ -123,7 +123,7 @@ pub fn escribir(d: &Doc) -> Result<Vec<u8>, String> {
     for (i, s) in d.secciones.iter().enumerate() {
         let sect = e.sect(s, i == 0, &mut rels);
         if i + 1 < n {
-            // La sección acaba en su último párrafo; si acaba en tabla, en uno vacío.
+            // The section ends in its last paragraph; if it ends in a table, in an empty one.
             match s.bloques.split_last() {
                 Some((Bloque::P(p), resto)) => {
                     e.bloques(resto, &mut cuerpo, &mut rels);
@@ -245,7 +245,7 @@ pub fn escribir(d: &Doc) -> Result<Vec<u8>, String> {
     super::zip(partes, false)
 }
 
-/// Fecha de ODF (`2024-01-02T03:04:05.123`) como la quiere Word.
+/// ODF date (`2024-01-02T03:04:05.123`) the way Word wants it.
 fn fecha(f: &str) -> String {
     let f = f.split('.').next().unwrap_or("");
     if f.len() >= 19 { format!("{}Z", &f[..19]) } else { f.to_string() }
@@ -406,7 +406,7 @@ impl Esc<'_> {
         if let (Some(n), None) = (self.instancias.get(&k), en.reinicio) {
             return *n;
         }
-        // Otra numeración del mismo estilo empieza de nuevo; la primera, no hace falta.
+        // Another numbering of the same style starts over; the first one does not need to.
         let usada = self.instancias.keys().any(|x| x.0 == en.lista);
         let n = self.nuevo_num(en.lista, en.reinicio.map(|r| (en.nivel, r)), usada && en.reinicio.is_none());
         self.instancias.insert(k, n);
@@ -534,7 +534,7 @@ impl Esc<'_> {
         o
     }
 
-    // ---------- Cuerpo ----------
+    // ---------- Body ----------
 
     fn bloques(&mut self, bs: &[Bloque], o: &mut String, rels: &mut Rels) {
         for b in bs {
@@ -692,7 +692,7 @@ impl Esc<'_> {
         o.push_str("</w:p>");
     }
 
-    /// Un trozo de texto, dentro de su cambio si lo hay.
+    /// A run of text, inside its tracked change if there is one.
     fn run(&self, o: &mut String, rpr: &str, x: &str) {
         let (ini, fin) = match &self.cambio {
             Some((t, id, autor, f)) => {
@@ -872,7 +872,7 @@ impl Esc<'_> {
             let _ = write!(o, "<w:gridCol w:w=\"{}\"/>", tw(*c));
         }
         o.push_str("</w:tblGrid>");
-        // Formato de la celda que empieza cada combinación vertical, por columna.
+        // Formatting of the cell that starts each vertical merge, per column.
         let mut arriba: HashMap<usize, &Celda> = HashMap::new();
         for f in &t.filas {
             o.push_str("<w:tr>");
@@ -953,7 +953,7 @@ impl Esc<'_> {
         o.push_str("</w:tbl>");
     }
 
-    // ---------- Secciones ----------
+    // ---------- Sections ----------
 
     fn cabecera(&mut self, b: &[Bloque], pie: bool) -> String {
         if let Some((_, n)) = self.cabeceras.iter().find(|(x, n)| x == b && n.starts_with(if pie { "footer" } else { "header" })) {
@@ -1073,7 +1073,7 @@ pub fn resalte_por_nombre(n: &str) -> Option<&'static str> {
     RESALTES.iter().find(|x| x.1 == n).map(|x| x.0)
 }
 
-/// Propiedades de carácter en el orden que pide Word.
+/// Character properties in the order Word requires.
 fn rpr(c: &PropC, estilo: Option<&str>) -> String {
     let mut o = String::new();
     if let Some(s) = estilo {

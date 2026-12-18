@@ -3,7 +3,7 @@ use super::modelo::*;
 use dibujo::Fuentes;
 use std::path::PathBuf;
 
-/// ODP hecho por LibreOffice a partir de `pruebas/hacer_pptx.py`.
+/// ODP made by LibreOffice from `pruebas/hacer_pptx.py`.
 pub(super) fn fijo(n: &str) -> Vec<u8> {
     std::fs::read(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("pruebas").join(n)).unwrap()
 }
@@ -17,7 +17,7 @@ fn temporal(n: &str, b: &[u8]) -> PathBuf {
 }
 
 pub(super) fn abrir(b: &[u8], n: &str) -> presentacion::Presentacion {
-    // Para mirarlo a mano: ODF_VOLCAR=carpeta cargo test.
+    // To inspect it by hand: ODF_VOLCAR=folder cargo test.
     if let Ok(d) = std::env::var("ODF_VOLCAR") {
         let _ = std::fs::write(PathBuf::from(d).join(n), b);
     }
@@ -62,7 +62,7 @@ fn pptx_a_odp_y_vuelta() {
     assert_eq!(a.notas, b.notas);
 }
 
-/// Un ODP con los elementos nativos de LibreOffice (rect, elipse, polígono, camino...).
+/// An ODP with LibreOffice's native elements (rect, ellipse, polygon, path...).
 pub(super) fn odp_nativo() -> Vec<u8> {
     use std::io::{Read, Write};
     let mut png = vec![];
@@ -146,7 +146,7 @@ fn odp_nativo_a_pptx() {
     }
     assert_eq!(p.ocultas, [false, false, true]);
     assert_eq!(p.notas[2], "Nota nativa");
-    // Sitios y tamaños: los del ODP, también al volver a leer el PPTX.
+    // Positions and sizes: those of the ODP, also when reading the PPTX back.
     let v = modelo_pptx(&c.bytes);
     let caja = |m: &Pres, n: &str| m.laminas[1].formas.iter().find(|f| f.nombre == n).map(|f| f.caja).unwrap();
     for m in [&m, &v] {
@@ -167,7 +167,7 @@ fn odp_nativo_a_pptx() {
     assert_eq!(linea.color.unwrap().rgb, 0x008000);
     let tr = v.laminas[0].transicion.clone().unwrap();
     assert_eq!((tr.nombre.as_str(), tr.dur_ms), ("wipe", Some(1000)));
-    // Y otra vez a ODP sin perder texto.
+    // And back to ODP without losing text.
     let odp2 = de_pptx(&c.bytes).unwrap();
     let p2 = abrir(&a_pptx(&odp2.bytes).unwrap().bytes, "nativo2.pptx");
     let t2: Vec<String> = p2.paginas.iter().map(|g| g.texto()).collect();
@@ -178,7 +178,7 @@ fn odp_nativo_a_pptx() {
     assert_eq!((k.x, k.y, k.w, k.h), (720_000, 1_080_000, 1_440_000, 720_000));
 }
 
-/// Páginas de texto del PDF que saca LibreOffice de un ODP; `None` si no está instalado.
+/// Text pages of the PDF LibreOffice produces from an ODP; `None` if it is not installed.
 fn libreoffice(odp: &[u8], n: &str) -> Option<Vec<String>> {
     use std::process::{Command, Stdio};
     let hay = |p: &str| Command::new("which").arg(p).stdout(Stdio::null()).stderr(Stdio::null()).status().is_ok_and(|s| s.success());
@@ -211,7 +211,7 @@ fn libreoffice(odp: &[u8], n: &str) -> Option<Vec<String>> {
     Some(v)
 }
 
-/// Palabras, sin viñetas ni números de lista.
+/// Words, without bullets or list numbers.
 fn palabras(s: &str) -> Vec<String> {
     s.split_whitespace().filter(|w| w.chars().any(|c| c.is_alphabetic())).map(|w| w.trim_start_matches(|c: char| !c.is_alphanumeric()).to_string()).collect()
 }
@@ -221,7 +221,7 @@ fn libreoffice_abre_el_odp() {
     for (n, orig) in [("de_pptx.odp", fijo("laminas.pptx")), ("nativo.odp", de_pptx(&a_pptx(&odp_nativo()).unwrap().bytes).unwrap().bytes)] {
         let odp = if n == "de_pptx.odp" { de_pptx(&orig).unwrap().bytes } else { orig.clone() };
         let Some(paginas) = libreoffice(&odp, n) else { return };
-        // El PDF no lleva las ocultas.
+        // The PDF does not include the hidden slides.
         let p = abrir(&a_pptx(&odp).unwrap().bytes, "lo.pptx");
         let visibles: Vec<String> = p.paginas.iter().zip(&p.ocultas).filter(|x| !*x.1).map(|x| x.0.texto()).collect();
         assert_eq!(paginas.len(), visibles.len(), "{n}");
@@ -235,8 +235,8 @@ fn libreoffice_abre_el_odp() {
     }
 }
 
-/// Mide con presentaciones grandes de `ODF_MEDIR` (grande.odp y grande.pptx, de `hacer_pptx.py --grande 50`):
-/// `ODF_MEDIR=carpeta cargo test --release -p odf -- --ignored --nocapture medir`.
+/// Measures with large presentations from `ODF_MEDIR` (grande.odp and grande.pptx, from `hacer_pptx.py --grande 50`):
+/// `ODF_MEDIR=folder cargo test --release -p odf -- --ignored --nocapture medir`.
 #[test]
 #[ignore]
 fn medir() {
@@ -256,7 +256,7 @@ fn medir() {
     eprintln!("ODP {} KB -> PPTX {} KB en {:?}; PPTX {} KB -> ODP {} KB en {:?}; abrir el PPTX ({} diapositivas): {:?}", odp.len() / 1024, a.bytes.len() / 1024, t_a, pptx.len() / 1024, b.bytes.len() / 1024, t_b, p.paginas.len(), t_abrir);
 }
 
-/// Rehace un zip cambiando el texto de sus XML.
+/// Rebuilds a zip changing the text of its XML parts.
 pub(super) fn retocar(b: &[u8], f: &dyn Fn(&str, String) -> String) -> Vec<u8> {
     use std::io::{Read, Write};
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
@@ -280,7 +280,7 @@ fn entradas_rotas_no_revientan() {
     assert!(a_pptx(b"").is_err() && de_pptx(b"basura").is_err());
     let odps = [odp_nativo(), fijo("laminas.odp")];
     let pptxs = [fijo("laminas.pptx"), a_pptx(&odp_nativo()).unwrap().bytes];
-    // Números disparatados en todos los atributos numéricos.
+    // Nonsensical numbers in every numeric attribute.
     let disparates = ["99999999999999cm", "-1e308cm", "NaN", "1e400", "-99999999999999999999", "0", "inf"];
     let num = regex_simple;
     for d in disparates {
@@ -293,7 +293,7 @@ fn entradas_rotas_no_revientan() {
             let _ = de_pptx(&r);
         }
     }
-    // Recortes: cada XML cortado por varios sitios.
+    // Truncations: each XML cut at several places.
     for k in 1..12 {
         let cortar = |_: &str, s: String| {
             let mut c = s.len() * k / 12;
@@ -309,14 +309,14 @@ fn entradas_rotas_no_revientan() {
             let _ = de_pptx(&retocar(b, &cortar));
         }
     }
-    // Referencias a partes que no existen y relaciones en bucle.
+    // References to parts that do not exist and relationships in a loop.
     let r = retocar(&pptxs[0], &|_, s| s.replace("slideLayout1.xml", "noexiste.xml").replace("../media/a.png", "../slides/slide1.xml"));
     let _ = de_pptx(&r);
     let r = retocar(&odps[0], &|_, s| s.replace("Pictures/p.png", "../../etc/passwd").replace("draw:master-page-name=\"Fondo\"", "draw:master-page-name=\"Nada\""));
     let _ = a_pptx(&r);
 }
 
-/// Cambia cada valor de atributo que empieza por cifra o signo por `d`.
+/// Replaces every attribute value that starts with a digit or sign with `d`.
 pub(super) fn regex_simple(s: &str, d: &str) -> String {
     let mut o = String::with_capacity(s.len());
     let mut resto = s;

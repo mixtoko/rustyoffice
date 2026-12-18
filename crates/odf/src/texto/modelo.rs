@@ -1,8 +1,8 @@
-//! Documento de texto neutro, entre ODT y DOCX.
+//! Neutral text document, between ODT and DOCX.
 //!
-//! Cada formato se lee a este modelo y se escribe desde él: así las reglas de cada uno viven en
-//! un solo sitio y la ida y vuelta se puede comprobar. Medidas en puntos; colores en `RRGGBB`.
-//! Las posiciones de tabulación cuentan desde el margen de la página, como en Word.
+//! Each format is read into this model and written from it: that way each format's rules live in
+//! a single place and the round trip can be checked. Measurements in points; colours as `RRGGBB`.
+//! Tab positions count from the page margin, as in Word.
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sub {
@@ -22,7 +22,7 @@ pub enum Vert {
     Sub,
 }
 
-/// Formato de carácter. `None` es heredar.
+/// Character formatting. `None` means inherit.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PropC {
     pub fuente: Option<String>,
@@ -32,18 +32,18 @@ pub struct PropC {
     pub negrita: Option<bool>,
     pub cursiva: Option<bool>,
     pub subrayado: Option<Sub>,
-    /// 0 sin tachar, 1 simple, 2 doble.
+    /// 0 no strikethrough, 1 single, 2 double.
     pub tachado: Option<u8>,
     pub vertical: Option<Vert>,
-    /// `RRGGBB` o `auto`.
+    /// `RRGGBB` or `auto`.
     pub color: Option<String>,
-    /// Color de fondo del texto (resaltado).
+    /// Background colour of the text (highlight).
     pub resaltado: Option<String>,
     pub versalitas: Option<bool>,
     pub mayusculas: Option<bool>,
     pub oculto: Option<bool>,
     pub espaciado: Option<f32>,
-    /// Escala horizontal en %.
+    /// Horizontal scale in %.
     pub escala: Option<u16>,
     /// `es-ES`.
     pub idioma: Option<String>,
@@ -51,7 +51,7 @@ pub struct PropC {
     pub sombra: Option<bool>,
 }
 impl PropC {
-    /// Pone encima lo que `o` define.
+    /// Overlays what `o` defines.
     pub fn encima(&mut self, o: &PropC) {
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
         m!(fuente, fuente_asia, fuente_cs, tam, negrita, cursiva, subrayado, tachado, vertical, color, resaltado, versalitas, mayusculas, oculto, espaciado, escala, idioma, contorno, sombra);
@@ -70,7 +70,7 @@ pub enum Alin {
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Interl {
-    /// Múltiplo de la línea sencilla.
+    /// Multiple of single line spacing.
     Prop(f32),
     Exacto(f32),
     Minimo(f32),
@@ -100,10 +100,10 @@ pub struct Borde {
     pub ancho: f32,
     pub estilo: EstiloBorde,
     pub color: String,
-    /// Separación del texto.
+    /// Spacing from the text.
     pub espacio: f32,
 }
-/// Arriba, abajo, izquierda, derecha. `Some(None)` es «sin borde» explícito.
+/// Top, bottom, left, right. `Some(None)` is an explicit "no border".
 pub type Bordes = [Option<Option<Borde>>; 4];
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -111,7 +111,7 @@ pub struct PropP {
     pub alin: Option<Alin>,
     pub izq: Option<f32>,
     pub der: Option<f32>,
-    /// Sangría de primera línea; negativa es francesa.
+    /// First-line indent; negative is a hanging indent.
     pub primera: Option<f32>,
     pub antes: Option<f32>,
     pub despues: Option<f32>,
@@ -123,7 +123,7 @@ pub struct PropP {
     pub salto_antes: Option<bool>,
     pub fondo: Option<String>,
     pub bordes: Option<Bordes>,
-    /// Nivel de esquema, 1 a 9.
+    /// Outline level, 1 to 9.
     pub esquema: Option<u8>,
     pub dcha_izq: Option<bool>,
 }
@@ -135,16 +135,16 @@ pub enum TipoEstilo {
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Estilo {
-    /// Nombre interno del formato de origen (`Heading_20_1`, `Heading1`…).
+    /// Internal name in the source format (`Heading_20_1`, `Heading1`…).
     pub id: String,
-    /// Nombre que ve el usuario.
+    /// Name the user sees.
     pub nombre: String,
     pub tipo: TipoEstilo,
     pub padre: Option<String>,
     pub siguiente: Option<String>,
     pub pp: PropP,
     pub pc: PropC,
-    /// Lista y nivel que pone el estilo (títulos numerados).
+    /// List and level set by the style (numbered headings).
     pub lista: Option<(usize, u8)>,
 }
 
@@ -168,11 +168,11 @@ pub enum Sigue {
 #[derive(Clone, Debug, PartialEq)]
 pub struct Nivel {
     pub formato: FormatoNum,
-    /// Como en Word: `%1.%2.`; en viñetas, el carácter.
+    /// As in Word: `%1.%2.`; for bullets, the character.
     pub texto: String,
     pub inicio: u32,
     pub izq: f32,
-    /// Sangría francesa (positiva).
+    /// Hanging indent (positive).
     pub sangria: f32,
     pub tab: Option<f32>,
     pub sigue: Sigue,
@@ -186,7 +186,7 @@ impl Default for Nivel {
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Lista {
-    /// Nombre del estilo de lista de ODF, si lo tenía.
+    /// Name of the ODF list style, if it had one.
     pub nombre: Option<String>,
     pub niveles: Vec<Nivel>,
 }
@@ -194,12 +194,12 @@ pub struct Lista {
 #[derive(Clone, Debug, PartialEq)]
 pub struct EnLista {
     pub lista: usize,
-    /// Numeraciones que siguen la cuenta comparten instancia.
+    /// Numberings that continue the count share an instance.
     pub instancia: u32,
     pub nivel: u8,
-    /// Empieza a contar de nuevo aquí en este número.
+    /// Restarts the count here at this number.
     pub reinicio: Option<u32>,
-    /// Párrafo dentro de la lista pero sin número (`list-header`).
+    /// Paragraph inside the list but without a number (`list-header`).
     pub sin_numero: bool,
 }
 
@@ -265,16 +265,16 @@ pub struct Ancla {
     pub alin_h: Option<AlinH>,
     pub alin_v: Option<AlinV>,
     pub ajuste: Ajuste,
-    /// Separación del texto alrededor.
+    /// Spacing from the surrounding text.
     pub margen: f32,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Imagen {
-    /// Índice en `Doc::medios`.
+    /// Index into `Doc::medios`.
     pub medio: usize,
     pub ancho: f32,
     pub alto: f32,
-    /// `None` va en línea con el texto.
+    /// `None` sits inline with the text.
     pub ancla: Option<Ancla>,
     pub descr: String,
 }
@@ -316,7 +316,7 @@ pub enum Ins {
     Tab { pc: PropC },
     Salto(Salto),
     Campo { campo: Campo, texto: String, pc: PropC },
-    /// Destino: dirección o `#marcador`.
+    /// Target: address or `#bookmark`.
     EnlaceIni(String),
     EnlaceFin,
     MarcaIni(String),
@@ -325,7 +325,7 @@ pub enum Ins {
     Imagen(Imagen),
     Cuadro(Box<Cuadro>),
     Rotulo(Box<Rotulo>),
-    /// Índice en `Doc::comentarios`.
+    /// Index into `Doc::comentarios`.
     ComentIni(usize),
     ComentFin(usize),
     CambioIni { id: usize, tipo: TipoCambio, autor: String, fecha: String },
@@ -338,7 +338,7 @@ pub enum Ins {
 pub struct Parrafo {
     pub estilo: Option<String>,
     pub pp: PropP,
-    /// Formato de la marca de fin de párrafo.
+    /// Formatting of the end-of-paragraph mark.
     pub pc: PropC,
     pub lista: Option<EnLista>,
     pub ins: Vec<Ins>,
@@ -359,8 +359,8 @@ impl Parrafo {
 }
 
 impl Parrafo {
-    /// El párrafo partido por sus saltos de página y de columna, que en ODF van entre párrafos:
-    /// salto de antes, contenido y salto de después. Los trozos vacíos se quitan.
+    /// The paragraph split at its page and column breaks, which in ODF go between paragraphs:
+    /// break before, content and break after. Empty pieces are removed.
     pub fn trozos(&self) -> Vec<(Option<Salto>, &[Ins], Option<Salto>)> {
         let es = |i: &Ins| matches!(i, Ins::Salto(Salto::Pagina | Salto::Columna));
         if !self.ins.iter().any(es) {
@@ -409,7 +409,7 @@ pub struct Celda {
     pub vmerge: VMerge,
     pub fondo: Option<String>,
     pub bordes: Bordes,
-    /// Arriba, abajo, izquierda, derecha.
+    /// Top, bottom, left, right.
     pub relleno: Option<[f32; 4]>,
     pub valign: Option<VAlin>,
     pub bloques: Vec<Bloque>,
@@ -421,7 +421,7 @@ impl Default for Celda {
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Fila {
-    /// Alto y si es exacto (si no, mínimo).
+    /// Height and whether it is exact (otherwise, minimum).
     pub alto: Option<(f32, bool)>,
     pub cabecera: bool,
     pub no_partir: bool,
@@ -446,7 +446,7 @@ pub enum Bloque {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Cabeceras {
     pub normal: Option<Vec<Bloque>>,
-    /// `Some` si la primera página es distinta (aunque vaya vacía).
+    /// `Some` if the first page is different (even if it is empty).
     pub primera: Option<Vec<Bloque>>,
     pub pares: Option<Vec<Bloque>>,
 }
@@ -455,9 +455,9 @@ pub struct Pagina {
     pub ancho: f32,
     pub alto: f32,
     pub horizontal: bool,
-    /// Arriba, derecha, abajo, izquierda; como en Word: hasta el cuerpo del texto.
+    /// Top, right, bottom, left; as in Word: up to the body text.
     pub margen: [f32; 4],
-    /// Del borde del papel al encabezado y al pie.
+    /// From the edge of the paper to the header and to the footer.
     pub dist_cab: f32,
     pub dist_pie: f32,
     pub cab: Cabeceras,
@@ -475,7 +475,7 @@ pub struct Pagina {
 }
 impl Default for Pagina {
     fn default() -> Pagina {
-        // A4 con los márgenes de LibreOffice.
+        // A4 with LibreOffice's margins.
         Pagina {
             ancho: 595.3,
             alto: 841.9,
@@ -498,7 +498,7 @@ impl Default for Pagina {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Seccion {
     pub pagina: Pagina,
-    /// Sigue en la misma página que la anterior (cambia solo las columnas).
+    /// Continues on the same page as the previous one (only the columns change).
     pub continua: bool,
     pub bloques: Vec<Bloque>,
 }
@@ -519,7 +519,7 @@ pub struct Doc {
     pub listas: Vec<Lista>,
     pub secciones: Vec<Seccion>,
     pub comentarios: Vec<Comentario>,
-    /// Nombre (con extensión) y contenido.
+    /// Name (with extension) and contents.
     pub medios: Vec<(String, Vec<u8>)>,
     pub titulo: Option<String>,
     pub autor: Option<String>,
@@ -535,7 +535,7 @@ impl Doc {
     pub fn estilo(&self, id: &str) -> Option<&Estilo> {
         self.estilos.iter().find(|e| e.id == id)
     }
-    /// Texto de todos los párrafos del cuerpo, para comprobar conversiones.
+    /// Text of all the body paragraphs, to check conversions.
     pub fn textos(&self) -> Vec<String> {
         let mut v = vec![];
         for s in &self.secciones {
@@ -552,13 +552,13 @@ fn textos(b: &[Bloque], v: &mut Vec<String>) {
                     v.push(Parrafo { ins: ins.to_vec(), ..Default::default() }.texto());
                 }
             }
-            // Lo de dentro de una celda combinada con la de arriba no se ve.
+            // The contents of a cell merged with the one above are not visible.
             Bloque::T(t) => t.filas.iter().flat_map(|f| &f.celdas).filter(|c| c.vmerge != VMerge::Sigue).for_each(|c| textos(&c.bloques, v)),
         }
     }
 }
 
-/// Longitud de ODF (`2.5cm`, `12pt`, `0.5in`…) en puntos.
+/// ODF length (`2.5cm`, `12pt`, `0.5in`…) in points.
 pub fn medida(s: &str) -> Option<f32> {
     let s = s.trim();
     let i = s.find(|c: char| c.is_ascii_alphabetic() || c == '%').unwrap_or(s.len());
@@ -578,7 +578,7 @@ pub fn medida(s: &str) -> Option<f32> {
     };
     Some((v * k).clamp(-1e6, 1e6))
 }
-/// Puntos escritos para ODF.
+/// Points written for ODF.
 pub fn pt(v: f32) -> String {
     let s = format!("{:.2}", v);
     let s = s.trim_end_matches('0').trim_end_matches('.');

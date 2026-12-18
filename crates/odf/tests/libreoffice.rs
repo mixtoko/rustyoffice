@@ -1,4 +1,4 @@
-//! LibreOffice abre lo que se escribe y ve el mismo texto. Se salta si no está instalado.
+//! LibreOffice opens what we write and sees the same text. Skipped if it is not installed.
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -18,7 +18,7 @@ fn soffice() -> Option<PathBuf> {
     p.exists().then(|| p.to_path_buf())
 }
 
-/// Convierte con un perfil propio y devuelve las rutas de salida.
+/// Converts with its own profile and returns the output paths.
 fn convertir(dir: &Path, filtro: &str, archivos: &[&Path]) -> Vec<PathBuf> {
     let html = archivos.iter().all(|a| a.extension().is_some_and(|e| e == "html"));
     let perfil = dir.join("perfil");
@@ -58,18 +58,18 @@ fn libreoffice_lee_lo_que_se_escribe() {
     std::fs::create_dir_all(&dir).unwrap();
     let html = dir.join("origen.html");
     std::fs::write(&html, HTML).unwrap();
-    // LibreOffice hace un ODT y un DOCX de verdad a partir del HTML.
+    // LibreOffice makes a real ODT and DOCX from the HTML.
     let odt = dir.join("lo.odt");
     std::fs::rename(convertir(&dir, "odt:writer8", &[&html]).remove(0), &odt).unwrap();
     let docx = dir.join("lo_word.docx");
     std::fs::rename(convertir(&dir, "docx:MS Word 2007 XML", &[&html]).remove(0), &docx).unwrap();
 
-    // ODT de LibreOffice → DOCX propio, y DOCX de LibreOffice → ODT propio.
+    // LibreOffice's ODT → our DOCX, and LibreOffice's DOCX → our ODT.
     let propio_docx = dir.join("propio_docx.docx");
     std::fs::write(&propio_docx, odf::texto::a_docx(&std::fs::read(&odt).unwrap()).unwrap().bytes).unwrap();
     let propio_odt = dir.join("propio_odt.odt");
     std::fs::write(&propio_odt, odf::texto::de_docx(&std::fs::read(&docx).unwrap()).unwrap().bytes).unwrap();
-    // Y la vuelta completa: ODT → DOCX → ODT.
+    // And the full round trip: ODT → DOCX → ODT.
     let vuelta = dir.join("vuelta.odt");
     let d = odf::texto::a_docx(&std::fs::read(&odt).unwrap()).unwrap().bytes;
     std::fs::write(&vuelta, odf::texto::de_docx(&d).unwrap().bytes).unwrap();
@@ -83,7 +83,7 @@ fn libreoffice_lee_lo_que_se_escribe() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// Un ODG de dos páginas con texto, formas, una línea con flecha y un conector pegado a dos formas.
+/// A two-page ODG with text, shapes, a line with an arrow and a connector glued to two shapes.
 fn dibujo_de_prueba() -> Vec<u8> {
     use std::io::Write;
     let ns = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3""#;
@@ -116,8 +116,8 @@ fn dibujo_de_prueba() -> Vec<u8> {
     w.finish().unwrap().into_inner()
 }
 
-/// LibreOffice Draw abre el ODG que se escribe (el de partida y el que sale de ida y vuelta por
-/// PPTX), con las dos páginas y su texto. Hay que pedirlo: `cargo test -p odf -- --ignored libreoffice`.
+/// LibreOffice Draw opens the ODG we write (the original one and the one that makes the round trip
+/// through PPTX), with both pages and their text. It must be asked for: `cargo test -p odf -- --ignored libreoffice`.
 #[test]
 #[ignore]
 fn libreoffice_abre_el_dibujo() {
@@ -129,7 +129,7 @@ fn libreoffice_abre_el_dibujo() {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let origen = dibujo_de_prueba();
-    // El de LibreOffice como referencia y el que escribe `de_pptx_dibujo` tras pasar por PPTX.
+    // LibreOffice's one as the reference and the one `de_pptx_dibujo` writes after going through PPTX.
     let pptx = odf::laminas::a_pptx(&origen).unwrap();
     let propio = odf::laminas::de_pptx_dibujo(&pptx.bytes).unwrap();
     assert!(propio.avisos.is_empty(), "{:?}", propio.avisos);
@@ -148,7 +148,7 @@ fn libreoffice_abre_el_dibujo() {
         }
         let t = Command::new("pdftotext").arg(pdf).arg("-").output().unwrap();
         let t = String::from_utf8_lossy(&t.stdout).to_string();
-        // El texto se parte en líneas según el ancho de la forma: se compara sin saltos.
+        // The text is broken into lines according to the shape's width: compared without line breaks.
         let mut paginas: Vec<String> = t.split('\u{c}').map(|p| p.split_whitespace().collect::<Vec<_>>().join(" ")).collect();
         if paginas.last().is_some_and(|p| p.is_empty()) {
             paginas.pop();

@@ -1,4 +1,4 @@
-//! Modelo neutro a ODT.
+//! Neutral model to ODT.
 use super::docx_escribir::CONOCIDOS;
 use super::dom::esc;
 use super::modelo::*;
@@ -8,7 +8,7 @@ use std::fmt::Write;
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 const ESPACIOS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" office:version=\"1.3\"";
 
-/// Estilos automáticos sin repetir: el mismo formato tiene el mismo nombre.
+/// Automatic styles without repeats: the same formatting gets the same name.
 #[derive(Default)]
 struct Pool {
     xml: String,
@@ -54,9 +54,9 @@ struct Esc<'a> {
     sig_tabla: u32,
     sig_seccion: u32,
     sig_coment: u32,
-    /// Página que debe empezar con el próximo párrafo o tabla, y su primer número.
+    /// Page that the next paragraph or table must start, and its first number.
     maestra: Option<(String, Option<u32>)>,
-    /// Salto de página o de columna que quedó al final de un párrafo.
+    /// Page or column break left at the end of a paragraph.
     salto: Option<Salto>,
     maestras: Vec<(Pagina, String)>,
     coment_abiertos: HashMap<usize, String>,
@@ -97,7 +97,7 @@ pub fn escribir(d: &Doc) -> Result<Vec<u8>, String> {
     };
     e.poner_nombres();
     e.buscar_esquema();
-    // Páginas primero: sus encabezados usan los automáticos de styles.xml.
+    // Pages first: their headers use the automatic styles of styles.xml.
     let mut paginas = String::new();
     let mut maestras = String::new();
     for s in &d.secciones {
@@ -112,7 +112,7 @@ pub fn escribir(d: &Doc) -> Result<Vec<u8>, String> {
         let mut b = String::new();
         e.bloques(&s.bloques, &mut b);
         if e.maestra.is_some() {
-            // Sección vacía: un párrafo para llevar la página.
+            // Empty section: a paragraph to carry the page.
             let mut p = String::new();
             e.parrafo(&Parrafo::default(), &mut p);
             b = p + &b;
@@ -223,7 +223,7 @@ impl Esc<'_> {
     fn nombre(&self, id: &str) -> String {
         self.nombres.get(id).cloned().unwrap_or_else(|| CONOCIDOS.iter().find(|c| c.1 == id).map_or_else(|| codificar(id), |c| c.0.to_string()))
     }
-    /// Si los títulos comparten una lista por niveles, es la numeración de esquema.
+    /// If the headings share a list by levels, that is the outline numbering.
     fn buscar_esquema(&mut self) {
         let mut cand = None;
         for s in &self.d.estilos {
@@ -245,7 +245,7 @@ impl Esc<'_> {
         s.pp.esquema.or_else(|| if prof < 32 { self.esquema_de(s.padre.as_deref(), prof + 1) } else { None })
     }
 
-    // ---------- Propiedades ----------
+    // ---------- Properties ----------
 
     fn texto_props(&mut self, c: &PropC) -> String {
         let mut o = String::new();
@@ -441,7 +441,7 @@ impl Esc<'_> {
         for s in &d.estilos {
             let n = self.nombre(&s.id);
             let visible = CONOCIDOS.iter().find(|c| c.0 == n).map(|c| {
-                // Los nombres conocidos se ven como en LibreOffice.
+                // Known names are shown as in LibreOffice.
                 let mut v = super::odt_leer::decodificar(c.0);
                 if v == "Standard" {
                     v = "Default Paragraph Style".into();
@@ -522,7 +522,7 @@ impl Esc<'_> {
                 FormatoNum::RomanoMay => "I",
                 FormatoNum::Vineta | FormatoNum::Ninguno => "",
             };
-            // `%1.%2.` → prefijo, niveles que se ven y sufijo.
+            // `%1.%2.` → prefix, displayed levels and suffix.
             let t = &n.texto;
             let (pre, suf, mostrar) = match (t.find('%'), t.rfind('%')) {
                 (Some(a), Some(b)) => {
@@ -544,7 +544,7 @@ impl Esc<'_> {
         o
     }
 
-    // ---------- Páginas ----------
+    // ---------- Pages ----------
 
     fn maestra_de(&mut self, p: &Pagina, paginas: &mut String, maestras: &mut String) -> String {
         let mut clave = p.clone();
@@ -620,10 +620,10 @@ impl Esc<'_> {
         nombre
     }
 
-    // ---------- Bloques ----------
+    // ---------- Blocks ----------
 
     fn bloques(&mut self, bs: &[Bloque], o: &mut String) {
-        // Listas abiertas: (lista, instancia) y cuántos niveles; y si hay elemento abierto en cada nivel.
+        // Open lists: (list, instance) and how many levels; and whether there is an open item at each level.
         let mut abierta: Option<(usize, u32)> = None;
         let mut items: Vec<bool> = vec![];
         let cerrar = |o: &mut String, items: &mut Vec<bool>, hasta: usize| {
@@ -633,7 +633,7 @@ impl Esc<'_> {
                 }
                 o.push_str("</text:list>");
                 if let Some(x) = items.last_mut() {
-                    // El nivel de fuera sigue con su elemento abierto.
+                    // The outer level keeps its item open.
                     let _ = x;
                 }
             }
@@ -672,7 +672,7 @@ impl Esc<'_> {
                     self.inst_ids.entry(l.instancia).or_insert(id.clone());
                     let _ = write!(o, "<text:list xml:id=\"{id}\" text:style-name=\"{}\"{sigue}>", esc(&self.listas[l.lista]));
                 } else {
-                    // Un nivel más hondo va dentro del elemento abierto del nivel de fuera.
+                    // A deeper level goes inside the open item of the outer level.
                     if items.last() == Some(&false) {
                         o.push_str("<text:list-item>");
                         *items.last_mut().unwrap() = true;
@@ -767,7 +767,7 @@ impl Esc<'_> {
     fn en_linea(&mut self, ins: &[Ins], o: &mut String) {
         let mut esp = true;
         let mut enlace = false;
-        // Borrado abierto: número, autor y fecha, texto borrado y su estado de espacios.
+        // Open deletion: number, author and date, deleted text and its space state.
         let mut borrado: Option<(u32, String, String, bool)> = None;
         let mut i = 0;
         while i < ins.len() {
@@ -955,7 +955,7 @@ impl Esc<'_> {
                 }
                 Ins::CambioFin(_) => {
                     if let Some((n, info, b, _)) = borrado.take() {
-                        // El texto borrado se queda en la región del cambio.
+                        // The deleted text stays in the change region.
                         let _ = write!(self.cambios, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}<text:p>{b}</text:p></text:deletion></text:changed-region>");
                     } else if let Some(n) = self.insercion.take() {
                         let _ = write!(o, "<text:change-end text:change-id=\"ct{n}\"/>");
@@ -980,7 +980,7 @@ impl Esc<'_> {
         let (n, _) = self.d.medios.get(m)?;
         Some(self.medios.entry(m).or_insert_with(|| format!("Pictures/{n}")).clone())
     }
-    /// Estilo de un marco y sus atributos de ancla y posición.
+    /// Style of a frame and its anchor and position attributes.
     fn marco(&mut self, ancla: Option<&Ancla>, extra: &str) -> (String, String) {
         let (props, attrs) = match ancla {
             None => ("style:vertical-pos=\"top\" style:vertical-rel=\"baseline\"".to_string(), " text:anchor-type=\"as-char\"".to_string()),
@@ -1154,7 +1154,7 @@ impl Esc<'_> {
             let c = self.pool().poner("table-column", "TC", None, "", &format!("<style:table-column-properties style:column-width=\"{}\"/>", pt(w)));
             let _ = write!(o, "<table:table-column table:style-name=\"{c}\"/>");
         }
-        // Posición de cada celda en la rejilla, para las combinadas hacia abajo.
+        // Position of each cell in the grid, for cells merged downwards.
         let pos: Vec<Vec<usize>> = t.filas.iter().map(|f| f.celdas.iter().scan(0usize, |c, x| { let p = *c; *c += x.span.max(1) as usize; Some(p) }).collect()).collect();
         let cab = t.filas.iter().take_while(|f| f.cabecera).count();
         if cab > 0 && cab < t.filas.len() {
@@ -1248,7 +1248,7 @@ impl Esc<'_> {
     }
 }
 
-/// Comentarios: solo párrafos.
+/// Comments: paragraphs only.
 fn aplanar(b: &[Bloque], o: &mut Vec<Bloque>) {
     for x in b {
         match x {
@@ -1286,7 +1286,7 @@ fn romano(mut n: u32) -> String {
     o
 }
 
-/// Texto con los espacios como los lee ODF: los repetidos y los del principio van en `text:s`.
+/// Text with spaces as ODF reads them: repeated and leading ones go in `text:s`.
 fn texto(o: &mut String, t: &str, esp: &mut bool) {
     let mut espacios = 0usize;
     let soltar = |o: &mut String, n: &mut usize, esp: &mut bool| {
@@ -1340,7 +1340,7 @@ fn texto(o: &mut String, t: &str, esp: &mut bool) {
     soltar(o, &mut espacios, esp);
 }
 
-/// Con `relleno`, la separación de cada borde va como relleno de ese lado.
+/// With `relleno`, the spacing of each border goes as padding on that side.
 fn bordes(b: &Bordes, relleno: bool) -> String {
     let mut o = String::new();
     for (i, (k, pad)) in [("fo:border-top", "fo:padding-top"), ("fo:border-bottom", "fo:padding-bottom"), ("fo:border-left", "fo:padding-left"), ("fo:border-right", "fo:padding-right")].iter().enumerate() {

@@ -1,11 +1,11 @@
-//! ODT (y OTT, y el ODT plano `.fodt`) al modelo neutro.
+//! ODT (and OTT, and the flat ODT `.fodt`) to the neutral model.
 use super::dom::{self, E, H};
 use super::modelo::*;
 use std::collections::HashMap;
 
-/// Filas, columnas y celdas repetidas: un archivo hostil podría pedir millones.
+/// Repeated rows, columns and cells: a hostile file could ask for millions.
 const MAX_REPETIDAS: usize = 1024;
-/// Celdas en todo el documento.
+/// Cells in the whole document.
 const MAX_CELDAS: usize = 400_000;
 
 pub fn leer(b: &[u8]) -> Result<Doc, String> {
@@ -26,12 +26,12 @@ pub fn leer(b: &[u8]) -> Result<Doc, String> {
         return Ok(l.doc);
     }
     let mut q = ooxml::Paquete::de_bytes(b.to_vec()).map_err(|e| e.to_string())?;
-    // El paquete da los nombres en minúsculas.
+    // The package gives names in lower case.
     let macros = q.nombres().any(|n| n.starts_with("basic/") || n.starts_with("scripts/"));
     let parte = |q: &mut ooxml::Paquete, n: &str| if q.existe(n) { q.parte(n).ok() } else { None };
     let bc = parte(&mut q, "content.xml").ok_or("Al documento le falta su contenido (content.xml).")?;
     let (bs, bm) = (parte(&mut q, "styles.xml"), parte(&mut q, "meta.xml"));
-    // Los estilos se analizan a la vez que el contenido: abrir es lo que más se nota.
+    // Styles are parsed together with the content: opening is what users notice most.
     let (contenido, estilos, meta) = std::thread::scope(|h| {
         let otros = h.spawn(|| {
             let leer = |b: Option<Vec<u8>>| b.and_then(|b| dom::leer(&b).ok()).unwrap_or_default();
@@ -52,8 +52,8 @@ pub fn leer(b: &[u8]) -> Result<Doc, String> {
     Ok(l.doc)
 }
 
-/// LibreOffice mide las tabulaciones desde la sangría salvo que el documento diga lo
-/// contrario (como hacen Word y los ODT que se escriben aquí).
+/// LibreOffice measures tabs from the indent unless the document says otherwise
+/// (as Word and the ODT files written here do).
 fn tabs_absolutos(ajustes: &[u8]) -> bool {
     let s = String::from_utf8_lossy(ajustes);
     s.find("\"TabsRelativeToIndent\"").is_some_and(|i| s[i..].split('<').next().is_some_and(|v| v.ends_with(">false")))
@@ -73,7 +73,7 @@ struct Lector<'a> {
     meta: &'a E,
     fuentes: HashMap<String, String>,
     comunes: HashMap<(&'a str, &'a str), &'a E>,
-    /// Automáticos de content.xml y de styles.xml (encabezados y pies).
+    /// Automatic styles of content.xml and of styles.xml (headers and footers).
     autos_c: HashMap<(&'a str, &'a str), &'a E>,
     autos_s: HashMap<(&'a str, &'a str), &'a E>,
     en_estilos: bool,
@@ -81,7 +81,7 @@ struct Lector<'a> {
     maestras: Vec<&'a E>,
     listas: HashMap<(bool, String), usize>,
     esquema: Option<usize>,
-    /// Instancia de numeración por `xml:id` de lista y la última de cada estilo de lista.
+    /// Numbering instance by list `xml:id`, and the last one of each list style.
     ids_lista: HashMap<String, u32>,
     ultima: HashMap<usize, u32>,
     sig_inst: u32,
@@ -89,16 +89,16 @@ struct Lector<'a> {
     comentarios: HashMap<String, usize>,
     cambios: HashMap<String, &'a E>,
     sig_cambio: usize,
-    /// Marcos anclados a la página, esperando párrafo.
+    /// Frames anchored to the page, waiting for a paragraph.
     sueltos: Vec<Ins>,
     secciones: Vec<Seccion>,
     pagina: Pagina,
     tam_cache: HashMap<String, f32>,
     celdas: usize,
-    /// Donde buscar estilos de lista y de página: automáticos y comunes de styles.xml.
+    /// Where to look for list and page styles: automatic and common ones of styles.xml.
     raices_s: Vec<&'a E>,
     auto_c: Option<&'a E>,
-    /// Inserciones abiertas: identificador del archivo y el propio.
+    /// Open insertions: the file's identifier and our own.
     abiertos: Vec<(String, usize)>,
 }
 
@@ -148,7 +148,7 @@ impl<'a> Lector<'a> {
                 }
             }
         }
-        // En el ODT plano todo está en la misma raíz: los automáticos valen para todo.
+        // In the flat ODT everything is under the same root: the automatic styles apply everywhere.
         let plano = std::ptr::eq(contenido, estilos);
         if let Some(s) = estilos.hijo("office:styles") {
             for x in s.elems() {
@@ -199,7 +199,7 @@ impl<'a> Lector<'a> {
         let meta = self.meta.hijo("office:meta").unwrap_or(self.meta);
         self.doc.titulo = meta.hijo("dc:title").map(|t| t.texto()).filter(|t| !t.is_empty());
         self.doc.autor = meta.hijo("meta:initial-creator").or_else(|| meta.hijo("dc:creator")).map(|t| t.texto()).filter(|t| !t.is_empty());
-        // Página de partida: la del primer párrafo, la estándar o la primera que haya.
+        // Starting page: the one of the first paragraph, the standard one or the first there is.
         let primera = self.maestras.iter().find(|m| m.atr("style:name") == Some("Standard")).or(self.maestras.first()).and_then(|m| m.atr("style:name")).unwrap_or("Standard").to_string();
         self.pagina = self.pagina_de(&primera);
         self.secciones.push(Seccion { pagina: self.pagina.clone(), continua: false, bloques: vec![] });
@@ -217,7 +217,7 @@ impl<'a> Lector<'a> {
         Ok(())
     }
 
-    // ---------- Estilos ----------
+    // ---------- Styles ----------
 
     fn auto(&self, fam: &str, n: &str) -> Option<&'a E> {
         let m = if self.en_estilos { &self.autos_s } else { &self.autos_c };
@@ -284,7 +284,7 @@ impl<'a> Lector<'a> {
         }
     }
 
-    /// Tamaño de letra efectivo de un estilo común (para los porcentajes).
+    /// Effective font size of a common style (for percentages).
     fn tam_de(&mut self, n: &str, prof: usize) -> f32 {
         if let Some(t) = self.tam_cache.get(n) {
             return *t;
@@ -299,7 +299,7 @@ impl<'a> Lector<'a> {
         self.tam_cache.insert(n.to_string(), t);
         t
     }
-    /// Sangría izquierda efectiva de un estilo común (las tabulaciones cuentan desde ella).
+    /// Effective left indent of a common style (tabs count from it).
     fn izq_de(&self, n: Option<&str>, prof: usize) -> f32 {
         let def = self.defecto_estilo.and_then(|d| d.hijo("style:paragraph-properties")).and_then(|p| p.atr("fo:margin-left")).and_then(medida).unwrap_or(0.);
         let Some(e) = n.and_then(|n| self.estilo_e("paragraph", n)) else { return def };
@@ -374,7 +374,7 @@ impl<'a> Lector<'a> {
         c
     }
 
-    /// `izq` es la sangría heredada, para pasar las tabulaciones al margen de la página.
+    /// `izq` is the inherited indent, to move the tabs to the page margin.
     fn pp_de(&self, p: &E, izq: f32) -> PropP {
         let a = |k: &str| p.atr(k);
         let mut r = PropP::default();
@@ -436,10 +436,10 @@ impl<'a> Lector<'a> {
         r
     }
 
-    // ---------- Listas ----------
+    // ---------- Lists ----------
 
     fn lista_idx(&mut self, nombre: &str) -> Option<usize> {
-        // Los estilos de lista no tienen familia: se buscan por nombre, primero los automáticos.
+        // List styles have no family: they are looked up by name, automatic ones first.
         let busca = |r: &'a E| r.hijos("text:list-style").find(|x| x.atr("style:name") == Some(nombre));
         let propio = if self.en_estilos { None } else { self.auto_c.and_then(busca) };
         let clave = (propio.is_some(), nombre.to_string());
@@ -521,7 +521,7 @@ impl<'a> Lector<'a> {
         Lista { nombre: e.atr("style:name").map(String::from), niveles }
     }
 
-    // ---------- Páginas ----------
+    // ---------- Pages ----------
 
     fn maestra(&self, n: &str) -> Option<&'a E> {
         self.maestras.iter().copied().find(|m| m.atr("style:name") == Some(n))
@@ -529,7 +529,7 @@ impl<'a> Lector<'a> {
     fn pagina_de(&mut self, n: &str) -> Pagina {
         let mut p = Pagina::default();
         let Some(m) = self.maestra(n).or(self.maestras.first().copied()) else { return p };
-        // «Primera página» que da paso a otra: en Word, primera página distinta.
+        // "First page" that leads to another one: in Word, a different first page.
         let siguiente = m.atr("style:next-style-name").filter(|s| Some(*s) != m.atr("style:name")).and_then(|s| self.maestra(s));
         let pl = m.atr("style:page-layout-name").and_then(|l| self.layout(l));
         let props = pl.and_then(|l| l.hijo("style:page-layout-properties"));
@@ -590,7 +590,7 @@ impl<'a> Lector<'a> {
             p.pie = Cabeceras { primera: Some(pn.unwrap_or_default()), normal: sp, pares: bloques(self, s.hijo("style:footer-left").filter(v)) };
         }
         self.en_estilos = false;
-        // En ODF el encabezado está dentro del margen y empuja el texto; en Word va en el margen.
+        // In ODF the header is inside the margin and pushes the text; in Word it sits in the margin.
         let lineas = |b: &Option<Vec<Bloque>>| b.as_ref().map_or(0, |b| b.len().max(1)) as f32;
         let con_cab = p.cab.normal.is_some() || p.cab.primera.as_ref().is_some_and(|b| !b.is_empty());
         if con_cab {
@@ -616,12 +616,12 @@ impl<'a> Lector<'a> {
         self.raices_s.iter().flat_map(|r| r.elems()).find(|x| x.es("style:page-layout") && x.atr("style:name") == Some(n))
     }
 
-    // ---------- Cuerpo ----------
+    // ---------- Body ----------
 
     fn poner(&mut self, b: Vec<Bloque>) {
         self.secciones.last_mut().unwrap().bloques.extend(b);
     }
-    /// Empieza una sección: con otra página, o con otras columnas en la misma página.
+    /// A section starts: with another page, or with other columns on the same page.
     fn cortar(&mut self, pagina: Pagina, continua: bool) {
         let solo = self.secciones.len() == 1;
         let s = self.secciones.last_mut().unwrap();
@@ -705,14 +705,14 @@ impl<'a> Lector<'a> {
         }
     }
 
-    /// Contenido de un contenedor (celda, nota, encabezado, cuadro).
+    /// Contents of a container (cell, note, header, box).
     fn bloques(&mut self, e: &'a E) -> Vec<Bloque> {
         let mut v = vec![];
         for c in e.elems() {
             v.extend(self.bloque(c));
         }
         if !self.sueltos.is_empty() && !self.en_estilos {
-            // Un marco al final de un contenedor necesita un párrafo.
+            // A frame at the end of a container needs a paragraph.
             if let Some(Bloque::P(p)) = v.last_mut() {
                 p.ins.append(&mut self.sueltos);
             }
@@ -780,7 +780,7 @@ impl<'a> Lector<'a> {
         let idx = match nombre.as_deref().and_then(|n| self.lista_idx(n)) {
             Some(i) => i,
             None => {
-                // Lista sin estilo: viñetas sencillas.
+                // List without a style: plain bullets.
                 if let Some(i) = self.listas.get(&(false, String::new())) {
                     *i
                 } else {
@@ -833,7 +833,7 @@ impl<'a> Lector<'a> {
         }
     }
 
-    /// Estilo común, formato de párrafo y de carácter que pone el estilo `n` de un párrafo.
+    /// Common style, paragraph and character formatting set by style `n` of a paragraph.
     fn estilo_p(&mut self, n: Option<&str>) -> (Option<String>, PropP, PropC, Option<&'a E>) {
         let Some(n) = n else {
             let e = self.comunes.contains_key(&("paragraph", "Standard")).then(|| "Standard".to_string());
@@ -853,7 +853,7 @@ impl<'a> Lector<'a> {
     fn parrafo(&mut self, e: &'a E, lista: Option<EnLista>) -> Parrafo {
         let (estilo, mut pp, pc, auto) = self.estilo_p(e.atr("text:style-name"));
         let mut lista = lista;
-        // Un párrafo con estilo de lista propio y sin `text:list` alrededor también se numera.
+        // A paragraph with its own list style and no `text:list` around it is numbered too.
         if lista.is_none() {
             if let Some(l) = auto.and_then(|a| a.atr("style:list-style-name")).filter(|s| !s.is_empty()) {
                 if let Some(i) = self.lista_idx(l) {
@@ -957,7 +957,7 @@ impl<'a> Lector<'a> {
                 }
             }
             "draw:a" => {
-                // Imagen con enlace: se queda la imagen.
+                // Image with a link: the image is kept.
                 for y in x.elems() {
                     self.elemento(y, ctx, o, esp);
                 }
@@ -1008,7 +1008,7 @@ impl<'a> Lector<'a> {
                         return;
                     }
                     o.push(Ins::CambioIni { id, tipo, autor, fecha });
-                    // Lo borrado, seguido: los párrafos borrados se juntan con un espacio.
+                    // The deleted text, concatenated: deleted paragraphs are joined with a space.
                     let mut primero = true;
                     for p in d.elems().filter(|p| p.es("text:p") || p.es("text:h")) {
                         if !primero {
@@ -1075,7 +1075,7 @@ impl<'a> Lector<'a> {
         c
     }
 
-    // ---------- Marcos ----------
+    // ---------- Frames ----------
 
     /// Where a frame or shape goes, from its anchor and its graphic style.
     fn ancla_de(&self, f: &'a E) -> Option<Ancla> {
@@ -1189,7 +1189,7 @@ impl<'a> Lector<'a> {
         if let Some(i) = super::formulas::de_marco(f, self.q.as_mut()) {
             return Some(i);
         }
-        // Entre varias versiones de la imagen, la que se sabe pintar.
+        // Among several versions of the image, the one we know how to paint.
         let imgs: Vec<&E> = f.hijos("draw:image").collect();
         let img = imgs.iter().find(|i| !es_svg(i.atr("xlink:href").unwrap_or(""))).or(imgs.first()).copied();
         if f.hijo("draw:object").is_some() || f.hijo("draw:object-ole").is_some() {
@@ -1233,7 +1233,7 @@ impl<'a> Lector<'a> {
         n - 1
     }
 
-    // ---------- Tablas ----------
+    // ---------- Tables ----------
 
     fn tabla(&mut self, t: &'a E) -> Tabla {
         let mut r = Tabla::default();
@@ -1276,7 +1276,7 @@ impl<'a> Lector<'a> {
                 r.filas.push(fila);
             }
         }
-        // Sin anchos de columna: se reparte el ancho o el de la página.
+        // No column widths: the width (or the page's) is shared out.
         let n = r.filas.iter().map(|f| f.celdas.iter().map(|c| c.span as usize).sum::<usize>()).max().unwrap_or(0).max(r.columnas.len());
         if r.columnas.len() < n {
             r.columnas.resize(n, 0.);
@@ -1361,7 +1361,7 @@ impl<'a> Lector<'a> {
                 col += 1;
             }
         }
-        // Las combinadas que siguen hacia abajo copian el formato de la de arriba al escribir.
+        // Merged cells that continue downwards copy the formatting of the top one when written.
         fila
     }
     fn formato_celda(&self, n: Option<&str>) -> Celda {
@@ -1480,7 +1480,7 @@ fn bordes_de(p: &E) -> Option<Bordes> {
 fn es_svg(h: &str) -> bool {
     h.to_ascii_lowercase().ends_with(".svg") || h.to_ascii_lowercase().ends_with(".svm") || h.to_ascii_lowercase().ends_with(".wmf") || h.to_ascii_lowercase().ends_with(".emf")
 }
-/// Extensión por los primeros bytes.
+/// Extension from the first bytes.
 pub fn extension(b: &[u8]) -> Option<&'static str> {
     Some(if b.starts_with(b"\x89PNG") {
         "png"
