@@ -97,7 +97,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Track changes (shown like LibreOffice, recorded with Ctrl+Shift+C, accept or reject one or all) and comments in the margin (add, reply, edit, resolve, delete).
 - Footnotes and endnotes, table of contents, hyperlinks (Ctrl+click opens web and mail links), bookmarks and cross-references, special characters.
 - Word count in the status bar; find and replace with match case and whole words.
-- Paste with formatting from other applications (HTML) and copy as HTML; Save As plain text or HTML.
+- Paste with formatting from other applications (HTML) and copy as HTML, with tables as real tables both ways; a chosen picture copies as an image; Save As plain text or HTML.
 - Drop caps; automatic hyphenation and a thesaurus (Ctrl+F7) with LibreOffice's hyphenation and MyThes dictionaries; line numbering; columns of different widths; a picture watermark.
 - Fields: date, time, author, title, subject, file name, page and page count, updated on open, print and PDF export.
 - Mail merge from Excel, ODS or CSV data, with preview, into a new document, one PDF or one PDF per record.
@@ -122,6 +122,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Data validation with drop-down lists.
 - Charts: create, change the type, data, titles, legend and colours, move, resize.
 - Comments, hyperlinks and paste special.
+- Copy a range into LibreOffice Calc, Excel, Google Sheets, a mail or RustyWriter as a table (values and basic formatting) or tab-separated text; tables pasted from other spreadsheets and web pages become cells with numbers, bold, italics and colours. Charts and pictures copy as images.
 - Function Wizard (Ctrl+F2 or the fx button): categories, search, argument fields with live values and help in your language. AutoInput completes text from the same column as you type.
 - Split window into two or four panes with draggable split bars; named cell styles (Good, Bad, Heading, Accent, Note…) to apply, create, update and delete; both saved in XLSX and ODS.
 - The fill handle continues weekday and month names (Ctrl-drag toggles series and copy); sort options for case, natural order, custom weekday or month order and left to right.
@@ -148,7 +149,7 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 - A thumbnail panel: new slide from a master layout, change a slide's layout, duplicate, delete, hide, reorder by dragging. A slide sorter (grid of thumbnails, drag to reorder).
 - View > Master edits masters and layouts on the canvas, with undo. Design > Background (colour, picture or none, for one slide or all) and Design > Colours and Fonts (eight built-in designs written to the theme).
 - Insert > Header and Footer: automatic or fixed date, slide number and footer text, optionally not on the title slide.
-- Shapes: select, move, resize, rotate with a handle or by 90°, group and ungroup, copy and paste between slides, front and back, fill and outline.
+- Shapes: select, move, resize, rotate with a handle or by 90°, group and ungroup, copy and paste between slides and between RustyImpress and RustyDraw windows (still editable), front and back, fill and outline. Copied shapes also go to other programs as a transparent PNG, and with nothing chosen the slide copies as a picture.
 - In-place text with formatting, bullets and levels; text boxes, images, basic shapes.
 - Tables: write in the cells, Tab to the next one, insert and delete rows and columns.
 - Animation pane: reorder, remove and retime effects, change effect, start and direction, with preview; object animations kept in PPTX and ODP.
@@ -191,6 +192,7 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **Find and replace** with match case, whole words and regular expressions (Alt+C, Alt+W, Alt+R), and **Find All** with a list of every match and where it is.
 - **Passwords:** opens password-protected docx, xlsx and pptx (Agile and Standard encryption) and odt, ods, odp and odg (AES with PBKDF2 or Argon2id, and the old Blowfish), keeps them encrypted with the same password when saving, and offers File > Save with Password… and File > Remove Password. Passwords are never stored, and protected documents never get plaintext copies (recovery files, print previews and copies in plain formats are refused or asked first).
 - **File > Properties:** title, subject, author, keywords, comments, category, dates and statistics, saved in the file's metadata.
+- **Clipboard:** copy offers every format another program may want (text, HTML, PNG, editable shapes) and makes each one only when it is pasted; images from other programs paste into documents, cells and slides. Works on Wayland, X11, Windows and macOS; the middle-click selection (PRIMARY) works on X11 and on Wayland compositors that have it, in documents, text boxes and text fields.
 - **Special characters** with search by name or code and recently used ones first; **hyperlinks** with Ctrl+Alt+K in every app.
 - **Export** RTF from RustyWriter and SVG of the current slide from RustyImpress, besides PDF, PNG, HTML, text and CSV.
 - **Keyboard and accessibility:** F10 and Alt+letter open the menus, arrows move between them, the keyboard choice is outlined, and there are high contrast themes (light and dark).
@@ -236,7 +238,7 @@ You only need to do this once.
 | Any distribution | `RustyOffice-VERSION-x86_64.AppImage` (`-aarch64`) | `chmod +x RustyOffice-*.AppImage`, then run it |
 | Any distribution, no root | `rustyoffice-VERSION-linux-x86_64.tar.gz` (`-aarch64`) | unpack it and run `./install.sh` (into `~/.local`; `./install.sh --uninstall` removes it) |
 
-It works on Wayland and X11. On X11 the clipboard is native (no `xclip`): copy and paste text, formatting and images, middle-click paste of the selection, and the copied content stays available after the window closes. Linux builds need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 or newer).
+It works on Wayland and X11, with a native clipboard on both (no `wl-clipboard` or `xclip`): text, formatting, tables and images both ways and middle-click paste of the selection; on X11 the copied content stays available after the window closes. Linux builds need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 or newer).
 
 ## Build from source
 You need a recent stable Rust toolchain.
