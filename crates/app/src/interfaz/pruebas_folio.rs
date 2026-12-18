@@ -154,9 +154,9 @@ fn buscar_palabras_completas_y_pegar_html() {
         _ => 0,
     };
     assert_eq!(n(&b), 3);
-    b.app.hacer(Accion::Folio(Mas::Buscar(1)));
+    b.app.hacer(Accion::Herr(super::herramientas::Hr::Opcion(1)));
     assert_eq!(n(&b), 2);
-    b.app.hacer(Accion::Folio(Mas::Buscar(0)));
+    b.app.hacer(Accion::Herr(super::herramientas::Hr::Opcion(0)));
     assert_eq!(n(&b), 1);
     tecla(&mut b, Tecla::Esc, false, false);
     tecla(&mut b, Tecla::Fin, true, false);

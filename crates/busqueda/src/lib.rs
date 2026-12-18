@@ -347,6 +347,10 @@ impl Patron {
         p.prog.push(Ins::Hecho);
         Ok(p)
     }
+    /// Finds nothing.
+    pub fn nada() -> Patron {
+        Patron { o: Opciones::default(), literal: vec![], prog: vec![], clases: vec![], grupos: 1 }
+    }
     pub fn opciones(&self) -> Opciones {
         self.o
     }

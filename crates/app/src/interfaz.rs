@@ -32,6 +32,8 @@ mod proyector;
 pub(crate) mod suite;
 mod word;
 mod correspondencia;
+/// Find options and results, and the other tools every app shares.
+mod herramientas;
 pub(crate) use correspondencia::dialogo as dialogo_combinar;
 use crate::campo::Campo;
 use crate::vista_hoja::VistaHoja;
@@ -120,6 +122,8 @@ pub enum Tecla {
     F4,
     F5,
     F7,
+    /// Opens the menus from the keyboard.
+    F10,
     F11,
     Letra(char),
 }
@@ -320,6 +324,8 @@ enum Accion {
     Ayuda(ayuda::Ay),
     /// Menú Datos de Ábaco y sus paneles.
     Datos(datos::Acc),
+    /// Tools shared by every app (find options and results…).
+    Herr(herramientas::Hr),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cual {
@@ -423,6 +429,7 @@ pub struct App {
     orto: ortografia::Ortografia,
     comun: comun::Comun,
     maq: maqueta::Maqueta,
+    herr: herramientas::Herramientas,
 }
 
 const ALTO_PEST: f32 = 34.;
@@ -603,6 +610,7 @@ impl App {
             orto,
             comun: Default::default(),
             maq: Default::default(),
+            herr: Default::default(),
         }
     }
     fn tema(&self) -> &'static Tema {
@@ -1347,21 +1355,23 @@ impl App {
     fn cuadro_busqueda(&mut self, o: &mut Vec<Orden>, aw: f32, y: f32, t: &Tema) {
         let Some(busca) = self.busca.clone() else { return };
         let cambia = self.reemplazo.clone();
-        let w = 420f32.min(aw - 20.);
+        let w = 540f32.min(aw - 20.);
         let (x, y, h) = (aw - w - 24., y + 8., if cambia.is_some() { 72. } else { 38. });
         o.push(Orden::Rect { x, y, w, h, color: t.barra });
         o.extend(dibujo::marco(x, y, w, h, 1., t.linea));
         // El cuadro tapa lo que hay debajo.
         self.zonas.push(([x, y, w, h], Accion::Campo(Cual::Busca)));
-        let opciones = self.opciones_busqueda(o, x + w - 228. - 66., y + 6., t);
+        // Right of the fields: options, the count and five buttons.
+        let derecha = 258.;
+        let opciones = self.botones_opciones(o, x + w - derecha - 4., y + 6., t);
         let cara = self.fuentes.buscar("Carlito", false, false);
         let hay = !busca.texto.is_empty();
         for (i, (k, pista, cual)) in [(Some(busca), "Buscar", Cual::Busca), (cambia.clone(), "Reemplazar por", Cual::Reemplazo)].into_iter().enumerate() {
             let Some(k) = k else { continue };
-            let c = [x + 6., y + 6. + i as f32 * 34., (w - 230. - opciones).max(20.), 26.];
+            let c = [x + 6., y + 6. + i as f32 * 34., (w - derecha - 12. - opciones).max(20.), 26.];
             let foco = self.foco == Some(cual);
             o.push(Orden::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.campo });
-            o.extend(dibujo::marco(c[0], c[1], c[2], c[3], 1., if foco { t.acento } else { t.linea }));
+            o.extend(dibujo::marco(c[0], c[1], c[2], c[3], if foco { 2. } else { 1. }, if foco { t.acento } else { t.linea }));
             if k.texto.is_empty() {
                 self.rotulo(o, pista, c[0] + 8., c[1] + 13., TAM, t.tenue, false);
             }
@@ -1378,17 +1388,22 @@ impl App {
             }
             self.zonas.push((c, Accion::Campo(cual)));
         }
-        let (n, c) = match self.vista() {
-            Some(Vista::Hoja(v)) => (v.hallazgos.len(), v.cual),
-            Some(Vista::Word(v)) => (v.hallazgos.len(), v.cual),
-            Some(Vista::Laminas(v)) => (v.extra.hallazgos.len(), v.extra.cual),
-            _ => (0, 0),
+        let (n, c) = self.cuantos_hallazgos();
+        let r = match self.herr.fallo.filter(|_| hay) {
+            Some(f) => crate::idioma::tr(herramientas::texto_fallo(f)).to_string(),
+            None if !hay => String::new(),
+            None if self.buscando.is_some() => crate::idioma::tr("Buscando…").to_string(),
+            None if n == 0 => crate::idioma::tr("Sin resultados").to_string(),
+            None => trf!("{} de {}", c + 1, n),
         };
-        let r = if !hay { String::new() } else if self.buscando.is_some() { "Buscando…".into() } else if n == 0 { "Sin resultados".into() } else { trf!("{} de {}", c + 1, n) };
-        let bx = x + w - 224.;
-        self.rotulo(o, &r, bx + 8., y + 19., 13., t.tenue, false);
-        let mut bx2 = x + w - 112.;
-        for (s, a) in [("⇄", Accion::Reemplazo), ("‹", Accion::Siguiente(-1)), ("›", Accion::Siguiente(1)), ("×", Accion::CerrarBusqueda)] {
+        let bx = x + w - derecha;
+        self.recortado_crudo(o, &r, bx + 4., y + 19., 116., 13., if self.herr.fallo.is_some() && hay { t.acento } else { t.tenue });
+        let mut bx2 = x + w - 139.;
+        let lista = self.herr.lista.is_some();
+        for (s, a) in [("☰", Accion::Herr(herramientas::Hr::BuscarTodo)), ("⇄", Accion::Reemplazo), ("‹", Accion::Siguiente(-1)), ("›", Accion::Siguiente(1)), ("×", Accion::CerrarBusqueda)] {
+            if lista && s == "☰" {
+                o.push(Orden::Rect { x: bx2, y: y + 5., w: 26., h: 28., color: t.encima });
+            }
             self.boton(o, s, bx2, y + 5., 28., a, t);
             bx2 += 27.;
         }
@@ -1396,6 +1411,7 @@ impl App {
             let a = self.boton(o, "Reemplazar", bx + 4., y + 39., 28., Accion::Reemplazar(false), t);
             self.boton(o, "Todo", bx + 8. + a, y + 39., 28., Accion::Reemplazar(true), t);
         }
+        self.pintar_resultados(o, x, y + h + 4., w, t);
     }
 
     /// Texto en líneas que no pasan de un ancho.
@@ -1460,14 +1476,20 @@ impl App {
             b.store(true, Relaxed);
         }
         let Some(s) = self.busca.as_ref().map(|b| b.texto.clone()) else { return };
+        self.pasar_opciones();
+        let patron = self.patron_de(&s);
         // En una hoja enorme, buscar a cada tecla congelaría la ventana.
         if let Some(Vista::Hoja(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
+            let Some(patron) = patron.clone() else {
+                v.hallazgos.clear();
+                return;
+            };
             if let Some(h) = v.hoja().filter(|h| !s.is_empty() && h.num_celdas() > 50_000) {
                 v.hallazgos.clear();
                 let parar = Arc::new(AtomicBool::new(false));
                 let (l, em, n, p) = (v.libro.clone(), self.emisor.clone(), self.num_busca, parar.clone());
                 let hilo = move || {
-                    let r = l.buscar_con(&h, &s, &p);
+                    let r = l.buscar_patron(&h, &patron, &p);
                     if !p.load(Relaxed) {
                         em(Evento::Hallado(n, r));
                     }
@@ -1479,7 +1501,7 @@ impl App {
             }
         }
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
-            Some(Vista::Hoja(v)) => v.buscar(&s),
+            Some(Vista::Hoja(v)) => v.buscar_patron(&patron.unwrap_or_else(busqueda::Patron::nada)),
             Some(Vista::Word(v)) => v.buscar(&s),
             Some(Vista::Laminas(_)) => self.buscar_laminas(&s),
             _ => {}
@@ -1488,10 +1510,12 @@ impl App {
     /// Tras un cambio, los resultados se ponen al día sin mover la vista.
     fn rebuscar_aqui(&mut self) {
         let Some(s) = self.busca.as_ref().map(|b| b.texto.clone()) else { return };
+        self.pasar_opciones();
+        let patron = self.patron_de(&s);
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             Some(Vista::Hoja(v)) => match v.hoja().filter(|h| h.num_celdas() <= 50_000) {
                 Some(h) => {
-                    v.hallazgos = v.libro.buscar(&h, &s);
+                    v.hallazgos = patron.map(|p| v.libro.buscar_patron(&h, &p, &Default::default())).unwrap_or_default();
                     v.cual = v.cual.min(v.hallazgos.len().saturating_sub(1));
                 }
                 None => self.cerrar_busqueda(),
@@ -1503,6 +1527,7 @@ impl App {
     }
     fn cerrar_busqueda(&mut self) {
         (self.busca, self.reemplazo, self.foco) = (None, None, None);
+        self.herr.lista = None;
         self.rebuscar();
         for p in &mut self.pestanas {
             match &mut p.vista {
@@ -1591,6 +1616,7 @@ impl App {
             Accion::FiltroAceptar => self.aceptar_filtro(),
             Accion::FiltroCerrar => {}
             Accion::Datos(d) => return self.hacer_datos(d),
+            Accion::Herr(h) => return self.hacer_herr(h),
             Accion::Pestana(i) => self.elegir(i),
             Accion::Cerrar(i) => self.pedir_cerrar(i),
             Accion::CerrarActual => self.pedir_cerrar(self.actual),
@@ -2093,7 +2119,7 @@ impl App {
         if self.dialogo.is_some() {
             return self.rodar_dialogo(dy);
         }
-        if self.rodar_combinar(dy) {
+        if self.rodar_combinar(dy) || self.rueda_herr(dy) {
             return;
         }
         if m.ctrl {
@@ -2273,6 +2299,9 @@ impl App {
         }
         if self.tecla_orto(k) {
             return None;
+        }
+        if let Some(r) = self.tecla_herr(k, m) {
+            return r;
         }
         if self.busca.is_some() {
             match k {

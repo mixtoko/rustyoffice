@@ -42,8 +42,6 @@ pub(super) enum Mas {
     IrMarcador(u16),
     /// Referencia a un marcador: su texto o su página.
     Referencia(u16, bool),
-    /// Opciones de búsqueda: mayúsculas (0) o palabra completa (1).
-    Buscar(u8),
     Alinear(u8),
     Marca(u8),
     Aceptar,
@@ -253,16 +251,6 @@ impl App {
                     None
                 };
                 self.editar_word(|e, s| e.insertar_referencia(s, &n, pag));
-            }
-            Mas::Buscar(i) => {
-                if let Some(v) = self.vista_texto() {
-                    if i == 0 {
-                        v.busqueda.mayusculas = !v.busqueda.mayusculas;
-                    } else {
-                        v.busqueda.palabra = !v.busqueda.palabra;
-                    }
-                }
-                self.rebuscar();
             }
             Mas::Alinear(i) => {
                 if let Some(d) = &mut self.folio.dialogo {
@@ -897,32 +885,6 @@ impl App {
 
     // ---------- Búsqueda y barra de abajo ----------
 
-    /// Botones de opciones del cuadro de buscar, a la izquierda de `x`. Devuelve lo que ocupan.
-    pub(super) fn opciones_busqueda(&mut self, o: &mut Vec<Orden>, x: f32, y: f32, t: &Tema) -> f32 {
-        let Some(Vista::Word(v)) = self.vista() else { return 0. };
-        if v.laminas.is_some() {
-            return 0.;
-        }
-        let b = v.busqueda;
-        let mut bx = x;
-        for (i, (s, si, ayuda)) in [("Aa", b.mayusculas, "Distinguir mayúsculas"), ("«ab»", b.palabra, "Solo palabras completas")].into_iter().enumerate() {
-            let w = self.ancho(s, 13., false) + 12.;
-            let c = [bx, y, w, 26.];
-            if si {
-                o.push(Orden::Rect { x: c[0], y: c[1], w, h: 26., color: t.encima });
-                o.extend(dibujo::marco(c[0], c[1], w, 26., 1., t.acento));
-            } else if dentro(c, self.raton.0, self.raton.1) {
-                o.push(Orden::Rect { x: c[0], y: c[1], w, h: 26., color: t.encima });
-            }
-            if dentro(c, self.raton.0, self.raton.1) {
-                self.ayuda = Some((ayuda, self.raton.0, self.raton.1));
-            }
-            self.rotulo(o, s, bx + 6., y + 13., 13., t.texto, false);
-            self.zonas.push((c, Accion::Folio(Mas::Buscar(i as u8))));
-            bx += w + 2.;
-        }
-        bx - x
-    }
     /// Se va a pegar en un documento con formato: vale la pena leer el HTML del portapapeles.
     pub fn quiere_html(&self) -> bool {
         self.es_folio() && !self.solo_valores && self.folio.dialogo.is_none() && self.busca.is_none() && self.menu.is_none()
