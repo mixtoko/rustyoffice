@@ -581,6 +581,9 @@ fn move_to(r: Ref, df: i64, dc: i64) -> Option<Ref> {
 fn read_ref_excel(s: &str, i: usize) -> Result<Option<(Ref, usize)>, String> {
     let b = s.as_bytes();
     let (mut sheet, mut sheet2, mut j) = (None, None, i);
+    if i >= b.len() {
+        return Ok(None);
+    }
     // Sheet name in quotes, or a word followed by `!`.
     if b[i] == b'\'' {
         let mut k = i + 1;
@@ -696,6 +699,15 @@ pub fn address_to_odf(s: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    /// Found by the fuzzer: an empty address (a defined name or print area with no text)
+    /// indexed past the end.
+    #[test]
+    fn empty_address_is_not_one() {
+        for a in ["", " ", "\t", "'", "Hoja!", "A1:"] {
+            assert_eq!(address_to_odf(a), None, "{a:?}");
+        }
+        assert_eq!(address_to_odf("Hoja1!$A$1").as_deref(), Some("$Hoja1.$A$1"));
+    }
     #[test]
     fn odf_to_excel() {
         let t = |f: &str| to_excel(f).unwrap();
