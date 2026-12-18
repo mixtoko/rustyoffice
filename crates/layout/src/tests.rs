@@ -82,6 +82,28 @@ fn total_in_body() {
     push_run(&mut a, RunContent::Text("b".into()));
     assert!(build(&doc(vec![Block::Paragraph(a)]))[0].text().contains("total 2"));
 }
+/// Found by the fuzzer: headers and footers were laid out whole on every page (twice), also
+/// what falls far beyond the paper; a small file with a header of many paragraphs or a
+/// huge word took minutes. Only what can reach the page is laid out now.
+#[test]
+fn header_beyond_the_page_is_not_laid_out() {
+    let many: Vec<Block> = (0..5000).map(|i| Block::Paragraph(para(&format!("cabecera {i}")))).collect();
+    let word = vec![Block::Paragraph(para(&"x".repeat(100_000)))];
+    for story in [many, word] {
+        let mut d = doc((0..3).map(|i| Block::Paragraph(para(&format!("cuerpo {i}")))).collect());
+        let mut b = Paragraph { prop: PropP { page_break_before: true, ..Default::default() }, ..para("otra") };
+        push_run(&mut b, RunContent::Text(" página".into()));
+        d.sections[0].blocks.push(Block::Paragraph(b));
+        d.sections[0].headers[0] = Some(Arc::new(story.clone()));
+        d.sections[0].footers[0] = Some(Arc::new(story));
+        let p = build(&d);
+        assert_eq!(p.len(), 2);
+        assert!(together(&p).contains("cuerpo 2") && together(&p).contains("otra página"));
+        for q in &p {
+            assert!(q.texts.len() < 200, "{}", q.texts.len());
+        }
+    }
+}
 /// Found by the fuzzer: a row with more cells than the 1000 columns laid out, without a grid
 /// and with cell widths, indexed past the column widths.
 #[test]
