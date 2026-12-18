@@ -11,6 +11,8 @@ pub enum Componente {
     Folio,
     Abaco,
     Proyector,
+    /// RustyDraw: drawings, on the presentation editor.
+    Trazo,
 }
 
 pub struct Ficha {
@@ -36,7 +38,7 @@ pub struct Ficha {
     pub mime: &'static [&'static str],
 }
 
-const FICHAS: [Ficha; 4] = [
+const FICHAS: [Ficha; 5] = [
     Ficha {
         id: "rustyoffice",
         antes: "oficina",
@@ -126,11 +128,26 @@ const FICHAS: [Ficha; 4] = [
             "application/vnd.ms-powerpoint",
         ],
     },
+    Ficha {
+        id: "rustydraw",
+        antes: "trazo",
+        nombre: "RustyDraw",
+        generico: "Dibujo",
+        tipos: "Dibujos",
+        comentario: "Hacer dibujos, esquemas y diagramas",
+        nuevo: "Nuevo dibujo",
+        crea: true,
+        color: 0x8A4FC7,
+        categorias: "Office;Graphics;VectorGraphics;",
+        palabras: "draw;odg;dibujo;diagrama;esquema;flecha;",
+        extensiones: &["odg", "otg", "fodg"],
+        mime: &["application/vnd.oasis.opendocument.graphics", "application/vnd.oasis.opendocument.graphics-template"],
+    },
 ];
 
-pub const TODOS: [Componente; 4] = [Componente::Oficina, Componente::Folio, Componente::Abaco, Componente::Proyector];
+pub const TODOS: [Componente; 5] = [Componente::Oficina, Componente::Folio, Componente::Abaco, Componente::Proyector, Componente::Trazo];
 /// Los que abren documentos.
-pub const EDITORES: [Componente; 3] = [Componente::Folio, Componente::Abaco, Componente::Proyector];
+pub const EDITORES: [Componente; 4] = [Componente::Folio, Componente::Abaco, Componente::Proyector, Componente::Trazo];
 
 impl Componente {
     pub fn ficha(self) -> &'static Ficha {
@@ -158,6 +175,8 @@ impl Componente {
         match clase(p) {
             Clase::Hoja | Clase::Csv => return Some(Componente::Abaco),
             Clase::Word => return Some(Componente::Folio),
+            // ODG is read with the presentation engine, but it is a drawing.
+            Clase::Diapositivas if crate::formatos::odf(p) == Some(odf::Tipo::Dibujo) => return Some(Componente::Trazo),
             Clase::Diapositivas => return Some(Componente::Proyector),
             _ => {}
         }
@@ -239,6 +258,8 @@ mod pruebas {
         assert_eq!(Componente::de_programa("/home/x/.local/bin/rustywriter"), Componente::Folio);
         assert_eq!(Componente::de_programa("rustycalc"), Componente::Abaco);
         assert_eq!(Componente::de_programa("rustyimpress"), Componente::Proyector);
+        assert_eq!(Componente::de_programa("/usr/bin/rustydraw"), Componente::Trazo);
+        assert_eq!(Componente::de_id("RustyDraw"), Some(Componente::Trazo));
         assert_eq!(Componente::de_programa("rustyoffice"), Componente::Oficina);
         assert_eq!(Componente::de_programa("target/release/app"), Componente::Oficina);
         assert_eq!(Componente::de_id("RustyCalc"), Some(Componente::Abaco));
@@ -254,7 +275,7 @@ mod pruebas {
         assert_eq!(d("/no/existe/a.XLSX"), Some(Componente::Abaco));
         assert_eq!(d("/no/existe/a.csv"), Some(Componente::Abaco));
         assert_eq!(d("/no/existe/a.ppsx"), Some(Componente::Proyector));
-        for (e, c) in [("odt", Componente::Folio), ("ott", Componente::Folio), ("rtf", Componente::Folio), ("doc", Componente::Folio), ("ods", Componente::Abaco), ("ots", Componente::Abaco), ("xls", Componente::Abaco), ("odp", Componente::Proyector), ("otp", Componente::Proyector), ("ppt", Componente::Proyector)] {
+        for (e, c) in [("odt", Componente::Folio), ("ott", Componente::Folio), ("rtf", Componente::Folio), ("doc", Componente::Folio), ("ods", Componente::Abaco), ("ots", Componente::Abaco), ("xls", Componente::Abaco), ("odp", Componente::Proyector), ("otp", Componente::Proyector), ("ppt", Componente::Proyector), ("odg", Componente::Trazo), ("otg", Componente::Trazo), ("fodg", Componente::Trazo)] {
             assert_eq!(d(&format!("/no/existe/a.{e}")), Some(c), "{e}");
         }
         assert_eq!(d("/no/existe/a.txt"), None);
@@ -320,7 +341,10 @@ mod pruebas {
         // Sin enlace con su nombre, se pide el componente.
         assert!(escritorio(Componente::Abaco, "/o/rustyoffice").contains("\nExec=\"/o/rustyoffice\" --componente rustycalc %F\n"));
         assert!(!l.contains("MimeType"), "el lanzador no se ofrece en «Abrir con»");
-        assert!(l.contains("Actions=nuevo-rustywriter;nuevo-rustycalc;nuevo-rustyimpress;\n"));
+        assert!(l.contains("Actions=nuevo-rustywriter;nuevo-rustycalc;nuevo-rustyimpress;nuevo-rustydraw;\n"));
+        let d = escritorio(Componente::Trazo, "/o/rustydraw");
+        assert!(d.contains("\nStartupWMClass=rustydraw\n") && d.contains("MimeType=application/vnd.oasis.opendocument.graphics;"));
+        assert!(d.contains("[Desktop Action nuevo-rustydraw]\nName=Nuevo dibujo\n"));
         assert!(escritorio(Componente::Proyector, "/p").contains("Actions=nuevo-rustyimpress;\n"));
         assert_eq!(comillas("a\"$`\\b"), "\"a\\\\\"\\\\$\\\\`\\\\\\\\b\"");
     }

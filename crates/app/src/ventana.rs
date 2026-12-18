@@ -45,6 +45,10 @@ pub trait Pantalla {
     fn con_testigo(&mut self) -> Option<Orden2> {
         None
     }
+    /// A named command from `--guion` (`o:plantillas`…).
+    fn orden(&mut self, _: &str) -> Option<Orden2> {
+        None
+    }
     /// Whether pasting here would use the clipboard's HTML.
     fn quiere_html(&self) -> bool {
         false
@@ -57,6 +61,34 @@ pub trait Pantalla {
     fn tomar_html(&mut self) -> Option<String> {
         None
     }
+    /// The slide show got (or lost) its own window on another screen.
+    fn pase_aparte(&mut self, _si: bool) {}
+    fn pintar_aparte(&mut self, _px: &mut [u32], _w: usize, _h: usize, _e: f32) {}
+    fn incompleto_aparte(&self) -> bool {
+        false
+    }
+    fn mover_aparte(&mut self, _x: f32, _y: f32) -> bool {
+        false
+    }
+    fn pulsar_aparte(&mut self, _x: f32, _y: f32, _derecho: bool) -> Option<Orden2> {
+        None
+    }
+    fn rueda_aparte(&mut self, _dy: f64) {}
+    fn terminar_pase(&mut self) -> Option<Orden2> {
+        None
+    }
+    /// Hide the pointer over the slide show.
+    fn cursor_oculto(&self) -> bool {
+        false
+    }
+    /// When to wake up by itself (the presenter clock, hiding the pointer); `None` is never.
+    fn proximo_tic(&self) -> Option<Instant> {
+        None
+    }
+    /// The show and the console are to swap screens.
+    fn tomar_cambio(&mut self) -> bool {
+        false
+    }
 }
 
 impl Pantalla for App {
@@ -65,6 +97,9 @@ impl Pantalla for App {
     }
     fn tamano(&self) -> ((f64, f64), (f64, f64)) {
         ((1180., 800.), (420., 300.))
+    }
+    fn orden(&mut self, s: &str) -> Option<Orden2> {
+        self.orden_comun(s)
     }
     fn pintar(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
         App::pintar(self, px, w, h, e)
@@ -127,6 +162,36 @@ impl Pantalla for App {
     fn vaciar(&mut self) {
         self.pestanas.clear()
     }
+    fn pase_aparte(&mut self, si: bool) {
+        App::pase_aparte(self, si)
+    }
+    fn pintar_aparte(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
+        App::pintar_aparte(self, px, w, h, e)
+    }
+    fn incompleto_aparte(&self) -> bool {
+        App::incompleto_aparte(self)
+    }
+    fn mover_aparte(&mut self, x: f32, y: f32) -> bool {
+        App::mover_aparte(self, x, y)
+    }
+    fn pulsar_aparte(&mut self, x: f32, y: f32, derecho: bool) -> Option<Orden2> {
+        App::pulsar_aparte(self, x, y, derecho)
+    }
+    fn rueda_aparte(&mut self, dy: f64) {
+        App::rueda_aparte(self, dy)
+    }
+    fn terminar_pase(&mut self) -> Option<Orden2> {
+        App::terminar_pase(self)
+    }
+    fn cursor_oculto(&self) -> bool {
+        App::cursor_oculto(self)
+    }
+    fn proximo_tic(&self) -> Option<Instant> {
+        App::proximo_tic(self)
+    }
+    fn tomar_cambio(&mut self) -> bool {
+        App::tomar_cambio(self)
+    }
 }
 
 struct Marco<P: Pantalla> {
@@ -143,6 +208,11 @@ struct Marco<P: Pantalla> {
     medir: Option<Instant>,
     /// Socket de la instancia única, que se quita al salir.
     socket: Option<PathBuf>,
+    /// The slide show's own window on a second screen; the main one shows the presenter console.
+    aparte: Option<(Rc<Window>, Superficie)>,
+    raton_aparte: (f32, f32),
+    /// The pointer is hidden over the show.
+    oculto: bool,
 }
 
 /// Abre la ventana de un componente con sus archivos.
@@ -151,6 +221,7 @@ pub fn componente(c: Componente, archivos: Vec<PathBuf>, oscuro: Option<bool>, i
         |em, oscuro| {
             let mut app = App::nueva(em, oscuro);
             app.suite.componente = c;
+            app.iniciar_recuperacion();
             // La lectura empieza antes de que exista la ventana.
             archivos.into_iter().for_each(|a| app.abrir(a));
             app
@@ -196,6 +267,9 @@ fn ejecutar<P: Pantalla>(crear: impl FnOnce(Emisor, bool) -> P, oscuro: Option<b
         titulo: String::new(),
         medir: std::env::var_os("OFICINA_MEDIR").map(|_| inicio),
         socket,
+        aparte: None,
+        raton_aparte: (-1., -1.),
+        oculto: false,
     };
     bucle.run_app(&mut m).map_err(|e| e.to_string())
 }
@@ -242,6 +316,67 @@ impl<P: Pantalla> Marco<P> {
         if let Some((w, _)) = &self.ventana {
             w.request_redraw();
         }
+        if let Some((w, _)) = &self.aparte {
+            w.request_redraw();
+        }
+    }
+    fn dibujar_aparte(&mut self) {
+        let Some((w, s)) = &mut self.aparte else { return };
+        let z = w.inner_size();
+        let (Some(an), Some(al)) = (NonZeroU32::new(z.width), NonZeroU32::new(z.height)) else { return };
+        if s.resize(an, al).is_err() {
+            return;
+        }
+        let Ok(mut b) = s.buffer_mut() else { return };
+        self.app.pintar_aparte(&mut b, z.width as usize, z.height as usize, w.scale_factor() as f32);
+        w.pre_present_notify();
+        let _ = b.present();
+        if self.app.incompleto_aparte() {
+            w.request_redraw();
+        }
+    }
+    /// With a second screen the show opens its own full-screen window there, and the main
+    /// window, full screen where it is, becomes the presenter console.
+    fn abrir_aparte(&mut self, e: &ActiveEventLoop) {
+        use winit::window::Fullscreen;
+        let Some((w, _)) = &self.ventana else { return };
+        let pantallas: Vec<_> = e.available_monitors().collect();
+        if pantallas.len() < 2 {
+            return;
+        }
+        let aqui = w.current_monitor().unwrap_or_else(|| pantallas[0].clone());
+        let Some(otra) = pantallas.iter().find(|m| **m != aqui).cloned() else { return };
+        let a = Window::default_attributes().with_title(self.app.titulo()).with_fullscreen(Some(Fullscreen::Borderless(Some(otra))));
+        let v = e.create_window(a).map_err(|e| e.to_string()).and_then(|w| {
+            let w = Rc::new(w);
+            let c = softbuffer::Context::new(w.clone()).map_err(|e| e.to_string())?;
+            let s = softbuffer::Surface::new(&c, w.clone()).map_err(|e| e.to_string())?;
+            Ok((w, s))
+        });
+        if let Ok(v) = v {
+            self.aparte = Some(v);
+            self.app.pase_aparte(true);
+        }
+    }
+    /// Swaps the screens of the show and of the console.
+    fn cambiar_pantallas(&mut self) {
+        use winit::window::Fullscreen;
+        let (Some((w, _)), Some((a, _))) = (&self.ventana, &self.aparte) else { return };
+        let (m1, m2) = (w.current_monitor(), a.current_monitor());
+        if let (Some(m1), Some(m2)) = (m1, m2) {
+            w.set_fullscreen(Some(Fullscreen::Borderless(Some(m2))));
+            a.set_fullscreen(Some(Fullscreen::Borderless(Some(m1))));
+        }
+    }
+    /// Shows or hides the pointer over the show as the app asks.
+    fn poner_cursor(&mut self) {
+        let o = self.app.cursor_oculto();
+        if o != self.oculto {
+            self.oculto = o;
+            if let Some((w, _)) = self.aparte.as_ref().or(self.ventana.as_ref()) {
+                w.set_cursor_visible(!o);
+            }
+        }
     }
     fn cumplir(&mut self, e: &ActiveEventLoop, o: Option<Orden2>) {
         match o {
@@ -249,12 +384,12 @@ impl<P: Pantalla> Marco<P> {
                 let em = self.emisor.clone();
                 let c = Componente::de_id(self.app.id()).unwrap_or_default();
                 std::thread::spawn(move || {
-                    let mut d = rfd::FileDialog::new().set_title("Abrir");
+                    let mut d = rfd::FileDialog::new().set_title(crate::idioma::tr("Abrir"));
                     // Primero lo suyo; lo demás también se puede elegir y va a su componente.
                     if c != Componente::Oficina {
-                        d = d.add_filter(c.ficha().tipos, c.ficha().extensiones);
+                        d = d.add_filter(crate::idioma::tr(c.ficha().tipos), c.ficha().extensiones);
                     }
-                    let d = d.add_filter("Todos los documentos", &crate::componente::todas_las_extensiones()).add_filter("Todos los archivos", &["*"]).pick_files();
+                    let d = d.add_filter(crate::idioma::tr("Todos los documentos"), &crate::componente::todas_las_extensiones()).add_filter(crate::idioma::tr("Todos los archivos"), &["*"]).pick_files();
                     if let Some(v) = d {
                         em(Evento::Abrir(v))
                     }
@@ -282,16 +417,19 @@ impl<P: Pantalla> Marco<P> {
             Some(Orden2::GuardarComo { id, nombre, carpeta, pdf }) => {
                 let em = self.emisor.clone();
                 std::thread::spawn(move || {
-                    let mut d = rfd::FileDialog::new().set_title(if pdf { "Exportar a PDF" } else { "Guardar como" }).set_file_name(&nombre);
+                    let mut d = rfd::FileDialog::new().set_title(crate::idioma::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(&nombre);
                     let ext = nombre.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
-                        "pdf" => d.add_filter("PDF", &["pdf"]),
-                        "docx" => d.add_filter("Documento de Word", &["docx"]).add_filter("Documento de texto ODF", &["odt"]).add_filter("Texto sin formato", &["txt"]).add_filter("Página web", &["html"]),
-                        "odt" => d.add_filter("Documento de texto ODF", &["odt"]).add_filter("Documento de Word", &["docx"]),
-                        "xlsx" => d.add_filter("Libro de Excel", &["xlsx"]).add_filter("Hoja de cálculo ODF", &["ods"]).add_filter("CSV (solo esta hoja)", &["csv"]),
-                        "ods" => d.add_filter("Hoja de cálculo ODF", &["ods"]).add_filter("Libro de Excel", &["xlsx"]).add_filter("CSV (solo esta hoja)", &["csv"]),
-                        "csv" => d.add_filter("CSV", &["csv"]).add_filter("Libro de Excel", &["xlsx"]),
-                        e => d.add_filter("Mismo formato", &[e]),
+                        "pdf" => d.add_filter(crate::idioma::tr("PDF"), &["pdf"]),
+                        "docx" => d.add_filter(crate::idioma::tr("Documento de Word"), &["docx"]).add_filter(crate::idioma::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::idioma::tr("Texto sin formato"), &["txt"]).add_filter(crate::idioma::tr("Página web"), &["html"]),
+                        "odt" => d.add_filter(crate::idioma::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::idioma::tr("Documento de Word"), &["docx"]),
+                        "xlsx" => d.add_filter(crate::idioma::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::idioma::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::idioma::tr("CSV (solo esta hoja)"), &["csv"]),
+                        "ods" => d.add_filter(crate::idioma::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::idioma::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::idioma::tr("CSV (solo esta hoja)"), &["csv"]),
+                        "csv" => d.add_filter(crate::idioma::tr("CSV"), &["csv"]).add_filter(crate::idioma::tr("Libro de Excel"), &["xlsx"]),
+                        "odg" => d.add_filter(crate::idioma::tr("Dibujo ODF"), &["odg"]).add_filter(crate::idioma::tr("PDF"), &["pdf"]).add_filter(crate::idioma::tr("Imagen PNG (esta página)"), &["png"]).add_filter(crate::idioma::tr("Imagen SVG (esta página)"), &["svg"]),
+                        "png" => d.add_filter(crate::idioma::tr("Imagen PNG"), &["png"]).add_filter(crate::idioma::tr("Imagen SVG"), &["svg"]),
+                        "svg" => d.add_filter(crate::idioma::tr("Imagen SVG"), &["svg"]).add_filter(crate::idioma::tr("Imagen PNG"), &["png"]),
+                        e => d.add_filter(crate::idioma::tr("Mismo formato"), &[e]),
                     };
                     if let Some(c) = carpeta {
                         d = d.set_directory(c);
@@ -302,16 +440,25 @@ impl<P: Pantalla> Marco<P> {
             Some(Orden2::Imagen(id)) => {
                 let em = self.emisor.clone();
                 std::thread::spawn(move || {
-                    if let Some(r) = rfd::FileDialog::new().set_title("Insertar imagen").add_filter("Imágenes", &["png", "jpg", "jpeg", "gif", "bmp"]).pick_file() {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::idioma::tr("Insertar imagen")).add_filter(crate::idioma::tr("Imágenes"), &["png", "jpg", "jpeg", "gif", "bmp"]).pick_file() {
                         em(Evento::Imagen(id, r))
                     }
                 });
             }
             Some(Orden2::Completa(b)) => {
+                if b && self.aparte.is_none() {
+                    self.abrir_aparte(e);
+                } else if !b && self.aparte.take().is_some() {
+                    self.oculto = false;
+                }
                 if let Some((w, _)) = &self.ventana {
                     w.set_fullscreen(b.then_some(winit::window::Fullscreen::Borderless(None)));
+                    if !b {
+                        w.set_cursor_visible(true);
+                    }
                 }
             }
+            Some(Orden2::Combinar(p)) => crate::interfaz::dialogo_combinar(p, self.emisor.clone()),
             Some(Orden2::Salir) => e.exit(),
             Some(Orden2::Testigo) => {
                 use winit::platform::startup_notify::WindowExtStartupNotify;
@@ -323,7 +470,54 @@ impl<P: Pantalla> Marco<P> {
             }
             None => {}
         }
+        if self.app.tomar_cambio() {
+            self.cambiar_pantallas();
+        }
+        self.poner_cursor();
         self.repintar();
+    }
+}
+
+impl<P: Pantalla> Marco<P> {
+    /// Pointer and window events of the show's own window. False for the keyboard, which goes
+    /// through the main path.
+    fn evento_aparte(&mut self, e: &ActiveEventLoop, ev: &WindowEvent) -> bool {
+        let escala = self.aparte.as_ref().map_or(1., |v| v.0.scale_factor() as f32);
+        match ev {
+            WindowEvent::RedrawRequested => self.dibujar_aparte(),
+            WindowEvent::CloseRequested => {
+                let o = self.app.terminar_pase();
+                self.cumplir(e, o);
+            }
+            WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.repintar(),
+            WindowEvent::CursorMoved { position: p, .. } => {
+                if self.app.mover_aparte(p.x as f32 / escala, p.y as f32 / escala) {
+                    self.repintar();
+                }
+                self.poner_cursor();
+                self.raton_aparte = (p.x as f32 / escala, p.y as f32 / escala);
+            }
+            WindowEvent::MouseInput { state: ElementState::Pressed, button, .. } => {
+                let (x, y) = self.raton_aparte;
+                let o = match button {
+                    MouseButton::Left => self.app.pulsar_aparte(x, y, false),
+                    MouseButton::Right => self.app.pulsar_aparte(x, y, true),
+                    _ => None,
+                };
+                self.cumplir(e, o);
+            }
+            WindowEvent::MouseWheel { delta, .. } => {
+                let dy = match delta {
+                    MouseScrollDelta::LineDelta(_, y) => -*y as f64 * 60.,
+                    MouseScrollDelta::PixelDelta(p) => -p.y / escala as f64,
+                };
+                self.app.rueda_aparte(dy);
+                self.cumplir(e, None);
+            }
+            WindowEvent::KeyboardInput { .. } | WindowEvent::ModifiersChanged(_) => return false,
+            _ => {}
+        }
+        true
     }
 }
 
@@ -400,6 +594,21 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
         let o = self.app.evento(ev);
         self.cumplir(e, o);
     }
+    fn about_to_wait(&mut self, e: &ActiveEventLoop) {
+        // Idle means no timer at all; the presenter console asks for one tick a second.
+        e.set_control_flow(match self.app.proximo_tic() {
+            Some(t) => ControlFlow::WaitUntil(t),
+            None => ControlFlow::Wait,
+        });
+    }
+    fn new_events(&mut self, _: &ActiveEventLoop, c: winit::event::StartCause) {
+        if let winit::event::StartCause::ResumeTimeReached { .. } = c {
+            self.poner_cursor();
+            if let Some((w, _)) = &self.ventana {
+                w.request_redraw();
+            }
+        }
+    }
     fn exiting(&mut self, _: &ActiveEventLoop) {
         self.app.vaciar();
         if let Some(r) = &self.socket {
@@ -409,7 +618,10 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
         self.portapapeles = None;
         std::process::exit(0);
     }
-    fn window_event(&mut self, e: &ActiveEventLoop, _: WindowId, ev: WindowEvent) {
+    fn window_event(&mut self, e: &ActiveEventLoop, id: WindowId, ev: WindowEvent) {
+        if self.aparte.as_ref().is_some_and(|a| a.0.id() == id) && self.evento_aparte(e, &ev) {
+            return;
+        }
         let escala = self.ventana.as_ref().map_or(1., |v| v.0.scale_factor() as f32);
         match ev {
             WindowEvent::CloseRequested => {
@@ -457,6 +669,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
                 if pinta {
                     self.repintar();
                 }
+                self.poner_cursor();
             }
             WindowEvent::CursorLeft { .. } => {
                 if !self.boton && self.app.mover(-1., -1.).0 {
@@ -519,6 +732,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
                         NamedKey::F3 => Tecla::F3,
                         NamedKey::F5 => Tecla::F5,
                         NamedKey::F7 => Tecla::F7,
+                        NamedKey::F11 => Tecla::F11,
                         NamedKey::Space => Tecla::Letra(' '),
                         _ => return,
                     },

@@ -114,7 +114,7 @@ fn leer_ajustes() -> (bool, bool, ::ortografia::autocorreccion::Opciones) {
 }
 
 /// `es_ES` → «Español (España)».
-fn nombre_idioma(c: &str) -> String {
+pub(super) fn nombre_idioma(c: &str) -> String {
     let n = ::ortografia::normalizar(c);
     let mut p = n.split('_');
     let lengua = match p.next().unwrap_or("") {
@@ -143,10 +143,10 @@ fn nombre_idioma(c: &str) -> String {
         Some("IT") => "Italia",
         Some("PT") => "Portugal",
         Some("BR") => "Brasil",
-        Some(o) => return format!("{lengua} ({o})"),
-        None => return lengua.into(),
+        Some(o) => return format!("{} ({o})", crate::idioma::tr(lengua)),
+        None => return crate::idioma::tr(lengua).into(),
     };
-    format!("{lengua} ({pais})")
+    format!("{} ({})", crate::idioma::tr(lengua), crate::idioma::tr(pais))
 }
 
 impl App {
@@ -268,15 +268,41 @@ impl App {
     }
     fn opciones_herramientas(&self) -> Vec<barra::Opcion> {
         let (activa, auto) = (self.rev().activa, self.orto.autocorreccion);
-        let marca = |si: bool, s: &str| format!("{}{s}", if si { "✓ " } else { "     " });
-        vec![
-            op(marca(false, "Ortografía…"), "F7", Accion::Orto(Oo::Revisar)),
-            op(marca(activa, "Revisar al escribir"), "", Accion::Orto(Oo::Activar)),
-            op(marca(false, "Idioma del documento…"), "", Accion::Orto(Oo::MenuIdioma)),
-            raya(),
-            op(marca(auto, "Autocorrección al escribir"), "", Accion::Orto(Oo::Autocorreccion)),
-            op(marca(false, "Opciones de autocorrección…"), "", Accion::Orto(Oo::OpcionesAuto)),
-        ]
+        let marca = |si: bool, s: &str| format!("{}{}", if si { "✓ " } else { "     " }, crate::idioma::tr(s));
+        let mut v = vec![];
+        // Spell checking in texts, workbooks and presentations; mail merge in texts;
+        // preferences are for everything.
+        if self.orto_revisable() {
+            v = vec![
+                op(marca(false, "Ortografía…"), "F7", Accion::Orto(Oo::Revisar)),
+                op(marca(activa, "Revisar al escribir"), "", Accion::Orto(Oo::Activar)),
+                op(marca(false, "Idioma del documento…"), "", Accion::Orto(Oo::MenuIdioma)),
+                raya(),
+                op(marca(auto, "Autocorrección al escribir"), "", Accion::Orto(Oo::Autocorreccion)),
+                op(marca(false, "Opciones de autocorrección…"), "", Accion::Orto(Oo::OpcionesAuto)),
+            ];
+        }
+        v.extend(self.opciones_correspondencia(&marca));
+        if !v.is_empty() {
+            v.push(raya());
+        }
+        v.extend(self.opciones_comunes());
+        v
+    }
+    /// Spell checker switches, for the Preferences dialog.
+    pub(super) fn ortografia_activa(&self) -> (bool, bool) {
+        (self.rev().activa, self.orto.autocorreccion)
+    }
+    pub(super) fn poner_ortografia(&mut self, revisar: bool, auto: bool) {
+        {
+            let mut r = self.rev();
+            if r.activa != revisar {
+                r.activa = revisar;
+                r.version += 1;
+            }
+        }
+        self.orto.autocorreccion = auto;
+        self.guardar_ajustes_orto();
     }
     /// Language chosen for the whole document, if any.
     fn idioma_elegido(&mut self) -> Option<Option<String>> {
@@ -328,8 +354,8 @@ impl App {
             Oo::MenuIdioma => {
                 self.orto.idiomas = ::ortografia::disponibles();
                 let actual = self.idioma_elegido().unwrap_or_default();
-                let marca = |si: bool, s: String| format!("{}{s}", if si { "✓ " } else { "     " });
-                let primero = if matches!(self.vista(), Some(Vista::Word(_))) { "El de cada texto".to_string() } else { format!("El predeterminado ({})", nombre_idioma(crate::vista_word::ortografia::IDIOMA_DEFECTO)) };
+                let marca = |si: bool, s: String| format!("{}{}", if si { "✓ " } else { "     " }, crate::idioma::tr(&s));
+                let primero = if matches!(self.vista(), Some(Vista::Word(_))) { "El de cada texto".to_string() } else { trf!("El predeterminado ({})", nombre_idioma(crate::vista_word::ortografia::IDIOMA_DEFECTO)) };
                 let mut v = vec![op(marca(actual.is_none(), primero), "", Accion::Orto(Oo::Idioma(0)))];
                 if !self.orto.idiomas.is_empty() {
                     v.push(raya());
@@ -593,7 +619,7 @@ impl App {
         o.push(Orden::Rect { x, y, w: ANCHO, h: alto, color: t.barra });
         o.extend(dibujo::marco(x, y, ANCHO, alto, 1., t.linea));
         let titulo = match &pal {
-            Some((_, i, _)) => format!("Ortografía: {}", nombre_idioma(i)),
+            Some((_, i, _)) => trf!("Ortografía: {}", nombre_idioma(i)),
             None => "Ortografía".into(),
         };
         self.recortado(o, &titulo, x + 12., y + 18., ANCHO - 50., TAM, t.texto);
@@ -629,7 +655,7 @@ impl App {
                     } else if dentro(f, self.raton.0, self.raton.1) {
                         o.push(Orden::Rect { x: f[0], y: f[1], w: f[2], h: f[3], color: t.encima });
                     }
-                    self.recortado(o, s, x + 18., yy + 12., ANCHO - 36., TAM, t.texto);
+                    self.recortado_crudo(o, s, x + 18., yy + 12., ANCHO - 36., TAM, t.texto);
                     self.zonas.push((f, Accion::Orto(Oo::Elegir(i as u8))));
                     yy += 24.;
                 }

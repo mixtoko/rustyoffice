@@ -20,20 +20,26 @@ pub(super) fn opciones_tabla() -> Vec<barra::Opcion> {
         op("Eliminar columna", "", Accion::CeldasTabla(true, true)),
         op("Eliminar tabla", "", Accion::QuitarTabla),
     ]
+    .into_iter()
+    .chain(App::opciones_tabla_maq())
+    .collect()
 }
 
 impl App {
     pub fn nuevo_documento(&mut self) {
-        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == format!("Documento {n}"))).unwrap_or(1);
+        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == trf!("Documento {}", n))).unwrap_or(1);
         let mut v = VistaWord::nueva(vec![]);
-        v.poner_editor(Editor::en_blanco(), &mut self.fuentes);
+        let e = Editor::de_paquete(crate::plantillas::documento_en_blanco(&crate::ajustes::actuales())).unwrap_or_else(|_| Editor::en_blanco());
+        v.poner_editor(e, &mut self.fuentes);
         v.al_principio();
-        self.anadir_nueva(format!("Documento {n}"), Vista::Word(Box::new(v)));
+        self.anadir_nueva(trf!("Documento {}", n), Vista::Word(Box::new(v)));
     }
     /// Prepara la edición al poner el cursor. Si no se puede, queda apuntado el porqué.
     pub(super) fn preparar_word(&mut self) -> Result<(), String> {
         let p = self.pestanas.get_mut(self.actual).ok_or("no hay nada abierto")?;
         let Vista::Word(v) = &mut p.vista else { return Err("no es un documento".into()) };
+        // Edits apply to the real document, not to the mail merge preview.
+        v.salir_previa();
         if p.leyendo {
             return Err("Espera a que termine de leerse para editar".into());
         }
@@ -55,9 +61,9 @@ impl App {
             catch_unwind(AssertUnwindSafe(|| Editor::nuevo(b).map(|e| v.poner_editor(e, fuentes)))).unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe cambiar".into()))
         });
         if let Err(e) = &r {
-            v.no_editable = Some(format!("No se puede editar: {e}"));
+            v.no_editable = Some(trf!("No se puede editar: {}", e));
         }
-        r.map_err(|e| format!("No se puede editar: {e}"))
+        r.map_err(|e| trf!("No se puede editar: {}", e))
     }
     /// Cambia el documento actual y enseña el fallo si lo hay.
     pub(super) fn en_word<T>(&mut self, f: impl FnOnce(&mut VistaWord, &mut Fuentes) -> Result<T, String>) -> Option<T> {
@@ -174,7 +180,7 @@ impl App {
         })();
         match leida {
             Ok((b, w, h, ext)) => self.editar_word(|e, s| e.insertar_imagen(s, b, ext, w, h)),
-            Err(e) => self.anotar(format!("No se ha insertado: {e}")),
+            Err(e) => self.anotar(trf!("No se ha insertado: {}", e)),
         }
     }
     pub(super) fn tecla_word(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> bool {
@@ -242,7 +248,7 @@ impl App {
         let Some(de) = self.busca.as_ref().map(|b| b.texto.clone()) else { return };
         let Some(n) = self.en_word(|v, f| v.reemplazar(f, &de, a, todo)) else { return };
         if todo {
-            self.anotar(if n == 1 { "1 cambio".into() } else { format!("{n} cambios") });
+            self.anotar(if n == 1 { "1 cambio".into() } else { trf!("{} cambios", n) });
         } else if let Some(Vista::Word(v)) = self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {
             v.siguiente_al_cursor();
         }

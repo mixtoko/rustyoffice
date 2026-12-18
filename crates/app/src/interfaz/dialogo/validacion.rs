@@ -82,7 +82,7 @@ fn leer_limite(s: &str, f1904: bool) -> Result<String, String> {
         return Ok(f);
     }
     let hoy = ::hoja::evaluar::hoy(f1904);
-    ::hoja::entrada::numero(t, hoy, f1904).map(|x| x.0.to_string()).ok_or_else(|| format!("«{t}» no es un número, una fecha ni una hora"))
+    ::hoja::entrada::numero(t, hoy, f1904).map(|x| x.0.to_string()).ok_or_else(|| trf!("«{}» no es un número, una fecha ni una hora", t))
 }
 /// Origen de la lista: valores separados por punto y coma, o un rango con =.
 fn mostrar_origen(f: &str) -> String {
@@ -403,7 +403,7 @@ impl App {
                     let forma = self.fuentes.formar(&c, l);
                     o.push(Orden::Texto { x: x0 + 10., y: y + 4., tam: TAM, color: t.texto, forma, giro: 0. });
                 } else {
-                    self.recortado(o, l, x0 + 10., y, w - 16., TAM, t.texto);
+                    self.recortado_crudo(o, l, x0 + 10., y, w - 16., TAM, t.texto);
                 }
             }
         }

@@ -317,7 +317,7 @@ pub fn revisar_pagina(g: &Pagina, r: &mut Revisor, elegido: Option<&str>, memo: 
                     if n == idioma::SIN_REVISION {
                         continue;
                     }
-                    let codigo = nombres.entry(n).or_insert_with(|| elegido.map(Arc::from).or(idioma::nombre(n)).unwrap_or_else(|| IDIOMA_DEFECTO.into()));
+                    let codigo = nombres.entry(n).or_insert_with(|| elegido.map(Arc::from).or(idioma::nombre(n)).unwrap_or_else(|| crate::ajustes::idioma().into()));
                     match r.mirar(codigo, &tira[a..b]) {
                         Veredicto::Mal => w.push((a, b, codigo.clone())),
                         Veredicto::Espera => entera = false,
@@ -569,7 +569,7 @@ impl VistaWord {
         &self.paginas
     }
     /// Where the cursor is on the screen: x, top, height and text size.
-    pub fn punto_cursor(&self) -> Option<(f32, f32, f32, f32)> {
+    pub fn punto_completado(&self) -> Option<(f32, f32, f32, f32)> {
         let (pag, c) = self.cursor()?;
         let t = self.paginas.get(pag)?.textos.get(self.sel?.1.txt)?;
         let (ox, oy) = self.origen(pag);
