@@ -592,7 +592,6 @@ Control de viudas y huérfanas	Widow and orphan control
 Ctrl+Mayús+C	Ctrl+Shift+C
 Ctrl+Mayús+Intro	Ctrl+Shift+Enter
 Dirección	Address
-Distinguir mayúsculas	Match case
 E aguda mayúscula	capital E acute
 Editar el comentario	Edit Comment
 Editar el comentario…	Edit Comment…
@@ -652,7 +651,6 @@ Sangría izquierda (cm)	Indent before text (cm)
 Se registran los cambios	Changes are being recorded
 Siguiente cambio	Next Change
 Sin dirección se quita el enlace	Without an address the link is removed
-Solo palabras completas	Whole words only
 Sombreado	Shading
 Su página	Its page
 Su texto	Its text
@@ -1478,3 +1476,16 @@ no es una hoja	not a spreadsheet
 no se ha podido cambiar la celda	the cell could not be changed
 ya no se está escribiendo	no longer being edited
 las notas han cambiado	the notes have changed
+# Common tools: find options and results
+1 resultado	1 result
+{} resultados	{} results
+Corchete sin cerrar	Unclosed bracket
+Diapositiva {}	Slide {}
+Página {}	Page {}
+Distinguir mayúsculas (Alt+C)	Match case (Alt+C)
+Solo palabras completas (Alt+W)	Whole words only (Alt+W)
+Expresiones regulares (Alt+R)	Regular expressions (Alt+R)
+Escape desconocido	Unknown escape
+Expresión demasiado larga	Expression too long
+Falta un paréntesis	Missing parenthesis
+Repetición sin nada antes	Nothing to repeat
