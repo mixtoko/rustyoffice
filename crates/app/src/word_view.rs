@@ -1,5 +1,6 @@
 //! View of a Word document: separate pages with continuous scrolling.
 mod edit;
+pub mod access;
 pub mod more;
 mod paper;
 pub mod spelling;

@@ -15,6 +15,7 @@ use crate::component::Component;
 
 type Surface = softbuffer::Surface<Rc<Window>, Rc<Window>>;
 mod x11;
+mod access;
 
 /// What the window shows: a component with its tabs, or the launcher.
 pub trait Screen {
@@ -108,6 +109,14 @@ pub trait Screen {
         false
     }
     fn paste_image(&mut self, _png: Vec<u8>) {}
+    /// What a screen reader sees, from the last frame (`ui::access`).
+    fn access_tree(&mut self) -> accesskit::TreeUpdate {
+        crate::ui::access::window_only(&self.title())
+    }
+    /// A screen reader pressed, focused or typed into something.
+    fn access_action(&mut self, _r: accesskit::ActionRequest) -> Option<WindowCommand> {
+        None
+    }
 }
 
 impl Screen for App {
@@ -233,6 +242,12 @@ impl Screen for App {
     fn show_command(&mut self) -> Option<WindowCommand> {
         App::show_command(self)
     }
+    fn access_tree(&mut self) -> accesskit::TreeUpdate {
+        App::access_tree(self)
+    }
+    fn access_action(&mut self, r: accesskit::ActionRequest) -> Option<WindowCommand> {
+        App::access_action(self, r)
+    }
 }
 
 struct Frame<P: Screen> {
@@ -254,6 +269,9 @@ struct Frame<P: Screen> {
     presenter_mouse: (f32, f32),
     /// The pointer is hidden over the show.
     hidden: bool,
+    /// Screen readers (`a11y`); on Linux it is made after the first frame.
+    access: Option<crate::a11y::Adapter>,
+    access_later: bool,
 }
 
 /// Opens a component's window with its files.
@@ -313,6 +331,8 @@ fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool
         separate: None,
         presenter_mouse: (-1., -1.),
         hidden: false,
+        access: None,
+        access_later: true,
     };
     event_loop.run_app(&mut m).map_err(|e| e.to_string())
 }
@@ -337,6 +357,7 @@ impl<P: Screen> Frame<P> {
             w.set_title(&t);
             self.title = t;
         }
+        self.access_frame();
         if let (Some(t), Some(full)) = (self.measure, self.app.length()) {
             eprintln!("{} ms{}", t.elapsed().as_millis(), if full { " (completo)" } else { " (primer contenido)" });
             if full {
@@ -575,7 +596,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             .with_inner_size(winit::dpi::LogicalSize::new(w, h))
             .with_min_inner_size(winit::dpi::LogicalSize::new(mw, mh));
         // Window name and the launcher's token, depending on the system.
-        let a = crate::platform::attributes(a, e, id);
+        let a = crate::a11y::attributes(crate::platform::attributes(a, e, id));
         let s = e.create_window(a).map_err(|e| e.to_string()).and_then(|w| {
             let w = Rc::new(w);
             let c = softbuffer::Context::new(w.clone()).map_err(|e| e.to_string())?;
@@ -583,7 +604,11 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             Ok((w, s))
         });
         match s {
-            Ok(v) => self.window = Some(v),
+            Ok(v) => {
+                self.access = crate::a11y::before_showing(e, &v.0, &self.sender);
+                self.access_later = self.access.is_none();
+                self.window = Some(v)
+            }
             Err(m) => {
                 eprintln!("{}: no se puede crear la ventana: {m}", self.app.id());
                 std::process::exit(1);
@@ -601,6 +626,9 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
         }
         if let Event::PrimaryRequested = ev {
             return self.answer_primary();
+        }
+        if let Event::Access(r) = ev {
+            return self.access_request(e, r);
         }
         if matches!(&ev, Event::Open(_)) {
             if let Some((w, _)) = &self.window {
@@ -644,6 +672,9 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
     fn window_event(&mut self, e: &ActiveEventLoop, id: WindowId, ev: WindowEvent) {
         if self.separate.as_ref().is_some_and(|a| a.0.id() == id) && self.presenter_event(e, &ev) {
             return;
+        }
+        if let (Some(a), Some((w, _))) = (&mut self.access, &self.window) {
+            a.process_event(w, &ev);
         }
         let scale = self.window.as_ref().map_or(1., |v| v.0.scale_factor() as f32);
         match ev {
@@ -765,6 +796,8 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
                         NamedKey::F5 => Key::F5,
                         NamedKey::F7 => Key::F7,
                         NamedKey::F10 => Key::F10,
+                        NamedKey::F6 => Key::F6,
+                        NamedKey::ContextMenu => Key::ContextMenu,
                         NamedKey::F11 => Key::F11,
                         NamedKey::Space => Key::Char(' '),
                         _ => return,
