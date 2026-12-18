@@ -400,17 +400,21 @@ impl Erratas {
 /// Red wavy line from `x0` to `x1` on `y`; `px` is one screen pixel in the units drawn.
 pub fn ondulada(o: &mut Vec<Orden>, x0: f32, x1: f32, y: f32, px: f32) {
     let (paso, alto, grosor) = (2. * px, 1.25 * px, px);
-    let mut p = x0;
-    let mut arriba = false;
-    // A long word gets at most a few hundred segments.
+    // A long word gets at most a few hundred peaks.
     let paso = paso.max((x1 - x0) / 400.);
+    // One filled zigzag band per word: far cheaper to draw than a line per segment.
+    let mut arriba = vec![];
+    let mut p = x0;
+    let mut alta = false;
     while p < x1 {
-        let s = (p + paso).min(x1);
-        let (ya, yb) = if arriba { (y - alto, y) } else { (y, y - alto) };
-        o.push(Orden::Linea { x0: p, y0: ya, x1: s, y1: yb, grosor, color: ROJO, patron: dibujo::Patron::Continuo });
-        arriba = !arriba;
-        p = s;
+        arriba.push((p, if alta { y - alto } else { y }));
+        alta = !alta;
+        p += paso;
     }
+    arriba.push((x1, if alta { y - alto } else { y }));
+    let abajo: Vec<(f32, f32)> = arriba.iter().rev().map(|&(x, y)| (x, y + grosor)).collect();
+    arriba.extend(abajo);
+    o.push(Orden::Poligono { puntos: arriba, color: ROJO });
 }
 
 /// Subraya en rojo ondulado lo desconocido de una página. `cursor` es dónde se escribe:

@@ -167,7 +167,10 @@ impl App {
     pub(super) fn siguiente_otra(&mut self, desde: (usize, usize, usize), hasta: Option<(usize, usize, usize)>) -> Result<Option<(Donde, String, String)>, ()> {
         let dentro = |k: (usize, usize, usize)| k >= desde && hasta.is_none_or(|h| k < h);
         let idioma = self.idioma_elegido().flatten();
-        self.orto.campos.idioma = idioma;
+        if self.orto.campos.idioma != idioma {
+            self.orto.campos.idioma = idioma;
+            self.orto.campos.olvidar();
+        }
         let campos = &self.orto.campos;
         let f = &mut self.fuentes;
         match self.pestanas.get_mut(self.actual).map(|p| &mut p.vista) {

@@ -314,12 +314,14 @@ fn captura(a: &[String]) -> Result<(), String> {
     esperar(&mut app, &mut px)?;
     if let Some(g) = op("--guion") {
         // Background results (previews, printers) arrive between steps.
+        let t = std::time::Instant::now();
         guion(&mut app, g, &mut |a| {
             while let Ok(ev) = rx.try_recv() {
                 a.evento(ev);
             }
             a.pintar(&mut px, w, h, e)
         });
+        println!("guion {:.1?} en {} pasos", t.elapsed(), g.split('|').count());
         esperar(&mut app, &mut px)?;
         while let Ok(ev) = rx.try_recv() {
             app.evento(ev);
