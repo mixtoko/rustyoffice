@@ -85,8 +85,9 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 
 - Pages with headers, footers, footnotes, tables, images, columns and comments.
 - Editing of text, styles (styles panel with F11: apply, create, modify, delete), character and paragraph formatting (paragraph dialog with indents, spacing, borders and shading) and lists.
-- Tables: rows and columns, merge and split, borders, shading, header rows, sorting, column widths by dragging, text to table and back.
-- Images and shapes: select, move, resize, rotate, wrapping, border, crop, alt text, text boxes.
+- Tables: rows and columns, merge and split, borders, shading, header rows, sorting, column widths by dragging, text to table and back, table properties (width, alignment, indent, repeated header, rows kept whole), AutoFormat with built-in looks, split and join tables.
+- Formulas in table cells (`=SUM(ABOVE)`, `=A2*B3`, AVERAGE, MIN, MAX, COUNT, ROUND...) with number formats, updated on demand; kept as Word fields and as LibreOffice table formulas.
+- Images and shapes: select, move, resize, rotate, wrapping, border, crop, alt text, text boxes; exact position against the page, margin or text, and text on both sides, only before, only after or on the wider side.
 - Page, column and section breaks; page setup, including columns and page colour.
 - Page Format dialog per section: paper size (or custom), orientation, margins, header and footer distance, page number format and start, vertical alignment; so a landscape page in the middle of a document is a section break away.
 - Different odd and even headers and footers, "Page X of Y" in one step, page borders, a line between columns and a text watermark (saved as Word and LibreOffice do).
@@ -99,6 +100,8 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Word count in the status bar; find and replace with match case and whole words.
 - Paste with formatting from other applications (HTML) and copy as HTML; Save As plain text or HTML.
 - Drop caps; automatic hyphenation and a thesaurus (Ctrl+F7) with LibreOffice's hyphenation and MyThes dictionaries; line numbering; columns of different widths; a picture watermark.
+- Hyphenation options (zone, consecutive hyphens, no capitals), soft hyphens (Ctrl+-), non-breaking hyphens (Ctrl+Shift+-) and non-breaking spaces (Ctrl+Shift+Space).
+- Alphabetical index: mark entries and subentries (Insert > Index Entry), then build or update the index with page numbers and letter headings; kept as Word `XE`/`INDEX` fields and as LibreOffice's alphabetical index.
 - Fields: date, time, author, title, subject, file name, page and page count, updated on open, print and PDF export.
 - Mail merge from Excel, ODS or CSV data, with preview, into a new document, one PDF or one PDF per record.
 - Equations from Word (OMML) and OpenDocument (MathML), inline or as their own paragraph, on screen, in PDF and in print. Insert > Equation and double-click open an editor in LibreOffice Math syntax with a live preview and a palette.
