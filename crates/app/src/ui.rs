@@ -38,6 +38,7 @@ mod mail_merge;
 mod tools;
 mod calc_tools;
 pub(crate) mod access;
+mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
 pub(crate) use mail_merge::dialog as merge_dialog;
 use crate::text_field::TextField;

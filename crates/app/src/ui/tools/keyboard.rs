@@ -6,14 +6,15 @@
 use super::*;
 use crate::ui::bar::List;
 
-/// The menus of the top bar, and the letter that opens each with Alt (in Spanish and English).
-fn bar_shortcut(a: Action) -> Option<[char; 2]> {
+/// The menus of the top bar, and the letter that opens each with Alt in each interface
+/// language (in the order of `Lang::ALL`: es en fr de it pt pt-BR ca), as LibreOffice has them.
+fn bar_shortcut(a: Action) -> Option<[char; 8]> {
     Some(match a {
-        Action::FileMenu => ['a', 'f'],
-        Action::Spell(spelling::Oo::Tools) => ['h', 't'],
-        Action::WriterLayout(writer_layout::Am::ViewMenu) => ['v', 'v'],
-        Action::Dialog(dialog::Act::DataMenu) => ['d', 'd'],
-        Action::Help(help::Ay::Menu) => ['u', 'h'],
+        Action::FileMenu => ['a', 'f', 'f', 'd', 'f', 'f', 'a', 'f'],
+        Action::Spell(spelling::Oo::Tools) => ['h', 't', 'o', 'x', 'r', 't', 't', 'n'],
+        Action::WriterLayout(writer_layout::Am::ViewMenu) => ['v', 'v', 'a', 'a', 'v', 'v', 'x', 'v'],
+        Action::Dialog(dialog::Act::DataMenu) => ['d', 'd', 's', 'n', 'd', 'd', 'd', 'd'],
+        Action::Help(help::Ay::Menu) => ['u', 'h', 'e', 'h', 'u', 'd', 'u', 'a'],
         _ => return None,
     })
 }
@@ -52,8 +53,8 @@ impl App {
             let a = match k {
                 Key::F10 if !m.ctrl && !m.alt => self.bar_menus().first()?.1,
                 Key::Char(c) if m.alt && !m.ctrl => {
-                    let english = crate::lang::english() as usize;
-                    self.bar_menus().into_iter().find(|z| bar_shortcut(z.1).is_some_and(|l| l[english] == c.to_lowercase().next().unwrap_or(c)))?.1
+                    let k = crate::lang::lang() as usize;
+                    self.bar_menus().into_iter().find(|z| bar_shortcut(z.1).is_some_and(|l| l[k] == c.to_lowercase().next().unwrap_or(c)))?.1
                 }
                 _ => return None,
             };

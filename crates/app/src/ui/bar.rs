@@ -40,17 +40,9 @@ pub(super) fn rule() -> Choice {
 pub(super) fn is_document_cmd(a: Option<Action>) -> bool {
     matches!(a, Some(Action::Style(_) | Action::Font(_) | Action::StylesMenu | Action::FontsMenu))
 }
-/// N, K, S on the bold, italic and underline buttons are B, I, U in English.
+/// N, K, S on the bold, italic and underline buttons: their initials in each language.
 pub(super) fn format_letter(s: &'static str, a: Action) -> &'static str {
-    if !crate::lang::english() {
-        return s;
-    }
-    match a {
-        Action::Bold => "B",
-        Action::Italic => "I",
-        Action::Underline => "U",
-        _ => s,
-    }
+    crate::ui::locale_ui::format_letter(s, a)
 }
 
 const COLORS: [u32; 40] = [
@@ -427,7 +419,7 @@ impl App {
             List::Options(v) => {
                 let mut w = 120f32;
                 for x in &v {
-                    let a = if x.shortcut.is_empty() { 0. } else { self.width(x.shortcut, 13., false) + 24. };
+                    let a = if x.shortcut.is_empty() { 0. } else { self.width(&crate::lang::shortcut(x.shortcut), 13., false) + 24. };
                     let tw = if is_document_cmd(x.order) { self.raw_width(&x.text, SIZE, false) } else { self.width(&x.text, SIZE, false) };
                     w = w.max(tw + a + 32.);
                 }
@@ -461,8 +453,9 @@ impl App {
                             self.label(o, &q.text, x + 14., yy + ROW_H / 2., SIZE, t.text, false);
                         }
                         if !q.shortcut.is_empty() {
-                            let a = self.width(q.shortcut, 13., false);
-                            self.label(o, q.shortcut, x + w - a - 12., yy + ROW_H / 2., 13., t.muted, false);
+                            let k = crate::lang::shortcut(q.shortcut);
+                            let a = self.width(&k, 13., false);
+                            self.label(o, &k, x + w - a - 12., yy + ROW_H / 2., 13., t.muted, false);
                         }
                         self.areas.push((c, a));
                         yy += ROW_H;

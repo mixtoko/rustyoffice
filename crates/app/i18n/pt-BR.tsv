@@ -1,0 +1,645 @@
+# Brazilian Portuguese overlay of pt.tsv: only the lines that differ.
+Crear, editar y presentar diapositivas	Criar, editar e apresentar slides
+Documentos, hojas de cálculo y presentaciones	Documentos, planilhas e apresentações
+Hoja de cálculo	Planilha
+Hojas de cálculo	Planilhas
+Nueva hoja	Nova planilha
+Aquí saldrán los documentos que abras	Os documentos que você abrir aparecerão aqui
+Ese archivo ya no está en su sitio: quítalo de la lista con ×	Esse arquivo não está mais no mesmo lugar: remova-o da lista com ×
+Abre un Word, un Excel o un PowerPoint	Abra um arquivo Word, Excel ou PowerPoint
+Abrir archivo	Abrir arquivo
+Nuevo libro	Nova planilha
+Pulsa Ctrl+O o arrastra aquí tus archivos	Pressione Ctrl+O ou arraste seus arquivos para cá
+Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo con Ctrl+Mayús+N	Pressione Ctrl+O, arraste seus arquivos para cá ou crie um novo com Ctrl+Shift+N
+Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo	Pressione Ctrl+O, arraste seus arquivos para cá ou crie um novo a partir de Arquivo
+una hoja de cálculo	uma planilha
+El archivo tiene contraseña: todavía no se pueden abrir .doc, .xls ni .ppt cifrados.	O arquivo tem senha: ainda não é possível abrir arquivos .doc, .xls nem .ppt criptografados.
+No se reconoce el contenido de este archivo.	O conteúdo deste arquivo não é reconhecido.
+los formatos antiguos de Office no se escriben: usa Guardar como	os formatos antigos do Office não podem ser gravados: use Salvar como
+no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods u .odp	o OpenDocument plano não pode ser gravado: use Salvar como para escolher .odt, .ods ou .odp
+Abriendo…	Abrindo…
+Buscando…	Procurando…
+Cambiar nombre…	Renomear…
+Convirtiendo con LibreOffice…	Convertendo com o LibreOffice…
+El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	O arquivo foi alterado e não pode ser lido: exibindo a versão anterior (F5 tenta novamente)
+El archivo no existe.	O arquivo não existe.
+El archivo tiene algo que RustyOffice no sabe leer.	O arquivo contém algo que o RustyOffice não consegue ler.
+Eliminar hoja	Excluir planilha
+Este enlace no se abre por seguridad	Este link não é aberto por motivos de segurança
+Este tipo de archivo no se puede abrir.	Este tipo de arquivo não pode ser aberto.
+Guardar como…	Salvar como…
+Hay cambios sin guardar: guárdalos antes de volver a leer el archivo	Há alterações não salvas: salve-as antes de recarregar o arquivo
+Insertar hoja	Inserir planilha
+La presentación no tiene diapositivas.	A apresentação não tem slides.
+Leyendo…	Lendo…
+No es un archivo.	Não é um arquivo.
+No hay memoria para abrir el archivo.	Não há memória suficiente para abrir o arquivo.
+No se puede leer el archivo: {}	Não é possível ler o arquivo: {}
+No se puede mostrar este archivo.	Este arquivo não pode ser exibido.
+No tienes permiso para leer este archivo.	Você não tem permissão para ler este arquivo.
+Otro programa ha cambiado el archivo: aquí siguen tus cambios	Outro programa alterou o arquivo: suas alterações continuam aqui
+Preparando el PDF…	Preparando o PDF…
+Preparando páginas…	Preparando as páginas…
+RustyOffice todavía no tiene vista propia para este formato.	O RustyOffice ainda não consegue exibir este formato por conta própria.
+Se ha cancelado la conversión para volver a leer el archivo	A conversão foi cancelada para recarregar o arquivo
+Suelta para abrir	Solte para abrir
+Toda la hoja	Toda a planilha
+la fuente {} no está instalada: se usa {}	a fonte {} não está instalada: usando {}
+Guardar	Salvar
+Archivo ▾	Arquivo ▾
+Diapositiva {} de {}	Slide {} de {}
+Copia {} guardada en {}	Cópia {} salva em {}
+El archivo ha cambiado: se vuelve a leer	O arquivo foi alterado: recarregando
+El archivo no se ha podido leer entero: no se edita para no estropearlo	Não foi possível ler o arquivo completo: ele não é editado para não danificá-lo
+El archivo ya no está en su sitio	O arquivo não está mais no mesmo lugar
+Guardado	Salvo
+Guardado, aunque puede faltar algo: {}	Salvo, embora possa faltar algo: {}
+Libro {}	Planilha {}
+No guardar	Não salvar
+No hay cambios que guardar	Não há alterações para salvar
+No se ha guardado: ese archivo está abierto en otra pestaña	Não salvo: esse arquivo está aberto em outra aba
+No se ha guardado: ya existe {}	Não salvo: {} já existe
+No se ha guardado: {}	Não salvo: {}
+Otro programa ha cambiado el archivo	Outro programa alterou o arquivo
+Si lo sobrescribes se pierde lo que tenga ahora.	Se você sobrescrevê-lo, o conteúdo atual será perdido.
+Si no los guardas, se pierden.	Se você não salvá-las, elas serão perdidas.
+Sobrescribir	Sobrescrever
+de esta hoja	desta planilha
+no hay nada que guardar	não há nada para salvar
+¿Guardar los cambios de «{}»?	Salvar as alterações em “{}”?
+Ajustar la hoja a una página	Ajustar planilha a uma página
+Borde exterior	Bordas externas
+Borde inferior	Borda inferior
+Borde superior	Borda superior
+Bordes	Bordas
+Centrar	Centralizar
+Color de la letra	Cor da fonte
+Combinar o separar celdas	Mesclar ou dividir células
+Espacio entre líneas	Entrelinhas
+Imprimir las líneas de la cuadrícula	Imprimir linhas de grade
+Letra más grande	Aumentar tamanho da fonte
+Menos decimales	Excluir casa decimal
+Menos sangría	Diminuir recuo
+Más sangría	Aumentar recuo
+Ordenar de mayor a menor	Ordem decrescente
+Ordenar de menor a mayor	Ordem crescente
+Porcentaje	Porcentagem
+Revisar	Revisão
+Sin bordes	Sem bordas
+Tamaño de la letra	Tamanho da fonte
+Tipo de letra	Fonte
+Todos los bordes	Todas as bordas
+Aceptar	OK
+papel::Vertical	Retrato
+papel::Horizontal	Paisagem
+Borrar comentario	Excluir comentário
+En la hoja se abre con Ctrl+clic.	Na planilha, abre com Ctrl+clique.
+Hipervínculo de {}	Hiperlink em {}
+Insertar hipervínculo…	Inserir hiperlink…
+La hoja está protegida	A planilha está protegida
+Quitar el hipervínculo	Remover hiperlink
+Tab pasa a la línea siguiente. Sin texto, se borra.	Tab passa para a próxima linha. Sem texto, ela é excluída.
+Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Um site (https://…), um e-mail (ana@…) ou um local da planilha (#Planilha2!A1).
+3 flechas grises	3 setas cinza
+4 flechas grises	4 setas cinza
+5 flechas grises	5 setas cinza
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Digite quantos, de 1 a 1000 (ou até 100 %)
+Escribe el texto que se busca	Digite o texto a procurar
+Escribe una fórmula que dé VERDADERO o FALSO	Digite uma fórmula que retorne VERDADEIRO ou FALSO
+Ese rango no vale: escríbelo como A1:B10	Esse intervalo não é válido: digite-o como A1:B10
+Esta hoja no tiene reglas. Pulsa «Nueva» para crear una.	Esta planilha não tem regras. Pressione “Nova” para criar uma.
+Se aplican de arriba abajo; la primera manda si dos dan el mismo formato.	As regras se aplicam de cima para baixo; a primeira prevalece se duas definirem o mesmo formato.
+Solo el icono	Mostrar somente o ícone
+(al final)	(mover para o final)
+Ascendente	Crescente
+Color de la pestaña «{}»	Cor da aba de “{}”
+Color de pestaña…	Cor da aba…
+Descendente	Decrescente
+El incremento tiene que ser un número	O incremento precisa ser um número
+El límite tiene que ser un número o una fecha	O valor final precisa ser um número ou uma data
+Elige hasta dónde llenar o pon un límite	Escolha até onde preencher ou digite um valor final
+Elige una sola columna para separar su texto	Selecione uma única coluna para separar seu texto
+Hoja desprotegida	Planilha desprotegida
+Hoja protegida: las celdas bloqueadas no se pueden cambiar	Planilha protegida: as células bloqueadas não podem ser alteradas
+Juntar los separadores seguidos	Mesclar delimitadores
+La primera fila es el encabezado	O intervalo contém rótulos de colunas
+Lo de la derecha de la columna se sobrescribe.	O que estiver à direita da coluna é sobrescrito.
+Mostrar hoja oculta	Mostrar planilha oculta
+Mostrar hojas ocultas…	Mostrar planilhas ocultas…
+No hay hojas ocultas	Não há planilhas ocultas
+Ocultar hoja	Ocultar planilha
+Sin área de impresión: se imprime toda la hoja	Sem área de impressão: a planilha inteira é impressa
+(1.234,10) en rojo	(1.234,10) em vermelho
+-1.234,10 en rojo	-1.234,10 em vermelho
+Centrar en la selección	Centralizar na seleção
+Escribe un código de formato	Digite um código de formato
+Fuente	Fonte
+Girar (grados, de -90 a 90)	Girar (graus, de -90 a 90)
+La sangría va de 0 a 250	O recuo vai de 0 a 250
+Negativos en rojo	Negativos em vermelho
+Protección	Proteção de célula
+Reducir hasta ajustar	Reduzir para caber na célula
+Sangría	Recuo
+Solo tiene efecto cuando la hoja está protegida.	Só tem efeito quando a planilha estiver protegida.
+Escribe los datos como A1:C10 o Hoja2!A1:C10	Digite os dados como A1:C10 ou Planilha2!A1:C10
+Circular	Pizza
+Son demasiados datos para un gráfico	Há dados demais para um gráfico
+Un CSV no guarda gráficos: guárdalo como Excel para crearlos	Um arquivo CSV não salva gráficos: salve-o como Excel para criá-los
+ese objeto ya no está	esse objeto não existe mais
+Solo formatos	Somente formatos
+Solo valores	Somente valores
+Avisar al escribir un valor que no vale	Mostrar mensagem de erro ao digitar valores inválidos
+Dejar en blanco	Permitir células em branco
+Escribe la fórmula	Digite a fórmula
+Información	Informações
+La lista escrita no puede pasar de 255 caracteres: usa un rango	Uma lista digitada não pode ter mais de 255 caracteres: use um intervalo
+Longitud del texto	Comprimento do texto
+Mensaje de entrada	Ajuda da entrada
+Mensaje de error	Alerta de erro
+Mostrar este mensaje al elegir la celda	Mostrar ajuda da entrada quando a célula for selecionada
+No deja escribirlo.	Não permite digitá-lo.
+Pregunta si se quiere dejar así.	Pergunta se deseja mantê-lo.
+Se puede escribir cualquier cosa.	Qualquer coisa pode ser digitada.
+¿Quieres dejarlo así?	Deseja mantê-lo assim?
+Hay más de 10.000 valores distintos: busca los que quieras dejar	Há mais de 10.000 valores diferentes: procure os que deseja manter
+Solo se enseñan los 10.000 primeros	Só são exibidos os primeiros 10.000
+Borde alrededor	Borda ao redor
+Caracteres especiales…	Caractere especial…
+Centrada	Centralizado
+Control de viudas y huérfanas	Controle de viúvas e órfãs
+Editar hipervínculo…	Editar hiperlink…
+Eliminar	Excluir
+Eliminar el comentario	Excluir comentário
+Hipervínculo	Hiperlink
+Hipervínculo…	Hiperlink…
+Interlineado (veces)	Entrelinhas (vezes)
+Mantener con el siguiente	Manter com o próximo parágrafo
+No hay cambios registrados	Não há alterações registradas
+Nota al final	Nota de fim
+Número de página	Número da página
+Quitar hipervínculo	Remover hiperlink
+Registrar cambios	Registrar alterações
+Salto de sección	Quebra de seção
+Sangría derecha (cm)	Recuo após o texto (cm)
+Sangría izquierda (cm)	Recuo antes do texto (cm)
+Se registran los cambios	As alterações estão sendo registradas
+Siguiente cambio	Próxima alteração
+Sin dirección se quita el enlace	Sem endereço, o link é removido
+Su página	Sua página
+Su texto	Seu texto
+Ya no se registran los cambios	As alterações não são mais registradas
+Índice	Sumário
+comilla simple cerrar apóstrofo	aspa simples de fechamento apóstrofo
+comillas angulares cerrar	aspas angulares de fechamento
+comillas inglesas cerrar	aspas duplas de fechamento
+copyright derechos de autor	copyright direitos autorais
+equivale si y solo si	equivale se e somente se
+espacio de no separación duro	espaço não separável
+guion de no separación	hífen inseparável
+marca registrada	marca registrada
+omega ohmio	ômega ohm
+párrafo sección	parágrafo seção
+viñeta punto	marcador ponto
+Eliminar columna	Excluir coluna
+Eliminar fila	Excluir linha
+Eliminar tabla	Excluir tabela
+el documento no se puede leer para exportarlo	o documento não pode ser lido para exportá-lo
+Hoja «{}» eliminada (Ctrl+Z la recupera)	Planilha “{}” excluída (Ctrl+Z a recupera)
+Alinear arriba	Alinhar em cima
+Borrar contenido	Excluir conteúdo
+Centrar en vertical	Centralizar verticalmente
+El contenido de esta celda es demasiado largo para editarlo aquí	O conteúdo desta célula é longo demais para ser editado aqui
+Eliminar columnas	Excluir colunas
+Eliminar filas	Excluir linhas
+Filtrar	Autofiltro
+La hoja está protegida: esta celda no se puede cambiar	A planilha está protegida: esta célula não pode ser alterada
+Movilizar filas y columnas	Liberar linhas e colunas
+Pegar sin formato	Colar texto sem formatação
+Porcentaje  12,50 %	Porcentagem  12,50 %
+Quitar el filtro	Remover autofiltro
+Selecciona solo las filas o columnas que quieras cambiar	Selecione somente as linhas ou colunas que deseja alterar
+Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se você ordenar somente a seleção, suas linhas deixarão de corresponder ao resto.
+Solo la selección	Somente a seleção atual
+Tachado	Tachado
+Oficio	Ofício
+ (solo las primeras 3000 páginas)	 (somente as primeiras 3000 páginas)
+ (predeterminada)	 (padrão)
+150 ppp	150 dpi
+300 ppp	300 dpi
+Buscando impresoras…	Procurando impressoras…
+Caras	Lados
+Diapositivas	Slides
+Doble: borde corto	Frente e verso: borda curta
+Doble: borde largo	Frente e verso: borda longa
+Enlaces activos (web e índice)	Links ativos (web e sumário)
+Hoja activa	Planilha ativa
+La que se ve	Slide atual
+Marcadores con las diapositivas	Marcadores para os slides
+Marcadores con las hojas	Marcadores para as planilhas
+No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.	Não há impressoras CUPS: você pode abri-lo no visualizador de PDF e imprimir a partir dele.
+Preparando la vista previa…	Preparando a visualização…
+Todo el libro	Toda a planilha
+Una cara	Um lado
+Abierto en el visor de PDF: imprime desde ahí{}	Aberto no visualizador de PDF: imprima a partir dele{}
+Espera a que termine el PDF anterior	Aguarde o PDF anterior terminar
+hay algo en el archivo que no se puede pasar a PDF	há algo no arquivo que não pode ser convertido para PDF
+Aplicar a todas	Aplicar a todos os slides
+Diapositiva nueva	Novo slide
+Diapositiva nueva (Ctrl+M)	Novo slide (Ctrl+M)
+Duplicar	Duplicar slide
+Gris	Cinza
+Presentar desde aquí	Iniciar do slide atual
+Presentar desde el principio	Iniciar no primeiro slide
+Transición al llegar a esta diapositiva	Transição ao aparecer este slide
+ese archivo no es una imagen PNG, JPEG, GIF o BMP	esse arquivo não é uma imagem PNG, JPEG, GIF ou BMP
+hay algo en la presentación que no se puede guardar	há algo na apresentação que não pode ser salvo
+la imagen es demasiado grande	a imagem é grande demais
+no se está escribiendo	não está editando texto
+tiene algo que no se sabe cambiar	contém algo que não pode ser alterado
+Autocorrección al escribir	Autocorreção ao digitar
+Buscando sugerencias…	Procurando sugestões…
+Cargando el diccionario…	Carregando o dicionário…
+Ignorar todo	Ignorar sempre
+Neerlandés	Holandês
+LibreOffice ha tardado demasiado	O LibreOffice demorou demais
+LibreOffice no pudo convertir el archivo	O LibreOffice não conseguiu converter o arquivo
+CSV (solo esta hoja)	CSV (somente esta planilha)
+Guardar como	Salvar como
+Hoja de cálculo ODF	Planilha ODF
+Libro de Excel	Pasta de trabalho do Excel
+Todos los archivos	Todos os arquivos
+Borrar	Excluir
+Debe dar VERDADERO; como si fuera la de la primera celda	Deve retornar VERDADEIRO; escrita como para a primeira célula
+Hoja1	Planilha1
+no se ha guardado: {}	não salvo: {}
+escribe páginas entre 1 y {}, como 1-3, 5	digite páginas entre 1 e {}, como 1-3, 5
+no se sabe dónde guardar las preferencias	não há onde salvar as preferências
+Si te resulta útil, un donativo ayuda a seguir desarrollándola.	Se for útil para você, uma doação ajuda a continuar o seu desenvolvimento.
+Ver ▾	Exibir ▾
+Ver {}%	Exibir {}%
+Acerca de RustyOffice…	Sobre o RustyOffice…
+Código fuente	Código-fonte
+Guardar automáticamente los que ya tienen nombre	Salvar automaticamente os documentos que já têm nome
+Letra de los nuevos	Fonte dos documentos novos
+Para comentarios y control de cambios	Para comentários e controle de alterações
+Revisar la ortografía al escribir	Verificar ortografia ao digitar
+Tu nombre	Seu nome
+Guardar como plantilla…	Salvar como modelo…
+La plantilla es demasiado grande.	O modelo é grande demais.
+Guardar como plantilla	Salvar como modelo
+un CSV no puede ser plantilla: guárdalo antes como libro de Excel	um arquivo CSV não pode ser modelo: salve-o primeiro como pasta de trabalho do Excel
+ya hay demasiadas con ese nombre	já existem muitos com esse nome
+el archivo está dañado	o arquivo está danificado
+este documento no se puede guardar como plantilla	este documento não pode ser salvo como modelo
+Documento nuevo, nunca guardado	Documento novo, nunca salvo
+Guardar en…	Salvar em…
+La hoja no tiene grupos	A planilha não tem grupos
+Pon el cursor en un grupo o en su fila de total	Coloque o cursor em um grupo ou na sua linha de total
+Pon el cursor en una tabla con títulos y datos, o elígela entera	Coloque o cursor em uma tabela com títulos e dados, ou selecione-a inteira
+Buscar objetivo…	Atingir meta…
+Opciones al guardar como CSV…	Opções ao salvar como CSV…
+Quitar la tabla dinámica	Excluir tabela dinâmica
+Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Arraste os campos para as caixas, ou selecione um e pressione 1 a 4. Clique em um campo de uma caixa para escolher seus itens.
+Escribe la celda donde va la tabla, como H1	Digite a célula onde fica a tabela, como H1
+Hoja nueva	Nova planilha
+Pon el cursor en una tabla dinámica	Coloque o cursor em uma tabela dinâmica
+Buscar objetivo	Atingir meta
+Escribe el valor buscado, un número	Digite o valor desejado, um número
+Escribe la celda de la fórmula, como B5	Digite a célula da fórmula, como B5
+Escribe la celda variable, como B2	Digite a célula variável, como B2
+Valor buscado	Valor desejado
+Comillas:	Delimitador de texto:
+Escribe el separador, un solo carácter	Digite o separador, um único caractere
+Juntar separadores	Mesclar delimitadores
+Las hojas se guardarán así como CSV	As planilhas serão salvas assim como CSV
+Opciones al guardar como CSV	Opções ao salvar como CSV
+Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Clique no título de uma coluna, ou pressione Espaço, para alterar seu tipo. ← → selecionam a coluna.
+Combinar correspondencia	Mala direta
+Combinar correspondencia es para documentos de texto	A mala direta é para documentos de texto
+Combinar correspondencia…	Mala direta…
+Componiendo las páginas…	Compondo as páginas…
+Leyendo los datos…	Lendo os dados…
+Ningún registro coincide	Nenhum registro coincide
+No hay registros elegidos	Não há registros selecionados
+PDF por registro…	Um PDF por registro…
+Registros	Registros
+Ver con datos	Visualizar com dados
+Vista previa	Visualizar
+no se ha podido leer ese archivo	não foi possível ler esse arquivo
+Datos para combinar	Dados para a mala direta
+El archivo de datos es demasiado grande	O arquivo de dados é grande demais
+El libro no tiene hojas visibles	A pasta de trabalho não tem planilhas visíveis
+Ese archivo no es una hoja de cálculo	Esse arquivo não é uma planilha
+Guardar el PDF combinado	Salvar o PDF combinado
+Hojas de cálculo y CSV	Planilhas e CSV
+No es un archivo	Não é um arquivo
+El documento no tiene campos de combinación: ponlos con los botones del panel	O documento não tem campos de mala direta: adicione-os com os botões do painel
+Pon el cursor en el documento para poder combinarlo	Coloque o cursor no documento para poder combiná-lo
+Actualizando…	Atualizando…
+Carácter	Caractere
+El estilo necesita un nombre	O estilo precisa ter um nome
+Estilo siguiente	Próximo estilo
+Interlineado	Entrelinhas
+Mi estilo	Meu estilo
+Sangría derecha	Recuo após o texto
+Sangría izquierda	Recuo antes do texto
+Ajuste del texto…	Disposição do texto…
+Arriba y abajo	Em cima e embaixo
+Borde	Borda
+Borde…	Borda…
+Cada lado va de 0 a 90 y tiene que quedar algo que ver	Cada lado vai de 0 a 90 e algo precisa ficar visível
+Delante del texto	Na frente do texto
+En línea con el texto (como carácter)	Em linha com o texto (como caractere)
+Ese tamaño no cabe en una página	Esse tamanho não cabe em uma página
+Esta imagen no se puede girar	Esta imagem não pode ser girada
+Estrecho	Apertado
+Girar 90° a la derecha	Girar 90° à direita
+Girar 90° a la izquierda	Girar 90° à esquerda
+Alinear abajo	Alinhar embaixo
+Bordes: ninguno	Bordas: nenhuma
+Bordes: solo el contorno	Bordas: somente externas
+Bordes: todos	Bordas: todas
+Combinar celdas	Mesclar células
+De mayor a menor	Decrescente
+De menor a mayor	Crescente
+El cursor no está en una tabla	O cursor não está em uma tabela
+Cuenta	Contagem
+Documento combinado con {}: guárdalo donde quieras	Documento combinado com {}: salve-o onde quiser
+Hoja: {}	Planilha: {}
+No se ha podido enlazar: {}	Não foi possível vincular: {}
+PDF de {} páginas guardado en {}	PDF de {} páginas salvo em {}
+{} PDF guardados en {}	{} PDFs salvos em {}
+Solo se usan los primeros {} registros	Somente os primeiros {} registros são usados
+Guardado como plantilla en {}	Salvo como modelo em {}
+No se ha guardado la plantilla: {}	O modelo não foi salvo: {}
+Se guarda en {}	É salvo em {}
+Tus plantillas: {}	Seus modelos: {}
+{}: escribe un número	{}: digite um número
+Recuperado de la copia {}: revísalo y guárdalo	Recuperado da cópia {}: revise-o e salve-o
+{} no se cerró bien. Tenías estos cambios sin guardar:	O {} não fechou corretamente. Você tinha estas alterações não salvas:
+Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla	Seus modelos também aparecerão aqui: salve-os com Arquivo > Salvar como modelo
+Exportar diapositiva como PNG…	Exportar slide como PNG…
+Cambiar pantallas	Trocar telas
+Esta diapositiva no tiene notas	Este slide não tem notas
+Pantalla negra	Tela preta
+Seguir	Continuar
+Siguiente	Próximo
+Siguiente  ▶	Próximo  ▶
+Siguiente: fin de la presentación	Próximo: fim da apresentação
+Ver la presentación (C)	Mostrar o slide (C)
+Volver de negro	Sair da tela preta
+Consola del presentador (C)	Console do apresentador (C)
+Diapositiva	Slide
+Ir a la diapositiva ›	Ir para o slide ›
+Diseño de esta diapositiva	Leiaute deste slide
+Diseño…	Leiaute…
+Normal, clasificador de diapositivas, patrón y zoom	Normal, organizador de slides, slide mestre e zoom
+Patrón de diapositivas (solo lectura)	Slide mestre (somente leitura)
+Acercar	Mais zoom
+Alejar	Menos zoom
+Clasificador de diapositivas	Organizador de slides
+Elige antes una forma para animarla	Selecione primeiro uma forma para animá-la
+Elige una forma para animarla	Selecione uma forma para animá-la
+Patrón de diapositivas	Slide mestre
+Pulsa antes en una celda de la tabla	Clique primeiro em uma célula da tabela
+Diseño	Leiaute
+Diapositiva {} de {} · pantalla negra	Slide {} de {} · tela preta
+Diapositiva {} de {} · pantalla blanca	Slide {} de {} · tela branca
+Diapositiva {} de {} · clic {} de {}	Slide {} de {} · clique {} de {}
+Exportada la diapositiva {} a {}	Slide {} exportado para {}
+no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods, .odp u .odg	o OpenDocument plano não é gravado: use Salvar como para escolher .odt, .ods, .odp ou .odg
+Eliminar página	Excluir página
+Conector: une dos formas y las sigue al moverlas	Conector: une duas formas e as acompanha quando se movem
+Línea a mano alzada	Linha à mão livre
+Formas básicas	Formas simples
+Flecha al final	Seta no final
+Flecha abierta al final	Seta aberta no final
+Flecha fina al final	Seta fina no final
+Círculo al final	Círculo no final
+Rombo al final	Losango no final
+Traer al frente o enviar al fondo, agrupar, girar, voltear y alinear	Trazer para a frente ou enviar para trás, agrupar, girar, inverter e alinhar
+Ajustar a la rejilla	Encaixar na grade
+Ajustar a la rejilla (y los giros, de 15 en 15 grados)	Encaixar na grade (e a rotação, em passos de 15 graus)
+Opciones de autocorrección	Opções da autocorreção
+Opciones de autocorrección…	Opções da autocorreção…
+Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Links e conclusão: somente no RustyWriter. Negrito e sublinhado: Writer e Impress.
+Completar palabras	Completar palavras
+no se ha podido guardar la tabla de reemplazo: {}	não foi possível salvar a tabela de substituição: {}
+El predeterminado ({})	O padrão ({})
+la hoja ya no está	a planilha não existe mais
+no es una hoja	não é uma planilha
+ya no se está escribiendo	não está mais sendo editado
+Corchete sin cerrar	Colchete não fechado
+Diapositiva {}	Slide {}
+Distinguir mayúsculas (Alt+C)	Diferenciar maiúsculas de minúsculas (Alt+C)
+Solo palabras completas (Alt+W)	Somente palavras inteiras (Alt+W)
+Expresión demasiado larga	Expressão longa demais
+1 diapositiva	1 slide
+1 hoja	1 planilha
+Los cambios se guardan con el documento.	As alterações são salvas com o documento.
+Propiedades cambiadas: se guardan con el documento	Propriedades alteradas: são salvas com o documento
+las propiedades del documento no se han podido guardar	não foi possível salvar as propriedades do documento
+{} diapositivas	{} slides
+{} hojas	{} planilhas
+Para insertar un carácter, escribe dentro de un cuadro de texto o una forma	Para inserir um caractere, digite dentro de uma caixa de texto ou de uma forma
+Exportar diapositiva como SVG…	Exportar slide como SVG…
+Abrir hipervínculo	Abrir hiperlink
+Para poner un enlace, escribe o elige texto dentro de un cuadro	Para adicionar um link, digite ou selecione texto dentro de uma caixa
+Solo se admiten enlaces a páginas web y a correos	Somente são permitidos links para páginas web e endereços de e-mail
+Una página web o un correo. Sin dirección se quita el enlace.	Uma página web ou um endereço de e-mail. Sem endereço, o link é removido.
+el texto ya no está	o texto não existe mais
+Colores y fuentes…	Cores e fontes…
+Colores y fuentes de toda la presentación	Cores e fontes de toda a apresentação
+Editar el patrón	Editar slide mestre
+Fondo…	Plano de fundo…
+Fondo de la diapositiva	Plano de fundo do slide
+Cerrar vista de patrón	Fechar exibição mestre
+Patrón: {}	Mestre: {}
+Diseño: {}	Leiaute: {}
+Patrón	Mestre
+Este fondo en todas las diapositivas	Este plano de fundo em todos os slides
+Sin fondo propio	Sem plano de fundo próprio
+Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto é feito nos slides: feche primeiro a exibição mestre
+No se ha puesto el fondo: {}	O plano de fundo não foi definido: {}
+esta diapositiva no tiene un color de fondo propio	este slide não tem uma cor de plano de fundo própria
+la presentación no tiene patrón	a apresentação não tem slide mestre
+esto no tiene fondo	isto não tem plano de fundo
+Granate	Bordô
+Gris claro	Cinza claro
+Gris oscuro	Cinza escuro
+Grises	Cinzas
+Ver	Exibir
+Aplicar solo a esta	Aplicar somente a este slide
+No mostrar en la diapositiva de título	Não mostrar no slide de título
+Número de diapositiva	Número do slide
+Girar	Girar
+Exportar todas como PNG…	Exportar todos os slides como PNG…
+Exportadas {} diapositivas como {}-N.png	Exportados {} slides como {}-N.png
+Este tiempo en todas	Esta temporização em todos os slides
+     Bordes de página…	     Bordas da página…
+     Marca de agua…	     Marca d'água…
+Bordes de página	Bordas da página
+Con borde	Com borda
+Encabezado desde el borde (cm)	Cabeçalho a partir da borda (cm)
+Marca de agua	Marca d'água
+Pie desde el borde (cm)	Rodapé a partir da borda (cm)
+Texto (vacío: sin marca)	Texto (vazio: sem marca d'água)
+Interlineado (veces, pt o mín pt)	Entrelinhas (vezes, pt ou mín. pt)
+Escribe la posición de la tabulación	Digite a posição da tabulação
+Etiqueta	Rótulo
+Ilustración	Figura
+Contraseña	Senha
+Desproteger hoja…	Desproteger planilha…
+Desproteger la estructura del libro	Desproteger a estrutura da pasta de trabalho
+Desproteger la estructura del libro…	Desproteger a estrutura da pasta de trabalho…
+Desproteger la hoja	Desproteger planilha
+Estructura del libro desprotegida	Estrutura da pasta de trabalho desprotegida
+Estructura del libro protegida	Estrutura da pasta de trabalho protegida
+Insertar hipervínculos	Inserir hiperlinks
+Las contraseñas no coinciden	As senhas não coincidem
+No se podrán añadir, eliminar, mover, ocultar ni renombrar hojas.	Não será possível adicionar, excluir, mover, ocultar nem renomear planilhas.
+Proteger hoja…	Proteger planilha…
+Proteger la estructura del libro	Proteger a estrutura da pasta de trabalho
+Proteger la estructura del libro…	Proteger a estrutura da pasta de trabalho…
+Proteger la hoja «{}»	Proteger planilha “{}”
+Repetir contraseña	Confirmar senha
+Seleccionar celdas sin proteger	Selecionar células desprotegidas
+Sin contraseña, cualquiera puede quitar la protección.	Sem senha, qualquer pessoa pode remover a proteção.
+Todos los usuarios de esta hoja pueden:	Todos os usuários desta planilha podem:
+Usar el filtro automático	Usar o autofiltro
+Gestionar nombres…	Gerenciar nomes…
+Elige en la lista el nombre que quieres cambiar	Escolha na lista o nome que deseja alterar
+Elige en la lista el nombre que quieres eliminar	Escolha na lista o nome que deseja excluir
+Está en una hoja oculta	Está em uma planilha oculta
+Gestionar nombres	Gerenciar nomes
+Libro	Pasta de trabalho
+Ámbito	Escopo
+El filtro necesita una fila de títulos y datos debajo	O filtro precisa de uma linha de títulos com dados abaixo dela
+Escribe cuántos, con un número entero	Digite quantos, como número inteiro
+Impresión de la hoja…	Impressão da planilha…
+Escribe la escala	Digite a escala
+Escribe las columnas así: A:B	Digite as colunas assim: A:B
+Escribe las filas así: 1:2	Digite as linhas assim: 1:2
+Escribe un número	Digite um número
+Un CSV no guarda imágenes: guárdalo como Excel	Um arquivo CSV não salva imagens: salve-o como Excel
+Configuración regional	Localidade
+Predeterminada: {}	Padrão: {}
+El archivo cifrado está dañado o se ha modificado.	O arquivo criptografado está danificado ou foi adulterado.
+Este archivo está protegido con contraseña.	Este arquivo está protegido com senha.
+Este archivo usa un cifrado que RustyOffice no conoce ({}).	Este arquivo usa uma criptografia que o RustyOffice não conhece ({}).
+La contraseña no es correcta.	A senha está errada.
+no se ha podido cifrar: {}	não foi possível criptografar: {}
+Contraseña de «{}»	Senha de “{}”
+Escribe la contraseña	Digite a senha
+Escribir la contraseña…	Digitar senha…
+Guardado sin contraseña	Salvo sem senha
+Guardar con contraseña	Salvar com senha
+Guardar con contraseña…	Salvar com senha…
+Quitar la contraseña	Remover senha
+Si la olvidas, no hay forma de recuperar el archivo.	Se você esquecê-la, não há como recuperar o arquivo.
+Protegido con contraseña	Protegido com senha
+Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Os arquivos com senha não são passados ao LibreOffice: abra o arquivo diretamente nele
+El archivo cifrado no tiene comprobación de integridad: no se puede saber si alguien lo ha cambiado.	O arquivo criptografado não tem verificação de integridade: não é possível saber se alguém o alterou.
+Este formato no admite contraseña: guárdalo como .docx, .xlsx, .pptx, .odt, .ods, .odp u .odg.	Este formato não admite senha: salve-o como .docx, .xlsx, .pptx, .odt, .ods, .odp ou .odg.
+Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Esse formato não pode ser criptografado: qualquer pessoa poderá ler a cópia.
+Guardar sin contraseña	Salvar sem senha
+«{}» se guardará sin contraseña	“{}” será salvo sem senha
+Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Um documento com senha não pode ser salvo como modelo: os modelos não são criptografados. Remova primeiro a senha.
+Ese formato no se puede cifrar: cualquiera podrá leerlos.	Esse formato não pode ser criptografado: qualquer pessoa poderá lê-los.
+Hacer los PDF sin contraseña	Criar os PDFs sem senha
+Los PDF combinados quedarán sin contraseña	Os PDFs combinados ficarão sem senha
+Cara sonriente	Rosto feliz
+Combinar	Mesclar
+Corchete derecho	Colchete direito
+Corchete izquierdo	Colchete esquerdo
+Dobles corchetes	Colchete duplo
+Dobles llaves	Chave dupla
+Flecha en cuatro direcciones	Seta em quatro direções
+Flechas de bloque	Setas cheias
+Formas de símbolo	Formas de símbolos
+Llamada de flecha a la derecha	Balão com seta para a direita
+Llamada de flecha a la izquierda	Balão com seta para a esquerda
+Llamada de flecha abajo	Balão com seta para baixo
+Llamada de flecha arriba	Balão com seta para cima
+Llamada de nube	Balão em nuvem
+Llamada ovalada	Balão oval
+Llamada rectangular	Balão retangular
+Llamada rectangular redondeada	Balão retangular arredondado
+Llamadas	Balões de diálogo
+Llave derecha	Chave direita
+Llave izquierda	Chave esquerda
+Estilo de relleno: degradado, trama o transparencia	Estilo de preenchimento: gradiente, hachura ou transparência
+Pantalla 16:9	Tela 16:9
+Cuadrícula	Grade
+Cuadrícula diagonal	Grade diagonal
+Capa por defecto	Camada padrão
+Elige antes las formas que quieres mover	Selecione primeiro as formas que deseja mover
+Escribe antes el nombre de la capa	Digite primeiro o nome da camada
+Mover aquí	Mover para cá
+Se imprime	É impressa
+Elige antes las formas que quieres exportar	Selecione primeiro as formas que deseja exportar
+las formas ya no están	as formas não existem mais
+Ajustar a las formas	Encaixar nas formas
+el SVG es demasiado grande	o SVG é grande demais
+Esta diapositiva no tiene animaciones. Elige una forma y usa el menú Animación.	Este slide não tem animações. Selecione uma forma e use o menu Animação.
+el retraso tiene que ser un número de segundos	o atraso precisa ser um número de segundos
+esta diapositiva tiene animaciones que aquí no se saben cambiar	este slide tem animações que não podem ser alteradas aqui
+la duración tiene que ser un número de segundos	a duração precisa ser um número de segundos
+Énfasis: Girar	Ênfase: Girar
+Efectos de la diapositiva en orden	Efeitos do slide em ordem
+Esquema	Estrutura de tópicos
+esta diapositiva no tiene sitio para este texto	este slide não tem espaço reservado para este texto
+solo un título sin texto puede pasar a la diapositiva anterior	somente um título sem texto pode passar para o slide anterior
+Presentación	Apresentação de slides
+Configuración de la presentación	Configurações da apresentação de slides
+Configuración de la presentación…	Configurações da apresentação de slides…
+Desde la diapositiva	A partir do slide
+Desde la diapositiva actual	A partir do slide atual
+Guardar cambios	Salvar alterações
+Pasar las diapositivas con sus tiempos	Avançar os slides com seus tempos
+Repetir hasta pulsar Esc	Repetir até pressionar Esc
+Todas las diapositivas	Todos os slides
+Todavía no hay ninguna. Escribe un nombre y sus diapositivas y pulsa «Nueva».	Ainda não há nenhuma. Digite um nome e seus slides e pressione “Nova”.
+demasiadas diapositivas	slides demais
+escribe qué diapositivas, por ejemplo 1, 3, 5-7	digite quais slides, por exemplo 1, 3, 5-7
+escribe un nombre	digite um nome
+escribe un número de diapositiva entre 1 y {}	digite um número de slide entre 1 e {}
+«{}» no es una diapositiva entre 1 y {}	“{}” não é um slide entre 1 e {}
+Tiempos guardados en {} diapositivas	Tempos salvos em {} slides
+Cada sección	Cada seção
+Escribe un número de 1 a 100 y un comienzo de 1 a 100000	Digite um número de 1 a 100 e um início de 1 a 100000
+No hay diccionario de sinónimos para {}	Não há dicionário de sinônimos para {}
+No hay sinónimos de «{}»	Não há sinônimos para “{}”
+Nombre del archivo	Nome do arquivo
+Pon el cursor en una palabra	Coloque o cursor em uma palavra
+Sinónimos	Dicionário de sinônimos
+Sinónimos…	Dicionário de sinônimos…
+Marca de agua con imagen…	Marca d'água com imagem…
+Marca de agua con imagen	Marca d'água com imagem
+Archivo de la imagen	Arquivo da imagem
+Quitar la marca de agua	Remover a marca d'água
+Escribe dónde está la imagen	Digite onde está a imagem
+La imagen es demasiado grande	A imagem é grande demais
+Ese archivo no es una imagen PNG, JPEG, GIF o BMP	Esse arquivo não é uma imagem PNG, JPEG, GIF ou BMP
+No se pudo poner la marca de agua	Não foi possível colocar a marca d'água
+     Marca de agua con imagen…	     Marca d'água com imagem…
+Base de datos	Banco de dados
+Escribe los argumentos y pulsa Intro	Digite os argumentos e pressione Enter
+Usadas recientemente	Usadas recentemente
+Entrada automática	Autoentrada
+Borrar el estilo «{}»	Excluir o estilo “{}”
+Entrada de datos	Entrada
+Escribe un nombre para el estilo	Digite um nome para o estilo
+Malo	Ruim
+Predeterminado	Padrão
+Toma el formato de la celda activa y se aplica a la selección	Usa o formato da célula ativa e o aplica à seleção
+El estilo predeterminado no se puede borrar	O estilo padrão não pode ser excluído
+El libro ya tiene demasiados estilos	A pasta de trabalho já tem estilos demais
+Distinguir mayúsculas y minúsculas	Diferenciar maiúsculas de minúsculas
+# Screen reader names (accessibility)
+Barra de diapositivas	Barra de slides
+Hojas anteriores	Planilhas anteriores
+Hojas siguientes	Planilhas seguintes
+Nombre de la hoja	Nome da planilha
+Hoja {} de {}	Planilha {} de {}
+Letra más pequeña	Diminuir tamanho da fonte

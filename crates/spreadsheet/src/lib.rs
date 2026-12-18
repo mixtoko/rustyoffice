@@ -39,6 +39,8 @@ pub mod edit;
 mod edit_tests;
 #[cfg(test)]
 mod locale_tests;
+#[cfg(test)]
+mod locale_more_tests;
 mod stylize;
 mod structure;
 pub mod filter;
@@ -580,6 +582,12 @@ const ERRORS: [(&str, &str); 9] = [
     ("#CALC!", "#¡CALC!"),
 ];
 
+/// Index of an error name as the locale writes it, or in English, or in Spanish.
+pub(crate) fn error_index(s: &str) -> Option<usize> {
+    let cv = ooxml::regional::current();
+    ERRORS.iter().enumerate().position(|(i, e)| cv.errors[i].eq_ignore_ascii_case(s) || e.0.eq_ignore_ascii_case(s) || e.1.eq_ignore_ascii_case(s))
+}
+
 /// `VERDADERO` or `TRUE`, as the locale writes it.
 pub(crate) fn logical(b: bool) -> &'static str {
     let c = ooxml::regional::current();
@@ -787,7 +795,7 @@ impl Workbook {
                 let looks_like = t.starts_with(['=', '\''])
                     || s.eq_ignore_ascii_case(cv.true_word)
                     || s.eq_ignore_ascii_case(cv.fake)
-                    || ERRORS.iter().any(|e| e.1.eq_ignore_ascii_case(s) || e.0.eq_ignore_ascii_case(s))
+                    || error_index(s).is_some()
                     || input::number(s, 45_000., self.f1904).is_some();
                 if looks_like && !fm.is_text() && !self.csv { format!("'{t}") } else { t.to_string() }
             }

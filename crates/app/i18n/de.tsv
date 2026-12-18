@@ -1,0 +1,2107 @@
+# Interface strings: Spanish<TAB>German. Same keys as en.tsv.
+# Suite and launcher
+Crear documentos y abrir los recientes	Dokumente erstellen und zuletzt verwendete öffnen
+Crear, editar y presentar diapositivas	Folien erstellen, bearbeiten und vorführen
+Documentos	Dokumente
+Documentos, hojas de cálculo y presentaciones	Dokumente, Tabellendokumente und Präsentationen
+Escribir y editar documentos de texto	Textdokumente schreiben und bearbeiten
+Hacer cuentas, tablas y gráficos	Berechnungen, Tabellen und Diagramme
+Hoja de cálculo	Tabellendokument
+Hojas de cálculo	Tabellendokumente
+Nueva hoja	Neues Tabellendokument
+Nueva presentación	Neue Präsentation
+Nuevo texto	Neues Dokument
+Presentaciones	Präsentationen
+Procesador de textos	Textverarbeitung
+Textos	Textdokumente
+Abrir…	Öffnen…
+Aquí saldrán los documentos que abras	Hier erscheinen die Dokumente, die Sie öffnen
+Ese archivo ya no está en su sitio: quítalo de la lista con ×	Diese Datei ist nicht mehr vorhanden: Entfernen Sie sie mit × aus der Liste
+No está · {}	Fehlt · {}
+Recientes	Zuletzt verwendet
+{} todavía no sabe crear documentos nuevos	{} kann noch keine neuen Dokumente erstellen
+hoy, {}	heute, {}
+ayer, {}	gestern, {}
+ene	Jan
+feb	Feb
+mar	Mär
+abr	Apr
+may	Mai
+jun	Jun
+jul	Jul
+ago	Aug
+sept	Sep
+oct	Okt
+nov	Nov
+dic	Dez
+Abre un Word, un Excel o un PowerPoint	Eine Word-, Excel- oder PowerPoint-Datei öffnen
+Abre {}	{} öffnen
+Abrir archivo	Datei öffnen
+No hay documentos recientes	Keine zuletzt verwendeten Dokumente
+Nuevo documento	Neues Dokument
+Nuevo libro	Neues Tabellendokument
+Pulsa Ctrl+O o arrastra aquí tus archivos	Drücken Sie Strg+O oder ziehen Sie Ihre Dateien hierher
+Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo con Ctrl+Mayús+N	Drücken Sie Strg+O, ziehen Sie Ihre Dateien hierher oder erstellen Sie eine neue mit Strg+Umschalt+N
+Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo	Drücken Sie Strg+O, ziehen Sie Ihre Dateien hierher oder erstellen Sie eine neue über Datei
+un texto	ein Textdokument
+una hoja de cálculo	ein Tabellendokument
+una presentación	eine Präsentation
+Ctrl+Mayús+N	Strg+Umschalt+N
+# Opening files
+El archivo tiene contraseña: todavía no se pueden abrir .doc, .xls ni .ppt cifrados.	Die Datei ist kennwortgeschützt: Verschlüsselte .doc-, .xls- und .ppt-Dateien können noch nicht geöffnet werden.
+No se reconoce el contenido de este archivo.	Der Inhalt dieser Datei wird nicht erkannt.
+los formatos antiguos de Office no se escriben: usa Guardar como	alte Office-Formate können nicht geschrieben werden: Verwenden Sie Speichern unter
+no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods u .odp	flaches OpenDocument kann nicht geschrieben werden: Wählen Sie mit Speichern unter .odt, .ods oder .odp
+Abierto en el visor de PDF	Im PDF-Betrachter geöffnet
+Abriendo…	Wird geöffnet…
+Abrir	Öffnen
+Ajustar	Anpassen
+Aviso: 1	Warnung: 1
+Avisos: {}	Warnungen: {}
+Buscando…	Suche läuft…
+Buscar	Suchen
+Cambiar nombre…	Umbenennen…
+Cancelar	Abbrechen
+Cerrar	Schließen
+Convirtiendo con LibreOffice…	Konvertierung mit LibreOffice…
+Ctrl+Mayús+S	Strg+Umschalt+S
+Datos ▾	Daten ▾
+El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	Die Datei hat sich geändert und kann nicht gelesen werden: Sie sehen die vorherige Version (F5 versucht es erneut)
+El archivo no existe.	Die Datei existiert nicht.
+El archivo tiene algo que RustyOffice no sabe leer.	Die Datei enthält etwas, das RustyOffice nicht lesen kann.
+Eliminar hoja	Tabelle löschen
+Este enlace no se abre por seguridad	Dieser Link wird aus Sicherheitsgründen nicht geöffnet
+Este tipo de archivo no se puede abrir.	Dieser Dateityp kann nicht geöffnet werden.
+Guardar como…	Speichern unter…
+Hay cambios sin guardar: guárdalos antes de volver a leer el archivo	Es gibt ungespeicherte Änderungen: Speichern Sie sie, bevor Sie die Datei neu laden
+Herramientas ▾	Extras ▾
+Insertar hoja	Tabelle einfügen
+La presentación no tiene diapositivas.	Die Präsentation enthält keine Folien.
+Leyendo…	Wird gelesen…
+LibreOffice no está instalado	LibreOffice ist nicht installiert
+Mayús+F11	Umschalt+F11
+No es un archivo.	Das ist keine Datei.
+No hay memoria para abrir el archivo.	Nicht genügend Speicher, um die Datei zu öffnen.
+No se ha podido abrir	Konnte nicht geöffnet werden
+No se puede leer el archivo: {}	Die Datei kann nicht gelesen werden: {}
+No se puede mostrar este archivo.	Diese Datei kann nicht angezeigt werden.
+No tienes permiso para leer este archivo.	Sie haben keine Berechtigung, diese Datei zu lesen.
+Notas	Notizen
+Otro programa ha cambiado el archivo: aquí siguen tus cambios	Ein anderes Programm hat die Datei geändert: Ihre Änderungen sind noch hier
+Preparando el PDF…	PDF wird vorbereitet…
+Preparando páginas…	Seiten werden vorbereitet…
+Presentar	Präsentation starten
+Reemplazar	Ersetzen
+Reemplazar por	Ersetzen durch
+RustyOffice todavía no tiene vista propia para este formato.	RustyOffice kann dieses Format noch nicht selbst anzeigen.
+Se ha cancelado la conversión para volver a leer el archivo	Die Konvertierung wurde abgebrochen, um die Datei neu zu laden
+Sin resultados	Keine Ergebnisse
+Sin vista propia	Kein eigener Betrachter
+Suelta para abrir	Zum Öffnen loslassen
+Tema claro	Helles Design
+Tema oscuro	Dunkles Design
+Toda la hoja	Gesamte Tabelle
+Todo	Alle
+Ver con LibreOffice	In LibreOffice öffnen
+Ver con LibreOffice: {}	In LibreOffice öffnen: {}
+la fuente {} no está instalada: se usa {}	die Schriftart {} ist nicht installiert: {} wird verwendet
+y {} más	und {} weitere
+{} de {}	{} von {}
+# Saving
+Guardar	Speichern
+Archivo ▾	Datei ▾
+Página {} de {}	Seite {} von {}
+Diapositiva {} de {}	Folie {} von {}
+Copia {} guardada en {}	Kopie {} gespeichert in {}
+El archivo ha cambiado: se vuelve a leer	Die Datei hat sich geändert: Sie wird neu geladen
+El archivo no se ha podido leer entero: no se edita para no estropearlo	Die Datei konnte nicht vollständig gelesen werden: Sie wird nicht bearbeitet, um sie nicht zu beschädigen
+El archivo ya no está en su sitio	Die Datei ist nicht mehr vorhanden
+Espera a que termine de leerse para editar	Warten Sie zum Bearbeiten, bis das Laden abgeschlossen ist
+Guardado	Gespeichert
+Guardado, aunque puede faltar algo: {}	Gespeichert, aber möglicherweise fehlt etwas: {}
+Libro {}	Tabellendokument {}
+No guardar	Nicht speichern
+No hay cambios que guardar	Es gibt keine Änderungen zum Speichern
+No se ha exportado: ya existe {}	Nicht exportiert: {} existiert bereits
+No se ha guardado: ese archivo está abierto en otra pestaña	Nicht gespeichert: Diese Datei ist in einem anderen Tab geöffnet
+No se ha guardado: ya existe {}	Nicht gespeichert: {} existiert bereits
+No se ha guardado: {}	Nicht gespeichert: {}
+No se puede editar: {}	Bearbeiten nicht möglich: {}
+Otro programa ha cambiado el archivo	Ein anderes Programm hat die Datei geändert
+Si lo sobrescribes se pierde lo que tenga ahora.	Wenn Sie sie überschreiben, geht ihr aktueller Inhalt verloren.
+Si no los guardas, se pierden.	Wenn Sie sie nicht speichern, gehen sie verloren.
+Sobrescribir	Überschreiben
+de esta hoja	dieser Tabelle
+del documento	des Dokuments
+no hay cambios	keine Änderungen
+no hay nada que guardar	es gibt nichts zu speichern
+no se pudieron leer	konnten nicht gelesen werden
+¿Guardar los cambios de «{}»?	Änderungen an „{}“ speichern?
+Documento {}	Dokument {}
+Presentación {}	Präsentation {}
+# Toolbar, tooltips and menus
+Ajustar el texto a la celda	Text umbrechen
+Ajustar la hoja a una página	Tabelle auf eine Seite anpassen
+Ajustar las columnas a una página	Alle Spalten auf eine Seite anpassen
+Alinear a la derecha	Rechtsbündig
+Alinear a la izquierda	Linksbündig
+Automático	Automatisch
+Borde exterior	Äußere Umrandung
+Borde inferior	Untere Umrandung
+Borde superior	Obere Umrandung
+Bordes	Umrandung
+Centrar	Zentriert
+Color de fondo	Hintergrundfarbe
+Color de la letra	Schriftfarbe
+Combinar o separar celdas	Zellen verbinden oder Verbindung aufheben
+Configurar página…	Seiteneinstellungen…
+Ctrl+Intro	Strg+Eingabe
+Cursiva (Ctrl+K)	Kursiv (Strg+I)
+Deshacer (Ctrl+Z)	Rückgängig (Strg+Z)
+Ecuación…	Formelobjekt…
+Encabezado…	Kopfzeile…
+Espacio entre líneas	Zeilenabstand
+Estilo del párrafo	Absatzvorlage
+Euros	Euro
+Exportar a PDF…	Als PDF exportieren…
+Formato de número	Zahlenformat
+Horizontal	Horizontal
+Imagen…	Bild…
+Imprimir las líneas de la cuadrícula	Gitterlinien drucken
+Imprimir…	Drucken…
+Insertar	Einfügen
+Insertar gráfico	Diagramm einfügen
+Insertar tabla, imagen o salto	Tabelle, Bild oder Umbruch einfügen
+Justificar	Blocksatz
+Letra más grande	Schrift vergrößern
+Lista con viñetas	Aufzählungsliste
+Lista numerada	Nummerierte Liste
+Menos decimales	Dezimalstelle entfernen
+Menos sangría	Einzug verkleinern
+Más decimales	Dezimalstelle hinzufügen
+Más sangría	Einzug vergrößern
+Negrita (Ctrl+N)	Fett (Strg+B)
+Ordenar de mayor a menor	Absteigend sortieren
+Ordenar de menor a mayor	Aufsteigend sortieren
+Pie y número de página…	Fußzeile und Seitenzahl…
+Porcentaje	Prozent
+Rehacer (Ctrl+Y)	Wiederherstellen (Strg+Y)
+Revisar	Überprüfen
+Salto de página	Seitenumbruch
+Sin bordes	Ohne Umrandung
+Sin relleno	Keine Füllung
+Subrayado (Ctrl+U)	Unterstrichen (Strg+U)
+Tabla…	Tabelle…
+Tamaño de la letra	Schriftgröße
+Tamaño de la tabla	Tabellengröße
+Tamaño real	Originalgröße
+Tipo de letra	Schriftart
+Todos los bordes	Alle Umrandungen
+Vertical	Vertikal
+{} filas × {} columnas	{} Zeilen × {} Spalten
+las páginas empiezan en 1	Seiten beginnen bei 1
+no hay páginas	es gibt keine Seiten
+Aceptar	OK
+Formato condicional…	Bedingte Formatierung…
+Formato de celdas…	Zellen formatieren…
+Nueva regla condicional…	Neue bedingte Regel…
+Sin color	Keine Farbe
+Validación de datos…	Gültigkeit…
+# Context-dependent: paper orientation
+papel::Vertical	Hochformat
+papel::Horizontal	Querformat
+# Comments and hyperlinks
+Borrar comentario	Kommentar löschen
+Comentario de {}	Kommentar von {}
+Dirección 	Adresse   
+Editar comentario…	Kommentar bearbeiten…
+En la hoja se abre con Ctrl+clic.	In der Tabelle wird er mit Strg+Klick geöffnet.
+Hipervínculo de {}	Hyperlink in {}
+Insertar comentario…	Kommentar einfügen…
+Insertar hipervínculo…	Hyperlink einfügen…
+La hoja está protegida	Die Tabelle ist geschützt
+Mostrar comentario	Kommentar anzeigen
+Ocultar comentario	Kommentar ausblenden
+Quitar el hipervínculo	Hyperlink entfernen
+Tab pasa a la línea siguiente. Sin texto, se borra.	Tab springt in die nächste Zeile. Ohne Text wird sie gelöscht.
+Texto       	Text          
+Una web (https://…), un correo (ana@…) o un sitio del libro (#Hoja2!A1).	Eine Website (https://…), eine E-Mail (ana@…) oder eine Stelle im Tabellendokument (#Tabelle2!A1).
+# Conditional formatting
+2 colores	2 Farben
+3 banderas	3 Flaggen
+3 colores	3 Farben
+3 flechas	3 Pfeile
+3 flechas grises	3 graue Pfeile
+3 semáforos	3 Ampeln
+3 semáforos con marco	3 Ampeln mit Rand
+3 señales	3 Zeichen
+3 símbolos	3 Symbole
+3 símbolos en círculo	3 Symbole im Kreis
+4 barras	4 Balken
+4 de rojo a negro	4 von Rot nach Schwarz
+4 flechas	4 Pfeile
+4 flechas grises	4 graue Pfeile
+4 semáforos	4 Ampeln
+5 barras	5 Balken
+5 cuartos	5 Viertel
+5 flechas	5 Pfeile
+5 flechas grises	5 graue Pfeile
+Al revés	Umkehren
+Bajar	Nach unten verschieben
+Barra de datos	Datenbalken
+Celdas	Zellen
+Color de la barra	Balkenfarbe
+Comparado con la media	Verglichen mit dem Mittelwert
+Conjunto de iconos	Symbolsatz
+Dar formato a las celdas con	Zellen formatieren mit
+Detener si se cumple	Anhalten, wenn wahr
+Duplicados o únicos	Duplikate oder eindeutige
+Editar regla	Regel bearbeiten
+Esa fórmula no se entiende	Diese Formel ist ungültig
+Escala de colores	Farbskala
+Escribe cuántos, de 1 a 1000 (o a 100 %)	Geben Sie an, wie viele, von 1 bis 1000 (oder bis 100 %)
+Escribe el texto que se busca	Geben Sie den gesuchten Text ein
+Escribe una fórmula que dé VERDADERO o FALSO	Geben Sie eine Formel ein, die WAHR oder FALSCH ergibt
+Ese rango no vale: escríbelo como A1:B10	Dieser Bereich ist ungültig: Schreiben Sie ihn wie A1:B10
+Esta hoja no tiene reglas. Pulsa «Nueva» para crear una.	Diese Tabelle hat keine Regeln. Drücken Sie „Neu“, um eine zu erstellen.
+Falta un valor	Ein Wert fehlt
+Fecha de	Datum ist
+Fechas	Datumsangaben
+Formato	Format
+Formato condicional	Bedingte Formatierung
+Fórmula	Formel
+Iconos	Symbole
+Igual o 	Gleich oder 
+Inferiores	Unterste
+Medio	Mittel
+Máximo	Maximum
+Mínimo	Minimum
+Negrita	Fett
+No se ha podido hacer	Konnte nicht ausgeführt werden
+Nueva regla	Neue Regel
+Nueva…	Neu…
+Personalizado	Benutzerdefiniert
+Por tramos iguales entre el mínimo y el máximo del rango	In gleichen Schritten zwischen Minimum und Maximum des Bereichs
+Relleno	Füllung
+Relleno amarillo y texto marrón	Gelbe Füllung mit dunkelgelbem Text
+Relleno rojo claro	Hellrote Füllung
+Relleno rojo claro y texto rojo oscuro	Hellrote Füllung mit dunkelrotem Text
+Relleno verde y texto verde oscuro	Grüne Füllung mit dunkelgrünem Text
+Se aplica a	Gilt für
+Se aplican de arriba abajo; la primera manda si dos dan el mismo formato.	Regeln gelten von oben nach unten; legen zwei dasselbe Format fest, gewinnt die erste.
+Solo el icono	Nur Symbol anzeigen
+Subir	Nach oben verschieben
+Superiores	Oberste
+Superiores o inferiores	Oberste oder unterste
+Texto que	Text, der
+Texto rojo	Roter Text
+Vacías o con errores	Leer oder mit Fehlern
+Valor	Wert
+Valor de la celda	Zellwert
+Valores	Werte
+Valores duplicados	Doppelte Werte
+Valores únicos	Eindeutige Werte
+con errores	mit Fehlern
+distinto de	ungleich
+el mes pasado	letzten Monat
+el mes que viene	nächsten Monat
+empieza por	beginnt mit
+en %	in %
+esta semana	diese Woche
+este mes	diesen Monat
+igual a	gleich
+igual o por debajo	gleich oder unterhalb
+igual o por encima	gleich oder oberhalb
+la semana pasada	letzte Woche
+la semana que viene	nächste Woche
+mayor o igual que	größer oder gleich
+mayor que	größer als
+mañana	morgen
+menor o igual que	kleiner oder gleich
+menor que	kleiner als
+no contiene	enthält nicht
+no entre	nicht zwischen
+no vacías	nicht leer
+por debajo	unterhalb
+por debajo de la media	unter dem Mittelwert
+por encima	oberhalb
+por encima de la media	über dem Mittelwert
+sin errores	ohne Fehler
+termina en	endet mit
+vacías	leer
+últimos 7 días	letzte 7 Tage
+únicos	eindeutig
+Valor {} {} y {}	Wert {} {} und {}
+Valor {} {}	Wert {} {}
+Texto que {} «{}»	Text, der {} „{}“
+Fecha de {}	Datum ist {}
+{}{} de la media	{}{} des Mittelwerts
+Celdas {}	Zellen {}
+Fórmula: {}	Formel: {}
+Escala de {} colores	{}-Farben-Skala
+Iconos: {}	Symbole: {}
+Regla «{}» (se conserva)	Regel „{}“ (beibehalten)
+# Data menu dialogs
+(al final)	(ans Ende verschieben)
+Ascendente	Aufsteigend
+Año	Jahr
+Color 	Farbe 
+Color de la pestaña «{}»	Registerfarbe von „{}“
+Color de pestaña…	Registerfarbe…
+Columna {}	Spalte {}
+Coma	Komma
+Definir área de impresión	Druckbereich festlegen
+Delante de:	Einfügen vor:
+Descendente	Absteigend
+Dirección    	Richtung   
+Día	Tag
+Día laborable	Wochentag
+El incremento tiene que ser un número	Die Schrittweite muss eine Zahl sein
+El límite tiene que ser un número o una fecha	Der Endwert muss eine Zahl oder ein Datum sein
+Elige hasta dónde llenar o pon un límite	Wählen Sie, wie weit gefüllt wird, oder geben Sie einen Endwert ein
+Elige un separador	Wählen Sie ein Trennzeichen
+Elige una sola columna para separar su texto	Wählen Sie eine einzelne Spalte aus, um ihren Text aufzuteilen
+Empieza en la primera celda de lo elegido. Sin límite, llena lo elegido.	Beginnt in der ersten ausgewählten Zelle. Ohne Endwert wird die Auswahl gefüllt.
+Espacio	Leerzeichen
+Geométrica	Wachstum
+Hacer una copia	Kopieren
+Hacia abajo	Nach unten
+Hacia la derecha	Nach rechts
+Hoja desprotegida	Tabelle ungeschützt
+Hoja protegida: las celdas bloqueadas no se pueden cambiar	Tabelle geschützt: Gesperrte Zellen können nicht geändert werden
+Incremento  	Schrittweite  
+Juntar los separadores seguidos	Feldtrennzeichen zusammenfassen
+La copia no lleva gráficos, imágenes, comentarios ni tablas	Die Kopie enthält keine Diagramme, Bilder, Kommentare oder Tabellen
+La primera fila es el encabezado	Bereich enthält Spaltenbeschriftungen
+Lineal	Linear
+Lo de la derecha de la columna se sobrescribe.	Was rechts von der Spalte steht, wird überschrieben.
+Luego por      	Dann nach       
+Límite          	Endwert   
+Mes	Monat
+Mostrar hoja oculta	Ausgeblendete Tabelle einblenden
+Mostrar hojas ocultas…	Ausgeblendete Tabellen einblenden…
+Mover o copiar «{}»	„{}“ verschieben oder kopieren
+Mover o copiar…	Verschieben oder kopieren…
+No había filas repetidas	Es gab keine doppelten Zeilen
+No hay hojas ocultas	Es gibt keine ausgeblendeten Tabellen
+Ocultar hoja	Tabelle ausblenden
+Ordenar por  	Sortieren nach     
+Ordenar {}	{} sortieren
+Ordenar…	Sortieren…
+Otro 	Andere 
+Punto y coma	Semikolon
+Quitada 1 fila repetida	1 doppelte Zeile entfernt
+Quitadas {} filas repetidas	{} doppelte Zeilen entfernt
+Quitar duplicados de {}	Duplikate aus {} entfernen
+Quitar duplicados…	Duplikate entfernen…
+Quitar área de impresión	Druckbereich aufheben
+Rellenar serie	Reihen füllen
+Rellenar serie…	Reihen füllen…
+Separar por:	Getrennt durch:
+Sin área de impresión: se imprime toda la hoja	Kein Druckbereich: Die gesamte Tabelle wird gedruckt
+Tabulación	Tabulator
+Texto en columnas	Text in Spalten
+Texto en columnas…	Text in Spalten…
+Tipo             	Typ            
+Una fila se repite si coincide en estas columnas:	Eine Zeile ist doppelt, wenn sie in diesen Spalten übereinstimmt:
+Unidad         	Zeiteinheit    
+Y luego por   	Dann nach       
+Área de impresión: {}	Druckbereich: {}
+# Format Cells
+(1.234,10) en rojo	(1.234,10) in Rot
+-1.234,10 en rojo	-1.234,10 in Rot
+Abajo	Unten
+Ajustar texto	Automatischer Zeilenumbruch
+Arriba	Oben
+Bloqueada	Gesperrt
+Centrar en la selección	Über Auswahl zentrieren
+Centro	Mitte
+Científico	Wissenschaftlich
+Color	Farbe
+Contabilidad	Buchhaltung
+Contorno	Kontur
+Cursiva	Kursiv
+Código	Format-Code
+Decimales	Nachkommastellen
+Diagonal ↗	Diagonal ↗
+Diagonal ↘	Diagonal ↘
+Doble	Doppelt
+El giro va de -90 a 90 grados	Die Drehung reicht von -90 bis 90 Grad
+El tamaño va de 1 a 409 puntos	Die Größe reicht von 1 bis 409 Punkt
+Escribe un código de formato	Geben Sie einen Format-Code ein
+Ese código de formato no se entiende	Dieser Format-Code ist ungültig
+Fino	Dünn
+Formato de celdas	Zellen formatieren
+Fracción	Bruch
+Fuente	Schriftart
+Girar (grados, de -90 a 90)	Drehen (Grad, -90 bis 90)
+Grueso	Dick
+Interior	Innen
+Interior horizontal	Innen horizontal
+Interior vertical	Innen vertikal
+La sangría va de 0 a 250	Der Einzug reicht von 0 bis 250
+Línea	Linie
+Negativos	Negative Zahlen
+Negativos en rojo	Negative Zahlen in Rot
+Ninguno	Keine
+No se ha podido aplicar	Konnte nicht angewendet werden
+Normal	Normal
+Números	Zahlen
+Ocultar la fórmula	Formel ausblenden
+Posición	Position
+Protección	Zellschutz
+Puntos	Gepunktet
+Rayas	Gestrichelt
+Reducir hasta ajustar	An Zellgröße anpassen
+Rellenar	Ausgefüllt
+Sangría	Einzug
+Separador de miles	Tausendertrennzeichen
+Sin símbolo	Kein Symbol
+Solo tiene efecto cuando la hoja está protegida.	Wirkt erst, wenn die Tabelle geschützt ist.
+Subrayado	Unterstrichen
+Subíndice	Tiefgestellt
+Superíndice	Hochgestellt
+Símbolo	Symbol
+Tamaño	Größe
+Texto apilado	Senkrecht gestapelt
+Todos	Alle
+Vertical    	Vertikal    
+Izquierda	Links
+Derecha	Rechts
+Alineación	Ausrichtung
+General	Standard
+Número	Zahl
+Moneda	Währung
+Fecha	Datum
+Hora	Uhrzeit
+Texto	Text
+# Charts
+Colores de las series	Farben der Datenreihen
+Datos     	Daten     
+Editar gráfico	Diagramm bearbeiten
+Editar gráfico…	Diagramm bearbeiten…
+Eje X     	X-Achse    
+Eje Y     	Y-Achse    
+Elige antes un gráfico pulsando en él	Wählen Sie zuerst ein Diagramm aus, indem Sie darauf klicken
+Escribe los datos como A1:C10 o Hoja2!A1:C10	Geben Sie die Daten wie A1:C10 oder Tabelle2!A1:C10 ein
+Leyenda 	Legende 
+Sin leyenda	Keine Legende
+Tipo      	Typ      
+Título    	Titel     
+Serie {}	Datenreihe {}
+Barras	Balken
+Circular	Kreis
+Columnas	Säulen
+Dispersión	XY (Streudiagramm)
+Líneas	Linien
+Áreas	Fläche
+No hay números que dibujar en lo seleccionado	In der Auswahl gibt es keine Zahlen zum Darstellen
+Para un gráfico de dispersión hacen falta dos columnas: X e Y	Ein XY-Diagramm (Streudiagramm) braucht zwei Spalten: X und Y
+Son demasiados datos para un gráfico	Für ein Diagramm sind es zu viele Daten
+Un CSV no guarda gráficos: guárdalo como Excel para crearlos	Eine CSV-Datei speichert keine Diagramme: Speichern Sie sie als Excel, um welche zu erstellen
+ese objeto ya no está	dieses Objekt ist nicht mehr vorhanden
+este objeto no se puede cambiar	dieses Objekt kann nicht geändert werden
+no se encuentra el dibujo	die Zeichnung wurde nicht gefunden
+# Paste Special
+Dividir	Dividieren
+Fórmulas, sin formatos	Formeln, ohne Formatierungen
+Lo cortado solo se pega entero: cópialo para el pegado especial	Ausgeschnittene Zellen können nur vollständig eingefügt werden: Kopieren Sie sie, um Inhalte einfügen zu verwenden
+Multiplicar	Multiplizieren
+Ninguna	Keine
+Operación	Rechenoperation
+Pegado especial	Inhalte einfügen
+Restar	Subtrahieren
+Saltar las celdas vacías	Leere Zellen überspringen
+Solo formatos	Nur Formatierungen
+Solo valores	Nur Werte
+Sumar	Addieren
+Trasponer	Transponieren
+Valores y formatos	Werte und Formatierungen
+# Validity
+Advertencia	Warnung
+Avisar al escribir un valor que no vale	Fehlermeldung bei Eingabe ungültiger Werte anzeigen
+Criterio	Bedingung
+Cualquier valor	Jeden Wert
+Datos	Daten
+Dejar en blanco	Leere Zellen zulassen
+Detener	Stopp
+El valor no cumple la validación de esta celda.	Der Wert erfüllt die Gültigkeitsregel dieser Zelle nicht.
+Escribe la fórmula	Geben Sie die Formel ein
+Estilo 	Aktion 
+Flecha para desplegar la lista en la celda	Auswahlliste anzeigen
+Fórmula propia	Benutzerdefiniert
+Horas como 9:30	Uhrzeiten wie 9:30
+Información	Information
+La lista de esta celda está vacía	Die Liste dieser Zelle ist leer
+La lista escrita no puede pasar de 255 caracteres: usa un rango	Eine eingegebene Liste darf 255 Zeichen nicht überschreiten: Verwenden Sie einen Bereich
+Lista	Liste
+Longitud del texto	Textlänge
+Mensaje	Meldung
+Mensaje de entrada	Eingabehilfe
+Mensaje de error	Fehlermeldung
+Mostrar este mensaje al elegir la celda	Eingabehilfe anzeigen, wenn die Zelle ausgewählt ist
+No deja escribirlo.	Die Eingabe wird nicht zugelassen.
+Número de caracteres	Anzahl an Zeichen
+Número decimal	Dezimalzahl
+Número entero	Ganze Zahlen
+Origen	Quelle
+Permitir	Zulassen
+Pregunta si se quiere dejar así.	Fragt, ob der Wert beibehalten werden soll.
+Quitar la validación	Gültigkeit entfernen
+Reintentar	Wiederholen
+Se puede escribir cualquier cosa.	Jede Eingabe ist zulässig.
+Sí	Ja
+Título 	Titel 
+Validación de datos	Gültigkeit
+Valor no válido	Ungültiger Wert
+¿Quieres dejarlo así?	Möchten Sie ihn beibehalten?
+«{}» no es un número, una fecha ni una hora	„{}“ ist weder eine Zahl noch ein Datum noch eine Uhrzeit
+# Equations
+Cambiar ecuación	Formel bearbeiten
+Insertar ecuación	Formel einfügen
+Sintaxis de LibreOffice Math	Syntax von LibreOffice Math
+# Outline and filter
+no es un documento de texto	es ist kein Textdokument
+(Todo lo encontrado)	(Alle Ergebnisse)
+(Todos)	(Alle)
+(Vacías)	(Leer)
+Hay más de 10.000 valores distintos: busca los que quieras dejar	Es gibt mehr als 10.000 verschiedene Werte: Suchen Sie die, die bleiben sollen
+No queda ningún valor elegido	Kein Wert ausgewählt
+Solo se enseñan los 10.000 primeros	Nur die ersten 10.000 werden angezeigt
+# RustyWriter
+{} columnas	{} Spalten
+A aguda mayúscula	großes A mit Akut
+Aceptar el cambio	Änderung annehmen
+Aceptar este cambio	Diese Änderung annehmen
+Aceptar todos	Alle annehmen
+Añadir marcador	Lesezeichen hinzufügen
+Borde alrededor	Umrandung ringsum
+Cambio anterior	Vorherige Änderung
+Campos y primera página…	Felder und erste Seite…
+Caracteres especiales	Sonderzeichen
+Caracteres especiales…	Sonderzeichen…
+Ce cedilla mayúscula	großes C mit Cedille
+Centrada	Zentriert
+Columnas…	Spalten…
+Comentario…	Kommentar…
+Control de viudas y huérfanas	Witwen- und Schusterjungenregelung
+Ctrl+Mayús+C	Strg+Umschalt+C
+Ctrl+Mayús+Intro	Strg+Umschalt+Eingabe
+Dirección	Adresse
+E aguda mayúscula	großes E mit Akut
+Editar el comentario	Kommentar bearbeiten
+Editar el comentario…	Kommentar bearbeiten…
+Editar hipervínculo…	Hyperlink bearbeiten…
+Editar…	Bearbeiten…
+Eliminar	Löschen
+Eliminar el comentario	Kommentar löschen
+Encabezado	Kopfzeile
+Ese marcador no está en el documento	Dieses Lesezeichen ist nicht im Dokument
+Espacio antes (pt)	Abstand oberhalb (pt)
+Espacio después (pt)	Abstand unterhalb (pt)
+Eñe mayúscula	großes N mit Tilde
+Hipervínculo	Hyperlink
+Hipervínculo…	Hyperlink…
+I aguda mayúscula	großes I mit Akut
+Interlineado (veces)	Zeilenabstand (Faktor)
+Ir	Gehe zu
+Justificada	Blocksatz
+Mantener con el siguiente	Mit folgendem Absatz zusammenhalten
+Marcador y referencia…	Lesezeichen und Querverweis…
+Marcadores del documento	Lesezeichen im Dokument
+Marcadores y referencias	Lesezeichen und Querverweise
+Mayús+Intro: otra línea	Umschalt+Eingabe: neue Zeile
+No hay cambios registrados	Es gibt keine aufgezeichneten Änderungen
+No hay ninguno con ese nombre	Keines mit diesem Namen
+Nombre	Name
+Nota al final	Endnote
+Nota al pie	Fußnote
+Nuevo comentario	Neuer Kommentar
+Nuevo comentario…	Neuer Kommentar…
+Número de página	Seitennummer
+O aguda mayúscula	großes O mit Akut
+Pie de página	Fußzeile
+Pon el cursor en el texto del documento	Setzen Sie den Cursor in den Text des Dokuments
+Primera línea (cm)	Erste Zeile (cm)
+Párrafo	Absatz
+Párrafo…	Absatz…
+Quitar hipervínculo	Hyperlink entfernen
+Reabrir	Wieder öffnen
+Rechazar el cambio	Änderung ablehnen
+Rechazar este cambio	Diese Änderung ablehnen
+Rechazar todos	Alle ablehnen
+Registrar cambios	Änderungen aufzeichnen
+Resolver	Erledigt
+Resolver o reabrir	Erledigt oder wieder öffnen
+Responder	Antworten
+Responder al comentario	Auf Kommentar antworten
+Responder al comentario…	Auf Kommentar antworten…
+Responder…	Antworten…
+Resuelto	Erledigt
+Revisa los números del párrafo	Prüfen Sie die Absatzwerte
+Salto de columna	Spaltenumbruch
+Salto de sección	Bereichsumbruch
+Sangría derecha (cm)	Einzug hinter Text (cm)
+Sangría izquierda (cm)	Einzug vor Text (cm)
+Se registran los cambios	Änderungen werden aufgezeichnet
+Siguiente cambio	Nächste Änderung
+Sin dirección se quita el enlace	Ohne Adresse wird der Link entfernt
+Sombreado	Schattierung
+Su página	Dessen Seite
+Su texto	Dessen Text
+Total de páginas	Seitenanzahl
+U aguda mayúscula	großes U mit Akut
+U diéresis mayúscula	großes U mit Trema
+Una columna	Eine Spalte
+Ver los cambios	Änderungen anzeigen
+Ya no se registran los cambios	Änderungen werden nicht mehr aufgezeichnet
+Índice	Inhaltsverzeichnis
+a aguda	a mit Akut
+a grave	a mit Gravis
+abrir exclamación	umgekehrtes Ausrufezeichen
+abrir interrogación	umgekehrtes Fragezeichen
+aproximadamente igual	ungefähr gleich
+aspa cruz	Wahlkreuz x
+calderón marca de párrafo	Absatzzeichen Pilcrow
+casilla marcada	angekreuztes Kästchen
+casilla vacía	leeres Kästchen
+ce cedilla	c mit Cedille
+comilla simple abrir	einfaches Anführungszeichen links
+comilla simple cerrar apóstrofo	einfaches Anführungszeichen rechts Apostroph
+comillas angulares abrir	Guillemet links
+comillas angulares cerrar	Guillemet rechts
+comillas inglesas abrir	doppeltes Anführungszeichen links
+comillas inglesas cerrar	doppeltes Anführungszeichen rechts
+copyright derechos de autor	Copyright-Zeichen
+corazón	Herz
+cruz obelisco	Kreuz Dolch
+cuadrado blanco	weißes Quadrat
+cuadrado negro	schwarzes Quadrat
+círculo blanco	weißer Kreis
+círculo negro	schwarzer Kreis
+derivada parcial	partielle Ableitung
+distinto no igual	ungleich
+dividido división	Divisionszeichen geteilt
+doble cruz	Doppelkreuz
+doble prima segundo	Doppelstrich Sekunden
+dólar	Dollar
+e aguda	e mit Akut
+e grave	e mit Gravis
+equivale si y solo si	äquivalent genau dann wenn
+espacio de ancho cero	Leerzeichen ohne Breite
+espacio de no separación duro	geschütztes Leerzeichen
+espacio fino	schmales Leerzeichen
+estrella vacía	weißer Stern
+eñe	n mit Tilde
+flecha abajo	Pfeil nach unten
+flecha arriba	Pfeil nach oben
+flecha derecha	Pfeil nach rechts
+flecha doble	Doppelpfeil links rechts
+flecha izquierda	Pfeil nach links
+guion de no separación	geschützter Bindestrich
+guion opcional	weiches Trennzeichen
+i aguda	i mit Akut
+i diéresis	i mit Trema
+implica flecha doble derecha	Implikation Doppelpfeil rechts
+incremento delta	Inkrement Delta
+marca comercial	Markenzeichen Trademark
+marca de verificación visto	Häkchen
+marca registrada	eingetragene Marke
+mayor o igual	größer oder gleich
+menor o igual	kleiner oder gleich
+más menos	Plus-Minus-Zeichen
+no se ha podido crear	konnte nicht erstellt werden
+nota musical	Musiknote
+o aguda	o mit Akut
+o grave	o mit Gravis
+omega ohmio	Omega Ohm
+ordinal femenino	weibliches Ordinalzeichen
+ordinal masculino	männliches Ordinalzeichen
+por ciento	Prozent
+por mil	Promille
+por multiplicación	Multiplikationszeichen mal
+prima minuto	Strich Minuten
+punto volado ele geminada	Mittelpunkt
+puntos suspensivos	Auslassungspunkte
+párrafo sección	Paragrafenzeichen
+raya guion largo	Geviertstrich
+raíz cuadrada	Quadratwurzel
+semirraya guion medio	Halbgeviertstrich Gedankenstrich
+sin editor	ohne Editor
+superíndice dos al cuadrado	hochgestellte Zwei Quadrat
+superíndice ene	hochgestelltes n
+superíndice tres al cubo	hochgestellte Drei Kubik
+superíndice uno	hochgestellte Eins
+tres cuartos	drei Viertel
+triángulo derecha	Dreieck nach rechts
+u aguda	u mit Akut
+u diéresis	u mit Trema
+un cuarto	ein Viertel
+un medio	ein Halb
+viñeta punto	Aufzählungspunkt
+1 cambio	1 Änderung
+{} cambios	{} Änderungen
+Eliminar columna	Spalte löschen
+Eliminar fila	Zeile löschen
+Eliminar tabla	Tabelle löschen
+Insertar columna a la derecha	Spalte danach einfügen
+Insertar fila debajo	Zeile unterhalb einfügen
+no es un documento	es ist kein Dokument
+tiene algo que RustyOffice no sabe cambiar	es enthält etwas, das RustyOffice nicht ändern kann
+No se ha insertado: {}	Nicht eingefügt: {}
+Sustituye al actual, que lleva más cosas.	Ersetzt das aktuelle, das mehr enthält.
+los encabezados, pies y notas no se editan aquí	Kopf- und Fußzeilen sowie Fuß- und Endnoten werden hier nicht bearbeitet
+sin cambios	keine Änderungen
+sin resultados	keine Ergebnisse
+el documento no se puede leer para exportarlo	das Dokument kann zum Exportieren nicht gelesen werden
+{} y {} caracteres elegidos, de {}	{} und {} Zeichen ausgewählt, von {}
+{}, {} caracteres	{}, {} Zeichen
+palabra	Wort
+palabras	Wörter
+Aquí no se puede cambiar el texto	Der Text kann hier nicht geändert werden
+El texto ha cambiado: vuelve a pulsar sobre la palabra	Der Text hat sich geändert: Klicken Sie erneut auf das Wort
+diccionario dañado	beschädigtes Wörterbuch
+# RustyCalc
+1 celda cambiada	1 Zelle geändert
+{} celdas cambiadas	{} Zellen geändert
+{} de {}: el resto es el resultado de una fórmula o un formato	{} von {}: Der Rest ist das Ergebnis einer Formel oder eines Formats
+Hoja «{}» eliminada (Ctrl+Z la recupera)	Tabelle „{}“ gelöscht (Strg+Z stellt sie wieder her)
+Alinear arriba	Oben ausrichten
+Borrar contenido	Inhalte löschen
+Centrar en vertical	Vertikal zentrieren
+Contabilidad  €	Buchhaltung  €
+Copiar	Kopieren
+Cortar	Ausschneiden
+Ctrl+Mayús+L	Strg+Umschalt+L
+Ctrl+Mayús+V	Strg+Umschalt+V
+El contenido de esta celda es demasiado largo para editarlo aquí	Der Inhalt dieser Zelle ist zu lang, um ihn hier zu bearbeiten
+Eliminar columnas	Spalten löschen
+Eliminar filas	Zeilen löschen
+Entero  1.235	Ganzzahl  1.235
+Euros  1.234,50 €	Euro  1.234,50 €
+Fecha  17/12/2026	Datum  17/12/2026
+Fecha larga	Langes Datum
+Filtrar	AutoFilter
+Hay datos al lado de lo seleccionado	Neben der Auswahl stehen Daten
+Hora  14:30	Uhrzeit  14:30
+Inmovilizar hasta aquí	Zeilen und Spalten fixieren
+Insertar columnas a la derecha	Spalten danach einfügen
+Insertar columnas a la izquierda	Spalten davor einfügen
+Insertar filas debajo	Zeilen unterhalb einfügen
+Insertar filas encima	Zeilen oberhalb einfügen
+Insertar gráfico…	Diagramm einfügen…
+La hoja está protegida: esta celda no se puede cambiar	Die Tabelle ist geschützt: Diese Zelle kann nicht geändert werden
+Mostrar	Einblenden
+Movilizar filas y columnas	Fixierung aufheben
+Número  1.234,50	Zahl  1.234,50
+Ocultar	Ausblenden
+Ordenar toda la tabla	Die ganze Tabelle sortieren
+Pegado especial…	Inhalte einfügen…
+Pegar	Einfügen
+Pegar sin formato	Unformatierten Text einfügen
+Porcentaje  12,50 %	Prozent  12,50 %
+Quitar el filtro	AutoFilter entfernen
+Quitar formato	Direkte Formatierung löschen
+Selecciona solo las filas o columnas que quieras cambiar	Wählen Sie nur die Zeilen oder Spalten aus, die Sie ändern möchten
+Seleccionar todo	Alles auswählen
+Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Wenn Sie nur die Auswahl sortieren, passen ihre Zeilen nicht mehr zum Rest.
+Solo la selección	Nur aktuelle Auswahl
+Tachado	Durchgestrichen
+Promedio: {}    Recuento: {}    Suma: {}	Mittelwert: {}    Anzahl: {}    Summe: {}
+Recuento: {}	Anzahl: {}
+# Printing
+CUPS no contesta	CUPS antwortet nicht
+CUPS no está instalado	CUPS ist nicht installiert
+Carta	Letter
+Oficio	Legal
+error desconocido	unbekannter Fehler
+este sistema no imprime con CUPS	dieses System druckt nicht mit CUPS
+ (solo las primeras 3000 páginas)	 (nur die ersten 3000 Seiten)
+ (predeterminada)	 (Standard)
+1 hoja de papel	1 Blatt Papier
+{} hojas de papel	{} Blatt Papier
+150 ppp	150 dpi
+300 ppp	300 dpi
+3 por página	3 pro Seite
+6 por página	6 pro Seite
+Abrir en el visor	Im Betrachter öffnen
+Abrir en el visor de PDF	Im PDF-Betrachter öffnen
+Asunto	Betreff
+Autor	Autor
+Buscando impresoras…	Drucker werden gesucht…
+Caras	Seiten
+Comentarios como notas del PDF	Kommentare als PDF-Anmerkungen
+Con notas	Mit Notizen
+Contenido	Inhalt
+Copias	Exemplare
+Diapositivas	Folien
+Doble: borde corto	Beidseitig: kurze Kante
+Doble: borde largo	Beidseitig: lange Kante
+Enlaces activos (web e índice)	Aktive Links (Web und Verzeichnis)
+Enviado a la impresora	An den Drucker gesendet
+Espera a que termine de leerse	Warten Sie, bis das Laden abgeschlossen ist
+Estas:	Diese:
+Exportar como PDF	Als PDF exportieren
+Exportar…	Exportieren…
+Hoja activa	Aktive Tabelle
+Impresora	Drucker
+Imprimir	Drucken
+Intercaladas	Sortieren
+La actual	Aktuelle
+La que se ve	Aktuelle Folie
+Lo elegido	Auswahl
+Marcadores con las diapositivas	Lesezeichen für Folien
+Marcadores con las hojas	Lesezeichen für Tabellen
+Marcadores con los títulos	Lesezeichen für Überschriften
+Nada que imprimir	Nichts zu drucken
+No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.	Es gibt keine CUPS-Drucker: Sie können es im PDF-Betrachter öffnen und von dort drucken.
+No hay ninguna impresora	Es gibt keinen Drucker
+Orientación	Ausrichtung
+Papel	Papier
+Por hoja	Pro Blatt
+Preparando la vista previa…	Vorschau wird vorbereitet…
+Páginas	Seiten
+Resolución	Auflösung
+Selección	Auswahl
+Sin pérdidas	Verlustfrei
+Todas	Alle
+Todo el libro	Gesamtes Tabellendokument
+Título	Titel
+Una cara	Einseitig
+Imágenes	Bilder
+Márgenes anchos (5 cm a los lados)	Breite Ränder (5 cm an den Seiten)
+Márgenes estrechos (1,27 cm)	Schmale Ränder (1,27 cm)
+Márgenes normales (2,5 cm)	Normale Ränder (2,5 cm)
+Abierto en el visor de PDF: imprime desde ahí{}	Im PDF-Betrachter geöffnet: Drucken Sie von dort{}
+Espera a que termine el PDF anterior	Warten Sie, bis das vorherige PDF fertig ist
+Exportado a {}{}	Exportiert nach {}{}
+hay algo en el archivo que no se puede pasar a PDF	die Datei enthält etwas, das nicht in PDF umgewandelt werden kann
+no hay nada que imprimir	es gibt nichts zu drucken
+# RustyImpress
+Fin de la presentación. Pulsa para salir.	Ende der Präsentation. Zum Beenden klicken.
+Amarillo	Gelb
+Aplicar a todas	Für alle Folien übernehmen
+Azul	Blau
+Blanco	Weiß
+Color del contorno	Linienfarbe
+Cuadro de texto	Textfeld
+Diapositiva nueva	Neue Folie
+Diapositiva nueva (Ctrl+M)	Neue Folie (Strg+M)
+Duplicar	Folie doppeln
+Enviar al fondo	Ganz nach hinten
+Gris	Grau
+Insertar cuadro de texto, imagen, forma o tabla	Textfeld, Bild, Form oder Tabelle einfügen
+Mayús+F5	Umschalt+F5
+Naranja	Orange
+Negro	Schwarz
+No hay nada que deshacer	Es gibt nichts rückgängig zu machen
+No hay nada que rehacer	Es gibt nichts wiederherzustellen
+Presentar desde aquí	Start mit aktueller Folie
+Presentar desde el principio	Start mit erster Folie
+Rojo	Rot
+Sin contorno	Keine Linie
+Traer al frente	Ganz nach vorn
+Traer al frente o enviar al fondo	Ganz nach vorn oder ganz nach hinten
+Transición al llegar a esta diapositiva	Übergang beim Erscheinen dieser Folie
+Transición…	Übergang…
+Verde	Grün
+ese archivo no es una imagen PNG, JPEG, GIF o BMP	diese Datei ist kein PNG-, JPEG-, GIF- oder BMP-Bild
+hay algo en la presentación que no se puede guardar	die Präsentation enthält etwas, das nicht gespeichert werden kann
+la imagen es demasiado grande	das Bild ist zu groß
+no es una presentación	es ist keine Präsentation
+no hay nada abierto	es ist nichts geöffnet
+no se está escribiendo	keine Textbearbeitung aktiv
+no se ha podido hacer	konnte nicht ausgeführt werden
+no se puede editar	kann nicht bearbeitet werden
+tiene algo que no se sabe cambiar	es enthält etwas, das nicht geändert werden kann
+Haga clic para añadir notas	Notizen durch Klicken hinzufügen
+Nueva	Neu
+Organizar	Anordnen
+Transición	Übergang
+# Spelling
+(Sin sugerencias)	(Keine Vorschläge)
+Alemania	Deutschland
+Alemán	Deutsch
+Aragonés	Aragonesisch
+Argentina	Argentinien
+Asturiano	Asturisch
+Autocorrección al escribir	AutoKorrektur während der Eingabe
+Añadir al diccionario	Zum Wörterbuch hinzufügen
+Brasil	Brasilien
+Buscando sugerencias…	Vorschläge werden gesucht…
+Cambiar	Korrigieren
+Cargando el diccionario…	Wörterbuch wird geladen…
+Catalán	Katalanisch
+El de cada texto	Die des jeweiligen Textes
+España	Spanien
+Español	Spanisch
+Estados Unidos	Vereinigte Staaten
+Euskera	Baskisch
+Francia	Frankreich
+Francés	Französisch
+Gallego	Galizisch
+Idioma del documento…	Sprache des Dokuments…
+Ignorar	Einmal ignorieren
+Ignorar todo	Alle ignorieren
+Inglés	Englisch
+Italia	Italien
+Italiano	Italienisch
+México	Mexiko
+Neerlandés	Niederländisch
+No está en el diccionario:	Nicht im Wörterbuch:
+No hay diccionarios instalados	Es sind keine Wörterbücher installiert
+No quedan palabras por revisar.	Die Rechtschreibprüfung ist abgeschlossen.
+Ortografía	Rechtschreibung
+Ortografía…	Rechtschreibung…
+Portugal	Portugal
+Portugués	Portugiesisch
+Reino Unido	Vereinigtes Königreich
+Revisar al escribir	Automatische Rechtschreibprüfung
+Sugerencias:	Vorschläge:
+Ortografía: {}	Rechtschreibung: {}
+# LibreOffice and file dialogs
+LibreOffice ha tardado demasiado	LibreOffice hat zu lange gebraucht
+LibreOffice no pudo convertir el archivo	LibreOffice konnte die Datei nicht konvertieren
+no hay carpeta de caché	es gibt keinen Cache-Ordner
+ (primer contenido)	 (erster Inhalt)
+CSV (solo esta hoja)	CSV (nur diese Tabelle)
+Documento de Word	Word-Dokument
+Documento de texto ODF	ODF-Textdokument
+Exportar a PDF	Als PDF exportieren
+Guardar como	Speichern unter
+Hoja de cálculo ODF	ODF-Tabellendokument
+Insertar imagen	Bild einfügen
+Libro de Excel	Excel-Arbeitsmappe
+Mismo formato	Gleiches Format
+Página web	Webseite
+Texto sin formato	Unformatierter Text
+Todos los archivos	Alle Dateien
+Todos los documentos	Alle Dokumente
+ (trabajo {})	 (Auftrag {})
+Enviado a {}{}{}	Gesendet an {}{}{}
+Borrar	Löschen
+Debe dar VERDADERO; como si fuera la de la primera celda	Muss WAHR ergeben; geschrieben wie für die erste Zelle
+Solo lo dice; se puede dejar o cancelar.	Nur ein Hinweis; der Wert kann beibehalten oder verworfen werden.
+Hoja1	Tabelle1
+Haga clic para añadir un título	Titel durch Klicken hinzufügen
+Haga clic para añadir un subtítulo	Text durch Klicken hinzufügen
+Haga clic para añadir texto	Text durch Klicken hinzufügen
+Haga clic para añadir una imagen	Bild durch Klicken hinzufügen
+Supr	Entf
+Intro	Eingabe
+Inicio	Pos1
+Fin	Ende
+RePag	Bild auf
+AvPag	Bild ab
+Código: {}	Format-Code: {}
+no se puede abrir {}: {}	{} kann nicht geöffnet werden: {}
+no se pudo preparar la conversión: {}	die Konvertierung konnte nicht vorbereitet werden: {}
+no se pudo iniciar LibreOffice: {}	LibreOffice konnte nicht gestartet werden: {}
+no se pudo abrir: {}	konnte nicht geöffnet werden: {}
+no se ha guardado: {}	nicht gespeichert: {}
+Primera página distinta	Erste Seite anders
+No se ha impreso: {}	Nicht gedruckt: {}
+Sin impresoras: {}	Keine Drucker: {}
+ × {} copias	 × {} Exemplare
+«{}» no es un número de página	„{}“ ist keine Seitenzahl
+escribe páginas entre 1 y {}, como 1-3, 5	geben Sie Seiten zwischen 1 und {} ein, z. B. 1-3, 5
+[{} formas]	[{} Formen]
+# Preferences, donate, help
+no se sabe dónde guardar las preferencias	es gibt keinen Ort zum Speichern der Einstellungen
+ruta sin carpeta	Pfad ohne Ordner
+Donar	Spenden
+No volver a mostrar	Nicht erneut anzeigen
+RustyOffice es una suite ofimática libre, hecha para ser rápida y ligera.	RustyOffice ist eine freie Office-Suite, gemacht, um schnell und schlank zu sein.
+Si te resulta útil, un donativo ayuda a seguir desarrollándola.	Wenn sie Ihnen nützt, hilft eine Spende bei der Weiterentwicklung.
+Ver ▾	Ansicht ▾
+Ver {}%	Ansicht {}%
+Acerca de RustyOffice…	Über RustyOffice…
+Ayuda ▾	Hilfe ▾
+Código fuente	Quellcode
+Preferencias…	Einstellungen…
+Preferencias	Einstellungen
+Cada minuto	Jede Minute
+Cada {} minutos	Alle {} Minuten
+Centímetros	Zentimeter
+Claro	Hell
+Oscuro	Dunkel
+Copia de recuperación	Wiederherstellungskopie
+Del sistema	System
+Guardar automáticamente los que ya tienen nombre	Dokumente mit Namen automatisch speichern
+Idioma del corrector	Sprache der Rechtschreibprüfung
+Letra de los nuevos	Schriftart neuer Dokumente
+Nunca	Nie
+Para comentarios y control de cambios	Für Kommentare und Änderungsverfolgung
+Pulgadas	Zoll
+Revisar la ortografía al escribir	Rechtschreibung während der Eingabe prüfen
+Tema	Design
+Tu nombre	Ihr Name
+Unidades	Maßeinheiten
+Idioma de la interfaz	Sprache der Benutzeroberfläche
+# Templates and recovery
+Guardar como plantilla…	Als Dokumentvorlage speichern…
+Nuevo desde plantilla…	Neu aus Dokumentvorlage…
+Desde plantilla…	Aus Dokumentvorlage…
+La plantilla es demasiado grande.	Die Dokumentvorlage ist zu groß.
+este tipo de documento no se puede crear aquí	dieser Dokumenttyp kann hier nicht erstellt werden
+no se ha podido leer entero	es konnte nicht vollständig gelesen werden
+tiene algo que RustyOffice no sabe leer	es enthält etwas, das RustyOffice nicht lesen kann
+Abrir la carpeta	Ordner öffnen
+Guardar como plantilla	Als Dokumentvorlage speichern
+Nuevo desde plantilla	Neu aus Dokumentvorlage
+el documento se ha cerrado	das Dokument wurde geschlossen
+falta el nombre	der Name fehlt
+no hay carpeta de plantillas	es gibt keinen Ordner für Dokumentvorlagen
+no se puede leer entero	es kann nicht vollständig gelesen werden
+un CSV no puede ser plantilla: guárdalo antes como libro de Excel	eine CSV-Datei kann keine Dokumentvorlage sein: Speichern Sie sie zuerst als Excel-Arbeitsmappe
+ya hay demasiadas con ese nombre	es gibt bereits zu viele mit diesem Namen
+Plantillas	Dokumentvorlagen
+Carta formal	Förmlicher Brief
+Currículum	Lebenslauf
+Informe	Bericht
+Fax o nota	Fax oder Notiz
+Factura	Rechnung
+Presupuesto	Angebot
+Gastos mensuales	Monatsbudget
+Horario semanal	Wochenplan
+Presentación clara	Helle Präsentation
+Presentación oscura	Dunkle Präsentation
+el archivo está dañado	die Datei ist beschädigt
+este documento no se puede guardar como plantilla	dieses Dokument kann nicht als Dokumentvorlage gespeichert werden
+no es una plantilla que se sepa abrir	es ist keine Dokumentvorlage, die geöffnet werden kann
+Descartar todos	Alle verwerfen
+Documento nuevo, nunca guardado	Neues Dokument, nie gespeichert
+Guardar en…	Speichern in…
+Más tarde	Später
+Recuperar	Wiederherstellen
+Recuperar documentos	Dokumentwiederherstellung
+Recuperar todos	Alle wiederherstellen
+no se ha abierto	es wurde nicht geöffnet
+sin carpeta de recuperación	kein Wiederherstellungsordner
+Sin título	Unbenannt
+otra ventana ya la ha recuperado	ein anderes Fenster hat es bereits wiederhergestellt
+# Subtotals, pivot tables, goal seek, CSV
+(sin título)	(ohne Titel)
+Agrupar por	Gruppieren nach
+Función	Funktion
+La hoja no tiene grupos	Die Tabelle hat keine Gruppen
+Pon el cursor en un grupo o en su fila de total	Setzen Sie den Cursor in eine Gruppe oder ihre Ergebniszeile
+Pon el cursor en una tabla con títulos y datos, o elígela entera	Setzen Sie den Cursor in eine Tabelle mit Überschriften und Daten oder wählen Sie sie ganz aus
+Subtotales	Teilergebnisse
+Sumar en:	Teilergebnisse berechnen für:
+Actualizar la tabla dinámica	Pivot-Tabelle aktualisieren
+Agrupar columnas	Spalten gruppieren
+Agrupar filas	Zeilen gruppieren
+Alt+Mayús+←	Alt+Umschalt+←
+Alt+Mayús+→	Alt+Umschalt+→
+Buscar objetivo…	Zielwertsuche…
+Cambiar la tabla dinámica…	Pivot-Tabelle bearbeiten…
+Desagrupar columnas	Spaltengruppierung aufheben
+Desagrupar filas	Zeilengruppierung aufheben
+Estadísticas descriptivas	Beschreibende Statistik
+Importar CSV…	CSV importieren…
+Mostrar detalle	Details einblenden
+Mostrar u ocultar el detalle	Details ein- oder ausblenden
+Ocultar detalle	Details ausblenden
+Opciones al guardar como CSV…	CSV-Speicheroptionen…
+Quitar el esquema	Gliederung entfernen
+Quitar la tabla dinámica	Pivot-Tabelle löschen
+Subtotales…	Teilergebnisse…
+Tabla dinámica…	Pivot-Tabelle…
+Arrastra los campos a las cajas, o elige uno y pulsa 1 a 4. Pulsa un campo de una caja para elegir sus elementos.	Ziehen Sie die Felder in die Kästen oder wählen Sie eines und drücken Sie 1 bis 4. Klicken Sie auf ein Feld in einem Kasten, um seine Elemente zu wählen.
+Cambiar la tabla dinámica	Pivot-Tabelle bearbeiten
+Campos	Felder
+Dónde:	Wo:
+En la celda	In Zelle
+Escribe la celda donde va la tabla, como H1	Geben Sie die Zelle für die Tabelle ein, z. B. H1
+Filas	Zeilen
+Filtros	Filter
+Hoja nueva	Neue Tabelle
+Pon el cursor en una tabla dinámica	Setzen Sie den Cursor in eine Pivot-Tabelle
+Tabla dinámica	Pivot-Tabelle
+Tabla dinámica actualizada	Pivot-Tabelle aktualisiert
+Total de columnas	Spaltensummen
+Total de filas	Zeilensummen
+← Campos	← Felder
+Aplicar	Anwenden
+Buscar objetivo	Zielwertsuche
+Celda con la fórmula	Formelzelle
+Celda variable	Variable Zelle
+Descartar	Verwerfen
+Escribe el valor buscado, un número	Geben Sie den Zielwert ein, eine Zahl
+Escribe la celda de la fórmula, como B5	Geben Sie die Formelzelle ein, z. B. B5
+Escribe la celda variable, como B2	Geben Sie die variable Zelle ein, z. B. B2
+Valor buscado	Zielwert
+Codificación:	Zeichensatz:
+Comillas en todos los textos	Alle Textzellen in Hochkommata
+Comillas:	Texttrennzeichen:
+Decimales con punto (1.5)	Dezimalpunkt (1.5)
+Desde la fila:	Ab Zeile:
+Dobles "	Doppelte "
+Escribe el separador, un solo carácter	Geben Sie das Trennzeichen ein, ein einzelnes Zeichen
+Juntar separadores	Feldtrennzeichen zusammenfassen
+Las hojas se guardarán así como CSV	Die Tabellen werden so als CSV gespeichert
+No hay nada que leer con estas opciones	Mit diesen Optionen gibt es nichts zu lesen
+Opciones al guardar como CSV	CSV-Speicheroptionen
+Otro	Andere
+Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Klicken Sie auf einen Spaltenkopf oder drücken Sie die Leertaste, um seinen Typ zu ändern. ← → wählen eine Spalte.
+Separador:	Trennzeichen:
+Simples '	Einfache '
+Tabulador	Tabulator
+# Mail merge
+(vacía)	(leer)
+1 copia	1 Exemplar
+Aviso:	Warnung:
+Aviso: el documento no tiene campos, todas las copias serán iguales	Warnung: Das Dokument hat keine Felder, alle Exemplare werden gleich sein
+Campos (se ponen en el cursor)	Felder (werden am Cursor eingefügt)
+Cancelado	Abgebrochen
+Combinar correspondencia	Serienbrief
+Combinar correspondencia es para documentos de texto	Serienbriefe sind für Textdokumente
+Combinar correspondencia…	Serienbrief…
+Componiendo las páginas…	Seiten werden umbrochen…
+Documento	Dokument
+Elegir…	Auswählen…
+Excel, ODS o CSV	Excel, ODS oder CSV
+Filtrar…	Filtern…
+Generar	Erzeugen
+La primera fila da los nombres de los campos	Die erste Zeile enthält die Feldnamen
+Leyendo los datos…	Daten werden gelesen…
+Ningún registro coincide	Kein Datensatz passt
+No hay registros elegidos	Keine Datensätze ausgewählt
+Nombre de cada PDF:	Name jeder PDF:
+PDF por registro…	Eine PDF pro Datensatz…
+Primero elige los datos	Wählen Sie zuerst die Daten
+Registros	Datensätze
+Ver con datos	Vorschau mit Daten
+Vista previa	Vorschau
+hacer el PDF	die PDF erstellen
+no se ha podido leer ese archivo	diese Datei konnte nicht gelesen werden
+Carpeta para los PDF	Ordner für die PDFs
+Datos para combinar	Daten für den Serienbrief
+El archivo de datos es demasiado grande	Die Datendatei ist zu groß
+El libro no tiene hojas visibles	Das Tabellendokument hat keine sichtbaren Tabellen
+Ese archivo no es una hoja de cálculo	Diese Datei ist kein Tabellendokument
+Guardar el PDF combinado	Die zusammengeführte PDF speichern
+Hojas de cálculo y CSV	Tabellendokumente und CSV
+No es un archivo	Das ist keine Datei
+hay algo en el documento que no se puede combinar	das Dokument enthält etwas, das nicht zusammengeführt werden kann
+no se ha podido empezar	konnte nicht gestartet werden
+El documento no tiene campos de combinación: ponlos con los botones del panel	Das Dokument hat keine Serienbrieffelder: Fügen Sie sie mit den Schaltflächen des Bereichs ein
+Pon el cursor en el documento para poder combinarlo	Setzen Sie den Cursor in das Dokument, um den Serienbrief zu erstellen
+# Writer: styles, navigator, objects, tables, page
+Estilos	Formatvorlagen
+Navegador	Navigator
+Azul claro	Hellblau
+(el mismo)	(gleich)
+1,5 líneas	1,5-zeilig
+Actualizando…	Wird aktualisiert…
+Basado en	Basierend auf
+Carácter	Zeichen
+El estilo necesita un nombre	Die Formatvorlage braucht einen Namen
+El tamaño va de 1 a 1638 puntos	Die Größe reicht von 1 bis 1638 Punkt
+En uso	Verwendete Vorlagen
+Espacio antes	Abstand oberhalb
+Espacio después	Abstand unterhalb
+Estilo siguiente	Folgevorlage
+Interlineado	Zeilenabstand
+Mi estilo	Meine Vorlage
+Nuevo desde la selección…	Neue Formatvorlage aus Auswahl…
+Nuevo estilo desde la selección	Neue Formatvorlage aus Auswahl
+Pon un nombre al estilo	Geben Sie der Formatvorlage einen Namen
+Primera línea	Erste Zeile
+Sangría derecha	Einzug hinter Text
+Sangría izquierda	Einzug vor Text
+Sencillo	Einzeilig
+Tamaño (pt)	Größe (pt)
+Tipo	Typ
+Triple	Dreifach
+Ya hay un estilo con ese nombre	Es gibt bereits eine Formatvorlage mit diesem Namen
+Comentarios	Kommentare
+Imágenes y objetos	Bilder und Objekte
+Marcadores	Lesezeichen
+No hay títulos, tablas ni imágenes.	Es gibt keine Überschriften, Tabellen oder Bilder.
+Tablas	Tabellen
+Títulos	Überschriften
+Ajuste del texto…	Umlauf…
+Alto	Höhe
+Alto (cm)	Höhe (cm)
+Ancho	Breite
+Ancho (cm)	Breite (cm)
+Arriba y abajo	Oben und unten
+Borde	Umrandung
+Borde…	Umrandung…
+Cada lado va de 0 a 90 y tiene que quedar algo que ver	Jede Seite reicht von 0 bis 90, und etwas muss sichtbar bleiben
+Contorno…	Linie…
+Convertir texto en tabla	Text in Tabelle umwandeln
+Cuadrado	Rechteckig
+Cuadro de texto…	Textfeld…
+Delante del texto	Vor dem Text
+Descripción	Beschreibung
+Detrás del texto	Hinter dem Text
+El grosor va de 0,25 a 20 puntos	Die Breite reicht von 0,25 bis 20 Punkt
+Elipse	Ellipse
+En línea con el texto (como carácter)	Mit Text in Zeile (als Zeichen)
+Ese tamaño no cabe en una página	Diese Größe passt nicht auf eine Seite
+Ese tamaño no vale	Diese Größe ist ungültig
+Esta imagen no se puede girar	Dieses Bild kann nicht gedreht werden
+Estrecho	Schmal
+Flecha	Pfeil
+Forma…	Form…
+Girar 90° a la derecha	90° rechtsherum drehen
+Girar 90° a la izquierda	90° linksherum drehen
+Grosor	Breite
+Grosor (pt)	Breite (pt)
+Mantener la proporción	Seitenverhältnis beibehalten
+Recortar (en % de la imagen)	Zuschneiden (in % des Bildes)
+Recortar…	Zuschneiden…
+Rectángulo	Rechteck
+Rectángulo redondeado	Abgerundetes Rechteck
+Relleno…	Füllung…
+Tamaño…	Größe…
+Texto alternativo	Alternativer Text
+Texto alternativo…	Alternativer Text…
+Texto de la forma (Mayús+Intro: otra línea)	Text der Form (Umschalt+Eingabe: neue Zeile)
+Texto de la forma…	Text der Form…
+     Color de página ▸	     Seitenfarbe ▸
+Dos columnas	Zwei Spalten
+Tres columnas	Drei Spalten
+Alinear abajo	Unten ausrichten
+Alinear al centro	Zentriert ausrichten
+Bordes: ninguno	Umrandung: keine
+Bordes: solo el contorno	Umrandung: nur außen
+Bordes: todos	Umrandung: alle
+Combinar celdas	Zellen verbinden
+Convertir tabla en texto	Tabelle in Text umwandeln
+De mayor a menor	Absteigend
+De menor a mayor	Aufsteigend
+Dividir celda	Zellen teilen
+El cursor no está en una tabla	Der Cursor befindet sich nicht in einer Tabelle
+Insertar columna a la izquierda	Spalte davor einfügen
+Insertar fila encima	Zeile oberhalb einfügen
+La primera fila es la cabecera	Die erste Zeile ist die Überschrift
+No partir la fila entre páginas	Zeile nicht über Seiten hinweg teilen
+Orden	Reihenfolge
+Ordenar filas	Zeilen sortieren
+Ordenar filas…	Zeilen sortieren…
+Por la columna	Nach Spalte
+Propiedades de celda ▸	Zelleigenschaften ▸
+Repetir como cabecera en cada página	Überschrift auf jeder Seite wiederholen
+# Messages of the merged features
+Datos: {}	Daten: {}
+# Pivot table functions
+Suma	Summe
+Cuenta	Anzahl
+Promedio	Mittelwert
+Máx	Max
+Mín	Min
+Producto	Produkt
+Contar números	Anzahl (nur Zahlen)
+DesvEst	StAbw
+DesvEstP	StAbwN
+Parte de {} · 	Teil von {} · 
+No se puede leer la plantilla: {}	Die Dokumentvorlage kann nicht gelesen werden: {}
+no se puede editar: {}	kann nicht bearbeitet werden: {}
+Documento combinado con {}: guárdalo donde quieras	Dokument mit {} zusammengeführt: Speichern Sie es, wo Sie möchten
+Hecho: «Combinado {}», {}	Fertig: „Zusammengeführt {}“, {}
+Hoja: {}	Tabelle: {}
+No se encuentra {}: elige dónde están los datos	{} wurde nicht gefunden: Wählen Sie, wo sich die Daten befinden
+No se ha podido enlazar: {}	Verknüpfung nicht möglich: {}
+No se puede combinar: {}	Zusammenführen nicht möglich: {}
+PDF de {} páginas guardado en {}	PDF mit {} Seiten gespeichert in {}
+{} PDF guardados en {}	{} PDFs gespeichert in {}
+No se encuentra {}	{} wurde nicht gefunden
+Solo se usan los primeros {} registros	Nur die ersten {} Datensätze werden verwendet
+{} no tiene datos	{} enthält keine Daten
+Guardado como plantilla en {}	Als Dokumentvorlage gespeichert in {}
+No se ha creado el documento: {}	Das Dokument wurde nicht erstellt: {}
+No se ha guardado la plantilla: {}	Die Dokumentvorlage wurde nicht gespeichert: {}
+No se puede crear {}: {}	{} kann nicht erstellt werden: {}
+Se guarda en {}	Es wird gespeichert in {}
+Tus plantillas: {}	Ihre Dokumentvorlagen: {}
+Importar {}	{} importieren
+Modificar el estilo «{}»	Formatvorlage „{}“ ändern
+{} Otros estilos ({})	{} Weitere Formatvorlagen ({})
+{}: escribe un número	{}: Geben Sie eine Zahl ein
+Sombreado: {}	Schattierung: {}
+La fórmula da {}. ¿Poner ese valor en la celda?	Die Formel ergibt {}. Diesen Wert in die Zelle übernehmen?
+No se ha podido hacer la copia de recuperación: {}	Die Wiederherstellungskopie konnte nicht erstellt werden: {}
+No se ha recuperado «{}»: {}	„{}“ wurde nicht wiederhergestellt: {}
+Recuperado de la copia {}: revísalo y guárdalo	Aus der Kopie {} wiederhergestellt: Prüfen und speichern Sie es
+de ayer a las {}	von gestern um {}
+de hoy a las {}	von heute um {}
+del {}-{}-{} a las {}	vom {}-{}-{} um {}
+y {} más: aparecerán al recuperar o descartar estos	und {} weitere: Sie erscheinen, nachdem diese wiederhergestellt oder verworfen wurden
+{} no se cerró bien. Tenías estos cambios sin guardar:	{} wurde nicht ordnungsgemäß beendet. Sie hatten diese ungespeicherten Änderungen:
+Versión {}	Version {}
+Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla	Hier erscheinen auch Ihre eigenen Dokumentvorlagen: Speichern Sie sie mit Datei > Als Dokumentvorlage speichern
+# Impress: presenter console, slide sorter, master, animation
+Exportar diapositiva como PNG…	Folie als PNG exportieren…
+Actual	Aktuell
+Cambiar pantallas	Bildschirme tauschen
+Esta diapositiva no tiene notas	Diese Folie hat keine Notizen
+Fin de la presentación	Ende der Präsentation
+Pantalla negra	Schwarzer Bildschirm
+Pausa	Pause
+Reiniciar	Neu starten
+Seguir	Fortsetzen
+Siguiente	Nächste
+Siguiente  ▶	Nächste  ▶
+Siguiente: fin de la presentación	Nächste: Ende der Präsentation
+Terminar	Beenden
+Ver la presentación (C)	Folie anzeigen (C)
+Volver de negro	Schwarzen Bildschirm verlassen
+◀  Anterior	◀  Vorherige
+Anterior	Vorherige
+Consola del presentador (C)	Presenter-Konsole (C)
+Diapositiva	Folie
+Ir a la diapositiva ›	Gehe zu Folie ›
+Terminar la presentación	Präsentation beenden
+Agrupar	Gruppieren
+Animación…	Animation…
+Desagrupar	Gruppierung aufheben
+Diseño de esta diapositiva	Layout dieser Folie
+Diseño…	Layout…
+Efecto de entrada o salida de lo elegido	Auftritts- oder Abtrittseffekt der Auswahl
+Exportar como imagen PNG…	Als PNG-Bild exportieren…
+Normal, clasificador de diapositivas, patrón y zoom	Normal, Foliensortierung, Masterfolie und Zoom
+Patrón de diapositivas (solo lectura)	Masterfolie (schreibgeschützt)
+Acercar	Vergrößern
+Ajustar a la ventana	An Fenster anpassen
+Alejar	Verkleinern
+Clasificador de diapositivas	Foliensortierung
+Ctrl+−	Strg+−
+Elige antes una forma para animarla	Wählen Sie zuerst eine Form zum Animieren aus
+Elige una forma para animarla	Wählen Sie eine Form aus, um sie zu animieren
+Entrada	Auftritt
+Patrón de diapositivas	Masterfolie
+Pulsa antes en una celda de la tabla	Klicken Sie zuerst in eine Tabellenzelle
+Quitar animación	Animation entfernen
+Salida	Abtritt
+elige un grupo	wählen Sie eine Gruppe aus
+Animación	Animation
+Diseño	Layout
+Diapositiva {} de {} · pantalla negra	Folie {} von {} · schwarzer Bildschirm
+Diapositiva {} de {} · pantalla blanca	Folie {} von {} · weißer Bildschirm
+Diapositiva {} de {} · clic {} de {}	Folie {} von {} · Klick {} von {}
+Exportada la diapositiva {} a {}	Folie {} exportiert nach {}
+No se ha exportado: {}	Nicht exportiert: {}
+# RustyDraw
+RustyDraw	RustyDraw
+Dibujo	Zeichnung
+Dibujos	Zeichnungen
+Dibujo {}	Zeichnung {}
+Nuevo dibujo	Neue Zeichnung
+un dibujo	eine Zeichnung
+Hacer dibujos, esquemas y diagramas	Zeichnungen, Skizzen und Diagramme erstellen
+Dibujo ODF	ODF-Zeichnung
+Imagen PNG	PNG-Bild
+Imagen SVG	SVG-Bild
+Imagen PNG (esta página)	PNG-Bild (diese Seite)
+Imagen SVG (esta página)	SVG-Bild (diese Seite)
+Exportada la página {} a {}	Seite {} exportiert nach {}
+Exportar la página como PNG…	Seite als PNG exportieren…
+Exportar la página como SVG…	Seite als SVG exportieren…
+no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods, .odp u .odg	flaches OpenDocument wird nicht geschrieben: Wählen Sie mit Speichern unter .odt, .ods, .odp oder .odg
+Página nueva	Neue Seite
+Duplicar página	Seite doppeln
+Eliminar página	Seite löschen
+Ver la página entera	Ganze Seite
+Elegir y mover (Esc)	Auswählen und verschieben (Esc)
+Conector: une dos formas y las sigue al moverlas	Verbinder: verbindet zwei Formen und folgt ihnen beim Verschieben
+Línea a mano alzada	Freihandlinie
+Formas	Formen
+Formas básicas	Grundformen
+Trazo	Stil
+Estilo de la línea	Linienstil
+Grosor de la línea	Linienbreite
+Puntas	Pfeile
+Puntas de flecha	Linienspitzen
+Sin puntas	Keine Pfeile
+Flecha al final	Pfeil am Ende
+Flecha al principio	Pfeil am Anfang
+Flechas en los dos extremos	Pfeile an beiden Enden
+Flecha abierta al final	Offener Pfeil am Ende
+Flecha fina al final	Schmaler Pfeil am Ende
+Círculo al final	Kreis am Ende
+Rombo al final	Raute am Ende
+Voltear horizontalmente	Horizontal spiegeln
+Voltear verticalmente	Vertikal spiegeln
+Alinear	Ausrichten
+Alinear…	Ausrichten…
+Alinear y distribuir	Ausrichten und verteilen
+Alinear y distribuir…	Ausrichten und verteilen…
+Distribuir en horizontal	Horizontal verteilen
+Distribuir en vertical	Vertikal verteilen
+Traer al frente o enviar al fondo, agrupar, girar, voltear y alinear	Ganz nach vorn oder hinten, gruppieren, drehen, spiegeln und ausrichten
+Ajustar a la rejilla	Am Raster fangen
+Ajustar a la rejilla (y los giros, de 15 en 15 grados)	Am Raster fangen (und Drehung in 15-Grad-Schritten)
+Elige antes una forma	Wählen Sie zuerst eine Form aus
+Para distribuir hacen falta tres formas o más	Zum Verteilen sind drei oder mehr Formen nötig
+Triángulo	Dreieck
+Triángulo rectángulo	Rechtwinkliges Dreieck
+Rombo	Raute
+Paralelogramo	Parallelogramm
+Trapecio	Trapez
+Pentágono	Fünfeck
+Hexágono	Sechseck
+Octágono	Achteck
+Estrella	Stern
+Flecha a la derecha	Pfeil nach rechts
+Flecha a la izquierda	Pfeil nach links
+Flecha arriba	Pfeil nach oben
+Flecha abajo	Pfeil nach unten
+Corazón	Herz
+Nube	Wolke
+Cubo	Würfel
+Cilindro	Zylinder
+# Spelling in Calc and Impress, AutoCorrect
+Opciones de autocorrección	AutoKorrektur-Optionen
+Opciones de autocorrección…	AutoKorrektur-Optionen…
+Opciones	Optionen
+Idioma	Sprache
+Añadir o cambiar	Hinzufügen oder ändern
+Restaurar la tabla	Tabelle zurücksetzen
+Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Links und Wortergänzung: nur RustyWriter. Fett und Unterstrichen: Writer und Impress.
+Poner en mayúscula la primera letra de cada frase	Jeden Satz mit einem Großbuchstaben beginnen
+Corregir DOs MAyúsculas iniciales	ZWei GRoßbuchstaben am WOrtanfang korrigieren
+Usar la tabla de reemplazo	Ersetzungstabelle verwenden
+Comillas dobles tipográficas	Typografische doppelte Anführungszeichen
+Comillas simples y apóstrofo tipográficos	Typografische einfache Anführungszeichen und Apostroph
+Reemplazar guiones (-- y « - » por –)	Gedankenstriche ersetzen (-- und „ - “ durch –)
+*Negrita* y _subrayado_ automáticos	Automatisch *fett* und _unterstrichen_
+Reconocer direcciones web y de correo	Web- und E-Mail-Adressen erkennen
+Completar palabras	Wortergänzung
+no se ha podido guardar la tabla de reemplazo: {}	die Ersetzungstabelle konnte nicht gespeichert werden: {}
+El predeterminado ({})	Standard ({})
+sin carpeta	kein Ordner
+el texto ha cambiado	der Text hat sich geändert
+la celda ha cambiado	die Zelle hat sich geändert
+la celda no se puede cambiar	die Zelle kann nicht geändert werden
+la hoja ya no está	die Tabelle ist nicht mehr vorhanden
+no es una hoja	kein Tabellendokument
+no se ha podido cambiar la celda	die Zelle konnte nicht geändert werden
+ya no se está escribiendo	wird nicht mehr bearbeitet
+las notas han cambiado	die Notizen haben sich geändert
+# Common tools: find options and results
+1 resultado	1 Ergebnis
+{} resultados	{} Ergebnisse
+Corchete sin cerrar	Nicht geschlossene Klammer
+Diapositiva {}	Folie {}
+Página {}	Seite {}
+Distinguir mayúsculas (Alt+C)	Groß-/Kleinschreibung beachten (Alt+C)
+Solo palabras completas (Alt+W)	Nur ganze Wörter (Alt+W)
+Expresiones regulares (Alt+R)	Reguläre Ausdrücke (Alt+R)
+Escape desconocido	Unbekannte Escape-Sequenz
+Expresión demasiado larga	Ausdruck zu lang
+Falta un paréntesis	Klammer fehlt
+Repetición sin nada antes	Nichts zu wiederholen
+# Common tools: document properties
+Propiedades…	Eigenschaften…
+ por {}	 von {}
+1 diapositiva	1 Folie
+1 hoja	1 Tabelle
+1 página	1 Seite
+Creado: {}	Erstellt: {}
+Estadísticas: {}	Statistik: {}
+Los cambios se guardan con el documento.	Änderungen werden mit dem Dokument gespeichert.
+Modificado: {}	Geändert: {}
+Palabras clave	Schlüsselwörter
+Propiedades cambiadas: se guardan con el documento	Eigenschaften geändert: Sie werden mit dem Dokument gespeichert
+Propiedades del documento	Dokumenteigenschaften
+Tamaño: {} KB	Größe: {} KB
+las propiedades del documento no se han podido guardar	die Dokumenteigenschaften konnten nicht gespeichert werden
+no hay documento	es gibt kein Dokument
+{} celdas con datos en esta	{} Zellen mit Daten in dieser
+{} diapositivas	{} Folien
+{} hojas	{} Tabellen
+{} páginas	{} Seiten
+Categoría	Kategorie
+# Common tools: special characters
+Buscar por nombre o código (U+20AC)	Nach Name oder Code suchen (U+20AC)
+Flechas para elegir, Intro inserta y Esc cierra.	Pfeiltasten zum Auswählen, Eingabe fügt ein, Esc schließt.
+Los primeros son los últimos usados. Intro inserta; Esc cierra.	Die ersten sind die zuletzt verwendeten. Eingabe fügt ein; Esc schließt.
+Para insertar un carácter, escribe dentro de un cuadro de texto o una forma	Um ein Zeichen einzufügen, schreiben Sie in ein Textfeld oder eine Form
+# Common tools: accessibility
+Alto contraste	Hoher Kontrast
+# Common tools: export
+Exportar diapositiva como SVG…	Folie als SVG exportieren…
+Presentación ODF	ODF-Präsentation
+Presentación de PowerPoint	PowerPoint-Präsentation
+Texto enriquecido (RTF)	Rich Text (RTF)
+# Common tools: hyperlinks in slides and drawings
+Abrir hipervínculo	Hyperlink öffnen
+Para poner un enlace, escribe o elige texto dentro de un cuadro	Um einen Link einzufügen, schreiben oder markieren Sie Text in einem Feld
+Solo se admiten enlaces a páginas web y a correos	Nur Links zu Webseiten und E-Mail-Adressen sind zulässig
+Una página web o un correo. Sin dirección se quita el enlace.	Eine Webseite oder eine E-Mail-Adresse. Ohne Adresse wird der Link entfernt.
+el texto ya no está	der Text ist nicht mehr vorhanden
+# RustyImpress: master view, backgrounds and designs
+Colores y fuentes…	Farben und Schriftarten…
+Colores y fuentes de toda la presentación	Farben und Schriftarten der ganzen Präsentation
+Editar el patrón	Master bearbeiten
+Fondo…	Hintergrund…
+Fondo de la diapositiva	Folienhintergrund
+Cerrar vista de patrón	Masteransicht schließen
+Patrón: {}	Master: {}
+Diseño: {}	Layout: {}
+Patrón	Master
+Este fondo en todas las diapositivas	Diesen Hintergrund auf allen Folien
+Sin fondo propio	Kein eigener Hintergrund
+Esto se hace en las diapositivas: cierra antes la vista de patrón	Das geschieht auf den Folien: Schließen Sie zuerst die Masteransicht
+No se ha puesto el fondo: {}	Der Hintergrund wurde nicht gesetzt: {}
+esta diapositiva no tiene un color de fondo propio	diese Folie hat keine eigene Hintergrundfarbe
+la presentación no tiene patrón	die Präsentation hat keinen Master
+esto no tiene fondo	dies hat keinen Hintergrund
+no existe ese diseño	dieses Design existiert nicht
+la presentación no tiene tema	die Präsentation hat kein Design
+el tema está dañado	das Design ist beschädigt
+Azul oscuro	Dunkelblau
+Crema	Creme
+Granate	Kastanienbraun
+Gris claro	Hellgrau
+Gris oscuro	Dunkelgrau
+Verde claro	Hellgrün
+Verde oscuro	Dunkelgrün
+Cálido	Warm
+Violeta	Violett
+Mar	Meer
+Clásico	Klassisch
+Grises	Grautöne
+Más menús	Weitere Menüs
+Ver	Ansicht
+Encabezado y pie de página…	Kopf- und Fußzeile…
+Encabezado y pie de página	Kopf- und Fußzeile
+Aplicar solo a esta	Nur auf diese Folie anwenden
+No mostrar en la diapositiva de título	Nicht auf der Titelfolie anzeigen
+Número de diapositiva	Foliennummer
+Se actualiza sola	Automatisch aktualisieren
+# RustyImpress: animation effects
+Empezar al hacer clic	Beim Klicken starten
+Empezar con la anterior	Mit Vorheriger starten
+Empezar después de la anterior	Nach Vorheriger starten
+Énfasis	Betont
+Aparecer	Erscheinen
+Desvanecer	Verblassen
+Volar	Einfliegen
+Barrido	Wischen
+Zoom	Zoom
+Pulso	Pulsieren
+Girar	Drehen
+Trayectoria a la derecha	Animationspfad: Rechts
+Trayectoria a la izquierda	Animationspfad: Links
+Trayectoria hacia abajo	Animationspfad: Unten
+Trayectoria hacia arriba	Animationspfad: Oben
+Exportar todas como PNG…	Alle Folien als PNG exportieren…
+Exportadas {} diapositivas como {}-N.png	{} Folien als {}-N.png exportiert
+Este tiempo en todas	Diese Zeit auf allen Folien
+Pasar al hacer clic	Bei Mausklick wechseln
+Pasar sola a los {} s	Nach {} s wechseln
+Pares e impares distintos	Gerade und ungerade Seiten unterschiedlich
+Página X de Y	Seite X von Y
+     Bordes de página…	     Seitenumrandung…
+     Formato de página…	     Seitenformat…
+     Marca de agua…	     Wasserzeichen…
+ de 	 von 
+Página 	Seite 
+Alineación vertical	Vertikale Ausrichtung
+BORRADOR	ENTWURF
+Bordes de página	Seitenumrandung
+Con borde	Mit Umrandung
+Continuo	Durchgehend
+Diagonal	Diagonal
+Distancia	Abstand
+Distancia al texto (pt)	Abstand zum Text (pt)
+El grosor va de 0,25 a 12 puntos	Die Breite reicht von 0,25 bis 12 Punkt
+El número de la primera página va de 0 a 99999	Die Nummer der ersten Seite reicht von 0 bis 99999
+Empezar en (vacío: seguir)	Beginnen mit (leer: fortsetzen)
+Encabezado desde el borde (cm)	Kopfzeile vom Rand (cm)
+Estilo	Stil
+Formato de página	Seitenformat
+La distancia va de 0 a 31 puntos	Der Abstand reicht von 0 bis 31 Punkt
+La transparencia va de 0 a 100	Die Transparenz reicht von 0 bis 100
+Línea entre columnas	Trennlinie zwischen Spalten
+Marca de agua	Wasserzeichen
+Margen derecho	Rechter Rand
+Margen derecho (cm)	Rechter Rand (cm)
+Margen inferior	Unterer Rand
+Margen inferior (cm)	Unterer Rand (cm)
+Margen izquierdo	Linker Rand
+Margen izquierdo (cm)	Linker Rand (cm)
+Margen superior	Oberer Rand
+Margen superior (cm)	Oberer Rand (cm)
+No se pudo cambiar la página	Die Seite konnte nicht geändert werden
+Números de página	Seitennummern
+Pie	Fußzeile
+Pie desde el borde (cm)	Fußzeile vom Rand (cm)
+Texto (vacío: sin marca)	Text (leer: kein Wasserzeichen)
+Transparencia	Transparenz
+Transparencia (%)	Transparenz (%)
+Interlineado (veces, pt o mín pt)	Zeilenabstand (Faktor, pt oder min. pt)
+No dividir el párrafo	Absatz nicht trennen
+Salto de página antes	Seitenumbruch davor
+Tabulaciones…	Tabulatoren…
+Decimal	Dezimal
+Escribe la posición de la tabulación	Geben Sie die Position des Tabulators ein
+Guiones ------	Striche ------
+La posición va de 0 a 50 cm	Die Position reicht von 0 bis 50 cm
+Posición (cm)	Position (cm)
+Puntos ......	Punkte ......
+Quitar las que hay	Vorhandene entfernen
+Tabulaciones	Tabulatoren
+hay	gesetzt
+mín	min.
+ninguna	keine
+Reiniciar la numeración	Nummerierung neu beginnen
+Seguir la numeración anterior	Vorherige Nummerierung fortsetzen
+Empezar la numeración en…	Nummerierung beginnen bei…
+Empezar la numeración en	Nummerierung beginnen bei
+El número va de 0 a 99999	Die Nummer reicht von 0 bis 99999
+Leyenda…	Beschriftung…
+Índice de ilustraciones…	Abbildungsverzeichnis…
+Ecuación	Gleichung
+Etiqueta	Kategorie
+Ilustración	Abbildung
+Leyenda	Beschriftung
+Tabla	Tabelle
+Índice de ilustraciones	Abbildungsverzeichnis
+Cambiar el alto de las filas	Zeilenhöhe ändern
+Cambiar el ancho de las columnas	Spaltenbreite ändern
+Contraseña	Kennwort
+Dar formato a las celdas	Zellen formatieren
+Desproteger hoja…	Tabellenschutz aufheben…
+Desproteger la estructura del libro	Dokumentstruktur nicht mehr schützen
+Desproteger la estructura del libro…	Dokumentstruktur nicht mehr schützen…
+Desproteger la hoja	Tabellenschutz aufheben
+Estructura del libro desprotegida	Dokumentstruktur ungeschützt
+Estructura del libro protegida	Dokumentstruktur geschützt
+Insertar columnas	Spalten einfügen
+Insertar filas	Zeilen einfügen
+Insertar hipervínculos	Hyperlinks einfügen
+Las contraseñas no coinciden	Kennwörter stimmen nicht überein
+No se podrán añadir, eliminar, mover, ocultar ni renombrar hojas.	Tabellen können nicht hinzugefügt, gelöscht, verschoben, ausgeblendet oder umbenannt werden.
+Ordenar	Sortieren
+Proteger hoja…	Tabelle schützen…
+Proteger la estructura del libro	Dokumentstruktur schützen
+Proteger la estructura del libro…	Dokumentstruktur schützen…
+Proteger la hoja «{}»	Tabelle „{}“ schützen
+Repetir contraseña	Kennwort bestätigen
+Seleccionar celdas protegidas	Geschützte Zellen auswählen
+Seleccionar celdas sin proteger	Ungeschützte Zellen auswählen
+Sin contraseña, cualquiera puede quitar la protección.	Ohne Kennwort kann jeder den Schutz aufheben.
+Todos los usuarios de esta hoja pueden:	Alle Benutzer dieser Tabelle dürfen:
+Usar el filtro automático	AutoFilter verwenden
+Gestionar nombres…	Namen verwalten…
+(no hay nombres)	(keine Namen)
+Añadir	Hinzufügen
+Elige en la lista el nombre que quieres cambiar	Wählen Sie in der Liste den Namen, den Sie ändern möchten
+Elige en la lista el nombre que quieres eliminar	Wählen Sie in der Liste den Namen, den Sie löschen möchten
+Está en una hoja oculta	Er befindet sich in einer ausgeblendeten Tabelle
+Gestionar nombres	Namen verwalten
+Libro	Dokument
+Nombre «{}» definido para {}	Name „{}“ definiert für {}
+Se refiere a	Bezieht sich auf
+«{}» no es una referencia ni un nombre válido	„{}“ ist weder ein Bezug noch ein gültiger Name
+«{}» no se refiere a un rango	„{}“ bezieht sich nicht auf einen Bereich
+Ámbito	Geltungsbereich
+(ninguna)	(keine)
+Columna	Spalte
+El filtro necesita una fila de títulos y datos debajo	Der Filter braucht eine Zeile mit Überschriften und Daten darunter
+En los textos, * es cualquier texto y ? cualquier letra con «es igual a» y «no es igual a».	In Texten steht * für beliebigen Text und ? für ein beliebiges Zeichen bei „ist gleich“ und „ist ungleich“.
+Escribe cuántos, con un número entero	Geben Sie an, wie viele, als ganze Zahl
+Filtro estándar	Standardfilter
+Quitar el filtro de esta columna	Filter dieser Spalte entfernen
+el N % mayor	größte N %
+el N % menor	kleinste N %
+es igual a	ist gleich
+es mayor o igual que	ist größer oder gleich
+es mayor que	ist größer als
+es menor o igual que	ist kleiner oder gleich
+es menor que	ist kleiner als
+los N mayores	größte N
+los N menores	kleinste N
+no empieza por	beginnt nicht mit
+no es igual a	ist ungleich
+no termina en	endet nicht mit
+o bien	oder
+y además	und
+Filtro estándar…	Standardfilter…
+Impresión de la hoja…	Drucken der Tabelle…
+Ajustar a páginas	An Seiten anpassen
+Columnas que se repiten	Wiederholungsspalten
+Escala	Skalierung
+Escala (%)	Skalierung (%)
+Escribe la escala	Geben Sie die Skalierung ein
+Escribe las columnas así: A:B	Geben Sie die Spalten so ein: A:B
+Escribe las filas así: 1:2	Geben Sie die Zeilen so ein: 1:2
+Escribe un número	Geben Sie eine Zahl ein
+Filas que se repiten	Wiederholungszeilen
+Impresión de «{}»	Drucken von „{}“
+Páginas de alto	Seiten hoch
+Páginas de ancho	Seiten breit
+Quitar el salto de página de esta columna	Seitenumbruch dieser Spalte entfernen
+Quitar el salto de página de esta fila	Seitenumbruch dieser Zeile entfernen
+Salto de página antes de esta columna	Seitenumbruch vor dieser Spalte
+Salto de página antes de esta fila	Seitenumbruch vor dieser Zeile
+por ejemplo, 1:2	z. B. 1:2
+por ejemplo, A:B	z. B. A:B
+vacío: las que hagan falta	leer: so viele wie nötig
+Insertar imagen…	Bild einfügen…
+Esa imagen no es PNG, JPEG, GIF ni BMP	Dieses Bild ist weder PNG noch JPEG, GIF oder BMP
+La imagen está vacía	Das Bild ist leer
+Un CSV no guarda imágenes: guárdalo como Excel	Eine CSV-Datei speichert keine Bilder: Speichern Sie sie als Excel
+# Spreadsheet locale
+Configuración regional	Gebietsschema
+Predeterminada: {}	Standard: {}
+Español (España)	Spanisch (Spanien)
+Inglés (Estados Unidos)	Englisch (USA)
+Inglés (Reino Unido)	Englisch (Großbritannien)
+El archivo cifrado está dañado o se ha modificado.	Die verschlüsselte Datei ist beschädigt oder wurde manipuliert.
+Este archivo está protegido con contraseña.	Diese Datei ist mit einem Kennwort geschützt.
+Este archivo usa un cifrado que RustyOffice no conoce ({}).	Diese Datei verwendet eine Verschlüsselung, die RustyOffice nicht kennt ({}).
+La contraseña no es correcta.	Das Kennwort ist falsch.
+no se ha podido cifrar: {}	Verschlüsselung nicht möglich: {}
+Contraseña de «{}»	Kennwort für „{}“
+Escribe la contraseña	Geben Sie das Kennwort ein
+Escribir la contraseña…	Kennwort eingeben…
+Guardado sin contraseña	Ohne Kennwort gespeichert
+Guardar con contraseña	Mit Kennwort speichern
+Guardar con contraseña…	Mit Kennwort speichern…
+Quitar la contraseña	Kennwort entfernen
+Si la olvidas, no hay forma de recuperar el archivo.	Wenn Sie es vergessen, lässt sich die Datei nicht wiederherstellen.
+Protegido con contraseña	Kennwortgeschützt
+Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Kennwortgeschützte Dateien werden nicht an LibreOffice übergeben: Öffnen Sie die Datei direkt dort
+El archivo cifrado no tiene comprobación de integridad: no se puede saber si alguien lo ha cambiado.	Die verschlüsselte Datei hat keine Integritätsprüfung: Es lässt sich nicht feststellen, ob jemand sie geändert hat.
+Este formato no admite contraseña: guárdalo como .docx, .xlsx, .pptx, .odt, .ods, .odp u .odg.	Dieses Format unterstützt kein Kennwort: Speichern Sie es als .docx, .xlsx, .pptx, .odt, .ods, .odp oder .odg.
+Ese formato no se puede cifrar: cualquiera podrá leer la copia.	Dieses Format kann nicht verschlüsselt werden: Jeder kann die Kopie lesen.
+Guardar sin contraseña	Ohne Kennwort speichern
+«{}» se guardará sin contraseña	„{}“ wird ohne Kennwort gespeichert
+Un documento con contraseña no se guarda como plantilla: las plantillas no llevan cifrado. Quítale antes la contraseña.	Ein kennwortgeschütztes Dokument kann nicht als Dokumentvorlage gespeichert werden: Dokumentvorlagen sind nicht verschlüsselt. Entfernen Sie zuerst das Kennwort.
+Ese formato no se puede cifrar: cualquiera podrá leerlos.	Dieses Format kann nicht verschlüsselt werden: Jeder kann sie lesen.
+Hacer los PDF sin contraseña	PDFs ohne Kennwort erstellen
+Los PDF combinados quedarán sin contraseña	Die zusammengeführten PDFs haben kein Kennwort
+Conector curvo	Kurvenverbinder
+Conector estándar	Standardverbinder
+Conector recto	Direktverbinder
+Tipo de conector: estándar, recto o curvo	Verbindertyp: Standard, direkt oder Kurve
+Almacenamiento interno	Zentralspeicher
+Anillo	Ring
+Arco de bloque	Halbbogen
+Bisel	Abschrägung
+Cara sonriente	Smiley
+Cheurón	Eingekerbter Richtungspfeil
+Cinta perforada	Lochstreifen
+Combinar	Zusammenführung
+Conector	Verbindungsstelle
+Conector fuera de página	Verbindungsstelle zu anderer Seite
+Corchete derecho	Eckige Klammer rechts
+Corchete izquierdo	Eckige Klammer links
+Cruz	Kreuz
+Cuerda	Kreisabschnitt
+Decisión	Verzweigung
+Decágono	Zehneck
+Diagrama de flujo	Flussdiagramm
+Disco magnético	Magnetplattenspeicher
+Dobles corchetes	Eckige Klammer links und rechts
+Dobles llaves	Geschweifte Klammer links und rechts
+Entrada manual	Manuelle Eingabe
+Esquina doblada	Gefaltete Ecke
+Estrella de 10 puntas	Stern mit 10 Zacken
+Estrella de 12 puntas	Stern mit 12 Zacken
+Estrella de 16 puntas	Stern mit 16 Zacken
+Estrella de 24 puntas	Stern mit 24 Zacken
+Estrella de 32 puntas	Stern mit 32 Zacken
+Estrella de 4 puntas	Stern mit 4 Zacken
+Estrella de 5 puntas	Stern mit 5 Zacken
+Estrella de 6 puntas	Stern mit 6 Zacken
+Estrella de 7 puntas	Stern mit 7 Zacken
+Estrella de 8 puntas	Stern mit 8 Zacken
+Estrellas	Sterne
+Explosión 1	Explosion 1
+Explosión 2	Explosion 2
+Extraer	Auszug
+Flecha a rayas	Gestreifter Pfeil
+Flecha arriba y abajo	Doppelpfeil vertikal
+Flecha con muesca	Eingekerbter Pfeil
+Flecha doblada	Gebogener Pfeil
+Flecha doblada hacia arriba	Nach oben gebogener Pfeil
+Flecha en cuatro direcciones	Pfeil in alle Richtungen
+Flecha izquierda y derecha	Doppelpfeil horizontal
+Flechas de bloque	Blockpfeile
+Formas de símbolo	Symbolformen
+Heptágono	Siebeneck
+Igual	Gleich
+Intercalar	Zusammenstellen
+Llamada de flecha a la derecha	Legende mit Pfeil nach rechts
+Llamada de flecha a la izquierda	Legende mit Pfeil nach links
+Llamada de flecha abajo	Legende mit Pfeil nach unten
+Llamada de flecha arriba	Legende mit Pfeil nach oben
+Llamada de nube	Wolkenlegende
+Llamada ovalada	Ovale Legende
+Llamada rectangular	Rechteckige Legende
+Llamada rectangular redondeada	Abgerundete rechteckige Legende
+Llamadas	Legenden
+Llave derecha	Geschweifte Klammer rechts
+Llave izquierda	Geschweifte Klammer links
+Luna	Mond
+Lágrima	Träne
+Marco	Rahmen
+Menos	Minus
+Más	Plus
+Onda	Welle
+Operación manual	Manuelle Verarbeitung
+Pentágono de flecha	Richtungspfeil
+Preparación	Vorbereitung
+Proceso	Prozess
+Proceso alternativo	Alternativer Prozess
+Proceso predefinido	Vordefinierter Prozess
+Prohibido	Verboten
+Rayo	Blitz
+Rectángulo con esquina cortada	Rechteck mit abgeschnittener Ecke
+Retraso	Verzögerung
+Sector circular	Kreissektor
+Sol	Sonne
+Tarjeta	Karte
+Terminador	Grenzstelle
+Unión	Zusammenführung (Summe)
+Estilo de relleno: degradado, trama o transparencia	Füllstil: Farbverlauf, Schraffur oder Transparenz
+Color liso	Einfarbig
+Degradado diagonal	Diagonaler Farbverlauf
+Degradado horizontal	Horizontaler Farbverlauf
+Degradado radial	Radialer Farbverlauf
+Degradado vertical	Vertikaler Farbverlauf
+Las formas se quedan donde están	Die Formen bleiben, wo sie sind
+Pantalla 16:9	Bildschirm 16:9
+Página	Seite
+Sin transparencia	Keine Transparenz
+Transparencia del 50 %	50 % Transparenz
+Transparencia del 75 %	75 % Transparenz
+el ancho y el alto van en centímetros	Breite und Höhe sind in Zentimetern
+Estilo de relleno…	Füllstil…
+Página…	Seite…
+Líneas horizontales	Horizontale Linien
+Líneas verticales	Vertikale Linien
+Diagonales ascendentes	Aufsteigende Diagonalen
+Diagonales descendentes	Absteigende Diagonalen
+Cuadrícula	Raster
+Cuadrícula diagonal	Diagonales Raster
+Capa nueva	Neue Ebene
+Capa por defecto	Standardebene
+Capas	Ebenen
+Elige antes las formas que quieres mover	Wählen Sie zuerst die Formen aus, die Sie verschieben möchten
+Escribe antes el nombre de la capa	Geben Sie zuerst den Namen der Ebene ein
+Mover aquí	Hierher verschieben
+No caben más capas	Es passen keine weiteren Ebenen hinein
+Para mover formas a una capa, elígelas antes de abrir esto	Um Formen auf eine Ebene zu verschieben, wählen Sie sie aus, bevor Sie dies öffnen
+Se imprime	Druckbar
+Siempre visible	Immer sichtbar
+Visible	Sichtbar
+Ya hay una capa con ese nombre	Es gibt bereits eine Ebene mit diesem Namen
+Capas…	Ebenen…
+Capa…	Ebene…
+Línea de cota: mide lo que va de un punto a otro	Maßlinie: misst den Abstand zwischen zwei Punkten
+Elige antes las formas que quieres exportar	Wählen Sie zuerst die Formen aus, die Sie exportieren möchten
+Exportada la selección a {}	Auswahl exportiert nach {}
+las formas ya no están	die Formen sind nicht mehr vorhanden
+seleccion	Auswahl
+Exportar la selección como PNG…	Auswahl als PNG exportieren…
+Exportar la selección como SVG…	Auswahl als SVG exportieren…
+Ajustar a las formas	An Formen fangen
+Reglas	Lineale
+Insertado; {} elementos del SVG (textos, imágenes…) no se han podido importar	Eingefügt; {} SVG-Elemente (Texte, Bilder…) konnten nicht importiert werden
+el SVG es demasiado grande	die SVG-Datei ist zu groß
+Al hacer clic	Beim Klicken
+Con la anterior	Mit Vorheriger
+Desde abajo	Von unten
+Desde arriba	Von oben
+Desde la derecha	Von rechts
+Desde la izquierda	Von links
+Después de la anterior	Nach Vorheriger
+Duración (s)	Dauer (s)
+Efecto	Effekt
+Entrada: Aparecer	Auftritt: Erscheinen
+Entrada: Barrido	Auftritt: Wischen
+Entrada: Desvanecer	Auftritt: Verblassen
+Entrada: Volar	Auftritt: Einfliegen
+Entrada: Zoom	Auftritt: Zoom
+Esta diapositiva no tiene animaciones. Elige una forma y usa el menú Animación.	Diese Folie hat keine Animationen. Wählen Sie eine Form und verwenden Sie das Menü Animation.
+Forma	Form
+Otro efecto	Anderer Effekt
+Otro efecto (se conserva tal cual)	Anderer Effekt (bleibt unverändert)
+Panel de animación	Animationsbereich
+Quitar	Entfernen
+Retraso (s)	Verzögerung (s)
+Salida: Barrido	Abtritt: Wischen
+Salida: Desaparecer	Abtritt: Verschwinden
+Salida: Desvanecer	Abtritt: Verblassen
+Salida: Volar	Abtritt: Ausfliegen
+Salida: Zoom	Abtritt: Zoom
+el retraso tiene que ser un número de segundos	die Verzögerung muss eine Zahl in Sekunden sein
+esta diapositiva tiene animaciones que aquí no se saben cambiar	diese Folie hat Animationen, die hier nicht geändert werden können
+la duración tiene que ser un número de segundos	die Dauer muss eine Zahl in Sekunden sein
+Énfasis: Girar	Betont: Drehen
+Énfasis: Pulso	Betont: Pulsieren
+Efectos de la diapositiva en orden	Effekte der Folie in Reihenfolge
+Presentar, ensayar los tiempos y configurar la presentación	Vorführen, Zeiten einüben und Präsentation einrichten
+Esquema	Gliederung
+Panel de animación…	Animationsbereich…
+Página de notas	Notizseite
+esta diapositiva no tiene sitio para este texto	diese Folie hat keinen Platzhalter für diesen Text
+solo un título sin texto puede pasar a la diapositiva anterior	nur ein Titel ohne Text kann in die vorherige Folie übernommen werden
+Presentación	Bildschirmpräsentation
+Configuración de la presentación	Präsentationseinstellungen
+Configuración de la presentación…	Präsentationseinstellungen…
+Desde el principio	Von Anfang an
+Desde la diapositiva	Ab Folie
+Desde la diapositiva actual	Ab aktueller Folie
+Ensayar los tiempos	Präsentation mit Zeitnahme
+Guardar cambios	Änderungen speichern
+Números del 1 al {}, por ejemplo 1, 3, 5-7	Zahlen von 1 bis {}, z. B. 1, 3, 5-7
+Pasar las diapositivas con sus tiempos	Folien mit ihren Zeiten wechseln
+Personalizada: {}	Benutzerdefiniert: {}
+Presentaciones personalizadas	Individuelle Präsentationen
+Presentaciones personalizadas…	Individuelle Präsentationen…
+Presentar «{}»	„{}“ vorführen
+Repetir hasta pulsar Esc	Wiederholen bis Esc
+Todas las diapositivas	Alle Folien
+Todavía no hay ninguna. Escribe un nombre y sus diapositivas y pulsa «Nueva».	Noch keine vorhanden. Geben Sie einen Namen und die Folien ein und drücken Sie „Neu“.
+demasiadas diapositivas	zu viele Folien
+escribe qué diapositivas, por ejemplo 1, 3, 5-7	geben Sie die Folien ein, z. B. 1, 3, 5-7
+escribe un nombre	geben Sie einen Namen ein
+escribe un número de diapositiva entre 1 y {}	geben Sie eine Foliennummer von 1 bis {} ein
+«{}» no es una diapositiva entre 1 y {}	„{}“ ist keine Folie von 1 bis {}
+Tiempos guardados en {} diapositivas	Zeiten auf {} Folien gespeichert
+no se puede leer el vídeo o sonido	das Video oder der Ton kann nicht gelesen werden
+Descubrir	Aufdecken
+Disolver	Auflösen
+Total	Gesamt
+Cubrir	Abdecken
+Este vídeo o sonido no se puede reproducir por seguridad	Dieses Video oder dieser Ton kann aus Sicherheitsgründen nicht abgespielt werden
+no hay dónde dejar el vídeo o sonido	es gibt keinen Ort für das Video oder den Ton
+Letra capital…	Initialen…
+Cada página	Jede Seite
+Cada sección	Jeder Abschnitt
+Continua	Fortlaufend
+Distancia al texto (cm)	Abstand vom Text (cm)
+Distancia al texto (cm, 0: automática)	Abstand vom Text (cm, 0: automatisch)
+Empezar en	Beginnen mit
+Escribe un número de 1 a 100 y un comienzo de 1 a 100000	Geben Sie eine Zahl von 1 bis 100 und einen Beginn von 1 bis 100000 ein
+La letra capital ocupa de 2 a 10 líneas	Initialen umfassen 2 bis 10 Zeilen
+La letra capital tiene de 1 a 20 letras	Initialen haben 1 bis 20 Buchstaben
+Letra capital	Initialen
+Letras	Buchstaben
+Mostrar cada	Jede n-te anzeigen
+Mostrar cada (líneas)	Jede n-te Zeile anzeigen
+No hay diccionario de sinónimos para {}	Kein Thesaurus für {} installiert
+No hay sinónimos de «{}»	Keine Synonyme für „{}“
+No se pudo cambiar la numeración	Die Zeilennummerierung konnte nicht geändert werden
+Nombre del archivo	Dateiname
+Numeración de líneas	Zeilennummerierung
+Numeración de líneas…	Zeilennummerierung…
+Numerar las líneas	Zeilen nummerieren
+Numerar las líneas de este párrafo	Zeilen dieses Absatzes nummerieren
+Palabra	Wort
+Pon el cursor en una palabra	Setzen Sie den Cursor auf ein Wort
+Separación silábica automática	Automatische Silbentrennung
+Separar sílabas en este párrafo	Silbentrennung in diesem Absatz
+Sinónimos	Thesaurus
+Sinónimos…	Thesaurus…
+Volver a empezar	Neu beginnen
+Marca de agua con imagen…	Bild-Wasserzeichen…
+Marca de agua con imagen	Bild-Wasserzeichen
+Archivo de la imagen	Bilddatei
+Desvaída	Ausgewaschen
+Quitar la marca de agua	Wasserzeichen entfernen
+Escribe dónde está la imagen	Geben Sie an, wo sich das Bild befindet
+La imagen es demasiado grande	Das Bild ist zu groß
+Ese archivo no es una imagen PNG, JPEG, GIF o BMP	Diese Datei ist kein PNG-, JPEG-, GIF- oder BMP-Bild
+No se pudo poner la marca de agua	Das Wasserzeichen konnte nicht gesetzt werden
+     Marca de agua con imagen…	     Bild-Wasserzeichen…
+# RustyCalc: Function Wizard
+Asistente de funciones (Ctrl+F2)	Funktions-Assistent (Strg+F2)
+Asistente de funciones	Funktions-Assistent
+Base de datos	Datenbank
+Búsqueda y referencia	Nachschlagen und Verweisen
+El texto de la celda ha cambiado	Der Text der Zelle hat sich geändert
+Elige una función	Wählen Sie eine Funktion
+Escribe los argumentos y pulsa Intro	Geben Sie die Argumente ein und drücken Sie Eingabe
+Estadística	Statistik
+Fecha y hora	Datum und Uhrzeit
+Financieras	Finanzen
+Ingeniería	Technik
+Lógicas	Logisch
+Matemáticas y trigonometría	Mathematik und Trigonometrie
+Ninguna función coincide	Keine Funktion passt
+Resultado: no se puede calcular todavía	Ergebnis: kann noch nicht berechnet werden
+Resultado: {}	Ergebnis: {}
+Usadas recientemente	Zuletzt verwendet
+Entrada automática	AutoEingabe
+Dividir ventana	Fenster teilen
+Quitar la división	Teilung aufheben
+# RustyCalc: split window and cell styles
+Estilo de la celda	Zellvorlage
+Actualizar el estilo con la selección	Vorlage aus Auswahl aktualisieren
+Borrar el estilo «{}»	Vorlage „{}“ löschen
+Bueno	Gut
+Crear	Erstellen
+Cálculo	Berechnung
+Encabezado 1	Überschrift 1
+Encabezado 2	Überschrift 2
+Entrada de datos	Eingabe
+Escribe un nombre para el estilo	Geben Sie einen Namen für die Vorlage ein
+Malo	Schlecht
+Neutral	Neutral
+Nombre del estilo	Vorlagenname
+Nota	Notiz
+Nuevo estilo a partir de la selección…	Neue Vorlage aus Auswahl…
+Nuevo estilo de celda	Neue Zellvorlage
+Predeterminado	Standard
+Salida de datos	Ausgabe
+Texto de advertencia	Warnungstext
+Toma el formato de la celda activa y se aplica a la selección	Übernimmt das Format der aktiven Zelle und wird auf die Auswahl angewendet
+Énfasis 1	Akzent 1
+Énfasis 2	Akzent 2
+Énfasis 3	Akzent 3
+La celda no tiene un estilo con nombre	Die Zelle hat keine benannte Vorlage
+El estilo predeterminado no se puede borrar	Die Standardvorlage kann nicht gelöscht werden
+El libro ya tiene demasiados estilos	Das Tabellendokument hat bereits zu viele Vorlagen
+La primera columna tiene los rótulos	Die erste Spalte enthält die Beschriftungen
+De arriba abajo (filas)	Von oben nach unten (Zeilen)
+De izquierda a derecha (columnas)	Von links nach rechts (Spalten)
+Dirección                   	Richtung                   
+Distinguir mayúsculas y minúsculas	Groß-/Kleinschreibung beachten
+Fila {}	Zeile {}
+Orden natural (2 antes que 10)	Natürliche Sortierung (2 vor 10)
+Orden personalizado 	Benutzerdefinierte Sortierung 
+(ninguno)	(keine)
+# Interface language and more spreadsheet locales
+Francés (Francia)	Französisch (Frankreich)
+Alemán (Alemania)	Deutsch (Deutschland)
+Italiano (Italia)	Italienisch (Italien)
+Portugués (Portugal)	Portugiesisch (Portugal)
+Portugués (Brasil)	Portugiesisch (Brasilien)
+Catalán (España)	Katalanisch (Spanien)
+Español (México)	Spanisch (Mexiko)
+Inglés (Australia)	Englisch (Australien)
+Inglés (Canadá)	Englisch (Kanada)
+Inglés (India)	Englisch (Indien)
+Del sistema: {}	System: {}
+# Screen reader names (accessibility)
+Quitar de la lista	Aus der Liste entfernen
+Ampliar	Vergrößern
+Reducir	Verkleinern
+Barra de diapositivas	Folienleiste
+Barra de estado	Statusleiste
+Barra de formato	Formatleiste
+Barra de fórmulas	Rechenleiste
+Barra principal	Hauptleiste
+Campo de texto	Textfeld
+Celda	Zelle
+Cerrar la búsqueda	Suche schließen
+Cuadro de nombre	Namenfeld
+Hojas anteriores	Vorherige Tabellen
+Hojas siguientes	Nächste Tabellen
+Nombre de la hoja	Tabellenname
+Fórmula {}	Formel {}
+Hoja {} de {}	Tabelle {} von {}
+Selección {}{}:{}{}	Auswahl {}{}:{}{}
+{} y {} más	{} und {} weitere
+Letra más pequeña	Schrift verkleinern
