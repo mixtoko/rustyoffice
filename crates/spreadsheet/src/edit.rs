@@ -628,6 +628,7 @@ impl Editor {
                 let d = (nums[nums.len() - 1] - nums[0]) / (n - 1) as f64;
                 nums.windows(2).all(|w| ((w[1] - w[0]) - d).abs() <= 1e-9 * d.abs().max(1.)).then_some(d)
             };
+            let named = crate::fill::Series::of(&origin.iter().map(|o| if let (Value::Txt(t), None) = (&o.0.value, &o.0.formula) { Some(t.as_str()) } else { None }).collect::<Vec<_>>());
             for k in (b0..a0).chain(a1 + 1..=b1) {
                 let d = k as i64 - a0 as i64;
                 let o = &origin[d.rem_euclid(n) as usize];
@@ -638,6 +639,8 @@ impl Editor {
                 } else if let Some(t) = &c.formula {
                     let m = d - d.rem_euclid(n);
                     c.formula = Some(if vertical { functions::shift(t, m, 0) } else { functions::shift(t, 0, m) });
+                } else if let Some(s) = &named {
+                    c = Content::from_value(Value::Txt(s.at(d)));
                 } else if let Value::Txt(t) = &c.value {
                     // «Factura 7» continues with «Factura 8».
                     let digits = t.len() - t.trim_end_matches(|c: char| c.is_ascii_digit()).len();
@@ -988,6 +991,7 @@ impl Editor {
         self.whole(l, (i, Range::single(f, c)), |s, l| {
             let h = Arc::make_mut(&mut l.sheets[i]);
             h.frozen = if h.frozen != (0, 0) { (0, 0) } else { (f, c) };
+            h.division = (0., 0.);
             s.k[i].frozen = true;
             Ok(())
         })

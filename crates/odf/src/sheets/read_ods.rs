@@ -10,6 +10,8 @@ use std::collections::HashMap;
 use std::hash::{BuildHasherDefault, Hasher};
 use std::io::{Cursor, Read, Write};
 
+mod cell_styles;
+
 const MAX_COLS: u32 = 16_384;
 const MAX_ROWS: u32 = 1_048_576;
 /// Cells written in the whole workbook: a small file cannot ask for a billion.
@@ -76,6 +78,8 @@ enum Part {
 #[derive(Default, Clone)]
 struct View {
     frozen: (u32, u32),
+    /// Split window in pixels: height of the top panes and width of the left ones.
+    division: (u32, u32),
     origin: (u32, u32),
     cursor: (u32, u32),
     zoom: Option<u32>,
@@ -119,6 +123,8 @@ struct Ods {
     media: Vec<(String, String)>,
     read_images: Vec<(String, Vec<u8>)>,
     default_size: f64,
+    /// Common cell styles that become named styles.
+    named: cell_styles::NamedStyles,
 }
 
 #[derive(Default)]
@@ -723,6 +729,8 @@ impl Ods {
             let cols = if hm == 2 { n("HorizontalSplitPosition").min(1000) } else { 0 };
             let rows = if vm == 2 { n("VerticalSplitPosition").min(1000) } else { 0 };
             x.frozen = (rows, cols);
+            // Mode 1 is a split window at a position in pixels.
+            x.division = (if vm == 1 { n("VerticalSplitPosition").min(20_000) } else { 0 }, if hm == 1 { n("HorizontalSplitPosition").min(20_000) } else { 0 });
             let (left, right) = (n("PositionLeft"), n("PositionRight"));
             let (up, bottom) = (n("PositionTop"), n("PositionBottom"));
             x.origin = (if rows > 0 { bottom.max(rows) } else { up }, if cols > 0 { right.max(cols) } else { left }.min(MAX_COLS - 1));
@@ -960,6 +968,7 @@ impl Ods {
         if self.x.xfs.is_empty() {
             self.default_size = p.get("font-size").and_then(points).filter(|s| *s > 0. && *s < 410.).unwrap_or(10.);
         }
+        let style_id = self.style_id(name);
         let font = self.font_xml(&p, false);
         let f = self.x.intern(b'f', font);
         let r = Self::fill_xml(&p, false).map_or(0, |s| self.x.intern(b'r', s));
@@ -967,7 +976,7 @@ impl Ods {
         let code = p.data.as_deref().and_then(|d| numbers::to_excel(d, &self.data));
         let nf = code.map_or(0, |c| self.x.format(&c));
         let al = Self::alignment(&p);
-        let mut xf = format!("<xf numFmtId=\"{nf}\" fontId=\"{f}\" fillId=\"{r}\" borderId=\"{b}\" xfId=\"0\"");
+        let mut xf = format!("<xf numFmtId=\"{nf}\" fontId=\"{f}\" fillId=\"{r}\" borderId=\"{b}\" xfId=\"{style_id}\"");
         if nf > 0 {
             xf.push_str(" applyNumberFormat=\"1\"");
         }
@@ -1907,6 +1916,7 @@ impl Ods {
         set(&mut z, "_rels/.rels", format!("{X}<Relationships xmlns=\"{P}\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>").as_bytes(), true)?;
         set(&mut z, "xl/workbook.xml", workbook.as_bytes(), true)?;
         set(&mut z, "xl/_rels/workbook.xml.rels", workbook_rels.as_bytes(), true)?;
+        self.import_named_styles();
         set(&mut z, "xl/styles.xml", self.styles_xml().as_bytes(), true)?;
         let sst = format!("{X}<sst xmlns=\"{M}\" count=\"{}\" uniqueCount=\"{}\">", self.sst.uses, self.sst.mapping.len());
         z.start_file("xl/sharedStrings.xml", fast).map_err(|e| bad(&e))?;
@@ -1988,6 +1998,22 @@ impl Ods {
             o.push_str(" topLeftCell=\"");
             cell(&mut o, v.origin.0.max(f), v.origin.1.max(c));
             o.push_str(&format!("\" activePane=\"{panel}\" state=\"frozen\"/>"));
+        }
+        if v.frozen == (0, 0) && v.division != (0, 0) {
+            let (f, c) = v.division;
+            panel = match (f > 0, c > 0) {
+                (true, true) => "bottomRight",
+                (true, false) => "bottomLeft",
+                _ => "topRight",
+            };
+            o.push_str("<pane");
+            if c > 0 {
+                o.push_str(&format!(" xSplit=\"{}\"", c * 15));
+            }
+            if f > 0 {
+                o.push_str(&format!(" ySplit=\"{}\"", f * 15));
+            }
+            o.push_str(&format!(" activePane=\"{panel}\" state=\"split\"/>"));
         }
         let mut cur = String::new();
         cell(&mut cur, v.cursor.0, v.cursor.1);
@@ -2351,9 +2377,9 @@ impl Ods {
         list(&mut o, "fonts", &x.fonts);
         list(&mut o, "fills", &x.fills);
         list(&mut o, "borders", &x.borders);
-        o.push_str("<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/></cellStyleXfs>");
+        o.push_str(&self.cell_style_xfs_xml());
         list(&mut o, "cellXfs", &x.xfs);
-        o.push_str("<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>");
+        o.push_str(&self.cell_styles_xml());
         list(&mut o, "dxfs", &x.dxfs);
         o.push_str("</styleSheet>");
         o

@@ -4,6 +4,8 @@ use crate::dump::insert;
 use ooxml::tree::{Tree, Elem, Child};
 use ooxml::{Error, Package};
 
+pub mod cell_styles;
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Restyle {
     Bold(bool),
@@ -35,6 +37,8 @@ pub enum Restyle {
     Locked(bool),
     HideFormula(bool),
     Clear,
+    /// The named style at that position of `cellStyleXfs`, instead of the whole format.
+    NamedStyle(u16),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum BorderSide {
@@ -193,6 +197,7 @@ impl Sheets {
         use Restyle::*;
         match what {
             Clear => return Ok(0),
+            NamedStyle(k) => return self.named_xf(*k).map(|i| i as u16),
             Bold(_) | Italic(_) | Underline(_) | Strike(_) | Size(_) | Font(_) | Color(_) | Position(_) => {
                 let mut f = self.elem("fonts", num(&x, "fontId")).or_else(|| self.elem("fonts", 0)).ok_or("estilos dañados")?;
                 let mut mark = |n: &str, on: bool, v: Option<(&str, String)>| {

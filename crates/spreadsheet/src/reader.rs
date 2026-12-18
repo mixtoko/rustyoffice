@@ -538,6 +538,7 @@ impl ReadState<'_> {
                                         h.origin = o;
                                     }
                                 }
+                                h.division = v.child("pane").and_then(crate::split::read_pane).unwrap_or_default();
                                 if v.attr("rightToLeft") == Some("1") {
                                     h.warnings.push("hoja de derecha a izquierda mostrada al revés".into());
                                 }

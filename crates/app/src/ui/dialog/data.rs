@@ -10,6 +10,8 @@ const UNITS: [(&str, Unit); 4] = [("Día", Unit::Day), ("Día laborable", Unit::
 const KEYS: usize = 3;
 const MAX_COLUMNS: usize = 16;
 
+mod sort_dialog;
+
 /// The contiguous block of data around a cell, bounded by the used area.
 fn region(h: &Sheet, f: u32, c: u32) -> Range {
     let filled = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind != CellKind::Blank || x.formula);
@@ -160,7 +162,8 @@ impl App {
                 let r = data_range(&h, r, cell);
                 let header = has_header(&h, r);
                 let col = (cell.1.clamp(r.c0, r.c1) - r.c0) as usize;
-                let d = Sort { sheet, range: r, header, names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], keys: [(col + 1, false), (0, false), (0, false)] };
+                let rows = [sort_dialog::row_names(l, &h, r, false), sort_dialog::row_names(l, &h, r, true)];
+                let d = Sort { sheet, range: r, header, names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], keys: [(col + 1, false), (0, false), (0, false)], options: Default::default(), rows };
                 (Box::new(d), vec![], 10)
             }
             Open::Duplicates => {
@@ -281,6 +284,9 @@ struct Sort {
     names: [Vec<String>; 2],
     /// Column (0 = none) and descending, for each key.
     keys: [(usize, bool); KEYS],
+    /// Options, and the row names for sorting left to right (without and with labels).
+    options: ::spreadsheet::sort_options::SortOptions,
+    rows: [Vec<String>; 2],
 }
 impl Content for Sort {
     fn title(&self) -> String {
@@ -291,8 +297,9 @@ impl Content for Sort {
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let mut cols = vec!["(ninguna)".to_string()];
-        cols.extend(self.names[self.header as usize].iter().cloned());
-        let mut f = vec![vec![Control::Checkbox { id: 9, text: "La primera fila es el encabezado".into(), on: self.header }]];
+        cols.extend(if self.options.columns { &self.rows } else { &self.names }[self.header as usize].iter().cloned());
+        let header = if self.options.columns { "La primera columna tiene los rótulos" } else { "La primera fila es el encabezado" };
+        let mut f = vec![vec![Control::Checkbox { id: 9, text: header.into(), on: self.header }]];
         for (k, (c, desc)) in self.keys.iter().enumerate() {
             let rot = ["Ordenar por  ", "Luego por      ", "Y luego por   "][k];
             let mut options = cols.clone();
@@ -306,6 +313,7 @@ impl Content for Sort {
                 Control::Dropdown { id: 11 + k as u8 * 2, width: 130., options: vec!["Ascendente".into(), "Descendente".into()], selected: *desc as usize },
             ]);
         }
+        f.extend(sort_dialog::option_rows(&self.options));
         f
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
@@ -319,14 +327,19 @@ impl Content for Sort {
                     self.keys[k].1 = i == 1;
                 }
             }
-            _ => {}
+            a => {
+                if sort_dialog::touch(&mut self.options, a) {
+                    self.keys = [(1, false), (0, false), (0, false)];
+                }
+            }
         }
     }
     fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
         let r = self.range;
-        let keys: Vec<(u32, bool)> = self.keys.iter().filter(|x| x.0 > 0).map(|x| (r.c0 + x.0 as u32 - 1, x.1)).collect();
-        let (sheet, enc) = (self.sheet, self.header);
-        app.edit(|e, v| e.sort_by(&mut v.workbook, sheet, r, &keys, enc)).ok_or_else(|| conditional::note(app))?;
+        let first = if self.options.columns { r.f0 } else { r.c0 };
+        let keys: Vec<(u32, bool)> = self.keys.iter().filter(|x| x.0 > 0).map(|x| (first + x.0 as u32 - 1, x.1)).collect();
+        let (sheet, enc, o) = (self.sheet, self.header, self.options);
+        app.edit(|e, v| e.sort_with(&mut v.workbook, sheet, r, &keys, enc, o)).ok_or_else(|| conditional::note(app))?;
         if let Some(v) = app.sheet_view() {
             v.choose(r);
         }
