@@ -13,6 +13,8 @@ pub mod html;
 mod edicion_pruebas;
 #[cfg(test)]
 mod maqueta_pruebas;
+#[cfg(test)]
+mod disposicion_pruebas;
 
 pub use ecuaciones;
 pub use ooxml::grafico::Grafico;
@@ -378,9 +380,24 @@ pub enum Dibujo {
     Grupo(Vec<([f32; 4], Dibujo)>),
     /// Forma con su contorno (el `prst` de DrawingML) y, encima, lo que lleve: texto o imagen.
     Figura { geometria: Arc<str>, fondo: Option<Color>, borde: Option<(f32, Color)>, dentro: Option<Box<Dibujo>> },
+    /// Text stretched to the box and turned `giro` degrees anticlockwise: watermarks and WordArt.
+    Rotulo(Arc<Rotulo>),
     Hueco(String),
 }
 
+/// Text drawn as a shape: a watermark or WordArt.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Rotulo {
+    pub texto: String,
+    pub fuente: Arc<str>,
+    pub color: Color,
+    /// 1 is opaque.
+    pub opacidad: f32,
+    /// Degrees, anticlockwise.
+    pub giro: f32,
+    /// Made by Word or LibreOffice as the page watermark.
+    pub marca_agua: bool,
+}
 #[derive(Clone, Debug)]
 pub struct Nota {
     pub marca: String,
@@ -416,6 +433,12 @@ pub struct Seccion {
     pub num_inicial: Option<i64>,
     pub num_formato: String,
     pub vertical: Vertical,
+    /// Page borders: top, right, bottom, left.
+    pub bordes: Bordes,
+    /// The borders' distance (`Lado::espacio`) counts from the text and not from the edge.
+    pub bordes_texto: bool,
+    /// A line between the columns.
+    pub linea_columnas: bool,
     pub bloques: Vec<Bloque>,
 }
 impl Default for Seccion {
@@ -435,6 +458,9 @@ impl Default for Seccion {
             num_inicial: None,
             num_formato: "decimal".into(),
             vertical: Vertical::Arriba,
+            bordes: [None; 4],
+            bordes_texto: false,
+            linea_columnas: false,
             bloques: vec![],
         }
     }

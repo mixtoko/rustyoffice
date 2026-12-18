@@ -42,7 +42,7 @@ impl App {
         let Some(Panel::Objetivo(p)) = &self.datos.panel else { return };
         if let Some((h, (vh, vf, vc))) = p.hallado {
             // Apply: the value goes into the variable cell, as one undo step.
-            let t = h.x.to_string().replace('.', ",");
+            let t = crate::regional::decimal(h.x.to_string());
             if self.editar(|e, v| e.escribir(&mut v.libro, vh, vec![(vf, vc, t)])).is_some() {
                 self.datos.panel = None;
             }
@@ -121,9 +121,9 @@ impl App {
     }
 }
 
-/// A number with at most ten decimals and a decimal comma.
+/// A number with at most ten decimals and the locale's decimal separator.
 fn corto(x: f64) -> String {
     let s = format!("{x:.10}");
     let s = if s.contains('.') { s.trim_end_matches('0').trim_end_matches('.') } else { &s };
-    if s == "-0" { "0".into() } else { s.replace('.', ",") }
+    if s == "-0" { "0".into() } else { crate::regional::decimal(s.to_string()) }
 }

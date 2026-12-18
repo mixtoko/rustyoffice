@@ -22,6 +22,7 @@ mod plantillas;
 mod plataforma;
 mod recientes;
 mod recuperacion;
+mod regional;
 mod reparto;
 #[cfg(test)]
 mod simbolos_interfaz;
@@ -476,6 +477,7 @@ fn main() {
     let inicio = std::time::Instant::now();
     plataforma::al_empezar();
     let _ = presentacion::TRADUCIR.set(idioma::tr);
+    regional::aplicar();
     let mut a = std::env::args_os();
     let programa = a.next().map(|s| plataforma::nombre_programa(&s)).unwrap_or_default();
     let a: Vec<OsString> = a.filter(|s| !plataforma::ajeno(s)).collect();

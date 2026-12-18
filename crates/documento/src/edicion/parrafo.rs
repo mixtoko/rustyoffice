@@ -10,13 +10,16 @@ pub struct DatosParrafo {
     pub primera: f32,
     pub antes: f32,
     pub despues: f32,
-    /// Múltiplo del interlineado sencillo.
-    pub interlinea: f32,
+    /// Multiple of single spacing, or exact or minimum height in points.
+    pub interlinea: Interlinea,
     pub alin: Alin,
     pub con_siguiente: bool,
     pub viudas: bool,
     pub borde: bool,
     pub fondo: Option<u32>,
+    /// Keep the lines of the paragraph on one page.
+    pub juntas: bool,
+    pub salto_antes: bool,
 }
 
 impl DatosParrafo {
@@ -27,15 +30,14 @@ impl DatosParrafo {
             primera: p.primera,
             antes: p.antes,
             despues: p.despues,
-            interlinea: match p.interlinea {
-                Interlinea::Multiple(m) => m,
-                _ => 1.,
-            },
+            interlinea: p.interlinea,
             alin: p.alin,
             con_siguiente: p.con_siguiente,
             viudas: p.viudas,
             borde: p.bordes.iter().any(Option::is_some),
             fondo: p.fondo,
+            juntas: p.lineas_juntas,
+            salto_antes: p.salto_antes,
         }
     }
 }
@@ -49,7 +51,7 @@ impl Editor {
     pub(super) fn poner_datos(&mut self, q: &mut Elem, d: &DatosParrafo) {
         let pre = self.pre.clone();
         let a = |n: &str| format!("{pre}:{n}");
-        for n in ["ind", "spacing", "jc", "keepNext", "widowControl", "pBdr", "shd"] {
+        for n in ["ind", "spacing", "jc", "keepNext", "keepLines", "pageBreakBefore", "widowControl", "pBdr", "shd"] {
             q.quitar(n);
         }
         let mut ind = self.e("ind", &[("left", &tw(d.izq.max(0.))), ("right", &tw(d.der.max(0.)))]);
@@ -59,7 +61,12 @@ impl Editor {
             ind.poner_atr(&a("firstLine"), &tw(d.primera));
         }
         insertar(q, ind, ORDEN_P);
-        let sp = self.e("spacing", &[("before", &tw(d.antes.max(0.))), ("after", &tw(d.despues.max(0.))), ("line", &((d.interlinea.clamp(0.5, 10.) * 240.).round() as i32).to_string()), ("lineRule", "auto")]);
+        let (linea, regla) = match d.interlinea {
+            Interlinea::Multiple(m) => (((m.clamp(0.5, 10.) * 240.).round() as i32).to_string(), "auto"),
+            Interlinea::Exacto(p) => (tw(p.clamp(1., 1500.)), "exact"),
+            Interlinea::Minimo(p) => (tw(p.clamp(1., 1500.)), "atLeast"),
+        };
+        let sp = self.e("spacing", &[("before", &tw(d.antes.max(0.))), ("after", &tw(d.despues.max(0.))), ("line", &linea), ("lineRule", regla)]);
         insertar(q, sp, ORDEN_P);
         let jc = match d.alin {
             Alin::Izquierda => "left",
@@ -71,6 +78,14 @@ impl Editor {
         insertar(q, jc, ORDEN_P);
         if d.con_siguiente {
             let k = self.e("keepNext", &[]);
+            insertar(q, k, ORDEN_P);
+        }
+        if d.juntas {
+            let k = self.e("keepLines", &[]);
+            insertar(q, k, ORDEN_P);
+        }
+        if d.salto_antes {
+            let k = self.e("pageBreakBefore", &[]);
             insertar(q, k, ORDEN_P);
         }
         let w = self.e("widowControl", &[("val", if d.viudas { "1" } else { "0" })]);

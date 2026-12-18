@@ -9,6 +9,16 @@ const CATEGORIAS: [&str; 11] = ["General", "Número", "Moneda", "Contabilidad", 
 const NEGATIVOS: [&str; 4] = ["-1.234,10", "-1.234,10 en rojo", "(1.234,10)", "(1.234,10) en rojo"];
 const MONEDAS: [&str; 4] = ["€", "$", "£", "Sin símbolo"];
 const FECHAS: [&str; 10] = ["dd/mm/yyyy", "d/m/yy", "dd/mm/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "d \"de\" mmmm \"de\" yyyy", "dddd, d \"de\" mmmm \"de\" yyyy", "yyyy-mm-dd", "dd/mm/yyyy h:mm"];
+const FECHAS_US: [&str; 10] = ["m/d/yyyy", "m/d/yy", "mm/dd/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "mmmm d, yyyy", "dddd, mmmm d, yyyy", "yyyy-mm-dd", "m/d/yyyy h:mm"];
+const FECHAS_GB: [&str; 10] = ["dd/mm/yyyy", "d/m/yy", "dd/mm/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "d mmmm yyyy", "dddd, d mmmm yyyy", "yyyy-mm-dd", "dd/mm/yyyy hh:mm"];
+/// Date formats as the locale writes them.
+fn fechas() -> &'static [&'static str; 10] {
+    match ::ooxml::regional::actual().regional {
+        ::ooxml::regional::Regional::EnUs => &FECHAS_US,
+        ::ooxml::regional::Regional::EnGb => &FECHAS_GB,
+        _ => &FECHAS,
+    }
+}
 const HORAS: [&str; 8] = ["h:mm", "h:mm:ss", "hh:mm", "h:mm AM/PM", "h:mm:ss AM/PM", "[h]:mm:ss", "mm:ss", "mm:ss.0"];
 const FRACCIONES: [&str; 9] = ["# ?/?", "# ??/??", "# ???/???", "# ?/2", "# ?/4", "# ?/8", "# ??/16", "# ?/10", "# ??/100"];
 const HORIZONTAL: [(&str, AlinH); 7] = [
@@ -112,7 +122,7 @@ fn generar(v: &Valores, dec: usize, propio: &str) -> String {
             let cero = if dec > 0 { format!("\"-\"{q}") } else { "\"-\"".into() };
             format!("_-{a}* #,##0{d}{b}_-;\\-{a}* #,##0{d}{b}_-;_-{a}* {cero}{b}_-;_-@_-")
         }
-        4 => FECHAS[v.fecha % FECHAS.len()].into(),
+        4 => fechas()[v.fecha % FECHAS.len()].into(),
         5 => HORAS[v.hora % HORAS.len()].into(),
         6 => format!("0{d}%"),
         7 => FRACCIONES[v.fraccion % FRACCIONES.len()].into(),
@@ -229,7 +239,7 @@ impl Formato {
                     }
                     4 | 5 | 7 => {
                         let (id, lv, e): (u8, &[&str], usize) = match v.categoria {
-                            4 => (14, &FECHAS, v.fecha),
+                            4 => (14, fechas(), v.fecha),
                             5 => (15, &HORAS, v.hora),
                             _ => (16, &FRACCIONES, v.fraccion),
                         };
@@ -306,7 +316,7 @@ impl App {
         let est = l.estilos.estilo(h.estilo(f, c)).clone();
         let fu = l.estilos.fuente(&est).clone();
         let b = l.estilos.borde(&est).clone();
-        let codigo0 = l.estilos.formato(h.estilo(f, c)).codigo().to_string();
+        let codigo0 = l.estilos.formato(h.estilo(f, c)).codigo_local().to_string();
         // A file without a styles part has no code at all: that is General.
         let codigo0 = if codigo0.trim().is_empty() { "General".to_string() } else { codigo0 };
         let (valor, texto) = match h.celda(f, c) {

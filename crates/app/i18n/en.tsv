@@ -1021,6 +1021,7 @@ No volver a mostrar	Don't show again
 RustyOffice es una suite ofimática libre, hecha para ser rápida y ligera.	RustyOffice is a free office suite, made to be fast and light.
 Si te resulta útil, un donativo ayuda a seguir desarrollándola.	If you find it useful, a donation helps keep it going.
 Ver ▾	View ▾
+Ver {}%	View {}%
 Acerca de RustyOffice…	About RustyOffice…
 Ayuda ▾	Help ▾
 Código fuente	Source Code
@@ -1294,6 +1295,16 @@ Propiedades de celda ▸	Cell Properties ▸
 Repetir como cabecera en cada página	Repeat heading row on each page
 # Messages of the merged features
 Datos: {}	Data: {}
+# Pivot table functions
+Suma	Sum
+Cuenta	Count
+Promedio	Average
+Máx	Max
+Mín	Min
+Producto	Product
+Contar números	Count Numbers
+DesvEst	StdDev
+DesvEstP	StdDevP
 Parte de {} · 	Part of {} · 
 No se puede leer la plantilla: {}	Cannot read the template: {}
 no se puede editar: {}	cannot edit: {}
@@ -1539,3 +1550,77 @@ Exportadas {} diapositivas como {}-N.png	Exported {} slides as {}-N.png
 Este tiempo en todas	This Timing on All Slides
 Pasar al hacer clic	Advance on Click
 Pasar sola a los {} s	Advance After {} s
+Pares e impares distintos	Different Odd and Even Pages
+Página X de Y	Page X of Y
+     Bordes de página…	     Page Borders…
+     Formato de página…	     Page Format…
+     Marca de agua…	     Watermark…
+ de 	 of 
+Página 	Page 
+Alineación vertical	Vertical alignment
+BORRADOR	DRAFT
+Bordes de página	Page Borders
+Con borde	With border
+Continuo	Solid
+Diagonal	Diagonal
+Distancia	Distance
+Distancia al texto (pt)	Distance to text (pt)
+El grosor va de 0,25 a 12 puntos	The width goes from 0.25 to 12 points
+El número de la primera página va de 0 a 99999	The first page number goes from 0 to 99999
+Empezar en (vacío: seguir)	Start at (empty: continue)
+Encabezado desde el borde (cm)	Header from edge (cm)
+Estilo	Style
+Formato de página	Page Format
+La distancia va de 0 a 31 puntos	The distance goes from 0 to 31 points
+La transparencia va de 0 a 100	Transparency goes from 0 to 100
+Línea entre columnas	Line Between Columns
+Marca de agua	Watermark
+Margen derecho	Right margin
+Margen derecho (cm)	Right margin (cm)
+Margen inferior	Bottom margin
+Margen inferior (cm)	Bottom margin (cm)
+Margen izquierdo	Left margin
+Margen izquierdo (cm)	Left margin (cm)
+Margen superior	Top margin
+Margen superior (cm)	Top margin (cm)
+No se pudo cambiar la página	The page could not be changed
+Números de página	Page numbers
+Pie	Footer
+Pie desde el borde (cm)	Footer from edge (cm)
+Texto (vacío: sin marca)	Text (empty: no watermark)
+Transparencia	Transparency
+Transparencia (%)	Transparency (%)
+Interlineado (veces, pt o mín pt)	Line spacing (times, pt or min pt)
+No dividir el párrafo	Keep lines together
+Salto de página antes	Page break before
+Tabulaciones…	Tabs…
+Decimal	Decimal
+Escribe la posición de la tabulación	Type the position of the tab stop
+Guiones ------	Hyphens ------
+La posición va de 0 a 50 cm	The position goes from 0 to 50 cm
+Posición (cm)	Position (cm)
+Puntos ......	Dots ......
+Quitar las que hay	Remove the existing ones
+Tabulaciones	Tabs
+hay	set
+mín	min
+ninguna	none
+Reiniciar la numeración	Restart Numbering
+Seguir la numeración anterior	Continue Previous Numbering
+Empezar la numeración en…	Start Numbering At…
+Empezar la numeración en	Start Numbering At
+El número va de 0 a 99999	The number goes from 0 to 99999
+Leyenda…	Caption…
+Índice de ilustraciones…	Table of Figures…
+Ecuación	Equation
+Etiqueta	Label
+Ilustración	Figure
+Leyenda	Caption
+Tabla	Table
+Índice de ilustraciones	Table of Figures
+# Spreadsheet locale
+Configuración regional	Locale
+Predeterminada: {}	Default: {}
+Español (España)	Spanish (Spain)
+Inglés (Estados Unidos)	English (USA)
+Inglés (Reino Unido)	English (UK)

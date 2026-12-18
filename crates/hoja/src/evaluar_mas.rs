@@ -985,7 +985,15 @@ impl<'a> Ctx<'a> {
                 let x = redondear(x, d, 0);
                 let dec = "0".repeat(d.max(0.) as usize);
                 let p = format!("#,##0{}{dec}", if d > 0. { "." } else { "" });
-                Ok(Txt(ooxml::formato::formatear(x, &format!("{p} \"€\";-{p} \"€\""), self.libro.f1904).texto.replace('\u{a0}', " ")))
+                // The locale's currency, where the locale puts it.
+                let cv = ooxml::regional::actual();
+                let m = cv.moneda;
+                let codigo = match cv.regional {
+                    ooxml::regional::Regional::EnUs => format!("\"{m}\"{p};(\"{m}\"{p})"),
+                    _ if cv.moneda_delante => format!("\"{m}\"{p};-\"{m}\"{p}"),
+                    _ => format!("{p} \"{m}\";-{p} \"{m}\""),
+                };
+                Ok(Txt(ooxml::formato::formatear(x, &codigo, self.libro.f1904).texto.replace('\u{a0}', " ")))
             }
             "TEXTBEFORE" | "TEXTAFTER" => {
                 let t: Vec<char> = txt(0).chars().collect();

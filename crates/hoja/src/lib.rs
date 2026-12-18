@@ -3,6 +3,7 @@ pub mod analizar;
 pub mod catalogo;
 pub mod condicional;
 pub mod reglas;
+pub mod rotulos;
 pub mod minigraficos;
 pub mod validacion;
 pub mod editar_grafico;
@@ -27,6 +28,8 @@ pub mod recalculo;
 pub mod edicion;
 #[cfg(test)]
 mod edicion_pruebas;
+#[cfg(test)]
+mod regional_pruebas;
 mod estilizar;
 mod estructura;
 pub mod filtro;
@@ -556,6 +559,12 @@ const ERRORES: [(&str, &str); 9] = [
     ("#CALC!", "#¡CALC!"),
 ];
 
+/// `VERDADERO` or `TRUE`, as the locale writes it.
+pub(crate) fn logico(b: bool) -> &'static str {
+    let c = ooxml::regional::actual();
+    if b { c.verdadero } else { c.falso }
+}
+
 impl Libro {
     /// El gráfico con los valores que tienen ahora sus celdas.
     /// Algunos programas guardan los gráficos sin copia de sus datos.
@@ -671,7 +680,7 @@ impl Libro {
                 let (a, n) = ((c.dato >> 24) as usize, (c.dato & 0xFF_FFFF) as usize);
                 h.textos.get(a..a + n).unwrap_or("")
             }
-            Tipo::Error => ERRORES.get(c.dato as usize).map_or("#¿?", |e| e.1),
+            Tipo::Error => funciones::error_local(c.dato as usize),
             _ => "",
         }
     }
@@ -693,7 +702,7 @@ impl Libro {
                 (fmt.numero(v, self.f1904), AlinH::Derecha, Some(v))
             }
             Tipo::Logico => {
-                let t = if c.dato != 0 { "VERDADERO" } else { "FALSO" };
+                let t = logico(c.dato != 0);
                 (Formateado { texto: t.into(), ..Default::default() }, AlinH::Centro, None)
             }
             Tipo::Error => {
@@ -706,7 +715,7 @@ impl Libro {
     /// Contenido para la barra de fórmulas.
     pub fn editable(&self, h: &Hoja, f: u32, c: u32) -> String {
         if let Some(x) = h.formula(f, c) {
-            return if x.len() > 4 * 8192 { "=…".into() } else { format!("={}", funciones::a_espanol(&x)) };
+            return if x.len() > 4 * 8192 { "=…".into() } else { format!("={}", funciones::a_local(&x)) };
         }
         match h.celda(f, c) {
             Some(x) if x.tipo == Tipo::Num => {
@@ -725,7 +734,7 @@ impl Libro {
     /// Como `editable`, pero escribirlo tal cual en la celda la deja igual.
     pub fn para_editar(&self, h: &Hoja, f: u32, c: u32) -> String {
         if let Some(x) = h.formula(f, c) {
-            return format!("={}", funciones::a_espanol(&x));
+            return format!("={}", funciones::a_local(&x));
         }
         let Some(x) = h.celda(f, c) else { return String::new() };
         let fm = self.estilos.formato(x.estilo);
@@ -735,14 +744,15 @@ impl Libro {
                 if fm.es_fecha() && v >= 0. {
                     let hora = v.fract() != 0.;
                     let seg = (v * 86400.).round() as i64 % 60 != 0;
+                    let fecha = ooxml::regional::actual().fecha_corta;
                     let k = match (v >= 1., hora, seg) {
-                        (true, false, _) => "dd/mm/yyyy",
-                        (true, true, false) => "dd/mm/yyyy h:mm",
-                        (true, true, true) => "dd/mm/yyyy h:mm:ss",
-                        (false, _, false) => "h:mm",
-                        (false, _, true) => "h:mm:ss",
+                        (true, false, _) => fecha.to_string(),
+                        (true, true, false) => format!("{fecha} h:mm"),
+                        (true, true, true) => format!("{fecha} h:mm:ss"),
+                        (false, _, false) => "h:mm".into(),
+                        (false, _, true) => "h:mm:ss".into(),
                     };
-                    Formato::analizar(k).numero(v, self.f1904).texto
+                    Formato::analizar(&k).numero(v, self.f1904).texto
                 } else if fm.es_porcentaje() {
                     format!("{}%", general(v * 100., 15))
                 } else {
@@ -752,9 +762,11 @@ impl Libro {
             Tipo::Compartido | Tipo::Propio => {
                 let t = self.crudo(h, x);
                 let s = t.trim();
+                let cv = ooxml::regional::actual();
                 let parece = t.starts_with(['=', '\''])
-                    || matches!(s.to_lowercase().as_str(), "verdadero" | "falso")
-                    || ERRORES.iter().any(|e| e.1.eq_ignore_ascii_case(s))
+                    || s.eq_ignore_ascii_case(cv.verdadero)
+                    || s.eq_ignore_ascii_case(cv.falso)
+                    || ERRORES.iter().any(|e| e.1.eq_ignore_ascii_case(s) || e.0.eq_ignore_ascii_case(s))
                     || entrada::numero(s, 45_000., self.f1904).is_some();
                 if parece && !fm.es_texto() && !self.csv { format!("'{t}") } else { t.to_string() }
             }
