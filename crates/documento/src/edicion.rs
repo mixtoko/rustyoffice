@@ -3,10 +3,12 @@ use crate::*;
 use ooxml::arbol::{insertar, Arbol, Elem, Hijo};
 use ooxml::Paquete;
 use std::collections::{HashMap, HashSet};
+mod combinar;
 
 mod cambios;
 mod comentarios;
 mod enlaces;
+mod formulas;
 mod notas;
 mod parrafo;
 mod portapapeles;
@@ -137,6 +139,10 @@ pub enum Cambio {
 }
 /// Lo que depende de lo que hay antes en el documento, o influye en lo de después.
 fn depende(e: &Elem) -> bool {
+    // Un campo de combinación enseña siempre lo mismo.
+    if e.es("fldSimple") && e.atr("instr").is_some_and(|i| crate::combinar::leer_campo(&i).is_some()) {
+        return e.elems().any(depende);
+    }
     matches!(
         e.local(),
         "fldChar" | "instrText" | "fldSimple" | "footnoteReference" | "endnoteReference" | "footnoteRef" | "endnoteRef" | "drawing" | "pict" | "object" | "sectPr" | "AlternateContent" | "sdt" | "oMath" | "oMathPara" | "commentRangeStart" | "commentRangeEnd"

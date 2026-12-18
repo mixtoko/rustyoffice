@@ -392,6 +392,7 @@ dependencies = [
 name = "documento"
 version = "0.1.0"
 dependencies = [
+ "ecuaciones",
  "ooxml",
  "zip",
 ]
@@ -453,6 +454,16 @@ name = "dtor"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "edf234dd1594d6dd434a8fb8cada51ddbbc593e40e4a01556a0b31c62da2775b"
+
+[[package]]
+name = "ecuaciones"
+version = "0.1.0"
+dependencies = [
+ "dibujo",
+ "image",
+ "ooxml",
+ "swash",
+]
 
 [[package]]
 name = "equivalent"
@@ -1242,6 +1253,7 @@ version = "0.1.0"
 dependencies = [
  "dibujo",
  "documento",
+ "ecuaciones",
  "hoja",
  "memchr",
  "ooxml",
@@ -1286,6 +1298,7 @@ name = "pdf"
 version = "0.1.0"
 dependencies = [
  "dibujo",
+ "documento",
  "flate2",
  "image",
  "maquetacion",

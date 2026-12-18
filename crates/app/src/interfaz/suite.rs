@@ -21,6 +21,10 @@ impl App {
             self.nuevo_propio();
             return true;
         }
+        if ruta.as_os_str() == reparto::PLANTILLAS {
+            self.abrir_plantillas_todas();
+            return true;
+        }
         let propio = self.suite.componente;
         if propio == Componente::Oficina {
             return false;

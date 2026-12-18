@@ -213,7 +213,7 @@ impl App {
         let (activa, auto) = (self.rev().activa, self.orto.autocorreccion);
         let marca = |si: bool, s: &str| format!("{}{s}", if si { "✓ " } else { "     " });
         let mut v = vec![];
-        // Spell checking is for texts only; preferences are for everything.
+        // Spell checking and mail merge are for texts only; preferences are for everything.
         if matches!(self.vista(), Some(Vista::Word(w)) if w.laminas.is_none()) {
             v = vec![
                 op(marca(false, "Ortografía…"), "F7", Accion::Orto(Oo::Revisar)),
@@ -221,8 +221,11 @@ impl App {
                 op(marca(false, "Idioma del documento…"), "", Accion::Orto(Oo::MenuIdioma)),
                 raya(),
                 op(marca(auto, "Autocorrección al escribir"), "", Accion::Orto(Oo::Autocorreccion)),
-                raya(),
             ];
+        }
+        v.extend(self.opciones_correspondencia(&marca));
+        if !v.is_empty() {
+            v.push(raya());
         }
         v.extend(self.opciones_comunes());
         v

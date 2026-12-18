@@ -166,7 +166,7 @@ impl App {
         };
         // Who you are.
         etiqueta(self, o, "Tu nombre", 0.);
-        self.campo_dialogo(o, &nombre, [xc, fila(0.), w - 242., 26.], t);
+        self.pintar_campo_comun(o, &nombre, [xc, fila(0.), w - 242., 26.], t);
         self.rotulo(o, "Para comentarios y control de cambios", xc, fila(0.) + 38., 12., t.tenue, false);
         // Recovery and autosave.
         etiqueta(self, o, "Copia de recuperación", 1.4);

@@ -219,9 +219,18 @@ pub fn fuente() -> String {
 pub fn tam() -> f32 {
     actuales().tam()
 }
-/// Tema guardado: `Some(true)` oscuro, `Some(false)` claro y `None` el del sistema.
+/// Saved theme: `Some(true)` dark, `Some(false)` light, `None` the desktop's. Read here without
+/// touching what the startup read decided (the donate banner); never the user's file in tests.
 pub fn tema() -> Option<bool> {
-    crate::tema_guardado()
+    if cfg!(test) {
+        return None;
+    }
+    let t = crate::ajuste_tema().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+    t.lines().find_map(|l| match l.trim() {
+        "oscuro" => Some(true),
+        "claro" => Some(false),
+        _ => None,
+    })
 }
 pub fn poner_tema(t: Option<bool>) {
     if cfg!(test) {
@@ -230,8 +239,12 @@ pub fn poner_tema(t: Option<bool>) {
     match t {
         Some(o) => crate::guardar_tema(o),
         None => {
+            // The file keeps other lines (the donate banner): only the theme goes.
             if let Some(p) = crate::ajuste_tema() {
-                let _ = std::fs::remove_file(p);
+                if let Ok(viejo) = std::fs::read_to_string(&p) {
+                    let s: String = viejo.lines().filter(|l| !matches!(l.trim(), "oscuro" | "claro" | "")).map(|l| format!("{l}\n")).collect();
+                    let _ = if s.is_empty() { std::fs::remove_file(&p) } else { escribir_atomico(&p, s.as_bytes()) };
+                }
             }
         }
     }
