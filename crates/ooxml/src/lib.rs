@@ -9,6 +9,7 @@ pub mod paper;
 pub mod properties;
 pub mod regional;
 pub mod xml;
+pub mod word_fields;
 
 use std::collections::HashMap;
 use std::fmt;
