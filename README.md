@@ -32,9 +32,10 @@ Measured on the author's Linux PC with a release build. LibreOffice figures are 
 - **RustyCalc:** 149 functions with recalculation, number formats, conditional formatting, charts (create, move, resize), images, comments, filters, sorting, fill, merge, freeze panes, rows, columns and sheets, page setup.
 - **RustyImpress:** slides with shapes, tables, charts, SmartArt, gradients and images; full-screen presentation with speaker notes.
 - Everything exports to PDF with searchable text, and prints through your PDF viewer.
+- **All three:** recovery copies of unsaved work (offered back after a crash) and optional autosave; templates (File > New from template, with built-in letter, CV, report, fax, invoice, quote, monthly budget, weekly timetable and blank presentations, plus your own from the XDG templates folder; File > Save as template); Tools > Preferences (your name, recovery interval, theme, spell checker language, units, default font).
 
 ## In progress
-Editing presentations, OpenDocument and legacy formats, spell checking, track changes, comments and footnote editing, table of contents, equations, pivot tables, cell format and data validation dialogs, many more spreadsheet functions, mail merge, autosave and recovery, templates, native printing, an English interface, and Windows and macOS packages.
+Editing presentations, OpenDocument and legacy formats, spell checking, track changes, comments and footnote editing, table of contents, equations, pivot tables, cell format and data validation dialogs, many more spreadsheet functions, mail merge, native printing, an English interface, and Windows and macOS packages.
 
 ## Install (Linux, from source)
 You need a recent stable Rust toolchain.

@@ -51,11 +51,11 @@ fn cuando(s: u64) -> String {
     let (l, hoy) = (local(s), local(crate::recuperacion::ahora()));
     let hora = format!("{:02}:{:02}", l.rem_euclid(86_400) / 3600, l.rem_euclid(3600) / 60);
     match hoy.div_euclid(86_400) - l.div_euclid(86_400) {
-        0 => format!("hoy a las {hora}"),
-        1 => format!("ayer a las {hora}"),
+        0 => format!("de hoy a las {hora}"),
+        1 => format!("de ayer a las {hora}"),
         _ => {
             let (a, m, d) = crate::plantillas::civil(l.div_euclid(86_400));
-            format!("el {d}-{m}-{a} a las {hora}")
+            format!("del {d}-{m}-{a} a las {hora}")
         }
     }
 }
@@ -270,7 +270,7 @@ impl App {
                 }
             }
         }
-        p.nota = Some(format!("Recuperado de la copia de {}: revísalo y guárdalo", cuando(h.info.fecha)));
+        p.nota = Some(format!("Recuperado de la copia {}: revísalo y guárdalo", cuando(h.info.fecha)));
         let v = version(p).unwrap_or(0);
         self.comun.recup.copiadas.insert(id, v);
         Ok(())
@@ -286,13 +286,14 @@ impl App {
             .take(caben)
             .map(|h| {
                 let donde = if h.info.ruta.as_os_str().is_empty() { "Documento nuevo, nunca guardado".to_string() } else { h.info.ruta.display().to_string() };
-                (h.info.titulo.clone(), donde, format!("copia de {}", cuando(h.info.fecha)))
+                (h.info.titulo.clone(), donde, format!("copia {}", cuando(h.info.fecha)))
             })
             .collect();
         let w = 700f32.min(aw - 16.);
         let alto = 150. + filas.len() as f32 * FILA + if n > caben { 22. } else { 0. };
         let (x, y) = self.marco_dialogo(o, aw, ah, w, alto, "Recuperar documentos", t);
-        self.rotulo(o, "Oficina no se cerró bien. Tenías estos cambios sin guardar:", x + 20., y + 56., TAM, t.tenue, false);
+        let aviso = format!("{} no se cerró bien. Tenías estos cambios sin guardar:", self.suite.componente.nombre());
+        self.rotulo(o, &aviso, x + 20., y + 56., TAM, t.tenue, false);
         let negrita = self.fuentes.buscar("Carlito", true, false);
         for (i, (titulo, donde, fecha)) in filas.iter().enumerate() {
             let y0 = y + 72. + i as f32 * FILA;
@@ -505,8 +506,8 @@ mod pruebas {
     #[test]
     fn fechas_legibles() {
         let ahora = crate::recuperacion::ahora();
-        assert!(cuando(ahora).starts_with("hoy a las "));
-        assert!(cuando(ahora - 86_400).starts_with("ayer a las "));
-        assert!(cuando(1_000_000_000).starts_with("el 9-9-2001 a las "));
+        assert!(cuando(ahora).starts_with("de hoy a las "));
+        assert!(cuando(ahora - 86_400).starts_with("de ayer a las "));
+        assert!(cuando(1_000_000_000).starts_with("del 9-9-2001 a las "));
     }
 }
