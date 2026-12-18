@@ -11,7 +11,7 @@ pub fn intervalo(s: &str, total: usize) -> Result<Vec<usize>, String> {
         return Err("no hay páginas".into());
     }
     let mut v = vec![];
-    let num = |x: &str| x.trim().parse::<usize>().map_err(|_| format!("«{}» no es un número de página", x.trim()));
+    let num = |x: &str| x.trim().parse::<usize>().map_err(|_| trf!("«{}» no es un número de página", x.trim()));
     for parte in s.split([',', ';']).map(str::trim).filter(|p| !p.is_empty()) {
         let (a, b) = match parte.split_once(['-', '–']) {
             Some((a, b)) => (if a.trim().is_empty() { 1 } else { num(a)? }, if b.trim().is_empty() { total } else { num(b)? }),
@@ -35,7 +35,7 @@ pub fn intervalo(s: &str, total: usize) -> Result<Vec<usize>, String> {
         }
     }
     if v.is_empty() {
-        return Err(if total == 0 { "no hay páginas".into() } else { format!("escribe páginas entre 1 y {total}, como 1-3, 5") });
+        return Err(if total == 0 { "no hay páginas".into() } else { trf!("escribe páginas entre 1 y {}, como 1-3, 5", total) });
     }
     Ok(v)
 }

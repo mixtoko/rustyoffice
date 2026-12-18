@@ -131,7 +131,7 @@ impl App {
         o.push(Orden::Recorte { x: cuerpo[0], y: cuerpo[1], w: cuerpo[2], h: cuerpo[3] });
         for (b, s) in notas {
             let v = self.lineas(&s, 200., TAM, 8);
-            let w = v.iter().map(|l| self.ancho(l, TAM, false)).fold(0f32, f32::max).min(200.) + 16.;
+            let w = v.iter().map(|l| self.ancho_crudo(l, TAM, false)).fold(0f32, f32::max).min(200.) + 16.;
             let hh = v.len() as f32 * 18. + 10.;
             let (x, y) = (b[0] + b[2] + 14., b[1] - 4.);
             o.push(Orden::Linea { x0: b[0] + b[2], y0: b[1] + 2., x1: x, y1: y + 8., grosor: 1., color: 0x404040, patron: dibujo::Patron::Continuo });
@@ -139,7 +139,7 @@ impl App {
             o.push(Orden::Rect { x, y, w, h: hh, color: if self.oscuro { t.barra } else { 0xFFFFE1 } });
             o.extend(dibujo::marco(x, y, w, hh, 1., if self.oscuro { t.linea } else { 0x808080 }));
             for (i, l) in v.iter().enumerate() {
-                self.recortado(o, l, x + 8., y + 14. + i as f32 * 18., w - 12., TAM, t.texto);
+                self.recortado_crudo(o, l, x + 8., y + 14. + i as f32 * 18., w - 12., TAM, t.texto);
             }
         }
         o.push(Orden::FinRecorte);
@@ -148,7 +148,7 @@ impl App {
 
 impl Contenido for Nota {
     fn titulo(&self) -> String {
-        format!("Comentario de {}", nombre(self.celda))
+        trf!("Comentario de {}", nombre(self.celda))
     }
     fn ancho(&self) -> f32 {
         440.
@@ -175,7 +175,7 @@ impl Contenido for Nota {
 
 impl Contenido for Vinculo {
     fn titulo(&self) -> String {
-        format!("Hipervínculo de {}", nombre(self.celda))
+        trf!("Hipervínculo de {}", nombre(self.celda))
     }
     fn ancho(&self) -> f32 {
         500.

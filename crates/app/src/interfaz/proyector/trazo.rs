@@ -377,10 +377,10 @@ impl VistaLaminas {
 
 impl App {
     pub fn nuevo_dibujo(&mut self) {
-        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == format!("Dibujo {n}"))).unwrap_or(1);
+        let n = (1..).find(|n| !self.pestanas.iter().any(|p| p.titulo == trf!("Dibujo {}", n))).unwrap_or(1);
         let mut v = VistaLaminas::nueva(Editor::dibujo_en_blanco());
         v.poner_dibujo(Some(Box::default()));
-        self.anadir_nueva(format!("Dibujo {n}"), Vista::Laminas(Box::new(v)));
+        self.anadir_nueva(trf!("Dibujo {}", n), Vista::Laminas(Box::new(v)));
     }
     pub(in crate::interfaz) fn es_dibujo_actual(&mut self) -> bool {
         self.laminas().is_some_and(|v| v.es_dibujo())
@@ -412,7 +412,7 @@ impl App {
             }
             OpD::MenuFormas => {
                 let actual = self.laminas().and_then(|v| v.dib.as_ref().map(|d| d.forma)).unwrap_or(0);
-                let v = lista(FORMAS_DIBUJO.iter().enumerate().map(|(k, f)| (format!("{}{}", if k as u8 == actual { "✓ " } else { "     " }, f.0), od(OpD::Forma(k as u8)))).collect());
+                let v = lista(FORMAS_DIBUJO.iter().enumerate().map(|(k, f)| (format!("{}{}", if k as u8 == actual { "✓ " } else { "     " }, crate::idioma::tr(f.0)), od(OpD::Forma(k as u8)))).collect());
                 self.menu_op(Op::Dibujo(d), v);
             }
             OpD::Forma(k) => {
@@ -664,7 +664,7 @@ impl App {
                     v.dejar_texto();
                     v.sel.clear();
                     let rejilla = v.rejilla();
-                    o.extend([op("Pegar", "Ctrl+V", Accion::Pegar), op("Seleccionar todo", "Ctrl+A", Accion::Todo), raya(), op("Página nueva", "Ctrl+M", od(OpD::PaginaNueva)), op(if rejilla { "✓ Ajustar a la rejilla" } else { "Ajustar a la rejilla" }, "", od(OpD::Rejilla)), op("Ver la página entera", "Ctrl+0", Accion::Zoom(0))]);
+                    o.extend([op("Pegar", "Ctrl+V", Accion::Pegar), op("Seleccionar todo", "Ctrl+A", Accion::Todo), raya(), op("Página nueva", "Ctrl+M", od(OpD::PaginaNueva)), op(format!("{}{}", if rejilla { "✓ " } else { "" }, crate::idioma::tr("Ajustar a la rejilla")), "", od(OpD::Rejilla)), op("Ver la página entera", "Ctrl+0", Accion::Zoom(0))]);
                 }
             }
         }

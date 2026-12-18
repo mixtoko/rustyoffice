@@ -97,7 +97,7 @@ impl App {
                 let x_txt = corto(h.x);
                 let r_txt = corto(h.resultado);
                 self.rotulo(o, &format!("Hallado: {} = {x_txt}", campos[2].texto.trim().to_uppercase()), x + 12., yy + 10., TAM, t.texto, false);
-                self.rotulo(o, &format!("La fórmula da {r_txt}. ¿Poner ese valor en la celda?"), x + 12., yy + 30., TAM, t.tenue, false);
+                self.rotulo(o, &trf!("La fórmula da {}. ¿Poner ese valor en la celda?", r_txt), x + 12., yy + 30., TAM, t.tenue, false);
                 ("Aplicar", "Descartar")
             }
             None => ("Buscar", "Cancelar"),

@@ -83,7 +83,7 @@ impl App {
                     if encima {
                         o.push(Orden::Rect { x: r[0], y: r[1], w: r[2], h: r[3], color: t.encima });
                     }
-                    let s = format!("{} Otros estilos ({n})", if p.otros { "▾" } else { "▸" });
+                    let s = trf!("{} Otros estilos ({})", if p.otros { "▾" } else { "▸" }, n);
                     self.rotulo(o, &s, c[0] + 12., y + FILA / 2., 12., t.tenue, false);
                     self.zonas.push((r, Accion::Maq(Am::Otros)));
                 }
@@ -213,7 +213,7 @@ impl App {
                 ("Estilo siguiente", Valor::Elige(si, sig)),
             ]);
         }
-        Dialogo::nuevo(&format!("Modificar el estilo «{}»", nombre_visible(&x.nombre)), Para::ModEstilo(e.id.clone(), e.caracter), v, self.pestana_maq())
+        Dialogo::nuevo(&trf!("Modificar el estilo «{}»", nombre_visible(&x.nombre)), Para::ModEstilo(e.id.clone(), e.caracter), v, self.pestana_maq())
     }
     pub(super) fn aceptar_estilo(&mut self, d: &Dialogo) -> Result<(), String> {
         match &d.para {
@@ -231,7 +231,7 @@ impl App {
             Para::ModEstilo(id, caracter) => {
                 let Some(antes) = self.maq.estilos.iter().flat_map(|p| &p.lista).find(|x| &x.id == id).map(|x| x.datos.clone()) else { return Ok(()) };
                 let otros: Vec<String> = self.maq.estilos.iter().flat_map(|p| &p.lista).filter(|o| o.caracter == *caracter && &o.id != id && !o.id.starts_with('+')).map(|o| o.id.clone()).collect();
-                let num = |i: usize, que: &str| numero(&d.texto(i)).ok_or(format!("{que}: escribe un número"));
+                let num = |i: usize, que: &str| numero(&d.texto(i)).ok_or(trf!("{}: escribe un número", crate::idioma::tr(que)));
                 let nombre = d.texto(0).trim().to_string();
                 if nombre.is_empty() {
                     return Err("El estilo necesita un nombre".into());
