@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{OnceLock, RwLock};
 
-/// Más que esto no es un archivo de ajustes.
+/// Anything larger than this is not a settings file.
 const MAX_ARCHIVO: u64 = 64 << 10;
 pub const MINUTOS_DEFECTO: u32 = 10;
 pub const FUENTE_DEFECTO: &str = "Calibri";
@@ -33,7 +33,7 @@ pub enum Unidades {
 }
 #[allow(dead_code)] // API for rulers and page setup.
 impl Unidades {
-    /// Puntos tipográficos por unidad.
+    /// Typographic points per unit.
     pub fn puntos(self) -> f32 {
         match self {
             Unidades::Cm => 72. / 2.54,
@@ -69,7 +69,7 @@ impl Ajustes {
         }
         Ajustes { mapa }
     }
-    /// Lo que haya en el archivo; si no existe o no se entiende, lo de fábrica.
+    /// Whatever is in the file; if it does not exist or cannot be understood, the factory defaults.
     pub fn leer(ruta: &Path) -> Ajustes {
         use std::io::Read;
         let mut s = String::new();
@@ -86,7 +86,7 @@ impl Ajustes {
         }
         s
     }
-    /// Escribe en un temporal de la misma carpeta y lo cambia de una vez: nunca queda a medias.
+    /// Writes to a temporary file in the same folder and swaps it in one go: it is never left half written.
     pub fn guardar(&self, ruta: &Path) -> std::io::Result<()> {
         escribir_atomico(ruta, self.texto().as_bytes())
     }
@@ -94,7 +94,7 @@ impl Ajustes {
         self.mapa.get(k).map(String::as_str).filter(|v| !v.is_empty())
     }
     pub fn poner(&mut self, k: &str, v: impl Into<String>) {
-        // Una línea por ajuste: un salto lo partiría.
+        // One line per setting: a line break would split it.
         let v: String = v.into().chars().filter(|c| !c.is_control()).collect();
         self.mapa.insert(k.into(), v);
     }
@@ -105,7 +105,7 @@ impl Ajustes {
     pub fn nombre(&self) -> String {
         self.valor("nombre").map(str::to_string).unwrap_or_else(nombre_del_sistema)
     }
-    /// Cada cuántos minutos se hace la copia de recuperación; 0 es nunca.
+    /// How many minutes between recovery copies; 0 means never.
     pub fn minutos(&self) -> u32 {
         self.valor("recuperacion_minutos").and_then(|v| v.parse().ok()).map_or(MINUTOS_DEFECTO, |m: u32| m.min(240))
     }
@@ -131,7 +131,7 @@ impl Ajustes {
     }
 }
 
-/// Escritura atómica: temporal en la misma carpeta, a disco, y cambio de nombre.
+/// Atomic write: temporary file in the same folder, flushed to disk, then renamed.
 pub fn escribir_atomico(ruta: &Path, b: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     let dir = ruta.parent().ok_or_else(|| std::io::Error::other("ruta sin carpeta"))?;
@@ -161,17 +161,17 @@ fn global() -> &'static RwLock<Ajustes> {
     static A: OnceLock<RwLock<Ajustes>> = OnceLock::new();
     A.get_or_init(|| RwLock::new(ruta().map(|r| Ajustes::leer(&r)).unwrap_or_default()))
 }
-/// Copia de los ajustes de este proceso.
+/// This process's copy of the settings.
 pub fn actuales() -> Ajustes {
     global().read().unwrap_or_else(|e| e.into_inner()).clone()
 }
-/// Relee el archivo: otra ventana de la suite puede haberlo cambiado.
+/// Reads the file again: another window of the suite may have changed it.
 pub fn releer() -> Ajustes {
     let a = ruta().map(|r| Ajustes::leer(&r)).unwrap_or_default();
     *global().write().unwrap_or_else(|e| e.into_inner()) = a.clone();
     a
 }
-/// Cambia los ajustes partiendo de lo que hay en disco, y los guarda.
+/// Changes the settings starting from what is on disk, and saves them.
 pub fn cambiar(f: impl FnOnce(&mut Ajustes)) -> Result<(), String> {
     let mut a = releer();
     f(&mut a);
@@ -185,7 +185,7 @@ pub fn cambiar(f: impl FnOnce(&mut Ajustes)) -> Result<(), String> {
     Ok(())
 }
 
-/// Nombre para comentarios y control de cambios.
+/// Name for comments and track changes.
 #[allow(dead_code)] // API for other modules (comments, track changes, rulers…)
 pub fn nombre_usuario() -> String {
     actuales().nombre()
@@ -197,7 +197,7 @@ pub fn minutos_recuperacion() -> u32 {
 pub fn guardar_automatico() -> bool {
     actuales().guardar_auto()
 }
-/// Idioma por defecto del corrector, como `es-ES`.
+/// Default spell-checker language, as `es-ES`.
 pub fn idioma() -> String {
     actuales().idioma()
 }
@@ -205,7 +205,7 @@ pub fn idioma() -> String {
 pub fn unidades() -> Unidades {
     actuales().unidades()
 }
-/// Fuente y tamaño (en puntos) de los documentos nuevos.
+/// Font and size (in points) of new documents.
 #[allow(dead_code)] // API for other modules (comments, track changes, rulers…)
 pub fn fuente() -> String {
     actuales().fuente()
@@ -245,7 +245,7 @@ pub fn poner_tema(t: Option<bool>) {
     }
 }
 
-/// Nombre real de la cuenta (el campo GECOS), o el de usuario.
+/// Real name of the account (the GECOS field), or the user name.
 pub fn nombre_del_sistema() -> String {
     crate::plataforma::nombre_usuario().filter(|s| !s.is_empty()).or_else(|| std::env::var("USER").ok()).unwrap_or_default()
 }
@@ -273,7 +273,7 @@ mod pruebas {
     fn leer_y_escribir() {
         let d = std::env::temp_dir().join(format!("oficina-ajustes-{}", std::process::id()));
         let r = d.join("sub/ajustes");
-        // Sin archivo, lo de fábrica.
+        // Without a file, the factory defaults.
         let a = Ajustes::leer(&r);
         assert_eq!(a.minutos(), MINUTOS_DEFECTO);
         assert!(!a.guardar_auto());
@@ -294,7 +294,7 @@ mod pruebas {
         assert!(b.guardar_auto());
         assert_eq!(b.unidades(), Unidades::Pulgadas);
         assert_eq!(b.tam(), 12.5);
-        // Ningún temporal suelto.
+        // No stray temporary file.
         assert_eq!(std::fs::read_dir(r.parent().unwrap()).unwrap().count(), 1);
         std::fs::remove_dir_all(d).unwrap();
     }

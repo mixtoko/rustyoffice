@@ -1,5 +1,5 @@
-//! Una sola ventana por componente: la segunda ejecución le pasa sus archivos a la primera.
-//! El canal depende del sistema (socket Unix, o TCP local con testigo en Windows): ver `plataforma`.
+//! A single window per component: the second run hands its files to the first one.
+//! The channel depends on the system (Unix socket, or local TCP with a token on Windows): see `plataforma`.
 use crate::plataforma::{self, Escucha, Flujo};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -9,14 +9,14 @@ const ESPERA: Duration = Duration::from_secs(2);
 const MAXIMO: u64 = 1 << 20;
 
 pub enum Papel {
-    /// Otra ventana se ha hecho cargo.
+    /// Another window has taken over.
     Enviado,
     Principal(Escucha),
-    /// Sin socket: funciona, pero sin ventana única.
+    /// Without a socket: it works, but without a single window.
     Suelta,
 }
 
-/// Cada componente tiene la suya: Folio no recibe hojas de cálculo.
+/// Each component has its own: RustyWriter does not receive spreadsheets.
 pub fn ruta(c: crate::componente::Componente) -> Option<PathBuf> {
     plataforma::ruta_instancia(c.id())
 }
@@ -30,7 +30,7 @@ pub fn enviar(s: &Path, archivos: &[PathBuf]) -> std::io::Result<()> {
         v.push(0);
         v.extend(plataforma::bytes_de_ruta(a).ok_or(std::io::ErrorKind::InvalidInput)?.iter());
     }
-    // Con el testigo de quien lo pidió, la ventana puede ponerse delante.
+    // With the token of whoever asked for it, the window can come to the front.
     if let Some(t) = std::env::var_os("XDG_ACTIVATION_TOKEN").filter(|t| !t.is_empty() && !t.as_encoded_bytes().contains(&0)) {
         v.push(0);
         v.extend(crate::activar::PREFIJO.as_bytes());
@@ -50,7 +50,7 @@ pub fn papel(s: &Path, archivos: &[PathBuf]) -> Papel {
         match plataforma::ligar(s) {
             Ok(l) => return Papel::Principal(l),
             Err(e) if e.kind() == std::io::ErrorKind::AddrInUse => {
-                // Solo se quita si nadie lo atiende.
+                // It is only removed if nobody answers it.
                 match plataforma::conectar(s) {
                     Err(e) if e.kind() == std::io::ErrorKind::ConnectionRefused => {
                         let _ = std::fs::remove_file(s);

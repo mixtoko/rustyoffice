@@ -1,6 +1,6 @@
-//! Portapapeles con formato en Wayland: lee el HTML que dejan otras aplicaciones y, al copiar de
-//! un documento, ofrece HTML además del texto. El texto solo sigue con smithay-clipboard.
-//! Usa la misma conexión con una cola propia, como `arrastre`.
+//! Formatted clipboard on Wayland: reads the HTML other applications leave and, when copying from
+//! a document, offers HTML as well as text. Plain text still goes through smithay-clipboard.
+//! Uses the same connection with its own queue, like `arrastre`.
 use std::io::{Read, Write};
 use std::os::fd::AsFd;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -11,7 +11,7 @@ use wayland_client::{event_created_child, Connection, Dispatch, Proxy, QueueHand
 
 const HTML: &str = "text/html";
 const TEXTOS: [&str; 5] = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "STRING", "TEXT"];
-/// Lo más que se lee del portapapeles.
+/// The most that is read from the clipboard.
 const MAX: u64 = 8 << 20;
 
 struct Comun {
@@ -19,9 +19,9 @@ struct Comun {
     cola: QueueHandle<Estado>,
     gestor: WlDataDeviceManager,
     disp: Mutex<Option<WlDataDevice>>,
-    /// Lo que hay en el portapapeles, si trae HTML.
+    /// What is on the clipboard, if it carries HTML.
     oferta: Mutex<Option<WlDataOffer>>,
-    /// Número de la última pulsación: hace falta para quedarse con el portapapeles.
+    /// Serial of the last key or button press: it is needed to take ownership of the clipboard.
     serie: Mutex<Option<u32>>,
     fuente: Mutex<Option<WlDataSource>>,
 }
@@ -56,7 +56,7 @@ impl Dispatch<WlSeat, ()> for Estado {
 }
 impl Dispatch<WlKeyboard, ()> for Estado {
     fn event(s: &mut Self, _: &WlKeyboard, e: wl_keyboard::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
-        // El descriptor del mapa de teclas se cierra solo al soltarlo.
+        // The keymap descriptor closes itself when dropped.
         if let wl_keyboard::Event::Enter { serial, .. } | wl_keyboard::Event::Key { serial, .. } = e {
             *bloquear(&s.c.serie) = Some(serial);
         }
@@ -96,7 +96,7 @@ impl Dispatch<WlDataDevice, ()> for Estado {
                     v.destroy();
                 }
             }
-            // Lo que se arrastra lo lleva `arrastre`.
+            // Drag and drop is handled by `arrastre`.
             E::Enter { id: Some(o), .. } => o.destroy(),
             _ => {}
         }
@@ -110,7 +110,7 @@ impl Dispatch<WlDataSource, Arc<(String, String)>> for Estado {
         match e {
             wl_data_source::Event::Send { mime_type, fd } => {
                 let b = if mime_type == HTML { d.1.as_bytes() } else { d.0.as_bytes() };
-                // Quien lee puede tardar: se escribe aparte para no parar la cola.
+                // The reader may be slow: it is written separately so the queue does not stall.
                 let b = b.to_vec();
                 std::thread::spawn(move || {
                     let _ = std::fs::File::from(fd).write_all(&b);
@@ -129,7 +129,7 @@ impl Dispatch<WlDataSource, Arc<(String, String)>> for Estado {
 }
 
 /// # Safety
-/// `pantalla` debe ser un `wl_display` válido hasta que termine el proceso.
+/// `pantalla` must be a valid `wl_display` until the process ends.
 pub unsafe fn escuchar(pantalla: *mut std::ffi::c_void) {
     let b = wayland_backend::client::Backend::from_foreign_display(pantalla.cast());
     let cx = Connection::from_backend(b);
@@ -145,7 +145,7 @@ pub unsafe fn escuchar(pantalla: *mut std::ffi::c_void) {
     });
 }
 
-/// Se queda con el portapapeles ofreciendo texto y HTML. Devuelve si ha podido.
+/// Takes ownership of the clipboard, offering text and HTML. Returns whether it could.
 pub fn copiar(texto: String, html: String) -> bool {
     let Some(c) = COMUN.get() else { return false };
     let Some(serie) = *bloquear(&c.serie) else { return false };
@@ -162,7 +162,7 @@ pub fn copiar(texto: String, html: String) -> bool {
     c.cx.flush().is_ok()
 }
 
-/// HTML de lo que hay en el portapapeles, si lo trae.
+/// HTML of what is on the clipboard, if it carries any.
 pub fn html() -> Option<String> {
     let c = COMUN.get()?;
     let (r, w) = std::io::pipe().ok()?;
@@ -173,7 +173,7 @@ pub fn html() -> Option<String> {
     }
     c.cx.flush().ok()?;
     drop(w);
-    // Si quien lo ofrece no responde, se pega sin formato.
+    // If whoever offers it does not answer, it is pasted without formatting.
     let (tx, rx) = std::sync::mpsc::channel();
     std::thread::spawn(move || {
         let mut v = vec![];
@@ -184,7 +184,7 @@ pub fn html() -> Option<String> {
     decodificar(&v)
 }
 
-/// Algunos navegadores lo dan en UTF-16 con su marca al principio.
+/// Some browsers give it in UTF-16 with its byte order mark at the start.
 fn decodificar(v: &[u8]) -> Option<String> {
     let s = match v {
         [0xFF, 0xFE, r @ ..] => String::from_utf16_lossy(&r.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>()),

@@ -9,7 +9,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
-/// Marca al principio de un fallo de lectura: no es un error, es que hay que verlo fuera.
+/// Marker at the start of a read failure: it is not an error, the file has to be viewed outside.
 pub const AJENA: char = '\u{1}';
 pub fn ajena(e: &str) -> Option<String> {
     e.strip_prefix(AJENA).map(String::from)
@@ -29,7 +29,7 @@ fn extension(p: &Path) -> String {
     p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
 
-/// Tipo de OpenDocument por el contenido (o el ODF plano, por su raíz), o `None` si no lo es.
+/// OpenDocument type by content (or flat ODF, by its root), or `None` if it is not one.
 pub fn odf(p: &Path) -> Option<odf::Tipo> {
     let mut f = std::fs::File::open(p).ok()?;
     let mut ini = vec![0u8; 512];
@@ -40,7 +40,7 @@ pub fn odf(p: &Path) -> Option<odf::Tipo> {
     }
     let ext = extension(p);
     if ini.starts_with(b"PK") && matches!(ext.as_str(), "odt" | "ott" | "ods" | "ots" | "odp" | "otp" | "odg" | "otg") {
-        // `mimetype` comprimido o no el primero: hay que abrir el ZIP.
+        // `mimetype` compressed, or not first: the ZIP has to be opened.
         let m = Paquete::abrir(p).ok()?.parte("mimetype").ok()?;
         let m = String::from_utf8_lossy(&m);
         return [("text", odf::Tipo::Texto), ("spreadsheet", odf::Tipo::Hoja), ("presentation", odf::Tipo::Presentacion), ("graphics", odf::Tipo::Dibujo)]
@@ -88,7 +88,7 @@ pub fn tipo(p: &Path) -> Option<odf::Tipo> {
     odf(p)
 }
 
-/// Lee un archivo en OOXML: el propio, o la traducción si es OpenDocument; con sus avisos.
+/// Reads a file as OOXML: the file itself, or its translation if it is OpenDocument; with its warnings.
 pub fn leer(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
     let b = std::fs::read(p).map_err(|e| e.to_string())?;
     if b.starts_with(&binario::FIRMA) {
@@ -117,7 +117,7 @@ pub fn leer(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
     }
 }
 
-/// Paquete OOXML para los lectores: el archivo tal cual, o su traducción en memoria.
+/// OOXML package for the readers: the file as is, or its in-memory translation.
 pub fn paquete(p: &Path) -> Result<(Paquete, Vec<String>), String> {
     if !traducido(p) {
         return Paquete::abrir(p).map(|q| (q, vec![])).map_err(|e| e.to_string());
@@ -131,8 +131,8 @@ fn traducido(p: &Path) -> bool {
     compuesto(p) || odf(p).is_some()
 }
 
-/// Si escribir en `destino` es escribir OpenDocument: por la extensión o, si es el mismo
-/// archivo de la pestaña, por lo que era.
+/// Whether writing to `destino` means writing OpenDocument: by the extension or, if it is the tab's
+/// own file, by what it was.
 fn tipo_destino(destino: &Path, propio: &Path) -> Option<odf::Tipo> {
     match extension(destino).as_str() {
         "odt" | "ott" => Some(odf::Tipo::Texto),
@@ -144,7 +144,7 @@ fn tipo_destino(destino: &Path, propio: &Path) -> Option<odf::Tipo> {
     }
 }
 
-/// Lo que hay que escribir en `destino` a partir del OOXML de la pestaña, y las pérdidas.
+/// What has to be written to `destino` from the tab's OOXML, and what is lost.
 pub fn para_guardar(destino: &Path, propio: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>, Vec<String>), String> {
     if antigua(destino) {
         return Err("los formatos antiguos de Office no se escriben: usa Guardar como".into());
@@ -161,7 +161,7 @@ pub fn para_guardar(destino: &Path, propio: &Path, ooxml: Vec<u8>) -> Result<(Ve
                 odf::Tipo::Dibujo => odf::laminas::de_pptx_dibujo(&ooxml),
             }?;
             let mut avisos = c.avisos;
-            // Lo que no se tradujo al abrir tampoco llega al archivo nuevo.
+            // Whatever was not translated on opening does not reach the new file either.
             if odf(propio).is_some() {
                 if let Ok((_, mut antes)) = leer(propio) {
                     antes.retain(|a| !avisos.contains(a));
@@ -170,7 +170,7 @@ pub fn para_guardar(destino: &Path, propio: &Path, ooxml: Vec<u8>) -> Result<(Ve
             }
             Ok((c.bytes, avisos))
         }
-        // Lo traducido al abrir va sin comprimir, para abrir rápido; en disco, comprimido.
+        // What was translated on opening is stored uncompressed, to open fast; on disk, compressed.
         None if traducido(propio) => Ok((recomprimir(&ooxml)?, vec![])),
         None => Ok((ooxml, vec![])),
     }
@@ -180,14 +180,14 @@ fn recomprimir(b: &[u8]) -> Result<Vec<u8>, String> {
     let mut q = Paquete::de_bytes(b.to_vec()).map_err(|e| e.to_string())?;
     let nombres: Vec<String> = q.nombres().map(String::from).collect();
     for n in nombres {
-        // Marcadas como cambiadas, se vuelven a escribir comprimidas.
+        // Marked as changed, they are written again compressed.
         let v = q.parte(&n).map_err(|e| e.to_string())?;
         q.poner(&n, v);
     }
     q.escribir().map_err(|e| e.to_string())
 }
 
-/// El nombre con la extensión OOXML que corresponde a uno de OpenDocument o binario antiguo.
+/// The name with the OOXML extension that matches an OpenDocument or legacy binary one.
 pub fn en_ooxml(nombre: &str) -> String {
     let (base, ext) = nombre.rsplit_once('.').unwrap_or((nombre, ""));
     match ext.to_lowercase().as_str() {
@@ -198,7 +198,7 @@ pub fn en_ooxml(nombre: &str) -> String {
     }
 }
 
-/// Las pérdidas de guardar en un formato se cuentan una vez por archivo y sesión.
+/// Losses from saving in a format are reported once per file and session.
 pub fn avisar_una_vez(destino: &Path, avisos: &[String]) -> Option<String> {
     static VISTOS: Mutex<Vec<PathBuf>> = Mutex::new(Vec::new());
     if avisos.is_empty() {
@@ -212,7 +212,7 @@ pub fn avisar_una_vez(destino: &Path, avisos: &[String]) -> Option<String> {
     Some(avisos.join("; "))
 }
 
-/// Formatos en los que se puede guardar cada clase de pestaña con Guardar como.
+/// Formats each kind of tab can be saved in with Save As.
 pub const DE_TEXTO: &[&str] = &["docx", "odt", "txt", "html", "htm", "rtf"];
 pub const DE_HOJA: &[&str] = &["xlsx", "ods", "csv"];
 pub const DE_LAMINAS: &[&str] = &["pptx", "odp"];
@@ -237,19 +237,19 @@ mod pruebas {
         let odt = d.join("a.odt");
         std::fs::write(&odt, odt_minimo()).unwrap();
         assert_eq!(odf(&odt), Some(odf::Tipo::Texto));
-        // Con otra extensión manda el contenido.
+        // With another extension, the content decides.
         let raro = d.join("a.bin");
         std::fs::write(&raro, odt_minimo()).unwrap();
         assert_eq!(odf(&raro), Some(odf::Tipo::Texto));
         let (docx, _) = leer(&odt).unwrap();
         assert!(Paquete::de_bytes(docx.clone()).unwrap().existe("word/document.xml"));
-        // Guardar en el mismo .odt escribe ODT; como .docx, un DOCX comprimido.
+        // Saving to the same .odt writes ODT; as .docx, a compressed DOCX.
         let (b, _) = para_guardar(&odt, &odt, docx.clone()).unwrap();
         assert_eq!(odf::tipo(&b), Some(odf::Tipo::Texto));
         let (b, _) = para_guardar(&d.join("b.docx"), &odt, docx.clone()).unwrap();
         assert!(odf::tipo(&b).is_none() && b.len() < docx.len());
         assert!(para_guardar(&d.join("c.fodt"), &odt, docx).is_err());
-        // Una hoja ODS aún sin traductor: se ve fuera.
+        // An ODS spreadsheet still without a translator: it is viewed outside.
         let mut q = Paquete::nuevo(&[]);
         q.poner("mimetype", b"application/vnd.oasis.opendocument.spreadsheet".to_vec());
         let ods = d.join("h.ods");

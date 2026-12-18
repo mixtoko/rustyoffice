@@ -1,4 +1,4 @@
-//! Texto que se está escribiendo: cursor, selección y teclas de siempre.
+//! Text being typed: cursor, selection and the usual keys.
 use crate::interfaz::{Mods, Tecla};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -33,7 +33,7 @@ impl Campo {
     }
     pub fn insertar(&mut self, s: &str) {
         let (a, b) = self.rango();
-        // Más de lo que cabe en una celda no sirve para nada.
+        // More than fits in a cell is of no use.
         let s: String = s.chars().take(32_768).collect();
         self.texto.replace_range(a..b, &s);
         self.poner(a + s.len(), false);
@@ -75,7 +75,7 @@ impl Campo {
         let a = self.texto[..i].rfind('\n').map_or(0, |k| k + 1);
         (a, self.texto[i..].find('\n').map_or(self.texto.len(), |k| i + k))
     }
-    /// Sube o baja una línea, si la hay.
+    /// Moves up or down a line, if there is one.
     fn vertical(&mut self, d: i32, m: Mods) -> bool {
         let (a, b) = self.linea(self.cur);
         let col = self.texto[a..self.cur].chars().count();
@@ -94,7 +94,7 @@ impl Campo {
         self.poner(i, m.mayus);
         true
     }
-    /// Devuelve si la tecla era para el campo.
+    /// Returns whether the key was meant for the field.
     pub fn tecla(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> bool {
         let (a, b) = self.rango();
         match k {

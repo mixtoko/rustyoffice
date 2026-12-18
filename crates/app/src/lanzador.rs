@@ -1,5 +1,5 @@
-//! Ventana de RustyOffice sin archivos: documento nuevo, abrir y recientes.
-//! Lo que se elija se abre en su componente y el lanzador se cierra.
+//! RustyOffice window without files: new document, open, and recent files.
+//! Whatever is chosen opens in its component and the launcher closes.
 use crate::apoyo;
 use crate::componente::{Componente, EDITORES};
 use crate::interfaz::{Cursor, Emisor, Evento, Mods, Orden2, Tecla};
@@ -31,18 +31,18 @@ pub struct Lanzador {
     pintor: Pintor,
     oscuro: bool,
     lista: Vec<Reciente>,
-    /// Si cada uno sigue en su sitio; vacío mientras se comprueba.
+    /// Whether each one is still in place; empty while it is being checked.
     existe: Vec<bool>,
     zonas: Vec<(Caja, Boton)>,
     raton: (f32, f32),
     elegida: Option<usize>,
-    /// Desplazamiento de la lista, en píxeles.
+    /// Scroll offset of the list, in pixels.
     baja: f32,
-    /// Alto visible de la lista en el último dibujo.
+    /// Visible height of the list in the last draw.
     alto_lista: f32,
     nota: Option<String>,
     soltando: bool,
-    /// Lo que se entrega en cuanto llegue el testigo de activación.
+    /// What is handed over as soon as the activation token arrives.
     pendiente: Vec<(Componente, Vec<PathBuf>)>,
     /// Donate link; `None` hides it.
     donar: Option<&'static str>,
@@ -55,7 +55,7 @@ impl Lanzador {
         Lanzador::con_lista(emisor, oscuro, recientes::leer())
     }
     fn con_lista(emisor: Emisor, oscuro: bool, lista: Vec<Reciente>) -> Lanzador {
-        // Mirar si existen puede tardar (discos de red): en otro hilo.
+        // Checking whether they exist can take a while (network drives): in another thread.
         let rutas: Vec<PathBuf> = lista.iter().map(|r| r.ruta.clone()).collect();
         let em = emisor;
         std::thread::spawn(move || em(Evento::Existen(rutas.iter().map(|r| r.is_file()).collect())));
@@ -84,13 +84,13 @@ impl Lanzador {
         self.existe.get(i).copied().unwrap_or(true)
     }
 
-    // ---------- Acciones ----------
+    // ---------- Actions ----------
 
-    /// Abre los archivos en sus componentes.
+    /// Opens the files in their components.
     fn repartir(&mut self, v: Vec<PathBuf>) -> Option<Orden2> {
         self.entregar(reparto::agrupar(v, Componente::Folio))
     }
-    /// Primero se pide un testigo, para que la ventana que reciba esto se ponga delante.
+    /// First a token is requested, so that the window receiving this comes to the front.
     fn entregar(&mut self, g: Vec<(Componente, Vec<PathBuf>)>) -> Option<Orden2> {
         if g.is_empty() {
             return None;
@@ -147,7 +147,7 @@ impl Lanzador {
     fn zona(&self, x: f32, y: f32) -> Option<Boton> {
         self.zonas.iter().rev().find(|z| dentro(z.0, x, y)).map(|z| z.1)
     }
-    /// Lleva la elegida a la vista.
+    /// Scrolls the selected one into view.
     fn a_la_vista(&mut self) {
         if let Some(i) = self.elegida {
             let y = i as f32 * FILA;
@@ -160,7 +160,7 @@ impl Lanzador {
         self.baja = self.baja.clamp(0., max);
     }
 
-    // ---------- Dibujo ----------
+    // ---------- Drawing ----------
 
     /// Interface string, in the interface language.
     #[allow(clippy::too_many_arguments)]
@@ -180,7 +180,7 @@ impl Lanzador {
         let c = self.fuentes.buscar("Carlito", false, false);
         self.fuentes.ancho(&c, crate::idioma::tr(s)) * tam
     }
-    /// Texto que no pasa de `w`, cortado con puntos suspensivos. Never translated: names and paths.
+    /// Text no wider than `w`, cut with an ellipsis. Never translated: names and paths.
     #[allow(clippy::too_many_arguments)]
     fn recortado(&mut self, o: &mut Vec<Orden>, s: &str, x: f32, y: f32, w: f32, tam: f32, color: u32, negrita: bool) {
         let s: String = s.chars().take(300).map(|c| if c.is_control() { ' ' } else { c }).collect();
@@ -282,7 +282,7 @@ impl Lanzador {
                 None => carpeta(o, x0 + 22., y + 12., 26., t.tenue),
             }
             if !esta {
-                // Atenuado: el icono queda detrás de un velo del color del fondo.
+                // Dimmed: the icon sits behind a veil of the background colour.
                 o.push(Orden::Velo { x: x0 + 20., y: y + 10., w: 30., h: 30., color: t.campo, alfa: 0.6 });
             }
             let fecha = recientes::fecha_local(r.cuando);
@@ -295,7 +295,7 @@ impl Lanzador {
             let donde = if esta { recientes::carpeta(&r.ruta) } else { trf!("No está · {}", recientes::carpeta(&r.ruta)) };
             self.recortado(o, &donde, x0 + 62., y + 36., hueco, 12.5, t.tenue, false);
             if encima || self.elegida == Some(i) {
-                // Para quitarlo de la lista.
+                // To remove it from the list.
                 let q = [derecha - 24., y + (FILA - 2.) / 2. - 12., 24., 24.];
                 if dentro(q, self.raton.0, self.raton.1) {
                     o.push(Orden::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.linea });
@@ -309,7 +309,7 @@ impl Lanzador {
             }
         }
         o.push(Orden::FinRecorte);
-        // Lo que asoma fuera de la lista no se puede pulsar.
+        // What sticks out of the list cannot be clicked.
         self.zonas.retain(|z| !matches!(z.1, Boton::Fila(_) | Boton::Quitar(_)) || (z.0[1] + z.0[3] > ARRIBA && z.0[1] < ARRIBA + self.alto_lista));
         let total = self.lista.len() as f32 * FILA;
         if total > self.alto_lista {
@@ -320,7 +320,7 @@ impl Lanzador {
     }
 }
 
-/// Icono del componente, como los de `instalacion/`: `s` es el lado.
+/// Component icon, like the ones in `instalacion/`: `s` is the side.
 fn icono(o: &mut Vec<Orden>, c: Componente, x: f32, y: f32, s: f32) {
     let k = s / 128.;
     let r = |o: &mut Vec<Orden>, a: f32, b: f32, w: f32, h: f32, color: u32| o.push(Orden::Poligono { puntos: redondo(x + a * k, y + b * k, w * k, h * k, 9. * k), color });
@@ -363,17 +363,17 @@ fn icono(o: &mut Vec<Orden>, c: Componente, x: f32, y: f32, s: f32) {
             }
         }
     }
-    // Solo en el grande: en los pequeños de la lista sería ruido.
+    // Only on the big one: on the small ones in the list it would be noise.
     if s >= 30. {
         engranaje(o, x, y, k);
     }
 }
-/// El engranaje oxidado de los iconos, en la esquina; `k` es la escala de 128.
+/// The rusty gear of the icons, in the corner; `k` is the scale relative to 128.
 fn engranaje(o: &mut Vec<Orden>, x: f32, y: f32, k: f32) {
     let (cx, cy) = (x + 106. * k, y + 106. * k);
     let circulo = |r: f32| redondo(cx - r * k, cy - r * k, 2. * r * k, 2. * r * k, r * k);
     o.push(Orden::Poligono { puntos: circulo(21.), color: 0xFFFFFF });
-    // Ocho dientes: cada uno, dos puntos fuera y dos dentro.
+    // Eight teeth: each one, two points outside and two inside.
     let puntos = (0..32)
         .map(|i| {
             let a = (i as f32 * 11.25 + 5.6).to_radians();
@@ -384,7 +384,7 @@ fn engranaje(o: &mut Vec<Orden>, x: f32, y: f32, k: f32) {
     o.push(Orden::Poligono { puntos, color: 0xB7410E });
     o.push(Orden::Poligono { puntos: circulo(4.5), color: 0xFFFFFF });
 }
-/// Carpeta sencilla para «Abrir» y para lo que no es de ningún componente.
+/// Simple folder for «Abrir» and for whatever belongs to no component.
 fn carpeta(o: &mut Vec<Orden>, x: f32, y: f32, s: f32, color: u32) {
     let k = s / 24.;
     o.push(Orden::Poligono { puntos: vec![(x + 2. * k, y + 5. * k), (x + 9. * k, y + 5. * k), (x + 11. * k, y + 7. * k), (x + 22. * k, y + 7. * k), (x + 22. * k, y + 20. * k), (x + 2. * k, y + 20. * k)], color });
@@ -394,7 +394,7 @@ fn aspa(o: &mut Vec<Orden>, x: f32, y: f32, r: f32, color: u32) {
         o.push(Orden::Linea { x0: x - r, y0: y - r * s, x1: x + r, y1: y + r * s, grosor: 1.4, color, patron: dibujo::Patron::Continuo });
     }
 }
-/// Rectángulo de esquinas redondeadas como polígono.
+/// Rounded rectangle as a polygon.
 fn redondo(x: f32, y: f32, w: f32, h: f32, r: f32) -> Vec<(f32, f32)> {
     let r = r.min(w / 2.).min(h / 2.);
     let mut v = Vec::with_capacity(24);
@@ -472,7 +472,7 @@ impl crate::ventana::Pantalla for Lanzador {
         self.raton = (x, y);
         let ahora = self.zona(x, y);
         let cursor = if ahora.is_some() { Cursor::Mano } else { Cursor::Flecha };
-        // Al cambiar de fila aparece o se va la ×, aunque se siga en la misma zona.
+        // When changing row the × appears or goes away, even when staying in the same zone.
         (antes != ahora || dentro_antes != (x >= PANEL), cursor)
     }
     fn pulsar(&mut self, x: f32, y: f32, _: Mods, _: u32) -> Option<Orden2> {
@@ -526,7 +526,7 @@ impl crate::ventana::Pantalla for Lanzador {
         Some(Orden2::Salir)
     }
     fn vaciar(&mut self) {}
-    /// Entrega lo pendiente. Si todo va bien, el lanzador ya no hace falta.
+    /// Hands over what is pending. If all goes well, the launcher is no longer needed.
     fn con_testigo(&mut self) -> Option<Orden2> {
         let g = std::mem::take(&mut self.pendiente);
         if g.is_empty() {
@@ -593,7 +593,7 @@ mod pruebas {
         let (x, y) = centro(&l, Boton::Abrir);
         assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Dialogo));
         assert_eq!(l.tecla(Tecla::Letra('o'), Mods { ctrl: true, ..Default::default() }, None), Some(Orden2::Dialogo));
-        // Lo elegido en el diálogo, o soltado, se reparte.
+        // What was chosen in the dialog, or dropped, is dispatched.
         let v = vec![PathBuf::from("/lanzador/a.ods"), "/lanzador/b.pptx".into()];
         assert_eq!(l.evento(Evento::Abrir(v)), Some(Orden2::Testigo));
         assert_eq!(l.con_testigo(), Some(Orden2::Salir));
@@ -611,19 +611,19 @@ mod pruebas {
         l.evento(e);
         assert_eq!(l.existe, vec![false; 3]);
         pintar(&mut l);
-        // No existe: avisa y no se cierra.
+        // It does not exist: warns and does not close.
         let (x, y) = centro(&l, Boton::Fila(1));
         l.mover(x, y);
         pintar(&mut l);
         assert_eq!(l.pulsar(x, y, Mods::default(), 1), None);
         assert!(l.nota.is_some());
-        // La × aparece al pasar por encima.
+        // The × appears on hover.
         pintar(&mut l);
         let (x, y) = centro(&l, Boton::Quitar(1));
         l.pulsar(x, y, Mods::default(), 1);
         assert_eq!(l.lista.len(), 2);
         assert!(l.lista[1].ruta.to_string_lossy().ends_with("-2.pptx"));
-        // Con el teclado.
+        // With the keyboard.
         l.tecla(Tecla::Aba, Mods::default(), None);
         assert_eq!(l.elegida, Some(1));
         l.tecla(Tecla::Supr, Mods::default(), None);
@@ -686,7 +686,7 @@ mod pruebas {
     fn lista_larga_se_desplaza() {
         let (mut l, _rx) = lanzador(lista(40));
         pintar(&mut l);
-        // Solo se dibujan las filas que se ven.
+        // Only the visible rows are drawn.
         let filas = l.zonas.iter().filter(|z| matches!(z.1, Boton::Fila(_))).count();
         assert!(filas > 4 && filas < 12, "{filas}");
         l.tecla(Tecla::Fin, Mods::default(), None);
