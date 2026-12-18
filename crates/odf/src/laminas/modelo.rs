@@ -74,6 +74,55 @@ pub struct Caja {
     pub fh: bool,
     pub fv: bool,
 }
+impl Caja {
+    /// Punto de la caja sin girar, en fracciones de su ancho y su alto.
+    fn punto(&self, fx: f64, fy: f64) -> (f64, f64) {
+        (self.x as f64 + self.w as f64 * fx, self.y as f64 + self.h as f64 * fy)
+    }
+    /// Principio y fin de una línea o un conector: esquinas opuestas según los volteos, ya giradas.
+    pub fn extremos(&self) -> ((f64, f64), (f64, f64)) {
+        let (mut a, mut b) = (self.punto(0., 0.), self.punto(1., 1.));
+        if self.fh {
+            std::mem::swap(&mut a.0, &mut b.0);
+        }
+        if self.fv {
+            std::mem::swap(&mut a.1, &mut b.1);
+        }
+        if self.rot.abs() > 0.01 {
+            let (cx, cy) = self.punto(0.5, 0.5);
+            let (s, co) = self.rot.to_radians().sin_cos();
+            let g = |p: (f64, f64)| (cx + (p.0 - cx) * co - (p.1 - cy) * s, cy + (p.0 - cx) * s + (p.1 - cy) * co);
+            (a, b) = (g(a), g(b));
+        }
+        (a, b)
+    }
+    /// Punto de conexión `idx` con la convención de OOXML para un rectángulo: 0 arriba, 1 izquierda,
+    /// 2 abajo, 3 derecha (mitad del lado). Con giro, el punto gira con la forma.
+    pub fn conexion(&self, idx: u32) -> Option<(f64, f64)> {
+        let (fx, fy) = match idx {
+            0 => (0.5, 0.),
+            1 => (0., 0.5),
+            2 => (0.5, 1.),
+            3 => (1., 0.5),
+            _ => return None,
+        };
+        let p = self.punto(fx, fy);
+        if self.rot.abs() <= 0.01 {
+            return Some(p);
+        }
+        let (cx, cy) = self.punto(0.5, 0.5);
+        let (s, co) = self.rot.to_radians().sin_cos();
+        Some((cx + (p.0 - cx) * co - (p.1 - cy) * s, cy + (p.0 - cx) * s + (p.1 - cy) * co))
+    }
+}
+
+/// A qué formas se pega cada extremo de un conector: id de la forma y punto de conexión (convención
+/// de OOXML, ver `Caja::conexion`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Enlace {
+    pub ini: Option<(u32, u32)>,
+    pub fin: Option<(u32, u32)>,
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Cmd {
@@ -142,10 +191,14 @@ pub struct Forma {
     /// Marcador sin contenido propio: enseña el texto de ayuda del patrón.
     pub vacio: bool,
     pub descripcion: Option<String>,
+    /// Identificador de la forma en su lámina, solo si algo lo puede nombrar (un conector).
+    pub id: Option<u32>,
+    /// Formas a las que se pega un conector.
+    pub enlace: Option<Enlace>,
 }
 impl Forma {
     pub fn nueva(tipo: Tipo) -> Forma {
-        Forma { nombre: String::new(), caja: Caja::default(), tipo, relleno: None, linea: None, texto: None, marcador: None, vacio: false, descripcion: None }
+        Forma { nombre: String::new(), caja: Caja::default(), tipo, relleno: None, linea: None, texto: None, marcador: None, vacio: false, descripcion: None, id: None, enlace: None }
     }
 }
 
@@ -381,6 +434,26 @@ pub fn reducir(f: &mut Forma, pat: &Patron) {
         for tr in &mut p.tramos {
             let (Tramo::Texto(_, l) | Tramo::Salto(l) | Tramo::Campo(_, _, l)) = tr;
             q!(l, n.fin, fuente, tam, negrita, cursiva, subrayado, tachado, color, base);
+        }
+    }
+}
+
+/// Lo contrario de `reducir`: pone en un marcador lo que heredaba de su patrón, para escribirlo
+/// como una forma corriente (un dibujo no tiene marcadores).
+pub fn expandir(f: &mut Forma, pat: &Patron) {
+    let Some(m) = f.marcador else { return };
+    let Some(t) = &mut f.texto else { return };
+    for p in &mut t.parrafos {
+        let n = match m.clase {
+            Clase::Titulo | Clase::TituloCentrado => &pat.titulo,
+            Clase::Subtitulo => &pat.subtitulo,
+            Clase::Cuerpo | Clase::Objeto => pat.cuerpo.get(p.nivel as usize).unwrap_or(&pat.otro),
+            _ => &pat.otro,
+        };
+        p.sobre(n);
+        for tr in &mut p.tramos {
+            let (Tramo::Texto(_, l) | Tramo::Salto(l) | Tramo::Campo(_, _, l)) = tr;
+            l.sobre(&n.fin);
         }
     }
 }
