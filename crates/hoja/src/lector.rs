@@ -408,6 +408,14 @@ impl Lectura<'_> {
                 h.comentarios.insert(q, recortar(&t));
             }
         }
+        // Las que se ven siempre lo dicen en su dibujo.
+        if !h.comentarios.is_empty() {
+            for r in self.rels.values().filter(|r| r.tipo == "vmlDrawing") {
+                if let Ok(n) = p.xml(&r.destino) {
+                    h.notas_visibles.extend(crate::notas::visibles(&n).into_iter().filter(|q| h.comentarios.contains_key(q)));
+                }
+            }
+        }
         // Los comentarios modernos traen además una copia antigua con un texto de relleno.
         let personas: std::collections::HashMap<String, String> = match self.rels.values().any(|r| r.tipo == "threadedComment") {
             true => p.xml("xl/persons/person.xml").ok().iter().flat_map(|n| n.todos("person")).filter_map(|x| Some((x.atr("id")?.to_string(), x.atr("displayName")?.to_string()))).collect(),
@@ -434,6 +442,7 @@ impl Lectura<'_> {
             let mut l = Lector::nuevo(r)?;
             let (mut altos, mut autos) = (vec![], vec![]);
             let mut def_ancho = 64f64;
+            let mut orden_cf = 0;
             let mut dentro = false;
             loop {
                 match l.sig()? {
@@ -448,7 +457,7 @@ impl Lectura<'_> {
                         if !matches!(
                             &nombre[..],
                             b"sheetPr" | b"sheetProtection" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"hyperlinks"
-                                | b"conditionalFormatting" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"tableParts"
+                                | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"tableParts"
                                 | b"pageMargins" | b"pageSetup" | b"printOptions" | b"headerFooter" | b"rowBreaks" | b"colBreaks"
                                 | b"extLst" | b"oleObjects" | b"controls" | b"dimension"
                         ) {
@@ -565,15 +574,16 @@ impl Lectura<'_> {
                                 }
                             }
                             b"conditionalFormatting" => {
-                                let v = condicional::leer(&n, &|c| self.e.color(c), &mut h.avisos);
+                                let v = condicional::leer(&n, &|c| self.e.color(c), &mut h.avisos, &mut orden_cf);
                                 h.condicional.extend(v);
                             }
+                            b"dataValidations" => h.validaciones = crate::validacion::leer(&n),
                             b"autoFilter" => h.filtro = crate::filtro::Filtro::leer(&n),
                             b"drawing" => dibujo = n.rel("id").map(String::from),
                             b"tableParts" => tablas = n.todos("tablePart").filter_map(|t| Some(t.rel("id")?.to_string())).collect(),
                             b"extLst" => {
                                 if n.buscar("sparklineGroup").is_some() {
-                                    h.avisos.push("minigráficos no visibles".into());
+                                    h.minigraficos = crate::minigraficos::leer(&n, &|c| self.e.color(c));
                                 }
                                 let mut otras = false;
                                 n.recorrer(&mut |x| otras |= x.es("cfRule") && x.atr("type").is_some_and(|t| t != "dataBar"));
@@ -965,12 +975,12 @@ mod pruebas {
     }
     #[test]
     fn formulas() {
-        let l = libro("<sheetData><row r='1'><c r='A1'><f t='shared' ref='A1:A2' si='0'>SUM(B1,$C$1)</f><v>3</v></c></row><row r='2'><c r='A2'><f t='shared' si='0'/><v>4</v></c><c r='B2'><f>1.5+A1</f></c><c r='C2'><f>B2*2</f></c><c r='D2'><f>DSUM(1,A1,1)</f></c><c r='E2'><f>E2+1</f></c></row></sheetData>", &[], "");
+        let l = libro("<sheetData><row r='1'><c r='A1'><f t='shared' ref='A1:A2' si='0'>SUM(B1,$C$1)</f><v>3</v></c></row><row r='2'><c r='A2'><f t='shared' si='0'/><v>4</v></c><c r='B2'><f>1.5+A1</f></c><c r='C2'><f>B2*2</f></c><c r='D2'><f>CONVERT(1,\"m\",\"cm\")</f></c><c r='E2'><f>E2+1</f></c></row></sheetData>", &[], "");
         let h = &l.hojas[0];
         assert_eq!(l.editable(h, 1, 0), "=SUMA(B2;$C$1)");
         assert_eq!(l.visible(h, 1, 1), "4,5");
         assert_eq!(l.visible(h, 1, 2), "9");
-        assert_eq!(l.visible(h, 1, 3), "=BDSUMA(1;A1;1)");
+        assert_eq!(l.visible(h, 1, 3), "=CONVERTIR(1;\"m\";\"cm\")");
         assert_eq!(l.visible(h, 1, 4), "=E2+1");
         assert_eq!(h.avisos.len(), 2);
     }
@@ -988,7 +998,7 @@ mod pruebas {
         assert_eq!((0..4).map(|f| r(f, 1)).collect::<Vec<_>>(), [None, Some(0xFF00), None, None]);
         assert_eq!((r(0, 2), r(3, 2)), (Some(0), Some(0xFFFFFF)));
         assert_eq!(h.combinada(1, 5), Rango::leer("E1:F2"));
-        assert_eq!(h.avisos, ["iconos de formato condicional no visibles"]);
+        assert_eq!(h.avisos, ["regla de formato condicional no compatible"]);
     }
     #[test]
     fn iso() {

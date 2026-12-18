@@ -1,5 +1,6 @@
 //! Une la aplicación con la ventana, el teclado y el portapapeles.
 use crate::interfaz::{App, Cursor, Emisor, Evento, Mods, Orden2, Tecla};
+use crate::lanzador::Lanzador;
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -11,11 +12,125 @@ use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{Key, NamedKey};
 use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
 use winit::window::{CursorIcon, UserAttentionType, Window, WindowId};
+use crate::componente::Componente;
 
 type Superficie = softbuffer::Surface<Rc<Window>, Rc<Window>>;
 
-struct Marco {
-    app: App,
+/// Lo que se enseña en la ventana: un componente con sus pestañas, o el lanzador.
+pub trait Pantalla {
+    /// app_id de Wayland y WM_CLASS: el escritorio agrupa las ventanas por él.
+    fn id(&self) -> &'static str;
+    /// Tamaño inicial y mínimo, en píxeles lógicos.
+    fn tamano(&self) -> ((f64, f64), (f64, f64));
+    fn pintar(&mut self, px: &mut [u32], w: usize, h: usize, e: f32);
+    fn incompleto(&self) -> bool;
+    fn titulo(&self) -> String;
+    /// Para `OFICINA_MEDIR`: `None` mientras no hay nada que ver; luego, si ya está todo.
+    fn medida(&self) -> Option<bool>;
+    fn evento(&mut self, e: Evento) -> Option<Orden2>;
+    fn comprobar(&mut self);
+    fn mover(&mut self, x: f32, y: f32) -> (bool, Cursor);
+    fn pulsar(&mut self, x: f32, y: f32, m: Mods, veces: u32) -> Option<Orden2>;
+    fn soltar(&mut self, x: f32, y: f32) -> Option<Orden2>;
+    fn pulsar_medio(&mut self, x: f32, y: f32);
+    fn pulsar_derecho(&mut self, x: f32, y: f32);
+    fn rueda(&mut self, dx: f64, dy: f64, m: Mods);
+    fn tecla(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2>;
+    fn pegar(&mut self, s: &str);
+    fn coma_decimal(&self) -> bool;
+    fn salir(&mut self) -> Option<Orden2>;
+    /// Al terminar: suelta los documentos antes de cerrar la conexión.
+    fn vaciar(&mut self);
+    /// Ya está el testigo pedido con `Orden2::Testigo` (o no se puede tener).
+    fn con_testigo(&mut self) -> Option<Orden2> {
+        None
+    }
+    /// Whether pasting here would use the clipboard's HTML.
+    fn quiere_html(&self) -> bool {
+        false
+    }
+    /// Pastes with the clipboard's HTML, when there is any.
+    fn pegar_con(&mut self, s: &str, _html: Option<String>) {
+        self.pegar(s)
+    }
+    /// HTML of what was just copied, to offer it next to the text.
+    fn tomar_html(&mut self) -> Option<String> {
+        None
+    }
+}
+
+impl Pantalla for App {
+    fn id(&self) -> &'static str {
+        self.suite.componente.id()
+    }
+    fn tamano(&self) -> ((f64, f64), (f64, f64)) {
+        ((1180., 800.), (420., 300.))
+    }
+    fn pintar(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
+        App::pintar(self, px, w, h, e)
+    }
+    fn incompleto(&self) -> bool {
+        App::incompleto(self)
+    }
+    fn titulo(&self) -> String {
+        App::titulo(self)
+    }
+    fn medida(&self) -> Option<bool> {
+        let cargando = matches!(self.pestanas.first().map(|p| &p.vista), Some(crate::interfaz::Vista::Cargando));
+        (!cargando).then(|| !self.leyendo())
+    }
+    fn evento(&mut self, e: Evento) -> Option<Orden2> {
+        App::evento(self, e)
+    }
+    fn comprobar(&mut self) {
+        App::comprobar(self)
+    }
+    fn mover(&mut self, x: f32, y: f32) -> (bool, Cursor) {
+        App::mover(self, x, y)
+    }
+    fn pulsar(&mut self, x: f32, y: f32, m: Mods, veces: u32) -> Option<Orden2> {
+        App::pulsar(self, x, y, m, veces)
+    }
+    fn soltar(&mut self, x: f32, y: f32) -> Option<Orden2> {
+        App::soltar(self, x, y)
+    }
+    fn pulsar_medio(&mut self, x: f32, y: f32) {
+        App::pulsar_medio(self, x, y)
+    }
+    fn pulsar_derecho(&mut self, x: f32, y: f32) {
+        App::pulsar_derecho(self, x, y)
+    }
+    fn rueda(&mut self, dx: f64, dy: f64, m: Mods) {
+        App::rueda(self, dx, dy, m)
+    }
+    fn tecla(&mut self, k: Tecla, m: Mods, texto: Option<&str>) -> Option<Orden2> {
+        App::tecla(self, k, m, texto)
+    }
+    fn pegar(&mut self, s: &str) {
+        App::pegar(self, s)
+    }
+    fn quiere_html(&self) -> bool {
+        App::quiere_html(self)
+    }
+    fn pegar_con(&mut self, s: &str, html: Option<String>) {
+        App::pegar_con(self, s, html)
+    }
+    fn tomar_html(&mut self) -> Option<String> {
+        App::tomar_html(self)
+    }
+    fn coma_decimal(&self) -> bool {
+        App::coma_decimal(self)
+    }
+    fn salir(&mut self) -> Option<Orden2> {
+        App::salir(self)
+    }
+    fn vaciar(&mut self) {
+        self.pestanas.clear()
+    }
+}
+
+struct Marco<P: Pantalla> {
+    app: P,
     emisor: Emisor,
     ventana: Option<(Rc<Window>, Superficie)>,
     portapapeles: Option<smithay_clipboard::Clipboard>,
@@ -26,18 +141,39 @@ struct Marco {
     cursor: CursorIcon,
     titulo: String,
     medir: Option<Instant>,
+    /// Socket de la instancia única, que se quita al salir.
+    socket: Option<PathBuf>,
 }
 
-pub fn ejecutar(archivos: Vec<PathBuf>, oscuro: Option<bool>, inicio: Instant, escucha: impl FnOnce(Emisor)) -> Result<(), String> {
+/// Abre la ventana de un componente con sus archivos.
+pub fn componente(c: Componente, archivos: Vec<PathBuf>, oscuro: Option<bool>, inicio: Instant, socket: Option<PathBuf>, escucha: impl FnOnce(Emisor)) -> Result<(), String> {
+    ejecutar(
+        |em, oscuro| {
+            let mut app = App::nueva(em, oscuro);
+            app.suite.componente = c;
+            // La lectura empieza antes de que exista la ventana.
+            archivos.into_iter().for_each(|a| app.abrir(a));
+            app
+        },
+        oscuro,
+        inicio,
+        socket,
+        escucha,
+    )
+}
+/// Abre el lanzador.
+pub fn lanzador(oscuro: Option<bool>, inicio: Instant, socket: Option<PathBuf>, escucha: impl FnOnce(Emisor)) -> Result<(), String> {
+    ejecutar(Lanzador::nuevo, oscuro, inicio, socket, escucha)
+}
+
+fn ejecutar<P: Pantalla>(crear: impl FnOnce(Emisor, bool) -> P, oscuro: Option<bool>, inicio: Instant, socket: Option<PathBuf>, escucha: impl FnOnce(Emisor)) -> Result<(), String> {
     let bucle = EventLoop::<Evento>::with_user_event().build().map_err(|e| format!("no hay escritorio gráfico: {e}"))?;
     bucle.set_control_flow(ControlFlow::Wait);
     let p = std::sync::Mutex::new(bucle.create_proxy());
     let emisor: Emisor = Arc::new(move |e| {
         let _ = p.lock().unwrap_or_else(|e| e.into_inner()).send_event(e);
     });
-    let mut app = App::nueva(emisor.clone(), oscuro.unwrap_or(false));
-    // La lectura empieza antes de que exista la ventana.
-    archivos.into_iter().for_each(|a| app.abrir(a));
+    let app = crear(emisor.clone(), oscuro.unwrap_or(false));
     escucha(emisor.clone());
     if oscuro.is_none() {
         let em = emisor.clone();
@@ -59,11 +195,12 @@ pub fn ejecutar(archivos: Vec<PathBuf>, oscuro: Option<bool>, inicio: Instant, e
         cursor: CursorIcon::Default,
         titulo: String::new(),
         medir: std::env::var_os("OFICINA_MEDIR").map(|_| inicio),
+        socket,
     };
     bucle.run_app(&mut m).map_err(|e| e.to_string())
 }
 
-impl Marco {
+impl<P: Pantalla> Marco<P> {
     fn dibujar(&mut self) {
         let Some((w, s)) = &mut self.ventana else { return };
         let z = w.inner_size();
@@ -83,15 +220,23 @@ impl Marco {
             w.set_title(&t);
             self.titulo = t;
         }
-        if let Some(t) = self.medir {
-            let cargando = matches!(self.app.pestanas.first().map(|p| &p.vista), Some(crate::interfaz::Vista::Cargando));
-            if !cargando {
-                eprintln!("{} ms{}", t.elapsed().as_millis(), if self.app.leyendo() { " (primer contenido)" } else { " (completo)" });
-                if !self.app.leyendo() {
-                    self.medir = None;
-                }
+        if let (Some(t), Some(completo)) = (self.medir, self.app.medida()) {
+            eprintln!("{} ms{}", t.elapsed().as_millis(), if completo { " (completo)" } else { " (primer contenido)" });
+            if completo {
+                self.medir = None;
             }
         }
+    }
+    fn activar(&self, e: &ActiveEventLoop, t: String) {
+        use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        let Some((w, _)) = &self.ventana else { return };
+        if let (Ok(RawDisplayHandle::Wayland(d)), Ok(RawWindowHandle::Wayland(s))) = (e.display_handle().map(|d| d.as_raw()), w.window_handle().map(|h| h.as_raw())) {
+            // SAFETY: la pantalla y la superficie son las de esta ventana, que sigue viva.
+            if unsafe { crate::activar::activar(d.display.as_ptr(), s.surface.as_ptr(), t) }.is_some() {
+                return;
+            }
+        }
+        w.request_user_attention(Some(UserAttentionType::Informational));
     }
     fn repintar(&self) {
         if let Some((w, _)) = &self.ventana {
@@ -102,24 +247,33 @@ impl Marco {
         match o {
             Some(Orden2::Dialogo) => {
                 let em = self.emisor.clone();
+                let c = Componente::de_id(self.app.id()).unwrap_or_default();
                 std::thread::spawn(move || {
-                    let d = rfd::FileDialog::new()
-                        .set_title("Abrir")
-                        .add_filter("Documentos", &["xlsx", "xlsm", "xltx", "docx", "docm", "dotx", "pptx", "pptm", "ppsx", "csv", "tsv", "xls", "doc", "ods", "odt", "ppt", "odp", "rtf"])
-                        .add_filter("Todos los archivos", &["*"])
-                        .pick_files();
+                    let mut d = rfd::FileDialog::new().set_title("Abrir");
+                    // Primero lo suyo; lo demás también se puede elegir y va a su componente.
+                    if c != Componente::Oficina {
+                        d = d.add_filter(c.ficha().tipos, c.ficha().extensiones);
+                    }
+                    let d = d.add_filter("Todos los documentos", &crate::componente::todas_las_extensiones()).add_filter("Todos los archivos", &["*"]).pick_files();
                     if let Some(v) = d {
                         em(Evento::Abrir(v))
                     }
                 });
             }
-            Some(Orden2::Copiar(s)) => match &self.portapapeles {
-                Some(p) => p.store(s),
-                None => copiar_x11(s),
-            },
+            Some(Orden2::Copiar(s)) => {
+                // De un documento se copia también con formato.
+                let html = self.app.tomar_html().filter(|_| self.portapapeles.is_some());
+                if !html.is_some_and(|h| crate::portapapeles::copiar(s.clone(), h)) {
+                    match &self.portapapeles {
+                        Some(p) => p.store(s),
+                        None => copiar_x11(s),
+                    }
+                }
+            }
             Some(Orden2::Pegar) => {
                 if let Some(s) = self.portapapeles.as_ref().and_then(|p| p.load().ok()) {
-                    self.app.pegar(&s);
+                    let h = if self.app.quiere_html() { crate::portapapeles::html() } else { None };
+                    self.app.pegar_con(&s, h);
                 }
             }
             Some(Orden2::Fuera(d)) => {
@@ -132,8 +286,10 @@ impl Marco {
                     let ext = nombre.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
                         "pdf" => d.add_filter("PDF", &["pdf"]),
-                        "docx" => d.add_filter("Documento de Word", &["docx"]),
-                        "xlsx" => d.add_filter("Libro de Excel", &["xlsx"]).add_filter("CSV (solo esta hoja)", &["csv"]),
+                        "docx" => d.add_filter("Documento de Word", &["docx"]).add_filter("Documento de texto ODF", &["odt"]).add_filter("Texto sin formato", &["txt"]).add_filter("Página web", &["html"]),
+                        "odt" => d.add_filter("Documento de texto ODF", &["odt"]).add_filter("Documento de Word", &["docx"]),
+                        "xlsx" => d.add_filter("Libro de Excel", &["xlsx"]).add_filter("Hoja de cálculo ODF", &["ods"]).add_filter("CSV (solo esta hoja)", &["csv"]),
+                        "ods" => d.add_filter("Hoja de cálculo ODF", &["ods"]).add_filter("Libro de Excel", &["xlsx"]).add_filter("CSV (solo esta hoja)", &["csv"]),
                         "csv" => d.add_filter("CSV", &["csv"]).add_filter("Libro de Excel", &["xlsx"]),
                         e => d.add_filter("Mismo formato", &[e]),
                     };
@@ -157,6 +313,14 @@ impl Marco {
                 }
             }
             Some(Orden2::Salir) => e.exit(),
+            Some(Orden2::Testigo) => {
+                use winit::platform::startup_notify::WindowExtStartupNotify;
+                // La respuesta llega en `ActivationTokenDone`.
+                if self.ventana.as_ref().is_none_or(|(w, _)| w.request_activation_token().is_err()) {
+                    let o = self.app.con_testigo();
+                    return self.cumplir(e, o);
+                }
+            }
             None => {}
         }
         self.repintar();
@@ -178,17 +342,25 @@ fn copiar_x11(s: String) {
     });
 }
 
-impl ApplicationHandler<Evento> for Marco {
+impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
     fn resumed(&mut self, e: &ActiveEventLoop) {
         if self.ventana.is_some() {
             return;
         }
+        use winit::platform::startup_notify::{EventLoopExtStartupNotify, WindowAttributesExtStartupNotify};
         use winit::platform::wayland::WindowAttributesExtWayland;
-        let a = Window::default_attributes()
+        let ((w, h), (mw, mh)) = self.app.tamano();
+        let id = self.app.id();
+        let mut a = Window::default_attributes()
             .with_title(self.app.titulo())
-            .with_inner_size(winit::dpi::LogicalSize::new(1180., 800.))
-            .with_min_inner_size(winit::dpi::LogicalSize::new(420., 300.))
-            .with_name("oficina", "oficina");
+            .with_inner_size(winit::dpi::LogicalSize::new(w, h))
+            .with_min_inner_size(winit::dpi::LogicalSize::new(mw, mh))
+            .with_name(id, id);
+        // Con el testigo del lanzador el escritorio le da el foco a la ventana nueva.
+        if let Some(t) = e.read_token_from_env() {
+            winit::platform::startup_notify::reset_activation_token_env();
+            a = a.with_activation_token(t);
+        }
         let s = e.create_window(a).map_err(|e| e.to_string()).and_then(|w| {
             let w = Rc::new(w);
             let c = softbuffer::Context::new(w.clone()).map_err(|e| e.to_string())?;
@@ -198,7 +370,7 @@ impl ApplicationHandler<Evento> for Marco {
         match s {
             Ok(v) => self.ventana = Some(v),
             Err(m) => {
-                eprintln!("oficina: no se puede crear la ventana: {m}");
+                eprintln!("{}: no se puede crear la ventana: {m}", self.app.id());
                 std::process::exit(1);
             }
         }
@@ -207,11 +379,16 @@ impl ApplicationHandler<Evento> for Marco {
             unsafe {
                 self.portapapeles = Some(smithay_clipboard::Clipboard::new(d.display.as_ptr()));
                 crate::arrastre::escuchar(d.display.as_ptr(), self.emisor.clone());
+                crate::portapapeles::escuchar(d.display.as_ptr());
             }
         }
         self.repintar();
     }
     fn user_event(&mut self, e: &ActiveEventLoop, ev: Evento) {
+        if let Evento::Activar(t) = ev {
+            self.activar(e, t);
+            return;
+        }
         if matches!(&ev, Evento::Abrir(_)) {
             if let Some((w, _)) = &self.ventana {
                 w.focus_window();
@@ -224,11 +401,9 @@ impl ApplicationHandler<Evento> for Marco {
         self.cumplir(e, o);
     }
     fn exiting(&mut self, _: &ActiveEventLoop) {
-        self.app.pestanas.clear();
-        if let Some(r) = crate::instancia::ruta() {
-            if crate::ES_PRINCIPAL.load(std::sync::atomic::Ordering::Relaxed) {
-                let _ = std::fs::remove_file(r);
-            }
+        self.app.vaciar();
+        if let Some(r) = &self.socket {
+            let _ = std::fs::remove_file(r);
         }
         // Termina antes de que se cierre la conexión que usan los otros hilos.
         self.portapapeles = None;
@@ -246,6 +421,12 @@ impl ApplicationHandler<Evento> for Marco {
                 self.repintar();
             }
             WindowEvent::RedrawRequested => self.dibujar(),
+            WindowEvent::ActivationTokenDone { token, .. } => {
+                // La ventana que se abra, o la que reciba los archivos, lo usará para ponerse delante.
+                winit::platform::startup_notify::set_activation_token_env(token);
+                let o = self.app.con_testigo();
+                self.cumplir(e, o);
+            }
             WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => self.repintar(),
             WindowEvent::DroppedFile(p) => {
                 self.app.evento(Evento::Abrir(vec![p]));
@@ -337,6 +518,7 @@ impl ApplicationHandler<Evento> for Marco {
                         NamedKey::F4 => Tecla::F4,
                         NamedKey::F3 => Tecla::F3,
                         NamedKey::F5 => Tecla::F5,
+                        NamedKey::F7 => Tecla::F7,
                         NamedKey::Space => Tecla::Letra(' '),
                         _ => return,
                     },

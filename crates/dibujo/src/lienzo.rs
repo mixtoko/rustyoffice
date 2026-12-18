@@ -89,6 +89,31 @@ impl<'a> Lienzo<'a> {
             }
         }
     }
+    /// Copia una imagen ya dibujada de `w`×`h` puntos con su esquina en (x, y).
+    pub fn volcar(&mut self, x: i32, y: i32, w: usize, h: usize, src: &[u32]) {
+        self.mezclar(x, y, w, h, src, 1.);
+    }
+    /// Lo mismo, encima de lo que hay con opacidad `alfa`: así se funden dos imágenes.
+    pub fn mezclar(&mut self, x: i32, y: i32, w: usize, h: usize, src: &[u32], alfa: f32) {
+        if src.len() < w * h || w > i32::MAX as usize || h > i32::MAX as usize {
+            return;
+        }
+        let c = self.recorte.cortar(Caja { x0: x, y0: y, x1: x.saturating_add(w as i32), y1: y.saturating_add(h as i32) });
+        if c.vacia() || alfa <= 0. {
+            return;
+        }
+        let a = (alfa.min(1.) * 255.) as u32;
+        for yy in c.y0..c.y1 {
+            let o = (yy - y) as usize * w + (c.x0 - x) as usize;
+            let s = &src[o..o + (c.x1 - c.x0) as usize];
+            let d = self.fila(yy, c.x0, c.x1);
+            if a >= 255 {
+                d.copy_from_slice(s);
+            } else {
+                d.iter_mut().zip(s).for_each(|(d, s)| *d = mezcla(*d, *s, a));
+            }
+        }
+    }
     pub fn linea(&mut self, a: (f32, f32), b: (f32, f32), grosor: f32, color: Color, p: Patron) {
         let g = grosor.max(1.).round();
         let (dx, dy) = (b.0 - a.0, b.1 - a.1);
@@ -660,6 +685,19 @@ mod pruebas {
         l.sacar_recorte();
         assert_eq!(px.iter().filter(|p| **p != 0).count(), 9);
         assert_eq!((px[22], px[44], px[55]), (9, 9, 0));
+    }
+    #[test]
+    fn volcar_y_mezclar() {
+        let mut px = vec![0u32; 100];
+        let mut l = Lienzo::nuevo(&mut px, 10, 10);
+        let src = vec![0xFF00FF; 16];
+        // Medio fuera: solo lo que cae dentro.
+        l.volcar(8, 8, 4, 4, &src);
+        l.mezclar(0, 0, 4, 4, &src, 0.5);
+        l.volcar(0, 0, 4, 4, &src[..3]);
+        assert_eq!(px.iter().filter(|p| **p == 0xFF00FF).count(), 4);
+        assert_eq!(px[99], 0xFF00FF);
+        assert!(px[0] > 0x700070 && px[0] < 0x900090 && px[0] & 0xFF00 == 0, "{:X}", px[0]);
     }
     #[test]
     fn poligono_suave() {

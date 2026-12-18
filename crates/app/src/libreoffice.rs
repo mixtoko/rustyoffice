@@ -12,7 +12,7 @@ static TURNO: Mutex<()> = Mutex::new(());
 
 pub fn cache() -> Option<PathBuf> {
     let d = std::env::var_os("XDG_CACHE_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-    d.or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".cache"))).map(|d| d.join("oficina"))
+    d.or_else(|| std::env::var_os("HOME").map(|h| Path::new(&h).join(".cache"))).map(|d| crate::componente::carpeta(&d))
 }
 
 fn carpeta(p: &Path) -> std::io::Result<()> {
