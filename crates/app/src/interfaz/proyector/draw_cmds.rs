@@ -24,6 +24,8 @@ pub(in crate::interfaz) enum DrawCmd {
     LayersDialog,
     /// The line tool, drawing a dimension line.
     MeasureTool,
+    /// The chosen shapes as an image: PNG, or SVG if true.
+    ExportSelection(bool),
 }
 
 pub(super) fn help(c: DrawCmd) -> &'static str {
@@ -112,6 +114,7 @@ impl App {
             DrawCmd::Fill(k) => self.set_fill(k, ids),
             DrawCmd::PageDialog => self.open_page_dialog(),
             DrawCmd::LayersDialog => self.open_layers_dialog(),
+            DrawCmd::ExportSelection(svg) => return self.ask_export_selection(svg),
             DrawCmd::MeasureTool => {
                 self.op_dibujo(OpD::Herr(HERRAMIENTAS.iter().position(|h| *h == Herr::Linea).unwrap_or(0) as u8));
                 self.laminas()?.dib.as_mut()?.measure = true;

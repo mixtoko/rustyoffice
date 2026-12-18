@@ -455,7 +455,7 @@ impl App {
     /// Draws the slide or page in view and writes it as PNG, or as SVG if the name says so.
     /// A copy: the document stays as it was.
     pub(in crate::interfaz) fn exportar_imagen(&mut self, ruta: PathBuf) -> Option<Orden2> {
-        if self.exportar_todas(&ruta) {
+        if self.exportar_todas(&ruta) || self.export_selection(&ruta) {
             return None;
         }
         let svg = ruta.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
