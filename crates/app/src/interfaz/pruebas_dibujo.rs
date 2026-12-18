@@ -286,3 +286,42 @@ fn exportar_la_pagina_a_png_y_svg() {
     assert!(b.app.pestanas[0].cambiado());
     std::fs::remove_dir_all(&d).unwrap();
 }
+
+/// Frame times while dragging on a busy page: `cargo test --release medir_arrastre -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn medir_arrastre() {
+    let mut b = dibujo();
+    let mut ids = vec![];
+    for i in 0..120 {
+        let (x, y) = (20. + (i % 12) as f32 * 66., 20. + (i / 12) as f32 * 56.);
+        ids.push(trazar(&mut b, [5, 6, 2][i % 3], (x, y), (x + 50., y + 40.)));
+    }
+    let mut medir = |b: &mut Banco, que: &str, a: (f32, f32), z: (f32, f32)| {
+        b.app.mover(a.0, a.1);
+        b.app.pulsar(a.0, a.1, Mods::default(), 1);
+        let mut t = vec![];
+        for k in 1..=60 {
+            let q = (a.0 + (z.0 - a.0) * k as f32 / 60., a.1 + (z.1 - a.1) * k as f32 / 60.);
+            let t0 = std::time::Instant::now();
+            b.app.mover(q.0, q.1);
+            b.pintar();
+            t.push(t0.elapsed().as_secs_f64() * 1000.);
+        }
+        b.app.soltar(z.0, z.1);
+        t.sort_by(f64::total_cmp);
+        println!("{que}: mediana {:.2} ms, peor {:.2} ms", t[30], t[59]);
+    };
+    let c = pant(&mut b, (45., 40.));
+    medir(&mut b, "mover una forma entre 120", c, (c.0 + 300., c.1 + 200.));
+    herramienta(&mut b, 5);
+    let (p, q) = (pant(&mut b, (300., 300.)), pant(&mut b, (500., 450.)));
+    medir(&mut b, "dibujar un rectángulo", p, q);
+    herramienta(&mut b, 4);
+    medir(&mut b, "mano alzada", p, q);
+    let f = forma(&mut b, ids[0]);
+    vd(&mut b).sel = vec![ids[0]];
+    b.pintar();
+    let asa = pant(&mut b, (f.caja[0] + f.caja[2] / 2., f.caja[1]));
+    medir(&mut b, "girar", (asa.0, asa.1 - 22.), (asa.0 + 200., asa.1 + 100.));
+}

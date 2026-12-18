@@ -147,7 +147,7 @@ pub(in crate::interfaz) fn archivo_dibujo() -> Vec<barra::Opcion> {
 }
 /// Whether a file is an OpenDocument drawing (by its content, or a flat one by its root).
 pub(super) fn es_dibujo(ruta: &Path) -> bool {
-    !ruta.as_os_str().is_empty() && crate::formatos::tipo(ruta) == Some(odf::Tipo::Dibujo)
+    !ruta.as_os_str().is_empty() && crate::formatos::odf(ruta) == Some(odf::Tipo::Dibujo)
 }
 
 /// A connection site of a shape as drawn: 0 top, 1 left, 2 bottom, 3 right.
