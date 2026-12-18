@@ -1329,3 +1329,4 @@ del {}-{}-{} a las {}	from {}-{}-{} at {}
 y {} más: aparecerán al recuperar o descartar estos	and {} more: they will appear after recovering or discarding these
 {} no se cerró bien. Tenías estos cambios sin guardar:	{} did not close properly. You had these unsaved changes:
 Versión {}	Version {}
+Aquí saldrán también tus plantillas: guárdalas con Archivo > Guardar como plantilla	Your own templates will appear here too: save them with File > Save as Template

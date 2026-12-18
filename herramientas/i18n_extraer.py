@@ -142,7 +142,8 @@ def parece_ui(s):
     t = s.strip()
     if len(t) < 2 or not ESPANOL.search(t):
         return False
-    if any(x in t for x in ('<', '>', '\\', '{', '}', '::', '=', '_', '#', '@')):
+    # ' > ' is a menu path (File > Save), not markup.
+    if any(x in t.replace(' > ', ' ') for x in ('<', '>', '\\', '{', '}', '::', '=', '_', '#', '@')):
         return False
     if re.search(r'\w[:/.]\w', t) and ' ' not in t:
         return False  # paths, XML names, versions
