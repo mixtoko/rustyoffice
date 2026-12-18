@@ -214,7 +214,7 @@ fn guarda_pregunta_y_no_pierde_nada() {
     // El nombre sin extensión la recibe.
     b.app.evento(Evento::Guardar(id, Some(dir.join("libro"))));
     assert!(ruta.exists() && !b.app.pestanas[0].cambiado(), "{}", b.nota());
-    assert_eq!(b.app.titulo(), "libro.xlsx — Oficina");
+    assert_eq!(b.app.titulo(), "libro.xlsx — RustyOffice");
     b.app.comprobar();
     assert!(!b.app.leyendo(), "lo guardado por la propia aplicación no se relee");
     // Cerrar con cambios pregunta.

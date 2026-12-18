@@ -1,7 +1,7 @@
 //! Los componentes de la suite: nombres, identificadores, iconos y tipos de archivo.
 //! Todo lo que los distingue vive en `FICHAS`: renombrar uno es cambiar su línea.
 use crate::interfaz::{clase, Clase};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Componente {
@@ -16,6 +16,8 @@ pub enum Componente {
 pub struct Ficha {
     /// Nombre del enlace, app_id de Wayland, WM_CLASS, icono, `.desktop` y socket.
     pub id: &'static str,
+    /// El que tuvo antes, para entender las órdenes y los `.desktop` viejos.
+    pub antes: &'static str,
     pub nombre: &'static str,
     pub generico: &'static str,
     /// Lo que abre, para el filtro del diálogo de abrir.
@@ -36,8 +38,9 @@ pub struct Ficha {
 
 const FICHAS: [Ficha; 4] = [
     Ficha {
-        id: "oficina",
-        nombre: "Oficina",
+        id: "rustyoffice",
+        antes: "oficina",
+        nombre: "RustyOffice",
         generico: "Documentos, hojas de cálculo y presentaciones",
         tipos: "Documentos",
         comentario: "Crear documentos y abrir los recientes",
@@ -50,8 +53,9 @@ const FICHAS: [Ficha; 4] = [
         mime: &[],
     },
     Ficha {
-        id: "folio",
-        nombre: "Folio",
+        id: "rustywriter",
+        antes: "folio",
+        nombre: "RustyWriter",
         generico: "Procesador de textos",
         tipos: "Textos",
         comentario: "Escribir y editar documentos de texto",
@@ -74,8 +78,9 @@ const FICHAS: [Ficha; 4] = [
         ],
     },
     Ficha {
-        id: "abaco",
-        nombre: "Ábaco",
+        id: "rustycalc",
+        antes: "abaco",
+        nombre: "RustyCalc",
         generico: "Hoja de cálculo",
         tipos: "Hojas de cálculo",
         comentario: "Hacer cuentas, tablas y gráficos",
@@ -98,8 +103,9 @@ const FICHAS: [Ficha; 4] = [
         ],
     },
     Ficha {
-        id: "proyector",
-        nombre: "Proyector",
+        id: "rustyimpress",
+        antes: "proyector",
+        nombre: "RustyImpress",
         generico: "Presentaciones",
         tipos: "Presentaciones",
         comentario: "Ver y presentar diapositivas",
@@ -140,9 +146,9 @@ impl Componente {
     /// Por su identificador o su nombre visible, sin importar mayúsculas.
     pub fn de_id(s: &str) -> Option<Componente> {
         let s = s.trim().to_lowercase();
-        TODOS.into_iter().find(|c| c.id() == s || c.nombre().to_lowercase() == s)
+        TODOS.into_iter().find(|c| c.id() == s || c.nombre().to_lowercase() == s || c.ficha().antes == s)
     }
-    /// Por el nombre con que se ha llamado al programa (`folio`, `/ruta/abaco`…).
+    /// Por el nombre con que se ha llamado al programa (`rustywriter`, `/ruta/rustycalc`…).
     pub fn de_programa(argv0: &str) -> Componente {
         let n = Path::new(argv0).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         Componente::de_id(&n).unwrap_or_default()
@@ -163,6 +169,21 @@ impl Componente {
         let ext = p.extension()?.to_string_lossy().to_lowercase();
         EDITORES.into_iter().find(|c| c.ficha().extensiones.contains(&ext.as_str()))
     }
+}
+
+/// Carpeta de la suite dentro de `base` (`~/.config`, `~/.local/state`, `~/.cache`).
+/// La primera vez se renombra la del nombre anterior: no se pierden ni el tema ni los recientes.
+pub fn carpeta(base: &Path) -> PathBuf {
+    let f = Componente::Oficina.ficha();
+    let nueva = base.join(f.id);
+    if std::fs::symlink_metadata(&nueva).is_err() {
+        let vieja = base.join(f.antes);
+        if vieja.is_dir() {
+            // Si otra ventana se adelanta, falla sin más: la carpeta ya estará en su sitio.
+            let _ = std::fs::rename(&vieja, &nueva);
+        }
+    }
+    nueva
 }
 
 /// Extensiones de todos los componentes.
@@ -216,12 +237,15 @@ mod pruebas {
     use super::*;
     #[test]
     fn por_nombre_del_programa() {
-        assert_eq!(Componente::de_programa("/home/x/.local/bin/folio"), Componente::Folio);
-        assert_eq!(Componente::de_programa("abaco"), Componente::Abaco);
-        assert_eq!(Componente::de_programa("proyector"), Componente::Proyector);
-        assert_eq!(Componente::de_programa("oficina"), Componente::Oficina);
+        assert_eq!(Componente::de_programa("/home/x/.local/bin/rustywriter"), Componente::Folio);
+        assert_eq!(Componente::de_programa("rustycalc"), Componente::Abaco);
+        assert_eq!(Componente::de_programa("rustyimpress"), Componente::Proyector);
+        assert_eq!(Componente::de_programa("rustyoffice"), Componente::Oficina);
         assert_eq!(Componente::de_programa("target/release/app"), Componente::Oficina);
-        assert_eq!(Componente::de_id("Ábaco"), Some(Componente::Abaco));
+        assert_eq!(Componente::de_id("RustyCalc"), Some(Componente::Abaco));
+        // Los nombres viejos se siguen entendiendo.
+        assert_eq!(Componente::de_id("abaco"), Some(Componente::Abaco));
+        assert_eq!(Componente::de_programa("/x/folio"), Componente::Folio);
         assert_eq!(Componente::de_id("nada"), None);
     }
     #[test]
@@ -240,7 +264,7 @@ mod pruebas {
     }
     #[test]
     fn manda_el_contenido() {
-        // Un libro de Excel con nombre de .doc va a Ábaco.
+        // Un libro de Excel con nombre de .doc va a las hojas.
         let p = std::env::temp_dir().join(format!("oficina-componente-{}.doc", std::process::id()));
         let mut q = ::hoja::nuevo::plantilla("Hoja1");
         std::fs::write(&p, q.escribir().unwrap()).unwrap();
@@ -266,22 +290,38 @@ mod pruebas {
         }
     }
     #[test]
+    fn carpeta_vieja_se_renombra() {
+        let base = std::env::temp_dir().join(format!("oficina-carpeta-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(base.join("oficina")).unwrap();
+        std::fs::write(base.join("oficina/recientes"), "1\t/a.docx\n").unwrap();
+        let c = carpeta(&base);
+        assert_eq!(c, base.join("rustyoffice"));
+        assert_eq!(std::fs::read_to_string(c.join("recientes")).unwrap(), "1\t/a.docx\n");
+        assert!(!base.join("oficina").exists());
+        // Si ya existe la nueva, la vieja no se toca.
+        std::fs::create_dir_all(base.join("oficina")).unwrap();
+        carpeta(&base);
+        assert!(base.join("oficina").exists() && c.join("recientes").exists());
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+    #[test]
     fn archivo_de_escritorio() {
-        let s = escritorio(Componente::Folio, "/home/a b/.local/bin/folio");
+        let s = escritorio(Componente::Folio, "/home/a b/.local/bin/rustywriter");
         assert!(s.starts_with("[Desktop Entry]\n"));
-        assert!(s.contains("\nName=Folio\n"));
-        assert!(s.contains("\nExec=\"/home/a b/.local/bin/folio\" %F\n"));
-        assert!(s.contains("\nStartupWMClass=folio\n"));
-        assert!(s.contains("\nIcon=folio\n"));
+        assert!(s.contains("\nName=RustyWriter\n"));
+        assert!(s.contains("\nExec=\"/home/a b/.local/bin/rustywriter\" %F\n"));
+        assert!(s.contains("\nStartupWMClass=rustywriter\n"));
+        assert!(s.contains("\nIcon=rustywriter\n"));
         assert!(s.contains("application/vnd.oasis.opendocument.text;"));
-        assert!(s.contains("[Desktop Action nuevo-folio]\nName=Nuevo texto\nExec=\"/home/a b/.local/bin/folio\" --nuevo\n"));
-        let l = escritorio(Componente::Oficina, "/o/oficina");
-        assert!(l.contains("\nExec=\"/o/oficina\" %F\n"));
-        assert!(l.contains("Exec=\"/o/oficina\" --componente abaco --nuevo\n"));
+        assert!(s.contains("[Desktop Action nuevo-rustywriter]\nName=Nuevo texto\nExec=\"/home/a b/.local/bin/rustywriter\" --nuevo\n"));
+        let l = escritorio(Componente::Oficina, "/o/rustyoffice");
+        assert!(l.contains("\nExec=\"/o/rustyoffice\" %F\n"));
+        assert!(l.contains("Exec=\"/o/rustyoffice\" --componente rustycalc --nuevo\n"));
         // Sin enlace con su nombre, se pide el componente.
-        assert!(escritorio(Componente::Abaco, "/o/oficina").contains("\nExec=\"/o/oficina\" --componente abaco %F\n"));
+        assert!(escritorio(Componente::Abaco, "/o/rustyoffice").contains("\nExec=\"/o/rustyoffice\" --componente rustycalc %F\n"));
         assert!(!l.contains("MimeType"), "el lanzador no se ofrece en «Abrir con»");
-        assert!(l.contains("Actions=nuevo-folio;nuevo-abaco;\n"));
+        assert!(l.contains("Actions=nuevo-rustywriter;nuevo-rustycalc;\n"));
         assert!(!escritorio(Componente::Proyector, "/p").contains("Actions"));
         assert_eq!(comillas("a\"$`\\b"), "\"a\\\\\"\\\\$\\\\`\\\\\\\\b\"");
     }

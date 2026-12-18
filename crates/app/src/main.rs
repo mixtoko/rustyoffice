@@ -1,4 +1,4 @@
-//! Oficina: suite rápida de documentos. Un solo programa para Folio, Ábaco, Proyector y el lanzador.
+//! RustyOffice: suite rápida de documentos. Un solo programa para RustyWriter, RustyCalc, RustyImpress y el lanzador.
 mod activar;
 mod arrastre;
 mod campo;
@@ -79,7 +79,7 @@ pub static EN_ESCRITORIO: AtomicBool = AtomicBool::new(false);
 
 fn ajuste_tema() -> Option<PathBuf> {
     let d = std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-    d.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config"))).map(|d| d.join("oficina/tema"))
+    d.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config"))).map(|d| componente::carpeta(&d).join("tema"))
 }
 fn guardar_tema(oscuro: bool) {
     if let Some(p) = ajuste_tema() {
@@ -107,21 +107,22 @@ fn tema_del_sistema() -> Option<bool> {
     Some(t.split_whitespace().last()? == "1")
 }
 
-const AYUDA: &str = "Uso: oficina [archivo...]
-       folio | abaco | proyector [--nuevo] [archivo...]
-Sin archivos, oficina abre el lanzador; con archivos, lleva cada uno a su
-componente: Folio (textos), Ábaco (hojas de cálculo) o Proyector
-(presentaciones). Folio, Ábaco y Proyector son este mismo programa.
+const AYUDA: &str = "Uso: rustyoffice [archivo...]
+       rustywriter | rustycalc | rustyimpress [--nuevo] [archivo...]
+Sin archivos, rustyoffice abre el lanzador; con archivos, lleva cada uno a
+su componente: RustyWriter (textos), RustyCalc (hojas de cálculo) o
+RustyImpress (presentaciones). Los tres son este mismo programa.
 
   --componente C
-            folio, abaco, proyector u oficina, en vez del nombre del programa
+            rustywriter, rustycalc, rustyimpress o rustyoffice, en vez del
+            nombre del programa
   --nuevo   empieza con un documento en blanco
   --captura ARCHIVO SALIDA.png [--componente C] [--tam ANxAL] [--escala E]
             [--zoom Z] [--hoja N] [--baja PX] [--buscar TEXTO] [--oscuro]
             [--guion PASOS]
             dibuja la ventana en una imagen sin abrirla (ARCHIVO puede ser
             +xlsx o +docx, uno nuevo, o - para ninguno; con --componente
-            oficina, el lanzador)
+            rustyoffice, el lanzador)
   --pdf ARCHIVO SALIDA.pdf
             pasa un documento a PDF sin abrir la ventana
   --escritorio C PROGRAMA
@@ -391,7 +392,7 @@ fn main() {
         _ => abrir(&programa, a, inicio),
     };
     if let Err(e) = r {
-        eprintln!("oficina: {e}");
+        eprintln!("{}: {e}", Componente::Oficina.id());
         std::process::exit(1);
     }
 }

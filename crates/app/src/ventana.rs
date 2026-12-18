@@ -340,7 +340,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
         match s {
             Ok(v) => self.ventana = Some(v),
             Err(m) => {
-                eprintln!("oficina: no se puede crear la ventana: {m}");
+                eprintln!("{}: no se puede crear la ventana: {m}", self.app.id());
                 std::process::exit(1);
             }
         }

@@ -20,7 +20,7 @@ pub struct Reciente {
 
 pub fn archivo() -> Option<PathBuf> {
     let d = std::env::var_os("XDG_STATE_HOME").map(PathBuf::from).filter(|p| p.is_absolute());
-    d.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state"))).map(|d| d.join("oficina/recientes"))
+    d.or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state"))).map(|d| crate::componente::carpeta(&d).join("recientes"))
 }
 
 fn ahora() -> u64 {

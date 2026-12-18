@@ -230,7 +230,7 @@ pub fn a_ingles(f: &str) -> Result<String, String> {
                         return Err(format!("no existe la función {u}"));
                     }
                     if matches!(en.as_str(), "FILTER" | "SORT" | "SORTBY" | "UNIQUE" | "SEQUENCE" | "LET" | "LAMBDA" | "TRANSPOSE" | "FREQUENCY" | "TREND") {
-                        return Err(format!("{u} todavía no se puede escribir en Oficina"));
+                        return Err(format!("{u} todavía no se puede escribir en RustyOffice"));
                     }
                     if matches!(en.as_str(), "IFS" | "SWITCH" | "CONCAT" | "TEXTJOIN" | "XLOOKUP" | "XMATCH" | "MAXIFS" | "MINIFS" | "IFNA" | "XOR" | "DAYS" | "ISOWEEKNUM" | "ISFORMULA" | "CEILING.MATH" | "FLOOR.MATH" | "STDEV.S" | "STDEV.P" | "VAR.S" | "VAR.P" | "MODE.SNGL" | "RANK.EQ" | "PERCENTILE.INC" | "QUARTILE.INC") {
                         o.push_str("_xlfn.");

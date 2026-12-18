@@ -1,4 +1,4 @@
-//! Ventana de Oficina sin archivos: documento nuevo, abrir y recientes.
+//! Ventana de RustyOffice sin archivos: documento nuevo, abrir y recientes.
 //! Lo que se elija se abre en su componente y el lanzador se cierra.
 use crate::componente::{Componente, EDITORES};
 use crate::interfaz::{Cursor, Emisor, Evento, Mods, Orden2, Tecla};
@@ -501,7 +501,7 @@ mod pruebas {
         // Proyector todavía no crea: lo dice y no se cierra.
         let (x, y) = centro(&l, Boton::Nuevo(Componente::Proyector));
         assert_eq!(l.pulsar(x, y, Mods::default(), 1), None);
-        assert!(l.nota.as_deref().unwrap().contains("Proyector"));
+        assert!(l.nota.as_deref().unwrap().contains(Componente::Proyector.nombre()));
         let (x, y) = centro(&l, Boton::Abrir);
         assert_eq!(l.pulsar(x, y, Mods::default(), 1), Some(Orden2::Dialogo));
         assert_eq!(l.tecla(Tecla::Letra('o'), Mods { ctrl: true, ..Default::default() }, None), Some(Orden2::Dialogo));
