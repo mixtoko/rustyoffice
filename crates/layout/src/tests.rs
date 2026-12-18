@@ -89,7 +89,9 @@ fn total_in_body() {
 fn header_beyond_the_page_is_not_laid_out() {
     let many: Vec<Block> = (0..5000).map(|i| Block::Paragraph(para(&format!("cabecera {i}")))).collect();
     let word = vec![Block::Paragraph(para(&"x".repeat(100_000)))];
-    for story in [many, word] {
+    let words: String = (0..20_000).map(|i| format!("w{i} ")).collect();
+    let words = vec![Block::Paragraph(para(&words))];
+    for story in [many, word, words] {
         let mut d = doc((0..3).map(|i| Block::Paragraph(para(&format!("cuerpo {i}")))).collect());
         let mut b = Paragraph { prop: PropP { page_break_before: true, ..Default::default() }, ..para("otra") };
         push_run(&mut b, RunContent::Text(" página".into()));
@@ -100,7 +102,12 @@ fn header_beyond_the_page_is_not_laid_out() {
         assert_eq!(p.len(), 2);
         assert!(together(&p).contains("cuerpo 2") && together(&p).contains("otra página"));
         for q in &p {
-            assert!(q.texts.len() < 200, "{}", q.texts.len());
+            assert!(q.texts.len() < 1000, "{}", q.texts.len());
+            // What is shown of a long paragraph is its beginning, whole.
+            let mut n: Vec<u32> = q.text().split_whitespace().filter_map(|w| w.strip_prefix('w')?.parse().ok()).collect();
+            n.sort();
+            n.dedup();
+            assert!(n.iter().enumerate().all(|(i, k)| i as u32 == *k), "{n:?}");
         }
     }
 }
