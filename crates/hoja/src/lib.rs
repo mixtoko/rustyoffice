@@ -4,6 +4,7 @@ pub mod catalogo;
 pub mod condicional;
 pub mod csv;
 pub mod dinamica;
+pub mod esquema;
 mod dinamica_libro;
 pub use dinamica_libro::Destino;
 pub mod entrada;
@@ -297,6 +298,8 @@ pub struct Hoja {
     pub(crate) dinamicas: Vec<Rango>,
     /// Parte de cada tabla dinámica, en el mismo orden.
     pub(crate) partes_dinamicas: Vec<String>,
+    /// Grouped rows and columns.
+    pub esquema: esquema::Esquema,
     pub avisos: Vec<String>,
 }
 
@@ -336,6 +339,7 @@ impl Default for Hoja {
             incompleta: false,
             dinamicas: vec![],
             partes_dinamicas: vec![],
+            esquema: Default::default(),
             avisos: vec![],
         }
     }
