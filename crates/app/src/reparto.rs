@@ -1,14 +1,14 @@
-//! Lleva cada archivo al componente que toca: a su ventana si está abierta, o abriéndola.
+//! Takes each file to the component it belongs to: to its window if it is open, or by opening it.
 use crate::componente::Componente;
 use std::path::PathBuf;
 
-/// Lo que se pasa en lugar de una ruta para pedir un documento nuevo.
-/// Las rutas de verdad que llegan aquí son absolutas: no se confunde con ninguna.
+/// What is passed instead of a path to ask for a new document.
+/// Real paths arriving here are absolute: it cannot be mistaken for any of them.
 pub const NUEVO: &str = "+nuevo";
 /// Asks a component window for the template gallery (the launcher's «Desde plantilla…»).
 pub const PLANTILLAS: &str = "+plantillas";
 
-/// Agrupa por componente, sin cambiar el orden. Lo que no se reconoce va a `resto`.
+/// Groups by component, without changing the order. What is not recognised goes to `resto`.
 pub fn agrupar(archivos: Vec<PathBuf>, resto: Componente) -> Vec<(Componente, Vec<PathBuf>)> {
     let mut g: Vec<(Componente, Vec<PathBuf>)> = vec![];
     for a in archivos {
@@ -21,11 +21,11 @@ pub fn agrupar(archivos: Vec<PathBuf>, resto: Componente) -> Vec<(Componente, Ve
     g
 }
 
-/// En las pruebas no se abre nada: se apunta aquí.
+/// In tests nothing is opened: it is recorded here.
 #[cfg(test)]
 pub static PASADOS: std::sync::Mutex<Vec<(Componente, Vec<PathBuf>)>> = std::sync::Mutex::new(vec![]);
 
-/// Entrega los archivos al componente. Puede tardar hasta un par de segundos si su ventana no responde.
+/// Hands the files to the component. It may take up to a couple of seconds if its window does not answer.
 pub fn pasar(c: Componente, archivos: Vec<PathBuf>) -> Result<(), String> {
     #[cfg(test)]
     {
@@ -34,7 +34,7 @@ pub fn pasar(c: Componente, archivos: Vec<PathBuf>) -> Result<(), String> {
     }
     #[cfg(not(test))]
     {
-        // En una captura no se abre nada de verdad.
+        // In a screenshot nothing is really opened.
         if !crate::EN_ESCRITORIO.load(std::sync::atomic::Ordering::Relaxed) {
             println!("se pasaría a {}: {}", c.nombre(), archivos.iter().map(|a| a.display().to_string()).collect::<Vec<_>>().join(", "));
             return Ok(());
@@ -51,7 +51,7 @@ pub fn pasar(c: Componente, archivos: Vec<PathBuf>) -> Result<(), String> {
 #[cfg(not(test))]
 fn lanzar(c: Componente, archivos: &[PathBuf]) -> Result<(), String> {
     use std::process::{Command, Stdio};
-    // El mismo programa, aunque lo hayan llamado por un enlace.
+    // The same program, even if it was called through a link.
     let exe = std::env::current_exe().ok().filter(|p| p.exists()).unwrap_or_else(|| Componente::Oficina.id().into());
     let mut h = Command::new(exe)
         .arg("--componente")
@@ -66,12 +66,12 @@ fn lanzar(c: Componente, archivos: &[PathBuf]) -> Result<(), String> {
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| trf!("no se puede abrir {}: {}", c.nombre(), e))?;
-    // Recoge su salida para que no quede como zombi si esta ventana sigue abierta.
+    // Collects its exit status so it is not left as a zombie while this window stays open.
     std::thread::spawn(move || h.wait());
     Ok(())
 }
 
-/// Reparte y devuelve lo que es de `propio`.
+/// Dispatches and returns what belongs to `propio`.
 pub fn quedarse(propio: Componente, archivos: Vec<PathBuf>) -> Vec<PathBuf> {
     let mut mios = vec![];
     for (c, v) in agrupar(archivos, propio) {

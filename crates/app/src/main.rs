@@ -1,4 +1,4 @@
-//! RustyOffice: suite rápida de documentos. Un solo programa para RustyWriter, RustyCalc, RustyImpress y el lanzador.
+//! RustyOffice: a fast document suite. A single program for RustyWriter, RustyCalc, RustyImpress and the launcher.
 // On Windows it is a window program: no console opens with it.
 #![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
 #[macro_use]
@@ -38,7 +38,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 
-/// x, y, ancho y alto en píxeles lógicos.
+/// x, y, width and height in logical pixels.
 pub type Caja = [f32; 4];
 pub fn dentro(c: Caja, x: f32, y: f32) -> bool {
     x >= c[0] && x < c[0] + c[2] && y >= c[1] && y < c[1] + c[3]
@@ -90,8 +90,8 @@ pub const OSCURO: Tema = Tema {
     aviso: 0x5E4A14,
 };
 
-/// Hay una ventana de verdad: se apuntan recientes y se abren otros componentes.
-/// Las capturas, el PDF y las pruebas no tocan nada de eso.
+/// There is a real window: recent files are recorded and other components are opened.
+/// Screenshots, PDF export and tests touch none of that.
 pub static EN_ESCRITORIO: AtomicBool = AtomicBool::new(false);
 
 fn ajuste_tema() -> Option<PathBuf> {
@@ -115,7 +115,7 @@ fn tema_guardado() -> Option<bool> {
         _ => None,
     })
 }
-/// Pregunta al escritorio si prefiere el tema oscuro.
+/// Asks the desktop whether it prefers the dark theme.
 fn tema_del_sistema() -> Option<bool> {
     plataforma::tema_oscuro()
 }
@@ -193,14 +193,14 @@ fn ayuda() -> &'static str {
     if idioma::ingles() { HELP } else { AYUDA }
 }
 
-/// Pulsaciones para las capturas: `c:x,y` clic, `d:` doble, `r:` derecho, `m:` mover,
-/// `t:texto`, `k:Tecla` o `k:^z` (`+` es Mayús), `w:ms` (wait for background work), separadas por `|`; `s:x,y` es clic con Mayús
-/// y `a:x,y,x2,y2` arrastra (`A:` con Mayús). `o:plantillas`, `o:preferencias` or
+/// Input steps for screenshots: `c:x,y` click, `d:` double click, `r:` right click, `m:` move,
+/// `t:texto`, `k:Tecla` or `k:^z` (`+` is Shift), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click
+/// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:plantillas`, `o:preferencias` or
 /// `o:guardar-plantilla` open the common dialogs.
 fn guion<P: ventana::Pantalla>(app: &mut P, g: &str, pintar: &mut dyn FnMut(&mut P)) {
     use interfaz::{Mods, Tecla};
     let n = Mods::default();
-    // Un portapapeles de mentira, para probar copiar y pegar.
+    // A fake clipboard, to test copy and paste.
     let mut pp = String::new();
     // Latency of each step until it is drawn, for the bench (herramientas/banco.sh).
     let mut lat: Vec<std::time::Duration> = vec![];
@@ -357,7 +357,7 @@ fn captura(a: &[String]) -> Result<(), String> {
         use ventana::Pantalla;
         let t = std::time::Instant::now();
         let mut l = lanzador::Lanzador::nuevo(em, oscuro);
-        // Espera a saber qué recientes siguen en su sitio.
+        // Waits to learn which recent files are still in place.
         if let Ok(ev) = rx.recv_timeout(std::time::Duration::from_secs(5)) {
             l.evento(ev);
         }
@@ -395,7 +395,7 @@ fn captura(a: &[String]) -> Result<(), String> {
     while app.leyendo() {
         let _ = app.evento(rx.recv().map_err(|e| e.to_string())?);
     }
-    // Los diccionarios de ortografía se cargan en otro hilo al dibujar.
+    // Spelling dictionaries are loaded in another thread while drawing.
     let esperar = |app: &mut App, px: &mut Vec<u32>| -> Result<(), String> {
         app.pintar(px, w, h, e);
         while app.revisando() {
@@ -445,7 +445,7 @@ fn captura(a: &[String]) -> Result<(), String> {
     guardar_png(&px, w, h, salida)
 }
 
-/// Abre lo pedido: el lanzador, los archivos en sus componentes o la ventana de un componente.
+/// Opens what was asked for: the launcher, the files in their components, or a component's window.
 fn abrir(programa: &str, a: Vec<OsString>, inicio: std::time::Instant) -> Result<(), String> {
     let mut c = Componente::de_programa(programa);
     let aqui = std::env::current_dir().unwrap_or_default();
@@ -467,7 +467,7 @@ fn abrir(programa: &str, a: Vec<OsString>, inicio: std::time::Instant) -> Result
     EN_ESCRITORIO.store(true, Relaxed);
     if c == Componente::Oficina {
         if !v.is_empty() {
-            // Solo reparte: el lanzador no hace falta.
+            // Only dispatches: the launcher is not needed.
             for (k, g) in reparto::agrupar(v, Componente::Folio) {
                 reparto::pasar(k, g)?;
             }
@@ -503,7 +503,7 @@ fn abrir(programa: &str, a: Vec<OsString>, inicio: std::time::Instant) -> Result
     });
     ventana::componente(c, v, tema_guardado(), inicio, socket, |em| escuchar(papel, em))
 }
-/// Socket que hay que quitar al salir, si esta es la ventana principal.
+/// Socket to remove on exit, if this is the main window.
 fn principal(p: &instancia::Papel, c: Componente) -> Option<PathBuf> {
     matches!(p, instancia::Papel::Principal(_)).then(|| instancia::ruta(c)).flatten()
 }

@@ -1,11 +1,11 @@
-//! Los componentes de la suite: nombres, identificadores, iconos y tipos de archivo.
-//! Todo lo que los distingue vive en `FICHAS`: renombrar uno es cambiar su línea.
+//! The suite's components: names, identifiers, icons and file types.
+//! Everything that tells them apart lives in `FICHAS`: renaming one means changing its line.
 use crate::interfaz::{clase, Clase};
 use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Componente {
-    /// El lanzador. Dentro de la app (capturas, PDF, pruebas) abre de todo.
+    /// The launcher. Inside the app (screenshots, PDF, tests) it opens everything.
     #[default]
     Oficina,
     Folio,
@@ -16,24 +16,24 @@ pub enum Componente {
 }
 
 pub struct Ficha {
-    /// Nombre del enlace, app_id de Wayland, WM_CLASS, icono, `.desktop` y socket.
+    /// Name of the link, Wayland app_id, WM_CLASS, icon, `.desktop` and socket.
     pub id: &'static str,
-    /// El que tuvo antes, para entender las órdenes y los `.desktop` viejos.
+    /// The one it had before, to understand old commands and old `.desktop` files.
     pub antes: &'static str,
     pub nombre: &'static str,
     pub generico: &'static str,
-    /// Lo que abre, para el filtro del diálogo de abrir.
+    /// What it opens, for the filter of the open dialog.
     pub tipos: &'static str,
     pub comentario: &'static str,
-    /// Para el botón del lanzador y el menú de archivo.
+    /// For the launcher button and the file menu.
     pub nuevo: &'static str,
-    /// Ya sabe crear un documento en blanco.
+    /// It can already create a blank document.
     pub crea: bool,
-    /// Color principal del icono.
+    /// Main colour of the icon.
     pub color: u32,
     pub categorias: &'static str,
     pub palabras: &'static str,
-    /// Las propias, para repartir lo que no se reconoce por el contenido.
+    /// Its own, to dispatch what is not recognised by its content.
     pub extensiones: &'static [&'static str],
     pub mime: &'static [&'static str],
 }
@@ -146,7 +146,7 @@ const FICHAS: [Ficha; 5] = [
 ];
 
 pub const TODOS: [Componente; 5] = [Componente::Oficina, Componente::Folio, Componente::Abaco, Componente::Proyector, Componente::Trazo];
-/// Los que abren documentos.
+/// The ones that open documents.
 pub const EDITORES: [Componente; 4] = [Componente::Folio, Componente::Abaco, Componente::Proyector, Componente::Trazo];
 
 impl Componente {
@@ -159,19 +159,19 @@ impl Componente {
     pub fn nombre(self) -> &'static str {
         self.ficha().nombre
     }
-    /// Por su identificador o su nombre visible, sin importar mayúsculas.
+    /// By its identifier or its display name, ignoring case.
     pub fn de_id(s: &str) -> Option<Componente> {
         let s = s.trim().to_lowercase();
         TODOS.into_iter().find(|c| c.id() == s || c.nombre().to_lowercase() == s || c.ficha().antes == s)
     }
-    /// Por el nombre con que se ha llamado al programa (`rustywriter`, `/ruta/rustycalc`…).
+    /// By the name the program was called by (`rustywriter`, `/ruta/rustycalc`…).
     pub fn de_programa(argv0: &str) -> Componente {
         let n = Path::new(argv0).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         Componente::de_id(&n).unwrap_or_default()
     }
-    /// A quién le toca el archivo. `None` si no se sabe.
+    /// Which component the file belongs to. `None` if unknown.
     pub fn de_ruta(p: &Path) -> Option<Componente> {
-        // Primero el contenido: hay .xls y .doc que por dentro son modernos.
+        // Content first: some .xls and .doc files are modern inside.
         match clase(p) {
             Clase::Hoja | Clase::Csv => return Some(Componente::Abaco),
             Clase::Word => return Some(Componente::Folio),
@@ -182,34 +182,34 @@ impl Componente {
         }
         Componente::de_extension(p)
     }
-    /// Solo por la extensión, sin leer el archivo: para listas que se dibujan.
+    /// By extension only, without reading the file: for lists that are drawn.
     pub fn de_extension(p: &Path) -> Option<Componente> {
         let ext = p.extension()?.to_string_lossy().to_lowercase();
         EDITORES.into_iter().find(|c| c.ficha().extensiones.contains(&ext.as_str()))
     }
 }
 
-/// Carpeta de la suite dentro de `base` (`~/.config`, `~/.local/state`, `~/.cache`).
-/// La primera vez se renombra la del nombre anterior: no se pierden ni el tema ni los recientes.
+/// The suite's folder inside `base` (`~/.config`, `~/.local/state`, `~/.cache`).
+/// The first time, the folder with the old name is renamed: neither the theme nor the recent files are lost.
 pub fn carpeta(base: &Path) -> PathBuf {
     let f = Componente::Oficina.ficha();
     let nueva = base.join(f.id);
     if std::fs::symlink_metadata(&nueva).is_err() {
         let vieja = base.join(f.antes);
         if vieja.is_dir() {
-            // Si otra ventana se adelanta, falla sin más: la carpeta ya estará en su sitio.
+            // If another window gets there first, it just fails: the folder will already be in place.
             let _ = std::fs::rename(&vieja, &nueva);
         }
     }
     nueva
 }
 
-/// Extensiones de todos los componentes.
+/// Extensions of all components.
 pub fn todas_las_extensiones() -> Vec<&'static str> {
     EDITORES.iter().flat_map(|c| c.ficha().extensiones.iter().copied()).collect()
 }
 
-/// Entrecomilla una ruta para `Exec=`, como pide la especificación de los `.desktop`.
+/// Quotes a path for `Exec=`, as the `.desktop` specification requires.
 fn comillas(s: &str) -> String {
     let mut r = String::from("\"");
     for c in s.chars() {
@@ -219,15 +219,15 @@ fn comillas(s: &str) -> String {
         r.push(c);
     }
     r.push('"');
-    // En un `.desktop` la barra invertida también se escapa al leer el valor.
+    // In a `.desktop` file the backslash is also unescaped when the value is read.
     r.replace('\\', "\\\\")
 }
 
-/// Texto del `.desktop` del componente, que se ejecuta con `programa`.
+/// Text of the component's `.desktop` file, which runs `programa`.
 pub fn escritorio(c: Componente, programa: &str) -> String {
     let f = c.ficha();
     let mut exe = comillas(programa);
-    // Si no se puede llamar por su nombre (otro programa ocupa el enlace), se pide.
+    // If it cannot be called by its name (another program owns the link), the component is passed explicitly.
     if Componente::de_programa(programa) != c {
         exe += &format!(" --componente {}", f.id);
     }
@@ -238,7 +238,7 @@ pub fn escritorio(c: Componente, programa: &str) -> String {
     if !f.mime.is_empty() {
         s += &format!("MimeType={};\n", f.mime.join(";"));
     }
-    // Clic derecho en el icono: nuevo documento.
+    // Right click on the icon: new document.
     let nuevos: Vec<Componente> = if c == Componente::Oficina { EDITORES.into_iter().filter(|c| c.ficha().crea).collect() } else if f.crea { vec![c] } else { vec![] };
     if !nuevos.is_empty() {
         s += &format!("Actions={};\n", nuevos.iter().map(|c| format!("nuevo-{}", c.id())).collect::<Vec<_>>().join(";"));
@@ -263,7 +263,7 @@ mod pruebas {
         assert_eq!(Componente::de_programa("rustyoffice"), Componente::Oficina);
         assert_eq!(Componente::de_programa("target/release/app"), Componente::Oficina);
         assert_eq!(Componente::de_id("RustyCalc"), Some(Componente::Abaco));
-        // Los nombres viejos se siguen entendiendo.
+        // Old names are still understood.
         assert_eq!(Componente::de_id("abaco"), Some(Componente::Abaco));
         assert_eq!(Componente::de_programa("/x/folio"), Componente::Folio);
         assert_eq!(Componente::de_id("nada"), None);
@@ -284,7 +284,7 @@ mod pruebas {
     }
     #[test]
     fn manda_el_contenido() {
-        // Un libro de Excel con nombre de .doc va a las hojas.
+        // An Excel workbook named as a .doc goes to the spreadsheets.
         let p = std::env::temp_dir().join(format!("oficina-componente-{}.doc", std::process::id()));
         let mut q = ::hoja::nuevo::plantilla("Hoja1");
         std::fs::write(&p, q.escribir().unwrap()).unwrap();
@@ -298,7 +298,7 @@ mod pruebas {
             assert!(c.id().bytes().all(|b| b.is_ascii_lowercase()), "el id va en rutas y en el app_id");
             assert!(c.ficha().extensiones.iter().all(|e| *e == e.to_lowercase()));
         }
-        // Una extensión, un solo dueño.
+        // One extension, a single owner.
         let mut vistas = std::collections::HashSet::new();
         for c in EDITORES {
             for e in c.ficha().extensiones {
@@ -319,7 +319,7 @@ mod pruebas {
         assert_eq!(c, base.join("rustyoffice"));
         assert_eq!(std::fs::read_to_string(c.join("recientes")).unwrap(), "1\t/a.docx\n");
         assert!(!base.join("oficina").exists());
-        // Si ya existe la nueva, la vieja no se toca.
+        // If the new one already exists, the old one is left alone.
         std::fs::create_dir_all(base.join("oficina")).unwrap();
         carpeta(&base);
         assert!(base.join("oficina").exists() && c.join("recientes").exists());
@@ -338,7 +338,7 @@ mod pruebas {
         let l = escritorio(Componente::Oficina, "/o/rustyoffice");
         assert!(l.contains("\nExec=\"/o/rustyoffice\" %F\n"));
         assert!(l.contains("Exec=\"/o/rustyoffice\" --componente rustycalc --nuevo\n"));
-        // Sin enlace con su nombre, se pide el componente.
+        // Without a link with its name, the component is passed explicitly.
         assert!(escritorio(Componente::Abaco, "/o/rustyoffice").contains("\nExec=\"/o/rustyoffice\" --componente rustycalc %F\n"));
         assert!(!l.contains("MimeType"), "el lanzador no se ofrece en «Abrir con»");
         assert!(l.contains("Actions=nuevo-rustywriter;nuevo-rustycalc;nuevo-rustyimpress;nuevo-rustydraw;\n"));

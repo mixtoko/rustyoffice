@@ -1,4 +1,4 @@
-//! Une la aplicación con la ventana, el teclado y el portapapeles.
+//! Connects the application with the window, the keyboard and the clipboard.
 use crate::interfaz::{App, Cursor, Emisor, Evento, Mods, Orden2, Tecla};
 use crate::lanzador::Lanzador;
 use std::num::NonZeroU32;
@@ -15,16 +15,16 @@ use crate::componente::Componente;
 
 type Superficie = softbuffer::Surface<Rc<Window>, Rc<Window>>;
 
-/// Lo que se enseña en la ventana: un componente con sus pestañas, o el lanzador.
+/// What the window shows: a component with its tabs, or the launcher.
 pub trait Pantalla {
-    /// app_id de Wayland y WM_CLASS: el escritorio agrupa las ventanas por él.
+    /// Wayland app_id and WM_CLASS: the desktop groups windows by it.
     fn id(&self) -> &'static str;
-    /// Tamaño inicial y mínimo, en píxeles lógicos.
+    /// Initial and minimum size, in logical pixels.
     fn tamano(&self) -> ((f64, f64), (f64, f64));
     fn pintar(&mut self, px: &mut [u32], w: usize, h: usize, e: f32);
     fn incompleto(&self) -> bool;
     fn titulo(&self) -> String;
-    /// Para `OFICINA_MEDIR`: `None` mientras no hay nada que ver; luego, si ya está todo.
+    /// For `OFICINA_MEDIR`: `None` while there is nothing to see; then, whether everything is ready.
     fn medida(&self) -> Option<bool>;
     fn evento(&mut self, e: Evento) -> Option<Orden2>;
     fn comprobar(&mut self);
@@ -38,9 +38,9 @@ pub trait Pantalla {
     fn pegar(&mut self, s: &str);
     fn coma_decimal(&self) -> bool;
     fn salir(&mut self) -> Option<Orden2>;
-    /// Al terminar: suelta los documentos antes de cerrar la conexión.
+    /// On exit: drops the documents before closing the connection.
     fn vaciar(&mut self);
-    /// Ya está el testigo pedido con `Orden2::Testigo` (o no se puede tener).
+    /// The token requested with `Orden2::Testigo` is here (or cannot be had).
     fn con_testigo(&mut self) -> Option<Orden2> {
         None
     }
@@ -208,7 +208,7 @@ struct Marco<P: Pantalla> {
     cursor: CursorIcon,
     titulo: String,
     medir: Option<Instant>,
-    /// Socket de la instancia única, que se quita al salir.
+    /// Single-instance socket, removed on exit.
     socket: Option<PathBuf>,
     /// The slide show's own window on a second screen; the main one shows the presenter console.
     aparte: Option<(Rc<Window>, Superficie)>,
@@ -217,14 +217,14 @@ struct Marco<P: Pantalla> {
     oculto: bool,
 }
 
-/// Abre la ventana de un componente con sus archivos.
+/// Opens a component's window with its files.
 pub fn componente(c: Componente, archivos: Vec<PathBuf>, oscuro: Option<bool>, inicio: Instant, socket: Option<PathBuf>, escucha: impl FnOnce(Emisor)) -> Result<(), String> {
     ejecutar(
         |em, oscuro| {
             let mut app = App::nueva(em, oscuro);
             app.suite.componente = c;
             app.iniciar_recuperacion();
-            // La lectura empieza antes de que exista la ventana.
+            // Reading starts before the window exists.
             archivos.into_iter().for_each(|a| app.abrir(a));
             app
         },
@@ -234,7 +234,7 @@ pub fn componente(c: Componente, archivos: Vec<PathBuf>, oscuro: Option<bool>, i
         escucha,
     )
 }
-/// Abre el lanzador.
+/// Opens the launcher.
 pub fn lanzador(oscuro: Option<bool>, inicio: Instant, socket: Option<PathBuf>, escucha: impl FnOnce(Emisor)) -> Result<(), String> {
     ejecutar(Lanzador::nuevo, oscuro, inicio, socket, escucha)
 }
@@ -385,7 +385,7 @@ impl<P: Pantalla> Marco<P> {
                 let c = Componente::de_id(self.app.id()).unwrap_or_default();
                 std::thread::spawn(move || {
                     let mut d = rfd::FileDialog::new().set_title(crate::idioma::tr("Abrir"));
-                    // Primero lo suyo; lo demás también se puede elegir y va a su componente.
+                    // Its own formats first; the rest can be chosen too and go to their component.
                     if c != Componente::Oficina {
                         d = d.add_filter(crate::idioma::tr(c.ficha().tipos), c.ficha().extensiones);
                     }
@@ -396,7 +396,7 @@ impl<P: Pantalla> Marco<P> {
                 });
             }
             Some(Orden2::Copiar(s)) => {
-                // De un documento se copia también con formato.
+                // From a document, the formatting is copied too.
                 let html = self.app.tomar_html().filter(|_| self.portapapeles.con_formato());
                 self.portapapeles.copiar(s, html);
             }
@@ -458,7 +458,7 @@ impl<P: Pantalla> Marco<P> {
             Some(Orden2::Combinar(p)) => crate::interfaz::dialogo_combinar(p, self.emisor.clone()),
             Some(Orden2::Salir) => e.exit(),
             Some(Orden2::Testigo) => {
-                // La respuesta llega en `ActivationTokenDone`.
+                // The answer arrives in `ActivationTokenDone`.
                 if self.ventana.as_ref().is_none_or(|(w, _)| !crate::plataforma::pedir_testigo(w)) {
                     let o = self.app.con_testigo();
                     return self.cumplir(e, o);
@@ -529,7 +529,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
             .with_title(self.app.titulo())
             .with_inner_size(winit::dpi::LogicalSize::new(w, h))
             .with_min_inner_size(winit::dpi::LogicalSize::new(mw, mh));
-        // Nombre de la ventana y testigo del lanzador, según el sistema.
+        // Window name and the launcher's token, depending on the system.
         let a = crate::plataforma::atributos(a, e, id);
         let s = e.create_window(a).map_err(|e| e.to_string()).and_then(|w| {
             let w = Rc::new(w);
@@ -585,7 +585,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
         if let Some(r) = &self.socket {
             let _ = std::fs::remove_file(r);
         }
-        // Termina antes de que se cierre la conexión que usan los otros hilos.
+        // Ends before the connection the other threads use is closed.
         self.portapapeles.soltar();
         crate::plataforma::al_salir();
         std::process::exit(0);
@@ -606,7 +606,7 @@ impl<P: Pantalla> ApplicationHandler<Evento> for Marco<P> {
             }
             WindowEvent::RedrawRequested => self.dibujar(),
             WindowEvent::ActivationTokenDone { token, .. } => {
-                // La ventana que se abra, o la que reciba los archivos, lo usará para ponerse delante.
+                // The window that opens, or the one that receives the files, will use it to come to the front.
                 crate::plataforma::testigo_recibido(token);
                 let o = self.app.con_testigo();
                 self.cumplir(e, o);
