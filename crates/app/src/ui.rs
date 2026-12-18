@@ -3,6 +3,7 @@ mod file;
 mod help;
 mod bar;
 mod clipboard;
+mod clip_io;
 mod common;
 mod gallery;
 mod preferences;
@@ -429,6 +430,8 @@ pub struct App {
     /// What was copied here: source tab, cells and sheet.
     internal: Option<(u64, ::spreadsheet::edit::Clipboard, usize)>,
     copy: Option<word::CopiedDoc>,
+    /// Formats of the last copy besides text, made when another program asks (`clip_io`).
+    outgoing: Option<Arc<dyn crate::clip::Render>>,
     /// Where the last menu was opened.
     menu_pos: (f32, f32),
     values_only: bool,
@@ -623,6 +626,7 @@ impl App {
             help: None,
             internal: None,
             copy: None,
+            outgoing: None,
             menu_pos: (0., 0.),
             values_only: false,
             search_seq: 0,

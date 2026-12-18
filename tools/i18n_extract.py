@@ -37,7 +37,7 @@ FORMATO = {'format', 'write', 'writeln', 'format_args'}
 # Developer output: never shown in the window.
 NO_UI = {'println', 'eprintln', 'print', 'eprint', 'panic', 'assert', 'assert_eq', 'assert_ne', 'debug_assert',
          'debug_assert_eq', 'debug_assert_ne', 'unreachable', 'todo', 'unimplemented', 'include_str', 'include_bytes',
-         'concat', 'env', 'matches', 'cfg', 'compile_error', 'expect', 'dbg', 'say'}
+         'concat', 'env', 'matches', 'cfg', 'compile_error', 'expect', 'dbg', 'say', 'say_raw'}
 SI_UI = {'tr', 'trf'}
 
 ESPANOL = re.compile(r'[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,}')

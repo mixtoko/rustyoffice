@@ -50,20 +50,18 @@ pub trait Screen {
     fn order(&mut self, _: &str) -> Option<WindowCommand> {
         None
     }
-    /// Whether pasting here would use the clipboard's HTML.
-    fn wants_html(&self) -> bool {
-        false
-    }
     /// Whether Insert > Image may offer SVG files for tab `id` (only slides and drawings take them).
     fn inserts_svg(&self, _id: u64) -> bool {
         false
     }
-    /// Pastes with the clipboard's HTML, when there is any.
-    fn paste_with(&mut self, s: &str, _html: Option<String>) {
-        self.paste(s)
+    /// Pastes from the clipboard, choosing among the formats it has.
+    fn paste_from(&mut self, c: &mut dyn crate::clip::Source) {
+        if let Some(s) = c.text() {
+            self.paste(&s)
+        }
     }
-    /// HTML of what was just copied, to offer it next to the text.
-    fn take_html(&mut self) -> Option<String> {
+    /// What was just copied besides its text, made only when another program asks for it.
+    fn take_extra(&mut self) -> Option<std::sync::Arc<dyn crate::clip::Render>> {
         None
     }
     /// The slide show got (or lost) its own window on another screen.
@@ -98,7 +96,7 @@ pub trait Screen {
     fn show_command(&mut self) -> Option<WindowCommand> {
         None
     }
-    /// PRIMARY selection and pasted images (X11), see `ui/clipboard.rs`.
+    /// PRIMARY selection, see `ui/clipboard.rs`.
     fn has_text_selection(&mut self) -> bool {
         false
     }
@@ -108,7 +106,6 @@ pub trait Screen {
     fn place_for_primary_paste(&mut self, _x: f32, _y: f32) -> bool {
         false
     }
-    fn paste_image(&mut self, _png: Vec<u8>) {}
     /// What a screen reader sees, from the last frame (`ui::access`).
     fn access_tree(&mut self) -> accesskit::TreeUpdate {
         crate::ui::access::window_only(&self.title())
@@ -175,17 +172,14 @@ impl Screen for App {
     fn paste(&mut self, s: &str) {
         App::paste(self, s)
     }
-    fn wants_html(&self) -> bool {
-        App::wants_html(self)
-    }
     fn inserts_svg(&self, id: u64) -> bool {
         App::inserts_svg(self, id)
     }
-    fn paste_with(&mut self, s: &str, html: Option<String>) {
-        App::paste_with(self, s, html)
+    fn paste_from(&mut self, c: &mut dyn crate::clip::Source) {
+        App::paste_from(self, c)
     }
-    fn take_html(&mut self) -> Option<String> {
-        App::take_html(self)
+    fn take_extra(&mut self) -> Option<std::sync::Arc<dyn crate::clip::Render>> {
+        App::take_extra(self)
     }
     fn decimal_comma(&self) -> bool {
         App::decimal_comma(self)
@@ -205,9 +199,6 @@ impl Screen for App {
     }
     fn place_for_primary_paste(&mut self, x: f32, y: f32) -> bool {
         App::place_for_primary_paste(self, x, y)
-    }
-    fn paste_image(&mut self, b: Vec<u8>) {
-        App::paste_image(self, b)
     }
     fn separate_show(&mut self, on: bool) {
         App::separate_show(self, on)
@@ -459,18 +450,13 @@ impl<P: Screen> Frame<P> {
                 });
             }
             Some(WindowCommand::Copy(s)) => {
-                // From a document, the formatting is copied too.
-                let html = self.app.take_html().filter(|_| self.clipboard.with_format());
-                self.clipboard.copy(s, html);
-            }
-            Some(WindowCommand::Paste) => {
-                if let Some(s) = self.clipboard.paste() {
-                    let h = if self.app.wants_html() { self.clipboard.html() } else { None };
-                    self.app.paste_with(&s, h);
-                } else {
-                    self.paste_image();
+                // The text now; the other formats (HTML, pictures, shapes) when someone asks.
+                let extra = self.app.take_extra();
+                if !s.is_empty() || extra.is_some() {
+                    self.clipboard.copy(crate::clip::Offer::new(s, extra));
                 }
             }
+            Some(WindowCommand::Paste) => self.app.paste_from(&mut self.clipboard),
             Some(WindowCommand::OpenExternal(d)) => {
                 let _ = crate::libreoffice::open_external(std::ffi::OsStr::new(&d));
             }

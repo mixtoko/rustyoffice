@@ -27,6 +27,7 @@ mod paint;
 mod mouse;
 mod svg;
 mod stroke;
+mod clip;
 pub(super) use stroke::{drawing_file_menu, Drawing, OpD};
 pub(super) use more::Mode;
 pub(super) use master::OpP;
@@ -1012,7 +1013,7 @@ impl App {
         }
         let bboxes: Vec<(u32, [f32; 4])> = v.sel.iter().filter_map(|id| v.shape(*id).map(|f| (*id, f.bbox))).collect();
         if bboxes.is_empty() {
-            return None;
+            return self.copy_slide_picture();
         }
         let i = v.current;
         let r = v.editor.as_mut()?.copy(i, &bboxes);
@@ -1020,6 +1021,9 @@ impl App {
             Ok(r) => {
                 // What goes to the system clipboard also serves to recognise it when pasting.
                 let s = if r.text.is_empty() { trf!("[{} formas]", bboxes.len()) } else { r.text.clone() };
+                let ids: Vec<u32> = bboxes.iter().map(|b| b.0).collect();
+                self.outgoing = self.shapes_out(&r, &ids);
+                let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
                 v.clip = Some(r);
                 if cut {
                     self.impress_op(Op::DeleteShapes);

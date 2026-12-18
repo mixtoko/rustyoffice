@@ -48,7 +48,7 @@ struct Step {
 
 pub struct Editor {
     pub(crate) package: Package,
-    csv: Option<csv::Origin>,
+    pub(crate) csv: Option<csv::Origin>,
     pub(crate) parts: Vec<String>,
     pub(crate) workbook_part: String,
     pub(crate) k: Vec<Changes>,
@@ -376,7 +376,7 @@ impl Editor {
     }
 
     /// Understands what the user typed. Also returns the format that suits it.
-    fn read(&self, l: &Workbook, i: usize, f: u32, c: u32, t: &str) -> R<(Content, Option<&'static str>)> {
+    pub(crate) fn read(&self, l: &Workbook, i: usize, f: u32, c: u32, t: &str) -> R<(Content, Option<&'static str>)> {
         if t.chars().take(32_768).count() > 32_767 {
             return Err("Una celda admite como mucho 32.767 caracteres".into());
         }

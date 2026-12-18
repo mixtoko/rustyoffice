@@ -36,7 +36,14 @@ fn wait_owner(c: &Clipboard, s: Selection) {
     panic!("never became the owner of {s:?}");
 }
 fn data(text: &str, html: Option<&str>, png: Option<Vec<u8>>) -> Content {
-    Content::Data(Arc::new(Offer { text: text.into(), html: html.map(Into::into), png }))
+    use crate::clip::{Both, Ready, Render};
+    let html: Option<Arc<dyn Render>> = html.map(|h| Arc::new(Ready(crate::clip::HTML, Arc::new(h.as_bytes().to_vec()))) as Arc<dyn Render>);
+    let png: Option<Arc<dyn Render>> = png.map(|p| Arc::new(Ready(crate::clip::PNG, Arc::new(p))) as Arc<dyn Render>);
+    let extra = match (html, png) {
+        (Some(a), Some(b)) => Some(Arc::new(Both(a, b)) as Arc<dyn Render>),
+        (a, b) => a.or(b),
+    };
+    Content::Data(Offer::new(text.into(), extra))
 }
 
 #[test]
@@ -54,7 +61,7 @@ fn text_and_html_between_programs() {
     a.set(Selection::Clipboard, data(t, Some("<b>héllo</b>"), None));
     wait_owner(&a, Selection::Clipboard);
     let av = b.available(Selection::Clipboard).expect("someone owns it");
-    assert!(av.has_text() && av.html && av.image.is_none(), "{av:?}");
+    assert!(av.has_text() && b.has(&av, crate::clip::HTML) && !b.has(&av, crate::clip::PNG), "{av:?}");
     assert_eq!(b.text(Selection::Clipboard, &av).as_deref(), Some(t));
     assert_eq!(b.html(Selection::Clipboard, &av).as_deref(), Some("<b>héllo</b>"));
     // Old programs ask for Latin-1.
@@ -81,7 +88,7 @@ fn images_and_big_transfers_in_pieces() {
     a.set(Selection::Clipboard, data(&big, None, Some(png.clone())));
     wait_owner(&a, Selection::Clipboard);
     let av = b.available(Selection::Clipboard).unwrap();
-    assert_eq!(av.image, Some(b.0.atoms.PNG));
+    assert!(b.has(&av, crate::clip::PNG) && !b.has(&av, crate::clip::SHAPES));
     assert!(b.text(Selection::Clipboard, &av) == Some(big), "big text arrives whole");
     assert!(b.image(Selection::Clipboard, &av) == Some(png), "big image arrives whole");
     assert!(lock(&a.0.state).sending.is_empty(), "finished transfers are forgotten");
@@ -132,6 +139,54 @@ fn a_silent_owner_does_not_hang_the_paste() {
     let av = b.available(Selection::Clipboard).unwrap();
     assert_eq!(b.text(Selection::Clipboard, &av), None);
     assert!(t.elapsed() < Duration::from_secs(4), "{:?}", t.elapsed());
+}
+
+/// An owner that starts a transfer in pieces and then sends one byte every half second.
+#[test]
+fn a_trickling_owner_does_not_hang_the_paste() {
+    let Some(d) = display() else { return };
+    let _g = serial();
+    let b = Clipboard::connect(Some(&d)).unwrap();
+    let (c, s) = XCBConnection::connect(Some(&CString::new(d).unwrap())).unwrap();
+    let w = c.generate_id().unwrap();
+    c.create_window(0, w, c.setup().roots[s].root, 0, 0, 1, 1, 0, WindowClass::INPUT_ONLY, 0, &CreateWindowAux::new()).unwrap();
+    let at = |n: &[u8]| c.intern_atom(false, n).unwrap().reply().unwrap().atom;
+    let (incr, utf8) = (at(b"INCR"), at(b"UTF8_STRING"));
+    c.set_selection_owner(w, b.0.atoms.CLIPBOARD, CURRENT_TIME).unwrap();
+    c.sync().unwrap();
+    let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let s2 = stop.clone();
+    let owner = std::thread::spawn(move || {
+        while !s2.load(std::sync::atomic::Ordering::SeqCst) {
+            let Ok(Some(e)) = c.poll_for_event() else {
+                std::thread::sleep(Duration::from_millis(10));
+                continue;
+            };
+            let Event::SelectionRequest(r) = e else { continue };
+            if r.target != utf8 {
+                // TARGETS: only text.
+                c.change_property32(PropMode::REPLACE, r.requestor, r.property, AtomEnum::ATOM, &[utf8]).unwrap();
+            } else {
+                c.change_property32(PropMode::REPLACE, r.requestor, r.property, incr, &[1 << 20]).unwrap();
+            }
+            let n = SelectionNotifyEvent { response_type: SELECTION_NOTIFY_EVENT, sequence: 0, time: r.time, requestor: r.requestor, selection: r.selection, target: r.target, property: r.property };
+            c.send_event(false, r.requestor, EventMask::NO_EVENT, n).unwrap();
+            c.flush().unwrap();
+            if r.target == utf8 {
+                while !s2.load(std::sync::atomic::Ordering::SeqCst) {
+                    std::thread::sleep(Duration::from_millis(500));
+                    let _ = c.change_property8(PropMode::REPLACE, r.requestor, r.property, utf8, b"x");
+                    let _ = c.flush();
+                }
+            }
+        }
+    });
+    let t = Instant::now();
+    let av = b.available(Selection::Clipboard).unwrap();
+    assert_eq!(b.text(Selection::Clipboard, &av), None);
+    assert!(t.elapsed() < READ_LIMIT + Duration::from_secs(2), "{:?}", t.elapsed());
+    stop.store(true, std::sync::atomic::Ordering::SeqCst);
+    owner.join().unwrap();
 }
 
 /// A clipboard manager as the freedesktop spec describes it, written with plain requests:
