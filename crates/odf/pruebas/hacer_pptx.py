@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """PPTX de prueba hecho a mano, para sacar de él ODP realistas con LibreOffice.
 
-Uso: hacer_pptx.py salida.pptx
+Uso: hacer_pptx.py salida.pptx [--grande N]
+Con --grande, N diapositivas con título, lista y una foto JPEG distinta (para medir).
 Luego: soffice -env:UserInstallation=file:///TMP --headless --convert-to odp salida.pptx
 """
 import struct
@@ -138,15 +139,37 @@ def notas(i, texto):
     return f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:notes {P}><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>{sp("Diapo", xfrm(1, 1, 10, 7), ph=ph("sldImg"))}{sp("Notas", xfrm(1, 9, 17, 10), par(run(texto)), ph("body", 1))}</p:spTree></p:cSld></p:notes>'
 
 
-def main(salida):
-    d = diapositivas()
+def grande(n):
+    """N diapositivas con título, lista y una foto propia de 1600x1200 (hace falta PIL)."""
+    import io
+    import random
+
+    from PIL import Image
+
+    d = []
+    fotos = []
+    for i in range(n):
+        r = random.Random(i)
+        im = Image.effect_noise((400, 300), 60 + i).convert("RGB").resize((1600, 1200))
+        b = io.BytesIO()
+        im.save(b, "JPEG", quality=85)
+        fotos.append(b.getvalue())
+        lista = "".join(par(run(f"Punto {k} de la diapositiva {i + 1}")) for k in range(4))
+        f = sp("Título 1", "", par(run(f"Diapositiva {i + 1}")), ph("title")) + sp("Contenido 2", xfrm(1.5, 4, 11, 9.5), lista, ph(None, 1))
+        f += f'<p:pic><p:nvPicPr><p:cNvPr id="{40 + i}" name="Foto"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="rId2"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>{xfrm(13, 4 + r.random(), 11, 8.25)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>'
+        d.append((cuerpo_sld(f) + "</p:sld>", 2, [("image", f"../media/foto{i + 1}.jpeg")], None))
+    return d, fotos
+
+
+def main(salida, n_grande=0):
+    d, fotos = grande(n_grande) if n_grande else (diapositivas(), [])
     tipos = [("/ppt/presentation.xml", "presentation.main"), ("/ppt/slideMasters/slideMaster1.xml", "slideMaster"), ("/ppt/theme/theme1.xml", None), ("/ppt/notesMasters/notesMaster1.xml", "notesMaster")]
     tipos += [(f"/ppt/slideLayouts/slideLayout{i}.xml", "slideLayout") for i in (1, 2, 3, 4)]
     tipos += [(f"/ppt/slides/slide{i + 1}.xml", "slide") for i in range(len(d))]
     tipos += [(f"/ppt/notesSlides/notesSlide{i + 1}.xml", "notesSlide") for i, x in enumerate(d) if x[3]]
     ct = "".join(f'<Override PartName="{n}" ContentType="{"application/vnd.openxmlformats-officedocument.theme+xml" if t is None else f"application/vnd.openxmlformats-officedocument.presentationml.{t}+xml"}"/>' for n, t in tipos)
     z = zipfile.ZipFile(salida, "w", zipfile.ZIP_DEFLATED)
-    z.writestr("[Content_Types].xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>{ct}</Types>')
+    z.writestr("[Content_Types].xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/>{ct}</Types>')
     z.writestr("_rels/.rels", rels([("officeDocument", "ppt/presentation.xml")]))
     ids = "".join(f'<p:sldId id="{256 + i}" r:id="rId{i + 4}"/>' for i in range(len(d)))
     z.writestr("ppt/presentation.xml", f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:presentation {P}><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:notesMasterIdLst><p:notesMasterId r:id="rId3"/></p:notesMasterIdLst><p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx="{int(25.4 * CM)}" cy="{int(14.2875 * CM)}"/><p:notesSz cx="6858000" cy="9144000"/></p:presentation>')
@@ -162,6 +185,8 @@ def main(salida):
         z.writestr(f"ppt/slideLayouts/slideLayout{i + 1}.xml", diseno(t, n, f))
         z.writestr(f"ppt/slideLayouts/_rels/slideLayout{i + 1}.xml.rels", rels([("slideMaster", "../slideMasters/slideMaster1.xml")]))
     z.writestr("ppt/media/a.png", png(40, 30, (200, 30, 30)))
+    for i, b in enumerate(fotos):
+        z.writestr(f"ppt/media/foto{i + 1}.jpeg", b, zipfile.ZIP_STORED)
     for i, (s, lay, extra, nota) in enumerate(d):
         r = [("slideLayout", f"../slideLayouts/slideLayout{lay}.xml")] + extra
         if nota:
@@ -177,4 +202,4 @@ def main(salida):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], int(sys.argv[3]) if len(sys.argv) > 3 and sys.argv[2] == "--grande" else 0)
