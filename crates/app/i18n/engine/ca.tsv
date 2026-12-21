@@ -641,6 +641,28 @@ El libro de Excel está dañado.	El llibre d'Excel està malmès.
 No es un libro binario de Excel.	No és un llibre binari d'Excel.
 las tablas con formato quedan como celdas normales	les taules amb format queden com a cel·les normals
 las tablas dinámicas quedan como celdas normales	les taules dinàmiques queden com a cel·les normals
+# Curves, guides, masters and slides from elsewhere
+esa curva no vale	aquesta corba no val
+esa forma no se puede convertir en curva	aquesta forma no es pot convertir en corba
+hacen falta dos formas o más	calen dues formes o més
+la forma no tiene contorno	la forma no té contorn
+no queda nada: las formas tienen que ser cerradas y tocarse	no queda res: les formes han de ser tancades i tocar-se
+solo se pueden combinar formas, no imágenes, tablas ni grupos	només es poden combinar formes, no imatges, taules ni grups
+esas formas tienen demasiados puntos	aquestes formes tenen massa punts
+el patrón está dañado	el patró està danyat
+es demasiado para traerlo aquí	és massa per a portar-ho ací
+hace falta un nombre	cal un nom
+hay diapositivas que lo usan: dales antes otro diseño	hi ha diapositives que el fan servir: dona’ls abans un altre disseny
+no existe ese patrón	aquest patró no existeix
+no hay diapositivas que traer	no hi ha diapositives per a portar
+tendría demasiadas diapositivas para editarla	tindria massa diapositives per a editar-la
+tiene que quedar al menos uno	n’ha de quedar almenys un
+esa forma no puede tener puntos de adhesión	aquesta forma no pot tenir punts d’adhesió
+esa forma ya tiene demasiados puntos de adhesión	aquesta forma ja té massa punts d’adhesió
+no caben más guías	no hi caben més guies
+esas diapositivas no tienen título	aquestes diapositives no tenen títol
+la diapositiva es demasiado pequeña	la diapositiva és massa petita
+no hay imágenes	no hi ha imatges
 alguna hoja de gráfico no se pudo leer	algun full de gràfic no s'ha pogut llegir
 alguna validación de datos no se traduce	alguna validació de dades no es tradueix
 algún formato condicional no se traduce	algun format condicional no es tradueix

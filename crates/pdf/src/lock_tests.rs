@@ -60,7 +60,7 @@ fn encrypted_file_opens_only_with_its_password() {
         let s = tool("pdfinfo", &b, &["-upw", "otra"]).unwrap();
         assert!(s.contains("Incorrect password"), "{s}");
     }
-    if let Some(s) = tool("pdftotext", &b, &["-upw", "abre"]) {
+    if let Some(s) = tool("pdftotext", &b, &["-enc", "UTF-8", "-upw", "abre"]) {
         assert!(s.contains("Página 1") && s.contains("Página 2"), "{s}");
     }
     if let Some(s) = tool("gs", &b, &["-q", "-dBATCH", "-dNOPAUSE", "-dPDFSTOPONERROR", "-sDEVICE=nullpage", "-sPDFPassword=abre"]) {

@@ -641,6 +641,28 @@ El libro de Excel está dañado.	Die Excel-Arbeitsmappe ist beschädigt.
 No es un libro binario de Excel.	Das ist keine binäre Excel-Arbeitsmappe.
 las tablas con formato quedan como celdas normales	formatierte Tabellen werden zu normalen Zellen
 las tablas dinámicas quedan como celdas normales	Pivot-Tabellen werden zu normalen Zellen
+# Curves, guides, masters and slides from elsewhere
+esa curva no vale	diese Kurve ist ungültig
+esa forma no se puede convertir en curva	diese Form kann nicht in eine Kurve umgewandelt werden
+hacen falta dos formas o más	es werden zwei oder mehr Formen benötigt
+la forma no tiene contorno	die Form hat keinen Umriss
+no queda nada: las formas tienen que ser cerradas y tocarse	es bleibt nichts übrig: Die Formen müssen geschlossen sein und sich berühren
+solo se pueden combinar formas, no imágenes, tablas ni grupos	nur Formen können kombiniert werden, keine Bilder, Tabellen oder Gruppen
+esas formas tienen demasiados puntos	diese Formen haben zu viele Punkte
+el patrón está dañado	der Master ist beschädigt
+es demasiado para traerlo aquí	das ist zu viel, um es hierher zu holen
+hace falta un nombre	ein Name wird benötigt
+hay diapositivas que lo usan: dales antes otro diseño	einige Folien verwenden ihn: Geben Sie ihnen zuerst ein anderes Layout
+no existe ese patrón	dieser Master existiert nicht
+no hay diapositivas que traer	es gibt keine Folien zum Übernehmen
+tendría demasiadas diapositivas para editarla	sie hätte zu viele Folien zum Bearbeiten
+tiene que quedar al menos uno	mindestens einer muss bleiben
+esa forma no puede tener puntos de adhesión	diese Form kann keine Klebepunkte haben
+esa forma ya tiene demasiados puntos de adhesión	diese Form hat bereits zu viele Klebepunkte
+no caben más guías	es passen keine weiteren Führungslinien hinein
+esas diapositivas no tienen título	diese Folien haben keinen Titel
+la diapositiva es demasiado pequeña	die Folie ist zu klein
+no hay imágenes	es gibt keine Bilder
 alguna hoja de gráfico no se pudo leer	ein Diagrammblatt konnte nicht gelesen werden
 alguna validación de datos no se traduce	eine Datenüberprüfung wird nicht übernommen
 algún formato condicional no se traduce	eine bedingte Formatierung wird nicht übernommen

@@ -12,6 +12,8 @@ pub mod svg_import;
 pub(crate) mod write_odp;
 pub(crate) mod write_pptx;
 mod geometry;
+mod glue;
+mod guides;
 mod hatch;
 mod links;
 mod look;
@@ -25,6 +27,8 @@ mod media;
 mod tests;
 #[cfg(test)]
 mod objects_tests;
+#[cfg(test)]
+mod designs_tests;
 #[cfg(test)]
 mod drawing_tests;
 #[cfg(test)]

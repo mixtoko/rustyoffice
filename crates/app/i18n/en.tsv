@@ -2598,6 +2598,96 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Del
 tecla::AvPág	PgDn
+# Curves, guides, masters and slides from elsewhere
+Campo…	Field…
+Curvas y puntos…	Curves and points…
+Más formas…	More shapes…
+Abrir la curva aquí	Open the curve here
+Añadir un punto	Add a point
+Cerrar la curva	Close the curve
+Convertir en curva	Convert to curve
+Curva	Curve
+Curvas, polígonos, puntos y combinar formas	Curves, polygons, points and combining shapes
+Elige dos formas o más	Choose two or more shapes
+Elige una forma para editar sus puntos	Choose a shape to edit its points
+Eliminar los puntos	Delete the points
+Igualar altos	Same height
+Igualar anchos	Same width
+Igualar anchos y altos	Same width and height
+Intersecar	Intersect
+Polilínea	Polyline
+Polígono	Polygon
+Pulsa para poner puntos; doble clic o Intro para terminar, Esc para dejarlo	Click to place points; double click or Enter to finish, Esc to give up
+Punto de esquina	Corner point
+Punto simétrico	Symmetric point
+Punto suave	Smooth point
+Segmento curvo	Curved segment
+Segmento recto	Straight segment
+Terminar de editar puntos	Finish editing points
+Unir	Merge
+Cambiar el nombre	Rename
+Cambiar el nombre…	Rename…
+Conservar su diseño	Keep their design
+Diapositiva resumen	Summary slide
+Duplicar este diseño	Duplicate this layout
+Duplicar este patrón	Duplicate this master
+Elige alguna diapositiva	Choose at least one slide
+Elige antes una imagen	Choose a picture first
+Eliminar este diseño	Delete this layout
+Eliminar este patrón	Delete this master
+Esa presentación no tiene diapositivas	That presentation has no slides
+Escribe números del 1 al {}, como «1-3, 5»	Type numbers from 1 to {}, such as “1-3, 5”
+Importar	Import
+Importar diapositivas…	Import slides…
+Importar diapositivas	Import slides
+Imágenes en cada diapositiva	Pictures on each slide
+No se ha cambiado la imagen: {}	The picture was not changed: {}
+No se puede importar: {}	Cannot import: {}
+Patrón nuevo	New master
+Poner el nombre debajo	Put the name below
+Resumen	Summary
+ninguno de esos archivos es una imagen que se pueda usar	none of those files is a picture that can be used
+no se ha podido leer	it could not be read
+son demasiadas imágenes para un álbum	too many pictures for an album
+{} archivos no se han podido leer	{} files could not be read
+{} imágenes	{} pictures
+Álbum de fotos…	Photo album…
+Álbum de fotos	Photo album
+Almacenamiento fuera de línea	Offline storage
+Arco	Arc
+Banda diagonal	Diagonal stripe
+Cinta magnética	Magnetic tape
+Cuarto de círculo	Quarter circle
+Datos almacenados	Stored data
+Dodecágono	Dodecagon
+Dos esquinas cortadas	Two snipped corners
+Dos esquinas redondeadas	Two rounded corners
+Esquina en L	L-shaped corner
+Esquinas opuestas cortadas	Opposite snipped corners
+Esquinas opuestas redondeadas	Opposite rounded corners
+Flecha a la izquierda y arriba	Left and up arrow
+Flecha a los lados y arriba	Left, right and up arrow
+Medio marco	Half frame
+Onda doble	Double wave
+Pantalla	Display
+Placa	Plaque
+Tambor magnético	Magnetic drum
+Una esquina redondeada	One rounded corner
+Una esquina redondeada y otra cortada	One rounded and one snipped corner
+Varios documentos	Multiple documents
+Guía horizontal nueva	New horizontal guide
+Guía vertical nueva	New vertical guide
+Guías	Guides
+Quitar las guías	Remove the guides
+Patrones…	Masters…
+Rejilla y guías…	Grid and guides…
+Añadir un punto de adhesión aquí	Add a glue point here
+Cambiar imagen…	Change picture…
+Combinar formas…	Combine shapes…
+Quitar los puntos de adhesión	Remove the glue points
+No hay ninguna forma con ese nombre	There is no shape with that name
+{} formas	{} shapes
+Editar puntos	Edit points
 Celdas ▾	Cells ▾
 Alto de fila…	Row Height…
 Alto óptimo	Optimal Row Height

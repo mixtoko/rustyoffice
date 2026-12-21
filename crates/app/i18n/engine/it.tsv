@@ -641,6 +641,28 @@ El libro de Excel está dañado.	La cartella di lavoro di Excel è danneggiata.
 No es un libro binario de Excel.	Non è una cartella di lavoro binaria di Excel.
 las tablas con formato quedan como celdas normales	le tabelle formattate diventano celle normali
 las tablas dinámicas quedan como celdas normales	le tabelle pivot diventano celle normali
+# Curves, guides, masters and slides from elsewhere
+esa curva no vale	quella curva non è valida
+esa forma no se puede convertir en curva	quella forma non si può convertire in curva
+hacen falta dos formas o más	servono due o più forme
+la forma no tiene contorno	la forma non ha contorno
+no queda nada: las formas tienen que ser cerradas y tocarse	non resta nulla: le forme devono essere chiuse e toccarsi
+solo se pueden combinar formas, no imágenes, tablas ni grupos	si possono combinare solo forme, non immagini, tabelle o gruppi
+esas formas tienen demasiados puntos	quelle forme hanno troppi punti
+el patrón está dañado	lo schema è danneggiato
+es demasiado para traerlo aquí	è troppo da portare qui
+hace falta un nombre	serve un nome
+hay diapositivas que lo usan: dales antes otro diseño	alcune diapositive lo usano: dai loro prima un altro layout
+no existe ese patrón	quello schema non esiste
+no hay diapositivas que traer	non ci sono diapositive da portare
+tendría demasiadas diapositivas para editarla	avrebbe troppe diapositive per modificarla
+tiene que quedar al menos uno	ne deve restare almeno uno
+esa forma no puede tener puntos de adhesión	quella forma non può avere punti di incollaggio
+esa forma ya tiene demasiados puntos de adhesión	quella forma ha già troppi punti di incollaggio
+no caben más guías	non c’è posto per altre guide
+esas diapositivas no tienen título	quelle diapositive non hanno titolo
+la diapositiva es demasiado pequeña	la diapositiva è troppo piccola
+no hay imágenes	non ci sono immagini
 alguna hoja de gráfico no se pudo leer	un foglio grafico non è stato letto
 alguna validación de datos no se traduce	una convalida dei dati non viene convertita
 algún formato condicional no se traduce	una formattazione condizionale non viene convertita

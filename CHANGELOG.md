@@ -54,6 +54,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   format brush, show formulas, paste as link, and the usual spreadsheet shortcuts.
 
 ### RustyImpress and RustyDraw
+- Curves, polygons and polylines, point editing (F8), merging and subtracting shapes, own glue points, fixed guides and a searchable shape library.
+- Import slides from other presentations and copy them between windows; several masters; date, time and number fields; change picture; photo album and summary slide.
+- ODP files keep the title and outline styles of their masters when LibreOffice opens them.
 - Exact position, size, rotation, text margins, columns, shadow, transparency and rounded corners (F4); picture cropping; paragraph spacing, indents and numbering; duplicate with offset.
 - The Character dialog, letter case and format brush of the documents also work on slides and drawings.
 - Table styles, cell borders and fills, merged and split cells; links to slides and click actions in the show; slide comments. All kept in PPTX, ODP and ODG.
