@@ -226,15 +226,18 @@ Los paquetes preliminares están en la [página de versiones](https://github.com
 
 | Sistema | x86_64 / x64 | aarch64 / Arm64 |
 |---|---|---|
-| **Windows 10 y 11** | [instalador `…-windows-x64-setup.exe`, portátil `…-windows-x64.zip`](https://github.com/mixtoko/rustyoffice/releases) | [instalador `…-windows-arm64-setup.exe`, portátil `…-windows-arm64.zip`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Windows 10 y 11** | [instalador `…-windows-x64-setup.exe`, paquete `…-windows-x64.msi`, portátil `…-windows-x64.zip`](https://github.com/mixtoko/rustyoffice/releases) | [instalador `…-windows-arm64-setup.exe`, paquete `…-windows-arm64.msi`, portátil `…-windows-arm64.zip`](https://github.com/mixtoko/rustyoffice/releases) |
 | **macOS 11 o posterior** | [universal `…-macos-universal.dmg`](https://github.com/mixtoko/rustyoffice/releases) (Intel y Apple silicon) | el mismo `.dmg` |
 | **Debian, Ubuntu, Mint** | [`rustyoffice_…_amd64.deb`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice_…_arm64.deb`](https://github.com/mixtoko/rustyoffice/releases) |
-| **Fedora, openSUSE, RHEL** | [`rustyoffice-….x86_64.rpm`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-….aarch64.rpm`](https://github.com/mixtoko/rustyoffice/releases) |
-| **Cualquier Linux** | [`RustyOffice-…-x86_64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-x86_64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) | [`RustyOffice-…-aarch64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-aarch64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Fedora, openSUSE, RHEL 10** | [`rustyoffice-….x86_64.rpm`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-….aarch64.rpm`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Arch Linux, Manjaro** | [`rustyoffice-bin-…-x86_64.pkg.tar.zst`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-bin-…-aarch64.pkg.tar.zst`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Alpine Linux** | [`rustyoffice-…-alpine-x86_64.apk`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-…-alpine-aarch64.apk`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Cualquier Linux** | [`rustyoffice-…-linux-x86_64.flatpak`](https://github.com/mixtoko/rustyoffice/releases), [`….snap`](https://github.com/mixtoko/rustyoffice/releases), [`RustyOffice-…-x86_64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-x86_64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-…-linux-aarch64.flatpak`](https://github.com/mixtoko/rustyoffice/releases), [`….snap`](https://github.com/mixtoko/rustyoffice/releases), [`RustyOffice-…-aarch64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-aarch64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) |
 
 ### Instalar
 #### Windows (10 y 11, x64 o Arm64)
-- **Instalador:** ejecuta `rustyoffice-VERSIÓN-windows-x64-setup.exe` (o `-arm64-`). Se instala solo para tu usuario, sin permisos de administrador, y añade RustyOffice, RustyWriter, RustyCalc y RustyImpress al menú Inicio. El instalador todavía no está firmado, así que SmartScreen puede decir que el editor es desconocido: pulsa *Más información* y luego *Ejecutar de todas formas*. Se desinstala desde *Configuración > Aplicaciones*.
+- **Instalador:** ejecuta `rustyoffice-VERSIÓN-windows-x64-setup.exe` (o `-arm64-`). Se instala solo para tu usuario, sin permisos de administrador, y añade RustyOffice, RustyWriter, RustyCalc, RustyImpress y RustyDraw al menú Inicio. El instalador todavía no está firmado, así que SmartScreen puede decir que el editor es desconocido: pulsa *Más información* y luego *Ejecutar de todas formas*. Se desinstala desde *Configuración > Aplicaciones*.
+- **Paquete MSI**, para administradores e instalaciones desatendidas: `msiexec /i rustyoffice-VERSIÓN-windows-x64.msi /qn` lo instala para tu usuario; añade `ALLUSERS=1` (desde una consola de administrador) para instalarlo para todos, y `ADDLOCAL=Main` para que RustyOffice no aparezca en "Abrir con". Con doble clic pregunta qué instalar. Un `.msi` más nuevo sustituye al anterior del mismo ámbito; `msiexec /x ARCHIVO.msi /qn` lo desinstala. El instalador y el paquete MSI no pueden estar instalados a la vez.
 - **Portátil:** descomprime `rustyoffice-VERSIÓN-windows-x64.zip` donde quieras y ejecuta `rustyoffice.exe`. `rustyoffice.exe --component rustywriter` (o `rustycalc`, `rustyimpress`) abre directamente un programa.
 
 #### macOS (11 Big Sur o posterior, Apple silicon e Intel)
@@ -251,11 +254,16 @@ Solo hace falta la primera vez.
 | Distribución | Paquete | Se instala con |
 |---|---|---|
 | Debian, Ubuntu, Mint | `rustyoffice_VERSIÓN_amd64.deb` (`_arm64.deb`) | `sudo apt install ./rustyoffice_*.deb` |
-| Fedora, openSUSE, RHEL | `rustyoffice-VERSIÓN.x86_64.rpm` (`.aarch64.rpm`) | `sudo dnf install ./rustyoffice-*.rpm` |
+| Fedora, RHEL 10 y derivadas | `rustyoffice-VERSIÓN.x86_64.rpm` (`.aarch64.rpm`) | `sudo dnf install ./rustyoffice-*.rpm` |
+| openSUSE | el mismo `.rpm` | `sudo zypper install --allow-unsigned-rpm ./rustyoffice-*.rpm` |
+| Arch Linux, Manjaro | `rustyoffice-bin-VERSIÓN-1-x86_64.pkg.tar.zst` (`-aarch64`) | `sudo pacman -U ./rustyoffice-bin-*.pkg.tar.zst` |
+| Alpine 3.22 o posterior | `rustyoffice-VERSIÓN-alpine-x86_64.apk` (`-aarch64`) | `sudo apk add --allow-untrusted ./rustyoffice-*.apk` |
+| Cualquier distribución, Flatpak | `rustyoffice-VERSIÓN-linux-x86_64.flatpak` (`-aarch64`) | `flatpak install --user ./rustyoffice-*.flatpak` (trae el entorno de Flathub) |
+| Cualquier distribución con snapd | `rustyoffice-VERSIÓN-linux-x86_64.snap` (`-aarch64`) | `sudo snap install --dangerous ./rustyoffice-*.snap` (no está en la tienda y por eso snapd pide esa opción) |
 | Cualquier distribución | `RustyOffice-VERSIÓN-x86_64.AppImage` (`-aarch64`) | `chmod +x RustyOffice-*.AppImage` y ejecútalo |
 | Cualquier distribución, sin root | `rustyoffice-VERSIÓN-linux-x86_64.tar.gz` (`-aarch64`) | descomprímelo y ejecuta `./install.sh` (en `~/.local`; `./install.sh --uninstall` lo quita) |
 
-Funciona en Wayland y en X11, con portapapeles nativo en los dos (sin `wl-clipboard` ni `xclip`): texto, formato, tablas e imágenes en ambos sentidos y pegar la selección con el botón central; en X11 lo copiado sigue disponible al cerrar la ventana. Las versiones de Linux necesitan glibc 2.35 o posterior (Ubuntu 22.04, Debian 12, Fedora 36 o más nuevas).
+Funciona en Wayland y en X11, con portapapeles nativo en los dos (sin `wl-clipboard` ni `xclip`): texto, formato, tablas e imágenes en ambos sentidos y pegar la selección con el botón central; en X11 lo copiado sigue disponible al cerrar la ventana. Las versiones de Linux necesitan glibc 2.35 o posterior (Ubuntu 22.04, Debian 12, Fedora 36 o más nuevas); el paquete de Alpine está compilado para musl.
 
 ## Compilar
 Hace falta una versión estable reciente de Rust.
