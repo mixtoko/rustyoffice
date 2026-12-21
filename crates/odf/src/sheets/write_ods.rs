@@ -90,6 +90,8 @@ struct Xlsx {
     written_data: HashMap<u32, String>,
     pages: Vec<(String, String)>,
     tables: String,
+    /// To give other names to the scenarios.
+    table_names: Vec<String>,
     validations: String,
     nval: usize,
     names: String,
@@ -200,7 +202,7 @@ fn range_address(h: &str, r: &(u32, u32, u32, u32)) -> String {
     }
 }
 
-fn range(s: &str) -> Option<(u32, u32, u32, u32)> {
+pub(super) fn range(s: &str) -> Option<(u32, u32, u32, u32)> {
     let s = s.rsplit('!').next()?.replace('$', "");
     let (a, b) = s.split_once(':').unwrap_or((&s, &s));
     let p = |x: &str| -> Option<(u32, u32)> {
@@ -391,6 +393,7 @@ impl Xlsx {
             }
         }
         let rels_dir = |p: &str| p.rsplit_once('/').map_or(String::new(), |x| x.0.to_string());
+        self.table_names = sheets.iter().map(|s| s.0.clone()).collect();
         for (i, (name, hidden, path)) in sheets.iter().enumerate() {
             let Some(path) = path else {
                 self.warning("Las hojas de gráfico y de macros no se guardan en ODS.");
@@ -1056,6 +1059,9 @@ impl Xlsx {
             t.push_str(&super::sparklines::odf(e, name, &|c| self.color(c)));
         }
         t.push_str("</table:table>");
+        if let Some(e) = w.child("scenarios") {
+            t.push_str(&super::scenarios::odf(e, name, &mut self.table_names));
+        }
         if self.tables.is_empty() {
             self.tables = t;
         } else {
@@ -1129,6 +1135,7 @@ impl Xlsx {
         let mut l = Reader::new(data)?;
         // Shared formulas: index → (row, column, text).
         let mut shared: HashMap<u32, (u32, u32, String)> = HashMap::new();
+        let mut multiple: Vec<super::data_tables::Table> = vec![];
         let mut cells: Vec<C> = vec![];
         let mut auto_row = 0u32;
         loop {
@@ -1176,6 +1183,9 @@ impl Xlsx {
                                                 let kind = l.attr_bool(b"t").map(|t| t.to_vec());
                                                 let si = l.attr_num::<u32>("si");
                                                 let r = l.attr("ref").and_then(|r| range(&r));
+                                                if kind.as_deref() == Some(b"dataTable") && multiple.len() < 1000 {
+                                                    multiple.extend(r.and_then(|r| super::data_tables::Table::read(r, &|k| l.attr(k).map(|v| v.into_owned()))));
+                                                }
                                                 let text = l.text_until_end()?;
                                                 match kind.as_deref() {
                                                     Some(b"shared") => {
@@ -1193,7 +1203,7 @@ impl Xlsx {
                                                         }
                                                         c.f = Some(text);
                                                     }
-                                                    Some(b"dataTable") => self.warning("Las tablas de datos de Excel se guardan como valores."),
+                                                    Some(b"dataTable") => {}
                                                     _ => c.f = Some(text),
                                                 }
                                             }
@@ -1209,6 +1219,9 @@ impl Xlsx {
                                         Ev::End => return Err(ooxml::Error::Corrupt("XML incompleto".into())),
                                         Ev::Text => {}
                                     }
+                                }
+                                if let Some(x) = multiple.iter().find_map(|t| t.formula(f, c.col)) {
+                                    c.f = Some(x);
                                 }
                                 if c.col < MAX_COLS && cells.last().is_none_or(|u: &C| u.col < c.col) {
                                     cells.push(c);

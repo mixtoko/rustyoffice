@@ -72,7 +72,7 @@ fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, c: u32, what
     }
     let no_value = h.no_value.contains(&(f, c));
     let formula = if !x.formula {
-        String::new()
+        h.data_tables.iter().find(|t| (t.range.f0, t.range.c0) == (f, c)).map(|t| t.write(pre)).unwrap_or_default()
     } else {
         let original = match before {
             Some(t) if what & CONTENT == 0 => children(t.inside)?.into_iter().find(|e| e.local() == "f").map(|e| e.all(t.inside).to_string()),

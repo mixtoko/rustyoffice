@@ -50,6 +50,11 @@ pub mod filter_more;
 pub mod shapes;
 pub mod sparklines_edit;
 mod tail;
+pub mod data_table;
+pub mod scenarios;
+pub mod consolidate;
+pub mod solver;
+pub mod analysis;
 pub mod trace;
 pub mod areas;
 pub mod blank;
@@ -299,6 +304,9 @@ pub struct Sheet {
     pub(crate) no_value: std::collections::BTreeSet<(u32, u32)>,
     /// Formulas that fill several cells at once.
     pub(crate) matrices: Vec<Range>,
+    /// Multiple operations.
+    pub data_tables: Vec<data_table::DataTable>,
+    pub scenarios: Vec<scenarios::Scenario>,
     pub(crate) formulas: Vec<(u32, u16, Formula)>,
     pub(crate) bases: std::collections::HashMap<u32, (u32, u16, Box<str>)>,
     pub(crate) col_styles: Vec<(u32, u32, u16)>,
@@ -362,6 +370,8 @@ impl Default for Sheet {
             texts: String::new(),
             no_value: Default::default(),
             matrices: vec![],
+            data_tables: vec![],
+            scenarios: vec![],
             formulas: vec![],
             bases: Default::default(),
             col_styles: vec![],

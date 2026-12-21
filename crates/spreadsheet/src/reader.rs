@@ -232,6 +232,9 @@ impl ReadState<'_> {
                                                 if matches!(l.attr_bool(b"t"), Some(b"array" | b"dataTable")) {
                                                     let r = l.attr_bool(b"ref").and_then(|r| std::str::from_utf8(r).ok()).and_then(Range::read);
                                                     h.matrices.extend(r.filter(|_| h.matrices.len() < 100_000));
+                                                    if l.attr_bool(b"t") == Some(b"dataTable") && h.data_tables.len() < 1000 {
+                                                        h.data_tables.extend(crate::data_table::DataTable::read(&|k| l.attr(k).map(|v| v.into_owned())));
+                                                    }
                                                 }
                                                 let on = l.attr_num::<u32>("si").filter(|_| l.attr_bool(b"t") == Some(b"shared"));
                                                 let x = l.text_until_end()?;
@@ -464,7 +467,7 @@ impl ReadState<'_> {
                         }
                         if !matches!(
                             &name[..],
-                            b"sheetPr" | b"sheetProtection" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"hyperlinks"
+                            b"sheetPr" | b"sheetProtection" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"scenarios" | b"hyperlinks"
                                 | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"tableParts"
                                 | b"pageMargins" | b"pageSetup" | b"printOptions" | b"headerFooter" | b"rowBreaks" | b"colBreaks"
                                 | b"extLst" | b"oleObjects" | b"controls" | b"dimension"
@@ -582,6 +585,7 @@ impl ReadState<'_> {
                                 }
                                 h.width = Axis::new(default_width, v);
                             }
+                            b"scenarios" => h.scenarios = crate::scenarios::read(&n),
                             b"mergeCells" => {
                                 h.merged = n.all_items("mergeCell").filter_map(|m| Range::read(m.attr("ref")?)).collect();
                             }

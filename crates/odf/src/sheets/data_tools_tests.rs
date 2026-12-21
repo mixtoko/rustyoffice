@@ -76,3 +76,40 @@ fn shapes_of_libreoffice() {
     assert!(matches!(&v[2].outline, spreadsheet::shapes::Outline::Custom(_)));
     assert_eq!((v[3].text.as_str(), v[3].fill), ("Caja", None));
 }
+
+#[test]
+fn data_tables_and_scenarios_come_back() {
+    use spreadsheet::Range;
+    let r = |s| Range::read(s).unwrap();
+    let x = edited(|e, l| {
+        let rows = [("A1", "2"), ("A2", "5"), ("D1", "=A1*10+A2"), ("C2", "1"), ("C3", "2"), ("F1", "=A1*10+A2"), ("G1", "3"), ("H1", "4"), ("F2", "7"), ("C6", "=A2*2"), ("D5", "8"), ("E5", "9")];
+        e.write(l, 0, rows.iter().map(|(a, t)| (r(a).f0, r(a).c0, t.to_string())).collect()).unwrap();
+        e.insert_data_table(l, 0, r("C1:D3"), None, Some((0, 0))).unwrap();
+        e.insert_data_table(l, 0, r("F1:H2"), Some((0, 0)), Some((1, 0))).unwrap();
+        e.insert_data_table(l, 0, r("C5:E6"), Some((1, 0)), None).unwrap();
+        e.save_scenario(l, 0, "Bajo", "poco", &[r("A1:A2"), r("J3")]).unwrap();
+        e.write(l, 0, vec![(0, 0, "7".into()), (1, 0, "mucho & más".into())]).unwrap();
+        e.save_scenario(l, 0, "Hoja1", "", &[r("A1:A2")]).unwrap();
+        e.write(l, 0, vec![(0, 0, "2".into()), (1, 0, "5".into())]).unwrap();
+    });
+    let o = from_xlsx(&x).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    let s = String::from_utf8(ooxml::Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    assert!(s.contains("MULTIPLE.OPERATIONS([.D1];[.$A$1];[.C2])") && s.contains("MULTIPLE.OPERATIONS([.$F$1];[.$A$2];[.F2];[.$A$1];[.G1])"), "{s}");
+    assert!(s.contains("table:scenario-ranges=\"Hoja1.$A$1:Hoja1.$A$2"), "{s}");
+    let b = to_xlsx(&o.bytes).unwrap();
+    assert!(b.warnings.is_empty(), "{:?}", b.warnings);
+    let (l, q) = (workbook(&x), workbook(&b.bytes));
+    assert_eq!(q.sheets.len(), 1);
+    let sorted = |l: &spreadsheet::Workbook| {
+        let mut v = l.sheets[0].data_tables.clone();
+        v.sort_by_key(|t| (t.range.f0, t.range.c0));
+        v
+    };
+    assert_eq!((sorted(&q).len(), sorted(&q)), (3, sorted(&l)));
+    assert_eq!(q.visible(&q.sheets[0], 1, 6), "37");
+    let (a, b) = (&l.sheets[0].scenarios, &q.sheets[0].scenarios);
+    // The name that a sheet has changes.
+    assert_eq!(a[0].cells, b[0].cells);
+    assert_eq!((b[0].comment.as_str(), b[1].name.as_str(), &b[1].cells), ("poco", "Hoja1_2", &a[1].cells));
+}

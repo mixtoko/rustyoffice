@@ -173,3 +173,34 @@ fn shapes_and_sparklines() {
         assert!(near(b, [300., 130., 200., 50.]), "{what}: {b:?}");
     }
 }
+
+#[test]
+#[ignore]
+fn data_tables_and_scenarios() {
+    let r = |s: &str| Range::read(s).unwrap();
+    let x = edited(|e, l| {
+        let rows = [("D1", "=B2*10+B3"), ("F1", "=B2*10+B3"), ("C2", "1"), ("C3", "2"), ("G1", "3"), ("H1", "4"), ("F2", "7"), ("C6", "=B3*2"), ("D5", "8"), ("E5", "9"), ("J1", "=B2*2")];
+        e.write(l, 0, rows.iter().map(|(a, t)| (r(a).f0, r(a).c0, t.to_string())).collect()).unwrap();
+        e.insert_data_table(l, 0, r("C1:D3"), None, Some((1, 1))).unwrap();
+        e.insert_data_table(l, 0, r("F1:H2"), Some((1, 1)), Some((2, 1))).unwrap();
+        e.insert_data_table(l, 0, r("C5:E6"), Some((2, 1)), None).unwrap();
+        e.save_scenario(l, 0, "Bajo", "poco", &[r("B2:B3")]).unwrap();
+        e.write(l, 0, vec![(1, 1, "7".into()), (2, 1, "texto".into())]).unwrap();
+        e.save_scenario(l, 0, "Alto", "", &[r("B2:B3")]).unwrap();
+        e.show_scenario(l, 0, 0).unwrap();
+    });
+    let ours = book(&x);
+    for (what, l) in Lo::new("tables").trips(&x) {
+        let seen = |a: &str| l.visible(&l.sheets[0], r(a).f0, r(a).c0);
+        assert_eq!(["D2", "D3", "G2", "H2", "D6", "E6"].map(seen), ["30", "40", "37", "47", "16", "18"], "{what}");
+        if what.ends_with("ods") {
+            let mut v = l.sheets[0].data_tables.clone();
+            let mut w = ours.sheets[0].data_tables.clone();
+            v.sort_by_key(|t| (t.range.f0, t.range.c0));
+            w.sort_by_key(|t| (t.range.f0, t.range.c0));
+            assert_eq!(v, w, "{what}");
+        }
+        let s = &l.sheets[0].scenarios;
+        assert_eq!(s.iter().map(|s| (s.name.as_str(), s.cells.clone())).collect::<Vec<_>>(), ours.sheets[0].scenarios.iter().map(|s| (s.name.as_str(), s.cells.clone())).collect::<Vec<_>>(), "{what}");
+    }
+}

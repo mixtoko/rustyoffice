@@ -68,6 +68,8 @@ pub struct Editor {
     pub(crate) compute: bool,
     /// Cells are being moved with what hangs from them: the header of a table goes too.
     pub(crate) moving: bool,
+    /// The results of the multiple operations are being computed.
+    pub(crate) in_tables: bool,
 }
 
 /// Maximum memory for undo.
@@ -119,7 +121,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false }
+        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -346,6 +348,9 @@ impl Editor {
         what.sort_unstable();
         what.dedup();
         self.recompute(l, &what, &mut photos);
+        if !self.in_tables && l.sheets.iter().any(|h| !h.data_tables.is_empty()) {
+            crate::data_table::refresh(self, l, &changed, &mut photos)?;
+        }
         Ok(photos)
     }
     /// Computes and records for saving whatever changes.
@@ -379,7 +384,7 @@ impl Editor {
                 return Err("La hoja está protegida: estas celdas no se pueden cambiar".into());
             }
             if content {
-                if h.matrices.iter().any(|g| g.contains(f, c)) {
+                if !self.in_tables && h.matrices.iter().any(|g| g.contains(f, c)) {
                     return Err("Esta celda es parte de una fórmula matricial y no se puede cambiar aquí".into());
                 }
                 if h.pivots.iter().any(|g| g.contains(f, c)) {

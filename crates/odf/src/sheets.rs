@@ -14,6 +14,8 @@ mod header_footer;
 mod color_filter;
 mod shapes;
 mod sparklines;
+mod data_tables;
+mod scenarios;
 pub(crate) mod numbers;
 #[cfg(test)]
 mod tests;

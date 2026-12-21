@@ -260,6 +260,11 @@ struct Sheet {
     floating: Vec<Floating>,
     /// The `extLst` with its sparklines.
     sparklines: String,
+    multiple: super::data_tables::Found,
+    /// This table is a scenario of the sheet before it.
+    scenario: Option<super::scenarios::Scenario>,
+    /// The scenarios of this sheet, already in XLSX.
+    scenarios: String,
     header: (Option<(u32, u32)>, Option<(u32, u32)>),
     default_height: Option<f64>,
     filter: Option<(u32, u32, u32, u32, String)>,
@@ -1182,6 +1187,10 @@ impl Ods {
                         let t = l.node()?;
                         self.names(&t, Some(index));
                     }
+                    b"scenario" => {
+                        h.scenario = Some(super::scenarios::Scenario::read(&|k| l.attr(k).map(|v| v.into_owned())));
+                        skip(l)?;
+                    }
                     b"sparkline-groups" => h.sparklines = super::sparklines::xlsx(&l.node()?),
                     b"conditional-formats" => h.conditional = Some(l.node()?),
                     b"table-protection" => h.permissions = Some(l.node()?),
@@ -1224,6 +1233,13 @@ impl Ods {
         }
         if h.used.is_some_and(|u| u.0 >= MAX_ROWS - 1) {
             self.warning("Alguna hoja llega a la última fila.");
+        }
+        if let (Some(x), Some(before)) = (&h.scenario, self.sheets.last_mut()) {
+            before.scenarios.push_str(&x.xlsx(&h.name));
+            return Ok(());
+        }
+        if !std::mem::take(&mut h.multiple).finish(&mut h.data) {
+            self.warning("Hay operaciones múltiples que no se pueden traducir: se queda su último valor.");
         }
         self.sheets.push(h);
         Ok(())
@@ -1328,6 +1344,9 @@ impl Ods {
                         row_xf
                     };
                     let mut cell = CellX::default();
+                    if st.attr.formula.len() > 20 && h.multiple.take(&st.attr.formula, (row, col), &h.name) {
+                        st.attr.formula.clear();
+                    }
                     let any = self.value(&st.attr, &st.content, &mut cell, row, col);
                     let a = &st.attr;
                     if a.cspan > 1 || a.rspan > 1 {
@@ -1351,6 +1370,10 @@ impl Ods {
                     }
                     for m in std::mem::take(&mut st.content.frames) {
                         self.frame(h, &m, Some((row, col)));
+                    }
+                    if let Some(x) = h.scenario.as_mut().filter(|_| any) {
+                        let v = if cell.kind == Kind::Num { cell.v.as_str() } else { st.content.text.as_str() };
+                        (0..n.min(1000)).for_each(|j| x.value(row, col + j, v));
                     }
                     let merged_at = a.cspan > 1 || a.rspan > 1;
                     let highlighted = any || merged_at || !a.validation.is_empty();
@@ -1513,6 +1536,9 @@ impl Ods {
                 continue;
             }
             o.push('>');
+            if !h.multiple.is_empty() {
+                h.multiple.at((f, c.col), o.len());
+            }
             if !c.f.is_empty() {
                 match c.matrix {
                     Some((fs, cs)) => {
@@ -2297,6 +2323,9 @@ impl Ods {
         let mut o = String::new();
         if h.protected {
             o.push_str(&super::protection::sheet_xlsx(&h.keys, h.permissions.as_ref()));
+        }
+        if !h.scenarios.is_empty() {
+            o.push_str(&format!("<scenarios>{}</scenarios>", h.scenarios));
         }
         if let Some((f0, c0, f1, c1, criteria)) = &h.filter {
             o.push_str("<autoFilter ref=\"");
