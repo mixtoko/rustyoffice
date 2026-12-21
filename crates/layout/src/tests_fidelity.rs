@@ -258,3 +258,15 @@ fn turned_text_reads_along_its_box() {
     let line: f32 = ["going", "down"].iter().map(|t| word(&p[0], t).h).sum();
     assert!(height > line && height < line + 12., "{height} {line}");
 }
+
+#[test]
+fn turned_cells_inside_others_take_no_longer() {
+    let mut inner = vec![Block::Paragraph(para("deep"))];
+    for _ in 0..24 {
+        let cell = Cell { turn: 1, blocks: inner, columns: 1, union: UnionV::No, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
+        inner = vec![Block::Table(Table { grid: vec![60.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false }), Block::Paragraph(para("x"))];
+    }
+    let time = std::time::Instant::now();
+    build(&doc(inner));
+    assert!(time.elapsed().as_secs_f64() < 1., "{:?}", time.elapsed());
+}

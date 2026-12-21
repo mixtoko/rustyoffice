@@ -246,7 +246,11 @@ impl Engine<'_> {
     fn turned_cell(&mut self, k: &Cell, room: f32, (said, exact): (bool, bool), across: f32) -> Piece {
         self.in_cell = true;
         let mut length = room.max(4.);
-        if !exact {
+        // One inside another does not measure: each level would double the work.
+        let nested = std::mem::replace(&mut self.in_turned, true);
+        if nested && !said {
+            length = LONGEST / 4.;
+        } else if !exact && !nested {
             // At least its longest word; if nothing says the height, its longest line.
             let v = self.stack_up(&k.blocks, LONGEST);
             let texts = v.iter().map(|p| &p.d.texts);
@@ -255,6 +259,7 @@ impl Engine<'_> {
         }
         self.in_cell = true;
         let v = self.stack_up(&k.blocks, length);
+        self.in_turned = nested;
         let total: f32 = v.iter().map(|p| p.height).sum();
         let free = (across - total).max(0.);
         let mut y = match k.vertical {

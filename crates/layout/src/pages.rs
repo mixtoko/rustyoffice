@@ -114,6 +114,8 @@ pub(crate) struct Engine<'a> {
     heights: HashMap<(usize, usize, bool), f32>,
     depth: usize,
     pub in_cell: bool,
+    /// Inside a turned cell.
+    pub in_turned: bool,
     /// Only recorded if it is going to be edited.
     pub checkpoints: Option<Vec<Checkpoint>>,
     /// When laying out again: which section and block change, and the earlier milestones.
@@ -184,6 +186,7 @@ impl<'a> Engine<'a> {
             heights: HashMap::new(),
             depth: 0,
             in_cell: false,
+            in_turned: false,
             checkpoints: None,
             query: None,
             found: None,
