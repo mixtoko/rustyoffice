@@ -192,6 +192,35 @@ impl Table {
         t
     }
 
+    /// Several ranges with the same columns, one below the other, or with the same rows, side by side.
+    pub fn join(l: &Workbook, h: &Sheet, v: &[Range]) -> Table {
+        let down = v.windows(2).all(|w| w[0].c0 == w[1].c0 && w[0].c1 == w[1].c1);
+        let mut o = Table::default();
+        for r in v {
+            let t = Table::copy(l, h, *r);
+            let base = o.looks.len() as u16;
+            o.looks.extend(t.looks);
+            let dc = if down { 0 } else { o.cols };
+            let from = if down { o.rows.len() } else { 0 };
+            for (k, row) in t.rows.into_iter().enumerate() {
+                if o.rows.len() <= from + k {
+                    o.rows.push(vec![]);
+                }
+                o.rows[from + k].extend(row.into_iter().map(|x| CopiedCell { col: x.col + dc, look: x.look + base, ..x }));
+            }
+            if down {
+                o.cols = o.cols.max(t.cols);
+                if t.widths.len() > o.widths.len() {
+                    o.widths = t.widths;
+                }
+            } else {
+                o.cols += t.cols;
+                o.widths.extend(t.widths);
+            }
+        }
+        o
+    }
+
     /// Tab-separated text, as Excel copies it: a field with a tab, a line end or quotes goes
     /// between quotes.
     pub fn tsv(&self) -> String {

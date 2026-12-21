@@ -36,6 +36,8 @@ pub trait Screen {
     fn press_middle(&mut self, x: f32, y: f32);
     fn right_click(&mut self, x: f32, y: f32);
     fn wheel(&mut self, dx: f64, dy: f64, m: Mods);
+    /// Ctrl, Shift or Alt went down or up.
+    fn modifiers(&mut self, _: Mods) {}
     fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand>;
     fn paste(&mut self, s: &str);
     fn decimal_comma(&self) -> bool;
@@ -161,6 +163,9 @@ impl Screen for App {
     }
     fn right_click(&mut self, x: f32, y: f32) {
         App::right_click(self, x, y)
+    }
+    fn modifiers(&mut self, m: Mods) {
+        App::modifiers(self, m)
     }
     fn wheel(&mut self, dx: f64, dy: f64, m: Mods) {
         App::wheel(self, dx, dy, m)
@@ -707,6 +712,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             WindowEvent::ModifiersChanged(m) => {
                 let s = m.state();
                 self.mods = Mods { ctrl: crate::platform::ctrl(s), shift: s.shift_key(), alt: s.alt_key() };
+                self.app.modifiers(self.mods);
             }
             WindowEvent::CursorMoved { position: p, .. } => {
                 self.mouse = (p.x as f32 / scale, p.y as f32 / scale);
@@ -795,6 +801,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
                         NamedKey::F3 => Key::F3,
                         NamedKey::F5 => Key::F5,
                         NamedKey::F7 => Key::F7,
+                        NamedKey::F9 => Key::F9,
                         NamedKey::F10 => Key::F10,
                         NamedKey::F6 => Key::F6,
                         NamedKey::ContextMenu => Key::ContextMenu,

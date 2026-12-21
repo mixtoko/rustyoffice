@@ -250,7 +250,7 @@ impl App {
             ]);
         }
         // In a narrow window the longest boxes shrink, so the menus at the end still fit.
-        if e.paragraph.is_some() && aw < 1120. {
+        if aw < 1120. {
             for b in &mut v {
                 if let L(_, w, Action::StylesMenu | Action::FontsMenu) = b {
                     *w = 90.;

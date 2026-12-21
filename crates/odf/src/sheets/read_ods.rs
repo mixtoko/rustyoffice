@@ -89,6 +89,7 @@ struct View {
     cursor: (u32, u32),
     zoom: Option<u32>,
     gridlines: Option<bool>,
+    formulas: bool,
 }
 
 #[derive(Default)]
@@ -778,6 +779,7 @@ impl Ods {
             let (up, bottom) = (n("PositionTop"), n("PositionBottom"));
             x.origin = (if rows > 0 { bottom.max(rows) } else { up }, if cols > 0 { right.max(cols) } else { left }.min(MAX_COLS - 1));
             x.zoom = item(e, "ZoomValue").and_then(|s| s.parse().ok()).filter(|z| (10..=400).contains(z));
+            x.formulas = item(e, "ShowFormulas").is_some_and(|s| s == "true");
             x.gridlines = item(e, "ShowGrid").map(|s| s == "true");
             self.views.insert(name.into(), x);
         }
@@ -2155,6 +2157,9 @@ impl Ods {
         }
         if v.gridlines.or(self.gridlines) == Some(false) {
             o.push_str(" showGridLines=\"0\"");
+        }
+        if v.formulas {
+            o.push_str(" showFormulas=\"1\"");
         }
         if h.rtl {
             o.push_str(" rightToLeft=\"1\"");

@@ -617,6 +617,19 @@ no se encuentra la fila	the row was not found
 El formato de los campos de combinación no se guarda en ODT.	The format of merge fields is not saved in ODT.
 los sonidos que están fuera del archivo no se convierten	sounds outside the file are not converted
 ese efecto no es una trayectoria	that effect is not a motion path
+Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	It would split merged cells: unmerge them first or select their whole width
+La primera celda está vacía: no hay nada que continuar	The first cell is empty: there is nothing to continue
+Movería una fórmula matricial	It would move an array formula
+No hay nada que copiar	There is nothing to copy
+No se pueden copiar a la vez rangos que no comparten filas ni columnas	Ranges that share neither rows nor columns cannot be copied together
+Quita antes el filtro: con filas filtradas no se pueden mover celdas	Remove the filter first: cells cannot be moved while rows are filtered
+Son demasiados grupos de filas o columnas sueltas de una vez	Too many separate groups of rows or columns at once
+Son demasiados rangos sueltos de una vez	Too many separate ranges at once
+Un CSV no guarda formatos: guárdalo como Excel	A CSV does not keep formats: save it as Excel
+Rompería una tabla: esta operación no se puede hacer aquí	It would break a table: this cannot be done here
+Lo copiado no tiene comentarios	What was copied has no comments
+Lo copiado no tiene validación	What was copied has no validation
+Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o los valores	Too many comments or validations at once: paste only the formulas or the values
 # Slides: objects, tables, links and comments
 elige antes varias celdas de la tabla	select several cells of the table first
 esta tabla no tiene celdas	this table has no cells
