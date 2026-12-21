@@ -67,6 +67,9 @@ pub(crate) struct Index {
 impl Index {
     pub fn read(w: &[u8], mut p: usize) -> Index {
         let mut x = Index::default();
+        // Each entry takes four bytes, and no two directories of a good file share them: a broken
+        // one can point every edit to the same directory.
+        let mut budget = w.len() / 4;
         for _ in 0..256 {
             let Some((_, 0x0FF5, d)) = record(w, p) else { break };
             if let Some(s) = session(d) {
@@ -79,6 +82,8 @@ impl Index {
                 while i + 4 <= dir.len() {
                     let e = u32_(dir, i);
                     let (id, n) = (e & 0xF_FFFF, (e >> 20) as usize);
+                    let Some(left) = budget.checked_sub(1 + n) else { return x };
+                    budget = left;
                     for k in 0..n {
                         let o = u32_(dir, i + 4 + 4 * k);
                         x.objects.entry(id + k as u32).or_insert(o);
@@ -864,6 +869,38 @@ fn anchor(x: &[u8]) -> Option<[f64; 4]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edits_that_share_a_directory_are_bounded() {
+        let atom = |t: u16, d: &[u8]| {
+            let mut v = vec![0, 0];
+            v.extend_from_slice(&t.to_le_bytes());
+            v.extend_from_slice(&(d.len() as u32).to_le_bytes());
+            v.extend_from_slice(d);
+            v
+        };
+        // One directory of 100 runs of 4095 objects, and 256 edits that all use it.
+        let mut runs = vec![];
+        for k in 0..100u32 {
+            runs.extend_from_slice(&(k * 4095 + 1 | 4095 << 20).to_le_bytes());
+            runs.resize(runs.len() + 4 * 4095, 0);
+        }
+        let mut w = atom(0, &[]);
+        let dir = w.len() as u32;
+        w.extend(atom(0x1772, &runs));
+        let mut last = 0u32;
+        for _ in 0..256 {
+            let mut d = [0u8; 32];
+            d[8..12].copy_from_slice(&last.to_le_bytes());
+            d[12..16].copy_from_slice(&dir.to_le_bytes());
+            d[28] = 1;
+            last = w.len() as u32;
+            w.extend(atom(0x0FF5, &d));
+        }
+        let x = Index::read(&w, last as usize);
+        assert_eq!(x.objects.len(), 100 * 4095, "a whole directory fits");
+        assert_eq!(x.edits.len(), 2, "and the second time it stops");
+    }
 
     #[test]
     fn text_properties() {
