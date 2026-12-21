@@ -551,7 +551,8 @@ impl OdtWriter<'_> {
             o.push_str("<style:style style:name=\"Frame\" style:family=\"graphic\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/></style:style>");
         }
         o.push_str(&super::typography::odt_line_numbering_xml(d));
-        for (n, class, more) in [(&d.note_numbers[0], "footnote", " text:footnotes-position=\"page\" text:start-numbering-at=\"document\""), (&d.note_numbers[1], "endnote", "")] {
+        for (k, (n, class)) in d.note_numbers.iter().zip(["footnote", "endnote"]).enumerate() {
+            let more = super::references::odt_note_rules(n, k == 1);
             let _ = write!(o, "<text:notes-configuration text:note-class=\"{class}\" style:num-format=\"{}\" text:start-value=\"{}\"{more}/>", odf_format(&n.format).unwrap_or("1"), n.start.max(1) - 1);
         }
         o

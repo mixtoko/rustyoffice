@@ -500,6 +500,14 @@ impl DocReader<'_> {
         }
     }
 
+    /// A section has ended: the notes that are counted in each one start again.
+    fn restart_notes(&mut self, rules: &[NoteRules; 2]) {
+        for (n, r) in self.note_count.iter_mut().zip(rules) {
+            if r.restart == NoteRestart::Section {
+                *n = r.start - 1;
+            }
+        }
+    }
     fn note(&mut self, end: bool, id: String, c: &Arc<PropC>, v: &mut Vec<Run>, own_marker: bool, node: u32) {
         if self.in_note {
             return;
@@ -1407,6 +1415,17 @@ impl Document {
         let fmt = |k: &str, d: &str| numbering(k, "numFmt").unwrap_or(d).to_string();
         // The first number, less one: it is added before each note.
         let start = |k: &str| numbering(k, "numStart").and_then(|v| v.parse::<i64>().ok()).unwrap_or(1).clamp(1, 32767) - 1;
+        let restart = |k: &str| match numbering(k, "numRestart") {
+            Some("eachPage") if k == "footnotePr" => NoteRestart::Page,
+            Some("eachSect") => NoteRestart::Section,
+            _ => NoteRestart::Never,
+        };
+        let note_rules = [("footnotePr", "decimal"), ("endnotePr", "lowerRoman")].map(|(k, f)| NoteRules { format: fmt(k, f), start: start(k) + 1, restart: restart(k) });
+        let note_place = match numbering("footnotePr", "pos") {
+            Some("beneathText") => NotePlace::Beneath,
+            Some("sectEnd" | "docEnd") => NotePlace::End,
+            _ => NotePlace::Foot,
+        };
         let mut l = DocReader {
             q,
             e,
@@ -1445,6 +1464,8 @@ impl Document {
         let mut d = Document {
             shrink_spaces,
             note_gap,
+            note_rules,
+            note_place,
             background: n.child("background").and_then(|b| b.attr("color")).filter(|c| c.len() == 6).and_then(|c| u32::from_str_radix(c, 16).ok()),
             comments: list,
             show_changes: true,
@@ -1470,6 +1491,7 @@ impl Document {
                 let mut s = l.section(x, d.sections.last(), &mut areas);
                 s.blocks = std::mem::take(&mut blocks);
                 d.sections.push(s);
+                l.restart_notes(&d.note_rules);
                 continue;
             }
             l.block(x, &[], &mut blocks);
@@ -1477,6 +1499,7 @@ impl Document {
                 let mut s = l.section(sp, d.sections.last(), &mut areas);
                 s.blocks = std::mem::take(&mut blocks);
                 d.sections.push(s);
+                l.restart_notes(&d.note_rules);
             }
         }
         if !blocks.is_empty() || d.sections.is_empty() {

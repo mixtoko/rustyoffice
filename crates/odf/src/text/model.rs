@@ -842,15 +842,33 @@ pub const RULES: [(&str, bool, bool); 49] = [
 pub struct NoteNumbers {
     pub format: String,
     pub start: u32,
+    pub restart: NoteRestart,
+    /// Only the footnotes have a choice.
+    pub place: NotePlace,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NoteRestart {
+    #[default]
+    Never,
+    /// Each section in Word, each chapter in ODF.
+    Section,
+    Page,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NotePlace {
+    #[default]
+    Foot,
+    Beneath,
+    End,
 }
 impl NoteNumbers {
     pub fn usual() -> [NoteNumbers; 2] {
-        ["decimal", "lowerRoman"].map(|f| NoteNumbers { format: f.into(), start: 1 })
+        ["decimal", "lowerRoman"].map(|f| NoteNumbers { format: f.into(), ..Default::default() })
     }
 }
 /// Until the document says how: an empty format.
 impl Default for NoteNumbers {
     fn default() -> NoteNumbers {
-        NoteNumbers { format: String::new(), start: 1 }
+        NoteNumbers { format: String::new(), start: 1, restart: NoteRestart::Never, place: NotePlace::Foot }
     }
 }

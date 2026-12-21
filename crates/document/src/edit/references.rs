@@ -350,11 +350,28 @@ impl Editor {
         let text = |s: &str| Some(s.chars().take(MAX_TEXT).collect::<String>()).filter(|s| !s.trim().is_empty());
         Some(match kind.as_str() {
             "PAGEREF" => page(z.p).map(|n| n.to_string()),
-            "NOTEREF" => z.note.as_ref().and_then(|(f, id)| self.doc.notes.iter().find(|n| n.final_ == *f && n.id == *id)).map(|n| n.mark.clone()),
+            "NOTEREF" => z.note.as_ref().and_then(|(f, id)| self.doc.notes.iter().position(|n| n.final_ == *f && n.id == *id)).map(|i| self.mark_on_page(i, page)),
             _ if has("\\w") => self.full_number(z.p),
             _ if has("\\r") || has("\\n") => self.paragraph(z.p).and_then(item_number),
             _ => text(&z.text),
         })
+    }
+    /// The mark of a note, which may be counted from the first one of its page.
+    fn mark_on_page(&self, i: usize, page: &dyn Fn(u32) -> Option<usize>) -> String {
+        if !self.doc.notes_by_page() || self.doc.notes[i].final_ {
+            return self.doc.notes[i].mark.clone();
+        }
+        let mut pages: std::collections::BTreeMap<usize, Vec<usize>> = Default::default();
+        for s in &self.doc.sections {
+            paragraphs(&s.blocks, &mut |p| {
+                for c in &p.chunks {
+                    if let RunContent::Note(k) = c.content {
+                        pages.entry(page(p.id).unwrap_or(0)).or_default().push(k);
+                    }
+                }
+            });
+        }
+        self.doc.marks_by_page(pages.values().map(|v| &v[..])).swap_remove(i)
     }
     /// The number of a list item with those of the levels above it: «2.a)».
     fn full_number(&self, p: u32) -> Option<String> {
