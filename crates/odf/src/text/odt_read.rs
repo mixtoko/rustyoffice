@@ -23,12 +23,11 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         if !root.n.ends_with(":document") && root.n != "office:document" {
             return Err("No es un documento de texto ODF.".into());
         }
-        let empty = E::default();
         let mut l = Reader::new(&root, &root, &root, None);
         l.absolute_tabs = absolute_tabs(b);
         compatibility(&mut l.doc, b);
         l.page_zero = page_zero(&root);
-        l.read_all(&empty)?;
+        l.read_all(&root)?;
         return Ok(l.doc);
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;

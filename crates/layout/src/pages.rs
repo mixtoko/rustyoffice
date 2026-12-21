@@ -16,6 +16,8 @@ pub(crate) struct Piece {
     pub height: f32,
     pub d: DrawList,
     pub notes: Vec<usize>,
+    /// A floating object: in the body it does not take height.
+    floating: bool,
 }
 #[derive(Clone, Copy)]
 struct Excluded {
@@ -37,6 +39,8 @@ struct PageState {
     /// Body lines to number, and the number of the first one.
     lines: Vec<line_numbers::Numbered>,
     first_number: u32,
+    /// Where the texts of the current section start in `body`.
+    section_texts: usize,
 }
 
 /// State when starting the first block of a page: layout can continue from here.
@@ -110,6 +114,8 @@ pub(crate) struct Engine<'a> {
     found: Option<usize>,
     /// Stops the body once this many pages are open (a quick look at a few pages).
     until: usize,
+    /// While a section with balanced columns is laid out: the state at the first block of the last page.
+    last_page: Option<Option<ColumnStart>>,
     /// A drop cap waiting for its paragraph.
     drop: Option<drop_cap::Pending>,
     /// Lines in a row ending with a hyphen: paragraph, where the next line starts, and how many.
@@ -118,6 +124,9 @@ pub(crate) struct Engine<'a> {
     /// beyond the page, where it cannot be seen). Taken by that call; nested ones have no limit.
     room: f32,
 }
+
+/// Pages, the last one, `y`, `ceiling`, `floor`, `is_blank` and the block where columns start.
+type ColumnStart = (usize, Option<PageState>, f32, f32, f32, bool, usize);
 
 /// Boxes relative to which floating objects are placed.
 struct Frame {
@@ -172,6 +181,7 @@ impl<'a> Engine<'a> {
             query: None,
             found: None,
             until: MAX_PAGES,
+            last_page: None,
             drop: None,
             hyphen_run: (0, 0, 0),
             room: f32::INFINITY,
@@ -225,7 +235,19 @@ impl<'a> Engine<'a> {
         h
     }
 
+    /// The lines between the columns of the section that ends or leaves this page.
+    fn close_columns(&mut self) {
+        let Some(p) = self.page_list.last_mut() else { return };
+        let s = &self.doc.sections[self.sec];
+        if s.column_line && s.columns > 1 {
+            let from = p.section_texts.min(p.body.texts.len());
+            column_lines(&mut p.body.cmds, s, &p.body.texts[from..]);
+        }
+        p.section_texts = p.body.texts.len();
+    }
+
     fn new_page(&mut self) {
+        self.close_columns();
         let (num, first_line) = match self.page_list.last() {
             None => (self.s().page_num_start.unwrap_or(1), true),
             Some(p) if p.sec != self.sec => (self.s().page_num_start.unwrap_or(p.num + 1), true),
@@ -367,6 +389,8 @@ impl<'a> Engine<'a> {
         }
         let n = ls.len();
         let (su, sd) = visible_borders(p, ant, next);
+        let room = border_room(p, su, sd);
+        let (before, after) = (before + room.0, after + room.1);
         for (k, l) in ls.into_iter().enumerate() {
             let (a, d) = (if k == 0 { before } else { 0. }, if k + 1 == n { after } else { 0. });
             let mut z = Piece { height: a + l.height + d, notes: l.notes, ..Default::default() };
@@ -391,7 +415,7 @@ impl<'a> Engine<'a> {
                         Place::Aligned(k) => (w - o.width) * k,
                         Place::Offset(x) => x.clamp(0., (w - o.width).max(0.)),
                     };
-                    let mut q = Piece { height: o.height + 4., ..Default::default() };
+                    let mut q = Piece { height: o.height + 4., floating: true, ..Default::default() };
                     q.d.put(drawing, x, 2.);
                     v.push(q);
                 }
@@ -619,7 +643,7 @@ impl<'a> Engine<'a> {
         if p.prop.page_break_before && !self.is_blank {
             self.new_page();
         }
-        let (mut before, after) = spaces(p, ant, next, self.doc.add_spacing);
+        let (mut before, mut after) = spaces(p, ant, next, self.doc.add_spacing);
         let mut at = self.atoms(p);
         if p.prop.keep_next && !self.is_blank {
             let h = self.chain_height(p, ant, rest);
@@ -630,16 +654,20 @@ impl<'a> Engine<'a> {
         if self.is_blank && self.page_list.len() > 1 && self.col == 0 && !self.page_idx().first_line {
             before = 0.;
         }
+        // The borders take their place: they are not drawn over the neighbours.
+        let (su, sd) = visible_borders(p, ant, next);
+        let room = border_room(p, su, sd);
+        before += room.0;
+        after += room.1;
         let has_floating = at.iter().any(|a| matches!(&a.kind, Kind::Object(o) if o.anchor.is_some()));
         if has_floating {
             // If the paragraph does not fit here, its objects go with it.
             if !self.is_blank && self.y + before + self.empty_height(p) > self.background() {
                 self.next_column();
-                before = 0.;
+                before = room.0;
             }
             self.floats(&at, self.y + before);
         }
-        let (su, sd) = visible_borders(p, ant, next);
         let mut w;
         let mut i = 0;
         let mut beginning = true;
@@ -818,6 +846,7 @@ impl<'a> Engine<'a> {
             }
             let mut v = vec![];
             self.stack_paragraph(current, ant, None, w, f32::INFINITY, &mut v);
+            v.retain(|z| !z.floating);
             if k > 0 && !current.prop.keep_next {
                 return h + v.iter().take(2).map(|z| z.height).sum::<f32>();
             }
@@ -904,6 +933,10 @@ impl<'a> Engine<'a> {
         self.is_blank = false;
     }
 
+    fn column_start(&self, block: usize) -> ColumnStart {
+        (self.page_list.len(), self.page_list.last().cloned(), self.y, self.ceiling, self.floor, self.is_blank, block)
+    }
+
     /// Records a milestone if this is the first block of the page. `true` if it can already stop.
     fn record(&mut self, block: usize) -> bool {
         let Some(v) = &self.checkpoints else { return false };
@@ -937,11 +970,17 @@ impl<'a> Engine<'a> {
             if self.page_list.len() >= self.until || points && self.record(i) {
                 return;
             }
+            // Where the last page starts, to balance its columns.
+            if self.last_page.as_ref().is_some_and(|m| m.as_ref().map_or(1, |m| m.0) < self.page_list.len()) && self.col == 0 && self.remaining_notes.is_empty() {
+                self.last_page = Some(Some(self.column_start(i)));
+            }
             // As if it were accepted: not even its empty line.
             if !self.doc.show_changes && x.is_deleted() {
                 continue;
             }
             match x {
+                // An empty paragraph that only holds the end of its section takes no height.
+                Block::Paragraph(p) if i > 0 && i + 1 == b.len() && ant.is_some() && self.is_section_mark(p, b) => self.section_mark(p),
                 Block::Paragraph(p) => {
                     self.paragraph(p, ant, &b[i + 1..]);
                     ant = Some(p);
@@ -954,8 +993,24 @@ impl<'a> Engine<'a> {
         }
     }
 
+    /// Whether `p`, the last block of `b`, is only there to end the section, as LibreOffice sees it.
+    fn is_section_mark(&self, p: &Paragraph, b: &[Block]) -> bool {
+        self.sec + 1 < self.doc.sections.len() && std::ptr::eq(b, &*self.s().blocks) && p.chunks.is_empty() && p.prop.num.is_none() && !p.prop.page_break_before && p.prop.borders.iter().all(Option::is_none)
+    }
+    /// Its place is still there for the cursor.
+    fn section_mark(&mut self, p: &Paragraph) {
+        let w = self.col_width();
+        let l = self.empty_line(p, w);
+        let (x, y) = (self.x_col(), self.y.min(self.floor - l.height).max(self.ceiling));
+        self.page_idx().body.put(l.d, x, y);
+    }
+
     fn section(&mut self, i: usize) {
         let s = &self.doc.sections[i];
+        if i > 0 && !self.page_list.is_empty() {
+            self.sec = i - 1;
+            self.close_columns();
+        }
         let ant = self.page_list.last().map(|p| &self.doc.sections[p.sec]);
         let continues = s.start == Start::Continuous && ant.is_some_and(|a| a.width == s.width && a.height == s.height);
         self.sec = i;
@@ -982,7 +1037,18 @@ impl<'a> Engine<'a> {
             return;
         }
         // Balanced columns: look for the smallest height at which everything fits.
-        let snapshot = (self.page_list.len(), self.page_list.last().cloned(), self.y, self.ceiling, self.floor, self.is_blank);
+        let mut snapshot = self.column_start(0);
+        self.last_page = Some(None);
+        self.body(&s.blocks);
+        let last = self.last_page.take().flatten();
+        if self.page_list.len() > snapshot.0 {
+            // Only what is on the last page is balanced, from the first block that starts there.
+            match last {
+                Some(m) if m.0 == self.page_list.len() => snapshot = m,
+                _ => return,
+            }
+        }
+        let from = snapshot.6;
         let go_back = |m: &mut Self| {
             m.page_list.truncate(snapshot.0);
             if let (Some(u), Some(f)) = (m.page_list.last_mut(), &snapshot.1) {
@@ -992,16 +1058,12 @@ impl<'a> Engine<'a> {
             m.limit = None;
             m.remaining_notes.clear();
         };
-        self.body(&s.blocks);
-        if self.page_list.len() > snapshot.0 {
-            return;
-        }
         let (mut a, mut b) = (snapshot.2, self.background());
         for _ in 0..9 {
             go_back(self);
             let m = (a + b) / 2.;
             self.limit = Some(m);
-            self.body(&s.blocks);
+            self.body_from(&s.blocks, from, false);
             if self.page_list.len() > snapshot.0 || self.y_max > m + 20. {
                 a = m;
             } else {
@@ -1010,7 +1072,7 @@ impl<'a> Engine<'a> {
         }
         go_back(self);
         self.limit = Some(b);
-        self.body(&s.blocks);
+        self.body_from(&s.blocks, from, false);
         self.limit = None;
     }
 
@@ -1043,6 +1105,9 @@ impl<'a> Engine<'a> {
             self.section(i);
         }
         let old = self.query.take().map(|b| b.1).unwrap_or_default();
+        if self.found.is_none() {
+            self.close_columns();
+        }
         // A milestone that has not changed is reached, or the end with the same pages.
         let end = match self.found {
             Some(j) => old[j].page_list - 1,
@@ -1090,6 +1155,7 @@ impl<'a> Engine<'a> {
             }
             self.section(i);
         }
+        self.close_columns();
         self.total = self.total.max(self.page_list.len());
         let end = self.page_list.len().min(from + n).max(from);
         let v: Vec<PageState> = self.page_list.drain(from.min(self.page_list.len())..end.min(self.page_list.len())).collect();
@@ -1115,6 +1181,7 @@ impl<'a> Engine<'a> {
                 advance(v);
             }
         }
+        self.close_columns();
         let endnotes: Vec<&Note> = self.doc.notes.iter().filter(|n| n.final_).collect();
         if !endnotes.is_empty() {
             self.y += 8.;
@@ -1148,9 +1215,6 @@ impl<'a> Engine<'a> {
         // Like Word and LibreOffice, the border goes round the header and the footer too.
         let areas = [false, true].map(|footer| self.area(footer, &p).is_some_and(|z| !z.is_empty()));
         page_borders(&mut d.cmds, s, areas);
-        if s.column_line && s.columns > 1 {
-            column_lines(&mut d.cmds, s, &p.body.texts);
-        }
         let (mut overlay, mut texts) = (DrawList::default(), DrawList::default());
         for footer in [false, true] {
             let Some(z) = self.area(footer, &p) else { continue };
@@ -1272,7 +1336,7 @@ fn column_lines(o: &mut Vec<Command>, s: &Section, texts: &[crate::PageText]) {
     let between = |k: usize| s.margin[3] + (bbox(k - 1).0 + bbox(k - 1).1 + bbox(k).0) / 2.;
     let second = between(1);
     let (mut y0, mut y1) = (f32::MAX, f32::MIN);
-    for t in texts.iter().filter(|t| t.x >= second) {
+    for t in texts.iter().filter(|t| t.x >= second && t.w > 0.) {
         y0 = y0.min(t.y);
         y1 = y1.max(t.y + t.h);
     }
@@ -1334,6 +1398,12 @@ fn spaces(p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, add: boo
 fn visible_borders(p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>) -> (bool, bool) {
     let same = |q: &Paragraph| q.prop.borders == p.prop.borders && q.prop.left == p.prop.left;
     (!ant.is_some_and(same), !matches!(next, Some(Block::Paragraph(q)) if same(q)))
+}
+
+/// Height the top and bottom borders of a paragraph add to it.
+fn border_room(p: &Paragraph, top: bool, bottom: bool) -> (f32, f32) {
+    let e = |i: usize, visible: bool| p.prop.borders[i].filter(|_| visible).map_or(0., |b| b.space + b.thickness);
+    (e(0, top), e(2, bottom))
 }
 
 #[allow(clippy::too_many_arguments)]
