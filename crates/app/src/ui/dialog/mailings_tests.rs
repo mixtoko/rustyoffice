@@ -109,6 +109,11 @@ fn labels_with_a_record_each() {
     std::fs::write(&data, format!("Nombre;Ciudad\n{rows}")).unwrap();
     b.app.load_labels_data(data);
     b.wait();
+    // From the panel, the first label again on all of them: nothing changes.
+    b.paint();
+    b.action(Action::MailMerge(mail_merge::Oc::CopyLabel));
+    b.paint();
+    assert_eq!((seen(&b).matches("«Nombre»").count(), seen(&b).matches("«NEXT»").count()), (21, 20));
     b.action(Action::MailMerge(mail_merge::Oc::Preview));
     let s = seen(&b);
     assert!((1..=21).all(|i| s.contains(&format!("Persona{i}."))) && !s.contains("Persona22."), "{s}");
