@@ -241,6 +241,8 @@ pub fn charts() -> Vec<Vec<u8>> {
         v.extend(office.map(|c| c.bytes));
         v.push(b);
     }
+    v.push(include_bytes!("../../odf/tests/fixtures/pivots.ods").to_vec());
+    v.push(include_bytes!("../../odf/tests/fixtures/pivots.xlsx").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.odt").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec());
     v
