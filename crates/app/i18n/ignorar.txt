@@ -298,3 +298,19 @@ Desviación estándar
 Error típico
 Estadísticas {}
 no se pudieron leer los estilos
+Gráfico {}
+barn(inHorizontal)
+barn(inVertical)
+barn(outHorizontal)
+barn(outVertical)
+slide(fromBottom)
+slide(fromLeft)
+slide(fromRight)
+slide(fromTop)
+strips(downLeft)
+strips(downRight)
+strips(upLeft)
+strips(upRight)
+AlternateContent
+Choice
+Fallback

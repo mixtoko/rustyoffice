@@ -55,6 +55,10 @@ impl<'a> Canvas<'a> {
         let clip = Rect { x0: 0, y0: 0, x1: width as i32, y1: height as i32 };
         Canvas { px, width, height, clip, stack: vec![], cover_buf: vec![] }
     }
+    /// The pixels, and the clip as left, top, right and bottom.
+    pub(crate) fn raw(&mut self) -> (&mut [u32], [i32; 4]) {
+        (&mut *self.px, [self.clip.x0, self.clip.y0, self.clip.x1, self.clip.y1])
+    }
     fn row(&mut self, y: i32, x0: i32, x1: i32) -> &mut [u32] {
         let b = y as usize * self.width;
         &mut self.px[b + x0 as usize..b + x1 as usize]

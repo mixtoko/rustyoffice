@@ -26,7 +26,7 @@ fn xml(e: &E, o: &mut String) {
     let _ = write!(o, "</{}>", e.n);
 }
 
-fn node(e: &E) -> Option<Node> {
+pub(super) fn node(e: &E) -> Option<Node> {
     let mut s = String::new();
     xml(e, &mut s);
     Node::read(s.as_bytes()).ok()

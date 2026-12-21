@@ -33,12 +33,13 @@ struct Reader<'z, 'b> {
     p: Pres,
     default: Option<Node>,
     shapes: usize,
+    charts: crate::chart::Budget,
     /// Exact hatch of the shape being read (`extras`), for its `pattFill`.
     hatch_actual: Option<String>,
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, hatch_actual: None };
+    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), hatch_actual: None };
     let primary = l.rels_path("").into_iter().find(|(_, r)| r.kind == "officeDocument").map(|(_, r)| r.target).ok_or("El archivo no es una presentación de PowerPoint.")?;
     let pres = l.part(&primary).ok_or("El archivo no es una presentación de PowerPoint.")?;
     if !pres.node.is("presentation") {
@@ -199,6 +200,12 @@ impl<'z, 'b> Reader<'z, 'b> {
             return None;
         }
         Some(self.p.middle(&r.target))
+    }
+
+    fn sound(&mut self, rels: &HashMap<String, Rel>, id: &str, name: &str) -> Option<usize> {
+        let k = self.middle(rels, id)?;
+        self.p.media[k].name.get_or_insert_with(|| name.to_string());
+        Some(k)
     }
 
     fn fill(&mut self, n: &Node, c: &Layers, rels: &HashMap<String, Rel>, ph: Option<u32>) -> Option<Fill> {
@@ -375,10 +382,20 @@ impl<'z, 'b> Reader<'z, 'b> {
         for f in &mut l.shapes {
             super::model::shrink(f, &master_def);
         }
-        if let Some(t) = s.node.child("transition").or_else(|| s.node.child("AlternateContent").and_then(|a| a.child("Fallback").or(a.child("Choice"))).and_then(|f| f.child("transition"))) {
+        // One with a length of its own has an alternative for the programs that only know three.
+        let two = s.node.all_items("AlternateContent").map(|a| ["Choice", "Fallback"].map(|k| a.child(k).and_then(|f| f.child("transition")))).find(|v| v.iter().any(Option::is_some));
+        if let Some(t) = s.node.child("transition").or_else(|| two.and_then(|v| v[1].or(v[0]))) {
             l.transition = transition(t);
+            let dur = two.and_then(|v| v[0]).and_then(|t| t.num::<u32>("dur"));
+            let snd = [Some(t), two.and_then(|v| v[0])].into_iter().flatten().find_map(|t| t.child("sndAc")?.child("stSnd")?.child("snd"));
+            if let Some((snd, k)) = snd.and_then(|e| Some((e, self.sound(&s.rels, e.rel("embed")?, e.attr("name").unwrap_or_default())?))) {
+                l.transition.get_or_insert_with(Default::default).sound = Some((k, snd.attr("name").unwrap_or_default().to_string()));
+            }
+            if let (Some(t), Some(d)) = (&mut l.transition, dur) {
+                t.dur_ms = Some(d);
+            }
         }
-        let (animaciones, approx) = super::animations::from_pptx(&s.node);
+        let (animaciones, approx) = super::animations::from_pptx(&s.node, &mut Effects { r: self, rels: &s.rels, theme: &c.theme });
         l.animations = animaciones;
         if approx {
             self.p.warnings.insert("algunas animaciones se cambian por la más parecida".into());
@@ -619,8 +636,15 @@ impl<'z, 'b> Reader<'z, 'b> {
             self.p.warnings.insert("los objetos incrustados se convierten en imágenes".into());
             return Some(g);
         }
-        if d.child("chart").is_some() {
-            self.p.warnings.insert("los gráficos no se convierten".into());
+        if let Some(g) = d.child("chart") {
+            let path = g.rel("id").and_then(|i| part.rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone());
+            if let Some(o) = path.and_then(|p| super::charts::from_part(self.z, &p, &c.theme, &mut self.charts, (f.bbox.w, f.bbox.h))) {
+                f.description = s.path(&["nvGraphicFramePr", "cNvPr"]).and_then(|n| n.attr("descr")).filter(|d| !d.is_empty()).map(String::from);
+                f.kind = Kind::Chart(self.p.charts.len());
+                self.p.charts.push(o);
+                return Some(f);
+            }
+            self.p.warnings.insert("algún gráfico no se puede convertir".into());
         } else if d.child("relIds").is_some() {
             self.p.warnings.insert("los diagramas SmartArt no se convierten".into());
         } else {
@@ -940,6 +964,21 @@ fn paths(g: &Node) -> Vec<Path> {
     v
 }
 
+/// What the effects of a slide need from the file.
+struct Effects<'r, 'z, 'b> {
+    r: &'r mut Reader<'z, 'b>,
+    rels: &'r HashMap<String, Rel>,
+    theme: &'r Theme,
+}
+impl super::animations::Source for Effects<'_, '_, '_> {
+    fn color(&mut self, n: &Node) -> Option<u32> {
+        self.theme.color_alpha(n, None).map(|c| c.0)
+    }
+    fn sound(&mut self, rel: &str, name: &str) -> Option<usize> {
+        self.r.sound(self.rels, rel, name)
+    }
+}
+
 fn transition(t: &Node) -> Option<Transition> {
     let dur_ms = t.num::<u32>("dur").or_else(|| match t.attr("spd") {
         Some("slow") => Some(1000),
@@ -965,7 +1004,7 @@ fn transition(t: &Node) -> Option<Transition> {
     if name.is_empty() && auto_ms.is_none() {
         return None;
     }
-    Some(Transition { name, attrs, dur_ms, auto_ms })
+    Some(Transition { name, attrs, dur_ms, auto_ms, sound: None })
 }
 
 /// Node that contains another one, to read a loose fill as if it were `spPr`.

@@ -4,6 +4,7 @@
 //! decompressed: they are copied as they are from one ZIP to the other.
 mod animations;
 mod connectors;
+mod charts;
 mod dom;
 pub mod extras;
 pub mod svg_import;
@@ -307,7 +308,7 @@ const TRANSITIONS: &[(&str, &str, &str, &str, &str, bool)] = &[
     ("checker", "dir", "vert", "checkerBoardWipe", "down", false),
     ("circle", "", "", "ellipseWipe", "circle", false),
     ("diamond", "", "", "irisWipe", "diamond", false),
-    ("plus", "", "", "fourBoxWipe", "cornersIn", false),
+    ("plus", "", "", "fourBoxWipe", "cornersOut", false),
     ("wedge", "", "", "fanWipe", "centerTop", false),
     ("wheel", "spokes", "1", "pinWheelWipe", "oneBlade", false),
     ("wheel", "spokes", "2", "pinWheelWipe", "twoBladeVertical", false),
@@ -316,6 +317,16 @@ const TRANSITIONS: &[(&str, &str, &str, &str, &str, bool)] = &[
     ("randomBar", "dir", "horz", "randomBarWipe", "horizontal", false),
     ("random", "", "", "random", "random", false),
     ("zoom", "", "", "zoom", "", false),
+    ("zoom", "dir", "in", "zoom", "", true),
+    ("strips", "dir", "rd", "waterfallWipe", "horizontalLeft", false),
+    ("strips", "dir", "lu", "waterfallWipe", "horizontalLeft", true),
+    ("strips", "dir", "ld", "waterfallWipe", "horizontalRight", false),
+    ("strips", "dir", "ru", "waterfallWipe", "horizontalRight", true),
+    ("comb", "dir", "horz", "pushWipe", "combHorizontal", false),
+    ("comb", "dir", "vert", "pushWipe", "combVertical", false),
+    ("newsflash", "", "", "zoom", "rotateIn", false),
+    ("wheel", "spokes", "3", "pinWheelWipe", "threeBlade", false),
+    ("wheel", "spokes", "8", "pinWheelWipe", "eightBlade", false),
 ];
 
 /// ODF transition (`smil:type`, `smil:subtype`, `smil:direction`) to the model.
@@ -333,7 +344,7 @@ pub(crate) fn transition_from_smil(kind: Option<&str>, sub: Option<&str>, dir: O
     if row.0 == "split" {
         attrs.push(("dir".into(), if reverse { "in" } else { "out" }.into()));
     }
-    Some(Transition { name: row.0.into(), attrs, dur_ms: None, auto_ms: None })
+    Some(Transition { name: row.0.into(), attrs, ..Default::default() })
 }
 
 /// Model transition to SMIL: type, subtype and whether it is reversed.
@@ -341,7 +352,8 @@ pub(crate) fn smil_from_transition(t: &Transition) -> (&'static str, &'static st
     let attr = |k: &str| t.attrs.iter().find(|a| a.0 == k).map(|a| a.1.as_str());
     let f = TRANSITIONS
         .iter()
-        .find(|f| f.0 == t.name && (f.1.is_empty() || attr(f.1) == Some(f.2)))
+        .find(|f| f.0 == t.name && !f.1.is_empty() && (attr(f.1) == Some(f.2) || f.2 == "1" && attr(f.1) == Some("true")))
+        .or_else(|| TRANSITIONS.iter().find(|f| f.0 == t.name && f.1.is_empty()))
         .or_else(|| TRANSITIONS.iter().find(|f| f.0 == t.name && (f.1.is_empty() || attr(f.1).is_none())))
         .or_else(|| TRANSITIONS.iter().find(|f| f.0 == t.name))
         .unwrap_or(&TRANSITIONS[0]);

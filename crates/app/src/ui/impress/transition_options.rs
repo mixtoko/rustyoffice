@@ -1,0 +1,139 @@
+//! Transition options: kind, direction, length and sound, for the slide in view or for all.
+use super::super::dialog::{number, Act, Content, Control, Dialog};
+use super::effect_options::Sound;
+use super::*;
+
+const KIND: u8 = 10;
+const WAY: u8 = 11;
+const LENGTH: u8 = 12;
+const ALL: u8 = 13;
+const SPOKES: [(u8, &str); 5] = [(1, "1 radio"), (2, "2 radios"), (3, "3 radios"), (4, "4 radios"), (8, "8 radios")];
+/// Longest transition, in seconds.
+const MAX: f64 = 60.;
+
+struct TransitionOptions {
+    t: Transition,
+    sound: Sound,
+    all: bool,
+}
+
+impl App {
+    pub(super) fn open_transition_options(&mut self) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let Some(v) = self.slides() else { return };
+        let i = v.current;
+        let mut t = v.transition(i);
+        let sound = v.editor.as_mut().and_then(|e| e.transition_sound(i)).map(|s| s.1);
+        if t.kind == Kind::Nothing {
+            t.ms = 700;
+        }
+        let length = animation_pane::seconds(t.ms);
+        self.open_dialog(Box::new(TransitionOptions { t, sound: Sound::of(sound), all: false }), vec![(LENGTH, length)], KIND);
+    }
+}
+impl Content for TransitionOptions {
+    fn title(&self) -> String {
+        "Transición".into()
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let names = |v: Vec<&'static str>| v.into_iter().map(|n| crate::lang::tr(n).to_string()).collect::<Vec<_>>();
+        let mut v = vec![vec![Control::Label("Efecto".into()), Control::Dropdown { id: KIND, width: 280., options: names(KINDS.iter().map(|k| k.1).collect()), selected: self.t.kind.index() }]];
+        let ways = self.t.kind.directions();
+        if !ways.is_empty() {
+            let k = ways.iter().position(|w| w.0 == self.t.dir).unwrap_or(0);
+            v.push(vec![Control::Label("Dirección".into()), Control::Dropdown { id: WAY, width: 280., options: names(ways.iter().map(|w| w.1).collect()), selected: k }]);
+        }
+        if let Kind::Wheel(n) = self.t.kind {
+            let k = SPOKES.iter().position(|s| s.0 == n).unwrap_or(3);
+            v.push(vec![Control::Label("Radios".into()), Control::Dropdown { id: WAY, width: 280., options: names(SPOKES.iter().map(|w| w.1).collect()), selected: k }]);
+        }
+        if self.t.kind != Kind::Nothing {
+            v.push(vec![Control::Label("Duración (s)".into()), Control::TextField { id: LENGTH, width: 70. }]);
+        }
+        v.push(self.sound.row());
+        v.push(vec![Control::Checkbox { id: ALL, text: "Aplicar a todas".into(), on: self.all }]);
+        v
+    }
+    fn touch(&mut self, app: &mut App, _: &mut Dialog, a: Act) {
+        match a {
+            Act::Choose(KIND, c) => {
+                let Some(k) = KINDS.get(c as usize).map(|k| k.0) else { return };
+                if k.index() != self.t.kind.index() {
+                    self.t.kind = k;
+                    let ways = k.directions();
+                    if !ways.iter().any(|w| w.0 == self.t.dir) {
+                        self.t.dir = ways.first().map_or(Direction::Left, |w| w.0);
+                    }
+                }
+            }
+            Act::Choose(WAY, c) => match self.t.kind {
+                Kind::Wheel(_) => self.t.kind = Kind::Wheel(SPOKES.get(c as usize).map_or(4, |s| s.0)),
+                k => self.t.dir = k.directions().get(c as usize).map_or(self.t.dir, |w| w.0),
+            },
+            Act::Toggle(ALL) => self.all = !self.all,
+            a => self.sound.touch(app, a),
+        }
+    }
+    fn receive(&mut self, _: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
+        self.sound.receive(d, x);
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let mut t = self.t;
+        if t.kind != Kind::Nothing {
+            t.ms = number(d.text(LENGTH)).filter(|x| (0.01..=MAX).contains(x)).map(|x| (x * 1000.).round() as u32).ok_or("la duración tiene que ser un número de segundos")?;
+        }
+        let (sound, all) = (self.sound.change(), self.all);
+        app.with_slides(|v, _| {
+            let i = v.current;
+            let changed = v.transition(i) != t;
+            v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
+                // A transition that is not known stays as it is if nothing else was chosen.
+                if changed {
+                    e.set_transition(i, t)?;
+                }
+                if let Some(s) = sound {
+                    e.set_transition_sound(&[i], s)?;
+                }
+                if all { e.transition_to_all(i) } else { Ok(()) }
+            })
+        });
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::tests::Bench;
+
+    #[test]
+    fn kind_direction_length_and_all() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        b.app.slides().unwrap().editor.as_mut().unwrap().new_slide(Some(0), 1).unwrap();
+        b.paint();
+        b.app.slides().unwrap().go_to(0).unwrap();
+        b.app.make(Action::Impress(Op::Extra(OpX::TransitionOptions)));
+        let k = Kind::Split.index() as u16;
+        b.app.dialog_action(Act::Choose(KIND, k));
+        b.app.dialog_action(Act::Choose(WAY, 2));
+        b.paint();
+        b.app.dialog.as_mut().unwrap().set(LENGTH, "mucho");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.as_ref().unwrap().note.is_some());
+        b.app.dialog.as_mut().unwrap().set(LENGTH, "1,25");
+        b.app.dialog_action(Act::Toggle(ALL));
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none());
+        let want = Transition { kind: Kind::Split, dir: Kind::Split.directions()[2].0, ms: 1250 };
+        let v = b.app.slides().unwrap();
+        assert_eq!((v.transition(0), v.transition(1)), (want, want));
+        // Everything is one step to undo.
+        b.app.make(Action::Undo);
+        let v = b.app.slides().unwrap();
+        assert_eq!((v.transition(0).kind, v.transition(1).kind), (Kind::Nothing, Kind::Nothing));
+    }
+}

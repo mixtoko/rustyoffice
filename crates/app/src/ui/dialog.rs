@@ -293,6 +293,14 @@ impl App {
             }
         }
     }
+    /// Hands the open dialog of tab `tab` something it asked for, such as a file that was chosen.
+    pub(super) fn give_dialog(&mut self, tab: u64, x: Box<dyn std::any::Any>) {
+        let Some(mut d) = self.dialog.take() else { return };
+        if d.tab == tab {
+            d.with_content(|q, d| q.receive(self, d, x));
+        }
+        self.dialog = Some(d);
+    }
     /// Applies the choice. If it fails, the dialog stays open with the reason.
     fn accept_dialog(&mut self) {
         let Some(mut d) = self.dialog.take() else { return };

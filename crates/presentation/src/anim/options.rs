@@ -1,0 +1,166 @@
+//! Timing options of an effect that go on its own `cTn`: repeating, rewinding, going back,
+//! smooth start and end, and text by words or letters (`p:iterate`).
+use ooxml::tree::{insert, Child, Elem, Tree};
+
+/// How many times an effect plays.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Repeat {
+    #[default]
+    Once,
+    /// Thousandths of a time, as in the file.
+    Times(u32),
+    UntilClick,
+    UntilSlideEnd,
+}
+/// How the text of a shape comes in.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TextBy {
+    #[default]
+    All,
+    Word,
+    Letter,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Options {
+    pub repeat: Repeat,
+    /// Goes back to how it was when it ends.
+    pub rewind: bool,
+    /// Plays forwards and then backwards.
+    pub auto_reverse: bool,
+    pub smooth_start: bool,
+    pub smooth_end: bool,
+    pub text: TextBy,
+    /// Wait between words or letters, in per cent of the effect's length.
+    pub gap: u32,
+}
+/// Wait between words or letters unless another is chosen, as in PowerPoint.
+pub const GAP: u32 = 10;
+/// Most words or letters of a text that come in one by one.
+pub const MAX_ITEMS: usize = 2000;
+
+pub(crate) const CTN_ORDER: [&str; 6] = ["stCondLst", "endCondLst", "endSync", "iterate", "childTnLst", "subTnLst"];
+
+pub(crate) fn yes(e: &Elem, k: &str) -> bool {
+    matches!(e.attr(k).as_deref(), Some("1" | "true"))
+}
+/// A fraction written in hundred-thousandths.
+pub(crate) fn fraction(e: &Elem, k: &str) -> f32 {
+    e.attr(k).and_then(|v| v.trim_end_matches('%').parse::<f32>().ok()).map_or(0., |v| (v / 100_000.).clamp(0., 1.))
+}
+pub(crate) fn repeat_of(c: &Elem) -> Repeat {
+    match c.attr("repeatCount").as_deref() {
+        Some("indefinite") => {
+            let click = c.child("endCondLst").is_some_and(|l| l.elems().any(|x| x.attr("evt").as_deref() == Some("onNext")));
+            if click { Repeat::UntilClick } else { Repeat::UntilSlideEnd }
+        }
+        Some(n) => match n.parse::<u32>() {
+            Ok(n) if n != 1000 && n > 0 => Repeat::Times(n.min(1_000_000)),
+            _ => Repeat::Once,
+        },
+        None => Repeat::Once,
+    }
+}
+/// Words or letters, and the wait between them in milliseconds for an effect of that length.
+pub(crate) fn iterate_of(c: &Elem, dur_ms: u32) -> Option<(TextBy, f32)> {
+    let it = c.child("iterate")?;
+    let by = match it.attr("type").as_deref() {
+        Some("wd") => TextBy::Word,
+        Some("lt") => TextBy::Letter,
+        _ => return None,
+    };
+    let num = |n: &str| it.child(n).and_then(|e| e.attr("val")).and_then(|v| v.trim_end_matches('%').parse::<f32>().ok()).filter(|v| v.is_finite());
+    let ms = num("tmAbs").or_else(|| num("tmPct").map(|p| p / 100_000. * dur_ms as f32)).unwrap_or(0.);
+    Some((by, ms.clamp(0., 600_000.)))
+}
+
+/// The options of an effect (its `par`).
+pub fn read(ef: &Elem) -> Options {
+    let Some(c) = ef.child("cTn") else { return Options::default() };
+    let dur = crate::animation::duration(ef);
+    let it = iterate_of(c, dur);
+    Options {
+        repeat: repeat_of(c),
+        rewind: c.attr("fill").as_deref() == Some("remove"),
+        auto_reverse: yes(c, "autoRev"),
+        smooth_start: fraction(c, "accel") > 0.,
+        smooth_end: fraction(c, "decel") > 0.,
+        text: it.map_or(TextBy::All, |i| i.0),
+        gap: it.map_or(GAP, |i| (i.1 / dur.max(1) as f32 * 100.).round() as u32),
+    }
+}
+
+/// Writes the options that change on an effect; the rest of its attributes stay.
+pub fn write(tree: &mut Tree, ef: &mut Elem, new: &Options) {
+    let old = read(ef);
+    let p = ef.prefix().to_string();
+    let Some(c) = ef.child_mut("cTn") else { return };
+    if new.repeat != old.repeat {
+        c.remove_attr("repeatCount");
+        c.remove_attr("repeatDur");
+        if let Some(l) = c.child_mut("endCondLst") {
+            l.children.retain(|h| !matches!(h, Child::E(e) if e.attr("evt").as_deref() == Some("onNext")));
+            if l.elems().next().is_none() {
+                c.remove("endCondLst");
+            }
+        }
+        match new.repeat {
+            Repeat::Once => {}
+            Repeat::Times(n) => c.set_attr("repeatCount", &n.clamp(100, 1_000_000).to_string()),
+            Repeat::UntilClick | Repeat::UntilSlideEnd => c.set_attr("repeatCount", "indefinite"),
+        }
+        if new.repeat == Repeat::UntilClick {
+            let cond = tree.from_text(&format!("<{p}:endCondLst><{p}:cond evt=\"onNext\" delay=\"0\"><{p}:tgtEl><{p}:sldTgt/></{p}:tgtEl></{p}:cond></{p}:endCondLst>"));
+            if c.child("endCondLst").is_none() {
+                insert(c, cond, &CTN_ORDER);
+            }
+        }
+    }
+    if new.rewind != old.rewind {
+        c.set_attr("fill", if new.rewind { "remove" } else { "hold" });
+    }
+    if new.auto_reverse != old.auto_reverse {
+        if new.auto_reverse { c.set_attr("autoRev", "1") } else { c.remove_attr("autoRev") }
+    }
+    for (k, was, on) in [("accel", old.smooth_start, new.smooth_start), ("decel", old.smooth_end, new.smooth_end)] {
+        if was != on {
+            if on { c.set_attr(k, "50000") } else { c.remove_attr(k) }
+        }
+    }
+    if (new.text, new.gap) != (old.text, old.gap) {
+        c.remove("iterate");
+        let kind = match new.text {
+            TextBy::All => return,
+            TextBy::Word => "wd",
+            TextBy::Letter => "lt",
+        };
+        let it = tree.from_text(&format!("<{p}:iterate type=\"{kind}\"><{p}:tmPct val=\"{}\"/></{p}:iterate>", new.gap.min(1000) * 1000));
+        insert(c, it, &CTN_ORDER);
+    }
+}
+
+/// Words or letters of a text, as the show counts them: blanks do not wait.
+pub fn count_items(text: &str, by: TextBy) -> usize {
+    match by {
+        TextBy::All => 1,
+        TextBy::Word => text.split_whitespace().take(MAX_ITEMS).count().max(1),
+        TextBy::Letter => text.chars().filter(|c| !c.is_whitespace()).take(MAX_ITEMS).count().max(1),
+    }
+}
+
+/// How long an effect keeps the ones after it waiting: with its words or letters (of `text`), its
+/// repeats and the way back. One that never ends counts once.
+pub fn whole_length(ef: &Elem, text: &str) -> u32 {
+    let d = crate::animation::duration(ef);
+    let Some(c) = ef.child("cTn") else { return d };
+    let mut t = d as f64;
+    if let Some((by, gap)) = iterate_of(c, d) {
+        t += gap as f64 * (count_items(text, by) - 1) as f64;
+    }
+    if yes(c, "autoRev") {
+        t *= 2.;
+    }
+    if let Repeat::Times(n) = repeat_of(c) {
+        t *= n as f64 / 1000.;
+    }
+    t.min(3_600_000.) as u32
+}

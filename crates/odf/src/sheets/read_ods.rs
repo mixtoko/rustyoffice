@@ -19,6 +19,8 @@ const MAX_CELLS: u64 = 40_000_000;
 /// Empty formatted rows that are written one by one before we stop doing so.
 const MAX_FORMATTED_ROWS: u64 = 200_000;
 const MAX_WARNINGS: usize = 40;
+/// Height of a row of LibreOffice, in points, where the file says nothing.
+const DEFAULT_HEIGHT: f64 = 12.8;
 
 /// FNV-1a: much faster than SipHash for short keys, and no risk here (it is only a cache).
 #[derive(Default)]
@@ -52,6 +54,7 @@ pub fn convert(b: &[u8]) -> ConvResult {
             x.warning("Los estilos estaban dañados: se usan los de por defecto.");
         }
         q.with_part("content.xml", |r| x.document(r, Part::Content)).map_err(|e| e.to_string())?;
+        x.read_charts(Some(&mut q));
         x.read_images_from(&mut q);
     } else {
         let begin = b.iter().position(|c| !c.is_ascii_whitespace()).unwrap_or(0);
@@ -59,6 +62,7 @@ pub fn convert(b: &[u8]) -> ConvResult {
             return Err("No es una hoja de cálculo de OpenDocument.".into());
         }
         x.document(b, Part::Flat).map_err(|e| e.to_string())?;
+        x.read_charts(None);
     }
     if x.not_a_sheet {
         return Err("El archivo no es una hoja de cálculo.".into());
@@ -122,9 +126,22 @@ struct Ods {
     /// Package images that must be copied: path in the ODS → name in the XLSX.
     media: Vec<(String, String)>,
     read_images: Vec<(String, Vec<u8>)>,
+    charts: Vec<Chart>,
     default_size: f64,
     /// Common cell styles that become named styles.
     named: cell_styles::NamedStyles,
+}
+
+/// A chart of a sheet: where it is until its object is read, and then its DrawingML part.
+enum Chart {
+    /// Path of the object, and its picture.
+    Pending(String, Option<String>),
+    /// Inline, in a flat ODS.
+    Inline(Node),
+    Done(String),
+    /// It could not be read: its picture, if there is one that can be shown.
+    Image(String),
+    Lost,
 }
 
 #[derive(Default)]
@@ -231,16 +248,38 @@ struct Sheet {
     comments: Vec<(u32, u32, String, String, bool)>,
     validations: Vec<(String, Vec<(u32, u32, u32, u32)>)>,
     conditional: Option<Node>,
-    /// (anchor as DrawingML XML, image path in the XLSX, name)
-    images: Vec<(String, String)>,
+    floating: Vec<Floating>,
     header: (Option<(u32, u32)>, Option<(u32, u32)>),
     default_height: Option<f64>,
     filter: Option<(u32, u32, u32, u32, String)>,
     filtered: bool,
-    /// Vertical position (in points) of the start of each run of rows, to anchor images.
-    heights: Vec<(u32, f64)>,
+    /// First row of each run of equal rows, its top and the height of each one (in points), to
+    /// anchor what floats.
+    heights: Vec<(u32, f64, f64)>,
     /// Rows and columns that start a page by hand (`fo:break-before="page"`).
     breaks: (Vec<u32>, Vec<u32>),
+}
+
+/// A picture or a chart over the cells.
+struct Floating {
+    /// Cell it is anchored to; its position is then relative to that cell, not to the sheet.
+    cell: Option<(u32, u32)>,
+    /// Position and size, in points.
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    /// Cell where it ends, if it resizes with the cells, and the position inside it.
+    end: Option<(u32, u32, f64, f64)>,
+    name: String,
+    description: String,
+    content: Placed,
+}
+enum Placed {
+    /// Path in the XLSX.
+    Image(String),
+    /// Position in `Ods::charts`.
+    Chart(usize),
 }
 
 /// Attributes of a cell, with strings that are reused.
@@ -1254,6 +1293,12 @@ impl Ods {
                     let a = &st.attr;
                     let n = a.rep.min(MAX_COLS.saturating_sub(col));
                     if n == 0 || covered {
+                        if covered {
+                            for m in std::mem::take(&mut st.content.frames) {
+                                self.frame(h, &m, Some((st.row, col)));
+                            }
+                        }
+                        let a = &st.attr;
                         col = col.saturating_add(a.rep).min(MAX_COLS);
                         continue;
                     }
@@ -1361,7 +1406,8 @@ impl Ods {
                 self.write_row(h, st, st.row + k, fmt);
             }
         }
-        h.heights.push((st.row, st.y));
+        let height = if fmt.hidden { 0. } else { height };
+        h.heights.push((st.row, st.y, height));
         st.y += height * rep as f64;
         st.row += rep;
         Ok(())
@@ -1652,45 +1698,86 @@ impl Ods {
             }
             return;
         }
-        if m.child("object").is_some() || m.child("object-ole").is_some() {
-            self.warning("Los gráficos de LibreOffice no se ven todavía.");
+        if h.floating.len() > 500 {
             return;
         }
-        let Some(path) = m.child("image").and_then(|i| i.attr("href")).map(|s| s.trim_start_matches("./").to_string()) else {
-            if m.child("image").is_some() {
+        let href = |k: &str| m.child(k).and_then(|i| i.attr("href")).map(|s| s.trim_start_matches("./").to_string());
+        let picture = href("image").filter(|p| !p.contains("://"));
+        let content = if let Some(o) = m.child("object") {
+            if self.charts.len() >= crate::chart::MAX_CHARTS {
+                self.warning("Hay demasiados gráficos: faltan algunos.");
+                return;
+            }
+            self.charts.push(match (o.child("document"), href("object")) {
+                (Some(d), _) => Chart::Inline(d.clone()),
+                (None, Some(p)) => Chart::Pending(p, picture),
+                _ => return,
+            });
+            Placed::Chart(self.charts.len() - 1)
+        } else if let Some(path) = picture {
+            Placed::Image(self.media_target(path))
+        } else {
+            if m.child("object-ole").is_some() {
+                self.warning("Algunos objetos incrustados no se ven.");
+            } else if m.child("image").is_some_and(|i| i.attr("href").is_none()) {
                 self.warning("Las imágenes incrustadas en un ODS plano no se ven.");
             }
             return;
         };
-        if path.contains("://") || h.images.len() > 500 {
-            return;
-        }
-        let emu = |k: &str| (m.attr(k).and_then(points).unwrap_or(0.).max(0.) * 12700.) as i64;
-        let (x, y, w, height) = (emu("x"), emu("y"), emu("width"), emu("height"));
-        let ext = path.rsplit('.').next().unwrap_or("png").to_ascii_lowercase();
-        let n = self.media.len() + 1;
-        let target = format!("xl/media/imagen{n}.{ext}");
+        let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
+        let end = m.attr("end-cell-address").filter(|_| cell.is_some()).and_then(|d| formulas::read_ref_odf(d).ok());
+        let end = end.and_then(|r| Some((r.a.row?.0, r.a.col?.0, pt("end-x").max(0.), pt("end-y").max(0.))));
+        let text = |k: &str| m.child(k).map(|d| d.text.trim().to_string()).filter(|d| !d.is_empty());
+        h.floating.push(Floating {
+            cell,
+            x: pt("x"),
+            y: pt("y"),
+            w: pt("width").max(0.),
+            h: pt("height").max(0.),
+            end,
+            name: m.attr("name").unwrap_or("").chars().take(250).collect(),
+            description: text("desc").or(text("title")).unwrap_or_default().chars().take(4_000).collect(),
+            content,
+        });
+    }
+    /// Notes a picture of the package to be copied; returns its path in the XLSX.
+    fn media_target(&mut self, path: String) -> String {
+        let ext: String = path.rsplit(['.', '/']).next().unwrap_or("").to_ascii_lowercase();
+        let ext = if path.contains('.') && (1..=4).contains(&ext.len()) { ext } else { "png".into() };
+        let target = format!("xl/media/imagen{}.{ext}", self.media.len() + 1);
         self.media.push((path, target.clone()));
-        let id = h.images.len() + 1;
-        let pic = format!(
-            "<xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"{}\" name=\"Imagen {id}\"/><xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"rId{id}\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{height}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/>",
-            id + 1
-        );
-        let end = m.attr("end-cell-address").and_then(|d| formulas::read_ref_odf(d).ok());
-        let anchor = match (cell, end) {
-            (Some((f, c)), Some(r)) if r.a.col.is_some() && r.a.row.is_some() => {
-                let (fc, ff) = (r.a.col.unwrap_or_default().0, r.a.row.unwrap_or_default().0);
-                let ex = (m.attr("end-x").and_then(points).unwrap_or(0.).max(0.) * 12700.) as i64;
-                let ey = (m.attr("end-y").and_then(points).unwrap_or(0.).max(0.) * 12700.) as i64;
-                let cx = (x - (Self::column_x(h, c) * 12700.) as i64).max(0);
-                let cy = (y - (Self::row_y(h, f) * 12700.) as i64).max(0);
-                format!(
-                    "<xdr:twoCellAnchor editAs=\"oneCell\"><xdr:from><xdr:col>{c}</xdr:col><xdr:colOff>{cx}</xdr:colOff><xdr:row>{f}</xdr:row><xdr:rowOff>{cy}</xdr:rowOff></xdr:from><xdr:to><xdr:col>{fc}</xdr:col><xdr:colOff>{ex}</xdr:colOff><xdr:row>{ff}</xdr:row><xdr:rowOff>{ey}</xdr:rowOff></xdr:to>{pic}</xdr:twoCellAnchor>"
-                )
-            }
-            _ => format!("<xdr:absoluteAnchor><xdr:pos x=\"{x}\" y=\"{y}\"/><xdr:ext cx=\"{w}\" cy=\"{height}\"/>{pic}</xdr:absoluteAnchor>"),
+        target
+    }
+
+    /// Anchor of a picture or a chart, with its content in between.
+    fn anchor(h: &Sheet, m: &Floating, id: usize) -> String {
+        const EMU: f64 = 12_700.;
+        // From a point relative to a cell to the cell it falls in.
+        let from = m.cell.map(|(f, c)| {
+            let (left, top) = (Self::column_x(h, c), Self::row_y(h, f));
+            let (c, x) = if m.x >= 0. && m.x <= Self::column_x(h, c + 1) - left { (c, m.x) } else { Self::column_at(h, left + m.x) };
+            let (f, y) = if m.y >= 0. && m.y <= Self::row_y(h, f + 1) - top { (f, m.y) } else { Self::row_at(h, top + m.y) };
+            (f, c, x, y)
+        });
+        let e = |v: f64| (v.clamp(-1e7, 1e7) * EMU).round() as i64;
+        let point = |tag: &str, (f, c, x, y): (u32, u32, f64, f64)| {
+            format!("<xdr:{tag}><xdr:col>{c}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{f}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:{tag}>", e(x), e(y))
         };
-        h.images.push((anchor, target));
+        let (open, close) = match (from, m.end.filter(|e| from.is_some_and(|f| (e.0, e.1) >= (f.0, 0) && e.1 >= f.1))) {
+            (Some(a), Some(b)) => (format!("<xdr:twoCellAnchor>{}{}", point("from", a), point("to", b)), "</xdr:twoCellAnchor>"),
+            (Some(a), None) => (format!("<xdr:oneCellAnchor>{}<xdr:ext cx=\"{}\" cy=\"{}\"/>", point("from", a), e(m.w), e(m.h)), "</xdr:oneCellAnchor>"),
+            _ => (format!("<xdr:absoluteAnchor><xdr:pos x=\"{}\" y=\"{}\"/><xdr:ext cx=\"{}\" cy=\"{}\"/>", e(m.x.max(0.)), e(m.y.max(0.)), e(m.w), e(m.h)), "</xdr:absoluteAnchor>"),
+        };
+        let chart = matches!(m.content, Placed::Chart(_));
+        let name = if m.name.is_empty() { format!("{} {id}", if chart { "Gráfico" } else { "Imagen" }) } else { m.name.clone() };
+        let description = if m.description.is_empty() { String::new() } else { format!(" descr=\"{}\"", escaped(&m.description)) };
+        let who = format!("<xdr:cNvPr id=\"{}\" name=\"{}\"{description}/>", id + 1, escaped(&name));
+        let body = if chart {
+            format!("<xdr:graphicFrame macro=\"\"><xdr:nvGraphicFramePr>{who}<xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/></xdr:xfrm><a:graphic><a:graphicData uri=\"{0}\"><c:chart xmlns:c=\"{0}\" r:id=\"rId{id}\"/></a:graphicData></a:graphic></xdr:graphicFrame>", crate::chart::NAMESPACE)
+        } else {
+            format!("<xdr:pic><xdr:nvPicPr>{who}<xdr:cNvPicPr/></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"rId{id}\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic>", e(m.x), e(m.y), e(m.w), e(m.h))
+        };
+        format!("{open}{body}<xdr:clientData/>{close}")
     }
 
     fn column_x(h: &Sheet, c: u32) -> f64 {
@@ -1708,9 +1795,37 @@ impl Ods {
         }
         x + (c - done.min(c)) as f64 * def
     }
+    /// Column at that distance from the left, and the rest.
+    fn column_at(h: &Sheet, x: f64) -> (u32, f64) {
+        let default = 2.258 * 72. / 2.54;
+        let (mut left, mut c) = (0., 0u32);
+        let x = x.clamp(0., 1e9);
+        for col in &h.cols {
+            let w = if col.hidden { 0. } else { col.width.unwrap_or(default) };
+            let n = (col.end - col.begin) as f64;
+            if x < left + w * n {
+                let k = ((x - left) / w).floor();
+                return (col.begin + k as u32, x - left - k * w);
+            }
+            left += w * n;
+            c = col.end;
+        }
+        let k = ((x - left) / default).floor().clamp(0., MAX_COLS.saturating_sub(c + 1) as f64);
+        (c + k as u32, (x - left - k * default).max(0.))
+    }
+    /// Row at that distance from the top, and the rest.
+    fn row_at(h: &Sheet, y: f64) -> (u32, f64) {
+        let y = y.clamp(0., 1e9);
+        let i = h.heights.partition_point(|a| a.1 <= y);
+        let (f, top, height) = h.heights.get(i.wrapping_sub(1)).copied().unwrap_or((0, 0., DEFAULT_HEIGHT));
+        let k = if height > 0. { ((y - top) / height).floor().clamp(0., MAX_ROWS.saturating_sub(f + 1) as f64) } else { 0. };
+        (f + k as u32, y - top - k * height)
+    }
+
+    /// Top of a row, in points. `heights` has where each run of equal rows starts.
     fn row_y(h: &Sheet, f: u32) -> f64 {
         let i = h.heights.partition_point(|a| a.0 <= f);
-        h.heights.get(i.wrapping_sub(1)).map_or(0., |a| a.1)
+        h.heights.get(i.wrapping_sub(1)).map_or(f as f64 * DEFAULT_HEIGHT, |a| a.1 + (f - a.0) as f64 * a.2)
     }
 
     fn names(&mut self, t: &Node, sheet: Option<usize>) {
@@ -1734,6 +1849,31 @@ impl Ods {
                 Some(Ok(f)) => self.names.push((name.into(), sheet, f)),
                 _ => self.warning("Algún rango con nombre no se pudo traducir."),
             }
+        }
+    }
+
+    /// Translates the chart objects. The rest of the package is already read.
+    fn read_charts(&mut self, mut q: Option<&mut ooxml::Package>) {
+        let mut budget = crate::chart::Budget::default();
+        for i in 0..self.charts.len() {
+            let (node, picture) = match std::mem::replace(&mut self.charts[i], Chart::Lost) {
+                Chart::Inline(n) => (Some(n), None),
+                Chart::Pending(p, picture) => (q.as_mut().and_then(|q| budget.object(q, &p)), picture),
+                other => {
+                    self.charts[i] = other;
+                    continue;
+                }
+            };
+            if let Some(part) = node.as_ref().and_then(|n| crate::chart::to_ooxml(n, crate::chart::Data::Sheets(""))) {
+                self.charts[i] = Chart::Done(part.xml);
+                continue;
+            }
+            // LibreOffice's own metafiles cannot be shown.
+            let shown = picture.filter(|p| q.as_mut().is_some_and(|q| q.part(p).is_ok_and(|b| crate::text::extension(&b).is_some())));
+            if let Some(p) = shown {
+                self.charts[i] = Chart::Image(self.media_target(p));
+            }
+            self.warning(if node.as_ref().is_some_and(crate::chart::is_chart) { "Algún gráfico es de un tipo que no se puede mostrar." } else { "Algunos objetos incrustados no se ven." });
         }
     }
 
@@ -1801,9 +1941,10 @@ impl Ods {
         let mut names_xml = String::new();
         let mut drawings = 0;
         let mut notes = 0;
+        let mut charts = 0;
         let sheets = std::mem::take(&mut self.sheets);
         let sheet_names: Vec<String> = sheets.iter().map(|h| h.name.clone()).collect();
-        for (i, h) in sheets.into_iter().enumerate() {
+        for (i, mut h) in sheets.into_iter().enumerate() {
             let k = i + 1;
             kinds.push_str(&format!("<Override PartName=\"/xl/worksheets/sheet{k}.xml\" ContentType=\"{T}.spreadsheetml.worksheet+xml\"/>"));
             workbook_rels.push_str(&format!("<Relationship Id=\"rId{k}\" Type=\"{R}/worksheet\" Target=\"worksheets/sheet{k}.xml\"/>"));
@@ -1858,7 +1999,18 @@ impl Ods {
             let mut xml = self.sheet_head(&h, i == active);
             let queue = self.sheet_tail(&h, &mut rels, &mut nrel);
             let mut extra = String::new();
-            if !h.images.is_empty() {
+            let mut floating: Vec<Floating> = vec![];
+            for mut m in std::mem::take(&mut h.floating) {
+                if let Placed::Chart(i) = m.content {
+                    match &self.charts[i] {
+                        Chart::Done(_) => {}
+                        Chart::Image(p) => m.content = Placed::Image(p.clone()),
+                        _ => continue,
+                    }
+                }
+                floating.push(m);
+            }
+            if !floating.is_empty() {
                 drawings += 1;
                 nrel += 1;
                 rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/drawing\" Target=\"../drawings/drawing{drawings}.xml\"/>"));
@@ -1866,9 +2018,20 @@ impl Ods {
                 kinds.push_str(&format!("<Override PartName=\"/xl/drawings/drawing{drawings}.xml\" ContentType=\"{T}.drawing+xml\"/>"));
                 let mut d = format!("{X}<xdr:wsDr xmlns:xdr=\"http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"{R}\">");
                 let mut dr = format!("{X}<Relationships xmlns=\"{P}\">");
-                for (j, (anchor, path)) in h.images.iter().enumerate() {
-                    d.push_str(anchor);
-                    dr.push_str(&format!("<Relationship Id=\"rId{}\" Type=\"{R}/image\" Target=\"../media/{}\"/>", j + 1, path.rsplit('/').next().unwrap_or("")));
+                for (j, m) in floating.iter().enumerate() {
+                    d.push_str(&Self::anchor(&h, m, j + 1));
+                    let (kind, target) = match &m.content {
+                        Placed::Image(p) => ("image", format!("../media/{}", p.rsplit('/').next().unwrap_or(""))),
+                        Placed::Chart(i) => {
+                            charts += 1;
+                            if let Chart::Done(x) = &self.charts[*i] {
+                                set(&mut z, &format!("xl/charts/chart{charts}.xml"), x.as_bytes(), true)?;
+                            }
+                            kinds.push_str(&format!("<Override PartName=\"/xl/charts/chart{charts}.xml\" ContentType=\"{}\"/>", crate::chart::CONTENT_TYPE));
+                            ("chart", format!("../charts/chart{charts}.xml"))
+                        }
+                    };
+                    dr.push_str(&format!("<Relationship Id=\"rId{}\" Type=\"{R}/{kind}\" Target=\"{target}\"/>", j + 1));
                 }
                 d.push_str("</xdr:wsDr>");
                 dr.push_str("</Relationships>");

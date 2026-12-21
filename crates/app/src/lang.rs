@@ -505,6 +505,25 @@ mod tests {
         }
     }
 
+    /// The engine messages in French and German, with data inside, and every language table
+    /// with the same `{}` holes as the Spanish key.
+    #[test]
+    fn engine_messages_translated() {
+        let fr = |s: &str| message_in(Lang::Fr, s, 0).into_owned();
+        let de = |s: &str| message_in(Lang::De, s, 0).into_owned();
+        assert_eq!(fr("ya hay un marcador «x»"), "il existe déjà un signet «\u{a0}x\u{a0}»");
+        assert_eq!(de("ya hay un marcador «x»"), "es gibt bereits ein Lesezeichen „x“");
+        assert_eq!(de("El archivo está dañado o no es válido: no es un documento de Word."), "Die Datei ist beschädigt oder ungültig: kein Word-Dokument.");
+        assert_eq!(fr("la celda B2 de «Hoja de 3»"), "la cellule B2 de «\u{a0}Hoja de 3\u{a0}»");
+        for l in Lang::ALL.into_iter().filter(|l| !matches!(l, Lang::Es | Lang::En)) {
+            for (es, _, n) in entries(EN_ENGINE) {
+                let key = unescape(es);
+                let tr = table(l).get(&*key).unwrap_or_else(|| panic!("{} lacks engine/en.tsv line {n}", l.code()));
+                assert_eq!(key.matches("{}").count(), tr.matches("{}").count(), "{} engine/en.tsv line {n}", l.code());
+            }
+        }
+    }
+
     #[test]
     fn language_codes() {
         assert_eq!(code("es_ES.UTF-8"), Some(Lang::Es));

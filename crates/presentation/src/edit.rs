@@ -21,6 +21,7 @@ mod show;
 pub use show::{CustomShow, ShowRange, ShowSettings};
 mod outline;
 mod media;
+pub mod sounds;
 mod sorter;
 pub use media::MediaClip;
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
