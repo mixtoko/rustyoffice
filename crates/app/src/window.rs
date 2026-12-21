@@ -515,6 +515,7 @@ impl<P: Screen> Frame<P> {
                     }
                 }
             }
+            Some(WindowCommand::Compare { id, task, folder }) => crate::ui::compare_dialog(id, task, folder, self.sender.clone()),
             Some(WindowCommand::Merge(p)) => crate::ui::merge_dialog(p, self.sender.clone()),
             Some(WindowCommand::Quit) => e.exit(),
             Some(WindowCommand::ActivationToken) => {

@@ -17,6 +17,8 @@ pub(super) enum Extra {
     /// The change at the cursor: accept or reject.
     Decide(bool),
     DecideAll(bool),
+    /// With another version of the document.
+    Compare(document::compare::Task),
     NextChange(i8),
     Comment,
     Reply(usize),
@@ -159,6 +161,7 @@ impl App {
             }
             Extra::Decide(on) => self.edit_word(|e, s| e.decide(s, on)),
             Extra::DecideAll(on) => self.edit_word(|e, s| e.resolve_all_changes(s, on)),
+            Extra::Compare(t) => return self.ask_compare(t),
             Extra::NextChange(d) => {
                 let any = self.in_word(|v, _| {
                     let s = v.current_selection().ok_or("Pon el cursor en el texto del documento")?;
@@ -296,6 +299,9 @@ impl App {
                     op("Cambio anterior", "", f(Extra::NextChange(-1))),
                     op("Aceptar todos", "", f(Extra::DecideAll(true))),
                     op("Rechazar todos", "", f(Extra::DecideAll(false))),
+                    rule(),
+                    op("Comparar documento…", "", f(Extra::Compare(document::compare::Task::Compare))),
+                    op("Combinar documento…", "", f(Extra::Compare(document::compare::Task::Combine))),
                     rule(),
                     op("Nuevo comentario…", "Ctrl+Alt+C", f(Extra::Comment)),
                 ];

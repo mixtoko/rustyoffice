@@ -111,7 +111,7 @@ impl Engine<'_> {
             _ => t.indent,
         };
         let mut rows: Vec<LaidRow> = vec![];
-        for f in &t.rows {
+        for f in t.rows.iter().filter(|f| self.doc.show_changes || !f.deleted) {
             let mut c = f.before;
             let mut cx: f32 = an.iter().take(c).sum();
             let mut m = LaidRow { height: f.height, exact: f.exact && f.height > 0., header: f.header, cant_split: f.cant_split, cells: vec![] };

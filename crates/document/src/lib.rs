@@ -335,6 +335,8 @@ pub struct Row {
     pub exact: bool,
     pub header: bool,
     pub cant_split: bool,
+    /// Tracked change: it goes away when it is accepted.
+    pub deleted: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TableWidth {
@@ -537,6 +539,17 @@ impl Document {
             .map(|c| if c.author.is_empty() { c.text.clone() } else { format!("{}: {}", c.author, c.text) })
             .collect();
         v.join("\n\n")
+    }
+}
+
+impl Block {
+    /// Nothing of it remains once the changes are accepted.
+    pub fn is_deleted(&self) -> bool {
+        let deleted = |c: &Option<Arc<Revision>>| c.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted);
+        match self {
+            Block::Paragraph(p) => deleted(&p.mark_revision) && p.chunks.iter().all(|t| deleted(&t.prop.change)),
+            Block::Table(t) => !t.rows.is_empty() && t.rows.iter().all(|r| r.deleted),
+        }
     }
 }
 
