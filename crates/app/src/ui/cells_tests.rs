@@ -1,0 +1,274 @@
+//! Tests of what `calc_cells` does, through the mouse, the keys and the dialogs.
+use super::calc_cells::{order, CellsOp};
+use super::dialog::{Act, Open};
+use super::tests::Bench;
+use super::*;
+use ::spreadsheet::cells::Side;
+use ::spreadsheet::Range;
+
+const CTRL: Mods = Mods { ctrl: true, shift: false, alt: false };
+const BOTH: Mods = Mods { ctrl: true, shift: true, alt: false };
+
+fn r(s: &str) -> Range {
+    Range::read(s).unwrap()
+}
+fn view(b: &mut Bench) -> &mut SheetView {
+    b.app.sheet_view().unwrap()
+}
+fn book(cells: &[(&str, &str)]) -> Bench {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, cells.iter().map(|(c, t)| (r(c).f0, r(c).c0, t.to_string())).collect()));
+    b.paint();
+    b
+}
+fn shown(b: &mut Bench, a: &str) -> String {
+    let v = view(b);
+    v.workbook.visible(&v.workbook.sheets[v.idx], r(a).f0, r(a).c0)
+}
+fn formula(b: &mut Bench, a: &str) -> String {
+    view(b).sheet().unwrap().formula(r(a).f0, r(a).c0).unwrap_or_default()
+}
+/// Middle of a cell on the screen.
+fn at(b: &mut Bench, a: &str) -> (f32, f32) {
+    let c = view(b).bbox(r(a));
+    (c[0] + c[2] / 2., c[1] + c[3] / 2.)
+}
+fn drag(b: &mut Bench, from: (f32, f32), to: (f32, f32), m: Mods) {
+    b.app.move_to(from.0, from.1);
+    b.app.press(from.0, from.1, m, 1);
+    b.app.move_to((from.0 + to.0) / 2., (from.1 + to.1) / 2.);
+    b.app.move_to(to.0, to.1);
+    b.app.release(to.0, to.1);
+    b.paint();
+}
+fn click(b: &mut Bench, a: &str, m: Mods) {
+    let p = at(b, a);
+    drag(b, p, p, m);
+}
+fn select(b: &mut Bench, a: &str) {
+    view(b).choose(r(a));
+}
+fn selected(b: &mut Bench) -> Vec<String> {
+    view(b).selections().iter().map(|r| r.a1()).collect()
+}
+fn undo(b: &mut Bench) {
+    b.key(Key::Char('z'), true);
+}
+
+#[test]
+fn ctrl_selects_several_ranges() {
+    let mut b = book(&[("A1", "1"), ("A2", "2"), ("B4", "4"), ("C1", "10"), ("C2", "20")]);
+    click(&mut b, "A1", Mods::default());
+    let (from, to) = (at(&mut b, "C1"), at(&mut b, "C2"));
+    drag(&mut b, from, to, CTRL);
+    click(&mut b, "B4", CTRL);
+    assert_eq!(selected(&mut b), ["A1", "C1:C2", "B4"]);
+    // The status bar adds all of them up.
+    let s = b.app.summary.as_ref().and_then(|s| s.1.clone()).unwrap();
+    assert!(s.contains("35") && s.contains('4'), "{s}");
+    // Format and deleting work on all, in one step.
+    b.action(Action::Bold);
+    let bold = |b: &mut Bench, a: &str| {
+        let v = view(b);
+        let h = v.sheet().unwrap();
+        v.workbook.styles.font(v.workbook.styles.style(h.style(r(a).f0, r(a).c0))).bold
+    };
+    assert_eq!(["A1", "A2", "C1", "C2", "B4", "B1"].map(|a| bold(&mut b, a)), [true, false, true, true, true, false]);
+    b.key(Key::Delete, false);
+    assert_eq!((shown(&mut b, "A1"), shown(&mut b, "A2"), shown(&mut b, "C2")), (String::new(), "2".into(), String::new()));
+    undo(&mut b);
+    undo(&mut b);
+    assert!(!bold(&mut b, "C1") && shown(&mut b, "C1") == "10");
+    // Ctrl on something selected takes it away; a plain click leaves only that.
+    select(&mut b, "A1:A3");
+    click(&mut b, "A2", CTRL);
+    assert_eq!(selected(&mut b), ["A1", "A3"]);
+    click(&mut b, "C4", Mods::default());
+    assert_eq!(selected(&mut b), ["C4"]);
+    // Whole columns from their headers.
+    let head = |b: &mut Bench, a: &str| {
+        let (x, _) = at(b, a);
+        (x, view(b).body()[1] - 6.)
+    };
+    let (p, q) = (head(&mut b, "A1"), head(&mut b, "C1"));
+    drag(&mut b, p, p, Mods::default());
+    drag(&mut b, q, q, CTRL);
+    assert_eq!(selected(&mut b), ["A1:A1048576", "C1:C1048576"]);
+    b.app.make(Action::Columns(-1));
+    b.paint();
+    assert_eq!((shown(&mut b, "A4"), shown(&mut b, "A1"), shown(&mut b, "B1")), ("4".into(), String::new(), String::new()));
+    undo(&mut b);
+    assert_eq!(shown(&mut b, "C2"), "20");
+}
+
+#[test]
+fn copies_ranges_that_go_together() {
+    let mut b = book(&[("A1", "1"), ("B1", "2"), ("A3", "3"), ("B3", "4"), ("C5", "9")]);
+    view(&mut b).choose_many(&[r("A1:B1"), r("A3:B3")]);
+    let Some(WindowCommand::Copy(s)) = b.key(Key::Char('c'), true) else { panic!() };
+    assert_eq!(s, "1\t2\n3\t4\n");
+    select(&mut b, "D1");
+    b.app.paste(&s);
+    assert_eq!((shown(&mut b, "D2"), shown(&mut b, "E2"), shown(&mut b, "D3")), ("3".into(), "4".into(), String::new()));
+    view(&mut b).choose_many(&[r("A1:B1"), r("C5")]);
+    assert!(b.key(Key::Char('c'), true).is_none());
+}
+
+#[test]
+fn drags_a_range_to_move_or_copy_it() {
+    let mut b = book(&[("A1", "1"), ("A2", "=A1+1"), ("C1", "=A2")]);
+    select(&mut b, "A1:A2");
+    let (from, to) = (at(&mut b, "A2"), at(&mut b, "B5"));
+    drag(&mut b, from, to, Mods::default());
+    assert_eq!((shown(&mut b, "B4"), formula(&mut b, "B5"), formula(&mut b, "C1"), shown(&mut b, "A1")), ("1".into(), "B4+1".into(), "B5".into(), String::new()));
+    assert_eq!(selected(&mut b), ["B4:B5"]);
+    undo(&mut b);
+    assert_eq!((shown(&mut b, "A1"), formula(&mut b, "C1")), ("1".into(), "A2".into()));
+    // With Ctrl it is copied. What counts is Ctrl when it is dropped.
+    select(&mut b, "A1:A2");
+    b.paint();
+    b.app.move_to(from.0, from.1);
+    b.app.press(from.0, from.1, Mods::default(), 1);
+    b.app.move_to(to.0, to.1);
+    b.app.modifiers(CTRL);
+    b.app.release(to.0, to.1);
+    assert_eq!((shown(&mut b, "A1"), formula(&mut b, "B5"), formula(&mut b, "C1")), ("1".into(), "B4+1".into(), "A2".into()));
+    // A single cell, from its edge; from inside, dragging selects.
+    let c = view(&mut b).bbox(r("A1"));
+    click(&mut b, "A1", Mods::default());
+    let to = at(&mut b, "D8");
+    drag(&mut b, (c[0] + c[2] / 3., c[1] + c[3]), to, Mods::default());
+    assert_eq!((shown(&mut b, "D8"), shown(&mut b, "A1")), ("1".into(), String::new()));
+    // Just a click inside a selection picks that cell.
+    select(&mut b, "A1:C4");
+    b.paint();
+    click(&mut b, "B2", Mods::default());
+    assert_eq!(selected(&mut b), ["B2"]);
+}
+
+#[test]
+fn insert_and_delete_cells_from_their_dialog() {
+    let mut b = book(&[("A1", "1"), ("A2", "2"), ("B2", "x"), ("C1", "=A2")]);
+    select(&mut b, "A2");
+    b.app.key(Key::Char('+'), BOTH, None);
+    b.paint();
+    assert!(b.app.dialog.is_some());
+    b.key(Key::Enter, false);
+    assert_eq!((shown(&mut b, "A3"), shown(&mut b, "B2"), formula(&mut b, "C1")), ("2".into(), "x".into(), "A3".into()));
+    b.app.key(Key::Char('-'), BOTH, None);
+    b.paint();
+    b.app.dialog_action(Act::Choose(10, 0));
+    b.key(Key::Enter, false);
+    assert_eq!((shown(&mut b, "A2"), formula(&mut b, "C1")), ("2".into(), "A2".into()));
+    b.action(order(CellsOp::Menu));
+    b.action(order(CellsOp::Insert));
+    b.app.dialog_action(Act::Choose(10, 1));
+    b.key(Key::Enter, false);
+    assert_eq!((shown(&mut b, "B2"), shown(&mut b, "C2")), ("2".into(), "x".into()));
+}
+
+#[test]
+fn sizes_and_hidden_rows() {
+    let mut b = book(&[("A1", "a"), ("A5", "un texto bastante largo")]);
+    let height = |b: &mut Bench, f| view(b).sheet().unwrap().height.size(f).round();
+    let usual = height(&mut b, 0);
+    view(&mut b).choose_many(&[r("A1:A2"), r("A4")]);
+    b.app.cells_op(CellsOp::Size(true));
+    b.paint();
+    for c in "2".chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some("2"));
+    }
+    b.key(Key::Enter, false);
+    let px = (2. * crate::settings::units().points() * 96. / 72.).round() as f64;
+    assert_eq!([0, 1, 2, 3].map(|f| height(&mut b, f)), [px, px, usual, px]);
+    b.app.make(Action::Hide(true, true));
+    assert_eq!([0, 2, 3].map(|f| height(&mut b, f)), [0., usual, 0.]);
+    // Showing them does not touch the ones in view.
+    select(&mut b, "A1:A10");
+    b.app.make(Action::Hide(true, false));
+    assert_eq!([0, 2, 3].map(|f| height(&mut b, f)), [px, usual, px]);
+    b.app.cells_op(CellsOp::Optimal(true));
+    assert_eq!([0, 3].map(|f| height(&mut b, f)), [usual, usual]);
+    let width = view(&mut b).sheet().unwrap().width.size(0);
+    b.app.cells_op(CellsOp::Optimal(false));
+    assert!(view(&mut b).sheet().unwrap().width.size(0) > width);
+}
+
+#[test]
+fn fills_with_keys_and_with_the_series_dialog() {
+    let mut b = book(&[("A1", "5"), ("B1", "=A1*2"), ("D1", "enero"), ("E9", "1")]);
+    select(&mut b, "A1:B3");
+    b.key(Key::Char('d'), true);
+    assert_eq!((shown(&mut b, "A3"), formula(&mut b, "B3")), ("5".into(), "A3*2".into()));
+    // A single cell takes the one to its left.
+    select(&mut b, "C1");
+    b.key(Key::Char('j'), true);
+    assert_eq!(formula(&mut b, "C1"), "B1*2");
+    select(&mut b, "E7:E9");
+    b.app.cells_op(CellsOp::Fill(Side::Up));
+    assert_eq!(shown(&mut b, "E7"), "1");
+    select(&mut b, "D1:D4");
+    b.app.dialog_action(Act::Open(Open::Series));
+    b.app.dialog_action(Act::Choose(11, 3));
+    b.key(Key::Enter, false);
+    assert_eq!(shown(&mut b, "D4"), "abril");
+    select(&mut b, "F1:F4");
+    b.app.dialog_action(Act::Open(Open::Series));
+    b.app.dialog_action(Act::Choose(10, 2));
+    b.paint();
+    b.app.dialog.as_mut().unwrap().fields.insert(3, TextField::new("10"));
+    b.key(Key::Enter, false);
+    assert_eq!((shown(&mut b, "F4"), shown(&mut b, "F1")), ("10".into(), "13".into()));
+}
+
+#[test]
+fn formulas_brush_and_shortcuts() {
+    let mut b = book(&[("A1", "1234,5"), ("A2", "=A1*2"), ("C5", "x")]);
+    b.app.key(Key::Char('`'), CTRL, None);
+    b.paint();
+    assert!(view(&mut b).sheet().unwrap().show_formulas);
+    b.app.key(Key::Char('`'), CTRL, None);
+    // Number formats.
+    select(&mut b, "A1");
+    b.app.key(Key::Char('%'), BOTH, None);
+    assert!(shown(&mut b, "A1").contains('%'));
+    b.action(Action::Bold);
+    // The brush paints one place and is put away.
+    b.action(Action::Letters(letters::Op::Brush));
+    click(&mut b, "C5", Mods::default());
+    let v = view(&mut b);
+    let h = v.sheet().unwrap();
+    assert_eq!(h.style(4, 2), h.style(0, 0));
+    assert!(b.app.brush.is_none());
+    // Column, row and data around.
+    select(&mut b, "A2");
+    b.app.key(Key::Char(' '), CTRL, None);
+    assert_eq!(selected(&mut b), ["A1:A1048576"]);
+    select(&mut b, "A2");
+    b.app.key(Key::Char(' '), Mods { shift: true, ..Default::default() }, Some(" "));
+    assert_eq!(selected(&mut b), ["A2:XFD2"]);
+    select(&mut b, "A2");
+    b.app.key(Key::Char('*'), CTRL, None);
+    assert_eq!(selected(&mut b), ["A1:A2"]);
+    b.app.cells_op(CellsOp::FreezeFirst(true));
+    assert_eq!(view(&mut b).sheet().unwrap().frozen, (1, 0));
+}
+
+#[test]
+fn paste_special_links_and_makes_room() {
+    let mut b = book(&[("A1", "7"), ("C1", "x")]);
+    select(&mut b, "A1");
+    let Some(WindowCommand::Copy(s)) = b.key(Key::Char('c'), true) else { panic!() };
+    select(&mut b, "C1");
+    b.app.make(Action::PasteValues);
+    b.app.paste(&s);
+    b.paint();
+    assert!(b.app.dialog.is_some());
+    b.app.dialog_action(Act::Choose(10, 0));
+    b.app.dialog_action(Act::Toggle(14));
+    b.app.dialog_action(Act::Choose(15, 1));
+    b.key(Key::Enter, false);
+    assert!(formula(&mut b, "C1").ends_with("!$A$1"));
+    assert_eq!((shown(&mut b, "C1"), shown(&mut b, "C2")), ("7".into(), "x".into()));
+}

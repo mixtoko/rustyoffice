@@ -2612,3 +2612,61 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Del
 tecla::AvPág	PgDn
+Celdas ▾	Cells ▾
+Alto de fila…	Row Height…
+Alto óptimo	Optimal Row Height
+Ancho de columna…	Column Width…
+Ancho óptimo	Optimal Column Width
+Con varios rangos solo se puede copiar, no cortar	Several ranges can only be copied, not cut
+Eliminar celdas…	Delete Cells…
+Esto no se puede hacer con varios rangos a la vez	This cannot be done with several ranges at once
+Inmovilizar la primera columna	Freeze First Column
+Inmovilizar la primera fila	Freeze First Row
+Insertar celdas…	Insert Cells…
+Mostrar columnas	Show Columns
+Mostrar filas	Show Rows
+Mostrar las fórmulas	Show Formulas
+Mostrar los resultados	Show Results
+Movilizar la primera columna	Unfreeze First Column
+Movilizar la primera fila	Unfreeze First Row
+No hay hojas	There are no sheets
+No hay nada que copiar	There is nothing to copy
+Ocultar columnas	Hide Columns
+Ocultar filas	Hide Rows
+Rellenar hacia arriba	Fill up
+Rellenar hacia la izquierda	Fill left
+Volver a calcular	Recalculate
+Alto de fila	Row Height
+Ancho de columna	Column Width
+Desplazar celdas a la derecha	Shift cells right
+Desplazar celdas a la izquierda	Shift cells left
+Desplazar celdas hacia abajo	Shift cells down
+Desplazar celdas hacia arriba	Shift cells up
+El tamaño tiene que ser un número	The size must be a number
+Eliminar columnas enteras	Delete entire columns
+Eliminar filas enteras	Delete entire rows
+Insertar columnas enteras	Insert entire columns
+Insertar filas enteras	Insert entire rows
+Óptimo	Optimal
+Autorrelleno	AutoFill
+El valor inicial tiene que ser un número o una fecha	The start value must be a number or a date
+Sigue lo que empiezan las primeras celdas: números, fechas, días, meses…	Continues what the first cells start: numbers, dates, days, months…
+Sin valor inicial, empieza en la primera celda de lo elegido.	Without a start value, it starts at the first selected cell.
+Sin límite, llena lo elegido.	Without a limit, it fills the selection.
+Valor inicial 	Start value 
+Desplazar celdas	Shift cells
+No desplazar	Don't shift
+Pegar como enlace	Paste as link
+Solo comentarios	Comments only
+Solo validación	Validation only
+Eliminar celdas	Delete cells
+Formato científico	Scientific format
+Formato de fecha	Date format
+Formato de moneda	Currency format
+Formato de porcentaje	Percent format
+Formato general	General format
+Hora de ahora	Current time
+Insertar celdas	Insert cells
+Seleccionar la columna	Select the column
+Seleccionar la fila	Select the row
+Seleccionar los datos de alrededor	Select the data around

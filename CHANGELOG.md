@@ -46,6 +46,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`. Results checked against LibreOffice.
 - Ranges copy to other programs as an HTML table with values and basic formatting, plus
   tab-separated text; HTML tables from spreadsheets and web pages paste as cells.
+- Several ranges at once with Ctrl; cells inserted and deleted in any direction; ranges dragged to move
+  or copy them, with formulas, merged cells, conditional formatting, validation, charts and names corrected.
+- Row height and column width by number or optimal, fill in four directions, more series and lists,
+  format brush, show formulas, paste as link, and the usual spreadsheet shortcuts.
 
 ### RustyImpress and RustyDraw
 - Exact position, size, rotation, text margins, columns, shadow, transparency and rounded corners (F4); picture cropping; paragraph spacing, indents and numbering; duplicate with offset.

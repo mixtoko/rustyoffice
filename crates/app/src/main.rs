@@ -255,7 +255,7 @@ fn help() -> &'static str {
 }
 
 /// Input steps for screenshots: `c:x,y` click, `d:` double click, `r:` right click, `m:` move,
-/// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click
+/// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click, `+:x,y` a Ctrl click
 /// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:templates`, `o:preferences` or
 /// `o:save-plantilla` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
 fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)) {
@@ -288,6 +288,11 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
             ("s", Some((x, y))) => {
                 app.move_to(x, y);
                 app.press(x, y, Mods { shift: true, ..n }, 1);
+                app.release(x, y);
+            }
+            ("+", Some((x, y))) => {
+                app.move_to(x, y);
+                app.press(x, y, Mods { ctrl: true, ..n }, 1);
                 app.release(x, y);
             }
             ("a" | "A", _) => {
@@ -328,6 +333,7 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
                     "Delete" | "Supr" => Key::Delete,
                     "F5" => Key::F5,
                     "F7" => Key::F7,
+                    "F9" => Key::F9,
                     "F10" => Key::F10,
                     "F11" => Key::F11,
                     "F6" => Key::F6,
