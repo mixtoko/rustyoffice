@@ -112,4 +112,8 @@ mod tests {
     fn binary() {
         quick(Target::Binary, 200);
     }
+    #[test]
+    fn metafile() {
+        quick(Target::Metafile, 300);
+    }
 }

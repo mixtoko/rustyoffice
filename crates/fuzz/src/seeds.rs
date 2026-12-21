@@ -32,6 +32,56 @@ fn types(over: &[(&str, &str)]) -> String {
     s + "</Types>"
 }
 
+/// Metafiles: one with EMF+ records, and an EMF and a WMF with a record of every kind.
+pub fn metafiles() -> Vec<Vec<u8>> {
+    // Small numbers mean something wherever they fall: coordinates, counts, objects, places of
+    // a bitmap inside the record.
+    const N: [u32; 12] = [1, 10, 90, 2, 60, 40, 3, 0, 5, 30, 1, 80];
+    let words = |k: u32, n: u32| (0..n).flat_map(move |i| N[((i * 5 + k) % 12) as usize].to_le_bytes()).collect::<Vec<u8>>();
+    let dib = |b: &mut Vec<u8>| {
+        [40u32, 2, 2, 24 << 16 | 1, 0, 0, 0, 0, 0, 0].iter().for_each(|v| b.extend_from_slice(&v.to_le_bytes()));
+        b.extend_from_slice(&[0, 0, 255, 255, 0, 0, 0, 0, 0, 255, 0, 9, 9, 9, 0, 0]);
+    };
+    let mut emf = vec![];
+    for v in [1u32, 108, 0, 0, 100, 100, 0, 0, 2646, 2646, 0x464D_4520, 0x10000, 0, 0, 1, 0, 0, 0, 960, 960, 254, 254, 0, 0, 0, 0, 0] {
+        emf.extend_from_slice(&v.to_le_bytes());
+    }
+    for k in (2..=122u32).filter(|k| *k != 14 && *k != 70) {
+        let mut d = words(k, 26);
+        let mut set = |at: usize, v: u32| d[at - 8..at - 4].copy_from_slice(&v.to_le_bytes());
+        // The bitmaps of the records that have one go after the rest.
+        match k {
+            76..=79 | 114 | 116 => [(40, 0xCC_0020), (84, 112), (92, 152)].iter().for_each(|(a, v)| set(*a, *v)),
+            80 | 81 => [(48, 112), (56, 152), (68, 0xCC_0020)].iter().for_each(|(a, v)| set(*a, *v)),
+            93 | 94 => [(16, 112), (24, 152)].iter().for_each(|(a, v)| set(*a, *v)),
+            _ => {}
+        }
+        dib(&mut d);
+        emf.extend_from_slice(&k.to_le_bytes());
+        emf.extend_from_slice(&(8 + d.len() as u32).to_le_bytes());
+        emf.extend_from_slice(&d);
+    }
+    let mut wmf: Vec<u8> = [0xCDD7u16, 0x9AC6, 0, 0, 0, 100, 100, 96, 0, 0, 0, 1, 9, 0x300, 0, 0, 10, 0, 0, 0].iter().flat_map(|v| v.to_le_bytes()).collect();
+    for f in [
+        0x20Bu16, 0x20C, 0x2FA, 0x2FB, 0x2FC, 0x142, 0x6FF, 0x12D, 0x1E, 0x102, 0x104, 0x12E, 0x201, 0x209, 0x20F, 0x410, 0x213, 0x214, 0x416, 0x12C, 0x228, 0x12B, 0x418, 0x41B, 0x61C, 0x817, 0x81A, 0x830, 0x324,
+        0x325, 0x538, 0x41F, 0x61D, 0x521, 0xA32, 0xF43, 0xB41, 0x940, 0xD33, 0x127, 0x1F0, 0x1F9, 0xF7,
+    ] {
+        let mut d: Vec<u8> = words(f as u32, 11).chunks(4).flat_map(|c| [c[0], 0]).collect();
+        match f {
+            0x142 => d.truncate(4),
+            0x940 => d.truncate(16),
+            0xD33 => d.truncate(18),
+            0xB41 => d.truncate(20),
+            _ => {}
+        }
+        dib(&mut d);
+        wmf.extend_from_slice(&(3 + d.len() as u32 / 2).to_le_bytes());
+        wmf.extend_from_slice(&f.to_le_bytes());
+        wmf.extend_from_slice(&d);
+    }
+    vec![include_bytes!("../seeds/plus.emf").to_vec(), emf, wmf]
+}
+
 pub fn svg() -> Vec<Vec<u8>> {
     vec![
         include_bytes!("../seeds/shapes.svg").to_vec(),

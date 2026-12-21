@@ -20,11 +20,13 @@ pub enum Target {
     Docx,
     /// Legacy .doc, .xls and .ppt, translated and read by the engines.
     Binary,
+    /// WMF, EMF and EMF+ pictures, played to commands and painted.
+    Metafile,
     /// The charts of ODS, ODT and ODP and of their Office counterparts, converted there and back.
     Odf,
 }
 
-pub const ALL: [Target; 7] = [Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Odf];
+pub const ALL: [Target; 8] = [Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -35,6 +37,7 @@ impl Target {
             Target::Sheets => "sheets",
             Target::Docx => "docx",
             Target::Binary => "binary",
+            Target::Metafile => "metafile",
             Target::Odf => "odf",
         }
     }
@@ -58,6 +61,7 @@ impl Target {
             Target::Sheets => seeds::sheets(),
             Target::Docx => seeds::docx(),
             Target::Binary => seeds::binary(),
+            Target::Metafile => seeds::metafiles(),
             Target::Odf => seeds::charts(),
         }
     }
@@ -249,7 +253,7 @@ impl Target {
                 "around",
                 "notBeside",
             ],
-            Target::Binary => &[],
+            Target::Binary | Target::Metafile => &[],
             Target::Odf => &[
                 "chart:bar",
                 "chart:line",
@@ -320,6 +324,7 @@ impl Runner {
             Target::Sheets => sheets(b),
             Target::Docx => self.docx(b),
             Target::Binary => self.binary(b),
+            Target::Metafile => self.metafile(b),
             Target::Odf => odf(b),
         }
     }
@@ -370,6 +375,24 @@ impl Runner {
         // What saving an edited copy does with it.
         let _ = odf::text::from_docx(b);
         true
+    }
+
+    fn metafile(&mut self, b: &[u8]) -> bool {
+        use render::{Canvas, Command, Painter};
+        let _ = render::metafile::size(b);
+        if !render::metafile::is_metafile(b) {
+            return false;
+        }
+        // As the painter shows it, whole and cropped, and as a PDF takes it.
+        const SIDE: usize = 200;
+        let data = std::sync::Arc::new(b.to_vec());
+        let image = |clip| Command::Image { x: 0., y: 0., w: SIDE as f32, h: SIDE as f32, data: data.clone(), clip };
+        let mut px = vec![0u32; SIDE * SIDE];
+        let mut p = Painter::default();
+        for clip in [[0.; 4], [0.4, 0.1, 0.2, 0.]] {
+            p.paint(&mut Canvas::new(&mut px, SIDE, SIDE), &[image(clip)], 1., 0., 0.);
+        }
+        render::metafile::expand(&[image([0.; 4])], &mut None).is_some()
     }
 
     fn binary(&mut self, b: &[u8]) -> bool {
