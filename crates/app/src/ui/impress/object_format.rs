@@ -1,0 +1,375 @@
+//! Format of the chosen objects with numbers: place, size and turn; how the text sits in them;
+//! what a picture hides; shadow, transparency and corners. Only what is changed is applied, so
+//! several different objects can be set at once. One step to undo.
+use super::super::dialog::{number, Act, Content, Control, Dialog};
+use super::objects::{cm, from_cm, trim, EFFECTS, FRAME, PICTURE, PLACE};
+use super::*;
+use presentation::edit::{FrameChange, MAX_SIDE};
+use presentation::{Fit, Shadow, TextFrame};
+
+const TABS: u8 = 1;
+const X: u8 = 10;
+const WIDTH: u8 = 12;
+const HEIGHT: u8 = 13;
+const TURN: u8 = 14;
+const KEEP: u8 = 15;
+const INSET: u8 = 20;
+const FIT: u8 = 24;
+const WRAP: u8 = 25;
+const ANCHOR: u8 = 26;
+const COLUMNS: u8 = 27;
+const GAP: u8 = 28;
+const CROP: u8 = 30;
+const WHOLE: u8 = 34;
+const WITH_SHADOW: u8 = 40;
+const SHADE: u8 = 41;
+const SEE: u8 = 42;
+const BLUR: u8 = 43;
+const DISTANCE: u8 = 44;
+const ANGLE: u8 = 45;
+const TRANSPARENCY: u8 = 46;
+const CORNER: u8 = 47;
+
+struct ObjectFormat {
+    page: u8,
+    /// Pages that apply to what is chosen.
+    pages: Vec<u8>,
+    ids: Vec<u32>,
+    /// Fields as they were, to know which ones changed.
+    was: Vec<(u8, String)>,
+    keep: bool,
+    keep0: bool,
+    frame: Option<TextFrame>,
+    frame0: Option<TextFrame>,
+    shadow: bool,
+    shadow0: bool,
+    shade: u32,
+    shade0: u32,
+}
+/// What all of them have, if it is the same.
+fn common(mut v: impl Iterator<Item = f32>) -> Option<f32> {
+    let a = v.next()?;
+    v.all(|x| (x - a).abs() < 0.02).then_some(a)
+}
+
+impl App {
+    pub(super) fn open_object_format(&mut self, page: u8) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let ids = self.affected();
+        let fonts = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        v.ensure(fonts);
+        v.extra.crop = None;
+        let shapes: Vec<ShapeView> = ids.iter().filter_map(|id| v.shape(*id)).cloned().collect();
+        if shapes.is_empty() {
+            return self.notify("Elige antes un objeto");
+        }
+        let mut was = vec![];
+        let mut field = |id: u8, x: Option<String>| was.push((id, x.unwrap_or_default()));
+        for k in 0..4 {
+            field(X + k as u8, common(shapes.iter().map(|f| f.bbox[k])).map(cm));
+        }
+        field(TURN, common(shapes.iter().map(|f| f.rotation)).map(trim));
+        let frame = shapes.iter().filter(|f| f.cells.is_empty() && !f.line).find_map(|f| f.text.as_ref()).map(|t| t.frame);
+        if let Some(t) = frame {
+            for k in 0..4 {
+                field(INSET + k as u8, Some(cm(t.insets[k])));
+            }
+            field(COLUMNS, Some(t.columns.to_string()));
+            field(GAP, Some(cm(t.gap)));
+        }
+        let picture = (shapes.len() == 1).then(|| shapes[0].look.crop.map(|c| (c, shapes[0].bbox))).flatten();
+        if let Some((c, b)) = picture {
+            let full = super::crop::full_size(b, c);
+            for k in 0..4 {
+                field(CROP + k as u8, Some(cm(c[k] * if k % 2 == 0 { full.0 } else { full.1 })));
+            }
+        }
+        let shadow = shapes.iter().find_map(|f| f.look.shadow);
+        let d = shadow.unwrap_or_default();
+        field(SEE, Some(trim((1. - d.opacity) * 100.)));
+        field(BLUR, Some(trim(d.blur)));
+        field(DISTANCE, Some(trim(d.distance)));
+        field(ANGLE, Some(trim(d.angle)));
+        field(TRANSPARENCY, common(shapes.iter().filter_map(|f| f.look.transparency)).map(|t| trim(t * 100.)));
+        field(CORNER, common(shapes.iter().filter_map(|f| f.look.corner)).map(cm));
+        let keep = shapes.iter().all(|f| f.look.keep_ratio);
+        let mut pages = vec![PLACE];
+        pages.extend(frame.map(|_| FRAME));
+        pages.extend(picture.map(|_| PICTURE));
+        pages.extend(shapes.iter().any(|f| f.cells.is_empty()).then_some(EFFECTS));
+        let page = if pages.contains(&page) { page } else { PLACE };
+        let what = ObjectFormat { page, pages, ids: shapes.iter().map(|f| f.id).collect(), was: was.clone(), keep, keep0: keep, frame, frame0: frame, shadow: shadow.is_some(), shadow0: shadow.is_some(), shade: d.color, shade0: d.color };
+        let focus = [X, INSET, CROP, WITH_SHADOW][page as usize % 4];
+        self.open_dialog(Box::new(what), was, focus);
+    }
+}
+
+impl ObjectFormat {
+    /// The number written in a field, if it was changed.
+    fn changed(&self, d: &Dialog, id: u8, range: std::ops::RangeInclusive<f64>) -> Result<Option<f64>, String> {
+        let s = d.text(id).trim();
+        if s.is_empty() || self.was.iter().any(|w| w.0 == id && w.1 == s) {
+            return Ok(None);
+        }
+        number(s).filter(|v| range.contains(v)).map(Some).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", s, trim(*range.start() as f32), trim(*range.end() as f32)))
+    }
+}
+fn tag(s: &str) -> Control {
+    Control::Column(150., vec![vec![Control::Label(s.into())]])
+}
+fn field(id: u8) -> Control {
+    Control::TextField { id, width: 70. }
+}
+
+impl Content for ObjectFormat {
+    fn title(&self) -> String {
+        "Formato de objeto".into()
+    }
+    fn width(&self) -> f32 {
+        540.
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let names = ["Posición y tamaño", "Cuadro de texto", "Recorte", "Efectos"];
+        let mut v = vec![vec![Control::Tabs { id: TABS, options: self.pages.iter().map(|p| names[*p as usize]).collect(), selected: self.pages.iter().position(|p| *p == self.page).unwrap_or(0) }]];
+        let pair = |a: &str, x: u8, b: &str, y: u8| vec![tag(a), field(x), tag(b), field(y)];
+        let list = |s: &[&str]| s.iter().map(|s| crate::lang::tr(s).to_string()).collect::<Vec<_>>();
+        match self.page {
+            FRAME => {
+                let t = self.frame.unwrap_or_default();
+                v.push(pair("Margen izquierdo (cm)", INSET, "Margen derecho (cm)", INSET + 2));
+                v.push(pair("Margen superior (cm)", INSET + 1, "Margen inferior (cm)", INSET + 3));
+                v.push(vec![tag("Texto en vertical"), Control::Dropdown { id: ANCHOR, width: 220., options: list(&["Arriba", "En el centro", "Abajo"]), selected: t.anchor as usize }]);
+                v.push(vec![tag("Ajuste automático"), Control::Dropdown { id: FIT, width: 310., options: list(&["No ajustar", "Reducir el texto si no cabe", "Ajustar la forma al texto"]), selected: t.fit as usize }]);
+                v.push(vec![Control::Checkbox { id: WRAP, text: "Ajustar las líneas al ancho de la forma".into(), on: t.wrap }]);
+                v.push(pair("Columnas", COLUMNS, "Separación (cm)", GAP));
+            }
+            PICTURE => {
+                v.push(pair("Izquierda (cm)", CROP, "Derecha (cm)", CROP + 2));
+                v.push(pair("Arriba (cm)", CROP + 1, "Abajo (cm)", CROP + 3));
+                v.push(vec![Control::Button { id: WHOLE, text: "Ver la imagen entera".into() }]);
+                v.push(vec![Control::Muted("Lo que se oculta de la imagen por cada lado".into())]);
+            }
+            EFFECTS => {
+                v.push(vec![Control::Checkbox { id: WITH_SHADOW, text: "Sombra".into(), on: self.shadow }]);
+                if self.shadow {
+                    v.push(vec![tag("Color"), Control::Color { id: SHADE, color: Some(self.shade) }, tag("Transparencia (%)"), field(SEE)]);
+                    v.push(pair("Distancia (pt)", DISTANCE, "Desenfoque (pt)", BLUR));
+                    v.push(vec![tag("Ángulo (°)"), field(ANGLE)]);
+                }
+                v.push(vec![Control::Muted("Relleno o imagen".into())]);
+                v.push(pair("Transparencia (%)", TRANSPARENCY, "Radio de las esquinas (cm)", CORNER));
+            }
+            _ => {
+                v.push(pair("Horizontal (cm)", X, "Vertical (cm)", X + 1));
+                v.push(pair("Ancho (cm)", WIDTH, "Alto (cm)", HEIGHT));
+                v.push(vec![Control::Checkbox { id: KEEP, text: "Mantener la proporción".into(), on: self.keep }]);
+                v.push(vec![tag("Giro (°)"), field(TURN)]);
+            }
+        }
+        v
+    }
+    fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
+        match a {
+            Act::Choose(TABS, k) => self.page = self.pages.get(k as usize).copied().unwrap_or(PLACE),
+            Act::Toggle(KEEP) => self.keep = !self.keep,
+            Act::Toggle(WITH_SHADOW) => self.shadow = !self.shadow,
+            Act::Color(SHADE, c) => self.shade = c.unwrap_or(0),
+            Act::Button(WHOLE) => (0..4).for_each(|k| d.set(CROP + k, "0")),
+            a => {
+                let Some(t) = &mut self.frame else { return };
+                match a {
+                    Act::Choose(ANCHOR, k) => t.anchor = k as u8 % 3,
+                    Act::Choose(FIT, k) => t.fit = [Fit::None, Fit::Shrink, Fit::Grow][k as usize % 3],
+                    Act::Toggle(WRAP) => t.wrap = !t.wrap,
+                    _ => {}
+                }
+            }
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let far = MAX_SIDE as f64 * 2.54 / 72.;
+        let place = [self.changed(d, X, -far..=far)?, self.changed(d, X + 1, -far..=far)?, self.changed(d, WIDTH, 0.0..=far)?, self.changed(d, HEIGHT, 0.0..=far)?].map(|v| v.map(from_cm));
+        let turn = self.changed(d, TURN, -3600.0..=3600.)?.map(|v| v as f32);
+        let frame = match (self.frame0, self.frame) {
+            (Some(a), Some(mut b)) => {
+                for k in 0..4 {
+                    if let Some(x) = self.changed(d, INSET + k as u8, 0.0..=far)? {
+                        b.insets[k] = from_cm(x);
+                    }
+                }
+                if let Some(x) = self.changed(d, COLUMNS, 1.0..=16.)? {
+                    b.columns = x.round() as u8;
+                }
+                if let Some(x) = self.changed(d, GAP, 0.0..=far)? {
+                    b.gap = from_cm(x);
+                }
+                FrameChange::between(&a, &b)
+            }
+            _ => FrameChange::default(),
+        };
+        let mut crop = [None; 4];
+        if self.pages.contains(&PICTURE) {
+            for (k, c) in crop.iter_mut().enumerate() {
+                *c = self.changed(d, CROP + k as u8, -far..=far)?.map(from_cm);
+            }
+        }
+        let s = [self.changed(d, SEE, 0.0..=100.)?, self.changed(d, BLUR, 0.0..=100.)?, self.changed(d, DISTANCE, 0.0..=1000.)?, self.changed(d, ANGLE, -360.0..=360.)?];
+        let shadow_changed = self.shadow != self.shadow0 || self.shadow && (self.shade != self.shade0 || s.iter().any(|x| x.is_some()));
+        let of = |id: u8| number(d.text(id)).unwrap_or(0.) as f32;
+        let shadow = self.shadow.then(|| Shadow { color: self.shade, opacity: 1. - of(SEE) / 100., blur: of(BLUR), distance: of(DISTANCE), angle: of(ANGLE) });
+        let transparency = self.changed(d, TRANSPARENCY, 0.0..=100.)?.map(|v| v.round() as u8);
+        let corner = self.changed(d, CORNER, 0.0..=far)?.map(from_cm);
+        let (ids, keep, keep_changed) = (self.ids.clone(), self.keep, self.keep != self.keep0);
+        app.with_slides(|v, f| {
+            let i = v.current;
+            let mut shapes: Vec<ShapeView> = ids.iter().filter_map(|id| v.shape(*id)).cloned().collect();
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            let mut fit_text = vec![];
+            e.group(|e| {
+                if place.iter().any(|p| p.is_some()) {
+                    for f in &mut shapes {
+                        let (w, h) = (f.bbox[2], f.bbox[3]);
+                        for (k, p) in place.iter().enumerate() {
+                            if let Some(p) = p {
+                                f.bbox[k] = *p;
+                            }
+                        }
+                        match (keep, place[2], place[3]) {
+                            (true, Some(n), None) if w > 0. => f.bbox[3] = h * n / w,
+                            (true, None, Some(n)) if h > 0. => f.bbox[2] = w * n / h,
+                            _ => {}
+                        }
+                    }
+                    e.set_boxes(i, &shapes.iter().map(|f| (f.id, f.bbox)).collect::<Vec<_>>())?;
+                }
+                if let Some(g) = turn {
+                    let v: Vec<_> = shapes.iter().filter(|f| f.cells.is_empty()).map(|f| (f.id, f.bbox, g)).collect();
+                    if v.is_empty() {
+                        return Err("las tablas no se pueden girar".into());
+                    }
+                    e.rotate_shapes(i, &v)?;
+                    shapes.iter_mut().for_each(|f| f.rotation = g);
+                }
+                if keep_changed {
+                    e.set_keep_ratio(i, &ids, keep)?;
+                }
+                if frame != FrameChange::default() {
+                    e.set_text_frame(i, &ids, frame)?;
+                    fit_text.extend(&ids);
+                }
+                if let (Some(f), true) = (shapes.first(), crop.iter().any(|c| c.is_some())) {
+                    let old = f.look.crop.unwrap_or_default();
+                    let full = super::crop::full_size(f.bbox, old);
+                    let c = std::array::from_fn(|k| crop[k].map_or(old[k], |v| v / if k % 2 == 0 { full.0 } else { full.1 }.max(0.01)));
+                    let c = presentation::edit::fit_crop(c);
+                    e.set_crop(i, f.id, c, super::crop::cropped_box(f, c))?;
+                }
+                if shadow_changed {
+                    e.set_shadow(i, &ids, shadow)?;
+                }
+                if let Some(t) = transparency {
+                    e.set_transparency(i, &ids, t)?;
+                }
+                if let Some(r) = corner {
+                    e.set_corner(i, &shapes.iter().map(|f| (f.id, f.bbox)).collect::<Vec<_>>(), r)?;
+                }
+                Ok(())
+            })?;
+            for id in fit_text {
+                e.refit(i, id, f)?;
+            }
+            Ok(())
+        })
+        .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::objects::{obj, OpO};
+    use super::*;
+    use crate::ui::tests::Bench;
+
+    fn bench() -> (Bench, u32) {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        let v = b.app.slides().unwrap();
+        let id = v.editor.as_mut().unwrap().insert_shape(0, 0, [100., 100., 200., 100.]).unwrap();
+        v.sel = vec![id];
+        b.paint();
+        (b, id)
+    }
+    fn shape(b: &mut Bench, id: u32) -> ShapeView {
+        b.paint();
+        b.app.slides().unwrap().shape(id).unwrap().clone()
+    }
+    fn set(b: &mut Bench, id: u8, s: &str) {
+        b.app.dialog.as_mut().unwrap().set(id, s);
+    }
+
+    #[test]
+    fn place_and_size() {
+        let (mut b, id) = bench();
+        b.app.key(Key::F4, Mods::default(), None);
+        b.paint();
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(WIDTH), "7,06");
+        set(&mut b, X, "2,54");
+        set(&mut b, WIDTH, "ancho");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.as_ref().unwrap().note.is_some());
+        set(&mut b, WIDTH, "5,08");
+        b.app.dialog_action(Act::Toggle(KEEP));
+        set(&mut b, TURN, "30");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none());
+        let f = shape(&mut b, id);
+        assert!((f.bbox[0] - 72.).abs() < 0.05 && (f.bbox[2] - 144.).abs() < 0.05 && (f.bbox[3] - 72.).abs() < 0.05 && (f.rotation - 30.).abs() < 0.01 && f.look.keep_ratio, "{f:?}");
+        b.app.make(Action::Undo);
+        let f = shape(&mut b, id);
+        assert!((f.bbox[2] - 200.).abs() < 0.05 && f.rotation == 0. && !f.look.keep_ratio);
+    }
+    #[test]
+    fn frame_and_effects() {
+        let (mut b, id) = bench();
+        b.app.make(obj(OpO::Format(FRAME)));
+        b.paint();
+        set(&mut b, INSET, "1");
+        set(&mut b, COLUMNS, "2");
+        b.app.dialog_action(Act::Choose(ANCHOR, 2));
+        b.app.dialog_action(Act::Choose(FIT, 1));
+        b.app.dialog_action(Act::Choose(TABS, 2));
+        b.app.dialog_action(Act::Toggle(WITH_SHADOW));
+        b.paint();
+        set(&mut b, DISTANCE, "6");
+        set(&mut b, TRANSPARENCY, "40");
+        set(&mut b, CORNER, "0,5");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().unwrap().note);
+        let f = shape(&mut b, id);
+        let t = f.text.unwrap().frame;
+        assert_eq!((t.columns, t.anchor, t.fit), (2, 2, Fit::Shrink));
+        assert!((t.insets[0] - 28.35).abs() < 0.05);
+        assert!((f.look.shadow.unwrap().distance - 6.).abs() < 0.05 && (f.look.transparency.unwrap() - 0.4).abs() < 0.01 && (f.look.corner.unwrap() - 14.17).abs() < 0.1);
+        b.app.make(Action::Undo);
+        let f = shape(&mut b, id);
+        assert!(f.look.shadow.is_none() && f.text.unwrap().frame.columns == 1);
+    }
+    #[test]
+    fn several_at_once_only_change_what_is_written() {
+        let (mut b, id) = bench();
+        let v = b.app.slides().unwrap();
+        let other = v.editor.as_mut().unwrap().insert_shape(0, 2, [400., 200., 50., 60.]).unwrap();
+        v.sel = vec![id, other];
+        b.paint();
+        b.app.make(obj(OpO::Format(PLACE)));
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(X), "");
+        set(&mut b, HEIGHT, "2,54");
+        b.app.dialog_action(Act::Accept);
+        let (f, g) = (shape(&mut b, id), shape(&mut b, other));
+        assert!((f.bbox[3] - 72.).abs() < 0.05 && (g.bbox[3] - 72.).abs() < 0.05 && (g.bbox[0] - 400.).abs() < 0.05 && (g.bbox[2] - 50.).abs() < 0.05);
+    }
+}

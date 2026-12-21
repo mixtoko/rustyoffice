@@ -35,7 +35,7 @@ pub use effects::{fit_crop, MAX_CROP};
 mod arrange;
 pub use arrange::Look;
 mod links;
-mod comments;
+pub(crate) mod comments;
 pub use comments::{now, Comment, MAX_COMMENTS, MAX_COMMENT_TEXT};
 mod cells;
 pub use cells::{Border, CellChange, CellRange, TableLook};

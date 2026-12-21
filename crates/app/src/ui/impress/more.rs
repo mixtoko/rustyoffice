@@ -59,6 +59,13 @@ pub(in crate::ui) struct Extra {
     pub pick_one: bool,
     /// The speaker notes in view, wrapped.
     pub notes_rows: super::wrap::Rows,
+    /// The picture being cropped with the mouse.
+    pub crop: Option<u32>,
+    /// Look copied by the format painter.
+    pub look: Option<presentation::edit::Look>,
+    pub last_copy: Option<super::arrange::LastCopy>,
+    /// Cells of a table chosen by dragging.
+    pub cells: Option<super::cells::ChosenCells>,
 }
 
 /// Largest zoom, over fit to window.
@@ -336,6 +343,11 @@ impl App {
             self.notify("Pulsa antes en una celda de la tabla");
             return;
         };
+        // Several cells chosen, or a merged one: as many rows or columns as they take.
+        let (f, c) = match v.table_target() {
+            Some((_, g)) => ((g.row, g.last_row), (g.col, g.last_col)),
+            None => ((f, f), (c, c)),
+        };
         let (rows, n, action) = match k {
             0 => (true, f, Table::Before),
             1 => (true, f, Table::Behind),
@@ -347,7 +359,7 @@ impl App {
         self.with_slides(|v, _| {
             v.leave_text();
             v.sel = vec![id];
-            v.editor.as_mut().ok_or("no se puede editar")?.table(v.current, id, rows, n, action)
+            v.editor.as_mut().ok_or("no se puede editar")?.table_lines(v.current, id, rows, n, action)
         });
     }
     /// Options for a table, in its right-click menu.

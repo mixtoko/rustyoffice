@@ -205,7 +205,7 @@ fn presents_with_transitions_and_returns() {
     b.app.new_document();
     let page_idx = |n: usize| layout::Page { width: 400., height: 300., commands: vec![Command::Rect { x: 0., y: 0., w: 400., h: 300., color: n as u32 + 1 }], ..Default::default() };
     let tr = Transition { kind: Kind::Push, dir: Direction::Left, ms: 1 };
-    b.app.set_slides(0, presentation::Presentation { pages: (0..4).map(page_idx).collect(), hidden_items: vec![false, true, false, false], notes: vec!["una nota".into(); 4], warnings: vec![], transitions: vec![tr; 4] });
+    b.app.set_slides(0, presentation::Presentation { pages: (0..4).map(page_idx).collect(), hidden_items: vec![false, true, false, false], notes: vec!["una nota".into(); 4], comments: vec![], warnings: vec![], transitions: vec![tr; 4] });
     b.paint();
     assert_eq!(b.press_key(Key::F5, false, false), Some(WindowCommand::Fullscreen(true)));
     // Skips the hidden one and, after the last, warns before exiting.

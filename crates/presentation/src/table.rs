@@ -146,7 +146,7 @@ impl Slide<'_, '_> {
                 let uses = self.text(tx, &h, bbox, o, paints);
                 self.rels = before;
                 if paints && self.m.edit {
-                    let text = crate::TextView { body: tx.id, bbox, checkpoints: o.checkpoints.drain(h0..).collect(), paragraphs: o.pars.drain(p0..).collect(), ..Default::default() };
+                    let text = crate::TextView { body: tx.id, bbox, checkpoints: o.checkpoints.drain(h0..).collect(), paragraphs: o.pars.drain(p0..).collect(), frame: crate::text::frame(&h.bodies), ..Default::default() };
                     self.cells.push(crate::CellView { row: k.f, col: k.c, rows: k.ff - k.f, cols: k.cf - k.c, bbox, text });
                 }
                 if !paints {

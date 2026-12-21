@@ -41,6 +41,7 @@ pub struct Presentation {
     /// Those that are not shown in the slideshow.
     pub hidden_items: Vec<bool>,
     pub notes: Vec<String>,
+    pub comments: Vec<Arc<Vec<edit::Comment>>>,
     pub warnings: Vec<String>,
     /// How each slide comes in during the slideshow.
     pub transitions: Vec<transition::Transition>,
@@ -1054,7 +1055,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     let mut l = Reader::new(q, &x, &rels);
     let (width, height) = (l.width, l.height);
     let mut m = Engine::with_cache(q, fonts, &mut l.cache, false);
-    let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], warnings: vec![], transitions: vec![] };
+    let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], comments: vec![], warnings: vec![], transitions: vec![] };
     let ids: Vec<String> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| s.rel("id")).filter_map(|i| rels.get(i)).map(|r| r.target.clone()).take(5000).collect();
     for (i, d) in ids.iter().enumerate() {
         let mut page_idx = Page { width, height, ..Default::default() };
@@ -1064,11 +1065,13 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
             r.pages.push(page_idx);
             r.hidden_items.push(false);
             r.notes.push(String::new());
+            r.comments.push(Default::default());
             r.transitions.push(Default::default());
             continue;
         };
         r.hidden_items.push(matches!(p.node.attr("show"), Some("0" | "false")));
         r.notes.push(notes(&mut m, &p));
+        r.comments.push(if p.rels.values().any(|r| r.kind == "comments") { Arc::new(edit::comments::read(m.q, &p.rels, &rels)) } else { Default::default() });
         r.transitions.push(transition::read(&p.node));
         single(&mut m, &p, l.first + i as i64, &mut page_idx);
         r.pages.push(page_idx);

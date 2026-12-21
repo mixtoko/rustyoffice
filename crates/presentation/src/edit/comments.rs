@@ -37,17 +37,58 @@ fn cut(s: &str, max: usize) -> String {
 fn initials(name: &str) -> String {
     name.split_whitespace().filter_map(|w| w.chars().next()).take(3).flat_map(|c| c.to_uppercase()).collect()
 }
-/// Parts of the slide's comments: the classic ones and the newer ones.
-fn parts(rels: &Tree, dir: &str) -> (Option<String>, Option<String>) {
-    let mut r = (None, None);
-    for e in rels.root.elems() {
-        let (Some(t), Some(d)) = (e.attr("Type"), e.attr("Target")) else { continue };
-        if t.ends_with("/comments") && e.attr("TargetMode").as_deref() != Some("External") {
-            let p = Some(resolve(dir, &d));
-            if is_classic(&t) { r.0 = p } else { r.1 = p }
+/// Part of the classic comments of a slide.
+fn classic_part(rels: &Tree, dir: &str) -> Option<String> {
+    rels.root.elems().find(|e| e.attr("Type").is_some_and(|t| is_classic(&t)) && e.attr("TargetMode").as_deref() != Some("External")).and_then(|e| Some(resolve(dir, &e.attr("Target")?)))
+}
+/// The comments of a slide with these relationships, both kinds.
+pub(crate) fn read(q: &mut Package, rels: &Relationships, pres_rels: &Relationships) -> Vec<Comment> {
+    let mut parts: Vec<&str> = rels.values().filter(|r| r.kind == "comments" && !r.external).map(|r| r.target.as_str()).collect();
+    parts.sort();
+    let authors = |q: &mut Package, kind: &str| -> Vec<(String, String, String)> {
+        let Some(n) = pres_rels.values().find(|r| r.kind == kind && !r.external).and_then(|r| q.xml(&r.target).ok()) else { return vec![] };
+        n.children.iter().take(10_000).filter_map(|a| Some((a.attr("id")?.to_string(), a.attr("name").unwrap_or_default().to_string(), a.attr("initials").unwrap_or_default().to_string()))).collect()
+    };
+    let mut v = vec![];
+    for p in parts {
+        let Ok(l) = q.xml(p) else { continue };
+        let newer = l.all_items("cm").next().is_some_and(|c| c.attr("id").is_some());
+        let who = authors(q, if newer { "authors" } else { "commentAuthors" });
+        let of = |c: &ooxml::xml::Node, date: &str| {
+            let a = who.iter().find(|a| Some(a.0.as_str()) == c.attr("authorId"));
+            Comment { author: a.map_or(String::new(), |a| cut(&a.1, MAX_AUTHOR)), initials: a.map_or(String::new(), |a| cut(&a.2, 20)), date: cut(c.attr(date).unwrap_or_default(), 40), ..Default::default() }
+        };
+        if !newer {
+            for (k, c) in l.all_items("cm").take(MAX_COMMENTS).enumerate() {
+                let pos = |k: &str| c.child("pos").and_then(|p| p.num::<f32>(k)).filter(|v| v.is_finite()).unwrap_or(0.) / UNITS;
+                v.push(Comment { text: c.child("text").map_or(String::new(), |t| cut(&t.text, MAX_COMMENT_TEXT)), at: (pos("x"), pos("y")), from: Some(k), ..of(c, "dt") });
+            }
+            continue;
+        }
+        for c in l.all_items("cm") {
+            v.push(Comment { text: newer_text(c), locked: true, ..of(c, "created") });
+            v.extend(c.child("replyLst").into_iter().flat_map(|l| l.all_items("reply")).map(|c| Comment { text: newer_text(c), locked: true, ..of(c, "created") }));
+            if v.len() >= MAX_COMMENTS {
+                break;
+            }
         }
     }
-    r
+    v.truncate(MAX_COMMENTS);
+    v
+}
+fn newer_text(c: &ooxml::xml::Node) -> String {
+    let mut text = String::new();
+    for p in c.child("txBody").into_iter().flat_map(|t| t.all_items("p")) {
+        if !text.is_empty() {
+            text.push('\n');
+        }
+        p.walk(&mut |n| {
+            if n.is("t") && text.len() < MAX_COMMENT_TEXT * 4 {
+                text += &n.text;
+            }
+        });
+    }
+    cut(&text, MAX_COMMENT_TEXT)
 }
 pub(super) fn is_classic(kind: &str) -> bool {
     kind.ends_with("/relationships/comments") && !kind.contains("microsoft")
@@ -72,61 +113,13 @@ impl Editor {
         c
     }
     fn read_comments(&mut self, i: usize, part: &str) -> Vec<Comment> {
-        let Ok(x) = self.xml(i) else { return vec![] };
-        let (classic, newer) = parts(&x.1, dir_of(part));
-        if classic.is_none() && newer.is_none() {
-            return vec![];
-        }
         self.q.refresh();
-        let rels = list_rels(&self.pres_rels, dir_of(&self.pres_part));
-        let authors = |q: &mut Package, kind: &str| -> Vec<(String, String, String)> {
-            let Some(n) = rels.values().find(|r| r.kind == kind && !r.external).and_then(|r| q.xml(&r.target).ok()) else { return vec![] };
-            n.children.iter().take(10_000).filter_map(|a| Some((a.attr("id")?.to_string(), a.attr("name").unwrap_or_default().to_string(), a.attr("initials").unwrap_or_default().to_string()))).collect()
+        // The slide itself is not read if it was not needed yet.
+        let rels = match self.state.slides.get(i).and_then(|d| d.x.as_deref()) {
+            Some(x) => list_rels(&x.1, dir_of(part)),
+            None => self.q.relationships(part),
         };
-        let mut v = vec![];
-        if let Some(l) = classic.and_then(|p| self.q.xml(&p).ok()) {
-            let who = authors(&mut self.q, "commentAuthors");
-            for (k, c) in l.all_items("cm").take(MAX_COMMENTS).enumerate() {
-                let a = who.iter().find(|a| Some(a.0.as_str()) == c.attr("authorId"));
-                let pos = |k: &str| c.child("pos").and_then(|p| p.num::<f32>(k)).filter(|v| v.is_finite()).unwrap_or(0.) / UNITS;
-                v.push(Comment {
-                    author: a.map_or(String::new(), |a| cut(&a.1, MAX_AUTHOR)),
-                    initials: a.map_or(String::new(), |a| cut(&a.2, 20)),
-                    date: cut(c.attr("dt").unwrap_or_default(), 40),
-                    text: c.child("text").map_or(String::new(), |t| cut(&t.text, MAX_COMMENT_TEXT)),
-                    at: (pos("x"), pos("y")),
-                    locked: false,
-                    from: Some(k),
-                });
-            }
-        }
-        if let Some(l) = newer.and_then(|p| self.q.xml(&p).ok()) {
-            let who = authors(&mut self.q, "authors");
-            let read = |c: &ooxml::xml::Node| {
-                let a = who.iter().find(|a| Some(a.0.as_str()) == c.attr("authorId"));
-                let mut text = String::new();
-                for p in c.child("txBody").into_iter().flat_map(|t| t.all_items("p")) {
-                    if !text.is_empty() {
-                        text.push('\n');
-                    }
-                    p.walk(&mut |n| {
-                        if n.is("t") && text.len() < MAX_COMMENT_TEXT * 4 {
-                            text += &n.text;
-                        }
-                    });
-                }
-                Comment { author: a.map_or(String::new(), |a| cut(&a.1, MAX_AUTHOR)), initials: a.map_or(String::new(), |a| cut(&a.2, 20)), date: cut(c.attr("created").unwrap_or_default(), 40), text: cut(&text, MAX_COMMENT_TEXT), at: (0., 0.), locked: true, from: None }
-            };
-            for c in l.all_items("cm") {
-                v.push(read(c));
-                v.extend(c.child("replyLst").into_iter().flat_map(|l| l.all_items("reply")).map(read));
-                if v.len() >= MAX_COMMENTS {
-                    break;
-                }
-            }
-        }
-        v.truncate(MAX_COMMENTS);
-        v
+        read(&mut self.q, &rels, &list_rels(&self.pres_rels, dir_of(&self.pres_part)))
     }
     fn change_comments(&mut self, i: usize, f: impl FnOnce(&mut Vec<Comment>) -> R<()>) -> R<()> {
         let mut v = (*self.comments(i)).clone();
@@ -188,7 +181,7 @@ impl Editor {
     /// On saving: the comments of a slide, if they changed. `authors` is read the first time.
     pub(super) fn write_comments(&mut self, part: &str, list: &[Comment], rels: &mut Tree, authors: &mut Option<(String, Tree)>, pres_rels: &mut Tree, new_ct: &mut Vec<(String, String)>, written: &mut Vec<String>, deleted: &mut Vec<String>) -> R<()> {
         let dir = dir_of(part).to_string();
-        let was = parts(rels, &dir).0.filter(|p| self.q.exists(p));
+        let was = classic_part(rels, &dir).filter(|p| self.q.exists(p));
         let list: Vec<&Comment> = list.iter().filter(|c| !c.locked).collect();
         if list.is_empty() {
             rels.root.children.retain(|h| !matches!(h, Child::E(e) if e.attr("Type").is_some_and(|t| is_classic(&t))));
