@@ -346,6 +346,7 @@ fn each_paragraph(b: &[Block], f: &mut dyn FnMut(&Paragraph)) {
                 each_paragraph(&x.title, f);
                 each_paragraph(&x.blocks, f);
             }
+            Block::Open(_) | Block::Close(_) => {}
         }
     }
 }

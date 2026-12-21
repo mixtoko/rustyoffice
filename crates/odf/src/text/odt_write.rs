@@ -2,7 +2,7 @@
 use super::docx_write::KNOWN;
 use super::dom::xml_escape;
 use super::model::*;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt::Write;
 
 mod shapes;
@@ -61,6 +61,11 @@ struct OdtWriter<'a> {
     frame_style: bool,
     next_table: u32,
     next_section: u32,
+    section_names: HashSet<String>,
+    section_counts: HashMap<String, u32>,
+    /// Whether each of the sections open is hidden, and the page that waits for what can be seen.
+    hidden: Vec<bool>,
+    page_after: Option<(String, Option<u32>)>,
     next_comment: u32,
     /// Page that the next paragraph or table must start, and its first number.
     master_page: Option<(String, Option<u32>)>,
@@ -117,6 +122,10 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         frame_style: false,
         next_table: 1,
         next_section: 1,
+        section_names: HashSet::new(),
+        section_counts: HashMap::new(),
+        hidden: vec![],
+        page_after: None,
         next_comment: 1,
         master_page: None,
         brk: None,
@@ -134,28 +143,59 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         e.master_page_of(&s.page, &mut pages, &mut master_pages);
     }
     let mut body = String::with_capacity(1 << 16);
+    let mut open: Vec<ooxml::named_section::NamedSection> = vec![];
     for (i, s) in d.sections.iter().enumerate() {
         if i == 0 || !s.continuous {
             let m = e.master_page_of(&s.page, &mut pages, &mut master_pages);
             e.master_page = Some((m, s.page.page_num_start));
         }
+        let columns = s.continuous && s.page.columns > 1;
+        // With columns it is a section of its own: a named one that crosses it is cut in two.
+        let whole = super::named_sections::whole(&s.blocks).filter(|_| columns);
+        let after = super::named_sections::left_open(&open, &s.blocks);
+        let crossed = columns && whole.is_none() && after != open;
         let mut b = String::new();
-        e.blocks(&s.blocks, &mut b);
+        if crossed {
+            open.iter().for_each(|_| e.close_section(&mut body));
+            open.iter().for_each(|s| e.open_section(s, &mut b));
+        }
+        match whole {
+            Some((s, inside)) => {
+                e.hidden.push(s.hidden);
+                e.blocks(inside, &mut b);
+                e.hidden.pop();
+            }
+            None => e.blocks(&s.blocks, &mut b),
+        }
+        if crossed {
+            after.iter().for_each(|_| e.close_section(&mut b));
+        }
+        open = after;
         if e.master_page.is_some() {
             // Empty section: a paragraph to carry the page.
             let mut p = String::new();
             e.paragraph(&Paragraph::default(), &mut p);
             b = p + &b;
         }
-        if s.continuous && s.page.columns > 1 {
+        if columns {
             let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"false\"><style:columns fo:column-count=\"{}\"{}>{}</style:columns></style:section-properties>", s.page.columns, column_gap(&s.page), super::typography::odt_columns_xml(&s.page)));
-            let n = e.next_section;
-            e.next_section += 1;
-            let _ = write!(body, "<text:section text:style-name=\"{st}\" text:name=\"Sección{n}\">{b}</text:section>");
+            let name = match whole {
+                Some((s, _)) => super::named_sections::odt_attributes(s, &mut e.section_names, &mut e.section_counts),
+                None => {
+                    let n = e.next_section;
+                    e.next_section += 1;
+                    format!(" text:name=\"{}{n}\"", super::named_sections::ONLY_COLUMNS)
+                }
+            };
+            let _ = write!(body, "<text:section text:style-name=\"{st}\"{name}>{b}</text:section>");
+            if crossed {
+                open.iter().for_each(|s| e.open_section(s, &mut body));
+            }
         } else {
             body.push_str(&b);
         }
     }
+    open.iter().for_each(|_| e.close_section(&mut body));
     let mut common_styles = e.common();
     if d.numbered_citations {
         common_styles.push_str(super::references::NUMBERED);
@@ -696,6 +736,22 @@ impl OdtWriter<'_> {
 
     // ---------- Blocks ----------
 
+    /// The page a hidden section would start is left for what comes after: nobody would see it.
+    fn open_section(&mut self, s: &ooxml::named_section::NamedSection, o: &mut String) {
+        if s.hidden && !self.hidden.contains(&true) {
+            self.page_after = self.master_page.take();
+        }
+        self.hidden.push(s.hidden);
+        let a = super::named_sections::odt_attributes(s, &mut self.section_names, &mut self.section_counts);
+        let _ = write!(o, "<text:section{a}>");
+    }
+    fn close_section(&mut self, o: &mut String) {
+        o.push_str("</text:section>");
+        if self.hidden.pop() == Some(true) && !self.hidden.contains(&true) {
+            self.master_page = self.page_after.take();
+        }
+    }
+
     fn blocks(&mut self, bs: &[Block], o: &mut String) {
         // Open lists: (list, instance) and how many levels; and whether there is an open item at each level.
         let mut open_call: Option<(usize, u32)> = None;
@@ -715,7 +771,7 @@ impl OdtWriter<'_> {
         for b in bs {
             let en = match b {
                 Block::P(p) => p.list.as_ref().filter(|l| l.list < self.d.lists.len()),
-                Block::T(_) | Block::Index(_) => None,
+                _ => None,
             };
             let Some(l) = en else {
                 close(o, &mut items, 0);
@@ -724,13 +780,12 @@ impl OdtWriter<'_> {
                     Block::P(p) => self.paragraph(p, o),
                     Block::T(t) => self.table(t, o),
                     Block::Index(x) => self.index(x, o),
+                    Block::Open(s) => self.open_section(s, o),
+                    Block::Close(_) => self.close_section(o),
                 }
                 continue;
             };
-            let p = match b {
-                Block::P(p) => p,
-                Block::T(_) | Block::Index(_) => unreachable!(),
-            };
+            let Block::P(p) = b else { continue };
             if open_call != Some((l.list, l.instance)) {
                 close(o, &mut items, 0);
                 open_call = Some((l.list, l.instance));
@@ -1445,6 +1500,7 @@ fn flatten(b: &[Block], o: &mut Vec<Block>) {
                 flatten(&x.title, o);
                 flatten(&x.blocks, o);
             }
+            Block::Open(_) | Block::Close(_) => {}
         }
     }
 }

@@ -544,6 +544,10 @@ pub enum Block {
     T(Table),
     /// An index (Word's `INDEX`, `TOC` and `BIBLIOGRAPHY` fields) with its last result.
     Index(Index),
+    /// A named section starts here…
+    Open(Box<ooxml::named_section::NamedSection>),
+    /// …and the last one open, with this name, ends here.
+    Close(String),
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum IndexKind {
@@ -728,6 +732,7 @@ impl Doc {
                     }
                     Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).for_each(|c| walk(&c.blocks, n, v)),
                     Block::Index(x) => walk(&x.blocks, n, v),
+                    Block::Open(_) | Block::Close(_) => {}
                 }
             }
         }
@@ -752,6 +757,7 @@ fn texts(b: &[Block], v: &mut Vec<String>) {
                 texts(&x.title, v);
                 texts(&x.blocks, v);
             }
+            Block::Open(_) | Block::Close(_) => {}
         }
     }
 }

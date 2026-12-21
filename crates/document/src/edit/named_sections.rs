@@ -155,7 +155,7 @@ impl Editor {
             let k = (0..=common).rev().find(fits).ok_or("aquí no se puede poner una sección")?;
             let place = root.at_path(&ca[..k]).ok_or("aquí no se puede poner una sección")?;
             let (i, j) = (ca[k], cb[k]);
-            let (id, body) = (place.id, place.is("body"));
+            let (id, own) = (place.id, !place.is("sdtContent"));
             let mut new: Vec<Child> = place.children[i..=j].to_vec();
             let elems = || place.children[i..=j].iter().filter_map(|h| if let Child::E(x) = h { Some(x) } else { None });
             // Only the last one may end a page section, and then that end stays out.
@@ -192,7 +192,7 @@ impl Editor {
                     after = Some(p);
                 }
             }
-            if after.is_none() && last && body {
+            if after.is_none() && last && own {
                 after = Some(e.e("p", &[]));
             }
             if s.hidden {
