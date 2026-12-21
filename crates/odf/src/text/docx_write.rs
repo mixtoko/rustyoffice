@@ -939,7 +939,7 @@ impl DocxWriter<'_> {
         let Some(a) = anchor else {
             return format!("<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{pr}<wp:cNvGraphicFramePr/>{g}</wp:inline></w:drawing>");
         };
-        let m = emu(a.margin);
+        let [above, below, left, right] = a.margin.map(emu);
         let behind = a.fitting == Wrap::Behind;
         let rh = match a.rel_h {
             RelH::Page => "page",
@@ -975,7 +975,7 @@ impl DocxWriter<'_> {
             },
             Wrap::TopAndBottom => "<wp:wrapTopAndBottom/>",
         };
-        format!("<w:drawing><wp:anchor distT=\"{m}\" distB=\"{m}\" distL=\"{m}\" distR=\"{m}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH><wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}<wp:cNvGraphicFramePr/>{g}</wp:anchor></w:drawing>", 251658240 + n, behind as u8)
+        format!("<w:drawing><wp:anchor distT=\"{above}\" distB=\"{below}\" distL=\"{left}\" distR=\"{right}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH><wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}<wp:cNvGraphicFramePr/>{g}</wp:anchor></w:drawing>", 251658240 + n, behind as u8)
     }
 
     fn table(&mut self, t: &Table, o: &mut String, rels: &mut Rels) {

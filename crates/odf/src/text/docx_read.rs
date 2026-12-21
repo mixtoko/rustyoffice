@@ -982,7 +982,7 @@ impl L<'_> {
             } else {
                 Wrap::InFront
             };
-            let margin = ["distT", "distB", "distL", "distR"].iter().filter_map(|k| frame.attr(k).and_then(emu)).fold(0f32, f32::max);
+            let margin = ["distT", "distB", "distL", "distR"].map(|k| frame.attr(k).and_then(emu).unwrap_or(0.).max(0.));
             let side = ["wp:wrapSquare", "wp:wrapTight", "wp:wrapThrough"].iter().find_map(|k| frame.child(k)).and_then(|w| w.attr("wrapText")).map_or(WrapSide::Both, |v| match v {
                 "left" => WrapSide::Left,
                 "right" => WrapSide::Right,
@@ -1231,7 +1231,7 @@ fn vml_label(shape: &E, t: &E, style: &str, width: f32, height: f32) -> Label {
             v_align: al("mso-position-vertical").map(|k| [VAlign::Top, VAlign::Center, VAlign::Bottom][k]),
             fitting: if datum("z-index").is_some_and(|z| z.starts_with('-')) { Wrap::Behind } else { Wrap::InFront },
             side: WrapSide::Both,
-            margin: 0.,
+            margin: [0.; 4],
         }
     });
     let watermark = shape.attr("id").is_some_and(|i| i.starts_with("PowerPlusWaterMarkObject"));

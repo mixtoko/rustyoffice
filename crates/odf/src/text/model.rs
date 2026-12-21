@@ -305,8 +305,8 @@ pub struct Anchor {
     pub fitting: Wrap,
     /// For `Square`: the side the text goes on.
     pub side: WrapSide,
-    /// Spacing from the surrounding text.
-    pub margin: f32,
+    /// Spacing from the surrounding text: top, bottom, left, right.
+    pub margin: [f32; 4],
 }
 /// Word's `wrapText`, LibreOffice's `style:wrap` `parallel`, `left`, `right` and `dynamic`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

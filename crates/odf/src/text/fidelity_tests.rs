@@ -115,3 +115,16 @@ fn the_colour_of_the_pages_goes_and_comes_back() {
     let mut q = ooxml::Package::from_bytes(from_docx(&docx).unwrap().bytes).unwrap();
     assert!(String::from_utf8(q.part("styles.xml").unwrap()).unwrap().contains("fo:background-color=\"#FFFDF5\""));
 }
+
+#[test]
+fn each_side_of_a_picture_keeps_its_distance_to_the_text() {
+    let props = r#"style:wrap="parallel" style:vertical-pos="from-top" style:vertical-rel="paragraph" fo:margin-left="0.3cm" fo:margin-right="0.5cm" fo:margin-top="0cm" fo:margin-bottom="0.1cm""#;
+    let styles = format!(r#"<style:style style:name="f" style:family="graphic"><style:graphic-properties {props}/></style:style>"#);
+    let body = r#"<text:p><draw:frame draw:style-name="f" text:anchor-type="paragraph" svg:x="0cm" svg:y="0cm" svg:width="5cm" svg:height="3cm"><draw:text-box><text:p>a</text:p></draw:text-box></draw:frame>b</text:p>"#;
+    let docx = to_docx(&odt(&styles, "", body, "")).unwrap().bytes;
+    let part = |b: &[u8], n: &str| String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap()).unwrap();
+    let x = part(&docx, "word/document.xml");
+    assert!(x.contains(r#"distT="0" distB="36000" distL="108000" distR="180000""#), "{x}");
+    let x = part(&from_docx(&docx).unwrap().bytes, "content.xml");
+    assert!(x.contains(r#"fo:margin-top="0pt" fo:margin-bottom="2.83pt""#) && x.contains(r#"fo:margin-right="14.17pt""#), "{x}");
+}

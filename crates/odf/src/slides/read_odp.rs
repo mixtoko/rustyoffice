@@ -1274,9 +1274,11 @@ pub(super) fn emu(v: f64) -> Emu {
 fn inherit_fit(f: &mut Shape, m: &Master) {
     let (Some(b), Some(t)) = (f.placeholder, &mut f.text) else { return };
     let kind = |c: Class| if c == Class::Object { Class::Body } else { c };
-    if t.fitting.is_none() {
+    if matches!(t.fitting, None | Some(Wrap::Nothing)) && !t.never_shrinks {
         let same = m.shapes.iter().find(|s| s.placeholder.is_some_and(|p| kind(p.class) == kind(b.class)));
-        t.fitting = same.and_then(|s| s.text.as_ref()?.fitting).filter(|w| matches!(w, Wrap::Shrink(_)));
+        if let Some(w @ Wrap::Shrink(_)) = same.and_then(|s| s.text.as_ref()?.fitting) {
+            t.fitting = Some(w);
+        }
     }
 }
 
@@ -1424,6 +1426,7 @@ fn body_props(c: &[&El]) -> Body {
     } else if a("draw:auto-grow-height") == Some("false") {
         cu.fitting = Some(Wrap::Nothing);
     }
+    cu.never_shrinks = a("draw:fit-to-size") == Some("false");
     cu.wrap = a("fo:wrap-option").map(|w| w != "no-wrap");
     cu.columns = super::look::columns_from_odf(c);
     cu.vertical = matches!(prop(c, "style:paragraph-properties", "style:writing-mode"), Some("tb-rl" | "tb"));

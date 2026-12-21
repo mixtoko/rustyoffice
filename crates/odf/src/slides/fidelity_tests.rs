@@ -103,11 +103,12 @@ fn transparency_that_runs_like_a_gradient() {
 #[test]
 fn a_box_is_made_to_fit_as_its_master_says() {
     let frame = |style: &str| format!(r#"<draw:frame presentation:style-name="{style}" presentation:class="outline" svg:x="2cm" svg:y="2cm" svg:width="4cm" svg:height="2cm"><draw:text-box><text:p>a</text:p></draw:text-box></draw:frame>"#);
-    let fit = |how: &str| {
-        let styles = format!(r#"<office:styles><style:style style:name="fits" style:family="presentation"><style:graphic-properties {how}/></style:style><style:style style:name="says-nothing" style:family="presentation"/></office:styles>"#);
+    let fit = |how: &str, own: &str| {
+        let styles = format!(r#"<office:styles><style:style style:name="fits" style:family="presentation"><style:graphic-properties {how}/></style:style></office:styles><office:automatic-styles><style:style style:name="says-nothing" style:family="presentation"><style:graphic-properties {own}/></style:style></office:automatic-styles>"#);
         let d = format!(r#"<office:document {NS} office:mimetype="application/vnd.oasis.opendocument.presentation">{styles}<office:master-styles><style:master-page style:name="M">{}</style:master-page></office:master-styles><office:body><office:presentation><draw:page draw:master-page-name="M">{}</draw:page></office:presentation></office:body></office:document>"#, frame("fits"), frame("says-nothing"));
-        part(&super::to_pptx(d.as_bytes()).unwrap().bytes, "ppt/slides/slide1.xml").contains("<a:normAutofit/>")
+        let x = part(&super::to_pptx(d.as_bytes()).unwrap().bytes, "ppt/slides/slide1.xml"); x.contains("<a:normAutofit/>")
     };
-    assert!(fit(r#"draw:fit-to-size="shrink-to-fit""#));
-    assert!(!fit(r#"draw:auto-grow-height="false""#));
+    let (shrinks, not) = (r#"draw:fit-to-size="shrink-to-fit""#, r#"draw:auto-grow-height="false""#);
+    assert!(fit(shrinks, "") && fit(shrinks, not));
+    assert!(!fit(not, "") && !fit(shrinks, r#"draw:fit-to-size="false""#));
 }

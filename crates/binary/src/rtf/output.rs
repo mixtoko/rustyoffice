@@ -160,7 +160,7 @@ impl Reader<'_> {
     }
 
     /// The rows of a finished table.
-    pub(super) fn table(&self, o: &mut String, rows: &[RowDone]) {
+    pub(super) fn table(&self, o: &mut String, rows: &[RowDone], nested: bool) {
         let mut rest = rows;
         while !rest.is_empty() {
             // As many rows as share a reasonable number of edges.
@@ -179,11 +179,11 @@ impl Reader<'_> {
             if !std::ptr::eq(now, rows) && rows.len() != now.len() {
                 o.push_str("<w:p/>");
             }
-            self.one_table(o, now, &edges);
+            self.one_table(o, now, &edges, nested);
             rest = later;
         }
     }
-    fn one_table(&self, o: &mut String, rows: &[RowDone], edges: &std::collections::BTreeSet<i32>) {
+    fn one_table(&self, o: &mut String, rows: &[RowDone], edges: &std::collections::BTreeSet<i32>, nested: bool) {
         // Edges closer than a point are the same one, written with rounding.
         let mut grid: Vec<i32> = vec![];
         for e in edges {
@@ -198,7 +198,8 @@ impl Reader<'_> {
         if first.def.align != "left" {
             let _ = write!(o, "<w:jc w:val=\"{}\"/>", first.def.align);
         }
-        let _ = write!(o, "<w:tblInd w:w=\"{}\" w:type=\"dxa\"/>", grid.first().copied().unwrap_or(0) + gap);
+        // That of the text, except inside another table.
+        let _ = write!(o, "<w:tblInd w:w=\"{}\" w:type=\"dxa\"/>", grid.first().copied().unwrap_or(0) + if nested { 0 } else { gap });
         if first.def.borders.iter().any(Option::is_some) {
             o.push_str("<w:tblBorders>");
             for (b, tag) in first.def.borders.iter().zip(["top", "left", "bottom", "right", "insideH", "insideV"]) {

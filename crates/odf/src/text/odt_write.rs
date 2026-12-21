@@ -1169,7 +1169,8 @@ impl OdtWriter<'_> {
                     RelV::Paragraph => "paragraph",
                     RelV::Line => "line",
                 };
-                let m = if a.margin > 0. { format!(" fo:margin-left=\"{0}\" fo:margin-right=\"{0}\" fo:margin-top=\"{0}\" fo:margin-bottom=\"{0}\"", pt(a.margin)) } else { String::new() };
+                let m = a.margin.map(pt);
+                let m = format!(" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", m[0], m[1], m[2], m[3]);
                 let anchor_type = if a.rel_h == RelH::Character || a.rel_v == RelV::Line { "char" } else { "paragraph" };
                 (
                     format!("{wrap} style:vertical-pos=\"{vpos}\" style:vertical-rel=\"{vrel}\" style:horizontal-pos=\"{hpos}\" style:horizontal-rel=\"{hrel}\"{m}"),

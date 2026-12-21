@@ -1318,7 +1318,7 @@ impl<'a> Reader<'a> {
                 Some("dynamic" | "biggest") => WrapSide::Largest,
                 _ => WrapSide::Both,
             };
-            let margin = ["fo:margin-left", "fo:margin-right", "fo:margin-top", "fo:margin-bottom"].iter().filter_map(|k| ga(k).and_then(length)).fold(0f32, f32::max);
+            let margin = ["fo:margin-top", "fo:margin-bottom", "fo:margin-left", "fo:margin-right"].map(|k| ga(k).or(ga("fo:margin")).and_then(length).unwrap_or(0.).max(0.));
             Some(Anchor { x: f.attr("svg:x").and_then(length).unwrap_or(0.), y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin })
         }
     }

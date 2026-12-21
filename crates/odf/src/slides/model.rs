@@ -247,6 +247,8 @@ pub struct Body {
     /// Left, top, right, bottom.
     pub margins: Option<[Emu; 4]>,
     pub fitting: Option<Wrap>,
+    /// It says itself that the text is not made smaller to fit, whatever its master does.
+    pub never_shrinks: bool,
     pub wrap: Option<bool>,
     /// Text rotated 90 degrees.
     pub vertical: bool,
