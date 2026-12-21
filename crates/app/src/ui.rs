@@ -992,7 +992,10 @@ impl App {
         // A drawing failure only affects its own tab.
         let r = catch_unwind(AssertUnwindSafe(|| match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
-            Some(View::Word(v)) => v.paint(&mut l, &mut self.painter, area, e, t),
+            Some(View::Word(v)) => {
+                v.marks = self.writer_layout.marks();
+                v.paint(&mut l, &mut self.painter, area, e, t)
+            }
             Some(View::Slides(v)) => v.paint(&mut l, &mut self.painter, &mut self.fonts, area, e, t),
             _ => {}
         }));

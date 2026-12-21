@@ -37,6 +37,8 @@ pub struct SourcePos {
     pub begin: u32,
     /// Counts as a single character, whatever it shows.
     pub fixed: bool,
+    /// It is a page or column break.
+    pub brk: bool,
     /// Language of the text, for spell checking (`document::lang`).
     pub lang: u16,
 }

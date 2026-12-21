@@ -34,6 +34,8 @@ const ROW_H: f32 = 24.;
 pub(super) enum Am {
     Nothing,
     ViewMenu,
+    /// Shows or hides spaces, tabs and ends of paragraph.
+    Marks,
     Navigator,
     Styles,
     // Styles panel.
@@ -123,6 +125,20 @@ pub(super) struct WriterLayout {
     object: Option<objects::Selected>,
     drag_obj: Option<objects::ObjectDrag>,
     column: Option<tables::Column>,
+    /// Formatting marks are shown; `None` until a document is seen.
+    marks: Option<bool>,
+}
+const MARKS_KEY: &str = "marcas_de_formato";
+impl WriterLayout {
+    pub(super) fn marks(&mut self) -> bool {
+        *self.marks.get_or_insert_with(|| crate::settings::current().value(MARKS_KEY) == Some("si"))
+    }
+    fn toggle_marks(&mut self) {
+        let on = !self.marks();
+        self.marks = Some(on);
+        // Not being able to remember it is no reason to bother.
+        let _ = crate::settings::change(|a| a.set(MARKS_KEY, if on { "si" } else { "no" }));
+    }
 }
 
 impl App {
@@ -196,11 +212,12 @@ impl App {
                 let c = self.areas.iter().find(|z| z.1 == Action::WriterLayout(Am::ViewMenu)).map(|z| z.0).unwrap_or([self.menu_pos.0, self.menu_pos.1, 0., 0.]);
                 self.menu_pos = (c[0], c[1] + c[3] + 1.);
                 let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
-                let v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "Ctrl+F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles))];
+                let v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "Ctrl+F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks))];
                 self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
             }
             Am::Navigator => self.toggle_nav(),
             Am::Styles => self.toggle_styles(),
+            Am::Marks => self.writer_layout.toggle_marks(),
             Am::Apply(_) | Am::Modify(_) | Am::Backspace(_) | Am::NewStyle | Am::Others => self.styles_cmd(a),
             Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) => self.nav_cmd(a),
             Am::Focus(_) | Am::Change(..) | Am::Pick(_) | Am::Color(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
@@ -231,6 +248,7 @@ impl App {
         }
         match k {
             Key::F11 if !m.shift => self.toggle_styles(),
+            Key::F10 if m.ctrl => self.writer_layout.toggle_marks(),
             Key::F5 if m.ctrl => self.toggle_nav(),
             Key::F7 if m.ctrl => self.typography_order(Am::Thesaurus),
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),

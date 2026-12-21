@@ -231,7 +231,7 @@ impl Engine<'_> {
                 complete = false;
                 break;
             }
-            let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), lang: t.prop.lang };
+            let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), brk: matches!(t.content, RunContent::PageBreak | RunContent::ColumnBreak), lang: t.prop.lang };
             pos += t.content.len() as u32;
             // As if accepted: what is deleted is not shown, but it still takes its place in the paragraph.
             if !self.doc.show_changes && t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted) {
