@@ -2476,7 +2476,8 @@ Muestra	Sample
 Pasar a la siguiente	Cycle case
 Poner En Mayúsculas Cada Palabra	Capitalize Every Word
 Tipo oración	Sentence case
-Todo en mayúsculas	UPPERCASE
+Todo en mayúsculas	All capitals
+MAYÚSCULAS	UPPERCASE
 iNVERTIR mAYÚSCULAS y minúsculas	tOGGLE cASE
 minúsculas	lowercase
 Leyendo las letras instaladas…	Reading the installed fonts…

@@ -9,6 +9,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   and a clipboard that carries tables, images and shapes to and from other programs.
 
 ### RustyWriter
+- Superscript, subscript and a Character dialog (small capitals, capitals, letter spacing, kinds and
+  colour of underline, double strikethrough, hidden text), change case (Shift+F3) and a format brush.
+- A library of bullets and numbers, lists made to measure by level, numbered headings (1, 1.1,
+  1.1.1) tied to the heading styles, and formatting marks (Ctrl+F10).
 - Alphabetical index: mark entries and subentries (Insert > Index Entry), then build or update the
   index with page numbers and letter headings; kept as Word `XE`/`INDEX` fields and LibreOffice
   alphabetical indexes.
@@ -55,6 +59,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   charts and pictures copy out as PNG.
 
 ### Every app
+- The font list has every installed font, drawn with itself, with search and recent ones; any size
+  and any colour.
+- LibreOffice's keyboard shortcuts in each interface language: in English Ctrl+N is now New and
+  Ctrl+K a hyperlink (before, bold and italic). Spanish keeps its own, or takes LibreOffice's in
+  Preferences. Help > Keyboard Shortcuts lists them, and menus and tooltips show the real ones.
 - Old `.doc`, `.xls` and `.ppt` files with a password open with it (XOR, RC4 and RC4 CryptoAPI) and
   are saved in the modern format, encrypted with the same password. Workbooks with Excel's default
   password open without asking.
