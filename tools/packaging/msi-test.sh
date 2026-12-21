@@ -42,7 +42,7 @@ gone() {  # DIR ROOT MENU_DIR
 USER_DIR=$(cygpath -m "$LOCALAPPDATA")/Programs/RustyOffice
 USER_MENU=$(cygpath -u "$APPDATA")/Microsoft/Windows/Start\ Menu/Programs
 ALL_DIR=$(cygpath -m "$PROGRAMFILES")/RustyOffice
-ALL_MENU=$(cygpath -u "$PROGRAMDATA")/Microsoft/Windows/Start\ Menu/Programs
+ALL_MENU=$(cygpath -u "$ALLUSERSPROFILE")/Microsoft/Windows/Start\ Menu/Programs
 
 echo "::group::For the current user, over version 0.0.1"
 msi /i "$OLD"

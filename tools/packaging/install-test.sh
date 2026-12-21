@@ -93,7 +93,7 @@ libraries() {
 desktop_files() {
   local dir=$1 n=0 f exe
   for f in "$dir"/rusty*.desktop; do
-    exe=$(sed -n 's/^Exec="\{0,1\}\([^" ]*\)"\{0,1\}.*/\1/p' "$f" | head -1)
+    exe=$(sed -n '/^Exec=/{s/^Exec="\{0,1\}\([^" ]*\)"\{0,1\}.*/\1/p;q;}' "$f")
     case $exe in /*) [ -x "$exe" ] || fail "$f runs $exe, which is not there" ;; esac
     n=$((n + 1))
   done
