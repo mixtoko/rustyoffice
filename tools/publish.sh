@@ -77,6 +77,18 @@ if m is not None:
     commit.message = m.encode() + b"\n"
 ' \
   --invert-paths --path o.png --path tools/publish/messages.json --path herramientas/publicar/mensajes.json
+# Working notes, session files and data of this machine never go out: look at every published tip.
+for r in "${RAMAS[@]}"; do
+  git show-ref -q --verify "refs/heads/$r" || continue
+  # main keeps what its last release had until the next one.
+  [ "$r" = main ] && continue
+  malo=$(git ls-tree -r --name-only "$r" | grep -E '(^|/)(superpowers|\.claude|notas|CLAUDE\.md|AGENTS\.md|\.env)(/|$)' || true)
+  malo+=$(git grep -nIE "/home/$USER|[A-Za-z0-9._%+-]+@gmail\.com|claude-tmp|superpowers:|192\.168\.[0-9]+\.[0-9]+" "$r" -- ':!tools/publish.sh' | cut -c1-160 || true)
+  if [ -n "$malo" ]; then
+    printf 'publish.sh: %s has files or text that must not be public:\n%s\n' "$r" "$malo" >&2
+    exit 1
+  fi
+done
 git remote add origin "$REMOTO" 2>/dev/null || git remote set-url origin "$REMOTO"
 AYUDA=(-c credential.helper= -c 'credential.helper=!gh auth git-credential')
 if [ "${1:-}" = --create ]; then
