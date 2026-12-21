@@ -2612,3 +2612,93 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Del
 tecla::AvPág	PgDn
+# Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
+El archivo del enlace no existe	The file of the link does not exist
+Este enlace no se abre por seguridad: el archivo es un programa	This link is not opened for safety: the file is a program
+Este enlace no se abre por seguridad: la ruta no es normal	This link is not opened for safety: the path is not a normal one
+Este enlace no se abre por seguridad: lleva a otro equipo de la red	This link is not opened for safety: it leads to another computer on the network
+Este enlace no se abre por seguridad: solo se abren documentos, imágenes, sonido y vídeo	This link is not opened for safety: only documents, pictures, sound and video are
+Guarda antes el documento: el enlace depende de su carpeta	Save the document first: the link depends on its folder
+No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado	No mail program could be opened: check that one is installed and set as the default
+Código QR…	QR code…
+Insertar código QR…	Insert QR code…
+Copia guardada en {}	Copy saved to {}
+Buscar una orden	Find a command
+Pantalla completa	Full screen
+Repetir la última orden	Repeat the last command
+Buscar una orden…	Find a command…
+El enlace del documento lleva a este archivo de tu equipo.	The link in the document leads to this file on your computer.
+¿Abrir este archivo?	Open this file?
+Ábrelo solo si te fías de quien te ha dado el documento.	Open it only if you trust whoever gave you the document.
+Cerrar todo	Close all
+Enviar por correo…	Send by email…
+Guardar todo	Save all
+Guardar una copia…	Save a copy…
+La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	The copy of a CSV is another CSV: to turn it into a workbook, use Save as
+Recargar	Reload
+Se pierden los cambios que no has guardado.	The changes you have not saved are lost.
+Todo guardado	Everything saved
+Una copia va en otro archivo: para este, usa Guardar	A copy goes in another file: for this one, use Save
+Volver a la versión guardada	Go back to the saved version
+Volver a la versión guardada…	Go back to the saved version…
+¿Volver a la versión guardada de «{}»?	Go back to the saved version of “{}”?
+Buscar por formato	Find by format
+Como en el cursor	As at the cursor
+Cualquier formato	Any format
+El tamaño no es un número	The size is not a number
+Indiferente	Any
+Letra	Font
+Campo siguiente	Next field
+Casilla	Check box
+Cuadro combinado…	Combo box…
+Escribe al menos una opción	Type at least one option
+Eso no es una fecha	That is not a date
+Hoy	Today
+Lista desplegable	Drop-down list
+Lista desplegable…	Drop-down list…
+No hay campos que rellenar	There are no fields to fill in
+Opciones, una en cada línea	Options, one per line
+Propiedades del campo	Field properties
+Propiedades del campo…	Field properties…
+Quitar el campo	Remove the field
+Salir de pantalla completa	Leave full screen
+Abriendo el programa de correo…	Opening the mail program…
+Correo preparado: revísalo y envíalo tú	Message ready: check it and send it yourself
+No se ha podido preparar la copia	The copy could not be prepared
+Archivo	File
+Ayuda	Help
+Ejecutar	Run
+Herramientas	Tools
+Ninguna orden se llama así	No command has that name
+Alta (25 %)	High (25%)
+Baja (7 %)	Low (7%)
+Código QR	QR code
+Es demasiado largo para un código QR	It is too long for a QR code
+Escribe el texto o la dirección del código	Type the text or address of the code
+Media (15 %)	Medium (15%)
+Máxima (30 %)	Highest (30%)
+Resistencia a manchas y dobleces	Resistance to stains and folds
+Texto o dirección web	Text or web address
+Documentos recientes	Recent documents
+Fijar en la lista (espacio)	Pin to the list (space)
+Quitar de la lista (Supr)	Remove from the list (Del)
+Quitar de los fijados	Unpin
+Sin vista previa	No preview
+Todavía no hay nada que repetir	There is nothing to repeat yet
+Ajustar a la selección	Fit the selection
+Ajustar al ancho	Fit the width
+Ancho de los datos	Width of the data
+Ancho de página	Page width
+Cuatro páginas	Four pages
+Dos páginas	Two pages
+El zoom va del 25 al 400 %	Zoom goes from 25 to 400%
+Otro porcentaje…	Another percentage…
+Página entera	Whole page
+Todos los datos	All the data
+Tres páginas	Three pages
+Una página	One page
+Recientes…	Recent…
+Buscar por formato y estilo (Alt+F)	Find by format and style (Alt+F)
+Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Protected form: click a field, or press Tab to go to the next one
+Campos de formulario…	Form fields…
+Escribe aquí	Type here

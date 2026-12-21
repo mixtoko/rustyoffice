@@ -629,3 +629,17 @@ elige antes una forma con texto	sélectionnez d'abord une forme contenant du tex
 el vídeo y el sonido ya usan el clic para reproducirse	la vidéo et le son utilisent déjà le clic pour la lecture
 no existe esa acción	cette action n'existe pas
 solo se admiten direcciones web y de correo	seules les adresses web et e-mail sont acceptées
+# Forms
+Escribe aquí	Écrivez ici
+aquí no cabe un campo	un champ ne tient pas ici
+aquí no se puede escribir	on ne peut pas écrire ici
+el documento está protegido: solo se pueden rellenar sus campos	le document est protégé : on ne peut remplir que ses champs
+elige un valor de la lista	choisissez une valeur de la liste
+en una casilla no se escribe: púlsala	on n’écrit pas dans une case : cliquez dessus
+esa opción no está en la lista	cette option n’est pas dans la liste
+ese campo es de otro tipo	ce champ est d’un autre type
+ese campo está bloqueado	ce champ est verrouillé
+ese campo no se puede cambiar aquí	ce champ ne peut pas être modifié ici
+los campos antiguos se rellenan, pero no se cambian aquí	les anciens champs se remplissent, mais ne se modifient pas ici
+no se encuentra el campo	le champ est introuvable
+ya hay un campo aquí	il y a déjà un champ ici

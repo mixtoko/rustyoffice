@@ -62,6 +62,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   charts and pictures copy out as PNG.
 
 ### Every app
+- Zoom to the page width, the whole page or an exact percentage, several pages side by side, full
+  screen (Ctrl+Shift+J), command palette (Shift+Esc) and repeat the last command (Ctrl+Shift+Y).
+- Save a copy, save all, close all, go back to the saved version, and pinned recent documents.
+- Form fields in DOCX and ODT can be filled in and created; find by format and style; QR codes;
+  send a copy by email; links to local files open after asking, never programs or network paths.
 - The font list has every installed font, drawn with itself, with search and recent ones; any size
   and any colour.
 - LibreOffice's keyboard shortcuts in each interface language: in English Ctrl+N is now New and

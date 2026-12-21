@@ -47,6 +47,14 @@ fn date_text(days: i64) -> String {
     document::fields::format_date(days * 86_400, &picture(), "es")
 }
 
+/// `lunes, 21 diciembre 2026`, with the names of the regional settings.
+fn in_words(days: i64) -> String {
+    let c = ooxml::regional::current();
+    let part = |p: &str| document::fields::format_date(days * 86_400, p, "es");
+    let month = part("M").parse::<usize>().unwrap_or(1);
+    format!("{}, {} {} {}", c.days[(days + 4).rem_euclid(7) as usize], part("d"), c.months[(month - 1) % 12], part("yyyy"))
+}
+
 impl App {
     /// The field at the cursor of the text document in view.
     fn form_here(&self) -> Option<FormField> {
@@ -247,7 +255,7 @@ impl Content for AskDate {
         380.
     }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
-        let day = read_date(d.text(1)).map_or(String::new(), |n| document::fields::format_date(n * 86_400, "dddd, d MMMM yyyy", if crate::lang::lang() == crate::lang::Lang::Es { "es" } else { "en" }));
+        let day = read_date(d.text(1)).map_or(String::new(), in_words);
         vec![
             vec![Control::TextField { id: 1, width: 130. }, Control::Button { id: 2, text: "‹".into() }, Control::Button { id: 3, text: "›".into() }, Control::Button { id: 4, text: "Hoy".into() }],
             vec![Control::Muted(day)],
@@ -295,6 +303,7 @@ mod tests {
         let _ = ooxml::regional::current();
         assert_eq!(read_date("2026-12-21"), Some(20_808));
         assert_eq!(read_date(&date_text(20_808)), Some(20_808));
+        assert_eq!(in_words(20_808).split(' ').nth(1), Some("21"));
         assert!(read_date("31/2/2026").is_none() && read_date("hola").is_none() && read_date("1/2").is_none());
     }
     #[test]

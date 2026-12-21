@@ -629,3 +629,17 @@ elige antes una forma con texto	wählen Sie zuerst eine Form mit Text aus
 el vídeo y el sonido ya usan el clic para reproducirse	Video und Klang verwenden den Klick bereits zum Abspielen
 no existe esa acción	diese Aktion existiert nicht
 solo se admiten direcciones web y de correo	nur Web- und E-Mail-Adressen sind zulässig
+# Forms
+Escribe aquí	Hier eingeben
+aquí no cabe un campo	hier passt kein Feld hin
+aquí no se puede escribir	hier kann nicht geschrieben werden
+el documento está protegido: solo se pueden rellenar sus campos	das Dokument ist geschützt: Nur seine Felder können ausgefüllt werden
+elige un valor de la lista	wählen Sie einen Wert aus der Liste
+en una casilla no se escribe: púlsala	in ein Kontrollkästchen wird nicht geschrieben: Klicken Sie es an
+esa opción no está en la lista	diese Option steht nicht in der Liste
+ese campo es de otro tipo	dieses Feld ist von einer anderen Art
+ese campo está bloqueado	dieses Feld ist gesperrt
+ese campo no se puede cambiar aquí	dieses Feld kann hier nicht geändert werden
+los campos antiguos se rellenan, pero no se cambian aquí	alte Felder können ausgefüllt, aber hier nicht geändert werden
+no se encuentra el campo	das Feld wurde nicht gefunden
+ya hay un campo aquí	hier ist schon ein Feld
