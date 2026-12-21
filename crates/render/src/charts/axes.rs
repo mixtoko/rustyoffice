@@ -53,20 +53,24 @@ fn stack_up(g: &Group, n: usize) -> Vec<Vec<Option<(f64, f64)>>> {
 struct Reach<'a> {
     e: &'a ErrorBars,
     fixed: f64,
+    /// Standard deviations are measured from the mean, not from each point.
+    mean: Option<f64>,
 }
 impl Reach<'_> {
     fn new<'a>(e: &'a ErrorBars, values: impl Iterator<Item = f64> + Clone) -> Reach<'a> {
+        let mut center = None;
         let fixed = match e.size {
             ErrorSize::Fixed(v) => v,
             ErrorSize::Deviation(_) | ErrorSize::StandardError => {
                 let n = values.clone().count().max(1) as f64;
                 let mean = values.clone().sum::<f64>() / n;
                 let dev = (values.map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.).max(1.)).sqrt();
+                center = matches!(e.size, ErrorSize::Deviation(_)).then_some(mean);
                 if let ErrorSize::Deviation(k) = e.size { dev * k } else { dev / n.sqrt() }
             }
             _ => 0.,
         };
-        Reach { e, fixed }
+        Reach { e, fixed, mean: center }
     }
     fn of(&self, i: usize, v: f64) -> (f64, f64) {
         let own = |x: &[Option<f64>]| x.get(i).or(x.first().filter(|_| x.len() == 1)).copied().flatten().unwrap_or(0.).abs();
@@ -75,7 +79,8 @@ impl Reach<'_> {
             ErrorSize::Custom(plus, minus) => (own(minus), own(plus)),
             _ => (self.fixed, self.fixed),
         };
-        (if self.e.minus { down } else { 0. }, if self.e.plus { up } else { 0. })
+        let off = self.mean.map_or(0., |m| m - v);
+        (if self.e.minus { down } else { 0. } - off, if self.e.plus { up } else { 0. } + off)
     }
 }
 
@@ -665,5 +670,25 @@ fn trends(d: &mut D, s: &Series, c: Color, across: &Option<Scale>, (p, y): (&Plo
             let yy = (yy - d.t * 0.8 - nth as f32 * d.t * 1.2).clamp(r.y + d.t, r.y + r.h - d.t * 0.4);
             labels.push((text, x, yy, w, GRAY));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn deviations_are_measured_from_the_mean() {
+        let e = |size| ErrorBars { horizontal: false, plus: true, minus: true, cap: true, size, color: None };
+        let v = [1., 2., 3.];
+        // Every point has the same bar, from 1 to 3.
+        let dev = e(ErrorSize::Deviation(1.));
+        let r = Reach::new(&dev, v.iter().copied());
+        for (i, x) in v.iter().enumerate() {
+            let (a, b) = r.of(i, *x);
+            assert!((x - a - 1.).abs() < 1e-9 && (x + b - 3.).abs() < 1e-9, "{i}: {a} {b}");
+        }
+        let fixed = e(ErrorSize::Fixed(0.5));
+        assert_eq!(Reach::new(&fixed, v.iter().copied()).of(2, 3.), (0.5, 0.5));
     }
 }
