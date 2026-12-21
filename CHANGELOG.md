@@ -100,6 +100,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - LibreOffice's keyboard shortcuts in each interface language: in English Ctrl+N is now New and
   Ctrl+K a hyperlink (before, bold and italic). Spanish keeps its own, or takes LibreOffice's in
   Preferences. Help > Keyboard Shortcuts lists them, and menus and tooltips show the real ones.
+- Charts in RustyWriter and RustyImpress: insert them, type or paste their data and edit them later,
+  with the same dialog as RustyCalc, now with every option: data labels, stacking, axis scales, second
+  axis, markers, trend lines, error bars, colours by point, smooth lines and rows or columns.
+- New kinds of chart: ring, net, bubbles, stock and columns with lines.
 - Print: odd or even pages, reverse order, greyscale, 1 to 16 pages per sheet, brochures, one side at
   a time, comments in RustyWriter, and handouts and outline in RustyImpress, all seen in the preview.
 - PDF export: PDF/A-2b, image resolution, keywords, and AES-256 passwords and permissions; the

@@ -2,6 +2,7 @@
 use super::*;
 use crate::sheets::formulas::{addresses, read_ref_odf, Ref};
 use crate::sheets::{color_hex, escaped, numbers, points};
+use ooxml::chart::data;
 use std::collections::HashMap;
 use std::fmt::Write;
 
@@ -275,15 +276,12 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
     };
     x += &r.font(ch, "txPr", None);
     let book = (r.data == Data::Own && !r.table.rows.is_empty()).then(|| {
-        book::write(r.table.rows.iter().map(|f| {
-            f.iter()
-                .map(|c| match c.value {
-                    Some(v) => book::Value::Number(v),
-                    None if c.text.is_empty() => book::Value::Blank,
-                    None => book::Value::Text(&c.text),
-                })
-                .collect()
-        }))
+        let value = |c: &Cell| match c.value {
+            Some(v) => data::Value::Number(v),
+            None if c.text.is_empty() => data::Value::Blank,
+            None => data::Value::Text(c.text.clone()),
+        };
+        data::book(&r.table.rows.iter().map(|f| f.iter().map(value).collect()).collect::<Vec<_>>()).ok()
     });
     let book = book.flatten();
     if book.is_some() {
@@ -428,7 +426,7 @@ impl<'a> R<'a> {
         let (a, b) = (*cells.first()?, *cells.last()?);
         let whole = (b.0 - a.0 + 1).checked_mul(b.1.checked_sub(a.1)? + 1)? == cells.len();
         let at = |p: (usize, usize)| format!("${}${}", crate::sheets::col_letters(p.1 as u32), p.0 + 1);
-        whole.then(|| if a == b { format!("{}!{}", book::SHEET, at(a)) } else { format!("{}!{}:{}", book::SHEET, at(a), at(b)) })
+        whole.then(|| if a == b { format!("{}!{}", data::SHEET, at(a)) } else { format!("{}!{}:{}", data::SHEET, at(a), at(b)) })
     }
     fn strings(&mut self, tag: &str, range: &str) -> String {
         let cells = self.table.cells(range);
@@ -872,7 +870,8 @@ impl<'a> R<'a> {
                 let _ = write!(x, "<c:{k} val=\"{}\"/>", number(v));
             }
         }
-        let gone = n.is_none() || a("visible") == Some("false") && !is("display-label");
+        // LibreOffice hides also the texts of an axis that is not visible.
+        let gone = n.is_none() || a("visible") == Some("false");
         let _ = write!(x, "</c:scaling><c:delete val=\"{}\"/><c:axPos val=\"{place}\"/>", gone as u8);
         for (class, e) in [("major", "majorGridlines"), ("minor", "minorGridlines")] {
             let Some(g) = n.and_then(|n| n.all_items("grid").find(|g| g.attr("class").unwrap_or("major") == class)) else { continue };
@@ -902,7 +901,7 @@ impl<'a> R<'a> {
             _ => "nextTo",
         };
         let g = n.and_then(|n| self.props(n, "graphic-properties"));
-        let line = if a("visible") == Some("false") { "<a:ln><a:noFill/></a:ln>".into() } else { outline(g, None) };
+        let line = outline(g, None);
         let _ = write!(x, "<c:tickLblPos val=\"{labels}\"/>");
         if !line.is_empty() {
             let _ = write!(x, "<c:spPr>{line}</c:spPr>");

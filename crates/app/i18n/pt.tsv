@@ -466,18 +466,12 @@ Fecha	Data
 Hora	Hora
 Texto	Texto
 # Charts
-Colores de las series	Cores das séries
-Datos     	Dados      
 Editar gráfico	Editar gráfico
 Editar gráfico…	Editar gráfico…
-Eje X     	Eixo X    
-Eje Y     	Eixo Y    
 Elige antes un gráfico pulsando en él	Primeiro, selecione um gráfico clicando nele
 Escribe los datos como A1:C10 o Hoja2!A1:C10	Introduza os dados como A1:C10 ou Folha2!A1:C10
 Leyenda 	Legenda 
 Sin leyenda	Sem legenda
-Tipo      	Tipo      
-Título    	Título    
 Serie {}	Série {}
 Barras	Barras
 Circular	Circular
@@ -2599,6 +2593,109 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Delete
 tecla::AvPág	PgDn
+# Charts
+Actualizar	Atualizar
+Agujero (%)	Orifício (%)
+Apilado	Empilhado
+Apilado al 100 %	Empilhado a 100%
+Aspa	Cruz (X)
+Automática	Automática
+Añadir serie	Adicionar série
+Base interior	Base interior
+Cada fila es una serie	Cada linha é uma série
+Cambiar filas por columnas	Trocar linhas por colunas
+Categoría {}	Categoria {}
+Categorías	Categorias
+Celdas vacías	Células vazias
+Color de	Cor de
+Color de la leyenda	Cor da legenda
+Contarlos como cero	Contá-las como zero
+Dejar un hueco	Deixar um espaço
+Desviación típica	Desvio-padrão
+Dibujar como	Desenhar como
+Discontinua	Tracejada
+Donde mejor quepa	Melhor ajuste
+Eje	Eixo
+Eje secundario	Eixo secundário
+Ejes	Eixos
+El gráfico necesita al menos una serie	O gráfico precisa de pelo menos uma série
+El gráfico no tiene series	O gráfico não tem séries
+El mínimo tiene que ser menor que el máximo	O mínimo tem de ser menor que o máximo
+Elementos	Elementos
+Elige antes la columna de una serie	Escolha primeiro a coluna de uma série
+Elige antes una fila con datos	Escolha primeiro uma linha com dados
+En el eje secundario	No eixo secundário
+En orden inverso	Em ordem inversa
+En una escala logarítmica solo hay números mayores que cero	Uma escala logarítmica só tem números maiores que zero
+Error	Erro
+Escala logarítmica	Escala logarítmica
+Escribe dónde están los valores	Escreva onde estão os valores
+Escribe un número entre {} y {}	Escreva um número entre {} e {}
+Este tipo de gráfico no tiene ejes	Este tipo de gráfico não tem eixos
+Estos datos no se pueden poner al revés	Estes dados não podem ser trocados
+Etiquetas de	Rótulos de
+Exponencial	Exponencial
+Extremo exterior	Extremidade exterior
+Extremo interior	Extremidade interior
+Grado	Grau
+Gráfico…	Gráfico…
+Hay demasiados datos para cambiarlos aquí	Há demasiados dados para os alterar aqui
+Horizontal (X)	Horizontal (X)
+Horizontal (categorías)	Horizontal (categorias)
+Horizontal (valores)	Horizontal (valores)
+Intervalo	Intervalo
+La primera fila son los nombres. También se puede pegar una tabla.	A primeira linha tem os nomes. Também se pode colar uma tabela.
+Lo que se deje en blanco es automático.	O que ficar em branco é automático.
+Logarítmica	Logarítmica
+Líneas suaves	Linhas suaves
+Marcador	Marcador
+Marcadores en los puntos	Marcadores nos pontos
+Media móvil	Média móvel
+Máximo, mínimo y cierre	Máximo, mínimo e fecho
+Apertura, máximo, mínimo y cierre	Abertura, máximo, mínimo e fecho
+No hay esa hoja	Essa folha não existe
+Nombre de la serie	Nome da série
+Ocultar el eje	Ocultar o eixo
+Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Um gráfico de cotações precisa de três séries (máximo, mínimo e fecho) ou quatro (abertura, máximo, mínimo e fecho)
+Período	Período
+Polinómica	Polinomial
+Potencial	Potência
+Principal	Principal
+Prolongar	Prolongar
+Punto	Ponto
+Punto {}	Ponto {}
+Quitar fila	Remover linha
+Quitar serie	Remover série
+Raya	Traço
+Secundaria	Secundária
+Separación (%)	Espaçamento (%)
+Separar (%)	Destacar (%)
+Serie	Série
+Series	Séries
+Sin apilar	Não empilhado
+Sin barras de error	Sem barras de erro
+Sin marcador	Sem marcador
+Sin tendencia	Sem tendência
+Suave	Suave
+Tendencia	Tendência
+Toda la serie	Toda a série
+Todas las series	Todas as séries
+Todos los datos	Todos os dados
+Un valor para cada punto	Um valor para cada ponto
+Una serie al menos tiene que quedarse en el eje principal	Pelo menos uma série tem de ficar no eixo principal
+Unir los puntos	Unir os pontos
+Valor fijo	Valor fixo
+Valores de X	Valores de X
+Velas de apertura a cierre	Velas da abertura ao fecho
+Vertical (Y)	Vertical (Y)
+Vertical (categorías)	Vertical (categorias)
+Vertical (valores)	Vertical (valores)
+«{}» no es un número	«{}» não é um número
+Ángulo inicial	Ângulo inicial
+Burbujas	Bolhas
+Columnas y líneas	Colunas e linhas
+Cotización	Cotações
+Radial	Rede
 # Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
 El archivo del enlace no existe	O ficheiro da ligação não existe
 Este enlace no se abre por seguridad: el archivo es un programa	Esta ligação não é aberta por segurança: o ficheiro é um programa
@@ -2681,7 +2778,6 @@ Dos páginas	Duas páginas
 El zoom va del 25 al 400 %	O zoom vai de 25 a 400%
 Otro porcentaje…	Outra percentagem…
 Página entera	Página inteira
-Todos los datos	Todos os dados
 Tres páginas	Três páginas
 Una página	Uma página
 Recientes…	Recentes…
@@ -2991,7 +3087,6 @@ Lo menor posible	O menor possível
 Lo que se explica	O que se explica
 Los valores de la columna van a	Os valores da coluna vão para
 Los valores de la fila van a	Os valores da linha vão para
-Media móvil	Média móvel
 Mejor solución encontrada: {}. Puede haber otra lejos de los valores de partida	Melhor solução encontrada: {}. Pode haver outra longe dos valores de partida
 Método	Método
 No lineal	Não linear
@@ -3155,7 +3250,6 @@ Ancho de columna y alto de fila	Largura da coluna e altura da linha
 Ancho de columna y alto de fila…	Largura da coluna e altura da linha…
 Ancho de la columna (cm)	Largura da coluna (cm)
 De puntos	Pontilhada
-Discontinua	Tracejada
 El alto, en todas las filas	A altura, em todas as linhas
 Entre las columnas	Entre as colunas
 Entre las filas	Entre as linhas

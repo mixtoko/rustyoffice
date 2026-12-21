@@ -526,13 +526,33 @@ fn odf(b: &[u8]) -> bool {
     let Ok(mut q) = Package::from_bytes(office.clone()) else { return false };
     for n in 1..=8 {
         for folder in ["xl", "word", "ppt"] {
-            if let Ok(x) = q.xml(&format!("{folder}/charts/chart{n}.xml")) {
-                let _ = ooxml::chart::read(&x, &Default::default());
+            let name = format!("{folder}/charts/chart{n}.xml");
+            if let (Ok(x), Ok(part)) = (q.xml(&name), q.part(&name)) {
+                chart(&x, &part);
             }
         }
     }
     let _ = from(k, &office);
     true
+}
+
+/// Everything that is done with a chart: draw it, change it and write it.
+fn chart(x: &ooxml::xml::Node, part: &[u8]) {
+    use ooxml::chart::{book, data, edit, preset, read, write};
+    let theme = Default::default();
+    let g = read(x, &theme);
+    let _ = render::charts::draw_new(&g, 0., 0., 300., 200., &mut Default::default());
+    let _ = write::write(&g, None);
+    let t = data::table(&g);
+    let _ = book::updated(None, &g, &t, &t);
+    for kind in [preset::LINES, preset::RING, preset::BUBBLES] {
+        let mut n = g.clone();
+        preset::set_kind(&mut n, kind);
+        let _ = preset::set_secondary(&mut n, 0, true);
+        let t = data::table(&n);
+        data::apply(&mut n, &t, data::SHEET);
+        let _ = edit::update(part, &n, &theme);
+    }
 }
 
 fn sheets(b: &[u8]) -> bool {

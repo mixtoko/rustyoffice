@@ -466,18 +466,12 @@ Fecha	Date
 Hora	Heure
 Texto	Texte
 # Charts
-Colores de las series	Couleurs des séries
-Datos     	Données   
 Editar gráfico	Modifier le diagramme
 Editar gráfico…	Modifier le diagramme…
-Eje X     	Axe X     
-Eje Y     	Axe Y     
 Elige antes un gráfico pulsando en él	Sélectionnez d'abord un diagramme en cliquant dessus
 Escribe los datos como A1:C10 o Hoja2!A1:C10	Saisissez les données comme A1:C10 ou Feuille2!A1:C10
 Leyenda 	Légende 
 Sin leyenda	Sans légende
-Tipo      	Type      
-Título    	Titre     
 Serie {}	Série {}
 Barras	Barre
 Circular	Secteur
@@ -2599,6 +2593,109 @@ tecla::Mayús	Maj
 tecla::Intro	Entrée
 tecla::Supr	Suppr
 tecla::AvPág	Pg. suiv
+# Charts
+Actualizar	Actualiser
+Agujero (%)	Trou (%)
+Apilado	Empilé
+Apilado al 100 %	Empilé à 100 %
+Aspa	Croix (X)
+Automática	Automatique
+Añadir serie	Ajouter une série
+Base interior	Base intérieure
+Cada fila es una serie	Chaque ligne est une série
+Cambiar filas por columnas	Intervertir lignes et colonnes
+Categoría {}	Catégorie {}
+Categorías	Catégories
+Celdas vacías	Cellules vides
+Color de	Couleur de
+Color de la leyenda	Couleur de la légende
+Contarlos como cero	Les compter comme zéro
+Dejar un hueco	Laisser un vide
+Desviación típica	Écart type
+Dibujar como	Tracer en
+Discontinua	Tirets
+Donde mejor quepa	Meilleur ajustement
+Eje	Axe
+Eje secundario	Axe secondaire
+Ejes	Axes
+El gráfico necesita al menos una serie	Le diagramme a besoin d'au moins une série
+El gráfico no tiene series	Le diagramme n'a pas de séries
+El mínimo tiene que ser menor que el máximo	Le minimum doit être inférieur au maximum
+Elementos	Éléments
+Elige antes la columna de una serie	Choisissez d'abord la colonne d'une série
+Elige antes una fila con datos	Choisissez d'abord une ligne avec des données
+En el eje secundario	Sur l'axe secondaire
+En orden inverso	En ordre inverse
+En una escala logarítmica solo hay números mayores que cero	Une échelle logarithmique n'a que des nombres supérieurs à zéro
+Error	Erreur
+Escala logarítmica	Échelle logarithmique
+Escribe dónde están los valores	Indiquez où sont les valeurs
+Escribe un número entre {} y {}	Saisissez un nombre entre {} et {}
+Este tipo de gráfico no tiene ejes	Ce type de diagramme n'a pas d'axes
+Estos datos no se pueden poner al revés	Ces données ne peuvent pas être interverties
+Etiquetas de	Étiquettes de
+Exponencial	Exponentielle
+Extremo exterior	Extrémité extérieure
+Extremo interior	Extrémité intérieure
+Grado	Degré
+Gráfico…	Diagramme…
+Hay demasiados datos para cambiarlos aquí	Il y a trop de données pour les modifier ici
+Horizontal (X)	Horizontal (X)
+Horizontal (categorías)	Horizontal (catégories)
+Horizontal (valores)	Horizontal (valeurs)
+Intervalo	Intervalle
+La primera fila son los nombres. También se puede pegar una tabla.	La première ligne contient les noms. On peut aussi coller un tableau.
+Lo que se deje en blanco es automático.	Ce qui est laissé vide est automatique.
+Logarítmica	Logarithmique
+Líneas suaves	Lignes lissées
+Marcador	Marqueur
+Marcadores en los puntos	Marqueurs sur les points
+Media móvil	Moyenne mobile
+Máximo, mínimo y cierre	Maximum, minimum et clôture
+Apertura, máximo, mínimo y cierre	Ouverture, maximum, minimum et clôture
+No hay esa hoja	Cette feuille n'existe pas
+Nombre de la serie	Nom de la série
+Ocultar el eje	Masquer l'axe
+Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Un diagramme boursier a besoin de trois séries (maximum, minimum et clôture) ou quatre (ouverture, maximum, minimum et clôture)
+Período	Période
+Polinómica	Polynomiale
+Potencial	Puissance
+Principal	Principale
+Prolongar	Prolonger
+Punto	Point
+Punto {}	Point {}
+Quitar fila	Supprimer la ligne
+Quitar serie	Supprimer la série
+Raya	Tiret
+Secundaria	Secondaire
+Separación (%)	Espacement (%)
+Separar (%)	Éclater (%)
+Serie	Série
+Series	Séries
+Sin apilar	Non empilé
+Sin barras de error	Sans barres d'erreur
+Sin marcador	Sans marqueur
+Sin tendencia	Sans tendance
+Suave	Lissée
+Tendencia	Tendance
+Toda la serie	Toute la série
+Todas las series	Toutes les séries
+Todos los datos	Toutes les données
+Un valor para cada punto	Une valeur par point
+Una serie al menos tiene que quedarse en el eje principal	Au moins une série doit rester sur l'axe principal
+Unir los puntos	Relier les points
+Valor fijo	Valeur fixe
+Valores de X	Valeurs de X
+Velas de apertura a cierre	Chandeliers de l'ouverture à la clôture
+Vertical (Y)	Vertical (Y)
+Vertical (categorías)	Vertical (catégories)
+Vertical (valores)	Vertical (valeurs)
+«{}» no es un número	« {} » n'est pas un nombre
+Ángulo inicial	Angle de départ
+Burbujas	Bulles
+Columnas y líneas	Colonnes et lignes
+Cotización	Boursier
+Radial	Toile
 # Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
 El archivo del enlace no existe	Le fichier du lien n’existe pas
 Este enlace no se abre por seguridad: el archivo es un programa	Ce lien n’est pas ouvert par sécurité : le fichier est un programme
@@ -2681,7 +2778,6 @@ Dos páginas	Deux pages
 El zoom va del 25 al 400 %	Le zoom va de 25 à 400 %
 Otro porcentaje…	Autre pourcentage…
 Página entera	Page entière
-Todos los datos	Toutes les données
 Tres páginas	Trois pages
 Una página	Une page
 Recientes…	Récents…
@@ -2991,7 +3087,6 @@ Lo menor posible	La plus petite possible
 Lo que se explica	Ce qu’on explique
 Los valores de la columna van a	Les valeurs de la colonne vont dans
 Los valores de la fila van a	Les valeurs de la ligne vont dans
-Media móvil	Moyenne mobile
 Mejor solución encontrada: {}. Puede haber otra lejos de los valores de partida	Meilleure solution trouvée : {}. Il peut y en avoir une autre loin des valeurs de départ
 Método	Méthode
 No lineal	Non linéaire
@@ -3155,7 +3250,6 @@ Ancho de columna y alto de fila	Largeur de colonne et hauteur de ligne
 Ancho de columna y alto de fila…	Largeur de colonne et hauteur de ligne…
 Ancho de la columna (cm)	Largeur de la colonne (cm)
 De puntos	Pointillés
-Discontinua	Tirets
 El alto, en todas las filas	La hauteur, pour toutes les lignes
 Entre las columnas	Entre les colonnes
 Entre las filas	Entre les lignes

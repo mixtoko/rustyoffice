@@ -1,0 +1,691 @@
+//! Changing a chart that exists. What the file says is compared with what is wanted and only what
+//! differs is written, so whatever is not understood stays as it was.
+use super::write as w;
+use super::*;
+use crate::tree::{insert, Child, Elem, Tree};
+use crate::Error;
+
+const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+const SPACE: &[&str] = &["date1904", "lang", "roundedCorners", "AlternateContent", "style", "clrMapOvr", "pivotSource", "protection", "chart", "spPr", "txPr", "externalData", "printSettings", "userShapes", "extLst"];
+const CHART: &[&str] = &["title", "autoTitleDeleted", "pivotFmts", "view3D", "floor", "sideWall", "backWall", "plotArea", "legend", "plotVisOnly", "dispBlanksAs", "showDLblsOverMax", "extLst"];
+const AXIS: &[&str] = &["axId", "scaling", "delete", "axPos", "majorGridlines", "minorGridlines", "title", "numFmt", "majorTickMark", "minorTickMark", "tickLblPos", "spPr", "txPr", "crossAx", "crosses", "crossesAt", "crossBetween", "auto", "lblOffset", "baseTimeUnit", "majorUnit", "majorTimeUnit", "minorUnit", "minorTimeUnit", "dispUnits", "extLst"];
+const SERIES: &[&str] = &["idx", "order", "tx", "spPr", "invertIfNegative", "pictureOptions", "marker", "explosion", "dPt", "dLbls", "trendline", "errBars", "cat", "xVal", "val", "yVal", "shape", "smooth", "bubbleSize", "bubble3D", "extLst"];
+const POINT: &[&str] = &["idx", "invertIfNegative", "marker", "bubble3D", "explosion", "spPr", "pictureOptions", "extLst"];
+const MARKER: &[&str] = &["symbol", "size", "spPr", "extLst"];
+const LINE: &[&str] = &["noFill", "solidFill", "gradFill", "pattFill", "prstDash", "custDash", "round", "bevel", "miter", "headEnd", "tailEnd", "extLst"];
+const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
+const SHAPE: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
+
+/// Makes fragments with the prefix and the namespaces of a part.
+struct Maker<'a> {
+    a: &'a mut Tree,
+    chart: String,
+    /// The drawing namespace has its usual prefix at the root.
+    dml: bool,
+}
+impl Maker<'_> {
+    fn make(&mut self, s: &str) -> Elem {
+        let end = s.find(['>', '/', ' ']).unwrap_or(s.len());
+        let own = |uri: &str, p: &str, s: &str| if s.contains(&format!("<{p}:")) { format!(" xmlns:{p}=\"{uri}\"") } else { String::new() };
+        let spaces = own(w::NAMESPACE, "c", s) + &own(w::DML, "a", s);
+        let mut e = self.a.from_text(&format!("{}{spaces}{}", &s[..end], &s[end..]));
+        e.remove_attr("xmlns:c");
+        if self.dml {
+            e.remove_attr("xmlns:a");
+        }
+        if self.chart != "c" {
+            let p = &self.chart;
+            e.walk_mut(&mut |x| {
+                if let Some(n) = x.name.strip_prefix("c:") {
+                    x.name = if p.is_empty() { n.into() } else { format!("{p}:{n}").into() };
+                }
+            });
+        }
+        e
+    }
+    /// Puts `s` instead of the children with its name, or removes them.
+    fn put(&mut self, e: &mut Elem, name: &str, s: Option<&str>, order: &[&str]) {
+        e.remove(name);
+        if let Some(s) = s {
+            let x = self.make(s);
+            insert(e, x, order);
+        }
+    }
+    /// `<c:name val="v"/>`, keeping the element if it is there.
+    fn val(&mut self, e: &mut Elem, name: &str, v: Option<&str>, order: &[&str]) {
+        match (e.child_mut(name), v) {
+            (Some(x), Some(v)) => x.set_attr("val", v),
+            (_, v) => self.put(e, name, v.map(|v| format!("<c:{name} val=\"{}\"/>", crate::tree::escape(v))).as_deref(), order),
+        }
+    }
+}
+
+/// The chart part with what `new` says. Nothing is touched if it already says that.
+pub fn update(part: &[u8], new: &Chart, theme: &Theme) -> Result<Vec<u8>, Error> {
+    let mut a = Tree::read(part)?;
+    let old = read(&a.root.to_node(), theme);
+    if old == *new {
+        return Ok(part.to_vec());
+    }
+    let mut root = std::mem::replace(&mut a.root, Elem::new(0, ""));
+    let chart = root.prefix().to_string();
+    let dml = root.namespace(w::DML).as_deref() == Some("a");
+    let mut m = Maker { a: &mut a, chart, dml };
+    if root.child("chart").is_none() {
+        return Err(Error::Corrupt("no es un gráfico".into()));
+    }
+    if (old.text, old.size) != (new.text, new.size) {
+        text(&mut m, &mut root, new);
+    }
+    if old.transparent != new.transparent {
+        let mut sp = root.child("spPr").cloned().unwrap_or_else(|| m.make("<c:spPr/>"));
+        FILLS.iter().for_each(|f| {
+            sp.remove(f);
+        });
+        let f = if new.transparent { "<a:noFill/>".into() } else { w::fill(0xFFFFFF) };
+        let f = m.make(&f);
+        insert(&mut sp, f, SHAPE);
+        root.remove("spPr");
+        insert(&mut root, sp, SPACE);
+    }
+    let c = root.child_mut("chart").ok_or_else(|| Error::Corrupt("no es un gráfico".into()))?;
+    if (&old.title, &old.title_ref, old.no_title) != (&new.title, &new.title_ref, new.no_title) {
+        retitle(&mut m, c, new.title.as_deref(), new.title_ref.as_deref(), CHART);
+        m.val(c, "autoTitleDeleted", Some(if new.title.is_none() && new.no_title { "1" } else { "0" }), CHART);
+    }
+    if old.legend != new.legend {
+        match (c.child_mut("legend"), new.legend) {
+            // It keeps its looks; where it was put by hand no longer holds.
+            (Some(l), Some(p)) => {
+                l.remove("layout");
+                m.val(l, "legendPos", Some(w::legend_pos(p)), &["legendPos", "legendEntry", "layout", "overlay"]);
+            }
+            (_, p) => m.put(c, "legend", p.map(w::legend).as_deref(), CHART),
+        }
+    }
+    if old.blanks != new.blanks {
+        m.val(c, "dispBlanksAs", Some(w::blanks(new.blanks)), CHART);
+    }
+    if c.child("plotArea").is_none() {
+        let e = m.make("<c:plotArea/>");
+        insert(c, e, CHART);
+    }
+    if let Some(area) = c.child_mut("plotArea") {
+        plot(&mut m, area, &old, new);
+    }
+    a.root = root;
+    Ok(a.write())
+}
+
+/// Points the chart to its embedded workbook, by the id of the relationship.
+pub(super) fn link(part: &[u8], id: &str) -> Result<Vec<u8>, Error> {
+    let mut a = Tree::read(part)?;
+    let chart = a.root.prefix().to_string();
+    let rel = a.root.namespace(REL);
+    let mut root = std::mem::replace(&mut a.root, Elem::new(0, ""));
+    if let Some(e) = root.child_mut("externalData") {
+        e.set_attr("r:id", id);
+    } else {
+        let p = rel.clone().unwrap_or("r".into());
+        let mut m = Maker { a: &mut a, chart, dml: true };
+        let own = if rel.is_none() { format!(" xmlns:r=\"{REL}\"") } else { String::new() };
+        let e = m.make(&format!("<c:externalData {p}:id=\"{}\"{own}><c:autoUpdate val=\"0\"/></c:externalData>", crate::tree::escape(id)));
+        insert(&mut root, e, SPACE);
+    }
+    a.root = root;
+    Ok(a.write())
+}
+
+/// Colour and size of all the texts.
+fn text(m: &mut Maker, root: &mut Elem, new: &Chart) {
+    if root.child("txPr").is_none() {
+        m.put(root, "txPr", Some("<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr/></a:pPr><a:endParaRPr lang=\"en-US\"/></a:p></c:txPr>"), SPACE);
+    }
+    let fill = new.text.map(|c| m.make(&w::fill(c)));
+    if let Some(t) = root.child_mut("txPr") {
+        let mut done = false;
+        t.walk_mut(&mut |r| {
+            if r.is("defRPr") && !done {
+                done = true;
+                match new.size {
+                    Some(s) => r.set_attr("sz", &((s * 100.) as u32).to_string()),
+                    None => r.remove_attr("sz"),
+                }
+                FILLS.iter().for_each(|f| {
+                    r.remove(f);
+                });
+                if let Some(f) = &fill {
+                    r.children.insert(0, Child::E(f.clone()));
+                }
+            }
+        });
+    }
+}
+
+/// Changes the text of a title, with the letters of its first run.
+fn retitle(m: &mut Maker, parent: &mut Elem, s: Option<&str>, cell: Option<&str>, order: &[&str]) {
+    let Some(s) = s else {
+        parent.remove("title");
+        return;
+    };
+    let Some(t) = parent.child_mut("title") else {
+        return m.put(parent, "title", Some(&w::title(s, cell)), order);
+    };
+    let mut tx = m.make(&w::title_text(s, cell));
+    if let (Some(o), Some(n)) = (t.child("tx").and_then(|x| x.child("rich")), tx.child_mut("rich")) {
+        let first = o.elems().find(|e| e.is("p"));
+        let look = first.and_then(|p| p.child("r")).and_then(|r| r.child("rPr"));
+        let par = first.and_then(|p| p.child("pPr"));
+        for k in ["bodyPr", "lstStyle"] {
+            if let (Some(x), Some(y)) = (o.child(k), n.child_mut(k)) {
+                *y = m.a.copy(x);
+            }
+        }
+        for p in n.elems_mut().filter(|e| e.is("p")) {
+            if let (Some(l), Some(r)) = (look, p.child_mut("r").and_then(|r| r.child_mut("rPr"))) {
+                *r = m.a.copy(l);
+            }
+            if let Some(x) = par {
+                p.children.insert(0, Child::E(m.a.copy(x)));
+            }
+        }
+    }
+    t.remove("tx");
+    t.children.insert(0, Child::E(tx));
+}
+
+fn is_axis(e: &Elem) -> bool {
+    matches!(e.local(), "catAx" | "dateAx" | "valAx" | "serAx")
+}
+/// Whether the reader knows that element of the plot area.
+fn known(e: &Elem) -> bool {
+    matches!(
+        e.local(),
+        "barChart" | "bar3DChart" | "lineChart" | "line3DChart" | "areaChart" | "area3DChart" | "pieChart" | "pie3DChart" | "ofPieChart" | "doughnutChart" | "scatterChart" | "bubbleChart" | "radarChart" | "stockChart"
+    )
+}
+fn ids(e: &Elem) -> Vec<String> {
+    e.elems().filter(|x| x.is("axId")).filter_map(|x| x.attr("val")).collect()
+}
+
+fn plot(m: &mut Maker, area: &mut Elem, old: &Chart, new: &Chart) {
+    let groups: Vec<Elem> = area.elems().filter(|e| known(e)).cloned().collect();
+    let sers: Vec<Elem> = groups.iter().flat_map(|g| g.elems().filter(|e| e.is("ser"))).cloned().collect();
+    // How each series was, with the group it was in.
+    let olds: Vec<(&Group, &Series, &Elem)> = old.groups.iter().zip(&groups).flat_map(|(q, e)| q.series.iter().map(move |s| (q, s, e))).filter(|x| x.1.origin.is_some_and(|k| k < sers.len())).collect();
+    let (before, after) = (w::frame(old), w::frame(new));
+    let keep = before.any == after.any && before.xy == after.xy;
+    // The numbers of the axes that stay.
+    let pair = |second: bool| old.groups.iter().zip(&groups).find(|(q, _)| !q.kind.is_round() && q.secondary == second).map(|(_, e)| ids(e)).filter(|v| v.len() >= 2 && keep);
+    let pairs = [pair(false), pair(true)];
+    let mut fresh: Vec<Elem> = vec![];
+    let mut taken = vec![false; groups.len()];
+    let mut count = 0;
+    for q in &new.groups {
+        // The element of the file that was this group.
+        let same = |i: usize| old.groups.get(i).is_some_and(|o| o.kind == q.kind && o.secondary == q.secondary && o.series.is_empty() == q.series.is_empty());
+        let mine = q.series.first().and_then(|s| s.origin).and_then(|k| old.groups.iter().position(|o| o.series.iter().any(|s| s.origin == Some(k))));
+        let mine = mine.filter(|i| same(*i) && !taken[*i] && (q.kind != Kind::Stock || groups[*i].local() == w::tag(q)));
+        let mut e = match mine {
+            Some(i) => {
+                taken[i] = true;
+                let mut e = groups[i].clone();
+                e.remove("ser");
+                regroup(m, &mut e, &old.groups[i], q);
+                e
+            }
+            None => {
+                let v = pairs[q.secondary as usize].as_ref().map(|v| (v[0].clone(), v[1].clone()));
+                let t = w::tag(q);
+                m.make(&format!("<c:{t}>{}{}</c:{t}>", w::head(q), w::tail(q, v)))
+            }
+        };
+        // The series go after what introduces them.
+        let mut at = e.children.iter().rposition(|h| matches!(h, Child::E(x) if matches!(x.local(), "barDir" | "grouping" | "varyColors" | "scatterStyle" | "radarStyle" | "ofPieType"))).map_or(0, |i| i + 1);
+        for s in &q.series {
+            let from = s.origin.and_then(|k| olds.iter().find(|o| o.1.origin == Some(k)).map(|o| (k, o)));
+            let x = match from {
+                Some((k, (oq, os, _))) => {
+                    let mut x = sers[k].clone();
+                    reseries(m, &mut x, (oq, os), (q, s));
+                    for t in ["idx", "order"] {
+                        // Repeated numbers would be the same series for Office.
+                        if new.series().count() != sers.len() {
+                            m.val(&mut x, t, Some(&count.to_string()), SERIES);
+                        }
+                    }
+                    x
+                }
+                None => {
+                    let mut s = s.clone();
+                    if s.color.is_none() && !q.kind.is_round() {
+                        s.color = Some(new.palette(count));
+                    }
+                    m.make(&w::series(&s, count, q))
+                }
+            };
+            e.children.insert(at, Child::E(x));
+            at += 1;
+            count += 1;
+        }
+        fresh.push(e);
+    }
+    let at = area.children.iter().position(|h| matches!(h, Child::E(e) if known(e))).unwrap_or_else(|| area.children.iter().rposition(|h| matches!(h, Child::E(e) if e.is("layout"))).map_or(0, |i| i + 1));
+    area.children.retain(|h| !matches!(h, Child::E(e) if known(e)));
+    let at = at.min(area.children.len());
+    area.children.splice(at..at, fresh.into_iter().map(Child::E));
+    axes(m, area, (old, before), (new, after), keep, &pairs);
+}
+
+fn axes(m: &mut Maker, area: &mut Elem, (old, before): (&Chart, w::Frame), (new, after): (&Chart, w::Frame), keep: bool, pairs: &[Option<Vec<String>>; 2]) {
+    let place = |area: &mut Elem, v: Vec<Elem>| {
+        let i = area.children.iter().rposition(|h| matches!(h, Child::E(e) if known(e) || is_axis(e))).map_or(0, |i| i + 1);
+        area.children.splice(i..i, v.into_iter().map(Child::E));
+    };
+    let split = |m: &mut Maker, s: String| -> Vec<Elem> {
+        if s.is_empty() {
+            return vec![];
+        }
+        m.make(&format!("<c:x>{s}</c:x>")).children.into_iter().filter_map(|h| if let Child::E(e) = h { Some(e) } else { None }).collect()
+    };
+    let Some(main) = pairs[0].as_ref().filter(|_| keep) else {
+        // Without numbers that join them, or with others: all of them are made again.
+        if !keep || before != after || (&old.x, &old.y, &old.y2) != (&new.x, &new.y, &new.y2) {
+            for (q, e) in new.groups.iter().zip(area.elems_mut().filter(|e| known(e)).collect::<Vec<_>>()) {
+                if !q.kind.is_round() {
+                    e.remove("axId");
+                    let (x, y) = w::IDS[q.secondary as usize];
+                    for i in [x, y] {
+                        let i = m.make(&format!("<c:axId val=\"{i}\"/>"));
+                        insert(e, i, GROUP);
+                    }
+                }
+            }
+            area.children.retain(|h| !matches!(h, Child::E(e) if is_axis(e)));
+            let v = split(m, w::axes(new));
+            place(area, v);
+        }
+        return;
+    };
+    let used: Vec<String> = area.elems().filter(|e| known(e)).flat_map(ids).collect();
+    // The second pair comes or goes.
+    if !after.secondary {
+        area.children.retain(|h| !matches!(h, Child::E(e) if is_axis(e) && e.child("axId").and_then(|i| i.attr("val")).is_some_and(|i| !used.contains(&i))));
+    } else if pairs[1].is_none() {
+        let v = split(m, w::second_axes(new, after, (w::IDS[1].0.to_string(), w::IDS[1].1.to_string())));
+        place(area, v);
+    }
+    let second = pairs[1].as_ref().filter(|_| after.secondary);
+    let mut todo = vec![];
+    // Which of the two is that of the values, seen as the reader sees it.
+    let sort = |v: &[String], area: &Elem| {
+        let of = |id: &String| area.elems().find(|e| is_axis(e) && e.child("axId").and_then(|i| i.attr("val")).as_ref() == Some(id));
+        let flat = |id: &String| of(id).and_then(|e| e.child("axPos")).and_then(|p| p.attr("val")).is_some_and(|p| p == "b" || p == "t");
+        let first_is_x = if before.xy { flat(&v[0]) || !flat(&v[1]) } else { of(&v[0]).is_some_and(|e| !e.is("valAx")) };
+        if first_is_x { (v[0].clone(), v[1].clone()) } else { (v[1].clone(), v[0].clone()) }
+    };
+    let (x, y) = sort(main, area);
+    todo.push((x, &old.x, new.x.clone(), false, false));
+    todo.push((y, &old.y, new.y.clone(), true, false));
+    if let Some(v) = second {
+        let (x, y) = sort(v, area);
+        // The hidden categories follow the visible ones.
+        if old.x.reversed != new.x.reversed {
+            if let Some(e) = axis_mut(area, &x) {
+                orient(m, e, new.x.reversed);
+            }
+        }
+        todo.push((y, &old.y2, new.y2.clone(), true, true));
+    }
+    for (id, o, n, values, second) in todo {
+        let Some(e) = axis_mut(area, &id) else { continue };
+        reaxis(m, e, o, &n);
+        if before.horizontal != after.horizontal {
+            m.val(e, "axPos", Some(w::side(after, values, second)), AXIS);
+        }
+        if before.edge != after.edge && e.is("valAx") {
+            m.val(e, "crossBetween", Some(if after.edge { "midCat" } else { "between" }), AXIS);
+        }
+    }
+}
+fn axis_mut<'a>(area: &'a mut Elem, id: &str) -> Option<&'a mut Elem> {
+    area.elems_mut().find(|e| is_axis(e) && e.child("axId").and_then(|i| i.attr("val")).as_deref() == Some(id))
+}
+const SCALING: &[&str] = &["logBase", "orientation", "max", "min"];
+fn scaling<'a>(m: &mut Maker, e: &'a mut Elem) -> Option<&'a mut Elem> {
+    if e.child("scaling").is_none() {
+        m.put(e, "scaling", Some("<c:scaling/>"), AXIS);
+    }
+    e.child_mut("scaling")
+}
+fn orient(m: &mut Maker, e: &mut Elem, reversed: bool) {
+    if let Some(s) = scaling(m, e) {
+        m.val(s, "orientation", Some(if reversed { "maxMin" } else { "minMax" }), SCALING);
+    }
+}
+
+fn reaxis(m: &mut Maker, e: &mut Elem, old: &Axis, new: &Axis) {
+    if old == new {
+        return;
+    }
+    if old.reversed != new.reversed {
+        orient(m, e, new.reversed);
+    }
+    for (k, a, b) in [("logBase", old.log, new.log), ("max", old.max, new.max), ("min", old.min, new.min)] {
+        if a != b {
+            if let Some(s) = scaling(m, e) {
+                m.val(s, k, b.map(|v| v.to_string()).as_deref(), SCALING);
+            }
+        }
+    }
+    if old.step != new.step {
+        m.val(e, "majorUnit", new.step.map(|v| v.to_string()).as_deref(), AXIS);
+        // Finer than the big one no longer.
+        e.remove("minorUnit");
+    }
+    if old.hidden != new.hidden {
+        m.val(e, "delete", Some(if new.hidden { "1" } else { "0" }), AXIS);
+    }
+    if old.grid != new.grid {
+        m.put(e, "majorGridlines", new.grid.then(|| w::grid("majorGridlines", new.grid_color.unwrap_or(0xD9D9D9))).as_deref(), AXIS);
+    }
+    if old.minor_grid != new.minor_grid {
+        m.put(e, "minorGridlines", new.minor_grid.then(|| w::grid("minorGridlines", 0xF2F2F2)).as_deref(), AXIS);
+    }
+    if old.title != new.title {
+        retitle(m, e, new.title.as_deref(), None, AXIS);
+    }
+    if old.format != new.format {
+        m.put(e, "numFmt", Some(&w::format(new.format.as_deref())), AXIS);
+    }
+    if old.ticks != new.ticks {
+        m.val(e, "tickLblPos", Some(w::ticks(new.ticks)), AXIS);
+    }
+    if old.at_end != new.at_end {
+        e.remove("crossesAt");
+        m.val(e, "crosses", Some(if new.at_end { "max" } else { "autoZero" }), AXIS);
+    }
+}
+
+const GROUP: &[&str] = &["barDir", "grouping", "scatterStyle", "radarStyle", "ofPieType", "varyColors", "ser", "dLbls", "bubble3D", "bubbleScale", "showNegBubbles", "sizeRepresents", "dropLines", "hiLowLines", "gapWidth", "gapDepth", "upDownBars", "overlap", "shape", "splitType", "splitPos", "custSplit", "secondPieSize", "serLines", "marker", "smooth", "firstSliceAng", "holeSize", "axId", "extLst"];
+
+fn regroup(m: &mut Maker, e: &mut Elem, old: &Group, new: &Group) {
+    // Its series already say theirs, and those of a new one could be others.
+    if old.grouping != new.grouping {
+        let plain = if e.is("barChart") || e.is("bar3DChart") { "clustered" } else { "standard" };
+        let v = match new.grouping {
+            Grouping::No => plain,
+            Grouping::Yes => "stacked",
+            Grouping::Pct => "percentStacked",
+        };
+        m.val(e, "grouping", Some(v), GROUP);
+        if e.is("barChart") {
+            m.val(e, "overlap", Some(if new.grouping == Grouping::No { "0" } else { "100" }), GROUP);
+        }
+    } else if old.overlap != new.overlap && e.is("barChart") {
+        m.val(e, "overlap", Some(&new.overlap.to_string()), GROUP);
+    }
+    if old.gap != new.gap && matches!(new.kind, Kind::Bars { .. }) {
+        m.val(e, "gapWidth", Some(&new.gap.to_string()), GROUP);
+    }
+    if old.vary != new.vary {
+        m.val(e, "varyColors", Some(if new.vary { "1" } else { "0" }), GROUP);
+    }
+    if old.angle != new.angle && !e.is("ofPieChart") && !e.is("pie3DChart") {
+        m.val(e, "firstSliceAng", Some(&(new.angle.rem_euclid(360.) as u32).to_string()), GROUP);
+    }
+    if old.hole != new.hole && e.is("doughnutChart") {
+        m.val(e, "holeSize", Some(&new.hole.clamp(10, 90).to_string()), GROUP);
+    }
+    if old.markers != new.markers {
+        match new.kind {
+            Kind::Lines => m.val(e, "marker", Some(if new.markers { "1" } else { "0" }), GROUP),
+            Kind::Radar { filled: false } => m.val(e, "radarStyle", Some(if new.markers { "marker" } else { "standard" }), GROUP),
+            _ => {}
+        }
+    }
+    if old.candles != new.candles && e.is("stockChart") {
+        let all = m.make(&format!("<c:x>{}</c:x>", w::tail(new, None)));
+        e.remove("upDownBars");
+        if let Some(b) = all.child("upDownBars") {
+            insert(e, b.clone(), GROUP);
+        }
+    }
+    if (old.counterclockwise, old.inwards) != (new.counterclockwise, new.inwards) {
+        if let Some(l) = e.child_mut("extLst") {
+            l.children.retain(|h| !matches!(h, Child::E(x) if x.attr("uri").as_deref() == Some(ODF_URI)));
+            if l.elems().next().is_none() {
+                e.remove("extLst");
+            }
+        }
+        let s = w::marks(new);
+        if !s.is_empty() {
+            let mut l = m.make(&s);
+            match e.child_mut("extLst") {
+                Some(own) => own.children.append(&mut l.children),
+                None => insert(e, l, GROUP),
+            }
+        }
+    }
+}
+
+/// Fills a shape, or its line, with one colour.
+fn paint(m: &mut Maker, e: &mut Elem, c: Option<Color>, order: &[&str]) {
+    FILLS.iter().for_each(|f| {
+        e.remove(f);
+    });
+    let f = m.make(&c.map_or("<a:noFill/>".into(), w::fill));
+    insert(e, f, order);
+}
+/// The child with that name, making it if needed.
+fn have<'a>(m: &mut Maker, e: &'a mut Elem, tag: &str, order: &[&str]) -> &'a mut Elem {
+    let name = tag.rsplit(':').next().unwrap_or(tag);
+    if e.child(name).is_none() {
+        let x = m.make(&format!("<{tag}/>"));
+        insert(e, x, order);
+    }
+    let i = e.children.iter().position(|h| matches!(h, Child::E(x) if x.is(name))).unwrap_or(0);
+    match &mut e.children[i] {
+        Child::E(x) => x,
+        Child::T(_) => unreachable!("it was just inserted"),
+    }
+}
+/// Looks an element had, to give them to the one that replaces it.
+fn looks(e: Option<&Elem>) -> String {
+    let mut o = String::new();
+    for x in e.into_iter().flat_map(Elem::elems).filter(|x| x.is("spPr") || x.is("txPr")) {
+        x.write(&mut o);
+    }
+    o
+}
+
+fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new): (&Group, &Series)) {
+    let (ka, kb) = (oq.kind, q.kind);
+    let moved = std::mem::discriminant(&ka) != std::mem::discriminant(&kb) || ka != kb;
+    // What does not exist in the new kind would make the file invalid.
+    if moved {
+        let mut gone: Vec<&str> = vec![];
+        if !w::has_marks(kb) {
+            gone.push("marker");
+        }
+        if !w::has_smooth(kb) {
+            gone.push("smooth");
+        }
+        if !w::has_trends(kb) {
+            gone.extend(["trendline", "errBars"]);
+        }
+        if !kb.is_round() {
+            gone.push("explosion");
+        }
+        if !matches!(kb, Kind::Bars { .. } | Kind::Bubbles) {
+            gone.push("invertIfNegative");
+        }
+        gone.extend(["pictureOptions", "shape", "bubble3D", "bubbleSize", "extLst"]);
+        if kb.is_xy() != ka.is_xy() {
+            gone.extend(["cat", "xVal", "val", "yVal"]);
+        }
+        if ka.is_line() != kb.is_line() || ka.is_round() != kb.is_round() {
+            gone.extend(["spPr", "dPt"]);
+        }
+        gone.iter().for_each(|n| {
+            e.remove(n);
+        });
+    }
+    if (&old.name, &old.refs[0]) != (&new.name, &new.refs[0]) {
+        m.put(e, "tx", w::name_of(new).as_deref(), SERIES);
+    }
+    let format = e.child("val").or_else(|| e.child("yVal")).and_then(|v| v.elems().next()).and_then(|r| r.child("numCache").or_else(|| r.is("numLit").then_some(r))).and_then(|c| c.child("formatCode")).map(Elem::text);
+    let tags = if kb.is_xy() { ("xVal", "yVal") } else { ("cat", "val") };
+    if (&old.categories, &old.xs, &old.refs[1]) != (&new.categories, &new.xs, &new.refs[1]) || e.child(tags.0).is_none() {
+        m.put(e, tags.0, w::across(new, kb).as_deref(), SERIES);
+    }
+    if (&old.values, &old.refs[2]) != (&new.values, &new.refs[2]) || e.child(tags.1).is_none() {
+        m.put(e, tags.1, Some(&w::values(new, kb, format.as_deref())), SERIES);
+    }
+    if kb == Kind::Bubbles && ((&old.sizes, &old.size_ref) != (&new.sizes, &new.size_ref) || old.values.len() != new.values.len() || e.child("bubbleSize").is_none()) {
+        m.put(e, "bubbleSize", Some(&w::sizes(new)), SERIES);
+    }
+    let look = |s: &Series| (s.color, s.width, s.dashed, s.line);
+    if look(old) != look(new) || e.child("spPr").is_none() && new.color.is_some() {
+        if kb.is_line() {
+            let sp = have(m, e, "c:spPr", SERIES);
+            let ln = have(m, sp, "a:ln", SHAPE);
+            if old.color != new.color || old.line != new.line || ln.children.is_empty() {
+                paint(m, ln, if new.line { Some(new.color.unwrap_or(0x4472C4)) } else { None }, LINE);
+            }
+            if old.width != new.width || ln.attr("w").is_none() {
+                ln.set_attr("w", &((new.width.unwrap_or(2.25) * 12_700.) as u32).to_string());
+            }
+            if old.dashed != new.dashed {
+                ln.remove("custDash");
+                m.put(ln, "prstDash", new.dashed.then_some("<a:prstDash val=\"dash\"/>"), LINE);
+            }
+        } else if let Some(c) = new.color {
+            let sp = have(m, e, "c:spPr", SERIES);
+            paint(m, sp, Some(c), SHAPE);
+        }
+        // The marks, in the same colour.
+        if let (Some(c), Some(sp)) = (new.color.filter(|c| old.color != Some(*c)), e.child_mut("marker").and_then(|k| k.child_mut("spPr"))) {
+            paint(m, sp, Some(c), SHAPE);
+        }
+    }
+    if w::has_marks(kb) {
+        let usual = |q: &Group, s: &Series| s.marker.unwrap_or(Marker { symbol: if q.markers { Symbol::Auto } else { Symbol::None }, ..Default::default() });
+        let (a, b) = (usual(oq, old), usual(q, new));
+        if a.symbol != b.symbol || a.size != b.size || a.color != b.color || moved && e.child("marker").is_none() && !q.markers {
+            if new.marker.is_none() && q.markers && new.color.is_none() {
+                e.remove("marker");
+            } else if e.child("marker").is_none() || b.symbol == Symbol::None || b.color != a.color {
+                m.put(e, "marker", Some(&w::marker(&b, new.color)), SERIES);
+            } else if let Some(k) = e.child_mut("marker") {
+                m.val(k, "symbol", Some(w::symbol(b.symbol)), MARKER);
+                m.val(k, "size", b.size.map(|s| (s as u32).to_string()).as_deref(), MARKER);
+            }
+        }
+    }
+    // Marks that nobody spelled out would not follow the colour, and without a line it would be lost.
+    if w::has_marks(kb) && q.markers && look(old) != look(new) && e.child("marker").is_none() {
+        if let Some(c) = new.color {
+            m.put(e, "marker", Some(&w::marker(&Marker::default(), Some(c))), SERIES);
+        }
+    }
+    if w::has_smooth(kb) && (old.smooth != new.smooth || moved) {
+        m.val(e, "smooth", Some(if new.smooth { "1" } else { "0" }), SERIES);
+    }
+    if kb.is_round() && old.explosion != new.explosion {
+        m.val(e, "explosion", (new.explosion > 0).then(|| new.explosion.to_string()).as_deref(), SERIES);
+    }
+    if moved && e.child("dPt").is_none() {
+        for i in w::own_points(new).into_iter().rev() {
+            let x = m.make(&w::point(i, new, kb));
+            let at = e.children.iter().rposition(|h| matches!(h, Child::E(x) if matches!(x.local(), "idx" | "order" | "tx" | "spPr" | "invertIfNegative" | "marker" | "explosion"))).map_or(0, |i| i + 1);
+            e.children.insert(at, Child::E(x));
+        }
+    } else {
+        points(m, e, old, new, kb);
+    }
+    if old.labels != new.labels || old.point_labels != new.point_labels || oq.grouping != q.grouping || moved {
+        let had = looks(e.child("dLbls"));
+        let s = w::labels(new, kb, q.grouping, &had);
+        // Without them, but in a group where all have them.
+        let s = s.or_else(|| old.labels.any().then(|| "<c:dLbls><c:delete val=\"1\"/></c:dLbls>".into()));
+        relabel(m, e, s);
+    }
+    if w::has_trends(kb) {
+        if old.trends != new.trends {
+            replace(m, e, "trendline", new.trends.iter().map(|t| (w::trend(t, new.color), old.trends.iter().position(|o| o == t))).collect());
+        }
+        if old.errors != new.errors || moved && ka.is_xy() != kb.is_xy() {
+            let same = |x: &ErrorBars| old.errors.iter().position(|o| o == x && ka.is_xy() == kb.is_xy());
+            replace(m, e, "errBars", new.errors.iter().map(|x| (w::errors(x, kb), same(x))).collect());
+        }
+    }
+}
+fn relabel(m: &mut Maker, e: &mut Elem, s: Option<String>) {
+    e.remove("dLbls");
+    let Some(s) = s else { return };
+    let x = m.make(&s);
+    insert(e, x, SERIES);
+}
+/// All the children with that name: those that stay, as they were.
+fn replace(m: &mut Maker, e: &mut Elem, tag: &str, v: Vec<(String, Option<usize>)>) {
+    let had: Vec<Elem> = e.elems().filter(|x| x.is(tag)).cloned().collect();
+    e.remove(tag);
+    for (s, k) in v {
+        let x = match k.and_then(|k| had.get(k)) {
+            Some(x) => x.clone(),
+            None => m.make(&s),
+        };
+        insert(e, x, SERIES);
+    }
+}
+/// Colours and distances of single points.
+fn points(m: &mut Maker, e: &mut Elem, old: &Series, new: &Series, kind: Kind) {
+    if (&old.point_colors, &old.point_explosion) == (&new.point_colors, &new.point_explosion) {
+        return;
+    }
+    let mut all = w::own_points(old);
+    all.extend(w::own_points(new));
+    all.sort_unstable();
+    all.dedup();
+    fn of<T: Copy>(v: &[(usize, T)], i: usize) -> Option<T> {
+        v.iter().find(|p| p.0 == i).map(|p| p.1)
+    }
+    let is_it = |h: &Child, i: usize| matches!(h, Child::E(x) if x.is("dPt") && x.child("idx").and_then(|k| k.attr("val")).and_then(|v| v.trim().parse().ok()) == Some(i));
+    for i in all {
+        let (ca, cb) = (of(&old.point_colors, i), of(&new.point_colors, i));
+        let (xa, xb) = (of(&old.point_explosion, i), of(&new.point_explosion, i));
+        if ca == cb && xa == xb {
+            continue;
+        }
+        let at = e.children.iter().position(|h| is_it(h, i));
+        let Some(Child::E(p)) = at.and_then(|k| e.children.get_mut(k)) else {
+            let x = m.make(&w::point(i, new, kind));
+            // In order among the others.
+            let after = |h: &Child| matches!(h, Child::E(x) if x.is("dPt") && x.child("idx").and_then(|k| k.attr("val")).and_then(|v| v.trim().parse::<usize>().ok()).is_some_and(|k| k > i));
+            match e.children.iter().position(after) {
+                Some(k) => e.children.insert(k, Child::E(x)),
+                None => insert(e, x, SERIES),
+            }
+            continue;
+        };
+        if xa != xb {
+            m.val(p, "explosion", xb.map(|v| v.to_string()).as_deref(), POINT);
+        }
+        match (ca != cb, cb) {
+            (true, Some(c)) => {
+                let sp = have(m, p, "c:spPr", POINT);
+                if kind.is_line() {
+                    let ln = have(m, sp, "a:ln", SHAPE);
+                    paint(m, ln, Some(c), LINE);
+                } else {
+                    paint(m, sp, Some(c), SHAPE);
+                }
+            }
+            (true, None) => {
+                p.remove("spPr");
+            }
+            _ => {}
+        }
+    }
+}

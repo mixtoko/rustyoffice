@@ -297,14 +297,19 @@ struct Part {
 pub struct Cache {
     parts: HashMap<String, Option<Arc<Part>>>,
     images: HashMap<String, Option<Arc<Vec<u8>>>>,
+    charts: Charts,
     default: Option<Node>,
     tables: Option<Node>,
 }
+/// Charts already read, by their part, with the colours of the theme they were read with.
+type Charts = HashMap<String, ([Color; 12], Arc<ooxml::chart::Chart>)>;
+const MAX_CHARTS: usize = 24;
 pub(crate) struct Engine<'a> {
     q: &'a mut Package,
     pub fonts: &'a mut Fonts,
     parts: HashMap<String, Option<Arc<Part>>>,
     images: HashMap<String, Option<Arc<Vec<u8>>>>,
+    charts: Charts,
     remaining: usize,
     shapes: usize,
     pub letters: usize,
@@ -320,10 +325,10 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), edit, only: None, layers: LayerState::default() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), edit, only: None, layers: LayerState::default() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
-        (c.parts, c.images) = (self.parts, self.images);
+        (c.parts, c.images, c.charts) = (self.parts, self.images, self.charts);
         self.warnings
     }
 }
@@ -854,6 +859,24 @@ impl Slide<'_, '_> {
         o.put(d);
     }
 
+    fn chart(&mut self, part: String) -> Option<Arc<ooxml::chart::Chart>> {
+        if let Some((_, g)) = self.m.charts.get(&part).filter(|c| c.0 == self.theme.colors) {
+            return Some(g.clone());
+        }
+        let p = self.m.q.xml(&part).ok()?;
+        let mut g = ooxml::chart::read(&p, &self.theme);
+        // On a slide, with no background stated, what is underneath shows.
+        g.transparent |= p.child("spPr").is_none_or(|s| s.child("solidFill").is_none());
+        if g.text.is_none() {
+            g.text = Some(self.theme.colors[0]);
+        }
+        if self.m.charts.len() >= MAX_CHARTS {
+            self.m.charts.clear();
+        }
+        let g = Arc::new(g);
+        self.m.charts.insert(part, (self.theme.colors, g.clone()));
+        Some(g)
+    }
     fn frame(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, depth: usize, o: &mut Batch) {
         let Some(g) = s.child("xfrm").and_then(position).map(|g| step.carries(g)) else { return };
         let Some(d) = s.path(&["graphic", "graphicData"]) else { return };
@@ -861,16 +884,8 @@ impl Slide<'_, '_> {
             return self.table(t, rels, [g.x, g.y, g.w, g.h], o);
         }
         let target = |n: &Node, k: &str| n.rel(k).and_then(|i| rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone());
-        if let Some(p) = d.child("chart").and_then(|c| target(c, "id")).and_then(|p| self.m.q.xml(&p).ok()) {
-            let mut gr = ooxml::chart::read(&p, &self.theme);
-            // On a slide, with no background stated, what is underneath shows.
-            gr.transparent |= p.child("spPr").is_none_or(|s| s.child("solidFill").is_none());
-            if gr.text.is_none() {
-                gr.text = Some(self.theme.colors[0]);
-            }
-            for a in &gr.warnings {
-                self.m.warnings.insert(a.clone());
-            }
+        if let Some(gr) = d.child("chart").and_then(|c| target(c, "id")).and_then(|p| self.chart(p)) {
+            self.m.warnings.extend(gr.warnings.iter().cloned());
             o.cmds.extend(render::charts::draw(&gr, g.x, g.y, g.w, g.h, self.m.fonts));
             return;
         }
@@ -1024,6 +1039,7 @@ impl Reader {
     pub(crate) fn forget(&mut self, part: &str) {
         let k = part.trim_start_matches('/').to_ascii_lowercase();
         self.cache.parts.retain(|n, _| n.trim_start_matches('/').to_ascii_lowercase() != k);
+        self.cache.charts.remove(part);
     }
     pub fn new(q: &mut Package, x: &Node, rels: &Relationships) -> Reader {
         let mid = |k: &str, d: f32| x.child("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);

@@ -98,6 +98,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Line spacing (multiple, exact, at least), keep lines together and page break before, a Tabs dialog with leaders, and restart, continue or start numbering at N.
 - Captions (Figure, Table, Equation, Drawing) numbered with SEQ fields, and a table of figures with page numbers and links.
 - A navigator (Ctrl+F5) with headings, tables, images, comments and bookmarks that also moves whole chapters.
+- Charts (Insert > Chart) with a small grid to type or paste their data, edited later with a double-click; the data travels in a workbook inside the DOCX, as Word does.
 - Headers and footers edited in place (double-click) with page number, page count and date fields.
 - Track changes (shown like LibreOffice, recorded with Ctrl+Shift+C, accept or reject one or all), comparing two versions of a document, merging reviewed copies, and comments in the margin (add, reply, edit, resolve, delete).
 - Footnotes and endnotes with their numbering, hyperlinks (Ctrl+click opens web and mail links), bookmarks, special characters.
@@ -131,7 +132,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Conditional formatting with colour scales, icon sets and data bars.
 - Sparklines (line, column, win or loss) and shapes with text, arrows and callouts: insert, move and edit; kept in XLSX and ODS.
 - Data validation with drop-down lists.
-- Charts: create, change the type, data, titles, legend and colours, move, resize; kept as real charts in XLSX and ODS (and in DOCX, ODT, PPTX and ODP).
+- Charts: columns, bars, lines, areas, pies, rings, scatter, bubbles, nets, stock and combined, stacked or 100%. One dialog with a live preview changes the data (by columns or rows, or series by series), titles, legend, data labels, axes (limits, logarithmic, reversed, grid lines, second axis), colours by series or point, markers, trend lines with their equation and error bars. Kept as real charts in XLSX and ODS, undone in one step.
 - Comments, hyperlinks and paste special (add, subtract, multiply, divide, transpose, skip empty cells, link, shift cells; only formulas, values, formats, comments or validation).
 - Select several ranges, rows or columns with Ctrl, to format, clear, copy (when they line up) or total them in the status bar. Drag a selection to move it, with Ctrl to copy it.
 - Insert and delete cells shifting the rest down, right, up or left; formulas, merged cells, conditional formatting, validation, charts and names follow.
@@ -163,7 +164,7 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 <details>
 <summary>Everything RustyImpress does today</summary>
 
-- Slides with shapes, tables, charts, SmartArt, gradients and images.
+- Slides with shapes, tables, charts, SmartArt, gradients and images. Charts are inserted and edited with the same dialog as in RustyWriter and RustyCalc, with their data in a workbook inside the PPTX.
 - A thumbnail panel: new slide from a master layout, change a slide's layout, duplicate, delete, hide, reorder by dragging. A slide sorter (grid of thumbnails, drag to reorder); Ctrl and Shift pick several slides to drag, duplicate, delete or hide together, and hidden slides are greyed and skipped in the show.
 - View > Master edits masters and layouts on the canvas, with undo. Design > Background (colour, picture or none, for one slide or all) and Design > Colours and Fonts (eight built-in designs written to the theme).
 - Several masters: add, duplicate, rename and delete masters and layouts (right click on the master panel).

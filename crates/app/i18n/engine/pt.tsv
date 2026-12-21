@@ -635,6 +635,11 @@ elige antes una forma con texto	selecione primeiro uma forma com texto
 el vídeo y el sonido ya usan el clic para reproducirse	o vídeo e o som já usam o clique para reproduzir
 no existe esa acción	essa ação não existe
 solo se admiten direcciones web y de correo	só são aceites endereços web e de e-mail
+# Charts
+no es un gráfico	não é um gráfico
+No hay esa hoja	Essa folha não existe
+Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Um gráfico de cotações precisa de três colunas (máximo, mínimo e fecho) ou quatro (abertura, máximo, mínimo e fecho)
+Columnas y líneas	Colunas e linhas
 # Forms
 Escribe aquí	Escreva aqui
 aquí no cabe un campo	aqui não cabe um campo

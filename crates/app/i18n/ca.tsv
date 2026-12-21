@@ -466,18 +466,12 @@ Fecha	Data
 Hora	Hora
 Texto	Text
 # Charts
-Colores de las series	Colors de les sèries
-Datos     	Dades     
 Editar gráfico	Edita el diagrama
 Editar gráfico…	Edita el diagrama…
-Eje X     	Eix X     
-Eje Y     	Eix Y     
 Elige antes un gráfico pulsando en él	Primer seleccioneu un diagrama fent-hi clic
 Escribe los datos como A1:C10 o Hoja2!A1:C10	Escriviu les dades com A1:C10 o Full2!A1:C10
 Leyenda 	Llegenda 
 Sin leyenda	Sense llegenda
-Tipo      	Tipus     
-Título    	Títol     
 Serie {}	Sèrie {}
 Barras	Barres
 Circular	Circular
@@ -2599,6 +2593,109 @@ tecla::Mayús	Maj
 tecla::Intro	Retorn
 tecla::Supr	Supr
 tecla::AvPág	AvPàg
+# Charts
+Actualizar	Actualitza
+Agujero (%)	Forat (%)
+Apilado	Apilat
+Apilado al 100 %	Apilat al 100 %
+Aspa	Aspa
+Automática	Automàtica
+Añadir serie	Afegeix una sèrie
+Base interior	Base interior
+Cada fila es una serie	Cada fila és una sèrie
+Cambiar filas por columnas	Canvia files per columnes
+Categoría {}	Categoria {}
+Categorías	Categories
+Celdas vacías	Cel·les buides
+Color de	Color de
+Color de la leyenda	Color de la llegenda
+Contarlos como cero	Compta-les com a zero
+Dejar un hueco	Deixa un buit
+Desviación típica	Desviació estàndard
+Dibujar como	Dibuixa com a
+Discontinua	Discontínua
+Donde mejor quepa	On càpiga millor
+Eje	Eix
+Eje secundario	Eix secundari
+Ejes	Eixos
+El gráfico necesita al menos una serie	El diagrama necessita almenys una sèrie
+El gráfico no tiene series	El diagrama no té sèries
+El mínimo tiene que ser menor que el máximo	El mínim ha de ser més petit que el màxim
+Elementos	Elements
+Elige antes la columna de una serie	Trieu abans la columna d'una sèrie
+Elige antes una fila con datos	Trieu abans una fila amb dades
+En el eje secundario	A l'eix secundari
+En orden inverso	En ordre invers
+En una escala logarítmica solo hay números mayores que cero	En una escala logarítmica només hi ha nombres més grans que zero
+Error	Error
+Escala logarítmica	Escala logarítmica
+Escribe dónde están los valores	Escriviu on són els valors
+Escribe un número entre {} y {}	Escriviu un nombre entre {} i {}
+Este tipo de gráfico no tiene ejes	Aquest tipus de diagrama no té eixos
+Estos datos no se pueden poner al revés	Aquestes dades no es poden girar
+Etiquetas de	Etiquetes de
+Exponencial	Exponencial
+Extremo exterior	Extrem exterior
+Extremo interior	Extrem interior
+Grado	Grau
+Gráfico…	Diagrama…
+Hay demasiados datos para cambiarlos aquí	Hi ha massa dades per canviar-les aquí
+Horizontal (X)	Horitzontal (X)
+Horizontal (categorías)	Horitzontal (categories)
+Horizontal (valores)	Horitzontal (valors)
+Intervalo	Interval
+La primera fila son los nombres. También se puede pegar una tabla.	La primera fila són els noms. També s'hi pot enganxar una taula.
+Lo que se deje en blanco es automático.	El que es deixi en blanc és automàtic.
+Logarítmica	Logarítmica
+Líneas suaves	Línies suaus
+Marcador	Marcador
+Marcadores en los puntos	Marcadors als punts
+Media móvil	Mitjana mòbil
+Máximo, mínimo y cierre	Màxim, mínim i tancament
+Apertura, máximo, mínimo y cierre	Obertura, màxim, mínim i tancament
+No hay esa hoja	No hi ha aquest full
+Nombre de la serie	Nom de la sèrie
+Ocultar el eje	Amaga l'eix
+Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Un diagrama de cotització necessita tres sèries (màxim, mínim i tancament) o quatre (obertura, màxim, mínim i tancament)
+Período	Període
+Polinómica	Polinòmica
+Potencial	Potencial
+Principal	Principal
+Prolongar	Perllonga
+Punto	Punt
+Punto {}	Punt {}
+Quitar fila	Treu la fila
+Quitar serie	Treu la sèrie
+Raya	Ratlla
+Secundaria	Secundària
+Separación (%)	Separació (%)
+Separar (%)	Separa (%)
+Serie	Sèrie
+Series	Sèries
+Sin apilar	Sense apilar
+Sin barras de error	Sense barres d'error
+Sin marcador	Sense marcador
+Sin tendencia	Sense tendència
+Suave	Suau
+Tendencia	Tendència
+Toda la serie	Tota la sèrie
+Todas las series	Totes les sèries
+Todos los datos	Totes les dades
+Un valor para cada punto	Un valor per a cada punt
+Una serie al menos tiene que quedarse en el eje principal	Almenys una sèrie s'ha de quedar a l'eix principal
+Unir los puntos	Uneix els punts
+Valor fijo	Valor fix
+Valores de X	Valors de X
+Velas de apertura a cierre	Espelmes d'obertura a tancament
+Vertical (Y)	Vertical (Y)
+Vertical (categorías)	Vertical (categories)
+Vertical (valores)	Vertical (valors)
+«{}» no es un número	«{}» no és un nombre
+Ángulo inicial	Angle inicial
+Burbujas	Bombolles
+Columnas y líneas	Columnes i línies
+Cotización	Cotització
+Radial	Xarxa
 # Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
 El archivo del enlace no existe	El fitxer de l’enllaç no existeix
 Este enlace no se abre por seguridad: el archivo es un programa	Aquest enllaç no s’obre per seguretat: el fitxer és un programa
@@ -2681,7 +2778,6 @@ Dos páginas	Dues pàgines
 El zoom va del 25 al 400 %	El zoom va del 25 al 400 %
 Otro porcentaje…	Un altre percentatge…
 Página entera	Pàgina sencera
-Todos los datos	Totes les dades
 Tres páginas	Tres pàgines
 Una página	Una pàgina
 Recientes…	Recents…
@@ -2991,7 +3087,6 @@ Lo menor posible	El més petit possible
 Lo que se explica	El que s’explica
 Los valores de la columna van a	Els valors de la columna van a
 Los valores de la fila van a	Els valors de la fila van a
-Media móvil	Mitjana mòbil
 Mejor solución encontrada: {}. Puede haber otra lejos de los valores de partida	Millor solució trobada: {}. N’hi pot haver una altra lluny dels valors de partida
 Método	Mètode
 No lineal	No lineal
@@ -3155,7 +3250,6 @@ Ancho de columna y alto de fila	Amplada de columna i alçada de fila
 Ancho de columna y alto de fila…	Amplada de columna i alçada de fila…
 Ancho de la columna (cm)	Amplada de la columna (cm)
 De puntos	De punts
-Discontinua	Discontínua
 El alto, en todas las filas	L'alçada, a totes les files
 Entre las columnas	Entre les columnes
 Entre las filas	Entre les files

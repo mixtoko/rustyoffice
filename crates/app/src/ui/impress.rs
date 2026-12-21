@@ -868,8 +868,8 @@ impl App {
                 self.menu_op(o, v);
             }
             Op::InsertMenu => {
-                let mut v = vec![op("Cuadro de texto", "", Action::Impress(Op::TextBox)), op("Imagen…", "", Action::Image), op("Audio o vídeo…", "", Action::Impress(Op::Extra(OpX::InsertMedia))), op("Tabla…", "", Action::TableMenu), op("Campo…", "", deck::deck(deck::DeckCmd::FieldMenu)), op("Encabezado y pie de página…", "", Action::Impress(Op::Master(OpP::Footer))), rule()];
-                v.splice(4..4, comments::menu());
+                let mut v = vec![op("Cuadro de texto", "", Action::Impress(Op::TextBox)), op("Imagen…", "", Action::Image), op("Audio o vídeo…", "", Action::Impress(Op::Extra(OpX::InsertMedia))), op("Tabla…", "", Action::TableMenu), super::dialog::new_chart(), op("Campo…", "", deck::deck(deck::DeckCmd::FieldMenu)), op("Encabezado y pie de página…", "", Action::Impress(Op::Master(OpP::Footer))), rule()];
+                v.splice(5..5, comments::menu());
                 v.insert(2, op("Código QR…", "", Action::Shared(super::shared::Cmd::Qr)));
                 v.extend(curve_edit::PENS.iter().enumerate().map(|(k, n)| op(*n, "", curve_edit::curve(curve_edit::CurveCmd::Pen(k as u8)))));
                 v.extend(SHAPES.iter().enumerate().map(|(k, f)| op(f.0, "", Action::Impress(Op::Shape(k as u8)))));
@@ -1279,6 +1279,9 @@ impl App {
             }
         }
         if !o.is_empty() {
+            if self.chosen_chart() {
+                o.insert(0, super::dialog::edit_chart());
+            }
             o.extend(self.slide_link_menu());
             self.menu_pos = (x, y);
             self.open_menu(x, y, o);

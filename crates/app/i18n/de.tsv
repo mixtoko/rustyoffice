@@ -466,18 +466,12 @@ Fecha	Datum
 Hora	Uhrzeit
 Texto	Text
 # Charts
-Colores de las series	Farben der Datenreihen
-Datos     	Daten     
 Editar gráfico	Diagramm bearbeiten
 Editar gráfico…	Diagramm bearbeiten…
-Eje X     	X-Achse    
-Eje Y     	Y-Achse    
 Elige antes un gráfico pulsando en él	Wählen Sie zuerst ein Diagramm aus, indem Sie darauf klicken
 Escribe los datos como A1:C10 o Hoja2!A1:C10	Geben Sie die Daten wie A1:C10 oder Tabelle2!A1:C10 ein
 Leyenda 	Legende 
 Sin leyenda	Keine Legende
-Tipo      	Typ      
-Título    	Titel     
 Serie {}	Datenreihe {}
 Barras	Balken
 Circular	Kreis
@@ -2599,6 +2593,109 @@ tecla::Mayús	Umschalt
 tecla::Intro	Eingabe
 tecla::Supr	Entf
 tecla::AvPág	Bild ab
+# Charts
+Actualizar	Aktualisieren
+Agujero (%)	Loch (%)
+Apilado	Gestapelt
+Apilado al 100 %	Gestapelt 100 %
+Aspa	Kreuz (X)
+Automática	Automatisch
+Añadir serie	Reihe hinzufügen
+Base interior	Innen an der Basis
+Cada fila es una serie	Jede Zeile ist eine Reihe
+Cambiar filas por columnas	Zeilen und Spalten tauschen
+Categoría {}	Kategorie {}
+Categorías	Kategorien
+Celdas vacías	Leere Zellen
+Color de	Farbe von
+Color de la leyenda	Legendenfarbe
+Contarlos como cero	Als null zählen
+Dejar un hueco	Lücke lassen
+Desviación típica	Standardabweichung
+Dibujar como	Zeichnen als
+Discontinua	Gestrichelt
+Donde mejor quepa	Beste Anpassung
+Eje	Achse
+Eje secundario	Sekundärachse
+Ejes	Achsen
+El gráfico necesita al menos una serie	Das Diagramm braucht mindestens eine Reihe
+El gráfico no tiene series	Das Diagramm hat keine Reihen
+El mínimo tiene que ser menor que el máximo	Das Minimum muss kleiner als das Maximum sein
+Elementos	Elemente
+Elige antes la columna de una serie	Wählen Sie zuerst die Spalte einer Reihe
+Elige antes una fila con datos	Wählen Sie zuerst eine Zeile mit Daten
+En el eje secundario	Auf der Sekundärachse
+En orden inverso	In umgekehrter Reihenfolge
+En una escala logarítmica solo hay números mayores que cero	Eine logarithmische Skala hat nur Zahlen größer als null
+Error	Fehler
+Escala logarítmica	Logarithmische Skala
+Escribe dónde están los valores	Geben Sie an, wo die Werte stehen
+Escribe un número entre {} y {}	Geben Sie eine Zahl zwischen {} und {} ein
+Este tipo de gráfico no tiene ejes	Dieser Diagrammtyp hat keine Achsen
+Estos datos no se pueden poner al revés	Diese Daten können nicht getauscht werden
+Etiquetas de	Beschriftung von
+Exponencial	Exponentiell
+Extremo exterior	Außen am Ende
+Extremo interior	Innen am Ende
+Grado	Grad
+Gráfico…	Diagramm…
+Hay demasiados datos para cambiarlos aquí	Es sind zu viele Daten, um sie hier zu ändern
+Horizontal (X)	Horizontal (X)
+Horizontal (categorías)	Horizontal (Kategorien)
+Horizontal (valores)	Horizontal (Werte)
+Intervalo	Intervall
+La primera fila son los nombres. También se puede pegar una tabla.	Die erste Zeile enthält die Namen. Auch Tabellen lassen sich einfügen.
+Lo que se deje en blanco es automático.	Was leer bleibt, ist automatisch.
+Logarítmica	Logarithmisch
+Líneas suaves	Geglättete Linien
+Marcador	Markierung
+Marcadores en los puntos	Markierungen an den Punkten
+Media móvil	Gleitender Durchschnitt
+Máximo, mínimo y cierre	Höchst, Tiefst und Schluss
+Apertura, máximo, mínimo y cierre	Eröffnung, Höchst, Tiefst und Schluss
+No hay esa hoja	Dieses Blatt gibt es nicht
+Nombre de la serie	Name der Reihe
+Ocultar el eje	Achse ausblenden
+Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Ein Kursdiagramm braucht drei Reihen (Höchst, Tiefst und Schluss) oder vier (Eröffnung, Höchst, Tiefst und Schluss)
+Período	Periode
+Polinómica	Polynomisch
+Potencial	Potenz
+Principal	Haupt
+Prolongar	Verlängern
+Punto	Punkt
+Punto {}	Punkt {}
+Quitar fila	Zeile entfernen
+Quitar serie	Reihe entfernen
+Raya	Strich
+Secundaria	Hilfslinien
+Separación (%)	Abstand (%)
+Separar (%)	Herausziehen (%)
+Serie	Reihe
+Series	Reihen
+Sin apilar	Nicht gestapelt
+Sin barras de error	Keine Fehlerindikatoren
+Sin marcador	Keine Markierung
+Sin tendencia	Kein Trend
+Suave	Geglättet
+Tendencia	Trend
+Toda la serie	Die ganze Reihe
+Todas las series	Alle Reihen
+Todos los datos	Alle Daten
+Un valor para cada punto	Ein Wert je Punkt
+Una serie al menos tiene que quedarse en el eje principal	Mindestens eine Reihe muss auf der Hauptachse bleiben
+Unir los puntos	Punkte verbinden
+Valor fijo	Fester Wert
+Valores de X	X-Werte
+Velas de apertura a cierre	Kerzen von Eröffnung bis Schluss
+Vertical (Y)	Vertikal (Y)
+Vertical (categorías)	Vertikal (Kategorien)
+Vertical (valores)	Vertikal (Werte)
+«{}» no es un número	„{}“ ist keine Zahl
+Ángulo inicial	Startwinkel
+Burbujas	Blase
+Columnas y líneas	Säulen und Linien
+Cotización	Kurs
+Radial	Netz
 # Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
 El archivo del enlace no existe	Die Datei des Links gibt es nicht
 Este enlace no se abre por seguridad: el archivo es un programa	Dieser Link wird aus Sicherheitsgründen nicht geöffnet: Die Datei ist ein Programm
@@ -2681,7 +2778,6 @@ Dos páginas	Zwei Seiten
 El zoom va del 25 al 400 %	Der Zoom reicht von 25 bis 400 %
 Otro porcentaje…	Anderer Prozentwert…
 Página entera	Ganze Seite
-Todos los datos	Alle Daten
 Tres páginas	Drei Seiten
 Una página	Eine Seite
 Recientes…	Zuletzt verwendet…
@@ -2991,7 +3087,6 @@ Lo menor posible	So klein wie möglich
 Lo que se explica	Erklärte Größe
 Los valores de la columna van a	Werte der Spalte gehen nach
 Los valores de la fila van a	Werte der Zeile gehen nach
-Media móvil	Gleitender Durchschnitt
 Mejor solución encontrada: {}. Puede haber otra lejos de los valores de partida	Beste gefundene Lösung: {}. Fern der Startwerte kann es eine andere geben
 Método	Methode
 No lineal	Nichtlinear
@@ -3155,7 +3250,6 @@ Ancho de columna y alto de fila	Spaltenbreite und Zeilenhöhe
 Ancho de columna y alto de fila…	Spaltenbreite und Zeilenhöhe…
 Ancho de la columna (cm)	Spaltenbreite (cm)
 De puntos	Gepunktet
-Discontinua	Gestrichelt
 El alto, en todas las filas	Höhe für alle Zeilen
 Entre las columnas	Zwischen den Spalten
 Entre las filas	Zwischen den Zeilen
