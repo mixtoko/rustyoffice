@@ -383,7 +383,8 @@ impl Editor {
                         // The neighbours share the line: theirs would win or be drawn too.
                         sides.extend((b == c.from && on.left).then_some("right"));
                         sides.extend((a == c.to && on.right).then_some("left"));
-                    } else if over {
+                    } else if c.from <= a && b <= c.to {
+                        // A wider one is left alone: the line would go on past the chosen cells.
                         sides.extend((Some(k) == above && on.top).then_some("bottom"));
                         sides.extend((Some(k) == below && on.bottom).then_some("top"));
                     }
