@@ -6,8 +6,11 @@
 //! text × pattern and no pattern can hang the window. The pattern has no backreferences;
 //! the replacement does (`$1`, `&`). Pure Rust, no dependencies.
 
+mod format;
 #[cfg(test)]
 mod tests;
+
+pub use format::{covers, join, Format, Letters};
 
 /// How to search.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -323,11 +326,13 @@ pub struct Pattern {
     classes: Vec<Class>,
     /// Capture groups, the whole match included.
     groups: usize,
+    /// Only where it looks like this. Whoever looks for it has to check it.
+    format: Format,
 }
 
 impl Pattern {
     pub fn new(what: &str, o: Options) -> Result<Pattern, RegexError> {
-        let mut p = Pattern { o, literal: vec![], prog: vec![], classes: vec![], groups: 1 };
+        let mut p = Pattern { o, literal: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default() };
         if !o.regex {
             p.literal = what.chars().map(|c| fold(c, o.caps)).collect();
             return Ok(p);
@@ -349,13 +354,24 @@ impl Pattern {
     }
     /// Finds nothing.
     pub fn nothing() -> Pattern {
-        Pattern { o: Options::default(), literal: vec![], prog: vec![], classes: vec![], groups: 1 }
+        Pattern { o: Options::default(), literal: vec![], prog: vec![], classes: vec![], groups: 1, format: Format::default() }
     }
     pub fn options(&self) -> Options {
         self.o
     }
+    pub fn with_format(mut self, f: Format) -> Pattern {
+        self.format = f;
+        self
+    }
+    pub fn format(&self) -> &Format {
+        &self.format
+    }
     /// Nothing to find.
     pub fn empty(&self) -> bool {
+        self.no_text() && self.format.empty()
+    }
+    /// Any text, if it has the format.
+    pub fn no_text(&self) -> bool {
         if self.o.regex { self.prog.len() <= 3 } else { self.literal.is_empty() }
     }
     fn set(&mut self, i: Ins) -> Result<usize, RegexError> {

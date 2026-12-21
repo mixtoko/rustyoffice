@@ -2599,6 +2599,96 @@ tecla::Mayús	Maj
 tecla::Intro	Retorn
 tecla::Supr	Supr
 tecla::AvPág	AvPàg
+# Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
+El archivo del enlace no existe	El fitxer de l’enllaç no existeix
+Este enlace no se abre por seguridad: el archivo es un programa	Aquest enllaç no s’obre per seguretat: el fitxer és un programa
+Este enlace no se abre por seguridad: la ruta no es normal	Aquest enllaç no s’obre per seguretat: el camí no és normal
+Este enlace no se abre por seguridad: lleva a otro equipo de la red	Aquest enllaç no s’obre per seguretat: porta a un altre equip de la xarxa
+Este enlace no se abre por seguridad: solo se abren documentos, imágenes, sonido y vídeo	Aquest enllaç no s’obre per seguretat: només s’obren documents, imatges, so i vídeo
+Guarda antes el documento: el enlace depende de su carpeta	Desa abans el document: l’enllaç depèn de la seva carpeta
+No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado	No s’ha pogut obrir cap programa de correu: comprova que n’hi ha un d’instal·lat i triat com a predeterminat
+Código QR…	Codi QR…
+Insertar código QR…	Insereix un codi QR…
+Copia guardada en {}	Còpia desada a {}
+Buscar una orden	Cerca una ordre
+Pantalla completa	Pantalla completa
+Repetir la última orden	Repeteix l’última ordre
+Buscar una orden…	Cerca una ordre…
+El enlace del documento lleva a este archivo de tu equipo.	L’enllaç del document porta a aquest fitxer del teu equip.
+¿Abrir este archivo?	Vols obrir aquest fitxer?
+Ábrelo solo si te fías de quien te ha dado el documento.	Obre’l només si et fies de qui t’ha donat el document.
+Cerrar todo	Tanca-ho tot
+Enviar por correo…	Envia per correu…
+Guardar todo	Desa-ho tot
+Guardar una copia…	Desa una còpia…
+La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	La còpia d’un CSV és un altre CSV: per passar-lo a un llibre, fes servir Desa com a
+Recargar	Torna a carregar
+Se pierden los cambios que no has guardado.	Es perden els canvis que no has desat.
+Todo guardado	Tot desat
+Una copia va en otro archivo: para este, usa Guardar	Una còpia va en un altre fitxer: per a aquest, fes servir Desa
+Volver a la versión guardada	Torna a la versió desada
+Volver a la versión guardada…	Torna a la versió desada…
+¿Volver a la versión guardada de «{}»?	Vols tornar a la versió desada de «{}»?
+Buscar por formato	Cerca per format
+Como en el cursor	Com al cursor
+Cualquier formato	Qualsevol format
+El tamaño no es un número	La mida no és un nombre
+Indiferente	Indiferent
+Letra	Lletra
+Campo siguiente	Camp següent
+Casilla	Casella
+Cuadro combinado…	Quadre combinat…
+Escribe al menos una opción	Escriu almenys una opció
+Eso no es una fecha	Això no és una data
+Hoy	Avui
+Lista desplegable	Llista desplegable
+Lista desplegable…	Llista desplegable…
+No hay campos que rellenar	No hi ha camps per omplir
+Opciones, una en cada línea	Opcions, una a cada línia
+Propiedades del campo	Propietats del camp
+Propiedades del campo…	Propietats del camp…
+Quitar el campo	Treu el camp
+Salir de pantalla completa	Surt de la pantalla completa
+Abriendo el programa de correo…	S’està obrint el programa de correu…
+Correo preparado: revísalo y envíalo tú	Correu preparat: revisa’l i envia’l tu
+No se ha podido preparar la copia	No s’ha pogut preparar la còpia
+Archivo	Fitxer
+Ayuda	Ajuda
+Ejecutar	Executa
+Herramientas	Eines
+Ninguna orden se llama así	Cap ordre no es diu així
+Alta (25 %)	Alta (25 %)
+Baja (7 %)	Baixa (7 %)
+Código QR	Codi QR
+Es demasiado largo para un código QR	És massa llarg per a un codi QR
+Escribe el texto o la dirección del código	Escriu el text o l’adreça del codi
+Media (15 %)	Mitjana (15 %)
+Máxima (30 %)	Màxima (30 %)
+Resistencia a manchas y dobleces	Resistència a taques i plecs
+Texto o dirección web	Text o adreça web
+Documentos recientes	Documents recents
+Fijar en la lista (espacio)	Fixa a la llista (espai)
+Quitar de la lista (Supr)	Treu de la llista (Supr)
+Quitar de los fijados	Treu dels fixats
+Sin vista previa	Sense previsualització
+Todavía no hay nada que repetir	Encara no hi ha res per repetir
+Ajustar a la selección	Ajusta a la selecció
+Ajustar al ancho	Ajusta a l’amplada
+Ancho de los datos	Amplada de les dades
+Ancho de página	Amplada de la pàgina
+Cuatro páginas	Quatre pàgines
+Dos páginas	Dues pàgines
+El zoom va del 25 al 400 %	El zoom va del 25 al 400 %
+Otro porcentaje…	Un altre percentatge…
+Página entera	Pàgina sencera
+Todos los datos	Totes les dades
+Tres páginas	Tres pàgines
+Una página	Una pàgina
+Recientes…	Recents…
+Buscar por formato y estilo (Alt+F)	Cerca per format i estil (Alt+F)
+Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Formulari protegit: fes clic en un camp, o Tabulador per anar al següent
+Campos de formulario…	Camps de formulari…
+Escribe aquí	Escriu aquí
 # Curves, guides, masters and slides from elsewhere
 Campo…	Camp…
 Curvas y puntos…	Corbes i punts…

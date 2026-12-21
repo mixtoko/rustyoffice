@@ -738,6 +738,34 @@ Pestaña siguiente	Próxima aba
 Presentar desde esta diapositiva	Iniciar neste slide
 Carácter…	Caractere…
 Leyendo las letras instaladas…	Lendo as fontes instaladas…
+# Commands every application has
+El archivo del enlace no existe	O arquivo do link não existe
+Pantalla completa	Tela inteira
+Salir de pantalla completa	Sair da tela inteira
+Archivo	Arquivo
+Guardar todo	Salvar tudo
+Guardar una copia…	Salvar uma cópia…
+Copia guardada en {}	Cópia salva em {}
+Todo guardado	Tudo salvo
+Lista desplegable	Lista suspensa
+Lista desplegable…	Lista suspensa…
+Enviar por correo…	Enviar por e-mail…
+Abriendo el programa de correo…	Abrindo o programa de e-mail…
+¿Abrir este archivo?	Abrir este arquivo?
+El enlace del documento lleva a este archivo de tu equipo.	O link do documento leva a este arquivo do seu computador.
+Volver a la versión guardada	Voltar à versão salva
+Volver a la versión guardada…	Voltar à versão salva…
+¿Volver a la versión guardada de «{}»?	Voltar à versão salva de “{}”?
+Se pierden los cambios que no has guardado.	As alterações não salvas serão perdidas.
+Una copia va en otro archivo: para este, usa Guardar	Uma cópia vai em outro arquivo: para este, use Salvar
+La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	A cópia de um CSV é outro CSV: para convertê-lo em pasta de trabalho, use Salvar como
+Guarda antes el documento: el enlace depende de su carpeta	Salve antes o documento: o link depende da pasta dele
+Este enlace no se abre por seguridad: el archivo es un programa	Este link não é aberto por segurança: o arquivo é um programa
+Este enlace no se abre por seguridad: la ruta no es normal	Este link não é aberto por segurança: o caminho não é normal
+Este enlace no se abre por seguridad: lleva a otro equipo de la red	Este link não é aberto por segurança: leva a outro computador da rede
+Este enlace no se abre por seguridad: solo se abren documentos, imágenes, sonido y vídeo	Este link não é aberto por segurança: só se abrem documentos, imagens, som e vídeo
+No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado	Não foi possível abrir um programa de e-mail: verifique se há um instalado e definido como padrão
+Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Formulário protegido: clique em um campo, ou Tab para ir ao próximo
 # Curves, guides, masters and slides from elsewhere
 Intersecar	Interseção
 Cambiar el nombre	Alterar o nome

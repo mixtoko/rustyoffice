@@ -357,6 +357,7 @@ impl App {
                 } else if any {
                     v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs)]);
                 }
+                self.file_options(&mut v);
                 if matches!(self.view(), Some(View::Sheet(_) | View::Word(_))) {
                     v.push(op("Guardar como plantilla…", "", Action::Common(super::common::Op::SaveTemplate)));
                 }
@@ -367,6 +368,7 @@ impl App {
                 v.extend(self.password_menu());
                 if !self.tabs.is_empty() {
                     v.extend([rule(), op("Ver con LibreOffice", "", Action::Libreoffice), op("Cerrar", "Ctrl+W", Action::CloseCurrent)]);
+                    v.extend(self.close_options());
                 }
                 v
             }
@@ -381,7 +383,7 @@ impl App {
             },
             Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(format!("{f}").replace('.', ","), "", Action::LineRule(i as u8))).collect(),
             Action::InsertMenu => {
-                let mut v = vec![op("Tabla…", "", Action::TableMenu), op("Imagen…", "", Action::Image), op("Ecuación…", "", Action::Equation), op("Salto de página", "Ctrl+Intro", Action::PageBreak)];
+                let mut v = vec![op("Tabla…", "", Action::TableMenu), op("Imagen…", "", Action::Image), op("Código QR…", "", Action::Shared(super::shared::Cmd::Qr)), op("Ecuación…", "", Action::Equation), op("Salto de página", "Ctrl+Intro", Action::PageBreak)];
                 v.extend(self.writer_insert_menu());
                 if matches!(self.view(), Some(View::Word(_))) {
                     v.extend(self.layout_insert_options());

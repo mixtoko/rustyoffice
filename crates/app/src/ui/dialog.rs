@@ -13,6 +13,7 @@ mod data;
 mod format;
 mod function_wizard;
 mod cell_styles;
+pub(in crate::ui) use cell_styles::style_label;
 mod chart;
 mod filter_values;
 mod image;
@@ -347,6 +348,8 @@ impl App {
             Ok(()) => {
                 self.dialog = Some(d);
                 self.close_dialog();
+                self.open_linked();
+                self.put_qr();
             }
             Err(e) => {
                 d.note = Some(e);

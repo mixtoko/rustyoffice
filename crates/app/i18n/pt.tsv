@@ -2599,6 +2599,96 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Delete
 tecla::AvPág	PgDn
+# Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
+El archivo del enlace no existe	O ficheiro da ligação não existe
+Este enlace no se abre por seguridad: el archivo es un programa	Esta ligação não é aberta por segurança: o ficheiro é um programa
+Este enlace no se abre por seguridad: la ruta no es normal	Esta ligação não é aberta por segurança: o caminho não é normal
+Este enlace no se abre por seguridad: lleva a otro equipo de la red	Esta ligação não é aberta por segurança: leva a outro computador da rede
+Este enlace no se abre por seguridad: solo se abren documentos, imágenes, sonido y vídeo	Esta ligação não é aberta por segurança: só se abrem documentos, imagens, som e vídeo
+Guarda antes el documento: el enlace depende de su carpeta	Guarde primeiro o documento: a ligação depende da sua pasta
+No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado	Não foi possível abrir um programa de correio: verifique se há um instalado e predefinido
+Código QR…	Código QR…
+Insertar código QR…	Inserir código QR…
+Copia guardada en {}	Cópia guardada em {}
+Buscar una orden	Procurar um comando
+Pantalla completa	Ecrã inteiro
+Repetir la última orden	Repetir o último comando
+Buscar una orden…	Procurar um comando…
+El enlace del documento lleva a este archivo de tu equipo.	A ligação do documento leva a este ficheiro do seu computador.
+¿Abrir este archivo?	Abrir este ficheiro?
+Ábrelo solo si te fías de quien te ha dado el documento.	Abra-o só se confia em quem lhe deu o documento.
+Cerrar todo	Fechar tudo
+Enviar por correo…	Enviar por correio…
+Guardar todo	Guardar tudo
+Guardar una copia…	Guardar uma cópia…
+La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	A cópia de um CSV é outro CSV: para o passar a livro, use Guardar como
+Recargar	Recarregar
+Se pierden los cambios que no has guardado.	Perdem-se as alterações que não guardou.
+Todo guardado	Tudo guardado
+Una copia va en otro archivo: para este, usa Guardar	Uma cópia vai para outro ficheiro: para este, use Guardar
+Volver a la versión guardada	Voltar à versão guardada
+Volver a la versión guardada…	Voltar à versão guardada…
+¿Volver a la versión guardada de «{}»?	Voltar à versão guardada de «{}»?
+Buscar por formato	Procurar por formato
+Como en el cursor	Como no cursor
+Cualquier formato	Qualquer formato
+El tamaño no es un número	O tamanho não é um número
+Indiferente	Indiferente
+Letra	Letra
+Campo siguiente	Campo seguinte
+Casilla	Caixa
+Cuadro combinado…	Caixa de combinação…
+Escribe al menos una opción	Escreva pelo menos uma opção
+Eso no es una fecha	Isso não é uma data
+Hoy	Hoje
+Lista desplegable	Lista pendente
+Lista desplegable…	Lista pendente…
+No hay campos que rellenar	Não há campos para preencher
+Opciones, una en cada línea	Opções, uma por linha
+Propiedades del campo	Propriedades do campo
+Propiedades del campo…	Propriedades do campo…
+Quitar el campo	Retirar o campo
+Salir de pantalla completa	Sair do ecrã inteiro
+Abriendo el programa de correo…	A abrir o programa de correio…
+Correo preparado: revísalo y envíalo tú	Mensagem pronta: reveja-a e envie-a
+No se ha podido preparar la copia	Não foi possível preparar a cópia
+Archivo	Ficheiro
+Ayuda	Ajuda
+Ejecutar	Executar
+Herramientas	Ferramentas
+Ninguna orden se llama así	Nenhum comando se chama assim
+Alta (25 %)	Alta (25%)
+Baja (7 %)	Baixa (7%)
+Código QR	Código QR
+Es demasiado largo para un código QR	É demasiado longo para um código QR
+Escribe el texto o la dirección del código	Escreva o texto ou o endereço do código
+Media (15 %)	Média (15%)
+Máxima (30 %)	Máxima (30%)
+Resistencia a manchas y dobleces	Resistência a manchas e dobras
+Texto o dirección web	Texto ou endereço web
+Documentos recientes	Documentos recentes
+Fijar en la lista (espacio)	Fixar na lista (espaço)
+Quitar de la lista (Supr)	Retirar da lista (Del)
+Quitar de los fijados	Desafixar
+Sin vista previa	Sem pré-visualização
+Todavía no hay nada que repetir	Ainda não há nada para repetir
+Ajustar a la selección	Ajustar à seleção
+Ajustar al ancho	Ajustar à largura
+Ancho de los datos	Largura dos dados
+Ancho de página	Largura da página
+Cuatro páginas	Quatro páginas
+Dos páginas	Duas páginas
+El zoom va del 25 al 400 %	O zoom vai de 25 a 400%
+Otro porcentaje…	Outra percentagem…
+Página entera	Página inteira
+Todos los datos	Todos os dados
+Tres páginas	Três páginas
+Una página	Uma página
+Recientes…	Recentes…
+Buscar por formato y estilo (Alt+F)	Procurar por formato e estilo (Alt+F)
+Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Formulário protegido: clique num campo, ou Tab para ir para o seguinte
+Campos de formulario…	Campos de formulário…
+Escribe aquí	Escreva aqui
 # Curves, guides, masters and slides from elsewhere
 Campo…	Campo…
 Curvas y puntos…	Curvas e pontos…

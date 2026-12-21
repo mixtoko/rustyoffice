@@ -56,7 +56,7 @@ impl Editor {
     pub(super) fn save_tracking(&mut self) {
         let wants = self.doc.track_changes;
         let has = self.part_of("settings").and_then(|p| self.q.xml(&p).ok()).and_then(|n| n.child("trackRevisions").map(|x| x.active())).unwrap_or(false);
-        if wants == has {
+        if wants == has || self.forms_only {
             return;
         }
         let is_blank = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:settings xmlns:w=\"{W}\"/>");

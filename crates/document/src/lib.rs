@@ -303,6 +303,8 @@ pub struct Font {
     pub len: u32,
     /// It is literal text, and not an element that counts as one character.
     pub text: bool,
+    /// Form field it is in (a content control, or the start of an old field), or zero.
+    pub form: u32,
     /// Text deleted with track changes: it is shown, but it is not typed into.
     pub deleted: bool,
 }
@@ -562,6 +564,8 @@ pub struct Document {
     pub comments: Vec<Comment>,
     /// There are tracked changes.
     pub has_changes: bool,
+    /// There are form fields to fill in.
+    pub forms: bool,
     /// Changes are shown (inserted underlined, deleted struck through); otherwise, as accepted.
     pub show_changes: bool,
     /// What is typed is recorded as a change.

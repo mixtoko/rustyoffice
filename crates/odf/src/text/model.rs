@@ -381,6 +381,30 @@ pub enum ChangeKind {
     Deleted,
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum FormKind {
+    #[default]
+    Rich,
+    Text,
+    Check(bool),
+    /// Text and value of each one. In the old ones, which is chosen: they have no content.
+    List { items: Vec<(String, String)>, free: bool, chosen: Option<usize> },
+    /// Word's date picture, language and date (`2026-12-21T00:00:00Z`).
+    Date { format: String, lang: String, day: String },
+}
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Form {
+    pub name: String,
+    pub tag: String,
+    /// As in `w:lock`.
+    pub lock: String,
+    /// What it shows is the hint, not something filled in.
+    pub hint: bool,
+    pub kind: FormKind,
+    /// A field from before the content controls (`FORMTEXT`…).
+    pub old: bool,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum Ins {
     Text { t: String, style: Option<String>, pc: PropC },
@@ -390,6 +414,9 @@ pub enum Ins {
     /// Target: address or `#bookmark`.
     LinkStart(String),
     LinkEnd,
+    /// A form field, whose content goes until `FormEnd`.
+    FormStart(Box<Form>),
+    FormEnd,
     BookmarkStart(String),
     BookmarkEnd(String),
     Note { final_: bool, body: Vec<Block>, pc: PropC },
@@ -625,6 +652,8 @@ pub struct Doc {
     pub line_numbering: Option<LineNumbering>,
     pub hyphen: HyphenSettings,
     pub merge_source: Option<MergeSource>,
+    /// Only its form fields can be changed.
+    pub forms_only: bool,
     /// Of the footnotes and of the endnotes.
     pub note_numbers: [NoteNumbers; 2],
     /// Bibliographic sources, and whether they are cited by number.

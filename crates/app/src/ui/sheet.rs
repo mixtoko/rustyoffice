@@ -152,6 +152,7 @@ impl App {
             }
             v.go_to_cell(f, col);
             let same = v.sheet().is_some_and(|h| v.workbook.edit_text(&h, f, col) == text);
+            self.note_cell(&text);
             if !same && (self.edit(|e, v| e.write(&mut v.workbook, c.sheet, vec![(f, col, text)])).is_none() || !self.validate_typed(c.sheet, f, col)) {
                 // Stays open so it can be fixed.
                 if let Some(p) = self.tabs.get_mut(self.current) {

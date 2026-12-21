@@ -636,6 +636,20 @@ elige antes una forma con texto	select a shape with text first
 el vídeo y el sonido ya usan el clic para reproducirse	video and sound already use the click to play
 no existe esa acción	that action does not exist
 solo se admiten direcciones web y de correo	only web and email addresses are accepted
+# Forms
+Escribe aquí	Type here
+aquí no cabe un campo	a field does not fit here
+aquí no se puede escribir	you cannot type here
+el documento está protegido: solo se pueden rellenar sus campos	the document is protected: only its fields can be filled in
+elige un valor de la lista	choose a value from the list
+en una casilla no se escribe: púlsala	a check box is not typed in: click it
+esa opción no está en la lista	that option is not in the list
+ese campo es de otro tipo	that field is of another kind
+ese campo está bloqueado	that field is locked
+ese campo no se puede cambiar aquí	that field cannot be changed here
+los campos antiguos se rellenan, pero no se cambian aquí	old fields can be filled in, but not changed here
+no se encuentra el campo	the field cannot be found
+ya hay un campo aquí	there is already a field here
 # References, tables and sections of the text documents
 ese documento está vacío	that document is empty
 No hay fuentes en el documento.	There are no sources in the document.

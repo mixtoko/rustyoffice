@@ -52,6 +52,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     l.bytes = Some(b);
     l.absolute_tabs = absolute_tabs(&settings);
     l.page_zero = page_zero(&content);
+    l.doc.forms_only = setting(&settings, "ProtectForm", "true");
     l.read_all(&styles)?;
     if macros {
         l.doc.warn("Las macros no se ejecutan ni se conservan al guardar.");
@@ -62,8 +63,11 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
 /// LibreOffice measures tabs from the indent unless the document says otherwise
 /// (as Word and the ODT files written here do).
 fn absolute_tabs(settings: &[u8]) -> bool {
+    setting(settings, "TabsRelativeToIndent", "false")
+}
+fn setting(settings: &[u8], name: &str, value: &str) -> bool {
     let s = String::from_utf8_lossy(settings);
-    s.find("\"TabsRelativeToIndent\"").is_some_and(|i| s[i..].split('<').next().is_some_and(|v| v.ends_with(">false")))
+    s.find(&format!("\"{name}\"")).is_some_and(|i| s[i..].split('<').next().is_some_and(|v| v.rsplit('>').next() == Some(value)))
 }
 
 #[derive(Clone, Default)]
@@ -73,6 +77,8 @@ struct Ctx {
 }
 
 struct Reader<'a> {
+    /// Old fields still open, and whether each one is of a form.
+    open_marks: Vec<bool>,
     absolute_tabs: bool,
     /// `style:page-number="0"` is page 0: before ODF 1.3 it meant that there was no number.
     page_zero: bool,
@@ -127,6 +133,7 @@ impl<'a> Reader<'a> {
         let mut l = Reader {
             absolute_tabs: false,
             page_zero: false,
+            open_marks: vec![],
             doc: Doc::default(),
             q,
             bytes: None,
@@ -1012,6 +1019,32 @@ impl<'a> Reader<'a> {
                 o.push(Ins::LinkStart(target));
                 self.inline(x, &c, o, spacing);
                 o.push(Ins::LinkEnd);
+            }
+            "loext:content-control" => match super::forms::from_control(x) {
+                Some(f) => {
+                    o.push(Ins::FormStart(Box::new(f)));
+                    self.inline(x, ctx, o, spacing);
+                    o.push(Ins::FormEnd);
+                }
+                None => self.inline(x, ctx, o, spacing),
+            },
+            "field:fieldmark" => {
+                if let Some(f) = super::forms::from_mark(x) {
+                    o.extend([Ins::FormStart(Box::new(f)), Ins::FormEnd]);
+                    *spacing = false;
+                }
+            }
+            "field:fieldmark-start" => {
+                let f = super::forms::from_mark(x);
+                self.open_marks.push(f.is_some());
+                o.extend(f.map(|f| Ins::FormStart(Box::new(f))));
+                *spacing = false;
+            }
+            "field:fieldmark-end" => {
+                if self.open_marks.pop() == Some(true) {
+                    o.push(Ins::FormEnd);
+                }
+                *spacing = false;
             }
             "text:bookmark" | "text:reference-mark" => {
                 let n = x.attr("text:name").unwrap_or("").to_string();

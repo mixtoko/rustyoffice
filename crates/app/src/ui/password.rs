@@ -47,6 +47,8 @@ pub enum SavePurpose {
     RemovePassword,
     /// Save without its password to modify or its read-only recommendation.
     Unrestrict,
+    /// Save a copy: the tab goes on with its own file.
+    Copy,
 }
 
 impl SavePurpose {
@@ -348,7 +350,7 @@ impl App {
             }
         }
     }
-    fn save_as_for(&mut self, wanted: SavePurpose) -> Option<WindowCommand> {
+    pub(super) fn save_as_for(&mut self, wanted: SavePurpose) -> Option<WindowCommand> {
         let mut r = self.save_as();
         if let Some(WindowCommand::SaveAs { purpose, .. }) = &mut r {
             *purpose = wanted;
@@ -366,10 +368,11 @@ impl App {
             SavePurpose::SetPassword => self.ask_new_password(id, &path),
             SavePurpose::RemovePassword => self.save_unprotected(id, path),
             SavePurpose::Unrestrict => self.save_unrestricted(id, path),
+            SavePurpose::Copy => self.save_copy_to(id, path),
         }
     }
     /// `save_to` for a file that is not the answer to an export to PDF still waiting for its own.
-    fn save_not_export(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
+    pub(super) fn save_not_export(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
         let pdf = std::mem::take(&mut self.wants_pdf);
         let r = self.save_to(id, path);
         self.wants_pdf = pdf;

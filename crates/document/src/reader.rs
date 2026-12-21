@@ -29,6 +29,8 @@ struct Field {
     link: Option<Arc<str>>,
     /// What a form checkbox or drop-down shows.
     control: Option<String>,
+    /// Its element, if it is a form field.
+    form: u32,
     /// The result saved in the file, for a live field.
     cache: String,
 }
@@ -97,6 +99,9 @@ struct DocReader<'a> {
     deleted: bool,
     /// Of the paragraph being read.
     fonts: Vec<Font>,
+    /// Content control being read, if it can be filled in.
+    form: u32,
+    forms: bool,
 }
 
 fn emu(n: &Node, k: &str) -> f32 {
@@ -118,7 +123,17 @@ fn compatible(b: &[u8]) -> bool {
         || b.starts_with(&[0x1F, 0x8B, 8])
 }
 
+/// If a content control is one to fill in, and not a picture or a table of contents.
+pub(crate) fn fillable(x: &Node) -> bool {
+    x.is("sdt") && x.child("sdtPr").is_none_or(|p| !p.children.iter().any(|h| matches!(&*h.name, "docPartObj" | "docPartList" | "picture" | "group" | "equation" | "citation" | "bibliography" | "repeatingSection" | "repeatingSectionItem")))
+}
+
 impl DocReader<'_> {
+    fn enter_form(&mut self, x: &Node) {
+        if fillable(x) {
+            self.form = x.id;
+        }
+    }
     fn warn(&mut self, s: &str) {
         if self.warnings.len() < 100 {
             self.warnings.insert(s.into());
@@ -154,7 +169,10 @@ impl DocReader<'_> {
             }
             "sdt" => {
                 if let Some(c) = x.child("sdtContent") {
+                    let outer = self.form;
+                    self.enter_form(x);
                     self.blocks_in(c, est, v);
+                    self.form = outer;
                 }
             }
             "ins" | "moveTo" | "customXml" | "smartTag" => self.blocks_in(x, est, v),
@@ -184,7 +202,9 @@ impl DocReader<'_> {
     fn put(&mut self, v: &mut Vec<Run>, p: &Arc<PropC>, c: RunContent, id: u32, text: bool) {
         let len = c.len() as u32;
         if len > 0 {
-            self.fonts.push(Font { id, len, text, deleted: self.deleted });
+            let form = self.fields.iter().rev().map(|k| k.form).find(|f| *f != 0).unwrap_or(self.form);
+            self.forms |= form != 0;
+            self.fonts.push(Font { id, len, text, form, deleted: self.deleted });
         }
         set(v, p, c);
     }
@@ -308,7 +328,10 @@ impl DocReader<'_> {
                 }
                 "sdt" => {
                     if let Some(c) = x.child("sdtContent") {
+                        let outer = self.form;
+                        self.enter_form(x);
                         self.content(c, base, link, v);
+                        self.form = outer;
                     }
                 }
                 "smartTag" | "customXml" | "dir" | "bdo" => self.content(x, base, link, v),
@@ -363,7 +386,7 @@ impl DocReader<'_> {
             match &*x.name {
                 "fldChar" => match x.attr("fldCharType") {
                     Some("begin") if self.fields.len() < 100 => {
-                        self.fields.push(Field { instr: String::new(), result: false, kind: FieldKind::Other, link: None, control: x.child("ffData").and_then(control), cache: String::new() })
+                        self.fields.push(Field { instr: String::new(), result: false, kind: FieldKind::Other, link: None, control: x.child("ffData").and_then(control), form: if x.child("ffData").is_some() { x.id } else { 0 }, cache: String::new() })
                     }
                     Some("separate") => {
                         if let Some(k) = self.fields.last_mut() {
@@ -382,7 +405,9 @@ impl DocReader<'_> {
                                 FieldKind::Live if inside => self.put(v, c, live_field(&k.instr, k.cache), 0, false),
                                 FieldKind::Other if inside => {
                                     if let Some(t) = k.control {
+                                        let outer = std::mem::replace(&mut self.form, k.form);
                                         self.put(v, c, RunContent::Text(t), 0, false);
+                                        self.form = outer;
                                     }
                                 }
                                 _ => {}
@@ -906,20 +931,20 @@ impl DocReader<'_> {
             .child("tblGrid")
             .map(|g| g.all_items("gridCol").take(500).map(|c| twips(c, "w").unwrap_or(0.).max(0.)).collect())
             .unwrap_or_default();
-        let mut trs: Vec<&Node> = vec![];
-        fn join<'a>(n: &'a Node, k: &str, v: &mut Vec<&'a Node>) {
+        let mut trs: Vec<(&Node, u32)> = vec![];
+        fn join<'a>(n: &'a Node, k: &str, form: u32, v: &mut Vec<(&'a Node, u32)>) {
             for x in &n.children {
                 if x.is(k) {
-                    v.push(x);
+                    v.push((x, form));
                 } else if matches!(&*x.name, "sdt" | "sdtContent" | "ins" | "customXml") {
-                    join(x, k, v);
+                    join(x, k, if fillable(x) { x.id } else { form }, v);
                 }
             }
         }
-        join(n, "tr", &mut trs);
+        join(n, "tr", self.form, &mut trs);
         let mut rows: Vec<Row> = vec![];
         let nf = trs.len();
-        for (fi, tr) in trs.into_iter().enumerate() {
+        for (fi, (tr, row_form)) in trs.into_iter().enumerate() {
             let trp = tr.child("trPr").unwrap_or(&empty);
             let v = |k: &str| trp.child(k).and_then(|x| x.num::<usize>("val")).unwrap_or(0).min(500);
             // Its text says so too, in case it is not marked on its own.
@@ -941,10 +966,10 @@ impl DocReader<'_> {
                 cells: vec![],
             };
             let mut tcs = vec![];
-            join(tr, "tc", &mut tcs);
+            join(tr, "tc", row_form, &mut tcs);
             let nc = tcs.len();
             let mut col = f.before;
-            for (ci, tc) in tcs.into_iter().enumerate() {
+            for (ci, (tc, form)) in tcs.into_iter().enumerate() {
                 let tcp = tc.child("tcPr").unwrap_or(&empty);
                 let columns = tcp.child("gridSpan").and_then(|x| x.num::<usize>("val")).unwrap_or(1).clamp(1, 500);
                 let mut cond: Vec<&str> = vec!["wholeTable"];
@@ -1011,7 +1036,9 @@ impl DocReader<'_> {
                     Some(m) if m.attr("val") == Some("restart") => UnionV::Start,
                     Some(_) => UnionV::Continue,
                 };
+                let outer = std::mem::replace(&mut self.form, form);
                 let blocks = self.blocks(tc, &layers);
+                self.form = outer;
                 if tcp.child("textDirection").and_then(|t| t.attr("val")).is_some_and(|t| t != "lrTb") {
                     self.warn("texto vertical de tabla mostrado en horizontal");
                 }
@@ -1389,6 +1416,8 @@ impl Document {
             in_note: false,
             deleted: false,
             fonts: vec![],
+            form: 0,
+            forms: false,
         };
         let mut d = Document {
             background: n.child("background").and_then(|b| b.attr("color")).filter(|c| c.len() == 6).and_then(|c| u32::from_str_radix(c, 16).ok()),
@@ -1431,6 +1460,7 @@ impl Document {
         *images = l.images;
         d.notes = l.notes;
         d.has_changes = l.has_changes;
+        d.forms = l.forms;
         // Title, subject and author only matter to the fields that show them.
         let mut alive = false;
         all_paragraphs(&d, &mut |p| alive |= p.chunks.iter().any(|t| matches!(t.content, RunContent::Field(_))));

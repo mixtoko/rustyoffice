@@ -133,6 +133,8 @@ const COMMON: &[Entry] = &[
     Entry(All, "Ctrl+Z", Action::Undo, "Deshacer"),
     Entry(All, "Ctrl+Y", Action::Redo, "Rehacer"),
     Entry(All, "Ctrl+Mayús+Z", Action::Redo, "Rehacer"),
+    Entry(All, "Ctrl+Mayús+Y", Action::Shared(shared::Cmd::Repeat), "Repetir la última orden"),
+    Entry(All, "Mayús+Esc", Action::Shared(shared::Cmd::Palette), "Buscar una orden"),
     Entry(All, "Ctrl+X", Action::Cut, "Cortar"),
     Entry(All, "Ctrl+C", Action::Copy, "Copiar"),
     Entry(All, "Ctrl+V", Action::Paste, "Pegar"),
@@ -143,6 +145,7 @@ const COMMON: &[Entry] = &[
     Entry(All, "Ctrl++", ELSEWHERE, "Ampliar"),
     Entry(All, "Ctrl+-", ELSEWHERE, "Reducir"),
     Entry(All, "Ctrl+0", ELSEWHERE, "Tamaño real"),
+    Entry(All, "Ctrl+Mayús+J", Action::Shared(shared::Cmd::FullScreen), "Pantalla completa"),
     Entry(All, "F7", ELSEWHERE, "Revisar la ortografía"),
     Entry(All, "F10", ELSEWHERE, "Abrir los menús"),
     Entry(All, "F6", ELSEWHERE, "Pasar de las barras al documento"),
@@ -248,6 +251,7 @@ fn is(s: &str, k: Key, m: Mods) -> bool {
         }
         Key::Enter => key == "Intro",
         Key::Tab => key == "Tab",
+        Key::Esc => key == "Esc",
         Key::PageDown => key == "AvPág",
         Key::PageUp => key == "RePág",
         Key::F2 => key == "F2",
@@ -328,6 +332,10 @@ impl App {
             "" => written,
             s => s,
         }
+    }
+    /// Name and action of what the table does here.
+    pub(super) fn table_orders(&self) -> Vec<(String, Action)> {
+        self.shortcuts().filter(|e| e.2 != ELSEWHERE).map(|e| (crate::lang::tr(e.3).to_string(), e.2)).collect()
     }
     pub(super) fn keys_op(&mut self, a: Do) -> Option<WindowCommand> {
         match a {
@@ -435,6 +443,22 @@ mod tests {
         b.app.appearance().unwrap()
     }
 
+    #[test]
+    fn no_combination_twice() {
+        for t in [COMMON, SPANISH, SPANISH_LIBREOFFICE, LIBREOFFICE, ENGLISH, FRENCH, GERMAN] {
+            for (i, a) in t.iter().enumerate() {
+                let again = t[..i].iter().find(|b| b.1 == a.1 && (a.0 as u8 == b.0 as u8));
+                assert!(again.is_none(), "{}: {} and {}", a.1, a.3, again.map_or("", |b| b.3));
+            }
+        }
+        // The same keys do one thing in texts and another one in sheets.
+        let ctrl = Mods { ctrl: true, ..Default::default() };
+        let mut b = writer();
+        assert_eq!(b.app.key_document(Key::F9, Mods::default()), Some(Action::WriterLayout(Am::UpdateAll)));
+        assert_eq!(b.app.key_document(Key::F3, ctrl), Some(Action::WriterLayout(Am::AutoText)));
+        b.app.make(Action::New);
+        assert_eq!((b.app.key_document(Key::F9, Mods::default()), b.app.key_document(Key::F3, ctrl)), (None, None));
+    }
     #[test]
     fn combinations() {
         assert!(is("Ctrl+Mayús+S", Key::Char('s'), SHIFT) && !is("Ctrl+S", Key::Char('s'), SHIFT));
