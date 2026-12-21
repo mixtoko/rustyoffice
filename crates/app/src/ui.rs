@@ -2,6 +2,9 @@
 mod file;
 mod help;
 mod bar;
+mod picker;
+mod letters;
+mod brush;
 mod clipboard;
 mod clip_io;
 mod common;
@@ -94,6 +97,8 @@ pub enum Event {
     Exist(Vec<bool>),
     /// xdg-activation token of whoever asked to open something here.
     Activate(String),
+    /// The installed fonts have been read, for the list of fonts.
+    Fonts,
     /// Dictionary loaded or suggestions ready.
     Spelling,
     /// Time for the recovery copy (or autosave).
@@ -160,6 +165,7 @@ pub enum Key {
     /// Opens the menus from the keyboard.
     F10,
     F11,
+    F12,
     Char(char),
 }
 #[derive(Clone, Copy, PartialEq, Default, Debug)]
@@ -286,8 +292,13 @@ enum Action {
     Underline,
     Strike,
     Size(i32),
-    SetSize(u8),
-    Font(u8),
+    /// In tenths of a point.
+    SetSize(u16),
+    Font(&'static str),
+    /// The list of fonts, sizes or colours.
+    Picker(picker::Op),
+    /// Format of the letters beyond bold and colour, their case, and the brush.
+    Letters(letters::Op),
     /// Font or fill.
     Color(bool, Option<u32>),
     HAlign(u8),
@@ -388,6 +399,7 @@ enum FieldId {
     Writer(u8),
     Notes,
     Dialog(u8),
+    Picker,
     /// The Name Box, left of the formula bar.
     Rect,
 }
@@ -434,6 +446,8 @@ pub struct App {
     drawn_fields: Vec<(FieldId, bar::DrawnField)>,
     sheet_name: Option<(usize, TextField)>,
     menu: Option<bar::Menu>,
+    picker: picker::State,
+    brush: Option<brush::Brush>,
     filter: Option<filter::Panel>,
     header_footer_panel: Option<area::HeaderFooterPanel>,
     equation: Option<equation::EquationPanel>,
@@ -631,6 +645,8 @@ impl App {
             drawn_fields: vec![],
             sheet_name: None,
             menu: None,
+            picker: Default::default(),
+            brush: None,
             filter: None,
             header_footer_panel: None,
             equation: None,
@@ -684,7 +700,7 @@ impl App {
     }
     /// Something is still left to draw: repaint as soon as possible.
     pub fn partial(&self) -> bool {
-        matches!(self.view(), Some(View::Sheet(v)) if v.partial) || self.animating()
+        matches!(self.view(), Some(View::Sheet(v)) if v.partial) || self.animating() || self.picker_pending()
     }
 
     pub fn open(&mut self, path: PathBuf) {
@@ -927,7 +943,7 @@ impl App {
             Event::Merge(m) => return self.merge_event(m),
             Event::Compare(m) => self.compare_event(m),
             Event::Printer(a) => self.print_notice(a),
-            Event::Exist(_) | Event::Activate(_) | Event::Access(_) => {}
+            Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) => {}
             #[cfg(all(unix, not(target_os = "macos")))]
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
@@ -1045,6 +1061,7 @@ impl App {
         self.paint_data(&mut o, aw, ah, t);
         self.paint_tools(&mut o, aw, ah, t);
         self.paint_menu(&mut o, aw, ah, t);
+        self.paint_picker(&mut o, aw, ah, t);
         self.paint_prompt(&mut o, aw, ah, t);
         self.paint_access(&mut o, t);
         self.painter.paint(&mut l, &o, e, 0., 0.);
@@ -1705,6 +1722,8 @@ impl App {
             Action::FilterClose => {}
             Action::Data(d) => return self.data_op(d),
             Action::Herr(h) => return self.tools_op(h),
+            Action::Picker(o) => return self.picker_op(o),
+            Action::Letters(o) => self.letters_op(o),
             Action::Tab(i) => self.choose(i),
             Action::Close(i) => self.request_close(i),
             Action::CloseCurrent => self.request_close(self.current),
@@ -1843,6 +1862,7 @@ impl App {
             FieldId::Writer(i) => self.writer_field(i),
             FieldId::Notes => self.slides()?.notes_field.as_mut(),
             FieldId::Dialog(i) => self.dialog.as_mut().map(|d| d.fields.entry(i).or_default()),
+            FieldId::Picker => self.picker.open.as_mut().map(|p| &mut p.field),
             FieldId::Rect => self.data.bbox.as_mut(),
         }
     }
@@ -1991,6 +2011,7 @@ impl App {
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
         let a = self.area(x, y);
+        self.picker_press(a);
         if a.is_none() && self.prompt.is_some() {
             return None;
         }
@@ -2046,6 +2067,10 @@ impl App {
             if times == 2 {
                 if let Action::Sheet(i) = a {
                     return self.make(Action::RenameSheet(i));
+                }
+                if a == Action::Letters(letters::Op::Brush) {
+                    self.lock_brush();
+                    return None;
                 }
             }
             return self.make(a);
@@ -2125,6 +2150,9 @@ impl App {
             }
             _ => {}
         }
+        if a != Drag::No && self.use_brush() {
+            return None;
+        }
         let still = (x - self.pressed.0).abs() < 4. && (y - self.pressed.1).abs() < 4.;
         if a != Drag::Selection || !still {
             return None;
@@ -2203,7 +2231,7 @@ impl App {
         if self.imp.dialog.is_some() {
             return self.print_wheel(dy);
         }
-        if self.prompt.is_some() || self.menu.is_some() || self.header_footer_panel.is_some() || self.equation.is_some() || self.writer.dialog.is_some() || self.common_wheel(dy) {
+        if self.picker_wheel(dy) || self.prompt.is_some() || self.menu.is_some() || self.header_footer_panel.is_some() || self.equation.is_some() || self.writer.dialog.is_some() || self.common_wheel(dy) {
             return;
         }
         if self.data.opened() {
@@ -2242,7 +2270,7 @@ impl App {
         self.move_to(x, y);
     }
     pub fn paste(&mut self, s: &str) {
-        if self.paste_special_chars(s) {
+        if self.paste_picker(s) || self.paste_special_chars(s) {
             return;
         }
         let values = std::mem::take(&mut self.values_only);
@@ -2302,6 +2330,9 @@ impl App {
                 _ => None,
             }?;
             return self.reply(a);
+        }
+        if let Some(r) = self.picker_key(k, m, text) {
+            return r;
         }
         if let Some(r) = self.tools_panel_key(k, m, text) {
             return r;
@@ -2464,6 +2495,9 @@ impl App {
         }
         if k == Key::Esc {
             self.show_warnings = false;
+            if self.brush.take().is_some() {
+                return None;
+            }
             if self.internal.take().is_some() {
                 self.mark();
             }

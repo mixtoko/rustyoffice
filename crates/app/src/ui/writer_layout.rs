@@ -108,6 +108,9 @@ pub(super) enum Am {
     // Dialog.
     Focus(u8),
     Change(u8, i8),
+    /// The list of a field with one, or its palette, and the colour chosen.
+    Pick(u8),
+    Color(u8, Option<u32>),
     Accept,
     Cancel,
 }
@@ -200,7 +203,7 @@ impl App {
             Am::Styles => self.toggle_styles(),
             Am::Apply(_) | Am::Modify(_) | Am::Backspace(_) | Am::NewStyle | Am::Others => self.styles_cmd(a),
             Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) => self.nav_cmd(a),
-            Am::Focus(_) | Am::Change(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
+            Am::Focus(_) | Am::Change(..) | Am::Pick(_) | Am::Color(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
             Am::TableBefore(_) | Am::Merge | Am::Divide | Am::CellsMenu | Am::Cells(..) | Am::Sort | Am::TableToText | Am::TextToTable => self.layout_table_cmd(a),
             Am::Columns(_) | Am::PageColorMenu | Am::PageColor(_) | Am::ColumnLine | Am::EvenOdd | Am::PageXOfY | Am::PageFormat | Am::PageBorders | Am::Watermark => self.layout_page_cmd(a),
             Am::TabStops => self.tabs_dialog(),

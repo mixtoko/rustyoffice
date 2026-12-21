@@ -165,11 +165,6 @@ impl App {
     }
     fn style_dialog(&self, e: &StyleInfo) -> Dialog {
         let x = &e.data;
-        let mut fonts: Vec<String> = super::super::sheet::FONTS.iter().map(|s| s.to_string()).collect();
-        let fi = fonts.iter().position(|f| f.eq_ignore_ascii_case(&x.font)).unwrap_or_else(|| {
-            fonts.insert(0, x.font.clone());
-            0
-        });
         // Bases and following styles: the others of the same kind.
         let other_ones: Vec<&StyleInfo> = self.writer_layout.styles.iter().flat_map(|p| &p.list).filter(|o| o.character == e.character && o.id != e.id && !o.id.starts_with('+')).collect();
         let mut bases = vec!["(ninguno)".to_string()];
@@ -177,8 +172,8 @@ impl App {
         let bi = other_ones.iter().position(|o| o.id == x.based).map_or(0, |i| i + 1);
         let mut v = vec![
             ("Nombre", Value::Text(TextField::new(&display_name(&x.name)))),
-            ("Fuente", Value::Choose(fi, fonts)),
-            ("Tamaño (pt)", Value::Text(TextField::new(&format!("{}", x.size).replace('.', ",")))),
+            ("Fuente", Value::Combo(TextField::new(&x.font), picker::Kind::Font)),
+            ("Tamaño (pt)", Value::Combo(TextField::new(&format!("{}", x.size).replace('.', ",")), picker::Kind::Size)),
             ("Color", pick_color(x.color)),
             ("Negrita", Value::Check(x.bold)),
             ("Cursiva", Value::Check(x.italic)),
@@ -236,10 +231,7 @@ impl App {
                 if name.is_empty() {
                     return Err("El estilo necesita un nombre".into());
                 }
-                let font = match &d.fields[1].1 {
-                    Value::Choose(k, l) => l.get(*k).cloned().unwrap_or(before.font.clone()),
-                    _ => before.font.clone(),
-                };
+                let font = Some(d.text(1).trim().to_string()).filter(|f| !f.is_empty()).unwrap_or(before.font.clone());
                 let size = num(2, "Tamaño")?;
                 if !(1. ..=1638.).contains(&size) {
                     return Err("El tamaño va de 1 a 1638 puntos".into());

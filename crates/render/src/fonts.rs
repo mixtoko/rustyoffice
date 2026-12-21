@@ -223,6 +223,42 @@ fn fc() -> Option<&'static Fontconfig> {
     FC.get_or_init(Fontconfig::new).as_ref()
 }
 
+/// Families drawn with the bundled fonts, whatever is installed.
+const BUNDLED_FAMILIES: [&str; 4] = ["Calibri", "Cambria", "Carlito", "Caladea"];
+/// More families than this are not listed.
+const MAX_FAMILIES: usize = 20_000;
+
+/// Every font family that can be used, bundled ones included, sorted by name. It asks the
+/// system (tens of milliseconds with many fonts): call it from another thread.
+pub fn families() -> Vec<String> {
+    let mut v = installed();
+    v.extend(BUNDLED_FAMILIES.map(String::from));
+    v.retain(|f| !f.trim().is_empty() && f.len() <= MAX_FONT_NAME && !f.starts_with('.') && !f.contains(char::is_control));
+    v.sort_by_cached_key(|f| f.to_lowercase());
+    v.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+    v.truncate(MAX_FAMILIES);
+    v
+}
+#[cfg(all(unix, not(target_os = "macos")))]
+fn installed() -> Vec<String> {
+    use fontconfig::{ObjectSet, FC_FONTFORMAT};
+    let list = || {
+        let fc = fc()?;
+        let mut o = ObjectSet::new(fc).ok()?;
+        o.add(FC_FAMILY).ok()?;
+        o.add(FC_FONTFORMAT).ok()?;
+        let set = fontconfig::list_fonts(&Pattern::new(fc).ok()?, Some(&o)).ok()?;
+        // Bitmap and PostScript Type 1 fonts are not read here (`Face::fresh`).
+        let read = |p: &Pattern| p.get_string(FC_FONTFORMAT).is_ok_and(|f| matches!(f, "TrueType" | "CFF"));
+        Some(set.iter().filter(read).filter_map(|p| p.get_string(FC_FAMILY).ok().map(String::from)).collect())
+    };
+    list().unwrap_or_default()
+}
+#[cfg(not(all(unix, not(target_os = "macos"))))]
+fn installed() -> Vec<String> {
+    fc().map(|f| f.families()).unwrap_or_default()
+}
+
 /// A font that may have a character the requested one lacks.
 struct Candidate {
     path: Option<String>,
@@ -545,6 +581,14 @@ impl Fonts {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn installed_families() {
+        let v = super::families();
+        for f in super::BUNDLED_FAMILIES {
+            assert!(v.iter().any(|x| x == f), "{f}");
+        }
+        assert!(v.windows(2).all(|w| w[0].to_lowercase() < w[1].to_lowercase()), "sorted and without repeats");
+    }
     use super::*;
     #[test]
     fn calibri_is_carlito() {

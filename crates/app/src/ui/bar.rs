@@ -15,8 +15,6 @@ pub(super) struct Choice {
 #[derive(Clone, Debug)]
 pub(super) enum List {
     Options(Vec<Choice>),
-    /// Font or fill colours.
-    Palette(bool),
     /// Size of a new table.
     Grid,
     /// RustyDraw's shape gallery, on a group.
@@ -45,7 +43,7 @@ pub(super) fn format_letter(s: &'static str, a: Action) -> &'static str {
     crate::ui::locale_ui::format_letter(s, a)
 }
 
-const COLORS: [u32; 40] = [
+pub(super) const COLORS: [u32; 40] = [
     0x000000, 0x404040, 0x7F7F7F, 0xA6A6A6, 0xD9D9D9, 0xF2F2F2, 0xFFFFFF, 0x1F3864, 0x833C0B, 0x385623, //
     0xC00000, 0xFF0000, 0xFFC000, 0xFFFF00, 0x92D050, 0x00B050, 0x00B0F0, 0x0070C0, 0x002060, 0x7030A0, //
     0xF4B6B6, 0xFAD7AC, 0xFFF2CC, 0xFFFFCC, 0xE2EFDA, 0xC6E0B4, 0xDDEBF7, 0xBDD7EE, 0xD9E1F2, 0xE4DFEC, //
@@ -70,6 +68,7 @@ pub(super) enum Icon {
     Indent(bool),
     LineRule,
     Chart,
+    Brush,
 }
 fn line(o: &mut Vec<Command>, a: (f32, f32), b: (f32, f32), g: f32, color: u32) {
     o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: g, color, dash: Dash::Solid });
@@ -120,6 +119,11 @@ impl App {
                 for s in [-1., 1.] {
                     o.push(Command::Polygon { points: vec![(x - 7.5, y + s * 3.), (x - 2.5, y + s * 3.), (x - 5., y + s * 7.)], color });
                 }
+            }
+            Icon::Brush => {
+                line(o, (x + 6., y - 7.), (x + 1.5, y - 1.5), 2.6, color);
+                line(o, (x - 2.5, y - 3.), (x + 3.5, y + 2.), 1.8, color);
+                o.push(Command::Polygon { points: vec![(x - 3.5, y - 1.8), (x + 2.2, y + 3.), (x - 3., y + 7.5), (x - 8., y + 4.)], color: t.accent });
             }
             Icon::Undo | Icon::Redo => {
                 let s = if i == Icon::Undo { 1. } else { -1. };
@@ -194,7 +198,11 @@ impl App {
             Separator,
         }
         use B::*;
-        let mut v = vec![I(Icon::Undo, false, Action::Undo), I(Icon::Redo, false, Action::Redo), Separator];
+        let mut v = vec![I(Icon::Undo, false, Action::Undo), I(Icon::Redo, false, Action::Redo)];
+        if self.can_copy_format() {
+            v.push(I(Icon::Brush, self.brush.is_some(), Action::Letters(letters::Op::Brush)));
+        }
+        v.push(Separator);
         if let Some(n) = &e.paragraph {
             v.push(L(n.clone(), 120., Action::StylesMenu));
         } else if let Some(n) = self.cell_style_label().filter(|_| aw >= 1120.) {
@@ -212,6 +220,9 @@ impl App {
             I(Icon::Char(e.color), false, Action::MenuColor(false)),
             I(Icon::Fill(e.fill), false, Action::MenuColor(true)),
         ]);
+        if self.has_letters_menu() {
+            v.push(T("x²", e.position != 0, Action::Letters(letters::Op::Menu)));
+        }
         if e.paragraph.is_none() {
             v.push(I(Icon::Borders, false, Action::BordersMenu));
         }
@@ -234,6 +245,14 @@ impl App {
                 T("Z↓A", false, Action::Sort(true)),
                 I(Icon::Chart, false, Action::ChartMenu),
             ]);
+        }
+        // In a narrow window the longest boxes shrink, so the menus at the end still fit.
+        if e.paragraph.is_some() && aw < 1120. {
+            for b in &mut v {
+                if let L(_, w, Action::StylesMenu | Action::FontsMenu) = b {
+                    *w = 90.;
+                }
+            }
         }
         for b in v {
             if x > aw - 30. {
@@ -337,8 +356,7 @@ impl App {
                 }
                 v
             }
-            Action::FontsMenu => super::sheet::FONTS.iter().enumerate().map(|(i, f)| op(*f, "", Action::Font(i as u8))).collect(),
-            Action::MenuSize => super::sheet::SIZES.iter().enumerate().map(|(i, f)| op(f.to_string(), "", Action::SetSize(i as u8))).collect(),
+            Action::FontsMenu | Action::MenuSize | Action::MenuColor(_) => return self.pick_for_command(a),
             Action::FormatMenu => (0..super::sheet::FORMATS.len()).map(|i| op(super::sheet::format_label(i), "", Action::Format(i as u8))).collect(),
             Action::BordersMenu => ["Todos los bordes", "Borde exterior", "Borde inferior", "Borde superior", "Sin bordes"].iter().enumerate().map(|(i, s)| op(*s, "", Action::Borders(i as u8))).collect(),
             Action::ChartMenu => ::spreadsheet::objects::CHARTS.iter().enumerate().map(|(i, s)| op(*s, "", Action::Chart(i as u8))).collect(),
@@ -363,10 +381,6 @@ impl App {
             Action::PageMenu => self.page_options(),
             Action::TableMenu => {
                 self.menu = Some(Menu { x, y, what: List::Grid, which: None });
-                return;
-            }
-            Action::MenuColor(fill) => {
-                self.menu = Some(Menu { x, y, what: List::Palette(fill), which: None });
                 return;
             }
             _ => return,
@@ -489,19 +503,6 @@ impl App {
                 self.label(o, &s, c[0] + 10., c[1] + 16., SIZE, t.text, false);
             }
             List::Gallery(k) => self.paint_shape_gallery(o, m.x, m.y, k, aw, ah, t),
-            List::Palette(fill) => {
-                let c = [m.x.min(aw - 238.).max(2.), m.y, 234., 4. * 22. + ROW_H + 18.];
-                frame(o, c);
-                let s = if fill { "Sin relleno" } else { "Automático" };
-                self.button(o, s, c[0] + 5., c[1] + 5., ROW_H, Action::Color(fill, None), t);
-                for (i, k) in COLORS.iter().enumerate() {
-                    let q = [c[0] + 8. + (i % 10) as f32 * 22., c[1] + ROW_H + 10. + (i / 10) as f32 * 22., 19., 19.];
-                    o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: *k });
-                    let over = inside(q, self.mouse.0, self.mouse.1);
-                    o.extend(render::frame(q[0], q[1], q[2], q[3], if over { 2. } else { 1. }, if over { t.accent } else { t.line }));
-                    self.areas.push((q, Action::Color(fill, Some(*k))));
-                }
-            }
         }
     }
     /// Keys while a menu is open. Returns the chosen command.
@@ -638,6 +639,8 @@ pub(crate) struct Appearance {
     pub italic: bool,
     pub underline: bool,
     pub strike: bool,
+    /// Superscript (1) or subscript (-1).
+    pub position: i8,
     pub color: Option<u32>,
     pub fill: Option<u32>,
     /// 0 left, 1 centre, 2 right, 3 justified.
@@ -687,6 +690,8 @@ pub(super) fn help(a: Action) -> &'static str {
         Action::Indent(_) => "Más sangría",
         Action::LineSpacingMenu => "Espacio entre líneas",
         Action::InsertMenu => "Insertar tabla, imagen o salto",
+        Action::Letters(letters::Op::Menu) => "Más formato de las letras",
+        Action::Letters(letters::Op::Brush) => "Copiar formato (doble clic: varias veces)",
         _ => "",
     }
 }

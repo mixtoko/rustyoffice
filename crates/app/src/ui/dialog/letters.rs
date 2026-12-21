@@ -1,0 +1,119 @@
+//! Character: everything about the letters in one place.
+use super::super::letters::Letters;
+use super::*;
+use document::Underline;
+
+const UNDERLINES: [(&str, Option<Underline>); 7] = [
+    ("Ninguno", None),
+    ("Simple", Some(Underline::Simple)),
+    ("Doble", Some(Underline::Double)),
+    ("Grueso", Some(Underline::Thick)),
+    ("Puntos", Some(Underline::Points)),
+    ("Rayas", Some(Underline::Dashed)),
+    ("Ondulado", Some(Underline::Wave)),
+];
+const STRIKES: [&str; 3] = ["Ninguno", "Simple", "Doble"];
+const CAPS: [&str; 3] = ["Como están escritas", "Todo en mayúsculas", "Versalitas"];
+const POSITIONS: [(&str, i8); 3] = [("Normal", 0), ("Superíndice", 1), ("Subíndice", -1)];
+
+const FONT: u8 = 1;
+const SIZE: u8 = 2;
+pub(in super::super) const SPACING: u8 = 3;
+const RAISE: u8 = 4;
+pub(in super::super) const UNDERLINE: u8 = 12;
+
+struct Character {
+    now: Letters,
+    before: Letters,
+}
+
+fn points(v: f32) -> String {
+    format!("{}", (v * 100.).round() / 100.).replace('.', ",")
+}
+
+impl App {
+    pub(super) fn open_letters(&mut self) {
+        let Some(l) = self.letters_now() else { return self.notify("Pon el cursor en el texto del documento") };
+        let fields = vec![(FONT, l.font.clone()), (SIZE, picker::size_text(l.size)), (SPACING, points(l.spacing)), (RAISE, points(l.raise.unwrap_or(0.)))];
+        self.open_dialog(Box::new(Character { now: l.clone(), before: l }), fields, FONT);
+    }
+}
+
+impl Character {
+    /// With what is in the fields; those that make no sense, as they were.
+    fn result(&self, d: &Dialog) -> Letters {
+        let mut l = self.now.clone();
+        let changed = |id: u8, was: String| Some(d.text(id).trim()).filter(|s| *s != was);
+        if let Some(f) = changed(FONT, self.before.font.clone()).filter(|f| !f.is_empty()) {
+            l.font = f.to_string();
+        }
+        if let Some(t) = changed(SIZE, picker::size_text(self.before.size)).and_then(picker::read_size) {
+            l.size = t;
+        }
+        let measure = |id: u8, was: f32| changed(id, points(was)).and_then(|s| number(s.trim_end_matches("pt"))).map(|v| (v as f32).clamp(-200., 200.));
+        if let Some(v) = measure(SPACING, self.before.spacing) {
+            l.spacing = v;
+        }
+        if let Some(v) = self.before.raise.and_then(|r| measure(RAISE, r)) {
+            l.raise = Some(v);
+        }
+        l
+    }
+}
+
+impl Content for Character {
+    fn title(&self) -> String {
+        "Carácter".into()
+    }
+    fn width(&self) -> f32 {
+        540.
+    }
+    fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        let l = &self.now;
+        let tag = |s: &str| Control::Label(s.into());
+        let list = |id: u8, width: f32, v: Vec<&str>, selected: usize| Control::Dropdown { id, width, options: v.iter().map(|s| s.to_string()).collect(), selected };
+        let check = |id: u8, s: &str, on: bool| Control::Checkbox { id, text: s.into(), on };
+        let mut position = vec![tag("Posición"), list(15, 130., POSITIONS.iter().map(|x| x.0).collect(), POSITIONS.iter().position(|x| x.1 == l.position).unwrap_or(0))];
+        if l.raise.is_some() {
+            position.extend([tag("Elevar (pt)"), Control::TextField { id: RAISE, width: 60. }]);
+        }
+        let mut style = vec![check(10, "Negrita", l.bold), check(11, "Cursiva", l.italic)];
+        if let Some(h) = l.hidden {
+            style.push(check(17, "Oculto", h));
+        }
+        vec![
+            vec![tag("Fuente"), Control::Combo { id: FONT, width: 250., kind: picker::Kind::Font }, tag("Tamaño"), Control::Combo { id: SIZE, width: 76., kind: picker::Kind::Size }],
+            style,
+            vec![tag("Color"), Control::Color { id: 18, color: l.color }, tag("Fondo"), Control::Color { id: 19, color: l.fill }],
+            vec![tag("Subrayado"), list(UNDERLINE, 130., UNDERLINES.iter().map(|x| x.0).collect(), UNDERLINES.iter().position(|x| x.1 == l.underline).unwrap_or(0)), tag("Color"), Control::Color { id: 13, color: l.underline_color }],
+            vec![tag("Tachado"), list(14, 110., STRIKES.to_vec(), l.strike.min(2) as usize), tag("Mayúsculas"), list(16, 180., CAPS.to_vec(), l.caps.min(2) as usize)],
+            position,
+            vec![tag("Espacio entre letras (pt)"), Control::TextField { id: SPACING, width: 60. }],
+            vec![Control::Sample(Box::new(self.result(d)))],
+        ]
+    }
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+        let l = &mut self.now;
+        match a {
+            Act::Toggle(10) => l.bold = !l.bold,
+            Act::Toggle(11) => l.italic = !l.italic,
+            Act::Toggle(17) => l.hidden = l.hidden.map(|h| !h),
+            Act::Choose(UNDERLINE, i) => l.underline = UNDERLINES[i as usize % UNDERLINES.len()].1,
+            Act::Choose(14, i) => l.strike = i.min(2) as u8,
+            Act::Choose(15, i) => l.position = POSITIONS[i as usize % 3].1,
+            Act::Choose(16, i) => l.caps = i.min(2) as u8,
+            Act::Color(13, c) => l.underline_color = c,
+            Act::Color(18, c) => l.color = c,
+            Act::Color(19, c) => l.fill = c,
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        picker::read_size(d.text(SIZE)).ok_or("El tamaño va de 1 a 1638 puntos")?;
+        number(d.text(SPACING).trim_end_matches("pt")).filter(|v| v.abs() <= 200.).ok_or("El espacio entre letras va de -200 a 200 puntos")?;
+        number(d.text(RAISE).trim_end_matches("pt")).filter(|v| v.abs() <= 200.).ok_or("La altura va de -200 a 200 puntos")?;
+        let v = self.before.changes(&self.result(d));
+        app.change_letters(&v);
+        Ok(())
+    }
+}

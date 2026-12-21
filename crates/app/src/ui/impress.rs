@@ -984,8 +984,8 @@ impl App {
                     Action::Underline => TextFormat::Underline(!x.underline),
                     Action::Strike => TextFormat::Strike(!x.strike),
                     Action::Size(d) => TextFormat::Size(super::sheet::other_size(x.size, d)),
-                    Action::SetSize(i) => TextFormat::Size(super::sheet::SIZES[i as usize % super::sheet::SIZES.len()]),
-                    Action::Font(i) => TextFormat::Font(super::sheet::FONTS[i as usize % super::sheet::FONTS.len()].into()),
+                    Action::SetSize(i) => TextFormat::Size(i as f32 / 10.),
+                    Action::Font(f) => TextFormat::Font(f.into()),
                     Action::Color(false, c) => TextFormat::Color(c),
                     _ => return None,
                 };

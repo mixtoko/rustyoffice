@@ -103,8 +103,10 @@ impl App {
         let v = match o {
             Op::MenuMinutes => MINUTES.iter().enumerate().map(|(i, m)| op(mark(*m == p.minutes, every_text(*m)), "", Action::Common(Op::Minutes(i as u8)))).collect(),
             Op::LangMenu => p.langs.iter().enumerate().take(200).map(|(i, c)| op(mark(*c == p.lang, spelling::lang_name(c)), "", Action::Common(Op::Lang(i as u8)))).collect(),
-            Op::FontMenu => sheet::FONTS.iter().enumerate().map(|(i, f)| op(mark(*f == p.font, f.to_string()), "", Action::Common(Op::Font(i as u8)))).collect(),
-            Op::MenuSize => sheet::SIZES.iter().enumerate().map(|(i, t)| op(mark(*t == p.size, size_text(*t)), "", Action::Common(Op::Size(i as u8)))).collect(),
+            Op::FontMenu | Op::MenuSize => {
+                let (kind, text) = if o == Op::FontMenu { (picker::Kind::Font, p.font.clone()) } else { (picker::Kind::Size, size_text(p.size)) };
+                return self.open_picker(kind, picker::Target::Preference, c, &text);
+            }
             Op::MenuRegional => std::iter::once(None)
                 .chain(Regional::ALL.map(Some))
                 .enumerate()
@@ -134,12 +136,18 @@ impl App {
             Op::PrefInches(s) => p.inches = s,
             Op::Minutes(i) => p.minutes = MINUTES.get(i as usize).copied().unwrap_or(p.minutes),
             Op::Lang(i) => p.lang = p.langs.get(i as usize).cloned().unwrap_or_default(),
-            Op::Font(i) => p.font = sheet::FONTS.get(i as usize).map_or(p.font.clone(), |f| f.to_string()),
-            Op::Size(i) => p.size = sheet::SIZES.get(i as usize).copied().unwrap_or(p.size),
             Op::Regional(i) => p.regional = (i as usize).checked_sub(1).and_then(|i| Regional::ALL.get(i).copied()),
             Op::UiLang(i) => p.ui_lang = (i as usize).checked_sub(1).and_then(|i| crate::lang::Lang::ALL.get(i).copied()),
             _ => {}
         }
+    }
+    pub(super) fn pick_preference(&mut self, font: Option<&str>, size: Option<f32>) {
+        let Some(p) = self.pref() else { return };
+        if let Some(f) = font {
+            p.font = f.into();
+        }
+        // What the settings accept.
+        p.size = size.map_or(p.size, |s| s.min(400.));
     }
     fn accept_preferences(&mut self) {
         let Some(Dialog::Preferences(p)) = self.common.dialog.take() else { return };

@@ -15,6 +15,9 @@ mod cell_styles;
 mod chart;
 mod filter_values;
 mod image;
+mod letters;
+#[cfg(test)]
+pub(super) use letters::{SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 mod mailings;
 mod names;
 mod pages;
@@ -33,6 +36,8 @@ pub(super) enum Act {
     DropDown(u8),
     Palette(u8),
     Color(u8, Option<u32>),
+    /// The arrow of a field with a list of fonts or sizes.
+    Combo(u8, picker::Kind),
     Button(u8),
     Accept,
     Cancel,
@@ -82,6 +87,8 @@ pub(super) enum Open {
     Envelope,
     Labels,
     Cards,
+    /// Character: everything about the letters.
+    Letters,
 }
 
 /// What a dialog draws, row by row.
@@ -90,6 +97,8 @@ pub(super) enum Control {
     /// Grey text that takes the rest of the row.
     Muted(String),
     TextField { id: u8, width: f32 },
+    /// A field to type in with a list of fonts or sizes.
+    Combo { id: u8, width: f32, kind: picker::Kind },
     /// Several lines: Enter starts another, Ctrl+Enter accepts the dialog.
     Lines { id: u8, width: f32, rows: usize },
     /// Drawing of a sheet of paper.
@@ -103,8 +112,19 @@ pub(super) enum Control {
     Button { id: u8, text: String },
     Tabs { id: u8, options: Vec<&'static str>, selected: usize },
     Preview(Box<Preview>),
+    /// Sample of some letters with all their format.
+    Sample(Box<super::letters::Letters>),
     /// Rows inside a column of that width, next to the rest.
     Column(f32, Vec<Vec<Control>>),
+}
+impl Control {
+    /// The control, or the ones inside a column.
+    fn inner(&self) -> Vec<&Control> {
+        match self {
+            Control::Column(_, v) => v.iter().flatten().flat_map(Control::inner).collect(),
+            c => vec![c],
+        }
+    }
 }
 /// Preview of a cell with its format.
 #[derive(Clone, Default)]
@@ -178,7 +198,6 @@ pub(super) struct Dialog {
     what: Box<dyn Content>,
     pub fields: HashMap<u8, TextField>,
     pub focus: u8,
-    pub palette: Option<u8>,
     from: HashMap<u8, usize>,
     pub note: Option<String>,
     /// Controls that take focus, in order, with the current choice and how many options they have.
@@ -195,12 +214,6 @@ pub(super) struct Dialog {
     pub only_on_top: bool,
 }
 
-pub(super) const COLORS: [u32; 40] = [
-    0x000000, 0x404040, 0x7F7F7F, 0xA6A6A6, 0xD9D9D9, 0xF2F2F2, 0xFFFFFF, 0x1F3864, 0x833C0B, 0x385623, //
-    0xC00000, 0xFF0000, 0xFFC000, 0xFFFF00, 0x92D050, 0x00B050, 0x00B0F0, 0x0070C0, 0x002060, 0x7030A0, //
-    0xF4B6B6, 0xFAD7AC, 0xFFF2CC, 0xFFFFCC, 0xE2EFDA, 0xC6E0B4, 0xDDEBF7, 0xBDD7EE, 0xD9E1F2, 0xE4DFEC, //
-    0xE06666, 0xF6B26B, 0xFFD966, 0xFFF176, 0xA9D08E, 0x63BE7B, 0x9BC2E6, 0x5B9BD5, 0x8EA9DB, 0xB4A7D6,
-];
 const HEIGHT: f32 = 28.;
 /// A line of a field with several.
 const LINE: f32 = 20.;
@@ -216,7 +229,7 @@ const NO_TAB: u64 = u64::MAX;
 impl Dialog {
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
-        let mut d = Dialog { tab, what, fields, focus, palette: None, from: HashMap::new(), note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false };
+        let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false };
         if let Some(c) = d.fields.get_mut(&focus) {
             c.all();
         }
@@ -347,6 +360,7 @@ impl App {
                 Open::Envelope => self.open_envelope(),
                 Open::Labels => self.open_labels(false),
                 Open::Cards => self.open_labels(true),
+                Open::Letters => self.open_letters(),
                 x => self.open_data(x),
             }
             return;
@@ -359,17 +373,31 @@ impl App {
                 return self.accept_dialog();
             }
             Act::Cancel => {
-                if d.palette.take().is_some() {
-                    self.dialog = Some(d);
-                    return;
-                }
                 d.with_content(|q, d| q.cancel(self, d));
                 self.dialog = Some(d);
                 return self.close_dialog();
             }
             Act::Palette(i) => {
-                d.palette = if d.palette == Some(i) { None } else { Some(i) };
                 d.focus = i;
+                let now = d.what.rows(&d).iter().flat_map(|r| r.iter().flat_map(Control::inner)).find_map(|c| match c {
+                    Control::Color { id, color } if *id == i => *color,
+                    _ => None,
+                });
+                let at = d.bboxes.get(&i).copied();
+                self.dialog = Some(d);
+                if let Some(at) = at {
+                    self.open_picker(picker::Kind::Color(true), picker::Target::Dialog(i), at, &now.map(picker::color_text).unwrap_or_default());
+                }
+                return;
+            }
+            Act::Combo(i, kind) => {
+                d.focus = i;
+                let (at, text) = (d.bboxes.get(&i).copied(), d.text(i).to_string());
+                self.dialog = Some(d);
+                if let Some(at) = at {
+                    self.open_picker(kind, picker::Target::Dialog(i), at, &text);
+                }
+                return;
             }
             Act::DropDown(i) => {
                 d.focus = i;
@@ -388,7 +416,6 @@ impl App {
             }
             Act::Toggle(i) | Act::Choose(i, _) | Act::Color(i, _) | Act::Button(i) => {
                 d.focus = i;
-                d.palette = None;
                 d.note = None;
                 d.with_content(|q, d| q.touch(self, d, a));
             }
@@ -405,16 +432,22 @@ impl App {
             None => self.dialog = Some(d),
         }
     }
+    /// What was chosen in the list of a field.
+    pub(super) fn dialog_picked(&mut self, id: u8, s: &str) {
+        let Some(mut d) = self.dialog.take() else { return };
+        d.set(id, s);
+        d.with_content(|q, d| q.touch(self, d, Act::Button(id)));
+        self.dialog = Some(d);
+    }
     pub(super) fn dialog_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         let d = self.dialog.as_mut()?;
-        if d.palette.is_some() {
-            if k == Key::Esc {
-                d.palette = None;
-            }
-            return None;
-        }
         let focus = d.order.iter().find(|x| x.0 == d.focus).copied();
         let kind = focus.map(|x| x.1);
+        // The list of a field that has one.
+        let combo = self.areas.iter().find_map(|z| match z.1 {
+            Action::Dialog(a @ Act::Combo(i, _)) if i == d.focus => Some(a),
+            _ => None,
+        });
         let choose = |d: i64| focus.map(|(id, _, e, n)| Act::Choose(id, (e as i64 + d).clamp(0, n.max(1) as i64 - 1) as u16));
         let a = match k {
             Key::Esc => Some(Act::Cancel),
@@ -445,6 +478,7 @@ impl App {
                 }
                 _ => None,
             },
+            Key::Down if combo.is_some() => combo,
             Key::Up | Key::Down if matches!(kind, Some(Kind::Options | Kind::List)) => choose(if k == Key::Up { -1 } else { 1 }),
             Key::Left | Key::Right if kind == Some(Kind::Tabs) => choose(if k == Key::Left { -1 } else { 1 }),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
@@ -494,6 +528,7 @@ impl App {
         match c {
             Control::List { rows, .. } => *rows as f32 * 22. + 4.,
             Control::Preview(m) => m.height,
+            Control::Sample(_) => 64.,
             Control::Lines { rows, .. } => *rows as f32 * LINE + 8.,
             Control::Paper(s) => s.height,
             Control::Muted(_) => 20.,
@@ -544,21 +579,6 @@ impl App {
             self.areas.push((c, Action::Dialog(*a)));
             bx -= 8.;
         }
-        if let Some((id, c)) = d.palette.and_then(|i| d.bboxes.get(&i).map(|c| (i, *c))) {
-            self.areas.push(([x, y, w, h], Action::Dialog(Act::Palette(id))));
-            let q = [c[0].min(x + w - 238.), c[1] + c[3] + 2., 234., 4. * 22. + 44.];
-            o.push(Command::Overlay { x: q[0] + 2., y: q[1] + 3., w: q[2], h: q[3], color: 0, alpha: 0.18 });
-            o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.bar });
-            o.extend(render::frame(q[0], q[1], q[2], q[3], 1., t.line));
-            self.button(o, "Sin color", q[0] + 5., q[1] + 5., 26., Action::Dialog(Act::Color(id, None)), t);
-            for (i, k) in COLORS.iter().enumerate() {
-                let s = [q[0] + 8. + (i % 10) as f32 * 22., q[1] + 36. + (i / 10) as f32 * 22., 19., 19.];
-                o.push(Command::Rect { x: s[0], y: s[1], w: s[2], h: s[3], color: *k });
-                let over = inside(s, self.mouse.0, self.mouse.1);
-                o.extend(render::frame(s[0], s[1], s[2], s[3], if over { 2. } else { 1. }, if over { t.accent } else { t.line }));
-                self.areas.push((s, Action::Dialog(Act::Color(id, Some(*k)))));
-            }
-        }
         self.dialog = Some(d);
     }
     /// Draws rows of controls from (x, y). Returns where they end.
@@ -603,6 +623,14 @@ impl App {
                 self.areas.push((c, Action::TextField(FieldId::Dialog(id))));
                 d.order.push((id, Kind::TextField, 0, 0));
                 d.bboxes.insert(id, c);
+                width + 8.
+            }
+            Control::Combo { id, width, kind } => {
+                self.control(o, d, Control::TextField { id, width }, xx, yy, [x, w], t);
+                let c = [xx + width - 22., yy + 1., 21., ch - 2.];
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if inside(c, self.mouse.0, self.mouse.1) { t.over } else { t.field } });
+                arrow(o, xx + width - 12., yy + ch / 2., t.muted);
+                self.areas.push((c, Action::Dialog(Act::Combo(id, kind))));
                 width + 8.
             }
             Control::Lines { id, width, .. } => {
@@ -748,6 +776,10 @@ impl App {
                 }
                 d.order.push((id, Kind::Tabs, selected, n));
                 px - xx
+            }
+            Control::Sample(l) => {
+                self.paint_letters(o, [xx, yy, w - 32., ch], &l, t);
+                w - 24.
             }
             Control::Preview(m) => {
                 self.paint_preview(o, [xx, yy, m.width, m.height], &m, t);

@@ -220,16 +220,21 @@ impl WordView {
     }
     /// Formats the selection, or whatever is typed next.
     pub fn format_value(&mut self, f: &mut Fonts, v: CharFormat) -> Result<(), String> {
+        self.format_values(f, &[v])
+    }
+    pub fn format_values(&mut self, f: &mut Fonts, v: &[CharFormat]) -> Result<(), String> {
         let s = self.selection()?;
         if s.0 != s.1 {
-            return self.edit(f, |e, s| e.format_value(s, &[v]));
+            return self.edit(f, |e, s| e.format_value(s, v));
         }
         let Some(e) = &mut self.editing else { return Ok(()) };
         if e.ed.len(s.0.p) == 0 {
-            return self.edit(f, |e, s| e.format_value(s, &[v]));
+            return self.edit(f, |e, s| e.format_value(s, v));
         }
-        e.pending.retain(|x| std::mem::discriminant(x) != std::mem::discriminant(&v));
-        e.pending.push(v);
+        for v in v {
+            e.pending.retain(|x| std::mem::discriminant(x) != std::mem::discriminant(v));
+            e.pending.push(v.clone());
+        }
         Ok(())
     }
     pub fn undo(&mut self, f: &mut Fonts, redo: bool) -> bool {
@@ -316,15 +321,43 @@ impl WordView {
         }
         Some(f(p, c.unwrap_or(&p.end)))
     }
+    /// How the letters of the selection are, or those about to be typed.
+    pub(crate) fn letters(&self) -> Option<PropC> {
+        let mut c = self.prop(|_, c| c.clone())?;
+        for f in self.editing.iter().flat_map(|e| &e.pending) {
+            match f {
+                CharFormat::Bold(b) => c.bold = *b,
+                CharFormat::Italic(b) => c.italic = *b,
+                CharFormat::Underline(b) => c.underline = b.then_some(document::Underline::Simple),
+                CharFormat::UnderlineKind(u, k) => (c.underline, c.underline_color) = (*u, *k),
+                CharFormat::Strike(b) => (c.strike, c.double_strike) = (*b, false),
+                CharFormat::DoubleStrike(b) => (c.strike, c.double_strike) = (false, *b),
+                CharFormat::Caps(b) => (c.caps, c.small_caps) = (*b, false),
+                CharFormat::SmallCaps(b) => (c.caps, c.small_caps) = (false, *b),
+                CharFormat::Hidden(b) => c.hidden = *b,
+                CharFormat::Position(p) => c.position = *p,
+                CharFormat::Raise(p) => c.raise = *p,
+                CharFormat::Spacing(p) => c.char_spacing = *p,
+                CharFormat::Size(t) => c.size = *t,
+                CharFormat::Font(s) => c.font = s.as_str().into(),
+                CharFormat::Color(k) => c.color = *k,
+                CharFormat::Background(k) => c.background = *k,
+                CharFormat::Clear => {}
+            }
+        }
+        Some(c)
+    }
     pub(crate) fn appearance(&self) -> Appearance {
+        let c = self.letters().unwrap_or_default();
         let mut a = self
-            .prop(|p, c| Appearance {
+            .prop(|p, _| Appearance {
                 font: c.font.to_string(),
                 size: c.size,
                 bold: c.bold,
                 italic: c.italic,
                 underline: c.underline.is_some(),
-                strike: c.strike,
+                strike: c.strike || c.double_strike,
+                position: c.position,
                 color: c.color,
                 fill: c.background,
                 align: match p.prop.align {
@@ -344,19 +377,6 @@ impl WordView {
             let k = a.paragraph.take().unwrap_or_default();
             let name = e.styles.iter().find(|x| x.0 == k).map(|x| x.1.clone());
             a.paragraph = Some(name.unwrap_or(if k.is_empty() { "Normal".into() } else { k }));
-            for f in &e.pending {
-                match f {
-                    CharFormat::Bold(b) => a.bold = *b,
-                    CharFormat::Italic(b) => a.italic = *b,
-                    CharFormat::Underline(b) => a.underline = *b,
-                    CharFormat::Strike(b) => a.strike = *b,
-                    CharFormat::Size(t) => a.size = *t,
-                    CharFormat::Font(s) => a.font = s.clone(),
-                    CharFormat::Color(c) => a.color = *c,
-                    CharFormat::Background(c) => a.fill = *c,
-                    CharFormat::Clear => {}
-                }
-            }
         }
         a
     }
