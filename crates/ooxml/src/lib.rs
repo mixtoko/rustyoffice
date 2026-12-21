@@ -1,5 +1,6 @@
 //! Common base: OOXML ZIP package, relationships, XML, theme, number formats and charts.
 pub mod key;
+pub mod named_section;
 pub mod tree;
 pub mod parts;
 pub mod format;

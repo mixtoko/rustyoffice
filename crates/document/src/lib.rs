@@ -33,6 +33,8 @@ mod table_grid_tests;
 #[cfg(test)]
 mod sections_tests;
 #[cfg(test)]
+mod named_sections_tests;
+#[cfg(test)]
 mod mailings_tests;
 
 pub use equations;
@@ -584,6 +586,8 @@ pub struct Document {
     pub shrink_spaces: bool,
     /// Height of the line that separates the footnotes, if the document gives it an exact one.
     pub note_gap: Option<f32>,
+    /// Named sections, in the order they open. Those of a header are also here.
+    pub named_sections: Vec<SectionPart>,
     /// Of the footnotes and of the endnotes.
     pub note_rules: [NoteRules; 2],
     pub note_place: NotePlace,
@@ -618,6 +622,16 @@ impl Block {
     }
 }
 
+pub use ooxml::named_section::NamedSection;
+/// A named section, or a part of one that a page section cuts.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SectionPart {
+    /// Its element.
+    pub id: u32,
+    pub section: NamedSection,
+    /// Its first paragraph that can be edited; zero if none is seen.
+    pub first: u32,
+}
 /// Where the count of the notes starts again.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum NoteRestart {

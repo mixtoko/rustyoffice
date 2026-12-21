@@ -19,6 +19,7 @@ mod links;
 mod references;
 mod move_text;
 mod sections;
+mod named_sections;
 pub use sections::{ColumnLayout, NoteNumbering, MAX_SECTION_COLUMNS};
 mod table_grid;
 pub use table_grid::{CellLine, LineKind, Sides};
@@ -175,6 +176,10 @@ pub struct Editor {
     pub form_hint: String,
     /// A field is being filled in.
     filling: bool,
+    /// The change is to the sections themselves, not to what they hold.
+    on_sections: bool,
+    /// Why the change being made cannot be done.
+    refused: Option<&'static str>,
     in_progress: Vec<Subst>,
     done: Vec<Step>,
     undone: Vec<Step>,
@@ -708,6 +713,8 @@ impl Editor {
             forms_only,
             form_hint: "Escribe aquí".into(),
             filling: false,
+            on_sections: false,
+            refused: None,
             in_progress: vec![],
             done: vec![],
             undone: vec![],
@@ -1201,6 +1208,7 @@ impl Editor {
         Some(Subst { parent: s.parent, i: s.i, n, new_ones: old })
     }
     fn subst(&mut self, parent: u32, i: usize, n: usize, new_ones: Vec<Child>) {
+        self.guard_sections(parent, i, n, &new_ones);
         let Some(c) = self.apply(Subst { parent, i, n, new_ones }) else { return };
         let more = if self.linked { self.unlink_controls(&c) } else { vec![] };
         self.in_progress.push(c);
@@ -1265,7 +1273,9 @@ impl Editor {
         if self.forms_only && !self.filling {
             return Err(forms::PROTECTED.into());
         }
-        let r = f(self).and_then(|d| self.reread().map(|_| d));
+        self.refused = None;
+        let r = f(self);
+        let r = self.refused.take().map_or(r, |e| Err(e.into())).and_then(|d| self.reread().map(|_| d));
         match r {
             Ok(d) => {
                 if self.in_progress.is_empty() {
@@ -1761,7 +1771,7 @@ impl Editor {
             e.reread()?;
             let f = e.fonts(a.p);
             let (pp, i, mut x) = e.place(a.p)?;
-            let mut v: Vec<Elem> = r.0.iter().map(|y| e.tree.copy(y)).collect();
+            let mut v: Vec<Elem> = r.0.iter().map(|y| e.tree.copy(y)).flat_map(named_sections::without_sections).collect();
             for y in &mut v {
                 y.walk_mut(&mut |z| {
                     z.remove("sectPr");
@@ -1810,7 +1820,11 @@ impl Editor {
         let pattern = search::Pattern::new(de, self.search).map_err(|_| "la expresión regular no es válida")?;
         let s = self.step(sel, false, |e| {
             let mut end = sel;
+            let locked = if only.is_none() { e.protected_paragraphs() } else { HashSet::new() };
             for p in only.map_or_else(|| e.ids.clone(), |s| vec![s.p]) {
+                if locked.contains(&p) {
+                    continue;
+                }
                 let t = e.logical(p);
                 // Each place with its own replacement: `$1` and `&` differ from one to the next.
                 let mut v = pattern.replacements(&t, a);

@@ -275,6 +275,9 @@ impl Editor {
         if !self.in_body(sel.1.p) || self.in_table(sel.1.p) {
             return Err("el salto de sección va en el texto, fuera de tablas".into());
         }
+        if self.named_section_at(sel.1.p).is_some() {
+            return Err("dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después".into());
+        }
         let s = self.split(sel)?;
         // The paragraph before the split closes a section with the properties of the current one.
         let before = self.neighbor(s.1.p, -1).ok_or("no se puede partir aquí")?;
