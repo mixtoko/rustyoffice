@@ -41,7 +41,6 @@ los objetos incrustados (OLE) no se ven	els objectes incrustats (OLE) no es veue
 no es un documento RTF	no és un document RTF
 parte del texto usa una codificación asiática antigua que no se lee	part del text fa servir una codificació antiga de l'Àsia oriental que no es llegeix
 el documento es demasiado grande: solo se lee una parte	el document és massa gran: només se'n llegeix una part
-los cuadros de texto se ven como texto normal	els quadres de text es veuen com a text normal
 los objetos incrustados se ven como imagen	els objectes incrustats es veuen com a imatge
 los comentarios no se leen	els comentaris no es llegeixen
 No es una hoja de Excel: le falta el libro.	No és un full d'Excel: li falta el llibre.

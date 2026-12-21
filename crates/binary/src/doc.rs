@@ -4,7 +4,7 @@
 //! FKP pages, the stylesheet and the lists. Everything is read once and a minimal DOCX that
 //! `document` and `layout` understand is written.
 pub(crate) mod image;
-mod drawing;
+pub(crate) mod drawing;
 mod prop;
 mod output;
 

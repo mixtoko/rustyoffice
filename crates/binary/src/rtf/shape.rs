@@ -1,0 +1,240 @@
+//! Floating shapes of an RTF (`\shp`, `\shpgrp`): pictures, text boxes and figures with their
+//! place. Their properties are those of OfficeArt by name, and are written as those of a .doc.
+use super::*;
+use crate::art::{self, Props};
+use crate::doc::drawing;
+
+const TWIP: i64 = 635;
+/// Shapes inside groups inside groups.
+const MAX_LEVEL: usize = 16;
+const MAX_SHAPES: usize = 20_000;
+const MAX_PROPS: usize = 256;
+const MAX_VALUE: usize = 1 << 20;
+
+/// Properties with a number, and theirs in OfficeArt.
+const NUMBERS: [(&str, u16); 58] = [
+    ("rotation", 4), ("dxTextLeft", 0x81), ("dyTextTop", 0x82), ("dxTextRight", 0x83), ("dyTextBottom", 0x84), ("WrapText", 0x85), ("anchorText", 0x87), ("txflTextFlow", 0x88),
+    ("cropFromTop", 0x100), ("cropFromBottom", 0x101), ("cropFromLeft", 0x102), ("cropFromRight", 0x103),
+    ("geoLeft", 0x140), ("geoTop", 0x141), ("geoRight", 0x142), ("geoBottom", 0x143),
+    ("adjustValue", 0x147), ("adjust2Value", 0x148), ("adjust3Value", 0x149), ("adjust4Value", 0x14A), ("adjust5Value", 0x14B), ("adjust6Value", 0x14C), ("adjust7Value", 0x14D), ("adjust8Value", 0x14E),
+    ("fillType", 0x180), ("fillColor", 0x181), ("fillOpacity", 0x182), ("fillBackColor", 0x183), ("fillBackOpacity", 0x184), ("fillAngle", 0x18B), ("fillFocus", 0x18C),
+    ("lineColor", 0x1C0), ("lineOpacity", 0x1C1), ("lineWidth", 0x1CB), ("lineDashing", 0x1CE), ("lineStartArrowhead", 0x1D0), ("lineEndArrowhead", 0x1D1), ("lineStartArrowWidth", 0x1D2), ("lineStartArrowLength", 0x1D3), ("lineEndArrowWidth", 0x1D4), ("lineEndArrowLength", 0x1D5),
+    ("dxWrapDistLeft", 0x384), ("dyWrapDistTop", 0x385), ("dxWrapDistRight", 0x386), ("dyWrapDistBottom", 0x387), ("posh", 0x38F), ("posrelh", 0x390), ("posv", 0x391), ("posrelv", 0x392),
+    ("shapeType", KIND), ("groupLeft", GROUP), ("groupTop", GROUP + 1), ("groupRight", GROUP + 2), ("groupBottom", GROUP + 3), ("relLeft", INSIDE), ("relTop", INSIDE + 1), ("relRight", INSIDE + 2), ("relBottom", INSIDE + 3),
+];
+/// Not in OfficeArt with a number of their own.
+const KIND: u16 = 0x4000;
+const GROUP: u16 = 0x4010;
+const INSIDE: u16 = 0x4020;
+const FLIP: u16 = 0x4030;
+/// Yes or no: the property of flags and the bit.
+const FLAGS: [(&str, u16, u32); 7] = [("fFilled", 0x1BF, 0x10), ("fLine", 0x1FF, 8), ("fHidden", 0x3BF, 2), ("fBehindDocument", 0x3BF, 0x20), ("fFitShapeToText", 0xBF, 2), ("fFlipH", FLIP, 0x40), ("fFlipV", FLIP, 0x80)];
+const TEXTS: [(&str, u16); 4] = [("gtextUNICODE", 0xC0), ("gtextFont", 0xC5), ("wzName", 0x380), ("wzDescription", 0x381)];
+
+/// A shape being read.
+#[derive(Default)]
+pub(super) struct Shp {
+    /// Left, top, right and bottom, in twips.
+    rect: [i64; 4],
+    /// As in a .doc: what it is placed from, how the text goes around and whether it is behind.
+    flags: u16,
+    props: Vec<(u16, u32, Vec<u8>)>,
+    /// Relationship, name and size of its picture.
+    pub picture: Option<(String, String, i64, i64)>,
+    pub text: Option<String>,
+    group: bool,
+}
+impl Shp {
+    fn number(&self, id: u16) -> Option<i64> {
+        self.props.iter().rev().find(|p| p.0 == id).map(|p| p.1 as i32 as i64)
+    }
+    fn four(&self, id: u16) -> Option<[i64; 4]> {
+        Some([self.number(id)?, self.number(id + 1)?, self.number(id + 2)?, self.number(id + 3)?])
+    }
+    pub fn word(&mut self, w: &str, v: i32) {
+        let v64 = (v as i64).clamp(-31_680, 31_680);
+        let bits = |f: &mut u16, at: u16, mask: u16, v: i32| *f = *f & !(mask << at) | (v.clamp(0, mask as i32) as u16) << at;
+        let f = &mut self.flags;
+        match w {
+            "shpleft" => self.rect[0] = v64,
+            "shptop" => self.rect[1] = v64,
+            "shpright" => self.rect[2] = v64,
+            "shpbottom" => self.rect[3] = v64,
+            "shpbxmargin" => bits(f, 1, 3, 0),
+            "shpbxpage" => bits(f, 1, 3, 1),
+            "shpbxcolumn" => bits(f, 1, 3, 2),
+            "shpbymargin" => bits(f, 3, 3, 0),
+            "shpbypage" => bits(f, 3, 3, 1),
+            "shpbypara" => bits(f, 3, 3, 2),
+            "shpwr" => bits(f, 5, 15, v),
+            "shpwrk" => bits(f, 9, 3, v),
+            "shpfblwtxt" => bits(f, 14, 1, v),
+            _ => {}
+        }
+    }
+    pub fn property(&mut self, name: &str, value: &str) {
+        if self.props.len() >= MAX_PROPS {
+            return;
+        }
+        let number = || value.trim().parse::<i64>().ok().map(|v| v.clamp(i32::MIN as i64, u32::MAX as i64) as u32);
+        if let Some((_, id)) = NUMBERS.iter().find(|n| n.0 == name) {
+            self.props.extend(number().map(|v| (*id, v, vec![])));
+        } else if let Some((_, id, bit)) = FLAGS.iter().find(|n| n.0 == name) {
+            self.props.push((*id, bit << 16 | if number() == Some(0) { 0 } else { *bit }, vec![]));
+        } else if let Some((_, id)) = TEXTS.iter().find(|n| n.0 == name) {
+            self.props.push((*id, 0, value.encode_utf16().flat_map(u16::to_le_bytes).collect()));
+        } else if name == "pVertices" || name == "pSegmentInfo" {
+            // `size;count;item;item…`, where a point is `(x,y)`.
+            let mut parts = value.split(';').skip(2);
+            let points = name == "pVertices";
+            let mut d = vec![0; 6];
+            let mut n = 0u16;
+            for p in parts.by_ref().take(u16::MAX as usize) {
+                let mut p = p.trim_matches(['(', ')', ' ']).split(',').map(|v| v.trim().parse::<i32>().unwrap_or(0));
+                if points {
+                    let (x, y) = (p.next().unwrap_or(0), p.next().unwrap_or(0));
+                    d.extend([x, y].iter().flat_map(|v| v.to_le_bytes()));
+                } else {
+                    d.extend((p.next().unwrap_or(0) as u16).to_le_bytes());
+                }
+                n += 1;
+            }
+            d[..2].copy_from_slice(&n.to_le_bytes());
+            d[2..4].copy_from_slice(&n.to_le_bytes());
+            d[4..6].copy_from_slice(&(if points { 8u16 } else { 2 }).to_le_bytes());
+            self.props.push((if points { 0x145 } else { 0x146 }, d.len() as u32, d));
+        }
+    }
+}
+
+impl Reader<'_> {
+    pub(super) fn open_shape(&mut self, group: bool) {
+        self.state.dest = Dest::Shape;
+        if self.state.opened != Opened::Nothing {
+            return;
+        }
+        if self.shapes.len() >= MAX_LEVEL || self.shape_count >= MAX_SHAPES {
+            self.state.dest = Dest::Skip;
+            return self.warn("el documento tiene demasiadas formas: no se ven todas");
+        }
+        self.shape_count += 1;
+        self.state.opened = Opened::Shape;
+        // Without saying anything, square and from the column and the paragraph.
+        self.shapes.push(Shp { flags: 2 << 1 | 2 << 3 | 2 << 5, group, ..Shp::default() });
+    }
+    /// A word inside a shape.
+    pub(super) fn shape_word(&mut self, w: &str, v: i32) {
+        let free = self.state.opened == Opened::Nothing;
+        match w {
+            "shp" | "shpgrp" => self.open_shape(w == "shpgrp"),
+            "shprslt" => self.state.dest = Dest::Skip,
+            "shptxt" if free => self.new_story(StoryKind::TextBox, Opened::TextBox),
+            "pict" if free => self.start_picture(),
+            "sp" if free => {
+                self.state.opened = Opened::Property;
+                self.property = Default::default();
+            }
+            "sn" => self.state.dest = Dest::ShapeName,
+            "sv" => self.state.dest = Dest::ShapeValue,
+            _ => {
+                if let Some(s) = self.shapes.last_mut() {
+                    s.word(w, v);
+                }
+            }
+        }
+    }
+    pub(super) fn shape_char(&mut self, name: bool, c: char) {
+        let (n, v) = &mut self.property;
+        let (s, max) = if name { (n, 64) } else { (v, MAX_VALUE) };
+        if s.len() < max {
+            s.push(c);
+        }
+    }
+    pub(super) fn end_property(&mut self) {
+        let (n, v) = std::mem::take(&mut self.property);
+        if let Some(s) = self.shapes.last_mut() {
+            s.property(n.trim(), &v);
+        }
+    }
+    /// The end of a shape, already out of its group of braces.
+    pub(super) fn end_shape(&mut self) {
+        let Some(mut s) = self.shapes.pop() else { return };
+        // Inside a group, in the units of the group.
+        if let Some(g) = self.shapes.last().filter(|g| g.group) {
+            let place = s.four(INSIDE).unwrap_or(s.rect);
+            s.rect = into(place, g);
+            s.flags = g.flags;
+            let place = g.props.iter().filter(|p| matches!(p.0, 0x38F..=0x392) || p.0 == 0x3BF).cloned();
+            // One that aligns the group does not align what it has inside.
+            s.props.extend(place.filter(|p| !matches!(p.0, 0x38F | 0x391)));
+        }
+        if s.group && s.picture.is_none() && s.text.is_none() {
+            return;
+        }
+        // Word does not have shapes inside a text box: they go as part of the text.
+        if self.story().kind == StoryKind::TextBox {
+            if let Some((id, _, w, h)) = s.picture {
+                let n = self.media.len();
+                self.push_run(self.state.chars, |o| o.push_str(&output::drawing(n, &id, w, h)));
+            }
+            if let Some(t) = s.text {
+                self.story().after.push_str(&t);
+            }
+            return;
+        }
+        let mut props = Props::default();
+        for (id, v, d) in &s.props {
+            props.set(*id, *v, d);
+        }
+        if props.flag(0x3BF, 2) == Some(true) {
+            return;
+        }
+        let kind = match s.number(KIND) {
+            _ if s.picture.is_some() => 75,
+            Some(75) | None => 202,
+            Some(k) => k.clamp(0, 4095) as u16,
+        };
+        if kind == 202 && s.text.is_none() {
+            // A picture that is not here.
+            return;
+        }
+        let flags = props.get(FLIP).map_or(0, |_| [0x40, 0x80].into_iter().filter(|b| props.flag(FLIP, *b) == Some(true)).sum());
+        let shape = art::Shape { kind, flags, props, ..Default::default() };
+        let mut rect = s.rect.map(|v| v * TWIP);
+        if let Some((_, _, w, h)) = s.picture.as_ref().filter(|_| rect[2] <= rect[0] || rect[3] <= rect[1]) {
+            (rect[2], rect[3]) = (rect[0] + w, rect[1] + h);
+        }
+        let (w, h) = ((rect[2] - rect[0]).max(0), (rect[3] - rect[1]).max(0));
+        let (degrees, swapped) = art::turned(shape.props.get(4));
+        let (w, h) = if swapped { (h, w) } else { (w, h) };
+        // Apart from the numbers of the pictures in the text.
+        let n = 100_000 + self.shape_count;
+        let mut o = String::new();
+        drawing::anchor(&mut o, "", &drawing::Place { shape: 0, rect, flags: s.flags }, &shape, (w, h), swapped, n);
+        let xfrm = drawing::frame(&shape, [0, 0, w, h], degrees) + "</a:xfrm>";
+        let mut body = String::new();
+        let uri = match &s.picture {
+            Some((id, name, ..)) => {
+                drawing::picture_of(&mut body, n, name, id, &shape, &xfrm);
+                "openxmlformats.org/drawingml/2006/picture"
+            }
+            None => {
+                drawing::graphic(&mut body, n, &shape, &xfrm, (w, h), true, &mut || s.text.clone());
+                "microsoft.com/office/word/2010/wordprocessingShape"
+            }
+        };
+        let _ = write!(o, "<a:graphic><a:graphicData uri=\"http://schemas.{uri}\">{body}</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>");
+        self.flush_text();
+        self.push_run(self.state.chars, |x| x.push_str(&o));
+    }
+}
+
+/// A place in the units of a group, in twips.
+fn into(p: [i64; 4], g: &Shp) -> [i64; 4] {
+    let Some(u) = g.four(GROUP).filter(|u| u[2] > u[0] && u[3] > u[1]) else { return p };
+    [0, 1, 2, 3].map(|k| {
+        let a = k % 2;
+        let v = g.rect[a] + (p[k] - u[a]) * (g.rect[a + 2] - g.rect[a]) / (u[a + 2] - u[a]);
+        v.clamp(-31_680, 31_680)
+    })
+}

@@ -42,7 +42,6 @@ los objetos incrustados (OLE) no se ven	embedded (OLE) objects are not shown
 no es un documento RTF	not an RTF document
 parte del texto usa una codificación asiática antigua que no se lee	some text uses an old East Asian encoding that is not read
 el documento es demasiado grande: solo se lee una parte	the document is too large: only part of it is read
-los cuadros de texto se ven como texto normal	text boxes are shown as normal text
 los objetos incrustados se ven como imagen	embedded objects are shown as pictures
 los comentarios no se leen	comments are not read
 No es una hoja de Excel: le falta el libro.	Not an Excel file: its workbook is missing.

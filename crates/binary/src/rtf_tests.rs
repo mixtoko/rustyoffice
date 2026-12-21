@@ -114,11 +114,40 @@ fn pictures_changes_and_text_boxes() {
         r"{{\rtf1{{\*\revtbl{{Unknown;}}{{Ana;}}}}a{{\*\shppict{{\pict\picwgoal1440\pichgoal720\pngblip {hex}}}}}{{\nonshppict{{\pict\wmetafile8 00}}}}\par quedan {{\deleted\revauthdel1 fuera}}{{\revised\revauth1 nuevas}}\par{{\shp{{\*\shpinst\shpleft0{{\sp{{\sn x}}{{\sv 1}}}}{{\shptxt \pard en la caja\par}}}}{{\shprslt no}}}}fin\par}}"
     );
     let (d, w) = read(&s);
-    assert_eq!(w, ["los cuadros de texto se ven como texto normal"]);
+    assert!(w.is_empty(), "{w:?}");
     let p = paragraphs(&d);
     assert_eq!(p[0].chunks.len(), 2, "one picture, not its copy");
     assert!(d.has_changes);
-    assert_eq!(texts(&d)[2..], ["fin", "en la caja"]);
+    assert_eq!(texts(&d)[2..], ["fin"]);
+    let x = xml(&s);
+    assert!(x.contains("<wps:txbx><w:txbxContent>") && x.contains("en la caja"));
+}
+
+fn xml(s: &str) -> String {
+    let mut q = ooxml::Package::from_bytes(to_docx(s.as_bytes()).unwrap().bytes).unwrap();
+    String::from_utf8(q.part("word/document.xml").unwrap()).unwrap()
+}
+#[test]
+fn floating_shapes_keep_their_place() {
+    let mut png = std::io::Cursor::new(vec![]);
+    image::RgbImage::new(4, 2).write_to(&mut png, image::ImageFormat::Png).unwrap();
+    let hex: String = png.into_inner().iter().map(|b| format!("{b:02x}")).collect();
+    let place = r"\*\shpinst\shpleft1440\shptop0\shpright2880\shpbottom720\shpwr3\shpfblwtxt1\shpbxpage\shpbypara";
+    // A picture behind the text, a box with a fill and a turned figure.
+    let x = xml(&format!(r"{{\rtf1 a{{\shp{{{place}{{\sp{{\sn shapeType}}{{\sv 75}}}}{{\sp{{\sn pib}}{{\sv {{\pict\pngblip {hex}}}}}}}}}{{\shprslt{{\pict\pngblip {hex}}}}}}}b\par}}"));
+    assert_eq!((x.matches("<wp:anchor").count(), x.matches("<wp:inline").count()), (1, 0), "{x}");
+    for s in ["behindDoc=\"1\"", "relativeFrom=\"page\"><wp:posOffset>914400<", "relativeFrom=\"paragraph\"><wp:posOffset>0<", "<wp:extent cx=\"914400\" cy=\"457200\"/>", "<wp:wrapNone/>", "r:embed=\"media1\""] {
+        assert!(x.contains(s), "{s}: {x}");
+    }
+    let x = xml(&format!(r"{{\rtf1{{\shp{{{place}{{\sp{{\sn shapeType}}{{\sv 202}}}}{{\sp{{\sn fillColor}}{{\sv 255}}}}{{\sp{{\sn fLine}}{{\sv 0}}}}{{\sp{{\sn posh}}{{\sv 2}}}}{{\shptxt caja\par}}}}}}\par}}"));
+    for s in ["FF0000", "<a:ln><a:noFill/></a:ln>", "<wp:align>center</wp:align>", "caja"] {
+        assert!(x.contains(s), "{s}: {x}");
+    }
+    // What a group has inside goes to its place in the page.
+    let x = xml(&format!(r"{{\rtf1{{\shpgrp{{{place}{{\sp{{\sn groupLeft}}{{\sv 0}}}}{{\sp{{\sn groupTop}}{{\sv 0}}}}{{\sp{{\sn groupRight}}{{\sv 100}}}}{{\sp{{\sn groupBottom}}{{\sv 100}}}}{{\shp{{\*\shpinst{{\sp{{\sn shapeType}}{{\sv 3}}}}{{\sp{{\sn relLeft}}{{\sv 50}}}}{{\sp{{\sn relTop}}{{\sv 0}}}}{{\sp{{\sn relRight}}{{\sv 100}}}}{{\sp{{\sn relBottom}}{{\sv 50}}}}}}}}}}}}\par}}"));
+    for s in ["prst=\"ellipse\"", "<wp:posOffset>1371600<", "<wp:extent cx=\"457200\" cy=\"228600\"/>", "behindDoc=\"1\""] {
+        assert!(x.contains(s), "{s}: {x}");
+    }
 }
 
 #[test]
@@ -141,7 +170,9 @@ fn broken_input_never_fails() {
     for n in 0..good.len() {
         let _ = to_docx(&good.as_bytes()[..n]);
     }
-    for s in [r"{\rtf1", r"{\rtf1}}}}", r"{\rtf1\cell\row\nestrow\nestcell}", r"{\rtf1\intbl a\row b}", r"{\rtf1\bin99999999 a}", r"{\rtf1\'", r"{\rtf1\u}", r"{\rtf1{\*\listtable{\listlevel{\leveltext\'ff a;}}}\ls9 x}", r"{\rtf1{\footnote{\footnote{\header{\footnote x}}}}}", r"{\rtf1{\shp{\shptxt{\shp{\shptxt{\shp{\shptxt{\shp{\shptxt{\shp{\shptxt{\shp{\shptxt x}}}}}}}}}}}}}"] {
+    let deep = format!(r"{{\rtf1{}", r"{\shpgrp{\*\shpinst".repeat(60));
+    assert!(to_docx(deep.as_bytes()).is_ok());
+    for s in [r"{\rtf1{\shp\sp\sn a\sv b\shptxt c\pict}d}", r"{\rtf1{\shp{\sp{\sn pVertices}{\sv 8;9999;(1,x);;(}}{\sp{\sn shapeType}{\sv -9}}}}", r"{\rtf1{\shp{\shptxt{\shp{\shptxt x}}}}", r"{\rtf1", r"{\rtf1}}}}", r"{\rtf1\cell\row\nestrow\nestcell}", r"{\rtf1\intbl a\row b}", r"{\rtf1\bin99999999 a}", r"{\rtf1\'", r"{\rtf1\u}", r"{\rtf1{\*\listtable{\listlevel{\leveltext\'ff a;}}}\ls9 x}", r"{\rtf1{\footnote{\footnote{\header{\footnote x}}}}}", r"{\rtf1{\shp{\shptxt{\shp{\shptxt{\shp{\shptxt{\shp{\shptxt{\shp{\shptxt{\shp{\shptxt x}}}}}}}}}}}}}"] {
         let c = to_docx(s.as_bytes()).unwrap();
         let mut q = ooxml::Package::from_bytes(c.bytes).unwrap();
         let part = q.primary().unwrap();

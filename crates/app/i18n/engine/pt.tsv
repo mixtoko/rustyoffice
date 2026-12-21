@@ -41,7 +41,6 @@ los objetos incrustados (OLE) no se ven	os objetos incorporados (OLE) não são 
 no es un documento RTF	não é um documento RTF
 parte del texto usa una codificación asiática antigua que no se lee	parte do texto usa uma codificação antiga do Leste Asiático que não é lida
 el documento es demasiado grande: solo se lee una parte	o documento é demasiado grande: só é lida uma parte
-los cuadros de texto se ven como texto normal	as caixas de texto são mostradas como texto normal
 los objetos incrustados se ven como imagen	os objetos incorporados são mostrados como imagens
 los comentarios no se leen	os comentários não são lidos
 No es una hoja de Excel: le falta el libro.	Não é uma folha do Excel: falta o livro.

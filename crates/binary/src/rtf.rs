@@ -4,6 +4,7 @@
 //! pictures. The input is untrusted: groups do not recurse, and what grows is limited.
 mod codepage;
 mod output;
+mod shape;
 
 use crate::write::xml_escape;
 use crate::{ConvResult, Converted};
@@ -314,8 +315,10 @@ enum Dest {
     Authors,
     Picture,
     Instruction,
-    /// A drawing: only its pictures and its text matter.
+    /// A drawing.
     Shape,
+    ShapeName,
+    ShapeValue,
     Old,
     OldBefore,
     OldAfter,
@@ -331,6 +334,8 @@ enum Opened {
     Note(bool),
     Area(u8),
     TextBox,
+    Shape,
+    Property,
     Style,
     ListLevel,
     LevelText,
@@ -396,6 +401,11 @@ struct Reader<'a> {
     fields: Vec<bool>,
     instruction: String,
     picture: Picture,
+    /// Shapes being read: one, or a group and what it has inside.
+    shapes: Vec<shape::Shp>,
+    shape_count: usize,
+    /// Name and value.
+    property: (String, String),
     row: Rc<RowDef>,
     nested_row: Rc<RowDef>,
     cell: CellDef,
@@ -471,6 +481,9 @@ impl<'a> Reader<'a> {
             fields: vec![],
             instruction: String::new(),
             picture: Picture::default(),
+            shapes: vec![],
+            shape_count: 0,
+            property: Default::default(),
             row: Rc::new(RowDef::default()),
             nested_row: Rc::new(RowDef::default()),
             cell: CellDef::default(),
@@ -614,6 +627,7 @@ impl<'a> Reader<'a> {
                 xml_escape(&mut self.story().text, s);
             }
             Dest::Instruction if self.instruction.len() < 4096 => self.instruction.push(c),
+            Dest::ShapeName | Dest::ShapeValue => self.shape_char(self.state.dest == Dest::ShapeName, c),
             Dest::Fonts => {
                 if c == ';' {
                     self.end_font();
@@ -940,7 +954,7 @@ impl<'a> Reader<'a> {
                     self.element("<w:fldChar w:fldCharType=\"separate\"/>");
                 }
             }
-            Opened::Picture => self.end_picture(),
+            Opened::Picture => self.end_picture(matches!(outer.dest, Dest::Shape | Dest::ShapeValue)),
             Opened::Note(end) => {
                 self.finish_story();
                 let Some(s) = self.stories.pop() else { return };
@@ -976,11 +990,17 @@ impl<'a> Reader<'a> {
             Opened::TextBox => {
                 self.finish_story();
                 let Some(s) = self.stories.pop() else { return };
-                let o = self.story();
-                o.after.push_str(&s.out);
-                o.rels.extend(s.rels);
-                self.warn("los cuadros de texto se ven como texto normal");
+                self.story().rels.extend(s.rels);
+                match self.shapes.last_mut() {
+                    Some(b) => b.text.get_or_insert_default().push_str(&s.out),
+                    None => self.story().after.push_str(&s.out),
+                }
             }
+            Opened::Shape => {
+                self.state = outer;
+                return self.end_shape();
+            }
+            Opened::Property => self.end_property(),
             Opened::Style => {
                 let name = std::mem::take(&mut self.name).trim().to_string();
                 let (id, base, paragraph) = self.style;
@@ -1052,7 +1072,8 @@ impl<'a> Reader<'a> {
         }
     }
 
-    fn end_picture(&mut self) {
+    /// `within`: it is of a shape, and not of the text.
+    fn end_picture(&mut self, within: bool) {
         let mut p = std::mem::take(&mut self.picture);
         self.state.dest = Dest::Text;
         if p.data.starts_with(b"\x89PNG") {
@@ -1083,9 +1104,13 @@ impl<'a> Reader<'a> {
         let n = self.media.len() + 1;
         let (id, name) = (format!("media{n}"), format!("image{n}.{}", p.kind));
         self.media.push((name.clone(), p.data));
+        self.story().rels.push((id.clone(), "image".into(), format!("media/{name}")));
+        if let Some(s) = self.shapes.last_mut().filter(|_| within) {
+            s.picture = Some((id, name, w, h));
+            return;
+        }
         self.flush_text();
         let c = self.state.chars;
-        self.story().rels.push((id.clone(), "image".into(), format!("media/{name}")));
         self.push_run(c, |o| o.push_str(&output::drawing(n, &id, w, h)));
     }
 
@@ -1350,10 +1375,10 @@ impl<'a> Reader<'a> {
                     _ => {}
                 }
             }
-            Dest::Shape => match w {
-                "pict" => self.start_picture(),
-                "shptxt" => self.new_story(StoryKind::TextBox, Opened::TextBox),
-                "shprslt" => self.state.dest = Dest::Skip,
+            Dest::Shape => self.shape_word(w, v),
+            Dest::ShapeName | Dest::ShapeValue => match w {
+                "pict" if self.state.opened == Opened::Nothing => self.start_picture(),
+                "u" | "uc" => return false,
                 _ => {}
             },
             Dest::Old | Dest::OldBefore | Dest::OldAfter => {
@@ -1678,7 +1703,8 @@ impl<'a> Reader<'a> {
             }
             "pict" if text => self.start_picture(),
             "shppict" => {}
-            "shp" | "shpinst" | "shpgrp" if text => self.state.dest = Dest::Shape,
+            "shp" | "shpgrp" if text => self.open_shape(w == "shpgrp"),
+            "shpinst" if text => self.state.dest = Dest::Shape,
             "pn" if text => {
                 self.state.dest = Dest::Old;
                 self.state.opened = Opened::Old;
