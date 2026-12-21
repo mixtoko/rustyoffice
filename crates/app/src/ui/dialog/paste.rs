@@ -1,9 +1,10 @@
 //! Paste Special (Ctrl+Shift+V): what to paste, with which operation and whether to transpose.
 use super::*;
-use ::spreadsheet::edit::Clipboard;
+use ::spreadsheet::edit::{Axis2, Clipboard};
 use ::spreadsheet::paste::{Special, Operation, Paste};
 
-const PASTE_WHAT: [(&str, Paste); 5] = [("Todo", Paste::All), ("Solo valores", Paste::Values), ("Valores y formatos", Paste::ValuesFormats), ("Fórmulas, sin formatos", Paste::Formulas), ("Solo formatos", Paste::Formats)];
+const PASTE_WHAT: [(&str, Paste); 7] = [("Todo", Paste::All), ("Solo valores", Paste::Values), ("Valores y formatos", Paste::ValuesFormats), ("Fórmulas, sin formatos", Paste::Formulas), ("Solo formatos", Paste::Formats), ("Solo comentarios", Paste::Comments), ("Solo validación", Paste::Validation)];
+const ROOM: [&str; 3] = ["No desplazar", "Hacia abajo", "Hacia la derecha"];
 const OPERATIONS: [(&str, Operation); 5] = [("Ninguna", Operation::Nothing), ("Sumar", Operation::Add), ("Restar", Operation::Subtract), ("Multiplicar", Operation::Multiply), ("Dividir", Operation::Divide)];
 
 struct PasteSpecial {
@@ -12,6 +13,9 @@ struct PasteSpecial {
     operation: usize,
     transpose: bool,
     skip: bool,
+    link: bool,
+    /// Where the cells there were go: see `ROOM`.
+    room: usize,
 }
 
 impl App {
@@ -20,7 +24,7 @@ impl App {
         if c.cut {
             return self.warn("Lo cortado solo se pega entero: cópialo para el pegado especial");
         }
-        let d = PasteSpecial { clipboard: c, what: 1, operation: 0, transpose: false, skip: false };
+        let d = PasteSpecial { clipboard: c, what: 1, operation: 0, transpose: false, skip: false, link: false, room: 0 };
         self.open_dialog(Box::new(d), vec![], 10);
     }
 }
@@ -33,11 +37,12 @@ impl Content for PasteSpecial {
         440.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let list = |id, v: &[&str], e| Control::List { id, width: 190., rows: 5, options: v.iter().map(|s| s.to_string()).collect(), selected: e };
+        let list = |id, v: &[&str], e| Control::List { id, width: 190., rows: 7, options: v.iter().map(|s| s.to_string()).collect(), selected: e };
         vec![
             vec![Control::Label("Pegar".into()), Control::Label(" ".repeat(34)), Control::Label("Operación".into())],
             vec![list(10, &PASTE_WHAT.map(|x| x.0), self.what), list(11, &OPERATIONS.map(|x| x.0), self.operation)],
             vec![Control::Checkbox { id: 12, text: "Saltar las celdas vacías".into(), on: self.skip }, Control::Checkbox { id: 13, text: "Trasponer".into(), on: self.transpose }],
+            vec![Control::Checkbox { id: 14, text: "Pegar como enlace".into(), on: self.link }, Control::Label("Desplazar celdas".into()), Control::Dropdown { id: 15, width: 150., options: ROOM.iter().map(|s| s.to_string()).collect(), selected: self.room }],
         ]
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
@@ -46,12 +51,17 @@ impl Content for PasteSpecial {
             Act::Choose(11, i) => self.operation = i as usize % OPERATIONS.len(),
             Act::Toggle(12) => self.skip = !self.skip,
             Act::Toggle(13) => self.transpose = !self.transpose,
+            Act::Toggle(14) => self.link = !self.link,
+            Act::Choose(15, i) => self.room = i as usize % ROOM.len(),
             _ => {}
         }
     }
     fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
+        if app.several() {
+            return Err("Esto no se puede hacer con varios rangos a la vez".into());
+        }
         let Some((sheet, r, _)) = app.active() else { return Ok(()) };
-        let p = Special { what: PASTE_WHAT[self.what].1, operation: OPERATIONS[self.operation].1, transpose: self.transpose, skip_blanks: self.skip };
+        let p = Special { what: PASTE_WHAT[self.what].1, operation: OPERATIONS[self.operation].1, transpose: self.transpose, skip_blanks: self.skip, link: self.link, shift: [None, Some(Axis2::Rows), Some(Axis2::Columns)][self.room] };
         let c = &self.clipboard;
         let done = app.edit(|e, v| e.paste_special(&mut v.workbook, sheet, r, c, p)).ok_or_else(|| conditional::note(app))?;
         if let Some(v) = app.sheet_view() {

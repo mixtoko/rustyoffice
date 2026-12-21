@@ -11,6 +11,7 @@ use std::hash::{BuildHasherDefault, Hasher};
 use std::io::{Cursor, Read, Write};
 
 mod cell_styles;
+mod pivots;
 
 const MAX_COLS: u32 = 16_384;
 const MAX_ROWS: u32 = 1_048_576;
@@ -88,6 +89,7 @@ struct View {
     cursor: (u32, u32),
     zoom: Option<u32>,
     gridlines: Option<bool>,
+    formulas: bool,
 }
 
 #[derive(Default)]
@@ -109,6 +111,8 @@ struct Ods {
     date1904: bool,
     validations: HashMap<String, Node>,
     bases: Vec<Node>,
+    /// Pivot tables (`data-pilot-table`), translated when the sheets are complete.
+    pivots: Vec<Node>,
     not_a_sheet: bool,
     /// `workbookProtection`, when the structure is protected.
     structure: Option<String>,
@@ -775,6 +779,7 @@ impl Ods {
             let (up, bottom) = (n("PositionTop"), n("PositionBottom"));
             x.origin = (if rows > 0 { bottom.max(rows) } else { up }, if cols > 0 { right.max(cols) } else { left }.min(MAX_COLS - 1));
             x.zoom = item(e, "ZoomValue").and_then(|s| s.parse().ok()).filter(|z| (10..=400).contains(z));
+            x.formulas = item(e, "ShowFormulas").is_some_and(|s| s == "true");
             x.gridlines = item(e, "ShowGrid").map(|s| s == "true");
             self.views.insert(name.into(), x);
         }
@@ -832,8 +837,8 @@ impl Ods {
                         }
                     }
                     b"data-pilot-tables" => {
-                        self.warning("Las tablas dinámicas se ven como datos normales y no se conservan al guardar.");
-                        skip(l)?;
+                        let t = l.node()?;
+                        self.pivots.extend(t.children);
                     }
                     _ => skip(l)?,
                 },
@@ -1939,6 +1944,7 @@ impl Ods {
         let mut workbook_rels = format!("{X}<Relationships xmlns=\"{P}\">");
         let mut sheets_xml = String::new();
         let mut names_xml = String::new();
+        let pivots = self.pivot_parts();
         let mut drawings = 0;
         let mut notes = 0;
         let mut charts = 0;
@@ -2050,6 +2056,14 @@ impl Ods {
                 set(&mut z, &format!("xl/comments{notes}.xml"), c.as_bytes(), true)?;
                 set(&mut z, &format!("xl/drawings/vmlDrawing{notes}.vml"), v.as_bytes(), true)?;
             }
+            for (n, (_, table, cache)) in pivots.tables.iter().enumerate().filter(|(_, t)| t.0 == i) {
+                let n = n + 1;
+                nrel += 1;
+                rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/pivotTable\" Target=\"../pivotTables/pivotTable{n}.xml\"/>"));
+                kinds.push_str(&format!("<Override PartName=\"/xl/pivotTables/pivotTable{n}.xml\" ContentType=\"{T}.spreadsheetml.pivotTable+xml\"/>"));
+                set(&mut z, &format!("xl/pivotTables/pivotTable{n}.xml"), table.as_bytes(), true)?;
+                set(&mut z, &format!("xl/pivotTables/_rels/pivotTable{n}.xml.rels"), format!("{X}<Relationships xmlns=\"{P}\"><Relationship Id=\"rId1\" Type=\"{R}/pivotCacheDefinition\" Target=\"../pivotCache/pivotCacheDefinition{}.xml\"/></Relationships>", cache + 1).as_bytes(), true)?;
+            }
             // `sheetData` in the middle, without copying it.
             xml.push_str("<sheetData>");
             z.start_file(format!("xl/worksheets/sheet{k}.xml"), fast).map_err(|e| bad(&e))?;
@@ -2066,15 +2080,27 @@ impl Ods {
         }
         let _ = sheet_names;
         let n = self.x.xfs.len();
+        let mut caches_xml = String::new();
+        for (i, c) in pivots.caches.iter().enumerate() {
+            let n = i + 1;
+            let id = 200_000 + n;
+            caches_xml.push_str(&format!("<pivotCache cacheId=\"{n}\" r:id=\"rId{id}\"/>"));
+            workbook_rels.push_str(&format!("<Relationship Id=\"rId{id}\" Type=\"{R}/pivotCacheDefinition\" Target=\"pivotCache/pivotCacheDefinition{n}.xml\"/>"));
+            kinds.push_str(&format!("<Override PartName=\"/xl/pivotCache/pivotCacheDefinition{n}.xml\" ContentType=\"{T}.spreadsheetml.pivotCacheDefinition+xml\"/><Override PartName=\"/xl/pivotCache/pivotCacheRecords{n}.xml\" ContentType=\"{T}.spreadsheetml.pivotCacheRecords+xml\"/>"));
+            set(&mut z, &format!("xl/pivotCache/pivotCacheDefinition{n}.xml"), c.as_bytes(), true)?;
+            set(&mut z, &format!("xl/pivotCache/_rels/pivotCacheDefinition{n}.xml.rels"), format!("{X}<Relationships xmlns=\"{P}\"><Relationship Id=\"rId1\" Type=\"{R}/pivotCacheRecords\" Target=\"pivotCacheRecords{n}.xml\"/></Relationships>").as_bytes(), true)?;
+            set(&mut z, &format!("xl/pivotCache/pivotCacheRecords{n}.xml"), format!("{X}<pivotCacheRecords xmlns=\"{M}\" xmlns:r=\"{R}\" count=\"0\"/>").as_bytes(), true)?;
+        }
         workbook_rels.push_str(&format!("<Relationship Id=\"rId{}\" Type=\"{R}/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId{}\" Type=\"{R}/sharedStrings\" Target=\"sharedStrings.xml\"/></Relationships>", 100_000 + 1, 100_000 + 2));
         let _ = n;
         kinds.push_str("</Types>");
         let workbook = format!(
-            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{}<calcPr calcId=\"191029\"/></workbook>",
+            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{}<calcPr calcId=\"191029\"/>{}</workbook>",
             super::protection::NS_XLSX,
             if self.date1904 { " date1904=\"1\"" } else { "" },
             self.structure.as_deref().unwrap_or(""),
-            if names_xml.is_empty() { String::new() } else { format!("<definedNames>{names_xml}</definedNames>") }
+            if names_xml.is_empty() { String::new() } else { format!("<definedNames>{names_xml}</definedNames>") },
+            if caches_xml.is_empty() { String::new() } else { format!("<pivotCaches>{caches_xml}</pivotCaches>") }
         );
         set(&mut z, "[Content_Types].xml", kinds.as_bytes(), true)?;
         set(&mut z, "_rels/.rels", format!("{X}<Relationships xmlns=\"{P}\"><Relationship Id=\"rId1\" Type=\"{R}/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>").as_bytes(), true)?;
@@ -2131,6 +2157,9 @@ impl Ods {
         }
         if v.gridlines.or(self.gridlines) == Some(false) {
             o.push_str(" showGridLines=\"0\"");
+        }
+        if v.formulas {
+            o.push_str(" showFormulas=\"1\"");
         }
         if h.rtl {
             o.push_str(" rightToLeft=\"1\"");

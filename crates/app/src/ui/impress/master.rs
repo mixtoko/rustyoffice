@@ -415,8 +415,7 @@ impl App {
         if !std::mem::take(&mut v.extra.background_image) {
             return false;
         }
-        let read_back = std::fs::metadata(path).map_err(|e| e.to_string()).and_then(|m| if m.len() > 50 << 20 { Err("la imagen es demasiado grande".to_string()) } else { std::fs::read(path).map_err(|e| e.to_string()) });
-        match read_back.and_then(|b| render::image_size(&b).map(|x| (b, x.2)).ok_or_else(|| "ese archivo no es una imagen PNG, JPEG, GIF o BMP".to_string())) {
+        match crate::ui::pictures::from_file(path, &mut self.fonts).map(|p| (p.bytes, p.ext)) {
             Ok((b, ext)) => {
                 self.with_slides(|v, _| {
                     let i = v.current;

@@ -565,7 +565,6 @@ Aceptar el cambio	Accepta el canvi
 Aceptar este cambio	Accepta aquest canvi
 Aceptar todos	Accepta-ho tot
 Añadir marcador	Afegeix una adreça d'interès
-Borde alrededor	Vora al voltant
 Cambio anterior	Canvi anterior
 Campos y primera página…	Camps i primera pàgina…
 Caracteres especiales	Caràcters especials
@@ -591,7 +590,6 @@ Eñe mayúscula	Enya majúscula
 Hipervínculo	Enllaç
 Hipervínculo…	Enllaç…
 I aguda mayúscula	I majúscula amb accent tancat
-Interlineado (veces)	Interlineat (vegades)
 Ir	Ves-hi
 Justificada	Justificat
 Mantener con el siguiente	Manté amb el paràgraf següent
@@ -806,23 +804,15 @@ este sistema no imprime con CUPS	aquest sistema no imprimeix amb CUPS
  (predeterminada)	 (predeterminada)
 1 hoja de papel	1 full de paper
 {} hojas de papel	{} fulls de paper
-150 ppp	150 ppp
-300 ppp	300 ppp
-3 por página	3 per pàgina
-6 por página	6 per pàgina
 Abrir en el visor	Obre al visualitzador
 Abrir en el visor de PDF	Obre al visualitzador de PDF
 Asunto	Assumpte
 Autor	Autor
 Buscando impresoras…	S'estan cercant impressores…
 Caras	Cares
-Comentarios como notas del PDF	Comentaris com a anotacions PDF
-Con notas	Amb notes
 Contenido	Contingut
 Copias	Còpies
 Diapositivas	Diapositives
-Doble: borde corto	Doble cara: vora curta
-Doble: borde largo	Doble cara: vora llarga
 Enlaces activos (web e índice)	Enllaços actius (web i índex)
 Enviado a la impresora	S'ha enviat a la impressora
 Espera a que termine de leerse	Espereu que acabi de carregar-se
@@ -1617,17 +1607,13 @@ Pie desde el borde (cm)	Peu des de la vora (cm)
 Texto (vacío: sin marca)	Text (buit: sense marca d'aigua)
 Transparencia	Transparència
 Transparencia (%)	Transparència (%)
-Interlineado (veces, pt o mín pt)	Interlineat (vegades, pt o mín. pt)
 No dividir el párrafo	Mantén les línies juntes
 Salto de página antes	Salt de pàgina abans
 Tabulaciones…	Tabulacions…
 Decimal	Decimal
 Escribe la posición de la tabulación	Escriviu la posició de la tabulació
 Guiones ------	Guionets ------
-La posición va de 0 a 50 cm	La posició va de 0 a 50 cm
-Posición (cm)	Posició (cm)
 Puntos ......	Punts ......
-Quitar las que hay	Suprimeix les existents
 Tabulaciones	Tabulacions
 hay	definides
 mín	mín.
@@ -2703,3 +2689,129 @@ Quitar los puntos de adhesión	Lleva els punts d’adhesió
 No hay ninguna forma con ese nombre	No hi ha cap forma amb aquest nom
 {} formas	{} formes
 Editar puntos	Edita els punts
+Celdas ▾	Cel·les ▾
+Alto de fila…	Alçada de fila…
+Alto óptimo	Alçada òptima
+Ancho de columna…	Amplada de columna…
+Ancho óptimo	Amplada òptima
+Con varios rangos solo se puede copiar, no cortar	Amb diversos intervals només es pot copiar, no retallar
+Eliminar celdas…	Suprimeix cel·les…
+Esto no se puede hacer con varios rangos a la vez	Això no es pot fer amb diversos intervals alhora
+Inmovilizar la primera columna	Immobilitza la primera columna
+Inmovilizar la primera fila	Immobilitza la primera fila
+Insertar celdas…	Insereix cel·les…
+Mostrar columnas	Mostra les columnes
+Mostrar filas	Mostra les files
+Mostrar las fórmulas	Mostra les fórmules
+Mostrar los resultados	Mostra els resultats
+Movilizar la primera columna	Mobilitza la primera columna
+Movilizar la primera fila	Mobilitza la primera fila
+No hay hojas	No hi ha fulls
+No hay nada que copiar	No hi ha res per copiar
+Ocultar columnas	Amaga les columnes
+Ocultar filas	Amaga les files
+Rellenar hacia arriba	Emplena cap amunt
+Rellenar hacia la izquierda	Emplena cap a l'esquerra
+Volver a calcular	Torna a calcular
+Alto de fila	Alçada de fila
+Ancho de columna	Amplada de columna
+Desplazar celdas a la derecha	Desplaça les cel·les a la dreta
+Desplazar celdas a la izquierda	Desplaça les cel·les a l'esquerra
+Desplazar celdas hacia abajo	Desplaça les cel·les avall
+Desplazar celdas hacia arriba	Desplaça les cel·les amunt
+El tamaño tiene que ser un número	La mida ha de ser un nombre
+Eliminar columnas enteras	Suprimeix columnes senceres
+Eliminar filas enteras	Suprimeix files senceres
+Insertar columnas enteras	Insereix columnes senceres
+Insertar filas enteras	Insereix files senceres
+Óptimo	Òptim
+Autorrelleno	Emplenament automàtic
+El valor inicial tiene que ser un número o una fecha	El valor inicial ha de ser un nombre o una data
+Sigue lo que empiezan las primeras celdas: números, fechas, días, meses…	Continua el que comencen les primeres cel·les: nombres, dates, dies, mesos…
+Sin valor inicial, empieza en la primera celda de lo elegido.	Sense valor inicial, comença a la primera cel·la de la selecció.
+Sin límite, llena lo elegido.	Sense límit, emplena la selecció.
+Valor inicial 	Valor inicial 
+Desplazar celdas	Desplaça les cel·les
+No desplazar	No desplacis
+Pegar como enlace	Enganxa com a enllaç
+Solo comentarios	Només comentaris
+Solo validación	Només validació
+Eliminar celdas	Suprimeix cel·les
+Formato científico	Format científic
+Formato de fecha	Format de data
+Formato de moneda	Format de moneda
+Formato de porcentaje	Format de percentatge
+Formato general	Format general
+Hora de ahora	Hora actual
+Insertar celdas	Insereix cel·les
+Seleccionar la columna	Selecciona la columna
+Seleccionar la fila	Selecciona la fila
+Seleccionar los datos de alrededor	Selecciona les dades del voltant
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Inserit; ací no es veuen {} elements de l'SVG (textos, imatges…), que es conserven al fitxer
+el SVG está dañado	l'SVG està malmés
+el SVG está vacío	l'SVG és buit
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	eixe fitxer no és una imatge PNG, JPEG, GIF, BMP, WebP o TIFF
+Markdown	Markdown
+Texto con tabuladores (solo esta hoja)	Text amb tabuladors (només este full)
+# Printing, PDF options, rulers and paragraph
+Tipo de tabulación que pone la regla	Tipus de tabulació que posa el regle
+Al menos	Com a mínim
+Bordes y fondo	Vores i fons
+Distancia al texto	Distància al text
+El espacio va de 0 a 1500 puntos	L’espai va de 0 a 1500 punts
+Empezar con una letra capital	Comença amb una caplletra
+Exacto	Exacte
+Flujo del texto	Flux del text
+Francesa	Francesa
+La separación del borde va de 0 a 31 puntos	La separació de la vora va de 0 a 31 punts
+Líneas que ocupa	Línies que ocupa
+Nivel de esquema	Nivell d’esquema
+No separar las palabras en sílabas	No partis les paraules en síl·labes
+Poner	Posa
+Quitar todas	Treu-les totes
+Revisa el interlineado	Revisa l’interlineat
+Sangría especial	Sagnat especial
+Sangrías y espaciado	Sagnats i espaiat
+Separación del texto	Separació del text
+Sin espacio entre párrafos del mismo estilo	Sense espai entre paràgrafs del mateix estil
+Tabuladores	Tabuladors
+Un párrafo no lleva más de 64 tabulaciones	Un paràgraf no té més de 64 tabulacions
+líneas	línies
+no hay comentarios en esas páginas	no hi ha comentaris en aquestes pàgines
+1 hoja de papel, por las dos caras	1 full de paper, per les dues cares
+{} hojas de papel, por las dos caras	{} fulls de paper, per les dues cares
+Al final del documento	Al final del document
+Archivo de larga duración (PDF/A-2b)	Fitxer de llarga durada (PDF/A-2b)
+Clave de permisos	De permisos
+Clave para abrir	Per obrir
+Como notas del PDF	Com a notes del PDF
+Diapositivas con notas	Diapositives amb notes
+Doble cara, por el borde corto	Dues cares, per la vora curta
+Doble cara, por el borde largo	Dues cares, per la vora llarga
+Documento: 3 por página, con renglones	Document: 3 per pàgina, amb ratlles
+Documento: {} por página	Document: {} per pàgina
+En baja calidad	En baixa qualitat
+En el margen	Al marge
+Escala de grises	Escala de grisos
+Folleto	Fullet
+Impares	Senars
+Pares	Parells
+Incluir	Inclou
+Los permisos se aplican si hay contraseña de permisos.	Els permisos s’apliquen si hi ha contrasenya de permisos.
+Marcadores con las páginas	Marcadors amb les pàgines
+Metadatos	Metadades
+Orden inverso	Ordre invers
+Permitir cambiar el documento	Permet canviar el document
+Permitir comentar y rellenar formularios	Permet comentar i emplenar formularis
+Permitir copiar texto e imágenes	Permet copiar text i imatges
+Seguridad	Seguretat
+Solo los anversos	Només els anversos
+Solo los reversos	Només els reversos
+Solo los comentarios	Només els comentaris
+la contraseña de permisos tiene que ser otra	la contrasenya de permisos ha de ser una altra
+la contraseña es demasiado larga o tiene caracteres que no valen	la contrasenya és massa llarga o té caràcters que no valen
+las contraseñas no coinciden	les contrasenyes no coincideixen
+no hay páginas impares entre las elegidas	no hi ha pàgines senars entre les triades
+no hay páginas pares entre las elegidas	no hi ha pàgines parells entre les triades
+un archivo PDF/A no puede llevar contraseña	un fitxer PDF/A no pot dur contrasenya
+{} ppp	{} ppp

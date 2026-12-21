@@ -32,12 +32,17 @@ impl App {
         }
         match self.view()? {
             View::Word(v) if v.slides.is_none() => Some(std::rc::Rc::new(v.editor()?.pick_format(v.current_selection()?)?)),
+            View::Sheet(_) => self.pick_cells(),
             _ => None,
         }
     }
     /// Whether the format bar shows the brush.
     pub(super) fn can_copy_format(&self) -> bool {
-        matches!(self.view(), Some(View::Word(v)) if v.slides.is_none()) || self.is_presentation()
+        match self.view() {
+            Some(View::Word(v)) => v.slides.is_none(),
+            Some(View::Sheet(v)) => !v.workbook.sheets.is_empty(),
+            _ => self.is_presentation(),
+        }
     }
     /// The button: takes the format here, or puts the brush away.
     pub(super) fn take_brush(&mut self) {

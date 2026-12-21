@@ -224,7 +224,7 @@ impl App {
     /// The picture asked for takes the place of another. True if it was for that.
     pub(super) fn change_picture_from(&mut self, path: &Path) -> bool {
         let Some(id) = self.slides().and_then(|v| v.extra.change_picture.take()) else { return false };
-        match read_picture(path, 50 << 20) {
+        match read_picture(path, &mut self.fonts) {
             Ok(p) => {
                 self.with_slides(|v, _| {
                     let i = v.current;
@@ -315,15 +315,10 @@ impl SlidesView {
         self.extra.picked = if made.len() > 1 { made } else { vec![] };
     }
 }
-fn read_picture(path: &Path, max: u64) -> Result<AlbumPicture, String> {
-    let m = std::fs::metadata(path).map_err(|e| e.to_string())?;
-    if m.len() > max || !m.is_file() {
-        return Err("la imagen es demasiado grande".to_string());
-    }
-    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-    let (w, h, ext) = render::image_size(&bytes).ok_or("ese archivo no es una imagen PNG, JPEG, GIF o BMP")?;
+fn read_picture(path: &Path, f: &mut Fonts) -> Result<AlbumPicture, String> {
+    let p = crate::ui::pictures::from_file(path, f)?;
     let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    Ok(AlbumPicture { bytes, ext: ext.to_string(), size: (w, h), name })
+    Ok(AlbumPicture { bytes: p.bytes, ext: p.ext.to_string(), size: p.size, name })
 }
 
 impl Content for Import {
@@ -410,7 +405,7 @@ impl Content for Album {
         let mut total = 0;
         let mut bad = 0;
         for p in &self.pictures {
-            match read_picture(p, 50 << 20) {
+            match read_picture(p, &mut app.fonts) {
                 Ok(x) => {
                     total += x.bytes.len() as u64;
                     if total > MAX_ALBUM {

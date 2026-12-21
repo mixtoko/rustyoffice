@@ -72,12 +72,47 @@ pub fn blip_(b: &[u8]) -> Result<(Vec<u8>, &'static str), &'static str> {
     Ok((x.to_vec(), ext))
 }
 
+/// A Windows or Mac metafile of an OfficeArtBlip, uncompressed: it is not drawn, but it is kept.
+pub(crate) fn metafile(b: &[u8]) -> Option<(Vec<u8>, &'static str)> {
+    use std::io::Read;
+    /// Most that a metafile takes up uncompressed.
+    const MAX: u64 = 64 << 20;
+    let inst = u16_(b, 0) >> 4;
+    let (one, ext) = match u16_(b, 2) {
+        0xF01A => (0x3D4, "emf"),
+        0xF01B => (0x216, "wmf"),
+        _ => return None,
+    };
+    let end = 8usize.saturating_add(u32_(b, 4) as usize).min(b.len());
+    let h = 8 + if inst == one { 16 } else { 32 };
+    let header = b.get(h..h + 34)?;
+    let data = b.get(h + 34..end)?;
+    let mut o = vec![];
+    if ext == "wmf" {
+        // The header with the size, which the drawing keeps apart.
+        let side = |i: usize| (crate::reading::i32_(header, i + 8) as i64 - crate::reading::i32_(header, i) as i64).clamp(1, 32_000) as u16;
+        let words = [0xCDD7, 0x9AC6, 0, 0, 0, side(4), side(8), 1440, 0, 0];
+        o.extend(words.iter().flat_map(|v: &u16| v.to_le_bytes()));
+        o.extend(words.iter().fold(0, |a, v| a ^ v).to_le_bytes());
+    }
+    if header[32] == 0 {
+        flate2::read::ZlibDecoder::new(data).take(MAX).read_to_end(&mut o).ok()?;
+    } else {
+        o.extend_from_slice(data);
+    }
+    Some((o, ext))
+}
+
 /// A DIB has no BMP file header: one is added.
 pub(crate) fn bmp(d: &[u8]) -> Vec<u8> {
     let header = u32_(d, 0) as usize;
-    let bits = u16_(d, 14);
+    // The header of OS/2 is shorter, and its colours take 3 bytes.
+    let old = header == 12;
+    let bits = u16_(d, if old { 10 } else { 14 });
     let used = u32_(d, 32) as usize;
-    let palette = if bits <= 8 {
+    let palette = if old {
+        if bits <= 8 { 3 << bits } else { 0 }
+    } else if bits <= 8 {
         4 * if used > 0 { used.min(256) } else { 1 << bits }
     } else if u32_(d, 16) == 3 {
         12

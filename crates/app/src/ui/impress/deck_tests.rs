@@ -164,6 +164,16 @@ fn fields_pictures_albums_and_summary() {
     let v = b.app.slides().unwrap();
     let c = v.shape(shape).unwrap().bbox;
     assert!((c[2] - c[3]).abs() < 0.1, "square now: {c:?}");
+    // An SVG goes as a picture of its shapes, not as new shapes.
+    let svg = d.join("a.svg");
+    std::fs::write(&svg, r##"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="20"><rect width="80" height="20" fill="#ff0000"/></svg>"##).unwrap();
+    let n = shapes(&mut b);
+    b.app.make(deck(DeckCmd::ChangePicture));
+    b.app.slides_image(id, svg);
+    b.paint();
+    assert_eq!(shapes(&mut b), n);
+    let c = b.app.slides().unwrap().shape(shape).unwrap().bbox;
+    assert!(c[2] > c[3] * 3., "{c:?}");
     // An album.
     b.app.slides_files(id, FilesFor::Album, files);
     b.app.dialog_action(Act::Choose(PER_SLIDE, 1));

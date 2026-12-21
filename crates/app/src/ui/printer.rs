@@ -136,9 +136,10 @@ pub enum Paper {
     Legal,
     A3,
     A5,
+    B5,
 }
 impl Paper {
-    pub const ALL: [Paper; 5] = [Paper::A4, Paper::Letter, Paper::Legal, Paper::A3, Paper::A5];
+    pub const ALL: [Paper; 6] = [Paper::A4, Paper::Letter, Paper::Legal, Paper::A3, Paper::A5, Paper::B5];
     pub fn name(self) -> &'static str {
         match self {
             Paper::A4 => "A4",
@@ -146,12 +147,15 @@ impl Paper {
             Paper::Legal => "Legal",
             Paper::A3 => "A3",
             Paper::A5 => "A5",
+            Paper::B5 => "B5",
         }
     }
     fn cups(self) -> &'static str {
         match self {
             Paper::Letter => "Letter",
             Paper::Legal => "Legal",
+            // The ISO one: plain B5 is the Japanese one for some printers.
+            Paper::B5 => "iso_b5_176x250mm",
             p => p.name(),
         }
     }
@@ -163,6 +167,7 @@ impl Paper {
             Paper::Legal => (612., 1008.),
             Paper::A3 => (841.9, 1190.6),
             Paper::A5 => (419.5, 595.3),
+            Paper::B5 => (498.9, 708.7),
         }
     }
     /// The one that best fits a page, in either orientation.
@@ -179,10 +184,9 @@ pub struct Submission {
     pub copies: u32,
     pub interleaved: bool,
     pub faces: Sides,
-    /// Only when asked for the opposite of the pages' own orientation.
-    pub landscape: Option<bool>,
     pub paper: Paper,
-    pub per_sheet: u8,
+    /// The pages already come in greys: this keeps the printer from mixing them with colours.
+    pub grey: bool,
     pub title: String,
 }
 impl Submission {
@@ -198,11 +202,8 @@ impl Submission {
             Sides::ShortEdge => "two-sided-short-edge",
         }));
         o(format!("media={}", self.paper.cups()));
-        if let Some(a) = self.landscape {
-            o(format!("orientation-requested={}", if a { 4 } else { 3 }));
-        }
-        if self.per_sheet > 1 {
-            o(format!("number-up={}", self.per_sheet));
+        if self.grey {
+            o("print-color-mode=monochrome".into());
         }
         v
     }
@@ -255,16 +256,16 @@ pub(super) mod tests {
         let (d, p) = fake_programs("envio", "Laser\\n", "Laser");
         let pdf = d.join("doc.pdf");
         std::fs::write(&pdf, b"%PDF-1.7 prueba").unwrap();
-        let e = Submission { printer: "Laser".into(), copies: 3, interleaved: false, faces: Sides::ShortEdge, landscape: Some(true), paper: Paper::Letter, per_sheet: 4, title: "Informe\n.docx".into() };
+        let e = Submission { printer: "Laser".into(), copies: 3, interleaved: false, faces: Sides::ShortEdge, paper: Paper::Letter, grey: true, title: "Informe\n.docx".into() };
         assert_eq!(p.send(&e, &pdf).unwrap(), "Laser-42");
         let r = std::fs::read_to_string(d.join("pedidos.txt")).unwrap();
         let v: Vec<&str> = r.lines().collect();
         assert_eq!(
             v,
-            ["-d", "Laser", "-n", "3", "-t", "Informe.docx", "-o", "collate=false", "-o", "sides=two-sided-short-edge", "-o", "media=Letter", "-o", "orientation-requested=4", "-o", "number-up=4", "--", pdf.to_str().unwrap(), "bytes 15"]
+            ["-d", "Laser", "-n", "3", "-t", "Informe.docx", "-o", "collate=false", "-o", "sides=two-sided-short-edge", "-o", "media=Letter", "-o", "print-color-mode=monochrome", "--", pdf.to_str().unwrap(), "bytes 15"]
         );
         // One copy, one side: just the essentials.
-        let e = Submission { copies: 1, faces: Sides::OneCell, landscape: None, paper: Paper::A4, per_sheet: 1, ..e };
+        let e = Submission { copies: 1, faces: Sides::OneCell, paper: Paper::A4, grey: false, ..e };
         assert_eq!(e.arguments(), ["-d", "Laser", "-n", "1", "-t", "Informe.docx", "-o", "sides=one-sided", "-o", "media=A4"]);
         std::fs::remove_dir_all(d).unwrap();
     }

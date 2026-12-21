@@ -188,6 +188,8 @@ impl Format {
                 HAlign::Right => 2,
                 _ => 0,
             },
+            rotation: if v.grouping { 0. } else { c.get(&ROTATION).and_then(|x| number(&x.text)).unwrap_or(0.).clamp(-90., 90.) as f32 },
+            indent: c.get(&INDENT).and_then(|x| number(&x.text)).unwrap_or(0.).clamp(0., 15.) as f32 * 9.,
             borders: [v.sides[0], v.sides[1], v.sides[2], v.sides[3], v.sides[4], v.sides[5]],
             interior: [v.sides[6], v.sides[7]],
         })
@@ -261,7 +263,9 @@ impl Format {
                 f.push(vec![rot("Vertical    "), list(21, 210., &VERTICAL.map(|x| x.0), v.v_align)]);
                 f.push(vec![bbox(22, "Ajustar texto", v.wrap_text), bbox(23, "Reducir hasta ajustar", v.shrink)]);
                 f.push(vec![rot("Girar (grados, de -90 a 90)"), Control::TextField { id: ROTATION, width: 60. }, bbox(24, "Texto apilado", v.grouping)]);
-                f.push(vec![Control::Preview(self.sample(c, None))]);
+                let mut p = self.sample(c, None);
+                p.height = 110.;
+                f.push(vec![Control::Preview(p)]);
             }
             2 => {
                 f.push(vec![rot("Fuente"), Control::Combo { id: FONT, width: 240., kind: picker::Kind::Font }, rot("Tamaño"), Control::Combo { id: SIZE, width: 76., kind: picker::Kind::Size }]);
@@ -546,7 +550,10 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
     if x.is_empty() && !touched.contains(&true) {
         return Ok(());
     }
-    let what = move |fi: u32, c: u32| {
+    let ranges = Some(app.ranges()).filter(|v| v.len() > 1).unwrap_or_else(|| vec![r]);
+    let all = ranges.clone();
+    let what = move |n: usize, fi: u32, c: u32| {
+        let r = all[n];
         let mut y = x.clone();
         // Each side of the cell is the outline one or the inner one, depending on where it is.
         let side = |border: bool, ext: usize, int: usize| if border { touched[ext].then_some(sides[ext]) } else { touched[int].then_some(sides[int]) };
@@ -565,7 +572,7 @@ fn accept(app: &mut App, f: &Format, d: &Dialog) -> Result<(), String> {
         y
     };
     let sheet = f.sheet;
-    app.edit(|e, w| e.style(&mut w.workbook, sheet, r, &what)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_else(|| "No se ha podido aplicar".into()))?;
+    app.edit(|e, w| e.style_many(&mut w.workbook, sheet, &ranges, &what)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_else(|| "No se ha podido aplicar".into()))?;
     Ok(())
 }
 

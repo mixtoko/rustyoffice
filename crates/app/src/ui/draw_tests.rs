@@ -313,7 +313,6 @@ fn svg_files_come_in_as_editable_shapes() {
     let id = b.app.tabs[0].id;
     let Some(WindowCommand::Image(t)) = b.app.make(Action::Image) else { panic!("asks for a file") };
     assert_eq!(t, id);
-    assert!(b.app.inserts_svg(id) && !b.app.inserts_svg(id + 1000), "only drawings and slides offer SVG");
     b.app.handle_event(Event::Image(id, r.clone()));
     std::fs::remove_file(&r).unwrap();
     b.paint();

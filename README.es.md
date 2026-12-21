@@ -29,13 +29,13 @@ Las capturas están en inglés; la interfaz sale en español si el sistema está
 ## La suite
 | Programa | Para | Abre y guarda |
 |---|---|---|
-| **RustyWriter** | textos | `.docx`, `.docm`, `.dotx` |
-| **RustyCalc** | hojas de cálculo | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv` |
+| **RustyWriter** | textos | `.docx`, `.docm`, `.dotx`, `.txt`, `.md`, `.html` |
+| **RustyCalc** | hojas de cálculo | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv`, `.tab` |
 | **RustyImpress** | presentaciones | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
 | **RustyDraw** | dibujos y diagramas | `.odg` (también abre `.otg` y `.fodg`) |
 | **RustyOffice** | lanzador | documento nuevo, abrir y recientes |
 
-Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) y los `.rtf` se abren en su programa con una traducción en memoria y se pueden editar; al guardar se ofrece el formato moderno en vez de sobrescribirlos. Los archivos OpenDocument (`.odt`, `.ods`, `.odp`, `.odg`) se abren y se guardan con la misma traducción en memoria; lo que no se pueda traducir se abre con LibreOffice, si está instalado.
+Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) y los `.rtf` se abren en su programa con una traducción en memoria y se pueden editar; al guardar se ofrece el formato moderno en vez de sobrescribirlos. Los archivos OpenDocument (`.odt`, `.ods`, `.odp`, `.odg`) se abren y se guardan con la misma traducción en memoria; lo que no se pueda traducir se abre con LibreOffice, si está instalado. Las formas, los gráficos y las tablas dinámicas pasan de una familia a otra, y los `.xls` antiguos traen sus imágenes, formas, gráficos, formato condicional y validación.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="El lanzador de RustyOffice con los archivos recientes"></p>
 
@@ -115,19 +115,24 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 ### RustyCalc
 ![RustyCalc con un libro de ventas: barras de datos, iconos, escala de colores, autofiltros y dos gráficos](docs/images/calc.png)
 
-317 funciones con recálculo, formato de celdas, formato condicional, gráficos, tablas dinámicas, filtros, ordenar e inmovilizar paneles.
+523 funciones con recálculo, formato de celdas, formato condicional, gráficos, tablas dinámicas, filtros, ordenar e inmovilizar paneles.
 
 <details>
 <summary>Todo lo que hace hoy RustyCalc</summary>
 
-- 317 funciones con recálculo.
+- 523 funciones con recálculo: casi todas las de LibreOffice y Excel (no las que leen cubos o la red, `GROUPBY`, `PIVOTBY`, `OPERACIONES.MÚLTIPLES` ni las de opciones financieras `OPT_*`). Hay `LAMBDA` (también en un nombre definido que se llama a sí mismo), `IMPORTARDATOSDINAMICOS`, expresiones regulares, estadística, bonos, ingeniería y números complejos.
 - Sigue una configuración regional (es-ES, es-MX, en-US, en-GB, en-AU, en-CA, en-IN, fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES): nombres de función como los muestra LibreOffice en ese idioma (SOMME, SUMME, SOMMA, SOMA, SUMA…), separador de argumentos, decimales y millares, fechas, nombres de meses y días, moneda, valores lógicos y nombres de error se escriben y se ven con sus convenciones; los nombres en inglés se aceptan siempre. La ayuda de las funciones al autocompletar y en el Asistente está en español o en inglés (en inglés para los demás idiomas). Los archivos no cambian: `=SOMME(A1;A2)` escrita en francés se guarda como `SUM(A1,A2)` y se abre como `=SUMME(A1;A2)` en alemán. Se elige en Herramientas > Preferencias > Configuración regional; por defecto sigue el idioma de la interfaz y el del sistema.
 - Las tablas dinámicas, los subtotales y las hojas nuevas llevan rótulos en el idioma de esa configuración («Suma de», «Total general», «Hoja1»); CSV usa su separador y su coma o punto decimal.
 - Formato de celdas: números, alineación, fuente, bordes, relleno, protección.
 - Formato condicional con escalas de color, conjuntos de iconos y barras de datos, y minigráficos.
 - Validación de datos con listas desplegables.
 - Gráficos: crear, cambiar el tipo, datos, títulos, leyenda y colores, mover, cambiar el tamaño; se conservan como gráficos de verdad en XLSX y ODS (y en DOCX, ODT, PPTX y ODP).
-- Comentarios, hipervínculos y pegado especial.
+- Comentarios, hipervínculos y pegado especial (sumar, restar, multiplicar, dividir, transponer, omitir vacías, enlazar, desplazar celdas; solo fórmulas, valores, formatos, comentarios o validación).
+- Elegir varios rangos, filas o columnas con Ctrl, para darles formato, borrarlos, copiarlos (cuando están alineados) o ver su suma en la barra de estado. Arrastrar lo elegido lo mueve; con Ctrl, lo copia.
+- Insertar y eliminar celdas desplazando el resto hacia abajo, la derecha, arriba o la izquierda; las fórmulas, celdas combinadas, formato condicional, validación, gráficos y nombres se corrigen.
+- Alto de fila y ancho de columna con un número u óptimo; ocultar y mostrar; rellenar en las cuatro direcciones y series (lineal, geométrica, fecha, autorrelleno, con días y meses en siete idiomas).
+- Brocha de formato, mostrar las fórmulas, inmovilizar la primera fila o columna.
+- Atajos: Ctrl+Mayús+1…6 formatos de número, Ctrl+; fecha y Ctrl+Mayús+; hora, Ctrl+Mayús++ y Ctrl+Mayús+- insertar y eliminar celdas, Ctrl+D y Ctrl+J rellenar abajo y a la derecha, Ctrl+Espacio columna, Mayús+Espacio fila, Ctrl+* datos de alrededor, Ctrl+` fórmulas, F9 volver a calcular.
 - Copiar un rango a LibreOffice Calc, Excel, Google Sheets, un correo o RustyWriter como tabla (valores y formato básico) o como texto separado por tabuladores; las tablas pegadas desde otras hojas de cálculo y páginas web se convierten en celdas con números, negrita, cursiva y colores. Los gráficos y las imágenes se copian como imagen.
 - Asistente de funciones (Ctrl+F2 o el botón fx): categorías, búsqueda, un campo por argumento con su valor al momento y la ayuda en tu idioma. La entrada automática completa el texto con lo ya escrito en la columna.
 - Dividir la ventana en dos o cuatro paneles con barras que se arrastran; estilos de celda con nombre (Bueno, Malo, Título, Énfasis, Nota…) para aplicar, crear, actualizar y borrar; ambos se guardan en XLSX y ODS.
@@ -212,7 +217,9 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - **Caracteres especiales** con búsqueda por nombre o código y los últimos usados primero; **hipervínculos** con Ctrl+Alt+K en todos los programas.
 - **Letras, tamaños y colores:** la lista tiene todas las letras instaladas, cada una dibujada con ella misma, con búsqueda al escribir y las recientes arriba; cualquier tamaño y cualquier color (paleta, espectro o `#RRGGBB`).
 - **Atajos de teclado:** los de LibreOffice en cada idioma de la interfaz. En español se quedan los de siempre (Ctrl+N o Ctrl+B negrita, Ctrl+K o Ctrl+I cursiva, Ctrl+U subrayado, Ctrl+S o Ctrl+G guardar) y se añaden Ctrl+E o Ctrl+T centrar, Ctrl+R derecha, Ctrl+J justificar, Ctrl+Mayús+L izquierda y Ctrl+1 a 4 para los títulos; Herramientas > Preferencias los cambia por los exactos de LibreOffice. Ayuda > Atajos de teclado enseña los que funcionan en el documento abierto.
-- **Exportar** a RTF desde RustyWriter y a SVG la diapositiva actual desde RustyImpress, además de PDF, PNG, HTML, texto y CSV.
+- **Archivos de texto:** los `.txt` conservan su codificación y sus saltos de línea, los `.html` su cabecera y sus scripts, y los `.md` el código de lo que no tiene otro sitio (imágenes, HTML, notas); después de guardar, un aviso dice lo que el formato no puede contener.
+- **Imágenes desde archivo:** PNG, JPEG, GIF, BMP, WebP, TIFF y SVG (que se conserva en el documento con un PNG para los programas antiguos; formas editables en RustyImpress y RustyDraw).
+- **Exportar** a RTF desde RustyWriter y a SVG la diapositiva actual desde RustyImpress, además de PDF, PNG, HTML, Markdown, texto y CSV.
 - **Teclado y accesibilidad:** funciona con lectores de pantalla (Orca en Linux, NVDA y Narrador en Windows, VoiceOver en macOS, mediante AccessKit): menús, barras de herramientas, pestañas, diálogos y sus campos, la página de RustyWriter como texto con niveles de título, la celda activa de RustyCalc con su fórmula, y la diapositiva y la forma elegida en RustyImpress y RustyDraw; nada de ello se construye ni se conecta si ningún lector lo pide. F10 y Alt+letra abren los menús, F6 recorre las barras como en LibreOffice, Mayús+F10 o la tecla Menú abren el menú contextual, la opción elegida con el teclado se recuadra, y hay temas de alto contraste (claro y oscuro).
 - **Preferencias:** tu nombre, cada cuánto se hace la copia de recuperación, tema, idioma del corrector, unidades, fuente por defecto, idioma de la interfaz y configuración regional de las hojas.
 - **Temas claro y oscuro**, e **interfaz en español, inglés, francés, alemán, italiano, portugués (Portugal y Brasil) y catalán** (también para el valenciano), con la terminología de LibreOffice en cada uno: sigue los idiomas del sistema por orden (LANGUAGE y LANG en Linux, el idioma de pantalla de Windows, la lista de idiomas de macOS) e inglés para cualquier otro. Se elige en Herramientas > Preferencias > Idioma de la interfaz, o con `RUSTYOFFICE_LANG=fr` (`es`, `en`, `fr`, `de`, `it`, `pt`, `pt-BR`, `ca`). El texto de los documentos nunca se traduce.

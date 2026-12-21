@@ -13,6 +13,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   colour of underline, double strikethrough, hidden text), change case (Shift+F3) and a format brush.
 - A library of bullets and numbers, lists made to measure by level, numbered headings (1, 1.1,
   1.1.1) tied to the heading styles, and formatting marks (Ctrl+F10).
+- Rulers (View > Rulers) with margins, indents and tab stops to drag, and one Paragraph dialog with
+  spacing, text flow, tab stops with leaders, borders, shading and drop cap; kept in DOCX and ODT.
 - Alphabetical index: mark entries and subentries (Insert > Index Entry), then build or update the
   index with page numbers and letter headings; kept as Word `XE`/`INDEX` fields and LibreOffice
   alphabetical indexes.
@@ -41,8 +43,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   dates, month and day names, currency, booleans and error names.
 - Function names as LibreOffice shows them in each language (SOMME, SUMME, SOMMA, SOMA…); English
   names are always accepted and files keep English formulas.
+- 206 more functions, 523 in all: distributions and tests, bonds, engineering and complex numbers,
+  matrices, exponential smoothing, regular expressions, `GETPIVOTDATA`, and `LAMBDA` with `MAP`,
+  `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`. Results checked against LibreOffice.
 - Ranges copy to other programs as an HTML table with values and basic formatting, plus
   tab-separated text; HTML tables from spreadsheets and web pages paste as cells.
+- Several ranges at once with Ctrl; cells inserted and deleted in any direction; ranges dragged to move
+  or copy them, with formulas, merged cells, conditional formatting, validation, charts and names corrected.
+- Row height and column width by number or optimal, fill in four directions, more series and lists,
+  format brush, show formulas, paste as link, and the usual spreadsheet shortcuts.
 
 ### RustyImpress and RustyDraw
 - Curves, polygons and polylines, point editing (F8), merging and subtracting shapes, own glue points, fixed guides and a searchable shape library.
@@ -65,11 +74,21 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   charts and pictures copy out as PNG.
 
 ### Every app
+- Fewer losses between formats: shapes are kept in ODT and DOCX in both directions; pivot tables in ODS
+  and XLSX, with groups, order and hidden items; `.xls` files bring pictures, shapes, charts,
+  conditional formatting and validation.
+- RustyWriter opens and saves `.txt` (same encoding and line breaks), `.md` and `.html`; RustyCalc,
+  `.tab` besides `.tsv`, always split by tabs. A note says what the format cannot hold.
+- WebP, TIFF and SVG pictures can be inserted from a file; the SVG is kept with a PNG for older programs.
 - The font list has every installed font, drawn with itself, with search and recent ones; any size
   and any colour.
 - LibreOffice's keyboard shortcuts in each interface language: in English Ctrl+N is now New and
   Ctrl+K a hyperlink (before, bold and italic). Spanish keeps its own, or takes LibreOffice's in
   Preferences. Help > Keyboard Shortcuts lists them, and menus and tooltips show the real ones.
+- Print: odd or even pages, reverse order, greyscale, 1 to 16 pages per sheet, brochures, one side at
+  a time, comments in RustyWriter, and handouts and outline in RustyImpress, all seen in the preview.
+- PDF export: PDF/A-2b, image resolution, keywords, and AES-256 passwords and permissions; the
+  options are remembered, the passwords never.
 - Charts are kept as real, editable charts in ODS, ODT and ODP, in both directions: type, series,
   ranges, titles, axes, legend, labels, colours, position and size. In ODS they follow the cells.
 - Old `.doc`, `.xls` and `.ppt` files with a password open with it (XOR, RC4 and RC4 CryptoAPI) and

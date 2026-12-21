@@ -227,7 +227,6 @@ No se pudieron leer los ajustes de la vista.	Impossibile leggere le impostazioni
 Los estilos estaban dañados: se usan los de por defecto.	Gli stili erano danneggiati: vengono usati quelli predefiniti.
 No es una hoja de cálculo de OpenDocument.	Non è un foglio elettronico OpenDocument.
 El archivo no es una hoja de cálculo.	Il file non è un foglio elettronico.
-Las tablas dinámicas se ven como datos normales y no se conservan al guardar.	Le tabelle pivot vengono mostrate come dati normali e non vengono conservate al salvataggio.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alcuni nomi di foglio sono stati accorciati o hanno perso caratteri non ammessi da Excel.
 Alguna hoja llega a la última fila.	Un foglio arriva all'ultima riga.
 Se omitió el formato de algunas celdas vacías.	È stata omessa la formattazione di alcune celle vuote.
@@ -254,7 +253,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la hoja qued
 Algún nombre definido no se pudo traducir.	Un nome definito non è stato convertito.
 Las hojas de gráfico y de macros no se guardan en ODS.	I fogli grafico e macro non vengono salvati in ODS.
 Los hilos de comentarios se guardan como notas simples.	Le conversazioni dei commenti vengono salvate come semplici note.
-Las tablas dinámicas se guardan como datos normales.	Le tabelle pivot vengono salvate come dati normali.
 Las tablas de Excel se guardan como rangos normales.	Le tabelle di Excel vengono salvate come intervalli normali.
 Las tablas de datos de Excel se guardan como valores.	Le tabelle di dati di Excel vengono salvate come valori.
 Algún formato condicional no se pudo guardar en ODS.	Una formattazione condizionale non è stata salvata in ODS.
@@ -616,6 +614,19 @@ no se encuentra la fila	la riga non è stata trovata
 El formato de los campos de combinación no se guarda en ODT.	Il formato dei campi di stampa unione non viene salvato in ODT.
 ese efecto no es una trayectoria	questo effetto non è un percorso di movimento
 los sonidos que están fuera del archivo no se convierten	i suoni esterni al file non vengono convertiti
+Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	Taglierebbe celle unite: dividile prima o seleziona tutta la loro larghezza
+La primera celda está vacía: no hay nada que continuar	La prima cella è vuota: non c'è niente da continuare
+Movería una fórmula matricial	Sposterebbe una formula matriciale
+No hay nada que copiar	Non c'è niente da copiare
+No se pueden copiar a la vez rangos que no comparten filas ni columnas	Non si possono copiare insieme intervalli senza righe né colonne in comune
+Quita antes el filtro: con filas filtradas no se pueden mover celdas	Togli prima il filtro: con righe filtrate non si possono spostare celle
+Son demasiados grupos de filas o columnas sueltas de una vez	Troppi gruppi separati di righe o colonne in una volta
+Son demasiados rangos sueltos de una vez	Troppi intervalli separati in una volta
+Un CSV no guarda formatos: guárdalo como Excel	Un CSV non conserva i formati: salvalo come Excel
+Rompería una tabla: esta operación no se puede hacer aquí	Romperebbe una tabella: questa operazione non si può fare qui
+Lo copiado no tiene comentarios	Ciò che è stato copiato non ha commenti
+Lo copiado no tiene validación	Ciò che è stato copiato non ha convalida
+Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o los valores	Troppi commenti o convalide in una volta: incolla solo le formule o i valori
 # Slides: objects, tables, links and comments
 elige antes varias celdas de la tabla	selezionare prima più celle della tabella
 esta tabla no tiene celdas	questa tabella non ha celle
@@ -651,3 +662,39 @@ no caben más guías	non c’è posto per altre guide
 esas diapositivas no tienen título	quelle diapositive non hanno titolo
 la diapositiva es demasiado pequeña	la diapositiva è troppo piccola
 no hay imágenes	non ci sono immagini
+alguna hoja de gráfico no se pudo leer	un foglio grafico non è stato letto
+alguna validación de datos no se traduce	una convalida dei dati non viene convertita
+algún formato condicional no se traduce	una formattazione condizionale non viene convertita
+algún gráfico no se pudo leer	un grafico non è stato letto
+algunas barras de error de los gráficos no se traducen	alcune barre di errore dei grafici non vengono convertite
+hay demasiadas imágenes: algunas no se ven	ci sono troppe immagini: alcune non si vedono
+los controles no se traducen	i controlli non vengono convertiti
+El archivo de texto es demasiado grande para abrirlo aquí.	Il file di testo è troppo grande per aprirlo qui.
+la numeración de las listas pasa a ser de números	la numerazione degli elenchi diventa a cifre
+las celdas combinadas y las tablas dentro de otras quedan separadas	le celle unite e le tabelle annidate vengono separate
+las imágenes, los dibujos y las ecuaciones no se guardan en este formato	immagini, disegni ed equazioni non vengono salvati in questo formato
+las notas quedan como texto al final y los comentarios no se guardan	le note diventano testo alla fine e i commenti non vengono salvati
+los colores y otros formatos del texto no se guardan	i colori e altri formati del testo non vengono salvati
+los encabezados, los pies y los saltos de página no se guardan	intestazioni, piè di pagina e interruzioni di pagina non vengono salvati
+tiene caracteres que no existen en la codificación que tenía: se guarda en UTF-8	contiene caratteri che la sua codifica non ha: viene salvato in UTF-8
+un archivo de texto solo guarda el texto, sin formato ni tablas	un file di testo conserva solo il testo, senza formati né tabelle
+Al guardar esta página web, las listas y los títulos de dentro de las tablas quedan como texto.	Salvando questa pagina web, gli elenchi e i titoli dentro le tabelle diventano testo.
+Al guardar esta página web, sus elementos pierden las clases, los identificadores y los estilos propios.	Salvando questa pagina web, i suoi elementi perdono classi, identificatori e stili propri.
+El filtro que una tabla dinámica pone a su origen no se conserva al guardar.	Il filtro che una tabella pivot applica alla sua origine non viene conservato al salvataggio.
+El origen de una tabla dinámica ya no existe: se ve como datos normales y no se conserva al guardar.	L'origine di una tabella pivot non esiste più: viene mostrata come dati normali e non viene conservata al salvataggio.
+Hay demasiadas tablas dinámicas: algunas se ven como datos normales y no se conservan al guardar.	Ci sono troppe tabelle pivot: alcune vengono mostrate come dati normali e non vengono conservate al salvataggio.
+Los grupos de una tabla dinámica no se entienden: se ve como datos normales y no se conserva al guardar.	I gruppi di una tabella pivot non sono riconosciuti: viene mostrata come dati normali e non viene conservata al salvataggio.
+Una tabla dinámica no se entiende: se ve como datos normales y no se conserva al guardar.	Una tabella pivot non è riconosciuta: viene mostrata come dati normali e non viene conservata al salvataggio.
+Una tabla dinámica toma sus datos de fuera del libro: se ve como datos normales y no se conserva al guardar.	Una tabella pivot prende i dati da fuori della cartella di lavoro: viene mostrata come dati normali e non viene conservata al salvataggio.
+Una tabla dinámica usa un campo que ya no está en su origen: se ve como datos normales y no se conserva al guardar.	Una tabella pivot usa un campo che non è più nella sua origine: viene mostrata come dati normali e non viene conservata al salvataggio.
+Una tabla dinámica usa una función que Excel no tiene (como la mediana): al guardar queda como suma.	Una tabella pivot usa una funzione che Excel non ha (come la mediana): al salvataggio diventa una somma.
+El origen de una tabla dinámica ya no existe: en ODS se guarda como datos normales.	L'origine di una tabella pivot non esiste più: in ODS viene salvata come dati normali.
+Los campos calculados de una tabla dinámica no se guardan en ODS.	I campi calcolati di una tabella pivot non vengono salvati in ODS.
+Los filtros por etiqueta o por valor de una tabla dinámica no se guardan en ODS.	I filtri per etichetta o per valore di una tabella pivot non vengono salvati in ODS.
+Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guardan tal cual.	Una tabella pivot mostra i valori in un modo che ODS non ha: vengono salvati così come sono.
+Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Una tabella pivot è danneggiata: in ODS viene salvata come dati normali.
+Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Una tabella pivot prende i dati da fuori della cartella di lavoro: in ODS viene salvata come dati normali.
+Alguna forma de dibujo no se guarda en ODT.	Una forma disegnata non viene salvata in ODT.
+Alguna forma de un grupo no se guarda en ODT.	Una forma di un gruppo non viene salvata in ODT.
+Alguna forma de dibujo no se ve.	Una forma disegnata non si vede.
+El documento tiene demasiadas formas: algunas no se ven.	Il documento ha troppe forme: alcune non si vedono.

@@ -329,3 +329,4 @@ round2DiagRect
 round2SameRect
 snip2DiagRect
 snip2SameRect
+del grupo
