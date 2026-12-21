@@ -2425,3 +2425,109 @@ Noticias	Flash d'information
 Peine	Peigne
 Sin transición	Aucune transition
 División	Fractionner
+# Slides: objects, tables, links and comments
+Acción al hacer clic…	Action au clic…
+Adelante un puesto	Avancer
+Atrás un puesto	Reculer
+Copiar formato	Copier la mise en forme
+Ctrl+Mayús+AvPág	Ctrl+Maj+Pg suiv
+Ctrl+Mayús+RePág	Ctrl+Maj+Pg préc
+Duplicar…	Dupliquer…
+Mayús+F3	Maj+F3
+Pegar formato	Coller la mise en forme
+Posición, tamaño y efectos…	Position, taille et effets…
+Recortar imagen	Rogner l'image
+Acción al hacer clic	Action au clic
+Elige antes un objeto	Sélectionnez d'abord un objet
+Lleva a	Mène à
+Nada	Rien
+Página web o correo	Page web ou e-mail
+Se hace al pulsar el objeto mientras se presenta	Se produit en cliquant sur l'objet pendant le diaporama
+Una diapositiva	Une diapo
+Copia antes un formato	Copiez d'abord une mise en forme
+Desplazamiento a la derecha (cm)	Décalage vers la droite (cm)
+Desplazamiento hacia abajo (cm)	Décalage vers le bas (cm)
+Formato copiado: pégalo con Ctrl+Mayús+V	Mise en forme copiée : collez-la avec Ctrl+Maj+V
+Giro de cada copia (°)	Rotation de chaque copie (°)
+Número de copias	Nombre de copies
+«{}» no es un valor posible: va de {} a {}	« {} » n'est pas une valeur possible : elle va de {} à {}
+Cambiar el relleno	Modifier le remplissage
+Color del tema	Couleur du thème
+Columnas con bandas	Colonnes à bandes
+Dividir celda…	Scinder la cellule…
+El estilo que tiene es de otro programa: se conserva si no eliges uno	Son style vient d'un autre programme : il est conservé si vous n'en choisissez pas
+Elige antes una tabla	Sélectionnez d'abord un tableau
+En el centro	Au milieu
+Estilo de tabla…	Style de tableau…
+Exterior	Extérieur
+Fila de encabezado	Ligne d'en-tête
+Fila de totales	Ligne des totaux
+Filas con bandas	Lignes à bandes
+Formato de tabla	Format du tableau
+Igualar el alto de las filas	Répartir les lignes uniformément
+Igualar el ancho de las columnas	Répartir les colonnes uniformément
+Primera columna	Première colonne
+Quitar los colores y bordes propios de las celdas	Supprimer les couleurs et bordures propres aux cellules
+Se aplica a la celda en la que escribes	S'applique à la cellule où vous écrivez
+Se aplica a toda la tabla	S'applique à tout le tableau
+Se aplica a {} celdas	S'applique à {} cellules
+Separar las celdas combinadas	Séparer les cellules fusionnées
+Sin cambios	Aucun changement
+Texto en vertical	Alignement vertical
+Énfasis {}	Accentuation {}
+Última columna	Dernière colonne
+Comentario nuevo	Nouveau commentaire
+Comentario nuevo…	Nouveau commentaire…
+Comentarios…	Commentaires…
+Ir al comentario	Aller au commentaire
+Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Les commentaires de cette diapo sont des conversations PowerPoint : ici, ils ne peuvent qu'être lus
+No hay comentarios	Il n'y a pas de commentaires
+ese comentario ya no está	ce commentaire n'existe plus
+Elige antes una imagen para recortarla	Sélectionnez d'abord une image à rogner
+la imagen ya no está	l'image n'existe plus
+Abajo (cm)	Bas (cm)
+Ajustar la forma al texto	Adapter la forme au texte
+Ajustar las líneas al ancho de la forma	Renvoyer à la ligne à la largeur de la forme
+Ajuste automático	Ajustement automatique
+Arriba (cm)	Haut (cm)
+Derecha (cm)	Droite (cm)
+Desenfoque (pt)	Flou (pt)
+Distancia (pt)	Distance (pt)
+Efectos	Effets
+Formato de objeto	Format de l'objet
+Giro (°)	Rotation (°)
+Horizontal (cm)	Horizontal (cm)
+Izquierda (cm)	Gauche (cm)
+Lo que se oculta de la imagen por cada lado	Ce qui est masqué de l'image de chaque côté
+No ajustar	Ne pas ajuster
+Posición y tamaño	Position et taille
+Radio de esquinas (cm)	Rayon des coins (cm)
+Recorte	Rognage
+Reducir el texto si no cabe	Réduire le texte s'il déborde
+Relleno o imagen	Remplissage ou image
+Separación (cm)	Espacement (cm)
+Sombra	Ombre
+Ver la imagen entera	Afficher l'image entière
+Vertical (cm)	Vertical (cm)
+las tablas no se pueden girar	les tableaux ne peuvent pas être pivotés
+Ángulo (°)	Angle (°)
+Interlineado, espacios, sangrías, viñetas y numeración	Interligne, espacements, retraits, puces et numérotation
+Recortar	Rogner
+1,15 líneas	1,15 ligne
+Como las demás	Comme les autres
+Elige antes un texto o una forma con texto	Sélectionnez d'abord un texte ou une forme contenant du texte
+Empieza en	Commencer à
+Exacto (pt)	Exact (pt)
+Hacia dentro (cm)	Vers l'intérieur (cm)
+Hacia fuera (cm)	Vers l'extérieur (cm)
+Múltiple	Multiple
+Sin viñetas	Sans puces
+Viñeta o número	Puce ou numéro
+Este enlace funciona mientras se presenta	Ce lien fonctionne pendant le diaporama
+Sin estilo	Aucun style
+Solo líneas	Lignes seulement
+Diapositiva anterior	Diapo précédente
+Diapositiva siguiente	Diapo suivante
+Primera diapositiva	Première diapo
+Última diapositiva	Dernière diapo
+Última diapositiva vista	Dernière diapo affichée

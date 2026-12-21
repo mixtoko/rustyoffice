@@ -335,3 +335,8 @@ la hoja «{}»	a planilha «{}»
 los ajustes	as configurações
 El formato de los campos de combinación no se guarda en ODT.	O formato dos campos de mala direta não é salvo em ODT.
 los sonidos que están fuera del archivo no se convierten	os sons que estão fora do arquivo não são convertidos
+# Slides: objects, tables, links and comments
+la tabla sería demasiado grande	a tabela ficaria grande demais
+la diapositiva ya tiene demasiados comentarios	o slide já tem comentários demais
+los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	os comentários deste slide são conversas do PowerPoint: aqui só podem ser lidos
+solo se admiten direcciones web y de correo	só são aceitos endereços web e de e-mail

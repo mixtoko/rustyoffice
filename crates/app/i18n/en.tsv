@@ -2424,3 +2424,109 @@ Noticias	Newsflash
 Peine	Comb
 Sin transición	No Transition
 División	Split
+# Slides: objects, tables, links and comments
+Acción al hacer clic…	Click action…
+Adelante un puesto	Bring forward
+Atrás un puesto	Send backward
+Copiar formato	Copy formatting
+Ctrl+Mayús+AvPág	Ctrl+Shift+PgDn
+Ctrl+Mayús+RePág	Ctrl+Shift+PgUp
+Duplicar…	Duplicate…
+Mayús+F3	Shift+F3
+Pegar formato	Paste formatting
+Posición, tamaño y efectos…	Position, size and effects…
+Recortar imagen	Crop image
+Acción al hacer clic	Click action
+Elige antes un objeto	Select an object first
+Lleva a	Goes to
+Nada	Nothing
+Página web o correo	Web page or email
+Se hace al pulsar el objeto mientras se presenta	Happens when the object is clicked during the show
+Una diapositiva	A slide
+Copia antes un formato	Copy some formatting first
+Desplazamiento a la derecha (cm)	Offset to the right (cm)
+Desplazamiento hacia abajo (cm)	Offset downwards (cm)
+Formato copiado: pégalo con Ctrl+Mayús+V	Formatting copied: paste it with Ctrl+Shift+V
+Giro de cada copia (°)	Rotation of each copy (°)
+Número de copias	Number of copies
+«{}» no es un valor posible: va de {} a {}	“{}” is not a possible value: it goes from {} to {}
+Cambiar el relleno	Change the fill
+Color del tema	Theme color
+Columnas con bandas	Banded columns
+Dividir celda…	Split cell…
+El estilo que tiene es de otro programa: se conserva si no eliges uno	Its style comes from another program: it is kept unless you choose one
+Elige antes una tabla	Select a table first
+En el centro	Middle
+Estilo de tabla…	Table style…
+Exterior	Outside
+Fila de encabezado	Header row
+Fila de totales	Total row
+Filas con bandas	Banded rows
+Formato de tabla	Table format
+Igualar el alto de las filas	Distribute rows evenly
+Igualar el ancho de las columnas	Distribute columns evenly
+Primera columna	First column
+Quitar los colores y bordes propios de las celdas	Remove the cells' own colors and borders
+Se aplica a la celda en la que escribes	Applies to the cell you are typing in
+Se aplica a toda la tabla	Applies to the whole table
+Se aplica a {} celdas	Applies to {} cells
+Separar las celdas combinadas	Unmerge the cells
+Sin cambios	No change
+Texto en vertical	Vertical alignment
+Énfasis {}	Accent {}
+Última columna	Last column
+Comentario nuevo	New comment
+Comentario nuevo…	New comment…
+Comentarios…	Comments…
+Ir al comentario	Go to the comment
+Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	The comments on this slide are PowerPoint threads: here they can only be read
+No hay comentarios	There are no comments
+ese comentario ya no está	that comment is no longer there
+Elige antes una imagen para recortarla	Select an image first to crop it
+la imagen ya no está	the image is no longer there
+Abajo (cm)	Bottom (cm)
+Ajustar la forma al texto	Resize the shape to fit the text
+Ajustar las líneas al ancho de la forma	Wrap lines to the width of the shape
+Ajuste automático	Autofit
+Arriba (cm)	Top (cm)
+Derecha (cm)	Right (cm)
+Desenfoque (pt)	Blur (pt)
+Distancia (pt)	Distance (pt)
+Efectos	Effects
+Formato de objeto	Object format
+Giro (°)	Rotation (°)
+Horizontal (cm)	Horizontal (cm)
+Izquierda (cm)	Left (cm)
+Lo que se oculta de la imagen por cada lado	What is hidden of the image on each side
+No ajustar	Do not autofit
+Posición y tamaño	Position and size
+Radio de esquinas (cm)	Corner radius (cm)
+Recorte	Crop
+Reducir el texto si no cabe	Shrink text on overflow
+Relleno o imagen	Fill or image
+Separación (cm)	Spacing (cm)
+Sombra	Shadow
+Ver la imagen entera	Show the whole image
+Vertical (cm)	Vertical (cm)
+las tablas no se pueden girar	tables cannot be rotated
+Ángulo (°)	Angle (°)
+Interlineado, espacios, sangrías, viñetas y numeración	Line spacing, spacing, indents, bullets and numbering
+Recortar	Crop
+1,15 líneas	1.15 lines
+Como las demás	Same as the rest
+Elige antes un texto o una forma con texto	Select a text or a shape with text first
+Empieza en	Start at
+Exacto (pt)	Exactly (pt)
+Hacia dentro (cm)	First line (cm)
+Hacia fuera (cm)	Hanging (cm)
+Múltiple	Multiple
+Sin viñetas	No bullets
+Viñeta o número	Bullet or number
+Este enlace funciona mientras se presenta	This link works during the show
+Sin estilo	No style
+Solo líneas	Lines only
+Diapositiva anterior	Previous slide
+Diapositiva siguiente	Next slide
+Primera diapositiva	First slide
+Última diapositiva	Last slide
+Última diapositiva vista	Last slide viewed

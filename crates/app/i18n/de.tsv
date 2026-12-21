@@ -2425,3 +2425,109 @@ Noticias	Eilmeldung
 Peine	Kamm
 Sin transición	Kein Übergang
 División	Teilen
+# Slides: objects, tables, links and comments
+Acción al hacer clic…	Aktion beim Anklicken…
+Adelante un puesto	Weiter nach vorn
+Atrás un puesto	Weiter nach hinten
+Copiar formato	Formatierung kopieren
+Ctrl+Mayús+AvPág	Strg+Umschalt+Bild ab
+Ctrl+Mayús+RePág	Strg+Umschalt+Bild auf
+Duplicar…	Duplizieren…
+Mayús+F3	Umschalt+F3
+Pegar formato	Formatierung einfügen
+Posición, tamaño y efectos…	Position, Größe und Effekte…
+Recortar imagen	Bild zuschneiden
+Acción al hacer clic	Aktion beim Anklicken
+Elige antes un objeto	Wählen Sie zuerst ein Objekt aus
+Lleva a	Führt zu
+Nada	Nichts
+Página web o correo	Webseite oder E-Mail
+Se hace al pulsar el objeto mientras se presenta	Wird beim Anklicken des Objekts während der Präsentation ausgeführt
+Una diapositiva	Eine Folie
+Copia antes un formato	Kopieren Sie zuerst eine Formatierung
+Desplazamiento a la derecha (cm)	Versatz nach rechts (cm)
+Desplazamiento hacia abajo (cm)	Versatz nach unten (cm)
+Formato copiado: pégalo con Ctrl+Mayús+V	Formatierung kopiert: mit Strg+Umschalt+V einfügen
+Giro de cada copia (°)	Drehung jeder Kopie (°)
+Número de copias	Anzahl der Kopien
+«{}» no es un valor posible: va de {} a {}	„{}“ ist kein möglicher Wert: er reicht von {} bis {}
+Cambiar el relleno	Füllung ändern
+Color del tema	Designfarbe
+Columnas con bandas	Gebänderte Spalten
+Dividir celda…	Zelle teilen…
+El estilo que tiene es de otro programa: se conserva si no eliges uno	Die Vorlage stammt aus einem anderen Programm: sie bleibt erhalten, wenn Sie keine auswählen
+Elige antes una tabla	Wählen Sie zuerst eine Tabelle aus
+En el centro	Mitte
+Estilo de tabla…	Tabellenvorlage…
+Exterior	Außen
+Fila de encabezado	Kopfzeile
+Fila de totales	Ergebniszeile
+Filas con bandas	Gebänderte Zeilen
+Formato de tabla	Tabellenformat
+Igualar el alto de las filas	Zeilen gleichmäßig verteilen
+Igualar el ancho de las columnas	Spalten gleichmäßig verteilen
+Primera columna	Erste Spalte
+Quitar los colores y bordes propios de las celdas	Eigene Farben und Umrandungen der Zellen entfernen
+Se aplica a la celda en la que escribes	Gilt für die Zelle, in der Sie schreiben
+Se aplica a toda la tabla	Gilt für die ganze Tabelle
+Se aplica a {} celdas	Gilt für {} Zellen
+Separar las celdas combinadas	Verbundene Zellen aufheben
+Sin cambios	Keine Änderung
+Texto en vertical	Vertikale Ausrichtung
+Énfasis {}	Akzent {}
+Última columna	Letzte Spalte
+Comentario nuevo	Neuer Kommentar
+Comentario nuevo…	Neuer Kommentar…
+Comentarios…	Kommentare…
+Ir al comentario	Zum Kommentar gehen
+Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Die Kommentare dieser Folie sind PowerPoint-Unterhaltungen: hier können sie nur gelesen werden
+No hay comentarios	Keine Kommentare vorhanden
+ese comentario ya no está	dieser Kommentar ist nicht mehr vorhanden
+Elige antes una imagen para recortarla	Wählen Sie zuerst ein Bild zum Zuschneiden aus
+la imagen ya no está	das Bild ist nicht mehr vorhanden
+Abajo (cm)	Unten (cm)
+Ajustar la forma al texto	Form an Text anpassen
+Ajustar las líneas al ancho de la forma	Zeilen an der Formbreite umbrechen
+Ajuste automático	Automatisch anpassen
+Arriba (cm)	Oben (cm)
+Derecha (cm)	Rechts (cm)
+Desenfoque (pt)	Weichzeichnen (pt)
+Distancia (pt)	Abstand (pt)
+Efectos	Effekte
+Formato de objeto	Objektformat
+Giro (°)	Drehung (°)
+Horizontal (cm)	Horizontal (cm)
+Izquierda (cm)	Links (cm)
+Lo que se oculta de la imagen por cada lado	Was auf jeder Seite vom Bild verborgen wird
+No ajustar	Nicht anpassen
+Posición y tamaño	Position und Größe
+Radio de esquinas (cm)	Eckenradius (cm)
+Recorte	Zuschnitt
+Reducir el texto si no cabe	Text bei Überlauf verkleinern
+Relleno o imagen	Füllung oder Bild
+Separación (cm)	Abstand (cm)
+Sombra	Schatten
+Ver la imagen entera	Ganzes Bild anzeigen
+Vertical (cm)	Vertikal (cm)
+las tablas no se pueden girar	Tabellen können nicht gedreht werden
+Ángulo (°)	Winkel (°)
+Interlineado, espacios, sangrías, viñetas y numeración	Zeilenabstand, Abstände, Einzüge, Aufzählung und Nummerierung
+Recortar	Zuschneiden
+1,15 líneas	1,15 Zeilen
+Como las demás	Wie die anderen
+Elige antes un texto o una forma con texto	Wählen Sie zuerst einen Text oder eine Form mit Text aus
+Empieza en	Beginnen bei
+Exacto (pt)	Genau (pt)
+Hacia dentro (cm)	Erste Zeile (cm)
+Hacia fuera (cm)	Hängend (cm)
+Múltiple	Mehrfach
+Sin viñetas	Keine Aufzählungszeichen
+Viñeta o número	Zeichen oder Nummer
+Este enlace funciona mientras se presenta	Dieser Link funktioniert während der Präsentation
+Sin estilo	Keine Vorlage
+Solo líneas	Nur Linien
+Diapositiva anterior	Vorherige Folie
+Diapositiva siguiente	Nächste Folie
+Primera diapositiva	Erste Folie
+Última diapositiva	Letzte Folie
+Última diapositiva vista	Zuletzt angesehene Folie

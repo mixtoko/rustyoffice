@@ -41,6 +41,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   tab-separated text; HTML tables from spreadsheets and web pages paste as cells.
 
 ### RustyImpress and RustyDraw
+- Exact position, size, rotation, text margins, columns, shadow, transparency and rounded corners (F4); picture cropping; paragraph spacing, indents and numbering; copy formatting; duplicate with offset.
+- Table styles, cell borders and fills, merged and split cells; links to slides and click actions in the show; slide comments. All kept in PPTX, ODP and ODG.
 - Text animations build paragraph by paragraph (by 1st, 2nd or 3rd level), in the show, PPTX and ODP.
 - Trigger animations start on a click on another shape.
 - Many more entrance, exit and emphasis effects and motion paths (lines, arcs, curves, shapes or
