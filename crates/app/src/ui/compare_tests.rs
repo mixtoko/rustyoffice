@@ -95,3 +95,23 @@ fn combine_a_review() {
     b.app.make(Action::Writer(Extra::DecideAll(false)));
     assert_eq!(text(&b), ["Hola mundo"]);
 }
+#[test]
+fn an_odt_keeps_the_text_of_the_changes() {
+    let q = |v: &[&str]| ooxml::Package::from_bytes(docx(v).bytes().unwrap()).unwrap();
+    let mut e = Editor::new(docx(&["Uno", "Dos nuevo", "Añadido", "Fin"]).bytes().unwrap()).unwrap();
+    let s = e.snapshot();
+    let c = document::compare::run(s, q(&["Uno", "Dos viejo", "Fin", "Quitado"]), Task::Compare).unwrap();
+    let sel = (e.start(), e.start());
+    e.apply_patch(sel, c).unwrap();
+    let odt = odf::text::from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    let back = odf::text::to_docx(&odt).unwrap().bytes;
+    for (accept, want) in [(true, vec!["Uno", "Dos nuevo", "Añadido", "Fin"]), (false, vec!["Uno", "Dos viejo", "Fin", "Quitado"])] {
+        let mut e = Editor::new(back.clone()).unwrap();
+        let sel = (e.start(), e.start());
+        e.resolve_all_changes(sel, accept).unwrap();
+        let mut t = vec![];
+        document::paragraphs(&e.doc.sections[0].blocks, &mut |p| t.push(p.text()));
+        t.retain(|x| !x.is_empty());
+        assert_eq!(t, want);
+    }
+}

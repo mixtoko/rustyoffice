@@ -127,6 +127,9 @@ impl Screen for App {
         if let Some(r) = self.impress_cmd(s) {
             return r;
         }
+        if self.compare_cmd(s) {
+            return None;
+        }
         self.common_cmd(s).or_else(|| self.calc_cmd(s))
     }
     fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {

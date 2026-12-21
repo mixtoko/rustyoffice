@@ -2224,3 +2224,27 @@ no es un archivo	não é um ficheiro
 Insertar audio o vídeo	Inserir áudio ou vídeo
 Vídeos y sonidos	Vídeos e sons
 sin vista propia	sem vista própria
+# RustyWriter: compare and merge documents
+Comparar documento…	Comparar documento…
+Combinar documento…	Combinar documento…
+Comparar con otra versión	Comparar com outra versão
+Combinar con una copia revisada	Combinar com uma cópia revista
+Comparando con {}…	A comparar com {}…
+Los dos documentos dicen lo mismo	Os dois documentos dizem o mesmo
+El texto es el mismo	O texto é o mesmo
+Ese documento no tiene cambios registrados que añadir	Esse documento não tem alterações registadas para adicionar
+Inserciones: {}. Eliminaciones: {}	Inserções: {}. Eliminações: {}
+Párrafos que solo cambian de formato, sin marcar: {}	Parágrafos em que só muda a formatação, sem marcar: {}
+Los cambios que ya había se han dado por aceptados	As alterações que já existiam foram dadas como aceites
+Hay encabezados o pies distintos que no se han comparado	Há cabeçalhos ou rodapés diferentes que não foram comparados
+Objetos que no se han podido traer: {}	Objetos que não foi possível trazer: {}
+Cambios sin sitio en este documento: {}	Alterações sem lugar neste documento: {}
+No se ha podido comparar con {}: {}	Não foi possível comparar com {}: {}
+No se puede leer {}	Não é possível ler {}
+No se puede leer {}: {}	Não é possível ler {}: {}
+{} no es un documento de texto	{} não é um documento de texto
+Ese archivo tiene contraseña: ábrelo antes y repítelo	Esse ficheiro tem palavra-passe: abra-o primeiro e tente de novo
+hay algo en ese archivo que no se puede comparar	há algo nesse ficheiro que não é possível comparar
+el documento ha cambiado mientras se comparaba: repítelo	o documento mudou durante a comparação: tente de novo
+usa una variante de formato que no se puede comparar	usa uma variante de formato que não é possível comparar
+falta el texto del documento	falta o texto do documento

@@ -675,3 +675,11 @@ el vídeo o sonido es demasiado grande	o vídeo ou som é grande demais
 ese archivo no es un vídeo o sonido conocido	esse arquivo não é um vídeo ou som conhecido
 no es un archivo	não é um arquivo
 sin vista propia	sem visualização própria
+# RustyWriter: compare and merge documents
+Combinar con una copia revisada	Combinar com uma cópia revisada
+Ese documento no tiene cambios registrados que añadir	Esse documento não tem alterações registradas para adicionar
+Comparando con {}…	Comparando com {}…
+Los cambios que ya había se han dado por aceptados	As alterações que já existiam foram consideradas aceitas
+Inserciones: {}. Eliminaciones: {}	Inserções: {}. Exclusões: {}
+Ese archivo tiene contraseña: ábrelo antes y repítelo	Esse arquivo tem senha: abra-o primeiro e tente de novo
+hay algo en ese archivo que no se puede comparar	há algo nesse arquivo que não é possível comparar

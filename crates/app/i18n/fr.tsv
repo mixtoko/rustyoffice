@@ -2224,3 +2224,27 @@ no es un archivo	ce n'est pas un fichier
 Insertar audio o vídeo	Insérer un audio ou une vidéo
 Vídeos y sonidos	Vidéos et sons
 sin vista propia	pas de vue propre
+# RustyWriter: compare and merge documents
+Comparar documento…	Comparer un document…
+Combinar documento…	Fusionner un document…
+Comparar con otra versión	Comparer avec une autre version
+Combinar con una copia revisada	Fusionner une copie révisée
+Comparando con {}…	Comparaison avec {}…
+Los dos documentos dicen lo mismo	Les deux documents disent la même chose
+El texto es el mismo	Le texte est le même
+Ese documento no tiene cambios registrados que añadir	Ce document n'a pas de modifications suivies à ajouter
+Inserciones: {}. Eliminaciones: {}	Insertions : {}. Suppressions : {}
+Párrafos que solo cambian de formato, sin marcar: {}	Paragraphes dont seule la mise en forme diffère, non marqués : {}
+Los cambios que ya había se han dado por aceptados	Les modifications déjà présentes ont été considérées comme acceptées
+Hay encabezados o pies distintos que no se han comparado	Des en-têtes ou pieds de page différents n'ont pas été comparés
+Objetos que no se han podido traer: {}	Objets qui n'ont pas pu être repris : {}
+Cambios sin sitio en este documento: {}	Modifications sans emplacement dans ce document : {}
+No se ha podido comparar con {}: {}	Impossible de comparer avec {} : {}
+No se puede leer {}	Impossible de lire {}
+No se puede leer {}: {}	Impossible de lire {} : {}
+{} no es un documento de texto	{} n'est pas un document texte
+Ese archivo tiene contraseña: ábrelo antes y repítelo	Ce fichier est protégé par un mot de passe : ouvrez-le d'abord et réessayez
+hay algo en ese archivo que no se puede comparar	quelque chose dans ce fichier ne peut pas être comparé
+el documento ha cambiado mientras se comparaba: repítelo	le document a changé pendant la comparaison : réessayez
+usa una variante de formato que no se puede comparar	il utilise une variante de format qui ne peut pas être comparée
+falta el texto del documento	le texte du document est absent

@@ -35,34 +35,32 @@ fn read_and_compare(path: &Path, s: compare::Snapshot, task: Task) -> Result<Pat
     compare::run(s, q.0, task)
 }
 
-/// What to say about the result.
+/// What to say about the result. The bar may cut it, so what needs attention goes first.
 fn summary(r: &Report, task: Task, nothing: bool) -> String {
-    let mut s = match (task, nothing) {
-        (Task::Compare, true) => crate::lang::tr("Los dos documentos dicen lo mismo").to_string(),
-        (Task::Combine, true) => crate::lang::tr("Ese documento no tiene cambios registrados que añadir").to_string(),
-        (Task::Compare, false) => trf!("Inserciones: {}. Eliminaciones: {}. Al rechazar todo queda el otro documento", r.insertions, r.deletions),
-        (Task::Combine, false) => trf!("Se han añadido los cambios de la copia. Inserciones: {}. Eliminaciones: {}", r.insertions, r.deletions),
-    };
-    let mut add = |x: String| {
-        s.push_str(". ");
-        s.push_str(&x);
-    };
-    if r.format_only > 0 {
-        add(trf!("Párrafos que solo cambian de formato, sin marcar: {}", r.format_only));
-    }
-    if r.accepted {
-        add(crate::lang::tr("Los cambios que ya había se han dado por aceptados").into());
-    }
-    if r.stories {
-        add(crate::lang::tr("Hay encabezados o pies distintos que no se han comparado").into());
-    }
+    let mut v: Vec<String> = vec![];
     if r.lost > 0 {
-        add(trf!("Objetos que no se han podido traer: {}", r.lost));
+        v.push(trf!("Objetos que no se han podido traer: {}", r.lost));
     }
     if r.missed > 0 {
-        add(trf!("Cambios sin sitio en este documento: {}", r.missed));
+        v.push(trf!("Cambios sin sitio en este documento: {}", r.missed));
     }
-    s
+    if r.stories {
+        v.push(crate::lang::tr("Hay encabezados o pies distintos que no se han comparado").into());
+    }
+    let quiet = v.is_empty() && r.format_only == 0;
+    v.push(match (task, nothing) {
+        (Task::Compare, true) if quiet => crate::lang::tr("Los dos documentos dicen lo mismo").into(),
+        (Task::Compare, true) => crate::lang::tr("El texto es el mismo").into(),
+        (Task::Combine, true) if quiet => crate::lang::tr("Ese documento no tiene cambios registrados que añadir").into(),
+        _ => trf!("Inserciones: {}. Eliminaciones: {}", r.insertions, r.deletions),
+    });
+    if r.format_only > 0 {
+        v.push(trf!("Párrafos que solo cambian de formato, sin marcar: {}", r.format_only));
+    }
+    if r.accepted && !nothing {
+        v.push(crate::lang::tr("Los cambios que ya había se han dado por aceptados").into());
+    }
+    v.join(". ")
 }
 
 impl App {
@@ -77,6 +75,18 @@ impl App {
         }
         let p = self.tabs.get(self.current)?;
         Some(WindowCommand::Compare { id: p.id, task, folder: p.path.parent().filter(|d| d.is_dir()).map(Path::to_path_buf) })
+    }
+    /// `compare=FILE` and `combine=FILE`, for screenshots.
+    pub(crate) fn compare_cmd(&mut self, s: &str) -> bool {
+        let (task, path) = match s.split_once('=') {
+            Some(("compare", p)) => (Task::Compare, p),
+            Some(("combine", p)) => (Task::Combine, p),
+            _ => return false,
+        };
+        if let Some(WindowCommand::Compare { id, .. }) = self.ask_compare(task) {
+            self.start_compare(id, task, path.into());
+        }
+        true
     }
     pub(super) fn compare_event(&mut self, m: Message) {
         match m {
@@ -104,6 +114,8 @@ impl App {
                         let r = e.apply_patch(sel, x);
                         if r.is_err() {
                             e.doc.show_changes = before;
+                        } else if !before {
+                            e.force_full();
                         }
                         r
                     })?;

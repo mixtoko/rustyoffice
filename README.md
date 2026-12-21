@@ -95,7 +95,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Captions (Figure, Table, Equation, Drawing) numbered with SEQ fields, and a table of figures with page numbers and links.
 - A navigator (Ctrl+F5) with headings, tables, images, comments and bookmarks that also moves whole chapters.
 - Headers and footers edited in place (double-click) with page number, page count and date fields.
-- Track changes (shown like LibreOffice, recorded with Ctrl+Shift+C, accept or reject one or all) and comments in the margin (add, reply, edit, resolve, delete).
+- Track changes (shown like LibreOffice, recorded with Ctrl+Shift+C, accept or reject one or all), comparing two versions of a document, merging reviewed copies, and comments in the margin (add, reply, edit, resolve, delete).
 - Footnotes and endnotes, table of contents, hyperlinks (Ctrl+click opens web and mail links), bookmarks and cross-references, special characters.
 - Word count in the status bar; find and replace with match case and whole words.
 - Paste with formatting from other applications (HTML) and copy as HTML, with tables as real tables both ways; a chosen picture copies as an image; Save As plain text or HTML.

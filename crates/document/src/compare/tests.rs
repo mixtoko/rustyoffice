@@ -627,3 +627,15 @@ fn five_hundred_pages() {
         assert!(t2 - t1 < std::time::Duration::from_secs(1));
     }
 }
+
+/// Writes the comparison of two files, to look at it with other programs:
+/// `COMPARE_A=new.docx COMPARE_B=old.docx COMPARE_OUT=out.docx cargo test -p document -- --ignored write_comparison`.
+#[test]
+#[ignore]
+fn write_comparison() {
+    let v = |k: &str| std::env::var(k).unwrap();
+    let (a, b) = (std::fs::read(v("COMPARE_A")).unwrap(), std::fs::read(v("COMPARE_B")).unwrap());
+    let (mut e, r) = work(&a, &b, Task::Compare);
+    println!("{r:?}");
+    std::fs::write(v("COMPARE_OUT"), e.bytes().unwrap()).unwrap();
+}
