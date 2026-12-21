@@ -91,6 +91,8 @@ pub struct Style {
 }
 #[derive(Clone, Debug, Default)]
 pub struct Dxf {
+    /// The colour of a filter by colour, of cells or of letters: the front one of a solid fill.
+    pub filter: Option<Color>,
     pub fill: Option<Color>,
     pub color: Option<Color>,
     pub bold: Option<bool>,
@@ -302,7 +304,9 @@ impl Styles {
             .map(|d| {
                 let f = d.child("font");
                 let on = |k: &str| f.and_then(|f| f.child(k)).map(|x| x.active());
+                let solid = d.child("fill").and_then(|x| x.child("patternFill")).filter(|x| x.attr("patternType") == Some("solid"));
                 Dxf {
+                    filter: solid.and_then(|x| x.child("fgColor").or(x.child("bgColor"))).and_then(|c| e.color(c)),
                     fill: d.child("fill").and_then(|x| e.fill(x, true)),
                     color: f.and_then(|f| f.child("color")).and_then(|c| e.color(c)),
                     bold: on("b"),

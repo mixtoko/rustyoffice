@@ -25,6 +25,8 @@ mod compose;
 mod printing;
 mod print;
 mod data;
+mod data_tools;
+mod trace;
 mod pivot;
 mod group;
 mod import;
@@ -111,6 +113,8 @@ pub enum Event {
     Merge(mail_merge::Message),
     /// Other version of a document chosen, or already compared.
     Compare(compare::Message),
+    /// How search number so-and-so of the solver goes, or its result.
+    Solver(u64, dialog::solving::Message),
     /// Printers, print preview and print jobs.
     Printer(print::Warning),
     /// Which recent files are still in place, for the launcher.
@@ -468,6 +472,8 @@ enum Drag {
     Impress,
     /// A bar of a split window.
     Split { rows: bool },
+    /// A page break line of a sheet.
+    Break,
 }
 
 pub struct App {
@@ -500,6 +506,7 @@ pub struct App {
     equation: Option<equation::EquationPanel>,
     merge: Option<Box<mail_merge::Panel>>,
     comparing: compare::Comparing,
+    solving: dialog::solving::Solving,
     dialog: Option<dialog::Dialog>,
     data: data::Data,
     prompt: Option<file::Prompt>,
@@ -705,6 +712,7 @@ impl App {
             equation: None,
             merge: None,
             comparing: Default::default(),
+            solving: Default::default(),
             dialog: None,
             data: Default::default(),
             calc: Default::default(),
@@ -753,7 +761,7 @@ impl App {
         self.tabs.get(self.current).map_or(n.into(), |p| format!("{}{}{} — {n}", if p.is_modified() { "• " } else { "" }, p.title, if p.modify.locked { format!(" ({})", crate::lang::tr("solo lectura")) } else { String::new() }))
     }
     pub fn is_loading(&self) -> bool {
-        self.searching.is_some() || self.combining() || self.comparing() || self.tabs.iter().any(|p| p.is_loading || p.conversion.is_some())
+        self.searching.is_some() || self.combining() || self.comparing() || self.solving() || self.tabs.iter().any(|p| p.is_loading || p.conversion.is_some())
     }
     /// Something is still left to draw: repaint as soon as possible.
     pub fn partial(&self) -> bool {
@@ -1019,6 +1027,7 @@ impl App {
             Event::Merge(m) => return self.merge_event(m),
             Event::Compare(m) => self.compare_event(m),
             Event::Printer(a) => return self.print_notice(a),
+            Event::Solver(n, m) => self.solver_event(n, m),
             Event::Shared(m) => self.shared_event(m),
             Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit => {}
             #[cfg(all(unix, not(target_os = "macos")))]
@@ -2038,6 +2047,7 @@ impl App {
                 }
                 return (true, if rows { Cursor::RowResize } else { Cursor::ColResize });
             }
+            Drag::Break => return self.break_drag(x, y),
             Drag::Impress => return self.slides_drag(x, y),
             Drag::No => {}
         }
@@ -2053,6 +2063,8 @@ impl App {
                     if let Some(rows) = v.split_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
                     } else if let Some((rows, _)) = v.border_at(x, y) {
+                        if rows { Cursor::RowResize } else { Cursor::ColResize }
+                    } else if let Some((rows, _)) = v.break_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
                     } else if let Some((_, size)) = v.object_at(x, y) {
                         if size { Cursor::Crosshair } else { Cursor::Arrow }
@@ -2250,6 +2262,7 @@ impl App {
             }
             Drag::Border { rows, i } => self.release_border(rows, i, x, y),
             Drag::Split { rows } => self.release_split(rows, x, y),
+            Drag::Break => self.release_break(x, y),
             Drag::WriterLayout => self.layout_release(x, y),
             Drag::Text => {
                 if self.let_go_text(x, y) {
@@ -2760,6 +2773,8 @@ impl App {
 mod sheet_tests;
 #[cfg(test)]
 mod data_tests;
+#[cfg(test)]
+mod data_tools_tests;
 #[cfg(test)]
 mod calc_tests;
 #[cfg(test)]

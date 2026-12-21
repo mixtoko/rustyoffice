@@ -344,3 +344,18 @@ round2SameRect
 snip2DiagRect
 snip2SameRect
 del grupo
+Análisis de varianza
+Análisis de varianza de dos factores
+Análisis de varianza de un factor
+Dentro de los grupos
+Estadístico t
+F crítico al 5 %
+Grados de libertad
+Media de cuadrados
+Probabilidad de dos colas
+Probabilidad de una cola
+R múltiple
+Suma de cuadrados
+t crítico de dos colas al 5 %
+t crítico de una cola al 5 %
+Resumen de escenarios

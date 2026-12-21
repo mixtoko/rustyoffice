@@ -375,6 +375,11 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
             let v: Vec<String> = Range::list(&e.text()).into_iter().filter_map(|r| move_range(r, op)).map(|r| r.a1()).collect();
             e.set_text(&v.join(" "));
         }
+        if e.is("inputCells") {
+            if let Some(r) = e.attr("r").and_then(|t| Range::read(&t)) {
+                e.set_attr("r", &move_range(r, op).map(|r| r.a1()).unwrap_or_default());
+            }
+        }
         for k in ["ref", "sqref", "topLeftCell", "activeCell"] {
             // `r:id` and the like are not cells.
             let Some(t) = e.attr(k).filter(|t| !Range::list(t).is_empty()) else { continue };
@@ -409,6 +414,11 @@ pub(crate) fn fix_tree(e: &mut Elem, custom: bool, sheet: &str, op: &Op) -> Resu
         fix_tree(h, custom, sheet, op)?;
     }
     // Whatever has been left without cells disappears.
+    if e.is("scenario") {
+        e.children.retain(|h| !matches!(h, Child::E(x) if x.is("inputCells") && x.attr("r").as_deref() == Some("")));
+        let n = e.elems().count();
+        e.set_attr("count", &n.to_string());
+    }
     let sin = |x: &Elem| {
         matches!(x.local(), "mergeCell" | "hyperlink" | "autoFilter" | "ignoredError" | "protectedRange" | "comment" | "threadedComment" | "sortState" | "sortCondition") && (x.attr("ref").as_deref() == Some("") || x.attr("sqref").as_deref() == Some(""))
             || matches!(x.local(), "conditionalFormatting" | "dataValidation") && (x.attr("sqref").as_deref() == Some("") || x.child("sqref").is_some_and(|s| s.text().is_empty()))
@@ -467,6 +477,12 @@ fn fix_f(c: &Chunk, pre: &str, _: &Workbook, h: &crate::Sheet, p: (u32, u32), cu
         // Shared ones are written out whole: once moved they are no longer equal to each other.
         let shared = e.attr("t") == Some("shared");
         let Some(t) = h.formula(p.0, p.1) else {
+            if custom && op.moves() && e.attr("t") == Some("dataTable") {
+                let moved = |k: &str| e.attr(k).and_then(Range::read).and_then(|r| move_range(r, op)).map(|r| r.a1());
+                let v: Vec<(&str, Option<String>)> = ["ref", "r1", "r2"].into_iter().filter_map(|k| Some((k, Some(moved(k)?)))).collect();
+                o.push_str(&format!("<{pre}f{}/>", with_attrs(e.attrs, &v)));
+                continue;
+            }
             o.push_str(e.all(c.inside));
             continue;
         };
