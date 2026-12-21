@@ -1,0 +1,322 @@
+//! Shapes drawn over a sheet: how they are read, and creating and changing them.
+use crate::edit::{err, Editor, R};
+use crate::objects::{anchor, point};
+use crate::{Anchor, Content, Object, Range, Workbook};
+use ooxml::parts::{add_part, edit};
+use ooxml::theme::{Color, Theme};
+use ooxml::tree::{escape, insert, Child, Elem};
+use ooxml::xml::Node;
+use std::fmt::Write;
+use std::sync::Arc;
+
+const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006";
+const EMU: f64 = 9525.;
+
+#[derive(Clone, Debug)]
+pub enum Outline {
+    /// Its name in Excel and its adjust values.
+    Preset(String, Vec<(String, f32)>),
+    /// A `custGeom`.
+    Custom(Arc<Node>),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Default)]
+pub enum Place {
+    #[default]
+    Start,
+    Middle,
+    End,
+}
+#[derive(Clone, Debug)]
+pub struct Shape {
+    pub outline: Outline,
+    pub text: String,
+    pub fill: Option<Color>,
+    pub border: Option<Color>,
+    /// Width of the border, in pixels.
+    pub width: f32,
+    /// Colour, size in points and weight of the letters.
+    pub color: Color,
+    pub size: f32,
+    pub bold: bool,
+    pub italic: bool,
+    pub across: Place,
+    pub down: Place,
+    pub flip: (bool, bool),
+    /// Clockwise, in degrees.
+    pub rotation: f32,
+    /// A line, not something with an inside.
+    pub line: bool,
+    /// Arrow heads at the start and at the end.
+    pub heads: (bool, bool),
+}
+impl Shape {
+    pub fn new(preset: &str) -> Shape {
+        let line = matches!(preset, "line" | "straightConnector1");
+        Shape {
+            outline: Outline::Preset(preset.into(), vec![]),
+            text: String::new(),
+            fill: (!line).then_some(0xDDE8F7),
+            border: Some(0x3A6EA5),
+            width: 4. / 3.,
+            color: 0,
+            size: 11.,
+            bold: false,
+            italic: false,
+            across: Place::Middle,
+            down: Place::Middle,
+            flip: (false, false),
+            rotation: 0.,
+            line,
+            heads: (false, false),
+        }
+    }
+    /// Reads `xdr:sp` or `xdr:cxnSp`.
+    pub fn read(x: &Node, theme: &Theme) -> Shape {
+        let sp = x.child("spPr");
+        let solid = |n: Option<&Node>| n.and_then(|s| s.child("solidFill")).and_then(|f| theme.color_dml(f));
+        let of_style = |k: &str| x.path(&["style", k]).filter(|r| r.attr("idx") != Some("0")).and_then(|f| theme.color_dml(f));
+        let none = |n: Option<&Node>| n.is_some_and(|s| s.child("noFill").is_some());
+        let ln = sp.and_then(|s| s.child("ln"));
+        let geo = sp.and_then(|s| s.children.iter().find(|h| h.is("prstGeom") || h.is("custGeom")));
+        let outline = match geo {
+            Some(g) if g.is("custGeom") => Outline::Custom(Arc::new(g.clone())),
+            Some(g) => {
+                let v = g.child("avLst").into_iter().flat_map(|l| l.all_items("gd")).take(50);
+                Outline::Preset(g.attr("prst").unwrap_or("rect").into(), v.filter_map(|d| Some((d.attr("name")?.to_string(), d.attr("fmla")?.strip_prefix("val ")?.trim().parse().ok()?))).collect())
+            }
+            None => Outline::Preset("rect".into(), vec![]),
+        };
+        let line = x.is("cxnSp") || matches!(&outline, Outline::Preset(p, _) if matches!(p.as_str(), "line" | "straightConnector1"));
+        let body = x.child("txBody");
+        let first = body.and_then(|b| b.find("rPr").or(b.find("endParaRPr")));
+        let on = |k: &str| first.and_then(|r| r.attr(k)).is_some_and(|v| v == "1" || v == "true");
+        let place = |v: Option<&str>| match v {
+            Some("ctr") => Place::Middle,
+            Some("r" | "b") => Place::End,
+            _ => Place::Start,
+        };
+        let f = sp.and_then(|s| s.child("xfrm"));
+        let turned = |k: &str| f.and_then(|f| f.attr(k)).is_some_and(|v| v == "1" || v == "true");
+        let head = |k: &str| ln.and_then(|l| l.child(k)).and_then(|h| h.attr("type")).is_some_and(|t| t != "none");
+        // A gradient or a picture is shown with its first colour.
+        let other = sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"]).or(s.path(&["pattFill", "fgClr"]))).and_then(|f| theme.color_dml(f));
+        Shape {
+            outline,
+            text: body.map(ooxml::chart::dml_text).unwrap_or_default(),
+            fill: if none(sp) || line { None } else { solid(sp).or(other).or_else(|| of_style("fillRef")) },
+            border: if none(ln) { None } else { solid(ln).or_else(|| of_style("lnRef")).or((ln.is_some() || line).then_some(0)) },
+            width: ln.and_then(|l| l.num::<f32>("w")).map_or(4. / 3., |w| w / EMU as f32).clamp(0.25, 100.),
+            color: first.and_then(|r| r.child("solidFill")).and_then(|f| theme.color_dml(f)).or_else(|| x.path(&["style", "fontRef"]).and_then(|f| theme.color_dml(f))).unwrap_or(0),
+            size: first.and_then(|r| r.num::<f32>("sz")).map_or(11., |s| s / 100.).clamp(1., 400.),
+            bold: on("b"),
+            italic: on("i"),
+            across: place(body.and_then(|b| b.find("pPr")).and_then(|p| p.attr("algn"))),
+            down: place(body.and_then(|b| b.child("bodyPr")).and_then(|p| p.attr("anchor"))),
+            flip: (turned("flipH"), turned("flipV")),
+            rotation: f.and_then(|f| f.num::<f32>("rot")).map_or(0., |r| r / 60_000. % 360.),
+            line,
+            heads: (head("headEnd"), head("tailEnd")),
+        }
+    }
+    fn geometry(&self) -> String {
+        let (name, adjust) = match &self.outline {
+            Outline::Preset(n, v) => (n.as_str(), v.as_slice()),
+            Outline::Custom(_) => ("rect", &[][..]),
+        };
+        let v: String = adjust.iter().map(|(n, x)| format!("<a:gd name=\"{}\" fmla=\"val {}\"/>", escape(n), *x as i64)).collect();
+        format!("<a:prstGeom xmlns:a=\"{DML}/main\" prst=\"{}\"><a:avLst>{v}</a:avLst></a:prstGeom>", escape(name))
+    }
+    fn inside(&self) -> String {
+        match self.fill {
+            Some(c) => format!("<a:solidFill xmlns:a=\"{DML}/main\"><a:srgbClr val=\"{:06X}\"/></a:solidFill>", c & 0xFFFFFF),
+            None => format!("<a:noFill xmlns:a=\"{DML}/main\"/>"),
+        }
+    }
+    fn stroke(&self) -> String {
+        let color = match self.border {
+            Some(c) => format!("<a:solidFill><a:srgbClr val=\"{:06X}\"/></a:solidFill>", c & 0xFFFFFF),
+            None => "<a:noFill/>".into(),
+        };
+        let head = |k: &str, on: bool| if on { format!("<a:{k} type=\"triangle\"/>") } else { String::new() };
+        format!("<a:ln xmlns:a=\"{DML}/main\" w=\"{}\">{color}{}{}</a:ln>", (self.width as f64 * EMU) as i64, head("headEnd", self.heads.0), head("tailEnd", self.heads.1))
+    }
+    fn body(&self) -> String {
+        let (h, v) = (["l", "ctr", "r"][self.across as usize], ["t", "ctr", "b"][self.down as usize]);
+        let font = |tag: &str| {
+            format!("<a:{tag} sz=\"{}\"{}{}><a:solidFill><a:srgbClr val=\"{:06X}\"/></a:solidFill></a:{tag}>", (self.size * 100.).round() as i64, if self.bold { " b=\"1\"" } else { "" }, if self.italic { " i=\"1\"" } else { "" }, self.color & 0xFFFFFF)
+        };
+        let mut o = format!("<xdr:txBody xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"><a:bodyPr vertOverflow=\"clip\" horzOverflow=\"clip\" wrap=\"square\" anchor=\"{v}\"/><a:lstStyle/>");
+        for p in self.text.split('\n') {
+            let _ = write!(o, "<a:p><a:pPr algn=\"{h}\"/>");
+            if p.is_empty() {
+                o += &font("endParaRPr");
+            } else {
+                let _ = write!(o, "<a:r>{}<a:t>{}</a:t></a:r>", font("rPr"), escape(p));
+            }
+            o += "</a:p>";
+        }
+        o + "</xdr:txBody>"
+    }
+    /// The whole `xdr:sp`, or `xdr:cxnSp` for a line.
+    fn xml(&self, id: u32, name: &str, (w, h): (f64, f64)) -> String {
+        let flip = |on: bool, k: &str| if on { format!(" {k}=\"1\"") } else { String::new() };
+        let frame = format!(
+            "<a:xfrm{}{}{}><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm>",
+            if self.rotation == 0. { String::new() } else { format!(" rot=\"{}\"", (self.rotation * 60_000.) as i64) },
+            flip(self.flip.0, "flipH"),
+            flip(self.flip.1, "flipV"),
+            (w * EMU) as i64,
+            (h * EMU) as i64
+        );
+        let geometry = self.geometry();
+        let (who, name) = (format!("<xdr:cNvPr id=\"{id}\" name=\"{}\"/>", escape(name)), DML);
+        if self.line {
+            return format!("<xdr:cxnSp xmlns:xdr=\"{name}/spreadsheetDrawing\" xmlns:a=\"{name}/main\" macro=\"\"><xdr:nvCxnSpPr>{who}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr><xdr:spPr>{frame}{geometry}{}</xdr:spPr></xdr:cxnSp>", self.stroke());
+        }
+        format!("<xdr:sp xmlns:xdr=\"{name}/spreadsheetDrawing\" xmlns:a=\"{name}/main\" macro=\"\" textlink=\"\"><xdr:nvSpPr>{who}<xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr>{frame}{geometry}{}{}</xdr:spPr>{}</xdr:sp>", self.inside(), self.stroke(), self.body())
+    }
+}
+
+/// Order of the children of `spPr`.
+const ORDER: &[&str] = &["xfrm", "custGeom", "prstGeom", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "ln", "effectLst", "effectDag", "scene3d", "sp3d", "extLst"];
+
+impl Editor {
+    /// Puts a shape at those pixels of the sheet: left, top, width and height. Returns its number.
+    pub fn insert_shape(&mut self, l: &mut Workbook, i: usize, [x, y, w, h]: [f64; 4], shape: &Shape) -> R<usize> {
+        if self.is_csv() {
+            return Err("Un CSV no guarda formas: guárdalo como Excel u ODS".into());
+        }
+        let sheet = l.sheets.get(i).cloned().ok_or("No existe esa hoja")?;
+        if sheet.protected {
+            return Err("La hoja está protegida".into());
+        }
+        if sheet.objects.len() >= 5000 {
+            return Err("Ya hay demasiados objetos en la hoja".into());
+        }
+        let (w, h) = (w.max(1.), h.max(1.));
+        let (from, to) = (point(&sheet, x, y), point(&sheet, x.max(0.) + w, y.max(0.) + h));
+        self.whole(l, (i, Range::single(from.row, from.col)), |s, l| {
+            s.package.refresh();
+            let q = &mut s.package;
+            let drawing = match q.relationships(&s.parts[i]).values().find(|r| r.kind == "drawing" && !r.external).map(|r| r.target.clone()) {
+                Some(d) => d,
+                None => {
+                    let d = (1..).map(|k| format!("xl/drawings/drawing{k}.xml")).find(|p| !q.exists(p)).unwrap_or_default();
+                    let b = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<xdr:wsDr xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\"/>");
+                    let rel = add_part(q, &s.parts[i], &d, b.into_bytes(), "drawing", "application/vnd.openxmlformats-officedocument.drawing+xml").map_err(err)?;
+                    s.k[i].drawing = Some(rel);
+                    d
+                }
+            };
+            let n = edit(q, &drawing, |a| {
+                let mut id = 1;
+                a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
+                let cell = |k: &str, p: &crate::Point| format!("<xdr:{k}><xdr:col>{}</xdr:col><xdr:colOff>{}</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>{}</xdr:rowOff></xdr:{k}>", p.col, (p.dx * EMU) as i64, p.row, (p.dy * EMU) as i64);
+                let e = a.from_text(&format!(
+                    "<xdr:twoCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\">{}{}{}<xdr:clientData/></xdr:twoCellAnchor>",
+                    cell("from", &from),
+                    cell("to", &to),
+                    shape.xml(id, &format!("Forma {id}"), (w, h))
+                ));
+                a.root.children.push(Child::E(e));
+                Ok(a.root.elems().count() - 1)
+            })
+            .map_err(err)?;
+            let h = Arc::make_mut(&mut l.sheets[i]);
+            h.objects.push(Object { anchor: Anchor::TwoCell(from, to), content: Content::Shape(shape.clone().into()), n });
+            Ok(h.objects.len() - 1)
+        })
+    }
+    /// Changes the text and the look of a shape. What stays the same is left as it was in the file.
+    pub fn change_shape(&mut self, l: &mut Workbook, i: usize, k: usize, new: &Shape) -> R<()> {
+        let old = match l.sheets.get(i).and_then(|h| h.objects.get(k)).map(|o| &o.content) {
+            Some(Content::Shape(s)) => s.clone(),
+            _ => return Err("Eso no es una forma".into()),
+        };
+        let theme = l.styles.theme.clone();
+        self.touch_object(l, i, k, |a, n, h| {
+            let e = anchor(a, n)?;
+            let mut x = e.elems().find(|e| e.is("sp") || e.is("cxnSp"))?.clone();
+            let sp = x.child_mut("spPr")?;
+            let mut put = |sp: &mut Elem, names: &[&str], xml: String| {
+                sp.children.retain(|c| !matches!(c, Child::E(e) if names.contains(&e.local())));
+                let e = a.from_text(&xml);
+                insert(sp, e, ORDER);
+            };
+            if let (Outline::Preset(p, _), Outline::Preset(q, _)) = (&old.outline, &new.outline) {
+                if p != q {
+                    put(sp, &["prstGeom"], new.geometry());
+                }
+            }
+            if old.fill != new.fill {
+                put(sp, &["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"], new.inside());
+            }
+            if (old.border, old.width, old.heads) != (new.border, new.width, new.heads) {
+                put(sp, &["ln"], new.stroke());
+            }
+            let letters = |s: &Shape| (s.text.clone(), s.color, s.size, s.bold, s.italic, s.across, s.down);
+            if letters(&old) != letters(new) && !new.line {
+                let body = a.from_text(&new.body());
+                x.children.retain(|c| !matches!(c, Child::E(e) if e.is("txBody")));
+                insert(&mut x, body, &["nvSpPr", "spPr", "style", "txBody", "extLst"]);
+            }
+            let read = Shape::read(&x.to_node(), &theme);
+            let e = anchor(a, n)?;
+            *e.elems_mut().find(|e| e.is("sp") || e.is("cxnSp"))? = x;
+            h.objects.get_mut(k)?.content = Content::Shape(read.into());
+            Some(())
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pivot::tests::workbook;
+
+    fn shape(l: &Workbook, k: usize) -> Shape {
+        match &l.sheets[0].objects[k].content {
+            Content::Shape(s) => (**s).clone(),
+            x => panic!("{x:?}"),
+        }
+    }
+    fn reread(e: &mut Editor, l: &Workbook) -> Workbook {
+        Workbook::from_package(&mut ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap(), &mut |_| {}).unwrap()
+    }
+
+    #[test]
+    fn insert_change_move_and_undo() {
+        let (mut l, mut e) = workbook(&["1;2"]);
+        let mut s = Shape::new("ellipse");
+        s.text = "Uno & dos\nTres".into();
+        assert_eq!(e.insert_shape(&mut l, 0, [10., 10., 100., 50.], &s).unwrap(), 0);
+        let mut line = Shape::new("straightConnector1");
+        line.heads.1 = true;
+        e.insert_shape(&mut l, 0, [200., 10., 60., 40.], &line).unwrap();
+        let r = reread(&mut e, &l);
+        let t = shape(&r, 0);
+        assert!(matches!(&t.outline, Outline::Preset(p, _) if p == "ellipse"));
+        assert_eq!((t.text.as_str(), t.fill, t.border, t.across, t.down), ("Uno & dos\nTres", Some(0xDDE8F7), Some(0x3A6EA5), Place::Middle, Place::Middle));
+        let t = shape(&r, 1);
+        assert!(t.line && t.heads == (false, true) && t.fill.is_none());
+        let b = crate::objects::bbox(&r.sheets[0], &r.sheets[0].objects[0].anchor);
+        assert!((b[0] - 10.).abs() < 0.1 && (b[2] - 100.).abs() < 0.1 && (b[3] - 50.).abs() < 0.1, "{b:?}");
+
+        s.fill = None;
+        s.text = "Otra".into();
+        s.bold = true;
+        e.change_shape(&mut l, 0, 0, &s).unwrap();
+        e.move_object(&mut l, 0, 0, [50., 60., 80., 40.]).unwrap();
+        let r = reread(&mut e, &l);
+        let t = shape(&r, 0);
+        assert_eq!((t.text.as_str(), t.fill, t.bold), ("Otra", None, true));
+        let b = crate::objects::bbox(&r.sheets[0], &r.sheets[0].objects[0].anchor);
+        assert!((b[0] - 50.).abs() < 0.1 && (b[1] - 60.).abs() < 0.1);
+        e.undo(&mut l, false);
+        e.undo(&mut l, false);
+        assert_eq!(shape(&l, 0).text, "Uno & dos\nTres");
+        e.undo(&mut l, false);
+        e.undo(&mut l, false);
+        assert!(l.sheets[0].objects.is_empty() && reread(&mut e, &l).sheets[0].objects.is_empty());
+    }
+}

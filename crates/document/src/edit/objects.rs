@@ -44,6 +44,8 @@ pub enum ShapeKind {
     Line,
     /// Text box: rectangle with the text wrapped around.
     TextBox,
+    /// Any other, by its DrawingML name.
+    Preset(&'static str),
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct NewShape {
@@ -306,7 +308,7 @@ impl Editor {
         })
     }
     /// Largest drawing identifier of the document, which must be unique.
-    fn max_docpr(&self) -> u32 {
+    pub(super) fn max_docpr(&self) -> u32 {
         let mut n = 0u32;
         let mut show = |x: &Elem| {
             if x.is("docPr") || x.is("cNvPr") {
@@ -441,6 +443,7 @@ impl Editor {
             ShapeKind::Ellipse => "ellipse",
             ShapeKind::Arrow => "rightArrow",
             ShapeKind::Line => "line",
+            ShapeKind::Preset(g) => g,
         };
         let fill = match (f.kind, f.fill) {
             (ShapeKind::Line, _) | (_, None) => "<a:noFill/>".to_string(),

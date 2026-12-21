@@ -468,18 +468,12 @@ Fecha	Date
 Hora	Time
 Texto	Text
 # Charts
-Colores de las series	Series colors
-Datos     	Data      
 Editar gráfico	Edit Chart
 Editar gráfico…	Edit Chart…
-Eje X     	X axis    
-Eje Y     	Y axis    
 Elige antes un gráfico pulsando en él	First select a chart by clicking on it
 Escribe los datos como A1:C10 o Hoja2!A1:C10	Enter the data like A1:C10 or Sheet2!A1:C10
 Leyenda 	Legend 
 Sin leyenda	No legend
-Tipo      	Type      
-Título    	Title     
 Serie {}	Series {}
 Barras	Bar
 Circular	Pie
@@ -2598,6 +2592,198 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Del
 tecla::AvPág	PgDn
+# Charts
+Actualizar	Update
+Agujero (%)	Hole (%)
+Apilado	Stacked
+Apilado al 100 %	100% stacked
+Aspa	Cross (X)
+Automática	Automatic
+Añadir serie	Add series
+Base interior	Inside base
+Cada fila es una serie	Each row is a series
+Cambiar filas por columnas	Swap rows and columns
+Categoría {}	Category {}
+Categorías	Categories
+Celdas vacías	Empty cells
+Color de	Color of
+Color de la leyenda	Legend color
+Contarlos como cero	Count them as zero
+Dejar un hueco	Leave a gap
+Desviación típica	Standard deviation
+Dibujar como	Draw as
+Discontinua	Dashed
+Donde mejor quepa	Best fit
+Eje	Axis
+Eje secundario	Secondary axis
+Ejes	Axes
+El gráfico necesita al menos una serie	The chart needs at least one series
+El gráfico no tiene series	The chart has no series
+El mínimo tiene que ser menor que el máximo	The minimum has to be less than the maximum
+Elementos	Elements
+Elige antes la columna de una serie	First choose the column of a series
+Elige antes una fila con datos	First choose a row with data
+En el eje secundario	On the secondary axis
+En orden inverso	In reverse order
+En una escala logarítmica solo hay números mayores que cero	A logarithmic scale only has numbers greater than zero
+Error	Error
+Escala logarítmica	Logarithmic scale
+Escribe dónde están los valores	Type where the values are
+Escribe un número entre {} y {}	Type a number between {} and {}
+Este tipo de gráfico no tiene ejes	This kind of chart has no axes
+Estos datos no se pueden poner al revés	These data cannot be swapped
+Etiquetas de	Labels of
+Exponencial	Exponential
+Extremo exterior	Outside end
+Extremo interior	Inside end
+Grado	Degree
+Gráfico…	Chart…
+Hay demasiados datos para cambiarlos aquí	There are too many data to change them here
+Horizontal (X)	Horizontal (X)
+Horizontal (categorías)	Horizontal (categories)
+Horizontal (valores)	Horizontal (values)
+Intervalo	Interval
+La primera fila son los nombres. También se puede pegar una tabla.	The first row holds the names. A table can also be pasted.
+Lo que se deje en blanco es automático.	What is left blank is automatic.
+Logarítmica	Logarithmic
+Líneas suaves	Smooth lines
+Marcador	Marker
+Marcadores en los puntos	Markers on the points
+Media móvil	Moving average
+Máximo, mínimo y cierre	High, low and close
+Apertura, máximo, mínimo y cierre	Open, high, low and close
+No hay esa hoja	There is no such sheet
+Nombre de la serie	Series name
+Ocultar el eje	Hide the axis
+Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	A stock chart needs three series (high, low and close) or four (open, high, low and close)
+Período	Period
+Polinómica	Polynomial
+Potencial	Power
+Principal	Major
+Prolongar	Extend
+Punto	Dot
+Punto {}	Point {}
+Quitar fila	Remove row
+Quitar serie	Remove series
+Raya	Dash
+Secundaria	Minor
+Separación (%)	Gap (%)
+Separar (%)	Pull out (%)
+Serie	Series
+Series	Series
+Sin apilar	Not stacked
+Sin barras de error	No error bars
+Sin marcador	No marker
+Sin tendencia	No trend
+Suave	Smooth
+Tendencia	Trend
+Toda la serie	The whole series
+Todas las series	All series
+Todos los datos	All the data
+Un valor para cada punto	A value for each point
+Una serie al menos tiene que quedarse en el eje principal	At least one series has to stay on the main axis
+Unir los puntos	Join the points
+Valor fijo	Fixed value
+Valores de X	X values
+Velas de apertura a cierre	Candles from open to close
+Vertical (Y)	Vertical (Y)
+Vertical (categorías)	Vertical (categories)
+Vertical (valores)	Vertical (values)
+«{}» no es un número	“{}” is not a number
+Ángulo inicial	Starting angle
+Burbujas	Bubble
+Columnas y líneas	Columns and lines
+Cotización	Stock
+Radial	Net
+# Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
+El archivo del enlace no existe	The file of the link does not exist
+Este enlace no se abre por seguridad: el archivo es un programa	This link is not opened for safety: the file is a program
+Este enlace no se abre por seguridad: la ruta no es normal	This link is not opened for safety: the path is not a normal one
+Este enlace no se abre por seguridad: lleva a otro equipo de la red	This link is not opened for safety: it leads to another computer on the network
+Este enlace no se abre por seguridad: solo se abren documentos, imágenes, sonido y vídeo	This link is not opened for safety: only documents, pictures, sound and video are
+Guarda antes el documento: el enlace depende de su carpeta	Save the document first: the link depends on its folder
+No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado	No mail program could be opened: check that one is installed and set as the default
+Código QR…	QR code…
+Insertar código QR…	Insert QR code…
+Copia guardada en {}	Copy saved to {}
+Buscar una orden	Find a command
+Pantalla completa	Full screen
+Repetir la última orden	Repeat the last command
+Buscar una orden…	Find a command…
+El enlace del documento lleva a este archivo de tu equipo.	The link in the document leads to this file on your computer.
+¿Abrir este archivo?	Open this file?
+Ábrelo solo si te fías de quien te ha dado el documento.	Open it only if you trust whoever gave you the document.
+Cerrar todo	Close all
+Enviar por correo…	Send by email…
+Guardar todo	Save all
+Guardar una copia…	Save a copy…
+La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	The copy of a CSV is another CSV: to turn it into a workbook, use Save as
+Recargar	Reload
+Se pierden los cambios que no has guardado.	The changes you have not saved are lost.
+Todo guardado	Everything saved
+Una copia va en otro archivo: para este, usa Guardar	A copy goes in another file: for this one, use Save
+Volver a la versión guardada	Go back to the saved version
+Volver a la versión guardada…	Go back to the saved version…
+¿Volver a la versión guardada de «{}»?	Go back to the saved version of “{}”?
+Buscar por formato	Find by format
+Como en el cursor	As at the cursor
+Cualquier formato	Any format
+El tamaño no es un número	The size is not a number
+Indiferente	Any
+Letra	Font
+Campo siguiente	Next field
+Casilla	Check box
+Cuadro combinado…	Combo box…
+Escribe al menos una opción	Type at least one option
+Eso no es una fecha	That is not a date
+Hoy	Today
+Lista desplegable	Drop-down list
+Lista desplegable…	Drop-down list…
+No hay campos que rellenar	There are no fields to fill in
+Opciones, una en cada línea	Options, one per line
+Propiedades del campo	Field properties
+Propiedades del campo…	Field properties…
+Quitar el campo	Remove the field
+Salir de pantalla completa	Leave full screen
+Abriendo el programa de correo…	Opening the mail program…
+Correo preparado: revísalo y envíalo tú	Message ready: check it and send it yourself
+No se ha podido preparar la copia	The copy could not be prepared
+Archivo	File
+Ayuda	Help
+Ejecutar	Run
+Herramientas	Tools
+Ninguna orden se llama así	No command has that name
+Alta (25 %)	High (25%)
+Baja (7 %)	Low (7%)
+Código QR	QR code
+Es demasiado largo para un código QR	It is too long for a QR code
+Escribe el texto o la dirección del código	Type the text or address of the code
+Media (15 %)	Medium (15%)
+Máxima (30 %)	Highest (30%)
+Resistencia a manchas y dobleces	Resistance to stains and folds
+Texto o dirección web	Text or web address
+Documentos recientes	Recent documents
+Fijar en la lista (espacio)	Pin to the list (space)
+Quitar de la lista (Supr)	Remove from the list (Del)
+Quitar de los fijados	Unpin
+Sin vista previa	No preview
+Todavía no hay nada que repetir	There is nothing to repeat yet
+Ajustar a la selección	Fit the selection
+Ajustar al ancho	Fit the width
+Ancho de los datos	Width of the data
+Ancho de página	Page width
+Cuatro páginas	Four pages
+Dos páginas	Two pages
+El zoom va del 25 al 400 %	Zoom goes from 25 to 400%
+Otro porcentaje…	Another percentage…
+Página entera	Whole page
+Tres páginas	Three pages
+Una página	One page
+Recientes…	Recent…
+Buscar por formato y estilo (Alt+F)	Find by format and style (Alt+F)
+Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Protected form: click a field, or press Tab to go to the next one
+Campos de formulario…	Form fields…
+Escribe aquí	Type here
 # Curves, guides, masters and slides from elsewhere
 Campo…	Field…
 Curvas y puntos…	Curves and points…
@@ -2814,3 +3000,263 @@ no hay páginas impares entre las elegidas	there are no odd pages among the chos
 no hay páginas pares entre las elegidas	there are no even pages among the chosen ones
 un archivo PDF/A no puede llevar contraseña	a PDF/A file cannot have a password
 {} ppp	{} DPI
+# Calc: data tools
+Análisis estadístico…	Statistical analysis…
+Calcular y analizar	Calculate and analyse
+Cambiar los minigráficos…	Change sparklines…
+Consolidar…	Consolidate…
+Editar la forma…	Edit shape…
+Errores de la hoja…	Errors in the sheet…
+Escenarios…	Scenarios…
+Filtro avanzado…	Advanced filter…
+Formato de tabla…	Table format…
+Insertar forma	Insert shape
+Insertar minigráficos…	Insert sparklines…
+Minigráficos	Sparklines
+Mostrar todas las filas	Show all rows
+Más filtros	More filters
+Ocultar los saltos de página	Hide page breaks
+Operaciones múltiples…	Multiple operations…
+Quitar las flechas	Remove arrows
+Quitar los minigráficos	Remove sparklines
+Quitar todos los saltos de página	Remove all page breaks
+Rastrear dependientes	Trace dependents
+Rastrear el error	Trace error
+Rastrear fórmulas	Trace formulas
+Rastrear precedentes	Trace precedents
+Saltos de página	Page breaks
+Solver…	Solver…
+Ver los saltos de página	Show page breaks
+Celdas con los criterios	Criteria cells
+Copiar el resultado a otro sitio	Copy the result elsewhere
+Datos, con sus títulos	Data, with its titles
+Dos rangos no tienen ninguna celda en común.	Two ranges have no cell in common.
+El resultado no cabe: hay algo escrito en las celdas que necesita.	The result does not fit: there is something in the cells it needs.
+Errores de la hoja	Errors in the sheet
+Filtro avanzado	Advanced filter
+Hay un nombre o una función que no existe.	There is a name or a function that does not exist.
+Indica las celdas con los criterios	Enter the criteria cells
+La fórmula lee una celda que se eliminó.	The formula reads a cell that was deleted.
+La fórmula no se puede calcular.	The formula cannot be calculated.
+Los criterios llevan los mismos títulos encima. Los de una fila se cumplen a la vez; los de filas distintas, unos u otros.	Criteria have the same titles above. Those in one row apply together; those in different rows, either one.
+Los que llevan ● empiezan en su propia celda; los demás los heredan de otra.	Those with ● start in their own cell; the others come from another one.
+No hay errores en esta hoja	There are no errors in this sheet
+No se ha encontrado el valor buscado.	The value looked for was not found.
+Primera celda de la copia	First cell of the copy
+Quitar las filas repetidas	Remove duplicate rows
+Se divide entre cero o entre una celda vacía.	It divides by zero or by an empty cell.
+Un dato no es del tipo que espera la fórmula, como un texto donde va un número.	A value is not of the type the formula expects, like text where a number goes.
+Un número no vale para esa función, o el resultado es demasiado grande.	A number is not valid for that function, or the result is too large.
+{} filas cumplen los criterios	{} rows match the criteria
+Análisis	Analysis
+Análisis estadístico	Statistical analysis
+Celda objetivo	Target cell
+Celdas que cambian	Changing cells
+Con término constante	With a constant term
+Con títulos se junta lo que tiene el mismo; sin ellos, lo que está en la misma posición.	With titles, what has the same one goes together; without them, what is in the same position.
+Con una sola celda, las fórmulas van al otro lado; con las dos, hay una fórmula en la esquina.	With one cell, the formulas go on the other side; with both, there is one formula in the corner.
+Consolidar	Consolidate
+Convertir en valores	Convert to values
+Correlación	Correlation
+Covarianza	Covariance
+Cuántos valores cada vez	How many values each time
+Datos, en columnas	Data, in columns
+Destacar la primera columna	Highlight the first column
+Diferencia supuesta	Assumed difference
+El resultado va a una hoja nueva, como valores.	The result goes to a new sheet, as values.
+Enlazar con los datos mediante fórmulas	Link to the data with formulas
+Escenarios	Scenarios
+Escribe un número entero	Type a whole number
+Filas alternas	Banded rows
+Guardar el escenario	Save scenario
+Histograma	Histogram
+Igual a un valor	Equal to a value
+Intervalos	Intervals
+La primera columna	The first column
+La primera columna tiene títulos	The first column has titles
+La primera fila tiene títulos	The first row has titles
+La primera fila y la primera columna tienen los valores que se prueban y las fórmulas.	The first row and the first column have the values to try and the formulas.
+La última columna	The last column
+La última fila tiene los totales	The last row has the totals
+Las celdas de entrada tienen que estar en la misma hoja	The input cells must be in the same sheet
+Las celdas de un escenario son de su hoja	The cells of a scenario belong to its sheet
+Lineal (símplex)	Linear (simplex)
+Lo mayor posible	As large as possible
+Lo menor posible	As small as possible
+Lo que se explica	What is explained
+Los valores de la columna van a	Values of the column go to
+Los valores de la fila van a	Values of the row go to
+Mejor solución encontrada: {}. Puede haber otra lejos de los valores de partida	Best solution found: {}. There may be another far from the starting values
+Método	Method
+No lineal	Nonlinear
+No se entiende la condición «{}»	The condition “{}” is not understood
+Opcional	Optional
+Operaciones múltiples	Multiple operations
+Primera celda del resultado	First cell of the result
+Prueba F de las varianzas	F-test of variances
+Prueba t con varianzas distintas	t-test with unequal variances
+Prueba t con varianzas iguales	t-test with equal variances
+Prueba t de datos emparejados	Paired t-test
+Que sea	Make it
+Rangos de datos, uno en cada línea	Data ranges, one on each line
+Regresión lineal	Linear regression
+Resultados del resumen	Results for the summary
+Resumen en otra hoja	Summary in another sheet
+Sin valores negativos	No negative values
+Solo pueden ser 0 o 1	Can only be 0 or 1
+Solución encontrada: {}. Deshacer devuelve los valores de antes	Solution found: {}. Undo brings back the earlier values
+Solver	Solver
+Tabla entera	Whole table
+Tienen que ser enteras	Must be whole numbers
+Un escenario guarda los valores que hay ahora en unas celdas, hasta 32.	A scenario keeps the current values of some cells, up to 32.
+Vacío: los que convengan	Empty: as many as suitable
+Varianza (ANOVA) de dos factores	Variance (ANOVA), two factors
+Varianza (ANOVA) de un factor	Variance (ANOVA), one factor
+Alineación horizontal	Horizontal alignment
+Bocadillo	Speech bubble
+Cambiar los minigráficos	Change sparklines
+Celdas donde van	Cells where they go
+Eje horizontal	Horizontal axis
+El más alto	Highest
+El más bajo	Lowest
+El primero	First
+El último	Last
+Elige antes una forma pulsando en ella	First choose a shape by clicking it
+En medio	Middle
+Flecha hacia abajo	Down arrow
+Flecha hacia arriba	Up arrow
+Flecha recta	Straight arrow
+Ganancia o pérdida	Win or loss
+Insertar minigráficos	Insert sparklines
+La del archivo	From the file
+Llave	Brace
+Los negativos	Negatives
+Máximo del eje	Axis maximum
+Mínimo del eje	Axis minimum
+No hay minigráficos en esas celdas	There are no sparklines in those cells
+Punta al final	Arrowhead at the end
+Punta al principio	Arrowhead at the start
+Puntos que se resaltan, con su color:	Points to highlight, with their colour:
+vacío: automático	empty: automatic
+No hay ninguna hoja	There is no sheet
+«{}» no es una celda ni un rango	“{}” is not a cell or a range
+Primera página	First page
+Primera página diferente	Different first page
+Páginas impares	Odd pages
+Páginas pares	Even pages
+Páginas pares e impares diferentes	Different odd and even pages
+Todas las páginas	All pages
+Por fondo	By background
+Por letra	By text colour
+El error empieza en {}	The error starts in {}
+El error empieza en {} de la hoja «{}»	The error starts in {} of sheet “{}”
+El error está en la fórmula de esta celda	The error is in the formula of this cell
+La celda no tiene ningún error	The cell has no error
+La celda no tiene una fórmula que lea otras	The cell has no formula that reads others
+Ninguna fórmula lee esta celda	No formula reads this cell
+No hay más niveles que rastrear	There are no more levels to trace
+También se usa en la hoja «{}»	Also used in sheet “{}”
+Varianza	Variance
+Varianza de la población	Population variance
+Desviación estándar	Standard deviation
+Desviación estándar de la población	Population standard deviation
+Comentario	Comment
+Condiciones, una en cada línea: B2:B5 <= 40	Conditions, one on each line: B2:B5 <= 40
+Buscando la solución…	Looking for the solution…
+Buscando la solución… {} s	Looking for the solution… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	Looking for the solution… {} s. Best so far: {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	The sheet changed during the search: the solution was not applied
+no se ha podido calcular	it could not be calculated
+# References, tables and sections of the text documents
+Documento insertado	Document inserted
+Insertar un documento	Insert a Document
+Leyendo {}…	Reading {}…
+No se ha podido insertar {}: {}	{} could not be inserted: {}
+Actualizar índices y referencias	Update Indexes and References
+Texto automático	AutoText
+Texto automático…	AutoText…
+Documento…	Document…
+Más columnas…	More Columns…
+Índices, referencias y citas…	Indexes, References and Citations…
+Elige un texto automático	Choose an AutoText entry
+Eliminar de la lista	Remove from the List
+Esa selección no se puede guardar como texto automático	That selection cannot be saved as AutoText
+Escribe un nombre de hasta {} letras	Type a name of up to {} letters
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Saved: type {} and press Ctrl+F3 to insert it
+Guardar como texto automático	Save as AutoText
+No caben más textos automáticos	There is no room for more AutoText entries
+No hay textos automáticos: selecciona un texto y repite para guardarlo	There are no AutoText entries: select some text and repeat to save it
+No se han podido guardar los textos automáticos: {}	The AutoText entries could not be saved: {}
+Qué hacer	What to Do
+     Girar la página de la selección	     Rotate the Page of the Selection
+Artículo de prensa	Newspaper Article
+Artículo de revista	Journal Article
+Autores (apellido, nombre)	Authors (surname, name)
+Bibliografía	Bibliography
+Campos cambiados: {}. Índices: {}	Fields changed: {}. Indexes: {}
+Campos cambiados: {}. Índices: {}. Referencias a algo que ya no está: {}	Fields changed: {}. Indexes: {}. References to something that is gone: {}
+Capítulo de un libro	Book Chapter
+Cita	Citation
+Cita…	Citation…
+Ciudad	City
+Con enlace a cada título	With a link to each heading
+Con enlace al destino	With a link to the target
+Dirección web	Web Address
+Edición	Edition
+Editorial	Publisher
+Elige un elemento de la lista	Choose an item from the list
+Escribe el título de la fuente	Type the title of the source
+Ese título no está numerado	That heading is not numbered
+Estilo de las citas	Citation Style
+Etiqueta y número	Label and Number
+Fuente nueva	New Source
+Fuente nueva…	New Source…
+Fuentes bibliográficas	Bibliographic Sources
+Fuentes bibliográficas…	Bibliographic Sources…
+Guiones	Dashes
+Leyenda completa	Whole Caption
+Modificar la fuente	Edit the Source
+Niveles de título	Heading Levels
+No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	There are no headings, captions, notes or numbered paragraphs to refer to
+Notas al final	Endnotes
+Notas al pie	Footnotes
+Numeración de las notas…	Note Numbering…
+Numeración de las notas	Note Numbering
+Número completo	Full Number
+Ponencia de un congreso	Conference Paper
+Páginas (opcional)	Pages (optional)
+Párrafos numerados	Numbered Paragraphs
+Referencia cruzada	Cross-reference
+Referencia cruzada…	Cross-reference…
+Relleno hasta el número	Leader before the Number
+Revista, libro o sitio	Journal, Book or Site
+Solo cambiar el estilo	Only Change the Style
+Texto de la leyenda	Caption Text
+Todo estaba al día	Everything was up to date
+Volumen	Volume
+Índice…	Table of Contents…
+Anchos (cm), separados por ; (vacío: iguales)	Widths (cm), separated by ; (empty: equal)
+Elige una forma	Choose a shape
+Escribe los anchos así: 5; 8,5	Type the widths like this: 5; 8.5
+Falta el ancho de alguna columna	The width of a column is missing
+Insertar una forma	Insert a Shape
+La separación va de 0 a 50 cm	The gap goes from 0 to 50 cm
+Las columnas van de 1 a {}	Columns go from 1 to {}
+Las notas empiezan en un número de 1 a 9999	Notes start at a number from 1 to 9999
+Alto de la fila (cm; vacío: el del texto)	Row Height (cm; empty: that of the text)
+Alto exacto	Exact Height
+Ancho de columna y alto de fila	Column Width and Row Height
+Ancho de columna y alto de fila…	Column Width and Row Height…
+Ancho de la columna (cm)	Column Width (cm)
+De puntos	Dotted
+El alto, en todas las filas	The Height, in All Rows
+Entre las columnas	Between Columns
+Entre las filas	Between Rows
+Grosor (puntos)	Thickness (points)
+Interiores	Inside
+Lados	Sides
+Las medidas van de 0,1 a 50 cm	Measurements go from 0.1 to 50 cm
+Sin línea	No Line
+Bordes…	Borders…
+Distribuir columnas	Distribute Columns
+Distribuir filas	Distribute Rows

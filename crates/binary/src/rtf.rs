@@ -1057,9 +1057,16 @@ impl<'a> Reader<'a> {
             p.kind = "jpeg";
         } else if p.kind == "bmp" && p.data.len() > 40 {
             p.data = crate::doc::image::bmp(&p.data);
+        } else if matches!(p.kind, "emf" | "wmf") && p.data.len() > 40 {
+            if p.data.get(40..44) == Some(b" EMF") {
+                p.kind = "emf";
+            } else {
+                // Sizes of a WMF are in hundredths of a millimetre, not in pixels.
+                (p.width, p.height) = (p.width.saturating_mul(144) / 3810, p.height.saturating_mul(144) / 3810);
+            }
         } else {
             if !p.data.is_empty() {
-                self.warn("las imágenes WMF, EMF y PICT no se ven");
+                self.warn("las imágenes PICT no se ven");
             }
             return;
         }
@@ -1327,6 +1334,8 @@ impl<'a> Reader<'a> {
                     "pngblip" => p.kind = "png",
                     "jpegblip" => p.kind = "jpeg",
                     "dibitmap" => p.kind = "bmp",
+                    "emfblip" => p.kind = "emf",
+                    "wmetafile" => p.kind = "wmf",
                     "picw" => p.width = long,
                     "pich" => p.height = long,
                     "picwgoal" => p.goal[0] = long,

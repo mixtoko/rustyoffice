@@ -190,6 +190,7 @@ impl Screen for App {
     }
     fn flush(&mut self) {
         self.password_exit();
+        self.shared_exit();
         self.tabs.clear()
     }
     fn has_text_selection(&mut self) -> bool {
@@ -535,6 +536,11 @@ impl<P: Screen> Frame<P> {
                     if !b {
                         w.set_cursor_visible(true);
                     }
+                }
+            }
+            Some(WindowCommand::WholeScreen(b)) => {
+                if let Some((w, _)) = &self.window {
+                    w.set_fullscreen(b.then_some(winit::window::Fullscreen::Borderless(None)));
                 }
             }
             Some(WindowCommand::Compare { id, task, folder }) => crate::ui::compare_dialog(id, task, folder, self.sender.clone()),

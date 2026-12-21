@@ -126,3 +126,36 @@ fn write_samples() {
     op.lock = Some(Arc::new(Keys::new(Some(&password("abre")), Some(&password("manda")), Permissions::ALL).unwrap()));
     std::fs::write(d.join("locked.pdf"), full(&v, &op)).unwrap();
 }
+
+/// A metafile is drawn the same with a password and in an archive, and without colours in greys.
+#[test]
+fn metafiles_in_every_kind_of_file() {
+    let emf = Arc::new(include_bytes!("../../fuzz/seeds/plus.emf").to_vec());
+    let mut v = pages(1);
+    v[0].commands = vec![Command::Image { x: 10., y: 60., w: 280., h: 200., data: emf, clip: [0.; 4] }];
+    let dir = testdir::TempDir::new("pdf-metafile");
+    let show = |op: &Options, args: &[&str]| -> Option<Vec<[u8; 3]>> {
+        let b = full(&v, op);
+        assert!(!has(&b, b"/Subtype/Image/Width 280"), "as vectors");
+        let f = dir.join("x.pdf");
+        std::fs::write(&f, &b).unwrap();
+        let o = std::process::Command::new("pdftoppm").args(["-r", "72"]).args(args).arg(&f).output().ok()?;
+        assert!(o.status.success() && o.stderr.is_empty(), "{}", String::from_utf8_lossy(&o.stderr));
+        Some(o.stdout[o.stdout.len() - 300 * 400 * 3..].chunks_exact(3).map(|c| [c[0], c[1], c[2]]).collect())
+    };
+    let Some(plain) = show(&Options::default(), &[]) else { return };
+    let coloured = |v: &[[u8; 3]]| v.iter().filter(|c| c[0].abs_diff(c[1]) > 6 || c[1].abs_diff(c[2]) > 6).count();
+    let drawn = |v: &[[u8; 3]]| v.iter().filter(|c| c[1] < 235 || c[0] < 235).count();
+    assert!(coloured(&plain) > 1000);
+    let grey = show(&Options { grey: true, ..Default::default() }, &[]).unwrap();
+    assert_eq!(coloured(&grey), 0);
+    assert!(drawn(&grey) > 1000);
+    let keys = Keys::new(Some(&password("abre")), None, Permissions { print: Print::No, modify: false, annotate: false, copy: true }).unwrap();
+    assert!(show(&Options { lock: Some(Arc::new(keys)), ..Default::default() }, &["-upw", "abre"]).unwrap() == plain);
+    let op = Options { archive: true, ..Default::default() };
+    assert!(show(&op, &[]).unwrap() == plain);
+    // The fonts of its texts are inside, as an archive needs.
+    if let Some(s) = tool("pdffonts", &full(&v, &op), &[]) {
+        assert!(s.lines().count() > 2 && s.lines().skip(2).all(|l| l.contains(" yes ")), "{s}");
+    }
+}

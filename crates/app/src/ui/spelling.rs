@@ -300,6 +300,8 @@ impl App {
         if !v.is_empty() {
             v.push(rule());
         }
+        v.extend(self.order_options(&mark));
+        v.push(rule());
         v.extend(self.common_options());
         v
     }

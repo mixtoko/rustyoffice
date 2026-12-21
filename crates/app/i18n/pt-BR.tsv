@@ -738,6 +738,47 @@ Pestaña siguiente	Próxima aba
 Presentar desde esta diapositiva	Iniciar neste slide
 Carácter…	Caractere…
 Leyendo las letras instaladas…	Lendo as fontes instaladas…
+# Charts
+Hay demasiados datos para cambiarlos aquí	Há dados demais para alterá-los aqui
+Máximo, mínimo y cierre	Máxima, mínima e fechamento
+Apertura, máximo, mínimo y cierre	Abertura, máxima, mínima e fechamento
+Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Um gráfico de ações precisa de três séries (máxima, mínima e fechamento) ou quatro (abertura, máxima, mínima e fechamento)
+No hay esa hoja	Essa planilha não existe
+Velas de apertura a cierre	Velas da abertura ao fechamento
+Cotización	Ações
+Una serie al menos tiene que quedarse en el eje principal	Pelo menos uma série precisa ficar no eixo principal
+El mínimo tiene que ser menor que el máximo	O mínimo precisa ser menor que o máximo
+«{}» no es un número	“{}” não é um número
+La primera fila son los nombres. También se puede pegar una tabla.	A primeira linha contém os nomes. Também é possível colar uma tabela.
+Desviación típica	Desvio padrão
+# Commands every application has
+El archivo del enlace no existe	O arquivo do link não existe
+Pantalla completa	Tela inteira
+Salir de pantalla completa	Sair da tela inteira
+Archivo	Arquivo
+Guardar todo	Salvar tudo
+Guardar una copia…	Salvar uma cópia…
+Copia guardada en {}	Cópia salva em {}
+Todo guardado	Tudo salvo
+Lista desplegable	Lista suspensa
+Lista desplegable…	Lista suspensa…
+Enviar por correo…	Enviar por e-mail…
+Abriendo el programa de correo…	Abrindo o programa de e-mail…
+¿Abrir este archivo?	Abrir este arquivo?
+El enlace del documento lleva a este archivo de tu equipo.	O link do documento leva a este arquivo do seu computador.
+Volver a la versión guardada	Voltar à versão salva
+Volver a la versión guardada…	Voltar à versão salva…
+¿Volver a la versión guardada de «{}»?	Voltar à versão salva de “{}”?
+Se pierden los cambios que no has guardado.	As alterações não salvas serão perdidas.
+Una copia va en otro archivo: para este, usa Guardar	Uma cópia vai em outro arquivo: para este, use Salvar
+La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	A cópia de um CSV é outro CSV: para convertê-lo em pasta de trabalho, use Salvar como
+Guarda antes el documento: el enlace depende de su carpeta	Salve antes o documento: o link depende da pasta dele
+Este enlace no se abre por seguridad: el archivo es un programa	Este link não é aberto por segurança: o arquivo é um programa
+Este enlace no se abre por seguridad: la ruta no es normal	Este link não é aberto por segurança: o caminho não é normal
+Este enlace no se abre por seguridad: lleva a otro equipo de la red	Este link não é aberto por segurança: leva a outro computador da rede
+Este enlace no se abre por seguridad: solo se abren documentos, imágenes, sonido y vídeo	Este link não é aberto por segurança: só se abrem documentos, imagens, som e vídeo
+No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado	Não foi possível abrir um programa de e-mail: verifique se há um instalado e definido como padrão
+Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Formulário protegido: clique em um campo, ou Tab para ir ao próximo
 # Curves, guides, masters and slides from elsewhere
 Intersecar	Interseção
 Cambiar el nombre	Alterar o nome
@@ -804,3 +845,43 @@ la contraseña es demasiado larga o tiene caracteres que no valen	a senha é lon
 las contraseñas no coinciden	as senhas não coincidem
 un archivo PDF/A no puede llevar contraseña	um arquivo PDF/A não pode ter senha
 {} ppp	{} DPI
+# Calc: data tools
+Errores de la hoja…	Erros da planilha…
+Errores de la hoja	Erros da planilha
+La fórmula lee una celda que se eliminó.	A fórmula lê uma célula que foi excluída.
+No hay errores en esta hoja	Não há erros nesta planilha
+Un número no vale para esa función, o el resultado es demasiado grande.	Um número não serve para essa função, ou o resultado é grande demais.
+Celdas que cambian	Células variáveis
+El resultado va a una hoja nueva, como valores.	O resultado vai para uma planilha nova, como valores.
+Guardar el escenario	Salvar o cenário
+Las celdas de entrada tienen que estar en la misma hoja	As células de entrada precisam estar na mesma planilha
+Las celdas de un escenario son de su hoja	As células de um cenário são da sua planilha
+Prueba t de datos emparejados	Teste t de dados pareados
+Resumen en otra hoja	Resumo em outra planilha
+Solución encontrada: {}. Deshacer devuelve los valores de antes	Solução encontrada: {}. Desfazer restaura os valores anteriores
+La del archivo	A do arquivo
+Llave	Chave
+No hay ninguna hoja	Não há nenhuma planilha
+El error empieza en {} de la hoja «{}»	O erro começa em {} da planilha «{}»
+También se usa en la hoja «{}»	Também é usada na planilha «{}»
+Buscando la solución…	Procurando a solução…
+Buscando la solución… {} s	Procurando a solução… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	Procurando a solução… {} s. A melhor até agora: {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	A planilha mudou durante a busca: a solução não foi aplicada
+# References, tables and sections of the text documents
+Leyendo {}…	Lendo {}…
+Eliminar de la lista	Remover da lista
+Esa selección no se puede guardar como texto automático	Essa seleção não pode ser salva como texto automático
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Salvo: digite {} e pressione Ctrl+F3 para inseri-lo
+Guardar como texto automático	Salvar como texto automático
+No hay textos automáticos: selecciona un texto y repite para guardarlo	Não há textos automáticos: selecione um texto e repita para salvá-lo
+No se han podido guardar los textos automáticos: {}	Não foi possível salvar os textos automáticos: {}
+     Girar la página de la selección	     Girar a página da seleção
+Autores (apellido, nombre)	Autores (sobrenome, nome)
+Con enlace a cada título	Com link para cada título
+Con enlace al destino	Com link para o destino
+Etiqueta y número	Rótulo e número
+Ponencia de un congreso	Artigo de congresso
+Relleno hasta el número	Preenchimento até o número
+Las notas empiezan en un número de 1 a 9999	As notas começam em um número de 1 a 9999
+Bordes…	Bordas…

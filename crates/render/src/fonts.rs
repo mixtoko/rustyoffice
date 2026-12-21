@@ -200,6 +200,7 @@ pub struct Fonts {
     num_shapes: usize,
     /// Requested fonts that are missing, with the one used in their place.
     pub substituted: BTreeSet<(String, String)>,
+    pub(crate) charts: crate::charts::Cache,
 }
 
 impl Default for Fonts {
@@ -213,6 +214,7 @@ impl Default for Fonts {
             fast: HashMap::new(),
             num_shapes: 0,
             substituted: BTreeSet::new(),
+            charts: Default::default(),
         }
     }
 }

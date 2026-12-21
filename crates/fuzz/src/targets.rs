@@ -20,13 +20,15 @@ pub enum Target {
     Docx,
     /// Legacy .doc, .xls and .ppt, translated and read by the engines.
     Binary,
+    /// WMF, EMF and EMF+ pictures, played to commands and painted.
+    Metafile,
     /// The charts of ODS, ODT and ODP and of their Office counterparts, converted there and back.
     Odf,
     /// Plain text, Markdown and web pages, read as documents and written back.
     Plain,
 }
 
-pub const ALL: [Target; 8] = [Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Odf];
+pub const ALL: [Target; 9] = [Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -37,6 +39,7 @@ impl Target {
             Target::Sheets => "sheets",
             Target::Docx => "docx",
             Target::Binary => "binary",
+            Target::Metafile => "metafile",
             Target::Odf => "odf",
             Target::Plain => "plain",
         }
@@ -61,6 +64,7 @@ impl Target {
             Target::Sheets => seeds::sheets(),
             Target::Docx => seeds::docx(),
             Target::Binary => seeds::binary(),
+            Target::Metafile => seeds::metafiles(),
             Target::Odf => seeds::charts(),
             Target::Plain => seeds::plain(),
         }
@@ -253,7 +257,7 @@ impl Target {
                 "around",
                 "notBeside",
             ],
-            Target::Binary => &[],
+            Target::Binary | Target::Metafile => &[],
             Target::Plain => &["**", "***", "_", "~~", "`", "```", "<b>", "</b>", "[", "](", ")", "![", "> ", "- ", "1. ", "| a |", "|-|", "\n\n", "    ", "&#x0;", "<table>", "<td>", "</td>", "<pre>", "<ul><li>", "rowspan=1000 ", "colspan=1000 ", "<!--", "$$"],
             Target::Odf => &[
                 "chart:bar",
@@ -340,6 +344,7 @@ impl Runner {
             Target::Sheets => sheets(b),
             Target::Docx => self.docx(b),
             Target::Binary => self.binary(b),
+            Target::Metafile => self.metafile(b),
             Target::Odf => odf(b),
             Target::Plain => plain(b),
         }
@@ -393,8 +398,33 @@ impl Runner {
         true
     }
 
+    fn metafile(&mut self, b: &[u8]) -> bool {
+        use render::{Canvas, Command, Painter};
+        let _ = render::metafile::size(b);
+        if !render::metafile::is_metafile(b) {
+            return false;
+        }
+        // As the painter shows it, whole and cropped, and as a PDF takes it.
+        const SIDE: usize = 200;
+        let data = std::sync::Arc::new(b.to_vec());
+        let image = |clip| Command::Image { x: 0., y: 0., w: SIDE as f32, h: SIDE as f32, data: data.clone(), clip };
+        let mut px = vec![0u32; SIDE * SIDE];
+        let mut p = Painter::default();
+        for clip in [[0.; 4], [0.4, 0.1, 0.2, 0.]] {
+            p.paint(&mut Canvas::new(&mut px, SIDE, SIDE), &[image(clip)], 1., 0., 0.);
+        }
+        render::metafile::expand(&[image([0.; 4])], &mut None).is_some()
+    }
+
     fn binary(&mut self, b: &[u8]) -> bool {
         let _ = binary::kind(b);
+        if b.starts_with(b"PK") {
+            let Ok(c) = binary::xlsb::to_xlsx(b) else { return false };
+            if let Ok(mut q) = Package::from_bytes(c.bytes) {
+                let _ = spreadsheet::Workbook::from_package(&mut q, &mut |_| {});
+            }
+            return true;
+        }
         let mut ok = false;
         if let Ok(plain) = encryption::legacy::decrypt(b, PASSWORD) {
             // Its marks are cleared, so this goes one level deep.
@@ -496,13 +526,33 @@ fn odf(b: &[u8]) -> bool {
     let Ok(mut q) = Package::from_bytes(office.clone()) else { return false };
     for n in 1..=8 {
         for folder in ["xl", "word", "ppt"] {
-            if let Ok(x) = q.xml(&format!("{folder}/charts/chart{n}.xml")) {
-                let _ = ooxml::chart::read(&x, &Default::default());
+            let name = format!("{folder}/charts/chart{n}.xml");
+            if let (Ok(x), Ok(part)) = (q.xml(&name), q.part(&name)) {
+                chart(&x, &part);
             }
         }
     }
     let _ = from(k, &office);
     true
+}
+
+/// Everything that is done with a chart: draw it, change it and write it.
+fn chart(x: &ooxml::xml::Node, part: &[u8]) {
+    use ooxml::chart::{book, data, edit, preset, read, write};
+    let theme = Default::default();
+    let g = read(x, &theme);
+    let _ = render::charts::draw_new(&g, 0., 0., 300., 200., &mut Default::default());
+    let _ = write::write(&g, None);
+    let t = data::table(&g);
+    let _ = book::updated(None, &g, &t, &t);
+    for kind in [preset::LINES, preset::RING, preset::BUBBLES] {
+        let mut n = g.clone();
+        preset::set_kind(&mut n, kind);
+        let _ = preset::set_secondary(&mut n, 0, true);
+        let t = data::table(&n);
+        data::apply(&mut n, &t, data::SHEET);
+        let _ = edit::update(part, &n, &theme);
+    }
 }
 
 fn sheets(b: &[u8]) -> bool {

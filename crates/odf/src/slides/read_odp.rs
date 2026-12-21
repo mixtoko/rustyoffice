@@ -939,49 +939,10 @@ impl<'a, 'b> Odp<'a, 'b> {
     }
 
     fn geometry(&self, g: &El, bbox: &Rect, p: &mut Pres) -> Kind {
-        let kind = g.attr("draw:type").unwrap_or("non-primitive");
-        let mods: Vec<f64> = g.attr("draw:modifiers").unwrap_or("").split_whitespace().filter_map(|x| x.parse().ok()).collect();
-        if let Some(prst) = kind.strip_prefix("ooxml-").or_else(|| kind.strip_prefix(in_text::PRESET)).filter(|t| *t != "non-primitive") {
-            let names = geometry::adjust_names(prst, mods.len());
-            return Kind::Geom { prst: prst.into(), aj: names.into_iter().zip(mods.iter().map(|m| *m as i64)).collect() };
-        }
-        if let Some((_, prst)) = geometry::NATIVE.iter().find(|n| n.0 == kind) {
-            return Kind::Geom { prst: prst.to_string(), aj: vec![] };
-        }
-        if kind == "round-rectangle" || kind == "round-quadrat" {
-            let m = mods.first().copied().unwrap_or(3600.);
-            return Kind::Geom { prst: "roundRect".into(), aj: vec![("adj".into(), (m / 21600. * 100_000.).clamp(0., 50_000.) as i64)] };
-        }
-        if (kind == "isosceles-triangle" || kind == "triangle") && mods.first().is_none_or(|m| (*m - 10800.).abs() < 1.) {
-            return Kind::Geom { prst: "triangle".into(), aj: vec![] };
-        }
-        let path = g.attr("drawooo:enhanced-path").or(g.attr("draw:enhanced-path")).unwrap_or("");
-        if path.trim().is_empty() || path.trim() == "M" {
-            if kind != "non-primitive" && kind != "ooxml-non-primitive" && !kind.is_empty() {
-                p.warnings.insert(format!("la forma «{kind}» se ve como un rectángulo"));
-            }
-            return Kind::Geom { prst: "rect".into(), aj: vec![] };
-        }
-        let vb: Vec<f64> = g.attr("svg:viewBox").unwrap_or("").split_whitespace().filter_map(|x| x.parse().ok()).collect();
-        // Without its own box, the path is in hundredths of a millimetre of the shape (or in `sub-view-size`).
-        let logical = ((bbox.w as f64 / 360.).max(1.), (bbox.h as f64 / 360.).max(1.));
-        let view = match vb[..] {
-            [x, y, w, h] if w > 0. && h > 0. => [x, y, w, h],
-            _ => match g.attr("drawooo:sub-view-size").map(|s| s.split_whitespace().filter_map(|x| x.parse::<f64>().ok()).collect::<Vec<_>>()).as_deref() {
-                Some([w, h, ..]) if *w > 0. && *h > 0. => [0., 0., *w, *h],
-                _ => [0., 0., logical.0, logical.1],
-            },
-        };
-        let equations_map: HashMap<&str, &str> = g.all_items("draw:equation").filter_map(|e| Some((e.attr("draw:name")?, e.attr("draw:formula")?))).take(2000).collect();
-        let mut c = Calc::new(view, logical, equations_map, mods);
-        let mut v = geometry::odf_path(path, &mut c, view[2], view[3]);
-        for x in &mut v {
-            move_to(x, -view[0], -view[1]);
-        }
-        if v.is_empty() {
-            return Kind::Geom { prst: "rect".into(), aj: vec![] };
-        }
-        Kind::Custom(v)
+        let equations = g.all_items("draw:equation").filter_map(|e| Some((e.attr("draw:name")?, e.attr("draw:formula")?))).take(2000).collect();
+        outline(&|k| g.attr(k), equations, bbox, &mut |w| {
+            p.warnings.insert(w);
+        })
     }
 
     fn table(&self, t: &El, style_scope: Scope, p: &mut Pres) -> Table {
@@ -1240,7 +1201,7 @@ fn class_of(c: &str) -> Option<Class> {
     })
 }
 
-/// First viewable image of a frame (skips SVG and metafiles if there is another one).
+/// First viewable image of a frame (skips SVG and LibreOffice's own metafiles if there is another one).
 fn image_of(e: &El) -> Option<&El> {
     let mut imgs: Vec<&El> = e.all_items("draw:image").collect();
     for o in e.all_items("draw:object").chain(e.all_items("draw:object-ole")) {
@@ -1248,7 +1209,7 @@ fn image_of(e: &El) -> Option<&El> {
     }
     let bad = |i: &&El| i.attr("xlink:href").is_none_or(|h| {
         let h = h.to_ascii_lowercase();
-        h.ends_with(".svg") || h.ends_with(".svm") || h.ends_with(".wmf") || h.ends_with(".emf")
+        h.ends_with(".svg") || h.ends_with(".svm")
     });
     imgs.iter().find(|i| !bad(i)).or(imgs.first()).copied()
 }
@@ -1322,6 +1283,52 @@ fn with_run(body: Option<Body>, run: impl FnOnce(Char) -> Run) -> Body {
     };
     p.runs = vec![run(letter)];
     b
+}
+
+/// The outline of a `draw:enhanced-geometry`, from its attributes and its equations.
+pub(super) fn outline<'a>(attr: &dyn Fn(&str) -> Option<&'a str>, equations: HashMap<&'a str, &'a str>, bbox: &Rect, warn: &mut dyn FnMut(String)) -> Kind {
+    let kind = attr("draw:type").unwrap_or("non-primitive");
+    let mods: Vec<f64> = attr("draw:modifiers").unwrap_or("").split_whitespace().filter_map(|x| x.parse().ok()).collect();
+    if let Some(prst) = kind.strip_prefix("ooxml-").or_else(|| kind.strip_prefix(in_text::PRESET)).filter(|t| *t != "non-primitive") {
+        let names = geometry::adjust_names(prst, mods.len());
+        return Kind::Geom { prst: prst.into(), aj: names.into_iter().zip(mods.iter().map(|m| *m as i64)).collect() };
+    }
+    if let Some((_, prst)) = geometry::NATIVE.iter().find(|n| n.0 == kind) {
+        return Kind::Geom { prst: prst.to_string(), aj: vec![] };
+    }
+    if kind == "round-rectangle" || kind == "round-quadrat" {
+        let m = mods.first().copied().unwrap_or(3600.);
+        return Kind::Geom { prst: "roundRect".into(), aj: vec![("adj".into(), (m / 21600. * 100_000.).clamp(0., 50_000.) as i64)] };
+    }
+    if (kind == "isosceles-triangle" || kind == "triangle") && mods.first().is_none_or(|m| (*m - 10800.).abs() < 1.) {
+        return Kind::Geom { prst: "triangle".into(), aj: vec![] };
+    }
+    let path = attr("drawooo:enhanced-path").or(attr("draw:enhanced-path")).unwrap_or("");
+    if path.trim().is_empty() || path.trim() == "M" {
+        if kind != "non-primitive" && kind != "ooxml-non-primitive" && !kind.is_empty() {
+            warn(format!("la forma «{kind}» se ve como un rectángulo"));
+        }
+        return Kind::Geom { prst: "rect".into(), aj: vec![] };
+    }
+    let vb: Vec<f64> = attr("svg:viewBox").unwrap_or("").split_whitespace().filter_map(|x| x.parse().ok()).collect();
+    // Without its own box, the path is in hundredths of a millimetre of the shape (or in `sub-view-size`).
+    let logical = ((bbox.w as f64 / 360.).max(1.), (bbox.h as f64 / 360.).max(1.));
+    let view = match vb[..] {
+        [x, y, w, h] if w > 0. && h > 0. => [x, y, w, h],
+        _ => match attr("drawooo:sub-view-size").map(|s| s.split_whitespace().filter_map(|x| x.parse::<f64>().ok()).collect::<Vec<_>>()).as_deref() {
+            Some([w, h, ..]) if *w > 0. && *h > 0. => [0., 0., *w, *h],
+            _ => [0., 0., logical.0, logical.1],
+        },
+    };
+    let mut c = Calc::new(view, logical, equations, mods);
+    let mut v = geometry::odf_path(path, &mut c, view[2], view[3]);
+    for x in &mut v {
+        move_to(x, -view[0], -view[1]);
+    }
+    if v.is_empty() {
+        return Kind::Geom { prst: "rect".into(), aj: vec![] };
+    }
+    Kind::Custom(v)
 }
 
 /// Position of a shape, with its rotation (`draw:transform`).

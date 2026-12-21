@@ -38,7 +38,7 @@ pub fn label(es: &'static str) -> &'static str {
         Language::PtBr => 5,
         Language::Ca => 6,
     };
-    LABELS.iter().find(|l| l.0 == es).map_or(es, |l| l.1[k])
+    LABELS.iter().chain(&crate::report_labels::LABELS).find(|l| l.0 == es).map_or(es, |l| l.1[k])
 }
 /// `Suma de Ventas`, `Sum of Ventas`, `Somme de Ventas`...
 pub fn label_for(function: &'static str, field: &str) -> String {

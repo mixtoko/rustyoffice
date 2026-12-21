@@ -22,28 +22,28 @@ pub struct CellProps {
     pub cant_split: Option<bool>,
 }
 
-const TCPR_ORDER: &[&str] = &["cnfStyle", "tcW", "gridSpan", "hMerge", "vMerge", "tcBorders", "shd", "noWrap", "tcMar", "textDirection", "tcFitText", "vAlign", "hideMark"];
-const TRPR_ORDER: &[&str] = &["cnfStyle", "divId", "gridBefore", "gridAfter", "wBefore", "wAfter", "cantSplit", "trHeight", "tblHeader", "tblCellSpacing", "jc", "hidden"];
+pub(super) const TCPR_ORDER: &[&str] = &["cnfStyle", "tcW", "gridSpan", "hMerge", "vMerge", "tcBorders", "shd", "noWrap", "tcMar", "textDirection", "tcFitText", "vAlign", "hideMark"];
+pub(super) const TRPR_ORDER: &[&str] = &["cnfStyle", "divId", "gridBefore", "gridAfter", "wBefore", "wAfter", "cantSplit", "trHeight", "tblHeader", "tblCellSpacing", "jc", "hidden"];
 
 /// Where a paragraph is in its table: the table, the row among the table's children and the
 /// cell among the row's cells.
-struct InTable {
-    parent: u32,
-    i: usize,
-    table: Elem,
-    row: usize,
-    cell: usize,
+pub(super) struct InTable {
+    pub parent: u32,
+    pub i: usize,
+    pub table: Elem,
+    pub row: usize,
+    pub cell: usize,
 }
-fn cells(f: &Elem) -> impl Iterator<Item = &Elem> {
+pub(super) fn cells(f: &Elem) -> impl Iterator<Item = &Elem> {
     f.elems().filter(|x| x.is("tc"))
 }
-fn rows(t: &Elem) -> impl Iterator<Item = (usize, &Elem)> {
+pub(super) fn rows(t: &Elem) -> impl Iterator<Item = (usize, &Elem)> {
     t.children.iter().enumerate().filter_map(|(i, h)| if let Child::E(x) = h { x.is("tr").then_some((i, x)) } else { None })
 }
-fn span(c: &Elem) -> usize {
+pub(super) fn span(c: &Elem) -> usize {
     c.child("tcPr").and_then(|p| p.child("gridSpan")).and_then(|g| g.attr("val")).and_then(|v| v.parse().ok()).unwrap_or(1).clamp(1, 64)
 }
-fn vmerge(c: &Elem) -> Option<bool> {
+pub(super) fn vmerge(c: &Elem) -> Option<bool> {
     c.child("tcPr").and_then(|p| p.child("vMerge")).map(|m| m.attr("val").as_deref() == Some("restart"))
 }
 /// Text of a cell or a row, for sorting.
@@ -58,7 +58,7 @@ fn text_of(e: &Elem) -> String {
 }
 
 impl Editor {
-    fn in_table_of(&self, p: u32) -> R<InTable> {
+    pub(super) fn in_table_of(&self, p: u32) -> R<InTable> {
         let outside = "el cursor no está en una tabla";
         let r = self.root(p);
         let c = r.path(p).ok_or(outside)?;
@@ -72,7 +72,7 @@ impl Editor {
         Ok(InTable { parent: r.at_path(&c[..kt - 1]).ok_or(outside)?.id, i: c[kt - 1], table: r.at_path(&c[..kt]).ok_or(outside)?.clone(), row: c[kt], cell: r.at_path(&c[..kf]).ok_or(outside)?.children[..c[kf]].iter().filter(|h| matches!(h, Child::E(x) if x.is("tc"))).count() })
     }
     /// A cell like this one, empty.
-    fn empty_cell(&mut self, tc: &Elem) -> Elem {
+    pub(super) fn empty_cell(&mut self, tc: &Elem) -> Elem {
         let mut n = self.tree.copy(tc);
         let pp = n.child("p").and_then(|p| p.child("pPr")).cloned();
         n.children.retain(|h| matches!(h, Child::E(x) if x.is("tcPr")));
@@ -84,14 +84,14 @@ impl Editor {
         n.children.push(Child::E(p));
         n
     }
-    fn tcpr_mut<'a>(&mut self, c: &'a mut Elem) -> &'a mut Elem {
+    pub(super) fn tcpr_mut<'a>(&mut self, c: &'a mut Elem) -> &'a mut Elem {
         if c.child("tcPr").is_none() {
             let p = self.e("tcPr", &[]);
             c.children.insert(0, Child::E(p));
         }
         c.child_mut("tcPr").expect("recién puesto")
     }
-    fn set_in(&mut self, parent: &mut Elem, n: &str, attrs: &[(&str, &str)], order: &[&str]) {
+    pub(super) fn set_in(&mut self, parent: &mut Elem, n: &str, attrs: &[(&str, &str)], order: &[&str]) {
         parent.remove(n);
         let x = self.e(n, attrs);
         insert(parent, x, order);
@@ -116,27 +116,14 @@ impl Editor {
     }
     /// Row above or column to the left of the cursor.
     pub fn table_before(&mut self, cur: TextPos, column: bool) -> R<Selection> {
+        if column {
+            return self.insert_column(cur, false);
+        }
         let t = self.in_table_of(cur.p)?;
         self.step((cur, cur), false, |e| {
-            let InTable { parent, i, mut table, row, cell } = t;
+            let InTable { parent, i, mut table, row, .. } = t;
             let mut target = None;
-            if column {
-                let simple = rows(&table).all(|(_, f)| cells(f).all(|c| span(c) == 1) && f.child("trPr").is_none_or(|p| p.child("gridBefore").is_none() && p.child("gridAfter").is_none()));
-                if !simple || table.elems().any(|x| x.is("sdt")) {
-                    return Err("la tabla tiene celdas combinadas: sus columnas no se cambian aquí".into());
-                }
-                for f in table.elems_mut().filter(|x| x.is("tr") || x.is("tblGrid")) {
-                    let what = if f.is("tr") { "tc" } else { "gridCol" };
-                    let Some(j) = f.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(x) if x.is(what))).map(|x| x.0).nth(cell) else { continue };
-                    if let Child::E(x) = f.children[j].clone() {
-                        let x = if what == "tc" { e.empty_cell(&x) } else { e.tree.copy(&x) };
-                        if what == "tc" && target.is_none() {
-                            target = x.child("p").map(|p| p.id);
-                        }
-                        f.children.insert(j, Child::E(x));
-                    }
-                }
-            } else if let Child::E(f) = table.children[row].clone() {
+            if let Child::E(f) = table.children[row].clone() {
                 let mut n = e.tree.copy(&f);
                 n.remove_attr("paraId");
                 n.remove_attr("textId");

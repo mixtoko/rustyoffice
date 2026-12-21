@@ -24,6 +24,8 @@ softbuffer={version="0.4",default-features=false,features=["x11","x11-dlopen","w
 rfd={version="0.18",default-features=false}
 image={version="0.25",default-features=false,features=["png"]}
 libc="0.2"
+# QR codes (MIT, no dependencies, 900 lines of safe Rust).
+qrcodegen="1.8"
 # Screen readers (AccessKit, MIT/Apache-2.0): the tree types; the adapters are per system below.
 accesskit="0.25"
 # Inflates the packed interface translations (see build.rs); zip already builds it with zlib-rs.

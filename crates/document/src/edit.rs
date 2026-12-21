@@ -16,6 +16,17 @@ pub use brush::Brush;
 mod compare;
 mod comments;
 mod links;
+mod references;
+mod move_text;
+mod sections;
+pub use sections::{ColumnLayout, NoteNumbering, MAX_SECTION_COLUMNS};
+mod table_grid;
+pub use table_grid::{CellLine, LineKind, Sides};
+mod contents;
+mod citations;
+pub use references::{RefKind, RefShow, RefTarget, Updated};
+pub use contents::TocOptions;
+pub use citations::{Citation, CitationStyle, Source};
 mod formulas;
 mod notes;
 mod paragraph;
@@ -26,6 +37,7 @@ pub use changes::now;
 mod outline;
 mod doc_styles;
 mod objects;
+mod charts;
 mod page_layout;
 mod page_setup;
 mod legends;
@@ -39,6 +51,8 @@ mod hyphen_options;
 mod cell_formulas;
 mod table_tools;
 mod frames;
+mod find_format;
+pub mod forms;
 pub use frames::FramePosition;
 pub use table_tools::{TableProps, TableStyle, TABLE_STYLES};
 pub use alpha_index::{index_lines, parse_xe, IndexLine};
@@ -142,6 +156,8 @@ pub struct Editor {
     pub author: String,
     /// Find and replace options.
     pub search: Search,
+    /// Replaces only where the text has this format.
+    pub format: search::Format,
     /// Next change or comment identifier; 0 if it has not been looked up yet.
     next_rev: u64,
     /// Prefix of the Word elements.
@@ -153,6 +169,12 @@ pub struct Editor {
     order: HashMap<u32, usize>,
     /// There are controls with their value in another part, or with placeholder text.
     linked: bool,
+    /// The document is protected: only its form fields can be changed.
+    forms_only: bool,
+    /// What an empty form field shows, in the language of the program.
+    pub form_hint: String,
+    /// A field is being filled in.
+    filling: bool,
     in_progress: Vec<Subst>,
     done: Vec<Step>,
     undone: Vec<Step>,
@@ -161,6 +183,8 @@ pub struct Editor {
     base: u64,
     saved: u64,
     touched: HashSet<u32>,
+    /// Parts of the charts that were made or replaced.
+    charts: Vec<String>,
     /// What changed since the last read.
     pending: Pending,
     /// What changed since the last time it was asked.
@@ -578,7 +602,7 @@ fn isolate(a: &mut Tree, p: &mut Elem, f: &mut Vec<Font>, i: u32) {
         let n = cut(a, e, &c[r..], m);
         let new = n.elems().find(|e| e.is("t")).map_or(0, |e| e.id);
         f[k].len = b as u32;
-        f.insert(k + 1, Font { id: new, len: t.len - b as u32, text: true, deleted: t.deleted });
+        f.insert(k + 1, Font { id: new, len: t.len - b as u32, text: true, form: t.form, deleted: t.deleted });
         insert_after(p, &c[..r], n);
     } else {
         let r = c.len() - 1;
@@ -654,10 +678,14 @@ impl Editor {
             return Err("este documento usa una variante de formato que aquí solo se puede ver".into());
         }
         let rels = q.relationships(&part);
+        let mut forms_only = false;
         if let Some(r) = rels.values().find(|r| r.kind == "settings") {
             let aj = q.xml(&r.target).unwrap_or_default();
             let on = |v: Option<&str>| matches!(v, Some("1" | "true" | "on"));
-            if aj.child("documentProtection").is_some_and(|p| on(p.attr("enforcement"))) {
+            if let Some(p) = aj.child("documentProtection").filter(|p| on(p.attr("enforcement"))) {
+                forms_only = p.attr("edit") == Some("forms");
+            }
+            if !forms_only && aj.child("documentProtection").is_some_and(|p| on(p.attr("enforcement"))) {
                 return Err("el documento está protegido contra cambios".into());
             }
         }
@@ -669,6 +697,7 @@ impl Editor {
             groups: HashMap::new(),
             author: system_author(),
             search: Search::default(),
+            format: Default::default(),
             next_rev: 0,
             pre,
             images: Default::default(),
@@ -676,6 +705,9 @@ impl Editor {
             ids: vec![],
             order: HashMap::new(),
             linked: false,
+            forms_only,
+            form_hint: "Escribe aquí".into(),
+            filling: false,
             in_progress: vec![],
             done: vec![],
             undone: vec![],
@@ -683,6 +715,7 @@ impl Editor {
             base: 0,
             saved: 0,
             touched: HashSet::new(),
+            charts: vec![],
             pending: Pending { all: true, ..Default::default() },
             change: Change::All,
         };
@@ -719,6 +752,10 @@ impl Editor {
         let Block::Paragraph(current) = &mut self.doc.sections[s].blocks[b] else { return None };
         // Only valid if reading it alone gives the same as reading it in place.
         a.mark = current.mark.clone();
+        // Without text, it does not say that it is inside a form field: alone it would be forgotten.
+        if current.fonts.is_empty() && self.tree.root.child("body").is_none_or(|b| !b.elems().any(|x| x.id == new.id)) {
+            return None;
+        }
         if format!("{a:?}") != format!("{current:?}") {
             return None;
         }
@@ -1133,6 +1170,17 @@ impl Editor {
     fn apply(&mut self, s: Subst) -> Option<Subst> {
         let comment = self.part_of_id(s.parent).is_some_and(|i| self.others[i].name.contains("comments"));
         let p = self.elem_mut(s.parent)?;
+        // An element «inside itself» is a change of its attributes.
+        if let [Child::E(e)] = &s.new_ones[..] {
+            if e.id == s.parent {
+                let mut e = e.clone();
+                e.children = std::mem::take(&mut p.children);
+                let mut old = std::mem::replace(p, e);
+                old.children.clear();
+                self.pending.all = true;
+                return Some(Subst { parent: s.parent, i: 0, n: 0, new_ones: vec![Child::E(old)] });
+            }
+        }
         let n = s.new_ones.len();
         let new = match &s.new_ones[..] {
             [Child::E(e)] if e.is("p") => Some(e.clone()),
@@ -1213,6 +1261,9 @@ impl Editor {
     fn step(&mut self, sel: Selection, typed: bool, f: impl FnOnce(&mut Self) -> R<Selection>) -> R<Selection> {
         if !self.exists(sel.0) || !self.exists(sel.1) {
             return Err("el cursor no está en un texto que se pueda editar".into());
+        }
+        if self.forms_only && !self.filling {
+            return Err(forms::PROTECTED.into());
         }
         let r = f(self).and_then(|d| self.reread().map(|_| d));
         match r {
@@ -1525,6 +1576,9 @@ impl Editor {
         Ok(a)
     }
     pub fn delete(&mut self, s: Selection) -> R<Selection> {
+        if let Some(r) = self.type_in_form(s, "") {
+            return r;
+        }
         self.step(s, false, |e| e.delete_sel(s).map(|x| (x, x)))
     }
     /// Deletes a character or a word backwards (-1) or forwards (1).
@@ -1553,6 +1607,9 @@ impl Editor {
             return Err("ese campo no se puede borrar aquí".into());
         }
         // When tracking, the deleted text stays and the cursor skips it forwards.
+        if let Some(r) = self.type_in_form((a, b), "") {
+            return r;
+        }
         let before = t.len() as u32;
         let r = self.step((s, s), true, |e| e.delete_sel((a, b)).map(|x| (x, x)))?;
         if self.doc.track_changes && d > 0 && self.len(s.p) == before {
@@ -1564,6 +1621,9 @@ impl Editor {
     pub fn write(&mut self, sel: Selection, s: &str, format: &[CharFormat]) -> R<Selection> {
         if s.contains(['\u{c}', '\u{b}']) && !self.in_body(sel.1.p) {
             return Err("los saltos de página y de columna van en el texto del documento".into());
+        }
+        if let Some(r) = self.type_in_form(sel, s) {
+            return r;
         }
         let typed = sel.0 == sel.1 && format.is_empty();
         self.step(sel, typed, |e| {
@@ -1757,6 +1817,7 @@ impl Editor {
                 if let Some(s) = only {
                     v.retain(|x| x.0 == s.i as usize);
                 }
+                e.keep_format(p, &mut v);
                 if v.is_empty() {
                     continue;
                 }
@@ -2297,18 +2358,19 @@ impl Editor {
     }
     /// Row or column of the table the cursor is in: insert after or remove.
     pub fn table(&mut self, cur: TextPos, column: bool, removes: bool) -> R<Selection> {
+        if column {
+            return if removes { self.remove_column(cur) } else { self.insert_column(cur, true) };
+        }
         self.step((cur, cur), false, |e| {
             let outside = "el cursor no está en una tabla";
             let r = e.root(cur.p);
             let c = r.path(cur.p).ok_or(outside)?;
             let rise = |n: &str, c: &[usize]| (0..c.len()).rev().find(|k| r.at_path(&c[..*k]).is_some_and(|x| x.is(n)));
             let kf = rise("tr", &c).ok_or(outside)?;
-            let kc = rise("tc", &c).ok_or(outside)?;
             let kt = rise("tbl", &c[..kf]).ok_or(outside)?;
             let (parent, it) = (r.at_path(&c[..kt - 1]).ok_or(outside)?.id, c[kt - 1]);
             let mut t = r.at_path(&c[..kt]).ok_or(outside)?.clone();
             let row = r.at_path(&c[..kf]).ok_or(outside)?.id;
-            let cell = r.at_path(&c[..kc]).ok_or(outside)?.id;
             let is_blank = |e: &mut Editor, tc: &Elem| {
                 let mut n = e.tree.copy(tc);
                 let pp = n.child("p").and_then(|p| p.child("pPr")).cloned();
@@ -2322,34 +2384,7 @@ impl Editor {
             let i = t.children.iter().position(|h| matches!(h, Child::E(x) if x.id == row)).ok_or("esta tabla tiene una estructura que no se puede cambiar aquí")?;
             let mut target = None;
             let mut delete = false;
-            if column {
-                let simple = t.elems().filter(|x| x.is("tr")).all(|f| f.elems().filter(|x| x.is("tc")).all(|c| c.child("tcPr").is_none_or(|p| p.child("gridSpan").is_none())) && f.child("trPr").is_none_or(|p| p.child("gridBefore").is_none() && p.child("gridAfter").is_none()));
-                let equal: HashSet<usize> = t.elems().filter(|x| x.is("tr")).map(|f| f.elems().filter(|x| x.is("tc")).count()).collect();
-                if !simple || equal.len() != 1 || t.elems().any(|x| x.is("sdt")) {
-                    return Err("la tabla tiene celdas combinadas: sus columnas no se cambian aquí".into());
-                }
-                let n = equal.into_iter().next().unwrap_or(1);
-                let k = t.children.iter().nth(i).and_then(|h| if let Child::E(f) = h { f.elems().filter(|x| x.is("tc")).position(|x| x.id == cell) } else { None }).unwrap_or(0);
-                if removes && n == 1 {
-                    delete = true;
-                } else {
-                    for f in t.elems_mut().filter(|x| x.is("tr") || x.is("tblGrid")) {
-                        let what = if f.is("tr") { "tc" } else { "gridCol" };
-                        let mut v = f.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(x) if x.is(what))).map(|x| x.0);
-                        let Some(j) = v.nth(k) else { continue };
-                        let is_row = f.id == row;
-                        if removes {
-                            f.children.remove(j);
-                        } else if let Child::E(x) = f.children[j].clone() {
-                            let x = if what == "tc" { is_blank(e, &x) } else { e.tree.copy(&x) };
-                            if is_row {
-                                target = x.child("p").map(|p| p.id);
-                            }
-                            f.children.insert(j + 1, Child::E(x));
-                        }
-                    }
-                }
-            } else if removes {
+            if removes {
                 if t.elems().filter(|x| x.is("tr")).count() == 1 {
                     delete = true;
                 } else {
@@ -2510,7 +2545,12 @@ impl Editor {
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
         self.save_tracking();
-        let b = self.q.write().map_err(err)?;
+        let had = self.without_old_charts()?;
+        let b = self.q.write().map_err(err);
+        if let Some(c) = had {
+            self.q.changes = c;
+        }
+        let b = b?;
         let read = (|| {
             let mut q = Package::from_bytes(b.clone())?;
             let part = q.primary()?;

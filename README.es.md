@@ -90,17 +90,20 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Diálogo Carácter y menú x²: superíndice y subíndice (o elevado en puntos), versalitas y mayúsculas, espacio entre letras, subrayado simple, doble, grueso, de puntos, de rayas u ondulado con su propio color, tachado simple o doble y texto oculto. Cambiar mayúsculas y minúsculas (Mayús+F3 las va alternando) y copiar formato con la brocha (doble clic para usarla varias veces).
 - Listas a elegir de una biblioteca de viñetas y números o a medida nivel por nivel, y títulos numerados (1, 1.1, 1.1.1, «Capítulo 1»...) ligados a los estilos de título; se guardan en DOCX y en ODT.
 - Marcas de formato (Ctrl+F10): fin de párrafo, espacios, tabuladores, saltos de línea y de página, solo en pantalla.
-- Tablas: filas y columnas, combinar y dividir, bordes, sombreado, filas de cabecera, ordenar, anchos arrastrando, texto en tabla y al revés.
+- Tablas: filas y columnas, combinar y dividir, columnas que se añaden y se quitan aunque haya celdas combinadas, ancho y alto exactos, columnas y filas repartidas por igual, bordes por lado con su línea, grosor y color, sombreado, filas de cabecera, ordenar, anchos arrastrando, texto en tabla y al revés.
 - Imágenes y formas: elegir, mover, cambiar el tamaño, girar, ajuste del texto, borde, recorte, texto alternativo, cuadros de texto.
 - Saltos de página, de columna y de sección; configurar página, columnas y color de página incluidos.
-- Diálogo Formato de página por sección: papel (o a medida), orientación, márgenes, distancia de encabezado y pie, formato y número inicial de página, alineación vertical; una página apaisada en medio del documento es un salto de sección y este diálogo.
+- Diálogo Formato de página por sección: papel (o a medida), orientación, márgenes, distancia de encabezado y pie, formato y número inicial de página, alineación vertical; «Girar la página de la selección», en el menú de la página, pone unos párrafos en apaisado de una vez. Hasta 12 columnas, iguales o cada una con su ancho. Insertar > Documento trae entero un DOCX, ODT, DOC o RTF.
 - Encabezados y pies distintos en pares e impares, «Página X de Y» de una vez, bordes de página, línea entre columnas y marca de agua de texto (guardada como lo hacen Word y LibreOffice).
 - Interlineado (múltiple, exacto, mínimo), no dividir el párrafo y salto de página antes, diálogo de Tabulaciones con relleno, y reiniciar, seguir o empezar la numeración en N.
 - Leyendas (Ilustración, Tabla, Ecuación, Dibujo) numeradas con campos SEQ e índice de ilustraciones con números de página y enlaces.
 - Un navegador (Ctrl+F5) con títulos, tablas, imágenes, comentarios y marcadores, que también mueve capítulos enteros.
+- Gráficos (Insertar > Gráfico) con una cuadrícula pequeña para escribir o pegar los datos, que luego se editan con doble clic; los datos viajan en un libro dentro del DOCX, como hace Word.
 - Encabezados y pies editados en su sitio (doble clic) con número de página, total de páginas y fecha.
 - Control de cambios (se ve como en LibreOffice, se graba con Ctrl+Mayús+C, aceptar o rechazar uno o todos), comparar dos versiones de un documento, combinar copias revisadas y comentarios en el margen (añadir, responder, editar, resolver, borrar).
-- Notas al pie y al final, índice, hipervínculos (Ctrl+clic abre los enlaces web y de correo), marcadores y referencias cruzadas, caracteres especiales.
+- Notas al pie y al final con su numeración, hipervínculos (Ctrl+clic abre los enlaces web y de correo), marcadores, caracteres especiales.
+- Referencias cruzadas a títulos, leyendas, notas y párrafos numerados, por su texto, su número o su página; índice con título, niveles, relleno y enlaces; citas y bibliografía (APA o IEEE) con fuentes que comparten Word y LibreOffice. F9 lo actualiza todo, también lo que hicieron otros programas.
+- Arrastrar el texto elegido para moverlo, con Ctrl para copiarlo. Texto automático (Ctrl+F3): guarda una selección con un nombre y la escribe donde sea con solo ese nombre.
 - Recuento de palabras en la barra de estado; buscar y reemplazar distinguiendo mayúsculas y palabras completas.
 - Pegar con formato desde otros programas (HTML) y copiar como HTML, con las tablas como tablas de verdad en ambos sentidos; una imagen elegida se copia como imagen; Guardar como texto sin formato o HTML.
 - Letra capital; separación silábica automática y sinónimos (Ctrl+F7) con los diccionarios de guiones y MyThes de LibreOffice; numeración de líneas; columnas de distinto ancho; marca de agua con imagen.
@@ -124,9 +127,10 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Sigue una configuración regional (es-ES, es-MX, en-US, en-GB, en-AU, en-CA, en-IN, fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES): nombres de función como los muestra LibreOffice en ese idioma (SOMME, SUMME, SOMMA, SOMA, SUMA…), separador de argumentos, decimales y millares, fechas, nombres de meses y días, moneda, valores lógicos y nombres de error se escriben y se ven con sus convenciones; los nombres en inglés se aceptan siempre. La ayuda de las funciones al autocompletar y en el Asistente está en español o en inglés (en inglés para los demás idiomas). Los archivos no cambian: `=SOMME(A1;A2)` escrita en francés se guarda como `SUM(A1,A2)` y se abre como `=SUMME(A1;A2)` en alemán. Se elige en Herramientas > Preferencias > Configuración regional; por defecto sigue el idioma de la interfaz y el del sistema.
 - Las tablas dinámicas, los subtotales y las hojas nuevas llevan rótulos en el idioma de esa configuración («Suma de», «Total general», «Hoja1»); CSV usa su separador y su coma o punto decimal.
 - Formato de celdas: números, alineación, fuente, bordes, relleno, protección.
-- Formato condicional con escalas de color, conjuntos de iconos y barras de datos, y minigráficos.
+- Formato condicional con escalas de color, conjuntos de iconos y barras de datos.
+- Minigráficos (línea, columna, ganancia o pérdida) y formas con texto, flechas y bocadillos: insertar, mover y editar; se guardan en XLSX y ODS.
 - Validación de datos con listas desplegables.
-- Gráficos: crear, cambiar el tipo, datos, títulos, leyenda y colores, mover, cambiar el tamaño; se conservan como gráficos de verdad en XLSX y ODS (y en DOCX, ODT, PPTX y ODP).
+- Gráficos: columnas, barras, líneas, áreas, circulares, anillos, dispersión, burbujas, radiales, cotización y combinados, apilados o al 100 %. Un solo diálogo con vista previa cambia los datos (por columnas, por filas o serie a serie), títulos, leyenda, etiquetas, ejes (límites, logarítmico, inverso, cuadrícula, eje secundario), colores por serie o por punto, marcadores, líneas de tendencia con su ecuación y barras de error. Se conservan como gráficos de verdad en XLSX y ODS, y se deshacen en un paso.
 - Comentarios, hipervínculos y pegado especial (sumar, restar, multiplicar, dividir, transponer, omitir vacías, enlazar, desplazar celdas; solo fórmulas, valores, formatos, comentarios o validación).
 - Elegir varios rangos, filas o columnas con Ctrl, para darles formato, borrarlos, copiarlos (cuando están alineados) o ver su suma en la barra de estado. Arrastrar lo elegido lo mueve; con Ctrl, lo copia.
 - Insertar y eliminar celdas desplazando el resto hacia abajo, la derecha, arriba o la izquierda; las fórmulas, celdas combinadas, formato condicional, validación, gráficos y nombres se corrigen.
@@ -137,11 +141,13 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Asistente de funciones (Ctrl+F2 o el botón fx): categorías, búsqueda, un campo por argumento con su valor al momento y la ayuda en tu idioma. La entrada automática completa el texto con lo ya escrito en la columna.
 - Dividir la ventana en dos o cuatro paneles con barras que se arrastran; estilos de celda con nombre (Bueno, Malo, Título, Énfasis, Nota…) para aplicar, crear, actualizar y borrar; ambos se guardan en XLSX y ODS.
 - El controlador de relleno continúa días de la semana y meses (Ctrl al arrastrar alterna entre serie y copia); opciones de ordenar por mayúsculas, orden natural, orden de días o meses y de izquierda a derecha.
-- Filtros (autofiltro, filtro estándar con una o dos condiciones unidas por Y u O, los N mayores o menores o el N %), ordenar por varias columnas, rellenar series, quitar duplicados, texto en columnas.
+- Filtros (autofiltro, filtro estándar con una o dos condiciones unidas por Y u O, los N mayores o menores o el N %), por color de celda o de letra, filtro avanzado con criterios en celdas y copia a otro sitio, ordenar por varias columnas, rellenar series, quitar duplicados, texto en columnas.
 - Cuadro de nombres y Gestionar nombres (Ctrl+F3) para rangos con nombre de ámbito de libro o de hoja.
 - Combinar celdas, inmovilizar paneles; insertar, ocultar, mover y copiar filas, columnas y hojas, color de pestaña. Proteger la hoja o la estructura del libro con contraseña opcional y eligiendo qué se sigue permitiendo; se entienden y conservan las contraseñas de Excel y LibreOffice, nunca guardadas en claro.
-- Área de impresión, configurar página, tamaño real, escala o ajustar a N × M páginas, filas y columnas que se repiten, saltos de página manuales. Insertar imagen anclada a una celda.
-- Menú Datos: tablas dinámicas (crear, cambiar campos, actualizar, plegar), agrupar con botones de esquema y subtotales, importar CSV con vista previa y opciones al guardar CSV, buscar objetivo y estadística descriptiva.
+- Área de impresión, configurar página, tamaño real, escala o ajustar a N × M páginas, filas y columnas que se repiten. Encabezados y pies con tres zonas, campos (página, páginas, fecha, hora, archivo, hoja) y primera página y pares diferentes; vista de saltos de página, que se arrastran. Insertar imagen anclada a una celda.
+- Menú Datos: tablas dinámicas (crear, cambiar campos, actualizar, plegar), agrupar con botones de esquema y subtotales, importar CSV con vista previa y opciones al guardar CSV, buscar objetivo, consolidar, escenarios, operaciones múltiples (tablas de datos) y un solver: símplex con números enteros y problemas no lineales sencillos.
+- Estadística en una hoja nueva: descriptiva, correlación, covarianza, regresión, ANOVA, pruebas t y F, media móvil e histograma. Formato de tabla en cualquier color.
+- Rastrear precedentes, dependientes y errores con flechas, y una lista de los errores de la hoja.
 </details>
 
 | Formato condicional | Tablas dinámicas |
@@ -156,7 +162,7 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 <details>
 <summary>Todo lo que hace hoy RustyImpress</summary>
 
-- Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes.
+- Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes. Los gráficos se insertan y editan con el mismo diálogo que en RustyWriter y RustyCalc, con sus datos en un libro dentro del PPTX.
 - Panel de miniaturas: diapositiva nueva desde un diseño del patrón, cambiar el diseño de una diapositiva, duplicar, borrar, ocultar, reordenar arrastrando. Clasificador de diapositivas (cuadrícula de miniaturas, arrastrar para reordenar).
 - Ver > Patrón edita los patrones y sus diseños en el lienzo, con deshacer. Diseño > Fondo (color, imagen o ninguno, para una diapositiva o todas) y Diseño > Colores y fuentes (ocho diseños de serie que se escriben en el tema).
 - Varios patrones: añadir, duplicar, renombrar y borrar patrones y diseños (botón derecho en el panel de patrones).
@@ -234,15 +240,18 @@ Los paquetes preliminares están en la [página de versiones](https://github.com
 
 | Sistema | x86_64 / x64 | aarch64 / Arm64 |
 |---|---|---|
-| **Windows 10 y 11** | [instalador `…-windows-x64-setup.exe`, portátil `…-windows-x64.zip`](https://github.com/mixtoko/rustyoffice/releases) | [instalador `…-windows-arm64-setup.exe`, portátil `…-windows-arm64.zip`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Windows 10 y 11** | [instalador `…-windows-x64-setup.exe`, paquete `…-windows-x64.msi`, portátil `…-windows-x64.zip`](https://github.com/mixtoko/rustyoffice/releases) | [instalador `…-windows-arm64-setup.exe`, paquete `…-windows-arm64.msi`, portátil `…-windows-arm64.zip`](https://github.com/mixtoko/rustyoffice/releases) |
 | **macOS 11 o posterior** | [universal `…-macos-universal.dmg`](https://github.com/mixtoko/rustyoffice/releases) (Intel y Apple silicon) | el mismo `.dmg` |
 | **Debian, Ubuntu, Mint** | [`rustyoffice_…_amd64.deb`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice_…_arm64.deb`](https://github.com/mixtoko/rustyoffice/releases) |
-| **Fedora, openSUSE, RHEL** | [`rustyoffice-….x86_64.rpm`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-….aarch64.rpm`](https://github.com/mixtoko/rustyoffice/releases) |
-| **Cualquier Linux** | [`RustyOffice-…-x86_64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-x86_64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) | [`RustyOffice-…-aarch64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-aarch64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Fedora, openSUSE, RHEL 10** | [`rustyoffice-….x86_64.rpm`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-….aarch64.rpm`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Arch Linux, Manjaro** | [`rustyoffice-bin-…-x86_64.pkg.tar.zst`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-bin-…-aarch64.pkg.tar.zst`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Alpine Linux** | [`rustyoffice-…-alpine-x86_64.apk`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-…-alpine-aarch64.apk`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Cualquier Linux** | [`rustyoffice-…-linux-x86_64.flatpak`](https://github.com/mixtoko/rustyoffice/releases), [`….snap`](https://github.com/mixtoko/rustyoffice/releases), [`RustyOffice-…-x86_64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-x86_64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-…-linux-aarch64.flatpak`](https://github.com/mixtoko/rustyoffice/releases), [`….snap`](https://github.com/mixtoko/rustyoffice/releases), [`RustyOffice-…-aarch64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-aarch64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) |
 
 ### Instalar
 #### Windows (10 y 11, x64 o Arm64)
-- **Instalador:** ejecuta `rustyoffice-VERSIÓN-windows-x64-setup.exe` (o `-arm64-`). Se instala solo para tu usuario, sin permisos de administrador, y añade RustyOffice, RustyWriter, RustyCalc y RustyImpress al menú Inicio. El instalador todavía no está firmado, así que SmartScreen puede decir que el editor es desconocido: pulsa *Más información* y luego *Ejecutar de todas formas*. Se desinstala desde *Configuración > Aplicaciones*.
+- **Instalador:** ejecuta `rustyoffice-VERSIÓN-windows-x64-setup.exe` (o `-arm64-`). Se instala solo para tu usuario, sin permisos de administrador, y añade RustyOffice, RustyWriter, RustyCalc, RustyImpress y RustyDraw al menú Inicio. El instalador todavía no está firmado, así que SmartScreen puede decir que el editor es desconocido: pulsa *Más información* y luego *Ejecutar de todas formas*. Se desinstala desde *Configuración > Aplicaciones*.
+- **Paquete MSI**, para administradores e instalaciones desatendidas: `msiexec /i rustyoffice-VERSIÓN-windows-x64.msi /qn` lo instala para tu usuario; añade `ALLUSERS=1` (desde una consola de administrador) para instalarlo para todos, y `ADDLOCAL=Main` para que RustyOffice no aparezca en "Abrir con". Con doble clic pregunta qué instalar. Un `.msi` más nuevo sustituye al anterior del mismo ámbito; `msiexec /x ARCHIVO.msi /qn` lo desinstala. El instalador y el paquete MSI no pueden estar instalados a la vez.
 - **Portátil:** descomprime `rustyoffice-VERSIÓN-windows-x64.zip` donde quieras y ejecuta `rustyoffice.exe`. `rustyoffice.exe --component rustywriter` (o `rustycalc`, `rustyimpress`) abre directamente un programa.
 
 #### macOS (11 Big Sur o posterior, Apple silicon e Intel)
@@ -259,11 +268,16 @@ Solo hace falta la primera vez.
 | Distribución | Paquete | Se instala con |
 |---|---|---|
 | Debian, Ubuntu, Mint | `rustyoffice_VERSIÓN_amd64.deb` (`_arm64.deb`) | `sudo apt install ./rustyoffice_*.deb` |
-| Fedora, openSUSE, RHEL | `rustyoffice-VERSIÓN.x86_64.rpm` (`.aarch64.rpm`) | `sudo dnf install ./rustyoffice-*.rpm` |
+| Fedora, RHEL 10 y derivadas | `rustyoffice-VERSIÓN.x86_64.rpm` (`.aarch64.rpm`) | `sudo dnf install ./rustyoffice-*.rpm` |
+| openSUSE | el mismo `.rpm` | `sudo zypper install --allow-unsigned-rpm ./rustyoffice-*.rpm` |
+| Arch Linux, Manjaro | `rustyoffice-bin-VERSIÓN-1-x86_64.pkg.tar.zst` (`-aarch64`) | `sudo pacman -U ./rustyoffice-bin-*.pkg.tar.zst` |
+| Alpine 3.22 o posterior | `rustyoffice-VERSIÓN-alpine-x86_64.apk` (`-aarch64`) | `sudo apk add --allow-untrusted ./rustyoffice-*.apk` |
+| Cualquier distribución, Flatpak | `rustyoffice-VERSIÓN-linux-x86_64.flatpak` (`-aarch64`) | `flatpak install --user ./rustyoffice-*.flatpak` (trae el entorno de Flathub) |
+| Cualquier distribución con snapd | `rustyoffice-VERSIÓN-linux-x86_64.snap` (`-aarch64`) | `sudo snap install --dangerous ./rustyoffice-*.snap` (no está en la tienda y por eso snapd pide esa opción) |
 | Cualquier distribución | `RustyOffice-VERSIÓN-x86_64.AppImage` (`-aarch64`) | `chmod +x RustyOffice-*.AppImage` y ejecútalo |
 | Cualquier distribución, sin root | `rustyoffice-VERSIÓN-linux-x86_64.tar.gz` (`-aarch64`) | descomprímelo y ejecuta `./install.sh` (en `~/.local`; `./install.sh --uninstall` lo quita) |
 
-Funciona en Wayland y en X11, con portapapeles nativo en los dos (sin `wl-clipboard` ni `xclip`): texto, formato, tablas e imágenes en ambos sentidos y pegar la selección con el botón central; en X11 lo copiado sigue disponible al cerrar la ventana. Las versiones de Linux necesitan glibc 2.35 o posterior (Ubuntu 22.04, Debian 12, Fedora 36 o más nuevas).
+Funciona en Wayland y en X11, con portapapeles nativo en los dos (sin `wl-clipboard` ni `xclip`): texto, formato, tablas e imágenes en ambos sentidos y pegar la selección con el botón central; en X11 lo copiado sigue disponible al cerrar la ventana. Las versiones de Linux necesitan glibc 2.35 o posterior (Ubuntu 22.04, Debian 12, Fedora 36 o más nuevas); el paquete de Alpine está compilado para musl.
 
 ## Compilar
 Hace falta una versión estable reciente de Rust.

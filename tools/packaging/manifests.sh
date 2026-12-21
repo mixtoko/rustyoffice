@@ -1,16 +1,17 @@
 #!/bin/bash
-# Writes draft manifests for Flatpak, winget, Homebrew and the AUR that point at the
-# release's files and checksums. They are not submitted anywhere: they are a starting
-# point for whoever publishes in those stores.
+# Writes draft manifests for Flatpak, Snap, winget, Scoop, Homebrew and the AUR that point at
+# the release's files and checksums. They are not submitted anywhere: they are a starting
+# point for whoever publishes in those stores. Needs to run the Linux build of this machine's
+# architecture, from DIST_DIR, to list the file types.
 # Usage: tools/packaging/manifests.sh VERSION DIST_DIR OUT_DIR [--local]
-#   --local: only the Flatpak manifest and the PKGBUILD, reading the Linux .tar.gz files
-#   from next to them instead of the release URL, so CI can build the .flatpak and the
-#   Arch package before the release exists (flatpak.sh and arch.sh copy the files there).
+#   --local: only the Flatpak and Snap manifests and the PKGBUILD, reading the Linux .tar.gz
+#   files from next to them instead of the release URL, so CI can build those packages before
+#   the release exists (flatpak.sh, snap.sh and arch.sh copy the files there).
 set -euo pipefail
 V=${1:?version}; D=${2:?dist dir}; O=${3:?out dir}; LOCAL=${4:-}
 URL=https://github.com/mixtoko/rustyoffice/releases/download/v$V
 suma() { sha256sum "$D/$1" | cut -d' ' -f1; }
-mkdir -p "$O/flatpak" "$O/aur"
+mkdir -p "$O/flatpak" "$O/snap" "$O/aur"
 # Where a source comes from: the release, or a file next to the manifest.
 origen() { if [ -n "$LOCAL" ]; then echo "path: $1"; else echo "url: $URL/$1"; fi; }
 # One Flatpak source per architecture; with --local, only those whose file is there.
@@ -19,7 +20,7 @@ fuente_flatpak() {
   [ -z "$LOCAL" ] || [ -e "$D/$f" ] || return 0
   printf '      - type: archive\n        only-arches: [%s]\n        %s\n        sha256: %s\n' "$1" "$(origen "$f")" "$(suma "$f")"
 }
-DESC="Fast, lightweight office suite for Word, Excel and PowerPoint files (pre-alpha)"
+DESC="Fast, lightweight office suite for Word, Excel and PowerPoint files"
 
 # Arch Linux: rustyoffice-bin, from the portable builds. The same PKGBUILD is the AUR
 # draft and, with --local, what arch.sh builds the .pkg.tar.zst from. pkgver cannot have
@@ -40,8 +41,8 @@ pkgdesc="$DESC"
 arch=('x86_64' 'aarch64')
 url="https://github.com/mixtoko/rustyoffice"
 license=('MPL-2.0' 'OFL-1.1')
-depends=('fontconfig' 'gcc-libs' 'glibc')
-optdepends=('xdg-utils: open links and PDFs' 'libreoffice: view formats RustyOffice cannot read yet')
+depends=('fontconfig' 'gcc-libs' 'glibc' 'libxkbcommon' 'wayland')
+optdepends=('xdg-utils: open links and PDFs' 'libxkbcommon-x11: run on X11' 'libxcursor: run on X11' 'libxi: run on X11' 'libreoffice: view formats RustyOffice cannot read yet')
 provides=('rustyoffice')
 conflicts=('rustyoffice')
 # Already a stripped release build.
@@ -68,7 +69,6 @@ package() {
   install -Dm644 -t "\$pkgdir/usr/share/licenses/\$pkgname" share/doc/rustyoffice/LICENSE share/doc/rustyoffice/LICENSE-*
 }
 PKG
-[ -z "$LOCAL" ] || { find "$O" -type f | sort; exit 0; }
 }
 
 # Flatpak: repackages the portable Linux build. Flathub prefers building from source;
@@ -98,36 +98,162 @@ $(fuente_flatpak x86_64)
 $(fuente_flatpak aarch64)
 YML
 
-# The PKGBUILD first: with --local, nothing else is written.
 pkgbuild
 
-# winget: the Inno Setup installers, per user.
+# Snap: repackages the portable Linux build. The window libraries are loaded at run time, so
+# they are listed; the cursor theme and the compose tables (accents) come along because a
+# confined program does not see the system's.
+fuente_snap() {
+  local f=rustyoffice-$V-linux-$2.tar.gz s
+  # Local builds are for one architecture; the other one's file is not there.
+  if [ -n "$LOCAL" ]; then [ -e "$D/$f" ] || return 0; s=$f; else s=$URL/$f; fi
+  printf '      - on %s:\n          %s\n' "$1" "$s"
+}
+case $V in *-*) GRADE=devel ;; *) GRADE=stable ;; esac
+{
+cat <<YML
+name: rustyoffice
+title: RustyOffice
+base: core24
+version: '$V'
+summary: $DESC
+description: |
+  RustyOffice opens and edits Word, Excel, PowerPoint and OpenDocument files, starts in a
+  few dozen milliseconds and uses no CPU while idle. It comes as RustyWriter, RustyCalc,
+  RustyImpress, RustyDraw and a launcher. It is an alpha: keep backups.
+license: MPL-2.0
+website: https://github.com/mixtoko/rustyoffice
+issues: https://github.com/mixtoko/rustyoffice/issues
+grade: $GRADE
+confinement: strict
+platforms:
+YML
+for a in amd64:x86_64 arm64:aarch64; do
+  if [ -z "$LOCAL" ] || [ -e "$D/rustyoffice-$V-linux-${a#*:}.tar.gz" ]; then printf '  %s:\n' "${a%:*}"; fi
+done
+cat <<'YML'
+environment:
+  LD_LIBRARY_PATH: $SNAP/usr/lib/x86_64-linux-gnu:$SNAP/usr/lib/aarch64-linux-gnu
+  XLOCALEDIR: $SNAP/usr/share/X11/locale
+  XKB_CONFIG_ROOT: $SNAP/usr/share/X11/xkb
+  XCURSOR_PATH: $SNAP/usr/share/icons
+apps:
+YML
+for c in rustyoffice rustywriter rustycalc rustyimpress rustydraw; do
+cat <<YML
+  $c:
+    command: bin/$c
+    desktop: share/applications/$c.desktop
+    plugs: [desktop, desktop-legacy, wayland, x11, home, removable-media, network]
+YML
+done
+cat <<'YML'
+parts:
+  rustyoffice:
+    plugin: dump
+    source:
+YML
+fuente_snap amd64 x86_64
+fuente_snap arm64 aarch64
+cat <<'YML'
+    stage-packages:
+      - libfontconfig1
+      - libwayland-client0
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - libx11-6
+      - libx11-data
+      - libx11-xcb1
+      - libxcb1
+      - libxcursor1
+      - libxi6
+      - xkb-data
+      - dmz-cursor-theme
+    override-build: |
+      craftctl default
+      # snapcraft looks for the icon by its path inside the package.
+      for f in $CRAFT_PART_INSTALL/share/applications/*.desktop; do
+        c=$(basename "$f" .desktop)
+        sed -i "s|^Icon=.*|Icon=/share/icons/hicolor/scalable/apps/$c.svg|" "$f"
+      done
+      # The package's own icon. As the `icon` key, every component would get it.
+      install -Dm644 share/icons/hicolor/scalable/apps/rustyoffice.svg $CRAFT_PART_INSTALL/meta/gui/icon.svg
+      mkdir -p $CRAFT_PART_INSTALL/usr/share/icons/default
+      printf '[Icon Theme]\nInherits=DMZ-White\n' > $CRAFT_PART_INSTALL/usr/share/icons/default/index.theme
+    stage:
+      - bin
+      - meta
+      - share
+      - usr/lib
+      - usr/share/X11
+      - usr/share/icons/default
+      - usr/share/icons/DMZ-White
+YML
+} > "$O/snap/snapcraft.yaml"
+
+[ -z "$LOCAL" ] || { find "$O" -type f | sort; exit 0; }
+
+# The AUR also wants the PKGBUILD's data in this other form (makepkg --printsrcinfo).
+srcinfo() {
+  local PV=${V/-/}; PV=${PV//-/_}
+  (
+    # shellcheck disable=SC1091 # generated above
+    . "$O/aur/PKGBUILD"
+    printf 'pkgbase = %s\n\tpkgdesc = %s\n\tpkgver = %s\n\tpkgrel = %s\n\turl = %s\n' "$pkgname" "$pkgdesc" "$pkgver" "$pkgrel" "$url"
+    printf '\tarch = %s\n' "${arch[@]}"
+    printf '\tlicense = %s\n' "${license[@]}"
+    printf '\tdepends = %s\n' "${depends[@]}"
+    printf '\toptdepends = %s\n' "${optdepends[@]}"
+    printf '\tprovides = %s\n' "${provides[@]}"
+    printf '\tconflicts = %s\n' "${conflicts[@]}"
+    printf '\toptions = %s\n' "${options[@]}"
+    printf '\tsource_x86_64 = %s\n\tsha256sums_x86_64 = %s\n' "${source_x86_64[0]}" "${sha256sums_x86_64[0]}"
+    printf '\tsource_aarch64 = %s\n\tsha256sums_aarch64 = %s\n' "${source_aarch64[0]}" "${sha256sums_aarch64[0]}"
+    printf '\npkgname = %s\n' "$pkgname"
+  )
+}
+srcinfo > "$O/aur/.SRCINFO"
+
+# The file types, from the program itself.
+B=rustyoffice-$V-linux-$(uname -m)
+X=$(mktemp -d); trap 'rm -rf "$X"' EXIT
+tar -C "$X" -xzf "$D/$B.tar.gz" "$B/bin/rustyoffice"
+EXTENSIONS=$("$X/$B/bin/rustyoffice" --package extensions | paste -sd, | sed 's/,/, /g')
+
+# winget: the Inno Setup installers for one user, the MSI packages for the whole machine.
 W=$O/winget/manifests/m/mixtoko/RustyOffice/$V
-mkdir -p "$W" "$O/homebrew"
+mkdir -p "$W" "$O/homebrew" "$O/scoop"
 cat > "$W/mixtoko.RustyOffice.yaml" <<YML
 PackageIdentifier: mixtoko.RustyOffice
 PackageVersion: $V
 DefaultLocale: en-US
 ManifestType: version
-ManifestVersion: 1.9.0
+ManifestVersion: 1.10.0
 YML
 cat > "$W/mixtoko.RustyOffice.installer.yaml" <<YML
 PackageIdentifier: mixtoko.RustyOffice
 PackageVersion: $V
-InstallerType: inno
-Scope: user
 InstallModes: [interactive, silent, silentWithProgress]
 UpgradeBehavior: install
-FileExtensions: [docx, docm, dotx, odt, rtf, doc, xlsx, xlsm, ods, csv, xls, pptx, ppsx, odp, ppt]
+FileExtensions: [$EXTENSIONS]
 Installers:
-  - Architecture: x64
-    InstallerUrl: $URL/rustyoffice-$V-windows-x64-setup.exe
-    InstallerSha256: $(suma rustyoffice-$V-windows-x64-setup.exe | tr a-f A-F)
-  - Architecture: arm64
-    InstallerUrl: $URL/rustyoffice-$V-windows-arm64-setup.exe
-    InstallerSha256: $(suma rustyoffice-$V-windows-arm64-setup.exe | tr a-f A-F)
+$(for a in x64 arm64; do cat <<INST
+  - Architecture: $a
+    InstallerType: inno
+    Scope: user
+    InstallerUrl: $URL/rustyoffice-$V-windows-$a-setup.exe
+    InstallerSha256: $(suma rustyoffice-$V-windows-$a-setup.exe | tr a-f A-F)
+  - Architecture: $a
+    InstallerType: wix
+    Scope: machine
+    InstallerSwitches:
+      Custom: ALLUSERS=1
+    InstallerUrl: $URL/rustyoffice-$V-windows-$a.msi
+    InstallerSha256: $(suma rustyoffice-$V-windows-$a.msi | tr a-f A-F)
+INST
+done)
 ManifestType: installer
-ManifestVersion: 1.9.0
+ManifestVersion: 1.10.0
 YML
 cat > "$W/mixtoko.RustyOffice.locale.en-US.yaml" <<YML
 PackageIdentifier: mixtoko.RustyOffice
@@ -139,10 +265,62 @@ License: MPL-2.0
 LicenseUrl: https://github.com/mixtoko/rustyoffice/blob/main/LICENSE
 PackageUrl: https://github.com/mixtoko/rustyoffice
 ShortDescription: $DESC
-Tags: [office, word, excel, powerpoint, docx, xlsx, pptx]
+Tags: [office, word, excel, powerpoint, docx, xlsx, pptx, odt, ods, odp]
 ManifestType: defaultLocale
-ManifestVersion: 1.9.0
+ManifestVersion: 1.10.0
 YML
+
+# Scoop: the portable builds. The components are shortcuts with an argument, as in the .zip.
+atajos() {
+  local sep=
+  for c in RustyOffice RustyWriter RustyCalc RustyImpress RustyDraw; do
+    printf '%s\n        ["rustyoffice.exe", "%s", "--component %s", "icons\\\\%s.ico"]' "$sep" "$c" "${c,,}" "${c,,}"; sep=,
+  done
+}
+cat > "$O/scoop/rustyoffice.json" <<JSON
+{
+    "version": "$V",
+    "description": "$DESC",
+    "homepage": "https://github.com/mixtoko/rustyoffice",
+    "license": "MPL-2.0",
+    "architecture": {
+        "64bit": {
+            "url": "$URL/rustyoffice-$V-windows-x64.zip",
+            "hash": "$(suma rustyoffice-$V-windows-x64.zip)",
+            "extract_dir": "rustyoffice-$V-windows-x64"
+        },
+        "arm64": {
+            "url": "$URL/rustyoffice-$V-windows-arm64.zip",
+            "hash": "$(suma rustyoffice-$V-windows-arm64.zip)",
+            "extract_dir": "rustyoffice-$V-windows-arm64"
+        }
+    },
+    "bin": "rustyoffice.exe",
+    "shortcuts": [$(atajos)
+    ],
+    "checkver": {
+        "url": "https://api.github.com/repos/mixtoko/rustyoffice/releases",
+        "jsonpath": "\$[0].tag_name",
+        "regex": "v([0-9A-Za-z.-]+)"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/mixtoko/rustyoffice/releases/download/v\$version/rustyoffice-\$version-windows-x64.zip",
+                "extract_dir": "rustyoffice-\$version-windows-x64"
+            },
+            "arm64": {
+                "url": "https://github.com/mixtoko/rustyoffice/releases/download/v\$version/rustyoffice-\$version-windows-arm64.zip",
+                "extract_dir": "rustyoffice-\$version-windows-arm64"
+            }
+        },
+        "hash": {
+            "url": "https://github.com/mixtoko/rustyoffice/releases/download/v\$version/SHA256SUMS"
+        }
+    }
+}
+JSON
+python3 -m json.tool "$O/scoop/rustyoffice.json" >/dev/null
 
 # Homebrew cask.
 cat > "$O/homebrew/rustyoffice.rb" <<RB
@@ -159,6 +337,8 @@ cask "rustyoffice" do
 
   app "RustyOffice.app"
   binary "#{appdir}/RustyOffice.app/Contents/MacOS/rustyoffice"
+
+  uninstall quit: "io.github.mixtoko.rustyoffice"
 
   zap trash: [
     "~/Library/Application Support/rustyoffice",

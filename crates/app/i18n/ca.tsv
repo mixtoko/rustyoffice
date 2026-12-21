@@ -466,18 +466,12 @@ Fecha	Data
 Hora	Hora
 Texto	Text
 # Charts
-Colores de las series	Colors de les sèries
-Datos     	Dades     
 Editar gráfico	Edita el diagrama
 Editar gráfico…	Edita el diagrama…
-Eje X     	Eix X     
-Eje Y     	Eix Y     
 Elige antes un gráfico pulsando en él	Primer seleccioneu un diagrama fent-hi clic
 Escribe los datos como A1:C10 o Hoja2!A1:C10	Escriviu les dades com A1:C10 o Full2!A1:C10
 Leyenda 	Llegenda 
 Sin leyenda	Sense llegenda
-Tipo      	Tipus     
-Título    	Títol     
 Serie {}	Sèrie {}
 Barras	Barres
 Circular	Circular
@@ -2599,6 +2593,198 @@ tecla::Mayús	Maj
 tecla::Intro	Retorn
 tecla::Supr	Supr
 tecla::AvPág	AvPàg
+# Charts
+Actualizar	Actualitza
+Agujero (%)	Forat (%)
+Apilado	Apilat
+Apilado al 100 %	Apilat al 100 %
+Aspa	Aspa
+Automática	Automàtica
+Añadir serie	Afegeix una sèrie
+Base interior	Base interior
+Cada fila es una serie	Cada fila és una sèrie
+Cambiar filas por columnas	Canvia files per columnes
+Categoría {}	Categoria {}
+Categorías	Categories
+Celdas vacías	Cel·les buides
+Color de	Color de
+Color de la leyenda	Color de la llegenda
+Contarlos como cero	Compta-les com a zero
+Dejar un hueco	Deixa un buit
+Desviación típica	Desviació estàndard
+Dibujar como	Dibuixa com a
+Discontinua	Discontínua
+Donde mejor quepa	On càpiga millor
+Eje	Eix
+Eje secundario	Eix secundari
+Ejes	Eixos
+El gráfico necesita al menos una serie	El diagrama necessita almenys una sèrie
+El gráfico no tiene series	El diagrama no té sèries
+El mínimo tiene que ser menor que el máximo	El mínim ha de ser més petit que el màxim
+Elementos	Elements
+Elige antes la columna de una serie	Trieu abans la columna d'una sèrie
+Elige antes una fila con datos	Trieu abans una fila amb dades
+En el eje secundario	A l'eix secundari
+En orden inverso	En ordre invers
+En una escala logarítmica solo hay números mayores que cero	En una escala logarítmica només hi ha nombres més grans que zero
+Error	Error
+Escala logarítmica	Escala logarítmica
+Escribe dónde están los valores	Escriviu on són els valors
+Escribe un número entre {} y {}	Escriviu un nombre entre {} i {}
+Este tipo de gráfico no tiene ejes	Aquest tipus de diagrama no té eixos
+Estos datos no se pueden poner al revés	Aquestes dades no es poden girar
+Etiquetas de	Etiquetes de
+Exponencial	Exponencial
+Extremo exterior	Extrem exterior
+Extremo interior	Extrem interior
+Grado	Grau
+Gráfico…	Diagrama…
+Hay demasiados datos para cambiarlos aquí	Hi ha massa dades per canviar-les aquí
+Horizontal (X)	Horitzontal (X)
+Horizontal (categorías)	Horitzontal (categories)
+Horizontal (valores)	Horitzontal (valors)
+Intervalo	Interval
+La primera fila son los nombres. También se puede pegar una tabla.	La primera fila són els noms. També s'hi pot enganxar una taula.
+Lo que se deje en blanco es automático.	El que es deixi en blanc és automàtic.
+Logarítmica	Logarítmica
+Líneas suaves	Línies suaus
+Marcador	Marcador
+Marcadores en los puntos	Marcadors als punts
+Media móvil	Mitjana mòbil
+Máximo, mínimo y cierre	Màxim, mínim i tancament
+Apertura, máximo, mínimo y cierre	Obertura, màxim, mínim i tancament
+No hay esa hoja	No hi ha aquest full
+Nombre de la serie	Nom de la sèrie
+Ocultar el eje	Amaga l'eix
+Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Un diagrama de cotització necessita tres sèries (màxim, mínim i tancament) o quatre (obertura, màxim, mínim i tancament)
+Período	Període
+Polinómica	Polinòmica
+Potencial	Potencial
+Principal	Principal
+Prolongar	Perllonga
+Punto	Punt
+Punto {}	Punt {}
+Quitar fila	Treu la fila
+Quitar serie	Treu la sèrie
+Raya	Ratlla
+Secundaria	Secundària
+Separación (%)	Separació (%)
+Separar (%)	Separa (%)
+Serie	Sèrie
+Series	Sèries
+Sin apilar	Sense apilar
+Sin barras de error	Sense barres d'error
+Sin marcador	Sense marcador
+Sin tendencia	Sense tendència
+Suave	Suau
+Tendencia	Tendència
+Toda la serie	Tota la sèrie
+Todas las series	Totes les sèries
+Todos los datos	Totes les dades
+Un valor para cada punto	Un valor per a cada punt
+Una serie al menos tiene que quedarse en el eje principal	Almenys una sèrie s'ha de quedar a l'eix principal
+Unir los puntos	Uneix els punts
+Valor fijo	Valor fix
+Valores de X	Valors de X
+Velas de apertura a cierre	Espelmes d'obertura a tancament
+Vertical (Y)	Vertical (Y)
+Vertical (categorías)	Vertical (categories)
+Vertical (valores)	Vertical (valors)
+«{}» no es un número	«{}» no és un nombre
+Ángulo inicial	Angle inicial
+Burbujas	Bombolles
+Columnas y líneas	Columnes i línies
+Cotización	Cotització
+Radial	Xarxa
+# Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
+El archivo del enlace no existe	El fitxer de l’enllaç no existeix
+Este enlace no se abre por seguridad: el archivo es un programa	Aquest enllaç no s’obre per seguretat: el fitxer és un programa
+Este enlace no se abre por seguridad: la ruta no es normal	Aquest enllaç no s’obre per seguretat: el camí no és normal
+Este enlace no se abre por seguridad: lleva a otro equipo de la red	Aquest enllaç no s’obre per seguretat: porta a un altre equip de la xarxa
+Este enlace no se abre por seguridad: solo se abren documentos, imágenes, sonido y vídeo	Aquest enllaç no s’obre per seguretat: només s’obren documents, imatges, so i vídeo
+Guarda antes el documento: el enlace depende de su carpeta	Desa abans el document: l’enllaç depèn de la seva carpeta
+No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado	No s’ha pogut obrir cap programa de correu: comprova que n’hi ha un d’instal·lat i triat com a predeterminat
+Código QR…	Codi QR…
+Insertar código QR…	Insereix un codi QR…
+Copia guardada en {}	Còpia desada a {}
+Buscar una orden	Cerca una ordre
+Pantalla completa	Pantalla completa
+Repetir la última orden	Repeteix l’última ordre
+Buscar una orden…	Cerca una ordre…
+El enlace del documento lleva a este archivo de tu equipo.	L’enllaç del document porta a aquest fitxer del teu equip.
+¿Abrir este archivo?	Vols obrir aquest fitxer?
+Ábrelo solo si te fías de quien te ha dado el documento.	Obre’l només si et fies de qui t’ha donat el document.
+Cerrar todo	Tanca-ho tot
+Enviar por correo…	Envia per correu…
+Guardar todo	Desa-ho tot
+Guardar una copia…	Desa una còpia…
+La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	La còpia d’un CSV és un altre CSV: per passar-lo a un llibre, fes servir Desa com a
+Recargar	Torna a carregar
+Se pierden los cambios que no has guardado.	Es perden els canvis que no has desat.
+Todo guardado	Tot desat
+Una copia va en otro archivo: para este, usa Guardar	Una còpia va en un altre fitxer: per a aquest, fes servir Desa
+Volver a la versión guardada	Torna a la versió desada
+Volver a la versión guardada…	Torna a la versió desada…
+¿Volver a la versión guardada de «{}»?	Vols tornar a la versió desada de «{}»?
+Buscar por formato	Cerca per format
+Como en el cursor	Com al cursor
+Cualquier formato	Qualsevol format
+El tamaño no es un número	La mida no és un nombre
+Indiferente	Indiferent
+Letra	Lletra
+Campo siguiente	Camp següent
+Casilla	Casella
+Cuadro combinado…	Quadre combinat…
+Escribe al menos una opción	Escriu almenys una opció
+Eso no es una fecha	Això no és una data
+Hoy	Avui
+Lista desplegable	Llista desplegable
+Lista desplegable…	Llista desplegable…
+No hay campos que rellenar	No hi ha camps per omplir
+Opciones, una en cada línea	Opcions, una a cada línia
+Propiedades del campo	Propietats del camp
+Propiedades del campo…	Propietats del camp…
+Quitar el campo	Treu el camp
+Salir de pantalla completa	Surt de la pantalla completa
+Abriendo el programa de correo…	S’està obrint el programa de correu…
+Correo preparado: revísalo y envíalo tú	Correu preparat: revisa’l i envia’l tu
+No se ha podido preparar la copia	No s’ha pogut preparar la còpia
+Archivo	Fitxer
+Ayuda	Ajuda
+Ejecutar	Executa
+Herramientas	Eines
+Ninguna orden se llama así	Cap ordre no es diu així
+Alta (25 %)	Alta (25 %)
+Baja (7 %)	Baixa (7 %)
+Código QR	Codi QR
+Es demasiado largo para un código QR	És massa llarg per a un codi QR
+Escribe el texto o la dirección del código	Escriu el text o l’adreça del codi
+Media (15 %)	Mitjana (15 %)
+Máxima (30 %)	Màxima (30 %)
+Resistencia a manchas y dobleces	Resistència a taques i plecs
+Texto o dirección web	Text o adreça web
+Documentos recientes	Documents recents
+Fijar en la lista (espacio)	Fixa a la llista (espai)
+Quitar de la lista (Supr)	Treu de la llista (Supr)
+Quitar de los fijados	Treu dels fixats
+Sin vista previa	Sense previsualització
+Todavía no hay nada que repetir	Encara no hi ha res per repetir
+Ajustar a la selección	Ajusta a la selecció
+Ajustar al ancho	Ajusta a l’amplada
+Ancho de los datos	Amplada de les dades
+Ancho de página	Amplada de la pàgina
+Cuatro páginas	Quatre pàgines
+Dos páginas	Dues pàgines
+El zoom va del 25 al 400 %	El zoom va del 25 al 400 %
+Otro porcentaje…	Un altre percentatge…
+Página entera	Pàgina sencera
+Tres páginas	Tres pàgines
+Una página	Una pàgina
+Recientes…	Recents…
+Buscar por formato y estilo (Alt+F)	Cerca per format i estil (Alt+F)
+Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Formulari protegit: fes clic en un camp, o Tabulador per anar al següent
+Campos de formulario…	Camps de formulari…
+Escribe aquí	Escriu aquí
 # Curves, guides, masters and slides from elsewhere
 Campo…	Camp…
 Curvas y puntos…	Corbes i punts…
@@ -2815,3 +3001,263 @@ no hay páginas impares entre las elegidas	no hi ha pàgines senars entre les tr
 no hay páginas pares entre las elegidas	no hi ha pàgines parells entre les triades
 un archivo PDF/A no puede llevar contraseña	un fitxer PDF/A no pot dur contrasenya
 {} ppp	{} ppp
+# Calc: data tools
+Análisis estadístico…	Anàlisi estadística…
+Calcular y analizar	Calcula i analitza
+Cambiar los minigráficos…	Canvia els minigràfics…
+Consolidar…	Consolida…
+Editar la forma…	Edita la forma…
+Errores de la hoja…	Errors del full…
+Escenarios…	Escenaris…
+Filtro avanzado…	Filtre avançat…
+Formato de tabla…	Format de taula…
+Insertar forma	Insereix una forma
+Insertar minigráficos…	Insereix minigràfics…
+Minigráficos	Minigràfics
+Mostrar todas las filas	Mostra totes les files
+Más filtros	Més filtres
+Ocultar los saltos de página	Amaga els salts de pàgina
+Operaciones múltiples…	Operacions múltiples…
+Quitar las flechas	Treu les fletxes
+Quitar los minigráficos	Treu els minigràfics
+Quitar todos los saltos de página	Treu tots els salts de pàgina
+Rastrear dependientes	Rastreja els dependents
+Rastrear el error	Rastreja l’error
+Rastrear fórmulas	Rastreja fórmules
+Rastrear precedentes	Rastreja els precedents
+Saltos de página	Salts de pàgina
+Solver…	Solver…
+Ver los saltos de página	Mostra els salts de pàgina
+Celdas con los criterios	Cel·les amb els criteris
+Copiar el resultado a otro sitio	Copia el resultat en un altre lloc
+Datos, con sus títulos	Dades, amb els títols
+Dos rangos no tienen ninguna celda en común.	Dos intervals no tenen cap cel·la en comú.
+El resultado no cabe: hay algo escrito en las celdas que necesita.	El resultat no hi cap: hi ha alguna cosa escrita a les cel·les que necessita.
+Errores de la hoja	Errors del full
+Filtro avanzado	Filtre avançat
+Hay un nombre o una función que no existe.	Hi ha un nom o una funció que no existeix.
+Indica las celdas con los criterios	Indica les cel·les amb els criteris
+La fórmula lee una celda que se eliminó.	La fórmula llegeix una cel·la que es va suprimir.
+La fórmula no se puede calcular.	La fórmula no es pot calcular.
+Los criterios llevan los mismos títulos encima. Los de una fila se cumplen a la vez; los de filas distintas, unos u otros.	Els criteris duen els mateixos títols a sobre. Els d’una fila es compleixen alhora; els de files diferents, els uns o els altres.
+Los que llevan ● empiezan en su propia celda; los demás los heredan de otra.	Els que duen ● comencen a la seva cel·la; els altres els hereten d’una altra.
+No hay errores en esta hoja	No hi ha errors en aquest full
+No se ha encontrado el valor buscado.	No s’ha trobat el valor cercat.
+Primera celda de la copia	Primera cel·la de la còpia
+Quitar las filas repetidas	Treu les files repetides
+Se divide entre cero o entre una celda vacía.	Es divideix entre zero o entre una cel·la buida.
+Un dato no es del tipo que espera la fórmula, como un texto donde va un número.	Una dada no és del tipus que espera la fórmula, com un text on va un nombre.
+Un número no vale para esa función, o el resultado es demasiado grande.	Un nombre no val per a aquesta funció, o el resultat és massa gran.
+{} filas cumplen los criterios	{} files compleixen els criteris
+Análisis	Anàlisi
+Análisis estadístico	Anàlisi estadística
+Celda objetivo	Cel·la objectiu
+Celdas que cambian	Cel·les que canvien
+Con término constante	Amb terme constant
+Con títulos se junta lo que tiene el mismo; sin ellos, lo que está en la misma posición.	Amb títols s’ajunta el que té el mateix; sense, el que és a la mateixa posició.
+Con una sola celda, las fórmulas van al otro lado; con las dos, hay una fórmula en la esquina.	Amb una sola cel·la, les fórmules van a l’altre costat; amb totes dues, hi ha una fórmula a la cantonada.
+Consolidar	Consolida
+Convertir en valores	Converteix en valors
+Correlación	Correlació
+Covarianza	Covariància
+Cuántos valores cada vez	Quants valors cada vegada
+Datos, en columnas	Dades, en columnes
+Destacar la primera columna	Destaca la primera columna
+Diferencia supuesta	Diferència suposada
+El resultado va a una hoja nueva, como valores.	El resultat va a un full nou, com a valors.
+Enlazar con los datos mediante fórmulas	Enllaça amb les dades mitjançant fórmules
+Escenarios	Escenaris
+Escribe un número entero	Escriu un nombre enter
+Filas alternas	Files alternes
+Guardar el escenario	Desa l’escenari
+Histograma	Histograma
+Igual a un valor	Igual a un valor
+Intervalos	Intervals
+La primera columna	La primera columna
+La primera columna tiene títulos	La primera columna té títols
+La primera fila tiene títulos	La primera fila té títols
+La primera fila y la primera columna tienen los valores que se prueban y las fórmulas.	La primera fila i la primera columna tenen els valors que es proven i les fórmules.
+La última columna	L’última columna
+La última fila tiene los totales	L’última fila té els totals
+Las celdas de entrada tienen que estar en la misma hoja	Les cel·les d’entrada han de ser al mateix full
+Las celdas de un escenario son de su hoja	Les cel·les d’un escenari són del seu full
+Lineal (símplex)	Lineal (símplex)
+Lo mayor posible	El més gran possible
+Lo menor posible	El més petit possible
+Lo que se explica	El que s’explica
+Los valores de la columna van a	Els valors de la columna van a
+Los valores de la fila van a	Els valors de la fila van a
+Mejor solución encontrada: {}. Puede haber otra lejos de los valores de partida	Millor solució trobada: {}. N’hi pot haver una altra lluny dels valors de partida
+Método	Mètode
+No lineal	No lineal
+No se entiende la condición «{}»	No s’entén la condició «{}»
+Opcional	Opcional
+Operaciones múltiples	Operacions múltiples
+Primera celda del resultado	Primera cel·la del resultat
+Prueba F de las varianzas	Prova F de les variàncies
+Prueba t con varianzas distintas	Prova t amb variàncies diferents
+Prueba t con varianzas iguales	Prova t amb variàncies iguals
+Prueba t de datos emparejados	Prova t de dades aparellades
+Que sea	Que sigui
+Rangos de datos, uno en cada línea	Intervals de dades, un a cada línia
+Regresión lineal	Regressió lineal
+Resultados del resumen	Resultats del resum
+Resumen en otra hoja	Resum en un altre full
+Sin valores negativos	Sense valors negatius
+Solo pueden ser 0 o 1	Només poden ser 0 o 1
+Solución encontrada: {}. Deshacer devuelve los valores de antes	Solució trobada: {}. Desfer torna els valors d’abans
+Solver	Solver
+Tabla entera	Taula sencera
+Tienen que ser enteras	Han de ser enteres
+Un escenario guarda los valores que hay ahora en unas celdas, hasta 32.	Un escenari desa els valors que hi ha ara en unes cel·les, fins a 32.
+Vacío: los que convengan	Buit: els que convinguin
+Varianza (ANOVA) de dos factores	Variància (ANOVA) de dos factors
+Varianza (ANOVA) de un factor	Variància (ANOVA) d’un factor
+Alineación horizontal	Alineació horitzontal
+Bocadillo	Globus
+Cambiar los minigráficos	Canvia els minigràfics
+Celdas donde van	Cel·les on van
+Eje horizontal	Eix horitzontal
+El más alto	El més alt
+El más bajo	El més baix
+El primero	El primer
+El último	L’últim
+Elige antes una forma pulsando en ella	Tria abans una forma fent-hi clic
+En medio	Al mig
+Flecha hacia abajo	Fletxa cap avall
+Flecha hacia arriba	Fletxa cap amunt
+Flecha recta	Fletxa recta
+Ganancia o pérdida	Guany o pèrdua
+Insertar minigráficos	Insereix minigràfics
+La del archivo	La del fitxer
+Llave	Clau
+Los negativos	Els negatius
+Máximo del eje	Màxim de l’eix
+Mínimo del eje	Mínim de l’eix
+No hay minigráficos en esas celdas	No hi ha minigràfics en aquestes cel·les
+Punta al final	Punta al final
+Punta al principio	Punta al principi
+Puntos que se resaltan, con su color:	Punts que es ressalten, amb el seu color:
+vacío: automático	buit: automàtic
+No hay ninguna hoja	No hi ha cap full
+«{}» no es una celda ni un rango	«{}» no és una cel·la ni un interval
+Primera página	Primera pàgina
+Primera página diferente	Primera pàgina diferent
+Páginas impares	Pàgines senars
+Páginas pares	Pàgines parelles
+Páginas pares e impares diferentes	Pàgines parelles i senars diferents
+Todas las páginas	Totes les pàgines
+Por fondo	Per fons
+Por letra	Per color del text
+El error empieza en {}	L’error comença a {}
+El error empieza en {} de la hoja «{}»	L’error comença a {} del full «{}»
+El error está en la fórmula de esta celda	L’error és a la fórmula d’aquesta cel·la
+La celda no tiene ningún error	La cel·la no té cap error
+La celda no tiene una fórmula que lea otras	La cel·la no té cap fórmula que en llegeixi d’altres
+Ninguna fórmula lee esta celda	Cap fórmula no llegeix aquesta cel·la
+No hay más niveles que rastrear	No hi ha més nivells per rastrejar
+También se usa en la hoja «{}»	També es fa servir al full «{}»
+Varianza	Variància
+Varianza de la población	Variància de la població
+Desviación estándar	Desviació estàndard
+Desviación estándar de la población	Desviació estàndard de la població
+Comentario	Comentari
+Condiciones, una en cada línea: B2:B5 <= 40	Condicions, una a cada línia: B2:B5 <= 40
+Buscando la solución…	S’està cercant la solució…
+Buscando la solución… {} s	S’està cercant la solució… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	S’està cercant la solució… {} s. La millor fins ara: {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	El full ha canviat durant la cerca: la solució no s’ha aplicat
+no se ha podido calcular	no s’ha pogut calcular
+# References, tables and sections of the text documents
+Documento insertado	S'ha inserit el document
+Insertar un documento	Insereix un document
+Leyendo {}…	S'està llegint {}…
+No se ha podido insertar {}: {}	No s'ha pogut inserir {}: {}
+Actualizar índices y referencias	Actualitza els índexs i les referències
+Texto automático	Text automàtic
+Texto automático…	Text automàtic…
+Documento…	Document…
+Más columnas…	Més columnes…
+Índices, referencias y citas…	Índexs, referències i citacions…
+Elige un texto automático	Trieu un text automàtic
+Eliminar de la lista	Elimina de la llista
+Esa selección no se puede guardar como texto automático	Aquesta selecció no es pot desar com a text automàtic
+Escribe un nombre de hasta {} letras	Escriviu un nom de fins a {} lletres
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Desat: escriviu {} i premeu Ctrl+F3 per inserir-lo
+Guardar como texto automático	Desa com a text automàtic
+No caben más textos automáticos	No hi caben més textos automàtics
+No hay textos automáticos: selecciona un texto y repite para guardarlo	No hi ha textos automàtics: seleccioneu un text i repetiu per desar-lo
+No se han podido guardar los textos automáticos: {}	No s'han pogut desar els textos automàtics: {}
+Qué hacer	Què cal fer
+     Girar la página de la selección	     Gira la pàgina de la selecció
+Artículo de prensa	Article de premsa
+Artículo de revista	Article de revista
+Autores (apellido, nombre)	Autors (cognom, nom)
+Bibliografía	Bibliografia
+Campos cambiados: {}. Índices: {}	Camps canviats: {}. Índexs: {}
+Campos cambiados: {}. Índices: {}. Referencias a algo que ya no está: {}	Camps canviats: {}. Índexs: {}. Referències a coses que ja no hi són: {}
+Capítulo de un libro	Capítol d'un llibre
+Cita	Citació
+Cita…	Citació…
+Ciudad	Ciutat
+Con enlace a cada título	Amb enllaç a cada títol
+Con enlace al destino	Amb enllaç a la destinació
+Dirección web	Adreça web
+Edición	Edició
+Editorial	Editorial
+Elige un elemento de la lista	Trieu un element de la llista
+Escribe el título de la fuente	Escriviu el títol de la font
+Ese título no está numerado	Aquest títol no està numerat
+Estilo de las citas	Estil de les citacions
+Etiqueta y número	Etiqueta i número
+Fuente nueva	Font nova
+Fuente nueva…	Font nova…
+Fuentes bibliográficas	Fonts bibliogràfiques
+Fuentes bibliográficas…	Fonts bibliogràfiques…
+Guiones	Guions
+Leyenda completa	Llegenda sencera
+Modificar la fuente	Modifica la font
+Niveles de título	Nivells de títol
+No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	No hi ha títols, llegendes, notes ni paràgrafs numerats als quals apuntar
+Notas al final	Notes al final
+Notas al pie	Notes al peu
+Numeración de las notas…	Numeració de les notes…
+Numeración de las notas	Numeració de les notes
+Número completo	Número complet
+Ponencia de un congreso	Ponència d'un congrés
+Páginas (opcional)	Pàgines (opcional)
+Párrafos numerados	Paràgrafs numerats
+Referencia cruzada	Referència creuada
+Referencia cruzada…	Referència creuada…
+Relleno hasta el número	Emplenament fins al número
+Revista, libro o sitio	Revista, llibre o lloc
+Solo cambiar el estilo	Només canvia l'estil
+Texto de la leyenda	Text de la llegenda
+Todo estaba al día	Tot estava al dia
+Volumen	Volum
+Índice…	Índex…
+Anchos (cm), separados por ; (vacío: iguales)	Amplades (cm), separades per ; (buit: iguals)
+Elige una forma	Trieu una forma
+Escribe los anchos así: 5; 8,5	Escriviu les amplades així: 5; 8,5
+Falta el ancho de alguna columna	Falta l'amplada d'alguna columna
+Insertar una forma	Insereix una forma
+La separación va de 0 a 50 cm	La separació va de 0 a 50 cm
+Las columnas van de 1 a {}	Les columnes van d'1 a {}
+Las notas empiezan en un número de 1 a 9999	Les notes comencen en un número d'1 a 9999
+Alto de la fila (cm; vacío: el del texto)	Alçada de la fila (cm; buit: la del text)
+Alto exacto	Alçada exacta
+Ancho de columna y alto de fila	Amplada de columna i alçada de fila
+Ancho de columna y alto de fila…	Amplada de columna i alçada de fila…
+Ancho de la columna (cm)	Amplada de la columna (cm)
+De puntos	De punts
+El alto, en todas las filas	L'alçada, a totes les files
+Entre las columnas	Entre les columnes
+Entre las filas	Entre les files
+Grosor (puntos)	Gruix (punts)
+Interiores	Interiors
+Lados	Costats
+Las medidas van de 0,1 a 50 cm	Les mides van de 0,1 a 50 cm
+Sin línea	Sense línia
+Bordes…	Vores…
+Distribuir columnas	Distribueix les columnes
+Distribuir filas	Distribueix les files

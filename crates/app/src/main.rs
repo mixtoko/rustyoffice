@@ -15,6 +15,7 @@ mod clip;
 mod text_field;
 mod component;
 mod encrypted;
+mod file_link;
 mod formats;
 mod instance;
 mod ui;
@@ -174,7 +175,7 @@ Para desarrollo y paquetes:
             escribe el .desktop del componente (lo usa install.sh)
   --components
             lista los componentes (lo usa install.sh)
-  --package plist|inno|metainfo [VERSIÓN]
+  --package plist|inno|wix|extensions|metainfo [VERSIÓN]
             datos para los paquetes de macOS, Windows y Linux";
 
 const HELP: &str = "Usage: rustyoffice [file...]
@@ -209,7 +210,7 @@ For development and packaging:
             write the component's .desktop file (used by install.sh)
   --components
             list the components (used by install.sh)
-  --package plist|inno|metainfo [VERSION]
+  --package plist|inno|wix|extensions|metainfo [VERSION]
             metadata for the macOS, Windows and Linux packages";
 
 /// Old Spanish spellings of the flags, still accepted: scripts, installed `.desktop` files and

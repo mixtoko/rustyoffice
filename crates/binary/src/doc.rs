@@ -4,6 +4,7 @@
 //! FKP pages, the stylesheet and the lists. Everything is read once and a minimal DOCX that
 //! `document` and `layout` understand is written.
 pub(crate) mod image;
+mod drawing;
 mod prop;
 mod output;
 
@@ -42,8 +43,8 @@ pub fn encrypted(w: &[u8]) -> bool {
 pub(crate) struct Fib {
     pub table1: bool,
     /// Characters of the main text, footnotes, headers, comments, endnotes and
-    /// text boxes.
-    pub ccp: [u32; 6],
+    /// text boxes (in the body and in the headers).
+    pub ccp: [u32; 7],
     fclcb: Vec<(u32, u32)>,
 }
 
@@ -64,7 +65,7 @@ impl Fib {
         // FibRgLw97: after csw (2), fibRgW (28) and cslw (2).
         let lw = 0x22 + 2 * u16_(w, 0x20) as usize + 2;
         let l = |i: usize| u32_(w, lw + 4 * i);
-        let ccp = [l(3), l(4), l(5), l(7), l(8), l(9)];
+        let ccp = [l(3), l(4), l(5), l(7), l(8), l(9), l(10)];
         let pos = lw + 4 * u16_(w, lw - 2) as usize;
         let n = u16_(w, pos) as usize;
         let fclcb = (0..n).map(|k| (u32_(w, pos + 2 + 8 * k), u32_(w, pos + 6 + 8 * k))).collect();
@@ -132,6 +133,8 @@ pub(crate) struct Doc<'a> {
     pub stories: Vec<(u32, u32)>,
     /// Notes: position of the reference in the text and its text, footnotes and endnotes.
     pub notes: [Vec<(u32, (u32, u32))>; 2],
+    /// Comments and floating shapes.
+    pub around: drawing::Around<'a>,
     pub even_pages: bool,
     /// The spaces between two paragraphs add up instead of the larger one counting.
     pub add_spacing: bool,
@@ -183,6 +186,7 @@ impl<'a> Doc<'a> {
             sections: vec![],
             stories: vec![],
             notes: [vec![], vec![]],
+            around: Default::default(),
             even_pages: false,
             add_spacing: false,
             tab: 720,
@@ -229,12 +233,7 @@ impl<'a> Doc<'a> {
         // Word 97 did not have the option: its spaces always add up.
         d.add_spacing = dop.get(512).is_none_or(|b| b & 4 != 0);
         d.tab = Some(u16_(dop, 10)).filter(|t| (36..=4320).contains(t)).unwrap_or(720);
-        if d.fib.ccp[3] > 0 {
-            d.warnings.push("los comentarios no se traducen".into());
-        }
-        if d.fib.ccp[5] > 0 {
-            d.warnings.push("los cuadros de texto no se traducen".into());
-        }
+        d.around = drawing::Around::read(t, &d.fib);
         Ok(d)
     }
 
@@ -567,7 +566,7 @@ mod tests {
             t.extend_from_slice(&plc);
             let mut fclcb = vec![(0, 0); 34];
             fclcb[33] = (0, t.len() as u32);
-            let fib = Fib { table1: true, ccp: [0; 6], fclcb };
+            let fib = Fib { table1: true, ccp: [0; 7], fclcb };
             let w = vec![b'a'; 4096];
             Doc::read(&w, &t, &[], fib).map(|d| d.text.len())
         };

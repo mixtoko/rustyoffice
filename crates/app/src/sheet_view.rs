@@ -11,6 +11,8 @@ use ooxml::theme::mix;
 use std::sync::Arc;
 
 mod decorations;
+mod shapes;
+pub mod overlay;
 pub mod spelling;
 mod split;
 mod multi;
@@ -69,11 +71,14 @@ pub struct SheetView {
     pub spell: spelling::SheetMisspellings,
     /// Split position while its line is being dragged, before it is applied.
     pub division_tmp: Option<(f32, f32)>,
+    /// Page breaks and traced formulas, drawn over the cells.
+    pub overlay: overlay::Overlay,
 }
 /// Side of an object's resize handle.
 const HANDLE_SIZE: f32 = 9.;
 mod paper;
 mod outline;
+mod zoom;
 pub use outline::OutlineButton;
 type CondFormats = HashMap<(u32, u32), Option<spreadsheet::conditional::Effect>>;
 type Spans = Vec<(u32, f64, f64)>;
@@ -132,7 +137,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, est, matches: vec![], which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), effects: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None };
+        let mut v = SheetView { workbook, idx, est, matches: vec![], which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), effects: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -168,6 +173,7 @@ impl SheetView {
         }
         self.graph = None;
         self.workbook = l;
+        self.overlay = Default::default();
         self.edited = false;
         self.selected = None;
         self.marks.clear();
@@ -187,6 +193,8 @@ impl SheetView {
     pub fn after_edit(&mut self, before: &[String]) {
         self.edited = true;
         self.selected = None;
+        self.overlay.invalidate();
+        self.overlay.arrows.clear();
         self.effects.clear();
         self.charts.clear();
         let now = self.names();
@@ -322,6 +330,7 @@ impl SheetView {
         if i < self.workbook.sheets.len() {
             self.idx = i;
             self.selected = None;
+            self.overlay.invalidate();
             self.effects.clear();
             self.charts.clear();
         }
@@ -602,6 +611,7 @@ impl SheetView {
             }
             paint_fill(r.f0, r.c0, b, o, true);
         }
+        self.paint_under(h, &vis, xd, yd, z, f, o);
         // Texts. Also those of neighbouring cells outside the view that overflow into it.
         for (fi, p, q) in vf {
             let (y, y2) = (yd(*p), yd(p + q));
@@ -734,6 +744,7 @@ impl SheetView {
                 }
             }
         }
+        self.paint_overlay(h, &vis, xd, yd, z, o);
         // Selection.
         let s = &self.est[self.idx];
         let r = self.extend(h, range(s));
@@ -1012,24 +1023,7 @@ impl SheetView {
                     o.extend(v);
                 }
             }
-            Content::Shape { text, fill, border, color } => {
-                if let Some(c) = fill {
-                    o.push(Command::Rect { x, y, w, h, color: *c });
-                }
-                if let Some(c) = border {
-                    o.extend(frame(x, y, w, h, z, *c));
-                }
-                let face = f.find("Carlito", false, false);
-                let t = [Run { text: text.clone(), face, size: 14.6 * z, color: *color, underline: false, strike: false, rise: 0. }];
-                let ls = compose(&t, Some((w - 12. * z).max(1.)), h, f);
-                o.push(Command::Clip { x, y, w, h });
-                let mut yy = y + 5. * z;
-                for l in ls {
-                    l.paint(&t, x + 6. * z, yy + l.asc, o);
-                    yy += l.height();
-                }
-                o.push(Command::EndClip);
-            }
+            Content::Shape(s) => shapes::draw(s, b, z, f, o),
             Content::Other(n) => render::stub(o, f, x, y, w, h, n),
         }
     }

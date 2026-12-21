@@ -1,17 +1,56 @@
 //! Reading DrawingML charts from the data stored in the file.
 use crate::format::Format;
-use crate::theme::{Color, Theme};
+use crate::theme::{tint, Color, Theme};
 use crate::xml::Node;
 
+pub mod book;
+pub mod data;
+pub mod edit;
+pub mod parts;
+pub mod preset;
+#[cfg(test)]
+mod tests;
+pub mod write;
+
 const MAX_POINTS: usize = 100_000;
+/// Values of all the series of a chart together, and how many series.
+const MAX_ALL: usize = 400_000;
+pub const MAX_SERIES: usize = 256;
+/// Trend lines of one series.
+const MAX_TRENDS: usize = 8;
+
+/// Mark of what only ODF has: `uri` of an extension of the chart part.
+pub const ODF_URI: &str = "urn:rustyoffice:odf";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Kind {
     Bars { horizontal: bool },
     Lines,
     Area,
+    /// Pie or, with `stub`, ring.
     Circular { stub: bool },
     Dispersion,
+    Bubbles,
+    Radar { filled: bool },
+    /// Three series (high, low, close) or four (open, high, low, close).
+    Stock,
+}
+impl Kind {
+    /// With numbers on both axes.
+    pub fn is_xy(self) -> bool {
+        matches!(self, Kind::Dispersion | Kind::Bubbles)
+    }
+    pub fn is_round(self) -> bool {
+        matches!(self, Kind::Circular { .. })
+    }
+    /// Drawn with a line, so the colour of the series is that of the line.
+    pub fn is_line(self) -> bool {
+        matches!(self, Kind::Lines | Kind::Dispersion | Kind::Radar { filled: false } | Kind::Stock)
+    }
+    /// Whose series can be stacked.
+    pub fn stacks(self) -> bool {
+        matches!(self, Kind::Bars { .. } | Kind::Lines | Kind::Area)
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Grouping {
@@ -19,7 +58,110 @@ pub enum Grouping {
     Yes,
     Pct,
 }
-#[derive(Debug, Clone, Default)]
+/// Where a data label goes; not every kind of chart has them all.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LabelPos {
+    Center,
+    InsideEnd,
+    InsideBase,
+    Outside,
+    Top,
+    Bottom,
+    Left,
+    Right,
+    /// Wherever it fits best.
+    Best,
+}
+/// What the labels of the points say.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Labels {
+    pub value: bool,
+    pub percent: bool,
+    pub category: bool,
+    pub series: bool,
+    /// The colour of the legend, beside the text.
+    pub key: bool,
+    pub pos: Option<LabelPos>,
+    pub format: Option<String>,
+    pub separator: Option<String>,
+}
+impl Labels {
+    pub fn any(&self) -> bool {
+        self.value || self.percent || self.category || self.series
+    }
+}
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Symbol {
+    None,
+    #[default]
+    Auto,
+    Circle,
+    Square,
+    Diamond,
+    Triangle,
+    X,
+    Star,
+    Plus,
+    Dash,
+    Dot,
+}
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Marker {
+    pub symbol: Symbol,
+    /// In points.
+    pub size: Option<f32>,
+    pub color: Option<Color>,
+}
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum TrendKind {
+    Linear,
+    Log,
+    Exp,
+    Power,
+    /// Degree, from 2 to 6.
+    Poly(u8),
+    /// Period.
+    Moving(u32),
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct Trend {
+    pub kind: TrendKind,
+    pub name: Option<String>,
+    /// Units (or categories) the line goes on for, after and before the data.
+    pub forward: f64,
+    pub backward: f64,
+    pub intercept: Option<f64>,
+    pub equation: bool,
+    pub r2: bool,
+    pub color: Option<Color>,
+}
+impl Trend {
+    pub fn new(kind: TrendKind) -> Trend {
+        Trend { kind, name: None, forward: 0., backward: 0., intercept: None, equation: false, r2: false, color: None }
+    }
+}
+#[derive(Debug, Clone, PartialEq)]
+pub enum ErrorSize {
+    Fixed(f64),
+    Percent(f64),
+    /// That many standard deviations.
+    Deviation(f64),
+    StandardError,
+    /// Each point its own, up and down.
+    Custom(Vec<Option<f64>>, Vec<Option<f64>>),
+}
+#[derive(Debug, Clone, PartialEq)]
+pub struct ErrorBars {
+    /// Along the horizontal axis (only with numbers on both).
+    pub horizontal: bool,
+    pub plus: bool,
+    pub minus: bool,
+    /// With a small line at the end.
+    pub cap: bool,
+    pub size: ErrorSize,
+    pub color: Option<Color>,
+}
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Series {
     pub name: String,
     pub color: Option<Color>,
@@ -27,16 +169,58 @@ pub struct Series {
     pub categories: Vec<String>,
     pub xs: Vec<f64>,
     pub values: Vec<Option<f64>>,
-    pub labels: bool,
+    /// Size of each bubble.
+    pub sizes: Vec<f64>,
+    pub labels: Labels,
+    /// Points with labels of their own, or without any (`None`).
+    pub point_labels: Vec<(usize, Option<Labels>)>,
     pub line: bool,
+    /// Width of the line, in points.
+    pub width: Option<f32>,
+    pub dashed: bool,
+    pub smooth: bool,
+    /// `None`: whatever the kind of chart does.
+    pub marker: Option<Marker>,
+    /// How far the slices are pulled out, as a percentage of the radius; all of them, and some.
+    pub explosion: u32,
+    pub point_explosion: Vec<(usize, u32)>,
+    pub trends: Vec<Trend>,
+    pub errors: Vec<ErrorBars>,
     /// Cells the name, categories and values come from.
     pub refs: [Option<String>; 3],
+    pub size_ref: Option<String>,
+    /// Which series of the file this one is, counting all of them, to keep what it had.
+    pub origin: Option<usize>,
 }
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Group {
     pub kind: Kind,
     pub grouping: Grouping,
     pub series: Vec<Series>,
+    /// Measured on the second value axis.
+    pub secondary: bool,
+    /// Space between categories and how much the bars of one overlap, as a percentage of a bar.
+    pub gap: u32,
+    pub overlap: i32,
+    /// Degrees from noon, clockwise, where the first slice starts.
+    pub angle: f32,
+    /// Slices (or the points of a net) turn to the left.
+    pub counterclockwise: bool,
+    /// The first ring is the outer one.
+    pub inwards: bool,
+    /// Hole of a ring, as a percentage.
+    pub hole: u32,
+    /// Lines with marks unless a series says otherwise.
+    pub markers: bool,
+    /// Each point of a single series in its own colour.
+    pub vary: bool,
+    /// Stock with bodies from open to close.
+    pub candles: bool,
+}
+impl Default for Group {
+    fn default() -> Self {
+        Group { kind: Kind::Bars { horizontal: false }, grouping: Grouping::No, series: vec![], secondary: false, gap: 150, overlap: 0, angle: 0., counterclockwise: false, inwards: false, hole: 50, markers: false, vary: false, candles: false }
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Pos {
@@ -45,18 +229,58 @@ pub enum Pos {
     Top,
     Bottom,
 }
-#[derive(Debug, Clone, Default)]
+/// Where the texts of an axis go.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Ticks {
+    #[default]
+    Next,
+    Low,
+    High,
+    None,
+}
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Axis {
+    pub title: Option<String>,
+    pub min: Option<f64>,
+    pub max: Option<f64>,
+    pub step: Option<f64>,
+    /// Base of a logarithmic scale.
+    pub log: Option<f64>,
+    pub reversed: bool,
+    pub format: Option<String>,
+    pub grid: bool,
+    pub minor_grid: bool,
+    pub grid_color: Option<Color>,
+    /// Removed: neither line nor texts.
+    pub hidden: bool,
+    pub ticks: Ticks,
+    /// It crosses the other one at its end instead of at the start.
+    pub at_end: bool,
+}
+/// What to do where there is no value.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Blanks {
+    #[default]
+    Gap,
+    Zero,
+    /// Join the points around it.
+    Span,
+}
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct Chart {
     pub title: Option<String>,
+    /// Cell the title comes from.
+    pub title_ref: Option<String>,
     /// The title was removed: the name of a single series is not used instead.
     pub no_title: bool,
     pub groups: Vec<Group>,
     pub legend: Option<Pos>,
-    pub cat_title: Option<String>,
-    pub val_title: Option<String>,
-    pub val_format: Option<String>,
-    pub min: Option<f64>,
-    pub max: Option<f64>,
+    /// Categories, or the horizontal numbers.
+    pub x: Axis,
+    pub y: Axis,
+    /// Second value axis, for the groups that use it.
+    pub y2: Axis,
+    pub blanks: Blanks,
     pub colors: Vec<Color>,
     pub warnings: Vec<String>,
     /// Does not paint its white background.
@@ -65,6 +289,29 @@ pub struct Chart {
     pub text: Option<Color>,
     /// Text size, in points.
     pub size: Option<f32>,
+}
+impl Chart {
+    pub fn series(&self) -> impl Iterator<Item = &Series> {
+        self.groups.iter().flat_map(|g| &g.series)
+    }
+    pub fn series_mut(&mut self) -> impl Iterator<Item = &mut Series> {
+        self.groups.iter_mut().flat_map(|g| &mut g.series)
+    }
+    /// The colour of the `i`-th series, or slice, that does not say its own.
+    pub fn palette(&self, i: usize) -> Color {
+        let n = self.colors.len().max(1);
+        let c = self.colors.get(i % n).copied().unwrap_or(0x4472C4);
+        match i / n % 3 {
+            0 => c,
+            1 => tint(c, -0.4),
+            _ => tint(c, 0.4),
+        }
+    }
+    /// What is written on top: the title or, if nobody removed it, the name of the only series.
+    pub fn shown_title(&self) -> Option<&str> {
+        let single = !self.no_title && self.groups.len() == 1 && self.groups[0].series.len() == 1;
+        self.title.as_deref().or_else(|| single.then(|| self.groups[0].series[0].name.as_str())).filter(|t| !t.is_empty())
+    }
 }
 
 pub fn dml_text(n: &Node) -> String {
@@ -101,6 +348,12 @@ fn title(n: Option<&Node>) -> Option<String> {
         name(t)
     };
     (!s.trim().is_empty()).then(|| s.trim().to_string())
+}
+
+/// `c:f` of a reference, whatever its values are.
+fn formula(e: &Node) -> Option<String> {
+    let r = e.child("strRef").or(e.child("numRef")).or(e.child("multiLvlStrRef"))?;
+    r.child("f").map(|f| f.text.trim().to_string()).filter(|f| !f.is_empty())
 }
 
 /// Texts stored for a reference (or written as literals), by position.
@@ -150,6 +403,156 @@ fn color_of(sp: Option<&Node>, t: &Theme) -> Option<Color> {
         .or_else(|| sp.path(&["ln", "solidFill"]).and_then(|f| t.color_dml(f)))
 }
 
+fn val<'a>(n: &'a Node, k: &str) -> Option<&'a str> {
+    n.child(k)?.attr("val")
+}
+fn on(n: &Node, k: &str) -> bool {
+    n.child(k).is_some_and(Node::active)
+}
+fn num(n: &Node, k: &str) -> Option<f64> {
+    n.child(k)?.num::<f64>("val").filter(|x| x.is_finite())
+}
+/// The `idx` of a point, if it is one that can be drawn.
+fn index(n: &Node) -> Option<usize> {
+    n.child("idx")?.num::<usize>("val").filter(|i| *i < MAX_POINTS)
+}
+
+fn labels(d: &Node) -> Option<Labels> {
+    if on(d, "delete") {
+        return None;
+    }
+    let format = d.child("numFmt").filter(|f| !matches!(f.attr("sourceLinked"), Some("1" | "true"))).and_then(|f| f.attr("formatCode"));
+    Some(Labels {
+        value: on(d, "showVal"),
+        percent: on(d, "showPercent"),
+        category: on(d, "showCatName"),
+        series: on(d, "showSerName"),
+        key: on(d, "showLegendKey"),
+        pos: match val(d, "dLblPos") {
+            Some("ctr") => Some(LabelPos::Center),
+            Some("inEnd") => Some(LabelPos::InsideEnd),
+            Some("inBase") => Some(LabelPos::InsideBase),
+            Some("outEnd") => Some(LabelPos::Outside),
+            Some("t") => Some(LabelPos::Top),
+            Some("b") => Some(LabelPos::Bottom),
+            Some("l") => Some(LabelPos::Left),
+            Some("r") => Some(LabelPos::Right),
+            Some("bestFit") => Some(LabelPos::Best),
+            _ => None,
+        },
+        format: format.map(Into::into),
+        separator: d.child("separator").map(|s| s.text.clone()).filter(|s| !s.is_empty() && s.len() < 20),
+    })
+}
+
+fn marker(m: &Node, theme: &Theme) -> Marker {
+    let symbol = match val(m, "symbol") {
+        Some("none") => Symbol::None,
+        Some("circle") => Symbol::Circle,
+        Some("square") => Symbol::Square,
+        Some("diamond") => Symbol::Diamond,
+        Some("triangle") => Symbol::Triangle,
+        Some("x") => Symbol::X,
+        Some("star") => Symbol::Star,
+        Some("plus") => Symbol::Plus,
+        Some("dash") => Symbol::Dash,
+        Some("dot") => Symbol::Dot,
+        _ => Symbol::Auto,
+    };
+    Marker { symbol, size: num(m, "size").map(|s| s.clamp(2., 72.) as f32), color: color_of(m.child("spPr"), theme) }
+}
+
+fn trend(t: &Node, theme: &Theme) -> Option<Trend> {
+    let whole = |k: &str, usual: f64, max: f64| num(t, k).unwrap_or(usual).clamp(2., max);
+    let kind = match val(t, "trendlineType").unwrap_or("linear") {
+        "linear" => TrendKind::Linear,
+        "log" => TrendKind::Log,
+        "exp" => TrendKind::Exp,
+        "power" => TrendKind::Power,
+        "poly" => TrendKind::Poly(whole("order", 2., 6.) as u8),
+        "movingAvg" => TrendKind::Moving(whole("period", 2., 255.) as u32),
+        _ => return None,
+    };
+    let length = |k: &str| num(t, k).filter(|v| *v > 0.).unwrap_or(0.);
+    Some(Trend {
+        kind,
+        name: t.child("name").map(|n| n.text.trim().to_string()).filter(|n| !n.is_empty()),
+        forward: length("forward"),
+        backward: length("backward"),
+        intercept: num(t, "intercept"),
+        equation: on(t, "dispEq"),
+        r2: on(t, "dispRSqr"),
+        color: t.path(&["spPr", "ln", "solidFill"]).and_then(|f| theme.color_dml(f)),
+    })
+}
+
+fn error_bars(e: &Node, xy: bool, theme: &Theme) -> Option<ErrorBars> {
+    let v = num(e, "val").unwrap_or(1.).abs();
+    let side = |k: &str| e.child(k).map(numbers).unwrap_or_default();
+    let sides = val(e, "errBarType").unwrap_or("both");
+    Some(ErrorBars {
+        horizontal: xy && val(e, "errDir") == Some("x"),
+        plus: sides != "minus",
+        minus: sides != "plus",
+        cap: !on(e, "noEndCap"),
+        size: match val(e, "errValType").unwrap_or("fixedVal") {
+            "fixedVal" => ErrorSize::Fixed(v),
+            "percentage" => ErrorSize::Percent(v),
+            "stdDev" => ErrorSize::Deviation(v),
+            "stdErr" => ErrorSize::StandardError,
+            "cust" => ErrorSize::Custom(side("plus"), side("minus")),
+            _ => return None,
+        },
+        color: e.path(&["spPr", "ln", "solidFill"]).and_then(|f| theme.color_dml(f)),
+    })
+}
+
+fn axis(a: Option<&Node>, theme: &Theme) -> Axis {
+    let Some(a) = a else { return Axis::default() };
+    let s = a.child("scaling");
+    let limit = |k: &str| s.and_then(|s| num(s, k));
+    Axis {
+        title: title(a.child("title")),
+        min: limit("min"),
+        max: limit("max"),
+        step: num(a, "majorUnit").filter(|v| *v > 0.),
+        log: limit("logBase").map(|b| if (2. ..=1000.).contains(&b) { b } else { 10. }),
+        reversed: s.and_then(|s| val(s, "orientation")) == Some("maxMin"),
+        format: a.child("numFmt").and_then(|f| f.attr("formatCode")).map(Into::into),
+        grid: a.child("majorGridlines").is_some(),
+        minor_grid: a.child("minorGridlines").is_some(),
+        grid_color: a.path(&["majorGridlines", "spPr", "ln", "solidFill"]).and_then(|f| theme.color_dml(f)),
+        hidden: on(a, "delete"),
+        ticks: match val(a, "tickLblPos") {
+            Some("low") => Ticks::Low,
+            Some("high") => Ticks::High,
+            Some("none") => Ticks::None,
+            _ => Ticks::Next,
+        },
+        at_end: val(a, "crosses") == Some("max"),
+    }
+}
+
+/// The two axes of a group: by their numbers or, if the file does not say them, by their order.
+fn axes_of<'a>(area: &'a Node, group: &Node, xy: bool) -> (Option<&'a Node>, Option<&'a Node>) {
+    let ids: Vec<&str> = group.all_items("axId").filter_map(|a| a.attr("val")).collect();
+    let is_axis = |a: &&Node| matches!(&*a.name, "catAx" | "dateAx" | "valAx" | "serAx");
+    let mut mine: Vec<&Node> = area.children.iter().filter(is_axis).filter(|a| val(a, "axId").is_some_and(|i| ids.contains(&i))).collect();
+    if mine.is_empty() {
+        mine = area.children.iter().filter(is_axis).take(2).collect();
+    }
+    let x = if xy {
+        let flat = |a: &&&Node| matches!(val(a, "axPos"), Some("b" | "t"));
+        // One value axis alone is the vertical one.
+        mine.iter().find(flat).or(mine.first().filter(|_| mine.len() > 1))
+    } else {
+        mine.iter().find(|a| !a.is("valAx"))
+    };
+    let x = x.copied();
+    let y = mine.iter().rev().copied().find(|a| a.is("valAx") && x.is_none_or(|x| !std::ptr::eq(x, *a)));
+    (x, y)
+}
+
 pub fn read(n: &Node, theme: &Theme) -> Chart {
     let mut g = Chart { colors: theme.colors[4..10].to_vec(), ..Default::default() };
     g.transparent = n.child("spPr").is_some_and(|s| s.child("noFill").is_some());
@@ -162,44 +565,34 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
         return g;
     };
     g.title = title(c.child("title"));
+    g.title_ref = c.path(&["title", "tx"]).and_then(formula).filter(|_| g.title.is_some());
     g.no_title = c.child("title").is_none() && c.child("autoTitleDeleted").is_some_and(Node::active);
-    g.legend = c.child("legend").map(|l| match l.child("legendPos").and_then(|p| p.attr("val")) {
+    g.legend = c.child("legend").map(|l| match val(l, "legendPos") {
         Some("l") => Pos::Left,
         Some("t") => Pos::Top,
         Some("b") => Pos::Bottom,
         _ => Pos::Right,
     });
+    g.blanks = match val(c, "dispBlanksAs") {
+        Some("zero") => Blanks::Zero,
+        Some("span") => Blanks::Span,
+        _ => Blanks::Gap,
+    };
     let Some(area) = c.child("plotArea") else { return g };
-    let mut val_axes = 0;
+    let mut main: Option<Option<&Node>> = None;
+    let (mut left, mut count) = (MAX_ALL, 0);
     for h in &area.children {
-        let val = |k: &str| h.child(k).and_then(|x| x.attr("val"));
-        let mut kind = match &*h.name {
+        let val = |k: &str| val(h, k);
+        let kind = match &*h.name {
             "barChart" | "bar3DChart" => Kind::Bars { horizontal: val("barDir") == Some("bar") },
-            "lineChart" | "line3DChart" | "radarChart" | "stockChart" => Kind::Lines,
+            "lineChart" | "line3DChart" => Kind::Lines,
             "areaChart" | "area3DChart" => Kind::Area,
             "pieChart" | "pie3DChart" | "ofPieChart" => Kind::Circular { stub: false },
             "doughnutChart" => Kind::Circular { stub: true },
-            "scatterChart" | "bubbleChart" => Kind::Dispersion,
-            "catAx" | "dateAx" => {
-                g.cat_title = g.cat_title.take().or(title(h.child("title")));
-                continue;
-            }
-            "valAx" => {
-                val_axes += 1;
-                let dispersion = g.groups.iter().any(|x| x.kind == Kind::Dispersion);
-                if dispersion && val_axes == 1 {
-                    g.cat_title = title(h.child("title"));
-                } else if val_axes == 1 || dispersion && val_axes == 2 {
-                    g.val_title = title(h.child("title"));
-                    g.val_format = h.child("numFmt").and_then(|f| f.attr("formatCode")).map(Into::into);
-                    let lim = |k| h.path(&["scaling", k]).and_then(|x| x.num::<f64>("val")).filter(|x| x.is_finite());
-                    g.min = lim("min");
-                    g.max = lim("max");
-                } else {
-                    g.warnings.push("eje secundario de gráfico no visible".into());
-                }
-                continue;
-            }
+            "scatterChart" => Kind::Dispersion,
+            "bubbleChart" => Kind::Bubbles,
+            "radarChart" => Kind::Radar { filled: val("radarStyle") == Some("filled") },
+            "stockChart" => Kind::Stock,
             x if x.ends_with("Chart") => {
                 g.warnings.push("gráfico de un tipo no compatible".into());
                 continue;
@@ -209,27 +602,54 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
         if h.name.contains("3D") {
             g.warnings.push("gráfico 3D mostrado en plano".into());
         }
-        if matches!(&*h.name, "radarChart" | "stockChart" | "bubbleChart" | "ofPieChart") {
+        if h.is("ofPieChart") {
             g.warnings.push("gráfico mostrado con un tipo parecido".into());
         }
-        let grouping = match val("grouping") {
-            Some("stacked") => Grouping::Yes,
-            Some("percentStacked") => Grouping::Pct,
-            _ => Grouping::No,
+        let mark = |k: &str| h.child("extLst").is_some_and(|l| l.all_items("ext").filter(|e| e.attr("uri") == Some(ODF_URI)).filter_map(|e| e.child("chart")).any(|c| c.attr(k) == Some("1")));
+        let mut q = Group {
+            kind,
+            grouping: match val("grouping") {
+                Some("stacked") => Grouping::Yes,
+                Some("percentStacked") => Grouping::Pct,
+                _ => Grouping::No,
+            },
+            gap: num(h, "gapWidth").unwrap_or(150.).clamp(0., 500.) as u32,
+            overlap: num(h, "overlap").unwrap_or(0.).clamp(-100., 100.) as i32,
+            angle: num(h, "firstSliceAng").unwrap_or(0.).rem_euclid(360.) as f32,
+            hole: num(h, "holeSize").unwrap_or(50.).clamp(1., 90.) as u32,
+            counterclockwise: mark("counterclockwise"),
+            inwards: mark("inwards"),
+            markers: match kind {
+                Kind::Lines => on(h, "marker"),
+                Kind::Radar { .. } => val("radarStyle") == Some("marker"),
+                k => k == Kind::Dispersion,
+            },
+            vary: on(h, "varyColors"),
+            candles: h.child("upDownBars").is_some(),
+            ..Default::default()
         };
-        let label_texts = |x: &Node| {
-            x.child("dLbls").is_some_and(|d| {
-                ["showVal", "showPercent"].iter().any(|k| d.child(k).is_some_and(|v| v.active()))
-            })
-        };
-        let group_labels = label_texts(h);
-        let mut series = vec![];
+        if !kind.is_round() {
+            let (x, y) = axes_of(area, h, kind.is_xy());
+            match main {
+                None => {
+                    (g.x, g.y) = (axis(x, theme), axis(y, theme));
+                    main = Some(y);
+                }
+                Some(m) => {
+                    if let Some(y) = y.filter(|y| m.is_some_and(|m| !std::ptr::eq(m, *y))) {
+                        q.secondary = true;
+                        g.y2 = axis(Some(y), theme);
+                    }
+                }
+            }
+        }
+        let group_labels = h.child("dLbls").and_then(labels);
         for s in h.all_items("ser") {
-            if s.child("trendline").is_some() {
-                g.warnings.push("línea de tendencia no visible".into());
+            if count >= MAX_SERIES || left == 0 {
+                break;
             }
             let sp = s.child("spPr");
-            let is_line = matches!(kind, Kind::Lines | Kind::Dispersion);
+            let is_line = kind.is_line();
             let color = if is_line {
                 sp.and_then(|p| p.path(&["ln", "solidFill"]))
                     .and_then(|f| theme.color_dml(f))
@@ -238,15 +658,16 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
             } else {
                 color_of(sp, theme)
             };
-            let cat = s.child("cat").map(points).unwrap_or_default();
-            series.push(Series {
+            let points_of = |k: &'static str| s.all_items("dPt").filter_map(move |d| Some((index(d)?, d.child(k)?)));
+            let mut values = s.child("val").or(s.child("yVal")).map(numbers).unwrap_or_default();
+            values.truncate(left);
+            left -= values.len();
+            let ln = sp.and_then(|p| p.child("ln"));
+            q.series.push(Series {
                 name: s.child("tx").map(name).unwrap_or_default(),
                 color,
-                point_colors: s
-                    .all_items("dPt")
-                    .filter_map(|d| Some((d.child("idx")?.num("val")?, color_of(d.child("spPr"), theme)?)))
-                    .collect(),
-                categories: cat.into_iter().map(Option::unwrap_or_default).collect(),
+                point_colors: points_of("spPr").filter_map(|(i, p)| Some((i, color_of(Some(p), theme)?))).collect(),
+                categories: s.child("cat").map(points).unwrap_or_default().into_iter().map(Option::unwrap_or_default).collect(),
                 xs: s
                     .child("xVal")
                     .map(numbers)
@@ -255,47 +676,37 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
                     .enumerate()
                     .map(|(i, x)| x.unwrap_or(i as f64 + 1.))
                     .collect(),
-                values: s.child("val").or(s.child("yVal")).map(numbers).unwrap_or_default(),
-                labels: group_labels || label_texts(s),
-                line: sp.and_then(|p| p.path(&["ln", "noFill"])).is_none(),
-                refs: [&["tx", "tx"], &["cat", "xVal"], &["val", "yVal"]].map(|k| {
-                    let e = s.child(k[0]).or(s.child(k[1]))?;
-                    let r = e.child("strRef").or(e.child("numRef"))?;
-                    r.child("f").map(|f| f.text.trim().to_string())
-                }),
+                values,
+                sizes: s.child("bubbleSize").map(numbers).unwrap_or_default().into_iter().map(|v| v.unwrap_or(0.)).collect(),
+                labels: s.child("dLbls").map_or_else(|| group_labels.clone(), labels).unwrap_or_default(),
+                point_labels: s.child("dLbls").into_iter().flat_map(|d| d.all_items("dLbl")).filter_map(|d| Some((index(d)?, labels(d)))).collect(),
+                line: ln.is_none_or(|l| l.child("noFill").is_none()),
+                width: ln.and_then(|l| l.num::<f32>("w")).filter(|w| *w > 0. && *w < 2e7).map(|w| w / 12_700.),
+                dashed: ln.and_then(|l| crate::chart::val(l, "prstDash")).is_some_and(|d| d != "solid"),
+                smooth: on(s, "smooth"),
+                // Without a colour: that of the series.
+                marker: s.child("marker").map(|m| marker(m, theme)).map(|m| Marker { color: m.color.filter(|c| color != Some(*c)), ..m }),
+                explosion: num(s, "explosion").map_or(0, |v| v.clamp(0., 400.) as u32),
+                point_explosion: points_of("explosion").filter_map(|(i, e)| Some((i, e.num::<u32>("val")?.min(400)))).collect(),
+                trends: s.all_items("trendline").take(MAX_TRENDS).filter_map(|t| trend(t, theme)).collect(),
+                errors: s.all_items("errBars").take(2).filter_map(|e| error_bars(e, kind.is_xy(), theme)).collect(),
+                refs: [&["tx", "tx"], &["cat", "xVal"], &["val", "yVal"]].map(|k| formula(s.child(k[0]).or(s.child(k[1]))?)),
+                size_ref: s.child("bubbleSize").and_then(formula),
+                origin: Some(count),
             });
+            count += 1;
         }
-        if series.iter().all(|s| s.values.is_empty()) {
+        if q.series.iter().all(|s| s.values.is_empty()) {
             g.warnings.push("gráfico sin datos guardados".into());
         }
-        if let Kind::Circular { .. } = &mut kind {
-            series.truncate(1);
+        // In a net the reversed axis says nothing: it always turns to the right.
+        g.x.reversed &= !matches!(kind, Kind::Radar { .. });
+        for s in &mut q.series {
+            s.trends.iter_mut().for_each(|t| t.color = t.color.filter(|c| Some(*c) != s.color));
         }
-        g.groups.push(Group { kind, grouping, series });
+        g.groups.push(q);
     }
     g.warnings.sort();
     g.warnings.dedup();
     g
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn bars() {
-        let x = r#"<c:chartSpace><c:chart><c:title><c:tx><c:rich><a:p><a:r><a:t>Gastos</a:t></a:r></a:p></c:rich></c:tx></c:title>
-        <c:plotArea><c:barChart><c:barDir val="col"/><c:grouping val="stacked"/><c:ser><c:tx><c:strRef><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Luz</c:v></c:pt></c:strCache></c:strRef></c:tx>
-        <c:spPr><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></c:spPr>
-        <c:cat><c:strRef><c:strCache><c:ptCount val="2"/><c:pt idx="0"><c:v>Ene</c:v></c:pt><c:pt idx="1"><c:v>Feb</c:v></c:pt></c:strCache></c:strRef></c:cat>
-        <c:val><c:numRef><c:numCache><c:formatCode>0.0</c:formatCode><c:ptCount val="2"/><c:pt idx="1"><c:v>4.5</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser></c:barChart>
-        <c:valAx><c:scaling><c:max val="10"/></c:scaling></c:valAx></c:plotArea><c:legend><c:legendPos val="b"/></c:legend></c:chart></c:chartSpace>"#;
-        let g = read(&Node::read(x.as_bytes()).unwrap(), &Theme::default());
-        assert_eq!(g.title.as_deref(), Some("Gastos"));
-        assert_eq!((g.legend, g.max), (Some(Pos::Bottom), Some(10.)));
-        let gr = &g.groups[0];
-        assert_eq!((gr.kind, gr.grouping), (Kind::Bars { horizontal: false }, Grouping::Yes));
-        let s = &gr.series[0];
-        assert_eq!((s.name.as_str(), s.color), ("Luz", Some(0xED7D31)));
-        assert_eq!((&s.categories[..], &s.values[..]), (&["Ene".to_string(), "Feb".into()][..], &[None, Some(4.5)][..]));
-    }
 }

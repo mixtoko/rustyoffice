@@ -27,23 +27,18 @@ El documento de Word está dañado: le falta la tabla.	El document de Word està
 El documento de Word está dañado: no se encuentra su texto.	El document de Word està malmès: no se'n troba el text.
 No es un documento de Word válido.	No és un document de Word vàlid.
 Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	És un document de Word 95 o anterior: només s'obren els de Word 97 en endavant.
-los comentarios no se traducen	els comentaris no es converteixen
-los cuadros de texto no se traducen	els quadres de text no es converteixen
 El documento de Word es demasiado grande para abrirlo con seguridad.	El document de Word és massa gran per a obrir-lo amb seguretat.
 una imagen está dañada	una imatge està malmesa
 una imagen no se encontró	no s'ha trobat una imatge
 una imagen tiene un formato desconocido	una imatge té un format desconegut
-las imágenes WMF, EMF y PICT no se ven	les imatges WMF, EMF i PICT no es veuen
+las imágenes PICT no se ven	les imatges PICT no es veuen
 las tablas dentro de tablas se aplanan	les taules dins de taules s'aplanen
-las imágenes y formas flotantes no se traducen	les imatges i formes flotants no es converteixen
 No es una presentación de PowerPoint.	No és una presentació de PowerPoint.
 La presentación está dañada: no se encuentra su índice.	La presentació està malmesa: no se'n troba l'índex.
 La presentación está dañada o es de una versión anterior a PowerPoint 97.	La presentació està malmesa o és anterior a PowerPoint 97.
 alguna diapositiva está dañada	alguna diapositiva està malmesa
 la presentación tiene demasiadas formas: no se ven todas	la presentació té massa formes: no es veuen totes
 los objetos incrustados (OLE) no se ven	els objectes incrustats (OLE) no es veuen
-los degradados se ven como color liso	els degradats es veuen com a color pla
-las formas libres se ven como rectángulos	les formes lliures es veuen com a rectangles
 no es un documento RTF	no és un document RTF
 parte del texto usa una codificación asiática antigua que no se lee	part del text fa servir una codificació antiga de l'Àsia oriental que no es llegeix
 el documento es demasiado grande: solo se lee una parte	el document és massa gran: només se'n llegeix una part
@@ -640,6 +635,51 @@ elige antes una forma con texto	trieu abans una forma amb text
 el vídeo y el sonido ya usan el clic para reproducirse	el vídeo i el so ja fan servir el clic per reproduir-se
 no existe esa acción	aquesta acció no existeix
 solo se admiten direcciones web y de correo	només s'admeten adreces web i de correu
+# Charts
+no es un gráfico	no és un diagrama
+No hay esa hoja	No hi ha aquest full
+Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Un diagrama de cotització necessita tres columnes (màxim, mínim i tancament) o quatre (obertura, màxim, mínim i tancament)
+Columnas y líneas	Columnes i línies
+# Forms
+Escribe aquí	Escriu aquí
+aquí no cabe un campo	aquí no hi cap un camp
+aquí no se puede escribir	aquí no s’hi pot escriure
+el documento está protegido: solo se pueden rellenar sus campos	el document està protegit: només se’n poden omplir els camps
+elige un valor de la lista	tria un valor de la llista
+en una casilla no se escribe: púlsala	en una casella no s’hi escriu: fes-hi clic
+esa opción no está en la lista	aquesta opció no és a la llista
+ese campo es de otro tipo	aquest camp és d’un altre tipus
+ese campo está bloqueado	aquest camp està blocat
+ese campo no se puede cambiar aquí	aquest camp no es pot canviar aquí
+los campos antiguos se rellenan, pero no se cambian aquí	els camps antics s’omplen, però no es canvien aquí
+no se encuentra el campo	no es troba el camp
+ya hay un campo aquí	ja hi ha un camp aquí
+# References, tables and sections of the text documents
+ese documento está vacío	aquest document és buit
+No hay fuentes en el documento.	No hi ha fonts al document.
+elige una fuente	trieu una font
+esa fuente ya no está	aquesta font ja no hi és
+la fuente necesita un nombre corto	la font necessita un nom curt
+no hay fuentes	no hi ha fonts
+No hay títulos: usa los estilos Título 1, 2 o 3.	No hi ha títols: useu els estils Títol 1, 2 o 3.
+ahí no se puede soltar	no es pot deixar anar aquí
+esa selección no se puede arrastrar: córtala y pégala	aquesta selecció no es pot arrossegar: retalleu-la i enganxeu-la
+esa leyenda no tiene texto	aquesta llegenda no té text
+ese párrafo está vacío	aquest paràgraf és buit
+ese párrafo no tiene número	aquest paràgraf no té número
+eso a lo que apunta la referencia ya no está	allò a què apunta la referència ja no hi és
+el documento ha cambiado mientras se leía el otro: repítelo	el document ha canviat mentre es llegia l'altre: repetiu-ho
+esas columnas no caben en la página	aquestes columnes no caben a la pàgina
+esto va en el texto del documento	això va al text del document
+la selección pasa de una sección a otra	la selecció passa d'una secció a una altra
+la tabla ya tiene todas las columnas que caben	la taula ja té totes les columnes que hi caben
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	Les fonts bibliogràfiques que no se citen no es desen en ODT.
+una forma no se encontró	una forma no s'ha trobat
+el documento tiene demasiadas formas: no se ven todas	el document té massa formes: no es veuen totes
+El libro de Excel está dañado.	El llibre d'Excel està malmès.
+No es un libro binario de Excel.	No és un llibre binari d'Excel.
+las tablas con formato quedan como celdas normales	les taules amb format queden com a cel·les normals
+las tablas dinámicas quedan como celdas normales	les taules dinàmiques queden com a cel·les normals
 # Curves, guides, masters and slides from elsewhere
 esa curva no vale	aquesta corba no val
 esa forma no se puede convertir en curva	aquesta forma no es pot convertir en corba
@@ -698,3 +738,72 @@ Alguna forma de dibujo no se guarda en ODT.	Alguna forma de dibuix no es guarda 
 Alguna forma de un grupo no se guarda en ODT.	Alguna forma d'un grup no es guarda en ODT.
 Alguna forma de dibujo no se ve.	Alguna forma de dibuix no es veu.
 El documento tiene demasiadas formas: algunas no se ven.	El document té massa formes: algunes no es veuen.
+# Calc: data tools
+Algún dibujo de LibreOffice no se ve.	Algun dibuix del LibreOffice no es veu.
+Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Hi ha operacions múltiples que no es poden traduir: en queda l’últim valor.
+Los grupos de formas de Excel no se guardan en ODS.	Els grups de formes de l’Excel no es desen en ODS.
+El número de intervalos va de 1 a 1000	El nombre d’intervals va d’1 a 1000
+El periodo va de 2 a la cantidad de números	El període va de 2 a la quantitat de nombres
+Hacen falta al menos dos columnas con varios números	Calen almenys dues columnes amb diversos nombres
+Hacen falta al menos dos filas y dos columnas con números	Calen almenys dues files i dues columnes amb nombres
+Hacen falta al menos dos números en cada columna	Calen almenys dos nombres a cada columna
+Hacen falta más filas con datos que variables	Calen més files amb dades que variables
+Los datos no varían: no hay nada que comparar	Les dades no varien: no hi ha res a comparar
+No hay números en esas celdas	No hi ha nombres en aquestes cel·les
+Un CSV solo tiene una hoja: guárdalo como Excel u ODS	Un CSV només té un full: desa’l com a Excel o ODS
+«{}» no varía o depende de las otras variables	«{}» no varia o depèn de les altres variables
+Añade al menos un rango de datos	Afegeix almenys un interval de dades
+Desviación estándar de la población	Desviació estàndard de la població
+El resultado no cabe en la hoja	El resultat no cap al full
+El resultado taparía los datos: elige otro sitio	El resultat taparia les dades: tria un altre lloc
+En {} solo hay títulos	A {} només hi ha títols
+Hay demasiadas celdas con el mismo título para enlazarlas	Hi ha massa cel·les amb el mateix títol per enllaçar-les
+No hay datos que consolidar	No hi ha dades per consolidar
+Son demasiadas celdas para consolidar	Són massa cel·les per consolidar
+Varianza de la población	Variància de la població
+Ahí ya hay una fórmula matricial u otras operaciones múltiples	Aquí ja hi ha una fórmula matricial o unes altres operacions múltiples
+Elige también la fila y la columna con los valores y las fórmulas	Tria també la fila i la columna amb els valors i les fórmules
+Indica al menos una celda de entrada	Indica almenys una cel·la d’entrada
+La fórmula tiene que estar en la esquina de arriba a la izquierda	La fórmula ha de ser a la cantonada de dalt a l’esquerra
+Las celdas de entrada tienen que estar fuera de la tabla	Les cel·les d’entrada han de ser fora de la taula
+Las celdas de entrada tienen que tener valores, no fórmulas	Les cel·les d’entrada han de tenir valors, no fórmules
+Las dos celdas de entrada no pueden ser la misma	Les dues cel·les d’entrada no poden ser la mateixa
+Las fórmulas tienen que estar en la primera columna	Les fórmules han de ser a la primera columna
+Las fórmulas tienen que estar en la primera fila	Les fórmules han de ser a la primera fila
+No hay operaciones múltiples en esas celdas	No hi ha operacions múltiples en aquestes cel·les
+Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Un CSV no desa operacions múltiples: desa’l com a Excel o ODS
+Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Hi ha una altra columna amb un filtre especial (per data, per sobre de la mitjana…) que aquí no se sap aplicar
+Debajo de los títulos de los criterios tiene que haber condiciones	A sota dels títols dels criteris hi ha d’haver condicions
+La copia no puede caer encima de los datos	La còpia no pot caure a sobre de les dades
+Los títulos de los criterios tienen que ser los de los datos	Els títols dels criteris han de ser els de les dades
+No cabe en la hoja a partir de esa celda	No cap al full a partir d’aquesta cel·la
+El escenario está vacío	L’escenari és buit
+Escribe un nombre para el escenario	Escriu un nom per a l’escenari
+La hoja no tiene escenarios	El full no té escenaris
+Ya hay demasiados escenarios	Ja hi ha massa escenaris
+Un escenario guarda entre 1 y {} celdas	Un escenari desa entre 1 i {} cel·les
+{} tiene una fórmula: un escenario guarda valores	{} té una fórmula: un escenari desa valors
+Eso no es una forma	Això no és una forma
+Un CSV no guarda formas: guárdalo como Excel u ODS	Un CSV no desa formes: desa’l com a Excel o ODS
+Ya hay demasiados objetos en la hoja	Ja hi ha massa objectes al full
+Con los valores de ahora la fórmula da error: empieza con otros	Amb els valors d’ara la fórmula dona error: comença amb uns altres
+Con números enteros el modelo tiene que ser lineal	Amb nombres enters el model ha de ser lineal
+El modelo no es lineal: elige el método no lineal	El model no és lineal: tria el mètode no lineal
+Indica las celdas que pueden cambiar	Indica les cel·les que poden canviar
+La celda objetivo tiene que tener una fórmula	La cel·la objectiu ha de tenir una fórmula
+La solución está vacía	La solució és buida
+Las celdas que cambian tienen que tener valores, no fórmulas	Les cel·les que canvien han de tenir valors, no fórmules
+Los dos lados de una condición tienen que tener las mismas celdas	Els dos costats d’una condició han de tenir les mateixes cel·les
+No hay límite: el resultado puede ser tan grande como se quiera	No hi ha límit: el resultat pot ser tan gran com es vulgui
+No hay ningún valor que cumpla todas las condiciones	Cap valor no compleix totes les condicions
+No se han encontrado valores que cumplan todas las condiciones	No s’han trobat valors que compleixin totes les condicions
+Se tarda demasiado en encontrar la solución	Es triga massa a trobar la solució
+Solo pueden ser enteras o binarias las celdas que cambian	Només les cel·les que canvien poden ser enteres o binàries
+Hay {} celdas para {} filas y {} columnas de datos	Hi ha {} cel·les per a {} files i {} columnes de dades
+Los minigráficos van en una fila o en una columna de celdas	Els minigràfics van en una fila o en una columna de cel·les
+No hay minigráficos en esas celdas	No hi ha minigràfics en aquestes cel·les
+Para una sola celda, los datos tienen que ser una fila o una columna	Per a una sola cel·la, les dades han de ser una fila o una columna
+Son demasiados minigráficos	Són massa minigràfics
+no se puede escribir	no es pot escriure
+Un CSV solo guarda valores: guárdalo como Excel u ODS	Un CSV només desa valors: desa’l com a Excel o ODS
+las formas libres se ven como rectángulos	les formes lliures es veuen com a rectangles

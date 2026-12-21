@@ -686,7 +686,7 @@ fn charts_round_trip() {
     check(&to_xlsx(&o.bytes).unwrap());
 
     // They are changed like any other, and follow the cells.
-    use spreadsheet::edit_chart::{data_of, ChartChange};
+    use spreadsheet::edit_chart::data_of;
     let mut q = Package::from_bytes(to_xlsx(&o.bytes).unwrap().bytes).unwrap();
     let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
     let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
@@ -696,7 +696,10 @@ fn charts_round_trip() {
     };
     assert_eq!(data_of(&chart(&l, 0)).map(|d| d.1), spreadsheet::Range::read("A1:B4"));
     for k in 0..3 {
-        e.edit_chart(&mut l, 0, k, ChartChange { title: Some(format!("Nuevo {k}")), colors: vec![(0, 0xABCDEF)], ..Default::default() }).unwrap();
+        let mut g = chart(&l, k);
+        g.title = Some(format!("Nuevo {k}"));
+        g.groups[0].series[0].color = Some(0xABCDEF);
+        e.set_chart(&mut l, 0, k, &g).unwrap();
         e.move_object(&mut l, 0, k, [400., 50. + 300. * k as f64, 320., 240.]).unwrap();
     }
     e.write(&mut l, 0, vec![(1, 1, "30".into())]).unwrap();

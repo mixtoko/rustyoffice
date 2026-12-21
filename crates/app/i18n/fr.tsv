@@ -466,18 +466,12 @@ Fecha	Date
 Hora	Heure
 Texto	Texte
 # Charts
-Colores de las series	Couleurs des séries
-Datos     	Données   
 Editar gráfico	Modifier le diagramme
 Editar gráfico…	Modifier le diagramme…
-Eje X     	Axe X     
-Eje Y     	Axe Y     
 Elige antes un gráfico pulsando en él	Sélectionnez d'abord un diagramme en cliquant dessus
 Escribe los datos como A1:C10 o Hoja2!A1:C10	Saisissez les données comme A1:C10 ou Feuille2!A1:C10
 Leyenda 	Légende 
 Sin leyenda	Sans légende
-Tipo      	Type      
-Título    	Titre     
 Serie {}	Série {}
 Barras	Barre
 Circular	Secteur
@@ -2599,6 +2593,198 @@ tecla::Mayús	Maj
 tecla::Intro	Entrée
 tecla::Supr	Suppr
 tecla::AvPág	Pg. suiv
+# Charts
+Actualizar	Actualiser
+Agujero (%)	Trou (%)
+Apilado	Empilé
+Apilado al 100 %	Empilé à 100 %
+Aspa	Croix (X)
+Automática	Automatique
+Añadir serie	Ajouter une série
+Base interior	Base intérieure
+Cada fila es una serie	Chaque ligne est une série
+Cambiar filas por columnas	Intervertir lignes et colonnes
+Categoría {}	Catégorie {}
+Categorías	Catégories
+Celdas vacías	Cellules vides
+Color de	Couleur de
+Color de la leyenda	Couleur de la légende
+Contarlos como cero	Les compter comme zéro
+Dejar un hueco	Laisser un vide
+Desviación típica	Écart type
+Dibujar como	Tracer en
+Discontinua	Tirets
+Donde mejor quepa	Meilleur ajustement
+Eje	Axe
+Eje secundario	Axe secondaire
+Ejes	Axes
+El gráfico necesita al menos una serie	Le diagramme a besoin d'au moins une série
+El gráfico no tiene series	Le diagramme n'a pas de séries
+El mínimo tiene que ser menor que el máximo	Le minimum doit être inférieur au maximum
+Elementos	Éléments
+Elige antes la columna de una serie	Choisissez d'abord la colonne d'une série
+Elige antes una fila con datos	Choisissez d'abord une ligne avec des données
+En el eje secundario	Sur l'axe secondaire
+En orden inverso	En ordre inverse
+En una escala logarítmica solo hay números mayores que cero	Une échelle logarithmique n'a que des nombres supérieurs à zéro
+Error	Erreur
+Escala logarítmica	Échelle logarithmique
+Escribe dónde están los valores	Indiquez où sont les valeurs
+Escribe un número entre {} y {}	Saisissez un nombre entre {} et {}
+Este tipo de gráfico no tiene ejes	Ce type de diagramme n'a pas d'axes
+Estos datos no se pueden poner al revés	Ces données ne peuvent pas être interverties
+Etiquetas de	Étiquettes de
+Exponencial	Exponentielle
+Extremo exterior	Extrémité extérieure
+Extremo interior	Extrémité intérieure
+Grado	Degré
+Gráfico…	Diagramme…
+Hay demasiados datos para cambiarlos aquí	Il y a trop de données pour les modifier ici
+Horizontal (X)	Horizontal (X)
+Horizontal (categorías)	Horizontal (catégories)
+Horizontal (valores)	Horizontal (valeurs)
+Intervalo	Intervalle
+La primera fila son los nombres. También se puede pegar una tabla.	La première ligne contient les noms. On peut aussi coller un tableau.
+Lo que se deje en blanco es automático.	Ce qui est laissé vide est automatique.
+Logarítmica	Logarithmique
+Líneas suaves	Lignes lissées
+Marcador	Marqueur
+Marcadores en los puntos	Marqueurs sur les points
+Media móvil	Moyenne mobile
+Máximo, mínimo y cierre	Maximum, minimum et clôture
+Apertura, máximo, mínimo y cierre	Ouverture, maximum, minimum et clôture
+No hay esa hoja	Cette feuille n'existe pas
+Nombre de la serie	Nom de la série
+Ocultar el eje	Masquer l'axe
+Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Un diagramme boursier a besoin de trois séries (maximum, minimum et clôture) ou quatre (ouverture, maximum, minimum et clôture)
+Período	Période
+Polinómica	Polynomiale
+Potencial	Puissance
+Principal	Principale
+Prolongar	Prolonger
+Punto	Point
+Punto {}	Point {}
+Quitar fila	Supprimer la ligne
+Quitar serie	Supprimer la série
+Raya	Tiret
+Secundaria	Secondaire
+Separación (%)	Espacement (%)
+Separar (%)	Éclater (%)
+Serie	Série
+Series	Séries
+Sin apilar	Non empilé
+Sin barras de error	Sans barres d'erreur
+Sin marcador	Sans marqueur
+Sin tendencia	Sans tendance
+Suave	Lissée
+Tendencia	Tendance
+Toda la serie	Toute la série
+Todas las series	Toutes les séries
+Todos los datos	Toutes les données
+Un valor para cada punto	Une valeur par point
+Una serie al menos tiene que quedarse en el eje principal	Au moins une série doit rester sur l'axe principal
+Unir los puntos	Relier les points
+Valor fijo	Valeur fixe
+Valores de X	Valeurs de X
+Velas de apertura a cierre	Chandeliers de l'ouverture à la clôture
+Vertical (Y)	Vertical (Y)
+Vertical (categorías)	Vertical (catégories)
+Vertical (valores)	Vertical (valeurs)
+«{}» no es un número	« {} » n'est pas un nombre
+Ángulo inicial	Angle de départ
+Burbujas	Bulles
+Columnas y líneas	Colonnes et lignes
+Cotización	Boursier
+Radial	Toile
+# Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
+El archivo del enlace no existe	Le fichier du lien n’existe pas
+Este enlace no se abre por seguridad: el archivo es un programa	Ce lien n’est pas ouvert par sécurité : le fichier est un programme
+Este enlace no se abre por seguridad: la ruta no es normal	Ce lien n’est pas ouvert par sécurité : le chemin n’est pas normal
+Este enlace no se abre por seguridad: lleva a otro equipo de la red	Ce lien n’est pas ouvert par sécurité : il mène à un autre ordinateur du réseau
+Este enlace no se abre por seguridad: solo se abren documentos, imágenes, sonido y vídeo	Ce lien n’est pas ouvert par sécurité : seuls les documents, images, sons et vidéos le sont
+Guarda antes el documento: el enlace depende de su carpeta	Enregistrez d’abord le document : le lien dépend de son dossier
+No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado	Impossible d’ouvrir un programme de messagerie : vérifiez qu’il y en a un installé et choisi par défaut
+Código QR…	Code QR…
+Insertar código QR…	Insérer un code QR…
+Copia guardada en {}	Copie enregistrée dans {}
+Buscar una orden	Chercher une commande
+Pantalla completa	Plein écran
+Repetir la última orden	Répéter la dernière commande
+Buscar una orden…	Chercher une commande…
+El enlace del documento lleva a este archivo de tu equipo.	Le lien du document mène à ce fichier de votre ordinateur.
+¿Abrir este archivo?	Ouvrir ce fichier ?
+Ábrelo solo si te fías de quien te ha dado el documento.	Ne l’ouvrez que si vous faites confiance à la personne qui vous a donné le document.
+Cerrar todo	Tout fermer
+Enviar por correo…	Envoyer par courriel…
+Guardar todo	Tout enregistrer
+Guardar una copia…	Enregistrer une copie…
+La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	La copie d’un CSV est un autre CSV : pour en faire un classeur, utilisez Enregistrer sous
+Recargar	Recharger
+Se pierden los cambios que no has guardado.	Les modifications non enregistrées sont perdues.
+Todo guardado	Tout est enregistré
+Una copia va en otro archivo: para este, usa Guardar	Une copie va dans un autre fichier : pour celui-ci, utilisez Enregistrer
+Volver a la versión guardada	Revenir à la version enregistrée
+Volver a la versión guardada…	Revenir à la version enregistrée…
+¿Volver a la versión guardada de «{}»?	Revenir à la version enregistrée de « {} » ?
+Buscar por formato	Chercher par format
+Como en el cursor	Comme au curseur
+Cualquier formato	N’importe quel format
+El tamaño no es un número	La taille n’est pas un nombre
+Indiferente	Indifférent
+Letra	Police
+Campo siguiente	Champ suivant
+Casilla	Case à cocher
+Cuadro combinado…	Zone de liste modifiable…
+Escribe al menos una opción	Écrivez au moins une option
+Eso no es una fecha	Ce n’est pas une date
+Hoy	Aujourd’hui
+Lista desplegable	Liste déroulante
+Lista desplegable…	Liste déroulante…
+No hay campos que rellenar	Il n’y a pas de champs à remplir
+Opciones, una en cada línea	Options, une par ligne
+Propiedades del campo	Propriétés du champ
+Propiedades del campo…	Propriétés du champ…
+Quitar el campo	Supprimer le champ
+Salir de pantalla completa	Quitter le plein écran
+Abriendo el programa de correo…	Ouverture du programme de messagerie…
+Correo preparado: revísalo y envíalo tú	Message prêt : vérifiez-le et envoyez-le vous-même
+No se ha podido preparar la copia	La copie n’a pas pu être préparée
+Archivo	Fichier
+Ayuda	Aide
+Ejecutar	Exécuter
+Herramientas	Outils
+Ninguna orden se llama así	Aucune commande ne porte ce nom
+Alta (25 %)	Élevée (25 %)
+Baja (7 %)	Faible (7 %)
+Código QR	Code QR
+Es demasiado largo para un código QR	C’est trop long pour un code QR
+Escribe el texto o la dirección del código	Écrivez le texte ou l’adresse du code
+Media (15 %)	Moyenne (15 %)
+Máxima (30 %)	Maximale (30 %)
+Resistencia a manchas y dobleces	Résistance aux taches et aux plis
+Texto o dirección web	Texte ou adresse web
+Documentos recientes	Documents récents
+Fijar en la lista (espacio)	Épingler à la liste (espace)
+Quitar de la lista (Supr)	Retirer de la liste (Suppr)
+Quitar de los fijados	Désépingler
+Sin vista previa	Pas d’aperçu
+Todavía no hay nada que repetir	Il n’y a encore rien à répéter
+Ajustar a la selección	Ajuster à la sélection
+Ajustar al ancho	Ajuster à la largeur
+Ancho de los datos	Largeur des données
+Ancho de página	Largeur de la page
+Cuatro páginas	Quatre pages
+Dos páginas	Deux pages
+El zoom va del 25 al 400 %	Le zoom va de 25 à 400 %
+Otro porcentaje…	Autre pourcentage…
+Página entera	Page entière
+Tres páginas	Trois pages
+Una página	Une page
+Recientes…	Récents…
+Buscar por formato y estilo (Alt+F)	Chercher par format et style (Alt+F)
+Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Formulaire protégé : cliquez sur un champ, ou Tab pour aller au suivant
+Campos de formulario…	Champs de formulaire…
+Escribe aquí	Écrivez ici
 # Curves, guides, masters and slides from elsewhere
 Campo…	Champ…
 Curvas y puntos…	Courbes et points…
@@ -2815,3 +3001,263 @@ no hay páginas impares entre las elegidas	il n’y a pas de pages impaires parm
 no hay páginas pares entre las elegidas	il n’y a pas de pages paires parmi celles choisies
 un archivo PDF/A no puede llevar contraseña	un fichier PDF/A ne peut pas avoir de mot de passe
 {} ppp	{} PPP
+# Calc: data tools
+Análisis estadístico…	Analyse statistique…
+Calcular y analizar	Calculer et analyser
+Cambiar los minigráficos…	Modifier les sparklines…
+Consolidar…	Consolider…
+Editar la forma…	Modifier la forme…
+Errores de la hoja…	Erreurs de la feuille…
+Escenarios…	Scénarios…
+Filtro avanzado…	Filtre avancé…
+Formato de tabla…	Format de tableau…
+Insertar forma	Insérer une forme
+Insertar minigráficos…	Insérer des sparklines…
+Minigráficos	Sparklines
+Mostrar todas las filas	Afficher toutes les lignes
+Más filtros	Plus de filtres
+Ocultar los saltos de página	Masquer les sauts de page
+Operaciones múltiples…	Opérations multiples…
+Quitar las flechas	Supprimer les flèches
+Quitar los minigráficos	Supprimer les sparklines
+Quitar todos los saltos de página	Supprimer tous les sauts de page
+Rastrear dependientes	Repérer les dépendants
+Rastrear el error	Repérer l’erreur
+Rastrear fórmulas	Repérer les formules
+Rastrear precedentes	Repérer les antécédents
+Saltos de página	Sauts de page
+Solver…	Solveur…
+Ver los saltos de página	Afficher les sauts de page
+Celdas con los criterios	Cellules des critères
+Copiar el resultado a otro sitio	Copier le résultat ailleurs
+Datos, con sus títulos	Données, avec leurs titres
+Dos rangos no tienen ninguna celda en común.	Deux plages n’ont aucune cellule en commun.
+El resultado no cabe: hay algo escrito en las celdas que necesita.	Le résultat ne tient pas : les cellules nécessaires sont occupées.
+Errores de la hoja	Erreurs de la feuille
+Filtro avanzado	Filtre avancé
+Hay un nombre o una función que no existe.	Un nom ou une fonction n’existe pas.
+Indica las celdas con los criterios	Indiquez les cellules des critères
+La fórmula lee una celda que se eliminó.	La formule lit une cellule supprimée.
+La fórmula no se puede calcular.	La formule ne peut pas être calculée.
+Los criterios llevan los mismos títulos encima. Los de una fila se cumplen a la vez; los de filas distintas, unos u otros.	Les critères portent les mêmes titres. Ceux d’une ligne s’appliquent ensemble ; ceux de lignes différentes, au choix.
+Los que llevan ● empiezan en su propia celda; los demás los heredan de otra.	Ceux avec ● naissent dans leur cellule ; les autres viennent d’une autre.
+No hay errores en esta hoja	Aucune erreur dans cette feuille
+No se ha encontrado el valor buscado.	La valeur cherchée est introuvable.
+Primera celda de la copia	Première cellule de la copie
+Quitar las filas repetidas	Supprimer les lignes en double
+Se divide entre cero o entre una celda vacía.	Division par zéro ou par une cellule vide.
+Un dato no es del tipo que espera la fórmula, como un texto donde va un número.	Une donnée n’est pas du type attendu, comme du texte à la place d’un nombre.
+Un número no vale para esa función, o el resultado es demasiado grande.	Un nombre ne convient pas à cette fonction, ou le résultat est trop grand.
+{} filas cumplen los criterios	{} lignes remplissent les critères
+Análisis	Analyse
+Análisis estadístico	Analyse statistique
+Celda objetivo	Cellule cible
+Celdas que cambian	Cellules variables
+Con término constante	Avec terme constant
+Con títulos se junta lo que tiene el mismo; sin ellos, lo que está en la misma posición.	Avec des titres, on réunit ce qui porte le même ; sinon, ce qui est à la même position.
+Con una sola celda, las fórmulas van al otro lado; con las dos, hay una fórmula en la esquina.	Avec une seule cellule, les formules vont de l’autre côté ; avec les deux, une formule est dans le coin.
+Consolidar	Consolider
+Convertir en valores	Convertir en valeurs
+Correlación	Corrélation
+Covarianza	Covariance
+Cuántos valores cada vez	Nombre de valeurs à la fois
+Datos, en columnas	Données, en colonnes
+Destacar la primera columna	Mettre en valeur la première colonne
+Diferencia supuesta	Différence supposée
+El resultado va a una hoja nueva, como valores.	Le résultat va dans une nouvelle feuille, en valeurs.
+Enlazar con los datos mediante fórmulas	Lier aux données par des formules
+Escenarios	Scénarios
+Escribe un número entero	Saisissez un nombre entier
+Filas alternas	Lignes à bandes
+Guardar el escenario	Enregistrer le scénario
+Histograma	Histogramme
+Igual a un valor	Égale à une valeur
+Intervalos	Intervalles
+La primera columna	La première colonne
+La primera columna tiene títulos	La première colonne contient des titres
+La primera fila tiene títulos	La première ligne contient des titres
+La primera fila y la primera columna tienen los valores que se prueban y las fórmulas.	La première ligne et la première colonne contiennent les valeurs à essayer et les formules.
+La última columna	La dernière colonne
+La última fila tiene los totales	La dernière ligne contient les totaux
+Las celdas de entrada tienen que estar en la misma hoja	Les cellules d’entrée doivent être dans la même feuille
+Las celdas de un escenario son de su hoja	Les cellules d’un scénario sont dans sa feuille
+Lineal (símplex)	Linéaire (simplexe)
+Lo mayor posible	La plus grande possible
+Lo menor posible	La plus petite possible
+Lo que se explica	Ce qu’on explique
+Los valores de la columna van a	Les valeurs de la colonne vont dans
+Los valores de la fila van a	Les valeurs de la ligne vont dans
+Mejor solución encontrada: {}. Puede haber otra lejos de los valores de partida	Meilleure solution trouvée : {}. Il peut y en avoir une autre loin des valeurs de départ
+Método	Méthode
+No lineal	Non linéaire
+No se entiende la condición «{}»	La condition « {} » n’est pas comprise
+Opcional	Facultatif
+Operaciones múltiples	Opérations multiples
+Primera celda del resultado	Première cellule du résultat
+Prueba F de las varianzas	Test F des variances
+Prueba t con varianzas distintas	Test t à variances inégales
+Prueba t con varianzas iguales	Test t à variances égales
+Prueba t de datos emparejados	Test t apparié
+Que sea	La rendre
+Rangos de datos, uno en cada línea	Plages de données, une par ligne
+Regresión lineal	Régression linéaire
+Resultados del resumen	Résultats du résumé
+Resumen en otra hoja	Résumé dans une autre feuille
+Sin valores negativos	Sans valeurs négatives
+Solo pueden ser 0 o 1	Uniquement 0 ou 1
+Solución encontrada: {}. Deshacer devuelve los valores de antes	Solution trouvée : {}. Annuler rétablit les valeurs précédentes
+Solver	Solveur
+Tabla entera	Tableau entier
+Tienen que ser enteras	Doivent être entières
+Un escenario guarda los valores que hay ahora en unas celdas, hasta 32.	Un scénario garde les valeurs actuelles de cellules, 32 au plus.
+Vacío: los que convengan	Vide : nombre adapté
+Varianza (ANOVA) de dos factores	Variance (ANOVA) à deux facteurs
+Varianza (ANOVA) de un factor	Variance (ANOVA) à un facteur
+Alineación horizontal	Alignement horizontal
+Bocadillo	Bulle
+Cambiar los minigráficos	Modifier les sparklines
+Celdas donde van	Cellules de destination
+Eje horizontal	Axe horizontal
+El más alto	Le plus haut
+El más bajo	Le plus bas
+El primero	Le premier
+El último	Le dernier
+Elige antes una forma pulsando en ella	Choisissez d’abord une forme en cliquant dessus
+En medio	Au milieu
+Flecha hacia abajo	Flèche vers le bas
+Flecha hacia arriba	Flèche vers le haut
+Flecha recta	Flèche droite
+Ganancia o pérdida	Gain ou perte
+Insertar minigráficos	Insérer des sparklines
+La del archivo	Celle du fichier
+Llave	Accolade
+Los negativos	Les négatifs
+Máximo del eje	Maximum de l’axe
+Mínimo del eje	Minimum de l’axe
+No hay minigráficos en esas celdas	Aucun sparkline dans ces cellules
+Punta al final	Pointe à la fin
+Punta al principio	Pointe au début
+Puntos que se resaltan, con su color:	Points à mettre en valeur, avec leur couleur :
+vacío: automático	vide : automatique
+No hay ninguna hoja	Aucune feuille
+«{}» no es una celda ni un rango	« {} » n’est ni une cellule ni une plage
+Primera página	Première page
+Primera página diferente	Première page différente
+Páginas impares	Pages impaires
+Páginas pares	Pages paires
+Páginas pares e impares diferentes	Pages paires et impaires différentes
+Todas las páginas	Toutes les pages
+Por fondo	Par fond
+Por letra	Par couleur du texte
+El error empieza en {}	L’erreur commence dans {}
+El error empieza en {} de la hoja «{}»	L’erreur commence dans {} de la feuille « {} »
+El error está en la fórmula de esta celda	L’erreur est dans la formule de cette cellule
+La celda no tiene ningún error	La cellule ne contient aucune erreur
+La celda no tiene una fórmula que lea otras	La cellule n’a pas de formule qui en lit d’autres
+Ninguna fórmula lee esta celda	Aucune formule ne lit cette cellule
+No hay más niveles que rastrear	Plus aucun niveau à repérer
+También se usa en la hoja «{}»	Aussi utilisée dans la feuille « {} »
+Varianza	Variance
+Varianza de la población	Variance de la population
+Desviación estándar	Écart type
+Desviación estándar de la población	Écart type de la population
+Comentario	Commentaire
+Condiciones, una en cada línea: B2:B5 <= 40	Conditions, une par ligne : B2:B5 <= 40
+Buscando la solución…	Recherche de la solution…
+Buscando la solución… {} s	Recherche de la solution… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	Recherche de la solution… {} s. La meilleure jusqu’ici : {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	La feuille a changé pendant la recherche : la solution n’a pas été appliquée
+no se ha podido calcular	le calcul a échoué
+# References, tables and sections of the text documents
+Documento insertado	Document inséré
+Insertar un documento	Insérer un document
+Leyendo {}…	Lecture de {}…
+No se ha podido insertar {}: {}	Impossible d'insérer {} : {}
+Actualizar índices y referencias	Mettre à jour les index et les renvois
+Texto automático	Texte automatique
+Texto automático…	Texte automatique…
+Documento…	Document…
+Más columnas…	Plus de colonnes…
+Índices, referencias y citas…	Index, renvois et citations…
+Elige un texto automático	Choisissez un texte automatique
+Eliminar de la lista	Supprimer de la liste
+Esa selección no se puede guardar como texto automático	Cette sélection ne peut pas être enregistrée comme texte automatique
+Escribe un nombre de hasta {} letras	Saisissez un nom de {} lettres au plus
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Enregistré : saisissez {} puis Ctrl+F3 pour l'insérer
+Guardar como texto automático	Enregistrer comme texte automatique
+No caben más textos automáticos	Il n'y a plus de place pour d'autres textes automatiques
+No hay textos automáticos: selecciona un texto y repite para guardarlo	Aucun texte automatique : sélectionnez un texte et recommencez pour l'enregistrer
+No se han podido guardar los textos automáticos: {}	Impossible d'enregistrer les textes automatiques : {}
+Qué hacer	Action
+     Girar la página de la selección	     Pivoter la page de la sélection
+Artículo de prensa	Article de presse
+Artículo de revista	Article de revue
+Autores (apellido, nombre)	Auteurs (nom, prénom)
+Bibliografía	Bibliographie
+Campos cambiados: {}. Índices: {}	Champs modifiés : {}. Index : {}
+Campos cambiados: {}. Índices: {}. Referencias a algo que ya no está: {}	Champs modifiés : {}. Index : {}. Renvois vers un élément disparu : {}
+Capítulo de un libro	Chapitre de livre
+Cita	Citation
+Cita…	Citation…
+Ciudad	Ville
+Con enlace a cada título	Avec un lien vers chaque titre
+Con enlace al destino	Avec un lien vers la cible
+Dirección web	Adresse web
+Edición	Édition
+Editorial	Éditeur
+Elige un elemento de la lista	Choisissez un élément de la liste
+Escribe el título de la fuente	Saisissez le titre de la source
+Ese título no está numerado	Ce titre n'est pas numéroté
+Estilo de las citas	Style des citations
+Etiqueta y número	Étiquette et numéro
+Fuente nueva	Nouvelle source
+Fuente nueva…	Nouvelle source…
+Fuentes bibliográficas	Sources bibliographiques
+Fuentes bibliográficas…	Sources bibliographiques…
+Guiones	Tirets
+Leyenda completa	Légende complète
+Modificar la fuente	Modifier la source
+Niveles de título	Niveaux de titre
+No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Aucun titre, légende, note ou paragraphe numéroté vers lequel renvoyer
+Notas al final	Notes de fin
+Notas al pie	Notes de bas de page
+Numeración de las notas…	Numérotation des notes…
+Numeración de las notas	Numérotation des notes
+Número completo	Numéro complet
+Ponencia de un congreso	Communication de congrès
+Páginas (opcional)	Pages (facultatif)
+Párrafos numerados	Paragraphes numérotés
+Referencia cruzada	Renvoi
+Referencia cruzada…	Renvoi…
+Relleno hasta el número	Points de suite avant le numéro
+Revista, libro o sitio	Revue, livre ou site
+Solo cambiar el estilo	Changer seulement le style
+Texto de la leyenda	Texte de la légende
+Todo estaba al día	Tout était à jour
+Volumen	Volume
+Índice…	Table des matières…
+Anchos (cm), separados por ; (vacío: iguales)	Largeurs (cm), séparées par ; (vide : égales)
+Elige una forma	Choisissez une forme
+Escribe los anchos así: 5; 8,5	Saisissez les largeurs ainsi : 5; 8,5
+Falta el ancho de alguna columna	Il manque la largeur d'une colonne
+Insertar una forma	Insérer une forme
+La separación va de 0 a 50 cm	L'écart va de 0 à 50 cm
+Las columnas van de 1 a {}	Les colonnes vont de 1 à {}
+Las notas empiezan en un número de 1 a 9999	Les notes commencent à un numéro de 1 à 9999
+Alto de la fila (cm; vacío: el del texto)	Hauteur de la ligne (cm ; vide : celle du texte)
+Alto exacto	Hauteur exacte
+Ancho de columna y alto de fila	Largeur de colonne et hauteur de ligne
+Ancho de columna y alto de fila…	Largeur de colonne et hauteur de ligne…
+Ancho de la columna (cm)	Largeur de la colonne (cm)
+De puntos	Pointillés
+El alto, en todas las filas	La hauteur, pour toutes les lignes
+Entre las columnas	Entre les colonnes
+Entre las filas	Entre les lignes
+Grosor (puntos)	Épaisseur (points)
+Interiores	Intérieures
+Lados	Côtés
+Las medidas van de 0,1 a 50 cm	Les mesures vont de 0,1 à 50 cm
+Sin línea	Sans ligne
+Bordes…	Bordures…
+Distribuir columnas	Répartir les colonnes
+Distribuir filas	Répartir les lignes

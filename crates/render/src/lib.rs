@@ -5,6 +5,7 @@ mod catalog;
 pub mod figure;
 pub mod fonts;
 pub mod geometry;
+pub mod metafile;
 pub mod charts;
 pub mod canvas;
 pub mod sprite;
@@ -41,6 +42,32 @@ pub enum Command {
 pub fn frame(x: f32, y: f32, w: f32, h: f32, thickness: f32, color: Color) -> [Command; 4] {
     let l = |x0, y0, x1, y1| Command::Line { x0, y0, x1, y1, thickness, color, dash: Dash::Solid };
     [l(x, y, x + w, y), l(x, y + h, x + w, y + h), l(x, y, x, y + h), l(x + w, y, x + w, y + h)]
+}
+
+/// Moves what a command draws.
+pub fn translate(o: &mut Command, dx: f32, dy: f32) {
+    match o {
+        Command::Rect { x, y, .. }
+        | Command::Overlay { x, y, .. }
+        | Command::Text { x, y, .. }
+        | Command::Image { x, y, .. }
+        | Command::Clip { x, y, .. } => {
+            *x += dx;
+            *y += dy;
+        }
+        Command::Line { x0, y0, x1, y1, .. } => {
+            *x0 += dx;
+            *x1 += dx;
+            *y0 += dy;
+            *y1 += dy;
+        }
+        Command::Polygon { points, .. } => points.iter_mut().for_each(|p| {
+            p.0 += dx;
+            p.1 += dy;
+        }),
+        Command::Figure(g) => g.transform(&|p| (p.0 + dx, p.1 + dy)),
+        Command::EndClip => {}
+    }
 }
 
 /// Most characters of the text in a box for what cannot be drawn.

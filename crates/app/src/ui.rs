@@ -21,6 +21,8 @@ mod outline;
 mod printer;
 mod print;
 mod data;
+mod data_tools;
+mod trace;
 mod pivot;
 mod group;
 mod import;
@@ -36,6 +38,7 @@ mod slides;
 pub(crate) use slides::sound::allow as allow_show_sounds;
 mod autocorrect;
 mod writer_layout;
+pub(crate) mod shared;
 mod spelling;
 mod paper;
 mod modify;
@@ -85,6 +88,8 @@ pub enum Event {
     RegexError(u64, String),
     /// What the file being read says about changing it.
     Modify(u64, encryption::modify::Modify),
+    /// Something `ui::shared` left for another thread.
+    Shared(shared::Message),
     /// Answer to check number so-and-so of a password to modify: the password, if it is right.
     ModifyChecked(u64, u64, Option<encryption::Password>),
     Converted(u64, Result<PathBuf, String>),
@@ -104,6 +109,8 @@ pub enum Event {
     Merge(mail_merge::Message),
     /// Other version of a document chosen, or already compared.
     Compare(compare::Message),
+    /// How search number so-and-so of the solver goes, or its result.
+    Solver(u64, dialog::solving::Message),
     /// Printers, print preview and print jobs.
     Printer(print::Warning),
     /// Which recent files are still in place, for the launcher.
@@ -147,6 +154,8 @@ pub enum WindowCommand {
     Sound(u64),
     /// Enter or leave full screen.
     Fullscreen(bool),
+    /// The same to edit: it has nothing to do with the slide show.
+    WholeScreen(bool),
     /// Mail merge dialog.
     Merge(mail_merge::Request),
     /// Choose another version of a tab, to compare it or to combine its changes.
@@ -176,7 +185,7 @@ pub enum Key {
     F5,
     F7,
     F8,
-    /// Computes the sheet again.
+    /// Computes the sheet again, or updates the indexes and references of the text.
     F9,
     /// Moves between the bars and the document, as in LibreOffice.
     F6,
@@ -391,7 +400,6 @@ enum Action {
     NewCustom,
     /// From the button of the empty window, or from the menu.
     RecentMenu(bool),
-    Recent(u8),
     Spell(spelling::Oo),
     /// Preferences, recovery and templates.
     Common(common::Op),
@@ -403,6 +411,7 @@ enum Action {
     Data(data::DataAction),
     /// Tools shared by every app (find options and results…).
     Herr(tools::Hr),
+    Shared(shared::Cmd),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum FieldId {
@@ -444,9 +453,13 @@ enum Drag {
     TextField(FieldId),
     /// Moving or resizing an object of a document.
     WriterLayout,
+    /// The selected text of a document, held to take it elsewhere.
+    Text,
     Impress,
     /// A bar of a split window.
     Split { rows: bool },
+    /// A page break line of a sheet.
+    Break,
 }
 
 pub struct App {
@@ -479,6 +492,7 @@ pub struct App {
     equation: Option<equation::EquationPanel>,
     merge: Option<Box<mail_merge::Panel>>,
     comparing: compare::Comparing,
+    solving: dialog::solving::Solving,
     dialog: Option<dialog::Dialog>,
     data: data::Data,
     prompt: Option<file::Prompt>,
@@ -522,6 +536,7 @@ pub struct App {
     spell: spelling::Spelling,
     common: common::Common,
     writer_layout: writer_layout::WriterLayout,
+    shared: shared::State,
     herr: tools::Tools,
     password: password::State,
     calc: calc_tools::CalcState,
@@ -682,6 +697,7 @@ impl App {
             equation: None,
             merge: None,
             comparing: Default::default(),
+            solving: Default::default(),
             dialog: None,
             data: Default::default(),
             calc: Default::default(),
@@ -715,6 +731,7 @@ impl App {
             spell,
             common: Default::default(),
             writer_layout: Default::default(),
+            shared: Default::default(),
             herr: Default::default(),
             password: Default::default(),
             access: Default::default(),
@@ -728,7 +745,7 @@ impl App {
         self.tabs.get(self.current).map_or(n.into(), |p| format!("{}{}{} — {n}", if p.is_modified() { "• " } else { "" }, p.title, if p.modify.locked { format!(" ({})", crate::lang::tr("solo lectura")) } else { String::new() }))
     }
     pub fn is_loading(&self) -> bool {
-        self.searching.is_some() || self.combining() || self.comparing() || self.tabs.iter().any(|p| p.is_loading || p.conversion.is_some())
+        self.searching.is_some() || self.combining() || self.comparing() || self.solving() || self.tabs.iter().any(|p| p.is_loading || p.conversion.is_some())
     }
     /// Something is still left to draw: repaint as soon as possible.
     pub fn partial(&self) -> bool {
@@ -797,6 +814,11 @@ impl App {
             p.note = Some("Hay cambios sin guardar: guárdalos antes de volver a leer el archivo".into());
             return;
         }
+        self.reread();
+    }
+    /// Reads the current tab again, whatever it holds.
+    fn reread(&mut self) {
+        let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && !p.path.as_os_str().is_empty()) else { return };
         // Whatever is being converted belongs to the previous version.
         let cancelled = p.conversion.take().map(|c| c.store(true, Relaxed)).is_some();
         (p.cell, self.internal) = (None, None);
@@ -807,7 +829,7 @@ impl App {
         p.closed = Arc::new(AtomicBool::new(false));
         p.previous = p.stamp;
         (p.id, p.is_loading, p.stamp, p.note) = (self.next, true, stamp(&p.path), cancelled.then(|| "Se ha cancelado la conversión para volver a leer el archivo".into()));
-        p.reloading = matches!(p.view, View::Sheet(_) | View::Word(_));
+        p.reloading = matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_));
         self.next += 1;
         let (id, path, closed) = (p.id, p.path.clone(), p.closed.clone());
         self.launch(id, path, closed);
@@ -900,6 +922,7 @@ impl App {
                 self.set_slides(i, p);
             }
             Event::Ready(id, a) => {
+                self.shared.zoom.loaded(id);
                 let Some(i) = de(&mut self.tabs, id) else { return None };
                 let mut seen = std::collections::HashSet::new();
                 self.tabs[i].warnings = a.into_iter().filter(|x| seen.insert(x.clone())).collect();
@@ -982,7 +1005,9 @@ impl App {
             Event::Dragging(b) => self.dropping = b,
             Event::Merge(m) => return self.merge_event(m),
             Event::Compare(m) => self.compare_event(m),
+            Event::Solver(n, m) => self.solver_event(n, m),
             Event::Printer(a) => self.print_notice(a),
+            Event::Shared(m) => self.shared_event(m),
             Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) => {}
             #[cfg(all(unix, not(target_os = "macos")))]
             Event::PrimaryRequested => {}
@@ -1014,6 +1039,7 @@ impl App {
         let mut y = TAB_HEIGHT + BAR_HEIGHT;
         let is_sheet = matches!(self.view(), Some(View::Sheet(_)));
         let slides = matches!(self.view(), Some(View::Slides(_)));
+        let full = self.is_full();
         let with_format = is_sheet || slides || matches!(self.view(), Some(View::Word(v)) if v.slides.is_none());
         if with_format {
             y += bar::FORMAT_BAR_HEIGHT;
@@ -1021,11 +1047,15 @@ impl App {
         if is_sheet {
             y += FORMULA_HEIGHT;
         }
+        if full {
+            y = 0.;
+        }
         y += self.notice_height(aw);
         let footer = if self.tabs.is_empty() { 0. } else { FOOTER_HEIGHT };
         let side = self.mail_merge_width(aw);
         self.content = [0., y, (aw - SCROLLBAR_WIDTH - side).max(1.), (ah - y - footer - SCROLLBAR_WIDTH).max(1.)];
         self.reserve_layout();
+        self.first_zoom();
         l.rect(0., y * e, w as f32, (ah - y) * e, t.workspace);
         let area = self.content;
         // A drawing failure only affects its own tab.
@@ -1053,15 +1083,21 @@ impl App {
         self.paint_balloons(&mut o, t);
         self.paint_writer_header_footer(&mut o, t);
         self.bars(&mut o, t);
-        self.top(&mut o, aw, t);
-        if slides && self.is_current_drawing() {
+        if full {
+            self.paint_full(&mut o, aw, t);
+        } else {
+            self.top(&mut o, aw, t);
+        }
+        if full {
+            // Only the document and the status bar.
+        } else if slides && self.is_current_drawing() {
             self.drawing_bar(&mut o, aw, t);
         } else if slides {
             self.slides_bar(&mut o, aw, t);
         } else if with_format {
             self.format(&mut o, aw, t);
         }
-        if is_sheet {
+        if is_sheet && !full {
             self.formula(&mut o, aw, t);
         }
         self.paint_notice(&mut o, aw, t);
@@ -1104,6 +1140,7 @@ impl App {
         self.paint_print(&mut o, aw, ah, t);
         self.paint_data(&mut o, aw, ah, t);
         self.paint_tools(&mut o, aw, ah, t);
+        self.paint_shared(&mut o, aw, ah, t);
         self.paint_menu(&mut o, aw, ah, t);
         self.paint_picker(&mut o, aw, ah, t);
         self.paint_prompt(&mut o, aw, ah, t);
@@ -1236,6 +1273,7 @@ impl App {
                 }
             }
             if is_sheet {
+                x += self.button(o, "Ver ▾", x, y, h, Action::Shared(shared::Cmd::ViewMenu), t) + 2.;
                 x += self.button(o, "Celdas ▾", x, y, h, calc_cells::order(calc_cells::CellsOp::Menu), t) + 2.;
                 x += self.button(o, "Datos ▾", x, y, h, Action::Dialog(dialog::Act::DataMenu), t) + 2.;
             }
@@ -1372,14 +1410,8 @@ impl App {
         o.push(Command::Rect { x: 0., y, w: aw, h: FOOTER_HEIGHT, color: t.bar });
         o.push(Command::Rect { x: 0., y, w: aw, h: 1. / self.e, color: t.line });
         let mut right = aw - 6.;
-        let zoom = match self.view() {
-            Some(View::Sheet(v)) => Some(v.zoom()),
-            Some(View::Word(v)) => Some(v.zoom),
-            Some(View::Slides(v)) => Some(v.zoom()),
-            _ => None,
-        };
-        if let Some(z) = zoom {
-            for (s, a) in [("+".to_string(), Action::Zoom(1)), (format!("{} %", (z * 100.).round()), Action::Zoom(0)), ("−".into(), Action::Zoom(-1))] {
+        if let Some(z) = self.zoom_now() {
+            for (s, a) in [("+".to_string(), Action::Zoom(1)), (format!("{} %", (z * 100.).round()), Action::Shared(shared::Cmd::Zoom(shared::zoom::Op::Menu))), ("−".into(), Action::Zoom(-1))] {
                 right -= self.width(&s, SIZE, false) + 20.;
                 self.button(o, &s, right, y + 1., FOOTER_HEIGHT - 2., a, t);
             }
@@ -1502,7 +1534,7 @@ impl App {
     fn find_box(&mut self, o: &mut Vec<Command>, aw: f32, y: f32, t: &Theme) {
         let Some(query) = self.query.clone() else { return };
         let changes = self.replacement.clone();
-        let w = 540f32.min(aw - 20.);
+        let w = 580f32.min(aw - 20.);
         let (x, y, h) = (aw - w - 24., y + 8., if changes.is_some() { 72. } else { 38. });
         o.push(Command::Rect { x, y, w, h, color: t.bar });
         o.extend(render::frame(x, y, w, h, 1., t.line));
@@ -1512,7 +1544,7 @@ impl App {
         let right_side = 258.;
         let options = self.option_buttons(o, x + w - right_side - 4., y + 6., t);
         let face = self.fonts.find("Carlito", false, false);
-        let any = !query.text.is_empty();
+        let any = !query.text.is_empty() || !self.shared.format.empty();
         for (i, (k, track, which)) in [(Some(query), "Buscar", FieldId::Search), (changes.clone(), "Reemplazar por", FieldId::ReplaceField)].into_iter().enumerate() {
             let Some(k) = k else { continue };
             let c = [x + 6., y + 6. + i as f32 * 34., (w - right_side - 12. - options).max(20.), 26.];
@@ -1631,7 +1663,7 @@ impl App {
                 v.matches.clear();
                 return;
             };
-            if let Some(h) = v.sheet().filter(|h| !s.is_empty() && h.num_cells() > 50_000) {
+            if let Some(h) = v.sheet().filter(|h| !master.empty() && h.num_cells() > 50_000) {
                 v.matches.clear();
                 let stop = Arc::new(AtomicBool::new(false));
                 let (l, em, n, p) = (v.workbook.clone(), self.sender.clone(), self.search_seq, stop.clone());
@@ -1674,6 +1706,7 @@ impl App {
     }
     fn close_search(&mut self) {
         (self.query, self.replacement, self.focus) = (None, None, None);
+        self.shared.format = Default::default();
         self.herr.list = None;
         self.find_again();
         for p in &mut self.tabs {
@@ -1702,11 +1735,12 @@ impl App {
         };
         let mouse = self.mouse;
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => v.set_zoom(new(v.zoom())),
-            Some(View::Word(v)) => v.set_zoom(new(v.zoom)),
+            Some(View::Sheet(v)) => v.set_zoom_at(new(v.zoom()), mouse),
+            Some(View::Word(v)) => v.set_zoom_at(new(v.zoom), mouse),
             Some(View::Slides(v)) => v.set_zoom_at(new(v.zoom()), mouse),
             _ => {}
         }
+        self.zoom_used();
     }
     fn convert(&mut self) {
         self.confirm_cell(0, 0);
@@ -1739,12 +1773,16 @@ impl App {
     }
 
     fn make(&mut self, a: Action) -> Option<WindowCommand> {
+        self.note_order(a);
         if !matches!(a, Action::FilterMark(_) | Action::FilterSort(_) | Action::FilterAccept) {
             self.filter = None;
         }
         match a {
             Action::Writer(m) => return self.writer_op(m),
-            Action::Dialog(d) => self.dialog_action(d),
+            Action::Dialog(d) => {
+                self.dialog_action(d);
+                return self.run_chosen();
+            }
             Action::Filter => self.toggle_filter(),
             Action::MailMerge(o) => return self.merge_cmd(o),
             Action::OpenHeaderFooter(footer) => self.open_header_footer(footer),
@@ -1767,6 +1805,7 @@ impl App {
             Action::FilterClose => {}
             Action::Data(d) => return self.data_op(d),
             Action::Herr(h) => return self.tools_op(h),
+            Action::Shared(c) => return self.shared_cmd(c),
             Action::Picker(o) => return self.picker_op(o),
             Action::Letters(o) => self.letters_op(o),
             Action::Lists(o) => self.lists_op(o),
@@ -1803,11 +1842,7 @@ impl App {
             }
             Action::ScrollSheetTabs(d) => self.first_sheet_tab = (self.first_sheet_tab as i32 + d).max(0) as usize,
             Action::Zoom(d) => self.zoom(d),
-            Action::Fit => {
-                if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-                    v.fit_width();
-                }
-            }
+            Action::Fit => return self.shared_cmd(shared::Cmd::Zoom(shared::zoom::Op::Set(shared::zoom::Choice::Width))),
             Action::Warnings => self.show_warnings = !self.show_warnings,
             Action::Next(d) => self.next(d),
             Action::CloseSearch => self.close_search(),
@@ -1824,7 +1859,7 @@ impl App {
             }
             Action::New => self.new_workbook(),
             Action::NewDocument => self.new_document(),
-            Action::NewCustom | Action::RecentMenu(_) | Action::Recent(_) => return self.suite_cmd(a),
+            Action::NewCustom | Action::RecentMenu(_) => return self.suite_cmd(a),
             Action::Save => return self.save(After::Nothing),
             Action::SaveAs => {
                 self.following = After::Nothing;
@@ -1939,6 +1974,10 @@ impl App {
                 self.layout_drag(x, y);
                 return (true, self.cursor_layout());
             }
+            Drag::Text => {
+                self.drag_text(x, y);
+                return (true, Cursor::Arrow);
+            }
             Drag::Selection => {
                 match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                     Some(View::Sheet(v)) => v.drag(x, y),
@@ -1984,6 +2023,7 @@ impl App {
                 }
                 return (true, if rows { Cursor::RowResize } else { Cursor::ColResize });
             }
+            Drag::Break => return self.break_drag(x, y),
             Drag::Impress => return self.slides_drag(x, y),
             Drag::No => {}
         }
@@ -1999,6 +2039,8 @@ impl App {
                     if let Some(rows) = v.split_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
                     } else if let Some((rows, _)) = v.border_at(x, y) {
+                        if rows { Cursor::RowResize } else { Cursor::ColResize }
+                    } else if let Some((rows, _)) = v.break_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
                     } else if let Some((_, size)) = v.object_at(x, y) {
                         if size { Cursor::Crosshair } else { Cursor::Arrow }
@@ -2131,6 +2173,9 @@ impl App {
         }
         if inside(self.content, x, y) {
             self.focus = None;
+            if times == 2 && self.double_click_chart(x, y) {
+                return None;
+            }
             if self.is_presentation() {
                 return self.slides_click(x, y, m, times);
             }
@@ -2157,6 +2202,11 @@ impl App {
                 }
             }
             if self.press_layout(x, y, times) {
+                return None;
+            }
+            if times == 1 && !m.shift && self.hold_text(x, y) {
+                self.writer.ctrl = m.ctrl;
+                self.dnd = Drag::Text;
                 return None;
             }
             match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -2191,7 +2241,14 @@ impl App {
             }
             Drag::Border { rows, i } => self.release_border(rows, i, x, y),
             Drag::Split { rows } => self.release_split(rows, x, y),
+            Drag::Break => self.release_break(x, y),
             Drag::WriterLayout => self.layout_release(x, y),
+            Drag::Text => {
+                if self.let_go_text(x, y) {
+                    return None;
+                }
+                a = Drag::Selection;
+            }
             Drag::Cells { from, cell } => {
                 if self.drop_cells(from, cell, x, y) {
                     return None;
@@ -2237,7 +2294,13 @@ impl App {
                 }
                 d
             }
-            Some(View::Word(v)) if !v.has_selection() || v.editor().is_some() => v.link_at(x, y)?,
+            Some(View::Word(v)) if !v.has_selection() || v.editor().is_some() => match v.link_at(x, y) {
+                Some(d) => d,
+                None => {
+                    self.form_click(x, y);
+                    return None;
+                }
+            },
             _ => return None,
         };
         // In a document being edited, a click places the cursor: links open with Ctrl.
@@ -2252,7 +2315,7 @@ impl App {
         if ooxml::is_safe_link(&d) {
             return Some(WindowCommand::OpenExternal(d));
         }
-        self.tabs[self.current].note = Some("Este enlace no se abre por seguridad".into());
+        self.ask_file_link(&d);
         None
     }
     pub fn press_middle(&mut self, x: f32, y: f32) {
@@ -2303,6 +2366,9 @@ impl App {
             return self.print_wheel(dy);
         }
         if self.picker_wheel(dy) || self.prompt.is_some() || self.menu.is_some() || self.header_footer_panel.is_some() || self.equation.is_some() || self.writer.dialog.is_some() || self.common_wheel(dy) {
+            return;
+        }
+        if self.shared_wheel(dy) {
             return;
         }
         if self.data.opened() {
@@ -2391,6 +2457,9 @@ impl App {
         if self.show.is_some() {
             return self.show_key(k);
         }
+        if let Some(r) = self.shared_panel_key(k, m, text) {
+            return r;
+        }
         if let Some(r) = self.access_key(k, m) {
             return r;
         }
@@ -2419,7 +2488,7 @@ impl App {
             return r;
         }
         if self.dialog.is_some() {
-            return self.dialog_key(k, m, text);
+            return self.dialog_key(k, m, text).or_else(|| self.run_chosen());
         }
         if self.header_footer_panel.is_some() {
             return self.header_footer_key(k, m, text);
@@ -2505,8 +2574,7 @@ impl App {
             return self.present(m.shift);
         }
         if k == Key::F5 {
-            self.reload();
-            return None;
+            return self.shared_cmd(shared::Cmd::File(shared::files::Op::Reload));
         }
         if k == Key::F7 && self.spell_panel_closed() {
             return self.make(Action::Spell(spelling::Oo::Check));
@@ -2684,6 +2752,8 @@ impl App {
 mod sheet_tests;
 #[cfg(test)]
 mod data_tests;
+#[cfg(test)]
+mod data_tools_tests;
 #[cfg(test)]
 mod calc_tests;
 #[cfg(test)]

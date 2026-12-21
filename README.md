@@ -28,12 +28,12 @@
 | App | For | Opens and saves |
 |---|---|---|
 | **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx`, `.txt`, `.md`, `.html` |
-| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv`, `.tab` |
+| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.xlsb`, `.csv`, `.tsv`, `.tab` |
 | **RustyImpress** | presentations | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
 | **RustyDraw** | drawings and diagrams | `.odg` (also opens `.otg` and `.fodg`) |
 | **RustyOffice** | launcher | new document, open, recent files |
 
-Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed. Shapes, charts and pivot tables cross between both families, and old `.xls` files bring their pictures, shapes, charts, conditional formatting and validation.
+Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed. Shapes, charts and pivot tables cross between both families, and old `.xls` files bring their pictures, shapes, charts, conditional formatting and validation.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="The RustyOffice launcher with recent files"></p>
 
@@ -89,18 +89,21 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Lists to choose from a library of bullets and numbers or made to measure level by level, and numbered headings (1, 1.1, 1.1.1, "Chapter 1"...) tied to the heading styles, kept in DOCX and ODT.
 - Rulers (View > Rulers, Ctrl+Shift+R), in centimetres or inches: drag margins, indents and tab stops; click to add a tab stop, drag it off to remove it, double-click for the exact measures.
 - Formatting marks (Ctrl+F10): paragraph ends, spaces, tabs, line and page breaks, on screen only.
-- Tables: rows and columns, merge and split, borders, shading, header rows, sorting, column widths by dragging, text to table and back, table properties (width, alignment, indent, repeated header, rows kept whole), AutoFormat with built-in looks, split and join tables.
+- Tables: rows and columns, merge and split, columns added and removed through merged cells, exact widths and heights, columns and rows shared out evenly, borders side by side with their line, thickness and colour, shading, header rows, sorting, column widths by dragging, text to table and back, table properties (width, alignment, indent, repeated header, rows kept whole), AutoFormat with built-in looks, split and join tables.
 - Formulas in table cells (`=SUM(ABOVE)`, `=A2*B3`, AVERAGE, MIN, MAX, COUNT, ROUND...) with number formats, updated on demand; kept as Word fields and as LibreOffice table formulas.
 - Images and shapes: select, move, resize, rotate, wrapping, border, crop, alt text, text boxes; exact position against the page, margin or text, and text on both sides, only before, only after or on the wider side.
 - Page, column and section breaks; page setup, including columns and page colour.
-- Page Format dialog per section: paper size (or custom), orientation, margins, header and footer distance, page number format and start, vertical alignment; so a landscape page in the middle of a document is a section break away.
+- Page Format dialog per section: paper size (or custom), orientation, margins, header and footer distance, page number format and start, vertical alignment; "Rotate the Page of the Selection" in the page menu turns some paragraphs sideways in one step. Up to 12 columns, equal or each with its width. Insert > Document brings in a whole DOCX, ODT, DOC or RTF.
 - Different odd and even headers and footers, "Page X of Y" in one step, page borders, a line between columns and a text watermark (saved as Word and LibreOffice do).
 - Line spacing (multiple, exact, at least), keep lines together and page break before, a Tabs dialog with leaders, and restart, continue or start numbering at N.
 - Captions (Figure, Table, Equation, Drawing) numbered with SEQ fields, and a table of figures with page numbers and links.
 - A navigator (Ctrl+F5) with headings, tables, images, comments and bookmarks that also moves whole chapters.
+- Charts (Insert > Chart) with a small grid to type or paste their data, edited later with a double-click; the data travels in a workbook inside the DOCX, as Word does.
 - Headers and footers edited in place (double-click) with page number, page count and date fields.
 - Track changes (shown like LibreOffice, recorded with Ctrl+Shift+C, accept or reject one or all), comparing two versions of a document, merging reviewed copies, and comments in the margin (add, reply, edit, resolve, delete).
-- Footnotes and endnotes, table of contents, hyperlinks (Ctrl+click opens web and mail links), bookmarks and cross-references, special characters.
+- Footnotes and endnotes with their numbering, hyperlinks (Ctrl+click opens web and mail links), bookmarks, special characters.
+- Cross-references to headings, captions, notes and numbered paragraphs, by text, number or page; a table of contents with its title, levels, leader and links; citations and a bibliography (APA or IEEE) from sources shared with Word and LibreOffice. F9 updates them all, also the ones other programs made.
+- Drag the selected text to move it, with Ctrl to copy it. AutoText (Ctrl+F3): keep a selection under a name and write it anywhere by its name.
 - Word count in the status bar; find and replace with match case and whole words.
 - Paste with formatting from other applications (HTML) and copy as HTML, with tables as real tables both ways; a chosen picture copies as an image; Save As plain text or HTML.
 - Drop caps; automatic hyphenation and a thesaurus (Ctrl+F7) with LibreOffice's hyphenation and MyThes dictionaries; line numbering; columns of different widths; a picture watermark.
@@ -126,9 +129,10 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Follows a locale (es-ES, es-MX, en-US, en-GB, en-AU, en-CA, en-IN, fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES): function names as LibreOffice shows them in that language (SOMME, SUMME, SOMMA, SOMA, SUMA…), argument separator, decimals and thousands, dates, month and day names, currency, booleans and error names are typed and shown in its conventions; the English names are always accepted too. Function help in autocompletion and the Function Wizard is in Spanish or English (English for the other languages). Files do not change with it: `=SOMME(A1;A2)` typed in French is saved as `SUM(A1,A2)` and opens as `=SUMME(A1;A2)` in German. Tools > Preferences > Locale chooses it; by default it follows the interface language and the system.
 - Pivot tables, subtotals and new sheets get labels in the locale's language ("Sum of", "Grand Total", "Sheet1"); CSV uses its separator and decimal point.
 - Format Cells: numbers, alignment, font, borders, fill, protection.
-- Conditional formatting with colour scales, icon sets and data bars, and sparklines.
+- Conditional formatting with colour scales, icon sets and data bars.
+- Sparklines (line, column, win or loss) and shapes with text, arrows and callouts: insert, move and edit; kept in XLSX and ODS.
 - Data validation with drop-down lists.
-- Charts: create, change the type, data, titles, legend and colours, move, resize; kept as real charts in XLSX and ODS (and in DOCX, ODT, PPTX and ODP).
+- Charts: columns, bars, lines, areas, pies, rings, scatter, bubbles, nets, stock and combined, stacked or 100%. One dialog with a live preview changes the data (by columns or rows, or series by series), titles, legend, data labels, axes (limits, logarithmic, reversed, grid lines, second axis), colours by series or point, markers, trend lines with their equation and error bars. Kept as real charts in XLSX and ODS, undone in one step.
 - Comments, hyperlinks and paste special (add, subtract, multiply, divide, transpose, skip empty cells, link, shift cells; only formulas, values, formats, comments or validation).
 - Select several ranges, rows or columns with Ctrl, to format, clear, copy (when they line up) or total them in the status bar. Drag a selection to move it, with Ctrl to copy it.
 - Insert and delete cells shifting the rest down, right, up or left; formulas, merged cells, conditional formatting, validation, charts and names follow.
@@ -139,11 +143,13 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Function Wizard (Ctrl+F2 or the fx button): categories, search, argument fields with live values and help in your language. AutoInput completes text from the same column as you type.
 - Split window into two or four panes with draggable split bars; named cell styles (Good, Bad, Heading, Accent, Note…) to apply, create, update and delete; both saved in XLSX and ODS.
 - The fill handle continues weekday and month names (Ctrl-drag toggles series and copy); sort options for case, natural order, custom weekday or month order and left to right.
-- Filters (AutoFilter, Standard Filter with one or two conditions joined by AND or OR, largest or smallest N or N %), multi-column sort, fill series, remove duplicates, text to columns.
+- Filters (AutoFilter, Standard Filter with one or two conditions joined by AND or OR, largest or smallest N or N %), by cell or text colour, advanced filter with criteria in cells and copy to another place, multi-column sort, fill series, remove duplicates, text to columns.
 - Name Box and Manage Names (Ctrl+F3) for named ranges with workbook or sheet scope.
 - Merge cells, freeze panes; insert, hide, move and copy rows, columns and sheets, tab colour. Protect a sheet or the workbook structure with an optional password and a choice of what stays allowed; Excel and LibreOffice passwords are understood and kept, never stored in clear.
-- Print area, page setup, actual size, scale or fit to N × M pages, rows and columns to repeat, manual page breaks. Insert Image anchored to a cell.
-- Data menu: pivot tables (create, change fields, refresh, fold), grouping with outline buttons and subtotals, CSV import with a preview and CSV save options, goal seek and descriptive statistics.
+- Print area, page setup, actual size, scale or fit to N × M pages, rows and columns to repeat. Headers and footers with three zones, fields (page, pages, date, time, file, sheet) and different first and even pages; page break view with breaks to drag. Insert Image anchored to a cell.
+- Data menu: pivot tables (create, change fields, refresh, fold), grouping with outline buttons and subtotals, CSV import with a preview and CSV save options, goal seek, consolidate, scenarios, multiple operations (data tables) and a solver: simplex with whole numbers, and simple nonlinear problems.
+- Statistics on a new sheet: descriptive, correlation, covariance, regression, ANOVA, t and F tests, moving average and histogram. Table looks in any colour.
+- Trace precedents, dependents and errors with arrows, and a list of the errors of the sheet.
 </details>
 
 | Conditional formatting | Pivot tables |
@@ -158,7 +164,7 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 <details>
 <summary>Everything RustyImpress does today</summary>
 
-- Slides with shapes, tables, charts, SmartArt, gradients and images.
+- Slides with shapes, tables, charts, SmartArt, gradients and images. Charts are inserted and edited with the same dialog as in RustyWriter and RustyCalc, with their data in a workbook inside the PPTX.
 - A thumbnail panel: new slide from a master layout, change a slide's layout, duplicate, delete, hide, reorder by dragging. A slide sorter (grid of thumbnails, drag to reorder); Ctrl and Shift pick several slides to drag, duplicate, delete or hide together, and hidden slides are greyed and skipped in the show.
 - View > Master edits masters and layouts on the canvas, with undo. Design > Background (colour, picture or none, for one slide or all) and Design > Colours and Fonts (eight built-in designs written to the theme).
 - Several masters: add, duplicate, rename and delete masters and layouts (right click on the master panel).
@@ -212,7 +218,14 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **Export as PDF:** searchable text, with options for page range, odd or even pages, lossless or JPEG images at 75 to 600 dpi, bookmarks from headings, sheets or slides, active links (web and table of contents jumps), comments as PDF notes, in the margin or at the end, PDF/A-2b, title, author, subject and keywords, and passwords to open and for permissions (AES-256). The options are remembered; the passwords never are.
 - **Printing (Ctrl+P):** an in-app dialog with the CUPS printer and its state, copies and collation, page range (all, current, selection or "1-3, 5"), odd or even pages, reverse order, greyscale, duplex on the long or short edge or one side at a time, orientation, paper size, 1 to 16 pages per sheet, brochures, and a live preview. RustyWriter prints comments in the margin, at the end or on their own. RustyCalc prints the selection, the active sheet or the whole workbook, keeping the print area and repeated title rows; RustyImpress prints slides, notes pages, handouts with 1 to 9 slides per page, or the outline. Without CUPS or printers, it opens the PDF in your viewer.
 - **Recovery and templates:** recovery copies of unsaved work (offered back after a crash) and optional autosave; File > New from template, with built-in letter, CV, report, fax, invoice, quote, monthly budget, weekly timetable and blank presentations, plus your own from the XDG templates folder; File > Save as template.
-- **Find and replace** with match case, whole words and regular expressions (Alt+C, Alt+W, Alt+R), and **Find All** with a list of every match and where it is.
+- **View:** zoom to the page width, the whole page or an exact percentage (the last one is remembered), two, three or four pages side by side in RustyWriter, Ctrl+wheel, and full screen editing with Ctrl+Shift+J.
+- **Files:** save a copy, save all, close all, reload or go back to the saved version, and recent documents with preview and pinned ones first.
+- **Command palette** (Shift+Esc): find any menu command by its name. Ctrl+Shift+Y repeats the last command.
+- **Form fields** in DOCX and ODT: fill in check boxes, lists, dates and text (content controls and the old form fields), going from one to the next with Tab, also in documents protected as forms; Insert > Form Fields makes them.
+- **Links to files** ask before opening, and never open programs or network paths.
+- **Send by email** (File menu): your mail program opens with a copy attached, and you send it.
+- **QR codes** as pictures, made on your computer.
+- **Find and replace** with match case, whole words and regular expressions (Alt+C, Alt+W, Alt+R), by format and by style (Alt+F: font, size, colour, bold, italic, underline, strikethrough, paragraph or cell style), and **Find All** with a list of every match and where it is.
 - **Passwords:** opens password-protected docx, xlsx and pptx (Agile and Standard encryption) and odt, ods, odp and odg (AES with PBKDF2 or Argon2id, and the old Blowfish), and old `.doc`, `.xls` and `.ppt` (XOR, RC4 and RC4 CryptoAPI; saved as docx, xlsx or pptx with the same password); keeps them encrypted with the same password when saving, and offers File > Save with Password… and File > Remove Password. Documents with a password to modify, or recommended read-only, open read-only (docx, xlsx, pptx, OpenDocument, `.doc` and `.xls`) until you type it or choose to edit; Save As makes an unrestricted copy, and both can be set or removed when saving. Passwords are never stored, and protected documents never get plaintext copies: recovery copies and autosave are encrypted with the same password, print previews are removed with the document, and copies in plain formats are asked about first.
 - **File > Properties:** title, subject, author, keywords, comments, category, dates and statistics, saved in the file's metadata.
 - **Clipboard:** copy offers every format another program may want (text, HTML, PNG, editable shapes) and makes each one only when it is pasted; images from other programs paste into documents, cells and slides. Works on Wayland, X11, Windows and macOS; the middle-click selection (PRIMARY) works on X11 and on Wayland compositors that have it, in documents, text boxes and text fields.
@@ -236,15 +249,18 @@ Pre-release packages are on the [releases page](https://github.com/mixtoko/rusty
 
 | System | x86_64 / x64 | aarch64 / Arm64 |
 |---|---|---|
-| **Windows 10 and 11** | [installer `…-windows-x64-setup.exe`, portable `…-windows-x64.zip`](https://github.com/mixtoko/rustyoffice/releases) | [installer `…-windows-arm64-setup.exe`, portable `…-windows-arm64.zip`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Windows 10 and 11** | [installer `…-windows-x64-setup.exe`, package `…-windows-x64.msi`, portable `…-windows-x64.zip`](https://github.com/mixtoko/rustyoffice/releases) | [installer `…-windows-arm64-setup.exe`, package `…-windows-arm64.msi`, portable `…-windows-arm64.zip`](https://github.com/mixtoko/rustyoffice/releases) |
 | **macOS 11 or later** | [universal `…-macos-universal.dmg`](https://github.com/mixtoko/rustyoffice/releases) (Intel and Apple silicon) | same `.dmg` |
 | **Debian, Ubuntu, Mint** | [`rustyoffice_…_amd64.deb`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice_…_arm64.deb`](https://github.com/mixtoko/rustyoffice/releases) |
-| **Fedora, openSUSE, RHEL** | [`rustyoffice-….x86_64.rpm`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-….aarch64.rpm`](https://github.com/mixtoko/rustyoffice/releases) |
-| **Any Linux** | [`RustyOffice-…-x86_64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-x86_64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) | [`RustyOffice-…-aarch64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-aarch64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Fedora, openSUSE, RHEL 10** | [`rustyoffice-….x86_64.rpm`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-….aarch64.rpm`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Arch Linux, Manjaro** | [`rustyoffice-bin-…-x86_64.pkg.tar.zst`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-bin-…-aarch64.pkg.tar.zst`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Alpine Linux** | [`rustyoffice-…-alpine-x86_64.apk`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-…-alpine-aarch64.apk`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Any Linux** | [`rustyoffice-…-linux-x86_64.flatpak`](https://github.com/mixtoko/rustyoffice/releases), [`….snap`](https://github.com/mixtoko/rustyoffice/releases), [`RustyOffice-…-x86_64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-x86_64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-…-linux-aarch64.flatpak`](https://github.com/mixtoko/rustyoffice/releases), [`….snap`](https://github.com/mixtoko/rustyoffice/releases), [`RustyOffice-…-aarch64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-aarch64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) |
 
 ### Install
 #### Windows (10 and 11, x64 or Arm64)
-- **Installer:** run `rustyoffice-VERSION-windows-x64-setup.exe` (or `-arm64-`). It installs for your user only, with no administrator rights, and adds RustyOffice, RustyWriter, RustyCalc and RustyImpress to the Start menu. The installer is not code-signed yet, so SmartScreen may say the publisher is unknown: click *More info*, then *Run anyway*. Uninstall it from *Settings > Apps*.
+- **Installer:** run `rustyoffice-VERSION-windows-x64-setup.exe` (or `-arm64-`). It installs for your user only, with no administrator rights, and adds RustyOffice, RustyWriter, RustyCalc, RustyImpress and RustyDraw to the Start menu. The installer is not code-signed yet, so SmartScreen may say the publisher is unknown: click *More info*, then *Run anyway*. Uninstall it from *Settings > Apps*.
+- **MSI package**, for administrators and unattended installations: `msiexec /i rustyoffice-VERSION-windows-x64.msi /qn` installs for the current user; add `ALLUSERS=1` (from an administrator's console) to install for everyone, and `ADDLOCAL=Main` to leave RustyOffice out of "Open with". Opened with a double click, it asks what to install. A newer `.msi` replaces the previous one, in the same scope; `msiexec /x FILE.msi /qn` uninstalls it. The installer and the MSI package cannot be installed at the same time.
 - **Portable:** unzip `rustyoffice-VERSION-windows-x64.zip` anywhere and run `rustyoffice.exe`. `rustyoffice.exe --component rustywriter` (or `rustycalc`, `rustyimpress`) opens a component directly.
 
 #### macOS (11 Big Sur or later, Apple silicon and Intel)
@@ -261,11 +277,16 @@ You only need to do this once.
 | Distribution | Package | Install with |
 |---|---|---|
 | Debian, Ubuntu, Mint | `rustyoffice_VERSION_amd64.deb` (`_arm64.deb`) | `sudo apt install ./rustyoffice_*.deb` |
-| Fedora, openSUSE, RHEL | `rustyoffice-VERSION.x86_64.rpm` (`.aarch64.rpm`) | `sudo dnf install ./rustyoffice-*.rpm` |
+| Fedora, RHEL 10 and its rebuilds | `rustyoffice-VERSION.x86_64.rpm` (`.aarch64.rpm`) | `sudo dnf install ./rustyoffice-*.rpm` |
+| openSUSE | the same `.rpm` | `sudo zypper install --allow-unsigned-rpm ./rustyoffice-*.rpm` |
+| Arch Linux, Manjaro | `rustyoffice-bin-VERSION-1-x86_64.pkg.tar.zst` (`-aarch64`) | `sudo pacman -U ./rustyoffice-bin-*.pkg.tar.zst` |
+| Alpine 3.22 or later | `rustyoffice-VERSION-alpine-x86_64.apk` (`-aarch64`) | `sudo apk add --allow-untrusted ./rustyoffice-*.apk` |
+| Any distribution, Flatpak | `rustyoffice-VERSION-linux-x86_64.flatpak` (`-aarch64`) | `flatpak install --user ./rustyoffice-*.flatpak` (gets the runtime from Flathub) |
+| Any distribution with snapd | `rustyoffice-VERSION-linux-x86_64.snap` (`-aarch64`) | `sudo snap install --dangerous ./rustyoffice-*.snap` (it is not in the store, so snapd asks for that option) |
 | Any distribution | `RustyOffice-VERSION-x86_64.AppImage` (`-aarch64`) | `chmod +x RustyOffice-*.AppImage`, then run it |
 | Any distribution, no root | `rustyoffice-VERSION-linux-x86_64.tar.gz` (`-aarch64`) | unpack it and run `./install.sh` (into `~/.local`; `./install.sh --uninstall` removes it) |
 
-It works on Wayland and X11, with a native clipboard on both (no `wl-clipboard` or `xclip`): text, formatting, tables and images both ways and middle-click paste of the selection; on X11 the copied content stays available after the window closes. Linux builds need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 or newer).
+It works on Wayland and X11, with a native clipboard on both (no `wl-clipboard` or `xclip`): text, formatting, tables and images both ways and middle-click paste of the selection; on X11 the copied content stays available after the window closes. Linux builds need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 or newer); the Alpine package is built for musl.
 
 ## Build from source
 You need a recent stable Rust toolchain.
@@ -281,9 +302,10 @@ On Windows and macOS, `cargo build --release -p app` builds `target/release/rust
 
 ## Status and roadmap
 RustyOffice is an alpha: it is used for real documents every day, but expect rough edges. Things that do not work yet:
-- Macros are kept when saving, but never run. The "password to modify" of old `.ppt` files is not read.
+- Macros are kept when saving (except those of `.xlsb` and the old binary formats), but never run. The "password to modify" of old `.ppt` files is not read.
 - OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
 - RustyCalc's function help and argument names exist only in Spanish and English; other languages show the English help. Indian thousands grouping (lakhs) is not supported.
+- Find by format finds text with a format, but replacing only changes the text, not the format. Links to files are not kept in slides.
 - Windows and macOS builds are new and less tested than Linux.
 
 ## Contributing

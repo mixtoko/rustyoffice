@@ -159,6 +159,21 @@ impl Sheets {
         let e = self.tree.from_text(&format!("<{pre}dxf>{x}</{pre}dxf>"));
         self.put("dxfs", e)
     }
+    /// Differential format for a filter by colour. Whatever is coloured, it goes in the fill;
+    /// without a colour it means no background, or the automatic colour.
+    pub fn filter_dxf(&mut self, color: Option<u32>) -> Result<usize, String> {
+        let pre = self.pre();
+        if self.tree.root.child("dxfs").is_none() {
+            let e = self.tree.from_text(&format!("<{pre}dxfs count=\"0\"/>"));
+            insert(&mut self.tree.root, e, ORDER);
+        }
+        let fill = match color.map(|c| c & 0xFFFFFF) {
+            Some(c) => format!("<{pre}patternFill patternType=\"solid\"><{pre}fgColor rgb=\"FF{c:06X}\"/><{pre}bgColor rgb=\"FF{c:06X}\"/></{pre}patternFill>"),
+            None => format!("<{pre}patternFill patternType=\"none\"/>"),
+        };
+        let e = self.tree.from_text(&format!("<{pre}dxf><{pre}fill>{fill}</{pre}fill></{pre}dxf>"));
+        self.put("dxfs", e)
+    }
     fn code(&self, id: u32) -> String {
         let own = self.tree.root.child("numFmts").and_then(|l| l.elems().find(|f| f.attr("numFmtId").and_then(|i| i.parse().ok()) == Some(id)).and_then(|f| f.attr("formatCode")));
         own.unwrap_or_else(|| ooxml::format::builtin(id).unwrap_or("General").into())

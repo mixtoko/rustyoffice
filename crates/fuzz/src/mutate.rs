@@ -383,7 +383,7 @@ pub fn zip_package(r: &mut Rng, b: &mut Vec<u8>, other: &[u8], dict: &[&str]) {
     match r.below(12) {
         0..=7 => {
             // Mostly the parts with content, not the mimetype or content types.
-            let xmls: Vec<usize> = (0..e.len()).filter(|&i| is_xml(&e[i].0, &e[i].1)).collect();
+            let xmls: Vec<usize> = (0..e.len()).filter(|&i| is_xml(&e[i].0, &e[i].1) || e[i].0.ends_with(".bin")).collect();
             let i = if !xmls.is_empty() && !r.one_in(5) { *r.pick(&xmls) } else { r.below(e.len()) };
             for _ in 0..r.len(4).max(1) {
                 if is_xml(&e[i].0, &e[i].1) && !r.one_in(6) {

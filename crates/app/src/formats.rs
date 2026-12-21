@@ -18,7 +18,7 @@ pub fn foreign(e: &str) -> Option<String> {
 const FLAT_ODF: &[&str] = &["fodt", "fods", "fodp", "fodg"];
 
 /// Legacy binary formats: read, never written.
-const OLD: &[&str] = &["doc", "dot", "xls", "xlt", "ppt", "pps", "pot"];
+const OLD: &[&str] = &["doc", "dot", "xls", "xlt", "xlsb", "ppt", "pps", "pot"];
 pub fn legacy(p: &Path) -> bool {
     OLD.contains(&extension(p).as_str())
 }
@@ -102,7 +102,7 @@ pub fn kind(p: &Path) -> Option<odf::Kind> {
             binary::Kind::Sheet => Some(odf::Kind::Sheet),
             binary::Kind::Presentation => Some(odf::Kind::Presentation),
             binary::Kind::Encrypted => Some(match extension(p).as_str() {
-                "xls" | "xlt" | "xlsx" | "xlsm" | "xltx" | "xltm" => odf::Kind::Sheet,
+                "xls" | "xlt" | "xlsb" | "xlsx" | "xlsm" | "xltx" | "xltm" => odf::Kind::Sheet,
                 "ppt" | "pps" | "pot" | "pptx" | "pptm" | "ppsx" | "potx" => odf::Kind::Presentation,
                 _ => odf::Kind::Text,
             }),
@@ -111,7 +111,20 @@ pub fn kind(p: &Path) -> Option<odf::Kind> {
     if is_rtf(p) {
         return Some(odf::Kind::Text);
     }
+    if extension(p) == "xlsb" {
+        return Some(odf::Kind::Sheet);
+    }
     odf(p).or_else(|| plain(p).map(|_| odf::Kind::Text))
+}
+
+/// An .xlsb as XLSX; any other file, as it is.
+fn xlsb(p: &Path, b: Vec<u8>, mut warnings: Vec<String>) -> Result<(Vec<u8>, Vec<String>), String> {
+    if extension(p) != "xlsb" || !binary::xlsb::is_xlsb(&b) {
+        return Ok((b, warnings));
+    }
+    let c = binary::xlsb::to_xlsx(&b).map_err(|e| format!("{FOREIGN}{e}"))?;
+    warnings.extend(c.warnings);
+    Ok((c.bytes, warnings))
 }
 
 /// Reads a file as OOXML: the file itself, or its translation if it is OpenDocument; with its warnings.
@@ -122,7 +135,7 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
         let mut b = b;
         if kind == Some(binary::Kind::Encrypted) {
             if let Some(r) = crate::encrypted::open_office(p, &b) {
-                return r;
+                return r.and_then(|(b, w)| xlsb(p, b, w));
             }
             b = crate::encrypted::open_legacy(p, &b)?;
             kind = binary::kind(&b);
@@ -145,7 +158,7 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
     match odf(p) {
         None => match plain(p) {
             Some(f) => document::plain::to_docx(&b, f),
-            None => Ok((b, vec![])),
+            None => xlsb(p, b, vec![]),
         },
         Some(t) => {
             let b = crate::encrypted::open_odf(p, b)?;
@@ -178,7 +191,7 @@ fn noted(mut q: Package) -> Package {
 
 /// Whether what the tab holds is a translation and not the file itself.
 fn translated(p: &Path) -> bool {
-    is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some()
+    extension(p) == "xlsb" || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some()
 }
 
 /// Whether writing to `target` means writing OpenDocument: by the extension or, if it is the tab's
@@ -256,7 +269,7 @@ pub fn to_ooxml(name: &str) -> String {
     let (base, ext) = name.rsplit_once('.').unwrap_or((name, ""));
     match ext.to_lowercase().as_str() {
         "odt" | "ott" | "fodt" | "doc" | "dot" | "rtf" | "txt" | "text" | "log" | "md" | "markdown" | "mkd" | "html" | "htm" | "xhtml" => format!("{base}.docx"),
-        "ods" | "ots" | "fods" | "xls" | "xlt" => format!("{base}.xlsx"),
+        "ods" | "ots" | "fods" | "xls" | "xlt" | "xlsb" => format!("{base}.xlsx"),
         "odp" | "otp" | "fodp" | "ppt" | "pps" | "pot" => format!("{base}.pptx"),
         _ => name.to_string(),
     }
@@ -279,7 +292,8 @@ pub fn warn_once(target: &Path, warnings: &[String]) -> Option<String> {
 /// Formats each kind of tab can be saved in with Save As.
 pub const TEXT_EXTS: &[&str] = &["docx", "odt", "txt", "html", "htm", "md", "rtf"];
 pub const SHEET_EXTS: &[&str] = &["xlsx", "ods", "csv", "tsv", "tab"];
-/// What each component also opens, without offering itself to the system as its program.
+/// What each component also opens. The packages offer it in "Open with", never as the default;
+/// on Linux web pages are left out, where the first program found can end up being the default.
 pub const PLAIN_TEXT_EXTS: &[&str] = &["txt", "text", "log", "md", "markdown", "mkd", "html", "htm", "xhtml"];
 pub const SLIDES_EXTS: &[&str] = &["pptx", "odp"];
 /// Drawings only save as ODG; PDF, PNG and SVG go through export.

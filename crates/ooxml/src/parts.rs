@@ -13,9 +13,8 @@ pub fn rels_path(part: &str) -> String {
     let (d, n) = part.rsplit_once('/').unwrap_or(("", part));
     if d.is_empty() { format!("_rels/{n}.rels") } else { format!("{d}/_rels/{n}.rels") }
 }
-/// New part, with its content type and its relationship. Returns the relationship id.
-pub fn add_part(q: &mut Package, from: &str, part: &str, b: Vec<u8>, kind: &str, content: &str) -> Result<String, Error> {
-    q.set(part, b);
+/// Says what a part holds.
+pub fn add_type(q: &mut Package, part: &str, content: &str) -> Result<(), Error> {
     edit(q, "[Content_Types].xml", |a| {
         let pre = a.root.prefix().to_string();
         let mut e = a.new(&if pre.is_empty() { "Override".into() } else { format!("{pre}:Override") });
@@ -23,7 +22,12 @@ pub fn add_part(q: &mut Package, from: &str, part: &str, b: Vec<u8>, kind: &str,
         e.set_attr("ContentType", content);
         a.root.children.push(Child::E(e));
         Ok(())
-    })?;
+    })
+}
+/// New part, with its content type and its relationship. Returns the relationship id.
+pub fn add_part(q: &mut Package, from: &str, part: &str, b: Vec<u8>, kind: &str, content: &str) -> Result<String, Error> {
+    q.set(part, b);
+    add_type(q, part, content)?;
     let r = rels_path(from);
     if !q.exists(&r) {
         q.set(&r, b"<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());

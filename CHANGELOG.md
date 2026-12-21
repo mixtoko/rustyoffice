@@ -15,6 +15,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   1.1.1) tied to the heading styles, and formatting marks (Ctrl+F10).
 - Rulers (View > Rulers) with margins, indents and tab stops to drag, and one Paragraph dialog with
   spacing, text flow, tab stops with leaders, borders, shading and drop cap; kept in DOCX and ODT.
+- Cross-references to headings, captions, notes and numbered paragraphs, table of contents options,
+  citations and bibliography, all updated with F9 and kept in DOCX and ODT.
+- Table columns change through merged cells; exact widths and heights, even columns and rows, and
+  borders by side. Pages turned for a selection, up to 12 columns of any width, note numbering,
+  Insert > Document, every shape of the drawing gallery, AutoText (Ctrl+F3) and dragging the
+  selected text.
 - Alphabetical index: mark entries and subentries (Insert > Index Entry), then build or update the
   index with page numbers and letter headings; kept as Word `XE`/`INDEX` fields and LibreOffice
   alphabetical indexes.
@@ -52,6 +58,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   or copy them, with formulas, merged cells, conditional formatting, validation, charts and names corrected.
 - Row height and column width by number or optimal, fill in four directions, more series and lists,
   format brush, show formulas, paste as link, and the usual spreadsheet shortcuts.
+- Data tools: three-zone headers and footers with fields and first and even pages, page breaks to drag,
+  filters by colour and with criteria in cells, formula tracer and error list, consolidate, scenarios,
+  multiple operations, solver, regression, ANOVA, t and F tests, histogram and table looks.
+- Sparklines and drawn shapes can be inserted and edited, and are kept in XLSX and ODS.
 
 ### RustyImpress and RustyDraw
 - Curves, polygons and polylines, point editing (F8), merging and subtracting shapes, own glue points, fixed guides and a searchable shape library.
@@ -74,6 +84,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   charts and pictures copy out as PNG.
 
 ### Every app
+- Zoom to the page width, the whole page or an exact percentage, several pages side by side, full
+  screen (Ctrl+Shift+J), command palette (Shift+Esc) and repeat the last command (Ctrl+Shift+Y).
+- Save a copy, save all, close all, go back to the saved version, and pinned recent documents.
+- Form fields in DOCX and ODT can be filled in and created; find by format and style; QR codes;
+  send a copy by email; links to local files open after asking, never programs or network paths.
 - Fewer losses between formats: shapes are kept in ODT and DOCX in both directions; pivot tables in ODS
   and XLSX, with groups, order and hidden items; `.xls` files bring pictures, shapes, charts,
   conditional formatting and validation.
@@ -85,6 +100,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - LibreOffice's keyboard shortcuts in each interface language: in English Ctrl+N is now New and
   Ctrl+K a hyperlink (before, bold and italic). Spanish keeps its own, or takes LibreOffice's in
   Preferences. Help > Keyboard Shortcuts lists them, and menus and tooltips show the real ones.
+- Charts in RustyWriter and RustyImpress: insert them, type or paste their data and edit them later,
+  with the same dialog as RustyCalc, now with every option: data labels, stacking, axis scales, second
+  axis, markers, trend lines, error bars, colours by point, smooth lines and rows or columns.
+- New kinds of chart: ring, net, bubbles, stock and columns with lines.
 - Print: odd or even pages, reverse order, greyscale, 1 to 16 pages per sheet, brochures, one side at
   a time, comments in RustyWriter, and handouts and outline in RustyImpress, all seen in the preview.
 - PDF export: PDF/A-2b, image resolution, keywords, and AES-256 passwords and permissions; the
@@ -112,6 +131,20 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   demand (HTTPS, pinned catalog, SHA-256 per file) or installs them from an `.oxt`.
 - Clipboard with every format on Wayland, X11, Windows and macOS, made only when another program
   asks; images paste from other programs; PRIMARY selection on Wayland.
+- WMF, EMF and EMF+ pictures are drawn in every format, as vectors in PDF, and keep their original
+  when saving.
+- Old `.doc` files bring their comments, text boxes, floating pictures and shapes; old `.ppt` files
+  their tables, embedded charts and objects (as pictures), gradients, free forms and transitions.
+- `.xlsb` workbooks open in RustyCalc (values, formulas, formats, names, notes, charts and pictures)
+  and are saved as `.xlsx`.
+
+### Packages
+- New packages: MSI for Windows (x64 and Arm64; for one user or for everyone, with optional "Open with"
+  entries), Snap and Alpine Linux (x86_64 and aarch64). Draft manifests for Snap and Scoop too.
+- Flat OpenDocument, `.xlsb`, template, text, Markdown and HTML files are declared on every system, and
+  never become the default. The `.deb` and `.rpm` recommend the libraries the window needs.
+- The menus of Linux desktops show the programs in English, or in any language of the interface,
+  instead of always in Spanish.
 
 ### Security
 - Foreign clipboard data is parsed under strict limits (size, cells, nesting, time) and can never

@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WiX source of the MSI. Built by msi.sh, which passes:
+       Version     full version, for the texts        MsiVersion  x.y.z, all Windows Installer accepts
+       Src         folder with the files              License     the licence as RTF
+     One package for both scopes: for the current user by default (no administrator needed), for
+     everyone with `msiexec /i … ALLUSERS=1`. The shortcuts and the "Open with" entries come from
+     `rustyoffice` with the options package and wix. Nothing here takes the default from another
+     program. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+  <Package Name="RustyOffice" Manufacturer="RustyOffice contributors" Version="$(MsiVersion)" UpgradeCode="60C2807E-5B7F-4C84-95FD-CECC7AC9EC1E" Scope="perUserOrMachine" InstallerVersion="500" Compressed="yes">
+    <!-- Pre-releases share the number of their release, so an equal version is an upgrade too. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of RustyOffice is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <!-- The .exe installer uses the same folder and registry entries: only one of them at a time. -->
+    <Property Id="INNOUSER" Secure="yes">
+      <RegistrySearch Id="InnoUser" Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\{DD91717E-6B37-4964-943F-CF24AF375D5A}_is1" Name="UninstallString" Type="raw" />
+    </Property>
+    <Property Id="INNOMACHINE" Secure="yes">
+      <RegistrySearch Id="InnoMachine" Root="HKLM" Key="Software\Microsoft\Windows\CurrentVersion\Uninstall\{DD91717E-6B37-4964-943F-CF24AF375D5A}_is1" Name="UninstallString" Type="raw" />
+    </Property>
+    <Launch Condition="Installed OR (NOT INNOUSER AND NOT INNOMACHINE)" Message="RustyOffice was installed with its .exe installer. Uninstall it first from Settings &gt; Apps, then install this package." />
+
+    <Icon Id="Product.ico" SourceFile="$(Src)\icons\rustyoffice.ico" />
+    <Property Id="ARPPRODUCTICON" Value="Product.ico" />
+    <Property Id="ARPCOMMENTS" Value="RustyOffice $(Version)" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/mixtoko/rustyoffice" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/mixtoko/rustyoffice/issues" />
+
+    <!-- Per user, Windows turns this into %LOCALAPPDATA%\Programs. -->
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="RustyOffice" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="RustyOffice" Description="The program and its Start menu shortcuts." AllowAbsent="no" Display="expand">
+      <ComponentGroupRef Id="Files" />
+      <ComponentGroupRef Id="Shortcuts" />
+      <ComponentRef Id="Marker" />
+      <Feature Id="OpenWith" Title="Offer in &quot;Open with&quot;" Description="Lists the programs in &quot;Open with&quot; for the documents they open. Your default programs do not change.">
+        <ComponentGroupRef Id="OpenWith" />
+      </Feature>
+    </Feature>
+
+    <ui:WixUI Id="WixUI_FeatureTree" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(License)" />
+  </Package>
+
+  <Fragment>
+    <ComponentGroup Id="Files" Directory="INSTALLFOLDER">
+      <Files Include="$(Src)\**" />
+    </ComponentGroup>
+    <!-- Tells the .exe installer that this package is here. -->
+    <Component Id="Marker" Directory="INSTALLFOLDER">
+      <RegistryKey Root="HKMU" Key="Software\RustyOffice" ForceDeleteOnUninstall="yes" />
+      <RegistryValue Root="HKMU" Key="Software\RustyOffice\Installer" Name="Msi" Value="$(Version)" Type="string" KeyPath="yes" />
+    </Component>
+  </Fragment>
+</Wix>

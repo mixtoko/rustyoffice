@@ -9,7 +9,7 @@ mod shapes;
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const T: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-const NAMESPACES: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\"";
+const NAMESPACES: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" mc:Ignorable=\"w14\"";
 
 /// Known style names: ODF, Word identifier and Word name.
 pub const KNOWN: &[(&str, &str, &str)] = &[
@@ -219,6 +219,16 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         }
         parts.push((format!("word/{name}"), xml.into_bytes()));
     }
+    if !d.sources.is_empty() {
+        use ooxml::bibliography as bib;
+        rels.set("customXml", "../customXml/item1.xml", false);
+        let mut r = Rels::default();
+        r.set("customXmlProps", "itemProps1.xml", false);
+        parts.push(("customXml/item1.xml".into(), bib::sources_xml(&d.sources, if d.numbered_citations { bib::Style::Ieee } else { bib::Style::Apa }).into_bytes()));
+        parts.push(("customXml/itemProps1.xml".into(), bib::properties_xml().into_bytes()));
+        parts.push(("customXml/_rels/item1.xml.rels".into(), r.xml().into_bytes()));
+        let _ = write!(kinds, "<Override PartName=\"/customXml/itemProps1.xml\" ContentType=\"{}\"/>", bib::PROPERTIES_TYPE);
+    }
     let books = super::charts::docx_parts(std::mem::take(&mut e.charts), &mut kinds, &mut parts);
     let mut exts = std::collections::BTreeSet::new();
     for (i, (n, b)) in d.media.iter().enumerate() {
@@ -339,6 +349,9 @@ impl DocxWriter<'_> {
             let (kind, query) = if m.sheet.is_empty() { ("textFile", format!("SELECT * FROM {}", m.url)) } else { ("native", format!("SELECT * FROM `{}$`", m.sheet)) };
             let _ = write!(o, "<w:mailMerge><w:mainDocumentType w:val=\"formLetters\"/><w:linkToQuery/><w:dataType w:val=\"{kind}\"/><w:query w:val=\"{}\"/><w:dataSource r:id=\"rId1\"/></w:mailMerge>", xml_escape(&query));
         }
+        if self.d.forms_only {
+            o.push_str("<w:documentProtection w:edit=\"forms\" w:enforcement=\"1\"/>");
+        }
         let _ = write!(o, "<w:defaultTabStop w:val=\"{}\"/>", tw(self.d.default_tab.unwrap_or(35.45)));
         if self.d.hyphenation {
             o.push_str("<w:autoHyphenation/>");
@@ -347,11 +360,12 @@ impl DocxWriter<'_> {
         if self.even_pages {
             o.push_str("<w:evenAndOddHeaders/>");
         }
+        let numbers = |k: usize| super::references::note_numbers_xml(self.d, k);
         if self.n_footnotes > 0 {
-            o.push_str("<w:footnotePr><w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr>");
+            let _ = write!(o, "<w:footnotePr>{}<w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr>", numbers(0));
         }
         if self.n_endnotes > 0 {
-            o.push_str("<w:endnotePr><w:endnote w:id=\"-1\"/><w:endnote w:id=\"0\"/></w:endnotePr>");
+            let _ = write!(o, "<w:endnotePr>{}<w:endnote w:id=\"-1\"/><w:endnote w:id=\"0\"/></w:endnotePr>", numbers(1));
         }
         o.push_str("<w:compat>");
         if self.d.no_expand_break {
@@ -590,16 +604,20 @@ impl DocxWriter<'_> {
             match b {
                 Block::P(p) => self.paragraph(p, o, rels, None),
                 Block::T(t) => self.table(t, o, rels),
-                Block::Index(x) => self.alphabetical_index(x, o, rels),
+                Block::Index(x) => self.index(x, o, rels),
             }
         }
     }
 
-    /// The `INDEX` field around its last result: it starts in the first paragraph and ends in
+    /// The field of an index around its last result: it starts in the first paragraph and ends in
     /// the last one.
-    fn alphabetical_index(&mut self, x: &Index, o: &mut String, rels: &mut Rels) {
-        let instr = if x.letters { " INDEX \\h &quot;A&quot; \\e &quot;, &quot; " } else { " INDEX \\e &quot;, &quot; " };
-        self.prefix = Some(format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\">{instr}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>"));
+    fn index(&mut self, x: &Index, o: &mut String, rels: &mut Rels) {
+        let (instr, gallery) = super::references::index_instruction(x);
+        if let Some(g) = gallery {
+            let _ = write!(o, "<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"{g}\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent>");
+        }
+        self.blocks(&x.title, o, rels);
+        self.prefix = Some(format!("<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText xml:space=\"preserve\">{}</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>", xml_escape(&instr)));
         let mut b = String::new();
         self.blocks(&x.blocks, &mut b, rels);
         let end = "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>";
@@ -616,6 +634,9 @@ impl DocxWriter<'_> {
             },
         }
         o.push_str(&b);
+        if gallery.is_some() {
+            o.push_str("</w:sdtContent></w:sdt>");
+        }
     }
 
     fn paragraph(&mut self, p: &Paragraph, o: &mut String, rels: &mut Rels, sect: Option<&str>) {
@@ -636,7 +657,7 @@ impl DocxWriter<'_> {
         if let Some(x) = self.prefix.take() {
             o.push_str(&x);
         }
-        let mut link = false;
+        let mut open = super::forms::Open::default();
         for i in &p.ins {
             match i {
                 Ins::Text { t, style, pc } => {
@@ -672,6 +693,10 @@ impl DocxWriter<'_> {
                 Ins::Field { field, text, pc } => {
                     let seq;
                     let instr = match field {
+                        Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) => {
+                            seq = xml_escape(&super::references::word_instruction(field).unwrap_or_default());
+                            seq.as_str()
+                        }
                         Field::Sequence(n) => {
                             seq = format!(" SEQ {n} \\* ARABIC ");
                             seq.as_str()
@@ -698,10 +723,8 @@ impl DocxWriter<'_> {
                     o.push_str("</w:fldSimple>");
                 }
                 Ins::LinkStart(d) => {
-                    if link {
-                        o.push_str("</w:hyperlink>");
-                    }
-                    link = true;
+                    open.close(o, "</w:hyperlink>");
+                    open.add("</w:hyperlink>");
                     if let Some(m) = d.strip_prefix('#') {
                         let _ = write!(o, "<w:hyperlink w:anchor=\"{}\">", xml_escape(m));
                     } else if d.is_empty() {
@@ -712,11 +735,14 @@ impl DocxWriter<'_> {
                     }
                 }
                 Ins::LinkEnd => {
-                    if link {
-                        o.push_str("</w:hyperlink>");
-                        link = false;
-                    }
+                    open.close(o, "</w:hyperlink>");
                 }
+                Ins::FormStart(f) => {
+                    let (a, b) = super::forms::docx(f);
+                    o.push_str(&a);
+                    open.add(b);
+                }
+                Ins::FormEnd => open.close_form(o, "</w:hyperlink>"),
                 Ins::BookmarkStart(n) => {
                     let id = self.next_bookmark;
                     self.next_bookmark += 1;
@@ -793,9 +819,7 @@ impl DocxWriter<'_> {
                 }
             }
         }
-        if link {
-            o.push_str("</w:hyperlink>");
-        }
+        open.close_all(o);
         o.push_str("</w:p>");
     }
 
@@ -1110,6 +1134,13 @@ impl DocxWriter<'_> {
                 let part = self.header(b, footer);
                 let id = rels.set(if footer { "footer" } else { "header" }, &part, false);
                 let _ = write!(o, "<w:{tag} w:type=\"{kind}\" r:id=\"{id}\"/>");
+            }
+        }
+        // Here too: some programs only look for them in the sections.
+        for (k, n) in ["footnotePr", "endnotePr"].iter().enumerate() {
+            let x = super::references::note_numbers_xml(self.d, k);
+            if !x.is_empty() {
+                let _ = write!(o, "<w:{n}>{x}</w:{n}>");
             }
         }
         if s.continuous && !first_line {
