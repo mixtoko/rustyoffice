@@ -160,6 +160,16 @@ impl Modify {
         Modify { recommended: m.recommended, verifier }
     }
 
+    /// What an OpenDocument file without encryption says, a package or a flat file.
+    pub fn from_odf(b: &[u8]) -> Modify {
+        if b.starts_with(b"PK") {
+            return Package::from_shared(std::sync::Arc::new(b.to_vec())).map(|mut q| read(&mut q)).unwrap_or_default();
+        }
+        let text = String::from_utf8_lossy(b);
+        let settings = text.find("<office:settings").and_then(|a| text[a..].find("</office:settings>").map(|n| &text[a..a + n]));
+        settings.map(read_settings).unwrap_or_default()
+    }
+
     /// The same for a file of another kind. `password` is the one that opens it, if known: a
     /// hash cannot be turned into another. `None`: it cannot be kept.
     pub fn converted(&self, to: Format, password: Option<&str>) -> Result<Option<Modify>> {
@@ -373,6 +383,17 @@ fn sid(h: Hash) -> &'static str {
         Hash::Sha384 => "13",
         Hash::Sha512 => "14",
     }
+}
+
+/// Makes a plain package say what `wanted` does, converted to its format; `password` is the
+/// one that opens it, if known. Returns the package and what it says: without its verifier if
+/// it could not be converted.
+pub fn apply(b: Vec<u8>, wanted: &Modify, password: Option<&str>) -> Result<(Vec<u8>, Modify)> {
+    let b = std::sync::Arc::new(b);
+    let to = Package::from_shared(b.clone()).ok().and_then(|mut q| place(&mut q)).map(|p| p.format).ok_or_else(|| Error::Unsupported("package".into()))?;
+    let m = wanted.converted(to, password)?.unwrap_or(Modify { recommended: wanted.recommended, verifier: None });
+    let b = std::sync::Arc::try_unwrap(b).unwrap_or_else(|b| (*b).clone());
+    Ok((write(b, &m)?, m))
 }
 
 /// What a plain package says is now `wanted` (converted to its format): the same bytes if it
