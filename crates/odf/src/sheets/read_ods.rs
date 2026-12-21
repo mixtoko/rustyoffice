@@ -1520,7 +1520,7 @@ impl Ods {
                         o.push_str("<f t=\"array\" ref=\"");
                         cell(o, f, c.col);
                         o.push(':');
-                        cell(o, (f + fs - 1).min(MAX_ROWS - 1), (c.col + cs - 1).min(MAX_COLS - 1));
+                        cell(o, f.saturating_add(fs - 1).min(MAX_ROWS - 1), c.col.saturating_add(cs - 1).min(MAX_COLS - 1));
                         o.push_str("\">");
                     }
                     None => o.push_str("<f>"),

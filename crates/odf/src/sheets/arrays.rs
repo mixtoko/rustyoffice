@@ -65,6 +65,15 @@ mod tests {
         assert_eq!(super::super::formulas::to_excel("of:=_xlfn.anchorarray([.C1])*10").unwrap(), "_xlfn.ANCHORARRAY(C1)*10");
     }
     #[test]
+    fn arrays_of_impossible_size() {
+        let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\"";
+        let cell = "<table:table-row><table:table-cell table:formula=\"of:=1+1\" table:number-matrix-columns-spanned=\"4294967295\" table:number-matrix-rows-spanned=\"4294967295\" office:value-type=\"float\" office:value=\"2\"/></table:table-row>";
+        let x = format!("<office:document {ns} office:mimetype=\"application/vnd.oasis.opendocument.spreadsheet\"><office:body><office:spreadsheet><table:table table:name=\"S\">{cell}{cell}</table:table></office:spreadsheet></office:body></office:document>");
+        let b = crate::sheets::to_xlsx(x.as_bytes()).unwrap().bytes;
+        let l = spreadsheet::Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+        assert_eq!(l.visible(&l.sheets[0], 1, 0), "2");
+    }
+    #[test]
     fn dynamic_arrays_go_to_ods_and_back() {
         use spreadsheet::{edit::Editor, Workbook};
         let b = spreadsheet::blank::template("Uno").write().unwrap();
