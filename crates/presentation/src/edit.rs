@@ -28,6 +28,7 @@ pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
 mod stroke;
 mod curves;
+mod designs;
 mod glue;
 pub(crate) use glue::points as glue_points;
 pub use glue::{glue_site, Guide};
@@ -86,6 +87,10 @@ struct State {
     slides: Vec<Arc<Slide>>,
     /// Masters, layouts and themes, edited as pseudo-slides from `MASTER` on.
     masters: Vec<Arc<Slide>>,
+    /// What each of them is.
+    infos: Arc<Vec<master::MasterInfo>>,
+    /// The list of masters, once changed (`designs`).
+    designs: Option<Arc<Vec<designs::Entry>>>,
     /// Bumped by every change to a master, layout or theme: every slide looks different then.
     generation: u64,
     /// Page size and layers changed here (`page`).
@@ -142,10 +147,13 @@ pub struct Editor {
     en_memoria: ooxml::Changes,
     /// Slides there were when the file was opened.
     originals: Vec<String>,
-    /// What each pseudo-slide from `MASTER` on is.
+    /// What each pseudo-slide from `MASTER` on was in the file.
     /// Listed the first time they are needed, so opening a file does not parse its masters.
     master_info: Vec<master::MasterInfo>,
     parsed_masters: bool,
+    /// Every master, layout and theme there has been, and how many got a number.
+    design_parts: HashSet<String>,
+    next_master: u32,
     /// Version of each master, layout or theme last put in the package for drawing.
     sync_state: std::collections::HashMap<String, u64>,
     /// What the package had for each edited master, layout or theme (and its relations) before.
@@ -311,6 +319,8 @@ impl Editor {
             originals,
             master_info: vec![],
             parsed_masters: false,
+            design_parts: Default::default(),
+            next_master: 0,
             sync_state: Default::default(),
             previous: Default::default(),
             show_file: None,
@@ -321,10 +331,8 @@ impl Editor {
         Ok(e)
     }
     fn read_layouts(&mut self) -> Vec<Layout> {
-        let rels = list_rels(&self.pres_rels, dir_of(&self.pres_part));
         let mut v = vec![];
-        let ids: Vec<String> = self.pres.root.child("sldMasterIdLst").into_iter().flat_map(|l| l.elems()).filter_map(|m| m.attr("r:id")).collect();
-        for p in ids.iter().filter_map(|i| rels.get(i)).map(|r| r.target.clone()) {
+        for p in self.entries().into_iter().map(|d| d.part) {
             let Ok(x) = self.q.xml(&p) else { continue };
             let rp = self.q.relationships(&p);
             for l in x.child("sldLayoutIdLst").into_iter().flat_map(|l| l.all_items("sldLayoutId")).filter_map(|l| rp.get(l.rel("id")?)).take(100) {
@@ -579,6 +587,9 @@ impl Editor {
         self.sync_doc();
         // A step from before the masters were listed has none: they were as in the file.
         self.complete_masters();
+        if !Arc::ptr_eq(&other.before.infos, &self.state.infos) {
+            self.designs_changed();
+        }
         // The step saves the state of the other side and keeps its number.
         if redo {
             self.done.push(Step { id: p.id, ..other });
@@ -1194,6 +1205,8 @@ impl Editor {
                 }
             }
         }
+        self.write_designs(&mut pres, &mut pres_rels);
+        let orphans = self.orphan_designs();
         // Relationships of the presentation: deleted ones out, new ones in.
         let rels_p = list_rels(&pres_rels, &pdir);
         let remove: Vec<String> = rels_p.iter().filter(|(_, r)| r.kind == "slide" && !current.contains(&key(&r.target))).map(|r| r.0.clone()).collect();
@@ -1281,9 +1294,12 @@ impl Editor {
         // Content types.
         let tp = kinds.root.prefix().to_string();
         let name = |l: &str| if tp.is_empty() { l.to_string() } else { format!("{tp}:{l}") };
-        let outside: HashSet<String> = deleted.iter().map(|b| key(b)).collect();
+        let outside: HashSet<String> = deleted.iter().chain(&orphans).map(|b| key(b)).collect();
         kinds.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("Override") && e.attr("PartName").is_some_and(|n| outside.contains(&key(&n)))));
         for (p, t) in new_ct {
+            if outside.contains(&key(&p)) {
+                continue;
+            }
             let ext = p.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
             let by_ext = kinds.root.elems().any(|e| e.is("Default") && e.attr("Extension").is_some_and(|x| x.eq_ignore_ascii_case(&ext)) && e.attr("ContentType").as_deref() == Some(t.as_str()));
             let already = kinds.root.elems().any(|e| e.is("Override") && e.attr("PartName").is_some_and(|n| key(&n) == key(&p)));
@@ -1299,7 +1315,19 @@ impl Editor {
         put(&mut self.q, &mut written, &rels_path(&pres_part), pres_rels.write());
         put(&mut self.q, &mut written, "[Content_Types].xml", kinds.write());
         self.written = written;
+        // Masters no longer in the list stay out of the file, but undoing may ask for them.
+        let mut aside = vec![];
+        for n in orphans.iter().flat_map(|p| [p.clone(), rels_path(p)]) {
+            aside.push((key(&n), self.q.changes.get(&key(&n)).cloned()));
+            self.q.delete(&n);
+        }
         let b = self.q.write().map_err(err);
+        for (n, before) in aside {
+            match before {
+                Some(c) => self.q.changes.insert(n, c),
+                None => self.q.changes.remove(&n),
+            };
+        }
         self.clean_up();
         let b = b?;
         self.check(&b)?;

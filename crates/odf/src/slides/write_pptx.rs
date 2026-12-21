@@ -287,7 +287,7 @@ fn background(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
 }
 
 fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
-    let mut x = Xml(format!("{HEADER}<p:sldMaster {NS}><p:cSld>"));
+    let mut x = Xml(format!("{HEADER}<p:sldMaster {NS}><p:cSld name=\"{}\">", super::dom::xml_escape(&master_def.name)));
     background(&mut x, master_def.background.as_ref().filter(|f| **f != Fill::Nothing).unwrap_or(&Fill::Solid(Color::from_rgb(0xFFFFFF))), ctx);
     tree_start(&mut x);
     // PowerPoint needs a title and a body in the master.

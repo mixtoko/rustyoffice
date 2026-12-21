@@ -28,6 +28,8 @@ mod tests;
 #[cfg(test)]
 mod objects_tests;
 #[cfg(test)]
+mod designs_tests;
+#[cfg(test)]
 mod drawing_tests;
 #[cfg(test)]
 mod draw_tests;

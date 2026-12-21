@@ -653,7 +653,6 @@ impl<'a, 'b> Odp<'a, 'b> {
                     let mut f = Shape::fresh(Kind::Group(vec![]));
                     f.name = e.attr("draw:name").unwrap_or("").into();
                     f.id = id_odf(e).map(|i| self.id(i));
-        f.glue = super::glue::read(e);
                     f.click = super::links::from_listeners(e, &self.pages);
                     f.bbox = box_of(&children);
                     f.kind = Kind::Group(children);
@@ -703,6 +702,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             f.extras.push(("layer".into(), l.chars().take(200).collect()));
         }
         f.id = id_odf(e).map(|i| self.id(i));
+        f.glue = super::glue::read(e);
         self.paragraph_ids(e, &mut f);
         f.placeholder = placeholder;
         f.description = e.child("svg:desc").or(e.child("svg:title")).map(|d| d.text()).filter(|d| !d.is_empty());
