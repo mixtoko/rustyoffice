@@ -1,0 +1,556 @@
+//! Cross-references to headings, captions, notes and numbered paragraphs, and bringing them up
+//! to date. Each one is a Word field (`REF`, `PAGEREF`, `NOTEREF`) that points at a hidden
+//! `_Ref…` bookmark on its target.
+//!
+//! Nothing here runs while typing: the document is walked when the list of targets is asked for
+//! or when the fields are updated.
+use super::cell_formulas::set_results;
+use super::comments::put_at;
+use super::legends::sequence_of;
+use super::*;
+
+/// Most targets listed.
+const MAX_TARGETS: usize = 20_000;
+/// Longest text a reference shows, in characters.
+const MAX_TEXT: usize = 300;
+/// Most paragraphs a bookmark may span to be read as text.
+const MAX_SPAN: usize = 50;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum RefKind {
+    Heading,
+    /// A paragraph of a numbered list.
+    Numbered,
+    /// A caption, with the name of its sequence.
+    Caption(String),
+    Footnote,
+    Endnote,
+}
+/// Something a cross-reference can point at.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RefTarget {
+    pub kind: RefKind,
+    /// Paragraph it is in.
+    pub p: u32,
+    /// Outline level of a heading.
+    pub level: u8,
+    pub text: String,
+    /// Its number, without the final full stop; empty if it has none.
+    pub number: String,
+    /// Element of the note reference.
+    note: u32,
+}
+/// What the reference shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RefShow {
+    Text,
+    Number,
+    /// The number with those of the levels above.
+    FullNumber,
+    Page,
+    /// «Figure 3» of a caption.
+    Label,
+    /// What follows the number of a caption.
+    CaptionText,
+}
+/// What updating the document did.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Updated {
+    /// Fields whose text changed.
+    pub fields: usize,
+    /// References to something that is no longer there: they keep their text.
+    pub broken: usize,
+    pub indexes: usize,
+}
+
+/// The instruction of a field of a paragraph.
+pub(super) fn instruction(p: &Elem, c: &Field) -> String {
+    if c.simple {
+        return c.begin.and_then(|id| p.find(id)).and_then(|x| x.attr("instr")).unwrap_or_default();
+    }
+    let mut s = String::new();
+    for x in c.marks.iter().filter_map(|m| p.find(*m)).filter(|x| x.is("instrText")) {
+        if s.len() < 2000 {
+            s.push_str(&x.text());
+        }
+    }
+    s
+}
+/// Where the result of a field is in the paragraph.
+pub(super) fn result_span(f: &[Font], c: &Field) -> Option<(u32, u32)> {
+    let mut v = runs(f).filter(|(_, x)| x.len > 0 && c.inside.contains(&x.id));
+    let first = v.next()?;
+    let last = v.last().unwrap_or(first);
+    Some((first.0, last.0 + last.1.len))
+}
+/// Bookmarks that start and end in this paragraph, with their span.
+fn bookmark_spans(p: &Elem, f: &[Font]) -> Vec<(String, u32, u32)> {
+    let ends: HashMap<u32, u32> = runs(f).filter(|(_, x)| x.id != 0).map(|(a, x)| (x.id, a + x.len)).collect();
+    let mut at = 0;
+    let mut open: Vec<(String, String, u32)> = vec![];
+    let mut v = vec![];
+    p.walk(&mut |x| {
+        if let Some(e) = ends.get(&x.id) {
+            at = *e;
+        } else if x.is("bookmarkStart") {
+            open.push((x.attr("id").unwrap_or_default(), x.attr("name").unwrap_or_default(), at));
+        } else if x.is("bookmarkEnd") {
+            let id = x.attr("id").unwrap_or_default();
+            if let Some(k) = open.iter().position(|o| o.0 == id) {
+                let (_, n, a) = open.remove(k);
+                v.push((n, a, at));
+            }
+        }
+    });
+    v
+}
+/// The number of a list item without the final full stop, as Word shows it; `None` for bullets.
+pub(super) fn item_number(p: &Paragraph) -> Option<String> {
+    p.prop.num?;
+    let t = p.mark.as_ref()?.text.trim();
+    t.chars().any(char::is_alphanumeric).then(|| t.trim_end_matches('.').to_string())
+}
+/// Visible text in one line.
+fn one_line(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(MAX_TEXT).collect()
+}
+/// `REF`, `PAGEREF` or `NOTEREF`, the bookmark and the switches of an instruction.
+fn parse_reference(instr: &str) -> Option<(String, String, Vec<String>)> {
+    let mut w = ooxml::word_fields::words(instr).into_iter();
+    let kind = w.next()?.to_ascii_uppercase();
+    if !matches!(kind.as_str(), "REF" | "PAGEREF" | "NOTEREF") {
+        return None;
+    }
+    let rest: Vec<String> = w.collect();
+    let name = rest.iter().find(|x| !x.starts_with('\\'))?.clone();
+    Some((kind, name, rest.into_iter().filter(|x| x.starts_with('\\')).map(|x| x.to_ascii_lowercase()).collect()))
+}
+
+/// What the references need to know of a bookmark.
+#[derive(Default)]
+struct Pointed {
+    p: u32,
+    text: String,
+    paragraphs: usize,
+    /// The note whose reference is inside.
+    note: Option<(bool, String)>,
+}
+
+impl Editor {
+    /// The paragraphs of the body as they are written, in a single walk.
+    pub(super) fn body_elems(&self) -> Vec<&Elem> {
+        let mut v = vec![];
+        self.tree.root.walk(&mut |x| {
+            if x.is("p") && self.groups.get(&x.id) == Some(&0) {
+                v.push(x);
+            }
+        });
+        v
+    }
+    /// The paragraphs as they are shown, by their identifier.
+    pub(super) fn shown(&self) -> HashMap<u32, &Paragraph> {
+        let mut m = HashMap::new();
+        all_paragraphs(&self.doc, &mut |p| {
+            if p.id != 0 {
+                m.entry(p.id).or_insert(p);
+            }
+        });
+        m
+    }
+
+    /// Everything in the body a cross-reference can point at, in order.
+    pub fn reference_targets(&self) -> Vec<RefTarget> {
+        let shown = self.shown();
+        let notes: HashMap<(bool, &str), &Note> = self.doc.notes.iter().map(|n| ((n.final_, n.id.as_str()), n)).collect();
+        let mut v = vec![];
+        for x in self.body_elems() {
+            let Some(p) = shown.get(&x.id) else { continue };
+            if v.len() >= MAX_TARGETS {
+                break;
+            }
+            let text = one_line(&p.text());
+            let number = item_number(p);
+            if let Some((name, n)) = sequence_of(x) {
+                v.push(RefTarget { kind: RefKind::Caption(name), p: p.id, level: 0, text, number: n, note: 0 });
+            } else if let Some(level) = p.prop.outline.filter(|_| !text.is_empty()) {
+                v.push(RefTarget { kind: RefKind::Heading, p: p.id, level, text, number: number.unwrap_or_default(), note: 0 });
+            } else if let Some(n) = number {
+                v.push(RefTarget { kind: RefKind::Numbered, p: p.id, level: 0, text, number: n, note: 0 });
+            }
+            if !p.chunks.iter().any(|c| matches!(c.content, RunContent::Note(_))) {
+                continue;
+            }
+            x.walk(&mut |y| {
+                let final_ = y.is("endnoteReference");
+                if !final_ && !y.is("footnoteReference") {
+                    return;
+                }
+                let id = y.attr("id").unwrap_or_default();
+                let Some(n) = notes.get(&(final_, id.as_str())) else { return };
+                let mut t = String::new();
+                paragraphs(&n.blocks, &mut |q| {
+                    if t.len() < MAX_TEXT {
+                        t.push_str(&q.text());
+                        t.push(' ');
+                    }
+                });
+                v.push(RefTarget { kind: if final_ { RefKind::Endnote } else { RefKind::Footnote }, p: p.id, level: 0, text: one_line(t.trim_start().strip_prefix(n.mark.as_str()).unwrap_or(&t)), number: n.mark.clone(), note: y.id });
+            });
+        }
+        v
+    }
+
+    /// The stretch of its paragraph a reference points at.
+    fn target_span(&self, t: &RefTarget, show: RefShow) -> R<(u32, u32)> {
+        let gone = "eso a lo que apunta la referencia ya no está";
+        let p = self.paragraph(t.p).ok_or(gone)?;
+        let end = len(&p.fonts);
+        match t.kind {
+            RefKind::Footnote | RefKind::Endnote => runs(&p.fonts).find(|(_, x)| x.id == t.note).map(|(a, x)| (a, a + x.len)).ok_or_else(|| gone.into()),
+            RefKind::Caption(ref name) if matches!(show, RefShow::Label | RefShow::Number | RefShow::CaptionText) => {
+                let (_, _, x) = self.place(t.p)?;
+                let c = fields(&x).into_iter().find(|c| super::legends::is_sequence(&instruction(&x, c), name)).ok_or(gone)?;
+                let (a, b) = result_span(&p.fonts, &c).ok_or(gone)?;
+                Ok(match show {
+                    RefShow::Label => (0, b),
+                    RefShow::Number => (a, b),
+                    _ => {
+                        let l = p.logical();
+                        let rest = l.get(b as usize..).unwrap_or("");
+                        let cut = rest.len() - rest.trim_start_matches([':', '.', ' ', '-', '–', '—', '\t', '\u{a0}']).len();
+                        if cut == rest.len() {
+                            return Err("esa leyenda no tiene texto".into());
+                        }
+                        (b + cut as u32, end)
+                    }
+                })
+            }
+            _ => Ok((0, end)),
+        }
+    }
+    /// Hidden bookmark on a stretch of a paragraph: the one there is, or a new one.
+    fn hidden_bookmark(&mut self, p: u32, a: u32, b: u32) -> R<String> {
+        let (pp, k, mut x) = self.place(p)?;
+        let mut f = self.fonts(p);
+        if let Some(m) = bookmark_spans(&x, &f).into_iter().find(|m| m.0.starts_with("_Ref") && (m.1, m.2) == (a, b)) {
+            return Ok(m.0);
+        }
+        let id = self.annotation_id();
+        let name = format!("_Ref{}", 200_000_000 + id.parse::<u64>().unwrap_or(0));
+        let begin = self.e("bookmarkStart", &[("id", &id), ("name", &name)]);
+        let end = self.e("bookmarkEnd", &[("id", &id)]);
+        if b >= len(&f) {
+            x.children.push(Child::E(end));
+        } else {
+            put_at(&mut self.tree, &mut x, &mut f, b, vec![end]);
+        }
+        if a == 0 {
+            let k = after_ppr(&x);
+            x.children.insert(k, Child::E(begin));
+        } else {
+            put_at(&mut self.tree, &mut x, &mut f, a, vec![begin]);
+        }
+        self.set_paragraph(pp, k, x);
+        Ok(name)
+    }
+
+    /// Cross-reference at the cursor; `link` makes it lead to its target.
+    pub fn insert_cross_reference(&mut self, sel: Selection, t: &RefTarget, show: RefShow, link: bool, page: &dyn Fn(u32) -> Option<usize>) -> R<Selection> {
+        let (a, b) = self.target_span(t, show)?;
+        let note = matches!(t.kind, RefKind::Footnote | RefKind::Endnote);
+        let caption = matches!(t.kind, RefKind::Caption(_));
+        if matches!(show, RefShow::Number | RefShow::FullNumber) && t.number.is_empty() {
+            return Err("ese párrafo no tiene número".into());
+        }
+        if a == b {
+            return Err("ese párrafo está vacío".into());
+        }
+        self.step(sel, false, |e| {
+            let name = e.hidden_bookmark(t.p, a, b)?;
+            e.reread()?;
+            let (kind, extra) = match show {
+                RefShow::Page => ("PAGEREF", ""),
+                _ if note => ("NOTEREF", ""),
+                RefShow::Number if !caption => ("REF", " \\r"),
+                RefShow::FullNumber => ("REF", " \\w"),
+                _ => ("REF", ""),
+            };
+            let instr = format!("{kind} {name}{extra}{}", if link { " \\h" } else { "" });
+            let known = e.pointed(&HashSet::from([name.to_lowercase()]));
+            let res = e.reference_value(&instr, &known, page).flatten().unwrap_or_else(|| "?".into());
+            e.put_field(sel, &instr, &res)
+        })
+    }
+
+    /// The bookmarks asked for (in lower case), with their text and what they hold.
+    fn pointed(&self, wanted: &HashSet<String>) -> HashMap<String, Pointed> {
+        let mut m: HashMap<String, Pointed> = HashMap::new();
+        if wanted.is_empty() {
+            return m;
+        }
+        // Bookmarks open now: their identifier and name.
+        let mut open: Vec<(String, String)> = vec![];
+        for x in self.body_elems() {
+            for (_, n) in &open {
+                if let Some(z) = m.get_mut(n) {
+                    z.paragraphs += 1;
+                    if !z.text.is_empty() {
+                        z.text.push(' ');
+                    }
+                }
+            }
+            open.retain(|(_, n)| m.get(n).is_some_and(|z| z.paragraphs < MAX_SPAN));
+            x.walk(&mut |y| match y.local() {
+                "bookmarkStart" => {
+                    let n = y.attr("name").unwrap_or_default().to_lowercase();
+                    if wanted.contains(&n) && !m.contains_key(&n) {
+                        m.insert(n.clone(), Pointed { p: x.id, ..Default::default() });
+                        open.push((y.attr("id").unwrap_or_default(), n));
+                    }
+                }
+                "bookmarkEnd" => {
+                    let id = y.attr("id").unwrap_or_default();
+                    open.retain(|o| o.0 != id);
+                }
+                "footnoteReference" | "endnoteReference" => {
+                    for (_, n) in &open {
+                        if let Some(z) = m.get_mut(n).filter(|z| z.note.is_none()) {
+                            z.note = Some((y.is("endnoteReference"), y.attr("id").unwrap_or_default()));
+                        }
+                    }
+                }
+                "t" | "tab" | "br" | "noBreakHyphen" if !open.is_empty() => {
+                    let t = match y.local() {
+                        "t" => y.text(),
+                        "noBreakHyphen" => "\u{2011}".into(),
+                        _ => " ".into(),
+                    };
+                    for (_, n) in &open {
+                        if let Some(z) = m.get_mut(n).filter(|z| z.text.len() < MAX_TEXT * 4) {
+                            z.text.push_str(&t);
+                        }
+                    }
+                }
+                _ => {}
+            });
+        }
+        m
+    }
+    /// The new result of a reference: `None` if it is not one (or it is one we leave alone), and
+    /// `Some(None)` if its target is gone.
+    fn reference_value(&self, instr: &str, known: &HashMap<String, Pointed>, page: &dyn Fn(u32) -> Option<usize>) -> Option<Option<String>> {
+        let (kind, name, sw) = parse_reference(instr)?;
+        let has = |s: &str| sw.iter().any(|x| x == s);
+        // «Above» and «below» stay as they were written.
+        if has("\\p") {
+            return None;
+        }
+        // One of ours with nothing left inside points at something that was deleted.
+        let Some(z) = known.get(&name.to_lowercase()).filter(|z| !name.starts_with("_Ref") || z.note.is_some() || !z.text.trim().is_empty()) else { return Some(None) };
+        let text = |s: &str| Some(s.chars().take(MAX_TEXT).collect::<String>()).filter(|s| !s.trim().is_empty());
+        Some(match kind.as_str() {
+            "PAGEREF" => page(z.p).map(|n| n.to_string()),
+            "NOTEREF" => z.note.as_ref().and_then(|(f, id)| self.doc.notes.iter().find(|n| n.final_ == *f && n.id == *id)).map(|n| n.mark.clone()),
+            _ if has("\\w") => self.full_number(z.p),
+            _ if has("\\r") || has("\\n") => self.paragraph(z.p).and_then(item_number),
+            _ => text(&z.text),
+        })
+    }
+    /// The number of a list item with those of the levels above it: «2.a)».
+    fn full_number(&self, p: u32) -> Option<String> {
+        let x = self.paragraph(p)?;
+        let mut o = item_number(x)?;
+        let (num, mut level) = x.prop.num?;
+        let mut q = p;
+        let shown = self.shown();
+        while level > 0 {
+            q = self.neighbor(q, -1)?;
+            let Some(y) = shown.get(&q) else { continue };
+            let Some((n, l)) = y.prop.num else { continue };
+            if n != num || l >= level {
+                continue;
+            }
+            if let Some(t) = item_number(y) {
+                // A legal numbering («2.1») already carries the levels above.
+                if !o.starts_with(&t) {
+                    o = if t.ends_with(|c: char| c.is_alphanumeric()) && o.starts_with(|c: char| c.is_alphanumeric()) { format!("{t}.{o}") } else { format!("{t}{o}") };
+                }
+            }
+            level = l;
+        }
+        Some(o)
+    }
+
+    /// Brings captions' numbers and every cross-reference up to date.
+    pub fn update_references(&mut self, sel: Selection, page: &dyn Fn(u32) -> Option<usize>) -> R<(Selection, Updated)> {
+        let mut done = Updated::default();
+        // Who has fields, in one walk.
+        let (mut sequences, mut references, mut wanted) = (vec![], vec![], HashSet::new());
+        let mut look = |x: &Elem, body: bool| {
+            let v = fields(x);
+            if v.is_empty() {
+                return;
+            }
+            let (mut s, mut r) = (false, false);
+            for c in &v {
+                let i = instruction(x, c);
+                if let Some((_, n, _)) = parse_reference(&i) {
+                    r = true;
+                    wanted.insert(n.to_lowercase());
+                }
+                s |= super::legends::parse_sequence(&i).is_some();
+            }
+            if s && body {
+                sequences.push(x.id);
+            }
+            if r {
+                references.push(x.id);
+            }
+        };
+        for x in self.body_elems() {
+            look(x, true);
+        }
+        for part in &self.others {
+            part.tree.root.walk(&mut |x| {
+                if x.is("p") && self.order.contains_key(&x.id) {
+                    look(x, false);
+                }
+            });
+        }
+        if sequences.is_empty() && references.is_empty() {
+            return Ok((sel, done));
+        }
+        let r = self.step(sel, false, |e| {
+            let mut count: HashMap<String, usize> = HashMap::new();
+            for p in sequences {
+                e.refresh_fields(p, &mut done.fields, &mut |_, i| {
+                    let (n, plain) = super::legends::parse_sequence(i)?;
+                    let k = count.entry(n).or_default();
+                    if plain {
+                        *k += 1;
+                        return Some(k.to_string());
+                    }
+                    // A hidden one counts too, and `\r` sets the count; any other switch is left alone.
+                    let w = ooxml::word_fields::words(i);
+                    match w.iter().position(|x| x.starts_with("\\r")) {
+                        Some(j) => *k = w[j][2..].parse().ok().or_else(|| w.get(j + 1)?.parse().ok()).unwrap_or(*k),
+                        None if w.iter().any(|x| x == "\\h") => *k += 1,
+                        None => {}
+                    }
+                    None
+                })?;
+            }
+            let known = e.pointed(&wanted);
+            for p in references {
+                let mut broken = 0;
+                e.refresh_fields(p, &mut done.fields, &mut |e, i| match e.reference_value(i, &known, page) {
+                    Some(None) => {
+                        broken += 1;
+                        None
+                    }
+                    v => v.flatten(),
+                })?;
+                done.broken += broken;
+            }
+            Ok(sel)
+        })?;
+        let r = self.valid(r);
+        Ok((r, done))
+    }
+    /// Puts new results in the fields of a paragraph, only if something changes.
+    pub(super) fn refresh_fields(&mut self, p: u32, changed: &mut usize, value: &mut dyn FnMut(&Editor, &str) -> Option<String>) -> R<()> {
+        let (pp, k, mut x) = self.place(p)?;
+        // Values are worked out first: `set_results` needs the editor to create elements.
+        let mut values: Vec<(String, Option<String>)> = vec![];
+        for c in fields(&x) {
+            let i = instruction(&x, &c);
+            let v = value(self, &i).filter(|v| {
+                let mut old = String::new();
+                field_text(&x, &c, &mut old);
+                old != *v
+            });
+            values.push((i, v));
+        }
+        let n = values.iter().filter(|v| v.1.is_some()).count();
+        if n == 0 {
+            return Ok(());
+        }
+        *changed += n;
+        let mut pending = values;
+        set_results(self, &mut x, &mut |i| {
+            let k = pending.iter().position(|v| v.0.trim() == i.trim() && v.1.is_some())?;
+            pending[k].1.take()
+        });
+        self.set_paragraph(pp, k, x);
+        Ok(())
+    }
+    /// A selection that exists: that one, or the start.
+    pub(super) fn valid(&self, s: Selection) -> Selection {
+        let fit = |x: TextPos| if self.order.contains_key(&x.p) { TextPos { p: x.p, i: x.i.min(self.len(x.p)) } } else { self.start() };
+        (fit(s.0), fit(s.1))
+    }
+    /// Several operations as a single undo step; if one fails, none stays.
+    pub fn as_one<T>(&mut self, f: impl FnOnce(&mut Editor) -> R<T>) -> R<T> {
+        let from = self.undo_step_count();
+        let r = f(self);
+        let n = self.undo_step_count() - from;
+        match &r {
+            Ok(_) => (1..n).for_each(|_| self.merge_undo_steps()),
+            Err(_) => {
+                for _ in 0..n {
+                    self.undo(false);
+                }
+                self.undone.clear();
+            }
+        }
+        r
+    }
+    /// Updates everything worked out from the rest: caption numbers, references, citations and
+    /// the indexes there are. A single undo step.
+    pub fn update_all(&mut self, sel: Selection, page: &dyn Fn(u32) -> Option<usize>) -> R<(Selection, Updated)> {
+        self.as_one(|e| {
+            let (s, mut done) = e.update_references(sel, page)?;
+            let mut s = s;
+            let (z, n) = e.update_citations(s)?;
+            s = e.valid(z);
+            done.fields += n;
+            if e.has_toc() {
+                let o = e.toc_options().unwrap_or_default();
+                s = e.put_toc(s, &o, page)?;
+                done.indexes += 1;
+            }
+            for (name, tag) in e.figure_tables() {
+                s = e.insert_table_of_figures(s, &name, &tag, page)?;
+                s = e.valid(s);
+                done.indexes += 1;
+            }
+            if let Some(letters) = e.alphabetical_index_letters() {
+                s = e.insert_alphabetical_index(s, "", letters, page)?;
+                s = e.valid(s);
+                done.indexes += 1;
+            }
+            Ok((e.valid(s), done))
+        })
+    }
+}
+/// The text a field shows now.
+pub(super) fn field_text(p: &Elem, c: &Field, o: &mut String) {
+    let mut result = c.simple;
+    let mut depth = 0;
+    p.walk(&mut |y| {
+        if !c.inside.contains(&y.id) {
+            return;
+        }
+        match y.local() {
+            "fldChar" => match y.attr("fldCharType").as_deref() {
+                Some("begin") => depth += 1,
+                Some("separate") if depth == 1 => result = true,
+                Some("end") => depth -= 1,
+                _ => {}
+            },
+            "t" if result => o.push_str(&y.text()),
+            "tab" if result => o.push('\t'),
+            _ => {}
+        }
+    });
+}

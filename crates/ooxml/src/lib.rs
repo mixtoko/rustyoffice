@@ -10,6 +10,7 @@ pub mod properties;
 pub mod regional;
 pub mod xml;
 pub mod word_fields;
+pub mod bibliography;
 pub mod table_styles;
 mod pack;
 

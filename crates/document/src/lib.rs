@@ -25,6 +25,8 @@ mod page_setup_tests;
 #[cfg(test)]
 mod index_tests;
 #[cfg(test)]
+mod references_tests;
+#[cfg(test)]
 mod mailings_tests;
 
 pub use equations;

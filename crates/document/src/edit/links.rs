@@ -352,20 +352,22 @@ impl Editor {
         self.insert_field_xml(sel, &instr, &res)
     }
     pub(super) fn insert_field_xml(&mut self, sel: Selection, instr: &str, res: &str) -> R<Selection> {
-        self.step(sel, false, |e| {
-            let a = e.delete_sel(sel)?;
-            e.reread()?;
-            let a = e.outside_deletion(a);
-            let (pp, k, mut x) = e.place(a.p)?;
-            let mut f = e.fonts(a.p);
-            let rpr = format_at(&x, &f, a.i);
-            let v = e.field(instr, res, rpr.as_ref());
-            put_at(&mut e.tree, &mut x, &mut f, a.i, v);
-            e.set_paragraph(pp, k, x);
-            e.reread()?;
-            let s = TextPos { p: a.p, i: (a.i + res.len() as u32).min(e.len(a.p)) };
-            Ok((s, s))
-        })
+        self.step(sel, false, |e| e.put_field(sel, instr, res))
+    }
+    /// A field in place of the selection, inside a step.
+    pub(super) fn put_field(&mut self, sel: Selection, instr: &str, res: &str) -> R<Selection> {
+        let a = self.delete_sel(sel)?;
+        self.reread()?;
+        let a = self.outside_deletion(a);
+        let (pp, k, mut x) = self.place(a.p)?;
+        let mut f = self.fonts(a.p);
+        let rpr = format_at(&x, &f, a.i);
+        let v = self.field(instr, res, rpr.as_ref());
+        put_at(&mut self.tree, &mut x, &mut f, a.i, v);
+        self.set_paragraph(pp, k, x);
+        self.reread()?;
+        let s = TextPos { p: a.p, i: (a.i + res.len() as u32).min(self.len(a.p)) };
+        Ok((s, s))
     }
     /// Cross-reference to a bookmark: its text, or the page where it is.
     pub fn insert_reference(&mut self, sel: Selection, name: &str, page: Option<usize>) -> R<Selection> {
@@ -380,76 +382,6 @@ impl Editor {
         }
     }
 
-    // ---------- Table of contents ----------
-
-    /// Headings of the body for the table of contents: paragraph, level and text.
-    pub fn titles(&self) -> Vec<(u32, u8, String)> {
-        let mut v = vec![];
-        for s in &self.doc.sections {
-            for b in &s.blocks {
-                let Block::Paragraph(p) = b else { continue };
-                let Some(n) = p.prop.outline.filter(|n| *n < 3) else { continue };
-                let t: String = p.text().split_whitespace().collect::<Vec<_>>().join(" ").chars().take(300).collect();
-                if !t.is_empty() && p.id != 0 {
-                    v.push((p.id, n, t));
-                }
-            }
-        }
-        v
-    }
-    /// The existing table of contents: its element and where it is in the body.
-    fn current_toc(&self) -> Option<(u32, usize)> {
-        let body = self.tree.root.child("body")?;
-        body.children.iter().enumerate().find_map(|(i, h)| {
-            let Child::E(x) = h else { return None };
-            let g = x.child("sdtPr")?.child("docPartObj")?.child("docPartGallery")?.attr("val")?;
-            (x.is("sdt") && g == "Table of Contents").then_some((body.id, i))
-        })
-    }
-    pub fn has_toc(&self) -> bool {
-        self.current_toc().is_some()
-    }
-    /// The new table of contents, with its bookmarks on the headings. `page` gives the page of a paragraph.
-    fn build_toc(&mut self, page: &dyn Fn(u32) -> Option<usize>) -> R<Elem> {
-        let titles = self.titles();
-        let width = self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]);
-        let pos = ((width * 20.) as i32).to_string();
-        let mut sdt = self.xml("<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Table of Contents\"/><w:docPartUnique/></w:docPartObj></w:sdtPr><w:sdtContent/></w:sdt>");
-        let mut content = vec![];
-        let title = self.xml("<w:p><w:pPr><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr><w:r><w:rPr><w:b/><w:sz w:val=\"32\"/></w:rPr><w:t>Índice</w:t></w:r></w:p>");
-        content.push(title);
-        let n = titles.len();
-        for (k, (p, level, text)) in titles.into_iter().enumerate() {
-            // Each heading carries its bookmark so the table of contents jumps to it.
-            let mark = self.toc_bookmark(p);
-            let mut para = self.xml(&format!(
-                "<w:p><w:pPr><w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"{pos}\"/></w:tabs><w:spacing w:after=\"60\"/><w:ind w:left=\"{}\"/></w:pPr></w:p>",
-                level as u32 * 220
-            ));
-            if k == 0 {
-                para.children.extend(self.field_begin("TOC \\o \"1-3\" \\h \\z \\u"));
-            }
-            let mut h = self.e("hyperlink", &[("anchor", &mark), ("history", "1")]);
-            let t = self.run(&text, None);
-            let tab = self.run("\t", None);
-            let num = self.run(&page(p).map_or("?".into(), |n| n.to_string()), None);
-            h.children.extend([Child::E(t), Child::E(tab), Child::E(num)]);
-            para.children.push(Child::E(h));
-            if k + 1 == n {
-                let r = self.xml("<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
-                para.children.push(Child::E(r));
-            }
-            content.push(para);
-        }
-        if n == 0 {
-            let p = self.xml("<w:p><w:r><w:t>No hay títulos: usa los estilos Título 1, 2 o 3.</w:t></w:r></w:p>");
-            content.push(p);
-        }
-        if let Some(c) = sdt.child_mut("sdtContent") {
-            c.children = content.into_iter().map(Child::E).collect();
-        }
-        Ok(sdt)
-    }
     pub(super) fn field_begin(&mut self, instr: &str) -> Vec<Child> {
         let mut v = self.field(instr, "", None);
         v.truncate(3);
@@ -470,25 +402,5 @@ impl Editor {
         x.children.push(Child::E(end));
         self.set_paragraph(pp, i, x);
         name
-    }
-    /// Puts the table of contents before the paragraph at the cursor, or updates it if there is one.
-    pub fn insert_toc(&mut self, sel: Selection, page: &dyn Fn(u32) -> Option<usize>) -> R<Selection> {
-        if let Some((body, i)) = self.current_toc() {
-            return self.step(sel, false, |e| {
-                let x = e.build_toc(page)?;
-                e.subst(body, i, 1, vec![Child::E(x)]);
-                Ok(sel)
-            });
-        }
-        let body = self.tree.root.child("body").map(|b| b.id).ok_or("el documento no tiene cuerpo")?;
-        let (parent, i, _) = self.place(sel.1.p)?;
-        if parent != body {
-            return Err("el índice va fuera de tablas y cuadros".into());
-        }
-        self.step(sel, false, |e| {
-            let x = e.build_toc(page)?;
-            e.subst(body, i, 0, vec![Child::E(x)]);
-            Ok(sel)
-        })
     }
 }

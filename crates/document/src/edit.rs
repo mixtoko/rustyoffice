@@ -16,6 +16,12 @@ pub use brush::Brush;
 mod compare;
 mod comments;
 mod links;
+mod references;
+mod contents;
+mod citations;
+pub use references::{RefKind, RefShow, RefTarget, Updated};
+pub use contents::TocOptions;
+pub use citations::{Citation, CitationStyle, Source};
 mod formulas;
 mod notes;
 mod paragraph;
@@ -1133,6 +1139,17 @@ impl Editor {
     fn apply(&mut self, s: Subst) -> Option<Subst> {
         let comment = self.part_of_id(s.parent).is_some_and(|i| self.others[i].name.contains("comments"));
         let p = self.elem_mut(s.parent)?;
+        // An element «inside itself» is a change of its attributes.
+        if let [Child::E(e)] = &s.new_ones[..] {
+            if e.id == s.parent {
+                let mut e = e.clone();
+                e.children = std::mem::take(&mut p.children);
+                let mut old = std::mem::replace(p, e);
+                old.children.clear();
+                self.pending.all = true;
+                return Some(Subst { parent: s.parent, i: 0, n: 0, new_ones: vec![Child::E(old)] });
+            }
+        }
         let n = s.new_ones.len();
         let new = match &s.new_ones[..] {
             [Child::E(e)] if e.is("p") => Some(e.clone()),
