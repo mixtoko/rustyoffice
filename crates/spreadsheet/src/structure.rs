@@ -82,14 +82,11 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
     let mut i = 0;
     // With a sheet prefix, the position where it starts.
     let mut prefix: Option<(bool, usize)> = None;
-    let source = |x: &Token| match x {
-        Token::Ident(t) | Token::Str(t) | Token::Num(t) | Token::Error(t) | Token::Op(t) => t.clone(),
-    };
     while i < v.len() {
         if let Token::Ident(t) = &v[i] {
             if t.ends_with('!') {
                 let n = sheet_name(t);
-                let es = n.to_lowercase() == sheet.to_lowercase() && !(i > 0 && v[i - 1] == Token::Op(":".into()));
+                let es = n.to_lowercase() == sheet.to_lowercase() && !(i > 0 && v[i - 1] == Token::Op(":"));
                 prefix = Some((es, o.len()));
                 match op {
                     Op::Rename(new) if es => {
@@ -103,12 +100,12 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
                 continue;
             }
         }
-        let func = v.get(i + 1) == Some(&Token::Op("(".into()));
+        let func = v.get(i + 1) == Some(&Token::Op("("));
         let (es, place) = prefix.take().map_or((custom, o.len()), |p| p);
         if let Some((a, b, n)) = read_ref(&v, i).filter(|_| !func) {
             if !es {
                 // From another sheet: copied whole, its second corner too.
-                v[i..i + n].iter().for_each(|x| o.push_str(&source(x)));
+                v[i..i + n].iter().for_each(|x| o.push_str(x.text()));
                 i += n;
                 continue;
             }
@@ -155,11 +152,11 @@ pub(crate) fn fix(f: &str, custom: bool, sheet: &str, op: &Op) -> Option<String>
                     _ => {}
                 },
             }
-            v[i..i + n].iter().for_each(|x| o.push_str(&source(x)));
+            v[i..i + n].iter().for_each(|x| o.push_str(x.text()));
             i += n;
             continue;
         }
-        o.push_str(&source(&v[i]));
+        o.push_str(v[i].text());
         i += 1;
     }
     changes.then_some(o)

@@ -84,6 +84,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Performance
 - About 4 MB less memory (PSS) per window: the code that runs at startup is packed at the front of the binary (`tools/startup_order.py`, `crates/app/startup.ld`).
 - `tools/bench.sh` drops the binaries from the page cache before measuring and takes the median of as many window starts as runs, so a freshly built binary no longer shows up to 2 MB of phantom PSS.
+- The program is 10 % smaller (28.5 to 25.6 MB) with the same startup and memory.
+- Large documents: typing in a table cell or a footnote no longer lays out the whole document again, saving a big workbook takes half as long and recomputing a long column 40 % less. Ctrl+End no longer lands in the last footnote.
 - Fuzzing of the newest readers of untrusted files (`crates/fuzz`, `docs/fuzzing.md`).
 - Tests clean up every temporary file and folder they create.
 

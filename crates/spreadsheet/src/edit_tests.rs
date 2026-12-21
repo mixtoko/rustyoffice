@@ -492,3 +492,21 @@ fn first_edit_with_prepared_graph() {
     put(&mut e, &mut l, &[("A1", "1")]);
     assert_eq!((ve(&l, 0, "B1"), ve(&l, 0, "B2"), ve(&l, 0, "B3")), ("2".into(), "16".into(), "9".into()));
 }
+
+#[test]
+fn long_chains_recompute_whole() {
+    // Enough formulas to be read by several threads, each depending on the one before (B) or
+    // after it (C), with an error in the middle that must reach only those that need it.
+    let (mut l, mut e) = empty();
+    let n = 9_000u32;
+    let v: Vec<(u32, u32, String)> = (0..n)
+        .flat_map(|i| [(i, 0, "1".into()), (i, 1, if i == 0 { "=A1".into() } else { format!("=B{i}+A{}", i + 1) }), (i, 2, format!("=C{}+A{}", i + 2, i + 1))])
+        .collect();
+    e.write(&mut l, 0, v).unwrap();
+    assert_eq!((ve(&l, 0, "B9000"), ve(&l, 0, "C1")), ("9000".into(), "9000".into()));
+    put(&mut e, &mut l, &[("A1", "11"), ("A9000", "101")]);
+    assert_eq!((ve(&l, 0, "B1"), ve(&l, 0, "B9000"), ve(&l, 0, "C1"), ve(&l, 0, "C9000")), ("11".into(), "9110".into(), "9110".into(), "101".into()));
+    put(&mut e, &mut l, &[("A4000", "=1/0")]);
+    assert_eq!((ve(&l, 0, "B3999"), ve(&l, 0, "C4001")), ("4009".into(), "5100".into()));
+    assert!(ve(&l, 0, "B9000").starts_with('#') && ve(&l, 0, "C1").starts_with('#'));
+}
