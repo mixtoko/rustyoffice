@@ -30,8 +30,18 @@ fn startup_order() {
     }
 }
 
+/// The first thread has 1 MB of stack on Windows and 8 MB elsewhere: the same everywhere, for the
+/// formulas that call themselves. It is address space, not memory.
+fn main_stack() {
+    if std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|s| s == "windows") {
+        let msvc = std::env::var("CARGO_CFG_TARGET_ENV").is_ok_and(|e| e == "msvc");
+        println!("cargo:rustc-link-arg-bins={}", if msvc { "/STACK:8388608" } else { "-Wl,--stack,8388608" });
+    }
+}
+
 fn main() {
     startup_order();
+    main_stack();
     println!("cargo:rerun-if-changed=i18n");
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").expect("OUT_DIR"));
     let index = pack(Path::new("i18n"), "PACKED", "i18n", &out) + &pack(Path::new("i18n/engine"), "PACKED_ENGINE", "engine", &out);
