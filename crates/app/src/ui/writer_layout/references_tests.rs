@@ -128,3 +128,37 @@ fn cite_with_a_new_source() {
     accept(&mut b);
     assert!(texts(&mut b).iter().any(|t| t == "Hola [1][1, p. 7]"), "{:?}", texts(&mut b));
 }
+#[test]
+fn table_size_borders_and_sharing_out() {
+    let mut b = bench("");
+    b.app.edit_word(|e, s| e.insert_table(s, 2, 3));
+    b.paint();
+    b.app.writer_layout_cmd(Am::TableSize);
+    b.paint();
+    set(&mut b, 0, "3");
+    set(&mut b, 1, "2");
+    accept(&mut b);
+    let measures = |b: &mut Bench| {
+        let v = vw(b);
+        let p = v.current_selection().unwrap().1.p;
+        (v.table_measures(p).unwrap(), v.editor().unwrap().row_height(p))
+    };
+    let ((w, _), h) = measures(&mut b);
+    assert!((w[0] - 3. * CM).abs() < 0.2 && (w[1] - w[0]).abs() > 10., "{w:?}");
+    assert!((h.unwrap().0 - 2. * CM).abs() < 0.2);
+    b.app.make(Action::Undo);
+    assert_eq!(measures(&mut b).1, None);
+    b.app.make(Action::Redo);
+    b.app.writer_layout_cmd(Am::Distribute(true));
+    let ((w, _), _) = measures(&mut b);
+    assert!(w.iter().all(|x| (x - w[0]).abs() < 0.2), "{w:?}");
+    b.app.writer_layout_cmd(Am::Distribute(false));
+    b.app.writer_layout_cmd(Am::TableBorders);
+    b.paint();
+    b.app.writer_layout_cmd(Am::Color(3, Some(0xC00000)));
+    accept(&mut b);
+    // Out of a table it says so.
+    b.app.edit_word(|e, s| e.remove_table(s.1));
+    b.app.writer_layout_cmd(Am::TableBorders);
+    assert!(b.app.writer_layout.dialog.is_none());
+}

@@ -16,6 +16,7 @@ mod index_ui;
 mod references;
 mod hyphen_ui;
 mod table_tools;
+mod table_size;
 mod frame_ui;
 pub(super) use typography_ui::MORE_FIELDS;
 #[cfg(test)]
@@ -114,6 +115,10 @@ pub(super) enum Am {
     TableFormula,
     UpdateFormulas,
     TableProps,
+    TableSize,
+    TableBorders,
+    /// The same width for the columns (true), or the same height for the rows.
+    Distribute(bool),
     TableAutoFormat,
     SplitTable,
     JoinTables,
@@ -243,6 +248,7 @@ impl App {
             Am::ReferencesMenu | Am::Reference | Am::Contents | Am::Citation | Am::Sources | Am::Bibliography | Am::UpdateAll => self.reference_cmd(a),
             Am::HyphenOptions => self.hyphen_options_dialog(),
             Am::FramePosition => self.frame_position_dialog(),
+            Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
             Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
             Am::DropCap | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),
             _ => self.object_cmd(a),

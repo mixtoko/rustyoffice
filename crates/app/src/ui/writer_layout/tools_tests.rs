@@ -45,7 +45,7 @@ fn index_entry_and_index_from_menu() {
     let mut b = bench("Hola");
     assert!(b.app.writer_insert_menu().iter().any(|o| o.order == Some(Action::WriterLayout(Am::ReferencesMenu))));
     b.app.writer_layout_cmd(Am::ReferencesMenu);
-    assert!(b.app.menu.as_ref().is_some_and(|m| m.iter().any(|o| o.order == Some(Action::WriterLayout(Am::IndexEntry)))));
+    assert!(b.app.menu.as_ref().is_some_and(|m| matches!(&m.what, bar::List::Options(v) if v.iter().any(|o| o.order == Some(Action::WriterLayout(Am::IndexEntry))))));
     b.app.writer_layout_cmd(Am::IndexEntry);
     // An entry needs its text.
     b.app.writer_layout_cmd(Am::Accept);

@@ -79,6 +79,9 @@ pub(super) enum Target {
     HyphenOptions,
     TableFormula,
     TableProps,
+    /// The width and the height as they were written.
+    TableSize(String, String),
+    TableBorders,
     TableAutoFormat,
     FramePosition(u32),
     /// What can be pointed at, and the kind listed.
@@ -430,6 +433,8 @@ impl App {
             Target::HyphenOptions => self.accept_hyphen_options(&d),
             Target::TableFormula => self.accept_formula(&d),
             Target::TableProps => self.accept_table_props(&d),
+            Target::TableSize(..) => self.accept_table_size(&d),
+            Target::TableBorders => self.accept_table_borders(&d),
             Target::TableAutoFormat => self.accept_autoformat(&d),
             Target::FramePosition(id) => self.accept_frame_position(&d, *id),
             Target::IndexEntry | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),

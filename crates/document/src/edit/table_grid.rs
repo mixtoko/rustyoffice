@@ -1,9 +1,9 @@
 //! Tables by their grid, so that merged cells are no obstacle: inserting and removing columns,
 //! exact widths and heights, sharing them out, and borders side by side.
+use super::table_tools::TBLPR_ORDER;
 use super::table_layout::{cells, rows, span, vmerge, InTable, TCPR_ORDER, TRPR_ORDER};
 use super::*;
 
-const TBLPR_LAYOUT_BEFORE: &[&str] = &["tblStyle", "tblpPr", "tblOverlap", "bidiVisual", "tblStyleRowBandSize", "tblStyleColBandSize", "tblW", "jc", "tblCellSpacing", "tblInd", "tblBorders", "shd", "tblLayout", "tblCellMar", "tblLook", "tblCaption", "tblDescription"];
 /// Word's limit of columns.
 const MAX_COLUMNS: usize = 63;
 
@@ -304,7 +304,10 @@ impl Editor {
             e.step(sel, false, |e| {
                 let InTable { parent, i, mut table, .. } = t;
                 let mut pr = table.child("tblPr").cloned().unwrap_or_else(|| e.e("tblPr", &[]));
-                e.set_in(&mut pr, "tblLayout", &[("type", "fixed")], TBLPR_LAYOUT_BEFORE);
+                // Nor may a width in percentages stretch them.
+                let total = (w.iter().sum::<f32>() * 20.).round() as i64;
+                e.set_in(&mut pr, "tblW", &[("w", &total.to_string()), ("type", "dxa")], TBLPR_ORDER);
+                e.set_in(&mut pr, "tblLayout", &[("type", "fixed")], TBLPR_ORDER);
                 table.remove("tblPr");
                 table.children.insert(0, Child::E(pr));
                 e.subst(parent, i, 1, vec![Child::E(table)]);
