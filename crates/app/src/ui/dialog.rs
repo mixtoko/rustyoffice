@@ -16,6 +16,9 @@ mod chart;
 mod filter_values;
 mod image;
 mod letters;
+mod lists;
+#[cfg(test)]
+pub(super) use lists::{BEFORE as LIST_BEFORE, ON as LIST_ON, START as LIST_START};
 #[cfg(test)]
 pub(super) use letters::{SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 mod mailings;
@@ -89,6 +92,8 @@ pub(super) enum Open {
     Cards,
     /// Character: everything about the letters.
     Letters,
+    /// A list made to measure or, with `true`, the numbering of the headings.
+    List(bool),
 }
 
 /// What a dialog draws, row by row.
@@ -114,6 +119,8 @@ pub(super) enum Control {
     Preview(Box<Preview>),
     /// Sample of some letters with all their format.
     Sample(Box<super::letters::Letters>),
+    /// Marks of the levels of a list: where each starts and its text does, and if it is the one chosen.
+    Marks(Vec<(f32, f32, String, bool)>),
     /// Rows inside a column of that width, next to the rest.
     Column(f32, Vec<Vec<Control>>),
 }
@@ -361,6 +368,7 @@ impl App {
                 Open::Labels => self.open_labels(false),
                 Open::Cards => self.open_labels(true),
                 Open::Letters => self.open_letters(),
+                Open::List(chapters) => self.open_list_form(chapters),
                 x => self.open_data(x),
             }
             return;
@@ -529,6 +537,7 @@ impl App {
             Control::List { rows, .. } => *rows as f32 * 22. + 4.,
             Control::Preview(m) => m.height,
             Control::Sample(_) => 64.,
+            Control::Marks(v) => v.len() as f32 * 16. + 8.,
             Control::Lines { rows, .. } => *rows as f32 * LINE + 8.,
             Control::Paper(s) => s.height,
             Control::Muted(_) => 20.,
@@ -780,6 +789,10 @@ impl App {
             Control::Sample(l) => {
                 self.paint_letters(o, [xx, yy, w - 32., ch], &l, t);
                 w - 24.
+            }
+            Control::Marks(v) => {
+                lists::paint_marks(self, o, [xx, yy, x + w - 16. - xx, ch], &v, t);
+                x + w - 16. - xx
             }
             Control::Preview(m) => {
                 self.paint_preview(o, [xx, yy, m.width, m.height], &m, t);

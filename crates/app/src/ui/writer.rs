@@ -356,7 +356,9 @@ impl App {
             op("Caracteres especiales…", "", f(Extra::SpecialChars)),
             op("Campos y primera página…", "", f(Extra::FieldsMenu)),
             rule(),
+            op("Carácter…", "", Action::Letters(letters::Op::Dialog)),
             op("Párrafo…", "", f(Extra::Paragraph)),
+            op("Numerar los títulos…", "", Action::Lists(lists::Op::Chapters)),
             op("Tabulaciones…", "", Action::WriterLayout(super::writer_layout::Am::TabStops)),
             op("Letra capital…", "", Action::WriterLayout(super::writer_layout::Am::DropCap)),
         ]

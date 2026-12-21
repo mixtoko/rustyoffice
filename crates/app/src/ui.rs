@@ -4,6 +4,7 @@ mod help;
 mod bar;
 mod picker;
 mod letters;
+mod lists;
 mod brush;
 mod clipboard;
 mod clip_io;
@@ -299,6 +300,7 @@ enum Action {
     Picker(picker::Op),
     /// Format of the letters beyond bold and colour, their case, and the brush.
     Letters(letters::Op),
+    Lists(lists::Op),
     /// Font or fill.
     Color(bool, Option<u32>),
     HAlign(u8),
@@ -1724,6 +1726,7 @@ impl App {
             Action::Herr(h) => return self.tools_op(h),
             Action::Picker(o) => return self.picker_op(o),
             Action::Letters(o) => self.letters_op(o),
+            Action::Lists(o) => self.lists_op(o),
             Action::Tab(i) => self.choose(i),
             Action::Close(i) => self.request_close(i),
             Action::CloseCurrent => self.request_close(self.current),

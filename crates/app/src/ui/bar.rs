@@ -195,6 +195,8 @@ impl App {
             T(&'static str, bool, Action),
             /// Text with its fixed width and an arrow.
             L(String, f32, Action),
+            /// Arrow of the button before it.
+            More(Action),
             Separator,
         }
         use B::*;
@@ -228,7 +230,7 @@ impl App {
         }
         v.extend([Separator, I(Icon::Left, e.align == 0, Action::HAlign(0)), I(Icon::Center, e.align == 1, Action::HAlign(1)), I(Icon::Right, e.align == 2, Action::HAlign(2))]);
         if e.paragraph.is_some() {
-            v.extend([I(Icon::Justify, e.align == 3, Action::HAlign(3)), Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu), Separator, L("Insertar".into(), 78., Action::InsertMenu), L("Revisar".into(), 78., Action::Writer(super::writer::Extra::ReviewMenu))]);
+            v.extend([I(Icon::Justify, e.align == 3, Action::HAlign(3)), Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), More(Action::Lists(lists::Op::Menu)), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu), Separator, L("Insertar".into(), 78., Action::InsertMenu), L("Revisar".into(), 78., Action::Writer(super::writer::Extra::ReviewMenu))]);
         } else {
             v.extend([
                 I(Icon::Fit, e.wrap_text, Action::WrapText),
@@ -287,6 +289,12 @@ impl App {
                         }
                     }
                     x += w + 1.;
+                }
+                More(a) => {
+                    self.checkbox(o, x - 1., 14., false, a, t);
+                    line(o, (x + 3., m - 1.5), (x + 6., m + 1.5), 1.3, t.muted);
+                    line(o, (x + 6., m + 1.5), (x + 9., m - 1.5), 1.3, t.muted);
+                    x += 14.;
                 }
                 L(s, w, a) => {
                     let c = self.checkbox(o, x, w, false, a, t);
@@ -686,6 +694,7 @@ pub(super) fn help(a: Action) -> &'static str {
         Action::StylesMenu => "Estilo del párrafo",
         Action::ListText(false) => "Lista con viñetas",
         Action::ListText(true) => "Lista numerada",
+        Action::Lists(_) => "Elegir la lista",
         Action::Indent(-1) => "Menos sangría",
         Action::Indent(_) => "Más sangría",
         Action::LineSpacingMenu => "Espacio entre líneas",
