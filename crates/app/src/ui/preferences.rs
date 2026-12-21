@@ -351,7 +351,7 @@ mod tests {
         assert!(b.app.common.dialog.is_none());
         assert!(b.app.dark, "el tema se aplica al aceptar");
         // The choice of shortcuts is only for the Spanish interface.
-        if crate::lang::lang() != crate::lang::Lang::Es {
+        if crate::lang::system_default() != crate::lang::Lang::Es {
             return;
         }
         b.app.make(Action::Common(Op::Preferences));
