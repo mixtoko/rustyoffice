@@ -2602,7 +2602,7 @@ tecla::AvPág	Pg. suiv
 # Printing, PDF options, rulers and paragraph
 Tipo de tabulación que pone la regla	Type de tabulation ajouté par la règle
 Al menos	Au moins
-Bordes y fondo	Bordures et arrière-plan
+Bordes y fondo	Bordures et fond
 Distancia al texto	Distance au texte
 El espacio va de 0 a 1500 puntos	L’espacement va de 0 à 1500 points
 Empezar con una letra capital	Commencer par une lettrine
@@ -2620,7 +2620,7 @@ Sangría especial	Retrait spécial
 Sangrías y espaciado	Retraits et espacement
 Separación del texto	Écart avec le texte
 Sin espacio entre párrafos del mismo estilo	Pas d’espace entre les paragraphes de même style
-Tabuladores	Taquets de tabulation
+Tabuladores	Tabulations
 Un párrafo no lleva más de 64 tabulaciones	Un paragraphe a au plus 64 tabulations
 líneas	lignes
 no hay comentarios en esas páginas	il n’y a pas de commentaires sur ces pages
