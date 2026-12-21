@@ -1,0 +1,130 @@
+//! Cross-references, contents options and citations, from the interface.
+use super::super::tests::Bench;
+use super::dialog::{Target, Value};
+use super::tools_tests::{accept, bench, set, texts, vw};
+use super::*;
+
+fn key(b: &mut Bench, k: Key) {
+    b.app.key(k, Mods::default(), None);
+}
+fn write(b: &mut Bench, s: &str) {
+    for c in s.chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+}
+/// Two headings and a paragraph, with the cursor at its end.
+fn headings() -> Bench {
+    let mut b = bench("Uno");
+    let h = vw(&mut b).editor_mut().unwrap().styles().into_iter().find(|s| s.1 == "Título 1").unwrap().0;
+    for t in ["Dos", "Ver "] {
+        let h = h.clone();
+        b.app.edit_word(|e, s| e.paragraphs_with(s, &document::edit::ParaFormat::Style(h)));
+        key(&mut b, Key::Enter);
+        write(&mut b, t);
+    }
+    b.paint();
+    b
+}
+fn change(b: &mut Bench, i: u8) {
+    b.app.writer_layout_cmd(Am::Change(i, 1));
+}
+
+#[test]
+fn cross_reference_from_the_dialog() {
+    let mut b = headings();
+    b.app.writer_layout_cmd(Am::Reference);
+    b.paint();
+    // Typing looks for it in the list.
+    write(&mut b, "do");
+    b.paint();
+    accept(&mut b);
+    assert_eq!(texts(&mut b)[2], "Ver Dos");
+    b.app.make(Action::Undo);
+    assert_eq!(texts(&mut b)[2], "Ver ");
+    b.app.writer_layout_cmd(Am::Reference);
+    key(&mut b, Key::Down);
+    change(&mut b, 2);
+    accept(&mut b);
+    assert_eq!(texts(&mut b)[2], "Ver 1");
+    // A heading without a number says so and the dialog stays.
+    b.app.writer_layout_cmd(Am::Reference);
+    change(&mut b, 2);
+    change(&mut b, 2);
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().unwrap().error.is_some());
+    key(&mut b, Key::Esc);
+}
+#[test]
+fn another_kind_changes_the_list() {
+    let mut b = headings();
+    b.app.edit_word(|e, s| e.insert_caption(s, "Figura", "Mapa"));
+    b.app.writer_layout_cmd(Am::Reference);
+    let shown = |b: &Bench| match &b.app.writer_layout.dialog.as_ref().unwrap().fields[1].1 {
+        Value::List(l) => l.items.iter().map(|x| x.1.clone()).collect::<Vec<_>>(),
+        _ => vec![],
+    };
+    assert_eq!(shown(&b), ["Uno", "Dos"]);
+    change(&mut b, 0);
+    assert_eq!(shown(&b), ["Figura 1. Mapa".to_string()].map(|s| shown(&b).first().filter(|x| x.starts_with("Figura 1")).cloned().unwrap_or(s)));
+    accept(&mut b);
+    assert!(texts(&mut b).iter().any(|t| t.contains("Figura 1")));
+}
+#[test]
+fn contents_with_options_and_f9() {
+    let mut b = headings();
+    b.app.writer_layout_cmd(Am::Contents);
+    b.paint();
+    set(&mut b, 0, "Contenido");
+    b.app.writer_layout_cmd(Am::Change(1, -1));
+    accept(&mut b);
+    let t = texts(&mut b);
+    assert!(t.iter().any(|t| t == "Contenido") && t.iter().any(|t| t == "Dos\t1"), "{t:?}");
+    // The dialog shows the options of the one there is.
+    b.app.writer_layout_cmd(Am::Contents);
+    let d = b.app.writer_layout.dialog.as_ref().unwrap();
+    assert_eq!((d.text(0).as_str(), d.selected(1)), ("Contenido", 1));
+    key(&mut b, Key::Esc);
+    // A new heading is there after F9, and one undo takes it all back.
+    b.app.edit_word(|e, _| {
+        let p = e.titles()[0].0;
+        let at = document::edit::TextPos { p, i: 3 };
+        e.write((at, at), "XX", &[])
+    });
+    let before = texts(&mut b);
+    key(&mut b, Key::F9);
+    assert!(texts(&mut b).iter().any(|t| t == "UnoXX\t1"));
+    b.app.make(Action::Undo);
+    assert_eq!(texts(&mut b), before);
+}
+#[test]
+fn cite_with_a_new_source() {
+    let mut b = bench("Hola ");
+    b.app.writer_layout_cmd(Am::Citation);
+    // There are none: the form of a new one.
+    assert!(matches!(b.app.writer_layout.dialog.as_ref().unwrap().para, Target::Source(..)));
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().unwrap().error.is_some());
+    set(&mut b, 1, "Pérez, Ana");
+    set(&mut b, 2, "Mapas");
+    set(&mut b, 3, "2020");
+    accept(&mut b);
+    assert_eq!(texts(&mut b), ["Hola (Pérez, 2020)"]);
+    b.app.make(Action::Undo);
+    assert_eq!(texts(&mut b), ["Hola "]);
+    b.app.make(Action::Redo);
+    b.app.writer_layout_cmd(Am::Bibliography);
+    assert_eq!(texts(&mut b).len(), 3);
+    // By number.
+    b.app.writer_layout_cmd(Am::Sources);
+    b.paint();
+    change(&mut b, 1);
+    change(&mut b, 1);
+    change(&mut b, 2);
+    accept(&mut b);
+    assert!(texts(&mut b).iter().any(|t| t == "Hola [1]"), "{:?}", texts(&mut b));
+    // Citing the one there is.
+    b.app.writer_layout_cmd(Am::Citation);
+    set(&mut b, 1, "7");
+    accept(&mut b);
+    assert!(texts(&mut b).iter().any(|t| t == "Hola [1][1, p. 7]"), "{:?}", texts(&mut b));
+}

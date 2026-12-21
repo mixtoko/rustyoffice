@@ -155,18 +155,7 @@ impl App {
             return Ok(());
         }
         let title = crate::lang::tr("Índice de ilustraciones").to_string();
-        self.in_word(|v, f| {
-            let mapping = v.paragraph_pages();
-            v.edit(f, |e, s| e.insert_table_of_figures(s, &tag, &title, &|p| mapping.get(&p).copied()))?;
-            // With the table in, pages move: update it with the pages as they are now.
-            let mapping = v.paragraph_pages();
-            let before = v.editor().map(|e| e.undo_step_count());
-            v.edit(f, |e, s| e.insert_table_of_figures(s, &tag, &title, &|p| mapping.get(&p).copied()))?;
-            if let Some(e) = v.editor_mut().filter(|e| Some(e.undo_step_count()) != before) {
-                e.merge_undo_steps();
-            }
-            Ok(())
-        });
+        self.edit_with_pages(|e, s, page| Ok((e.insert_table_of_figures(s, &tag, &title, page)?, ())));
         Ok(())
     }
 }

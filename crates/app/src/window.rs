@@ -803,6 +803,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
                         NamedKey::F3 => Key::F3,
                         NamedKey::F5 => Key::F5,
                         NamedKey::F7 => Key::F7,
+                        NamedKey::F9 => Key::F9,
                         NamedKey::F10 => Key::F10,
                         NamedKey::F6 => Key::F6,
                         NamedKey::ContextMenu => Key::ContextMenu,

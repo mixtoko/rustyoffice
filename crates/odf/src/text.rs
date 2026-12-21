@@ -22,7 +22,7 @@ mod tests_tools;
 #[cfg(test)]
 mod tests_format;
 #[cfg(test)]
-mod tests_references;
+mod references_tests;
 use crate::{Converted, ConvResult};
 pub(crate) use odt_read::{base64, extension};
 

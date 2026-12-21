@@ -13,6 +13,7 @@ pub(super) mod paragraph_extra;
 mod tables;
 mod typography_ui;
 mod index_ui;
+mod references;
 mod hyphen_ui;
 mod table_tools;
 mod frame_ui;
@@ -25,6 +26,8 @@ mod page_tests;
 mod tests_typography;
 #[cfg(test)]
 mod tools_tests;
+#[cfg(test)]
+mod references_tests;
 
 /// Width of the side panels.
 const PANEL_WIDTH: f32 = 260.;
@@ -99,6 +102,14 @@ pub(super) enum Am {
     IndexEntry,
     AlphabeticalIndex,
     HyphenOptions,
+    // References, indexes and citations.
+    ReferencesMenu,
+    Reference,
+    Contents,
+    Citation,
+    Sources,
+    Bibliography,
+    UpdateAll,
     // Table tools.
     TableFormula,
     UpdateFormulas,
@@ -110,6 +121,8 @@ pub(super) enum Am {
     // Dialog.
     Focus(u8),
     Change(u8, i8),
+    /// A line of a list.
+    Row(u8, u32),
     /// The list of a field with one, or its palette, and the colour chosen.
     Pick(u8),
     Color(u8, Option<u32>),
@@ -220,13 +233,14 @@ impl App {
             Am::Marks => self.writer_layout.toggle_marks(),
             Am::Apply(_) | Am::Modify(_) | Am::Backspace(_) | Am::NewStyle | Am::Others => self.styles_cmd(a),
             Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) => self.nav_cmd(a),
-            Am::Focus(_) | Am::Change(..) | Am::Pick(_) | Am::Color(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
+            Am::Focus(_) | Am::Change(..) | Am::Row(..) | Am::Pick(_) | Am::Color(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
             Am::TableBefore(_) | Am::Merge | Am::Divide | Am::CellsMenu | Am::Cells(..) | Am::Sort | Am::TableToText | Am::TextToTable => self.layout_table_cmd(a),
             Am::Columns(_) | Am::PageColorMenu | Am::PageColor(_) | Am::ColumnLine | Am::EvenOdd | Am::PageXOfY | Am::PageFormat | Am::PageBorders | Am::Watermark => self.layout_page_cmd(a),
             Am::TabStops => self.tabs_dialog(),
             Am::RestartList | Am::ContinueList | Am::StartList => self.list_cmd(a),
             Am::Legend | Am::FiguresIndex => self.caption_dialog(a == Am::FiguresIndex),
             Am::IndexEntry | Am::AlphabeticalIndex => self.index_dialog(a == Am::AlphabeticalIndex),
+            Am::ReferencesMenu | Am::Reference | Am::Contents | Am::Citation | Am::Sources | Am::Bibliography | Am::UpdateAll => self.reference_cmd(a),
             Am::HyphenOptions => self.hyphen_options_dialog(),
             Am::FramePosition => self.frame_position_dialog(),
             Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
@@ -264,8 +278,12 @@ impl App {
     }
     /// The wheel over a side panel moves its list.
     pub(super) fn layout_wheel(&mut self, dy: f64) -> bool {
-        if !self.is_word_layout() || self.writer_layout.dialog.is_some() {
-            return self.writer_layout.dialog.is_some();
+        if let Some(d) = &mut self.writer_layout.dialog {
+            d.scroll((dy / 20.).round() as i64);
+            return true;
+        }
+        if !self.is_word_layout() {
+            return false;
         }
         let (x, y) = self.mouse;
         let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i32;

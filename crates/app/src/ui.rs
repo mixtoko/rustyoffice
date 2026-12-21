@@ -167,6 +167,7 @@ pub enum Key {
     F4,
     F5,
     F7,
+    F9,
     /// Moves between the bars and the document, as in LibreOffice.
     F6,
     /// The context menu key (Shift+F10 does the same).

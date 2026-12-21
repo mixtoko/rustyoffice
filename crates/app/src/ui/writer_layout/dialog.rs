@@ -11,6 +11,43 @@ pub(super) enum Value {
     /// Text with a list of fonts or sizes.
     Combo(TextField, picker::Kind),
     Color(Option<u32>),
+    /// Something to choose from a long list, with a box to look for it.
+    List(Listing),
+}
+/// A long list: each line with its number, and what is typed to find one.
+pub(super) struct Listing {
+    pub filter: TextField,
+    pub items: Vec<(u32, String)>,
+    /// Among those shown.
+    pub sel: usize,
+    from: usize,
+}
+impl Listing {
+    pub fn new(items: Vec<(u32, String)>) -> Listing {
+        Listing { filter: TextField::default(), items, sel: 0, from: 0 }
+    }
+    /// The ones that match what was typed.
+    fn found(&self) -> Vec<&(u32, String)> {
+        let f = self.filter.text.trim().to_lowercase();
+        self.items.iter().filter(|x| f.is_empty() || x.1.to_lowercase().contains(&f)).collect()
+    }
+    fn go_to(&mut self, i: i64) {
+        self.sel = i.clamp(0, self.found().len().max(1) as i64 - 1) as usize;
+        self.from = self.from.clamp((self.sel + 1).saturating_sub(LIST_ROWS), self.sel);
+    }
+    fn scroll(&mut self, n: i64) {
+        self.from = (self.from as i64 + n).clamp(0, self.found().len().saturating_sub(LIST_ROWS) as i64) as usize;
+    }
+}
+const LIST_ROWS: usize = 9;
+const LIST_ROW_H: f32 = 22.;
+const LIST_H: f32 = DIALOG_ROW_H + LIST_ROWS as f32 * LIST_ROW_H + 8.;
+fn height_of(v: &Value) -> f32 {
+    match v {
+        Value::Lines(_) => DIALOG_ROW_H * 3.,
+        Value::List(_) => LIST_H,
+        _ => DIALOG_ROW_H,
+    }
 }
 /// What the dialog is for.
 pub(super) enum Target {
@@ -44,6 +81,13 @@ pub(super) enum Target {
     TableProps,
     TableAutoFormat,
     FramePosition(u32),
+    /// What can be pointed at, and the kind listed.
+    Reference(Vec<document::edit::RefTarget>, usize),
+    Contents(Box<document::edit::TocOptions>),
+    /// The sources there are, and whether one is going to be cited.
+    Sources(Vec<document::edit::Source>, bool),
+    /// The source being changed (none if it is new), the others, and whether to cite it.
+    Source(Box<Option<document::edit::Source>>, Vec<document::edit::Source>, bool),
 }
 pub(super) struct Dialog {
     pub title: String,
@@ -103,9 +147,28 @@ impl Dialog {
             _ => 0,
         }
     }
+    /// The number of the line chosen in a list.
+    pub fn listed(&self, i: usize) -> Option<u32> {
+        match self.fields.get(i).map(|c| &c.1) {
+            Some(Value::List(l)) => l.found().get(l.sel).map(|x| x.0),
+            _ => None,
+        }
+    }
+    /// The wheel moves the list, if there is one.
+    pub fn scroll(&mut self, n: i64) {
+        for (_, v) in &mut self.fields {
+            if let Value::List(l) = v {
+                l.scroll(n);
+            }
+        }
+    }
     pub fn paste(&mut self, s: &str) {
         match self.fields.get_mut(self.focus).map(|c| &mut c.1) {
             Some(Value::Text(c) | Value::Combo(c, _)) => c.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>()),
+            Some(Value::List(l)) => {
+                l.filter.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(200).collect::<String>());
+                l.go_to(0);
+            }
             Some(Value::Lines(c)) => c.insert(&s.replace('\r', "").chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect::<String>()),
             _ => {}
         }
@@ -142,6 +205,12 @@ impl App {
                 d.focus = i as usize;
                 d.change(i as usize, k);
             }
+            Am::Row(i, row) => {
+                d.focus = i as usize;
+                if let Some((_, Value::List(l))) = d.fields.get_mut(i as usize) {
+                    l.go_to(row as i64);
+                }
+            }
             Am::Pick(i) => self.pick_in_form(i),
             Am::Color(i, c) => {
                 if let Some((_, Value::Color(x))) = d.fields.get_mut(i as usize) {
@@ -152,6 +221,7 @@ impl App {
             Am::Accept => self.accept_layout_dialog(),
             _ => {}
         }
+        self.refresh_reference_dialog();
     }
     pub(in crate::ui) fn layout_dialog_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         let d = self.writer_layout.dialog.as_mut()?;
@@ -180,17 +250,31 @@ impl App {
                     Some(Value::Text(c) | Value::Lines(c) | Value::Combo(c, _)) => {
                         c.key(k, m, text);
                     }
+                    Some(Value::List(l)) => match k {
+                        Key::Up => l.go_to(l.sel as i64 - 1),
+                        Key::Down => l.go_to(l.sel as i64 + 1),
+                        Key::PageUp => l.go_to(l.sel as i64 - LIST_ROWS as i64),
+                        Key::PageDown => l.go_to(l.sel as i64 + LIST_ROWS as i64),
+                        _ => {
+                            let before = l.filter.text.clone();
+                            l.filter.key(k, m, text);
+                            if l.filter.text != before {
+                                l.go_to(0);
+                            }
+                        }
+                    },
                     Some(Value::Choose(..)) if matches!(k, Key::Left | Key::Right | Key::Up | Key::Down) => d.change(i, if matches!(k, Key::Left | Key::Up) { -1 } else { 1 }),
                     Some(Value::Check(_)) if k == Key::Char(' ') => d.change(i, 1),
                     _ => {}
                 }
             }
         }
+        self.refresh_reference_dialog();
         None
     }
     pub(in crate::ui) fn paint_layout_dialog(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(d) = self.writer_layout.dialog.take() else { return };
-        let fields_height: f32 = d.fields.iter().map(|c| if matches!(c.1, Value::Lines(_)) { DIALOG_ROW_H * 3. } else { DIALOG_ROW_H }).sum();
+        let fields_height: f32 = d.fields.iter().map(|c| height_of(&c.1)).sum();
         let height = 52. + fields_height + if d.error.is_some() { 24. } else { 0. } + 46.;
         let (x, y) = (((aw - WIDTH) / 2.).max(2.), ((ah - height) / 3.).max(2.));
         // Nothing else can be touched while it is open.
@@ -204,11 +288,42 @@ impl App {
         let cw = WIDTH - 190. - 14.;
         let face = self.fonts.find("Carlito", false, false);
         for (i, (tag, v)) in d.fields.iter().enumerate() {
-            let h = if matches!(v, Value::Lines(_)) { DIALOG_ROW_H * 3. } else { DIALOG_ROW_H };
+            let h = height_of(v);
             self.clipped(o, tag, x + 14., yy + 14., 170., SIZE, t.text);
             let focus = i == d.focus;
             let c = [cx, yy + 2., cw, h - 6.];
             match v {
+                Value::List(l) => {
+                    let c = [cx, yy + 2., cw, DIALOG_ROW_H - 6.];
+                    o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
+                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
+                    if focus {
+                        let _ = self.paint_field(o, &l.filter, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &face, SIZE, t.text, t);
+                    } else {
+                        self.raw_clipped(o, &l.filter.text, c[0] + 6., c[1] + 14., c[2] - 12., SIZE, t.text);
+                    }
+                    self.areas.push((c, Action::WriterLayout(Am::Focus(i as u8))));
+                    let q = [x + 14., yy + DIALOG_ROW_H, WIDTH - 28., LIST_ROWS as f32 * LIST_ROW_H];
+                    o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.field });
+                    let found = l.found();
+                    for (r, (k, (_, s))) in found.iter().enumerate().skip(l.from).take(LIST_ROWS).enumerate() {
+                        let b = [q[0], q[1] + r as f32 * LIST_ROW_H, q[2], LIST_ROW_H];
+                        if k == l.sel {
+                            o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: t.accent });
+                        } else if inside(b, self.mouse.0, self.mouse.1) {
+                            o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: t.over });
+                        }
+                        self.raw_clipped(o, s, b[0] + 8., b[1] + LIST_ROW_H / 2., b[2] - 22., SIZE, if k == l.sel { 0xFFFFFF } else { t.text });
+                        self.areas.push((b, Action::WriterLayout(Am::Row(i as u8, k as u32))));
+                    }
+                    if found.len() > LIST_ROWS {
+                        let part = q[3] * LIST_ROWS as f32 / found.len() as f32;
+                        let h = part.max(16.);
+                        let y = q[1] + (q[3] - h) * l.from as f32 / (found.len() - LIST_ROWS) as f32;
+                        o.push(Command::Rect { x: q[0] + q[2] - 7., y, w: 5., h, color: t.muted });
+                    }
+                    o.extend(render::frame(q[0], q[1], q[2], q[3], 1., t.line));
+                }
                 Value::Text(k) | Value::Lines(k) | Value::Combo(k, _) => {
                     o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
                     o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
@@ -318,6 +433,10 @@ impl App {
             Target::TableAutoFormat => self.accept_autoformat(&d),
             Target::FramePosition(id) => self.accept_frame_position(&d, *id),
             Target::IndexEntry | Target::AlphabeticalIndex => self.accept_index(&d, matches!(d.para, Target::AlphabeticalIndex)),
+            Target::Reference(..) => self.accept_reference(&d),
+            Target::Contents(_) => self.accept_contents(&d),
+            Target::Sources(..) => self.accept_sources(&d),
+            Target::Source(..) => self.accept_source(&d),
             Target::DropCap | Target::LineNumbering | Target::Thesaurus(..) | Target::PictureWatermark => self.accept_typography(&d),
             _ => self.accept_object(&d),
         };

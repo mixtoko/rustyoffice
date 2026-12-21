@@ -348,7 +348,8 @@ impl App {
             op("Nota al final", "Ctrl+Alt+D", f(Extra::Note(true))),
             op("Hipervínculo…", "Ctrl+Alt+K", f(Extra::Link)),
             op("Marcador y referencia…", "", f(Extra::Bookmarks)),
-            op("Índice", "", f(Extra::Index)),
+            op("Referencias y citas…", "", Action::WriterLayout(super::writer_layout::Am::ReferencesMenu)),
+            op("Índice…", "", Action::WriterLayout(super::writer_layout::Am::Contents)),
             op("Leyenda…", "", Action::WriterLayout(super::writer_layout::Am::Legend)),
             op("Índice de ilustraciones…", "", Action::WriterLayout(super::writer_layout::Am::FiguresIndex)),
             op("Entrada de índice…", "", Action::WriterLayout(super::writer_layout::Am::IndexEntry)),
@@ -407,18 +408,7 @@ impl App {
     // ---------- Table of contents ----------
 
     fn index(&mut self) {
-        self.in_word(|v, f| {
-            let mapping = v.paragraph_pages();
-            v.edit(f, |e, s| e.insert_toc(s, &|p| mapping.get(&p).copied()))?;
-            // With the table of contents in place the pages move: it is updated with the current ones.
-            let mapping = v.paragraph_pages();
-            let before = v.editor().map(|e| e.undo_step_count());
-            v.edit(f, |e, s| e.insert_toc(s, &|p| mapping.get(&p).copied()))?;
-            if let Some(e) = v.editor_mut().filter(|e| Some(e.undo_step_count()) != before) {
-                e.merge_undo_steps();
-            }
-            Ok(())
-        });
+        self.edit_with_pages(|e, s, page| Ok((e.insert_toc(s, page)?, ())));
     }
 
     // ---------- Dialogs ----------

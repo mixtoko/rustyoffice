@@ -489,18 +489,29 @@ impl Editor {
         let fit = |x: TextPos| if self.order.contains_key(&x.p) { TextPos { p: x.p, i: x.i.min(self.len(x.p)) } } else { self.start() };
         (fit(s.0), fit(s.1))
     }
+    /// Where the undo steps are now, for `merge_since`.
+    pub fn step_mark(&self) -> u64 {
+        self.next
+    }
+    fn steps_since(&self, mark: u64) -> usize {
+        self.done.iter().rev().take_while(|s| s.id >= mark).count()
+    }
+    /// Joins the steps made since the mark into one.
+    pub fn merge_since(&mut self, mark: u64) {
+        for _ in 1..self.steps_since(mark) {
+            self.merge_undo_steps();
+        }
+    }
     /// Several operations as a single undo step; if one fails, none stays.
     pub fn as_one<T>(&mut self, f: impl FnOnce(&mut Editor) -> R<T>) -> R<T> {
-        let from = self.undo_step_count();
+        let mark = self.step_mark();
         let r = f(self);
-        let n = self.undo_step_count() - from;
-        match &r {
-            Ok(_) => (1..n).for_each(|_| self.merge_undo_steps()),
-            Err(_) => {
-                for _ in 0..n {
-                    self.undo(false);
-                }
-                self.undone.clear();
+        if r.is_ok() {
+            self.merge_since(mark);
+        } else {
+            for _ in 0..self.steps_since(mark) {
+                self.undo(false);
+                self.undone.pop();
             }
         }
         r

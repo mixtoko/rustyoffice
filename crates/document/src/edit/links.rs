@@ -361,6 +361,9 @@ impl Editor {
         let a = self.outside_deletion(a);
         let (pp, k, mut x) = self.place(a.p)?;
         let mut f = self.fonts(a.p);
+        // Inside the result of another field it would be lost with it: after that field.
+        let worked_out = |c: &&Field| !super::contents::first_word(&super::references::instruction(&x, c), "HYPERLINK");
+        let a = fields(&x).iter().filter(worked_out).filter_map(|c| super::references::result_span(&f, c)).find(|(b, e)| *b < a.i && a.i < *e).map_or(a, |(_, e)| TextPos { p: a.p, i: e });
         let rpr = format_at(&x, &f, a.i);
         let v = self.field(instr, res, rpr.as_ref());
         put_at(&mut self.tree, &mut x, &mut f, a.i, v);
