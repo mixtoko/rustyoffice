@@ -642,6 +642,31 @@ fn rotate_group_animate_and_export() {
 }
 
 #[test]
+fn find_by_format() {
+    let mut b = Bench::presentation();
+    let id = b.ids()[0];
+    let c = b.center_of(id);
+    b.click(c.0, c.1);
+    b.type_text("Un ");
+    b.app.make(Action::Bold);
+    b.type_text("gato y otro");
+    b.app.make(Action::Bold);
+    b.type_text(" gato");
+    b.press_key(Key::Esc, false, false);
+    b.press_key(Key::Esc, false, false);
+    b.app.shared.format = search::Format { bold: Some(true), ..Default::default() };
+    for (what, n) in [("gato", 1), ("", 1), ("Un", 0), ("o y o", 1)] {
+        b.app.query = Some(crate::text_field::TextField::new(what));
+        b.app.find_again();
+        let v: Vec<_> = b.vl().extra.matches.iter().map(|m| (m.from.i, m.until.i)).collect();
+        assert_eq!(v.len(), n, "{what}: {v:?}");
+        if what.is_empty() {
+            assert_eq!(v, [(3, 14)]);
+        }
+    }
+}
+
+#[test]
 fn find_and_replace_in_all_slides() {
     let mut b = Bench::presentation();
     for i in 0..2 {

@@ -1,0 +1,141 @@
+//! Commands every application of the suite has: zoom, full screen, more ways of saving, repeat,
+//! forms, links to files, mail, search by format, QR codes and the command palette. The rest of
+//! the interface only has short hooks to this module.
+use super::*;
+
+mod file_links;
+mod find_format;
+mod mail;
+mod qr;
+pub(super) mod files;
+pub(super) mod forms;
+pub(super) mod full;
+pub(super) mod palette;
+pub(super) mod recents;
+pub(super) mod repeat;
+pub(super) mod zoom;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Cmd {
+    /// The View menu where there is no other (spreadsheets).
+    ViewMenu,
+    Zoom(zoom::Op),
+    FullScreen,
+    File(files::Op),
+    Recent(recents::Op),
+    Repeat,
+    Palette,
+    Form(forms::Op),
+    Mail,
+    FindFormat,
+    Qr,
+}
+/// What another thread leaves ready.
+pub enum Message {
+    /// The preview inside a recent file: picture, width and height.
+    Preview(PathBuf, Option<(Vec<u8>, u32, u32)>),
+    /// How opening the mail program went, for a tab, with the copy made for it.
+    Mail(u64, PathBuf, Result<(), String>),
+}
+
+#[derive(Default)]
+pub(super) struct State {
+    pub zoom: zoom::State,
+    /// What the find bar looks for has to look like this.
+    pub format: search::Format,
+    slide_looks: find_format::SlideLooks,
+    /// Editing without bars, on the whole screen.
+    pub full: bool,
+    pub files: files::State,
+    recent: Option<recents::Panel>,
+    pub repeat: repeat::State,
+    palette: Option<std::rc::Rc<palette::Palette>>,
+    /// Chosen in the palette and still to be done.
+    chosen: Option<Action>,
+    /// The file of a link, already accepted.
+    file_to_open: Option<std::path::PathBuf>,
+    /// The form field whose list is open.
+    field: Option<document::edit::forms::FormField>,
+    /// A QR code, ready to be put.
+    qr: Option<Vec<u8>>,
+    #[cfg(test)]
+    opened_outside: Option<std::path::PathBuf>,
+}
+impl State {
+    /// Something here takes the keys.
+    pub fn open(&self) -> bool {
+        self.recent.is_some()
+    }
+}
+
+impl App {
+    pub(super) fn shared_cmd(&mut self, c: Cmd) -> Option<WindowCommand> {
+        match c {
+            Cmd::ViewMenu => self.shared_view_menu(),
+            Cmd::Zoom(o) => self.zoom_op(o),
+            Cmd::FullScreen => return self.toggle_full(),
+            Cmd::File(o) => return self.files_op(o),
+            Cmd::Recent(o) => self.recent_op(o),
+            Cmd::Repeat => return self.repeat_last(),
+            Cmd::Palette => self.open_palette(),
+            Cmd::Form(o) => self.form_op(o),
+            Cmd::Mail => self.send_by_mail(),
+            Cmd::FindFormat => self.ask_find_format(),
+            Cmd::Qr => self.ask_qr(),
+        }
+        None
+    }
+    /// What the View menus of every application end with.
+    pub(super) fn view_options(&self) -> Vec<bar::Choice> {
+        vec![op("Zoom", "›", Action::Shared(Cmd::Zoom(zoom::Op::Menu))), op("Pantalla completa", "Ctrl+Mayús+J", Action::Shared(Cmd::FullScreen))]
+    }
+    /// The first entries of the Tools menu.
+    pub(super) fn order_options(&self, mark: &dyn Fn(bool, &str) -> String) -> Vec<bar::Choice> {
+        let mut v = vec![op(mark(false, "Buscar una orden…"), "Mayús+Esc", Action::Shared(Cmd::Palette))];
+        if self.tabs.get(self.current).is_some_and(|p| !p.is_loading) {
+            v.push(op(mark(false, "Repetir la última orden"), "Ctrl+Mayús+Y", Action::Shared(Cmd::Repeat)));
+        }
+        v
+    }
+    fn shared_view_menu(&mut self) {
+        let own = self.areas.iter().find(|z| z.1 == Action::Shared(Cmd::ViewMenu)).map(|z| z.0);
+        let (x, y) = own.map_or(self.menu_pos, |c| (c[0], c[1] + c[3] + 1.));
+        let v = self.view_options();
+        self.open_menu(x, y, v);
+    }
+    pub(super) fn shared_event(&mut self, m: Message) {
+        match m {
+            Message::Preview(path, t) => self.preview_ready(path, t),
+            Message::Mail(id, f, r) => self.mail_done(id, f, r),
+        }
+    }
+    /// Keys for our panels, which take them all.
+    pub(super) fn shared_panel_key(&mut self, k: Key, m: Mods, _text: Option<&str>) -> Option<Option<WindowCommand>> {
+        if self.shared.recent.is_some() {
+            self.recent_key(k);
+            return Some(None);
+        }
+        if self.palette_list_key(k) {
+            return Some(None);
+        }
+        if self.palette_key(k, m) {
+            self.open_palette();
+            return Some(None);
+        }
+        None
+    }
+    pub(super) fn shared_wheel(&mut self, dy: f64) -> bool {
+        if self.shared.recent.is_some() {
+            self.recent_wheel(dy);
+            return true;
+        }
+        self.palette_wheel(dy)
+    }
+    pub(super) fn paint_shared(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        self.paint_recent(o, aw, ah, t);
+    }
+    /// Before the window closes.
+    pub(crate) fn shared_exit(&mut self) {
+        self.shared.zoom.remember();
+    }
+}

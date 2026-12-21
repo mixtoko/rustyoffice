@@ -843,10 +843,13 @@ impl Workbook {
             return vec![];
         }
         let all = Range { f0: 0, c0: 0, f1: MAX_ROWS, c1: MAX_COLS };
+        // Cells share a few styles: each one is looked at once.
+        let mut looks = std::collections::HashMap::new();
         h.in_range(all)
             .take_while(|_| !stop.load(std::sync::atomic::Ordering::Relaxed))
             .filter(|(_, c)| c.kind != Kind::Blank)
-            .filter(|(_, c)| p.any(&self.text(h, c).formatted.text))
+            .filter(|(_, c)| p.format().empty() || *looks.entry(c.style).or_insert_with(|| self.styles.has_format(c.style, p.format())))
+            .filter(|(_, c)| p.no_text() || p.any(&self.text(h, c).formatted.text))
             .map(|(f, c)| (f, c.col as u32))
             .take(search::MAX_MATCHES)
             .collect()

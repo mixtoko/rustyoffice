@@ -640,6 +640,20 @@ no es un gráfico	es ist kein Diagramm
 No hay esa hoja	Dieses Blatt gibt es nicht
 Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Ein Kursdiagramm braucht drei Spalten (Höchst, Tiefst und Schluss) oder vier (Eröffnung, Höchst, Tiefst und Schluss)
 Columnas y líneas	Säulen und Linien
+# Forms
+Escribe aquí	Hier eingeben
+aquí no cabe un campo	hier passt kein Feld hin
+aquí no se puede escribir	hier kann nicht geschrieben werden
+el documento está protegido: solo se pueden rellenar sus campos	das Dokument ist geschützt: Nur seine Felder können ausgefüllt werden
+elige un valor de la lista	wählen Sie einen Wert aus der Liste
+en una casilla no se escribe: púlsala	in ein Kontrollkästchen wird nicht geschrieben: Klicken Sie es an
+esa opción no está en la lista	diese Option steht nicht in der Liste
+ese campo es de otro tipo	dieses Feld ist von einer anderen Art
+ese campo está bloqueado	dieses Feld ist gesperrt
+ese campo no se puede cambiar aquí	dieses Feld kann hier nicht geändert werden
+los campos antiguos se rellenan, pero no se cambian aquí	alte Felder können ausgefüllt, aber hier nicht geändert werden
+no se encuentra el campo	das Feld wurde nicht gefunden
+ya hay un campo aquí	hier ist schon ein Feld
 # References, tables and sections of the text documents
 ese documento está vacío	dieses Dokument ist leer
 No hay fuentes en el documento.	Das Dokument enthält keine Quellen.

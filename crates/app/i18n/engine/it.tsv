@@ -640,6 +640,20 @@ no es un gráfico	non è un grafico
 No hay esa hoja	Quel foglio non esiste
 Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Un grafico azionario ha bisogno di tre colonne (massimo, minimo e chiusura) o quattro (apertura, massimo, minimo e chiusura)
 Columnas y líneas	Colonne e linee
+# Forms
+Escribe aquí	Scrivi qui
+aquí no cabe un campo	qui non ci sta un campo
+aquí no se puede escribir	qui non si può scrivere
+el documento está protegido: solo se pueden rellenar sus campos	il documento è protetto: si possono compilare solo i suoi campi
+elige un valor de la lista	scegli un valore dell’elenco
+en una casilla no se escribe: púlsala	in una casella non si scrive: fai clic
+esa opción no está en la lista	quell’opzione non è nell’elenco
+ese campo es de otro tipo	quel campo è di un altro tipo
+ese campo está bloqueado	quel campo è bloccato
+ese campo no se puede cambiar aquí	quel campo non si può modificare qui
+los campos antiguos se rellenan, pero no se cambian aquí	i campi vecchi si compilano, ma non si modificano qui
+no se encuentra el campo	il campo non si trova
+ya hay un campo aquí	qui c’è già un campo
 # References, tables and sections of the text documents
 ese documento está vacío	questo documento è vuoto
 No hay fuentes en el documento.	Non ci sono fonti nel documento.

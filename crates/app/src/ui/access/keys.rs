@@ -17,7 +17,7 @@ const ORDER: [Pane; 5] = [Pane::Tabs, Pane::Top, Pane::Format, Pane::Formula, Pa
 
 impl App {
     /// Something on top takes the keys: a menu, a question, a dialog or a panel.
-    fn modal(&self) -> bool {
+    pub(in crate::ui) fn modal(&self) -> bool {
         self.menu.is_some()
             || self.prompt.is_some()
             || self.dialog.is_some()
@@ -30,9 +30,13 @@ impl App {
             || self.herr.special_chars.is_some()
             || self.filter.is_some()
             || self.show.is_some()
+            || self.shared.open()
     }
     /// The buttons of a bar as painted last, from left to right.
     fn pane_items(&self, p: Pane) -> Vec<(Rect, Action)> {
+        if self.is_full() {
+            return vec![];
+        }
         let top = TAB_HEIGHT + BAR_HEIGHT;
         let with_format = matches!(self.view(), Some(View::Sheet(_) | View::Slides(_))) || matches!(self.view(), Some(View::Word(v)) if v.slides.is_none());
         let format_end = if with_format { top + bar::FORMAT_BAR_HEIGHT } else { top };

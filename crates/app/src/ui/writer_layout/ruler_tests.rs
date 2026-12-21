@@ -131,3 +131,38 @@ fn in_a_column_it_counts_from_the_column() {
     let (a, z) = v.ruled_box(&r, 2, 36., &[]).unwrap();
     assert!((a - (r.margin[3] + w / 2. + 18.)).abs() < 0.1 && (z - r.margin[3] - w).abs() < 0.1, "{a} {z}");
 }
+
+#[test]
+fn follows_the_zoom_and_the_pages_side_by_side() {
+    use crate::word_view::Fit;
+    let mut b = bench();
+    for _ in 0..3 {
+        b.app.make(Action::PageBreak);
+    }
+    b.paint();
+    vw(&mut b).set_fit(Fit::Width);
+    b.paint();
+    let width = b.app.content[2];
+    let r = vw(&mut b).ruled_page().unwrap();
+    assert!(r.width * r.k <= width && r.width * r.k > width - 60., "the page fills what the rulers leave: {} of {width}", r.width * r.k);
+    // Without rulers there is more room, and the page takes it.
+    b.app.make(Action::WriterLayout(Am::Rulers));
+    b.paint();
+    assert!(vw(&mut b).ruled_page().unwrap().k > r.k);
+    b.app.make(Action::WriterLayout(Am::Rulers));
+    b.paint();
+    assert_eq!(vw(&mut b).ruled_page().unwrap().k, r.k);
+    // Two in a row: the ruler goes over the page with the cursor, the fourth, on the right.
+    vw(&mut b).set_fit(Fit::Pages(2));
+    b.paint();
+    for c in "Hola".chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+    b.paint();
+    let r = vw(&mut b).ruled_page().unwrap();
+    let middle = b.app.content[0] + b.app.content[2] / 2.;
+    assert!(r.page_idx == 3 && r.x > middle, "{r:?}");
+    let (left, top) = at(&mut b, r.margin[3]);
+    drag(&mut b, (left, top + 17.), (left + 72. * r.k, top + 17.));
+    assert_eq!(paragraph(&mut b).0, [72., 0., 0.]);
+}

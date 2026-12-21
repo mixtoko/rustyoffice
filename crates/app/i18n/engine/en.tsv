@@ -641,6 +641,20 @@ no es un gráfico	it is not a chart
 No hay esa hoja	There is no such sheet
 Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	A stock chart needs three columns (high, low and close) or four (open, high, low and close)
 Columnas y líneas	Columns and lines
+# Forms
+Escribe aquí	Type here
+aquí no cabe un campo	a field does not fit here
+aquí no se puede escribir	you cannot type here
+el documento está protegido: solo se pueden rellenar sus campos	the document is protected: only its fields can be filled in
+elige un valor de la lista	choose a value from the list
+en una casilla no se escribe: púlsala	a check box is not typed in: click it
+esa opción no está en la lista	that option is not in the list
+ese campo es de otro tipo	that field is of another kind
+ese campo está bloqueado	that field is locked
+ese campo no se puede cambiar aquí	that field cannot be changed here
+los campos antiguos se rellenan, pero no se cambian aquí	old fields can be filled in, but not changed here
+no se encuentra el campo	the field cannot be found
+ya hay un campo aquí	there is already a field here
 # References, tables and sections of the text documents
 ese documento está vacío	that document is empty
 No hay fuentes en el documento.	There are no sources in the document.

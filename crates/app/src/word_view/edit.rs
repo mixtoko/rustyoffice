@@ -39,6 +39,7 @@ impl WordView {
     pub fn set_editor(&mut self, mut ed: Editor, f: &mut Fonts) {
         let (p, checkpoints) = layout::layout_editable(&ed.doc, f);
         ed.take_change();
+        ed.form_hint = crate::lang::tr("Escribe aquí").into();
         let equal = p.len() == self.pages.len() && p.iter().zip(&self.pages).all(|(a, b)| a.texts.len() == b.texts.len());
         let sel = self.sel.filter(|_| equal);
         let matches = std::mem::take(&mut self.matches);
@@ -262,6 +263,7 @@ impl WordView {
         };
         let e = self.editing.as_mut().ok_or("sin editor")?;
         e.ed.search = self.search;
+        e.ed.format = self.format.clone();
         let s = only.unwrap_or(e.ed.start());
         let (n, s) = e.ed.replace(de, a, only, (s, s))?;
         let (x, y, sel) = (self.x, self.y, self.sel);

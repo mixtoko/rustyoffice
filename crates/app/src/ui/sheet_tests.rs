@@ -231,7 +231,7 @@ fn saves_asks_and_loses_nothing() {
     b.app.check();
     assert!(!b.app.is_loading() && b.note().contains("cambiado"));
     b.key(Key::F5, false);
-    assert!(!b.app.is_loading() && b.note().contains("sin guardar"));
+    assert!(!b.app.is_loading() && b.app.prompt.take().is_some(), "asks before losing the changes");
     b.key(Key::Char('s'), true);
     assert!(b.app.prompt.as_ref().unwrap().text.contains("Otro programa"));
     b.paint();

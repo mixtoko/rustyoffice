@@ -102,6 +102,12 @@ impl Styles {
         let k = self.style(cell).named;
         self.cell_styles.iter().find(|s| s.xf == k)
     }
+    /// Whether the cells with this style look like what is being looked for.
+    pub fn has_format(&self, cell: u16, f: &search::Format) -> bool {
+        let l = self.font(self.style(cell));
+        let letters = search::Letters { font: &l.name, size: l.size, bold: l.bold, italic: l.italic, underline: l.underline, strike: l.strike, color: l.color };
+        f.fits(&letters) && f.style.as_ref().is_none_or(|s| self.named_style(cell).map_or("Normal", |n| n.name.as_str()).eq_ignore_ascii_case(s))
+    }
     /// Every style to offer: the workbook's, then the presets it does not have.
     pub fn style_names(&self) -> Vec<String> {
         let mut v: Vec<String> = self.cell_styles.iter().map(|s| s.name.clone()).collect();

@@ -640,6 +640,20 @@ no es un gráfico	no és un diagrama
 No hay esa hoja	No hi ha aquest full
 Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Un diagrama de cotització necessita tres columnes (màxim, mínim i tancament) o quatre (obertura, màxim, mínim i tancament)
 Columnas y líneas	Columnes i línies
+# Forms
+Escribe aquí	Escriu aquí
+aquí no cabe un campo	aquí no hi cap un camp
+aquí no se puede escribir	aquí no s’hi pot escriure
+el documento está protegido: solo se pueden rellenar sus campos	el document està protegit: només se’n poden omplir els camps
+elige un valor de la lista	tria un valor de la llista
+en una casilla no se escribe: púlsala	en una casella no s’hi escriu: fes-hi clic
+esa opción no está en la lista	aquesta opció no és a la llista
+ese campo es de otro tipo	aquest camp és d’un altre tipus
+ese campo está bloqueado	aquest camp està blocat
+ese campo no se puede cambiar aquí	aquest camp no es pot canviar aquí
+los campos antiguos se rellenan, pero no se cambian aquí	els camps antics s’omplen, però no es canvien aquí
+no se encuentra el campo	no es troba el camp
+ya hay un campo aquí	ja hi ha un camp aquí
 # References, tables and sections of the text documents
 ese documento está vacío	aquest document és buit
 No hay fuentes en el documento.	No hi ha fonts al document.
