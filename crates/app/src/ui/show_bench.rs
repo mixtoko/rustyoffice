@@ -63,3 +63,36 @@ fn show_frame_cost() {
         println!("{n}: first {a:.2} ms, mean {m:.2} ms");
     }
 }
+
+#[test]
+#[ignore]
+fn show_letters_cost() {
+    use presentation::anim::options::{Options, TextBy};
+    for ef in [Effect::Fade, Effect::Zoom] {
+        let mut b = deck(&[]);
+        let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+        let id = e.insert_text_box(0, [20., 20., 600., 200.]).unwrap();
+        e.write(0, id, 0, Default::default(), Default::default(), &"Letters come one by one. ".repeat(10), &[]).unwrap();
+        e.set_effect(0, &[id], Some((ef, false))).unwrap();
+        e.set_animation_options(0, 0, &Options { text: TextBy::Letter, gap: 10, ..Default::default() }).unwrap();
+        b.paint();
+        let (a, m) = cost(b);
+        println!("{ef:?} by letters: first {a:.2} ms, mean {m:.2} ms");
+    }
+}
+
+#[test]
+#[ignore]
+fn show_transition_cost() {
+    use presentation::transition::{Transition, KINDS};
+    for (kind, name) in KINDS.into_iter().skip(1) {
+        let mut b = deck(&[]);
+        let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+        e.new_slide(Some(0), 1).unwrap();
+        let dir = kind.directions().first().map_or(Direction::Left, |d| d.0);
+        e.set_transition(1, Transition { kind, dir, ms: 600 }).unwrap();
+        b.paint();
+        let (a, m) = cost(b);
+        println!("{name}: first {a:.2} ms, mean {m:.2} ms");
+    }
+}
