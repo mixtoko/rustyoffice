@@ -17,6 +17,8 @@ mod compare;
 mod comments;
 mod links;
 mod references;
+mod table_grid;
+pub use table_grid::{CellLine, LineKind, Sides};
 mod contents;
 mod citations;
 pub use references::{RefKind, RefShow, RefTarget, Updated};
@@ -2313,18 +2315,19 @@ impl Editor {
     }
     /// Row or column of the table the cursor is in: insert after or remove.
     pub fn table(&mut self, cur: TextPos, column: bool, removes: bool) -> R<Selection> {
+        if column {
+            return if removes { self.remove_column(cur) } else { self.insert_column(cur, true) };
+        }
         self.step((cur, cur), false, |e| {
             let outside = "el cursor no está en una tabla";
             let r = e.root(cur.p);
             let c = r.path(cur.p).ok_or(outside)?;
             let rise = |n: &str, c: &[usize]| (0..c.len()).rev().find(|k| r.at_path(&c[..*k]).is_some_and(|x| x.is(n)));
             let kf = rise("tr", &c).ok_or(outside)?;
-            let kc = rise("tc", &c).ok_or(outside)?;
             let kt = rise("tbl", &c[..kf]).ok_or(outside)?;
             let (parent, it) = (r.at_path(&c[..kt - 1]).ok_or(outside)?.id, c[kt - 1]);
             let mut t = r.at_path(&c[..kt]).ok_or(outside)?.clone();
             let row = r.at_path(&c[..kf]).ok_or(outside)?.id;
-            let cell = r.at_path(&c[..kc]).ok_or(outside)?.id;
             let is_blank = |e: &mut Editor, tc: &Elem| {
                 let mut n = e.tree.copy(tc);
                 let pp = n.child("p").and_then(|p| p.child("pPr")).cloned();
@@ -2338,34 +2341,7 @@ impl Editor {
             let i = t.children.iter().position(|h| matches!(h, Child::E(x) if x.id == row)).ok_or("esta tabla tiene una estructura que no se puede cambiar aquí")?;
             let mut target = None;
             let mut delete = false;
-            if column {
-                let simple = t.elems().filter(|x| x.is("tr")).all(|f| f.elems().filter(|x| x.is("tc")).all(|c| c.child("tcPr").is_none_or(|p| p.child("gridSpan").is_none())) && f.child("trPr").is_none_or(|p| p.child("gridBefore").is_none() && p.child("gridAfter").is_none()));
-                let equal: HashSet<usize> = t.elems().filter(|x| x.is("tr")).map(|f| f.elems().filter(|x| x.is("tc")).count()).collect();
-                if !simple || equal.len() != 1 || t.elems().any(|x| x.is("sdt")) {
-                    return Err("la tabla tiene celdas combinadas: sus columnas no se cambian aquí".into());
-                }
-                let n = equal.into_iter().next().unwrap_or(1);
-                let k = t.children.iter().nth(i).and_then(|h| if let Child::E(f) = h { f.elems().filter(|x| x.is("tc")).position(|x| x.id == cell) } else { None }).unwrap_or(0);
-                if removes && n == 1 {
-                    delete = true;
-                } else {
-                    for f in t.elems_mut().filter(|x| x.is("tr") || x.is("tblGrid")) {
-                        let what = if f.is("tr") { "tc" } else { "gridCol" };
-                        let mut v = f.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(x) if x.is(what))).map(|x| x.0);
-                        let Some(j) = v.nth(k) else { continue };
-                        let is_row = f.id == row;
-                        if removes {
-                            f.children.remove(j);
-                        } else if let Child::E(x) = f.children[j].clone() {
-                            let x = if what == "tc" { is_blank(e, &x) } else { e.tree.copy(&x) };
-                            if is_row {
-                                target = x.child("p").map(|p| p.id);
-                            }
-                            f.children.insert(j + 1, Child::E(x));
-                        }
-                    }
-                }
-            } else if removes {
+            if removes {
                 if t.elems().filter(|x| x.is("tr")).count() == 1 {
                     delete = true;
                 } else {
