@@ -44,3 +44,9 @@ pub fn add_part(q: &mut Package, from: &str, part: &str, b: Vec<u8>, kind: &str,
         Ok(id)
     })
 }
+/// Adds the SVG that a picture was made from, next to `from`; returns what goes inside the `a:blip`
+/// of its PNG (which old programs show).
+pub fn add_svg(q: &mut Package, from: &str, part: &str, svg: Vec<u8>) -> Result<String, Error> {
+    let rel = add_part(q, from, part, svg, "image", "image/svg+xml")?;
+    Ok(format!("<a:extLst><a:ext uri=\"{{96DAC541-7B7A-43D3-8B79-37D633B846F1}}\"><asvg:svgBlip xmlns:asvg=\"http://schemas.microsoft.com/office/drawing/2016/SVG/main\" r:embed=\"{rel}\"/></a:ext></a:extLst>"))
+}

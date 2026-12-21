@@ -50,7 +50,7 @@ pub use doc_styles::{display_name, StyleProps, StyleInfo};
 pub use objects::{Wrapper, NewShape, ObjectInfo, ShapeKind};
 pub use table_layout::{CellBorders, CellProps};
 pub use links::{is_valid_target, bookmark_name, NewField};
-pub use paragraph::ParaProps;
+pub use paragraph::ParaChange;
 
 type R<T> = Result<T, String>;
 fn err(e: Error) -> String {
@@ -101,7 +101,7 @@ pub enum ParaFormat {
     Level(i32),
     LineSpacing(f32),
     /// Everything in the paragraph dialog.
-    Data(ParaProps),
+    Change(Box<ParaChange>),
 }
 
 /// Replacement of some children with others. Applying it gives the opposite one.
@@ -2059,6 +2059,7 @@ impl Editor {
             for p in v {
                 let level = e.paragraph(p).and_then(|x| x.prop.num).map(|n| n.1 as i32);
                 let from_style = e.paragraph(p).is_some_and(|x| x.prop.num.is_some());
+                let now = if matches!(f, ParaFormat::Change(_)) { e.paragraph(p).map(|x| x.prop.clone()).unwrap_or_default() } else { PropP::default() };
                 let (pp, i, mut x) = e.place(p)?;
                 if x.child("pPr").is_none() {
                     let q = e.e("pPr", &[]);
@@ -2122,7 +2123,7 @@ impl Editor {
                             insert(q, k, PPR_ORDER);
                         }
                     }
-                    ParaFormat::Data(d) => e.set_data(q, d),
+                    ParaFormat::Change(d) => e.change_ppr(q, d, &now),
                     ParaFormat::LineSpacing(m) => {
                         let mut k = q.child("spacing").cloned().unwrap_or_else(|| e.e("spacing", &[]));
                         q.remove("spacing");
@@ -2455,12 +2456,17 @@ impl Editor {
     }
     /// Inserts an image in the line. Size in pixels.
     pub fn insert_image(&mut self, sel: Selection, b: Vec<u8>, ext: &str, w: u32, h: u32) -> R<Selection> {
+        self.insert_picture(sel, b, None, ext, w, h)
+    }
+    /// The same, with the SVG it was made from.
+    pub fn insert_picture(&mut self, sel: Selection, b: Vec<u8>, svg: Option<Vec<u8>>, ext: &str, w: u32, h: u32) -> R<Selection> {
         let dir = self.part.rsplit_once('/').map_or("word", |d| d.0).to_string();
-        let n = (1..).find(|n| ["png", "jpg", "jpeg", "gif", "bmp"].iter().all(|e| !self.q.exists(&format!("{dir}/media/imagen{n}.{e}")))).unwrap_or(1);
+        let n = (1..).find(|n| ["png", "jpg", "jpeg", "gif", "bmp", "svg"].iter().all(|e| !self.q.exists(&format!("{dir}/media/imagen{n}.{e}")))).unwrap_or(1);
         let kind = if ext == "jpg" { "image/jpeg".into() } else { format!("image/{ext}") };
         self.q.refresh();
         let part = self.part.clone();
         let rel = ooxml::parts::add_part(&mut self.q, &part, &format!("{dir}/media/imagen{n}.{ext}"), b, "image", &kind).map_err(err)?;
+        let svg = svg.map(|s| ooxml::parts::add_svg(&mut self.q, &part, &format!("{dir}/media/imagen{n}.svg"), s)).transpose().map_err(err)?.unwrap_or_default();
         // Never wider than the text.
         let max = self.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]).max(36.);
         let (aw, ah) = (w.max(1) as f32 * 0.75, h.max(1) as f32 * 0.75);
@@ -2482,7 +2488,7 @@ impl Editor {
                 }
             });
             let d = e.xml(&format!(
-                "<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{}\" name=\"Imagen {n}\"/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/picture\"><pic:pic xmlns:pic=\"{D}/picture\"><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"Imagen {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"{rel}\"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>",
+                "<w:drawing><wp:inline xmlns:wp=\"{D}/wordprocessingDrawing\" distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:docPr id=\"{}\" name=\"Imagen {n}\"/><a:graphic xmlns:a=\"{D}/main\"><a:graphicData uri=\"{D}/picture\"><pic:pic xmlns:pic=\"{D}/picture\"><pic:nvPicPr><pic:cNvPr id=\"0\" name=\"Imagen {n}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"{rel}\">{svg}</a:blip><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing>",
                 1000 + n
             ));
             let t = tab.and_then(|t| x.find_mut(t)).ok_or("no se puede poner la imagen aquí")?;

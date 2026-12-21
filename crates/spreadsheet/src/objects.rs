@@ -107,7 +107,12 @@ impl Editor {
     }
     /// Puts a picture with its top-left corner on cell (`f`, `c`), at most 480 pixels wide or
     /// 360 tall. `ext` is `png`, `jpeg`, `gif` or `bmp`; `w` and `al` its size in pixels.
-    pub fn insert_image(&mut self, l: &mut Workbook, i: usize, (f, c): (u32, u32), b: Vec<u8>, ext: &str, (w, al): (u32, u32)) -> R<usize> {
+    pub fn insert_image(&mut self, l: &mut Workbook, i: usize, (f, c): (u32, u32), b: Vec<u8>, ext: &str, size: (u32, u32)) -> R<usize> {
+        self.insert_picture(l, i, (f, c), b, None, ext, size)
+    }
+    /// The same, with the SVG it was made from.
+    #[allow(clippy::too_many_arguments)]
+    pub fn insert_picture(&mut self, l: &mut Workbook, i: usize, (f, c): (u32, u32), b: Vec<u8>, svg: Option<Vec<u8>>, ext: &str, (w, al): (u32, u32)) -> R<usize> {
         if self.is_csv() {
             return Err("Un CSV no guarda imágenes: guárdalo como Excel".into());
         }
@@ -144,12 +149,19 @@ impl Editor {
             };
             let part = free(q, "media/image", if ext == "jpg" { "jpeg" } else { ext });
             let rel = add_part(q, &drawing, &part, data.to_vec(), "image", kind).map_err(err)?;
+            let svg = match svg {
+                Some(b) => {
+                    let part = free(q, "media/image", "svg");
+                    ooxml::parts::add_svg(q, &drawing, &part, b).map_err(err)?
+                }
+                None => String::new(),
+            };
             let n = edit(q, &drawing, |a| {
                 let mut id = 1;
                 a.root.walk(&mut |e| if e.is("cNvPr") { id = id.max(e.attr("id").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).saturating_add(1)) });
                 let (cx, cy) = ((size.0 * EMU) as i64, (size.1 * EMU) as i64);
                 let e = a.from_text(&format!(
-                    "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" xmlns:r=\"{REL}\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx=\"{cx}\" cy=\"{cy}\"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"{id}\" name=\"Imagen {id}\"/><xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"{rel}\"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>",
+                    "<xdr:oneCellAnchor xmlns:xdr=\"{DML}/spreadsheetDrawing\" xmlns:a=\"{DML}/main\" xmlns:r=\"{REL}\"><xdr:from><xdr:col>{}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx=\"{cx}\" cy=\"{cy}\"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id=\"{id}\" name=\"Imagen {id}\"/><xdr:cNvPicPr><a:picLocks noChangeAspect=\"1\"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed=\"{rel}\">{svg}</a:blip><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>",
                     p.col, p.row
                 ));
                 a.root.children.push(ooxml::tree::Child::E(e));

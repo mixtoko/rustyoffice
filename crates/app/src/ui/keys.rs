@@ -7,6 +7,8 @@ use super::*;
 use super::dialog::{Act, Content, Control, Dialog, Open};
 use super::writer::Extra;
 use super::writer_layout::Am;
+use super::calc_cells::CellsOp;
+use ::spreadsheet::cells::Side;
 use crate::lang::Lang;
 
 /// Setting with the choice in Spanish: `libreoffice` or nothing.
@@ -164,6 +166,7 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+Mayús+F12", Action::Keys(Do::RemoveList), "Sin lista"),
     // Text documents.
     Entry(Writer, "Ctrl+F10", Action::WriterLayout(Am::Marks), "Marcas de formato"),
+    Entry(Writer, "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers), "Reglas"),
     Entry(Writer, "Ctrl+F5", Action::WriterLayout(Am::Navigator), "Navegador"),
     Entry(Writer, "F11", Action::WriterLayout(Am::Styles), "Estilos"),
     Entry(Writer, "Ctrl+F7", ELSEWHERE, "Sinónimos"),
@@ -178,9 +181,23 @@ const COMMON: &[Entry] = &[
     // Sheets.
     Entry(Sheet, "Ctrl+1", Action::Dialog(Act::Open(Open::Format)), "Formato de celdas"),
     Entry(Sheet, "Ctrl+Mayús+L", Action::Filter, "Filtro"),
-    Entry(Sheet, "Ctrl+D", ELSEWHERE, "Rellenar hacia abajo"),
-    Entry(Sheet, "Ctrl+J", ELSEWHERE, "Rellenar hacia la derecha"),
+    Entry(Sheet, "Ctrl+D", calc_cells::order(CellsOp::Fill(Side::Down)), "Rellenar hacia abajo"),
+    Entry(Sheet, "Ctrl+J", calc_cells::order(CellsOp::Fill(Side::Right)), "Rellenar hacia la derecha"),
     Entry(Sheet, "Ctrl+;", ELSEWHERE, "Fecha de hoy"),
+    Entry(Sheet, "Ctrl+Mayús+;", ELSEWHERE, "Hora de ahora"),
+    Entry(Sheet, "Ctrl+Mayús++", ELSEWHERE, "Insertar celdas"),
+    Entry(Sheet, "Ctrl+Mayús+-", ELSEWHERE, "Eliminar celdas"),
+    Entry(Sheet, "Ctrl+Mayús+1", ELSEWHERE, "Formato de número"),
+    Entry(Sheet, "Ctrl+Mayús+2", ELSEWHERE, "Formato científico"),
+    Entry(Sheet, "Ctrl+Mayús+3", ELSEWHERE, "Formato de fecha"),
+    Entry(Sheet, "Ctrl+Mayús+4", ELSEWHERE, "Formato de moneda"),
+    Entry(Sheet, "Ctrl+Mayús+5", ELSEWHERE, "Formato de porcentaje"),
+    Entry(Sheet, "Ctrl+Mayús+6", ELSEWHERE, "Formato general"),
+    Entry(Sheet, "Ctrl+Espacio", ELSEWHERE, "Seleccionar la columna"),
+    Entry(Sheet, "Mayús+Espacio", ELSEWHERE, "Seleccionar la fila"),
+    Entry(Sheet, "Ctrl+*", ELSEWHERE, "Seleccionar los datos de alrededor"),
+    Entry(Sheet, "Ctrl+`", calc_cells::order(CellsOp::Formulas), "Mostrar las fórmulas"),
+    Entry(Sheet, "F9", ELSEWHERE, "Volver a calcular"),
     Entry(Sheet, "Alt+=", ELSEWHERE, "Sumar"),
     Entry(Sheet, "F2", ELSEWHERE, "Editar la celda"),
     Entry(Sheet, "F4", ELSEWHERE, "Fijar la referencia ($)"),
@@ -194,6 +211,7 @@ const COMMON: &[Entry] = &[
     Entry(Slides, "Ctrl+M", ELSEWHERE, "Diapositiva nueva"),
     Entry(Slides, "Ctrl+D", ELSEWHERE, "Duplicar"),
     Entry(Slides, "F4", ELSEWHERE, "Posición y tamaño"),
+    Entry(Slides, "F8", ELSEWHERE, "Editar puntos"),
     Entry(Slides, "Ctrl+Mayús+RePág", ELSEWHERE, "Adelante un puesto"),
     Entry(Slides, "Ctrl+Mayús+AvPág", ELSEWHERE, "Atrás un puesto"),
     Entry(Slides, "Ctrl+Alt+C", ELSEWHERE, "Comentario"),
@@ -236,6 +254,8 @@ fn is(s: &str, k: Key, m: Mods) -> bool {
         Key::F5 => key == "F5",
         Key::F6 => key == "F6",
         Key::F7 => key == "F7",
+        Key::F8 => key == "F8",
+        Key::F9 => key == "F9",
         Key::F10 => key == "F10",
         Key::F11 => key == "F11",
         Key::F12 => key == "F12",

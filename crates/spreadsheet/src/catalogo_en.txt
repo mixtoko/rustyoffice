@@ -256,7 +256,7 @@ TRUE||The value TRUE.
 FALSE||The value FALSE.
 SWITCH|expression;value1;result1;…;[default]|The result of the first value that matches.
 LET|name1;name_value1;…;calculation|Assigns names to values for use in the calculation.
-LAMBDA|[parameter1];…;calculation|Custom function.
+LAMBDA|[parameter1];…;calculation|Your own function, with its parameters and what it computes.
 ISBLANK|value|TRUE if it is empty.
 ISERROR|value|TRUE if it is an error.
 ISERR|value|TRUE if it is an error other than #N/A.
@@ -315,3 +315,211 @@ DEC2HEX|number;[places]|Decimal to hexadecimal.
 HEX2DEC|number|Hexadecimal to decimal.
 DEC2OCT|number;[places]|Decimal to octal.
 OCT2DEC|number|Octal to decimal.
+ACOTH|number|Inverse hyperbolic cotangent.
+CSCH|number|Hyperbolic cosecant.
+SECH|number|Hyperbolic secant.
+ROUNDSIG|number;digits|Rounds to the given number of significant digits.
+SERIESSUM|x;n;m;coefficients|Sum of a power series.
+MDETERM|array|Determinant of a matrix.
+MINVERSE|array|Inverse of a matrix.
+MMULT|array1;array2|Product of two matrices.
+MUNIT|dimension|Identity matrix of the given size.
+RAND.NV||Random number between 0 and 1 that does not change when recalculating.
+RANDBETWEEN.NV|bottom;top|Random integer between two numbers that does not change when recalculating.
+RAWSUBTRACT|minuend;subtrahend1;[subtrahend2];…|Subtracts without removing the rounding noise.
+PERCENTOF|data_subset;data_all|What part of the total a subset adds up to.
+COLOR|red;green;blue;[alpha]|Number of a color from its components.
+BETA.DIST|x;alpha;beta;cumulative;[A];[B]|Beta distribution.
+BETA.INV|probability;alpha;beta;[A];[B]|Inverse of the cumulative beta distribution.
+BETADIST|x;alpha;beta;[A];[B];[cumulative]|Cumulative beta distribution.
+BETAINV|probability;alpha;beta;[A];[B]|Inverse of the cumulative beta distribution.
+BINOM.DIST.RANGE|trials;probability_s;number_s;[number_s2]|Probability that the successes fall in an interval.
+BINOM.INV|trials;probability_s;alpha|Smallest number of successes whose cumulative probability reaches the criterion.
+CRITBINOM|trials;probability_s;alpha|Smallest number of successes whose cumulative probability reaches the criterion.
+CHIDIST|x;deg_freedom|Right tail of the chi-squared distribution.
+CHIINV|probability;deg_freedom|Inverse of the right tail of the chi-squared distribution.
+CHISQ.DIST|x;deg_freedom;cumulative|Chi-squared distribution.
+CHISQ.DIST.RT|x;deg_freedom|Right tail of the chi-squared distribution.
+CHISQ.INV|probability;deg_freedom|Inverse of the chi-squared distribution.
+CHISQ.INV.RT|probability;deg_freedom|Inverse of the right tail of the chi-squared distribution.
+CHISQ.TEST|actual_range;expected_range|Chi-squared test of independence.
+CHISQDIST|x;deg_freedom;[cumulative]|Chi-squared distribution.
+CHISQINV|probability;deg_freedom|Inverse of the chi-squared distribution.
+CHITEST|actual_range;expected_range|Chi-squared test of independence.
+CONFIDENCE.T|alpha;standard_dev;size|Confidence interval of the mean with the t distribution.
+F.DIST|x;deg_freedom1;deg_freedom2;[cumulative]|F distribution.
+F.DIST.RT|x;deg_freedom1;deg_freedom2|Right tail of the F distribution.
+F.INV|probability;deg_freedom1;deg_freedom2|Inverse of the F distribution.
+F.INV.RT|probability;deg_freedom1;deg_freedom2|Inverse of the right tail of the F distribution.
+F.TEST|array1;array2|Probability that two samples have the same variance.
+FDIST|x;deg_freedom1;deg_freedom2|Right tail of the F distribution.
+FINV|probability;deg_freedom1;deg_freedom2|Inverse of the right tail of the F distribution.
+FTEST|array1;array2|Probability that two samples have the same variance.
+FISHER|x|Fisher transformation.
+FISHERINV|y|Inverse of the Fisher transformation.
+FORECAST.ETS|target_date;values;timeline;[seasonality];[data_completion];[aggregation]|Future value by exponential smoothing, with trend and seasons.
+FORECAST.ETS.CONFINT|target_date;values;timeline;[confidence_level];[seasonality];[data_completion];[aggregation]|Confidence margin of a future value by exponential smoothing.
+FORECAST.ETS.SEASONALITY|values;timeline;[data_completion];[aggregation]|Length of the pattern that repeats in the data.
+FORECAST.ETS.STAT|values;timeline;statistic_type;[seasonality];[data_completion];[aggregation]|Constants and errors of the exponential smoothing.
+FORECAST.ETS.MULT|target_date;values;timeline;[seasonality];[data_completion];[aggregation]|Like FORECAST.ETS, with seasons that multiply instead of adding.
+FORECAST.ETS.PI.MULT|target_date;values;timeline;[confidence_level];[seasonality];[data_completion];[aggregation]|Confidence margin with seasons that multiply.
+FORECAST.ETS.STAT.MULT|values;timeline;statistic_type;[seasonality];[data_completion];[aggregation]|Constants and errors with seasons that multiply.
+FOURIER|array;grouped_by_columns;[inverse];[polar];[minimum_magnitude]|Discrete Fourier transform.
+GAMMA|number|Gamma function.
+GAMMA.DIST|x;alpha;beta;cumulative|Gamma distribution.
+GAMMA.INV|probability;alpha;beta|Inverse of the cumulative gamma distribution.
+GAMMADIST|x;alpha;beta;[cumulative]|Gamma distribution.
+GAMMAINV|probability;alpha;beta|Inverse of the cumulative gamma distribution.
+GAMMALN|x|Natural logarithm of the gamma function.
+GAMMALN.PRECISE|x|Natural logarithm of the gamma function.
+GAUSS|z|Probability of being between the mean and z deviations.
+GROWTH|known_y's;[known_x's];[new_x's];[const]|Values along an exponential trend.
+HYPGEOM.DIST|sample_s;number_sample;population_s;number_pop;cumulative|Hypergeometric distribution.
+HYPGEOMDIST|sample_s;number_sample;population_s;number_pop;[cumulative]|Hypergeometric distribution.
+LINEST|known_y's;[known_x's];[const];[stats]|Line or plane that best fits the data.
+LOGEST|known_y's;[known_x's];[const];[stats]|Exponential curve that best fits the data.
+LOGINV|probability;[mean];[standard_dev]|Inverse of the lognormal distribution.
+LOGNORM.DIST|x;mean;standard_dev;cumulative|Lognormal distribution.
+LOGNORM.INV|probability;mean;standard_dev|Inverse of the lognormal distribution.
+LOGNORMDIST|x;[mean];[standard_dev];[cumulative]|Cumulative lognormal distribution.
+NEGBINOM.DIST|number_f;number_s;probability_s;cumulative|Negative binomial distribution.
+NEGBINOMDIST|number_f;number_s;probability_s|Negative binomial distribution.
+PHI|x|Density of the standard normal distribution.
+PROB|x_range;prob_range;lower_limit;[upper_limit]|Probability that a value is between two limits.
+SKEW.P|number1;[number2];…|Skewness of the whole population.
+T.DIST|x;deg_freedom;cumulative|Student's t distribution.
+T.DIST.2T|x;deg_freedom|Both tails of Student's t distribution.
+T.DIST.RT|x;deg_freedom|Right tail of Student's t distribution.
+T.INV|probability;deg_freedom|Inverse of Student's t distribution.
+T.INV.2T|probability;deg_freedom|Inverse of both tails of Student's t distribution.
+T.TEST|array1;array2;tails;type|Probability that two samples have the same mean.
+TDIST|x;deg_freedom;tails|One or both tails of Student's t distribution.
+TINV|probability;deg_freedom|Inverse of both tails of Student's t distribution.
+TTEST|array1;array2;tails;type|Probability that two samples have the same mean.
+WEIBULL|x;alpha;beta;cumulative|Weibull distribution.
+WEIBULL.DIST|x;alpha;beta;cumulative|Weibull distribution.
+Z.TEST|array;x;[sigma]|Probability of a mean greater than that of the sample.
+ZTEST|array;x;[sigma]|Probability of a mean greater than that of the sample.
+EXPAND|array;[rows];[columns];[pad_with]|Expands an array to the given size.
+WRAPCOLS|vector;wrap_count;[pad_with]|Splits a row or column into several columns.
+WRAPROWS|vector;wrap_count;[pad_with]|Splits a row or column into several rows.
+TRIMRANGE|range;[trim_rows];[trim_cols]|Removes the empty rows and columns at the edges.
+ASC|text|Turns full-width Asian characters into half-width ones.
+JIS|text|Turns characters into full-width Asian ones.
+ARRAYTOTEXT|array;[format]|The values of an array in one text.
+BAHTTEXT|number|An amount in baht written in Thai.
+ENCODEURL|text|Text ready for a web address.
+FINDB|find_text;within_text;[start_num]|Like FIND, counting Asian characters as two.
+SEARCHB|find_text;within_text;[start_num]|Like SEARCH, counting Asian characters as two.
+LEFTB|text;[num_bytes]|Like LEFT, counting Asian characters as two.
+RIGHTB|text;[num_bytes]|Like RIGHT, counting Asian characters as two.
+MIDB|text;start_num;num_bytes|Like MID, counting Asian characters as two.
+LENB|text|Like LEN, counting Asian characters as two.
+REPLACEB|old_text;start_num;num_bytes;new_text|Like REPLACE, counting Asian characters as two.
+REGEX|text;expression;[replacement];[flags_or_occurrence]|Finds or replaces with a regular expression.
+REGEXTEST|text;pattern;[case_sensitivity]|Whether the text contains a regular expression.
+REGEXEXTRACT|text;pattern;[return_mode];[case_sensitivity]|What matches a regular expression.
+REGEXREPLACE|text;pattern;replacement;[occurrence];[case_sensitivity]|Replaces what matches a regular expression.
+ROT13|text|Moves each letter thirteen places.
+DAYSINMONTH|date|Days in the month of a date.
+DAYSINYEAR|date|Days in the year of a date.
+EASTERSUNDAY|year|Date of Easter Sunday.
+ISLEAPYEAR|date|1 if the year of the date is a leap year, 0 if not.
+MONTHS|start_date;end_date;type|Months between two dates.
+WEEKS|start_date;end_date;type|Weeks between two dates.
+YEARS|start_date;end_date;type|Years between two dates.
+WEEKSINYEAR|date|Weeks in the year of a date.
+MAP|array1;[array2];…;lambda|Applies a function to each value.
+REDUCE|initial_value;array;lambda|Reduces an array to one value, accumulating with a function.
+SCAN|initial_value;array;lambda|Like REDUCE, with every intermediate value.
+BYROW|array;lambda|Applies a function to each row.
+BYCOL|array;lambda|Applies a function to each column.
+MAKEARRAY|rows;columns;lambda|Array computed with a function of the row and the column.
+ISOMITTED|argument|Whether an optional LAMBDA argument was left out.
+ERRORTYPE|reference|Internal number of the error of a cell.
+INFO|type_text|Information about the program and the system.
+WEBSERVICE|url|Data from a web address.
+FILTERXML|xml;xpath|Data from an XML text.
+ACCRINT|issue;first_interest;settlement;rate;par;frequency;[basis];[calc_method]|Accrued interest of a security with periodic payments.
+ACCRINTM|issue;settlement;rate;[par];[basis]|Accrued interest of a security that pays at maturity.
+AMORDEGRC|cost;date_purchased;first_period;salvage;period;rate;[basis]|Declining depreciation of the French system.
+AMORLINC|cost;date_purchased;first_period;salvage;period;rate;[basis]|Linear depreciation of the French system.
+COUPDAYBS|settlement;maturity;frequency;[basis]|Days of the coupon period before settlement.
+COUPDAYS|settlement;maturity;frequency;[basis]|Days of the coupon period that contains settlement.
+COUPDAYSNC|settlement;maturity;frequency;[basis]|Days from settlement to the next coupon.
+COUPNCD|settlement;maturity;frequency;[basis]|Date of the next coupon after settlement.
+COUPNUM|settlement;maturity;frequency;[basis]|Coupons still to be paid.
+COUPPCD|settlement;maturity;frequency;[basis]|Date of the coupon before settlement.
+DISC|settlement;maturity;pr;redemption;[basis]|Discount rate of a security.
+DOLLARDE|fractional_dollar;fraction|Price in fractions, as a decimal.
+DOLLARFR|decimal_dollar;fraction|Decimal price, in fractions.
+DURATION|settlement;maturity;coupon;yld;frequency;[basis]|Macaulay duration of a bond, in years.
+MDURATION|settlement;maturity;coupon;yld;frequency;[basis]|Modified duration of a bond.
+INTRATE|settlement;maturity;investment;redemption;[basis]|Interest rate of a fully invested security.
+ODDFPRICE|settlement;maturity;issue;first_coupon;rate;yld;redemption;frequency;[basis]|Price of a bond with an irregular first period.
+ODDFYIELD|settlement;maturity;issue;first_coupon;rate;pr;redemption;frequency;[basis]|Yield of a bond with an irregular first period.
+ODDLPRICE|settlement;maturity;last_interest;rate;yld;redemption;frequency;[basis]|Price of a bond with an irregular last period.
+ODDLYIELD|settlement;maturity;last_interest;rate;pr;redemption;frequency;[basis]|Yield of a bond with an irregular last period.
+PRICE|settlement;maturity;rate;yld;redemption;frequency;[basis]|Price of a bond per 100 of face value.
+PRICEDISC|settlement;maturity;discount;redemption;[basis]|Price of a discounted security.
+PRICEMAT|settlement;maturity;issue;rate;yld;[basis]|Price of a security that pays interest at maturity.
+RECEIVED|settlement;maturity;investment;discount;[basis]|What a fully invested security pays at maturity.
+TBILLEQ|settlement;maturity;discount|Yield of a Treasury bill as if it were a bond.
+TBILLPRICE|settlement;maturity;discount|Price of a Treasury bill.
+TBILLYIELD|settlement;maturity;pr|Yield of a Treasury bill.
+YIELD|settlement;maturity;rate;pr;redemption;frequency;[basis]|Yield of a bond with periodic payments.
+YIELDDISC|settlement;maturity;pr;redemption;[basis]|Annual yield of a discounted security.
+YIELDMAT|settlement;maturity;issue;rate;pr;[basis]|Annual yield of a security that pays interest at maturity.
+DPRODUCT|database;field;criteria|Multiplies the values of the rows that meet the criteria.
+DSTDEV|database;field;criteria|Standard deviation of a sample from the rows that meet the criteria.
+DSTDEVP|database;field;criteria|Standard deviation of all the rows that meet the criteria.
+DVAR|database;field;criteria|Variance of a sample from the rows that meet the criteria.
+DVARP|database;field;criteria|Variance of all the rows that meet the criteria.
+BESSELI|x;n|Modified Bessel function In(x).
+BESSELJ|x;n|Bessel function Jn(x).
+BESSELK|x;n|Modified Bessel function Kn(x).
+BESSELY|x;n|Bessel function Yn(x).
+BIN2HEX|number;[places]|From binary to hexadecimal.
+BIN2OCT|number;[places]|From binary to octal.
+HEX2BIN|number;[places]|From hexadecimal to binary.
+HEX2OCT|number;[places]|From hexadecimal to octal.
+OCT2BIN|number;[places]|From octal to binary.
+OCT2HEX|number;[places]|From octal to hexadecimal.
+BITAND|number1;number2|Bitwise AND.
+BITOR|number1;number2|Bitwise OR.
+BITXOR|number1;number2|Bitwise exclusive OR.
+BITLSHIFT|number;shift_amount|Shifts the bits to the left.
+BITRSHIFT|number;shift_amount|Shifts the bits to the right.
+COMPLEX|real_num;i_num;[suffix]|Complex number from its two parts.
+DELTA|number1;[number2]|1 if both numbers are equal, 0 if not.
+GESTEP|number;[step]|1 if the number reaches the threshold, 0 if not.
+ERF|lower_limit;[upper_limit]|Error function between two limits.
+ERF.PRECISE|x|Error function between zero and the limit.
+ERFC|x|Complementary error function.
+ERFC.PRECISE|x|Complementary error function.
+EUROCONVERT|number;source;target;[full_precision];[triangulation_precision]|Converts between the euro and the currencies it replaced.
+IMABS|inumber|Absolute value of a complex number.
+IMAGINARY|inumber|Imaginary part of a complex number.
+IMARGUMENT|inumber|Angle of a complex number, in radians.
+IMCONJUGATE|inumber|Conjugate of a complex number.
+IMCOS|inumber|Cosine of a complex number.
+IMCOSH|inumber|Hyperbolic cosine of a complex number.
+IMCOT|inumber|Cotangent of a complex number.
+IMCSC|inumber|Cosecant of a complex number.
+IMCSCH|inumber|Hyperbolic cosecant of a complex number.
+IMDIV|inumber1;inumber2|Quotient of two complex numbers.
+IMEXP|inumber|e raised to a complex number.
+IMLN|inumber|Natural logarithm of a complex number.
+IMLOG10|inumber|Base 10 logarithm of a complex number.
+IMLOG2|inumber|Base 2 logarithm of a complex number.
+IMPOWER|inumber;number|A complex number raised to a real one.
+IMPRODUCT|inumber1;[inumber2];…|Product of complex numbers.
+IMREAL|inumber|Real part of a complex number.
+IMSEC|inumber|Secant of a complex number.
+IMSECH|inumber|Hyperbolic secant of a complex number.
+IMSIN|inumber|Sine of a complex number.
+IMSINH|inumber|Hyperbolic sine of a complex number.
+IMSQRT|inumber|Square root of a complex number.
+IMSUB|inumber1;inumber2|Difference of two complex numbers.
+IMSUM|inumber1;[inumber2];…|Sum of complex numbers.
+IMTAN|inumber|Tangent of a complex number.

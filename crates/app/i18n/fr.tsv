@@ -559,7 +559,6 @@ Aceptar el cambio	Accepter la modification
 Aceptar este cambio	Accepter cette modification
 Aceptar todos	Tout accepter
 Añadir marcador	Ajouter un signet
-Borde alrededor	Bordure autour
 Cambio anterior	Modification précédente
 Campos y primera página…	Champs et première page…
 Caracteres especiales	Caractères spéciaux
@@ -585,7 +584,6 @@ Eñe mayúscula	N tilde majuscule
 Hipervínculo	Hyperlien
 Hipervínculo…	Hyperlien…
 I aguda mayúscula	I accent aigu majuscule
-Interlineado (veces)	Interligne (fois)
 Ir	Aller à
 Justificada	Justifié
 Mantener con el siguiente	Conserver avec le paragraphe suivant
@@ -800,23 +798,15 @@ este sistema no imprime con CUPS	ce système n'imprime pas avec CUPS
  (predeterminada)	 (par défaut)
 1 hoja de papel	1 feuille de papier
 {} hojas de papel	{} feuilles de papier
-150 ppp	150 ppp
-300 ppp	300 ppp
-3 por página	3 par page
-6 por página	6 par page
 Abrir en el visor	Ouvrir dans la visionneuse
 Abrir en el visor de PDF	Ouvrir dans la visionneuse PDF
 Asunto	Sujet
 Autor	Auteur
 Buscando impresoras…	Recherche des imprimantes…
 Caras	Faces
-Comentarios como notas del PDF	Commentaires en tant qu'annotations PDF
-Con notas	Avec les notes
 Contenido	Contenu
 Copias	Copies
 Diapositivas	Diapos
-Doble: borde corto	Recto verso : bord court
-Doble: borde largo	Recto verso : bord long
 Enlaces activos (web e índice)	Liens actifs (web et table des matières)
 Enviado a la impresora	Envoyé à l'imprimante
 Espera a que termine de leerse	Attendez la fin du chargement
@@ -1611,17 +1601,13 @@ Pie desde el borde (cm)	Pied de page depuis le bord (cm)
 Texto (vacío: sin marca)	Texte (vide : sans filigrane)
 Transparencia	Transparence
 Transparencia (%)	Transparence (%)
-Interlineado (veces, pt o mín pt)	Interligne (fois, pt ou min pt)
 No dividir el párrafo	Ne pas scinder le paragraphe
 Salto de página antes	Saut de page avant
 Tabulaciones…	Tabulations…
 Decimal	Décimal
 Escribe la posición de la tabulación	Saisissez la position de la tabulation
 Guiones ------	Tirets ------
-La posición va de 0 a 50 cm	La position va de 0 à 50 cm
-Posición (cm)	Position (cm)
 Puntos ......	Points ......
-Quitar las que hay	Supprimer celles qui existent
 Tabulaciones	Tabulations
 hay	définies
 mín	min
@@ -2710,3 +2696,219 @@ Burbujas	Bulles
 Columnas y líneas	Colonnes et lignes
 Cotización	Boursier
 Radial	Toile
+# Curves, guides, masters and slides from elsewhere
+Campo…	Champ…
+Curvas y puntos…	Courbes et points…
+Más formas…	Plus de formes…
+Abrir la curva aquí	Ouvrir la courbe ici
+Añadir un punto	Ajouter un point
+Cerrar la curva	Fermer la courbe
+Convertir en curva	Convertir en courbe
+Curva	Courbe
+Curvas, polígonos, puntos y combinar formas	Courbes, polygones, points et combinaison de formes
+Elige dos formas o más	Choisissez au moins deux formes
+Elige una forma para editar sus puntos	Choisissez une forme pour modifier ses points
+Eliminar los puntos	Supprimer les points
+Igualar altos	Même hauteur
+Igualar anchos	Même largeur
+Igualar anchos y altos	Mêmes largeur et hauteur
+Intersecar	Intersection
+Polilínea	Ligne polygonale
+Polígono	Polygone
+Pulsa para poner puntos; doble clic o Intro para terminar, Esc para dejarlo	Cliquez pour placer des points ; double-clic ou Entrée pour terminer, Échap pour abandonner
+Punto de esquina	Point d’angle
+Punto simétrico	Point symétrique
+Punto suave	Point lisse
+Segmento curvo	Segment courbe
+Segmento recto	Segment droit
+Terminar de editar puntos	Terminer la modification des points
+Unir	Fusionner
+Cambiar el nombre	Renommer
+Cambiar el nombre…	Renommer…
+Conservar su diseño	Conserver leur mise en forme
+Diapositiva resumen	Diapositive de résumé
+Duplicar este diseño	Dupliquer cette disposition
+Duplicar este patrón	Dupliquer ce masque
+Elige alguna diapositiva	Choisissez au moins une diapositive
+Elige antes una imagen	Choisissez d’abord une image
+Eliminar este diseño	Supprimer cette disposition
+Eliminar este patrón	Supprimer ce masque
+Esa presentación no tiene diapositivas	Cette présentation n’a pas de diapositives
+Escribe números del 1 al {}, como «1-3, 5»	Saisissez des nombres de 1 à {}, comme « 1-3, 5 »
+Importar	Importer
+Importar diapositivas…	Importer des diapositives…
+Importar diapositivas	Importer des diapositives
+Imágenes en cada diapositiva	Images par diapositive
+No se ha cambiado la imagen: {}	L’image n’a pas été changée : {}
+No se puede importar: {}	Importation impossible : {}
+Patrón nuevo	Nouveau masque
+Poner el nombre debajo	Mettre le nom en dessous
+Resumen	Résumé
+ninguno de esos archivos es una imagen que se pueda usar	aucun de ces fichiers n’est une image utilisable
+no se ha podido leer	lecture impossible
+son demasiadas imágenes para un álbum	trop d’images pour un album
+{} archivos no se han podido leer	{} fichiers n’ont pas pu être lus
+{} imágenes	{} images
+Álbum de fotos…	Album photo…
+Álbum de fotos	Album photo
+Almacenamiento fuera de línea	Stockage hors ligne
+Arco	Arc
+Banda diagonal	Bande diagonale
+Cinta magnética	Bande magnétique
+Cuarto de círculo	Quart de cercle
+Datos almacenados	Données stockées
+Dodecágono	Dodécagone
+Dos esquinas cortadas	Deux coins rognés
+Dos esquinas redondeadas	Deux coins arrondis
+Esquina en L	Coin en L
+Esquinas opuestas cortadas	Coins opposés rognés
+Esquinas opuestas redondeadas	Coins opposés arrondis
+Flecha a la izquierda y arriba	Flèche vers la gauche et le haut
+Flecha a los lados y arriba	Flèche vers les côtés et le haut
+Medio marco	Demi-cadre
+Onda doble	Double vague
+Pantalla	Écran
+Placa	Plaque
+Tambor magnético	Tambour magnétique
+Una esquina redondeada	Un coin arrondi
+Una esquina redondeada y otra cortada	Un coin arrondi et un rogné
+Varios documentos	Plusieurs documents
+Guía horizontal nueva	Nouveau repère horizontal
+Guía vertical nueva	Nouveau repère vertical
+Guías	Repères
+Quitar las guías	Supprimer les repères
+Patrones…	Masques…
+Rejilla y guías…	Grille et repères…
+Añadir un punto de adhesión aquí	Ajouter un point de collage ici
+Cambiar imagen…	Changer l’image…
+Combinar formas…	Combiner des formes…
+Quitar los puntos de adhesión	Supprimer les points de collage
+No hay ninguna forma con ese nombre	Aucune forme ne porte ce nom
+{} formas	{} formes
+Editar puntos	Modifier les points
+Celdas ▾	Cellules ▾
+Alto de fila…	Hauteur de ligne…
+Alto óptimo	Hauteur optimale
+Ancho de columna…	Largeur de colonne…
+Ancho óptimo	Largeur optimale
+Con varios rangos solo se puede copiar, no cortar	Plusieurs plages peuvent seulement être copiées, pas coupées
+Eliminar celdas…	Supprimer des cellules…
+Esto no se puede hacer con varios rangos a la vez	Impossible avec plusieurs plages à la fois
+Inmovilizar la primera columna	Figer la première colonne
+Inmovilizar la primera fila	Figer la première ligne
+Insertar celdas…	Insérer des cellules…
+Mostrar columnas	Afficher les colonnes
+Mostrar filas	Afficher les lignes
+Mostrar las fórmulas	Afficher les formules
+Mostrar los resultados	Afficher les résultats
+Movilizar la primera columna	Libérer la première colonne
+Movilizar la primera fila	Libérer la première ligne
+No hay hojas	Il n'y a pas de feuilles
+No hay nada que copiar	Il n'y a rien à copier
+Ocultar columnas	Masquer les colonnes
+Ocultar filas	Masquer les lignes
+Rellenar hacia arriba	Remplir vers le haut
+Rellenar hacia la izquierda	Remplir à gauche
+Volver a calcular	Recalculer
+Alto de fila	Hauteur de ligne
+Ancho de columna	Largeur de colonne
+Desplazar celdas a la derecha	Décaler les cellules vers la droite
+Desplazar celdas a la izquierda	Décaler les cellules vers la gauche
+Desplazar celdas hacia abajo	Décaler les cellules vers le bas
+Desplazar celdas hacia arriba	Décaler les cellules vers le haut
+El tamaño tiene que ser un número	La taille doit être un nombre
+Eliminar columnas enteras	Supprimer des colonnes entières
+Eliminar filas enteras	Supprimer des lignes entières
+Insertar columnas enteras	Insérer des colonnes entières
+Insertar filas enteras	Insérer des lignes entières
+Óptimo	Optimal
+Autorrelleno	Remplissage automatique
+El valor inicial tiene que ser un número o una fecha	La valeur initiale doit être un nombre ou une date
+Sigue lo que empiezan las primeras celdas: números, fechas, días, meses…	Poursuit ce que commencent les premières cellules : nombres, dates, jours, mois…
+Sin valor inicial, empieza en la primera celda de lo elegido.	Sans valeur initiale, commence à la première cellule sélectionnée.
+Sin límite, llena lo elegido.	Sans limite, remplit la sélection.
+Valor inicial 	Valeur initiale 
+Desplazar celdas	Décaler les cellules
+No desplazar	Ne pas décaler
+Pegar como enlace	Coller avec liaison
+Solo comentarios	Commentaires seulement
+Solo validación	Validation seulement
+Eliminar celdas	Supprimer des cellules
+Formato científico	Format scientifique
+Formato de fecha	Format de date
+Formato de moneda	Format monétaire
+Formato de porcentaje	Format pourcentage
+Formato general	Format standard
+Hora de ahora	Heure actuelle
+Insertar celdas	Insérer des cellules
+Seleccionar la columna	Sélectionner la colonne
+Seleccionar la fila	Sélectionner la ligne
+Seleccionar los datos de alrededor	Sélectionner les données autour
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Inséré ; {} éléments du SVG (textes, images…) ne sont pas affichés ici, mais ils sont conservés dans le fichier
+el SVG está dañado	le SVG est endommagé
+el SVG está vacío	le SVG est vide
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	ce fichier n'est pas une image PNG, JPEG, GIF, BMP, WebP ou TIFF
+Markdown	Markdown
+Texto con tabuladores (solo esta hoja)	Texte séparé par des tabulations (cette feuille uniquement)
+# Printing, PDF options, rulers and paragraph
+Tipo de tabulación que pone la regla	Type de tabulation ajouté par la règle
+Al menos	Au moins
+Bordes y fondo	Bordures et fond
+Distancia al texto	Distance au texte
+El espacio va de 0 a 1500 puntos	L’espacement va de 0 à 1500 points
+Empezar con una letra capital	Commencer par une lettrine
+Exacto	Exactement
+Flujo del texto	Enchaînements
+Francesa	Suspendu
+La separación del borde va de 0 a 31 puntos	L’écart de la bordure va de 0 à 31 points
+Líneas que ocupa	Hauteur en lignes
+Nivel de esquema	Niveau de plan
+No separar las palabras en sílabas	Ne pas couper les mots
+Poner	Définir
+Quitar todas	Tout supprimer
+Revisa el interlineado	Vérifiez l’interligne
+Sangría especial	Retrait spécial
+Sangrías y espaciado	Retraits et espacement
+Separación del texto	Écart avec le texte
+Sin espacio entre párrafos del mismo estilo	Pas d’espace entre les paragraphes de même style
+Tabuladores	Tabulations
+Un párrafo no lleva más de 64 tabulaciones	Un paragraphe a au plus 64 tabulations
+líneas	lignes
+no hay comentarios en esas páginas	il n’y a pas de commentaires sur ces pages
+1 hoja de papel, por las dos caras	1 feuille de papier, recto verso
+{} hojas de papel, por las dos caras	{} feuilles de papier, recto verso
+Al final del documento	À la fin du document
+Archivo de larga duración (PDF/A-2b)	Fichier d’archivage (PDF/A-2b)
+Clave de permisos	Des autorisations
+Clave para abrir	D’ouverture
+Como notas del PDF	Comme notes du PDF
+Diapositivas con notas	Diapos avec notes
+Doble cara, por el borde corto	Recto verso, bord court
+Doble cara, por el borde largo	Recto verso, bord long
+Documento: 3 por página, con renglones	Documents : 3 par page, avec lignes
+Documento: {} por página	Documents : {} par page
+En baja calidad	Basse qualité
+En el margen	Dans la marge
+Escala de grises	Niveaux de gris
+Folleto	Brochure
+Impares	Impaires
+Pares	Paires
+Incluir	Inclure
+Los permisos se aplican si hay contraseña de permisos.	Les autorisations s’appliquent avec un mot de passe d’autorisations.
+Marcadores con las páginas	Signets avec les pages
+Metadatos	Métadonnées
+Orden inverso	Ordre inverse
+Permitir cambiar el documento	Permettre de modifier le document
+Permitir comentar y rellenar formularios	Permettre de commenter et de remplir des formulaires
+Permitir copiar texto e imágenes	Permettre de copier le texte et les images
+Seguridad	Sécurité
+Solo los anversos	Rectos seulement
+Solo los reversos	Versos seulement
+Solo los comentarios	Commentaires seulement
+la contraseña de permisos tiene que ser otra	le mot de passe d’autorisations doit être différent
+la contraseña es demasiado larga o tiene caracteres que no valen	le mot de passe est trop long ou contient des caractères non valides
+las contraseñas no coinciden	les mots de passe ne correspondent pas
+no hay páginas impares entre las elegidas	il n’y a pas de pages impaires parmi celles choisies
+no hay páginas pares entre las elegidas	il n’y a pas de pages paires parmi celles choisies
+un archivo PDF/A no puede llevar contraseña	un fichier PDF/A ne peut pas avoir de mot de passe
+{} ppp	{} PPP

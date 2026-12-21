@@ -36,6 +36,8 @@ pub trait Screen {
     fn press_middle(&mut self, x: f32, y: f32);
     fn right_click(&mut self, x: f32, y: f32);
     fn wheel(&mut self, dx: f64, dy: f64, m: Mods);
+    /// Ctrl, Shift or Alt went down or up.
+    fn modifiers(&mut self, _: Mods) {}
     fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand>;
     fn paste(&mut self, s: &str);
     fn decimal_comma(&self) -> bool;
@@ -49,10 +51,6 @@ pub trait Screen {
     /// A named command from `--script` (`o:templates`…).
     fn order(&mut self, _: &str) -> Option<WindowCommand> {
         None
-    }
-    /// Whether Insert > Image may offer SVG files for tab `id` (only slides and drawings take them).
-    fn inserts_svg(&self, _id: u64) -> bool {
-        false
     }
     /// Pastes from the clipboard, choosing among the formats it has.
     fn paste_from(&mut self, c: &mut dyn crate::clip::Source) {
@@ -166,6 +164,9 @@ impl Screen for App {
     fn right_click(&mut self, x: f32, y: f32) {
         App::right_click(self, x, y)
     }
+    fn modifiers(&mut self, m: Mods) {
+        App::modifiers(self, m)
+    }
     fn wheel(&mut self, dx: f64, dy: f64, m: Mods) {
         App::wheel(self, dx, dy, m)
     }
@@ -174,9 +175,6 @@ impl Screen for App {
     }
     fn paste(&mut self, s: &str) {
         App::paste(self, s)
-    }
-    fn inserts_svg(&self, id: u64) -> bool {
-        App::inserts_svg(self, id)
     }
     fn paste_from(&mut self, c: &mut dyn crate::clip::Source) {
         App::paste_from(self, c)
@@ -471,12 +469,12 @@ impl<P: Screen> Frame<P> {
                     let ext = name.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
                         "pdf" => d.add_filter(crate::lang::tr("PDF"), &["pdf"]),
-                        "docx" => d.add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
-                        "odt" => d.add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
+                        "docx" => d.add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Markdown"), &["md"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
+                        "odt" => d.add_filter(crate::lang::tr("Documento de texto ODF"), &["odt"]).add_filter(crate::lang::tr("Documento de Word"), &["docx"]).add_filter(crate::lang::tr("Texto sin formato"), &["txt"]).add_filter(crate::lang::tr("Página web"), &["html"]).add_filter(crate::lang::tr("Markdown"), &["md"]).add_filter(crate::lang::tr("Texto enriquecido (RTF)"), &["rtf"]),
                         "pptx" => d.add_filter(crate::lang::tr("Presentación de PowerPoint"), &["pptx"]).add_filter(crate::lang::tr("Presentación ODF"), &["odp"]),
                         "odp" => d.add_filter(crate::lang::tr("Presentación ODF"), &["odp"]).add_filter(crate::lang::tr("Presentación de PowerPoint"), &["pptx"]),
-                        "xlsx" => d.add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]),
-                        "ods" => d.add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]),
+                        "xlsx" => d.add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]).add_filter(crate::lang::tr("Texto con tabuladores (solo esta hoja)"), &["tsv", "tab"]),
+                        "ods" => d.add_filter(crate::lang::tr("Hoja de cálculo ODF"), &["ods"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]).add_filter(crate::lang::tr("CSV (solo esta hoja)"), &["csv"]).add_filter(crate::lang::tr("Texto con tabuladores (solo esta hoja)"), &["tsv", "tab"]),
                         "csv" => d.add_filter(crate::lang::tr("CSV"), &["csv"]).add_filter(crate::lang::tr("Libro de Excel"), &["xlsx"]),
                         "odg" => d.add_filter(crate::lang::tr("Dibujo ODF"), &["odg"]).add_filter(crate::lang::tr("PDF"), &["pdf"]).add_filter(crate::lang::tr("Imagen PNG (esta página)"), &["png"]).add_filter(crate::lang::tr("Imagen SVG (esta página)"), &["svg"]),
                         "png" => d.add_filter(crate::lang::tr("Imagen PNG"), &["png"]).add_filter(crate::lang::tr("Imagen SVG"), &["svg"]),
@@ -491,9 +489,8 @@ impl<P: Screen> Frame<P> {
             }
             Some(WindowCommand::Image(id)) => {
                 let em = self.sender.clone();
-                let types: &[&str] = if self.app.inserts_svg(id) { &["png", "jpg", "jpeg", "gif", "bmp", "svg"] } else { &["png", "jpg", "jpeg", "gif", "bmp"] };
                 std::thread::spawn(move || {
-                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar imagen")).add_filter(crate::lang::tr("Imágenes"), types).pick_file() {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar imagen")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_file() {
                         em(Event::Image(id, r))
                     }
                 });
@@ -503,6 +500,19 @@ impl<P: Screen> Frame<P> {
                 std::thread::spawn(move || {
                     if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar audio o vídeo")).add_filter(crate::lang::tr("Vídeos y sonidos"), crate::ui::MEDIA_EXTENSIONS).pick_file() {
                         em(Event::Media(id, r))
+                    }
+                });
+            }
+            Some(WindowCommand::Files(id, what)) => {
+                let em = self.sender.clone();
+                std::thread::spawn(move || {
+                    let d = rfd::FileDialog::new();
+                    let r = match what {
+                        crate::ui::FilesFor::Slides => d.set_title(crate::lang::tr("Importar diapositivas")).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Album => d.set_title(crate::lang::tr("Álbum de fotos")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_files(),
+                    };
+                    if let Some(r) = r {
+                        em(Event::Files(id, what, r))
                     }
                 });
             }
@@ -715,6 +725,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             WindowEvent::ModifiersChanged(m) => {
                 let s = m.state();
                 self.mods = Mods { ctrl: crate::platform::ctrl(s), shift: s.shift_key(), alt: s.alt_key() };
+                self.app.modifiers(self.mods);
             }
             WindowEvent::CursorMoved { position: p, .. } => {
                 self.mouse = (p.x as f32 / scale, p.y as f32 / scale);
@@ -803,6 +814,8 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
                         NamedKey::F3 => Key::F3,
                         NamedKey::F5 => Key::F5,
                         NamedKey::F7 => Key::F7,
+                        NamedKey::F8 => Key::F8,
+                        NamedKey::F9 => Key::F9,
                         NamedKey::F10 => Key::F10,
                         NamedKey::F6 => Key::F6,
                         NamedKey::ContextMenu => Key::ContextMenu,

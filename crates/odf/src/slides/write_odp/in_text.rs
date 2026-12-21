@@ -1,0 +1,123 @@
+//! Shapes of a text document as LibreOffice Writer keeps them.
+use super::*;
+use ooxml::shapes::text_area;
+
+/// What a shape needs from the document it goes to.
+pub trait Host {
+    /// The paragraphs of the shape with that number.
+    fn text(&mut self, id: u32) -> Option<String>;
+    /// An automatic graphic style with those properties; the one on `top` also says how the text
+    /// goes around it. `text` is a shape whose text belongs to the document.
+    fn style(&mut self, properties: &str, inside: &str, top: bool, text: bool) -> String;
+}
+
+/// Gradients, dashes, arrowheads and pictures that the shapes name.
+#[derive(Default)]
+pub struct Definitions(CommonStyles);
+impl Definitions {
+    /// For `office:styles`.
+    pub fn xml(&self) -> String {
+        definitions(&self.0)
+    }
+}
+
+/// The pictures of the document: path of each one and natural size of the cropped ones.
+#[derive(Default)]
+pub struct Media {
+    pub paths: Vec<String>,
+    pub sizes: HashMap<usize, (Emu, Emu)>,
+}
+
+/// Writes a shape whose position is already that of the page; `attrs` are those of its anchor.
+pub fn shape(o: &mut String, f: &Shape, attrs: &str, definitions: &mut Definitions, media: &Media, h: &mut dyn Host) {
+    let p = Pres::default();
+    let mut ctx = Ctx { p: &p, auto: Auto::default(), com: &mut definitions.0, media: &media.paths, sizes: &media.sizes, master: 0, in_master: false, drawing: false, page_idx: 0, alive: Default::default(), para_targets: Default::default(), para_shape: None };
+    write_shape(o, f, Some(attrs), &mut ctx, h);
+}
+
+fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h: &mut dyn Host) {
+    let top = attrs.is_some();
+    let attrs = attrs.unwrap_or("");
+    let name = if f.name.is_empty() { String::new() } else { format!(" draw:name=\"{}\"", xml_escape(&f.name)) };
+    let description = f.description.as_ref().map(|d| format!("<svg:desc>{}</svg:desc>", xml_escape(d))).unwrap_or_default();
+    let mut g = match &f.fill {
+        // In ODF the gradient does not turn with the shape.
+        Some(Fill::Gradient(d)) if !d.radial && f.bbox.rot != 0. => fill_attrs(&Fill::Gradient(Gradient { angle: (d.angle + f.bbox.rot as f32).rem_euclid(360.), ..d.clone() }), ctx),
+        Some(r) => fill_attrs(r, ctx),
+        None => " draw:fill=\"none\"".into(),
+    };
+    g += &match &f.line {
+        Some(l) => line_attrs(l, ctx),
+        None => " draw:stroke=\"none\"".to_string(),
+    };
+    match &f.kind {
+        Kind::Group(v) => {
+            let st = h.style("", "", top, false);
+            let _ = write!(o, "<draw:g{name} draw:style-name=\"{st}\"{attrs}>{description}");
+            for s in v {
+                write_shape(o, s, None, ctx, h);
+            }
+            o.push_str("</draw:g>");
+        }
+        Kind::Image { middle, clip } => {
+            let Some(path) = ctx.media.get(*middle) else { return };
+            if let Some((w, hh)) = ctx.sizes.get(middle).filter(|_| clip.iter().any(|v| *v != 0.)) {
+                let v = |i: usize, d: Emu| cm((clip[i] * d as f64).round() as Emu);
+                let _ = write!(g, " fo:clip=\"rect({}, {}, {}, {})\"", v(1, *hh), v(2, *w), v(3, *hh), v(0, *w));
+            }
+            let st = h.style(&g, "", top, false);
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{st}\"{attrs}{}><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>{description}</draw:frame>", position(&f.bbox), xml_escape(path));
+        }
+        Kind::Connector(p) if f.text.is_none() && matches!(p.as_str(), "line" | "straightConnector1") => {
+            let st = h.style(&g, "", top, false);
+            let ((x1, y1), (x2, y2)) = f.bbox.ends();
+            let p = |v: f64| cm(v.round() as Emu);
+            let _ = write!(o, "<draw:line{name} draw:style-name=\"{st}\"{attrs} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">{description}<text:p/></draw:line>", p(x1), p(y1), p(x2), p(y2));
+        }
+        Kind::Table(_) | Kind::Chart(_) => {}
+        k => {
+            // The insets that OOXML supposes; ODF has none.
+            let margins = f.text.as_ref().map(|t| t.margins.unwrap_or([91_440, 45_720, 91_440, 45_720]));
+            let body = Body { margins, anchor: f.text.as_ref().and_then(|t| t.anchor).or(Some(TextAnchor::Top)), ..f.text.clone().unwrap_or_default() };
+            let text = f.id.filter(|_| f.text.is_some()).and_then(|i| h.text(i));
+            g += " draw:textarea-horizontal-align=\"justify\"";
+            g += &body_attrs(&body, false);
+            // Without it LibreOffice shrinks the shape to the text.
+            if !matches!(body.fitting, Some(Wrap::Shape)) {
+                let [l, t, r, b] = area(&f.kind).map(|v| v as f64);
+                let m = margins.unwrap_or_default();
+                let side = |size: Emu, free: f64, m: Emu| cm(((size as f64 * (1. - free)) as Emu - m).max(0));
+                let _ = write!(g, " fo:min-height=\"{}\" fo:min-width=\"{}\"", side(f.bbox.h, t + b, m[1] + m[3]), side(f.bbox.w, l + r, m[0] + m[2]));
+            }
+            let pp = if body.vertical { "<style:paragraph-properties style:writing-mode=\"tb-rl\"/>" } else { "" };
+            let st = h.style(&g, pp, top, text.is_some());
+            // The routed connectors go as the shape they are drawn as.
+            let as_shape = match k {
+                Kind::Connector(p) => Shape { kind: Kind::Geom { prst: p.clone(), aj: vec![] }, ..f.clone() },
+                _ => f.clone(),
+            };
+            let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{st}\"{attrs}{}>{description}{}{}</draw:custom-shape>", position(&f.bbox), text.as_deref().unwrap_or("<text:p/>"), with_text_area(&as_shape, text.is_some()));
+        }
+    }
+}
+
+/// The part of the box that the text leaves free.
+fn area(k: &Kind) -> [f32; 4] {
+    match k {
+        Kind::Geom { prst, .. } => text_area(prst),
+        _ => [0.; 4],
+    }
+}
+
+/// The outline, with the box of the text: without it, Writer puts the text anywhere.
+fn with_text_area(f: &Shape, text: bool) -> String {
+    let mut x = odf_geometry(f);
+    if text {
+        x = x.replacen("draw:type=\"ooxml-", &format!("draw:type=\"{}", crate::slides::read_odp::in_text::PRESET), 1);
+    }
+    let Some((w, h)) = x.split_once("svg:viewBox=\"0 0 ").and_then(|r| r.1.split_once('"')).and_then(|v| v.0.split_once(' ')) else { return x };
+    let (Ok(w), Ok(h)) = (w.parse::<f32>(), h.parse::<f32>()) else { return x };
+    let [l, t, r, b] = area(&f.kind);
+    let area = [w * l, h * t, w * (1. - r), h * (1. - b)].map(|v| v.round().to_string()).join(" ");
+    x.replacen(" draw:type=", &format!(" draw:text-areas=\"{area}\" draw:type="), 1)
+}

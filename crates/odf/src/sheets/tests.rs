@@ -846,3 +846,41 @@ fn inserted_image_survives_ods() {
     let inside = |x: f64, e: &spreadsheet::Axis, k: u32| x >= e.pos(k) - 1. && x < e.pos(k + 1);
     assert!(inside(c[0], &h.width, 2) && inside(c[1], &h.height, 3) && (c[2] - 100.).abs() < 2., "{c:?}");
 }
+
+/// Cells inserted, moved, resized, hidden and filled are the same after going through ODS.
+#[test]
+fn edited_cells_round_trip() {
+    use spreadsheet::cells::{Side, Size};
+    use spreadsheet::edit::{Axis2, Editor};
+    use spreadsheet::Range;
+    let r = |s: &str| Range::read(s).unwrap();
+    let x = to_xlsx(&ods(AUTO, BODY, "<style:style style:name=\"Malo\" style:family=\"table-cell\"/>", "")).unwrap();
+    let mut l = workbook(&x.bytes);
+    let mut e = Editor::new(x.bytes, false).unwrap();
+    e.insert_cells(&mut l, 0, r("D1:E1"), Axis2::Rows).unwrap();
+    e.drag_cells(&mut l, 0, r("B1:B2"), r("H4:H5"), false).unwrap();
+    e.heights_of(&mut l, 0, &[(6, 7)], Size::Pixels(60.)).unwrap();
+    e.widths_of(&mut l, 0, &[(9, 9, 150.)]).unwrap();
+    e.show_rows(&mut l, 0, true, &[(9, 10)], false).unwrap();
+    e.show_rows(&mut l, 0, false, &[(11, 11)], false).unwrap();
+    e.write(&mut l, 0, vec![(12, 0, "=B13+1".into())]).unwrap();
+    e.fill_side(&mut l, 0, r("A13:A15"), Side::Down).unwrap();
+    e.show_formulas(&mut l, 0, true).unwrap();
+    let saved = e.bytes(&l).unwrap();
+    let back = workbook(&to_xlsx(&from_xlsx(&saved).unwrap().bytes).unwrap().bytes);
+    let (a, b) = (&l.sheets[0], &back.sheets[0]);
+    assert_eq!((show(&back, 0, "D2"), show(&back, 0, "H4")), ("si".into(), "3".into()));
+    for c in ["C1", "C2", "A15"] {
+        assert!(formula(&l, 0, c).is_some() && formula(&l, 0, c) == formula(&back, 0, c), "{c}");
+    }
+    assert!(formula(&back, 0, "C1").unwrap().contains("H4"));
+    assert_eq!((&a.merged, a.comments.len()), (&b.merged, b.comments.len()));
+    assert_eq!(a.validations.iter().map(|v| v.ranges.clone()).collect::<Vec<_>>(), b.validations.iter().map(|v| v.ranges.clone()).collect::<Vec<_>>());
+    for f in 0..16 {
+        assert!((a.height.size(f) - b.height.size(f)).abs() < 1.5, "row {f}: {} {}", a.height.size(f), b.height.size(f));
+    }
+    for c in 0..14 {
+        assert!((a.width.size(c) - b.width.size(c)).abs() < 1.5, "column {c}: {} {}", a.width.size(c), b.width.size(c));
+    }
+    assert!(b.show_formulas);
+}

@@ -39,6 +39,7 @@ impl SlidesView {
     }
     pub fn paint(&mut self, l: &mut Canvas, painter: &mut Painter, f: &mut Fonts, area: Rect, e: f32, t: &Theme) {
         self.ensure(f);
+        self.sync_points();
         if self.extra.mode == Mode::Sorter {
             return self.paint_mode(l, painter, f, area, e, t);
         }
@@ -64,6 +65,7 @@ impl SlidesView {
         self.cells_layer(&mut o, t);
         self.comments_layer(&mut o, f, t);
         self.drawing_layer(&mut o, t);
+        self.curve_layer(&mut o, t);
         self.draw_overlays(&mut o, f, t);
         painter.paint(l, &o, e, 0., 0.);
         l.pop_clip();
@@ -154,15 +156,17 @@ impl SlidesView {
         let mut moved: Vec<(usize, usize)> = if d != (0., 0.) { self.shapes().iter().filter(|f| self.sel.contains(&f.id)).map(|f| f.commands).collect() } else { vec![] };
         moved.sort();
         let cmds = &page_idx.commands;
-        let mut a = 0;
-        // What is being moved, in its place in the stack and offset.
-        for (i0, i1) in moved {
-            let (i0, i1) = (i0.clamp(a, cmds.len()), i1.clamp(a, cmds.len()));
-            painter.paint(l, &cmds[a..i0], ke, x0, y0);
-            painter.paint(l, &cmds[i0..i1], ke, x0 + d.0 * ke, y0 + d.1 * ke);
-            a = i1;
+        if !self.paint_dragging(l, painter, &page_idx, &moved, d, (ke, x0, y0)) {
+            let mut a = 0;
+            // What is being moved, in its place in the stack and offset.
+            for (i0, i1) in moved {
+                let (i0, i1) = (i0.clamp(a, cmds.len()), i1.clamp(a, cmds.len()));
+                painter.paint(l, &cmds[a..i0], ke, x0, y0);
+                painter.paint(l, &cmds[i0..i1], ke, x0 + d.0 * ke, y0 + d.1 * ke);
+                a = i1;
+            }
+            painter.paint(l, &cmds[a..], ke, x0, y0);
         }
-        painter.paint(l, &cmds[a..], ke, x0, y0);
         // Sample text of empty placeholders, except where text is being typed.
         let type_text = self.text.as_ref().map(|t| t.shape);
         for fv in self.shapes() {
@@ -195,7 +199,7 @@ impl SlidesView {
         let line = |o: &mut Vec<Command>, a: (f32, f32), b: (f32, f32), color: u32, p: Dash| o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.2, color, dash: p });
         for fv in self.shapes() {
             let type_text = self.text.as_ref().is_some_and(|x| x.shape == fv.id);
-            if !self.sel.contains(&fv.id) && !type_text {
+            if !self.sel.contains(&fv.id) && !type_text || self.editing_points() {
                 continue;
             }
             if fv.line && !type_text {
@@ -327,7 +331,7 @@ impl SlidesView {
 }
 
 /// A small circle as a polygon.
-fn circle(x: f32, y: f32, r: f32) -> Vec<(f32, f32)> {
+pub(super) fn circle(x: f32, y: f32, r: f32) -> Vec<(f32, f32)> {
     (0..16).map(|k| (k as f32 * std::f32::consts::TAU / 16.).sin_cos()).map(|(s, c)| (x + r * c, y + r * s)).collect()
 }
 /// Rotates a point around the centre of the shape.
