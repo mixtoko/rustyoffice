@@ -269,7 +269,7 @@ impl SlidesView {
         let (Some(t), Some(tv)) = (&self.text, self.current_text_view()) else { return };
         let k = self.position.k;
         let (a, b) = t.range();
-        if a != b && fv.rotation == 0. {
+        if a != b && fv.text_rotation() == 0. {
             for h in &tv.checkpoints {
                 if h.para < a.p || h.para > b.p {
                     continue;
@@ -287,7 +287,8 @@ impl SlidesView {
             }
         }
         if let Some((x, y, h)) = cursor_pos(tv, t.cur) {
-            let (a, b) = (self.to_screen(Some(fv), (x, y)), self.to_screen(Some(fv), (x, y + h)));
+            let on = |p| self.to_screen(None, rotate(p, fv, fv.text_rotation()));
+            let (a, b) = (on((x, y)), on((x, y + h)));
             o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.6, color: INK, dash: Dash::Solid });
         }
     }

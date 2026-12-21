@@ -173,18 +173,7 @@ impl App {
         if matches!(p.view, View::Slides(_)) && (ext == "png" || ext == "svg") {
             return self.export_image(path);
         }
-        let custom = p.path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-        let sheet = matches!(p.view, View::Sheet(_));
-        let slides = matches!(p.view, View::Slides(_));
-        let valid: &[&str] = match (sheet, custom.as_str()) {
-            (false, "pptm" | "potx" | "potm" | "ppsx" | "ppsm") if slides => &[],
-            _ if matches!(&p.view, View::Slides(v) if v.is_drawing()) => crate::formats::DRAWING_EXTS,
-            _ if slides => crate::formats::SLIDES_EXTS,
-            // A workbook with macros can only be saved as one.
-            (true, "xlsm" | "xltm" | "xltx") | (false, "docm" | "dotm" | "dotx") => &[],
-            (true, _) => crate::formats::SHEET_EXTS,
-            (false, _) => crate::formats::TEXT_EXTS,
-        };
+        let (custom, valid) = own_formats(p);
         let mut path = path;
         let legacy = crate::formats::read_only(Path::new(&format!("x.{custom}")));
         if ext.is_empty() || crate::formats::legacy(&path) || ext != custom && !valid.contains(&ext.as_str()) {
@@ -209,6 +198,13 @@ impl App {
     /// Save As for the command line: the open document to `path`, in the format of its extension.
     pub fn convert_to(&mut self, path: &Path) -> Result<(), String> {
         let Some(p) = self.tabs.first() else { return Err(String::new()) };
+        let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let (custom, valid) = own_formats(p);
+        let image = matches!(p.view, View::Slides(_)) && matches!(ext.as_str(), "png" | "svg");
+        if !image && !valid.contains(&ext.as_str()) && (ext != custom || crate::formats::legacy(path)) {
+            let v: Vec<String> = valid.iter().map(|e| format!(".{e}")).collect();
+            return Err(trf!("Este documento no se puede guardar como .{}. Formatos: {}", ext, if v.is_empty() { format!(".{custom}") } else { v.join(", ") }));
+        }
         let (id, before) = (p.id, stamp(path));
         self.save_to(id, path.to_path_buf());
         let p = &self.tabs[0];
@@ -497,4 +493,20 @@ impl Tab {
             }
         }
     }
+}
+/// The extension a document has, and those it can be saved with besides.
+fn own_formats(p: &Tab) -> (String, &'static [&'static str]) {
+    let custom = p.path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let sheet = matches!(p.view, View::Sheet(_));
+    let slides = matches!(p.view, View::Slides(_));
+    let valid: &'static [&'static str] = match (sheet, custom.as_str()) {
+        (false, "pptm" | "potx" | "potm" | "ppsx" | "ppsm") if slides => &[],
+        _ if matches!(&p.view, View::Slides(v) if v.is_drawing()) => crate::formats::DRAWING_EXTS,
+        _ if slides => crate::formats::SLIDES_EXTS,
+        // A workbook with macros can only be saved as one.
+        (true, "xlsm" | "xltm" | "xltx") | (false, "docm" | "dotm" | "dotx") => &[],
+        (true, _) => crate::formats::SHEET_EXTS,
+        (false, _) => crate::formats::TEXT_EXTS,
+    };
+    (custom, valid)
 }

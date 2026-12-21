@@ -92,7 +92,7 @@ impl SlidesView {
             None => self.cell_at(id, sx, sy).map(|c| &c.text).or(f.text.as_ref()),
         };
         let Some(tv) = tv else { return BodyPos::default() };
-        let (sx, sy) = if f.rotation != 0. { rotate((sx, sy), f, -f.rotation) } else { (sx, sy) };
+        let (sx, sy) = rotate((sx, sy), f, -f.text_rotation());
         let far = |h: &presentation::Checkpoint| if sy < h.y { h.y - sy } else if sy > h.y + h.h { sy - h.y - h.h } else { 0. };
         let Some(m) = tv.checkpoints.iter().min_by(|a, b| far(a).total_cmp(&far(b))) else { return BodyPos::default() };
         let row: Vec<&presentation::Checkpoint> = tv.checkpoints.iter().filter(|h| h.para == m.para && h.line == m.line).collect();
@@ -749,8 +749,8 @@ impl App {
                         // In points of the unrotated shape.
                         let f = v.shape(t.shape).cloned();
                         let q = match &f {
-                            Some(f) if f.rotation != 0. => rotate((xd, ty), f, f.rotation),
-                            _ => (xd, ty),
+                            Some(f) => rotate((xd, ty), f, f.text_rotation()),
+                            None => (xd, ty),
                         };
                         v.pos_at(t.shape, q.0, q.1)
                     } else if k == Key::Up {
