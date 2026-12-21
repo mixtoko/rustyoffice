@@ -52,11 +52,11 @@ impl App {
                 let fields = vec![
                     ("Notas al pie", kinds(&f)),
                     ("Empezar en", text(f.start.to_string())),
-                    ("Se cuentan", restart(&f, 3)),
+                    ("Numeración", restart(&f, 3)),
                     ("Dónde van", place),
                     ("Notas al final", kinds(&g)),
                     ("Empezar en", text(g.start.to_string())),
-                    ("Se cuentan", restart(&g, 2)),
+                    ("Numeración", restart(&g, 2)),
                 ];
                 Dialog::new("Numeración de las notas", Target::Notes(Box::new([f, g])), fields, tab)
             }
@@ -91,9 +91,9 @@ impl App {
             name: self.vw_layout().and_then(|v| v.with_editor(|e| e.free_section_name(crate::lang::tr("Sección")))).unwrap_or_default(),
             ..Default::default()
         });
-        let mut fields = vec![("Nombre", Value::Text(TextField::new(&s.name))), ("Protegida: su texto no se puede cambiar", Value::Check(s.protected)), ("Oculta", Value::Check(s.hidden))];
+        let mut fields = vec![("Nombre", Value::Text(TextField::new(&s.name))), ("Protegida", Value::Check(s.protected)), ("Oculta", Value::Check(s.hidden))];
         if before.is_some() {
-            fields.push(("Quitar la sección y dejar su texto", Value::Check(false)));
+            fields.push(("Quitar la sección", Value::Check(false)));
         }
         let title = if before.is_some() { "Sección con nombre" } else { "Poner los párrafos elegidos en una sección" };
         let tab = self.layout_tab();

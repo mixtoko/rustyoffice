@@ -3287,7 +3287,7 @@ Secciones	Bereiche
 Al pie de la página	Am Seitenende
 Debajo del texto	Unter dem Text
 Dónde van	Position
-Se cuentan	Zählung
+Numeración	Zählung
 Empieza en cada página	Beginnt auf jeder Seite neu
 Empieza en cada sección	Beginnt in jedem Abschnitt neu
 Escribe un nombre	Geben Sie einen Namen ein
@@ -3295,8 +3295,8 @@ Oculta	Ausgeblendet
 oculta	ausgeblendet
 protegida	geschützt
 Poner los párrafos elegidos en una sección	Ausgewählte Absätze in einen Bereich setzen
-Protegida: su texto no se puede cambiar	Geschützt: der Text kann nicht geändert werden
-Quitar la sección y dejar su texto	Bereich entfernen und Text behalten
+Protegida	Geschützt
+Quitar la sección	Bereich entfernen
 Secciones con nombre	Benannte Bereiche
 Sección	Bereich
 Sección con nombre	Benannter Bereich

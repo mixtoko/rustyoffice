@@ -3287,7 +3287,7 @@ Secciones	Sections
 Al pie de la página	At the foot of the page
 Debajo del texto	Below the text
 Dónde van	Placement
-Se cuentan	Numbering
+Numeración	Numbering
 Empieza en cada página	Restarts on each page
 Empieza en cada sección	Restarts in each section
 Escribe un nombre	Type a name
@@ -3295,8 +3295,8 @@ Oculta	Hidden
 oculta	hidden
 protegida	protected
 Poner los párrafos elegidos en una sección	Put the Selected Paragraphs in a Section
-Protegida: su texto no se puede cambiar	Protected: its text cannot be changed
-Quitar la sección y dejar su texto	Remove the section and keep its text
+Protegida	Protected
+Quitar la sección	Remove the section
 Secciones con nombre	Named Sections
 Sección	Section
 Sección con nombre	Named Section
