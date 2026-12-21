@@ -56,8 +56,9 @@ impl<P: Screen> Frame<P> {
             return;
         }
         crate::platform::set_unsaved(self.app.unsaved());
-        // Not in a password: the input method would show it.
-        let ime = !self.app.in_password();
+        // Not in a password: the input method would show it and could learn it. On a Mac it stays,
+        // because the accents of a dead key come through it; what is composed is drawn as dots.
+        let ime = cfg!(target_os = "macos") || !self.app.in_password();
         if let Some((w, _)) = self.window.as_ref().filter(|_| self.native.ime != ime) {
             w.set_ime_allowed(ime);
             self.native.ime = ime;
