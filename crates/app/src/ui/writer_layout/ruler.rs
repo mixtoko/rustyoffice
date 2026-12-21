@@ -85,6 +85,10 @@ impl Ruler {
     pub(super) fn next_kind(&mut self) {
         self.kind = (self.kind + 1) % KINDS.len();
     }
+    #[cfg(test)]
+    pub(super) fn forget_click(&mut self) {
+        self.last = None;
+    }
     pub(super) fn dragging(&self) -> bool {
         self.drag.is_some()
     }
