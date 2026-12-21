@@ -190,6 +190,15 @@ pub(crate) struct Page {
     pub fitting: (u16, u16),
     pub header: String,
     pub footer: String,
+    /// Header and footer of the even pages and of the first one, if they have their own.
+    pub even: Option<(String, String)>,
+    pub first: Option<(String, String)>,
+    /// From the edge of the paper to the header and to the footer, in inches.
+    pub area_margins: Option<(f64, f64)>,
+    pub gridlines: bool,
+    pub centered: (bool, bool),
+    /// Rows and columns that start a page.
+    pub breaks: [Vec<u16>; 2],
 }
 
 #[derive(Debug, Clone, Default)]
@@ -985,6 +994,9 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
                     h.page.horizontal = g & 2 == 0 && g & 0x40 == 0;
                 }
                 h.page.fitting = (u16_(d, 6), u16_(d, 8));
+                let mut m = L::new(d.get(16..).unwrap_or(&[]));
+                let mut inches = || m.f64().filter(|v| (0. ..50.).contains(v));
+                h.page.area_margins = inches().zip(inches());
             }
             // SETUP always carries width and height, but they only apply if WSBOOL asks for fit to page.
             0x0081 => h.page.fit = f & 0x100 != 0,
@@ -995,6 +1007,23 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
                 } else {
                     h.page.footer = s
                 }
+            }
+            0x002B => h.page.gridlines = f == 1,
+            0x0083 => h.page.centered.0 = f == 1,
+            0x0084 => h.page.centered.1 = f == 1,
+            // BIFF8 also gives from where to where in the other direction.
+            0x001A | 0x001B => {
+                let step = if biff8 { 6 } else { 2 };
+                h.page.breaks[(t == 0x1A) as usize] = d.get(2..).unwrap_or(&[]).chunks_exact(step).take(f as usize).map(|b| u16_(b, 0)).filter(|b| *b > 0).collect();
+            }
+            // After its header and a GUID: what is different, four lengths and the texts that have one.
+            0x089C if d.len() >= 38 => {
+                let mut r = L::new(&d[38..]);
+                let mut text = |k: usize| if u16_(d, 30 + 2 * k) > 0 { l.string(&mut r, true).unwrap_or_default() } else { String::new() };
+                let [a, b, c, e] = std::array::from_fn(&mut text);
+                let own = u16_(d, 28);
+                h.page.even = (own & 1 != 0).then_some((a, b));
+                h.page.first = (own & 2 != 0).then_some((c, e));
             }
             0x01B0 => conditional.start(d),
             0x01B1 => match conditional.rule(l, d) {
@@ -1115,6 +1144,25 @@ mod tests {
         assert_eq!(fo.text.as_deref(), Some("B1+1"));
         let c = output::xlsx(&l).unwrap();
         assert!(!c.bytes.is_empty());
+    }
+
+    #[test]
+    fn what_a_sheet_says_of_its_printing() {
+        let mut own = [[0u8; 28].to_vec(), vec![2, 0, 0, 0, 0, 0, 2, 0, 0, 0]].concat();
+        own.extend([2, 0, 0, b'h', b'i']);
+        let mut setup = vec![9, 0, 100, 0, 1, 0, 1, 0, 1, 0, 2, 0, 0, 0, 0, 0];
+        setup.extend([0.3f64, 0.4].iter().flat_map(|v| v.to_le_bytes()));
+        let sheet = [(0x0204, [cell(0, 0, 0), vec![1, 0, 0, b'x']].concat()), (0x001B, vec![1, 0, 30, 0, 0, 0, 255, 0]), (0x0083, vec![1, 0]), (0x002B, vec![1, 0]), (0x00A1, setup), (0x0014, vec![1, 0, 0, b'h']), (0x089C, own)];
+        let c = output::xlsx(&read(&workbook(0x0600, &[], &sheet)).unwrap()).unwrap();
+        let mut q = ooxml::Package::from_bytes(c.bytes).unwrap();
+        let x = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+        for part in ["<brk id=\"30\" ", "horizontalCentered=\"1\"", "gridLines=\"1\"", "header=\"0.3\" footer=\"0.4\"", "differentFirst=\"1\"", "<firstHeader>hi</firstHeader>"] {
+            assert!(x.contains(part), "{part}: {x}");
+        }
+        // Lengths that lie.
+        for n in 0..12 {
+            let _ = read(&workbook(0x0600, &[], &[(0x001B, vec![255; n]), (0x089C, vec![255; 30 + n])]));
+        }
     }
 
     #[test]

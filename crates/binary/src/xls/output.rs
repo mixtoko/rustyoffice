@@ -627,9 +627,19 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String,
         o.push_str("</hyperlinks>");
     }
     let p = &h.page;
-    if p.margins.iter().any(|m| m.is_some()) {
+    if p.gridlines || p.centered.0 || p.centered.1 {
+        o.push_str("<printOptions");
+        for (k, v) in [("horizontalCentered", p.centered.0), ("verticalCentered", p.centered.1), ("gridLines", p.gridlines)] {
+            if v {
+                let _ = write!(o, " {k}=\"1\"");
+            }
+        }
+        o.push_str("/>");
+    }
+    if p.margins.iter().any(|m| m.is_some()) || p.area_margins.is_some() {
+        let (above, below) = p.area_margins.unwrap_or((0.5, 0.5));
         let m = |i: usize, d: f64| p.margins[i].unwrap_or(d);
-        let _ = write!(o, "<pageMargins left=\"{}\" right=\"{}\" top=\"{}\" bottom=\"{}\" header=\"0.5\" footer=\"0.5\"/>", m(0, 0.75), m(1, 0.75), m(2, 1.), m(3, 1.));
+        let _ = write!(o, "<pageMargins left=\"{}\" right=\"{}\" top=\"{}\" bottom=\"{}\" header=\"{above}\" footer=\"{below}\"/>", m(0, 0.75), m(1, 0.75), m(2, 1.), m(3, 1.));
     }
     if p.paper.is_some() || p.scale.is_some() || p.horizontal || p.fit {
         o.push_str("<pageSetup");
@@ -647,9 +657,17 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String,
         }
         o.push_str("/>");
     }
-    if !p.header.is_empty() || !p.footer.is_empty() {
-        o.push_str("<headerFooter>");
-        for (e, x) in [("oddHeader", &p.header), ("oddFooter", &p.footer)] {
+    if !p.header.is_empty() || !p.footer.is_empty() || p.even.is_some() || p.first.is_some() {
+        o.push_str("<headerFooter");
+        for (k, v) in [("differentOddEven", &p.even), ("differentFirst", &p.first)] {
+            if v.is_some() {
+                let _ = write!(o, " {k}=\"1\"");
+            }
+        }
+        o.push('>');
+        let texts = |v: &Option<(String, String)>| v.clone().unwrap_or_default();
+        let (even, first) = (texts(&p.even), texts(&p.first));
+        for (e, x) in [("oddHeader", &p.header), ("oddFooter", &p.footer), ("evenHeader", &even.0), ("evenFooter", &even.1), ("firstHeader", &first.0), ("firstFooter", &first.1)] {
             if !x.is_empty() {
                 let _ = write!(o, "<{e}>");
                 xml_escape(&mut o, x);
@@ -657,6 +675,15 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String,
             }
         }
         o.push_str("</headerFooter>");
+    }
+    for (k, v, max) in [("rowBreaks", &p.breaks[0], 16383), ("colBreaks", &p.breaks[1], 1048575)] {
+        if !v.is_empty() {
+            let _ = write!(o, "<{k} count=\"{0}\" manualBreakCount=\"{0}\">", v.len());
+            for b in v {
+                let _ = write!(o, "<brk id=\"{b}\" max=\"{max}\" man=\"1\"/>");
+            }
+            let _ = write!(o, "</{k}>");
+        }
     }
     if art {
         nrel += 1;
