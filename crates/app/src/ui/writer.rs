@@ -345,7 +345,6 @@ impl App {
             op("Comentario…", "Ctrl+Alt+C", f(Extra::Comment)),
             op("Nota al pie", "Ctrl+Alt+F", f(Extra::Note(false))),
             op("Nota al final", "Ctrl+Alt+D", f(Extra::Note(true))),
-            op("Numeración de las notas…", "", Action::WriterLayout(super::writer_layout::Am::NotesDialog)),
             op("Hipervínculo…", "Ctrl+Alt+K", f(Extra::Link)),
             op("Marcador y referencia…", "", f(Extra::Bookmarks)),
             op("Índices, referencias y citas…", "", Action::WriterLayout(super::writer_layout::Am::ReferencesMenu)),

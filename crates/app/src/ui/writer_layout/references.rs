@@ -78,6 +78,7 @@ impl App {
                 am("Cita…", "", Am::Citation),
                 am("Fuentes bibliográficas…", "", Am::Sources),
                 am("Bibliografía", "", Am::Bibliography),
+                am("Numeración de las notas…", "", Am::NotesDialog),
                 rule(),
                 am("Actualizar índices y referencias", "F9", Am::UpdateAll),
             ];
