@@ -792,7 +792,9 @@ mod tests {
         let look = Look::of(&l.sheets[0], r("A3"));
         e.paint_format(&mut l, 0, Range { f0: 0, c0: 20, f1: MAX_ROWS - 1, c1: 20 }, &look).unwrap();
         assert!(bold(&l, "U90000"));
-        (0..3).for_each(|_| drop(e.undo(&mut l, false)));
+        for _ in 0..3 {
+            e.undo(&mut l, false);
+        }
         e.delete_many(&mut l, 0, &v).unwrap();
         assert_eq!((show(&l, "A2"), show(&l, "C1"), show(&l, "C5"), show(&l, "A5")), (String::new(), String::new(), "x".into(), "0".into()));
         e.undo(&mut l, false).unwrap();
