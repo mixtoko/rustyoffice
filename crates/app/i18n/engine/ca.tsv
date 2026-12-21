@@ -616,3 +616,16 @@ no se encuentra la fila	no es troba la fila
 El formato de los campos de combinación no se guarda en ODT.	El format dels camps de combinació no es guarda en ODT.
 ese efecto no es una trayectoria	aquest efecte no és un camí de moviment
 los sonidos que están fuera del archivo no se convierten	els sons que són fora del fitxer no es converteixen
+Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	Tallaria cel·les combinades: separa-les abans o tria'n tota l'amplada
+La primera celda está vacía: no hay nada que continuar	La primera cel·la és buida: no hi ha res per continuar
+Movería una fórmula matricial	Mouria una fórmula matricial
+No hay nada que copiar	No hi ha res per copiar
+No se pueden copiar a la vez rangos que no comparten filas ni columnas	No es poden copiar alhora intervals que no comparteixen files ni columnes
+Quita antes el filtro: con filas filtradas no se pueden mover celdas	Treu abans el filtre: amb files filtrades no es poden moure cel·les
+Son demasiados grupos de filas o columnas sueltas de una vez	Són massa grups de files o columnes soltes alhora
+Son demasiados rangos sueltos de una vez	Són massa intervals solts alhora
+Un CSV no guarda formatos: guárdalo como Excel	Un CSV no desa formats: desa'l com a Excel
+Rompería una tabla: esta operación no se puede hacer aquí	Trencaria una taula: aquesta operació no es pot fer aquí
+Lo copiado no tiene comentarios	El que s'ha copiat no té comentaris
+Lo copiado no tiene validación	El que s'ha copiat no té validació
+Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o los valores	Són massa comentaris o validacions alhora: enganxa només les fórmules o els valors

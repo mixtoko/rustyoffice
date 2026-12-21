@@ -616,3 +616,16 @@ no se encuentra la fila	la ligne est introuvable
 El formato de los campos de combinación no se guarda en ODT.	Le format des champs de fusion n'est pas enregistré en ODT.
 ese efecto no es una trayectoria	cet effet n'est pas une trajectoire
 los sonidos que están fuera del archivo no se convierten	les sons situés hors du fichier ne sont pas convertis
+Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	Cela couperait des cellules fusionnées : scindez-les d'abord ou sélectionnez toute leur largeur
+La primera celda está vacía: no hay nada que continuar	La première cellule est vide : il n'y a rien à poursuivre
+Movería una fórmula matricial	Cela déplacerait une formule matricielle
+No hay nada que copiar	Il n'y a rien à copier
+No se pueden copiar a la vez rangos que no comparten filas ni columnas	Impossible de copier ensemble des plages sans lignes ni colonnes communes
+Quita antes el filtro: con filas filtradas no se pueden mover celdas	Supprimez d'abord le filtre : impossible de déplacer des cellules avec des lignes filtrées
+Son demasiados grupos de filas o columnas sueltas de una vez	Trop de groupes de lignes ou de colonnes à la fois
+Son demasiados rangos sueltos de una vez	Trop de plages séparées à la fois
+Un CSV no guarda formatos: guárdalo como Excel	Un CSV ne conserve pas les formats : enregistrez-le en Excel
+Rompería una tabla: esta operación no se puede hacer aquí	Cela casserait un tableau : cette opération est impossible ici
+Lo copiado no tiene comentarios	Ce qui a été copié n'a pas de commentaires
+Lo copiado no tiene validación	Ce qui a été copié n'a pas de validation
+Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o los valores	Trop de commentaires ou de validations à la fois : collez seulement les formules ou les valeurs

@@ -336,3 +336,10 @@ la hoja «{}»	a planilha «{}»
 los ajustes	as configurações
 El formato de los campos de combinación no se guarda en ODT.	O formato dos campos de mala direta não é salvo em ODT.
 los sonidos que están fuera del archivo no se convierten	os sons que estão fora do arquivo não são convertidos
+Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	Cortaria células mescladas: separe-as antes ou selecione toda a largura
+Quita antes el filtro: con filas filtradas no se pueden mover celdas	Remova antes o filtro: com linhas filtradas não é possível mover células
+Son demasiados grupos de filas o columnas sueltas de una vez	Muitos grupos separados de linhas ou colunas de uma vez
+Son demasiados rangos sueltos de una vez	Muitos intervalos separados de uma vez
+Un CSV no guarda formatos: guárdalo como Excel	Um CSV não salva formatos: salve-o como Excel
+Rompería una tabla: esta operación no se puede hacer aquí	Quebraria uma tabela: esta operação não pode ser feita aqui
+Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o los valores	Muitos comentários ou validações de uma vez: cole somente as fórmulas ou os valores

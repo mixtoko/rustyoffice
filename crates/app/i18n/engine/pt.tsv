@@ -616,3 +616,16 @@ no se encuentra la fila	a linha não foi encontrada
 El formato de los campos de combinación no se guarda en ODT.	O formato dos campos de correspondência em série não é guardado em ODT.
 ese efecto no es una trayectoria	esse efeito não é um caminho de movimento
 los sonidos que están fuera del archivo no se convierten	os sons que estão fora do ficheiro não são convertidos
+Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	Cortaria células unidas: separe-as antes ou selecione toda a largura
+La primera celda está vacía: no hay nada que continuar	A primeira célula está vazia: não há nada para continuar
+Movería una fórmula matricial	Moveria uma fórmula matricial
+No hay nada que copiar	Não há nada para copiar
+No se pueden copiar a la vez rangos que no comparten filas ni columnas	Não se podem copiar juntos intervalos sem linhas nem colunas em comum
+Quita antes el filtro: con filas filtradas no se pueden mover celdas	Retire antes o filtro: com linhas filtradas não se podem mover células
+Son demasiados grupos de filas o columnas sueltas de una vez	Demasiados grupos separados de linhas ou colunas de uma vez
+Son demasiados rangos sueltos de una vez	Demasiados intervalos separados de uma vez
+Un CSV no guarda formatos: guárdalo como Excel	Um CSV não guarda formatos: guarde-o como Excel
+Rompería una tabla: esta operación no se puede hacer aquí	Partiria uma tabela: esta operação não se pode fazer aqui
+Lo copiado no tiene comentarios	O que foi copiado não tem comentários
+Lo copiado no tiene validación	O que foi copiado não tem validação
+Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o los valores	Demasiados comentários ou validações de uma vez: cole só as fórmulas ou os valores
