@@ -14,7 +14,10 @@ pub(super) const MAX_MAT: usize = 2_000_000;
 pub(crate) enum Bound<'a> {
     Range(&'a Sheet, Range),
     Value(Value),
-    Mat(Mat),
+    Mat(std::rc::Rc<Mat>),
+    Fun(std::rc::Rc<super::lambda::Closure<'a>>),
+    /// An optional parameter that was not given.
+    Omitted,
 }
 
 /// Functions whose result is an array.
@@ -22,20 +25,20 @@ pub(crate) fn is_array(n: &str) -> bool {
     matches!(
         n,
         "FILTER" | "SORT" | "SORTBY" | "UNIQUE" | "SEQUENCE" | "RANDARRAY" | "TRANSPOSE" | "VSTACK" | "HSTACK" | "TOCOL" | "TOROW" | "TAKE" | "DROP" | "CHOOSECOLS" | "CHOOSEROWS" | "FREQUENCY" | "MODE.MULT" | "TREND" | "TEXTSPLIT"
-            | "LINEST" | "LOGEST" | "GROWTH" | "MMULT" | "MINVERSE" | "MUNIT" | "FOURIER" | "EXPAND" | "WRAPROWS" | "WRAPCOLS" | "TRIMRANGE"
-    )
+            | "LINEST" | "LOGEST" | "GROWTH" | "MMULT" | "MINVERSE" | "MUNIT" | "FOURIER" | "EXPAND" | "WRAPROWS" | "WRAPCOLS" | "TRIMRANGE" | "REGEXEXTRACT" | "MAP" | "REDUCE" | "SCAN" | "BYROW" | "BYCOL" | "MAKEARRAY"
+    ) || n.starts_with("FORECAST.ETS")
 }
 
 /// The rest of the functions that need their arguments without evaluating.
 fn is_ranged(n: &str) -> bool {
     matches!(
         n,
-        "Z.TEST" | "ZTEST" | "T.TEST" | "TTEST" | "F.TEST" | "FTEST" | "CHISQ.TEST" | "CHITEST" | "PROB" | "SKEW.P" | "MDETERM" | "SERIESSUM" | "PERCENTOF" | "RAWSUBTRACT" | "ARRAYTOTEXT" | "IMSUM" | "IMPRODUCT"
+        "Z.TEST" | "ZTEST" | "T.TEST" | "TTEST" | "F.TEST" | "FTEST" | "CHISQ.TEST" | "CHITEST" | "PROB" | "SKEW.P" | "MDETERM" | "SERIESSUM" | "PERCENTOF" | "RAWSUBTRACT" | "ARRAYTOTEXT" | "ERRORTYPE" | "IMSUM" | "IMPRODUCT"
     )
 }
 /// Array functions from before arrays spilled: in one cell they give their first value.
 pub(super) fn is_legacy(n: &str) -> bool {
-    matches!(n, "FREQUENCY" | "MODE.MULT" | "TREND" | "GROWTH" | "LINEST" | "LOGEST" | "MMULT" | "MINVERSE" | "MUNIT" | "FOURIER")
+    matches!(n, "FREQUENCY" | "MODE.MULT" | "TREND" | "GROWTH" | "LINEST" | "LOGEST" | "MMULT" | "MINVERSE" | "MUNIT" | "FOURIER") || n.starts_with("FORECAST.ETS")
 }
 
 /// LET names are saved with `_xlpm.` in front.
@@ -103,10 +106,10 @@ impl<'a> Ctx<'a> {
     pub(super) fn returns_array(&self, e: &Expr) -> bool {
         match e {
             Expr::Matrix(_) => true,
-            Expr::R(r) => self.is_array && r.a != r.b,
+            Expr::R(r) => self.is_array.get() && r.a != r.b,
             Expr::Name(n) => match self.variable(n) {
                 Some(Bound::Mat(m)) => m.v.len() > 1,
-                Some(Bound::Range(_, r)) => self.is_array && (r.f0, r.c0) != (r.f1, r.c1),
+                Some(Bound::Range(_, r)) => self.is_array.get() && (r.f0, r.c0) != (r.f1, r.c1),
                 _ => false,
             },
             Expr::Neg(a) | Expr::Pct(a) => self.returns_array(a),
@@ -114,7 +117,11 @@ impl<'a> Ctx<'a> {
             Expr::F(n, a) if is_array(n) => true,
             Expr::F(n, a) if n == "LET" => a.iter().skip(1).step_by(2).any(|x| self.returns_array(x)) || a.last().is_some_and(|x| self.returns_array(x)),
             Expr::F(n, a) if n == "INDEX" => a.first().is_some_and(|x| !self.is_reference(x)) && (a.len() == 2 && matches!(a[1], Expr::V(Num(z)) if z == 0.) || a.len() > 2),
-            Expr::F(n, a) if crate::parse::signature(n).is_some_and(|f| f.2 == 'e') => a.iter().any(|x| self.returns_array(x)),
+            Expr::F(n, a) => match crate::parse::signature(n) {
+                Some(f) => f.2 == 'e' && a.iter().any(|x| self.returns_array(x)),
+                // A call to a LAMBDA: only calling it tells.
+                None => true,
+            },
             _ => false,
         }
     }
@@ -122,7 +129,7 @@ impl<'a> Ctx<'a> {
     pub(super) fn is_reference(&self, e: &Expr) -> bool {
         match e {
             Expr::R(_) => true,
-            Expr::Name(n) => !matches!(self.variable(n), Some(Bound::Value(_) | Bound::Mat(_))),
+            Expr::Name(n) => !matches!(self.variable(n), Some(Bound::Value(_) | Bound::Mat(_) | Bound::Fun(_) | Bound::Omitted)),
             e => da_ref(e),
         }
     }
@@ -135,15 +142,7 @@ impl<'a> Ctx<'a> {
         let r = (|| {
             for p in a[..a.len() - 1].chunks(2) {
                 let Expr::Name(n) = &p[0] else { return Err(VALUE) };
-                let l = match self.range(&p[1]) {
-                    Some(Ok((h, r))) => Bound::Range(h, r),
-                    Some(Err(e)) => Bound::Value(Error(e)),
-                    None if self.returns_array(&p[1]) => match self.matrix(&p[1]) {
-                        Ok(m) => Bound::Mat(m),
-                        Err(e) => Bound::Value(Error(e)),
-                    },
-                    None => Bound::Value(self.eval(&p[1])),
-                };
+                let l = self.bound(&p[1]);
                 if self.vars.borrow().len() > 1000 {
                     return Err(VALUE);
                 }
@@ -441,7 +440,7 @@ impl<'a> Ctx<'a> {
                 let p = num(0)?;
                 Num(self.nums(&a[1..2])?.iter().fold(p, |s, r| s * (1. + r)))
             }
-            "DSUM" | "DCOUNT" | "DCOUNTA" | "DAVERAGE" | "DMAX" | "DMIN" | "DGET" => return self.database(n, a),
+            "DSUM" | "DCOUNT" | "DCOUNTA" | "DAVERAGE" | "DMAX" | "DMIN" | "DGET" | "DPRODUCT" | "DSTDEV" | "DSTDEVP" | "DVAR" | "DVARP" => return self.database(n, a),
             "ISREF" => Log(matches!(self.range(&a[0]), Some(Ok(_)))),
             "TYPE" => {
                 if self.returns_array(&a[0]) || matches!(self.range(&a[0]), Some(Ok((_, r))) if (r.f0, r.c0) != (r.f1, r.c1)) {
@@ -516,9 +515,14 @@ impl<'a> Ctx<'a> {
                 Some(r) => Num(r.map(|_| 1.)?),
                 None => return Err(VALUE),
             },
+            "LAMBDA" => return Err(CALC),
+            "ISOMITTED" => self.is_omitted(&a[0]),
+            "GETPIVOTDATA" => return self.pivot_data(a),
+            _ if self.is_call(n) => return self.call_value(n, a),
             _ if is_ranged(n) => {
                 return match n {
                     "IMSUM" | "IMPRODUCT" => self.complex_total(n, a),
+                    "ERRORTYPE" => self.error_number(a),
                     _ => self.stats_ranges(n, a).or_else(|| self.matrix_total(n, a)).unwrap_or(Err(NAME)),
                 }
             }
@@ -1139,7 +1143,7 @@ impl<'a> Ctx<'a> {
                 if np <= 0. || allowed == 0. { Err(NUM) } else { o((vf / allowed).powf(1. / np) - 1.) }
             }
             _ => {
-                let r = self.stats_scalar(n, v).or_else(|| self.engineering_scalar(n, v)).or_else(|| self.finance_scalar(n, v));
+                let r = self.stats_scalar(n, v).or_else(|| self.engineering_scalar(n, v)).or_else(|| self.finance_scalar(n, v)).or_else(|| self.words_scalar(n, v));
                 r.unwrap_or_else(|| {
                     self.doubt();
                     Err(NAME)
@@ -1475,6 +1479,9 @@ impl<'a> Ctx<'a> {
                     f
                 }).collect(), c))
             }
+            "MAP" | "REDUCE" | "SCAN" | "BYROW" | "BYCOL" | "MAKEARRAY" => self.lambda_array(n, a).unwrap_or(Err(VALUE)),
+            _ if n.starts_with("FORECAST.ETS") => self.ets(n, a),
+            "REGEXEXTRACT" => self.regex_extract(a),
             _ => self.matrix_array(n, a).unwrap_or(Err(VALUE)),
         }
     }

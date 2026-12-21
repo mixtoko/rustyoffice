@@ -637,6 +637,13 @@ impl Workbook {
             self.sheets.iter().position(|h| h.name.to_lowercase() == n)
         })
     }
+    /// Whether some sheet has that name defined.
+    pub(crate) fn defined(&self, n: &str) -> bool {
+        !self.names.is_empty() && {
+            let n = n.to_lowercase();
+            self.names.iter().any(|x| x.name.to_lowercase() == n)
+        }
+    }
     /// Defined name as seen from a sheet: its own ones hide the workbook ones.
     pub fn name(&self, n: &str, sheet: usize) -> Option<&Name> {
         let n = n.to_lowercase();
