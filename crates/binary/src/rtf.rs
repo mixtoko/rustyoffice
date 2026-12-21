@@ -269,7 +269,6 @@ struct ListLevel {
 }
 #[derive(Default)]
 struct List {
-    id: i32,
     levels: Vec<ListLevel>,
 }
 struct Num {
@@ -382,6 +381,7 @@ struct Reader<'a> {
     style: (i32, Option<i32>, bool),
     authors: Vec<String>,
     lists: Vec<List>,
+    list_ids: HashMap<i32, usize>,
     nums: Vec<Num>,
     ls: HashMap<i32, usize>,
     level_chars: Vec<u32>,
@@ -455,6 +455,7 @@ impl<'a> Reader<'a> {
             style: (0, None, true),
             authors: vec![],
             lists: vec![],
+            list_ids: HashMap::new(),
             nums: vec![],
             ls: HashMap::new(),
             level_chars: vec![],
@@ -844,6 +845,8 @@ impl<'a> Reader<'a> {
         }
         self.close_tables(depth);
         let def = if nested { self.nested_row.clone() } else { self.row.clone() };
+        // What a row takes around its cells.
+        self.count(300);
         if let Some(t) = self.story().tables.last_mut() {
             if !t.cell.is_empty() {
                 Self::end_cell(t);
@@ -1012,7 +1015,7 @@ impl<'a> Reader<'a> {
             }
             Opened::Override => {
                 let (id, ls, starts) = std::mem::take(&mut self.over);
-                if let Some(list) = self.lists.iter().position(|l| l.id == id).filter(|_| self.nums.len() < MAX_LISTS) {
+                if let Some(list) = self.list_ids.get(&id).copied().filter(|_| self.nums.len() < MAX_LISTS) {
                     self.nums.push(Num { list, starts });
                     self.ls.insert(ls, self.nums.len());
                 }
@@ -1025,7 +1028,7 @@ impl<'a> Reader<'a> {
                     let bullet = o.level.format == 23;
                     let text = if bullet { o.before } else { format!("{}%1{}", o.before, o.after) };
                     let font = o.level.font.filter(|_| bullet);
-                    self.lists.push(List { id: i32::MIN, levels: vec![ListLevel { text, font, left: 360, first: -360, ..o.level }] });
+                    self.lists.push(List { levels: vec![ListLevel { text, font, left: 360, first: -360, ..o.level }] });
                     self.nums.push(Num { list: self.lists.len() - 1, starts: vec![] });
                     n = self.nums.len();
                 }
@@ -1281,8 +1284,8 @@ impl<'a> Reader<'a> {
                     }
                     "levelnumbers" | "listname" | "liststylename" => self.state.dest = Dest::Skip,
                     "listid" => {
-                        if let Some(l) = self.lists.last_mut() {
-                            l.id = v;
+                        if !self.lists.is_empty() {
+                            self.list_ids.entry(v).or_insert(self.lists.len() - 1);
                         }
                     }
                     "levelnfc" | "levelnfcn" | "levelstartat" | "leveljc" | "leveljcn" | "levelfollow" => {
