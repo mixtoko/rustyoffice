@@ -9,7 +9,7 @@
 //!
 //! A password lives only in memory, in buffers wiped when dropped; it is never written to
 //! disk, to the settings or to a log. Errors carry a marker, never the password.
-use encryption::{odf, office, Error, Password};
+use encryption::{legacy, odf, office, Error, Password};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
@@ -141,10 +141,10 @@ pub fn is_protected_copy(dir: &Path) -> bool {
     dir.join(PROTECTED_MARK).is_file()
 }
 
-/// Whether the file on disk is encrypted (an OOXML compound file or an encrypted ODF).
+/// Whether the file on disk is encrypted (an OOXML compound file, a legacy one or an ODF).
 pub fn is_encrypted_file(path: &Path) -> bool {
     let Ok(b) = std::fs::read(path) else { return false };
-    office::is_encrypted_package(&b) || odf::is_encrypted(&b)
+    office::is_encrypted_package(&b) || legacy::is_encrypted(&b) || odf::is_encrypted(&b)
 }
 
 /// Whether a file saved at `path` can carry a password. A name without one of these
@@ -191,13 +191,24 @@ fn password_for(path: &Path) -> Result<Protection, String> {
 }
 
 /// An encrypted OOXML compound file: its plain package with the known password. `None` if
-/// the compound file is not one (a legacy binary with RC4, still unsupported).
+/// the compound file is not one (a legacy binary, for `open_legacy`).
 pub fn open_office(path: &Path, b: &[u8]) -> Option<Result<(Vec<u8>, Vec<String>), String>> {
     if !office::is_encrypted_package(b) {
         return None;
     }
     let r = password_for(path).and_then(|k| office::decrypt_checked(b, k.password.as_str()).map_err(|e| failure(e, path, &k)));
     Some(r.map(|(z, integrity)| (z, if integrity == office::Integrity::Missing { vec![NO_INTEGRITY.to_string()] } else { vec![] })))
+}
+
+/// An encrypted .doc, .xls or .ppt without its encryption, with the known password. A workbook
+/// with Excel's default password needs none, and is not a protected document.
+pub fn open_legacy(path: &Path, b: &[u8]) -> Result<Vec<u8>, String> {
+    if let Some(plain) = legacy::decrypt_default(b) {
+        forget(path);
+        return Ok(plain);
+    }
+    let k = password_for(path)?;
+    legacy::decrypt(b, k.password.as_str()).map_err(|e| failure(e, path, &k))
 }
 
 /// An OpenDocument package, decrypted if it is encrypted (only its manifest is read otherwise).

@@ -234,7 +234,10 @@ fn ppt(streams: &mut [(String, Vec<u8>)], scheme: Scheme, password: &str) -> Opt
         p
     };
     objects.push((session, record(w, 0x0F, 0x2F14, &h)));
-    let list: Vec<u8> = objects.iter().flat_map(|o| [o.0 as u32 | 1 << 20, o.1 as u32]).flat_map(u32::to_le_bytes).collect();
+    // As PowerPoint does, one entry for each run of identifiers.
+    objects.sort_unstable();
+    let runs = objects.chunk_by(|a, b| a.0 + 1 == b.0);
+    let list: Vec<u8> = runs.flat_map(|r| std::iter::once(r[0].0 | r.len() << 20).chain(r.iter().map(|o| o.1))).flat_map(|v| (v as u32).to_le_bytes()).collect();
     let dir = record(w, 0, 0x1772, &list);
     put(&mut atom, 8, 0);
     put(&mut atom, 12, dir);

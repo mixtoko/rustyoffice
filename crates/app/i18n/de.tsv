@@ -48,7 +48,6 @@ una hoja de cálculo	ein Tabellendokument
 una presentación	eine Präsentation
 Ctrl+Mayús+N	Strg+Umschalt+N
 # Opening files
-El archivo tiene contraseña: todavía no se pueden abrir .doc, .xls ni .ppt cifrados.	Die Datei ist kennwortgeschützt: Verschlüsselte .doc-, .xls- und .ppt-Dateien können noch nicht geöffnet werden.
 No se reconoce el contenido de este archivo.	Der Inhalt dieser Datei wird nicht erkannt.
 los formatos antiguos de Office no se escriben: usa Guardar como	alte Office-Formate können nicht geschrieben werden: Verwenden Sie Speichern unter
 no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods u .odp	flaches OpenDocument kann nicht geschrieben werden: Wählen Sie mit Speichern unter .odt, .ods oder .odp

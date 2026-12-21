@@ -100,16 +100,81 @@ fn ppt_renders() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+fn type_password(b: &mut Bench, s: &str) {
+    b.paint();
+    for c in s.chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+    b.app.key(Key::Enter, Mods::default(), None);
+    b.wait();
+}
+
 #[test]
-fn encrypted_says_it_has_a_password() {
-    // Set fEncrypted in the FIB of the WordDocument stream (it starts on a sector, with 0xA5EC).
-    let mut b = DOC.to_vec();
-    let i = (512..b.len()).step_by(512).find(|&i| b[i..].starts_with(&[0xEC, 0xA5])).unwrap();
-    b[i + 0x0B] |= 1;
+fn encrypted_doc_asks_and_is_saved_encrypted_as_docx() {
+    const ENCRYPTED: &[u8] = include_bytes!("../../../encryption/tests/fixtures/rc4_libreoffice.doc");
     let d = folder("cifrado");
-    let (bench, _) = open(&d, "secreto.doc", &b);
-    let Some(View::Error(e)) = bench.app.view() else { panic!("expected an error view") };
-    assert!(e.contains("contraseña"), "{e}");
+    let (mut b, p) = open(&d, "secreto.doc", ENCRYPTED);
+    assert!(matches!(b.app.view(), Some(View::Error(e)) if e == crate::encrypted::NEEDS_TEXT));
+    type_password(&mut b, "mala");
+    assert_eq!(b.app.dialog.as_ref().and_then(|d| d.note.clone()).as_deref(), Some(crate::encrypted::WRONG_TEXT));
+    type_password(&mut b, "secret");
+    assert!(matches!(b.app.view(), Some(View::Word(_))), "{:?}", b.app.tabs[0].note);
+    assert!(b.app.tabs[0].password.is_some());
+    // Saved in the modern format with the same password.
+    let c = b.app.content;
+    b.click(c[0] + c[2] / 2., c[1] + 150.);
+    b.app.key(Key::Char('x'), Mods::default(), Some("añadido"));
+    let new = save_as_modern(&mut b, &p, "secreto.docx");
+    let docx = encryption::office::decrypt(&std::fs::read(&new).unwrap(), "secret").unwrap();
+    let mut q = ooxml::Package::from_bytes(docx).unwrap();
+    assert!(String::from_utf8(q.part("word/document.xml").unwrap()).unwrap().contains("añadido"));
+    assert_eq!(std::fs::read(&p).unwrap(), ENCRYPTED, "the original is untouched");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn removing_the_password_of_a_legacy_file_saves_a_new_one() {
+    use encryption::legacy::writer::{protect, Scheme};
+    let d = folder("quitar");
+    // The name does not say what it is: the contents do.
+    let (mut b, p) = open(&d, "secreto.doc", &protect(PPT, Scheme::Api(128), "clave").unwrap());
+    assert_eq!(class(&p), Class::Presentations);
+    type_password(&mut b, "clave");
+    assert!(b.app.is_presentation(), "{:?}", b.app.tabs[0].note);
+    let id = b.app.tabs[0].id;
+    let remove = Action::Password(password::Op::Remove);
+    assert!(matches!(b.app.make(remove.clone()), Some(WindowCommand::SaveAs { .. })));
+    // Cancelled: nothing changes, and the next save is not affected.
+    b.app.handle_event(Event::Save(id, None));
+    assert!(b.app.tabs[0].password.is_some());
+    let kept = d.join("con.pptx");
+    b.app.make(remove);
+    let taken = d.join("ocupado.pptx");
+    std::fs::create_dir_all(&taken).unwrap();
+    b.app.handle_event(Event::Save(id, Some(taken)));
+    assert!(b.app.tabs[0].password.is_some() && b.app.tabs[0].path == p, "a failed save keeps the protection");
+    let Some(WindowCommand::SaveAs { .. }) = b.action(Action::Save) else { panic!() };
+    b.app.handle_event(Event::Save(id, Some(kept.clone())));
+    assert!(encryption::office::is_encrypted_package(&std::fs::read(&kept).unwrap()));
+    // Opened again, and the password removed.
+    let (mut b, _) = open(&d, "otro.ppt", &protect(PPT, Scheme::Api(40), "clave").unwrap());
+    type_password(&mut b, "clave");
+    let id = b.app.tabs[0].id;
+    b.app.make(Action::Password(password::Op::Remove));
+    let plain = d.join("sin.pptx");
+    b.app.handle_event(Event::Save(id, Some(plain.clone())));
+    assert!(std::fs::read(&plain).unwrap().starts_with(b"PK"), "{:?}", b.app.tabs[0].note);
+    assert!(b.app.tabs[0].password.is_none() && b.app.tabs[0].path == plain);
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn default_password_opens_without_asking() {
+    let d = folder("velvet");
+    let (b, p) = open(&d, "libro.xls", include_bytes!("../../../encryption/tests/fixtures/default_password_libreoffice.xls"));
+    assert_eq!(class(&p), Class::Sheet);
+    assert!(matches!(b.app.view(), Some(View::Sheet(_))), "{:?}", b.app.tabs[0].note);
+    assert!(b.app.dialog.is_none() && b.app.tabs[0].password.is_none());
     std::fs::remove_dir_all(&d).unwrap();
 }
 

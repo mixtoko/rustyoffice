@@ -50,7 +50,6 @@ una hoja de cálculo	a spreadsheet
 una presentación	a presentation
 Ctrl+Mayús+N	Ctrl+Shift+N
 # Opening files
-El archivo tiene contraseña: todavía no se pueden abrir .doc, .xls ni .ppt cifrados.	The file is password-protected: encrypted .doc, .xls and .ppt files cannot be opened yet.
 No se reconoce el contenido de este archivo.	The contents of this file are not recognized.
 los formatos antiguos de Office no se escriben: usa Guardar como	old Office formats cannot be written: use Save As
 no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods u .odp	flat OpenDocument cannot be written: use Save As to choose .odt, .ods or .odp

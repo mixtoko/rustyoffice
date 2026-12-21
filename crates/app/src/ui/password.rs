@@ -27,6 +27,8 @@ pub(super) enum Op {
 pub(super) struct State {
     /// Tabs whose next Save As answer asks for a password.
     ask: Vec<u64>,
+    /// Tabs with a legacy file whose next Save As answer is saved without the password.
+    unprotect: Vec<u64>,
     /// The password chosen for the next save of a tab.
     pending: Vec<(u64, Password)>,
     /// A copy of a protected tab in a format without encryption, waiting for the answer:
@@ -172,7 +174,7 @@ impl App {
             Op::SaveAs => {
                 let r = self.save_as();
                 if let Some(WindowCommand::SaveAs { id, .. }) = &r {
-                    self.password.ask.retain(|x| x != id);
+                    self.password_cancelled(*id);
                     self.password.ask.push(*id);
                 }
                 r
@@ -275,6 +277,10 @@ impl App {
     /// Answer of the Save As dialog: after «Guardar con contraseña…», the password first.
     /// `None`: nothing to do here, the save goes on as usual.
     pub(super) fn password_save_as(&mut self, id: u64, path: &Path) -> Option<Option<WindowCommand>> {
+        if let Some(k) = self.password.unprotect.iter().position(|x| *x == id) {
+            self.password.unprotect.remove(k);
+            return Some(self.save_unprotected(id, path));
+        }
         let k = self.password.ask.iter().position(|x| *x == id)?;
         self.password.ask.remove(k);
         let i = self.tabs.iter().position(|p| p.id == id)?;
@@ -344,6 +350,7 @@ impl App {
     /// The Save As dialog was cancelled.
     pub(super) fn password_cancelled(&mut self, id: u64) {
         self.password.ask.retain(|x| *x != id);
+        self.password.unprotect.retain(|x| *x != id);
     }
     /// The password chosen for this save of the current tab, if any.
     pub(super) fn take_pending_password(&mut self) -> Option<Password> {
@@ -362,6 +369,19 @@ impl App {
         self.notify("Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente");
         true
     }
+    /// The answer of Save As after «Quitar la contraseña» on a legacy file.
+    fn save_unprotected(&mut self, id: u64, path: &Path) -> Option<WindowCommand> {
+        let p = self.tabs.iter_mut().find(|p| p.id == id)?;
+        let (own, was) = (p.path.clone(), p.password.take());
+        let r = self.save_to(id, path.to_path_buf());
+        if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id).filter(|p| p.path == own) {
+            // Not saved, or only a copy: the tab is still the protected file.
+            p.password = was;
+        } else {
+            self.notify("Guardado sin contraseña");
+        }
+        r
+    }
     /// Saves the file again in place, without its password.
     fn remove_password(&mut self) -> Option<WindowCommand> {
         // Prepared for editing while the password is still known: it reads the file again.
@@ -370,6 +390,16 @@ impl App {
         }
         let p = self.tabs.get_mut(self.current)?;
         let (id, path) = (p.id, p.path.clone());
+        if crate::formats::read_only(&path) {
+            // A legacy file is not written: a new one without the password, as when saving.
+            p.password.as_ref()?;
+            let r = self.save_as();
+            if matches!(r, Some(WindowCommand::SaveAs { .. })) {
+                self.password_cancelled(id);
+                self.password.unprotect.push(id);
+            }
+            return r;
+        }
         let was = p.password.take()?;
         let r = self.write_to(path.clone());
         let p = self.tabs.iter_mut().find(|p| p.id == id)?;
