@@ -84,7 +84,7 @@ pub fn table(g: &Chart) -> Table {
     t
 }
 
-fn letters(mut c: usize) -> String {
+pub(super) fn letters(mut c: usize) -> String {
     let mut s = vec![];
     loop {
         s.push(b'A' + (c % 26) as u8);

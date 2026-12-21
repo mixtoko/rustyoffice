@@ -2109,6 +2109,9 @@ impl App {
         }
         if inside(self.content, x, y) {
             self.focus = None;
+            if times == 2 && self.double_click_chart(x, y) {
+                return None;
+            }
             if self.is_presentation() {
                 return self.slides_click(x, y, m, times);
             }

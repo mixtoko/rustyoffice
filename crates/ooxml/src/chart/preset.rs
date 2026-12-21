@@ -147,29 +147,67 @@ pub fn set_kind(g: &mut Chart, kind: usize) {
     }
 }
 
-/// Measures the `k`-th series on the second axis, or on the first one again.
-pub fn set_secondary(g: &mut Chart, k: usize, on: bool) {
+/// Group and place in it of the `k`-th series.
+pub fn place(g: &Chart, k: usize) -> Option<(usize, usize)> {
     let mut n = 0;
-    let Some((i, j)) = g.groups.iter().enumerate().find_map(|(i, q)| {
+    g.groups.iter().enumerate().find_map(|(i, q)| {
         n += q.series.len();
         (k < n).then(|| (i, k + q.series.len() - n))
-    }) else {
-        return;
-    };
-    // One series at least has to stay on the main axis.
-    if g.groups[i].secondary == on || g.groups[i].kind.is_round() || on && g.groups.iter().filter(|q| !q.secondary).map(|q| q.series.len()).sum::<usize>() < 2 {
-        return;
-    }
-    let s = g.groups[i].series.remove(j);
-    let model = Group { series: vec![], secondary: on, ..g.groups[i].clone() };
-    match g.groups.iter_mut().find(|q| q.secondary == on && q.kind == model.kind) {
+    })
+}
+/// Takes the `k`-th series to a group like `model`. Returns which one it is now.
+fn regroup(g: &mut Chart, (i, j): (usize, usize), model: Group) -> usize {
+    let mut s = g.groups[i].series.remove(j);
+    // To find it once everything is in order.
+    const MARK: &str = "\u{0}";
+    let name = std::mem::replace(&mut s.name, MARK.into());
+    match g.groups.iter_mut().find(|q| q.secondary == model.secondary && q.kind == model.kind) {
         Some(q) => q.series.push(s),
         None => g.groups.push(Group { series: vec![s], ..model }),
     }
     g.groups.retain(|q| !q.series.is_empty());
-    // The main ones go first: that is how a file says which they are.
-    g.groups.sort_by_key(|q| q.secondary);
+    // The main ones go first: that is how a file says which they are. And lines, over the rest.
+    g.groups.sort_by_key(|q| (q.secondary, q.kind == Kind::Lines));
+    let k = g.series().position(|s| s.name == MARK).unwrap_or(0);
+    if let Some(s) = g.series_mut().nth(k) {
+        s.name = name;
+    }
+    k
+}
+/// Measures the `k`-th series on the second axis, or on the first one again. Returns which one it
+/// is now.
+pub fn set_secondary(g: &mut Chart, k: usize, on: bool) -> usize {
+    let Some((i, j)) = place(g, k) else { return k };
+    // One series at least has to stay on the main axis.
+    let q = &g.groups[i];
+    if q.secondary == on || q.kind.is_round() || matches!(q.kind, Kind::Radar { .. } | Kind::Stock) || on && g.groups.iter().filter(|q| !q.secondary).map(|q| q.series.len()).sum::<usize>() < 2 {
+        return k;
+    }
+    let model = Group { series: vec![], secondary: on, ..q.clone() };
     g.y2.at_end = true;
+    regroup(g, (i, j), model)
+}
+/// Draws the `k`-th series as columns, lines or areas, whatever the others are. Returns which one
+/// it is now.
+pub fn set_series_kind(g: &mut Chart, k: usize, kind: Kind) -> usize {
+    let mixes = |k: Kind| matches!(k, Kind::Bars { horizontal: false } | Kind::Lines | Kind::Area);
+    let Some((i, j)) = place(g, k) else { return k };
+    let (was, secondary) = (g.groups[i].kind, g.groups[i].secondary);
+    if was == kind || !mixes(was) || !mixes(kind) {
+        return k;
+    }
+    let s = &mut g.groups[i].series[j];
+    (s.width, s.dashed, s.line) = (None, false, true);
+    if !write::has_marks(kind) {
+        (s.marker, s.smooth) = (None, false);
+    }
+    s.labels.pos = None;
+    let model = Group { secondary, ..group(match kind {
+        Kind::Lines => LINES,
+        Kind::Area => AREAS,
+        _ => COLUMNS,
+    }) };
+    regroup(g, (i, j), Group { grouping: Grouping::No, ..model })
 }
 
 /// A chart of that kind with some data, to start from.

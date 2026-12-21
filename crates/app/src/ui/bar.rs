@@ -384,6 +384,7 @@ impl App {
                 let mut v = vec![op("Tabla…", "", Action::TableMenu), op("Imagen…", "", Action::Image), op("Ecuación…", "", Action::Equation), op("Salto de página", "Ctrl+Intro", Action::PageBreak)];
                 v.extend(self.writer_insert_menu());
                 if matches!(self.view(), Some(View::Word(_))) {
+                    v.insert(2, super::dialog::new_chart());
                     v.extend(self.layout_insert_options());
                     v.push(self.envelope_option());
                 }

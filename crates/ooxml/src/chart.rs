@@ -3,6 +3,7 @@ use crate::format::Format;
 use crate::theme::{tint, Color, Theme};
 use crate::xml::Node;
 
+pub mod book;
 pub mod data;
 pub mod edit;
 pub mod parts;
