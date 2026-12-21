@@ -4,9 +4,16 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+## [0.3.0-alpha] - 2026-12-22
+
 ### Highlights
 - Screen reader support, the interface in five more languages, spell checking on every system,
   and a clipboard that carries tables, images and shapes to and from other programs.
+- Editable charts in every app, kept as real charts in OOXML and OpenDocument; 523 spreadsheet
+  functions with spilled arrays and `LAMBDA`; cross-references, indexes, sections, envelopes and labels.
+- Passwords to modify and password-protected `.doc`, `.xls` and `.ppt` files; `.xlsb` workbooks and
+  `.rtf` documents open natively; far fewer losses when saving as OpenDocument.
+- Native printing on Windows, a real menu bar on macOS, and new MSI, Snap and Alpine packages.
 
 ### RustyWriter
 - Superscript, subscript and a Character dialog (small capitals, capitals, letter spacing, kinds and
@@ -170,6 +177,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ### Performance
 - About 4 MB less memory (PSS) per window: the code that runs at startup is packed at the front of the binary (`tools/startup_order.py`, `crates/app/startup.ld`).
+- `tools/compare_libreoffice.py` evicts the RustyOffice binary from the page cache first, as an installed one is read, instead of counting up to 5 MB of a freshly copied binary.
 - `tools/bench.sh` drops the binaries from the page cache before measuring and takes the median of as many window starts as runs, so a freshly built binary no longer shows up to 2 MB of phantom PSS.
 - The program is 10 % smaller (28.5 to 25.6 MB) with the same startup and memory.
 - Large documents: typing in a table cell or a footnote no longer lays out the whole document again, saving a big workbook takes half as long and recomputing a long column 40 % less. Ctrl+End no longer lands in the last footnote.
@@ -268,4 +276,6 @@ The first public release: a preview to try on everyday documents. Keep backups o
 - Windows and macOS builds have only been tested automatically; Linux (Wayland) is the main target, and on X11 pasting is not available yet.
 - No Function Wizard in RustyCalc yet; three locales only.
 
+[0.3.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.3.0-alpha
+[0.2.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.2.0-alpha
 [0.1.0-alpha]: https://github.com/mixtoko/rustyoffice/releases/tag/v0.1.0-alpha
