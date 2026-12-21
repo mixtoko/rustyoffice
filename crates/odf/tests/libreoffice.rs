@@ -159,3 +159,50 @@ fn libreoffice_opens_drawing() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// LibreOffice shows the same numbers as we do for chosen lists and numbered headings, in DOCX and
+/// in ODT. It must be asked for: `cargo test -p odf -- --ignored libreoffice`.
+#[test]
+#[ignore]
+fn libreoffice_numbers_lists_and_headings() {
+    use document::edit::{chapter_library, number_library, Editor, ParaFormat};
+    if soffice().is_none() {
+        return;
+    }
+    let mut e = Editor::blank();
+    let mut s = (e.start(), e.start());
+    for t in ["Uno", "Dos", "primero", "segundo", "dentro", "Tres"] {
+        s = e.write(s, t, &[]).unwrap();
+        s = e.split(s).unwrap();
+    }
+    let at = |e: &Editor, n: usize| {
+        let mut p = e.start();
+        for _ in 0..n {
+            p.p = e.neighbor(p.p, 1).unwrap();
+        }
+        p
+    };
+    for (n, name) in [(0, "Título 1"), (1, "Título 2"), (5, "Título 1")] {
+        let k = e.styles().into_iter().find(|s| s.1 == name).unwrap().0;
+        let p = at(&e, n);
+        e.paragraphs_with((p, p), &ParaFormat::Style(k)).unwrap();
+    }
+    let p = at(&e, 0);
+    e.set_chapters((p, p), Some(&chapter_library("Capítulo")[0])).unwrap();
+    let mut l = number_library()[1].clone();
+    l[1].text = "%1.%2 -".into();
+    let (a, b) = (at(&e, 2), at(&e, 4));
+    e.set_list((a, b), &l).unwrap();
+    e.paragraphs_with((b, b), &ParaFormat::Level(1)).unwrap();
+
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-lists-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let (docx, odt) = (dir.join("listas.docx"), dir.join("listas_odt.odt"));
+    let bytes = e.bytes().unwrap();
+    std::fs::write(&docx, &bytes).unwrap();
+    std::fs::write(&odt, odf::text::from_docx(&bytes).unwrap().bytes).unwrap();
+    for t in convert(&dir, "txt:Text (encoded):UTF8", &[&docx, &odt]) {
+        assert_eq!(lines(&t), ["1 Uno", "1.1 Dos", "1) primero", "2) segundo", "2.a - dentro", "2 Tres"], "{}", t.display());
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
