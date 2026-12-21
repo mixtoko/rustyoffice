@@ -154,7 +154,6 @@ Los diagramas SmartArt no se guardan en ODT.	Os diagramas SmartArt não são sal
 El documento está anidado demasiado hondo.	O documento está aninhado fundo demais.
 El documento es demasiado grande.	O documento é grande demais.
 Las macros no se ejecutan ni se conservan al guardar.	As macros não são executadas nem mantidas ao salvar.
-Las secciones ocultas no se muestran.	As seções ocultas não são exibidas.
 Los índices se ven como texto: no se actualizan.	Os índices são exibidos como texto: não são atualizados.
 Las formas de dibujo no se ven.	As formas de desenho não são exibidas.
 Los objetos incrustados se ven como imagen fija.	Os objetos incorporados são exibidos como imagem estática.
@@ -422,3 +421,20 @@ Solo pueden ser enteras o binarias las celdas que cambian	Só as células variá
 Para una sola celda, los datos tienen que ser una fila o una columna	Para uma só célula, os dados precisam ser uma linha ou uma coluna
 Un CSV solo guarda valores: guárdalo como Excel u ODS	Um CSV só guarda valores: salve-o como Excel ou ODS
 las formas libres se ven como rectángulos	as formas livres são exibidas como retângulos
+el grupo está girado: no se puede desagrupar	o grupo está girado: não pode ser desagrupado
+el grupo tiene dentro algo que no se puede sacar	o grupo contém algo que não pode ser retirado
+los objetos tienen que estar en el mismo texto	os objetos precisam estar no mesmo texto
+ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	há ali uma seção oculta ou protegida: mostre-a ou desproteja-a antes
+aquí no se puede poner una sección	não é possível colocar uma seção aqui
+el texto está en una sección protegida	o texto está em uma seção protegida
+esa sección ya no está	essa seção não existe mais
+la sección necesita un nombre	a seção precisa de um nome
+la selección corta un índice o un campo: cógelo entero	a seleção corta um índice ou um campo: selecione-o inteiro
+la selección no está en un solo texto	a seleção não está em um só texto
+ya hay una sección con ese nombre	já existe uma seção com esse nome
+dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	uma quebra de seção não cabe dentro de uma seção com nome: coloque-a antes ou depois
+lo que hay en las secciones ocultas no se guarda	o conteúdo das seções ocultas não é salvo
+La contraseña de las secciones protegidas no se conserva.	A senha das seções protegidas não é mantida.
+Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	As seções vinculadas a outro arquivo são salvas com o seu conteúdo, sem o vínculo.
+Las secciones que se ocultan con una condición se quedan como están ahora.	As seções que são ocultadas por uma condição ficam como estão agora.
+Las notas que se numeran por capítulo se cuentan por sección.	As notas numeradas por capítulo são contadas por seção.

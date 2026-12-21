@@ -21,6 +21,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   borders by side. Pages turned for a selection, up to 12 columns of any width, note numbering,
   Insert > Document, every shape of the drawing gallery, AutoText (Ctrl+F3) and dragging the
   selected text.
+- Named sections (rename, protect, hide), kept in ODT and DOCX, hidden text included; floating
+  shapes and pictures in groups; notes that restart by page or section, below the text or at the end.
 - Alphabetical index: mark entries and subentries (Insert > Index Entry), then build or update the
   index with page numbers and letter headings; kept as Word `XE`/`INDEX` fields and LibreOffice
   alphabetical indexes.

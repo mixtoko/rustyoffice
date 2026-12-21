@@ -71,8 +71,8 @@ fn numbers_of_the_notes() {
     let mut e = editor_with(&paragraphs(&["a", "b"]));
     e.insert_note((at(&e, "a"), at(&e, "a")), false).unwrap();
     let s = (e.start(), e.start());
-    assert_eq!(e.note_numbering(false), NoteNumbering { format: "decimal".into(), start: 1 });
-    let n = NoteNumbering { format: "upperLetter".into(), start: 3 };
+    assert_eq!(e.note_numbering(false), NoteNumbering::default());
+    let n = NoteNumbering { format: "upperLetter".into(), start: 3, ..Default::default() };
     e.set_note_numbering(s, false, &n).unwrap();
     assert_eq!(e.note_numbering(false), n);
     assert_eq!(e.doc.notes[0].mark, "C");
@@ -80,6 +80,29 @@ fn numbers_of_the_notes() {
     assert!(x.contains("<w:numFmt w:val=\"upperLetter\"/><w:numStart w:val=\"3\"/>"), "{x}");
     e.undo(false);
     assert_eq!(e.doc.notes[0].mark, "1");
+}
+#[test]
+fn notes_that_start_again_and_their_place() {
+    let sect = "<w:p><w:pPr><w:sectPr/></w:pPr><w:r><w:t>b</w:t></w:r></w:p>";
+    let mut e = editor_with(&format!("{}{sect}{}", paragraphs(&["a"]), paragraphs(&["c"])));
+    for t in ["c", "b", "a"] {
+        let p = at(&e, t).p;
+        e.insert_note((TextPos { p, i: 1 }, TextPos { p, i: 1 }), false).unwrap();
+    }
+    let s = (e.start(), e.start());
+    let marks = |e: &Editor| e.doc.notes.iter().map(|n| n.mark.clone()).collect::<Vec<_>>();
+    assert_eq!(marks(&e), ["1", "2", "3"]);
+    let n = NoteNumbering { start: 5, restart: crate::NoteRestart::Section, place: crate::NotePlace::Beneath, ..Default::default() };
+    e.set_note_numbering(s, false, &n).unwrap();
+    assert_eq!((marks(&e), e.note_numbering(false)), (vec!["5".into(), "6".into(), "5".into()], n));
+    let x = part(&mut e, "word/settings.xml");
+    assert!(x.contains("<w:pos w:val=\"beneathText\"/>") && x.contains("<w:numStart w:val=\"5\"/><w:numRestart w:val=\"eachSect\"/>"), "{x}");
+    let n = NoteNumbering { restart: crate::NoteRestart::Page, ..Default::default() };
+    e.set_note_numbering(s, false, &n).unwrap();
+    assert!(e.doc.notes_by_page() && !part(&mut e, "word/settings.xml").contains("w:pos "));
+    e.undo(false);
+    e.undo(false);
+    assert_eq!((marks(&e), e.note_numbering(false)), (vec!["1".into(), "2".into(), "3".into()], NoteNumbering::default()));
 }
 #[test]
 fn a_whole_document() {

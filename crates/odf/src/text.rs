@@ -8,6 +8,7 @@ mod dom;
 mod formulas;
 mod forms;
 mod model;
+mod named_sections;
 mod odt_write;
 mod references;
 mod odt_read;
@@ -22,6 +23,8 @@ mod fidelity_tests;
 mod tests_typography;
 #[cfg(test)]
 mod tests_shapes;
+#[cfg(test)]
+mod tests_sections;
 #[cfg(test)]
 mod tests_tools;
 #[cfg(test)]

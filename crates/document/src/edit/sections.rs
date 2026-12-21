@@ -19,6 +19,15 @@ pub struct NoteNumbering {
     /// Word name of the format.
     pub format: String,
     pub start: u32,
+    /// The endnotes do not start again on each page.
+    pub restart: NoteRestart,
+    /// Where they go; only the footnotes have a choice.
+    pub place: NotePlace,
+}
+impl Default for NoteNumbering {
+    fn default() -> NoteNumbering {
+        NoteNumbering { format: "decimal".into(), start: 1, restart: NoteRestart::Never, place: NotePlace::Foot }
+    }
 }
 /// The most columns of a section.
 pub const MAX_SECTION_COLUMNS: usize = 12;
@@ -200,14 +209,35 @@ impl Editor {
     /// How the notes are numbered: footnotes, or endnotes.
     pub fn note_numbering(&mut self, endnotes: bool) -> NoteNumbering {
         let (name, usual) = if endnotes { ("endnotePr", "lowerRoman") } else { ("footnotePr", "decimal") };
+        let restart = self.doc.note_rules[usize::from(endnotes)].restart;
+        let place = if endnotes { NotePlace::Foot } else { self.doc.note_place };
         let settings = self.setup_settings_part().ok();
         let of_section = self.tree.root.child("body").and_then(|b| b.elems().find_map(|x| if x.is("sectPr") { Some(x) } else { x.child("pPr")?.child("sectPr") }));
         let val = |n: &str| [of_section, settings.map(|k| &self.others[k].tree.root)].into_iter().flatten().find_map(|x| x.child(name)?.child(n)?.attr("val"));
-        NoteNumbering { format: val("numFmt").unwrap_or_else(|| usual.into()), start: val("numStart").and_then(|v| v.parse().ok()).unwrap_or(1) }
+        NoteNumbering { format: val("numFmt").unwrap_or_else(|| usual.into()), start: val("numStart").and_then(|v| v.parse().ok()).unwrap_or(1), restart, place }
     }
-    fn number_notes(&mut self, x: &mut Elem, n: &NoteNumbering) {
-        for (tag, v) in [("numFmt", n.format.clone()), ("numStart", n.start.clamp(1, 32767).to_string())] {
+    fn number_notes(&mut self, x: &mut Elem, endnotes: bool, n: &NoteNumbering) {
+        let restart = match n.restart {
+            NoteRestart::Page if !endnotes => "eachPage",
+            NoteRestart::Section => "eachSect",
+            _ => "continuous",
+        };
+        let place = match n.place {
+            NotePlace::Foot => "pageBottom",
+            NotePlace::Beneath => "beneathText",
+            NotePlace::End => "docEnd",
+        };
+        let mut v = vec![("numFmt", n.format.clone()), ("numStart", n.start.clamp(1, 32767).to_string()), ("numRestart", restart.to_string())];
+        // The place of the endnotes is not touched.
+        if !endnotes {
+            v.push(("pos", place.to_string()));
+        }
+        for (tag, v) in v {
             x.remove(tag);
+            // What is usual goes without saying.
+            if matches!(&*v, "continuous" | "pageBottom") {
+                continue;
+            }
             let y = self.e(tag, &[("val", &v)]);
             insert(x, y, &["pos", "numFmt", "numStart", "numRestart", "footnote", "endnote"]);
         }
@@ -224,7 +254,7 @@ impl Editor {
                 Some(Child::E(x)) => x.clone(),
                 _ => e.e(name, &[]),
             };
-            e.number_notes(&mut x, n);
+            e.number_notes(&mut x, endnotes, n);
             match old {
                 Some(i) => e.subst(id, i, 1, vec![Child::E(x)]),
                 None => {
@@ -242,7 +272,7 @@ impl Editor {
                 let s = if x.is("sectPr") { Some(&mut x) } else { x.child_mut("pPr").and_then(|q| q.child_mut("sectPr")) };
                 let Some(s) = s else { continue };
                 let mut y = s.child(name).cloned().unwrap_or_else(|| e.e(name, &[]));
-                e.number_notes(&mut y, n);
+                e.number_notes(&mut y, endnotes, n);
                 s.remove(name);
                 insert(s, y, SECTPR_ORDER);
                 e.subst(id, i, 1, vec![Child::E(x)]);

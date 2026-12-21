@@ -321,7 +321,35 @@ pub fn charts() -> Vec<Vec<u8>> {
     v.push(include_bytes!("../../odf/tests/fixtures/pivots.xlsx").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.odt").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec());
+    v.extend(sections().and_then(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
     v
+}
+
+/// Named sections (hidden, protected, one in another), notes that start again on each page and a
+/// group of shapes.
+fn sections() -> Option<Vec<u8>> {
+    use document::edit::{Editor, NewShape, NoteNumbering, ShapeKind, TextPos};
+    use document::{NamedSection, NoteRestart};
+    let mut e = Editor::blank();
+    let s = e.start();
+    e.write((s, s), "uno\ndos\ntres\ncuatro\ncinco", &[]).ok()?;
+    let ids = std::iter::successors(Some(e.start().p), |p| e.neighbor(*p, 1)).take(5).collect::<Vec<_>>();
+    let at = |k: usize| TextPos { p: ids[k.min(ids.len() - 1)], i: 0 };
+    let named = |name: &str, hidden, protected| NamedSection { name: name.into(), hidden, protected };
+    e.insert_note((at(0), at(0)), false).ok()?;
+    e.insert_note((at(1), at(1)), false).ok()?;
+    e.set_note_numbering((at(0), at(0)), false, &NoteNumbering { restart: NoteRestart::Page, ..Default::default() }).ok()?;
+    let mut items = vec![];
+    for (i, x) in [100., 200.].into_iter().enumerate() {
+        let f = NewShape { kind: ShapeKind::Ellipse, fill: Some(0xFF0000), shape_outline: None, text: "a".into(), width: 60., height: 30., x: Some(x), y: 10. };
+        e.insert_shape((at(4), at(4)), &f).ok()?;
+        items.push((e.object_at(at(4))?, [x, 80. + 40. * i as f32, 60., 30.]));
+    }
+    e.group_objects((at(4), at(4)), &items, at(4).p, 70.).ok()?;
+    e.insert_named_section((at(1), at(3)), &named("Fuera", false, false)).ok()?;
+    e.insert_named_section((at(2), at(2)), &named("Fija", false, true)).ok()?;
+    e.insert_named_section((at(3), at(3)), &named("Oculta", true, false)).ok()?;
+    e.bytes().ok()
 }
 
 /// Fields of every kind (complex, simple, nested, form fields), drop caps in a paragraph and in
@@ -404,7 +432,8 @@ pub fn docx() -> Vec<Vec<u8>> {
         ("word/header1.xml", header),
         ("word/settings.xml", settings),
     ]);
-    vec![docx, include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+    let sections = sections().expect("the seed of the named sections");
+    vec![sections, docx, include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
 }
 
 /// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and

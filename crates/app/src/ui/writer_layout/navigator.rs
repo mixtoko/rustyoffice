@@ -8,11 +8,11 @@ use std::collections::HashSet;
 pub(super) struct Nav {
     pub from: usize,
     entries: Vec<Entry>,
-    /// Groups folded: headings, tables, objects, comments and bookmarks.
-    folded: [bool; 5],
+    /// Groups folded: headings, tables, objects, comments, bookmarks and sections.
+    folded: [bool; 6],
     tab: u64,
 }
-const GROUPS: [&str; 5] = ["Títulos", "Tablas", "Imágenes y objetos", "Comentarios", "Marcadores"];
+const GROUPS: [&str; 6] = ["Títulos", "Tablas", "Imágenes y objetos", "Comentarios", "Marcadores", "Secciones"];
 
 fn group(t: EntryKind) -> usize {
     match t {
@@ -21,6 +21,7 @@ fn group(t: EntryKind) -> usize {
         EntryKind::Image => 2,
         EntryKind::Comment => 3,
         EntryKind::Bookmark => 4,
+        EntryKind::Section => 5,
     }
 }
 enum Row {
@@ -36,7 +37,7 @@ impl App {
         if let Err(e) = self.prepare_word() {
             return self.notify(e);
         }
-        self.writer_layout.nav = Some(Nav { from: 0, entries: vec![], folded: [false, true, true, true, true], tab: 0 });
+        self.writer_layout.nav = Some(Nav { from: 0, entries: vec![], folded: [false, true, true, true, true, true], tab: 0 });
     }
     /// Brings the list up to date with what changed since it was last drawn.
     fn refresh_nav(&mut self) {

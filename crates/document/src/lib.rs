@@ -33,6 +33,10 @@ mod table_grid_tests;
 #[cfg(test)]
 mod sections_tests;
 #[cfg(test)]
+mod named_sections_tests;
+#[cfg(test)]
+mod groups_tests;
+#[cfg(test)]
 mod mailings_tests;
 
 pub use equations;
@@ -588,6 +592,11 @@ pub struct Document {
     pub shrink_spaces: bool,
     /// Height of the line that separates the footnotes, if the document gives it an exact one.
     pub note_gap: Option<f32>,
+    /// Named sections, in the order they open. Those of a header are also here.
+    pub named_sections: Vec<SectionPart>,
+    /// Of the footnotes and of the endnotes.
+    pub note_rules: [NoteRules; 2],
+    pub note_place: NotePlace,
     /// Automatic hyphenation (`w:autoHyphenation`).
     pub hyphenation: bool,
     pub hyphen_options: typography::HyphenOptions,
@@ -616,6 +625,70 @@ impl Block {
             Block::Paragraph(p) => deleted(&p.mark_revision) && p.chunks.iter().all(|t| deleted(&t.prop.change)),
             Block::Table(t) => !t.rows.is_empty() && t.rows.iter().all(|r| r.deleted),
         }
+    }
+}
+
+pub use ooxml::named_section::NamedSection;
+/// A named section, or a part of one that a page section cuts.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SectionPart {
+    /// Its element.
+    pub id: u32,
+    pub section: NamedSection,
+    /// Its first paragraph that can be edited; zero if none is seen.
+    pub first: u32,
+}
+/// Where the count of the notes starts again.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NoteRestart {
+    #[default]
+    Never,
+    Section,
+    /// Only the footnotes: which ones share a page is known when they are laid out.
+    Page,
+}
+/// Where the footnotes go.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NotePlace {
+    /// At the foot of the page.
+    #[default]
+    Foot,
+    /// Right after the text of the page.
+    Beneath,
+    /// Together, at the end of the document.
+    End,
+}
+/// How a kind of notes is numbered.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct NoteRules {
+    /// Word name of the format; empty is `decimal`.
+    pub format: String,
+    pub start: i64,
+    pub restart: NoteRestart,
+}
+impl Document {
+    /// There is text that is not shown, nor written to the formats that have nothing like it.
+    pub fn has_hidden_sections(&self) -> bool {
+        self.named_sections.iter().any(|s| s.section.hidden)
+    }
+    /// The footnotes are numbered page by page: `Note::mark` is only a first guess.
+    pub fn notes_by_page(&self) -> bool {
+        self.note_rules[0].restart == NoteRestart::Page && self.note_place != NotePlace::End
+    }
+    /// The marks of the footnotes that restart on each page, given the notes of each one.
+    pub fn marks_by_page<'a>(&self, pages: impl Iterator<Item = &'a [usize]>) -> Vec<String> {
+        let mut v: Vec<String> = self.notes.iter().map(|n| n.mark.clone()).collect();
+        for p in pages {
+            let mut n = self.note_rules[0].start;
+            for i in p {
+                // One with a mark of its own is not counted.
+                if self.notes.get(*i).is_some_and(|x| !x.final_ && !x.mark.is_empty()) {
+                    v[*i] = number(n, &self.note_rules[0].format);
+                    n += 1;
+                }
+            }
+        }
+        v
     }
 }
 

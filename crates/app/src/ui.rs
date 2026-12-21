@@ -2226,7 +2226,7 @@ impl App {
                     return None;
                 }
             }
-            if self.press_layout(x, y, times) {
+            if self.press_layout(x, y, times, m.shift) {
                 return None;
             }
             if times == 1 && !m.shift && self.hold_text(x, y) {

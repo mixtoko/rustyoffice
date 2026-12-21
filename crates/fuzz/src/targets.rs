@@ -397,6 +397,19 @@ impl Runner {
         let _ = layout::layout(&d, &mut self.fonts);
         // What saving an edited copy does with it.
         let _ = odf::text::from_docx(b);
+        if !d.named_sections.is_empty() {
+            if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {
+                // Shown, each one can be taken away, and what is left is still read.
+                let at = (e.start(), e.start());
+                for s in e.named_sections().into_iter().take(20) {
+                    let _ = e.change_named_section(at, &s.name, &document::NamedSection { hidden: false, protected: false, ..s.clone() });
+                    let _ = e.remove_named_section(at, &s.name);
+                }
+                let _ = layout::layout_editable(&e.doc, &mut self.fonts);
+                let b = e.bytes().expect("an edited document is saved");
+                document::edit::Editor::new(b).expect("an edited document is read again");
+            }
+        }
         true
     }
 

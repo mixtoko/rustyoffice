@@ -767,6 +767,7 @@ pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str
     say(lost.layout, "los encabezados, los pies y los saltos de página no se guardan");
     say(lost.notes, "las notas quedan como texto al final y los comentarios no se guardan");
     say(lost.merged, "las celdas combinadas y las tablas dentro de otras quedan separadas");
+    say(d.has_hidden_sections(), "lo que hay en las secciones ocultas no se guarda");
     say(lost.lists, "la numeración de las listas pasa a ser de números");
     // The last line ends as it did.
     let mut s = s;

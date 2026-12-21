@@ -102,6 +102,7 @@ struct DocReader<'a> {
     /// Content control being read, if it can be filled in.
     form: u32,
     forms: bool,
+    sections: Vec<SectionPart>,
     /// Before Word 2013 the indent of a table is that of its text, not of its edge.
     indent_of_text: bool,
 }
@@ -126,9 +127,14 @@ fn compatible(b: &[u8]) -> bool {
         || ooxml::parts::is_svg(b)
 }
 
+fn named_section(x: &Node) -> Option<NamedSection> {
+    let p = x.child("sdtPr")?;
+    let val = |k: &str| p.child(k).and_then(|x| x.attr("val"));
+    NamedSection::read(val("tag"), val("alias"), val("lock"))
+}
 /// If a content control is one to fill in, and not a picture or a table of contents.
 pub(crate) fn fillable(x: &Node) -> bool {
-    x.is("sdt") && x.child("sdtPr").is_none_or(|p| !p.children.iter().any(|h| matches!(&*h.name, "docPartObj" | "docPartList" | "picture" | "group" | "equation" | "citation" | "bibliography" | "repeatingSection" | "repeatingSectionItem")))
+    x.is("sdt") && named_section(x).is_none() && x.child("sdtPr").is_none_or(|p| !p.children.iter().any(|h| matches!(&*h.name, "docPartObj" | "docPartList" | "picture" | "group" | "equation" | "citation" | "bibliography" | "repeatingSection" | "repeatingSectionItem")))
 }
 
 impl DocReader<'_> {
@@ -171,7 +177,23 @@ impl DocReader<'_> {
                 }
             }
             "sdt" => {
-                if let Some(c) = x.child("sdtContent") {
+                let named = named_section(x).map(|section| {
+                    self.sections.push(SectionPart { id: x.id, section, first: 0 });
+                    self.sections.len() - 1
+                });
+                if named.is_some_and(|k| self.sections[k].section.hidden) {
+                    return;
+                }
+                if let (Some(k), Some(c)) = (named, x.child("sdtContent")) {
+                    let from = v.len();
+                    self.blocks_in(c, est, v);
+                    let first = &mut self.sections[k].first;
+                    paragraphs(&v[from..], &mut |p| {
+                        if *first == 0 {
+                            *first = p.id;
+                        }
+                    });
+                } else if let Some(c) = x.child("sdtContent") {
                     let outer = self.form;
                     self.enter_form(x);
                     self.blocks_in(c, est, v);
@@ -501,6 +523,14 @@ impl DocReader<'_> {
         }
     }
 
+    /// A section has ended: the notes that are counted in each one start again.
+    fn restart_notes(&mut self, rules: &[NoteRules; 2]) {
+        for (n, r) in self.note_count.iter_mut().zip(rules) {
+            if r.restart == NoteRestart::Section {
+                *n = r.start - 1;
+            }
+        }
+    }
     fn note(&mut self, end: bool, id: String, c: &Arc<PropC>, v: &mut Vec<Run>, own_marker: bool, node: u32) {
         if self.in_note {
             return;
@@ -597,7 +627,7 @@ impl DocReader<'_> {
         let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
         let geo = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst")).unwrap_or("rect");
         let art = sp.filter(|s| crate::art::needed(s, &t));
-        let is_line = matches!(geo, "line" | "straightConnector1") || geo.contains("Connector");
+        let is_line = ooxml::shapes::is_line(geo);
         if is_line && art.is_none() {
             let rise = sp.and_then(|s| s.child("xfrm")).is_some_and(|x| {
                 let on = |k: &str| matches!(x.attr(k), Some("1" | "true"));
@@ -1425,6 +1455,17 @@ impl Document {
         let fmt = |k: &str, d: &str| numbering(k, "numFmt").unwrap_or(d).to_string();
         // The first number, less one: it is added before each note.
         let start = |k: &str| numbering(k, "numStart").and_then(|v| v.parse::<i64>().ok()).unwrap_or(1).clamp(1, 32767) - 1;
+        let restart = |k: &str| match numbering(k, "numRestart") {
+            Some("eachPage") if k == "footnotePr" => NoteRestart::Page,
+            Some("eachSect") => NoteRestart::Section,
+            _ => NoteRestart::Never,
+        };
+        let note_rules = [("footnotePr", "decimal"), ("endnotePr", "lowerRoman")].map(|(k, f)| NoteRules { format: fmt(k, f), start: start(k) + 1, restart: restart(k) });
+        let note_place = match numbering("footnotePr", "pos") {
+            Some("beneathText") => NotePlace::Beneath,
+            Some("sectEnd" | "docEnd") => NotePlace::End,
+            _ => NotePlace::Foot,
+        };
         let mut l = DocReader {
             q,
             e,
@@ -1450,6 +1491,7 @@ impl Document {
             fonts: vec![],
             form: 0,
             forms: false,
+            sections: vec![],
             indent_of_text: false,
         };
         let compat = |k: &str| aj.as_ref().and_then(|a| a.child("compat")).and_then(|c| c.child(k)).is_some_and(|x| x.active());
@@ -1463,6 +1505,8 @@ impl Document {
         let mut d = Document {
             shrink_spaces,
             note_gap,
+            note_rules,
+            note_place,
             background: n.child("background").and_then(|b| b.attr("color")).filter(|c| c.len() == 6).and_then(|c| u32::from_str_radix(c, 16).ok()),
             comments: list,
             show_changes: true,
@@ -1483,18 +1527,27 @@ impl Document {
         let mut areas = HashMap::new();
         let mut blocks: Vec<Block> = vec![];
         // Sections end at the paragraph that carries their properties.
+        let mut before = None;
         for x in &body.children {
+            // Whether what goes just before is a hidden section.
+            let previous = before.replace(x.is("sdt") && named_section(x).is_some_and(|s| s.hidden));
             if x.is("sectPr") {
                 let mut s = l.section(x, d.sections.last(), &mut areas);
                 s.blocks = std::mem::take(&mut blocks);
                 d.sections.push(s);
+                l.restart_notes(&d.note_rules);
                 continue;
             }
             l.block(x, &[], &mut blocks);
             if let Some(sp) = x.child("pPr").and_then(|p| p.child("sectPr")).filter(|_| x.is("p")) {
                 let mut s = l.section(sp, d.sections.last(), &mut areas);
+                // All of it is hidden: the empty paragraph that ends it is not seen either.
+                if s.start == Start::Continuous && matches!(&blocks[..], [Block::Paragraph(p)] if p.chunks.is_empty()) && previous == Some(true) {
+                    blocks.clear();
+                }
                 s.blocks = std::mem::take(&mut blocks);
                 d.sections.push(s);
+                l.restart_notes(&d.note_rules);
             }
         }
         if !blocks.is_empty() || d.sections.is_empty() {
@@ -1506,6 +1559,7 @@ impl Document {
         d.notes = l.notes;
         d.has_changes = l.has_changes;
         d.forms = l.forms;
+        d.named_sections = std::mem::take(&mut l.sections);
         // Title, subject and author only matter to the fields that show them.
         let mut alive = false;
         all_paragraphs(&d, &mut |p| alive |= p.chunks.iter().any(|t| matches!(t.content, RunContent::Field(_))));

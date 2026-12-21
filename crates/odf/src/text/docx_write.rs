@@ -98,6 +98,7 @@ struct DocxWriter<'a> {
     notes_rels: Rels,
     endnotes_rels: Rels,
     charts: Vec<Chart>,
+    sections: super::named_sections::Controls,
 }
 
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
@@ -123,28 +124,39 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         notes_rels: Rels::default(),
         endnotes_rels: Rels::default(),
         charts: vec![],
+        sections: Default::default(),
     };
     e.assign_ids();
     let styles = e.styles();
     let mut rels = Rels::default();
     let mut body = String::with_capacity(1 << 16);
     let n = d.sections.len();
+    let mut open = vec![];
     for (i, s) in d.sections.iter().enumerate() {
         let sect = e.sect(s, i == 0, &mut rels);
         if i + 1 < n {
             // The section ends in its last paragraph; if it ends in a table, in an empty one.
+            open = super::named_sections::left_open(&open, &s.blocks);
             match s.blocks.split_last() {
-                Some((Block::P(p), rest)) => {
+                // A named section cannot hold it.
+                Some((Block::P(p), rest)) if open.is_empty() => {
                     e.blocks(rest, &mut body, &mut rels);
                     e.paragraph(p, &mut body, &mut rels, Some(&sect));
                 }
                 _ => {
                     e.blocks(&s.blocks, &mut body, &mut rels);
+                    e.sections.cut(&mut body);
                     let _ = write!(body, "<w:p><w:pPr>{sect}</w:pPr></w:p>");
                 }
             }
         } else {
             e.blocks(&s.blocks, &mut body, &mut rels);
+            while !e.sections.is_empty() {
+                e.sections.close(&mut body);
+            }
+            if !super::named_sections::any_visible(d.sections.iter().flat_map(|s| &s.blocks)) {
+                body.push_str("<w:p/>");
+            }
             body.push_str(&sect);
         }
     }
@@ -602,9 +614,21 @@ impl DocxWriter<'_> {
     fn blocks(&mut self, bs: &[Block], o: &mut String, rels: &mut Rels) {
         for b in bs {
             match b {
+                Block::Open(s) => {
+                    self.sections.open(s);
+                    continue;
+                }
+                Block::Close(_) => {
+                    self.sections.close(o);
+                    continue;
+                }
+                _ => self.sections.start(o),
+            }
+            match b {
                 Block::P(p) => self.paragraph(p, o, rels, None),
                 Block::T(t) => self.table(t, o, rels),
                 Block::Index(x) => self.index(x, o, rels),
+                Block::Open(_) | Block::Close(_) => {}
             }
         }
     }

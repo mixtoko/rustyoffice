@@ -176,6 +176,9 @@ impl Engine<'_> {
         });
     }
 
+    fn mark_of(&self, i: usize) -> String {
+        self.marks.as_ref().and_then(|m| m.get(i)).or(self.doc.notes.get(i).map(|n| &n.mark)).cloned().unwrap_or_default()
+    }
     pub(crate) fn atoms(&mut self, p: &Paragraph) -> Vec<Atom> {
         self.atoms_upto(p, usize::MAX).0
     }
@@ -225,6 +228,8 @@ impl Engine<'_> {
                 self.text(" ", &m.prop, SourcePos::default(), &mut v);
             }
         }
+        // The mark at the start of a note numbered by page is not the one written there.
+        let own_mark = self.note_now.take().map(|i| (self.doc.notes.get(i).map_or("", |n| &n.mark), self.mark_of(i)));
         let mut pos = 0;
         for t in &p.chunks {
             if pos as usize >= max {
@@ -240,6 +245,11 @@ impl Engine<'_> {
             let from = v.len();
             let face = |s: &mut Self| s.face_of(&t.prop);
             match &t.content {
+                RunContent::Text(s) if source.begin == 0 && own_mark.as_ref().is_some_and(|m| !m.0.is_empty() && s.starts_with(m.0)) => {
+                    let Some((old, new)) = &own_mark else { continue };
+                    self.text(new, &t.prop, SourcePos { fixed: true, ..source }, &mut v);
+                    self.text(&s[old.len()..], &t.prop, SourcePos { begin: old.len() as u32, ..source }, &mut v);
+                }
                 RunContent::Text(s) => {
                     let room = max - source.begin as usize;
                     let s = if s.len() > room {
@@ -284,7 +294,7 @@ impl Engine<'_> {
                     let mut q = (*t.prop).clone();
                     q.position = 1;
                     let n = v.len();
-                    let s = self.doc.notes.get(*i).map(|n| n.mark.clone()).unwrap_or_default();
+                    let s = self.mark_of(*i);
                     let q = Arc::new(q);
                     if s.is_empty() {
                         let c = face(self);

@@ -4,7 +4,7 @@
 use super::*;
 
 const EMU: f32 = 12700.;
-const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+pub(super) const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
 const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const WPS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
 
@@ -64,7 +64,7 @@ pub struct NewShape {
 pub(super) fn emu(v: f32) -> String {
     ((v * EMU).round() as i64).to_string()
 }
-fn from_emu(e: &Elem, k: &str) -> f32 {
+pub(super) fn from_emu(e: &Elem, k: &str) -> f32 {
     e.attr(k).and_then(|v| v.trim().parse::<f32>().ok()).filter(|v| v.is_finite()).map_or(0., |v| v / EMU)
 }
 /// The `wp:inline` or `wp:anchor` of a drawing.
@@ -75,7 +75,7 @@ pub(super) fn frame_mut(d: &mut Elem) -> Option<&mut Elem> {
     d.elems_mut().find(|x| x.is("inline") || x.is("anchor"))
 }
 /// The figure inside: `pic:pic`, `wps:wsp`, `wpg:wgp`…
-fn figure(m: &Elem) -> Option<&Elem> {
+pub(super) fn figure(m: &Elem) -> Option<&Elem> {
     m.child("graphic")?.child("graphicData")?.elems().next()
 }
 fn figure_mut(m: &mut Elem) -> Option<&mut Elem> {
@@ -185,8 +185,20 @@ impl Editor {
 
     pub fn object_size(&mut self, sel: Selection, id: u32, width: f32, height: f32) -> R<Selection> {
         let (w, h) = (width.clamp(2., 4000.), height.clamp(2., 4000.));
-        self.with_drawing(sel, id, |_, d| {
+        self.with_drawing(sel, id, |e, d| {
             let m = frame_mut(d).ok_or("dibujo no válido")?;
+            // What a group holds is measured with the size it had, even if it did not say it.
+            let had = m.child("extent").map(|x| (from_emu(x, "cx"), from_emu(x, "cy")));
+            let group = figure_mut(m).filter(|f| f.is("wgp")).and_then(sppr_mut).and_then(|s| s.child_mut("xfrm"));
+            if let (Some(x), Some(had)) = (group.filter(|x| x.child("chExt").is_none()), had) {
+                let a = x.prefix().to_string();
+                let c = e.tree.from_text(&format!("<{a}:chExt cx=\"{}\" cy=\"{}\"/>", emu(had.0), emu(had.1)));
+                if x.child("chOff").is_none() {
+                    let o = e.tree.from_text(&format!("<{a}:chOff x=\"0\" y=\"0\"/>"));
+                    x.children.push(Child::E(o));
+                }
+                x.children.push(Child::E(c));
+            }
             if let Some(x) = m.child_mut("extent") {
                 x.set_attr("cx", &emu(w));
                 x.set_attr("cy", &emu(h));
@@ -510,14 +522,14 @@ impl Editor {
         self.change
     }
     /// Paragraph (of the tree) that contains an element.
-    fn paragraph_of(&self, id: u32) -> Option<u32> {
+    pub(super) fn paragraph_of(&self, id: u32) -> Option<u32> {
         let root = self.root(id);
         let c = root.path(id)?;
         let k = (0..c.len()).rev().find(|k| root.at_path(&c[..*k]).is_some_and(|x| x.is("p")))?;
         root.at_path(&c[..k]).map(|p| p.id)
     }
     /// Removes the drawing, and its run if it is left empty.
-    fn take_drawing(x: &mut Elem, id: u32) -> Option<Elem> {
+    pub(super) fn take_drawing(x: &mut Elem, id: u32) -> Option<Elem> {
         let c = path(x, id)?;
         let (k, parent) = c.split_last()?;
         let r = x.at_path_mut(parent)?;

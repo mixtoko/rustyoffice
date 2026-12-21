@@ -149,7 +149,7 @@ fn page_and_table_kinds() -> Editor {
     s = e.write(s, "Cuatro", &[]).unwrap();
     let first = e.start();
     e.insert_note((first, first), false).unwrap();
-    e.set_note_numbering((first, first), false, &NoteNumbering { format: "upperRoman".into(), start: 4 }).unwrap();
+    e.set_note_numbering((first, first), false, &note_rules()).unwrap();
     let two = e.neighbor(first.p, 1).unwrap();
     let two = TextPos { p: two, i: 0 };
     let t = e.insert_table((first, first), 2, 3).unwrap();
@@ -162,6 +162,9 @@ fn page_and_table_kinds() -> Editor {
     e.set_column_layout(s, &ColumnLayout { count: 3, gap: 18., line: true, widths: vec![72., 108., 0.] }).unwrap();
     e
 }
+fn note_rules() -> NoteNumbering {
+    NoteNumbering { format: "upperRoman".into(), start: 4, restart: document::NoteRestart::Page, place: document::NotePlace::Beneath }
+}
 fn check_pages_and_tables(mut e: Editor, from: &str) {
     let wide: Vec<bool> = e.doc.sections.iter().map(|s| s.width > s.height).collect();
     assert_eq!(wide, [false, true, false], "{from}");
@@ -169,7 +172,7 @@ fn check_pages_and_tables(mut e: Editor, from: &str) {
     assert_eq!(s.columns, 3, "{from}");
     let w: Vec<f32> = s.column_widths.iter().map(|c| c.0.round()).collect();
     assert!((w[0] - 72.).abs() < 3. && (w[1] - 108.).abs() < 3. && s.column_line, "{from}: {w:?}");
-    assert_eq!(e.note_numbering(false), NoteNumbering { format: "upperRoman".into(), start: 4 }, "{from}");
+    assert_eq!(e.note_numbering(false), note_rules(), "{from}");
     assert_eq!(e.doc.notes[0].mark, "IV", "{from}");
     let t = e.doc.sections[0].blocks.iter().find_map(|b| if let document::Block::Table(t) = b { Some(t) } else { None }).unwrap();
     assert!(t.grid.len() == 4 && (t.grid[0] - 85.).abs() < 1.5, "{from}: {:?}", t.grid);

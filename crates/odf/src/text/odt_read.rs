@@ -256,7 +256,7 @@ impl<'a> Reader<'a> {
         }
         self.doc.sections = std::mem::take(&mut self.sections);
         super::typography::settle_hyphenation(&mut self.doc);
-        if self.doc.sections.iter().all(|s| s.blocks.is_empty()) {
+        if !super::named_sections::any_visible(self.doc.sections.iter().flat_map(|s| &s.blocks)) {
             self.doc.sections.last_mut().unwrap().blocks.push(Block::P(Paragraph::default()));
         }
         Ok(())
@@ -698,10 +698,20 @@ impl<'a> Reader<'a> {
     fn cut(&mut self, page: Page, continuous: bool) {
         let only = self.sections.len() == 1;
         let s = self.sections.last_mut().unwrap();
-        if s.blocks.is_empty() && only && !continuous {
+        // The named sections that have just started do so in the new one.
+        let k = s.blocks.iter().rposition(|b| !matches!(b, Block::Open(_))).map_or(0, |k| k + 1);
+        let open = s.blocks.split_off(k);
+        // Nobody sees the page of what is hidden at the start.
+        if only && !continuous && !super::named_sections::any_visible(&s.blocks) {
             s.page = page;
+            s.blocks.extend(open);
             return;
         }
+        self.new_section(page, continuous);
+        self.set(open);
+    }
+    fn new_section(&mut self, page: Page, continuous: bool) {
+        let s = self.sections.last_mut().unwrap();
         if s.blocks.is_empty() {
             let c = s.continuous;
             *s = Section { page, continuous: continuous && c, blocks: vec![] };
@@ -746,13 +756,18 @@ impl<'a> Reader<'a> {
                     p.column_gap = g.unwrap_or(p.column_gap);
                     self.cut(p, true);
                 }
-                if c.attr("text:display") == Some("none") {
-                    self.doc.warn("Las secciones ocultas no se muestran.");
-                } else {
-                    for x in c.elems() {
-                        self.in_body(x);
-                    }
+                let named = super::named_sections::from_odt(c, &mut self.doc);
+                let name = named.as_ref().map(|s| s.name.clone());
+                self.set(named.into_iter().map(|s| Block::Open(Box::new(s))).collect());
+                for x in c.elems() {
+                    self.in_body(x);
                 }
+                // The frames that are left go in it.
+                if !self.loose.is_empty() && name.is_some() {
+                    let ins = std::mem::take(&mut self.loose);
+                    self.set(vec![Block::P(Paragraph { ins, ..Default::default() })]);
+                }
+                self.set(name.into_iter().map(Block::Close).collect());
                 if multi {
                     let mut p = self.page.clone();
                     p.page_num_start = None;
@@ -826,7 +841,13 @@ impl<'a> Reader<'a> {
                 v
             }
             "table:table" => vec![Block::T(self.table(c))],
-            "text:section" | "text:index-body" | "text:index-title" => self.blocks(c),
+            "text:section" => {
+                let named = super::named_sections::from_odt(c, &mut self.doc);
+                let name = named.as_ref().map(|s| s.name.clone());
+                let inside = self.blocks(c);
+                named.map(|s| Block::Open(Box::new(s))).into_iter().chain(inside).chain(name.map(Block::Close)).collect()
+            }
+            "text:index-body" | "text:index-title" => self.blocks(c),
             _ if super::references::odf_index(c).is_some() => {
                 let mut x = super::references::odf_index(c).unwrap_or_default();
                 for y in c.child("text:index-body").into_iter().flat_map(|b| b.elems()) {

@@ -308,7 +308,6 @@ El documento está anidado demasiado hondo.	Le document est trop profondément i
 El documento es demasiado grande.	Le document est trop volumineux.
 No es un documento de texto ODF.	Ce n'est pas un document texte ODF.
 Las macros no se ejecutan ni se conservan al guardar.	Les macros ne s'exécutent pas et ne sont pas conservées à l'enregistrement.
-Las secciones ocultas no se muestran.	Les sections masquées ne sont pas affichées.
 Los índices se ven como texto: no se actualizan.	Les index s'affichent comme du texte : ils ne sont pas mis à jour.
 Las formas de dibujo no se ven.	Les formes de dessin ne s'affichent pas.
 Los objetos incrustados se ven como imagen fija.	Les objets incorporés s'affichent sous forme d'images fixes.
@@ -810,3 +809,25 @@ Son demasiados minigráficos	Trop de sparklines
 no se puede escribir	écriture impossible
 Un CSV solo guarda valores: guárdalo como Excel u ODS	Un CSV ne garde que des valeurs : enregistrez-le en Excel ou ODS
 las formas libres se ven como rectángulos	les formes libres s'affichent sous forme de rectangles
+el grupo está girado: no se puede desagrupar	le groupe est pivoté : il ne peut pas être dissocié
+el grupo está vacío	le groupe est vide
+el grupo tiene dentro algo que no se puede sacar	le groupe contient un élément qui ne peut pas en être sorti
+elige varios objetos con Mayús y un clic en cada uno	choisissez plusieurs objets avec Maj et un clic sur chacun
+eso no es un grupo	ce n’est pas un groupe
+los objetos en línea con el texto no se agrupan: elige antes otro ajuste	les objets alignés sur le texte ne se groupent pas : choisissez d’abord un autre habillage
+los objetos tienen que estar en el mismo texto	les objets doivent être dans le même texte
+solo se agrupan formas e imágenes	seules les formes et les images se groupent
+ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	il y a là une section masquée ou protégée : affichez-la ou déprotégez-la d’abord
+aquí no se puede poner una sección	une section ne peut pas être placée ici
+el texto está en una sección protegida	le texte est dans une section protégée
+esa sección ya no está	cette section n’existe plus
+la sección necesita un nombre	la section a besoin d’un nom
+la selección corta un índice o un campo: cógelo entero	la sélection coupe un index ou un champ : prenez-le en entier
+la selección no está en un solo texto	la sélection n’est pas dans un seul texte
+ya hay una sección con ese nombre	une section porte déjà ce nom
+dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	un saut de section ne tient pas dans une section nommée : placez-le avant ou après
+lo que hay en las secciones ocultas no se guarda	le contenu des sections masquées n’est pas enregistré
+La contraseña de las secciones protegidas no se conserva.	Le mot de passe des sections protégées n’est pas conservé.
+Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Les sections liées à un autre fichier sont enregistrées avec leur contenu, sans le lien.
+Las secciones que se ocultan con una condición se quedan como están ahora.	Les sections masquées par une condition restent telles qu’elles sont maintenant.
+Las notas que se numeran por capítulo se cuentan por sección.	Les notes numérotées par chapitre sont comptées par section.

@@ -22,11 +22,14 @@ mod drag_text;
 mod table_size;
 mod sections_ui;
 mod frame_ui;
+mod groups_ui;
 pub(super) use typography_ui::MORE_FIELDS;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod page_tests;
+#[cfg(test)]
+mod gallery_tests;
 #[cfg(test)]
 mod ruler_tests;
 #[cfg(test)]
@@ -132,6 +135,10 @@ pub(super) enum Am {
     TurnPage,
     ColumnsDialog,
     NotesDialog,
+    NamedSections,
+    /// The objects chosen in a group, or a group taken apart.
+    Group,
+    Ungroup,
     MoreShapes,
     AutoText,
     TableSize,
@@ -276,7 +283,8 @@ impl App {
             Am::ReferencesMenu | Am::Reference | Am::Contents | Am::Citation | Am::Sources | Am::Bibliography | Am::UpdateAll => self.reference_cmd(a),
             Am::HyphenOptions => self.hyphen_options_dialog(),
             Am::FramePosition => self.frame_position_dialog(),
-            Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::MoreShapes => return self.sections_cmd(a),
+            Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
+            Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),
             Am::AutoText => self.autotext_cmd(),
             Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
             Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),

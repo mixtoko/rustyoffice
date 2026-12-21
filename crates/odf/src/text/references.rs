@@ -346,6 +346,7 @@ fn each_paragraph(b: &[Block], f: &mut dyn FnMut(&Paragraph)) {
                 each_paragraph(&x.title, f);
                 each_paragraph(&x.blocks, f);
             }
+            Block::Open(_) | Block::Close(_) => {}
         }
     }
 }
@@ -480,18 +481,55 @@ pub fn docx_note_numbers(s: &E, d: &mut Doc) {
         if let Some(n) = val("w:numStart").and_then(|v| v.parse::<u32>().ok()) {
             d.note_numbers[k].start = n.clamp(1, 32767);
         }
+        match val("w:numRestart") {
+            Some("eachSect") => d.note_numbers[k].restart = NoteRestart::Section,
+            Some("eachPage") if k == 0 => d.note_numbers[k].restart = NoteRestart::Page,
+            _ => {}
+        }
+        match val("w:pos") {
+            Some("beneathText") if k == 0 => d.note_numbers[k].place = NotePlace::Beneath,
+            Some("sectEnd" | "docEnd") if k == 0 => d.note_numbers[k].place = NotePlace::End,
+            _ => {}
+        }
     }
 }
 pub fn note_numbers_xml(d: &Doc, k: usize) -> String {
     let (n, usual) = (&d.note_numbers[k], &NoteNumbers::usual()[k]);
-    let mut o = String::new();
+    let mut o = match n.place {
+        NotePlace::Foot => String::new(),
+        NotePlace::Beneath => "<w:pos w:val=\"beneathText\"/>".into(),
+        NotePlace::End => "<w:pos w:val=\"docEnd\"/>".into(),
+    };
     if !n.format.is_empty() && n.format != usual.format {
         o += &format!("<w:numFmt w:val=\"{}\"/>", xml_escape(&n.format));
     }
     if n.start > 1 {
         o += &format!("<w:numStart w:val=\"{}\"/>", n.start);
     }
+    match n.restart {
+        NoteRestart::Never => {}
+        NoteRestart::Section => o += "<w:numRestart w:val=\"eachSect\"/>",
+        NoteRestart::Page => o += "<w:numRestart w:val=\"eachPage\"/>",
+    }
     o
+}
+/// Where the notes start again and where they go, as `text:notes-configuration` says it.
+pub fn odt_note_rules(n: &NoteNumbers, endnotes: bool) -> String {
+    let restart = match n.restart {
+        NoteRestart::Never => "document",
+        NoteRestart::Section => "chapter",
+        NoteRestart::Page => "page",
+    };
+    let place = match n.place {
+        NotePlace::Foot => "page",
+        NotePlace::Beneath => "text",
+        NotePlace::End => "document",
+    };
+    match (endnotes, n.restart) {
+        (true, NoteRestart::Never) => String::new(),
+        (true, _) => format!(" text:start-numbering-at=\"{restart}\""),
+        _ => format!(" text:footnotes-position=\"{place}\" text:start-numbering-at=\"{restart}\""),
+    }
 }
 /// `text:notes-configuration`: its first number is one less.
 pub fn odt_note_numbers(styles: &E, d: &mut Doc) {
@@ -506,6 +544,19 @@ pub fn odt_note_numbers(styles: &E, d: &mut Doc) {
             _ => "decimal",
         };
         let start = c.attr("text:start-value").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).min(32766) + 1;
-        d.note_numbers[k] = NoteNumbers { format: f.into(), start };
+        let restart = match c.attr("text:start-numbering-at") {
+            Some("page") if k == 0 => NoteRestart::Page,
+            Some("chapter") => NoteRestart::Section,
+            _ => NoteRestart::Never,
+        };
+        let place = match c.attr("text:footnotes-position") {
+            Some("text") if k == 0 => NotePlace::Beneath,
+            Some("document" | "section") if k == 0 => NotePlace::End,
+            _ => NotePlace::Foot,
+        };
+        if restart == NoteRestart::Section {
+            d.warn("Las notas que se numeran por capítulo se cuentan por sección.");
+        }
+        d.note_numbers[k] = NoteNumbers { format: f.into(), start, restart, place };
     }
 }

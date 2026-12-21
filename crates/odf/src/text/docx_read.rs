@@ -563,8 +563,12 @@ impl L<'_> {
                     }
                     return;
                 }
-                // Word needs a paragraph to close the section after a table; that one is not visible.
-                let only_closer = s.is_some() && p.ins.is_empty() && matches!(blocks.last(), Some(Block::T(_)));
+                // Word needs a paragraph to close the section after a table or a named section; that one is not visible.
+                let only_closer = s.is_some() && p.ins.is_empty() && match blocks.last() {
+                    Some(Block::T(_)) => true,
+                    Some(Block::Close(_)) => super::named_sections::any_visible(&*blocks),
+                    _ => false,
+                };
                 if !only_closer {
                     blocks.push(Block::P(p));
                 }
@@ -572,6 +576,26 @@ impl L<'_> {
                     let s = self.section(Some(s), std::mem::take(blocks), headers);
                     self.doc.sections.push(s);
                 }
+            }
+            "w:sdt" if self.index.is_none() && super::named_sections::from_sdt(c).is_some() => {
+                let s = super::named_sections::from_sdt(c).unwrap_or_default();
+                let Some(x) = c.child("w:sdtContent") else { return };
+                let (name, hidden) = (s.name.clone(), s.hidden);
+                if !super::named_sections::goes_on(self.doc.sections.last_mut(), blocks, &s) {
+                    blocks.push(Block::Open(Box::new(s)));
+                }
+                let before;
+                let x = if hidden {
+                    before = super::named_sections::shown(x);
+                    &before
+                } else {
+                    x
+                };
+                for y in x.elems() {
+                    self.in_body(y, blocks, headers);
+                }
+                blocks.extend(self.index.take().map(Block::Index));
+                blocks.push(Block::Close(name));
             }
             "w:sdt" | "w:customXml" => {
                 let gallery = c.child("w:sdtPr").and_then(|p| p.child("w:docPartObj")).and_then(|p| val(p, "w:docPartGallery"));
@@ -625,7 +649,13 @@ impl L<'_> {
                 self.tables -= 1;
                 vec![Block::T(t)]
             }
-            "w:sdt" => c.child("w:sdtContent").map(|x| self.blocks(x)).unwrap_or_default(),
+            "w:sdt" => {
+                let Some(x) = c.child("w:sdtContent") else { return vec![] };
+                let Some(s) = super::named_sections::from_sdt(c) else { return self.blocks(x) };
+                let name = s.name.clone();
+                let inside = if s.hidden { self.blocks(&super::named_sections::shown(x)) } else { self.blocks(x) };
+                std::iter::once(Block::Open(Box::new(s))).chain(inside).chain([Block::Close(name)]).collect()
+            }
             "w:customXml" => self.blocks(c),
             "w:altChunk" => {
                 self.doc.warn("Hay contenido incrustado de otro formato que no se ve.");
