@@ -24,6 +24,7 @@ pub(super) use letters::{SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERL
 mod mailings;
 mod names;
 mod pages;
+mod header_footer;
 #[cfg(test)]
 pub(super) use names::Cmd as NameOp;
 mod paste;

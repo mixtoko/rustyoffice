@@ -2345,16 +2345,7 @@ impl Ods {
             o.push_str(&format!(" firstPageNumber=\"{n}\" useFirstPageNumber=\"1\""));
         }
         o.push_str("/>");
-        if !p.header.is_empty() || !p.footer.is_empty() {
-            o.push_str("<headerFooter>");
-            if !p.header.is_empty() {
-                o.push_str(&format!("<oddHeader>{}</oddHeader>", escaped(&p.header)));
-            }
-            if !p.footer.is_empty() {
-                o.push_str(&format!("<oddFooter>{}</oddFooter>", escaped(&p.footer)));
-            }
-            o.push_str("</headerFooter>");
-        }
+        o.push_str(&p.header_footer);
         for (n, v, max) in [("rowBreaks", &h.breaks.0, MAX_COLS - 1), ("colBreaks", &h.breaks.1, MAX_ROWS - 1)] {
             if !v.is_empty() {
                 let v = &v[..v.len().min(1026)];
@@ -2421,20 +2412,14 @@ impl Ods {
             };
             header_height = (header_height_of("header-style").unwrap_or(0.), header_height_of("footer-style").unwrap_or(0.));
         }
-        let visible = |k: &str| master_page.child(k).filter(|c| c.attr("display") != Some("false"));
-        if let Some(c) = visible("header") {
-            p.header = header(c);
-        }
-        if let Some(c) = visible("footer") {
-            p.footer = header(c);
-        }
+        p.header_footer = super::header_footer::xlsx(master_page, &header);
         // In Excel the top margin reaches the body; in ODF, the header.
         p.margins[4] = p.margins[2];
         p.margins[5] = p.margins[3];
-        if !p.header.is_empty() {
+        if p.header_footer.contains("Header>") {
             p.margins[2] += header_height.0;
         }
-        if !p.footer.is_empty() {
+        if p.header_footer.contains("Footer>") {
             p.margins[3] += header_height.1;
         }
         Some(p)
@@ -2562,8 +2547,8 @@ struct Page {
     center: (bool, bool),
     rows_first: bool,
     first_line: Option<u32>,
-    header: String,
-    footer: String,
+    /// `headerFooter`, already as Excel writes it.
+    header_footer: String,
 }
 impl Default for Page {
     /// LibreOffice's margins when the document has no page layout.
@@ -2579,8 +2564,7 @@ impl Default for Page {
             center: (false, false),
             rows_first: false,
             first_line: None,
-            header: String::new(),
-            footer: String::new(),
+            header_footer: String::new(),
         }
     }
 }

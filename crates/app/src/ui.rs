@@ -19,6 +19,7 @@ mod outline;
 mod printer;
 mod print;
 mod data;
+mod data_tools;
 mod pivot;
 mod group;
 mod import;
@@ -434,6 +435,8 @@ enum Drag {
     Impress,
     /// A bar of a split window.
     Split { rows: bool },
+    /// A page break line of a sheet.
+    Break,
 }
 
 pub struct App {
@@ -1965,6 +1968,7 @@ impl App {
                 }
                 return (true, if rows { Cursor::RowResize } else { Cursor::ColResize });
             }
+            Drag::Break => return self.break_drag(x, y),
             Drag::Impress => return self.slides_drag(x, y),
             Drag::No => {}
         }
@@ -1978,6 +1982,8 @@ impl App {
                     if let Some(rows) = v.split_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
                     } else if let Some((rows, _)) = v.border_at(x, y) {
+                        if rows { Cursor::RowResize } else { Cursor::ColResize }
+                    } else if let Some((rows, _)) = v.break_at(x, y) {
                         if rows { Cursor::RowResize } else { Cursor::ColResize }
                     } else if let Some((_, size)) = v.object_at(x, y) {
                         if size { Cursor::Crosshair } else { Cursor::Arrow }
@@ -2165,6 +2171,7 @@ impl App {
             }
             Drag::Border { rows, i } => self.release_border(rows, i, x, y),
             Drag::Split { rows } => self.release_split(rows, x, y),
+            Drag::Break => self.release_break(x, y),
             Drag::WriterLayout => self.layout_release(x, y),
             Drag::Object { i, size } => {
                 let d = (x - self.pressed.0, y - self.pressed.1);
@@ -2649,6 +2656,8 @@ impl App {
 mod sheet_tests;
 #[cfg(test)]
 mod data_tests;
+#[cfg(test)]
+mod data_tools_tests;
 #[cfg(test)]
 mod calc_tests;
 #[cfg(test)]

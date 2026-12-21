@@ -1,0 +1,298 @@
+//! Filters by the colour of the cells or of their letters, and the advanced filter, whose
+//! criteria are written in cells.
+use crate::edit::{Content, Editor, MAX_CELLS, R};
+use crate::eval::{cell_value, Ctx, Value};
+use crate::filter::{Comparison, Condition, Criterion, Filter};
+use ooxml::theme::Color;
+use crate::{Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
+use std::collections::{BTreeMap, HashSet};
+
+/// Most colours offered for a column.
+const MAX_COLORS: usize = 24;
+
+impl Workbook {
+    /// The colour a cell shows, its own or the one of a conditional format: background or
+    /// letters. `None` is no background, or the automatic colour.
+    pub fn shown_color(&self, h: &Sheet, f: u32, c: u32, background: bool) -> Option<Color> {
+        let own = || {
+            let e = self.styles.style(h.style(f, c));
+            if background { e.fill } else { self.styles.font(e).color }
+        };
+        if h.conditional.is_empty() {
+            return own();
+        }
+        let effect = crate::conditional::effect(self, h, f, c);
+        effect.and_then(|e| if background { e.dxf.fill } else { e.dxf.color }).or_else(own)
+    }
+    /// Colours of a filter column, in order of appearance: backgrounds and letters. A list is
+    /// empty when there is nothing to choose from.
+    pub fn filter_colors(&self, h: &Sheet, col: u32) -> [Vec<Option<Color>>; 2] {
+        let Some(g) = &h.filter else { return [vec![], vec![]] };
+        let last = g.range.f1.min(h.used.0.saturating_sub(1));
+        [true, false].map(|background| {
+            let mut v: Vec<Option<Color>> = vec![];
+            for f in g.range.f0 + 1..=last {
+                let k = self.shown_color(h, f, col, background);
+                if v.last() != Some(&k) && !v.contains(&k) {
+                    v.push(k);
+                    if v.len() >= MAX_COLORS {
+                        break;
+                    }
+                }
+            }
+            if v.len() < 2 { vec![] } else { v }
+        })
+    }
+}
+
+impl Editor {
+    /// Shows only the rows whose cell in that column has that background or letter colour.
+    pub fn filter_by_color(&mut self, l: &mut Workbook, i: usize, col: u32, background: bool, color: Option<Color>) -> R<()> {
+        if self.is_csv() || l.sheets[i].filter.is_none() {
+            return self.filter_by(l, i, col, Some(Criterion::Color { background, color, dxf: 0 }), None);
+        }
+        let f = crate::rules::Format { fill: color.filter(|_| background), color: color.filter(|_| !background), ..Default::default() };
+        let r = l.sheets[i].filter.as_ref().map_or(Range::single(0, 0), |g| g.range);
+        self.whole(l, (i, Range { f1: r.f0, ..r }), |s, l| {
+            let dxf = s.dxf(l, &f)?;
+            s.unrecorded(|s| s.filter_by(l, i, col, Some(Criterion::Color { background, color, dxf }), None))
+        })
+    }
+}
+
+/// Where the rows that pass an advanced filter go.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Destination {
+    /// The other rows are hidden.
+    InPlace,
+    /// A copy that starts at that cell of that sheet. If there are titles of the data there, only
+    /// those columns are copied.
+    Copy(usize, u32, u32),
+}
+
+/// A cell of criteria, ready to test rows.
+enum Test {
+    Column(u32, Condition),
+    /// A formula: true or false for the first row of data, and shifted for the others.
+    Formula(Box<crate::parse::Expr>),
+}
+
+/// What a criteria cell says: `>5`, `<>x`, `=abc`, or `abc`, which is «begins with abc».
+fn condition(l: &Workbook, v: &Value) -> Condition {
+    let Value::Txt(t) = v else {
+        return Condition { op: Comparison::Equals, value: v.txt() };
+    };
+    let ops = [("<=", Comparison::LessOrEqual), (">=", Comparison::GreaterOrEqual), ("<>", Comparison::NotEquals), ("<", Comparison::LessThan), (">", Comparison::Greater), ("=", Comparison::Equals)];
+    let (op, rest, typed) = ops.iter().find_map(|o| t.strip_prefix(o.0).map(|r| (o.1, r, true))).unwrap_or((Comparison::Equals, t, false));
+    let value = match crate::input::number(rest.trim(), crate::eval::today(l.f1904), l.f1904) {
+        Some((n, _)) => n.to_string(),
+        None if !typed && !rest.is_empty() => format!("{rest}*"),
+        None => rest.to_string(),
+    };
+    Condition { op, value }
+}
+
+impl Workbook {
+    /// The rows of `data` (its first row are the titles) that pass the criteria: titles in the
+    /// first row, and below, rows of conditions; a row passes if it meets all those of any of them.
+    fn advanced_rows(&self, i: usize, data: Range, (ci, crit): (usize, Range)) -> R<Vec<u32>> {
+        let (h, k) = (&self.sheets[i], &self.sheets[ci]);
+        let title = |h: &Sheet, f: u32, c: u32| cell_value(self, h, f, c).txt().trim().to_lowercase();
+        let titles: Vec<String> = (data.c0..=data.c1).map(|c| title(h, data.f0, c)).collect();
+        let mut rows: Vec<Vec<Test>> = vec![];
+        for f in crit.f0 + 1..=crit.f1.min(k.used.0.max(crit.f0 + 1)) {
+            let mut v = vec![];
+            for c in crit.c0..=crit.c1 {
+                let x = cell_value(self, k, f, c);
+                if x == Value::Empty {
+                    continue;
+                }
+                let t = title(k, crit.f0, c);
+                match titles.iter().position(|x| *x == t).filter(|_| !t.is_empty()) {
+                    Some(n) => v.push(Test::Column(data.c0 + n as u32, condition(self, &x))),
+                    None => {
+                        let e = k.formula(f, c).and_then(|t| crate::parse::parse(&t)).ok_or_else(|| "Los títulos de los criterios tienen que ser los de los datos".to_string())?;
+                        v.push(Test::Formula(Box::new(e)));
+                    }
+                }
+            }
+            rows.push(v);
+        }
+        if rows.is_empty() {
+            return Err("Debajo de los títulos de los criterios tiene que haber condiciones".into());
+        }
+        let passes = |f: u32| {
+            rows.iter().any(|r| {
+                r.iter().all(|t| match t {
+                    Test::Column(c, k) => {
+                        let cell = h.cell(f, *c);
+                        k.matches(&self.visible(h, f, *c), cell.and_then(|x| self.number(x)))
+                    }
+                    Test::Formula(e) => Ctx::new(self, k, (f, 0), (data.f0 + 1, 0)).eval(e).as_bool(),
+                })
+            })
+        };
+        Ok((data.f0 + 1..=data.f1.min(h.used.0.saturating_sub(1))).filter(|f| passes(*f)).collect())
+    }
+}
+
+impl Editor {
+    /// Advanced filter: only the rows of `data` that pass the criteria, hiding the others or
+    /// copying them elsewhere. With `unique`, equal rows come out once. Returns how many.
+    pub fn advanced_filter(&mut self, l: &mut Workbook, i: usize, data: Range, criteria: Option<(usize, Range)>, to: Destination, unique: bool) -> R<usize> {
+        if data.f1 <= data.f0 {
+            return Err("El filtro necesita una fila de títulos y datos debajo".into());
+        }
+        if l.sheets.get(i).is_none() || criteria.is_some_and(|c| c.0 >= l.sheets.len()) {
+            return Err("No existe esa hoja".into());
+        }
+        let last = data.f1.min(l.sheets[i].used.0.saturating_sub(1));
+        let mut rows: Vec<u32> = match criteria {
+            Some(c) => l.advanced_rows(i, data, c)?,
+            None => (data.f0 + 1..=last).collect(),
+        };
+        if unique {
+            let mut seen = HashSet::new();
+            let h = &l.sheets[i];
+            rows.retain(|f| seen.insert((data.c0..=data.c1).map(|c| l.visible(h, *f, c).trim().to_lowercase()).collect::<Vec<_>>()));
+        }
+        let n = rows.len();
+        match to {
+            Destination::InPlace => {
+                crate::protection::allowed(&l.sheets[i], crate::protection::Permission::Filter)?;
+                self.show_only(l, i, (data.f0 + 1, last), &|f| rows.binary_search(&f).is_ok())?;
+            }
+            Destination::Copy(j, f0, c0) => {
+                let h = &l.sheets[i];
+                let title = |i: usize, f: u32, c: u32| cell_value(l, &l.sheets[i], f, c).txt().trim().to_lowercase();
+                // Titles already there say which columns, and in what order.
+                let there: Vec<u32> = (c0..MAX_COLS).map(|c| title(j, f0, c)).take_while(|t| !t.is_empty()).map_while(|t| (data.c0..=data.c1).find(|c| title(i, data.f0, *c) == t)).collect();
+                let cols: Vec<u32> = if there.is_empty() { (data.c0..=data.c1).collect() } else { there };
+                if f0 as usize + n >= MAX_ROWS as usize || c0 as usize + cols.len() > MAX_COLS as usize {
+                    return Err("No cabe en la hoja a partir de esa celda".into());
+                }
+                if (n as u64 + 1) * cols.len() as u64 > MAX_CELLS as u64 {
+                    return Err("Son demasiadas celdas de una vez".into());
+                }
+                let dest = Range { f0, c0, f1: f0 + n as u32, c1: c0 + cols.len() as u32 - 1 };
+                if i == j && dest.f0 <= data.f1 && dest.f1 >= data.f0 && dest.c0 <= data.c1 && dest.c1 >= data.c0 {
+                    return Err("La copia no puede caer encima de los datos".into());
+                }
+                let mut v = vec![];
+                for (k, f) in std::iter::once(&data.f0).chain(&rows).enumerate() {
+                    for (m, c) in cols.iter().enumerate() {
+                        // Values, as Excel does: a formula would point somewhere else.
+                        let x = Content::from_value(cell_value(l, h, *f, *c));
+                        v.push((f0 + k as u32, c0 + m as u32, Some(x), Some(h.style(*f, *c))));
+                    }
+                }
+                self.change(l, j, v, dest)?;
+            }
+        }
+        Ok(n)
+    }
+    /// Shows every row of the used part of a sheet again: what a filter hid, and by hand.
+    pub fn show_all_rows(&mut self, l: &mut Workbook, i: usize) -> R<()> {
+        if l.sheets[i].filter.as_ref().is_some_and(|g| !g.criteria.is_empty()) {
+            let r = l.sheets[i].filter.as_ref().map(|g| g.range);
+            return self.with_filter(l, i, |_| Ok(r.map(|range| Filter { range, criteria: BTreeMap::new() })));
+        }
+        crate::protection::allowed(&l.sheets[i], crate::protection::Permission::Filter)?;
+        let last = l.sheets[i].used.0.saturating_sub(1);
+        self.show_only(l, i, (0, last), &|_| true)
+    }
+    fn show_only(&mut self, l: &mut Workbook, i: usize, (a, b): (u32, u32), show: &dyn Fn(u32) -> bool) -> R<()> {
+        if a > b || (a..=b).all(|f| show(f) == (l.sheets[i].height.size(f) > 0.)) {
+            return Ok(());
+        }
+        let r = Range { f0: a, c0: 0, f1: a, c1: 0 };
+        if self.is_csv() {
+            self.set_shown(l, i, None, (a, b), show);
+            return Ok(());
+        }
+        let g = l.sheets[i].filter.clone();
+        self.whole(l, (i, r), |s, l| {
+            s.set_shown(l, i, g, (a, b), show);
+            Ok(())
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Restyle;
+
+    fn book() -> (Workbook, Editor) {
+        let mut q = crate::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        let rows = [["Zona", "Ventas"], ["Norte", "10"], ["Sur", "20"], ["Norte", "30"], ["Este", "5"], ["norte", "10"]];
+        let v = rows.iter().enumerate().flat_map(|(f, r)| r.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect();
+        e.write(&mut l, 0, v).unwrap();
+        (l, e)
+    }
+    fn shown(l: &Workbook) -> Vec<u32> {
+        (1..6).filter(|f| l.sheets[0].height.size(*f) > 0.).collect()
+    }
+    fn reread(e: &mut Editor, l: &Workbook) -> Workbook {
+        Workbook::from_package(&mut ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap(), &mut |_| {}).unwrap()
+    }
+    fn write(e: &mut Editor, l: &mut Workbook, v: &[(&str, &str)]) {
+        e.write(l, 0, v.iter().map(|(a, t)| crate::cell_ref(a).map(|p| (p.0, p.1, t.to_string())).unwrap()).collect()).unwrap();
+    }
+    const DATA: Range = Range { f0: 0, c0: 0, f1: 5, c1: 1 };
+
+    #[test]
+    fn by_color() {
+        let (mut l, mut e) = book();
+        e.style(&mut l, 0, Range::read("A2:A3").unwrap(), &|_, _| vec![Restyle::Fill(Some(0xFFFF00))]).unwrap();
+        e.style(&mut l, 0, Range::read("B4").unwrap(), &|_, _| vec![Restyle::Color(Some(0xFF0000))]).unwrap();
+        e.filter_values(&mut l, 0, Some(DATA)).unwrap();
+        assert_eq!(l.filter_colors(&l.sheets[0], 0), [vec![Some(0xFFFF00), None], vec![]]);
+        e.filter_by_color(&mut l, 0, 0, true, Some(0xFFFF00)).unwrap();
+        assert_eq!(shown(&l), [1, 2]);
+        let m = reread(&mut e, &l);
+        assert_eq!(m.sheets[0].filter.as_ref().unwrap().criteria, l.sheets[0].filter.as_ref().unwrap().criteria);
+        assert_eq!(shown(&m), [1, 2]);
+        e.filter_by_color(&mut l, 0, 0, true, None).unwrap();
+        assert_eq!(shown(&l), [3, 4, 5]);
+        assert_eq!(reread(&mut e, &l).sheets[0].filter, l.sheets[0].filter);
+        e.filter_by_color(&mut l, 0, 1, false, Some(0xFF0000)).unwrap();
+        assert_eq!(shown(&l), [3]);
+        assert_eq!(reread(&mut e, &l).sheets[0].filter, l.sheets[0].filter);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(shown(&l), [3, 4, 5]);
+    }
+
+    #[test]
+    fn criteria_in_cells() {
+        let (mut l, mut e) = book();
+        // Norte with at least 20, or Este.
+        write(&mut e, &mut l, &[("D1", "ventas"), ("E1", "Zona"), ("D2", ">=20"), ("E2", "nor"), ("E3", "Este")]);
+        let c = Some((0, Range::read("D1:E3").unwrap()));
+        assert_eq!(e.advanced_filter(&mut l, 0, DATA, c, Destination::InPlace, false), Ok(2));
+        assert_eq!(shown(&l), [3, 4]);
+        assert_eq!(shown(&reread(&mut e, &l)), [3, 4]);
+        e.show_all_rows(&mut l, 0).unwrap();
+        assert_eq!(shown(&l).len(), 5);
+        e.undo(&mut l, false).unwrap();
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(shown(&l).len(), 5);
+        // Copied, with the titles it finds there.
+        write(&mut e, &mut l, &[("H1", "Ventas")]);
+        assert_eq!(e.advanced_filter(&mut l, 0, DATA, c, Destination::Copy(0, 0, 7), false), Ok(2));
+        assert_eq!([1, 2, 3].map(|f| l.visible(&l.sheets[0], f, 7)), ["30", "5", ""]);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(l.visible(&l.sheets[0], 1, 7), "");
+        // Without repeated ones.
+        assert_eq!(e.advanced_filter(&mut l, 0, DATA, None, Destination::Copy(0, 10, 0), true), Ok(4));
+        assert!(e.advanced_filter(&mut l, 0, DATA, None, Destination::Copy(0, 3, 0), true).is_err());
+        // A formula, written for the first row.
+        write(&mut e, &mut l, &[("F1", "calc"), ("F2", "=B2>PROMEDIO($B$2:$B$6)")]);
+        assert_eq!(e.advanced_filter(&mut l, 0, DATA, Some((0, Range::read("F1:F2").unwrap())), Destination::InPlace, false), Ok(2));
+        assert_eq!(shown(&l), [2, 3]);
+        write(&mut e, &mut l, &[("G1", "nada"), ("G2", "3")]);
+        assert!(e.advanced_filter(&mut l, 0, DATA, Some((0, Range::read("G1:G2").unwrap())), Destination::InPlace, false).is_err());
+    }
+}

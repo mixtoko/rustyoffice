@@ -107,8 +107,6 @@ impl App {
             v.push(op("Quitar área de impresión", "", cmd(SheetOp::Area(false))));
         }
         v.push(op("Impresión de la hoja…", "", opener(Open::SheetPrint)));
-        let breaks = self.break_options();
-        v.extend(breaks);
         let active = self.sheet_view().map(|v| v.idx);
         v.push(rule());
         v.extend(self.protect_option(active));

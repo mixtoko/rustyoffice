@@ -512,8 +512,7 @@ impl ReadState<'_> {
                                 }
                             }
                             b"headerFooter" => {
-                                let t = |k: &str| n.child(k).map(|x| x.text.to_string()).unwrap_or_default();
-                                (h.print.header, h.print.footer) = (t("oddHeader"), t("oddFooter"));
+                                crate::header_footer::read(&n, &mut h.print);
                             }
                             b"rowBreaks" | b"colBreaks" => {
                                 let v = n.all_items("brk").filter(|b| matches!(b.attr("man"), Some("1" | "true"))).filter_map(|b| b.num("id")).take(5000).collect();
@@ -600,7 +599,7 @@ impl ReadState<'_> {
                                 h.conditional.extend(v);
                             }
                             b"dataValidations" => h.validations = crate::validation::read(&n),
-                            b"autoFilter" => h.filter = crate::filter::Filter::read(&n),
+                            b"autoFilter" => h.filter = crate::filter::Filter::read(&n, &self.e.dxf),
                             b"drawing" => drawing = n.rel("id").map(String::from),
                             b"tableParts" => tables = n.all_items("tablePart").filter_map(|t| Some(t.rel("id")?.to_string())).collect(),
                             b"extLst" => {

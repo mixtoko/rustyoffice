@@ -355,7 +355,7 @@ impl Editor {
         })
     }
     /// Format of a rule in the `dxfs` list. Returns its number.
-    fn dxf(&mut self, l: &mut Workbook, f: &Format) -> R<usize> {
+    pub(crate) fn dxf(&mut self, l: &mut Workbook, f: &Format) -> R<usize> {
         let t = self.table_styles()?;
         let n = t.dxf(f)?;
         if t.is_modified {

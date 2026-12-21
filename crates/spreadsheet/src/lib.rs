@@ -4,6 +4,7 @@ pub use ooxml::key;
 pub mod protection;
 pub mod names;
 pub mod pages;
+pub mod header_footer;
 pub mod catalog;
 pub mod wizard;
 pub mod autoinput;
@@ -45,6 +46,7 @@ mod locale_more_tests;
 mod stylize;
 mod structure;
 pub mod filter;
+pub mod filter_more;
 pub mod blank;
 pub mod chunks;
 pub use stylize::{Restyle, BorderSide};
@@ -489,6 +491,9 @@ pub struct Print {
     /// Header and footer text, with Excel's codes.
     pub header: String,
     pub footer: String,
+    /// The ones of even pages and of the first page, if they have their own.
+    pub even: Option<header_footer::Pair>,
+    pub first: Option<header_footer::Pair>,
     /// Manual breaks: the row or column starts a page.
     pub breaks: (Vec<u32>, Vec<u32>),
 }
@@ -521,7 +526,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, centered: (false, false), header: String::new(), footer: String::new(), breaks: (vec![], vec![]) }
+        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {

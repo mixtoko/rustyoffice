@@ -1953,8 +1953,7 @@ impl Xlsx {
             _ => {}
         }
         let hf = w.child("headerFooter");
-        let text = |k: &str| hf.and_then(|h| h.child(k)).map(|x| x.text.clone()).unwrap_or_default();
-        let (tc, tp) = (text("oddHeader"), text("oddFooter"));
+        let hf = super::header_footer::Texts::read(hf);
         // Header height: the distance from the header margin to the body margin.
         let header_height = (up - header).max(0.);
         let footer_height = (bottom - footer).max(0.);
@@ -1969,14 +1968,10 @@ impl Xlsx {
         };
         let layout = format!(
             "<style:page-layout-properties {props} style:writing-mode=\"lr-tb\"/><style:header-style>{}</style:header-style><style:footer-style>{}</style:footer-style>",
-            if tc.is_empty() { String::new() } else { hf_style(header_height, true) },
-            if tp.is_empty() { String::new() } else { hf_style(footer_height, false) }
+            if hf.any(0) { hf_style(header_height, true) } else { String::new() },
+            if hf.any(1) { hf_style(footer_height, false) } else { String::new() }
         );
-        let mut master_page = String::new();
-        master_page.push_str(&if tc.is_empty() { "<style:header style:display=\"false\"/>".into() } else { format!("<style:header>{}</style:header>", odf_header_footer(&tc)) });
-        master_page.push_str("<style:header-left style:display=\"false\"/>");
-        master_page.push_str(&if tp.is_empty() { "<style:footer style:display=\"false\"/>".into() } else { format!("<style:footer>{}</style:footer>", odf_header_footer(&tp)) });
-        master_page.push_str("<style:footer-left style:display=\"false\"/>");
+        let master_page = hf.odf(&odf_header_footer);
         let key = format!("{layout}{master_page}");
         if let Some(i) = self.pages.iter().position(|p| p.0 == key) {
             return if i == 0 { "Default".into() } else { format!("Pagina{}", i + 1) };

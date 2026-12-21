@@ -14,7 +14,10 @@ pub enum Criterion {
     Conditions { y: bool, list: Vec<Condition> },
     /// The `n` largest or smallest values, or that percent of them.
     Top { top: bool, percent: bool, n: f64 },
-    /// Of another kind (by color, above average…): it is respected, but not changed here.
+    /// By the colour of the cell or of its letters; `None` is no background or the automatic
+    /// colour. `dxf` is the format of `styles.xml` that says so.
+    Color { background: bool, color: Option<ooxml::theme::Color>, dxf: usize },
+    /// Of another kind (above average…): it is respected, but not changed here.
     Other,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,6 +76,7 @@ enum Check<'a> {
     Values(&'a BTreeSet<String>),
     Conditions(bool, &'a [Condition]),
     Threshold(bool, f64),
+    Color(bool, Option<ooxml::theme::Color>),
     /// Nothing passes: a top filter on a column without numbers.
     Nothing,
 }
@@ -89,7 +93,7 @@ fn key(s: &str) -> String {
     s.trim().to_lowercase()
 }
 impl Filter {
-    pub(crate) fn read(n: &Node) -> Option<Filter> {
+    pub(crate) fn read(n: &Node, dxfs: &[crate::styles::Dxf]) -> Option<Filter> {
         let range = Range::read(n.attr("ref")?)?;
         let mut criteria = BTreeMap::new();
         for k in n.all_items("filterColumn") {
@@ -123,7 +127,15 @@ impl Filter {
                         Some(n) => Criterion::Top { top: !matches!(t.attr("top"), Some("0" | "false")), percent: matches!(t.attr("percent"), Some("1" | "true")), n },
                         None => Criterion::Other,
                     },
-                    _ => Criterion::Other,
+                    _ => match k.child("colorFilter").filter(|_| k.children.len() == 1).map(|x| (x, x.num::<usize>("dxfId"))) {
+                        Some((x, Some(dxf))) if dxf < dxfs.len() => {
+                            let background = !matches!(x.attr("cellColor"), Some("0" | "false"));
+                            let d = &dxfs[dxf];
+                            // Some programs put the colour of the letters in the fill as well.
+                            Criterion::Color { background, color: if background { d.fill } else { d.color.or(d.fill) }, dxf }
+                        }
+                        _ => Criterion::Other,
+                    },
                 },
             };
             criteria.insert(c, x);
@@ -173,6 +185,17 @@ impl Filter {
                         f.children.push(Child::E(z));
                     }
                     x.children.push(Child::E(f));
+                    e.children.push(Child::E(x));
+                }
+                Criterion::Color { background, dxf, .. } => {
+                    let mut x = a.new(&format!("{pre}filterColumn"));
+                    x.set_attr("colId", &id);
+                    let mut t = a.new(&format!("{pre}colorFilter"));
+                    t.set_attr("dxfId", &dxf.to_string());
+                    if !background {
+                        t.set_attr("cellColor", "0");
+                    }
+                    x.children.push(Child::E(t));
                     e.children.push(Child::E(x));
                 }
                 Criterion::Top { top, percent, n } => {
@@ -269,6 +292,7 @@ impl Workbook {
                             Check::Threshold(*top, v[(k.max(1.) as usize).min(v.len()) - 1])
                         }
                     }
+                    Criterion::Color { background, color, .. } => Check::Color(*background, *color),
                     Criterion::Other => return None,
                 };
                 Some((*c, p))
@@ -284,6 +308,7 @@ impl Workbook {
                 if *y { v.all(|x| x) } else { v.any(|x| x) }
             }
             Check::Threshold(top, u) => h.cell(f, *c).and_then(|x| self.number(x)).is_some_and(|n| if *top { n >= *u } else { n <= *u }),
+            Check::Color(background, k) => self.shown_color(h, f, *c, *background) == *k,
             Check::Nothing => false,
         })
     }
@@ -344,12 +369,12 @@ impl Editor {
                 None => g.criteria.remove(&col),
             };
             if g.criteria.values().any(|k| *k == Criterion::Other) {
-                return Err("Hay otra columna con un filtro especial (por color, por condición…) que aquí no se sabe aplicar".into());
+                return Err("Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar".into());
             }
             Ok(Some(g))
         })
     }
-    fn with_filter(&mut self, l: &mut Workbook, i: usize, f: impl FnOnce(Option<Filter>) -> Result<Option<Filter>, String>) -> Result<(), String> {
+    pub(crate) fn with_filter(&mut self, l: &mut Workbook, i: usize, f: impl FnOnce(Option<Filter>) -> Result<Option<Filter>, String>) -> Result<(), String> {
         let h = &l.sheets[i];
         crate::protection::allowed(h, crate::protection::Permission::Filter)?;
         let old = h.filter.clone();
@@ -372,6 +397,13 @@ impl Editor {
         let h = &l.sheets[i];
         let (a, b) = (r.f0 + 1, r.f1.min(h.used.0.max(r.f0 + 1)));
         let tests = new.as_ref().map(|g| l.tests(h, g, None)).unwrap_or_default();
+        let show: Vec<bool> = (a..=b).map(|f| l.passes(h, f, &tests)).collect();
+        drop(tests);
+        self.set_shown(l, i, new, (a, b), &|f| show[(f - a) as usize]);
+    }
+    /// Hides and shows the rows from `a` to `b`, and leaves `new` as the filter of the sheet.
+    pub(crate) fn set_shown(&mut self, l: &mut Workbook, i: usize, new: Option<Filter>, (a, b): (u32, u32), show: &dyn Fn(u32) -> bool) {
+        let h = &l.sheets[i];
         let mut heights: Vec<(u32, u32, f32)> = vec![];
         for (x, y, t) in h.height.list() {
             heights.push((x, y.min(a), t));
@@ -379,7 +411,7 @@ impl Editor {
         }
         let (mut previous, mut changing) = (h.previous_heights.clone(), vec![]);
         for f in a..=b {
-            let show = l.passes(h, f, &tests);
+            let show = show(f);
             let t = h.height.size(f) as f32;
             let n = match (show, t == 0.) {
                 (false, true) | (true, false) => t,

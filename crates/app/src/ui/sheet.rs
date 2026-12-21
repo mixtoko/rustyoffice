@@ -295,6 +295,10 @@ impl App {
             }
             return Some(Drag::Border { rows, i });
         }
+        if let Some((rows, i)) = v.break_at(x, y) {
+            v.overlay.dragged = Some((rows, i, i));
+            return Some(Drag::Break);
+        }
         if let Some((i, size)) = v.object_at(x, y) {
             v.selected = Some(i);
             return Some(Drag::Object { i, size });

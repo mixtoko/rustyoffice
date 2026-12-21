@@ -416,19 +416,7 @@ fn paper(a: &mut Tree, pre: &str, p: &crate::Print) {
             e.set_attr(k, &format!("{:.4}", p.margin[i] / 72.));
         }
     }
-    let areas = [("oddHeader", &p.header), ("oddFooter", &p.footer)].map(|(n, s)| {
-        let mut x = a.new(&format!("{pre}{n}"));
-        x.set_text(s);
-        x
-    });
-    if let Some(e) = a.root.child_mut("headerFooter") {
-        for (i, x) in areas.into_iter().enumerate() {
-            e.remove(x.local());
-            if !x.text().is_empty() {
-                e.children.insert(i.min(e.children.len()), Child::E(x));
-            }
-        }
-    }
+    crate::header_footer::write(a, pre, p);
     if let Some(e) = a.root.child_mut("pageSetup") {
         // The printer settings would override the ones here.
         ["id", "fitToWidth", "fitToHeight", "scale"].iter().for_each(|k| e.remove_attr(k));
