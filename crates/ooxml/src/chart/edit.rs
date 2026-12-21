@@ -613,7 +613,7 @@ fn reseries(m: &mut Maker, e: &mut Elem, (oq, old): (&Group, &Series), (q, new):
     }
     if w::has_trends(kb) {
         if old.trends != new.trends {
-            replace(m, e, "trendline", new.trends.iter().map(|t| (w::trend(t), old.trends.iter().position(|o| o == t))).collect());
+            replace(m, e, "trendline", new.trends.iter().map(|t| (w::trend(t, new.color), old.trends.iter().position(|o| o == t))).collect());
         }
         if old.errors != new.errors || moved && ka.is_xy() != kb.is_xy() {
             let same = |x: &ErrorBars| old.errors.iter().position(|o| o == x && ka.is_xy() == kb.is_xy());

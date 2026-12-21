@@ -699,6 +699,11 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
         if q.series.iter().all(|s| s.values.is_empty()) {
             g.warnings.push("gráfico sin datos guardados".into());
         }
+        // In a net the reversed axis says nothing: it always turns to the right.
+        g.x.reversed &= !matches!(kind, Kind::Radar { .. });
+        for s in &mut q.series {
+            s.trends.iter_mut().for_each(|t| t.color = t.color.filter(|c| Some(*c) != s.color));
+        }
         g.groups.push(q);
     }
     g.warnings.sort();

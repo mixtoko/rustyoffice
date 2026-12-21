@@ -255,12 +255,14 @@ pub(super) fn labels(s: &Series, kind: Kind, grouping: Grouping, looks: &str) ->
     Some(o + &label_body(&s.labels, kind, grouping, looks) + "</c:dLbls>")
 }
 
-pub(super) fn trend(t: &Trend) -> String {
+/// `of` is the colour of its series, which it has unless it says another: LibreOffice does not draw
+/// a line without one.
+pub(super) fn trend(t: &Trend, of: Option<Color>) -> String {
     let mut o = String::from("<c:trendline>");
     if let Some(n) = &t.name {
         let _ = write!(o, "<c:name>{}</c:name>", escape(n));
     }
-    let _ = write!(o, "<c:spPr><a:ln w=\"19050\" cap=\"rnd\">{}<a:prstDash val=\"sysDot\"/></a:ln></c:spPr>", t.color.map(fill).unwrap_or_default());
+    let _ = write!(o, "<c:spPr><a:ln w=\"19050\" cap=\"rnd\">{}<a:prstDash val=\"sysDot\"/></a:ln></c:spPr>", t.color.or(of).map(fill).unwrap_or_default());
     let (kind, extra) = match t.kind {
         TrendKind::Linear => ("linear", String::new()),
         TrendKind::Log => ("log", String::new()),
@@ -370,7 +372,7 @@ pub(super) fn series(s: &Series, i: usize, q: &Group) -> String {
     own_points(s).into_iter().for_each(|i| o += &point(i, s, k));
     o += &labels(s, k, q.grouping, "").unwrap_or_default();
     if has_trends(k) {
-        s.trends.iter().for_each(|t| o += &trend(t));
+        s.trends.iter().for_each(|t| o += &trend(t, s.color));
         s.errors.iter().for_each(|e| o += &errors(e, k));
     }
     o += &across(s, k).unwrap_or_default();

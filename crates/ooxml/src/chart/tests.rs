@@ -47,6 +47,7 @@ fn plain(g: &Chart) -> Chart {
     g.colors = vec![];
     for q in &mut g.groups {
         let (kind, markers) = (q.kind, q.markers);
+        g.x.reversed &= !matches!(kind, Kind::Radar { .. });
         for s in &mut q.series {
             s.origin = None;
             if kind.is_round() {
