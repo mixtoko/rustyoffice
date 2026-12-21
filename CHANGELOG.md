@@ -41,6 +41,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   dates, month and day names, currency, booleans and error names.
 - Function names as LibreOffice shows them in each language (SOMME, SUMME, SOMMA, SOMA…); English
   names are always accepted and files keep English formulas.
+- 206 more functions, 523 in all: distributions and tests, bonds, engineering and complex numbers,
+  matrices, exponential smoothing, regular expressions, `GETPIVOTDATA`, and `LAMBDA` with `MAP`,
+  `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`. Results checked against LibreOffice.
 - Ranges copy to other programs as an HTML table with values and basic formatting, plus
   tab-separated text; HTML tables from spreadsheets and web pages paste as cells.
 

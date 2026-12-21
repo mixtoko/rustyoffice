@@ -116,12 +116,12 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 ### RustyCalc
 ![RustyCalc with a sales workbook: data bars, icon sets, a colour scale, autofilters and two charts](docs/images/calc.png)
 
-317 functions with recalculation, Format Cells, conditional formatting, charts, pivot tables, filters, sorting and frozen panes.
+523 functions with recalculation, Format Cells, conditional formatting, charts, pivot tables, filters, sorting and frozen panes.
 
 <details>
 <summary>Everything RustyCalc does today</summary>
 
-- 317 functions with recalculation.
+- 523 functions with recalculation: nearly all those of LibreOffice and Excel (not the ones that read cubes or the network, `GROUPBY`, `PIVOTBY`, `MULTIPLE.OPERATIONS` or the option pricing `OPT_*`). There is `LAMBDA` (also in a defined name that calls itself), `GETPIVOTDATA`, regular expressions, statistics, bonds, engineering and complex numbers.
 - Follows a locale (es-ES, es-MX, en-US, en-GB, en-AU, en-CA, en-IN, fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES): function names as LibreOffice shows them in that language (SOMME, SUMME, SOMMA, SOMA, SUMA…), argument separator, decimals and thousands, dates, month and day names, currency, booleans and error names are typed and shown in its conventions; the English names are always accepted too. Function help in autocompletion and the Function Wizard is in Spanish or English (English for the other languages). Files do not change with it: `=SOMME(A1;A2)` typed in French is saved as `SUM(A1,A2)` and opens as `=SUMME(A1;A2)` in German. Tools > Preferences > Locale chooses it; by default it follows the interface language and the system.
 - Pivot tables, subtotals and new sheets get labels in the locale's language ("Sum of", "Grand Total", "Sheet1"); CSV uses its separator and decimal point.
 - Format Cells: numbers, alignment, font, borders, fill, protection.
