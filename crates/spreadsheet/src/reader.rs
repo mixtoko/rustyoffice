@@ -514,6 +514,9 @@ impl ReadState<'_> {
                             b"headerFooter" => {
                                 let t = |k: &str| n.child(k).map(|x| x.text.to_string()).unwrap_or_default();
                                 (h.print.header, h.print.footer) = (t("oddHeader"), t("oddFooter"));
+                                let own = |k: &str| matches!(n.attr(k), Some("1" | "true"));
+                                h.print.first = own("differentFirst").then(|| (t("firstHeader"), t("firstFooter")));
+                                h.print.even = own("differentOddEven").then(|| (t("evenHeader"), t("evenFooter")));
                             }
                             b"rowBreaks" | b"colBreaks" => {
                                 let v = n.all_items("brk").filter(|b| matches!(b.attr("man"), Some("1" | "true"))).filter_map(|b| b.num("id")).take(5000).collect();

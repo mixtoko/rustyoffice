@@ -881,3 +881,19 @@ fn edited_cells_round_trip() {
     }
     assert!(b.show_formulas);
 }
+
+#[test]
+fn headers_of_the_first_and_even_pages() {
+    let mut q = Package::from_bytes(xlsx()).unwrap();
+    let sheet = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    let (a, b) = (sheet.find("<headerFooter").unwrap(), sheet.find("</headerFooter>").unwrap() + "</headerFooter>".len());
+    let own = "<headerFooter differentOddEven=\"1\" differentFirst=\"1\"><oddHeader>&amp;Codd</oddHeader><evenFooter>&amp;C&amp;P</evenFooter><firstHeader>&amp;Cfirst</firstHeader></headerFooter>";
+    q.set("xl/worksheets/sheet1.xml", format!("{}{own}{}", &sheet[..a], &sheet[b..]).into_bytes());
+    let x = q.write().unwrap();
+    let o = from_xlsx(&x).unwrap();
+    let print = workbook(&to_xlsx(&o.bytes).unwrap().bytes).sheets[0].print.clone();
+    assert!(print.header.contains("odd") && print.footer.is_empty(), "{print:?}");
+    let (first, even) = (print.first.unwrap(), print.even.unwrap());
+    assert!(first.0.contains("first") && first.1.is_empty());
+    assert!(even.0.is_empty() && even.1.contains("&P"), "{even:?}");
+}

@@ -497,6 +497,9 @@ pub struct Print {
     /// Header and footer text, with Excel's codes.
     pub header: String,
     pub footer: String,
+    /// Those of the first page and of the even ones, if they have their own.
+    pub first: Option<(String, String)>,
+    pub even: Option<(String, String)>,
     /// Manual breaks: the row or column starts a page.
     pub breaks: (Vec<u32>, Vec<u32>),
 }
@@ -529,7 +532,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, centered: (false, false), header: String::new(), footer: String::new(), breaks: (vec![], vec![]) }
+        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, centered: (false, false), header: String::new(), footer: String::new(), first: None, even: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {

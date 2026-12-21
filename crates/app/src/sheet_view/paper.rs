@@ -135,7 +135,9 @@ impl SheetView {
         let total = every.len() - first_line;
         let face = f.find("Carlito", false, false);
         for (i, p) in every[first_line..].iter_mut().enumerate() {
-            for (s, y) in [(&im.header, im.margin[4] + 8.), (&im.footer, im.paper.1 - im.margin[5])] {
+            let own = if i == 0 && im.first.is_some() { &im.first } else if i % 2 == 1 { &im.even } else { &None };
+            let (above, below) = own.as_ref().map_or((&im.header, &im.footer), |o| (&o.0, &o.1));
+            for (s, y) in [(above, im.margin[4] + 8.), (below, im.paper.1 - im.margin[5])] {
                 for (k, t) in header(s, i + 1, total, &h.name, file).iter().enumerate().filter(|t| !t.1.trim().is_empty()) {
                     for (j, l) in t.lines().take(6).enumerate() {
                         let shape = f.shape_text(&face, l);
@@ -250,6 +252,28 @@ mod tests {
         let v = cuts(&e, 0, 12, 100., &[3]);
         assert_eq!(v, [(0, 2), (3, 8), (9, 9), (10, 10), (11, 12)]);
         assert_eq!(header("&LIzq&C&\"Arial,Bold\"&12Pág. &P de &N&R&A && &F", 2, 5, "H", "f"), ["Izq".to_string(), "Pág. 2 de 5".into(), "H & f".into()]);
+    }
+
+    #[test]
+    fn first_and_even_pages_have_their_own_header() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..200).map(|r| (r, 0, "x".to_string())).collect()).unwrap();
+        let print = |first: bool, even: bool| {
+            let mut l = l.clone();
+            let h = Arc::make_mut(&mut l.sheets[0]);
+            h.print.header = "odd".into();
+            h.print.first = first.then(|| ("first".into(), String::new()));
+            h.print.even = even.then(|| ("even".into(), String::new()));
+            let (p, _, _) = SheetView::pages_with(l, true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+            p.iter().take(4).map(|pg| pg.commands.iter().find_map(|o| match o {
+                Command::Text { shape, .. } if &*shape.text != "x" => Some(shape.text.to_string()),
+                _ => None,
+            }).unwrap_or_default()).collect::<Vec<_>>()
+        };
+        assert_eq!(print(false, false), ["odd"; 4]);
+        assert_eq!(print(true, true), ["first", "even", "odd", "even"]);
     }
 
     #[test]

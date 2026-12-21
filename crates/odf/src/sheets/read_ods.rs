@@ -2374,13 +2374,24 @@ impl Ods {
             o.push_str(&format!(" firstPageNumber=\"{n}\" useFirstPageNumber=\"1\""));
         }
         o.push_str("/>");
-        if !p.header.is_empty() || !p.footer.is_empty() {
-            o.push_str("<headerFooter>");
+        if !p.header.is_empty() || !p.footer.is_empty() || p.first.is_some() || p.even.is_some() {
+            o.push_str("<headerFooter");
+            for (k, v) in [("differentOddEven", &p.even), ("differentFirst", &p.first)] {
+                if v.is_some() {
+                    o.push_str(&format!(" {k}=\"1\""));
+                }
+            }
+            o.push('>');
             if !p.header.is_empty() {
                 o.push_str(&format!("<oddHeader>{}</oddHeader>", escaped(&p.header)));
             }
             if !p.footer.is_empty() {
                 o.push_str(&format!("<oddFooter>{}</oddFooter>", escaped(&p.footer)));
+            }
+            for (k, v) in [("even", &p.even), ("first", &p.first)] {
+                if let Some((above, below)) = v {
+                    o.push_str(&format!("<{k}Header>{}</{k}Header><{k}Footer>{}</{k}Footer>", escaped(above), escaped(below)));
+                }
             }
             o.push_str("</headerFooter>");
         }
@@ -2456,6 +2467,13 @@ impl Ods {
         }
         if let Some(c) = visible("footer") {
             p.footer = header(c);
+        }
+        // Those not shown are like the rest.
+        for (k, v) in [("first", &mut p.first), ("left", &mut p.even)] {
+            let (above, below) = (visible(&format!("header-{k}")), visible(&format!("footer-{k}")));
+            if above.is_some() || below.is_some() {
+                *v = Some((above.map_or(p.header.clone(), header), below.map_or(p.footer.clone(), header)));
+            }
         }
         // In Excel the top margin reaches the body; in ODF, the header.
         p.margins[4] = p.margins[2];
@@ -2593,6 +2611,8 @@ struct Page {
     first_line: Option<u32>,
     header: String,
     footer: String,
+    first: Option<(String, String)>,
+    even: Option<(String, String)>,
 }
 impl Default for Page {
     /// LibreOffice's margins when the document has no page layout.
@@ -2610,6 +2630,8 @@ impl Default for Page {
             first_line: None,
             header: String::new(),
             footer: String::new(),
+            first: None,
+            even: None,
         }
     }
 }
