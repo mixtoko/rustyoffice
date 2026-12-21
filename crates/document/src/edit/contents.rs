@@ -25,12 +25,14 @@ impl Default for TocOptions {
         TocOptions { title: "Índice".into(), levels: 3, leader: Some('.'), links: true, pages: true, styles: vec![] }
     }
 }
-/// Where an index is among the blocks of the body.
+/// Where an index is: some blocks of the body or of a content control.
 pub(super) struct Found {
-    pub body: u32,
+    pub parent: u32,
     pub i: usize,
     pub n: usize,
-    /// Inside a content control, which also holds its title.
+    /// Paragraphs of its title, right before it (only in a control).
+    pub title: usize,
+    /// In a content control, where a title can be told from the text around.
     pub control: bool,
 }
 
@@ -91,80 +93,76 @@ impl TocOptions {
     }
 }
 
-impl Editor {
-    /// The blocks of the body a field spans: the first and the last.
-    pub(super) fn field_blocks(&self, is: &dyn Fn(&str) -> bool) -> Option<Found> {
-        let body = self.tree.root.child("body")?;
-        let mut start = None;
-        let mut depth = 0i32;
-        for (i, h) in body.children.iter().enumerate() {
-            let Child::E(x) = h else { continue };
-            if !x.is("p") && start.is_none() {
-                continue;
-            }
-            // The marks of this block, with the instructions before each one.
-            let mut ins = String::new();
-            let mut events = vec![];
-            x.walk(&mut |y| match y.local() {
-                "fldChar" => events.push((y.attr("fldCharType").unwrap_or_default(), std::mem::take(&mut ins))),
-                "instrText" if ins.len() < 2000 => ins.push_str(&y.text()),
-                _ => {}
-            });
-            for (k, (kind, _)) in events.iter().enumerate() {
-                match kind.as_str() {
-                    "begin" if start.is_some() => depth += 1,
-                    "begin" => {
-                        // The instruction comes before the next mark.
-                        if is(events.get(k + 1).map_or("", |e| e.1.as_str())) {
-                            start = Some(i);
-                            depth = 1;
-                        }
-                    }
-                    "end" if start.is_some() => {
-                        depth -= 1;
-                        if depth == 0 {
-                            let a = start?;
-                            return Some(Found { body: body.id, i: a, n: i + 1 - a, control: false });
-                        }
-                    }
-                    _ => {}
+/// The children of an element a field spans: the first and how many.
+fn spanned(e: &Elem, is: &dyn Fn(&str) -> bool) -> Option<(usize, usize)> {
+    let mut start = None;
+    let mut depth = 0i32;
+    for (i, h) in e.children.iter().enumerate() {
+        let Child::E(x) = h else { continue };
+        if !x.is("p") && start.is_none() {
+            continue;
+        }
+        // The marks of this block, with the instructions before each one.
+        let mut ins = String::new();
+        let mut events = vec![];
+        x.walk(&mut |y| match y.local() {
+            "fldChar" => events.push((y.attr("fldCharType").unwrap_or_default(), std::mem::take(&mut ins))),
+            "instrText" if ins.len() < 2000 => ins.push_str(&y.text()),
+            _ => {}
+        });
+        for (k, (kind, _)) in events.iter().enumerate() {
+            match kind.as_str() {
+                "begin" if start.is_some() => depth += 1,
+                // The instruction comes before the next mark.
+                "begin" if events.get(k + 1).is_some_and(|e| !e.1.trim().is_empty() && is(&e.1)) => {
+                    start = Some(i);
+                    depth = 1;
                 }
+                "end" if start.is_some() => {
+                    depth -= 1;
+                    if depth == 0 {
+                        return start.map(|a| (a, i + 1 - a));
+                    }
+                }
+                _ => {}
             }
         }
-        start.map(|a| Found { body: body.id, i: a, n: 1, control: false })
     }
-    /// An index in a content control, or on its own.
+    start.map(|a| (a, 1))
+}
+fn has_field(x: &Elem) -> bool {
+    let mut on = false;
+    x.walk(&mut |y| on |= y.is("fldChar"));
+    on
+}
+
+impl Editor {
+    /// The index whose field passes the test, in the body or in a content control of it. One
+    /// with nothing to list may have no field: then its control says which one it is.
     pub(super) fn find_index(&self, gallery: &str, is: &dyn Fn(&str) -> bool) -> Option<Found> {
         let body = self.tree.root.child("body")?;
-        let control = body.children.iter().position(|h| {
-            let Child::E(x) = h else { return false };
-            x.is("sdt") && (instruction_in(x, is).is_some() || {
-                // One left with nothing to list may have no field.
-                let g = x.child("sdtPr").and_then(|p| p.child("docPartObj")).and_then(|p| p.child("docPartGallery")).and_then(|g| g.attr("val"));
-                g.as_deref() == Some(gallery) && is("") && instruction_in(x, &|_| true).is_none()
-            })
-        });
-        match control {
-            Some(i) => Some(Found { body: body.id, i, n: 1, control: true }),
-            None => self.field_blocks(is),
+        let mut empty = None;
+        for x in body.elems().filter(|x| x.is("sdt")) {
+            let Some(c) = x.child("sdtContent") else { continue };
+            if let Some((i, n)) = spanned(c, is) {
+                let title = c.children[..i].iter().rev().take_while(|h| matches!(h, Child::E(x) if x.is("p") && !has_field(x))).count();
+                return Some(Found { parent: c.id, i, n, title, control: true });
+            }
+            let g = x.child("sdtPr").and_then(|p| p.child("docPartObj")).and_then(|p| p.child("docPartGallery")).and_then(|g| g.attr("val"));
+            if empty.is_none() && !gallery.is_empty() && g.as_deref() == Some(gallery) && !has_field(c) {
+                let title = usize::from(c.children.len() > 1);
+                empty = Some(Found { parent: c.id, i: title, n: c.children.len() - title, title, control: true });
+            }
         }
+        spanned(body, is).map(|(i, n)| Found { parent: body.id, i, n, title: 0, control: false }).or(empty)
     }
     fn blocks_of(&self, z: &Found) -> &[Child] {
-        self.tree.root.find(z.body).and_then(|b| b.children.get(z.i..z.i + z.n)).unwrap_or(&[])
+        self.tree.root.find(z.parent).and_then(|b| b.children.get(z.i..z.i + z.n)).unwrap_or(&[])
     }
     /// The paragraphs before the field in a content control: its title.
     pub(super) fn index_title(&self, z: &Found) -> Vec<Elem> {
-        let Some(Child::E(x)) = self.blocks_of(z).first().filter(|_| z.control) else { return vec![] };
-        let Some(c) = x.child("sdtContent") else { return vec![] };
-        let has_field = |p: &Elem| {
-            let mut on = false;
-            p.walk(&mut |y| on |= y.is("fldChar"));
-            on
-        };
-        if !c.elems().any(has_field) {
-            return c.elems().next().filter(|_| c.elems().count() > 1).cloned().into_iter().collect();
-        }
-        c.elems().take_while(|p| !has_field(p)).cloned().collect()
+        let v = self.tree.root.find(z.parent).and_then(|b| b.children.get(z.i - z.title..z.i)).unwrap_or(&[]);
+        v.iter().filter_map(|h| if let Child::E(x) = h { Some(x.clone()) } else { None }).collect()
     }
     /// The title in one line, to show it in the dialog.
     fn title_text(&self, z: &Found) -> String {
@@ -174,17 +172,6 @@ impl Editor {
     /// Puts the paragraphs of an index in the place of the old one, keeping the control around
     /// it, the section that ends there and any text that shares a paragraph with the field.
     pub(super) fn replace_index(&mut self, z: &Found, title: Vec<Elem>, mut v: Vec<Elem>) {
-        if z.control {
-            let Some(Child::E(old)) = self.blocks_of(z).first().cloned() else { return };
-            let mut new = old.childless();
-            new.children = old.children.iter().filter(|h| !matches!(h, Child::E(x) if x.is("sdtContent"))).cloned().collect();
-            let mut c = self.e("sdtContent", &[]);
-            c.children = title.into_iter().chain(v).map(Child::E).collect();
-            let k = new.children.iter().position(|h| matches!(h, Child::E(x) if x.is("sdtPr"))).map_or(0, |k| k + 1);
-            new.children.insert(k, Child::E(c));
-            self.subst(z.body, z.i, 1, vec![Child::E(new)]);
-            return;
-        }
         let old: Vec<Elem> = self.blocks_of(z).iter().filter_map(|h| if let Child::E(x) = h { Some(x.clone()) } else { None }).collect();
         let mark = |h: &Child, kind: &str| {
             let mut on = false;
@@ -223,7 +210,7 @@ impl Editor {
                 }
             }
         }
-        self.subst(z.body, z.i, z.n, title.into_iter().chain(v).map(Child::E).collect());
+        self.subst(z.parent, z.i - z.title, z.n + z.title, title.into_iter().chain(v).map(Child::E).collect());
     }
     /// The title of an index: the one there was if it says the same, or a new one.
     pub(super) fn title_paragraphs(&mut self, title: &str, old: Vec<Elem>, size: u32) -> Vec<Elem> {
@@ -350,7 +337,7 @@ impl Editor {
         v
     }
     fn current_toc(&self) -> Option<Found> {
-        self.find_index("Table of Contents", &|i| i.is_empty() || is_toc(i))
+        self.find_index("Table of Contents", &is_toc)
     }
     pub fn has_toc(&self) -> bool {
         self.current_toc().is_some()
@@ -364,12 +351,11 @@ impl Editor {
         o.title = self.title_text(&z);
         // The leader is that of the first entry with a page number.
         let shown = self.shown();
-        let title: HashSet<u32> = self.index_title(&z).iter().map(|p| p.id).collect();
         let mut leader = None;
         for h in blocks {
             let Child::E(x) = h else { continue };
             x.walk(&mut |y| {
-                if leader.is_none() && y.is("p") && !title.contains(&y.id) {
+                if leader.is_none() && y.is("p") {
                     leader = shown.get(&y.id).filter(|p| p.text().contains('\t')).and_then(|p| p.prop.tabs.last()).map(|t| t.leader);
                 }
             });

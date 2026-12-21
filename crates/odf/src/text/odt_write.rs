@@ -49,6 +49,8 @@ struct OdtWriter<'a> {
     next_change: u32,
     media: HashMap<usize, String>,
     next_frame: u32,
+    /// Notes with cross-references to their number.
+    pointed_notes: HashMap<String, bool>,
     /// MathML of each formula object, in order.
     formulas: Vec<Vec<u8>>,
     charts: Vec<String>,
@@ -85,6 +87,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         next_change: 1,
         media: HashMap::new(),
         next_frame: 1,
+        pointed_notes: super::references::pointed_notes(d),
         formulas: vec![],
         charts: vec![],
         next_table: 1,
@@ -128,7 +131,10 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             body.push_str(&b);
         }
     }
-    let common_styles = e.common();
+    let mut common_styles = e.common();
+    if d.numbered_citations {
+        common_styles.push_str(super::references::NUMBERED);
+    }
     let fonts: String = e.fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", xml_escape(f), xml_escape(&if f.contains(' ') { format!("'{f}'") } else { f.clone() }))).collect();
     let changes = if e.changes.is_empty() { String::new() } else { format!("<text:tracked-changes text:track-changes=\"false\">{}</text:tracked-changes>", e.changes) };
     let changes = if e.sequences.is_empty() {
@@ -671,7 +677,7 @@ impl OdtWriter<'_> {
                 match b {
                     Block::P(p) => self.paragraph(p, o),
                     Block::T(t) => self.table(t, o),
-                    Block::Index(x) => self.alphabetical_index(x, o),
+                    Block::Index(x) => self.index(x, o),
                 }
                 continue;
             };
@@ -880,6 +886,17 @@ impl OdtWriter<'_> {
                         o.push_str("</text:span>");
                     }
                 }
+                Ins::Field { field: field @ (Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_)), text: t, pc } => {
+                    let s = self.text_style_name(None, pc);
+                    if let Some(s) = &s {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
+                    }
+                    o.push_str(&super::references::odf_xml(field, t, self.d, &self.pointed_notes).unwrap_or_default());
+                    if s.is_some() {
+                        o.push_str("</text:span>");
+                    }
+                    spacing = false;
+                }
                 Ins::Field { field, text: t, pc } => {
                     let seq;
                     let (e, extra) = match field {
@@ -897,7 +914,7 @@ impl OdtWriter<'_> {
                         Field::Author => ("text:initial-creator", ""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
-                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next => unreachable!(),
+                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) => unreachable!(),
                     };
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
@@ -945,6 +962,7 @@ impl OdtWriter<'_> {
                         let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
                     }
                     let id = if *final_ { format!("edn{n}") } else { format!("ftn{n}") };
+                    let id = super::references::note_id(&ins[..i.saturating_sub(1)], &self.pointed_notes).unwrap_or(id);
                     let _ = write!(o, "<text:note text:id=\"{id}\" text:note-class=\"{class}\"><text:note-citation>{quoted}</text:note-citation><text:note-body>");
                     let saved = (self.master_page.take(), self.brk.take());
                     let mut b = String::new();
@@ -1203,22 +1221,18 @@ impl OdtWriter<'_> {
         o.push_str("</draw:enhanced-geometry></draw:custom-shape>");
     }
 
-    /// An alphabetical index with its last result; LibreOffice rebuilds it from the source.
-    fn alphabetical_index(&mut self, x: &Index, o: &mut String) {
+    /// An index with its last result; LibreOffice rebuilds it from the source.
+    fn index(&mut self, x: &Index, o: &mut String) {
         self.next_section += 1;
         let n = self.next_section;
-        let _ = write!(
-            o,
-            "<text:alphabetical-index text:name=\"Índice alfabético{n}\"><text:alphabetical-index-source text:alphabetic-separators=\"{}\" text:ignore-case=\"true\" text:combine-entries=\"true\"><text:index-title-template text:style-name=\"Standard\"/>",
-            x.letters
-        );
-        o.push_str("<text:alphabetical-index-entry-template text:outline-level=\"separator\" text:style-name=\"Standard\"><text:index-entry-text/></text:alphabetical-index-entry-template>");
-        for level in 1..=3 {
-            let _ = write!(o, "<text:alphabetical-index-entry-template text:outline-level=\"{level}\" text:style-name=\"Standard\"><text:index-entry-text/><text:index-entry-span>, </text:index-entry-span><text:index-entry-page-number/></text:alphabetical-index-entry-template>");
-        }
-        o.push_str("</text:alphabetical-index-source><text:index-body>");
+        let style = |name: &str| self.d.styles.iter().find(|s| s.name.eq_ignore_ascii_case(name)).and_then(|s| self.names.get(&s.id)).cloned();
+        let (before, after) = super::references::odf_index_around(x, n, &style);
+        o.push_str(&before);
+        let mut t = String::new();
+        self.blocks(&x.title, &mut t);
+        o.push_str(&super::references::index_title(n, &t));
         self.blocks(&x.blocks, o);
-        o.push_str("</text:index-body></text:alphabetical-index>");
+        o.push_str(&after);
     }
 
     fn table(&mut self, t: &Table, o: &mut String) {
@@ -1373,7 +1387,10 @@ fn flatten(b: &[Block], o: &mut Vec<Block>) {
                 o.push(Block::P(p));
             }
             Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).for_each(|c| flatten(&c.blocks, o)),
-            Block::Index(x) => flatten(&x.blocks, o),
+            Block::Index(x) => {
+                flatten(&x.title, o);
+                flatten(&x.blocks, o);
+            }
         }
     }
 }

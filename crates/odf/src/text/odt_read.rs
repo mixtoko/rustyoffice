@@ -107,6 +107,7 @@ struct Reader<'a> {
     open: Vec<(String, usize)>,
     /// Open index marks that span text: identifier, where the text starts and the keys.
     index_marks: Vec<(String, usize, Option<String>, Option<String>)>,
+    pointed: super::references::Pointed,
 }
 
 fn family_and_name(e: &E) -> Option<(&str, &str)> {
@@ -148,6 +149,7 @@ impl<'a> Reader<'a> {
             auto_c: content.child("office:automatic-styles"),
             open: vec![],
             index_marks: vec![],
+            pointed: super::references::Pointed::read(content),
         };
         for root in [styles, content] {
             if let Some(f) = root.child("office:font-face-decls") {
@@ -160,6 +162,7 @@ impl<'a> Reader<'a> {
         }
         // In the flat ODT everything is under the same root: the automatic styles apply everywhere.
         let plain = std::ptr::eq(content, styles);
+        l.doc.numbered_citations = styles.child("office:styles").and_then(|s| s.child("text:bibliography-configuration")).and_then(|x| x.attr("text:numbered-entries")) == Some("true");
         if let Some(s) = styles.child("office:styles") {
             for x in s.elems() {
                 match x.n.as_str() {
@@ -667,18 +670,23 @@ impl<'a> Reader<'a> {
         self.sections.push(Section { page, continuous, blocks: vec![] });
     }
 
+    /// The page a paragraph or table starts, if its style has one.
+    fn new_page(&mut self, c: &'a E) {
+        let family = if c.n == "table:table" { "table" } else { "paragraph" };
+        let est = c.attr(if family == "table" { "table:style-name" } else { "text:style-name" }).and_then(|s| self.auto(family, s));
+        if let Some(m) = est.and_then(|e| e.attr("style:master-page-name")).filter(|m| !m.is_empty()) {
+            let mut p = self.page_of(m);
+            let props = est.and_then(|e| e.child(if family == "table" { "style:table-properties" } else { "style:paragraph-properties" }));
+            p.page_num_start = props.and_then(|x| x.attr("style:page-number")).and_then(|n| n.parse().ok()).filter(|n| *n > 0 || self.page_zero);
+            self.page = p.clone();
+            self.cut(p, false);
+        }
+    }
+
     fn in_body(&mut self, c: &'a E) {
         match c.n.as_str() {
             "text:p" | "text:h" | "table:table" => {
-                let family = if c.n == "table:table" { "table" } else { "paragraph" };
-                let est = c.attr(if family == "table" { "table:style-name" } else { "text:style-name" }).and_then(|s| self.auto(family, s));
-                if let Some(m) = est.and_then(|e| e.attr("style:master-page-name")).filter(|m| !m.is_empty()) {
-                    let mut p = self.page_of(m);
-                    let props = est.and_then(|e| e.child(if family == "table" { "style:table-properties" } else { "style:paragraph-properties" }));
-                    p.page_num_start = props.and_then(|x| x.attr("style:page-number")).and_then(|n| n.parse().ok()).filter(|n| *n > 0 || self.page_zero);
-                    self.page = p.clone();
-                    self.cut(p, false);
-                }
+                self.new_page(c);
                 let b = self.block(c);
                 self.set(b);
             }
@@ -709,6 +717,14 @@ impl<'a> Reader<'a> {
                     p.page_num_start = None;
                     self.cut(p, true);
                 }
+            }
+            _ if super::references::odf_index(c).is_some() => {
+                let first = c.child("text:index-body").and_then(|b| b.elems().next());
+                if let Some(p) = first.and_then(|x| if x.is("text:index-title") { x.elems().next() } else { Some(x) }) {
+                    self.new_page(p);
+                }
+                let b = self.block(c);
+                self.set(b);
             }
             "text:table-of-content" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
                 self.doc.warn("Los índices se ven como texto: no se actualizan.");
@@ -770,10 +786,16 @@ impl<'a> Reader<'a> {
             }
             "table:table" => vec![Block::T(self.table(c))],
             "text:section" | "text:index-body" | "text:index-title" => self.blocks(c),
-            "text:alphabetical-index" => {
-                let letters = c.child("text:alphabetical-index-source").and_then(|x| x.attr("text:alphabetic-separators")) == Some("true");
-                let blocks = c.child("text:index-body").map(|b| self.blocks(b)).unwrap_or_default();
-                vec![Block::Index(Index { letters, blocks })]
+            _ if super::references::odf_index(c).is_some() => {
+                let mut x = super::references::odf_index(c).unwrap_or_default();
+                for y in c.child("text:index-body").into_iter().flat_map(|b| b.elems()) {
+                    if y.is("text:index-title") {
+                        x.title.extend(self.blocks(y));
+                    } else {
+                        x.blocks.extend(self.block(y));
+                    }
+                }
+                vec![Block::Index(x)]
             }
             "text:table-of-content" | "text:illustration-index" | "text:table-index" | "text:object-index" | "text:user-index" | "text:bibliography" => {
                 self.doc.warn("Los índices se ven como texto: no se actualizan.");
@@ -918,6 +940,7 @@ impl<'a> Reader<'a> {
         if auto.and_then(|a| a.child("style:paragraph-properties")).and_then(|p| p.attr("fo:break-before")) == Some("column") {
             ins.insert(0, Ins::Break(Break::Column));
         }
+        self.pointed.caption_marks(&mut ins);
         let mut p = Paragraph { style, pp, pc, list, ins };
         super::typography::odt_word_letters(&mut p);
         p
@@ -986,7 +1009,10 @@ impl<'a> Reader<'a> {
             "text:note" => {
                 let final_ = x.attr("text:note-class") == Some("endnote");
                 let body = x.child("text:note-body").map(|b| self.blocks(b)).unwrap_or_default();
+                let mark = self.pointed.note_mark(x);
+                o.extend(mark.clone().map(Ins::BookmarkStart));
                 o.push(Ins::Note { final_, body, pc: ctx.pc.clone() });
+                o.extend(mark.map(Ins::BookmarkEnd));
                 *spacing = false;
             }
             "draw:frame" => {
@@ -1095,9 +1121,27 @@ impl<'a> Reader<'a> {
             },
             "text:database-next" => o.push(Ins::Field { field: Field::Next, text: "«NEXT»".into(), pc: ctx.pc.clone() }),
             "text:sequence" => match x.attr("text:name").and_then(super::docx_read::sequence_name) {
-                Some(n) => field(o, Field::Sequence(n), x, ctx),
+                Some(n) => {
+                    o.extend(self.pointed.sequence_mark(x));
+                    field(o, Field::Sequence(n), x, ctx)
+                }
                 None => self.inline(x, ctx, o, spacing),
             },
+            "text:bookmark-ref" | "text:reference-ref" | "text:note-ref" | "text:sequence-ref" => match super::references::odf_field(x) {
+                Some(f) => field(o, f, x, ctx),
+                None => self.inline(x, ctx, o, spacing),
+            },
+            "text:bibliography-mark" => {
+                let t = x.text();
+                match super::references::odf_citation(x, &mut self.doc) {
+                    None => self.inline(x, ctx, o, spacing),
+                    // A mark without text goes with the one before it.
+                    Some(c) => match o.last_mut() {
+                        Some(Ins::Field { field: Field::Citation(b), .. }) if t.is_empty() => b.items.extend(c.items),
+                        _ => o.push(Ins::Field { field: Field::Citation(c), text: t, pc: ctx.pc.clone() }),
+                    },
+                }
+            }
             "text:ruby" => {
                 if let Some(b) = x.child("text:ruby-base") {
                     self.inline(b, ctx, o, spacing);

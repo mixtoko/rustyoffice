@@ -153,12 +153,12 @@ impl Editor {
 
     /// The alphabetical index already in the body.
     fn current_index(&self) -> Option<super::contents::Found> {
-        self.field_blocks(&is_index)
+        self.find_index("", &is_index)
     }
     /// Whether the index there is groups its entries under their letter; `None` without one.
     pub(super) fn alphabetical_index_letters(&self) -> Option<bool> {
         let z = self.current_index()?;
-        let Some(Child::E(x)) = self.tree.root.find(z.body)?.children.get(z.i) else { return None };
+        let Some(Child::E(x)) = self.tree.root.find(z.parent)?.children.get(z.i) else { return None };
         let mut s = String::new();
         x.walk(&mut |y| if y.is("instrText") && s.len() < 2000 { s.push_str(&y.text()) });
         Some(s.contains("\\h"))
@@ -223,7 +223,8 @@ impl Editor {
         if let Some(z) = current {
             return self.step(sel, false, |e| {
                 let v = make(e)?.into_iter().filter_map(|h| if let Child::E(x) = h { Some(x) } else { None }).collect();
-                e.replace_index(&z, vec![], v);
+                let t = e.index_title(&z);
+                e.replace_index(&z, t, v);
                 Ok(sel)
             })
             .map(|s| if self.exists(s.1) { s } else { (self.start(), self.start()) });
