@@ -65,6 +65,12 @@ impl WordView {
         (self.editing, self.read_only, self.preview) = (None, None, None);
         self.set_pages(p);
     }
+    /// Back to the pages without an editor behind.
+    pub fn leave_editing(&mut self) {
+        if self.editing.take().is_some() {
+            self.sel = None;
+        }
+    }
     fn set_pages(&mut self, p: Vec<Page>) {
         self.cap.clear();
         let mut y = 0f64;

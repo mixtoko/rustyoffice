@@ -5,6 +5,7 @@
 mod animations;
 mod connectors;
 mod comments;
+mod charts;
 mod dom;
 pub mod extras;
 pub mod svg_import;

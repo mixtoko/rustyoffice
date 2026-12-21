@@ -51,6 +51,7 @@ struct OdtWriter<'a> {
     next_frame: u32,
     /// MathML of each formula object, in order.
     formulas: Vec<Vec<u8>>,
+    charts: Vec<String>,
     next_table: u32,
     next_section: u32,
     next_comment: u32,
@@ -85,6 +86,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         media: HashMap::new(),
         next_frame: 1,
         formulas: vec![],
+        charts: vec![],
         next_table: 1,
         next_section: 1,
         next_comment: 1,
@@ -175,6 +177,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         parts.push((path.clone(), d.media[*i].1.clone()));
     }
     super::formulas::parts(std::mem::take(&mut e.formulas), &mut manifest, &mut parts);
+    super::charts::odt_parts(std::mem::take(&mut e.charts), &mut manifest, &mut parts);
     manifest.push_str("</manifest:manifest>");
     parts.push(("content.xml".into(), content.into_bytes()));
     parts.push(("styles.xml".into(), styles.into_bytes()));
@@ -948,6 +951,14 @@ impl OdtWriter<'_> {
                     spacing = false;
                 }
                 Ins::Image(im) => self.image(im, o),
+                Ins::Chart(c) => {
+                    self.charts.push(c.xml.clone());
+                    let k = self.charts.len();
+                    let (st, attrs) = self.frame(c.anchor.as_ref(), " draw:ole-draw-aspect=\"1\"");
+                    let n = self.next_frame;
+                    self.next_frame += 1;
+                    let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Gráfico{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{n}\">{}</draw:frame>", pt(c.width), pt(c.height), super::charts::object(k, &c.description));
+                }
                 Ins::Formula(f) => {
                     let st = self.autos_c.set("graphic", "fr", None, "", super::formulas::STYLE);
                     let (m, x) = super::formulas::to_odf(f, self.formulas.len() + 1, &st);

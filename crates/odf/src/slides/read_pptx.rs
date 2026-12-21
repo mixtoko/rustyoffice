@@ -33,6 +33,7 @@ struct Reader<'z, 'b> {
     p: Pres,
     default: Option<Node>,
     shapes: usize,
+    charts: crate::chart::Budget,
     /// Exact hatch of the shape being read (`extras`), for its `pattFill`.
     hatch_actual: Option<String>,
     /// The part of each slide, for the links to them.
@@ -42,7 +43,7 @@ struct Reader<'z, 'b> {
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, hatch_actual: None, slide_parts: vec![], table_styles: None };
+    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, charts: Default::default(), hatch_actual: None, slide_parts: vec![], table_styles: None };
     let primary = l.rels_path("").into_iter().find(|(_, r)| r.kind == "officeDocument").map(|(_, r)| r.target).ok_or("El archivo no es una presentación de PowerPoint.")?;
     let pres = l.part(&primary).ok_or("El archivo no es una presentación de PowerPoint.")?;
     if !pres.node.is("presentation") {
@@ -653,8 +654,15 @@ impl<'z, 'b> Reader<'z, 'b> {
             self.p.warnings.insert("los objetos incrustados se convierten en imágenes".into());
             return Some(g);
         }
-        if d.child("chart").is_some() {
-            self.p.warnings.insert("los gráficos no se convierten".into());
+        if let Some(g) = d.child("chart") {
+            let path = g.rel("id").and_then(|i| part.rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone());
+            if let Some(o) = path.and_then(|p| super::charts::from_part(self.z, &p, &c.theme, &mut self.charts, (f.bbox.w, f.bbox.h))) {
+                f.description = s.path(&["nvGraphicFramePr", "cNvPr"]).and_then(|n| n.attr("descr")).filter(|d| !d.is_empty()).map(String::from);
+                f.kind = Kind::Chart(self.p.charts.len());
+                self.p.charts.push(o);
+                return Some(f);
+            }
+            self.p.warnings.insert("algún gráfico no se puede convertir".into());
         } else if d.child("relIds").is_some() {
             self.p.warnings.insert("los diagramas SmartArt no se convierten".into());
         } else {

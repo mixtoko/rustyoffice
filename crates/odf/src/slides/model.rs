@@ -162,6 +162,8 @@ pub enum Kind {
     /// Crop as fractions of each side: left, top, right, bottom.
     Image { middle: usize, clip: [f64; 4] },
     Table(Table),
+    /// Index into `Pres::charts`.
+    Chart(usize),
     Group(Vec<Shape>),
     /// `line`, `straightConnector1`, `bentConnector3`, `curvedConnector3`.
     Connector(String),
@@ -444,6 +446,7 @@ pub struct Pres {
     pub masters: Vec<Master>,
     pub slides: Vec<Slide>,
     pub media: Vec<Medium>,
+    pub charts: Vec<ChartPart>,
     pub title: Option<String>,
     pub author: Option<String>,
     pub warnings: std::collections::BTreeSet<String>,
@@ -451,6 +454,15 @@ pub struct Pres {
     pub layers: Vec<Layer>,
     /// Slide show settings and custom shows.
     pub show: super::show::Show,
+}
+
+/// A chart, already translated for the format it goes to.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChartPart {
+    /// The `c:chartSpace` part for PowerPoint, or the `content.xml` of the object for ODF.
+    pub xml: String,
+    /// Workbook with its data, which PowerPoint opens to edit them.
+    pub book: Option<Vec<u8>>,
 }
 
 /// A drawing layer: whether its shapes are shown, printed and can be changed.

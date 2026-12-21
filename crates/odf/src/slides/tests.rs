@@ -156,6 +156,7 @@ fn native_odp_to_pptx() {
     let kinds: Vec<String> = v.slides[1].shapes.iter().map(|f| match &f.kind {
         Kind::Geom { prst, .. } => prst.clone(),
         Kind::Custom(_) => "camino".into(),
+        Kind::Chart(_) => "chart".into(),
         Kind::Image { .. } => "imagen".into(),
         Kind::Table(_) => "tabla".into(),
         Kind::Group(h) => format!("grupo{}", h.len()),
@@ -351,4 +352,37 @@ pub(super) fn regex_simple(s: &str, d: &str) -> String {
     }
     o.push_str(rest);
     o
+}
+
+/// A chart goes from ODP to PowerPoint as a chart, with its workbook, and comes back.
+#[test]
+fn charts_round_trip() {
+    let object = crate::chart::sample_object();
+    let page = r#"<draw:page draw:name="A" draw:master-page-name="Default"><draw:frame draw:name="Ventas" svg:x="2cm" svg:y="3cm" svg:width="10cm" svg:height="6cm"><draw:object xlink:href="./Object 1"/><draw:image xlink:href="./ObjectReplacements/Object 1"/><svg:desc>Resumen</svg:desc></draw:frame></draw:page>"#;
+    let content = format!(
+        r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"><office:body><office:presentation>{page}</office:presentation></office:body></office:document-content>"#
+    );
+    let mut q = ooxml::Package::new(&[("mimetype", "application/vnd.oasis.opendocument.presentation"), ("content.xml", &content), ("Object 1/content.xml", &object)]);
+    let check = |b: &[u8]| {
+        let r = super::to_pptx(b).unwrap();
+        assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+        let mut q = ooxml::Package::from_bytes(r.bytes.clone()).unwrap();
+        let rels = q.relationships("ppt/slides/slide1.xml");
+        let part = rels.values().find(|r| r.kind == "chart").unwrap().target.clone();
+        let g = ooxml::chart::read(&q.xml(&part).unwrap(), &Default::default());
+        crate::chart::check_sample(&g);
+        // Its data, to be changed in PowerPoint.
+        let book = q.relationships(&part).values().next().unwrap().target.clone();
+        assert!(q.exists(&book), "{book}");
+        let slide = q.xml("ppt/slides/slide1.xml").unwrap();
+        let f = slide.find("graphicFrame").unwrap();
+        let ext = f.path(&["xfrm", "ext"]).unwrap();
+        assert!((ext.num::<f64>("cx").unwrap() - 3_600_000.).abs() < 400. && (ext.num::<f64>("cy").unwrap() - 2_160_000.).abs() < 400.);
+        assert_eq!(f.find("cNvPr").and_then(|n| n.attr("descr")), Some("Resumen"));
+        r.bytes
+    };
+    let pptx = check(&q.write().unwrap());
+    let odp = super::from_pptx(&pptx).unwrap();
+    assert!(odp.warnings.is_empty(), "{:?}", odp.warnings);
+    check(&odp.bytes);
 }

@@ -57,9 +57,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   charts and pictures copy out as PNG.
 
 ### Every app
+- Charts are kept as real, editable charts in ODS, ODT and ODP, in both directions: type, series,
+  ranges, titles, axes, legend, labels, colours, position and size. In ODS they follow the cells.
 - Old `.doc`, `.xls` and `.ppt` files with a password open with it (XOR, RC4 and RC4 CryptoAPI) and
   are saved in the modern format, encrypted with the same password. Workbooks with Excel's default
-  password open without asking.
+  password (`.xls` and `.xlsx`) open without asking.
+- "Password to modify" and "read-only recommended" are honoured in Word, Excel, PowerPoint and
+  OpenDocument files: they open read-only until unlocked, and can be set or removed when saving.
+- Recovery copies and autosave work for documents with a password, encrypted with it.
 - Screen readers through AccessKit: Orca on Linux, NVDA and Narrator on Windows, VoiceOver on
   macOS, built only when a reader asks. Menus, toolbars, tabs, status bar, dialogs, the Writer
   page, the active Calc cell and the current slide are exposed; password fields never reveal
@@ -84,6 +89,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### Performance
 - About 4 MB less memory (PSS) per window: the code that runs at startup is packed at the front of the binary (`tools/startup_order.py`, `crates/app/startup.ld`).
 - `tools/bench.sh` drops the binaries from the page cache before measuring and takes the median of as many window starts as runs, so a freshly built binary no longer shows up to 2 MB of phantom PSS.
+- The program is 10 % smaller (28.5 to 25.6 MB) with the same startup and memory.
+- Large documents: typing in a table cell or a footnote no longer lays out the whole document again, saving a big workbook takes half as long and recomputing a long column 40 % less. Ctrl+End no longer lands in the last footnote.
 - Fuzzing of the newest readers of untrusted files (`crates/fuzz`, `docs/fuzzing.md`).
 - Tests clean up every temporary file and folder they create.
 

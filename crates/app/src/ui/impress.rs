@@ -273,6 +273,13 @@ impl SlidesView {
         v.editor = Some(e);
         v
     }
+    pub(super) fn leave_editing(&mut self) {
+        // Without the pages as they were read, the editor is what is drawn.
+        if self.editor.is_some() && !self.read_cells.is_empty() {
+            (self.editor, self.sheet, self.text, self.notes_field) = (None, None, None, None);
+            self.sel.clear();
+        }
+    }
     pub fn num(&self) -> usize {
         self.editor.as_ref().map_or(self.read_cells.len(), |e| e.num())
     }
@@ -571,6 +578,11 @@ impl App {
     }
     /// Prepares editing: the file is read again, and it has to be the one in view.
     pub(super) fn prepare_slides(&mut self) -> Result<(), String> {
+        self.check_lock()?;
+        self.load_slides()
+    }
+    /// The same for what only reads: also in a presentation opened read-only.
+    pub(super) fn load_slides(&mut self) -> Result<(), String> {
         let p = self.tabs.get_mut(self.current).ok_or("no hay nada abierto")?;
         let View::Slides(v) = &mut p.view else { return Err("no es una presentación".into()) };
         if v.editor.is_some() {

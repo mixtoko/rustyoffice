@@ -20,9 +20,11 @@ pub enum Target {
     Docx,
     /// Legacy .doc, .xls and .ppt, translated and read by the engines.
     Binary,
+    /// The charts of ODS, ODT and ODP and of their Office counterparts, converted there and back.
+    Odf,
 }
 
-pub const ALL: [Target; 6] = [Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary];
+pub const ALL: [Target; 7] = [Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Odf];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -33,6 +35,7 @@ impl Target {
             Target::Sheets => "sheets",
             Target::Docx => "docx",
             Target::Binary => "binary",
+            Target::Odf => "odf",
         }
     }
     pub fn from_name(n: &str) -> Option<Target> {
@@ -55,6 +58,7 @@ impl Target {
             Target::Sheets => seeds::sheets(),
             Target::Docx => seeds::docx(),
             Target::Binary => seeds::binary(),
+            Target::Odf => seeds::charts(),
         }
     }
     /// Values the format gives meaning to, for the XML mutator.
@@ -114,6 +118,9 @@ impl Target {
                 "====",
                 "/////////////////////w==",
                 "PBKDF2",
+                "SHA-512",
+                "ModifyPasswordInfo",
+                "LoadReadonly",
                 "urn:org:documentfoundation:names:experimental:office:manifest:argon2id",
                 "http://www.w3.org/2001/04/xmlenc#aes256-cbc",
                 "http://www.w3.org/2009/xmlenc11#aes256-gcm",
@@ -243,6 +250,32 @@ impl Target {
                 "notBeside",
             ],
             Target::Binary => &[],
+            Target::Odf => &[
+                "chart:bar",
+                "chart:line",
+                "chart:area",
+                "chart:circle",
+                "chart:ring",
+                "chart:scatter",
+                "chart:bubble",
+                "chart:radar",
+                "chart:filled-radar",
+                "chart:stock",
+                "secondary-y",
+                "local-table.$B$2:.$B$5",
+                "local-table.A1:local-table.AMJ1048576",
+                "Datos.B2:Datos.B4 Datos.C2:Datos.C4",
+                "Datos!$A$1:$XFD$1048576",
+                "4294967295",
+                "18446744073709551615",
+                "-1",
+                "NaN",
+                "1e308",
+                "1e308cm",
+                "true",
+                "percentStacked",
+                "named-symbol",
+            ],
         }
     }
     /// One mutation, of the kind the input looks like.
@@ -287,6 +320,7 @@ impl Runner {
             Target::Sheets => sheets(b),
             Target::Docx => self.docx(b),
             Target::Binary => self.binary(b),
+            Target::Odf => odf(b),
         }
     }
 
@@ -386,7 +420,68 @@ fn encryption(b: &[u8]) -> bool {
         ok |= odf::decrypt(b, PASSWORD).is_ok();
         let _ = odf::decrypt(b, "wröng");
     }
-    ok
+    ok | restrictions(b)
+}
+
+/// Password to modify and read-only recommendation: read, checked, changed and removed.
+fn restrictions(b: &[u8]) -> bool {
+    use encryption::modify::{self, Modify, Verifier};
+    let legacy = Modify::from_legacy(b);
+    let _ = Modify::from_odf(b);
+    let Ok(mut q) = Package::from_bytes(b.to_vec()) else { return legacy.any() };
+    let m = modify::read(&mut q);
+    match &m.verifier {
+        // Millions of rounds are allowed, and only cost time.
+        Some(Verifier::Spun { spin: n, .. } | Verifier::Pbkdf2 { iterations: n, .. }) if *n > 5000 => {}
+        Some(v) => {
+            let _ = v.check("clave");
+        }
+        None => {}
+    }
+    for wanted in [Modify::default(), Modify { recommended: !m.recommended, ..m.clone() }, Modify { recommended: true, verifier: Some(Verifier::Short(7)) }] {
+        if let Ok((b, _)) = modify::apply(b.to_vec(), &wanted, None) {
+            if let Ok(mut q) = Package::from_bytes(b) {
+                let _ = modify::read(&mut q);
+            }
+        }
+    }
+    m.any()
+}
+
+/// Every conversion the file allows, twice: what is written must be read without surprises too.
+fn odf(b: &[u8]) -> bool {
+    let to = |b: &[u8]| match odf::kind(b) {
+        Some(odf::Kind::Sheet) => odf::sheets::to_xlsx(b).ok().map(|c| (0, c.bytes)),
+        Some(odf::Kind::Text) => odf::text::to_docx(b).ok().map(|c| (1, c.bytes)),
+        Some(_) => odf::slides::to_pptx(b).ok().map(|c| (2, c.bytes)),
+        None => None,
+    };
+    let from = |k: usize, b: &[u8]| match k {
+        0 => odf::sheets::from_xlsx(b),
+        1 => odf::text::from_docx(b),
+        _ => odf::slides::from_pptx(b),
+    };
+    if odf::kind(b).is_none() {
+        let mut ok = false;
+        for k in 0..3 {
+            if let Ok(c) = from(k, b) {
+                ok = true;
+                let _ = to(&c.bytes);
+            }
+        }
+        return ok;
+    }
+    let Some((k, office)) = to(b) else { return false };
+    let Ok(mut q) = Package::from_bytes(office.clone()) else { return false };
+    for n in 1..=8 {
+        for folder in ["xl", "word", "ppt"] {
+            if let Ok(x) = q.xml(&format!("{folder}/charts/chart{n}.xml")) {
+                let _ = ooxml::chart::read(&x, &Default::default());
+            }
+        }
+    }
+    let _ = from(k, &office);
+    true
 }
 
 fn sheets(b: &[u8]) -> bool {

@@ -202,6 +202,7 @@ impl WordView {
             Change::Nothing => true,
             Change::Paragraph(i, b) => layout::relayout(&e.ed.doc, f, i, b, &mut p, &mut e.checkpoints),
             Change::Split(i, b) => layout::relayout_split(&e.ed.doc, f, i, b, &mut p, &mut e.checkpoints),
+            Change::Join(i, b) => layout::relayout_join(&e.ed.doc, f, i, b, &mut p, &mut e.checkpoints),
             Change::Comments => {
                 layout::refresh_balloons(&e.ed.doc, &mut p);
                 true
@@ -446,7 +447,7 @@ impl WordView {
                 .or(Some(b))
             }
             Key::Home | Key::End if ctrl => {
-                let s = if k == Key::Home { e.ed.start() } else { e.ed.final_() };
+                let s = if k == Key::Home { e.ed.start() } else { e.ed.end_of(self.position(b).map_or(0, |s| s.p)) };
                 self.pos_of(s)
             }
             Key::Home => self.line(b).first().map(|i| Pos { txt: *i, byte: 0, ..b }),

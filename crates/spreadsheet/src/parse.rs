@@ -22,7 +22,7 @@ pub enum Expr {
     Name(String),
     Neg(Box<Expr>),
     Pct(Box<Expr>),
-    Bin(String, Box<Expr>, Box<Expr>),
+    Bin(&'static str, Box<Expr>, Box<Expr>),
     F(String, Vec<Expr>),
     Matrix(Vec<Vec<Value>>),
 }
@@ -32,8 +32,8 @@ pub(crate) fn signature(n: &str) -> Option<(usize, usize, char)> {
     crate::catalog::by_en_name(n).map(|f| (f.min, f.max, f.kind))
 }
 
-struct Parser {
-    v: Vec<Token>,
+struct Parser<'a> {
+    v: Vec<Token<'a>>,
     i: usize,
     depth: usize,
     ops: usize,
@@ -64,7 +64,7 @@ pub(crate) fn sheet_name(t: &str) -> String {
     }
 }
 
-fn text(f: &Token) -> Option<&str> {
+fn text<'a>(f: &Token<'a>) -> Option<&'a str> {
     match f {
         Token::Ident(t) | Token::Num(t) => Some(t),
         _ => None,
@@ -73,7 +73,7 @@ fn text(f: &Token) -> Option<&str> {
 /// Reference that starts at token `i`, and how many tokens it takes (not counting the sheet).
 pub(crate) fn read_ref(v: &[Token], i: usize) -> Option<(Corner, Corner, usize)> {
     let a = text(v.get(i)?)?;
-    let two = v.get(i + 1) == Some(&Token::Op(":".into()));
+    let two = v.get(i + 1) == Some(&Token::Op(":"));
     let b = v.get(i + 2).and_then(text).filter(|_| two);
     if let Some(p) = ref_a1(a) {
         return Some(match b.and_then(ref_a1) {
@@ -97,8 +97,8 @@ fn unprefixed(n: &str) -> String {
     n.to_ascii_uppercase()
 }
 
-impl Parser {
-    fn op(&self) -> Option<&str> {
+impl<'a> Parser<'a> {
+    fn op(&self) -> Option<&'a str> {
         match self.v.get(self.i) {
             Some(Token::Op(o)) => Some(o),
             _ => None,
@@ -108,12 +108,12 @@ impl Parser {
         (self.op() == Some(o)).then(|| self.i += 1)
     }
     fn level(&mut self, n: usize) -> Option<Expr> {
-        const N: [&[&str]; 5] = [&["=", "<>", "<", ">", "<=", ">="], &["&"], &["+", "-"], &["*", "/"], &["^"]];
+        const N: [&[&'static str]; 5] = [&["=", "<>", "<", ">", "<=", ">="], &["&"], &["+", "-"], &["*", "/"], &["^"]];
         if n == N.len() {
             return self.unary();
         }
         let mut a = self.level(n + 1)?;
-        while let Some(o) = self.op().filter(|o| N[n].contains(o)).map(String::from) {
+        while let Some(o) = self.op().and_then(|o| N[n].iter().find(|x| **x == o).copied()) {
             self.i += 1;
             // Each chained operator is one more level when evaluating.
             self.ops += 1;
@@ -157,15 +157,15 @@ impl Parser {
         Some(v)
     }
     fn atom(&mut self) -> Option<Expr> {
-        if let Some((a, b, n)) = read_ref(&self.v, self.i).filter(|r| self.v.get(self.i + r.2) != Some(&Token::Op("(".into()))) {
+        if let Some((a, b, n)) = read_ref(&self.v, self.i).filter(|r| self.v.get(self.i + r.2) != Some(&Token::Op("("))) {
             self.i += n;
             return Some(Expr::R(CellRef { sheet: None, a, b }));
         }
-        let f = self.v.get(self.i)?.clone();
+        let f = *self.v.get(self.i)?;
         self.i += 1;
         Some(match f {
             Token::Num(n) => Expr::V(Value::Num(n.parse().ok()?)),
-            Token::Str(s) => Expr::V(string(&s)?),
+            Token::Str(s) => Expr::V(string(s)?),
             Token::Error(e) => {
                 let e = e.to_ascii_uppercase();
                 Expr::V(Value::Error(crate::ERRORS.iter().position(|x| x.0 == e)? as u8))
@@ -207,7 +207,7 @@ impl Parser {
                 }
                 let (a, b, n) = read_ref(&self.v, self.i)?;
                 self.i += n;
-                Expr::R(CellRef { sheet: Some(sheet_name(&t).into()), a, b })
+                Expr::R(CellRef { sheet: Some(sheet_name(t).into()), a, b })
             }
             Token::Ident(t) => {
                 if self.takes("(").is_some() {
@@ -222,12 +222,12 @@ impl Parser {
                         }
                         self.takes(")")?;
                     }
-                    return Some(Expr::F(unprefixed(&t), a));
+                    return Some(Expr::F(unprefixed(t), a));
                 }
                 match t.to_ascii_uppercase().as_str() {
                     "TRUE" => Expr::V(Value::Log(true)),
                     "FALSE" => Expr::V(Value::Log(false)),
-                    _ => Expr::Name(t),
+                    _ => Expr::Name(t.into()),
                 }
             }
         })
@@ -239,7 +239,7 @@ fn string(s: &str) -> Option<Value> {
 
 /// Only the grammar: it may contain functions that cannot be computed.
 pub fn parse(f: &str) -> Option<Expr> {
-    if f.chars().take(MAX_FORMULA + 1).count() > MAX_FORMULA {
+    if f.len() > MAX_FORMULA && f.chars().take(MAX_FORMULA + 1).count() > MAX_FORMULA {
         return None;
     }
     let v = tokens(f.trim_start_matches('='))
@@ -416,11 +416,11 @@ fn all_deps(l: &Workbook, sheet: usize, cell: (u32, u32), f: &str, depth: usize,
     let mut i = 0;
     let mut en = Some(sheet);
     while i < v.len() {
-        let func = v.get(i + 1) == Some(&Token::Op("(".into()));
+        let func = v.get(i + 1) == Some(&Token::Op("("));
         if let Token::Ident(t) = &v[i] {
             if t.ends_with('!') {
                 let n = sheet_name(t);
-                d.always |= i > 0 && v[i - 1] == Token::Op(":".into()) || n.contains(':');
+                d.always |= i > 0 && v[i - 1] == Token::Op(":") || n.contains(':');
                 en = l.sheet_index(&n);
                 i += 1;
                 continue;

@@ -7,6 +7,7 @@
 //! when dropped. Inputs are untrusted: sizes and work factors are bounded, nothing panics.
 mod cfb_writer;
 pub mod legacy;
+pub mod modify;
 pub mod odf;
 pub mod office;
 mod primitives;

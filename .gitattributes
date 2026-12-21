@@ -1,2 +1,3 @@
 # Translation tables only grow at the end: keep the lines of both sides.
 crates/app/i18n/**/*.tsv merge=union
+crates/app/i18n/ignorar.txt merge=union
