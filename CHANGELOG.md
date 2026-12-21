@@ -67,6 +67,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - LibreOffice's keyboard shortcuts in each interface language: in English Ctrl+N is now New and
   Ctrl+K a hyperlink (before, bold and italic). Spanish keeps its own, or takes LibreOffice's in
   Preferences. Help > Keyboard Shortcuts lists them, and menus and tooltips show the real ones.
+- Charts in RustyWriter and RustyImpress: insert them, type or paste their data and edit them later,
+  with the same dialog as RustyCalc, now with every option: data labels, stacking, axis scales, second
+  axis, markers, trend lines, error bars, colours by point, smooth lines and rows or columns.
+- New kinds of chart: ring, net, bubbles, stock and columns with lines.
 - Charts are kept as real, editable charts in ODS, ODT and ODP, in both directions: type, series,
   ranges, titles, axes, legend, labels, colours, position and size. In ODS they follow the cells.
 - Old `.doc`, `.xls` and `.ppt` files with a password open with it (XOR, RC4 and RC4 CryptoAPI) and

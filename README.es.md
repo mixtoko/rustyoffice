@@ -98,6 +98,7 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Interlineado (múltiple, exacto, mínimo), no dividir el párrafo y salto de página antes, diálogo de Tabulaciones con relleno, y reiniciar, seguir o empezar la numeración en N.
 - Leyendas (Ilustración, Tabla, Ecuación, Dibujo) numeradas con campos SEQ e índice de ilustraciones con números de página y enlaces.
 - Un navegador (Ctrl+F5) con títulos, tablas, imágenes, comentarios y marcadores, que también mueve capítulos enteros.
+- Gráficos (Insertar > Gráfico) con una cuadrícula pequeña para escribir o pegar los datos, que luego se editan con doble clic; los datos viajan en un libro dentro del DOCX, como hace Word.
 - Encabezados y pies editados en su sitio (doble clic) con número de página, total de páginas y fecha.
 - Control de cambios (se ve como en LibreOffice, se graba con Ctrl+Mayús+C, aceptar o rechazar uno o todos), comparar dos versiones de un documento, combinar copias revisadas y comentarios en el margen (añadir, responder, editar, resolver, borrar).
 - Notas al pie y al final, índice, hipervínculos (Ctrl+clic abre los enlaces web y de correo), marcadores y referencias cruzadas, caracteres especiales.
@@ -126,7 +127,7 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Formato de celdas: números, alineación, fuente, bordes, relleno, protección.
 - Formato condicional con escalas de color, conjuntos de iconos y barras de datos, y minigráficos.
 - Validación de datos con listas desplegables.
-- Gráficos: crear, cambiar el tipo, datos, títulos, leyenda y colores, mover, cambiar el tamaño; se conservan como gráficos de verdad en XLSX y ODS (y en DOCX, ODT, PPTX y ODP).
+- Gráficos: columnas, barras, líneas, áreas, circulares, anillos, dispersión, burbujas, radiales, cotización y combinados, apilados o al 100 %. Un solo diálogo con vista previa cambia los datos (por columnas, por filas o serie a serie), títulos, leyenda, etiquetas, ejes (límites, logarítmico, inverso, cuadrícula, eje secundario), colores por serie o por punto, marcadores, líneas de tendencia con su ecuación y barras de error. Se conservan como gráficos de verdad en XLSX y ODS, y se deshacen en un paso.
 - Comentarios, hipervínculos y pegado especial.
 - Copiar un rango a LibreOffice Calc, Excel, Google Sheets, un correo o RustyWriter como tabla (valores y formato básico) o como texto separado por tabuladores; las tablas pegadas desde otras hojas de cálculo y páginas web se convierten en celdas con números, negrita, cursiva y colores. Los gráficos y las imágenes se copian como imagen.
 - Asistente de funciones (Ctrl+F2 o el botón fx): categorías, búsqueda, un campo por argumento con su valor al momento y la ayuda en tu idioma. La entrada automática completa el texto con lo ya escrito en la columna.
@@ -151,7 +152,7 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 <details>
 <summary>Todo lo que hace hoy RustyImpress</summary>
 
-- Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes.
+- Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes. Los gráficos se insertan y editan con el mismo diálogo que en RustyWriter y RustyCalc, con sus datos en un libro dentro del PPTX.
 - Panel de miniaturas: diapositiva nueva desde un diseño del patrón, cambiar el diseño de una diapositiva, duplicar, borrar, ocultar, reordenar arrastrando. Clasificador de diapositivas (cuadrícula de miniaturas, arrastrar para reordenar).
 - Ver > Patrón edita los patrones y sus diseños en el lienzo, con deshacer. Diseño > Fondo (color, imagen o ninguno, para una diapositiva o todas) y Diseño > Colores y fuentes (ocho diseños de serie que se escriben en el tema).
 - Insertar > Encabezado y pie: fecha automática o fija, número de diapositiva y texto del pie, si se quiere sin la portada.
