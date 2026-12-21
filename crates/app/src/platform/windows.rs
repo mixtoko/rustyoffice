@@ -135,7 +135,7 @@ pub fn dark_theme() -> Option<bool> {
     let (sub, value) = (width(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"), width("AppsUseLightTheme"));
     let (mut d, mut n) = (0u32, 4u32);
     // SAFETY: HKEY_CURRENT_USER is a predefined key; the buffer is a DWORD and says so.
-    let r = unsafe { RegGetValueW(0x8000_0001usize as Handle, sub.as_ptr(), value.as_ptr(), 0x10, std::ptr::null_mut(), (&mut d as *mut u32).cast(), &mut n) };
+    let r = unsafe { RegGetValueW(0x8000_0001u32 as i32 as isize as Handle, sub.as_ptr(), value.as_ptr(), 0x10, std::ptr::null_mut(), (&mut d as *mut u32).cast(), &mut n) };
     (r == 0).then_some(d == 0)
 }
 

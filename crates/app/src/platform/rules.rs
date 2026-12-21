@@ -1,7 +1,8 @@
 //! What each system expects, decided without asking it anything: keys on a Mac, how shortcuts
 //! are written there, names Windows cannot have, `file://` addresses. It is compiled on every
 //! system so that its tests run on all of them.
-#![cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
+// No system uses all of it.
+#![allow(dead_code)]
 use crate::ui::{Key, Mods};
 use std::borrow::Cow;
 

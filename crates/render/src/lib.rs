@@ -2,6 +2,8 @@
 // Windows and macOS have no fontconfig. On Linux it is only compiled for its tests.
 #[cfg(any(test, not(all(unix, not(target_os = "macos")))))]
 mod catalog;
+#[cfg(any(windows, clip_check))]
+mod font_registry;
 pub mod figure;
 pub mod fonts;
 pub mod geometry;
