@@ -7,6 +7,7 @@ pub mod fonts;
 pub mod geometry;
 pub mod charts;
 pub mod canvas;
+pub mod sprite;
 
 pub use figure::{Figure, Paint, Stroke};
 pub use fonts::{Face, Shape, Fonts};
