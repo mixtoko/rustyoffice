@@ -347,7 +347,8 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
                     bad_one = true;
                 }
             }
-            let mut res = None;
+            // Nearly all the formulas have one value: it does not need a list.
+            let (mut res, mut alone) = (None, None);
             let dynamic = n.matrix.is_some_and(|a| a.is_dynamic());
             let wants = n.matrix.and_then(|a| a.wants());
             let g = n.matrix.map(|a| a.range).filter(|g| dynamic || !large(g)).unwrap_or(Range::single(p.1, p.2));
@@ -366,7 +367,10 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
                 } else if n.matrix.is_some() {
                     x.compute_array(e, size.0 as usize, size.1 as usize)
                 } else {
-                    x.compute(e).map(|v| vec![v])
+                    x.compute(e).map(|v| {
+                        alone = Some(v);
+                        vec![]
+                    })
                 };
                 run.work += x.count.cells.get();
                 if n.matrix.is_some() {
@@ -421,7 +425,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             }
             match res {
                 Some(v) => {
-                    for ((f, c), v) in cells(g).zip(v) {
+                    for ((f, c), v) in cells(g).zip(alone.into_iter().chain(v)) {
                         let h = &l.sheets[p.0];
                         let same = !h.no_value.contains(&(f, c)) && crate::eval::cell_value(l, h, f, c) == if v == Value::Empty { Value::Num(0.) } else { v.clone() };
                         if !same {

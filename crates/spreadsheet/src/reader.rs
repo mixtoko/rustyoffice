@@ -291,7 +291,8 @@ impl ReadState<'_> {
                                                         Some(Formula::Shared(i))
                                                     }
                                                     None if x.is_empty() => None,
-                                                    None => Some(Formula::Own(crate::arrays::known_names(x).into())),
+                                                    None if x.contains('_') => Some(Formula::Own(crate::arrays::known_names(x).into())),
+                                                    None => Some(Formula::Own(x.into())),
                                                 };
                                             }
                                             b"is" => own = Some(read_si(l, self.e)?.0),
@@ -364,7 +365,7 @@ impl ReadState<'_> {
                                     }
                                 };
                                 let with_formula = formula.is_some();
-                                if with_formula || array.is_some() {
+                                if array.is_some() || with_formula && (kind == Kind::Error || !h.no_value.is_empty()) {
                                     self.array(h, (n, c), array.take(), formula.as_ref(), kind, &mut filled);
                                 }
                                 if let Some(x) = formula {
