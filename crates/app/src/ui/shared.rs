@@ -4,6 +4,7 @@
 use super::*;
 
 mod file_links;
+mod mail;
 pub(super) mod files;
 pub(super) mod forms;
 pub(super) mod full;
@@ -23,11 +24,14 @@ pub(super) enum Cmd {
     Repeat,
     Palette,
     Form(forms::Op),
+    Mail,
 }
 /// What another thread leaves ready.
 pub enum Message {
     /// The preview inside a recent file: picture, width and height.
     Preview(PathBuf, Option<(Vec<u8>, u32, u32)>),
+    /// How opening the mail program went, for a tab, with the copy made for it.
+    Mail(u64, PathBuf, Result<(), String>),
 }
 
 #[derive(Default)]
@@ -64,6 +68,7 @@ impl App {
             Cmd::Repeat => return self.repeat_last(),
             Cmd::Palette => self.open_palette(),
             Cmd::Form(o) => self.form_op(o),
+            Cmd::Mail => self.send_by_mail(),
         }
         None
     }
@@ -88,6 +93,7 @@ impl App {
     pub(super) fn shared_event(&mut self, m: Message) {
         match m {
             Message::Preview(path, t) => self.preview_ready(path, t),
+            Message::Mail(id, f, r) => self.mail_done(id, f, r),
         }
     }
     /// Keys for our panels, which take them all.

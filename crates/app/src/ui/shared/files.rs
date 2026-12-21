@@ -35,6 +35,7 @@ impl App {
         if !p.path.as_os_str().is_empty() {
             more.push(if p.is_modified() { op("Volver a la versión guardada…", "", own(Op::Reload)) } else { op("Recargar", if matches!(p.view, View::Slides(_)) { "" } else { "F5" }, own(Op::Reload)) });
         }
+        more.push(op("Enviar por correo…", "", Action::Shared(Cmd::Mail)));
         v.splice(at..at, more);
     }
     pub(in crate::ui) fn close_options(&self) -> Vec<bar::Choice> {

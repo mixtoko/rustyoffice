@@ -47,6 +47,11 @@ pub fn is_remote(p: &Path) -> bool {
         libc::statfs(c.as_ptr(), &mut s) == 0 && s.f_flags as u64 & libc::MNT_LOCAL as u64 == 0
     }
 }
+/// Opens a new message in the mail program with the file attached; nothing is sent. It waits.
+pub fn compose_mail(f: &Path) -> Result<(), String> {
+    let r = Command::new("/usr/bin/open").args(["-b", "com.apple.mail"]).arg(f).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).status();
+    if r.is_ok_and(|s| s.success()) { Ok(()) } else { Err(super::NO_MAIL.into()) }
+}
 /// Opens with the default program, without waiting.
 pub fn open_external(what: &std::ffi::OsStr) -> Result<(), String> {
     let mut h = Command::new("/usr/bin/open")

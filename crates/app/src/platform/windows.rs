@@ -155,6 +155,10 @@ pub fn is_remote(p: &Path) -> bool {
     // optical and in memory; 4 is of the network.
     !matches!(unsafe { GetDriveTypeW(width(format!("{}:\\", l as char)).as_ptr()) }, 2 | 3 | 5 | 6)
 }
+/// Opens a new message in the mail program with the file attached; nothing is sent. It waits.
+pub fn compose_mail(f: &Path) -> Result<(), String> {
+    super::mail_win::compose(f).map_err(|()| super::NO_MAIL.into())
+}
 /// Opens with the default program (ShellExecute), in another thread so nothing waits.
 pub fn open_external(what: &OsStr) -> Result<(), String> {
     let what = width(what);

@@ -20,9 +20,16 @@ mod unix;
 #[cfg(any(windows, clip_check))]
 #[path = "platform/clip_win.rs"]
 mod clip_win;
+#[cfg(any(windows, clip_check))]
+#[cfg_attr(not(windows), allow(dead_code))]
+#[path = "platform/mail_win.rs"]
+mod mail_win;
 #[cfg(any(target_os = "macos", clip_check))]
 #[path = "platform/clip_mac.rs"]
 mod clip_mac;
+
+/// When there is no mail program that takes the file.
+const NO_MAIL: &str = "No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado";
 
 pub use system::*;
 #[cfg(unix)]

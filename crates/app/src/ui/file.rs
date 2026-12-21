@@ -21,7 +21,7 @@ pub(super) struct Prompt {
 }
 
 /// Suggested name and folder for the save dialog.
-fn suggestion(p: &Tab) -> (String, Option<PathBuf>) {
+pub(super) fn suggestion(p: &Tab) -> (String, Option<PathBuf>) {
     let dir = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
     let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
     let ext = p.path.extension().map(|e| e.to_string_lossy().to_lowercase());
