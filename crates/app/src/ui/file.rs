@@ -315,6 +315,10 @@ impl App {
         self.prompt = Some(Prompt { de: Some(p.id), text: trf!("¿Guardar los cambios de «{}»?", t), detail: "Si no los guardas, se pierden.".into(), buttons: vec![("Guardar", on), ("No guardar", no), ("Cancelar", Action::Cancelled)] });
     }
     /// Quits if nothing is left unsaved; if something is, shows it and asks.
+    /// Anything to ask about before quitting.
+    pub fn unsaved(&self) -> bool {
+        self.tabs.iter().any(|p| p.cell.is_some() || p.is_modified())
+    }
     pub fn quit(&mut self) -> Option<WindowCommand> {
         while let Some(i) = self.tabs.iter().position(|p| p.cell.is_some()) {
             self.choose(i);

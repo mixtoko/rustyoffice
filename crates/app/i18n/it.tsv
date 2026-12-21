@@ -799,7 +799,6 @@ CUPS no está instalado	CUPS non è installato
 Carta	Lettera
 Oficio	Legale
 error desconocido	errore sconosciuto
-este sistema no imprime con CUPS	questo sistema non stampa con CUPS
  (solo las primeras 3000 páginas)	 (solo le prime 3000 pagine)
  (predeterminada)	 (predefinita)
 1 hoja de papel	1 foglio di carta
@@ -830,7 +829,7 @@ Marcadores con las diapositivas	Segnalibri per le diapositive
 Marcadores con las hojas	Segnalibri per i fogli
 Marcadores con los títulos	Segnalibri per i titoli
 Nada que imprimir	Niente da stampare
-No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.	Non ci sono stampanti CUPS: puoi aprirlo nel visualizzatore PDF e stampare da lì.
+No hay impresoras: puedes abrirlo en el visor de PDF e imprimir desde ahí.	Non ci sono stampanti: puoi aprirlo nel visualizzatore PDF e stampare da lì.
 No hay ninguna impresora	Non c'è nessuna stampante
 Orientación	Orientamento
 Papel	Carta
@@ -2719,3 +2718,17 @@ no hay páginas impares entre las elegidas	non ci sono pagine dispari tra quelle
 no hay páginas pares entre las elegidas	non ci sono pagine pari tra quelle scelte
 un archivo PDF/A no puede llevar contraseña	un file PDF/A non può avere una password
 {} ppp	{} DPI
+Abrir reciente	Apri recenti
+Archivo	File
+Ayuda	Aiuto
+Minimizar	Contrai
+Mostrar todo	Mostra tutte
+Ocultar los demás	Nascondi altre
+Ocultar {}	Nascondi {}
+Pantalla completa	Schermo intero
+Salir de {}	Esci da {}
+Traer todo al frente	Porta tutto in primo piano
+Ventana	Finestra
+Automática	Automatico
+Bandeja	Cassetto
+La impresora no lo admite ({}): se abre en el visor de PDF	La stampante non lo accetta ({}): si apre nel visualizzatore PDF

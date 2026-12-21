@@ -541,6 +541,9 @@ impl crate::window::Screen for Launcher {
     fn decimal_comma(&self) -> bool {
         false
     }
+    fn is_dark(&self) -> bool {
+        self.dark
+    }
     fn quit(&mut self) -> Option<WindowCommand> {
         Some(WindowCommand::Quit)
     }

@@ -24,6 +24,21 @@ mod clip_win;
 #[path = "platform/clip_mac.rs"]
 mod clip_mac;
 
+// The rest of what needs raw calls, checked the same way.
+#[cfg(any(windows, clip_check))]
+#[path = "platform/print_win.rs"]
+mod print_win;
+#[cfg(any(windows, clip_check))]
+#[path = "platform/shell_win.rs"]
+mod shell_win;
+#[cfg(any(target_os = "macos", clip_check))]
+#[path = "platform/app_mac.rs"]
+mod app_mac;
+#[cfg(any(target_os = "macos", clip_check))]
+#[path = "platform/objc.rs"]
+mod objc;
+pub mod rules;
+
 pub use system::*;
 #[cfg(unix)]
 pub use unix::*;

@@ -285,10 +285,29 @@ fn table(l: Lang) -> &'static Table {
 #[inline]
 pub fn tr(s: &str) -> &str {
     let l = lang();
-    if l == Lang::Es {
+    let r = if l == Lang::Es { s } else { translate(l, s) };
+    if MAC && r.contains("+") { with_command(r) } else { r }
+}
+/// Shortcuts are written with Command and not with Control. Not in the tests, which look for
+/// the texts of the tables.
+const MAC: bool = cfg!(all(target_os = "macos", not(test)));
+/// The few sentences that name a shortcut, with Cmd instead of Ctrl. Each is changed once and
+/// kept, as whoever asks only borrows it.
+#[cold]
+fn with_command(s: &str) -> &str {
+    static DONE: std::sync::Mutex<Vec<(String, &'static str)>> = std::sync::Mutex::new(vec![]);
+    let Cow::Owned(new) = crate::platform::rules::mac_sentence(s) else { return s };
+    let mut v = DONE.lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(x) = v.iter().find(|x| x.0 == s) {
+        return x.1;
+    }
+    // They come from the program's own texts; what a caller makes up does not pile up here.
+    if v.len() >= 200 {
         return s;
     }
-    translate(l, s)
+    let new: &'static str = Box::leak(new.into_boxed_str());
+    v.push((s.to_string(), new));
+    new
 }
 #[inline(never)]
 fn translate(l: Lang, s: &str) -> &str {
@@ -358,7 +377,11 @@ fn captures<'a>(template: &str, s: &'a str) -> Option<Vec<&'a str>> {
 
 /// A key combination as the interface language writes it: `Ctrl+O` is `Strg+O` in German
 /// (the table gives the ones with other key names, like `Ctrl+Mayús+S`).
+/// On a Mac, `⌘O` and `⇧⌘S`.
 pub fn shortcut(s: &str) -> Cow<'_, str> {
+    if MAC {
+        return Cow::Owned(crate::platform::rules::mac_shortcut(s, |k| trc("tecla", k)));
+    }
     let l = lang();
     if l == Lang::Es || s.len() < 2 {
         return Cow::Borrowed(s);

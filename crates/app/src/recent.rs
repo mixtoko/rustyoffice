@@ -99,6 +99,7 @@ pub fn record(path: &Path) {
     if !crate::IN_DESKTOP_SESSION.load(Relaxed) || !path.is_absolute() || path.as_os_str().as_encoded_bytes().contains(&b'\n') {
         return;
     }
+    platform::note_recent(path);
     let (Some(p), path) = (file(), path.to_path_buf()) else { return };
     std::thread::spawn(move || {
         let _ = change(&p, |v| set(v, &path, now()));

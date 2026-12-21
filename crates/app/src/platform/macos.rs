@@ -1,11 +1,9 @@
 //! macOS: ~/Library folders, `open`, `defaults`, the general pasteboard and the
 //! "open documents" message Finder sends instead of passing the files as arguments.
 //! Cocoa is reached through the Objective-C runtime that winit already links: no new crates.
-use crate::ui::{EventSender, Event};
-use std::ffi::{c_char, c_void, CStr};
+use crate::ui::{Event, Key, Mods};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
-use std::sync::OnceLock;
 use winit::event_loop::ActiveEventLoop;
 use winit::keyboard::ModifiersState;
 use winit::window::{Window, WindowAttributes};
@@ -86,66 +84,20 @@ pub fn activation(_: &ActiveEventLoop, w: &Window, _: String) -> bool {
 pub fn ctrl(m: ModifiersState) -> bool {
     m.control_key() || m.super_key()
 }
+/// What a key means here; `sheet`: in a spreadsheet.
+pub fn key(k: Key, m: ModifiersState, sheet: bool) -> (Key, Mods) {
+    super::rules::mac_key(k, super::rules::Held { shift: m.shift_key(), control: m.control_key(), option: m.alt_key(), command: m.super_key() }, sheet)
+}
+/// Control and a click are a right click.
+pub fn click_is_right(m: ModifiersState) -> bool {
+    m.control_key() && !m.super_key()
+}
+/// Input methods (which on a Mac also make the accents of dead keys) and the changes of theme
+/// come through the window.
+pub const THROUGH_WINDOW: bool = true;
 
-// The Objective-C runtime.
-type Id = *mut c_void;
-type Sel = *const c_void;
-#[link(name = "objc")]
-extern "C" {
-    fn objc_getClass(name: *const c_char) -> Id;
-    fn sel_registerName(name: *const c_char) -> Sel;
-    fn class_addMethod(class: Id, sel: Sel, imp: *const c_void, kinds: *const c_char) -> i8;
-    fn objc_msgSend();
-}
-fn sel(n: &CStr) -> Sel {
-    // SAFETY: the name is a valid C string.
-    unsafe { sel_registerName(n.as_ptr()) }
-}
-/// `objc_msgSend` with the real signature of each message, as Apple requires on arm64.
-macro_rules! message {
-    ($o:expr, $s:literal $(, $a:expr => $t:ty)* ; $r:ty) => {{
-        let f: unsafe extern "C" fn(Id, Sel $(, $t)*) -> $r = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-        f($o, sel($s) $(, $a)*)
-    }};
-}
-
-static SENDER: OnceLock<EventSender> = OnceLock::new();
-
-/// `-[NSApplicationDelegate application:openURLs:]`: Finder's "Open" and "Open With".
-extern "C" fn open_urls(_: Id, _: Sel, _: Id, urls: Id) {
-    let mut v = vec![];
-    // SAFETY: `urls` is an NSArray of NSURL, as the method's contract says.
-    unsafe {
-        let n = message!(urls, c"count"; usize);
-        for i in 0..n.min(1000) {
-            let u = message!(urls, c"objectAtIndex:", i => usize; Id);
-            if u.is_null() || message!(u, c"isFileURL"; i8) == 0 {
-                continue;
-            }
-            let r = message!(u, c"fileSystemRepresentation"; *const c_char);
-            if !r.is_null() {
-                v.extend(super::path_from_bytes(CStr::from_ptr(r).to_bytes()));
-            }
-        }
-    }
-    if let (Some(em), false) = (SENDER.get(), v.is_empty()) {
-        em(Event::Open(v));
-    }
-}
-/// Adds `application:openURLs:` to winit's application delegate, which does not have it.
-/// Must run after the event loop exists and before it runs, so the first files are not lost.
-pub fn external_documents(em: EventSender) {
-    if SENDER.set(em).is_err() {
-        return;
-    }
-    // SAFETY: winit registers this class when it creates the event loop; the types match `open_urls`.
-    unsafe {
-        let c = objc_getClass(c"WinitApplicationDelegate".as_ptr());
-        if !c.is_null() {
-            class_addMethod(c, sel(c"application:openURLs:"), open_urls as *const c_void, c"v@:@@".as_ptr());
-        }
-    }
-}
+/// Files from the Finder, the menu bar and the Dock (see `app_mac.rs`).
+pub use super::app_mac::{external_documents, install_menu, note_recent, set_unsaved};
 
 /// The general pasteboard, with every format (see `clip_mac.rs`).
 pub use super::clip_mac::Clipboard;

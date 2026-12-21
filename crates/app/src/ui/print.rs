@@ -1,9 +1,9 @@
-//! Print dialog (CUPS, with preview) and export-to-PDF dialog with options.
+//! Print dialog (with preview) and export-to-PDF dialog with options.
 use super::imposition::{self, Comments, Content, Source, Topic};
 use super::sheets::{Sheets, Side};
 use super::outline::Outline;
-use super::printer::{Sides, Submission, Printers, Paper, Programs};
-use super::paper::{Target, Choice, Done, Marks, Origin, Job};
+use super::printer::{Sides, Submission, Printers, Paper, Programs, Tray};
+use super::paper::{Target, Choice, Done, Marks, Origin, Job, Sent};
 use super::*;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::AtomicU64;
@@ -36,6 +36,7 @@ enum Row {
     Sides,
     Orientation,
     Paper,
+    Tray,
     PerSheet,
     Images,
     Resolution,
@@ -88,6 +89,8 @@ pub(super) enum Press {
 /// What arrives from other threads.
 pub enum Warning {
     Printers(u64, Printers),
+    /// The trays of the printer with that name.
+    Trays(u64, String, Vec<Tray>),
     /// Workbook pages for the preview, with each sheet's first page.
     Pages(u64, Arc<Vec<Page>>, Vec<(String, usize)>),
     Outline(u64, Outline),
@@ -126,6 +129,9 @@ pub(super) struct Dialog {
     drawing: bool,
     printers: Option<Printers>,
     printer: usize,
+    trays: Vec<Tray>,
+    /// Which of them; 0 leaves it to the printer.
+    tray: usize,
     copies: u32,
     typed_copies: bool,
     interleaved: bool,
@@ -263,6 +269,9 @@ impl Dialog {
             may: [self.may_print, self.may_modify as u8, self.may_annotate as u8, self.may_copy as u8],
         }
     }
+    fn printer_name(&self) -> Option<&str> {
+        self.printers.as_ref()?.list.get(self.printer).map(|p| p.name.as_str())
+    }
     fn show_pane(&mut self, i: usize) {
         let i = i.min(self.panes.len() - 1);
         if i != self.pane {
@@ -286,7 +295,7 @@ impl Dialog {
     }
     /// These have too many options, or too long, to be all in sight.
     fn drops(f: Row) -> bool {
-        matches!(f, Row::Content | Row::Sides | Row::Comments | Row::Images)
+        matches!(f, Row::Content | Row::Sides | Row::Tray | Row::Comments | Row::Images)
     }
     fn field(&mut self, k: u8) -> Option<&mut TextField> {
         match k {
@@ -374,6 +383,7 @@ impl Dialog {
             ),
             Row::Orientation => (v(&[crate::lang::trc("papel", "Vertical"), crate::lang::trc("papel", "Horizontal")]), self.landscape as usize),
             Row::Paper => (Paper::ALL.iter().map(|p| p.name().to_string()).collect(), Paper::ALL.iter().position(|p| *p == self.paper).unwrap_or(0)),
+            Row::Tray => (std::iter::once(crate::lang::tr("Automática").to_string()).chain(self.trays.iter().map(|t| t.name.clone())).collect(), self.tray),
             Row::PerSheet => {
                 let mut v: Vec<String> = PER_SHEET.iter().map(u8::to_string).collect();
                 v.push("Folleto".into());
@@ -405,6 +415,7 @@ impl Dialog {
             Row::MayPrint => self.may_print = i as u8,
             Row::Orientation => self.landscape = i == 1,
             Row::Paper => self.paper = Paper::ALL[i],
+            Row::Tray => self.tray = i,
             Row::PerSheet => {
                 let was = self.brochure;
                 self.brochure = i == PER_SHEET.len();
@@ -420,7 +431,19 @@ impl Dialog {
             Row::Resolution => self.dpi = RESOLUTIONS[i],
             _ => {}
         }
-        !matches!(f, Row::Images | Row::Resolution | Row::MayPrint)
+        !matches!(f, Row::Images | Row::Resolution | Row::MayPrint | Row::Tray)
+    }
+    /// The row of the trays is only there when there is something to choose.
+    fn set_trays(&mut self, v: Vec<Tray>) {
+        (self.trays, self.tray) = (v, 0);
+        let row = self.row();
+        for rows in self.panes.iter_mut().map(|p| &mut p.1).chain([&mut self.rows]) {
+            rows.retain(|f| *f != Row::Tray);
+            if let Some(i) = rows.iter().position(|f| *f == Row::Paper).filter(|_| !self.trays.is_empty()) {
+                rows.insert(i + 1, Row::Tray);
+            }
+        }
+        self.focus = self.rows.iter().position(|f| *f == row).unwrap_or(0);
     }
     fn mark(&mut self, f: Row) -> Option<&mut bool> {
         match f {
@@ -663,6 +686,8 @@ impl App {
             drawing,
             printers: None,
             printer: 0,
+            trays: vec![],
+            tray: 0,
             copies: 1,
             typed_copies: false,
             interleaved: true,
@@ -742,6 +767,16 @@ impl App {
         (self.menu, self.help, self.focus) = (None, None, None);
         self.imp.dialog = Some(Box::new(d));
     }
+    /// Asked apart and only for the printer in sight: some take their time to answer.
+    fn request_trays(&self) {
+        let Some(d) = self.imp.dialog.as_ref() else { return };
+        let Some(name) = d.printer_name().map(str::to_string) else { return };
+        let (stamp, em, prog) = (d.stamp, self.sender.clone(), self.imp.programs.clone());
+        std::thread::spawn(move || {
+            let v = prog.trays(&name);
+            em(Event::Printer(Warning::Trays(stamp, name, v)));
+        });
+    }
     /// For a workbook, preview pages are built in another thread.
     fn request_pages(&self, d: &mut Dialog) {
         let Some((workbook, edited, idx, sel)) = d.workbook.clone() else { return };
@@ -763,17 +798,25 @@ impl App {
     }
     pub(super) fn print_notice(&mut self, a: Warning) {
         if let Warning::Printed(id, r) = a {
-            let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return };
-            p.conversion = None;
-            p.note = Some(match r {
-                Ok((_, cut, Some((imp, work)))) => {
+            let note = match r {
+                Ok((f, _, Sent::Refused(why))) => {
+                    self.password_printed(id, &f);
+                    match libreoffice::open_external(f.as_os_str()) {
+                        Ok(()) => trf!("La impresora no lo admite ({}): se abre en el visor de PDF", crate::lang::message(&why)),
+                        Err(_) => trf!("No se ha impreso: {}", why),
+                    }
+                }
+                Ok((_, cut, Sent::Printer(imp, work))) => {
                     let rest = if cut { " (solo las primeras 3000 páginas)" } else { "" };
                     let t = if work.is_empty() { String::new() } else { trf!(" (trabajo {})", work) };
                     trf!("Enviado a {}{}{}", imp, t, crate::lang::tr(rest))
                 }
                 Ok(_) => "Enviado a la impresora".into(),
                 Err(e) => trf!("No se ha impreso: {}", e),
-            });
+            };
+            if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) {
+                (p.conversion, p.note) = (None, Some(note));
+            }
             return;
         }
         let Some(d) = self.imp.dialog.as_mut() else { return };
@@ -782,7 +825,9 @@ impl App {
                 // The one used last time, or the system's.
                 d.printer = self.imp.printer.as_ref().and_then(|n| i.list.iter().position(|p| p.name == *n)).unwrap_or(0);
                 d.printers = Some(i);
+                self.request_trays();
             }
+            Warning::Trays(s, name, v) if s == d.stamp && d.printer_name() == Some(name.as_str()) => d.set_trays(v),
             Warning::Pages(n, p, h) if n == d.requested_pages => {
                 if d.class == Class::Sheet && d.font.is_none() {
                     if let Some(g) = p.first() {
@@ -890,6 +935,8 @@ impl App {
                         let n = d.printers.as_ref().map_or(0, |i| i.list.len());
                         if n > 0 {
                             d.printer = (d.printer as i64 + s as i64).rem_euclid(n as i64) as usize;
+                            d.set_trays(vec![]);
+                            self.request_trays();
                         }
                     }
                     _ => {}
@@ -932,7 +979,7 @@ impl App {
             }
         };
         let d = self.imp.dialog.as_ref()?;
-        let printer = d.printers.as_ref().and_then(|i| i.list.get(d.printer)).map(|i| i.name.clone());
+        let printer = d.printer_name().map(str::to_string);
         let target = match (d.mode, printer) {
             (Mode::Pdf, _) => Target::Visor,
             (Mode::Print, Some(imp)) if !visor => Target::Printer(
@@ -942,6 +989,7 @@ impl App {
                     interleaved: d.interleaved,
                     faces: d.faces,
                     paper: d.paper,
+                    tray: d.tray.checked_sub(1).and_then(|i| d.trays.get(i)).map(|t| t.id.clone()),
                     grey: d.grey,
                     title: self.tabs[self.current].title.clone(),
                 },
@@ -1181,6 +1229,7 @@ impl App {
                 Row::Sides => "Caras",
                 Row::Orientation => "Orientación",
                 Row::Paper => "Papel",
+                Row::Tray => "Bandeja",
                 Row::PerSheet => "Por hoja",
                 Row::Images => "Imágenes",
                 Row::Resolution => "Resolución",
@@ -1321,7 +1370,7 @@ impl App {
         let warning = match (&d.error, no_printer) {
             (Some(e), _) if !e.is_empty() => Some((e.clone(), true)),
             _ if d.panes[d.pane].0 == "Seguridad" => Some(("Los permisos se aplican si hay contraseña de permisos.".to_string(), false)),
-            (_, true) => Some(("No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.".to_string(), false)),
+            (_, true) => Some(("No hay impresoras: puedes abrirlo en el visor de PDF e imprimir desde ahí.".to_string(), false)),
             _ => None,
         };
         if let Some((s, error)) = warning {

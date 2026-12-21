@@ -17,7 +17,10 @@ mod imposition;
 mod sheets;
 mod dialog;
 mod outline;
-mod printer;
+pub(crate) mod printer;
+pub(crate) mod strips;
+pub(crate) mod menubar;
+mod compose;
 mod print;
 mod data;
 mod pivot;
@@ -119,6 +122,12 @@ pub enum Event {
     /// Another X11 program wants the text selected here (PRIMARY); the window answers it.
     #[cfg(all(unix, not(target_os = "macos")))]
     PrimaryRequested,
+    /// An entry of the menu bar of a Mac.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Menu(menubar::Order),
+    /// The system asks to quit (the Dock of a Mac): with changes, the window asks first.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Quit,
     /// A screen reader asks for the window or acts on it (`crate::a11y`).
     Access(crate::a11y::Request),
 }
@@ -481,6 +490,7 @@ pub struct App {
     help_keys: &'static str,
     /// Spanish with LibreOffice's shortcuts; `None` until the settings are read.
     libre_keys: std::cell::Cell<Option<bool>>,
+    compose: compose::State,
     /// What was copied here: source tab, cells and sheet.
     internal: Option<(u64, ::spreadsheet::edit::Clipboard, usize)>,
     copy: Option<word::CopiedDoc>,
@@ -683,6 +693,7 @@ impl App {
             help: None,
             help_keys: "",
             libre_keys: Default::default(),
+            compose: Default::default(),
             internal: None,
             copy: None,
             outgoing: None,
@@ -975,7 +986,7 @@ impl App {
             Event::Merge(m) => return self.merge_event(m),
             Event::Compare(m) => self.compare_event(m),
             Event::Printer(a) => self.print_notice(a),
-            Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) => {}
+            Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit => {}
             #[cfg(all(unix, not(target_os = "macos")))]
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
@@ -989,6 +1000,7 @@ impl App {
     // ---------- Drawing ----------
 
     pub fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
+        self.forget_caret();
         self.e = e;
         self.hook_spelling();
         let t = self.theme();
@@ -1100,9 +1112,10 @@ impl App {
         self.paint_picker(&mut o, aw, ah, t);
         self.paint_prompt(&mut o, aw, ah, t);
         self.paint_access(&mut o, t);
+        self.paint_composition(&mut o, aw, t);
         self.painter.paint(&mut l, &o, e, 0., 0.);
     }
-    fn view(&self) -> Option<&View> {
+    pub(crate) fn view(&self) -> Option<&View> {
         self.tabs.get(self.current).map(|p| &p.view)
     }
     /// Width of an interface string, translated like [`App::label`] draws it.

@@ -183,8 +183,16 @@ fn first_text(p: &Page) -> Option<String> {
     Some(t.chars().take(80).collect())
 }
 
-/// Path of the PDF, whether it was truncated and, if printed, printer and job id.
-pub(super) type Done = (PathBuf, bool, Option<(String, String)>);
+/// Where the pages went besides the PDF.
+pub enum Sent {
+    Nowhere,
+    /// Printer and job id.
+    Printer(String, String),
+    /// The printer did not take them, and why: the PDF is there to be printed from the viewer.
+    Refused(String),
+}
+/// Path of the PDF, whether it was truncated and, if printed, how it went.
+pub(super) type Done = (PathBuf, bool, Sent);
 
 pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String> {
     let (font, sheets, cut) = match t.origin {
@@ -274,23 +282,38 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
             &finished
         }
     };
+    let mut refused = None;
+    if let Target::Printer(e, prog) = &t.target {
+        use super::printer::Failure;
+        // Where the program prints by itself, there is no PDF to make.
+        match crate::platform::own_print(e, pages, &|| c.load(Relaxed)) {
+            Some(Ok(job)) => return Ok((PathBuf::new(), cut, Sent::Printer(e.printer.clone(), job))),
+            Some(Err(Failure::Before(m))) if prog.falls_back() => refused = Some(m),
+            Some(Err(Failure::Before(m) | Failure::Midway(m))) => return Err(m),
+            None => {}
+        }
+    }
     let b = pdf::create_with(pages, &op, c).filter(|_| !c.load(Relaxed)).ok_or("cancelado")?;
     let base = file.rsplit_once('.').map_or(file, |x| x.0);
     let path = match &t.target {
         Target::File(r) => r.clone(),
-        _ => libreoffice::new_dir().map_err(|e| e.to_string())?.join(format!("{}.pdf", base.replace('/', "-"))),
+        _ => libreoffice::new_dir().map_err(|e| e.to_string())?.join(format!("{}.pdf", crate::platform::rules::file_name(base, cfg!(windows)))),
     };
     ooxml::save_atomic(&path, &b).map_err(|e| trf!("no se ha guardado: {}", e))?;
     let sent = match &t.target {
+        Target::Printer(..) if refused.is_some() => Sent::Refused(refused.unwrap_or_default()),
         Target::Printer(e, prog) => {
-            let r = prog.send(e, &path);
+            let r = match prog.send(e, &path) {
+                Err(m) if prog.falls_back() => return Ok((path, cut, Sent::Refused(m))),
+                r => r,
+            };
             // CUPS already has its own copy.
             let _ = std::fs::remove_file(&path);
             // And its folder, which only held it (fails harmlessly if anything else is there).
             let _ = path.parent().map(std::fs::remove_dir);
-            Some((e.printer.clone(), r?))
+            Sent::Printer(e.printer.clone(), r?)
         }
-        _ => None,
+        _ => Sent::Nowhere,
     };
     Ok((path, cut, sent))
 }

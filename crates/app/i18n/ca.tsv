@@ -799,7 +799,6 @@ CUPS no está instalado	CUPS no està instal·lat
 Carta	Carta
 Oficio	Legal
 error desconocido	error desconegut
-este sistema no imprime con CUPS	aquest sistema no imprimeix amb CUPS
  (solo las primeras 3000 páginas)	 (només les primeres 3000 pàgines)
  (predeterminada)	 (predeterminada)
 1 hoja de papel	1 full de paper
@@ -830,7 +829,7 @@ Marcadores con las diapositivas	Adreces d'interès per a les diapositives
 Marcadores con las hojas	Adreces d'interès per als fulls
 Marcadores con los títulos	Adreces d'interès per als títols
 Nada que imprimir	No hi ha res per imprimir
-No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.	No hi ha impressores de CUPS: podeu obrir-lo al visualitzador de PDF i imprimir des d'allà.
+No hay impresoras: puedes abrirlo en el visor de PDF e imprimir desde ahí.	No hi ha impressores: podeu obrir-lo al visualitzador de PDF i imprimir des d'allà.
 No hay ninguna impresora	No hi ha cap impressora
 Orientación	Orientació
 Papel	Paper
@@ -2719,3 +2718,17 @@ no hay páginas impares entre las elegidas	no hi ha pàgines senars entre les tr
 no hay páginas pares entre las elegidas	no hi ha pàgines parells entre les triades
 un archivo PDF/A no puede llevar contraseña	un fitxer PDF/A no pot dur contrasenya
 {} ppp	{} ppp
+Abrir reciente	Obre recent
+Archivo	Fitxer
+Ayuda	Ajuda
+Minimizar	Minimitza
+Mostrar todo	Mostra-ho tot
+Ocultar los demás	Amaga els altres
+Ocultar {}	Amaga {}
+Pantalla completa	Pantalla completa
+Salir de {}	Surt de {}
+Traer todo al frente	Porta-ho tot al davant
+Ventana	Finestra
+Automática	Automàtica
+Bandeja	Safata
+La impresora no lo admite ({}): se abre en el visor de PDF	La impressora no l’admet ({}): s’obre al visor de PDF

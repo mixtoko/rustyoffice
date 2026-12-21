@@ -614,6 +614,7 @@ impl App {
         }
         o.push(Command::Rect { x: x + xc - dx, y: y0 + lc as f32 * step, w: 1.3, h: step, color });
         o.push(Command::EndClip);
+        self.compose.field = Some([(x + xc - dx).clamp(x, x + w), y0 + lc as f32 * step, 1.3, step]);
         super::access::field(bbox, &c.text);
         DrawnField { bbox, dx, y0, step, size, face: face.clone(), wrap: vec![] }
     }

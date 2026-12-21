@@ -1,5 +1,5 @@
 //! Linux and the BSDs: XDG folders, glibc, the freedesktop portal, Wayland and X11.
-use crate::ui::EventSender;
+use crate::ui::{EventSender, Key, Mods};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use winit::event_loop::ActiveEventLoop;
@@ -135,6 +135,21 @@ pub fn activation(e: &ActiveEventLoop, w: &Window, t: String) -> bool {
 pub fn ctrl(m: ModifiersState) -> bool {
     m.control_key()
 }
+/// What a key means here: nothing special.
+pub fn key(k: Key, m: ModifiersState, _: bool) -> (Key, Mods) {
+    (k, Mods { ctrl: ctrl(m), shift: m.shift_key(), alt: m.alt_key() })
+}
+pub fn click_is_right(_: ModifiersState) -> bool {
+    false
+}
+// There is no menu bar outside the window, nor a way to quit without it.
+pub fn install_menu(_: impl FnOnce() -> Vec<crate::ui::menubar::Menu>, _: &'static str) {}
+pub fn set_unsaved(_: bool) {}
+
+/// Whether input methods and the changes of theme come through the window.
+pub const THROUGH_WINDOW: bool = false;
+/// Recent documents are told to nobody else.
+pub fn note_recent(_: &Path) {}
 /// Files opened from outside arrive as arguments here.
 pub fn external_documents(_: EventSender) {}
 

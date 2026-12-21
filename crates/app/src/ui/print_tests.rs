@@ -370,6 +370,65 @@ fn what_is_remembered_survives_anything() {
     }
 }
 
+#[test]
+fn the_tray_is_offered_and_sent() {
+    let (cups, prog) = fake_programs("bandeja", "Vieja\\nLaser\\n", "Laser");
+    let mut b = Bench::new();
+    b.app.imp.programs = prog;
+    b.app.make(Action::NewDocument);
+    b.app.make(Action::Print);
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| !d.trays.is_empty()));
+    go_to(&mut b, Row::Tray);
+    assert_eq!(dialog(&b).options(Row::Tray).unwrap(), (vec!["Automática".to_string(), "Upper".into(), "Manual".into()], 0));
+    key(&mut b, Key::Right, false, None);
+    // Another printer has its own, or none; and back.
+    go_to(&mut b, Row::Printer);
+    key(&mut b, Key::Right, false, None);
+    assert!(!dialog(&b).rows.contains(&Row::Tray) && dialog(&b).tray == 0);
+    key(&mut b, Key::Right, false, None);
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| !d.trays.is_empty()));
+    assert!(dialog(&b).row() == Row::Printer, "the focus stays");
+    go_to(&mut b, Row::Tray);
+    key(&mut b, Key::Right, false, None);
+    key(&mut b, Key::Right, false, None);
+    key(&mut b, Key::Enter, false, None);
+    until(&mut b, |a| a.tabs[0].conversion.is_none());
+    let requested = std::fs::read_to_string(cups.join("pedidos.txt")).unwrap();
+    assert!(requested.contains("InputSlot=Manual"), "{requested}");
+    let _ = std::fs::remove_dir_all(cups);
+}
+#[test]
+fn a_job_the_printer_refuses_is_left_for_the_viewer() {
+    let (cups, mut prog) = fake_programs("rechazo", "Laser\\n", "Laser");
+    std::fs::write(cups.join("lp"), "#!/bin/sh\necho 'lp: The printer is not accepting jobs' >&2\nexit 1\n").unwrap();
+    let page = Page { width: 595.3, height: 841.9, ..Default::default() };
+    let mut send = |viewer: bool| {
+        prog.viewer = Some(viewer);
+        let e = Submission { printer: "Laser".into(), copies: 1, interleaved: true, faces: Sides::OneCell, paper: Paper::A4, tray: None, grey: false, title: "x".into() };
+        let job = Job {
+            origin: Origin::Pages(Arc::new(vec![page.clone()]), vec![]),
+            choice: Choice::All,
+            odd: None,
+            content: Content::Pages,
+            notes: Arc::default(),
+            topics: Arc::default(),
+            marks: Marks::Nothing,
+            comments: Comments::No,
+            bookmarks: false,
+            op: pdf::Options::with_title("x"),
+            sheets: None,
+            target: Target::Printer(e, prog.clone()),
+        };
+        super::super::paper::compose(job, "x.docx", &AtomicBool::new(false))
+    };
+    assert!(send(false).is_err_and(|e| e.contains("not accepting")));
+    let Ok((pdf, false, Sent::Refused(why))) = send(true) else { panic!("al visor") };
+    assert!(why.contains("not accepting"));
+    assert_eq!(pdf_pages(&std::fs::read(&pdf).unwrap()), 1);
+    let _ = [std::fs::remove_file(&pdf).is_ok(), std::fs::remove_dir(pdf.parent().unwrap()).is_ok()];
+    let _ = std::fs::remove_dir_all(cups);
+}
+
 /// Timing on a real-sized file: `RUSTYOFFICE_MEASURE=doc.docx cargo test -p app measure_export -- --ignored --nocapture`.
 #[test]
 #[ignore]
