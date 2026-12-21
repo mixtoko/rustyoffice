@@ -43,6 +43,10 @@ pub(in crate::ui) struct Extra {
     pub master_scroll: f32,
     /// The next picture chosen is the background, not a new shape.
     pub background_image: bool,
+    /// A sound was asked for by a dialog: the chooser still has to open (`true`) or already has.
+    pub sound: Option<bool>,
+    /// The motion path being drawn is for this shape, and for this effect if it already has one.
+    pub path: Option<(u32, Option<usize>)>,
     /// The next PNG export writes every slide.
     pub png_all: bool,
     pub outline: super::outline::OutlineView,
@@ -299,6 +303,8 @@ impl App {
         let current: Vec<(u32, usize, bool)> = self.slides().map(|v| v.visible_effects().to_vec()).unwrap_or_default();
         let has = |s: bool| ids.first().and_then(|id| current.iter().find(|a| a.0 == *id && a.2 == s)).is_some();
         let panel = op("Panel de animación…", "", Action::Impress(Op::Extra(super::OpX::AnimationPane)));
+        let more = op("Más efectos…", "", Action::Impress(Op::Extra(super::OpX::AddEffect)));
+        let path = op("Dibujar trayectoria", "", Action::Impress(Op::Extra(super::OpX::DrawPath)));
         if ids.is_empty() {
             // Without a shape chosen there is only the list of the slide's effects.
             self.menu_op(Op::AnimationMenu, vec![panel]);
@@ -311,6 +317,8 @@ impl App {
             v.push(rule());
         }
         v.extend(super::master::emphasis_options(!current.iter().any(|a| ids.contains(&a.0))));
+        let at = v.iter().position(|x| x.order == Some(Action::Impress(Op::Master(super::OpP::Start(0))))).unwrap_or(v.len()) - 1;
+        v.splice(at..at, [path, more]);
         if has(false) || has(true) || current.iter().any(|a| ids.contains(&a.0)) {
             v.push(op("Quitar animación", "", Action::Impress(Op::Effect(REMOVE, false))));
         } else {

@@ -503,6 +503,14 @@ impl<P: Screen> Frame<P> {
                     }
                 });
             }
+            Some(WindowCommand::Sound(id)) => {
+                let em = self.sender.clone();
+                std::thread::spawn(move || {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Elegir un sonido")).add_filter(crate::lang::tr("Sonidos WAV"), &["wav"]).pick_file() {
+                        em(Event::Media(id, r))
+                    }
+                });
+            }
             Some(WindowCommand::Fullscreen(b)) => {
                 if b && self.separate.is_none() {
                     self.open_presenter(e);

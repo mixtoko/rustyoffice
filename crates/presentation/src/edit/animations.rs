@@ -43,6 +43,15 @@ impl Editor {
             pane::set_path(t, k, &d)
         })
     }
+    /// Makes effect `k` a motion along a path drawn through these points (fractions of the slide).
+    pub fn set_drawn_path(&mut self, i: usize, k: usize, points: &[(f32, f32)]) -> R<()> {
+        let d = crate::anim::path::drawn(points).ok_or("dibuja una línea más larga")?;
+        self.make(None, |ed| {
+            let t = &mut ed.touch(i)?.0;
+            pane::set_effect(t, k, Effect::Path(0), false)?;
+            pane::set_path(t, k, &d)
+        })
+    }
     /// What the effects of slide `i` do over time, by the tree id of each one.
     pub fn timelines(&mut self, i: usize, f: &mut render::Fonts) -> std::collections::HashMap<u32, Timeline> {
         let Ok(rels) = self.rels(i) else { return Default::default() };

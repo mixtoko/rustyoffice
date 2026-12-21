@@ -98,8 +98,8 @@ fn preview_plays_the_slide_and_leaves() {
 fn labels_and_choices() {
     assert_eq!(seconds(500), "0,5");
     assert_eq!(seconds(2000), "2");
-    assert_eq!(choice_of(Effect::FlyIn(Direction::Right), true), Some(7));
-    assert_eq!(choice_of(Effect::MotionPath(-10, 300), false), Some(14));
+    assert_eq!(choice_of(Effect::FlyIn(Direction::Right), true), (EXIT, Some(2)));
+    assert_eq!(choice_of(Effect::MotionPath(0, 300), false), (PATH, Some(2)));
     let e = PaneEffect { shape: None, name: String::new(), effect: None, output: false, start: Start::AfterPrevious, delay_ms: 0, dur_ms: 500, para: None, trigger: None, trigger_name: String::new(), has_text: false, build_level: None, options: Default::default(), sound: None };
     assert!(label(0, &e).starts_with("1.  →"));
 }

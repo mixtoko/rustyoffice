@@ -56,6 +56,18 @@ impl Editor {
             Ok(())
         })
     }
+    /// Every slide comes in like slide `i`, sound included.
+    pub fn transition_to_all(&mut self, i: usize) -> R<()> {
+        let t = self.transition(i);
+        let sound = self.transition_sound(i).and_then(|(r, n)| Some((self.sound(i, &r)?, n)));
+        let others: Vec<usize> = (0..self.num()).filter(|k| *k != i).collect();
+        self.group(|e| {
+            others.iter().try_for_each(|k| e.set_transition(*k, t))?;
+            // The ones that have no sound to lose are left alone.
+            let others: Vec<usize> = others.into_iter().filter(|k| sound.is_some() || e.transition_sound(*k).is_some()).collect();
+            e.set_transition_sound(&others, sound)
+        })
+    }
     /// The sound slide `i` comes in with: relationship id and name.
     pub fn transition_sound(&mut self, i: usize) -> Option<(String, String)> {
         self.xml(i).ok().and_then(|x| transition::sound(&x.0.root.to_node()))

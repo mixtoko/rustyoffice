@@ -111,6 +111,8 @@ pub enum WindowCommand {
     Image(u64),
     /// Choose a video or sound for the tab.
     Media(u64),
+    /// Choose a WAV sound for the tab; it comes back as `Event::Media`.
+    Sound(u64),
     /// Enter or leave full screen.
     Fullscreen(bool),
     /// Mail merge dialog.
