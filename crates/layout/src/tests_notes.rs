@@ -13,7 +13,7 @@ fn doc(n: usize, rules: impl FnOnce(&mut Document)) -> Document {
         if i % 3 == 0 {
             let mark = (d.notes.len() + 1).to_string();
             p.chunks.push(Run { prop: prop.clone(), content: RunContent::Note(d.notes.len()) });
-            d.notes.push(Note { blocks: vec![Block::Paragraph(para(format!("{mark}) nota de {i}")))], mark, final_: false, id: i.to_string() });
+            d.notes.push(Note { blocks: vec![Block::Paragraph(para(format!("{mark}) nota {i}")))], mark, final_: false, id: i.to_string() });
         }
         blocks.push(Block::Paragraph(p));
     }

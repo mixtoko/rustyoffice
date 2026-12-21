@@ -102,6 +102,12 @@ impl WordView {
         let g = self.pages.get(page_idx)?;
         g.objects.iter().rev().filter(|o| o.source.p != 0 && in_box(o.bbox, px, py, 0.)).find_map(|o| self.seen(page_idx, o))
     }
+    /// An object that was seen before, where it is now. Usually it is where it was; if not, it is
+    /// looked for by its element.
+    pub fn object_now(&self, e: ObjectView) -> Option<ObjectView> {
+        let same = self.pages.get(e.page_idx).and_then(|g| g.objects.iter().find(|o| o.source.p == e.position.p && o.source.begin == e.position.i)).map(|o| ObjectView { bbox: o.bbox, floating: o.floating, ..e });
+        same.or_else(|| self.find_object(e.id, e.page_idx))
+    }
     /// Where an object is now, after the pages were laid out again.
     pub fn find_object(&self, id: u32, near: usize) -> Option<ObjectView> {
         let n = self.pages.len();

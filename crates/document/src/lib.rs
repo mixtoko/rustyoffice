@@ -35,6 +35,8 @@ mod sections_tests;
 #[cfg(test)]
 mod named_sections_tests;
 #[cfg(test)]
+mod groups_tests;
+#[cfg(test)]
 mod mailings_tests;
 
 pub use equations;
