@@ -289,8 +289,8 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     let style = w.st.name(&p, "", "", None);
     let _ = write!(x, "<chart:plot-area chart:style-name=\"{style}\">");
 
-    // Categories: those of the first series that has them.
-    let cat = series.iter().filter(|_| !base.is_xy()).find_map(|s| s.n.child("cat"));
+    // Categories: those of the first series that has them. Texts for the X of some points too.
+    let cat = series.iter().find_map(|s| if base.is_xy() { s.n.child("xVal").filter(|x| only_texts(x)) } else { s.n.child("cat") });
     let mut categories = None;
     if let Some(c) = cat {
         let v = texts_of(c);
@@ -327,6 +327,15 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     Some(Object { xml, ranges })
 }
 
+/// Whether the chart came from an ODF that turns the other way.
+fn counterclockwise(area: &Node) -> bool {
+    let ext = area.children.iter().filter(|g| kind(g).is_some_and(Kind::is_round)).filter_map(|g| g.child("extLst")).flat_map(|l| l.all_items("ext"));
+    ext.filter(|e| e.attr("uri") == Some(URI)).filter_map(|e| e.child("chart")).any(|c| c.attr("counterclockwise") == Some("1"))
+}
+/// Whether what should be numbers are names.
+fn only_texts(n: &Node) -> bool {
+    values_of(n).iter().all(Option::is_none) && texts_of(n).iter().flatten().any(|t| !t.is_empty())
+}
 /// Name of a series: literal, or the copy of its cell.
 fn name_of(t: &Node) -> String {
     match t.child("v") {
@@ -434,16 +443,16 @@ impl W<'_> {
         let mine = |a: &&Node| val(a, "axId").is_some_and(|i| ids.contains(&i));
         let is_main = |a: &Node| main.is_some_and(|m| std::ptr::eq(m, a));
         let horizontal = area.children.iter().filter(|a| matches!(&*a.name, "catAx" | "dateAx" | "valAx")).filter(mine).find(|a| !is_main(a));
-        self.axis(x, "x", "primary-x", horizontal, base, None, categories);
-        self.axis(x, "y", "primary-y", main, base, series.iter().find(|s| !s.secondary && s.kind == Kind::Bar).map(|s| s.group), None);
+        self.axis(x, area, "x", "primary-x", horizontal, base, None, categories);
+        self.axis(x, area, "y", "primary-y", main, base, series.iter().find(|s| !s.secondary && s.kind == Kind::Bar).map(|s| s.group), None);
         if let Some(s) = series.iter().find(|s| s.secondary) {
             let ids: Vec<&str> = s.group.all_items("axId").filter_map(|a| a.attr("val")).collect();
             let other = area.all_items("valAx").filter(|a| val(a, "axId").is_some_and(|i| ids.contains(&i))).last();
-            self.axis(x, "y", "secondary-y", other, base, series.iter().find(|s| s.secondary && s.kind == Kind::Bar).map(|s| s.group), None);
+            self.axis(x, area, "y", "secondary-y", other, base, series.iter().find(|s| s.secondary && s.kind == Kind::Bar).map(|s| s.group), None);
         }
     }
     #[allow(clippy::too_many_arguments)]
-    fn axis(&mut self, x: &mut String, dimension: &str, name: &str, n: Option<&Node>, base: Kind, bars: Option<&Node>, categories: Option<&str>) {
+    fn axis(&mut self, x: &mut String, area: &Node, dimension: &str, name: &str, n: Option<&Node>, base: Kind, bars: Option<&Node>, categories: Option<&str>) {
         let v = |k: &str| n.and_then(|n| val(n, k));
         let scale = |k: &str| finite(n.and_then(|n| n.child("scaling")).and_then(|s| val(s, k)));
         let gone = n.is_some_and(|n| flag(n, "delete").unwrap_or(false));
@@ -466,7 +475,7 @@ impl W<'_> {
         let _ = write!(p, " chart:logarithmic=\"{}\"", scale("logBase").is_some());
         // Round charts turn clockwise, which ODF says as a reversed axis.
         // The angle is that of the values in a pie, and that of the categories in a net.
-        let clockwise = if round { dimension == "y" } else { dimension == "x" && matches!(base, Kind::Radar | Kind::FilledRadar) };
+        let clockwise = if round { dimension == "y" && !counterclockwise(area) } else { dimension == "x" && matches!(base, Kind::Radar | Kind::FilledRadar) };
         let _ = write!(p, " chart:reverse-direction=\"{}\"", clockwise || n.and_then(|n| n.child("scaling")).and_then(|s| val(s, "orientation")) == Some("maxMin"));
         for (e, major, usual) in [("majorTickMark", "major", "cross"), ("minorTickMark", "minor", "cross")] {
             let m = v(e).unwrap_or(if n.is_some() { usual } else { "none" });
@@ -605,7 +614,7 @@ impl W<'_> {
         let mut domains = vec![];
         let blank = Node::default();
         let values = if base.is_xy() {
-            let xs = n.child("xVal").filter(|v| !values_of(v).is_empty() || formula(v).is_some());
+            let xs = n.child("xVal").filter(|v| !only_texts(v) && (!values_of(v).is_empty() || formula(v).is_some()));
             let ys = n.child("yVal").unwrap_or(&blank);
             let size = n.child("bubbleSize").filter(|_| s.kind == Kind::Bubble);
             if let Some(size) = size {

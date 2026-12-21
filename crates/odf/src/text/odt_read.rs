@@ -90,6 +90,7 @@ struct Reader<'a> {
     last: HashMap<usize, u32>,
     next_inst: u32,
     media: HashMap<String, usize>,
+    charts: crate::chart::Budget,
     comments: HashMap<String, usize>,
     changes: HashMap<String, &'a E>,
     next_change: usize,
@@ -134,6 +135,7 @@ impl<'a> Reader<'a> {
             last: HashMap::new(),
             next_inst: 1,
             media: HashMap::new(),
+            charts: Default::default(),
             comments: HashMap::new(),
             changes: HashMap::new(),
             next_change: 1,
@@ -1144,9 +1146,14 @@ impl<'a> Reader<'a> {
     /// Where a frame or shape goes, from its anchor and its graphic style.
     fn anchor_of(&self, f: &'a E) -> Option<Anchor> {
         let anchor_type = f.attr("text:anchor-type").unwrap_or("paragraph");
-        let g = f.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
-        let gp = g.and_then(|g| g.child("style:graphic-properties"));
-        let ga = |k: &str| gp.and_then(|p| p.attr(k));
+        // The style only says what is different from its parent (`Graphics`, `OLE`…).
+        let mut chain = vec![];
+        let mut g = f.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
+        while let Some(s) = g.filter(|_| chain.len() < 10) {
+            chain.extend(s.child("style:graphic-properties"));
+            g = s.attr("style:parent-style-name").and_then(|p| self.common.get(&("graphic", p)).copied()).filter(|p| !std::ptr::eq(*p, s));
+        }
+        let ga = |k: &str| chain.iter().find_map(|p| p.attr(k));
         if anchor_type == "as-char" {
             return None;
         }
@@ -1259,21 +1266,16 @@ impl<'a> Reader<'a> {
         if let Some(i) = super::formulas::from_frame(f, self.q.as_mut()) {
             return Some(i);
         }
+        if let Some(c) = super::charts::from_frame(f, self.q.as_mut(), &mut self.charts) {
+            return Some(c.placed(width, height, anchor, description));
+        }
         // Among several versions of the image, the one we know how to paint.
         let imgs: Vec<&E> = f.children("draw:image").collect();
         let img = imgs.iter().find(|i| !is_svg(i.attr("xlink:href").unwrap_or(""))).or(imgs.first()).copied();
         if f.child("draw:object").is_some() || f.child("draw:object-ole").is_some() {
-            self.doc.warn("Los objetos incrustados (gráficos, fórmulas) se ven como imagen fija.");
+            super::charts::warn(&mut self.doc, img.is_some());
         }
-        let img = match img {
-            Some(i) => i,
-            None => {
-                if f.child("draw:object").is_some() || f.child("draw:object-ole").is_some() {
-                    self.doc.warn("Algunos objetos incrustados no se ven.");
-                }
-                return None;
-            }
-        };
+        let img = img?;
         let middle = self.middle(img)?;
         let washout = ga("draw:color-mode") == Some("watermark");
         Some(Ins::Image(Image { middle, width, height, anchor, description, washout }))

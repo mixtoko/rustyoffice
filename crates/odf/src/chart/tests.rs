@@ -98,6 +98,15 @@ fn kinds_and_stacking() {
         assert_eq!(n.find("firstSliceAng").and_then(|x| x.attr("val")), Some("30"));
         assert_eq!(n.find("explosion").and_then(|x| x.attr("val")), Some("10"));
     }
+    // LibreOffice's own ones may turn the other way: they are saved as they were.
+    let p = part(&format!("<c:plotArea><c:pieChart>{}</c:pieChart></c:plotArea>", ser(1, "")));
+    let o = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+    let other = o.replace("chart:reverse-direction=\"true\"", "chart:reverse-direction=\"false\"");
+    for x in [o, other] {
+        let part = to_ooxml(&Node::read(x.as_bytes()).unwrap(), SHEET).unwrap().xml;
+        let back = from_ooxml(&Node::read(part.as_bytes()).unwrap(), &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+        assert_eq!(x.contains("reverse-direction=\"true\""), back.contains("reverse-direction=\"true\""));
+    }
     for style in ["filled", "marker"] {
         let p = part(&format!("<c:plotArea><c:radarChart><c:radarStyle val=\"{style}\"/>{}{AX}</c:radarChart>{}</c:plotArea>", ser(0, ""), axes("")));
         let (n, _) = round(&p, SHEET);
@@ -212,4 +221,14 @@ fn hostile_sizes() {
         let p = Node::read(r.xml.as_bytes()).unwrap();
         from_ooxml(&p, &Theme::default(), data, (1e300, f64::NAN)).unwrap();
     }
+}
+
+/// `content.xml` of an object with its own data, and what must be read from it once converted.
+pub(crate) fn sample_object() -> String {
+    from_ooxml(&part(&format!("<c:plotArea><c:barChart><c:barDir val=\"col\"/>{}{}{AX}</c:barChart>{}</c:plotArea>", ser(0, ""), ser(1, ""), axes(""))), &Theme::default(), Data::Own, (283., 170.)).unwrap().xml
+}
+pub(crate) fn check_sample(g: &Chart) {
+    let s = &g.groups[0].series;
+    assert_eq!((g.groups[0].kind, s.len(), s[1].name.as_str(), s[1].color), (T::Bars { horizontal: false }, 2, "Gastos", Some(0x112231)));
+    assert_eq!((&s[0].values[..], s[0].categories[2].as_str()), (&[Some(10.), Some(20.), None, Some(32.)][..], "Mar & co"));
 }

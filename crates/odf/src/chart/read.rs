@@ -257,7 +257,14 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
             "top-end" => "tr",
             _ => "r",
         };
-        let _ = write!(x, "<c:legend><c:legendPos val=\"{pos}\"/><c:overlay val=\"0\"/>{}{}</c:legend>", shape(r.props(l, "graphic-properties"), None), r.font(l, "txPr", None));
+        // Without saying anything about its outline, a legend has a thin one.
+        let g = r.props(l, "graphic-properties");
+        let mut looks = shape(g, None);
+        if g.is_some_and(|g| g.attr("stroke").is_none() && g.attr("stroke-color").is_none()) {
+            let line = "<a:ln><a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill></a:ln>";
+            looks = if looks.is_empty() { format!("<c:spPr>{line}</c:spPr>") } else { looks.replace("</c:spPr>", &format!("{line}</c:spPr>")) };
+        }
+        let _ = write!(x, "<c:legend><c:legendPos val=\"{pos}\"/><c:overlay val=\"0\"/>{looks}{}</c:legend>", r.font(l, "txPr", None));
     }
     let hidden = r.plot.and_then(|p| p.attr("include-hidden-cells")) != Some("false");
     let blanks = r.plot.and_then(|p| p.attr("treat-empty-cells")).and_then(|v| to_right(BLANKS, v)).unwrap_or("gap");
@@ -552,6 +559,11 @@ impl<'a> R<'a> {
             let k = 2 * secondary as u32;
             let _ = write!(x, "<c:axId val=\"{}\"/><c:axId val=\"{}\"/>", 500_001 + k, 500_002 + k);
         }
+        // Office only turns clockwise. ODF too, but as an option.
+        let turn = axes.iter().find(|a| a.attr("dimension") == Some("y")).and_then(|a| self.props(a, "chart-properties")).and_then(|p| p.attr("reverse-direction"));
+        if kind.is_round() && turn != Some("true") {
+            let _ = write!(x, "<c:extLst><c:ext uri=\"{URI}\"><ro:chart xmlns:ro=\"{URI}\" counterclockwise=\"1\"/></c:ext></c:extLst>");
+        }
         let _ = write!(x, "</c:{tag}>");
     }
     fn smooth(&self) -> bool {
@@ -645,8 +657,11 @@ impl<'a> R<'a> {
                 (Kind::Bubble, Some(y), None) => (None, y, Some(values)),
                 (_, a, _) => (a.or(common), values, None),
             };
-            if let Some(v) = xs {
-                *x += &self.numbers("xVal", v);
+            // Without numbers for them, the points go in order: with their categories, if there are.
+            match (xs, categories) {
+                (Some(v), _) => *x += &self.numbers("xVal", v),
+                (None, Some(c)) => *x += &self.strings("xVal", c),
+                _ => {}
             }
             *x += &self.numbers("yVal", ys);
             if let Some(v) = size {

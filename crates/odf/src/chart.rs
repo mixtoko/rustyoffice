@@ -15,6 +15,8 @@ mod read;
 #[cfg(test)]
 mod tests;
 mod write;
+#[cfg(test)]
+pub(crate) use tests::{check_sample, sample_object};
 
 pub(crate) use read::to_ooxml;
 pub(crate) use write::from_ooxml;
@@ -201,6 +203,20 @@ fn number(v: f64) -> String {
 fn finite(s: Option<&str>) -> Option<f64> {
     s?.trim().parse::<f64>().ok().filter(|v| v.is_finite())
 }
+
+/// Mark of what only ODF has, for the way back: `uri` of an extension of the chart part.
+const URI: &str = "urn:rustyoffice:odf";
+
+/// Name of the workbook with the data of the `n`-th chart of a document, beside the `charts` folder.
+pub(crate) fn book_name(n: usize) -> String {
+    format!("Microsoft_Excel_Sheet{n}.xlsx")
+}
+/// Relationships of the chart part, which look for that workbook.
+pub(crate) fn book_rels(n: usize) -> String {
+    format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/package\" Target=\"../embeddings/{}\"/></Relationships>", book_name(n))
+}
+/// Content type of those workbooks.
+pub(crate) const BOOK_TYPE: &str = "<Default Extension=\"xlsx\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet\"/>";
 
 /// Manifest entries of a chart object.
 pub(crate) fn manifest(folder: &str) -> String {

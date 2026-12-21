@@ -23,6 +23,7 @@ struct Odp<'a, 'b> {
     fonts: HashMap<&'a str, String>,
     footers: HashMap<&'a str, String>,
     zip: RefCell<&'a mut Zip<'b>>,
+    charts: RefCell<crate::chart::Budget>,
     /// ODF `draw:id` or `xml:id` to a number, so connectors can name their shapes.
     ids: RefCell<HashMap<String, u32>>,
     /// Paragraph `xml:id` (or `text:id`) to its shape's number and its position, for effects
@@ -49,7 +50,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
 
 /// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
 pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), zip: RefCell::new(z), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()) };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()) };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -665,6 +666,7 @@ impl<'a, 'b> Odp<'a, 'b> {
         };
         match e.n.as_str() {
             "draw:frame" => {
+                let chart = super::charts::from_frame(e, &mut self.zip.borrow_mut(), &mut self.charts.borrow_mut());
                 if let Some(tb) = e.child("draw:text-box") {
                     with_text(&mut f, tb);
                     f.empty = e.attr("presentation:placeholder") == Some("true") && f.text.as_ref().is_none_or(|t| t.paragraphs.iter().all(|p| p.text().is_empty()));
@@ -673,13 +675,18 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                 } else if let Some(t) = e.child("table:table") {
                     f.kind = Kind::Table(self.table(t, style_scope, p));
+                } else if let Some(c) = chart {
+                    f.kind = Kind::Chart(p.charts.len());
+                    p.charts.push(c);
+                    f.fill = None;
+                    f.line = None;
                 } else if let Some(img) = image_of(e) {
                     let Some(h) = img.attr("xlink:href").and_then(|h| internal_part(h, &self.zip.borrow().names)) else {
                         p.warnings.insert("las imágenes enlazadas fuera del archivo no se convierten".into());
                         return None;
                     };
                     if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() {
-                        p.warnings.insert("los gráficos y objetos incrustados se convierten en imágenes".into());
+                        p.warnings.insert("los objetos incrustados se convierten en imágenes".into());
                     }
                     let m = p.middle(&h);
                     // A video or sound: LibreOffice's plugin next to its poster frame.
@@ -694,7 +701,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                         f.line = f.line.filter(|l| l.color.is_some());
                     }
                 } else if e.child("draw:object").is_some() || e.child("draw:object-ole").is_some() || e.child("draw:plugin").is_some() {
-                    p.warnings.insert("los gráficos, objetos y vídeos sin imagen de muestra no se convierten".into());
+                    p.warnings.insert("los objetos y vídeos sin imagen de muestra no se convierten".into());
                     return None;
                 } else if placeholder.is_some() {
                     f.empty = true;

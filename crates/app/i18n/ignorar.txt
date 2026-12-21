@@ -298,3 +298,4 @@ Desviación estándar
 Error típico
 Estadísticas {}
 no se pudieron leer los estilos
+Gráfico {}
