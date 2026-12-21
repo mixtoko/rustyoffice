@@ -1,0 +1,821 @@
+//! Operations on pieces of a sheet: insert and remove cells moving the rest, several ranges at
+//! once, sizes of rows and columns, and filling by copying.
+use crate::areas::{bounds, inside, intersect};
+use crate::edit::{err, Axis2, Clipboard, Content, Editor, MAX_CELLS, R};
+use crate::functions;
+use crate::outline::{runs_of, Run};
+use crate::structure::{dangling, fix, fix_tree, move_range, place, whole_after, Op};
+use crate::stylize::Restyle;
+use crate::{Kind, Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
+use ooxml::tree::{Child, Tree};
+use std::sync::Arc;
+
+/// Most ranges a selection can have for these operations.
+pub const MAX_RANGES: usize = 2_000;
+/// Rows that can be given a height one by one.
+const MAX_SIZED: u32 = 300_000;
+
+/// Functions whose result depends on where cells are, not only on what they have.
+const BY_POSITION: [&str; 8] = ["ROW", "COLUMN", "OFFSET", "INDIRECT", "COUNTBLANK", "CELL(", "ADDRESS", "COUNTIF"];
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Side {
+    Down,
+    Right,
+    Up,
+    Left,
+}
+/// Height or width asked for.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Size {
+    /// In pixels at 96 dpi.
+    Pixels(f32),
+    /// What the content needs, and it goes on growing with it. Only for rows.
+    Optimal,
+}
+
+fn is_row(r: Range) -> bool {
+    r.c0 == 0 && r.c1 == MAX_COLS - 1
+}
+fn is_column(r: Range) -> bool {
+    r.f0 == 0 && r.f1 == MAX_ROWS - 1
+}
+impl Sheet {
+    /// Style of a cell that does not exist: that of its row or its column.
+    fn base_style(&self, f: u32, c: u32) -> u16 {
+        let row = self.rows.binary_search_by_key(&f, |x| x.num).ok().and_then(|k| self.rows[k].style);
+        row.or_else(|| self.col_styles.iter().find(|e| c >= e.0 && c <= e.1).map(|e| e.2)).unwrap_or(0)
+    }
+    /// The range without the rows and columns after the last one in use.
+    pub fn in_use(&self, r: Range) -> Range {
+        Range { f1: r.f1.min(self.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(self.used.1.max(1) - 1).max(r.c0), ..r }
+    }
+}
+
+impl Editor {
+    /// Makes room at `r`: its cells and the ones after them go down (`Rows`) or right (`Columns`).
+    pub fn insert_cells(&mut self, l: &mut Workbook, i: usize, r: Range, axis: Axis2) -> R<()> {
+        self.shift_cells(l, i, r, axis, true)
+    }
+    /// Removes the cells of `r`: the ones after them come up (`Rows`) or left (`Columns`).
+    pub fn remove_cells(&mut self, l: &mut Workbook, i: usize, r: Range, axis: Axis2) -> R<()> {
+        self.shift_cells(l, i, r, axis, false)
+    }
+    fn shift_cells(&mut self, l: &mut Workbook, i: usize, r: Range, axis: Axis2, insert: bool) -> R<()> {
+        let rows = axis == Axis2::Rows;
+        let (en, end, band, max) = if rows { (r.f0, r.f1, (r.c0, r.c1), MAX_ROWS) } else { (r.c0, r.c1, (r.f0, r.f1), MAX_COLS) };
+        let k = end - en + 1;
+        if k == max {
+            return Err("No cabe en la hoja".into());
+        }
+        if if rows { is_row(r) } else { is_column(r) } {
+            return if rows && !insert { self.remove_rows(l, i, en, k) } else { self.insert(l, i, axis, en, if insert { k as i64 } else { -(k as i64) }) };
+        }
+        let h = l.sheets[i].clone();
+        if h.protected {
+            return Err("La hoja está protegida".into());
+        }
+        let n = if insert { k as i64 } else { -(k as i64) };
+        let op = Op::Cells { axis, band, en, n };
+        // Everything from there on.
+        let zone = if rows { Range { f1: MAX_ROWS - 1, ..r } } else { Range { c1: MAX_COLS - 1, ..r } };
+        self.can_shift(&h, zone, r, &op, rows)?;
+        let last = h.in_range(zone).filter(|x| x.1.kind != Kind::Blank || x.1.formula).map(|(f, c)| if rows { f } else { c.col as u32 }).max();
+        if insert && last.is_some_and(|x| x as u64 + k as u64 >= max as u64) {
+            return Err("No cabe en la hoja".into());
+        }
+        let name = h.name.clone();
+        let mut all: Vec<(usize, Vec<Change>)> = vec![];
+        let mut here = 0;
+        for (j, s) in l.sheets.iter().enumerate() {
+            let mut v = vec![];
+            for (f, c, _) in &s.formulas {
+                let (f, c) = (*f, *c as u32);
+                if j == i && zone.contains(f, c) {
+                    continue;
+                }
+                let Some(t) = s.formula(f, c) else { continue };
+                let new = fix(&t, j == i, &name, &op);
+                let look = new.is_none() && {
+                    let u = t.to_uppercase();
+                    BY_POSITION.iter().any(|x| u.contains(x))
+                };
+                if new.is_some() || look {
+                    v.push((f, c, Some(Content { formula: Some(new.unwrap_or(t)), ..Content::empty() }), None));
+                }
+            }
+            if j == i {
+                here = all.len();
+                all.push((j, v));
+            } else if !v.is_empty() {
+                all.push((j, v));
+            }
+        }
+        let mut moved: Vec<Change> = vec![];
+        // The new cells look like the ones before them.
+        if insert && en > 0 {
+            for (f, c) in (r.f0..=if rows { r.f1 } else { r.f1.min(h.used.0) }).flat_map(|f| (r.c0..=r.c1).map(move |c| (f, c))).take(MAX_CELLS as usize) {
+                let e = if rows { h.style(en - 1, c) } else { h.style(f, en - 1) };
+                if e != 0 && !self.is_csv() {
+                    moved.push((f, c, Some(Content::empty()), Some(e)));
+                }
+            }
+        }
+        for (f, c) in h.in_range(zone) {
+            let c = c.col as u32;
+            let Some((nf, nc)) = place(&op, f, c) else { continue };
+            let mut x = Self::content(l, i, f, c);
+            x.formula = x.formula.map(|t| fix(&t, true, &name, &op).unwrap_or(t));
+            moved.push((nf, nc, Some(x), Some(h.style(f, c))));
+        }
+        moved.sort_by_key(|x| (x.0, x.1));
+        let gone: Vec<Change> = h
+            .in_range(zone)
+            .map(|(f, c)| (f, c.col as u32))
+            .filter(|p| moved.binary_search_by_key(p, |x| (x.0, x.1)).is_err())
+            .map(|(f, c)| (f, c, Some(Content::empty()), Some(h.base_style(f, c))))
+            .collect();
+        all[here].1.extend(moved);
+        all[here].1.extend(gone);
+        drop(h);
+        self.moved_cells(l, i, &op, all, r, zone)
+    }
+    /// Cells that are written because they, or what they name, moved; and what hangs from them.
+    pub(crate) fn moved_cells(&mut self, l: &mut Workbook, i: usize, op: &Op, all: Vec<(usize, Vec<Change>)>, focus: Range, touched: Range) -> R<()> {
+        let used = self.is_used(l, i, op)?;
+        self.moving = true;
+        let r = if used {
+            self.whole(l, (i, focus), |s, l| {
+                s.change_unrecorded(l, all)?;
+                s.carry(l, i, op, touched)
+            })
+        } else {
+            self.change_unrecorded(l, all).map(|photos| {
+                // A cell can come up twice: its first snapshot wins.
+                let mut seen = std::collections::HashSet::with_capacity(photos.len());
+                self.record_cells(photos.into_iter().filter(|f| seen.insert(f.pos)).collect(), (i, focus));
+            })
+        };
+        self.moving = false;
+        r
+    }
+    /// Whatever would be cut in two is refused with its reason.
+    fn can_shift(&mut self, h: &Sheet, zone: Range, r: Range, op: &Op, rows: bool) -> R<()> {
+        let another = |what: &str| Err(format!("{what}: esta operación no se puede hacer aquí"));
+        // Across the band, all of it moves or none.
+        let cut = |x: Range| {
+            let across = if rows { x.c0 >= zone.c0 && x.c1 <= zone.c1 } else { x.f0 >= zone.f0 && x.f1 <= zone.f1 };
+            intersect(x, zone).is_some() && !across
+        };
+        if h.merged.iter().any(|m| cut(*m)) {
+            return Err("Cortaría celdas combinadas: sepáralas antes o elige todo su ancho".into());
+        }
+        if h.pivots.iter().any(|x| intersect(*x, zone).is_some()) {
+            return another("Movería una tabla dinámica");
+        }
+        if h.matrices.iter().any(|x| intersect(*x, zone).is_some()) {
+            return another("Movería una fórmula matricial");
+        }
+        for t in &h.tables {
+            let x = t.range;
+            if intersect(x, zone).is_none() {
+                continue;
+            }
+            // Whole, or by its rows of data.
+            let data = Range { f0: x.f0 + t.header as u32, f1: x.f1.saturating_sub(t.totals as u32), ..x };
+            let by_data = rows && zone.f0 >= data.f0 && move_range(data, op).is_some() && r.f1 <= data.f1;
+            if cut(x) || !(inside(x, zone) && intersect(x, r).is_none_or(|_| matches!(op, Op::Cells { n, .. } if *n > 0)) || by_data) {
+                return another("Rompería una tabla");
+            }
+        }
+        if h.filter.as_ref().is_some_and(|g| !g.criteria.is_empty() && intersect(g.range, zone).is_some()) {
+            return Err("Quita antes el filtro: con filas filtradas no se pueden mover celdas".into());
+        }
+        Ok(())
+    }
+    /// Notes and objects of the cells that moved.
+    pub(crate) fn carry_dangling(&mut self, i: usize, name: &str, op: &Op) -> R<()> {
+        let part = self.parts[i].clone();
+        let q = &mut self.package;
+        for p in dangling(q, &part, "comments").into_iter().chain(dangling(q, &part, "threadedComment")) {
+            let mut a = Tree::read(&q.part(&p).map_err(err)?).map_err(err)?;
+            fix_tree(&mut a.root, true, name, op)?;
+            q.set(&p, a.write());
+        }
+        for p in dangling(q, &part, "drawing") {
+            let mut a = Tree::read(&q.part(&p).map_err(err)?).map_err(err)?;
+            for e in a.root.elems_mut().filter(|e| matches!(e.local(), "twoCellAnchor" | "oneCellAnchor")) {
+                let read = |e: &ooxml::tree::Elem, k: &str| {
+                    let p = e.child(k)?;
+                    let n = |k: &str| p.child(k)?.text().trim().parse::<u32>().ok();
+                    Some((n("row")?, n("col")?))
+                };
+                let Some(a) = read(e, "from") else { continue };
+                let b = read(e, "to").unwrap_or(a);
+                let r = Range { f0: a.0.min(MAX_ROWS - 1), c0: a.1.min(MAX_COLS - 1), f1: b.0.clamp(a.0, MAX_ROWS - 1), c1: b.1.clamp(a.1, MAX_COLS - 1) };
+                // One whose cells go away stays where they were.
+                let to = match op {
+                    Op::Move { de, .. } if !inside(r, *de) => continue,
+                    _ => match whole_after(r, op) {
+                        Some(x) => x,
+                        None => match op {
+                            Op::Cells { axis: Axis2::Rows, en, .. } => Range { f0: *en, f1: en + r.f1 - r.f0, ..r },
+                            Op::Cells { en, .. } => Range { c0: *en, c1: en + r.c1 - r.c0, ..r },
+                            _ => continue,
+                        },
+                    },
+                };
+                for (k, f, c) in [("from", to.f0, to.c0), ("to", to.f1, to.c1)] {
+                    let Some(p) = e.child_mut(k) else { continue };
+                    for (k, v) in [("row", f), ("col", c)] {
+                        if let Some(x) = p.child_mut(k) {
+                            x.set_text(&v.to_string());
+                        }
+                    }
+                }
+            }
+            q.set(&p, a.write());
+        }
+        // Old-style notes repeat their cell in a separate drawing.
+        for p in dangling(q, &part, "vmlDrawing") {
+            let Ok(mut a) = Tree::read(&q.part(&p).map_err(err)?) else { return Err("Esta hoja tiene notas que RustyOffice no sabe mover".into()) };
+            let cell = |e: &ooxml::tree::Elem| {
+                let n = |k: &str| e.child(k)?.text().trim().parse::<u32>().ok();
+                Some((n("Row")?, n("Column")?))
+            };
+            let gone = |e: &ooxml::tree::Elem| e.is("shape") && e.child("ClientData").and_then(cell).is_some_and(|(f, c)| place(op, f, c).is_none());
+            a.root.children.retain(|h| !matches!(h, Child::E(e) if gone(e)));
+            a.root.walk_mut(&mut |e| {
+                if !e.is("ClientData") {
+                    return;
+                }
+                let Some((f, c)) = cell(e) else { return };
+                let Some((nf, nc)) = place(op, f, c).filter(|p| *p != (f, c)) else { return };
+                for (k, v) in [("Row", nf), ("Column", nc)] {
+                    if let Some(x) = e.child_mut(k) {
+                        x.set_text(&v.to_string());
+                    }
+                }
+                if let Some(x) = e.child_mut("Anchor") {
+                    let mut n: Vec<i64> = x.text().split(',').filter_map(|t| t.trim().parse().ok()).collect();
+                    if n.len() == 8 {
+                        for (k, d) in [(0, nc as i64 - c as i64), (4, nc as i64 - c as i64), (2, nf as i64 - f as i64), (6, nf as i64 - f as i64)] {
+                            n[k] = (n[k] + d).max(0);
+                        }
+                        x.set_text(&n.iter().map(i64::to_string).collect::<Vec<_>>().join(", "));
+                    }
+                }
+            });
+            q.set(&p, a.write());
+        }
+        Ok(())
+    }
+
+    // ---------- Several ranges ----------
+
+    /// Changes the format of several ranges in one step. `what` also gets the number of the range.
+    pub fn style_many(&mut self, l: &mut Workbook, i: usize, v: &[Range], what: &dyn Fn(usize, u32, u32) -> Vec<Restyle>) -> R<()> {
+        match v {
+            [] => Ok(()),
+            [r] => self.style(l, i, *r, &|f, c| what(0, f, c)),
+            _ => self.many(l, i, v, |s, l, k| s.style(l, i, v[k], &|f, c| what(k, f, c))),
+        }
+    }
+    /// One operation per range, all undone together.
+    fn many(&mut self, l: &mut Workbook, i: usize, v: &[Range], mut f: impl FnMut(&mut Editor, &mut Workbook, usize) -> R<()>) -> R<()> {
+        if v.len() > MAX_RANGES {
+            return Err("Son demasiados rangos sueltos de una vez".into());
+        }
+        let Some(focus) = bounds(v) else { return Ok(()) };
+        self.whole(l, (i, focus), |s, l| s.unrecorded(|s| (0..v.len()).try_for_each(|k| f(s, l, k))))
+    }
+    /// Empties several ranges in one step.
+    pub fn delete_many(&mut self, l: &mut Workbook, i: usize, v: &[Range]) -> R<()> {
+        let v = crate::areas::disjoint(v);
+        let Some(focus) = bounds(&v) else { return Ok(()) };
+        let h = &l.sheets[i];
+        let x = v.iter().flat_map(|r| h.in_range(*r)).filter(|(f, c)| (c.kind != Kind::Blank || c.formula) && !h.filtered(*f)).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), None)).collect();
+        self.change(l, i, x, focus)
+    }
+    /// Copies several ranges that share their columns, or their rows, as a single block.
+    pub fn copy_many(l: &Workbook, i: usize, v: &[Range], text: String) -> R<Clipboard> {
+        let Some((down, v)) = crate::areas::stacking(v) else { return Err("No se pueden copiar a la vez rangos que no comparten filas ni columnas".into()) };
+        let h = &l.sheets[i];
+        let (Some(first), Some(mark)) = (v.first().copied(), bounds(&v)) else { return Err("No hay nada que copiar".into()) };
+        let mut cells = vec![];
+        let mut merged = vec![];
+        // Rows or columns already put.
+        let mut at = 0;
+        let last = v.len() - 1;
+        for (k, r) in v.iter().enumerate() {
+            // Only the last one may go to the end of the sheet.
+            let r = if k < last || v.len() > 1 { h.in_use(*r) } else { *r };
+            let c = Self::copy(l, i, r, String::new(), false);
+            let (df, dc) = if down { (at, 0) } else { (0, at) };
+            let (tf, tc) = ((first.f0 + df) as i64 - c.range.f0 as i64, (first.c0 + dc) as i64 - c.range.c0 as i64);
+            cells.extend(c.cells.into_iter().map(|(f, q, e, mut x, value)| {
+                x.formula = x.formula.map(|t| functions::shift(&t, tf, tc));
+                (f + df, q + dc, e, x, value)
+            }));
+            merged.extend(c.merged.into_iter().map(|m| Range { f0: m.f0 + df, f1: m.f1 + df, c0: m.c0 + dc, c1: m.c1 + dc }));
+            at += if down { c.range.f1 - c.range.f0 + 1 } else { c.range.c1 - c.range.c0 + 1 };
+        }
+        if cells.len() as u64 > MAX_CELLS {
+            return Err("Son demasiadas celdas de una vez".into());
+        }
+        let one = h.in_use(first);
+        let range = if down { Range { f0: first.f0, f1: first.f0 + at - 1, ..one } } else { Range { c0: first.c0, c1: first.c0 + at - 1, ..one } };
+        Ok(Clipboard { text, cut: false, sheet: i, range, mark, cells, merged, notes: vec![], rules: vec![] })
+    }
+    /// Removes several spans of rows or columns in one step.
+    pub fn remove_spans(&mut self, l: &mut Workbook, i: usize, axis: Axis2, v: &[(u32, u32)]) -> R<()> {
+        if let [(a, b)] = v {
+            return if axis == Axis2::Rows { self.remove_rows(l, i, *a, b - a + 1) } else { self.insert(l, i, axis, *a, -((b - a + 1) as i64)) };
+        }
+        if v.len() > 50 {
+            return Err("Son demasiados grupos de filas o columnas sueltas de una vez".into());
+        }
+        let Some((a, b)) = v.first().zip(v.last()).map(|(a, b)| (a.0, b.1)) else { return Ok(()) };
+        let focus = if axis == Axis2::Rows { Range { f0: a, f1: b, c0: 0, c1: MAX_COLS - 1 } } else { Range { f0: 0, f1: MAX_ROWS - 1, c0: a, c1: b } };
+        self.whole(l, (i, focus), |s, l| s.unrecorded(|s| v.iter().rev().try_for_each(|x| s.remove_spans(l, i, axis, &[*x]))))
+    }
+
+    // ---------- Sizes ----------
+
+    /// Height of the rows of several spans.
+    pub fn heights_of(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32)], size: Size) -> R<()> {
+        let (Some(first), Some(end)) = (v.first(), v.last()) else { return Ok(()) };
+        let h = l.sheets[i].clone();
+        crate::protection::allowed(&h, crate::protection::Permission::FormatRows)?;
+        let whole = v.iter().any(|x| *x == (0, MAX_ROWS - 1));
+        // Rows with something of their own: the rest look like the default.
+        let known = h.used.0.max(h.rows.last().map_or(0, |r| r.num + 1)).max(h.height.list().last().map_or(0, |x| x.1.min(MAX_ROWS)));
+        let rows = |v: &[(u32, u32)], end: u32| v.iter().flat_map(|x| x.0..=x.1.min(end)).collect::<Vec<u32>>();
+        let focus = Range { f0: first.0, c0: 0, f1: end.1, c1: MAX_COLS - 1 };
+        let csv = self.is_csv();
+        let (heights, default): (Vec<(u32, f32)>, Option<f32>) = match size {
+            Size::Pixels(t) => {
+                let t = t.clamp(0., 546.);
+                if t == 0. {
+                    return self.show_rows(l, i, true, v, false);
+                }
+                let end = if whole { known.saturating_sub(1) } else { MAX_ROWS - 1 };
+                if !whole && v.iter().map(|x| x.1 - x.0 + 1).sum::<u32>() > MAX_SIZED {
+                    return Err("Son demasiadas filas de una vez".into());
+                }
+                let all = if whole && known == 0 { vec![] } else { rows(if whole { &[(0, MAX_ROWS - 1)] } else { v }, end) };
+                (all.into_iter().filter(|f| !h.filtered(*f)).map(|f| (f, t)).collect(), whole.then_some(t))
+            }
+            Size::Optimal => {
+                let default = h.height.default as f32;
+                let all = if known == 0 { vec![] } else { rows(v, known - 1) };
+                (all.into_iter().filter(|f| h.height.size(*f) > 0. && *f < known).map(|f| (f, Self::needed_height(l, &h, f).max(default))).filter(|(f, t)| h.height.size(*f) as f32 != *t || h.fixed_heights.binary_search(f).is_ok()).collect(), None)
+            }
+        };
+        let own = matches!(size, Size::Pixels(_));
+        let apply = |s: &mut Editor, l: &mut Workbook| {
+            let h = Arc::make_mut(&mut l.sheets[i]);
+            if let Some(t) = default {
+                h.height = crate::Axis::new(t as f64, h.height.list().filter(|x| x.2 == 0.).collect());
+                s.k[i].default_height = true;
+            }
+            for x in runs_of(heights.iter().copied()) {
+                h.height.set(x.0, x.1, x.2);
+            }
+            let touched: std::collections::BTreeSet<u32> = heights.iter().map(|x| x.0).collect();
+            h.fixed_heights.retain(|f| !touched.contains(f));
+            if own {
+                h.fixed_heights.extend(&touched);
+                h.fixed_heights.sort_unstable();
+            }
+            for (f, t) in &heights {
+                h.previous_heights.remove(f);
+                if !csv {
+                    s.k[i].rows.entry(*f).or_default().0 = Some((*t, own));
+                }
+            }
+        };
+        drop(h);
+        if csv {
+            apply(self, l);
+            return Ok(());
+        }
+        self.whole(l, (i, focus), |s, l| {
+            apply(s, l);
+            Ok(())
+        })
+    }
+    /// Height the content of a row needs, without the merged cells of several rows.
+    fn needed_height(l: &Workbook, h: &Sheet, f: u32) -> f32 {
+        let mut t = 0f32;
+        for c in h.row(f).iter().filter(|c| c.kind != Kind::Blank) {
+            let col = c.col as u32;
+            let width = match h.merged_at(f, col) {
+                Some(r) if r.f1 > r.f0 => continue,
+                Some(r) => h.width.pos(r.c1 + 1) - h.width.pos(r.c0),
+                None => h.width.size(col),
+            };
+            t = t.max(crate::reader::auto_height(&l.styles, &l.texts, h, c, width));
+        }
+        t
+    }
+    /// Width, in pixels, of several columns: first, last and width of each span.
+    pub fn widths_of(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> R<()> {
+        let (Some(first), Some(end)) = (v.first(), v.last()) else { return Ok(()) };
+        crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatColumns)?;
+        if self.is_csv() {
+            v.iter().for_each(|x| Arc::make_mut(&mut l.sheets[i]).width.set(x.0, x.1, x.2.clamp(0., 1790.)));
+            return Ok(());
+        }
+        self.whole(l, (i, Range { f0: 0, c0: first.0, f1: MAX_ROWS - 1, c1: end.1 }), |s, l| {
+            let h = Arc::make_mut(&mut l.sheets[i]);
+            for (a, b, w) in v {
+                let w = w.clamp(0., 1790.);
+                h.width.set(*a, *b, w);
+                s.k[i].cols.push((*a, *b, Some(w), None));
+            }
+            Ok(())
+        })
+    }
+    /// Hides several spans of rows or columns, or brings back the hidden ones with their size.
+    pub fn show_rows(&mut self, l: &mut Workbook, i: usize, rows: bool, v: &[(u32, u32)], show: bool) -> R<()> {
+        let (Some(first), Some(end)) = (v.first(), v.last()) else { return Ok(()) };
+        use crate::protection::Permission::*;
+        let h = l.sheets[i].clone();
+        crate::protection::allowed(&h, if rows { FormatRows } else { FormatColumns })?;
+        let max = if rows { MAX_ROWS } else { MAX_COLS };
+        let axis = if rows { &h.height } else { &h.width };
+        let mut spans: Vec<Run> = vec![];
+        for (a, b) in v {
+            if show {
+                for (x, y, t) in axis.list() {
+                    let (x, y) = (x.max(*a), y.min(b.saturating_add(1)));
+                    if t == 0. && x < y {
+                        // What a filter hides is not brought back here.
+                        if rows && h.filter.is_some() {
+                            spans.extend(runs_of((x..y).filter(|f| !h.filtered(*f)).map(|f| (f, 0.))));
+                        } else {
+                            spans.push((x, y - 1, 0.));
+                        }
+                    }
+                }
+            } else {
+                // To the end of the sheet, only what is in use and some more.
+                let b = if rows && *b == MAX_ROWS - 1 { h.used.0.max(a + 1000).min(max - 1) } else { *b };
+                spans.push((*a, b, 0.));
+            }
+        }
+        if spans.iter().map(|x| (x.1 - x.0 + 1) as u64).sum::<u64>() > MAX_CELLS {
+            return Err("Son demasiadas filas de una vez".into());
+        }
+        if spans.is_empty() {
+            return Ok(());
+        }
+        let focus = if rows { Range { f0: first.0, c0: 0, f1: end.1, c1: MAX_COLS - 1 } } else { Range { f0: 0, c0: first.0, f1: MAX_ROWS - 1, c1: end.1 } };
+        drop(h);
+        self.whole(l, (i, focus), |s, l| {
+            spans.iter().for_each(|x| s.show(l, i, rows, x.0, x.1, show));
+            Ok(())
+        })
+    }
+    /// Shows the formulas of a sheet instead of their results.
+    pub fn show_formulas(&mut self, l: &mut Workbook, i: usize, on: bool) -> R<()> {
+        if self.is_csv() {
+            Arc::make_mut(&mut l.sheets[i]).show_formulas = on;
+            return Ok(());
+        }
+        self.whole(l, (i, Range::single(0, 0)), |s, l| {
+            Arc::make_mut(&mut l.sheets[i]).show_formulas = on;
+            s.k[i].show_formulas = true;
+            Ok(())
+        })
+    }
+
+    // ---------- Fill ----------
+
+    /// Copies the first row (or the last, or the first or last column) over the rest of the range.
+    pub fn fill_side(&mut self, l: &mut Workbook, i: usize, r: Range, side: Side) -> R<()> {
+        self.fill_sides(l, i, &[r], side)
+    }
+    pub fn fill_sides(&mut self, l: &mut Workbook, i: usize, v: &[Range], side: Side) -> R<()> {
+        let h = l.sheets[i].clone();
+        let vertical = matches!(side, Side::Down | Side::Up);
+        let mut o = vec![];
+        for r in v {
+            // A whole column (or row) is filled as far as the data goes.
+            let r = Range { f1: if is_column(*r) { h.in_use(*r).f1 } else { r.f1 }, c1: if is_row(*r) { h.in_use(*r).c1 } else { r.c1 }, ..*r };
+            if o.len() as u64 + (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64 > MAX_CELLS {
+                return Err("Son demasiadas celdas de una vez".into());
+            }
+            for x in if vertical { r.c0..=r.c1 } else { r.f0..=r.f1 } {
+                let from = match side {
+                    Side::Down => (r.f0, x),
+                    Side::Up => (r.f1, x),
+                    Side::Right => (x, r.c0),
+                    Side::Left => (x, r.c1),
+                };
+                let c = Self::content(l, i, from.0, from.1);
+                let e = h.style(from.0, from.1);
+                for k in if vertical { r.f0..=r.f1 } else { r.c0..=r.c1 } {
+                    let p = if vertical { (k, x) } else { (x, k) };
+                    if p == from || h.filtered(p.0) {
+                        continue;
+                    }
+                    let mut c = c.clone();
+                    c.formula = c.formula.map(|t| functions::shift(&t, p.0 as i64 - from.0 as i64, p.1 as i64 - from.1 as i64));
+                    o.push((p.0, p.1, Some(c), Some(e)));
+                }
+            }
+        }
+        let Some(focus) = bounds(v) else { return Ok(()) };
+        self.change(l, i, o, focus)
+    }
+    /// Continues what the first cells of the range start, as the fill handle does, towards that side.
+    pub fn auto_fill(&mut self, l: &mut Workbook, i: usize, r: Range, side: Side) -> R<Range> {
+        let r = if is_column(r) || is_row(r) { l.sheets[i].in_use(r) } else { r };
+        let h = &l.sheets[i];
+        let vertical = matches!(side, Side::Down | Side::Up);
+        let len = if vertical { r.f1 - r.f0 + 1 } else { r.c1 - r.c0 + 1 };
+        // The leading lines with something in all their cells.
+        let line = |k: u32| match side {
+            Side::Down => Range { f0: r.f0, f1: r.f0 + k, ..r },
+            Side::Up => Range { f0: r.f1 - k, f1: r.f1, ..r },
+            Side::Right => Range { c0: r.c0, c1: r.c0 + k, ..r },
+            Side::Left => Range { c0: r.c1 - k, c1: r.c1, ..r },
+        };
+        let any = |k: u32| h.in_range(line(k)).filter(|x| x.1.kind != Kind::Blank).count();
+        let mut n = 0;
+        let mut had = 0;
+        while n < len.min(1000) {
+            let now = any(n);
+            if now == had {
+                break;
+            }
+            (had, n) = (now, n + 1);
+        }
+        if n == 0 {
+            return Err("La primera celda está vacía: no hay nada que continuar".into());
+        }
+        if n == len {
+            // All full: only the first line starts it.
+            n = 1;
+        }
+        self.fill_in(l, i, line(n - 1), r)?;
+        Ok(r)
+    }
+}
+type Change = (u32, u32, Option<Content>, Option<u16>);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::validation::{Class, Validation};
+
+    fn r(s: &str) -> Range {
+        Range::read(s).unwrap()
+    }
+    fn workbook(cells: &[(&str, &str)], extra: &str) -> (Workbook, Editor) {
+        let mut q = crate::blank::template("Hoja1");
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        q.set("xl/worksheets/sheet1.xml", s.replace("<sheetData/>", &format!("<sheetData/>{extra}")).into_bytes());
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, cells.iter().map(|(c, t)| (r(c).f0, r(c).c0, t.to_string())).collect()).unwrap();
+        (l, e)
+    }
+    fn show(l: &Workbook, a: &str) -> String {
+        l.visible(&l.sheets[0], r(a).f0, r(a).c0)
+    }
+    fn formula(l: &Workbook, a: &str) -> String {
+        l.sheets[0].formula(r(a).f0, r(a).c0).unwrap_or_default()
+    }
+    fn reread(e: &mut Editor, l: &Workbook) -> Workbook {
+        let b = e.bytes(l).unwrap();
+        Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap()
+    }
+    /// What a sheet has, to compare before and after.
+    fn all(l: &Workbook) -> String {
+        let h = &l.sheets[0];
+        let mut o: Vec<String> = h.in_range(Range { f0: 0, c0: 0, f1: 300, c1: 50 }).filter(|x| x.1.kind != Kind::Blank).map(|(f, c)| format!("{f},{}={}|{:?}|{}", c.col, l.visible(h, f, c.col as u32), h.formula(f, c.col as u32), c.style)).collect();
+        o.push(format!("{:?} {:?} {:?} {:?}", h.merged, h.comments, h.validations, h.conditional.iter().map(|c| c.ranges.clone()).collect::<Vec<_>>()));
+        o.push(format!("{:?}", l.names.iter().map(|n| n.formula.clone()).collect::<Vec<_>>()));
+        o.join("\n")
+    }
+
+    #[test]
+    fn cells_make_room_and_come_back() {
+        let v = [("A1", "1"), ("A2", "2"), ("A3", "3"), ("B1", "10"), ("B2", "20"), ("B3", "30"), ("D1", "=SUMA(A1:A3)"), ("D2", "=A3+B3"), ("D3", "=SUMA(A1:B3)"), ("A5", "=A2*2")];
+        let (mut l, mut e) = workbook(&v, "");
+        let before = all(&l);
+        // Down: column A moves, B does not.
+        e.insert_cells(&mut l, 0, r("A2:A3"), Axis2::Rows).unwrap();
+        assert_eq!(["A1", "A2", "A4", "A5", "B2"].map(|a| show(&l, a)), ["1", "", "2", "3", "20"]);
+        assert_eq!(["D1", "D2", "D3", "A7"].map(|a| formula(&l, a)), ["SUM(A1:A5)", "A5+B3", "SUM(A1:B3)", "A4*2"]);
+        // The rectangle that only partly moves keeps its place, and is computed again.
+        assert_eq!((show(&l, "D1"), show(&l, "D3")), ("6".into(), "61".into()));
+        assert_eq!(all(&reread(&mut e, &l)), all(&l));
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(all(&l), before);
+        e.undo(&mut l, true).unwrap();
+        // Taking them out leaves it as it was.
+        e.remove_cells(&mut l, 0, r("A2:A3"), Axis2::Rows).unwrap();
+        assert_eq!(all(&l), before);
+        // Up over cells with something: what named them says so.
+        e.remove_cells(&mut l, 0, r("A3"), Axis2::Rows).unwrap();
+        assert_eq!((formula(&l, "D1"), formula(&l, "D2"), show(&l, "D1")), ("SUM(A1:A2)".into(), "#REF!+B3".into(), "3".into()));
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(all(&l), before);
+        // Right and left.
+        e.insert_cells(&mut l, 0, r("A1:A2"), Axis2::Columns).unwrap();
+        assert_eq!((show(&l, "B1"), show(&l, "C2"), show(&l, "B3"), formula(&l, "E1")), ("1".into(), "20".into(), "30".into(), "SUM(A1:A3)".into()));
+        e.remove_cells(&mut l, 0, r("A1:A2"), Axis2::Columns).unwrap();
+        assert_eq!(all(&l), before);
+        assert!(e.insert_cells(&mut l, 0, r("A1:A1048576"), Axis2::Rows).is_err());
+    }
+
+    #[test]
+    fn what_hangs_from_the_cells_moves_too() {
+        let cf = "<mergeCells count=\"1\"><mergeCell ref=\"A5:B5\"/></mergeCells><conditionalFormatting sqref=\"A1:C10\"><cfRule type=\"expression\" priority=\"1\"><formula>$A1&gt;5</formula></cfRule></conditionalFormatting>";
+        let (mut l, mut e) = workbook(&[("A5", "7"), ("A6", "8"), ("C6", "c"), ("E1", "=A6")], cf);
+        e.validate(&mut l, 0, r("A6:B7"), Some(Validation { class: Class::Own, f1: "A6>0".into(), ..Default::default() })).unwrap();
+        e.set_comment(&mut l, 0, (5, 0), Some("nota".into())).unwrap();
+        e.define_name(&mut l, None, "dato", None, "Hoja1!$A$6").unwrap();
+        let before = all(&l);
+        let n = e.done.len();
+        e.insert_cells(&mut l, 0, r("A3:B4"), Axis2::Rows).unwrap();
+        let h = &l.sheets[0];
+        assert_eq!(h.merged, [r("A7:B7")]);
+        assert_eq!(h.comments.keys().copied().collect::<Vec<_>>(), [(7, 0)]);
+        assert_eq!((h.validations[0].ranges.clone(), h.validations[0].f1.as_str()), (vec![r("A8:B9")], "A8>0"));
+        assert_eq!(l.names[0].formula, "Hoja1!$A$8");
+        assert_eq!((formula(&l, "E1"), show(&l, "E1"), show(&l, "C6")), ("A8".into(), "8".into(), "c".into()));
+        // The rule covers the cells it covered, and those that came in between.
+        let has = |l: &Workbook, a: &str| l.sheets[0].conditional.iter().any(|x| x.ranges.iter().any(|g| g.contains(r(a).f0, r(a).c0)));
+        assert!(has(&l, "A12") && has(&l, "B3") && has(&l, "C10") && !has(&l, "C11"));
+        assert_eq!(all(&reread(&mut e, &l)), all(&l));
+        assert_eq!(e.done.len(), n + 1);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(all(&l), before);
+        // Half of a merged cell is not moved.
+        assert!(e.insert_cells(&mut l, 0, r("A3"), Axis2::Rows).unwrap_err().contains("combinadas"));
+        assert_eq!(all(&l), before);
+    }
+
+    #[test]
+    fn a_moved_range_takes_everything_with_it() {
+        let cf = "<mergeCells count=\"1\"><mergeCell ref=\"A1:B1\"/></mergeCells><conditionalFormatting sqref=\"A1:A4\"><cfRule type=\"expression\" priority=\"1\"><formula>A1&gt;5</formula></cfRule></conditionalFormatting>";
+        let (mut l, mut e) = workbook(&[("A1", "1"), ("A2", "=A1+1"), ("A3", "3"), ("D1", "=SUMA(A1:B2)")], cf);
+        e.validate(&mut l, 0, r("A2"), Some(Validation { class: Class::Own, f1: "A2>0".into(), ..Default::default() })).unwrap();
+        e.set_comment(&mut l, 0, (1, 0), Some("nota".into())).unwrap();
+        let before = all(&l);
+        let c = Editor::copy(&l, 0, r("A1:B2"), String::new(), true);
+        let n = e.done.len();
+        e.paste(&mut l, 0, r("F10"), &c, false).unwrap();
+        let h = &l.sheets[0];
+        assert_eq!(h.merged, [r("F10:G10")]);
+        assert_eq!(h.comments.keys().copied().collect::<Vec<_>>(), [(10, 5)]);
+        assert_eq!((h.validations[0].ranges.clone(), h.validations[0].f1.as_str()), (vec![r("F11")], "F11>0"));
+        assert_eq!((formula(&l, "F11"), formula(&l, "D1"), show(&l, "D1"), show(&l, "A1")), ("F10+1".into(), "SUM(F10:G11)".into(), "3".into(), String::new()));
+        let g: Vec<Range> = h.conditional.iter().flat_map(|c| c.ranges.clone()).collect();
+        assert!(g.iter().any(|x| x.contains(9, 5)) && g.iter().any(|x| x.contains(2, 0)) && !g.iter().any(|x| x.contains(0, 0)));
+        assert_eq!(all(&reread(&mut e, &l)), all(&l));
+        assert_eq!(e.done.len(), n + 1);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(all(&l), before);
+        // Over itself, one row down.
+        let c = Editor::copy(&l, 0, r("A1:B3"), String::new(), true);
+        e.paste(&mut l, 0, r("A2"), &c, false).unwrap();
+        assert_eq!((show(&l, "A1"), show(&l, "A2"), formula(&l, "A3"), show(&l, "A4")), (String::new(), "1".into(), "A2+1".into(), "3".into()));
+        assert_eq!(l.sheets[0].merged, [r("A2:B2")]);
+    }
+
+    #[test]
+    fn several_ranges() {
+        let (mut l, mut e) = workbook(&[("A1", "1"), ("A2", "2"), ("A5", "=A1"), ("C1", "3"), ("C5", "x")], "");
+        let v = [r("A1:A2"), r("C1"), r("A2:A3")];
+        let n = e.done.len();
+        e.style_many(&mut l, 0, &v, &|_, _, _| vec![Restyle::Bold(true)]).unwrap();
+        let bold = |l: &Workbook, a: &str| l.styles.font(l.styles.style(l.sheets[0].style(r(a).f0, r(a).c0))).bold;
+        assert!(bold(&l, "A3") && bold(&l, "C1") && !bold(&l, "A5") && e.done.len() == n + 1);
+        e.delete_many(&mut l, 0, &v).unwrap();
+        assert_eq!((show(&l, "A2"), show(&l, "C1"), show(&l, "C5"), show(&l, "A5")), (String::new(), String::new(), "x".into(), "0".into()));
+        e.undo(&mut l, false).unwrap();
+        e.undo(&mut l, false).unwrap();
+        assert!(!bold(&l, "C1") && show(&l, "C1") == "3");
+        // One below the other, without the rows in between.
+        let c = Editor::copy_many(&l, 0, &[r("A5:C5"), r("A1:C1")], String::new()).unwrap();
+        e.paste(&mut l, 0, r("E1"), &c, false).unwrap();
+        assert_eq!((show(&l, "E1"), show(&l, "G1"), formula(&l, "E2"), show(&l, "G2")), ("1".into(), "3".into(), "#REF!".into(), "x".into()));
+        assert!(Editor::copy_many(&l, 0, &[r("A5:C5"), r("A1")], String::new()).is_err());
+        e.undo(&mut l, false).unwrap();
+        e.remove_spans(&mut l, 0, Axis2::Rows, &[(1, 1), (3, 3)]).unwrap();
+        assert_eq!((show(&l, "C3"), formula(&l, "A3")), ("x".into(), "A1".into()));
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(show(&l, "C5"), "x");
+    }
+
+    #[test]
+    fn sizes_hide_and_show() {
+        let (mut l, mut e) = workbook(&[("A1", "a"), ("A2", "b"), ("A3", "c")], "");
+        let size = |l: &Workbook, f| l.sheets[0].height.size(f).round();
+        let usual = size(&l, 0);
+        e.heights_of(&mut l, 0, &[(0, 0), (2, 2)], Size::Pixels(40.)).unwrap();
+        assert_eq!((size(&l, 0), size(&l, 1), size(&l, 2)), (40., usual, 40.));
+        e.show_rows(&mut l, 0, true, &[(0, 1)], false).unwrap();
+        assert_eq!((size(&l, 0), size(&l, 1)), (0., 0.));
+        let mut again = reread(&mut e, &l);
+        assert_eq!((size(&again, 0), size(&again, 2)), (0., 40.));
+        // Each one comes back with its own height, also after saving; the visible ones stay.
+        e.show_rows(&mut l, 0, true, &[(0, 5)], true).unwrap();
+        assert_eq!((size(&l, 0), size(&l, 1), size(&l, 2)), (40., usual, 40.));
+        let b = e.bytes(&again).unwrap();
+        Editor::new(b, false).unwrap().show_rows(&mut again, 0, true, &[(0, MAX_ROWS - 1)], true).unwrap();
+        assert_eq!(size(&again, 0), 40.);
+        e.heights_of(&mut l, 0, &[(0, 2)], Size::Optimal).unwrap();
+        assert_eq!((size(&l, 0), size(&l, 2)), (usual, usual));
+        // The whole sheet at once.
+        e.heights_of(&mut l, 0, &[(0, MAX_ROWS - 1)], Size::Pixels(32.)).unwrap();
+        let again = reread(&mut e, &l);
+        assert_eq!([1, 50_000].map(|f| (size(&l, f), size(&again, f))), [(32., 32.); 2]);
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(size(&l, 50_000), usual);
+        e.widths_of(&mut l, 0, &[(0, 0, 100.), (2, 3, 50.)]).unwrap();
+        e.show_rows(&mut l, 0, false, &[(0, 2)], false).unwrap();
+        let mut again = reread(&mut e, &l);
+        let b = e.bytes(&again).unwrap();
+        Editor::new(b, false).unwrap().show_rows(&mut again, 0, false, &[(0, 2)], true).unwrap();
+        e.show_rows(&mut l, 0, false, &[(0, 2)], true).unwrap();
+        let w = |l: &Workbook| [0, 1, 2, 3].map(|c| l.sheets[0].width.size(c).round());
+        assert_eq!((w(&l)[0], w(&l)[2], w(&l)[3]), (100., 50., 50.));
+        assert_eq!((w(&again)[0], w(&again)[2]), (100., 50.));
+        e.show_formulas(&mut l, 0, true).unwrap();
+        assert!(reread(&mut e, &l).sheets[0].show_formulas);
+        e.undo(&mut l, false).unwrap();
+        assert!(!l.sheets[0].show_formulas && !reread(&mut e, &l).sheets[0].show_formulas);
+    }
+
+    #[test]
+    fn fills_to_the_four_sides() {
+        let (mut l, mut e) = workbook(&[("B2", "5"), ("C2", "=B2*2"), ("B5", "lunes"), ("E2", "1"), ("E3", "3")], "");
+        e.fill_side(&mut l, 0, r("B2:C4"), Side::Down).unwrap();
+        assert_eq!((show(&l, "B4"), formula(&l, "C4")), ("5".into(), "B4*2".into()));
+        e.fill_side(&mut l, 0, r("B1:B4"), Side::Up).unwrap();
+        e.fill_side(&mut l, 0, r("B5:D5"), Side::Right).unwrap();
+        e.fill_side(&mut l, 0, r("A5:B5"), Side::Left).unwrap();
+        assert_eq!(["B1", "D5", "A5"].map(|a| show(&l, a)), ["5", "lunes", "lunes"]);
+        // AutoFill goes on with what there is.
+        e.auto_fill(&mut l, 0, r("E2:E6"), Side::Down).unwrap();
+        assert_eq!((show(&l, "E4"), show(&l, "E6")), ("5".into(), "9".into()));
+        e.auto_fill(&mut l, 0, r("F5:H5"), Side::Right).unwrap_err();
+        e.series(&mut l, 0, r("G1:G4"), Side::Up, crate::data::Series::Linear, 2., None, Some(1.)).unwrap();
+        assert_eq!(["G4", "G3", "G1"].map(|a| show(&l, a)), ["1", "3", "7"]);
+        e.series(&mut l, 0, r("G8:J8"), Side::Left, crate::data::Series::Geometric, 0.5, Some(2.), Some(8.)).unwrap();
+        assert_eq!(["J8", "H8", "G8"].map(|a| show(&l, a)), ["8", "2", ""]);
+    }
+
+    /// Times with 100,000 rows: `cargo test --release -p spreadsheet timings -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn timings() {
+        const N: u32 = 100_000;
+        let mut q = crate::blank::template("Hoja1");
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
+        let mut rows = String::new();
+        for f in 1..=N {
+            rows += &format!("<row r=\"{f}\"><c r=\"A{f}\"><v>{f}</v></c><c r=\"B{f}\"><v>2</v></c><c r=\"C{f}\"><f>A{f}*B{f}</f><v>{}</v></c><c r=\"D{f}\" t=\"inlineStr\"><is><t>texto {f}</t></is></c></row>", f * 2);
+        }
+        q.set("xl/worksheets/sheet1.xml", s.replace("<sheetData/>", &format!("<sheetData>{rows}</sheetData>")).into_bytes());
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = Editor::from_package(q).unwrap();
+        fn time<T>(n: &str, f: impl FnOnce() -> T) -> T {
+            let t = std::time::Instant::now();
+            let x = f();
+            println!("{n}: {:.0} ms", t.elapsed().as_secs_f64() * 1000.);
+            x
+        }
+        let far = Range { f0: 0, c0: 1, f1: N - 1, c1: 1 };
+        time("insert a cell, down", || e.insert_cells(&mut l, 0, r("B2"), Axis2::Rows)).unwrap();
+        time("undo", || e.undo(&mut l, false));
+        time("remove a cell, up", || e.remove_cells(&mut l, 0, r("B2"), Axis2::Rows)).unwrap();
+        e.undo(&mut l, false);
+        time("insert cells, right", || e.insert_cells(&mut l, 0, far, Axis2::Columns)).unwrap();
+        e.undo(&mut l, false);
+        let c = time("cut", || Editor::copy(&l, 0, far, String::new(), true));
+        time("move a column", || e.paste(&mut l, 0, r("F1"), &c, false)).unwrap();
+        time("undo", || e.undo(&mut l, false));
+        let every: Vec<Range> = (0..500).map(|k| Range { f0: k * 200, f1: k * 200 + 99, c0: 0, c1: 1 }).collect();
+        time("bold in 500 ranges", || e.style_many(&mut l, 0, &every, &|_, _, _| vec![Restyle::Bold(true)])).unwrap();
+        time("undo", || e.undo(&mut l, false));
+        time("clear 500 ranges", || e.delete_many(&mut l, 0, &every)).unwrap();
+        e.undo(&mut l, false);
+        time("fill down", || e.fill_side(&mut l, 0, Range { c0: 2, c1: 2, ..far }, Side::Down)).unwrap();
+        e.undo(&mut l, false);
+        time("series", || e.series(&mut l, 0, Range { c0: 5, c1: 5, ..far }, Side::Down, crate::data::Series::Linear, 1., None, Some(1.))).unwrap();
+        e.undo(&mut l, false);
+        time("height of all", || e.heights_of(&mut l, 0, &[(0, MAX_ROWS - 1)], Size::Pixels(30.))).unwrap();
+        time("optimal height of all", || e.heights_of(&mut l, 0, &[(0, MAX_ROWS - 1)], Size::Optimal)).unwrap();
+        time("hide", || e.show_rows(&mut l, 0, true, &[(10, N - 10)], false)).unwrap();
+        time("show", || e.show_rows(&mut l, 0, true, &[(0, MAX_ROWS - 1)], true)).unwrap();
+        time("show formulas", || e.show_formulas(&mut l, 0, true)).unwrap();
+    }
+}

@@ -37,7 +37,7 @@ enum What {
     Cells(Vec<Snapshot>),
     All(Box<State>),
 }
-struct Step {
+pub(crate) struct Step {
     before: u64,
     after: u64,
     what: What,
@@ -56,13 +56,15 @@ pub struct Editor {
     pub(crate) graph: Option<Graph>,
     /// The graph being built in another thread since the workbook was read.
     pending_graph: Option<PendingGraph>,
-    done: Vec<Step>,
+    pub(crate) done: Vec<Step>,
     undone: Vec<Step>,
     id: u64,
     next: u64,
     saved: u64,
     /// Excel has to be asked to compute on opening.
     pub(crate) compute: bool,
+    /// Cells are being moved with what hangs from them: the header of a table goes too.
+    pub(crate) moving: bool,
 }
 
 /// Maximum memory for undo.
@@ -85,6 +87,11 @@ pub struct Clipboard {
     pub mark: Range,
     /// Position, style, content and the result if it is a formula.
     pub(crate) cells: Vec<(u32, u32, u16, Content, Value)>,
+    /// Merged cells, counted from the corner of the range.
+    pub(crate) merged: Vec<Range>,
+    /// Notes, counted from the corner, and validations with the cell their formulas are seen from.
+    pub(crate) notes: Vec<(u32, u32, String)>,
+    pub(crate) rules: Vec<(Range, (u32, u32), crate::validation::Validation)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -109,7 +116,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false }
+        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -254,6 +261,11 @@ impl Editor {
         self.compute = true;
     }
 
+    pub(crate) fn record_cells(&mut self, photos: Vec<Snapshot>, focus: (usize, Range)) {
+        if !photos.is_empty() {
+            self.record(What::Cells(photos), focus);
+        }
+    }
     /// Changes contents and styles, computes whatever depends on them and records it as a single step.
     pub(crate) fn change(&mut self, l: &mut Workbook, i: usize, v: Vec<(u32, u32, Option<Content>, Option<u16>)>, focus: Range) -> R<()> {
         let photos = self.change_unrecorded(l, vec![(i, v)])?;
@@ -367,7 +379,7 @@ impl Editor {
                 if h.pivots.iter().any(|g| g.contains(f, c)) {
                     return Err("Las tablas dinámicas no se pueden cambiar aquí".into());
                 }
-                if h.tables.iter().any(|t| t.header && f == t.range.f0 && t.range.contains(f, c)) {
+                if !self.moving && h.tables.iter().any(|t| t.header && f == t.range.f0 && t.range.contains(f, c)) {
                     return Err("Es la cabecera de una tabla: para cambiarla usa «Ver con LibreOffice» o Excel".into());
                 }
             }
@@ -490,10 +502,17 @@ impl Editor {
                 })
                 .collect();
             let n = (view.len() as u32).max(1);
-            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells };
+            return Clipboard { text, cut, sheet: i, range: Range { f1: r.f0 + n - 1, ..r }, mark: r, cells, merged: vec![], notes: vec![], rules: vec![] };
         }
         let cells = l.sheets[i].in_range(r).take(MAX_CELLS as usize).map(|(f, c)| (f - r.f0, c.col as u32 - r.c0, c.style, Self::content(l, i, f, c.col as u32), crate::eval::cell_value(l, &l.sheets[i], f, c.col as u32))).collect();
-        Clipboard { text, cut, sheet: i, range: r, mark: r, cells }
+        let merged = h.merged.iter().filter(|m| crate::areas::inside(**m, r)).map(|m| Range { f0: m.f0 - r.f0, f1: m.f1 - r.f0, c0: m.c0 - r.c0, c1: m.c1 - r.c0 }).collect();
+        let notes = h.comments.range((r.f0, 0)..=(r.f1, u32::MAX)).filter(|x| r.contains(x.0.0, x.0.1)).map(|(p, t)| (p.0 - r.f0, p.1 - r.c0, t.clone())).collect();
+        let mut rules = vec![];
+        for v in &h.validations {
+            let corner = (v.ranges.iter().map(|g| g.f0).min().unwrap_or(0), v.ranges.iter().map(|g| g.c0).min().unwrap_or(0));
+            rules.extend(v.ranges.iter().filter_map(|g| crate::areas::intersect(*g, r)).map(|g| (g, corner, v.clone())));
+        }
+        Clipboard { text, cut, sheet: i, range: r, mark: r, cells, merged, notes, rules }
     }
     /// Pastes what was copied with formulas and formats. Returns the cells written.
     pub fn paste(&mut self, l: &mut Workbook, i: usize, en: Range, what: &Clipboard, values: bool) -> R<Range> {
@@ -535,13 +554,38 @@ impl Editor {
                 v.push((f, c, Some(x), (!values).then_some(e)));
             }
         }
+        // The merged cells that come with it, in each repetition.
+        let brings: Vec<Range> = if values || self.is_csv() {
+            vec![]
+        } else {
+            (0..vf).flat_map(|a| (0..vc).map(move |b| (dest.f0 + a * al, dest.c0 + b * an))).flat_map(|(f, c)| what.merged.iter().map(move |m| Range { f0: m.f0 + f, f1: m.f1 + f, c0: m.c0 + c, c1: m.c1 + c })).filter(|m| crate::areas::inside(*m, dest)).collect()
+        };
         if !what.cut {
-            self.change(l, i, v, dest)?;
+            let extras = !values && !self.is_csv() && !(what.notes.is_empty() && what.rules.is_empty());
+            if brings.is_empty() && !extras {
+                self.change(l, i, v, dest)?;
+            } else {
+                self.whole(l, (i, dest), |s, l| {
+                    s.change_unrecorded(l, vec![(i, v)])?;
+                    s.merge_pasted(l, i, dest, brings)?;
+                    if extras { s.bring(l, i, dest, what, false, (true, true)) } else { Ok(()) }
+                })?;
+            }
             self.heights(l, i, (dest.f0..=dest.f1).collect());
             return Ok(dest);
         }
         // Move: the formulas that used those cells follow them to their new place.
         let (df, dc) = (dest.f0 as i64 - o.f0 as i64, dest.c0 as i64 - o.c0 as i64);
+        if (df, dc) == (0, 0) && what.sheet == i {
+            return Ok(dest);
+        }
+        let h = &l.sheets[i];
+        if h.merged.iter().any(|m| !crate::areas::inside(*m, dest) && crate::areas::intersect(*m, dest).is_some() && !(what.sheet == i && crate::areas::inside(*m, o))) {
+            return Err("Cortaría celdas combinadas: sepáralas antes o elige todo su ancho".into());
+        }
+        if what.sheet == i && h.tables.iter().any(|t| !crate::areas::inside(t.range, o) && (crate::areas::intersect(t.range, o).is_some_and(|x| x.f0 == t.range.f0) || crate::areas::inside(t.range, dest))) {
+            return Err("Rompería una tabla: esta operación no se puede hacer aquí".into());
+        }
         let name = l.sheets[what.sheet].name.clone();
         let mut all: Vec<(usize, Vec<_>)> = vec![];
         for (j, h) in l.sheets.iter().enumerate() {
@@ -573,25 +617,37 @@ impl Editor {
         let origin: Vec<_> = l.sheets[what.sheet].in_range(o).filter(|(f, c)| !(what.sheet == i && dest.contains(*f, c.col as u32))).map(|(f, c)| (f, c.col as u32, Some(Content::empty()), Some(0))).collect();
         all.push((what.sheet, origin));
         all.push((i, v));
-        let op = crate::structure::Op::Move { de: o, df, dc };
-        if (df, dc) != (0, 0) || what.sheet != i {
-            if self.is_used(l, what.sheet, &op)? {
-                if what.sheet != i {
-                    return Err("Hay nombres, gráficos o reglas que usan estas celdas: no se pueden mover a otra hoja".into());
-                }
-                self.whole(l, (i, dest), |s, l| {
-                    s.change_unrecorded(l, all)?;
-                    s.carry(l, i, &op, dest)
-                })?;
-                return Ok(dest);
-            }
+        let op = crate::structure::Op::Move { de: o, df, dc, areas: what.sheet == i && !self.is_csv() };
+        if what.sheet == i {
+            self.moved_cells(l, i, &op, all, dest, dest)?;
+            return Ok(dest);
+        }
+        if self.is_used(l, what.sheet, &op)? {
+            return Err("Hay nombres, gráficos o reglas que usan estas celdas: no se pueden mover a otra hoja".into());
+        }
+        if !brings.is_empty() {
+            self.whole(l, (i, dest), |s, l| {
+                s.change_unrecorded(l, all)?;
+                Arc::make_mut(&mut l.sheets[what.sheet]).merged.retain(|m| !crate::areas::inside(*m, o));
+                s.k[what.sheet].merged = true;
+                s.merge_pasted(l, i, dest, brings)
+            })?;
+            return Ok(dest);
         }
         let photos = self.change_unrecorded(l, all)?;
-        // A cell can come up twice: its first snapshot wins.
-        let mut views = std::collections::HashSet::new();
-        let photos: Vec<Snapshot> = photos.into_iter().filter(|f| views.insert(f.pos)).collect();
-        self.record(What::Cells(photos), (i, dest));
+        self.record_cells(photos, (i, dest));
         Ok(dest)
+    }
+    /// Merged cells that arrive with what is pasted: they replace the ones there were.
+    pub(crate) fn merge_pasted(&mut self, l: &mut Workbook, i: usize, dest: Range, brings: Vec<Range>) -> R<()> {
+        let h = Arc::make_mut(&mut l.sheets[i]);
+        h.merged.retain(|m| !crate::areas::inside(*m, dest));
+        if h.merged.iter().any(|m| brings.iter().any(|b| crate::areas::intersect(*m, *b).is_some())) || h.tables.iter().any(|t| brings.iter().any(|b| crate::areas::intersect(t.range, *b).is_some())) {
+            return Err("La selección corta otras celdas combinadas".into());
+        }
+        h.merged.extend(brings);
+        self.k[i].merged = true;
+        Ok(())
     }
     /// Text from another program: rows with tabs.
     pub fn paste_text(&mut self, l: &mut Workbook, i: usize, en: (u32, u32), t: &str) -> R<Range> {
