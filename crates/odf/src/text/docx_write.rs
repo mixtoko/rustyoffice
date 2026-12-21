@@ -152,6 +152,11 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     rels.set("settings", "settings.xml", false);
     parts.push(("word/settings.xml".into(), e.settings().into_bytes()));
     overlay("settings.xml", &format!("{T}.settings+xml"), &mut kinds);
+    if let Some(m) = &d.merge_source {
+        let mut r = Rels::default();
+        r.set("mailMergeSource", &m.url, true);
+        parts.push(("word/_rels/settings.xml.rels".into(), r.xml().into_bytes()));
+    }
     if !e.nums.is_empty() || !d.lists.is_empty() {
         rels.set("numbering", "numbering.xml", false);
         parts.push(("word/numbering.xml".into(), e.numbering().into_bytes()));
@@ -313,6 +318,10 @@ impl DocxWriter<'_> {
 
     fn settings(&self) -> String {
         let mut o = format!("{X}<w:settings {NAMESPACES}>");
+        if let Some(m) = &self.d.merge_source {
+            let (kind, query) = if m.sheet.is_empty() { ("textFile", format!("SELECT * FROM {}", m.url)) } else { ("native", format!("SELECT * FROM `{}$`", m.sheet)) };
+            let _ = write!(o, "<w:mailMerge><w:mainDocumentType w:val=\"formLetters\"/><w:linkToQuery/><w:dataType w:val=\"{kind}\"/><w:query w:val=\"{}\"/><w:dataSource r:id=\"rId1\"/></w:mailMerge>", xml_escape(&query));
+        }
         let _ = write!(o, "<w:defaultTabStop w:val=\"{}\"/>", tw(self.d.default_tab.unwrap_or(35.45)));
         if self.d.hyphenation {
             o.push_str("<w:autoHyphenation/>");
@@ -634,6 +643,11 @@ impl DocxWriter<'_> {
                             seq = format!(" SEQ {n} \\* ARABIC ");
                             seq.as_str()
                         }
+                        Field::Merge(n) => {
+                            seq = xml_escape(&ooxml::word_fields::merge_instruction(n));
+                            seq.as_str()
+                        }
+                        Field::Next => " NEXT ",
                         Field::Page => " PAGE ",
                         Field::Pages => " NUMPAGES ",
                         Field::Date => " DATE ",

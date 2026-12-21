@@ -2248,3 +2248,53 @@ hay algo en ese archivo que no se puede comparar	qualcosa in quel file non può 
 el documento ha cambiado mientras se comparaba: repítelo	il documento è cambiato durante il confronto: riprova
 usa una variante de formato que no se puede comparar	usa una variante di formato che non può essere confrontata
 falta el texto del documento	manca il testo del documento
+# Envelopes and labels
+A medida	Personalizzato
+A4, para recortar	A4, da ritagliare
+Ancho y alto (mm)	Larghezza e altezza (mm)
+Cargo	Qualifica
+Columnas y filas	Colonne e righe
+Correo	E-mail
+Destinatario	Destinatario
+Destinatario (mm)	Destinatario (mm)
+Dibujar los bordes para recortar	Disegna i bordi per ritagliare
+Empresa	Azienda
+Escribe la fila y la columna de la etiqueta	Inserisci la riga e la colonna dell'etichetta
+Escribe los campos así: «Nombre»	Scrivi i campi così: «Nome»
+Este documento, al principio	Questo documento, all'inizio
+Etiquetas	Etichette
+Fila y columna	Riga e colonna
+Hoja	Foglio
+Margen izq. y sup. (mm)	Margine sin., sup. (mm)
+Nuevas etiquetas…	Nuove etichette…
+Nuevas tarjetas de visita…	Nuovi biglietti da visita…
+Poner en	Inserisci in
+Remitente	Mittente
+Remitente (mm)	Mittente (mm)
+Separación	Spaziatura
+Separación (mm)	Spaziatura (mm)
+Sobre	Busta
+Sobre…	Busta…
+Solo una	Solo una
+Tarjetas de visita	Biglietti da visita
+Teléfono	Telefono
+Todas iguales	Tutte uguali
+Un documento nuevo	Un nuovo documento
+Un registro distinto en cada una	Un record diverso su ognuna
+Web	Sito web
+desde la izquierda y arriba	da sinistra e dall'alto
+{} × {} de {} × {} mm, {}	{} × {} da {} × {} mm, {}
+Copiar a todas las etiquetas	Copia su tutte le etichette
+el destinatario tiene que ir debajo del remitente	il destinatario deve stare sotto il mittente
+el papel tiene que medir entre 50 y 1000 mm de lado	la carta deve misurare tra 50 e 1000 mm per lato
+el sobre tiene que medir entre 50 y 1000 mm de lado	la busta deve misurare tra 50 e 1000 mm per lato
+el texto es demasiado largo	il testo è troppo lungo
+esa etiqueta no existe en la hoja	quell'etichetta non esiste nel foglio
+la etiqueta es demasiado pequeña	l'etichetta è troppo piccola
+la primera etiqueta no tiene texto	la prima etichetta non ha testo
+las direcciones no caben en el sobre	gli indirizzi non stanno sulla busta
+las etiquetas no caben a lo alto del papel	le etichette superano l'altezza della carta
+las etiquetas no caben a lo ancho del papel	le etichette superano la larghezza della carta
+las filas y las columnas van de 1 a 50, con 1000 etiquetas como mucho	righe e colonne vanno da 1 a 50, con 1000 etichette al massimo
+los márgenes y las separaciones no pueden ser negativos	i margini e le spaziature non possono essere negativi
+el documento no es una hoja de etiquetas	il documento non è un foglio di etichette

@@ -13,24 +13,28 @@ pub(crate) struct Preview {
     fields: HashMap<u32, Vec<FieldView>>,
     /// Body blocks that hold fields, as they are: section, index and content.
     blocks: Vec<(usize, usize, Block)>,
-    row: usize,
+    /// The record shown, and the next ones for `NEXT` fields.
+    rows: Vec<usize>,
 }
 
-/// Replacements for one record, by paragraph.
-fn changes(c: &HashMap<u32, Vec<FieldView>>, d: &Data, row: usize) -> HashMap<u32, Vec<(u32, u32, String)>> {
-    c.iter().map(|(p, v)| (*p, v.iter().map(|x| (x.a, x.b, x.field.value_in(d, row))).collect())).collect()
+/// Replacements for one record (or several, with `NEXT`), by paragraph.
+fn changes(c: &HashMap<u32, Vec<FieldView>>, d: &Data, rows: &[usize]) -> HashMap<u32, Vec<(u32, u32, String)>> {
+    c.iter().map(|(p, v)| (*p, v.iter().map(|x| (x.a, x.b, rows.get(x.ahead as usize).map(|r| x.field.value_in(d, *r)).unwrap_or_default())).collect())).collect()
 }
 
 impl WordView {
-    /// Shows the document with a record's data without changing it. Only blocks holding fields
+    /// Shows the document with the data of the first of `rows` without changing it, and of the
+    /// following ones after each `NEXT`. Only blocks holding fields
     /// are laid out again, starting where they begin.
-    pub fn set_preview(&mut self, f: &mut Fonts, d: &Data, row: usize) -> Result<(), String> {
+    pub fn set_preview(&mut self, f: &mut Fonts, d: &Data, rows: &[usize]) -> Result<(), String> {
         if let Some(p) = &mut self.preview {
-            if p.row == row {
+            let n = 1 + p.fields.values().flatten().map(|x| x.ahead as usize).max().unwrap_or(0);
+            let rows = &rows[..rows.len().min(n)];
+            if p.rows == rows {
                 return Ok(());
             }
-            p.row = row;
-            let c = changes(&p.fields, d, row);
+            p.rows = rows.to_vec();
+            let c = changes(&p.fields, d, rows);
             let mut page_list = std::mem::take(&mut self.pages);
             let mut all = false;
             for (s, b, x) in &p.blocks {
@@ -67,7 +71,9 @@ impl WordView {
                 }
             }
         }
-        let c = changes(&fields, d, row);
+        let n = 1 + fields.values().flatten().map(|x| x.ahead as usize).max().unwrap_or(0);
+        let rows = rows[..rows.len().min(n)].to_vec();
+        let c = changes(&fields, d, &rows);
         for (s, b, _) in &blocks {
             replace_blocks(std::slice::from_mut(&mut doc.sections[*s].blocks[*b]), &c);
         }
@@ -77,7 +83,7 @@ impl WordView {
         let sel = self.sel.take();
         self.set_pages(page_list);
         (self.x, self.y) = (x, y);
-        self.preview = Some(Box::new(Preview { originals, sel, doc, checkpoints, fields, blocks, row }));
+        self.preview = Some(Box::new(Preview { originals, sel, doc, checkpoints, fields, blocks, rows }));
         Ok(())
     }
     /// Back to the document as is, with the cursor where it was.
@@ -90,7 +96,7 @@ impl WordView {
     }
     /// Record shown, if previewing.
     pub fn preview_row(&self) -> Option<usize> {
-        self.preview.as_ref().map(|p| p.row)
+        self.preview.as_ref()?.rows.first().copied()
     }
     pub fn merge_source(&mut self) -> Option<Origin> {
         self.editing.as_mut()?.ed.merge_source()

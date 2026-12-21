@@ -103,6 +103,7 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Letra capital; separación silábica automática y sinónimos (Ctrl+F7) con los diccionarios de guiones y MyThes de LibreOffice; numeración de líneas; columnas de distinto ancho; marca de agua con imagen.
 - Campos: fecha, hora, autor, título, asunto, nombre de archivo, página y total de páginas, al día al abrir, imprimir y exportar a PDF.
 - Combinar correspondencia con datos de Excel, ODS o CSV, con vista previa, en un documento nuevo, un PDF o un PDF por registro.
+- Sobres (DL, C6, C6/C5, C5, C4, #10 o a medida) en el documento o aparte; hojas de etiquetas y tarjetas de visita con las medidas de las hojas Avery habituales o a medida, todas iguales, una sola o con un registro distinto de la combinación en cada una.
 - Ecuaciones de Word (OMML) y de OpenDocument (MathML), en línea o en su propio párrafo, en pantalla, en PDF y al imprimir. Insertar > Ecuación y el doble clic abren un editor con la sintaxis de LibreOffice Math, vista previa al momento y una paleta.
 </details>
 

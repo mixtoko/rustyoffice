@@ -2,6 +2,7 @@
 mod styles;
 mod formulas;
 pub mod merge;
+pub mod mailings;
 pub mod lang;
 mod reader;
 pub mod edit;
@@ -23,6 +24,8 @@ mod layout_tests;
 mod page_setup_tests;
 #[cfg(test)]
 mod index_tests;
+#[cfg(test)]
+mod mailings_tests;
 
 pub use equations;
 pub use ooxml::chart::Chart;
@@ -529,6 +532,8 @@ pub struct Document {
     pub hyphen_options: typography::HyphenOptions,
     /// Title, author… and file name, for the fields that show them.
     pub field_data: fields::FieldData,
+    /// Definitions of the lists, to write them as such in other formats.
+    pub lists: Arc<Numbering>,
 }
 impl Document {
     /// Text of some comments to show it on hover.
@@ -554,7 +559,7 @@ impl Block {
 }
 
 pub use reader::{Images, Parts};
-pub use numbering::{number, symbol};
+pub use numbering::{number, symbol, Numbering};
 
 /// Walks all the paragraphs of the document: body, notes, headers and footers.
 pub fn all_paragraphs<'a>(d: &'a Document, f: &mut dyn FnMut(&'a Paragraph)) {

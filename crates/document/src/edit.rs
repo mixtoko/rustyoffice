@@ -4,6 +4,7 @@ use ooxml::tree::{insert, Tree, Elem, Child};
 use ooxml::Package;
 use std::collections::{HashMap, HashSet};
 mod merge;
+mod mailings;
 
 mod changes;
 mod compare;

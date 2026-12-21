@@ -28,6 +28,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   tracked changes, word by word and table row by table row; Merge Document adds the changes
   recorded in a reviewed copy.
 - Deleted table rows and pictures stay visible, struck out, until the change is accepted.
+- Envelopes (Insert > Envelope), and sheets of labels and business cards (File menu) with the
+  measures of Avery sheets or custom ones; with mail merge, each label takes its own record.
+- Merge fields and their data source are kept in ODT; lists are exported to RTF as real lists.
 
 ### RustyCalc
 - Locales fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES, es-MX, en-AU, en-CA and en-IN: separators,

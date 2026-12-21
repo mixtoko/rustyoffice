@@ -683,3 +683,10 @@ Los cambios que ya había se han dado por aceptados	As alterações que já exis
 Inserciones: {}. Eliminaciones: {}	Inserções: {}. Exclusões: {}
 Ese archivo tiene contraseña: ábrelo antes y repítelo	Esse arquivo tem senha: abra-o primeiro e tente de novo
 hay algo en ese archivo que no se puede comparar	há algo nesse arquivo que não é possível comparar
+# Envelopes and labels
+Un registro distinto en cada una	Um registro diferente em cada uma
+el destinatario tiene que ir debajo del remitente	o destinatário tem que ficar abaixo do remetente
+el papel tiene que medir entre 50 y 1000 mm de lado	o papel tem que medir entre 50 e 1000 mm de lado
+el sobre tiene que medir entre 50 y 1000 mm de lado	o envelope tem que medir entre 50 e 1000 mm de lado
+el texto es demasiado largo	o texto é longo demais
+la etiqueta es demasiado pequeña	a etiqueta é pequena demais

@@ -228,6 +228,10 @@ pub enum Field {
     Sequence(String),
     /// An alphabetical index entry: `XE "main:sub"`, `text:alphabetical-index-mark`.
     IndexEntry { main: String, sub: String },
+    /// A mail merge field: `MERGEFIELD name`, `text:database-display`.
+    Merge(String),
+    /// The next record of the mail merge: `NEXT`, `text:database-next`.
+    Next,
     /// A table formula in Word's syntax, without `=` (`SUM(ABOVE) \# "0.00"`); in ODF it is
     /// the cell's `table:formula`.
     Formula(String),
@@ -561,6 +565,14 @@ pub struct Doc {
     pub hyphenation: bool,
     pub line_numbering: Option<LineNumbering>,
     pub hyphen: HyphenSettings,
+    pub merge_source: Option<MergeSource>,
+}
+/// Data file of the mail merge.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MergeSource {
+    pub url: String,
+    /// Sheet of a workbook; empty in a text file.
+    pub sheet: String,
 }
 /// Hyphenation options of the whole document.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
