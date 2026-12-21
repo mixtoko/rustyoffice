@@ -30,7 +30,7 @@ fn read_and_compare(path: &Path, s: compare::Snapshot, task: Task) -> Result<Pat
     }
     let q = crate::formats::package(path).map_err(|e| match crate::encrypted::prompt(&e) {
         Some(_) => crate::lang::tr("Ese archivo tiene contraseña: ábrelo antes y repítelo").to_string(),
-        None => trf!("No se puede leer {}: {}", name(path), crate::lang::tr(e.trim_start_matches(crate::formats::FOREIGN))),
+        None => trf!("No se puede leer {}: {}", name(path), crate::lang::message(e.trim_start_matches(crate::formats::FOREIGN))),
     })?;
     compare::run(s, q.0, task)
 }
@@ -123,7 +123,7 @@ impl App {
                 });
                 p.note = Some(match done {
                     Ok(s) => s,
-                    Err(e) => trf!("No se ha podido comparar con {}: {}", name, crate::lang::tr(&e)),
+                    Err(e) => trf!("No se ha podido comparar con {}: {}", name, crate::lang::message(&e)),
                 });
                 if current {
                     self.find_again_here();
