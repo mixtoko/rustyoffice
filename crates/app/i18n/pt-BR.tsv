@@ -535,6 +535,22 @@ Guardado sin contraseña	Salvo sem senha
 Guardar con contraseña	Salvar com senha
 Guardar con contraseña…	Salvar com senha…
 Quitar la contraseña	Remover senha
+solo lectura	somente leitura
+Abierto en solo lectura: «Permitir editar…», en el menú Archivo, lo desbloquea	Aberto como somente leitura: “Permitir edição…”, no menu Arquivo, desbloqueia
+Contraseña para modificar «{}»	Senha para modificar “{}”
+Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	Quem salvou pede isso. Edite somente se precisar alterar.
+No se ha guardado: está abierto en solo lectura, elige otro nombre para la copia	Não foi salvo: está aberto como somente leitura, escolha outro nome para a cópia
+Protegido contra cambios con un método que RustyOffice no conoce: guarda una copia para editarlo	Protegido contra alterações com um método que o RustyOffice não conhece: salve uma cópia para editar
+Se recomienda abrir «{}» en solo lectura	Recomenda-se abrir “{}” como somente leitura
+Sin ella se abre en solo lectura, y puedes guardar una copia.	Sem ela, o arquivo é aberto como somente leitura e você pode salvar uma cópia.
+Solo lectura	Somente leitura
+Ya se puede editar	Já é possível editar
+la contraseña para modificar	a senha para modificar
+Contraseña para modificar	Senha para modificar
+Guardado sin protección contra cambios	Salvo sem proteção contra alterações
+Recomendar abrirlo en solo lectura	Recomendar abrir como somente leitura
+Sin ella se abre en solo lectura. No cifra el archivo.	Sem ela, o arquivo é aberto como somente leitura. Não criptografa o arquivo.
+La copia de recuperación está cifrada con la contraseña del documento.	A cópia de recuperação está criptografada com a senha do documento.
 Si la olvidas, no hay forma de recuperar el archivo.	Se você esquecê-la, não há como recuperar o arquivo.
 Protegido con contraseña	Protegido com senha
 Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Os arquivos com senha não são passados ao LibreOffice: abra o arquivo diretamente nele

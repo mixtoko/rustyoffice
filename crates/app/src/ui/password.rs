@@ -3,9 +3,10 @@
 //! What is typed goes from the masked field to the tab (`Tab::password`) and the key ring
 //! of `crate::encrypted`, and the field is wiped.
 use super::file::Prompt as Question;
-use super::dialog::{Content, Control, Dialog};
+use super::dialog::{Act, Content, Control, Dialog};
 use super::*;
 use crate::encrypted::{Protection, NEEDS_TEXT, WRONG_TEXT};
+use encryption::modify::{Modify, Verifier};
 use encryption::Password;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -16,6 +17,12 @@ pub(super) enum Op {
     SaveAs,
     /// Save the file again without a password.
     Remove,
+    /// Save it again without its password to modify or its read-only recommendation.
+    Unrestrict,
+    /// Edit a document opened read-only, once its author's recommendation has been read.
+    Unlock,
+    /// The entry of the menu for that: asks first.
+    AskUnlock,
     /// The answer to «this format has no password»: save the copy in the clear anyway.
     SavePlain,
     /// The same for the PDFs of a mail merge.
@@ -44,11 +51,18 @@ impl SavePurpose {
     }
 }
 
+#[derive(Default)]
+pub(super) struct Pending {
+    open: Option<Password>,
+    modify: Option<super::modify::Chosen>,
+}
+
 /// Passwords waiting for a save, and what protected documents leave behind.
 #[derive(Default)]
 pub(super) struct State {
-    /// The password chosen for the next save of a tab.
-    pending: Vec<(u64, Password)>,
+    /// What was chosen for the next save of a tab: the password to open it, and the one to
+    /// modify it.
+    pending: Vec<(u64, Pending)>,
     /// A copy of a protected tab in a format without encryption, waiting for the answer:
     /// tab, path, and whether it was «Exportar a PDF».
     plain: Option<(u64, PathBuf, bool)>,
@@ -70,13 +84,16 @@ impl Drop for State {
     }
 }
 
-const FIELD: u8 = 1;
+pub(super) const FIELD: u8 = 1;
 const REPEAT: u8 = 2;
+const MODIFY: u8 = 3;
+const REPEAT_MODIFY: u8 = 4;
+const RECOMMEND: u8 = 5;
 /// Room for the typed text, so it is not moved (and left behind) while typing.
 const ROOM: usize = 256;
 
 /// Takes what was typed in a password field, leaving zeros behind.
-fn take(d: &mut Dialog, id: u8) -> Password {
+pub(super) fn take(d: &mut Dialog, id: u8) -> Password {
     let mut s = d.fields.get_mut(&id).map(|c| std::mem::take(&mut c.text)).unwrap_or_default();
     let p = Password::take(&mut s);
     if let Some(c) = d.fields.get_mut(&id) {
@@ -87,7 +104,12 @@ fn take(d: &mut Dialog, id: u8) -> Password {
     p
 }
 
-fn wipe(d: &mut Dialog) {
+/// Room in the password fields of a dialog just opened.
+pub(super) fn reserve(d: &mut Dialog) {
+    d.fields.values_mut().for_each(|c| c.text.reserve(ROOM));
+}
+
+pub(super) fn wipe(d: &mut Dialog) {
     for c in d.fields.values_mut() {
         encryption::wipe(&mut c.text);
         (c.cur, c.anchor) = (0, 0);
@@ -121,7 +143,7 @@ impl Content for AskPassword {
             return Err("Escribe la contraseña".into());
         }
         // For the reader; the tab takes it once the file is read with it.
-        crate::encrypted::remember(&self.path, Protection { password: pw, whole: false });
+        crate::encrypted::remember(&self.path, Protection::new(pw, false));
         // Read again with it: a wrong one brings this dialog back with a note.
         let Some(i) = app.tabs.iter().position(|p| p.path == self.path) else { return Ok(()) };
         app.choose(i);
@@ -134,47 +156,67 @@ impl Content for AskPassword {
     }
 }
 
-/// The password for the file being saved.
+/// The passwords for the file being saved: to open it and to modify it.
 struct SetPassword {
     tab: u64,
     path: PathBuf,
+    /// The document has a password already, or one to modify that the user knows: blank
+    /// fields leave them as they are.
+    has: (bool, bool),
+    recommend: bool,
 }
 impl Content for SetPassword {
     fn title(&self) -> String {
         "Guardar con contraseña".into()
     }
     fn width(&self) -> f32 {
-        480.
+        500.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let rot = |s: &str| vec![Control::Label(s.into())];
-        vec![
-            vec![
-                Control::Column(170., vec![rot("Contraseña"), rot("Repetir contraseña")]),
-                Control::Column(270., vec![vec![Control::Key { id: FIELD, width: 270. }], vec![Control::Key { id: REPEAT, width: 270. }]]),
-            ],
+        let key = |id| vec![Control::Key { id, width: 260. }];
+        let pair = |a, b, i, j| vec![Control::Column(200., vec![rot(a), rot(b)]), Control::Column(260., vec![key(i), key(j)])];
+        let mut v = vec![
+            pair("Contraseña", "Repetir contraseña", FIELD, REPEAT),
             vec![Control::Muted("Si la olvidas, no hay forma de recuperar el archivo.".into())],
-        ]
+            pair("Contraseña para modificar", "Repetir contraseña", MODIFY, REPEAT_MODIFY),
+            vec![Control::Muted("Sin ella se abre en solo lectura. No cifra el archivo.".into())],
+            vec![Control::Checkbox { id: RECOMMEND, text: "Recomendar abrirlo en solo lectura".into(), on: self.recommend }],
+        ];
+        if self.has.0 || self.has.1 {
+            v.push(vec![Control::Muted("Lo que dejes en blanco se queda como estaba.".into())]);
+        }
+        v
     }
     fn button(&self) -> Option<&'static str> {
         Some("Guardar")
     }
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+        if a == Act::Toggle(RECOMMEND) {
+            self.recommend = !self.recommend;
+        }
+    }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let (pw, again) = (take(d, FIELD), take(d, REPEAT));
-        if pw.as_str().is_empty() {
+        let (open, again) = (take(d, FIELD), take(d, REPEAT));
+        let (modify, again_modify) = (take(d, MODIFY), take(d, REPEAT_MODIFY));
+        for (x, y, at) in [(&open, &again, FIELD), (&modify, &again_modify, MODIFY)] {
+            if x.as_str() != y.as_str() {
+                d.focus = at;
+                return Err("Las contraseñas no coinciden".into());
+            }
+        }
+        let typed = |p: Password| (!p.as_str().is_empty()).then_some(p);
+        let (open, modify) = (typed(open), typed(modify));
+        if open.is_none() && modify.is_none() && !self.recommend && !self.has.0 && !self.has.1 {
             d.focus = FIELD;
             return Err("Escribe la contraseña".into());
         }
-        if pw.as_str() != again.as_str() {
-            d.focus = FIELD;
-            return Err("Las contraseñas no coinciden".into());
-        }
-        app.password.pending.retain(|p| p.0 != self.tab);
-        app.password.pending.push((self.tab, pw));
-        let o = app.save_not_export(self.tab, self.path.clone());
-        // If that save did not happen, the password does not wait for another one.
-        app.password.pending.retain(|p| p.0 != self.tab);
-        debug_assert!(o.is_none() || matches!(o, Some(WindowCommand::Quit)));
+        let Some(p) = app.tabs.iter().find(|p| p.id == self.tab) else { return Ok(()) };
+        // A copy of a document opened read-only starts without its restrictions.
+        let kept = p.modify.info.verifier.clone().filter(|_| !p.modify.locked);
+        let verifier = modify.clone().map(Verifier::Plain).or(kept);
+        let chosen = super::modify::Chosen { info: Modify { recommended: self.recommend, verifier }, password: modify };
+        app.save_pending(self.tab, self.path.clone(), Pending { open, modify: Some(chosen) });
         Ok(())
     }
     fn cancel(&mut self, _: &mut App, d: &mut Dialog) {
@@ -191,6 +233,11 @@ impl App {
             }
             Op::SaveAs => self.save_as_for(SavePurpose::SetPassword),
             Op::Remove => self.remove_password(),
+            Op::Unrestrict => self.remove_restrictions(),
+            Op::Unlock | Op::AskUnlock => {
+                self.unlock(o == Op::Unlock);
+                None
+            }
             Op::MergePlain => {
                 let (id, q) = self.password.merge.take()?;
                 self.password.merge_confirmed = Some(id);
@@ -214,6 +261,11 @@ impl App {
         let mut v = vec![bar::op("Guardar con contraseña…", "", Action::Password(Op::SaveAs))];
         if p.password.is_some() {
             v.push(bar::op("Quitar la contraseña", "", Action::Password(Op::Remove)));
+        }
+        if p.modify.locked {
+            v.push(bar::op("Permitir editar…", "", Action::Password(Op::AskUnlock)));
+        } else if p.modify.info.any() && !p.path.as_os_str().is_empty() && !crate::formats::read_only(&p.path) {
+            v.push(bar::op("Quitar la protección contra cambios", "", Action::Password(Op::Unrestrict)));
         }
         v
     }
@@ -279,7 +331,7 @@ impl App {
         let d = AskPassword { name: p.title.clone(), path: p.path.clone() };
         self.open_dialog(Box::new(d), vec![(FIELD, String::new())], FIELD);
         if let Some(d) = self.dialog.as_mut() {
-            d.fields.values_mut().for_each(|c| c.text.reserve(ROOM));
+            reserve(d);
             if wrong {
                 d.note = Some(WRONG_TEXT.into());
             }
@@ -319,9 +371,12 @@ impl App {
             self.notify(crate::encrypted::NO_ENCRYPTION);
             return None;
         }
-        self.open_dialog(Box::new(SetPassword { tab: id, path: path.to_path_buf() }), vec![(FIELD, String::new()), (REPEAT, String::new())], FIELD);
+        let p = &self.tabs[i];
+        let own = !p.modify.locked;
+        let d = SetPassword { tab: id, path: path.to_path_buf(), has: (p.password.is_some(), own && p.modify.info.verifier.is_some()), recommend: own && p.modify.info.recommended };
+        self.open_dialog(Box::new(d), [FIELD, REPEAT, MODIFY, REPEAT_MODIFY].map(|i| (i, String::new())).into(), FIELD);
         if let Some(d) = self.dialog.as_mut() {
-            d.fields.values_mut().for_each(|c| c.text.reserve(ROOM));
+            reserve(d);
         }
         None
     }
@@ -377,11 +432,33 @@ impl App {
             t.password = Some(k);
         }
     }
-    /// The password chosen for this save of the current tab, if any.
-    pub(super) fn take_pending_password(&mut self) -> Option<Password> {
-        let id = self.tabs.get(self.current)?.id;
-        let k = self.password.pending.iter().position(|p| p.0 == id)?;
-        Some(self.password.pending.remove(k).1)
+    /// What was chosen for this save of the current tab, if anything.
+    pub(super) fn take_pending_password(&mut self) -> (Option<Password>, Option<super::modify::Chosen>) {
+        let id = self.tabs.get(self.current).map(|p| p.id);
+        let k = self.password.pending.iter().position(|p| Some(p.0) == id);
+        k.map(|k| self.password.pending.remove(k).1).map_or((None, None), |p| (p.open, p.modify))
+    }
+    /// Saves a tab with what was chosen for it.
+    fn save_pending(&mut self, id: u64, path: PathBuf, what: Pending) {
+        self.password.pending.retain(|p| p.0 != id);
+        self.password.pending.push((id, what));
+        let o = self.save_not_export(id, path);
+        // If that save did not happen, the password does not wait for another one.
+        self.password.pending.retain(|p| p.0 != id);
+        debug_assert!(o.is_none() || matches!(o, Some(WindowCommand::Quit)));
+    }
+    /// Saves the file again in place, without its password to modify or its recommendation.
+    fn remove_restrictions(&mut self) -> Option<WindowCommand> {
+        if !self.can_edit() {
+            return None;
+        }
+        let p = self.tabs.get(self.current)?;
+        let (id, path) = (p.id, p.path.clone());
+        self.save_pending(id, path, Pending { open: None, modify: Some(Default::default()) });
+        if self.tabs.iter().any(|p| p.id == id && !p.modify.info.any()) {
+            self.notify("Guardado sin protección contra cambios");
+        }
+        None
     }
     /// «Ver con LibreOffice» converts in the background through a file in the cache: a
     /// protected document would leave a copy in the clear there, so it is not done.

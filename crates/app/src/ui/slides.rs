@@ -195,7 +195,7 @@ impl App {
     pub(super) fn present(&mut self, from_here: bool) -> Option<WindowCommand> {
         // Animations need the slide trees; without them the show still runs.
         if self.is_presentation() {
-            let _ = self.prepare_slides();
+            let _ = self.load_slides();
         }
         let p = self.tabs.get_mut(self.current)?;
         let (id, is_loading) = (p.id, p.is_loading);
@@ -243,6 +243,9 @@ impl App {
         let i = *p.order.get(p.i.min(p.order.len() - 1))?;
         if let Some(View::Slides(v)) = self.tabs.iter_mut().find(|x| x.id == p.tab).map(|p| &mut p.view) {
             let _ = v.go_to(i);
+        }
+        if let Some(t) = self.tabs.iter_mut().find(|x| x.id == p.tab) {
+            t.leave_editing();
         }
         Some(WindowCommand::Fullscreen(false))
     }

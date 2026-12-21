@@ -36,6 +36,11 @@ impl App {
     }
     /// Prepares editing when the cursor is placed. If it cannot, the reason is recorded.
     pub(super) fn prepare_word(&mut self) -> Result<(), String> {
+        self.check_lock()?;
+        self.load_word()
+    }
+    /// The same for what only reads: also in a document opened read-only.
+    pub(super) fn load_word(&mut self) -> Result<(), String> {
         let p = self.tabs.get_mut(self.current).ok_or("no hay nada abierto")?;
         let View::Word(v) = &mut p.view else { return Err("no es un documento".into()) };
         // Edits apply to the real document, not to the mail merge preview.

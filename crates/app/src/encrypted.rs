@@ -11,7 +11,7 @@
 //! disk, to the settings or to a log. Errors carry a marker, never the password.
 use encryption::{legacy, odf, office, Error, Password};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// Start of a read failure that asks for the password (none known for the file).
 pub const NEEDS: char = '\u{2}';
@@ -30,6 +30,49 @@ pub struct Protection {
     pub password: Password,
     /// The ODF file was encrypted as a whole package: saved again the same way.
     pub whole: bool,
+    /// Keys derived from the password, once: shared by the copies of this protection.
+    keys: Arc<Derived>,
+}
+
+#[derive(Default)]
+struct Derived {
+    office: Mutex<Option<Arc<office::Key>>>,
+    odf: Mutex<Option<(bool, Arc<odf::Key>)>>,
+}
+
+impl Protection {
+    pub fn new(password: Password, whole: bool) -> Protection {
+        Protection { password, whole, keys: Default::default() }
+    }
+    /// The lock is held while deriving: whoever comes in the meantime waits for the result.
+    fn office_key(&self) -> encryption::Result<Arc<office::Key>> {
+        let mut k = self.keys.office.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(k) = &*k {
+            return Ok(k.clone());
+        }
+        Ok(k.insert(Arc::new(office::Key::new(self.password.as_str())?)).clone())
+    }
+    fn odf_key(&self) -> encryption::Result<Arc<odf::Key>> {
+        let mut k = self.keys.odf.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some((_, k)) = k.as_ref().filter(|k| k.0 == self.whole) {
+            return Ok(k.clone());
+        }
+        let scheme = if self.whole { odf::Scheme::WholePackage } else { odf::Scheme::PerEntry };
+        Ok(k.insert((self.whole, Arc::new(odf::Key::new(self.password.as_str(), scheme)?))).1.clone())
+    }
+    /// Whether encrypting a file (OpenDocument or not) needs no key derivation.
+    pub fn is_ready(&self, to_odf: bool) -> bool {
+        // Being derived right now counts as not ready.
+        if to_odf {
+            self.keys.odf.try_lock().is_ok_and(|k| k.as_ref().is_some_and(|k| k.0 == self.whole))
+        } else {
+            self.keys.office.try_lock().is_ok_and(|k| k.is_some())
+        }
+    }
+    /// Derives the key, which takes a while: for another thread.
+    pub fn prepare(&self, to_odf: bool) {
+        let _ = if to_odf { self.odf_key().map(|_| ()) } else { self.office_key().map(|_| ()) };
+    }
 }
 
 impl std::fmt::Debug for Protection {
@@ -175,7 +218,7 @@ pub fn for_save(pending: Option<Password>, tab: Option<&Protection>, dest: &Path
     if pending.is_some() && !can_encrypt(dest) {
         return Err(NO_ENCRYPTION);
     }
-    Ok(pending.map(|password| Protection { password, whole: tab.is_some_and(|t| t.whole) }).or_else(|| tab.cloned()))
+    Ok(pending.map(|password| Protection::new(password, tab.is_some_and(|t| t.whole))).or_else(|| tab.cloned()))
 }
 
 /// A read failed: the message for the tab. A wrong password leaves the key ring at once (the
@@ -201,8 +244,29 @@ pub fn open_office(path: &Path, b: &[u8]) -> Option<Result<(Vec<u8>, Vec<String>
     if !office::is_encrypted_package(b) {
         return None;
     }
+    // Excel's default password: a workbook that only protects its structure. As in a .xls, it
+    // needs no password, and is not a protected document.
+    let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if matches!(ext.as_str(), "xlsx" | "xlsm" | "xltx" | "xltm") && lookup(path).is_none() {
+        if let Ok((z, integrity)) = office::decrypt_checked(b, legacy::DEFAULT_PASSWORD) {
+            return Some(Ok((z, unchecked(integrity))));
+        }
+    }
     let r = password_for(path).and_then(|k| office::decrypt_checked(b, k.password.as_str()).map_err(|e| failure(e, path, &k)));
-    Some(r.map(|(z, integrity)| (z, if integrity == office::Integrity::Missing { vec![NO_INTEGRITY.to_string()] } else { vec![] })))
+    Some(r.map(|(z, integrity)| (z, unchecked(integrity))))
+}
+
+fn unchecked(i: office::Integrity) -> Vec<String> {
+    if i == office::Integrity::Missing { vec![NO_INTEGRITY.to_string()] } else { vec![] }
+}
+
+/// A recovery copy: opened with the password typed for it. `None` if it is not that one.
+pub fn open_copy(b: &[u8], protection: &Protection) -> Result<Option<Vec<u8>>, String> {
+    match office::decrypt(b, protection.password.as_str()) {
+        Ok(z) => Ok(Some(z)),
+        Err(Error::WrongPassword) => Ok(None),
+        Err(_) => Err("El archivo cifrado está dañado o se ha modificado.".into()),
+    }
 }
 
 /// An encrypted .doc, .xls or .ppt without its encryption, with the known password. A workbook
@@ -233,21 +297,15 @@ pub fn open_odf(path: &Path, b: Vec<u8>) -> Result<Vec<u8>, String> {
 }
 
 /// What goes to disk: `b` encrypted with `protection`, or as it is without one. A protected
-/// document is never written in the clear: a format without encryption is an error. Before
-/// writing, the result is checked to open with the password.
+/// document is never written in the clear: a format without encryption is an error. The result
+/// has been checked to open with the key.
 pub fn seal(protection: Option<&Protection>, b: Vec<u8>) -> Result<Vec<u8>, String> {
     let Some(k) = protection else { return Ok(b) };
     let fail = |e: Error| trf!("no se ha podido cifrar: {}", e);
     if ::odf::kind(&b).is_some() {
-        let scheme = if k.whole { odf::Scheme::WholePackage } else { odf::Scheme::PerEntry };
-        // Checked inside, with the key it derives.
-        odf::encrypt(&b, k.password.as_str(), scheme).map_err(fail)
+        odf::encrypt_with_key(&b, &*k.odf_key().map_err(fail)?).map_err(fail)
     } else if b.starts_with(b"PK") {
-        let out = office::encrypt(&b, k.password.as_str()).map_err(fail)?;
-        if office::decrypt(&out, k.password.as_str()).map_err(fail)? != b {
-            return Err(fail(Error::Damaged("check".into())));
-        }
-        Ok(out)
+        office::encrypt_with_key(&b, &*k.office_key().map_err(fail)?).map_err(fail)
     } else {
         Err(NO_ENCRYPTION.into())
     }
@@ -267,7 +325,7 @@ mod tests {
     use super::*;
 
     fn pw(s: &str) -> Protection {
-        Protection { password: Password::take(&mut s.to_string()), whole: false }
+        Protection::new(Password::take(&mut s.to_string()), false)
     }
 
     #[test]
@@ -297,6 +355,22 @@ mod tests {
     }
 
     #[test]
+    fn the_key_is_derived_once() {
+        let k = pw("clave");
+        assert!(!k.is_ready(false) && !k.is_ready(true));
+        k.clone().prepare(false);
+        assert!(k.is_ready(false) && !k.is_ready(true));
+        let a = k.office_key().unwrap();
+        let mut q = ooxml::Package::new(&[]);
+        q.set("[Content_Types].xml", b"<Types/>".to_vec());
+        assert!(seal(Some(&k), q.write().unwrap()).is_ok());
+        assert!(Arc::ptr_eq(&a, &k.office_key().unwrap()));
+        k.prepare(true);
+        assert!(k.is_ready(true));
+        assert!(!Protection { whole: true, ..k }.is_ready(true));
+    }
+
+    #[test]
     fn sealing_and_opening() {
         let d = testdir::TempDir::new("sealing");
         std::fs::create_dir_all(&d).unwrap();
@@ -319,6 +393,13 @@ mod tests {
         remember(&b, pw("dos"));
         assert_eq!(open_office(&b, &sealed).unwrap().unwrap(), (plain, vec![]));
         forget(&b);
+        // A workbook with Excel's default password opens without one; nothing else does.
+        let default = office::encrypt(&q.write().unwrap(), legacy::DEFAULT_PASSWORD).unwrap();
+        let x = d.join("x.xlsx");
+        assert_eq!(open_office(&x, &default).unwrap().unwrap().0, q.write().unwrap());
+        assert!(!is_known(&x));
+        assert!(open_office(&b, &default).unwrap().is_err());
+        assert!(open_office(&x, &sealed).unwrap().is_err());
         assert!(can_encrypt(Path::new("x.ODS")) && !can_encrypt(Path::new("x.csv")) && !can_encrypt(Path::new("x")));
         assert!(is_plain_format(Path::new("x.pdf")) && !is_plain_format(Path::new("x.docx")) && !is_plain_format(Path::new("x")));
         std::fs::remove_dir_all(&d).unwrap();

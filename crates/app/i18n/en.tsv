@@ -1767,6 +1767,27 @@ Guardado sin contraseña	Saved without a password
 Guardar con contraseña	Save with Password
 Guardar con contraseña…	Save with Password…
 Quitar la contraseña	Remove Password
+solo lectura	read-only
+Abierto en solo lectura: «Permitir editar…», en el menú Archivo, lo desbloquea	Opened read-only: “Enable Editing…” in the File menu unlocks it
+Contraseña para modificar «{}»	Password to modify “{}”
+Editar	Edit
+Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	Whoever saved it asks for this. Edit it only if you have to change it.
+Modificar	Modify
+No se ha guardado: está abierto en solo lectura, elige otro nombre para la copia	Not saved: it is open read-only, choose another name for the copy
+Protegido contra cambios con un método que RustyOffice no conoce: guarda una copia para editarlo	Protected against changes with a method RustyOffice does not know: save a copy to edit it
+Se recomienda abrir «{}» en solo lectura	It is recommended to open “{}” read-only
+Sin ella se abre en solo lectura, y puedes guardar una copia.	Without it, it opens read-only and you can save a copy.
+Solo lectura	Read-Only
+Ya se puede editar	It can be edited now
+la contraseña para modificar	the password to modify
+Contraseña para modificar	Password to modify
+Guardado sin protección contra cambios	Saved without protection against changes
+Lo que dejes en blanco se queda como estaba.	Whatever you leave blank stays as it was.
+Permitir editar…	Enable Editing…
+Quitar la protección contra cambios	Remove Protection Against Changes
+Recomendar abrirlo en solo lectura	Recommend opening it read-only
+Sin ella se abre en solo lectura. No cifra el archivo.	Without it, it opens read-only. It does not encrypt the file.
+La copia de recuperación está cifrada con la contraseña del documento.	The recovery copy is encrypted with the password of the document.
 Si la olvidas, no hay forma de recuperar el archivo.	If you forget it, there is no way to recover the file.
 Protegido con contraseña	Password Protected
 Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Password-protected files are not passed to LibreOffice: open the file there directly
