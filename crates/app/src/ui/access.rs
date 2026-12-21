@@ -697,7 +697,7 @@ impl App {
                 used.insert(t);
             }
         }
-        let password = matches!(f, FieldId::Dialog(i) if self.dialog.as_ref().is_some_and(|d| d.access_controls().0.iter().any(|c| c.id == i && c.kind == dialog::Ctl::Password)))
+        let password = matches!(f, FieldId::Print(super::print::KEYS..)) || matches!(f, FieldId::Dialog(i) if self.dialog.as_ref().is_some_and(|d| d.access_controls().0.iter().any(|c| c.id == i && c.kind == dialog::Ctl::Password)))
             || shown.iter().any(|s| !s.is_empty() && s.chars().all(|c| c == '•'));
         let field = self.field(f).cloned().unwrap_or_default();
         let (value, cur, anchor) = if password {

@@ -128,6 +128,9 @@ impl App {
         true
     }
     pub(in crate::ui) fn cursor_layout(&self) -> Cursor {
+        if let Some(c) = self.writer_layout.ruler.cursor() {
+            return c;
+        }
         if self.writer_layout.column.is_some() { Cursor::ColResize } else { Cursor::Hand }
     }
     pub(super) fn column_drag(&mut self, x: f32) -> bool {

@@ -10,6 +10,7 @@ pub mod legacy;
 pub mod modify;
 pub mod odf;
 pub mod office;
+pub mod pdf;
 mod primitives;
 mod xml;
 

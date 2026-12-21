@@ -72,6 +72,20 @@ impl<'a> Ctx<'a> {
             }
         }
         let size = (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64;
+        if let Some(l) = h.pivot_layouts.iter().find(|l| l.range == r) {
+            let same = |a: &Value, b: &Value| compare(a, b) == Some(Ordering::Equal) || a.txt().to_lowercase() == b.txt().to_lowercase();
+            if !self.spend((l.rows.lines.len() + l.cols.lines.len()) as u64) {
+                return Err(REF);
+            }
+            let (rows, cols) = l.find(&wanted, &pairs, &same).ok_or(REF)?;
+            // The heading of a group has nothing when its subtotal is below.
+            let cells = rows.iter().take(8).flat_map(|f| cols.iter().take(8).map(move |c| (*f, *c)));
+            return match cells.map(|(f, c)| cell_value(self.workbook, h, f, c)).find(|v| !matches!(v, Empty)) {
+                None => Err(REF),
+                Some(Error(e)) => Err(e),
+                Some(v) => Ok(v),
+            };
+        }
         let t = match self.shown(h, r) {
             Some(t) if size <= MAX_CELLS && self.spend((r.f1 - r.f0 + r.c1 - r.c0) as u64) => t,
             _ => {

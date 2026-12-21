@@ -34,6 +34,7 @@ const NAMESPACES: &[(&str, &str)] = &[
     ("urn:oasis:names:tc:opendocument:xmlns:config:1.0", "config"),
     ("urn:oasis:names:tc:opendocument:xmlns:manifest:1.0", "manifest"),
     ("urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0", "loext"),
+    ("http://openoffice.org/2010/draw", "drawooo"),
     ("http://www.w3.org/1999/xlink", "xlink"),
     ("http://purl.org/dc/elements/1.1/", "dc"),
     ("http://purl.org/dc/terms/", "dcterms"),

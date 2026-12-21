@@ -565,7 +565,6 @@ Aceptar el cambio	Accetta modifica
 Aceptar este cambio	Accetta questa modifica
 Aceptar todos	Accetta tutto
 Añadir marcador	Aggiungi segnalibro
-Borde alrededor	Bordo attorno
 Cambio anterior	Modifica precedente
 Campos y primera página…	Campi e prima pagina…
 Caracteres especiales	Caratteri speciali
@@ -591,7 +590,6 @@ Eñe mayúscula	N maiuscola con tilde
 Hipervínculo	Collegamento ipertestuale
 Hipervínculo…	Collegamento ipertestuale…
 I aguda mayúscula	I maiuscola con accento acuto
-Interlineado (veces)	Interlinea (volte)
 Ir	Vai a
 Justificada	Giustificato
 Mantener con el siguiente	Mantieni con il paragrafo successivo
@@ -806,23 +804,15 @@ este sistema no imprime con CUPS	questo sistema non stampa con CUPS
  (predeterminada)	 (predefinita)
 1 hoja de papel	1 foglio di carta
 {} hojas de papel	{} fogli di carta
-150 ppp	150 dpi
-300 ppp	300 dpi
-3 por página	3 per pagina
-6 por página	6 per pagina
 Abrir en el visor	Apri nel visualizzatore
 Abrir en el visor de PDF	Apri nel visualizzatore PDF
 Asunto	Oggetto
 Autor	Autore
 Buscando impresoras…	Ricerca delle stampanti…
 Caras	Lati
-Comentarios como notas del PDF	Commenti come annotazioni PDF
-Con notas	Con note
 Contenido	Contenuto
 Copias	Copie
 Diapositivas	Diapositive
-Doble: borde corto	Fronte-retro: lato corto
-Doble: borde largo	Fronte-retro: lato lungo
 Enlaces activos (web e índice)	Collegamenti attivi (web e indice)
 Enviado a la impresora	Inviato alla stampante
 Espera a que termine de leerse	Attendi la fine del caricamento
@@ -1617,17 +1607,13 @@ Pie desde el borde (cm)	Piè di pagina dal bordo (cm)
 Texto (vacío: sin marca)	Testo (vuoto: nessuna filigrana)
 Transparencia	Trasparenza
 Transparencia (%)	Trasparenza (%)
-Interlineado (veces, pt o mín pt)	Interlinea (volte, pt o min pt)
 No dividir el párrafo	Non dividere il paragrafo
 Salto de página antes	Interruzione di pagina prima
 Tabulaciones…	Tabulazioni…
 Decimal	Decimale
 Escribe la posición de la tabulación	Inserisci la posizione della tabulazione
 Guiones ------	Trattini ------
-La posición va de 0 a 50 cm	La posizione va da 0 a 50 cm
-Posición (cm)	Posizione (cm)
 Puntos ......	Punti ......
-Quitar las que hay	Rimuovi quelle esistenti
 Tabulaciones	Tabulazioni
 hay	impostate
 mín	min
@@ -2576,6 +2562,8 @@ Buscar siguiente	Trova successivo
 Cambiar mayúsculas y minúsculas	Alterna maiuscole/minuscole
 Control de cambios	Traccia le modifiche
 Editar la celda	Modifica la cella
+Es una fórmula matricial: confirma el cambio con Ctrl+Mayús+Intro	È una formula matrice: conferma la modifica con Ctrl+Maiusc+Invio
+Fórmula matricial en las celdas elegidas	Formula matrice nelle celle selezionate
 Fecha de hoy	Data odierna
 Fijar la referencia ($)	Rendi assoluto il riferimento ($)
 Filtro	Filtro
@@ -2671,3 +2659,71 @@ Insertar celdas	Inserisci celle
 Seleccionar la columna	Seleziona la colonna
 Seleccionar la fila	Seleziona la riga
 Seleccionar los datos de alrededor	Seleziona i dati intorno
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Inserito; {} elementi dell'SVG (testi, immagini…) non si vedono qui, ma restano nel file
+el SVG está dañado	l'SVG è danneggiato
+el SVG está vacío	l'SVG è vuoto
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	quel file non è un'immagine PNG, JPEG, GIF, BMP, WebP o TIFF
+Markdown	Markdown
+Texto con tabuladores (solo esta hoja)	Testo separato da tabulazioni (solo questo foglio)
+# Printing, PDF options, rulers and paragraph
+Tipo de tabulación que pone la regla	Tipo di tabulazione inserito dal righello
+Al menos	Almeno
+Bordes y fondo	Bordi e sfondo
+Distancia al texto	Distanza dal testo
+El espacio va de 0 a 1500 puntos	La spaziatura va da 0 a 1500 punti
+Empezar con una letra capital	Inizia con un capolettera
+Exacto	Esatta
+Flujo del texto	Flusso del testo
+Francesa	Sporgente
+La separación del borde va de 0 a 31 puntos	La distanza dal bordo va da 0 a 31 punti
+Líneas que ocupa	Altezza in righe
+Nivel de esquema	Livello struttura
+No separar las palabras en sílabas	Non sillabare le parole
+Poner	Imposta
+Quitar todas	Elimina tutte
+Revisa el interlineado	Controlla l’interlinea
+Sangría especial	Rientro speciale
+Sangrías y espaciado	Rientri e spaziatura
+Separación del texto	Distanza dal contenuto
+Sin espacio entre párrafos del mismo estilo	Nessuno spazio tra paragrafi dello stesso stile
+Tabuladores	Tabulatori
+Un párrafo no lleva más de 64 tabulaciones	Un paragrafo ha al massimo 64 tabulazioni
+líneas	righe
+no hay comentarios en esas páginas	non ci sono commenti in quelle pagine
+1 hoja de papel, por las dos caras	1 foglio di carta, fronte e retro
+{} hojas de papel, por las dos caras	{} fogli di carta, fronte e retro
+Al final del documento	Alla fine del documento
+Archivo de larga duración (PDF/A-2b)	File per l’archiviazione (PDF/A-2b)
+Clave de permisos	Per i permessi
+Clave para abrir	Per aprire
+Como notas del PDF	Come note del PDF
+Diapositivas con notas	Diapositive con note
+Doble cara, por el borde corto	Fronte e retro, lato corto
+Doble cara, por el borde largo	Fronte e retro, lato lungo
+Documento: 3 por página, con renglones	Stampati: 3 per pagina, con righe
+Documento: {} por página	Stampati: {} per pagina
+En baja calidad	Bassa qualità
+En el margen	A margine
+Escala de grises	Scala di grigi
+Folleto	Opuscolo
+Impares	Dispari
+Pares	Pari
+Incluir	Includi
+Los permisos se aplican si hay contraseña de permisos.	I permessi valgono se c’è una password per i permessi.
+Marcadores con las páginas	Segnalibri con le pagine
+Metadatos	Metadati
+Orden inverso	Ordine inverso
+Permitir cambiar el documento	Consenti di modificare il documento
+Permitir comentar y rellenar formularios	Consenti di commentare e compilare moduli
+Permitir copiar texto e imágenes	Consenti di copiare testo e immagini
+Seguridad	Sicurezza
+Solo los anversos	Solo fronte
+Solo los reversos	Solo retro
+Solo los comentarios	Solo commenti
+la contraseña de permisos tiene que ser otra	la password per i permessi deve essere diversa
+la contraseña es demasiado larga o tiene caracteres que no valen	la password è troppo lunga o contiene caratteri non validi
+las contraseñas no coinciden	le password non coincidono
+no hay páginas impares entre las elegidas	non ci sono pagine dispari tra quelle scelte
+no hay páginas pares entre las elegidas	non ci sono pagine pari tra quelle scelte
+un archivo PDF/A no puede llevar contraseña	un file PDF/A non può avere una password
+{} ppp	{} DPI

@@ -220,13 +220,8 @@ impl<'a> Ctx<'a> {
     /// XLOOKUP that gives a whole row or column of the table.
     fn lookup_line(&self, a: &[Expr]) -> Result<Mat, u8> {
         // Its place comes from looking up the position in the searched range itself.
-        let place = |down: bool| {
-            let mut x = vec![a[0].clone(), a[1].clone()];
-            x.push(a.get(4).cloned().unwrap_or(Expr::V(Num(0.))));
-            x.push(a.get(5).cloned().unwrap_or(Expr::V(Num(1.))));
-            let _ = down;
-            self.search("XMATCH", &x)
-        };
+        let option = |i: usize, or: f64| a.get(i).cloned().unwrap_or(Expr::V(Num(or)));
+        let place = || self.search("XMATCH", &[a[0].clone(), a[1].clone(), option(4, 0.), option(5, 1.)]);
         let table = self.matrix(&a[2])?;
         let vertical = match self.range(&a[1]) {
             Some(r) => {
@@ -235,7 +230,7 @@ impl<'a> Ctx<'a> {
             }
             None => self.matrix(&a[1])?.c == 1,
         };
-        let i = match place(vertical) {
+        let i = match place() {
             Ok(v) => self.number(&v)? as usize - 1,
             Err(ND) if a.len() > 3 && !matches!(a[3], Expr::V(Empty)) => return self.matrix(&a[3]),
             Err(e) => return Err(e),

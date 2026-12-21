@@ -671,7 +671,11 @@ impl ReadState<'_> {
         if self.rels.values().any(|r| r.kind == "pivotTable") {
             for r in self.rels.values().filter(|r| r.kind == "pivotTable") {
                 // If it is not known where it is, the whole sheet is protected.
-                let g = p.xml(&r.target).ok().and_then(|n| Range::read(n.child("location")?.attr("ref")?));
+                let table = p.xml(&r.target).ok();
+                let g = table.as_ref().and_then(|n| Range::read(n.child("location")?.attr("ref")?));
+                if let (Some(t), Some(g)) = (&table, g) {
+                    h.pivot_layouts.extend(crate::pivot_layout::read(p, &r.target, t, g).map(Arc::new));
+                }
                 h.pivots.push(g.unwrap_or(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }));
                 h.pivot_parts.push(r.target.clone());
             }

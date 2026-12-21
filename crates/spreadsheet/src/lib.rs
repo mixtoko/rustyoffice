@@ -27,6 +27,7 @@ pub mod pivot;
 pub mod outline;
 pub mod goal;
 mod pivot_edit;
+mod pivot_layout;
 pub use pivot_edit::Target;
 pub mod input;
 pub mod styles;
@@ -348,6 +349,8 @@ pub struct Sheet {
     pub(crate) pivots: Vec<Range>,
     /// Part of each pivot table, in the same order.
     pub(crate) pivot_parts: Vec<String>,
+    /// What the lines of the compact ones are of.
+    pub(crate) pivot_layouts: Vec<Arc<pivot_layout::Layout>>,
     /// Grouped rows and columns.
     pub outline: outline::Outline,
     pub warnings: Vec<String>,
@@ -397,6 +400,7 @@ impl Default for Sheet {
             truncated: false,
             pivots: vec![],
             pivot_parts: vec![],
+            pivot_layouts: vec![],
             outline: Default::default(),
             warnings: vec![],
         }

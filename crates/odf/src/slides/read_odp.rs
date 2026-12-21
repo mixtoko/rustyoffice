@@ -6,6 +6,8 @@ use super::{transition_from_smil, Zip};
 use std::cell::RefCell;
 use std::collections::HashMap;
 
+pub mod in_text;
+
 #[derive(Clone, Copy, PartialEq)]
 enum Scope {
     Content,
@@ -50,8 +52,8 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     read_trees(&content, &styles, meta.as_ref(), z)
 }
 
-/// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
-pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
+/// The styles and definitions that the shapes use.
+fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
     let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), pages: vec![] };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
@@ -85,6 +87,12 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             }
         }
     }
+    o
+}
+
+/// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
+pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
+    let mut o = open(content, styles, z);
     // A drawing (ODG) is the same without placeholders, notes or transitions.
     let pres_el = content.path(&["office:body", "office:presentation"]).or_else(|| content.path(&["office:body", "office:drawing"])).ok_or("no es una presentación ni un dibujo")?;
     o.pages = pres_el.all_items("draw:page").take(5000).map(|pg| pg.attr("draw:name").unwrap_or_default().to_string()).collect();
@@ -891,7 +899,7 @@ impl<'a, 'b> Odp<'a, 'b> {
     fn geometry(&self, g: &El, bbox: &Rect, p: &mut Pres) -> Kind {
         let kind = g.attr("draw:type").unwrap_or("non-primitive");
         let mods: Vec<f64> = g.attr("draw:modifiers").unwrap_or("").split_whitespace().filter_map(|x| x.parse().ok()).collect();
-        if let Some(prst) = kind.strip_prefix("ooxml-").filter(|t| *t != "non-primitive") {
+        if let Some(prst) = kind.strip_prefix("ooxml-").or_else(|| kind.strip_prefix(in_text::PRESET)).filter(|t| *t != "non-primitive") {
             let names = geometry::adjust_names(prst, mods.len());
             return Kind::Geom { prst: prst.into(), aj: names.into_iter().zip(mods.iter().map(|m| *m as i64)).collect() };
         }

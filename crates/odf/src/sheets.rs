@@ -10,6 +10,7 @@ pub(crate) mod formulas;
 mod arrays;
 mod read_ods;
 mod write_ods;
+mod pivot;
 mod protection;
 pub(crate) mod numbers;
 #[cfg(test)]
@@ -18,6 +19,8 @@ mod tests;
 mod regional_tests;
 #[cfg(test)]
 mod tests_calc_tools;
+#[cfg(test)]
+mod tests_pivots;
 
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
 pub fn to_xlsx(odf: &[u8]) -> ConvResult {

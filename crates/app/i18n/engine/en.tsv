@@ -228,7 +228,6 @@ No se pudieron leer los ajustes de la vista.	The view settings could not be read
 Los estilos estaban dañados: se usan los de por defecto.	The styles were damaged: the default ones are used.
 No es una hoja de cálculo de OpenDocument.	Not an OpenDocument spreadsheet.
 El archivo no es una hoja de cálculo.	The file is not a spreadsheet.
-Las tablas dinámicas se ven como datos normales y no se conservan al guardar.	Pivot tables are shown as plain data and are not kept when saving.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Some sheet names were shortened or lost characters that Excel does not allow.
 Alguna hoja llega a la última fila.	Some sheet reaches the last row.
 Se omitió el formato de algunas celdas vacías.	The formatting of some empty cells was left out.
@@ -255,7 +254,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la hoja qued
 Algún nombre definido no se pudo traducir.	Some defined name could not be converted.
 Las hojas de gráfico y de macros no se guardan en ODS.	Chart and macro sheets are not saved in ODS.
 Los hilos de comentarios se guardan como notas simples.	Comment threads are saved as plain notes.
-Las tablas dinámicas se guardan como datos normales.	Pivot tables are saved as plain data.
 Las tablas de Excel se guardan como rangos normales.	Excel tables are saved as plain ranges.
 Las tablas de datos de Excel se guardan como valores.	Excel data tables are saved as values.
 Algún formato condicional no se pudo guardar en ODS.	Some conditional formatting could not be saved in ODS.
@@ -453,6 +451,12 @@ Elige una sola columna	Select a single column
 No hay nada que separar con eso	There is nothing to split with that
 La hoja está protegida: estas celdas no se pueden cambiar	The sheet is protected: these cells cannot be changed
 Esta celda es parte de una fórmula matricial y no se puede cambiar aquí	This cell is part of an array formula and cannot be changed here
+Las fórmulas matriciales de varias celdas no pueden ir en una tabla	Array formulas over several cells cannot be in a table
+Las fórmulas matriciales no pueden ocupar celdas combinadas	Array formulas cannot take merged cells
+Un CSV no guarda fórmulas: guárdalo como Excel para usarlas	A CSV does not keep formulas: save it as Excel to use them
+No se puede ordenar con fórmulas matriciales que ocupan varias filas	Cannot sort with array formulas that take several rows
+las fórmulas matriciales de «{}»	the array formulas of “{}”
+metadatos no válidos	invalid metadata
 Las tablas dinámicas no se pueden cambiar aquí	Pivot tables cannot be changed here
 Es la cabecera de una tabla: para cambiarla usa «Ver con LibreOffice» o Excel	This is a table header: use “View with LibreOffice” or Excel to change it
 Una celda admite como mucho 32.767 caracteres	A cell holds at most 32,767 characters
@@ -643,3 +647,39 @@ elige antes una forma con texto	select a shape with text first
 el vídeo y el sonido ya usan el clic para reproducirse	video and sound already use the click to play
 no existe esa acción	that action does not exist
 solo se admiten direcciones web y de correo	only web and email addresses are accepted
+alguna hoja de gráfico no se pudo leer	a chart sheet could not be read
+alguna validación de datos no se traduce	some data validation is not converted
+algún formato condicional no se traduce	some conditional formatting is not converted
+algún gráfico no se pudo leer	a chart could not be read
+algunas barras de error de los gráficos no se traducen	some error bars of the charts are not converted
+hay demasiadas imágenes: algunas no se ven	there are too many pictures: some are not shown
+los controles no se traducen	controls are not converted
+El archivo de texto es demasiado grande para abrirlo aquí.	The text file is too large to open here.
+la numeración de las listas pasa a ser de números	list numbering becomes plain numbers
+las celdas combinadas y las tablas dentro de otras quedan separadas	merged cells and tables inside others are split
+las imágenes, los dibujos y las ecuaciones no se guardan en este formato	pictures, drawings and equations are not saved in this format
+las notas quedan como texto al final y los comentarios no se guardan	notes become text at the end and comments are not saved
+los colores y otros formatos del texto no se guardan	colors and other text formatting are not saved
+los encabezados, los pies y los saltos de página no se guardan	headers, footers and page breaks are not saved
+tiene caracteres que no existen en la codificación que tenía: se guarda en UTF-8	it has characters that its encoding does not have: it is saved in UTF-8
+un archivo de texto solo guarda el texto, sin formato ni tablas	a text file only keeps the text, without formatting or tables
+Al guardar esta página web, las listas y los títulos de dentro de las tablas quedan como texto.	When this web page is saved, the lists and headings inside tables become text.
+Al guardar esta página web, sus elementos pierden las clases, los identificadores y los estilos propios.	When this web page is saved, its elements lose their classes, identifiers and own styles.
+El filtro que una tabla dinámica pone a su origen no se conserva al guardar.	The filter that a pivot table applies to its source is not kept when saving.
+El origen de una tabla dinámica ya no existe: se ve como datos normales y no se conserva al guardar.	The source of a pivot table no longer exists: it is shown as plain data and is not kept when saving.
+Hay demasiadas tablas dinámicas: algunas se ven como datos normales y no se conservan al guardar.	There are too many pivot tables: some are shown as plain data and are not kept when saving.
+Los grupos de una tabla dinámica no se entienden: se ve como datos normales y no se conserva al guardar.	The groups of a pivot table are not understood: it is shown as plain data and is not kept when saving.
+Una tabla dinámica no se entiende: se ve como datos normales y no se conserva al guardar.	A pivot table is not understood: it is shown as plain data and is not kept when saving.
+Una tabla dinámica toma sus datos de fuera del libro: se ve como datos normales y no se conserva al guardar.	A pivot table takes its data from outside the workbook: it is shown as plain data and is not kept when saving.
+Una tabla dinámica usa un campo que ya no está en su origen: se ve como datos normales y no se conserva al guardar.	A pivot table uses a field that is no longer in its source: it is shown as plain data and is not kept when saving.
+Una tabla dinámica usa una función que Excel no tiene (como la mediana): al guardar queda como suma.	A pivot table uses a function that Excel does not have (such as the median): it becomes a sum when saving.
+El origen de una tabla dinámica ya no existe: en ODS se guarda como datos normales.	The source of a pivot table no longer exists: it is saved as plain data in ODS.
+Los campos calculados de una tabla dinámica no se guardan en ODS.	The calculated fields of a pivot table are not saved in ODS.
+Los filtros por etiqueta o por valor de una tabla dinámica no se guardan en ODS.	The label and value filters of a pivot table are not saved in ODS.
+Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guardan tal cual.	A pivot table shows its values in a way that ODS does not have: they are saved as they are.
+Una tabla dinámica está dañada: en ODS se guarda como datos normales.	A pivot table is damaged: it is saved as plain data in ODS.
+Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	A pivot table takes its data from outside the workbook: it is saved as plain data in ODS.
+Alguna forma de dibujo no se guarda en ODT.	Some drawing shape is not saved in ODT.
+Alguna forma de un grupo no se guarda en ODT.	Some shape of a group is not saved in ODT.
+Alguna forma de dibujo no se ve.	Some drawing shape is not shown.
+El documento tiene demasiadas formas: algunas no se ven.	The document has too many shapes: some are not shown.

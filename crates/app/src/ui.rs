@@ -9,11 +9,13 @@ mod lists;
 mod brush;
 mod clipboard;
 mod clip_io;
+mod pictures;
 mod common;
 mod gallery;
 mod preferences;
 mod recover;
 mod imposition;
+mod sheets;
 mod dialog;
 mod outline;
 mod printer;
@@ -70,6 +72,7 @@ use std::sync::Arc;
 use file::After;
 pub(crate) use bar::Appearance;
 pub(crate) use impress::MEDIA_EXTENSIONS;
+pub(crate) use pictures::IMAGE_EXTENSIONS;
 use bar::{op, rule};
 
 pub enum Event {
@@ -544,7 +547,7 @@ pub fn class(p: &Path) -> Class {
         "xlsx" | "xlsm" | "xltx" | "xltm" => return Class::Sheet,
         "docx" | "docm" | "dotx" | "dotm" => return Class::Word,
         "pptx" | "pptm" | "ppsx" | "ppsm" | "potx" | "potm" => return Class::Presentations,
-        "csv" | "tsv" => return Class::Csv,
+        "csv" | "tsv" | "tab" => return Class::Csv,
         _ => {}
     }
     if let Some(t) = crate::formats::kind(p) {
@@ -1981,6 +1984,8 @@ impl App {
         }
         let c = if matches!(now, Some(Action::TextField(_))) {
             Cursor::Text
+        } else if let Some(Action::WriterLayout(writer_layout::Am::Ruler(v))) = now {
+            self.ruler_cursor(v, x, y)
         } else if now.is_some() || !inside(self.content, x, y) {
             Cursor::Arrow
         } else {
@@ -2685,6 +2690,8 @@ mod equation_tests;
 mod writer_tests;
 #[cfg(test)]
 mod odf_tests;
+#[cfg(test)]
+mod plain_tests;
 #[cfg(test)]
 mod legacy_tests;
 #[cfg(test)]
