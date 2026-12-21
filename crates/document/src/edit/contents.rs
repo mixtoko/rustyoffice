@@ -241,7 +241,7 @@ impl Editor {
         let n = self.part_of("styles").and_then(|p| self.q.xml(&p).ok()).unwrap_or_default();
         self.q.refresh();
         std::array::from_fn(|i| {
-            let names = [format!("toc {}", i + 1), format!("contents {}", i + 1), format!("índice {}", i + 1)];
+            let names = [format!("toc {}", i + 1), format!("contents {}", i + 1), ["índice", &(i + 1).to_string()].join(" ")];
             let named = |s: &ooxml::xml::Node| s.child("name").and_then(|x| x.attr("val")).is_some_and(|v| names.iter().any(|n| v.eq_ignore_ascii_case(n)));
             let s = n.all_items("style").find(|s| s.attr("type") == Some("paragraph") && named(s))?;
             s.attr("styleId").map(String::from)
