@@ -225,8 +225,10 @@ pub fn extensions() -> String {
     EDITORS.into_iter().flat_map(offered).map(|x| format!("{x}\n")).collect()
 }
 
-/// AppStream metadata, for software centres and Flatpak.
-pub fn metainfo(version: &str) -> String {
+/// AppStream metadata, for software centres and Flatpak. `date` (YYYY-MM-DD) is the release's,
+/// which AppStream requires; empty, it is left out.
+pub fn metainfo(version: &str, date: &str) -> String {
+    let date = if date.is_empty() { String::new() } else { format!(" date=\"{}\"", xml(date)) };
     let mimes: Vec<&str> = EDITORS.iter().flat_map(|c| c.token().mime.iter().copied()).collect();
     let mut s = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<component type=\"desktop-application\">\n  <id>{ID}</id>\n  <name>RustyOffice</name>\n  <summary>Fast, lightweight office suite for Word, Excel and PowerPoint files</summary>\n  <metadata_license>CC0-1.0</metadata_license>\n  <project_license>MPL-2.0</project_license>\n  <developer id=\"io.github.mixtoko\">\n    <name>mixtoko</name>\n  </developer>\n  <description>\n    <p>RustyOffice opens and edits Word, Excel and PowerPoint files, starts in a few dozen milliseconds and uses no CPU while idle.</p>\n    <p>It comes as RustyWriter (text documents), RustyCalc (spreadsheets), RustyImpress (presentations), RustyDraw (drawings) and a launcher. It is an alpha: keep backups of anything important.</p>\n  </description>\n  <launchable type=\"desktop-id\">{}.desktop</launchable>\n  <url type=\"homepage\">https://github.com/mixtoko/rustyoffice</url>\n  <url type=\"bugtracker\">https://github.com/mixtoko/rustyoffice/issues</url>\n  <categories>\n    <category>Office</category>\n  </categories>\n  <provides>\n",
@@ -238,11 +240,11 @@ pub fn metainfo(version: &str) -> String {
     for m in mimes {
         s += &format!("    <mediatype>{}</mediatype>\n", xml(m));
     }
-    s += &format!("  </provides>\n  <content_rating type=\"oars-1.1\"/>\n  <releases>\n    <release version=\"{}\" type=\"development\"/>\n  </releases>\n</component>\n", xml(version));
+    s += &format!("  </provides>\n  <content_rating type=\"oars-1.1\"/>\n  <releases>\n    <release version=\"{}\"{date} type=\"development\"/>\n  </releases>\n</component>\n", xml(version));
     s
 }
 
-/// `--package plist|inno|wix|extensions|metainfo [VERSION]`.
+/// `--package plist|inno|wix|extensions|metainfo [VERSION [DATE]]`.
 pub fn generate(a: &[String]) -> Result<(), String> {
     let version = a.get(1).map_or(env!("CARGO_PKG_VERSION"), String::as_str);
     print!(
@@ -252,7 +254,7 @@ pub fn generate(a: &[String]) -> Result<(), String> {
             Some("inno") => inno(),
             Some("wix") => wix(),
             Some("extensions") => extensions(),
-            Some("metainfo") => metainfo(version),
+            Some("metainfo") => metainfo(version, a.get(2).map_or("", String::as_str)),
             _ => return Err("--package plist|inno|wix|extensions|metainfo [VERSION]".into()),
         }
     );
@@ -322,8 +324,9 @@ mod tests {
     }
     #[test]
     fn appstream() {
-        let m = metainfo("0.1.0");
+        let m = metainfo("0.1.0", "2026-12-18");
         assert!(m.contains("<id>io.github.mixtoko.rustyoffice</id>"));
+        assert!(m.contains("<release version=\"0.1.0\" date=\"2026-12-18\" type=\"development\"/>"));
         assert!(m.contains("<binary>rustycalc</binary>"));
         assert!(m.contains("<mediatype>text/csv</mediatype>"));
     }

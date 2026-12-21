@@ -14,6 +14,6 @@ layout_tree() {
     "$BIN" --desktop-entry "$id" "$3$id" > "$1$2/share/applications/$id.desktop"
   done
   mkdir -p "$1$2/share/metainfo" "$1$2/share/doc/$NAME"
-  "$BIN" --package metainfo "$V" > "$1$2/share/metainfo/io.github.mixtoko.rustyoffice.metainfo.xml"
+  "$BIN" --package metainfo "$V" "$(date -u +%Y-%m-%d)" > "$1$2/share/metainfo/io.github.mixtoko.rustyoffice.metainfo.xml"
   cp LICENSE README.md crates/render/fonts/LICENSE-* "$1$2/share/doc/$NAME/"
 }
