@@ -27,15 +27,12 @@ El documento de Word está dañado: le falta la tabla.	Le document Word est endo
 El documento de Word está dañado: no se encuentra su texto.	Le document Word est endommagé : son texte est introuvable.
 No es un documento de Word válido.	Ce n'est pas un document Word valide.
 Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	C'est un document Word 95 ou antérieur : seuls ceux de Word 97 et suivants s'ouvrent.
-los comentarios no se traducen	les commentaires ne sont pas convertis
-los cuadros de texto no se traducen	les zones de texte ne sont pas converties
 El documento de Word es demasiado grande para abrirlo con seguridad.	Le document Word est trop volumineux pour être ouvert en toute sécurité.
 una imagen está dañada	une image est endommagée
 una imagen no se encontró	une image est introuvable
 una imagen tiene un formato desconocido	une image a un format inconnu
 las imágenes PICT no se ven	les images PICT ne s'affichent pas
 las tablas dentro de tablas se aplanan	les tableaux imbriqués sont aplatis
-las imágenes y formas flotantes no se traducen	les images et formes flottantes ne sont pas converties
 No es una presentación de PowerPoint.	Ce n'est pas une présentation PowerPoint.
 La presentación está dañada: no se encuentra su índice.	La présentation est endommagée : son index est introuvable.
 La presentación está dañada o es de una versión anterior a PowerPoint 97.	La présentation est endommagée ou antérieure à PowerPoint 97.
@@ -629,3 +626,5 @@ elige antes una forma con texto	sélectionnez d'abord une forme contenant du tex
 el vídeo y el sonido ya usan el clic para reproducirse	la vidéo et le son utilisent déjà le clic pour la lecture
 no existe esa acción	cette action n'existe pas
 solo se admiten direcciones web y de correo	seules les adresses web et e-mail sont acceptées
+una forma no se encontró	une forme est introuvable
+el documento tiene demasiadas formas: no se ven todas	le document contient trop de formes : elles ne sont pas toutes affichées

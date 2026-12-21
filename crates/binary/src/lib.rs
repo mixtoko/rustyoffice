@@ -3,6 +3,7 @@
 //! As with ODF, the engines only speak OOXML: here a `.doc`, `.xls` or `.ppt` is translated
 //! in memory into its modern equivalent. Reading only: on save, the app offers the
 //! modern format. Whatever is not translated is reported in `warnings`.
+mod art;
 pub mod cfb;
 pub mod doc;
 pub mod modify;

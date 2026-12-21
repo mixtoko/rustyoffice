@@ -27,15 +27,12 @@ El documento de Word está dañado: le falta la tabla.	Il documento Word è dann
 El documento de Word está dañado: no se encuentra su texto.	Il documento Word è danneggiato: il testo non è stato trovato.
 No es un documento de Word válido.	Non è un documento Word valido.
 Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	È un documento Word 95 o precedente: si aprono solo quelli da Word 97 in poi.
-los comentarios no se traducen	i commenti non vengono convertiti
-los cuadros de texto no se traducen	le caselle di testo non vengono convertite
 El documento de Word es demasiado grande para abrirlo con seguridad.	Il documento Word è troppo grande per essere aperto in sicurezza.
 una imagen está dañada	un'immagine è danneggiata
 una imagen no se encontró	un'immagine non è stata trovata
 una imagen tiene un formato desconocido	un'immagine ha un formato sconosciuto
 las imágenes PICT no se ven	le immagini PICT non vengono mostrate
 las tablas dentro de tablas se aplanan	le tabelle dentro le tabelle vengono appiattite
-las imágenes y formas flotantes no se traducen	le immagini e le forme mobili non vengono convertite
 No es una presentación de PowerPoint.	Non è una presentazione PowerPoint.
 La presentación está dañada: no se encuentra su índice.	La presentazione è danneggiata: l'indice non è stato trovato.
 La presentación está dañada o es de una versión anterior a PowerPoint 97.	La presentazione è danneggiata o precedente a PowerPoint 97.
@@ -629,3 +626,5 @@ elige antes una forma con texto	selezionare prima una forma con testo
 el vídeo y el sonido ya usan el clic para reproducirse	video e audio usano già il clic per la riproduzione
 no existe esa acción	quell'azione non esiste
 solo se admiten direcciones web y de correo	sono ammessi solo indirizzi web e e-mail
+una forma no se encontró	una forma non è stata trovata
+el documento tiene demasiadas formas: no se ven todas	il documento ha troppe forme: non vengono mostrate tutte

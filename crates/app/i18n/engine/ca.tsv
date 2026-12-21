@@ -27,15 +27,12 @@ El documento de Word está dañado: le falta la tabla.	El document de Word està
 El documento de Word está dañado: no se encuentra su texto.	El document de Word està malmès: no se'n troba el text.
 No es un documento de Word válido.	No és un document de Word vàlid.
 Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	És un document de Word 95 o anterior: només s'obren els de Word 97 en endavant.
-los comentarios no se traducen	els comentaris no es converteixen
-los cuadros de texto no se traducen	els quadres de text no es converteixen
 El documento de Word es demasiado grande para abrirlo con seguridad.	El document de Word és massa gran per a obrir-lo amb seguretat.
 una imagen está dañada	una imatge està malmesa
 una imagen no se encontró	no s'ha trobat una imatge
 una imagen tiene un formato desconocido	una imatge té un format desconegut
 las imágenes PICT no se ven	les imatges PICT no es veuen
 las tablas dentro de tablas se aplanan	les taules dins de taules s'aplanen
-las imágenes y formas flotantes no se traducen	les imatges i formes flotants no es converteixen
 No es una presentación de PowerPoint.	No és una presentació de PowerPoint.
 La presentación está dañada: no se encuentra su índice.	La presentació està malmesa: no se'n troba l'índex.
 La presentación está dañada o es de una versión anterior a PowerPoint 97.	La presentació està malmesa o és anterior a PowerPoint 97.
@@ -629,3 +626,5 @@ elige antes una forma con texto	trieu abans una forma amb text
 el vídeo y el sonido ya usan el clic para reproducirse	el vídeo i el so ja fan servir el clic per reproduir-se
 no existe esa acción	aquesta acció no existeix
 solo se admiten direcciones web y de correo	només s'admeten adreces web i de correu
+una forma no se encontró	una forma no s'ha trobat
+el documento tiene demasiadas formas: no se ven todas	el document té massa formes: no es veuen totes
