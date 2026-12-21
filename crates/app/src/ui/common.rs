@@ -168,6 +168,10 @@ impl App {
             "plantillas" => Op::Templates,
             "preferencias" => Op::Preferences,
             "guardar-plantilla" => Op::SaveTemplate,
+            "envelope" | "labels" | "cards" => {
+                self.open_mailing(s.trim());
+                return None;
+            }
             "dictionaries" => {
                 self.open_dictionaries();
                 return None;

@@ -84,3 +84,60 @@ fn text_on_one_side_of_a_frame() {
     let (left_start, _) = sides(WrapSide::Both);
     assert!(left_start >= 159.);
 }
+
+/// Where every label of a sheet is printed, from the borders drawn around it: the measures of
+/// the maker within a tenth of a millimetre, and always one page.
+#[test]
+fn labels_are_where_the_paper_has_them() {
+    use document::mailings::{lines, Fill, CARDS, LABELS};
+    let mut f = Fonts::default();
+    for s in LABELS.iter().chain(&CARDS) {
+        let mut q = s.document(document::blank::template(), &lines("uno\ndos", 7.), Fill::All, true).unwrap();
+        let p = layout(&Document::from_package(&mut q).unwrap(), &mut f);
+        assert_eq!(p.len(), 1, "{}", s.name);
+        assert_eq!(p[0].text().matches("uno").count(), s.count(), "{}", s.name);
+        let mm = |v: f32| v as f64 / 72. * 25.4;
+        // Lines as [x, y, w, h] in millimetres.
+        let edges: Vec<[f64; 4]> = p[0]
+            .commands
+            .iter()
+            .filter_map(|c| match c {
+                Command::Line { x0, y0, x1, y1, .. } => Some([x0.min(*x1), y0.min(*y1), (x1 - x0).abs(), (y1 - y0).abs()].map(mm)),
+                _ => None,
+            })
+            .collect();
+        let (vertical, horizontal): (Vec<_>, Vec<_>) = edges.into_iter().partition(|e| e[3] > e[2]);
+        // The last row of a sheet without a margin loses the paragraph that ends the document.
+        let slack = |r: usize| if r + 1 == s.rows && s.top + s.pitch.1 * r as f64 + s.height > s.paper.1 - 1. { 0.6 } else { 0.1 };
+        for (r, c) in (0..s.rows).flat_map(|r| (0..s.cols).map(move |c| (r, c))) {
+            let (x, y) = (s.left + s.pitch.0 * c as f64, s.top + s.pitch.1 * r as f64);
+            let (cx, cy) = (x + s.width / 2., y + s.height / 2.);
+            for x in [x, x + s.width] {
+                assert!(vertical.iter().any(|e| (e[0] + e[2] / 2. - x).abs() < 0.1 && e[1] < cy && e[1] + e[3] > cy), "{} {r} {c}: x {x} {vertical:?}", s.name);
+            }
+            for (y, slack) in [(y, 0.1), (y + s.height, slack(r))] {
+                assert!(horizontal.iter().any(|e| (e[1] + e[3] / 2. - y).abs() < slack && e[0] < cx && e[0] + e[2] > cx), "{} {r} {c}: y {y} {horizontal:?}", s.name);
+            }
+        }
+    }
+}
+
+#[test]
+fn envelope_text_is_at_its_position() {
+    use document::mailings::{Envelope, ENVELOPES};
+    for (name, w, h) in ENVELOPES {
+        for (width, height) in [(w, h), (h, w)] {
+            let (to_pos, from_pos) = Envelope::positions(width, height);
+            let v = Envelope { width, height, to: "Destino\nCalle\nVigo".into(), from: "Origen\nCalle".into(), to_pos, from_pos };
+            let mut q = v.document(document::blank::template()).unwrap();
+            let p = layout(&Document::from_package(&mut q).unwrap(), &mut Fonts::default());
+            assert_eq!(p.len(), 1, "{name}");
+            assert!((p[0].width as f64 - width / 25.4 * 72.).abs() < 0.1 && (p[0].height as f64 - height / 25.4 * 72.).abs() < 0.1);
+            for (t, pos) in [("Destino", to_pos), ("Origen", from_pos)] {
+                let x = p[0].texts.iter().find(|x| x.shape.text.starts_with(t)).unwrap();
+                let (a, b) = (x.x as f64 / 72. * 25.4, x.y as f64 / 72. * 25.4);
+                assert!((a - pos.0).abs() < 0.2 && (b - pos.1).abs() < 0.3, "{name} {t}: {a} {b} {pos:?}");
+            }
+        }
+    }
+}

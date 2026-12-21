@@ -98,6 +98,25 @@ impl Settings {
         let v: String = v.into().chars().filter(|c| !c.is_control()).collect();
         self.mapping.insert(k.into(), v);
     }
+    /// A setting with several lines (an address).
+    pub fn lines(&self, k: &str) -> Option<String> {
+        let mut o = String::new();
+        let mut c = self.value(k)?.chars();
+        while let Some(x) = c.next() {
+            match x {
+                '\\' => match c.next() {
+                    Some('n') => o.push('\n'),
+                    Some(y) => o.push(y),
+                    None => {}
+                },
+                x => o.push(x),
+            }
+        }
+        Some(o)
+    }
+    pub fn set_lines(&mut self, k: &str, v: &str) {
+        self.set(k, v.trim_end().replace('\\', "\\\\").replace('\n', "\\n"));
+    }
     pub fn remove(&mut self, k: &str) {
         self.mapping.remove(k);
     }
@@ -311,6 +330,11 @@ mod tests {
         assert!(!a.lang().is_empty());
         let a = Settings::parse(&"x=1\n".repeat(5000));
         assert_eq!(a.value("x"), Some("1"));
+        let mut a = Settings::default();
+        a.set_lines("remitente", "Ana \\n 1\nCalle = 2\n\nVigo\n");
+        let b = Settings::parse(&a.text());
+        assert_eq!(b.lines("remitente").as_deref(), Some("Ana \\n 1\nCalle = 2\n\nVigo"));
+        assert_eq!(b.lines("otro"), None);
     }
     #[test]
     fn language_codes() {
