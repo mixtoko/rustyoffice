@@ -565,7 +565,6 @@ Aceptar el cambio	Aceitar alteração
 Aceptar este cambio	Aceitar esta alteração
 Aceptar todos	Aceitar todas
 Añadir marcador	Adicionar marcador
-Borde alrededor	Contorno à volta
 Cambio anterior	Alteração anterior
 Campos y primera página…	Campos e primeira página…
 Caracteres especiales	Caracteres especiais
@@ -591,7 +590,6 @@ Eñe mayúscula	N maiúsculo com til
 Hipervínculo	Hiperligação
 Hipervínculo…	Hiperligação…
 I aguda mayúscula	I maiúsculo com acento agudo
-Interlineado (veces)	Espaçamento entre linhas (vezes)
 Ir	Ir para
 Justificada	Justificado
 Mantener con el siguiente	Manter com o parágrafo seguinte
@@ -806,23 +804,15 @@ este sistema no imprime con CUPS	este sistema não imprime com o CUPS
  (predeterminada)	 (predefinida)
 1 hoja de papel	1 folha de papel
 {} hojas de papel	{} folhas de papel
-150 ppp	150 ppp
-300 ppp	300 ppp
-3 por página	3 por página
-6 por página	6 por página
 Abrir en el visor	Abrir no visualizador
 Abrir en el visor de PDF	Abrir no visualizador de PDF
 Asunto	Assunto
 Autor	Autor
 Buscando impresoras…	A procurar impressoras…
 Caras	Faces
-Comentarios como notas del PDF	Comentários como anotações PDF
-Con notas	Com notas
 Contenido	Conteúdo
 Copias	Cópias
 Diapositivas	Diapositivos
-Doble: borde corto	Frente e verso: margem curta
-Doble: borde largo	Frente e verso: margem longa
 Enlaces activos (web e índice)	Ligações ativas (web e índice)
 Enviado a la impresora	Enviado para a impressora
 Espera a que termine de leerse	Aguarde até terminar o carregamento
@@ -1617,17 +1607,13 @@ Pie desde el borde (cm)	Rodapé a partir da margem (cm)
 Texto (vacío: sin marca)	Texto (vazio: sem marca de água)
 Transparencia	Transparência
 Transparencia (%)	Transparência (%)
-Interlineado (veces, pt o mín pt)	Espaçamento entre linhas (vezes, pt ou mín. pt)
 No dividir el párrafo	Manter as linhas juntas
 Salto de página antes	Quebra de página antes
 Tabulaciones…	Tabulações…
 Decimal	Decimal
 Escribe la posición de la tabulación	Introduza a posição da tabulação
 Guiones ------	Hífenes ------
-La posición va de 0 a 50 cm	A posição vai de 0 a 50 cm
-Posición (cm)	Posição (cm)
 Puntos ......	Pontos ......
-Quitar las que hay	Remover as existentes
 Tabulaciones	Tabulações
 hay	definidas
 mín	mín
@@ -2613,3 +2599,123 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Delete
 tecla::AvPág	PgDn
+Celdas ▾	Células ▾
+Alto de fila…	Altura da linha…
+Alto óptimo	Altura ideal
+Ancho de columna…	Largura da coluna…
+Ancho óptimo	Largura ideal
+Con varios rangos solo se puede copiar, no cortar	Vários intervalos só podem ser copiados, não cortados
+Eliminar celdas…	Eliminar células…
+Esto no se puede hacer con varios rangos a la vez	Isto não se pode fazer com vários intervalos ao mesmo tempo
+Inmovilizar la primera columna	Fixar a primeira coluna
+Inmovilizar la primera fila	Fixar a primeira linha
+Insertar celdas…	Inserir células…
+Mostrar columnas	Mostrar colunas
+Mostrar filas	Mostrar linhas
+Mostrar las fórmulas	Mostrar as fórmulas
+Mostrar los resultados	Mostrar os resultados
+Movilizar la primera columna	Libertar a primeira coluna
+Movilizar la primera fila	Libertar a primeira linha
+No hay hojas	Não há folhas
+No hay nada que copiar	Não há nada para copiar
+Ocultar columnas	Ocultar colunas
+Ocultar filas	Ocultar linhas
+Rellenar hacia arriba	Preencher para cima
+Rellenar hacia la izquierda	Preencher para a esquerda
+Volver a calcular	Recalcular
+Alto de fila	Altura da linha
+Ancho de columna	Largura da coluna
+Desplazar celdas a la derecha	Deslocar células para a direita
+Desplazar celdas a la izquierda	Deslocar células para a esquerda
+Desplazar celdas hacia abajo	Deslocar células para baixo
+Desplazar celdas hacia arriba	Deslocar células para cima
+El tamaño tiene que ser un número	O tamanho tem de ser um número
+Eliminar columnas enteras	Eliminar colunas inteiras
+Eliminar filas enteras	Eliminar linhas inteiras
+Insertar columnas enteras	Inserir colunas inteiras
+Insertar filas enteras	Inserir linhas inteiras
+Óptimo	Ideal
+Autorrelleno	Preenchimento automático
+El valor inicial tiene que ser un número o una fecha	O valor inicial tem de ser um número ou uma data
+Sigue lo que empiezan las primeras celdas: números, fechas, días, meses…	Continua o que as primeiras células começam: números, datas, dias, meses…
+Sin valor inicial, empieza en la primera celda de lo elegido.	Sem valor inicial, começa na primeira célula selecionada.
+Sin límite, llena lo elegido.	Sem limite, preenche a seleção.
+Valor inicial 	Valor inicial 
+Desplazar celdas	Deslocar células
+No desplazar	Não deslocar
+Pegar como enlace	Colar como ligação
+Solo comentarios	Só comentários
+Solo validación	Só validação
+Eliminar celdas	Eliminar células
+Formato científico	Formato científico
+Formato de fecha	Formato de data
+Formato de moneda	Formato de moeda
+Formato de porcentaje	Formato de percentagem
+Formato general	Formato geral
+Hora de ahora	Hora atual
+Insertar celdas	Inserir células
+Seleccionar la columna	Selecionar a coluna
+Seleccionar la fila	Selecionar a linha
+Seleccionar los datos de alrededor	Selecionar os dados à volta
+# Printing, PDF options, rulers and paragraph
+Tipo de tabulación que pone la regla	Tipo de tabulação que a régua insere
+Al menos	Pelo menos
+Bordes y fondo	Contornos e fundo
+Distancia al texto	Distância ao texto
+El espacio va de 0 a 1500 puntos	O espaçamento vai de 0 a 1500 pontos
+Empezar con una letra capital	Começar com uma capitular
+Exacto	Exato
+Flujo del texto	Fluxo do texto
+Francesa	Pendente
+La separación del borde va de 0 a 31 puntos	O afastamento do contorno vai de 0 a 31 pontos
+Líneas que ocupa	Linhas que ocupa
+Nivel de esquema	Nível de destaque
+No separar las palabras en sílabas	Não hifenizar as palavras
+Poner	Definir
+Quitar todas	Limpar tudo
+Revisa el interlineado	Verifique o espaçamento entre linhas
+Sangría especial	Avanço especial
+Sangrías y espaciado	Avanços e espaçamento
+Separación del texto	Afastamento do texto
+Sin espacio entre párrafos del mismo estilo	Sem espaço entre parágrafos do mesmo estilo
+Tabuladores	Tabulações
+Un párrafo no lleva más de 64 tabulaciones	Um parágrafo tem no máximo 64 tabulações
+líneas	linhas
+no hay comentarios en esas páginas	não há comentários nessas páginas
+1 hoja de papel, por las dos caras	1 folha de papel, nos dois lados
+{} hojas de papel, por las dos caras	{} folhas de papel, nos dois lados
+Al final del documento	No fim do documento
+Archivo de larga duración (PDF/A-2b)	Ficheiro de arquivo (PDF/A-2b)
+Clave de permisos	De permissões
+Clave para abrir	Para abrir
+Como notas del PDF	Como notas do PDF
+Diapositivas con notas	Diapositivos com notas
+Doble cara, por el borde corto	Dois lados, margem curta
+Doble cara, por el borde largo	Dois lados, margem longa
+Documento: 3 por página, con renglones	Folhetos: 3 por página, com linhas
+Documento: {} por página	Folhetos: {} por página
+En baja calidad	Baixa qualidade
+En el margen	Na margem
+Escala de grises	Escala de cinzentos
+Folleto	Brochura
+Impares	Ímpares
+Pares	Pares
+Incluir	Incluir
+Los permisos se aplican si hay contraseña de permisos.	As permissões aplicam-se se houver palavra-passe de permissões.
+Marcadores con las páginas	Marcadores com as páginas
+Metadatos	Metadados
+Orden inverso	Ordem inversa
+Permitir cambiar el documento	Permitir alterar o documento
+Permitir comentar y rellenar formularios	Permitir comentar e preencher formulários
+Permitir copiar texto e imágenes	Permitir copiar texto e imagens
+Seguridad	Segurança
+Solo los anversos	Só as frentes
+Solo los reversos	Só os versos
+Solo los comentarios	Só os comentários
+la contraseña de permisos tiene que ser otra	a palavra-passe de permissões tem de ser outra
+la contraseña es demasiado larga o tiene caracteres que no valen	a palavra-passe é demasiado longa ou tem caracteres inválidos
+las contraseñas no coinciden	as palavras-passe não coincidem
+no hay páginas impares entre las elegidas	não há páginas ímpares entre as escolhidas
+no hay páginas pares entre las elegidas	não há páginas pares entre as escolhidas
+un archivo PDF/A no puede llevar contraseña	um ficheiro PDF/A não pode ter palavra-passe
+{} ppp	{} PPP

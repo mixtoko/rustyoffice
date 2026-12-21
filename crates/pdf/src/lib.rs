@@ -1,6 +1,8 @@
 //! Writes already laid-out pages into a PDF with text that can be searched and copied.
+mod archive;
 mod options;
 mod fonts;
+pub use encryption::pdf as lock;
 pub use options::{Quality, Images, Bookmark, Note, Options};
 use render::{Figure, Command, Dash, Paint};
 use layout::Page;
@@ -72,6 +74,12 @@ pub struct Writer {
     o: Vec<u8>,
     /// Where each object starts. Zero if it is only reserved.
     positions: Vec<usize>,
+    /// Everything goes in greys.
+    grey: bool,
+    /// Strings and streams are encrypted as they are written.
+    lock: Option<Arc<lock::Keys>>,
+    /// Something could not be encrypted: the file is not given.
+    failed: bool,
 }
 impl Writer {
     fn reserve(&mut self) -> usize {
@@ -79,6 +87,13 @@ impl Writer {
         self.positions.len()
     }
     fn set(&mut self, id: usize, s: &str) {
+        if let Some(k) = self.lock.clone() {
+            let s = self.sealed_strings(s, &k);
+            return self.set_as_is(id, &s);
+        }
+        self.set_as_is(id, s);
+    }
+    fn set_as_is(&mut self, id: usize, s: &str) {
         self.positions[id - 1] = self.o.len();
         let _ = write!(self.o, "{id} 0 obj\n{s}\nendobj\n");
     }
@@ -89,6 +104,8 @@ impl Writer {
     }
     fn finish_stream(&mut self, dict: &str, b: &[u8]) -> usize {
         let id = self.reserve();
+        let sealed = self.lock.clone().map(|k| self.seal(b, &k));
+        let b = sealed.as_deref().unwrap_or(b);
         self.positions[id - 1] = self.o.len();
         let _ = write!(self.o, "{id} 0 obj\n<<{dict}/Length {}>>\nstream\n", b.len());
         self.o.extend_from_slice(b);
@@ -107,15 +124,65 @@ impl Writer {
             let m = self.stream(&format!("{dict}/ColorSpace/DeviceGray"), &a);
             let _ = write!(dict, "/SMask {m} 0 R");
         }
-        let c: Vec<u8> = d.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect();
+        let (c, space, kind): (Vec<u8>, _, _) = if self.grey {
+            (d.chunks_exact(4).map(|p| luma((p[0] as u32) << 16 | (p[1] as u32) << 8 | p[2] as u32)).collect(), "DeviceGray", image::ExtendedColorType::L8)
+        } else {
+            (d.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2]]).collect(), "DeviceRGB", image::ExtendedColorType::Rgb8)
+        };
         if let Some(q) = quality {
             let mut j = vec![];
             let e = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut j, q.clamp(1, 100));
-            if image::ImageEncoder::write_image(e, &c, w, h, image::ExtendedColorType::Rgb8).is_ok() {
-                return self.finish_stream(&format!("{dict}/ColorSpace/DeviceRGB/Filter/DCTDecode"), &j);
+            if image::ImageEncoder::write_image(e, &c, w, h, kind).is_ok() {
+                return self.finish_stream(&format!("{dict}/ColorSpace/{space}/Filter/DCTDecode"), &j);
             }
         }
-        self.stream(&format!("{dict}/ColorSpace/DeviceRGB"), &c)
+        self.stream(&format!("{dict}/ColorSpace/{space}"), &c)
+    }
+    fn seal(&mut self, b: &[u8], k: &lock::Keys) -> Vec<u8> {
+        k.seal(b).unwrap_or_else(|_| {
+            self.failed = true;
+            vec![]
+        })
+    }
+    /// An object with its strings encrypted. All of it is written here, so nothing but
+    /// strings has parentheses or single angle brackets.
+    fn sealed_strings(&mut self, s: &str, k: &lock::Keys) -> String {
+        let b = s.as_bytes();
+        let mut o = String::with_capacity(s.len() * 2);
+        let (mut i, mut from) = (0, 0);
+        while i < b.len() {
+            let plain = match b[i] {
+                b'<' if b.get(i + 1) == Some(&b'<') => {
+                    i += 2;
+                    continue;
+                }
+                b'<' => {
+                    let end = b[i..].iter().position(|c| *c == b'>').map_or(b.len(), |n| i + n);
+                    let h = &b[i + 1..end];
+                    let v = h.chunks(2).filter_map(|c| u8::from_str_radix(std::str::from_utf8(c).ok()?, 16).ok()).collect::<Vec<_>>();
+                    (v, end + 1)
+                }
+                b'(' => {
+                    // Never written with escapes or parentheses inside.
+                    let end = b[i..].iter().position(|c| *c == b')').map_or(b.len(), |n| i + n);
+                    (b[i + 1..end].to_vec(), end + 1)
+                }
+                _ => {
+                    i += 1;
+                    continue;
+                }
+            };
+            o.push_str(&s[from..i]);
+            o.push('<');
+            for x in self.seal(&plain.0, k) {
+                let _ = write!(o, "{x:02X}");
+            }
+            o.push('>');
+            i = plain.1.min(b.len());
+            from = i;
+        }
+        o.push_str(&s[from..]);
+        o
     }
 }
 
@@ -128,12 +195,28 @@ struct State<'a> {
     fonts: Vec<Font>,
     by_key: HashMap<u64, usize>,
     images: HashMap<ImageKey, Option<(usize, bool)>>,
+    /// For an archive, how the notes look.
+    note_drawing: Option<usize>,
 }
 
 fn rgb(c: u32) -> String {
     let mut s = String::new();
     rgb_at(&mut s, c);
     s
+}
+/// How light a colour is, from 0 to 255.
+fn luma(c: u32) -> u8 {
+    (((c >> 16 & 255) * 299 + (c >> 8 & 255) * 587 + (c & 255) * 114 + 500) / 1000) as u8
+}
+/// A colour and the operator that sets it, to fill or to stroke.
+fn paint_at(s: &mut String, c: u32, stroke: bool, grey: bool) {
+    if grey {
+        digit(s, luma(c) as f32 / 255.);
+        s.push_str(if stroke { " G" } else { " g" });
+    } else {
+        rgb_at(s, c);
+        s.push_str(if stroke { " RG" } else { " rg" });
+    }
 }
 /// The three components from 0 to 1, from a table: there are only 256 possible values.
 fn rgb_at(s: &mut String, c: u32) {
@@ -159,10 +242,15 @@ pub fn create(page_list: &[Page], title: &str, cancel: &AtomicBool) -> Option<Ve
 
 /// Like `create`, with bookmarks, metadata and whatever else is chosen.
 pub fn create_with(page_list: &[Page], op: &Options, cancel: &AtomicBool) -> Option<Vec<u8>> {
-    let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![] };
-    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: HashMap::new(), images: HashMap::new() };
+    // An encrypted file is never an archive one: the standard forbids it.
+    let archive = op.archive && op.lock.is_none();
+    let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![], grey: op.grey, lock: op.lock.clone(), failed: false };
+    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: HashMap::new(), images: HashMap::new(), note_drawing: None };
     let catalog = e.w.reserve();
     let root = e.w.reserve();
+    if archive {
+        e.note_drawing = Some(archive::note_drawing(&mut e.w));
+    }
     e.pages = page_list.iter().map(|p| (e.w.reserve(), p.height)).collect();
     for (i, p) in page_list.iter().enumerate() {
         if cancel.load(Relaxed) {
@@ -178,15 +266,28 @@ pub fn create_with(page_list: &[Page], op: &Options, cancel: &AtomicBool) -> Opt
         Some(i) => format!("/Outlines {i} 0 R/PageMode/UseOutlines"),
         None => String::new(),
     };
-    w.set(catalog, &format!("<</Type/Catalog/Pages {root} 0 R{index}/Lang(es-ES)/ViewerPreferences<</DisplayDocTitle true>>>>"));
+    let mut more = if archive { archive::catalog(&mut w, op) } else { String::new() };
+    let mut trailer = String::new();
+    if let Some(k) = &op.lock {
+        // AES-256 with this kind of key came to PDF 1.7 as an extension.
+        more += "/Extensions<</ADBE<</BaseVersion/1.7/ExtensionLevel 8>>>>";
+        let id = w.reserve();
+        w.set_as_is(id, k.dictionary());
+        let _ = write!(trailer, "/Encrypt {id} 0 R");
+    }
+    if archive || op.lock.is_some() {
+        let id = archive::identifier(&w.positions, op);
+        let _ = write!(trailer, "/ID[<{id}><{id}>]");
+    }
+    w.set(catalog, &format!("<</Type/Catalog/Pages {root} 0 R{index}{more}/Lang(es-ES)/ViewerPreferences<</DisplayDocTitle true>>>>"));
     let info = w.object(&options::info(op));
     let end = w.o.len();
     let _ = write!(w.o, "xref\n0 {}\n0000000000 65535 f \n", w.positions.len() + 1);
     for s in &w.positions {
         let _ = write!(w.o, "{s:010} 00000 n \n");
     }
-    let _ = write!(w.o, "trailer\n<</Size {}/Root {catalog} 0 R/Info {info} 0 R>>\nstartxref\n{end}\n%%EOF\n", w.positions.len() + 1);
-    Some(w.o)
+    let _ = write!(w.o, "trailer\n<</Size {}/Root {catalog} 0 R/Info {info} 0 R{trailer}>>\nstartxref\n{end}\n%%EOF\n", w.positions.len() + 1);
+    (!w.failed).then_some(w.o)
 }
 
 impl State<'_> {
@@ -198,20 +299,21 @@ impl State<'_> {
         let mut stack = vec![];
         let (mut letters, mut overlays, mut drawings): (BTreeMap<String, usize>, BTreeMap<u32, f32>, BTreeMap<usize, ()>) = Default::default();
         let mut shadows: Vec<usize> = vec![];
-        fn fill(s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32) {
+        let grey = self.w.grey;
+        let fill = |s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32| {
             if col.0 != Some(c) {
-                rgb_at(s, c);
-                s.push_str(" rg\n");
+                paint_at(s, c, false, grey);
+                s.push('\n');
                 col.0 = Some(c);
             }
-        }
-        fn stroke(s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32) {
+        };
+        let stroke = |s: &mut String, col: &mut (Option<u32>, Option<u32>), c: u32| {
             if col.1 != Some(c) {
-                rgb_at(s, c);
-                s.push_str(" RG\n");
+                paint_at(s, c, true, grey);
+                s.push('\n');
                 col.1 = Some(c);
             }
-        }
+        };
         for o in &p.commands {
             match o {
                 Command::Rect { x, y, w, h: a, color } => {
@@ -223,8 +325,8 @@ impl State<'_> {
                     let k = (alpha.clamp(0., 1.) * 100.).round() as u32;
                     overlays.insert(k, k as f32 / 100.);
                     let _ = write!(s, "q /V{k} gs ");
-                    rgb_at(&mut s, *color);
-                    s.push_str(" rg ");
+                    paint_at(&mut s, *color, false, grey);
+                    s.push(' ');
                     digits(&mut s, &[*x, h - y - a, *w, *a]);
                     s.push_str("re f Q\n");
                 }
@@ -302,6 +404,11 @@ impl State<'_> {
         stack.iter().for_each(|_| s += "Q\n");
         let content = self.w.stream("", s.as_bytes());
         let mut links = String::new();
+        // For an archive every note says that it is printed, and has its own drawing.
+        let (print, drawn) = match self.note_drawing {
+            Some(i) => ("/F 4", Some(i)),
+            None => ("", None),
+        };
         for l in p.links.iter().filter(|_| self.op.links) {
             let [x, y, w, a] = l.bbox;
             let action = if ooxml::is_safe_link(&l.target) {
@@ -314,10 +421,10 @@ impl State<'_> {
                     None => continue,
                 }
             };
-            let _ = write!(links, "<</Type/Annot/Subtype/Link/Border[0 0 0]/Rect[{} {} {} {}]{action}>>", n(x), n(h - y - a), n(x + w), n(h - y));
+            let _ = write!(links, "<</Type/Annot/Subtype/Link/Border[0 0 0]{print}/Rect[{} {} {} {}]{action}>>", n(x), n(h - y - a), n(x + w), n(h - y));
         }
         for c in self.op.notes.iter().filter(|c| c.page == num).take(500) {
-            links += &options::note(c.bbox, &c.text, h);
+            links += &options::note(c.bbox, &c.text, h, drawn);
         }
         let f: String = letters.iter().map(|(k, v)| format!("/{k} {v} 0 R")).collect();
         let g: String = overlays.iter().map(|(k, v)| format!("/V{k}<</ca {}>>", n(*v))).collect();
@@ -356,7 +463,8 @@ impl State<'_> {
             Some(Paint::Solid(c, a)) => {
                 s.push_str("q ");
                 overlay(s, *a);
-                let _ = write!(s, "{} rg ", rgb(*c));
+                paint_at(s, *c, false, self.w.grey);
+                s.push(' ');
                 path(s);
                 s.push_str("f* Q\n");
             }
@@ -367,6 +475,7 @@ impl State<'_> {
                 // If the opacity changes, one band with its own opacity per slice.
                 let same = stops.iter().all(|q| q.2 == stops[0].2);
                 let bands = if same { 1 } else { 32 };
+                let space = if self.w.grey { "DeviceGray" } else { "DeviceRGB" };
                 for i in 0..bands {
                     let (t0, t1) = (i as f32 / bands as f32, (i + 1) as f32 / bands as f32);
                     let v: Vec<_> = if same { stops.clone() } else { [(0., t0), (1., t1)].map(|(k, t)| { let (c, a) = render::figure::color_at(stops, t); (k, c, a) }).to_vec() };
@@ -382,7 +491,7 @@ impl State<'_> {
                         }
                         _ => continue,
                     };
-                    let o = self.w.object(&format!("<</ShadingType {kind}/ColorSpace/DeviceRGB/Coords[{position}]/Function {function}/Extend[{} {}]>>", i == 0 && kind == 2 || same, i + 1 == bands));
+                    let o = self.w.object(&format!("<</ShadingType {kind}/ColorSpace/{space}/Coords[{position}]/Function {function}/Extend[{} {}]>>", i == 0 && kind == 2 || same, i + 1 == bands));
                     shadows.push(o);
                     s.push_str("q ");
                     overlay(s, (v[0].2 + v[v.len() - 1].2) / 2.);
@@ -417,14 +526,16 @@ impl State<'_> {
                 Dash::Points => format!("[{}] 0 d ", n(g2)),
                 Dash::Dashed => format!("[{} {}] 0 d ", n(g2 * 4.), n(g2 * 3.)),
             };
-            let _ = write!(s, "{} RG {} w {rule}", rgb(t.color), n(g2));
+            paint_at(s, t.color, true, self.w.grey);
+            let _ = write!(s, " {} w {rule}", n(g2));
             path(s);
             s.push_str("S Q\n");
         }
     }
     /// Colour function of a gradient.
     fn function(&mut self, v: &[render::figure::GradientStop]) -> String {
-        let single = |a: u32, b: u32| format!("<</FunctionType 2/Domain[0 1]/N 1/C0[{}]/C1[{}]>>", rgb(a), rgb(b));
+        let tone = |c: u32| if self.w.grey { n(luma(c) as f32 / 255.) } else { rgb(c) };
+        let single = |a: u32, b: u32| format!("<</FunctionType 2/Domain[0 1]/N 1/C0[{}]/C1[{}]>>", tone(a), tone(b));
         if v.len() < 2 {
             return single(v[0].1, v[0].1);
         }
@@ -534,7 +645,7 @@ impl State<'_> {
         let jpeg = d.starts_with(&[0xFF, 0xD8]);
         let dpi = self.op.images.dpi.clamp(36, 1200) as f32;
         let (pw, ph) = ((w / 72. * dpi).clamp(1., 6000.) as u32, (h / 72. * dpi).clamp(1., 6000.) as u32);
-        let as_is = jpeg && self.op.images.quality == Quality::Lossless;
+        let as_is = jpeg && self.op.images.quality == Quality::Lossless && !self.w.grey;
         let k = if as_is { (Arc::as_ptr(d) as usize, [0; 4], 0, 0) } else { (Arc::as_ptr(d) as usize, r.map(f32::to_bits), pw, ph) };
         if let Some(i) = self.images.get(&k) {
             return *i;
@@ -558,6 +669,7 @@ impl State<'_> {
             let space = match dec.original_color_type() {
                 // A print JPEG (CMYK) is shown as RGB, but it is not RGB inside.
                 _ if !matches!(jpeg_components(d), Some(1 | 3)) => None,
+                C::Rgb8 if self.w.grey => None,
                 C::Rgb8 => Some("DeviceRGB"),
                 C::L8 => Some("DeviceGray"),
                 _ => None,
@@ -573,7 +685,8 @@ impl State<'_> {
         let im = l.decode().ok()?;
         let quality = match self.op.images.quality {
             Quality::Jpeg(q) => Some(q),
-            Quality::Lossless => None,
+            // A photo that has to be made grey would be huge without loss.
+            Quality::Lossless => (self.w.grey && d.starts_with(&[0xFF, 0xD8])).then_some(92),
         };
         if direct {
             let p = im.into_rgba8();
@@ -612,6 +725,8 @@ fn jpeg_components(d: &[u8]) -> Option<u8> {
 
 #[cfg(test)]
 mod options_tests;
+#[cfg(test)]
+mod lock_tests;
 #[cfg(test)]
 mod tests {
     #[test]

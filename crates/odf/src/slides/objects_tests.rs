@@ -130,8 +130,10 @@ fn objects_go_to_odp_and_back() {
 }
 #[test]
 fn objects_go_to_a_drawing_and_back() {
-    let back = to_pptx(&from_pptx_drawing(&sample()).unwrap().bytes).unwrap();
-    let (x, y) = (seen(sample()), seen(back.bytes));
+    // Once: its comments carry the time they were made.
+    let a = sample();
+    let back = to_pptx(&from_pptx_drawing(&a).unwrap().bytes).unwrap();
+    let (x, y) = (seen(a), seen(back.bytes));
     // Drawings have no show, so its moves are lost, and only those.
     for (x, y) in x.iter().zip(&y).filter(|(x, _)| !x.contains("Jump")) {
         assert_eq!(x, y);

@@ -1,5 +1,6 @@
 //! Spreadsheet editing: keyboard, mouse and commands.
 use super::*;
+use super::calc_cells::CellsOp;
 use ::spreadsheet::edit::{Editor, Axis2};
 use ::spreadsheet::styles::{HAlign, VAlign};
 use ::spreadsheet::{letters, Restyle, Range, Kind, MAX_COLS, MAX_ROWS};
@@ -321,18 +322,16 @@ impl App {
     fn autofit(&mut self, rows: bool, i: u32) {
         let Some((sheet, r, _)) = self.active() else { return };
         if rows {
-            self.edit(|e, v| {
-                let t = v.workbook.sheets[sheet].height.default as f32;
-                e.height(&mut v.workbook, sheet, i, i, t)
-            });
+            // With several rows selected, all of them.
+            let spans = ::spreadsheet::areas::spans(&self.ranges(), true);
+            let v = if r.c1 - r.c0 == MAX_COLS - 1 && spans.iter().any(|x| (x.0..=x.1).contains(&i)) { spans } else { vec![(i, i)] };
+            self.edit(|e, w| e.heights_of(&mut w.workbook, sheet, &v, ::spreadsheet::cells::Size::Optimal));
             return;
         }
         // With several columns selected, all of them.
-        let (a, b) = if r.f1 - r.f0 == MAX_ROWS - 1 && (r.c0..=r.c1).contains(&i) { (r.c0, r.c1.min(r.c0 + 200)) } else { (i, i) };
-        let mut f = std::mem::take(&mut self.fonts);
-        let w: Vec<f32> = self.sheet_view().map(|v| (a..=b).map(|c| v.autofit_width(c, &mut f)).collect()).unwrap_or_default();
-        self.fonts = f;
-        self.edit(|e, v| (a..=b).zip(w).try_for_each(|(c, w)| e.width(&mut v.workbook, sheet, c, c, w)));
+        let spans = ::spreadsheet::areas::spans(&self.ranges(), false);
+        let v = if r.f1 - r.f0 == MAX_ROWS - 1 && spans.iter().any(|x| (x.0..=x.1).contains(&i)) { spans } else { vec![(i, i)] };
+        self.optimal_widths(sheet, &v);
     }
     fn fill_down(&mut self, r: Range) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
@@ -381,14 +380,15 @@ impl App {
         if (t - if rows { b[3] } else { b[2] } / v.zoom()).abs() < 1. {
             return;
         }
+        let whole = if rows { r.c1 - r.c0 == MAX_COLS - 1 } else { r.f1 - r.f0 == MAX_ROWS - 1 };
+        let spans = ::spreadsheet::areas::spans(&self.ranges(), rows);
+        let spans = if whole && spans.iter().any(|x| (x.0..=x.1).contains(&i)) { spans } else { vec![(i, i)] };
         self.edit(|e, v| {
             if rows {
-                let (a, b) = if r.c1 - r.c0 == MAX_COLS - 1 && (r.f0..=r.f1).contains(&i) { (r.f0, r.f1) } else { (i, i) };
-                e.height(&mut v.workbook, sheet, a, b, t)
-            } else {
-                let (a, b) = if r.f1 - r.f0 == MAX_ROWS - 1 && (r.c0..=r.c1).contains(&i) { (r.c0, r.c1) } else { (i, i) };
-                e.width(&mut v.workbook, sheet, a, b, t)
+                return e.heights_of(&mut v.workbook, sheet, &spans, ::spreadsheet::cells::Size::Pixels(t));
             }
+            let w: Vec<(u32, u32, f32)> = spans.iter().map(|x| (x.0, x.1, t)).collect();
+            e.widths_of(&mut v.workbook, sheet, &w)
         });
     }
 
@@ -399,6 +399,13 @@ impl App {
             return r;
         }
         let (sheet, r, _) = self.active()?;
+        if self.sheet_view()?.multi() {
+            let (c, t, s) = self.copy_ranges(cut)?;
+            self.internal = Some((self.tabs[self.current].id, c, sheet));
+            self.offer(super::clip_io::Cells(t));
+            self.mark();
+            return Some(WindowCommand::Copy(if s.is_empty() { " ".into() } else { s }));
+        }
         let v = self.sheet_view()?;
         // Text now; the HTML table when another program asks for it.
         let t = ::spreadsheet::clip_table::Table::copy(&v.workbook, &*v.sheet()?, r);
@@ -452,9 +459,11 @@ impl App {
             self.find_again_here();
         }
     }
-    fn stylize(&mut self, what: &dyn Fn(u32, u32) -> Vec<Restyle>) {
-        let Some((sheet, r, _)) = self.active() else { return };
-        self.edit(|e, v| e.style(&mut v.workbook, sheet, r, what));
+    /// Changes the format of all the ranges; `what` also gets which one it is.
+    pub(super) fn stylize(&mut self, what: &dyn Fn(usize, u32, u32) -> Vec<Restyle>) {
+        let Some((sheet, ..)) = self.active() else { return };
+        let v = self.ranges();
+        self.edit(|e, w| e.style_many(&mut w.workbook, sheet, &v, what));
     }
     /// Commands from the format bar and the context menu.
     pub(super) fn sheet_cmd(&mut self, a: Action) -> Option<WindowCommand> {
@@ -463,6 +472,9 @@ impl App {
         }
         if a == Action::Image {
             return self.request_sheet_image();
+        }
+        if matches!(a, Action::Merge | Action::Sort(_) | Action::SortNow(..) | Action::Chart(_)) && self.several() {
+            return None;
         }
         let (sheet, r, (f, c)) = self.active()?;
         let v = self.sheet_view()?;
@@ -492,11 +504,14 @@ impl App {
             _ => None,
         };
         if let Some(x) = what {
-            self.stylize(&|_, _| vec![x.clone()]);
+            self.stylize(&|_, _, _| vec![x.clone()]);
             return None;
         }
         match a {
-            Action::Borders(k) => self.stylize(&|f, c| {
+            Action::Borders(k) => {
+                let v = self.ranges();
+                self.stylize(&|n, f, c| {
+                let r = v[n];
                 let (i, d, a, b) = (c == r.c0, c == r.c1, f == r.f0, f == r.f1);
                 let on = |x: bool| x.then_some(true);
                 vec![Restyle::Borders(match k {
@@ -506,12 +521,14 @@ impl App {
                     3 => [None, None, on(a), None],
                     _ => [Some(false); 4],
                 })]
-            }),
+                });
+            }
             Action::Merge => {
                 self.edit(|e, v| e.merge(&mut v.workbook, sheet, r));
             }
             Action::Backspace => {
-                self.edit(|e, v| e.delete(&mut v.workbook, sheet, r));
+                let ranges = self.ranges();
+                self.edit(|e, v| if ranges.len() > 1 { e.delete_many(&mut v.workbook, sheet, &ranges) } else { e.delete(&mut v.workbook, sheet, r) });
             }
             Action::Rows(d) | Action::Columns(d) => {
                 let rows = matches!(a, Action::Rows(_));
@@ -521,21 +538,19 @@ impl App {
                     self.notify("Selecciona solo las filas o columnas que quieras cambiar");
                     return None;
                 }
+                if d < 0 {
+                    self.remove_selected(sheet, rows);
+                    return None;
+                }
+                if self.several() {
+                    return None;
+                }
                 let (axis, en) = (if rows { Axis2::Rows } else { Axis2::Columns }, if d == 2 { en + n } else { en });
                 self.internal = None;
-                self.edit(|e, v| if rows && d < 0 { e.remove_rows(&mut v.workbook, sheet, en, n) } else { e.insert(&mut v.workbook, sheet, axis, en, n as i64 * d.signum() as i64) });
+                self.edit(|e, v| e.insert(&mut v.workbook, sheet, axis, en, n as i64));
             }
             Action::Hide(rows, hidden) => {
-                self.edit(|e, v| {
-                    let h = v.workbook.sheets[sheet].clone();
-                    if rows {
-                        let t = if hidden { 0. } else { h.height.default.max(20.) as f32 };
-                        e.height(&mut v.workbook, sheet, r.f0, r.f1.min(h.used.0.max(r.f0 + 1000)), t)
-                    } else {
-                        let t = if hidden { 0. } else { h.width.default.max(64.) as f32 };
-                        e.width(&mut v.workbook, sheet, r.c0, r.c1, t)
-                    }
-                });
+                self.hide_spans(sheet, rows, hidden);
             }
             Action::Sort(desc) => {
                 // With a single cell, the block of data around it.
@@ -633,7 +648,7 @@ impl App {
             }
         }
         match k {
-            _ if self.sheet_shortcut(k, m) => {}
+            _ if self.sheet_shortcut(k, m) || self.cells_key(k, m) => {}
             Key::F2 => {
                 self.start_cell(None);
             }
@@ -646,17 +661,6 @@ impl App {
             // Ctrl+Shift++ and Ctrl+- belong to zoom; Alt+= sums.
             Key::Char('=' | '0') if m.alt => {
                 self.sheet_cmd(Action::Sum);
-            }
-            Key::Char('d' | 'j') if m.ctrl => {
-                // Copies the first row of the selection downwards.
-                if r.f1 > r.f0 {
-                    self.fill_in(Range { f1: r.f0, ..r }, r);
-                } else if r.f0 > 0 {
-                    self.fill_in(Range { f0: r.f0 - 1, f1: r.f0 - 1, ..r }, Range { f0: r.f0 - 1, ..r });
-                    if let Some(v) = self.sheet_view() {
-                        v.choose(r);
-                    }
-                }
             }
             Key::Char(';' | ',') if m.ctrl => {
                 // Today's date.
@@ -792,6 +796,7 @@ impl App {
         let Some((f, c)) = vh.place(x, y) else { return };
         let Some((r, _)) = vh.selection() else { return };
         // Outside the selection, what was clicked is selected.
+        let r = vh.selections().into_iter().find(|r| r.contains(f.unwrap_or(r.f0), c.unwrap_or(r.c0))).unwrap_or(r);
         if !r.contains(f.unwrap_or(r.f0), c.unwrap_or(r.c0)) || f.is_none() && r.f1 - r.f0 < MAX_ROWS - 1 || c.is_none() && r.c1 - r.c0 < MAX_COLS - 1 {
             vh.press(x, y, false);
         }
@@ -811,7 +816,9 @@ impl App {
         v.push(rule());
         if f.is_none() || c.is_none() {
             let rows = f.is_some();
-            v.extend([op("Ocultar", "", Action::Hide(rows, true)), op("Mostrar", "", Action::Hide(rows, false)), rule()]);
+            v.extend(Self::size_entries(rows));
+        } else {
+            v.extend([super::calc_cells::entry("Insertar celdas…", "Ctrl+Mayús++", CellsOp::Insert), super::calc_cells::entry("Eliminar celdas…", "Ctrl+Mayús+-", CellsOp::Delete), rule()]);
         }
         v.extend([
             op("Ordenar de menor a mayor", "", Action::Sort(false)),

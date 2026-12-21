@@ -37,13 +37,13 @@ for theme in "" --dark; do
   s=${theme:+-dark}
   cap - "$OUT/launcher$s.png" --component rustyoffice --size 1520x960 --scale 2 $theme
   # A click in the text, so the toolbar shows the paragraph's style and font.
-  cap "$DOC/report.docx" "$OUT/writer$s.png" --component rustywriter "${SIZE[@]}" --script 'c:600,359' $theme
+  cap "$DOC/report.docx" "$OUT/writer$s.png" --component rustywriter "${SIZE[@]}" --script 'c:610,379' $theme
   cap "$DOC/budget.xlsx" "$OUT/calc$s.png" --component rustycalc "${SIZE[@]}" --script 'c:160,330' $theme
   cap "$DOC/pitch.pptx" "$OUT/impress$s.png" --component rustyimpress "${SIZE[@]}" $theme
   cap "$DOC/flowchart.odg" "$OUT/draw$s.png" --component rustydraw "${SIZE[@]}" $theme
 done
 # Double-click on the first equation opens the equation editor.
-cap "$DOC/report.docx" "$OUT/writer-equation.png" --component rustywriter "${SIZE[@]}" --scroll 1000 --script 'd:680,630'
+cap "$DOC/report.docx" "$OUT/writer-equation.png" --component rustywriter "${SIZE[@]}" --scroll 1000 --script 'd:690,650'
 # Data > Conditional Formatting.
 cap "$DOC/budget.xlsx" "$OUT/calc-conditional.png" --component rustycalc "${SIZE[@]}" --script 'c:430,330|c:295,51|c:350,109'
 # Data > Pivot Table on the Orders sheet: Channel as filter, Region in columns, Product in rows, Revenue summed.

@@ -3,8 +3,7 @@
 //! bookmarks, search options and word count.
 use super::*;
 use crate::word_view::more::{BalloonView, BALLOON_WIDTH};
-use document::edit::{NewField, ParaProps, ParaFormat};
-use document::Align;
+use document::edit::NewField;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Extra {
@@ -42,8 +41,6 @@ pub(super) enum Extra {
     GoToBookmark(u16),
     /// Reference to a bookmark: its text or its page.
     Reference(u16, bool),
-    Align(u8),
-    Mark(u8),
     Accept,
     Close,
     ExitHeaderFooter,
@@ -55,7 +52,6 @@ enum What {
     Reply(usize),
     EditComment(usize),
     Link,
-    Paragraph,
     Bookmarks,
 }
 
@@ -63,11 +59,7 @@ pub(super) struct Dialog {
     tab: u64,
     what: What,
     fields: Vec<(&'static str, TextField)>,
-    marks: Vec<(&'static str, bool)>,
-    align: u8,
     focus: usize,
-    /// What is not shown but has to be kept.
-    background: Option<u32>,
     bookmarks: Vec<String>,
 }
 
@@ -100,13 +92,6 @@ pub(super) const SPECIAL_CHARS: &[(char, &str)] = &[
     ('\u{a0}', "espacio de no separación duro"), ('\u{2011}', "guion de no separación"), ('\u{ad}', "guion opcional"), ('\u{2009}', "espacio fino"), ('\u{200b}', "espacio de ancho cero"), ('@', "arroba"), ('#', "almohadilla"),
 ];
 
-fn cm(pt: f32) -> String {
-    let v = (pt / 28.3465 * 100.).round() / 100.;
-    format!("{v}").replace('.', ",")
-}
-fn number(s: &str) -> Option<f32> {
-    s.trim().trim_end_matches(|c: char| c.is_alphabetic() || c == ' ').replace(',', ".").parse::<f32>().ok().filter(|x| x.is_finite())
-}
 /// A comment's date, in short form.
 fn short_date(f: &str) -> String {
     let d = f.get(..10).unwrap_or("");
@@ -214,7 +199,7 @@ impl App {
             }
             Extra::Link => self.open_writer_dialog(What::Link),
             Extra::RemoveLink => self.edit_word(|e, s| e.remove_link(s)),
-            Extra::Paragraph => self.open_writer_dialog(What::Paragraph),
+            Extra::Paragraph => self.open_para_form(0),
             // The same panel in every app.
             Extra::SpecialChars => self.open_special_chars(),
             Extra::ColumnBreak => self.edit_word(|e, s| e.column_break(s)),
@@ -237,16 +222,6 @@ impl App {
                     None
                 };
                 self.edit_word(|e, s| e.insert_reference(s, &n, page_idx));
-            }
-            Extra::Align(i) => {
-                if let Some(d) = &mut self.writer.dialog {
-                    d.align = i;
-                }
-            }
-            Extra::Mark(i) => {
-                if let Some(m) = self.writer.dialog.as_mut().and_then(|d| d.marks.get_mut(i as usize)) {
-                    m.1 = !m.1;
-                }
             }
             Extra::Accept => self.accept_writer_dialog(),
             Extra::Close => {
@@ -413,7 +388,7 @@ impl App {
         if s.is_none() && !matches!(what, What::Bookmarks) {
             return self.notify("Pon el cursor en el texto del documento");
         }
-        let mut d = Dialog { tab: id, what, fields: vec![], marks: vec![], align: 0, focus: 0, background: None, bookmarks: vec![] };
+        let mut d = Dialog { tab: id, what, fields: vec![], focus: 0, bookmarks: vec![] };
         match what {
             What::Comment | What::Reply(_) => d.fields.push(("", TextField::default())),
             What::EditComment(i) => {
@@ -429,34 +404,6 @@ impl App {
                 c.all();
                 d.fields = vec![("Texto", TextField::new(&text)), ("Dirección", c)];
                 d.focus = 1;
-            }
-            What::Paragraph => {
-                let Some(p) = s.and_then(|s| e.paragraph(s.1.p)) else { return };
-                let x = ParaProps::from_props(&p.prop);
-                let c = |t: String| TextField::new(&t);
-                d.fields = vec![
-                    ("Sangría izquierda (cm)", c(cm(x.left))),
-                    ("Sangría derecha (cm)", c(cm(x.right))),
-                    ("Primera línea (cm)", c(cm(x.first_line))),
-                    ("Espacio antes (pt)", c(format!("{}", x.before.round()))),
-                    ("Espacio después (pt)", c(format!("{}", x.after.round()))),
-                    ("Interlineado (veces, pt o mín pt)", c(super::writer_layout::paragraph_extra::line_spacing_text(x.line_spacing))),
-                ];
-                d.align = match x.align {
-                    Align::Center => 1,
-                    Align::Right => 2,
-                    Align::Justified => 3,
-                    _ => 0,
-                };
-                d.marks = vec![
-                    ("Mantener con el siguiente", x.keep_next),
-                    ("Control de viudas y huérfanas", x.widow_control),
-                    ("Borde alrededor", x.border),
-                    ("Sombreado", x.background.is_some()),
-                    ("No dividir el párrafo", x.keep_lines),
-                    ("Salto de página antes", x.page_break_before),
-                ];
-                d.background = x.background;
             }
             What::Bookmarks => {
                 d.bookmarks = e.bookmarks().into_iter().map(|m| m.0).take(200).collect();
@@ -511,32 +458,6 @@ impl App {
                 } else {
                     self.edit_word(|e, s| e.set_link(s, a.trim(), &t));
                 }
-            }
-            What::Paragraph => {
-                let n = |i: usize| number(&text(i));
-                let k = 28.3465;
-                let (Some(left), Some(right), Some(first), Some(before), Some(scroll_off), Some(int)) = (n(0), n(1), n(2), n(3), n(4), super::writer_layout::paragraph_extra::read_line_spacing(&text(5))) else {
-                    self.writer.dialog = Some(d);
-                    self.focus = Some(FieldId::Writer(0));
-                    return self.notify("Revisa los números del párrafo");
-                };
-                let m = |i: usize| d.marks.get(i).is_some_and(|m| m.1);
-                let x = ParaProps {
-                    left: (left * k).clamp(-500., 1500.),
-                    right: (right * k).clamp(-500., 1500.),
-                    first_line: (first * k).clamp(-1000., 1000.),
-                    before: before.clamp(0., 1500.),
-                    after: scroll_off.clamp(0., 1500.),
-                    line_spacing: int,
-                    align: [Align::Left, Align::Center, Align::Right, Align::Justified][d.align as usize % 4],
-                    keep_next: m(0),
-                    widow_control: m(1),
-                    border: m(2),
-                    background: m(3).then(|| d.background.unwrap_or(0xE7E6E6)),
-                    keep_lines: m(4),
-                    page_break_before: m(5),
-                };
-                self.edit_word(|e, s| e.paragraphs_with(s, &ParaFormat::Data(x)));
             }
             What::Bookmarks => {
                 let n = text(0);
@@ -594,26 +515,19 @@ impl App {
     }
     pub(super) fn paint_writer_dialog(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(d) = &self.writer.dialog else { return };
-        let (what, fields, marks, align, focus) = (d.what, d.fields.clone(), d.marks.clone(), d.align, d.focus);
+        let (what, fields, focus) = (d.what, d.fields.clone(), d.focus);
         let bookmarks = d.bookmarks.clone();
         let multiline = matches!(what, What::Comment | What::Reply(_) | What::EditComment(_));
-        let width = match what {
-            What::Paragraph => 520f32,
-            _ => 440.,
-        }
-        .min(aw - 8.);
+        let width = 440f32.min(aw - 8.);
         let title = match what {
             What::Comment => "Nuevo comentario",
             What::Reply(_) => "Responder al comentario",
             What::EditComment(_) => "Editar el comentario",
             What::Link => "Hipervínculo",
-            What::Paragraph => "Párrafo",
             What::Bookmarks => "Marcadores y referencias",
         };
         let height = 44.
             + fields.len() as f32 * if multiline { 110. } else { 34. }
-            + if what == What::Paragraph { 34. } else { 0. }
-            + marks.len() as f32 * 24.
             + if what == What::Bookmarks { bookmarks.len().min(8) as f32 * 28. + if bookmarks.is_empty() { 0. } else { 24. } } else { 0. }
             + 44.;
         let (x, y) = (((aw - width) / 2.).max(2.), ((ah - height) / 3.).max(2.));
@@ -625,7 +539,7 @@ impl App {
         self.label(o, title, x + 12., y + 20., SIZE + 1., t.text, false);
         let mut yy = y + 40.;
         let face = self.fonts.find("Carlito", false, false);
-        let tag = if fields.iter().any(|c| !c.0.is_empty()) { if what == What::Paragraph { 170. } else { 80. } } else { 0. };
+        let tag = if fields.iter().any(|c| !c.0.is_empty()) { 80. } else { 0. };
         for (i, (name, c)) in fields.iter().enumerate() {
             let h = if multiline { 100. } else { 28. };
             if !name.is_empty() {
@@ -644,25 +558,6 @@ impl App {
             self.drawn_fields.push((which, e));
             self.areas.push((bbox, Action::TextField(which)));
             yy += h + 6.;
-        }
-        if what == What::Paragraph {
-            self.label(o, "Alineación", x + 12., yy + 14., SIZE, t.text, false);
-            let mut bx = x + 12. + tag;
-            for (i, s) in ["Izquierda", "Centrada", "Derecha", "Justificada"].iter().enumerate() {
-                if align as usize == i {
-                    let w = self.width(s, SIZE, false) + 20.;
-                    o.push(Command::Rect { x: bx, y: yy, w, h: 28., color: t.over });
-                    o.extend(render::frame(bx, yy, w, 28., 1., t.accent));
-                }
-                bx += self.button(o, s, bx, yy, 28., Action::Writer(Extra::Align(i as u8)), t) + 2.;
-            }
-            yy += 34.;
-        }
-        for (i, (s, on)) in marks.iter().enumerate() {
-            self.paint_check(o, [x + 14., yy + 4., 14., 14.], *on, t);
-            self.label(o, s, x + 36., yy + 11., SIZE, t.text, false);
-            self.areas.push(([x + 8., yy, 300., 22.], Action::Writer(Extra::Mark(i as u8))));
-            yy += 24.;
         }
         if what == What::Bookmarks && !bookmarks.is_empty() {
             self.label(o, "Marcadores del documento", x + 12., yy + 10., 13., t.muted, false);

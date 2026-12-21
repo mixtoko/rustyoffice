@@ -63,7 +63,6 @@ pub(super) enum Target {
     Sort,
     Page(Box<document::edit::PageSetup>),
     /// The tab stops the paragraph had.
-    TabStops(Vec<document::TabStop>),
     StartList,
     /// A caption, or (true) the table of figures.
     Legend(bool),
@@ -432,7 +431,6 @@ impl App {
             Target::NewStyle | Target::ModifyStyle(..) => self.accept_style(&d),
             Target::Sort => self.accept_table(&d),
             Target::Page(_) | Target::PageBorders | Target::Watermark => self.accept_page(&d),
-            Target::TabStops(_) => self.accept_tab_stops(&d),
             Target::StartList => self.accept_start_list(&d),
             Target::Legend(index) => self.accept_caption(&d, *index),
             Target::HyphenOptions => self.accept_hyphen_options(&d),

@@ -458,6 +458,7 @@ impl<'a> Reader<'a> {
         r.keep_next = a("fo:keep-with-next").map(|v| v == "always");
         r.keep_lines = a("fo:keep-together").map(|v| v == "always");
         r.widow_control = a("fo:widows").or(a("fo:orphans")).map(|v| v != "0");
+        r.contextual = a("style:contextual-spacing").map(|v| v == "true");
         r.page_break_before = a("fo:break-before").map(|v| v == "page");
         r.background = a("fo:background-color").and_then(hex);
         r.borders = borders_of(p);

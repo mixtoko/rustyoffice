@@ -198,3 +198,42 @@ fn turned_page_columns_notes_and_shapes() {
     let x = ooxml::Package::from_bytes(x).unwrap().part("word/document.xml").unwrap();
     assert!(String::from_utf8_lossy(&x).contains("<a:prstGeom prst="));
 }
+#[test]
+fn selected_text_is_dragged() {
+    let mut b = bench("uno dos");
+    let select = |b: &mut Bench, i: u32, j: u32| {
+        let v = vw(b);
+        let p = v.editor().unwrap().start().p;
+        v.go_to_pos((document::edit::TextPos { p, i }, document::edit::TextPos { p, i: j }));
+        b.paint();
+    };
+    let text = |b: &mut Bench| texts(b).join("|");
+    // Where the selected text is on the screen: the points that hold it.
+    let held = |b: &mut Bench| {
+        let v = vw(b);
+        (100..500).step_by(4).flat_map(|y| (0..1000).step_by(3).map(move |x| (x as f32, y as f32))).filter(|p| v.holds_selection(p.0, p.1)).collect::<Vec<_>>()
+    };
+    let drag = |b: &mut Bench, from: (f32, f32), to: (f32, f32), ctrl: bool| {
+        b.app.press(from.0, from.1, Mods { ctrl, ..Default::default() }, 1);
+        b.app.move_to(to.0, to.1);
+        b.paint();
+        b.app.release(to.0, to.1);
+        b.paint();
+    };
+    select(&mut b, 4, 7);
+    let end = *held(&mut b).last().unwrap();
+    select(&mut b, 0, 4);
+    let start = held(&mut b)[0];
+    drag(&mut b, start, (end.0 + 30., end.1), false);
+    assert_eq!(text(&mut b), "dosuno ");
+    b.app.make(Action::Undo);
+    assert_eq!(text(&mut b), "uno dos");
+    select(&mut b, 0, 4);
+    drag(&mut b, start, (end.0 + 30., end.1), true);
+    assert_eq!(text(&mut b), "uno dosuno ");
+    b.app.make(Action::Undo);
+    // A click without moving only puts the cursor there.
+    select(&mut b, 0, 4);
+    drag(&mut b, start, start, false);
+    assert!(text(&mut b) == "uno dos" && !vw(&mut b).has_selection());
+}

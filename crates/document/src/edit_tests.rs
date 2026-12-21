@@ -666,10 +666,11 @@ fn toc_with_headings() {
 #[test]
 fn paragraph_columns_and_sections() {
     let mut e = editor_with(&format!("{}{}", p("uno"), p("dos")));
-    let d = ParaProps { left: 36., right: 0., first_line: -18., before: 6., after: 12., line_spacing: LineRule::Multiple(1.5), align: Align::Justified, keep_next: true, widow_control: false, border: true, background: Some(0xFFEE00), keep_lines: true, page_break_before: false };
-    e.paragraphs_with((pos_at(&e, 0, 1), pos_at(&e, 0, 1)), &ParaFormat::Data(d.clone())).unwrap();
-    let pr = &e.paragraph(pos_at(&e, 0, 0).p).unwrap().prop;
-    assert_eq!(ParaProps::from_props(pr), d);
+    let side = Side { thickness: 0.5, color: 0, style: BorderStyle::Simple, space: 4. };
+    let d = PropP { left: 36., first_line: -18., before: 6., after: 12., line_spacing: LineRule::Multiple(1.5), align: Align::Justified, keep_next: true, widow_control: false, borders: [Some(side); 4], background: Some(0xFFEE00), keep_lines: true, ..e.paragraph(pos_at(&e, 0, 0).p).unwrap().prop.clone() };
+    let change = ParaChange::between(&e.paragraph(pos_at(&e, 0, 0).p).unwrap().prop, &d);
+    e.paragraphs_with((pos_at(&e, 0, 1), pos_at(&e, 0, 1)), &ParaFormat::Change(Box::new(change))).unwrap();
+    assert_eq!(e.paragraph(pos_at(&e, 0, 0).p).unwrap().prop, d);
     e.columns((e.start(), e.start()), 2).unwrap();
     assert_eq!(e.doc.sections[0].columns, 2);
     e.section_break((pos_at(&e, 0, 3), pos_at(&e, 0, 3))).unwrap();
@@ -1015,4 +1016,51 @@ fn typing_in_cells_notes_and_joins_is_local() {
     assert_eq!(e.take_change(), Change::Paragraph(0, 0));
     assert_eq!(e.end_of(n).p, n);
     assert_eq!(e.end_of(s.p).p, *e.doc.sections[0].blocks.iter().rev().find_map(|b| if let Block::Paragraph(p) = b { Some(&p.id) } else { None }).unwrap());
+}
+
+#[test]
+fn a_paragraph_change_touches_only_what_it_says() {
+    let ppr = "<w:pPr><w:keepNext/><w:pBdr><w:top w:val=\"wave\" w:sz=\"12\" w:space=\"1\" w:color=\"FF0000\"/><w:between w:val=\"single\" w:sz=\"4\"/></w:pBdr><w:tabs><w:tab w:val=\"bar\" w:pos=\"300\"/><w:tab w:val=\"left\" w:leader=\"heavy\" w:pos=\"2000\"/></w:tabs><w:spacing w:beforeAutospacing=\"1\" w:after=\"100\"/><w:ind w:start=\"500\" w:hanging=\"200\"/></w:pPr>";
+    let mut e = editor_with(&format!("<w:p>{ppr}<w:r><w:t>uno</w:t></w:r></w:p>{}", p("dos")));
+    let was = xml(&mut e);
+    let sel = (pos_at(&e, 0, 0), pos_at(&e, 1, 1));
+    let side = Side { thickness: 1.5, color: 0x00AA00, style: BorderStyle::Dashed, space: 3. };
+    let now = e.paragraph(sel.0.p).unwrap().prop.clone();
+    let mut to = now.clone();
+    to.left = 40.;
+    to.borders[2] = Some(side);
+    to.tabs.push(TabStop { pos: 200., kind: Align::Left, decimal: true, leader: Some('.') });
+    to.outline = Some(2);
+    to.no_hyphenation = true;
+    let c = ParaChange::between(&now, &to);
+    assert_eq!((c.right, c.keep_next, c.before, c.background), (None, None, None, None));
+    e.paragraph_format(sel, &c, None).unwrap();
+    let x = xml(&mut e);
+    for s in ["w:val=\"wave\"", "<w:between ", "w:val=\"bar\"", "w:leader=\"heavy\"", "w:beforeAutospacing=\"1\"", "w:hanging=\"200\"", "w:left=\"800\"", "<w:keepNext/>"] {
+        assert!(x.contains(s), "{s}: {x}");
+    }
+    assert!(!x.contains("w:start="));
+    assert_eq!(e.paragraph(sel.0.p).unwrap().prop, to);
+    // The second one only got what changed.
+    let q = &e.paragraph(sel.1.p).unwrap().prop;
+    assert!(q.left == 40. && q.borders[2] == Some(side) && q.outline == Some(2) && !q.keep_next && q.first_line == 0.);
+    e.undo(false).unwrap();
+    assert_eq!(xml(&mut e), was);
+    // Nothing to change, no step.
+    let n = e.undo_step_count();
+    e.paragraph_format(sel, &ParaChange::default(), None).unwrap();
+    assert_eq!(e.undo_step_count(), n);
+}
+#[test]
+fn format_and_drop_cap_are_one_step() {
+    let mut e = editor_with(&p("Érase una vez"));
+    let was = xml(&mut e);
+    let at = pos_at(&e, 0, 0);
+    let cap = edit::DropCapSettings { lines: 3, letters: 1, distance: 4. };
+    let d = ParaChange { after: Some(10.), keep_lines: Some(true), ..Default::default() };
+    let s = e.paragraph_format((at, at), &d, Some(Some(cap))).unwrap();
+    assert_eq!(e.drop_cap_at(s.1.p), Some(cap));
+    assert_eq!(e.paragraph(s.1.p).unwrap().prop.after, 10.);
+    e.undo(false).unwrap();
+    assert_eq!(xml(&mut e), was);
 }

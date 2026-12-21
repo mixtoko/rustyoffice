@@ -97,17 +97,28 @@ fn link_paragraph_and_characters() {
     assert_eq!(ed(&b).link_at(s).as_deref(), Some("https://ejemplo.org"));
     // Paragraph: indentation and alignment.
     b.app.make(Action::Writer(Extra::Paragraph));
-    if let Some(c) = b.app.writer_field(0) {
-        c.all();
-        c.insert("1,5");
+    {
+        use crate::ui::dialog::{paragraph as pa, Act};
+        b.paint();
+        b.app.dialog.as_mut().unwrap().set(pa::LEFT, "1,5");
+        for a in [Act::Choose(pa::ALIGN, 1), Act::Toggle(pa::KEEP_NEXT), Act::Button(pa::ALL), Act::Toggle(pa::SIDE), Act::Toggle(pa::CAP), Act::Accept] {
+            b.app.make(Action::Dialog(a));
+            b.paint();
+        }
+        assert!(b.app.dialog.is_none());
+        // Everything together, drop cap included, is one step.
+        assert_eq!(ed(&b).doc.sections[0].blocks.len(), 2);
+        b.key(Key::Char('z'), true);
+        assert_eq!(ed(&b).doc.sections[0].blocks.len(), 1);
+        b.key(Key::Char('y'), true);
+        let at = ed(&b).start();
+        let s = (at, at);
+        b.app.edit_word(|e, _| e.set_drop_cap(s, None));
     }
-    b.app.make(Action::Writer(Extra::Align(1)));
-    b.app.make(Action::Writer(Extra::Mark(0)));
-    b.app.make(Action::Writer(Extra::Accept));
     let Some(document::Block::Paragraph(p)) = ed(&b).doc.sections[0].blocks.first() else { panic!() };
     assert!((p.prop.left - 42.52).abs() < 0.1, "{}", p.prop.left);
     assert_eq!(p.prop.align, document::Align::Center);
-    assert!(p.prop.keep_next);
+    assert!(p.prop.keep_next && p.prop.borders[0].is_none() && p.prop.borders[1..].iter().all(Option::is_some));
     // Special characters: search by name and click.
     key(&mut b, Key::End, true, false);
     b.app.make(Action::Writer(Extra::SpecialChars));

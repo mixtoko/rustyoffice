@@ -125,6 +125,8 @@ pub struct PropP {
     pub keep_next: Option<bool>,
     pub keep_lines: Option<bool>,
     pub widow_control: Option<bool>,
+    /// No space between paragraphs of the same style.
+    pub contextual: Option<bool>,
     pub page_break_before: Option<bool>,
     pub background: Option<String>,
     pub borders: Option<Borders>,

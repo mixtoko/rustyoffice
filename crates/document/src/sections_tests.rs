@@ -111,3 +111,33 @@ fn a_whole_document() {
     assert_eq!(lines(&e).len(), 2);
     Editor::new(e.bytes().unwrap()).unwrap();
 }
+#[test]
+fn text_taken_elsewhere() {
+    let mut e = editor_with(&paragraphs(&["uno dos tres", "cuatro", "cinco"]));
+    let before = lines(&e);
+    let (p, q, r) = (at(&e, "uno dos tres").p, at(&e, "cuatro").p, at(&e, "cinco").p);
+    let s = |p, a, b| (TextPos { p, i: a }, TextPos { p, i: b });
+    let t = |p, i| TextPos { p, i };
+    // Within a paragraph, forwards and backwards.
+    let n = e.move_text(s(p, 0, 4), t(p, 8), false).unwrap();
+    assert_eq!((&*lines(&e)[0], n), ("dos uno tres", s(p, 4, 8)));
+    e.undo(false);
+    e.move_text(s(p, 8, 12), t(p, 0), false).unwrap();
+    assert_eq!(lines(&e)[0], "tresuno dos ");
+    e.undo(false);
+    assert_eq!(lines(&e), before);
+    // Between paragraphs, several at once, and what follows in the last one.
+    e.move_text((t(p, 4), t(q, 2)), t(r, 5), false).unwrap();
+    assert_eq!(lines(&e), ["uno atro", "cincodos tres", "cu"]);
+    e.undo(false);
+    e.move_text((t(p, 4), t(q, 2)), t(q, 6), false).unwrap();
+    assert_eq!(lines(&e), ["uno atrodos tres", "cu", "cinco"]);
+    e.undo(false);
+    e.move_text(s(q, 0, 6), t(r, 0), true).unwrap();
+    assert_eq!(lines(&e), ["uno dos tres", "cuatro", "cuatrocinco"]);
+    e.undo(false);
+    // Onto itself nothing happens.
+    e.move_text(s(p, 0, 7), t(p, 3), false).unwrap();
+    assert_eq!(lines(&e), before);
+    assert!(!e.undo(false).is_some());
+}

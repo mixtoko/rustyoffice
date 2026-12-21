@@ -1065,7 +1065,7 @@ impl Xlsx {
         let mut cursor = (0, 0);
         let (mut frozen, mut origin) = ((0u32, 0u32), (0u32, 0u32));
         let mut zoom = 100;
-        let mut grid = true;
+        let (mut grid, mut formulas) = (true, false);
         // Split window, in pixels (the pane keeps twips).
         let mut division = (0u32, 0u32);
         if let Some(v) = v {
@@ -1073,6 +1073,7 @@ impl Xlsx {
                 cursor = c;
             }
             zoom = v.num::<u32>("zoomScale").filter(|z| (10..=400).contains(z)).unwrap_or(100);
+            formulas = matches!(v.attr("showFormulas"), Some("1" | "true"));
             grid = v.attr("showGridLines") != Some("0") && v.attr("showGridLines") != Some("false");
             if let Some(o) = v.attr("topLeftCell").and_then(pos) {
                 origin = o;
@@ -1111,6 +1112,10 @@ impl Xlsx {
         item(&mut o, "ZoomValue", "int", &zoom.to_string());
         item(&mut o, "PageViewZoomValue", "int", "60");
         item(&mut o, "ShowGrid", "boolean", if grid { "true" } else { "false" });
+        // Of our own: the format has no word for it, and others skip it.
+        if formulas {
+            item(&mut o, "ShowFormulas", "boolean", "true");
+        }
         o.push_str("</config:config-item-map-entry>");
         self.views.push_str(&o);
     }
@@ -2009,9 +2014,12 @@ impl Xlsx {
         content.push_str("</office:automatic-styles><office:body><office:spreadsheet");
         content.push_str(self.structure.as_deref().unwrap_or(""));
         content.push('>');
+        // Criteria and searches as in Excel: `*` and `?`, without minding the case.
+        content.push_str("<table:calculation-settings table:case-sensitive=\"false\" table:use-regular-expressions=\"false\" table:use-wildcards=\"true\">");
         if self.f1904 {
-            content.push_str("<table:calculation-settings><table:null-date table:date-value=\"1904-01-01\"/></table:calculation-settings>");
+            content.push_str("<table:null-date table:date-value=\"1904-01-01\"/>");
         }
+        content.push_str("</table:calculation-settings>");
         if !self.validations.is_empty() {
             content.push_str(&format!("<table:content-validations>{}</table:content-validations>", self.validations));
         }

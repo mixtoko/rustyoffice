@@ -17,6 +17,7 @@ mod compare;
 mod comments;
 mod links;
 mod references;
+mod move_text;
 mod sections;
 pub use sections::{ColumnLayout, NoteNumbering, MAX_SECTION_COLUMNS};
 mod table_grid;
@@ -59,7 +60,7 @@ pub use doc_styles::{display_name, StyleProps, StyleInfo};
 pub use objects::{Wrapper, NewShape, ObjectInfo, ShapeKind};
 pub use table_layout::{CellBorders, CellProps};
 pub use links::{is_valid_target, bookmark_name, NewField};
-pub use paragraph::ParaProps;
+pub use paragraph::ParaChange;
 
 type R<T> = Result<T, String>;
 fn err(e: Error) -> String {
@@ -110,7 +111,7 @@ pub enum ParaFormat {
     Level(i32),
     LineSpacing(f32),
     /// Everything in the paragraph dialog.
-    Data(ParaProps),
+    Change(Box<ParaChange>),
 }
 
 /// Replacement of some children with others. Applying it gives the opposite one.
@@ -2076,6 +2077,7 @@ impl Editor {
             for p in v {
                 let level = e.paragraph(p).and_then(|x| x.prop.num).map(|n| n.1 as i32);
                 let from_style = e.paragraph(p).is_some_and(|x| x.prop.num.is_some());
+                let now = if matches!(f, ParaFormat::Change(_)) { e.paragraph(p).map(|x| x.prop.clone()).unwrap_or_default() } else { PropP::default() };
                 let (pp, i, mut x) = e.place(p)?;
                 if x.child("pPr").is_none() {
                     let q = e.e("pPr", &[]);
@@ -2139,7 +2141,7 @@ impl Editor {
                             insert(q, k, PPR_ORDER);
                         }
                     }
-                    ParaFormat::Data(d) => e.set_data(q, d),
+                    ParaFormat::Change(d) => e.change_ppr(q, d, &now),
                     ParaFormat::LineSpacing(m) => {
                         let mut k = q.child("spacing").cloned().unwrap_or_else(|| e.e("spacing", &[]));
                         q.remove("spacing");
