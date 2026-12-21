@@ -163,8 +163,9 @@ fn fit_scale(bodies: &[&Node]) -> ((f32, f32), bool) {
     match pct("fontScale") {
         Some(s) => ((s.clamp(0.1, 1.), pct("lnSpcReduction").unwrap_or(0.).clamp(0., 0.9)), false),
         None => {
-            let kind = bodies.iter().find_map(|c| ["normAutofit", "noAutofit", "spAutoFit"].iter().find(|k| c.child(k).is_some()));
-            (SCALES[0], kind == Some(&"normAutofit"))
+            // Only if the shape itself asks: a placeholder that inherits it is written with its
+            // scale as soon as it needs one.
+            (SCALES[0], own.is_some())
         }
     }
 }
@@ -742,9 +743,10 @@ mod tests {
         let (none, fit, sized, not) = (read("<bodyPr/>"), read("<bodyPr><normAutofit/></bodyPr>"), read("<bodyPr><normAutofit fontScale='70000' lnSpcReduction='20000'/></bodyPr>"), read("<bodyPr><noAutofit/></bodyPr>"));
         assert_eq!(fit_scale(&[&none]), ((1., 0.), false));
         assert_eq!(fit_scale(&[&sized, &fit]), ((0.7, 0.2), false));
-        assert_eq!(fit_scale(&[&none, &fit]), ((1., 0.), true));
+        assert_eq!(fit_scale(&[&fit, &none]), ((1., 0.), true));
+        assert_eq!(fit_scale(&[&none, &fit]), ((1., 0.), false));
         // The size of the layout's sample text says nothing about this one.
-        assert_eq!(fit_scale(&[&none, &sized]), ((1., 0.), true));
+        assert_eq!(fit_scale(&[&none, &sized]), ((1., 0.), false));
         assert_eq!(fit_scale(&[&not, &fit]), ((1., 0.), false));
     }
 }

@@ -196,6 +196,8 @@ pub struct ParaProps {
     pub keep_lines: bool,
     pub page_break_before: bool,
     pub widow_control: Option<bool>,
+    /// No space between paragraphs of the same style.
+    pub contextual: Option<bool>,
     pub list_level: Option<u8>,
     pub list: Option<u16>,
     pub left: Option<i16>,
@@ -247,6 +249,7 @@ impl ParaProps {
                 0x2406 => self.keep_next = b != 0,
                 0x2407 => self.page_break_before = b != 0,
                 0x2431 => self.widow_control = Some(b != 0),
+                0x246D => self.contextual = Some(b != 0),
                 0x260A => self.list_level = Some(b),
                 0x460B => self.list = Some(w),
                 0x840F | 0x845E => self.left = Some(w as i16),
@@ -455,7 +458,7 @@ mod tests {
         // A truncated sprm does not read out of bounds.
         assert_eq!(sprms(&g[..g.len() - 1]).count(), 2);
         let mut p = ParaProps::default();
-        p.apply(&[0x03, 0x24, 1, 0x13, 0xA4, 0xF0, 0x00]);
-        assert_eq!((p.alignment, p.before), (Some(1), Some(240)));
+        p.apply(&[0x03, 0x24, 1, 0x13, 0xA4, 0xF0, 0x00, 0x6D, 0x24, 1]);
+        assert_eq!((p.alignment, p.before, p.contextual), (Some(1), Some(240), Some(true)));
     }
 }

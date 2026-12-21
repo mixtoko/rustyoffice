@@ -458,6 +458,9 @@ fn ppr2(o: &mut String, p: &ParaProps) {
         }
         o.push_str("/>");
     }
+    if let Some(v) = p.contextual {
+        o.push_str(if v { "<w:contextualSpacing/>" } else { "<w:contextualSpacing w:val=\"0\"/>" });
+    }
     if let Some(j) = p.alignment {
         let j = match j {
             1 => "center",
