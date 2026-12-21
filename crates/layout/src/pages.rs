@@ -55,13 +55,16 @@ pub(crate) struct Checkpoint {
     is_blank: bool,
 }
 impl Checkpoint {
-    /// Whether from here on everything comes out the same as from the other one.
+    pub(crate) fn at(&self, sec: usize, block: usize) -> bool {
+        self.sec == sec && self.block == block
+    }
     /// Blocks after `block` of section `sec` moved by `d` places.
     pub(crate) fn translate(&mut self, sec: usize, block: usize, d: isize) {
         if self.sec == sec && self.block > block {
             self.block = self.block.saturating_add_signed(d);
         }
     }
+    /// Whether from here on everything comes out the same as from the other one.
     fn same(&self, o: &Checkpoint) -> bool {
         let a = |h: &Checkpoint| (h.sec, h.block, h.page_list, h.y.to_bits(), h.y_max.to_bits(), h.ceiling.to_bits(), h.floor.to_bits(), h.col, h.is_blank);
         let p = |h: &Checkpoint| (h.page_idx.sec, h.page_idx.num, h.page_idx.first_line, h.page_idx.body.cmds.len(), h.page_idx.body.texts.len());
