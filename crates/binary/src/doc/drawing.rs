@@ -300,7 +300,7 @@ impl Writer<'_, '_> {
         let picture = s.kind == 75;
         let line = if p.flag(0x1FF, 8).unwrap_or(!picture) {
             let color = p.get(0x1C0).and_then(rgb).unwrap_or(0);
-            format!("<a:ln w=\"{}\"><a:solidFill><a:srgbClr val=\"{color:06X}\"/></a:solidFill>{}</a:ln>", p.get(0x1CB).unwrap_or(9525).min(20_116_800), art::line_ends(p))
+            format!("<a:ln w=\"{}\"><a:solidFill><a:srgbClr val=\"{color:06X}\"/></a:solidFill>{}</a:ln>", p.get(0x1CB).unwrap_or(9525).min(20_116_800), art::line_ends(p, s.kind != 0 || p.flag(0x1BF, 0x10) == Some(false)))
         } else {
             "<a:ln><a:noFill/></a:ln>".into()
         };

@@ -1,6 +1,8 @@
 //! Writes the presentation read from a .ppt as PPTX: one master with its layout for each
 //! legacy master, slides with explicit shapes (not inheriting from placeholders) and notes.
+use super::table::Table;
 use super::{rgb, Cf, Doc, Styles, Shape, Pf, Fill, Text};
+use crate::art;
 use crate::doc::image::blip_;
 use crate::write::{xml_escape, Zip};
 use crate::reading::u32_;
@@ -43,7 +45,7 @@ pub fn pptx(d: &Doc) -> ConvResult {
         kind(&mut kinds, &format!("slideLayouts/slideLayout{n}.xml"), "presentationml.slideLayout");
         let mut r: Rels = vec![("slideLayout", format!("../slideLayouts/slideLayout{n}.xml")), ("theme", "../theme/theme1.xml".into())];
         let mut o = format!("{HEADER}<p:sldMaster {NS}><p:cSld>");
-        e.background(&mut o, &mut r, Some(p.background), &p.outline);
+        e.background(&mut o, &mut r, Some(&p.background), &p.outline);
         let _ = write!(o, "<p:spTree>{GROUP}");
         let mut id = 2;
         for f in p.shapes.iter().filter(|f| f.placeholder.is_none()) {
@@ -64,13 +66,13 @@ pub fn pptx(d: &Doc) -> ConvResult {
         let p = &d.masters[s.master];
         let mut r: Rels = vec![("slideLayout", format!("../slideLayouts/slideLayout{}.xml", s.master + 1))];
         let mut o = format!("{HEADER}<p:sld {NS}{}{}><p:cSld>", if s.hidden { " show=\"0\"" } else { "" }, if s.show_master { "" } else { " showMasterSp=\"0\"" });
-        e.background(&mut o, &mut r, s.background, &s.outline);
+        e.background(&mut o, &mut r, s.background.as_ref(), &s.outline);
         let _ = write!(o, "<p:spTree>{GROUP}");
         let mut id = 2;
         for f in &s.shapes {
             e.shape(&mut o, &mut r, f, &p.styles, &s.outline, &mut id);
         }
-        o.push_str("</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>");
+        let _ = write!(o, "</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>{}</p:sld>", transition(s.show));
         if !s.notes.is_empty() {
             kind(&mut kinds, &format!("notesSlides/notesSlide{n}.xml"), "presentationml.notesSlide");
             r.push(("notesSlide", format!("../notesSlides/notesSlide{n}.xml")));
@@ -204,13 +206,14 @@ impl Writer<'_, '_> {
         true
     }
 
-    fn background(&mut self, o: &mut String, r: &mut Rels, f: Option<Fill>, scheme: &[u32; 8]) {
+    fn background(&mut self, o: &mut String, r: &mut Rels, f: Option<&Fill>, scheme: &[u32; 8]) {
         let mut x = String::new();
         match f {
-            Some(Fill::Color(c)) => fill_color(&mut x, rgb(c, scheme).or(Some(scheme[0]))),
+            Some(Fill::Color(c)) => fill_color(&mut x, rgb(*c, scheme).or(Some(scheme[0]))),
             Some(Fill::Image(p)) => {
-                self.blip(&mut x, r, p, "a:blipFill");
+                self.blip(&mut x, r, *p, "a:blipFill");
             }
+            Some(Fill::Gradient(p)) => x = art::fill(p, &|v| rgb(v, scheme), scheme[0]),
             _ => {}
         }
         if !x.is_empty() {
@@ -221,6 +224,9 @@ impl Writer<'_, '_> {
     fn shape(&mut self, o: &mut String, r: &mut Rels, f: &Shape, styles: &Styles, scheme: &[u32; 8], id: &mut usize) {
         let n = *id;
         *id += 1;
+        if let Some(t) = &f.table {
+            return self.table(o, r, f, t, styles, scheme, n);
+        }
         let mut xfrm = String::from("<a:xfrm");
         if f.rotation != 0 {
             let _ = write!(xfrm, " rot=\"{}\"", f.rotation);
@@ -235,37 +241,99 @@ impl Writer<'_, '_> {
         if let Some(pib) = f.image {
             let mut b = String::new();
             if self.blip(&mut b, r, pib, "p:blipFill") {
+                // What is cropped goes between the picture and how it fills the frame.
+                let b = b.replacen("<a:stretch>", &format!("{}<a:stretch>", art::crop(&f.art)), 1);
                 let _ = write!(o, "<p:pic><p:nvPicPr><p:cNvPr id=\"{n}\" name=\"Imagen {n}\"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr>{b}<p:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>");
                 self.line(o, f, scheme);
                 o.push_str("</p:spPr></p:pic>");
             }
             return;
         }
-        let geom = geometry(f.kind);
-        let _ = write!(o, "<p:sp><p:nvSpPr><p:cNvPr id=\"{n}\" name=\"Forma {n}\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{xfrm}<a:prstGeom prst=\"{geom}\"><a:avLst/></a:prstGeom>");
-        match f.fill {
+        let geom = art::geometry(f.kind, &f.art);
+        let _ = write!(o, "<p:sp><p:nvSpPr><p:cNvPr id=\"{n}\" name=\"Forma {n}\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{xfrm}{geom}");
+        self.fill(o, r, f, scheme);
+        self.line(o, f, scheme);
+        o.push_str("</p:spPr>");
+        if f.text.as_ref().is_some_and(|t| !t.chars.is_empty()) {
+            self.body(o, f, styles, scheme, "p:txBody");
+        }
+        o.push_str("</p:sp>");
+    }
+
+    fn fill(&mut self, o: &mut String, r: &mut Rels, f: &Shape, scheme: &[u32; 8]) {
+        match &f.fill {
             Fill::Nothing => o.push_str("<a:noFill/>"),
-            Fill::Color(c) => fill_color(o, rgb(c, scheme).or(Some(scheme[4]))),
+            Fill::Color(c) => fill_color(o, rgb(*c, scheme).or(Some(scheme[4]))),
+            Fill::Gradient(p) => o.push_str(&art::fill(p, &|v| rgb(v, scheme), scheme[4])),
             Fill::Image(p) => {
-                if !self.blip(o, r, p, "a:blipFill") {
+                if !self.blip(o, r, *p, "a:blipFill") {
                     o.push_str("<a:noFill/>");
                 }
             }
         }
-        self.line(o, f, scheme);
-        o.push_str("</p:spPr>");
-        if let Some(t) = f.text.as_ref().filter(|t| !t.chars.is_empty()) {
-            let (anchor, center) = match f.anchor {
-                1 | 4 | 7 => ("ctr", f.anchor == 4),
-                2 | 5 | 8 => ("b", f.anchor == 5),
-                a => ("t", a == 3),
-            };
-            let m = f.margins;
-            let _ = write!(o, "<p:txBody><a:bodyPr wrap=\"{}\" lIns=\"{}\" tIns=\"{}\" rIns=\"{}\" bIns=\"{}\" anchor=\"{anchor}\"{} rtlCol=\"0\"><a:noAutofit/></a:bodyPr><a:lstStyle/>", if f.no_wrap { "none" } else { "square" }, m[0], m[1], m[2], m[3], if center { " anchorCtr=\"1\"" } else { "" });
-            self.text(o, t, styles, scheme);
-            o.push_str("</p:txBody>");
+    }
+
+    /// The text of a shape or of a cell, with its margins and place.
+    fn body(&mut self, o: &mut String, f: &Shape, styles: &Styles, scheme: &[u32; 8], tag: &str) {
+        let (anchor, center) = anchor(f);
+        let m = f.margins;
+        let _ = write!(o, "<{tag}><a:bodyPr wrap=\"{}\" lIns=\"{}\" tIns=\"{}\" rIns=\"{}\" bIns=\"{}\" anchor=\"{anchor}\"{} rtlCol=\"0\"><a:noAutofit/></a:bodyPr><a:lstStyle/>", if f.no_wrap { "none" } else { "square" }, m[0], m[1], m[2], m[3], if center { " anchorCtr=\"1\"" } else { "" });
+        match &f.text {
+            Some(t) => self.text(o, t, styles, scheme),
+            None => o.push_str("<a:p/>"),
         }
-        o.push_str("</p:sp>");
+        let _ = write!(o, "</{tag}>");
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn table(&mut self, o: &mut String, r: &mut Rels, f: &Shape, t: &Table, styles: &Styles, scheme: &[u32; 8], n: usize) {
+        let _ = write!(
+            o,
+            "<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id=\"{n}\" name=\"Tabla {n}\"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></p:xfrm><a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><a:tbl><a:tblPr/><a:tblGrid>",
+            f.x, f.y, f.w, f.h
+        );
+        t.columns.iter().for_each(|w| { let _ = write!(o, "<a:gridCol w=\"{w}\"/>"); });
+        o.push_str("</a:tblGrid>");
+        for (i, h) in t.rows.iter().enumerate() {
+            let _ = write!(o, "<a:tr h=\"{h}\">");
+            for j in 0..t.columns.len() {
+                let empty = "<a:txBody><a:bodyPr/><a:lstStyle/><a:p/></a:txBody><a:tcPr/></a:tc>";
+                let Some(c) = t.grid[i * t.columns.len() + j].map(|k| &t.cells[k]) else {
+                    let _ = write!(o, "<a:tc>{empty}");
+                    continue;
+                };
+                o.push_str("<a:tc");
+                for (k, v, first) in [("gridSpan", c.columns, j == c.column), ("rowSpan", c.rows, i == c.row)] {
+                    if v > 1 && first {
+                        let _ = write!(o, " {k}=\"{v}\"");
+                    }
+                }
+                if (i, j) != (c.row, c.column) {
+                    let _ = write!(o, "{}{}>{empty}", if j > c.column { " hMerge=\"1\"" } else { "" }, if i > c.row { " vMerge=\"1\"" } else { "" });
+                    continue;
+                }
+                o.push('>');
+                let s = &c.shape;
+                self.body(o, s, styles, scheme, "a:txBody");
+                let (anchor, center) = anchor(s);
+                let m = s.margins;
+                let _ = write!(o, "<a:tcPr marL=\"{}\" marR=\"{}\" marT=\"{}\" marB=\"{}\" anchor=\"{anchor}\"{}>", m[0], m[2], m[1], m[3], if center { " anchorCtr=\"1\"" } else { "" });
+                for (tag, b) in ["lnL", "lnR", "lnT", "lnB"].iter().zip(c.borders) {
+                    match b {
+                        Some((c, w)) => {
+                            let _ = write!(o, "<a:{tag} w=\"{}\">", w.clamp(0, 20_116_800));
+                            fill_color(o, rgb(c, scheme).or(Some(scheme[1])));
+                            let _ = write!(o, "</a:{tag}>");
+                        }
+                        None => { let _ = write!(o, "<a:{tag}><a:noFill/></a:{tag}>"); }
+                    }
+                }
+                self.fill(o, r, s, scheme);
+                o.push_str("</a:tcPr></a:tc>");
+            }
+            o.push_str("</a:tr>");
+        }
+        o.push_str("</a:tbl></a:graphicData></a:graphic></p:graphicFrame>");
     }
 
     fn line(&self, o: &mut String, f: &Shape, scheme: &[u32; 8]) {
@@ -273,6 +341,7 @@ impl Writer<'_, '_> {
             Some((c, w)) => {
                 let _ = write!(o, "<a:ln w=\"{}\">", w.clamp(0, 20_116_800));
                 fill_color(o, rgb(c, scheme).or(Some(scheme[1])));
+                o.push_str(&art::line_ends(&f.art, f.kind != 0 || matches!(f.fill, Fill::Nothing)));
                 o.push_str("</a:ln>");
             }
             None => o.push_str("<a:ln><a:noFill/></a:ln>"),
@@ -413,39 +482,60 @@ impl Writer<'_, '_> {
     }
 }
 
-/// DrawingML geometry for the OfficeArt shape type.
-fn geometry(t: u16) -> &'static str {
-    match t {
-        2 => "roundRect",
-        3 => "ellipse",
-        4 => "diamond",
-        5 => "triangle",
-        6 => "rtTriangle",
-        7 => "parallelogram",
-        8 => "trapezoid",
-        9 => "hexagon",
-        10 => "octagon",
-        11 => "plus",
-        12 => "star5",
-        13 => "rightArrow",
-        15 => "homePlate",
-        16 => "cube",
-        20 | 32 => "line",
-        21 => "plaque",
-        22 => "can",
-        23 => "donut",
-        55 => "chevron",
-        56 => "pentagon",
-        66 => "leftArrow",
-        67 => "downArrow",
-        68 => "upArrow",
-        69 => "leftRightArrow",
-        70 => "upDownArrow",
-        74 => "heart",
-        92 => "star24",
-        96 => "smileyFace",
-        183 => "sun",
-        184 => "moon",
-        _ => "rect",
+/// Vertical place of the text, and whether it is also centred as a block.
+fn anchor(f: &Shape) -> (&'static str, bool) {
+    match f.anchor {
+        1 | 4 | 7 => ("ctr", f.anchor == 4),
+        2 | 5 | 8 => ("b", f.anchor == 5),
+        a => ("t", a == 3),
     }
+}
+
+/// How a slide comes in, and when it leaves by itself (`SSSlideInfoAtom`).
+fn transition(s: &[u8]) -> String {
+    let (Some(&[dir, effect]), Some(&speed)) = (s.get(8..10), s.get(12)) else { return String::new() };
+    let flags = crate::reading::u16_(s, 10);
+    let side = |n: usize| ["l", "u", "r", "d", "lu", "ru", "ld", "rd"][(dir as usize).min(n - 1)];
+    let two = |a, b| if dir == 0 { a } else { b };
+    let (name, extra) = match effect {
+        // A cut, which is also what the slides without a transition have.
+        0 => ("", String::new()),
+        1 => ("random", String::new()),
+        2 => ("blinds", format!(" dir=\"{}\"", two("vert", "horz"))),
+        3 => ("checker", format!(" dir=\"{}\"", two("horz", "vert"))),
+        4 => ("cover", format!(" dir=\"{}\"", side(8))),
+        5 => ("dissolve", String::new()),
+        6 => ("fade", " thruBlk=\"1\"".into()),
+        7 => ("pull", format!(" dir=\"{}\"", side(8))),
+        8 => ("randomBar", format!(" dir=\"{}\"", two("horz", "vert"))),
+        9 => ("strips", format!(" dir=\"{}\"", ["lu", "ru", "ld", "rd"][dir.clamp(4, 7) as usize - 4])),
+        10 => ("wipe", format!(" dir=\"{}\"", side(4))),
+        11 => ("zoom", format!(" dir=\"{}\"", two("out", "in"))),
+        13 => ("split", format!(" orient=\"{}\" dir=\"{}\"", if dir < 2 { "horz" } else { "vert" }, if dir & 1 == 0 { "out" } else { "in" })),
+        17 => ("diamond", String::new()),
+        18 => ("plus", String::new()),
+        19 => ("wedge", String::new()),
+        20 => ("push", format!(" dir=\"{}\"", side(4))),
+        21 => ("comb", format!(" dir=\"{}\"", two("horz", "vert"))),
+        22 => ("newsflash", String::new()),
+        26 => ("wheel", format!(" spokes=\"{}\"", dir.clamp(1, 8))),
+        27 => ("circle", String::new()),
+        _ => ("fade", String::new()),
+    };
+    let time = (flags & 0x400 != 0).then(|| u32_(s, 0).min(86_399_000));
+    if name.is_empty() && time.is_none() {
+        return String::new();
+    }
+    let mut o = format!("<p:transition spd=\"{}\"", ["slow", "med", "fast"][speed.min(2) as usize]);
+    if flags & 1 == 0 {
+        o.push_str(" advClick=\"0\"");
+    }
+    if let Some(t) = time {
+        let _ = write!(o, " advTm=\"{t}\"");
+    }
+    if name.is_empty() {
+        return o + "/>";
+    }
+    let _ = write!(o, "><p:{name}{extra}/></p:transition>");
+    o
 }

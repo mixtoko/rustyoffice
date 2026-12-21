@@ -41,7 +41,15 @@ impl<'a> Props<'a> {
             let (id, v) = (u16_(d, 6 * k), u32_(d, 6 * k + 2));
             let mut x = &[][..];
             if id & 0x8000 != 0 {
-                (x, data) = data.split_at((v as usize).min(data.len()));
+                let mut len = v as usize;
+                // The size of a list may leave out its own header (count, room and element size).
+                if matches!(id & 0x3FFF, 0x145 | 0x146 | 0x197) {
+                    let each = u16_(data, 4);
+                    if len == u16_(data, 0) as usize * if each == 0xFFF0 { 4 } else { each as usize } {
+                        len += 6;
+                    }
+                }
+                (x, data) = data.split_at(len.min(data.len()));
             }
             self.0.push((id & 0x3FFF, v, x));
         }
@@ -130,7 +138,23 @@ pub fn crop(p: &Props) -> String {
 
 /// Fill with a colour, or a gradient between two or more. `rgb` gives the colour of a value.
 pub fn fill(p: &Props, rgb: &dyn Fn(u32) -> Option<u32>, default: u32) -> String {
-    let color = |v: Option<u32>, d| v.and_then(rgb).unwrap_or(d);
+    let front = p.get(0x181).and_then(rgb).unwrap_or(default);
+    let color = |v: Option<u32>, d| match v {
+        // The colour of the fill, made darker or lighter.
+        Some(v) if v >> 24 & 0x10 != 0 && v & 0xF0 == 0xF0 => {
+            let k = v >> 16 & 0xFF;
+            let part = |s: u32| {
+                let c = front >> s & 0xFF;
+                match v >> 8 & 0xF {
+                    1 => c * k / 255,
+                    2 => 255 - (255 - c) * k / 255,
+                    _ => c,
+                }
+            };
+            part(16) << 16 | part(8) << 8 | part(0)
+        }
+        v => v.and_then(rgb).unwrap_or(d),
+    };
     let one = |c: u32, alpha: f64| {
         if alpha < 0.999 {
             format!("<a:srgbClr val=\"{c:06X}\"><a:alpha val=\"{}\"/></a:srgbClr>", (alpha.clamp(0., 1.) * 100_000.) as u32)
@@ -138,7 +162,7 @@ pub fn fill(p: &Props, rgb: &dyn Fn(u32) -> Option<u32>, default: u32) -> String
             format!("<a:srgbClr val=\"{c:06X}\"/>")
         }
     };
-    let (front, back) = (color(p.get(0x181), default), color(p.get(0x183), 0xFFFFFF));
+    let back = color(p.get(0x183), 0xFFFFFF);
     let (a0, a1) = (p.fixed(0x182).unwrap_or(1.), p.fixed(0x184).unwrap_or(1.));
     let kind = p.get(0x180).unwrap_or(0);
     if !(4..=8).contains(&kind) {
@@ -154,18 +178,29 @@ pub fn fill(p: &Props, rgb: &dyn Fn(u32) -> Option<u32>, default: u32) -> String
     if stops.len() < 2 {
         stops = vec![(0., front, a0), (1., back, a1)];
     }
-    // Where the second colour is: at the end, at the start or in between (there and back).
+    // Where the first colour is: at the start (0), at the end (100) or in between, with the
+    // second one at both sides; below zero, the colours change places.
     let focus = (p.get(0x18C).unwrap_or(0) as i32).clamp(-100, 100);
-    if focus < 0 {
-        stops.iter_mut().for_each(|s| s.0 = 1. - s.0);
-        stops.reverse();
-    }
-    let f = focus.unsigned_abs() as f64 / 100.;
     let radial = matches!(kind, 5 | 6);
-    if f > 0.005 && f < 0.995 && !radial {
+    let angle = p.fixed(0x18B).unwrap_or(0.);
+    let mut reverse = false;
+    if radial {
+        // From the edges to the centre here, and from the centre there.
+        reverse = focus.abs() != 100;
+    } else if focus.abs() == 100 {
+        reverse = focus > 0;
+    } else if focus != 0 {
+        let f = focus.unsigned_abs() as f64 / 100.;
+        if focus > 0 {
+            stops = stops.iter().rev().map(|s| (1. - s.0, s.1, s.2)).collect();
+        }
         let first: Vec<_> = stops.iter().map(|s| (s.0 * f, s.1, s.2)).collect();
         let second = stops.iter().rev().map(|s| (1. - s.0 * (1. - f), s.1, s.2));
         stops = first.into_iter().chain(second).collect();
+    }
+    // With a negative angle, Office starts from the other side.
+    if reverse != (!radial && angle < 0.) {
+        stops = stops.iter().rev().map(|s| (1. - s.0, s.1, s.2)).collect();
     }
     let mut o = String::from("<a:gradFill rotWithShape=\"1\"><a:gsLst>");
     for (t, c, a) in stops {
@@ -175,15 +210,15 @@ pub fn fill(p: &Props, rgb: &dyn Fn(u32) -> Option<u32>, default: u32) -> String
     if radial {
         o.push_str("<a:path path=\"rect\"><a:fillToRect l=\"50000\" t=\"50000\" r=\"50000\" b=\"50000\"/></a:path>");
     } else {
-        // Counterclockwise from top to bottom here; clockwise from left to right there.
-        let angle = (90. - p.fixed(0x18B).unwrap_or(0.)).rem_euclid(360.);
+        // Counterclockwise from bottom to top here; clockwise from left to right there.
+        let angle = (270. - angle).rem_euclid(360.);
         let _ = write!(o, "<a:lin ang=\"{}\" scaled=\"0\"/>", (angle * 60_000.) as u32);
     }
     o + "</a:gradFill>"
 }
 
-/// Dash and arrowheads of a line, which go after its fill in `a:ln`.
-pub fn line_ends(p: &Props) -> String {
+/// Dash and, if the line is `open`, arrowheads of a line, which go after its fill in `a:ln`.
+pub fn line_ends(p: &Props, open: bool) -> String {
     let mut o = String::new();
     let dash = match p.get(0x1CE).unwrap_or(0) {
         1 => "sysDash",
@@ -200,6 +235,9 @@ pub fn line_ends(p: &Props) -> String {
     };
     if !dash.is_empty() {
         let _ = write!(o, "<a:prstDash val=\"{dash}\"/>");
+    }
+    if !open {
+        return o;
     }
     for (id, name) in [(0x1D0, "headEnd"), (0x1D1, "tailEnd")] {
         if let Some(k) = p.get(id).and_then(|v| ["", "triangle", "stealth", "diamond", "oval", "arrow"].get(v as usize)).filter(|k| !k.is_empty()) {
@@ -441,15 +479,46 @@ mod tests {
     }
 
     #[test]
+    fn gradients() {
+        let (red, yellow) = (0xFF, 0xFFFF);
+        let g = |v: &[(u16, u32, &[u8])]| {
+            let (n, d) = opt(v);
+            let mut p = Props::default();
+            p.read(n, &d);
+            fill(&p, &|v| Some((v & 0xFF) << 16 | v & 0xFF00 | v >> 16 & 0xFF), 0)
+        };
+        let base = [(0x181, red, &[][..]), (0x183, yellow, &[])];
+        assert_eq!(g(&base), "<a:solidFill><a:srgbClr val=\"FF0000\"/></a:solidFill>");
+        let with = |more: &[(u16, u32, &'static [u8])]| g(&[&base[..], &[(0x180, 7, &[][..])], more].concat());
+        let colors = |s: &str| s.split("val=\"").skip(1).map(|c| if c.starts_with("FF0000") { 'r' } else { 'y' }).collect::<String>();
+        // From bottom to top, turned over by the focus, and with the second colour in the middle.
+        let s = with(&[]);
+        assert!(colors(&s) == "ry" && s.contains("ang=\"16200000\""), "{s}");
+        assert_eq!(colors(&with(&[(0x18C, 100, &[])])), "yr");
+        assert_eq!(colors(&with(&[(0x18C, -50i32 as u32, &[])])), "ryyr");
+        let s = with(&[(0x18B, (-90i32 << 16) as u32, &[])]);
+        assert!(colors(&s) == "yr" && s.contains("ang=\"0\""), "{s}");
+        // The second colour as half of the first.
+        assert!(g(&[(0x181, red, &[]), (0x180, 7, &[]), (0x183, 0x1080_01F0, &[])]).contains("val=\"800000\""));
+    }
+
+    #[test]
     fn free_forms() {
         let mut v: Vec<u8> = [4u16, 4, 0xFFF0].iter().flat_map(|v| v.to_le_bytes()).collect();
         v.extend([0i16, 0, 100, 0, 100, 50, 0, 50].iter().flat_map(|v| v.to_le_bytes()));
         let s: Vec<u8> = [4u16, 4, 2, 0x4000, 3, 0x6000, 0x8000].iter().flat_map(|v| v.to_le_bytes()).collect();
-        let (n, d) = opt(&[(0x142, 100, &[]), (0x143, 50, &[]), (0x145, 0, &v), (0x146, 0, &s)]);
-        let mut p = Props::default();
-        p.read(n, &d);
-        let g = geometry(0, &p);
-        assert!(g.contains("w=\"100\" h=\"50\"") && g.matches("<a:lnTo>").count() == 3 && g.contains("<a:close/>"), "{g}");
+        let (n, mut d) = opt(&[(0x142, 100, &[]), (0x143, 50, &[]), (0x145, 0, &v), (0x146, 0, &s)]);
+        for short in [false, true] {
+            if short {
+                // The size of the points and of the strokes without their headers.
+                d[14] -= 6;
+                d[20] -= 6;
+            }
+            let mut p = Props::default();
+            p.read(n, &d);
+            let g = geometry(0, &p);
+            assert!(g.contains("w=\"100\" h=\"50\"") && g.matches("<a:lnTo>").count() == 3 && g.contains("<a:close/>"), "{g}");
+        }
         assert_eq!(geometry(3, &Props::default()), "<a:prstGeom prst=\"ellipse\"><a:avLst></a:avLst></a:prstGeom>");
     }
 
