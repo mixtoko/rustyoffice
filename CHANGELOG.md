@@ -43,6 +43,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyImpress and RustyDraw
 - Text animations build paragraph by paragraph (by 1st, 2nd or 3rd level), in the show, PPTX and ODP.
 - Trigger animations start on a click on another shape.
+- Many more entrance, exit and emphasis effects and motion paths (lines, arcs, curves, shapes or
+  drawn by hand), text by words or letters, repeats, auto-reverse, rewind and smooth start and end.
+- Embedded WAV sounds on effects and transitions; blinds, comb, strips, wheel, newsflash and other
+  transitions, with their exact length. All kept in PPTX and ODP.
 - Insert > Audio or Video… embeds a clip, checked by its content, with a poster frame.
 - Multi-selection in the slide sorter and panel: drag, duplicate, delete and hide several slides.
 - Hidden slides are greyed and struck through in the sorter and skipped in the show.

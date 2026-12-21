@@ -2296,3 +2296,131 @@ las etiquetas no caben a lo ancho del papel	the labels do not fit in the width o
 las filas y las columnas van de 1 a 50, con 1000 etiquetas como mucho	rows and columns go from 1 to 50, with 1000 labels at most
 los márgenes y las separaciones no pueden ser negativos	margins and gaps cannot be negative
 el documento no es una hoja de etiquetas	the document is not a sheet of labels
+Opciones de la transición…	Transition Options…
+Dibujar…	Draw…
+Otra	Another
+Repetición, texto y sonido…	Repeat, Text and Sound…
+Trayectoria	Motion Path
+10 veces	10 times
+2 veces	2 times
+3 veces	3 times
+4 veces	4 times
+5 veces	5 times
+Comienzo suave	Smooth start
+Espera entre ellas (%)	Delay between them (%)
+Final suave	Smooth end
+Hasta el final de la diapositiva	Until the end of the slide
+Hasta el siguiente clic	Until the next click
+Ida y vuelta	Auto-reverse
+Más efectos	More Effects
+No	No
+Opciones del efecto	Effect Options
+Por letras	By letter
+Por palabras	By word
+Rebobinar al terminar	Rewind when done
+Repetir	Repeat
+Sin sonido	No sound
+Sonido	Sound
+Todo a la vez	All at once
+la espera tiene que ser un tanto por ciento	the delay must be a percentage
+solo se pueden usar sonidos WAV de hasta 50 MB	only WAV sounds up to 50 MB can be used
+{} veces	{} times
+Dibujar trayectoria	Draw Motion Path
+Más efectos…	More Effects…
+Dibuja la trayectoria con el ratón (Esc para dejarlo)	Draw the path with the mouse (Esc to cancel)
+1 radio	1 spoke
+2 radios	2 spokes
+3 radios	3 spokes
+4 radios	4 spokes
+8 radios	8 spokes
+Radios	Spokes
+Elegir un sonido	Choose a Sound
+Sonidos WAV	WAV Sounds
+Aclarar	Lighten
+Arco a la derecha	Arc Right
+Arco a la izquierda	Arc Left
+Arco hacia abajo	Arc Down
+Arco hacia arriba	Arc Up
+Ascender	Ascend
+Asomar	Peek
+Balancear	Teeter
+Barras aleatorias	Random Bars
+Botes a la derecha	Bounce Right
+Brillo	Shimmer
+Cambiar de color	Change Color
+Color complementario	Complementary Color
+Color de la línea	Line Color
+Color de relleno	Fill Color
+Color del texto	Font Color
+Comprimir	Compress
+Contraer	Collapse
+Crecer o encoger	Grow/Shrink
+Crecer y girar	Grow & Turn
+Créditos	Credits
+Cuadro	Box
+Curva en S	S Curve
+Cuña	Wedge
+Círculo	Circle
+Damero	Checkerboard
+Desaparecer	Disappear
+Desaturar	Desaturate
+Descender	Descend
+Desde abajo a la derecha	From Bottom Right
+Desde abajo a la izquierda	From Bottom Left
+Desde arriba a la derecha	From Top Right
+Desde arriba a la izquierda	From Top Left
+Desde el centro de la pantalla	From Screen Center
+Dos vueltas	Two Turns
+Escalera	Stairs
+Escalera diagonal	Strips
+Espiral	Spiral
+Estirar	Stretch
+Expandir	Expand
+Flotar	Float
+Girar sobre su eje	Swivel
+Giro hacia abajo	Turn Down
+Giro hacia arriba	Turn Up
+Hacia abajo a la derecha	Down and Right
+Hacia abajo a la izquierda	Down and Left
+Hacia arriba a la derecha	Up and Right
+Hacia arriba a la izquierda	Up and Left
+Hacia dentro	In
+Hacia fuera	Out
+Horizontal hacia dentro	Horizontal In
+Horizontal hacia fuera	Horizontal Out
+Hundir	Sink
+Media vuelta	Half Turn
+Ocho horizontal	Horizontal Figure 8
+Ocho vertical	Vertical Figure 8
+Ola	Wave
+Oscurecer	Darken
+Parpadear	Blink
+Persianas	Blinds
+Rebotar	Bounce
+Remolino	Whirl
+Rueda	Wheel
+Trayectoria dibujada a mano	Hand-Drawn Path
+Trayectoria en diagonal hacia abajo	Diagonal Path Down
+Trayectoria en diagonal hacia arriba	Diagonal Path Up
+Trayectoria recta	Straight Path
+Un cuarto de vuelta	Quarter Turn
+Un poco hacia dentro	In Slightly
+Un poco hacia fuera	Out Slightly
+Una vuelta	Full Turn
+Vertical hacia dentro	Vertical In
+Vertical hacia fuera	Vertical Out
+Volar despacio	Crawl
+Zigzag	Zigzag
+Zoom básico	Basic Zoom
+dibuja una línea más larga	draw a longer line
+no se puede	this cannot be done
+no existe esa diapositiva	there is no such slide
+Aleatoria	Random
+Desvanecer a través del negro	Fade Through Black
+Empujar	Push
+Hacia arriba	Up
+Hacia la izquierda	Left
+Noticias	Newsflash
+Peine	Comb
+Sin transición	No Transition
+División	Split

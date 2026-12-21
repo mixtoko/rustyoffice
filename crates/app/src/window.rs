@@ -291,6 +291,7 @@ pub fn launcher(dark: Option<bool>, start: Instant, socket: Option<PathBuf>, lis
 }
 
 fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool>, start: Instant, socket: Option<PathBuf>, listen: impl FnOnce(EventSender)) -> Result<(), String> {
+    crate::ui::allow_show_sounds();
     let mut b = EventLoop::<Event>::with_user_event();
     let event_loop = crate::platform::prepare_event_loop(&mut b).build().map_err(|e| format!("no hay escritorio gráfico: {e}"))?;
     event_loop.set_control_flow(ControlFlow::Wait);
@@ -501,6 +502,14 @@ impl<P: Screen> Frame<P> {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
                     if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar audio o vídeo")).add_filter(crate::lang::tr("Vídeos y sonidos"), crate::ui::MEDIA_EXTENSIONS).pick_file() {
+                        em(Event::Media(id, r))
+                    }
+                });
+            }
+            Some(WindowCommand::Sound(id)) => {
+                let em = self.sender.clone();
+                std::thread::spawn(move || {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Elegir un sonido")).add_filter(crate::lang::tr("Sonidos WAV"), &["wav"]).pick_file() {
                         em(Event::Media(id, r))
                     }
                 });

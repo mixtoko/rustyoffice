@@ -225,7 +225,8 @@ impl SlidesView {
     }
     /// The drawing tool in use, if it is not the selection one.
     pub(super) fn tool(&self) -> Option<Herr> {
-        self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose)
+        // A motion path is drawn like any freehand line.
+        self.extra.path.map(|_| Herr::Freehand).or(self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose))
     }
     pub(super) fn grid(&self) -> bool {
         self.drawing.as_ref().is_some_and(|d| d.grid)
@@ -296,6 +297,7 @@ impl SlidesView {
     }
     /// Marks of the drawing tools: grid and what is being drawn.
     pub(super) fn drawing_layer(&self, o: &mut Vec<Command>, t: &Theme) {
+        self.path_layer(o, t);
         let Some(d) = &self.drawing else { return };
         let s = self.position;
         let p = |q: (f32, f32)| (s.ox + q.0 * s.k, s.oy + q.1 * s.k);
@@ -486,8 +488,10 @@ impl App {
         if k != Key::Esc || v.tool().is_none() {
             return false;
         }
-        if let Some(d) = v.drawing.as_mut() {
-            d.herr = Herr::Choose;
+        if v.extra.path.take().is_none() {
+            if let Some(d) = v.drawing.as_mut() {
+                d.herr = Herr::Choose;
+            }
         }
         v.gesture = Gesture::Nothing;
         true
@@ -597,6 +601,7 @@ impl App {
                     }
                 }
             }
+            Gesture::Freehand { points } if v.extra.path.is_some() => self.finish_path(&points),
             Gesture::Freehand { points } => {
                 if points.len() < 2 {
                     return;

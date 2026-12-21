@@ -30,7 +30,8 @@ TABLA = os.path.join(DIR_TABLAS, 'en.tsv')
 IGNORAR = os.path.join(RAIZ, 'crates/app/i18n/ignorar.txt')
 FUENTES = ['crates/app/src']
 # UI tables that live outside the app crate (chart types, paper sizes, margins...).
-OTROS = ['crates/spreadsheet/src/objects.rs', 'crates/ooxml/src/paper.rs']
+OTROS = ['crates/spreadsheet/src/objects.rs', 'crates/ooxml/src/paper.rs', 'crates/presentation/src/anim/presets.rs',
+         'crates/presentation/src/transition.rs', 'crates/presentation/src/edit/sounds.rs', 'crates/presentation/src/edit/animations.rs']
 
 # Macros whose first literal is a format string, not text drawn as is.
 FORMATO = {'format', 'write', 'writeln', 'format_args'}

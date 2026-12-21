@@ -5,6 +5,12 @@ use super::*;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum OpX {
     AnimationPane,
+    /// Chooses among all the effects for the shapes picked.
+    AddEffect,
+    /// The next line drawn with the mouse is the path of the shape picked.
+    DrawPath,
+    /// Kind, direction, length and sound of the slide's transition.
+    TransitionOptions,
     /// The Slide Show menu of the toolbar.
     MenuShow,
     ShowSettings,
@@ -42,6 +48,9 @@ impl App {
             "personalizadas" => OpX::CustomShows,
             "presentar-personalizada" => OpX::PresentCustom(a.parse().unwrap_or(0)),
             "ensayar" => OpX::Rehearse,
+            "otro-efecto" => OpX::AddEffect,
+            "dibujar-trayectoria" => OpX::DrawPath,
+            "opciones-transicion" => OpX::TransitionOptions,
             // The file a chooser would give, for scripts.
             "insertar-medio" => {
                 let id = self.tabs.get(self.current)?.id;
@@ -57,12 +66,16 @@ impl App {
     pub(super) fn op_extra(&mut self, o: OpX) -> Option<WindowCommand> {
         match o {
             OpX::AnimationPane => self.open_animation_pane(),
+            OpX::AddEffect => self.open_add_effect(),
+            OpX::DrawPath => self.draw_path(None),
+            OpX::TransitionOptions => self.open_transition_options(),
             OpX::MenuShow => self.menu_show(),
             OpX::ShowSettings => self.open_show_settings(),
             OpX::CustomShows => self.open_custom_shows(),
             OpX::PresentCustom(k) => return self.present_custom(k as usize),
             OpX::Rehearse => return self.start_rehearsal(),
             OpX::InsertMedia => {
+                self.slides()?.extra.sound = None;
                 if let Err(e) = self.prepare_slides() {
                     self.notify(e);
                     return None;

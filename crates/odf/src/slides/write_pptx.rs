@@ -219,6 +219,10 @@ impl Ctx<'_> {
             None => self.next(),
         }
     }
+    fn sound(&mut self, m: usize) -> String {
+        let d = self.media.get(m).cloned().unwrap_or_default();
+        self.rels.set("audio", &d, false)
+    }
     fn image(&mut self, m: usize) -> String {
         let d = self.media.get(m).cloned().unwrap_or_default();
         self.rels.set("image", &d, false)
@@ -390,14 +394,19 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
             None => "",
         };
         let adv = t.auto_ms.map(|a| format!(" advTm=\"{a}\"")).unwrap_or_default();
-        if t.name.is_empty() {
-            let _ = write!(x.0, "<p:transition{speed}{adv}/>");
-        } else {
-            let attrs: String = t.attrs.iter().map(|(k, v)| format!(" {k}=\"{}\"", super::dom::xml_escape(v))).collect();
-            let _ = write!(x.0, "<p:transition{speed}{adv}><p:{}{attrs}/></p:transition>", t.name);
+        let attrs: String = t.attrs.iter().map(|(k, v)| format!(" {k}=\"{}\"", super::dom::xml_escape(v))).collect();
+        let effect = if t.name.is_empty() { String::new() } else { format!("<p:{}{attrs}/>", t.name) };
+        let sound = t.sound.as_ref().map(|(m, name)| format!("<p:sndAc><p:stSnd><p:snd r:embed=\"{}\" name=\"{}\"/></p:stSnd></p:sndAc>", ctx.sound(*m), super::dom::xml_escape(name))).unwrap_or_default();
+        let body = format!("{adv}>{effect}{sound}</p:transition>");
+        // PowerPoint 2007 only knows three lengths; the exact one goes in an alternative.
+        match t.dur_ms.filter(|d| !t.name.is_empty() && !matches!(d, 500 | 750 | 1000)) {
+            Some(d) => _ = write!(x.0, "<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\"><p:transition{speed} p14:dur=\"{d}\"{body}</mc:Choice><mc:Fallback><p:transition{speed}{body}</mc:Fallback></mc:AlternateContent>"),
+            None => _ = write!(x.0, "<p:transition{speed}{body}"),
         }
     }
-    x.0 += &super::animations::to_pptx(&l.animations, &ctx.ids);
+    let ids = std::mem::take(&mut ctx.ids);
+    x.0 += &super::animations::to_pptx(&l.animations, &ids, &mut |m| ctx.sound(m));
+    ctx.ids = ids;
     x.raw("</p:sld>");
     x.0
 }
