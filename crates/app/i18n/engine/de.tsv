@@ -626,3 +626,7 @@ no existe esa acción	diese Aktion existiert nicht
 solo se admiten direcciones web y de correo	nur Web- und E-Mail-Adressen sind zulässig
 una forma no se encontró	eine Form wurde nicht gefunden
 el documento tiene demasiadas formas: no se ven todas	das Dokument hat zu viele Formen: nicht alle werden angezeigt
+El libro de Excel está dañado.	Die Excel-Arbeitsmappe ist beschädigt.
+No es un libro binario de Excel.	Das ist keine binäre Excel-Arbeitsmappe.
+las tablas con formato quedan como celdas normales	formatierte Tabellen werden zu normalen Zellen
+las tablas dinámicas quedan como celdas normales	Pivot-Tabellen werden zu normalen Zellen

@@ -385,6 +385,9 @@ pub fn binary() -> Vec<Vec<u8>> {
         include_bytes!("../../binary/tests/fixtures/mixed.xls").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.ppt").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.rtf").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/floating.doc").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/objects.ppt").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/mixed.xlsb").to_vec(),
     ];
     v.extend(legacy_encrypted());
     v

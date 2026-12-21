@@ -2,8 +2,8 @@
 //!
 //! The `Workbook` stream is walked only once per substream: first the globals (fonts,
 //! formats, XFs, shared strings, names) and then each sheet from its position.
-mod formula;
-mod functions;
+pub(crate) mod formula;
+pub(crate) mod functions;
 mod output;
 
 use crate::cfb::Cfb;

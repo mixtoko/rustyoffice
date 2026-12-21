@@ -626,3 +626,7 @@ no existe esa acción	cette action n'existe pas
 solo se admiten direcciones web y de correo	seules les adresses web et e-mail sont acceptées
 una forma no se encontró	une forme est introuvable
 el documento tiene demasiadas formas: no se ven todas	le document contient trop de formes : elles ne sont pas toutes affichées
+El libro de Excel está dañado.	Le classeur Excel est endommagé.
+No es un libro binario de Excel.	Ce n'est pas un classeur binaire Excel.
+las tablas con formato quedan como celdas normales	les tableaux mis en forme deviennent des cellules normales
+las tablas dinámicas quedan como celdas normales	les tableaux croisés dynamiques deviennent des cellules normales

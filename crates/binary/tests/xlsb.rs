@@ -1,0 +1,104 @@
+//! .xlsb written record by record (`tests/fixtures/generate_xlsb.py`): it is translated and what
+//! `spreadsheet` sees is checked.
+use ooxml::Package;
+use spreadsheet::Workbook;
+
+const MIXED: &[u8] = include_bytes!("fixtures/mixed.xlsb");
+
+fn open(b: &[u8]) -> (Workbook, Package, Vec<String>) {
+    let c = binary::xlsb::to_xlsx(b).expect("se traduce");
+    let mut q = Package::from_bytes(c.bytes).unwrap();
+    let l = Workbook::from_package(&mut q, &mut |_| {}).expect("hoja lo lee");
+    (l, q, c.warnings)
+}
+
+#[test]
+fn values_and_formats() {
+    assert!(binary::xlsb::is_xlsb(MIXED));
+    let (l, _, warnings) = open(MIXED);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let n: Vec<(&str, bool)> = l.sheets.iter().map(|h| (h.name.as_str(), h.hidden)).collect();
+    assert_eq!(n, [("Datos", false), ("Hoja dos", false), ("Oculta", true)]);
+    let h = &l.sheets[0];
+    let v = |f, c| l.visible(h, f, c);
+    assert_eq!((v(0, 0), v(1, 0), v(1, 1)), ("Título combinado".into(), "Texto con rojo dentro".into(), " espacios & <signos> ".into()));
+    assert_eq!((v(1, 3), v(1, 4), v(6, 0)), ("En la celda".into(), "suelta".into(), "Año, ñandú, €".into()));
+    assert_eq!((v(2, 0), v(2, 1), v(2, 2)), ("12".into(), "-1.234,56\u{a0}€".replace('\u{a0}', " "), "3,14159".into()));
+    assert_eq!((v(2, 3), v(2, 5), v(2, 6)), ("15/03/2023".into(), "VERDADERO".into(), "#¡DIV/0!".into()));
+    assert_eq!((v(3, 3), v(4, 2), v(5, 3)), ("sí \"x\"".into(), "14".into(), "ab".into()));
+}
+
+#[test]
+fn parts_and_formulas() {
+    let (_, mut q, _) = open(MIXED);
+    // Nothing binary is left, and what was XML is as it was.
+    assert!(!q.names().any(|n| n.ends_with(".bin")), "{:?}", q.names().collect::<Vec<_>>());
+    let part = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+    let mut old = Package::from_bytes(MIXED.to_vec()).unwrap();
+    for n in ["xl/drawings/drawing1.xml", "xl/media/image1.png", "xl/drawings/vmlDrawing1.vml"] {
+        assert_eq!(q.part(n).unwrap(), old.part(n).unwrap());
+    }
+    let s = part(&mut q, "xl/worksheets/sheet1.xml");
+    for x in [
+        "<c r=\"B5\"><f>A5*2</f><v>4</v></c>",
+        "<f>IF($A$4&gt;0,&quot;sí &quot;&quot;x&quot;&quot;&quot;,'Hoja dos'!A1&amp;Total)</f>",
+        "<f t=\"array\" ref=\"C5\">SUM(A4:A6*{1;2;3})</f>",
+        "<f>SUM(A:A)&gt;10</f>",
+        "<f>_xlfn.CONCAT(&quot;a&quot;,&quot;b&quot;)</f>",
+        "<mergeCell ref=\"A1:C1\"/>",
+        "<pane xSplit=\"1\" ySplit=\"2\" topLeftCell=\"B3\" activePane=\"bottomRight\" state=\"frozen\"/>",
+        "<autoFilter ref=\"A2:E7\"/>",
+        "<hyperlink ref=\"A7\" r:id=\"rId1\" tooltip=\"Ir a la web\"/>",
+        "<drawing r:id=\"rId2\"/><legacyDrawing r:id=\"rId3\"/></worksheet>",
+    ] {
+        assert!(s.contains(x), "{x}\n{s}");
+    }
+    let w = part(&mut q, "xl/workbook.xml");
+    assert!(w.contains("<definedName name=\"Total\">Datos!$B$6</definedName><definedName name=\"_xlnm.Print_Area\" localSheetId=\"0\">Datos!$A$1:$G$21</definedName></definedNames>"), "{w}");
+    let c = part(&mut q, "xl/comments1.xml");
+    assert!(c.contains("<author>Ana</author>") && c.contains("<comment ref=\"A3\" authorId=\"0\">") && c.contains("Ojo con esto"), "{c}");
+    let r = q.relationships("xl/worksheets/sheet1.xml");
+    assert_eq!((r.len(), r["rId4"].target.as_str()), (4, "xl/comments1.xml"));
+    assert!(!part(&mut q, "[Content_Types].xml").contains("ms-excel"));
+}
+
+/// Corrupted variants: no panics or hangs, and whatever comes out is well formed.
+#[test]
+fn broken_files() {
+    let mut s = 0x1234_5678_9ABC_DEF1u64;
+    let mut random = move || {
+        s ^= s << 13;
+        s ^= s >> 7;
+        s ^= s << 17;
+        s
+    };
+    let names = ["xl/workbook.bin", "xl/styles.bin", "xl/sharedStrings.bin", "xl/worksheets/sheet1.bin", "xl/worksheets/sheet1.bin", "xl/comments1.bin"];
+    let t = std::time::Instant::now();
+    for _ in 0..1500 {
+        let mut q = Package::from_bytes(MIXED.to_vec()).unwrap();
+        for _ in 0..1 + random() % 3 {
+            let n = names[random() as usize % names.len()];
+            let mut b = q.part(n).unwrap();
+            for _ in 0..1 + random() % 6 {
+                let i = random() as usize % b.len();
+                b[i] = match random() % 4 {
+                    0 => 0xFF,
+                    1 => 0,
+                    _ => random() as u8,
+                };
+            }
+            if random() % 10 == 0 {
+                b.truncate(random() as usize % b.len());
+            }
+            b.push(0);
+            q.set(n, b);
+        }
+        if let Ok(c) = binary::xlsb::to_xlsx(&q.write().unwrap()) {
+            let mut q = Package::from_bytes(c.bytes).unwrap();
+            for n in q.names().filter(|n| n.ends_with(".xml") || n.ends_with(".rels")).map(String::from).collect::<Vec<_>>() {
+                q.xml(&n).unwrap_or_else(|e| panic!("{n}: {e}"));
+            }
+        }
+    }
+    assert!(t.elapsed().as_secs() < 60);
+}

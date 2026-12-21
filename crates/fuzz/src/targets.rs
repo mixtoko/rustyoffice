@@ -397,6 +397,13 @@ impl Runner {
 
     fn binary(&mut self, b: &[u8]) -> bool {
         let _ = binary::kind(b);
+        if b.starts_with(b"PK") {
+            let Ok(c) = binary::xlsb::to_xlsx(b) else { return false };
+            if let Ok(mut q) = Package::from_bytes(c.bytes) {
+                let _ = spreadsheet::Workbook::from_package(&mut q, &mut |_| {});
+            }
+            return true;
+        }
         let mut ok = false;
         if let Ok(plain) = encryption::legacy::decrypt(b, PASSWORD) {
             // Its marks are cleared, so this goes one level deep.

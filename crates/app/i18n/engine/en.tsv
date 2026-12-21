@@ -627,3 +627,7 @@ no existe esa acción	that action does not exist
 solo se admiten direcciones web y de correo	only web and email addresses are accepted
 una forma no se encontró	a shape was not found
 el documento tiene demasiadas formas: no se ven todas	the document has too many shapes: not all are shown
+El libro de Excel está dañado.	The Excel workbook is damaged.
+No es un libro binario de Excel.	It is not an Excel binary workbook.
+las tablas con formato quedan como celdas normales	formatted tables become normal cells
+las tablas dinámicas quedan como celdas normales	pivot tables become normal cells
