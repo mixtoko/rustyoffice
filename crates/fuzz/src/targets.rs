@@ -7,7 +7,7 @@ use ooxml::Package;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Target {
-    /// SVG import of RustyDraw (`odf::slides::svg_import`), then the shapes as the editor gets them.
+    /// SVG import of RustyDraw (`odf::slides::svg_import`), then the shapes as the editor gets them; and as a picture.
     Svg,
     /// Encrypted OOXML (`EncryptionInfo`, Agile and Standard) and ODF (manifest encryption data),
     /// with the right password and a wrong one.
@@ -351,6 +351,8 @@ impl Runner {
     }
 
     fn svg(&mut self, b: &[u8]) -> bool {
+        // As a picture of a document.
+        self.metafile(b);
         let Ok(im) = odf::slides::svg_import::import(b) else { return false };
         // What Insert > Image does with it: the ODG as a presentation, its first page drawn.
         let Ok(pptx) = odf::slides::to_pptx(&im.odg) else { return false };

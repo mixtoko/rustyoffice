@@ -219,7 +219,11 @@ impl<'b> Zip<'b> {
         let i = self.z.index_for_name(n)?;
         let e = self.z.by_index(i).ok()?;
         let mut b = Vec::new();
-        e.take(256 << 10).read_to_end(&mut b).ok()?;
+        e.take(4 << 20).read_to_end(&mut b).ok()?;
+        if ooxml::parts::is_svg(&b) {
+            let (w, h) = render::metafile::size(&b)?;
+            return Some(((w * 9_525.) as i64, (h * 9_525.) as i64));
+        }
         let (w, h, dx, dy) = dimensions(&b)?;
         let emu = |px: u32, dpi: f64| (px as f64 / dpi * 914_400.) as i64;
         Some((emu(w, dx), emu(h, dy)))

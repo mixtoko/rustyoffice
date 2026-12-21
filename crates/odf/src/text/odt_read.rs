@@ -1390,7 +1390,10 @@ impl<'a> Reader<'a> {
         }
         // Among several versions of the image, the one we know how to paint.
         let imgs: Vec<&E> = f.children("draw:image").collect();
-        let img = imgs.iter().find(|i| !is_svg(i.attr("xlink:href").unwrap_or(""))).or(imgs.first()).copied();
+        let path = |i: &&E| i.attr("xlink:href").unwrap_or("").trim_start_matches("./").to_string();
+        let svg = imgs.iter().find(|i| path(i).to_ascii_lowercase().ends_with(".svg"));
+        let svg = svg.filter(|i| imgs.len() == 1 || self.q.as_mut().and_then(|q| q.part(&path(i)).ok()).is_some_and(|b| render::svg::readable(&b)));
+        let img = svg.or(imgs.iter().find(|i| !is_svg(&path(i)))).or(imgs.first()).copied();
         if f.child("draw:object").is_some() || f.child("draw:object-ole").is_some() {
             super::charts::warn(&mut self.doc, img.is_some());
         }

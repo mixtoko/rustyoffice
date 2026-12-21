@@ -483,6 +483,8 @@ impl Slide<'_, '_> {
             "blipFill" => {
                 let b = f.child("blip")?;
                 let data = b.rel("embed").or(b.rel("link")).and_then(|i| self.m.image(rels, i));
+                // Without its PNG, or with one that cannot be shown, the SVG it was made from.
+                let data = data.or_else(|| self.m.image(rels, ooxml::parts::svg_blip(b)?));
                 let Some(mut data) = data else { return Some(None) };
                 // Two tints or greys, widely used in theme backgrounds.
                 let duotone = match b.child("duotone") {

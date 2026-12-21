@@ -896,7 +896,8 @@ fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sh
             _ => continue,
         };
         let content = if let Some(x) = a.child("pic") {
-            match x.find("blip").and_then(|b| b.rel("embed")).and_then(|i| rels.get(i)) {
+            // Without its PNG, the SVG it was made from.
+            match x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b))).and_then(|i| rels.get(i)) {
                 Some(r) if !r.external => {
                     let d = match cache.get(&r.target) {
                         Some(d) => Some(d.clone()),

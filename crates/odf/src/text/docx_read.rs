@@ -995,8 +995,11 @@ impl L<'_> {
         };
         let gd = frame.path(&["a:graphic", "a:graphicData"])?;
         if let Some(b) = gd.find("a:blip").filter(|_| gd.child("pic:pic").is_some()) {
-            let rid = b.attr("r:embed")?;
-            let middle = self.middle(rid)?;
+            let svg = b.elems().find_map(|x| x.find("asvg:svgBlip")).and_then(|x| x.attr("r:embed")).and_then(|r| self.rels.get(r)).filter(|r| !r.external).map(|r| r.target.clone());
+            let middle = match svg.filter(|d| self.q.part(d).is_ok_and(|b| render::svg::readable(&b))) {
+                Some(d) => self.medium_at(d)?,
+                None => self.middle(b.attr("r:embed")?)?,
+            };
             let washout = super::typography::dml_washout(b);
             return Some(Ins::Image(Image { middle, width, height, anchor, description, washout }));
         }

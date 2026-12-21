@@ -245,7 +245,7 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
                     warnings.splice(0..0, before);
                 }
             }
-            Ok((c.bytes, warnings))
+            Ok((odf::vector::with_png(c.bytes), warnings))
         }
         // What was translated on opening is stored uncompressed, to open fast; on disk, compressed.
         None if translated(own) => Ok((recompress(&ooxml)?, vec![])),
@@ -255,6 +255,7 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
 
 fn recompress(b: &[u8]) -> Result<Vec<u8>, String> {
     let mut q = Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
+    odf::vector::blips_with_png(&mut q);
     let names: Vec<String> = q.names().map(String::from).collect();
     for n in names {
         // Marked as changed, they are written again compressed.

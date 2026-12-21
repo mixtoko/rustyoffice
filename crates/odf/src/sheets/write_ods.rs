@@ -1909,7 +1909,9 @@ impl Xlsx {
                 self.charts.push((name, c.xml));
                 (x, "Gráfico")
             } else if let Some(pic) = a.find("pic") {
-                let Some(img) = pic.find("blip").and_then(|b| b.rel("embed")).and_then(|i| rels.get(i)) else { continue };
+                let blip = pic.find("blip");
+                let svg = blip.and_then(ooxml::parts::svg_blip).and_then(|i| rels.get(i)).filter(|r| !r.external && q.part(&r.target).is_ok_and(|b| render::svg::readable(&b)));
+                let Some(img) = svg.or(blip.and_then(|b| b.rel("embed")).and_then(|i| rels.get(i))) else { continue };
                 if img.external {
                     continue;
                 }

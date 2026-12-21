@@ -123,6 +123,7 @@ fn compatible(b: &[u8]) -> bool {
         || b.starts_with(&[0xD7, 0xCD, 0xC6, 0x9A])
         || matches!(b, [1 | 2, 0, 9, 0, 0, 1 | 3, ..])
         || b.starts_with(&[0x1F, 0x8B, 8])
+        || ooxml::parts::is_svg(b)
 }
 
 /// If a content control is one to fill in, and not a picture or a table of contents.
@@ -552,10 +553,16 @@ impl DocReader<'_> {
 
     fn pic(&mut self, n: &Node) -> Drawing {
         let f = n.child("blipFill");
-        let Some(id) = f.and_then(|f| f.child("blip")).and_then(|b| b.rel("embed").or(b.rel("link"))) else {
+        let blip = f.and_then(|f| f.child("blip"));
+        let svg = blip.and_then(ooxml::parts::svg_blip);
+        let Some(id) = blip.and_then(|b| b.rel("embed").or(b.rel("link"))).or(svg) else {
             return Drawing::Stub("Imagen".into());
         };
         let mut d = self.image(id);
+        // Without its PNG, or with one that cannot be shown, the SVG it was made from.
+        if let (Drawing::Stub(_), Some(s)) = (&d, svg) {
+            d = self.image(s);
+        }
         let washout = f.and_then(|f| f.child("blip")).is_some_and(crate::watermark::washed_dml);
         if let (Drawing::Image { clip, .. }, Some(s)) = (&mut d, f.and_then(|f| f.child("srcRect"))) {
             for (i, k) in ["l", "t", "r", "b"].iter().enumerate() {
@@ -1568,6 +1575,15 @@ mod tests {
                 _ => None,
             });
             assert_eq!(s.as_deref(), Some(want));
+        }
+    }
+    #[test]
+    fn svg_of_a_picture_without_its_png() {
+        let pic = |blip: &str| format!("<w:p><w:r><w:drawing><wp:inline><wp:extent cx='952500' cy='476250'/><a:graphic><a:graphicData><pic:pic><pic:blipFill>{blip}</pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>");
+        let ext = "<a:extLst><a:ext><asvg:svgBlip r:embed='image'/></a:ext></a:extLst>";
+        for blip in [format!("<a:blip>{ext}</a:blip>"), format!("<a:blip r:embed='lost'>{ext}</a:blip>"), "<a:blip r:embed='image'/>".into()] {
+            let d = doc(&pic(&blip), &[("image", "a.svg", "<svg><rect width='9' height='9'/></svg>")]);
+            assert!(para(&d, 0).chunks.iter().any(|c| matches!(&c.content, RunContent::Object(o) if matches!(o.drawing, Drawing::Image { .. }))), "{blip}");
         }
     }
     #[test]

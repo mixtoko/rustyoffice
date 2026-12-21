@@ -452,8 +452,8 @@ pub fn odf_path_str(c: &Path, sx: f64, sy: f64) -> String {
 
 /// ODF SVG path (`svg:d`) for polygons and paths.
 pub fn svg_path(d: &str, w: f64, h: f64) -> Path {
-    use super::svg_import::Sec;
-    let cmds = super::svg_import::path(d).into_iter().map(|s| match s {
+    use render::svg::Sec;
+    let cmds = render::svg::path(d).into_iter().map(|s| match s {
         Sec::M(x, y) => Cmd::M(x, y),
         Sec::L(x, y) => Cmd::L(x, y),
         Sec::C(a, b, c, d, x, y) => Cmd::C([a, b, c, d, x, y]),
