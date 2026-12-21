@@ -25,19 +25,97 @@ pub fn to_pptx(b: &[u8]) -> ConvResult {
     output::pptx(&d)
 }
 
+/// `headerToken` of the current user: of an encrypted file, and of one that is not.
+const ENCRYPTED_TOKEN: u32 = 0xF3D1_C4DF;
+pub(crate) const CLEAR_TOKEN: u32 = 0xE391_C05F;
+/// `CryptSession10Container`: the encryption header.
+pub(crate) const CRYPT_SESSION: u16 = 0x2F14;
+
 /// Is it encrypted? The current user or the last edit says so.
 pub(crate) fn encrypted(c: &Cfb) -> bool {
     let Some(u) = c.stream("Current User") else { return false };
-    if u32_(&u, 12) == 0xF3D1C4DF {
+    if u32_(&u, 12) == ENCRYPTED_TOKEN {
         return true;
     }
     let Some(w) = c.stream("PowerPoint Document") else { return false };
     let p = u32_(&u, 16) as usize;
-    matches!(record(&w, p), Some((_, 0x0FF5, d)) if d.len() >= 32 && u32_(d, 28) != 0)
+    // SoftMaker leaves a reference to an object that is not there in files without a password.
+    let index = Index::read(&w, p);
+    index.session.is_some_and(|s| index.objects.contains_key(&s))
+}
+
+/// Position of the last edit, from the current user.
+pub(crate) fn last_edit(c: &Cfb) -> Option<usize> {
+    c.stream("Current User").map(|u| u32_(&u, 16) as usize)
+}
+
+/// Object with the encryption header, from the data of a `UserEditAtom`.
+fn session(edit: &[u8]) -> Option<u32> {
+    Some(u32_(edit, 28)).filter(|&s| edit.len() >= 32 && s != 0)
+}
+
+/// The persist objects of the file, from its last edit backwards: the newest wins.
+#[derive(Default)]
+pub(crate) struct Index {
+    pub objects: HashMap<u32, u32>,
+    /// The `UserEditAtom`s of an encrypted file.
+    pub edits: Vec<usize>,
+    pub session: Option<u32>,
+    document: Option<u32>,
+}
+
+impl Index {
+    pub fn read(w: &[u8], mut p: usize) -> Index {
+        let mut x = Index::default();
+        // Each entry takes four bytes, and no two directories of a good file share them: a broken
+        // one can point every edit to the same directory.
+        let mut budget = w.len() / 4;
+        for _ in 0..256 {
+            let Some((_, 0x0FF5, d)) = record(w, p) else { break };
+            if let Some(s) = session(d) {
+                x.session.get_or_insert(s);
+                x.edits.push(p);
+            }
+            x.document.get_or_insert(u32_(d, 16));
+            if let Some((_, 0x1772, dir)) = record(w, u32_(d, 12) as usize) {
+                let mut i = 0;
+                while i + 4 <= dir.len() {
+                    let e = u32_(dir, i);
+                    let (id, n) = (e & 0xF_FFFF, (e >> 20) as usize);
+                    let Some(left) = budget.checked_sub(1 + n) else { return x };
+                    budget = left;
+                    for k in 0..n {
+                        let o = u32_(dir, i + 4 + 4 * k);
+                        x.objects.entry(id + k as u32).or_insert(o);
+                    }
+                    i += 4 + 4 * n;
+                }
+            }
+            let before = u32_(d, 8) as usize;
+            if before == 0 || before >= p {
+                break;
+            }
+            p = before;
+        }
+        x
+    }
+    fn object<'a>(&self, w: &'a [u8], id: u32) -> Option<(u16, u16, &'a [u8])> {
+        self.objects.get(&id).and_then(|&o| record(w, o as usize))
+    }
+    /// Contents of the `DocumentContainer`.
+    fn document<'a>(&self, w: &'a [u8]) -> Option<&'a [u8]> {
+        self.object(w, self.document?).filter(|r| r.1 == 0x03E8).map(|r| r.2)
+    }
+}
+
+/// Positions in `Pictures` of the pictures the document has.
+pub(crate) fn picture_places(w: &[u8], i: &Index) -> Vec<u32> {
+    let store = i.document(w).and_then(|d| child(d, 0x040B)).and_then(|g| child(g, 0xF000)).and_then(|g| child(g, 0xF001));
+    store.map_or(vec![], |s| children(s).filter(|h| h.1 == 0xF007 && h.2.len() >= 36).map(|h| u32_(h.2, 28)).collect())
 }
 
 /// Record at `p`: version and instance, type and data (clipped to what is there).
-fn record(w: &[u8], p: usize) -> Option<(u16, u16, &[u8])> {
+pub(crate) fn record(w: &[u8], p: usize) -> Option<(u16, u16, &[u8])> {
     let header = w.get(p..p.checked_add(8)?)?;
     let len = u32_(header, 4) as usize;
     let begin = p + 8;
@@ -454,7 +532,7 @@ fn warning(v: &mut Vec<String>, a: &str) {
 fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a>, String> {
     // Object directory: from the last edit backwards; the newest wins.
     let mut edit = user.map(|u| u32_(u, 16) as usize).filter(|&p| matches!(record(w, p), Some((_, 0x0FF5, _))));
-    if user.is_some_and(|u| u32_(u, 12) == 0xF3D1C4DF) {
+    if user.is_some_and(|u| u32_(u, 12) == ENCRYPTED_TOKEN) {
         return Err(ENCRYPTED_MSG.into());
     }
     if edit.is_none() {
@@ -468,35 +546,12 @@ fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a
             p = p.saturating_add(8 + d.len());
         }
     }
-    let mut p = edit.ok_or("La presentación está dañada: no se encuentra su índice.")?;
-    let mut objects: HashMap<u32, u32> = HashMap::new();
-    let mut doc_id = None;
-    for _ in 0..256 {
-        let Some((_, 0x0FF5, d)) = record(w, p) else { break };
-        if d.len() >= 32 && u32_(d, 28) != 0 {
-            return Err(ENCRYPTED_MSG.into());
-        }
-        doc_id.get_or_insert(u32_(d, 16));
-        if let Some((_, 0x1772, dir)) = record(w, u32_(d, 12) as usize) {
-            let mut i = 0;
-            while i + 4 <= dir.len() {
-                let e = u32_(dir, i);
-                let (id, n) = (e & 0xF_FFFF, (e >> 20) as usize);
-                for k in 0..n {
-                    let o = u32_(dir, i + 4 + 4 * k);
-                    objects.entry(id + k as u32).or_insert(o);
-                }
-                i += 4 + 4 * n;
-            }
-        }
-        let before = u32_(d, 8) as usize;
-        if before == 0 || before >= p {
-            break;
-        }
-        p = before;
+    let index = Index::read(w, edit.ok_or("La presentación está dañada: no se encuentra su índice.")?);
+    if index.session.is_some_and(|s| index.objects.contains_key(&s)) {
+        return Err(ENCRYPTED_MSG.into());
     }
-    let obj = |id: u32| objects.get(&id).and_then(|&o| record(w, o as usize));
-    let Some((_, 0x03E8, document_atom)) = doc_id.and_then(obj) else {
+    let obj = |id: u32| index.object(w, id);
+    let Some(document_atom) = index.document(w) else {
         return Err("La presentación está dañada o es de una versión anterior a PowerPoint 97.".into());
     };
     let mut d = Doc { width: 9_144_000, height: 6_858_000, fonts: vec![], blips: vec![], photos, masters: vec![], slides: vec![], warnings: vec![] };
@@ -814,6 +869,38 @@ fn anchor(x: &[u8]) -> Option<[f64; 4]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edits_that_share_a_directory_are_bounded() {
+        let atom = |t: u16, d: &[u8]| {
+            let mut v = vec![0, 0];
+            v.extend_from_slice(&t.to_le_bytes());
+            v.extend_from_slice(&(d.len() as u32).to_le_bytes());
+            v.extend_from_slice(d);
+            v
+        };
+        // One directory of 100 runs of 4095 objects, and 256 edits that all use it.
+        let mut runs = vec![];
+        for k in 0..100u32 {
+            runs.extend_from_slice(&(k * 4095 + 1 | 4095 << 20).to_le_bytes());
+            runs.resize(runs.len() + 4 * 4095, 0);
+        }
+        let mut w = atom(0, &[]);
+        let dir = w.len() as u32;
+        w.extend(atom(0x1772, &runs));
+        let mut last = 0u32;
+        for _ in 0..256 {
+            let mut d = [0u8; 32];
+            d[8..12].copy_from_slice(&last.to_le_bytes());
+            d[12..16].copy_from_slice(&dir.to_le_bytes());
+            d[28] = 1;
+            last = w.len() as u32;
+            w.extend(atom(0x0FF5, &d));
+        }
+        let x = Index::read(&w, last as usize);
+        assert_eq!(x.objects.len(), 100 * 4095, "a whole directory fits");
+        assert_eq!(x.edits.len(), 2, "and the second time it stops");
+    }
 
     #[test]
     fn text_properties() {

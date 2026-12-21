@@ -21,7 +21,7 @@ impl App {
         let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
         let folder = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
         let name = format!("{base}-{}.{}", crate::lang::tr("seleccion"), if svg { "svg" } else { "png" });
-        Some(WindowCommand::SaveAs { id: p.id, name, folder, pdf: false })
+        Some(WindowCommand::SaveAs { id: p.id, name, folder, pdf: false, purpose: SavePurpose::Plain })
     }
     /// Writes the pending selection export, if there is one. Says whether it did.
     pub(in crate::ui) fn export_selection(&mut self, path: &Path) -> bool {

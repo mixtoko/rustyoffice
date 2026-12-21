@@ -80,6 +80,20 @@ pub fn encryption() -> Vec<Vec<u8>> {
         v.push(b);
     }
     v.push(include_bytes!("../../encryption/tests/fixtures/standard_libreoffice.docx").to_vec());
+    v.extend(legacy_encrypted());
+    v
+}
+
+/// The legacy test files with each kind of encryption they can have.
+fn legacy_encrypted() -> Vec<Vec<u8>> {
+    use encryption::legacy::writer::{protect, Scheme};
+    let doc: &[u8] = include_bytes!("../../binary/tests/fixtures/mixed.doc");
+    let xls: &[u8] = include_bytes!("../../binary/tests/fixtures/mixed.xls");
+    let ppt: &[u8] = include_bytes!("../../binary/tests/fixtures/mixed.ppt");
+    let mut v = vec![];
+    for scheme in [Scheme::Xor, Scheme::Binary, Scheme::Api(128)] {
+        v.extend([doc, xls, ppt].into_iter().filter_map(|b| protect(b, scheme, PASSWORD)));
+    }
     v
 }
 
@@ -264,12 +278,15 @@ pub fn docx() -> Vec<Vec<u8>> {
     vec![docx, include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec()]
 }
 
-/// The legacy test files of `binary` (made with LibreOffice from hand-written documents).
+/// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and
+/// the same with a password.
 pub fn binary() -> Vec<Vec<u8>> {
-    vec![
+    let mut v = vec![
         include_bytes!("../../binary/tests/fixtures/mixed.doc").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.xls").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.ppt").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.rtf").to_vec(),
-    ]
+    ];
+    v.extend(legacy_encrypted());
+    v
 }

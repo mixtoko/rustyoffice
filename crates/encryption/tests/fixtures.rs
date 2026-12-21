@@ -1,6 +1,6 @@
 //! Files written by other programs: LibreOffice 26.8 (Standard OOXML encryption, whole-package
-//! and per-entry ODF) and msoffcrypto-tool (Agile, as Office writes it).
-use encryption::{odf, office, Error};
+//! and per-entry ODF, RC4 .doc and .xls) and msoffcrypto-tool (Agile, as Office writes it).
+use encryption::{legacy, odf, office, Error};
 use std::io::Read;
 
 fn entry(zip: &[u8], name: &str) -> String {
@@ -48,6 +48,58 @@ fn libreoffice_per_entry_ods() {
     assert!(entry(&d.bytes, "content.xml").contains("table:table"));
     assert!(!odf::is_encrypted(&d.bytes));
     assert_eq!(odf::decrypt(f, "").err(), Some(Error::WrongPassword));
+}
+
+#[test]
+fn libreoffice_rc4_doc_and_xls() {
+    let f = include_bytes!("fixtures/rc4_libreoffice.doc");
+    assert_eq!(binary::kind(f), Some(binary::Kind::Encrypted));
+    assert!(legacy::is_encrypted(f) && !office::is_encrypted_package(f));
+    let d = binary::doc::to_docx(&legacy::decrypt(f, "secret").unwrap()).unwrap().bytes;
+    assert!(entry(&d, "word/document.xml").contains("Hello secret world"));
+    assert_eq!(legacy::decrypt(f, "Secret"), Err(Error::WrongPassword));
+    let f = include_bytes!("fixtures/rc4_libreoffice.xls");
+    let d = binary::xls::to_xlsx(&legacy::decrypt(f, "secret").unwrap()).unwrap().bytes;
+    assert!(entry(&d, "xl/workbook.xml").contains("Hoja con espacios"));
+    assert!(entry(&d, "xl/sharedStrings.xml").contains("Manzana"));
+    assert_eq!(legacy::decrypt(f, "secreto"), Err(Error::WrongPassword));
+    assert_eq!(legacy::decrypt_default(f), None);
+    // Excel's default password: opens without being given one.
+    let f = include_bytes!("fixtures/default_password_libreoffice.xls");
+    let d = binary::xls::to_xlsx(&legacy::decrypt_default(f).unwrap()).unwrap().bytes;
+    assert!(entry(&d, "xl/sharedStrings.xml").contains("Manzana"));
+}
+
+/// The schemes LibreOffice reads and does not write: the files the tests are made with open in
+/// it, so both agree on them. Same needs as below.
+#[test]
+#[ignore]
+fn libreoffice_opens_the_legacy_test_files() {
+    use legacy::writer::{protect, Scheme};
+    let dir = testdir::TempDir::new("legacy-encryption");
+    std::fs::create_dir_all(&dir).unwrap();
+    let doc = legacy::decrypt(include_bytes!("fixtures/rc4_libreoffice.doc"), "secret").unwrap();
+    let xls = legacy::decrypt(include_bytes!("fixtures/rc4_libreoffice.xls"), "secret").unwrap();
+    let (mut names, mut jobs) = (vec![], vec![]);
+    for (k, scheme) in [Scheme::Xor, Scheme::Binary, Scheme::Api(128)].into_iter().enumerate() {
+        for (ext, plain, filter) in [("doc", &doc, "Text"), ("xls", &xls, "Text - txt - csv (StarCalc)")] {
+            let p = dir.join(format!("{k}.{ext}")).display().to_string();
+            std::fs::write(&p, protect(plain, scheme, "clave").unwrap()).unwrap();
+            jobs.push(format!(r#"{{"in":"{p}","out":"{p}.txt","filter":"{filter}","load":"clave"}}"#));
+            names.push(p);
+        }
+    }
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/lo_password.py");
+    let out = std::process::Command::new("timeout")
+        .args(["300", "python3", script, &dir.join("profile").display().to_string(), &format!("[{}]", jobs.join(","))])
+        .output()
+        .unwrap();
+    let log = String::from_utf8_lossy(&out.stdout);
+    for p in names {
+        let text = std::fs::read_to_string(format!("{p}.txt")).unwrap_or_default();
+        assert!(text.contains("Hello secret world") || text.contains("Manzana"), "{p}: {log}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
 }
 
 /// What RustyOffice writes opens in LibreOffice with the password, and not without it.

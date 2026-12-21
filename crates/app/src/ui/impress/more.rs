@@ -469,7 +469,7 @@ impl App {
         let View::Slides(v) = &p.view else { return None };
         let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
         let folder = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
-        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}-{}.{}", v.current + 1, if svg { "svg" } else { "png" }), folder, pdf: false })
+        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}-{}.{}", v.current + 1, if svg { "svg" } else { "png" }), folder, pdf: false, purpose: SavePurpose::Plain })
     }
     /// Draws the slide or page in view and writes it as PNG, or as SVG if the name says so.
     /// A copy: the document stays as it was.

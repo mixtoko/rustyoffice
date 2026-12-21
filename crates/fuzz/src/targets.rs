@@ -341,6 +341,10 @@ impl Runner {
     fn binary(&mut self, b: &[u8]) -> bool {
         let _ = binary::kind(b);
         let mut ok = false;
+        if let Ok(plain) = encryption::legacy::decrypt(b, PASSWORD) {
+            // Its marks are cleared, so this goes one level deep.
+            ok = !encryption::legacy::is_encrypted(&plain) && self.binary(&plain);
+        }
         for c in [binary::doc::to_docx(b), binary::rtf::to_docx(b)].into_iter().flatten() {
             ok = true;
             if let Ok(mut q) = Package::from_bytes(c.bytes) {
@@ -366,7 +370,7 @@ impl Runner {
 }
 
 fn encryption(b: &[u8]) -> bool {
-    use encryption::{odf, office};
+    use encryption::{legacy, odf, office};
     let mut ok = false;
     if office::is_encrypted_package(b) || b.starts_with(&binary::CFB_MAGIC) {
         // The LibreOffice test file has its own password.
@@ -375,6 +379,8 @@ fn encryption(b: &[u8]) -> bool {
             r => r.is_ok(),
         };
         let _ = office::decrypt(b, "wrong");
+        ok |= legacy::decrypt(b, PASSWORD).is_ok();
+        let _ = legacy::decrypt_default(b);
     }
     if odf::is_encrypted(b) || b.starts_with(b"PK") {
         ok |= odf::decrypt(b, PASSWORD).is_ok();

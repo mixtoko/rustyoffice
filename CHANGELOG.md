@@ -51,6 +51,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   charts and pictures copy out as PNG.
 
 ### Every app
+- Old `.doc`, `.xls` and `.ppt` files with a password open with it (XOR, RC4 and RC4 CryptoAPI) and
+  are saved in the modern format, encrypted with the same password. Workbooks with Excel's default
+  password open without asking.
 - Screen readers through AccessKit: Orca on Linux, NVDA and Narrator on Windows, VoiceOver on
   macOS, built only when a reader asks. Menus, toolbars, tabs, status bar, dialogs, the Writer
   page, the active Calc cell and the current slide are exposed; password fields never reveal

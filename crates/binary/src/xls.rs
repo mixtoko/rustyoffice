@@ -43,7 +43,7 @@ pub(crate) struct Records<'a> {
     pub p: usize,
 }
 impl<'a> Records<'a> {
-    fn new(b: &'a [u8]) -> Self {
+    pub fn new(b: &'a [u8]) -> Self {
         Records { b, p: 0 }
     }
     fn at(b: &'a [u8], p: usize) -> Self {

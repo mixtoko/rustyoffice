@@ -34,9 +34,9 @@ pub fn to_docx(b: &[u8]) -> ConvResult {
     output::docx(&d)
 }
 
-/// Is it encrypted? `fEncrypted` bit of the FIB header.
+/// Is it encrypted? `fEncrypted` bit of the FIB header (Word 95 and earlier are not read at all).
 pub fn encrypted(w: &[u8]) -> bool {
-    w.get(0x0B).is_some_and(|b| b & 1 != 0)
+    !(1..0x00C1).contains(&u16_(w, 2)) && w.get(0x0B).is_some_and(|b| b & 1 != 0)
 }
 
 pub(crate) struct Fib {
