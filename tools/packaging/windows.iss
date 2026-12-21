@@ -45,3 +45,14 @@ Source: "{#Src}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Run]
 Filename: "{app}\rustyoffice.exe"; Description: "Open RustyOffice"; Flags: nowait postinstall skipifsilent
+
+[Code]
+{ The MSI package uses the same folder and registry entries: only one of them at a time. }
+function InitializeSetup: Boolean;
+begin
+  Result := not RegValueExists(HKCU, 'Software\RustyOffice\Installer', 'Msi');
+  if Result and IsWin64 then
+    Result := not RegValueExists(HKLM64, 'Software\RustyOffice\Installer', 'Msi');
+  if not Result then
+    SuppressibleMsgBox('RustyOffice was installed with its .msi package. Uninstall it first from Settings > Apps, then run this installer.', mbError, MB_OK, IDOK);
+end;

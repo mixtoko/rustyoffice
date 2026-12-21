@@ -425,6 +425,7 @@ pub fn to_excel(f: &str) -> Result<String, String> {
                     if only_libreoffice(n) {
                         return Err(format!("la función {} solo existe en LibreOffice", n.rsplit('.').next().unwrap_or(n)));
                     }
+                    // The ones of a data table were read before.
                     if n.eq_ignore_ascii_case("MULTIPLE.OPERATIONS") {
                         return Err("operaciones múltiples de LibreOffice".into());
                     }

@@ -466,18 +466,12 @@ Fecha	Data
 Hora	Hora
 Texto	Texto
 # Charts
-Colores de las series	Cores das séries
-Datos     	Dados      
 Editar gráfico	Editar gráfico
 Editar gráfico…	Editar gráfico…
-Eje X     	Eixo X    
-Eje Y     	Eixo Y    
 Elige antes un gráfico pulsando en él	Primeiro, selecione um gráfico clicando nele
 Escribe los datos como A1:C10 o Hoja2!A1:C10	Introduza os dados como A1:C10 ou Folha2!A1:C10
 Leyenda 	Legenda 
 Sin leyenda	Sem legenda
-Tipo      	Tipo      
-Título    	Título    
 Serie {}	Série {}
 Barras	Barras
 Circular	Circular
@@ -2601,6 +2595,109 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Delete
 tecla::AvPág	PgDn
+# Charts
+Actualizar	Atualizar
+Agujero (%)	Orifício (%)
+Apilado	Empilhado
+Apilado al 100 %	Empilhado a 100%
+Aspa	Cruz (X)
+Automática	Automática
+Añadir serie	Adicionar série
+Base interior	Base interior
+Cada fila es una serie	Cada linha é uma série
+Cambiar filas por columnas	Trocar linhas por colunas
+Categoría {}	Categoria {}
+Categorías	Categorias
+Celdas vacías	Células vazias
+Color de	Cor de
+Color de la leyenda	Cor da legenda
+Contarlos como cero	Contá-las como zero
+Dejar un hueco	Deixar um espaço
+Desviación típica	Desvio-padrão
+Dibujar como	Desenhar como
+Discontinua	Tracejada
+Donde mejor quepa	Melhor ajuste
+Eje	Eixo
+Eje secundario	Eixo secundário
+Ejes	Eixos
+El gráfico necesita al menos una serie	O gráfico precisa de pelo menos uma série
+El gráfico no tiene series	O gráfico não tem séries
+El mínimo tiene que ser menor que el máximo	O mínimo tem de ser menor que o máximo
+Elementos	Elementos
+Elige antes la columna de una serie	Escolha primeiro a coluna de uma série
+Elige antes una fila con datos	Escolha primeiro uma linha com dados
+En el eje secundario	No eixo secundário
+En orden inverso	Em ordem inversa
+En una escala logarítmica solo hay números mayores que cero	Uma escala logarítmica só tem números maiores que zero
+Error	Erro
+Escala logarítmica	Escala logarítmica
+Escribe dónde están los valores	Escreva onde estão os valores
+Escribe un número entre {} y {}	Escreva um número entre {} e {}
+Este tipo de gráfico no tiene ejes	Este tipo de gráfico não tem eixos
+Estos datos no se pueden poner al revés	Estes dados não podem ser trocados
+Etiquetas de	Rótulos de
+Exponencial	Exponencial
+Extremo exterior	Extremidade exterior
+Extremo interior	Extremidade interior
+Grado	Grau
+Gráfico…	Gráfico…
+Hay demasiados datos para cambiarlos aquí	Há demasiados dados para os alterar aqui
+Horizontal (X)	Horizontal (X)
+Horizontal (categorías)	Horizontal (categorias)
+Horizontal (valores)	Horizontal (valores)
+Intervalo	Intervalo
+La primera fila son los nombres. También se puede pegar una tabla.	A primeira linha tem os nomes. Também se pode colar uma tabela.
+Lo que se deje en blanco es automático.	O que ficar em branco é automático.
+Logarítmica	Logarítmica
+Líneas suaves	Linhas suaves
+Marcador	Marcador
+Marcadores en los puntos	Marcadores nos pontos
+Media móvil	Média móvel
+Máximo, mínimo y cierre	Máximo, mínimo e fecho
+Apertura, máximo, mínimo y cierre	Abertura, máximo, mínimo e fecho
+No hay esa hoja	Essa folha não existe
+Nombre de la serie	Nome da série
+Ocultar el eje	Ocultar o eixo
+Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Um gráfico de cotações precisa de três séries (máximo, mínimo e fecho) ou quatro (abertura, máximo, mínimo e fecho)
+Período	Período
+Polinómica	Polinomial
+Potencial	Potência
+Principal	Principal
+Prolongar	Prolongar
+Punto	Ponto
+Punto {}	Ponto {}
+Quitar fila	Remover linha
+Quitar serie	Remover série
+Raya	Traço
+Secundaria	Secundária
+Separación (%)	Espaçamento (%)
+Separar (%)	Destacar (%)
+Serie	Série
+Series	Séries
+Sin apilar	Não empilhado
+Sin barras de error	Sem barras de erro
+Sin marcador	Sem marcador
+Sin tendencia	Sem tendência
+Suave	Suave
+Tendencia	Tendência
+Toda la serie	Toda a série
+Todas las series	Todas as séries
+Todos los datos	Todos os dados
+Un valor para cada punto	Um valor para cada ponto
+Una serie al menos tiene que quedarse en el eje principal	Pelo menos uma série tem de ficar no eixo principal
+Unir los puntos	Unir os pontos
+Valor fijo	Valor fixo
+Valores de X	Valores de X
+Velas de apertura a cierre	Velas da abertura ao fecho
+Vertical (Y)	Vertical (Y)
+Vertical (categorías)	Vertical (categorias)
+Vertical (valores)	Vertical (valores)
+«{}» no es un número	«{}» não é um número
+Ángulo inicial	Ângulo inicial
+Burbujas	Bolhas
+Columnas y líneas	Colunas e linhas
+Cotización	Cotações
+Radial	Rede
 # Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
 El archivo del enlace no existe	O ficheiro da ligação não existe
 Este enlace no se abre por seguridad: el archivo es un programa	Esta ligação não é aberta por segurança: o ficheiro é um programa
@@ -2683,7 +2780,6 @@ Dos páginas	Duas páginas
 El zoom va del 25 al 400 %	O zoom vai de 25 a 400%
 Otro porcentaje…	Outra percentagem…
 Página entera	Página inteira
-Todos los datos	Todos os dados
 Tres páginas	Três páginas
 Una página	Uma página
 Recientes…	Recentes…
@@ -2907,6 +3003,173 @@ no hay páginas impares entre las elegidas	não há páginas ímpares entre as e
 no hay páginas pares entre las elegidas	não há páginas pares entre as escolhidas
 un archivo PDF/A no puede llevar contraseña	um ficheiro PDF/A não pode ter palavra-passe
 {} ppp	{} PPP
+# Calc: data tools
+Análisis estadístico…	Análise estatística…
+Calcular y analizar	Calcular e analisar
+Cambiar los minigráficos…	Alterar os minigráficos…
+Consolidar…	Consolidar…
+Editar la forma…	Editar a forma…
+Errores de la hoja…	Erros da folha…
+Escenarios…	Cenários…
+Filtro avanzado…	Filtro avançado…
+Formato de tabla…	Formato de tabela…
+Insertar forma	Inserir forma
+Insertar minigráficos…	Inserir minigráficos…
+Minigráficos	Minigráficos
+Mostrar todas las filas	Mostrar todas as linhas
+Más filtros	Mais filtros
+Ocultar los saltos de página	Ocultar as quebras de página
+Operaciones múltiples…	Operações múltiplas…
+Quitar las flechas	Remover as setas
+Quitar los minigráficos	Remover os minigráficos
+Quitar todos los saltos de página	Remover todas as quebras de página
+Rastrear dependientes	Rastrear dependentes
+Rastrear el error	Rastrear o erro
+Rastrear fórmulas	Rastrear fórmulas
+Rastrear precedentes	Rastrear precedentes
+Saltos de página	Quebras de página
+Solver…	Solver…
+Ver los saltos de página	Ver as quebras de página
+Celdas con los criterios	Células com os critérios
+Copiar el resultado a otro sitio	Copiar o resultado para outro local
+Datos, con sus títulos	Dados, com os títulos
+Dos rangos no tienen ninguna celda en común.	Dois intervalos não têm nenhuma célula em comum.
+El resultado no cabe: hay algo escrito en las celdas que necesita.	O resultado não cabe: há algo escrito nas células de que precisa.
+Errores de la hoja	Erros da folha
+Filtro avanzado	Filtro avançado
+Hay un nombre o una función que no existe.	Há um nome ou uma função que não existe.
+Indica las celdas con los criterios	Indique as células com os critérios
+La fórmula lee una celda que se eliminó.	A fórmula lê uma célula que foi eliminada.
+La fórmula no se puede calcular.	Não é possível calcular a fórmula.
+Los criterios llevan los mismos títulos encima. Los de una fila se cumplen a la vez; los de filas distintas, unos u otros.	Os critérios têm os mesmos títulos por cima. Os de uma linha cumprem-se juntos; os de linhas diferentes, uns ou outros.
+Los que llevan ● empiezan en su propia celda; los demás los heredan de otra.	Os que têm ● começam na própria célula; os outros vêm de outra.
+No hay errores en esta hoja	Não há erros nesta folha
+No se ha encontrado el valor buscado.	O valor procurado não foi encontrado.
+Primera celda de la copia	Primeira célula da cópia
+Quitar las filas repetidas	Remover as linhas repetidas
+Se divide entre cero o entre una celda vacía.	Divide-se por zero ou por uma célula vazia.
+Un dato no es del tipo que espera la fórmula, como un texto donde va un número.	Um dado não é do tipo que a fórmula espera, como texto onde vai um número.
+Un número no vale para esa función, o el resultado es demasiado grande.	Um número não serve para essa função, ou o resultado é demasiado grande.
+{} filas cumplen los criterios	{} linhas cumprem os critérios
+Análisis	Análise
+Análisis estadístico	Análise estatística
+Celda objetivo	Célula objetivo
+Celdas que cambian	Células que mudam
+Con término constante	Com termo constante
+Con títulos se junta lo que tiene el mismo; sin ellos, lo que está en la misma posición.	Com títulos junta-se o que tem o mesmo; sem eles, o que está na mesma posição.
+Con una sola celda, las fórmulas van al otro lado; con las dos, hay una fórmula en la esquina.	Com uma só célula, as fórmulas vão do outro lado; com as duas, há uma fórmula no canto.
+Consolidar	Consolidar
+Convertir en valores	Converter em valores
+Correlación	Correlação
+Covarianza	Covariância
+Cuántos valores cada vez	Quantos valores de cada vez
+Datos, en columnas	Dados, em colunas
+Destacar la primera columna	Destacar a primeira coluna
+Diferencia supuesta	Diferença suposta
+El resultado va a una hoja nueva, como valores.	O resultado vai para uma folha nova, como valores.
+Enlazar con los datos mediante fórmulas	Ligar aos dados com fórmulas
+Escenarios	Cenários
+Escribe un número entero	Escreva um número inteiro
+Filas alternas	Linhas alternadas
+Guardar el escenario	Guardar o cenário
+Histograma	Histograma
+Igual a un valor	Igual a um valor
+Intervalos	Intervalos
+La primera columna	A primeira coluna
+La primera columna tiene títulos	A primeira coluna tem títulos
+La primera fila tiene títulos	A primeira linha tem títulos
+La primera fila y la primera columna tienen los valores que se prueban y las fórmulas.	A primeira linha e a primeira coluna têm os valores a experimentar e as fórmulas.
+La última columna	A última coluna
+La última fila tiene los totales	A última linha tem os totais
+Las celdas de entrada tienen que estar en la misma hoja	As células de entrada têm de estar na mesma folha
+Las celdas de un escenario son de su hoja	As células de um cenário são da sua folha
+Lineal (símplex)	Linear (simplex)
+Lo mayor posible	O maior possível
+Lo menor posible	O menor possível
+Lo que se explica	O que se explica
+Los valores de la columna van a	Os valores da coluna vão para
+Los valores de la fila van a	Os valores da linha vão para
+Mejor solución encontrada: {}. Puede haber otra lejos de los valores de partida	Melhor solução encontrada: {}. Pode haver outra longe dos valores de partida
+Método	Método
+No lineal	Não linear
+No se entiende la condición «{}»	Não se compreende a condição «{}»
+Opcional	Opcional
+Operaciones múltiples	Operações múltiplas
+Primera celda del resultado	Primeira célula do resultado
+Prueba F de las varianzas	Teste F das variâncias
+Prueba t con varianzas distintas	Teste t com variâncias diferentes
+Prueba t con varianzas iguales	Teste t com variâncias iguais
+Prueba t de datos emparejados	Teste t de dados emparelhados
+Que sea	Que seja
+Rangos de datos, uno en cada línea	Intervalos de dados, um em cada linha
+Regresión lineal	Regressão linear
+Resultados del resumen	Resultados do resumo
+Resumen en otra hoja	Resumo noutra folha
+Sin valores negativos	Sem valores negativos
+Solo pueden ser 0 o 1	Só podem ser 0 ou 1
+Solución encontrada: {}. Deshacer devuelve los valores de antes	Solução encontrada: {}. Anular repõe os valores anteriores
+Solver	Solver
+Tabla entera	Tabela inteira
+Tienen que ser enteras	Têm de ser inteiras
+Un escenario guarda los valores que hay ahora en unas celdas, hasta 32.	Um cenário guarda os valores atuais de algumas células, até 32.
+Vacío: los que convengan	Vazio: os que convierem
+Varianza (ANOVA) de dos factores	Variância (ANOVA) de dois fatores
+Varianza (ANOVA) de un factor	Variância (ANOVA) de um fator
+Alineación horizontal	Alinhamento horizontal
+Bocadillo	Balão
+Cambiar los minigráficos	Alterar os minigráficos
+Celdas donde van	Células onde ficam
+Eje horizontal	Eixo horizontal
+El más alto	O mais alto
+El más bajo	O mais baixo
+El primero	O primeiro
+El último	O último
+Elige antes una forma pulsando en ella	Escolha antes uma forma clicando nela
+En medio	No meio
+Flecha hacia abajo	Seta para baixo
+Flecha hacia arriba	Seta para cima
+Flecha recta	Seta reta
+Ganancia o pérdida	Ganho ou perda
+Insertar minigráficos	Inserir minigráficos
+La del archivo	A do ficheiro
+Llave	Chaveta
+Los negativos	Os negativos
+Máximo del eje	Máximo do eixo
+Mínimo del eje	Mínimo do eixo
+No hay minigráficos en esas celdas	Não há minigráficos nessas células
+Punta al final	Ponta no fim
+Punta al principio	Ponta no início
+Puntos que se resaltan, con su color:	Pontos a destacar, com a sua cor:
+vacío: automático	vazio: automático
+No hay ninguna hoja	Não há nenhuma folha
+«{}» no es una celda ni un rango	«{}» não é uma célula nem um intervalo
+Primera página	Primeira página
+Primera página diferente	Primeira página diferente
+Páginas impares	Páginas ímpares
+Páginas pares	Páginas pares
+Páginas pares e impares diferentes	Páginas pares e ímpares diferentes
+Todas las páginas	Todas as páginas
+Por fondo	Por fundo
+Por letra	Por cor do texto
+El error empieza en {}	O erro começa em {}
+El error empieza en {} de la hoja «{}»	O erro começa em {} da folha «{}»
+El error está en la fórmula de esta celda	O erro está na fórmula desta célula
+La celda no tiene ningún error	A célula não tem nenhum erro
+La celda no tiene una fórmula que lea otras	A célula não tem uma fórmula que leia outras
+Ninguna fórmula lee esta celda	Nenhuma fórmula lê esta célula
+No hay más niveles que rastrear	Não há mais níveis para rastrear
+También se usa en la hoja «{}»	Também é usada na folha «{}»
+Varianza	Variância
+Varianza de la población	Variância da população
+Desviación estándar	Desvio padrão
+Desviación estándar de la población	Desvio padrão da população
+Comentario	Comentário
+Condiciones, una en cada línea: B2:B5 <= 40	Condições, uma em cada linha: B2:B5 <= 40
+Buscando la solución…	A procurar a solução…
+Buscando la solución… {} s	A procurar a solução… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	A procurar a solução… {} s. A melhor até agora: {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	A folha mudou durante a procura: a solução não foi aplicada
+no se ha podido calcular	não foi possível calcular
 # References, tables and sections of the text documents
 Documento insertado	Documento inserido
 Insertar un documento	Inserir um documento
@@ -2989,7 +3252,6 @@ Ancho de columna y alto de fila	Largura da coluna e altura da linha
 Ancho de columna y alto de fila…	Largura da coluna e altura da linha…
 Ancho de la columna (cm)	Largura da coluna (cm)
 De puntos	Pontilhada
-Discontinua	Tracejada
 El alto, en todas las filas	A altura, em todas as linhas
 Entre las columnas	Entre as colunas
 Entre las filas	Entre as linhas

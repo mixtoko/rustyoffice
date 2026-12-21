@@ -15,7 +15,7 @@ const MAX_COLUMNS: usize = 16;
 mod sort_dialog;
 
 /// The contiguous block of data around a cell, bounded by the used area.
-fn region(h: &Sheet, f: u32, c: u32) -> Range {
+pub(super) fn region(h: &Sheet, f: u32, c: u32) -> Range {
     let filled = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind != CellKind::Blank || x.formula);
     let (fm, cm) = (h.used.0.max(1) - 1, h.used.1.max(1) - 1);
     let mut r = Range::single(f.min(fm), c.min(cm));
@@ -40,7 +40,7 @@ fn region(h: &Sheet, f: u32, c: u32) -> Range {
     }
 }
 /// The range a data tool works on: the selection, or the block around the cell.
-fn data_range(h: &Sheet, r: Range, a: (u32, u32)) -> Range {
+pub(super) fn data_range(h: &Sheet, r: Range, a: (u32, u32)) -> Range {
     if r.f0 == r.f1 && r.c0 == r.c1 {
         return region(h, a.0, a.1);
     }
@@ -110,8 +110,6 @@ impl App {
             v.push(op("Quitar área de impresión", "", cmd(SheetOp::Area(false))));
         }
         v.push(op("Impresión de la hoja…", "", opener(Open::SheetPrint)));
-        let breaks = self.break_options();
-        v.extend(breaks);
         let active = self.sheet_view().map(|v| v.idx);
         v.push(rule());
         v.extend(self.protect_option(active));

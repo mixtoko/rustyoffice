@@ -12,6 +12,12 @@ mod read_ods;
 mod write_ods;
 mod pivot;
 mod protection;
+mod header_footer;
+mod color_filter;
+mod shapes;
+mod sparklines;
+mod data_tables;
+mod scenarios;
 pub(crate) mod numbers;
 #[cfg(test)]
 mod tests;
@@ -19,6 +25,8 @@ mod tests;
 mod regional_tests;
 #[cfg(test)]
 mod tests_calc_tools;
+#[cfg(test)]
+mod data_tools_tests;
 #[cfg(test)]
 mod tests_pivots;
 

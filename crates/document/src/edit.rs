@@ -37,6 +37,7 @@ pub use changes::now;
 mod outline;
 mod doc_styles;
 mod objects;
+mod charts;
 mod page_layout;
 mod page_setup;
 mod legends;
@@ -182,6 +183,8 @@ pub struct Editor {
     base: u64,
     saved: u64,
     touched: HashSet<u32>,
+    /// Parts of the charts that were made or replaced.
+    charts: Vec<String>,
     /// What changed since the last read.
     pending: Pending,
     /// What changed since the last time it was asked.
@@ -712,6 +715,7 @@ impl Editor {
             base: 0,
             saved: 0,
             touched: HashSet::new(),
+            charts: vec![],
             pending: Pending { all: true, ..Default::default() },
             change: Change::All,
         };
@@ -2541,7 +2545,12 @@ impl Editor {
         self.q.set(&self.part, self.tree.write());
         self.parsed_parts();
         self.save_tracking();
-        let b = self.q.write().map_err(err)?;
+        let had = self.without_old_charts()?;
+        let b = self.q.write().map_err(err);
+        if let Some(c) = had {
+            self.q.changes = c;
+        }
+        let b = b?;
         let read = (|| {
             let mut q = Package::from_bytes(b.clone())?;
             let part = q.primary()?;

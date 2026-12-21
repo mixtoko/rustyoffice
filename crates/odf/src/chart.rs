@@ -10,7 +10,6 @@
 use ooxml::xml::Node;
 use ooxml::Package;
 
-mod book;
 mod read;
 #[cfg(test)]
 mod tests;

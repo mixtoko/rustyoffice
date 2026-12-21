@@ -4,6 +4,7 @@ pub use ooxml::key;
 pub mod protection;
 pub mod names;
 pub mod pages;
+pub mod header_footer;
 pub mod catalog;
 pub mod wizard;
 pub mod autoinput;
@@ -13,6 +14,7 @@ pub mod sort_options;
 pub mod conditional;
 pub mod rules;
 pub mod labels;
+mod report_labels;
 pub mod sparklines;
 pub mod validation;
 pub mod edit_chart;
@@ -51,6 +53,17 @@ mod locale_more_tests;
 mod stylize;
 mod structure;
 pub mod filter;
+pub mod filter_more;
+pub mod shapes;
+pub mod sparklines_edit;
+mod tail;
+pub mod data_table;
+pub mod scenarios;
+pub mod consolidate;
+pub mod solver;
+pub mod analysis;
+pub mod autoformat;
+pub mod trace;
 pub mod areas;
 pub mod blank;
 pub mod cells;
@@ -249,7 +262,7 @@ pub struct Link {
 pub enum Content {
     Image(Arc<Vec<u8>>),
     Chart(Arc<Chart>),
-    Shape { text: String, fill: Option<Color>, border: Option<Color>, color: Color },
+    Shape(Box<shapes::Shape>),
     Other(String),
 }
 /// Position in cells plus offset in pixels.
@@ -302,6 +315,9 @@ pub struct Sheet {
     pub(crate) no_value: std::collections::BTreeSet<(u32, u32)>,
     /// Formulas that fill several cells at once.
     pub(crate) arrays: arrays::Arrays,
+    /// Multiple operations.
+    pub data_tables: Vec<data_table::DataTable>,
+    pub scenarios: Vec<scenarios::Scenario>,
     pub(crate) formulas: Vec<(u32, u16, Formula)>,
     pub(crate) bases: std::collections::HashMap<u32, (u32, u16, Box<str>)>,
     pub(crate) col_styles: Vec<(u32, u32, u16)>,
@@ -367,6 +383,8 @@ impl Default for Sheet {
             texts: String::new(),
             no_value: Default::default(),
             arrays: Default::default(),
+            data_tables: vec![],
+            scenarios: vec![],
             formulas: vec![],
             bases: Default::default(),
             col_styles: vec![],
@@ -509,6 +527,9 @@ pub struct Print {
     /// Header and footer text, with Excel's codes.
     pub header: String,
     pub footer: String,
+    /// The ones of even pages and of the first page, if they have their own.
+    pub even: Option<header_footer::Pair>,
+    pub first: Option<header_footer::Pair>,
     /// Manual breaks: the row or column starts a page.
     pub breaks: (Vec<u32>, Vec<u32>),
 }
@@ -541,7 +562,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, centered: (false, false), header: String::new(), footer: String::new(), breaks: (vec![], vec![]) }
+        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {
@@ -632,8 +653,11 @@ impl Workbook {
         let num = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.sheets[h].cell(f, c).and_then(|x| self.number(x)));
         let txt = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.visible(&self.sheets[h], f, c)).collect::<Vec<_>>();
         let mut g = g.clone();
+        if let Some(v) = read(&g.title_ref) {
+            g.title = Some(txt(v).join(" "));
+        }
         for (points, s) in g.groups.iter_mut().flat_map(|g| {
-            let points = g.kind == ooxml::chart::Kind::Dispersion;
+            let points = g.kind.is_xy();
             g.series.iter_mut().map(move |s| (points, s))
         }) {
             if let Some(v) = read(&s.refs[0]) {
@@ -647,6 +671,9 @@ impl Workbook {
             }
             if let Some(v) = read(&s.refs[2]) {
                 s.values = num(v).collect();
+            }
+            if let Some(v) = read(&s.size_ref) {
+                s.sizes = num(v).map(|x| x.unwrap_or(0.)).collect();
             }
         }
         g

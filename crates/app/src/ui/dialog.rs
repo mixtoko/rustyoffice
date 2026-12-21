@@ -15,6 +15,9 @@ mod function_wizard;
 mod cell_styles;
 pub(in crate::ui) use cell_styles::style_label;
 mod chart;
+pub(super) use chart::{edit_chart, new_chart};
+mod grid;
+pub(super) use grid::GridOp;
 mod filter_values;
 mod image;
 mod letters;
@@ -26,6 +29,12 @@ pub(super) use letters::{SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERL
 mod mailings;
 mod names;
 mod pages;
+mod header_footer;
+pub(super) mod form;
+mod analysis;
+mod compute;
+pub(super) mod solving;
+pub(super) mod drawings;
 pub(super) mod paragraph;
 #[cfg(test)]
 pub(super) use names::Cmd as NameOp;
@@ -45,6 +54,8 @@ pub(super) enum Act {
     /// The arrow of a field with a list of fonts or sizes.
     Combo(u8, picker::Kind),
     Button(u8),
+    /// Something done to a grid of cells.
+    Grid(u8, GridOp),
     Accept,
     Cancel,
     /// Opens a dialog from a menu.
@@ -69,6 +80,8 @@ pub(super) enum Open {
     NewConditional,
     Validation,
     Chart,
+    /// A new chart in a document or a slide.
+    NewChart,
     Note,
     Link,
     Series,
@@ -126,6 +139,10 @@ pub(super) enum Control {
     Sample(Box<super::letters::Letters>),
     /// Marks of the levels of a list: where each starts and its text does, and if it is the one chosen.
     Marks(Vec<(f32, f32, String, bool)>),
+    /// How a chart looks, in that size.
+    Chart(Box<ooxml::chart::Chart>, f32, f32),
+    /// Cells to type in.
+    Grid(Box<grid::Grid>),
     /// Rows inside a column of that width, next to the rest.
     Column(f32, Vec<Vec<Control>>),
 }
@@ -173,6 +190,7 @@ enum Kind {
     Color,
     Button,
     Tabs,
+    Grid,
 }
 
 /// What is specific to each dialog.
@@ -189,6 +207,10 @@ pub(super) trait Content {
     /// Label of the other one, when there is an accept button.
     fn cancel_button(&self) -> &'static str {
         "Cancelar"
+    }
+    /// Label of the only button, when there is no accept button.
+    fn close_button(&self) -> &'static str {
+        "Cerrar"
     }
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
     /// Applies the choice; on error the dialog stays open and says so.
@@ -239,7 +261,7 @@ const LINE: f32 = 20.;
 
 impl Kind {
     fn is_text(self) -> bool {
-        matches!(self, Kind::TextField | Kind::Lines)
+        matches!(self, Kind::TextField | Kind::Lines | Kind::Grid)
     }
 }
 /// The dialog of a window without tabs.
@@ -343,6 +365,13 @@ impl App {
         d.note = None;
         let r = d.with_content(|q, d| q.accept(self, d));
         match r {
+            // It is working: the dialog that says so goes on top.
+            Ok(()) if self.solving.running() => {
+                self.dialog = self.solving.opening().map(|mut n| {
+                    n.previous = Some(Box::new(d));
+                    *n
+                });
+            }
             // One dialog that leads to another takes its place.
             Ok(()) if d.next.is_some() => self.dialog = d.next.take().map(|n| *n),
             Ok(()) => {
@@ -375,6 +404,7 @@ impl App {
                 Open::NewConditional => self.open_conditional(true),
                 Open::Validation => self.open_validation(),
                 Open::Chart => self.open_chart(),
+                Open::NewChart => self.open_new_chart(),
                 Open::Note => self.open_note(),
                 Open::Link => self.open_link(),
                 Open::Protect(i) => self.open_protect(i, true),
@@ -442,7 +472,7 @@ impl App {
                     return;
                 }
             }
-            Act::Toggle(i) | Act::Choose(i, _) | Act::Color(i, _) | Act::Button(i) => {
+            Act::Toggle(i) | Act::Choose(i, _) | Act::Color(i, _) | Act::Button(i) | Act::Grid(i, _) => {
                 d.focus = i;
                 d.note = None;
                 d.with_content(|q, d| q.touch(self, d, a));
@@ -477,7 +507,9 @@ impl App {
             _ => None,
         });
         let choose = |d: i64| focus.map(|(id, _, e, n)| Act::Choose(id, (e as i64 + d).clamp(0, n.max(1) as i64 - 1) as u16));
+        let in_grid = (kind == Some(Kind::Grid)).then(|| grid::key(d, k, m)).flatten();
         let a = match k {
+            _ if in_grid.is_some() => in_grid.map(|x| Act::Grid(d.focus, x)),
             Key::Esc => Some(Act::Cancel),
             Key::Tab if !d.order.is_empty() => {
                 let n = d.order.len() as i64;
@@ -500,7 +532,7 @@ impl App {
                 Some((id, Kind::Button, ..)) => Some(Act::Button(id)),
                 Some((id, Kind::Color, ..)) => Some(Act::Palette(id)),
                 Some((id, Kind::Options, ..)) => Some(Act::DropDown(id)),
-                Some((id, Kind::TextField | Kind::Lines, ..)) => {
+                Some((id, Kind::TextField | Kind::Lines | Kind::Grid, ..)) => {
                     d.fields.entry(id).or_default().key(k, m, text);
                     None
                 }
@@ -511,7 +543,7 @@ impl App {
             Key::Left | Key::Right if kind == Some(Kind::Tabs) => choose(if k == Key::Left { -1 } else { 1 }),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             _ => {
-                if let Some((id, Kind::TextField | Kind::Lines, ..)) = focus {
+                if let Some((id, Kind::TextField | Kind::Lines | Kind::Grid, ..)) = focus {
                     d.fields.entry(id).or_default().key(k, m, text);
                 }
                 None
@@ -530,10 +562,15 @@ impl App {
     }
     pub(super) fn paste_dialog(&mut self, s: &str) {
         let Some(d) = self.dialog.as_mut() else { return };
+        let in_grid = d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Grid);
+        if in_grid && s.trim_end().contains(['\t', '\n']) {
+            let (tab, s) = (d.tab, grid::Pasted(s.to_string()));
+            return self.give_dialog(tab, Box::new(s));
+        }
         if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Lines) {
             let s: String = s.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect();
             d.fields.entry(d.focus).or_default().insert(&s);
-        } else if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField) {
+        } else if in_grid || d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField) {
             let s: String = s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(2000).collect();
             d.fields.entry(d.focus).or_default().insert(&s);
         }
@@ -547,6 +584,10 @@ impl App {
                 let v = d.from.entry(id).or_default();
                 *v = (*v as i64 + dy.signum() as i64 * 3).max(0) as usize;
             }
+        }
+        let over = d.order.iter().find(|x| x.1 == Kind::Grid && d.bboxes.get(&x.0).is_some_and(|c| inside(*c, mouse.0, mouse.1))).map(|x| x.0);
+        if let Some(id) = over {
+            self.dialog_action(Act::Grid(id, GridOp::Scroll(dy.signum() as i8 * 3)));
         }
     }
 
@@ -563,6 +604,8 @@ impl App {
             Control::Paper(s) => s.height,
             Control::Muted(_) => 20.,
             Control::Tabs { .. } => 30.,
+            Control::Chart(_, _, h) => *h,
+            Control::Grid(g) => g.height(),
             Control::Column(_, v) => v.iter().map(Self::row_height).sum::<f32>() - 8.,
             _ => HEIGHT,
         }
@@ -595,7 +638,7 @@ impl App {
         let mut bx = x + w - 16.;
         let buttons: Vec<(&str, Act)> = match d.what.button() {
             Some(s) => vec![(s, Act::Accept), (d.what.cancel_button(), Act::Cancel)],
-            None => vec![("Cerrar", Act::Cancel)],
+            None => vec![(d.what.close_button(), Act::Cancel)],
         };
         for (i, (s, a)) in buttons.iter().enumerate().rev() {
             let bw = self.width(s, SIZE, false) + 32.;
@@ -822,6 +865,15 @@ impl App {
             Control::Marks(v) => {
                 lists::paint_marks(self, o, [xx, yy, x + w - 16. - xx, ch], &v, t);
                 x + w - 16. - xx
+            }
+            Control::Chart(g, cw, ch) => {
+                self.paint_chart_sample(o, &g, [xx, yy, cw, ch], t);
+                cw + 8.
+            }
+            Control::Grid(g) => {
+                let w = g.width();
+                self.paint_grid(o, d, *g, xx, yy, t);
+                w + 8.
             }
             Control::Figure { prst, side } => {
                 super::impress::preview_shape(o, prst, [xx + 20., yy + side * 0.2, side - 40., side * 0.6], 0xBFD5EE, t.text);

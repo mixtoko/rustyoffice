@@ -280,6 +280,9 @@ impl ReadState<'_> {
                                                 if let Some(fill) = fill {
                                                     let r = l.attr_bool(b"ref").and_then(|r| std::str::from_utf8(r).ok()).and_then(Range::read);
                                                     array = r.filter(|r| r.f1 < MAX_ROWS && r.c1 < MAX_COLS).map(|range| Box::new(Array { range, fill, ..Array::single(0, 0) }));
+                                                    if l.attr_bool(b"t") == Some(b"dataTable") && h.data_tables.len() < 1000 {
+                                                        h.data_tables.extend(crate::data_table::DataTable::read(&|k| l.attr(k).map(|v| v.into_owned())));
+                                                    }
                                                 }
                                                 let on = l.attr_num::<u32>("si").filter(|_| l.attr_bool(b"t") == Some(b"shared"));
                                                 let x = l.text_until_end()?;
@@ -516,7 +519,7 @@ impl ReadState<'_> {
                         }
                         if !matches!(
                             &name[..],
-                            b"sheetPr" | b"sheetProtection" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"hyperlinks"
+                            b"sheetPr" | b"sheetProtection" | b"sheetViews" | b"sheetFormatPr" | b"cols" | b"mergeCells" | b"scenarios" | b"hyperlinks"
                                 | b"conditionalFormatting" | b"dataValidations" | b"autoFilter" | b"drawing" | b"legacyDrawing" | b"tableParts"
                                 | b"pageMargins" | b"pageSetup" | b"printOptions" | b"headerFooter" | b"rowBreaks" | b"colBreaks"
                                 | b"extLst" | b"oleObjects" | b"controls" | b"dimension"
@@ -564,8 +567,7 @@ impl ReadState<'_> {
                                 }
                             }
                             b"headerFooter" => {
-                                let t = |k: &str| n.child(k).map(|x| x.text.to_string()).unwrap_or_default();
-                                (h.print.header, h.print.footer) = (t("oddHeader"), t("oddFooter"));
+                                crate::header_footer::read(&n, &mut h.print);
                             }
                             b"rowBreaks" | b"colBreaks" => {
                                 let v = n.all_items("brk").filter(|b| matches!(b.attr("man"), Some("1" | "true"))).filter_map(|b| b.num("id")).take(5000).collect();
@@ -635,6 +637,7 @@ impl ReadState<'_> {
                                 }
                                 h.width = Axis::new(default_width, v);
                             }
+                            b"scenarios" => h.scenarios = crate::scenarios::read(&n),
                             b"mergeCells" => {
                                 h.merged = n.all_items("mergeCell").filter_map(|m| Range::read(m.attr("ref")?)).collect();
                             }
@@ -656,7 +659,7 @@ impl ReadState<'_> {
                                 h.conditional.extend(v);
                             }
                             b"dataValidations" => h.validations = crate::validation::read(&n),
-                            b"autoFilter" => h.filter = crate::filter::Filter::read(&n),
+                            b"autoFilter" => h.filter = crate::filter::Filter::read(&n, &self.e.dxf),
                             b"drawing" => drawing = n.rel("id").map(String::from),
                             b"tableParts" => tables = n.all_items("tablePart").filter_map(|t| Some(t.rel("id")?.to_string())).collect(),
                             b"extLst" => {
@@ -850,24 +853,8 @@ fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sh
                 }
                 None => Content::Other("Objeto no compatible".into()),
             }
-        } else if let Some(x) = a.child("sp") {
-            let sp = x.child("spPr");
-            let fill = sp.and_then(|s| s.child("solidFill")).and_then(|f| theme.color_dml(f));
-            let sin = sp.is_some_and(|s| s.child("noFill").is_some());
-            Content::Shape {
-                text: x.child("txBody").map(ooxml::chart::dml_text).unwrap_or_default(),
-                fill: fill.or_else(|| (!sin).then(|| x.path(&["style", "fillRef"]).and_then(|f| theme.color_dml(f))).flatten()),
-                border: sp.and_then(|s| s.path(&["ln", "solidFill"])).and_then(|f| theme.color_dml(f)),
-                color: x
-                    .child("txBody")
-                    .and_then(|t| t.find("solidFill"))
-                    .and_then(|f| theme.color_dml(f))
-                    .or_else(|| x.path(&["style", "fontRef"]).and_then(|f| theme.color_dml(f)))
-                    .unwrap_or(0),
-            }
-        } else if a.child("cxnSp").is_some() {
-            h.warnings.push("flechas y líneas no visibles".into());
-            continue;
+        } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
+            Content::Shape(crate::shapes::Shape::read(x, theme).into())
         } else if a.child("grpSp").is_some() {
             Content::Other("Grupo de formas".into())
         } else {

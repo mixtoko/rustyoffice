@@ -88,6 +88,8 @@ pub struct Editor {
     pub(crate) compute: bool,
     /// Cells are being moved with what hangs from them: the header of a table goes too.
     pub(crate) moving: bool,
+    /// The results of the multiple operations are being computed.
+    pub(crate) in_tables: bool,
 }
 
 /// Maximum memory for undo.
@@ -141,9 +143,13 @@ impl Editor {
         let parts = crate::reader::parts(&mut q, &part)?;
         Ok(Self::from_parts(q, parts, part))
     }
+    /// To try values on a copy of a workbook, without a file behind.
+    pub(crate) fn scratch(l: &Workbook) -> Editor {
+        Self::from_parts(Package::new(&[]), vec![String::new(); l.sheets.len()], String::new())
+    }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false }
+        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -182,6 +188,9 @@ impl Editor {
     pub(crate) fn take_graph(&mut self, l: &Workbook) -> Graph {
         self.wait_graph(l);
         self.graph.take().unwrap_or_else(|| Graph::new(l))
+    }
+    pub(crate) fn leave_graph(&mut self, g: Graph) {
+        self.graph = Some(g);
     }
     /// The workbook is replaced: the graph no longer fits.
     pub(crate) fn forget_graph(&mut self) {
@@ -399,6 +408,9 @@ impl Editor {
         what.sort_unstable();
         what.dedup();
         self.recompute(l, &what, &mut photos);
+        if !self.in_tables && l.sheets.iter().any(|h| !h.data_tables.is_empty()) {
+            crate::data_table::refresh(self, l, &changed, &mut photos)?;
+        }
         Ok(photos)
     }
     /// Computes and records for saving whatever changes.

@@ -147,30 +147,7 @@ pub fn refresh_balloons(d: &Document, p: &mut [Page]) {
     }
 }
 
-pub fn translate(o: &mut Command, dx: f32, dy: f32) {
-    match o {
-        Command::Rect { x, y, .. }
-        | Command::Overlay { x, y, .. }
-        | Command::Text { x, y, .. }
-        | Command::Image { x, y, .. }
-        | Command::Clip { x, y, .. } => {
-            *x += dx;
-            *y += dy;
-        }
-        Command::Line { x0, y0, x1, y1, .. } => {
-            *x0 += dx;
-            *x1 += dx;
-            *y0 += dy;
-            *y1 += dy;
-        }
-        Command::Polygon { points, .. } => points.iter_mut().for_each(|p| {
-            p.0 += dx;
-            p.1 += dy;
-        }),
-        Command::Figure(g) => g.transform(&|p| (p.0 + dx, p.1 + dy)),
-        Command::EndClip => {}
-    }
-}
+pub use render::translate;
 
 impl DrawList {
     pub fn put(&mut self, mut d: DrawList, dx: f32, dy: f32) {

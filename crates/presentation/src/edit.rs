@@ -21,6 +21,7 @@ mod show;
 pub use show::{CustomShow, ShowRange, ShowSettings};
 mod outline;
 mod media;
+mod charts;
 pub mod sounds;
 mod sorter;
 pub use media::MediaClip;
@@ -143,6 +144,8 @@ pub struct Editor {
     layouts: Vec<Layout>,
     /// Parts added to the package with their content type (images, copies of charts).
     added: Vec<(String, String)>,
+    /// Parts of the charts that were made or replaced.
+    charts: Vec<String>,
     /// Part names already used, so none is repeated.
     used: HashSet<String>,
     /// Parts the save rewrites, which have to be cleaned up before saving again.
@@ -318,6 +321,7 @@ impl Editor {
             next_rid,
             layouts: vec![],
             added: vec![],
+            charts: vec![],
             used,
             written: vec![],
             en_memoria: Default::default(),
@@ -1322,6 +1326,7 @@ impl Editor {
         put(&mut self.q, &mut written, &rels_path(&pres_part), pres_rels.write());
         put(&mut self.q, &mut written, "[Content_Types].xml", kinds.write());
         self.written = written;
+        let had = self.without_old_charts();
         // Masters no longer in the list stay out of the file, but undoing may ask for them.
         let mut aside = vec![];
         for n in orphans.iter().flat_map(|p| [p.clone(), rels_path(p)]) {
@@ -1336,6 +1341,7 @@ impl Editor {
             };
         }
         self.clean_up();
+        self.restore_charts(had);
         let b = b?;
         self.check(&b)?;
         Ok(b)

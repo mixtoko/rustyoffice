@@ -34,7 +34,7 @@ impl Sheet {
         for (f, c, mut x, e) in v {
             if let Some(n) = &x {
                 let p = (f, c);
-                if let Some(a) = self.arrays.at(f, c).filter(|_| n.array != Fills::Same) {
+                if let Some(a) = self.arrays.at(f, c).filter(|a| n.array != Fills::Same && a.fill != Fill::Table) {
                     emptied(a, &mut clear);
                     r.sets.push((p, None));
                 } else if let Some(a) = self.arrays.filling(f, c).filter(|a| a.is_dynamic() && written.get(&a.anchor()).is_none_or(|same| *same)) {
@@ -77,7 +77,8 @@ impl Editor {
             if v.is_empty() {
                 continue;
             }
-            for a in h.arrays.iter().filter(|a| !a.is_dynamic()) {
+            // Only their own calculation writes in the multiple operations.
+            for a in h.arrays.iter().filter(|a| !a.is_dynamic() && !(self.in_tables && a.fill == Fill::Table)) {
                 let r = a.range;
                 let area = (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64;
                 let touched = if area < v.len() as u64 { (r.f0..=r.f1).any(|f| (r.c0..=r.c1).any(|c| v.contains_key(&(f, c)))) } else { v.keys().any(|p| r.contains(p.0, p.1)) };

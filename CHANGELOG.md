@@ -61,6 +61,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   or copy them, with formulas, merged cells, conditional formatting, validation, charts and names corrected.
 - Row height and column width by number or optimal, fill in four directions, more series and lists,
   format brush, show formulas, paste as link, and the usual spreadsheet shortcuts.
+- Data tools: three-zone headers and footers with fields and first and even pages, page breaks to drag,
+  filters by colour and with criteria in cells, formula tracer and error list, consolidate, scenarios,
+  multiple operations, solver, regression, ANOVA, t and F tests, histogram and table looks.
+- Sparklines and drawn shapes can be inserted and edited, and are kept in XLSX and ODS.
 
 ### RustyImpress and RustyDraw
 - Curves, polygons and polylines, point editing (F8), merging and subtracting shapes, own glue points, fixed guides and a searchable shape library.
@@ -99,6 +103,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - LibreOffice's keyboard shortcuts in each interface language: in English Ctrl+N is now New and
   Ctrl+K a hyperlink (before, bold and italic). Spanish keeps its own, or takes LibreOffice's in
   Preferences. Help > Keyboard Shortcuts lists them, and menus and tooltips show the real ones.
+- Charts in RustyWriter and RustyImpress: insert them, type or paste their data and edit them later,
+  with the same dialog as RustyCalc, now with every option: data labels, stacking, axis scales, second
+  axis, markers, trend lines, error bars, colours by point, smooth lines and rows or columns.
+- New kinds of chart: ring, net, bubbles, stock and columns with lines.
 - Print: odd or even pages, reverse order, greyscale, 1 to 16 pages per sheet, brochures, one side at
   a time, comments in RustyWriter, and handouts and outline in RustyImpress, all seen in the preview.
 - PDF export: PDF/A-2b, image resolution, keywords, and AES-256 passwords and permissions; the
@@ -132,6 +140,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   their tables, embedded charts and objects (as pictures), gradients, free forms and transitions.
 - `.xlsb` workbooks open in RustyCalc (values, formulas, formats, names, notes, charts and pictures)
   and are saved as `.xlsx`.
+
+### Packages
+- New packages: MSI for Windows (x64 and Arm64; for one user or for everyone, with optional "Open with"
+  entries), Snap and Alpine Linux (x86_64 and aarch64). Draft manifests for Snap and Scoop too.
+- Flat OpenDocument, `.xlsb`, template, text, Markdown and HTML files are declared on every system, and
+  never become the default. The `.deb` and `.rpm` recommend the libraries the window needs.
+- The menus of Linux desktops show the programs in English, or in any language of the interface,
+  instead of always in Spanish.
 
 ### Security
 - Foreign clipboard data is parsed under strict limits (size, cells, nesting, time) and can never

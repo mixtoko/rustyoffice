@@ -290,6 +290,13 @@ pub fn tr(s: &str) -> &str {
     }
     translate(l, s)
 }
+/// The interface string in a given language, whatever the current one (`.desktop` files).
+pub fn in_language(l: Lang, s: &str) -> &str {
+    if l == Lang::Es {
+        return s;
+    }
+    translate(l, s)
+}
 #[inline(never)]
 fn translate(l: Lang, s: &str) -> &str {
     match table(l).get(s) {

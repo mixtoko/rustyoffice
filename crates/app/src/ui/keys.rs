@@ -203,6 +203,8 @@ const COMMON: &[Entry] = &[
     Entry(Sheet, "Ctrl+*", ELSEWHERE, "Seleccionar los datos de alrededor"),
     Entry(Sheet, "Ctrl+`", calc_cells::order(CellsOp::Formulas), "Mostrar las fórmulas"),
     Entry(Sheet, "F9", ELSEWHERE, "Volver a calcular"),
+    Entry(Sheet, "Mayús+F9", ELSEWHERE, "Rastrear precedentes"),
+    Entry(Sheet, "Mayús+F5", ELSEWHERE, "Rastrear dependientes"),
     Entry(Sheet, "Alt+=", ELSEWHERE, "Sumar"),
     Entry(Sheet, "F2", ELSEWHERE, "Editar la celda"),
     Entry(Sheet, "Ctrl+Mayús+Intro", ELSEWHERE, "Fórmula matricial en las celdas elegidas"),

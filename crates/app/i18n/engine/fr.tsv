@@ -641,6 +641,11 @@ elige antes una forma con texto	sélectionnez d'abord une forme contenant du tex
 el vídeo y el sonido ya usan el clic para reproducirse	la vidéo et le son utilisent déjà le clic pour la lecture
 no existe esa acción	cette action n'existe pas
 solo se admiten direcciones web y de correo	seules les adresses web et e-mail sont acceptées
+# Charts
+no es un gráfico	ce n'est pas un diagramme
+No hay esa hoja	Cette feuille n'existe pas
+Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Un diagramme boursier a besoin de trois colonnes (maximum, minimum et clôture) ou quatre (ouverture, maximum, minimum et clôture)
+Columnas y líneas	Colonnes et lignes
 # Forms
 Escribe aquí	Écrivez ici
 aquí no cabe un campo	un champ ne tient pas ici
@@ -739,4 +744,72 @@ Alguna forma de dibujo no se guarda en ODT.	Une forme dessinée n'est pas enregi
 Alguna forma de un grupo no se guarda en ODT.	Une forme d'un groupe n'est pas enregistrée en ODT.
 Alguna forma de dibujo no se ve.	Une forme dessinée n'est pas affichée.
 El documento tiene demasiadas formas: algunas no se ven.	Le document contient trop de formes : certaines ne sont pas affichées.
+# Calc: data tools
+Algún dibujo de LibreOffice no se ve.	Un dessin de LibreOffice n’est pas affiché.
+Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Des opérations multiples ne peuvent pas être traduites : leur dernière valeur reste.
+Los grupos de formas de Excel no se guardan en ODS.	Les groupes de formes d’Excel ne sont pas enregistrés en ODS.
+El número de intervalos va de 1 a 1000	Le nombre d’intervalles va de 1 à 1000
+El periodo va de 2 a la cantidad de números	La période va de 2 à la quantité de nombres
+Hacen falta al menos dos columnas con varios números	Il faut au moins deux colonnes avec plusieurs nombres
+Hacen falta al menos dos filas y dos columnas con números	Il faut au moins deux lignes et deux colonnes de nombres
+Hacen falta al menos dos números en cada columna	Il faut au moins deux nombres par colonne
+Hacen falta más filas con datos que variables	Il faut plus de lignes de données que de variables
+Los datos no varían: no hay nada que comparar	Les données ne varient pas : rien à comparer
+No hay números en esas celdas	Aucun nombre dans ces cellules
+Un CSV solo tiene una hoja: guárdalo como Excel u ODS	Un CSV n’a qu’une feuille : enregistrez-le en Excel ou ODS
+«{}» no varía o depende de las otras variables	« {} » ne varie pas ou dépend des autres variables
+Añade al menos un rango de datos	Ajoutez au moins une plage de données
+Desviación estándar de la población	Écart type de la population
+El resultado no cabe en la hoja	Le résultat ne tient pas dans la feuille
+El resultado taparía los datos: elige otro sitio	Le résultat couvrirait les données : choisissez un autre endroit
+En {} solo hay títulos	{} ne contient que des titres
+Hay demasiadas celdas con el mismo título para enlazarlas	Trop de cellules ont le même titre pour les lier
+No hay datos que consolidar	Aucune donnée à consolider
+Son demasiadas celdas para consolidar	Trop de cellules à consolider
+Varianza de la población	Variance de la population
+Ahí ya hay una fórmula matricial u otras operaciones múltiples	Il y a déjà une formule matricielle ou d’autres opérations multiples
+Elige también la fila y la columna con los valores y las fórmulas	Sélectionnez aussi la ligne et la colonne des valeurs et des formules
+Indica al menos una celda de entrada	Indiquez au moins une cellule d’entrée
+La fórmula tiene que estar en la esquina de arriba a la izquierda	La formule doit être dans le coin supérieur gauche
+Las celdas de entrada tienen que estar fuera de la tabla	Les cellules d’entrée doivent être hors du tableau
+Las celdas de entrada tienen que tener valores, no fórmulas	Les cellules d’entrée doivent contenir des valeurs, pas des formules
+Las dos celdas de entrada no pueden ser la misma	Les deux cellules d’entrée ne peuvent pas être identiques
+Las fórmulas tienen que estar en la primera columna	Les formules doivent être dans la première colonne
+Las fórmulas tienen que estar en la primera fila	Les formules doivent être dans la première ligne
+No hay operaciones múltiples en esas celdas	Aucune opération multiple dans ces cellules
+Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Un CSV ne garde pas les opérations multiples : enregistrez-le en Excel ou ODS
+Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Une autre colonne a un filtre spécial (par date, au-dessus de la moyenne…) non applicable ici
+Debajo de los títulos de los criterios tiene que haber condiciones	Il doit y avoir des conditions sous les titres des critères
+La copia no puede caer encima de los datos	La copie ne peut pas recouvrir les données
+Los títulos de los criterios tienen que ser los de los datos	Les titres des critères doivent être ceux des données
+No cabe en la hoja a partir de esa celda	Cela ne tient pas dans la feuille à partir de cette cellule
+El escenario está vacío	Le scénario est vide
+Escribe un nombre para el escenario	Donnez un nom au scénario
+La hoja no tiene escenarios	La feuille n’a pas de scénario
+Ya hay demasiados escenarios	Il y a déjà trop de scénarios
+Un escenario guarda entre 1 y {} celdas	Un scénario garde de 1 à {} cellules
+{} tiene una fórmula: un escenario guarda valores	{} contient une formule : un scénario garde des valeurs
+Eso no es una forma	Ce n’est pas une forme
+Un CSV no guarda formas: guárdalo como Excel u ODS	Un CSV ne garde pas les formes : enregistrez-le en Excel ou ODS
+Ya hay demasiados objetos en la hoja	Il y a déjà trop d’objets dans la feuille
+Con los valores de ahora la fórmula da error: empieza con otros	Avec les valeurs actuelles la formule donne une erreur : partez d’autres
+Con números enteros el modelo tiene que ser lineal	Avec des nombres entiers le modèle doit être linéaire
+El modelo no es lineal: elige el método no lineal	Le modèle n’est pas linéaire : choisissez la méthode non linéaire
+Indica las celdas que pueden cambiar	Indiquez les cellules variables
+La celda objetivo tiene que tener una fórmula	La cellule cible doit contenir une formule
+La solución está vacía	La solution est vide
+Las celdas que cambian tienen que tener valores, no fórmulas	Les cellules variables doivent contenir des valeurs, pas des formules
+Los dos lados de una condición tienen que tener las mismas celdas	Les deux côtés d’une condition doivent avoir autant de cellules
+No hay límite: el resultado puede ser tan grande como se quiera	Il n’y a pas de limite : le résultat peut être aussi grand que voulu
+No hay ningún valor que cumpla todas las condiciones	Aucune valeur ne remplit toutes les conditions
+No se han encontrado valores que cumplan todas las condiciones	Aucune valeur remplissant toutes les conditions n’a été trouvée
+Se tarda demasiado en encontrar la solución	La recherche de la solution est trop longue
+Solo pueden ser enteras o binarias las celdas que cambian	Seules les cellules variables peuvent être entières ou binaires
+Hay {} celdas para {} filas y {} columnas de datos	Il y a {} cellules pour {} lignes et {} colonnes de données
+Los minigráficos van en una fila o en una columna de celdas	Les sparklines vont dans une ligne ou une colonne de cellules
+No hay minigráficos en esas celdas	Aucun sparkline dans ces cellules
+Para una sola celda, los datos tienen que ser una fila o una columna	Pour une seule cellule, les données doivent être une ligne ou une colonne
+Son demasiados minigráficos	Trop de sparklines
+no se puede escribir	écriture impossible
+Un CSV solo guarda valores: guárdalo como Excel u ODS	Un CSV ne garde que des valeurs : enregistrez-le en Excel ou ODS
 las formas libres se ven como rectángulos	les formes libres s'affichent sous forme de rectangles

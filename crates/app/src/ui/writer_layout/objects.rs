@@ -75,6 +75,10 @@ impl App {
         let id = self.writer_layout.object.as_ref().filter(|o| o.tab == self.layout_tab())?.ov.id;
         self.vw_layout()?.with_editor_mut(|e| e.image_data(id)).flatten()
     }
+    /// Id of the chosen object, in this tab.
+    pub(in crate::ui) fn selected_object_id(&self) -> Option<u32> {
+        self.writer_layout.object.as_ref().filter(|s| s.tab == self.layout_tab()).map(|s| s.ov.id)
+    }
     pub(in crate::ui) fn object_selected(&self) -> bool {
         self.writer_layout.object.as_ref().is_some_and(|o| o.tab == self.layout_tab())
     }
@@ -233,6 +237,9 @@ impl App {
         self.writer_layout.object = Some(Selected { tab: id, ov });
         let Some(i) = info else { return false };
         let mut m = vec![op("Ajuste del texto…", "", Action::WriterLayout(Am::WrapMenu))];
+        if self.chosen_chart() {
+            m.insert(0, crate::ui::dialog::edit_chart());
+        }
         if i.image {
             m.extend([op("Girar 90° a la derecha", "", Action::WriterLayout(Am::Rotate(true))), op("Girar 90° a la izquierda", "", Action::WriterLayout(Am::Rotate(false)))]);
         }

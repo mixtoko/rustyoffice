@@ -344,6 +344,9 @@ la tabla sería demasiado grande	a tabela ficaria grande demais
 la diapositiva ya tiene demasiados comentarios	o slide já tem comentários demais
 los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	os comentários deste slide são conversas do PowerPoint: aqui só podem ser lidos
 solo se admiten direcciones web y de correo	só são aceitos endereços web e de e-mail
+# Charts
+No hay esa hoja	Essa planilha não existe
+Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Um gráfico de ações precisa de três colunas (máxima, mínima e fechamento) ou quatro (abertura, máxima, mínima e fechamento)
 # References, tables and sections of the text documents
 esa fuente ya no está	essa fonte não existe mais
 ahí no se puede soltar	não se pode soltar aí
@@ -397,4 +400,27 @@ El documento tiene demasiadas formas: algunas no se ven.	O documento tem muitas 
 Las fórmulas matriciales de varias celdas no pueden ir en una tabla	As fórmulas matriciais de várias células não podem estar em uma tabela
 Las fórmulas matriciales no pueden ocupar celdas combinadas	As fórmulas matriciais não podem ocupar células mescladas
 Un CSV no guarda fórmulas: guárdalo como Excel para usarlas	Um CSV não salva fórmulas: salve-o como Excel para usá-las
+# Calc: data tools
+Los grupos de formas de Excel no se guardan en ODS.	Os grupos de formas do Excel não são salvos em ODS.
+Un CSV solo tiene una hoja: guárdalo como Excel u ODS	Um CSV só tem uma planilha: salve-o como Excel ou ODS
+El resultado no cabe en la hoja	O resultado não cabe na planilha
+La fórmula tiene que estar en la esquina de arriba a la izquierda	A fórmula precisa estar no canto superior esquerdo
+Las celdas de entrada tienen que estar fuera de la tabla	As células de entrada precisam estar fora da tabela
+Las celdas de entrada tienen que tener valores, no fórmulas	As células de entrada precisam ter valores, não fórmulas
+Las fórmulas tienen que estar en la primera columna	As fórmulas precisam estar na primeira coluna
+Las fórmulas tienen que estar en la primera fila	As fórmulas precisam estar na primeira linha
+Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Um CSV não guarda operações múltiplas: salve-o como Excel ou ODS
+Debajo de los títulos de los criterios tiene que haber condiciones	Por baixo dos títulos dos critérios precisa haver condições
+Los títulos de los criterios tienen que ser los de los datos	Os títulos dos critérios precisam ser os dos dados
+No cabe en la hoja a partir de esa celda	Não cabe na planilha a partir dessa célula
+La hoja no tiene escenarios	A planilha não tem cenários
+Un CSV no guarda formas: guárdalo como Excel u ODS	Um CSV não guarda formas: salve-o como Excel ou ODS
+Ya hay demasiados objetos en la hoja	Já há demasiados objetos na planilha
+Con números enteros el modelo tiene que ser lineal	Com números inteiros o modelo precisa ser linear
+La celda objetivo tiene que tener una fórmula	A célula objetivo precisa ter uma fórmula
+Las celdas que cambian tienen que tener valores, no fórmulas	As células variáveis precisam ter valores, não fórmulas
+Los dos lados de una condición tienen que tener las mismas celdas	Os dois lados de uma condição precisam ter as mesmas células
+Solo pueden ser enteras o binarias las celdas que cambian	Só as células variáveis podem ser inteiras ou binárias
+Para una sola celda, los datos tienen que ser una fila o una columna	Para uma só célula, os dados precisam ser uma linha ou uma coluna
+Un CSV solo guarda valores: guárdalo como Excel u ODS	Um CSV só guarda valores: salve-o como Excel ou ODS
 las formas libres se ven como rectángulos	as formas livres são exibidas como retângulos

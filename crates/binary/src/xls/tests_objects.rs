@@ -21,12 +21,12 @@ fn everything_drawn_gets_through() {
     let o = &l.sheets[0].objects;
     let charts: Vec<_> = o.iter().filter_map(|o| if let Content::Chart(g) = &o.content { Some(g) } else { None }).collect();
     assert_eq!(charts.iter().map(|g| g.title.as_deref().unwrap_or("")).collect::<Vec<_>>(), ["Bars", "Stacked", "Lines", "Pie", "Points", "Area"]);
-    assert_eq!(charts[0].val_title.as_deref(), Some("Units"));
-    assert_eq!((charts[0].min, charts[0].max), (Some(0.), Some(40.)));
+    assert_eq!(charts[0].y.title.as_deref(), Some("Units"));
+    assert_eq!((charts[0].y.min, charts[0].y.max), (Some(0.), Some(40.)));
     let pictures: Vec<_> = o.iter().filter_map(|o| if let Content::Image(b) = &o.content { Some(b) } else { None }).collect();
     assert_eq!(pictures.len(), 1);
     assert!(pictures[0].starts_with(b"\x89PNG"));
-    let texts: Vec<_> = o.iter().filter_map(|o| if let Content::Shape { text, fill, .. } = &o.content { Some((text.as_str(), *fill)) } else { None }).collect();
+    let texts: Vec<_> = o.iter().filter_map(|o| if let Content::Shape(s) = &o.content { Some((s.text.as_str(), s.fill)) } else { None }).collect();
     assert_eq!(texts, [("Oval text", Some(0xCCE5FF)), ("Go", Some(0xCCE5FF))]);
 }
 
