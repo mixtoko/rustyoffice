@@ -235,7 +235,8 @@ La hoja es demasiado grande: faltan filas.	El full és massa gran: falten files.
 No se conservan algunas filas ocultas vacías.	No es conserven algunes files ocultes buides.
 Se omitió el formato de algunas filas vacías.	S'ha omès la formatació d'algunes files buides.
 Las formas y dibujos de LibreOffice no se ven.	Les formes i els dibuixos de LibreOffice no es veuen.
-Los gráficos de LibreOffice no se ven todavía.	Els diagrames de LibreOffice encara no es veuen.
+Algún gráfico es de un tipo que no se puede mostrar.	Algun diagrama és d'un tipus que no es pot mostrar.
+Hay demasiados gráficos: faltan algunos.	Hi ha massa diagrames: en falten alguns.
 Las imágenes incrustadas en un ODS plano no se ven.	Les imatges incrustades en un ODS pla no es veuen.
 Algún rango con nombre no se pudo traducir.	Algun interval amb nom no s'ha pogut convertir.
 Falta alguna imagen dentro del archivo.	Falta alguna imatge dins del fitxer.
@@ -258,7 +259,7 @@ Las tablas de Excel se guardan como rangos normales.	Les taules d'Excel es guard
 Las tablas de datos de Excel se guardan como valores.	Les taules de dades d'Excel es guarden com a valors.
 Algún formato condicional no se pudo guardar en ODS.	Alguna formatació condicional no s'ha pogut guardar en ODS.
 Las formas de Excel no se guardan en ODS.	Les formes d'Excel no es guarden en ODS.
-Los gráficos todavía no se guardan en ODS.	Els diagrames encara no es guarden en ODS.
+Algún gráfico no se pudo guardar en ODS.	Algun diagrama no s'ha pogut guardar en ODS.
 # OpenDocument presentations and drawings
 un dibujo no tiene páginas ocultas: se ven todas	un dibuix no té pàgines ocultes: es veuen totes
 las transiciones no se guardan en un dibujo	les transicions no es guarden en un dibuix
@@ -281,8 +282,7 @@ hay demasiadas formas en una diapositiva	hi ha massa formes en una diapositiva
 los objetos 3D no se convierten	els objectes 3D no es converteixen
 los controles no se convierten	els controls no es converteixen
 las imágenes enlazadas fuera del archivo no se convierten	les imatges enllaçades fora del fitxer no es converteixen
-los gráficos y objetos incrustados se convierten en imágenes	els diagrames i objectes incrustats es converteixen en imatges
-los gráficos, objetos y vídeos sin imagen de muestra no se convierten	els diagrames, objectes i vídeos sense imatge de mostra no es converteixen
+los objetos y vídeos sin imagen de muestra no se convierten	els objectes i vídeos sense imatge de mostra no es converteixen
 El archivo no es una presentación de PowerPoint.	El fitxer no és una presentació de PowerPoint.
 alguna diapositiva está dañada y sale vacía	alguna diapositiva està malmesa i ix buida
 las tramas de relleno se ven como color liso	els farciments de trama es veuen com a color pla
@@ -292,7 +292,7 @@ la tinta dibujada a mano no se convierte	la tinta dibuixada a mà no es converte
 alguna imagen enlazada o dañada no se convierte	alguna imatge enllaçada o malmesa no es converteix
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	els vídeos i sons enllaçats fora del fitxer es queden en la seua imatge fixa
 los objetos incrustados se convierten en imágenes	els objectes incrustats es converteixen en imatges
-los gráficos no se convierten	els diagrames no es converteixen
+algún gráfico no se puede convertir	algun diagrama no es pot convertir
 los diagramas SmartArt no se convierten	els diagrames SmartArt no es converteixen
 algún objeto incrustado no se convierte	algun objecte incrustat no es converteix
 los estilos de tabla se aproximan	els estils de taula s'aproximen
@@ -312,7 +312,7 @@ La alineación vertical de la página no se guarda en ODT.	L'alineació vertical
 Hay contenido incrustado de otro formato que no se ve.	Hi ha contingut incrustat d'un altre format que no es veu.
 Las ecuaciones se convierten en texto sencillo.	Les equacions es converteixen en text senzill.
 Las formas de dibujo no se guardan en ODT.	Les formes de dibuix no es guarden en ODT.
-Los gráficos no se guardan en ODT.	Els diagrames no es guarden en ODT.
+Algún gráfico no se pudo guardar en ODT.	Algun diagrama no s'ha pogut guardar en ODT.
 Los diagramas SmartArt no se guardan en ODT.	Els diagrames SmartArt no es guarden en ODT.
 El documento está anidado demasiado hondo.	El document està imbricat massa a fons.
 El documento es demasiado grande.	El document és massa gran.
@@ -321,7 +321,7 @@ Las macros no se ejecutan ni se conservan al guardar.	Les macros no s'executen n
 Las secciones ocultas no se muestran.	Les seccions ocultes no es mostren.
 Los índices se ven como texto: no se actualizan.	Els índexs es veuen com a text: no s'actualitzen.
 Las formas de dibujo no se ven.	Les formes de dibuix no es veuen.
-Los objetos incrustados (gráficos, fórmulas) se ven como imagen fija.	Els objectes incrustats (diagrames, fórmules) es veuen com a imatge fixa.
+Los objetos incrustados se ven como imagen fija.	Els objectes incrustats es veuen com a imatge fixa.
 Algunos objetos incrustados no se ven.	Alguns objectes incrustats no es veuen.
 Las imágenes enlazadas fuera del documento no se ven.	Les imatges enllaçades fora del document no es veuen.
 Una tabla tiene demasiadas filas: se ha cortado.	Una taula té massa files: s'ha retallat.

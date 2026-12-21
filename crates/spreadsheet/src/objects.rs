@@ -342,6 +342,13 @@ impl Editor {
                     measure(e)?;
                     o.anchor = Anchor::OneCell(p, w, al);
                 }
+                "absoluteAnchor" => {
+                    let x = e.child_mut("pos")?;
+                    x.set_attr("x", &((c[0].max(0.) * EMU) as i64).to_string());
+                    x.set_attr("y", &((c[1].max(0.) * EMU) as i64).to_string());
+                    measure(e)?;
+                    o.anchor = Anchor::OneCell(p, w, al);
+                }
                 _ => return None,
             }
             Some(())

@@ -123,7 +123,7 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Formato de celdas: números, alineación, fuente, bordes, relleno, protección.
 - Formato condicional con escalas de color, conjuntos de iconos y barras de datos, y minigráficos.
 - Validación de datos con listas desplegables.
-- Gráficos: crear, cambiar el tipo, datos, títulos, leyenda y colores, mover, cambiar el tamaño.
+- Gráficos: crear, cambiar el tipo, datos, títulos, leyenda y colores, mover, cambiar el tamaño; se conservan como gráficos de verdad en XLSX y ODS (y en DOCX, ODT, PPTX y ODP).
 - Comentarios, hipervínculos y pegado especial.
 - Copiar un rango a LibreOffice Calc, Excel, Google Sheets, un correo o RustyWriter como tabla (valores y formato básico) o como texto separado por tabuladores; las tablas pegadas desde otras hojas de cálculo y páginas web se convierten en celdas con números, negrita, cursiva y colores. Los gráficos y las imágenes se copian como imagen.
 - Asistente de funciones (Ctrl+F2 o el botón fx): categorías, búsqueda, un campo por argumento con su valor al momento y la ayuda en tu idioma. La entrada automática completa el texto con lo ya escrito en la columna.

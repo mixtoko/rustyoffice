@@ -124,7 +124,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Format Cells: numbers, alignment, font, borders, fill, protection.
 - Conditional formatting with colour scales, icon sets and data bars, and sparklines.
 - Data validation with drop-down lists.
-- Charts: create, change the type, data, titles, legend and colours, move, resize.
+- Charts: create, change the type, data, titles, legend and colours, move, resize; kept as real charts in XLSX and ODS (and in DOCX, ODT, PPTX and ODP).
 - Comments, hyperlinks and paste special.
 - Copy a range into LibreOffice Calc, Excel, Google Sheets, a mail or RustyWriter as a table (values and basic formatting) or tab-separated text; tables pasted from other spreadsheets and web pages become cells with numbers, bold, italics and colours. Charts and pictures copy as images.
 - Function Wizard (Ctrl+F2 or the fx button): categories, search, argument fields with live values and help in your language. AutoInput completes text from the same column as you type.

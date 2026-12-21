@@ -55,6 +55,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   charts and pictures copy out as PNG.
 
 ### Every app
+- Charts are kept as real, editable charts in ODS, ODT and ODP, in both directions: type, series,
+  ranges, titles, axes, legend, labels, colours, position and size. In ODS they follow the cells.
 - Old `.doc`, `.xls` and `.ppt` files with a password open with it (XOR, RC4 and RC4 CryptoAPI) and
   are saved in the modern format, encrypted with the same password. Workbooks with Excel's default
   password open without asking.

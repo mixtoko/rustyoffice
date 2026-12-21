@@ -324,3 +324,42 @@ fn warns_about_macros() {
     let c = to_docx(&q.write().unwrap()).unwrap();
     assert!(c.warnings.iter().any(|a| a.contains("macros")), "{:?}", c.warnings);
 }
+
+/// A chart goes from ODT to Word as a chart, with its workbook, and comes back.
+#[test]
+fn charts_round_trip() {
+    let object = crate::chart::sample_object();
+    let frame = |anchor: &str| format!(r#"<text:p>Uno <draw:frame draw:style-name="fr1" {anchor} svg:width="10cm" svg:height="6cm"><draw:object xlink:href="./Object 1"/><draw:image xlink:href="./ObjectReplacements/Object 1"/><svg:desc>Resumen</svg:desc></draw:frame></text:p>"#);
+    let content = format!(
+        r#"<office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink"><office:automatic-styles><style:style style:name="fr1" style:family="graphic"><style:graphic-properties style:wrap="parallel" style:vertical-rel="paragraph"/></style:style></office:automatic-styles><office:body><office:text>{}{}</office:text></office:body></office:document-content>"#,
+        frame(r#"text:anchor-type="as-char""#),
+        frame(r#"text:anchor-type="paragraph" svg:x="1cm" svg:y="2cm""#)
+    );
+    let mut q = ooxml::Package::new(&[("mimetype", "application/vnd.oasis.opendocument.text"), ("content.xml", &content), ("Object 1/content.xml", &object)]);
+    let check = |b: &[u8]| {
+        let r = super::to_docx(b).unwrap();
+        assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+        let mut q = ooxml::Package::from_bytes(r.bytes.clone()).unwrap();
+        let mut v: Vec<String> = q.relationships("word/document.xml").into_values().filter(|r| r.kind == "chart").map(|r| r.target).collect();
+        v.sort();
+        assert_eq!(v, ["word/charts/chart1.xml", "word/charts/chart2.xml"]);
+        for part in v {
+            let g = ooxml::chart::read(&q.xml(&part).unwrap(), &Default::default());
+            crate::chart::check_sample(&g);
+            let book = q.relationships(&part).into_values().next().unwrap().target;
+            assert!(q.exists(&book), "{book}");
+        }
+        let d = q.xml("word/document.xml").unwrap();
+        for k in ["inline", "anchor"] {
+            let f = d.find(k).unwrap();
+            assert!((f.child("extent").unwrap().num::<f64>("cx").unwrap() - 3_600_000.).abs() < 8_000.);
+            assert_eq!(f.child("docPr").and_then(|n| n.attr("descr")), Some("Resumen"));
+        }
+        assert!(d.find("anchor").unwrap().child("wrapSquare").is_some());
+        r.bytes
+    };
+    let docx = check(&q.write().unwrap());
+    let odt = super::from_docx(&docx).unwrap();
+    assert!(odt.warnings.is_empty(), "{:?}", odt.warnings);
+    check(&odt.bytes);
+}
