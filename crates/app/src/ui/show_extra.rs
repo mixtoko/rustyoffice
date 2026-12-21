@@ -19,6 +19,8 @@ pub(in crate::ui) struct ShowExtra {
     /// Slides do not go on by their timings.
     pub manual: bool,
     pub rehearsal: Option<Rehearsal>,
+    /// The slide a jump left.
+    pub last: Option<usize>,
 }
 /// Time spent on each slide while rehearsing.
 pub(in crate::ui) struct Rehearsal {

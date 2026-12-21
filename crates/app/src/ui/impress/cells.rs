@@ -1,0 +1,457 @@
+//! Tables on slides: choosing several cells by dragging over them, merging and splitting, and the
+//! dialog of style, borders, fill and margins.
+use super::super::dialog::{number, Act, Content, Control, Dialog};
+use super::objects::{cm, from_cm, obj, trim, OpO};
+use super::*;
+use ooxml::table_styles::{self, ACCENTS, FAMILIES};
+use presentation::edit::{Border, CellChange, CellRange, TableLook};
+
+const TABS: u8 = 1;
+const FAMILY: u8 = 10;
+const ACCENT: u8 = 11;
+const FLAGS: u8 = 12;
+const CLEAN: u8 = 18;
+const FILL_ON: u8 = 20;
+const FILL: u8 = 21;
+const LINES: u8 = 22;
+const WIDTH: u8 = 23;
+const INK: u8 = 24;
+const ANCHOR: u8 = 25;
+const MARGIN: u8 = 26;
+const ROWS: u8 = 30;
+const COLS: u8 = 31;
+const WIDTHS: [f32; 8] = [0.25, 0.5, 0.75, 1., 1.5, 2.25, 3., 4.5];
+
+/// Cells chosen by dragging, while writing in a table: from one to another.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(in crate::ui) struct ChosenCells {
+    pub shape: u32,
+    pub from: (usize, usize),
+    pub to: (usize, usize),
+}
+
+impl SlidesView {
+    /// Cells chosen in the table being written in, grown to hold the merged ones whole.
+    pub(super) fn chosen_cells(&self) -> Option<(u32, CellRange)> {
+        let t = self.text.as_ref()?;
+        let c = self.extra.cells.filter(|c| c.shape == t.shape)?;
+        let mut g = CellRange::new(c.from, c.to);
+        let cells = &self.shape(t.shape)?.cells;
+        loop {
+            let was = g;
+            for x in cells {
+                let (r1, c1) = (x.row + x.rows.max(1) - 1, x.col + x.cols.max(1) - 1);
+                if x.row <= g.last_row && r1 >= g.row && x.col <= g.last_col && c1 >= g.col {
+                    g = CellRange { row: g.row.min(x.row), col: g.col.min(x.col), last_row: g.last_row.max(r1), last_col: g.last_col.max(c1) };
+                }
+            }
+            if g == was {
+                return Some((t.shape, g));
+            }
+        }
+    }
+    /// The table and cells an order applies to: those chosen, or the one written in or clicked.
+    pub(super) fn table_target(&self) -> Option<(u32, CellRange)> {
+        if let Some(c) = self.chosen_cells() {
+            return Some(c);
+        }
+        let id = self.text.as_ref().map(|t| t.shape).or(self.sel.first().copied())?;
+        let at = self.current_cell().or(self.extra.menu_cell)?;
+        let c = self.shape(id)?.cells.iter().find(|c| (c.row, c.col) == at)?;
+        Some((id, CellRange { row: c.row, col: c.col, last_row: c.row + c.rows.max(1) - 1, last_col: c.col + c.cols.max(1) - 1 }))
+    }
+    /// Texts a format order changes in a table: the chosen cells, or all if it is chosen whole.
+    pub(super) fn table_bodies(&self, id: u32) -> Option<Vec<u32>> {
+        let cells = &self.shape(id)?.cells;
+        if cells.is_empty() {
+            return None;
+        }
+        match (self.chosen_cells().filter(|c| c.0 == id), &self.text) {
+            (Some((_, g)), _) => Some(cells.iter().filter(|c| g.holds(c.row, c.col)).map(|c| c.text.body).collect()),
+            (None, Some(t)) if t.shape == id => None,
+            _ => Some(cells.iter().map(|c| c.text.body).collect()),
+        }
+    }
+    /// While dragging in a table: over another cell, cells are chosen instead of text.
+    pub(super) fn drag_cells(&mut self, sx: f32, sy: f32) -> bool {
+        let Some(t) = self.text.clone() else { return false };
+        let Some(from) = self.current_cell() else { return false };
+        let Some(to) = self.cell_at(t.shape, sx, sy).map(|c| (c.row, c.col)) else { return false };
+        if from == to && self.extra.cells.is_none() {
+            return false;
+        }
+        self.extra.cells = Some(ChosenCells { shape: t.shape, from, to });
+        if let Some(t) = &mut self.text {
+            t.cur = t.anchor;
+        }
+        true
+    }
+    pub(super) fn cells_layer(&self, o: &mut Vec<Command>, t: &Theme) {
+        let Some((id, g)) = self.chosen_cells() else { return };
+        let k = self.position.k;
+        for c in self.shape(id).into_iter().flat_map(|f| &f.cells).filter(|c| g.holds(c.row, c.col)) {
+            let p = self.to_screen(None, (c.bbox[0], c.bbox[1]));
+            o.push(Command::Overlay { x: p.0, y: p.1, w: c.bbox[2] * k, h: c.bbox[3] * k, color: t.accent, alpha: 0.3 });
+        }
+    }
+}
+
+struct TableFormat {
+    page: usize,
+    id: u32,
+    range: CellRange,
+    /// How many cells it applies to, if it is not the whole table.
+    some: Option<usize>,
+    /// The style is one of those offered.
+    known: bool,
+    family: usize,
+    accent: usize,
+    flags: [bool; 6],
+    before: TableLook,
+    clean: bool,
+    fill_on: bool,
+    fill: Option<u32>,
+    lines: usize,
+    width: usize,
+    ink: u32,
+    anchor: usize,
+}
+struct Split {
+    id: u32,
+    cell: (usize, usize),
+}
+
+impl App {
+    /// Runs an order on the table and leaves the cells chosen as they were.
+    fn on_table<T>(&mut self, f: impl FnOnce(&mut Editor, usize, u32, CellRange) -> Result<T, String>) -> Option<T> {
+        let fonts = &mut self.fonts;
+        let target = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+            Some(View::Slides(v)) => {
+                v.ensure(fonts);
+                v.table_target()
+            }
+            _ => None,
+        };
+        let Some((id, g)) = target else {
+            self.notify("Pulsa antes en una celda de la tabla");
+            return None;
+        };
+        self.with_slides(|v, _| {
+            let r = f(v.editor.as_mut().ok_or("no se puede editar")?, v.current, id, g)?;
+            if v.text.is_none() {
+                v.extra.menu_cell = Some((g.row, g.col));
+            }
+            Ok(r)
+        })
+    }
+    pub(super) fn merge_cells(&mut self) {
+        if self.on_table(|e, i, id, g| e.merge_cells(i, id, g)).is_some() {
+            if let Some(v) = self.slides() {
+                v.extra.cells = None;
+            }
+        }
+    }
+    /// Takes away the text of the cells chosen.
+    pub(super) fn empty_cells(&mut self) {
+        self.with_slides(|v, f| {
+            let Some((id, _)) = v.chosen_cells() else { return Ok(()) };
+            let (i, bodies) = (v.current, v.table_bodies(id).unwrap_or_default());
+            v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
+                for b in bodies {
+                    let end = e.text_end(i, b);
+                    if end != BodyPos::default() {
+                        e.delete_text(i, id, b, BodyPos::default(), end)?;
+                    }
+                }
+                Ok(())
+            })?;
+            if let Some(t) = &mut v.text {
+                (t.cur, t.anchor) = Default::default();
+            }
+            v.relayout(id, f);
+            Ok(())
+        });
+    }
+    pub(super) fn split_cell(&mut self, rows: usize, cols: usize) {
+        self.on_table(|e, i, id, g| e.split_cell(i, id, (g.row, g.col), rows, cols));
+    }
+    pub(super) fn even_lines(&mut self, rows: bool) {
+        self.on_table(|e, i, id, g| {
+            // With one row (or column), all of them.
+            let (a, b) = if rows { (g.row, g.last_row) } else { (g.col, g.last_col) };
+            e.even_lines(i, id, rows, if a == b { (0, usize::MAX) } else { (a, b) })
+        });
+    }
+    pub(super) fn open_split(&mut self) {
+        let Some((id, g)) = self.slides().and_then(|v| v.table_target()) else { return self.notify("Pulsa antes en una celda de la tabla") };
+        let (r, c) = (g.last_row - g.row + 1, g.last_col - g.col + 1);
+        let c = if (r, c) == (1, 1) { 2 } else { c };
+        self.open_dialog(Box::new(Split { id, cell: (g.row, g.col) }), vec![(ROWS, r.to_string()), (COLS, c.to_string())], ROWS);
+    }
+    /// Fill colour of the table or of its chosen cells. False if no table is chosen.
+    pub(super) fn fill_cells(&mut self, c: Option<u32>) -> bool {
+        let Some(v) = self.slides() else { return false };
+        let Some(id) = v.text.as_ref().map(|t| t.shape).or(v.sel.first().copied()).filter(|id| v.shape(*id).is_some_and(|f| !f.cells.is_empty())) else { return false };
+        let g = match (v.text.is_some(), v.table_target()) {
+            (true, Some((_, g))) => g,
+            _ => CellRange { last_row: usize::MAX, last_col: usize::MAX, ..Default::default() },
+        };
+        self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_cells(v.current, id, g, CellChange { fill: Some(c), ..Default::default() }));
+        true
+    }
+    pub(super) fn open_table_format(&mut self, page: u8) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let fonts = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        v.ensure(fonts);
+        let id = v.text.as_ref().map(|t| t.shape).or(v.sel.first().copied()).filter(|id| v.shape(*id).is_some_and(|f| !f.cells.is_empty()));
+        let Some(id) = id else { return self.notify("Elige antes una tabla") };
+        let target = v.text.as_ref().and_then(|_| v.table_target());
+        let cells = v.shape(id).map(|f| f.cells.clone()).unwrap_or_default();
+        let whole = CellRange { last_row: usize::MAX, last_col: usize::MAX, ..Default::default() };
+        let range = target.map_or(whole, |t| t.1);
+        let some = target.map(|t| cells.iter().filter(|c| t.1.holds(c.row, c.col)).count());
+        let first = cells.iter().find(|c| range.holds(c.row, c.col));
+        let i = v.current;
+        let Some(look) = v.editor.as_mut().and_then(|e| e.table_look(i, id)) else { return };
+        let style = table_styles::of(&look.style);
+        let (family, accent) = style.map_or((0, 0), |s| (FAMILIES.iter().position(|f| f.1 == s.0).unwrap_or(0), s.1));
+        let margins = first.map_or([7.2, 3.6, 7.2, 3.6], |c| c.text.frame.insets);
+        let what = TableFormat { page: page as usize % 2, id, range, some, known: style.is_some(), family, accent, flags: look.flags, before: look, clean: true, fill_on: false, fill: Some(0xDDEBF7), lines: 0, width: 3, ink: 0, anchor: 0 };
+        self.open_dialog(Box::new(what), (0..4).map(|k| (MARGIN + k as u8, cm(margins[k]))).collect(), if page % 2 == 0 { FAMILY } else { FILL_ON });
+    }
+    /// Entries of a table in the right-click menu, after rows and columns.
+    pub(super) fn cell_menu(&self) -> Vec<bar::Choice> {
+        let Some(View::Slides(v)) = self.tabs.get(self.current).map(|p| &p.view) else { return vec![] };
+        let Some((id, g)) = v.table_target() else { return vec![] };
+        let count = v.shape(id).map_or(0, |f| f.cells.iter().filter(|c| g.holds(c.row, c.col)).count());
+        let mut o = vec![rule()];
+        if count > 1 {
+            o.push(op("Combinar celdas", "", obj(OpO::Merge)));
+        } else if g.row != g.last_row || g.col != g.last_col {
+            o.push(op("Separar las celdas combinadas", "", obj(OpO::Split)));
+        }
+        o.extend([op("Dividir celda…", "", obj(OpO::SplitDialog)), op("Igualar el alto de las filas", "", obj(OpO::Even(true))), op("Igualar el ancho de las columnas", "", obj(OpO::Even(false))), op("Estilo de tabla…", "", obj(OpO::TableDialog(0))), op("Formato de celdas…", "", obj(OpO::TableDialog(1)))]);
+        o
+    }
+}
+
+fn tag(s: &str) -> Control {
+    Control::Column(150., vec![vec![Control::Label(s.into())]])
+}
+impl Content for TableFormat {
+    fn title(&self) -> String {
+        "Formato de tabla".into()
+    }
+    fn width(&self) -> f32 {
+        540.
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let list = |s: &[&str]| s.iter().map(|s| crate::lang::tr(s).to_string()).collect::<Vec<_>>();
+        let mut v = vec![vec![Control::Tabs { id: TABS, options: vec!["Estilo", "Celdas"], selected: self.page }]];
+        if self.page == 0 {
+            v.push(vec![tag("Estilo"), Control::Dropdown { id: FAMILY, width: 200., options: list(&FAMILIES.map(|f| f.0)), selected: self.family }]);
+            if self.family < 4 {
+                let names = (1..ACCENTS.len()).map(|k| trf!("Énfasis {}", k)).chain([crate::lang::tr("Texto").to_string()]).collect();
+                v.push(vec![tag("Color del tema"), Control::Dropdown { id: ACCENT, width: 200., options: names, selected: self.accent }]);
+            }
+            let flag = |k: usize, s: &str| Control::Column(230., vec![vec![Control::Checkbox { id: FLAGS + k as u8, text: s.into(), on: self.flags[k] }]]);
+            v.push(vec![flag(0, "Fila de encabezado"), flag(3, "Primera columna")]);
+            v.push(vec![flag(1, "Fila de totales"), flag(4, "Última columna")]);
+            v.push(vec![flag(2, "Filas con bandas"), flag(5, "Columnas con bandas")]);
+            v.push(vec![Control::Checkbox { id: CLEAN, text: "Quitar los colores y bordes propios de las celdas".into(), on: self.clean }]);
+            if !self.known {
+                v.push(vec![Control::Muted("El estilo que tiene es de otro programa: se conserva si no eliges uno".into())]);
+            }
+            return v;
+        }
+        v.push(vec![Control::Muted(match self.some {
+            Some(1) => crate::lang::tr("Se aplica a la celda en la que escribes").to_string(),
+            Some(n) => trf!("Se aplica a {} celdas", n),
+            None => crate::lang::tr("Se aplica a toda la tabla").to_string(),
+        })]);
+        let mut fill = vec![Control::Column(230., vec![vec![Control::Checkbox { id: FILL_ON, text: "Cambiar el relleno".into(), on: self.fill_on }]])];
+        if self.fill_on {
+            fill.push(Control::Color { id: FILL, color: self.fill });
+        }
+        v.push(fill);
+        v.push(vec![tag("Bordes"), Control::Dropdown { id: LINES, width: 200., options: list(&["Sin cambios", "Todos", "Exterior", "Interior", "Ninguno"]), selected: self.lines }]);
+        if (1..4).contains(&self.lines) {
+            v.push(vec![tag("Grosor"), Control::Dropdown { id: WIDTH, width: 100., options: WIDTHS.iter().map(|w| format!("{} pt", trim(*w))).collect(), selected: self.width }, Control::Color { id: INK, color: Some(self.ink) }]);
+        }
+        v.push(vec![tag("Texto en vertical"), Control::Dropdown { id: ANCHOR, width: 200., options: list(&["Sin cambios", "Arriba", "En el centro", "Abajo"]), selected: self.anchor }]);
+        let pair = |a: &str, x: u8, b: &str, y: u8| vec![tag(a), Control::TextField { id: x, width: 70. }, tag(b), Control::TextField { id: y, width: 70. }];
+        v.push(pair("Margen izquierdo (cm)", MARGIN, "Margen derecho (cm)", MARGIN + 2));
+        v.push(pair("Margen superior (cm)", MARGIN + 1, "Margen inferior (cm)", MARGIN + 3));
+        v
+    }
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+        match a {
+            Act::Choose(TABS, k) => self.page = k as usize % 2,
+            Act::Choose(FAMILY, k) => (self.family, self.known) = (k as usize % FAMILIES.len(), true),
+            Act::Choose(ACCENT, k) => (self.accent, self.known) = (k as usize % ACCENTS.len(), true),
+            Act::Toggle(CLEAN) => self.clean = !self.clean,
+            Act::Toggle(FILL_ON) => self.fill_on = !self.fill_on,
+            Act::Toggle(k) if (FLAGS..FLAGS + 6).contains(&k) => self.flags[(k - FLAGS) as usize] ^= true,
+            Act::Color(FILL, c) => self.fill = c,
+            Act::Color(INK, c) => self.ink = c.unwrap_or(0),
+            Act::Choose(LINES, k) => self.lines = k as usize,
+            Act::Choose(WIDTH, k) => self.width = k as usize % WIDTHS.len(),
+            Act::Choose(ANCHOR, k) => self.anchor = k as usize,
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let style = if self.known { table_styles::id(FAMILIES[self.family].1, self.accent) } else { self.before.style.clone() };
+        // The same style written in another way (small letters) is not a change.
+        let style = if style.eq_ignore_ascii_case(&self.before.style) { self.before.style.clone() } else { style };
+        let look = TableLook { style, flags: self.flags };
+        let mut c = CellChange { fill: self.fill_on.then_some(self.fill), ..Default::default() };
+        let line: Border = (self.lines < 4).then_some((WIDTHS[self.width], self.ink));
+        if matches!(self.lines, 1 | 2 | 4) {
+            c.outside = [Some(line); 4];
+        }
+        if matches!(self.lines, 1 | 3 | 4) {
+            c.inside = [Some(line); 2];
+        }
+        c.anchor = self.anchor.checked_sub(1).map(|k| k as u8);
+        let first = app.slides().and_then(|v| v.shape(self.id)?.cells.iter().find(|c| self.range.holds(c.row, c.col)).map(|c| c.text.frame.insets)).unwrap_or_default();
+        for k in 0..4 {
+            let s = d.text(MARGIN + k as u8).trim();
+            if s != cm(first[k]) {
+                c.margins[k] = Some(from_cm(number(s).filter(|v| (0.0..=100.).contains(v)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", s, 0, 100))?));
+            }
+        }
+        let (id, range, clean, changed) = (self.id, self.range, self.clean, look != self.before);
+        app.with_slides(|v, _| {
+            let i = v.current;
+            v.editor.as_mut().ok_or("no se puede editar")?.group(|e| {
+                if changed {
+                    let other = !look.style.eq_ignore_ascii_case(&e.table_look(i, id).unwrap_or_default().style);
+                    e.set_table_look(i, id, &look, clean && other)?;
+                }
+                if c != CellChange::default() {
+                    e.set_cells(i, id, range, c)?;
+                }
+                Ok(())
+            })
+        });
+        Ok(())
+    }
+}
+impl Content for Split {
+    fn title(&self) -> String {
+        "Dividir celda".into()
+    }
+    fn width(&self) -> f32 {
+        320.
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        vec![vec![tag("Filas"), Control::TextField { id: ROWS, width: 70. }], vec![tag("Columnas"), Control::TextField { id: COLS, width: 70. }]]
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let n = |id: u8| number(d.text(id)).filter(|v| (1.0..=50.).contains(v)).map(|v| v.round() as usize).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(id).trim(), 1, 50));
+        let (r, c, id, cell) = (n(ROWS)?, n(COLS)?, self.id, self.cell);
+        app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.split_cell(v.current, id, cell, r, c));
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::tests::Bench;
+
+    fn bench() -> (Bench, u32) {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        let v = b.app.slides().unwrap();
+        let id = v.editor.as_mut().unwrap().insert_table(0, 3, 3).unwrap();
+        v.sel = vec![id];
+        b.paint();
+        (b, id)
+    }
+    fn center(b: &mut Bench, id: u32, r: usize, c: usize) -> (f32, f32) {
+        let v = b.app.slides().unwrap();
+        let x = v.shape(id).unwrap().cells.iter().find(|x| (x.row, x.col) == (r, c)).unwrap().bbox;
+        v.to_screen(None, (x[0] + x[2] / 2., x[1] + x[3] / 2.))
+    }
+    fn choose(b: &mut Bench, id: u32, from: (usize, usize), to: (usize, usize)) {
+        let (p, q) = (center(b, id, from.0, from.1), center(b, id, to.0, to.1));
+        b.app.move_to(p.0, p.1);
+        b.app.press(p.0, p.1, Mods::default(), 1);
+        b.app.move_to(q.0, q.1);
+        b.paint();
+        b.app.release(q.0, q.1);
+        b.paint();
+    }
+    fn count(b: &mut Bench, id: u32) -> usize {
+        b.paint();
+        b.app.slides().unwrap().shape(id).unwrap().cells.len()
+    }
+
+    #[test]
+    fn drag_merge_and_split() {
+        let (mut b, id) = bench();
+        choose(&mut b, id, (0, 0), (1, 1));
+        assert_eq!(b.app.slides().unwrap().chosen_cells(), Some((id, CellRange::new((0, 0), (1, 1)))));
+        assert_eq!(b.app.cell_menu()[1].order, Some(obj(OpO::Merge)));
+        b.app.make(obj(OpO::Merge));
+        assert_eq!(count(&mut b, id), 6);
+        // Below the merged cell, as many rows as it takes and with its columns; then separate cells.
+        b.app.make(Action::Impress(Op::Table(1)));
+        assert_eq!(count(&mut b, id), 10);
+        b.app.slides().unwrap().extra.menu_cell = Some((0, 0));
+        assert_eq!(b.app.cell_menu()[1].order, Some(obj(OpO::Split)));
+        b.app.make(obj(OpO::Split));
+        assert_eq!(count(&mut b, id), 13);
+        b.app.make(obj(OpO::SplitDialog));
+        b.app.dialog_action(Act::Accept);
+        assert_eq!(count(&mut b, id), 14);
+    }
+    #[test]
+    fn format_of_several_cells_at_once() {
+        let (mut b, id) = bench();
+        choose(&mut b, id, (1, 0), (2, 1));
+        b.app.make(Action::Color(true, Some(0x112233)));
+        b.app.make(Action::HAlign(2));
+        b.paint();
+        let v = b.app.slides().unwrap();
+        let right = v.shape(id).unwrap().cells.iter().filter(|c| c.text.paragraphs[0].align == 2).count();
+        assert_eq!(right, 4);
+        let e = v.editor.as_mut().unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+        let s = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+        assert_eq!(s.matches("112233").count(), 4);
+        // Supr empties them.
+        b.app.key(Key::Delete, Mods::default(), None);
+        assert_eq!(count(&mut b, id), 9);
+        assert!(b.app.slides().unwrap().chosen_cells().is_some());
+    }
+    #[test]
+    fn dialog() {
+        let (mut b, id) = bench();
+        b.app.make(obj(OpO::TableDialog(0)));
+        b.paint();
+        b.app.dialog_action(Act::Choose(FAMILY, 1));
+        b.app.dialog_action(Act::Choose(ACCENT, 2));
+        b.app.dialog_action(Act::Toggle(FLAGS + 3));
+        b.app.dialog_action(Act::Choose(TABS, 1));
+        b.paint();
+        b.app.dialog_action(Act::Choose(LINES, 2));
+        b.app.dialog.as_mut().unwrap().set(MARGIN, "1");
+        b.app.dialog_action(Act::Accept);
+        b.paint();
+        let v = b.app.slides().unwrap();
+        assert!((v.shape(id).unwrap().cells[0].text.frame.insets[0] - 28.35).abs() < 0.1);
+        let l = v.editor.as_mut().unwrap().table_look(0, id).unwrap();
+        assert_eq!(table_styles::of(&l.style), Some((table_styles::Family::Light, 2)));
+        assert_eq!(l.flags, [true, false, true, true, false, false]);
+        b.app.make(Action::Undo);
+        let l = b.app.slides().unwrap().editor.as_mut().unwrap().table_look(0, id).unwrap();
+        assert_eq!(table_styles::of(&l.style), Some((table_styles::Family::Medium, 0)));
+    }
+}

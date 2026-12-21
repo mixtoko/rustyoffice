@@ -60,6 +60,9 @@ impl SlidesView {
         self.layer(&mut o, t);
         self.badges(&mut o, f, t);
         self.media_marks(&mut o);
+        self.crop_layer(&mut o);
+        self.cells_layer(&mut o, t);
+        self.comments_layer(&mut o, f, t);
         self.drawing_layer(&mut o, t);
         self.draw_overlays(&mut o, f, t);
         painter.paint(l, &o, e, 0., 0.);
@@ -209,6 +212,9 @@ impl SlidesView {
             let master = if type_text { Dash::Dashed } else { Dash::Solid };
             for k in 0..4 {
                 line(o, c[k], c[(k + 1) % 4], t.accent, master);
+            }
+            if self.extra.crop == Some(fv.id) {
+                continue;
             }
             if !type_text && self.gesture == Gesture::Nothing || matches!(self.gesture, Gesture::Move { .. }) && !type_text {
                 for (px, py) in self.handles(fv) {
@@ -413,6 +419,7 @@ impl App {
         let height = bar::FORMAT_BAR_HEIGHT;
         o.push(Command::Rect { x: 0., y, w: aw, h: height, color: t.bar });
         o.push(Command::Rect { x: 0., y: y + height - 1. / self.e, w: aw, h: 1. / self.e, color: t.line });
+        let brush = self.brush.is_some();
         let Some(v) = self.slides() else { return };
         let e = v.appearance();
         let m = y + height / 2.;
@@ -428,6 +435,7 @@ impl App {
         let v = vec![
             I(Icon::Undo, false, Action::Undo),
             I(Icon::Redo, false, Action::Redo),
+            I(Icon::Brush, brush, Action::Letters(letters::Op::Brush)),
             Separator,
             L("Nueva".into(), 66., p(Op::NewSlideMenu)),
             L("Insertar".into(), 78., p(Op::InsertMenu)),
@@ -442,6 +450,7 @@ impl App {
             T("S", e.underline, Action::Underline),
             I(Icon::Char(e.color), false, Action::MenuColor(false)),
             I(Icon::Fill(None), false, Action::MenuColor(true)),
+            T("x²", e.position != 0, Action::Letters(letters::Op::Menu)),
             L("Contorno".into(), 86., p(Op::OutlineMenu)),
             Separator,
             I(Icon::Left, e.align == 0, Action::HAlign(0)),
@@ -453,6 +462,7 @@ impl App {
             I(Icon::Numbers, e.list == 2, Action::ListText(true)),
             I(Icon::Indent(false), false, Action::Indent(-1)),
             I(Icon::Indent(true), false, Action::Indent(1)),
+            L("Lista".into(), 60., p(Op::Extra(super::OpX::Obj(super::OpO::ListMenu)))),
             Separator,
             L("Organizar".into(), 90., p(Op::ArrangeMenu)),
             L("Diseño".into(), 72., p(Op::LayoutMenu)),

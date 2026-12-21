@@ -59,7 +59,7 @@ impl SlidesView {
         if self.tool().is_some() {
             return Cursor::Crosshair;
         }
-        if self.grip_at(x, y).is_some() {
+        if self.crop_grip(x, y).is_some() || self.grip_at(x, y).is_some() {
             return Cursor::Crosshair;
         }
         if let Some((_, a)) = self.handle_at(x, y) {
@@ -124,7 +124,7 @@ fn over(f: &ShapeView, sx: f32, sy: f32, tol: f32) -> bool {
     x >= a - t && x <= a + w + t && y >= b - t && y <= b + h + t
 }
 /// New box when dragging a handle. With Shift, the corners keep the aspect ratio.
-fn resized_box(c: [f32; 4], handle: u8, d: (f32, f32), shift: bool) -> [f32; 4] {
+pub(super) fn resized_box(c: [f32; 4], handle: u8, d: (f32, f32), shift: bool) -> [f32; 4] {
     let [mut x0, mut y0, w, h] = c;
     let (mut x1, mut y1) = (x0 + w, y0 + h);
     let (left, right, up, bottom) = (matches!(handle, 0 | 6 | 7), matches!(handle, 2 | 3 | 4), matches!(handle, 0..=2), matches!(handle, 4..=6));
@@ -157,6 +157,13 @@ fn resized_box(c: [f32; 4], handle: u8, d: (f32, f32), shift: bool) -> [f32; 4] 
     }
     let (a, b) = (x0.min(x1), y0.min(y1));
     [a, b, (x1 - x0).abs().max(1.), (y1 - y0).abs().max(if h <= 0. { 0. } else { 1. })]
+}
+/// The word at a place of a text.
+pub(super) fn word_at(s: &str, i: usize) -> (usize, usize) {
+    let next = s.get(i..).and_then(|r| r.chars().next()).map_or(0, |c| c.len_utf8());
+    let a = neighbor(s, (i + next).min(s.len()), -1, true);
+    let b = neighbor(s, i, 1, true);
+    (a, s[..b].trim_end().len().max(a))
 }
 /// Neighbouring letter in a text, or the start or end of the word.
 fn neighbor(t: &str, i: usize, d: i32, word: bool) -> usize {
@@ -235,6 +242,23 @@ impl App {
         let (v, f) = self.slides_view()?;
         v.ensure(f);
         let (sx, sy) = v.to_slide(x, y);
+        if v.tool().is_none() {
+            if let Some(k) = v.comment_at(x, y) {
+                v.gesture = Gesture::Comment { k, from: (sx, sy), d: (0., 0.) };
+                return None;
+            }
+        }
+        if let Some(g) = v.crop_grip(x, y) {
+            v.gesture = g;
+            return None;
+        }
+        v.extra.crop = None;
+        // Shift in a table chooses up to another cell.
+        if m.shift && v.text.is_some() && v.drag_cells(sx, sy) {
+            v.gesture = Gesture::Text;
+            return None;
+        }
+        v.extra.cells = None;
         // While typing: the cursor is placed or text is selected.
         if let Some(t) = v.text.clone() {
             // Another cell of the same table.
@@ -291,7 +315,9 @@ impl App {
                 return None;
             }
             let c = v.shape(id).map_or([0.; 4], |f| f.bbox);
-            v.gesture = Gesture::Size { id, handle, bbox0: c, bbox: c, from: (sx, sy), shift: m.shift };
+            // Pictures and what is set so keep their proportions; Shift does the opposite.
+            let keep = v.shape(id).is_some_and(|f| f.look.keep_ratio);
+            v.gesture = Gesture::Size { id, handle, bbox0: c, bbox: c, from: (sx, sy), shift: m.shift != keep };
             return None;
         }
         match v.shape_at(sx, sy) {
@@ -362,6 +388,7 @@ impl App {
                 v.gesture = Gesture::Frame { from, until: (sx, sy) };
                 Cursor::Arrow
             }
+            Gesture::Text if v.drag_cells(sx, sy) => Cursor::Arrow,
             Gesture::Text => {
                 if let Some(id) = v.text.as_ref().map(|t| t.shape) {
                     let p = v.pos_at(id, sx, sy);
@@ -395,6 +422,14 @@ impl App {
                     }
                     v.gesture = Gesture::Rotate { id, g0, g: g.rem_euclid(360.), shift };
                 }
+                Cursor::Hand
+            }
+            Gesture::Crop { .. } => {
+                v.crop_drag(sx, sy);
+                Cursor::Crosshair
+            }
+            Gesture::Comment { k, from, .. } => {
+                v.gesture = Gesture::Comment { k, from, d: if still { (0., 0.) } else { (sx - from.0, sy - from.1) } };
                 Cursor::Hand
             }
             Gesture::Nothing => Cursor::Arrow,
@@ -447,6 +482,8 @@ impl App {
                     Ok(())
                 });
             }
+            g @ Gesture::Crop { .. } => self.crop_release(g),
+            Gesture::Comment { k, d, .. } => self.comment_release(k, d),
             g @ (Gesture::Create { .. } | Gesture::Freehand { .. } | Gesture::Endpoint { .. }) => self.drawing_release(g),
             _ => {}
         }
@@ -526,8 +563,8 @@ impl App {
                     let (v, _) = self.slides_view().expect("vista");
                     if v.sel.is_empty() || v.text.is_some() {
                         self.impress_op(Op::Duplicate);
-                    } else if let Some(WindowCommand::Copy(s)) = self.duplicate_slides() {
-                        self.paste_slides(&s);
+                    } else {
+                        self.duplicate_apart();
                     }
                     return true;
                 }
@@ -628,10 +665,6 @@ impl App {
         }
         true
     }
-    /// Copies the selection to duplicate it with Ctrl+D.
-    fn duplicate_slides(&mut self) -> Option<WindowCommand> {
-        self.slides_cmd(Action::Copy)
-    }
     fn text_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
         let f = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
@@ -643,6 +676,12 @@ impl App {
             return true;
         }
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
+        if v.chosen_cells().is_some() && matches!(k, Key::Delete | Key::Backspace) {
+            self.empty_cells();
+            return true;
+        }
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
+        v.extra.cells = None;
         let moves = matches!(k, Key::Left | Key::Right | Key::Up | Key::Down | Key::Home | Key::End);
         if moves {
             let Some(e) = v.editor.as_mut() else { return false };

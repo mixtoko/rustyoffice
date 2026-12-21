@@ -1,0 +1,93 @@
+//! What a click does: web pages, other slides and moves of the show, in texts and whole shapes.
+//! The model has them as text: an address, `#slide:` and a position from zero, or `#show:` and
+//! the name PowerPoint gives to the move.
+use super::dom::{xml_escape, El};
+use super::model::Pres;
+use ooxml::xml::Node;
+
+const SLIDE: &str = "#slide:";
+const SHOW: &str = "#show:";
+const ACTION: &str = "#action?jump=";
+/// Moves of the show in PPTX and in ODF.
+const MOVES: [(&str, &str); 6] = [("nextslide", "next-page"), ("previousslide", "previous-page"), ("firstslide", "first-page"), ("lastslide", "last-page"), ("lastslideviewed", "last-visited-page"), ("endshow", "stop")];
+
+fn jump(s: &str) -> Option<(&'static str, &'static str)> {
+    let s = s.strip_prefix(SHOW)?;
+    MOVES.iter().find(|m| m.0 == s).copied()
+}
+fn slide(s: &str) -> Option<usize> {
+    s.strip_prefix(SLIDE)?.parse().ok()
+}
+/// An `a:hlinkClick`; `rel` gives the target of a relationship and whether it is external, and
+/// `place` the position of the slide in a part.
+pub fn from_pptx(h: &Node, rel: impl Fn(&str) -> Option<(String, bool)>, place: impl Fn(&str) -> Option<usize>) -> Option<String> {
+    let a = h.attr("action").unwrap_or("").trim().to_ascii_lowercase();
+    if let Some(j) = a.strip_prefix("ppaction://hlinkshowjump?jump=") {
+        return MOVES.iter().find(|m| m.0 == j).map(|m| format!("{SHOW}{}", m.0));
+    }
+    let (target, external) = rel(h.rel("id")?)?;
+    if a.starts_with("ppaction://hlinksldjump") {
+        return place(&target).filter(|_| !external).map(|k| format!("{SLIDE}{k}"));
+    }
+    (external && a.is_empty() && ooxml::is_safe_link(&target)).then_some(target)
+}
+/// `a:hlinkClick` for a link; `rel` adds a relationship (type, target, external) and gives its id.
+pub fn to_pptx(link: &str, slides: usize, mut rel: impl FnMut(&str, &str, bool) -> String) -> Option<String> {
+    if let Some(j) = jump(link) {
+        return Some(format!("<a:hlinkClick r:id=\"\" action=\"ppaction://hlinkshowjump?jump={}\"/>", j.0));
+    }
+    if let Some(k) = slide(link) {
+        return (k < slides).then(|| format!("<a:hlinkClick r:id=\"{}\" action=\"ppaction://hlinksldjump\"/>", rel("slide", &format!("../slides/slide{}.xml", k + 1), false)));
+    }
+    ooxml::is_safe_link(link).then(|| format!("<a:hlinkClick r:id=\"{}\"/>", rel("hyperlink", link, true)))
+}
+
+/// Name of a page in the file.
+pub fn page_name(p: &Pres, k: usize) -> Option<String> {
+    p.slides.get(k).map(|l| l.name.clone().unwrap_or_else(|| format!("page{}", k + 1)))
+}
+/// The address of a text link.
+pub fn odf_href(link: &str, p: &Pres) -> Option<String> {
+    if let Some(k) = slide(link) {
+        return Some(format!("#{}", page_name(p, k)?));
+    }
+    // As LibreOffice writes the moves of a show in a text.
+    if let Some(j) = jump(link) {
+        return Some(format!("{ACTION}{}", j.0));
+    }
+    ooxml::is_safe_link(link).then(|| link.to_string())
+}
+/// What goes inside a shape that is clicked.
+pub fn odf_listener(link: Option<&String>, p: &Pres) -> String {
+    let one = |a: &str| format!("<office:event-listeners><presentation:event-listener script:event-name=\"dom:click\" presentation:action=\"{a}/></office:event-listeners>");
+    let Some(link) = link else { return String::new() };
+    if let Some(j) = jump(link) {
+        return one(&format!("{}\"", j.1));
+    }
+    odf_href(link, p).map_or(String::new(), |h| one(&format!("show\" xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onRequest\"", xml_escape(&h))))
+}
+/// An address of an ODF: a page of the document by its name, or a safe one of the web.
+pub fn from_href(h: &str, pages: &[String]) -> Option<String> {
+    let Some(name) = h.strip_prefix('#') else { return ooxml::is_safe_link(h).then(|| h.to_string()) };
+    if let Some((_, j)) = h.split_once(ACTION) {
+        return MOVES.iter().find(|m| m.0 == j).map(|m| format!("{SHOW}{}", m.0));
+    }
+    let name = super::media::unhref(name);
+    // LibreOffice adds the kind of target to some.
+    let name = name.strip_suffix("|page").unwrap_or(&name);
+    if let Some(k) = pages.iter().position(|p| p == name) {
+        return Some(format!("{SLIDE}{k}"));
+    }
+    // A page without a name of its own is called after its number, in the language of the program.
+    let word = name.trim_end_matches(|c: char| c.is_ascii_digit());
+    let n: usize = name[word.len()..].parse().ok()?;
+    ((1..=pages.len()).contains(&n) && word.chars().filter(|c| *c == ' ').count() <= 1 && !word.trim().is_empty()).then(|| format!("{SLIDE}{}", n - 1))
+}
+/// What a click on a shape does, from its event listeners.
+pub fn from_listeners(e: &El, pages: &[String]) -> Option<String> {
+    let l = e.child("office:event-listeners")?.all_items("presentation:event-listener").find(|l| l.attr("script:event-name").is_some_and(|n| n.ends_with("click")))?;
+    match l.attr("presentation:action")? {
+        "show" => from_href(l.attr("xlink:href")?, pages),
+        a => MOVES.iter().find(|m| m.1 == a).map(|m| format!("{SHOW}{}", m.0)),
+    }
+}

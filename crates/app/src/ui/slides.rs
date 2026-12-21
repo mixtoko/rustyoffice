@@ -328,6 +328,9 @@ impl App {
         if let Some(&k) = p.order.get(a).filter(|_| d > 0) {
             p.fired.retain(|f| f.0 != k);
         }
+        if a != i {
+            p.extra.last = current;
+        }
         (p.i, p.click) = (a, click_target);
         p.step = match p.order.get(a) {
             Some(&k) => t.filter(|t| t.kind != Kind::Nothing && t.ms > 0).map(|t| {
@@ -347,6 +350,7 @@ impl App {
     pub(super) fn go_to_show_slide(&mut self, n: usize) {
         let Some(p) = self.show.as_mut() else { return };
         let n = n.min(p.order.len().saturating_sub(1));
+        p.extra.last = p.order.get(p.i).copied();
         (p.i, p.click, p.step, p.screen, p.menu) = (n, 0, None, None, None);
         p.fired.clear();
         p.number.clear();
@@ -358,7 +362,10 @@ impl App {
         if n == 0 {
             return;
         }
-        let k = n - 1;
+        self.go_to_slide_shown(n - 1);
+    }
+    /// Slide `k` of the presentation in the show, also if it is hidden.
+    pub(super) fn go_to_slide_shown(&mut self, k: usize) {
         let total = self.show_view().map_or(0, |v| v.num());
         if k >= total {
             return;
@@ -454,6 +461,9 @@ impl App {
         }
         if self.trigger_click(x, y) {
             return None;
+        }
+        if let Some(r) = self.link_click(x, y) {
+            return r;
         }
         self.move_show(1)
     }
@@ -824,7 +834,8 @@ impl App {
             let c = if self.area(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow };
             return (before != self.area(x, y), c);
         }
-        (self.show_mouse_move(x, y), Cursor::Arrow)
+        let redraw = self.show_mouse_move(x, y);
+        (redraw, if self.show_link(x, y).is_some() { Cursor::Hand } else { Cursor::Arrow })
     }
     pub(super) fn show_window_click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
         if self.show.as_ref().is_some_and(|p| p.with_console()) {

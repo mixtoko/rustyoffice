@@ -7,6 +7,10 @@ mod text_edit;
 mod hatch;
 mod layers;
 mod measure;
+mod link;
+pub use link::{ClickAction, JUMPS};
+mod shadow;
+pub use shadow::{Look, Shadow};
 pub use layers::LayerState;
 pub mod template;
 mod table;
@@ -37,6 +41,7 @@ pub struct Presentation {
     /// Those that are not shown in the slideshow.
     pub hidden_items: Vec<bool>,
     pub notes: Vec<String>,
+    pub comments: Vec<Arc<Vec<edit::Comment>>>,
     pub warnings: Vec<String>,
     /// How each slide comes in during the slideshow.
     pub transitions: Vec<transition::Transition>,
@@ -67,12 +72,17 @@ pub struct ShapeView {
     /// Each paragraph of its text: (position in the text, its orders, its box), for showing the
     /// text paragraph by paragraph.
     pub paragraphs: Vec<(u32, (usize, usize), [f32; 4])>,
+    /// Shadow, corners, transparency and crop.
+    pub look: Look,
 }
 /// A table cell as drawn, for writing in it.
 #[derive(Clone, Debug, Default)]
 pub struct CellView {
     pub row: usize,
     pub col: usize,
+    /// How many it takes.
+    pub rows: usize,
+    pub cols: usize,
     pub bbox: [f32; 4],
     pub text: TextView,
 }
@@ -84,6 +94,10 @@ pub struct TextView {
     pub bbox: [f32; 4],
     pub checkpoints: Vec<Checkpoint>,
     pub paragraphs: Vec<ParaInfo>,
+    pub frame: TextFrame,
+    /// What the text takes with its margins, and the part of its size it is drawn at.
+    pub height: f32,
+    pub scale: f32,
 }
 /// Piece of a line with a single format.
 #[derive(Clone, Debug)]
@@ -111,8 +125,52 @@ pub struct GlyphInfo {
     pub underline: bool,
     pub strike: bool,
     pub color: Color,
+    /// Per cent it is raised (superscript) or lowered (subscript).
+    pub rise: i8,
+    pub line: Option<document::Underline>,
+    /// `None`, that of the text.
+    pub line_color: Option<Color>,
+    pub double_strike: bool,
+    /// 0 as written, 1 capitals, 2 small capitals.
+    pub caps: u8,
+    /// Points added after each letter.
+    pub spacing: f32,
+    pub fill: Option<Color>,
 }
-#[derive(Clone, Debug, Default)]
+/// A paragraph measurement: a part of the letter size (1 is a single line) or points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Spacing {
+    Lines(f32),
+    Points(f32),
+}
+/// How the text sits in its shape, with what it inherits already worked out.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TextFrame {
+    /// Left, top, right and bottom, in points.
+    pub insets: [f32; 4],
+    pub fit: Fit,
+    pub wrap: bool,
+    /// 0 top, 1 middle, 2 bottom.
+    pub anchor: u8,
+    pub columns: u8,
+    /// Between columns, in points.
+    pub gap: f32,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Fit {
+    #[default]
+    None,
+    /// Smaller letters when the text does not fit.
+    Shrink,
+    /// The shape is as tall as its text.
+    Grow,
+}
+impl Default for TextFrame {
+    fn default() -> Self {
+        TextFrame { insets: [7.2, 3.6, 7.2, 3.6], fit: Fit::None, wrap: true, anchor: 0, columns: 1, gap: 0. }
+    }
+}
+#[derive(Clone, Debug)]
 pub struct ParaInfo {
     /// 0 left, 1 centre, 2 right, 3 justified.
     pub align: u8,
@@ -120,6 +178,16 @@ pub struct ParaInfo {
     /// 0 no bullet, 1 bullet, 2 number.
     pub bullet: u8,
     pub letter: GlyphInfo,
+    pub line: Spacing,
+    pub before: Spacing,
+    pub after: Spacing,
+    /// Left margin and what the first line adds to it, in points.
+    pub left: f32,
+    pub indent: f32,
+    /// The bullet's sign, or the kind of number (`arabicPeriod`…).
+    pub sign: String,
+    /// Number of the first one.
+    pub start: u32,
 }
 impl Checkpoint {
     /// Distance from the start of the run to a logical byte.
@@ -303,6 +371,7 @@ pub(crate) struct Slide<'a, 'b> {
     /// Only when editing: shapes of the slide and what the last one drawn left recorded.
     pub shapes: Vec<ShapeView>,
     last: Option<(TextPos, Option<TextView>, Vec<Command>)>,
+    look: Look,
     /// Cells of the last table drawn while editing.
     pub(crate) cells: Vec<CellView>,
 }
@@ -495,6 +564,7 @@ impl Slide<'_, '_> {
             let points = self.m.edit && bookmarks && depth == 0 && editable;
             let (o0, h0, p0, m0) = (o.cmds.len(), o.checkpoints.len(), o.pars.len(), o.para_marks.len());
             self.last = None;
+            self.look = Look::default();
             self.cells.clear();
             self.one_shape(s, rels, step, bookmarks, depth, o);
             if points {
@@ -527,7 +597,7 @@ impl Slide<'_, '_> {
         o.checkpoints.truncate(h0);
         o.pars.truncate(p0);
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![] });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look } });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -642,6 +712,23 @@ impl Slide<'_, '_> {
         let lns: Vec<&Node> = sp.iter().filter_map(|p| p.child("ln")).collect();
         let stroke = self.stroke(&lns, style("lnRef").map(|(i, n)| (i, self.theme.color_dml(n))));
         let mut d = Batch::default();
+        let shadow = self.shadow(&sp, s, g.rotation);
+        if let Some(q) = shadow.filter(|_| fill.is_some() || stroke.is_some()) {
+            q.draw(&v, fill.is_some(), stroke, g.rotation, &mut d.cmds);
+        }
+        if self.m.edit {
+            let picture = s.child("blipFill").or_else(|| sp.first()?.child("blipFill"));
+            self.look = Look {
+                shadow,
+                corner: shadow::corner(geo, g.w, g.h).filter(|_| !s.is("cxnSp")),
+                transparency: fill.as_ref().map(|f| 1. - match f {
+                    Paint::Solid(_, a) | Paint::Image { alpha: a, .. } => *a,
+                    Paint::Linear { stops, .. } | Paint::Radial { stops, .. } => stops.first().map_or(1., |s| s.2),
+                }),
+                crop: picture.map(shadow::crop),
+                keep_ratio: s.children.first().is_some_and(|n| n.children.iter().flat_map(|c| &c.children).any(|l| is_true(l.attr("noChangeAspect")))),
+            };
+        }
         let pattern = sp.first().and_then(|p| p.child("pattFill")).and_then(|f| hatch::of_pattern(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, s));
         for t in v {
             let lines = pattern.as_ref().filter(|_| t.fill).map(|h| (h, t.contours.clone()));
@@ -673,8 +760,8 @@ impl Slide<'_, '_> {
             let (a, b) = ((g.x + if g.fh { g.w } else { 0. }, g.y + if g.fv { g.h } else { 0. }), (g.x + if g.fh { 0. } else { g.w }, g.y + if g.fv { 0. } else { g.h }));
             measure::decorate(a, b, tr.thickness, tr.color, self.m.fonts, &mut d.cmds);
         }
-        if let Some(u) = s.children.first().and_then(|n| n.child("cNvPr")).and_then(|c| c.child("hlinkClick")).and_then(|h| h.rel("id")).and_then(|i| rels.get(i)).filter(|r| r.external) {
-            d.links.push(PageLink { bbox, target: u.target.as_str().into() });
+        if let Some(target) = s.children.first().and_then(|n| n.child("cNvPr")).and_then(|c| c.child("hlinkClick")).and_then(|h| link::target(h, rels)) {
+            d.links.push(PageLink { bbox, target });
         }
         let real = s.child("txBody");
         let with_text = real.is_some_and(|t| t.all_items("p").any(|p| p.find("t").is_some_and(|t| !t.text.is_empty()) || p.child("fld").is_some() || p.find("m").is_some()));
@@ -718,9 +805,14 @@ impl Slide<'_, '_> {
                 self.background = c;
             }
             let before = std::mem::replace(&mut self.rels, rels.clone());
-            self.text(tx, &h, bbox, &mut d, true);
+            let begin = d.cmds.len();
+            let height = self.text(tx, &h, bbox, &mut d, true);
+            // Without fill or line, the letters are what casts it.
+            if let Some(q) = shadow.filter(|_| fill.is_none() && stroke.is_none()) {
+                q.of_text(begin, self.background, g.rotation, &mut d);
+            }
             if editable {
-                recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, ..Default::default() });
+                recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: text::font_scale(&h.bodies), ..Default::default() });
                 if let (false, Some(t)) = (with_text, ph.map(|p| p.0).and_then(sample_text)) {
                     // The sample text, with the font that typed text would have.
                     let mut n = tx.clone();
@@ -972,7 +1064,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     let mut l = Reader::new(q, &x, &rels);
     let (width, height) = (l.width, l.height);
     let mut m = Engine::with_cache(q, fonts, &mut l.cache, false);
-    let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], warnings: vec![], transitions: vec![] };
+    let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], comments: vec![], warnings: vec![], transitions: vec![] };
     let ids: Vec<String> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| s.rel("id")).filter_map(|i| rels.get(i)).map(|r| r.target.clone()).take(5000).collect();
     for (i, d) in ids.iter().enumerate() {
         let mut page_idx = Page { width, height, ..Default::default() };
@@ -982,11 +1074,13 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
             r.pages.push(page_idx);
             r.hidden_items.push(false);
             r.notes.push(String::new());
+            r.comments.push(Default::default());
             r.transitions.push(Default::default());
             continue;
         };
         r.hidden_items.push(matches!(p.node.attr("show"), Some("0" | "false")));
         r.notes.push(notes(&mut m, &p));
+        r.comments.push(if p.rels.values().any(|r| r.kind == "comments") { Arc::new(edit::comments::read(m.q, &p.rels, &rels)) } else { Default::default() });
         r.transitions.push(transition::read(&p.node));
         single(&mut m, &p, l.first + i as i64, &mut page_idx);
         r.pages.push(page_idx);
@@ -1032,7 +1126,7 @@ fn surroundings(m: &mut Engine, p: &Arc<Part>) -> (bool, Option<Arc<Part>>, Opti
 fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Vec<ShapeView> {
     let (is_master, layout, master, theme, theme_color) = surroundings(m, p);
     let blank = theme_color.colors[1];
-    let mut l = Slide { m, theme: theme_color, styles: theme, master: master.clone(), layout: layout.clone(), rels: p.rels.clone(), number, background: blank, shapes: vec![], last: None, cells: vec![] };
+    let mut l = Slide { m, theme: theme_color, styles: theme, master: master.clone(), layout: layout.clone(), rels: p.rels.clone(), number, background: blank, shapes: vec![], last: None, look: Look::default(), cells: vec![] };
     let mut o = Batch::default();
     let bbox = [0., 0., page_idx.width, page_idx.height];
     // Background: that of the slide, the layout or the master.

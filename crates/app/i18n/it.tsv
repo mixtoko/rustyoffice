@@ -2431,8 +2431,110 @@ Noticias	Notizie
 Peine	Pettine
 Sin transición	Nessuna transizione
 División	Dividi
-# Fonts, letters, lists and keyboard shortcuts
+# Slides: objects, tables, links and comments
+Acción al hacer clic…	Azione al clic…
+Adelante un puesto	Porta avanti
+Atrás un puesto	Porta indietro
 Copiar formato	Copia formattazione
+Ctrl+Mayús+AvPág	Ctrl+Maiusc+Pag giù
+Ctrl+Mayús+RePág	Ctrl+Maiusc+Pag su
+Duplicar…	Duplica…
+Mayús+F3	Maiusc+F3
+Posición, tamaño y efectos…	Posizione, dimensione ed effetti…
+Recortar imagen	Ritaglia immagine
+Acción al hacer clic	Azione al clic
+Elige antes un objeto	Selezionare prima un oggetto
+Lleva a	Porta a
+Nada	Niente
+Página web o correo	Pagina web o e-mail
+Se hace al pulsar el objeto mientras se presenta	Avviene facendo clic sull'oggetto durante la presentazione
+Una diapositiva	Una diapositiva
+Desplazamiento a la derecha (cm)	Spostamento a destra (cm)
+Desplazamiento hacia abajo (cm)	Spostamento in basso (cm)
+Giro de cada copia (°)	Rotazione di ogni copia (°)
+Número de copias	Numero di copie
+«{}» no es un valor posible: va de {} a {}	«{}» non è un valore possibile: va da {} a {}
+Cambiar el relleno	Cambia il riempimento
+Color del tema	Colore del tema
+Columnas con bandas	Colonne alternate
+Dividir celda…	Dividi cella…
+El estilo que tiene es de otro programa: se conserva si no eliges uno	Lo stile attuale è di un altro programma: viene mantenuto se non se ne sceglie uno
+Elige antes una tabla	Selezionare prima una tabella
+En el centro	Al centro
+Estilo de tabla…	Stile tabella…
+Exterior	Esterno
+Fila de encabezado	Riga di intestazione
+Fila de totales	Riga dei totali
+Filas con bandas	Righe alternate
+Formato de tabla	Formato tabella
+Igualar el alto de las filas	Distribuisci le righe uniformemente
+Igualar el ancho de las columnas	Distribuisci le colonne uniformemente
+Primera columna	Prima colonna
+Quitar los colores y bordes propios de las celdas	Rimuovi i colori e i bordi propri delle celle
+Se aplica a la celda en la que escribes	Si applica alla cella in cui si scrive
+Se aplica a toda la tabla	Si applica a tutta la tabella
+Se aplica a {} celdas	Si applica a {} celle
+Separar las celdas combinadas	Separa le celle unite
+Sin cambios	Nessuna modifica
+Texto en vertical	Allineamento verticale
+Énfasis {}	Colore {}
+Última columna	Ultima colonna
+Comentario nuevo	Nuovo commento
+Comentario nuevo…	Nuovo commento…
+Comentarios…	Commenti…
+Ir al comentario	Vai al commento
+Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	I commenti di questa diapositiva sono conversazioni di PowerPoint: qui si possono solo leggere
+No hay comentarios	Non ci sono commenti
+ese comentario ya no está	quel commento non c'è più
+Elige antes una imagen para recortarla	Selezionare prima un'immagine da ritagliare
+la imagen ya no está	l'immagine non c'è più
+Abajo (cm)	In basso (cm)
+Ajustar la forma al texto	Adatta la forma al testo
+Ajustar las líneas al ancho de la forma	Manda a capo alla larghezza della forma
+Ajuste automático	Adattamento automatico
+Arriba (cm)	In alto (cm)
+Derecha (cm)	Destra (cm)
+Desenfoque (pt)	Sfocatura (pt)
+Distancia (pt)	Distanza (pt)
+Efectos	Effetti
+Formato de objeto	Formato oggetto
+Giro (°)	Rotazione (°)
+Horizontal (cm)	Orizzontale (cm)
+Izquierda (cm)	Sinistra (cm)
+Lo que se oculta de la imagen por cada lado	Quanto si nasconde dell'immagine per ogni lato
+No ajustar	Non adattare
+Posición y tamaño	Posizione e dimensione
+Radio de esquinas (cm)	Raggio angoli (cm)
+Recorte	Ritaglio
+Reducir el texto si no cabe	Riduci il testo se non ci sta
+Relleno o imagen	Riempimento o immagine
+Separación (cm)	Spaziatura (cm)
+Sombra	Ombra
+Ver la imagen entera	Mostra l'immagine intera
+Vertical (cm)	Verticale (cm)
+las tablas no se pueden girar	le tabelle non si possono ruotare
+Ángulo (°)	Angolo (°)
+Interlineado, espacios, sangrías, viñetas y numeración	Interlinea, spaziature, rientri, elenchi puntati e numerati
+Recortar	Ritaglia
+1,15 líneas	1,15 righe
+Como las demás	Come le altre
+Elige antes un texto o una forma con texto	Selezionare prima un testo o una forma con testo
+Empieza en	Inizia da
+Exacto (pt)	Esatta (pt)
+Hacia dentro (cm)	Verso l'interno (cm)
+Hacia fuera (cm)	Sporgente (cm)
+Múltiple	Multipla
+Sin viñetas	Nessun punto elenco
+Viñeta o número	Punto o numero
+Este enlace funciona mientras se presenta	Questo collegamento funziona durante la presentazione
+Sin estilo	Nessuno stile
+Solo líneas	Solo linee
+Diapositiva anterior	Diapositiva precedente
+Diapositiva siguiente	Diapositiva successiva
+Primera diapositiva	Prima diapositiva
+Última diapositiva	Ultima diapositiva
+Última diapositiva vista	Ultima diapositiva visualizzata
+# Fonts, letters, lists and keyboard shortcuts
 Copiar formato (doble clic: varias veces)	Copia formattazione (doppio clic: più volte)
 Deshacer	Annulla
 Rehacer	Ripeti
@@ -2452,7 +2554,6 @@ Simple	Singola
 Antes	Prima
 Capítulo	Capitolo
 Después	Dopo
-Empieza en	Inizia da
 Escribe la viñeta	Digita il punto elenco
 La sangría va de 0 a 50 cm	Il rientro va da 0 a 50 cm
 Lista a medida	Elenco personalizzato

@@ -616,3 +616,16 @@ no se encuentra la fila	die Zeile wurde nicht gefunden
 El formato de los campos de combinación no se guarda en ODT.	Das Format der Serienbrieffelder wird nicht in ODT gespeichert.
 ese efecto no es una trayectoria	dieser Effekt ist kein Bewegungspfad
 los sonidos que están fuera del archivo no se convierten	Klänge außerhalb der Datei werden nicht umgewandelt
+# Slides: objects, tables, links and comments
+elige antes varias celdas de la tabla	wählen Sie zuerst mehrere Zellen der Tabelle aus
+esta tabla no tiene celdas	diese Tabelle hat keine Zellen
+la tabla sería demasiado grande	die Tabelle würde zu groß
+no existe esa celda	diese Zelle existiert nicht
+la diapositiva ya tiene demasiados comentarios	die Folie hat bereits zu viele Kommentare
+los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	die Kommentare dieser Folie sind PowerPoint-Unterhaltungen: hier können sie nur gelesen werden
+ese recorte no vale	dieser Zuschnitt ist ungültig
+esto no se puede cambiar en lo elegido	das kann in der Auswahl nicht geändert werden
+elige antes una forma con texto	wählen Sie zuerst eine Form mit Text aus
+el vídeo y el sonido ya usan el clic para reproducirse	Video und Klang verwenden den Klick bereits zum Abspielen
+no existe esa acción	diese Aktion existiert nicht
+solo se admiten direcciones web y de correo	nur Web- und E-Mail-Adressen sind zulässig

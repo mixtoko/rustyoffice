@@ -1,0 +1,317 @@
+//! Place of the shapes with numbers and how the text sits in them: margins, columns, wrapping,
+//! anchor and what happens when it does not fit.
+use super::*;
+use crate::{Fit, TextFrame};
+
+const BODY_ORDER: &[&str] = &["prstTxWarp", "noAutofit", "normAutofit", "spAutoFit", "scene3d", "sp3d", "flatTx", "extLst"];
+const FITS: [&str; 3] = ["noAutofit", "normAutofit", "spAutoFit"];
+/// Sizes tried to make a text fit: part of the letter size and what the lines lose.
+const SCALES: [(f32, f32); 10] = [(1., 0.), (0.925, 0.1), (0.85, 0.2), (0.775, 0.2), (0.7, 0.2), (0.625, 0.2), (0.55, 0.2), (0.475, 0.2), (0.4, 0.2), (0.25, 0.2)];
+/// Largest place and size of a shape, in points (56 inches, as in PowerPoint).
+pub const MAX_SIDE: f32 = 4032.;
+
+/// What to change of a `TextFrame`; `None` leaves it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FrameChange {
+    pub insets: [Option<f32>; 4],
+    pub fit: Option<Fit>,
+    pub wrap: Option<bool>,
+    pub anchor: Option<u8>,
+    pub columns: Option<u8>,
+    pub gap: Option<f32>,
+}
+impl FrameChange {
+    /// What changes from `a` to `b`.
+    pub fn between(a: &TextFrame, b: &TextFrame) -> FrameChange {
+        let far = |x: f32, y: f32| (x - y).abs() > 0.01;
+        FrameChange {
+            insets: std::array::from_fn(|k| far(a.insets[k], b.insets[k]).then_some(b.insets[k])),
+            fit: (a.fit != b.fit).then_some(b.fit),
+            wrap: (a.wrap != b.wrap).then_some(b.wrap),
+            anchor: (a.anchor != b.anchor).then_some(b.anchor),
+            columns: (a.columns != b.columns).then_some(b.columns),
+            gap: far(a.gap, b.gap).then_some(b.gap),
+        }
+    }
+}
+
+fn set_fit(a: &mut Tree, b: &mut Elem, pa: &str, fit: Fit, scale: Option<(f32, f32)>) {
+    for k in FITS {
+        b.remove(k);
+    }
+    let mut e = a.new(&format!("{pa}:{}", FITS[fit as usize]));
+    if let Some((s, l)) = scale.filter(|s| s.0 < 1.) {
+        e.set_attr("fontScale", &((s * 100_000.).round() as i64).to_string());
+        e.set_attr("lnSpcReduction", &((l * 100_000.).round() as i64).to_string());
+    }
+    insert(b, e, BODY_ORDER);
+}
+
+/// Columns and rows of a table as wide and tall as its new box asks.
+pub(super) fn scale_table(f: &mut Elem, [_, _, w, h]: [f32; 4]) {
+    let Some(tbl) = more::table_mut(f) else { return };
+    let scale = |v: Vec<&mut Elem>, k: &str, size: f32| {
+        let old: Vec<f32> = v.iter().map(|e| more::num(Some(e), k)).collect();
+        let sum: f32 = old.iter().sum();
+        if sum <= 0. || size <= 0. || (sum - size).abs() < 0.05 {
+            return;
+        }
+        for (e, x) in v.into_iter().zip(old) {
+            e.set_attr(k, &emu((x * size / sum).max(1.)));
+        }
+    };
+    if let Some(g) = tbl.child_mut("tblGrid") {
+        scale(g.elems_mut().filter(|c| c.is("gridCol")).collect(), "w", w);
+    }
+    scale(tbl.elems_mut().filter(|c| c.is("tr")).collect(), "h", h);
+}
+
+impl Editor {
+    /// Changes how the text sits in these shapes.
+    pub fn set_text_frame(&mut self, i: usize, ids: &[u32], c: FrameChange) -> R<()> {
+        if c == FrameChange::default() {
+            return Ok(());
+        }
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            let mut n = 0;
+            for id in ids {
+                if !Self::shape_mut(&mut x.0, *id)?.is("sp") {
+                    continue;
+                }
+                let body = Self::body(&mut x.0, *id, 0)?;
+                let Some(mut tx) = x.0.root.find(body).cloned() else { continue };
+                let pa = prefix(&mut x.0.root, A, "a");
+                if tx.child("bodyPr").is_none() {
+                    let b = x.0.new(&format!("{pa}:bodyPr"));
+                    tx.children.insert(0, Child::E(b));
+                }
+                let b = tx.child_mut("bodyPr").expect("bodyPr");
+                for (k, v) in ["lIns", "tIns", "rIns", "bIns"].into_iter().zip(c.insets) {
+                    if let Some(v) = v {
+                        b.set_attr(k, &emu(v.clamp(0., MAX_SIDE)));
+                    }
+                }
+                if let Some(w) = c.wrap {
+                    b.set_attr("wrap", if w { "square" } else { "none" });
+                }
+                if let Some(k) = c.anchor {
+                    b.set_attr("anchor", ["t", "ctr", "b"][k as usize % 3]);
+                }
+                if let Some(k) = c.columns {
+                    b.set_attr("numCol", &k.clamp(1, 16).to_string());
+                }
+                if let Some(v) = c.gap {
+                    b.set_attr("spcCol", &emu(v.clamp(0., MAX_SIDE)));
+                }
+                if let Some(f) = c.fit {
+                    set_fit(&mut x.0, b, &pa, f, None);
+                }
+                if let Some(t) = x.0.root.find_mut(body) {
+                    *t = tx;
+                }
+                n += 1;
+            }
+            if n == 0 { Err("elige antes una forma con texto".into()) } else { Ok(()) }
+        })
+    }
+    /// Whether these shapes keep their proportions when resized.
+    pub fn set_keep_ratio(&mut self, i: usize, ids: &[u32], on: bool) -> R<()> {
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            let pa = prefix(&mut x.0.root, A, "a");
+            for id in ids {
+                let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
+                for s in sites_mut(&mut f) {
+                    let (holder, lock) = match s.local() {
+                        "sp" => ("cNvSpPr", "spLocks"),
+                        "pic" => ("cNvPicPr", "picLocks"),
+                        "cxnSp" => ("cNvCxnSpPr", "cxnSpLocks"),
+                        _ => continue,
+                    };
+                    let Some(c) = s.elems_mut().find(|e| e.local().starts_with("nv")).and_then(|n| n.child_mut(holder)) else { continue };
+                    if c.child(lock).is_none() {
+                        if !on {
+                            continue;
+                        }
+                        let l = x.0.new(&format!("{pa}:{lock}"));
+                        c.children.insert(0, Child::E(l));
+                    }
+                    let l = c.child_mut(lock).expect("bloqueo");
+                    if on {
+                        l.set_attr("noChangeAspect", "1");
+                    } else {
+                        l.remove_attr("noChangeAspect");
+                    }
+                }
+                *Self::shape_mut(&mut x.0, *id)? = f;
+            }
+            Ok(())
+        })
+    }
+    /// After writing in a shape: makes it as tall as its text, or its letters smaller, if that
+    /// is how it is set. It belongs to the change just made. True if anything moved.
+    pub fn refit(&mut self, i: usize, id: u32, f: &mut Fonts) -> R<bool> {
+        if self.done.is_empty() {
+            return Ok(false);
+        }
+        let (_, mut v) = self.draw_shape(i, id, f)?;
+        let Some(t) = v.text.take().filter(|t| t.body != 0) else { return Ok(false) };
+        match t.frame.fit {
+            Fit::Grow if v.rotation == 0. && t.height > 1. => {
+                let mut b = v.bbox;
+                // In shapes that are not a rectangle the text has only a part of the height.
+                let h = t.height + (b[3] - t.bbox[3]).max(0.);
+                if (h - b[3]).abs() < 0.5 {
+                    return Ok(false);
+                }
+                b[1] += (b[3] - h) * [0., 0.5, 1.][t.frame.anchor as usize % 3];
+                b[3] = h;
+                let x = self.touch(i)?;
+                let pa = prefix(&mut x.0.root, A, "a");
+                let mut s = Self::shape_mut(&mut x.0, id)?.clone();
+                set_xfrm(&mut x.0, &mut s, b, &pa);
+                *Self::shape_mut(&mut x.0, id)? = s;
+                stroke::reconnect(&mut x.0);
+                Ok(true)
+            }
+            Fit::Shrink => {
+                let now = SCALES.iter().position(|s| (s.0 - t.scale).abs() < 0.038).unwrap_or(0);
+                let mut k = now;
+                let fits = |t: &crate::TextView| t.height <= t.bbox[3] + 0.5;
+                let mut last = t;
+                // Down while it does not fit; otherwise up while it still would.
+                if !fits(&last) {
+                    while !fits(&last) && k + 1 < SCALES.len() {
+                        k += 1;
+                        last = self.at_scale(i, id, k, f)?;
+                    }
+                } else {
+                    while k > 0 {
+                        last = self.at_scale(i, id, k - 1, f)?;
+                        if !fits(&last) {
+                            self.at_scale(i, id, k, f)?;
+                            break;
+                        }
+                        k -= 1;
+                    }
+                }
+                Ok(k != now)
+            }
+            _ => Ok(false),
+        }
+    }
+    fn at_scale(&mut self, i: usize, id: u32, k: usize, f: &mut Fonts) -> R<crate::TextView> {
+        let x = self.touch(i)?;
+        let pa = prefix(&mut x.0.root, A, "a");
+        let body = Self::body(&mut x.0, id, 0)?;
+        if let Some(mut b) = x.0.root.find(body).and_then(|t| t.child("bodyPr")).cloned() {
+            set_fit(&mut x.0, &mut b, &pa, Fit::Shrink, Some(SCALES[k]));
+            if let Some(d) = x.0.root.find_mut(body).and_then(|t| t.child_mut("bodyPr")) {
+                *d = b;
+            }
+        }
+        self.draw_shape(i, id, f)?.1.text.ok_or_else(|| "el texto ya no está".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Spacing;
+
+    fn xml(e: &mut Editor) -> String {
+        String::from_utf8(e.xml(0).unwrap().0.write()).unwrap()
+    }
+    fn text(e: &mut Editor, f: &mut Fonts, id: u32) -> crate::TextView {
+        e.draw(0, f).unwrap().1.into_iter().find(|s| s.id == id).unwrap().text.unwrap()
+    }
+
+    #[test]
+    fn text_frame_goes_and_comes_back() {
+        let (mut e, mut f) = (Editor::blank(), Fonts::default());
+        let id = e.insert_text_box(0, [100., 100., 300., 60.]).unwrap();
+        let was = text(&mut e, &mut f, id).frame;
+        assert_eq!((was.fit, was.wrap, was.columns), (Fit::Grow, true, 1));
+        let want = TextFrame { insets: [10., 20., 30., 40.], fit: Fit::Shrink, wrap: false, anchor: 2, columns: 3, gap: 12. };
+        let steps = e.done.len();
+        e.set_text_frame(0, &[id], FrameChange::between(&was, &want)).unwrap();
+        assert_eq!(e.done.len(), steps + 1);
+        assert_eq!(text(&mut e, &mut f, id).frame, want);
+        let b = e.bytes().unwrap();
+        let mut e2 = Editor::new(b).unwrap();
+        let id2 = e2.draw(0, &mut f).unwrap().1.last().unwrap().id;
+        assert_eq!(text(&mut e2, &mut f, id2).frame, want);
+        e.undo(false);
+        assert_eq!(text(&mut e, &mut f, id).frame, was);
+        // Nothing changed is not a step.
+        let n = e.done.len();
+        e.set_text_frame(0, &[id], FrameChange::between(&was, &was)).unwrap();
+        assert_eq!(e.done.len(), n);
+    }
+    #[test]
+    fn grows_and_shrinks_with_its_text() {
+        let (mut e, mut f) = (Editor::blank(), Fonts::default());
+        let id = e.insert_text_box(0, [100., 100., 200., 30.]).unwrap();
+        let body = text(&mut e, &mut f, id).body;
+        e.write(0, id, body, BodyPos::default(), BodyPos::default(), "uno\ndos\ntres\ncuatro", &[]).unwrap();
+        assert!(e.refit(0, id, &mut f).unwrap());
+        assert!(!e.refit(0, id, &mut f).unwrap(), "it already fits");
+        let h = |e: &mut Editor, f: &mut Fonts| e.draw(0, f).unwrap().1.iter().find(|s| s.id == id).unwrap().bbox[3];
+        assert!(h(&mut e, &mut f) > 80.);
+        // The growth and the typing are one step.
+        e.undo(false);
+        assert!((h(&mut e, &mut f) - 30.).abs() < 0.1);
+        e.undo(true);
+        // Smaller letters instead.
+        let was = text(&mut e, &mut f, id).frame;
+        e.set_boxes(0, &[(id, [100., 100., 200., 60.])]).unwrap();
+        e.set_text_frame(0, &[id], FrameChange::between(&was, &TextFrame { fit: Fit::Shrink, ..was })).unwrap();
+        assert!(e.refit(0, id, &mut f).unwrap());
+        let t = text(&mut e, &mut f, id);
+        assert!(t.scale < 1. && t.height <= 60.5, "{} {}", t.scale, t.height);
+        assert!(xml(&mut e).contains("lnSpcReduction=\"20000\""));
+        // With less text the letters recover their size.
+        let end = e.text_end(0, t.body);
+        e.delete_text(0, id, t.body, BodyPos { p: 0, i: 3 }, end).unwrap();
+        assert!(e.refit(0, id, &mut f).unwrap());
+        assert_eq!(text(&mut e, &mut f, id).scale, 1.);
+    }
+    #[test]
+    fn a_table_takes_the_size_of_its_box() {
+        let (mut e, mut f) = (Editor::blank(), Fonts::default());
+        let id = e.insert_table(0, 2, 2).unwrap();
+        e.set_boxes(0, &[(id, [50., 60., 400., 100.])]).unwrap();
+        let s = xml(&mut e);
+        assert_eq!(s.matches(&format!("<a:gridCol w=\"{}\"/>", emu(200.))).count(), 2, "{s}");
+        assert_eq!(s.matches(&format!("<a:tr h=\"{}\">", emu(50.))).count(), 2, "{s}");
+        let v = e.draw(0, &mut f).unwrap().1;
+        let c = &v.iter().find(|s| s.id == id).unwrap().cells;
+        assert!((c[3].bbox[0] - 250.).abs() < 0.1 && (c[3].bbox[1] - 110.).abs() < 0.1);
+        // Moving it leaves its columns alone.
+        e.set_boxes(0, &[(id, [70., 60., 400., 100.])]).unwrap();
+        assert!(xml(&mut e).contains(&format!("<a:gridCol w=\"{}\"/>", emu(200.))));
+    }
+    #[test]
+    fn spacing_indents_signs_and_baseline() {
+        let (mut e, mut f) = (Editor::blank(), Fonts::default());
+        let id = e.insert_text_box(0, [100., 100., 300., 60.]).unwrap();
+        let body = text(&mut e, &mut f, id).body;
+        e.write(0, id, body, BodyPos::default(), BodyPos::default(), "uno\ndos", &[]).unwrap();
+        e.paragraphs(0, id, body, 0, 1, ParaFormat::Spacing { line: Some(Spacing::Lines(1.5)), before: Some(Spacing::Points(6.)), after: None }, &[]).unwrap();
+        e.paragraphs(0, id, body, 0, 0, ParaFormat::Sign('✓'), &[(0, 0)]).unwrap();
+        e.paragraphs(0, id, body, 0, 0, ParaFormat::Indent { left: Some(40.), first: Some(-20.) }, &[]).unwrap();
+        e.paragraphs(0, id, body, 1, 1, ParaFormat::Number("romanLcPeriod", 4), &[(0, 0)]).unwrap();
+        e.format_value(0, id, body, BodyPos { p: 1, i: 0 }, BodyPos { p: 1, i: 3 }, &TextFormat::Baseline(30)).unwrap();
+        let t = text(&mut e, &mut f, id);
+        let (p, q) = (&t.paragraphs[0], &t.paragraphs[1]);
+        assert_eq!((p.line, p.before, p.after), (Spacing::Lines(1.5), Spacing::Points(6.), Spacing::Lines(0.)));
+        assert_eq!((p.sign.as_str(), p.left, p.indent, p.bullet), ("✓", 40., -20., 1));
+        assert_eq!((q.sign.as_str(), q.start, q.bullet, q.letter.rise), ("romanLcPeriod", 4, 2, 30));
+        // Another sign keeps the indents.
+        e.paragraphs(0, id, body, 0, 0, ParaFormat::Sign('–'), &[(0, 1)]).unwrap();
+        assert_eq!(text(&mut e, &mut f, id).paragraphs[0].left, 40.);
+        e.format_value(0, id, body, BodyPos { p: 1, i: 0 }, BodyPos { p: 1, i: 3 }, &TextFormat::Baseline(0)).unwrap();
+        assert!(!xml(&mut e).contains("baseline"));
+    }
+}

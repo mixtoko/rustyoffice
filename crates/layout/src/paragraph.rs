@@ -52,7 +52,7 @@ pub(crate) struct Line {
     pub base: f32,
 }
 
-pub(crate) fn letter_space(f: &Arc<Shape>, e: f32) -> Arc<Shape> {
+pub fn letter_space(f: &Arc<Shape>, e: f32) -> Arc<Shape> {
     if e == 0. {
         return f.clone();
     }
@@ -72,7 +72,7 @@ pub(crate) fn letter_space(f: &Arc<Shape>, e: f32) -> Arc<Shape> {
 }
 
 /// A wavy line. The waves go by the position on the line, so they follow on from one word to the next.
-fn wave(o: &mut Vec<Command>, x: f32, y: f32, w: f32, thickness: f32, color: u32) {
+pub fn wave(o: &mut Vec<Command>, x: f32, y: f32, w: f32, thickness: f32, color: u32) {
     let step = (thickness * 2.5).max(1.5);
     // A line of the page at most.
     let (mut a, end, mut k) = (x, x + w.min(4000.), (x / step) as i32);

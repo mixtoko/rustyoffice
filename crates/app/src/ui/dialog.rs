@@ -335,6 +335,8 @@ impl App {
         d.note = None;
         let r = d.with_content(|q, d| q.accept(self, d));
         match r {
+            // One dialog that leads to another takes its place.
+            Ok(()) if d.next.is_some() => self.dialog = d.next.take().map(|n| *n),
             Ok(()) => {
                 self.dialog = Some(d);
                 self.close_dialog();

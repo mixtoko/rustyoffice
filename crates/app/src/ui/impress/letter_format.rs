@@ -1,0 +1,207 @@
+//! What slides and drawings give to the common parts for letters and format brush
+//! (`ui/letters.rs` and `ui/brush.rs`).
+use super::super::letters::{Change, Letters};
+use super::*;
+use document::edit::LetterCase;
+use document::Underline;
+
+fn apply(l: &mut Letters, f: &TextFormat) {
+    match f {
+        TextFormat::Bold(b) => l.bold = *b,
+        TextFormat::Italic(b) => l.italic = *b,
+        TextFormat::Underline(b) => l.underline = b.then_some(Underline::Simple),
+        TextFormat::UnderlineKind(u, c) => (l.underline, l.underline_color) = (*u, *c),
+        TextFormat::Strike(b) => l.strike = *b as u8,
+        TextFormat::DoubleStrike => l.strike = 2,
+        TextFormat::Caps(n) => l.caps = *n,
+        TextFormat::Spacing(p) => l.spacing = *p,
+        TextFormat::Highlight(c) => l.fill = *c,
+        TextFormat::Baseline(b) => l.position = b.signum(),
+        TextFormat::Size(s) => l.size = *s,
+        TextFormat::Font(f) => l.font = f.clone(),
+        TextFormat::Color(c) => l.color = *c,
+        TextFormat::Link(_) | TextFormat::Clear => {}
+    }
+}
+fn for_slides(c: &Change) -> Option<TextFormat> {
+    Some(match c.clone() {
+        Change::Font(f) => TextFormat::Font(f),
+        Change::Size(s) => TextFormat::Size(s),
+        Change::Bold(b) => TextFormat::Bold(b),
+        Change::Italic(b) => TextFormat::Italic(b),
+        Change::Underline(u, c) => TextFormat::UnderlineKind(u, c),
+        Change::Strike(2) => TextFormat::DoubleStrike,
+        Change::Strike(n) => TextFormat::Strike(n == 1),
+        Change::Color(c) => TextFormat::Color(c),
+        Change::Fill(c) => TextFormat::Highlight(c),
+        Change::Position(p) => TextFormat::Baseline(match p {
+            1 => 30,
+            -1 => -25,
+            _ => 0,
+        }),
+        Change::Caps(n) => TextFormat::Caps(n),
+        Change::Spacing(p) => TextFormat::Spacing(p),
+        // They do not exist here, and are not offered.
+        Change::Raise(_) | Change::Hidden(_) => return None,
+    })
+}
+
+impl SlidesView {
+    /// The letters at the cursor or of what is chosen, with what the next ones will have.
+    pub(in crate::ui) fn letters(&self) -> Option<Letters> {
+        let g = self.current_letter()?;
+        let mut l = Letters {
+            font: g.font,
+            size: g.size,
+            bold: g.bold,
+            italic: g.italic,
+            underline: g.line,
+            underline_color: g.line_color,
+            strike: if g.double_strike { 2 } else { g.strike as u8 },
+            color: Some(g.color),
+            fill: g.fill,
+            position: g.rise.signum(),
+            caps: g.caps,
+            spacing: g.spacing,
+            raise: None,
+            hidden: None,
+        };
+        self.text.iter().flat_map(|t| &t.pending).for_each(|f| apply(&mut l, f));
+        Some(l)
+    }
+}
+
+/// The look of a shape or of a text, to paint with it.
+struct Painter(presentation::edit::Look);
+impl brush::Paint for Painter {
+    fn paint(&self, app: &mut App) {
+        app.paste_look(&self.0);
+    }
+}
+
+impl App {
+    pub(in crate::ui) fn change_slide_letters(&mut self, v: &[Change]) {
+        self.text_formats(v.iter().filter_map(for_slides).collect());
+    }
+    pub(in crate::ui) fn slide_brush(&mut self) -> Option<std::rc::Rc<dyn brush::Paint>> {
+        self.copy_look().map(|l| std::rc::Rc::new(Painter(l)) as _)
+    }
+    /// Changes the case of the text chosen, of the word at the cursor or of the shapes chosen.
+    pub(in crate::ui) fn slide_case(&mut self, case: Option<LetterCase>) {
+        let ids = self.affected();
+        self.with_slides(|v, f| {
+            let i = v.current;
+            let t = v.text.clone();
+            // The places, before anything changes: shape, body and from where to where.
+            let mut places: Vec<(u32, u32, BodyPos, BodyPos)> = vec![];
+            for id in &ids {
+                let table = v.table_bodies(*id);
+                let body = v.shape(*id).and_then(|f| f.text.as_ref()).map(|t| t.body);
+                let e = v.editor.as_mut().ok_or("no se puede editar")?;
+                match (table, &t) {
+                    (Some(cells), _) => places.extend(cells.into_iter().map(|b| (*id, b, BodyPos::default(), e.text_end(i, b)))),
+                    (None, Some(t)) => {
+                        let (mut a, mut b) = t.range();
+                        if a == b {
+                            (a.i, b.i) = mouse::word_at(&e.logical(i, t.body, a.p), a.i);
+                        }
+                        places.push((*id, t.body, a, b));
+                    }
+                    (None, None) => places.extend(body.map(|b| (*id, b, BodyPos::default(), e.text_end(i, b)))),
+                }
+            }
+            places.retain(|p| p.2 != p.3);
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            // The first texts are enough to know how it is now.
+            let case = case.unwrap_or_else(|| {
+                let s: Vec<String> = places.iter().take(20).map(|p| e.text_between(i, p.1, p.2, p.3)).collect();
+                let case = LetterCase::next(&s.join("\n"));
+                match places[..] {
+                    [(_, b, x, y)] if x.p == y.p => case.or_next(&e.logical(i, b, x.p), x.i, y.i),
+                    _ => case,
+                }
+            });
+            let ends = e.group(|e| places.iter().map(|p| e.letter_case(i, p.0, p.1, p.2, p.3, case)).collect::<Result<Vec<_>, _>>())?;
+            if let (Some(x), Some((_, end)), Some(p)) = (&mut v.text, ends.first(), places.first()) {
+                if x.cur != x.anchor {
+                    (x.anchor, x.cur) = (p.2, *end);
+                }
+            }
+            for id in ids {
+                v.relayout(id, f);
+                v.refit(id, f);
+            }
+            Ok(())
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::letters::Op as OpL;
+    use super::*;
+    use crate::ui::tests::Bench;
+
+    fn bench(text: &str) -> (Bench, u32) {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        let v = b.app.slides().unwrap();
+        let e = v.editor.as_mut().unwrap();
+        let id = e.insert_shape(0, 0, [100., 100., 300., 60.]).unwrap();
+        e.write(0, id, 0, BodyPos::default(), BodyPos::default(), text, &[]).unwrap();
+        v.sel = vec![id];
+        b.paint();
+        (b, id)
+    }
+    fn now(b: &mut Bench) -> Letters {
+        b.paint();
+        b.app.letters_now().unwrap()
+    }
+    fn text(b: &mut Bench, id: u32) -> String {
+        b.paint();
+        let v = b.app.slides().unwrap();
+        let body = v.shape(id).unwrap().text.as_ref().unwrap().body;
+        v.editor.as_mut().unwrap().logical(0, body, 0)
+    }
+
+    #[test]
+    fn every_change_of_the_letters_in_one_step() {
+        let (mut b, _) = bench("Agua");
+        let before = now(&mut b);
+        let want = Letters { underline: Some(Underline::Wave), underline_color: Some(0xFF0000), strike: 2, caps: 2, spacing: 1.5, position: 1, fill: Some(0xFFFF00), bold: true, ..before.clone() };
+        b.app.change_letters(&before.changes(&want));
+        assert_eq!(now(&mut b), want);
+        b.app.make(Action::Undo);
+        assert_eq!(now(&mut b), before);
+        b.app.change_letters(&before.changes(&want));
+        b.app.make(Action::ClearFormat);
+        assert_eq!(now(&mut b), before);
+        // The same ones as in a document, with their keys.
+        b.app.key(Key::Char('p'), Mods { ctrl: true, shift: true, alt: false }, None);
+        assert_eq!(now(&mut b).position, 1);
+        b.app.make(Action::Letters(OpL::Position(1)));
+        assert_eq!(now(&mut b).position, 0);
+    }
+    #[test]
+    fn case_of_shapes_and_words() {
+        let (mut b, id) = bench("hola mundo");
+        for want in ["Hola mundo", "Hola Mundo", "HOLA MUNDO", "hola mundo"] {
+            b.app.make(Action::Letters(OpL::Case(None)));
+            assert_eq!(text(&mut b, id), want);
+        }
+        let v = b.app.slides().unwrap();
+        let p = BodyPos { p: 0, i: 7 };
+        v.write_to(id, Some(p), p);
+        b.app.key(Key::F3, Mods { shift: true, ..Default::default() }, None);
+        assert_eq!(text(&mut b, id), "hola Mundo");
+    }
+    #[test]
+    fn ctrl_d_still_duplicates() {
+        let (mut b, _) = bench("a");
+        let n = b.app.slides().unwrap().shapes().len();
+        b.app.key(Key::Char('d'), Mods { ctrl: true, ..Default::default() }, None);
+        b.paint();
+        assert_eq!(b.app.slides().unwrap().shapes().len(), n + 1);
+    }
+}
