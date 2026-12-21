@@ -256,7 +256,7 @@ fn help() -> &'static str {
 /// Input steps for screenshots: `c:x,y` click, `d:` double click, `r:` right click, `m:` move,
 /// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click
 /// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:templates`, `o:preferences` or
-/// `o:save-plantilla` open the common dialogs.
+/// `o:save-plantilla` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
 fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)) {
     use ui::{Mods, Key};
     let n = Mods::default();

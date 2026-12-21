@@ -2224,3 +2224,27 @@ no es un archivo	no és un fitxer
 Insertar audio o vídeo	Insereix àudio o vídeo
 Vídeos y sonidos	Vídeos i sons
 sin vista propia	sense vista pròpia
+# RustyWriter: compare and merge documents
+Comparar documento…	Compara un document…
+Combinar documento…	Combina un document…
+Comparar con otra versión	Compara amb una altra versió
+Combinar con una copia revisada	Combina amb una còpia revisada
+Comparando con {}…	S'està comparant amb {}…
+Los dos documentos dicen lo mismo	Els dos documents diuen el mateix
+El texto es el mismo	El text és el mateix
+Ese documento no tiene cambios registrados que añadir	Aquest document no té canvis registrats per afegir
+Inserciones: {}. Eliminaciones: {}	Insercions: {}. Eliminacions: {}
+Párrafos que solo cambian de formato, sin marcar: {}	Paràgrafs en què només canvia el format, sense marcar: {}
+Los cambios que ya había se han dado por aceptados	Els canvis que ja hi havia s'han donat per acceptats
+Hay encabezados o pies distintos que no se han comparado	Hi ha capçaleres o peus diferents que no s'han comparat
+Objetos que no se han podido traer: {}	Objectes que no s'han pogut portar: {}
+Cambios sin sitio en este documento: {}	Canvis sense lloc en aquest document: {}
+No se ha podido comparar con {}: {}	No s'ha pogut comparar amb {}: {}
+No se puede leer {}	No es pot llegir {}
+No se puede leer {}: {}	No es pot llegir {}: {}
+{} no es un documento de texto	{} no és un document de text
+Ese archivo tiene contraseña: ábrelo antes y repítelo	Aquest fitxer té contrasenya: obriu-lo abans i torneu-ho a provar
+hay algo en ese archivo que no se puede comparar	hi ha alguna cosa en aquest fitxer que no es pot comparar
+el documento ha cambiado mientras se comparaba: repítelo	el document ha canviat mentre es comparava: torneu-ho a provar
+usa una variante de formato que no se puede comparar	usa una variant de format que no es pot comparar
+falta el texto del documento	falta el text del document

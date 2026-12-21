@@ -35,6 +35,9 @@ mod impress;
 pub(crate) mod suite;
 mod word;
 mod mail_merge;
+mod compare;
+#[cfg(test)]
+mod compare_tests;
 /// Find options and results, and the other tools every app shares.
 mod tools;
 mod calc_tools;
@@ -42,6 +45,7 @@ pub(crate) mod access;
 mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
 pub(crate) use mail_merge::dialog as merge_dialog;
+pub(crate) use compare::dialog as compare_dialog;
 use crate::text_field::TextField;
 use crate::sheet_view::SheetView;
 use crate::word_view::WordView;
@@ -78,6 +82,8 @@ pub enum Event {
     Dark(bool),
     Dragging(bool),
     Merge(mail_merge::Message),
+    /// Other version of a document chosen, or already compared.
+    Compare(compare::Message),
     /// Printers, print preview and print jobs.
     Printer(print::Warning),
     /// Which recent files are still in place, for the launcher.
@@ -114,6 +120,8 @@ pub enum WindowCommand {
     Fullscreen(bool),
     /// Mail merge dialog.
     Merge(mail_merge::Request),
+    /// Choose another version of a tab, to compare it or to combine its changes.
+    Compare { id: u64, task: document::compare::Task, folder: Option<PathBuf> },
     Quit,
     /// Ask for an activation token for the window that is about to open.
     ActivationToken,
@@ -423,6 +431,7 @@ pub struct App {
     header_footer_panel: Option<area::HeaderFooterPanel>,
     equation: Option<equation::EquationPanel>,
     merge: Option<Box<mail_merge::Panel>>,
+    comparing: compare::Comparing,
     dialog: Option<dialog::Dialog>,
     data: data::Data,
     prompt: Option<file::Prompt>,
@@ -619,6 +628,7 @@ impl App {
             header_footer_panel: None,
             equation: None,
             merge: None,
+            comparing: Default::default(),
             dialog: None,
             data: Default::default(),
             calc: Default::default(),
@@ -663,7 +673,7 @@ impl App {
         self.tabs.get(self.current).map_or(n.into(), |p| format!("{}{} — {n}", if p.is_modified() { "• " } else { "" }, p.title))
     }
     pub fn is_loading(&self) -> bool {
-        self.searching.is_some() || self.combining() || self.tabs.iter().any(|p| p.is_loading || p.conversion.is_some())
+        self.searching.is_some() || self.combining() || self.comparing() || self.tabs.iter().any(|p| p.is_loading || p.conversion.is_some())
     }
     /// Something is still left to draw: repaint as soon as possible.
     pub fn partial(&self) -> bool {
@@ -908,6 +918,7 @@ impl App {
             Event::Dark(o) => self.dark = o,
             Event::Dragging(b) => self.dropping = b,
             Event::Merge(m) => return self.merge_event(m),
+            Event::Compare(m) => self.compare_event(m),
             Event::Printer(a) => self.print_notice(a),
             Event::Exist(_) | Event::Activate(_) | Event::Access(_) => {}
             #[cfg(all(unix, not(target_os = "macos")))]

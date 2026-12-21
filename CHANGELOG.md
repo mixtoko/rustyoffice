@@ -24,6 +24,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Selections through tables copy as HTML tables; RustyCalc cells paste as a table.
 - `.rtf` files open natively, with styles, lists, nested tables, sections, notes, fields, tracked
   changes and pictures; text copies as RTF too, and pastes from programs that only offer RTF.
+- Review > Compare Document shows the differences with another version (DOCX, ODT, DOC or RTF) as
+  tracked changes, word by word and table row by table row; Merge Document adds the changes
+  recorded in a reviewed copy.
+- Deleted table rows and pictures stay visible, struck out, until the change is accepted.
 
 ### RustyCalc
 - Locales fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES, es-MX, en-AU, en-CA and en-IN: separators,

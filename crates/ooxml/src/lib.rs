@@ -235,6 +235,23 @@ impl Package {
         f(&mut Limited { r: e, remaining: self.max_part, total: &mut self.remaining })
     }
 
+    /// Checksum and size of a part, without decompressing it: to tell whether two are the same.
+    pub fn fingerprint(&mut self, n: &str) -> Option<u64> {
+        let k = normal(n);
+        let (crc, len) = match self.changes.get(&k) {
+            Some((_, b)) => {
+                let b = b.as_ref()?;
+                (crc32(b), b.len() as u64)
+            }
+            None => {
+                let i = *self.index.get(&k)?;
+                let e = self.zip.as_mut()?.by_index_raw(i).ok()?;
+                (e.crc32(), e.size())
+            }
+        };
+        Some((crc as u64) << 32 | (len & 0xFFFF_FFFF))
+    }
+
     pub fn part(&mut self, n: &str) -> Result<Vec<u8>, Error> {
         self.with_part(n, |r| {
             let mut v = Vec::new();
@@ -293,6 +310,26 @@ impl Package {
             .map(|n| theme::Theme::read(&n))
             .unwrap_or_default()
     }
+}
+
+/// The checksum ZIP uses.
+fn crc32(b: &[u8]) -> u32 {
+    const T: [u32; 256] = {
+        let mut t = [0u32; 256];
+        let mut i = 0;
+        while i < 256 {
+            let mut c = i as u32;
+            let mut k = 0;
+            while k < 8 {
+                c = if c & 1 != 0 { c >> 1 ^ 0xEDB8_8320 } else { c >> 1 };
+                k += 1;
+            }
+            t[i] = c;
+            i += 1;
+        }
+        t
+    };
+    !b.iter().fold(!0, |c, x| c >> 8 ^ T[((c ^ *x as u32) & 0xFF) as usize])
 }
 
 /// Seconds to add to universal time to get local time.

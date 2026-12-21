@@ -96,7 +96,7 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Leyendas (Ilustración, Tabla, Ecuación, Dibujo) numeradas con campos SEQ e índice de ilustraciones con números de página y enlaces.
 - Un navegador (Ctrl+F5) con títulos, tablas, imágenes, comentarios y marcadores, que también mueve capítulos enteros.
 - Encabezados y pies editados en su sitio (doble clic) con número de página, total de páginas y fecha.
-- Control de cambios (se ve como en LibreOffice, se graba con Ctrl+Mayús+C, aceptar o rechazar uno o todos) y comentarios en el margen (añadir, responder, editar, resolver, borrar).
+- Control de cambios (se ve como en LibreOffice, se graba con Ctrl+Mayús+C, aceptar o rechazar uno o todos), comparar dos versiones de un documento, combinar copias revisadas y comentarios en el margen (añadir, responder, editar, resolver, borrar).
 - Notas al pie y al final, índice, hipervínculos (Ctrl+clic abre los enlaces web y de correo), marcadores y referencias cruzadas, caracteres especiales.
 - Recuento de palabras en la barra de estado; buscar y reemplazar distinguiendo mayúsculas y palabras completas.
 - Pegar con formato desde otros programas (HTML) y copiar como HTML, con las tablas como tablas de verdad en ambos sentidos; una imagen elegida se copia como imagen; Guardar como texto sin formato o HTML.

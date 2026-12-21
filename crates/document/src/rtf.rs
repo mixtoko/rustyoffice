@@ -173,7 +173,7 @@ impl Rtf<'_> {
         self.o.push_str(if last_in_cell { "\\cell\n" } else { "\\par\n" });
     }
     fn table(&mut self, t: &Table, level: u8) {
-        for f in t.rows.iter().take(10_000) {
+        for f in t.rows.iter().filter(|f| !f.deleted).take(10_000) {
             self.o.push_str("\\trowd\\trgaph108");
             if f.header {
                 self.o.push_str("\\trhdr");
@@ -205,7 +205,7 @@ impl Rtf<'_> {
             }
             self.o.push('\n');
             for c in &f.cells {
-                let ps: Vec<&Block> = c.blocks.iter().collect();
+                let ps: Vec<&Block> = c.blocks.iter().filter(|b| !b.is_deleted()).collect();
                 if ps.is_empty() {
                     self.o.push_str("\\pard\\plain\\intbl \\cell\n");
                 }
@@ -229,7 +229,7 @@ impl Rtf<'_> {
         self.o.push_str("\\pard\n");
     }
     fn blocks(&mut self, v: &[Block], in_table: bool, level: u8) {
-        for b in v {
+        for b in v.iter().filter(|b| !b.is_deleted()) {
             match b {
                 Block::Paragraph(p) => self.paragraph(p, in_table, false, level),
                 Block::Table(t) => self.table(t, level),
@@ -239,7 +239,7 @@ impl Rtf<'_> {
 }
 /// A nested table as text: cells by tabs, rows by lines.
 fn table_text(t: &Table, s: &mut String, level: u8) {
-    for f in t.rows.iter().take(10_000) {
+    for f in t.rows.iter().filter(|f| !f.deleted).take(10_000) {
         for (i, c) in f.cells.iter().enumerate() {
             if i > 0 {
                 s.push('\t');

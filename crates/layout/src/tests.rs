@@ -309,3 +309,28 @@ fn relayout_split_matches_full_layout() {
     }
     assert!(fast > 3, "{fast}");
 }
+#[test]
+fn deleted_rows_and_paragraphs_go_when_changes_are_hidden() {
+    let gone = Some(Arc::new(Revision { kind: RevisionKind::Deleted, author: "Eva".into(), date: "".into() }));
+    let deleted = |t: &str| {
+        let mut p = para(t);
+        p.mark_revision = gone.clone();
+        p.chunks.iter_mut().for_each(|r| Arc::make_mut(&mut r.prop).change = gone.clone());
+        Block::Paragraph(p)
+    };
+    let row = |b: Block, deleted: bool| Row { cells: vec![cell(vec![b])], deleted, ..Default::default() };
+    let t = table(vec![row(Block::Paragraph(para("stays")), false), row(deleted("row"), true)]);
+    let mut d = doc(vec![deleted("paragraph"), Block::Table(t), Block::Paragraph(para("end"))]);
+    d.show_changes = true;
+    let shown = build(&d);
+    assert_eq!(together(&shown), "paragraph stays row end");
+    d.show_changes = false;
+    let hidden = build(&d);
+    assert_eq!(together(&hidden), "stays end");
+    // They leave no gap either.
+    let y = |p: &[Page]| p[0].texts.last().unwrap().y;
+    assert!(y(&hidden) < y(&shown) - 20.);
+    let mut o = String::new();
+    document::export::html_blocks(&d.sections[0].blocks, &mut o);
+    assert!(o.contains("stays") && !o.contains("row<") && !o.contains("paragraph<"), "{o}");
+}

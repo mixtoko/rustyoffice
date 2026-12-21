@@ -2223,3 +2223,27 @@ no es un archivo	it is not a file
 Insertar audio o vídeo	Insert Audio or Video
 Vídeos y sonidos	Videos and sounds
 sin vista propia	no view of its own
+# RustyWriter: compare and merge documents
+Comparar documento…	Compare Document…
+Combinar documento…	Merge Document…
+Comparar con otra versión	Compare with Another Version
+Combinar con una copia revisada	Merge a Reviewed Copy
+Comparando con {}…	Comparing with {}…
+Los dos documentos dicen lo mismo	Both documents say the same
+El texto es el mismo	The text is the same
+Ese documento no tiene cambios registrados que añadir	That document has no tracked changes to add
+Inserciones: {}. Eliminaciones: {}	Insertions: {}. Deletions: {}
+Párrafos que solo cambian de formato, sin marcar: {}	Paragraphs where only the formatting differs, not marked: {}
+Los cambios que ya había se han dado por aceptados	The changes there were before count as accepted
+Hay encabezados o pies distintos que no se han comparado	Some headers or footers differ and were not compared
+Objetos que no se han podido traer: {}	Objects that could not be brought over: {}
+Cambios sin sitio en este documento: {}	Changes with no place in this document: {}
+No se ha podido comparar con {}: {}	Could not compare with {}: {}
+No se puede leer {}	{} cannot be read
+No se puede leer {}: {}	{} cannot be read: {}
+{} no es un documento de texto	{} is not a text document
+Ese archivo tiene contraseña: ábrelo antes y repítelo	That file has a password: open it first and try again
+hay algo en ese archivo que no se puede comparar	something in that file cannot be compared
+el documento ha cambiado mientras se comparaba: repítelo	the document changed during the comparison: try again
+usa una variante de formato que no se puede comparar	it uses a format variant that cannot be compared
+falta el texto del documento	the text of the document is missing

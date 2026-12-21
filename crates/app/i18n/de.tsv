@@ -2224,3 +2224,27 @@ no es un archivo	keine Datei
 Insertar audio o vídeo	Audio oder Video einfügen
 Vídeos y sonidos	Videos und Töne
 sin vista propia	keine eigene Ansicht
+# RustyWriter: compare and merge documents
+Comparar documento…	Dokument vergleichen…
+Combinar documento…	Dokument zusammenführen…
+Comparar con otra versión	Mit einer anderen Version vergleichen
+Combinar con una copia revisada	Überarbeitete Kopie zusammenführen
+Comparando con {}…	Vergleich mit {}…
+Los dos documentos dicen lo mismo	Beide Dokumente haben denselben Inhalt
+El texto es el mismo	Der Text ist gleich
+Ese documento no tiene cambios registrados que añadir	Dieses Dokument enthält keine aufgezeichneten Änderungen zum Hinzufügen
+Inserciones: {}. Eliminaciones: {}	Einfügungen: {}. Löschungen: {}
+Párrafos que solo cambian de formato, sin marcar: {}	Absätze, die sich nur in der Formatierung unterscheiden, nicht markiert: {}
+Los cambios que ya había se han dado por aceptados	Bereits vorhandene Änderungen gelten als angenommen
+Hay encabezados o pies distintos que no se han comparado	Einige abweichende Kopf- oder Fußzeilen wurden nicht verglichen
+Objetos que no se han podido traer: {}	Objekte, die nicht übernommen werden konnten: {}
+Cambios sin sitio en este documento: {}	Änderungen ohne passende Stelle in diesem Dokument: {}
+No se ha podido comparar con {}: {}	Vergleich mit {} nicht möglich: {}
+No se puede leer {}	{} kann nicht gelesen werden
+No se puede leer {}: {}	{} kann nicht gelesen werden: {}
+{} no es un documento de texto	{} ist kein Textdokument
+Ese archivo tiene contraseña: ábrelo antes y repítelo	Diese Datei hat ein Passwort: Öffnen Sie sie zuerst und versuchen Sie es erneut
+hay algo en ese archivo que no se puede comparar	etwas in dieser Datei kann nicht verglichen werden
+el documento ha cambiado mientras se comparaba: repítelo	das Dokument wurde während des Vergleichs geändert: Versuchen Sie es erneut
+usa una variante de formato que no se puede comparar	es verwendet eine Formatvariante, die nicht verglichen werden kann
+falta el texto del documento	der Text des Dokuments fehlt
