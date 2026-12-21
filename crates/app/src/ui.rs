@@ -26,6 +26,7 @@ mod equation;
 mod sheet;
 mod console;
 mod slides;
+pub(crate) use slides::sound::allow as allow_show_sounds;
 mod autocorrect;
 mod writer_layout;
 mod spelling;
