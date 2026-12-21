@@ -1,0 +1,844 @@
+//! DrawingML chart part to ODF chart.
+use super::*;
+use crate::sheets::formulas::{address_to_odf, addresses, read_ref_odf};
+use crate::sheets::{col_letters, escaped, numbers, short};
+use ooxml::chart::{numbers as values_of, points as texts_of};
+use ooxml::theme::{tint, Color, Theme};
+use std::collections::HashMap;
+use std::fmt::Write;
+
+const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:chart=\"urn:oasis:names:tc:opendocument:xmlns:chart:1.0\" xmlns:chartooo=\"http://openoffice.org/2010/chart\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\"";
+
+/// Automatic styles of the chart, each one once.
+#[derive(Default)]
+struct Styles {
+    xml: String,
+    seen: HashMap<String, String>,
+    codes: HashMap<String, Option<String>>,
+}
+impl Styles {
+    /// Name of the style with those properties (`chart:…`, `draw:…` and `fo:…` attributes).
+    fn name(&mut self, chart: &str, graphic: &str, text: &str, code: Option<&str>) -> String {
+        let data = code.and_then(|c| self.format(c)).map(|d| format!(" style:data-style-name=\"{d}\"")).unwrap_or_default();
+        let mut body = String::new();
+        for (tag, v) in [("chart", chart), ("graphic", graphic), ("text", text)] {
+            if let Some((attrs, inside)) = v.split_once('\0') {
+                let _ = write!(body, "<style:{tag}-properties{attrs}>{inside}</style:{tag}-properties>");
+            } else if !v.is_empty() {
+                let _ = write!(body, "<style:{tag}-properties{v}/>");
+            }
+        }
+        let k = format!("{data}>{body}");
+        if let Some(n) = self.seen.get(&k) {
+            return n.clone();
+        }
+        let n = format!("ch{}", self.seen.len() + 1);
+        let _ = write!(self.xml, "<style:style style:name=\"{n}\" style:family=\"chart\"{k}</style:style>");
+        self.seen.insert(k, n.clone());
+        n
+    }
+    fn format(&mut self, code: &str) -> Option<String> {
+        if let Some(n) = self.codes.get(code) {
+            return n.clone();
+        }
+        let name = format!("N{}", self.codes.len() + 1);
+        let r = numbers::to_odf(&name, code).map(|x| {
+            self.xml += &x;
+            name
+        });
+        self.codes.insert(code.into(), r.clone());
+        r
+    }
+}
+
+struct Series<'a> {
+    kind: Kind,
+    secondary: bool,
+    n: &'a Node,
+    /// Its group: what it does not say about labels and markers.
+    group: &'a Node,
+}
+
+/// A column of the local table.
+struct Column {
+    title: String,
+    title_range: Option<String>,
+    range: Option<String>,
+    cells: Cells,
+}
+enum Cells {
+    Texts(Vec<Option<String>>),
+    Numbers(Vec<Option<f64>>),
+}
+impl Cells {
+    fn len(&self) -> usize {
+        match self {
+            Cells::Texts(v) => v.len(),
+            Cells::Numbers(v) => v.len(),
+        }
+    }
+}
+
+struct W<'a> {
+    theme: &'a Theme,
+    st: Styles,
+    data: Data<'a>,
+    table: Vec<Column>,
+    ranges: Vec<String>,
+    /// Text of the whole chart: what each element does not say.
+    text: Option<&'a Node>,
+}
+
+/// Points of size in an ODF measure.
+fn cm(pt: f64) -> String {
+    format!("{}cm", short(pt / 72. * 2.54))
+}
+fn hex(c: Color) -> String {
+    format!("#{:06x}", c & 0xFF_FFFF)
+}
+fn kind(n: &Node) -> Option<Kind> {
+    Some(match &*n.name {
+        "barChart" | "bar3DChart" => Kind::Bar,
+        "lineChart" | "line3DChart" => Kind::Line,
+        "areaChart" | "area3DChart" => Kind::Area,
+        "pieChart" | "pie3DChart" | "ofPieChart" => Kind::Pie,
+        "doughnutChart" => Kind::Ring,
+        "scatterChart" => Kind::Scatter,
+        "bubbleChart" => Kind::Bubble,
+        "radarChart" if val(n, "radarStyle") == Some("filled") => Kind::FilledRadar,
+        "radarChart" => Kind::Radar,
+        "stockChart" => Kind::Stock,
+        _ => return None,
+    })
+}
+fn class(k: Kind) -> &'static str {
+    match k {
+        Kind::Bar => "chart:bar",
+        Kind::Line => "chart:line",
+        Kind::Area => "chart:area",
+        Kind::Pie => "chart:circle",
+        Kind::Ring => "chart:ring",
+        Kind::Scatter => "chart:scatter",
+        Kind::Bubble => "chart:bubble",
+        Kind::Radar => "chart:radar",
+        Kind::FilledRadar => "chart:filled-radar",
+        Kind::Stock => "chart:stock",
+    }
+}
+fn val<'a>(n: &'a Node, k: &str) -> Option<&'a str> {
+    n.child(k)?.attr("val")
+}
+/// A boolean child; `None` if it is not there.
+fn flag(n: &Node, k: &str) -> Option<bool> {
+    n.child(k).map(Node::active)
+}
+/// `c:f` of a reference, wherever its values are.
+fn formula(n: &Node) -> Option<&str> {
+    let r = ["strRef", "numRef", "multiLvlStrRef"].iter().find_map(|k| n.child(k))?;
+    r.child("f").map(|f| f.text.trim()).filter(|f| !f.is_empty())
+}
+
+/// The ODF address of an Excel reference (`(A,B)` too), as LibreOffice writes it: with the sheet
+/// at both ends.
+fn address(f: &str, sheet: &str) -> Option<String> {
+    let f = f.trim_start_matches('=').trim();
+    let f = f.strip_prefix('(').and_then(|f| f.strip_suffix(')')).unwrap_or(f);
+    let (mut v, mut quoted, mut from) = (vec![], false, 0);
+    for (i, c) in f.char_indices() {
+        match c {
+            '\'' => quoted = !quoted,
+            ',' if !quoted => {
+                v.push(&f[from..i]);
+                from = i + 1;
+            }
+            _ => {}
+        }
+    }
+    v.push(&f[from..]);
+    let v: Option<Vec<String>> = v
+        .into_iter()
+        .map(|a| {
+            let mut r = read_ref_odf(&address_to_odf(a)?).ok()?;
+            if r.sheet.is_none() {
+                r.sheet = Some(sheet.into());
+            }
+            if r.sheet2.is_some() && r.sheet2 != r.sheet {
+                return None;
+            }
+            let one = |p: crate::sheets::formulas::Point| crate::sheets::formulas::Ref { sheet: r.sheet.clone(), sheet2: None, a: p, b: None }.odf();
+            Some(format!("{}:{}", one(r.a), one(r.b.unwrap_or(r.a))))
+        })
+        .collect();
+    Some(v?.join(" "))
+}
+
+/// The ODF chart of a chart part, drawn at `size` points; `None` if it has no kind that ODF has.
+pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64)) -> Option<Object> {
+    let ch = part.child("chart")?;
+    let area = ch.child("plotArea")?;
+    let groups: Vec<(Kind, &Node)> = area.children.iter().filter_map(|g| Some((kind(g)?, g))).take(64).collect();
+    let &(base, first) = groups.first()?;
+    // Lines come first in some files, but in ODF the columns rule.
+    let base = if base == Kind::Line && groups.iter().any(|g| g.0 == Kind::Bar) { Kind::Bar } else { base };
+    let value_axis = |g: &Node| {
+        let ids: Vec<&str> = g.all_items("axId").filter_map(|a| a.attr("val")).collect();
+        area.all_items("valAx").filter(|a| val(a, "axId").is_some_and(|i| ids.contains(&i))).last()
+    };
+    let main = value_axis(first);
+    let mut series: Vec<Series> = vec![];
+    for (k, g) in &groups {
+        if k.is_round() != base.is_round() || k.is_xy() != base.is_xy() {
+            continue;
+        }
+        let secondary = !k.is_round() && matches!((main, value_axis(g)), (Some(a), Some(b)) if !std::ptr::eq(a, b));
+        let of: Vec<&Node> = g.all_items("ser").collect();
+        // Office: open, high, low, close. ODF: open, low, high, close.
+        let order: &[usize] = match (k, of.len()) {
+            (Kind::Stock, 4) => &[0, 2, 1, 3],
+            (Kind::Stock, 3) => &[1, 0, 2],
+            _ => &[],
+        };
+        for i in 0..of.len() {
+            if series.len() < MAX_SERIES {
+                series.push(Series { kind: *k, secondary, n: of[order.get(i).copied().unwrap_or(i)], group: g });
+            }
+        }
+    }
+    // If a series does not say where its values are, or does it with a name, the whole chart
+    // carries its data: ODF does not mix both things.
+    let data = match data {
+        Data::Sheets(h) if series.iter().all(|s| s.n.child("val").or(s.n.child("yVal")).and_then(formula).is_some_and(|f| address(f, h).is_some())) && !series.is_empty() => data,
+        _ => Data::Own,
+    };
+    let mut w = W { theme, st: Styles::default(), data, table: vec![], ranges: vec![], text: part.child("txPr") };
+    w.table.push(Column { title: String::new(), title_range: None, range: None, cells: Cells::Texts(vec![]) });
+    let mut x = String::new();
+
+    // Chart area.
+    let sp = part.child("spPr");
+    let mut g = w.fill(sp, Some(0xFF_FFFF));
+    g += &match sp.and_then(|s| s.child("ln")) {
+        Some(_) => w.line(sp, None),
+        None if sp.is_none() => " draw:stroke=\"solid\" svg:stroke-color=\"#d9d9d9\"".into(),
+        None => " draw:stroke=\"none\"".into(),
+    };
+    let text = w.font(None, 10.);
+    let style = w.st.name("", &g, &text, None);
+    let side = |v: f64, usual: f64| if (1. ..=20_000.).contains(&v) { v } else { usual };
+    let size = (side(size.0, 450.), side(size.1, 250.));
+    let href = if matches!(w.data, Data::Sheets(_)) { ".." } else { "." };
+    let _ = write!(x, "<chart:chart svg:width=\"{}\" svg:height=\"{}\" xlink:href=\"{href}\" xlink:type=\"simple\" chart:class=\"{}\" chart:style-name=\"{style}\">", cm(size.0), cm(size.1), class(base));
+
+    // Title: a single series lends its name if nobody removed it.
+    let single = series.len() == 1 && groups.len() == 1;
+    match ch.child("title") {
+        Some(t) => {
+            let own = title_text(t).or_else(|| single.then(|| series[0].n.child("tx").map(name_of)).flatten());
+            if let Some(s) = own {
+                x += &w.title(&s, Some(t), 13., false);
+            }
+        }
+        None if single && !flag(ch, "autoTitleDeleted").unwrap_or(false) => {
+            if let Some(s) = series[0].n.child("tx").map(name_of).filter(|s| !s.is_empty()) {
+                x += &w.title(&s, None, 13., false);
+            }
+        }
+        None => {}
+    }
+    if let Some(l) = ch.child("legend") {
+        let pos = match val(l, "legendPos").unwrap_or("r") {
+            "l" => "start",
+            "t" => "top",
+            "b" => "bottom",
+            "tr" => "top-end",
+            _ => "end",
+        };
+        let g = w.looks(l.child("spPr"));
+        let text = w.font(l.child("txPr"), 10.);
+        let style = w.st.name(" chart:auto-position=\"true\"", &g, &text, None);
+        let _ = write!(x, "<chart:legend chart:legend-position=\"{pos}\" chart:style-name=\"{style}\"/>");
+    }
+
+    // Plot area.
+    let mut p = String::new();
+    let is = |k: &str, v: &str| groups.iter().any(|g| val(g.1, k) == Some(v));
+    if is("barDir", "bar") {
+        p += " chart:vertical=\"true\"";
+    }
+    let stack = groups.iter().filter(|g| g.0 == base).find_map(|g| val(g.1, "grouping"));
+    match stack {
+        Some("stacked") => p += " chart:stacked=\"true\"",
+        Some("percentStacked") => p += " chart:stacked=\"true\" chart:percentage=\"true\"",
+        _ => {}
+    }
+    if groups.iter().any(|g| g.1.name.contains("3D")) {
+        p += " chart:three-dimensional=\"true\"";
+    }
+    if base == Kind::Stock && first.child("upDownBars").is_some() {
+        p += " chart:japanese-candle-stick=\"true\"";
+    }
+    if series.iter().any(|s| s.kind.is_line() && flag(s.n, "smooth").unwrap_or(false)) {
+        p += " chart:interpolation=\"cubic-spline\"";
+    }
+    if base.is_round() {
+        let a = first.child("firstSliceAng").and_then(|a| a.num::<f64>("val")).filter(|a| a.is_finite()).unwrap_or(0.);
+        let _ = write!(p, " chart:angle-offset=\"{}\"", (90. - a).rem_euclid(360.).round() as i64);
+    }
+    let blanks = val(ch, "dispBlanksAs").and_then(|v| to_left(BLANKS, v)).unwrap_or("leave-gap");
+    let _ = write!(p, " chart:include-hidden-cells=\"{}\" chart:auto-position=\"true\" chart:auto-size=\"true\" chart:treat-empty-cells=\"{blanks}\"", !flag(ch, "plotVisOnly").unwrap_or(true));
+    let style = w.st.name(&p, "", "", None);
+    let _ = write!(x, "<chart:plot-area chart:style-name=\"{style}\">");
+
+    // Categories: those of the first series that has them.
+    let cat = series.iter().filter(|_| !base.is_xy()).find_map(|s| s.n.child("cat"));
+    let mut categories = None;
+    if let Some(c) = cat {
+        let v = texts_of(c);
+        categories = match w.data {
+            Data::Sheets(h) => formula(c).and_then(|f| address(f, h)),
+            Data::Own if v.is_empty() => None,
+            Data::Own => Some(format!("local-table.$A$2:.$A${}", v.len() + 1)),
+        };
+        w.table[0].cells = Cells::Texts(v);
+        w.table[0].range = categories.clone();
+        w.ranges.extend(categories.iter().cloned());
+    }
+    w.axes(&mut x, area, base, first, main, &series, categories.as_deref());
+    for (i, s) in series.iter().enumerate() {
+        w.series(&mut x, i, s, base, series.len());
+    }
+    let wall = w.looks(area.child("spPr"));
+    let style = w.st.name("", &wall, "", None);
+    let _ = write!(x, "<chart:wall chart:style-name=\"{style}\"/></chart:plot-area>");
+    w.local_table(&mut x);
+    x += "</chart:chart>";
+    let mut ranges: Vec<String> = vec![];
+    if matches!(w.data, Data::Sheets(_)) {
+        for r in w.ranges {
+            if !ranges.contains(&r) {
+                ranges.push(r);
+            }
+        }
+    }
+    let xml = format!(
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-content {NS} office:version=\"1.3\"><office:automatic-styles>{}</office:automatic-styles><office:body><office:chart>{x}</office:chart></office:body></office:document-content>",
+        w.st.xml
+    );
+    Some(Object { xml, ranges })
+}
+
+/// Name of a series: literal, or the copy of its cell.
+fn name_of(t: &Node) -> String {
+    match t.child("v") {
+        Some(v) => v.text.trim().to_string(),
+        None => texts_of(t).into_iter().flatten().collect::<Vec<_>>().join(" "),
+    }
+}
+fn title_text(t: &Node) -> Option<String> {
+    let t = t.child("tx")?;
+    let s = if t.child("rich").is_some() { ooxml::chart::dml_text(t) } else { name_of(t) };
+    Some(s.trim().to_string()).filter(|s| !s.is_empty())
+}
+
+impl W<'_> {
+    // ---------- Styles ----------
+
+    fn color(&self, fill: &Node) -> Option<(Color, f64)> {
+        self.theme.color_alpha(fill, None)
+    }
+    /// `draw:fill` and its colour.
+    fn fill(&self, sp: Option<&Node>, default: Option<Color>) -> String {
+        let of = |c: Color, a: f64| {
+            let alpha = if a < 1. { format!(" draw:opacity=\"{}%\"", (a * 100.).round()) } else { String::new() };
+            format!(" draw:fill=\"solid\" draw:fill-color=\"{}\"{alpha}", hex(c))
+        };
+        if let Some(s) = sp {
+            if s.child("noFill").is_some() {
+                return " draw:fill=\"none\"".into();
+            }
+            let c = s.child("solidFill").and_then(|f| self.color(f));
+            // Gradients and patterns, with their first colour.
+            let c = c.or_else(|| s.path(&["gradFill", "gsLst", "gs"]).and_then(|f| self.color(f))).or_else(|| s.path(&["pattFill", "fgClr"]).and_then(|f| self.color(f)));
+            if let Some((c, a)) = c {
+                return of(c, a);
+            }
+        }
+        default.map(|c| of(c, 1.)).unwrap_or_default()
+    }
+    /// `draw:stroke` and the rest of the line.
+    fn line(&self, sp: Option<&Node>, default: Option<Color>) -> String {
+        let l = sp.and_then(|s| s.child("ln"));
+        if l.is_some_and(|l| l.child("noFill").is_some()) {
+            return " draw:stroke=\"none\"".into();
+        }
+        let Some((c, a)) = l.and_then(|l| l.child("solidFill")).and_then(|f| self.color(f)).or(default.map(|c| (c, 1.))) else { return String::new() };
+        let dash = l.and_then(|l| val(l, "prstDash")).is_some_and(|d| d != "solid");
+        // A dash without a style of its own is drawn solid, but it is read back as a dash.
+        let mut o = format!(" draw:stroke=\"{}\" svg:stroke-color=\"{}\"", if dash { "dash" } else { "solid" }, hex(c));
+        if let Some(w) = l.and_then(|l| l.num::<f64>("w")).filter(|w| *w > 0. && *w < 2e7) {
+            let _ = write!(o, " svg:stroke-width=\"{}\"", cm(w / 12_700.));
+        }
+        if a < 1. {
+            let _ = write!(o, " svg:stroke-opacity=\"{}%\"", (a * 100.).round());
+        }
+        o
+    }
+    /// Fill and line of an element that without them has none.
+    fn looks(&self, sp: Option<&Node>) -> String {
+        let f = self.fill(sp, None);
+        let l = self.line(sp, None);
+        format!("{}{}", if f.is_empty() { " draw:fill=\"none\"" } else { &f }, if l.is_empty() { " draw:stroke=\"none\"" } else { &l })
+    }
+    /// Text properties of an element: its own, or those of the chart.
+    fn font(&self, own: Option<&Node>, size: f64) -> String {
+        // The run comes after the defaults, and says more.
+        let of = |n: &Node| -> Vec<Node> { n.find("defRPr").into_iter().chain(n.find("r").and_then(|r| r.child("rPr"))).cloned().collect() };
+        let v: Vec<Node> = self.text.map(of).into_iter().flatten().chain(own.map(of).into_iter().flatten()).collect();
+        let last = |k: &str| v.iter().rev().find_map(|n| n.attr(k));
+        let size = last("sz").and_then(|s| s.parse::<f64>().ok()).filter(|s| (100. ..=40_000.).contains(s)).map_or(size, |s| s / 100.);
+        let mut o = format!(" fo:font-size=\"{0}pt\" style:font-size-asian=\"{0}pt\" style:font-size-complex=\"{0}pt\"", short(size));
+        if let Some(b) = last("b") {
+            o += if matches!(b, "1" | "true") { " fo:font-weight=\"bold\"" } else { " fo:font-weight=\"normal\"" };
+        }
+        if last("i").is_some_and(|i| matches!(i, "1" | "true")) {
+            o += " fo:font-style=\"italic\"";
+        }
+        if let Some((c, _)) = v.iter().rev().find_map(|n| n.child("solidFill")).and_then(|f| self.color(f)) {
+            let _ = write!(o, " fo:color=\"{}\"", hex(c));
+        }
+        if let Some(f) = v.iter().rev().find_map(|n| n.child("latin")).and_then(|l| l.attr("typeface")).filter(|f| !f.starts_with('+') && !f.is_empty()) {
+            let _ = write!(o, " fo:font-family=\"{}\"", escaped(&format!("'{}'", ooxml::theme::font_name(f).replace('\'', ""))));
+        }
+        o
+    }
+    fn rotation(n: Option<&Node>) -> Option<i64> {
+        let r = n?.find("bodyPr")?.num::<f64>("rot").filter(|r| r.is_finite())? / 60_000.;
+        // -1000 degrees is how Office says "automatic".
+        (r.abs() <= 90. && r != 0.).then(|| (-r).rem_euclid(360.).round() as i64)
+    }
+    fn title(&mut self, s: &str, n: Option<&Node>, size: f64, upright: bool) -> String {
+        let t = n.map(|n| n.child("tx").filter(|t| t.child("rich").is_some()).or(n.child("txPr")).unwrap_or(n));
+        let text = self.font(t, size);
+        let turn = Self::rotation(t).unwrap_or(if upright { 90 } else { 0 });
+        let g = self.looks(n.and_then(|n| n.child("spPr")));
+        let style = self.st.name(&format!(" chart:auto-position=\"true\" style:rotation-angle=\"{turn}\""), &g, &text, None);
+        let p: String = s.lines().take(20).map(|l| format!("<text:p>{}</text:p>", escaped(l))).collect();
+        format!("<chart:title chart:style-name=\"{style}\">{p}</chart:title>")
+    }
+
+    // ---------- Axes ----------
+
+    #[allow(clippy::too_many_arguments)]
+    fn axes(&mut self, x: &mut String, area: &Node, base: Kind, first: &Node, main: Option<&Node>, series: &[Series], categories: Option<&str>) {
+        let ids: Vec<&str> = first.all_items("axId").filter_map(|a| a.attr("val")).collect();
+        let mine = |a: &&Node| val(a, "axId").is_some_and(|i| ids.contains(&i));
+        let is_main = |a: &Node| main.is_some_and(|m| std::ptr::eq(m, a));
+        let horizontal = area.children.iter().filter(|a| matches!(&*a.name, "catAx" | "dateAx" | "valAx")).filter(mine).find(|a| !is_main(a));
+        self.axis(x, "x", "primary-x", horizontal, base, None, categories);
+        self.axis(x, "y", "primary-y", main, base, series.iter().find(|s| !s.secondary && s.kind == Kind::Bar).map(|s| s.group), None);
+        if let Some(s) = series.iter().find(|s| s.secondary) {
+            let ids: Vec<&str> = s.group.all_items("axId").filter_map(|a| a.attr("val")).collect();
+            let other = area.all_items("valAx").filter(|a| val(a, "axId").is_some_and(|i| ids.contains(&i))).last();
+            self.axis(x, "y", "secondary-y", other, base, series.iter().find(|s| s.secondary && s.kind == Kind::Bar).map(|s| s.group), None);
+        }
+    }
+    #[allow(clippy::too_many_arguments)]
+    fn axis(&mut self, x: &mut String, dimension: &str, name: &str, n: Option<&Node>, base: Kind, bars: Option<&Node>, categories: Option<&str>) {
+        let v = |k: &str| n.and_then(|n| val(n, k));
+        let scale = |k: &str| finite(n.and_then(|n| n.child("scaling")).and_then(|s| val(s, k)));
+        let gone = n.is_some_and(|n| flag(n, "delete").unwrap_or(false));
+        let round = base.is_round();
+        let mut p = format!(" chart:display-label=\"{}\"", !gone && v("tickLblPos") != Some("none"));
+        if gone || round || n.and_then(|n| n.path(&["spPr", "ln", "noFill"])).is_some() {
+            p += " chart:visible=\"false\"";
+        }
+        for (k, c) in [("min", "minimum"), ("max", "maximum")] {
+            if let Some(m) = scale(k) {
+                let _ = write!(p, " chart:{c}=\"{}\"", number(m));
+            }
+        }
+        if let Some(step) = finite(v("majorUnit")).filter(|s| *s > 0.) {
+            let _ = write!(p, " chart:interval-major=\"{}\"", number(step));
+            if let Some(m) = finite(v("minorUnit")).filter(|m| *m > 0.) {
+                let _ = write!(p, " chart:interval-minor-divisor=\"{}\"", (step / m).round().clamp(1., 1000.) as i64);
+            }
+        }
+        let _ = write!(p, " chart:logarithmic=\"{}\"", scale("logBase").is_some());
+        // Round charts turn clockwise, which ODF says as a reversed axis.
+        // The angle is that of the values in a pie, and that of the categories in a net.
+        let clockwise = if round { dimension == "y" } else { dimension == "x" && matches!(base, Kind::Radar | Kind::FilledRadar) };
+        let _ = write!(p, " chart:reverse-direction=\"{}\"", clockwise || n.and_then(|n| n.child("scaling")).and_then(|s| val(s, "orientation")) == Some("maxMin"));
+        for (e, major, usual) in [("majorTickMark", "major", "cross"), ("minorTickMark", "minor", "cross")] {
+            let m = v(e).unwrap_or(if n.is_some() { usual } else { "none" });
+            let _ = write!(p, " chart:tick-marks-{major}-inner=\"{}\" chart:tick-marks-{major}-outer=\"{}\"", matches!(m, "in" | "cross"), matches!(m, "out" | "cross"));
+        }
+        match v("tickLblPos") {
+            Some("low") => p += " chart:axis-label-position=\"outside-start\"",
+            Some("high") => p += " chart:axis-label-position=\"outside-end\"",
+            _ => {}
+        }
+        match (finite(v("crossesAt")), v("crosses")) {
+            (Some(at), _) => {
+                let _ = write!(p, " chart:axis-position=\"{}\"", number(at));
+            }
+            (_, Some("max")) => p += " chart:axis-position=\"end\"",
+            (_, Some("min")) => p += " chart:axis-position=\"start\"",
+            _ => p += " chart:axis-position=\"0\"",
+        }
+        if let Some(b) = bars {
+            let num = |k: &str| b.child(k).and_then(|g| g.num::<i64>("val"));
+            let _ = write!(p, " chart:gap-width=\"{}\" chart:overlap=\"{}\"", num("gapWidth").unwrap_or(150).clamp(0, 500), num("overlap").unwrap_or(0).clamp(-100, 100));
+        }
+        let format = n.and_then(|n| n.child("numFmt"));
+        let linked = format.is_none_or(|f| matches!(f.attr("sourceLinked"), Some("1" | "true")));
+        let _ = write!(p, " chart:link-data-style-to-source=\"{linked}\"");
+        if let Some(r) = Self::rotation(n.and_then(|n| n.child("txPr"))) {
+            let _ = write!(p, " style:rotation-angle=\"{r}\"");
+        }
+        let line = self.line(n.and_then(|n| n.child("spPr")), Some(0xB3_B3B3));
+        let text = self.font(n.and_then(|n| n.child("txPr")), 10.);
+        let style = self.st.name(&p, &line, &text, format.and_then(|f| f.attr("formatCode")));
+        let kind = match n {
+            Some(a) if a.is("dateAx") => " chartooo:axis-type=\"date\"",
+            Some(a) if a.is("catAx") && flag(a, "auto") == Some(false) => " chartooo:axis-type=\"text\"",
+            _ => "",
+        };
+        let _ = write!(x, "<chart:axis chart:dimension=\"{dimension}\" chart:name=\"{name}\" chart:style-name=\"{style}\"{kind}>");
+        if let Some((t, s)) = n.and_then(|n| n.child("title")).and_then(|t| Some((t, title_text(t)?))) {
+            let upright = val(n.unwrap_or(t), "axPos").is_some_and(|p| matches!(p, "l" | "r"));
+            *x += &self.title(&s, Some(t), 10., upright);
+        }
+        if let Some(c) = categories {
+            let _ = write!(x, "<chart:categories table:cell-range-address=\"{}\"/>", escaped(c));
+        }
+        for (e, class) in [("majorGridlines", "major"), ("minorGridlines", "minor")] {
+            if let Some(g) = n.and_then(|n| n.child(e)) {
+                let line = self.line(g.child("spPr"), Some(0xD9_D9D9));
+                let style = self.st.name("", &line, "", None);
+                let _ = write!(x, "<chart:grid chart:style-name=\"{style}\" chart:class=\"{class}\"/>");
+            }
+        }
+        *x += "</chart:axis>";
+    }
+
+    // ---------- Series ----------
+
+    /// The colour a series or a point gets without one of its own.
+    fn automatic(&self, i: usize) -> Color {
+        let c = self.theme.colors[4 + i % 6];
+        match i / 6 % 3 {
+            0 => c,
+            1 => tint(c, -0.4),
+            _ => tint(c, 0.4),
+        }
+    }
+
+    /// Adds a column to the table and returns the address of its values, and that of its title.
+    fn column(&mut self, n: &Node, title: Option<&Node>) -> Option<(String, Option<String>)> {
+        let cells = Cells::Numbers(values_of(n));
+        let text = title.map(name_of).unwrap_or_default();
+        let (range, title_range) = match self.data {
+            Data::Sheets(h) => (formula(n).and_then(|f| address(f, h)), title.and_then(formula).and_then(|f| address(f, h))),
+            Data::Own => {
+                let c = col_letters(self.table.len() as u32);
+                (Some(format!("local-table.${c}$2:.${c}${}", cells.len().clamp(1, MAX_ROWS) + 1)), title.map(|_| format!("local-table.${c}$1")))
+            }
+        };
+        self.ranges.extend(range.iter().chain(&title_range).cloned());
+        self.table.push(Column { title: text, title_range: title_range.clone(), range: range.clone(), cells });
+        Some((range?, title_range))
+    }
+
+    fn series(&mut self, x: &mut String, i: usize, s: &Series, base: Kind, total: usize) {
+        let n = s.n;
+        let sp = n.child("spPr");
+        let color = self.automatic(n.child("idx").and_then(|v| v.num::<usize>("val")).filter(|v| *v < 10_000).unwrap_or(i));
+        let mut p = String::new();
+        let mut g;
+        let mut has_marker = false;
+        if s.kind.is_line() {
+            let own = sp.and_then(|s| s.path(&["ln", "solidFill"])).and_then(|f| self.color(f)).map(|c| c.0);
+            let m = n.child("marker");
+            let marker = m.and_then(|m| m.path(&["spPr", "solidFill"])).and_then(|f| self.color(f)).map(|c| c.0);
+            g = self.line(sp, Some(own.or(marker).unwrap_or(color)));
+            let _ = write!(g, " draw:fill-color=\"{}\"", hex(marker.or(own).unwrap_or(color)));
+            let shown = match s.kind {
+                Kind::Line => flag(s.group, "marker").unwrap_or(false),
+                Kind::Radar => val(s.group, "radarStyle") == Some("marker"),
+                Kind::Stock => false,
+                _ => true,
+            };
+            let symbol = m.and_then(|m| val(m, "symbol"));
+            match symbol {
+                Some("none") => p += " chart:symbol-type=\"none\"",
+                Some(k) if to_left(SYMBOLS, k).is_some() => {
+                    let _ = write!(p, " chart:symbol-type=\"named-symbol\" chart:symbol-name=\"{}\"", to_left(SYMBOLS, k).unwrap_or("square"));
+                    has_marker = true;
+                }
+                _ if shown || m.is_some() && symbol.is_some() => {
+                    // Automatic: each series its own.
+                    let _ = write!(p, " chart:symbol-type=\"named-symbol\" chart:symbol-name=\"{}\"", SYMBOLS[i % 8].0);
+                    has_marker = true;
+                }
+                _ => p += " chart:symbol-type=\"none\"",
+            }
+            if has_marker {
+                let size = m.and_then(|m| m.child("size")).and_then(|z| z.num::<f64>("val")).filter(|z| (1. ..=100.).contains(z)).unwrap_or(5.);
+                let _ = write!(p, " chart:symbol-width=\"{0}\" chart:symbol-height=\"{0}\"", cm(size));
+            }
+        } else {
+            g = self.fill(sp, Some(color));
+            let l = self.line(sp, None);
+            g += if l.is_empty() { " draw:stroke=\"none\"" } else { &l };
+        }
+        if let Some(e) = n.child("explosion").and_then(|e| e.num::<u32>("val")).filter(|e| *e > 0) {
+            let _ = write!(p, " chart:pie-offset=\"{}\"", e.min(400));
+        }
+        let labels = n.child("dLbls").or(s.group.child("dLbls"));
+        let (lp, code) = labels.map(|l| label(l, s.kind)).unwrap_or_default();
+        p += &lp;
+        let text = self.font(labels.and_then(|l| l.child("txPr")), 10.);
+        let style = self.st.name(&p, &g, &text, code.as_deref());
+
+        // Values, and the numbers of the other axes.
+        let title = n.child("tx");
+        let mut domains = vec![];
+        let blank = Node::default();
+        let values = if base.is_xy() {
+            let xs = n.child("xVal").filter(|v| !values_of(v).is_empty() || formula(v).is_some());
+            let ys = n.child("yVal").unwrap_or(&blank);
+            let size = n.child("bubbleSize").filter(|_| s.kind == Kind::Bubble);
+            if let Some(size) = size {
+                domains.extend(self.column(ys, None));
+                domains.extend(xs.and_then(|v| self.column(v, None)));
+                self.column(size, title)
+            } else {
+                domains.extend(xs.and_then(|v| self.column(v, None)));
+                self.column(ys, title)
+            }
+        } else {
+            self.column(n.child("val").unwrap_or(&blank), title)
+        };
+        let Some((values, name)) = values else { return };
+        let _ = write!(x, "<chart:series chart:style-name=\"{style}\" chart:values-cell-range-address=\"{}\"", escaped(&values));
+        if let Some(l) = name {
+            let _ = write!(x, " chart:label-cell-address=\"{}\"", escaped(&l));
+        } else if let Some(t) = title.map(name_of).filter(|t| !t.is_empty()) {
+            let _ = write!(x, " loext:label-string=\"{}\"", escaped(&t));
+        }
+        let _ = write!(x, " chart:class=\"{}\"{}>", if s.kind == Kind::Ring { "chart:circle" } else { class(s.kind) }, if s.secondary { " chart:attached-axis=\"secondary-y\"" } else { " chart:attached-axis=\"primary-y\"" });
+        for (d, _) in domains {
+            let _ = write!(x, "<chart:domain table:cell-range-address=\"{}\"/>", escaped(&d));
+        }
+        if !s.kind.is_round() {
+            for t in n.all_items("trendline").take(8) {
+                self.trend(x, t);
+            }
+            for e in n.all_items("errBars").take(2) {
+                self.errors(x, e);
+            }
+        }
+        self.data_points(x, s, total == 1);
+        *x += "</chart:series>";
+    }
+
+    fn data_points<'n>(&mut self, x: &mut String, s: &Series<'n>, single: bool) {
+        let n = s.n;
+        let count = self.table.last().map_or(0, |c| c.cells.len()).min(MAX_ROWS);
+        // Each slice has its colour, and so do the columns of a chart that varies them.
+        let varied = s.kind.is_round() || single && s.kind == Kind::Bar && flag(s.group, "varyColors").unwrap_or(false);
+        let labels = n.child("dLbls");
+        let by_index = |n: Option<&'n Node>, k: &'static str| -> HashMap<usize, &'n Node> {
+            n.into_iter().flat_map(|n| n.children.iter().filter(move |c| c.is(k))).filter_map(|p| Some((p.child("idx")?.num("val")?, p))).filter(|p| p.0 < count).take(5_000).collect()
+        };
+        let (looks, texts) = (by_index(Some(n), "dPt"), by_index(labels, "dLbl"));
+        let mut own: Vec<usize> = looks.keys().chain(texts.keys()).copied().collect();
+        if varied {
+            own.extend(0..count.min(1_000));
+        }
+        own.sort_unstable();
+        own.dedup();
+        let mut next = 0;
+        let skip = |x: &mut String, k: usize| {
+            if k > 0 {
+                let _ = write!(x, "<chart:data-point chart:repeated=\"{k}\"/>");
+            }
+        };
+        for at in own {
+            skip(x, at - next);
+            next = at + 1;
+            let p = looks.get(&at);
+            let sp = p.and_then(|p| p.child("spPr"));
+            let mut g = String::new();
+            if s.kind.is_line() {
+                g += &self.line(sp, None);
+                if let Some((c, _)) = p.and_then(|p| p.path(&["marker", "spPr", "solidFill"])).and_then(|f| self.color(f)) {
+                    let _ = write!(g, " draw:fill-color=\"{}\"", hex(c));
+                }
+            } else {
+                // A series in one colour may give it to all its slices.
+                let own = n.path(&["spPr", "solidFill"]).filter(|_| !s.kind.is_round() || !flag(s.group, "varyColors").unwrap_or(true));
+                let default = (varied && own.is_none()).then(|| self.automatic(at));
+                g += &self.fill(sp, default);
+                g += &self.line(sp, None);
+            }
+            let mut c = String::new();
+            if let Some(e) = p.and_then(|p| p.child("explosion")).and_then(|e| e.num::<u32>("val")) {
+                let _ = write!(c, " chart:pie-offset=\"{}\"", e.min(400));
+            }
+            let mut text = String::new();
+            let mut code = None;
+            if let Some(l) = texts.get(&at) {
+                let (a, f) = label(l, s.kind);
+                c += &a;
+                code = f;
+                text = self.font(l.child("txPr").or(labels.and_then(|l| l.child("txPr"))), 10.);
+            }
+            if g.is_empty() && c.is_empty() {
+                skip(x, 1);
+                continue;
+            }
+            let style = self.st.name(&c, &g, &text, code.as_deref());
+            let _ = write!(x, "<chart:data-point chart:style-name=\"{style}\"/>");
+        }
+        skip(x, count - next.min(count));
+    }
+
+    fn trend(&mut self, x: &mut String, t: &Node) {
+        let Some(k) = val(t, "trendlineType").and_then(|k| to_left(TRENDS, k)) else { return };
+        let mut p = format!(" chart:regression-type=\"{k}\"");
+        if let Some(n) = t.child("name").map(|n| n.text.trim()).filter(|n| !n.is_empty()) {
+            let _ = write!(p, " loext:regression-curve-name=\"{}\"", escaped(n));
+        }
+        for (e, a) in [("order", "max-degree"), ("period", "period"), ("forward", "extrapolate-forward"), ("backward", "extrapolate-backward")] {
+            if let Some(v) = finite(val(t, e)) {
+                let _ = write!(p, " loext:regression-{a}=\"{}\"", number(v));
+            }
+        }
+        if let Some(v) = finite(val(t, "intercept")) {
+            let _ = write!(p, " loext:regression-force-intercept=\"true\" loext:regression-intercept-value=\"{}\"", number(v));
+        }
+        let line = self.line(t.child("spPr"), Some(0x59_5959));
+        let style = self.st.name(&p, &line, "", None);
+        let (eq, r2) = (flag(t, "dispEq").unwrap_or(false), flag(t, "dispRSqr").unwrap_or(false));
+        let _ = write!(x, "<chart:regression-curve chart:style-name=\"{style}\">");
+        if eq || r2 {
+            let _ = write!(x, "<chart:equation chart:display-equation=\"{eq}\" chart:display-r-square=\"{r2}\"/>");
+        }
+        *x += "</chart:regression-curve>";
+    }
+
+    fn errors(&mut self, x: &mut String, e: &Node) {
+        let v = finite(val(e, "val")).unwrap_or(1.);
+        let mut p = match val(e, "errValType").unwrap_or("fixedVal") {
+            "fixedVal" => format!(" chart:error-category=\"constant\" chart:error-lower-limit=\"{0}\" chart:error-upper-limit=\"{0}\"", number(v)),
+            "percentage" => format!(" chart:error-category=\"percentage\" chart:error-percentage=\"{}\"", number(v)),
+            "stdDev" => " chart:error-category=\"standard-deviation\"".into(),
+            "stdErr" => " chart:error-category=\"standard-error\"".into(),
+            _ => {
+                let mut p = " chart:error-category=\"cell-range\"".to_string();
+                for (k, side) in [("plus", "upper"), ("minus", "lower")] {
+                    if let Some((r, _)) = e.child(k).and_then(|n| self.column(n, None)) {
+                        let _ = write!(p, " chart:error-{side}-range=\"{}\"", escaped(&r));
+                    }
+                }
+                p
+            }
+        };
+        let bars = val(e, "errBarType").unwrap_or("both");
+        let _ = write!(p, " chart:error-upper-indicator=\"{}\" chart:error-lower-indicator=\"{}\"", bars != "minus", bars != "plus");
+        let line = self.line(e.child("spPr"), Some(0x59_5959));
+        let style = self.st.name(&p, &line, "", None);
+        let _ = write!(x, "<chart:error-indicator chart:style-name=\"{style}\" chart:dimension=\"{}\"/>", if val(e, "errDir") == Some("x") { "x" } else { "y" });
+    }
+
+    // ---------- Data ----------
+
+    fn local_table(&self, x: &mut String) {
+        let cols = &self.table;
+        let rows = cols.iter().map(|c| c.cells.len()).max().unwrap_or(0).min(MAX_ROWS).min(MAX_CELLS / cols.len().max(1));
+        *x += "<table:table table:name=\"local-table\"><table:table-header-columns><table:table-column/></table:table-header-columns><table:table-columns>";
+        if cols.len() > 1 {
+            let _ = write!(x, "<table:table-column table:number-columns-repeated=\"{}\"/>", cols.len() - 1);
+        }
+        *x += "</table:table-columns><table:table-header-rows><table:table-row>";
+        // Where each column comes from: that is how it is found when it is read back.
+        let origin = |x: &mut String, r: &Option<String>| {
+            if let (Data::Sheets(_), Some(r)) = (self.data, r) {
+                let _ = write!(x, "<draw:g><svg:desc>{}</svg:desc></draw:g>", escaped(&addresses(r).join(" ")));
+            }
+        };
+        for c in cols {
+            let _ = write!(x, "<table:table-cell office:value-type=\"string\"><text:p>{}</text:p>", escaped(&c.title));
+            origin(x, &c.title_range);
+            *x += "</table:table-cell>";
+        }
+        *x += "</table:table-row></table:table-header-rows><table:table-rows>";
+        for f in 0..rows {
+            *x += "<table:table-row>";
+            for c in cols {
+                match &c.cells {
+                    Cells::Texts(v) => {
+                        let t = v.get(f).and_then(|t| t.as_deref()).map(escaped);
+                        // Without categories they are numbered.
+                        let t = t.unwrap_or_else(|| if v.is_empty() { (f + 1).to_string() } else { String::new() });
+                        let _ = write!(x, "<table:table-cell office:value-type=\"string\"><text:p>{t}</text:p>");
+                    }
+                    Cells::Numbers(v) => match v.get(f).copied().flatten() {
+                        Some(v) => {
+                            let _ = write!(x, "<table:table-cell office:value-type=\"float\" office:value=\"{0}\"><text:p>{0}</text:p>", number(v));
+                        }
+                        None => *x += "<table:table-cell office:value-type=\"float\" office:value=\"NaN\"><text:p>NaN</text:p>",
+                    },
+                }
+                if f == 0 {
+                    origin(x, &c.range);
+                }
+                *x += "</table:table-cell>";
+            }
+            *x += "</table:table-row>";
+        }
+        *x += "</table:table-rows></table:table>";
+    }
+}
+
+/// Properties of the data labels, and their number format.
+fn label(l: &Node, kind: Kind) -> (String, Option<String>) {
+    let on = |k: &str| flag(l, k).unwrap_or(false) && !flag(l, "delete").unwrap_or(false);
+    let number = match (on("showVal"), on("showPercent")) {
+        (true, true) => "value-and-percentage",
+        (true, false) => "value",
+        (false, true) => "percentage",
+        _ => "none",
+    };
+    let (category, series, symbol) = (on("showCatName"), on("showSerName"), on("showLegendKey"));
+    let mut p = format!(" chart:data-label-number=\"{number}\" chart:data-label-text=\"{category}\" chart:data-label-symbol=\"{symbol}\" chart:data-label-series=\"{series}\"");
+    if number == "none" && !category && !series {
+        return (p, None);
+    }
+    let pos = match val(l, "dLblPos") {
+        Some("ctr") => "center",
+        Some("inEnd") => "inside",
+        Some("inBase") => "near-origin",
+        Some("outEnd") => "outside",
+        Some("bestFit") => "avoid-overlap",
+        Some("t") => "top",
+        Some("b") => "bottom",
+        Some("l") => "left",
+        Some("r") => "right",
+        _ => match kind {
+            Kind::Line | Kind::Scatter | Kind::Bubble | Kind::Stock => "right",
+            _ => "",
+        },
+    };
+    if !pos.is_empty() {
+        let _ = write!(p, " chart:label-position=\"{pos}\"");
+    }
+    let format = l.child("numFmt").filter(|f| !matches!(f.attr("sourceLinked"), Some("1" | "true"))).and_then(|f| f.attr("formatCode")).map(String::from);
+    let _ = write!(p, " chart:link-data-style-to-source=\"{}\"", format.is_none());
+    if let Some(s) = l.child("separator").map(|s| s.text.as_str()).filter(|s| !s.is_empty() && s.len() < 20) {
+        let s = if s.contains('\n') { "<text:line-break/>".to_string() } else { escaped(s) };
+        let _ = write!(p, "\0<chart:label-separator><text:p>{s}</text:p></chart:label-separator>");
+    }
+    (p, format)
+}
