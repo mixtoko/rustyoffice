@@ -44,6 +44,8 @@ pub enum ShapeKind {
     Line,
     /// Text box: rectangle with the text wrapped around.
     TextBox,
+    /// Any other, by its DrawingML name.
+    Preset(&'static str),
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct NewShape {
@@ -441,6 +443,7 @@ impl Editor {
             ShapeKind::Ellipse => "ellipse",
             ShapeKind::Arrow => "rightArrow",
             ShapeKind::Line => "line",
+            ShapeKind::Preset(g) => g,
         };
         let fill = match (f.kind, f.fill) {
             (ShapeKind::Line, _) | (_, None) => "<a:noFill/>".to_string(),

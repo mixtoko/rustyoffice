@@ -151,46 +151,17 @@ impl Editor {
         })
     }
 
-    /// The alphabetical index already in the body: first and last of its blocks.
-    fn current_index(&self) -> Option<(u32, usize, usize)> {
-        let body = self.tree.root.child("body")?;
-        let mut start = None;
-        let mut depth = 0i32;
-        for (i, h) in body.children.iter().enumerate() {
-            let Child::E(x) = h else { continue };
-            if !x.is("p") && start.is_none() {
-                continue;
-            }
-            // The field instructions of this block, in order.
-            let mut ins = String::new();
-            let mut events = vec![];
-            x.walk(&mut |y| match y.local() {
-                "fldChar" => events.push((y.attr("fldCharType").unwrap_or_default(), std::mem::take(&mut ins))),
-                "instrText" if ins.len() < 2000 => ins.push_str(&y.text()),
-                _ => {}
-            });
-            for (k, (kind, _)) in events.iter().enumerate() {
-                match kind.as_str() {
-                    "begin" if start.is_some() => depth += 1,
-                    "begin" => {
-                        // The instruction comes before the next mark.
-                        let instr = events.get(k + 1).map(|e| e.1.as_str()).unwrap_or("");
-                        if is_index(instr) {
-                            start = Some(i);
-                            depth = 1;
-                        }
-                    }
-                    "end" if start.is_some() => {
-                        depth -= 1;
-                        if depth == 0 {
-                            return Some((body.id, start?, i));
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        }
-        start.map(|s| (body.id, s, s))
+    /// The alphabetical index already in the body.
+    fn current_index(&self) -> Option<super::contents::Found> {
+        self.find_index("", &is_index)
+    }
+    /// Whether the index there is groups its entries under their letter; `None` without one.
+    pub(super) fn alphabetical_index_letters(&self) -> Option<bool> {
+        let z = self.current_index()?;
+        let Some(Child::E(x)) = self.tree.root.find(z.parent)?.children.get(z.i) else { return None };
+        let mut s = String::new();
+        x.walk(&mut |y| if y.is("instrText") && s.len() < 2000 { s.push_str(&y.text()) });
+        Some(s.contains("\\h"))
     }
     pub fn has_alphabetical_index(&self) -> bool {
         self.current_index().is_some()
@@ -249,25 +220,11 @@ impl Editor {
             }
             Ok(out.into_iter().map(Child::E).collect())
         };
-        if let Some((body, a, b)) = current {
-            // A section break kept in the last paragraph of the old index stays.
-            let sect = self.tree.root.child("body").and_then(|x| match x.children.get(b) {
-                Some(Child::E(p)) => p.child("pPr").and_then(|r| r.child("sectPr")).cloned(),
-                _ => None,
-            });
+        if let Some(z) = current {
             return self.step(sel, false, |e| {
-                let mut v = make(e)?;
-                if let (Some(s), Some(Child::E(last))) = (sect, v.last_mut()) {
-                    let s = e.tree.copy(&s);
-                    if last.child("pPr").is_none() {
-                        let ppr = e.e("pPr", &[]);
-                        last.children.insert(0, Child::E(ppr));
-                    }
-                    if let Some(ppr) = last.child_mut("pPr") {
-                        insert(ppr, s, PPR_ORDER);
-                    }
-                }
-                e.subst(body, a, b + 1 - a, v);
+                let v = make(e)?.into_iter().filter_map(|h| if let Child::E(x) = h { Some(x) } else { None }).collect();
+                let t = e.index_title(&z);
+                e.replace_index(&z, t, v);
                 Ok(sel)
             })
             .map(|s| if self.exists(s.1) { s } else { (self.start(), self.start()) });

@@ -14,8 +14,13 @@ pub(super) mod paragraph_extra;
 mod tables;
 mod typography_ui;
 mod index_ui;
+mod references;
 mod hyphen_ui;
 mod table_tools;
+mod autotext;
+mod drag_text;
+mod table_size;
+mod sections_ui;
 mod frame_ui;
 pub(super) use typography_ui::MORE_FIELDS;
 #[cfg(test)]
@@ -28,6 +33,8 @@ mod ruler_tests;
 mod tests_typography;
 #[cfg(test)]
 mod tools_tests;
+#[cfg(test)]
+mod references_tests;
 
 /// Width of the side panels.
 const PANEL_WIDTH: f32 = 260.;
@@ -108,10 +115,29 @@ pub(super) enum Am {
     IndexEntry,
     AlphabeticalIndex,
     HyphenOptions,
+    // References, indexes and citations.
+    ReferencesMenu,
+    Reference,
+    Contents,
+    Citation,
+    Sources,
+    Bibliography,
+    UpdateAll,
     // Table tools.
     TableFormula,
     UpdateFormulas,
     TableProps,
+    /// Whole documents, pages turned for a selection, columns, note numbers and every shape.
+    InsertDocument,
+    TurnPage,
+    ColumnsDialog,
+    NotesDialog,
+    MoreShapes,
+    AutoText,
+    TableSize,
+    TableBorders,
+    /// The same width for the columns (true), or the same height for the rows.
+    Distribute(bool),
     TableAutoFormat,
     SplitTable,
     JoinTables,
@@ -119,6 +145,8 @@ pub(super) enum Am {
     // Dialog.
     Focus(u8),
     Change(u8, i8),
+    /// A line of a list.
+    Row(u8, u32),
     /// The list of a field with one, or its palette, and the colour chosen.
     Pick(u8),
     Color(u8, Option<u32>),
@@ -133,6 +161,7 @@ pub(super) struct WriterLayout {
     dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
     drag_obj: Option<objects::ObjectDrag>,
+    autotext: Option<autotext::Entries>,
     column: Option<tables::Column>,
     /// Formatting marks are shown; `None` until a document is seen.
     marks: Option<bool>,
@@ -235,15 +264,19 @@ impl App {
             Am::RulerTab => self.writer_layout.ruler.next_kind(),
             Am::Apply(_) | Am::Modify(_) | Am::Backspace(_) | Am::NewStyle | Am::Others => self.styles_cmd(a),
             Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) => self.nav_cmd(a),
-            Am::Focus(_) | Am::Change(..) | Am::Pick(_) | Am::Color(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
+            Am::Focus(_) | Am::Change(..) | Am::Row(..) | Am::Pick(_) | Am::Color(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
             Am::TableBefore(_) | Am::Merge | Am::Divide | Am::CellsMenu | Am::Cells(..) | Am::Sort | Am::TableToText | Am::TextToTable => self.layout_table_cmd(a),
             Am::Columns(_) | Am::PageColorMenu | Am::PageColor(_) | Am::ColumnLine | Am::EvenOdd | Am::PageXOfY | Am::PageFormat | Am::PageBorders | Am::Watermark => self.layout_page_cmd(a),
             Am::TabStops => self.open_para_form(2),
             Am::RestartList | Am::ContinueList | Am::StartList => self.list_cmd(a),
             Am::Legend | Am::FiguresIndex => self.caption_dialog(a == Am::FiguresIndex),
             Am::IndexEntry | Am::AlphabeticalIndex => self.index_dialog(a == Am::AlphabeticalIndex),
+            Am::ReferencesMenu | Am::Reference | Am::Contents | Am::Citation | Am::Sources | Am::Bibliography | Am::UpdateAll => self.reference_cmd(a),
             Am::HyphenOptions => self.hyphen_options_dialog(),
             Am::FramePosition => self.frame_position_dialog(),
+            Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::MoreShapes => return self.sections_cmd(a),
+            Am::AutoText => self.autotext_cmd(),
+            Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
             Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
             Am::DropCap | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),
             _ => self.object_cmd(a),
@@ -280,8 +313,12 @@ impl App {
     }
     /// The wheel over a side panel moves its list.
     pub(super) fn layout_wheel(&mut self, dy: f64) -> bool {
-        if !self.is_word_layout() || self.writer_layout.dialog.is_some() {
-            return self.writer_layout.dialog.is_some();
+        if let Some(d) = &mut self.writer_layout.dialog {
+            d.scroll((dy / 20.).round() as i64);
+            return true;
+        }
+        if !self.is_word_layout() {
+            return false;
         }
         let (x, y) = self.mouse;
         let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i32;

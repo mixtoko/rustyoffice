@@ -268,10 +268,21 @@ impl App {
         }
         v
     }
+    pub(super) fn shape_fields(frame: bool, line: bool) -> Vec<(&'static str, Value)> {
+        let mut v = vec![];
+        if !line {
+            v.push(("Texto", Value::Lines(TextField::new(""))));
+            v.push(("Relleno", pick_color(Some(if frame { 0xFFFFFF } else { 0x4472C4 }))));
+        }
+        v.push((if line { "Color" } else { "Contorno" }, pick_color(Some(if frame { 0 } else { 0x2F528F }))));
+        v.push(("Ancho (cm)", Value::Text(TextField::new(if line { "6" } else { "5" }))));
+        v.push(("Alto (cm)", Value::Text(TextField::new(if line { "0" } else { "3" }))));
+        v
+    }
     pub(in crate::ui) fn object_cmd(&mut self, a: Am) {
         let tab = self.layout_tab();
         if let Am::ShapesMenu = a {
-            let v = SHAPES.iter().enumerate().skip(1).map(|(i, f)| op(f.0, "", Action::WriterLayout(Am::Shape(i as u8)))).collect();
+            let v = SHAPES.iter().enumerate().skip(1).map(|(i, f)| op(f.0, "", Action::WriterLayout(Am::Shape(i as u8)))).chain([rule(), op("Más formas…", "", Action::WriterLayout(Am::MoreShapes))]).collect();
             self.open_menu(self.mouse.0, self.mouse.1, v);
             return;
         }
@@ -282,14 +293,7 @@ impl App {
             }
             let frame = kind == ShapeKind::TextBox;
             let line = kind == ShapeKind::Line;
-            let mut v = vec![];
-            if !line {
-                v.push(("Texto", Value::Lines(TextField::new(""))));
-                v.push(("Relleno", pick_color(Some(if frame { 0xFFFFFF } else { 0x4472C4 }))));
-            }
-            v.push((if line { "Color" } else { "Contorno" }, pick_color(Some(if frame { 0 } else { 0x2F528F }))));
-            v.push(("Ancho (cm)", Value::Text(TextField::new(if line { "6" } else { "5" }))));
-            v.push(("Alto (cm)", Value::Text(TextField::new(if line { "0" } else { "3" }))));
+            let v = Self::shape_fields(frame, line);
             let d = Dialog::new(&format!("Insertar: {}", name.to_lowercase()), Target::Shape(kind), v, tab);
             return self.open_layout_dialog(d);
         }
@@ -402,28 +406,32 @@ impl App {
                 let t = d.text(0);
                 self.edit_word(|e, s| e.set_shape_text(s, id, &t));
             }
-            Target::Shape(kind) => {
-                let line = kind == ShapeKind::Line;
-                let k = if line { 0 } else { 2 };
-                let (w, h) = (num(k + 1, "Ancho")? * CM, num(k + 2, "Alto")? * CM);
-                if !(0.1..=2000.).contains(&w) || !(0. ..=2000.).contains(&h) || !line && h < 0.1 {
-                    return Err("Ese tamaño no vale".into());
-                }
-                let (x, y) = self.vw_layout().and_then(|v| v.cursor_point()).map_or((None, 0.), |p| (Some(p.0), p.1));
-                let f = NewShape {
-                    x,
-                    y,
-                    kind,
-                    text: if line { String::new() } else { d.text(0) },
-                    fill: if line { None } else { chosen_color(&d.fields[1].1, None) },
-                    shape_outline: chosen_color(&d.fields[k].1, None).map(|c| (if line { 1.5 } else { 1. }, c)),
-                    width: w,
-                    height: h,
-                };
-                self.edit_word(|e, s| e.insert_shape(s, &f));
-            }
+            Target::Shape(kind) => return self.accept_shape(d, kind, 0),
             _ => {}
         }
+        Ok(())
+    }
+    /// `from` is the first of the fields of a shape in its dialog.
+    pub(super) fn accept_shape(&mut self, d: &Dialog, kind: ShapeKind, from: usize) -> Result<(), String> {
+        let num = |i: usize, what: &str| number(&d.text(i)).ok_or(format!("{what}: escribe un número"));
+        let line = kind == ShapeKind::Line;
+        let k = from + if line { 0 } else { 2 };
+        let (w, h) = (num(k + 1, "Ancho")? * CM, num(k + 2, "Alto")? * CM);
+        if !(0.1..=2000.).contains(&w) || !(0. ..=2000.).contains(&h) || !line && h < 0.1 {
+            return Err("Ese tamaño no vale".into());
+        }
+        let (x, y) = self.vw_layout().and_then(|v| v.cursor_point()).map_or((None, 0.), |p| (Some(p.0), p.1));
+        let f = NewShape {
+            x,
+            y,
+            kind,
+            text: if line { String::new() } else { d.text(from) },
+            fill: if line { None } else { chosen_color(&d.fields[from + 1].1, None) },
+            shape_outline: chosen_color(&d.fields[k].1, None).map(|c| (if line { 1.5 } else { 1. }, c)),
+            width: w,
+            height: h,
+        };
+        self.edit_word(|e, s| e.insert_shape(s, &f));
         Ok(())
     }
 }

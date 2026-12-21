@@ -645,6 +645,26 @@ no es un gráfico	es ist kein Diagramm
 No hay esa hoja	Dieses Blatt gibt es nicht
 Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Ein Kursdiagramm braucht drei Spalten (Höchst, Tiefst und Schluss) oder vier (Eröffnung, Höchst, Tiefst und Schluss)
 Columnas y líneas	Säulen und Linien
+# References, tables and sections of the text documents
+ese documento está vacío	dieses Dokument ist leer
+No hay fuentes en el documento.	Das Dokument enthält keine Quellen.
+elige una fuente	wählen Sie eine Quelle
+esa fuente ya no está	diese Quelle ist nicht mehr vorhanden
+la fuente necesita un nombre corto	die Quelle braucht einen Kurznamen
+no hay fuentes	es gibt keine Quellen
+No hay títulos: usa los estilos Título 1, 2 o 3.	Keine Überschriften: Verwenden Sie die Vorlagen Überschrift 1, 2 oder 3.
+ahí no se puede soltar	hier kann nichts abgelegt werden
+esa selección no se puede arrastrar: córtala y pégala	diese Auswahl kann nicht gezogen werden: Bitte ausschneiden und einfügen
+esa leyenda no tiene texto	diese Beschriftung hat keinen Text
+ese párrafo está vacío	dieser Absatz ist leer
+ese párrafo no tiene número	dieser Absatz hat keine Nummer
+eso a lo que apunta la referencia ya no está	das Ziel des Verweises ist nicht mehr vorhanden
+el documento ha cambiado mientras se leía el otro: repítelo	das Dokument wurde geändert, während das andere gelesen wurde: Bitte wiederholen
+esas columnas no caben en la página	diese Spalten passen nicht auf die Seite
+esto va en el texto del documento	das gehört in den Text des Dokuments
+la selección pasa de una sección a otra	die Auswahl reicht über mehrere Abschnitte
+la tabla ya tiene todas las columnas que caben	die Tabelle hat bereits die maximale Spaltenzahl
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	Nicht zitierte Literaturquellen werden in ODT nicht gespeichert.
 # Curves, guides, masters and slides from elsewhere
 esa curva no vale	diese Kurve ist ungültig
 esa forma no se puede convertir en curva	diese Form kann nicht in eine Kurve umgewandelt werden

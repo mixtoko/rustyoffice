@@ -2912,3 +2912,97 @@ no hay páginas impares entre las elegidas	unter den gewählten gibt es keine un
 no hay páginas pares entre las elegidas	unter den gewählten gibt es keine geraden Seiten
 un archivo PDF/A no puede llevar contraseña	eine PDF/A-Datei kann kein Kennwort haben
 {} ppp	{} DPI
+# References, tables and sections of the text documents
+Documento insertado	Dokument eingefügt
+Insertar un documento	Dokument einfügen
+Leyendo {}…	{} wird gelesen…
+No se ha podido insertar {}: {}	{} konnte nicht eingefügt werden: {}
+Actualizar índices y referencias	Verzeichnisse und Verweise aktualisieren
+Texto automático	AutoText
+Texto automático…	AutoText…
+Documento…	Dokument…
+Más columnas…	Weitere Spalten…
+Índices, referencias y citas…	Verzeichnisse, Verweise und Zitate…
+Elige un texto automático	Wählen Sie einen AutoText
+Eliminar de la lista	Aus der Liste entfernen
+Esa selección no se puede guardar como texto automático	Diese Auswahl kann nicht als AutoText gespeichert werden
+Escribe un nombre de hasta {} letras	Geben Sie einen Namen mit höchstens {} Zeichen ein
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Gespeichert: {} eingeben und Strg+F3 drücken, um ihn einzufügen
+Guardar como texto automático	Als AutoText speichern
+No caben más textos automáticos	Es ist kein Platz für weitere AutoTexte
+No hay textos automáticos: selecciona un texto y repite para guardarlo	Keine AutoTexte vorhanden: Text auswählen und wiederholen, um ihn zu speichern
+No se han podido guardar los textos automáticos: {}	Die AutoTexte konnten nicht gespeichert werden: {}
+Qué hacer	Aktion
+     Girar la página de la selección	     Seite der Auswahl drehen
+Artículo de prensa	Zeitungsartikel
+Artículo de revista	Zeitschriftenartikel
+Autores (apellido, nombre)	Autoren (Nachname, Vorname)
+Bibliografía	Literaturverzeichnis
+Campos cambiados: {}. Índices: {}	Geänderte Felder: {}. Verzeichnisse: {}
+Campos cambiados: {}. Índices: {}. Referencias a algo que ya no está: {}	Geänderte Felder: {}. Verzeichnisse: {}. Verweise auf nicht mehr Vorhandenes: {}
+Capítulo de un libro	Buchkapitel
+Cita	Zitat
+Cita…	Zitat…
+Ciudad	Ort
+Con enlace a cada título	Mit Link zu jeder Überschrift
+Con enlace al destino	Mit Link zum Ziel
+Dirección web	Webadresse
+Edición	Auflage
+Editorial	Verlag
+Elige un elemento de la lista	Wählen Sie ein Element aus der Liste
+Escribe el título de la fuente	Geben Sie den Titel der Quelle ein
+Ese título no está numerado	Diese Überschrift ist nicht nummeriert
+Estilo de las citas	Zitierstil
+Etiqueta y número	Beschriftung und Nummer
+Fuente nueva	Neue Quelle
+Fuente nueva…	Neue Quelle…
+Fuentes bibliográficas	Literaturquellen
+Fuentes bibliográficas…	Literaturquellen…
+Guiones	Striche
+Leyenda completa	Ganze Beschriftung
+Modificar la fuente	Quelle bearbeiten
+Niveles de título	Überschriftenebenen
+No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Es gibt keine Überschriften, Beschriftungen, Notizen oder nummerierten Absätze zum Verweisen
+Notas al final	Endnoten
+Notas al pie	Fußnoten
+Numeración de las notas…	Nummerierung der Fuß- und Endnoten…
+Numeración de las notas	Nummerierung der Fuß- und Endnoten
+Número completo	Vollständige Nummer
+Ponencia de un congreso	Konferenzbeitrag
+Páginas (opcional)	Seiten (optional)
+Párrafos numerados	Nummerierte Absätze
+Referencia cruzada	Querverweis
+Referencia cruzada…	Querverweis…
+Relleno hasta el número	Füllzeichen vor der Zahl
+Revista, libro o sitio	Zeitschrift, Buch oder Website
+Solo cambiar el estilo	Nur den Stil ändern
+Texto de la leyenda	Text der Beschriftung
+Todo estaba al día	Alles war aktuell
+Volumen	Band
+Índice…	Inhaltsverzeichnis…
+Anchos (cm), separados por ; (vacío: iguales)	Breiten (cm), durch ; getrennt (leer: gleich)
+Elige una forma	Wählen Sie eine Form
+Escribe los anchos así: 5; 8,5	Geben Sie die Breiten so ein: 5; 8,5
+Falta el ancho de alguna columna	Die Breite einer Spalte fehlt
+Insertar una forma	Form einfügen
+La separación va de 0 a 50 cm	Der Abstand geht von 0 bis 50 cm
+Las columnas van de 1 a {}	Spalten gehen von 1 bis {}
+Las notas empiezan en un número de 1 a 9999	Notizen beginnen mit einer Zahl von 1 bis 9999
+Alto de la fila (cm; vacío: el del texto)	Zeilenhöhe (cm; leer: wie der Text)
+Alto exacto	Genaue Höhe
+Ancho de columna y alto de fila	Spaltenbreite und Zeilenhöhe
+Ancho de columna y alto de fila…	Spaltenbreite und Zeilenhöhe…
+Ancho de la columna (cm)	Spaltenbreite (cm)
+De puntos	Gepunktet
+Discontinua	Gestrichelt
+El alto, en todas las filas	Höhe für alle Zeilen
+Entre las columnas	Zwischen den Spalten
+Entre las filas	Zwischen den Zeilen
+Grosor (puntos)	Stärke (Punkt)
+Interiores	Innen
+Lados	Seiten
+Las medidas van de 0,1 a 50 cm	Maße gehen von 0,1 bis 50 cm
+Sin línea	Keine Linie
+Bordes…	Umrandung…
+Distribuir columnas	Spalten gleichmäßig verteilen
+Distribuir filas	Zeilen gleichmäßig verteilen

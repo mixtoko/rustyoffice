@@ -1,0 +1,181 @@
+//! Cross-references, table of contents options, citations and updating them all.
+use crate::edit::*;
+use crate::index_tests::{editor_with, p, part, texts};
+
+fn at(p: u32, i: u32) -> Selection {
+    (TextPos { p, i }, TextPos { p, i })
+}
+fn nth(e: &Editor, n: usize) -> u32 {
+    (0..n).fold(e.start().p, |q, _| e.neighbor(q, 1).unwrap())
+}
+fn heading(level: u8, s: &str) -> String {
+    format!("<w:p><w:pPr><w:outlineLvl w:val=\"{level}\"/></w:pPr><w:r><w:t>{s}</w:t></w:r></w:p>")
+}
+fn caption(n: u8, s: &str) -> String {
+    format!("<w:p><w:r><w:t xml:space=\"preserve\">Figura </w:t></w:r><w:fldSimple w:instr=\" SEQ Figura \\* ARABIC \"><w:r><w:t>{n}</w:t></w:r></w:fldSimple><w:r><w:t>: {s}</w:t></w:r></w:p>")
+}
+fn count(s: &str, x: &str) -> usize {
+    s.matches(x).count()
+}
+
+#[test]
+fn references_to_headings_follow_their_text_and_page() {
+    let mut e = editor_with(&format!("{}{}", heading(0, "Datos previos"), p("Ver ")));
+    let (h, q) = (nth(&e, 0), nth(&e, 1));
+    let t = e.reference_targets();
+    assert_eq!((t.len(), t[0].text.as_str(), &t[0].kind), (1, "Datos previos", &RefKind::Heading));
+    let s = e.insert_cross_reference(at(q, 4), &t[0], RefShow::Text, true, &|_| Some(3)).unwrap();
+    let s = e.write(s, " en la ", &[]).unwrap();
+    e.insert_cross_reference(s, &t[0], RefShow::Page, true, &|_| Some(3)).unwrap();
+    assert_eq!(texts(&e), ["Datos previos", "Ver Datos previos en la 3"]);
+    // Both use the same hidden bookmark, which is not offered as one of the user's.
+    let x = part(&mut e, "word/document.xml");
+    assert_eq!((count(&x, "<w:bookmarkStart"), count(&x, "PAGEREF _Ref")), (1, 1), "{x}");
+    assert!(e.bookmarks().is_empty());
+    // A number it does not have.
+    assert!(e.insert_cross_reference(at(q, 0), &t[0], RefShow::Number, true, &|_| None).is_err());
+    // The heading changes and moves: everything is brought up to date in one step.
+    e.write(at(h, 5), " muy", &[]).unwrap();
+    let (_, u) = e.update_all(at(q, 0), &|_| Some(8)).unwrap();
+    assert_eq!((u.fields, u.broken), (2, 0));
+    assert_eq!(texts(&e)[1], "Ver Datos muy previos en la 8");
+    e.undo(false);
+    assert_eq!(texts(&e)[1], "Ver Datos previos en la 3");
+    // Its heading gone, a reference keeps its text and it is said.
+    e.undo(true);
+    e.delete((TextPos { p: h, i: 0 }, TextPos { p: q, i: 0 })).unwrap();
+    let start = e.start();
+    let (_, u) = e.update_all((start, start), &|_| Some(1)).unwrap();
+    assert_eq!((u.fields, u.broken), (0, 2));
+    assert_eq!(texts(&e), ["Ver Datos muy previos en la 8"]);
+}
+
+#[test]
+fn references_to_captions_notes_and_numbered_paragraphs() {
+    let mut e = editor_with(&format!("{}{}{}{}", caption(1, "Mapa"), p("Uno"), p("Dos"), p("Ver ")));
+    let (one, two, q) = (nth(&e, 1), nth(&e, 2), nth(&e, 3));
+    e.paragraphs_with((TextPos { p: one, i: 0 }, TextPos { p: two, i: 0 }), &ParaFormat::List(Some(true))).unwrap();
+    let n = e.insert_note(at(two, 3), false).unwrap();
+    e.write(n, "la nota", &[]).unwrap();
+    let t = e.reference_targets();
+    let kinds: Vec<_> = t.iter().map(|t| (t.kind.clone(), t.number.as_str(), t.text.as_str())).collect();
+    assert_eq!(kinds, [(RefKind::Caption("Figura".into()), "1", "Figura 1: Mapa"), (RefKind::Numbered, "1", "Uno"), (RefKind::Numbered, "2", "Dos"), (RefKind::Footnote, "1", "la nota")]);
+    let page = |_: u32| Some(1);
+    for (k, show, want) in [(0, RefShow::Label, "Figura 1"), (0, RefShow::CaptionText, "Mapa"), (0, RefShow::Number, "1"), (0, RefShow::Text, "Figura 1: Mapa"), (2, RefShow::Number, "2"), (3, RefShow::Number, "1"), (3, RefShow::Page, "1")] {
+        let before = e.logical(q);
+        e.insert_cross_reference(at(q, e.len(q)), &t[k], show, true, &page).unwrap();
+        assert_eq!(e.logical(q), format!("{before}{want}"), "{show:?}");
+        e.undo(false);
+        assert_eq!(e.logical(q), before);
+    }
+    e.insert_cross_reference(at(q, 4), &t[0], RefShow::Label, true, &page).unwrap();
+    e.insert_cross_reference(at(q, 0), &t[3], RefShow::Number, false, &page).unwrap();
+    e.insert_cross_reference(at(q, 0), &t[2], RefShow::Number, true, &page).unwrap();
+    assert_eq!(e.logical(q), "21Ver Figura 1");
+    // Another caption and another item before: all of them count one more.
+    let first = nth(&e, 0);
+    e.split(at(one, 3)).unwrap();
+    e.insert_caption(at(first, 0), "Figura", "Plano").unwrap();
+    let c = nth(&e, 1);
+    let _ = c;
+    let (_, u) = e.update_all(at(q, 0), &page).unwrap();
+    assert_eq!(e.logical(q), "31Ver Figura 1", "{u:?}");
+    // It survives saving and opening.
+    let b = e.bytes().unwrap();
+    let mut e = Editor::new(b).unwrap();
+    let s = e.start();
+    let (_, u) = e.update_all((s, s), &page).unwrap();
+    assert_eq!((u.fields, u.broken), (0, 0));
+}
+
+#[test]
+fn table_of_contents_options() {
+    let mut e = editor_with(&format!("{}{}{}{}", heading(0, "Uno"), heading(1, "Dos"), heading(2, "Tres"), p("Texto")));
+    let q = nth(&e, 3);
+    let o = TocOptions { title: "Contenido".into(), levels: 2, leader: Some('-'), links: false, pages: true, styles: vec![] };
+    e.put_toc(at(q, 0), &o, &|_| Some(4)).unwrap();
+    assert_eq!(texts(&e)[3..6], ["Contenido", "Uno\t4", "Dos\t4"]);
+    assert_eq!(e.toc_options().unwrap(), o);
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("TOC \\o &quot;1-2&quot; \\z \\u") && x.contains("w:leader=\"hyphen\"") && !x.contains("<w:hyperlink"), "{x}");
+    // Updating keeps them; changing them, too.
+    e.update_all(at(q, 0), &|_| Some(5)).unwrap();
+    assert_eq!(texts(&e)[3..6], ["Contenido", "Uno\t5", "Dos\t5"]);
+    assert_eq!(e.toc_options().unwrap(), o);
+    let o = TocOptions { title: String::new(), levels: 9, leader: None, links: true, pages: false, styles: vec![] };
+    e.put_toc(at(q, 0), &o, &|_| Some(5)).unwrap();
+    assert_eq!(texts(&e), ["Uno", "Dos", "Tres", "Uno", "Dos", "Tres", "Texto"]);
+    let back = e.toc_options().unwrap();
+    assert_eq!((back.levels, back.links, back.pages, back.title.as_str()), (9, true, false, ""));
+}
+
+#[test]
+fn loose_table_of_contents_keeps_what_is_around_it() {
+    let r = |s: &str| format!("<w:r>{s}</w:r>");
+    let f = |k: &str| r(&format!("<w:fldChar w:fldCharType=\"{k}\"/>"));
+    let toc = format!(
+        "<w:p>{}{}{}{}</w:p><w:p>{}</w:p><w:p>{}{}</w:p>",
+        r("<w:t>Antes</w:t>"), f("begin") + &r("<w:instrText> TOC \\o \"1-1\" \\t \"Epígrafe,2\" </w:instrText>"), f("separate"), r("<w:t>viejo</w:t>"), r("<w:t>viejo</w:t>"), f("end"), r("<w:t>Después</w:t>")
+    );
+    let mut e = editor_with(&format!("{toc}{}{}", heading(0, "Uno"), heading(1, "Dos")));
+    assert!(e.has_toc());
+    let s = e.start();
+    e.update_all((s, s), &|_| Some(2)).unwrap();
+    assert_eq!(texts(&e), ["Antes", "Uno\t2", "Después", "Uno", "Dos"]);
+    let x = part(&mut e, "word/document.xml");
+    assert!(x.contains("Epígrafe,2") && count(&x, "fldChar ") == 3, "{x}");
+}
+
+#[test]
+fn table_of_figures_updates_with_the_rest() {
+    let mut e = editor_with(&format!("{}{}{}", p("Hola"), caption(1, "Uno"), caption(1, "Dos")));
+    let s = e.start();
+    e.insert_table_of_figures((s, s), "Figura", "Índice de figuras", &|_| Some(1)).unwrap();
+    e.update_all((s, s), &|_| Some(6)).unwrap();
+    assert_eq!(texts(&e)[..3], ["Índice de figuras", "Figura 1: Uno\t6", "Figura 2: Dos\t6"]);
+    assert!(!e.has_toc());
+}
+
+fn source(tag: &str, who: &str, title: &str, year: &str) -> Source {
+    let mut s = Source { tag: tag.into(), kind: "Book".into(), title: title.into(), year: year.into(), ..Default::default() };
+    ooxml::bibliography::set_authors(&mut s, who);
+    s
+}
+fn cite(tag: &str) -> Citation {
+    Citation { items: vec![(tag.into(), String::new())] }
+}
+
+#[test]
+fn citations_and_bibliography() {
+    let mut e = editor_with(&format!("{}{}", p("Según  y "), p("Fin")));
+    let (a, b) = (nth(&e, 0), nth(&e, 1));
+    e.set_source(at(a, 0), &source("Ruiz", "Ruiz, Luis", "Zeta", "2001")).unwrap();
+    e.set_source(at(a, 0), &source("Alba", "Alba, Ana", "Alfa", "1999")).unwrap();
+    e.insert_citation(at(a, 10), &cite("Alba")).unwrap();
+    let s = e.insert_citation(at(a, 7), &cite("Ruiz")).unwrap();
+    assert_eq!(texts(&e)[0], "Según (Ruiz, 2001) y (Alba, 1999)");
+    assert_eq!(s.1.i as usize, "Según (Ruiz, 2001)".len());
+    e.insert_bibliography(at(b, 0), "Bibliografía").unwrap();
+    assert_eq!(texts(&e)[1..4], ["Bibliografía", "Alba, A. (1999). Alfa.", "Ruiz, L. (2001). Zeta."]);
+    // Another style changes everything, and undoing it too.
+    e.set_citation_style(at(a, 0), CitationStyle::Ieee).unwrap();
+    assert_eq!(texts(&e)[..4], ["Según [1] y [2]", "Bibliografía", "[1]\tL. Ruiz, Zeta, 2001.", "[2]\tA. Alba, Alfa, 1999."]);
+    e.undo(false);
+    assert_eq!(e.citation_style(), CitationStyle::Apa);
+    assert_eq!(texts(&e)[0], "Según (Ruiz, 2001) y (Alba, 1999)");
+    e.undo(true);
+    assert_eq!(e.citation_style(), CitationStyle::Ieee);
+    // A source that changes; saved and opened, it is all there.
+    e.set_source(at(a, 0), &source("Ruiz", "Ruiz, Luis", "Eta", "2002")).unwrap();
+    let b = e.bytes().unwrap();
+    let mut e = Editor::new(b).unwrap();
+    assert_eq!((e.sources().len(), e.citation_style()), (2, CitationStyle::Ieee));
+    let s = e.start();
+    e.update_all((s, s), &|_| Some(1)).unwrap();
+    assert_eq!(texts(&e)[2], "[1]\tL. Ruiz, Eta, 2002.");
+    e.delete_source((s, s), "Alba").unwrap();
+    // What is cited and no longer known keeps its text.
+    e.update_all((s, s), &|_| Some(1)).unwrap();
+    assert_eq!(texts(&e)[0], "Según [1] y [2]");
+    assert!(e.set_source((s, s), &Source::default()).is_err());
+}

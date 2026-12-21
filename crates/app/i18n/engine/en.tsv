@@ -646,6 +646,26 @@ no es un gráfico	it is not a chart
 No hay esa hoja	There is no such sheet
 Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	A stock chart needs three columns (high, low and close) or four (open, high, low and close)
 Columnas y líneas	Columns and lines
+# References, tables and sections of the text documents
+ese documento está vacío	that document is empty
+No hay fuentes en el documento.	There are no sources in the document.
+elige una fuente	choose a source
+esa fuente ya no está	that source is gone
+la fuente necesita un nombre corto	the source needs a short name
+no hay fuentes	there are no sources
+No hay títulos: usa los estilos Título 1, 2 o 3.	There are no headings: use the Heading 1, 2 or 3 styles.
+ahí no se puede soltar	it cannot be dropped there
+esa selección no se puede arrastrar: córtala y pégala	that selection cannot be dragged: cut and paste it
+esa leyenda no tiene texto	that caption has no text
+ese párrafo está vacío	that paragraph is empty
+ese párrafo no tiene número	that paragraph has no number
+eso a lo que apunta la referencia ya no está	what the reference points to is gone
+el documento ha cambiado mientras se leía el otro: repítelo	the document changed while the other one was being read: try again
+esas columnas no caben en la página	those columns do not fit on the page
+esto va en el texto del documento	this goes in the text of the document
+la selección pasa de una sección a otra	the selection goes from one section to another
+la tabla ya tiene todas las columnas que caben	the table already has as many columns as it can
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	Bibliographic sources that are not cited are not saved in ODT.
 # Curves, guides, masters and slides from elsewhere
 esa curva no vale	that curve is not valid
 esa forma no se puede convertir en curva	that shape cannot be converted to a curve

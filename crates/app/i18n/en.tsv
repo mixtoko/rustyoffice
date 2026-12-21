@@ -2911,3 +2911,97 @@ no hay páginas impares entre las elegidas	there are no odd pages among the chos
 no hay páginas pares entre las elegidas	there are no even pages among the chosen ones
 un archivo PDF/A no puede llevar contraseña	a PDF/A file cannot have a password
 {} ppp	{} DPI
+# References, tables and sections of the text documents
+Documento insertado	Document inserted
+Insertar un documento	Insert a Document
+Leyendo {}…	Reading {}…
+No se ha podido insertar {}: {}	{} could not be inserted: {}
+Actualizar índices y referencias	Update Indexes and References
+Texto automático	AutoText
+Texto automático…	AutoText…
+Documento…	Document…
+Más columnas…	More Columns…
+Índices, referencias y citas…	Indexes, References and Citations…
+Elige un texto automático	Choose an AutoText entry
+Eliminar de la lista	Remove from the List
+Esa selección no se puede guardar como texto automático	That selection cannot be saved as AutoText
+Escribe un nombre de hasta {} letras	Type a name of up to {} letters
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Saved: type {} and press Ctrl+F3 to insert it
+Guardar como texto automático	Save as AutoText
+No caben más textos automáticos	There is no room for more AutoText entries
+No hay textos automáticos: selecciona un texto y repite para guardarlo	There are no AutoText entries: select some text and repeat to save it
+No se han podido guardar los textos automáticos: {}	The AutoText entries could not be saved: {}
+Qué hacer	What to Do
+     Girar la página de la selección	     Rotate the Page of the Selection
+Artículo de prensa	Newspaper Article
+Artículo de revista	Journal Article
+Autores (apellido, nombre)	Authors (surname, name)
+Bibliografía	Bibliography
+Campos cambiados: {}. Índices: {}	Fields changed: {}. Indexes: {}
+Campos cambiados: {}. Índices: {}. Referencias a algo que ya no está: {}	Fields changed: {}. Indexes: {}. References to something that is gone: {}
+Capítulo de un libro	Book Chapter
+Cita	Citation
+Cita…	Citation…
+Ciudad	City
+Con enlace a cada título	With a link to each heading
+Con enlace al destino	With a link to the target
+Dirección web	Web Address
+Edición	Edition
+Editorial	Publisher
+Elige un elemento de la lista	Choose an item from the list
+Escribe el título de la fuente	Type the title of the source
+Ese título no está numerado	That heading is not numbered
+Estilo de las citas	Citation Style
+Etiqueta y número	Label and Number
+Fuente nueva	New Source
+Fuente nueva…	New Source…
+Fuentes bibliográficas	Bibliographic Sources
+Fuentes bibliográficas…	Bibliographic Sources…
+Guiones	Dashes
+Leyenda completa	Whole Caption
+Modificar la fuente	Edit the Source
+Niveles de título	Heading Levels
+No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	There are no headings, captions, notes or numbered paragraphs to refer to
+Notas al final	Endnotes
+Notas al pie	Footnotes
+Numeración de las notas…	Note Numbering…
+Numeración de las notas	Note Numbering
+Número completo	Full Number
+Ponencia de un congreso	Conference Paper
+Páginas (opcional)	Pages (optional)
+Párrafos numerados	Numbered Paragraphs
+Referencia cruzada	Cross-reference
+Referencia cruzada…	Cross-reference…
+Relleno hasta el número	Leader before the Number
+Revista, libro o sitio	Journal, Book or Site
+Solo cambiar el estilo	Only Change the Style
+Texto de la leyenda	Caption Text
+Todo estaba al día	Everything was up to date
+Volumen	Volume
+Índice…	Table of Contents…
+Anchos (cm), separados por ; (vacío: iguales)	Widths (cm), separated by ; (empty: equal)
+Elige una forma	Choose a shape
+Escribe los anchos así: 5; 8,5	Type the widths like this: 5; 8.5
+Falta el ancho de alguna columna	The width of a column is missing
+Insertar una forma	Insert a Shape
+La separación va de 0 a 50 cm	The gap goes from 0 to 50 cm
+Las columnas van de 1 a {}	Columns go from 1 to {}
+Las notas empiezan en un número de 1 a 9999	Notes start at a number from 1 to 9999
+Alto de la fila (cm; vacío: el del texto)	Row Height (cm; empty: that of the text)
+Alto exacto	Exact Height
+Ancho de columna y alto de fila	Column Width and Row Height
+Ancho de columna y alto de fila…	Column Width and Row Height…
+Ancho de la columna (cm)	Column Width (cm)
+De puntos	Dotted
+Discontinua	Dashed
+El alto, en todas las filas	The Height, in All Rows
+Entre las columnas	Between Columns
+Entre las filas	Between Rows
+Grosor (puntos)	Thickness (points)
+Interiores	Inside
+Lados	Sides
+Las medidas van de 0,1 a 50 cm	Measurements go from 0.1 to 50 cm
+Sin línea	No Line
+Bordes…	Borders…
+Distribuir columnas	Distribute Columns
+Distribuir filas	Distribute Rows

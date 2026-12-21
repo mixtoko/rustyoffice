@@ -1,0 +1,268 @@
+//! Cross-references, contents options and citations, from the interface.
+use super::super::tests::Bench;
+use super::dialog::{Target, Value};
+use super::tools_tests::{accept, bench, set, texts, vw};
+use super::*;
+
+fn key(b: &mut Bench, k: Key) {
+    b.app.key(k, Mods::default(), None);
+}
+fn write(b: &mut Bench, s: &str) {
+    for c in s.chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+}
+/// Two headings and a paragraph, with the cursor at its end.
+fn headings() -> Bench {
+    let mut b = bench("Uno");
+    let h = vw(&mut b).editor_mut().unwrap().styles().into_iter().find(|s| s.1 == "Título 1").unwrap().0;
+    for t in ["Dos", "Ver "] {
+        let h = h.clone();
+        b.app.edit_word(|e, s| e.paragraphs_with(s, &document::edit::ParaFormat::Style(h)));
+        key(&mut b, Key::Enter);
+        write(&mut b, t);
+    }
+    b.paint();
+    b
+}
+fn change(b: &mut Bench, i: u8) {
+    b.app.writer_layout_cmd(Am::Change(i, 1));
+}
+
+#[test]
+fn cross_reference_from_the_dialog() {
+    let mut b = headings();
+    b.app.writer_layout_cmd(Am::Reference);
+    b.paint();
+    // Typing looks for it in the list.
+    write(&mut b, "do");
+    b.paint();
+    accept(&mut b);
+    assert_eq!(texts(&mut b)[2], "Ver Dos");
+    b.app.make(Action::Undo);
+    assert_eq!(texts(&mut b)[2], "Ver ");
+    b.app.writer_layout_cmd(Am::Reference);
+    key(&mut b, Key::Down);
+    change(&mut b, 2);
+    accept(&mut b);
+    assert_eq!(texts(&mut b)[2], "Ver 1");
+    // A heading without a number says so and the dialog stays.
+    b.app.writer_layout_cmd(Am::Reference);
+    change(&mut b, 2);
+    change(&mut b, 2);
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().unwrap().error.is_some());
+    key(&mut b, Key::Esc);
+}
+#[test]
+fn another_kind_changes_the_list() {
+    let mut b = headings();
+    b.app.edit_word(|e, s| e.insert_caption(s, "Figura", "Mapa"));
+    b.app.writer_layout_cmd(Am::Reference);
+    let shown = |b: &Bench| match &b.app.writer_layout.dialog.as_ref().unwrap().fields[1].1 {
+        Value::List(l) => l.items.iter().map(|x| x.1.clone()).collect::<Vec<_>>(),
+        _ => vec![],
+    };
+    assert_eq!(shown(&b), ["Uno", "Dos"]);
+    change(&mut b, 0);
+    assert_eq!(shown(&b), ["Figura 1. Mapa".to_string()].map(|s| shown(&b).first().filter(|x| x.starts_with("Figura 1")).cloned().unwrap_or(s)));
+    accept(&mut b);
+    assert!(texts(&mut b).iter().any(|t| t.contains("Figura 1")));
+}
+#[test]
+fn contents_with_options_and_f9() {
+    let mut b = headings();
+    b.app.writer_layout_cmd(Am::Contents);
+    b.paint();
+    set(&mut b, 0, "Contenido");
+    b.app.writer_layout_cmd(Am::Change(1, -1));
+    accept(&mut b);
+    let t = texts(&mut b);
+    assert!(t.iter().any(|t| t == "Contenido") && t.iter().any(|t| t == "Dos\t1"), "{t:?}");
+    // The dialog shows the options of the one there is.
+    b.app.writer_layout_cmd(Am::Contents);
+    let d = b.app.writer_layout.dialog.as_ref().unwrap();
+    assert_eq!((d.text(0).as_str(), d.selected(1)), ("Contenido", 1));
+    key(&mut b, Key::Esc);
+    // A new heading is there after F9, and one undo takes it all back.
+    b.app.edit_word(|e, _| {
+        let p = e.titles()[0].0;
+        let at = document::edit::TextPos { p, i: 3 };
+        e.write((at, at), "XX", &[])
+    });
+    let before = texts(&mut b);
+    key(&mut b, Key::F9);
+    assert!(texts(&mut b).iter().any(|t| t == "UnoXX\t1"));
+    b.app.make(Action::Undo);
+    assert_eq!(texts(&mut b), before);
+}
+#[test]
+fn cite_with_a_new_source() {
+    let mut b = bench("Hola ");
+    b.app.writer_layout_cmd(Am::Citation);
+    // There are none: the form of a new one.
+    assert!(matches!(b.app.writer_layout.dialog.as_ref().unwrap().para, Target::Source(..)));
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().unwrap().error.is_some());
+    set(&mut b, 1, "Pérez, Ana");
+    set(&mut b, 2, "Mapas");
+    set(&mut b, 3, "2020");
+    accept(&mut b);
+    assert_eq!(texts(&mut b), ["Hola (Pérez, 2020)"]);
+    b.app.make(Action::Undo);
+    assert_eq!(texts(&mut b), ["Hola "]);
+    b.app.make(Action::Redo);
+    b.app.writer_layout_cmd(Am::Bibliography);
+    assert_eq!(texts(&mut b).len(), 3);
+    // By number.
+    b.app.writer_layout_cmd(Am::Sources);
+    b.paint();
+    change(&mut b, 1);
+    change(&mut b, 1);
+    change(&mut b, 2);
+    accept(&mut b);
+    assert!(texts(&mut b).iter().any(|t| t == "Hola [1]"), "{:?}", texts(&mut b));
+    // Citing the one there is.
+    b.app.writer_layout_cmd(Am::Citation);
+    set(&mut b, 1, "7");
+    accept(&mut b);
+    assert!(texts(&mut b).iter().any(|t| t == "Hola [1][1, p. 7]"), "{:?}", texts(&mut b));
+}
+#[test]
+fn table_size_borders_and_sharing_out() {
+    let mut b = bench("");
+    b.app.edit_word(|e, s| e.insert_table(s, 2, 3));
+    b.paint();
+    b.app.writer_layout_cmd(Am::TableSize);
+    b.paint();
+    set(&mut b, 0, "3");
+    set(&mut b, 1, "2");
+    accept(&mut b);
+    let measures = |b: &mut Bench| {
+        let v = vw(b);
+        let p = v.current_selection().unwrap().1.p;
+        (v.table_measures(p).unwrap(), v.editor().unwrap().row_height(p))
+    };
+    let ((w, _), h) = measures(&mut b);
+    assert!((w[0] - 3. * CM).abs() < 0.2 && (w[1] - w[0]).abs() > 10., "{w:?}");
+    assert!((h.unwrap().0 - 2. * CM).abs() < 0.2);
+    b.app.make(Action::Undo);
+    assert_eq!(measures(&mut b).1, None);
+    b.app.make(Action::Redo);
+    b.app.writer_layout_cmd(Am::Distribute(true));
+    let ((w, _), _) = measures(&mut b);
+    assert!(w.iter().all(|x| (x - w[0]).abs() < 0.2), "{w:?}");
+    b.app.writer_layout_cmd(Am::Distribute(false));
+    b.app.writer_layout_cmd(Am::TableBorders);
+    b.paint();
+    b.app.writer_layout_cmd(Am::Color(3, Some(0xC00000)));
+    accept(&mut b);
+    // Out of a table it says so.
+    b.app.edit_word(|e, s| e.remove_table(s.1));
+    b.app.writer_layout_cmd(Am::TableBorders);
+    assert!(b.app.writer_layout.dialog.is_none());
+}
+#[test]
+fn turned_page_columns_notes_and_shapes() {
+    let mut b = bench("Uno");
+    b.app.writer_layout_cmd(Am::TurnPage);
+    let section = |b: &mut Bench| vw(b).section().unwrap().clone();
+    assert!(section(&mut b).width > section(&mut b).height);
+    b.app.make(Action::Undo);
+    b.app.writer_layout_cmd(Am::ColumnsDialog);
+    b.paint();
+    set(&mut b, 0, "3");
+    set(&mut b, 2, "2; 4,5");
+    accept(&mut b);
+    let w = section(&mut b).column_widths;
+    assert!(w.len() == 3 && (w[1].0 - 4.5 * CM).abs() < 0.2, "{w:?}");
+    // The same widths again change nothing; more columns than widths are not accepted.
+    b.app.writer_layout_cmd(Am::ColumnsDialog);
+    set(&mut b, 0, "7");
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.is_some());
+    set(&mut b, 2, "");
+    accept(&mut b);
+    let s = section(&mut b);
+    assert!(s.columns == 7 && s.column_widths.is_empty(), "{}", s.columns);
+    b.app.writer_layout_cmd(Am::NotesDialog);
+    b.paint();
+    set(&mut b, 1, "5");
+    accept(&mut b);
+    assert_eq!(vw(&mut b).with_editor_mut(|e| (e.note_numbering(false).start, e.note_numbering(true).start)).unwrap(), (5, 1));
+    b.app.writer_layout_cmd(Am::MoreShapes);
+    b.paint();
+    accept(&mut b);
+    assert!(b.app.writer_layout.dialog.is_none());
+    let x = vw(&mut b).with_editor_mut(|e| e.bytes().unwrap()).unwrap();
+    let x = ooxml::Package::from_bytes(x).unwrap().part("word/document.xml").unwrap();
+    assert!(String::from_utf8_lossy(&x).contains("<a:prstGeom prst="));
+}
+#[test]
+fn selected_text_is_dragged() {
+    let mut b = bench("uno dos");
+    let select = |b: &mut Bench, i: u32, j: u32| {
+        let v = vw(b);
+        let p = v.editor().unwrap().start().p;
+        v.go_to_pos((document::edit::TextPos { p, i }, document::edit::TextPos { p, i: j }));
+        b.paint();
+    };
+    let text = |b: &mut Bench| texts(b).join("|");
+    // Where the selected text is on the screen: the points that hold it.
+    let held = |b: &mut Bench| {
+        let v = vw(b);
+        (100..500).step_by(4).flat_map(|y| (0..1000).step_by(3).map(move |x| (x as f32, y as f32))).filter(|p| v.holds_selection(p.0, p.1)).collect::<Vec<_>>()
+    };
+    let drag = |b: &mut Bench, from: (f32, f32), to: (f32, f32), ctrl: bool| {
+        b.app.press(from.0, from.1, Mods { ctrl, ..Default::default() }, 1);
+        b.app.move_to(to.0, to.1);
+        b.paint();
+        b.app.release(to.0, to.1);
+        b.paint();
+    };
+    select(&mut b, 4, 7);
+    let end = *held(&mut b).last().unwrap();
+    select(&mut b, 0, 4);
+    let start = held(&mut b)[0];
+    drag(&mut b, start, (end.0 + 30., end.1), false);
+    assert_eq!(text(&mut b), "dosuno ");
+    b.app.make(Action::Undo);
+    assert_eq!(text(&mut b), "uno dos");
+    select(&mut b, 0, 4);
+    drag(&mut b, start, (end.0 + 30., end.1), true);
+    assert_eq!(text(&mut b), "uno dosuno ");
+    b.app.make(Action::Undo);
+    // A click without moving only puts the cursor there.
+    select(&mut b, 0, 4);
+    drag(&mut b, start, start, false);
+    assert!(text(&mut b) == "uno dos" && !vw(&mut b).has_selection());
+}
+#[test]
+fn autotext_kept_and_written() {
+    let mut b = bench("Un saludo");
+    let ctrl_f3 = |b: &mut Bench| b.app.key(Key::F3, Mods { ctrl: true, ..Default::default() }, None);
+    b.app.make(Action::All);
+    b.app.make(Action::Bold);
+    ctrl_f3(&mut b);
+    b.paint();
+    set(&mut b, 0, "sal");
+    accept(&mut b);
+    let _ = b.app.in_word(|v, _| {
+        let s = document::edit::TextPos { i: 9, ..v.editor().unwrap().start() };
+        v.go_to_pos((s, s));
+        Ok(())
+    });
+    b.app.edit_word(|e, s| e.write(s, " y sal", &[]));
+    ctrl_f3(&mut b);
+    assert_eq!(texts(&mut b), ["Un saludo y Un saludo"]);
+    // Nothing with that name: the list, to put one in or take it off.
+    ctrl_f3(&mut b);
+    b.paint();
+    accept(&mut b);
+    assert_eq!(texts(&mut b), ["Un saludo y Un saludoUn saludo"]);
+    ctrl_f3(&mut b);
+    b.app.writer_layout_cmd(Am::Change(1, 1));
+    accept(&mut b);
+    ctrl_f3(&mut b);
+    assert!(b.app.writer_layout.dialog.is_none());
+}

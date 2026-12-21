@@ -176,7 +176,7 @@ pub enum Key {
     F5,
     F7,
     F8,
-    /// Computes the sheet again.
+    /// Computes the sheet again, or updates the indexes and references of the text.
     F9,
     /// Moves between the bars and the document, as in LibreOffice.
     F6,
@@ -444,6 +444,8 @@ enum Drag {
     TextField(FieldId),
     /// Moving or resizing an object of a document.
     WriterLayout,
+    /// The selected text of a document, held to take it elsewhere.
+    Text,
     Impress,
     /// A bar of a split window.
     Split { rows: bool },
@@ -1939,6 +1941,10 @@ impl App {
                 self.layout_drag(x, y);
                 return (true, self.cursor_layout());
             }
+            Drag::Text => {
+                self.drag_text(x, y);
+                return (true, Cursor::Arrow);
+            }
             Drag::Selection => {
                 match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                     Some(View::Sheet(v)) => v.drag(x, y),
@@ -2162,6 +2168,11 @@ impl App {
             if self.press_layout(x, y, times) {
                 return None;
             }
+            if times == 1 && !m.shift && self.hold_text(x, y) {
+                self.writer.ctrl = m.ctrl;
+                self.dnd = Drag::Text;
+                return None;
+            }
             match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                 Some(View::Sheet(v)) => v.press(x, y, m.shift),
                 Some(View::Word(v)) => v.press(x, y, m.shift, times),
@@ -2195,6 +2206,12 @@ impl App {
             Drag::Border { rows, i } => self.release_border(rows, i, x, y),
             Drag::Split { rows } => self.release_split(rows, x, y),
             Drag::WriterLayout => self.layout_release(x, y),
+            Drag::Text => {
+                if self.let_go_text(x, y) {
+                    return None;
+                }
+                a = Drag::Selection;
+            }
             Drag::Cells { from, cell } => {
                 if self.drop_cells(from, cell, x, y) {
                     return None;

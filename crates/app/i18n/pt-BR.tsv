@@ -817,3 +817,20 @@ la contraseña es demasiado larga o tiene caracteres que no valen	a senha é lon
 las contraseñas no coinciden	as senhas não coincidem
 un archivo PDF/A no puede llevar contraseña	um arquivo PDF/A não pode ter senha
 {} ppp	{} DPI
+# References, tables and sections of the text documents
+Leyendo {}…	Lendo {}…
+Eliminar de la lista	Remover da lista
+Esa selección no se puede guardar como texto automático	Essa seleção não pode ser salva como texto automático
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Salvo: digite {} e pressione Ctrl+F3 para inseri-lo
+Guardar como texto automático	Salvar como texto automático
+No hay textos automáticos: selecciona un texto y repite para guardarlo	Não há textos automáticos: selecione um texto e repita para salvá-lo
+No se han podido guardar los textos automáticos: {}	Não foi possível salvar os textos automáticos: {}
+     Girar la página de la selección	     Girar a página da seleção
+Autores (apellido, nombre)	Autores (sobrenome, nome)
+Con enlace a cada título	Com link para cada título
+Con enlace al destino	Com link para o destino
+Etiqueta y número	Rótulo e número
+Ponencia de un congreso	Artigo de congresso
+Relleno hasta el número	Preenchimento até o número
+Las notas empiezan en un número de 1 a 9999	As notas começam em um número de 1 a 9999
+Bordes…	Bordas…
