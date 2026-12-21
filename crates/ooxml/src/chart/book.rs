@@ -27,13 +27,14 @@ fn bare(r: &Option<String>) -> Option<String> {
 }
 
 fn change(b: &[u8], g: &Chart, was: &Table, new: &Table) -> Result<(Vec<u8>, String), Error> {
-    let bad = |s: &str| Error::Corrupt(s.to_string());
+    // Nobody sees it: a new workbook is made then.
+    let bad = || Error::Corrupt(String::new());
     let mut q = Package::from_bytes(b.to_vec())?;
     let main = q.primary()?;
     let rels = q.relationships(&main);
     let mut book = Tree::read(&q.part(&main)?)?;
     let sheets: Vec<(String, String)> = {
-        let l = book.root.child("sheets").ok_or_else(|| bad("no sheets"))?;
+        let l = book.root.child("sheets").ok_or_else(bad)?;
         l.elems().filter_map(|s| Some((s.attr("name")?, rels.get(&s.attr("id")?).filter(|r| r.kind == "worksheet" && !r.external)?.target.clone()))).collect()
     };
     // Is each thing where `apply` would put it?
@@ -60,7 +61,7 @@ fn change(b: &[u8], g: &Chart, was: &Table, new: &Table) -> Result<(Vec<u8>, Str
     let r = book.root.namespace("http://schemas.openxmlformats.org/officeDocument/2006/relationships").unwrap_or_else(|| "r".into());
     let pre = book.root.prefix().to_string();
     let mut e = book.new(&if pre.is_empty() { "sheet".to_string() } else { format!("{pre}:sheet") });
-    let l = book.root.child_mut("sheets").ok_or_else(|| bad("no sheets"))?;
+    let l = book.root.child_mut("sheets").ok_or_else(bad)?;
     let id = l.elems().filter_map(|s| s.attr("sheetId")?.parse::<u32>().ok()).max().unwrap_or(0).saturating_add(1);
     e.set_attr("name", &name);
     e.set_attr("sheetId", &id.to_string());
@@ -101,7 +102,7 @@ fn write_cells(a: &mut Tree, was: &Table, new: &Table) -> Result<(), Error> {
         first += 1;
         Elem::new(first, &tag(name))
     };
-    let Some(d) = a.root.child_mut("sheetData") else { return Err(Error::Corrupt("no cells".into())) };
+    let Some(d) = a.root.child_mut("sheetData") else { return Err(Error::Corrupt(String::new())) };
     // Rows and cells may not say where they are: one after the last.
     let mut rows: BTreeMap<u32, Elem> = BTreeMap::new();
     let mut last = 0u32;

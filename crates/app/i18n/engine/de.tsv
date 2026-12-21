@@ -629,3 +629,8 @@ elige antes una forma con texto	wählen Sie zuerst eine Form mit Text aus
 el vídeo y el sonido ya usan el clic para reproducirse	Video und Klang verwenden den Klick bereits zum Abspielen
 no existe esa acción	diese Aktion existiert nicht
 solo se admiten direcciones web y de correo	nur Web- und E-Mail-Adressen sind zulässig
+# Charts
+no es un gráfico	es ist kein Diagramm
+No hay esa hoja	Dieses Blatt gibt es nicht
+Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Ein Kursdiagramm braucht drei Spalten (Höchst, Tiefst und Schluss) oder vier (Eröffnung, Höchst, Tiefst und Schluss)
+Columnas y líneas	Säulen und Linien

@@ -629,3 +629,8 @@ elige antes una forma con texto	sélectionnez d'abord une forme contenant du tex
 el vídeo y el sonido ya usan el clic para reproducirse	la vidéo et le son utilisent déjà le clic pour la lecture
 no existe esa acción	cette action n'existe pas
 solo se admiten direcciones web y de correo	seules les adresses web et e-mail sont acceptées
+# Charts
+no es un gráfico	ce n'est pas un diagramme
+No hay esa hoja	Cette feuille n'existe pas
+Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Un diagramme boursier a besoin de trois colonnes (maximum, minimum et clôture) ou quatre (ouverture, maximum, minimum et clôture)
+Columnas y líneas	Colonnes et lignes

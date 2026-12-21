@@ -468,18 +468,12 @@ Fecha	Date
 Hora	Time
 Texto	Text
 # Charts
-Colores de las series	Series colors
-Datos     	Data      
 Editar gráfico	Edit Chart
 Editar gráfico…	Edit Chart…
-Eje X     	X axis    
-Eje Y     	Y axis    
 Elige antes un gráfico pulsando en él	First select a chart by clicking on it
 Escribe los datos como A1:C10 o Hoja2!A1:C10	Enter the data like A1:C10 or Sheet2!A1:C10
 Leyenda 	Legend 
 Sin leyenda	No legend
-Tipo      	Type      
-Título    	Title     
 Serie {}	Series {}
 Barras	Bar
 Circular	Pie
@@ -2612,3 +2606,106 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Del
 tecla::AvPág	PgDn
+# Charts
+Actualizar	Update
+Agujero (%)	Hole (%)
+Apilado	Stacked
+Apilado al 100 %	100% stacked
+Aspa	Cross (X)
+Automática	Automatic
+Añadir serie	Add series
+Base interior	Inside base
+Cada fila es una serie	Each row is a series
+Cambiar filas por columnas	Swap rows and columns
+Categoría {}	Category {}
+Categorías	Categories
+Celdas vacías	Empty cells
+Color de	Color of
+Color de la leyenda	Legend color
+Contarlos como cero	Count them as zero
+Dejar un hueco	Leave a gap
+Desviación típica	Standard deviation
+Dibujar como	Draw as
+Discontinua	Dashed
+Donde mejor quepa	Best fit
+Eje	Axis
+Eje secundario	Secondary axis
+Ejes	Axes
+El gráfico necesita al menos una serie	The chart needs at least one series
+El gráfico no tiene series	The chart has no series
+El mínimo tiene que ser menor que el máximo	The minimum has to be less than the maximum
+Elementos	Elements
+Elige antes la columna de una serie	First choose the column of a series
+Elige antes una fila con datos	First choose a row with data
+En el eje secundario	On the secondary axis
+En orden inverso	In reverse order
+En una escala logarítmica solo hay números mayores que cero	A logarithmic scale only has numbers greater than zero
+Error	Error
+Escala logarítmica	Logarithmic scale
+Escribe dónde están los valores	Type where the values are
+Escribe un número entre {} y {}	Type a number between {} and {}
+Este tipo de gráfico no tiene ejes	This kind of chart has no axes
+Estos datos no se pueden poner al revés	These data cannot be swapped
+Etiquetas de	Labels of
+Exponencial	Exponential
+Extremo exterior	Outside end
+Extremo interior	Inside end
+Grado	Degree
+Gráfico…	Chart…
+Hay demasiados datos para cambiarlos aquí	There are too many data to change them here
+Horizontal (X)	Horizontal (X)
+Horizontal (categorías)	Horizontal (categories)
+Horizontal (valores)	Horizontal (values)
+Intervalo	Interval
+La primera fila son los nombres. También se puede pegar una tabla.	The first row holds the names. A table can also be pasted.
+Lo que se deje en blanco es automático.	What is left blank is automatic.
+Logarítmica	Logarithmic
+Líneas suaves	Smooth lines
+Marcador	Marker
+Marcadores en los puntos	Markers on the points
+Media móvil	Moving average
+Máximo, mínimo y cierre	High, low and close
+Apertura, máximo, mínimo y cierre	Open, high, low and close
+No hay esa hoja	There is no such sheet
+Nombre de la serie	Series name
+Ocultar el eje	Hide the axis
+Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	A stock chart needs three series (high, low and close) or four (open, high, low and close)
+Período	Period
+Polinómica	Polynomial
+Potencial	Power
+Principal	Major
+Prolongar	Extend
+Punto	Dot
+Punto {}	Point {}
+Quitar fila	Remove row
+Quitar serie	Remove series
+Raya	Dash
+Secundaria	Minor
+Separación (%)	Gap (%)
+Separar (%)	Pull out (%)
+Serie	Series
+Series	Series
+Sin apilar	Not stacked
+Sin barras de error	No error bars
+Sin marcador	No marker
+Sin tendencia	No trend
+Suave	Smooth
+Tendencia	Trend
+Toda la serie	The whole series
+Todas las series	All series
+Todos los datos	All the data
+Un valor para cada punto	A value for each point
+Una serie al menos tiene que quedarse en el eje principal	At least one series has to stay on the main axis
+Unir los puntos	Join the points
+Valor fijo	Fixed value
+Valores de X	X values
+Velas de apertura a cierre	Candles from open to close
+Vertical (Y)	Vertical (Y)
+Vertical (categorías)	Vertical (categories)
+Vertical (valores)	Vertical (values)
+«{}» no es un número	“{}” is not a number
+Ángulo inicial	Starting angle
+Burbujas	Bubble
+Columnas y líneas	Columns and lines
+Cotización	Stock
+Radial	Net

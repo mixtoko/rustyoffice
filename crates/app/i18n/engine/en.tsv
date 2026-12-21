@@ -630,3 +630,8 @@ elige antes una forma con texto	select a shape with text first
 el vídeo y el sonido ya usan el clic para reproducirse	video and sound already use the click to play
 no existe esa acción	that action does not exist
 solo se admiten direcciones web y de correo	only web and email addresses are accepted
+# Charts
+no es un gráfico	it is not a chart
+No hay esa hoja	There is no such sheet
+Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	A stock chart needs three columns (high, low and close) or four (open, high, low and close)
+Columnas y líneas	Columns and lines

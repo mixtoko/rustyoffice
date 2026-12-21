@@ -1076,8 +1076,7 @@ impl ChartDialog {
             ChartKind::Radar { filled } => v.push(vec![check(FILLED, "Relleno", filled)]),
             ChartKind::Stock => {
                 v.push(vec![check(CANDLES, "Velas de apertura a cierre", q.candles)]);
-                v.push(vec![Control::Muted("Máximo, mínimo y cierre;".into())]);
-                v.push(vec![Control::Muted("con velas, antes la apertura".into())]);
+                v.push(vec![Control::Muted(if q.series.len() == 4 { "Apertura, máximo, mínimo y cierre" } else { "Máximo, mínimo y cierre" }.into())]);
             }
             _ => {}
         }
@@ -1118,7 +1117,7 @@ impl ChartDialog {
         let l = self.labels();
         let positions = self.positions();
         let round = self.group().kind.is_round();
-        let mut v = vec![vec![label("Título"), field(TITLE)], vec![label("Leyenda"), drop(LEGEND, names(&LEGENDS), index(&LEGENDS, &self.g.legend))]];
+        let mut v = vec![vec![label("Título"), field(TITLE)], vec![label("Leyenda "), drop(LEGEND, names(&LEGENDS), index(&LEGENDS, &self.g.legend))]];
         if !round {
             v.push(vec![label("Celdas vacías"), drop(BLANKS, names(&BLANKS_NAMES), index(&BLANKS_NAMES, &self.g.blanks))]);
         }

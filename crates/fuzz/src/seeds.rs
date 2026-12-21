@@ -221,7 +221,7 @@ pub fn charts() -> Vec<Vec<u8>> {
     let Ok(mut e) = Editor::from_package(q) else { return v };
     let t = [["Mes", "Luz", "Agua"], ["ene", "3", "1"], ["feb", "5", "2"], ["mar", "4", "6"]];
     let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
-    for kind in 0..6 {
+    for kind in 0..ooxml::chart::preset::COUNT {
         let _ = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 2 }, kind);
     }
     let Ok(xlsx) = e.bytes(&l) else { return v };

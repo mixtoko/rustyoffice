@@ -466,18 +466,12 @@ Fecha	Data
 Hora	Orario
 Texto	Testo
 # Charts
-Colores de las series	Colori delle serie
-Datos     	Dati      
 Editar gráfico	Modifica grafico
 Editar gráfico…	Modifica grafico…
-Eje X     	Asse X    
-Eje Y     	Asse Y    
 Elige antes un gráfico pulsando en él	Prima seleziona un grafico facendo clic su di esso
 Escribe los datos como A1:C10 o Hoja2!A1:C10	Inserisci i dati come A1:C10 o Foglio2!A1:C10
 Leyenda 	Legenda 
 Sin leyenda	Senza legenda
-Tipo      	Tipo      
-Título    	Titolo    
 Serie {}	Serie {}
 Barras	Barre
 Circular	Torta
@@ -2613,3 +2607,106 @@ tecla::Mayús	Maiusc
 tecla::Intro	Invio
 tecla::Supr	Canc
 tecla::AvPág	Pag giù
+# Charts
+Actualizar	Aggiorna
+Agujero (%)	Foro (%)
+Apilado	In pila
+Apilado al 100 %	In pila 100%
+Aspa	Croce (X)
+Automática	Automatica
+Añadir serie	Aggiungi serie
+Base interior	Interno alla base
+Cada fila es una serie	Ogni riga è una serie
+Cambiar filas por columnas	Scambia righe e colonne
+Categoría {}	Categoria {}
+Categorías	Categorie
+Celdas vacías	Celle vuote
+Color de	Colore di
+Color de la leyenda	Colore della legenda
+Contarlos como cero	Contarle come zero
+Dejar un hueco	Lasciare un vuoto
+Desviación típica	Deviazione standard
+Dibujar como	Disegna come
+Discontinua	Tratteggiata
+Donde mejor quepa	Adattamento migliore
+Eje	Asse
+Eje secundario	Asse secondario
+Ejes	Assi
+El gráfico necesita al menos una serie	Il grafico ha bisogno di almeno una serie
+El gráfico no tiene series	Il grafico non ha serie
+El mínimo tiene que ser menor que el máximo	Il minimo deve essere inferiore al massimo
+Elementos	Elementi
+Elige antes la columna de una serie	Scegli prima la colonna di una serie
+Elige antes una fila con datos	Scegli prima una riga con dati
+En el eje secundario	Sull'asse secondario
+En orden inverso	In ordine inverso
+En una escala logarítmica solo hay números mayores que cero	Una scala logaritmica ha solo numeri maggiori di zero
+Error	Errore
+Escala logarítmica	Scala logaritmica
+Escribe dónde están los valores	Scrivi dove si trovano i valori
+Escribe un número entre {} y {}	Scrivi un numero tra {} e {}
+Este tipo de gráfico no tiene ejes	Questo tipo di grafico non ha assi
+Estos datos no se pueden poner al revés	Questi dati non si possono scambiare
+Etiquetas de	Etichette di
+Exponencial	Esponenziale
+Extremo exterior	Esterno alla fine
+Extremo interior	Interno alla fine
+Grado	Grado
+Gráfico…	Grafico…
+Hay demasiados datos para cambiarlos aquí	Ci sono troppi dati per modificarli qui
+Horizontal (X)	Orizzontale (X)
+Horizontal (categorías)	Orizzontale (categorie)
+Horizontal (valores)	Orizzontale (valori)
+Intervalo	Intervallo
+La primera fila son los nombres. También se puede pegar una tabla.	La prima riga contiene i nomi. Si può anche incollare una tabella.
+Lo que se deje en blanco es automático.	Ciò che si lascia vuoto è automatico.
+Logarítmica	Logaritmica
+Líneas suaves	Linee smussate
+Marcador	Indicatore
+Marcadores en los puntos	Indicatori sui punti
+Media móvil	Media mobile
+Máximo, mínimo y cierre	Massimo, minimo e chiusura
+Apertura, máximo, mínimo y cierre	Apertura, massimo, minimo e chiusura
+No hay esa hoja	Quel foglio non esiste
+Nombre de la serie	Nome della serie
+Ocultar el eje	Nascondi l'asse
+Para un gráfico de cotización hacen falta tres series (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Un grafico azionario ha bisogno di tre serie (massimo, minimo e chiusura) o quattro (apertura, massimo, minimo e chiusura)
+Período	Periodo
+Polinómica	Polinomiale
+Potencial	Potenza
+Principal	Principale
+Prolongar	Prolunga
+Punto	Punto
+Punto {}	Punto {}
+Quitar fila	Rimuovi riga
+Quitar serie	Rimuovi serie
+Raya	Trattino
+Secundaria	Secondaria
+Separación (%)	Distanza (%)
+Separar (%)	Estrai (%)
+Serie	Serie
+Series	Serie
+Sin apilar	Non in pila
+Sin barras de error	Senza barre di errore
+Sin marcador	Senza indicatore
+Sin tendencia	Senza tendenza
+Suave	Smussata
+Tendencia	Tendenza
+Toda la serie	Tutta la serie
+Todas las series	Tutte le serie
+Todos los datos	Tutti i dati
+Un valor para cada punto	Un valore per ogni punto
+Una serie al menos tiene que quedarse en el eje principal	Almeno una serie deve restare sull'asse principale
+Unir los puntos	Unire i punti
+Valor fijo	Valore fisso
+Valores de X	Valori di X
+Velas de apertura a cierre	Candele dall'apertura alla chiusura
+Vertical (Y)	Verticale (Y)
+Vertical (categorías)	Verticale (categorie)
+Vertical (valores)	Verticale (valori)
+«{}» no es un número	«{}» non è un numero
+Ángulo inicial	Angolo iniziale
+Burbujas	Bolle
+Columnas y líneas	Colonne e linee
+Cotización	Azionario
+Radial	Rete
