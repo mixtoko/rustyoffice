@@ -13,6 +13,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::io::{Cursor, Write};
 
 mod cell_styles;
+mod pivots;
 
 const MAX_COLS: u32 = 16_384;
 const MAX_ROWS: u32 = 1_048_576;
@@ -94,6 +95,8 @@ struct Xlsx {
     nval: usize,
     names: String,
     bases: String,
+    /// Pivot tables (`data-pilot-table`).
+    pivots: String,
     views: String,
     active: String,
     sheets: Vec<String>,
@@ -826,9 +829,7 @@ impl Xlsx {
         if rels.values().any(|r| r.kind == "threadedComment") {
             self.warning("Los hilos de comentarios se guardan como notas simples.");
         }
-        if rels.values().any(|r| r.kind == "pivotTable") {
-            self.warning("Las tablas dinámicas se guardan como datos normales.");
-        }
+        self.pivots(q, name, rels);
         if rels.values().any(|r| r.kind == "table") {
             self.warning("Las tablas de Excel se guardan como rangos normales.");
         }
@@ -2025,9 +2026,10 @@ impl Xlsx {
         }
         let tables = std::mem::take(&mut self.tables);
         let end = format!(
-            "{}{}</office:spreadsheet></office:body></office:document-content>",
+            "{}{}{}</office:spreadsheet></office:body></office:document-content>",
             if self.names.is_empty() { String::new() } else { format!("<table:named-expressions>{}</table:named-expressions>", self.names) },
-            if self.bases.is_empty() { String::new() } else { format!("<table:database-ranges>{}</table:database-ranges>", self.bases) }
+            if self.bases.is_empty() { String::new() } else { format!("<table:database-ranges>{}</table:database-ranges>", self.bases) },
+            if self.pivots.is_empty() { String::new() } else { format!("<table:data-pilot-tables>{}</table:data-pilot-tables>", self.pivots) }
         );
         // Styles: the "Default" one carries the font of Excel's style 0.
         let x0 = self.xfs.first().cloned().unwrap_or_default();

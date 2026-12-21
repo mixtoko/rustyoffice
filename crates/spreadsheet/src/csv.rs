@@ -45,8 +45,12 @@ pub fn decode(b: Vec<u8>) -> String {
 }
 
 /// The separator that repeats most, consistently, in the first lines.
-fn separator(s: &str) -> u8 {
-    separator_and_doubt(s).0
+fn separator(s: &str, tabs: bool) -> u8 {
+    if tabs && !s.starts_with("sep=") && s.contains('\t') { b'\t' } else { separator_and_doubt(s).0 }
+}
+/// Files whose name says that tabs separate their values.
+pub fn prefers_tabs(p: &Path) -> bool {
+    p.extension().is_some_and(|e| e.eq_ignore_ascii_case("tsv") || e.eq_ignore_ascii_case("tab"))
 }
 /// The separator, and whether the guess is doubtful: some lines have it and others do not.
 fn separator_and_doubt(s: &str) -> (u8, bool) {
@@ -99,7 +103,11 @@ pub(crate) fn is_number(t: &str) -> bool {
 }
 
 pub fn read(s: String, name: String) -> Workbook {
-    let sep = separator(&s);
+    read_with(s, name, false)
+}
+/// With `tabs`, tabs separate the values if there is any.
+pub fn read_with(s: String, name: String, tabs: bool) -> Workbook {
+    let sep = separator(&s, tabs);
     let mut h = Sheet { name, loaded: true, ..Default::default() };
     let b = s.as_bytes();
     let mut i = if s.starts_with("sep=") { s.find('\n').map_or(b.len(), |x| x + 1) } else { 0 };
@@ -232,7 +240,7 @@ pub struct Origin {
     brk: &'static str,
 }
 impl Origin {
-    pub fn new(b: Vec<u8>) -> Origin {
+    pub fn new(b: Vec<u8>, tabs: bool) -> Origin {
         let code = match &b[..] {
             [0xFF, 0xFE, ..] => Code::Utf16(true),
             [0xFE, 0xFF, ..] => Code::Utf16(false),
@@ -242,7 +250,7 @@ impl Origin {
         };
         let s = decode(b);
         let brk = if s.contains("\r\n") { "\r\n" } else { "\n" };
-        Origin { sep: separator(&s), s, code, brk }
+        Origin { sep: separator(&s, tabs), s, code, brk }
     }
     pub fn write(&self, l: &Workbook, k: &crate::dump::Changes) -> Vec<u8> {
         let (s, b, h) = (&self.s, self.s.as_bytes(), &l.sheets[0]);
@@ -644,7 +652,7 @@ pub fn open(p: &Path) -> Result<Workbook, Error> {
         return Err(Error::Large);
     }
     let n = p.file_stem().map_or("Datos".into(), |n| n.to_string_lossy().into_owned());
-    Ok(read(decode(std::fs::read(p).map_err(io)?), n))
+    Ok(read_with(decode(std::fs::read(p).map_err(io)?), n, prefers_tabs(p)))
 }
 
 #[cfg(test)]
@@ -655,12 +663,12 @@ mod tests {
     }
     #[test]
     fn decimal_comma() {
-        assert_eq!(separator("1,5;2,5;3,5\n4,5;5,5;6,5\n"), b';');
-        assert_eq!(separator("1,5;2,5;3,5"), b';');
-        assert_eq!(separator("a,b,c\n\"x;y\",2,3\n"), b',');
-        assert_eq!(separator("a;b\n\n1;2\n"), b';');
-        assert_eq!(separator(&"1,25;2,25;3\n".repeat(20_000)), b';');
-        assert_eq!(separator("a\tb\n1,2\t3\n"), b'\t');
+        assert_eq!(separator("1,5;2,5;3,5\n4,5;5,5;6,5\n", false), b';');
+        assert_eq!(separator("1,5;2,5;3,5", false), b';');
+        assert_eq!(separator("a,b,c\n\"x;y\",2,3\n", false), b',');
+        assert_eq!(separator("a;b\n\n1;2\n", false), b';');
+        assert_eq!(separator(&"1,25;2,25;3\n".repeat(20_000), false), b';');
+        assert_eq!(separator("a\tb\n1,2\t3\n", false), b'\t');
     }
     #[test]
     fn separators_and_quotes() {
@@ -670,6 +678,14 @@ mod tests {
         assert_eq!(v(&read("a,b\n1,2".into(), "".into()), 1, 1), "2");
         assert_eq!(v(&read("a\tb".into(), "".into()), 0, 1), "b");
         assert_eq!(l.sheets[0].cell(1, 0).unwrap().style, 1);
+    }
+    #[test]
+    fn tabs_win_when_the_name_says_so() {
+        let s = "a;b;c\tx\n1;2;3\ty\n";
+        assert_eq!(v(&read(s.into(), "".into()), 0, 0), "a");
+        assert_eq!(v(&read_with(s.into(), "".into(), true), 1, 1), "y");
+        assert_eq!(v(&read_with("a;b\n".into(), "".into(), true), 0, 1), "b");
+        assert!(prefers_tabs(Path::new("/x/a.TAB")) && !prefers_tabs(Path::new("/x/a.csv")));
     }
     #[test]
     fn encodings() {

@@ -71,6 +71,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   charts and pictures copy out as PNG.
 
 ### Every app
+- Fewer losses between formats: shapes are kept in ODT and DOCX in both directions; pivot tables in ODS
+  and XLSX, with groups, order and hidden items; `.xls` files bring pictures, shapes, charts,
+  conditional formatting and validation.
+- RustyWriter opens and saves `.txt` (same encoding and line breaks), `.md` and `.html`; RustyCalc,
+  `.tab` besides `.tsv`, always split by tabs. A note says what the format cannot hold.
+- WebP, TIFF and SVG pictures can be inserted from a file; the SVG is kept with a PNG for older programs.
 - The font list has every installed font, drawn with itself, with search and recent ones; any size
   and any colour.
 - LibreOffice's keyboard shortcuts in each interface language: in English Ctrl+N is now New and

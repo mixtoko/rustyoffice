@@ -2657,6 +2657,12 @@ Insertar celdas	Insérer des cellules
 Seleccionar la columna	Sélectionner la colonne
 Seleccionar la fila	Sélectionner la ligne
 Seleccionar los datos de alrededor	Sélectionner les données autour
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Inséré ; {} éléments du SVG (textes, images…) ne sont pas affichés ici, mais ils sont conservés dans le fichier
+el SVG está dañado	le SVG est endommagé
+el SVG está vacío	le SVG est vide
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	ce fichier n'est pas une image PNG, JPEG, GIF, BMP, WebP ou TIFF
+Markdown	Markdown
+Texto con tabuladores (solo esta hoja)	Texte séparé par des tabulations (cette feuille uniquement)
 # Printing, PDF options, rulers and paragraph
 Tipo de tabulación que pone la regla	Type de tabulation ajouté par la règle
 Al menos	Au moins

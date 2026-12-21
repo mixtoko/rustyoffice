@@ -27,13 +27,13 @@
 ## The suite
 | App | For | Opens and saves |
 |---|---|---|
-| **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx` |
-| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv` |
+| **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx`, `.txt`, `.md`, `.html` |
+| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv`, `.tab` |
 | **RustyImpress** | presentations | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
 | **RustyDraw** | drawings and diagrams | `.odg` (also opens `.otg` and `.fodg`) |
 | **RustyOffice** | launcher | new document, open, recent files |
 
-Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed.
+Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed. Shapes, charts and pivot tables cross between both families, and old `.xls` files bring their pictures, shapes, charts, conditional formatting and validation.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="The RustyOffice launcher with recent files"></p>
 
@@ -213,7 +213,9 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **Special characters** with search by name or code and recently used ones first; **hyperlinks** with Ctrl+Alt+K in every app.
 - **Fonts, sizes and colours:** the list has every installed font, each drawn with itself, found as you type and with the recent ones on top; any size and any colour (palette, spectrum or `#RRGGBB`).
 - **Keyboard shortcuts** are LibreOffice's in each interface language (Ctrl+N, B, I, U, K, L, E, R, J and Ctrl+1 to 5 for headings in English; Ctrl+G bold in French; Ctrl+Shift+F bold in German). In Spanish, Tools > Preferences chooses between the usual ones and LibreOffice's. Help > Keyboard Shortcuts lists the ones that work in the open document.
-- **Export** RTF from RustyWriter and SVG of the current slide from RustyImpress, besides PDF, PNG, HTML, text and CSV.
+- **Text files:** `.txt` keeps its encoding and line breaks, `.html` its head and scripts, and `.md` the source of what has no other place (images, HTML, footnotes); after saving, a note says what the format cannot hold.
+- **Pictures from a file:** PNG, JPEG, GIF, BMP, WebP, TIFF and SVG (kept in the document with a PNG for older programs; editable shapes in RustyImpress and RustyDraw).
+- **Export** RTF from RustyWriter and SVG of the current slide from RustyImpress, besides PDF, PNG, HTML, Markdown, text and CSV.
 - **Keyboard and accessibility:** works with screen readers (Orca on Linux, NVDA and Narrator on Windows, VoiceOver on macOS, through AccessKit): menus, toolbars, tabs, dialogs and their fields, the RustyWriter page as text with heading levels, the active RustyCalc cell with its formula, and the slide and selected shape in RustyImpress and RustyDraw; nothing of it is built or connected unless a screen reader asks. F10 and Alt+letter open the menus, F6 goes round the bars like in LibreOffice, Shift+F10 or the Menu key opens the context menu, the keyboard choice is outlined, and there are high contrast themes (light and dark).
 - **Preferences:** your name, recovery interval, theme, spell checker language, units, default font, interface language and spreadsheet locale.
 - **Light and dark themes**, and an **interface in English, Spanish, French, German, Italian, Portuguese (Portugal and Brazil) and Catalan** (also for Valencian), with LibreOffice's terminology in each: it follows the system languages in order (LANGUAGE and LANG on Linux, the Windows display language, the macOS language list), English for any other. Tools > Preferences > Interface language chooses it, as does `RUSTYOFFICE_LANG=fr` (`es`, `en`, `fr`, `de`, `it`, `pt`, `pt-BR`, `ca`). Document text is never translated.

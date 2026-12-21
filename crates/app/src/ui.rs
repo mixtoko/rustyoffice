@@ -9,6 +9,7 @@ mod lists;
 mod brush;
 mod clipboard;
 mod clip_io;
+mod pictures;
 mod common;
 mod gallery;
 mod preferences;
@@ -70,6 +71,7 @@ use std::sync::Arc;
 use file::After;
 pub(crate) use bar::Appearance;
 pub(crate) use impress::MEDIA_EXTENSIONS;
+pub(crate) use pictures::IMAGE_EXTENSIONS;
 use bar::{op, rule};
 
 pub enum Event {
@@ -544,7 +546,7 @@ pub fn class(p: &Path) -> Class {
         "xlsx" | "xlsm" | "xltx" | "xltm" => return Class::Sheet,
         "docx" | "docm" | "dotx" | "dotm" => return Class::Word,
         "pptx" | "pptm" | "ppsx" | "ppsm" | "potx" | "potm" => return Class::Presentations,
-        "csv" | "tsv" => return Class::Csv,
+        "csv" | "tsv" | "tab" => return Class::Csv,
         _ => {}
     }
     if let Some(t) = crate::formats::kind(p) {
@@ -2687,6 +2689,8 @@ mod equation_tests;
 mod writer_tests;
 #[cfg(test)]
 mod odf_tests;
+#[cfg(test)]
+mod plain_tests;
 #[cfg(test)]
 mod legacy_tests;
 #[cfg(test)]

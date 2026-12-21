@@ -35,7 +35,7 @@ pub(super) fn load(path: &Path, sheet: Option<&str>) -> Result<Loaded, String> {
     }
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
     let e = |e: ooxml::Error| format!("No se puede leer {}: {e}", name(path));
-    let workbook = if matches!(ext.as_str(), "csv" | "tsv" | "txt") {
+    let workbook = if matches!(ext.as_str(), "csv" | "tsv" | "tab" | "txt") {
         ::spreadsheet::csv::open(path).map_err(e)?
     } else {
         // ODS goes through the same in-memory translation as opening it.
@@ -155,7 +155,7 @@ pub(crate) fn dialog(p: Request, em: EventSender) {
             d = d.set_directory(c);
         }
         let r = match p.what {
-            What::Data => d.set_title("Datos para combinar").add_filter("Hojas de cálculo y CSV", &["xlsx", "xlsm", "ods", "csv", "tsv", "txt"]).pick_file(),
+            What::Data => d.set_title("Datos para combinar").add_filter("Hojas de cálculo y CSV", &["xlsx", "xlsm", "ods", "csv", "tsv", "tab", "txt"]).pick_file(),
             What::Pdf => d.set_title("Guardar el PDF combinado").set_file_name(&p.name).add_filter("PDF", &["pdf"]).save_file(),
             What::Folder => d.set_title("Carpeta para los PDF").pick_folder(),
             What::Document => None,
