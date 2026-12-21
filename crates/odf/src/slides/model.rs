@@ -378,7 +378,7 @@ pub struct Master {
     pub other: Level,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Default)]
 pub struct Transition {
     /// Name of the OOXML element: `fade`, `push`, `wipe`, `cover`...
     pub name: String,
@@ -386,6 +386,8 @@ pub struct Transition {
     pub attrs: Vec<(String, String)>,
     pub dur_ms: Option<u32>,
     pub auto_ms: Option<u32>,
+    /// The sound the slide comes in with, among the media, and its name.
+    pub sound: Option<(usize, String)>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -399,7 +401,7 @@ pub struct Slide {
     /// Whether the master's shapes are shown.
     pub show_master_shapes: bool,
     pub transition: Option<Transition>,
-    /// Object animations of the main sequence, in order.
+    /// Object animations: the main sequence and then the ones of the triggers.
     pub animations: Vec<super::animations::Anim>,
 }
 
@@ -409,6 +411,8 @@ pub struct Medium {
     pub origin: String,
     /// Lower-case extension (`png`, `jpeg`...).
     pub ext: String,
+    /// The name of a sound, which is seen when it is chosen.
+    pub name: Option<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -453,8 +457,14 @@ impl Pres {
         }
         let ext = origin.rsplit_once('.').map(|x| x.1.to_ascii_lowercase()).filter(|e| e.len() <= 5 && !e.contains('/')).unwrap_or_else(|| "png".into());
         let ext = if ext == "jpg" { "jpeg".into() } else { ext };
-        self.media.push(Medium { origin: origin.into(), ext });
+        self.media.push(Medium { origin: origin.into(), ext, name: None });
         self.media.len() - 1
+    }
+    /// A sound of an effect or a transition.
+    pub fn sound(&mut self, origin: &str, name: &str) -> usize {
+        let k = self.middle(origin);
+        self.media[k].name.get_or_insert_with(|| name.to_string());
+        k
     }
 }
 

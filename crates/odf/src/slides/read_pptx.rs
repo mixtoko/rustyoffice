@@ -202,6 +202,12 @@ impl<'z, 'b> Reader<'z, 'b> {
         Some(self.p.middle(&r.target))
     }
 
+    fn sound(&mut self, rels: &HashMap<String, Rel>, id: &str, name: &str) -> Option<usize> {
+        let k = self.middle(rels, id)?;
+        self.p.media[k].name.get_or_insert_with(|| name.to_string());
+        Some(k)
+    }
+
     fn fill(&mut self, n: &Node, c: &Layers, rels: &HashMap<String, Rel>, ph: Option<u32>) -> Option<Fill> {
         let f = n.children.iter().find(|h| matches!(&*h.name, "noFill" | "solidFill" | "gradFill" | "blipFill" | "pattFill" | "grpFill"))?;
         Some(match &*f.name {
@@ -376,10 +382,20 @@ impl<'z, 'b> Reader<'z, 'b> {
         for f in &mut l.shapes {
             super::model::shrink(f, &master_def);
         }
-        if let Some(t) = s.node.child("transition").or_else(|| s.node.child("AlternateContent").and_then(|a| a.child("Fallback").or(a.child("Choice"))).and_then(|f| f.child("transition"))) {
+        // One with a length of its own has an alternative for the programs that only know three.
+        let two = s.node.all_items("AlternateContent").map(|a| ["Choice", "Fallback"].map(|k| a.child(k).and_then(|f| f.child("transition")))).find(|v| v.iter().any(Option::is_some));
+        if let Some(t) = s.node.child("transition").or_else(|| two.and_then(|v| v[1].or(v[0]))) {
             l.transition = transition(t);
+            let dur = two.and_then(|v| v[0]).and_then(|t| t.num::<u32>("dur"));
+            let snd = [Some(t), two.and_then(|v| v[0])].into_iter().flatten().find_map(|t| t.child("sndAc")?.child("stSnd")?.child("snd"));
+            if let Some((snd, k)) = snd.and_then(|e| Some((e, self.sound(&s.rels, e.rel("embed")?, e.attr("name").unwrap_or_default())?))) {
+                l.transition.get_or_insert_with(Default::default).sound = Some((k, snd.attr("name").unwrap_or_default().to_string()));
+            }
+            if let (Some(t), Some(d)) = (&mut l.transition, dur) {
+                t.dur_ms = Some(d);
+            }
         }
-        let (animaciones, approx) = super::animations::from_pptx(&s.node);
+        let (animaciones, approx) = super::animations::from_pptx(&s.node, &mut Effects { r: self, rels: &s.rels, theme: &c.theme });
         l.animations = animaciones;
         if approx {
             self.p.warnings.insert("algunas animaciones se cambian por la más parecida".into());
@@ -948,6 +964,21 @@ fn paths(g: &Node) -> Vec<Path> {
     v
 }
 
+/// What the effects of a slide need from the file.
+struct Effects<'r, 'z, 'b> {
+    r: &'r mut Reader<'z, 'b>,
+    rels: &'r HashMap<String, Rel>,
+    theme: &'r Theme,
+}
+impl super::animations::Source for Effects<'_, '_, '_> {
+    fn color(&mut self, n: &Node) -> Option<u32> {
+        self.theme.color_alpha(n, None).map(|c| c.0)
+    }
+    fn sound(&mut self, rel: &str, name: &str) -> Option<usize> {
+        self.r.sound(self.rels, rel, name)
+    }
+}
+
 fn transition(t: &Node) -> Option<Transition> {
     let dur_ms = t.num::<u32>("dur").or_else(|| match t.attr("spd") {
         Some("slow") => Some(1000),
@@ -973,7 +1004,7 @@ fn transition(t: &Node) -> Option<Transition> {
     if name.is_empty() && auto_ms.is_none() {
         return None;
     }
-    Some(Transition { name, attrs, dur_ms, auto_ms })
+    Some(Transition { name, attrs, dur_ms, auto_ms, sound: None })
 }
 
 /// Node that contains another one, to read a loose fill as if it were `spPr`.

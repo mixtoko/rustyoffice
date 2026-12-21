@@ -43,6 +43,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyImpress and RustyDraw
 - Text animations build paragraph by paragraph (by 1st, 2nd or 3rd level), in the show, PPTX and ODP.
 - Trigger animations start on a click on another shape.
+- Many more entrance, exit and emphasis effects and motion paths (lines, arcs, curves, shapes or
+  drawn by hand), text by words or letters, repeats, auto-reverse, rewind and smooth start and end.
+- Embedded WAV sounds on effects and transitions; blinds, comb, strips, wheel, newsflash and other
+  transitions, with their exact length. All kept in PPTX and ODP.
 - Insert > Audio or Video… embeds a clip, checked by its content, with a poster frame.
 - Multi-selection in the slide sorter and panel: drag, duplicate, delete and hide several slides.
 - Hidden slides are greyed and struck through in the sorter and skipped in the show.
@@ -51,6 +55,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   charts and pictures copy out as PNG.
 
 ### Every app
+- Charts are kept as real, editable charts in ODS, ODT and ODP, in both directions: type, series,
+  ranges, titles, axes, legend, labels, colours, position and size. In ODS they follow the cells.
 - Old `.doc`, `.xls` and `.ppt` files with a password open with it (XOR, RC4 and RC4 CryptoAPI) and
   are saved in the modern format, encrypted with the same password. Workbooks with Excel's default
   password open without asking.
@@ -62,8 +68,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   open the context menu.
 - Interface in French, German, Italian, Portuguese (Portugal and Brazil) and Catalan (also for
   Valencian), with LibreOffice's terminology and Alt+letter menu keys in each language.
-- The 600 warnings and errors of the file readers and editors are translated too, instead of
-  always appearing in Spanish.
+- The 600 warnings and errors of the file readers and editors are translated into every
+  interface language, instead of always appearing in Spanish.
 - Spell checking on every system: the system spell checker on Windows 8+ and macOS, Hunspell on
   Linux. Tools > Languages and Dictionaries downloads LibreOffice's official dictionaries on
   demand (HTTPS, pinned catalog, SHA-256 per file) or installs them from an `.oxt`.

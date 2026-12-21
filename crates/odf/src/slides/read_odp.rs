@@ -158,9 +158,16 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                     None => None,
                 };
             }
+            if let Some(h) = dp.and_then(|d| d.child("presentation:sound")).and_then(|s| s.attr("xlink:href")) {
+                let name = super::media::file_name(h);
+                match internal_part(&super::media::unhref(h), &o.zip.borrow().names) {
+                    Some(x) => l.transition.get_or_insert_with(Default::default).sound = Some((p.sound(&x, &name), name)),
+                    None => _ = p.warnings.insert("los sonidos que están fuera del archivo no se convierten".into()),
+                }
+            }
             if a("presentation:transition-type") == Some("automatic") {
                 let auto = a("presentation:duration").and_then(duration_ms).unwrap_or(0);
-                l.transition.get_or_insert_with(|| Transition { name: String::new(), attrs: vec![], dur_ms: None, auto_ms: None }).auto_ms = Some(auto);
+                l.transition.get_or_insert_with(|| Transition::default()).auto_ms = Some(auto);
             }
             // Footer, date and number that the master shows on this slide.
             let master_def = p.masters.get(master).cloned().unwrap_or_default();
@@ -199,6 +206,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             if let Some(mut t) = t {
                 t.dur_ms = f.attr("smil:dur").and_then(duration_ms).or(l.transition.as_ref().and_then(|x| x.dur_ms));
                 t.auto_ms = l.transition.as_ref().and_then(|x| x.auto_ms);
+                t.sound = l.transition.as_mut().and_then(|x| x.sound.take());
                 l.transition = Some(t);
             }
         }
@@ -207,7 +215,11 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         o.paras.borrow_mut().clear();
         o.shapes(pg, Scope::Content, &mut p, &mut shapes, 0);
         // After the shapes: effects can name their paragraphs.
-        let (animaciones, approx) = super::animations::from_odp(pg, &|s| o.id(s), &|s| o.paras.borrow().get(s).copied());
+        let (animaciones, approx) = super::animations::from_odp(pg, &mut super::animations::OdpNames {
+            shape: &|s| o.id(s),
+            para: &|s| o.paras.borrow().get(s).copied(),
+            sound: &mut |h| internal_part(&super::media::unhref(h), &o.zip.borrow().names).map(|x| p.sound(&x, &super::media::file_name(h))),
+        });
         l.animations = animaciones;
         if approx {
             p.warnings.insert("algunas animaciones se cambian por la más parecida".into());

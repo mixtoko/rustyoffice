@@ -20,6 +20,25 @@ pub enum Kind {
     Zoom,
     /// A growing circle shows the new slide.
     Shape,
+    Diamond,
+    Plus,
+    Wedge,
+    /// With this many spokes.
+    Wheel(u8),
+    /// Slats: up is horizontal ones, left vertical ones. The same for the next three.
+    Blinds,
+    Checker,
+    Comb,
+    Bars,
+    /// Diagonal steps: left goes down to the left, right down to the right, up to the left and
+    /// up, down to the right and up.
+    Strips,
+    /// The old slide fades to black and the new one from it.
+    Black,
+    /// The new slide comes spinning and growing.
+    News,
+    /// A different one each time.
+    Random,
 }
 /// Which way what comes in moves.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -37,18 +56,49 @@ pub struct Transition {
     /// Duration in milliseconds.
     pub ms: u32,
 }
-pub const KINDS: [(Kind, &str); 10] = [
+pub const KINDS: [(Kind, &str); 22] = [
     (Kind::Nothing, "Sin transición"),
     (Kind::Fade, "Desvanecer"),
+    (Kind::Black, "Desvanecer a través del negro"),
     (Kind::Push, "Empujar"),
     (Kind::Wipe, "Barrido"),
     (Kind::Cover, "Cubrir"),
     (Kind::Uncover, "Descubrir"),
-    (Kind::Split, "Dividir"),
+    (Kind::Split, "División"),
     (Kind::Dissolve, "Disolver"),
     (Kind::Zoom, "Zoom"),
-    (Kind::Shape, "Forma"),
+    (Kind::Shape, "Círculo"),
+    (Kind::Diamond, "Rombo"),
+    (Kind::Plus, "Cruz"),
+    (Kind::Wedge, "Cuña"),
+    (Kind::Wheel(4), "Rueda"),
+    (Kind::Blinds, "Persianas"),
+    (Kind::Checker, "Damero"),
+    (Kind::Comb, "Peine"),
+    (Kind::Bars, "Barras aleatorias"),
+    (Kind::Strips, "Escalera diagonal"),
+    (Kind::News, "Noticias"),
+    (Kind::Random, "Aleatoria"),
 ];
+impl Kind {
+    /// Position in `KINDS`.
+    pub fn index(self) -> usize {
+        KINDS.iter().position(|k| std::mem::discriminant(&k.0) == std::mem::discriminant(&self)).unwrap_or(0)
+    }
+    /// The ways it can go, with their names.
+    pub fn directions(self) -> &'static [(Direction, &'static str)] {
+        use Direction::*;
+        match self {
+            Kind::Push => &[(Left, "Hacia la izquierda"), (Right, "Hacia la derecha"), (Up, "Hacia arriba"), (Down, "Hacia abajo")],
+            Kind::Wipe | Kind::Cover | Kind::Uncover => &[(Left, "Hacia la izquierda"), (Right, "Hacia la derecha"), (Up, "Hacia arriba"), (Down, "Hacia abajo")],
+            Kind::Split => &[(Right, "Vertical hacia fuera"), (Left, "Vertical hacia dentro"), (Down, "Horizontal hacia fuera"), (Up, "Horizontal hacia dentro")],
+            Kind::Zoom => &[(Left, "Hacia fuera"), (Right, "Hacia dentro")],
+            Kind::Blinds | Kind::Checker | Kind::Comb | Kind::Bars => &[(Up, "Horizontal"), (Left, "Vertical")],
+            Kind::Strips => &[(Left, "Hacia abajo a la izquierda"), (Right, "Hacia abajo a la derecha"), (Up, "Hacia arriba a la izquierda"), (Down, "Hacia arriba a la derecha")],
+            _ => &[],
+        }
+    }
+}
 
 fn dir(s: Option<&str>) -> Direction {
     match s {
@@ -59,12 +109,15 @@ fn dir(s: Option<&str>) -> Direction {
     }
 }
 
-/// The transition of a slide, inside or outside an alternate content.
-pub fn read(sld: &Node) -> Transition {
-    let t = sld.child("transition").or_else(|| {
+/// The transition element of a slide, inside or outside an alternate content.
+fn of(sld: &Node) -> Option<&Node> {
+    sld.child("transition").or_else(|| {
         sld.all_items("AlternateContent").find_map(|a| a.child("Choice").and_then(|c| c.child("transition")).or_else(|| a.child("Fallback").and_then(|c| c.child("transition"))))
-    });
-    let Some(t) = t else { return Transition::default() };
+    })
+}
+/// The transition of a slide.
+pub fn read(sld: &Node) -> Transition {
+    let Some(t) = of(sld) else { return Transition::default() };
     let ms = t.num::<u32>("dur").filter(|d| *d > 0).unwrap_or(match t.attr("spd") {
         Some("slow") => 1000,
         Some("med") => 750,
@@ -80,31 +133,134 @@ pub fn read(sld: &Node) -> Transition {
         "split" => Kind::Split,
         "dissolve" => Kind::Dissolve,
         "zoom" => Kind::Zoom,
-        "circle" | "diamond" | "plus" | "wedge" => Kind::Shape,
+        "circle" => Kind::Shape,
+        "diamond" => Kind::Diamond,
+        "plus" => Kind::Plus,
+        "wedge" => Kind::Wedge,
+        "wheel" => Kind::Wheel(e.num::<u8>("spokes").unwrap_or(4).clamp(1, 32)),
+        "blinds" => Kind::Blinds,
+        "checker" => Kind::Checker,
+        "comb" => Kind::Comb,
+        "randomBar" => Kind::Bars,
+        "strips" => Kind::Strips,
+        "newsflash" => Kind::News,
+        "random" => Kind::Random,
+        "fade" if matches!(e.attr("thruBlk"), Some("1" | "true")) => Kind::Black,
         // The others are shown as the closest one we have.
         _ => Kind::Fade,
     };
-    let d = match &*e.name {
-        // By default, push goes up from the bottom.
-        "push" if e.attr("dir").is_none() => Direction::Up,
+    let d = match kind {
         // Split: left or right is vertical, up or down horizontal; left and up close in.
-        "split" => match (e.attr("orient") == Some("horz"), e.attr("dir") == Some("in")) {
+        Kind::Split => match (e.attr("orient") == Some("horz"), e.attr("dir") == Some("in")) {
             (false, true) => Direction::Left,
             (false, false) => Direction::Right,
             (true, true) => Direction::Up,
             (true, false) => Direction::Down,
         },
-        _ => dir(e.attr("dir")),
+        Kind::Zoom if e.attr("dir") == Some("in") => Direction::Right,
+        Kind::Blinds | Kind::Checker | Kind::Comb | Kind::Bars if e.attr("dir") != Some("vert") => Direction::Up,
+        _ => match e.attr("dir") {
+            // Diagonals.
+            Some("lu") if kind == Kind::Strips => Direction::Up,
+            Some("ru") if kind == Kind::Strips => Direction::Down,
+            Some("rd" | "ru") => Direction::Right,
+            d => dir(d),
+        },
     };
-    Transition { kind, dir: d, ms: ms.clamp(50, 10_000) }
+    Transition { kind, dir: d, ms: ms.clamp(50, 60_000) }
+}
+/// Relationship id and name of the sound that plays when the slide comes in.
+pub fn sound(sld: &Node) -> Option<(String, String)> {
+    let s = of(sld)?.child("sndAc")?.child("stSnd")?.child("snd")?;
+    Some((s.attr("embed")?.to_string(), s.attr("name").unwrap_or_default().to_string()))
 }
 
 /// Sets the transition in a slide's tree, replacing whatever was there.
 pub fn set(a: &mut Tree, t: Transition) {
     // The automatic advance stays with the slide whatever its transition.
-    let advance = advance(&a.root.to_node());
+    let node = a.root.to_node();
+    let old = read(&node);
+    if old == t && of(&node).is_some() {
+        return;
+    }
+    // The length of one that is not known here changes without losing it.
+    if (old.kind, old.dir) == (t.kind, t.dir) && set_length(a, t.ms) {
+        return;
+    }
+    // Sounds stay too, and so does not going on with a click.
+    let (mut sound, mut clicks) = (None, None);
+    a.root.walk(&mut |e| {
+        if e.is("transition") && sound.is_none() {
+            sound = e.child("sndAc").cloned();
+            clicks = clicks.take().or(e.attr("advClick"));
+        }
+    });
+    let advance = advance(&node);
     set_without_advance(a, t);
+    if sound.is_some() || clicks.is_some() {
+        with_all(a, &mut |_, e| {
+            if let Some(c) = &clicks {
+                e.set_attr("advClick", c);
+            }
+            if let Some(s) = &sound {
+                e.children.push(Child::E(s.clone()));
+            }
+        });
+    }
     set_advance(a, advance);
+}
+/// Changes only the length of a transition written with one of its own. False if it is not.
+fn set_length(a: &mut Tree, ms: u32) -> bool {
+    let mut any = false;
+    a.root.walk_mut(&mut |e| {
+        if e.is("transition") && e.attr("dur").is_some() {
+            any = true;
+            e.set_attr("p14:dur", &ms.to_string());
+        }
+    });
+    any
+}
+/// Changes every copy of the slide's transition (an alternate content has two), adding one if
+/// there is none.
+fn with_all(a: &mut Tree, f: &mut dyn FnMut(usize, &mut Elem)) {
+    let mut n = 0;
+    a.root.walk_mut(&mut |e| {
+        if e.is("transition") {
+            f(n, e);
+            n += 1;
+        }
+    });
+    if n == 0 {
+        let pre = a.root.prefix().to_string();
+        let mut e = a.new(&if pre.is_empty() { "transition".to_string() } else { format!("{pre}:transition") });
+        f(0, &mut e);
+        insert(&mut a.root, e, &["cSld", "clrMapOvr", "transition", "timing", "extLst"]);
+    }
+}
+/// The sound that plays when the slide comes in: relationship id and name.
+pub fn set_sound(a: &mut Tree, sound: Option<(&str, &str)>) {
+    let pre = a.root.prefix().to_string();
+    let p = if pre.is_empty() { String::new() } else { format!("{pre}:") };
+    let new = sound.map(|(rel, name)| {
+        let (rel, name) = (ooxml::tree::escape(rel), ooxml::tree::escape(name));
+        a.from_text(&format!("<{p}sndAc><{p}stSnd><{p}snd xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"{rel}\" name=\"{name}\"/></{p}stSnd></{p}sndAc>"))
+    });
+    if new.is_none() && sound_free(&a.root) {
+        return;
+    }
+    with_all(a, &mut |_, e| {
+        e.remove("sndAc");
+        if let Some(s) = &new {
+            let at = e.children.iter().position(|h| matches!(h, Child::E(x) if x.is("extLst"))).unwrap_or(e.children.len());
+            e.children.insert(at, Child::E(s.clone()));
+        }
+    });
+    a.root.children.retain(|h| !matches!(h, Child::E(e) if e.is("transition") && e.children.is_empty() && e.attr("advTm").is_none() && e.attr("advClick").is_none()));
+}
+fn sound_free(root: &Elem) -> bool {
+    let mut any = false;
+    root.walk(&mut |e| any |= e.is("sndAc"));
+    !any
 }
 /// Seconds (in milliseconds) after which the slide goes on by itself in the show.
 pub fn advance(sld: &Node) -> Option<u32> {
@@ -144,37 +300,83 @@ fn set_without_advance(a: &mut Tree, t: Transition) {
     }
     let mut e = a.new(&n("transition"));
     e.set_attr("spd", if t.ms <= 500 { "fast" } else if t.ms <= 750 { "med" } else { "slow" });
+    let side = match t.dir {
+        Direction::Left => "l",
+        Direction::Right => "r",
+        Direction::Up => "u",
+        Direction::Down => "d",
+    };
     let (k, d) = match t.kind {
-        Kind::Push => ("push", true),
-        Kind::Wipe => ("wipe", true),
-        Kind::Cover => ("cover", true),
-        Kind::Uncover => ("pull", true),
-        Kind::Split => ("split", false),
-        Kind::Dissolve => ("dissolve", false),
-        Kind::Zoom => ("zoom", false),
-        Kind::Shape => ("circle", false),
-        _ => ("fade", false),
+        Kind::Push => ("push", Some(side)),
+        Kind::Wipe => ("wipe", Some(side)),
+        Kind::Cover => ("cover", Some(side)),
+        Kind::Uncover => ("pull", Some(side)),
+        Kind::Split => ("split", None),
+        Kind::Dissolve => ("dissolve", None),
+        Kind::Zoom => ("zoom", (t.dir == Direction::Right).then_some("in")),
+        Kind::Shape => ("circle", None),
+        Kind::Diamond => ("diamond", None),
+        Kind::Plus => ("plus", None),
+        Kind::Wedge => ("wedge", None),
+        Kind::Wheel(_) => ("wheel", None),
+        Kind::Blinds | Kind::Checker | Kind::Comb | Kind::Bars => {
+            let k = match t.kind {
+                Kind::Blinds => "blinds",
+                Kind::Checker => "checker",
+                Kind::Comb => "comb",
+                _ => "randomBar",
+            };
+            (k, Some(if matches!(t.dir, Direction::Up | Direction::Down) { "horz" } else { "vert" }))
+        }
+        Kind::Strips => ("strips", Some(match t.dir {
+            Direction::Left => "ld",
+            Direction::Right => "rd",
+            Direction::Up => "lu",
+            Direction::Down => "ru",
+        })),
+        Kind::News => ("newsflash", None),
+        Kind::Random => ("random", None),
+        Kind::Fade | Kind::Black | Kind::Nothing => ("fade", None),
     };
     let mut c = a.new(&n(k));
-    if d {
-        c.set_attr("dir", match t.dir {
-            Direction::Left => "l",
-            Direction::Right => "r",
-            Direction::Up => "u",
-            Direction::Down => "d",
-        });
+    if let Some(d) = d {
+        c.set_attr("dir", d);
     }
-    if t.kind == Kind::Split {
-        c.set_attr("orient", if matches!(t.dir, Direction::Up | Direction::Down) { "horz" } else { "vert" });
-        c.set_attr("dir", if matches!(t.dir, Direction::Left | Direction::Up) { "in" } else { "out" });
+    match t.kind {
+        Kind::Split => {
+            c.set_attr("orient", if matches!(t.dir, Direction::Up | Direction::Down) { "horz" } else { "vert" });
+            c.set_attr("dir", if matches!(t.dir, Direction::Left | Direction::Up) { "in" } else { "out" });
+        }
+        Kind::Wheel(n) => c.set_attr("spokes", &n.to_string()),
+        Kind::Black => c.set_attr("thruBlk", "1"),
+        _ => {}
     }
     e.children.push(Child::E(c));
-    insert(&mut a.root, e, &["cSld", "clrMapOvr", "transition", "timing", "extLst"]);
+    // A length of its own goes in PowerPoint's extension, with the nearest speed for the others.
+    let e = if matches!(t.ms, 500 | 750 | 1000) {
+        e
+    } else {
+        let mut old = String::new();
+        e.write(&mut old);
+        e.set_attr("p14:dur", &t.ms.to_string());
+        let mut new = String::new();
+        e.write(&mut new);
+        a.from_text(&format!("<mc:AlternateContent xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\"><mc:Choice xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\" Requires=\"p14\">{new}</mc:Choice><mc:Fallback>{old}</mc:Fallback></mc:AlternateContent>"))
+    };
+    let at = a.root.children.iter().position(|h| matches!(h, Child::E(e) if e.is("timing") || e.is("extLst"))).unwrap_or(a.root.children.len());
+    a.root.children.insert(at, Child::E(e));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The schema's default, which PowerPoint leaves out: to the left.
+    #[test]
+    fn push_without_direction() {
+        let t = read(&Node::read(&b"<p:sld xmlns:p='p'><p:transition><p:push/></p:transition></p:sld>"[..]).unwrap());
+        assert_eq!((t.kind, t.dir), (Kind::Push, Direction::Left));
+    }
     #[test]
     fn reads_and_writes() {
         let x = "<p:sld xmlns:p='p' xmlns:mc='m'><p:cSld/><mc:AlternateContent><mc:Choice><p:transition spd='slow' p14:dur='1200'><p:push dir='r'/></p:transition></mc:Choice><mc:Fallback><p:transition><p:fade/></p:transition></mc:Fallback></mc:AlternateContent><p:timing/></p:sld>";
@@ -199,6 +401,52 @@ mod tests {
         assert_eq!(advance(&a.root.to_node()), Some(5000));
         set_advance(&mut a, None);
         assert!(!String::from_utf8(a.write()).unwrap().contains("transition"));
-        assert_eq!(read(&Node::read(b"<sld><transition><randomBar/></transition></sld>").unwrap()).kind, Kind::Fade);
+        assert_eq!(read(&Node::read(b"<sld><transition><randomBar/></transition></sld>").unwrap()).kind, Kind::Bars);
+    }
+
+    #[test]
+    fn every_kind_comes_back() {
+        let blank = "<p:sld xmlns:p='p'><p:cSld/><p:clrMapOvr/><p:timing/><p:extLst/></p:sld>";
+        for (kind, _) in KINDS {
+            let dirs = kind.directions();
+            for ms in [500, 750, 1000, 1234] {
+                for (dir, _) in dirs.iter().chain(dirs.is_empty().then_some(&(Direction::Left, ""))) {
+                    let mut a = Tree::read(blank.as_bytes()).unwrap();
+                    let t = Transition { kind, dir: *dir, ms };
+                    set(&mut a, t);
+                    let s = String::from_utf8(a.write()).unwrap();
+                    let r = read(&Node::read(s.as_bytes()).unwrap());
+                    if kind == Kind::Nothing {
+                        assert!(!s.contains("transition"));
+                        continue;
+                    }
+                    assert_eq!(r, t, "{s}");
+                    assert!(s.find("clrMapOvr") < s.find("transition") && s.rfind("transition") < s.find("<p:timing"), "{s}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn sound_and_unknown_kinds_stay() {
+        // A transition not known here keeps what it is when only its length changes.
+        let x = "<p:sld xmlns:p='p' xmlns:mc='m'><p:cSld/><mc:AlternateContent><mc:Choice Requires='p14' xmlns:p14='q'><p:transition spd='slow' p14:dur='1200' advClick='0'><p14:vortex dir='r'/></p:transition></mc:Choice><mc:Fallback><p:transition spd='slow' advClick='0'><p:fade/></p:transition></mc:Fallback></mc:AlternateContent></p:sld>";
+        let mut a = Tree::read(x.as_bytes()).unwrap();
+        let t = read(&a.root.to_node());
+        set(&mut a, t);
+        assert_eq!(String::from_utf8(a.write()).unwrap(), x);
+        set(&mut a, Transition { ms: 2000, ..t });
+        let s = String::from_utf8(a.write()).unwrap();
+        assert!(s.contains("p14:vortex") && s.contains("2000"), "{s}");
+        // The sound is there whatever the transition, and in both copies.
+        set_sound(&mut a, Some(("rId7", "a<b.wav")));
+        assert_eq!(sound(&a.root.to_node()), Some(("rId7".into(), "a<b.wav".into())));
+        for kind in [Kind::Push, Kind::Nothing] {
+            set(&mut a, Transition { kind, dir: Direction::Up, ms: 1300 });
+            assert_eq!(sound(&a.root.to_node()).unwrap().0, "rId7");
+            assert!(String::from_utf8(a.write()).unwrap().contains("advClick"));
+        }
+        set_sound(&mut a, None);
+        assert_eq!(sound(&a.root.to_node()), None);
     }
 }

@@ -118,14 +118,14 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
         _ => None,
     }).collect();
     for (i, m) in p.media.iter().enumerate() {
-        let n = format!("Pictures/imagen{}.{}", i + 1, m.ext);
+        let n = m.name.as_ref().map_or_else(|| format!("Pictures/imagen{}.{}", i + 1, m.ext), |n| super::media::sound_path(i + 1, n));
         if clipped.contains(&i) {
             if let Some(t) = z.natural_size(&m.origin) {
                 sizes.insert(i, t);
             }
         }
         if z.copy(&m.origin, &n, &mut w) {
-            let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{n}\" manifest:media-type=\"{}\"/>", super::write_pptx::image_kind(&m.ext));
+            let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{}\" manifest:media-type=\"{}\"/>", xml_escape(&n), super::write_pptx::image_kind(&m.ext));
         }
         media.push(n);
     }
@@ -216,11 +216,17 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             dp += " draw:background-size=\"full\"";
         }
         let mut anim = String::new();
+        let mut sound = String::new();
+        let address = |m: usize| ctx.media.get(m).map(|m| super::media::href(m)).unwrap_or_default();
         if let Some(t) = l.transition.as_ref().filter(|_| !drawing) {
             if let Some(a) = t.auto_ms {
                 let _ = write!(dp, " presentation:transition-type=\"automatic\" presentation:duration=\"PT{}S\"", a as f64 / 1000.);
             }
-            if !t.name.is_empty() {
+            if let Some((m, _)) = &t.sound {
+                sound = format!("<presentation:sound xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"new\" xlink:actuate=\"onRequest\"/>", address(*m));
+            }
+            // A cut is no transition at all.
+            if !matches!(t.name.as_str(), "" | "cut") {
                 let (kind, sub, reverse) = smil_from_transition(t);
                 let speed = match t.dur_ms {
                     Some(d) if d >= 1000 => "slow",
@@ -234,12 +240,16 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             }
         }
         if !drawing {
-            anim += &super::animations::to_odp(&l.animations, &|t| ctx.alive.contains(&t).then(|| ctx.id_odf(t)));
+            anim += &super::animations::to_odp(&l.animations, &|t| ctx.alive.contains(&t).then(|| ctx.id_odf(t)), &address);
         }
         if !anim.is_empty() {
             anim = format!("<anim:par presentation:node-type=\"timing-root\">{anim}</anim:par>");
         }
-        dp += "/>";
+        if sound.is_empty() {
+            dp += "/>";
+        } else {
+            let _ = write!(dp, ">{sound}</style:drawing-page-properties>");
+        }
         let style = ctx.auto.set("drawing-page", "dp", format!(">{dp}"));
         let mut footer = String::new();
         if let Some(t) = l.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == Class::Footer)).and_then(|f| f.text.as_ref()).filter(|_| !drawing) {

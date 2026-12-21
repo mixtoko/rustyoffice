@@ -1,0 +1,338 @@
+# Brazilian Portuguese overlay of pt.tsv: only the lines that differ.
+El archivo está dañado ({}).	O arquivo está danificado ({}).
+El archivo está dañado o no es válido: {}.	O arquivo está danificado ou não é válido: {}.
+El archivo tiene contraseña o usa un formato antiguo con otra extensión.	O arquivo tem senha ou usa um formato antigo com outra extensão.
+El archivo tiene contraseña.	O arquivo tem senha.
+No se pudo leer el archivo: {}.	Não foi possível ler o arquivo: {}.
+no tienes permiso	você não tem permissão
+no tienes permiso para escribir en esa carpeta	você não tem permissão para gravar nessa pasta
+el archivo es de solo lectura	o arquivo é somente leitura
+no se pudo descomprimir ({})	não foi possível descompactá-lo ({})
+no es un contenedor de Office	não é um contêiner do Office
+El documento de Word es demasiado grande para abrirlo con seguridad.	O documento do Word é grande demais para ser aberto com segurança.
+las imágenes WMF, EMF y PICT no se ven	as imagens WMF, EMF e PICT não são exibidas
+alguna diapositiva está dañada	algum slide está danificado
+la presentación tiene demasiadas formas: no se ven todas	a apresentação tem formas demais: nem todas são exibidas
+los objetos incrustados (OLE) no se ven	os objetos incorporados (OLE) não são exibidos
+los degradados se ven como color liso	os gradientes são exibidos como cor sólida
+las formas libres se ven como rectángulos	as formas livres são exibidas como retângulos
+el documento es demasiado grande: solo se lee una parte	o documento é grande demais: só uma parte é lida
+los cuadros de texto se ven como texto normal	as caixas de texto são exibidas como texto normal
+los objetos incrustados se ven como imagen	os objetos incorporados são exibidos como imagens
+No es una hoja de Excel: le falta el libro.	Não é uma planilha do Excel: falta a pasta de trabalho.
+El archivo es demasiado grande para abrirlo con seguridad.	O arquivo é grande demais para ser aberto com segurança.
+El libro de Excel está vacío.	A pasta de trabalho do Excel está vazia.
+Es una hoja de Excel anterior a Excel 95: RustyOffice no sabe abrirla.	É um arquivo anterior ao Excel 95 e não pode ser aberto.
+algunos caracteres pueden salir mal (página de códigos antigua)	alguns caracteres podem estar errados (página de código antiga)
+El libro de Excel no tiene hojas.	A pasta de trabalho do Excel não tem planilhas.
+las hojas de gráfico no se traducen	as planilhas de gráfico não são convertidas
+las hojas de macros antiguas no se traducen	as planilhas de macros antigas não são convertidas
+las hojas de gráfico o de macros no se traducen	as planilhas de gráfico ou de macros não são convertidas
+una hoja no se pudo leer	não foi possível ler uma planilha
+las formas y controles no se traducen	as formas e os controles não são convertidos
+la protección de la hoja no se conserva	a proteção da planilha não é mantida
+El libro de Excel no tiene hojas de cálculo que se puedan abrir.	A pasta de trabalho do Excel não tem planilhas que possam ser abertas.
+este documento usa una variante de formato que aquí solo se puede ver	este documento usa uma variante de formato que aqui só pode ser visualizada
+el cursor no está en un texto que se pueda editar	o cursor não está em um texto editável
+ese campo no se puede borrar aquí	esse campo não pode ser excluído aqui
+eso es solo para hojas de cálculo	isso é só para planilhas
+el documento usa una variante de formato que no se puede ampliar	o documento usa uma variante de formato que não pode ser ampliada
+la tabla tiene celdas combinadas: sus columnas no se cambian aquí	a tabela tem células mescladas: suas colunas não são alteradas aqui
+al comprobar el archivo no salía lo mismo; no se ha tocado el original	ao verificar o arquivo, o conteúdo não era o mesmo; o original não foi tocado
+sección no válida	seção inválida
+el cursor no está en una tabla	o cursor não está em uma tabela
+escribe el texto de la entrada	digite o texto da entrada
+pon el cursor en una celda de una tabla	coloque o cursor em uma célula de uma tabela
+no hay cambios registrados	não há alterações registradas
+ese comentario ya no está	esse comentário não existe mais
+elige el texto que quieres comentar	escolha o texto que você quer comentar
+Un estilo no puede basarse en sí mismo	Um estilo não pode se basear em si mesmo
+Solo se borran los estilos creados a mano	Só é possível excluir os estilos criados manualmente
+esa dirección no vale: pon una web (https://…), un correo o un marcador	esse endereço não é válido: informe uma página web (https://…), um e-mail ou um marcador
+no se encuentra el enlace	o link não foi encontrado
+ese marcador ya no está	esse marcador não existe mais
+el enlace tiene que estar dentro de un párrafo	o link precisa estar dentro de um parágrafo
+ahí no hay ningún enlace	ali não há nenhum link
+las notas solo se ponen en el texto del documento	as notas só são colocadas no texto do documento
+este objeto no tiene borde	este objeto não tem borda
+los objetos en línea se mueven con el texto	os objetos em linha se movem com o texto
+no puede quedar sin nada que ver	precisa ficar algo visível
+solo se recortan las imágenes	só as imagens podem ser cortadas
+ese objeto no se puede borrar aquí	esse objeto não pode ser excluído aqui
+solo se llevan así los objetos en línea	só os objetos em linha são movidos assim
+solo se mueven los títulos del cuerpo	só os títulos do corpo podem ser movidos
+el capítulo cruza un cambio de sección	o capítulo atravessa uma quebra de seção
+no se pueden leer los ajustes	não é possível ler as configurações
+pon el cursor en un párrafo	coloque o cursor em um parágrafo
+el párrafo no está en una lista	o parágrafo não está em uma lista
+escribe el texto de la marca de agua	digite o texto da marca-d'água
+no hay sección	não há seção
+el salto de sección va en el texto, fuera de tablas	a quebra de seção vai no texto, fora de tabelas
+esa celda no está combinada	essa célula não está mesclada
+la tabla tiene celdas combinadas en vertical: no se puede ordenar	a tabela tem células mescladas na vertical: não pode ser ordenada
+solo se convierten párrafos del cuerpo, fuera de las tablas	só são convertidos parágrafos do corpo, fora das tabelas
+el cursor no está en una fila	o cursor não está em uma linha
+no hay otra tabla justo después	não há outra tabela logo depois
+la letra capital no tiene párrafo	a letra capitular não tem parágrafo
+la letra capital va en un párrafo del texto, fuera de tablas	a letra capitular vai em um parágrafo de texto, fora de tabelas
+desactiva el control de cambios para poner o quitar la letra capital	desative o controle de alterações para colocar ou remover a letra capitular
+el documento tiene caracteres de uso privado que no se pueden combinar	o documento tem caracteres de uso privado que não podem ser combinados
+no hay registros elegidos	não há registros escolhidos
+el resultado sería demasiado grande: elige menos registros	o resultado seria grande demais: escolha menos registros
+{}: no visible	{}: não exibido
+contenido demasiado anidado, no visible	conteúdo aninhado demais, não exibido
+contenido incrustado no visible	conteúdo incorporado não exibido
+campo sin cerrar: puede faltar o sobrar texto	campo não fechado: pode faltar ou sobrar texto
+imagen externa no descargada	imagem externa não baixada
+objeto incrustado no visible	objeto incorporado não exibido
+forma antigua no visible	forma antiga não exibida
+control de cambios mostrado como aceptado	controle de alterações exibido como aceito
+texto vertical de tabla mostrado en horizontal	texto vertical de tabela exibido na horizontal
+carácter no válido en la fórmula: {}	caractere inválido na fórmula: {}
+fórmula demasiado larga	fórmula longa demais
+fórmula demasiado anidada	fórmula aninhada demais
+sobra algo al final de la fórmula	há algo sobrando no final da fórmula
+referencias a otros archivos	referências a outros arquivos
+falta cerrar un corchete	falta fechar um colchete
+referencias a otros libros	referências a outras pastas de trabalho
+nombres de una hoja concreta	nomes de uma planilha específica
+No se pudo crear el libro: {}	Não foi possível criar a pasta de trabalho: {}
+No se pudieron leer los ajustes de la vista.	Não foi possível ler as configurações da exibição.
+Los estilos estaban dañados: se usan los de por defecto.	Os estilos estavam danificados: são usados os padrão.
+No es una hoja de cálculo de OpenDocument.	Não é uma planilha do OpenDocument.
+El archivo no es una hoja de cálculo.	O arquivo não é uma planilha.
+Las tablas dinámicas se ven como datos normales y no se conservan al guardar.	As tabelas dinâmicas são exibidas como dados normais e não são mantidas ao salvar.
+Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alguns nomes de planilha foram encurtados ou perderam caracteres que o Excel não admite.
+Alguna hoja llega a la última fila.	Alguma planilha chega à última linha.
+Se omitió el formato de algunas celdas vacías.	A formatação de algumas células vazias foi omitida.
+La hoja es demasiado grande: faltan filas.	A planilha é grande demais: faltam linhas.
+Se omitió el formato de algunas filas vacías.	A formatação de algumas linhas vazias foi omitida.
+Las formas y dibujos de LibreOffice no se ven.	As formas e os desenhos do LibreOffice não são exibidos.
+Algún gráfico es de un tipo que no se puede mostrar.	Um gráfico é de um tipo que não pode ser exibido.
+Hay demasiados gráficos: faltan algunos.	Há gráficos demais: faltam alguns.
+Las imágenes incrustadas en un ODS plano no se ven.	As imagens incorporadas em um ODS simples não são exibidas.
+Algún rango con nombre no se pudo traducir.	Algum intervalo nomeado não pôde ser convertido.
+Falta alguna imagen dentro del archivo.	Falta alguma imagem dentro do arquivo.
+La hoja de cálculo no tiene ninguna hoja.	O arquivo não tem nenhuma planilha.
+no es un libro de Excel	não é uma pasta de trabalho do Excel
+el libro no tiene hojas	a pasta de trabalho não tem planilhas
+Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Há fórmulas que não podem ser salvas em ODS ({}): o seu valor é salvo.
+Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Uma senha de proteção do Excel não pode ser salva em ODS: a estrutura da pasta de trabalho fica protegida sem senha.
+Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Uma senha de proteção do Excel não pode ser salva em ODS: a planilha fica protegida sem senha.
+Las hojas de gráfico y de macros no se guardan en ODS.	As planilhas de gráfico e de macros não são salvas em ODS.
+Los hilos de comentarios se guardan como notas simples.	Os tópicos de comentários são salvos como notas simples.
+Las tablas dinámicas se guardan como datos normales.	As tabelas dinâmicas são salvas como dados normais.
+Las tablas de Excel se guardan como rangos normales.	As tabelas do Excel são salvas como intervalos normais.
+Las tablas de datos de Excel se guardan como valores.	As tabelas de dados do Excel são salvas como valores.
+Algún formato condicional no se pudo guardar en ODS.	Alguma formatação condicional não pôde ser salva em ODS.
+Las formas de Excel no se guardan en ODS.	As formas do Excel não são salvas em ODS.
+Algún gráfico no se pudo guardar en ODS.	Não foi possível salvar um gráfico em ODS.
+un dibujo no tiene páginas ocultas: se ven todas	um desenho não tem páginas ocultas: todas são exibidas
+las transiciones no se guardan en un dibujo	as transições não são salvas em um desenho
+las notas del orador no se guardan en un dibujo	as notas do apresentador não são salvas em um desenho
+los pies, fechas y números de página no se guardan en un dibujo	os rodapés, as datas e os números de página não são salvos em um desenho
+El archivo es demasiado grande.	O arquivo é grande demais.
+El archivo tiene demasiadas imágenes incrustadas.	O arquivo tem imagens incorporadas demais.
+El archivo está dañado o no es una presentación.	O arquivo está danificado ou não é uma apresentação.
+XML demasiado grande o profundo	XML grande ou profundo demais
+la forma «{}» se ve como un rectángulo	a forma «{}» é exibida como um retângulo
+solo se convierten las primeras 5000 diapositivas	só são convertidos os primeiros 5000 slides
+hay demasiadas formas en una diapositiva	há formas demais em um slide
+los controles no se convierten	os controles não são convertidos
+las imágenes enlazadas fuera del archivo no se convierten	as imagens vinculadas fora do arquivo não são convertidas
+los objetos y vídeos sin imagen de muestra no se convierten	os objetos e vídeos sem imagem de visualização não são convertidos
+El archivo no es una presentación de PowerPoint.	O arquivo não é uma apresentação do PowerPoint.
+alguna diapositiva está dañada y sale vacía	algum slide está danificado e fica vazio
+las tramas de relleno se ven como color liso	os preenchimentos de padrão são exibidos como cor sólida
+hay demasiadas formas	há formas demais
+los grupos girados salen sin girar	os grupos girados ficam sem girar
+alguna imagen enlazada o dañada no se convierte	alguma imagem vinculada ou danificada não é convertida
+los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	os vídeos e sons vinculados fora do arquivo ficam como imagem estática
+no es un archivo SVG	não é um arquivo SVG
+La conversión a ODT perdería texto: no se ha guardado.	A conversão para ODT perderia texto: não foi salvo.
+instrucción sin cerrar	instrução não fechada
+cierre de más	fechamento sobrando
+La alineación vertical de la página no se guarda en ODT.	O alinhamento vertical da página não é salvo em ODT.
+Hay contenido incrustado de otro formato que no se ve.	Há conteúdo incorporado de outro formato que não é exibido.
+Las formas de dibujo no se guardan en ODT.	As formas de desenho não são salvas em ODT.
+Algún gráfico no se pudo guardar en ODT.	Não foi possível salvar um gráfico em ODT.
+Los diagramas SmartArt no se guardan en ODT.	Os diagramas SmartArt não são salvos em ODT.
+El documento está anidado demasiado hondo.	O documento está aninhado fundo demais.
+El documento es demasiado grande.	O documento é grande demais.
+Las macros no se ejecutan ni se conservan al guardar.	As macros não são executadas nem mantidas ao salvar.
+Las secciones ocultas no se muestran.	As seções ocultas não são exibidas.
+Los índices se ven como texto: no se actualizan.	Os índices são exibidos como texto: não são atualizados.
+Las formas de dibujo no se ven.	As formas de desenho não são exibidas.
+Los objetos incrustados se ven como imagen fija.	Os objetos incorporados são exibidos como imagem estática.
+Algunos objetos incrustados no se ven.	Alguns objetos incorporados não são exibidos.
+Las imágenes enlazadas fuera del documento no se ven.	As imagens vinculadas fora do documento não são exibidas.
+Una tabla tiene demasiadas filas: se ha cortado.	Uma tabela tem linhas demais: foi cortada.
+eje secundario de gráfico no visible	eixo secundário do gráfico não exibido
+gráfico 3D mostrado en plano	gráfico 3D exibido em plano
+gráfico mostrado con un tipo parecido	gráfico exibido com um tipo parecido
+línea de tendencia no visible	linha de tendência não exibida
+gráfico sin datos guardados	gráfico sem dados salvos
+las animaciones de esta diapositiva tienen identificadores dañados	as animações deste slide têm identificadores danificados
+elige una forma para animarla	escolha uma forma para animá-la
+esta diapositiva no tiene animaciones	este slide não tem animações
+esta presentación usa una variante de formato que aquí solo se puede ver	esta apresentação usa uma variante de formato que aqui só pode ser visualizada
+la lista de diapositivas está dañada	a lista de slides está danificada
+falta una diapositiva	falta um slide
+tiene demasiadas diapositivas para editarla	tem slides demais para ser editada
+la diapositiva está dañada	o slide está danificado
+la diapositiva {} está dañada	o slide {} está danificado
+una presentación necesita al menos una diapositiva	uma apresentação precisa de pelo menos um slide
+en esta forma no se puede escribir	nesta forma não é possível escrever
+no existe esa diapositiva	esse slide não existe
+la forma ya no está	a forma não existe mais
+la presentación no tiene diseños	a apresentação não tem layouts
+falta el patrón de notas	falta o slide mestre de notas
+diapositiva dañada	slide danificado
+el título ya no está	o título não existe mais
+esta tabla tiene celdas combinadas y aún no se pueden añadir ni quitar filas o columnas	esta tabela tem células mescladas: ainda não é possível adicionar nem remover linhas ou colunas
+esta forma no se puede girar	esta forma não pode ser girada
+ese sitio no vale	esse lugar não é válido
+hacen falta al menos dos puntos	são necessários pelo menos dois pontos
+para agrupar hacen falta dos formas o más	para agrupar são necessárias duas ou mais formas
+los marcadores de posición no se pueden agrupar	os espaços reservados não podem ser agrupados
+son demasiados datos para copiar	há dados demais para copiar
+formas demasiado anidadas, no visibles	formas aninhadas demais, não exibidas
+hay demasiadas formas: no se ven todas	há formas demais: nem todas são exibidas
+trazos a mano, no visibles	traços à mão, não exibidos
+SmartArt: se ven sus textos, no su forma	SmartArt: seus textos são exibidos, não sua forma
+objeto incrustado, no visible	objeto incorporado, não exibido
+la forma {} se ve como un rectángulo	a forma {} é exibida como um retângulo
+lo que se escribe debe ser una sola palabra, sin espacios	o que se escreve precisa ser uma única palavra, sem espaços
+no hay patrones de separación	não há padrões de hifenização
+el archivo es demasiado grande	o arquivo é grande demais
+la extensión tiene demasiados archivos	a extensão tem arquivos demais
+la extensión es demasiado grande	a extensão é grande demais
+la descarga es más grande de lo esperado	o download é maior do que o esperado
+sin conexión: no se puede llegar al servidor de diccionarios	sem conexão: não é possível alcançar o servidor de dicionários
+la descarga tardó demasiado o se quedó parada	o download demorou demais ou travou
+conexión segura rechazada (certificado)	conexão segura recusada (certificado)
+no se encuentra el programa curl para descargar	o programa curl, necessário para baixar, não foi encontrado
+{} no coincide con el catálogo: descarga dañada o cambiada	{} não coincide com o catálogo: download danificado ou alterado
+{} es demasiado grande	{} é grande demais
+{} no es un archivo de diccionario válido	{} não é um arquivo de dicionário válido
+el servidor no tiene ese archivo ({})	o servidor não tem esse arquivo ({})
+no se pudo descargar: {}	não foi possível baixar: {}
+diccionario demasiado grande	dicionário grande demais
+no se ha podido guardar el diccionario personal: {}	não foi possível salvar o dicionário pessoal: {}
+el diccionario de sinónimos está vacío	o dicionário de sinônimos está vazio
+el diccionario de sinónimos no dice su codificación	o dicionário de sinônimos não informa a sua codificação
+la hoja no tiene celdas	a planilha não tem células
+hoja no válida	planilha inválida
+el CSV supera el tamaño de una hoja y se muestra cortado	o CSV excede o tamanho de uma planilha e é exibido cortado
+El archivo es demasiado grande	O arquivo é grande demais
+Son demasiadas celdas: elige hasta dónde o pon un límite	São células demais: escolha até onde ou defina um limite
+Son demasiadas celdas de una vez	São células demais de uma vez
+La primera celda tiene que ser un número o una fecha	A primeira célula precisa ser um número ou uma data
+No se puede ordenar con celdas combinadas	Não é possível ordenar com células mescladas
+Quita antes el filtro	Remova primeiro o filtro
+Elige una sola columna	Escolha uma única coluna
+La hoja está protegida: estas celdas no se pueden cambiar	A planilha está protegida: estas células não podem ser alteradas
+Es la cabecera de una tabla: para cambiarla usa «Ver con LibreOffice» o Excel	É o cabeçalho de uma tabela: para alterá-lo, use «Ver com o LibreOffice» ou o Excel
+Una celda admite como mucho 32.767 caracteres	Uma célula admite no máximo 32.767 caracteres
+Hay fórmulas que usan estas celdas: no se pueden mover a otra hoja	Há fórmulas que usam estas células: elas não podem ser movidas para outra planilha
+Estas fórmulas usan celdas de su hoja: cópialas en vez de moverlas	Estas fórmulas usam células da sua planilha: copie-as em vez de movê-las
+Hay nombres, gráficos o reglas que usan estas celdas: no se pueden mover a otra hoja	Há nomes, gráficos ou regras que usam estas células: elas não podem ser movidas para outra planilha
+Un CSV no guarda formatos: guárdalo como Excel para dárselos	Um CSV não salva formatos: salve-o como Excel para aplicá-los
+Selecciona varias celdas para combinarlas	Selecione várias células para mesclá-las
+Las celdas de una tabla no se pueden combinar	As células de uma tabela não podem ser mescladas
+Al combinar solo quedaría el primer dato: vacía antes las demás celdas	Ao mesclar só ficaria o primeiro dado: limpe antes as outras células
+La selección corta otras celdas combinadas	A seleção corta outras células mescladas
+Excel no admite más de 255 caracteres ahí	O Excel não admite mais de 255 caracteres aí
+Es demasiado para inmovilizarlo	É demais para congelar
+La comprobación ha fallado en {} y no se ha guardado nada	A verificação falhou em {} e nada foi salvo
+el número de hojas	o número de planilhas
+No hay una hoja «{}»	Não há nenhuma planilha «{}»
+El porcentaje va de 1 a 100	A porcentagem vai de 1 a 100
+{} todavía no se puede escribir en RustyOffice	{} ainda não pode ser digitada no RustyOffice
+La celda de la fórmula tiene que tener una fórmula	A célula da fórmula precisa ter uma fórmula
+La celda variable tiene que tener un valor, no una fórmula	A célula variável precisa ter um valor, não uma fórmula
+Escribe el valor buscado	Digite o valor procurado
+Son demasiadas columnas: elige como mucho 200	São colunas demais: escolha no máximo 200
+No se ha llegado a una solución tras muchos intentos	Não foi possível chegar a uma solução após muitas tentativas
+No se ha encontrado ningún valor que dé ese resultado	Não foi encontrado nenhum valor que dê esse resultado
+Escribe a dónde lleva el enlace	Digite para onde o link leva
+Escribe la celda o el nombre al que lleva	Digite a célula ou o nome para onde ele leva
+Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Só são admitidos links da web (http, https), de e-mail (mailto) ou para um local da pasta de trabalho (#Planilha!A1)
+Un CSV no guarda enlaces: guárdalo como Excel	Um CSV não salva links: salve-o como Excel
+Escribe un nombre	Digite um nome
+Un nombre admite como mucho 255 caracteres	Um nome admite no máximo 255 caracteres
+Ese nombre se confunde con una celda o un valor	Esse nome se confunde com uma célula ou um valor
+Un CSV no guarda nombres: guárdalo como Excel	Um CSV não salva nomes: salve-o como Excel
+No existe esa hoja	Essa planilha não existe
+Escribe a qué se refiere el nombre	Digite a que o nome se refere
+Ya hay un nombre así en ese ámbito	Já existe um nome assim nesse escopo
+Ese nombre ya no existe	Esse nome não existe mais
+Un CSV no guarda comentarios: guárdalo como Excel	Um CSV não salva comentários: salve-o como Excel
+Esta hoja tiene un dibujo de notas que RustyOffice no sabe cambiar	Esta planilha tem um desenho de notas que o RustyOffice não sabe alterar
+Un CSV no guarda grupos: guárdalo antes como Excel	Um CSV não salva grupos: salve-o antes como Excel
+Como mucho se agrupan 7 niveles	No máximo 7 níveis podem ser agrupados
+Son demasiadas filas de una vez	São linhas demais de uma vez
+No hay grupos que quitar	Não há grupos para remover
+Las columnas tienen que ser de la tabla	As colunas precisam ser da tabela
+Escribe de 1 a 999 páginas de ancho o de alto	Digite de 1 a 999 páginas de largura ou de altura
+La escala va del 10 % al 400 %	A escala vai de 10% a 400%
+Un CSV no guarda cómo se imprime: guárdalo como Excel	Um CSV não salva como é impresso: salve-o como Excel
+Ahí no puede empezar una página	Ali não pode começar uma página
+Son demasiados saltos de página	São quebras de página demais
+No hay hojas	Não há planilhas
+La tabla dinámica usa un campo que ya no está en el origen	A tabela dinâmica usa um campo que não está mais na origem
+La tabla dinámica saldría demasiado grande: pon menos campos en filas o columnas	A tabela dinâmica ficaria grande demais: use menos campos em linhas ou colunas
+La tabla dinámica no dice dónde está	A tabela dinâmica não informa onde está
+Ahí no hay ninguna tabla dinámica	Ali não há nenhuma tabela dinâmica
+La tabla dinámica no cabe ahí	A tabela dinâmica não cabe ali
+La tabla dinámica no puede pisar sus datos de origen	A tabela dinâmica não pode sobrescrever seus dados de origem
+Ahí ya hay otra tabla dinámica	Ali já há outra tabela dinâmica
+Ahí hay una tabla o celdas combinadas: elige otro sitio	Ali há uma tabela ou células mescladas: escolha outro lugar
+El sitio de la tabla dinámica no está vacío: elige otra celda	O lugar da tabela dinâmica não está vazio: escolha outra célula
+Guarda antes el CSV como Excel para hacer tablas dinámicas	Salve primeiro o CSV como Excel para criar tabelas dinâmicas
+Ese elemento no tiene más detalle	Esse elemento não tem mais detalhes
+La hoja de origen ya no existe	A planilha de origem não existe mais
+El origen de la tabla dinámica ya no existe	A origem da tabela dinâmica não existe mais
+El origen tiene demasiadas columnas	A origem tem colunas demais
+Pon al menos un campo en filas, columnas o valores	Coloque pelo menos um campo em linhas, colunas ou valores
+La tabla dinámica no dice de dónde salen sus datos	A tabela dinâmica não informa de onde vêm os seus dados
+toma sus datos de fuera del libro	obtém os seus dados de fora da pasta de trabalho
+enseña los valores como porcentajes o diferencias	mostra os valores como porcentagens ou diferenças
+La contraseña no es correcta	A senha não está correta
+Esta protección usa un cifrado que RustyOffice no conoce: quítala en Excel o Calc	Esta proteção usa uma criptografia desconhecida: remova-a no Excel ou no Calc
+La hoja ya está protegida	A planilha já está protegida
+La estructura del libro ya está protegida	A estrutura da pasta de trabalho já está protegida
+La estructura del libro está protegida	A estrutura da pasta de trabalho está protegida
+hoja de derecha a izquierda mostrada al revés	planilha da direita para a esquerda exibida invertida
+controles u objetos incrustados no visibles	controles ou objetos incorporados não exibidos
+flechas y líneas no visibles	setas e linhas não exibidas
+hoja demasiado grande: se muestra incompleta	planilha grande demais: exibida incompleta
+hoja dañada, se muestra lo que se pudo leer ({})	planilha danificada, é exibido o que foi possível ler ({})
+{} fórmulas sin resultado guardado, calculadas al abrir	{} fórmulas sem resultado salvo, calculadas ao abrir
+{} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sem resultado salvo: a fórmula é exibida
+{} no visible	{} não exibido
+Esta hoja tiene notas que RustyOffice no sabe mover	Esta planilha tem notas que o RustyOffice não sabe mover
+Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	São grupos de linhas soltas demais: ordene antes por essa coluna ou remova o filtro
+En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	Em um CSV ainda não é possível inserir nem remover linhas: salve-o como Excel
+Son demasiadas de una vez	São demais de uma vez
+La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	A planilha está protegida: há células bloqueadas no que seria excluído
+No cabe en la hoja	Não cabe na planilha
+Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Remova primeiro o filtro: com colunas filtradas não é possível inserir nem excluir colunas dentro
+El nombre de la hoja debe tener entre 1 y 31 caracteres	O nome da planilha deve ter entre 1 e 31 caracteres
+El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	O nome da planilha não pode conter [ ] : * ? / \\ nem começar ou terminar com apóstrofo
+Ya hay una hoja con ese nombre	Já existe uma planilha com esse nome
+Un CSV solo tiene una hoja, sin nombre propio	Um CSV só tem uma planilha, sem nome próprio
+Un CSV solo tiene una hoja: guárdalo como Excel para añadir más	Um CSV só tem uma planilha: salve-o como Excel para adicionar mais
+Un CSV solo tiene una hoja	Um CSV só tem uma planilha
+El libro necesita al menos una hoja a la vista	A pasta de trabalho precisa de pelo menos uma planilha visível
+El libro tiene tablas dinámicas: esta operación no se puede hacer aquí	A pasta de trabalho tem tabelas dinâmicas: esta operação não pode ser feita aqui
+Rompería una tabla	Quebraria uma tabela
+El libro ya tiene demasiados formatos distintos	A pasta de trabalho já tem formatos diferentes demais
+Un CSV no guarda colores	Um CSV não salva cores
+Esta hoja tiene contraseña	Esta planilha tem senha
+Un CSV no guarda el área de impresión	Um CSV não salva a área de impressão
+Son demasiados trozos de validación	São pedaços de validação demais
+la hoja «{}»	a planilha «{}»
+los ajustes	as configurações
+El formato de los campos de combinación no se guarda en ODT.	O formato dos campos de mala direta não é salvo em ODT.
+los sonidos que están fuera del archivo no se convierten	os sons que estão fora do arquivo não são convertidos

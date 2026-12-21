@@ -1,5 +1,5 @@
 # Messages of the engines (warnings and errors): Spanish<TAB>English. `{}` stands for any text.
-# Languages other than Spanish show these in English. tools/i18n_extract.py --engine lists the missing ones.
+# The other languages have their own table here, with the same Spanish keys. tools/i18n_extract.py lists the missing ones.
 # Files
 El archivo está dañado ({}).	The file is damaged ({}).
 El archivo está dañado o no es válido: {}.	The file is damaged or not valid: {}.
@@ -616,3 +616,5 @@ Sin transición	No transition
 la celda {}{} de «{}»	cell {}{} of “{}”
 no se encuentra la fila	the row was not found
 El formato de los campos de combinación no se guarda en ODT.	The format of merge fields is not saved in ODT.
+los sonidos que están fuera del archivo no se convierten	sounds outside the file are not converted
+ese efecto no es una trayectoria	that effect is not a motion path

@@ -124,7 +124,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Format Cells: numbers, alignment, font, borders, fill, protection.
 - Conditional formatting with colour scales, icon sets and data bars, and sparklines.
 - Data validation with drop-down lists.
-- Charts: create, change the type, data, titles, legend and colours, move, resize.
+- Charts: create, change the type, data, titles, legend and colours, move, resize; kept as real charts in XLSX and ODS (and in DOCX, ODT, PPTX and ODP).
 - Comments, hyperlinks and paste special.
 - Copy a range into LibreOffice Calc, Excel, Google Sheets, a mail or RustyWriter as a table (values and basic formatting) or tab-separated text; tables pasted from other spreadsheets and web pages become cells with numbers, bold, italics and colours. Charts and pictures copy as images.
 - Function Wizard (Ctrl+F2 or the fx button): categories, search, argument fields with live values and help in your language. AutoInput completes text from the same column as you type.
@@ -156,12 +156,12 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 - Shapes: select, move, resize, rotate with a handle or by 90°, group and ungroup, copy and paste between slides and between RustyImpress and RustyDraw windows (still editable), front and back, fill and outline. Copied shapes also go to other programs as a transparent PNG, and with nothing chosen the slide copies as a picture.
 - In-place text with formatting, bullets and levels; text boxes, images, basic shapes.
 - Tables: write in the cells, Tab to the next one, insert and delete rows and columns.
-- Animation pane: reorder, remove and retime effects, change effect, start and direction, with preview; text that comes in paragraph by paragraph (by 1st, 2nd or 3rd level) and triggers (an effect starts on a click on another shape); all kept in PPTX and ODP.
+- Animation pane: reorder, remove and retime effects, change effect, start and direction, with preview; repeats (a number of times, until the click or until the slide ends), auto-reverse, rewind and smooth start and end; text that comes in all at once, by paragraphs, by words or by letters; a WAV sound per effect; triggers (an effect starts on a click on another shape); all kept in PPTX and ODP.
 - Slide show settings: loop until Esc, start from any slide, use timings or not; custom shows; rehearse timings.
 - Outline view (edit every slide's title and bullets, Tab/Shift+Tab levels) and Notes Page view; long notes and outline lines wrap.
-- Insert > Audio or Video… embeds a clip with a poster frame; clips are kept in PPTX and ODP and played in the show by the system player; uncover, split, dissolve, zoom and shape transitions.
+- Insert > Audio or Video… embeds a clip with a poster frame; clips are kept in PPTX and ODP and played in the show by the system player; an embedded WAV sound can go with any transition.
 - Find and replace across every slide, zoom, speaker notes, undo and redo, export the slide in view or every slide as PNG, new presentations from a built-in 16:9 template.
-- Full-screen presentation with fade, push, wipe and cover transitions (chosen per slide) entrance, emphasis (pulse, spin) and exit animations (appear, fade, fly in, wipe, zoom) and straight motion paths, started on click, with the previous one or after it. Slides can advance on click or after 2 to 60 seconds.
+- Full-screen presentation with 21 kinds of transition (fade, push, wipe, cover, split, blinds, comb, wheel, newsflash…), the common PowerPoint entrance, exit and emphasis effects with their directions, and motion paths: straight lines, arcs, curves, shapes or drawn by hand. Effects start on click, with the previous one or after it. Slides can advance on click or after 2 to 60 seconds.
 - During the show: a number and Enter jumps to that slide, Home/End, the mouse wheel, B or W for a black or white screen, L for a laser pointer, a right-click menu (next, previous, go to slide, end); the cursor hides after 3 s; Esc ends.
 - Presenter console with the current and next slides, speaker notes in an adjustable size, a timer with pause and reset, the clock, the slide counter and a strip of thumbnails to jump. With two monitors the show goes full screen on one and the console on the other (they can be swapped); with one, C switches between them.
 - Shortcuts: Ctrl+M new slide, Ctrl+D duplicate, arrows nudge (Ctrl for fine steps), Tab and Shift+Tab change the list level, F2 or Enter edits the selected shape's text, Ctrl+wheel or Ctrl+plus/minus zoom (Ctrl+0 fits), F5 presents.

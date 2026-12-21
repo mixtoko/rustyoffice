@@ -26,6 +26,7 @@ mod equation;
 mod sheet;
 mod console;
 mod slides;
+pub(crate) use slides::sound::allow as allow_show_sounds;
 mod autocorrect;
 mod writer_layout;
 mod spelling;
@@ -120,6 +121,8 @@ pub enum WindowCommand {
     Image(u64),
     /// Choose a video or sound for the tab.
     Media(u64),
+    /// Choose a WAV sound for the tab; it comes back as `Event::Media`.
+    Sound(u64),
     /// Enter or leave full screen.
     Fullscreen(bool),
     /// Mail merge dialog.

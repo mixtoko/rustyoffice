@@ -66,6 +66,9 @@ impl App {
     pub(in crate::ui) fn slides_media(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
+        if self.slides().is_some_and(|v| v.extra.sound.take().is_some()) {
+            return self.sound_chosen(id, &path);
+        }
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         let read = (|| {
             let m = std::fs::metadata(&path).map_err(|e| e.to_string())?;

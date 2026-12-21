@@ -70,6 +70,60 @@ pub fn mime(ext: &str) -> Option<&'static str> {
     })
 }
 
+/// Where a sound goes in an ODP. LibreOffice shows its file name, so it keeps the one it had, but
+/// it does not find the ones whose address has to escape something.
+pub fn sound_path(k: usize, name: &str) -> String {
+    let name: String = name
+        .trim()
+        .chars()
+        .take(100)
+        .map(|c| match c {
+            'á' | 'à' | 'â' | 'ä' | 'ã' => 'a',
+            'é' | 'è' | 'ê' | 'ë' => 'e',
+            'í' | 'ì' | 'î' | 'ï' => 'i',
+            'ó' | 'ò' | 'ô' | 'ö' | 'õ' => 'o',
+            'ú' | 'ù' | 'û' | 'ü' => 'u',
+            'ñ' => 'n',
+            'ç' => 'c',
+            c if c.is_ascii_alphanumeric() || matches!(c, '-' | '.') => c,
+            _ => '_',
+        })
+        .collect();
+    let name = name.trim_start_matches('.');
+    let ext = if name.to_ascii_lowercase().ends_with(".wav") { "" } else { ".wav" };
+    format!("Media/{k}/{}{ext}", if name.is_empty() { "sound" } else { name })
+}
+/// The address of a sound inside the file.
+pub fn href(path: &str) -> String {
+    format!("vnd.sun.star.Package:{path}")
+}
+/// The path an address says (`%20` is a space).
+pub fn unhref(h: &str) -> String {
+    let inside = "vnd.sun.star.package:";
+    let h = h.get(..inside.len()).filter(|p| p.eq_ignore_ascii_case(inside)).map_or(h, |p| &h[p.len()..]);
+    let b = h.as_bytes();
+    let mut v = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let two = b.get(i + 1..i + 3).and_then(|x| std::str::from_utf8(x).ok()).and_then(|x| u8::from_str_radix(x, 16).ok());
+        match two.filter(|_| b[i] == b'%') {
+            Some(c) => {
+                v.push(c);
+                i += 3;
+            }
+            None => {
+                v.push(b[i]);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&v).into_owned()
+}
+/// The file name an address ends with.
+pub fn file_name(h: &str) -> String {
+    unhref(h).rsplit(['/', '\\']).next().unwrap_or_default().chars().take(200).collect()
+}
+
 #[cfg(test)]
 #[path = "media_tests.rs"]
 mod tests;
