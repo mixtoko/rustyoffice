@@ -227,7 +227,6 @@ No se pudieron leer los ajustes de la vista.	Impossible de lire les paramètres 
 Los estilos estaban dañados: se usan los de por defecto.	Les styles étaient endommagés : les styles par défaut sont utilisés.
 No es una hoja de cálculo de OpenDocument.	Ce n'est pas un classeur OpenDocument.
 El archivo no es una hoja de cálculo.	Le fichier n'est pas un classeur.
-Las tablas dinámicas se ven como datos normales y no se conservan al guardar.	Les tableaux croisés dynamiques s'affichent comme des données simples et ne sont pas conservés à l'enregistrement.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Certains noms de feuille ont été raccourcis ou ont perdu des caractères qu'Excel n'accepte pas.
 Alguna hoja llega a la última fila.	Une feuille atteint la dernière ligne.
 Se omitió el formato de algunas celdas vacías.	La mise en forme de certaines cellules vides a été omise.
@@ -254,7 +253,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la hoja qued
 Algún nombre definido no se pudo traducir.	Un nom défini n'a pas pu être converti.
 Las hojas de gráfico y de macros no se guardan en ODS.	Les feuilles de diagramme et de macros ne sont pas enregistrées en ODS.
 Los hilos de comentarios se guardan como notas simples.	Les fils de commentaires sont enregistrés comme de simples notes.
-Las tablas dinámicas se guardan como datos normales.	Les tableaux croisés dynamiques sont enregistrés comme des données simples.
 Las tablas de Excel se guardan como rangos normales.	Les tableaux Excel sont enregistrés comme des plages simples.
 Las tablas de datos de Excel se guardan como valores.	Les tables de données Excel sont enregistrées comme des valeurs.
 Algún formato condicional no se pudo guardar en ODS.	Une mise en forme conditionnelle n'a pas pu être enregistrée en ODS.
@@ -662,3 +660,61 @@ esto va en el texto del documento	ceci se place dans le texte du document
 la selección pasa de una sección a otra	la sélection s'étend sur plusieurs sections
 la tabla ya tiene todas las columnas que caben	le tableau a déjà le maximum de colonnes
 Las fuentes bibliográficas que no se citan no se guardan en ODT.	Les sources bibliographiques non citées ne sont pas enregistrées en ODT.
+# Curves, guides, masters and slides from elsewhere
+esa curva no vale	cette courbe n’est pas valable
+esa forma no se puede convertir en curva	cette forme ne peut pas être convertie en courbe
+hacen falta dos formas o más	il faut au moins deux formes
+la forma no tiene contorno	la forme n’a pas de contour
+no queda nada: las formas tienen que ser cerradas y tocarse	il ne reste rien : les formes doivent être fermées et se toucher
+solo se pueden combinar formas, no imágenes, tablas ni grupos	seules les formes peuvent être combinées, pas les images, tableaux ni groupes
+esas formas tienen demasiados puntos	ces formes ont trop de points
+el patrón está dañado	le masque est endommagé
+es demasiado para traerlo aquí	c’est trop volumineux pour être importé ici
+hace falta un nombre	un nom est nécessaire
+hay diapositivas que lo usan: dales antes otro diseño	des diapositives l’utilisent : donnez-leur d’abord une autre disposition
+no existe ese patrón	ce masque n’existe pas
+no hay diapositivas que traer	il n’y a aucune diapositive à importer
+tendría demasiadas diapositivas para editarla	elle aurait trop de diapositives pour être modifiée
+tiene que quedar al menos uno	il doit en rester au moins un
+esa forma no puede tener puntos de adhesión	cette forme ne peut pas avoir de points de collage
+esa forma ya tiene demasiados puntos de adhesión	cette forme a déjà trop de points de collage
+no caben más guías	impossible d’ajouter d’autres repères
+esas diapositivas no tienen título	ces diapositives n’ont pas de titre
+la diapositiva es demasiado pequeña	la diapositive est trop petite
+no hay imágenes	il n’y a pas d’images
+alguna hoja de gráfico no se pudo leer	une feuille de graphique n'a pas pu être lue
+alguna validación de datos no se traduce	une validation de données n'est pas convertie
+algún formato condicional no se traduce	une mise en forme conditionnelle n'est pas convertie
+algún gráfico no se pudo leer	un graphique n'a pas pu être lu
+algunas barras de error de los gráficos no se traducen	certaines barres d'erreur des graphiques ne sont pas converties
+hay demasiadas imágenes: algunas no se ven	il y a trop d'images : certaines ne sont pas affichées
+los controles no se traducen	les contrôles ne sont pas convertis
+El archivo de texto es demasiado grande para abrirlo aquí.	Le fichier texte est trop volumineux pour être ouvert ici.
+la numeración de las listas pasa a ser de números	la numérotation des listes passe à des chiffres
+las celdas combinadas y las tablas dentro de otras quedan separadas	les cellules fusionnées et les tableaux imbriqués sont séparés
+las imágenes, los dibujos y las ecuaciones no se guardan en este formato	les images, les dessins et les équations ne sont pas enregistrés dans ce format
+las notas quedan como texto al final y los comentarios no se guardan	les notes deviennent du texte à la fin et les commentaires ne sont pas enregistrés
+los colores y otros formatos del texto no se guardan	les couleurs et d'autres mises en forme du texte ne sont pas enregistrées
+los encabezados, los pies y los saltos de página no se guardan	les en-têtes, les pieds de page et les sauts de page ne sont pas enregistrés
+tiene caracteres que no existen en la codificación que tenía: se guarda en UTF-8	il contient des caractères absents de son encodage : il est enregistré en UTF-8
+un archivo de texto solo guarda el texto, sin formato ni tablas	un fichier texte ne conserve que le texte, sans mise en forme ni tableaux
+Al guardar esta página web, las listas y los títulos de dentro de las tablas quedan como texto.	À l'enregistrement de cette page web, les listes et les titres des tableaux deviennent du texte.
+Al guardar esta página web, sus elementos pierden las clases, los identificadores y los estilos propios.	À l'enregistrement de cette page web, ses éléments perdent leurs classes, leurs identifiants et leurs styles propres.
+El filtro que una tabla dinámica pone a su origen no se conserva al guardar.	Le filtre qu'un tableau croisé dynamique applique à sa source n'est pas conservé à l'enregistrement.
+El origen de una tabla dinámica ya no existe: se ve como datos normales y no se conserva al guardar.	La source d'un tableau croisé dynamique n'existe plus : il s'affiche comme des données simples et n'est pas conservé à l'enregistrement.
+Hay demasiadas tablas dinámicas: algunas se ven como datos normales y no se conservan al guardar.	Il y a trop de tableaux croisés dynamiques : certains s'affichent comme des données simples et ne sont pas conservés à l'enregistrement.
+Los grupos de una tabla dinámica no se entienden: se ve como datos normales y no se conserva al guardar.	Les groupes d'un tableau croisé dynamique ne sont pas compris : il s'affiche comme des données simples et n'est pas conservé à l'enregistrement.
+Una tabla dinámica no se entiende: se ve como datos normales y no se conserva al guardar.	Un tableau croisé dynamique n'est pas compris : il s'affiche comme des données simples et n'est pas conservé à l'enregistrement.
+Una tabla dinámica toma sus datos de fuera del libro: se ve como datos normales y no se conserva al guardar.	Un tableau croisé dynamique prend ses données hors du classeur : il s'affiche comme des données simples et n'est pas conservé à l'enregistrement.
+Una tabla dinámica usa un campo que ya no está en su origen: se ve como datos normales y no se conserva al guardar.	Un tableau croisé dynamique utilise un champ absent de sa source : il s'affiche comme des données simples et n'est pas conservé à l'enregistrement.
+Una tabla dinámica usa una función que Excel no tiene (como la mediana): al guardar queda como suma.	Un tableau croisé dynamique utilise une fonction qu'Excel n'a pas (comme la médiane) : elle devient une somme à l'enregistrement.
+El origen de una tabla dinámica ya no existe: en ODS se guarda como datos normales.	La source d'un tableau croisé dynamique n'existe plus : il est enregistré comme des données simples en ODS.
+Los campos calculados de una tabla dinámica no se guardan en ODS.	Les champs calculés d'un tableau croisé dynamique ne sont pas enregistrés en ODS.
+Los filtros por etiqueta o por valor de una tabla dinámica no se guardan en ODS.	Les filtres par étiquette ou par valeur d'un tableau croisé dynamique ne sont pas enregistrés en ODS.
+Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guardan tal cual.	Un tableau croisé dynamique affiche ses valeurs d'une façon qui n'existe pas en ODS : elles sont enregistrées telles quelles.
+Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Un tableau croisé dynamique est endommagé : il est enregistré comme des données simples en ODS.
+Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Un tableau croisé dynamique prend ses données hors du classeur : il est enregistré comme des données simples en ODS.
+Alguna forma de dibujo no se guarda en ODT.	Une forme dessinée n'est pas enregistrée en ODT.
+Alguna forma de un grupo no se guarda en ODT.	Une forme d'un groupe n'est pas enregistrée en ODT.
+Alguna forma de dibujo no se ve.	Une forme dessinée n'est pas affichée.
+El documento tiene demasiadas formas: algunas no se ven.	Le document contient trop de formes : certaines ne sont pas affichées.

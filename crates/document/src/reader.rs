@@ -557,7 +557,9 @@ impl DocReader<'_> {
         let color = ln.and_then(|l| l.child("solidFill")).and_then(|f| t.color_dml(f)).or_else(|| if sin(ln) { None } else { style("lnRef") });
         let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
         let geo = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst")).unwrap_or("rect");
-        if matches!(geo, "line" | "straightConnector1") || geo.contains("Connector") {
+        let art = sp.filter(|s| crate::art::needed(s, &t));
+        let is_line = matches!(geo, "line" | "straightConnector1") || geo.contains("Connector");
+        if is_line && art.is_none() {
             let rise = sp.and_then(|s| s.child("xfrm")).is_some_and(|x| {
                 let on = |k: &str| matches!(x.attr(k), Some("1" | "true"));
                 on("flipV") != on("flipH")
@@ -567,6 +569,7 @@ impl DocReader<'_> {
         let body = n.child("bodyPr");
         let m = |k: &str, d: f32| body.filter(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(0., 200.);
         let margin = [m("tIns", 3.6), m("rIns", 7.2), m("bIns", 3.6), m("lIns", 7.2)];
+        let margin = sp.map_or(margin, |s| crate::art::text_margin(geo, margin, s));
         let blocks = match n.path(&["txbx", "txbxContent"]) {
             Some(x) => {
                 let fields = std::mem::take(&mut self.fields);
@@ -580,6 +583,18 @@ impl DocReader<'_> {
             }
             None => vec![],
         };
+        if let Some(sp) = art {
+            let fill = if is_line { None } else {
+                crate::art::fill(sp, &t, background, |id| match self.image(id) {
+                    Drawing::Image { data, .. } => Some(data),
+                    _ => None,
+                })
+            };
+            let line = crate::art::line(ln, &t, thickness, color.or(is_line.then_some(0)).filter(|_| !sin(ln)));
+            let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
+            let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty()).then(|| Box::new(bbox));
+            return Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside)));
+        }
         // Shapes that are neither a rectangle nor an ellipse carry their outline separately.
         if !matches!(geo, "rect" | "ellipse" | "") {
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };

@@ -75,17 +75,21 @@ impl App {
         if m.len() > 512 << 20 {
             return false;
         }
+        let tabs = csv::prefers_tabs(path);
         let doubt = || {
             use std::io::Read;
             let mut b = vec![];
             let ok = std::fs::File::open(path).and_then(|f| f.take(64 * 1024).read_to_end(&mut b)).is_ok();
-            ok && csv::detect(&b).1
+            ok && csv::detect(&b).1 && !(tabs && b.contains(&b'\t'))
         };
         if !requested && !doubt() {
             return false;
         }
         let Ok(bytes) = std::fs::read(path) else { return false };
-        let (o, _) = csv::detect(&bytes);
+        let (mut o, _) = csv::detect(&bytes);
+        if tabs && bytes.contains(&b'\t') {
+            o.sep = b'\t';
+        }
         let other = TextField::new(&if SEPARATORS.iter().any(|x| x.0 == o.sep) { String::new() } else { (o.sep as char).to_string() });
         let row = TextField::new(&(o.from + 1).to_string());
         let mut p = PanelCsv { tab: self.current_tab(), focus: None, other, row, path: path.to_path_buf(), bytes, o, sample: String::new(), view: vec![], column: 0, from_col: 0, output: false };

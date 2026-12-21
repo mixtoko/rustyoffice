@@ -2599,6 +2599,96 @@ tecla::Mayús	Maiusc
 tecla::Intro	Invio
 tecla::Supr	Canc
 tecla::AvPág	Pag giù
+# Curves, guides, masters and slides from elsewhere
+Campo…	Campo…
+Curvas y puntos…	Curve e punti…
+Más formas…	Altre forme…
+Abrir la curva aquí	Apri la curva qui
+Añadir un punto	Aggiungi un punto
+Cerrar la curva	Chiudi la curva
+Convertir en curva	Converti in curva
+Curva	Curva
+Curvas, polígonos, puntos y combinar formas	Curve, poligoni, punti e combinazione di forme
+Elige dos formas o más	Scegli due o più forme
+Elige una forma para editar sus puntos	Scegli una forma per modificarne i punti
+Eliminar los puntos	Elimina i punti
+Igualar altos	Stessa altezza
+Igualar anchos	Stessa larghezza
+Igualar anchos y altos	Stessa larghezza e altezza
+Intersecar	Interseca
+Polilínea	Polilinea
+Polígono	Poligono
+Pulsa para poner puntos; doble clic o Intro para terminar, Esc para dejarlo	Fai clic per mettere i punti; doppio clic o Invio per finire, Esc per annullare
+Punto de esquina	Punto d’angolo
+Punto simétrico	Punto simmetrico
+Punto suave	Punto smussato
+Segmento curvo	Segmento curvo
+Segmento recto	Segmento retto
+Terminar de editar puntos	Termina la modifica dei punti
+Unir	Unisci
+Cambiar el nombre	Rinomina
+Cambiar el nombre…	Rinomina…
+Conservar su diseño	Mantieni il loro design
+Diapositiva resumen	Diapositiva di riepilogo
+Duplicar este diseño	Duplica questo layout
+Duplicar este patrón	Duplica questo schema
+Elige alguna diapositiva	Scegli almeno una diapositiva
+Elige antes una imagen	Scegli prima un’immagine
+Eliminar este diseño	Elimina questo layout
+Eliminar este patrón	Elimina questo schema
+Esa presentación no tiene diapositivas	Quella presentazione non ha diapositive
+Escribe números del 1 al {}, como «1-3, 5»	Scrivi numeri da 1 a {}, come «1-3, 5»
+Importar	Importa
+Importar diapositivas…	Importa diapositive…
+Importar diapositivas	Importa diapositive
+Imágenes en cada diapositiva	Immagini in ogni diapositiva
+No se ha cambiado la imagen: {}	L’immagine non è stata cambiata: {}
+No se puede importar: {}	Impossibile importare: {}
+Patrón nuevo	Nuovo schema
+Poner el nombre debajo	Metti il nome sotto
+Resumen	Riepilogo
+ninguno de esos archivos es una imagen que se pueda usar	nessuno di quei file è un’immagine utilizzabile
+no se ha podido leer	non è stato possibile leggerlo
+son demasiadas imágenes para un álbum	troppe immagini per un album
+{} archivos no se han podido leer	Non è stato possibile leggere {} file
+{} imágenes	{} immagini
+Álbum de fotos…	Album fotografico…
+Álbum de fotos	Album fotografico
+Almacenamiento fuera de línea	Archivio offline
+Arco	Arco
+Banda diagonal	Striscia diagonale
+Cinta magnética	Nastro magnetico
+Cuarto de círculo	Quarto di cerchio
+Datos almacenados	Dati archiviati
+Dodecágono	Dodecagono
+Dos esquinas cortadas	Due angoli tagliati
+Dos esquinas redondeadas	Due angoli arrotondati
+Esquina en L	Angolo a L
+Esquinas opuestas cortadas	Angoli opposti tagliati
+Esquinas opuestas redondeadas	Angoli opposti arrotondati
+Flecha a la izquierda y arriba	Freccia a sinistra e in alto
+Flecha a los lados y arriba	Freccia ai lati e in alto
+Medio marco	Mezza cornice
+Onda doble	Onda doppia
+Pantalla	Schermo
+Placa	Targa
+Tambor magnético	Tamburo magnetico
+Una esquina redondeada	Un angolo arrotondato
+Una esquina redondeada y otra cortada	Un angolo arrotondato e uno tagliato
+Varios documentos	Più documenti
+Guía horizontal nueva	Nuova guida orizzontale
+Guía vertical nueva	Nuova guida verticale
+Guías	Guide
+Quitar las guías	Rimuovi le guide
+Patrones…	Schemi…
+Rejilla y guías…	Griglia e guide…
+Añadir un punto de adhesión aquí	Aggiungi qui un punto di incollaggio
+Cambiar imagen…	Cambia immagine…
+Combinar formas…	Combina forme…
+Quitar los puntos de adhesión	Rimuovi i punti di incollaggio
+No hay ninguna forma con ese nombre	Nessuna forma ha quel nome
+{} formas	{} forme
+Editar puntos	Modifica punti
 Celdas ▾	Celle ▾
 Alto de fila…	Altezza riga…
 Alto óptimo	Altezza ottimale
@@ -2657,6 +2747,12 @@ Insertar celdas	Inserisci celle
 Seleccionar la columna	Seleziona la colonna
 Seleccionar la fila	Seleziona la riga
 Seleccionar los datos de alrededor	Seleziona i dati intorno
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Inserito; {} elementi dell'SVG (testi, immagini…) non si vedono qui, ma restano nel file
+el SVG está dañado	l'SVG è danneggiato
+el SVG está vacío	l'SVG è vuoto
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	quel file non è un'immagine PNG, JPEG, GIF, BMP, WebP o TIFF
+Markdown	Markdown
+Texto con tabuladores (solo esta hoja)	Testo separato da tabulazioni (solo questo foglio)
 # Printing, PDF options, rulers and paragraph
 Tipo de tabulación que pone la regla	Tipo di tabulazione inserito dal righello
 Al menos	Almeno
@@ -2740,7 +2836,6 @@ No caben más textos automáticos	Non c'è spazio per altri testi automatici
 No hay textos automáticos: selecciona un texto y repite para guardarlo	Non ci sono testi automatici: seleziona un testo e ripeti per salvarlo
 No se han podido guardar los textos automáticos: {}	Impossibile salvare i testi automatici: {}
 Qué hacer	Che cosa fare
-Más formas…	Altre forme…
      Girar la página de la selección	     Ruota la pagina della selezione
 Artículo de prensa	Articolo di giornale
 Artículo de revista	Articolo di rivista

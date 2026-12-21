@@ -1,0 +1,104 @@
+//! Drawing shapes in an ODT, written by the writer of ODF drawings.
+use super::*;
+use crate::slides::model::{Emu, Fill, Kind, Shape, PT};
+use crate::slides::write_odp::in_text::{self, Definitions, Media};
+
+/// What the shapes of the document share.
+#[derive(Default)]
+pub(super) struct Drawings {
+    pub definitions: Definitions,
+    media: Media,
+}
+
+struct Host<'w, 'd> {
+    w: &'w mut OdtWriter<'d>,
+    texts: &'w [(u32, Vec<Block>)],
+    /// How the text goes around the outer shape, for its style.
+    around: String,
+}
+impl in_text::Host for Host<'_, '_> {
+    fn text(&mut self, id: u32) -> Option<String> {
+        let blocks = &self.texts.iter().find(|t| t.0 == id)?.1;
+        let saved = (self.w.master_page.take(), self.w.brk.take());
+        let mut b = String::new();
+        self.w.blocks(blocks, &mut b);
+        (self.w.master_page, self.w.brk) = saved;
+        Some(if b.is_empty() { "<text:p/>".into() } else { b })
+    }
+    fn style(&mut self, properties: &str, inside: &str, top: bool, text: bool) -> String {
+        // A shape that comes from `Frame` has the text of the document: styles, fields, lists.
+        let parent = text.then_some("Frame");
+        self.w.frame_style |= text;
+        let around = if top { self.around.as_str() } else { "" };
+        let body = format!("<style:graphic-properties {around}{properties}/>{inside}");
+        self.w.pool().set("graphic", "gr", parent, "", &body)
+    }
+}
+
+fn move_by(f: &mut Shape, dx: Emu, dy: Emu) {
+    f.bbox.x = f.bbox.x.saturating_add(dx);
+    f.bbox.y = f.bbox.y.saturating_add(dy);
+    if let Kind::Group(v) = &mut f.kind {
+        v.iter_mut().for_each(|h| move_by(h, dx, dy));
+    }
+}
+
+/// Pictures of a shape, and which of them are cropped.
+fn pictures(f: &Shape, v: &mut Vec<(usize, bool)>) {
+    if let Some(Fill::Image { middle, .. }) = &f.fill {
+        v.push((*middle, false));
+    }
+    match &f.kind {
+        Kind::Image { middle, clip } => v.push((*middle, clip.iter().any(|c| *c != 0.))),
+        Kind::Group(h) => h.iter().for_each(|h| pictures(h, v)),
+        _ => {}
+    }
+}
+
+impl OdtWriter<'_> {
+    pub(super) fn figure(&mut self, f: &Figure, o: &mut String) {
+        let mut all = std::mem::take(&mut self.drawings);
+        if all.media.paths.is_empty() {
+            all.media.paths = self.d.media.iter().map(|m| format!("Pictures/{}", m.0)).collect();
+        }
+        let mut used = vec![];
+        pictures(&f.shape, &mut used);
+        for (m, cropped) in used {
+            self.media_path(m);
+            if cropped {
+                if let Some((w, h, dx, dy)) = self.d.media.get(m).and_then(|m| crate::slides::dimensions(&m.1)) {
+                    let emu = |px: u32, dpi: f64| (px as f64 / dpi * 914_400.) as Emu;
+                    all.media.sizes.insert(m, (emu(w, dx), emu(h, dy)));
+                }
+            }
+        }
+        let mut shape = f.shape.clone();
+        let (w, h) = ((shape.bbox.w as f64 / PT) as f32, (shape.bbox.h as f64 / PT) as f32);
+        let (x, y) = f.anchor.as_ref().map_or((0., 0.), |a| {
+            let x = match a.h_align {
+                Some(HAlign::Center) => (self.area.0 - w) / 2.,
+                Some(HAlign::Right) => self.area.0 - w,
+                Some(HAlign::Left) => 0.,
+                None => a.x,
+            };
+            let y = match a.v_align {
+                Some(VAlign::Center) => (self.area.1 - h) / 2.,
+                Some(VAlign::Bottom) => self.area.1 - h,
+                Some(VAlign::Top) => 0.,
+                None => a.y,
+            };
+            (x, y)
+        });
+        let to = |v: f32| (v as f64 * PT).round() as Emu;
+        let (dx, dy) = (to(x).saturating_sub(shape.bbox.x), to(y).saturating_sub(shape.bbox.y));
+        move_by(&mut shape, dx, dy);
+        let (around, mut attrs) = Self::placement(f.anchor.as_ref());
+        if let Some(k) = attrs.find(" svg:x=") {
+            attrs.truncate(k);
+        }
+        let _ = write!(attrs, " draw:z-index=\"{}\"", self.next_frame);
+        self.next_frame += 1;
+        in_text::shape(o, &shape, &attrs, &mut all.definitions, &all.media, &mut Host { w: self, texts: &f.texts, around });
+        self.drawings = all;
+    }
+}

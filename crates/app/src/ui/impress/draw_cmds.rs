@@ -26,8 +26,7 @@ pub(in crate::ui) enum DrawCmd {
     MeasureTool,
     /// The chosen shapes as an image: PNG, or SVG if true.
     ExportSelection(bool),
-    /// Switches: snap to other shapes, rulers.
-    Snap,
+    /// Shows the rulers, or not.
     Rulers,
 }
 
@@ -65,7 +64,9 @@ pub(super) fn context_items(v: &mut SlidesView, id: u32) -> Vec<bar::Choice> {
 /// Right-click entries of the empty page: snapping to shapes and the rulers.
 pub(super) fn view_items(v: &SlidesView) -> Vec<bar::Choice> {
     let Some(d) = &v.drawing else { return vec![] };
-    vec![op(check(d.snap, "Ajustar a las formas"), "", cmd(DrawCmd::Snap)), op(check(!d.hide_rulers, "Reglas"), "", cmd(DrawCmd::Rulers))]
+    let mut o = draw_snap::items(v);
+    o.push(op(check(!d.hide_rulers, "Reglas"), "", cmd(DrawCmd::Rulers)));
+    o
 }
 
 /// Toolbar icon of the connector tool, in the kind that will be drawn.
@@ -124,13 +125,9 @@ impl App {
             DrawCmd::PageDialog => self.open_page_dialog(),
             DrawCmd::LayersDialog => self.open_layers_dialog(),
             DrawCmd::ExportSelection(svg) => return self.ask_export_selection(svg),
-            DrawCmd::Snap | DrawCmd::Rulers => {
+            DrawCmd::Rulers => {
                 let d = self.slides()?.drawing.as_mut()?;
-                if c == DrawCmd::Snap {
-                    d.snap = !d.snap;
-                } else {
-                    d.hide_rulers = !d.hide_rulers;
-                }
+                d.hide_rulers = !d.hide_rulers;
             }
             DrawCmd::MeasureTool => {
                 self.drawing_op(OpD::Herr(TOOLS.iter().position(|h| *h == Herr::Line).unwrap_or(0) as u8));

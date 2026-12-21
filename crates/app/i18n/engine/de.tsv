@@ -227,7 +227,6 @@ No se pudieron leer los ajustes de la vista.	Die Ansichtseinstellungen konnten n
 Los estilos estaban dañados: se usan los de por defecto.	Die Formatvorlagen waren beschädigt: Es werden die Standardvorlagen verwendet.
 No es una hoja de cálculo de OpenDocument.	Kein OpenDocument-Tabellendokument.
 El archivo no es una hoja de cálculo.	Die Datei ist kein Tabellendokument.
-Las tablas dinámicas se ven como datos normales y no se conservan al guardar.	Pivot-Tabellen werden als einfache Daten angezeigt und beim Speichern nicht beibehalten.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Einige Tabellennamen wurden gekürzt oder haben Zeichen verloren, die Excel nicht zulässt.
 Alguna hoja llega a la última fila.	Ein Tabellenblatt reicht bis zur letzten Zeile.
 Se omitió el formato de algunas celdas vacías.	Die Formatierung einiger leerer Zellen wurde ausgelassen.
@@ -254,7 +253,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la hoja qued
 Algún nombre definido no se pudo traducir.	Ein definierter Name konnte nicht umgewandelt werden.
 Las hojas de gráfico y de macros no se guardan en ODS.	Diagramm- und Makroblätter werden nicht in ODS gespeichert.
 Los hilos de comentarios se guardan como notas simples.	Kommentarverläufe werden als einfache Notizen gespeichert.
-Las tablas dinámicas se guardan como datos normales.	Pivot-Tabellen werden als einfache Daten gespeichert.
 Las tablas de Excel se guardan como rangos normales.	Excel-Tabellen werden als einfache Bereiche gespeichert.
 Las tablas de datos de Excel se guardan como valores.	Excel-Datentabellen werden als Werte gespeichert.
 Algún formato condicional no se pudo guardar en ODS.	Eine bedingte Formatierung konnte nicht in ODS gespeichert werden.
@@ -662,3 +660,61 @@ esto va en el texto del documento	das gehört in den Text des Dokuments
 la selección pasa de una sección a otra	die Auswahl reicht über mehrere Abschnitte
 la tabla ya tiene todas las columnas que caben	die Tabelle hat bereits die maximale Spaltenzahl
 Las fuentes bibliográficas que no se citan no se guardan en ODT.	Nicht zitierte Literaturquellen werden in ODT nicht gespeichert.
+# Curves, guides, masters and slides from elsewhere
+esa curva no vale	diese Kurve ist ungültig
+esa forma no se puede convertir en curva	diese Form kann nicht in eine Kurve umgewandelt werden
+hacen falta dos formas o más	es werden zwei oder mehr Formen benötigt
+la forma no tiene contorno	die Form hat keinen Umriss
+no queda nada: las formas tienen que ser cerradas y tocarse	es bleibt nichts übrig: Die Formen müssen geschlossen sein und sich berühren
+solo se pueden combinar formas, no imágenes, tablas ni grupos	nur Formen können kombiniert werden, keine Bilder, Tabellen oder Gruppen
+esas formas tienen demasiados puntos	diese Formen haben zu viele Punkte
+el patrón está dañado	der Master ist beschädigt
+es demasiado para traerlo aquí	das ist zu viel, um es hierher zu holen
+hace falta un nombre	ein Name wird benötigt
+hay diapositivas que lo usan: dales antes otro diseño	einige Folien verwenden ihn: Geben Sie ihnen zuerst ein anderes Layout
+no existe ese patrón	dieser Master existiert nicht
+no hay diapositivas que traer	es gibt keine Folien zum Übernehmen
+tendría demasiadas diapositivas para editarla	sie hätte zu viele Folien zum Bearbeiten
+tiene que quedar al menos uno	mindestens einer muss bleiben
+esa forma no puede tener puntos de adhesión	diese Form kann keine Klebepunkte haben
+esa forma ya tiene demasiados puntos de adhesión	diese Form hat bereits zu viele Klebepunkte
+no caben más guías	es passen keine weiteren Führungslinien hinein
+esas diapositivas no tienen título	diese Folien haben keinen Titel
+la diapositiva es demasiado pequeña	die Folie ist zu klein
+no hay imágenes	es gibt keine Bilder
+alguna hoja de gráfico no se pudo leer	ein Diagrammblatt konnte nicht gelesen werden
+alguna validación de datos no se traduce	eine Datenüberprüfung wird nicht übernommen
+algún formato condicional no se traduce	eine bedingte Formatierung wird nicht übernommen
+algún gráfico no se pudo leer	ein Diagramm konnte nicht gelesen werden
+algunas barras de error de los gráficos no se traducen	einige Fehlerindikatoren der Diagramme werden nicht übernommen
+hay demasiadas imágenes: algunas no se ven	es gibt zu viele Bilder: einige werden nicht angezeigt
+los controles no se traducen	Steuerelemente werden nicht übernommen
+El archivo de texto es demasiado grande para abrirlo aquí.	Die Textdatei ist zu groß, um sie hier zu öffnen.
+la numeración de las listas pasa a ser de números	die Nummerierung der Listen wird zu einfachen Zahlen
+las celdas combinadas y las tablas dentro de otras quedan separadas	verbundene Zellen und verschachtelte Tabellen werden getrennt
+las imágenes, los dibujos y las ecuaciones no se guardan en este formato	Bilder, Zeichnungen und Formeln werden in diesem Format nicht gespeichert
+las notas quedan como texto al final y los comentarios no se guardan	Fuß- und Endnoten werden zu Text am Ende und Kommentare werden nicht gespeichert
+los colores y otros formatos del texto no se guardan	Farben und andere Textformatierungen werden nicht gespeichert
+los encabezados, los pies y los saltos de página no se guardan	Kopf- und Fußzeilen sowie Seitenumbrüche werden nicht gespeichert
+tiene caracteres que no existen en la codificación que tenía: se guarda en UTF-8	enthält Zeichen, die es in der bisherigen Kodierung nicht gibt: wird in UTF-8 gespeichert
+un archivo de texto solo guarda el texto, sin formato ni tablas	eine Textdatei speichert nur den Text, ohne Formatierung und Tabellen
+Al guardar esta página web, las listas y los títulos de dentro de las tablas quedan como texto.	Beim Speichern dieser Webseite werden Listen und Überschriften in Tabellen zu Text.
+Al guardar esta página web, sus elementos pierden las clases, los identificadores y los estilos propios.	Beim Speichern dieser Webseite verlieren ihre Elemente Klassen, Kennungen und eigene Stile.
+El filtro que una tabla dinámica pone a su origen no se conserva al guardar.	Der Filter, den eine Pivot-Tabelle auf ihre Quelle anwendet, wird beim Speichern nicht beibehalten.
+El origen de una tabla dinámica ya no existe: se ve como datos normales y no se conserva al guardar.	Die Quelle einer Pivot-Tabelle existiert nicht mehr: Sie wird als einfache Daten angezeigt und beim Speichern nicht beibehalten.
+Hay demasiadas tablas dinámicas: algunas se ven como datos normales y no se conservan al guardar.	Es gibt zu viele Pivot-Tabellen: Einige werden als einfache Daten angezeigt und beim Speichern nicht beibehalten.
+Los grupos de una tabla dinámica no se entienden: se ve como datos normales y no se conserva al guardar.	Die Gruppen einer Pivot-Tabelle werden nicht verstanden: Sie wird als einfache Daten angezeigt und beim Speichern nicht beibehalten.
+Una tabla dinámica no se entiende: se ve como datos normales y no se conserva al guardar.	Eine Pivot-Tabelle wird nicht verstanden: Sie wird als einfache Daten angezeigt und beim Speichern nicht beibehalten.
+Una tabla dinámica toma sus datos de fuera del libro: se ve como datos normales y no se conserva al guardar.	Eine Pivot-Tabelle bezieht ihre Daten von außerhalb der Arbeitsmappe: Sie wird als einfache Daten angezeigt und beim Speichern nicht beibehalten.
+Una tabla dinámica usa un campo que ya no está en su origen: se ve como datos normales y no se conserva al guardar.	Eine Pivot-Tabelle verwendet ein Feld, das in ihrer Quelle nicht mehr vorhanden ist: Sie wird als einfache Daten angezeigt und beim Speichern nicht beibehalten.
+Una tabla dinámica usa una función que Excel no tiene (como la mediana): al guardar queda como suma.	Eine Pivot-Tabelle verwendet eine Funktion, die Excel nicht hat (etwa den Median): Beim Speichern wird sie zur Summe.
+El origen de una tabla dinámica ya no existe: en ODS se guarda como datos normales.	Die Quelle einer Pivot-Tabelle existiert nicht mehr: In ODS wird sie als einfache Daten gespeichert.
+Los campos calculados de una tabla dinámica no se guardan en ODS.	Berechnete Felder einer Pivot-Tabelle werden in ODS nicht gespeichert.
+Los filtros por etiqueta o por valor de una tabla dinámica no se guardan en ODS.	Beschriftungs- und Wertefilter einer Pivot-Tabelle werden in ODS nicht gespeichert.
+Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guardan tal cual.	Eine Pivot-Tabelle zeigt ihre Werte auf eine Art, die ODS nicht kennt: Sie werden unverändert gespeichert.
+Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Eine Pivot-Tabelle ist beschädigt: In ODS wird sie als einfache Daten gespeichert.
+Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Eine Pivot-Tabelle bezieht ihre Daten von außerhalb der Arbeitsmappe: In ODS wird sie als einfache Daten gespeichert.
+Alguna forma de dibujo no se guarda en ODT.	Eine Zeichnungsform wird in ODT nicht gespeichert.
+Alguna forma de un grupo no se guarda en ODT.	Eine Form einer Gruppe wird in ODT nicht gespeichert.
+Alguna forma de dibujo no se ve.	Eine Zeichnungsform wird nicht angezeigt.
+El documento tiene demasiadas formas: algunas no se ven.	Das Dokument enthält zu viele Formen: Einige werden nicht angezeigt.

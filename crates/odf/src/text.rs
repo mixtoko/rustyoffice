@@ -18,6 +18,8 @@ mod page_tests;
 #[cfg(test)]
 mod tests_typography;
 #[cfg(test)]
+mod tests_shapes;
+#[cfg(test)]
 mod tests_tools;
 #[cfg(test)]
 mod tests_format;
@@ -35,10 +37,14 @@ pub fn to_docx(odf: &[u8]) -> ConvResult {
 
 /// DOCX to ODT, in memory. Checked by reading the result back: if text were lost, it fails.
 pub fn from_docx(ooxml: &[u8]) -> ConvResult {
-    let doc = docx_read::read(ooxml)?;
+    let mut doc = docx_read::read(ooxml)?;
     let bytes = odt_write::write(&doc)?;
     let roundtrip = odt_read::read(&bytes).map_err(|e| format!("El ODT escrito no se puede releer: {e}"))?;
-    if roundtrip.texts() != doc.texts() {
+    let (before, after) = (doc.shapes(), roundtrip.shapes());
+    if after.0 < before.0 {
+        doc.warn("Alguna forma de dibujo no se guarda en ODT.");
+    }
+    if roundtrip.texts() != doc.texts() || before.1 != after.1 {
         return Err("La conversión a ODT perdería texto: no se ha guardado.".into());
     }
     Ok(Converted { bytes, warnings: doc.warnings })

@@ -738,6 +738,28 @@ Pestaña siguiente	Próxima aba
 Presentar desde esta diapositiva	Iniciar neste slide
 Carácter…	Caractere…
 Leyendo las letras instaladas…	Lendo as fontes instaladas…
+# Curves, guides, masters and slides from elsewhere
+Intersecar	Interseção
+Cambiar el nombre	Alterar o nome
+Cambiar el nombre…	Alterar o nome…
+Duplicar este diseño	Duplicar este layout
+Duplicar este patrón	Duplicar este slide mestre
+Elige alguna diapositiva	Escolha algum slide
+Eliminar este diseño	Eliminar este layout
+Eliminar este patrón	Eliminar este slide mestre
+Esa presentación no tiene diapositivas	Essa apresentação não tem slides
+Importar diapositivas…	Importar slides…
+Importar diapositivas	Importar slides
+Imágenes en cada diapositiva	Imagens em cada slide
+Patrón nuevo	Novo slide mestre
+ninguno de esos archivos es una imagen que se pueda usar	nenhum desses arquivos é uma imagem que se possa usar
+{} archivos no se han podido leer	Não foi possível ler {} arquivos
+Álbum de fotos…	Álbum de fotos…
+Álbum de fotos	Álbum de fotos
+Pantalla	Tela
+Patrones…	Slides mestres…
+Rejilla y guías…	Grade e guias…
+Cambiar imagen…	Alterar imagem…
 Movilizar la primera columna	Descongelar a primeira coluna
 Movilizar la primera fila	Descongelar a primeira linha
 No hay hojas	Não há planilhas
@@ -751,6 +773,9 @@ Solo validación	Somente validação
 Eliminar celdas	Excluir células
 Formato de porcentaje	Formato de porcentagem
 Seleccionar los datos de alrededor	Selecionar os dados ao redor
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Inserido; {} elementos do SVG (textos, imagens…) não são mostrados aqui, mas são mantidos no arquivo
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	esse arquivo não é uma imagem PNG, JPEG, GIF, BMP, WebP ou TIFF
+Texto con tabuladores (solo esta hoja)	Texto separado por tabulações (só esta planilha)
 # Printing, PDF options, rulers and paragraph
 Bordes y fondo	Bordas e fundo
 Distancia al texto	Distância do texto

@@ -227,7 +227,6 @@ No se pudieron leer los ajustes de la vista.	Não foi possível ler as definiç�
 Los estilos estaban dañados: se usan los de por defecto.	Os estilos estavam danificados: são usados os predefinidos.
 No es una hoja de cálculo de OpenDocument.	Não é uma folha de cálculo do OpenDocument.
 El archivo no es una hoja de cálculo.	O ficheiro não é uma folha de cálculo.
-Las tablas dinámicas se ven como datos normales y no se conservan al guardar.	As tabelas dinâmicas são mostradas como dados normais e não são mantidas ao guardar.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alguns nomes de folha foram encurtados ou perderam sinais que o Excel não admite.
 Alguna hoja llega a la última fila.	Alguma folha chega à última linha.
 Se omitió el formato de algunas celdas vacías.	Omitiu-se a formatação de algumas células vazias.
@@ -254,7 +253,6 @@ Una contraseña de protección de Excel no se puede guardar en ODS: la hoja qued
 Algún nombre definido no se pudo traducir.	Algum nome definido não pôde ser convertido.
 Las hojas de gráfico y de macros no se guardan en ODS.	As folhas de gráfico e de macros não são guardadas em ODS.
 Los hilos de comentarios se guardan como notas simples.	Os fios de comentários são guardados como notas simples.
-Las tablas dinámicas se guardan como datos normales.	As tabelas dinâmicas são guardadas como dados normais.
 Las tablas de Excel se guardan como rangos normales.	As tabelas do Excel são guardadas como intervalos normais.
 Las tablas de datos de Excel se guardan como valores.	As tabelas de dados do Excel são guardadas como valores.
 Algún formato condicional no se pudo guardar en ODS.	Alguma formatação condicional não pôde ser guardada em ODS.
@@ -662,3 +660,61 @@ esto va en el texto del documento	isto vai no texto do documento
 la selección pasa de una sección a otra	a seleção passa de uma secção para outra
 la tabla ya tiene todas las columnas que caben	a tabela já tem todas as colunas que cabem
 Las fuentes bibliográficas que no se citan no se guardan en ODT.	As fontes bibliográficas não citadas não são guardadas em ODT.
+# Curves, guides, masters and slides from elsewhere
+esa curva no vale	essa curva não é válida
+esa forma no se puede convertir en curva	essa forma não pode ser convertida em curva
+hacen falta dos formas o más	são precisas duas ou mais formas
+la forma no tiene contorno	a forma não tem contorno
+no queda nada: las formas tienen que ser cerradas y tocarse	não resta nada: as formas têm de ser fechadas e tocar-se
+solo se pueden combinar formas, no imágenes, tablas ni grupos	só se podem combinar formas, não imagens, tabelas nem grupos
+esas formas tienen demasiados puntos	essas formas têm demasiados pontos
+el patrón está dañado	o modelo global está danificado
+es demasiado para traerlo aquí	é demasiado para trazer para aqui
+hace falta un nombre	é preciso um nome
+hay diapositivas que lo usan: dales antes otro diseño	há diapositivos que o usam: dê-lhes primeiro outro esquema
+no existe ese patrón	esse modelo global não existe
+no hay diapositivas que traer	não há diapositivos para trazer
+tendría demasiadas diapositivas para editarla	teria demasiados diapositivos para a editar
+tiene que quedar al menos uno	tem de ficar pelo menos um
+esa forma no puede tener puntos de adhesión	essa forma não pode ter pontos de colagem
+esa forma ya tiene demasiados puntos de adhesión	essa forma já tem demasiados pontos de colagem
+no caben más guías	não cabem mais guias
+esas diapositivas no tienen título	esses diapositivos não têm título
+la diapositiva es demasiado pequeña	o diapositivo é demasiado pequeno
+no hay imágenes	não há imagens
+alguna hoja de gráfico no se pudo leer	não foi possível ler uma folha de gráfico
+alguna validación de datos no se traduce	alguma validação de dados não é convertida
+algún formato condicional no se traduce	alguma formatação condicional não é convertida
+algún gráfico no se pudo leer	não foi possível ler um gráfico
+algunas barras de error de los gráficos no se traducen	algumas barras de erro dos gráficos não são convertidas
+hay demasiadas imágenes: algunas no se ven	há demasiadas imagens: algumas não são mostradas
+los controles no se traducen	os controlos não são convertidos
+El archivo de texto es demasiado grande para abrirlo aquí.	O ficheiro de texto é demasiado grande para o abrir aqui.
+la numeración de las listas pasa a ser de números	a numeração das listas passa a ser de números
+las celdas combinadas y las tablas dentro de otras quedan separadas	as células unidas e as tabelas dentro de outras ficam separadas
+las imágenes, los dibujos y las ecuaciones no se guardan en este formato	as imagens, os desenhos e as equações não são guardados neste formato
+las notas quedan como texto al final y los comentarios no se guardan	as notas ficam como texto no fim e os comentários não são guardados
+los colores y otros formatos del texto no se guardan	as cores e outros formatos do texto não são guardados
+los encabezados, los pies y los saltos de página no se guardan	os cabeçalhos, os rodapés e as quebras de página não são guardados
+tiene caracteres que no existen en la codificación que tenía: se guarda en UTF-8	tem caracteres que não existem na codificação que tinha: é guardado em UTF-8
+un archivo de texto solo guarda el texto, sin formato ni tablas	um ficheiro de texto só guarda o texto, sem formatação nem tabelas
+Al guardar esta página web, las listas y los títulos de dentro de las tablas quedan como texto.	Ao guardar esta página web, as listas e os títulos dentro das tabelas ficam como texto.
+Al guardar esta página web, sus elementos pierden las clases, los identificadores y los estilos propios.	Ao guardar esta página web, os seus elementos perdem as classes, os identificadores e os estilos próprios.
+El filtro que una tabla dinámica pone a su origen no se conserva al guardar.	O filtro que uma tabela dinâmica aplica à sua origem não é mantido ao guardar.
+El origen de una tabla dinámica ya no existe: se ve como datos normales y no se conserva al guardar.	A origem de uma tabela dinâmica já não existe: é mostrada como dados normais e não é mantida ao guardar.
+Hay demasiadas tablas dinámicas: algunas se ven como datos normales y no se conservan al guardar.	Há demasiadas tabelas dinâmicas: algumas são mostradas como dados normais e não são mantidas ao guardar.
+Los grupos de una tabla dinámica no se entienden: se ve como datos normales y no se conserva al guardar.	Os grupos de uma tabela dinâmica não são reconhecidos: é mostrada como dados normais e não é mantida ao guardar.
+Una tabla dinámica no se entiende: se ve como datos normales y no se conserva al guardar.	Uma tabela dinâmica não é reconhecida: é mostrada como dados normais e não é mantida ao guardar.
+Una tabla dinámica toma sus datos de fuera del libro: se ve como datos normales y no se conserva al guardar.	Uma tabela dinâmica obtém os dados de fora do livro: é mostrada como dados normais e não é mantida ao guardar.
+Una tabla dinámica usa un campo que ya no está en su origen: se ve como datos normales y no se conserva al guardar.	Uma tabela dinâmica usa um campo que já não está na sua origem: é mostrada como dados normais e não é mantida ao guardar.
+Una tabla dinámica usa una función que Excel no tiene (como la mediana): al guardar queda como suma.	Uma tabela dinâmica usa uma função que o Excel não tem (como a mediana): ao guardar passa a soma.
+El origen de una tabla dinámica ya no existe: en ODS se guarda como datos normales.	A origem de uma tabela dinâmica já não existe: em ODS é guardada como dados normais.
+Los campos calculados de una tabla dinámica no se guardan en ODS.	Os campos calculados de uma tabela dinâmica não são guardados em ODS.
+Los filtros por etiqueta o por valor de una tabla dinámica no se guardan en ODS.	Os filtros por etiqueta ou por valor de uma tabela dinâmica não são guardados em ODS.
+Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guardan tal cual.	Uma tabela dinâmica mostra os valores de uma forma que o ODS não tem: são guardados tal como estão.
+Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Uma tabela dinâmica está danificada: em ODS é guardada como dados normais.
+Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Uma tabela dinâmica obtém os dados de fora do livro: em ODS é guardada como dados normais.
+Alguna forma de dibujo no se guarda en ODT.	Alguma forma de desenho não é guardada em ODT.
+Alguna forma de un grupo no se guarda en ODT.	Alguma forma de um grupo não é guardada em ODT.
+Alguna forma de dibujo no se ve.	Alguma forma de desenho não é mostrada.
+El documento tiene demasiadas formas: algunas no se ven.	O documento tem demasiadas formas: algumas não são mostradas.

@@ -238,7 +238,7 @@ impl Slide<'_, '_> {
                 "r" => r.child("t").map_or(String::new(), |t| t.text.clone()),
                 "fld" if r.attr("type") == Some("slidenum") => self.number.to_string(),
                 // Automatic dates show today's, as when the presentation is shown.
-                "fld" if r.attr("type").is_some_and(|t| t.starts_with("datetime")) => crate::edit::today_date(),
+                "fld" if r.attr("type").is_some_and(|t| t.starts_with("datetime")) => r.attr("type").and_then(crate::edit::date_field).unwrap_or_default(),
                 "fld" => r.child("t").map_or(String::new(), |t| t.text.clone()),
                 "br" => {
                     pieces.push(Piece::Break);

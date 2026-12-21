@@ -4,6 +4,7 @@ pub mod tree;
 pub mod parts;
 pub mod format;
 pub mod chart;
+pub mod shapes;
 pub mod theme;
 pub mod paper;
 pub mod properties;

@@ -2599,6 +2599,96 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Delete
 tecla::AvPág	PgDn
+# Curves, guides, masters and slides from elsewhere
+Campo…	Campo…
+Curvas y puntos…	Curvas e pontos…
+Más formas…	Mais formas…
+Abrir la curva aquí	Abrir a curva aqui
+Añadir un punto	Adicionar um ponto
+Cerrar la curva	Fechar a curva
+Convertir en curva	Converter em curva
+Curva	Curva
+Curvas, polígonos, puntos y combinar formas	Curvas, polígonos, pontos e combinar formas
+Elige dos formas o más	Escolha duas ou mais formas
+Elige una forma para editar sus puntos	Escolha uma forma para editar os seus pontos
+Eliminar los puntos	Eliminar os pontos
+Igualar altos	Igualar alturas
+Igualar anchos	Igualar larguras
+Igualar anchos y altos	Igualar larguras e alturas
+Intersecar	Intersetar
+Polilínea	Polilinha
+Polígono	Polígono
+Pulsa para poner puntos; doble clic o Intro para terminar, Esc para dejarlo	Clique para pôr pontos; duplo clique ou Enter para terminar, Esc para desistir
+Punto de esquina	Ponto de canto
+Punto simétrico	Ponto simétrico
+Punto suave	Ponto suave
+Segmento curvo	Segmento curvo
+Segmento recto	Segmento reto
+Terminar de editar puntos	Terminar de editar pontos
+Unir	Unir
+Cambiar el nombre	Mudar o nome
+Cambiar el nombre…	Mudar o nome…
+Conservar su diseño	Manter o seu design
+Diapositiva resumen	Diapositivo de resumo
+Duplicar este diseño	Duplicar este esquema
+Duplicar este patrón	Duplicar este modelo global
+Elige alguna diapositiva	Escolha algum diapositivo
+Elige antes una imagen	Escolha primeiro uma imagem
+Eliminar este diseño	Eliminar este esquema
+Eliminar este patrón	Eliminar este modelo global
+Esa presentación no tiene diapositivas	Essa apresentação não tem diapositivos
+Escribe números del 1 al {}, como «1-3, 5»	Escreva números de 1 a {}, como «1-3, 5»
+Importar	Importar
+Importar diapositivas…	Importar diapositivos…
+Importar diapositivas	Importar diapositivos
+Imágenes en cada diapositiva	Imagens em cada diapositivo
+No se ha cambiado la imagen: {}	A imagem não foi alterada: {}
+No se puede importar: {}	Não é possível importar: {}
+Patrón nuevo	Modelo global novo
+Poner el nombre debajo	Pôr o nome por baixo
+Resumen	Resumo
+ninguno de esos archivos es una imagen que se pueda usar	nenhum desses ficheiros é uma imagem que se possa usar
+no se ha podido leer	não foi possível ler
+son demasiadas imágenes para un álbum	são demasiadas imagens para um álbum
+{} archivos no se han podido leer	Não foi possível ler {} ficheiros
+{} imágenes	{} imagens
+Álbum de fotos…	Álbum de fotografias…
+Álbum de fotos	Álbum de fotografias
+Almacenamiento fuera de línea	Armazenamento offline
+Arco	Arco
+Banda diagonal	Faixa diagonal
+Cinta magnética	Fita magnética
+Cuarto de círculo	Quarto de círculo
+Datos almacenados	Dados armazenados
+Dodecágono	Dodecágono
+Dos esquinas cortadas	Dois cantos cortados
+Dos esquinas redondeadas	Dois cantos arredondados
+Esquina en L	Canto em L
+Esquinas opuestas cortadas	Cantos opostos cortados
+Esquinas opuestas redondeadas	Cantos opostos arredondados
+Flecha a la izquierda y arriba	Seta para a esquerda e para cima
+Flecha a los lados y arriba	Seta para os lados e para cima
+Medio marco	Meia moldura
+Onda doble	Onda dupla
+Pantalla	Ecrã
+Placa	Placa
+Tambor magnético	Tambor magnético
+Una esquina redondeada	Um canto arredondado
+Una esquina redondeada y otra cortada	Um canto arredondado e outro cortado
+Varios documentos	Vários documentos
+Guía horizontal nueva	Guia horizontal nova
+Guía vertical nueva	Guia vertical nova
+Guías	Guias
+Quitar las guías	Remover as guias
+Patrones…	Modelos globais…
+Rejilla y guías…	Grelha e guias…
+Añadir un punto de adhesión aquí	Adicionar um ponto de colagem aqui
+Cambiar imagen…	Mudar imagem…
+Combinar formas…	Combinar formas…
+Quitar los puntos de adhesión	Remover os pontos de colagem
+No hay ninguna forma con ese nombre	Não há nenhuma forma com esse nome
+{} formas	{} formas
+Editar puntos	Editar pontos
 Celdas ▾	Células ▾
 Alto de fila…	Altura da linha…
 Alto óptimo	Altura ideal
@@ -2657,6 +2747,12 @@ Insertar celdas	Inserir células
 Seleccionar la columna	Selecionar a coluna
 Seleccionar la fila	Selecionar a linha
 Seleccionar los datos de alrededor	Selecionar os dados à volta
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Inserido; {} elementos do SVG (textos, imagens…) não são mostrados aqui, mas são mantidos no ficheiro
+el SVG está dañado	o SVG está danificado
+el SVG está vacío	o SVG está vazio
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	esse ficheiro não é uma imagem PNG, JPEG, GIF, BMP, WebP ou TIFF
+Markdown	Markdown
+Texto con tabuladores (solo esta hoja)	Texto separado por tabulações (só esta folha)
 # Printing, PDF options, rulers and paragraph
 Tipo de tabulación que pone la regla	Tipo de tabulação que a régua insere
 Al menos	Pelo menos
@@ -2740,7 +2836,6 @@ No caben más textos automáticos	Não cabem mais textos automáticos
 No hay textos automáticos: selecciona un texto y repite para guardarlo	Não há textos automáticos: selecione um texto e repita para o guardar
 No se han podido guardar los textos automáticos: {}	Não foi possível guardar os textos automáticos: {}
 Qué hacer	O que fazer
-Más formas…	Mais formas…
      Girar la página de la selección	     Rodar a página da seleção
 Artículo de prensa	Artigo de imprensa
 Artículo de revista	Artigo de revista
