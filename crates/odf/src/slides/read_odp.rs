@@ -106,11 +106,11 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             o.footers.insert(n, d.text());
         }
     }
-    // Fixed dates; the current date is the master's field.
-    let mut dates: HashMap<&str, String> = HashMap::new();
-    for d in pres_el.all_items("presentation:date-time-decl").filter(|d| d.attr("presentation:source") != Some("current-date")) {
+    // Fixed dates; `None` is the current one, the master's field.
+    let mut dates: HashMap<&str, Option<String>> = HashMap::new();
+    for d in pres_el.all_items("presentation:date-time-decl") {
         if let Some(n) = d.attr("presentation:name") {
-            dates.insert(n, d.text());
+            dates.insert(n, (d.attr("presentation:source") != Some("current-date")).then(|| d.text()));
         }
     }
     let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), ..Default::default() };
@@ -194,21 +194,27 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 if let Some(mut f) = master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == class)).cloned() {
                     if class == Class::Footer {
                         let t = pg.attr("presentation:use-footer-name").and_then(|n| o.footers.get(n)).cloned().unwrap_or_default();
-                        if t.is_empty() {
+                        // The master's frame may hold its own text instead of the field.
+                        let own = f.text.as_ref().is_some_and(|c| c.paragraphs.iter().any(|p| !p.text().trim().is_empty()));
+                        if t.is_empty() && !own {
                             continue;
                         }
-                        f.text = Some(Body { paragraphs: vec![Paragraph { runs: vec![Run::Text(t, Char::default())], ..Default::default() }], ..Default::default() });
+                        if !t.is_empty() {
+                            f.text = Some(with_run(f.text, |c| Run::Text(t, c)));
+                        }
                     }
                     if class == Class::Date {
-                        let letter = f.text.as_ref().and_then(|c| c.paragraphs.first()).map(|p| p.end.clone()).unwrap_or_default();
                         let field = f.text.as_ref().is_some_and(|c| c.paragraphs.iter().flat_map(|p| &p.runs).any(|t| matches!(t, Run::Field(..))));
-                        // A fixed date, or else the current one (also when the master's frame is empty).
-                        let run = match pg.attr("presentation:use-date-time-name").and_then(|n| dates.get(n)) {
-                            Some(t) => Some(Run::Text(t.clone(), letter)),
-                            None => (!field).then(|| Run::Field(Field::Date, String::new(), letter)),
+                        // A fixed date or the current one (also when the master's frame is empty). Without
+                        // a declaration there is only the text the master may have.
+                        let body = match pg.attr("presentation:use-date-time-name").and_then(|n| dates.get(n)) {
+                            Some(Some(t)) if !t.trim().is_empty() => Some(with_run(f.text.clone(), |c| Run::Text(t.clone(), c))),
+                            None if !field && f.text.as_ref().is_some_and(|c| c.paragraphs.iter().any(|p| !p.text().trim().is_empty())) => None,
+                            None | Some(Some(_)) => continue,
+                            Some(None) => (!field).then(|| with_run(f.text.clone(), |c| Run::Field(Field::Date, String::new(), c))),
                         };
-                        if let Some(t) = run {
-                            f.text = Some(Body { paragraphs: vec![Paragraph { runs: vec![t], ..Default::default() }], ..Default::default() });
+                        if body.is_some() {
+                            f.text = body;
                         }
                     }
                     f.empty = false;
@@ -1278,6 +1284,22 @@ pub fn box_of(v: &[Shape]) -> Rect {
 /// A coordinate computed in floating point, within the range `length` gives (NaN is 0).
 pub(super) fn emu(v: f64) -> Emu {
     v.clamp(-1e12, 1e12) as Emu
+}
+
+/// The text of a master's footer or date with another run, keeping its alignment and its font.
+fn with_run(body: Option<Body>, run: impl FnOnce(Char) -> Run) -> Body {
+    let mut b = body.unwrap_or_default();
+    b.paragraphs.truncate(1);
+    if b.paragraphs.is_empty() {
+        b.paragraphs.push(Paragraph::default());
+    }
+    let p = &mut b.paragraphs[0];
+    let letter = match p.runs.first() {
+        Some(Run::Text(_, c) | Run::Break(c) | Run::Field(_, _, c)) => c.clone(),
+        None => p.end.clone(),
+    };
+    p.runs = vec![run(letter)];
+    b
 }
 
 /// Position of a shape, with its rotation (`draw:transform`).

@@ -344,7 +344,14 @@ impl DocxWriter<'_> {
         if self.n_endnotes > 0 {
             o.push_str("<w:endnotePr><w:endnote w:id=\"-1\"/><w:endnote w:id=\"0\"/></w:endnotePr>");
         }
-        o + "<w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>"
+        o.push_str("<w:compat>");
+        if self.d.no_expand_break {
+            o.push_str("<w:doNotExpandShiftReturn/>");
+        }
+        if self.d.add_spacing {
+            o.push_str("<w:doNotUseHTMLParagraphAutoSpacing/>");
+        }
+        o + "<w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>"
     }
 
     fn numbering(&self) -> String {

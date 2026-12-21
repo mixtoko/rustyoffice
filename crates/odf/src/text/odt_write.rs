@@ -160,7 +160,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         let _ = write!(meta, "<meta:initial-creator>{}</meta:initial-creator>", xml_escape(t));
     }
     meta.push_str("</office:meta></office:document-meta>");
-    let settings = format!("{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"TabsRelativeToIndent\" config:type=\"boolean\">false</config:config-item></config:config-item-set></office:settings></office:document-settings>");
+    let settings = format!("{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"TabsRelativeToIndent\" config:type=\"boolean\">false</config:config-item><config:config-item config:name=\"AddParaTableSpacing\" config:type=\"boolean\">{}</config:config-item><config:config-item config:name=\"DoNotJustifyLinesWithManualBreak\" config:type=\"boolean\">{}</config:config-item></config:config-item-set></office:settings></office:document-settings>", d.add_spacing, d.no_expand_break);
     let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>");
     let mut parts: Vec<(String, Vec<u8>)> = vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec())];
     for n in ["content.xml", "styles.xml", "meta.xml", "settings.xml"] {
@@ -761,6 +761,8 @@ impl OdtWriter<'_> {
         let style = p.style.as_deref().map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
         let master_page = self.master_page.take();
         let empty = !ins.iter().any(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Field { .. }));
+        // A column break takes the place of the page break: the attribute can only appear once.
+        let pp = &if column { PropP { page_break_before: None, ..pp.clone() } } else { pp.clone() };
         let (mut a, h) = self.para_props(pp, master_page.as_ref().and_then(|m| m.1));
         if column {
             a.push_str(" fo:break-before=\"column\"");

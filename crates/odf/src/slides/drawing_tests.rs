@@ -74,7 +74,7 @@ fn fodg() -> String {
     )
 }
 
-fn part(b: &[u8], n: &str) -> String {
+pub fn part(b: &[u8], n: &str) -> String {
     let mut z = zip::ZipArchive::new(std::io::Cursor::new(b)).unwrap();
     let mut s = String::new();
     z.by_name(n).unwrap().read_to_string(&mut s).unwrap();

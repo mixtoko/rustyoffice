@@ -133,6 +133,8 @@ pub(crate) struct Doc<'a> {
     /// Notes: position of the reference in the text and its text, footnotes and endnotes.
     pub notes: [Vec<(u32, (u32, u32))>; 2],
     pub even_pages: bool,
+    /// The spaces between two paragraphs add up instead of the larger one counting.
+    pub add_spacing: bool,
     pub tab: u16,
     pub warnings: Vec<String>,
 }
@@ -182,6 +184,7 @@ impl<'a> Doc<'a> {
             stories: vec![],
             notes: [vec![], vec![]],
             even_pages: false,
+            add_spacing: false,
             tab: 720,
             warnings: vec![],
         };
@@ -223,6 +226,8 @@ impl<'a> Doc<'a> {
         }
         let dop = chunk(t, d.fc(31));
         d.even_pages = dop.first().is_some_and(|b| b & 1 != 0);
+        // Word 97 did not have the option: its spaces always add up.
+        d.add_spacing = dop.get(512).is_none_or(|b| b & 4 != 0);
         d.tab = Some(u16_(dop, 10)).filter(|t| (36..=4320).contains(t)).unwrap_or(720);
         if d.fib.ccp[3] > 0 {
             d.warnings.push("los comentarios no se traducen".into());

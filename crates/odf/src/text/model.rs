@@ -591,6 +591,10 @@ pub struct Doc {
     pub author: Option<String>,
     pub default_tab: Option<f32>,
     pub warnings: Vec<String>,
+    /// The space after a paragraph and the one before the next add up, instead of the larger one.
+    pub add_spacing: bool,
+    /// Justified lines that end in a line break are not stretched.
+    pub no_expand_break: bool,
     pub hyphenation: bool,
     pub line_numbering: Option<LineNumbering>,
     pub hyphen: HyphenSettings,

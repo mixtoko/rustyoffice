@@ -374,6 +374,7 @@ impl Engine<'_> {
         let mut after_tab = 0;
         let mut leaders: Vec<(f32, f32, char, usize)> = vec![];
         let mut forced_end = false;
+        let mut manual_break = false;
         let mut brk = None;
         while j < v.len() {
             let a = &v[j];
@@ -382,6 +383,7 @@ impl Engine<'_> {
                     pos.push(x);
                     j += 1;
                     forced_end = true;
+                    manual_break = true;
                     break;
                 }
                 Kind::PageBreak | Kind::ColumnBreak => {
@@ -510,7 +512,7 @@ impl Engine<'_> {
             match pr.align {
                 Align::Center => moves = excess / 2.,
                 Align::Right => moves = excess,
-                Align::Justified if !last && !forced_end => {
+                Align::Justified if !last && (!forced_end || manual_break && !self.doc.no_expand_break) => {
                     let n = at[after_tab.max(i) - i..useful.max(after_tab.max(i) - i)].iter().filter(|a| matches!(a.kind, Kind::Space(_))).count();
                     if n > 0 {
                         extra = excess / n as f32;

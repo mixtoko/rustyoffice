@@ -96,7 +96,7 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
                 Kind::Connector(p) => Shape { kind: Kind::Geom { prst: p.clone(), aj: vec![] }, ..f.clone() },
                 _ => f.clone(),
             };
-            let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{st}\"{attrs}{}>{description}{}{}</draw:custom-shape>", position(&f.bbox), text.as_deref().unwrap_or("<text:p/>"), with_text_area(&as_shape, text.is_some()));
+            let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{st}\"{attrs}{}>{description}{}{}</draw:custom-shape>", position(&f.bbox), text.as_deref().unwrap_or("<text:p/>"), geometry_in_text(&as_shape, text.is_some()));
         }
     }
 }
@@ -109,15 +109,11 @@ fn area(k: &Kind) -> [f32; 4] {
     }
 }
 
-/// The outline, with the box of the text: without it, Writer puts the text anywhere.
-fn with_text_area(f: &Shape, text: bool) -> String {
+/// The outline, marked if it holds text.
+fn geometry_in_text(f: &Shape, text: bool) -> String {
     let mut x = odf_geometry(f);
     if text {
         x = x.replacen("draw:type=\"ooxml-", &format!("draw:type=\"{}", crate::slides::read_odp::in_text::PRESET), 1);
     }
-    let Some((w, h)) = x.split_once("svg:viewBox=\"0 0 ").and_then(|r| r.1.split_once('"')).and_then(|v| v.0.split_once(' ')) else { return x };
-    let (Ok(w), Ok(h)) = (w.parse::<f32>(), h.parse::<f32>()) else { return x };
-    let [l, t, r, b] = area(&f.kind);
-    let area = [w * l, h * t, w * (1. - r), h * (1. - b)].map(|v| v.round().to_string()).join(" ");
-    x.replacen(" draw:type=", &format!(" draw:text-areas=\"{area}\" draw:type="), 1)
+    x
 }

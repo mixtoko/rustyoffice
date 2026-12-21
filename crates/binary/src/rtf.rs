@@ -402,6 +402,8 @@ struct Reader<'a> {
     document: Section,
     section: Section,
     facing: bool,
+    /// `\htmautsp`: between two paragraphs the larger space counts, instead of both.
+    html_spacing: bool,
     /// Footnotes and endnotes, with their relationships.
     notes: [(String, Rels); 2],
     note_count: [usize; 2],
@@ -475,6 +477,7 @@ impl<'a> Reader<'a> {
             document: Section::default(),
             section: Section::default(),
             facing: false,
+            html_spacing: false,
             notes: Default::default(),
             note_count: [0; 2],
             areas: vec![],
@@ -1619,6 +1622,7 @@ impl<'a> Reader<'a> {
             "titlepg" => self.section.title = true,
             "pgnstarts" | "pgnrestart" => self.section.first_page = Some(if n.is_some() { v.clamp(0, 32_767) } else { self.section.first_page.unwrap_or(1) }),
             "facingp" => self.facing = true,
+            "htmautsp" => self.html_spacing = true,
             "header" | "headerr" => self.new_story(StoryKind::Area, Opened::Area(0)),
             "headerl" => self.new_story(StoryKind::Area, Opened::Area(1)),
             "headerf" => self.new_story(StoryKind::Area, Opened::Area(2)),

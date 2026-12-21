@@ -397,7 +397,7 @@ impl Reader<'_> {
             z.set(&format!("word/{name}"), xml.as_bytes())
         };
         part(&mut z, "styles.xml", "styles", &self.styles(), Some("styles"))?;
-        let settings = format!("{HEADER}<w:settings {NS}><w:defaultTabStop w:val=\"{}\"/>{}</w:settings>", self.tab.clamp(1, 31_680), if self.facing { "<w:evenAndOddHeaders/>" } else { "" });
+        let settings = format!("{HEADER}<w:settings {NS}><w:defaultTabStop w:val=\"{}\"/>{}{}</w:settings>", self.tab.clamp(1, 31_680), if self.facing { "<w:evenAndOddHeaders/>" } else { "" }, if self.html_spacing { "" } else { "<w:compat><w:doNotUseHTMLParagraphAutoSpacing/></w:compat>" });
         part(&mut z, "settings.xml", "settings", &settings, Some("settings"))?;
         if !self.lists.is_empty() {
             part(&mut z, "numbering.xml", "numbering", &self.numbering(), Some("numbering"))?;

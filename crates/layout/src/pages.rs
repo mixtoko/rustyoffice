@@ -76,6 +76,8 @@ impl Checkpoint {
 const CHAIN_LEN: usize = 8;
 
 const NOTES_SEPARATOR: f32 = 10.;
+/// Room an object needs at each side for the text to go round both, as in Word.
+const BOTH_SIDES: f32 = 72.;
 const MAX_PAGES: usize = 20_000;
 const FIRST: usize = 3;
 
@@ -339,7 +341,7 @@ impl<'a> Engine<'a> {
 
     /// Lines of `p` until they pass `room` in height.
     fn stack_paragraph(&mut self, p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, w: f32, room: f32, v: &mut Vec<Piece>) {
-        let (before, after) = spaces(p, ant, next);
+        let (before, after) = spaces(p, ant, next, self.doc.add_spacing);
         // With a limit, the text is taken in growing pieces: only what reaches it is shaped.
         let mut budget = if room.is_finite() { 16 << 10 } else { usize::MAX };
         let mut ls: Vec<Line> = vec![];
@@ -523,11 +525,19 @@ impl<'a> Engine<'a> {
     // ---------- Body ----------
 
     /// First free gap from `y`: (y, x0, x1) relative to the column.
-    fn band(&self, mut y: f32, height: f32) -> (f32, f32, f32) {
-        let (cx, w) = (self.x_col(), self.col_width());
+    fn band(&self, y: f32, height: f32) -> (f32, f32, f32) {
+        let (y, a, b, _) = self.band_within(y, height, (0., self.col_width()));
+        (y, a, b)
+    }
+
+    /// The same between two limits, and what is left past an object that the text goes round on
+    /// both sides.
+    fn band_within(&self, mut y: f32, height: f32, (from, w): (f32, f32)) -> (f32, f32, f32, Option<(f32, f32)>) {
+        let cx = self.x_col();
         let exclusions = &self.page_list.last().expect("hay página").exclusions;
         for _ in 0..200 {
-            let (mut a, mut b) = (0f32, w);
+            let (mut a, mut b) = (from, w);
+            let mut other = None;
             let mut down: Option<f32> = None;
             for e in exclusions {
                 let c = e.bbox;
@@ -544,6 +554,9 @@ impl<'a> Engine<'a> {
                 };
                 if e.whole || room < 40. {
                     down = Some(down.map_or(end, |v| v.max(end)));
+                } else if e.side == WrapSide::Both && left.min(right) >= BOTH_SIDES {
+                    other = Some((c[0] + c[2] - cx, b));
+                    b = c[0] - cx;
                 } else if e.side == WrapSide::Left || e.side != WrapSide::Right && left >= right {
                     b = c[0] - cx;
                 } else {
@@ -552,10 +565,10 @@ impl<'a> Engine<'a> {
             }
             match down {
                 Some(f) if f > y => y = f,
-                _ => return (y, a, b),
+                _ => return (y, a, b, other),
             }
         }
-        (y, 0., w)
+        (y, from, w, None)
     }
 
     /// Places the floating objects of the paragraph that starts at `y`.
@@ -606,10 +619,10 @@ impl<'a> Engine<'a> {
         if p.prop.page_break_before && !self.is_blank {
             self.new_page();
         }
-        let (mut before, after) = spaces(p, ant, next);
+        let (mut before, after) = spaces(p, ant, next, self.doc.add_spacing);
         let mut at = self.atoms(p);
         if p.prop.keep_next && !self.is_blank {
-            let h = self.chain_height(p, rest) + before;
+            let h = self.chain_height(p, ant, rest);
             if self.y + h > self.background() && h < (self.floor - self.ceiling) * 0.9 {
                 self.next_column();
             }
@@ -663,14 +676,29 @@ impl<'a> Engine<'a> {
                 let mut yy = y;
                 let guide = self.empty_height(p);
                 loop {
-                    let (y2, a, b) = self.band(yy, guide);
+                    let (y2, a, b, mut other) = self.band_within(yy, guide, (0., w));
                     let a = a.max(self.drop_cap_left(p, ls.len()));
                     let (l, j) = self.line(p, &mut at, k, a, b, w);
-                    let h = l.height;
-                    let short = l.brk.is_some();
+                    let mut h = l.height;
+                    let mut short = l.brk.is_some();
+                    let mut ends = l.d.texts.last().is_some_and(|t| t.following == After::Line);
                     ls.push((l, y2, j));
-                    yy = y2 + h;
                     k = j;
+                    // The rest of the line, past the object.
+                    while let Some(gap) = other.filter(|_| k < at.len() && !short && !ends) {
+                        let (y3, a, b, next) = self.band_within(y2, guide, gap);
+                        if y3 != y2 {
+                            break;
+                        }
+                        let (l, j) = self.line(p, &mut at, k, a, b, w);
+                        h = h.max(l.height);
+                        short = l.brk.is_some();
+                        ends = l.d.texts.last().is_some_and(|t| t.following == After::Line);
+                        ls.push((l, y2, j));
+                        k = j;
+                        other = next;
+                    }
+                    yy = y2 + h;
                     if k >= at.len() || short || yy > self.floor + 3. * h {
                         break;
                     }
@@ -716,7 +744,7 @@ impl<'a> Engine<'a> {
             }
             let para_end = full && n == total && ls.last().is_some_and(|l| l.2 >= at.len());
             if n > 0 {
-                let (y0, y1) = (ls[0].1, ls[n - 1].1 + ls[n - 1].0.height);
+                let (y0, y1) = (ls[0].1, ls[..n].iter().fold(0f32, |m, l| m.max(l.1 + l.0.height)));
                 let x = self.x_col();
                 let mut cmds = vec![];
                 decorations(p, &mut cmds, x, y0, w, y1 - y0, beginning && su, para_end && sd);
@@ -774,10 +802,10 @@ impl<'a> Engine<'a> {
     }
 
     /// Height of a heading and of what must stay with it.
-    fn chain_height(&mut self, p: &Paragraph, rest: &[Block]) -> f32 {
+    fn chain_height(&mut self, p: &Paragraph, ant: Option<&Paragraph>, rest: &[Block]) -> f32 {
         let w = self.col_width();
         let mut h = 0.;
-        let mut current = p;
+        let (mut ant, mut current) = (ant, p);
         for (k, b) in std::iter::once(None).chain(rest.iter().map(Some)).take(8).enumerate() {
             match b {
                 Some(Block::Table(t)) => {
@@ -785,11 +813,11 @@ impl<'a> Engine<'a> {
                     t.rows.truncate(1);
                     return h + self.measure_table(&t, w).rows.first().map_or(0., |f| f.height.min(60.));
                 }
-                Some(Block::Paragraph(q)) => current = q,
+                Some(Block::Paragraph(q)) => ant = Some(std::mem::replace(&mut current, q)),
                 None => {}
             }
             let mut v = vec![];
-            self.stack_paragraph(current, None, None, w, f32::INFINITY, &mut v);
+            self.stack_paragraph(current, ant, None, w, f32::INFINITY, &mut v);
             if k > 0 && !current.prop.keep_next {
                 return h + v.iter().take(2).map(|z| z.height).sum::<f32>();
             }
@@ -1286,9 +1314,15 @@ trait Pipe: Sized {
 }
 impl<T> Pipe for Vec<T> {}
 
-fn spaces(p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>) -> (f32, f32) {
+/// Space before and after `p`. Between two paragraphs only the larger of the two counts, as in
+/// Word and LibreOffice, unless the document asks to add them (`add`).
+fn spaces(p: &Paragraph, ant: Option<&Paragraph>, next: Option<&Block>, add: bool) -> (f32, f32) {
     let same = |q: &Paragraph| p.prop.contextual && q.prop.style == p.prop.style;
-    let before = if ant.is_some_and(same) { 0. } else { p.prop.before };
+    let before = match ant {
+        Some(q) if same(q) => 0.,
+        Some(q) if !add && !(q.prop.contextual && q.prop.style == p.prop.style) => (p.prop.before - q.prop.after).max(0.),
+        _ => p.prop.before,
+    };
     let after = match next {
         Some(Block::Paragraph(q)) if same(q) => 0.,
         _ => p.prop.after,

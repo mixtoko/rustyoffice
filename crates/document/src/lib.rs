@@ -413,7 +413,7 @@ pub enum Wrap {
 /// Which side of a wrapped object the text goes on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum WrapSide {
-    /// Both sides; a line takes the wider one.
+    /// Both sides; a line takes the wider one if the other has no room.
     #[default]
     Both,
     /// Only before the object (on its left).
@@ -562,6 +562,11 @@ pub struct Document {
     pub track_changes: bool,
     /// Colour of the pages (`w:background`).
     pub background: Option<Color>,
+    /// The spaces after a paragraph and before the next one add up (`w:doNotUseHTMLParagraphAutoSpacing`);
+    /// otherwise the larger one counts.
+    pub add_spacing: bool,
+    /// Justified lines that end in a line break are not stretched (`w:doNotExpandShiftReturn`).
+    pub no_expand_break: bool,
     /// Automatic hyphenation (`w:autoHyphenation`).
     pub hyphenation: bool,
     pub hyphen_options: typography::HyphenOptions,

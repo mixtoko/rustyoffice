@@ -153,6 +153,9 @@ impl L<'_> {
             self.even_pages = s.child("w:evenAndOddHeaders").is_some_and(active);
             self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw);
             super::typography::docx_settings(&s, &mut self.doc);
+            let compat = |k: &str| s.child("w:compat").and_then(|c| c.child(k)).is_some_and(active);
+            self.doc.add_spacing = compat("w:doNotUseHTMLParagraphAutoSpacing");
+            self.doc.no_expand_break = compat("w:doNotExpandShiftReturn");
             self.merge_source(&s);
         }
         if let Some(n) = self.of_kind("numbering").and_then(|p| self.xml(&p)) {

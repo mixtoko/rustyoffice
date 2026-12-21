@@ -1386,12 +1386,15 @@ impl Document {
             deleted: false,
             fonts: vec![],
         };
+        let compat = |k: &str| aj.as_ref().and_then(|a| a.child("compat")).and_then(|c| c.child(k)).is_some_and(|x| x.active());
         let mut d = Document {
             background: n.child("background").and_then(|b| b.attr("color")).filter(|c| c.len() == 6).and_then(|c| u32::from_str_radix(c, 16).ok()),
             comments: list,
             show_changes: true,
             track_changes: aj.as_ref().and_then(|a| a.child("trackRevisions")).is_some_and(|x| x.active()),
             even_and_odd_headers: aj.as_ref().and_then(|a| a.child("evenAndOddHeaders")).is_some_and(|x| x.active()),
+            add_spacing: compat("doNotUseHTMLParagraphAutoSpacing"),
+            no_expand_break: compat("doNotExpandShiftReturn"),
             hyphenation: aj.as_ref().and_then(|a| a.child("autoHyphenation")).is_some_and(|x| x.active()),
             hyphen_options: aj.as_ref().map(crate::typography::hyphen_options).unwrap_or_default(),
             default_tab: aj

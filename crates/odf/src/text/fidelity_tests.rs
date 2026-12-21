@@ -1,0 +1,79 @@
+//! What LibreOffice and Word understand of a page and of its spaces, kept from one format to the other.
+use super::tests::{odt, well_formed};
+use super::*;
+use document::edit::Editor;
+use document::{Document, RunContent};
+
+fn part(b: &[u8], n: &str) -> String {
+    String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap().to_vec()).unwrap()
+}
+fn open(b: &[u8]) -> Document {
+    Document::from_package(&mut ooxml::Package::from_bytes(b.to_vec()).unwrap()).unwrap()
+}
+/// An ODT whose header area has these properties.
+fn with_header(properties: &str) -> Document {
+    let b = odt("", "", "<text:p>Cuerpo</text:p>", r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:p>Cabecera</text:p></style:header></style:master-page>"#);
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
+    let old = r#"<style:header-footer-properties fo:min-height="0cm" fo:margin-bottom="0.5cm"/>"#;
+    assert!(s.contains(old));
+    q.set("styles.xml", s.replace(old, &format!("<style:header-footer-properties {properties}/>")).into_bytes());
+    open(&to_docx(&q.write().unwrap()).unwrap().bytes)
+}
+
+/// The places measured in what LibreOffice draws: the height of the area counts the gap.
+#[test]
+fn header_height_includes_the_gap_to_the_text() {
+    let top = |p: &str| (with_header(p).sections[0].margin[0] - 56.7) / 28.35;
+    assert!((top(r#"fo:min-height="2cm" fo:margin-bottom="0.5cm""#) - 2.).abs() < 0.02);
+    assert!((top(r#"fo:min-height="1.251cm" fo:margin-bottom="1.15cm" style:dynamic-spacing="true""#) - 1.251).abs() < 0.02);
+    // The text does not fit in the minimum: one line and the gap.
+    assert!((top(r#"fo:min-height="0cm" fo:margin-bottom="0.5cm""#) - 1.).abs() < 0.1);
+}
+
+#[test]
+fn a_column_break_after_a_page_break_is_a_single_attribute() {
+    let mut e = Editor::blank();
+    let s = e.write((e.start(), e.start()), "uno", &[]).unwrap();
+    e.columns(s, 2).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+    let i = x.find("<w:p>").or_else(|| x.find("<w:p ")).unwrap();
+    let extra = r#"<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t>a</w:t></w:r><w:r><w:br w:type="column"/></w:r><w:r><w:t>b</w:t></w:r></w:p>"#;
+    q.set("word/document.xml", format!("{}{extra}{}", &x[..i], &x[i..]).into_bytes());
+    let o = from_docx(&q.write().unwrap()).unwrap().bytes;
+    well_formed(&o);
+    assert!(part(&o, "content.xml").contains("fo:break-before=\"column\""));
+}
+
+#[test]
+fn compatibility_settings_go_and_come_back() {
+    let settings = |add: &str, still: &str| {
+        let mut q = ooxml::Package::from_bytes(odt("", "", "<text:p>a</text:p>", "")).unwrap();
+        q.set("settings.xml", format!(r#"<office:document-settings xmlns:office="o" xmlns:config="c"><config:config-item config:name="AddParaTableSpacing" config:type="boolean">{add}</config:config-item><config:config-item config:name="DoNotJustifyLinesWithManualBreak" config:type="boolean">{still}</config:config-item></office:document-settings>"#).into_bytes());
+        q.write().unwrap()
+    };
+    for (add, still) in [(true, false), (false, true)] {
+        let docx = to_docx(&settings(&add.to_string(), &still.to_string())).unwrap().bytes;
+        let d = open(&docx);
+        assert_eq!((d.add_spacing, d.no_expand_break), (add, still));
+        let d = open(&to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes);
+        assert_eq!((d.add_spacing, d.no_expand_break), (add, still));
+    }
+}
+
+#[test]
+fn a_template_with_only_styles_opens_blank() {
+    let b = odt("", "", "<text:p>a</text:p>", "");
+    let mut old = ooxml::Package::from_bytes(b).unwrap();
+    let mut q = ooxml::Package::new(&[]);
+    for n in ["mimetype", "styles.xml"] {
+        q.set(n, old.part(n).unwrap().to_vec());
+    }
+    let d = open(&to_docx(&q.write().unwrap()).unwrap().bytes);
+    let mut texts = 0;
+    for s in &d.sections {
+        document::paragraphs(&s.blocks, &mut |p| texts += p.chunks.iter().filter(|c| matches!(c.content, RunContent::Text(_))).count());
+    }
+    assert_eq!(texts, 0);
+}
