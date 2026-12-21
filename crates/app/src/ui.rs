@@ -18,7 +18,11 @@ mod imposition;
 mod sheets;
 mod dialog;
 mod outline;
-mod printer;
+pub(crate) mod printer;
+pub(crate) mod strips;
+pub(crate) mod menubar;
+mod compose;
+mod printing;
 mod print;
 mod data;
 mod data_tools;
@@ -31,6 +35,7 @@ mod filter;
 mod writer;
 mod formulas;
 mod area;
+mod arrays;
 mod equation;
 mod sheet;
 mod console;
@@ -130,6 +135,12 @@ pub enum Event {
     /// Another X11 program wants the text selected here (PRIMARY); the window answers it.
     #[cfg(all(unix, not(target_os = "macos")))]
     PrimaryRequested,
+    /// An entry of the menu bar of a Mac.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Menu(menubar::Order),
+    /// The system asks to quit (the Dock of a Mac): with changes, the window asks first.
+    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+    Quit,
     /// A screen reader asks for the window or acts on it (`crate::a11y`).
     Access(crate::a11y::Request),
 }
@@ -246,6 +257,8 @@ pub struct Tab {
     cell: Option<sheet::CellEdit>,
     /// The conversion in progress is our own, not LibreOffice's.
     pdf: bool,
+    /// And it is a print job: ending now would cut it short.
+    printing: bool,
     /// Document properties once edited (the engines do not keep them), and whether that
     /// edit is still unsaved.
     props: Option<Box<(ooxml::properties::Properties, bool)>>,
@@ -286,6 +299,8 @@ enum Action {
     SaveAs,
     SaveThen(After),
     DontSave(After),
+    /// Close when the print job ends, or stop it first.
+    PrintEnd(After, bool),
     Present,
     PresentHere,
     Notes,
@@ -502,6 +517,7 @@ pub struct App {
     help_keys: &'static str,
     /// Spanish with LibreOffice's shortcuts; `None` until the settings are read.
     libre_keys: std::cell::Cell<Option<bool>>,
+    compose: compose::State,
     /// What was copied here: source tab, cells and sheet.
     internal: Option<(u64, ::spreadsheet::edit::Clipboard, usize)>,
     copy: Option<word::CopiedDoc>,
@@ -706,6 +722,7 @@ impl App {
             help: None,
             help_keys: "",
             libre_keys: Default::default(),
+            compose: Default::default(),
             internal: None,
             copy: None,
             outgoing: None,
@@ -789,6 +806,7 @@ impl App {
             editor: None,
             cell: None,
             pdf: false,
+            printing: false,
             props: None,
             password: None,
             modify: Default::default(),
@@ -819,6 +837,10 @@ impl App {
     /// Reads the current tab again, whatever it holds.
     fn reread(&mut self) {
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && !p.path.as_os_str().is_empty()) else { return };
+        if p.printing {
+            p.note = Some("Espera a que acabe de imprimirse".into());
+            return;
+        }
         // Whatever is being converted belongs to the previous version.
         let cancelled = p.conversion.take().map(|c| c.store(true, Relaxed)).is_some();
         (p.cell, self.internal) = (None, None);
@@ -1005,10 +1027,10 @@ impl App {
             Event::Dragging(b) => self.dropping = b,
             Event::Merge(m) => return self.merge_event(m),
             Event::Compare(m) => self.compare_event(m),
+            Event::Printer(a) => return self.print_notice(a),
             Event::Solver(n, m) => self.solver_event(n, m),
-            Event::Printer(a) => self.print_notice(a),
             Event::Shared(m) => self.shared_event(m),
-            Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) => {}
+            Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit => {}
             #[cfg(all(unix, not(target_os = "macos")))]
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
@@ -1022,6 +1044,7 @@ impl App {
     // ---------- Drawing ----------
 
     pub fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
+        self.forget_caret();
         self.e = e;
         self.hook_spelling();
         let t = self.theme();
@@ -1145,9 +1168,10 @@ impl App {
         self.paint_picker(&mut o, aw, ah, t);
         self.paint_prompt(&mut o, aw, ah, t);
         self.paint_access(&mut o, t);
+        self.paint_composition(&mut o, aw, t);
         self.painter.paint(&mut l, &o, e, 0., 0.);
     }
-    fn view(&self) -> Option<&View> {
+    pub(crate) fn view(&self) -> Option<&View> {
         self.tabs.get(self.current).map(|p| &p.view)
     }
     /// Width of an interface string, translated like [`App::label`] draws it.
@@ -1314,7 +1338,7 @@ impl App {
         } else {
             format!("{}{}:{}{}", ::spreadsheet::letters(r.c0), r.f0 + 1, ::spreadsheet::letters(r.c1), r.f1 + 1)
         };
-        let s = v.workbook.editable(&h, f, c);
+        let (s, elsewhere) = arrays::shown(&v.workbook, &h, f, c);
         self.paint_box(o, &name, y, t);
         o.push(Command::Rect { x: 126., y: y + 4., w: 1. / self.e, h: FORMULA_HEIGHT - 8., color: t.line });
         let fx = self.paint_fx_button(o, y, t);
@@ -1326,7 +1350,7 @@ impl App {
                 let e = self.paint_field(o, &k, c, &face, SIZE, t.text, t);
                 self.drawn_fields.push((FieldId::Formula, e));
             }
-            None => self.raw_clipped(o, &s, c[0], y + FORMULA_HEIGHT / 2., c[2], SIZE, t.text),
+            None => self.raw_clipped(o, &s, c[0], y + FORMULA_HEIGHT / 2., c[2], SIZE, if elsewhere { t.muted } else { t.text }),
         }
         o.push(Command::Rect { x: 0., y: y + FORMULA_HEIGHT - 1. / self.e, w: aw, h: 1. / self.e, color: t.line });
     }
@@ -1866,6 +1890,7 @@ impl App {
                 return self.save_as();
             }
             Action::SaveThen(t) => return self.save(t),
+            Action::PrintEnd(t, stop) => return self.print_end(t, stop),
             Action::DontSave(t) => return self.dont_save(t),
             Action::Overwrite => return self.overwrite(),
             Action::Cancelled => self.following = After::Nothing,

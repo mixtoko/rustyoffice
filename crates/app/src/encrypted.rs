@@ -170,10 +170,8 @@ const PROTECTED_MARK: &str = "protected";
 
 /// A PDF made from a protected document for the viewer: its folder is marked, so the cache
 /// cleaning at the next start removes it at once (if this run ends without removing it).
-pub fn mark_protected_copy(f: &Path) {
-    if let Some(d) = f.parent() {
-        let _ = std::fs::write(d.join(PROTECTED_MARK), b"");
-    }
+pub fn mark_protected_copy(f: &Path) -> std::io::Result<()> {
+    std::fs::write(f.with_file_name(PROTECTED_MARK), b"")
 }
 
 /// Removes such a PDF, with its folder when it is the marked one.

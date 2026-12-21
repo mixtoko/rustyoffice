@@ -244,7 +244,7 @@ impl App {
         r.before.push((new, old));
     }
     /// Normal shutdown: no copy is left.
-    pub(super) fn finish_recovery(&mut self) {
+    pub(crate) fn finish_recovery(&mut self) {
         if let Some(a) = &mut self.common.recovery.storage {
             a.finalize();
         }

@@ -108,6 +108,9 @@ impl App {
                 if raw.get(a..b) != Some(w) {
                     return Err("la celda ha cambiado".into());
                 }
+                if super::super::arrays::filled(&h, f, c) {
+                    return Err("la celda no se puede cambiar".into());
+                }
                 // What the cell editor would show: the same text, maybe with a mark before it.
                 let mut new = v.workbook.edit_text(&h, f, c);
                 let d = new.len().checked_sub(raw.len()).filter(|&d| new[d..] == raw).ok_or("la celda no se puede cambiar")?;

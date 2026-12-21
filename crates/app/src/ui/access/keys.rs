@@ -139,7 +139,7 @@ impl App {
         Some(None)
     }
     /// Where the cursor is: the text cursor, the active cell, the selected shape.
-    fn keyboard_point(&mut self) -> (f32, f32) {
+    pub(in crate::ui) fn keyboard_point(&mut self) -> (f32, f32) {
         let c = self.content;
         let middle = (c[0] + c[2] / 2., c[1] + c[3] / 2.);
         let inside = |p: (f32, f32)| if crate::inside(c, p.0, p.1) { p } else { middle };

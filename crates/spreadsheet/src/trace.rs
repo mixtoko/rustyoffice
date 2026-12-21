@@ -22,7 +22,7 @@ impl Workbook {
     pub fn precedents(&self, i: usize, f: u32, c: u32) -> Vec<(usize, Range)> {
         let Some(h) = self.sheets.get(i) else { return vec![] };
         // The cells of an array have the formula in the first one.
-        let (f, c) = h.matrices.iter().find(|m| m.contains(f, c)).map_or((f, c), |m| (m.f0, m.c0));
+        let (f, c) = h.arrays.covering(f, c).map_or((f, c), |a| a.anchor());
         let Some(t) = h.formula(f, c) else { return vec![] };
         let mut d = Deps::default();
         deps(self, i, (f, c), &t, 0, &mut d);

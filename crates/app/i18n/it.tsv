@@ -793,7 +793,6 @@ CUPS no está instalado	CUPS non è installato
 Carta	Lettera
 Oficio	Legale
 error desconocido	errore sconosciuto
-este sistema no imprime con CUPS	questo sistema non stampa con CUPS
  (solo las primeras 3000 páginas)	 (solo le prime 3000 pagine)
  (predeterminada)	 (predefinita)
 1 hoja de papel	1 foglio di carta
@@ -824,7 +823,7 @@ Marcadores con las diapositivas	Segnalibri per le diapositive
 Marcadores con las hojas	Segnalibri per i fogli
 Marcadores con los títulos	Segnalibri per i titoli
 Nada que imprimir	Niente da stampare
-No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.	Non ci sono stampanti CUPS: puoi aprirlo nel visualizzatore PDF e stampare da lì.
+No hay impresoras: puedes abrirlo en el visor de PDF e imprimir desde ahí.	Non ci sono stampanti: puoi aprirlo nel visualizzatore PDF e stampare da lì.
 No hay ninguna impresora	Non c'è nessuna stampante
 Orientación	Orientamento
 Papel	Carta
@@ -2556,6 +2555,8 @@ Buscar siguiente	Trova successivo
 Cambiar mayúsculas y minúsculas	Alterna maiuscole/minuscole
 Control de cambios	Traccia le modifiche
 Editar la celda	Modifica la cella
+Es una fórmula matricial: confirma el cambio con Ctrl+Mayús+Intro	È una formula matrice: conferma la modifica con Ctrl+Maiusc+Invio
+Fórmula matricial en las celdas elegidas	Formula matrice nelle celle selezionate
 Fecha de hoy	Data odierna
 Fijar la referencia ($)	Rendi assoluto il riferimento ($)
 Filtro	Filtro
@@ -3001,6 +3002,16 @@ no hay páginas impares entre las elegidas	non ci sono pagine dispari tra quelle
 no hay páginas pares entre las elegidas	non ci sono pagine pari tra quelle scelte
 un archivo PDF/A no puede llevar contraseña	un file PDF/A non può avere una password
 {} ppp	{} DPI
+Abrir reciente	Apri recenti
+Minimizar	Contrai
+Mostrar todo	Mostra tutte
+Ocultar los demás	Nascondi altre
+Ocultar {}	Nascondi {}
+Salir de {}	Esci da {}
+Traer todo al frente	Porta tutto in primo piano
+Ventana	Finestra
+Bandeja	Cassetto
+La impresora no lo admite ({}): se abre en el visor de PDF	La stampante non lo accetta ({}): si apre nel visualizzatore PDF
 # Calc: data tools
 Análisis estadístico…	Analisi statistica…
 Calcular y analizar	Calcola e analizza
@@ -3261,3 +3272,10 @@ Sin línea	Nessuna linea
 Bordes…	Bordi…
 Distribuir columnas	Distribuisci colonne
 Distribuir filas	Distribuisci righe
+«{}» se está imprimiendo	«{}» è in stampa
+Si se cierra ahora, la impresión queda a medias.	Chiudendo ora, la stampa resta a metà.
+Cerrar al acabar	Chiudi al termine
+Cancelar la impresión	Annulla la stampa
+Se cerrará cuando acabe de imprimirse	Si chiuderà al termine della stampa
+Espera a que acabe de imprimirse	Attendi la fine della stampa
+la impresora no ha aceptado la página	la stampante non ha accettato la pagina

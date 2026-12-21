@@ -783,7 +783,7 @@ impl Editor {
             let (a, b) = side(r);
             if n > 0 { en > a && en <= b } else { a < end && b >= en }
         };
-        if h.matrices.iter().any(|r| (r.f0, r.c0) != (r.f1, r.c1) && short(r)) {
+        if h.arrays.wide().any(|a| !a.is_dynamic() && short(&a.range)) {
             return another("Cortaría una fórmula matricial");
         }
         if !rows && h.filter.as_ref().is_some_and(|g| !g.criteria.is_empty() && short(&g.range)) {
@@ -809,7 +809,8 @@ impl Editor {
             // What changes its result: whoever used what was removed and whoever looks at positions.
             let mut what: BTreeSet<Pos> = BTreeSet::new();
             let g = s.take_graph(l);
-            let mut start: Vec<Pos> = vec![];
+            let mut start: Vec<Pos> = s.fold_arrays(l, i, &short);
+            what.extend(start.iter().copied());
             if n < 0 {
                 start.extend(h.in_range(focus).map(|(f, c)| (i, f, c.col as u32)));
             }
@@ -851,15 +852,17 @@ impl Editor {
         if h.pivots.iter().any(|r| r.f1 >= first_line) {
             return another("Movería una tabla dinámica");
         }
-        if h.matrices.iter().any(|r| (r.f0, r.c0) != (r.f1, r.c1) && pos.iter().any(|p| *p > r.f0 && *p <= r.f1)) {
+        let cut = |r: &Range| pos.iter().any(|p| *p > r.f0 && *p <= r.f1);
+        if h.arrays.wide().any(|a| !a.is_dynamic() && cut(&a.range)) {
             return another("Cortaría una fórmula matricial");
         }
         if self.package.relationships(&self.parts[i]).values().any(|r| matches!(r.kind.as_str(), "control" | "oleObject" | "ctrlProp" | "queryTable")) {
             return another("La hoja tiene controles u objetos incrustados");
         }
+        let folded = self.fold_arrays(l, i, &cut);
         let op = Op::Rows(pos);
         // Formulas that look at positions get a new result, and so does whatever uses them.
-        let mut start: Vec<Pos> = vec![];
+        let mut start: Vec<Pos> = folded;
         for (j, h) in l.sheets.iter().enumerate() {
             for (f, c, _) in &h.formulas {
                 let t = h.formula(*f, *c as u32).unwrap_or_default().to_uppercase();

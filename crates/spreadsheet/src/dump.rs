@@ -27,6 +27,8 @@ pub struct Changes {
     /// Height of the rows that say nothing.
     pub default_height: bool,
     pub show_formulas: bool,
+    /// What marks a formula as a dynamic array in this file (`cm`).
+    pub dynamic: u32,
     /// Relationship to its drawing, if it is new.
     pub drawing: Option<String>,
 }
@@ -62,7 +64,8 @@ fn cell_text(s: &str) -> String {
     escape(&o)
 }
 
-fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, c: u32, what: u8, before: Option<&Chunk>) -> Result<(), Error> {
+#[allow(clippy::too_many_arguments)]
+fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, (f, c): (u32, u32), what: u8, dynamic: u32, before: Option<&Chunk>) -> Result<(), Error> {
     let Some(x) = h.cell(f, c) else { return Ok(()) };
     let style = (x.style > 0).then(|| x.style.to_string());
     if let Some(t) = before.filter(|_| what == STYLE) {
@@ -71,6 +74,7 @@ fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, c: u32, what
         return Ok(());
     }
     let no_value = h.no_value.contains(&(f, c));
+    let array = h.arrays.at(f, c).filter(|a| x.formula && a.fill != crate::arrays::Fill::Table);
     let formula = if !x.formula {
         h.data_tables.iter().find(|t| (t.range.f0, t.range.c0) == (f, c)).map(|t| t.write(pre)).unwrap_or_default()
     } else {
@@ -78,7 +82,10 @@ fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, c: u32, what
             Some(t) if what & CONTENT == 0 => children(t.inside)?.into_iter().find(|e| e.local() == "f").map(|e| e.all(t.inside).to_string()),
             _ => None,
         };
-        original.unwrap_or_else(|| h.formula(f, c).map(|t| format!("<{pre}f>{}</{pre}f>", escape(&t))).unwrap_or_default())
+        original.unwrap_or_else(|| {
+            let array = array.map(|a| format!(" t=\"array\" ref=\"{}\"", a.range.a1())).unwrap_or_default();
+            h.formula(f, c).map(|t| format!("<{pre}f{array}>{}</{pre}f>", escape(&t))).unwrap_or_default()
+        })
     };
     let v = |t: &str| format!("<{pre}v>{t}</{pre}v>");
     let (kind, value) = match x.kind {
@@ -86,6 +93,8 @@ fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, c: u32, what
         Kind::Blank => ("", String::new()),
         Kind::Num => ("", v(&f64::from_bits(x.datum).to_string())),
         Kind::Bool => ("b", v(if x.datum != 0 { "1" } else { "0" })),
+        // Excel gives these two another name in the file and computes them when it opens it.
+        Kind::Error if x.datum == crate::eval::SPILL as u64 || x.datum == crate::eval::CALC as u64 && array.is_some() => ("e", v("#VALUE!")),
         Kind::Error => ("e", v(ERRORS.get(x.datum as usize).map_or("#VALUE!", |e| e.0))),
         _ if x.formula => ("str", v(&cell_text(l.raw(h, x)))),
         Kind::SharedStr => ("s", v(&x.datum.to_string())),
@@ -101,6 +110,9 @@ fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, c: u32, what
         let _ = write!(o, " t=\"{kind}\"");
     }
     o.push_str(&rest);
+    if dynamic > 0 && what & CONTENT != 0 && array.is_some_and(|a| a.is_dynamic()) {
+        let _ = write!(o, " cm=\"{dynamic}\"");
+    }
     if formula.is_empty() && value.is_empty() {
         o.push_str("/>");
     } else {
@@ -148,16 +160,16 @@ fn row(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, k: &Changes, 
             let c = x.attr("r").and_then(cell_ref).map_or(col, |r| r.1);
             col = c + 1;
             while let Some((n, q)) = changes.next_if(|n| n.0 < c) {
-                cell(&mut d, l, h, pre, f, n, q, None)?;
+                cell(&mut d, l, h, pre, (f, n), q, k.dynamic, None)?;
             }
             match changes.next_if(|n| n.0 == c) {
-                Some((_, q)) => cell(&mut d, l, h, pre, f, c, q, Some(&x))?,
+                Some((_, q)) => cell(&mut d, l, h, pre, (f, c), q, k.dynamic, Some(&x))?,
                 None => d.push_str(x.all(t.inside)),
             }
         }
     }
     for (c, q) in changes {
-        cell(&mut d, l, h, pre, f, c, q, None)?;
+        cell(&mut d, l, h, pre, (f, c), q, k.dynamic, None)?;
     }
     if d.is_empty() {
         // A row that says nothing is not needed.
@@ -199,7 +211,7 @@ fn rows(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes) -> Result<Stri
         i = t.end;
         let f = t.attr("r").and_then(|r| r.trim().parse::<u32>().ok()).map_or(n.map_or(0, |n| n + 1), |r| r.saturating_sub(1));
         if n.is_some_and(|n| f <= n) {
-            return every(l, h, pre);
+            return every(l, h, pre, k.dynamic);
         }
         n = Some(f);
         while let Some(x) = touched.next_if(|x| *x < f) {
@@ -223,8 +235,8 @@ fn rows(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes) -> Result<Stri
     Ok(o)
 }
 /// For sheets with rows out of order: all of them are written again.
-fn every(l: &Workbook, h: &Sheet, pre: &str) -> Result<String, Error> {
-    let mut k = Changes::default();
+fn every(l: &Workbook, h: &Sheet, pre: &str, dynamic: u32) -> Result<String, Error> {
+    let mut k = Changes { dynamic, ..Default::default() };
     for (i, f) in h.rows.iter().enumerate() {
         k.rows.insert(f.num, (Some((h.height.size(f.num) as f32, false)), f.style.is_some()));
         for c in h.row_range(i) {

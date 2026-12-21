@@ -444,6 +444,12 @@ Elige una sola columna	Wählen Sie eine einzelne Spalte aus
 No hay nada que separar con eso	Damit gibt es nichts zu trennen
 La hoja está protegida: estas celdas no se pueden cambiar	Das Blatt ist geschützt: Diese Zellen können nicht geändert werden
 Esta celda es parte de una fórmula matricial y no se puede cambiar aquí	Diese Zelle gehört zu einer Matrixformel und kann hier nicht geändert werden
+Las fórmulas matriciales de varias celdas no pueden ir en una tabla	Matrixformeln über mehrere Zellen sind in einer Tabelle nicht möglich
+Las fórmulas matriciales no pueden ocupar celdas combinadas	Matrixformeln können keine verbundenen Zellen belegen
+Un CSV no guarda fórmulas: guárdalo como Excel para usarlas	Eine CSV-Datei speichert keine Formeln: als Excel speichern, um sie zu verwenden
+No se puede ordenar con fórmulas matriciales que ocupan varias filas	Sortieren ist mit Matrixformeln über mehrere Zeilen nicht möglich
+las fórmulas matriciales de «{}»	die Matrixformeln von „{}“
+metadatos no válidos	ungültige Metadaten
 Las tablas dinámicas no se pueden cambiar aquí	Pivot-Tabellen können hier nicht geändert werden
 Es la cabecera de una tabla: para cambiarla usa «Ver con LibreOffice» o Excel	Das ist die Überschrift einer Tabelle: Zum Ändern verwenden Sie „Mit LibreOffice ansehen“ oder Excel
 Una celda admite como mucho 32.767 caracteres	Eine Zelle fasst höchstens 32.767 Zeichen

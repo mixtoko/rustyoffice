@@ -444,6 +444,12 @@ Elige una sola columna	Escolha uma só coluna
 No hay nada que separar con eso	Não há nada para separar com isso
 La hoja está protegida: estas celdas no se pueden cambiar	A folha está protegida: estas células não podem ser alteradas
 Esta celda es parte de una fórmula matricial y no se puede cambiar aquí	Esta célula faz parte de uma fórmula matricial e não pode ser alterada aqui
+Las fórmulas matriciales de varias celdas no pueden ir en una tabla	As fórmulas matriciais de várias células não podem estar numa tabela
+Las fórmulas matriciales no pueden ocupar celdas combinadas	As fórmulas matriciais não podem ocupar células unidas
+Un CSV no guarda fórmulas: guárdalo como Excel para usarlas	Um CSV não guarda fórmulas: guarde-o como Excel para as usar
+No se puede ordenar con fórmulas matriciales que ocupan varias filas	Não é possível ordenar com fórmulas matriciais que ocupam várias linhas
+las fórmulas matriciales de «{}»	as fórmulas matriciais de «{}»
+metadatos no válidos	metadados inválidos
 Las tablas dinámicas no se pueden cambiar aquí	As tabelas dinâmicas não podem ser alteradas aqui
 Es la cabecera de una tabla: para cambiarla usa «Ver con LibreOffice» o Excel	É o cabeçalho de uma tabela: para o alterar, use «Ver com o LibreOffice» ou o Excel
 Una celda admite como mucho 32.767 caracteres	Uma célula admite no máximo 32.767 carateres

@@ -229,7 +229,7 @@ Hoja activa	Planilha ativa
 La que se ve	Slide atual
 Marcadores con las diapositivas	Marcadores para os slides
 Marcadores con las hojas	Marcadores para as planilhas
-No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.	Não há impressoras CUPS: você pode abri-lo no visualizador de PDF e imprimir a partir dele.
+No hay impresoras: puedes abrirlo en el visor de PDF e imprimir desde ahí.	Não há impressoras: você pode abri-lo no visualizador de PDF e imprimir a partir dele.
 Preparando la vista previa…	Preparando a visualização…
 Todo el libro	Toda a planilha
 Una cara	Um lado
@@ -845,6 +845,8 @@ la contraseña es demasiado larga o tiene caracteres que no valen	a senha é lon
 las contraseñas no coinciden	as senhas não coincidem
 un archivo PDF/A no puede llevar contraseña	um arquivo PDF/A não pode ter senha
 {} ppp	{} DPI
+Bandeja	Bandeja
+La impresora no lo admite ({}): se abre en el visor de PDF	A impressora não o aceita ({}): ele será aberto no visualizador de PDF
 # Calc: data tools
 Errores de la hoja…	Erros da planilha…
 Errores de la hoja	Erros da planilha
@@ -885,3 +887,6 @@ Ponencia de un congreso	Artigo de congresso
 Relleno hasta el número	Preenchimento até o número
 Las notas empiezan en un número de 1 a 9999	As notas começam em um número de 1 a 9999
 Bordes…	Bordas…
+«{}» se está imprimiendo	“{}” está sendo impresso
+Si se cierra ahora, la impresión queda a medias.	Se fechar agora, a impressão ficará pela metade.
+Espera a que acabe de imprimirse	Aguarde o fim da impressão

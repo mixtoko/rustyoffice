@@ -45,12 +45,12 @@ pub struct Fontconfig {
 
 impl Fontconfig {
     pub fn new() -> Option<Self> {
-        let f = Self::from_dirs(&dirs(), PREFERRED);
+        let f = Self::from_dirs(&dirs(), files(), PREFERRED);
         (!f.list.is_empty()).then_some(f)
     }
-    fn from_dirs(c: &[PathBuf], preferred: &'static [&'static str]) -> Self {
+    /// `files`: loose ones, besides those in the folders.
+    fn from_dirs(c: &[PathBuf], mut files: Vec<PathBuf>, preferred: &'static [&'static str]) -> Self {
         let mut list = vec![];
-        let mut files = vec![];
         for d in c {
             walk(d, 0, &mut files);
         }
@@ -105,6 +105,8 @@ mod system {
         }
         v
     }
+    /// Those left where they were and only registered.
+    pub use crate::font_registry::files;
 }
 #[cfg(target_os = "macos")]
 mod system {
@@ -116,11 +118,19 @@ mod system {
         "Geeza Pro", "Arial Hebrew", "Thonburi", "STIX Two Math", "Arial Unicode MS",
     ];
     pub fn dirs() -> Vec<std::path::PathBuf> {
-        let mut v: Vec<std::path::PathBuf> = vec!["/System/Library/Fonts".into(), "/Library/Fonts".into()];
+        let mut v: Vec<std::path::PathBuf> = vec!["/System/Library/Fonts".into(), "/Library/Fonts".into(), "/Network/Library/Fonts".into()];
         if let Some(h) = std::env::var_os("HOME") {
             v.push(std::path::Path::new(&h).join("Library/Fonts"));
         }
+        // The ones the system downloads when they are first asked for: many of the East Asian
+        // ones, and most of those of Pages and Keynote. The folder has a number at the end.
+        if let Ok(l) = std::fs::read_dir("/System/Library/AssetsV2") {
+            v.extend(l.flatten().filter(|e| e.file_name().to_string_lossy().starts_with("com_apple_MobileAsset_Font")).map(|e| e.path()));
+        }
         v
+    }
+    pub fn files() -> Vec<std::path::PathBuf> {
+        vec![]
     }
 }
 #[cfg(not(any(windows, target_os = "macos")))]
@@ -133,8 +143,11 @@ mod system {
     pub fn dirs() -> Vec<std::path::PathBuf> {
         vec!["/usr/share/fonts".into()]
     }
+    pub fn files() -> Vec<std::path::PathBuf> {
+        vec![]
+    }
 }
-use system::{dirs, MONO, PREFERRED, SANS, SERIF};
+use system::{dirs, files, MONO, PREFERRED, SANS, SERIF};
 
 fn walk(d: &Path, level: u32, v: &mut Vec<PathBuf>) {
     // macOS keeps many in /System/Library/Fonts/Supplemental; deeper is not needed.
@@ -254,7 +267,7 @@ mod tests {
     /// A catalogue with the bundled fonts, to test without depending on the system.
     fn included() -> Fontconfig {
         let d = Path::new(env!("CARGO_MANIFEST_DIR")).join("fonts");
-        Fontconfig::from_dirs(&[d], &["Caladea", "Carlito"])
+        Fontconfig::from_dirs(&[d], vec![], &["Caladea", "Carlito"])
     }
     #[test]
     fn finds_by_family_weight_and_slant() {
@@ -292,8 +305,11 @@ mod tests {
         std::fs::write(d.join("a/rota.ttf"), b"no soy una fuente").unwrap();
         std::fs::write(d.join("a/b/vacia.otf"), b"").unwrap();
         std::fs::write(d.join("a/b/nada.TTC"), b"ttcf\0\0\0\0").unwrap();
-        let fc = Fontconfig::from_dirs(&[d.clone(), d.join("no-existe")], &[]);
+        let fc = Fontconfig::from_dirs(&[d.clone(), d.join("no-existe")], vec![], &[]);
         assert!(fc.list.is_empty());
+        // A loose file counts too, and only once.
+        let loose = Path::new(env!("CARGO_MANIFEST_DIR")).join("fonts/Carlito-Regular.ttf");
+        assert_eq!(Fontconfig::from_dirs(&[d.clone()], vec![loose.clone(), loose, d.join("no-existe.ttf")], &[]).list.len(), 1);
         let mut p = Pattern::new(&fc).unwrap();
         p.add_string(FC_FAMILY, c"x").unwrap();
         assert_eq!(p.font_match().unwrap().filename(), Err(FontconfigError));

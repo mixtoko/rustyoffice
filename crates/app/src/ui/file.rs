@@ -71,6 +71,7 @@ impl App {
             editor: None,
             cell: None,
             pdf: false,
+            printing: false,
             props: None,
             password: None,
             modify: Default::default(),
@@ -313,7 +314,9 @@ impl App {
         match std::mem::replace(&mut self.following, After::Nothing) {
             After::Nothing => None,
             After::Close => {
-                self.close(self.current);
+                if !self.ask_printing(Some(self.current), After::Close) {
+                    self.close(self.current);
+                }
                 None
             }
             After::Quit => self.quit(),
@@ -330,6 +333,9 @@ impl App {
                 return;
             }
         }
+        if self.ask_printing(Some(i), After::Close) {
+            return;
+        }
         if self.tabs.get(i).is_some_and(|p| p.is_modified()) {
             self.choose(i);
             self.ask_save(Action::DontSave(After::Close), Action::SaveThen(After::Close));
@@ -342,13 +348,20 @@ impl App {
         let t = p.title.clone();
         self.prompt = Some(Prompt { de: Some(p.id), text: trf!("¿Guardar los cambios de «{}»?", t), detail: "Si no los guardas, se pierden.".into(), buttons: vec![("Guardar", on), ("No guardar", no), ("Cancelar", Action::Cancelled)] });
     }
-    /// Quits if nothing is left unsaved; if something is, shows it and asks.
+    /// Anything to ask about before quitting.
+    pub fn unsaved(&self) -> bool {
+        self.any_printing() || self.tabs.iter().any(|p| p.cell.is_some() || p.is_modified())
+    }
+    /// Quits if nothing is left unsaved or half printed; if something is, shows it and asks.
     pub fn quit(&mut self) -> Option<WindowCommand> {
         while let Some(i) = self.tabs.iter().position(|p| p.cell.is_some()) {
             self.choose(i);
             if !self.confirm_cell(0, 0) {
                 return None;
             }
+        }
+        if self.ask_printing(None, After::Quit) {
+            return None;
         }
         match self.tabs.iter().position(|p| p.is_modified()) {
             None => {

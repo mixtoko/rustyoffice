@@ -8,35 +8,9 @@
 //! (unlinked) on other systems with `RUSTFLAGS="--cfg clip_check" cargo check`.
 #![cfg_attr(not(target_os = "macos"), allow(dead_code))]
 use crate::clip::{self, Offer};
-use std::ffi::{c_char, c_void, CStr};
+use super::objc::*;
+use std::ffi::c_void;
 use std::sync::{Arc, Mutex};
-
-type Id = *mut c_void;
-type Sel = *const c_void;
-#[cfg_attr(target_os = "macos", link(name = "objc"))]
-extern "C" {
-    fn objc_getClass(name: *const c_char) -> Id;
-    fn sel_registerName(name: *const c_char) -> Sel;
-    fn objc_allocateClassPair(superclass: Id, name: *const c_char, extra: usize) -> Id;
-    fn objc_registerClassPair(class: Id);
-    fn class_addMethod(class: Id, sel: Sel, imp: *const c_void, kinds: *const c_char) -> i8;
-    fn objc_msgSend();
-}
-fn sel(n: &CStr) -> Sel {
-    // SAFETY: the name is a valid C string.
-    unsafe { sel_registerName(n.as_ptr()) }
-}
-fn class(n: &CStr) -> Id {
-    // SAFETY: as above.
-    unsafe { objc_getClass(n.as_ptr()) }
-}
-/// `objc_msgSend` with the real signature of each message, as Apple requires on arm64.
-macro_rules! message {
-    ($o:expr, $s:literal $(, $a:expr => $t:ty)* ; $r:ty) => {{
-        let f: unsafe extern "C" fn(Id, Sel $(, $t)*) -> $r = std::mem::transmute(objc_msgSend as unsafe extern "C" fn());
-        f($o, sel($s) $(, $a)*)
-    }};
-}
 
 /// Pasteboard types (UTIs) for the formats the app knows.
 const TEXT: &str = "public.utf8-plain-text";
@@ -68,27 +42,6 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// An autoreleased NSString.
-///
-/// # Safety
-/// On a thread with an autorelease pool (the main thread, inside the event loop).
-unsafe fn ns_string(s: &str) -> Id {
-    let t = message!(class(c"NSString"), c"alloc"; Id);
-    // 4 = NSUTF8StringEncoding.
-    let t = message!(t, c"initWithBytes:length:encoding:", s.as_ptr() => *const u8, s.len() => usize, 4usize => usize; Id);
-    if !t.is_null() {
-        message!(t, c"autorelease"; Id);
-    }
-    t
-}
-/// The text of an NSString.
-unsafe fn rust_string(t: Id) -> Option<String> {
-    if t.is_null() {
-        return None;
-    }
-    let c = message!(t, c"UTF8String"; *const c_char);
-    (!c.is_null()).then(|| CStr::from_ptr(c).to_string_lossy().into_owned())
-}
 fn general() -> Id {
     // SAFETY: a class message with no arguments.
     unsafe { message!(class(c"NSPasteboard"), c"generalPasteboard"; Id) }

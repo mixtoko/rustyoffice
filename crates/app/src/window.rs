@@ -16,6 +16,7 @@ use crate::component::Component;
 type Surface = softbuffer::Surface<Rc<Window>, Rc<Window>>;
 mod x11;
 mod access;
+mod native;
 
 /// What the window shows: a component with its tabs, or the launcher.
 pub trait Screen {
@@ -108,6 +109,34 @@ pub trait Screen {
     fn access_tree(&mut self) -> accesskit::TreeUpdate {
         crate::ui::access::window_only(&self.title())
     }
+    /// Text being composed with an input method, and the part it marks.
+    fn compose(&mut self, _text: String, _mark: Option<(usize, usize)>) {}
+    /// Where the text cursor is.
+    fn caret_area(&mut self) -> [f32; 4] {
+        [0.; 4]
+    }
+    /// The keyboard is in a password.
+    fn in_password(&self) -> bool {
+        false
+    }
+    fn is_dark(&self) -> bool;
+    fn is_sheet(&self) -> bool {
+        false
+    }
+    /// There are changes that closing would lose.
+    fn unsaved(&self) -> bool {
+        false
+    }
+    /// The menu bar of a Mac, what it depends on, and what its entries do.
+    fn menubar(&self) -> Vec<crate::ui::menubar::Menu> {
+        crate::ui::menubar::basic(Component::from_id(self.id()).unwrap_or_default())
+    }
+    fn menubar_stamp(&self) -> (u8, bool) {
+        (crate::lang::lang() as u8, false)
+    }
+    fn menubar_order(&mut self, o: crate::ui::menubar::Order) -> Option<WindowCommand> where Self: Sized {
+        crate::ui::menubar::basic_order(self, o)
+    }
     /// A screen reader pressed, focused or typed into something.
     fn access_action(&mut self, _r: accesskit::ActionRequest) -> Option<WindowCommand> {
         None
@@ -189,6 +218,10 @@ impl Screen for App {
         App::quit(self)
     }
     fn flush(&mut self) {
+        // The Dock of a Mac quits without coming through `quit`.
+        if !self.unsaved() {
+            self.finish_recovery();
+        }
         self.password_exit();
         self.shared_exit();
         self.tabs.clear()
@@ -238,6 +271,33 @@ impl Screen for App {
     fn access_tree(&mut self) -> accesskit::TreeUpdate {
         App::access_tree(self)
     }
+    fn compose(&mut self, text: String, mark: Option<(usize, usize)>) {
+        App::compose(self, text, mark)
+    }
+    fn caret_area(&mut self) -> [f32; 4] {
+        App::caret_area(self)
+    }
+    fn in_password(&self) -> bool {
+        App::in_password(self)
+    }
+    fn is_dark(&self) -> bool {
+        self.dark
+    }
+    fn is_sheet(&self) -> bool {
+        matches!(self.view(), Some(crate::ui::View::Sheet(_)))
+    }
+    fn unsaved(&self) -> bool {
+        App::unsaved(self)
+    }
+    fn menubar(&self) -> Vec<crate::ui::menubar::Menu> {
+        App::menubar(self)
+    }
+    fn menubar_stamp(&self) -> (u8, bool) {
+        App::menubar_stamp(self)
+    }
+    fn menubar_order(&mut self, o: crate::ui::menubar::Order) -> Option<WindowCommand> {
+        App::menubar_order(self, o)
+    }
     fn access_action(&mut self, r: accesskit::ActionRequest) -> Option<WindowCommand> {
         App::access_action(self, r)
     }
@@ -265,6 +325,7 @@ struct Frame<P: Screen> {
     /// Screen readers (`a11y`); on Linux it is made after the first frame.
     access: Option<crate::a11y::Adapter>,
     access_later: bool,
+    native: native::State,
 }
 
 /// Opens a component's window with its files.
@@ -327,6 +388,7 @@ fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool
         hidden: false,
         access: None,
         access_later: true,
+        native: Default::default(),
     };
     event_loop.run_app(&mut m).map_err(|e| e.to_string())
 }
@@ -352,6 +414,7 @@ impl<P: Screen> Frame<P> {
             self.title = t;
         }
         self.access_frame();
+        self.native_frame();
         if let (Some(t), Some(full)) = (self.measure, self.app.length()) {
             eprintln!("{} ms{}", t.elapsed().as_millis(), if full { " (completo)" } else { " (primer contenido)" });
             if full {
@@ -466,7 +529,7 @@ impl<P: Screen> Frame<P> {
             Some(WindowCommand::SaveAs { id, name, folder, pdf, purpose }) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
-                    let mut d = rfd::FileDialog::new().set_title(crate::lang::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(&name);
+                    let mut d = rfd::FileDialog::new().set_title(crate::lang::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(crate::platform::rules::file_name(&name, cfg!(windows)));
                     let ext = name.rsplit_once('.').map_or("", |x| x.1).to_string();
                     d = match ext.as_str() {
                         "pdf" => d.add_filter(crate::lang::tr("PDF"), &["pdf"]),
@@ -654,8 +717,20 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
         if let Event::Access(r) = ev {
             return self.access_request(e, r);
         }
+        if let Event::Menu(o) = ev {
+            let o = self.app.menubar_order(o);
+            return self.run_request(e, o);
+        }
+        if let Event::Quit = ev {
+            let o = self.app.quit();
+            return self.run_request(e, o);
+        }
         if matches!(&ev, Event::Open(_)) {
             if let Some((w, _)) = &self.window {
+                // A minimised window takes no focus.
+                if w.is_minimized() == Some(true) {
+                    w.set_minimized(false);
+                }
                 w.focus_window();
                 if !w.has_focus() {
                     w.request_user_attention(Some(UserAttentionType::Informational));
@@ -701,6 +776,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             a.process_event(w, &ev);
         }
         let scale = self.window.as_ref().map_or(1., |v| v.0.scale_factor() as f32);
+        let Some(ev) = self.native_event(e, ev) else { return };
         match ev {
             WindowEvent::CloseRequested => {
                 let o = self.app.quit();
@@ -730,6 +806,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             }
             WindowEvent::ModifiersChanged(m) => {
                 let s = m.state();
+                self.native.held = s;
                 self.mods = Mods { ctrl: crate::platform::ctrl(s), shift: s.shift_key(), alt: s.alt_key() };
                 self.app.modifiers(self.mods);
             }
@@ -763,6 +840,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
             }
             WindowEvent::MouseInput { state, button, .. } => {
                 let (x, y) = self.mouse;
+                let button = self.native.button(button, state);
                 match (button, state) {
                     (MouseButton::Left, ElementState::Pressed) => {
                         let (t, p, n) = self.click;
@@ -836,12 +914,13 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
                     },
                     _ => return,
                 };
+                let (k, mods) = crate::platform::key(k, self.native.held, self.app.is_sheet());
                 let numpad = event.physical_key == winit::keyboard::PhysicalKey::Code(winit::keyboard::KeyCode::NumpadDecimal);
                 let text = match event.text.as_deref() {
                     Some(".") if numpad && self.app.decimal_comma() => Some(","),
                     t => t,
                 };
-                let o = self.app.key(k, self.mods, text);
+                let o = self.app.key(k, mods, text);
                 self.run_request(e, o);
                 self.selection_changed();
             }

@@ -89,6 +89,10 @@ fn to_excel_name(n: &str) -> String {
     if u.starts_with("ORG.LIBREOFFICE.") {
         return format!("_xlfn.{u}");
     }
+    // A function of Excel LibreOffice does not know: it writes the name as it found it.
+    if let Some(x) = u.strip_prefix("_XLFN.") {
+        return format!("_xlfn.{x}");
+    }
     if NEW_FUNCS.contains(&u.as_str()) {
         return format!("_xlfn.{u}");
     }

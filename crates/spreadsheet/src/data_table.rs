@@ -1,5 +1,6 @@
 //! Multiple operations (the «data tables» of Excel): what some formulas give for a list of
 //! values of one cell, or for the values of two.
+use crate::arrays::{Array, Fill};
 use crate::edit::{Content, Editor, R};
 use crate::eval::{cell_value, Value};
 use crate::recalc::{Pos, Snapshot};
@@ -167,13 +168,14 @@ impl Editor {
             }
             .into());
         }
-        if h.matrices.iter().any(|m| m.f0 <= t.range.f1 && m.f1 >= t.range.f0 && m.c0 <= t.range.c1 && m.c1 >= t.range.c0) {
+        if h.arrays.iter().any(|a| crate::areas::intersect(a.range, t.range).is_some()) {
             return Err("Ahí ya hay una fórmula matricial u otras operaciones múltiples".into());
         }
         self.whole(l, (i, r), |s, l| {
             let h = Arc::make_mut(&mut l.sheets[i]);
             h.data_tables.push(t);
-            h.matrices.push(t.range);
+            let p = (t.range.f0, t.range.c0);
+            h.arrays.set(p, Some(Array { range: t.range, fill: Fill::Table, ..Array::single(p.0, p.1) }));
             s.compute_table(l, i, &t).map(|_| ())
         })
     }
@@ -187,7 +189,7 @@ impl Editor {
         self.whole(l, (i, r), |s, l| {
             let h = Arc::make_mut(&mut l.sheets[i]);
             h.data_tables.retain(|t| !gone.contains(t));
-            h.matrices.retain(|m| !gone.iter().any(|t| t.range == *m));
+            gone.iter().for_each(|t| h.arrays.set((t.range.f0, t.range.c0), None));
             let v = gone.iter().flat_map(|t| (t.range.f0..=t.range.f1).flat_map(|f| (t.range.c0..=t.range.c1).map(move |c| (f, c))));
             let v = v.map(|(f, c)| (f, c, Some(Content::from_value(cell_value(l, &l.sheets[i], f, c))), None)).collect();
             s.change_unrecorded(l, vec![(i, v)]).map(|_| ())

@@ -795,7 +795,6 @@ CUPS no está instalado	CUPS is not installed
 Carta	Letter
 Oficio	Legal
 error desconocido	unknown error
-este sistema no imprime con CUPS	this system does not print with CUPS
  (solo las primeras 3000 páginas)	 (only the first 3000 pages)
  (predeterminada)	 (default)
 1 hoja de papel	1 sheet of paper
@@ -826,7 +825,7 @@ Marcadores con las diapositivas	Bookmarks for slides
 Marcadores con las hojas	Bookmarks for sheets
 Marcadores con los títulos	Bookmarks for headings
 Nada que imprimir	Nothing to print
-No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.	There are no CUPS printers: you can open it in the PDF viewer and print from there.
+No hay impresoras: puedes abrirlo en el visor de PDF e imprimir desde ahí.	There are no printers: you can open it in the PDF viewer and print from there.
 No hay ninguna impresora	There are no printers
 Orientación	Orientation
 Papel	Paper
@@ -2555,6 +2554,8 @@ Buscar siguiente	Find next
 Cambiar mayúsculas y minúsculas	Cycle case
 Control de cambios	Track changes
 Editar la celda	Edit the cell
+Es una fórmula matricial: confirma el cambio con Ctrl+Mayús+Intro	It is an array formula: confirm the change with Ctrl+Shift+Enter
+Fórmula matricial en las celdas elegidas	Array formula in the selected cells
 Fecha de hoy	Today's date
 Fijar la referencia ($)	Make the reference absolute ($)
 Filtro	Filter
@@ -3000,6 +3001,16 @@ no hay páginas impares entre las elegidas	there are no odd pages among the chos
 no hay páginas pares entre las elegidas	there are no even pages among the chosen ones
 un archivo PDF/A no puede llevar contraseña	a PDF/A file cannot have a password
 {} ppp	{} DPI
+Abrir reciente	Open Recent
+Minimizar	Minimize
+Mostrar todo	Show All
+Ocultar los demás	Hide Others
+Ocultar {}	Hide {}
+Salir de {}	Quit {}
+Traer todo al frente	Bring All to Front
+Ventana	Window
+Bandeja	Tray
+La impresora no lo admite ({}): se abre en el visor de PDF	The printer does not take it ({}): opening it in the PDF viewer
 # Calc: data tools
 Análisis estadístico…	Statistical analysis…
 Calcular y analizar	Calculate and analyse
@@ -3260,3 +3271,10 @@ Sin línea	No Line
 Bordes…	Borders…
 Distribuir columnas	Distribute Columns
 Distribuir filas	Distribute Rows
+«{}» se está imprimiendo	“{}” is being printed
+Si se cierra ahora, la impresión queda a medias.	Closing now would cut the printing short.
+Cerrar al acabar	Close When Done
+Cancelar la impresión	Cancel Printing
+Se cerrará cuando acabe de imprimirse	It will close when it has been printed
+Espera a que acabe de imprimirse	Wait until it has been printed
+la impresora no ha aceptado la página	the printer did not take the page

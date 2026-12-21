@@ -88,7 +88,7 @@ impl Editor {
         if h.pivots.iter().enumerate().any(|(j, r)| Some(j) != custom && intersects(r, &all)) {
             return Err("Ahí ya hay otra tabla dinámica".into());
         }
-        if h.tables.iter().any(|t| intersects(&t.range, &all)) || h.merged.iter().any(|m| intersects(m, &all)) || h.matrices.iter().any(|m| intersects(m, &all)) {
+        if h.tables.iter().any(|t| intersects(&t.range, &all)) || h.merged.iter().any(|m| intersects(m, &all)) || h.arrays.iter().any(|a| intersects(&a.range, &all)) {
             return Err("Ahí hay una tabla o celdas combinadas: elige otro sitio".into());
         }
         let old = |f: u32, c: u32| before.is_some_and(|a| a.contains(f, c));
@@ -137,6 +137,8 @@ impl Editor {
         // The table's cells cannot be changed by hand: they are unlocked while being written.
         let h = Arc::make_mut(&mut l.sheets[i]);
         let saved_ones = std::mem::take(&mut h.pivots);
+        // From now on its cells tell what they are of.
+        h.pivot_layouts.retain(|p| !intersects(&p.range, &all) && !old(p.range.f1, p.range.c1));
         let r = self.change_unrecorded(l, vec![(i, v.into_iter().map(|((f, c), (x, e))| (f, c, Some(x), Some(e))).collect())]);
         Arc::make_mut(&mut l.sheets[i]).pivots = saved_ones;
         r?;

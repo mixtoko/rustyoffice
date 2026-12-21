@@ -247,6 +247,9 @@ impl Editor {
                     continue;
                 }
                 let mut new = x.map(|x| x.3.clone()).unwrap_or_else(Content::empty);
+                if let (true, crate::edit::Fills::Fixed(rows, cols)) = (p.transpose, new.array) {
+                    new.array = crate::edit::Fills::Fixed(cols, rows);
+                }
                 if let Some(t) = new.formula.take() {
                     let de = (o.f0 + ko.0, o.c0 + ko.1);
                     new.formula = Some(if p.transpose {
@@ -256,7 +259,7 @@ impl Editor {
                         functions::shift(&t, f as i64 - de.0 as i64, c as i64 - de.1 as i64)
                     });
                 }
-                if matches!(p.what, Paste::Values | Paste::ValuesFormats) && new.formula.is_some() {
+                if matches!(p.what, Paste::Values | Paste::ValuesFormats) && (new.formula.is_some() || new.covered) {
                     new = Content::from_value(x.map(|x| x.4.clone()).unwrap_or(Value::Empty));
                 }
                 if p.operation != Operation::Nothing {

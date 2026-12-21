@@ -95,8 +95,31 @@ type GroupsKey = (usize, Rect, Option<(usize, Rect)>);
 pub struct Cache {
     lists: RefCell<HashMap<(usize, Rect), Rc<List>>>,
     groups: RefCell<HashMap<GroupsKey, Rc<HashMap<Key, Group>>>>,
+    /// Rows in use without what arrays fill, which a calculation does not change.
+    rows: std::cell::Cell<Option<u32>>,
+    /// The arrays that go furthest down in a range.
+    tops: RefCell<HashMap<(usize, Rect), Tops>>,
 }
+/// The last one, and the next for when that is the one being computed.
+pub(super) type Tops = [Option<Range>; 2];
 impl Cache {
+    pub(super) fn rows(&self, f: impl FnOnce() -> u32) -> u32 {
+        self.rows.get().unwrap_or_else(|| {
+            let n = f();
+            self.rows.set(Some(n));
+            n
+        })
+    }
+    pub(super) fn tops(&self, h: usize, r: Range, f: impl FnOnce() -> Tops) -> Tops {
+        *self.tops.borrow_mut().entry((h, box_of(&r))).or_insert_with(f)
+    }
+    /// The same for all the cells of a range.
+    pub(crate) fn invalidate_range(&self, h: usize, r: Range) {
+        self.tops.borrow_mut().clear();
+        let touches = |k: &Rect| k.0 <= r.f1 && k.2 >= r.f0 && k.1 <= r.c1 && k.3 >= r.c0;
+        self.lists.borrow_mut().retain(|k, _| !(k.0 == h && touches(&k.1)));
+        self.groups.borrow_mut().retain(|k, _| !(k.0 == h && touches(&k.1) || k.2.is_some_and(|s| s.0 == h && touches(&s.1))));
+    }
     /// That cell has changed: whatever included it is no longer valid.
     pub fn invalidate(&self, (h, f, c): (usize, u32, u32)) {
         let inside = |k: &Rect| (k.0..=k.2).contains(&f) && (k.1..=k.3).contains(&c);
@@ -112,7 +135,7 @@ impl Cache {
 }
 
 impl<'a> Ctx<'a> {
-    fn index_of(&self, h: &Sheet) -> usize {
+    pub(super) fn index_of(&self, h: &Sheet) -> usize {
         self.workbook.sheets.iter().position(|x| std::ptr::eq(&**x, h)).unwrap_or(usize::MAX)
     }
     /// The list of a range, kept for the following formulas.

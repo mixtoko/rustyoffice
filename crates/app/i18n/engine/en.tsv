@@ -445,6 +445,12 @@ Elige una sola columna	Select a single column
 No hay nada que separar con eso	There is nothing to split with that
 La hoja está protegida: estas celdas no se pueden cambiar	The sheet is protected: these cells cannot be changed
 Esta celda es parte de una fórmula matricial y no se puede cambiar aquí	This cell is part of an array formula and cannot be changed here
+Las fórmulas matriciales de varias celdas no pueden ir en una tabla	Array formulas over several cells cannot be in a table
+Las fórmulas matriciales no pueden ocupar celdas combinadas	Array formulas cannot take merged cells
+Un CSV no guarda fórmulas: guárdalo como Excel para usarlas	A CSV does not keep formulas: save it as Excel to use them
+No se puede ordenar con fórmulas matriciales que ocupan varias filas	Cannot sort with array formulas that take several rows
+las fórmulas matriciales de «{}»	the array formulas of “{}”
+metadatos no válidos	invalid metadata
 Las tablas dinámicas no se pueden cambiar aquí	Pivot tables cannot be changed here
 Es la cabecera de una tabla: para cambiarla usa «Ver con LibreOffice» o Excel	This is a table header: use “View with LibreOffice” or Excel to change it
 Una celda admite como mucho 32.767 caracteres	A cell holds at most 32,767 characters
