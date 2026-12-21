@@ -108,6 +108,8 @@ struct Ods {
     active: Option<String>,
     gridlines: Option<bool>,
     date1904: bool,
+    /// Some array takes the cells it needs.
+    dynamic: bool,
     validations: HashMap<String, Node>,
     bases: Vec<Node>,
     not_a_sheet: bool,
@@ -301,6 +303,9 @@ struct CellAttrs {
     rspan: u32,
     merged_cols: u32,
     merged_rows: u32,
+    /// Marks of this program: a dynamic array, and a formula others do not understand.
+    spill: bool,
+    source: String,
 }
 impl CellAttrs {
     fn read<R: Read>(&mut self, l: &Reader<R>) {
@@ -310,6 +315,8 @@ impl CellAttrs {
         self.date.clear();
         self.time.clear();
         self.logical.clear();
+        self.source.clear();
+        self.spill = false;
         self.string = None;
         self.formula.clear();
         self.calc.clear();
@@ -333,6 +340,8 @@ impl CellAttrs {
                 b"number-rows-spanned" => self.rspan = num(v),
                 b"number-matrix-columns-spanned" => self.merged_cols = num(v),
                 b"number-matrix-rows-spanned" => self.merged_rows = num(v),
+                b"spill" if k.starts_with(b"ro:") => self.spill = v == b"true",
+                b"source" if k.starts_with(b"ro:") => self.source.push_str(&unescape(v)),
                 _ => {}
             }
         }
@@ -381,6 +390,7 @@ struct CellX {
     v: String,
     f: String,
     matrix: Option<(u32, u32)>,
+    dynamic: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Default)]
@@ -1349,7 +1359,7 @@ impl Ods {
                         }
                         cell.s = xf;
                         for j in 0..n {
-                            let mut c = CellX { col: col + j, s: xf, kind: cell.kind, matrix: cell.matrix, ..Default::default() };
+                            let mut c = CellX { col: col + j, s: xf, kind: cell.kind, matrix: cell.matrix, dynamic: cell.dynamic, ..Default::default() };
                             c.v.push_str(&cell.v);
                             c.f.push_str(&cell.f);
                             Self::set(st, c);
@@ -1493,6 +1503,9 @@ impl Ods {
                 Kind::Error => o.push_str(" t=\"e\""),
                 _ => {}
             }
+            if c.dynamic {
+                o.push_str(" cm=\"1\"");
+            }
             if c.kind == Kind::Blank && c.f.is_empty() {
                 o.push_str("/>");
                 continue;
@@ -1597,11 +1610,13 @@ impl Ods {
     /// Value of a cell into `cell`; returns whether it has anything (value or formula).
     fn value(&mut self, a: &CellAttrs, c: &Content, x: &mut CellX, row: u32, col: u32) -> bool {
         if !a.formula.is_empty() {
-            match formulas::to_excel(&a.formula) {
+            match formulas::to_excel(if a.source.is_empty() { &a.formula } else { &a.source }) {
                 Ok(f) => {
                     x.f = f;
                     if a.merged_cols > 0 || a.merged_rows > 0 {
                         x.matrix = Some((a.merged_rows.max(1), a.merged_cols.max(1)));
+                        x.dynamic = a.spill;
+                        self.dynamic |= a.spill;
                     }
                 }
                 Err(e) => self.warning(&format!("Hay fórmulas que no se pueden traducir ({e}): se queda su último valor.")),
@@ -2068,6 +2083,11 @@ impl Ods {
         }
         let _ = sheet_names;
         let n = self.x.xfs.len();
+        if self.dynamic {
+            workbook_rels.push_str(&format!("<Relationship Id=\"rId{}\" Type=\"{R}/sheetMetadata\" Target=\"metadata.xml\"/>", 100_000 + 3));
+            kinds.push_str(&format!("<Override PartName=\"/xl/metadata.xml\" ContentType=\"{T}.spreadsheetml.sheetMetadata+xml\"/>"));
+            set(&mut z, "xl/metadata.xml", super::arrays::METADATA.as_bytes(), true)?;
+        }
         workbook_rels.push_str(&format!("<Relationship Id=\"rId{}\" Type=\"{R}/styles\" Target=\"styles.xml\"/><Relationship Id=\"rId{}\" Type=\"{R}/sharedStrings\" Target=\"sharedStrings.xml\"/></Relationships>", 100_000 + 1, 100_000 + 2));
         let _ = n;
         kinds.push_str("</Types>");

@@ -7,6 +7,7 @@
 use crate::ConvResult;
 
 pub(crate) mod formulas;
+mod arrays;
 mod read_ods;
 mod write_ods;
 mod protection;

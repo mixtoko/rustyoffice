@@ -2,7 +2,7 @@ use super::tests::Bench;
 use super::*;
 
 impl Bench {
-    fn write(&mut self, s: &str) {
+    pub(super) fn write(&mut self, s: &str) {
         for c in s.chars() {
             let t = c.to_string();
             self.app.key(Key::Char(c.to_lowercase().next().unwrap()), Mods::default(), Some(&t));

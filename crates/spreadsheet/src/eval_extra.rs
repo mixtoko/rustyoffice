@@ -116,7 +116,7 @@ impl<'a> Ctx<'a> {
             Expr::Bin(_, a, b) => self.returns_array(a) || self.returns_array(b),
             Expr::F(n, a) if is_array(n) => true,
             Expr::F(n, a) if n == "LET" => a.iter().skip(1).step_by(2).any(|x| self.returns_array(x)) || a.last().is_some_and(|x| self.returns_array(x)),
-            Expr::F(n, a) if n == "INDEX" && a.first().is_some_and(|x| !self.is_reference(x)) => (a.len() == 2 && matches!(a[1], Expr::V(Num(z)) if z == 0.) || a.len() > 2),
+            Expr::F(n, a) if n == "INDEX" && a.first().is_some_and(|x| !self.is_reference(x)) => a.len() == 2 && matches!(a[1], Expr::V(Num(z)) if z == 0.) || a.len() > 2,
             Expr::F(n, a) => self.call_returns_array(e, n, a),
             _ => false,
         }
