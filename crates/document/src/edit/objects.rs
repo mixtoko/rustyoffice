@@ -306,7 +306,7 @@ impl Editor {
         })
     }
     /// Largest drawing identifier of the document, which must be unique.
-    fn max_docpr(&self) -> u32 {
+    pub(super) fn max_docpr(&self) -> u32 {
         let mut n = 0u32;
         let mut show = |x: &Elem| {
             if x.is("docPr") || x.is("cNvPr") {
