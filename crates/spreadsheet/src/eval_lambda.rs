@@ -9,10 +9,11 @@ use std::rc::Rc;
 
 /// What each call spends of the calculation's budget.
 const CALL: u64 = 10;
-/// Calls one inside another, and the stack they may use: the smallest one that
-/// calculates has 1 MB. It is enough for some 200 levels.
+/// Calls one inside another, and the stack they may use: the smallest one that calculates has
+/// 2 MB (a thread; the build script gives more to the first one on Windows). It is enough for
+/// some 300 levels.
 const MAX_CALLS: u32 = 1000;
-const MAX_STACK: usize = 600 << 10;
+const MAX_STACK: usize = 1200 << 10;
 
 /// A function with what it could see where it was written.
 pub(crate) struct Closure<'a> {
