@@ -309,7 +309,8 @@ fn sections_and_notes_through_libreoffice() {
     let b = odf::text::to_docx(&std::fs::read(&again).unwrap()).unwrap().bytes;
     let mut e = Editor::new(b).unwrap();
     assert_eq!(e.named_sections(), sections);
-    assert_eq!(e.note_numbering(false), rules);
+    // It has no notes right below the text.
+    assert_eq!(e.note_numbering(false), NoteNumbering { place: NotePlace::Foot, ..rules });
     // And its DOCX of ours keeps the rules too.
     let again = convert(&dir, "docx:MS Word 2007 XML", &[&odt]).remove(0);
     let mut e = Editor::new(std::fs::read(&again).unwrap()).unwrap();
