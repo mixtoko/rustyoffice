@@ -324,6 +324,11 @@ band1V
 el cambio de un párrafo cambia otros
 lectura rápida distinta al unir
 RePág
+round1Rect
+round2DiagRect
+round2SameRect
+snip2DiagRect
+snip2SameRect
 del grupo
 Análisis de varianza
 Análisis de varianza de dos factores

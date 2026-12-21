@@ -1,6 +1,9 @@
 //! Orders on the objects of slides and drawings: format with numbers, crop, paragraphs, stacking,
 //! copies, format painter, table cells, click actions and comments. Each group is in a module.
 use super::*;
+use super::curve_edit::CurveCmd;
+use super::deck::DeckCmd;
+use super::stroke::draw_snap::SnapCmd;
 
 /// Pages of the object format dialog.
 pub(in crate::ui) const PLACE: u8 = 0;
@@ -33,12 +36,21 @@ pub(in crate::ui) enum OpO {
     NewComment,
     /// The list of all the comments.
     Comments,
+    /// Grid, guides and snapping (`draw_snap`).
+    Snap(SnapCmd),
+    /// Glue points of the chosen shapes: one where the menu was opened, or none.
+    Glue(bool),
+    /// Slides from elsewhere, masters, fields and albums (`deck`).
+    Deck(super::deck::DeckCmd),
+    /// Curves, their points and combining shapes (`curve_edit`).
+    Curve(super::curve_edit::CurveCmd),
 }
 pub(super) fn obj(o: OpO) -> Action {
     Action::Impress(Op::Extra(OpX::Obj(o)))
 }
 pub(super) fn help(o: OpO) -> &'static str {
     match o {
+        OpO::Curve(c) => super::curve_edit::help(c),
         OpO::Paragraph => "Interlineado, espacios, sangrías, viñetas y numeración",
         _ => "",
     }
@@ -80,6 +92,10 @@ impl App {
             OpO::ClickAction => self.open_click_action(),
             OpO::NewComment => self.open_comment(None),
             OpO::Comments => self.open_comments(),
+            OpO::Curve(c) => self.curve_cmd(c),
+            OpO::Deck(c) => return self.deck_cmd(c),
+            OpO::Snap(c) => self.snap_cmd(c),
+            OpO::Glue(add) => self.glue_points(add),
         }
         None
     }
@@ -93,6 +109,24 @@ impl App {
             "vinetas" => OpO::ListMenu,
             "comentarios" => OpO::Comments,
             "comentario" => OpO::NewComment,
+            "curva" => OpO::Curve(CurveCmd::Pen(n())),
+            "puntos" => OpO::Curve(CurveCmd::Points),
+            "tipo-punto" => OpO::Curve(CurveCmd::Kind(n())),
+            "en-curva" => OpO::Curve(CurveCmd::ToCurve),
+            "menu-curvas" => OpO::Curve(CurveCmd::Menu),
+            "combinar-formas" => OpO::Curve(CurveCmd::Combine(n())),
+            "importar" => {
+                self.open_import(Path::new(a));
+                return None;
+            }
+            "resumen" => OpO::Deck(DeckCmd::Summary),
+            "campo" => OpO::Deck(DeckCmd::Field(n())),
+            "formas" => OpO::Deck(DeckCmd::Shapes),
+            "patron-nuevo" => OpO::Deck(DeckCmd::NewMaster),
+            "menu-patrones" => OpO::Deck(DeckCmd::MasterMenu),
+            "rejilla" => OpO::Snap(SnapCmd::Grid),
+            "guia" => OpO::Snap(SnapCmd::Add(a == "v")),
+            "menu-guias" => OpO::Snap(SnapCmd::Menu),
             "duplicar" => OpO::DuplicateDialog,
             "accion" => OpO::ClickAction,
             "formato-tabla" => OpO::TableDialog(n()),
@@ -108,6 +142,7 @@ impl App {
         let mut o = vec![];
         if f.look.crop.is_some() && v.sel.len() == 1 {
             o.push(op("Recortar", "", obj(OpO::Crop)));
+            o.push(op("Cambiar imagen…", "", super::deck::deck(DeckCmd::ChangePicture)));
         }
         if v.text.is_some() {
             o.push(op("Párrafo…", "", obj(OpO::Paragraph)));
@@ -116,6 +151,17 @@ impl App {
         // The menu of a table is long enough.
         if !f.cells.is_empty() {
             return o;
+        }
+        if v.sel.len() > 1 {
+            o.push(op("Combinar formas…", "", super::curve_edit::curve(CurveCmd::CombineMenu)));
+        } else if f.look.crop.is_none() {
+            o.push(op("Editar puntos", "F8", super::curve_edit::curve(CurveCmd::Points)));
+        }
+        if v.is_drawing() && !f.line {
+            o.push(op("Añadir un punto de adhesión aquí", "", obj(OpO::Glue(true))));
+            if !f.glue.is_empty() {
+                o.push(op("Quitar los puntos de adhesión", "", obj(OpO::Glue(false))));
+            }
         }
         o.extend([op("Acción al hacer clic…", "", obj(OpO::ClickAction)), op("Comentario nuevo…", "Ctrl+Alt+C", obj(OpO::NewComment))]);
         o
@@ -139,6 +185,10 @@ impl App {
                 v.extra.crop = None;
             }
         }
+        if self.curve_key(k, m) {
+            return Some(None);
+        }
+        let v = self.slides()?;
         let (some, text) = (!v.sel.is_empty() || v.text.is_some(), v.text.is_some());
         let master = v.in_master();
         let o = match k {

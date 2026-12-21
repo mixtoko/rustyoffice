@@ -124,6 +124,8 @@ pub(super) enum Control {
     Button { id: u8, text: String },
     Tabs { id: u8, options: Vec<&'static str>, selected: usize },
     Preview(Box<Preview>),
+    /// A shape of the library, in a square of that side.
+    Figure { prst: &'static str, side: f32 },
     /// Sample of some letters with all their format.
     Sample(Box<super::letters::Letters>),
     /// Marks of the levels of a list: where each starts and its text does, and if it is the one chosen.
@@ -556,6 +558,7 @@ impl App {
         match c {
             Control::List { rows, .. } => *rows as f32 * 22. + 4.,
             Control::Preview(m) => m.height,
+            Control::Figure { side, .. } => *side,
             Control::Sample(_) => 64.,
             Control::Marks(v) => v.len() as f32 * 16. + 8.,
             Control::Lines { rows, .. } => *rows as f32 * LINE + 8.,
@@ -821,6 +824,10 @@ impl App {
             Control::Marks(v) => {
                 lists::paint_marks(self, o, [xx, yy, x + w - 16. - xx, ch], &v, t);
                 x + w - 16. - xx
+            }
+            Control::Figure { prst, side } => {
+                super::impress::preview_shape(o, prst, [xx + 20., yy + side * 0.2, side - 40., side * 0.6], 0xBFD5EE, t.text);
+                side + 8.
             }
             Control::Preview(m) => {
                 self.paint_preview(o, [xx, yy, m.width, m.height], &m, t);

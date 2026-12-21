@@ -10,6 +10,9 @@ pub struct GeomPath {
     pub contours: Vec<(Vec<Point>, bool)>,
     pub fill: bool,
     pub line: bool,
+    /// Only from `preset_curves` and `custom_curves`: contour and position of the first of the
+    /// three points (two controls and the end) of each cubic curve. The rest are straight.
+    pub curves: Vec<(usize, usize)>,
 }
 const MAX_POINTS: usize = 60_000;
 
@@ -18,8 +21,14 @@ const MAX_POINTS: usize = 60_000;
 struct Pen {
     v: Vec<(Vec<Point>, bool)>,
     n: usize,
+    /// Curves are kept as they are (`GeomPath::curves`) instead of flattened.
+    exact: bool,
+    curves: Vec<(usize, usize)>,
 }
 impl Pen {
+    fn new(exact: bool) -> Pen {
+        Pen { exact, ..Default::default() }
+    }
     fn pos(&self) -> Point {
         self.v.last().and_then(|c| c.0.last()).copied().unwrap_or((0., 0.))
     }
@@ -42,6 +51,20 @@ impl Pen {
         }
     }
     fn cubic(&mut self, a: Point, b: Point, c: Point) {
+        if self.exact {
+            if self.n + 3 > MAX_POINTS || ![a, b, c].iter().all(|p| p.0.is_finite() && p.1.is_finite()) {
+                return;
+            }
+            if self.v.is_empty() {
+                self.move_to(0., 0.);
+            }
+            self.line(a.0, a.1);
+            let k = self.v.len() - 1;
+            self.curves.push((k, self.v[k].0.len() - 1));
+            self.line(b.0, b.1);
+            self.line(c.0, c.1);
+            return;
+        }
         let o = self.pos();
         let len = (a.0 - o.0).hypot(a.1 - o.1) + (b.0 - a.0).hypot(b.1 - a.1) + (c.0 - b.0).hypot(c.1 - b.1);
         let n = (len.sqrt() * 1.3).ceil().clamp(8., 64.) as usize;
@@ -59,6 +82,18 @@ impl Pen {
         let (a, b) = (real(from), real(from + rotation));
         let (x, y) = self.pos();
         let (cx, cy) = (x - rx * a.cos(), y - ry * a.sin());
+        if self.exact {
+            // A curve for each quarter turn at most.
+            let n = ((b - a).abs() / (PI / 2.) - 1e-3).ceil().clamp(1., 16.) as usize;
+            let step = (b - a) / n as f32;
+            let k = 4. / 3. * (step / 4.).tan();
+            for i in 0..n {
+                let (s0, c0) = (a + step * i as f32).sin_cos();
+                let (s1, c1) = (a + step * (i + 1) as f32).sin_cos();
+                self.cubic((cx + rx * (c0 - k * s0), cy + ry * (s0 + k * c0)), (cx + rx * (c1 + k * s1), cy + ry * (s1 - k * c1)), (cx + rx * c1, cy + ry * s1));
+            }
+            return;
+        }
         let n = ((b - a).abs() * (rx.abs().max(ry.abs()) / 2.).sqrt().clamp(2., 12.)).ceil().clamp(1., 120.) as usize;
         for i in 1..=n {
             let t = a + (b - a) * i as f32 / n as f32;
@@ -100,7 +135,7 @@ impl Pen {
         self.close();
     }
     fn end(self, fill: bool, line: bool) -> GeomPath {
-        GeomPath { contours: self.v, fill, line }
+        GeomPath { contours: self.v, fill, line, curves: self.curves }
     }
 }
 
@@ -123,12 +158,19 @@ fn regular(p: &mut Pen, w: f32, h: f32, n: usize, depth: Option<f32>) {
 
 /// Preset shape. `aj` are its adjust values; `None` if unknown.
 pub fn preset(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> Option<Vec<GeomPath>> {
+    preset_with(name, aj, w, h, false)
+}
+/// The same with its curves (`GeomPath::curves`), to edit its points.
+pub fn preset_curves(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> Option<Vec<GeomPath>> {
+    preset_with(name, aj, w, h, true)
+}
+fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exact: bool) -> Option<Vec<GeomPath>> {
     let s = w.min(h);
     let a = |n: &str, d: f32| aj(n).unwrap_or(d) / 100_000.;
     // The first adjust value has two names.
     let a1 = |d: f32| aj("adj").or(aj("adj1")).unwrap_or(d) / 100_000.;
     let angle = |n: &str, d: f32| aj(n).unwrap_or(d) / 60_000. * PI / 180.;
-    let mut p = Pen::default();
+    let mut p = Pen::new(exact);
     let (cx, cy) = (w / 2., h / 2.);
     match name {
         "rect" | "flowChartProcess" | "actionButtonBlank" => p.poly(&[(0., 0.), (w, 0.), (w, h), (0., h)]),
@@ -180,6 +222,113 @@ pub fn preset(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> O
         "flowChartManualInput" => p.poly(&[(0., h / 5.), (w, 0.), (w, h), (0., h)]),
         "flowChartOffpageConnector" => p.poly(&[(0., 0.), (w, 0.), (w, h * 0.8), (cx, h), (0., h * 0.8)]),
         "flowChartPreparation" => p.poly(&[(w / 5., 0.), (w * 0.8, 0.), (w, cy), (w * 0.8, h), (w / 5., h), (0., cy)]),
+        "flowChartOnlineStorage" => {
+            let x = w / 6.;
+            p.move_to(x, 0.);
+            p.line(w, 0.);
+            p.arc(x, cy, -PI / 2., -PI);
+            p.line(x, h);
+            p.arc(x, cy, PI / 2., PI);
+            p.close();
+        }
+        "flowChartOfflineStorage" => {
+            p.poly(&[(0., 0.), (w, 0.), (cx, h)]);
+            let mut q = Pen::new(exact);
+            q.move_to(w * 0.4, h * 0.8);
+            q.line(w * 0.6, h * 0.8);
+            return Some(vec![p.end(true, true), q.end(false, true)]);
+        }
+        "flowChartMagneticDrum" => {
+            let x = w / 6.;
+            p.move_to(x, 0.);
+            p.line(w - x, 0.);
+            p.arc(x, cy, -PI / 2., PI);
+            p.line(x, h);
+            p.arc(x, cy, PI / 2., PI);
+            p.close();
+            let mut q = Pen::new(exact);
+            q.move_to(w - x, h);
+            q.arc(x, cy, PI / 2., PI);
+            return Some(vec![p.end(true, true), q.end(false, true)]);
+        }
+        "flowChartMagneticTape" => {
+            p.move_to(cx, h);
+            p.arc(cx, cy, PI / 2., TAU - PI / 4.);
+            p.line(w, cy + cy * (PI / 4.).sin());
+            p.line(w, h);
+            p.close();
+        }
+        "flowChartDisplay" => {
+            let x = w / 6.;
+            p.move_to(0., cy);
+            p.line(x, 0.);
+            p.line(w - x, 0.);
+            p.arc(x, cy, -PI / 2., PI);
+            p.line(x, h);
+            p.close();
+        }
+        "flowChartSort" => {
+            p.poly(&[(cx, 0.), (w, cy), (cx, h), (0., cy)]);
+            let mut q = Pen::new(exact);
+            q.move_to(0., cy);
+            q.line(w, cy);
+            return Some(vec![p.end(true, true), q.end(false, true)]);
+        }
+        "flowChartMultidocument" => {
+            // The one behind first, each covering part of the next.
+            let at = |x: f32, y: f32| (x / 21600. * w, y / 21600. * h);
+            let sheet = |v: [(f32, f32); 5], c: [(f32, f32); 2]| {
+                let mut p = Pen::new(exact);
+                let v = v.map(|q| at(q.0, q.1));
+                p.move_to(v[0].0, v[0].1);
+                p.line(v[1].0, v[1].1);
+                p.line(v[2].0, v[2].1);
+                p.line(v[3].0, v[3].1);
+                p.cubic(at(c[0].0, c[0].1), at(c[1].0, c[1].1), v[4]);
+                p.close();
+                p.end(true, true)
+            };
+            return Some(vec![
+                sheet([(2972., 14467.), (2972., 0.), (21600., 0.), (21600., 14392.), (20000., 14467.)], [(20800., 14392.), (20000., 14467.)]),
+                sheet([(1532., 16352.), (1532., 1815.), (20000., 1815.), (20000., 16252.), (18595., 16352.)], [(19298., 16252.), (18595., 16352.)]),
+                sheet([(0., 20782.), (0., 3675.), (18595., 3675.), (18595., 18022.), (0., 20782.)], [(9298., 18022.), (9298., 23542.)]),
+            ]);
+        }
+        "pieWedge" => {
+            p.move_to(0., h);
+            p.arc(w, h, PI, PI / 2.);
+            p.line(w, h);
+            p.close();
+        }
+        "mathDivide" => {
+            let (bar, gap, r) = (h * a1(23520.).clamp(0., 0.73) / 2., h * a("adj2", 5880.).clamp(0., 0.4), h * a("adj3", 11760.).clamp(0.01, 0.4));
+            let (dx, y) = (w * 0.73490 / 2., bar + gap + r);
+            p.poly(&[(cx - dx, cy - bar), (cx + dx, cy - bar), (cx + dx, cy + bar), (cx - dx, cy + bar)]);
+            p.ellipse(cx, cy - y, r, r);
+            p.ellipse(cx, cy + y, r, r);
+        }
+        "doubleWave" => {
+            let d = h * a1(6250.).clamp(0., 0.125);
+            let k = d * 10. / 3.;
+            p.move_to(0., d);
+            p.cubic((w / 6., d - k), (w / 3., d + k), (cx, d));
+            p.cubic((w * 2. / 3., d - k), (w * 5. / 6., d + k), (w, d));
+            let y = h - d;
+            p.line(w, y);
+            p.cubic((w * 5. / 6., y + k), (w * 2. / 3., y - k), (cx, y));
+            p.cubic((w / 3., y + k), (w / 6., y - k), (0., y));
+            p.close();
+        }
+        "leftUpArrow" => {
+            let (c, d, t) = (s * a1(25000.).clamp(0., 1.) / 2., s * a("adj2", 25000.).clamp(0., 0.5), s * a("adj3", 25000.).clamp(0., 1.));
+            let (x, y) = (w - d, h - d);
+            p.poly(&[(0., y), (t, h - 2. * d), (t, y - c), (x - c, y - c), (x - c, t), (w - 2. * d, t), (x, 0.), (w, t), (x + c, t), (x + c, y + c), (t, y + c), (t, h)]);
+        }
+        "leftRightUpArrow" => {
+            let (c, d, t) = (s * a1(25000.).clamp(0., 1.) / 2., s * a("adj2", 25000.).clamp(0., 0.5), s * a("adj3", 25000.).clamp(0., 0.5));
+            let y = h - d;
+            p.poly(&[(0., y), (t, h - 2. * d), (t, y - c), (cx - c, y - c), (cx - c, t), (cx - d, t), (cx, 0.), (cx + d, t), (cx + c, t), (cx + c, y - c), (w - t, y - c), (w - t, h - 2. * d), (w, y), (w - t, h), (w - t, y + c), (t, y + c), (t, h)]);
+        }
         "flowChartDelay" => {
             p.move_to(0., 0.);
             p.line(cx, 0.);
@@ -349,9 +498,10 @@ pub fn preset(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> O
                     let n = c.len();
                     if let Some(i) = (0..n).find(|i| {
                         let (q, z) = (c[*i], c[(*i + 1) % n]);
-                        touches(q) && touches(z) && (q.0 - z.0).hypot(q.1 - z.1) > 2. * g
+                        touches(q) && touches(z) && (q.0 - z.0).hypot(q.1 - z.1) > 2. * g && !p.curves.iter().any(|k| (k.1 - 1..k.1 + 2).contains(i))
                     }) {
                         c.splice(i + 1..i + 1, t);
+                        p.curves.iter_mut().filter(|k| k.1 > i).for_each(|k| k.1 += 3);
                     }
                 }
             }
@@ -374,13 +524,13 @@ pub fn preset(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> O
             let begin = { let t = (i.sin() * cx).atan2(i.cos() * cy); (cx + cx * t.cos(), cy + cy * t.sin()) };
             if name == "arc" {
                 // The fill reaches the centre; the line is only the arc.
-                let mut q = Pen::default();
+                let mut q = Pen::new(exact);
                 q.move_to(begin.0, begin.1);
                 q.arc(cx, cy, i, g);
-                let line = q.v.clone();
+                let (line, curves) = (q.v.clone(), q.curves.clone());
                 q.line(cx, cy);
                 q.close();
-                return Some(vec![q.end(true, false), GeomPath { contours: line, fill: false, line: true }]);
+                return Some(vec![q.end(true, false), GeomPath { contours: line, fill: false, line: true, curves }]);
             }
             p.move_to(begin.0, begin.1);
             p.arc(cx, cy, i, g);
@@ -488,7 +638,7 @@ pub fn preset(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> O
             p.line(w, h - d);
             p.arc(cx, d, 0., PI);
             p.close();
-            let mut q = Pen::default();
+            let mut q = Pen::new(exact);
             q.move_to(0., d);
             q.arc(cx, d, PI, -PI);
             return Some(vec![p.end(true, true), q.end(false, true)]);
@@ -496,7 +646,7 @@ pub fn preset(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> O
         "cube" => {
             let d = s * a1(25000.).clamp(0., 1.);
             p.poly(&[(0., d), (d, 0.), (w, 0.), (w, h - d), (w - d, h), (0., h)]);
-            let mut q = Pen::default();
+            let mut q = Pen::new(exact);
             q.move_to(0., d);
             q.line(w - d, d);
             q.line(w, 0.);
@@ -506,7 +656,7 @@ pub fn preset(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> O
         }
         "bevel" | "foldedCorner" | "flowChartPredefinedProcess" | "flowChartInternalStorage" => {
             p.poly(&[(0., 0.), (w, 0.), (w, h), (0., h)]);
-            let mut q = Pen::default();
+            let mut q = Pen::new(exact);
             match name {
                 "bevel" => {
                     let d = s * a1(12500.).clamp(0., 0.5);
@@ -540,7 +690,7 @@ pub fn preset(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> O
         }
         "smileyFace" => {
             p.ellipse(cx, cy, cx, cy);
-            let mut q = Pen::default();
+            let mut q = Pen::new(exact);
             q.ellipse(w * 0.35, h * 0.35, w * 0.05, h * 0.05);
             q.ellipse(w * 0.65, h * 0.35, w * 0.05, h * 0.05);
             let k = h * a1(4653.);
@@ -555,7 +705,7 @@ pub fn preset(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> O
             let g = if brace && !para { (s * a1(8333.)).min(h / 4.) } else if brace { s * a1(8333.) } else { s * a1(if para { 16667. } else { 8333. }) };
             let an = if para { if brace { 2. * g } else { g } } else { w };
             let middle = if brace && !para { h * a("adj2", 50000.) } else { cy };
-            let mut left = Pen::default();
+            let mut left = Pen::new(exact);
             left.move_to(an, h);
             if brace {
                 let m = an / 2.;
@@ -572,9 +722,11 @@ pub fn preset(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> O
             }
             let right: Vec<Point> = left.v[0].0.iter().map(|q| (w - q.0, q.1)).collect();
             if para || name.starts_with("left") {
+                p.curves.extend(&left.curves);
                 p.v.push((left.v.remove(0).0, false));
             }
             if para || name.starts_with("right") {
+                p.curves.extend(left.curves.iter().map(|c| (p.v.len(), c.1)));
                 p.v.push((right, false));
             }
             return Some(vec![p.end(false, true)]);
@@ -625,6 +777,13 @@ pub fn preset(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32) -> O
 
 /// Custom shape: paths with formulas.
 pub fn custom(g: &Node, w: f32, h: f32) -> Vec<GeomPath> {
+    custom_with(g, w, h, false)
+}
+/// The same with its curves (`GeomPath::curves`), to edit its points.
+pub fn custom_curves(g: &Node, w: f32, h: f32) -> Vec<GeomPath> {
+    custom_with(g, w, h, true)
+}
+fn custom_with(g: &Node, w: f32, h: f32, exact: bool) -> Vec<GeomPath> {
     let mut v: HashMap<String, f64> = HashMap::new();
     let (wd, hd) = (w as f64, h as f64);
     let s = wd.min(hd);
@@ -674,7 +833,7 @@ pub fn custom(g: &Node, w: f32, h: f32) -> Vec<GeomPath> {
     for c in g.child("pathLst").into_iter().flat_map(|l| l.all_items("path")).take(500) {
         let dim = |k: &str, d: f64| c.num::<f64>(k).filter(|x| *x > 0.).map_or(1., |x| d / x);
         let (ex, ey) = (dim("w", wd), dim("h", hd));
-        let mut p = Pen::default();
+        let mut p = Pen::new(exact);
         for m in &c.children {
             let q: Vec<Point> = m.all_items("pt").map(|t| ((val(&v, t.attr("x").unwrap_or("0")) * ex) as f32, (val(&v, t.attr("y").unwrap_or("0")) * ey) as f32)).collect();
             match (&*m.name, &q[..]) {
@@ -705,7 +864,7 @@ mod tests {
     use super::*;
     #[test]
     fn presets_fit_their_box() {
-        for n in ["rect", "roundRect", "ellipse", "triangle", "hexagon", "star5", "rightArrow", "donut", "pie", "blockArc", "can", "leftBrace", "bracePair", "chevron", "noSmoking", "octagon"] {
+        for n in ["rect", "roundRect", "ellipse", "triangle", "hexagon", "star5", "rightArrow", "donut", "pie", "blockArc", "can", "leftBrace", "bracePair", "chevron", "noSmoking", "octagon", "flowChartOnlineStorage", "flowChartOfflineStorage", "flowChartMagneticDrum", "flowChartMagneticTape", "flowChartDisplay", "flowChartSort", "pieWedge", "mathDivide", "leftUpArrow", "leftRightUpArrow"] {
             let t = preset(n, &|_| None, 200., 100.).unwrap();
             for q in t.iter().flat_map(|t| &t.contours).flat_map(|c| &c.0) {
                 assert!((-0.5..=200.5).contains(&q.0) && (-0.5..=100.5).contains(&q.1), "{n}: {q:?}");
@@ -714,10 +873,40 @@ mod tests {
         assert!(preset("nada", &|_| None, 1., 1.).is_none());
         // Absurd measurements do not fail.
         for (w, h) in [(0., 0.), (0., 50.), (1e6, 1.)] {
-            for n in ["wedgeRectCallout", "noSmoking", "mathMultiply", "cloud", "arc", "bentArrow"] {
+            for n in ["mathDivide", "doubleWave", "leftUpArrow", "flowChartMultidocument", "wedgeRectCallout", "noSmoking", "mathMultiply", "cloud", "arc", "bentArrow"] {
                 preset(n, &|_| Some(-9e9), w, h);
             }
         }
+    }
+    #[test]
+    fn curves_of_presets() {
+        let flat = |g: &GeomPath| -> f32 { g.contours.iter().map(|c| (0..c.0.len()).map(|i| { let (a, b) = (c.0[i], c.0[(i + 1) % c.0.len()]); a.0 * b.1 - b.0 * a.1 }).sum::<f32>().abs()).sum() };
+        for n in ["rect", "roundRect", "ellipse", "pie", "chord", "arc", "blockArc", "can", "leftBrace", "bracePair", "heart", "cloud", "wedgeRoundRectCallout", "wedgeEllipseCallout", "smileyFace", "wave", "noSmoking", "curvedConnector3"] {
+            let (a, b) = (preset(n, &|_| None, 200., 100.).unwrap(), preset_curves(n, &|_| None, 200., 100.).unwrap());
+            assert_eq!(a.len(), b.len());
+            for (a, b) in a.iter().zip(&b) {
+                assert!(a.curves.is_empty());
+                // Flattened again, both enclose the same.
+                let mut p = Pen::default();
+                for (k, c) in b.contours.iter().enumerate() {
+                    p.move_to(c.0[0].0, c.0[0].1);
+                    let mut i = 1;
+                    while i < c.0.len() {
+                        if b.curves.contains(&(k, i)) {
+                            p.cubic(c.0[i], c.0[i + 1], c.0[i + 2]);
+                            i += 3;
+                        } else {
+                            p.line(c.0[i].0, c.0[i].1);
+                            i += 1;
+                        }
+                    }
+                }
+                let (x, y) = (flat(a), flat(&p.end(true, true)));
+                assert!((x - y).abs() <= x * 0.02 + 1., "{n}: {x} {y}");
+            }
+        }
+        let e = preset_curves("ellipse", &|_| None, 200., 100.).unwrap();
+        assert_eq!((e[0].curves.len(), e[0].contours[0].0.len()), (4, 13));
     }
     #[test]
     fn custom_with_formulas() {

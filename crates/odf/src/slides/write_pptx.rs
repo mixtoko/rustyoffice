@@ -165,7 +165,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     }
     let x = format!(
         "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/>{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
-        p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, super::extras::layers_ext(&p.layers)
+        p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, super::guides::with_ext(super::extras::layers_ext(&p.layers), &p.guides)
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.part("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
@@ -289,7 +289,7 @@ fn background(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
 }
 
 fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
-    let mut x = Xml(format!("{HEADER}<p:sldMaster {NS}><p:cSld>"));
+    let mut x = Xml(format!("{HEADER}<p:sldMaster {NS}><p:cSld name=\"{}\">", super::dom::xml_escape(&master_def.name)));
     background(&mut x, master_def.background.as_ref().filter(|f| **f != Fill::Nothing).unwrap_or(&Fill::Solid(Color::from_rgb(0xFFFFFF))), ctx);
     tree_start(&mut x);
     // PowerPoint needs a title and a body in the master.
@@ -643,6 +643,7 @@ fn cxn(f: &Shape, ctx: &Ctx) -> String {
     for (k, l) in [("a:stCxn", e.begin), ("a:endCxn", e.end)] {
         if let Some((id, idx)) = l {
             if let Some(i) = ctx.ids.get(&id) {
+                let idx = if super::glue::own(idx).is_some() { idx % 1000 } else { idx };
                 let _ = write!(o, "<{k} id=\"{i}\" idx=\"{idx}\"/>");
             }
         }
@@ -657,7 +658,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let slides = ctx.slides;
     let click = f.click.as_ref().filter(|_| f.clip.is_none()).and_then(|c| super::links::to_pptx(c, slides, |k, t, e| ctx.rels.set(k, t, e)));
     let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{description}{}", super::dom::xml_escape(&name), click.map_or("/>".into(), |c| format!(">{c}</p:cNvPr>")));
-    let ext = super::extras::shape_ext(&f.extras);
+    let ext = super::extras::shape_ext(&super::glue::to_extras(f));
     let mut nvpr = match f.placeholder {
         Some(m) => format!("<p:nvPr>{}{ext}</p:nvPr>", ph(m.class, m.idx)),
         None if ext.is_empty() => "<p:nvPr/>".into(),

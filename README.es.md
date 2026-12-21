@@ -162,11 +162,16 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 - Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes.
 - Panel de miniaturas: diapositiva nueva desde un diseño del patrón, cambiar el diseño de una diapositiva, duplicar, borrar, ocultar, reordenar arrastrando. Clasificador de diapositivas (cuadrícula de miniaturas, arrastrar para reordenar).
 - Ver > Patrón edita los patrones y sus diseños en el lienzo, con deshacer. Diseño > Fondo (color, imagen o ninguno, para una diapositiva o todas) y Diseño > Colores y fuentes (ocho diseños de serie que se escriben en el tema).
+- Varios patrones: añadir, duplicar, renombrar y borrar patrones y diseños (botón derecho en el panel de patrones).
+- Importar diapositivas de otra presentación (todas o algunas, con su diseño o con el tuyo), copiar diapositivas entre ventanas con Ctrl+C y Ctrl+V, un álbum de fotos a partir de varias imágenes y una diapositiva resumen con los títulos.
 - Insertar > Encabezado y pie: fecha automática o fija, número de diapositiva y texto del pie, si se quiere sin la portada.
+- Fecha, hora y número de diapositiva como campos en cualquier punto de un texto.
 - Formas: elegir, mover, cambiar el tamaño, girar con el tirador o de 90 en 90°, agrupar y desagrupar, copiar y pegar entre diapositivas y entre ventanas de RustyImpress y RustyDraw (siguen siendo editables), traer al frente y enviar al fondo, relleno y contorno. Las formas copiadas también llegan a otros programas como PNG transparente y, sin nada elegido, la diapositiva se copia como imagen.
 - Posición, tamaño y efectos (F4): posición, tamaño y giro exactos, con proporción fija si se quiere; márgenes del texto, ajuste automático, columnas, ajuste de línea y anclaje vertical; sombra, transparencia y esquinas redondeadas. Las imágenes se recortan con el ratón o con números.
 - Adelante y atrás un puesto, la brocha de formato en formas y textos, duplicar con desplazamiento (Ctrl+D repite el último) o varias copias de una vez.
-- Texto en su sitio con formato, viñetas y numeración a elegir, niveles, interlineado y espacio entre párrafos, sangrías y todos los formatos de carácter de los documentos (superíndice, versalitas, espaciado, tipos de subrayado, resaltado, mayúsculas y minúsculas); cuadros de texto, imágenes, formas básicas.
+- Curvas Bézier, polígonos y polilíneas, que se dibujan pulsando y arrastrando. Editar puntos (F8) mueve, añade y borra puntos, los hace de esquina, suaves o simétricos, y abre o cierra la curva; cualquier forma se convierte en curva. Unir, restar, intersecar o combinar formas.
+- Alinear, distribuir e igualar anchos y altos; ajuste a la rejilla, a otras formas y a guías fijas, que se arrastran con el ratón y se guardan en PPTX, ODP y ODG.
+- Texto en su sitio con formato, viñetas y numeración a elegir, niveles, interlineado y espacio entre párrafos, sangrías y todos los formatos de carácter de los documentos (superíndice, versalitas, espaciado, tipos de subrayado, resaltado, mayúsculas y minúsculas); cuadros de texto, imágenes (que se pueden cambiar por otra en el mismo sitio) y una biblioteca de unas 120 formas con búsqueda por nombre.
 - Tablas: escribir en las celdas, Tab a la siguiente, insertar y borrar filas y columnas, combinar y dividir celdas, igualar filas y columnas, estilos de tabla con sus opciones, y bordes, relleno y márgenes de las celdas elegidas (arrastrando o con Mayús+clic).
 - Enlaces a páginas web, a otras diapositivas y a movimientos del pase (siguiente, última vista, terminar…) en el texto y en objetos enteros, que se siguen al presentar.
 - Comentarios de diapositiva: añadir, cambiar, borrar e ir de uno a otro.
@@ -178,7 +183,7 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 - Presentación a pantalla completa con 21 tipos de transición (desvanecer, empujar, barrido, cubrir, dividir, persianas, peine, rueda, noticias…), los efectos de entrada, salida y énfasis más usados de PowerPoint con sus direcciones, y trayectorias de movimiento: rectas, arcos, curvas, formas o dibujadas a mano. Los efectos empiezan al hacer clic, con el anterior o después de él. Las diapositivas pasan al hacer clic o solas a los 2 a 60 segundos.
 - Durante la presentación: un número e Intro salta a esa diapositiva, Inicio/Fin, la rueda del ratón, B o W para pantalla negra o blanca, L para el puntero láser, menú del botón derecho (siguiente, anterior, ir a la diapositiva, terminar); el cursor se esconde a los 3 s; Esc termina.
 - Consola del presentador con la diapositiva actual y la siguiente, notas de tamaño ajustable, cronómetro con pausa y puesta a cero, reloj, contador de diapositivas y una tira de miniaturas para saltar. Con dos monitores, la presentación va a pantalla completa en uno y la consola en el otro (se pueden intercambiar); con uno, la C cambia entre las dos.
-- Atajos: Ctrl+M diapositiva nueva, Ctrl+D duplicar, flechas para mover (con Ctrl, en pasos finos), Tab y Mayús+Tab cambian el nivel de la lista, F2 o Intro editan el texto de la forma elegida, Ctrl+rueda o Ctrl+más/menos para el zoom (Ctrl+0 ajusta), F4 posición y tamaño, Ctrl+Mayús+RePág/AvPág un puesto adelante o atrás, Mayús+F3 duplica con opciones (al escribir, cambia mayúsculas y minúsculas), Ctrl+Alt+K enlace, Ctrl+Alt+C comentario, F5 presenta.
+- Atajos: Ctrl+M diapositiva nueva, Ctrl+D duplicar, flechas para mover (con Ctrl, en pasos finos), Tab y Mayús+Tab cambian el nivel de la lista, F2 o Intro editan el texto de la forma elegida, Ctrl+rueda o Ctrl+más/menos para el zoom (Ctrl+0 ajusta), F4 posición y tamaño, F8 edita los puntos, Ctrl+Mayús+RePág/AvPág un puesto adelante o atrás, Mayús+F3 duplica con opciones (al escribir, cambia mayúsculas y minúsculas), Ctrl+Alt+K enlace, Ctrl+Alt+C comentario, F5 presenta.
 </details>
 
 ![La consola del presentador: diapositiva actual y siguiente, notas, cronómetro y miniaturas](docs/images/impress-presenter.png)
@@ -193,10 +198,11 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 
 - Páginas con panel de miniaturas (añadir, duplicar, borrar, reordenar); Archivo > Página para nombre, tamaño (A3, A4, A5, Carta, Legal, 16:9 o a medida) y orientación.
 - Herramientas de líneas, flechas, conectores (estándar en codo, rectos y curvos) que siguen pegados a sus formas cuando se mueven, mano alzada (que se cierra si termina donde empezó), líneas de cota, cuadros de texto e imágenes.
-- Una galería con unas 100 formas: básicas, símbolos, flechas, diagrama de flujo, llamadas y estrellas.
+- Curvas, polígonos, edición de puntos y combinación de formas, como en RustyImpress; puntos de adhesión propios en cualquier forma para los conectores (botón derecho).
+- Una galería con unas 120 formas: básicas, símbolos, flechas, diagrama de flujo, llamadas y estrellas.
 - Rellenos: color liso, degradados lineales y radiales, tramas y transparencia.
 - Capas: mostrar u ocultar, bloquear, añadir y mover formas entre ellas (se guardan en ODG).
-- Reglas en centímetros, ajuste a otras formas y a la página con líneas guía.
+- Reglas en centímetros, ajuste a otras formas y a la página con líneas guía; guías fijas, que se sacan de las reglas.
 - Grosor, trazo y puntas de línea, color de relleno y de contorno, giro con el tirador o de 90 en 90°, volteos, agrupar, alinear y distribuir, ajustar a la rejilla (también el giro, de 15 en 15°).
 - Zoom con Ctrl+rueda y desplazamiento, deshacer y rehacer para todo.
 - Guarda ODG; exporta a PDF (todas las páginas) y la página actual o la selección a PNG o SVG; Insertar > Imagen también acepta SVG como formas editables.

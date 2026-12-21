@@ -503,6 +503,19 @@ impl<P: Screen> Frame<P> {
                     }
                 });
             }
+            Some(WindowCommand::Files(id, what)) => {
+                let em = self.sender.clone();
+                std::thread::spawn(move || {
+                    let d = rfd::FileDialog::new();
+                    let r = match what {
+                        crate::ui::FilesFor::Slides => d.set_title(crate::lang::tr("Importar diapositivas")).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Album => d.set_title(crate::lang::tr("Álbum de fotos")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_files(),
+                    };
+                    if let Some(r) = r {
+                        em(Event::Files(id, what, r))
+                    }
+                });
+            }
             Some(WindowCommand::Sound(id)) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
@@ -801,6 +814,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
                         NamedKey::F3 => Key::F3,
                         NamedKey::F5 => Key::F5,
                         NamedKey::F7 => Key::F7,
+                        NamedKey::F8 => Key::F8,
                         NamedKey::F9 => Key::F9,
                         NamedKey::F10 => Key::F10,
                         NamedKey::F6 => Key::F6,
