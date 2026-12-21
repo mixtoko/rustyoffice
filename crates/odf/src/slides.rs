@@ -4,6 +4,7 @@
 //! decompressed: they are copied as they are from one ZIP to the other.
 mod animations;
 mod connectors;
+mod comments;
 mod charts;
 pub(crate) mod dom;
 pub mod extras;
@@ -12,6 +13,9 @@ pub(crate) mod write_odp;
 pub(crate) mod write_pptx;
 mod geometry;
 mod hatch;
+mod links;
+mod look;
+mod table_style;
 pub(crate) mod read_odp;
 pub(crate) mod read_pptx;
 pub(crate) mod model;
@@ -19,6 +23,8 @@ mod show;
 mod media;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod objects_tests;
 #[cfg(test)]
 mod drawing_tests;
 #[cfg(test)]

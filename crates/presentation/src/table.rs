@@ -6,49 +6,12 @@ use ooxml::xml::Node;
 use ooxml::Relationships;
 use std::sync::Arc;
 
-/// The common styles, which many programs use without writing them in the file.
-fn known(id: &str) -> Option<Node> {
-    let a = match id {
-        "{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}" => "accent1",
-        "{21E4AEA4-8DFA-4A89-87EB-49C32662AFE0}" => "accent2",
-        "{F5AB1C69-6EDB-4FF4-983F-18BD219EF322}" => "accent3",
-        "{00A15C55-8517-42AA-B614-E9B94910E393}" => "accent4",
-        "{7DF18680-E054-41AD-8BC1-D1AEF772440D}" => "accent5",
-        "{93296810-A885-4BE3-A3E7-6D5BEEA58F35}" => "accent6",
-        "{073A0DAA-6AF3-43AB-8588-CEC1D06C72B9}" => "dk1",
-        "{5940675A-B579-460E-94D1-54222C63F5DA}" => {
-            let l = |k: &str| format!("<{k}><ln w='12700'><solidFill><schemeClr val='tx1'/></solidFill></ln></{k}>");
-            let b: String = ["left", "right", "top", "bottom", "insideH", "insideV"].map(l).concat();
-            return Node::read(format!("<tblStyle><wholeTbl><tcTxStyle><schemeClr val='tx1'/></tcTxStyle><tcStyle><tcBdr>{b}</tcBdr></tcStyle></wholeTbl></tblStyle>").as_bytes()).ok();
-        }
-        _ => return None,
-    };
-    let l = |k: &str, w: u32| format!("<{k}><ln w='{w}'><solidFill><schemeClr val='lt1'/></solidFill></ln></{k}>");
-    let b: String = ["left", "right", "top", "bottom", "insideH", "insideV"].map(|k| l(k, 12700)).concat();
-    let f = |m: &str| format!("<fill><solidFill><schemeClr val='{a}'>{m}</schemeClr></solidFill></fill>");
-    let header = |k: &str, border: &str| format!("<{k}><tcTxStyle b='on'><schemeClr val='lt1'/></tcTxStyle><tcStyle><tcBdr>{border}</tcBdr>{}</tcStyle></{k}>", f(""));
-    Node::read(
-        format!(
-            "<tblStyle><wholeTbl><tcTxStyle><schemeClr val='dk1'/></tcTxStyle><tcStyle><tcBdr>{b}</tcBdr>{}</tcStyle></wholeTbl><band1H><tcStyle>{}</tcStyle></band1H><band1V><tcStyle>{}</tcStyle></band1V>{}{}{}{}</tblStyle>",
-            f("<tint val='20000'/>"),
-            f("<tint val='40000'/>"),
-            f("<tint val='40000'/>"),
-            header("firstRow", &l("bottom", 38100)),
-            header("lastRow", &l("top", 38100)),
-            header("firstCol", ""),
-            header("lastCol", "")
-        )
-        .as_bytes(),
-    )
-    .ok()
-}
-
 impl Slide<'_, '_> {
     pub(crate) fn table(&mut self, t: &Node, rels: &Arc<Relationships>, [x, y, width, _]: [f32; 4], o: &mut Batch) {
         let pr = t.child("tblPr");
         let op = |k: &str| is_true(pr.and_then(|p| p.attr(k)));
         let id = pr.and_then(|p| p.child("tableStyleId")).map(|i| i.text.trim().to_string());
-        let style = id.as_ref().and_then(|id| self.m.tables.as_ref().and_then(|t| t.all_items("tblStyle").find(|s| s.attr("styleId") == Some(id))).cloned().or_else(|| known(id)));
+        let style = id.as_ref().and_then(|id| self.m.tables.as_ref().and_then(|t| t.all_items("tblStyle").find(|s| s.attr("styleId") == Some(id))).cloned().or_else(|| ooxml::table_styles::known(id)));
         let mut widths: Vec<f32> = t.child("tblGrid").into_iter().flat_map(|g| g.all_items("gridCol")).take(1000).map(|c| emu(c, "w").max(1.)).collect();
         let rows: Vec<&Node> = t.all_items("tr").take(5000).collect();
         if widths.is_empty() || rows.is_empty() {
@@ -183,8 +146,8 @@ impl Slide<'_, '_> {
                 let uses = self.text(tx, &h, bbox, o, paints);
                 self.rels = before;
                 if paints && self.m.edit {
-                    let text = crate::TextView { body: tx.id, bbox, checkpoints: o.checkpoints.drain(h0..).collect(), paragraphs: o.pars.drain(p0..).collect() };
-                    self.cells.push(crate::CellView { row: k.f, col: k.c, bbox, text });
+                    let text = crate::TextView { body: tx.id, bbox, checkpoints: o.checkpoints.drain(h0..).collect(), paragraphs: o.pars.drain(p0..).collect(), frame: crate::text::frame(&h.bodies), ..Default::default() };
+                    self.cells.push(crate::CellView { row: k.f, col: k.c, rows: k.ff - k.f, cols: k.cf - k.c, bbox, text });
                 }
                 if !paints {
                     let any: f32 = heights[k.f..k.ff].iter().sum();

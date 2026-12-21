@@ -20,11 +20,14 @@ pub(in crate::ui) enum OpX {
     Rehearse,
     /// Insert > Audio or Video…
     InsertMedia,
+    /// Orders on objects (`objects`).
+    Obj(super::objects::OpO),
 }
 pub(super) fn help(o: OpX) -> &'static str {
     match o {
         OpX::AnimationPane => "Efectos de la diapositiva en orden",
         OpX::MenuShow => "Presentar, ensayar los tiempos y configurar la presentación",
+        OpX::Obj(o) => super::objects::help(o),
         _ => "",
     }
 }
@@ -58,7 +61,7 @@ impl App {
                 self.slides_media(id, PathBuf::from(a));
                 return Some(None);
             }
-            _ => return None,
+            _ => OpX::Obj(self.object_order(k, a)?),
         };
         self.slides()?;
         Some(self.impress_op(Op::Extra(o)))
@@ -74,6 +77,7 @@ impl App {
             OpX::CustomShows => self.open_custom_shows(),
             OpX::PresentCustom(k) => return self.present_custom(k as usize),
             OpX::Rehearse => return self.start_rehearsal(),
+            OpX::Obj(o) => return self.object_op(o),
             OpX::InsertMedia => {
                 self.slides()?.extra.sound = None;
                 if let Err(e) = self.prepare_slides() {

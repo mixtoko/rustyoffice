@@ -4,6 +4,7 @@ mod formula;
 mod hyphenation;
 mod pages;
 mod paragraph;
+pub use paragraph::{letter_space, wave};
 mod table;
 
 use render::{Shape, Fonts, Command};

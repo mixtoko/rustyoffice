@@ -1,0 +1,225 @@
+//! Copies set apart, and the format painter.
+use super::super::dialog::{number, Act, Content, Control, Dialog};
+use super::objects::{cm, from_cm, trim};
+use super::*;
+use presentation::GlyphInfo;
+
+const COPIES: u8 = 10;
+const RIGHT: u8 = 11;
+const DOWN: u8 = 12;
+const TURN: u8 = 13;
+/// How far Ctrl+D leaves the first copy, in points.
+const APART: f32 = 18.;
+
+/// The last copy made with Ctrl+D: another one goes as far as this one was taken.
+#[derive(Clone, Debug, Default)]
+pub(in crate::ui) struct LastCopy {
+    ids: Vec<u32>,
+    from: [f32; 4],
+}
+struct Duplicate;
+
+impl SlidesView {
+    /// Format of the letter at the cursor, or of the first one of what is chosen.
+    pub(super) fn current_letter(&self) -> Option<GlyphInfo> {
+        match &self.text {
+            Some(t) => {
+                let tv = self.current_text_view()?;
+                let (d, _) = t.range();
+                let i = if t.cur == t.anchor { d.i.saturating_sub(1) } else { d.i };
+                let here = tv.checkpoints.iter().filter(|h| h.para == d.p).find(|h| h.begin <= i && i < h.end.max(h.begin + 1));
+                here.map(|h| h.letter.clone()).or_else(|| tv.paragraphs.get(d.p).map(|p| p.letter.clone()))
+            }
+            None => {
+                let f = self.shape(*self.sel.first()?)?;
+                let tv = f.text.as_ref().or(f.cells.first().map(|c| &c.text))?;
+                tv.checkpoints.first().map(|h| h.letter.clone()).or_else(|| tv.paragraphs.first().map(|p| p.letter.clone()))
+            }
+        }
+    }
+    /// Shapes chosen with their box and turn.
+    fn placed(&self) -> Vec<(u32, [f32; 4], f32)> {
+        self.sel.iter().filter_map(|id| self.shape(*id)).map(|f| (f.id, f.bbox, f.rotation)).collect()
+    }
+}
+
+impl App {
+    /// Ctrl+D with shapes chosen.
+    pub(super) fn duplicate_apart(&mut self) {
+        self.with_slides(|v, f| {
+            v.ensure(f);
+            let s = v.placed();
+            let Some(first) = s.first() else { return Ok(()) };
+            let d = match v.extra.last_copy.as_ref().filter(|c| c.ids == v.sel) {
+                Some(c) => (first.1[0] - c.from[0], first.1[1] - c.from[1]),
+                None => (APART, APART),
+            };
+            let from = first.1;
+            let ids = v.editor.as_mut().ok_or("no se puede editar")?.duplicate_shapes(v.current, &s, 1, d, 0.)?;
+            v.extra.last_copy = Some(LastCopy { ids: ids.clone(), from });
+            v.sel = ids;
+            Ok(())
+        });
+    }
+    pub(super) fn open_duplicate(&mut self) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let Some(v) = self.slides() else { return };
+        v.leave_text();
+        if v.sel.is_empty() {
+            return self.notify("Elige antes un objeto");
+        }
+        self.open_dialog(Box::new(Duplicate), vec![(COPIES, "1".into()), (RIGHT, cm(APART)), (DOWN, cm(APART)), (TURN, "0".into())], COPIES);
+    }
+    /// Takes the look of the shape, or only that of the letters if a text is being written.
+    pub(super) fn copy_look(&mut self) -> Option<presentation::edit::Look> {
+        let fonts = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
+        v.ensure(fonts);
+        let id = v.text.as_ref().map(|t| t.shape).or(v.sel.first().copied())?;
+        let (letter, para, i) = (v.current_letter(), v.current_paragraph(), v.current);
+        let at = v.text.as_ref().filter(|t| t.body != 0).map(|t| (t.body, BodyPos { p: t.range().0.p, i: t.range().0.i + (t.cur != t.anchor) as usize }));
+        v.editor.as_mut()?.pick_look(i, id, at, letter, para).ok()
+    }
+    /// After a click on the slide with the brush. Where there is nothing, it is kept.
+    pub(in crate::ui) fn brush_slides(&mut self) {
+        if self.brush.is_some() && !self.affected().is_empty() {
+            self.use_brush();
+        }
+    }
+    pub(super) fn paste_look(&mut self, l: &presentation::edit::Look) {
+        let ids = self.affected();
+        let text = self.slides().and_then(|v| v.text.clone());
+        let Some(t) = text else {
+            self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.put_look(v.current, &ids, l));
+            return;
+        };
+        self.with_slides(|v, f| {
+            let i = v.current;
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            let (mut a, mut b) = t.range();
+            // With nothing chosen, the word at the cursor.
+            if a == b {
+                let s = e.logical(i, t.body, a.p);
+                let (x, y) = super::mouse::word_at(&s, a.i);
+                (a.i, b.i) = (x, y);
+            }
+            let body = e.put_look_on_text(i, t.shape, t.body, a, b, l)?;
+            if let Some(x) = &mut v.text {
+                x.body = body;
+            }
+            v.relayout(t.shape, f);
+            Ok(())
+        });
+    }
+}
+
+impl Content for Duplicate {
+    fn title(&self) -> String {
+        "Duplicar".into()
+    }
+    fn width(&self) -> f32 {
+        420.
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let row = |s: &str, id: u8| vec![Control::Column(260., vec![vec![Control::Label(s.into())]]), Control::TextField { id, width: 80. }];
+        vec![row("Número de copias", COPIES), row("Desplazamiento a la derecha (cm)", RIGHT), row("Desplazamiento hacia abajo (cm)", DOWN), row("Giro de cada copia (°)", TURN)]
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let n = |id: u8, a: f64, b: f64| number(d.text(id)).filter(|v| (a..=b).contains(v)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(id).trim(), trim(a as f32), trim(b as f32)));
+        let (copies, x, y, turn) = (n(COPIES, 1., 100.)?.round() as usize, from_cm(n(RIGHT, -140., 140.)?), from_cm(n(DOWN, -140., 140.)?), n(TURN, -360., 360.)? as f32);
+        app.with_slides(|v, f| {
+            v.ensure(f);
+            let s = v.placed();
+            let ids = v.editor.as_mut().ok_or("no se puede editar")?.duplicate_shapes(v.current, &s, copies, (x, y), turn)?;
+            v.sel = ids;
+            Ok(())
+        });
+        Ok(())
+    }
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, _: Act) {}
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::objects::{obj, OpO};
+    use super::*;
+    use crate::ui::tests::Bench;
+
+    fn bench() -> (Bench, u32) {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        let v = b.app.slides().unwrap();
+        let id = v.editor.as_mut().unwrap().insert_shape(0, 0, [100., 100., 80., 60.]).unwrap();
+        v.sel = vec![id];
+        b.paint();
+        (b, id)
+    }
+    fn chosen(b: &mut Bench) -> [f32; 4] {
+        b.paint();
+        let v = b.app.slides().unwrap();
+        v.shape(v.sel[0]).unwrap().bbox
+    }
+
+    #[test]
+    fn copies_go_on_where_the_last_one_was_left() {
+        let (mut b, _) = bench();
+        let ctrl = Mods { ctrl: true, ..Default::default() };
+        b.app.key(Key::Char('d'), ctrl, None);
+        let c = chosen(&mut b);
+        assert!((c[0] - 118.).abs() < 0.1 && (c[1] - 118.).abs() < 0.1);
+        // Taken somewhere else, the next one goes as far again.
+        let v = b.app.slides().unwrap();
+        let id = v.sel[0];
+        v.editor.as_mut().unwrap().set_boxes(0, &[(id, [200., 100., 80., 60.])]).unwrap();
+        b.paint();
+        b.app.key(Key::Char('d'), ctrl, None);
+        let c = chosen(&mut b);
+        assert!((c[0] - 300.).abs() < 0.1 && (c[1] - 100.).abs() < 0.1, "{c:?}");
+    }
+    #[test]
+    fn dialog_and_steps() {
+        let (mut b, id) = bench();
+        b.app.key(Key::F3, Mods { shift: true, ..Default::default() }, None);
+        b.app.dialog.as_mut().unwrap().set(COPIES, "3");
+        b.app.dialog_action(Act::Accept);
+        let c = chosen(&mut b);
+        assert!((c[0] - 154.).abs() < 0.6, "{c:?}");
+        b.app.make(Action::Undo);
+        b.paint();
+        let v = b.app.slides().unwrap();
+        v.sel = vec![id];
+        let n = v.shapes().len();
+        v.editor.as_mut().unwrap().insert_shape(0, 2, [0., 0., 10., 10.]).unwrap();
+        b.paint();
+        b.app.make(obj(OpO::Step(true)));
+        b.paint();
+        assert_eq!(b.app.slides().unwrap().shapes()[n].id, id);
+    }
+    #[test]
+    fn format_painter() {
+        let (mut b, id) = bench();
+        let v = b.app.slides().unwrap();
+        let e = v.editor.as_mut().unwrap();
+        let other = e.insert_shape(0, 2, [300., 100., 80., 60.]).unwrap();
+        e.set_color(0, &[id], false, Some(0x00AA00)).unwrap();
+        b.paint();
+        b.app.make(Action::Letters(letters::Op::Brush));
+        // Nowhere, it stays; on the shape, it paints.
+        let v = b.app.slides().unwrap();
+        v.sel.clear();
+        b.app.brush_slides();
+        assert!(b.app.brush.is_some());
+        let v = b.app.slides().unwrap();
+        v.sel = vec![other];
+        b.app.brush_slides();
+        assert!(b.app.brush.is_none());
+        b.paint();
+        let v = b.app.slides().unwrap();
+        let f = v.shape(other).unwrap().clone();
+        let green = v.sheet.as_ref().unwrap().page.commands[f.commands.0..f.commands.1].iter().any(|c| matches!(c, Command::Figure(g) if matches!(g.fill, Some(render::Paint::Solid(0x00AA00, _)))));
+        assert!(green);
+    }
+}

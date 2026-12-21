@@ -1,9 +1,13 @@
 //! Text of shapes: paragraphs with bullets, autofit and alignment.
-use crate::{emu, is_true, Checkpoint, Slide, GlyphInfo, Batch, ParaInfo};
+use crate::{emu, is_true, Checkpoint, Fit, Slide, GlyphInfo, Batch, ParaInfo, Spacing, TextFrame};
 use render::{Face, Color, Shape, Fonts, Command, Dash};
-use layout::{PageLink, PageText, After};
+use layout::{letter_space, wave, PageLink, PageText, After};
+use document::Underline;
 use ooxml::xml::Node;
 use std::sync::Arc;
+
+/// Size of the small capitals.
+const SMALL: f32 = 0.8;
 
 /// Look of a run of text.
 #[derive(Clone)]
@@ -12,8 +16,17 @@ struct Char {
     size: f32,
     color: Color,
     rise: f32,
-    underline: bool,
-    strike: bool,
+    /// Part of the letter size it is raised, as written.
+    base: f32,
+    underline: Option<Underline>,
+    underline_color: Option<Color>,
+    /// 0 none, 1 single, 2 double.
+    strike: u8,
+    /// 0 as written, 1 capitals, 2 small capitals, and if it is a small one of these.
+    caps: u8,
+    small: bool,
+    /// After each letter.
+    spacing: f32,
     background: Option<Color>,
     link: Option<Arc<str>>,
     /// The requested family, not the one used in its place.
@@ -24,8 +37,8 @@ struct Char {
 }
 impl Char {
     fn info(&self) -> GlyphInfo {
-        let size = if self.rise != 0. { self.size / 0.66 } else { self.size };
-        GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline, strike: self.strike, color: self.color }
+        let size = if self.rise != 0. { self.size / 0.66 } else { self.size } / if self.small { SMALL } else { 1. };
+        GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline.is_some(), strike: self.strike > 0, color: self.color, rise: (self.base * 100.).round().clamp(-100., 100.) as i8, line: self.underline, line_color: self.underline_color, double_strike: self.strike == 2, caps: self.caps, spacing: (self.spacing / self.scale * 100.).round() / 100., fill: self.background }
     }
 }
 enum Piece {
@@ -116,6 +129,34 @@ fn numeral(n: i64, kind: &str) -> String {
     }
 }
 
+/// How the text sits in its shape: what the shape says, or else what it inherits.
+pub(crate) fn frame(bodies: &[&Node]) -> TextFrame {
+    let attr = |k: &str| bodies.iter().find_map(|c| c.attr(k));
+    let length = |k: &str, d: f32| bodies.iter().find(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(-500., 4000.);
+    let fit = bodies.iter().find_map(|c| c.children.iter().find_map(|h| match &*h.name {
+        "noAutofit" => Some(Fit::None),
+        "normAutofit" => Some(Fit::Shrink),
+        "spAutoFit" => Some(Fit::Grow),
+        _ => None,
+    }));
+    TextFrame {
+        insets: [length("lIns", 7.2), length("tIns", 3.6), length("rIns", 7.2), length("bIns", 3.6)],
+        fit: fit.unwrap_or_default(),
+        wrap: attr("wrap") != Some("none"),
+        anchor: match attr("anchor") {
+            Some("ctr") => 1,
+            Some("b") => 2,
+            _ => 0,
+        },
+        columns: attr("numCol").and_then(|c| c.parse::<u8>().ok()).unwrap_or(1).clamp(1, 16),
+        gap: length("spcCol", 0.).max(0.),
+    }
+}
+/// Part of its size the text is drawn at, because it would not fit.
+pub(crate) fn font_scale(bodies: &[&Node]) -> f32 {
+    bodies.first().and_then(|c| c.child("normAutofit")).and_then(|n| n.attr("fontScale")).and_then(percent).unwrap_or(1.).clamp(0.1, 1.)
+}
+
 impl Slide<'_, '_> {
     /// `own_items` are the levels that come ahead of the style's colour.
     fn letter(&mut self, r: Option<&Node>, h: &Inheritance, lvl: &[&Node], own_items: usize, scale: f32) -> Char {
@@ -131,7 +172,7 @@ impl Slide<'_, '_> {
             s if s.starts_with("+mn") => self.theme.minor.clone(),
             s => s.to_string(),
         };
-        let link = r.and_then(|r| r.child("hlinkClick")).and_then(|x| x.rel("id")).and_then(|i| self.rels.get(i)).filter(|r| r.external).map(|r| Arc::from(r.target.as_str()));
+        let link = r.and_then(|r| r.child("hlinkClick")).and_then(|h| crate::link::target(h, &self.rels));
         let fill = |d: &&Node| {
             let s = d.child("solidFill").or_else(|| d.child("gradFill").and_then(|g| g.path(&["gsLst", "gs"])))?;
             self.theme.color_alpha(s, None).map(|(c, a)| if a < 1. { ooxml::theme::mix(self.background, c, a) } else { c })
@@ -148,9 +189,22 @@ impl Slide<'_, '_> {
             face: self.m.fonts.find(&family, bold, italic),
             color: color.unwrap_or_else(|| self.theme.colors[0]),
             rise: rise * size,
+            base: rise,
             size: if rise != 0. { size * 0.66 } else { size },
-            underline: link.is_some() || attr("u").is_some_and(|u| u != "none"),
-            strike: attr("strike").is_some_and(|u| u != "noStrike"),
+            underline: attr("u").and_then(Underline::from_drawing).or(link.is_some().then_some(Underline::Simple)),
+            underline_color: defs.iter().find_map(|d| d.path(&["uFill", "solidFill"]).or_else(|| d.path(&["uLn", "solidFill"]))).and_then(|f| self.theme.color_dml(f)),
+            strike: match attr("strike") {
+                None | Some("noStrike") => 0,
+                Some("dblStrike") => 2,
+                _ => 1,
+            },
+            caps: match attr("cap") {
+                Some("all") => 1,
+                Some("small") => 2,
+                _ => 0,
+            },
+            small: false,
+            spacing: attr("spc").and_then(|s| s.parse::<f32>().ok()).filter(|s| s.is_finite()).map_or(0., |s| (s / 100.).clamp(-200., 200.)) * scale,
             background: r.and_then(|r| r.child("highlight")).and_then(|h| self.theme.color_dml(h)),
             link,
         }
@@ -202,11 +256,17 @@ impl Slide<'_, '_> {
             if t.is_empty() {
                 continue;
             }
-            if rpr.and_then(|r| r.attr("cap")).or_else(|| lvl.iter().find_map(|n| n.child("defRPr")?.attr("cap"))).is_some_and(|c| c == "all" || c == "small") {
+            let l = self.letter(rpr, h, &lvl, own_items, scale.0);
+            // Which letters are drawn as small capitals.
+            let mut low: Vec<bool> = vec![];
+            if l.caps == 2 {
+                low = t.chars().flat_map(|c| c.to_uppercase().map(move |_| c.is_lowercase())).collect();
+            }
+            if l.caps > 0 {
                 t = t.to_uppercase();
             }
             t = t.chars().map(document::symbol).collect();
-            let l = self.letter(rpr, h, &lvl, own_items, scale.0);
+            let small = (l.caps == 2).then(|| Char { size: l.size * SMALL, small: true, ..l.clone() });
             let k = letters.len();
             // Byte of each letter of the original, in case its length changes when drawn.
             let offs: Vec<usize> = if edit { original.char_indices().map(|c| c.0).chain([original.len()]).collect() } else { vec![] };
@@ -223,7 +283,23 @@ impl Slide<'_, '_> {
                         c += 1;
                     }
                     let n0 = pieces.len();
-                    chop(q, k, &l, width, &mut self.m.fonts, &mut pieces);
+                    match &small {
+                        None => chop(q, k, &l, width, &mut self.m.fonts, &mut pieces),
+                        Some(s) => {
+                            // Stretches of the same size.
+                            let is_low = |n: usize| low.get(c + n).copied().unwrap_or(false);
+                            let (mut a, mut now) = (0, is_low(0));
+                            for (n, (b, _)) in q.char_indices().enumerate().chain([(usize::MAX, (q.len(), ' '))]) {
+                                if b == q.len() || is_low(n) != now {
+                                    if a < b {
+                                        let (k, l) = if now { (k + 1, s) } else { (k, &l) };
+                                        chop(&q[a..b], k, l, width, &mut self.m.fonts, &mut pieces);
+                                    }
+                                    (a, now) = (b, !now);
+                                }
+                            }
+                        }
+                    }
                     if edit {
                         for x in &mut pieces[n0..] {
                             if let Piece::Word { text, begin, end, .. } = x {
@@ -238,11 +314,13 @@ impl Slide<'_, '_> {
                 }
             }
             letters.push(l);
+            letters.extend(small);
         }
         let final_ = self.letter(p.child("endParaRPr").filter(|_| letters.is_empty()), h, &lvl, own_items, scale.0);
         let (left, indent) = (length("marL"), length("indent"));
         // Bullet: the first layer that says something wins.
         let bullet = all_items.iter().find_map(|d| d.children.iter().find(|x| matches!(&*x.name, "buNone" | "buChar" | "buAutoNum" | "buBlip")));
+        let bullet_node = bullet;
         let with_text = pieces.iter().any(|p| matches!(p, Piece::Word { .. }));
         let bullet_kind = match bullet.map(|v| &*v.name) {
             Some("buAutoNum") => 2,
@@ -274,7 +352,7 @@ impl Slide<'_, '_> {
         }
         let bullet = text.map(|t| {
             let mut l = letters.first().unwrap_or(&final_).clone();
-            (l.underline, l.strike, l.link, l.background, l.rise) = (false, false, None, None, 0.);
+            (l.underline, l.strike, l.link, l.background, l.rise) = (None, 0, None, None, 0.);
             if let Some(c) = child("buClr").and_then(|c| self.theme.color_dml(c)) {
                 l.color = c;
             }
@@ -311,7 +389,16 @@ impl Slide<'_, '_> {
             Some("just" | "dist") => 3,
             _ => 0,
         };
-        let info = edit.then(|| ParaInfo { align, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info() });
+        let info = edit.then(|| {
+            let space = |k: &str, d: f32| match child(k).and_then(ratio) {
+                Some(Ok(p)) => Spacing::Lines(p),
+                Some(Err(v)) => Spacing::Points(v),
+                None => Spacing::Lines(d),
+            };
+            let sign = bullet_node.and_then(|b| b.attr(if bullet_kind == 2 { "type" } else { "char" })).unwrap_or("").to_string();
+            let start = bullet_node.and_then(|b| b.num::<u32>("startAt")).unwrap_or(1);
+            ParaInfo { align, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start }
+        });
         let mut q = Paragraph { letters, pieces, lines: vec![], bullet, left, indent, before, after, align, inter, para: 0, logical, info, is_blank: None };
         q.distribute(width, &tabs, tab);
         for l in &mut q.lines {
@@ -444,9 +531,10 @@ fn percent_sign(s: &str) -> Option<f32> {
 
 fn chop(s: &str, k: usize, l: &Char, width: f32, f: &mut Fonts, o: &mut Vec<Piece>) {
     let mut put = |t: &str, short: bool, f: &mut Fonts| {
-        let a = f.width(&l.face, t) * l.size;
+        let measure = |f: &mut Fonts, t: &str| f.width(&l.face, t) * l.size + if l.spacing == 0. { 0. } else { l.spacing * f.shape_text(&l.face, t).glyphs.len() as f32 };
+        let a = measure(f, t);
         let u = t.trim_end_matches(' ');
-        let useful = if u.len() < t.len() { f.width(&l.face, u) * l.size } else { a };
+        let useful = if u.len() < t.len() { measure(f, u) } else { a };
         o.push(Piece::Word { letter: k, text: t.into(), useful, width: a, short, begin: 0, end: 0 });
     };
     let oriental = |c: char| matches!(c as u32, 0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFFEF);
@@ -580,7 +668,7 @@ impl Paragraph {
             if stretch > 0. && t.ends_with(' ') {
                 more += stretch;
             }
-            let shape = f.shape_text(&e.face, &t);
+            let shape = letter_space(&f.shape_text(&e.face, &t), e.spacing / e.size);
             let visible = if i == l.pieces.len() { shape.x_of(t.trim_end_matches(' ').len()) * e.size } else { an };
             if let Some(c) = e.background {
                 o.cmds.push(Command::Rect { x: px, y, w: an, h: al, color: c });
@@ -588,8 +676,29 @@ impl Paragraph {
             let yb = base - e.rise;
             o.cmds.push(Command::Text { x: px, y: yb, size: e.size, color: e.color, shape: shape.clone(), rotation: 0. });
             let g = (e.size / 16.).max(0.5);
-            for yr in [e.underline.then_some(base + e.size * 0.12), e.strike.then_some(yb - e.size * 0.27)].into_iter().flatten() {
-                o.cmds.push(Command::Line { x0: px, y0: yr, x1: px + visible, y1: yr, thickness: g, color: e.color, dash: Dash::Solid });
+            let mut line = |y: f32, thickness: f32, color: Color, dash: Dash| o.cmds.push(Command::Line { x0: px, y0: y, x1: px + visible, y1: y, thickness, color, dash });
+            let through = yb - e.size * 0.27;
+            match e.strike {
+                0 => {}
+                1 => line(through, g, e.color, Dash::Solid),
+                _ => {
+                    line(through - g, g, e.color, Dash::Solid);
+                    line(through + g, g, e.color, Dash::Solid);
+                }
+            }
+            if let Some(u) = e.underline {
+                let (y, c) = (base + e.size * 0.12, e.underline_color.unwrap_or(e.color));
+                match u {
+                    Underline::Simple => line(y, g, c, Dash::Solid),
+                    Underline::Double => {
+                        line(y, g, c, Dash::Solid);
+                        line(y + g * 2., g, c, Dash::Solid);
+                    }
+                    Underline::Points => line(y, g, c, Dash::Points),
+                    Underline::Dashed => line(y, g, c, Dash::Dashed),
+                    Underline::Thick => line(y + g / 2., g * 2., c, Dash::Solid),
+                    Underline::Wave => wave(&mut o.cmds, px, y + g, visible, g, c),
+                }
             }
             if let Some(u) = &e.link {
                 o.links.push(PageLink { bbox: [px, y, an, al], target: u.clone() });

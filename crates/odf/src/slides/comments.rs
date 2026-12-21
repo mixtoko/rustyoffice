@@ -1,0 +1,127 @@
+//! Comments on slides: `office:annotation` and the comments part of PPTX.
+use super::dom::{xml_escape, El};
+use super::model::Emu;
+use ooxml::xml::Node;
+use std::fmt::Write as _;
+
+const MAX: usize = 2000;
+const MAX_TEXT: usize = 20_000;
+/// EMU in each unit of the position of a comment in PPTX (576 to the inch).
+const UNIT: f64 = 914_400. / 576.;
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Comment {
+    pub author: String,
+    pub initials: String,
+    pub date: String,
+    pub text: String,
+    pub at: (Emu, Emu),
+}
+/// Id, name and initials of each author.
+pub type Authors = Vec<(String, String, String)>;
+
+fn cut(s: &str, max: usize) -> String {
+    s.chars().take(max).collect()
+}
+pub fn authors(n: &Node) -> Authors {
+    n.children.iter().take(10_000).filter_map(|a| Some((a.attr("id")?.into(), a.attr("name").unwrap_or_default().into(), a.attr("initials").unwrap_or_default().into()))).collect()
+}
+/// The comments of a part: the classic ones, or the conversations of newer programs, which
+/// become one comment after another.
+pub fn from_pptx(n: &Node, who: &Authors) -> Vec<Comment> {
+    let one = |c: &Node| {
+        let a = who.iter().find(|a| Some(a.0.as_str()) == c.attr("authorId"));
+        let text = match c.child("text") {
+            Some(t) => t.text.clone(),
+            None => {
+                let ps = c.child("txBody").into_iter().flat_map(|t| t.all_items("p"));
+                ps.map(|p| p.all_items("r").filter_map(|r| r.child("t")).map(|t| t.text.as_str()).collect::<String>()).collect::<Vec<_>>().join("\n")
+            }
+        };
+        let pos = |k: &str| (c.child("pos").and_then(|p| p.num::<f64>(k)).filter(|v| v.is_finite()).unwrap_or(0.).clamp(0., 1e5) * UNIT) as Emu;
+        Comment { author: a.map_or(String::new(), |a| cut(&a.1, 200)), initials: a.map_or(String::new(), |a| cut(&a.2, 20)), date: cut(c.attr("dt").or(c.attr("created")).unwrap_or_default(), 40), text: cut(&text, MAX_TEXT), at: (pos("x"), pos("y")) }
+    };
+    let mut v = vec![];
+    for c in n.all_items("cm").take(MAX) {
+        v.push(one(c));
+        v.extend(c.child("replyLst").into_iter().flat_map(|l| l.all_items("reply")).take(MAX).map(one));
+    }
+    v.truncate(MAX);
+    v
+}
+pub fn to_odf(v: &[Comment]) -> String {
+    let mut o = String::new();
+    for c in v {
+        let cm = |v: Emu| format!("{:.3}cm", v as f64 / 360_000.);
+        let _ = write!(o, "<office:annotation svg:x=\"{}\" svg:y=\"{}\"><dc:creator>{}</dc:creator>", cm(c.at.0), cm(c.at.1), xml_escape(&c.author));
+        if !c.date.is_empty() {
+            let _ = write!(o, "<dc:date>{}</dc:date>", xml_escape(&c.date));
+        }
+        if !c.initials.is_empty() {
+            let _ = write!(o, "<meta:creator-initials>{}</meta:creator-initials>", xml_escape(&c.initials));
+        }
+        for p in c.text.split('\n') {
+            let _ = write!(o, "<text:p>{}</text:p>", xml_escape(p));
+        }
+        o += "</office:annotation>";
+    }
+    o
+}
+pub fn from_odf(page: &El) -> Vec<Comment> {
+    // LibreOffice puts them in a namespace of its own.
+    page.elems()
+        .filter(|e| matches!(e.n.as_str(), "office:annotation" | "officeooo:annotation"))
+        .take(MAX)
+        .map(|a| {
+            let one = |k: &str| a.child(k).map(|e| e.text().trim().to_string()).unwrap_or_default();
+            let at = |k: &str| a.attr(k).and_then(super::read_odp::length).unwrap_or(0).clamp(0, 51_206_400);
+            let mut text = vec![];
+            lines(a, &mut text, 0);
+            let author = cut(&one("dc:creator"), 200);
+            let initials = ["meta:creator-initials", "loext:sender-initials"].map(one).into_iter().find(|s| !s.is_empty()).unwrap_or_else(|| author.split_whitespace().filter_map(|w| w.chars().next()).take(3).collect());
+            Comment { initials: cut(&initials, 20), date: cut(&one("dc:date"), 40), text: cut(&text.join("\n"), MAX_TEXT), at: (at("svg:x"), at("svg:y")), author }
+        })
+        .collect()
+}
+fn lines(e: &El, o: &mut Vec<String>, depth: usize) {
+    if depth > 10 {
+        return;
+    }
+    for c in e.elems().take(1000) {
+        match c.n.as_str() {
+            "text:p" | "text:h" => o.push(c.text()),
+            "text:list" | "text:list-item" => lines(c, o, depth + 1),
+            _ => {}
+        }
+    }
+}
+/// The authors part of a presentation and the comments part of each slide that has some.
+pub fn to_pptx<'a>(slides: impl Iterator<Item = &'a [Comment]>) -> (String, Vec<Option<String>>) {
+    const NS: &str = "xmlns:p=\"http://schemas.openxmlformats.org/presentationml/2006/main\"";
+    const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+    let mut who: Vec<(&str, &str, usize)> = vec![];
+    let mut parts = vec![];
+    for v in slides {
+        if v.is_empty() {
+            parts.push(None);
+            continue;
+        }
+        let mut x = format!("{HEADER}<p:cmLst {NS}>");
+        for c in v {
+            let k = who.iter().position(|w| w.0 == c.author).unwrap_or_else(|| {
+                who.push((&c.author, &c.initials, 0));
+                who.len() - 1
+            });
+            who[k].2 += 1;
+            let date = if c.date.is_empty() { String::new() } else { format!(" dt=\"{}\"", xml_escape(&c.date)) };
+            let at = |v: Emu| (v as f64 / UNIT).round() as i64;
+            let _ = write!(x, "<p:cm authorId=\"{k}\"{date} idx=\"{}\"><p:pos x=\"{}\" y=\"{}\"/><p:text>{}</p:text></p:cm>", who[k].2, at(c.at.0), at(c.at.1), xml_escape(&c.text));
+        }
+        parts.push(Some(x + "</p:cmLst>"));
+    }
+    let mut a = String::new();
+    for (k, (name, initials, last)) in who.iter().enumerate() {
+        let _ = write!(a, "<p:cmAuthor id=\"{k}\" name=\"{}\" initials=\"{}\" lastIdx=\"{last}\" clrIdx=\"{k}\"/>", xml_escape(name), xml_escape(initials));
+    }
+    (if a.is_empty() { a } else { format!("{HEADER}<p:cmAuthorLst {NS}>{a}</p:cmAuthorLst>") }, parts)
+}

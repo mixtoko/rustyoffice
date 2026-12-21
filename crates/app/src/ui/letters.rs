@@ -145,6 +145,7 @@ impl App {
     pub(super) fn letters_now(&self) -> Option<Letters> {
         match self.view()? {
             View::Word(v) if v.slides.is_none() => v.letters().map(|c| of_document(&c)),
+            View::Slides(v) => v.letters(),
             _ => None,
         }
     }
@@ -155,17 +156,21 @@ impl App {
         if let Some(View::Word(_)) = self.view() {
             let v: Vec<CharFormat> = v.iter().map(for_document).collect();
             self.in_word(|w, f| w.format_values(f, &v));
+        } else if self.is_presentation() {
+            self.change_slide_letters(v);
         }
     }
     /// Changes the case of what is selected, or of the word at the cursor.
     fn change_case(&mut self, case: Option<LetterCase>) {
         if let Some(View::Word(_)) = self.view() {
             self.edit_word(|e, s| e.letter_case(s, case));
+        } else if self.is_presentation() {
+            self.slide_case(case);
         }
     }
     /// The button with the rest of the letters' format is in the format bar.
     pub(super) fn has_letters_menu(&self) -> bool {
-        matches!(self.view(), Some(View::Word(v)) if v.slides.is_none())
+        matches!(self.view(), Some(View::Word(v)) if v.slides.is_none()) || self.is_presentation()
     }
     pub(super) fn letters_op(&mut self, a: Op) {
         if matches!(self.view(), Some(View::Word(_))) {
