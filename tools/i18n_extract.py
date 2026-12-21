@@ -46,6 +46,8 @@ DIR_MOTORES = os.path.join(DIR_TABLAS, 'engine')
 SIN_MENSAJES = ('app', 'fuzz', 'testdir')
 FRASE = re.compile(r'[áéíóúñ¿¡«]|\b(el|la|los|las|un|una|no|de|del|se|es|hay|que|con|en|para)\b')
 
+# Key combinations: `lang::shortcut` translates them key by key (`tecla::Mayús`).
+ATAJO = re.compile(r'((Ctrl|Mayús|Alt)\+)+\S+')
 ESPANOL = re.compile(r'[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,}')
 
 
@@ -154,7 +156,7 @@ def contexto(texto, i):
 
 def parece_ui(s):
     t = s.strip()
-    if len(t) < 2 or not ESPANOL.search(t):
+    if len(t) < 2 or ATAJO.fullmatch(t) or not ESPANOL.search(t):
         return False
     # ' > ' is a menu path (File > Save), not markup.
     if any(x in t.replace(' > ', ' ') for x in ('<', '>', '\\', '{', '}', '::', '=', '_', '#', '@')):

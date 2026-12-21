@@ -687,10 +687,24 @@ fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
         s += if b { " fo:font-style=\"italic\"" } else { " fo:font-style=\"normal\"" };
     }
     if let Some(b) = l.underline {
-        s += if b { " style:text-underline-style=\"solid\" style:text-underline-width=\"auto\" style:text-underline-color=\"font-color\"" } else { " style:text-underline-style=\"none\"" };
+        match b.kind.and_then(|k| UNDERLINES.iter().find(|u| u.0 == k)) {
+            None => s += " style:text-underline-style=\"none\"",
+            Some(u) => {
+                let _ = write!(s, " style:text-underline-style=\"{}\" style:text-underline-type=\"{}\" style:text-underline-width=\"{}\" style:text-underline-color=\"{}\"", u.1, u.2, u.3, b.color.map_or("font-color".into(), hex));
+            }
+        }
     }
     if let Some(b) = l.strike {
-        s += if b { " style:text-line-through-style=\"solid\"" } else { " style:text-line-through-style=\"none\"" };
+        s += [" style:text-line-through-style=\"none\"", " style:text-line-through-style=\"solid\"", " style:text-line-through-style=\"solid\" style:text-line-through-type=\"double\""][b as usize % 3];
+    }
+    if let Some(k) = l.caps {
+        s += [" fo:text-transform=\"none\" fo:font-variant=\"normal\"", " fo:text-transform=\"uppercase\"", " fo:font-variant=\"small-caps\""][k as usize % 3];
+    }
+    if let Some(p) = l.spacing {
+        let _ = write!(s, " fo:letter-spacing=\"{}\"", if p == 0. { "normal".into() } else { pt(p) });
+    }
+    if let Some(c) = l.fill {
+        let _ = write!(s, " fo:background-color=\"{}\"", hex(c));
     }
     if let Some(c) = &l.color {
         let _ = write!(s, " fo:color=\"{}\"", hex(c.rgb));

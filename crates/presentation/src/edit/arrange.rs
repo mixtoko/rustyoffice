@@ -1,6 +1,7 @@
 //! One step up or down in the stack, copies set apart, and the look of a shape or text put on
 //! others (format painter).
 use super::*;
+use crate::text_edit::{LETTER_ATTRS, LETTER_PARTS};
 use crate::{GlyphInfo, ParaInfo, Spacing};
 
 /// Look taken from a shape or a text, to put it on others.
@@ -16,8 +17,6 @@ pub struct Look {
     para: Option<ParaInfo>,
 }
 const LOOK_PARTS: [&str; 7] = ["noFill", "solidFill", "gradFill", "pattFill", "ln", "effectLst", "effectDag"];
-const LETTER_ATTRS: [&str; 9] = ["b", "i", "u", "strike", "sz", "baseline", "cap", "spc", "kern"];
-const LETTER_PARTS: [&str; 13] = ["ln", "noFill", "solidFill", "gradFill", "pattFill", "effectLst", "highlight", "uLn", "uFill", "latin", "ea", "cs", "sym"];
 
 /// Puts the letter format of `l` in some run properties. Links stay.
 fn paint_letters(a: &mut Tree, r: &mut Elem, l: &Look, pre: &str) {
@@ -51,6 +50,12 @@ fn paint_letters(a: &mut Tree, r: &mut Elem, l: &Look, pre: &str) {
     }
     if !own("sz") {
         fix(TextFormat::Size(g.size));
+    }
+    if !own("cap") && g.caps > 0 {
+        fix(TextFormat::Caps(g.caps));
+    }
+    if !own("spc") && g.spacing != 0. {
+        fix(TextFormat::Spacing(g.spacing));
     }
     if !has(&["latin"]) {
         fix(TextFormat::Font(g.font.clone()));

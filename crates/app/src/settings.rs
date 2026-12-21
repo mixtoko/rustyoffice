@@ -9,6 +9,7 @@
 //! `font()`, `size()`, `recovery_minutes()`, `autosave_enabled()`.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{OnceLock, RwLock};
 
 /// Anything larger than this is not a settings file.
@@ -195,8 +196,18 @@ pub fn reread() -> Settings {
     *global().write().unwrap_or_else(|e| e.into_inner()) = a.clone();
     a
 }
+/// If the settings of this process stay in memory.
+static IN_MEMORY: AtomicBool = AtomicBool::new(false);
+/// From now on nothing is saved: a screenshot script must not change the user's settings.
+pub fn keep_in_memory() {
+    IN_MEMORY.store(true, Ordering::Relaxed);
+}
 /// Changes the settings starting from what is on disk, and saves them.
 pub fn change(f: impl FnOnce(&mut Settings)) -> Result<(), String> {
+    if IN_MEMORY.load(Ordering::Relaxed) {
+        f(&mut global().write().unwrap_or_else(|e| e.into_inner()));
+        return Ok(());
+    }
     let mut a = reread();
     f(&mut a);
     if cfg!(test) {

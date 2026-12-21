@@ -29,6 +29,8 @@ pub fn sample() -> Vec<u8> {
     let body = e.paragraphs(0, b, body, 2, 2, ParaFormat::Sign(SIGNS[2]), &act).unwrap();
     let body = e.paragraphs(0, b, body, 0, 2, ParaFormat::Spacing { line: Some(Spacing::Lines(1.5)), before: Some(Spacing::Points(6.)), after: Some(Spacing::Points(3.)) }, &act).unwrap();
     let body = e.format_value(0, b, body, BodyPos { p: 2, i: 6 }, BodyPos { p: 2, i: 7 }, &TextFormat::Baseline(30)).unwrap();
+    let mixed = [TextFormat::UnderlineKind(Some(document::Underline::Wave), Some(0x00AA00)), TextFormat::DoubleStrike, TextFormat::Caps(2), TextFormat::Spacing(1.5), TextFormat::Highlight(Some(0xFFFF00))];
+    let body = e.format_values(0, b, body, BodyPos { p: 2, i: 0 }, BodyPos { p: 2, i: 4 }, &mixed).unwrap();
     let body = e.link(0, b, body, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 3 }, Some(&ClickAction::Slide(2))).unwrap();
     e.link(0, b, body, BodyPos { p: 1, i: 0 }, BodyPos { p: 1, i: 3 }, Some(&ClickAction::Jump(0))).unwrap();
     e.set_text_frame(0, &[b], FrameChange { insets: [Some(14.), Some(7.), Some(21.), Some(3.)], fit: Some(Fit::None), wrap: Some(true), anchor: Some(2), columns: Some(2), gap: Some(20.) }).unwrap();
@@ -85,8 +87,9 @@ pub fn seen(b: Vec<u8>) -> Vec<String> {
                 for (k, p) in t.paragraphs.iter().enumerate() {
                     let text = e.logical(i, t.body, k);
                     let rises: Vec<i8> = t.checkpoints.iter().filter(|h| h.para == k && h.end > h.begin).map(|h| h.letter.rise).collect();
+                    let kinds: Vec<_> = t.checkpoints.iter().filter(|h| h.para == k && h.end > h.begin).map(|h| (h.letter.line, h.letter.line_color, h.letter.double_strike, h.letter.caps, h.letter.spacing, h.letter.fill)).collect();
                     let color: Vec<_> = t.checkpoints.iter().filter(|h| h.para == k && h.end > h.begin).map(|h| (h.letter.color, h.letter.bold)).collect();
-                    o.push(format!("    {text:?} {} {} {:?} {:?} {:?} {:?} {} {} {} {} {rises:?} {color:?} {:?}", p.align, p.level, p.line, p.before, p.after, p.sign, p.bullet, p.start, r(p.left), r(p.indent), e.link_range(i, t.body, BodyPos { p: k, i: 1 }).map(|l| l.0)));
+                    o.push(format!("    {text:?} {} {} {:?} {:?} {:?} {:?} {} {} {} {} {rises:?} {color:?} {kinds:?} {:?}", p.align, p.level, p.line, p.before, p.after, p.sign, p.bullet, p.start, r(p.left), r(p.indent), e.link_range(i, t.body, BodyPos { p: k, i: 1 }).map(|l| l.0)));
                 }
             }
             for c in &s.cells {

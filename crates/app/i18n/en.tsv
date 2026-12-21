@@ -48,7 +48,6 @@ Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo	Press C
 un texto	a text document
 una hoja de cálculo	a spreadsheet
 una presentación	a presentation
-Ctrl+Mayús+N	Ctrl+Shift+N
 # Opening files
 No se reconoce el contenido de este archivo.	The contents of this file are not recognized.
 los formatos antiguos de Office no se escriben: usa Guardar como	old Office formats cannot be written: use Save As
@@ -65,7 +64,6 @@ Cambiar nombre…	Rename…
 Cancelar	Cancel
 Cerrar	Close
 Convirtiendo con LibreOffice…	Converting with LibreOffice…
-Ctrl+Mayús+S	Ctrl+Shift+S
 Datos ▾	Data ▾
 El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	The file has changed and cannot be read: showing the previous version (F5 retries)
 El archivo no existe.	The file does not exist.
@@ -80,7 +78,6 @@ Insertar hoja	Insert Sheet
 La presentación no tiene diapositivas.	The presentation has no slides.
 Leyendo…	Reading…
 LibreOffice no está instalado	LibreOffice is not installed
-Mayús+F11	Shift+F11
 No es un archivo.	It is not a file.
 No hay memoria para abrir el archivo.	Not enough memory to open the file.
 No se ha podido abrir	Could not open
@@ -156,9 +153,6 @@ Color de fondo	Background Color
 Color de la letra	Font Color
 Combinar o separar celdas	Merge or Unmerge Cells
 Configurar página…	Page Setup…
-Ctrl+Intro	Ctrl+Enter
-Cursiva (Ctrl+K)	Italic (Ctrl+I)
-Deshacer (Ctrl+Z)	Undo (Ctrl+Z)
 Ecuación…	Formula Object…
 Encabezado…	Header…
 Espacio entre líneas	Line Spacing
@@ -181,17 +175,14 @@ Menos decimales	Delete Decimal Place
 Menos sangría	Decrease Indent
 Más decimales	Add Decimal Place
 Más sangría	Increase Indent
-Negrita (Ctrl+N)	Bold (Ctrl+B)
 Ordenar de mayor a menor	Sort Descending
 Ordenar de menor a mayor	Sort Ascending
 Pie y número de página…	Footer and Page Number…
 Porcentaje	Percent
-Rehacer (Ctrl+Y)	Redo (Ctrl+Y)
 Revisar	Review
 Salto de página	Page Break
 Sin bordes	No Borders
 Sin relleno	No Fill
-Subrayado (Ctrl+U)	Underline (Ctrl+U)
 Tabla…	Table…
 Tamaño de la letra	Font Size
 Tamaño de la tabla	Table Size
@@ -586,8 +577,6 @@ Centrada	Centered
 Columnas…	Columns…
 Comentario…	Comment…
 Control de viudas y huérfanas	Widow and orphan control
-Ctrl+Mayús+C	Ctrl+Shift+C
-Ctrl+Mayús+Intro	Ctrl+Shift+Enter
 Dirección	Address
 E aguda mayúscula	capital E acute
 Editar el comentario	Edit Comment
@@ -773,8 +762,6 @@ Centrar en vertical	Center Vertically
 Contabilidad  €	Accounting  €
 Copiar	Copy
 Cortar	Cut
-Ctrl+Mayús+L	Ctrl+Shift+L
-Ctrl+Mayús+V	Ctrl+Shift+V
 El contenido de esta celda es demasiado largo para editarlo aquí	The content of this cell is too long to edit here
 Eliminar columnas	Delete Columns
 Eliminar filas	Delete Rows
@@ -892,7 +879,6 @@ Duplicar	Duplicate Slide
 Enviar al fondo	Send to Back
 Gris	Gray
 Insertar cuadro de texto, imagen, forma o tabla	Insert text box, image, shape or table
-Mayús+F5	Shift+F5
 Naranja	Orange
 Negro	Black
 No hay nada que deshacer	There is nothing to undo
@@ -1093,8 +1079,6 @@ Sumar en:	Calculate subtotals for:
 Actualizar la tabla dinámica	Refresh Pivot Table
 Agrupar columnas	Group Columns
 Agrupar filas	Group Rows
-Alt+Mayús+←	Alt+Shift+←
-Alt+Mayús+→	Alt+Shift+→
 Buscar objetivo…	Goal Seek…
 Cambiar la tabla dinámica…	Edit Pivot Table…
 Desagrupar columnas	Ungroup Columns
@@ -1370,7 +1354,6 @@ Acercar	Zoom In
 Ajustar a la ventana	Fit to Window
 Alejar	Zoom Out
 Clasificador de diapositivas	Slide Sorter
-Ctrl+−	Ctrl+−
 Elige antes una forma para animarla	Select a shape to animate first
 Elige una forma para animarla	Select a shape to animate it
 Entrada	Entrance
@@ -2456,7 +2439,6 @@ Ctrl+Mayús+AvPág	Ctrl+Shift+PgDn
 Ctrl+Mayús+RePág	Ctrl+Shift+PgUp
 Duplicar…	Duplicate…
 Mayús+F3	Shift+F3
-Pegar formato	Paste formatting
 Posición, tamaño y efectos…	Position, size and effects…
 Recortar imagen	Crop image
 Acción al hacer clic	Click action
@@ -2466,10 +2448,8 @@ Nada	Nothing
 Página web o correo	Web page or email
 Se hace al pulsar el objeto mientras se presenta	Happens when the object is clicked during the show
 Una diapositiva	A slide
-Copia antes un formato	Copy some formatting first
 Desplazamiento a la derecha (cm)	Offset to the right (cm)
 Desplazamiento hacia abajo (cm)	Offset downwards (cm)
-Formato copiado: pégalo con Ctrl+Mayús+V	Formatting copied: paste it with Ctrl+Shift+V
 Giro de cada copia (°)	Rotation of each copy (°)
 Número de copias	Number of copies
 «{}» no es un valor posible: va de {} a {}	“{}” is not a possible value: it goes from {} to {}
@@ -2553,3 +2533,82 @@ Diapositiva siguiente	Next slide
 Primera diapositiva	First slide
 Última diapositiva	Last slide
 Última diapositiva vista	Last slide viewed
+# Fonts, letters, lists and keyboard shortcuts
+Copiar formato (doble clic: varias veces)	Clone Formatting (double-click: several times)
+Deshacer	Undo
+Rehacer	Redo
+Elegir la lista	Choose the list
+Más formato de las letras	More character formatting
+Pon el cursor en el texto cuyo formato quieres copiar	Place the cursor in the text whose formatting you want to copy
+Como están escritas	As typed
+El espacio entre letras va de -200 a 200 puntos	The character spacing goes from -200 to 200 points
+Elevar (pt)	Raise (pt)
+Espacio entre letras (pt)	Character spacing (pt)
+Fondo	Highlighting
+La altura va de -200 a 200 puntos	The height goes from -200 to 200 points
+Mayúsculas	Capitals
+Oculto	Hidden
+Ondulado	Wave
+Simple	Single
+Antes	Before
+Capítulo	Chapter
+Después	After
+Escribe la viñeta	Type the bullet
+La sangría va de 0 a 50 cm	The indent goes from 0 to 50 cm
+Lista a medida	Custom List
+Lista a medida…	Custom List…
+Nivel {}	Level {}
+Numeración de los títulos	Heading Numbering
+Numerar los títulos	Number the headings
+Numerar los títulos…	Heading Numbering…
+Número antes (cm)	Number before it (cm)
+Sin número	No number
+Texto a (cm)	Text at (cm)
+Viñeta	Bullet
+I, II, III…	I, II, III…
+i, ii, iii…	i, ii, iii…
+Atajos de teclado	Keyboard Shortcuts
+Atajos de teclado…	Keyboard Shortcuts…
+Los atajos de teclado de LibreOffice	LibreOffice's keyboard shortcuts
+Abrir los menús	Open the menus
+Buscar siguiente	Find next
+Cambiar mayúsculas y minúsculas	Cycle case
+Control de cambios	Track changes
+Editar la celda	Edit the cell
+Fecha de hoy	Today's date
+Fijar la referencia ($)	Make the reference absolute ($)
+Filtro	Filter
+Hoja siguiente	Next sheet
+Marcas de formato	Formatting Marks
+Nombres	Names
+Nuevo	New
+Pasar de las barras al documento	Move from the bars to the document
+Pestaña siguiente	Next tab
+Presentar desde esta diapositiva	Start from this slide
+Rellenar hacia abajo	Fill down
+Rellenar hacia la derecha	Fill right
+Revisar la ortografía	Check spelling
+Salir	Exit
+Salto de línea	Line break
+Sin lista	No List
+Subrayado doble	Double underline
+Texto normal	Normal text
+Versalitas	Small capitals
+Borrar el formato	Clear the formatting
+Carácter…	Character…
+Muestra	Sample
+Pasar a la siguiente	Cycle case
+Poner En Mayúsculas Cada Palabra	Capitalize Every Word
+Tipo oración	Sentence case
+Todo en mayúsculas	All capitals
+MAYÚSCULAS	UPPERCASE
+iNVERTIR mAYÚSCULAS y minúsculas	tOGGLE cASE
+minúsculas	lowercase
+Leyendo las letras instaladas…	Reading the installed fonts…
+Ninguna instalada se llama así	No installed font has that name
+no instalada	not installed
+nivel::Título	Heading
+tecla::Mayús	Shift
+tecla::Intro	Enter
+tecla::Supr	Del
+tecla::AvPág	PgDn

@@ -807,6 +807,7 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
                         NamedKey::F6 => Key::F6,
                         NamedKey::ContextMenu => Key::ContextMenu,
                         NamedKey::F11 => Key::F11,
+                        NamedKey::F12 => Key::F12,
                         NamedKey::Space => Key::Char(' '),
                         _ => return,
                     },

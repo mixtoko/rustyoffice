@@ -15,6 +15,17 @@ pub enum TextFormat {
     Italic(bool),
     Underline(bool),
     Strike(bool),
+    /// A kind of underline and its colour (`None`, that of the text).
+    UnderlineKind(Option<document::Underline>, Option<u32>),
+    DoubleStrike,
+    /// Takes away the format of its own; links stay.
+    Clear,
+    /// 0 as written, 1 capitals, 2 small capitals.
+    Caps(u8),
+    /// Points added after each letter.
+    Spacing(f32),
+    /// Colour behind the letters.
+    Highlight(Option<u32>),
     /// Per cent the letters are raised (superscript, 30) or lowered (subscript, -25); 0, neither.
     Baseline(i8),
     Size(f32),
@@ -47,6 +58,9 @@ pub const NUMBERS: [(&str, &str); 7] = [("1. 2. 3.", "arabicPeriod"), ("1) 2) 3)
 
 pub(crate) const RPR_ORDER: &[&str] = &["ln", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "effectLst", "effectDag", "highlight", "uLnTx", "uLn", "uFillTx", "uFill", "latin", "ea", "cs", "sym", "hlinkClick", "hlinkMouseOver", "rtl", "extLst"];
 const PPR_ORDER: &[&str] = &["lnSpc", "spcBef", "spcAft", "buClrTx", "buClr", "buSzTx", "buSzPct", "buSzPts", "buFontTx", "buFont", "buNone", "buAutoNum", "buChar", "buBlip", "tabLst", "defRPr", "extLst"];
+/// Attributes and children of the run properties that are format.
+pub(crate) const LETTER_ATTRS: [&str; 9] = ["b", "i", "u", "strike", "sz", "baseline", "cap", "spc", "kern"];
+pub(crate) const LETTER_PARTS: [&str; 13] = ["ln", "noFill", "solidFill", "gradFill", "pattFill", "effectLst", "highlight", "uLn", "uFill", "latin", "ea", "cs", "sym"];
 const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
 const BULLETS: [&str; 5] = ["buNone", "buAutoNum", "buChar", "buBlip", "buFont"];
 
@@ -293,6 +307,36 @@ pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
         TextFormat::Italic(b) => rpr.set_attr("i", is_true(*b)),
         TextFormat::Underline(b) => rpr.set_attr("u", if *b { "sng" } else { "none" }),
         TextFormat::Strike(b) => rpr.set_attr("strike", if *b { "sngStrike" } else { "noStrike" }),
+        TextFormat::Clear => {
+            for k in LETTER_ATTRS {
+                rpr.remove_attr(k);
+            }
+            for k in LETTER_PARTS {
+                rpr.remove(k);
+            }
+        }
+        TextFormat::DoubleStrike => rpr.set_attr("strike", "dblStrike"),
+        TextFormat::UnderlineKind(u, c) => {
+            rpr.set_attr("u", u.map_or("none", |u| u.drawing_name()));
+            for k in ["uLnTx", "uLn", "uFillTx", "uFill"] {
+                rpr.remove(k);
+            }
+            if let (Some(_), Some(c)) = (u, c) {
+                let mut f = a.new(&name(pre, "uFill"));
+                f.children.push(Child::E(solid(a, pre, *c)));
+                insert(rpr, f, RPR_ORDER);
+            }
+        }
+        TextFormat::Caps(n) => rpr.set_attr("cap", ["none", "all", "small"][*n as usize % 3]),
+        TextFormat::Spacing(p) => rpr.set_attr("spc", &((p.clamp(-200., 200.) * 100.).round() as i64).to_string()),
+        TextFormat::Highlight(c) => {
+            rpr.remove("highlight");
+            if let Some(c) = c {
+                let mut h = solid(a, pre, *c);
+                h.name = name(pre, "highlight").into();
+                insert(rpr, h, RPR_ORDER);
+            }
+        }
         TextFormat::Baseline(0) => rpr.remove_attr("baseline"),
         TextFormat::Baseline(b) => rpr.set_attr("baseline", &(*b as i32 * 1000).to_string()),
         TextFormat::Size(t) => rpr.set_attr("sz", &((t.clamp(1., 4000.) * 100.).round() as i64).to_string()),
@@ -437,6 +481,28 @@ pub(crate) fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> Bod
 /// Character format on a range. Without a range, it only counts in an empty paragraph.
 pub(crate) fn format_value(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, f: &TextFormat, pre: &str) {
     format_with(a, tx, from, until, pre, &mut |a, r| apply(a, r, f, pre));
+}
+/// Changes the case of the letters between two places, each one with its format. Returns where
+/// they end now.
+pub(crate) fn letter_case(tx: &mut Elem, from: BodyPos, until: BodyPos, case: document::edit::LetterCase) -> BodyPos {
+    let mut end = until;
+    for pi in from.p..=until.p {
+        let Some(p) = para_mut(tx, pi) else { break };
+        let t = logical(p);
+        let (d, h) = (if pi == from.p { cut(&t, from.i) } else { 0 }, if pi == until.p { cut(&t, until.i) } else { t.len() });
+        let mut grown = 0isize;
+        for (k, a, b) in runs(p) {
+            let (x, y) = (d.max(a), h.min(b));
+            let Some(r) = elem_mut(p, k).filter(|r| r.is("r") && x < y) else { continue };
+            let s = format!("{}{}{}", &t[a..x], case.apply(&t, x, y), &t[y..b]);
+            grown += s.len() as isize - (b - a) as isize;
+            set_t(r, &s);
+        }
+        if pi == until.p {
+            end.i = h.saturating_add_signed(grown);
+        }
+    }
+    end
 }
 /// The run properties at a place: of the letter before it, or else the first ones.
 pub(crate) fn letters_at(tx: &Elem, pos: BodyPos) -> Option<&Elem> {

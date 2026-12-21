@@ -910,16 +910,23 @@ fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
         a += if b { " i=\"1\"" } else { " i=\"0\"" };
     }
     if let Some(b) = l.underline {
-        a += if b { " u=\"sng\"" } else { " u=\"none\"" };
+        let _ = write!(a, " u=\"{}\"", b.kind.unwrap_or("none"));
     }
     if let Some(b) = l.strike {
-        a += if b { " strike=\"sngStrike\"" } else { " strike=\"noStrike\"" };
+        let _ = write!(a, " strike=\"{}\"", ["noStrike", "sngStrike", "dblStrike"][b as usize % 3]);
+    }
+    if let Some(k) = l.caps {
+        let _ = write!(a, " cap=\"{}\"", ["none", "all", "small"][k as usize % 3]);
+    }
+    if let Some(p) = l.spacing {
+        let _ = write!(a, " spc=\"{}\"", (p.clamp(-200., 200.) * 100.).round() as i64);
     }
     if let Some(b) = l.base.filter(|b| *b != 0) {
         let _ = write!(a, " baseline=\"{}\"", b.clamp(-100, 100) * 1000);
     }
     let link = l.link.as_ref().zip(ctx).and_then(|(l, ctx)| super::links::to_pptx(l, ctx.slides, |k, t, e| ctx.rels.set(k, t, e)));
-    if l.color.is_none() && l.font.is_none() && link.is_none() {
+    let under = l.underline.and_then(|u| u.kind.and(u.color));
+    if l.color.is_none() && l.font.is_none() && link.is_none() && l.fill.is_none() && under.is_none() {
         let _ = write!(x.0, "<{tag}{a}/>");
         return;
     }
@@ -928,6 +935,16 @@ fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
         x.raw("<a:solidFill>");
         srgb(x, c);
         x.raw("</a:solidFill>");
+    }
+    if let Some(c) = l.fill {
+        x.raw("<a:highlight>");
+        srgb(x, &Color::from_rgb(c));
+        x.raw("</a:highlight>");
+    }
+    if let Some(c) = under {
+        x.raw("<a:uFill><a:solidFill>");
+        srgb(x, &Color::from_rgb(c));
+        x.raw("</a:solidFill></a:uFill>");
     }
     if let Some(f) = &l.font {
         let f = super::dom::xml_escape(f);

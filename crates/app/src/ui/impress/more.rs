@@ -61,8 +61,6 @@ pub(in crate::ui) struct Extra {
     pub notes_rows: super::wrap::Rows,
     /// The picture being cropped with the mouse.
     pub crop: Option<u32>,
-    /// Look copied by the format painter.
-    pub look: Option<presentation::edit::Look>,
     pub last_copy: Option<super::arrange::LastCopy>,
     /// Cells of a table chosen by dragging.
     pub cells: Option<super::cells::ChosenCells>,

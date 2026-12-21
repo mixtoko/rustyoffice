@@ -274,14 +274,52 @@ pub enum Bullet {
     Num { kind: String, start: u32 },
 }
 
+/// Underline, with the name PPTX gives it (`UNDERLINES`), and its colour if it is not that of the text.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Under {
+    pub kind: Option<&'static str>,
+    pub color: Option<u32>,
+}
+/// Kinds of underline: PPTX, and style, type and width in ODF.
+pub const UNDERLINES: [(&str, &str, &str, &str); 6] = [
+    ("sng", "solid", "single", "auto"),
+    ("dbl", "solid", "double", "auto"),
+    ("heavy", "solid", "single", "bold"),
+    ("dotted", "dotted", "single", "auto"),
+    ("dash", "dash", "single", "auto"),
+    ("wavy", "wave", "single", "auto"),
+];
+impl Under {
+    pub const SIMPLE: Under = Under { kind: Some("sng"), color: None };
+    /// The closest of the kinds there are.
+    pub fn named(s: &str) -> Option<&'static str> {
+        Some(match s {
+            "none" => return None,
+            "dbl" | "wavyDbl" => "dbl",
+            "heavy" => "heavy",
+            "dotted" | "dottedHeavy" => "dotted",
+            s if s.starts_with("dash") || s.starts_with("dot") => "dash",
+            s if s.starts_with("wavy") => "wavy",
+            _ => "sng",
+        })
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Char {
     pub font: Option<String>,
     pub size: Option<f32>,
     pub bold: Option<bool>,
     pub italic: Option<bool>,
-    pub underline: Option<bool>,
-    pub strike: Option<bool>,
+    pub underline: Option<Under>,
+    /// 0 none, 1 single, 2 double.
+    pub strike: Option<u8>,
+    /// 0 as written, 1 capitals, 2 small capitals.
+    pub caps: Option<u8>,
+    /// Points after each letter.
+    pub spacing: Option<f32>,
+    /// Colour behind the letters.
+    pub fill: Option<u32>,
     pub color: Option<Color>,
     /// Vertical offset in percent (positive, superscript).
     pub base: Option<i32>,
@@ -293,7 +331,7 @@ impl Char {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
         }
-        c!(font, size, bold, italic, underline, strike, color, base, link);
+        c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link);
     }
 }
 
@@ -507,10 +545,10 @@ pub fn shrink(f: &mut Shape, master_def: &Master) {
             ($o:expr, $b:expr, $($k:ident),*) => {$( if $o.$k.is_some() && $o.$k == $b.$k { $o.$k = None; } )*};
         }
         q!(p, n, align, bullet, margin_left, indent, line_spacing, before, after);
-        q!(p.end, n.end, font, size, bold, italic, underline, strike, color, base);
+        q!(p.end, n.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base);
         for tr in &mut p.runs {
             let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l)) = tr;
-            q!(l, n.end, font, size, bold, italic, underline, strike, color, base);
+            q!(l, n.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base);
         }
     }
 }

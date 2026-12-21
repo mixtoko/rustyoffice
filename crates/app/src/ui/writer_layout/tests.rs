@@ -44,7 +44,7 @@ fn styles_panel_creates_applies_and_deletes() {
     let d = b.app.writer_layout.dialog.as_mut().unwrap();
     d.focus = 2;
     typed(&mut b, "");
-    if let Some((_, dialog::Value::Text(c))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(2) {
+    if let Some((_, dialog::Value::Combo(c, _))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(2) {
         *c = TextField::new("30");
     }
     key(&mut b, Key::Enter, Mods::default());

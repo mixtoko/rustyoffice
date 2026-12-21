@@ -758,7 +758,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                         let mut l = self.letter(r.child("rPr"), c, r.child("rPr").and_then(|x| x.child("hlinkClick")).and_then(|h| self.link(&c.slide.as_ref()?.rels, h)));
                         if l.link.is_some() {
                             l.color = l.color.or_else(|| c.theme.by_name("hlink").map(Color::from_rgb));
-                            l.underline = l.underline.or(Some(true));
+                            l.underline = l.underline.or(Some(Under::SIMPLE));
                         }
                         l.overlay(&base);
                         let t = r.child("t").map(|t| t.text.clone()).unwrap_or_default();
@@ -857,8 +857,19 @@ impl<'z, 'b> Reader<'z, 'b> {
             size: r.num::<f32>("sz").map(|s| s / 100.).filter(|s| *s > 0.),
             bold: on("b"),
             italic: on("i"),
-            underline: r.attr("u").map(|u| u != "none"),
-            strike: r.attr("strike").map(|u| u != "noStrike"),
+            underline: r.attr("u").map(|u| Under { kind: Under::named(u), color: r.path(&["uFill", "solidFill"]).and_then(|f| color(&c.theme, f, None)).map(|c| c.rgb) }),
+            strike: r.attr("strike").map(|u| match u {
+                "noStrike" => 0,
+                "dblStrike" => 2,
+                _ => 1,
+            }),
+            caps: r.attr("cap").map(|k| match k {
+                "all" => 1,
+                "small" => 2,
+                _ => 0,
+            }),
+            spacing: r.num::<f32>("spc").filter(|s| s.is_finite()).map(|s| (s / 100.).clamp(-200., 200.)),
+            fill: r.child("highlight").and_then(|h| color(&c.theme, h, None)).map(|c| c.rgb),
             color: r.child("solidFill").and_then(|f| color(&c.theme, f, None)),
             base: r.num::<i32>("baseline").map(|b| b / 1000),
             link,

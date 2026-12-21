@@ -73,28 +73,26 @@ impl App {
         self.open_dialog(Box::new(Duplicate), vec![(COPIES, "1".into()), (RIGHT, cm(APART)), (DOWN, cm(APART)), (TURN, "0".into())], COPIES);
     }
     /// Takes the look of the shape, or only that of the letters if a text is being written.
-    pub(super) fn copy_look(&mut self) {
+    pub(super) fn copy_look(&mut self) -> Option<presentation::edit::Look> {
         let fonts = &mut self.fonts;
-        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return None };
         v.ensure(fonts);
-        let Some(id) = v.text.as_ref().map(|t| t.shape).or(v.sel.first().copied()) else { return self.notify("Elige antes un objeto") };
+        let id = v.text.as_ref().map(|t| t.shape).or(v.sel.first().copied())?;
         let (letter, para, i) = (v.current_letter(), v.current_paragraph(), v.current);
         let at = v.text.as_ref().filter(|t| t.body != 0).map(|t| (t.body, BodyPos { p: t.range().0.p, i: t.range().0.i + (t.cur != t.anchor) as usize }));
-        let r = v.editor.as_mut().ok_or("no se puede editar".to_string()).and_then(|e| e.pick_look(i, id, at, letter, para));
-        match r {
-            Ok(l) => {
-                v.extra.look = Some(l);
-                self.notify("Formato copiado: pégalo con Ctrl+Mayús+V");
-            }
-            Err(e) => self.notify(e),
+        v.editor.as_mut()?.pick_look(i, id, at, letter, para).ok()
+    }
+    /// After a click on the slide with the brush. Where there is nothing, it is kept.
+    pub(in crate::ui) fn brush_slides(&mut self) {
+        if self.brush.is_some() && !self.affected().is_empty() {
+            self.use_brush();
         }
     }
-    pub(super) fn paste_look(&mut self) {
-        let Some(l) = self.slides().and_then(|v| v.extra.look.clone()) else { return self.notify("Copia antes un formato") };
+    pub(super) fn paste_look(&mut self, l: &presentation::edit::Look) {
         let ids = self.affected();
         let text = self.slides().and_then(|v| v.text.clone());
         let Some(t) = text else {
-            self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.put_look(v.current, &ids, &l));
+            self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.put_look(v.current, &ids, l));
             return;
         };
         self.with_slides(|v, f| {
@@ -107,7 +105,7 @@ impl App {
                 let (x, y) = super::mouse::word_at(&s, a.i);
                 (a.i, b.i) = (x, y);
             }
-            let body = e.put_look_on_text(i, t.shape, t.body, a, b, &l)?;
+            let body = e.put_look_on_text(i, t.shape, t.body, a, b, l)?;
             if let Some(x) = &mut v.text {
                 x.body = body;
             }
@@ -208,10 +206,16 @@ mod tests {
         let other = e.insert_shape(0, 2, [300., 100., 80., 60.]).unwrap();
         e.set_color(0, &[id], false, Some(0x00AA00)).unwrap();
         b.paint();
-        let m = Mods { ctrl: true, shift: true, alt: false };
-        b.app.key(Key::Char('c'), m, None);
-        b.app.slides().unwrap().sel = vec![other];
-        b.app.key(Key::Char('v'), m, None);
+        b.app.make(Action::Letters(letters::Op::Brush));
+        // Nowhere, it stays; on the shape, it paints.
+        let v = b.app.slides().unwrap();
+        v.sel.clear();
+        b.app.brush_slides();
+        assert!(b.app.brush.is_some());
+        let v = b.app.slides().unwrap();
+        v.sel = vec![other];
+        b.app.brush_slides();
+        assert!(b.app.brush.is_none());
         b.paint();
         let v = b.app.slides().unwrap();
         let f = v.shape(other).unwrap().clone();

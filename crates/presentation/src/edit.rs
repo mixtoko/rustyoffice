@@ -1118,6 +1118,14 @@ impl Editor {
     pub fn format_value(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, f: &TextFormat) -> R<u32> {
         self.text(i, shape, body, false, |a, t, p| text_edit::format_value(a, t, from, until, f, p)).map(|r| r.0)
     }
+    /// Several formats of the same letters.
+    pub fn format_values(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, v: &[TextFormat]) -> R<u32> {
+        self.text(i, shape, body, false, |a, t, p| v.iter().for_each(|f| text_edit::format_value(a, t, from, until, f, p))).map(|r| r.0)
+    }
+    /// Changes the case of some letters. Returns the body and where they end now.
+    pub fn letter_case(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, case: document::edit::LetterCase) -> R<(u32, BodyPos)> {
+        self.text(i, shape, body, false, |_, t, _| text_edit::letter_case(t, from, until, case))
+    }
     /// `current`: level and bullet shown now in each paragraph of the range.
     pub fn paragraphs(&mut self, i: usize, shape: u32, body: u32, from: usize, until: usize, f: ParaFormat, current: &[(usize, u8)]) -> R<u32> {
         self.text(i, shape, body, false, |a, t, p| text_edit::paragraphs_with(a, t, from, until, f, current, p)).map(|r| r.0)

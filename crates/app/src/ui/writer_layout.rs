@@ -34,6 +34,8 @@ const ROW_H: f32 = 24.;
 pub(super) enum Am {
     Nothing,
     ViewMenu,
+    /// Shows or hides spaces, tabs and ends of paragraph.
+    Marks,
     Navigator,
     Styles,
     // Styles panel.
@@ -108,6 +110,9 @@ pub(super) enum Am {
     // Dialog.
     Focus(u8),
     Change(u8, i8),
+    /// The list of a field with one, or its palette, and the colour chosen.
+    Pick(u8),
+    Color(u8, Option<u32>),
     Accept,
     Cancel,
 }
@@ -120,6 +125,20 @@ pub(super) struct WriterLayout {
     object: Option<objects::Selected>,
     drag_obj: Option<objects::ObjectDrag>,
     column: Option<tables::Column>,
+    /// Formatting marks are shown; `None` until a document is seen.
+    marks: Option<bool>,
+}
+const MARKS_KEY: &str = "marcas_de_formato";
+impl WriterLayout {
+    pub(super) fn marks(&mut self) -> bool {
+        *self.marks.get_or_insert_with(|| crate::settings::current().value(MARKS_KEY) == Some("si"))
+    }
+    fn toggle_marks(&mut self) {
+        let on = !self.marks();
+        self.marks = Some(on);
+        // Not being able to remember it is no reason to bother.
+        let _ = crate::settings::change(|a| a.set(MARKS_KEY, if on { "si" } else { "no" }));
+    }
 }
 
 impl App {
@@ -193,14 +212,15 @@ impl App {
                 let c = self.areas.iter().find(|z| z.1 == Action::WriterLayout(Am::ViewMenu)).map(|z| z.0).unwrap_or([self.menu_pos.0, self.menu_pos.1, 0., 0.]);
                 self.menu_pos = (c[0], c[1] + c[3] + 1.);
                 let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
-                let v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "Ctrl+F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles))];
+                let v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "Ctrl+F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks))];
                 self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
             }
             Am::Navigator => self.toggle_nav(),
             Am::Styles => self.toggle_styles(),
+            Am::Marks => self.writer_layout.toggle_marks(),
             Am::Apply(_) | Am::Modify(_) | Am::Backspace(_) | Am::NewStyle | Am::Others => self.styles_cmd(a),
             Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) => self.nav_cmd(a),
-            Am::Focus(_) | Am::Change(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
+            Am::Focus(_) | Am::Change(..) | Am::Pick(_) | Am::Color(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
             Am::TableBefore(_) | Am::Merge | Am::Divide | Am::CellsMenu | Am::Cells(..) | Am::Sort | Am::TableToText | Am::TextToTable => self.layout_table_cmd(a),
             Am::Columns(_) | Am::PageColorMenu | Am::PageColor(_) | Am::ColumnLine | Am::EvenOdd | Am::PageXOfY | Am::PageFormat | Am::PageBorders | Am::Watermark => self.layout_page_cmd(a),
             Am::TabStops => self.tabs_dialog(),

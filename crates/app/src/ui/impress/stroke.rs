@@ -724,6 +724,7 @@ impl App {
             L("Grosor".into(), 70., od(OpD::WidthMenu)),
             L("Trazo".into(), 62., od(OpD::DashMenu)),
             L("Puntas".into(), 68., od(OpD::ArrowheadsMenu)),
+            I(Icon::Brush, Action::Letters(letters::Op::Brush)),
             Separator,
             L("Organizar".into(), 88., Action::Impress(Op::ArrangeMenu)),
             L("Alinear".into(), 72., od(OpD::AlignMenu)),
@@ -735,6 +736,7 @@ impl App {
             D("S", e.underline, Action::Underline),
             I(Icon::Char(e.color), Action::MenuColor(false)),
             L(e.font.clone(), 104., Action::FontsMenu),
+            D("x²", e.position != 0, Action::Letters(letters::Op::Menu)),
         ]);
         let mut x = 6.;
         for b in v {

@@ -585,8 +585,31 @@ impl<'a, 'b> Odp<'a, 'b> {
             size: a("fo:font-size").and_then(|s| s.trim().strip_suffix("pt")?.trim().parse::<f32>().ok()).filter(|v| *v > 0. && *v < 4000.),
             bold: a("fo:font-weight").map(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)),
             italic: a("fo:font-style").map(|s| s != "normal"),
-            underline: a("style:text-underline-style").map(|s| s != "none"),
-            strike: a("style:text-line-through-style").map(|s| s != "none"),
+            underline: a("style:text-underline-style").map(|s| Under {
+                kind: match s {
+                    "none" => None,
+                    _ if a("style:text-underline-type") == Some("double") => Some("dbl"),
+                    "dotted" => Some("dotted"),
+                    "wave" => Some("wavy"),
+                    s if s.contains("dash") => Some("dash"),
+                    _ if matches!(a("style:text-underline-width"), Some("bold" | "thick")) => Some("heavy"),
+                    _ => Some("sng"),
+                },
+                color: a("style:text-underline-color").and_then(color),
+            }),
+            strike: a("style:text-line-through-style").map(|s| match s {
+                "none" => 0,
+                _ if a("style:text-line-through-type") == Some("double") => 2,
+                _ => 1,
+            }),
+            caps: match (a("fo:font-variant"), a("fo:text-transform")) {
+                (Some("small-caps"), _) => Some(2),
+                (_, Some("uppercase")) => Some(1),
+                (None, None) => None,
+                _ => Some(0),
+            },
+            spacing: a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s).map(|v| v as f32 / 12700.) }),
+            fill: a("fo:background-color").and_then(color),
             color: col,
             base: a("style:text-position").map(|s| {
                 let p = s.split_whitespace().next().unwrap_or("0");

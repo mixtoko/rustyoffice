@@ -36,6 +36,7 @@ mod object_format;
 mod crop;
 mod paragraph;
 mod arrange;
+mod letter_format;
 mod cells;
 pub(super) mod action;
 mod comments;
@@ -513,6 +514,7 @@ impl SlidesView {
             None => (0, tv.checkpoints.first().map(|h| h.letter.clone()).or_else(|| tv.paragraphs.first().map(|p| p.letter.clone()))),
         };
         if let Some(l) = letter {
+            a.position = l.rise.signum();
             (a.font, a.size, a.bold, a.italic, a.underline, a.strike, a.color) = (l.font, l.size, l.bold, l.italic, l.underline, l.strike, Some(l.color));
         }
         if let Some(t) = &self.text {
@@ -525,7 +527,10 @@ impl SlidesView {
                     TextFormat::Size(x) => a.size = *x,
                     TextFormat::Font(n) => a.font = n.clone(),
                     TextFormat::Color(c) => a.color = *c,
-                    TextFormat::Link(_) | TextFormat::Baseline(_) => {}
+                    TextFormat::Baseline(b) => a.position = b.signum(),
+                    TextFormat::UnderlineKind(u, _) => a.underline = u.is_some(),
+                    TextFormat::DoubleStrike => a.strike = true,
+                    _ => {}
                 }
             }
         }
@@ -668,11 +673,20 @@ impl App {
     }
     /// Character format: on the selected text or on all the text of the selected shapes.
     fn text_format(&mut self, x: TextFormat) {
+        self.text_formats(vec![x]);
+    }
+    /// Several formats of the same letters, as one step to undo.
+    fn text_formats(&mut self, xs: Vec<TextFormat>) {
+        if xs.is_empty() {
+            return;
+        }
         let empty = self.slides().is_some_and(|v| v.text.as_ref().is_some_and(|t| t.cur == t.anchor) && v.chosen_cells().is_none());
         if empty {
             if let Some(t) = self.slides().and_then(|v| v.text.as_mut()) {
-                t.pending.retain(|p| std::mem::discriminant(p) != std::mem::discriminant(&x));
-                t.pending.push(x.clone());
+                for x in &xs {
+                    t.pending.retain(|p| std::mem::discriminant(p) != std::mem::discriminant(x));
+                    t.pending.push(x.clone());
+                }
             }
             // In an empty paragraph, also for its end mark.
             let empty_para = self.slides().and_then(|v| {
@@ -697,7 +711,7 @@ impl App {
                     if let Some(bodies) = table {
                         for b in bodies {
                             let end = e.text_end(i, *b);
-                            e.format_value(i, *id, *b, BodyPos::default(), end, &x)?;
+                            e.format_values(i, *id, *b, BodyPos::default(), end, &xs)?;
                         }
                         changed.push((*id, 0));
                         continue;
@@ -713,7 +727,7 @@ impl App {
                         Some(t) => t.range(),
                         None => (BodyPos::default(), e.text_end(i, body)),
                     };
-                    let c = e.format_value(i, *id, body, a, b, &x)?;
+                    let c = e.format_values(i, *id, body, a, b, &xs)?;
                     changed.push((*id, c));
                 }
                 Ok(())
@@ -841,8 +855,7 @@ impl App {
                     rule(),
                     op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(objects::PLACE))),
                     op("Recortar imagen", "", obj(OpO::Crop)),
-                    op("Copiar formato", "Ctrl+Mayús+C", obj(OpO::CopyLook)),
-                    op("Pegar formato", "Ctrl+Mayús+V", obj(OpO::PasteLook)),
+                    op("Copiar formato", "", Action::Letters(letters::Op::Brush)),
                     op("Duplicar…", "Mayús+F3", obj(OpO::DuplicateDialog)),
                     op("Acción al hacer clic…", "", obj(OpO::ClickAction)),
                     rule(),
@@ -1059,9 +1072,10 @@ impl App {
                     Action::Italic => TextFormat::Italic(!x.italic),
                     Action::Underline => TextFormat::Underline(!x.underline),
                     Action::Strike => TextFormat::Strike(!x.strike),
+                    Action::ClearFormat => TextFormat::Clear,
                     Action::Size(d) => TextFormat::Size(super::sheet::other_size(x.size, d)),
-                    Action::SetSize(i) => TextFormat::Size(super::sheet::SIZES[i as usize % super::sheet::SIZES.len()]),
-                    Action::Font(i) => TextFormat::Font(super::sheet::FONTS[i as usize % super::sheet::FONTS.len()].into()),
+                    Action::SetSize(i) => TextFormat::Size(i as f32 / 10.),
+                    Action::Font(f) => TextFormat::Font(f.into()),
                     Action::Color(false, c) => TextFormat::Color(c),
                     _ => return None,
                 };

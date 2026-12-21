@@ -85,13 +85,6 @@ impl App {
     pub(super) fn set_number(&mut self, k: u8) {
         self.paragraph_format(|_| ParaFormat::Number(NUMBERS[k as usize % NUMBERS.len()].1, 1));
     }
-    /// Superscript or subscript, or back to the line if it already was.
-    pub(super) fn raise_text(&mut self, k: i8) {
-        let Some(v) = self.slides() else { return };
-        let pending = v.text.as_ref().and_then(|t| t.pending.iter().find_map(|p| if let TextFormat::Baseline(b) = p { Some(*b) } else { None }));
-        let now = pending.unwrap_or_else(|| v.current_letter().map_or(0, |l| l.rise));
-        self.text_format(TextFormat::Baseline(if now.signum() == k.signum() { 0 } else { k }));
-    }
 }
 
 fn tag(s: &str) -> Control {

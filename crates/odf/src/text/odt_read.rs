@@ -351,14 +351,22 @@ impl<'a> Reader<'a> {
                 _ => Sub::Simple,
             });
         }
+        if let Some(u) = a("style:text-underline-color").filter(|_| c.underline.is_some_and(|u| u != Sub::No)) {
+            c.underline_color = hex(u);
+        }
         if let Some(s) = a("style:text-line-through-style") {
             c.strike = Some(if s == "none" { 0 } else if a("style:text-line-through-type") == Some("double") { 2 } else { 1 });
         }
         if let Some(p) = a("style:text-position") {
-            let v = p.split_whitespace().next().unwrap_or("0");
+            let mut v = p.split_whitespace();
+            let (v, scale) = (v.next().unwrap_or("0"), v.next().and_then(|s| s.trim_end_matches('%').parse::<f32>().ok()).unwrap_or(100.));
+            // With its own size it is only higher or lower.
+            let raised = v.trim_end_matches('%').parse::<f32>().ok().filter(|x| *x != 0. && x.is_finite() && scale >= 95.);
+            c.raise = raised.map(|x| x.clamp(-100., 100.) / 100. * c.size.unwrap_or(base));
             c.vertical = Some(match v {
                 "super" => Vert::Super,
                 "sub" => Vert::Sub,
+                _ if raised.is_some() => Vert::Normal,
                 v => match v.trim_end_matches('%').parse::<f32>() {
                     Ok(x) if x > 0. => Vert::Super,
                     Ok(x) if x < 0. => Vert::Sub,

@@ -20,12 +20,8 @@ pub(in crate::ui) enum OpO {
     Sign(u8),
     Number(u8),
     NoList,
-    /// Superscript (above 0) and subscript.
-    Raise(i8),
     /// One place up or down in the stack.
     Step(bool),
-    CopyLook,
-    PasteLook,
     DuplicateDialog,
     TableDialog(u8),
     Merge,
@@ -71,13 +67,10 @@ impl App {
             OpO::Sign(k) => self.set_sign(k),
             OpO::Number(k) => self.set_number(k),
             OpO::NoList => self.paragraph_format(|_| ParaFormat::Bullet(0)),
-            OpO::Raise(k) => self.raise_text(k),
             OpO::Step(up) => {
                 let ids = self.affected();
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.z_step(v.current, &ids, up));
             }
-            OpO::CopyLook => self.copy_look(),
-            OpO::PasteLook => self.paste_look(),
             OpO::DuplicateDialog => self.open_duplicate(),
             OpO::TableDialog(page) => self.open_table_format(page),
             OpO::Merge => self.merge_cells(),
@@ -150,11 +143,8 @@ impl App {
         let master = v.in_master();
         let o = match k {
             Key::F4 if some && !m.ctrl && !m.alt && !m.shift => OpO::Format(PLACE),
-            Key::F3 if some && m.shift && !m.ctrl && !m.alt => OpO::DuplicateDialog,
-            Key::Char('c') if some && m.ctrl && m.shift && !m.alt => OpO::CopyLook,
-            Key::Char('v') if some && m.ctrl && m.shift && !m.alt && v.extra.look.is_some() => OpO::PasteLook,
-            Key::Char('p') if some && m.ctrl && m.shift && !m.alt => OpO::Raise(30),
-            Key::Char('b') if some && m.ctrl && m.shift && !m.alt => OpO::Raise(-25),
+            // While writing, it changes the case.
+            Key::F3 if some && !text && m.shift && !m.ctrl && !m.alt => OpO::DuplicateDialog,
             Key::PageUp if some && !text && m.ctrl && m.shift => OpO::Step(true),
             Key::PageDown if some && !text && m.ctrl && m.shift => OpO::Step(false),
             Key::Char('c') if m.ctrl && m.alt && !m.shift && !master => OpO::NewComment,

@@ -127,6 +127,15 @@ pub struct GlyphInfo {
     pub color: Color,
     /// Per cent it is raised (superscript) or lowered (subscript).
     pub rise: i8,
+    pub line: Option<document::Underline>,
+    /// `None`, that of the text.
+    pub line_color: Option<Color>,
+    pub double_strike: bool,
+    /// 0 as written, 1 capitals, 2 small capitals.
+    pub caps: u8,
+    /// Points added after each letter.
+    pub spacing: f32,
+    pub fill: Option<Color>,
 }
 /// A paragraph measurement: a part of the letter size (1 is a single line) or points.
 #[derive(Clone, Copy, Debug, PartialEq)]
