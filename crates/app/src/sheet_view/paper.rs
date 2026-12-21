@@ -203,10 +203,13 @@ impl SheetView {
         for (_, qx, x, vc) in &columns {
             let (px, x0, w) = (*qx, *x, vc.last().map_or(0., |u| (u.1 + u.2 - *qx) * zd));
             for (from, until, y) in titles.map(|t| (t.0, t.1, y0)).into_iter().chain([(r.f0, r.f1, y0 + at)]) {
-                let (p0, p1) = (h.height.pos(from), h.height.pos(until + 1));
-                let mut begin = p0;
+                let p0 = h.height.pos(from);
+                let p1 = h.height.pos(until + 1);
+                let mut row = from;
                 // Thousands of very short rows fit: `visible` gives at most 5000 at a time.
-                while begin < p1 {
+                // Goes on by rows: adding heights up, the end might never be reached.
+                while row <= until {
+                    let begin = h.height.pos(row);
                     let vf = visible(&h.height, begin, p1 - begin, until + 1);
                     let Some(u) = vf.last().copied() else { break };
                     if vc.is_empty() {
@@ -216,7 +219,7 @@ impl SheetView {
                     o.push(Command::Clip { x: x0 as f32 - 1., y: (y + (begin - p0) * zd) as f32 - 1., w: w as f32 + 2., h: ((u.1 + u.2 - begin) * zd) as f32 + 2. });
                     self.area(h, &vf, &vc, &|q| (x0 + (q - px) * zd) as f32, &|q| (y + (q - p0) * zd) as f32, z, f, o, &crate::LIGHT);
                     o.push(Command::EndClip);
-                    begin = u.1 + u.2;
+                    row = u.0.max(row) + 1;
                 }
             }
         }
@@ -285,6 +288,20 @@ mod tests {
         assert_eq!(numbers(l.clone()), ["1/4", "2/4", "3/4", "4/4"]);
         Arc::make_mut(&mut l.sheets[1]).print.first_page = Some(7);
         assert_eq!(numbers(l), ["1/4", "2/4", "7/4", "8/4"]);
+    }
+
+    #[test]
+    fn heights_with_fractions_end() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..3000).map(|r| (r, 0, "x".to_string())).collect()).unwrap();
+        for default in [14.08 * 96. / 72., 12.8 * 96. / 72., 0.1 + 0.2 + 16.] {
+            Arc::make_mut(&mut l.sheets[0]).height = Axis::new(default, vec![(7, 8, 33.3)]);
+            let (p, _, _) = SheetView::pages_with(l.clone(), true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+            let n = p.iter().flat_map(|pg| &pg.commands).filter(|o| matches!(o, Command::Text { .. })).count();
+            assert_eq!(n, 3000);
+        }
     }
 
     #[test]
