@@ -28,6 +28,7 @@ impl Sheet {
         let mut r = Folded::default();
         let written: HashMap<(u32, u32), bool> = v.iter().filter_map(|x| Some(((x.0, x.1), matches!(x.2.as_ref()?.array, Fills::Same)))).collect();
         let mut clear: HashSet<(u32, u32)> = HashSet::new();
+        let mut again: HashSet<(u32, u32)> = HashSet::new();
         let emptied = |a: &Array, clear: &mut HashSet<(u32, u32)>| {
             clear.extend(self.in_range(a.range).map(|(f, c)| (f, c.col as u32)).filter(|p| *p != a.anchor() && !written.contains_key(p)));
         };
@@ -41,7 +42,7 @@ impl Sheet {
                     if n.formula.is_none() && n.value == Value::Empty && n.shared.is_none() {
                         // What is not there cannot be deleted.
                         x = None;
-                    } else if !r.redo.contains(&a.anchor()) {
+                    } else if again.insert(a.anchor()) {
                         emptied(a, &mut clear);
                         let size = (a.range.f1 - a.range.f0 + 1, a.range.c1 - a.range.c0 + 1);
                         r.sets.push((a.anchor(), Some(Array { range: Range::single(a.range.f0, a.range.c0), wanted: Some(size), ..*a })));
@@ -77,16 +78,17 @@ impl Editor {
             if v.is_empty() {
                 continue;
             }
-            // Only their own calculation writes in the multiple operations.
-            for a in h.arrays.iter().filter(|a| !a.is_dynamic() && !(self.in_tables && a.fill == Fill::Table)) {
-                let r = a.range;
-                let area = (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64;
-                let touched = if area < v.len() as u64 { (r.f0..=r.f1).any(|f| (r.c0..=r.c1).any(|c| v.contains_key(&(f, c)))) } else { v.keys().any(|p| r.contains(p.0, p.1)) };
-                if !touched {
-                    continue;
+            // How many cells of each one are written.
+            let mut touched: HashMap<(u32, u32), (Array, usize)> = HashMap::new();
+            for (f, c) in v.keys() {
+                // Only their own calculation writes in the multiple operations.
+                if let Some(a) = h.arrays.covering(*f, *c).filter(|a| !a.is_dynamic() && !(self.in_tables && a.fill == Fill::Table)) {
+                    touched.entry(a.anchor()).or_insert((*a, 0)).1 += 1;
                 }
-                let whole = || h.in_range(r).filter(|(_, c)| c.kind != Kind::Blank || c.formula).all(|(f, c)| v.contains_key(&(f, c.col as u32)));
-                let only_anchor = || v.get(&a.anchor()) == Some(&Fills::Same) && v.keys().filter(|p| r.contains(p.0, p.1)).count() == 1;
+            }
+            for (a, n) in touched.values() {
+                let whole = || h.in_range(a.range).filter(|(_, c)| c.kind != Kind::Blank || c.formula).all(|(f, c)| v.contains_key(&(f, c.col as u32)));
+                let only_anchor = || v.get(&a.anchor()) == Some(&Fills::Same) && *n == 1;
                 if a.fill == Fill::Table || !whole() && !only_anchor() {
                     return Err("Esta celda es parte de una fórmula matricial y no se puede cambiar aquí".into());
                 }

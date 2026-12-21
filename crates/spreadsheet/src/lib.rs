@@ -30,6 +30,7 @@ pub mod outline;
 pub mod goal;
 mod pivot_edit;
 mod pivot_layout;
+mod places;
 pub use pivot_edit::Target;
 pub mod input;
 pub mod styles;

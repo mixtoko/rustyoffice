@@ -40,12 +40,29 @@ impl<'a> Ctx<'a> {
     }
     /// Last row with data for a dynamic array that reads whole columns.
     pub(super) fn rows_with_data(&self, h: &Sheet, r: Range, own: Range) -> u32 {
-        let nowhere = Range::single(MAX_ROWS, MAX_COLS);
-        let every = self.workbook.sheets.iter().map(|s| {
-            let s: &Sheet = s;
-            s.rows_in_use(std::ptr::eq(s, h).then_some(r), if std::ptr::eq(s, self.sheet) { own } else { nowhere })
-        });
-        every.max().unwrap_or(1).max(1) - 1
+        let every = || self.workbook.sheets.iter().map(|s| s.rows_in_use()).max().unwrap_or(0);
+        let top = || {
+            self.spend(h.arrays.len() as u64);
+            let mut t: super::cache::Tops = [None; 2];
+            h.arrays.touching(r, |a| {
+                if t[0].is_none_or(|x| x.f1 < a.f1) {
+                    t = [Some(a), t[0]];
+                } else if t[1].is_none_or(|x| x.f1 < a.f1) {
+                    t[1] = Some(a);
+                }
+                false
+            });
+            t
+        };
+        // Thousands of formulas may read whole columns: it is looked up once.
+        let (rows, tops) = match self.cache {
+            Some(c) if !h.arrays.is_empty() => (c.rows(every), c.tops(self.index_of(h), r, top)),
+            Some(c) => (c.rows(every), [None; 2]),
+            None => (every(), top()),
+        };
+        let own = std::ptr::eq(h, self.sheet).then_some(own);
+        let arrays = tops.into_iter().flatten().find(|a| Some(*a) != own).map_or(0, |a| a.f1 + 1);
+        rows.max(arrays).max(1) - 1
     }
     /// The arguments that have several values where the function takes a single one.
     fn several(&self, n: &str, a: &[Expr]) -> Vec<usize> {

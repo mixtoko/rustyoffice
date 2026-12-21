@@ -1,6 +1,7 @@
 //! Which formulas have to be computed again after a change, and in what order.
 use crate::areas::intersect;
 use crate::arrays::{Array, Fill};
+use crate::places::Places;
 use crate::parse::{bbox, compile_cell, deps, Deps, Corner, Expr};
 use crate::eval::{Ctx, Value};
 use crate::{Cell, Formula, Sheet, Workbook, Range, Kind};
@@ -17,7 +18,7 @@ struct Map(BTreeMap<u32, BTreeSet<u32>>);
 pub struct Maps {
     sheets: Vec<Map>,
     /// Arrays of many cells, whole.
-    wide: Vec<(usize, Range)>,
+    wide: Vec<Places>,
 }
 /// From this number of cells an array is not written down cell by cell.
 const MANY: u64 = 1_000;
@@ -37,10 +38,21 @@ impl Maps {
             }
         }
     }
+    fn put_wide(&mut self, h: usize, r: Range) {
+        if self.wide.len() <= h {
+            self.wide.resize_with(h + 1, Default::default);
+        }
+        self.wide[h].insert(r);
+    }
+    fn remove_wide(&mut self, h: usize, r: Range) {
+        if let Some(w) = self.wide.get_mut(h) {
+            w.remove(r);
+        }
+    }
     pub(crate) fn any_found(&self, h: usize, g: &Range) -> Option<(u32, u32)> {
         // The corner of an array stands for all of it.
-        if let Some(x) = self.wide.iter().find(|x| x.0 == h && intersect(x.1, *g).is_some()) {
-            return Some((x.1.f0, x.1.c0));
+        if let Some(x) = self.wide.get(h).and_then(|w| w.find(*g, |_| true)) {
+            return Some((x.f0, x.c0));
         }
         self.sheets.get(h)?.0.range(g.c0..=g.c1).find_map(|(c, s)| s.range(g.f0..=g.f1).next().map(|f| (*f, *c)))
     }
@@ -122,6 +134,11 @@ impl Sheet {
             Value::Error(e) => (Kind::Error, e as u64),
             Value::Txt(t) => (Kind::Inline, self.save_text(&t)),
         }
+    }
+    /// Whether a cell has that already.
+    fn same_value(&self, x: Cell, kind: Kind, datum: u64) -> bool {
+        let text = |d: u64| self.texts.get((d >> 24) as usize..(d >> 24) as usize + (d & 0xFF_FFFF) as usize);
+        x.kind == kind && (x.datum == datum || kind == Kind::Inline && text(x.datum) == text(datum))
     }
     pub(crate) fn set_value(&mut self, f: u32, c: u32, v: Value) {
         let (kind, datum) = self.stored(v);
@@ -269,9 +286,10 @@ pub(crate) fn complete_with(l: &mut Workbook, what: &[Pos], graph: Option<&Graph
 /// Blocked arrays that wanted some of those cells.
 pub(crate) fn waiting(l: &Workbook, what: &[(usize, Range)]) -> Vec<Pos> {
     let mut r = vec![];
-    for (i, h) in l.sheets.iter().enumerate() {
+    for (i, h) in l.sheets.iter().enumerate().filter(|x| x.1.arrays.blocked().next().is_some()) {
+        let what: Places = what.iter().filter(|x| x.0 == i).map(|x| x.1).collect();
         for a in h.arrays.blocked() {
-            if a.wants().is_some_and(|w| what.iter().any(|(j, g)| *j == i && intersect(*g, w).is_some())) {
+            if a.wants().is_some_and(|w| what.touch(w)) {
                 r.push((i, a.range.f0, a.range.c0));
             }
         }
@@ -307,7 +325,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
     for (p, n) in order.iter().zip(&nodes) {
         let matrix = n.as_ref().and_then(|n| n.matrix).filter(|a| a.is_dynamic() || !large(&a.range)).map(|a| a.range);
         if let Some(g) = matrix.filter(|g| area(g) > MANY) {
-            pending.wide.push((p.0, g));
+            pending.put_wide(p.0, g);
         } else {
             for (f, c) in matrix.iter().flat_map(|g| cells(*g)).skip(1) {
                 anchors.insert((p.0, f, c), *p);
@@ -391,7 +409,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             on_stack.remove(&p);
             find(&p).into_iter().for_each(|i| nodes[i] = None);
             if area(&g) > MANY {
-                pending.wide.retain(|x| *x != (p.0, g));
+                pending.remove_wide(p.0, g);
                 pending.remove(p);
                 cache.invalidate_range(p.0, g);
             } else {
@@ -402,7 +420,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             }
             if res.is_none() {
                 if area(&g) > MANY {
-                    bad.wide.push((p.0, g));
+                    bad.put_wide(p.0, g);
                 } else {
                     cells(g).for_each(|(f, c)| bad.put((p.0, f, c)));
                 }
@@ -461,7 +479,6 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
     for (i, batch) in by {
         let several = batch.len() > 1;
         let h = Arc::make_mut(&mut l.sheets[i]);
-        let mut taken: HashSet<(u32, u32)> = HashSet::new();
         let mut items: Vec<(u32, u32, Option<Cell>, Option<Formula>)> = vec![];
         for Laid { p, size, values } in batch {
             let Some(mut a) = h.arrays.at(p.1, p.2).copied() else { continue };
@@ -475,7 +492,8 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
             } else {
                 let to = Range { f0: p.1, c0: p.2, f1: p.1.saturating_add(size.0 - 1), c1: p.2.saturating_add(size.1 - 1) };
                 let fits = to.f1 < crate::MAX_ROWS && to.c1 < crate::MAX_COLS && area(&to) <= MAX_SPILL;
-                if to.is_single() || fits && !h.obstacle(old, to) && !(several && cells(to).any(|q| taken.contains(&q))) {
+                run.work += (h.merged.len() + h.tables.len() + h.pivots.len()) as u64;
+                if to.is_single() || fits && !h.obstacle(old, to) {
                     a.range = to;
                 } else {
                     a.range = Range::single(p.1, p.2);
@@ -494,9 +512,8 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
                 } else {
                     deltas.extend(difference(old, a.range).into_iter().map(|r| (i, r)));
                 }
-            } else if several {
-                deltas.push((i, a.range));
             }
+            let moved = a.range != old;
             let before = h.snapshot(p);
             if a.range != old || a.wanted != was {
                 run.photos.push(before.clone());
@@ -512,10 +529,8 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
                 run.photos.extend(no_result_in(h, p, a.range));
                 continue;
             }
+            let mut changed = false;
             for ((f, c), v) in cells(a.range).zip(values) {
-                if several {
-                    taken.insert((f, c));
-                }
                 let photo = h.snapshot((i, f, c));
                 h.no_value.remove(&(f, c));
                 let own = (f, c) == (p.1, p.2);
@@ -524,10 +539,15 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
                     run.new += t.len();
                 }
                 let (kind, datum) = h.stored(v);
+                changed |= photo.no_value || !photo.cell.is_some_and(|x| h.same_value(x, kind, datum));
                 let cell = Cell { datum, col: c as u16, style, kind, formula: own && photo.formula.is_some() };
                 let formula = photo.formula.clone().filter(|_| own);
                 run.photos.push(photo);
                 items.push((f, c, Some(cell), formula));
+            }
+            // Those that read it have been computed before.
+            if several && changed && !moved {
+                deltas.push((i, a.range));
             }
         }
         h.set_many(items);
@@ -592,6 +612,8 @@ pub struct Graph {
     always: Vec<u32>,
 }
 const LOOSE: u64 = 12;
+/// Changes followed before it is worth to sort the large ranges out.
+const TURNS: usize = 200;
 
 /// What one thread finds while building a graph.
 #[derive(Default)]
@@ -720,6 +742,9 @@ impl Graph {
         if !changes.is_empty() && volatile {
             self.always.iter().for_each(|n| mark(*n, &mut stack));
         }
+        // With many changes, the large ranges are looked up instead of going through them all.
+        let mut places: Vec<Places> = vec![];
+        let mut turns = 0;
         while let Some((h, g)) = stack.pop() {
             if g.is_single() {
                 let p = (h, g.f0, g.c0);
@@ -751,6 +776,23 @@ impl Graph {
                     }
                 } else {
                     for (_, v) in self.loose.iter().filter(|(p, _)| p.0 == h && g.contains(p.1, p.2)) {
+                        v.iter().for_each(|n| mark(*n, &mut stack));
+                    }
+                }
+            }
+            turns += 1;
+            if turns == TURNS {
+                places = std::mem::take(&mut large).into_iter().map(|v| v.into_iter().map(|x| x.0).collect()).collect();
+            }
+            if let Some(w) = places.get_mut(h) {
+                let mut hits = vec![];
+                w.find(g, |r| {
+                    hits.push(r);
+                    false
+                });
+                for r in hits {
+                    w.remove(r);
+                    if let Some(v) = self.large[h].get(&(r.f0, r.c0, r.f1, r.c1)) {
                         v.iter().for_each(|n| mark(*n, &mut stack));
                     }
                 }

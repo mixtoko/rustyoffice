@@ -3,6 +3,7 @@
 //! are plain cells with their values, which is also how the file keeps them.
 use crate::functions::{strip_prefixes, tokens, Token, SPILLED};
 use crate::parse::Expr;
+use crate::places::Places;
 use crate::{Range, Sheet, Workbook, MAX_COLS, MAX_ROWS};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -54,12 +55,8 @@ impl Array {
 #[derive(Clone, Debug, Default)]
 pub struct Arrays {
     all: BTreeMap<(u32, u32), Array>,
-    /// Anchors of those with more than one cell.
-    wide: BTreeSet<(u32, u32)>,
-    /// Anchors of the wide ones with a range that does not change.
-    fixed: BTreeSet<(u32, u32)>,
-    /// Rows of the tallest there has been.
-    tall: u32,
+    /// Ranges of those with more than one cell. They never overlap.
+    places: Places,
     /// Anchors of the blocked ones.
     blocked: BTreeSet<(u32, u32)>,
 }
@@ -74,18 +71,17 @@ impl Arrays {
         if self.all.is_empty() { None } else { self.all.get(&(f, c)) }
     }
     pub(crate) fn set(&mut self, p: (u32, u32), a: Option<Array>) {
-        let Some(a) = a else {
-            self.all.remove(&p);
-            self.wide.remove(&p);
-            self.fixed.remove(&p);
-            self.blocked.remove(&p);
-            return;
+        let old = match a {
+            Some(a) => self.all.insert(p, a),
+            None => self.all.remove(&p),
         };
-        if a.alone() { self.wide.remove(&p) } else { self.wide.insert(p) };
-        if a.alone() || a.is_dynamic() { self.fixed.remove(&p) } else { self.fixed.insert(p) };
-        if a.wanted.is_some() { self.blocked.insert(p) } else { self.blocked.remove(&p) };
-        self.tall = self.tall.max(a.range.f1 - a.range.f0);
-        self.all.insert(p, a);
+        let place = |a: Option<Array>| a.filter(|a| !a.alone()).map(|a| a.range);
+        let (old, new) = (place(old), place(a));
+        if old != new {
+            old.into_iter().for_each(|r| self.places.remove(r));
+            new.into_iter().for_each(|r| self.places.insert(r));
+        }
+        if a.is_some_and(|a| a.wanted.is_some()) { self.blocked.insert(p) } else { self.blocked.remove(&p) };
     }
     /// Those the file does not have like this are written whole when it is saved.
     pub(crate) fn refresh(&mut self, p: (u32, u32)) {
@@ -98,10 +94,11 @@ impl Arrays {
     }
     /// Those that take more than one cell.
     pub fn wide(&self) -> impl Iterator<Item = &Array> {
-        self.wide.iter().filter_map(|p| self.all.get(p))
+        self.all.values().filter(|a| !a.alone())
     }
-    pub(crate) fn fixed(&self) -> impl Iterator<Item = &Array> {
-        self.fixed.iter().filter_map(|p| self.all.get(p))
+    /// The ranges of more than one cell that touch `r`, until one that `ok` accepts.
+    pub(crate) fn touching(&self, r: Range, ok: impl FnMut(Range) -> bool) -> Option<Range> {
+        self.places.find(r, ok)
     }
     pub(crate) fn blocked(&self) -> impl Iterator<Item = &Array> {
         self.blocked.iter().filter_map(|p| self.all.get(p))
@@ -112,8 +109,8 @@ impl Arrays {
             return None;
         }
         self.all.get(&(f, c)).or_else(|| {
-            let near = self.wide.range((f.saturating_sub(self.tall), 0)..=(f, c));
-            near.filter_map(|p| self.all.get(p)).find(|a| a.range.contains(f, c))
+            let r = self.places.find(Range::single(f, c), |_| true)?;
+            self.all.get(&(r.f0, r.c0))
         })
     }
     /// The array that gives this cell its value without the cell being its anchor.
@@ -521,23 +518,26 @@ impl Sheet {
         let anchor = (own.f0, own.c0);
         crate::areas::intersect(r, own) != Some(r)
             && (self.in_range(r).any(|(f, c)| (c.kind != crate::Kind::Blank || c.formula) && !own.contains(f, c.col as u32))
-                // The cells of the dynamic ones always have something.
-                || self.arrays.fixed().any(|a| a.anchor() != anchor && crate::areas::intersect(a.range, r).is_some())
+                || self.arrays.touching(r, |a| (a.f0, a.c0) != anchor).is_some()
                 || self.merged.iter().any(|m| crate::areas::intersect(*m, r).is_some())
                 || self.pivots.iter().any(|m| crate::areas::intersect(*m, r).is_some())
                 || self.tables.iter().any(|t| crate::areas::intersect(t.range, r).is_some()))
     }
-    /// Last row (excluded) with something that was not put there by an array other than what
-    /// `r`, the columns being read, has. `own` is the range of the one being computed.
-    pub(crate) fn rows_in_use(&self, r: Option<Range>, own: Range) -> u32 {
+    /// Last row (excluded) with something that was not put there by an array.
+    pub(crate) fn rows_in_use(&self) -> u32 {
         if self.arrays.is_empty() {
             return self.used.0;
         }
-        let last = (0..self.rows.len()).rev().find(|i| {
-            let f = self.rows[*i].num;
-            self.row_range(*i).iter().any(|c| c.kind != crate::Kind::Blank && self.arrays.filling(f, c.col as u32).is_none())
-        });
-        let own_part = |a: &&Array| a.range != own && r.is_some_and(|r| crate::areas::intersect(a.range, r).is_some());
-        last.map_or(0, |i| self.rows[i].num + 1).max(self.arrays.wide().filter(own_part).map(|a| a.range.f1 + 1).max().unwrap_or(0))
+        // The cells of an array come one after the other.
+        let mut last: Option<Range> = None;
+        let own = |f: u32, c: &crate::Cell, last: &mut Option<Range>| {
+            let c = c.col as u32;
+            if !last.is_some_and(|r| r.contains(f, c) && (f, c) != (r.f0, r.c0)) {
+                *last = self.arrays.filling(f, c).map(|a| a.range);
+            }
+            last.is_none()
+        };
+        let row = (0..self.rows.len()).rev().find(|i| self.row_range(*i).iter().any(|c| c.kind != crate::Kind::Blank && own(self.rows[*i].num, c, &mut last)));
+        row.map_or(0, |i| self.rows[i].num + 1)
     }
 }

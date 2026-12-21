@@ -188,6 +188,13 @@ impl ReadState<'_> {
         if !(formula.is_some() && a.anchor() == (n, c) || a.fill == Fill::Table) || h.arrays.len() >= MAX_ARRAYS {
             return;
         }
+        // They do not overlap, except in a broken file: the first one stays.
+        if !a.alone() && h.arrays.touching(a.range, |r| (r.f0, r.c0) != a.anchor()).is_some() {
+            if !a.is_dynamic() {
+                return;
+            }
+            a.range = Range::single(a.range.f0, a.range.c0);
+        }
         let size = (a.range.f1 - a.range.f0 + 1) as u64 * (a.range.c1 - a.range.c0 + 1) as u64;
         if a.is_dynamic() && (size > 1 << 20 || *filled + size > MAX_FILLED) {
             a.range = Range::single(n, c);
@@ -964,9 +971,15 @@ impl Workbook {
         if !sin.is_empty() {
             let before: Vec<usize> = l.sheets.iter().map(|h| h.no_value.len()).collect();
             let photos = recalc::complete(&mut l, &sin);
+            let mut last: Option<(usize, Range)> = None;
             for f in photos.iter().filter(|f| !l.sheets[f.pos.0].arrays.is_empty()).map(|f| f.pos).collect::<Vec<_>>() {
-                if let Some(p) = l.sheets[f.0].arrays.covering(f.1, f.2).map(|a| a.anchor()) {
-                    Arc::make_mut(&mut l.sheets[f.0]).arrays.refresh(p);
+                // The cells of an array come one after the other.
+                if last.is_some_and(|(h, r)| h == f.0 && r.contains(f.1, f.2)) {
+                    continue;
+                }
+                last = l.sheets[f.0].arrays.covering(f.1, f.2).map(|a| (f.0, a.range));
+                if let Some((h, r)) = last {
+                    Arc::make_mut(&mut l.sheets[h]).arrays.refresh((r.f0, r.c0));
                 }
             }
             for (h, n) in l.sheets.iter_mut().zip(before).filter(|x| x.1 > 0) {
