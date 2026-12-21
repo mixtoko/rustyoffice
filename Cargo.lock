@@ -440,6 +440,7 @@ name = "binary"
 version = "0.2.0"
 dependencies = [
  "document",
+ "flate2",
  "image",
  "layout",
  "odf",

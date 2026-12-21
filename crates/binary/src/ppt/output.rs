@@ -414,7 +414,7 @@ impl Writer<'_, '_> {
 }
 
 /// DrawingML geometry for the OfficeArt shape type.
-fn geometry(t: u16) -> &'static str {
+pub(crate) fn geometry(t: u16) -> &'static str {
     match t {
         2 => "roundRect",
         3 => "ellipse",
