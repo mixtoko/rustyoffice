@@ -104,7 +104,7 @@ fn opens_menu(a: Action) -> bool {
     s.ends_with("Menu") || matches!(s, "MenuShow" | "Tools")
 }
 /// The menus of the bars, in case they are not in view.
-fn roots() -> [(Action, &'static str); 17] {
+fn roots() -> [(Action, &'static str); 18] {
     use crate::ui::impress::{Op, OpP, OpX};
     use crate::ui::writer::Extra;
     [
@@ -113,6 +113,7 @@ fn roots() -> [(Action, &'static str); 17] {
         (Action::WriterLayout(writer_layout::Am::ViewMenu), "Ver"),
         (Action::Shared(Cmd::ViewMenu), "Ver"),
         (Action::Dialog(Act::DataMenu), "Datos"),
+        (crate::ui::calc_cells::order(crate::ui::calc_cells::CellsOp::Menu), "Celdas"),
         (Action::InsertMenu, "Insertar"),
         (Action::Writer(Extra::ReviewMenu), "Revisar"),
         (Action::Help(help::Ay::Menu), "Ayuda"),
@@ -318,9 +319,9 @@ mod tests {
     #[test]
     fn every_application_has_its_own() {
         for (new, has, has_not) in [
-            (Action::New, vec!["filtro", "sumar", "zoom", "imprimir", "propiedades"], "nota al pie"),
-            (Action::NewDocument, vec!["nota al pie", "negrita", "ortografia", "indice alfabetico"], "filtro"),
-            (Action::Impress(crate::ui::impress::Op::NewPresentation), vec!["presentar", "negrita", "clasificador"], "nota al pie"),
+            (Action::New, vec!["insertar celdas", "volver a calcular", "inmovilizar la primera fila", "filtro", "sumar", "zoom", "imprimir", "propiedades"], "nota al pie"),
+            (Action::NewDocument, vec!["reglas", "dos paginas", "nota al pie", "negrita", "ortografia", "indice alfabetico"], "filtro"),
+            (Action::Impress(crate::ui::impress::Op::NewPresentation), vec!["mas formas", "campo", "rejilla y guias", "presentar", "negrita", "clasificador"], "nota al pie"),
         ] {
             let mut b = Bench::new();
             b.app.make(new);

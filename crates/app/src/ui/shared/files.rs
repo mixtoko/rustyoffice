@@ -129,7 +129,8 @@ impl App {
             de: Some(p.id),
             text,
             detail: "Se pierden los cambios que no has guardado.".into(),
-            buttons: vec![("Volver a la versión guardada", Action::Shared(Cmd::File(Op::Revert))), ("Cancelar", Action::Cancelled)],
+            // The first one is what Enter does.
+            buttons: vec![("Cancelar", Action::Cancelled), ("Volver a la versión guardada", Action::Shared(Cmd::File(Op::Revert)))],
         });
     }
     fn revert(&mut self) {
@@ -137,9 +138,9 @@ impl App {
         let id = p.id;
         self.internal = None;
         self.reread();
-        if self.tabs.get(self.current).is_some_and(|p| p.is_loading) {
-            // The copy kept in case of a crash is of what has just been discarded.
-            self.forget_copy(id);
+        // The copy kept in case of a crash stays until the document is saved or closed.
+        if let Some(new) = self.tabs.get(self.current).map(|p| p.id).filter(|n| *n != id) {
+            self.inherit_copy(id, new);
         }
     }
 }
@@ -235,8 +236,24 @@ mod tests {
             assert!(b.app.prompt.is_some());
             b.key(Key::Esc, false);
             assert!(b.app.tabs[0].is_modified() && !b.app.is_loading());
+            // Enter does not discard anything.
             b.app.make(file(Op::Reload));
             b.key(Key::Enter, false);
+            assert!(b.app.prompt.is_none() && b.app.tabs[0].is_modified() && !b.app.is_loading());
+            // If the file cannot be read, what was written is still there.
+            let path = d.join(format!("a.{ext}"));
+            let good = std::fs::read(&path).unwrap();
+            std::fs::write(&path, &good[..good.len() / 2]).unwrap();
+            b.app.make(file(Op::Reload));
+            b.paint();
+            b.action(file(Op::Revert));
+            b.wait();
+            let p = &b.app.tabs[0];
+            assert!(p.is_modified() && p.note.is_some() && !matches!(p.view, View::Error(_) | View::Foreign(_)), "{ext}");
+            std::fs::write(&path, good).unwrap();
+            b.app.make(file(Op::Reload));
+            b.paint();
+            b.action(file(Op::Revert));
             b.wait();
             assert!(!b.app.tabs[0].is_modified(), "{ext}");
         }

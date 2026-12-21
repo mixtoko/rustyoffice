@@ -43,24 +43,24 @@ fn all_kinds() -> String {
 fn fills_every_kind() {
     let mut e = editor(&all_kinds(), None);
     let before = text(&e);
-    let mut f = e.next_form(e.start(), false).unwrap();
+    let mut f = e.next_form((e.start(), e.start()), false).unwrap();
     assert_eq!((f.name.as_str(), f.hint, &f.kind), ("nombre", true, &FormKind::Text));
     e.set_form(&f, FormValue::Text("Ana & Luis".into())).unwrap();
-    f = e.next_form(f.start, false).unwrap();
+    f = e.next_form((f.start, f.end), false).unwrap();
     assert_eq!(f.kind, FormKind::Check(false));
     e.set_form(&f, FormValue::Check(true)).unwrap();
     assert_eq!(e.form_at(f.start).unwrap().kind, FormKind::Check(true));
-    f = e.next_form(f.start, false).unwrap();
+    f = e.next_form((f.start, f.end), false).unwrap();
     assert!(matches!(&f.kind, FormKind::List { items, free: false } if items == &["Uno", "Dos"]));
     assert!(e.set_form(&f, FormValue::Item(9)).is_err());
     e.set_form(&f, FormValue::Item(1)).unwrap();
-    f = e.next_form(f.start, false).unwrap();
+    f = e.next_form((f.start, f.end), false).unwrap();
     e.set_form(&f, FormValue::Date(20_808)).unwrap();
     assert_eq!(text(&e), "A:Ana & LuisB:☑C:DosD:21/12/2026.");
     // Round to the first, and back.
-    let first = e.next_form(f.start, false).unwrap();
+    let first = e.next_form((f.start, f.end), false).unwrap();
     assert_eq!(first.name, "nombre");
-    assert_eq!(e.next_form(first.start, true).unwrap().id, f.id);
+    assert_eq!(e.next_form((first.start, first.start), true).unwrap().id, f.id);
     let x = xml(&mut e);
     assert!(x.contains("w14:val=\"1\"") && x.contains("w:fullDate=\"2026-12-21T00:00:00Z\"") && x.contains("w:lastValue=\"2\"") && !x.contains("showingPlcHdr"), "{x}");
     for _ in 0..4 {
@@ -71,7 +71,7 @@ fn fills_every_kind() {
 #[test]
 fn types_inside_a_field() {
     let mut e = editor(&all_kinds(), None);
-    let f = e.next_form(e.start(), false).unwrap();
+    let f = e.next_form((e.start(), e.start()), false).unwrap();
     let mut s = e.write((f.start, f.start), "h", &[]).unwrap();
     for c in ["o", "l", "a"] {
         s = e.write(s, c, &[]).unwrap();
@@ -88,11 +88,11 @@ fn types_inside_a_field() {
     e.delete((f.start, f.end)).unwrap();
     assert!(text(&e).starts_with("A:B:"));
     // Nothing is typed inside a checkbox, but it is after it.
-    let c = e.next_form(e.start(), false).unwrap();
+    let c = e.next_form((e.start(), e.start()), false).unwrap();
     e.write((c.end, c.end), "x", &[]).unwrap();
     assert!(text(&e).starts_with("A:B:☐xC:"));
     assert_eq!(e.form_at(c.start).unwrap().kind, FormKind::Check(false));
-    let l = e.next_form(c.start, false).unwrap();
+    let l = e.next_form((c.start, c.end), false).unwrap();
     assert!(e.write((TextPos { i: l.start.i + 1, ..l.start }, l.end), "x", &[]).is_err());
 }
 #[test]
@@ -105,13 +105,13 @@ fn old_fields() {
     );
     let mut e = editor(&body, Some("forms"));
     assert!(e.forms_only() && text(&e).ends_with("☒rojo"));
-    let t = e.next_form(e.start(), false).unwrap();
+    let t = e.next_form((e.start(), e.start()), false).unwrap();
     assert!(t.hint && t.legacy);
     let s = e.write((t.start, t.start), "Ana", &[]).unwrap();
     e.write(s, "s", &[]).unwrap();
-    let c = e.next_form(t.start, false).unwrap();
+    let c = e.next_form((t.start, t.end), false).unwrap();
     e.set_form(&c, FormValue::Check(false)).unwrap();
-    let l = e.next_form(c.start, false).unwrap();
+    let l = e.next_form((c.start, c.end), false).unwrap();
     e.set_form(&l, FormValue::Item(1)).unwrap();
     assert_eq!(text(&e), "N:Anas☐azul");
     // The rest of the document cannot be touched in any way.
@@ -141,10 +141,10 @@ fn around_paragraphs_and_cells() {
     let block = "<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent><w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:t>uno</w:t></w:r><w:r><w:t>dos</w:t></w:r></w:p></w:sdtContent></w:sdt>";
     let cell = "<w:tbl><w:tr><w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent><w:tc><w:p><w:r><w:t>celda</w:t></w:r></w:p></w:tc></w:sdtContent></w:sdt></w:tr></w:tbl><w:p/>";
     let mut e = editor(&format!("{block}{cell}"), None);
-    let f = e.next_form(e.start(), false).unwrap();
-    let f = if f.start == e.start() { f } else { e.next_form(f.start, true).unwrap() };
+    let f = e.next_form((e.start(), e.start()), false).unwrap();
+    let f = if f.start == e.start() { f } else { e.next_form((f.start, f.start), true).unwrap() };
     e.set_form(&f, FormValue::Text("nuevo".into())).unwrap();
-    let c = e.next_form(f.start, false).unwrap();
+    let c = e.next_form((f.start, f.end), false).unwrap();
     e.write((c.start, c.end), "otra", &[]).unwrap();
     assert_eq!(text(&e), "nuevo|otra|");
     assert!(xml(&mut e).contains("<w:jc w:val=\"center\"/></w:pPr><w:r><w:t>nuevo</w:t></w:r></w:p>"));
@@ -155,7 +155,7 @@ fn around_paragraphs_and_cells() {
 #[test]
 fn a_table_of_contents_is_no_field() {
     let e = editor("<w:sdt><w:sdtPr><w:docPartObj/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>Índice</w:t></w:r></w:p></w:sdtContent></w:sdt>", None);
-    assert!(!e.doc.forms && e.next_form(e.start(), false).is_none());
+    assert!(!e.doc.forms && e.next_form((e.start(), e.start()), false).is_none());
 }
 #[test]
 fn creates_and_changes() {
@@ -173,13 +173,84 @@ fn creates_and_changes() {
     assert_eq!(text(&e), "Escribe ☒ Escribe Escribe ");
     let b = e.bytes().unwrap();
     let mut e = Editor::new(b).unwrap();
-    let f = e.next_form(at(&e, 7), false).unwrap();
+    let f = e.next_form((at(&e, 7), at(&e, 7)), false).unwrap();
     assert!(matches!(&f.kind, FormKind::Check(true)));
-    let f = e.next_form(f.start, false).unwrap();
+    let f = e.next_form((f.start, f.end), false).unwrap();
     assert!(matches!(&f.kind, FormKind::List { items, .. } if items == &["Sí", "No & no"]));
     e.change_form(&f, "otro", Some(&["a".into(), "b".into()])).unwrap();
     let f = e.form_at(f.start).unwrap();
     assert!(f.name == "otro" && matches!(&f.kind, FormKind::List { items, .. } if items == &["a", "b"]));
     let x = xml(&mut e);
     assert!(x.contains("mc:Ignorable=\"w14\"") && x.matches("xmlns:w14").count() >= 1);
+}
+
+#[test]
+fn a_control_with_several_paragraphs_keeps_the_others() {
+    let inner = "<w:sdt><w:sdtPr><w:lock w:val=\"contentLocked\"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>fijo</w:t></w:r></w:p></w:sdtContent></w:sdt>";
+    let p = |t: &str| format!("<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>{t}</w:t></w:r></w:p>");
+    let table = "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>celda</w:t></w:r></w:p></w:tc></w:tr></w:tbl>";
+    let body = format!("<w:sdt><w:sdtPr/><w:sdtContent>{}{}{inner}{table}</w:sdtContent></w:sdt>{}", p("uno"), p("dos"), p("fuera"));
+    let mut e = editor(&body, Some("forms"));
+    let all = |e: &Editor, i: usize| {
+        let mut v = vec![];
+        all_paragraphs(&e.doc, &mut |p| v.push((p.id, p.logical().len() as u32)));
+        (TextPos { p: v[i].0, i: 0 }, TextPos { p: v[i].0, i: v[i].1 })
+    };
+    let first = all(&e, 0);
+    // Written again whole, emptied, and written again: only that paragraph changes.
+    e.write(first, "otro", &[]).unwrap();
+    assert_eq!(text(&e), "otro|dos|fijo|celda|fuera");
+    let first = all(&e, 0);
+    e.delete(first).unwrap();
+    assert_eq!(text(&e), "|dos|fijo|celda|fuera");
+    let first = all(&e, 0);
+    let s = e.write(first, "a", &[]).unwrap();
+    e.write(s, "b", &[]).unwrap();
+    assert_eq!(text(&e), "ab|dos|fijo|celda|fuera");
+    assert!(xml(&mut e).contains("<w:rPr><w:b/></w:rPr><w:t>ab</w:t>"));
+    // Neither the locked one nor what is outside can be changed, and a value for all of it either.
+    for i in [2, 4] {
+        let s = all(&e, i);
+        assert!(e.write(s, "x", &[]).is_err() && e.delete(s).is_err(), "{i}");
+    }
+    let f = e.form_at(all(&e, 0).0).unwrap();
+    assert!(e.set_form(&f, FormValue::Text("x".into())).is_err());
+    assert_eq!(text(&e), "ab|dos|fijo|celda|fuera");
+    // An empty paragraph outside, or in a locked control, stays empty.
+    let mut e = editor(&format!("<w:p/>{}", inner.replace("<w:r><w:t>fijo</w:t></w:r>", "")), Some("forms"));
+    for i in [0, 1] {
+        let s = all(&e, i);
+        assert!(e.write(s, "x", &[]).is_err());
+    }
+}
+#[test]
+fn a_locked_control_inside_the_text() {
+    let inner = "<w:sdt><w:sdtPr><w:lock w:val=\"sdtContentLocked\"/><w:text/></w:sdtPr><w:sdtContent><w:r><w:t>fijo</w:t></w:r></w:sdtContent></w:sdt>";
+    let mut e = editor(&format!("<w:p><w:sdt><w:sdtPr/><w:sdtContent><w:r><w:t>antes</w:t></w:r>{inner}<w:r><w:t>luego</w:t></w:r></w:sdtContent></w:sdt></w:p>"), Some("forms"));
+    e.delete((at(&e, 0), at(&e, 5))).unwrap();
+    assert_eq!(text(&e), "fijoluego");
+    e.write((at(&e, 4), at(&e, 9)), "x", &[]).unwrap();
+    assert_eq!(text(&e), "fijox");
+}
+#[test]
+fn next_one_among_many_and_together() {
+    let one = |lock: &str, t: &str| sdt(&format!("{lock}<w:text/>"), t);
+    let mut e = editor(&format!("<w:p>{}{}{}</w:p>", one("", "aa"), one("", "bb"), one("", "cc")), Some("forms"));
+    let f = e.next_form((at(&e, 0), at(&e, 2)), false).unwrap();
+    assert_eq!((f.start.i, f.end.i), (2, 4));
+    let g = e.next_form((f.start, f.end), false).unwrap();
+    assert_eq!(g.start.i, 4);
+    // After typing, the cursor is at the end of the first, where the second begins.
+    let s = e.write((at(&e, 0), at(&e, 2)), "xyz", &[]).unwrap();
+    assert_eq!(e.next_form(s, false).unwrap().start.i, 3);
+    const N: usize = 20_000;
+    let lock = "<w:lock w:val=\"contentLocked\"/>";
+    let many: String = (0..N).map(|i| format!("<w:p>{}</w:p>", one(if i == 0 || i == N - 1 { "" } else { lock }, "x"))).collect();
+    let e = editor(&many, None);
+    let t = std::time::Instant::now();
+    let f = e.next_form((e.start(), e.start()), false).unwrap();
+    assert_eq!(f.start.p, e.final_().p);
+    assert_eq!(e.next_form((f.start, f.end), true).unwrap().start, e.start());
+    // One by one it would take minutes.
+    assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
 }

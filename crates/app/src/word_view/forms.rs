@@ -28,7 +28,9 @@ impl WordView {
             return;
         }
         for t in &g.texts {
-            for (a, b) in self.shades.spans.get(&t.source.p).into_iter().flatten() {
+            let Some(v) = self.shades.spans.get(&t.source.p) else { continue };
+            let (begin, until) = (t.source.begin, t.until());
+            for (a, b) in v[v.partition_point(|x| x.1 <= begin)..].iter().take_while(|x| x.0 < until) {
                 let (a, b) = ((*a).max(t.source.begin), (*b).min(t.until()));
                 if a < b {
                     let x = |i: u32| edit::x_of(t, if t.source.fixed { (i > t.source.begin) as usize } else { (i - t.source.begin) as usize });

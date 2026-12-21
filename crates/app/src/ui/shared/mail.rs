@@ -98,4 +98,22 @@ mod tests {
         b.app.mail_done(id, f.clone(), Err("no".into()));
         assert!(!f.exists() && b.app.tabs[0].path == p && !b.app.tabs[0].is_modified());
     }
+    #[test]
+    fn keeps_the_kind_of_file() {
+        let t = testdir::TempDir::new("mail-kinds");
+        for (n, text) in [("a.tsv", "uno\tdos\n"), ("a.tab", "uno\tdos\n"), ("a.txt", "uno\n"), ("a.md", "# Uno\n"), ("a.html", "<p>uno</p>")] {
+            std::fs::write(t.join(n), text).unwrap();
+            let mut b = Bench::new();
+            b.app.open(t.join(n));
+            b.wait();
+            let f = b.app.mail_copy().unwrap_or_else(|e| panic!("{n}: {e}"));
+            assert!(f.ends_with(n) && std::fs::read_to_string(&f).unwrap().to_lowercase().contains("uno"), "{f:?}");
+            // And a copy to another file.
+            let Some(WindowCommand::SaveAs { purpose, name, .. }) = b.app.make(Action::Shared(Cmd::File(files::Op::SaveCopy))) else { panic!("{n}") };
+            assert_eq!(name, n);
+            let (id, to) = (b.app.tabs[0].id, t.join(format!("copy-{n}")));
+            b.app.handle_event(purpose.answer(id, Some(to.clone())));
+            assert!(std::fs::read_to_string(&to).is_ok_and(|s| s.to_lowercase().contains("uno")), "{n}: {:?}", b.app.tabs[0].note);
+        }
+    }
 }

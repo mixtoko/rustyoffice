@@ -10,17 +10,37 @@ struct Ask {
     base: Option<PathBuf>,
 }
 
-/// In lines that fit, since it is a path what has to be read whole.
-fn lines(p: &Path) -> Vec<String> {
-    let v: Vec<char> = p.display().to_string().chars().map(|c| if file_link::is_hidden_mark(c) { '?' } else { c }).collect();
-    v.chunks(56).take(12).map(|c| c.iter().collect()).collect()
+/// Letters that fit in a line, however wide.
+const LINE: usize = 40;
+/// Lines of the folder at most.
+const LINES: usize = 6;
+
+/// The name of the file alone, and then its folder. What does not fit is taken from the middle:
+/// the beginning and the end are what says where it leads and what it is.
+fn lines(p: &Path) -> (String, Vec<String>) {
+    let clean = |s: String, max: usize| {
+        let v: Vec<char> = s.chars().map(|c| if file_link::is_hidden_mark(c) { '?' } else { c }).collect();
+        if v.len() <= max {
+            return v;
+        }
+        let half = (max - 1) / 2;
+        [&v[..max - 1 - half], &['…'], &v[v.len() - half..]].concat()
+    };
+    let name = clean(p.file_name().unwrap_or_default().to_string_lossy().into_owned(), LINE);
+    let folder = clean(p.parent().map(|d| d.display().to_string()).unwrap_or_default(), LINE * LINES);
+    (name.into_iter().collect(), folder.chunks(LINE).map(|c| c.iter().collect()).collect())
 }
 impl Content for Ask {
     fn title(&self) -> String {
         "¿Abrir este archivo?".into()
     }
+    fn width(&self) -> f32 {
+        580.
+    }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let mut v: Vec<Vec<Control>> = lines(&self.file).into_iter().map(|l| vec![Control::Label(l)]).collect();
+        let (name, folder) = lines(&self.file);
+        let mut v = vec![vec![Control::Label(name)]];
+        v.extend(folder.into_iter().map(|l| vec![Control::Muted(l)]));
         v.push(vec![Control::Muted("El enlace del documento lleva a este archivo de tu equipo.".into())]);
         v.push(vec![Control::Muted("Ábrelo solo si te fías de quien te ha dado el documento.".into())]);
         v
@@ -98,5 +118,14 @@ mod tests {
         b.app.ask_file_link("b.csv");
         b.key(Key::Enter, false);
         assert_eq!((b.app.tabs.len(), b.app.tabs[1].path.ends_with("b.csv")), (2, true));
+    }
+    #[test]
+    fn the_name_is_always_seen() {
+        let (n, f) = lines(Path::new(&format!("/a/{}b/factura.pdf", "carpeta larga/".repeat(300))));
+        assert_eq!(n, "factura.pdf");
+        assert!(f.len() == LINES && f[0].starts_with("/a/carpeta") && f[LINES - 1].ends_with("larga/b") && f.concat().contains('…'), "{f:?}");
+        let (n, f) = lines(Path::new(&format!("/a/uno{}.exe.pdf", " ".repeat(200))));
+        assert!(n.chars().count() == LINE && n.starts_with("uno") && n.ends_with(".exe.pdf") && n.contains('…'), "{n}");
+        assert_eq!(f, ["/a"]);
     }
 }

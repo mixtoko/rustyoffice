@@ -96,6 +96,26 @@ fn only_run(e: &mut Elem, run: &mut Option<Elem>) {
     }
 }
 
+/// The value of a field, a control or the beginning of an old one, cannot be changed.
+fn is_locked(e: &Elem) -> bool {
+    match e.child("ffData") {
+        Some(d) => !on(d.child("enabled"), true),
+        None => matches!(e.child("sdtPr").and_then(|p| val(p, "lock")).as_deref(), Some("contentLocked" | "sdtContentLocked")),
+    }
+}
+/// Its value can be put in the place of all it has: one paragraph at most, without other
+/// fields, tables or text boxes, which would be lost.
+fn is_simple(e: &Elem) -> bool {
+    let (mut paragraphs, mut simple) = (0, true);
+    if let Some(c) = e.child("sdtContent") {
+        c.walk(&mut |x| {
+            paragraphs += x.is("p") as usize;
+            simple &= !matches!(x.local(), "sdt" | "ffData" | "tbl" | "txbxContent" | "altChunk");
+        });
+    }
+    simple && paragraphs <= 1
+}
+
 impl Editor {
     /// Only the form fields can be changed.
     pub fn forms_only(&self) -> bool {
@@ -108,7 +128,7 @@ impl Editor {
             let d = e.child("ffData")?;
             f.legacy = true;
             f.name = val(d, "name").unwrap_or_default();
-            f.locked = !on(d.child("enabled"), true);
+            f.locked = is_locked(e);
             if let Some(c) = d.child("checkBox") {
                 f.kind = FormKind::Check(c.child("checked").or(c.child("default")).is_some_and(|x| on(Some(x), false)));
             } else if let Some(l) = d.child("ddList") {
@@ -123,7 +143,7 @@ impl Editor {
         let Some(p) = e.child("sdtPr") else { return Some(f) };
         f.name = val(p, "alias").or_else(|| val(p, "tag")).unwrap_or_default();
         f.hint = p.child("showingPlcHdr").is_some_and(|x| on(Some(x), true));
-        f.locked = matches!(val(p, "lock").as_deref(), Some("contentLocked" | "sdtContentLocked"));
+        f.locked = is_locked(e);
         if p.child("text").is_some() {
             f.kind = FormKind::Text;
         } else if let Some(c) = p.child("checkbox") {
@@ -168,34 +188,56 @@ impl Editor {
         self.describe(id, TextPos { p: s.p, i: a }, TextPos { p: s.p, i: b }, p.logical().get(a as usize..b as usize)?)
     }
     /// The next field that can be filled in, or the previous one; after the last, the first.
-    pub fn next_form(&self, s: TextPos, back: bool) -> Option<FormField> {
+    pub fn next_form(&self, sel: Selection, back: bool) -> Option<FormField> {
         if !self.doc.forms {
             return None;
         }
-        let here = self.form_at(s).map(|f| f.id);
-        let mut v: Vec<(usize, u32, FormField)> = vec![];
-        let mut seen = HashSet::new();
+        let (s, end) = self.normalized(sel);
+        let here = self.typing_form(s, s == end).map(|f| f.id);
+        // Paragraph in order, beginning, end, field and paragraph.
+        let mut v: Vec<(usize, u32, u32, u32, u32)> = vec![];
         all_paragraphs(&self.doc, &mut |p| {
             let Some(k) = self.order.get(&p.id) else { return };
-            for (id, a, b) in Self::form_spans(p) {
-                if !seen.insert(id) {
-                    continue;
-                }
-                let t = p.logical();
-                let f = self.describe(id, TextPos { p: p.id, i: a }, TextPos { p: p.id, i: b }, t.get(a as usize..b as usize).unwrap_or(""));
-                v.extend(f.filter(|f| !f.locked).map(|f| (*k, a, f)));
-            }
+            v.extend(Self::form_spans(p).into_iter().map(|(id, a, b)| (*k, a, b, id, p.id)));
         });
-        v.sort_by_key(|x| (x.0, x.1));
+        v.sort_unstable();
+        // Of each field, its first stretch.
+        let mut seen = HashSet::new();
+        v.retain(|x| seen.insert(x.3));
         let at = (*self.order.get(&s.p)?, s.i);
-        let k = match (v.iter().position(|x| Some(x.2.id) == here), back) {
+        let k = match (v.iter().position(|x| Some(x.3) == here), back) {
             (Some(k), false) => k + 1,
             (Some(k), true) => k + v.len() - 1,
             (None, false) => v.iter().position(|x| (x.0, x.1) >= at).unwrap_or(0),
             (None, true) => v.iter().rposition(|x| (x.0, x.1) < at).unwrap_or(v.len().max(1) - 1),
         };
         let n = v.len();
-        (n > 0).then(|| v.swap_remove(k % n).2)
+        // Finding a field in the document is slow: only the one that is given is looked at, and
+        // the locked ones are gathered at once.
+        let mut locked: Option<HashSet<u32>> = None;
+        for j in 0..n {
+            let (_, a, b, id, p) = v[if back { k + (n - 1) * j } else { k + j } % n];
+            if locked.as_ref().is_some_and(|l| l.contains(&id)) {
+                continue;
+            }
+            let t = self.paragraph(p)?.logical();
+            match self.describe(id, TextPos { p, i: a }, TextPos { p, i: b }, t.get(a as usize..b as usize).unwrap_or("")) {
+                Some(f) if !f.locked => return Some(f),
+                _ => locked = locked.or_else(|| Some(self.locked_forms())),
+            }
+        }
+        None
+    }
+    fn locked_forms(&self) -> HashSet<u32> {
+        let mut v = HashSet::new();
+        for r in std::iter::once(&self.tree.root).chain(self.others.iter().map(|o| &o.tree.root)) {
+            r.walk(&mut |e| {
+                if matches!(e.local(), "sdt" | "fldChar") && is_locked(e) {
+                    v.insert(e.id);
+                }
+            });
+        }
+        v
     }
     fn fill(&mut self, sel: Selection, typed: bool, f: impl FnOnce(&mut Self) -> R<Selection>) -> R<Selection> {
         self.filling = true;
@@ -226,6 +268,9 @@ impl Editor {
                 text = e.form_hint.clone();
             }
             let mut x = e.root(f.id).find(f.id).cloned().ok_or("no se encuentra el campo")?;
+            if !f.hint && !is_simple(&x) {
+                return Err("ese campo no se puede cambiar aquí".into());
+            }
             let mut pr = match x.child("sdtPr") {
                 Some(p) => p.clone(),
                 None => e.e("sdtPr", &[]),
@@ -385,10 +430,13 @@ impl Editor {
     }
     /// Typing or deleting inside a field; `None` if it is not in one and goes on as always.
     pub(super) fn type_in_form(&mut self, sel: Selection, s: &str) -> Option<R<Selection>> {
-        if !self.doc.forms {
+        if !self.doc.forms && !self.forms_only {
             return None;
         }
         let (a, b) = self.normalized(sel);
+        if self.forms_only && a == b && !s.is_empty() && self.len(a.p) == 0 {
+            return Some(self.type_in_empty(a, s));
+        }
         let f = self.typing_form(a, a == b).filter(|f| a.p == b.p && a.i >= f.start.i && b.i <= f.end.i);
         // At the beginning, what is typed goes before the field, unless it is the only place for it.
         let Some(f) = f.filter(|f| self.forms_only || a != b || a.i > f.start.i || f.hint) else {
@@ -415,7 +463,7 @@ impl Editor {
         if self.doc.track_changes && !self.forms_only && !f.hint {
             return None;
         }
-        if whole || f.hint {
+        if f.hint || whole && (f.legacy || self.root(f.id).find(f.id).is_some_and(is_simple)) {
             let r = self.set_form(&f, FormValue::Text(s.into()));
             return Some(r.map(|r| if s.is_empty() { r } else { (r.1, r.1) }));
         }
@@ -426,10 +474,13 @@ impl Editor {
             let own = |f: &(u32, Font)| f.1.id != 0;
             // Where it is written: the text on the left if it is of the field, or the first one.
             let left = runs(&fonts).filter(own).find(|(i, y)| y.form == f.id && y.text && *i < a.i && a.i <= i + y.len);
-            let target = left.or_else(|| runs(&fonts).filter(own).find(|(i, y)| y.form == f.id && y.text && *i <= a.i && a.i < i + y.len)).ok_or("aquí no se puede escribir")?;
+            let target = left.or_else(|| runs(&fonts).filter(own).find(|(i, y)| y.form == f.id && y.text && *i <= a.i && a.i < i + y.len));
+            if target.is_none() && !s.is_empty() {
+                return Err("aquí no se puede escribir".into());
+            }
             for (i, y) in runs(&fonts).filter(own) {
                 let (d, h) = (a.i.max(i), b.i.min(i + y.len));
-                let here = y.id == target.1.id;
+                let here = target.is_some_and(|t| t.1.id == y.id);
                 if d >= h && !here {
                     continue;
                 }
@@ -446,6 +497,39 @@ impl Editor {
             let d = TextPos { p: a.p, i: a.i + s.len() as u32 };
             Ok((d, d))
         }))
+    }
+    /// In a paragraph that was left empty, if it is inside a control with free text.
+    fn type_in_empty(&mut self, a: TextPos, s: &str) -> R<Selection> {
+        let root = self.root(a.p);
+        let c = root.path(a.p).ok_or(PROTECTED)?;
+        // The innermost control says whether it can be written in.
+        let around = (0..c.len()).rev().filter_map(|n| root.at_path(&c[..n])).find(|e| e.is("sdt")).ok_or(PROTECTED)?;
+        let free = around.child("sdtPr").is_none_or(|p| !p.elems().any(|x| !matches!(x.local(), "rPr" | "alias" | "tag" | "id" | "lock" | "placeholder" | "temporary" | "dataBinding" | "richText" | "color" | "appearance" | "label" | "tabIndex")));
+        if is_locked(around) || !free {
+            return Err(PROTECTED.into());
+        }
+        let s = one_line(s);
+        self.fill((a, a), true, |e| {
+            let (pp, k, mut x) = e.place(a.p)?;
+            // The empty run that was left keeps the format.
+            let mut t = None;
+            x.walk(&mut |y| {
+                if y.is("t") && t.is_none() {
+                    t = Some(y.id);
+                }
+            });
+            match t.and_then(|t| x.find_mut(t)) {
+                Some(t) => set_t(t, &s),
+                None => {
+                    let format = x.child("pPr").and_then(|p| p.child("rPr")).map(clean_rpr);
+                    let run = e.run(&s, format.as_ref());
+                    x.children.push(Child::E(run));
+                }
+            }
+            e.set_paragraph(pp, k, x);
+            let d = TextPos { p: a.p, i: s.len() as u32 };
+            Ok((d, d))
+        })
     }
     /// Text right after a field, outside it.
     fn write_after(&mut self, f: &FormField, s: &str) -> R<Selection> {

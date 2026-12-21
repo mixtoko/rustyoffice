@@ -51,6 +51,10 @@ pub fn own(p: &Path) -> bool {
     crate::component::all_extensions().contains(&extension(p).as_str())
 }
 fn allowed(p: &Path) -> bool {
+    // A web page can carry scripts: it is only opened by hand.
+    if matches!(extension(p).as_str(), "html" | "htm" | "xhtml") {
+        return false;
+    }
     own(p) || OTHERS.contains(&extension(p).as_str())
 }
 
@@ -166,7 +170,10 @@ fn special(_: &Path) -> bool {
 }
 
 /// Goes to the file folder by folder, looking at each link before following it.
-fn resolve(path: &Path, remote: &dyn Fn(&Path) -> bool) -> Result<PathBuf, Refusal> {
+/// `by_name` says that `remote` does not touch the path: then it goes before anything else.
+/// Otherwise it follows links itself, so it is only asked about what is not one; the folder it
+/// is in has already been looked at.
+fn resolve(path: &Path, remote: &dyn Fn(&Path) -> bool, by_name: bool) -> Result<PathBuf, Refusal> {
     let mut left: Vec<PathBuf> = path.components().rev().map(|c| PathBuf::from(c.as_os_str())).collect();
     let mut at = PathBuf::new();
     let mut links = 0;
@@ -184,7 +191,7 @@ fn resolve(path: &Path, remote: &dyn Fn(&Path) -> bool) -> Result<PathBuf, Refus
             Some(Component::RootDir) => at.push(&c),
             Some(Component::Normal(_)) => at.push(&c),
         }
-        if special(&at) || remote(&at) {
+        if special(&at) || by_name && remote(&at) {
             return Err(Refusal::Network);
         }
         let m = at.symlink_metadata().map_err(|_| Refusal::Missing)?;
@@ -200,6 +207,8 @@ fn resolve(path: &Path, remote: &dyn Fn(&Path) -> bool) -> Result<PathBuf, Refus
                 at = PathBuf::new();
             }
             left.extend(to.components().rev().map(|c| PathBuf::from(c.as_os_str())));
+        } else if !by_name && remote(&at) {
+            return Err(Refusal::Network);
         }
     }
     Ok(at)
@@ -219,7 +228,7 @@ pub fn check(target: &str, base: Option<&Path>) -> Result<PathBuf, Refusal> {
 fn check_with(target: &str, base: Option<&Path>, remote: &dyn Fn(&Path) -> bool) -> Result<PathBuf, Refusal> {
     let p = PathBuf::from(parse(target, cfg!(windows))?);
     let p = if p.is_absolute() { p } else { base.filter(|b| b.is_absolute()).ok_or(Refusal::NoFolder)?.join(p) };
-    let real = resolve(&p, remote)?;
+    let real = resolve(&p, remote, cfg!(not(target_os = "macos")))?;
     // A link can have another name than the file.
     if !allowed(&real) {
         return Err(Refusal::Kind);
@@ -344,5 +353,22 @@ mod tests {
             assert_eq!(remote_in(T, Path::new(p)), r, "{p}");
         }
         assert!(remote_in("", Path::new("/a")));
+    }
+    #[cfg(unix)]
+    #[test]
+    fn links_are_not_followed_to_ask() {
+        let t = testdir::TempDir::new("file-link-order");
+        let base = std::fs::canonicalize(&*t).unwrap();
+        std::fs::create_dir_all(base.join("share")).unwrap();
+        std::fs::write(base.join("share/a.pdf"), b"%PDF").unwrap();
+        std::os::unix::fs::symlink(base.join("share"), base.join("link")).unwrap();
+        let asked = std::cell::RefCell::new(vec![]);
+        let remote = |p: &Path| {
+            asked.borrow_mut().push(p.to_path_buf());
+            p.ends_with("share")
+        };
+        assert_eq!(resolve(&base.join("link/a.pdf"), &remote, false), Err(Refusal::Network));
+        assert!(!asked.borrow().iter().any(|p| p.is_symlink() || p.ends_with("a.pdf")), "{asked:?}");
+        assert_eq!(resolve(&base.join("link/a.pdf"), &|_| false, false).unwrap(), base.join("share/a.pdf"));
     }
 }

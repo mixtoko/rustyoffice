@@ -54,6 +54,8 @@ pub(super) struct State {
     chosen: Option<Action>,
     /// The file of a link, already accepted.
     file_to_open: Option<std::path::PathBuf>,
+    /// The form field whose list is open.
+    field: Option<document::edit::forms::FormField>,
     /// A QR code, ready to be put.
     qr: Option<Vec<u8>>,
     #[cfg(test)]

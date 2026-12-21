@@ -239,7 +239,7 @@ mod tests {
     fn fields(e: &Editor) -> Vec<(String, FormKind, String, bool)> {
         let mut v = vec![];
         let mut at = e.start();
-        while let Some(f) = e.next_form(at, false).filter(|_| v.len() < 20) {
+        while let Some(f) = e.next_form((at, at), false).filter(|_| v.len() < 20) {
             let t = e.logical(f.start.p).get(f.start.i as usize..f.end.i as usize).unwrap().to_string();
             at = f.end;
             if v.first().is_some_and(|x: &(String, FormKind, String, bool)| x.0 == f.name) {
@@ -263,7 +263,7 @@ mod tests {
         for (name, value) in [("a", FormValue::Text("Eva".into())), ("b", FormValue::Check(false)), ("c", FormValue::Item(0)), ("e", FormValue::Date(20_808)), ("f", FormValue::Item(1)), ("g", FormValue::Check(true))] {
             let mut at = e.start();
             let f = loop {
-                let f = e.next_form(at, false).unwrap();
+                let f = e.next_form((at, at), false).unwrap();
                 if f.name == name {
                     break f;
                 }

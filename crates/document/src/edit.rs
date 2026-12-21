@@ -737,6 +737,10 @@ impl Editor {
         let Block::Paragraph(current) = &mut self.doc.sections[s].blocks[b] else { return None };
         // Only valid if reading it alone gives the same as reading it in place.
         a.mark = current.mark.clone();
+        // Without text, it does not say that it is inside a form field: alone it would be forgotten.
+        if current.fonts.is_empty() && self.tree.root.child("body").is_none_or(|b| !b.elems().any(|x| x.id == new.id)) {
+            return None;
+        }
         if format!("{a:?}") != format!("{current:?}") {
             return None;
         }

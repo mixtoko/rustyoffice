@@ -59,7 +59,9 @@ impl App {
     /// The field at the cursor of the text document in view.
     fn form_here(&self) -> Option<FormField> {
         let View::Word(v) = self.view()? else { return None };
-        v.editor()?.form_at(v.cursor_pos()?)
+        let e = v.editor()?;
+        // A field that is selected ends where the next one can begin.
+        e.form_at(e.normalized(v.current_selection()?).0)
     }
     fn forms_only(&self) -> bool {
         matches!(self.view(), Some(View::Word(v)) if v.editor().is_some_and(|e| e.forms_only()))
@@ -84,6 +86,7 @@ impl App {
             FormKind::List { items, .. } if !items.is_empty() => {
                 let v = items.iter().enumerate().map(|(i, s)| op(s.clone(), "", Action::Shared(Cmd::Form(Op::Pick(i as u16))))).collect();
                 self.select_form(f);
+                self.shared.field = Some(f.clone());
                 self.open_menu(at.0, at.1 + 10., v);
             }
             FormKind::Date { .. } => {
@@ -146,7 +149,7 @@ impl App {
             return;
         }
         let next = match self.view() {
-            Some(View::Word(v)) => v.editor().and_then(|e| e.next_form(v.cursor_pos().unwrap_or(e.start()), back)),
+            Some(View::Word(v)) => v.editor().and_then(|e| e.next_form(v.current_selection().unwrap_or((e.start(), e.start())), back)),
             _ => None,
         };
         match next {
@@ -173,7 +176,8 @@ impl App {
                 self.edit_word(|e, s| e.insert_form(s, "", &kind));
             }
             Op::Pick(i) => {
-                if let Some(f) = self.form_here() {
+                // The one the menu was opened for.
+                if let Some(f) = self.shared.field.take() {
                     self.set_field(&f, FormValue::Item(i as usize));
                 }
             }
@@ -354,5 +358,28 @@ mod tests {
         b.app.key(Key::Down, Mods { alt: true, ..Default::default() }, None);
         b.key(Key::Enter, false);
         assert_eq!(text(&b), format!("Dos {} ", date_text(today())));
+    }
+    #[test]
+    fn a_list_right_before_another() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.paint();
+        let kind = |v: [&str; 2]| FormKind::List { items: v.map(String::from).to_vec(), free: false };
+        // The second goes first, and then the other one before it.
+        for k in [kind(["c", "d"]), kind(["a", "b"])] {
+            b.app.edit_word(|e, _| {
+                let s = e.start();
+                e.insert_form((s, s), "", &k)
+            });
+        }
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let e = v.editor().unwrap();
+        let first = e.form_at(e.start()).unwrap();
+        assert!(e.form_at(first.end).is_some_and(|f| f.id != first.id), "they are together: {:?}", text(&b));
+        b.app.select_form(&first);
+        b.app.key(Key::Down, Mods { alt: true, ..Default::default() }, None);
+        b.paint();
+        b.action(Action::Shared(Cmd::Form(Op::Pick(1))));
+        assert!(text(&b).starts_with('b') && !text(&b).contains('d'), "{}", text(&b));
     }
 }
