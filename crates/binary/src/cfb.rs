@@ -106,10 +106,9 @@ impl<'a> Cfb<'a> {
         Ok(c)
     }
 
-    /// Bytes of a sector chain, up to `size`. If the sectors are contiguous it does not copy.
-    fn string(&self, begin: u32, size: u64, mini: bool) -> Option<Cow<'a, [u8]>> {
+    /// Sectors (or mini sectors) of a chain, enough for `limit` bytes.
+    fn chain(&self, begin: u32, limit: usize, mini: bool) -> Option<Vec<u32>> {
         let (table, ss) = if mini { (&self.minifat, 64) } else { (&self.fat, self.ss) };
-        let limit = size.min(self.b.len() as u64) as usize;
         let mut chunks: Vec<u32> = vec![];
         let mut s = begin;
         // A chain never has more links than there are sectors: that is how loops are cut.
@@ -120,6 +119,14 @@ impl<'a> Cfb<'a> {
             chunks.push(s);
             s = *table.get(s as usize)?;
         }
+        Some(chunks)
+    }
+
+    /// Bytes of a sector chain, up to `size`. If the sectors are contiguous it does not copy.
+    fn string(&self, begin: u32, size: u64, mini: bool) -> Option<Cow<'a, [u8]>> {
+        let ss = if mini { 64 } else { self.ss };
+        let limit = size.min(self.b.len() as u64) as usize;
+        let chunks = self.chain(begin, limit, mini)?;
         if mini {
             let m = self.mini.get_or_init(|| {
                 let r = &self.entries[0];
@@ -187,6 +194,36 @@ impl<'a> Cfb<'a> {
             return Some(Cow::Borrowed(&[]));
         }
         self.string(e.start, size, e.size < self.cut)
+    }
+
+    /// Where in the file the bytes of a stream are, in order: those `read` gives, for changing
+    /// them in place.
+    pub fn places(&self, i: usize) -> Option<Vec<std::ops::Range<usize>>> {
+        let e = self.entries.get(i).filter(|e| e.kind == 2)?;
+        let mut left = e.size.min(self.b.len() as u64) as usize;
+        let mini = e.size < self.cut;
+        let root = &self.entries[0];
+        let host = if mini { self.chain(root.start, root.size.min(self.b.len() as u64) as usize, false)? } else { vec![] };
+        let mut o: Vec<std::ops::Range<usize>> = vec![];
+        for s in self.chain(e.start, left, mini)? {
+            let (start, n) = if mini {
+                // The mini sector, inside a sector of the mini stream.
+                let at = s as usize * 64;
+                ((*host.get(at / self.ss)? as usize + 1) * self.ss + at % self.ss, 64)
+            } else {
+                ((s as usize + 1) * self.ss, self.ss)
+            };
+            let end = (start + n.min(left)).min(self.b.len());
+            if start > end {
+                return None;
+            }
+            left -= end - start;
+            match o.last_mut() {
+                Some(r) if r.end == start => r.end = end,
+                _ => o.push(start..end),
+            }
+        }
+        Some(o)
     }
 }
 
@@ -284,6 +321,8 @@ pub(crate) mod tests {
         assert_eq!(&c.stream("workbook").unwrap()[..], &a[..]);
         assert_eq!(&c.stream("Otro").unwrap()[..4], b"hola");
         assert!(c.stream("Nada").is_none());
+        let at: Vec<u8> = c.places(c.find("Workbook").unwrap()).unwrap().into_iter().flat_map(|r| f[r].to_vec()).collect();
+        assert_eq!(at, a);
         // A chain that points to itself does not hang.
         let mut g = f.clone();
         let fat0 = 512;

@@ -75,6 +75,57 @@ impl Hash {
     }
 }
 
+/// MD5 of the concatenation of `parts` (legacy Office files only).
+pub fn md5(parts: &[&[u8]]) -> Secret {
+    let mut d = md5::Md5::new();
+    for p in parts {
+        d.update(p);
+    }
+    Zeroizing::new(d.finalize().to_vec())
+}
+
+/// The RC4 stream cipher (legacy Office files only). Encrypting and decrypting are the same.
+pub struct Rc4 {
+    s: Zeroizing<[u8; 256]>,
+    i: u8,
+    j: u8,
+}
+
+impl Rc4 {
+    /// `key` must not be empty.
+    pub fn new(key: &[u8]) -> Rc4 {
+        let mut s = Zeroizing::new([0u8; 256]);
+        for (k, x) in s.iter_mut().enumerate() {
+            *x = k as u8;
+        }
+        let mut j = 0u8;
+        for (i, k) in (0..256).zip(key.iter().cycle()) {
+            j = j.wrapping_add(s[i]).wrapping_add(*k);
+            s.swap(i, j as usize);
+        }
+        Rc4 { s, i: 0, j: 0 }
+    }
+    fn next(&mut self) -> u8 {
+        self.i = self.i.wrapping_add(1);
+        let a = self.s[self.i as usize];
+        self.j = self.j.wrapping_add(a);
+        let b = self.s[self.j as usize];
+        self.s[self.i as usize] = b;
+        self.s[self.j as usize] = a;
+        self.s[a.wrapping_add(b) as usize]
+    }
+    pub fn skip(&mut self, n: usize) {
+        for _ in 0..n {
+            self.next();
+        }
+    }
+    pub fn apply(&mut self, data: &mut [u8]) {
+        for b in data {
+            *b ^= self.next();
+        }
+    }
+}
+
 /// `v` cut or padded with `pad` to `n` bytes (MS-OFFCRYPTO does this with keys and IVs).
 pub fn fit(v: &[u8], n: usize, pad: u8) -> Secret {
     let mut o = Zeroizing::new(v[..v.len().min(n)].to_vec());
@@ -227,6 +278,20 @@ mod tests {
         assert_eq!(b, [0xf5, 0x8c, 0x4c, 0x04, 0xd6, 0xe5, 0xf1, 0xba, 0x77, 0x9e, 0xab, 0xfb, 0x5f, 0x7b, 0xfb, 0xd6]);
         a.cbc_decrypt(&iv, &mut b);
         assert_eq!(b[0], 0x6b);
+    }
+
+    #[test]
+    fn rc4_known_vectors() {
+        // RFC 6229: key 0102030405, keystream at 0 and at 240.
+        let mut c = Rc4::new(&[1, 2, 3, 4, 5]);
+        let mut b = [0u8; 4];
+        c.apply(&mut b);
+        assert_eq!(b, [0xb2, 0x39, 0x63, 0x05]);
+        c.skip(236);
+        let mut b = [0u8; 4];
+        c.apply(&mut b);
+        assert_eq!(b, [0x28, 0xcb, 0x11, 0x32]);
+        assert_eq!(md5(&[b"a", b"bc"])[..4], [0x90, 0x01, 0x50, 0x98]);
     }
 
     #[test]

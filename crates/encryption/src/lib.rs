@@ -1,10 +1,12 @@
 //! Password-protected documents: encrypted OOXML ([MS-OFFCRYPTO], a compound file around the
 //! ZIP) and OpenDocument package encryption (per-entry or whole-package). Both decrypt to the
-//! plain package the readers already know, and encrypt it back when saving.
+//! plain package the readers already know, and encrypt it back when saving. Legacy .doc, .xls
+//! and .ppt files (`legacy`) are only decrypted.
 //!
 //! Passwords are taken as `&str` and never kept; derived keys live in buffers that are zeroed
 //! when dropped. Inputs are untrusted: sizes and work factors are bounded, nothing panics.
 mod cfb_writer;
+pub mod legacy;
 pub mod odf;
 pub mod office;
 mod primitives;
