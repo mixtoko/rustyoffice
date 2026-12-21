@@ -1,10 +1,12 @@
 //! Data and sheet tools: fill series, multi-column sort, remove duplicates, text to
 //! columns, and the sheet tab menu (hide, move or copy, tab colour, protection).
 use super::*;
+use ::spreadsheet::cells::Side;
 use ::spreadsheet::data::{Series, Unit};
 use ::spreadsheet::{letters, Sheet, Range, Kind as CellKind, MAX_COLS, MAX_ROWS};
 
-const KINDS: [&str; 3] = ["Lineal", "Geométrica", "Fecha"];
+const KINDS: [&str; 4] = ["Lineal", "Geométrica", "Fecha", "Autorrelleno"];
+const WAYS: [(&str, Side); 4] = [("Hacia abajo", Side::Down), ("Hacia la derecha", Side::Right), ("Hacia arriba", Side::Up), ("Hacia la izquierda", Side::Left)];
 const UNITS: [(&str, Unit); 4] = [("Día", Unit::Day), ("Día laborable", Unit::Workday), ("Mes", Unit::Month), ("Año", Unit::Year)];
 /// At most this many sort keys and duplicate columns in the dialogs.
 const KEYS: usize = 3;
@@ -155,8 +157,8 @@ impl App {
             Open::Series => {
                 let in_rows = r.f0 == r.f1 && r.c1 > r.c0;
                 let date = h.cell(r.f0, r.c0).is_some_and(|x| x.kind == CellKind::Num && l.styles.format(x.style).is_date());
-                let d = FillSeries { sheet, range: r, in_rows, kind: if date { 2 } else { 0 }, unit: 0, f1904: l.f1904 };
-                (Box::new(d), vec![(1, "1".into()), (2, String::new())], 1)
+                let d = FillSeries { sheet, range: r, way: in_rows as usize, kind: if date { 2 } else { 0 }, unit: 0, f1904: l.f1904 };
+                (Box::new(d), vec![(1, "1".into()), (2, String::new()), (3, String::new())], 1)
             }
             Open::Sort => {
                 let r = data_range(&h, r, cell);
@@ -206,7 +208,8 @@ impl App {
 struct FillSeries {
     sheet: usize,
     range: Range,
-    in_rows: bool,
+    /// Down, right, up or left.
+    way: usize,
     kind: usize,
     unit: usize,
     f1904: bool,
@@ -222,31 +225,50 @@ impl Content for FillSeries {
         let rot = |s: &str| Control::Label(s.into());
         let dropdown = |id, v: Vec<String>, e| Control::Dropdown { id, width: 180., options: v, selected: e };
         let mut f = vec![
-            vec![rot("Dirección    "), dropdown(10, vec!["Hacia abajo".into(), "Hacia la derecha".into()], self.in_rows as usize)],
+            vec![rot("Dirección    "), dropdown(10, WAYS.iter().map(|x| x.0.to_string()).collect(), self.way)],
             vec![rot("Tipo             "), dropdown(11, KINDS.iter().map(|s| s.to_string()).collect(), self.kind)],
         ];
         if self.kind == 2 {
             f.push(vec![rot("Unidad         "), dropdown(12, UNITS.iter().map(|x| x.0.to_string()).collect(), self.unit)]);
         }
+        if self.kind == 3 {
+            f.push(vec![Control::Muted("Sigue lo que empiezan las primeras celdas: números, fechas, días, meses…".into())]);
+            return f;
+        }
+        f.push(vec![rot("Valor inicial "), Control::TextField { id: 3, width: 180. }]);
         f.push(vec![rot("Incremento  "), Control::TextField { id: 1, width: 180. }]);
         f.push(vec![rot("Límite          "), Control::TextField { id: 2, width: 180. }]);
-        f.push(vec![Control::Muted("Empieza en la primera celda de lo elegido. Sin límite, llena lo elegido.".into())]);
+        f.push(vec![Control::Muted("Sin valor inicial, empieza en la primera celda de lo elegido. Sin límite, llena lo elegido.".into())]);
         f
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         match a {
-            Act::Choose(10, i) => self.in_rows = i == 1,
+            Act::Choose(10, i) => self.way = i as usize % WAYS.len(),
             Act::Choose(11, i) => self.kind = i as usize % KINDS.len(),
             Act::Choose(12, i) => self.unit = i as usize % UNITS.len(),
             _ => {}
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let (sheet, side) = (self.sheet, WAYS[self.way].1);
+        if self.kind == 3 {
+            let r = self.range;
+            let done = app.edit(|e, v| e.auto_fill(&mut v.workbook, sheet, r, side)).ok_or_else(|| conditional::note(app))?;
+            if let Some(v) = app.sheet_view() {
+                v.choose(done);
+            }
+            return Ok(());
+        }
+        let value = |t: &str| ::spreadsheet::input::number(t, ::spreadsheet::eval::today(self.f1904), self.f1904).map(|x| x.0);
+        let start = match d.text(3).trim() {
+            "" => None,
+            t => Some(value(t).ok_or("El valor inicial tiene que ser un número o una fecha")?),
+        };
         let step = number(d.text(1)).ok_or("El incremento tiene que ser un número")?;
         let lim = d.text(2).trim();
         let limit = match lim {
             "" => None,
-            t => Some(::spreadsheet::input::number(t, ::spreadsheet::eval::today(self.f1904), self.f1904).map(|x| x.0).ok_or("El límite tiene que ser un número o una fecha")?),
+            t => Some(value(t).ok_or("El límite tiene que ser un número o una fecha")?),
         };
         let kind = match self.kind {
             0 => Series::Linear,
@@ -259,14 +281,14 @@ impl Content for FillSeries {
             if limit.is_none() {
                 return Err("Elige hasta dónde llenar o pon un límite".into());
             }
-            if self.in_rows {
-                r.c1 = MAX_COLS - 1;
-            } else {
-                r.f1 = MAX_ROWS - 1;
+            match side {
+                Side::Down => r.f1 = MAX_ROWS - 1,
+                Side::Right => r.c1 = MAX_COLS - 1,
+                Side::Up => r.f0 = 0,
+                Side::Left => r.c0 = 0,
             }
         }
-        let (sheet, in_rows) = (self.sheet, self.in_rows);
-        let done = app.edit(|e, v| e.fill_series(&mut v.workbook, sheet, r, in_rows, kind, step, limit)).ok_or_else(|| conditional::note(app))?;
+        let done = app.edit(|e, v| e.series(&mut v.workbook, sheet, r, side, kind, step, limit, start)).ok_or_else(|| conditional::note(app))?;
         if let Some(v) = app.sheet_view() {
             v.choose(done);
         }

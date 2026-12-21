@@ -29,12 +29,17 @@ impl App {
     fn pick_brush(&self) -> Option<std::rc::Rc<dyn Paint>> {
         match self.view()? {
             View::Word(v) if v.slides.is_none() => Some(std::rc::Rc::new(v.editor()?.pick_format(v.current_selection()?)?)),
+            View::Sheet(_) => self.pick_cells(),
             _ => None,
         }
     }
     /// Whether the format bar shows the brush.
     pub(super) fn can_copy_format(&self) -> bool {
-        matches!(self.view(), Some(View::Word(v)) if v.slides.is_none())
+        match self.view() {
+            Some(View::Word(v)) => v.slides.is_none(),
+            Some(View::Sheet(v)) => !v.workbook.sheets.is_empty(),
+            _ => false,
+        }
     }
     /// The button: takes the format here, or puts the brush away.
     pub(super) fn take_brush(&mut self) {

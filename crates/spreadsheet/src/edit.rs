@@ -37,6 +37,9 @@ enum What {
     Cells(Vec<Snapshot>),
     All(Box<State>),
 }
+pub(crate) type Memo = HashMap<(u16, String), u16>;
+type Restyler<'a> = &'a mut dyn FnMut(&mut Editor, &mut Workbook, u16, u32, u32) -> R<u16>;
+
 pub(crate) struct Step {
     before: u64,
     after: u64,
@@ -792,25 +795,30 @@ impl Editor {
     }
     /// Changes the format of a range. `what` says what to change in each cell.
     pub fn style(&mut self, l: &mut Workbook, i: usize, r: Range, what: &dyn Fn(u32, u32) -> Vec<Restyle>) -> R<()> {
+        let mut memo = Memo::new();
+        self.style_with(l, i, r, &mut |s, l, base, f, c| s.restyled(l, &mut memo, base, what(f, c)))
+    }
+    /// Style that results from changing another; the ones already seen are not looked for again.
+    pub(crate) fn restyled(&mut self, l: &mut Workbook, memo: &mut Memo, base: u16, what: Vec<Restyle>) -> R<u16> {
+        let mut e = base;
+        for x in what {
+            let k = (e, format!("{x:?}"));
+            e = match memo.get(&k) {
+                Some(y) => *y,
+                None => {
+                    let y = self.derive(l, e, &x)?;
+                    memo.insert(k, y);
+                    y
+                }
+            };
+        }
+        Ok(e)
+    }
+    /// The same with the style of each cell said by a function, from the one it has and its place.
+    pub(crate) fn style_with(&mut self, l: &mut Workbook, i: usize, r: Range, new: Restyler<'_>) -> R<()> {
         self.table_styles()?;
         let h = l.sheets[i].clone();
         crate::protection::allowed(&h, crate::protection::Permission::FormatCells)?;
-        let mut memo: HashMap<(u16, String), u16> = HashMap::new();
-        let mut new = |s: &mut Editor, l: &mut Workbook, base: u16, f: u32, c: u32| -> R<u16> {
-            let mut e = base;
-            for x in what(f, c) {
-                let k = (e, format!("{x:?}"));
-                e = match memo.get(&k) {
-                    Some(y) => *y,
-                    None => {
-                        let y = s.derive(l, e, &x)?;
-                        memo.insert(k, y);
-                        y
-                    }
-                };
-            }
-            Ok(e)
-        };
         let (rows, cols) = (r.f1 - r.f0 == MAX_ROWS - 1, r.c1 - r.c0 == MAX_COLS - 1);
         if !rows && !cols {
             if (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64 > MAX_CELLS {
@@ -822,6 +830,7 @@ impl Editor {
                     v.push((f, c, None, Some(new(self, l, h.style(f, c), f, c)?)));
                 }
             }
+            drop(h);
             self.change(l, i, v, r)?;
             self.heights(l, i, (r.f0..=r.f1.min(r.f0 + 5000)).collect());
             return Ok(());

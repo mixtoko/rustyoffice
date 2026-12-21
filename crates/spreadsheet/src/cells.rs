@@ -34,6 +34,20 @@ pub enum Size {
     Optimal,
 }
 
+/// Styles of a block of cells, to give them to others.
+pub struct Look {
+    size: (u32, u32),
+    styles: Vec<u16>,
+}
+impl Look {
+    /// Of a range or, if it is very large, of its first cell.
+    pub fn of(h: &Sheet, r: Range) -> Look {
+        let size = ((r.f1 - r.f0 + 1), (r.c1 - r.c0 + 1));
+        let r = if size.0 as u64 * size.1 as u64 > 10_000 { Range::single(r.f0, r.c0) } else { r };
+        Look { size: (r.f1 - r.f0 + 1, r.c1 - r.c0 + 1), styles: (r.f0..=r.f1).flat_map(|f| (r.c0..=r.c1).map(move |c| h.style(f, c))).collect() }
+    }
+}
+
 fn is_row(r: Range) -> bool {
     r.c0 == 0 && r.c1 == MAX_COLS - 1
 }
@@ -271,6 +285,39 @@ impl Editor {
         Ok(())
     }
 
+    /// A range dragged to another place of its sheet, or copied there.
+    pub fn drag_cells(&mut self, l: &mut Workbook, i: usize, from: Range, to: Range, copy: bool) -> R<Range> {
+        let what = Self::copy(l, i, from, String::new(), !copy);
+        self.paste(l, i, to, &what, false)?;
+        Ok(to)
+    }
+    /// Computes again what changes by itself (the time, random numbers), what has no result yet,
+    /// and whatever uses it. It is not an edit: there is nothing to undo.
+    pub fn recalculate(&mut self, l: &mut Workbook) -> R<()> {
+        const ALIVE: [&str; 8] = ["NOW", "TODAY", "RAND", "OFFSET", "INDIRECT", "INFO", "CELL", "SUBTOTAL"];
+        self.wait_graph(l);
+        let mut start = vec![];
+        for (i, h) in l.sheets.iter().enumerate() {
+            for (f, c, _) in &h.formulas {
+                let (f, c) = (*f, *c as u32);
+                if h.no_value.contains(&(f, c)) || h.formula(f, c).is_some_and(|t| ALIVE.iter().any(|x| t.to_uppercase().contains(x))) {
+                    start.push((i, f, c));
+                }
+            }
+        }
+        if start.is_empty() {
+            return Ok(());
+        }
+        let g = self.graph.take().unwrap_or_else(|| crate::recalc::Graph::new(l));
+        let mut what = g.affected(l, &start);
+        self.graph = Some(g);
+        what.extend(start);
+        what.sort_unstable();
+        what.dedup();
+        self.recompute(l, &what, &mut vec![]);
+        Ok(())
+    }
+
     // ---------- Several ranges ----------
 
     /// Changes the format of several ranges in one step. `what` also gets the number of the range.
@@ -278,8 +325,48 @@ impl Editor {
         match v {
             [] => Ok(()),
             [r] => self.style(l, i, *r, &|f, c| what(0, f, c)),
-            _ => self.many(l, i, v, |s, l, k| s.style(l, i, v[k], &|f, c| what(k, f, c))),
+            _ if v.iter().any(|r| is_row(*r) || is_column(*r)) => self.many(l, i, v, |s, l, k| s.style(l, i, v[k], &|f, c| what(k, f, c))),
+            _ => {
+                self.table_styles()?;
+                let h = l.sheets[i].clone();
+                crate::protection::allowed(&h, crate::protection::Permission::FormatCells)?;
+                let cells = |r: &Range| (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64;
+                if v.iter().map(cells).sum::<u64>() > MAX_CELLS {
+                    return Err("Son demasiadas celdas de una vez".into());
+                }
+                let mut memo = Default::default();
+                // A cell in two ranges gets both changes, one after the other.
+                let mut o: std::collections::BTreeMap<(u32, u32), u16> = Default::default();
+                for (k, r) in v.iter().enumerate() {
+                    for f in (r.f0..=r.f1).filter(|f| !h.filtered(*f)) {
+                        for c in r.c0..=r.c1 {
+                            let base = o.get(&(f, c)).copied().unwrap_or_else(|| h.style(f, c));
+                            o.insert((f, c), self.restyled(l, &mut memo, base, what(k, f, c))?);
+                        }
+                    }
+                }
+                drop(h);
+                let Some(focus) = bounds(v) else { return Ok(()) };
+                let rows = o.keys().map(|p| p.0).collect::<std::collections::BTreeSet<u32>>().into_iter().take(5000).collect();
+                self.change(l, i, o.into_iter().map(|(p, e)| (p.0, p.1, None, Some(e))).collect(), focus)?;
+                self.heights(l, i, rows);
+                Ok(())
+            }
         }
+    }
+    /// Gives the cells of `r` the styles of a block, repeated if it is larger. With a single
+    /// cell, the whole block goes from there. Returns the cells changed.
+    pub fn paint_format(&mut self, l: &mut Workbook, i: usize, r: Range, block: &Look) -> R<Range> {
+        if self.is_csv() {
+            return Err("Un CSV no guarda formatos: guárdalo como Excel".into());
+        }
+        let (al, an) = block.size;
+        let r = if (r.f0, r.c0) == (r.f1, r.c1) { Range { f1: (r.f0 + al - 1).min(MAX_ROWS - 1), c1: (r.c0 + an - 1).min(MAX_COLS - 1), ..r } } else { r };
+        self.style_with(l, i, r, &mut |_, _, _, f, c| Ok(block.styles[(((f - r.f0) % al) * an + (c - r.c0) % an) as usize]))?;
+        Ok(r)
+    }
+    pub fn paint_formats(&mut self, l: &mut Workbook, i: usize, v: &[Range], block: &Look) -> R<()> {
+        self.many(l, i, v, |s, l, k| s.paint_format(l, i, v[k], block).map(drop))
     }
     /// One operation per range, all undone together.
     fn many(&mut self, l: &mut Workbook, i: usize, v: &[Range], mut f: impl FnMut(&mut Editor, &mut Workbook, usize) -> R<()>) -> R<()> {
@@ -697,6 +784,14 @@ mod tests {
         e.style_many(&mut l, 0, &v, &|_, _, _| vec![Restyle::Bold(true)]).unwrap();
         let bold = |l: &Workbook, a: &str| l.styles.font(l.styles.style(l.sheets[0].style(r(a).f0, r(a).c0))).bold;
         assert!(bold(&l, "A3") && bold(&l, "C1") && !bold(&l, "A5") && e.done.len() == n + 1);
+        // The format brush: a block tiles over a larger range.
+        let look = Look::of(&l.sheets[0], r("A3:B3"));
+        assert_eq!(e.paint_format(&mut l, 0, r("F1:I2"), &look).unwrap(), r("F1:I2"));
+        assert!(bold(&l, "F2") && !bold(&l, "G2") && bold(&l, "H1"));
+        assert_eq!(e.paint_format(&mut l, 0, r("F9"), &look).unwrap(), r("F9:G9"));
+        e.paint_format(&mut l, 0, Range { f0: 0, c0: 20, f1: MAX_ROWS - 1, c1: 20 }, &Look::of(&l.sheets[0], r("A3"))).unwrap();
+        assert!(bold(&l, "U90000"));
+        (0..3).for_each(|_| drop(e.undo(&mut l, false)));
         e.delete_many(&mut l, 0, &v).unwrap();
         assert_eq!((show(&l, "A2"), show(&l, "C1"), show(&l, "C5"), show(&l, "A5")), (String::new(), String::new(), "x".into(), "0".into()));
         e.undo(&mut l, false).unwrap();
