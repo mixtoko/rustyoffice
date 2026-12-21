@@ -535,6 +535,24 @@ Guardado sin contraseña	Salvo sem senha
 Guardar con contraseña	Salvar com senha
 Guardar con contraseña…	Salvar com senha…
 Quitar la contraseña	Remover senha
+solo lectura	somente leitura
+Solo lectura: «Permitir editar…» está en el menú Archivo	Somente leitura: “Permitir edição…” está no menu Arquivo
+Contraseña para modificar «{}»	Senha para modificar “{}”
+Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	Quem salvou pede isso. Edite somente se precisar alterar.
+No se ha guardado: elige otro nombre para la copia	Não foi salvo: escolha outro nome para a cópia
+Protegido con un método desconocido: guarda una copia para editar	Protegido com um método desconhecido: salve uma cópia para editar
+Se recomienda abrir «{}» en solo lectura	Recomenda-se abrir “{}” como somente leitura
+Sin ella se abre en solo lectura, y puedes guardar una copia.	Sem ela, o arquivo é aberto como somente leitura e você pode salvar uma cópia.
+Solo lectura	Somente leitura
+Ya se puede editar	Já é possível editar
+Comprobando la contraseña…	Verificando a senha…
+No hay memoria para comprobar la contraseña	Não há memória para verificar a senha
+la contraseña para modificar	a senha para modificar
+Contraseña para modificar	Senha para modificar
+Guardado sin protección contra cambios	Salvo sem proteção contra alterações
+Recomendar abrirlo en solo lectura	Recomendar abrir como somente leitura
+Sin ella se abre en solo lectura. No cifra el archivo.	Sem ela, o arquivo é aberto como somente leitura. Não criptografa o arquivo.
+La copia de recuperación está cifrada con la contraseña del documento.	A cópia de recuperação está criptografada com a senha do documento.
 Si la olvidas, no hay forma de recuperar el archivo.	Se você esquecê-la, não há como recuperar o arquivo.
 Protegido con contraseña	Protegido com senha
 Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Os arquivos com senha não são passados ao LibreOffice: abra o arquivo diretamente nele
@@ -695,3 +713,35 @@ la espera tiene que ser un tanto por ciento	o intervalo tem de ser uma porcentag
 Dibuja la trayectoria con el ratón (Esc para dejarlo)	Desenhe a trajetória com o mouse (Esc para cancelar)
 Desde el centro de la pantalla	Do centro da tela
 no existe esa diapositiva	esse slide não existe
+# Slides: objects, tables, links and comments
+Una diapositiva	Um slide
+El estilo que tiene es de otro programa: se conserva si no eliges uno	O estilo atual é de outro programa: é mantido se não escolher nenhum
+Quitar los colores y bordes propios de las celdas	Remover as cores e as bordas próprias das células
+Se aplica a la celda en la que escribes	Aplica-se à célula em que você está digitando
+Separar las celdas combinadas	Separar as células mescladas
+Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Os comentários deste slide são conversas do PowerPoint: aqui só podem ser lidos
+ese comentario ya no está	esse comentário não existe mais
+la imagen ya no está	a imagem não existe mais
+Abajo (cm)	Embaixo (cm)
+Ajustar las líneas al ancho de la forma	Quebrar as linhas à largura da forma
+las tablas no se pueden girar	as tabelas não podem ser giradas
+Interlineado, espacios, sangrías, viñetas y numeración	Espaçamento entre linhas, espaços, recuos, marcadores e numeração
+Como las demás	Como as demais
+Sin viñetas	Sem marcadores
+Viñeta o número	Marcador ou número
+Este enlace funciona mientras se presenta	Este link funciona durante a apresentação
+Diapositiva anterior	Slide anterior
+Diapositiva siguiente	Slide seguinte
+Primera diapositiva	Primeiro slide
+Última diapositiva	Último slide
+Última diapositiva vista	Último slide visto
+# Fonts, letters, lists and keyboard shortcuts
+Deshacer	Desfazer
+La sangría va de 0 a 50 cm	O recuo vai de 0 a 50 cm
+Buscar siguiente	Localizar próximo
+Control de cambios	Registrar alterações
+Hoja siguiente	Próxima planilha
+Pestaña siguiente	Próxima aba
+Presentar desde esta diapositiva	Iniciar neste slide
+Carácter…	Caractere…
+Leyendo las letras instaladas…	Lendo as fontes instaladas…

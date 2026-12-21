@@ -36,6 +36,11 @@ impl App {
     }
     /// Prepares editing when the cursor is placed. If it cannot, the reason is recorded.
     pub(super) fn prepare_word(&mut self) -> Result<(), String> {
+        self.check_lock()?;
+        self.load_word()
+    }
+    /// The same for what only reads: also in a document opened read-only.
+    pub(super) fn load_word(&mut self) -> Result<(), String> {
         let p = self.tabs.get_mut(self.current).ok_or("no hay nada abierto")?;
         let View::Word(v) = &mut p.view else { return Err("no es un documento".into()) };
         // Edits apply to the real document, not to the mail merge preview.
@@ -126,8 +131,8 @@ impl App {
             Action::Underline => Some(CharFormat::Underline(!x.underline)),
             Action::Strike => Some(CharFormat::Strike(!x.strike)),
             Action::Size(d) => Some(CharFormat::Size(sheet::other_size(x.size, d))),
-            Action::SetSize(i) => Some(CharFormat::Size(sheet::SIZES[i as usize % sheet::SIZES.len()])),
-            Action::Font(i) => Some(CharFormat::Font(sheet::FONTS[i as usize % sheet::FONTS.len()].into())),
+            Action::SetSize(i) => Some(CharFormat::Size(i as f32 / 10.)),
+            Action::Font(f) => Some(CharFormat::Font(f.into())),
             Action::Color(false, c) => Some(CharFormat::Color(c)),
             Action::Color(true, c) => Some(CharFormat::Background(c)),
             Action::ClearFormat => Some(CharFormat::Clear),

@@ -39,6 +39,32 @@ pub enum Underline {
     Double,
     Points,
     Dashed,
+    Thick,
+    Wave,
+}
+impl Underline {
+    /// From the names DrawingML uses in slides; the ones without a match look like the closest.
+    pub fn from_drawing(s: &str) -> Option<Underline> {
+        Some(match s {
+            "none" => return None,
+            "dbl" | "wavyDbl" => Underline::Double,
+            "heavy" => Underline::Thick,
+            "dotted" | "dottedHeavy" => Underline::Points,
+            s if s.starts_with("dash") || s.starts_with("dot") => Underline::Dashed,
+            s if s.starts_with("wavy") => Underline::Wave,
+            _ => Underline::Simple,
+        })
+    }
+    pub fn drawing_name(self) -> &'static str {
+        match self {
+            Underline::Simple => "sng",
+            Underline::Double => "dbl",
+            Underline::Points => "dotted",
+            Underline::Dashed => "dash",
+            Underline::Thick => "heavy",
+            Underline::Wave => "wavy",
+        }
+    }
 }
 /// Character properties.
 #[derive(Clone, Debug, PartialEq)]
@@ -48,7 +74,10 @@ pub struct PropC {
     pub bold: bool,
     pub italic: bool,
     pub underline: Option<Underline>,
+    /// Without one, that of the text.
+    pub underline_color: Option<Color>,
     pub strike: bool,
+    pub double_strike: bool,
     pub color: Option<Color>,
     pub background: Option<Color>,
     /// 1 superscript, -1 subscript.
@@ -99,7 +128,9 @@ impl Default for PropC {
             bold: false,
             italic: false,
             underline: None,
+            underline_color: None,
             strike: false,
+            double_strike: false,
             color: None,
             background: None,
             position: 0,

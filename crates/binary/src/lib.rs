@@ -5,6 +5,7 @@
 //! modern format. Whatever is not translated is reported in `warnings`.
 pub mod cfb;
 pub mod doc;
+pub mod modify;
 mod write;
 mod reading;
 pub mod ppt;

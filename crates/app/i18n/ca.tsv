@@ -46,7 +46,6 @@ Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo	Premeu 
 un texto	un document de text
 una hoja de cálculo	un full de càlcul
 una presentación	una presentació
-Ctrl+Mayús+N	Ctrl+Maj+N
 # Opening files
 No se reconoce el contenido de este archivo.	No es reconeix el contingut d'aquest fitxer.
 los formatos antiguos de Office no se escriben: usa Guardar como	els formats antics d'Office no es poden escriure: utilitzeu Anomena i desa
@@ -63,7 +62,6 @@ Cambiar nombre…	Canvia el nom…
 Cancelar	Cancel·la
 Cerrar	Tanca
 Convirtiendo con LibreOffice…	S'està convertint amb LibreOffice…
-Ctrl+Mayús+S	Ctrl+Maj+S
 Datos ▾	Dades ▾
 El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	El fitxer ha canviat i no es pot llegir: es mostra la versió anterior (F5 ho torna a provar)
 El archivo no existe.	El fitxer no existeix.
@@ -78,7 +76,6 @@ Insertar hoja	Insereix un full
 La presentación no tiene diapositivas.	La presentació no té diapositives.
 Leyendo…	S'està llegint…
 LibreOffice no está instalado	LibreOffice no està instal·lat
-Mayús+F11	Maj+F11
 No es un archivo.	No és un fitxer.
 No hay memoria para abrir el archivo.	No hi ha prou memòria per a obrir el fitxer.
 No se ha podido abrir	No s'ha pogut obrir
@@ -154,9 +151,6 @@ Color de fondo	Color de fons
 Color de la letra	Color de la lletra
 Combinar o separar celdas	Combina o separa les cel·les
 Configurar página…	Configuració de la pàgina…
-Ctrl+Intro	Ctrl+Retorn
-Cursiva (Ctrl+K)	Cursiva (Ctrl+I)
-Deshacer (Ctrl+Z)	Desfés (Ctrl+Z)
 Ecuación…	Objecte de fórmula…
 Encabezado…	Capçalera…
 Espacio entre líneas	Interlineat
@@ -179,17 +173,14 @@ Menos decimales	Suprimeix un decimal
 Menos sangría	Redueix el sagnat
 Más decimales	Afegeix un decimal
 Más sangría	Augmenta el sagnat
-Negrita (Ctrl+N)	Negreta (Ctrl+B)
 Ordenar de mayor a menor	Ordena de manera descendent
 Ordenar de menor a mayor	Ordena de manera ascendent
 Pie y número de página…	Peu i número de pàgina…
 Porcentaje	Percentatge
-Rehacer (Ctrl+Y)	Refés (Ctrl+Y)
 Revisar	Revisió
 Salto de página	Salt de pàgina
 Sin bordes	Sense vores
 Sin relleno	Sense emplenament
-Subrayado (Ctrl+U)	Subratllat (Ctrl+U)
 Tabla…	Taula…
 Tamaño de la letra	Mida de la lletra
 Tamaño de la tabla	Mida de la taula
@@ -584,8 +575,6 @@ Centrada	Centrat
 Columnas…	Columnes…
 Comentario…	Comentari…
 Control de viudas y huérfanas	Control de vídues i orfes
-Ctrl+Mayús+C	Ctrl+Maj+C
-Ctrl+Mayús+Intro	Ctrl+Maj+Retorn
 Dirección	Adreça
 E aguda mayúscula	E majúscula amb accent tancat
 Editar el comentario	Edita el comentari
@@ -771,8 +760,6 @@ Centrar en vertical	Centra verticalment
 Contabilidad  €	Comptabilitat  €
 Copiar	Copia
 Cortar	Retalla
-Ctrl+Mayús+L	Ctrl+Maj+L
-Ctrl+Mayús+V	Ctrl+Maj+V
 El contenido de esta celda es demasiado largo para editarlo aquí	El contingut d'aquesta cel·la és massa llarg per a editar-lo aquí
 Eliminar columnas	Suprimeix les columnes
 Eliminar filas	Suprimeix les files
@@ -890,7 +877,6 @@ Duplicar	Duplica la diapositiva
 Enviar al fondo	Envia al fons
 Gris	Gris
 Insertar cuadro de texto, imagen, forma o tabla	Insereix un quadre de text, una imatge, una forma o una taula
-Mayús+F5	Maj+F5
 Naranja	Taronja
 Negro	Negre
 No hay nada que deshacer	No hi ha res per desfer
@@ -1091,8 +1077,6 @@ Sumar en:	Calcula els subtotals per a:
 Actualizar la tabla dinámica	Actualitza la taula dinàmica
 Agrupar columnas	Agrupa les columnes
 Agrupar filas	Agrupa les files
-Alt+Mayús+←	Alt+Maj+←
-Alt+Mayús+→	Alt+Maj+→
 Buscar objetivo…	Cerca de l'objectiu…
 Cambiar la tabla dinámica…	Edita la taula dinàmica…
 Desagrupar columnas	Desagrupa les columnes
@@ -1368,7 +1352,6 @@ Acercar	Apropa
 Ajustar a la ventana	Ajusta a la finestra
 Alejar	Allunya
 Clasificador de diapositivas	Classificador de diapositives
-Ctrl+−	Ctrl+−
 Elige antes una forma para animarla	Primer seleccioneu una forma per a animar-la
 Elige una forma para animarla	Seleccioneu una forma per a animar-la
 Entrada	Entrada
@@ -1765,6 +1748,29 @@ Guardado sin contraseña	S'ha desat sense contrasenya
 Guardar con contraseña	Desa amb contrasenya
 Guardar con contraseña…	Desa amb contrasenya…
 Quitar la contraseña	Suprimeix la contrasenya
+solo lectura	només lectura
+Solo lectura: «Permitir editar…» está en el menú Archivo	Només lectura: «Permet l’edició…» és al menú Fitxer
+Contraseña para modificar «{}»	Contrasenya per modificar «{}»
+Editar	Edita
+Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	Ho demana qui el va desar. Edita’l només si l’has de canviar.
+Modificar	Modifica
+No se ha guardado: elige otro nombre para la copia	No s’ha desat: tria un altre nom per a la còpia
+Protegido con un método desconocido: guarda una copia para editar	Protegit amb un mètode desconegut: desa’n una còpia per editar
+Se recomienda abrir «{}» en solo lectura	Es recomana obrir «{}» en només lectura
+Sin ella se abre en solo lectura, y puedes guardar una copia.	Sense la contrasenya s’obre en només lectura, i en pots desar una còpia.
+Solo lectura	Només lectura
+Ya se puede editar	Ja es pot editar
+Comprobando la contraseña…	S’està comprovant la contrasenya…
+No hay memoria para comprobar la contraseña	No hi ha memòria per comprovar la contrasenya
+la contraseña para modificar	la contrasenya per modificar
+Contraseña para modificar	Contrasenya per modificar
+Guardado sin protección contra cambios	Desat sense protecció contra canvis
+Lo que dejes en blanco se queda como estaba.	El que deixis en blanc es queda com estava.
+Permitir editar…	Permet l’edició…
+Quitar la protección contra cambios	Suprimeix la protecció contra canvis
+Recomendar abrirlo en solo lectura	Recomana obrir-lo en només lectura
+Sin ella se abre en solo lectura. No cifra el archivo.	Sense la contrasenya s’obre en només lectura. No xifra el fitxer.
+La copia de recuperación está cifrada con la contraseña del documento.	La còpia de recuperació està xifrada amb la contrasenya del document.
 Si la olvidas, no hay forma de recuperar el archivo.	Si l'oblideu, no hi ha manera de recuperar el fitxer.
 Protegido con contraseña	Protegit amb contrasenya
 Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Els fitxers amb contrasenya no es passen a LibreOffice: obriu-los directament allà
@@ -2425,3 +2431,185 @@ Noticias	Notícies
 Peine	Pinta
 Sin transición	Sense transició
 División	Divisió
+# Slides: objects, tables, links and comments
+Acción al hacer clic…	Acció en fer clic…
+Adelante un puesto	Porta cap endavant
+Atrás un puesto	Envia cap enrere
+Copiar formato	Copia el format
+Ctrl+Mayús+AvPág	Ctrl+Maj+AvPàg
+Ctrl+Mayús+RePág	Ctrl+Maj+RePàg
+Duplicar…	Duplica…
+Mayús+F3	Maj+F3
+Posición, tamaño y efectos…	Posició, mida i efectes…
+Recortar imagen	Escapça la imatge
+Acción al hacer clic	Acció en fer clic
+Elige antes un objeto	Trieu abans un objecte
+Lleva a	Porta a
+Nada	Res
+Página web o correo	Pàgina web o correu
+Se hace al pulsar el objeto mientras se presenta	Es fa en prémer l'objecte mentre es presenta
+Una diapositiva	Una diapositiva
+Desplazamiento a la derecha (cm)	Desplaçament a la dreta (cm)
+Desplazamiento hacia abajo (cm)	Desplaçament cap avall (cm)
+Giro de cada copia (°)	Gir de cada còpia (°)
+Número de copias	Nombre de còpies
+«{}» no es un valor posible: va de {} a {}	«{}» no és un valor possible: va de {} a {}
+Cambiar el relleno	Canvia l'emplenament
+Color del tema	Color del tema
+Columnas con bandas	Columnes amb bandes
+Dividir celda…	Divideix la cel·la…
+El estilo que tiene es de otro programa: se conserva si no eliges uno	L'estil que té és d'un altre programa: es conserva si no en trieu cap
+Elige antes una tabla	Trieu abans una taula
+En el centro	Al centre
+Estilo de tabla…	Estil de taula…
+Exterior	Exterior
+Fila de encabezado	Fila de capçalera
+Fila de totales	Fila de totals
+Filas con bandas	Files amb bandes
+Formato de tabla	Format de la taula
+Igualar el alto de las filas	Iguala l'alçada de les files
+Igualar el ancho de las columnas	Iguala l'amplada de les columnes
+Primera columna	Primera columna
+Quitar los colores y bordes propios de las celdas	Treu els colors i les vores propis de les cel·les
+Se aplica a la celda en la que escribes	S'aplica a la cel·la on escriviu
+Se aplica a toda la tabla	S'aplica a tota la taula
+Se aplica a {} celdas	S'aplica a {} cel·les
+Separar las celdas combinadas	Separa les cel·les fusionades
+Sin cambios	Sense canvis
+Texto en vertical	Alineació vertical
+Énfasis {}	Èmfasi {}
+Última columna	Última columna
+Comentario nuevo	Comentari nou
+Comentario nuevo…	Comentari nou…
+Comentarios…	Comentaris…
+Ir al comentario	Vés al comentari
+Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Els comentaris d'aquesta diapositiva són converses del PowerPoint: aquí només es poden llegir
+No hay comentarios	No hi ha comentaris
+ese comentario ya no está	aquest comentari ja no hi és
+Elige antes una imagen para recortarla	Trieu abans una imatge per escapçar-la
+la imagen ya no está	la imatge ja no hi és
+Abajo (cm)	A baix (cm)
+Ajustar la forma al texto	Ajusta la forma al text
+Ajustar las líneas al ancho de la forma	Ajusta les línies a l'amplada de la forma
+Ajuste automático	Ajust automàtic
+Arriba (cm)	A dalt (cm)
+Derecha (cm)	Dreta (cm)
+Desenfoque (pt)	Difuminat (pt)
+Distancia (pt)	Distància (pt)
+Efectos	Efectes
+Formato de objeto	Format de l'objecte
+Giro (°)	Gir (°)
+Horizontal (cm)	Horitzontal (cm)
+Izquierda (cm)	Esquerra (cm)
+Lo que se oculta de la imagen por cada lado	El que s'amaga de la imatge per cada costat
+No ajustar	No ajustis
+Posición y tamaño	Posició i mida
+Radio de esquinas (cm)	Radi de cantonades (cm)
+Recorte	Escapçament
+Reducir el texto si no cabe	Redueix el text si no hi cap
+Relleno o imagen	Emplenament o imatge
+Separación (cm)	Separació (cm)
+Sombra	Ombra
+Ver la imagen entera	Mostra la imatge sencera
+Vertical (cm)	Vertical (cm)
+las tablas no se pueden girar	les taules no es poden girar
+Ángulo (°)	Angle (°)
+Interlineado, espacios, sangrías, viñetas y numeración	Interlineat, espais, sagnats, pics i numeració
+Recortar	Escapça
+1,15 líneas	1,15 línies
+Como las demás	Com les altres
+Elige antes un texto o una forma con texto	Trieu abans un text o una forma amb text
+Empieza en	Comença en
+Exacto (pt)	Exacte (pt)
+Hacia dentro (cm)	Cap endins (cm)
+Hacia fuera (cm)	Cap enfora (cm)
+Múltiple	Múltiple
+Sin viñetas	Sense pics
+Viñeta o número	Pic o número
+Este enlace funciona mientras se presenta	Aquest enllaç funciona mentre es presenta
+Sin estilo	Sense estil
+Solo líneas	Només línies
+Diapositiva anterior	Diapositiva anterior
+Diapositiva siguiente	Diapositiva següent
+Primera diapositiva	Primera diapositiva
+Última diapositiva	Última diapositiva
+Última diapositiva vista	Última diapositiva vista
+# Fonts, letters, lists and keyboard shortcuts
+Copiar formato (doble clic: varias veces)	Clona la formatació (doble clic: diverses vegades)
+Deshacer	Desfés
+Rehacer	Refés
+Elegir la lista	Tria la llista
+Más formato de las letras	Més format de caràcters
+Pon el cursor en el texto cuyo formato quieres copiar	Poseu el cursor en el text del qual voleu copiar el format
+Como están escritas	Tal com estan escrites
+El espacio entre letras va de -200 a 200 puntos	L'espaiat entre caràcters va de -200 a 200 punts
+Elevar (pt)	Eleva (pt)
+Espacio entre letras (pt)	Espaiat entre caràcters (pt)
+Fondo	Realçament
+La altura va de -200 a 200 puntos	L'alçada va de -200 a 200 punts
+Mayúsculas	Majúscules
+Oculto	Amagat
+Ondulado	Ondulat
+Simple	Senzill
+Antes	Abans
+Capítulo	Capítol
+Después	Després
+Escribe la viñeta	Escriviu el pic
+La sangría va de 0 a 50 cm	El sagnat va de 0 a 50 cm
+Lista a medida	Llista personalitzada
+Lista a medida…	Llista personalitzada…
+Nivel {}	Nivell {}
+Numeración de los títulos	Numeració dels encapçalaments
+Numerar los títulos	Numera els encapçalaments
+Numerar los títulos…	Numeració dels encapçalaments…
+Número antes (cm)	Número abans (cm)
+Sin número	Sense número
+Texto a (cm)	Text a (cm)
+Viñeta	Pic
+I, II, III…	I, II, III…
+i, ii, iii…	i, ii, iii…
+Atajos de teclado	Dreceres de teclat
+Atajos de teclado…	Dreceres de teclat…
+Los atajos de teclado de LibreOffice	Les dreceres de teclat del LibreOffice
+Abrir los menús	Obre els menús
+Buscar siguiente	Cerca el següent
+Cambiar mayúsculas y minúsculas	Alterna majúscules i minúscules
+Control de cambios	Seguiment de canvis
+Editar la celda	Edita la cel·la
+Fecha de hoy	Data d'avui
+Fijar la referencia ($)	Fes absoluta la referència ($)
+Filtro	Filtre
+Hoja siguiente	Full següent
+Marcas de formato	Marques de formatació
+Nombres	Noms
+Nuevo	Nou
+Pasar de las barras al documento	Passa de les barres al document
+Pestaña siguiente	Pestanya següent
+Presentar desde esta diapositiva	Presenta des d'aquesta diapositiva
+Rellenar hacia abajo	Emplena cap avall
+Rellenar hacia la derecha	Emplena cap a la dreta
+Revisar la ortografía	Comprova l'ortografia
+Salir	Surt
+Salto de línea	Salt de línia
+Sin lista	Sense llista
+Subrayado doble	Subratllat doble
+Texto normal	Text normal
+Versalitas	Versaletes
+Borrar el formato	Neteja la formatació
+Carácter…	Caràcter…
+Muestra	Mostra
+Pasar a la siguiente	Alterna majúscules/minúscules
+Poner En Mayúsculas Cada Palabra	Posa En Majúscules Cada Paraula
+Tipo oración	Majúscula a l'inici de la frase
+Todo en mayúsculas	Tot en majúscules
+MAYÚSCULAS	MAJÚSCULES
+iNVERTIR mAYÚSCULAS y minúsculas	iNVERTEIX mAJÚSCULES i minúscules
+minúsculas	minúscules
+Leyendo las letras instaladas…	S'estan llegint els tipus de lletra instal·lats…
+Ninguna instalada se llama así	Cap tipus de lletra instal·lat es diu així
+no instalada	no instal·lat
+nivel::Título	Encapçalament
+tecla::Mayús	Maj
+tecla::Intro	Retorn
+tecla::Supr	Supr
+tecla::AvPág	AvPàg

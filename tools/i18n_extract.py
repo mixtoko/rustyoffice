@@ -31,7 +31,8 @@ IGNORAR = os.path.join(RAIZ, 'crates/app/i18n/ignorar.txt')
 FUENTES = ['crates/app/src']
 # UI tables that live outside the app crate (chart types, paper sizes, margins...).
 OTROS = ['crates/spreadsheet/src/objects.rs', 'crates/ooxml/src/paper.rs', 'crates/presentation/src/anim/presets.rs',
-         'crates/presentation/src/transition.rs', 'crates/presentation/src/edit/sounds.rs', 'crates/presentation/src/edit/animations.rs']
+         'crates/presentation/src/transition.rs', 'crates/presentation/src/edit/sounds.rs', 'crates/presentation/src/edit/animations.rs',
+         'crates/ooxml/src/table_styles.rs', 'crates/presentation/src/link.rs']
 
 # Macros whose first literal is a format string, not text drawn as is.
 FORMATO = {'format', 'write', 'writeln', 'format_args'}
@@ -45,6 +46,8 @@ DIR_MOTORES = os.path.join(DIR_TABLAS, 'engine')
 SIN_MENSAJES = ('app', 'fuzz', 'testdir')
 FRASE = re.compile(r'[áéíóúñ¿¡«]|\b(el|la|los|las|un|una|no|de|del|se|es|hay|que|con|en|para)\b')
 
+# Key combinations: `lang::shortcut` translates them key by key (`tecla::Mayús`).
+ATAJO = re.compile(r'((Ctrl|Mayús|Alt)\+)+\S+')
 ESPANOL = re.compile(r'[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,}')
 
 
@@ -153,7 +156,7 @@ def contexto(texto, i):
 
 def parece_ui(s):
     t = s.strip()
-    if len(t) < 2 or not ESPANOL.search(t):
+    if len(t) < 2 or ATAJO.fullmatch(t) or not ESPANOL.search(t):
         return False
     # ' > ' is a menu path (File > Save), not markup.
     if any(x in t.replace(' > ', ' ') for x in ('<', '>', '\\', '{', '}', '::', '=', '_', '#', '@')):
@@ -219,7 +222,8 @@ def extraer():
 def extraer_motores():
     """Spanish sentences of the crates without interface, holes as `{}` → first place."""
     crates = os.path.join(RAIZ, 'crates')
-    fuera = {'spreadsheet/src/catalog.rs', 'spreadsheet/src/labels.rs', 'ooxml/src/regional.rs', 'ooxml/src/paper.rs', 'ooxml/src/format.rs'}
+    fuera = {'spreadsheet/src/catalog.rs', 'spreadsheet/src/labels.rs', 'ooxml/src/regional.rs', 'ooxml/src/paper.rs', 'ooxml/src/format.rs',
+             'ooxml/src/table_styles.rs'}
     r = {}
     for c in sorted(os.listdir(crates)):
         if c in SIN_MENSAJES:

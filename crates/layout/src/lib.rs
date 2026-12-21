@@ -3,6 +3,7 @@ mod formula;
 mod hyphenation;
 mod pages;
 mod paragraph;
+pub use paragraph::{letter_space, wave};
 mod table;
 
 use render::{Shape, Fonts, Command};
@@ -37,6 +38,8 @@ pub struct SourcePos {
     pub begin: u32,
     /// Counts as a single character, whatever it shows.
     pub fixed: bool,
+    /// It is a page or column break.
+    pub brk: bool,
     /// Language of the text, for spell checking (`document::lang`).
     pub lang: u16,
 }

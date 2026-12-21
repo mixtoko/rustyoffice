@@ -1,0 +1,335 @@
+//! Comments on the slides: a mark where each one is, which opens it, and the list of all.
+use super::super::dialog::{Act, Content, Control, Dialog};
+use super::objects::{obj, OpO};
+use super::*;
+use presentation::edit::Comment;
+
+const TEXT: u8 = 10;
+const DELETE: u8 = 11;
+const PREVIOUS: u8 = 12;
+const NEXT: u8 = 13;
+const LIST: u8 = 14;
+const MARK: (f32, f32) = (26., 17.);
+
+struct Note {
+    slide: usize,
+    /// Its place in the slide's list; a new one has none.
+    k: Option<usize>,
+    comment: Comment,
+    count: usize,
+}
+struct Comments {
+    /// Slide, place in it and what is shown.
+    all: Vec<(usize, usize, String)>,
+    selected: usize,
+}
+/// `2026-12-21T10:30:00.000` as a day and an hour.
+fn when(d: &str) -> String {
+    let (day, hour) = d.split_once('T').unwrap_or((d, ""));
+    let v: Vec<&str> = day.split('-').collect();
+    match v[..] {
+        [y, m, d] => format!("{}/{}/{y} {}", d.trim_start_matches('0'), m.trim_start_matches('0'), hour.get(..5).unwrap_or("")).trim_end().to_string(),
+        _ => day.to_string(),
+    }
+}
+
+impl SlidesView {
+    pub(super) fn comments_of(&mut self, i: usize) -> Arc<Vec<Comment>> {
+        match &mut self.editor {
+            Some(e) => e.comments(i),
+            None => self.read_comments.get(i).cloned().unwrap_or_default(),
+        }
+    }
+    /// Where the marks of the slide in view are, on screen.
+    fn comment_marks(&mut self) -> Vec<(usize, Rect)> {
+        if self.in_master() || self.drawing.is_some() && self.editor.is_none() {
+            return vec![];
+        }
+        let c = self.comments_of(self.current);
+        let (s, (w, h)) = (self.position, self.sizes());
+        let mut stacked = 0;
+        c.iter()
+            .enumerate()
+            .take(200)
+            .map(|(k, c)| {
+                let mut at = c.at;
+                if let Gesture::Comment { k: g, d, .. } = self.gesture {
+                    if g == k {
+                        at = (at.0 + d.0, at.1 + d.1);
+                    }
+                }
+                // Those of a conversation have no place of their own: one after another.
+                let extra = if c.locked { {
+                    stacked += 1;
+                    (stacked - 1) as f32 * (MARK.0 + 2.)
+                } } else { 0. };
+                (k, [s.ox + at.0.clamp(0., w) * s.k + extra, s.oy + at.1.clamp(0., h) * s.k, MARK.0, MARK.1])
+            })
+            .collect()
+    }
+    pub(super) fn comment_at(&mut self, x: f32, y: f32) -> Option<usize> {
+        self.comment_marks().into_iter().rev().find(|m| inside(m.1, x, y)).map(|m| m.0)
+    }
+    pub(super) fn comments_layer(&mut self, o: &mut Vec<Command>, f: &mut Fonts, t: &Theme) {
+        let marks = self.comment_marks();
+        if marks.is_empty() {
+            return;
+        }
+        let list = self.comments_of(self.current);
+        let face = f.find("Carlito", true, false);
+        for (k, [x, y, w, h]) in marks {
+            // A colour for each author, always the same.
+            let color = [0xF2C94C, 0x9BD18B, 0x8EC5F0, 0xF0A8A0, 0xC9B1E8, 0xF5B971][list[k].author.bytes().map(|b| b as usize).sum::<usize>() % 6];
+            o.push(Command::Rect { x, y, w, h, color });
+            o.extend(render::frame(x, y, w, h, 1., t.muted));
+            let s: String = if list[k].initials.is_empty() { (k + 1).to_string() } else { list[k].initials.chars().take(3).collect() };
+            let shape = f.shape_text(&face, &s);
+            o.push(Command::Text { x: x + (w - shape.width * 11.) / 2., y: y + 12.5, size: 11., color: 0x202020, shape, rotation: 0. });
+        }
+    }
+}
+
+impl App {
+    /// The dialog of a comment of the slide in view, or of a new one.
+    pub(super) fn open_comment(&mut self, k: Option<usize>) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let fonts = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        v.ensure(fonts);
+        let i = v.current;
+        let list = v.comments_of(i);
+        let comment = match k {
+            Some(k) => match list.get(k) {
+                Some(c) => c.clone(),
+                None => return,
+            },
+            None => {
+                if list.iter().any(|c| c.locked) {
+                    return self.notify("Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer");
+                }
+                // On the object chosen, or below the last one in the corner.
+                let (w, h) = v.sizes();
+                let id = v.text.as_ref().map(|t| t.shape).or(v.sel.first().copied());
+                let mut at = id.and_then(|id| v.shape(id)).map_or((6., 6.), |f| (f.bbox[0].clamp(0., w - 20.), f.bbox[1].clamp(0., h - 20.)));
+                while list.iter().any(|c| (c.at.0 - at.0).abs() < 12. && (c.at.1 - at.1).abs() < 12.) && at.1 < h - 30. {
+                    at.1 += 24.;
+                }
+                let mut c = Comment::default();
+                c.at = at;
+                c
+            }
+        };
+        let text = comment.text.clone();
+        self.open_dialog(Box::new(Note { slide: i, k, comment, count: list.len() }), vec![(TEXT, text)], TEXT);
+        // The cursor goes after what is written, not over it.
+        if let Some(c) = self.dialog.as_mut().and_then(|d| d.fields.get_mut(&TEXT)) {
+            c.set(c.text.len(), false);
+        }
+    }
+    pub(super) fn open_comments(&mut self) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let Some(v) = self.slides() else { return };
+        let mut all = vec![];
+        for i in 0..v.num() {
+            for (k, c) in v.comments_of(i).iter().enumerate() {
+                let text: String = c.text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(120).collect();
+                all.push((i, k, format!("{} · {}: {text}", i + 1, c.author)));
+            }
+        }
+        let selected = all.iter().position(|c| c.0 >= v.current).unwrap_or(0);
+        self.open_dialog(Box::new(Comments { all, selected }), vec![], LIST);
+    }
+    pub(super) fn comment_release(&mut self, k: usize, d: (f32, f32)) {
+        if d == (0., 0.) {
+            return self.open_comment(Some(k));
+        }
+        self.with_slides(|v, _| {
+            let i = v.current;
+            let (w, h) = v.sizes();
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            let at = e.comments(i).get(k).map(|c| c.at).ok_or("ese comentario ya no está")?;
+            e.move_comment(i, k, ((at.0 + d.0).clamp(0., w - 10.), (at.1 + d.1).clamp(0., h - 10.)))
+        });
+    }
+}
+
+impl Note {
+    fn save(&self, app: &mut App, d: &Dialog) {
+        let (i, k, text, at) = (self.slide, self.k, d.text(TEXT).trim().to_string(), self.comment.at);
+        if self.comment.locked || text == self.comment.text.trim() || k.is_none() && text.is_empty() {
+            return;
+        }
+        let author = crate::settings::user_name();
+        app.with_slides(|v, _| {
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            match k {
+                Some(k) => e.edit_comment(i, k, &text),
+                None => e.add_comment(i, &author, &text, at).map(|_| ()),
+            }
+        });
+    }
+}
+impl Content for Note {
+    fn title(&self) -> String {
+        if self.k.is_some() { "Comentario" } else { "Comentario nuevo" }.into()
+    }
+    fn width(&self) -> f32 {
+        440.
+    }
+    fn button(&self) -> Option<&'static str> {
+        (!self.comment.locked).then_some("Aceptar")
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let mut v = vec![];
+        if self.k.is_some() {
+            v.push(vec![Control::Muted(format!("{} · {}", self.comment.author, when(&self.comment.date)))]);
+        }
+        v.push(vec![Control::Lines { id: TEXT, width: 400., rows: 6 }]);
+        let mut b = vec![];
+        if self.k.is_some() && !self.comment.locked {
+            b.push(Control::Button { id: DELETE, text: "Eliminar".into() });
+        }
+        if self.k.is_some() && self.count > 1 {
+            b.extend([Control::Button { id: PREVIOUS, text: "Anterior".into() }, Control::Button { id: NEXT, text: "Siguiente".into() }]);
+        }
+        if !b.is_empty() {
+            v.push(b);
+        }
+        v
+    }
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
+        let Some(k) = self.k else { return };
+        match a {
+            Act::Button(DELETE) => {
+                let i = self.slide;
+                app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.delete_comment(i, k));
+                d.close = true;
+            }
+            Act::Button(b @ (PREVIOUS | NEXT)) => {
+                self.save(app, d);
+                let k = (k + if b == NEXT { 1 } else { self.count - 1 }) % self.count.max(1);
+                let i = self.slide;
+                let Some(c) = app.slides().and_then(|v| v.comments_of(i).get(k).cloned()) else { return };
+                d.set(TEXT, &c.text);
+                (self.k, self.comment) = (Some(k), c);
+            }
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        self.save(app, d);
+        Ok(())
+    }
+}
+impl Content for Comments {
+    fn title(&self) -> String {
+        "Comentarios".into()
+    }
+    fn width(&self) -> f32 {
+        560.
+    }
+    fn button(&self) -> Option<&'static str> {
+        (!self.all.is_empty()).then_some("Ir al comentario")
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        if self.all.is_empty() {
+            return vec![vec![Control::Muted("No hay comentarios".into())]];
+        }
+        vec![vec![Control::List { id: LIST, width: 520., rows: 12, options: self.all.iter().map(|c| c.2.clone()).collect(), selected: self.selected }], vec![Control::Button { id: DELETE, text: "Eliminar".into() }]]
+    }
+    fn touch(&mut self, app: &mut App, _: &mut Dialog, a: Act) {
+        match a {
+            Act::Choose(LIST, k) => self.selected = k as usize,
+            Act::Button(DELETE) => {
+                let Some((i, k, _)) = self.all.get(self.selected).cloned() else { return };
+                if app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.delete_comment(i, k)).is_some() {
+                    self.all.remove(self.selected);
+                    self.all.iter_mut().filter(|c| c.0 == i && c.1 > k).for_each(|c| c.1 -= 1);
+                    self.selected = self.selected.min(self.all.len().saturating_sub(1));
+                }
+            }
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let Some((i, k, _)) = self.all.get(self.selected).cloned() else { return Ok(()) };
+        let Some(v) = app.slides() else { return Ok(()) };
+        if v.extra.mode != Mode::Normal {
+            v.exit_master();
+            v.extra.mode = Mode::Normal;
+        }
+        v.go_to(i)?;
+        let list = v.comments_of(i);
+        let Some(c) = list.get(k).cloned() else { return Ok(()) };
+        let text = c.text.clone();
+        d.over(Box::new(Note { slide: i, k: Some(k), comment: c, count: list.len() }), vec![(TEXT, text)], TEXT);
+        Ok(())
+    }
+}
+/// Entries of the insert menu.
+pub(super) fn menu() -> [bar::Choice; 2] {
+    [op("Comentario nuevo…", "Ctrl+Alt+C", obj(OpO::NewComment)), op("Comentarios…", "", obj(OpO::Comments))]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::tests::Bench;
+
+    #[test]
+    fn write_move_and_delete() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        b.paint();
+        for s in ["Falta la fuente", "Otro"] {
+            b.app.key(Key::Char('c'), Mods { ctrl: true, alt: true, shift: false }, None);
+            b.app.dialog.as_mut().unwrap().set(TEXT, s);
+            b.app.dialog_action(Act::Accept);
+            b.paint();
+        }
+        let v = b.app.slides().unwrap();
+        let m = v.comment_marks();
+        assert_eq!(m.len(), 2);
+        assert!(m[1].1[1] > m[0].1[1]);
+        // Dragging the mark moves it; a plain click opens it.
+        let (x, y) = (m[0].1[0] + 5., m[0].1[1] + 5.);
+        b.app.move_to(x, y);
+        b.app.press(x, y, Mods::default(), 1);
+        b.app.move_to(x + 100., y + 50.);
+        b.paint();
+        b.app.release(x + 100., y + 50.);
+        b.paint();
+        let v = b.app.slides().unwrap();
+        let k = v.position.k;
+        let c = v.comments_of(0)[0].at;
+        assert!((c.0 - 6. - 100. / k).abs() < 1.5 && (c.1 - 6. - 50. / k).abs() < 1.5, "{c:?}");
+        b.click(x + 100., y + 50.);
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(TEXT), "Falta la fuente");
+        b.app.dialog_action(Act::Button(NEXT));
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(TEXT), "Otro");
+        b.app.dialog_action(Act::Button(DELETE));
+        assert!(b.app.dialog.is_none());
+        assert_eq!(b.app.slides().unwrap().comments_of(0).len(), 1);
+        b.app.make(Action::Undo);
+        assert_eq!(b.app.slides().unwrap().comments_of(0).len(), 2);
+        // The list, from another slide.
+        b.app.slides().unwrap().editor.as_mut().unwrap().new_slide(Some(0), 1).unwrap();
+        b.app.slides().unwrap().go_to(1).unwrap();
+        b.app.make(obj(OpO::Comments));
+        b.paint();
+        b.app.dialog_action(Act::Choose(LIST, 1));
+        b.app.dialog_action(Act::Accept);
+        assert_eq!(b.app.slides().unwrap().current, 0);
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(TEXT), "Otro");
+    }
+    #[test]
+    fn dates() {
+        assert_eq!(when("2026-02-01T09:30:12.000"), "1/2/2026 09:30");
+        assert_eq!(when(""), "");
+    }
+}

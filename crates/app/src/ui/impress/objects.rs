@@ -1,0 +1,165 @@
+//! Orders on the objects of slides and drawings: format with numbers, crop, paragraphs, stacking,
+//! copies, format painter, table cells, click actions and comments. Each group is in a module.
+use super::*;
+
+/// Pages of the object format dialog.
+pub(in crate::ui) const PLACE: u8 = 0;
+pub(in crate::ui) const FRAME: u8 = 1;
+pub(in crate::ui) const PICTURE: u8 = 2;
+pub(in crate::ui) const EFFECTS: u8 = 3;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(in crate::ui) enum OpO {
+    /// Position, text box, picture and effects, opened at one of its pages.
+    Format(u8),
+    /// Crop the chosen picture with the mouse.
+    Crop,
+    Paragraph,
+    /// Menus of bullets and numbers, and one from them.
+    ListMenu,
+    Sign(u8),
+    Number(u8),
+    NoList,
+    /// One place up or down in the stack.
+    Step(bool),
+    DuplicateDialog,
+    TableDialog(u8),
+    Merge,
+    Split,
+    SplitDialog,
+    /// Same size for the rows (or columns) chosen.
+    Even(bool),
+    ClickAction,
+    NewComment,
+    /// The list of all the comments.
+    Comments,
+}
+pub(super) fn obj(o: OpO) -> Action {
+    Action::Impress(Op::Extra(OpX::Obj(o)))
+}
+pub(super) fn help(o: OpO) -> &'static str {
+    match o {
+        OpO::Paragraph => "Interlineado, espacios, sangrías, viñetas y numeración",
+        _ => "",
+    }
+}
+/// Points as centimetres, as the dialogs show them.
+pub(super) fn cm(pt: f32) -> String {
+    trim(pt * 2.54 / 72.)
+}
+pub(super) fn from_cm(v: f64) -> f32 {
+    v as f32 * 72. / 2.54
+}
+/// A number with two decimals at most.
+pub(super) fn trim(v: f32) -> String {
+    let s = format!("{v:.2}");
+    let s = s.trim_end_matches('0').trim_end_matches('.');
+    if s == "-0" { "0".into() } else { s.replace('.', ",") }
+}
+
+impl App {
+    pub(super) fn object_op(&mut self, o: OpO) -> Option<WindowCommand> {
+        match o {
+            OpO::Format(page) => self.open_object_format(page),
+            OpO::Crop => self.start_crop(),
+            OpO::Paragraph => self.open_paragraph(),
+            OpO::ListMenu => self.list_menu(),
+            OpO::Sign(k) => self.set_sign(k),
+            OpO::Number(k) => self.set_number(k),
+            OpO::NoList => self.paragraph_format(|_| ParaFormat::Bullet(0)),
+            OpO::Step(up) => {
+                let ids = self.affected();
+                self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.z_step(v.current, &ids, up));
+            }
+            OpO::DuplicateDialog => self.open_duplicate(),
+            OpO::TableDialog(page) => self.open_table_format(page),
+            OpO::Merge => self.merge_cells(),
+            OpO::Split => self.split_cell(0, 0),
+            OpO::SplitDialog => self.open_split(),
+            OpO::Even(rows) => self.even_lines(rows),
+            OpO::ClickAction => self.open_click_action(),
+            OpO::NewComment => self.open_comment(None),
+            OpO::Comments => self.open_comments(),
+        }
+        None
+    }
+    /// Text orders (for `--script 'o:…'`).
+    pub(super) fn object_order(&mut self, k: &str, a: &str) -> Option<OpO> {
+        let n = || a.parse::<u8>().unwrap_or(0);
+        Some(match k {
+            "formato-objeto" => OpO::Format(n()),
+            "recortar" => OpO::Crop,
+            "parrafo" => OpO::Paragraph,
+            "vinetas" => OpO::ListMenu,
+            "comentarios" => OpO::Comments,
+            "comentario" => OpO::NewComment,
+            "duplicar" => OpO::DuplicateDialog,
+            "accion" => OpO::ClickAction,
+            "formato-tabla" => OpO::TableDialog(n()),
+            "combinar-celdas" => OpO::Merge,
+            "dividir-celda" => OpO::SplitDialog,
+            _ => return None,
+        })
+    }
+    /// Entries of the right-click menu of a shape.
+    pub(super) fn shape_options(&self, id: u32) -> Vec<bar::Choice> {
+        let Some(View::Slides(v)) = self.tabs.get(self.current).map(|p| &p.view) else { return vec![] };
+        let Some(f) = v.shape(id) else { return vec![] };
+        let mut o = vec![];
+        if f.look.crop.is_some() && v.sel.len() == 1 {
+            o.push(op("Recortar", "", obj(OpO::Crop)));
+        }
+        if v.text.is_some() {
+            o.push(op("Párrafo…", "", obj(OpO::Paragraph)));
+        }
+        o.push(op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(PLACE))));
+        // The menu of a table is long enough.
+        if !f.cells.is_empty() {
+            return o;
+        }
+        o.extend([op("Acción al hacer clic…", "", obj(OpO::ClickAction)), op("Comentario nuevo…", "Ctrl+Alt+C", obj(OpO::NewComment))]);
+        o
+    }
+    /// Shortcuts of these orders. They come before the common ones of the window.
+    pub(in crate::ui) fn object_key(&mut self, k: Key, m: Mods) -> Option<Option<WindowCommand>> {
+        if self.dialog.is_some() || self.menu.is_some() || self.show.is_some() || self.focus.is_some() {
+            return None;
+        }
+        let v = self.slides()?;
+        if v.notes_field.is_some() || !matches!(v.extra.mode, Mode::Normal | Mode::NotesPage | Mode::Master) {
+            return None;
+        }
+        if v.extra.crop.is_some() {
+            if matches!(k, Key::Esc | Key::Enter) {
+                v.extra.crop = None;
+                return Some(None);
+            }
+            // Any other order goes on with what it does, without the crop.
+            if !matches!(k, Key::Left | Key::Right | Key::Up | Key::Down) {
+                v.extra.crop = None;
+            }
+        }
+        let (some, text) = (!v.sel.is_empty() || v.text.is_some(), v.text.is_some());
+        let master = v.in_master();
+        let o = match k {
+            Key::F4 if some && !m.ctrl && !m.alt && !m.shift => OpO::Format(PLACE),
+            // While writing, it changes the case.
+            Key::F3 if some && !text && m.shift && !m.ctrl && !m.alt => OpO::DuplicateDialog,
+            Key::PageUp if some && !text && m.ctrl && m.shift => OpO::Step(true),
+            Key::PageDown if some && !text && m.ctrl && m.shift => OpO::Step(false),
+            Key::Char('c') if m.ctrl && m.alt && !m.shift && !master => OpO::NewComment,
+            _ => return None,
+        };
+        Some(self.impress_op(Op::Extra(OpX::Obj(o))))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn numbers_of_the_dialogs() {
+        assert_eq!((cm(72.), cm(28.3465), trim(-0.001)), ("2,54".into(), "1".into(), "0".to_string()));
+        assert!((from_cm(2.54) - 72.).abs() < 0.001);
+    }
+}

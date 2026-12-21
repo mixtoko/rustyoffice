@@ -667,7 +667,8 @@ impl App {
                     o.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()]);
                     o.push(if multiline { op("Agrupar", "", Action::Impress(Op::Group)) } else { op("Desagrupar", "", Action::Impress(Op::Ungroup)) });
                     o.extend([op("Girar 90° a la derecha", "", Action::Impress(Op::Rotate(90))), op("Voltear horizontalmente", "", od(OpD::Flip(true))), op("Alinear…", "", od(OpD::AlignMenu)), rule()]);
-                    o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
+                    o.extend(self.shape_options(id));
+                    o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Adelante un puesto", "Ctrl+Mayús+RePág", objects::obj(objects::OpO::Step(true))), op("Atrás un puesto", "Ctrl+Mayús+AvPág", objects::obj(objects::OpO::Step(false))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
                 }
                 None => {
                     v.leave_text();
@@ -723,6 +724,7 @@ impl App {
             L("Grosor".into(), 70., od(OpD::WidthMenu)),
             L("Trazo".into(), 62., od(OpD::DashMenu)),
             L("Puntas".into(), 68., od(OpD::ArrowheadsMenu)),
+            I(Icon::Brush, Action::Letters(letters::Op::Brush)),
             Separator,
             L("Organizar".into(), 88., Action::Impress(Op::ArrangeMenu)),
             L("Alinear".into(), 72., od(OpD::AlignMenu)),
@@ -734,6 +736,7 @@ impl App {
             D("S", e.underline, Action::Underline),
             I(Icon::Char(e.color), Action::MenuColor(false)),
             L(e.font.clone(), 104., Action::FontsMenu),
+            D("x²", e.position != 0, Action::Letters(letters::Op::Menu)),
         ]);
         let mut x = 6.;
         for b in v {

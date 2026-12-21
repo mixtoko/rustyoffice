@@ -1,5 +1,6 @@
 //! Text of shapes: typing, deleting, splitting and formatting on top of the original XML.
 //! The work is done on a copy of the `txBody`, which is then put back in its place.
+use crate::Spacing;
 use ooxml::tree::{insert, Tree, Elem, Child};
 
 /// Position in the text of a shape: paragraph and byte of its logical text.
@@ -14,12 +15,25 @@ pub enum TextFormat {
     Italic(bool),
     Underline(bool),
     Strike(bool),
+    /// A kind of underline and its colour (`None`, that of the text).
+    UnderlineKind(Option<document::Underline>, Option<u32>),
+    DoubleStrike,
+    /// Takes away the format of its own; links stay.
+    Clear,
+    /// 0 as written, 1 capitals, 2 small capitals.
+    Caps(u8),
+    /// Points added after each letter.
+    Spacing(f32),
+    /// Colour behind the letters.
+    Highlight(Option<u32>),
+    /// Per cent the letters are raised (superscript, 30) or lowered (subscript, -25); 0, neither.
+    Baseline(i8),
     Size(f32),
     Font(String),
     Color(Option<u32>),
     /// A link: the attribute (`r:id` with the slide's prefix) and the relationship id;
     /// `None` removes it.
-    Link(Option<(String, String)>),
+    Link(Option<(String, String, String)>),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ParaFormat {
@@ -28,10 +42,25 @@ pub enum ParaFormat {
     Level(i32),
     /// 0 none, 1 bullet, 2 number.
     Bullet(u8),
+    /// A bullet with that sign.
+    Sign(char),
+    /// A kind of number (one of `NUMBERS`) and the first one.
+    Number(&'static str, u32),
+    /// Between lines, before and after; `None` leaves it as it is.
+    Spacing { line: Option<Spacing>, before: Option<Spacing>, after: Option<Spacing> },
+    /// Left margin and what the first line adds to it, in points.
+    Indent { left: Option<f32>, first: Option<f32> },
 }
+/// Bullet signs offered.
+pub const SIGNS: [char; 8] = ['•', '–', '○', '▪', '►', '✓', '★', '◆'];
+/// Kinds of number offered: an example and how the file names it.
+pub const NUMBERS: [(&str, &str); 7] = [("1. 2. 3.", "arabicPeriod"), ("1) 2) 3)", "arabicParenR"), ("(1) (2) (3)", "arabicParenBoth"), ("a) b) c)", "alphaLcParenR"), ("A. B. C.", "alphaUcPeriod"), ("i. ii. iii.", "romanLcPeriod"), ("I. II. III.", "romanUcPeriod")];
 
-const RPR_ORDER: &[&str] = &["ln", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "effectLst", "effectDag", "highlight", "uLnTx", "uLn", "uFillTx", "uFill", "latin", "ea", "cs", "sym", "hlinkClick", "hlinkMouseOver", "rtl", "extLst"];
+pub(crate) const RPR_ORDER: &[&str] = &["ln", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "effectLst", "effectDag", "highlight", "uLnTx", "uLn", "uFillTx", "uFill", "latin", "ea", "cs", "sym", "hlinkClick", "hlinkMouseOver", "rtl", "extLst"];
 const PPR_ORDER: &[&str] = &["lnSpc", "spcBef", "spcAft", "buClrTx", "buClr", "buSzTx", "buSzPct", "buSzPts", "buFontTx", "buFont", "buNone", "buAutoNum", "buChar", "buBlip", "tabLst", "defRPr", "extLst"];
+/// Attributes and children of the run properties that are format.
+pub(crate) const LETTER_ATTRS: [&str; 9] = ["b", "i", "u", "strike", "sz", "baseline", "cap", "spc", "kern"];
+pub(crate) const LETTER_PARTS: [&str; 13] = ["ln", "noFill", "solidFill", "gradFill", "pattFill", "effectLst", "highlight", "uLn", "uFill", "latin", "ea", "cs", "sym"];
 const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
 const BULLETS: [&str; 5] = ["buNone", "buAutoNum", "buChar", "buBlip", "buFont"];
 
@@ -66,12 +95,13 @@ fn para(tx: &Elem, p: usize) -> Option<&Elem> {
 fn para_mut(tx: &mut Elem, p: usize) -> Option<&mut Elem> {
     tx.elems_mut().filter(|e| e.is("p")).nth(p)
 }
-/// The link at `pos` (the run it is in, or the one it ends): its relationship id and the
+/// The link at `pos` (the run it is in, or the one it ends): its `hlinkClick` and the
 /// stretch of the paragraph the same link covers.
-pub fn link_at(tx: &Elem, pos: BodyPos) -> Option<(String, BodyPos, BodyPos)> {
+pub fn link_at(tx: &Elem, pos: BodyPos) -> Option<(Elem, BodyPos, BodyPos)> {
     let p = para(tx, pos.p)?;
     // `r:id` (by its local name: hlinkClick has no other `id`).
-    let id = |k: usize| elem(p, k)?.child("rPr")?.child("hlinkClick")?.attr("id");
+    let link = |k: usize| elem(p, k)?.child("rPr")?.child("hlinkClick");
+    let id = |k: usize| link(k).map(|h| (h.attr("id"), h.attr("action")));
     let t: Vec<(usize, usize, usize)> = runs(p).into_iter().filter(|(_, a, b)| a < b).collect();
     let j = t.iter().position(|(_, a, b)| *a <= pos.i && pos.i <= *b && (pos.i < *b || *a < pos.i))?;
     let r = id(t[j].0)?;
@@ -83,7 +113,7 @@ pub fn link_at(tx: &Elem, pos: BodyPos) -> Option<(String, BodyPos, BodyPos)> {
     while b + 1 < t.len() && id(t[b + 1].0).as_ref() == Some(&r) {
         b += 1;
     }
-    Some((r, BodyPos { p: pos.p, i: t[a].1 }, BodyPos { p: pos.p, i: t[b].2 }))
+    Some((link(t[j].0)?.clone(), BodyPos { p: pos.p, i: t[a].1 }, BodyPos { p: pos.p, i: t[b].2 }))
 }
 pub fn len(tx: &Elem, p: usize) -> usize {
     para(tx, p).map_or(0, |p| p.elems().map(child_len).sum())
@@ -277,6 +307,38 @@ pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
         TextFormat::Italic(b) => rpr.set_attr("i", is_true(*b)),
         TextFormat::Underline(b) => rpr.set_attr("u", if *b { "sng" } else { "none" }),
         TextFormat::Strike(b) => rpr.set_attr("strike", if *b { "sngStrike" } else { "noStrike" }),
+        TextFormat::Clear => {
+            for k in LETTER_ATTRS {
+                rpr.remove_attr(k);
+            }
+            for k in LETTER_PARTS {
+                rpr.remove(k);
+            }
+        }
+        TextFormat::DoubleStrike => rpr.set_attr("strike", "dblStrike"),
+        TextFormat::UnderlineKind(u, c) => {
+            rpr.set_attr("u", u.map_or("none", |u| u.drawing_name()));
+            for k in ["uLnTx", "uLn", "uFillTx", "uFill"] {
+                rpr.remove(k);
+            }
+            if let (Some(_), Some(c)) = (u, c) {
+                let mut f = a.new(&name(pre, "uFill"));
+                f.children.push(Child::E(solid(a, pre, *c)));
+                insert(rpr, f, RPR_ORDER);
+            }
+        }
+        TextFormat::Caps(n) => rpr.set_attr("cap", ["none", "all", "small"][*n as usize % 3]),
+        TextFormat::Spacing(p) => rpr.set_attr("spc", &((p.clamp(-200., 200.) * 100.).round() as i64).to_string()),
+        TextFormat::Highlight(c) => {
+            rpr.remove("highlight");
+            if let Some(c) = c {
+                let mut h = solid(a, pre, *c);
+                h.name = name(pre, "highlight").into();
+                insert(rpr, h, RPR_ORDER);
+            }
+        }
+        TextFormat::Baseline(0) => rpr.remove_attr("baseline"),
+        TextFormat::Baseline(b) => rpr.set_attr("baseline", &(*b as i32 * 1000).to_string()),
         TextFormat::Size(t) => rpr.set_attr("sz", &((t.clamp(1., 4000.) * 100.).round() as i64).to_string()),
         TextFormat::Font(n) => {
             rpr.remove("latin");
@@ -286,9 +348,12 @@ pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
         }
         TextFormat::Link(e) => {
             rpr.remove("hlinkClick");
-            if let Some((attr, id)) = e {
+            if let Some((attr, id, action)) = e {
                 let mut h = a.new(&name(pre, "hlinkClick"));
                 h.set_attr(attr, id);
+                if !action.is_empty() {
+                    h.set_attr("action", action);
+                }
                 insert(rpr, h, RPR_ORDER);
             }
         }
@@ -415,6 +480,39 @@ pub(crate) fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> Bod
 
 /// Character format on a range. Without a range, it only counts in an empty paragraph.
 pub(crate) fn format_value(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, f: &TextFormat, pre: &str) {
+    format_with(a, tx, from, until, pre, &mut |a, r| apply(a, r, f, pre));
+}
+/// Changes the case of the letters between two places, each one with its format. Returns where
+/// they end now.
+pub(crate) fn letter_case(tx: &mut Elem, from: BodyPos, until: BodyPos, case: document::edit::LetterCase) -> BodyPos {
+    let mut end = until;
+    for pi in from.p..=until.p {
+        let Some(p) = para_mut(tx, pi) else { break };
+        let t = logical(p);
+        let (d, h) = (if pi == from.p { cut(&t, from.i) } else { 0 }, if pi == until.p { cut(&t, until.i) } else { t.len() });
+        let mut grown = 0isize;
+        for (k, a, b) in runs(p) {
+            let (x, y) = (d.max(a), h.min(b));
+            let Some(r) = elem_mut(p, k).filter(|r| r.is("r") && x < y) else { continue };
+            let s = format!("{}{}{}", &t[a..x], case.apply(&t, x, y), &t[y..b]);
+            grown += s.len() as isize - (b - a) as isize;
+            set_t(r, &s);
+        }
+        if pi == until.p {
+            end.i = h.saturating_add_signed(grown);
+        }
+    }
+    end
+}
+/// The run properties at a place: of the letter before it, or else the first ones.
+pub(crate) fn letters_at(tx: &Elem, pos: BodyPos) -> Option<&Elem> {
+    let p = para(tx, pos.p)?;
+    let v = runs(p);
+    let k = v.iter().find(|(_, a, b)| *a < pos.i && pos.i <= *b).or_else(|| v.iter().find(|(_, a, b)| a < b));
+    k.and_then(|x| elem(p, x.0)?.child("rPr")).or_else(|| p.child("endParaRPr"))
+}
+/// The same with any change of the run properties.
+pub(crate) fn format_with(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, pre: &str, f: &mut dyn FnMut(&mut Tree, &mut Elem)) {
     let (from, until) = if from <= until { (from, until) } else { (until, from) };
     for pi in from.p..=until.p {
         let Some(p) = para_mut(tx, pi) else { break };
@@ -433,7 +531,7 @@ pub(crate) fn format_value(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: Bo
                     x.children.insert(0, Child::E(r));
                 }
                 let mut r = x.child("rPr").cloned().expect("rPr");
-                apply(a, &mut r, f, pre);
+                f(a, &mut r);
                 *x.child_mut("rPr").expect("rPr") = r;
             }
         }
@@ -446,7 +544,7 @@ pub(crate) fn format_value(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: Bo
                 p2.children.insert(k, Child::E(e));
             }
             let mut r = p2.child("endParaRPr").cloned().expect("fin");
-            apply(a, &mut r, f, pre);
+            f(a, &mut r);
             *p2.child_mut("endParaRPr").expect("fin") = r;
         }
         *para_mut(tx, pi).expect("párrafo") = p2;
@@ -479,7 +577,36 @@ pub(crate) fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: u
                     ppr.set_attr("marL", &(342_900 + 457_200 * n as i64).to_string());
                 }
             }
-            ParaFormat::Bullet(k) => {
+            ParaFormat::Spacing { line, before, after } => {
+                for (k, v) in [("lnSpc", line), ("spcBef", before), ("spcAft", after)] {
+                    let Some(v) = v else { continue };
+                    ppr.remove(k);
+                    let mut e = a.new(&name(pre, k));
+                    let (kind, val) = match v {
+                        Spacing::Lines(x) => ("spcPct", (x.clamp(0., 13.2) * 100_000.).round() as i64),
+                        Spacing::Points(x) => ("spcPts", (x.clamp(0., 1584.) * 100.).round() as i64),
+                    };
+                    let mut c = a.new(&name(pre, kind));
+                    c.set_attr("val", &val.to_string());
+                    e.children.push(Child::E(c));
+                    insert(&mut ppr, e, PPR_ORDER);
+                }
+            }
+            ParaFormat::Indent { left, first } => {
+                for (k, v, low) in [("marL", left, 0.), ("indent", first, -4032.)] {
+                    if let Some(v) = v {
+                        ppr.set_attr(k, &((v.clamp(low, 4032.) * 12_700.).round() as i64).to_string());
+                    }
+                }
+            }
+            ParaFormat::Bullet(_) | ParaFormat::Sign(_) | ParaFormat::Number(..) => {
+                let k = match f {
+                    ParaFormat::Bullet(k) => k,
+                    ParaFormat::Sign(_) => 1,
+                    _ => 2,
+                };
+                // Changing the sign keeps the indents the list already had.
+                let keep = has_bullet > 0 && k > 0;
                 for v in BULLETS {
                     ppr.remove(v);
                 }
@@ -490,18 +617,24 @@ pub(crate) fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: u
                         vec![a.new(&name(pre, "buNone"))]
                     }
                     _ => {
-                        let m = 342_900 + 457_200 * level as i64;
-                        ppr.set_attr("marL", &m.to_string());
-                        ppr.set_attr("indent", "-342900");
+                        if !keep {
+                            let m = 342_900 + 457_200 * level as i64;
+                            ppr.set_attr("marL", &m.to_string());
+                            ppr.set_attr("indent", "-342900");
+                        }
                         if k == 2 {
+                            let (kind, start) = if let ParaFormat::Number(t, n) = f { (t, n.clamp(1, 32_767)) } else { ("arabicPeriod", 1) };
                             let mut n = a.new(&name(pre, "buAutoNum"));
-                            n.set_attr("type", "arabicPeriod");
+                            n.set_attr("type", kind);
+                            if start > 1 {
+                                n.set_attr("startAt", &start.to_string());
+                            }
                             vec![n]
                         } else {
                             let mut fu = a.new(&name(pre, "buFont"));
                             fu.set_attr("typeface", "Arial");
                             let mut c = a.new(&name(pre, "buChar"));
-                            c.set_attr("char", "•");
+                            c.set_attr("char", &if let ParaFormat::Sign(s) = f { s } else { '•' }.to_string());
                             vec![fu, c]
                         }
                     }

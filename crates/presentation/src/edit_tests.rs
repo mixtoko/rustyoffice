@@ -170,9 +170,9 @@ fn links_set_read_and_removed() {
     let (f, c) = title(&mut e, 0);
     let (c, _) = e.write(0, f, c, P0, P0, "Ver la web", &[]).unwrap();
     let (a, b) = (BodyPos { p: 0, i: 4 }, BodyPos { p: 0, i: 10 });
-    let c = e.link(0, f, c, a, b, Some("https://example.org/a?b=1&c=2")).unwrap();
-    assert_eq!(e.link_at(0, c, BodyPos { p: 0, i: 6 }).as_deref(), Some("https://example.org/a?b=1&c=2"));
-    assert_eq!(e.link_at(0, c, BodyPos { p: 0, i: 2 }), None);
+    let c = e.link(0, f, c, a, b, Some(&crate::ClickAction::Web("https://example.org/a?b=1&c=2".into()))).unwrap();
+    assert_eq!(e.link_range(0, c, BodyPos { p: 0, i: 6 }).map(|l| l.0), Some(crate::ClickAction::Web("https://example.org/a?b=1&c=2".into())));
+    assert_eq!(e.link_range(0, c, BodyPos { p: 0, i: 2 }), None);
     assert_eq!(e.link_range(0, c, BodyPos { p: 0, i: 10 }).map(|x| (x.1, x.2)), Some((a, b)), "at its end too");
     let bytes = e.bytes().unwrap();
     let rels = part(&bytes, "ppt/slides/_rels/slide1.xml.rels");
@@ -182,10 +182,10 @@ fn links_set_read_and_removed() {
     assert_eq!(&*p.pages[0].links[0].target, "https://example.org/a?b=1&c=2");
     // One step to undo, and taking it away.
     assert!(e.undo(false));
-    assert_eq!(e.link_at(0, c, BodyPos { p: 0, i: 6 }), None);
+    assert_eq!(e.link_range(0, c, BodyPos { p: 0, i: 6 }), None);
     assert!(e.undo(true));
     e.link(0, f, c, a, b, None).unwrap();
-    assert_eq!(e.link_at(0, c, BodyPos { p: 0, i: 6 }), None);
+    assert_eq!(e.link_range(0, c, BodyPos { p: 0, i: 6 }), None);
     assert!(reread(e.bytes().unwrap()).pages[0].links.is_empty());
 }
 

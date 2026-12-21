@@ -46,7 +46,6 @@ Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo	Appuyez
 un texto	un document texte
 una hoja de cálculo	un classeur
 una presentación	une présentation
-Ctrl+Mayús+N	Ctrl+Maj+N
 # Opening files
 No se reconoce el contenido de este archivo.	Le contenu de ce fichier n'est pas reconnu.
 los formatos antiguos de Office no se escriben: usa Guardar como	les anciens formats Office ne peuvent pas être écrits : utilisez Enregistrer sous
@@ -63,7 +62,6 @@ Cambiar nombre…	Renommer…
 Cancelar	Annuler
 Cerrar	Fermer
 Convirtiendo con LibreOffice…	Conversion avec LibreOffice…
-Ctrl+Mayús+S	Ctrl+Maj+S
 Datos ▾	Données ▾
 El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	Le fichier a changé et ne peut pas être lu : vous voyez la version précédente (F5 pour réessayer)
 El archivo no existe.	Le fichier n'existe pas.
@@ -78,7 +76,6 @@ Insertar hoja	Insérer une feuille
 La presentación no tiene diapositivas.	La présentation ne contient aucune diapo.
 Leyendo…	Lecture…
 LibreOffice no está instalado	LibreOffice n'est pas installé
-Mayús+F11	Maj+F11
 No es un archivo.	Ce n'est pas un fichier.
 No hay memoria para abrir el archivo.	Mémoire insuffisante pour ouvrir le fichier.
 No se ha podido abrir	Impossible d'ouvrir
@@ -154,9 +151,6 @@ Color de fondo	Couleur d'arrière-plan
 Color de la letra	Couleur de police
 Combinar o separar celdas	Fusionner ou scinder les cellules
 Configurar página…	Mise en page…
-Ctrl+Intro	Ctrl+Entrée
-Cursiva (Ctrl+K)	Italique (Ctrl+I)
-Deshacer (Ctrl+Z)	Annuler (Ctrl+Z)
 Ecuación…	Objet formule…
 Encabezado…	En-tête…
 Espacio entre líneas	Interligne
@@ -179,17 +173,14 @@ Menos decimales	Supprimer une décimale
 Menos sangría	Diminuer le retrait
 Más decimales	Ajouter une décimale
 Más sangría	Augmenter le retrait
-Negrita (Ctrl+N)	Gras (Ctrl+B)
 Ordenar de mayor a menor	Tri décroissant
 Ordenar de menor a mayor	Tri croissant
 Pie y número de página…	Pied de page et numéro de page…
 Porcentaje	Pourcentage
-Rehacer (Ctrl+Y)	Rétablir (Ctrl+Y)
 Revisar	Révision
 Salto de página	Saut de page
 Sin bordes	Aucune bordure
 Sin relleno	Aucun remplissage
-Subrayado (Ctrl+U)	Souligné (Ctrl+U)
 Tabla…	Tableau…
 Tamaño de la letra	Taille de police
 Tamaño de la tabla	Taille du tableau
@@ -584,8 +575,6 @@ Centrada	Centré
 Columnas…	Colonnes…
 Comentario…	Commentaire…
 Control de viudas y huérfanas	Contrôle des veuves et orphelines
-Ctrl+Mayús+C	Ctrl+Maj+C
-Ctrl+Mayús+Intro	Ctrl+Maj+Entrée
 Dirección	Adresse
 E aguda mayúscula	E accent aigu majuscule
 Editar el comentario	Modifier le commentaire
@@ -771,8 +760,6 @@ Centrar en vertical	Centrer verticalement
 Contabilidad  €	Comptabilité  €
 Copiar	Copier
 Cortar	Couper
-Ctrl+Mayús+L	Ctrl+Maj+L
-Ctrl+Mayús+V	Ctrl+Maj+V
 El contenido de esta celda es demasiado largo para editarlo aquí	Le contenu de cette cellule est trop long pour être modifié ici
 Eliminar columnas	Supprimer les colonnes
 Eliminar filas	Supprimer les lignes
@@ -890,7 +877,6 @@ Duplicar	Dupliquer la diapo
 Enviar al fondo	Envoyer à l'arrière
 Gris	Gris
 Insertar cuadro de texto, imagen, forma o tabla	Insérer une zone de texte, une image, une forme ou un tableau
-Mayús+F5	Maj+F5
 Naranja	Orange
 Negro	Noir
 No hay nada que deshacer	Il n'y a rien à annuler
@@ -1091,8 +1077,6 @@ Sumar en:	Calculer les sous-totaux pour :
 Actualizar la tabla dinámica	Actualiser la table dynamique
 Agrupar columnas	Grouper les colonnes
 Agrupar filas	Grouper les lignes
-Alt+Mayús+←	Alt+Maj+←
-Alt+Mayús+→	Alt+Maj+→
 Buscar objetivo…	Recherche de valeur cible…
 Cambiar la tabla dinámica…	Éditer la table dynamique…
 Desagrupar columnas	Dissocier les colonnes
@@ -1368,7 +1352,6 @@ Acercar	Zoom avant
 Ajustar a la ventana	Adapter à la fenêtre
 Alejar	Zoom arrière
 Clasificador de diapositivas	Trieuse de diapos
-Ctrl+−	Ctrl+−
 Elige antes una forma para animarla	Sélectionnez d'abord une forme à animer
 Elige una forma para animarla	Sélectionnez une forme pour l'animer
 Entrada	Entrée
@@ -1765,6 +1748,29 @@ Guardado sin contraseña	Enregistré sans mot de passe
 Guardar con contraseña	Enregistrer avec mot de passe
 Guardar con contraseña…	Enregistrer avec mot de passe…
 Quitar la contraseña	Supprimer le mot de passe
+solo lectura	lecture seule
+Solo lectura: «Permitir editar…» está en el menú Archivo	Lecture seule : « Autoriser la modification… » dans le menu Fichier
+Contraseña para modificar «{}»	Mot de passe pour modifier « {} »
+Editar	Modifier
+Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	La personne qui l’a enregistré le demande. Ne le modifiez que si c’est nécessaire.
+Modificar	Modifier
+No se ha guardado: elige otro nombre para la copia	Non enregistré : choisissez un autre nom pour la copie
+Protegido con un método desconocido: guarda una copia para editar	Protégé par une méthode inconnue : enregistrez une copie pour modifier
+Se recomienda abrir «{}» en solo lectura	Il est recommandé d’ouvrir « {} » en lecture seule
+Sin ella se abre en solo lectura, y puedes guardar una copia.	Sans lui, le fichier s’ouvre en lecture seule et vous pouvez en enregistrer une copie.
+Solo lectura	Lecture seule
+Ya se puede editar	Vous pouvez maintenant le modifier
+Comprobando la contraseña…	Vérification du mot de passe…
+No hay memoria para comprobar la contraseña	Mémoire insuffisante pour vérifier le mot de passe
+la contraseña para modificar	le mot de passe de modification
+Contraseña para modificar	Mot de passe de modification
+Guardado sin protección contra cambios	Enregistré sans protection contre les modifications
+Lo que dejes en blanco se queda como estaba.	Ce que vous laissez vide reste tel quel.
+Permitir editar…	Autoriser la modification…
+Quitar la protección contra cambios	Supprimer la protection contre les modifications
+Recomendar abrirlo en solo lectura	Recommander l’ouverture en lecture seule
+Sin ella se abre en solo lectura. No cifra el archivo.	Sans lui, le fichier s’ouvre en lecture seule. Il ne chiffre pas le fichier.
+La copia de recuperación está cifrada con la contraseña del documento.	La copie de récupération est chiffrée avec le mot de passe du document.
 Si la olvidas, no hay forma de recuperar el archivo.	Si vous l'oubliez, il n'y a aucun moyen de récupérer le fichier.
 Protegido con contraseña	Protégé par mot de passe
 Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Les fichiers protégés par mot de passe ne sont pas transmis à LibreOffice : ouvrez le fichier directement dans celui-ci
@@ -2425,3 +2431,185 @@ Noticias	Flash d'information
 Peine	Peigne
 Sin transición	Aucune transition
 División	Fractionner
+# Slides: objects, tables, links and comments
+Acción al hacer clic…	Action au clic…
+Adelante un puesto	Avancer
+Atrás un puesto	Reculer
+Copiar formato	Copier la mise en forme
+Ctrl+Mayús+AvPág	Ctrl+Maj+Pg suiv
+Ctrl+Mayús+RePág	Ctrl+Maj+Pg préc
+Duplicar…	Dupliquer…
+Mayús+F3	Maj+F3
+Posición, tamaño y efectos…	Position, taille et effets…
+Recortar imagen	Rogner l'image
+Acción al hacer clic	Action au clic
+Elige antes un objeto	Sélectionnez d'abord un objet
+Lleva a	Mène à
+Nada	Rien
+Página web o correo	Page web ou e-mail
+Se hace al pulsar el objeto mientras se presenta	Se produit en cliquant sur l'objet pendant le diaporama
+Una diapositiva	Une diapo
+Desplazamiento a la derecha (cm)	Décalage vers la droite (cm)
+Desplazamiento hacia abajo (cm)	Décalage vers le bas (cm)
+Giro de cada copia (°)	Rotation de chaque copie (°)
+Número de copias	Nombre de copies
+«{}» no es un valor posible: va de {} a {}	« {} » n'est pas une valeur possible : elle va de {} à {}
+Cambiar el relleno	Modifier le remplissage
+Color del tema	Couleur du thème
+Columnas con bandas	Colonnes à bandes
+Dividir celda…	Scinder la cellule…
+El estilo que tiene es de otro programa: se conserva si no eliges uno	Son style vient d'un autre programme : il est conservé si vous n'en choisissez pas
+Elige antes una tabla	Sélectionnez d'abord un tableau
+En el centro	Au milieu
+Estilo de tabla…	Style de tableau…
+Exterior	Extérieur
+Fila de encabezado	Ligne d'en-tête
+Fila de totales	Ligne des totaux
+Filas con bandas	Lignes à bandes
+Formato de tabla	Format du tableau
+Igualar el alto de las filas	Répartir les lignes uniformément
+Igualar el ancho de las columnas	Répartir les colonnes uniformément
+Primera columna	Première colonne
+Quitar los colores y bordes propios de las celdas	Supprimer les couleurs et bordures propres aux cellules
+Se aplica a la celda en la que escribes	S'applique à la cellule où vous écrivez
+Se aplica a toda la tabla	S'applique à tout le tableau
+Se aplica a {} celdas	S'applique à {} cellules
+Separar las celdas combinadas	Séparer les cellules fusionnées
+Sin cambios	Aucun changement
+Texto en vertical	Alignement vertical
+Énfasis {}	Accentuation {}
+Última columna	Dernière colonne
+Comentario nuevo	Nouveau commentaire
+Comentario nuevo…	Nouveau commentaire…
+Comentarios…	Commentaires…
+Ir al comentario	Aller au commentaire
+Los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	Les commentaires de cette diapo sont des conversations PowerPoint : ici, ils ne peuvent qu'être lus
+No hay comentarios	Il n'y a pas de commentaires
+ese comentario ya no está	ce commentaire n'existe plus
+Elige antes una imagen para recortarla	Sélectionnez d'abord une image à rogner
+la imagen ya no está	l'image n'existe plus
+Abajo (cm)	Bas (cm)
+Ajustar la forma al texto	Adapter la forme au texte
+Ajustar las líneas al ancho de la forma	Renvoyer à la ligne à la largeur de la forme
+Ajuste automático	Ajustement automatique
+Arriba (cm)	Haut (cm)
+Derecha (cm)	Droite (cm)
+Desenfoque (pt)	Flou (pt)
+Distancia (pt)	Distance (pt)
+Efectos	Effets
+Formato de objeto	Format de l'objet
+Giro (°)	Rotation (°)
+Horizontal (cm)	Horizontal (cm)
+Izquierda (cm)	Gauche (cm)
+Lo que se oculta de la imagen por cada lado	Ce qui est masqué de l'image de chaque côté
+No ajustar	Ne pas ajuster
+Posición y tamaño	Position et taille
+Radio de esquinas (cm)	Rayon des coins (cm)
+Recorte	Rognage
+Reducir el texto si no cabe	Réduire le texte s'il déborde
+Relleno o imagen	Remplissage ou image
+Separación (cm)	Espacement (cm)
+Sombra	Ombre
+Ver la imagen entera	Afficher l'image entière
+Vertical (cm)	Vertical (cm)
+las tablas no se pueden girar	les tableaux ne peuvent pas être pivotés
+Ángulo (°)	Angle (°)
+Interlineado, espacios, sangrías, viñetas y numeración	Interligne, espacements, retraits, puces et numérotation
+Recortar	Rogner
+1,15 líneas	1,15 ligne
+Como las demás	Comme les autres
+Elige antes un texto o una forma con texto	Sélectionnez d'abord un texte ou une forme contenant du texte
+Empieza en	Commencer à
+Exacto (pt)	Exact (pt)
+Hacia dentro (cm)	Vers l'intérieur (cm)
+Hacia fuera (cm)	Vers l'extérieur (cm)
+Múltiple	Multiple
+Sin viñetas	Sans puces
+Viñeta o número	Puce ou numéro
+Este enlace funciona mientras se presenta	Ce lien fonctionne pendant le diaporama
+Sin estilo	Aucun style
+Solo líneas	Lignes seulement
+Diapositiva anterior	Diapo précédente
+Diapositiva siguiente	Diapo suivante
+Primera diapositiva	Première diapo
+Última diapositiva	Dernière diapo
+Última diapositiva vista	Dernière diapo affichée
+# Fonts, letters, lists and keyboard shortcuts
+Copiar formato (doble clic: varias veces)	Cloner le formatage (double-clic : plusieurs fois)
+Deshacer	Annuler
+Rehacer	Rétablir
+Elegir la lista	Choisir la liste
+Más formato de las letras	Autres mises en forme des caractères
+Pon el cursor en el texto cuyo formato quieres copiar	Placez le curseur dans le texte dont vous voulez copier le formatage
+Como están escritas	Telles que saisies
+El espacio entre letras va de -200 a 200 puntos	L'espacement des caractères va de -200 à 200 points
+Elevar (pt)	Élever (pt)
+Espacio entre letras (pt)	Espacement des caractères (pt)
+Fondo	Surlignage
+La altura va de -200 a 200 puntos	La hauteur va de -200 à 200 points
+Mayúsculas	Majuscules
+Oculto	Masqué
+Ondulado	Ondulé
+Simple	Simple
+Antes	Avant
+Capítulo	Chapitre
+Después	Après
+Escribe la viñeta	Saisissez la puce
+La sangría va de 0 a 50 cm	Le retrait va de 0 à 50 cm
+Lista a medida	Liste personnalisée
+Lista a medida…	Liste personnalisée…
+Nivel {}	Niveau {}
+Numeración de los títulos	Numérotation des titres
+Numerar los títulos	Numéroter les titres
+Numerar los títulos…	Numérotation des titres…
+Número antes (cm)	Numéro avant (cm)
+Sin número	Sans numéro
+Texto a (cm)	Texte à (cm)
+Viñeta	Puce
+I, II, III…	I, II, III…
+i, ii, iii…	i, ii, iii…
+Atajos de teclado	Raccourcis clavier
+Atajos de teclado…	Raccourcis clavier…
+Los atajos de teclado de LibreOffice	Les raccourcis clavier de LibreOffice
+Abrir los menús	Ouvrir les menus
+Buscar siguiente	Rechercher le suivant
+Cambiar mayúsculas y minúsculas	Basculer la casse
+Control de cambios	Suivi des modifications
+Editar la celda	Éditer la cellule
+Fecha de hoy	Date du jour
+Fijar la referencia ($)	Rendre la référence absolue ($)
+Filtro	Filtre
+Hoja siguiente	Feuille suivante
+Marcas de formato	Marques de formatage
+Nombres	Noms
+Nuevo	Nouveau
+Pasar de las barras al documento	Passer des barres au document
+Pestaña siguiente	Onglet suivant
+Presentar desde esta diapositiva	Démarrer à partir de cette diapo
+Rellenar hacia abajo	Remplir vers le bas
+Rellenar hacia la derecha	Remplir à droite
+Revisar la ortografía	Vérifier l'orthographe
+Salir	Quitter
+Salto de línea	Retour à la ligne
+Sin lista	Aucune liste
+Subrayado doble	Double soulignement
+Texto normal	Texte normal
+Versalitas	Petites majuscules
+Borrar el formato	Effacer le formatage
+Carácter…	Caractère…
+Muestra	Exemple
+Pasar a la siguiente	Basculer la casse
+Poner En Mayúsculas Cada Palabra	Mettre Une Majuscule À Chaque Mot
+Tipo oración	Majuscule en début de phrase
+Todo en mayúsculas	Tout en majuscules
+MAYÚSCULAS	MAJUSCULES
+iNVERTIR mAYÚSCULAS y minúsculas	iNVERSER lA cASSE
+minúsculas	minuscules
+Leyendo las letras instaladas…	Lecture des polices installées…
+Ninguna instalada se llama así	Aucune police installée ne porte ce nom
+no instalada	non installée
+nivel::Título	Titre
+tecla::Mayús	Maj
+tecla::Intro	Entrée
+tecla::Supr	Suppr
+tecla::AvPág	Pg. suiv

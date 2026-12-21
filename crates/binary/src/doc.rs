@@ -48,7 +48,11 @@ pub(crate) struct Fib {
 }
 
 impl Fib {
-    fn read(w: &[u8]) -> Result<Fib, String> {
+    /// Place in the table stream of the structure `i` of `FibRgFcLcb`: position and size.
+    pub fn table(&self, i: usize) -> (usize, usize) {
+        self.fclcb.get(i).map_or((0, 0), |x| (x.0 as usize, x.1 as usize))
+    }
+    pub fn read(w: &[u8]) -> Result<Fib, String> {
         if u16_(w, 0) != 0xA5EC {
             return Err("No es un documento de Word válido.".into());
         }

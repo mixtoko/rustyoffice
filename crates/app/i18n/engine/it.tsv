@@ -345,7 +345,6 @@ no hay ese efecto	quell'effetto non esiste
 esa forma no tiene texto	quella forma non ha testo
 esta diapositiva no tiene animaciones	questa diapositiva non ha animazioni
 esta presentación usa una variante de formato que aquí solo se puede ver	questa presentazione usa una variante di formato che qui si può solo visualizzare
-la presentación está protegida contra cambios	la presentazione è protetta dalle modifiche
 la lista de diapositivas está dañada	l'elenco delle diapositive è danneggiato
 falta una diapositiva	manca una diapositiva
 tiene demasiadas diapositivas para editarla	ha troppe diapositive per essere modificata
@@ -617,3 +616,16 @@ no se encuentra la fila	la riga non è stata trovata
 El formato de los campos de combinación no se guarda en ODT.	Il formato dei campi di stampa unione non viene salvato in ODT.
 ese efecto no es una trayectoria	questo effetto non è un percorso di movimento
 los sonidos que están fuera del archivo no se convierten	i suoni esterni al file non vengono convertiti
+# Slides: objects, tables, links and comments
+elige antes varias celdas de la tabla	selezionare prima più celle della tabella
+esta tabla no tiene celdas	questa tabella non ha celle
+la tabla sería demasiado grande	la tabella sarebbe troppo grande
+no existe esa celda	quella cella non esiste
+la diapositiva ya tiene demasiados comentarios	la diapositiva ha già troppi commenti
+los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	i commenti di questa diapositiva sono conversazioni di PowerPoint: qui si possono solo leggere
+ese recorte no vale	quel ritaglio non è valido
+esto no se puede cambiar en lo elegido	questo non si può cambiare nella selezione
+elige antes una forma con texto	selezionare prima una forma con testo
+el vídeo y el sonido ya usan el clic para reproducirse	video e audio usano già il clic per la riproduzione
+no existe esa acción	quell'azione non esiste
+solo se admiten direcciones web y de correo	sono ammessi solo indirizzi web e e-mail

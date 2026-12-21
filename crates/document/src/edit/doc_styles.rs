@@ -33,7 +33,7 @@ const NAMES: &[(&str, &str)] = &[
     ("page number", "Número de página"),
 ];
 /// Order of the children of `w:style`.
-const STYLE_ORDER: &[&str] = &[
+pub(super) const STYLE_ORDER: &[&str] = &[
     "name", "aliases", "basedOn", "next", "link", "autoRedefine", "hidden", "uiPriority", "semiHidden", "unhideWhenUsed", "qFormat", "locked", "personal", "personalCompose",
     "personalReply", "rsid", "pPr", "rPr", "tblPr", "trPr", "tcPr", "tblStylePr",
 ];

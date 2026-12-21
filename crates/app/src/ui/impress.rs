@@ -31,6 +31,16 @@ mod mouse;
 mod svg;
 mod stroke;
 mod clip;
+pub(super) mod objects;
+mod object_format;
+mod crop;
+mod paragraph;
+mod arrange;
+mod letter_format;
+mod cells;
+pub(super) mod action;
+mod comments;
+use objects::{obj, OpO};
 pub(super) use stroke::{drawing_file_menu, Drawing, OpD};
 pub(super) use more::Mode;
 pub(super) use master::OpP;
@@ -178,6 +188,10 @@ pub(super) enum Gesture {
     Freehand { points: Vec<(f32, f32)> },
     /// Moving end `k` (0 start, 1 end) of a line.
     Endpoint { id: u32, k: u8, other: (f32, f32), point: (f32, f32) },
+    /// Cropping a picture with one of its handles, or moving it behind its frame.
+    Crop { id: u32, handle: u8, from: (f32, f32), before: [f32; 4], crop: [f32; 4] },
+    /// Moving the mark of a comment, or opening it.
+    Comment { k: usize, from: (f32, f32), d: (f32, f32) },
 }
 /// Where each thing ended up in the last drawing.
 #[derive(Clone, Copy, Debug, Default)]
@@ -196,6 +210,7 @@ pub struct SlidesView {
     read_cells: Vec<Arc<Page>>,
     hidden_items: Vec<bool>,
     notes: Vec<String>,
+    read_comments: Vec<Arc<Vec<presentation::edit::Comment>>>,
     transitions: Vec<Transition>,
     pub(super) editor: Option<Editor>,
     pub(super) read_only: Option<String>,
@@ -230,6 +245,7 @@ impl SlidesView {
             read_cells: p.pages.into_iter().map(Arc::new).collect(),
             hidden_items: p.hidden_items,
             notes: p.notes,
+            read_comments: p.comments,
             transitions: p.transitions,
             editor: None,
             read_only: None,
@@ -254,9 +270,16 @@ impl SlidesView {
         }
     }
     pub fn fresh(e: Editor) -> SlidesView {
-        let mut v = Self::from_read(presentation::Presentation { pages: vec![], hidden_items: vec![], notes: vec![], warnings: vec![], transitions: vec![] });
+        let mut v = Self::from_read(presentation::Presentation { pages: vec![], hidden_items: vec![], notes: vec![], comments: vec![], warnings: vec![], transitions: vec![] });
         v.editor = Some(e);
         v
+    }
+    pub(super) fn leave_editing(&mut self) {
+        // Without the pages as they were read, the editor is what is drawn.
+        if self.editor.is_some() && !self.read_cells.is_empty() {
+            (self.editor, self.sheet, self.text, self.notes_field) = (None, None, None, None);
+            self.sel.clear();
+        }
     }
     pub fn num(&self) -> usize {
         self.editor.as_ref().map_or(self.read_cells.len(), |e| e.num())
@@ -403,6 +426,16 @@ impl SlidesView {
         let p = h.page.clone();
         self.store_done(show, p);
     }
+    /// After its text changed: the shape as tall as it, or its letters smaller, if it is set so.
+    fn refit(&mut self, id: u32, f: &mut Fonts) {
+        if self.shape(id).and_then(|s| s.text.as_ref()).is_none_or(|t| t.frame.fit == presentation::Fit::None) {
+            return;
+        }
+        let i = self.current;
+        if self.editor.as_mut().is_some_and(|e| e.refit(i, id, f).unwrap_or(false)) {
+            self.relayout(id, f);
+        }
+    }
     pub fn is_modified(&self) -> bool {
         self.editor.as_ref().is_some_and(|e| e.is_modified()) || self.notes_field.as_ref().is_some_and(|c| Some(&c.text) != self.shown_notes.as_ref().map(|n| &n.1))
     }
@@ -469,7 +502,7 @@ impl SlidesView {
             None => self.sel.clone(),
         };
         let Some(f) = ids.first().and_then(|id| self.shape(*id)) else { return a };
-        let tv = if self.text.is_some() { self.current_text_view() } else { f.text.as_ref() };
+        let tv = if self.text.is_some() { self.current_text_view() } else { f.text.as_ref().or(f.cells.first().map(|c| &c.text)) };
         let Some(tv) = tv else { return a };
         let (p, letter) = match &self.text {
             Some(t) => {
@@ -481,6 +514,7 @@ impl SlidesView {
             None => (0, tv.checkpoints.first().map(|h| h.letter.clone()).or_else(|| tv.paragraphs.first().map(|p| p.letter.clone()))),
         };
         if let Some(l) = letter {
+            a.position = l.rise.signum();
             (a.font, a.size, a.bold, a.italic, a.underline, a.strike, a.color) = (l.font, l.size, l.bold, l.italic, l.underline, l.strike, Some(l.color));
         }
         if let Some(t) = &self.text {
@@ -493,7 +527,10 @@ impl SlidesView {
                     TextFormat::Size(x) => a.size = *x,
                     TextFormat::Font(n) => a.font = n.clone(),
                     TextFormat::Color(c) => a.color = *c,
-                    TextFormat::Link(_) => {}
+                    TextFormat::Baseline(b) => a.position = b.signum(),
+                    TextFormat::UnderlineKind(u, _) => a.underline = u.is_some(),
+                    TextFormat::DoubleStrike => a.strike = true,
+                    _ => {}
                 }
             }
         }
@@ -546,6 +583,11 @@ impl App {
     }
     /// Prepares editing: the file is read again, and it has to be the one in view.
     pub(super) fn prepare_slides(&mut self) -> Result<(), String> {
+        self.check_lock()?;
+        self.load_slides()
+    }
+    /// The same for what only reads: also in a presentation opened read-only.
+    pub(super) fn load_slides(&mut self) -> Result<(), String> {
         let p = self.tabs.get_mut(self.current).ok_or("no hay nada abierto")?;
         let View::Slides(v) = &mut p.view else { return Err("no es una presentación".into()) };
         if v.editor.is_some() {
@@ -617,6 +659,7 @@ impl App {
                 x.pending.clear();
             }
             v.relayout(t.shape, f);
+            v.refit(t.shape, f);
             Ok(())
         });
     }
@@ -630,11 +673,20 @@ impl App {
     }
     /// Character format: on the selected text or on all the text of the selected shapes.
     fn text_format(&mut self, x: TextFormat) {
-        let empty = self.slides().and_then(|v| v.text.as_ref()).is_some_and(|t| t.cur == t.anchor);
+        self.text_formats(vec![x]);
+    }
+    /// Several formats of the same letters, as one step to undo.
+    fn text_formats(&mut self, xs: Vec<TextFormat>) {
+        if xs.is_empty() {
+            return;
+        }
+        let empty = self.slides().is_some_and(|v| v.text.as_ref().is_some_and(|t| t.cur == t.anchor) && v.chosen_cells().is_none());
         if empty {
             if let Some(t) = self.slides().and_then(|v| v.text.as_mut()) {
-                t.pending.retain(|p| std::mem::discriminant(p) != std::mem::discriminant(&x));
-                t.pending.push(x.clone());
+                for x in &xs {
+                    t.pending.retain(|p| std::mem::discriminant(p) != std::mem::discriminant(x));
+                    t.pending.push(x.clone());
+                }
             }
             // In an empty paragraph, also for its end mark.
             let empty_para = self.slides().and_then(|v| {
@@ -650,10 +702,20 @@ impl App {
         self.with_slides(|v, f| {
             let i = v.current;
             let t = v.text.clone();
+            let tables: Vec<_> = ids.iter().map(|id| v.table_bodies(*id)).collect();
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
             let mut changed = vec![];
             e.group(|e| {
-                for id in &ids {
+                for (id, table) in ids.iter().zip(&tables) {
+                    // In a table, all of the cells chosen.
+                    if let Some(bodies) = table {
+                        for b in bodies {
+                            let end = e.text_end(i, *b);
+                            e.format_values(i, *id, *b, BodyPos::default(), end, &xs)?;
+                        }
+                        changed.push((*id, 0));
+                        continue;
+                    }
                     let f0 = v.sheet.as_ref().and_then(|h| h.shapes.iter().find(|f| f.id == *id));
                     // In a table cell, the cell's own body.
                     let body = match (&t, f0.and_then(|f| f.text.as_ref())) {
@@ -665,26 +727,32 @@ impl App {
                         Some(t) => t.range(),
                         None => (BodyPos::default(), e.text_end(i, body)),
                     };
-                    let c = e.format_value(i, *id, body, a, b, &x)?;
+                    let c = e.format_values(i, *id, body, a, b, &xs)?;
                     changed.push((*id, c));
                 }
                 Ok(())
             })?;
             for (id, c) in changed {
-                if let Some(t) = v.text.as_mut().filter(|t| t.shape == id) {
+                if let Some(t) = v.text.as_mut().filter(|t| t.shape == id && c != 0) {
                     t.body = c;
                 }
                 v.relayout(id, f);
+                v.refit(id, f);
             }
             Ok(())
         });
     }
     fn paragraph_format(&mut self, x: impl Fn(&[(usize, u8)]) -> ParaFormat) {
+        self.paragraph_formats(|act| vec![x(act)]);
+    }
+    /// Several changes of the same paragraphs, as one step to undo.
+    fn paragraph_formats(&mut self, x: impl Fn(&[(usize, u8)]) -> Vec<ParaFormat>) {
         let ids = self.affected();
         self.with_slides(|v, f| {
             let i = v.current;
-            let data: Vec<(u32, u32, usize, usize, Vec<(usize, u8)>)> = ids
+            let mut data: Vec<(u32, u32, usize, usize, Vec<(usize, u8)>)> = ids
                 .iter()
+                .filter(|id| v.table_bodies(**id).is_none())
                 .filter_map(|id| {
                     let body = match &v.text {
                         Some(t) if t.shape == *id => t.body,
@@ -694,19 +762,30 @@ impl App {
                     Some((*id, body, a, b, act))
                 })
                 .collect();
+            for id in &ids {
+                let cells = v.table_bodies(*id).into_iter().flatten();
+                data.extend(cells.filter_map(|b| v.tv_of(*id, b).map(|t| (*id, b, 0, t.paragraphs.len().saturating_sub(1), t.paragraphs.iter().map(|p| (p.level, p.bullet)).collect()))));
+            }
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
             let mut changed = vec![];
             e.group(|e| {
                 for (id, body, a, b, act) in &data {
-                    changed.push((*id, e.paragraphs(i, *id, *body, *a, *b, x(act), act)?));
+                    let mut c = *body;
+                    for f in x(act) {
+                        c = e.paragraphs(i, *id, c, *a, *b, f, act)?;
+                    }
+                    changed.push((*id, *body, c));
                 }
                 Ok(())
             })?;
-            for (id, c) in changed {
-                if let Some(t) = v.text.as_mut().filter(|t| t.shape == id) {
-                    t.body = c;
+            for (k, (id, body, c)) in changed.iter().enumerate() {
+                if let Some(t) = v.text.as_mut().filter(|t| t.shape == *id && t.body == *body) {
+                    t.body = *c;
                 }
-                v.relayout(id, f);
+                if changed.get(k + 1).is_none_or(|n| n.0 != *id) {
+                    v.relayout(*id, f);
+                    v.refit(*id, f);
+                }
             }
             Ok(())
         });
@@ -762,6 +841,7 @@ impl App {
             }
             Op::InsertMenu => {
                 let mut v = vec![op("Cuadro de texto", "", Action::Impress(Op::TextBox)), op("Imagen…", "", Action::Image), op("Audio o vídeo…", "", Action::Impress(Op::Extra(OpX::InsertMedia))), op("Tabla…", "", Action::TableMenu), op("Encabezado y pie de página…", "", Action::Impress(Op::Master(OpP::Footer))), rule()];
+                v.splice(4..4, comments::menu());
                 v.extend(SHAPES.iter().enumerate().map(|(k, f)| op(f.0, "", Action::Impress(Op::Shape(k as u8)))));
                 self.menu_op(o, v);
             }
@@ -769,7 +849,15 @@ impl App {
                 o,
                 vec![
                     op("Traer al frente", "", Action::Impress(Op::ToFront(true))),
+                    op("Adelante un puesto", "Ctrl+Mayús+RePág", obj(OpO::Step(true))),
+                    op("Atrás un puesto", "Ctrl+Mayús+AvPág", obj(OpO::Step(false))),
                     op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))),
+                    rule(),
+                    op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(objects::PLACE))),
+                    op("Recortar imagen", "", obj(OpO::Crop)),
+                    op("Copiar formato", "", Action::Letters(letters::Op::Brush)),
+                    op("Duplicar…", "Mayús+F3", obj(OpO::DuplicateDialog)),
+                    op("Acción al hacer clic…", "", obj(OpO::ClickAction)),
                     rule(),
                     op("Agrupar", "", Action::Impress(Op::Group)),
                     op("Desagrupar", "", Action::Impress(Op::Ungroup)),
@@ -965,6 +1053,7 @@ impl App {
                     Ok(())
                 });
             }
+            Action::Color(true, c) if self.fill_cells(c) => {}
             Action::Color(true, c) => {
                 let ids = self.affected();
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_color(v.current, &ids, false, c));
@@ -983,9 +1072,10 @@ impl App {
                     Action::Italic => TextFormat::Italic(!x.italic),
                     Action::Underline => TextFormat::Underline(!x.underline),
                     Action::Strike => TextFormat::Strike(!x.strike),
+                    Action::ClearFormat => TextFormat::Clear,
                     Action::Size(d) => TextFormat::Size(super::sheet::other_size(x.size, d)),
-                    Action::SetSize(i) => TextFormat::Size(super::sheet::SIZES[i as usize % super::sheet::SIZES.len()]),
-                    Action::Font(i) => TextFormat::Font(super::sheet::FONTS[i as usize % super::sheet::FONTS.len()].into()),
+                    Action::SetSize(i) => TextFormat::Size(i as f32 / 10.),
+                    Action::Font(f) => TextFormat::Font(f.into()),
                     Action::Color(false, c) => TextFormat::Color(c),
                     _ => return None,
                 };
@@ -1141,9 +1231,11 @@ impl App {
                     o.extend([op("Cortar", "Ctrl+X", Action::Cut), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), rule()]);
                     if cell.is_some() {
                         o.extend(self.table_options());
+                        o.extend(self.cell_menu());
                         o.push(rule());
                     }
                     o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false)))]);
+                    o.extend(self.shape_options(id));
                     o.push(if multiline { op("Agrupar", "", Action::Impress(Op::Group)) } else { op("Desagrupar", "", Action::Impress(Op::Ungroup)) });
                     o.extend([op("Animación…", "", Action::Impress(Op::AnimationMenu)), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
                 }

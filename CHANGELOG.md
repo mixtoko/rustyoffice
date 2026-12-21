@@ -9,6 +9,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   and a clipboard that carries tables, images and shapes to and from other programs.
 
 ### RustyWriter
+- Superscript, subscript and a Character dialog (small capitals, capitals, letter spacing, kinds and
+  colour of underline, double strikethrough, hidden text), change case (Shift+F3) and a format brush.
+- A library of bullets and numbers, lists made to measure by level, numbered headings (1, 1.1,
+  1.1.1) tied to the heading styles, and formatting marks (Ctrl+F10).
 - Alphabetical index: mark entries and subentries (Insert > Index Entry), then build or update the
   index with page numbers and letter headings; kept as Word `XE`/`INDEX` fields and LibreOffice
   alphabetical indexes.
@@ -41,6 +45,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   tab-separated text; HTML tables from spreadsheets and web pages paste as cells.
 
 ### RustyImpress and RustyDraw
+- Exact position, size, rotation, text margins, columns, shadow, transparency and rounded corners (F4); picture cropping; paragraph spacing, indents and numbering; duplicate with offset.
+- The Character dialog, letter case and format brush of the documents also work on slides and drawings.
+- Table styles, cell borders and fills, merged and split cells; links to slides and click actions in the show; slide comments. All kept in PPTX, ODP and ODG.
 - Text animations build paragraph by paragraph (by 1st, 2nd or 3rd level), in the show, PPTX and ODP.
 - Trigger animations start on a click on another shape.
 - Many more entrance, exit and emphasis effects and motion paths (lines, arcs, curves, shapes or
@@ -55,11 +62,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   charts and pictures copy out as PNG.
 
 ### Every app
+- The font list has every installed font, drawn with itself, with search and recent ones; any size
+  and any colour.
+- LibreOffice's keyboard shortcuts in each interface language: in English Ctrl+N is now New and
+  Ctrl+K a hyperlink (before, bold and italic). Spanish keeps its own, or takes LibreOffice's in
+  Preferences. Help > Keyboard Shortcuts lists them, and menus and tooltips show the real ones.
 - Charts are kept as real, editable charts in ODS, ODT and ODP, in both directions: type, series,
   ranges, titles, axes, legend, labels, colours, position and size. In ODS they follow the cells.
 - Old `.doc`, `.xls` and `.ppt` files with a password open with it (XOR, RC4 and RC4 CryptoAPI) and
   are saved in the modern format, encrypted with the same password. Workbooks with Excel's default
-  password open without asking.
+  password (`.xls` and `.xlsx`) open without asking.
+- "Password to modify" and "read-only recommended" are honoured in Word, Excel, PowerPoint and
+  OpenDocument files: they open read-only until unlocked, and can be set or removed when saving.
+- Recovery copies and autosave work for documents with a password, encrypted with it.
 - Screen readers through AccessKit: Orca on Linux, NVDA and Narrator on Windows, VoiceOver on
   macOS, built only when a reader asks. Menus, toolbars, tabs, status bar, dialogs, the Writer
   page, the active Calc cell and the current slide are exposed; password fields never reveal

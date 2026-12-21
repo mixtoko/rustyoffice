@@ -167,7 +167,7 @@ impl App {
         let custom = p.path.extension().map(|e| e.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
         let (b, ext) = match &p.view {
             View::Slides(_) => {
-                self.prepare_slides()?;
+                self.load_slides()?;
                 let p = &mut self.tabs[i];
                 let View::Slides(v) = &mut p.view else { unreachable!() };
                 (v.bytes()?, if matches!(custom.as_str(), "pptm" | "potm") { "pptm" } else { "pptx" })
@@ -178,11 +178,11 @@ impl App {
                 (std::fs::read(&p.path).map_err(|e| e.to_string())?, ext)
             }
             View::Word(_) => {
-                self.prepare_word()?;
+                self.load_word()?;
                 (self.tabs[i].bytes()?, if matches!(custom.as_str(), "docm" | "dotm") { "docm" } else { "docx" })
             }
             View::Sheet(_) => {
-                if !self.can_edit() {
+                if !self.load_editing() {
                     return Err(self.tabs[i].note.clone().unwrap_or_else(|| "no se puede leer entero".into()));
                 }
                 if self.tabs[i].editor.as_ref().is_some_and(|e| e.is_csv()) {
