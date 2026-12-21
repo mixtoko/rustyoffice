@@ -4,7 +4,7 @@
 El archivo está dañado ({}).	The file is damaged ({}).
 El archivo está dañado o no es válido: {}.	The file is damaged or not valid: {}.
 El archivo tiene contraseña o usa un formato antiguo con otra extensión.	The file has a password or is an old format with another extension.
-El archivo tiene contraseña: Oficina todavía no abre archivos cifrados.	The file has a password: this kind of encryption is not supported yet.
+El archivo tiene contraseña.	The file has a password.
 No se pudo leer el archivo: {}.	The file could not be read: {}.
 no existe	it does not exist
 no tienes permiso	you do not have permission
