@@ -8,6 +8,8 @@ use std::fmt::Write as _;
 use std::io::{Cursor, Write};
 use zip::write::SimpleFileOptions;
 
+pub mod in_text;
+
 const NS: &str = concat!(
     r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" "#,
     r#"xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" "#,
@@ -417,22 +419,7 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     }
     let other = p.masters.first().map(|x| x.other.clone()).unwrap_or_default();
     let standard = level_props(&Level { bullet: None, margin_left: None, indent: None, ..other }, &mut ctx, true);
-    let mut objects = String::new();
-    for (i, g) in ctx.com.gradients.iter().enumerate() {
-        let _ = write!(objects, "<draw:gradient draw:name=\"Degradado{}\" {g}</draw:gradient>", i + 1);
-    }
-    for (i, t) in ctx.com.tramas.iter().enumerate() {
-        objects += &t.replace("{}", &format!("Trama{}", i + 1));
-    }
-    for (n, h) in &ctx.com.images {
-        let _ = write!(objects, "<draw:fill-image draw:name=\"{n}\" xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");
-    }
-    for pu in &ctx.com.arrowheads {
-        objects += marker_def(*pu);
-    }
-    for g in &ctx.com.dashes {
-        objects += dash_def(*g);
-    }
+    let objects = definitions(ctx.com);
     let fonts: String = ctx.com.fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", xml_escape(f), xml_escape(&quotes(f)))).collect();
     let (pw, ph) = (cm(p.width), cm(p.height));
     let orient = if p.width >= p.height { "landscape" } else { "portrait" };
@@ -446,6 +433,27 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
         ctx.auto.xml(),
         super::extras::layer_set_xml(&p.layers)
     )
+}
+
+/// Gradients, hatches, images, arrowheads and dashes, for `office:styles`.
+fn definitions(com: &CommonStyles) -> String {
+    let mut objects = String::new();
+    for (i, g) in com.gradients.iter().enumerate() {
+        let _ = write!(objects, "<draw:gradient draw:name=\"Degradado{}\" {g}</draw:gradient>", i + 1);
+    }
+    for (i, t) in com.tramas.iter().enumerate() {
+        objects += &t.replace("{}", &format!("Trama{}", i + 1));
+    }
+    for (n, h) in &com.images {
+        let _ = write!(objects, "<draw:fill-image draw:name=\"{n}\" xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>");
+    }
+    for pu in &com.arrowheads {
+        objects += marker_def(*pu);
+    }
+    for g in &com.dashes {
+        objects += dash_def(*g);
+    }
+    objects
 }
 
 fn marker_def(p: ArrowHead) -> &'static str {

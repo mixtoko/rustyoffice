@@ -5,6 +5,8 @@ use super::model::*;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write;
 
+mod shapes;
+
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 const NAMESPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" office:version=\"1.3\"";
 
@@ -52,6 +54,9 @@ struct OdtWriter<'a> {
     /// MathML of each formula object, in order.
     formulas: Vec<Vec<u8>>,
     charts: Vec<String>,
+    drawings: shapes::Drawings,
+    /// Some shape has its text from the document: LibreOffice wants the style `Frame`.
+    frame_style: bool,
     next_table: u32,
     next_section: u32,
     next_comment: u32,
@@ -87,6 +92,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         next_frame: 1,
         formulas: vec![],
         charts: vec![],
+        drawings: Default::default(),
+        frame_style: false,
         next_table: 1,
         next_section: 1,
         next_comment: 1,
@@ -494,6 +501,10 @@ impl OdtWriter<'_> {
                 let levels = self.levels(l, false);
                 let _ = write!(o, "<text:list-style style:name=\"{}\">{levels}</text:list-style>", xml_escape(&self.lists[i]));
             }
+        }
+        o.push_str(&self.drawings.definitions.xml());
+        if self.frame_style {
+            o.push_str("<style:style style:name=\"Frame\" style:family=\"graphic\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/></style:style>");
         }
         o.push_str(&super::typography::odt_line_numbering_xml(d));
         o.push_str("<text:notes-configuration text:note-class=\"footnote\" style:num-format=\"1\" text:start-value=\"0\" text:footnotes-position=\"page\" text:start-numbering-at=\"document\"/><text:notes-configuration text:note-class=\"endnote\" style:num-format=\"i\" text:start-value=\"0\"/>");
@@ -967,6 +978,7 @@ impl OdtWriter<'_> {
                 }
                 Ins::TextBox(c) => self.text_box(c, o),
                 Ins::Label(r) => self.label(r, o),
+                Ins::Figure(f) => self.figure(f, o),
                 Ins::CommentStart(k) => {
                     let Some(c) = self.d.comments.get(*k) else { continue };
                     let point = matches!(ins.get(i), Some(Ins::CommentEnd(m)) if m == k);
@@ -1049,7 +1061,13 @@ impl OdtWriter<'_> {
     }
     /// Style of a frame and its anchor and position attributes.
     fn frame(&mut self, anchor: Option<&Anchor>, extra: &str) -> (String, String) {
-        let (props, attrs) = match anchor {
+        let (props, attrs) = Self::placement(anchor);
+        let st = self.pool().set("graphic", "fr", None, "", &format!("<style:graphic-properties {props}{extra}/>"));
+        (st, attrs)
+    }
+    /// Properties and attributes that say where something goes.
+    fn placement(anchor: Option<&Anchor>) -> (String, String) {
+        match anchor {
             None => ("style:vertical-pos=\"top\" style:vertical-rel=\"baseline\"".to_string(), " text:anchor-type=\"as-char\"".to_string()),
             Some(a) => {
                 let wrap = match a.fitting {
@@ -1094,9 +1112,7 @@ impl OdtWriter<'_> {
                     format!(" text:anchor-type=\"{anchor_type}\" svg:x=\"{}\" svg:y=\"{}\"", pt(a.x), pt(a.y)),
                 )
             }
-        };
-        let st = self.pool().set("graphic", "fr", None, "", &format!("<style:graphic-properties {props}{extra}/>"));
-        (st, attrs)
+        }
     }
     fn image(&mut self, im: &Image, o: &mut String) {
         let Some(path) = self.media_path(im.middle) else { return };

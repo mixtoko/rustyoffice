@@ -5,6 +5,8 @@ use super::odt_read::extension;
 use ooxml::{Package, Relationships};
 use std::collections::HashMap;
 
+mod shapes;
+
 fn tw(s: &str) -> Option<f32> {
     s.trim().parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| (v / 20.).clamp(-1e5, 1e5))
 }
@@ -26,7 +28,10 @@ struct OpenField {
     link: bool,
 }
 
-struct L {
+struct L<'b> {
+    /// The whole file, for the reader of shapes.
+    bytes: &'b [u8],
+    shapes: Option<crate::slides::read_pptx::in_text::Shapes<'b>>,
     doc: Doc,
     q: Package,
     rels: Relationships,
@@ -68,6 +73,8 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     let body = root.child("w:body").filter(|_| root.n == "w:document").ok_or("No es un documento de Word.")?;
     let rels = q.relationships(&part);
     let mut l = L {
+        bytes: b,
+        shapes: None,
         doc: Doc::default(),
         q,
         rels,
@@ -118,7 +125,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     Ok(l.doc)
 }
 
-impl L {
+impl L<'_> {
     fn xml(&mut self, n: &str) -> Option<E> {
         let b = self.q.part(n).ok()?;
         dom::read(&b).ok()
@@ -831,6 +838,10 @@ impl L {
             return None;
         }
         let d = r.target.clone();
+        self.medium_at(d)
+    }
+    /// Index of the picture in that part.
+    fn medium_at(&mut self, d: String) -> Option<usize> {
         if let Some(i) = self.media.get(&d) {
             return Some(*i);
         }
@@ -848,6 +859,7 @@ impl L {
         let width = ext.and_then(|e| e.attr("cx")).and_then(emu).unwrap_or(72.).clamp(1., 5000.);
         let height = ext.and_then(|e| e.attr("cy")).and_then(emu).unwrap_or(72.).clamp(1., 5000.);
         let description = frame.child("wp:docPr").and_then(|p| p.attr("descr")).unwrap_or("").to_string();
+        let name = frame.child("wp:docPr").and_then(|p| p.attr("name")).unwrap_or("");
         let anchor = if frame.is("wp:anchor") {
             let pos = |k: &str| frame.child(k);
             let (ph, pv) = (pos("wp:positionH"), pos("wp:positionV"));
@@ -904,7 +916,7 @@ impl L {
             return Some(Ins::Image(Image { middle, width, height, anchor, description, washout }));
         }
         if let Some(w) = gd.child("wps:wsp") {
-            if let Some(t) = w.path(&["wps:txbx", "w:txbxContent"]) {
+            if let Some(t) = w.path(&["wps:txbx", "w:txbxContent"]).filter(|_| shapes::is_text_box(w)) {
                 let fields = std::mem::take(&mut self.fields);
                 let blocks = self.blocks(t);
                 self.fields = fields;
@@ -918,8 +930,10 @@ impl L {
                 });
                 return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks })));
             }
-            self.doc.warn("Las formas de dibujo no se guardan en ODT.");
-            return None;
+            return self.figure(w, (width, height), anchor, name, description);
+        }
+        if let Some(g) = gd.child("wpg:wgp") {
+            return self.figure(g, (width, height), anchor, name, description);
         }
         if gd.find("c:chart").is_some() || gd.attr("uri").is_some_and(|u| u.contains("chart")) {
             if let Some(c) = self.chart(gd, (width, height)) {
@@ -938,7 +952,7 @@ impl L {
         let r = self.rels.get(gd.find("c:chart")?.attr("r:id")?).filter(|r| !r.external)?;
         let path = r.target.clone();
         if self.theme.is_none() {
-            let t = self.theme_path.take().and_then(|p| self.q.xml(&p).ok());
+            let t = self.theme_path.clone().and_then(|p| self.q.xml(&p).ok());
             self.theme = Some(t.map(|t| ooxml::theme::Theme::read(&t)).unwrap_or_default());
         }
         super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size)

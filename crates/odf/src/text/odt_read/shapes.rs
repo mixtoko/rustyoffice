@@ -1,0 +1,289 @@
+//! Drawing shapes of an ODT. They are read all together, the first time one is found, by the
+//! reader of ODF drawings; their text is read here, as the rest of the document.
+use super::*;
+use crate::slides::dom::{El, Node};
+use crate::slides::model::{Kind, Shape};
+use crate::slides::read_odp::in_text;
+use crate::slides::Zip;
+
+/// Most shapes of a document, counting those inside groups.
+const MAX_SHAPES: usize = 20_000;
+
+/// Shapes already read, waiting for the place where they are.
+#[derive(Default)]
+pub(super) struct Shapes<'a> {
+    by_element: HashMap<*const E, Shape>,
+    /// The element of each shape, by the number it has in `Shape::id`.
+    elements: Vec<&'a E>,
+    /// Index in `Doc::media` of each picture; `usize::MAX` if it could not be read.
+    media: Vec<usize>,
+}
+
+/// Is it a drawing shape? Frames are not, except inside a group.
+pub(super) fn is_shape(n: &str) -> bool {
+    matches!(
+        n,
+        "draw:custom-shape" | "draw:rect" | "draw:ellipse" | "draw:circle" | "draw:line" | "draw:g" | "draw:polygon" | "draw:regular-polygon" | "draw:path" | "draw:connector" | "draw:polyline" | "draw:measure" | "draw:caption" | "dr3d:scene" | "draw:control"
+    )
+}
+
+/// Top-level shapes under `e`: also those in the text of another shape.
+fn find<'a>(e: &'a E, in_group: bool, v: &mut Vec<&'a E>) {
+    for c in e.elems() {
+        if is_shape(&c.n) {
+            if !in_group && !is_fontwork(c) {
+                v.push(c);
+            }
+            find(c, c.is("draw:g"), v);
+        } else {
+            find(c, in_group && c.is("draw:a"), v);
+        }
+    }
+}
+
+/// A shape as the reader of drawings wants it: numbered, and with its text only as a sign that
+/// there is some.
+fn drawing<'a>(e: &'a E, elements: &mut Vec<&'a E>) -> El {
+    let mut r = El { n: e.n.clone(), a: vec![], h: vec![] };
+    let shape = is_shape(&e.n) || e.is("draw:frame");
+    r.a = e.a.iter().filter(|(k, _)| !shape || !matches!(k.as_str(), "draw:id" | "xml:id" | "draw:start-shape" | "draw:end-shape" | "draw:layer")).cloned().collect();
+    if shape {
+        r.a.push(("draw:id".into(), elements.len().to_string()));
+        elements.push(e);
+    }
+    for h in &e.h {
+        match h {
+            H::T(t) => r.h.push(Node::T(t.clone())),
+            H::E(c) if c.n.starts_with("text:") || c.is("table:table") => {
+                if !c.h.is_empty() {
+                    let mut p = El::new("text:p");
+                    p.h.push(Node::T("x".into()));
+                    r.h.push(Node::E(p));
+                }
+            }
+            H::E(c) if elements.len() < MAX_SHAPES || !is_shape(&c.n) => r.h.push(Node::E(drawing(c, elements))),
+            _ => {}
+        }
+    }
+    r
+}
+
+/// The graphic styles and the definitions they name.
+fn styles(root: Option<&E>, name: &str) -> El {
+    let mut r = El::new(name);
+    for e in root.into_iter().flat_map(|r| r.elems()) {
+        let graphic = e.attr("style:family") == Some("graphic");
+        if graphic || e.n.starts_with("draw:") {
+            r.h.push(Node::E(copy(e)));
+        }
+    }
+    r
+}
+fn copy(e: &E) -> El {
+    El { n: e.n.clone(), a: e.a.clone(), h: e.h.iter().map(|h| match h { H::E(c) => Node::E(copy(c)), H::T(t) => Node::T(t.clone()) }).collect() }
+}
+
+/// Calls `g` with a shape and all those inside it.
+pub(in crate::text) fn each(f: &mut Shape, g: &mut dyn FnMut(&mut Shape)) {
+    g(f);
+    if let Kind::Group(v) = &mut f.kind {
+        v.iter_mut().for_each(|h| each(h, g));
+    }
+}
+
+/// Changes the index of every picture of a shape.
+pub(in crate::text) fn remap(f: &mut Shape, m: &dyn Fn(usize) -> usize) {
+    each(f, &mut |f| {
+        if let Kind::Image { middle, .. } = &mut f.kind {
+            *middle = m(*middle);
+        }
+        if let Some(crate::slides::model::Fill::Image { middle, .. }) = &mut f.fill {
+            *middle = m(*middle);
+        }
+    });
+}
+
+impl<'a> Reader<'a> {
+    fn read_shapes(&mut self) {
+        let mut tops = vec![];
+        if let Some(b) = self.content.child("office:body") {
+            find(b, false, &mut tops);
+        }
+        let body = tops.len();
+        self.master_pages.iter().for_each(|m| find(m, false, &mut tops));
+        if tops.len() > MAX_SHAPES {
+            self.doc.warn("El documento tiene demasiadas formas: algunas no se ven.");
+            tops.truncate(MAX_SHAPES);
+        }
+        let mut found = Shapes::default();
+        let flat = self.q.is_none();
+        let mut jobs: Vec<(El, bool)> = vec![];
+        for (i, e) in tops.iter().enumerate() {
+            let mut job = El::new("office:text");
+            job.h.push(Node::E(drawing(e, &mut found.elements)));
+            jobs.push((job, i >= body && !flat));
+        }
+        let root = |automatic: Option<&E>, common: Option<&E>| {
+            let mut r = El::new("office:document");
+            r.h = vec![Node::E(styles(common, "office:styles")), Node::E(styles(automatic, "office:automatic-styles"))];
+            r
+        };
+        let find_root = |n: &str| self.roots_s.iter().find(|r| r.is(n)).copied();
+        let mut content = root(self.auto_c, None);
+        let mut common = root(find_root("office:automatic-styles"), find_root("office:styles"));
+        // The pictures of a flat ODT are in the XML: they are taken out to a package.
+        let package;
+        let bytes: &[u8] = match self.bytes {
+            Some(b) => b,
+            None => {
+                let (mut images, mut total) = (vec![], 0);
+                let mut all = jobs.iter_mut().map(|j| &mut j.0).chain([&mut content, &mut common]);
+                if all.any(|e| crate::slides::extract_binaries(e, &mut images, &mut total).is_err()) {
+                    self.doc.warn("Las formas de dibujo no se ven.");
+                    return;
+                }
+                package = crate::text::zip(images, false).unwrap_or_default();
+                &package
+            }
+        };
+        let Ok(mut z) = Zip::from_bytes(bytes) else { return };
+        let r = in_text::read(&content, &common, &jobs, &mut z);
+        for m in &r.media {
+            let i = match (self.media.get(&m.origin), z.read(&m.origin)) {
+                (Some(i), _) => *i,
+                (None, Some(data)) => {
+                    let i = self.add_media(data, Some(&m.origin));
+                    if !flat {
+                        self.media.insert(m.origin.clone(), i);
+                    }
+                    i
+                }
+                _ => usize::MAX,
+            };
+            found.media.push(i);
+        }
+        for w in r.warnings {
+            let mut c = w.chars();
+            let w: String = c.next().into_iter().flat_map(|f| f.to_uppercase()).chain(c).chain(['.']).collect();
+            self.doc.warn(&w);
+        }
+        for (e, f) in tops.into_iter().zip(r.shapes) {
+            if let Some(f) = f {
+                found.by_element.insert(e, f);
+            }
+        }
+        self.shapes = Some(found);
+    }
+
+    /// The shape of an element, with its text and its place.
+    pub(super) fn figure(&mut self, e: &'a E) -> Option<Ins> {
+        if self.shapes.is_none() {
+            self.read_shapes();
+        }
+        let all = self.shapes.get_or_insert_default();
+        // The same element may come twice: in a deletion, or in the header of several pages.
+        let Some(mut shape) = all.by_element.get(&(e as *const E)).cloned() else {
+            self.doc.warn("Alguna forma de dibujo no se ve.");
+            return None;
+        };
+        let media = std::mem::take(&mut all.media);
+        remap(&mut shape, &|i| media.get(i).copied().unwrap_or(usize::MAX));
+        let elements = std::mem::take(&mut all.elements);
+        let mut with_text = vec![];
+        each(&mut shape, &mut |f| {
+            if let Some(i) = f.id.take().filter(|_| f.text.is_some()) {
+                if let Some(e) = elements.get(i as usize) {
+                    f.id = Some(i);
+                    with_text.push((i, *e));
+                }
+            }
+            if let Some(t) = &mut f.text {
+                t.paragraphs.clear();
+            }
+        });
+        if let Some(s) = &mut self.shapes {
+            (s.media, s.elements) = (media, elements);
+        }
+        let texts = with_text.into_iter().map(|(i, e)| (i, self.shape_text(e))).collect();
+        let mut anchor = self.anchor_of(e);
+        if let Some(a) = &mut anchor {
+            // Lines, groups and turned shapes say where they are in other ways.
+            let points = |v: i64| (v as f64 / crate::slides::model::PT) as f32;
+            (a.x, a.y) = (points(shape.bbox.x), points(shape.bbox.y));
+            if self.graphic(e).iter().all(|s| s.child("style:graphic-properties").is_none_or(|p| p.attr("style:wrap").is_none())) {
+                a.fitting = Wrap::InFront;
+            }
+        }
+        Some(Ins::Figure(Box::new(Figure { shape, texts, anchor })))
+    }
+
+    /// The graphic style of a shape and those it comes from.
+    fn graphic(&self, e: &E) -> Vec<&'a E> {
+        let mut v = vec![];
+        let mut g = e.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
+        while let Some(s) = g.filter(|_| v.len() < 12) {
+            v.push(s);
+            g = s.attr("style:parent-style-name").and_then(|p| self.common.get(&("graphic", p)).copied());
+        }
+        v
+    }
+
+    /// Paragraphs of a shape. Those without a style of the document take the formatting of the shape.
+    fn shape_text(&mut self, e: &'a E) -> Vec<Block> {
+        let mut chain: Vec<&'a E> = e.attr("draw:text-style-name").and_then(|n| self.style_el("paragraph", n)).into_iter().collect();
+        chain.extend(self.graphic(e));
+        let (mut pp, mut pc) = (PropP::default(), PropC::default());
+        for s in chain.iter().rev() {
+            if let Some(p) = s.child("style:paragraph-properties") {
+                let p = self.para_props_of(p, 0.);
+                pp.align = p.align.or(pp.align);
+                pp.left = p.left.or(pp.left);
+                pp.right = p.right.or(pp.right);
+                pp.first_line = p.first_line.or(pp.first_line);
+            }
+            if let Some(t) = s.child("style:text-properties") {
+                let t = self.rp_of(t, 12.);
+                pc.over(&t);
+            }
+        }
+        let outside = std::mem::take(&mut self.loose);
+        let mut v = vec![];
+        let inside = e.elems().find(|c| c.n.ends_with(":text-box")).unwrap_or(e);
+        for c in inside.elems().filter(|c| !is_shape(&c.n)) {
+            let own = match c.attr("text:style-name") {
+                Some(n) => self.auto("paragraph", n).is_none_or(|a| a.attr("style:parent-style-name").is_some()),
+                None => !matches!(c.n.as_str(), "text:p" | "text:h"),
+            };
+            let mut b = self.block(c);
+            if !own {
+                for x in &mut b {
+                    if let Block::P(p) = x {
+                        inherit(p, &pp, &pc);
+                    }
+                }
+            }
+            v.extend(b);
+        }
+        self.loose = outside;
+        v
+    }
+}
+
+/// Puts under the formatting of a paragraph that of its shape.
+fn inherit(p: &mut Paragraph, pp: &PropP, pc: &PropC) {
+    p.pp.align = p.pp.align.or(pp.align);
+    p.pp.left = p.pp.left.or(pp.left);
+    p.pp.right = p.pp.right.or(pp.right);
+    p.pp.first_line = p.pp.first_line.or(pp.first_line);
+    let under = |x: &mut PropC| {
+        let mut b = pc.clone();
+        b.over(x);
+        *x = b;
+    };
+    under(&mut p.pc);
+    for i in &mut p.ins {
+        if let Ins::Text { pc, .. } | Ins::Tab { pc } | Ins::Field { pc, .. } = i {
+            under(pc);
+        }
+    }
+}

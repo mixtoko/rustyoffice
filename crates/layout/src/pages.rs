@@ -439,6 +439,15 @@ impl<'a> Engine<'a> {
                     r.put(q, c[0], c[1]);
                 }
             }
+            Drawing::Art(a) => {
+                let (under, over) = crate::art::draw(a, w, h);
+                r.cmds = under;
+                if let Some(d) = &a.inside {
+                    let q = self.object(d, w, h);
+                    r.put(q, 0., 0.);
+                }
+                r.cmds.extend(over);
+            }
             Drawing::Figure { geometry, background, border, inside } => {
                 let v = render::geometry::preset(geometry, &|_| None, w, h).or_else(|| render::geometry::preset("rect", &|_| None, w, h)).unwrap_or_default();
                 let shapes: Vec<render::Figure> = v

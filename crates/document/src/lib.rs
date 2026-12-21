@@ -1,4 +1,5 @@
 //! Model of a Word document with all properties already resolved. Measurements in points.
+pub mod art;
 mod styles;
 mod formulas;
 pub mod merge;
@@ -417,6 +418,8 @@ pub enum Drawing {
     Line { thickness: f32, color: Color, rise: bool },
     /// Pieces with their position (x, y, width, height) inside the group.
     Group(Vec<([f32; 4], Drawing)>),
+    /// Shape with everything DrawingML can say.
+    Art(Box<art::Art>),
     /// Shape with its outline (the DrawingML `prst`) and, on top, what it carries: text or image.
     Figure { geometry: Arc<str>, background: Option<Color>, border: Option<(f32, Color)>, inside: Option<Box<Drawing>> },
     /// Text stretched to the box and turned `rotation` degrees anticlockwise: watermarks and WordArt.
@@ -586,6 +589,7 @@ pub fn paragraphs<'a>(b: &'a [Block], f: &mut dyn FnMut(&'a Paragraph)) {
             Drawing::Rect { blocks, .. } => paragraphs(blocks, f),
             Drawing::Group(v) => v.iter().for_each(|x| drawing(&x.1, f)),
             Drawing::Figure { inside: Some(d), .. } => drawing(d, f),
+            Drawing::Art(a) => a.inside.iter().for_each(|d| drawing(d, f)),
             _ => {}
         }
     }

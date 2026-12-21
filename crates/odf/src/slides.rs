@@ -5,16 +5,16 @@
 mod animations;
 mod connectors;
 mod charts;
-mod dom;
+pub(crate) mod dom;
 pub mod extras;
 pub mod svg_import;
-mod write_odp;
-mod write_pptx;
+pub(crate) mod write_odp;
+pub(crate) mod write_pptx;
 mod geometry;
 mod hatch;
-mod read_odp;
-mod read_pptx;
-mod model;
+pub(crate) mod read_odp;
+pub(crate) mod read_pptx;
+pub(crate) mod model;
 mod show;
 mod media;
 #[cfg(test)]
@@ -123,7 +123,7 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
 
 /// Replaces each `office:binary-data` with a separate image (`Pictures/planoN.ext`) pointed to by
 /// the `xlink:href` of its element, as in a packaged ODF.
-fn extract_binaries(e: &mut dom::El, outside: &mut Vec<(String, Vec<u8>)>, total: &mut usize) -> Result<(), String> {
+pub(crate) fn extract_binaries(e: &mut dom::El, outside: &mut Vec<(String, Vec<u8>)>, total: &mut usize) -> Result<(), String> {
     if let Some(i) = e.h.iter().position(|h| matches!(h, dom::Node::E(x) if x.n == "office:binary-data")) {
         if let dom::Node::E(b) = e.h.remove(i) {
             if let Some(data) = crate::text::base64(&b.text()).filter(|d| !d.is_empty()) {
@@ -162,7 +162,7 @@ pub(crate) struct Zip<'b> {
 }
 
 impl<'b> Zip<'b> {
-    fn from_bytes(b: &'b [u8]) -> Result<Zip<'b>, String> {
+    pub(crate) fn from_bytes(b: &'b [u8]) -> Result<Zip<'b>, String> {
         let z = zip::ZipArchive::new(Cursor::new(b)).map_err(|_| "El archivo está dañado o no es una presentación.".to_string())?;
         let mut names = vec![];
         for i in 0..z.len().min(100_000) {

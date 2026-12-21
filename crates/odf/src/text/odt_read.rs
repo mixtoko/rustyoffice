@@ -3,6 +3,10 @@ use super::dom::{self, E, H};
 use super::model::*;
 use std::collections::HashMap;
 
+mod shapes;
+pub(super) use shapes::{each, remap};
+use shapes::is_shape;
+
 /// Repeated rows, columns and cells: a hostile file could ask for millions.
 const MAX_REPEATED: usize = 1024;
 /// Cells in the whole document.
@@ -45,6 +49,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     let content = content?;
     let settings = if q.exists("settings.xml") { q.part("settings.xml").unwrap_or_default() } else { vec![] };
     let mut l = Reader::new(&content, &styles, &meta, Some(q));
+    l.bytes = Some(b);
     l.absolute_tabs = absolute_tabs(&settings);
     l.page_zero = page_zero(&content);
     l.read_all(&styles)?;
@@ -73,6 +78,9 @@ struct Reader<'a> {
     page_zero: bool,
     doc: Doc,
     q: Option<ooxml::Package>,
+    /// The package, as the reader of shapes wants it; `None` in a flat ODT.
+    bytes: Option<&'a [u8]>,
+    shapes: Option<shapes::Shapes<'a>>,
     content: &'a E,
     meta: &'a E,
     fonts: HashMap<String, String>,
@@ -120,6 +128,8 @@ impl<'a> Reader<'a> {
             page_zero: false,
             doc: Doc::default(),
             q,
+            bytes: None,
+            shapes: None,
             content,
             meta,
             fonts: HashMap::new(),
@@ -717,7 +727,7 @@ impl<'a> Reader<'a> {
             "text:index-title" => c.elems().for_each(|y| self.in_body(y)),
             "draw:frame" | "draw:a" => {
                 let mut v = vec![];
-                self.inline(c, &Ctx::default(), &mut v, &mut true);
+                self.element(c, &Ctx::default(), &mut v, &mut true);
                 self.loose.extend(v);
             }
             _ => {
@@ -773,7 +783,7 @@ impl<'a> Reader<'a> {
             }
             "draw:frame" | "draw:a" => {
                 let mut v = vec![];
-                self.inline(c, &Ctx::default(), &mut v, &mut true);
+                self.element(c, &Ctx::default(), &mut v, &mut true);
                 self.loose.extend(v);
                 vec![]
             }
@@ -782,8 +792,9 @@ impl<'a> Reader<'a> {
                 self.loose.push(Ins::Label(Box::new(r)));
                 vec![]
             }
-            "draw:custom-shape" | "draw:rect" | "draw:ellipse" | "draw:line" | "draw:g" | "draw:polygon" | "draw:path" | "draw:connector" | "draw:polyline" => {
-                self.doc.warn("Las formas de dibujo no se ven.");
+            n if is_shape(n) => {
+                let f = self.figure(c);
+                self.loose.extend(f);
                 vec![]
             }
             _ => vec![],
@@ -993,8 +1004,9 @@ impl<'a> Reader<'a> {
                 }
             }
             "draw:custom-shape" if is_fontwork(x) => o.push(Ins::Label(Box::new(self.label(x)))),
-            "draw:custom-shape" | "draw:rect" | "draw:ellipse" | "draw:line" | "draw:g" | "draw:polygon" | "draw:path" | "draw:connector" | "draw:polyline" | "draw:circle" | "draw:measure" => {
-                self.doc.warn("Las formas de dibujo no se ven.");
+            n if is_shape(n) => {
+                let f = self.figure(x);
+                o.extend(f);
             }
             "office:annotation" => {
                 let author = x.child("dc:creator").map(|t| t.text()).unwrap_or_default();

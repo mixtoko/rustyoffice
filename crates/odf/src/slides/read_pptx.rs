@@ -6,6 +6,8 @@ use ooxml::xml::Node;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+pub mod in_text;
+
 struct Rel {
     kind: String,
     target: String,
