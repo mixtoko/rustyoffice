@@ -142,7 +142,7 @@ fn through_the_editor() {
 fn garbage_does_not_hang() {
     let t = std::time::Instant::now();
     let many = |s: &str| s.repeat(20_000);
-    for s in [many("["), many("*a "), many("**a_"), many("<u>"), many("`a``"), many("> "), many("- "), many("<b><i>"), many("<div><table><td>"), many("![a]("), many("[a]"), many("<pre>"), many("&a"), many("$a"), many("<svg>"), many("|-"), many("<ul><li>"), many("~~a"), "\u{0}<\u{fffe}&#x0;".into(), many("[^a]: x\n"), many("1. a\n\n"), many("</p>")] {
+    for s in [many("["), many("*a "), many("**a_"), many("<u>"), many("`a``"), many("> "), many("- "), many("<b><i>"), many("<div><table><td>"), many("![a]("), many("[a]"), many("<pre>"), many("&a"), many("$a"), many("<svg>"), many("|-"), many("<ul><li>"), many("~~a"), "\u{0}<\u{fffe}&#x0;".into(), many("[^a]: x\n"), many("1. a\n\n"), many("</p>"), "<blockquote>".repeat(300) + "x" + &"</blockquote>".repeat(300)] {
         for f in [Format::Text, Format::Markdown, Format::Html] {
             let (docx, _) = to_docx(s.as_bytes(), f).unwrap();
             assert!(Package::from_bytes(docx).is_ok());

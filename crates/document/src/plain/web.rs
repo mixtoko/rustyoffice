@@ -81,6 +81,7 @@ struct Open {
     name: String,
     /// The one before it.
     style: Style,
+    quote: u8,
 }
 
 struct Table {
@@ -307,7 +308,7 @@ impl Reader {
         for o in self.open.split_off(i).into_iter().rev() {
             self.style = o.style;
             match o.name.as_str() {
-                "blockquote" => self.quote -= 1,
+                "blockquote" => self.quote = o.quote,
                 "ul" | "ol" | "menu" => {
                     self.lists.pop();
                     self.item = None;
@@ -385,7 +386,7 @@ impl Reader {
             return;
         }
         self.attributes |= ["class", "id", "style"].iter().any(|a| attribute(tag, a).is_some_and(|v| !(*a == "style" && v.trim().starts_with("text-align") && !v.contains([';'])) && !(n == "code" && v.starts_with("language-"))));
-        self.open.push(Open { name: n.into(), style: self.style.clone() });
+        self.open.push(Open { name: n.into(), style: self.style.clone(), quote: self.quote });
         let in_cell = self.table.as_ref().is_some_and(|t| t.cell.is_some());
         let e = &mut self.style;
         match n {
@@ -407,7 +408,7 @@ impl Reader {
                     self.heading = Some(n.as_bytes()[1] - b'0');
                 }
             }
-            "blockquote" => self.quote = self.quote.saturating_add(1),
+            "blockquote" => self.quote = (self.quote + 1).min(MAX_LEVEL),
             "ul" | "ol" | "menu" => {
                 self.count += 1;
                 let first = attribute(tag, "start").and_then(|s| s.trim().parse().ok()).unwrap_or(1);

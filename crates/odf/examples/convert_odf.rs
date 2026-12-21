@@ -1,5 +1,5 @@
 //! Converts between ODF and Office from the command line, to look at the result in other programs:
-//! `cargo run -p odf --example convert -- in.odt out.docx`.
+//! `cargo run -p odf --example convert_odf -- in.odt out.docx`.
 fn main() {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let [from, to] = &a[..] else { return eprintln!("convert IN OUT") };
