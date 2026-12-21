@@ -22,7 +22,7 @@ pub enum TextFormat {
     Color(Option<u32>),
     /// A link: the attribute (`r:id` with the slide's prefix) and the relationship id;
     /// `None` removes it.
-    Link(Option<(String, String)>),
+    Link(Option<(String, String, String)>),
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum ParaFormat {
@@ -81,12 +81,13 @@ fn para(tx: &Elem, p: usize) -> Option<&Elem> {
 fn para_mut(tx: &mut Elem, p: usize) -> Option<&mut Elem> {
     tx.elems_mut().filter(|e| e.is("p")).nth(p)
 }
-/// The link at `pos` (the run it is in, or the one it ends): its relationship id and the
+/// The link at `pos` (the run it is in, or the one it ends): its `hlinkClick` and the
 /// stretch of the paragraph the same link covers.
-pub fn link_at(tx: &Elem, pos: BodyPos) -> Option<(String, BodyPos, BodyPos)> {
+pub fn link_at(tx: &Elem, pos: BodyPos) -> Option<(Elem, BodyPos, BodyPos)> {
     let p = para(tx, pos.p)?;
     // `r:id` (by its local name: hlinkClick has no other `id`).
-    let id = |k: usize| elem(p, k)?.child("rPr")?.child("hlinkClick")?.attr("id");
+    let link = |k: usize| elem(p, k)?.child("rPr")?.child("hlinkClick");
+    let id = |k: usize| link(k).map(|h| (h.attr("id"), h.attr("action")));
     let t: Vec<(usize, usize, usize)> = runs(p).into_iter().filter(|(_, a, b)| a < b).collect();
     let j = t.iter().position(|(_, a, b)| *a <= pos.i && pos.i <= *b && (pos.i < *b || *a < pos.i))?;
     let r = id(t[j].0)?;
@@ -98,7 +99,7 @@ pub fn link_at(tx: &Elem, pos: BodyPos) -> Option<(String, BodyPos, BodyPos)> {
     while b + 1 < t.len() && id(t[b + 1].0).as_ref() == Some(&r) {
         b += 1;
     }
-    Some((r, BodyPos { p: pos.p, i: t[a].1 }, BodyPos { p: pos.p, i: t[b].2 }))
+    Some((link(t[j].0)?.clone(), BodyPos { p: pos.p, i: t[a].1 }, BodyPos { p: pos.p, i: t[b].2 }))
 }
 pub fn len(tx: &Elem, p: usize) -> usize {
     para(tx, p).map_or(0, |p| p.elems().map(child_len).sum())
@@ -303,9 +304,12 @@ pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
         }
         TextFormat::Link(e) => {
             rpr.remove("hlinkClick");
-            if let Some((attr, id)) = e {
+            if let Some((attr, id, action)) = e {
                 let mut h = a.new(&name(pre, "hlinkClick"));
                 h.set_attr(attr, id);
+                if !action.is_empty() {
+                    h.set_attr("action", action);
+                }
                 insert(rpr, h, RPR_ORDER);
             }
         }

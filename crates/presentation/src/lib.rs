@@ -7,6 +7,8 @@ mod text_edit;
 mod hatch;
 mod layers;
 mod measure;
+mod link;
+pub use link::{ClickAction, JUMPS};
 mod shadow;
 pub use shadow::{Look, Shadow};
 pub use layers::LayerState;
@@ -748,8 +750,8 @@ impl Slide<'_, '_> {
             let (a, b) = ((g.x + if g.fh { g.w } else { 0. }, g.y + if g.fv { g.h } else { 0. }), (g.x + if g.fh { 0. } else { g.w }, g.y + if g.fv { 0. } else { g.h }));
             measure::decorate(a, b, tr.thickness, tr.color, self.m.fonts, &mut d.cmds);
         }
-        if let Some(u) = s.children.first().and_then(|n| n.child("cNvPr")).and_then(|c| c.child("hlinkClick")).and_then(|h| h.rel("id")).and_then(|i| rels.get(i)).filter(|r| r.external) {
-            d.links.push(PageLink { bbox, target: u.target.as_str().into() });
+        if let Some(target) = s.children.first().and_then(|n| n.child("cNvPr")).and_then(|c| c.child("hlinkClick")).and_then(|h| link::target(h, rels)) {
+            d.links.push(PageLink { bbox, target });
         }
         let real = s.child("txBody");
         let with_text = real.is_some_and(|t| t.all_items("p").any(|p| p.find("t").is_some_and(|t| !t.text.is_empty()) || p.child("fld").is_some() || p.find("m").is_some()));

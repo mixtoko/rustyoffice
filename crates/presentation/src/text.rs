@@ -161,7 +161,7 @@ impl Slide<'_, '_> {
             s if s.starts_with("+mn") => self.theme.minor.clone(),
             s => s.to_string(),
         };
-        let link = r.and_then(|r| r.child("hlinkClick")).and_then(|x| x.rel("id")).and_then(|i| self.rels.get(i)).filter(|r| r.external).map(|r| Arc::from(r.target.as_str()));
+        let link = r.and_then(|r| r.child("hlinkClick")).and_then(|h| crate::link::target(h, &self.rels));
         let fill = |d: &&Node| {
             let s = d.child("solidFill").or_else(|| d.child("gradFill").and_then(|g| g.path(&["gsLst", "gs"])))?;
             self.theme.color_alpha(s, None).map(|(c, a)| if a < 1. { ooxml::theme::mix(self.background, c, a) } else { c })

@@ -183,7 +183,7 @@ impl Editor {
             return Err(bad());
         }
         let map: Vec<(String, String)> = there.iter().cloned().zip(here.iter().cloned()).collect();
-        let t = Tree::read(rename_prefixes(&xml, &map).as_bytes()).map_err(|_| bad())?;
+        let mut t = Tree::read(rename_prefixes(&xml, &map).as_bytes()).map_err(|_| bad())?;
         let rp = &here[2];
         // Pictures and media become parts of this presentation.
         let mut relationships = Relationships::new();
@@ -207,6 +207,9 @@ impl Editor {
             self.added.push((part.clone(), ctype.to_string()));
             relationships.insert(id, ooxml::Relationship { kind, target: part, external: false });
         }
+        // Links to slides of the other presentation lead nowhere here.
+        let attr = format!("{rp}:id");
+        t.root.walk_mut(&mut |e| e.children.retain(|h| !matches!(h, Child::E(l) if l.local().starts_with("hlink") && l.attr(&attr).is_some_and(|i| !i.is_empty() && !relationships.contains_key(&i)))));
         // Shapes that use something that did not travel are left out: their references would
         // point at whatever has that name here.
         let refers = |e: &Elem| {
