@@ -155,18 +155,29 @@ struct Pending {
     paragraphs: Vec<(Elem, Elem)>,
     /// A paragraph cut in two (Enter): before, and the two halves.
     split: Vec<(Elem, Elem, Elem)>,
+    /// Two paragraphs joined in one (Backspace at the start): before, and the result.
+    join: Vec<(Elem, Elem, Elem)>,
 }
 /// Which part of the document has to be laid out again.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Change {
     Nothing,
-    /// A single body paragraph: section and block.
+    /// A single body paragraph, or text inside a single table of the body: section and block.
     Paragraph(usize, usize),
     /// A body paragraph (section and block) cut in two: it and the next block are new.
     Split(usize, usize),
+    /// A body paragraph (section and block) and the next one became one, in the place of the first.
+    Join(usize, usize),
     /// Only the comments, which do not move the text.
     Comments,
     All,
+}
+/// The paragraphs of a table without drawings, nested tables included, in reading order.
+fn cell_paragraphs(b: &mut Block, f: &mut dyn FnMut(&mut Paragraph)) {
+    match b {
+        Block::Paragraph(p) => f(p),
+        Block::Table(t) => t.rows.iter_mut().flat_map(|r| &mut r.cells).flat_map(|c| &mut c.blocks).for_each(|b| cell_paragraphs(b, f)),
+    }
 }
 /// What depends on what comes earlier in the document, or affects what comes after.
 fn depends(e: &Elem) -> bool {
@@ -693,6 +704,58 @@ impl Editor {
         self.doc.has_changes |= d.has_changes;
         Some((s, b))
     }
+    /// Like `reread_paragraph` for a paragraph inside a table of the body: only that table is read
+    /// again. Returns the section and block of the table.
+    fn reread_table(&mut self, old: &Elem, new: &Elem) -> Option<(usize, usize)> {
+        let pp = |e: &Elem| e.child("pPr").map(|p| format!("{:?}", p.to_node()));
+        if self.groups.get(&new.id) != Some(&0) || pp(old) != pp(new) {
+            return None;
+        }
+        let body = self.tree.root.child("body")?;
+        let mut path = body.path(new.id)?;
+        let top = body.at_path(&path[..1])?;
+        if path.len() < 2 || !top.is("tbl") || depends(top) || depends(old) {
+            return None;
+        }
+        path.remove(0);
+        let after = top.clone();
+        let mut before = after.clone();
+        *before.at_path_mut(&path)? = old.clone();
+        let (s, b) = self.doc.sections.iter().enumerate().find_map(|(i, s)| {
+            Some((i, s.blocks.iter().position(|b| {
+                let mut here = false;
+                if let Block::Table(_) = b {
+                    paragraphs(std::slice::from_ref(b), &mut |p| here |= p.id == new.id);
+                }
+                here
+            })?))
+        })?;
+        let mut root = self.tree.root.childless();
+        let mut alone = body.childless();
+        alone.children = vec![Child::E(before), Child::E(after)];
+        root.children.push(Child::E(alone));
+        let mut d = Document::read(&mut self.q, &self.part, &root.to_node(), &mut self.images).ok()?;
+        let mut v = std::mem::take(&mut d.sections.first_mut()?.blocks).into_iter();
+        let (Some(mut a), Some(mut n), None) = (v.next(), v.next(), v.next()) else { return None };
+        let current = self.doc.sections.get_mut(s)?.blocks.get_mut(b)?;
+        // List marks count from what comes before the table; typing does not change them.
+        let mut marks = vec![];
+        paragraphs(std::slice::from_ref(current), &mut |p| marks.push(p.mark.clone()));
+        for t in [&mut a, &mut n] {
+            let mut m = marks.iter();
+            cell_paragraphs(t, &mut |p| p.mark = m.next().cloned().flatten());
+            if m.next().is_some() {
+                return None;
+            }
+        }
+        // Only valid if reading it alone gives the same as reading it in place.
+        if format!("{a:?}") != format!("{current:?}") {
+            return None;
+        }
+        *current = n;
+        self.doc.has_changes |= d.has_changes;
+        Some((s, b))
+    }
     /// Reads only the two halves of a paragraph cut by Enter, if nothing else depends on them.
     /// Reading the whole document again took most of the time of an Enter in a long one.
     fn reread_split(&mut self, old: &Elem, a: &Elem, b: &Elem) -> Option<(usize, usize)> {
@@ -730,6 +793,75 @@ impl Editor {
             self.order.insert(*p, j);
         }
         Some((s, k))
+    }
+    /// Reads only the paragraph made of two that were together, if nothing else depends on them.
+    fn reread_join(&mut self, a: &Elem, b: &Elem, new: &Elem) -> Option<(usize, usize)> {
+        if depends(a) || depends(b) || depends(new) || self.groups.get(&a.id) != Some(&0) || self.groups.get(&b.id) != Some(&0) {
+            return None;
+        }
+        let (s, k) = self.doc.sections.iter().enumerate().find_map(|(i, s)| Some((i, s.blocks.iter().position(|x| matches!(x, Block::Paragraph(p) if p.id == a.id))?)))?;
+        let mut root = self.tree.root.childless();
+        let mut body = self.tree.root.child("body")?.childless();
+        body.children = vec![Child::E(a.clone()), Child::E(b.clone()), Child::E(new.clone())];
+        root.children.push(Child::E(body));
+        let mut d = Document::read(&mut self.q, &self.part, &root.to_node(), &mut self.images).ok()?;
+        let mut v = std::mem::take(&mut d.sections.first_mut()?.blocks).into_iter();
+        let (Some(Block::Paragraph(va)), Some(Block::Paragraph(vb)), Some(Block::Paragraph(n)), None) = (v.next(), v.next(), v.next(), v.next()) else { return None };
+        let (Block::Paragraph(ca), Block::Paragraph(cb)) = (&self.doc.sections[s].blocks[k], self.doc.sections[s].blocks.get(k + 1)?) else { return None };
+        // Lists count from what comes before, and those after would count one less.
+        if [ca, cb, &n].iter().any(|p| p.mark.is_some() || p.prop.num.is_some()) {
+            return None;
+        }
+        // Only valid if read alone they come out as read in their place.
+        if format!("{va:?}{vb:?}") != format!("{ca:?}{cb:?}") {
+            return None;
+        }
+        let i = *self.order.get(&b.id)?;
+        let bl = &mut self.doc.sections[s].blocks;
+        bl[k] = Block::Paragraph(n);
+        bl.remove(k + 1);
+        self.doc.has_changes |= d.has_changes;
+        self.ids.remove(i);
+        self.order.remove(&b.id);
+        self.groups.remove(&b.id);
+        for (j, p) in self.ids.iter().enumerate().skip(i) {
+            self.order.insert(*p, j);
+        }
+        Some((s, k))
+    }
+    /// The block that shows a paragraph of the body or of a footnote, if after changing only that
+    /// paragraph the others are the same: no numbers after it move.
+    fn only_block(&self, old: &Elem, new: &Elem, had_number: bool) -> Option<(usize, usize)> {
+        let g = *self.groups.get(&new.id)? as usize;
+        let pp = |e: &Elem| e.child("pPr").map(|p| format!("{:?}", p.to_node()));
+        if (had_number || self.paragraph(new.id)?.prop.num.is_some()) && pp(old) != pp(new) {
+            return None;
+        }
+        let linked = |e: &Elem| {
+            let mut v = vec![];
+            e.walk(&mut |x| if x.id != e.id && depends(x) && !x.elems().any(depends) { v.push(format!("{:?}", x.to_node())) });
+            v
+        };
+        if linked(old) != linked(new) || new.child("pPr").is_some_and(depends) {
+            return None;
+        }
+        let note = g.checked_sub(1);
+        if note.is_some_and(|i| self.doc.notes.get(i).is_none_or(|n| n.final_)) {
+            return None;
+        }
+        self.doc.sections.iter().enumerate().find_map(|(i, s)| {
+            let k = s.blocks.iter().position(|b| {
+                let mut here = false;
+                paragraphs(std::slice::from_ref(b), &mut |p| {
+                    here |= match note {
+                        None => p.id == new.id,
+                        Some(n) => p.chunks.iter().any(|c| matches!(c.content, RunContent::Note(j) if j == n)),
+                    }
+                });
+                here
+            })?;
+            Some((i, k))
+        })
     }
     /// Notes, comments, headers and footers, to edit them with the document.
     fn load_parts(&mut self) {
@@ -788,7 +920,7 @@ impl Editor {
     fn reread(&mut self) -> R<()> {
         self.q.refresh();
         let p = std::mem::take(&mut self.pending);
-        if !p.all && p.paragraphs.is_empty() && p.split.is_empty() {
+        if !p.all && p.paragraphs.is_empty() && p.split.is_empty() && p.join.is_empty() {
             if p.comments {
                 // The text does not move: reading the comments again is enough.
                 let x = self.parsed_parts();
@@ -802,7 +934,7 @@ impl Editor {
             }
             return Ok(());
         }
-        if let (false, false, [], [(v, a, b)]) = (p.all, p.comments, &p.paragraphs[..], &p.split[..]) {
+        if let (false, false, [], [(v, a, b)], []) = (p.all, p.comments, &p.paragraphs[..], &p.split[..], &p.join[..]) {
             if let Some((s, k)) = self.reread_split(v, a, b) {
                 #[cfg(debug_assertions)]
                 {
@@ -814,8 +946,21 @@ impl Editor {
                 return Ok(());
             }
         }
-        if let (false, false, [(a, n)], []) = (p.all, p.comments, &p.paragraphs[..], &p.split[..]) {
-            if let Some((s, b)) = self.reread_paragraph(a, n) {
+        if let (false, false, [], [], [(a, b, n)]) = (p.all, p.comments, &p.paragraphs[..], &p.split[..], &p.join[..]) {
+            if let Some((s, k)) = self.reread_join(a, b, n) {
+                #[cfg(debug_assertions)]
+                {
+                    let x = self.parsed_parts();
+                    let d = Document::read_with(&mut self.q, &self.part, &self.tree.root.to_node(), &mut self.images, &x).map_err(err)?;
+                    assert!(format!("{:?}", d.sections) == format!("{:?}", self.doc.sections), "lectura rápida distinta al unir");
+                }
+                self.change = if self.change == Change::Nothing { Change::Join(s, k) } else { Change::All };
+                return Ok(());
+            }
+        }
+        let single = matches!((p.all, p.comments, &p.paragraphs[..], &p.split[..], &p.join[..]), (false, false, [_], [], []));
+        if let (true, [(a, n)]) = (single, &p.paragraphs[..]) {
+            if let Some((s, b)) = self.reread_paragraph(a, n).or_else(|| self.reread_table(a, n)) {
                 // In the tests, the shortcut must give the same as reading everything.
                 #[cfg(debug_assertions)]
                 {
@@ -828,11 +973,14 @@ impl Editor {
                 return Ok(());
             }
         }
-        self.change = Change::All;
+        let had_number = p.paragraphs.first().and_then(|(_, n)| self.paragraph(n.id)).is_some_and(|p| p.prop.num.is_some());
+        let before = std::mem::replace(&mut self.change, Change::All);
         let n = self.tree.root.to_node();
         let x = self.parsed_parts();
         let (show, track_changes) = (self.doc.show_changes, self.doc.track_changes);
         let first_line = self.doc.sections.is_empty();
+        #[cfg(debug_assertions)]
+        let sections = std::mem::take(&mut self.doc.sections);
         let path = self.doc.field_data.path.take();
         self.doc = Document::read_with(&mut self.q, &self.part, &n, &mut self.images, &x).map_err(err)?;
         self.doc.field_data.path = path;
@@ -863,6 +1011,18 @@ impl Editor {
             }
         }
         self.order = self.ids.iter().enumerate().map(|(i, p)| (*p, i)).collect();
+        // Everything was read again, but only one block may need laying out.
+        if let (true, [(old, new)]) = (single, &p.paragraphs[..]) {
+            if let Some((s, b)) = self.only_block(old, new, had_number) {
+                #[cfg(debug_assertions)]
+                assert!(
+                    sections.len() == self.doc.sections.len() && sections.iter().zip(&self.doc.sections).enumerate().all(|(i, (x, y))| x.blocks.len() == y.blocks.len() && (0..x.blocks.len()).all(|k| (i, k) == (s, b) || format!("{:?}", x.blocks[k]) == format!("{:?}", y.blocks[k]))),
+                    "el cambio de un párrafo cambia otros"
+                );
+                let c = Change::Paragraph(s, b);
+                self.change = if before == Change::Nothing || before == c { c } else { Change::All };
+            }
+        }
         Ok(())
     }
     pub fn paragraph(&self, id: u32) -> Option<&Paragraph> {
@@ -896,6 +1056,12 @@ impl Editor {
     }
     pub fn final_(&self) -> TextPos {
         let p = self.ids[self.ids.len() - 1];
+        TextPos { p, i: self.len(p) }
+    }
+    /// End of the text `p` is in: the body, or that note, header or footer.
+    pub fn end_of(&self, p: u32) -> TextPos {
+        let g = self.groups.get(&p);
+        let Some(p) = self.ids.iter().rev().find(|x| self.groups.get(x) == g).copied() else { return self.final_() };
         TextPos { p, i: self.len(p) }
     }
     /// Previous or next paragraph.
@@ -954,6 +1120,7 @@ impl Editor {
             _ if comment => self.pending.comments = true,
             ([Child::E(v)], Some(n), _) if v.id == n.id => self.pending.paragraphs.push((v.clone(), n)),
             ([Child::E(v)], _, Some((a, b))) if v.id == a.id => self.pending.split.push((v.clone(), a, b)),
+            ([Child::E(a), Child::E(b)], Some(n), _) if a.id == n.id && b.is("p") => self.pending.join.push((a.clone(), b.clone(), n)),
             _ => self.pending.all = true,
         }
         Some(Subst { parent: s.parent, i: s.i, n, new_ones: old })

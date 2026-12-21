@@ -29,7 +29,8 @@ fn main() {
             let t = e.logical(s.p);
             let i = (0..=random(t.len() as u32 + 1) as usize).rev().find(|n| t.is_char_boundary(*n)).unwrap_or(0) as u32;
             let c = TextPos { i, ..s };
-            let r = match random(6) {
+            let r = match random(7) {
+                6 => e.delete_forward(TextPos { i: 0, ..s }, -1, false),
                 0 => e.delete_forward(c, -1, true),
                 5 => e.split((c, c)),
                 1 => e.write((c, c), &"texto largo que ocupa varias líneas ".repeat(1 + random(6) as usize), &[]),
@@ -45,6 +46,7 @@ fn main() {
                 Change::Nothing | Change::Comments => continue,
                 Change::Paragraph(a, b) => layout::relayout(&e.doc, &mut f, a, b, &mut p, &mut h),
                 Change::Split(a, b) => layout::relayout_split(&e.doc, &mut f, a, b, &mut p, &mut h),
+                Change::Join(a, b) => layout::relayout_join(&e.doc, &mut f, a, b, &mut p, &mut h),
                 Change::All => {
                     reading += 1;
                     false
