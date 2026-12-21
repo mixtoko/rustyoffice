@@ -5,7 +5,8 @@ use super::*;
 use std::collections::HashMap;
 
 /// End of a connector glued to a shape: the shape (its element in the slide tree) and the
-/// connection site, with the OOXML rectangle convention: 0 top, 1 left, 2 bottom, 3 right.
+/// connection site, with the OOXML rectangle convention: 0 top, 1 left, 2 bottom, 3 right; from
+/// 4 on, a glue point of its own (`glue_site`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Union {
     pub shape: u32,
@@ -32,7 +33,7 @@ impl Xf {
     fn center(&self) -> (f32, f32) {
         (self.x + self.w / 2., self.y + self.h / 2.)
     }
-    fn rotated(&self, p: (f32, f32)) -> (f32, f32) {
+    pub(super) fn rotated(&self, p: (f32, f32)) -> (f32, f32) {
         rotate_point(p, self.center(), self.rot)
     }
     /// Connection site in slide points.
@@ -96,7 +97,7 @@ pub(crate) fn xf_of(s: &Elem) -> Option<Xf> {
     })
 }
 /// Writes the whole place of an element: position, size, rotation and flips.
-fn set_xf(a: &mut Tree, s: &mut Elem, g: Xf, pa: &str) {
+pub(super) fn set_xf(a: &mut Tree, s: &mut Elem, g: Xf, pa: &str) {
     set_xfrm(a, s, [g.x, g.y, g.w, g.h], pa);
     let content = match s.local() {
         "grpSp" => "grpSpPr",
@@ -153,9 +154,12 @@ fn boxes_by_cnv(t: &Elem) -> HashMap<u32, Xf> {
 /// Glued ends of a connector: (`stCxn`, `endCxn`) as (`cNvPr id`, site).
 fn joins_of(e: &Elem) -> [Option<(u32, u8)>; 2] {
     let c = e.child("nvCxnSpPr").and_then(|n| n.child("cNvCxnSpPr"));
-    ["stCxn", "endCxn"].map(|k| {
+    let own = glue::joins_attr(e);
+    [("stCxn", own[0]), ("endCxn", own[1])].map(|(k, own)| {
         let u = c?.child(k)?;
-        Some((u.attr("id")?.parse().ok()?, u.attr("idx").and_then(|i| i.parse().ok()).unwrap_or(0)))
+        // Other sites of other shapes are taken as a side.
+        let idx: u8 = u.attr("idx").and_then(|i| i.parse().ok()).unwrap_or(0) % 4;
+        Some((u.attr("id")?.parse().ok()?, idx + 4 * own))
     })
 }
 /// Site of `g` closest to `p`.
@@ -174,6 +178,7 @@ fn nearest_site(g: &Xf, p: (f32, f32)) -> u8 {
 pub(crate) fn reconnect(a: &mut Tree) {
     let Some(t) = tree_of(&a.root) else { return };
     let bboxes = boxes_by_cnv(t);
+    let glue: HashMap<u32, Vec<(f32, f32)>> = t.elems().filter_map(|e| Some((cnv(e)?, glue::glue_of(e)))).filter(|g| !g.1.is_empty()).collect();
     let mut changes = vec![];
     for c in t.elems().filter(|e| e.is("cxnSp")) {
         let u = joins_of(c);
@@ -185,22 +190,30 @@ pub(crate) fn reconnect(a: &mut Tree) {
         let targets = u.map(|x| x.and_then(|(id, _)| bboxes.get(&id).copied().map(|g| (id, g))));
         // First guess each end from the other shape's centre (or the free end).
         let scan = |k: usize, p: (f32, f32)| targets[k].map_or(p, |(_, g)| g.center());
+        // The one of its own it was put on, or the side that faces `p`.
+        let place = |end: usize, id: u32, g: &Xf, p: (f32, f32)| {
+            let own = u[end].and_then(|x| g.site(x.1, glue.get(&id)?));
+            own.unwrap_or_else(|| {
+                let k = nearest_site(g, p);
+                (g.position(k), k)
+            })
+        };
         let (m0, m1) = (scan(0, p0), scan(1, p1));
         let mut positions = [None, None];
         if let Some((id, g)) = targets[0] {
-            let k = nearest_site(&g, m1);
-            p0 = g.position(k);
+            let (p, k) = place(0, id, &g, m1);
+            p0 = p;
             positions[0] = Some((id, k));
         }
         if let Some((id, g)) = targets[1] {
-            let k = nearest_site(&g, p0);
-            p1 = g.position(k);
+            let (p, k) = place(1, id, &g, p0);
+            p1 = p;
             positions[1] = Some((id, k));
         }
         // The start again, now that the end is known.
         if let Some((id, g)) = targets[0] {
-            let k = nearest_site(&g, if targets[1].is_some() { p1 } else { m0 });
-            p0 = g.position(k);
+            let (p, k) = place(0, id, &g, if targets[1].is_some() { p1 } else { m0 });
+            p0 = p;
             positions[0] = Some((id, k));
         }
         let kind = connector::preset_of(c).and_then(|p| connector::ConnectorKind::of_preset(&p)).unwrap_or_default();
@@ -211,6 +224,7 @@ pub(crate) fn reconnect(a: &mut Tree) {
         return;
     }
     let pa = prefix(&mut a.root, A, "a");
+    let pp = a.root.prefix().to_string();
     for (id, (g, prst), positions) in changes {
         let Some(mut f) = tree_of(&a.root).and_then(|t| t.elems().find(|e| e.id == id)).cloned() else { continue };
         if connector::preset_of(&f).is_some_and(|p| p != prst && !matches!(p.as_str(), "line" | "straightConnector1")) {
@@ -222,7 +236,7 @@ pub(crate) fn reconnect(a: &mut Tree) {
                 match (s, c.child_mut(k)) {
                     (Some((cid, idx)), Some(e)) => {
                         e.set_attr("id", &cid.to_string());
-                        e.set_attr("idx", &idx.to_string());
+                        e.set_attr("idx", &(idx % 4).to_string());
                     }
                     (None, _) => {
                         c.remove(k);
@@ -231,6 +245,7 @@ pub(crate) fn reconnect(a: &mut Tree) {
                 }
             }
         }
+        glue::set_joins(a, &mut f, positions.map(|p| p.map_or(0, |p| p.1 / 4)), &pp);
         if let Some(d) = tree_mut(&mut a.root).and_then(|t| t.elems_mut().find(|e| e.id == id)) {
             *d = f;
         }
@@ -238,10 +253,10 @@ pub(crate) fn reconnect(a: &mut Tree) {
 }
 
 /// Theme style of new shapes: line, fill and font references, as `insert_shape` writes them.
-fn style(p: &str, a: &str, ln: u32, fill: u32, letter: &str) -> String {
+pub(super) fn style(p: &str, a: &str, ln: u32, fill: u32, letter: &str) -> String {
     format!("<{p}:style><{a}:lnRef idx=\"{ln}\"><{a}:schemeClr val=\"accent1\">{}</{a}:schemeClr></{a}:lnRef><{a}:fillRef idx=\"{fill}\"><{a}:schemeClr val=\"accent1\"/></{a}:fillRef><{a}:effectRef idx=\"0\"><{a}:schemeClr val=\"accent1\"/></{a}:effectRef><{a}:fontRef idx=\"minor\"><{a}:schemeClr val=\"{letter}\"/></{a}:fontRef></{p}:style>", if ln == 2 { format!("<{a}:shade val=\"50000\"/>") } else { String::new() })
 }
-fn xfrm_txt(a: &str, g: Xf) -> String {
+pub(super) fn xfrm_txt(a: &str, g: Xf) -> String {
     let rot = (g.rot.rem_euclid(360.) * 60_000.).round() as i64 % 21_600_000;
     let mut at = String::new();
     if rot != 0 {
@@ -265,7 +280,7 @@ impl Editor {
         Self::from_package(template::drawing()).expect("plantilla propia")
     }
     /// Inserts XML of a new shape in front, as one change together with `after`.
-    fn insert_with(&mut self, i: usize, make: impl FnOnce(&str, &str, u32) -> R<String>, after: impl FnOnce(&mut Tree)) -> R<u32> {
+    pub(super) fn insert_with(&mut self, i: usize, make: impl FnOnce(&str, &str, u32) -> R<String>, after: impl FnOnce(&mut Tree)) -> R<u32> {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pp = x.0.root.prefix().to_string();
@@ -301,6 +316,7 @@ impl Editor {
         let cnvs = self.cnv_of(i, &ids)?;
         let mut k = cnvs.into_iter();
         let glue: Vec<Option<(u32, u8)>> = joins.iter().map(|u| u.and_then(|u| Some((k.next().flatten()?, u.position % 4)))).collect();
+        let own: Vec<String> = joins.iter().map(|u| u.map_or(0, |u| u.position / 4)).map(|k| if k == 0 { String::new() } else { k.to_string() }).collect();
         let connector = glue.iter().any(Option::is_some);
         let g = Xf::from_ends(a, b);
         let arrowheads = arrowheads.map(|p| ARROWHEADS.iter().find(|x| x.1 == p).map_or("none", |x| x.1));
@@ -319,8 +335,9 @@ impl Editor {
                         ln += &format!("<{a}:{k} type=\"{t}\" w=\"lg\" len=\"lg\"/>");
                     }
                 }
+                let own = if own.iter().all(String::is_empty) { format!("<{p}:nvPr/>") } else { format!("<{p}:nvPr><{p}:extLst><{p}:ext uri=\"{0}\"><ro:odf xmlns:ro=\"{0}\" joins=\"{1}\"/></{p}:ext></{p}:extLst></{p}:nvPr>", page::ODF_URI, own.join(",")) };
                 let (name, geo) = if connector || geo.is_some() { ("Conector", geo.unwrap_or("straightConnector1")) } else if arrowheads.iter().any(|p| *p != "none") { ("Flecha", "straightConnector1") } else { ("Línea", "line") };
-                Ok(format!("<{p}:cxnSp><{p}:nvCxnSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvCxnSpPr>{c}</{p}:cNvCxnSpPr><{p}:nvPr/></{p}:nvCxnSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom><{a}:ln w=\"19050\">{ln}</{a}:ln></{p}:spPr>{}</{p}:cxnSp>", xfrm_txt(a, g), style(p, a, 1, 0, "tx1")))
+                Ok(format!("<{p}:cxnSp><{p}:nvCxnSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvCxnSpPr>{c}</{p}:cNvCxnSpPr>{own}</{p}:nvCxnSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom><{a}:ln w=\"19050\">{ln}</{a}:ln></{p}:spPr>{}</{p}:cxnSp>", xfrm_txt(a, g), style(p, a, 1, 0, "tx1")))
             },
             reconnect,
         )
@@ -367,6 +384,8 @@ impl Editor {
                     }
                 }
             }
+            let pp = x.0.root.prefix().to_string();
+            glue::set_joins(&mut x.0, &mut f, joins.map(|u| u.map_or(0, |u| u.position / 4)), &pp);
             *Self::shape_mut(&mut x.0, id)? = f;
             reconnect(&mut x.0);
             Ok(())

@@ -211,12 +211,8 @@ impl App {
                     if path.is_empty() {
                         return Err("Escribe dónde está la imagen".into());
                     }
-                    let m = std::fs::metadata(path).map_err(|e| e.to_string())?;
-                    if m.len() > 50 << 20 {
-                        return Err("La imagen es demasiado grande".into());
-                    }
-                    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
-                    let (width, height, ext) = render::image_size(&bytes).ok_or("Ese archivo no es una imagen PNG, JPEG, GIF o BMP")?;
+                    let p = crate::ui::pictures::from_file(std::path::Path::new(path), &mut self.fonts)?;
+                    let (bytes, ext, (width, height)) = (p.bytes, p.ext, p.size);
                     Some(document::edit::PictureWatermark { bytes, ext, width, height, washout: d.is_checked(1) })
                 };
                 if !self.edit_in_background(|e, s| e.set_picture_watermark(s, pic)) {

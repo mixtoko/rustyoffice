@@ -31,6 +31,19 @@ const BASIC: &[Entry] = &[
     ("Esquina doblada", "foldedCorner"),
     ("Marco", "frame"),
     ("Lágrima", "teardrop"),
+    ("Dodecágono", "dodecagon"),
+    ("Arco", "arc"),
+    ("Cuarto de círculo", "pieWedge"),
+    ("Esquina en L", "corner"),
+    ("Medio marco", "halfFrame"),
+    ("Banda diagonal", "diagStripe"),
+    ("Placa", "plaque"),
+    ("Una esquina redondeada", "round1Rect"),
+    ("Dos esquinas redondeadas", "round2SameRect"),
+    ("Esquinas opuestas redondeadas", "round2DiagRect"),
+    ("Dos esquinas cortadas", "snip2SameRect"),
+    ("Esquinas opuestas cortadas", "snip2DiagRect"),
+    ("Una esquina redondeada y otra cortada", "snipRoundRect"),
 ];
 const SYMBOLS: &[Entry] = &[
     ("Cara sonriente", "smileyFace"),
@@ -52,6 +65,8 @@ const SYMBOLS: &[Entry] = &[
     ("Menos", "mathMinus"),
     ("Multiplicar", "mathMultiply"),
     ("Igual", "mathEqual"),
+    ("Dividir", "mathDivide"),
+    ("Onda doble", "doubleWave"),
 ];
 const ARROWS: &[Entry] = &[
     ("Flecha a la derecha", "rightArrow"),
@@ -71,6 +86,8 @@ const ARROWS: &[Entry] = &[
     ("Llamada de flecha a la izquierda", "leftArrowCallout"),
     ("Llamada de flecha arriba", "upArrowCallout"),
     ("Llamada de flecha abajo", "downArrowCallout"),
+    ("Flecha a la izquierda y arriba", "leftUpArrow"),
+    ("Flecha a los lados y arriba", "leftRightUpArrow"),
 ];
 const FLOWCHART: &[Entry] = &[
     ("Proceso", "flowChartProcess"),
@@ -95,6 +112,13 @@ const FLOWCHART: &[Entry] = &[
     ("Combinar", "flowChartMerge"),
     ("Retraso", "flowChartDelay"),
     ("Disco magnético", "flowChartMagneticDisk"),
+    ("Varios documentos", "flowChartMultidocument"),
+    ("Datos almacenados", "flowChartOnlineStorage"),
+    ("Almacenamiento fuera de línea", "flowChartOfflineStorage"),
+    ("Tambor magnético", "flowChartMagneticDrum"),
+    ("Cinta magnética", "flowChartMagneticTape"),
+    ("Pantalla", "flowChartDisplay"),
+    ("Ordenar", "flowChartSort"),
 ];
 const CALLOUTS: &[Entry] = &[
     ("Llamada rectangular", "wedgeRectCallout"),
@@ -124,7 +148,7 @@ pub(in crate::ui) const LIBRARY: [(&str, &[Entry]); 6] = [("Formas básicas", BA
 pub(super) const DEFAULT: Entry = ("Estrella de 5 puntas", "star5");
 
 /// The shape `k` of group `cat`, if there is one.
-pub(super) fn entry(cat: u8, k: u8) -> Option<Entry> {
+pub(in crate::ui) fn entry(cat: u8, k: u8) -> Option<Entry> {
     LIBRARY.get(cat as usize)?.1.get(k as usize).copied()
 }
 
@@ -143,7 +167,7 @@ fn frame(x: f32, y: f32, cat: u8, aw: f32, ah: f32) -> Rect {
 }
 
 /// Preview of a preset shape in the box `c`, filled and outlined.
-pub(super) fn preview(o: &mut Vec<Command>, prst: &str, c: Rect, fill: u32, line: u32) {
+pub(in crate::ui) fn preview(o: &mut Vec<Command>, prst: &str, c: Rect, fill: u32, line: u32) {
     let Some(v) = render::geometry::preset(prst, &|_| None, c[2], c[3]) else { return };
     for t in v {
         let contours = t.contours.into_iter().map(|(p, closed)| (p.into_iter().map(|q| (c[0] + q.0, c[1] + q.1)).collect(), closed)).collect();

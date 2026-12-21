@@ -54,6 +54,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   format brush, show formulas, paste as link, and the usual spreadsheet shortcuts.
 
 ### RustyImpress and RustyDraw
+- Curves, polygons and polylines, point editing (F8), merging and subtracting shapes, own glue points, fixed guides and a searchable shape library.
+- Import slides from other presentations and copy them between windows; several masters; date, time and number fields; change picture; photo album and summary slide.
+- ODP files keep the title and outline styles of their masters when LibreOffice opens them.
 - Exact position, size, rotation, text margins, columns, shadow, transparency and rounded corners (F4); picture cropping; paragraph spacing, indents and numbering; duplicate with offset.
 - The Character dialog, letter case and format brush of the documents also work on slides and drawings.
 - Table styles, cell borders and fills, merged and split cells; links to slides and click actions in the show; slide comments. All kept in PPTX, ODP and ODG.
@@ -71,6 +74,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   charts and pictures copy out as PNG.
 
 ### Every app
+- Fewer losses between formats: shapes are kept in ODT and DOCX in both directions; pivot tables in ODS
+  and XLSX, with groups, order and hidden items; `.xls` files bring pictures, shapes, charts,
+  conditional formatting and validation.
+- RustyWriter opens and saves `.txt` (same encoding and line breaks), `.md` and `.html`; RustyCalc,
+  `.tab` besides `.tsv`, always split by tabs. A note says what the format cannot hold.
+- WebP, TIFF and SVG pictures can be inserted from a file; the SVG is kept with a PNG for older programs.
 - The font list has every installed font, drawn with itself, with search and recent ones; any size
   and any colour.
 - LibreOffice's keyboard shortcuts in each interface language: in English Ctrl+N is now New and

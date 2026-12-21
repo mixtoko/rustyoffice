@@ -14,6 +14,9 @@ mod effect_options;
 mod motion_path;
 mod transition_options;
 mod sorter;
+pub(super) mod deck;
+mod shape_search;
+pub(super) use stroke::draw_shapes::preview as preview_shape;
 mod extra;
 mod show_settings;
 mod outline;
@@ -40,6 +43,8 @@ mod letter_format;
 mod cells;
 pub(super) mod action;
 mod comments;
+mod curve_edit;
+mod drag_cache;
 use objects::{obj, OpO};
 pub(super) use stroke::{drawing_file_menu, Drawing, OpD};
 pub(super) use more::Mode;
@@ -192,6 +197,10 @@ pub(super) enum Gesture {
     Crop { id: u32, handle: u8, from: (f32, f32), before: [f32; 4], crop: [f32; 4] },
     /// Moving the mark of a comment, or opening it.
     Comment { k: usize, from: (f32, f32), d: (f32, f32) },
+    /// Moving a guide, or taking a new one (`None`) from a ruler.
+    Guide { k: Option<usize>, vertical: bool, at: f32 },
+    /// Drawing a curve or changing its points.
+    Curve(curve_edit::Grab),
 }
 /// Where each thing ended up in the last drawing.
 #[derive(Clone, Copy, Debug, Default)]
@@ -815,7 +824,9 @@ impl App {
     }
     fn new_slide_options(&mut self) -> Vec<bar::Choice> {
         let names = self.slides().and_then(|v| v.editor.as_ref()).map(|e| e.layouts()).unwrap_or_default();
-        names.into_iter().take(40).enumerate().map(|(k, n)| op(n, "", Action::Impress(Op::New(k as u8)))).collect()
+        let mut v: Vec<bar::Choice> = names.into_iter().take(40).enumerate().map(|(k, n)| op(n, "", Action::Impress(Op::New(k as u8)))).collect();
+        v.extend(deck::slide_menu());
+        v
     }
     pub(super) fn impress_op(&mut self, o: Op) -> Option<WindowCommand> {
         if o == Op::NewPresentation {
@@ -856,9 +867,11 @@ impl App {
                 self.menu_op(o, v);
             }
             Op::InsertMenu => {
-                let mut v = vec![op("Cuadro de texto", "", Action::Impress(Op::TextBox)), op("Imagen…", "", Action::Image), op("Audio o vídeo…", "", Action::Impress(Op::Extra(OpX::InsertMedia))), op("Tabla…", "", Action::TableMenu), op("Encabezado y pie de página…", "", Action::Impress(Op::Master(OpP::Footer))), rule()];
+                let mut v = vec![op("Cuadro de texto", "", Action::Impress(Op::TextBox)), op("Imagen…", "", Action::Image), op("Audio o vídeo…", "", Action::Impress(Op::Extra(OpX::InsertMedia))), op("Tabla…", "", Action::TableMenu), op("Campo…", "", deck::deck(deck::DeckCmd::FieldMenu)), op("Encabezado y pie de página…", "", Action::Impress(Op::Master(OpP::Footer))), rule()];
                 v.splice(4..4, comments::menu());
+                v.extend(curve_edit::PENS.iter().enumerate().map(|(k, n)| op(*n, "", curve_edit::curve(curve_edit::CurveCmd::Pen(k as u8)))));
                 v.extend(SHAPES.iter().enumerate().map(|(k, f)| op(f.0, "", Action::Impress(Op::Shape(k as u8)))));
+                v.push(op("Más formas…", "", deck::deck(deck::DeckCmd::Shapes)));
                 self.menu_op(o, v);
             }
             Op::ArrangeMenu => self.menu_op(
@@ -883,6 +896,7 @@ impl App {
                     op("Voltear horizontalmente", "", Action::Impress(Op::Drawing(OpD::Flip(true)))),
                     op("Voltear verticalmente", "", Action::Impress(Op::Drawing(OpD::Flip(false)))),
                     op("Alinear y distribuir…", "", Action::Impress(Op::Drawing(OpD::AlignMenu))),
+                    op("Curvas y puntos…", "", curve_edit::curve(curve_edit::CurveCmd::Menu)),
                     rule(),
                     op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes)),
                 ],
@@ -1059,6 +1073,7 @@ impl App {
                     self.notify(e);
                     return None;
                 }
+                self.slides()?.extra.change_picture = None;
                 return Some(WindowCommand::Image(self.tabs[self.current].id));
             }
             Action::Table(f, c) => {
@@ -1120,7 +1135,12 @@ impl App {
         }
         let bboxes: Vec<(u32, [f32; 4])> = v.sel.iter().filter_map(|id| v.shape(*id).map(|f| (*id, f.bbox))).collect();
         if bboxes.is_empty() {
-            return self.copy_slide_picture();
+            let o = self.copy_slide_picture();
+            // Cut from the list of slides, they go.
+            if cut && o.is_some() && self.slides().is_some_and(|v| v.panel_focus || v.extra.mode == more::Mode::Sorter) {
+                self.impress_op(Op::DeleteSlide);
+            }
+            return o;
         }
         let i = v.current;
         let r = v.editor.as_mut()?.copy(i, &bboxes);
@@ -1183,19 +1203,10 @@ impl App {
     pub(super) fn slides_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
-        if self.background_image_from(&path) || self.import_svg(&path) {
+        if self.change_picture_from(&path) || self.background_image_from(&path) || self.import_svg(&path) {
             return;
         }
-        let read_back = (|| {
-            let m = std::fs::metadata(&path).map_err(|e| e.to_string())?;
-            if m.len() > 50 << 20 {
-                return Err("la imagen es demasiado grande".to_string());
-            }
-            let b = std::fs::read(&path).map_err(|e| e.to_string())?;
-            let (w, h, ext) = render::image_size(&b).ok_or("ese archivo no es una imagen PNG, JPEG, GIF o BMP")?;
-            Ok((b, w, h, ext))
-        })();
-        match read_back {
+        match super::pictures::plain_image(&path) {
             Ok((b, w, h, ext)) => {
                 self.with_slides(|v, _| {
                     v.leave_text();
@@ -1210,6 +1221,9 @@ impl App {
     /// Right-click menu over the presentation.
     pub(super) fn slides_menu(&mut self, x: f32, y: f32) {
         if self.mode_menu(x, y).is_some() {
+            return;
+        }
+        if self.curve_menu(x, y) {
             return;
         }
         if self.is_current_drawing() {
@@ -1230,7 +1244,7 @@ impl App {
                 let _ = v.go_to(i);
                 v.panel_focus = true;
                 let hidden = v.hidden(i);
-                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), rule(), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
+                o.extend([op("Diapositiva nueva", "Ctrl+M", Action::Impress(Op::NewSlideMenu)), op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)), op("Copiar", "Ctrl+C", Action::Copy), op("Pegar", "Ctrl+V", Action::Paste), op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)), rule(), op("Transición…", "", Action::Impress(Op::TransitionMenu)), op("Presentar desde aquí", "Mayús+F5", Action::PresentHere)]);
             }
         } else {
             v.panel_focus = false;

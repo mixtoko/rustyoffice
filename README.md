@@ -27,13 +27,13 @@
 ## The suite
 | App | For | Opens and saves |
 |---|---|---|
-| **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx` |
-| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv` |
+| **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx`, `.txt`, `.md`, `.html` |
+| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv`, `.tab` |
 | **RustyImpress** | presentations | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
 | **RustyDraw** | drawings and diagrams | `.odg` (also opens `.otg` and `.fodg`) |
 | **RustyOffice** | launcher | new document, open, recent files |
 
-Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed.
+Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed. Shapes, charts and pivot tables cross between both families, and old `.xls` files bring their pictures, shapes, charts, conditional formatting and validation.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="The RustyOffice launcher with recent files"></p>
 
@@ -161,11 +161,16 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 - Slides with shapes, tables, charts, SmartArt, gradients and images.
 - A thumbnail panel: new slide from a master layout, change a slide's layout, duplicate, delete, hide, reorder by dragging. A slide sorter (grid of thumbnails, drag to reorder); Ctrl and Shift pick several slides to drag, duplicate, delete or hide together, and hidden slides are greyed and skipped in the show.
 - View > Master edits masters and layouts on the canvas, with undo. Design > Background (colour, picture or none, for one slide or all) and Design > Colours and Fonts (eight built-in designs written to the theme).
+- Several masters: add, duplicate, rename and delete masters and layouts (right click on the master panel).
+- Import slides from another presentation (all or some, with their design or with yours), copy slides between windows with Ctrl+C and Ctrl+V, a photo album from a set of pictures, and a summary slide with the titles.
 - Insert > Header and Footer: automatic or fixed date, slide number and footer text, optionally not on the title slide.
+- Date, time and slide number as fields anywhere in a text.
 - Shapes: select, move, resize, rotate with a handle or by 90°, group and ungroup, copy and paste between slides and between RustyImpress and RustyDraw windows (still editable), front and back, fill and outline. Copied shapes also go to other programs as a transparent PNG, and with nothing chosen the slide copies as a picture.
 - Position, Size and Effects (F4): exact position, size and rotation with an optional fixed ratio, text margins, autofit, columns, wrapping and vertical alignment, shadow, transparency and rounded corners. Pictures crop with the mouse or by numbers.
 - Bring forward and send backward one step, the format brush on shapes and texts, duplicate with an offset (Ctrl+D repeats the last one) or several copies at once.
-- In-place text with formatting, bullets and numbering to choose from, levels, line and paragraph spacing, indents, and every character format of the documents (superscript, small capitals, spacing, kinds of underline, highlight, letter case); text boxes, images, basic shapes.
+- Bézier curves, polygons and polylines, drawn by clicking and dragging. Edit Points (F8) moves, adds and deletes points, makes them corner, smooth or symmetric, and opens or closes the curve; any shape converts to a curve. Merge, subtract, intersect or combine shapes.
+- Align, distribute and give the same width or height; snap to a grid, to other shapes and to fixed guides, which are dragged with the mouse and saved in PPTX, ODP and ODG.
+- In-place text with formatting, bullets and numbering to choose from, levels, line and paragraph spacing, indents, and every character format of the documents (superscript, small capitals, spacing, kinds of underline, highlight, letter case); text boxes, images (which can be replaced by another in the same place), and a library of about 120 shapes with search by name.
 - Tables: write in the cells, Tab to the next one, insert and delete rows and columns, merge and split cells, even rows and columns, table styles with their options, and borders, fill and margins for the chosen cells (drag or Shift+click).
 - Links to web pages, other slides and moves of the show (next, last viewed, end…) on text and on whole objects, followed during the show.
 - Slide comments: add, edit, delete and go from one to another.
@@ -177,7 +182,7 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 - Full-screen presentation with 21 kinds of transition (fade, push, wipe, cover, split, blinds, comb, wheel, newsflash…), the common PowerPoint entrance, exit and emphasis effects with their directions, and motion paths: straight lines, arcs, curves, shapes or drawn by hand. Effects start on click, with the previous one or after it. Slides can advance on click or after 2 to 60 seconds.
 - During the show: a number and Enter jumps to that slide, Home/End, the mouse wheel, B or W for a black or white screen, L for a laser pointer, a right-click menu (next, previous, go to slide, end); the cursor hides after 3 s; Esc ends.
 - Presenter console with the current and next slides, speaker notes in an adjustable size, a timer with pause and reset, the clock, the slide counter and a strip of thumbnails to jump. With two monitors the show goes full screen on one and the console on the other (they can be swapped); with one, C switches between them.
-- Shortcuts: Ctrl+M new slide, Ctrl+D duplicate, arrows nudge (Ctrl for fine steps), Tab and Shift+Tab change the list level, F2 or Enter edits the selected shape's text, Ctrl+wheel or Ctrl+plus/minus zoom (Ctrl+0 fits), F4 position and size, Ctrl+Shift+PgUp/PgDn one step forward or back, Shift+F3 duplicates with options (while writing, changes the case), Ctrl+Alt+K link, Ctrl+Alt+C comment, F5 presents.
+- Shortcuts: Ctrl+M new slide, Ctrl+D duplicate, arrows nudge (Ctrl for fine steps), Tab and Shift+Tab change the list level, F2 or Enter edits the selected shape's text, Ctrl+wheel or Ctrl+plus/minus zoom (Ctrl+0 fits), F4 position and size, F8 edits points, Ctrl+Shift+PgUp/PgDn one step forward or back, Shift+F3 duplicates with options (while writing, changes the case), Ctrl+Alt+K link, Ctrl+Alt+C comment, F5 presents.
 </details>
 
 ![The presenter console: current and next slide, notes, timer and thumbnails](docs/images/impress-presenter.png)
@@ -192,10 +197,11 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 
 - Pages with a thumbnail panel (add, duplicate, delete, reorder); File > Page for name, size (A3, A4, A5, Letter, Legal, 16:9 or custom) and orientation.
 - Tools for lines, arrows, connectors (standard elbow, straight and curved) that stay glued to their shapes when these move, freehand lines (closed when they end where they began), dimension lines, text boxes and images.
-- A shape gallery with about 100 shapes: basic shapes, symbols, block arrows, flowchart, callouts and stars.
+- Curves, polygons, point editing and combining shapes, as in RustyImpress; own glue points on any shape for the connectors (right click).
+- A shape gallery with about 120 shapes: basic shapes, symbols, block arrows, flowchart, callouts and stars.
 - Fills: plain colour, linear and radial gradients, hatches and transparency.
 - Layers: show or hide, lock, add, and move shapes between them (kept in ODG).
-- Rulers in centimetres, snap to other shapes and to the page with guide lines.
+- Rulers in centimetres, snap to other shapes and to the page with guide lines; fixed guides, dragged from the rulers.
 - Line width, dash and arrowheads, fill and outline colour, rotation with a handle or by 90°, flips, grouping, align and distribute, snap to grid (also 15° rotation steps).
 - Zoom with Ctrl+wheel and scrolling, undo and redo for everything.
 - Saves ODG; exports PDF (all pages), and the current page or the selection as PNG or SVG; Insert > Image also takes SVG files as editable shapes.
@@ -213,7 +219,9 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **Special characters** with search by name or code and recently used ones first; **hyperlinks** with Ctrl+Alt+K in every app.
 - **Fonts, sizes and colours:** the list has every installed font, each drawn with itself, found as you type and with the recent ones on top; any size and any colour (palette, spectrum or `#RRGGBB`).
 - **Keyboard shortcuts** are LibreOffice's in each interface language (Ctrl+N, B, I, U, K, L, E, R, J and Ctrl+1 to 5 for headings in English; Ctrl+G bold in French; Ctrl+Shift+F bold in German). In Spanish, Tools > Preferences chooses between the usual ones and LibreOffice's. Help > Keyboard Shortcuts lists the ones that work in the open document. On macOS they use Command, as in its menu bar.
-- **Export** RTF from RustyWriter and SVG of the current slide from RustyImpress, besides PDF, PNG, HTML, text and CSV.
+- **Text files:** `.txt` keeps its encoding and line breaks, `.html` its head and scripts, and `.md` the source of what has no other place (images, HTML, footnotes); after saving, a note says what the format cannot hold.
+- **Pictures from a file:** PNG, JPEG, GIF, BMP, WebP, TIFF and SVG (kept in the document with a PNG for older programs; editable shapes in RustyImpress and RustyDraw).
+- **Export** RTF from RustyWriter and SVG of the current slide from RustyImpress, besides PDF, PNG, HTML, Markdown, text and CSV.
 - **Keyboard and accessibility:** works with screen readers (Orca on Linux, NVDA and Narrator on Windows, VoiceOver on macOS, through AccessKit): menus, toolbars, tabs, dialogs and their fields, the RustyWriter page as text with heading levels, the active RustyCalc cell with its formula, and the slide and selected shape in RustyImpress and RustyDraw; nothing of it is built or connected unless a screen reader asks. F10 and Alt+letter open the menus, F6 goes round the bars like in LibreOffice, Shift+F10 or the Menu key opens the context menu, the keyboard choice is outlined, and there are high contrast themes (light and dark).
 - **Preferences:** your name, recovery interval, theme, spell checker language, units, default font, interface language and spreadsheet locale.
 - **At home on Windows and macOS:** input methods for Chinese, Japanese and Korean, the system's light or dark theme as it changes, and recent documents in the Jump List and the Dock; on macOS, a menu bar with Open Recent, Option to type symbols and Control-click for context menus.

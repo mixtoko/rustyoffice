@@ -2598,6 +2598,96 @@ tecla::Mayús	Umschalt
 tecla::Intro	Eingabe
 tecla::Supr	Entf
 tecla::AvPág	Bild ab
+# Curves, guides, masters and slides from elsewhere
+Campo…	Feld …
+Curvas y puntos…	Kurven und Punkte …
+Más formas…	Weitere Formen …
+Abrir la curva aquí	Kurve hier öffnen
+Añadir un punto	Punkt hinzufügen
+Cerrar la curva	Kurve schließen
+Convertir en curva	In Kurve umwandeln
+Curva	Kurve
+Curvas, polígonos, puntos y combinar formas	Kurven, Polygone, Punkte und Formen kombinieren
+Elige dos formas o más	Wählen Sie zwei oder mehr Formen
+Elige una forma para editar sus puntos	Wählen Sie eine Form, um ihre Punkte zu bearbeiten
+Eliminar los puntos	Punkte löschen
+Igualar altos	Gleiche Höhe
+Igualar anchos	Gleiche Breite
+Igualar anchos y altos	Gleiche Breite und Höhe
+Intersecar	Schnittmenge
+Polilínea	Linienzug
+Polígono	Polygon
+Pulsa para poner puntos; doble clic o Intro para terminar, Esc para dejarlo	Klicken Sie, um Punkte zu setzen; Doppelklick oder Eingabe beendet, Esc bricht ab
+Punto de esquina	Eckpunkt
+Punto simétrico	Symmetrischer Punkt
+Punto suave	Glatter Punkt
+Segmento curvo	Gekrümmtes Segment
+Segmento recto	Gerades Segment
+Terminar de editar puntos	Punktbearbeitung beenden
+Unir	Verschmelzen
+Cambiar el nombre	Umbenennen
+Cambiar el nombre…	Umbenennen …
+Conservar su diseño	Ihr Design beibehalten
+Diapositiva resumen	Zusammenfassungsfolie
+Duplicar este diseño	Dieses Layout duplizieren
+Duplicar este patrón	Diesen Master duplizieren
+Elige alguna diapositiva	Wählen Sie mindestens eine Folie
+Elige antes una imagen	Wählen Sie zuerst ein Bild
+Eliminar este diseño	Dieses Layout löschen
+Eliminar este patrón	Diesen Master löschen
+Esa presentación no tiene diapositivas	Diese Präsentation hat keine Folien
+Escribe números del 1 al {}, como «1-3, 5»	Geben Sie Zahlen von 1 bis {} ein, z. B. „1-3, 5“
+Importar	Importieren
+Importar diapositivas…	Folien importieren …
+Importar diapositivas	Folien importieren
+Imágenes en cada diapositiva	Bilder pro Folie
+No se ha cambiado la imagen: {}	Das Bild wurde nicht geändert: {}
+No se puede importar: {}	Import nicht möglich: {}
+Patrón nuevo	Neuer Master
+Poner el nombre debajo	Namen darunter setzen
+Resumen	Zusammenfassung
+ninguno de esos archivos es una imagen que se pueda usar	keine dieser Dateien ist ein verwendbares Bild
+no se ha podido leer	konnte nicht gelesen werden
+son demasiadas imágenes para un álbum	zu viele Bilder für ein Album
+{} archivos no se han podido leer	{} Dateien konnten nicht gelesen werden
+{} imágenes	{} Bilder
+Álbum de fotos…	Fotoalbum …
+Álbum de fotos	Fotoalbum
+Almacenamiento fuera de línea	Offline-Speicher
+Arco	Bogen
+Banda diagonal	Diagonaler Streifen
+Cinta magnética	Magnetband
+Cuarto de círculo	Viertelkreis
+Datos almacenados	Gespeicherte Daten
+Dodecágono	Zwölfeck
+Dos esquinas cortadas	Zwei abgeschnittene Ecken
+Dos esquinas redondeadas	Zwei abgerundete Ecken
+Esquina en L	L-Form
+Esquinas opuestas cortadas	Gegenüberliegende abgeschnittene Ecken
+Esquinas opuestas redondeadas	Gegenüberliegende abgerundete Ecken
+Flecha a la izquierda y arriba	Pfeil nach links und oben
+Flecha a los lados y arriba	Pfeil nach links, rechts und oben
+Medio marco	Halber Rahmen
+Onda doble	Doppelte Welle
+Pantalla	Anzeige
+Placa	Plakette
+Tambor magnético	Trommelspeicher
+Una esquina redondeada	Eine abgerundete Ecke
+Una esquina redondeada y otra cortada	Eine abgerundete und eine abgeschnittene Ecke
+Varios documentos	Mehrere Dokumente
+Guía horizontal nueva	Neue horizontale Führungslinie
+Guía vertical nueva	Neue vertikale Führungslinie
+Guías	Führungslinien
+Quitar las guías	Führungslinien entfernen
+Patrones…	Master …
+Rejilla y guías…	Raster und Führungslinien …
+Añadir un punto de adhesión aquí	Klebepunkt hier hinzufügen
+Cambiar imagen…	Bild ändern …
+Combinar formas…	Formen kombinieren …
+Quitar los puntos de adhesión	Klebepunkte entfernen
+No hay ninguna forma con ese nombre	Es gibt keine Form mit diesem Namen
+{} formas	{} Formen
+Editar puntos	Punkte bearbeiten
 Celdas ▾	Zellen ▾
 Alto de fila…	Zeilenhöhe…
 Alto óptimo	Optimale Höhe
@@ -2656,6 +2746,12 @@ Insertar celdas	Zellen einfügen
 Seleccionar la columna	Spalte auswählen
 Seleccionar la fila	Zeile auswählen
 Seleccionar los datos de alrededor	Umgebende Daten auswählen
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Eingefügt; {} SVG-Elemente (Texte, Bilder…) werden hier nicht angezeigt, bleiben aber in der Datei erhalten
+el SVG está dañado	das SVG ist beschädigt
+el SVG está vacío	das SVG ist leer
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	diese Datei ist kein PNG-, JPEG-, GIF-, BMP-, WebP- oder TIFF-Bild
+Markdown	Markdown
+Texto con tabuladores (solo esta hoja)	Tabulatorgetrennter Text (nur dieses Blatt)
 # Printing, PDF options, rulers and paragraph
 Tipo de tabulación que pone la regla	Tabulatorart, die das Lineal setzt
 Al menos	Mindestens

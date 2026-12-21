@@ -258,6 +258,30 @@ fn insert_at(a: &mut Tree, p: &mut Elem, i: usize, s: &str, format: &[TextFormat
     p.children.insert(k, Child::E(n));
 }
 
+/// A field (`kind` and identifier) at a position, showing `s`. Returns where it ends.
+pub fn write_field(a: &mut Tree, tx: &mut Elem, at: BodyPos, s: &str, (kind, id): (&str, &str), format: &[TextFormat], pre: &str) -> BodyPos {
+    let Some(p) = para_mut(tx, at.p) else { return at };
+    let i = cut(&logical(p), at.i);
+    let k = isolate(a, p, i);
+    let neighbor = p.children[..k].iter().rev().chain(&p.children[k..]).find_map(|h| match h {
+        Child::E(e) if e.is("r") || e.is("fld") => e.child("rPr"),
+        _ => None,
+    });
+    let mut rpr = match neighbor {
+        Some(r) => a.copy(r),
+        None => end_rpr_of(a, p, pre),
+    };
+    for f in format {
+        apply(a, &mut rpr, f, pre);
+    }
+    let mut f = chunk(a, pre, rpr, s);
+    f.name = name(pre, "fld").into();
+    f.set_attr("id", id);
+    f.set_attr("type", kind);
+    p.children.insert(k, Child::E(f));
+    BodyPos { p: at.p, i: i + s.len() }
+}
+
 /// Deletes `a..b` from a paragraph. If it is left with no text, the format moves to the paragraph end.
 fn delete_in(ar: &mut Tree, p: &mut Elem, a: usize, b: usize, pre: &str) {
     if a >= b {

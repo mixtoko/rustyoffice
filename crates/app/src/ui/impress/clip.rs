@@ -87,13 +87,22 @@ impl App {
         // The slide has its background; behind it, white.
         let mut commands = vec![Command::Rect { x: 0., y: 0., w: p.width, h: p.height, color: 0xFFFFFF }];
         commands.extend(p.commands.iter().cloned());
-        self.outgoing = Some(Arc::new(Picture { commands, area }));
+        // As slides for another window of ours, and the picture for everything else.
+        let slides = self.slides_out();
+        let picture = Arc::new(Picture { commands, area }) as Arc<dyn Render>;
+        self.outgoing = Some(match slides {
+            Some(b) => Arc::new(Both(Arc::new(Ready(clip::SHAPES, Arc::new(b))), picture)),
+            None => picture,
+        });
         Some(WindowCommand::Copy(String::new()))
     }
     /// Shapes copied in another window, still shapes here. False if they could not be pasted.
     pub(in crate::ui) fn paste_foreign_shapes(&mut self, b: &[u8]) -> bool {
         if self.prepare_slides().is_err() {
             return false;
+        }
+        if let Some(r) = self.paste_slides_from(b) {
+            return r;
         }
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
         v.leave_text();

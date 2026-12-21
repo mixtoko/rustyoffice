@@ -36,7 +36,7 @@ struct Style {
     link: Option<String>,
 }
 
-fn entity(s: &str) -> Option<char> {
+pub(crate) fn entity(s: &str) -> Option<char> {
     Some(match s {
         "amp" => '&',
         "lt" => '<',
@@ -71,7 +71,7 @@ fn entity(s: &str) -> Option<char> {
         }
     })
 }
-fn unescape(s: &str) -> String {
+pub(crate) fn unescape(s: &str) -> String {
     let mut o = String::with_capacity(s.len());
     let mut r = s;
     while let Some(i) = r.find('&') {
@@ -92,7 +92,7 @@ fn unescape(s: &str) -> String {
     o
 }
 /// Value of an attribute of a tag already in lower case.
-fn attribute(tag: &str, name: &str) -> Option<String> {
+pub(crate) fn attribute(tag: &str, name: &str) -> Option<String> {
     let l = tag.to_ascii_lowercase();
     let mut from = 0;
     while let Some(i) = l[from..].find(name).map(|i| i + from) {
