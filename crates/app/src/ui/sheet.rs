@@ -476,8 +476,8 @@ impl App {
             Action::Underline => Some(Restyle::Underline(!fu.underline)),
             Action::Strike => Some(Restyle::Strike(!fu.strike)),
             Action::Size(d) => Some(Restyle::Size(other_size(fu.size, d))),
-            Action::SetSize(i) => Some(Restyle::Size(SIZES[i as usize % SIZES.len()])),
-            Action::Font(i) => Some(Restyle::Font(FONTS[i as usize % FONTS.len()].into())),
+            Action::SetSize(i) => Some(Restyle::Size(i as f32 / 10.)),
+            Action::Font(f) => Some(Restyle::Font(f.into())),
             Action::Color(false, x) => Some(Restyle::Color(x)),
             Action::Color(true, x) => Some(Restyle::Fill(x)),
             Action::HAlign(x) => {
@@ -747,6 +747,7 @@ impl App {
             bold: fu.bold,
             italic: fu.italic,
             strike: fu.strike,
+            position: 0,
             underline: fu.underline,
             color: fu.color,
             fill: e.fill,

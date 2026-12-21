@@ -40,8 +40,8 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) y los 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="El lanzador de RustyOffice con los archivos recientes"></p>
 
 ## Por qué RustyOffice
-- **Rápida.** Un documento sale en pantalla en decenas de milisegundos, y una hoja de 100.000 filas en un cuarto de segundo, más o menos. Solo se dibuja lo que se ve, y no se hace nada mientras no haces nada.
-- **Ligera.** Un solo programa de 21 MB para toda la suite, una descarga de 10 MB y unas decenas de megas de memoria con un documento abierto.
+- **Rápida.** Un documento sale en pantalla en decenas de milisegundos, y una hoja de 100.000 filas en unos 0,3 segundos. Solo se dibuja lo que se ve, y no se hace nada mientras no haces nada.
+- **Ligera.** Un solo programa de 26 MB para toda la suite, una descarga de 12 MB y unas decenas de megas de memoria con un documento abierto.
 - **Guardar sin perder nada.** Los cambios se aplican sobre el archivo original: lo que RustyOffice no entiende se copia byte a byte, el archivo nuevo se vuelve a leer para comprobarlo antes de sustituir al anterior, y el cambio es atómico. Si otro programa lo modificó mientras tanto, pregunta antes.
 - **Tus archivos, tal cual.** Los formatos de Word, Excel y PowerPoint son los propios, no una importación.
 
@@ -51,28 +51,28 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) y los 
 
 | Archivo | | Ventana en pantalla | Documento listo | Memoria (PSS) | CPU en reposo |
 |---|---|---:|---:|---:|---:|
-| Informe, 2 páginas (docx) | **RustyOffice** | **0,02 s** | **0,04 s** | **22 MB** | 0 |
-| | LibreOffice | 2,74 s | 2,94 s | 592 MB | 0 |
-| 300 páginas (docx) | **RustyOffice** | **0,02 s** | **0,08 s** | **40 MB** | 0 |
-| | LibreOffice | 2,46 s | 3,96 s | 605 MB | 0 |
-| 100.000 filas (xlsx) | **RustyOffice** | **0,02 s** | **0,27 s** | **51 MB** | 0 |
-| | LibreOffice | 2,28 s | 2,44 s | 609 MB | 0 |
-| Presentación, 4 diapositivas (pptx) | **RustyOffice** | **0,02 s** | **0,07 s** | **26 MB** | 0 |
-| | LibreOffice | 1,16 s | 1,37 s | 510 MB | ~0 |
-| 50 diapositivas con fotos (pptx) | **RustyOffice** | **0,02 s** | **0,08 s** | **49 MB** | 0 |
-| | LibreOffice | 1,73 s | 2,04 s | 558 MB | 0 |
+| Informe, 2 páginas (docx) | **RustyOffice** | **0,01 s** | **0,04 s** | **19 MB** | 0 |
+| | LibreOffice | 2,68 s | 2,89 s | 592 MB | 0 |
+| 300 páginas (docx) | **RustyOffice** | **0,01 s** | **0,12 s** | **36 MB** | 0 |
+| | LibreOffice | 2,77 s | 4,63 s | 602 MB | 0 |
+| 100.000 filas (xlsx) | **RustyOffice** | **0,01 s** | **0,31 s** | **45 MB** | 0 |
+| | LibreOffice | 3,11 s | 3,41 s | 608 MB | 0 |
+| Presentación, 4 diapositivas (pptx) | **RustyOffice** | **0,01 s** | **0,03 s** | **19 MB** | 0 |
+| | LibreOffice | 1,22 s | 1,42 s | 436 MB | 0 |
+| 50 diapositivas con fotos (pptx) | **RustyOffice** | **0,01 s** | **0,08 s** | **45 MB** | 0 |
+| | LibreOffice | 1,17 s | 1,39 s | 555 MB | 0 |
 
-| Tamaño | RustyOffice 0.1.0 | LibreOffice 26.8.3 (paquete de Arch) |
+| Tamaño | RustyOffice (21 de diciembre de 2026) | LibreOffice 26.8.3 (paquete de Arch) |
 |---|---:|---:|
-| Descarga | 9,4 MiB (`.tar.gz`) | 148,6 MiB |
-| Instalado | 20,5 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
+| Descarga | 11,4 MiB (`.tar.gz`) | 148,6 MiB |
+| Instalado | 24,4 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
 
 <details>
 <summary>Cómo se ha medido</summary>
 
-El 18 de diciembre de 2026, en un Intel Core i9-12900K (24 hilos) con 94 GB de RAM y un SSD SATA, EndeavourOS con Linux 7.2.15; LibreOffice 26.8.3 del paquete de Arch y RustyOffice compilado en modo release. La máquina estaba haciendo otras cosas a la vez (carga media entre 1 y 6), así que las cifras son orientativas.
+El 21 de diciembre de 2026, en un Intel Core i9-12900K (24 hilos) con 94 GB de RAM y un SSD SATA, EndeavourOS con Linux 7.2.15; LibreOffice 26.8.3 del paquete de Arch y RustyOffice compilado en modo release. La máquina estaba haciendo otras cosas a la vez (carga media entre 3 y 5), así que las cifras son orientativas.
 
-[`tools/compare_libreoffice.py`](tools/compare_libreoffice.py) lanza los dos programas igual: cada archivo se abre en un compositor Weston invisible (headless, 1600×1000) con una sesión de D-Bus propia y carpetas XDG vacías; LibreOffice, con un perfil nuevo de usar y tirar (`-env:UserInstallation`) y su ventana GTK 3. Una pasada de calentamiento y después la mediana de 5. *Ventana en pantalla* es el primer fotograma de la ventana cuyo título lleva el nombre del archivo, según el registro del protocolo de Weston. Los dos programas enseñan esa ventana antes de tener el documento listo, así que *Documento listo* llega hasta que el proceso deja de usar la CPU (como mucho un tic de 10 ms en 300 ms); en RustyOffice es lo último entre eso y su propia marca de «documento dibujado». *Memoria* es el tamaño proporcional (PSS) de `soffice.bin` o de `rustyoffice` 3 s después; *CPU en reposo*, la CPU que gasta en los 2 s siguientes, en tics de 10 ms. Los dos archivos grandes son los que genera `tools/bench.sh`; los otros salen de `tools/samples.py`.
+[`tools/compare_libreoffice.py`](tools/compare_libreoffice.py) lanza los dos programas igual: cada archivo se abre en un compositor Weston invisible (headless, 1600×1000) con una sesión de D-Bus propia y carpetas XDG vacías; LibreOffice, con un perfil nuevo de usar y tirar (`-env:UserInstallation`) y su ventana GTK 3. Una pasada de calentamiento y después la mediana de 7. *Ventana en pantalla* es el primer fotograma de la ventana cuyo título lleva el nombre del archivo, según el registro del protocolo de Weston. Los dos programas enseñan esa ventana antes de tener el documento listo, así que *Documento listo* llega hasta que el proceso deja de usar la CPU (como mucho un tic de 10 ms en 300 ms); en RustyOffice es lo último entre eso y su propia marca de «documento dibujado». *Memoria* es el tamaño proporcional (PSS) de `soffice.bin` o de `rustyoffice` 3 s después; *CPU en reposo*, la CPU que gasta en los 2 s siguientes, en tics de 10 ms. Los dos archivos grandes son los que genera `tools/bench.sh`; los otros salen de `tools/samples.py`.
 </details>
 
 ## Qué hace
@@ -87,6 +87,9 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 
 - Páginas con encabezados, pies, notas al pie, tablas, imágenes, columnas y comentarios.
 - Edición del texto, estilos (panel con F11: aplicar, crear, modificar, borrar), formato de letra y de párrafo (diálogo de párrafo con sangrías, espaciado, bordes y sombreado) y listas.
+- Diálogo Carácter y menú x²: superíndice y subíndice (o elevado en puntos), versalitas y mayúsculas, espacio entre letras, subrayado simple, doble, grueso, de puntos, de rayas u ondulado con su propio color, tachado simple o doble y texto oculto. Cambiar mayúsculas y minúsculas (Mayús+F3 las va alternando) y copiar formato con la brocha (doble clic para usarla varias veces).
+- Listas a elegir de una biblioteca de viñetas y números o a medida nivel por nivel, y títulos numerados (1, 1.1, 1.1.1, «Capítulo 1»...) ligados a los estilos de título; se guardan en DOCX y en ODT.
+- Marcas de formato (Ctrl+F10): fin de párrafo, espacios, tabuladores, saltos de línea y de página, solo en pantalla.
 - Tablas: filas y columnas, combinar y dividir, bordes, sombreado, filas de cabecera, ordenar, anchos arrastrando, texto en tabla y al revés.
 - Imágenes y formas: elegir, mover, cambiar el tamaño, girar, ajuste del texto, borde, recorte, texto alternativo, cuadros de texto.
 - Saltos de página, de columna y de sección; configurar página, columnas y color de página incluidos.
@@ -197,6 +200,8 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - **Archivo > Propiedades:** título, asunto, autor, palabras clave, comentarios, categoría, fechas y estadísticas, guardados en los metadatos del archivo.
 - **Portapapeles:** al copiar se ofrecen todos los formatos que otro programa pueda querer (texto, HTML, PNG, formas editables) y cada uno se prepara solo cuando se pega; las imágenes de otros programas se pegan en documentos, celdas y diapositivas. Funciona en Wayland, X11, Windows y macOS; la selección del botón central (PRIMARY) funciona en X11 y en los compositores Wayland que la tienen, en documentos, cuadros de texto y campos de texto.
 - **Caracteres especiales** con búsqueda por nombre o código y los últimos usados primero; **hipervínculos** con Ctrl+Alt+K en todos los programas.
+- **Letras, tamaños y colores:** la lista tiene todas las letras instaladas, cada una dibujada con ella misma, con búsqueda al escribir y las recientes arriba; cualquier tamaño y cualquier color (paleta, espectro o `#RRGGBB`).
+- **Atajos de teclado:** los de LibreOffice en cada idioma de la interfaz. En español se quedan los de siempre (Ctrl+N o Ctrl+B negrita, Ctrl+K o Ctrl+I cursiva, Ctrl+U subrayado, Ctrl+S o Ctrl+G guardar) y se añaden Ctrl+E o Ctrl+T centrar, Ctrl+R derecha, Ctrl+J justificar, Ctrl+Mayús+L izquierda y Ctrl+1 a 4 para los títulos; Herramientas > Preferencias los cambia por los exactos de LibreOffice. Ayuda > Atajos de teclado enseña los que funcionan en el documento abierto.
 - **Exportar** a RTF desde RustyWriter y a SVG la diapositiva actual desde RustyImpress, además de PDF, PNG, HTML, texto y CSV.
 - **Teclado y accesibilidad:** funciona con lectores de pantalla (Orca en Linux, NVDA y Narrador en Windows, VoiceOver en macOS, mediante AccessKit): menús, barras de herramientas, pestañas, diálogos y sus campos, la página de RustyWriter como texto con niveles de título, la celda activa de RustyCalc con su fórmula, y la diapositiva y la forma elegida en RustyImpress y RustyDraw; nada de ello se construye ni se conecta si ningún lector lo pide. F10 y Alt+letra abren los menús, F6 recorre las barras como en LibreOffice, Mayús+F10 o la tecla Menú abren el menú contextual, la opción elegida con el teclado se recuadra, y hay temas de alto contraste (claro y oscuro).
 - **Preferencias:** tu nombre, cada cuánto se hace la copia de recuperación, tema, idioma del corrector, unidades, fuente por defecto, idioma de la interfaz y configuración regional de las hojas.

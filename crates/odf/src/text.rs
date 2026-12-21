@@ -20,6 +20,8 @@ mod tests_typography;
 mod tests_shapes;
 #[cfg(test)]
 mod tests_tools;
+#[cfg(test)]
+mod tests_format;
 use crate::{Converted, ConvResult};
 pub(crate) use odt_read::{base64, extension};
 

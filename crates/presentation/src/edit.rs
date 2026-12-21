@@ -240,9 +240,6 @@ impl Editor {
         if !pres.root.is("presentation") || pres.root.prefix().is_empty() {
             return Err("esta presentación usa una variante de formato que aquí solo se puede ver".into());
         }
-        if pres.root.child("modifyVerifier").is_some() {
-            return Err("la presentación está protegida contra cambios".into());
-        }
         let pres_rels = Tree::read(&q.part(&rels_path(&pres_part)).map_err(err)?).map_err(err)?;
         let kinds = Tree::read(&q.part("[Content_Types].xml").map_err(err)?).map_err(err)?;
         let rels = list_rels(&pres_rels, dir_of(&pres_part));

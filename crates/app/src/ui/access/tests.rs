@@ -229,7 +229,7 @@ fn passwords_are_never_told() {
     let mut v = vec![];
     every(t.state().root(), &mut v);
     let p: Vec<String> = v.iter().filter(|n| n.role() == Role::PasswordInput).map(|n| n.value().unwrap_or_default()).collect();
-    assert_eq!(p, ["•••••••", ""], "both fields, the first one typed in");
+    assert_eq!(p, ["•••••••", "", "", ""], "every field, the first one typed in");
     assert!(v.iter().all(|n| !n.value().unwrap_or_default().contains("secreto") && !label(n).contains("secreto")));
     b.app.key(Key::Esc, Mods::default(), None);
 }

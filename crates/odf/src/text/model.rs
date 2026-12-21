@@ -33,9 +33,13 @@ pub struct PropC {
     pub bold: Option<bool>,
     pub italic: Option<bool>,
     pub underline: Option<Sub>,
+    /// `RRGGBB` or `auto`, which is that of the text.
+    pub underline_color: Option<String>,
     /// 0 no strikethrough, 1 single, 2 double.
     pub strike: Option<u8>,
     pub vertical: Option<Vert>,
+    /// Points above the baseline, with the same size.
+    pub raise: Option<f32>,
     /// `RRGGBB` or `auto`.
     pub color: Option<String>,
     /// Background colour of the text (highlight).
@@ -55,7 +59,7 @@ impl PropC {
     /// Overlays what `o` defines.
     pub fn over(&mut self, o: &PropC) {
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
-        m!(font, font_east_asia, font_complex, size, bold, italic, underline, strike, vertical, color, highlight, small_caps, caps, hidden, char_spacing, scale, lang, shape_outline, shadow);
+        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, scale, lang, shape_outline, shadow);
     }
     pub fn empty(&self) -> bool {
         *self == PropC::default()

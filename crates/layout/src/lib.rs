@@ -38,6 +38,8 @@ pub struct SourcePos {
     pub begin: u32,
     /// Counts as a single character, whatever it shows.
     pub fixed: bool,
+    /// It is a page or column break.
+    pub brk: bool,
     /// Language of the text, for spell checking (`document::lang`).
     pub lang: u16,
 }
@@ -257,6 +259,16 @@ pub fn relayout_split(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: 
         x.translate(sec, block, 1);
     }
     pages::Engine::new(d, f, None).relayout(sec, block + 1, p, &mut h.0)
+}
+
+/// Like `relayout`, after the paragraph after `block` was joined to it (Backspace).
+pub fn relayout_join(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: &mut [Page], h: &mut Checkpoints) -> bool {
+    // The milestone of a page that began with the paragraph that is gone is of no use.
+    h.0.retain(|x| !x.at(sec, block + 1));
+    for x in &mut h.0 {
+        x.translate(sec, block, -1);
+    }
+    pages::Engine::new(d, f, None).relayout(sec, block, p, &mut h.0)
 }
 
 /// The pages from `from` (at most `n`) laid out at once from the closest milestone, as an

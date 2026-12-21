@@ -1,0 +1,375 @@
+//! Format of the letters beyond bold and colour: superscript and subscript, small capitals,
+//! the case of what is written, and what the Character dialog shows and changes.
+//!
+//! This is the same for every application. One takes part by saying how its letters are in
+//! [`App::letters_now`] and applying a [`Change`] in [`App::change_letters`], and gives its
+//! brush in `brush.rs`.
+use super::*;
+use document::edit::{CharFormat, LetterCase};
+use document::Underline;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Op {
+    /// The menu with all of these.
+    Menu,
+    Dialog,
+    /// Superscript (1) or subscript (-1); again, back to normal.
+    Position(i8),
+    SmallCaps,
+    Caps,
+    DoubleUnderline,
+    /// Upper, lower, sentence, title and toggle; `None`, the next one in the round.
+    Case(Option<LetterCase>),
+    /// Copies the format, to paint with it.
+    Brush,
+}
+
+/// How some letters are.
+#[derive(Clone, PartialEq, Debug)]
+pub(super) struct Letters {
+    pub font: String,
+    pub size: f32,
+    pub bold: bool,
+    pub italic: bool,
+    pub underline: Option<Underline>,
+    /// `None`, that of the text.
+    pub underline_color: Option<u32>,
+    /// 0 none, 1 single, 2 double.
+    pub strike: u8,
+    pub color: Option<u32>,
+    pub fill: Option<u32>,
+    pub position: i8,
+    /// 0 as written, 1 capitals, 2 small capitals.
+    pub caps: u8,
+    /// Points added after each letter.
+    pub spacing: f32,
+    /// Points above the baseline and hidden text; `None` where they do not exist.
+    pub raise: Option<f32>,
+    pub hidden: Option<bool>,
+}
+
+/// What to change in some letters; the rest stays, also where the selection is mixed.
+#[derive(Clone, PartialEq, Debug)]
+pub(super) enum Change {
+    Font(String),
+    Size(f32),
+    Bold(bool),
+    Italic(bool),
+    Underline(Option<Underline>, Option<u32>),
+    Strike(u8),
+    Color(Option<u32>),
+    Fill(Option<u32>),
+    Position(i8),
+    Caps(u8),
+    Spacing(f32),
+    Raise(f32),
+    Hidden(bool),
+}
+
+impl Letters {
+    /// What takes these letters to those.
+    pub fn changes(&self, to: &Letters) -> Vec<Change> {
+        let mut v = vec![];
+        let mut add = |on: bool, c: Change| {
+            if on {
+                v.push(c)
+            }
+        };
+        add(self.font != to.font, Change::Font(to.font.clone()));
+        add(self.size != to.size, Change::Size(to.size));
+        add(self.bold != to.bold, Change::Bold(to.bold));
+        add(self.italic != to.italic, Change::Italic(to.italic));
+        add((self.underline, self.underline_color) != (to.underline, to.underline_color), Change::Underline(to.underline, to.underline_color));
+        add(self.strike != to.strike, Change::Strike(to.strike));
+        add(self.color != to.color, Change::Color(to.color));
+        add(self.fill != to.fill, Change::Fill(to.fill));
+        add(self.position != to.position, Change::Position(to.position));
+        add(self.caps != to.caps, Change::Caps(to.caps));
+        add(self.spacing != to.spacing, Change::Spacing(to.spacing));
+        add(self.raise != to.raise, Change::Raise(to.raise.unwrap_or(0.)));
+        add(self.hidden != to.hidden, Change::Hidden(to.hidden.unwrap_or(false)));
+        v
+    }
+}
+
+fn of_document(c: &document::PropC) -> Letters {
+    Letters {
+        font: c.font.to_string(),
+        size: c.size,
+        bold: c.bold,
+        italic: c.italic,
+        underline: c.underline,
+        underline_color: c.underline_color,
+        strike: if c.double_strike { 2 } else { c.strike as u8 },
+        color: c.color,
+        fill: c.background,
+        position: c.position.signum(),
+        caps: if c.caps { 1 } else if c.small_caps { 2 } else { 0 },
+        spacing: c.char_spacing,
+        raise: Some(c.raise),
+        hidden: Some(c.hidden),
+    }
+}
+fn for_document(c: &Change) -> CharFormat {
+    match c.clone() {
+        Change::Font(f) => CharFormat::Font(f),
+        Change::Size(t) => CharFormat::Size(t),
+        Change::Bold(b) => CharFormat::Bold(b),
+        Change::Italic(b) => CharFormat::Italic(b),
+        Change::Underline(u, c) => CharFormat::UnderlineKind(u, c),
+        Change::Strike(2) => CharFormat::DoubleStrike(true),
+        Change::Strike(n) => CharFormat::Strike(n == 1),
+        Change::Color(c) => CharFormat::Color(c),
+        Change::Fill(c) => CharFormat::Background(c),
+        Change::Position(p) => CharFormat::Position(p),
+        Change::Caps(2) => CharFormat::SmallCaps(true),
+        Change::Caps(n) => CharFormat::Caps(n == 1),
+        Change::Spacing(p) => CharFormat::Spacing(p),
+        Change::Raise(p) => CharFormat::Raise(p),
+        Change::Hidden(b) => CharFormat::Hidden(b),
+    }
+}
+
+/// Names of the ways of changing the case, in the order of the menu.
+const CASES: [(&str, LetterCase); 5] = [
+    ("Tipo oración", LetterCase::Sentence),
+    ("minúsculas", LetterCase::Lower),
+    ("MAYÚSCULAS", LetterCase::Upper),
+    ("Poner En Mayúsculas Cada Palabra", LetterCase::Title),
+    ("iNVERTIR mAYÚSCULAS y minúsculas", LetterCase::Toggle),
+];
+
+impl App {
+    /// The letters at the cursor or at the start of the selection, in the applications that
+    /// have the Character dialog.
+    pub(super) fn letters_now(&self) -> Option<Letters> {
+        match self.view()? {
+            View::Word(v) if v.slides.is_none() => v.letters().map(|c| of_document(&c)),
+            _ => None,
+        }
+    }
+    pub(super) fn change_letters(&mut self, v: &[Change]) {
+        if v.is_empty() {
+            return;
+        }
+        if let Some(View::Word(_)) = self.view() {
+            let v: Vec<CharFormat> = v.iter().map(for_document).collect();
+            self.in_word(|w, f| w.format_values(f, &v));
+        }
+    }
+    /// Changes the case of what is selected, or of the word at the cursor.
+    fn change_case(&mut self, case: Option<LetterCase>) {
+        if let Some(View::Word(_)) = self.view() {
+            self.edit_word(|e, s| e.letter_case(s, case));
+        }
+    }
+    /// The button with the rest of the letters' format is in the format bar.
+    pub(super) fn has_letters_menu(&self) -> bool {
+        matches!(self.view(), Some(View::Word(v)) if v.slides.is_none())
+    }
+    pub(super) fn letters_op(&mut self, a: Op) {
+        if matches!(self.view(), Some(View::Word(_))) {
+            if let Err(e) = self.prepare_word() {
+                return self.notify(e);
+            }
+        }
+        match a {
+            Op::Brush => return self.take_brush(),
+            Op::Case(c) => return self.change_case(c),
+            Op::Menu => return self.letters_menu(),
+            _ => {}
+        }
+        let Some(now) = self.letters_now() else { return };
+        match a {
+            Op::Position(p) => self.change_letters(&[Change::Position(if now.position == p { 0 } else { p })]),
+            Op::SmallCaps => self.change_letters(&[Change::Caps(if now.caps == 2 { 0 } else { 2 })]),
+            Op::Caps => self.change_letters(&[Change::Caps(if now.caps == 1 { 0 } else { 1 })]),
+            Op::DoubleUnderline => {
+                let u = (now.underline != Some(Underline::Double)).then_some(Underline::Double);
+                self.change_letters(&[Change::Underline(u, now.underline_color)])
+            }
+            _ => self.dialog_action(dialog::Act::Open(dialog::Open::Letters)),
+        }
+    }
+    fn letters_menu(&mut self) {
+        let Some(now) = self.letters_now() else { return };
+        let Some(c) = self.areas.iter().find(|z| z.1 == Action::Letters(Op::Menu)).map(|z| z.0) else { return };
+        let mark = |on: bool, s: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(s));
+        let o = |a: Op| Action::Letters(a);
+        let mut v = vec![
+            op(mark(now.position > 0, "Superíndice"), "", o(Op::Position(1))),
+            op(mark(now.position < 0, "Subíndice"), "", o(Op::Position(-1))),
+            op(mark(now.strike > 0, "Tachado"), "", Action::Strike),
+            op(mark(now.underline == Some(Underline::Double), "Subrayado doble"), "", o(Op::DoubleUnderline)),
+            op(mark(now.caps == 2, "Versalitas"), "", o(Op::SmallCaps)),
+            op(mark(now.caps == 1, "Todo en mayúsculas"), "", o(Op::Caps)),
+            rule(),
+        ];
+        v.extend(CASES.iter().map(|k| op(mark(false, k.0), "", o(Op::Case(Some(k.1))))));
+        v.extend([op(mark(false, "Pasar a la siguiente"), "", o(Op::Case(None))), rule(), op(mark(false, "Borrar el formato"), "", Action::ClearFormat), op(mark(false, "Carácter…"), "", o(Op::Dialog))]);
+        self.open_menu(c[0], c[1] + c[3] + 1., v);
+    }
+    /// Some letters as they will be, on white.
+    pub(super) fn paint_letters(&mut self, o: &mut Vec<Command>, c: Rect, l: &Letters, t: &Theme) {
+        o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: 0xFFFFFF });
+        o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
+        o.push(Command::Clip { x: c[0] + 2., y: c[1] + 2., w: c[2] - 4., h: c[3] - 4. });
+        let full = (l.size * 96. / 72.).clamp(8., c[3] * 0.62);
+        // Between letters that do not change, so the height shows.
+        let around = self.fonts.find(&l.font, false, false);
+        let face = self.fonts.find(&l.font, l.bold, l.italic);
+        let small = if l.position != 0 { 0.65 } else { 1. };
+        let rise = full * match l.position {
+            1 => 0.34,
+            -1 => -0.14,
+            _ => l.raise.unwrap_or(0.) / l.size.max(1.),
+        };
+        let word = crate::lang::tr("Muestra").to_string();
+        let mut parts: Vec<(String, f32)> = vec![];
+        match l.caps {
+            1 => parts.push((word.to_uppercase(), 1.)),
+            2 => {
+                let first: String = word.chars().take(1).collect();
+                parts.push((word[first.len()..].to_uppercase(), 0.8));
+                parts.insert(0, (first, 1.));
+            }
+            _ => parts.push((word, 1.)),
+        }
+        let gap = l.spacing / l.size.max(1.) * full;
+        let base = c[1] + c[3] / 2. + around.x_height * full * 0.6;
+        let color = l.color.unwrap_or(0);
+        let color = if l.hidden == Some(true) { 0xBBBBBB } else { color };
+        // Everything is placed first, to centre it.
+        let mut w = 0.;
+        let mut v = vec![];
+        for (s, k) in &parts {
+            for ch in s.chars() {
+                let shape = self.fonts.shape_text(&face, ch.encode_utf8(&mut [0; 4]));
+                let size = full * small * k;
+                let a = shape.width * size + gap;
+                v.push((w, size, shape));
+                w += a;
+            }
+        }
+        let side = self.fonts.shape_text(&around, "Aa");
+        let sw = side.width * full + full * 0.25;
+        let x0 = c[0] + ((c[2] - w - 2. * sw) / 2.).max(8.);
+        let x = x0 + sw;
+        if let Some(k) = l.fill {
+            o.push(Command::Rect { x, y: base - full, w, h: full * 1.25, color: k });
+        }
+        for a in [x0, x + w + full * 0.25] {
+            o.push(Command::Text { x: a, y: base, size: full, color: 0xA0A0A0, shape: side.clone(), rotation: 0. });
+        }
+        for (dx, size, shape) in v {
+            o.push(Command::Text { x: x + dx, y: base - rise, size, color, shape, rotation: 0. });
+        }
+        let g = (full / 16.).max(1.);
+        let mut line = |y: f32, thickness: f32, color: u32, dash: render::Dash| o.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y, thickness, color, dash });
+        let y = base + full * 0.12;
+        let k = l.underline_color.unwrap_or(color);
+        match l.underline {
+            None => {}
+            Some(Underline::Double) => {
+                line(y, g, k, render::Dash::Solid);
+                line(y + 2. * g, g, k, render::Dash::Solid);
+            }
+            Some(Underline::Thick) => line(y + g / 2., g * 2., k, render::Dash::Solid),
+            Some(Underline::Points) => line(y, g, k, render::Dash::Points),
+            Some(Underline::Dashed) => line(y, g, k, render::Dash::Dashed),
+            Some(_) => line(y, g, k, render::Dash::Solid),
+        }
+        let y = base - rise - full * small * 0.26;
+        match l.strike {
+            0 => {}
+            1 => line(y, g, color, render::Dash::Solid),
+            _ => {
+                line(y - g, g, color, render::Dash::Solid);
+                line(y + g, g, color, render::Dash::Solid);
+            }
+        }
+        o.push(Command::EndClip);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::Bench;
+    use super::*;
+
+    fn writer(text: &str) -> Bench {
+        let mut b = Bench::new();
+        b.action(Action::NewDocument);
+        b.app.edit_word(|e, s| e.write(s, text, &[]));
+        b.paint();
+        b
+    }
+    fn chunks(b: &Bench) -> Vec<(String, document::PropC)> {
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let e = v.editor().unwrap();
+        let p = e.paragraph(e.start().p).unwrap();
+        p.chunks.iter().filter_map(|c| if let document::RunContent::Text(t) = &c.content { Some((t.to_string(), c.prop.as_ref().clone())) } else { None }).collect()
+    }
+
+    #[test]
+    fn positions_and_capitals() {
+        let mut b = writer("agua");
+        b.key(Key::Char('a'), true);
+        b.app.make(Action::Letters(Op::Position(1)));
+        b.app.make(Action::Letters(Op::SmallCaps));
+        let c = chunks(&b)[0].1.clone();
+        assert!(c.position == 1 && c.small_caps);
+        // The other one takes its place, and the same one again removes it.
+        b.app.make(Action::Letters(Op::Position(-1)));
+        b.app.make(Action::Letters(Op::Caps));
+        let c = chunks(&b)[0].1.clone();
+        assert!(c.position == -1 && c.caps && !c.small_caps);
+        b.app.make(Action::Letters(Op::Position(-1)));
+        assert_eq!(chunks(&b)[0].1.position, 0);
+        // What is typed next, with nothing selected.
+        b.key(Key::End, false);
+        b.app.make(Action::Letters(Op::Caps));
+        b.app.make(Action::Letters(Op::Position(1)));
+        b.app.key(Key::Char('2'), Mods::default(), Some("2"));
+        let v = chunks(&b);
+        assert_eq!(v.iter().map(|x| (x.0.as_str(), x.1.position)).collect::<Vec<_>>(), [("agua", 0), ("2", 1)]);
+        assert!(!v[1].1.caps);
+    }
+
+    #[test]
+    fn case_goes_round() {
+        let mut b = writer("hola mundo");
+        b.key(Key::Char('a'), true);
+        let mut v = vec![];
+        for _ in 0..4 {
+            b.app.make(Action::Letters(Op::Case(None)));
+            v.push(chunks(&b)[0].0.clone());
+        }
+        assert_eq!(v, ["Hola mundo", "Hola Mundo", "HOLA MUNDO", "hola mundo"]);
+    }
+
+    #[test]
+    fn character_dialog_changes_only_what_is_touched() {
+        let mut b = writer("uno dos");
+        b.key(Key::Char('a'), true);
+        b.action(Action::Bold);
+        b.app.edit_word(|e, s| {
+            let a = document::edit::TextPos { i: 3, ..s.0 };
+            e.format_value((s.0, a), &[CharFormat::Italic(true)]).map(|_| s)
+        });
+        b.app.make(Action::Letters(Op::Dialog));
+        b.paint();
+        assert!(b.app.dialog.is_some());
+        b.app.make(Action::Dialog(dialog::Act::Choose(dialog::LETTERS_UNDERLINE, 6)));
+        b.app.dialog.as_mut().unwrap().set(dialog::LETTERS_SPACING, "1,5");
+        b.paint();
+        b.key(Key::Enter, false);
+        assert!(b.app.dialog.is_none());
+        let v = chunks(&b);
+        assert!(v.iter().all(|c| c.1.bold && c.1.underline == Some(Underline::Wave) && c.1.char_spacing == 1.5));
+        assert_eq!(v.iter().map(|c| c.1.italic).collect::<Vec<_>>(), [true, false]);
+        // One step to undo.
+        b.action(Action::Undo);
+        assert!(chunks(&b).iter().all(|c| c.1.underline.is_none() && c.1.char_spacing == 0.));
+    }
+}

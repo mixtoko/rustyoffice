@@ -2,6 +2,7 @@
 mod edit;
 pub mod access;
 pub mod more;
+mod marks;
 mod paper;
 pub mod spelling;
 pub use edit::{ColumnBorder, NavChanges, ObjectView};
@@ -52,6 +53,8 @@ pub struct WordView {
     count: more::WordCounts,
     /// Unknown words on each page.
     pub misspellings: spelling::Misspellings,
+    /// Spaces, tabs and ends of paragraph are shown.
+    pub marks: bool,
 }
 
 impl WordView {
@@ -64,6 +67,12 @@ impl WordView {
     pub fn update(&mut self, p: Vec<Page>) {
         (self.editing, self.read_only, self.preview) = (None, None, None);
         self.set_pages(p);
+    }
+    /// Back to the pages without an editor behind.
+    pub fn leave_editing(&mut self) {
+        if self.editing.take().is_some() {
+            self.sel = None;
+        }
     }
     fn set_pages(&mut self, p: Vec<Page>) {
         self.cap.clear();
@@ -180,6 +189,9 @@ impl WordView {
             p.paint(l, &g.commands, k * e, dx, dy);
             let mut overlays: Vec<Command> = g.comments.iter().map(|c| Command::Overlay { x: c.bbox[0], y: c.bbox[1], w: c.bbox[2], h: c.bbox[3], color: 0xFFC400, alpha: 0.25 }).collect();
             spelling::paint(&mut self.misspellings, i, g, self.sel.filter(|s| s.0 == s.1 && self.editing.is_some()).map(|s| s.1), k, &mut overlays);
+            if self.marks {
+                marks::paint(g, ((ay - y) / k, (ay + ah - y) / k), &mut overlays);
+            }
             let mut mark = |t: &PageText, a: usize, b: usize, color, alpha| {
                 let (xa, xb) = (edit::x_of(t, a), edit::x_of(t, b));
                 overlays.push(Command::Overlay { x: t.x + xa, y: t.y, w: (xb - xa).max(0.), h: t.h, color, alpha });

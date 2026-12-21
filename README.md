@@ -38,8 +38,8 @@ Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) and `.rtf` open
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="The RustyOffice launcher with recent files"></p>
 
 ## Why RustyOffice
-- **Fast.** A document is on screen in tens of milliseconds, and a 100,000-row spreadsheet in about a quarter of a second. Only what is visible gets drawn, and nothing runs while you are not doing anything.
-- **Light.** One 21 MB program for the whole suite, a 10 MB download, and tens of megabytes of memory with a document open.
+- **Fast.** A document is on screen in tens of milliseconds, and a 100,000-row spreadsheet in about 0.3 seconds. Only what is visible gets drawn, and nothing runs while you are not doing anything.
+- **Light.** One 26 MB program for the whole suite, a 12 MB download, and tens of megabytes of memory with a document open.
 - **Safe saving.** Edits are applied to the original file: parts RustyOffice does not understand are copied byte for byte, the new file is read back to check it before it replaces the old one, and the swap is atomic. If another program changed the file in the meantime, RustyOffice asks first.
 - **Your files, as they are.** Word, Excel and PowerPoint formats are the native ones, not an import.
 
@@ -49,28 +49,28 @@ Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) and `.rtf` open
 
 | File | | Window on screen | Document ready | Memory (PSS) | CPU while idle |
 |---|---|---:|---:|---:|---:|
-| Report, 2 pages (docx) | **RustyOffice** | **0.02 s** | **0.04 s** | **22 MB** | 0 |
-| | LibreOffice | 2.74 s | 2.94 s | 592 MB | 0 |
-| 300 pages (docx) | **RustyOffice** | **0.02 s** | **0.08 s** | **40 MB** | 0 |
-| | LibreOffice | 2.46 s | 3.96 s | 605 MB | 0 |
-| 100,000 rows (xlsx) | **RustyOffice** | **0.02 s** | **0.27 s** | **51 MB** | 0 |
-| | LibreOffice | 2.28 s | 2.44 s | 609 MB | 0 |
-| Pitch deck, 4 slides (pptx) | **RustyOffice** | **0.02 s** | **0.07 s** | **26 MB** | 0 |
-| | LibreOffice | 1.16 s | 1.37 s | 510 MB | ~0 |
-| 50 slides with photos (pptx) | **RustyOffice** | **0.02 s** | **0.08 s** | **49 MB** | 0 |
-| | LibreOffice | 1.73 s | 2.04 s | 558 MB | 0 |
+| Report, 2 pages (docx) | **RustyOffice** | **0.01 s** | **0.04 s** | **19 MB** | 0 |
+| | LibreOffice | 2.68 s | 2.89 s | 592 MB | 0 |
+| 300 pages (docx) | **RustyOffice** | **0.01 s** | **0.12 s** | **36 MB** | 0 |
+| | LibreOffice | 2.77 s | 4.63 s | 602 MB | 0 |
+| 100,000 rows (xlsx) | **RustyOffice** | **0.01 s** | **0.31 s** | **45 MB** | 0 |
+| | LibreOffice | 3.11 s | 3.41 s | 608 MB | 0 |
+| Pitch deck, 4 slides (pptx) | **RustyOffice** | **0.01 s** | **0.03 s** | **19 MB** | 0 |
+| | LibreOffice | 1.22 s | 1.42 s | 436 MB | 0 |
+| 50 slides with photos (pptx) | **RustyOffice** | **0.01 s** | **0.08 s** | **45 MB** | 0 |
+| | LibreOffice | 1.17 s | 1.39 s | 555 MB | 0 |
 
-| Size | RustyOffice 0.1.0 | LibreOffice 26.8.3 (Arch package) |
+| Size | RustyOffice (21 December 2026) | LibreOffice 26.8.3 (Arch package) |
 |---|---:|---:|
-| Download | 9.4 MiB (`.tar.gz`) | 148.6 MiB |
-| Installed | 20.5 MiB | 424.5 MiB, plus the system libraries it needs |
+| Download | 11.4 MiB (`.tar.gz`) | 148.6 MiB |
+| Installed | 24.4 MiB | 424.5 MiB, plus the system libraries it needs |
 
 <details>
 <summary>How this was measured</summary>
 
-On 18 December 2026, on an Intel Core i9-12900K (24 threads) with 94 GB of RAM and a SATA SSD, EndeavourOS with Linux 7.2.15; LibreOffice 26.8.3 from the Arch package and a release build of RustyOffice. The machine was otherwise in use (load average between 1 and 6), so treat the figures as a guide.
+On 21 December 2026, on an Intel Core i9-12900K (24 threads) with 94 GB of RAM and a SATA SSD, EndeavourOS with Linux 7.2.15; LibreOffice 26.8.3 from the Arch package and a release build of RustyOffice. The machine was otherwise in use (load average between 3 and 5), so treat the figures as a guide.
 
-[`tools/compare_libreoffice.py`](tools/compare_libreoffice.py) runs both apps the same way: each file opens in an invisible Weston compositor (headless, 1600×1000) on a private D-Bus session with empty XDG folders, LibreOffice with a fresh throwaway profile (`-env:UserInstallation`) and its GTK 3 window. One warm-up run, then the median of 5 runs. *Window on screen* is the first frame of the window whose title holds the file name, read from Weston's protocol log. Both apps show that window before the document is ready, so *Document ready* runs until the app's process stops using the CPU (no more than one 10 ms tick in 300 ms); for RustyOffice it is the later of that and its own "document drawn" mark. *Memory* is the proportional set size (PSS) of `soffice.bin` or `rustyoffice` 3 s later; *CPU while idle* is the CPU time used in the next 2 s, in 10 ms ticks. The two large files are the ones `tools/bench.sh` generates; the others come from `tools/samples.py`.
+[`tools/compare_libreoffice.py`](tools/compare_libreoffice.py) runs both apps the same way: each file opens in an invisible Weston compositor (headless, 1600×1000) on a private D-Bus session with empty XDG folders, LibreOffice with a fresh throwaway profile (`-env:UserInstallation`) and its GTK 3 window. One warm-up run, then the median of 7 runs. *Window on screen* is the first frame of the window whose title holds the file name, read from Weston's protocol log. Both apps show that window before the document is ready, so *Document ready* runs until the app's process stops using the CPU (no more than one 10 ms tick in 300 ms); for RustyOffice it is the later of that and its own "document drawn" mark. *Memory* is the proportional set size (PSS) of `soffice.bin` or `rustyoffice` 3 s later; *CPU while idle* is the CPU time used in the next 2 s, in 10 ms ticks. The two large files are the ones `tools/bench.sh` generates; the others come from `tools/samples.py`.
 </details>
 
 ## Features
@@ -85,6 +85,9 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 
 - Pages with headers, footers, footnotes, tables, images, columns and comments.
 - Editing of text, styles (styles panel with F11: apply, create, modify, delete), character and paragraph formatting (paragraph dialog with indents, spacing, borders and shading) and lists.
+- Character dialog and x² menu: superscript and subscript (or raised by points), small capitals and capitals, spacing between letters, single, double, thick, dotted, dashed or wavy underline with its own colour, single or double strikethrough and hidden text. Change case (Shift+F3 cycles) and a format brush (double-click to use it several times).
+- Lists to choose from a library of bullets and numbers or made to measure level by level, and numbered headings (1, 1.1, 1.1.1, "Chapter 1"...) tied to the heading styles, kept in DOCX and ODT.
+- Formatting marks (Ctrl+F10): paragraph ends, spaces, tabs, line and page breaks, on screen only.
 - Tables: rows and columns, merge and split, borders, shading, header rows, sorting, column widths by dragging, text to table and back, table properties (width, alignment, indent, repeated header, rows kept whole), AutoFormat with built-in looks, split and join tables.
 - Formulas in table cells (`=SUM(ABOVE)`, `=A2*B3`, AVERAGE, MIN, MAX, COUNT, ROUND...) with number formats, updated on demand; kept as Word fields and as LibreOffice table formulas.
 - Images and shapes: select, move, resize, rotate, wrapping, border, crop, alt text, text boxes; exact position against the page, margin or text, and text on both sides, only before, only after or on the wider side.
@@ -194,10 +197,12 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **Printing (Ctrl+P):** an in-app dialog with the CUPS printer and its state, copies and collation, page range (all, current, selection or "1-3, 5"), duplex on the long or short edge, orientation, paper size, 1, 2 or 4 pages per sheet, and a live preview. RustyCalc prints the selection, the active sheet or the whole workbook, keeping the print area and repeated title rows; RustyImpress prints slides, notes pages or handouts with 3 or 6 slides per page. Without CUPS or printers, it opens the PDF in your viewer.
 - **Recovery and templates:** recovery copies of unsaved work (offered back after a crash) and optional autosave; File > New from template, with built-in letter, CV, report, fax, invoice, quote, monthly budget, weekly timetable and blank presentations, plus your own from the XDG templates folder; File > Save as template.
 - **Find and replace** with match case, whole words and regular expressions (Alt+C, Alt+W, Alt+R), and **Find All** with a list of every match and where it is.
-- **Passwords:** opens password-protected docx, xlsx and pptx (Agile and Standard encryption) and odt, ods, odp and odg (AES with PBKDF2 or Argon2id, and the old Blowfish), and old `.doc`, `.xls` and `.ppt` (XOR, RC4 and RC4 CryptoAPI; saved as docx, xlsx or pptx with the same password); keeps them encrypted with the same password when saving, and offers File > Save with Password… and File > Remove Password. Passwords are never stored, and protected documents never get plaintext copies (recovery files, print previews and copies in plain formats are refused or asked first).
+- **Passwords:** opens password-protected docx, xlsx and pptx (Agile and Standard encryption) and odt, ods, odp and odg (AES with PBKDF2 or Argon2id, and the old Blowfish), and old `.doc`, `.xls` and `.ppt` (XOR, RC4 and RC4 CryptoAPI; saved as docx, xlsx or pptx with the same password); keeps them encrypted with the same password when saving, and offers File > Save with Password… and File > Remove Password. Documents with a password to modify, or recommended read-only, open read-only (docx, xlsx, pptx, OpenDocument, `.doc` and `.xls`) until you type it or choose to edit; Save As makes an unrestricted copy, and both can be set or removed when saving. Passwords are never stored, and protected documents never get plaintext copies: recovery copies and autosave are encrypted with the same password, print previews are removed with the document, and copies in plain formats are asked about first.
 - **File > Properties:** title, subject, author, keywords, comments, category, dates and statistics, saved in the file's metadata.
 - **Clipboard:** copy offers every format another program may want (text, HTML, PNG, editable shapes) and makes each one only when it is pasted; images from other programs paste into documents, cells and slides. Works on Wayland, X11, Windows and macOS; the middle-click selection (PRIMARY) works on X11 and on Wayland compositors that have it, in documents, text boxes and text fields.
 - **Special characters** with search by name or code and recently used ones first; **hyperlinks** with Ctrl+Alt+K in every app.
+- **Fonts, sizes and colours:** the list has every installed font, each drawn with itself, found as you type and with the recent ones on top; any size and any colour (palette, spectrum or `#RRGGBB`).
+- **Keyboard shortcuts** are LibreOffice's in each interface language (Ctrl+N, B, I, U, K, L, E, R, J and Ctrl+1 to 5 for headings in English; Ctrl+G bold in French; Ctrl+Shift+F bold in German). In Spanish, Tools > Preferences chooses between the usual ones and LibreOffice's. Help > Keyboard Shortcuts lists the ones that work in the open document.
 - **Export** RTF from RustyWriter and SVG of the current slide from RustyImpress, besides PDF, PNG, HTML, text and CSV.
 - **Keyboard and accessibility:** works with screen readers (Orca on Linux, NVDA and Narrator on Windows, VoiceOver on macOS, through AccessKit): menus, toolbars, tabs, dialogs and their fields, the RustyWriter page as text with heading levels, the active RustyCalc cell with its formula, and the slide and selected shape in RustyImpress and RustyDraw; nothing of it is built or connected unless a screen reader asks. F10 and Alt+letter open the menus, F6 goes round the bars like in LibreOffice, Shift+F10 or the Menu key opens the context menu, the keyboard choice is outlined, and there are high contrast themes (light and dark).
 - **Preferences:** your name, recovery interval, theme, spell checker language, units, default font, interface language and spreadsheet locale.
@@ -258,7 +263,7 @@ On Windows and macOS, `cargo build --release -p app` builds `target/release/rust
 
 ## Status and roadmap
 RustyOffice is an alpha: it is used for real documents every day, but expect rough edges. Things that do not work yet:
-- Macros are kept when saving, but never run. The "password to modify" is not enforced.
+- Macros are kept when saving, but never run. The "password to modify" of old `.ppt` files is not read.
 - OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
 - RustyCalc's function help and argument names exist only in Spanish and English; other languages show the English help. Indian thousands grouping (lakhs) is not supported.
 - Windows and macOS builds are new and less tested than Linux.
