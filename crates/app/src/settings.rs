@@ -80,7 +80,7 @@ impl Settings {
         Settings::parse(&s)
     }
     pub fn text(&self) -> String {
-        let mut s = String::from("# Preferencias de Oficina (Folio, Ábaco y Proyector)\n");
+        let mut s = String::from("# RustyOffice settings\n");
         for (k, v) in &self.mapping {
             s.push_str(&format!("{k}={v}\n"));
         }

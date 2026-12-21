@@ -54,7 +54,7 @@ impl Fib {
         }
         let nfib = u16_(w, 2);
         if nfib < 0x00C1 && nfib != 0 {
-            return Err("Es un documento de Word 95 o anterior: Oficina solo abre los de Word 97 en adelante.".into());
+            return Err("Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.".into());
         }
         let flags = u16_(w, 0x0A);
         // FibRgLw97: after csw (2), fibRgW (28) and cslw (2).

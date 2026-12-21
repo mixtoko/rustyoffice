@@ -143,7 +143,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         "{X}<office:document-styles {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{common_styles}</office:styles><office:automatic-styles>{pages}{}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
         e.autos_s.xml
     );
-    let mut meta = format!("{X}<office:document-meta {NAMESPACES}><office:meta><meta:generator>Oficina</meta:generator>");
+    let mut meta = format!("{X}<office:document-meta {NAMESPACES}><office:meta><meta:generator>RustyOffice</meta:generator>");
     if let Some(t) = &d.title {
         let _ = write!(meta, "<dc:title>{}</dc:title>", xml_escape(t));
     }
