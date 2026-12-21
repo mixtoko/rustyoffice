@@ -114,6 +114,9 @@ impl Target {
                 "====",
                 "/////////////////////w==",
                 "PBKDF2",
+                "SHA-512",
+                "ModifyPasswordInfo",
+                "LoadReadonly",
                 "urn:org:documentfoundation:names:experimental:office:manifest:argon2id",
                 "http://www.w3.org/2001/04/xmlenc#aes256-cbc",
                 "http://www.w3.org/2009/xmlenc11#aes256-gcm",
@@ -386,7 +389,32 @@ fn encryption(b: &[u8]) -> bool {
         ok |= odf::decrypt(b, PASSWORD).is_ok();
         let _ = odf::decrypt(b, "wröng");
     }
-    ok
+    ok | restrictions(b)
+}
+
+/// Password to modify and read-only recommendation: read, checked, changed and removed.
+fn restrictions(b: &[u8]) -> bool {
+    use encryption::modify::{self, Modify, Verifier};
+    let legacy = Modify::from_legacy(b);
+    let _ = Modify::from_odf(b);
+    let Ok(mut q) = Package::from_bytes(b.to_vec()) else { return legacy.any() };
+    let m = modify::read(&mut q);
+    match &m.verifier {
+        // Millions of rounds are allowed, and only cost time.
+        Some(Verifier::Spun { spin: n, .. } | Verifier::Pbkdf2 { iterations: n, .. }) if *n > 5000 => {}
+        Some(v) => {
+            let _ = v.check("clave");
+        }
+        None => {}
+    }
+    for wanted in [Modify::default(), Modify { recommended: !m.recommended, ..m.clone() }, Modify { recommended: true, verifier: Some(Verifier::Short(7)) }] {
+        if let Ok((b, _)) = modify::apply(b.to_vec(), &wanted, None) {
+            if let Ok(mut q) = Package::from_bytes(b) {
+                let _ = modify::read(&mut q);
+            }
+        }
+    }
+    m.any()
 }
 
 fn sheets(b: &[u8]) -> bool {

@@ -362,7 +362,10 @@ fn read_settings(text: &str) -> Modify {
                 _ => Verifier::Unknown,
             }
         } else {
-            Verifier::spun_from(v("algorithm-name"), salt, hash, v("iteration-count"))
+            // LibreOffice Calc leaves the count out when it saves an .xlsx as .ods: it is the one
+            // that both it and Office use.
+            let rounds = SPIN.to_string();
+            Verifier::spun_from(v("algorithm-name"), salt, hash, v("iteration-count").or(Some(&rounds)))
         });
     }
     m
