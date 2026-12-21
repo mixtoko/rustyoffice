@@ -1,5 +1,5 @@
 //! Fill handle helpers: the lists that continue (weekdays and months, in Spanish and English,
-//! full and short), which also serve as custom sort orders, and filling by copying.
+//! full and short, and the other languages of the program), which also serve as custom sort orders, and filling by copying.
 use crate::edit::Editor;
 use crate::eval::Value;
 use crate::edit::MAX_CELLS;
@@ -15,15 +15,40 @@ pub const LISTS: &[&[&str]] = &[
     &["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
     &["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"],
     &["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"],
+    &["lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi", "dimanche"],
+    &["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"],
+    &["montag", "dienstag", "mittwoch", "donnerstag", "freitag", "samstag", "sonntag"],
+    &["mo", "di", "mi", "do", "fr", "sa", "so"],
+    &["januar", "februar", "märz", "april", "mai", "juni", "juli", "august", "september", "oktober", "november", "dezember"],
+    &["lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica"],
+    &["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"],
+    &["segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado", "domingo"],
+    &["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"],
+    &["dilluns", "dimarts", "dimecres", "dijous", "divendres", "dissabte", "diumenge"],
+    &["gener", "febrer", "març", "abril", "maig", "juny", "juliol", "agost", "setembre", "octubre", "novembre", "desembre"],
 ];
 
 /// Position of a text in a list, ignoring case; `only` restricts the search to that list.
 pub fn find(text: &str, only: Option<usize>) -> Option<(usize, usize)> {
     let t = text.trim().to_lowercase();
-    if t.is_empty() || t.len() > 12 {
+    if t.is_empty() || t.len() > 16 {
         return None;
     }
-    LISTS.iter().enumerate().filter(|(i, _)| only.is_none_or(|o| o == *i)).find_map(|(i, l)| l.iter().position(|x| *x == t).map(|p| (i, p)))
+    order().into_iter().filter(|i| only.is_none_or(|o| o == *i)).find_map(|i| LISTS[i].iter().position(|x| *x == t).map(|p| (i, p)))
+}
+/// The lists, those of the language in use first: "abril" goes on differently in each one.
+fn order() -> Vec<usize> {
+    use ooxml::regional::Language::*;
+    let own = match ooxml::regional::current().language {
+        Es => 0..4,
+        En => 4..8,
+        Fr => 8..10,
+        De => 10..13,
+        It => 13..15,
+        Pt | PtBr => 15..17,
+        Ca => 17..19,
+    };
+    own.clone().chain((0..LISTS.len()).filter(move |i| !own.contains(i))).collect()
 }
 
 /// Writes `word` with the capitalisation of `like`.
@@ -51,7 +76,7 @@ impl Series {
     pub(crate) fn of(texts: &[Option<&str>]) -> Option<Series> {
         let first = texts.first().copied().flatten()?;
         // A short Spanish "mar" is martes or marzo: the list where all of them are decides.
-        (0..LISTS.len()).find_map(|list| {
+        order().into_iter().find_map(|list| {
             let (_, p0) = find(first, Some(list))?;
             let mut pos = vec![p0 as i64];
             for t in &texts[1..] {
@@ -122,6 +147,11 @@ mod tests {
         assert!(Series::of(&[Some("enero"), None]).is_none());
         assert!(Series::of(&[Some("Factura")]).is_none());
         assert_eq!(find("Miércoles", None), Some((0, 2)));
+        // A text that is in two languages goes on in the one all of them are in.
+        let s = Series::of(&[Some("Gener"), Some("Febrer")]).unwrap();
+        assert_eq!((s.at(2), s.at(11)), ("Març".into(), "Desembre".into()));
+        assert_eq!(Series::of(&[Some("Donnerstag")]).unwrap().at(1), "Freitag");
+        assert_eq!(Series::of(&[Some("terça-feira")]).unwrap().at(5), "domingo");
     }
 }
 

@@ -47,7 +47,9 @@ mod stylize;
 mod structure;
 pub mod filter;
 pub mod filter_more;
+pub mod areas;
 pub mod blank;
+pub mod cells;
 pub mod chunks;
 pub use stylize::{Restyle, BorderSide};
 pub use stylize::cell_styles;
@@ -318,11 +320,15 @@ pub struct Sheet {
     pub division: (f32, f32),
     pub origin: (u32, u32),
     pub gridlines: bool,
+    /// Cells show their formulas instead of the results.
+    pub show_formulas: bool,
     pub zoom: f32,
     pub tab_color: Option<Color>,
     pub filter: Option<filter::Filter>,
     /// Height the hidden rows had.
     pub(crate) previous_heights: std::collections::BTreeMap<u32, f32>,
+    /// Width the hidden columns had.
+    pub(crate) previous_widths: std::collections::BTreeMap<u32, f32>,
     /// Rows and columns with something to show.
     pub used: (u32, u32),
     pub protected: bool,
@@ -371,10 +377,12 @@ impl Default for Sheet {
             division: (0., 0.),
             origin: (0, 0),
             gridlines: true,
+            show_formulas: false,
             zoom: 1.,
             tab_color: None,
             filter: None,
             previous_heights: Default::default(),
+            previous_widths: Default::default(),
             used: (0, 0),
             protected: false,
             permissions: Default::default(),

@@ -24,12 +24,15 @@ pub struct Changes {
     pub print: bool,
     /// The outline changed: rows in `rows` get their levels written again.
     pub outline: bool,
+    /// Height of the rows that say nothing.
+    pub default_height: bool,
+    pub show_formulas: bool,
     /// Relationship to its drawing, if it is new.
     pub drawing: Option<String>,
 }
 impl Changes {
     pub fn empty(&self) -> bool {
-        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && self.drawing.is_none()
+        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.show_formulas && self.drawing.is_none()
     }
 }
 
@@ -373,6 +376,25 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
             if let Some(d) = &k.drawing {
                 let e = a.from_text(&format!("<{pre}drawing xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:id=\"{d}\"/>"));
                 insert(&mut a.root, e, ORDER);
+            }
+            if k.default_height {
+                if a.root.child("sheetFormatPr").is_none() {
+                    let e = a.new(&format!("{pre}sheetFormatPr"));
+                    insert(&mut a.root, e, ORDER);
+                }
+                if let Some(e) = a.root.child_mut("sheetFormatPr") {
+                    e.set_attr("defaultRowHeight", &((h.height.default * 72. / 96. * 100.).round() / 100.).to_string());
+                    e.set_attr("customHeight", "1");
+                }
+            }
+            if k.show_formulas {
+                if a.root.child("sheetViews").is_none() {
+                    let e = a.from_text(&format!("<{pre}sheetViews><{pre}sheetView workbookViewId=\"0\"/></{pre}sheetViews>"));
+                    insert(&mut a.root, e, ORDER);
+                }
+                if let Some(v) = a.root.child_mut("sheetViews").and_then(|v| v.child_mut("sheetView")) {
+                    if h.show_formulas { v.set_attr("showFormulas", "1") } else { v.remove_attr("showFormulas") }
+                }
             }
             if k.print {
                 paper(a, pre, &h.print);

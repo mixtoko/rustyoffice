@@ -14,6 +14,7 @@ mod decorations;
 pub mod overlay;
 pub mod spelling;
 mod split;
+mod multi;
 
 #[derive(Clone, Debug)]
 struct State {
@@ -22,6 +23,8 @@ struct State {
     y: f64,
     anchor: (u32, u32),
     cur: (u32, u32),
+    /// The other ranges of a multiple selection.
+    others: Vec<Range>,
     zoom: f32,
     /// Scroll of the left and top panes of a split window, in sheet pixels.
     sx: f64,
@@ -127,7 +130,7 @@ struct Geo {
 
 impl SheetView {
     pub fn fresh(workbook: Workbook) -> Self {
-        let est = workbook.sheets.iter().map(|h| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. }).collect();
+        let est = workbook.sheets.iter().map(|h| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), others: vec![], zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. }).collect();
         let mut idx = workbook.active.min(workbook.sheets.len().saturating_sub(1));
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
@@ -157,6 +160,7 @@ impl SheetView {
         let cur = (if y > 0. && x >= 0. { f } else { 0 }, if x > 0. { c } else { 0 });
         s.anchor = cur;
         s.cur = cur;
+        s.others.clear();
     }
     /// Switches to a more complete version of the same workbook.
     pub fn update(&mut self, l: Workbook) {
@@ -192,7 +196,7 @@ impl SheetView {
         self.charts.clear();
         let now = self.names();
         if now.len() != before.len() {
-            let new = |h: &Arc<Sheet>| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. };
+            let new = |h: &Arc<Sheet>| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), others: vec![], zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. };
             self.est = self.workbook.sheets.iter().map(|h| before.iter().position(|n| *n == h.name).and_then(|i| self.est.get(i).cloned()).unwrap_or_else(|| new(h))).collect();
             let i = before.get(self.idx).and_then(|n| now.iter().position(|x| x == n)).unwrap_or(self.idx);
             self.idx = i.min(now.len().saturating_sub(1));
@@ -248,7 +252,7 @@ impl SheetView {
     }
     pub fn on_handle(&self, x: f32, y: f32) -> bool {
         let Some((r, _)) = self.selection() else { return false };
-        if r.f1 - r.f0 == MAX_ROWS - 1 || r.c1 - r.c0 == MAX_COLS - 1 {
+        if r.f1 - r.f0 == MAX_ROWS - 1 || r.c1 - r.c0 == MAX_COLS - 1 || self.multi() {
             return false;
         }
         let (b, c) = (self.bbox(r), self.body());
@@ -313,6 +317,7 @@ impl SheetView {
         if let Some(s) = self.est.get_mut(self.idx) {
             s.anchor = (r.f0, r.c0);
             s.cur = (r.f1, r.c1);
+            s.others.clear();
         }
     }
     pub fn sheet(&self) -> Option<Arc<Sheet>> {
@@ -476,7 +481,8 @@ impl SheetView {
         let [ax, ay, aw, ah] = self.area;
         let (cw, ch) = g.header;
         let px = 1. / self.e;
-        let r = range(s);
+        let chosen = self.header_spans(s);
+        let within = |v: &[(u32, u32)], i: u32| v.get(v.partition_point(|x| x.1 < i)).is_some_and(|x| x.0 <= i);
         let face = f.find("Carlito", false, false);
         let size = 13. * g.z.max(0.7);
         o.push(Command::Rect { x: ax, y: ay, w: aw, h: ch, color: t.bar });
@@ -504,14 +510,14 @@ impl SheetView {
             o.push(Command::Clip { x, y: ay, w, h: ch });
             for (c, p, q) in vc[k] {
                 let (a, b) = (x_of(fixed_layout, *p), x_of(fixed_layout, p + q));
-                single(o, [a, ay + g.margin.1, b - a, ch - g.margin.1], letters(*c), *c >= r.c0 && *c <= r.c1, true);
+                single(o, [a, ay + g.margin.1, b - a, ch - g.margin.1], letters(*c), within(&chosen.1, *c), true);
             }
             o.push(Command::EndClip);
             let (y, h) = if fixed_layout { (ay + ch, g.fixed.1) } else { (ay + ch + g.fixed.1, ah - ch - g.fixed.1) };
             o.push(Command::Clip { x: ax, y, w: cw, h });
             for (n, p, q) in vf[k] {
                 let (a, b) = (y_of(fixed_layout, *p), y_of(fixed_layout, p + q));
-                single(o, [ax + g.margin.0, a, cw - g.margin.0, b - a], (n + 1).to_string(), *n >= r.f0 && *n <= r.f1, false);
+                single(o, [ax + g.margin.0, a, cw - g.margin.0, b - a], (n + 1).to_string(), within(&chosen.0, *n), false);
             }
             o.push(Command::EndClip);
         }
@@ -739,14 +745,20 @@ impl SheetView {
         // Selection.
         let s = &self.est[self.idx];
         let r = self.extend(h, range(s));
+        let several = !s.others.is_empty();
+        if several {
+            self.paint_ranges(h, vis, r, &bbox, px, o, t);
+        }
         if r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0 {
             let b = bbox(&r);
-            if r.f0 != r.f1 || r.c0 != r.c1 {
+            if !several && (r.f0 != r.f1 || r.c0 != r.c1) {
                 o.push(Command::Overlay { x: b[0], y: b[1], w: b[2], h: b[3], color: t.accent, alpha: 0.14 });
             }
             o.extend(frame(b[0] - px, b[1] - px, b[2] + px, b[3] + px, 2., t.accent));
-            o.push(Command::Rect { x: b[0] + b[2] - 4., y: b[1] + b[3] - 4., w: 7., h: 7., color: 0xFFFFFF });
-            o.push(Command::Rect { x: b[0] + b[2] - 3., y: b[1] + b[3] - 3., w: 6., h: 6., color: t.accent });
+            if !several {
+                o.push(Command::Rect { x: b[0] + b[2] - 4., y: b[1] + b[3] - 4., w: 7., h: 7., color: 0xFFFFFF });
+                o.push(Command::Rect { x: b[0] + b[2] - 3., y: b[1] + b[3] - 3., w: 6., h: 6., color: t.accent });
+            }
         }
         for (r, color) in self.marks.iter().copied().chain(self.fill.map(|r| (r, t.accent))) {
             if r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0 {
@@ -764,7 +776,11 @@ impl SheetView {
         let l = &self.workbook;
         let est = l.styles.style(c.style);
         let fu = l.styles.font(est);
-        let tc = l.text(h, c);
+        let mut tc = l.text(h, c);
+        if h.show_formulas && c.formula {
+            // As text: at the left and whole.
+            tc = spreadsheet::CellText { formatted: ooxml::format::Formatted { text: l.edit_text(h, fi, c.col as u32), ..Default::default() }, align: HAlign::Left, number: None };
+        }
         let mut text = tc.formatted.text;
         if text.is_empty() {
             return;
@@ -1082,6 +1098,7 @@ impl SheetView {
         };
         if !extend {
             s.anchor = a;
+            s.others.clear();
         }
         s.cur = b;
     }
@@ -1133,6 +1150,7 @@ impl SheetView {
         if let Some(s) = self.est.get_mut(self.idx) {
             s.anchor = (f.min(MAX_ROWS - 1), c.min(MAX_COLS - 1));
             s.cur = s.anchor;
+            s.others.clear();
         }
         self.focus();
     }
@@ -1228,6 +1246,7 @@ impl SheetView {
         s.cur = (f, c);
         if !extend {
             s.anchor = s.cur;
+            s.others.clear();
         }
         self.focus();
     }
@@ -1251,16 +1270,20 @@ impl SheetView {
         let s = &mut self.est[self.idx];
         s.anchor = (0, 0);
         s.cur = (MAX_ROWS - 1, MAX_COLS - 1);
+        s.others.clear();
     }
 
     /// Sum, average and count of the selection.
     pub fn summary(&self) -> Option<String> {
         let (h, (r, _)) = (self.sheet()?, self.selection()?);
-        if r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(r.f0, r.c0) == Some(r) {
+        let several = self.multi();
+        if !several && (r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(r.f0, r.c0) == Some(r)) {
             return None;
         }
         let (mut n, mut k, mut s) = (0u64, 0u64, 0f64);
-        for (_, c) in h.in_range(r) {
+        // What is in two ranges counts once.
+        let ranges = if several { spreadsheet::areas::disjoint(&self.selections()) } else { vec![r] };
+        for (_, c) in ranges.iter().flat_map(|r| h.in_range(*r)) {
             n += (c.kind != Kind::Blank) as u64;
             if let Some(v) = self.workbook.number(c) {
                 k += 1;

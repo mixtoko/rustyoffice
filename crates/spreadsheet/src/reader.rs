@@ -527,6 +527,7 @@ impl ReadState<'_> {
                             b"sheetViews" => {
                                 let Some(v) = n.child("sheetView") else { continue };
                                 h.gridlines = v.attr("showGridLines") != Some("0");
+                                h.show_formulas = matches!(v.attr("showFormulas"), Some("1" | "true"));
                                 h.zoom = v.num::<f32>("zoomScale").unwrap_or(100.).clamp(10., 400.) / 100.;
                                 if let Some(o) = v.attr("topLeftCell").and_then(cell_ref) {
                                     h.origin = o;
@@ -567,6 +568,9 @@ impl ReadState<'_> {
                                     let b = b.min(MAX_COLS);
                                     let hidden = c.attr("hidden") == Some("1");
                                     let w = c.num::<f32>("width").filter(|w| w.is_finite()).map_or(default_width as f32, |w| (w * 7.).round());
+                                    if hidden && w > 0. {
+                                        h.previous_widths.extend((a - 1..b).take(1000).map(|c| (c, w.clamp(8., 1790.))));
+                                    }
                                     v.push((a - 1, b, if hidden { 0. } else { w.clamp(0., 1790.) }));
                                     if let Some(s) = c.num::<u16>("style").filter(|s| *s > 0) {
                                         h.col_styles.push((a - 1, b - 1, s));

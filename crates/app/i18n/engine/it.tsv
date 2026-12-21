@@ -616,6 +616,19 @@ no se encuentra la fila	la riga non è stata trovata
 El formato de los campos de combinación no se guarda en ODT.	Il formato dei campi di stampa unione non viene salvato in ODT.
 ese efecto no es una trayectoria	questo effetto non è un percorso di movimento
 los sonidos que están fuera del archivo no se convierten	i suoni esterni al file non vengono convertiti
+Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	Taglierebbe celle unite: dividile prima o seleziona tutta la loro larghezza
+La primera celda está vacía: no hay nada que continuar	La prima cella è vuota: non c'è niente da continuare
+Movería una fórmula matricial	Sposterebbe una formula matriciale
+No hay nada que copiar	Non c'è niente da copiare
+No se pueden copiar a la vez rangos que no comparten filas ni columnas	Non si possono copiare insieme intervalli senza righe né colonne in comune
+Quita antes el filtro: con filas filtradas no se pueden mover celdas	Togli prima il filtro: con righe filtrate non si possono spostare celle
+Son demasiados grupos de filas o columnas sueltas de una vez	Troppi gruppi separati di righe o colonne in una volta
+Son demasiados rangos sueltos de una vez	Troppi intervalli separati in una volta
+Un CSV no guarda formatos: guárdalo como Excel	Un CSV non conserva i formati: salvalo come Excel
+Rompería una tabla: esta operación no se puede hacer aquí	Romperebbe una tabella: questa operazione non si può fare qui
+Lo copiado no tiene comentarios	Ciò che è stato copiato non ha commenti
+Lo copiado no tiene validación	Ciò che è stato copiato non ha convalida
+Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o los valores	Troppi commenti o convalide in una volta: incolla solo le formule o i valori
 # Slides: objects, tables, links and comments
 elige antes varias celdas de la tabla	selezionare prima più celle della tabella
 esta tabla no tiene celdas	questa tabella non ha celle

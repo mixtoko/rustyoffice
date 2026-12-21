@@ -1,5 +1,6 @@
 //! Data tools: fill series, sort by several columns, remove duplicates
 //! and split a text into columns.
+use crate::cells::Side;
 use crate::edit::{Content, Editor, R, MAX_CELLS};
 use crate::eval::{compare, cell_value, Value};
 use crate::{functions, Workbook, Range};
@@ -74,37 +75,58 @@ fn key(v: &Value) -> String {
 impl Editor {
     /// Fills the range with a series that starts in its first row (or column).
     pub fn fill_series(&mut self, l: &mut Workbook, i: usize, r: Range, in_rows: bool, kind: Series, step: f64, limit: Option<f64>) -> R<Range> {
+        self.series(l, i, r, if in_rows { Side::Right } else { Side::Down }, kind, step, limit, None)
+    }
+    /// Fills the range with a series towards a side. `start` is written in the first cells;
+    /// without it, what they have is where the series starts.
+    #[allow(clippy::too_many_arguments)]
+    pub fn series(&mut self, l: &mut Workbook, i: usize, r: Range, side: Side, kind: Series, step: f64, limit: Option<f64>, start: Option<f64>) -> R<Range> {
         if !step.is_finite() || step == 0. && kind != Series::Linear {
             return Err("El incremento no vale".into());
         }
         let h = &l.sheets[i];
         // Without a limit, a whole column is not filled to the bottom.
+        let in_rows = matches!(side, Side::Right | Side::Left);
         let len = if in_rows { r.c1 - r.c0 + 1 } else { r.f1 - r.f0 + 1 };
         let lines = if in_rows { r.f1 - r.f0 + 1 } else { r.c1 - r.c0 + 1 };
         if lines as u64 * len as u64 > MAX_CELLS && limit.is_none() {
             return Err("Son demasiadas celdas: elige hasta dónde o pon un límite".into());
         }
         let f1904 = l.f1904;
+        let down = if kind == Series::Geometric { step.abs() < 1. } else { step < 0. };
         let mut v = vec![];
         let mut until = r;
         for k in 0..lines {
-            let (f0, c0) = if in_rows { (r.f0 + k, r.c0) } else { (r.f0, r.c0 + k) };
-            let Value::Num(x0) = cell_value(l, h, f0, c0) else { continue };
+            let place = |n: u32| match side {
+                Side::Down => (r.f0 + n, r.c0 + k),
+                Side::Up => (r.f1 - n, r.c0 + k),
+                Side::Right => (r.f0 + k, r.c0 + n),
+                Side::Left => (r.f0 + k, r.c1 - n),
+            };
+            let (f0, c0) = place(0);
+            let x0 = match (start, cell_value(l, h, f0, c0)) {
+                (Some(x), _) | (None, Value::Num(x)) => x,
+                _ => continue,
+            };
             let style = h.style(f0, c0);
+            if start.is_some() {
+                v.push((f0, c0, Some(Content::from_value(Value::Num(x0))), Some(style)));
+            }
             let mut x = x0;
             for n in 1..len {
                 x = match kind {
-                    Series::Linear => x + step,
+                    // From the first one, so that the error does not add up.
+                    Series::Linear => x0 + step * n as f64,
                     Series::Geometric => x * step,
                     Series::Date(u) => match add_to_date(x0, u, step * n as f64, f1904) {
                         Some(d) => d,
                         None => break,
                     },
                 };
-                if !x.is_finite() || limit.is_some_and(|m| if step >= 0. || kind == Series::Geometric { x > m } else { x < m }) {
+                if !x.is_finite() || limit.is_some_and(|m| if down { x < m } else { x > m }) {
                     break;
                 }
-                let (f, c) = if in_rows { (f0, c0 + n) } else { (f0 + n, c0) };
+                let (f, c) = place(n);
                 v.push((f, c, Some(Content::from_value(Value::Num(x))), Some(style)));
                 if v.len() as u64 > MAX_CELLS {
                     return Err("Son demasiadas celdas de una vez".into());
@@ -115,8 +137,13 @@ impl Editor {
             return Err("La primera celda tiene que ser un número o una fecha".into());
         }
         if limit.is_some() {
-            let (fm, cm) = v.iter().fold((r.f0, r.c0), |a, x| (a.0.max(x.0), a.1.max(x.1)));
-            until = Range { f1: fm, c1: cm, ..r };
+            let far = v.iter().map(|x| if in_rows { x.1 } else { x.0 });
+            match side {
+                Side::Down => until.f1 = far.max().unwrap_or(r.f0),
+                Side::Right => until.c1 = far.max().unwrap_or(r.c0),
+                Side::Up => until.f0 = far.min().unwrap_or(r.f1),
+                Side::Left => until.c0 = far.min().unwrap_or(r.c1),
+            }
         }
         self.change(l, i, v, until)?;
         Ok(until)
