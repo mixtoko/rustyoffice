@@ -115,7 +115,7 @@ impl Editor {
                     BY_POSITION.iter().any(|x| u.contains(x))
                 };
                 if new.is_some() || look {
-                    v.push((f, c, Some(Content { formula: Some(new.unwrap_or(t)), ..Content::empty() }), None));
+                    v.push((f, c, Some(Content::rewritten(new.unwrap_or(t))), None));
                 }
             }
             if j == i {
@@ -187,7 +187,8 @@ impl Editor {
         if h.pivots.iter().any(|x| intersect(*x, zone).is_some()) {
             return another("Movería una tabla dinámica");
         }
-        if h.matrices.iter().any(|x| intersect(*x, zone).is_some()) {
+        // The dynamic ones take their cells again afterwards.
+        if h.arrays.iter().any(|a| !a.is_dynamic() && intersect(a.range, zone).is_some_and(|x| x != a.range || intersect(x, r).is_some_and(|y| matches!(op, Op::Cells { n, .. } if *n < 0) && y != x))) {
             return another("Movería una fórmula matricial");
         }
         for t in &h.tables {

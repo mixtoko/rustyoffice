@@ -37,7 +37,7 @@ fn is_ranged(n: &str) -> bool {
     )
 }
 /// Array functions from before arrays spilled: in one cell they give their first value.
-pub(super) fn is_legacy(n: &str) -> bool {
+pub(crate) fn is_legacy(n: &str) -> bool {
     matches!(n, "FREQUENCY" | "MODE.MULT" | "TREND" | "GROWTH" | "LINEST" | "LOGEST" | "MMULT" | "MINVERSE" | "MUNIT" | "FOURIER") || n.starts_with("FORECAST.ETS")
 }
 
@@ -116,12 +116,8 @@ impl<'a> Ctx<'a> {
             Expr::Bin(_, a, b) => self.returns_array(a) || self.returns_array(b),
             Expr::F(n, a) if is_array(n) => true,
             Expr::F(n, a) if n == "LET" => a.iter().skip(1).step_by(2).any(|x| self.returns_array(x)) || a.last().is_some_and(|x| self.returns_array(x)),
-            Expr::F(n, a) if n == "INDEX" => a.first().is_some_and(|x| !self.is_reference(x)) && (a.len() == 2 && matches!(a[1], Expr::V(Num(z)) if z == 0.) || a.len() > 2),
-            Expr::F(n, a) => match crate::parse::signature(n) {
-                Some(f) => f.2 == 'e' && a.iter().any(|x| self.returns_array(x)),
-                // A call to a LAMBDA: only calling it tells.
-                None => true,
-            },
+            Expr::F(n, a) if n == "INDEX" && a.first().is_some_and(|x| !self.is_reference(x)) => (a.len() == 2 && matches!(a[1], Expr::V(Num(z)) if z == 0.) || a.len() > 2),
+            Expr::F(n, a) => self.call_returns_array(e, n, a),
             _ => false,
         }
     }
@@ -225,6 +221,7 @@ impl<'a> Ctx<'a> {
             return Err(SPILL);
         }
         Ok(match n {
+            "SINGLE" => self.one_of(&a[0])?,
             "LET" => {
                 let m = self.with_variables(a, |c, e| if c.returns_array(e) { c.matrix(e) } else { Ok(Mat { f: 1, c: 1, v: vec![c.eval(e)] }) })?;
                 if m.v.len() != 1 {

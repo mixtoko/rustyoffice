@@ -88,7 +88,7 @@ impl Editor {
         if h.pivots.iter().enumerate().any(|(j, r)| Some(j) != custom && intersects(r, &all)) {
             return Err("Ahí ya hay otra tabla dinámica".into());
         }
-        if h.tables.iter().any(|t| intersects(&t.range, &all)) || h.merged.iter().any(|m| intersects(m, &all)) || h.matrices.iter().any(|m| intersects(m, &all)) {
+        if h.tables.iter().any(|t| intersects(&t.range, &all)) || h.merged.iter().any(|m| intersects(m, &all)) || h.arrays.iter().any(|a| intersects(&a.range, &all)) {
             return Err("Ahí hay una tabla o celdas combinadas: elige otro sitio".into());
         }
         let old = |f: u32, c: u32| before.is_some_and(|a| a.contains(f, c));

@@ -74,7 +74,7 @@ impl App {
         let (f, c) = h.merged_at(f, c).map_or((f, c), |m| (m.f0, m.c0));
         let address = format!("{}{}", ::spreadsheet::letters(c), f + 1);
         let shown = v.workbook.visible(&h, f, c);
-        let formula = v.workbook.editable(&h, f, c);
+        let formula = super::super::arrays::shown(&v.workbook, &h, f, c).0;
         let single = r.f0 == r.f1 && r.c0 == r.c1 || h.merged_at(f, c) == Some(r);
         let one = ::spreadsheet::Range { f0: f, c0: c, f1: f, c1: c };
         let cell_rect = v.bbox(h.merged_at(f, c).unwrap_or(one));

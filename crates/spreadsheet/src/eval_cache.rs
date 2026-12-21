@@ -97,6 +97,12 @@ pub struct Cache {
     groups: RefCell<HashMap<GroupsKey, Rc<HashMap<Key, Group>>>>,
 }
 impl Cache {
+    /// The same for all the cells of a range.
+    pub(crate) fn invalidate_range(&self, h: usize, r: Range) {
+        let touches = |k: &Rect| k.0 <= r.f1 && k.2 >= r.f0 && k.1 <= r.c1 && k.3 >= r.c0;
+        self.lists.borrow_mut().retain(|k, _| !(k.0 == h && touches(&k.1)));
+        self.groups.borrow_mut().retain(|k, _| !(k.0 == h && touches(&k.1) || k.2.is_some_and(|s| s.0 == h && touches(&s.1))));
+    }
     /// That cell has changed: whatever included it is no longer valid.
     pub fn invalidate(&self, (h, f, c): (usize, u32, u32)) {
         let inside = |k: &Rect| (k.0..=k.2).contains(&f) && (k.1..=k.3).contains(&c);

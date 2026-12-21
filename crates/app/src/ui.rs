@@ -27,6 +27,7 @@ mod filter;
 mod writer;
 mod formulas;
 mod area;
+mod arrays;
 mod equation;
 mod sheet;
 mod console;
@@ -1267,7 +1268,7 @@ impl App {
         } else {
             format!("{}{}:{}{}", ::spreadsheet::letters(r.c0), r.f0 + 1, ::spreadsheet::letters(r.c1), r.f1 + 1)
         };
-        let s = v.workbook.editable(&h, f, c);
+        let (s, elsewhere) = arrays::shown(&v.workbook, &h, f, c);
         self.paint_box(o, &name, y, t);
         o.push(Command::Rect { x: 126., y: y + 4., w: 1. / self.e, h: FORMULA_HEIGHT - 8., color: t.line });
         let fx = self.paint_fx_button(o, y, t);
@@ -1279,7 +1280,7 @@ impl App {
                 let e = self.paint_field(o, &k, c, &face, SIZE, t.text, t);
                 self.drawn_fields.push((FieldId::Formula, e));
             }
-            None => self.raw_clipped(o, &s, c[0], y + FORMULA_HEIGHT / 2., c[2], SIZE, t.text),
+            None => self.raw_clipped(o, &s, c[0], y + FORMULA_HEIGHT / 2., c[2], SIZE, if elsewhere { t.muted } else { t.text }),
         }
         o.push(Command::Rect { x: 0., y: y + FORMULA_HEIGHT - 1. / self.e, w: aw, h: 1. / self.e, color: t.line });
     }

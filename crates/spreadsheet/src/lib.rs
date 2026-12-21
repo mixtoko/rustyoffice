@@ -33,11 +33,16 @@ pub mod styles;
 pub mod eval;
 pub mod functions;
 mod reader;
+pub mod arrays;
+mod arrays_edit;
+mod metadata;
 pub mod objects;
 pub mod recalc;
 pub mod edit;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod arrays_tests;
 #[cfg(test)]
 mod locale_tests;
 #[cfg(test)]
@@ -113,6 +118,9 @@ impl Range {
     pub fn a1(&self) -> String {
         let a = format!("{}{}", letters(self.c0), self.f0 + 1);
         if (self.f0, self.c0) == (self.f1, self.c1) { a } else { format!("{a}:{}{}", letters(self.c1), self.f1 + 1) }
+    }
+    pub fn is_single(&self) -> bool {
+        (self.f0, self.c0) == (self.f1, self.c1)
     }
     pub fn single(f: u32, c: u32) -> Range {
         Range { f0: f, c0: c, f1: f, c1: c }
@@ -292,7 +300,7 @@ pub struct Sheet {
     /// Formulas that cannot be computed: they show their text.
     pub(crate) no_value: std::collections::BTreeSet<(u32, u32)>,
     /// Formulas that fill several cells at once.
-    pub(crate) matrices: Vec<Range>,
+    pub(crate) arrays: arrays::Arrays,
     pub(crate) formulas: Vec<(u32, u16, Formula)>,
     pub(crate) bases: std::collections::HashMap<u32, (u32, u16, Box<str>)>,
     pub(crate) col_styles: Vec<(u32, u32, u16)>,
@@ -355,7 +363,7 @@ impl Default for Sheet {
             cells: vec![],
             texts: String::new(),
             no_value: Default::default(),
-            matrices: vec![],
+            arrays: Default::default(),
             formulas: vec![],
             bases: Default::default(),
             col_styles: vec![],
@@ -757,7 +765,7 @@ impl Workbook {
     /// Content for the formula bar.
     pub fn editable(&self, h: &Sheet, f: u32, c: u32) -> String {
         if let Some(x) = h.formula(f, c) {
-            return if x.len() > 4 * 8192 { "=…".into() } else { format!("={}", functions::to_local(&x)) };
+            return if x.len() > 4 * 8192 { "=…".into() } else { self.shown_formula(h, f, c, x) };
         }
         match h.cell(f, c) {
             Some(x) if x.kind == Kind::Num => {
@@ -773,10 +781,16 @@ impl Workbook {
             None => String::new(),
         }
     }
+    /// A formula as it is typed: with `@` where one that is not an array takes a single value.
+    fn shown_formula(&self, h: &Sheet, f: u32, c: u32, x: String) -> String {
+        let i = self.sheets.iter().position(|s| std::ptr::eq(&**s, h)).unwrap_or(0);
+        let x = if h.arrays.at(f, c).is_none() { arrays::mark_single(self, i, (f, c), &x).unwrap_or(x) } else { x };
+        format!("={}", functions::to_local(&x))
+    }
     /// Like `editable`, but writing it as it is into the cell leaves it the same.
     pub fn edit_text(&self, h: &Sheet, f: u32, c: u32) -> String {
         if let Some(x) = h.formula(f, c) {
-            return format!("={}", functions::to_local(&x));
+            return self.shown_formula(h, f, c, x);
         }
         let Some(x) = h.cell(f, c) else { return String::new() };
         let fm = self.styles.format(x.style);

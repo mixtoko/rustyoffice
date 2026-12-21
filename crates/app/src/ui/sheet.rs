@@ -10,6 +10,8 @@ pub(super) struct CellEdit {
     pub field: TextField,
     pub sheet: usize,
     pub pos: (u32, u32),
+    /// The cells selected when it started, for an array formula.
+    pub over: Range,
     /// Editing started by typing: the arrows end the edit.
     direct: bool,
     /// Reference being pointed at: its place in the text, and the starting and current cells.
@@ -90,6 +92,9 @@ impl App {
                 v.marks.push((c.mark, accent));
             }
         }
+        if let Some(c) = p.cell.as_ref().filter(|c| c.sheet == v.idx && !c.over.is_single()) {
+            v.marks.push((c.over, accent));
+        }
         if let Some((_, a, b)) = p.cell.as_ref().and_then(|c| c.arrowhead) {
             v.marks.push((Range { f0: a.0.min(b.0), c0: a.1.min(b.1), f1: a.0.max(b.0), c1: a.1.max(b.1) }, 0xE8710A));
         }
@@ -116,15 +121,18 @@ impl App {
             self.notify("La hoja está protegida: esta celda no se puede cambiar");
             return false;
         }
-        let previous = v.workbook.edit_text(&h, pos.0, pos.1);
+        let previous = super::arrays::edited(&v.workbook, &h, pos.0, pos.1);
         if previous.len() > 32_767 * 4 {
             self.notify("El contenido de esta celda es demasiado largo para editarlo aquí");
             return false;
         }
-        v.go_to_cell(pos.0, pos.1);
+        let over = self.typed_over(pos);
+        if let Some(v) = self.sheet_view() {
+            v.go_to_cell(pos.0, pos.1);
+        }
         let p = &mut self.tabs[self.current];
         p.note = None;
-        p.cell = Some(CellEdit { field: TextField::new(text.unwrap_or(&previous)), sheet, pos, direct: text.is_some(), arrowhead: None, help: Default::default() });
+        p.cell = Some(CellEdit { field: TextField::new(text.unwrap_or(&previous)), sheet, pos, over, direct: text.is_some(), arrowhead: None, help: Default::default() });
         self.internal = None;
         self.mark();
         true
@@ -151,13 +159,14 @@ impl App {
                 v.go_to_sheet(c.sheet);
             }
             v.go_to_cell(f, col);
-            let same = v.sheet().is_some_and(|h| v.workbook.edit_text(&h, f, col) == text);
+            let same = v.sheet().is_some_and(|h| super::arrays::edited(&v.workbook, &h, f, col) == text);
             if !same && (self.edit(|e, v| e.write(&mut v.workbook, c.sheet, vec![(f, col, text)])).is_none() || !self.validate_typed(c.sheet, f, col)) {
                 // Stays open so it can be fixed.
                 if let Some(p) = self.tabs.get_mut(self.current) {
                     p.cell = Some(CellEdit { arrowhead: None, direct: false, ..c });
                 }
                 self.mark();
+                self.array_hint(c.sheet, f, col);
                 return false;
             }
         }
@@ -212,6 +221,7 @@ impl App {
         };
         match k {
             Key::Esc => self.cancel_cell(),
+            Key::Enter if m.ctrl && m.shift => self.confirm_array(),
             Key::Enter if m.alt || m.ctrl => c.field.insert("\n"),
             Key::Enter => {
                 self.autocorrect_cell("\n");
@@ -853,6 +863,7 @@ impl App {
         let total = positions.len();
         let new_items: Vec<_> = positions
             .into_iter()
+            .filter(|(f, c)| !super::arrays::filled(&h, *f, *c))
             .filter_map(|(f, c)| {
                 let t = v.workbook.edit_text(&h, f, c);
                 let n = master.replace(&t, &a).0;

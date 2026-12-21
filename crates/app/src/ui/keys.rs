@@ -199,6 +199,7 @@ const COMMON: &[Entry] = &[
     Entry(Sheet, "F9", ELSEWHERE, "Volver a calcular"),
     Entry(Sheet, "Alt+=", ELSEWHERE, "Sumar"),
     Entry(Sheet, "F2", ELSEWHERE, "Editar la celda"),
+    Entry(Sheet, "Ctrl+Mayús+Intro", ELSEWHERE, "Fórmula matricial en las celdas elegidas"),
     Entry(Sheet, "F4", ELSEWHERE, "Fijar la referencia ($)"),
     Entry(Sheet, "Ctrl+F2", ELSEWHERE, "Asistente de funciones"),
     Entry(Sheet, "Ctrl+F3", ELSEWHERE, "Nombres"),
