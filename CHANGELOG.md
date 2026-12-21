@@ -22,6 +22,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Frame position against the page, margin or text, and text wrapping on both sides, only before,
   only after or on the wider side.
 - Selections through tables copy as HTML tables; RustyCalc cells paste as a table.
+- `.rtf` files open natively, with styles, lists, nested tables, sections, notes, fields, tracked
+  changes and pictures; text copies as RTF too, and pastes from programs that only offer RTF.
 
 ### RustyCalc
 - Locales fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES, es-MX, en-AU, en-CA and en-IN: separators,
