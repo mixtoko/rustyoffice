@@ -143,16 +143,19 @@ fn read_formulas(l: &Workbook, what: &[Pos], max: usize) -> Vec<Option<Node>> {
             })
             .collect()
     };
-    // Below this, starting threads costs as much as it saves.
+    // Two threads and no more: expressions are many small allocations, and the app keeps malloc
+    // at two arenas to use less memory. Below this, starting one costs as much as it saves.
     if what.len() >= 4_000 {
-        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 8);
-        let parts: Option<Vec<_>> = std::thread::scope(|s| {
-            let hs: Vec<_> = what.chunks(what.len().div_ceil(threads)).map(|v| s.spawn(|| read(v))).collect();
-            hs.into_iter().map(|h| h.join().ok()).collect()
+        let (a, b) = what.split_at(what.len() / 2);
+        let parts = std::thread::scope(|s| {
+            let b = s.spawn(|| read(b));
+            let mut a = read(a);
+            a.extend(b.join().ok()?);
+            Some(a)
         });
         // Over the limit, which ones are left out must not depend on the threads.
         if let Some(v) = parts.filter(|_| written.load(Relaxed) <= max) {
-            return v.into_iter().flatten().collect();
+            return v;
         }
         written.store(0, Relaxed);
     }

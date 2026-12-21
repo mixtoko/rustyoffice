@@ -22,7 +22,7 @@ pub enum Expr {
     Name(String),
     Neg(Box<Expr>),
     Pct(Box<Expr>),
-    Bin(String, Box<Expr>, Box<Expr>),
+    Bin(&'static str, Box<Expr>, Box<Expr>),
     F(String, Vec<Expr>),
     Matrix(Vec<Vec<Value>>),
 }
@@ -108,12 +108,12 @@ impl<'a> Parser<'a> {
         (self.op() == Some(o)).then(|| self.i += 1)
     }
     fn level(&mut self, n: usize) -> Option<Expr> {
-        const N: [&[&str]; 5] = [&["=", "<>", "<", ">", "<=", ">="], &["&"], &["+", "-"], &["*", "/"], &["^"]];
+        const N: [&[&'static str]; 5] = [&["=", "<>", "<", ">", "<=", ">="], &["&"], &["+", "-"], &["*", "/"], &["^"]];
         if n == N.len() {
             return self.unary();
         }
         let mut a = self.level(n + 1)?;
-        while let Some(o) = self.op().filter(|o| N[n].contains(o)).map(String::from) {
+        while let Some(o) = self.op().and_then(|o| N[n].iter().find(|x| **x == o).copied()) {
             self.i += 1;
             // Each chained operator is one more level when evaluating.
             self.ops += 1;
