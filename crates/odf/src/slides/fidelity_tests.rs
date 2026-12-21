@@ -80,3 +80,22 @@ fn the_nearest_style_gives_the_colour_of_the_text() {
     let x = part(&super::to_pptx(d.as_bytes()).unwrap().bytes, "ppt/slides/slide1.xml");
     assert!(x.matches("62CF51").count() >= 1 && !x[x.find(">b<").unwrap() - 60..].contains("62CF51"), "{x}");
 }
+
+#[test]
+fn open_paths_have_no_inside() {
+    let path = |d: &str| {
+        let shape = format!(r#"<draw:path svg:x="0cm" svg:y="0cm" svg:width="1cm" svg:height="1cm" svg:viewBox="0 0 10 10" svg:d="{d}"/>"#);
+        part(&super::to_pptx(&deck("", "", "", &shape)).unwrap().bytes, "ppt/slides/slide1.xml").contains("fill=\"none\"")
+    };
+    assert!(path("M0 0l10 0l0 10") && path("M0 0l10 0l0 10zM1 1l3 3"));
+    assert!(!path("M0 0l10 0l0 10z") && !path("M0 0L10 0L0 10L0 0"));
+}
+
+#[test]
+fn transparency_that_runs_like_a_gradient() {
+    let shape = r#"<draw:rect draw:style-name="g" svg:x="0cm" svg:y="0cm" svg:width="1cm" svg:height="1cm"/>"#;
+    let style = r##"<office:styles><draw:opacity draw:name="o" draw:style="linear" draw:start="80%" draw:end="20%"/></office:styles><office:automatic-styles><style:style style:name="g" style:family="graphic"><style:graphic-properties draw:fill="solid" draw:fill-color="#ff0000" draw:opacity-name="o"/></style:style>"##;
+    let d = String::from_utf8(deck("", "", "", shape)).unwrap().replacen("<office:automatic-styles>", style, 1);
+    let x = part(&super::to_pptx(d.as_bytes()).unwrap().bytes, "ppt/slides/slide1.xml");
+    assert!(x.contains("gradFill") && x.contains("<a:alpha val=\"80000\"/>") && x.contains("<a:alpha val=\"20000\"/>"), "{x}");
+}

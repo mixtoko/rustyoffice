@@ -476,6 +476,22 @@ impl<'a, 'b> Odp<'a, 'b> {
 
     fn fill(&self, c: &[&El], kind: &str, p: &mut Pres) -> Option<Fill> {
         let alpha = prop(c, kind, "draw:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
+        let veil = prop(c, kind, "draw:opacity-name").and_then(|n| self.objects.get(&("draw:opacity", n)));
+        let fill = self.opaque_fill(c, kind, p, alpha)?;
+        Some(match (fill, veil) {
+            (Fill::Solid(q), Some(v)) => Fill::Gradient(see_through(v, q.rgb)),
+            (Fill::Gradient(mut g), Some(v)) => {
+                // Two gradients at once are not possible: the middle of the transparency.
+                let v = see_through(v, 0).stops;
+                let mean = v.iter().map(|s| s.1.alpha).sum::<f32>() / v.len() as f32;
+                g.stops.iter_mut().for_each(|s| s.1.alpha = mean);
+                Fill::Gradient(g)
+            }
+            (f, _) => f,
+        })
+    }
+
+    fn opaque_fill(&self, c: &[&El], kind: &str, p: &mut Pres, alpha: f32) -> Option<Fill> {
         Some(match prop(c, kind, "draw:fill")? {
             "none" => Fill::Nothing,
             "solid" => Fill::Solid(Color { rgb: prop(c, kind, "draw:fill-color").and_then(color).unwrap_or(0x729FCF), alpha }),
@@ -874,7 +890,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     Path { w: vw, h: vh, cmds, fill: true, line: true }
                 };
-                if e.is("draw:polyline") {
+                // As in LibreOffice, only what is closed has an inside.
+                if e.is("draw:polyline") || !closed(&c.cmds) {
                     c.fill = false;
                 }
                 move_to(&mut c, -vx, -vy);
@@ -1477,10 +1494,8 @@ fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>
 }
 
 fn gradient(g: &El, alpha: f32) -> Gradient {
-    let style = g.attr("draw:style").unwrap_or("linear");
     let begin = g.attr("draw:start-color").and_then(color).unwrap_or(0);
     let end = g.attr("draw:end-color").and_then(color).unwrap_or(0xFFFFFF);
-    let border = g.attr("draw:border").and_then(pct).unwrap_or(0.).clamp(0., 100.) / 100.;
     let c = |rgb| Color { rgb, alpha };
     let mut stops: Vec<(f32, Color)> = g
         .all_items("loext:gradient-stop")
@@ -1490,6 +1505,47 @@ fn gradient(g: &El, alpha: f32) -> Gradient {
     if stops.len() < 2 {
         stops = vec![(0., c(begin)), (1., c(end))];
     }
+    blend(g, stops)
+}
+
+/// A colour with the transparency of a `draw:opacity`, which runs like a gradient.
+fn see_through(g: &El, rgb: u32) -> Gradient {
+    let c = |v: f32| Color { rgb, alpha: v.clamp(0., 1.) };
+    let mut stops: Vec<(f32, Color)> = g
+        .all_items("loext:opacity-stop")
+        .filter_map(|s| Some((s.attr("svg:offset")?.parse::<f32>().ok()?.clamp(0., 1.), c(s.attr("svg:stop-opacity")?.parse().ok()?))))
+        .take(50)
+        .collect();
+    if stops.len() < 2 {
+        let v = |k: &str, d: f32| c(g.attr(k).and_then(pct).map_or(d, |p| p / 100.));
+        stops = vec![(0., v("draw:start", 1.)), (1., v("draw:end", 0.))];
+    }
+    blend(g, stops)
+}
+
+/// Whether every part of a path ends where it began.
+fn closed(cmds: &[Cmd]) -> bool {
+    let (mut begin, mut at) = ((0., 0.), (0., 0.));
+    let mut open = false;
+    for c in cmds {
+        match *c {
+            Cmd::M(x, y) => {
+                if open && at != begin {
+                    return false;
+                }
+                (begin, at, open) = ((x, y), (x, y), false);
+            }
+            Cmd::L(x, y) | Cmd::C([.., x, y]) | Cmd::Q([.., x, y]) => (at, open) = ((x, y), true),
+            Cmd::Z => (at, open) = (begin, false),
+        }
+    }
+    !open || at == begin
+}
+
+/// How a gradient runs: its border, its direction and whether it starts at the centre.
+fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
+    let style = g.attr("draw:style").unwrap_or("linear");
+    let border = g.attr("draw:border").and_then(pct).unwrap_or(0.).clamp(0., 100.) / 100.;
     // The border is the unblended part at the start.
     if border > 0. {
         for p in &mut stops {

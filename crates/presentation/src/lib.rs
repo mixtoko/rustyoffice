@@ -739,7 +739,7 @@ impl Slide<'_, '_> {
         let pattern = sp.first().and_then(|p| p.child("pattFill")).and_then(|f| hatch::of_pattern(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, s));
         for t in v {
             let lines = pattern.as_ref().filter(|_| t.fill).map(|h| (h, t.contours.clone()));
-            let straight = t.contours.len() == 1 && t.contours[0].0.len() == 4 && matches!(geo.and_then(|g| g.attr("prst")), None | Some("rect"));
+            let straight = t.contours.len() == 1 && t.contours[0].0.len() == 4 && geo.is_none_or(|g| g.attr("prst") == Some("rect"));
             let re = if t.fill { fill.clone() } else { None };
             let tr = stroke.filter(|_| t.line);
             let re = match &tiled {
