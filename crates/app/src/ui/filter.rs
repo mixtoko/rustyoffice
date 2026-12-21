@@ -10,6 +10,8 @@ pub(super) struct Panel {
     position: (f32, f32),
     options: Vec<Choice>,
     missing: bool,
+    /// Backgrounds and letter colours of the column, if there is something to choose from.
+    colors: [Vec<Option<u32>>; 2],
     /// First visible line.
     pub from: usize,
 }
@@ -47,8 +49,8 @@ impl App {
         let position = self.areas.iter().find(|z| z.1 == Action::FilterMenu(col)).map_or(self.mouse, |z| (z.0[0], z.0[1] + z.0[3] + 2.));
         let Some(v) = self.sheet_view() else { return };
         let (sheet, Some(h)) = (v.idx, v.sheet()) else { return };
-        let (options, missing) = v.workbook.filter_options(&h, col);
-        self.filter = Some(Panel { tab: self.tabs[self.current].id, sheet, col, field: TextField::new(""), position, options, missing, from: 0 });
+        let ((options, missing), colors) = (v.workbook.filter_options(&h, col), v.workbook.filter_colors(&h, col));
+        self.filter = Some(Panel { tab: self.tabs[self.current].id, sheet, col, field: TextField::new(""), position, options, missing, colors, from: 0 });
     }
     pub(super) fn mark_filter(&mut self, which: Option<usize>) {
         let Some(p) = &mut self.filter else { return };
@@ -87,6 +89,10 @@ impl App {
         }
         let v = show.contains(&false).then(|| p.options.iter().zip(&show).filter(|x| *x.1).map(|x| x.0.text.clone()).collect());
         self.edit(|e, w| e.filter_column(&mut w.workbook, p.sheet, p.col, v));
+    }
+    /// Only the rows with that background, or with letters of that colour.
+    pub(super) fn filter_color(&mut self, col: u32, background: bool, color: Option<u32>) {
+        self.edit(|e, v| e.filter_by_color(&mut v.workbook, v.idx, col, background, color));
     }
     pub(super) fn sort_filter(&mut self, desc: bool) {
         let here = self.tabs.get(self.current).map(|p| p.id);
@@ -128,7 +134,8 @@ impl App {
                 (Some(*i), if x.text.is_empty() { crate::lang::tr("(Vacías)").into() } else { x.text.replace('\n', " ") }, x.visible)
             }))
             .collect();
-        let height = 8. + 3. * 26. + 8. + 34. + (ROWS + 1) as f32 * 22. + if missing { 22. } else { 0. } + 40.;
+        let (colors, col) = (p.colors.clone(), p.col);
+        let height = colors.iter().filter(|c| !c.is_empty()).count() as f32 * 28. + 8. + 3. * 26. + 8. + 34. + (ROWS + 1) as f32 * 22. + if missing { 22. } else { 0. } + 40.;
         let (x, mut y) = (p.position.0.min(aw - WIDTH - 4.).max(2.), p.position.1.min(ah - height - 4.).max(2.));
         self.areas.push(([0., 0., aw, ah], Action::FilterClose));
         o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
@@ -142,6 +149,21 @@ impl App {
         }
         self.button(o, "Filtro estándar…", x + 4., y, 26., standard, t);
         y += 26.;
+        for (list, (text, background)) in colors.iter().zip([("Por fondo", true), ("Por letra", false)]).filter(|c| !c.0.is_empty()) {
+            self.label(o, text, x + 14., y + 14., SIZE, t.text, false);
+            for (i, k) in list.iter().take(8).enumerate() {
+                let c = [x + 90. + i as f32 * 21., y + 5., 18., 18.];
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: k.unwrap_or(if background { 0xFFFFFF } else { 0 }) });
+                if background && k.is_none() {
+                    // No background.
+                    o.push(Command::Line { x0: c[0] + 2., y0: c[1] + 16., x1: c[0] + 16., y1: c[1] + 2., thickness: 1.5, color: 0xD03020, dash: render::Dash::Solid });
+                }
+                let over = inside(c, self.mouse.0, self.mouse.1);
+                o.extend(render::frame(c[0], c[1], c[2], c[3], if over { 2. } else { 1. }, if over { t.accent } else { t.muted }));
+                self.areas.push((c, Action::Data(data::DataAction::Tool(data_tools::Tool::FilterColor(col, background, *k)))));
+            }
+            y += 28.;
+        }
         o.push(Command::Rect { x: x + 8., y: y + 3., w: WIDTH - 16., h: 1. / self.e, color: t.line });
         y += 8.;
         let c = [x + 8., y, WIDTH - 16., 26.];

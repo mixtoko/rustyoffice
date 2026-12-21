@@ -25,6 +25,7 @@ mod mailings;
 mod names;
 mod pages;
 mod header_footer;
+pub(super) mod form;
 #[cfg(test)]
 pub(super) use names::Cmd as NameOp;
 mod paste;
