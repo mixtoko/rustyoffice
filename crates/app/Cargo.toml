@@ -28,6 +28,10 @@ libc="0.2"
 accesskit="0.25"
 # Inflates the packed interface translations (see build.rs); zip already builds it with zlib-rs.
 flate2={version="1.1",default-features=false,features=["zlib-rs"]}
+# Never used here: nothing listens to the log messages of winit, zbus, softbuffer and calloop, and
+# these features leave them (and the code that formats them) out of the release binary.
+log={version="0.4",default-features=false,features=["release_max_level_off"]}
+tracing={version="0.1",default-features=false,features=["release_max_level_off"]}
 [build-dependencies]
 flate2={version="1.1",default-features=false,features=["zlib-rs"]}
 # Wayland and X11 only on Linux and BSD. Windows and macOS use their own (see plataforma.rs).

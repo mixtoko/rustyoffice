@@ -78,17 +78,19 @@ impl WordCounts {
         match c {
             Change::Nothing | Change::Comments => {}
             Change::Paragraph(s, b) => {
-                let Some(Block::Paragraph(p)) = d.sections.get(s).and_then(|x| x.blocks.get(b)) else {
+                let Some(block) = d.sections.get(s).and_then(|x| x.blocks.get(b)) else {
                     self.total = None;
                     return;
                 };
-                let fresh = count_paragraph(p);
-                if let (Some(t), Some(former)) = (&mut self.total, self.by.insert(p.id, fresh)) {
-                    *t -= former;
-                    *t += fresh;
-                } else {
-                    self.total = None;
-                }
+                document::paragraphs(std::slice::from_ref(block), &mut |p| {
+                    let fresh = count_paragraph(p);
+                    if let (Some(t), Some(former)) = (&mut self.total, self.by.insert(p.id, fresh)) {
+                        *t -= former;
+                        *t += fresh;
+                    } else {
+                        self.total = None;
+                    }
+                });
             }
             // The first half keeps the paragraph's id; the second is new.
             Change::Split(s, b) => {
@@ -107,7 +109,7 @@ impl WordCounts {
                     _ => self.total = None,
                 }
             }
-            Change::All => self.total = None,
+            Change::Join(..) | Change::All => self.total = None,
         }
     }
     fn total(&mut self, d: &Document) -> Count {

@@ -40,8 +40,8 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) y los 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="El lanzador de RustyOffice con los archivos recientes"></p>
 
 ## Por qué RustyOffice
-- **Rápida.** Un documento sale en pantalla en decenas de milisegundos, y una hoja de 100.000 filas en un cuarto de segundo, más o menos. Solo se dibuja lo que se ve, y no se hace nada mientras no haces nada.
-- **Ligera.** Un solo programa de 21 MB para toda la suite, una descarga de 10 MB y unas decenas de megas de memoria con un documento abierto.
+- **Rápida.** Un documento sale en pantalla en decenas de milisegundos, y una hoja de 100.000 filas en unos 0,3 segundos. Solo se dibuja lo que se ve, y no se hace nada mientras no haces nada.
+- **Ligera.** Un solo programa de 26 MB para toda la suite, una descarga de 12 MB y unas decenas de megas de memoria con un documento abierto.
 - **Guardar sin perder nada.** Los cambios se aplican sobre el archivo original: lo que RustyOffice no entiende se copia byte a byte, el archivo nuevo se vuelve a leer para comprobarlo antes de sustituir al anterior, y el cambio es atómico. Si otro programa lo modificó mientras tanto, pregunta antes.
 - **Tus archivos, tal cual.** Los formatos de Word, Excel y PowerPoint son los propios, no una importación.
 
@@ -51,28 +51,28 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) y los 
 
 | Archivo | | Ventana en pantalla | Documento listo | Memoria (PSS) | CPU en reposo |
 |---|---|---:|---:|---:|---:|
-| Informe, 2 páginas (docx) | **RustyOffice** | **0,02 s** | **0,04 s** | **22 MB** | 0 |
-| | LibreOffice | 2,74 s | 2,94 s | 592 MB | 0 |
-| 300 páginas (docx) | **RustyOffice** | **0,02 s** | **0,08 s** | **40 MB** | 0 |
-| | LibreOffice | 2,46 s | 3,96 s | 605 MB | 0 |
-| 100.000 filas (xlsx) | **RustyOffice** | **0,02 s** | **0,27 s** | **51 MB** | 0 |
-| | LibreOffice | 2,28 s | 2,44 s | 609 MB | 0 |
-| Presentación, 4 diapositivas (pptx) | **RustyOffice** | **0,02 s** | **0,07 s** | **26 MB** | 0 |
-| | LibreOffice | 1,16 s | 1,37 s | 510 MB | ~0 |
-| 50 diapositivas con fotos (pptx) | **RustyOffice** | **0,02 s** | **0,08 s** | **49 MB** | 0 |
-| | LibreOffice | 1,73 s | 2,04 s | 558 MB | 0 |
+| Informe, 2 páginas (docx) | **RustyOffice** | **0,01 s** | **0,04 s** | **19 MB** | 0 |
+| | LibreOffice | 2,68 s | 2,89 s | 592 MB | 0 |
+| 300 páginas (docx) | **RustyOffice** | **0,01 s** | **0,12 s** | **36 MB** | 0 |
+| | LibreOffice | 2,77 s | 4,63 s | 602 MB | 0 |
+| 100.000 filas (xlsx) | **RustyOffice** | **0,01 s** | **0,31 s** | **45 MB** | 0 |
+| | LibreOffice | 3,11 s | 3,41 s | 608 MB | 0 |
+| Presentación, 4 diapositivas (pptx) | **RustyOffice** | **0,01 s** | **0,03 s** | **19 MB** | 0 |
+| | LibreOffice | 1,22 s | 1,42 s | 436 MB | 0 |
+| 50 diapositivas con fotos (pptx) | **RustyOffice** | **0,01 s** | **0,08 s** | **45 MB** | 0 |
+| | LibreOffice | 1,17 s | 1,39 s | 555 MB | 0 |
 
-| Tamaño | RustyOffice 0.1.0 | LibreOffice 26.8.3 (paquete de Arch) |
+| Tamaño | RustyOffice (21 de diciembre de 2026) | LibreOffice 26.8.3 (paquete de Arch) |
 |---|---:|---:|
-| Descarga | 9,4 MiB (`.tar.gz`) | 148,6 MiB |
-| Instalado | 20,5 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
+| Descarga | 11,4 MiB (`.tar.gz`) | 148,6 MiB |
+| Instalado | 24,4 MiB | 424,5 MiB, más las bibliotecas del sistema que necesita |
 
 <details>
 <summary>Cómo se ha medido</summary>
 
-El 18 de diciembre de 2026, en un Intel Core i9-12900K (24 hilos) con 94 GB de RAM y un SSD SATA, EndeavourOS con Linux 7.2.15; LibreOffice 26.8.3 del paquete de Arch y RustyOffice compilado en modo release. La máquina estaba haciendo otras cosas a la vez (carga media entre 1 y 6), así que las cifras son orientativas.
+El 21 de diciembre de 2026, en un Intel Core i9-12900K (24 hilos) con 94 GB de RAM y un SSD SATA, EndeavourOS con Linux 7.2.15; LibreOffice 26.8.3 del paquete de Arch y RustyOffice compilado en modo release. La máquina estaba haciendo otras cosas a la vez (carga media entre 3 y 5), así que las cifras son orientativas.
 
-[`tools/compare_libreoffice.py`](tools/compare_libreoffice.py) lanza los dos programas igual: cada archivo se abre en un compositor Weston invisible (headless, 1600×1000) con una sesión de D-Bus propia y carpetas XDG vacías; LibreOffice, con un perfil nuevo de usar y tirar (`-env:UserInstallation`) y su ventana GTK 3. Una pasada de calentamiento y después la mediana de 5. *Ventana en pantalla* es el primer fotograma de la ventana cuyo título lleva el nombre del archivo, según el registro del protocolo de Weston. Los dos programas enseñan esa ventana antes de tener el documento listo, así que *Documento listo* llega hasta que el proceso deja de usar la CPU (como mucho un tic de 10 ms en 300 ms); en RustyOffice es lo último entre eso y su propia marca de «documento dibujado». *Memoria* es el tamaño proporcional (PSS) de `soffice.bin` o de `rustyoffice` 3 s después; *CPU en reposo*, la CPU que gasta en los 2 s siguientes, en tics de 10 ms. Los dos archivos grandes son los que genera `tools/bench.sh`; los otros salen de `tools/samples.py`.
+[`tools/compare_libreoffice.py`](tools/compare_libreoffice.py) lanza los dos programas igual: cada archivo se abre en un compositor Weston invisible (headless, 1600×1000) con una sesión de D-Bus propia y carpetas XDG vacías; LibreOffice, con un perfil nuevo de usar y tirar (`-env:UserInstallation`) y su ventana GTK 3. Una pasada de calentamiento y después la mediana de 7. *Ventana en pantalla* es el primer fotograma de la ventana cuyo título lleva el nombre del archivo, según el registro del protocolo de Weston. Los dos programas enseñan esa ventana antes de tener el documento listo, así que *Documento listo* llega hasta que el proceso deja de usar la CPU (como mucho un tic de 10 ms en 300 ms); en RustyOffice es lo último entre eso y su propia marca de «documento dibujado». *Memoria* es el tamaño proporcional (PSS) de `soffice.bin` o de `rustyoffice` 3 s después; *CPU en reposo*, la CPU que gasta en los 2 s siguientes, en tics de 10 ms. Los dos archivos grandes son los que genera `tools/bench.sh`; los otros salen de `tools/samples.py`.
 </details>
 
 ## Qué hace
