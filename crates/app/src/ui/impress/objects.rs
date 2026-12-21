@@ -1,6 +1,7 @@
 //! Orders on the objects of slides and drawings: format with numbers, crop, paragraphs, stacking,
 //! copies, format painter, table cells, click actions and comments. Each group is in a module.
 use super::*;
+use super::curve_edit::CurveCmd;
 
 /// Pages of the object format dialog.
 pub(in crate::ui) const PLACE: u8 = 0;
@@ -33,12 +34,15 @@ pub(in crate::ui) enum OpO {
     NewComment,
     /// The list of all the comments.
     Comments,
+    /// Curves, their points and combining shapes (`curve_edit`).
+    Curve(super::curve_edit::CurveCmd),
 }
 pub(super) fn obj(o: OpO) -> Action {
     Action::Impress(Op::Extra(OpX::Obj(o)))
 }
 pub(super) fn help(o: OpO) -> &'static str {
     match o {
+        OpO::Curve(c) => super::curve_edit::help(c),
         OpO::Paragraph => "Interlineado, espacios, sangrías, viñetas y numeración",
         _ => "",
     }
@@ -80,6 +84,7 @@ impl App {
             OpO::ClickAction => self.open_click_action(),
             OpO::NewComment => self.open_comment(None),
             OpO::Comments => self.open_comments(),
+            OpO::Curve(c) => self.curve_cmd(c),
         }
         None
     }
@@ -93,6 +98,12 @@ impl App {
             "vinetas" => OpO::ListMenu,
             "comentarios" => OpO::Comments,
             "comentario" => OpO::NewComment,
+            "curva" => OpO::Curve(CurveCmd::Pen(n())),
+            "puntos" => OpO::Curve(CurveCmd::Points),
+            "tipo-punto" => OpO::Curve(CurveCmd::Kind(n())),
+            "en-curva" => OpO::Curve(CurveCmd::ToCurve),
+            "menu-curvas" => OpO::Curve(CurveCmd::Menu),
+            "combinar-formas" => OpO::Curve(CurveCmd::Combine(n())),
             "duplicar" => OpO::DuplicateDialog,
             "accion" => OpO::ClickAction,
             "formato-tabla" => OpO::TableDialog(n()),
@@ -117,6 +128,11 @@ impl App {
         if !f.cells.is_empty() {
             return o;
         }
+        if v.sel.len() > 1 {
+            o.push(op("Combinar formas…", "", super::curve_edit::curve(CurveCmd::CombineMenu)));
+        } else if f.look.crop.is_none() {
+            o.push(op("Editar puntos", "F8", super::curve_edit::curve(CurveCmd::Points)));
+        }
         o.extend([op("Acción al hacer clic…", "", obj(OpO::ClickAction)), op("Comentario nuevo…", "Ctrl+Alt+C", obj(OpO::NewComment))]);
         o
     }
@@ -139,6 +155,10 @@ impl App {
                 v.extra.crop = None;
             }
         }
+        if self.curve_key(k, m) {
+            return Some(None);
+        }
+        let v = self.slides()?;
         let (some, text) = (!v.sel.is_empty() || v.text.is_some(), v.text.is_some());
         let master = v.in_master();
         let o = match k {

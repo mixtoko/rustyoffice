@@ -64,6 +64,13 @@ pub(in crate::ui) struct Extra {
     pub last_copy: Option<super::arrange::LastCopy>,
     /// Cells of a table chosen by dragging.
     pub cells: Option<super::cells::ChosenCells>,
+    /// The curve being drawn, or whose points are shown.
+    pub curves: super::curve_edit::Curves,
+    /// The slide as images while dragging.
+    pub drag: Option<super::drag_cache::DragCache>,
+    /// Without them, to compare.
+    #[cfg(test)]
+    pub no_images: bool,
 }
 
 /// Largest zoom, over fit to window.

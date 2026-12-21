@@ -59,6 +59,9 @@ impl SlidesView {
         if self.tool().is_some() {
             return Cursor::Crosshair;
         }
+        if let Some(c) = self.curve_cursor(x, y) {
+            return c;
+        }
         if self.crop_grip(x, y).is_some() || self.grip_at(x, y).is_some() {
             return Cursor::Crosshair;
         }
@@ -239,6 +242,9 @@ impl App {
             return None;
         }
         self.dnd = Drag::Impress;
+        if self.curve_click(x, y, m, times) {
+            return None;
+        }
         let (v, f) = self.slides_view()?;
         v.ensure(f);
         let (sx, sy) = v.to_slide(x, y);
@@ -434,6 +440,7 @@ impl App {
             }
             Gesture::Nothing => Cursor::Arrow,
             Gesture::Create { .. } | Gesture::Freehand { .. } | Gesture::Endpoint { .. } => self.drawing_drag(sx, sy),
+            Gesture::Curve(_) => self.curve_drag(x, y),
         };
         (true, c)
     }
@@ -483,6 +490,7 @@ impl App {
                 });
             }
             g @ Gesture::Crop { .. } => self.crop_release(g),
+            Gesture::Curve(g) => self.curve_release(g),
             Gesture::Comment { k, d, .. } => self.comment_release(k, d),
             g @ (Gesture::Create { .. } | Gesture::Freehand { .. } | Gesture::Endpoint { .. }) => self.drawing_release(g),
             _ => {}

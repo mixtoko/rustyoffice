@@ -2,6 +2,8 @@
 pub mod anim;
 pub mod animation;
 pub mod animation_pane;
+pub mod boolean;
+pub mod curve;
 pub mod edit;
 mod text_edit;
 mod hatch;

@@ -27,6 +27,7 @@ pub use media::MediaClip;
 pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
 mod stroke;
+mod curves;
 mod transfer;
 mod frame;
 pub use frame::{FrameChange, MAX_SIDE};

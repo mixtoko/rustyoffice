@@ -167,6 +167,7 @@ pub enum Key {
     F4,
     F5,
     F7,
+    F8,
     /// Moves between the bars and the document, as in LibreOffice.
     F6,
     /// The context menu key (Shift+F10 does the same).
@@ -2012,7 +2013,8 @@ impl App {
         if note != self.comment.as_ref().map(|c| c.0.clone()) {
             self.comment = note.map(|n| (n, x, y));
         }
-        (before != now || changes, c)
+        let pen = self.pen_moves(x, y);
+        (before != now || changes || pen, c)
     }
     fn link_at(&self, x: f32, y: f32) -> Option<String> {
         match self.view()? {

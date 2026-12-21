@@ -40,6 +40,8 @@ mod letter_format;
 mod cells;
 pub(super) mod action;
 mod comments;
+mod curve_edit;
+mod drag_cache;
 use objects::{obj, OpO};
 pub(super) use stroke::{drawing_file_menu, Drawing, OpD};
 pub(super) use more::Mode;
@@ -192,6 +194,8 @@ pub(super) enum Gesture {
     Crop { id: u32, handle: u8, from: (f32, f32), before: [f32; 4], crop: [f32; 4] },
     /// Moving the mark of a comment, or opening it.
     Comment { k: usize, from: (f32, f32), d: (f32, f32) },
+    /// Drawing a curve or changing its points.
+    Curve(curve_edit::Grab),
 }
 /// Where each thing ended up in the last drawing.
 #[derive(Clone, Copy, Debug, Default)]
@@ -842,6 +846,7 @@ impl App {
             Op::InsertMenu => {
                 let mut v = vec![op("Cuadro de texto", "", Action::Impress(Op::TextBox)), op("Imagen…", "", Action::Image), op("Audio o vídeo…", "", Action::Impress(Op::Extra(OpX::InsertMedia))), op("Tabla…", "", Action::TableMenu), op("Encabezado y pie de página…", "", Action::Impress(Op::Master(OpP::Footer))), rule()];
                 v.splice(4..4, comments::menu());
+                v.extend(curve_edit::PENS.iter().enumerate().map(|(k, n)| op(*n, "", curve_edit::curve(curve_edit::CurveCmd::Pen(k as u8)))));
                 v.extend(SHAPES.iter().enumerate().map(|(k, f)| op(f.0, "", Action::Impress(Op::Shape(k as u8)))));
                 self.menu_op(o, v);
             }
@@ -867,6 +872,7 @@ impl App {
                     op("Voltear horizontalmente", "", Action::Impress(Op::Drawing(OpD::Flip(true)))),
                     op("Voltear verticalmente", "", Action::Impress(Op::Drawing(OpD::Flip(false)))),
                     op("Alinear y distribuir…", "", Action::Impress(Op::Drawing(OpD::AlignMenu))),
+                    op("Curvas y puntos…", "", curve_edit::curve(curve_edit::CurveCmd::Menu)),
                     rule(),
                     op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes)),
                 ],
@@ -1194,6 +1200,9 @@ impl App {
     /// Right-click menu over the presentation.
     pub(super) fn slides_menu(&mut self, x: f32, y: f32) {
         if self.mode_menu(x, y).is_some() {
+            return;
+        }
+        if self.curve_menu(x, y) {
             return;
         }
         if self.is_current_drawing() {

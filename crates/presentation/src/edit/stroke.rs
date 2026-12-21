@@ -96,7 +96,7 @@ pub(crate) fn xf_of(s: &Elem) -> Option<Xf> {
     })
 }
 /// Writes the whole place of an element: position, size, rotation and flips.
-fn set_xf(a: &mut Tree, s: &mut Elem, g: Xf, pa: &str) {
+pub(super) fn set_xf(a: &mut Tree, s: &mut Elem, g: Xf, pa: &str) {
     set_xfrm(a, s, [g.x, g.y, g.w, g.h], pa);
     let content = match s.local() {
         "grpSp" => "grpSpPr",
@@ -238,10 +238,10 @@ pub(crate) fn reconnect(a: &mut Tree) {
 }
 
 /// Theme style of new shapes: line, fill and font references, as `insert_shape` writes them.
-fn style(p: &str, a: &str, ln: u32, fill: u32, letter: &str) -> String {
+pub(super) fn style(p: &str, a: &str, ln: u32, fill: u32, letter: &str) -> String {
     format!("<{p}:style><{a}:lnRef idx=\"{ln}\"><{a}:schemeClr val=\"accent1\">{}</{a}:schemeClr></{a}:lnRef><{a}:fillRef idx=\"{fill}\"><{a}:schemeClr val=\"accent1\"/></{a}:fillRef><{a}:effectRef idx=\"0\"><{a}:schemeClr val=\"accent1\"/></{a}:effectRef><{a}:fontRef idx=\"minor\"><{a}:schemeClr val=\"{letter}\"/></{a}:fontRef></{p}:style>", if ln == 2 { format!("<{a}:shade val=\"50000\"/>") } else { String::new() })
 }
-fn xfrm_txt(a: &str, g: Xf) -> String {
+pub(super) fn xfrm_txt(a: &str, g: Xf) -> String {
     let rot = (g.rot.rem_euclid(360.) * 60_000.).round() as i64 % 21_600_000;
     let mut at = String::new();
     if rot != 0 {
@@ -265,7 +265,7 @@ impl Editor {
         Self::from_package(template::drawing()).expect("plantilla propia")
     }
     /// Inserts XML of a new shape in front, as one change together with `after`.
-    fn insert_with(&mut self, i: usize, make: impl FnOnce(&str, &str, u32) -> R<String>, after: impl FnOnce(&mut Tree)) -> R<u32> {
+    pub(super) fn insert_with(&mut self, i: usize, make: impl FnOnce(&str, &str, u32) -> R<String>, after: impl FnOnce(&mut Tree)) -> R<u32> {
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pp = x.0.root.prefix().to_string();

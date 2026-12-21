@@ -328,6 +328,7 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
                     "Delete" | "Supr" => Key::Delete,
                     "F5" => Key::F5,
                     "F7" => Key::F7,
+                    "F8" => Key::F8,
                     "F10" => Key::F10,
                     "F11" => Key::F11,
                     "F6" => Key::F6,

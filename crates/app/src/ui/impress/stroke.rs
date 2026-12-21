@@ -409,6 +409,7 @@ impl App {
                 let drawing = v.drawing.as_mut()?;
                 drawing.herr = TOOLS.get(k as usize).copied().unwrap_or_default();
                 drawing.measure = false;
+                v.extra.curves = Default::default();
             }
             OpD::ShapesMenu => {
                 let group = self.slides().and_then(|v| v.drawing.as_ref().map(|d| d.grupo_formas)).unwrap_or(0);
@@ -444,6 +445,7 @@ impl App {
             OpD::AlignMenu => {
                 let mut v: Vec<bar::Choice> = ALIGNMENTS.iter().enumerate().map(|(k, n)| op(*n, "", od(OpD::Align(k as u8)))).collect();
                 v.extend([rule(), op("Distribuir en horizontal", "", od(OpD::Distribute(true))), op("Distribuir en vertical", "", od(OpD::Distribute(false)))]);
+                v.extend(curve_edit::size_items());
                 self.menu_op(Op::Drawing(d), v);
             }
             OpD::Align(_) | OpD::Distribute(_) => {
@@ -696,6 +698,7 @@ impl App {
         let (herr, grid) = v.drawing.as_ref().map_or((Herr::Choose, false), |d| (d.herr, d.grid));
         let connector = v.drawing.as_ref().map(|d| d.connector).unwrap_or_default();
         let measure = v.drawing.as_ref().is_some_and(|d| d.measure);
+        let drawing_curve = v.extra.curves.pen.is_some() || v.editing_points();
         let m = y + height / 2.;
         enum B {
             I(Icon, Action),
@@ -716,6 +719,7 @@ impl App {
         v.insert(k, D("cota", measure && herr == Herr::Line, od(OpD::Tool(draw_cmds::DrawCmd::MeasureTool))));
         v.extend([
             L("Formas".into(), 74., od(OpD::ShapesMenu)),
+            D("curva", drawing_curve, curve_edit::curve(curve_edit::CurveCmd::Menu)),
             D("img", false, Action::Image),
             Separator,
             I(Icon::Fill(None), Action::MenuColor(true)),
@@ -783,6 +787,7 @@ impl App {
                             o.extend(render::frame(cx - 7., cy - 6., 14., 12., 1.3, t.text));
                             o.push(Command::Polygon { points: vec![(cx - 6., cy + 5.), (cx - 1., cy - 1.), (cx + 2., cy + 2.), (cx + 4., cy), (cx + 6., cy + 5.)], color: t.text });
                         }
+                        "curva" => curve_edit::icon(o, cx, cy, t),
                         "color" => {
                             o.extend(render::frame(cx - 6., cy - 7., 12., 10., 1.6, t.text));
                             o.push(Command::Rect { x: cx - 7., y: cy + 5., w: 14., h: 3., color: 0x2F6FB3 });
