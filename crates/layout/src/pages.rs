@@ -1157,7 +1157,7 @@ impl<'a> Engine<'a> {
         let mut seen = std::collections::HashSet::new();
         d.balloons.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
         d.balloons.retain(|g| seen.insert(g.comment));
-        Page { width: s.width, height: s.height, commands: d.cmds, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables }
+        Page { width: s.width, height: s.height, margin: s.margin, commands: d.cmds, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables }
     }
 
     /// Header or footer. Its floating objects are placed relative to the page, in `background`.

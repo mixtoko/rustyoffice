@@ -4,6 +4,7 @@ use super::*;
 use crate::word_view::ObjectView;
 use document::edit::{Editor, Selection};
 
+mod ruler;
 mod dialog;
 mod styles;
 mod navigator;
@@ -34,6 +35,12 @@ const ROW_H: f32 = 24.;
 pub(super) enum Am {
     Nothing,
     ViewMenu,
+    /// Shows or hides the rulers.
+    Rulers,
+    /// A press on the ruler: the vertical one is `true`.
+    Ruler(bool),
+    /// The kind of tab stop that a click puts.
+    RulerTab,
     /// Shows or hides spaces, tabs and ends of paragraph.
     Marks,
     Navigator,
@@ -127,6 +134,7 @@ pub(super) struct WriterLayout {
     column: Option<tables::Column>,
     /// Formatting marks are shown; `None` until a document is seen.
     marks: Option<bool>,
+    pub(super) ruler: ruler::Ruler,
 }
 const MARKS_KEY: &str = "marcas_de_formato";
 impl WriterLayout {
@@ -168,6 +176,7 @@ impl App {
         if self.writer_layout.styles.is_some() && c[2] > PANEL_WIDTH + 200. {
             c[2] -= PANEL_WIDTH;
         }
+        self.reserve_ruler();
     }
     /// Box of a side panel (`right_side` is the styles one).
     fn panel_box(&self, right_side: bool, ah: f32) -> Rect {
@@ -182,7 +191,8 @@ impl App {
         }
         self.paint_object(o, t);
         self.paint_column(o, t);
-        if self.writer_layout.nav.is_some() && self.content[0] > 0. {
+        self.paint_ruler(o, aw, t);
+        if self.writer_layout.nav.is_some() && self.content[0] >= PANEL_WIDTH {
             self.paint_nav(o, self.panel_box(false, ah), t);
         }
         if self.writer_layout.styles.is_some() && self.content[0] + self.content[2] + SCROLLBAR_WIDTH < aw - 1. {
@@ -212,18 +222,21 @@ impl App {
                 let c = self.areas.iter().find(|z| z.1 == Action::WriterLayout(Am::ViewMenu)).map(|z| z.0).unwrap_or([self.menu_pos.0, self.menu_pos.1, 0., 0.]);
                 self.menu_pos = (c[0], c[1] + c[3] + 1.);
                 let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
-                let v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "Ctrl+F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks))];
+                let v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "Ctrl+F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
                 self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
             }
             Am::Navigator => self.toggle_nav(),
             Am::Styles => self.toggle_styles(),
             Am::Marks => self.writer_layout.toggle_marks(),
+            Am::Rulers => self.writer_layout.ruler.toggle(),
+            Am::Ruler(vertical) => self.ruler_press(vertical),
+            Am::RulerTab => self.writer_layout.ruler.next_kind(),
             Am::Apply(_) | Am::Modify(_) | Am::Backspace(_) | Am::NewStyle | Am::Others => self.styles_cmd(a),
             Am::GoTo(_) | Am::Collapse(_) | Am::Chapter(_) => self.nav_cmd(a),
             Am::Focus(_) | Am::Change(..) | Am::Pick(_) | Am::Color(..) | Am::Accept | Am::Cancel => self.dialog_cmd(a),
             Am::TableBefore(_) | Am::Merge | Am::Divide | Am::CellsMenu | Am::Cells(..) | Am::Sort | Am::TableToText | Am::TextToTable => self.layout_table_cmd(a),
             Am::Columns(_) | Am::PageColorMenu | Am::PageColor(_) | Am::ColumnLine | Am::EvenOdd | Am::PageXOfY | Am::PageFormat | Am::PageBorders | Am::Watermark => self.layout_page_cmd(a),
-            Am::TabStops => self.tabs_dialog(),
+            Am::TabStops => self.open_para_form(2),
             Am::RestartList | Am::ContinueList | Am::StartList => self.list_cmd(a),
             Am::Legend | Am::FiguresIndex => self.caption_dialog(a == Am::FiguresIndex),
             Am::IndexEntry | Am::AlphabeticalIndex => self.index_dialog(a == Am::AlphabeticalIndex),
@@ -251,6 +264,7 @@ impl App {
             Key::F5 if m.ctrl => self.toggle_nav(),
             Key::F7 if m.ctrl => self.typography_order(Am::Thesaurus),
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
+            Key::Esc if self.writer_layout.ruler.dragging() => self.ruler_cancel(),
             Key::Esc if self.object_selected() => self.writer_layout.object = None,
             _ => {
                 // Typing goes back to the text.
@@ -270,7 +284,7 @@ impl App {
         let (x, y) = self.mouse;
         let n = (dy.signum() * (dy.abs() / 20.).ceil().max(1.)) as i32;
         let height = self.content[1] + self.content[3] + 200.;
-        if self.writer_layout.nav.is_some() && inside(self.panel_box(false, height), x, y) && self.content[0] > 0. {
+        if self.writer_layout.nav.is_some() && inside(self.panel_box(false, height), x, y) && self.content[0] >= PANEL_WIDTH {
             if let Some(p) = &mut self.writer_layout.nav {
                 p.from = (p.from as i32 + n).max(0) as usize;
             }

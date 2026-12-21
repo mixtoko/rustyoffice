@@ -1971,6 +1971,8 @@ impl App {
         }
         let c = if matches!(now, Some(Action::TextField(_))) {
             Cursor::Text
+        } else if let Some(Action::WriterLayout(writer_layout::Am::Ruler(v))) = now {
+            self.ruler_cursor(v, x, y)
         } else if now.is_some() || !inside(self.content, x, y) {
             Cursor::Arrow
         } else {

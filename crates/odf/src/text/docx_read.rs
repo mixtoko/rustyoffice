@@ -1335,6 +1335,7 @@ pub fn para_props_of(p: &E) -> PropP {
             "w:keepNext" => r.keep_next = Some(active(x)),
             "w:keepLines" => r.keep_lines = Some(active(x)),
             "w:widowControl" => r.widow_control = Some(active(x)),
+            "w:contextualSpacing" => r.contextual = Some(active(x)),
             "w:pageBreakBefore" => r.page_break_before = Some(active(x)),
             "w:bidi" => r.rtl = Some(active(x)),
             "w:shd" => r.background = x.attr("w:fill").filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase()),

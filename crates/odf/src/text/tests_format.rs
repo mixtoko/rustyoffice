@@ -96,3 +96,82 @@ fn lists_and_numbered_headings() {
     back.set_chapters(at(&back, 0), None).unwrap();
     assert_eq!(marks(&back), ["", "", "1)", "2)", "2.a -", "", ""]);
 }
+
+#[test]
+fn everything_in_the_paragraph_dialog() {
+    use document::edit::{DropCapSettings, ParaChange, ParaFormat};
+    use document::{Align, BorderStyle, LineRule, PropP, Side, TabStop};
+    let side = |style, thickness, color, space| Some(Side { style, thickness, color, space });
+    let plain = PropP::default();
+    let v = [
+        PropP { left: 36., right: 18., first_line: -18., ..plain.clone() },
+        PropP { left: -20., first_line: 24., before: 6., after: 12., contextual: true, ..plain.clone() },
+        PropP { line_spacing: LineRule::Exact(14.), align: Align::Justified, ..plain.clone() },
+        PropP { line_spacing: LineRule::AtLeast(20.), align: Align::Right, ..plain.clone() },
+        PropP { line_spacing: LineRule::Multiple(1.5), align: Align::Center, ..plain.clone() },
+        PropP { keep_next: true, keep_lines: true, page_break_before: true, widow_control: false, ..plain.clone() },
+        PropP { no_hyphenation: true, outline: Some(3), ..plain.clone() },
+        PropP { borders: [side(BorderStyle::Simple, 0.5, 0xFF0000, 4.), None, side(BorderStyle::Double, 3., 0, 4.), None], background: Some(0xFFEE00), ..plain.clone() },
+        PropP { borders: [side(BorderStyle::Points, 1., 0x00FF00, 2.), side(BorderStyle::Dashed, 1.5, 0, 2.), side(BorderStyle::Simple, 1., 0, 2.), side(BorderStyle::Simple, 6., 0, 2.)], ..plain.clone() },
+        PropP {
+            tabs: vec![
+                TabStop { pos: 50., kind: Align::Left, decimal: false, leader: None },
+                TabStop { pos: 100., kind: Align::Center, decimal: false, leader: Some('-') },
+                TabStop { pos: 150., kind: Align::Right, decimal: false, leader: Some('.') },
+                TabStop { pos: 200., kind: Align::Left, decimal: true, leader: Some('_') },
+            ],
+            ..plain.clone()
+        },
+    ];
+    let mut e = Editor::blank();
+    let mut s = (e.start(), e.start());
+    for i in 0..=v.len() {
+        s = e.write(s, &format!("Texto {i}"), &[]).unwrap();
+        s = e.split(s).unwrap();
+    }
+    let mut p = e.start().p;
+    for to in &v {
+        let at = TextPos { p, i: 0 };
+        let now = e.paragraph(p).unwrap().prop.clone();
+        let c = ParaChange::between(&now, &PropP { style: now.style.clone(), ..to.clone() });
+        e.paragraphs_with((at, at), &ParaFormat::Change(Box::new(c))).unwrap();
+        p = e.neighbor(p, 1).unwrap();
+    }
+    let cap = DropCapSettings { lines: 3, letters: 2, distance: 6. };
+    let at = TextPos { p, i: 0 };
+    e.paragraph_format((at, at), &ParaChange { after: Some(9.), ..Default::default() }, Some(Some(cap))).unwrap();
+    let look = |e: &Editor, tag: &str| {
+        let mut p = e.start().p;
+        for (i, to) in v.iter().enumerate() {
+            let q = &e.paragraph(p).unwrap().prop;
+            let near = |a: f32, b: f32| (a - b).abs() < 0.3;
+            assert!(near(q.left, to.left) && near(q.right, to.right) && near(q.first_line, to.first_line) && near(q.before, to.before) && near(q.after, to.after), "{tag} {i}: {q:?}");
+            let same_line = match (q.line_spacing, to.line_spacing) {
+                (LineRule::Multiple(a), LineRule::Multiple(b)) => near(a, b),
+                (LineRule::Exact(a), LineRule::Exact(b)) | (LineRule::AtLeast(a), LineRule::AtLeast(b)) => near(a, b),
+                _ => false,
+            };
+            assert!(same_line, "{tag} {i}: {q:?}");
+            let marks = |q: &PropP| (q.align, q.contextual, q.keep_next, q.keep_lines, q.page_break_before, q.widow_control, q.no_hyphenation, q.outline, q.background);
+            assert_eq!(marks(q), marks(to), "{tag} {i}");
+            for (a, b) in q.borders.iter().zip(&to.borders) {
+                let same = match (a, b) {
+                    (Some(a), Some(b)) => a.style == b.style && a.color == b.color && near(a.thickness, b.thickness) && near(a.space, b.space),
+                    (a, b) => a.is_none() && b.is_none(),
+                };
+                assert!(same, "{tag} {i}: {a:?} {b:?}");
+            }
+            assert_eq!(q.tabs.len(), to.tabs.len(), "{tag} {i}");
+            assert!(q.tabs.iter().zip(&to.tabs).all(|(a, b)| near(a.pos, b.pos) && a.kind == b.kind && a.decimal == b.decimal && a.leader == b.leader), "{tag} {i}: {:?}", q.tabs);
+            p = e.neighbor(p, 1).unwrap();
+        }
+        let c = e.drop_cap_at(p).unwrap();
+        assert!((c.lines, c.letters) == (3, 2) && (c.distance - 6.).abs() < 0.3, "{tag}: {c:?}");
+    };
+    look(&e, "changed");
+    let docx = e.bytes().unwrap();
+    look(&Editor::new(docx.clone()).unwrap(), "docx");
+    let o = from_docx(&docx).unwrap();
+    well_formed(&o.bytes);
+    look(&Editor::new(to_docx(&o.bytes).unwrap().bytes).unwrap(), "odt");
+}
