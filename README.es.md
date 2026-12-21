@@ -115,12 +115,12 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 ### RustyCalc
 ![RustyCalc con un libro de ventas: barras de datos, iconos, escala de colores, autofiltros y dos gráficos](docs/images/calc.png)
 
-317 funciones con recálculo, formato de celdas, formato condicional, gráficos, tablas dinámicas, filtros, ordenar e inmovilizar paneles.
+523 funciones con recálculo, formato de celdas, formato condicional, gráficos, tablas dinámicas, filtros, ordenar e inmovilizar paneles.
 
 <details>
 <summary>Todo lo que hace hoy RustyCalc</summary>
 
-- 317 funciones con recálculo.
+- 523 funciones con recálculo: casi todas las de LibreOffice y Excel (no las que leen cubos o la red, `GROUPBY`, `PIVOTBY`, `OPERACIONES.MÚLTIPLES` ni las de opciones financieras `OPT_*`). Hay `LAMBDA` (también en un nombre definido que se llama a sí mismo), `IMPORTARDATOSDINAMICOS`, expresiones regulares, estadística, bonos, ingeniería y números complejos.
 - Sigue una configuración regional (es-ES, es-MX, en-US, en-GB, en-AU, en-CA, en-IN, fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES): nombres de función como los muestra LibreOffice en ese idioma (SOMME, SUMME, SOMMA, SOMA, SUMA…), separador de argumentos, decimales y millares, fechas, nombres de meses y días, moneda, valores lógicos y nombres de error se escriben y se ven con sus convenciones; los nombres en inglés se aceptan siempre. La ayuda de las funciones al autocompletar y en el Asistente está en español o en inglés (en inglés para los demás idiomas). Los archivos no cambian: `=SOMME(A1;A2)` escrita en francés se guarda como `SUM(A1,A2)` y se abre como `=SUMME(A1;A2)` en alemán. Se elige en Herramientas > Preferencias > Configuración regional; por defecto sigue el idioma de la interfaz y el del sistema.
 - Las tablas dinámicas, los subtotales y las hojas nuevas llevan rótulos en el idioma de esa configuración («Suma de», «Total general», «Hoja1»); CSV usa su separador y su coma o punto decimal.
 - Formato de celdas: números, alineación, fuente, bordes, relleno, protección.

@@ -414,7 +414,7 @@ impl Editor {
             return txt(r);
         }
         if t.starts_with('=') && t.len() > 1 {
-            let x = functions::to_english(t)?;
+            let x = functions::from_local_with(t, &|n| l.defined(n))?;
             let date = functions::returns_date(&x);
             return Ok((Content { value: Value::Empty, shared: None, formula: Some(x) }, date.filter(|_| fmt.is_general())));
         }
@@ -662,7 +662,7 @@ impl Editor {
         let mut v = vec![];
         for (f, row) in rows.into_iter().enumerate() {
             for (c, t) in row.into_iter().enumerate() {
-                v.push((en.0.saturating_add(f as u32), en.1.saturating_add(c as u32), if t.starts_with('=') && functions::to_english(&t).is_err() { format!("'{t}") } else { t }));
+                v.push((en.0.saturating_add(f as u32), en.1.saturating_add(c as u32), if t.starts_with('=') && functions::from_local_with(&t, &|n| l.defined(n)).is_err() { format!("'{t}") } else { t }));
             }
         }
         let r = bbox(v.iter().map(|x| (x.0, x.1))).unwrap_or(Range::single(en.0, en.1));
