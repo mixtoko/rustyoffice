@@ -14,6 +14,7 @@ use std::sync::OnceLock;
 const LOCKED: &str = "Solo lectura: «Permitir editar…» está en el menú Archivo";
 const LOCKED_UNKNOWN: &str = "Protegido con un método desconocido: guarda una copia para editar";
 const SAME_FILE: &str = "No se ha guardado: elige otro nombre para la copia";
+const CHECKING: &str = "Comprobando la contraseña…";
 const NOT_KEPT: &str = "la contraseña para modificar";
 
 /// What a tab knows about changing its file.
@@ -28,6 +29,8 @@ pub(super) struct State {
     asked: bool,
     /// The password to modify, once typed.
     password: Option<Password>,
+    /// The check of a password under way in another thread.
+    checking: Option<u64>,
     /// The same for recovery copies, which are always OOXML: worked out once.
     copy: Arc<OnceLock<Modify>>,
 }
@@ -57,8 +60,10 @@ impl State {
     /// The step a recovery copy goes through on its way to disk, in another thread.
     pub fn for_copy(&self) -> impl FnOnce(Vec<u8>) -> Vec<u8> + Send + 'static {
         let (m, password, copy) = (self.info.clone(), self.password.clone(), self.copy.clone());
+        // Without restrictions, the package may still carry those of the file it came from.
+        let work = m.any() || self.in_package;
         move |b| {
-            if !m.any() || !b.starts_with(b"PK") {
+            if !work || !b.starts_with(b"PK") {
                 return b;
             }
             let password = password.as_ref().map(|p| p.as_str());
@@ -91,6 +96,9 @@ pub(super) fn write(b: Vec<u8>, wanted: &mut Option<(Modify, Option<Password>)>,
     Ok(b)
 }
 
+/// The answer to a password, for the dialog that asked for it.
+struct Checked(bool);
+
 /// Asks for the password to modify.
 struct AskModify {
     tab: u64,
@@ -116,20 +124,31 @@ impl Content for AskModify {
         "Solo lectura"
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        if app.tabs.iter().any(|p| p.id == self.tab && p.modify.checking.is_some()) {
+            return Err(CHECKING.into());
+        }
         let pw = take(d, FIELD);
         if pw.as_str().is_empty() {
             return Err("Escribe la contraseña".into());
         }
-        let Some(p) = app.tabs.iter_mut().find(|p| p.id == self.tab) else { return Ok(()) };
-        if !p.modify.info.verifier.as_ref().is_none_or(|v| v.check(pw.as_str())) {
-            return Err(WRONG_TEXT.into());
+        if !app.check_modify(self.tab, pw) {
+            return Err("No hay memoria para comprobar la contraseña".into());
         }
-        p.modify.password = Some(pw);
-        p.unlock();
-        Ok(())
+        // It stays open until the answer comes (`receive`).
+        Err(CHECKING.into())
     }
-    fn cancel(&mut self, _: &mut App, d: &mut Dialog) {
+    fn receive(&mut self, _: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
+        if let Ok(Checked(right)) = x.downcast().map(|x| *x) {
+            d.close = right;
+            d.note = (!right).then(|| WRONG_TEXT.into());
+        }
+    }
+    fn cancel(&mut self, app: &mut App, d: &mut Dialog) {
         wipe(d);
+        // An answer still on its way is no longer wanted.
+        if let Some(p) = app.tabs.iter_mut().find(|p| p.id == self.tab) {
+            p.modify.checking = None;
+        }
     }
 }
 
@@ -160,22 +179,64 @@ impl App {
         let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return };
         let before = std::mem::take(&mut p.modify);
         let open = before.info.any() && !before.locked;
-        let same = open && (before.info.verifier == info.verifier || matches!((&before.password, &info.verifier), (Some(k), Some(v)) if v.check(k.as_str())));
-        let password = before.password.filter(|_| same && info.verifier.is_some());
+        let same = open && before.info.verifier == info.verifier;
+        let (password, other) = if same { (before.password, None) } else { (None, before.password) };
+        // Another hash may be of the same password: locked until that is known.
+        let retry = other.filter(|_| open && info.verifier.is_some());
         // Asked once: a file that changes on disk does not bring the question back.
-        p.modify = State { in_package: info.any(), locked: info.any() && !same, asked: before.asked, info, password, copy: Default::default() };
+        p.modify = State { in_package: info.any(), locked: info.any() && !same, asked: before.asked, info, password, ..Default::default() };
+        if let Some(k) = retry {
+            self.check_modify(id, k);
+        }
+    }
+    /// Checks a password to modify in another thread, since the file says how much work that is.
+    /// `false`: it could not be started.
+    fn check_modify(&mut self, id: u64, password: Password) -> bool {
+        let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return false };
+        let (n, verifier, em) = (self.next, p.modify.info.verifier.clone(), self.sender.clone());
+        self.next += 1;
+        let thread = move || {
+            let right = verifier.is_none_or(|v| v.check(password.as_str()));
+            em(Event::ModifyChecked(id, n, right.then_some(password)));
+        };
+        let started = std::thread::Builder::new().name("clave".into()).stack_size(1 << 20).spawn(thread).is_ok();
+        p.modify.checking = started.then_some(n);
+        started
+    }
+    /// The answer to check number `n`: the password, if it was right.
+    pub(super) fn modify_checked(&mut self, id: u64, n: u64, password: Option<Password>) {
+        let Some(i) = self.tabs.iter().position(|p| p.id == id && p.modify.checking == Some(n)) else { return };
+        let p = &mut self.tabs[i];
+        p.modify.checking = None;
+        let right = password.is_some();
+        if right {
+            p.modify.password = password;
+            p.unlock();
+        }
+        self.give_dialog(id, Box::new(Checked(right)));
+        if self.dialog.as_ref().is_some_and(|d| d.close) {
+            self.close_dialog();
+        }
+        // One tried again after reading the file: only now is it known to be locked.
+        if !right && !self.tabs[i].is_loading {
+            self.modify_ready(i);
+        }
     }
     /// The file has been read: if it is locked, it says so and asks.
     pub(super) fn modify_ready(&mut self, i: usize) {
         let Some(p) = self.tabs.get_mut(i).filter(|p| p.modify.locked) else { return };
         p.note = Some(p.lock_text().into());
-        if i == self.current && !self.tabs[i].modify.asked && self.nothing_over() {
+        if i == self.current && p.modify.checking.is_none() && !self.tabs[i].modify.asked && self.nothing_over() {
             self.ask_unlock();
         }
     }
     /// The question, for the current tab.
     pub(super) fn ask_unlock(&mut self) {
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| p.modify.locked && !p.is_loading) else { return };
+        if p.modify.checking.is_some() {
+            p.note = Some(CHECKING.into());
+            return;
+        }
         p.modify.asked = true;
         let (id, name) = (p.id, p.title.clone());
         match &p.modify.info.verifier {
@@ -236,7 +297,11 @@ impl App {
 
 impl Tab {
     fn lock_text(&self) -> &'static str {
-        if self.modify.info.verifier == Some(Verifier::Unknown) { LOCKED_UNKNOWN } else { LOCKED }
+        match self.modify.info.verifier {
+            _ if self.modify.checking.is_some() => CHECKING,
+            Some(Verifier::Unknown) => LOCKED_UNKNOWN,
+            _ => LOCKED,
+        }
     }
 }
 

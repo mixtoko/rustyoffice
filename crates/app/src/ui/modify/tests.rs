@@ -45,6 +45,13 @@ fn type_in(b: &mut Bench, s: &str) {
 }
 fn press(b: &mut Bench, k: Key) {
     b.app.key(k, Mods::default(), None);
+    settle(b);
+}
+/// Until a password being checked has its answer.
+fn settle(b: &mut Bench) {
+    while b.app.tabs.iter().any(|t| t.modify.checking.is_some()) {
+        b.wait_event();
+    }
     b.paint();
 }
 fn open(b: &mut Bench, p: &Path) {
@@ -319,12 +326,85 @@ fn changed_on_disk() {
         std::fs::write(&p, with(file!("password.docx"), m)).unwrap();
         b.app.check();
         b.wait();
+        settle(&mut b);
         tab(&b).modify.locked
     };
     // The same password with another hash: still open. Another password: locked.
     assert!(!again(&Modify { recommended: false, verifier: Some(Verifier::new("clave", false).unwrap()) }));
     assert!(again(&Modify { recommended: false, verifier: Some(Verifier::new("otra", false).unwrap()) }));
     assert!(!again(&Modify::default()));
+}
+
+/// The file says how many rounds a password takes: they never hold the interface.
+#[test]
+fn passwords_are_checked_in_another_thread() {
+    let d = folder("thread");
+    let p = d.join("a.docx");
+    let mut q = ooxml::Package::from_bytes(file!("password.docx").to_vec()).unwrap();
+    let x = String::from_utf8(q.part("word/settings.xml").unwrap()).unwrap();
+    let slow = x.replace("cryptSpinCount=\"1000\"", "cryptSpinCount=\"10000000\"");
+    assert_ne!(x, slow);
+    q.set("word/settings.xml", slow.into_bytes());
+    std::fs::write(&p, q.write().unwrap()).unwrap();
+    let mut b = Bench::new();
+    open(&mut b, &p);
+    let dialog = |b: &Bench| b.app.dialog.as_ref().and_then(|d| d.note.clone());
+    type_in(&mut b, "clave");
+    b.app.key(Key::Enter, Mods::default(), None);
+    assert!(dialog(&b).as_deref() == Some(CHECKING) && tab(&b).modify.locked);
+    // Once is enough, and what is typed meanwhile stays.
+    let n = tab(&b).modify.checking;
+    type_in(&mut b, "x");
+    b.app.key(Key::Enter, Mods::default(), None);
+    assert!(n.is_some() && tab(&b).modify.checking == n && b.app.dialog.as_ref().unwrap().text(FIELD) == "x");
+    // Cancelled: the answer, whatever it is, changes nothing.
+    b.app.key(Key::Esc, Mods::default(), None);
+    let id = tab(&b).id;
+    b.app.handle_event(Event::ModifyChecked(id, n.unwrap(), Some(pass("clave"))));
+    assert!(tab(&b).modify.locked && b.app.dialog.is_none());
+    // Nor does one for a tab that is gone.
+    b.app.close(0);
+    b.app.handle_event(Event::ModifyChecked(id, n.unwrap(), Some(pass("clave"))));
+}
+
+/// Written over by another program: asked first, and the answers do what was being done.
+#[test]
+fn removing_the_lock_asks_if_the_file_changed() {
+    let d = folder("stamp");
+    for (n, bytes) in [("a.docx", FILES[0].1), ("a.ods", FILES[4].1)] {
+        let p = d.join(n);
+        std::fs::write(&p, bytes).unwrap();
+        let mut b = Bench::new();
+        open(&mut b, &p);
+        type_in(&mut b, "clave");
+        press(&mut b, Key::Enter);
+        change(&mut b);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(&p, b"otro").unwrap();
+        let unrestrict = Action::Password(Op::Unrestrict);
+        b.app.make(unrestrict);
+        assert!(b.app.prompt.is_some() && std::fs::read(&p).unwrap() == b"otro", "{n}");
+        b.app.reply(Action::Cancelled);
+        assert!(tab(&b).modify.info.verifier.is_some() && tab(&b).is_modified(), "{n}");
+        // In another file.
+        b.app.make(unrestrict);
+        let elsewhere = b.app.prompt.as_ref().unwrap().buttons[1].1;
+        let Some(WindowCommand::SaveAs { id, purpose, .. }) = b.app.reply(elsewhere) else { panic!("{n}") };
+        let q = d.join(format!("otro-{n}"));
+        b.app.handle_event(purpose.answer(id, Some(q.clone())));
+        assert_eq!(said(&std::fs::read(&q).unwrap()), Modify::default(), "{n}: {}", note(&b));
+        assert!(tab(&b).path == q && !tab(&b).modify.info.any() && std::fs::read(&p).unwrap() == b"otro", "{n}");
+        // Over it.
+        set(&mut b, &q, "", "nueva", false);
+        assert!(tab(&b).modify.info.any());
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::write(&q, b"otro").unwrap();
+        b.app.make(unrestrict);
+        let over = b.app.prompt.as_ref().unwrap().buttons[0].1;
+        b.app.reply(over);
+        assert_eq!(said(&std::fs::read(&q).unwrap()), Modify::default(), "{n}: {}", note(&b));
+        assert!(!tab(&b).modify.info.any(), "{n}");
+    }
 }
 
 #[test]
@@ -434,6 +514,48 @@ fn recovery_copies_are_encrypted() {
         wait_disk(&mut b);
         assert!(!copy.exists());
         b.app.close(0);
+    }
+}
+
+/// A copy of a locked document, or one whose lock was removed, is still edited in the package of
+/// the original: its recovery copy must not bring the lock back.
+#[test]
+fn recovery_copies_do_not_bring_the_lock_back() {
+    let d = folder("recovery-lock");
+    let store = d.join("copies");
+    for (n, bytes) in FILES {
+        for unlocked in [false, true] {
+            let (p, q) = (d.join(n), d.join(format!("copia-{n}")));
+            let _ = std::fs::remove_file(&q);
+            std::fs::write(&p, bytes).unwrap();
+            let mut b = Bench::new();
+            b.app.start_recovery_with(Store::with_pid(store.clone(), 4_000_000, 1));
+            open(&mut b, &p);
+            if unlocked {
+                type_in(&mut b, "clave");
+                press(&mut b, Key::Enter);
+                b.app.make(Action::Password(Op::Unrestrict));
+            } else {
+                press(&mut b, Key::Esc);
+                b.app.save_to(tab(&b).id, q.clone());
+            }
+            let own = if unlocked { &p } else { &q };
+            assert_eq!(said(&std::fs::read(own).unwrap()), Modify::default(), "{n}: {}", note(&b));
+            change(&mut b);
+            tick(&mut b);
+            let copy = std::fs::read_dir(&store).unwrap().map(|f| f.unwrap().path()).find(|f| !matches!(f.extension().and_then(|e| e.to_str()), Some("info" | "lock"))).expect(n);
+            assert_eq!(said(&std::fs::read(&copy).unwrap()), Modify::default(), "{n} {unlocked}");
+            std::mem::forget(std::mem::take(&mut b.app.common.recovery.storage));
+            let mut b = Bench::new();
+            b.app.start_recovery_with(Store::with_pid(store.clone(), 4_000_001, 1));
+            b.app.answer_recovery(C::RecoverAll);
+            assert!(tab(&b).is_modified() && !tab(&b).modify.info.any() && !tab(&b).modify.locked, "{n}");
+            b.app.make(Action::Save);
+            assert!(!tab(&b).is_modified(), "{n}: {}", note(&b));
+            assert_eq!(said(&std::fs::read(own).unwrap()), Modify::default(), "{n} {unlocked}");
+            wait_disk(&mut b);
+            b.app.close(0);
+        }
     }
 }
 

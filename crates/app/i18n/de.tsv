@@ -1777,6 +1777,8 @@ Se recomienda abrir «{}» en solo lectura	Es wird empfohlen, „{}“ schreibge
 Sin ella se abre en solo lectura, y puedes guardar una copia.	Ohne das Kennwort wird die Datei schreibgeschützt geöffnet, und Sie können eine Kopie speichern.
 Solo lectura	Schreibgeschützt
 Ya se puede editar	Die Datei kann jetzt bearbeitet werden
+Comprobando la contraseña…	Kennwort wird geprüft…
+No hay memoria para comprobar la contraseña	Nicht genügend Speicher, um das Kennwort zu prüfen
 la contraseña para modificar	das Kennwort zum Ändern
 Contraseña para modificar	Kennwort zum Ändern
 Guardado sin protección contra cambios	Ohne Schutz gegen Änderungen gespeichert

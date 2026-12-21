@@ -75,6 +75,8 @@ pub enum Event {
     RegexError(u64, String),
     /// What the file being read says about changing it.
     Modify(u64, encryption::modify::Modify),
+    /// Answer to check number so-and-so of a password to modify: the password, if it is right.
+    ModifyChecked(u64, u64, Option<encryption::Password>),
     Converted(u64, Result<PathBuf, String>),
     /// PDF made here, whether it was cut short, and whether it is for printing.
     Pdf(u64, Result<(PathBuf, bool), String>, bool),
@@ -875,6 +877,7 @@ impl App {
                 }
             }
             Event::Modify(id, m) => self.modify_read(id, m),
+            Event::ModifyChecked(id, n, password) => self.modify_checked(id, n, password),
             Event::RegexError(id, e) => {
                 let Some(i) = de(&mut self.tabs, id) else { return None };
                 let p = &mut self.tabs[i];

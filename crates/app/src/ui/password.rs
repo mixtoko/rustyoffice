@@ -19,6 +19,11 @@ pub(super) enum Op {
     Remove,
     /// Save it again without its password to modify or its read-only recommendation.
     Unrestrict,
+    /// The same two once told that the file has changed: over it, or in another one.
+    RemoveOver,
+    RemoveAs,
+    UnrestrictOver,
+    UnrestrictAs,
     /// Edit a document opened read-only, once its author's recommendation has been read.
     Unlock,
     /// The entry of the menu for that: asks first.
@@ -38,8 +43,10 @@ pub enum SavePurpose {
     Plain,
     /// Save, and ask for the password of the new file.
     SetPassword,
-    /// Save a legacy file in a modern format without its password.
+    /// Save without its password: a legacy file, or one that has changed.
     RemovePassword,
+    /// Save without its password to modify or its read-only recommendation.
+    Unrestrict,
 }
 
 impl SavePurpose {
@@ -233,7 +240,11 @@ impl App {
             }
             Op::SaveAs => self.save_as_for(SavePurpose::SetPassword),
             Op::Remove => self.remove_password(),
+            Op::RemoveOver => self.in_place(Self::save_unprotected),
+            Op::RemoveAs => self.save_as_for(SavePurpose::RemovePassword),
             Op::Unrestrict => self.remove_restrictions(),
+            Op::UnrestrictOver => self.in_place(Self::save_unrestricted),
+            Op::UnrestrictAs => self.save_as_for(SavePurpose::Unrestrict),
             Op::Unlock | Op::AskUnlock => {
                 self.unlock(o == Op::Unlock);
                 None
@@ -354,6 +365,7 @@ impl App {
             SavePurpose::Plain => self.save_to(id, path),
             SavePurpose::SetPassword => self.ask_new_password(id, &path),
             SavePurpose::RemovePassword => self.save_unprotected(id, path),
+            SavePurpose::Unrestrict => self.save_unrestricted(id, path),
         }
     }
     /// `save_to` for a file that is not the answer to an export to PDF still waiting for its own.
@@ -449,11 +461,12 @@ impl App {
     }
     /// Saves the file again in place, without its password to modify or its recommendation.
     fn remove_restrictions(&mut self) -> Option<WindowCommand> {
-        if !self.can_edit() {
+        if !self.can_edit() || self.changed_outside(Action::Password(Op::UnrestrictOver), Action::Password(Op::UnrestrictAs)) {
             return None;
         }
-        let p = self.tabs.get(self.current)?;
-        let (id, path) = (p.id, p.path.clone());
+        self.in_place(Self::save_unrestricted)
+    }
+    fn save_unrestricted(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
         self.save_pending(id, path, Pending { open: None, modify: Some(Default::default()) });
         if self.tabs.iter().any(|p| p.id == id && !p.modify.info.any()) {
             self.notify("Guardado sin protección contra cambios");
@@ -472,7 +485,7 @@ impl App {
         self.notify("Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente");
         true
     }
-    /// The answer of Save As after «Quitar la contraseña» on a legacy file.
+    /// Saves without the password: in place, or in the file chosen for it.
     fn save_unprotected(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
         if crate::encrypted::is_plain_format(&path) {
             // A copy, asked about like any other: the tab stays protected.
@@ -499,23 +512,20 @@ impl App {
         if !self.can_edit() {
             return None;
         }
-        let p = self.tabs.get_mut(self.current)?;
-        let (id, path) = (p.id, p.path.clone());
-        if crate::formats::read_only(&path) {
-            // A legacy file is not written: a new one without the password, as when saving.
-            p.password.as_ref()?;
+        let p = self.tabs.get(self.current).filter(|p| p.password.is_some())?;
+        // A legacy file is not written: a new one without the password, as when saving.
+        if crate::formats::read_only(&p.path) {
             return self.save_as_for(SavePurpose::RemovePassword);
         }
-        let was = p.password.take()?;
-        let r = self.write_to(path.clone());
-        let p = self.tabs.iter_mut().find(|p| p.id == id)?;
-        if crate::encrypted::is_encrypted_file(&path) {
-            // Not saved: it keeps its password.
-            p.password = Some(was);
-        } else {
-            self.notify("Guardado sin contraseña");
+        if self.changed_outside(Action::Password(Op::RemoveOver), Action::Password(Op::RemoveAs)) {
+            return None;
         }
-        r
+        self.in_place(Self::save_unprotected)
+    }
+    fn in_place(&mut self, save: fn(&mut App, u64, PathBuf) -> Option<WindowCommand>) -> Option<WindowCommand> {
+        let p = self.tabs.get(self.current)?;
+        let (id, path) = (p.id, p.path.clone());
+        save(self, id, path)
     }
 }
 
@@ -775,6 +785,42 @@ mod tests {
         assert!(eodf::is_encrypted(&f), "{:?}", b.app.tabs[0].note);
         assert_eq!(odt_text(&eodf::decrypt(&f, "buena").unwrap().bytes), "Hola más");
         b.app.close(0);
+        done(&d);
+    }
+
+    /// «Quitar la contraseña» over a file another program has changed: asked first.
+    #[test]
+    fn removing_the_password_asks_if_the_file_changed() {
+        let d = folder("removing");
+        let p = d.join("doc.odt");
+        let theirs = odt("Otro");
+        let mut b = Bench::new();
+        for elsewhere in [false, true] {
+            std::fs::write(&p, eodf::encrypt(&odt("Hola"), "buena", eodf::Scheme::PerEntry).unwrap()).unwrap();
+            open(&mut b, &p);
+            type_in(&mut b, "buena");
+            enter(&mut b);
+            b.wait();
+            append(&mut b, " más");
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            std::fs::write(&p, &theirs).unwrap();
+            b.app.make(Action::Password(Op::Remove));
+            assert!(b.app.prompt.is_some() && std::fs::read(&p).unwrap() == theirs);
+            b.app.reply(Action::Cancelled);
+            assert!(b.app.tabs[0].password.is_some() && b.app.tabs[0].is_modified());
+            b.app.make(Action::Password(Op::Remove));
+            let a = b.app.prompt.as_ref().unwrap().buttons[usize::from(elsewhere)].1;
+            let r = b.app.reply(a);
+            let q = if elsewhere { d.join("nuevo.odt") } else { p.clone() };
+            if elsewhere {
+                let Some(WindowCommand::SaveAs { id, purpose, .. }) = r else { panic!() };
+                b.app.handle_event(purpose.answer(id, Some(q.clone())));
+                assert!(std::fs::read(&p).unwrap() == theirs);
+            }
+            assert_eq!(odt_text(&std::fs::read(&q).unwrap()), "Hola más", "{:?}", b.app.tabs[0].note);
+            assert!(b.app.tabs[0].password.is_none() && !b.app.tabs[0].is_modified());
+            b.app.close(0);
+        }
         done(&d);
     }
 

@@ -1779,6 +1779,8 @@ Se recomienda abrir «{}» en solo lectura	It is recommended to open “{}” re
 Sin ella se abre en solo lectura, y puedes guardar una copia.	Without it, it opens read-only and you can save a copy.
 Solo lectura	Read-Only
 Ya se puede editar	It can be edited now
+Comprobando la contraseña…	Checking the password…
+No hay memoria para comprobar la contraseña	There is not enough memory to check the password
 la contraseña para modificar	the password to modify
 Contraseña para modificar	Password to modify
 Guardado sin protección contra cambios	Saved without protection against changes

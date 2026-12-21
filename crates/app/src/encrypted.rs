@@ -189,12 +189,6 @@ pub fn is_protected_copy(dir: &Path) -> bool {
     dir.join(PROTECTED_MARK).is_file()
 }
 
-/// Whether the file on disk is encrypted (an OOXML compound file, a legacy one or an ODF).
-pub fn is_encrypted_file(path: &Path) -> bool {
-    let Ok(b) = std::fs::read(path) else { return false };
-    office::is_encrypted_package(&b) || legacy::is_encrypted(&b) || odf::is_encrypted(&b)
-}
-
 /// Whether a file saved at `path` can carry a password. A name without one of these
 /// extensions is either completed with the document's own (one of them) or is text, a web
 /// page, CSV, PDF or an image, which cannot.

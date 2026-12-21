@@ -108,17 +108,24 @@ impl App {
             self.notify("No hay cambios que guardar");
             return self.after();
         }
-        if stamp(&p.path) != p.stamp {
-            let text = if p.path.exists() { "Otro programa ha cambiado el archivo" } else { "El archivo ya no está en su sitio" };
-            self.prompt = Some(Prompt {
-                de: Some(p.id),
-                text: text.into(),
-                detail: "Si lo sobrescribes se pierde lo que tenga ahora.".into(),
-                buttons: vec![("Sobrescribir", Action::Overwrite), ("Guardar como…", Action::SaveAs), ("Cancelar", Action::Cancelled)],
-            });
+        let path = p.path.clone();
+        if self.changed_outside(Action::Overwrite, Action::SaveAs) {
             return None;
         }
-        self.write_to(p.path.clone())
+        self.write_to(path)
+    }
+    /// Before writing over the file of the current tab: if it is not the one that was read, asks,
+    /// and the answers go on with what was being done. `true`: asked, nothing to do yet.
+    pub(super) fn changed_outside(&mut self, overwrite: Action, elsewhere: Action) -> bool {
+        let Some(p) = self.tabs.get(self.current).filter(|p| stamp(&p.path) != p.stamp) else { return false };
+        let text = if p.path.exists() { "Otro programa ha cambiado el archivo" } else { "El archivo ya no está en su sitio" };
+        self.prompt = Some(Prompt {
+            de: Some(p.id),
+            text: text.into(),
+            detail: "Si lo sobrescribes se pierde lo que tenga ahora.".into(),
+            buttons: vec![("Sobrescribir", overwrite), ("Guardar como…", elsewhere), ("Cancelar", Action::Cancelled)],
+        });
+        true
     }
     pub(super) fn save_as(&mut self) -> Option<WindowCommand> {
         if !self.confirm_cell(0, 0) {
