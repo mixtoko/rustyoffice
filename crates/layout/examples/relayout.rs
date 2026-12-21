@@ -1,9 +1,11 @@
 //! Types and deletes at random in memory and checks that laying out again only what changed gives
-//! the same as laying out everything. Only shows counts.
+//! the same as laying out everything. Only shows counts. ROUNDS=n edits per file (300); with
+//! hundreds of pages each one takes about a second.
 use document::edit::{Change, Editor, TextPos};
 use std::time::Instant;
 
 fn main() {
+    let rounds = std::env::var("ROUNDS").ok().and_then(|n| n.parse().ok()).unwrap_or(300);
     for (k, f) in std::env::args_os().skip(1).enumerate() {
         let Ok(mut e) = std::fs::read(f).map_err(|e| e.to_string()).and_then(Editor::new) else {
             println!("#{k} no editable");
@@ -22,7 +24,7 @@ fn main() {
         let mut s = e.start();
         let (mut fast, mut whole, mut reading, mut bad) = (0, 0, 0, 0);
         let (mut t_rap, mut t_full) = (0f32, 0f32);
-        for _ in 0..300 {
+        for _ in 0..rounds {
             for _ in 0..random(40) {
                 s.p = e.neighbor(s.p, 1).unwrap_or(e.start().p);
             }
