@@ -3,7 +3,9 @@
 //! the interface only has short hooks to this module.
 use super::*;
 
+pub(super) mod files;
 pub(super) mod full;
+pub(super) mod recents;
 pub(super) mod zoom;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -12,6 +14,13 @@ pub(super) enum Cmd {
     ViewMenu,
     Zoom(zoom::Op),
     FullScreen,
+    File(files::Op),
+    Recent(recents::Op),
+}
+/// What another thread leaves ready.
+pub enum Message {
+    /// The preview inside a recent file: picture, width and height.
+    Preview(PathBuf, Option<(Vec<u8>, u32, u32)>),
 }
 
 #[derive(Default)]
@@ -19,6 +28,14 @@ pub(super) struct State {
     pub zoom: zoom::State,
     /// Editing without bars, on the whole screen.
     pub full: bool,
+    pub files: files::State,
+    recent: Option<recents::Panel>,
+}
+impl State {
+    /// Something here takes the keys.
+    pub fn open(&self) -> bool {
+        self.recent.is_some()
+    }
 }
 
 impl App {
@@ -27,6 +44,8 @@ impl App {
             Cmd::ViewMenu => self.shared_view_menu(),
             Cmd::Zoom(o) => self.zoom_op(o),
             Cmd::FullScreen => return self.toggle_full(),
+            Cmd::File(o) => return self.files_op(o),
+            Cmd::Recent(o) => self.recent_op(o),
         }
         None
     }
@@ -39,6 +58,29 @@ impl App {
         let (x, y) = own.map_or(self.menu_pos, |c| (c[0], c[1] + c[3] + 1.));
         let v = self.view_options();
         self.open_menu(x, y, v);
+    }
+    pub(super) fn shared_event(&mut self, m: Message) {
+        match m {
+            Message::Preview(path, t) => self.preview_ready(path, t),
+        }
+    }
+    /// Keys for our panels, which take them all.
+    pub(super) fn shared_panel_key(&mut self, k: Key, _m: Mods, _text: Option<&str>) -> Option<Option<WindowCommand>> {
+        if self.shared.recent.is_some() {
+            self.recent_key(k);
+            return Some(None);
+        }
+        None
+    }
+    pub(super) fn shared_wheel(&mut self, dy: f64) -> bool {
+        if self.shared.recent.is_some() {
+            self.recent_wheel(dy);
+            return true;
+        }
+        false
+    }
+    pub(super) fn paint_shared(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
+        self.paint_recent(o, aw, ah, t);
     }
     /// Before the window closes.
     pub(crate) fn shared_exit(&mut self) {

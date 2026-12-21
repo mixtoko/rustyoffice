@@ -357,6 +357,7 @@ impl App {
                 } else if any {
                     v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs)]);
                 }
+                self.file_options(&mut v);
                 if matches!(self.view(), Some(View::Sheet(_) | View::Word(_))) {
                     v.push(op("Guardar como plantilla…", "", Action::Common(super::common::Op::SaveTemplate)));
                 }
@@ -367,6 +368,7 @@ impl App {
                 v.extend(self.password_menu());
                 if !self.tabs.is_empty() {
                     v.extend([rule(), op("Ver con LibreOffice", "", Action::Libreoffice), op("Cerrar", "Ctrl+W", Action::CloseCurrent)]);
+                    v.extend(self.close_options());
                 }
                 v
             }

@@ -8,6 +8,9 @@ pub enum After {
     Nothing,
     Close,
     Quit,
+    /// Go on with the other tabs that have changes: save them, or close them.
+    SaveAll,
+    CloseAll,
 }
 pub(super) struct Prompt {
     /// Tab the question is about.
@@ -208,6 +211,7 @@ impl App {
             return None;
         }
         let output = self.data.output.clone();
+        let copying = self.shared.files.copying;
         let (key, chosen) = self.take_pending_password();
         let p = self.tabs.get_mut(self.current)?;
         let mut wanted = p.modify.for_save(chosen);
@@ -250,6 +254,11 @@ impl App {
         })();
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
         match r {
+            Ok(true) if copying => {
+                p.note = Some(trf!("Copia guardada en {}", name));
+                p.leave_editing();
+                None
+            }
             Ok(true) => {
                 crate::recent::record(&path);
                 p.stamp = stamp(&path);
@@ -291,6 +300,8 @@ impl App {
                 None
             }
             After::Quit => self.quit(),
+            After::SaveAll => self.save_all(),
+            After::CloseAll => self.close_all(),
         }
     }
     /// Closes the tab, asking first if it has changes.
@@ -309,7 +320,7 @@ impl App {
             self.close(i);
         }
     }
-    fn ask_save(&mut self, no: Action, on: Action) {
+    pub(super) fn ask_save(&mut self, no: Action, on: Action) {
         let Some(p) = self.tabs.get(self.current) else { return };
         let t = p.title.clone();
         self.prompt = Some(Prompt { de: Some(p.id), text: trf!("¿Guardar los cambios de «{}»?", t), detail: "Si no los guardas, se pierden.".into(), buttons: vec![("Guardar", on), ("No guardar", no), ("Cancelar", Action::Cancelled)] });
@@ -336,7 +347,11 @@ impl App {
     }
     pub(super) fn dont_save(&mut self, t: After) -> Option<WindowCommand> {
         self.close(self.current);
-        if t == After::Quit { self.quit() } else { None }
+        match t {
+            After::Quit => self.quit(),
+            After::CloseAll => self.close_all(),
+            _ => None,
+        }
     }
     pub(super) fn overwrite(&mut self) -> Option<WindowCommand> {
         let r = self.tabs.get(self.current)?.path.clone();

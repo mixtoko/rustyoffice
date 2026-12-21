@@ -34,7 +34,7 @@ mod slides;
 pub(crate) use slides::sound::allow as allow_show_sounds;
 mod autocorrect;
 mod writer_layout;
-mod shared;
+pub(crate) mod shared;
 mod spelling;
 mod paper;
 mod modify;
@@ -81,6 +81,8 @@ pub enum Event {
     RegexError(u64, String),
     /// What the file being read says about changing it.
     Modify(u64, encryption::modify::Modify),
+    /// Something `ui::shared` left for another thread.
+    Shared(shared::Message),
     /// Answer to check number so-and-so of a password to modify: the password, if it is right.
     ModifyChecked(u64, u64, Option<encryption::Password>),
     Converted(u64, Result<PathBuf, String>),
@@ -383,7 +385,6 @@ enum Action {
     NewCustom,
     /// From the button of the empty window, or from the menu.
     RecentMenu(bool),
-    Recent(u8),
     Spell(spelling::Oo),
     /// Preferences, recovery and templates.
     Common(common::Op),
@@ -790,6 +791,11 @@ impl App {
             p.note = Some("Hay cambios sin guardar: guárdalos antes de volver a leer el archivo".into());
             return;
         }
+        self.reread();
+    }
+    /// Reads the current tab again, whatever it holds.
+    fn reread(&mut self) {
+        let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && !p.path.as_os_str().is_empty()) else { return };
         // Whatever is being converted belongs to the previous version.
         let cancelled = p.conversion.take().map(|c| c.store(true, Relaxed)).is_some();
         (p.cell, self.internal) = (None, None);
@@ -893,6 +899,7 @@ impl App {
                 self.set_slides(i, p);
             }
             Event::Ready(id, a) => {
+                self.shared.zoom.loaded(id);
                 let Some(i) = de(&mut self.tabs, id) else { return None };
                 let mut seen = std::collections::HashSet::new();
                 self.tabs[i].warnings = a.into_iter().filter(|x| seen.insert(x.clone())).collect();
@@ -975,6 +982,7 @@ impl App {
             Event::Merge(m) => return self.merge_event(m),
             Event::Compare(m) => self.compare_event(m),
             Event::Printer(a) => self.print_notice(a),
+            Event::Shared(m) => self.shared_event(m),
             Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) => {}
             #[cfg(all(unix, not(target_os = "macos")))]
             Event::PrimaryRequested => {}
@@ -1107,6 +1115,7 @@ impl App {
         self.paint_print(&mut o, aw, ah, t);
         self.paint_data(&mut o, aw, ah, t);
         self.paint_tools(&mut o, aw, ah, t);
+        self.paint_shared(&mut o, aw, ah, t);
         self.paint_menu(&mut o, aw, ah, t);
         self.paint_picker(&mut o, aw, ah, t);
         self.paint_prompt(&mut o, aw, ah, t);
@@ -1819,7 +1828,7 @@ impl App {
             }
             Action::New => self.new_workbook(),
             Action::NewDocument => self.new_document(),
-            Action::NewCustom | Action::RecentMenu(_) | Action::Recent(_) => return self.suite_cmd(a),
+            Action::NewCustom | Action::RecentMenu(_) => return self.suite_cmd(a),
             Action::Save => return self.save(After::Nothing),
             Action::SaveAs => {
                 self.following = After::Nothing;
@@ -2280,6 +2289,9 @@ impl App {
         if self.picker_wheel(dy) || self.prompt.is_some() || self.menu.is_some() || self.header_footer_panel.is_some() || self.equation.is_some() || self.writer.dialog.is_some() || self.common_wheel(dy) {
             return;
         }
+        if self.shared_wheel(dy) {
+            return;
+        }
         if self.data.opened() {
             return self.data_wheel(dy);
         }
@@ -2365,6 +2377,9 @@ impl App {
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         if self.show.is_some() {
             return self.show_key(k);
+        }
+        if let Some(r) = self.shared_panel_key(k, m, text) {
+            return r;
         }
         if let Some(r) = self.access_key(k, m) {
             return r;
@@ -2480,8 +2495,7 @@ impl App {
             return self.present(m.shift);
         }
         if k == Key::F5 {
-            self.reload();
-            return None;
+            return self.shared_cmd(shared::Cmd::File(shared::files::Op::Reload));
         }
         if k == Key::F7 && self.spell_panel_closed() {
             return self.make(Action::Spell(spelling::Oo::Check));

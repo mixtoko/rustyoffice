@@ -30,6 +30,7 @@ impl App {
             || self.herr.special_chars.is_some()
             || self.filter.is_some()
             || self.show.is_some()
+            || self.shared.open()
     }
     /// The buttons of a bar as painted last, from left to right.
     fn pane_items(&self, p: Pane) -> Vec<(Rect, Action)> {

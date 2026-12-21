@@ -58,6 +58,10 @@ pub(in crate::ui) struct State {
     seen: Vec<u64>,
 }
 impl State {
+    /// The document is whole: the sheets read after the first one take it too.
+    pub fn loaded(&mut self, id: u64) {
+        self.seen.retain(|i| *i != id);
+    }
     fn last(&mut self, key: &'static str) -> Option<Choice> {
         if let Some(x) = self.last.iter().find(|x| x.0 == key) {
             return x.1;
@@ -114,16 +118,14 @@ impl App {
     /// A document seen for the first time takes the last zoom used.
     pub(in crate::ui) fn first_zoom(&mut self) {
         let Some(p) = self.tabs.get(self.current) else { return };
-        let (id, loaded) = (p.id, !p.is_loading);
+        let id = p.id;
         if self.shared.zoom.seen.contains(&id) {
             return;
         }
         let Some(k) = self.zoom_key() else { return };
-        if loaded {
-            let open: Vec<u64> = self.tabs.iter().map(|p| p.id).collect();
-            self.shared.zoom.seen.retain(|i| open.contains(i));
-            self.shared.zoom.seen.push(id);
-        }
+        let open: Vec<u64> = self.tabs.iter().map(|p| p.id).collect();
+        self.shared.zoom.seen.retain(|i| open.contains(i));
+        self.shared.zoom.seen.push(id);
         let Some(c) = self.shared.zoom.last(k) else { return };
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Word(v)) if !v.zoom_chosen() => match c {
