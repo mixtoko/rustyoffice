@@ -8,6 +8,7 @@ pub mod doc;
 mod write;
 mod reading;
 pub mod ppt;
+pub mod rtf;
 pub mod xls;
 
 pub use odf::{Converted, ConvResult};

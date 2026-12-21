@@ -71,6 +71,7 @@ fn wide(s: &str) -> Vec<u16> {
 /// Formats registered by name, asked once.
 struct Names {
     html: u32,
+    rtf: u32,
     png: u32,
     shapes: u32,
 }
@@ -88,7 +89,7 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 fn names() -> &'static Names {
     NAMES.get_or_init(|| {
         // SAFETY: NUL-terminated names.
-        unsafe { Names { html: RegisterClipboardFormatW(wide("HTML Format").as_ptr()), png: RegisterClipboardFormatW(wide("PNG").as_ptr()), shapes: RegisterClipboardFormatW(wide(clip::SHAPES).as_ptr()) } }
+        unsafe { Names { html: RegisterClipboardFormatW(wide("HTML Format").as_ptr()), rtf: RegisterClipboardFormatW(wide("Rich Text Format").as_ptr()), png: RegisterClipboardFormatW(wide("PNG").as_ptr()), shapes: RegisterClipboardFormatW(wide(clip::SHAPES).as_ptr()) } }
     })
 }
 
@@ -102,6 +103,9 @@ fn render(o: &Offer, f: u32) -> Option<Vec<u8>> {
     if f == n.html {
         let h = o.get(clip::HTML)?;
         return Some(clip::cf_html(&String::from_utf8_lossy(&h)));
+    }
+    if f == n.rtf {
+        return o.get(clip::RTF).map(|v| v.to_vec());
     }
     if f == n.png {
         return o.get(clip::PNG).map(|v| v.to_vec());
@@ -219,6 +223,9 @@ impl Clipboard {
         if o.has(clip::HTML) {
             formats.push(n.html);
         }
+        if o.has(clip::RTF) {
+            formats.push(n.rtf);
+        }
         if o.has(clip::PNG) {
             formats.extend([n.png, CF_DIB]);
         }
@@ -310,6 +317,7 @@ impl clip::Source for Clipboard {
         let n = names();
         match mime {
             clip::HTML => self.available(n.html),
+            clip::RTF => self.available(n.rtf),
             clip::PNG => self.available(n.png) || self.available(CF_DIBV5) || self.available(CF_DIB),
             clip::SHAPES => self.available(n.shapes),
             _ => false,
@@ -329,6 +337,7 @@ impl clip::Source for Clipboard {
                 let d = self.get(CF_DIBV5).or_else(|| self.get(CF_DIB))?;
                 clip::guarded(|| clip::dib_to_png(&d))
             }),
+            clip::RTF => self.get(n.rtf),
             clip::SHAPES => self.get(n.shapes),
             _ => None,
         }

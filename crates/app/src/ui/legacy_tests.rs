@@ -124,3 +124,41 @@ fn failed_conversion_opens_externally() {
     assert!(matches!(bench.app.view(), Some(View::Foreign(_))));
     std::fs::remove_dir_all(&d).unwrap();
 }
+
+#[test]
+fn rtf_opens_is_edited_and_saved_as_docx() {
+    let d = folder("rtf");
+    let data = b"{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}\\pard Texto \\b fuerte\\b0\\par}";
+    let (mut b, p) = open(&d, "nota.rtf", data);
+    assert_eq!(class(&p), Class::Word);
+    assert!(matches!(b.app.view(), Some(View::Word(_))), "{:?}", b.app.tabs[0].note);
+    let c = b.app.content;
+    b.click(c[0] + c[2] / 2., c[1] + 150.);
+    b.app.key(Key::Char('x'), Mods::default(), Some("x"));
+    let id = b.app.tabs[0].id;
+    let Some(WindowCommand::SaveAs { name, .. }) = b.action(Action::Save) else { panic!("{:?}", b.app.tabs[0].note) };
+    assert_eq!(name, "nota.docx");
+    let new = d.join(name);
+    b.app.handle_event(Event::Save(id, Some(new.clone())));
+    let doc = document::Document::open(&new).unwrap();
+    let mut all = String::new();
+    document::paragraphs(&doc.sections[0].blocks, &mut |p| all.push_str(&p.text()));
+    assert!(all.contains("fuerte") && all.contains('x'), "{all}");
+    assert_eq!(std::fs::read(&p).unwrap(), data, "the original is untouched");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn rtf_from_the_clipboard_keeps_its_format() {
+    use crate::clip::{Memory, Offer, Ready, RTF};
+    let mut b = Bench::new();
+    b.action(Action::NewDocument);
+    b.paint();
+    let r = b"{\\rtf1 uno \\b dos\\b0\\par}".to_vec();
+    b.app.paste_from(&mut Memory(Some(Offer::new("uno dos".into(), Some(Arc::new(Ready(RTF, Arc::new(r))))))));
+    b.app.make(Action::All);
+    assert!(matches!(b.app.make(Action::Copy), Some(WindowCommand::Copy(_))));
+    let o = Offer::new("x".into(), b.app.take_extra());
+    let out = String::from_utf8(o.get(RTF).unwrap().to_vec()).unwrap();
+    assert!(out.starts_with("{\\rtf1") && out.contains("\\b dos"), "{out}");
+}

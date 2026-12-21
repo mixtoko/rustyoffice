@@ -23,6 +23,17 @@ pub fn legacy(p: &Path) -> bool {
     OLD.contains(&extension(p).as_str())
 }
 
+/// Rich Text Format, by content: read like the legacy formats. Writing it is an export that
+/// loses things, so saving offers DOCX.
+fn is_rtf(p: &Path) -> bool {
+    let mut begin = vec![];
+    std::fs::File::open(p).and_then(|f| f.take(128).read_to_end(&mut begin)).is_ok() && binary::rtf::is_rtf(&begin)
+}
+/// Formats the app opens but does not save its edits to.
+pub fn read_only(p: &Path) -> bool {
+    legacy(p) || extension(p) == "rtf"
+}
+
 const ENCRYPTED_MSG: &str = "El archivo tiene contraseña: todavía no se pueden abrir .doc, .xls ni .ppt cifrados.";
 
 fn extension(p: &Path) -> String {
@@ -85,6 +96,9 @@ pub fn kind(p: &Path) -> Option<odf::Kind> {
             }),
         };
     }
+    if is_rtf(p) {
+        return Some(odf::Kind::Text);
+    }
     odf(p)
 }
 
@@ -101,6 +115,10 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
         }
         // If the translation fails, LibreOffice may still show it.
         .map_err(|e| format!("{FOREIGN}{e}"))?;
+        return Ok((c.bytes, c.warnings));
+    }
+    if binary::rtf::is_rtf(&b) {
+        let c = binary::rtf::to_docx(&b).map_err(|e| format!("{FOREIGN}{e}"))?;
         return Ok((c.bytes, c.warnings));
     }
     match odf(p) {
@@ -129,7 +147,7 @@ pub fn package(p: &Path) -> Result<(Package, Vec<String>), String> {
 
 /// Whether what the tab holds is a translation and not the file itself.
 fn translated(p: &Path) -> bool {
-    is_compound_file(p) || odf(p).is_some()
+    is_compound_file(p) || is_rtf(p) || odf(p).is_some()
 }
 
 /// Whether writing to `target` means writing OpenDocument: by the extension or, if it is the tab's
@@ -192,7 +210,7 @@ fn recompress(b: &[u8]) -> Result<Vec<u8>, String> {
 pub fn to_ooxml(name: &str) -> String {
     let (base, ext) = name.rsplit_once('.').unwrap_or((name, ""));
     match ext.to_lowercase().as_str() {
-        "odt" | "ott" | "fodt" | "doc" | "dot" => format!("{base}.docx"),
+        "odt" | "ott" | "fodt" | "doc" | "dot" | "rtf" => format!("{base}.docx"),
         "ods" | "ots" | "fods" | "xls" | "xlt" => format!("{base}.xlsx"),
         "odp" | "otp" | "fodp" | "ppt" | "pps" | "pot" => format!("{base}.pptx"),
         _ => name.to_string(),

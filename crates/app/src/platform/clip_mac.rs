@@ -40,8 +40,9 @@ macro_rules! message {
 
 /// Pasteboard types (UTIs) for the formats the app knows.
 const TEXT: &str = "public.utf8-plain-text";
-const TYPES: [(&str, &str); 7] = [
+const TYPES: [(&str, &str); 8] = [
     (clip::HTML, "public.html"),
+    (clip::RTF, "public.rtf"),
     (clip::PNG, "public.png"),
     ("image/tiff", "public.tiff"),
     ("image/jpeg", "public.jpeg"),
@@ -269,7 +270,7 @@ mod tests {
 
     #[test]
     fn every_format_has_its_type() {
-        for m in [clip::HTML, clip::PNG, clip::SHAPES, "image/tiff"] {
+        for m in [clip::HTML, clip::RTF, clip::PNG, clip::SHAPES, "image/tiff"] {
             assert!(uti(m).is_some(), "{m}");
         }
         assert!(clip::IMAGES.iter().filter(|m| uti(m).is_some()).count() >= 5);

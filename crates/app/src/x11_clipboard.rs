@@ -42,6 +42,7 @@ x11rb::atom_manager! {
         TEXT_PLAIN_UTF8: b"text/plain;charset=utf-8",
         TEXT_PLAIN: b"text/plain",
         HTML: b"text/html",
+        RTF: b"text/rtf",
         PNG: b"image/png",
         JPEG: b"image/jpeg",
         GIF: b"image/gif",
@@ -361,7 +362,7 @@ impl Inner {
     /// The atom of a format name, asked to the server once.
     fn atom(&self, name: &str) -> Option<Atom> {
         let a = &self.atoms;
-        let known = [(clip::HTML, a.HTML), (clip::PNG, a.PNG), (clip::SHAPES, a.SHAPES), ("image/jpeg", a.JPEG), ("image/gif", a.GIF), ("image/bmp", a.BMP)];
+        let known = [(clip::HTML, a.HTML), (clip::RTF, a.RTF), (clip::PNG, a.PNG), (clip::SHAPES, a.SHAPES), ("image/jpeg", a.JPEG), ("image/gif", a.GIF), ("image/bmp", a.BMP)];
         if let Some(k) = known.iter().find(|k| k.0 == name) {
             return Some(k.1);
         }
@@ -375,7 +376,7 @@ impl Inner {
     /// The format name of an atom we offer.
     fn mime(&self, x: Atom) -> Option<&'static str> {
         let a = &self.atoms;
-        [(a.HTML, clip::HTML), (a.PNG, clip::PNG), (a.SHAPES, clip::SHAPES), (a.JPEG, "image/jpeg"), (a.GIF, "image/gif"), (a.BMP, "image/bmp")].into_iter().find(|k| k.0 == x).map(|k| k.1)
+        [(a.HTML, clip::HTML), (a.RTF, clip::RTF), (a.PNG, clip::PNG), (a.SHAPES, clip::SHAPES), (a.JPEG, "image/jpeg"), (a.GIF, "image/gif"), (a.BMP, "image/bmp")].into_iter().find(|k| k.0 == x).map(|k| k.1)
     }
     fn selection(&self, s: Selection) -> Atom {
         match s {
@@ -564,7 +565,7 @@ impl Inner {
             }
             if let Content::Data(o) = c {
                 // Only the formats this side knows by atom: nothing is asked of the server here.
-                v.extend(o.formats().filter_map(|m| [(clip::HTML, a.HTML), (clip::PNG, a.PNG), (clip::SHAPES, a.SHAPES)].into_iter().find(|k| k.0 == m).map(|k| k.1)));
+                v.extend(o.formats().filter_map(|m| [(clip::HTML, a.HTML), (clip::RTF, a.RTF), (clip::PNG, a.PNG), (clip::SHAPES, a.SHAPES)].into_iter().find(|k| k.0 == m).map(|k| k.1)));
             }
             return Conv::Done(AtomEnum::ATOM.into(), 32, atoms32(&v));
         }

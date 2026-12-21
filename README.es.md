@@ -35,7 +35,7 @@ Las capturas están en inglés; la interfaz sale en español si el sistema está
 | **RustyDraw** | dibujos y diagramas | `.odg` (también abre `.otg` y `.fodg`) |
 | **RustyOffice** | lanzador | documento nuevo, abrir y recientes |
 
-Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) se abren en su programa con una traducción en memoria y se pueden editar; al guardar se ofrece el formato moderno en vez de sobrescribirlos. Los archivos OpenDocument (`.odt`, `.ods`, `.odp`, `.odg`) se abren y se guardan con la misma traducción en memoria; lo que no se pueda traducir se abre con LibreOffice, si está instalado.
+Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) y los `.rtf` se abren en su programa con una traducción en memoria y se pueden editar; al guardar se ofrece el formato moderno en vez de sobrescribirlos. Los archivos OpenDocument (`.odt`, `.ods`, `.odp`, `.odg`) se abren y se guardan con la misma traducción en memoria; lo que no se pueda traducir se abre con LibreOffice, si está instalado.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="El lanzador de RustyOffice con los archivos recientes"></p>
 
@@ -273,7 +273,7 @@ Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.
 - `tools/compare_libreoffice.py` hace la comparación de arriba; `tools/screenshots.sh` hace las capturas de `docs/images` con los documentos de ejemplo que escribe `tools/samples.py`.
 
 ## Arquitectura
-Un espacio de trabajo de Cargo con crates pequeños: `ooxml` (ZIP, XML, temas, formatos) → `hoja` (hojas de cálculo), `documento` (textos) y `presentacion` (diapositivas) → `maquetacion` (páginas) → `dibujo` (dibujo por CPU, sin GPU) y `pdf` → `app` (ventanas, entrada y los cuatro programas). `odf` y `binario` traducen en memoria OpenDocument y los formatos antiguos a OOXML; `ecuaciones` compone las ecuaciones y `ortografia` revisa la ortografía.
+Un espacio de trabajo de Cargo con crates pequeños: `ooxml` (ZIP, XML, temas, formatos) → `spreadsheet` (hojas de cálculo), `document` (textos) y `presentation` (diapositivas) → `layout` (páginas) → `render` (dibujo por CPU, sin GPU) y `pdf` → `app` (ventanas, entrada y los cuatro programas). `odf` y `binary` traducen en memoria OpenDocument, los formatos antiguos y RTF a OOXML; `equations` compone las ecuaciones y `spellcheck` revisa la ortografía.
 
 ## Apoyar el proyecto
 Si RustyOffice te ahorra tiempo, puedes apoyarlo en Ko-fi.

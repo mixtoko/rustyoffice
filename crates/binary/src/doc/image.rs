@@ -73,7 +73,7 @@ pub fn blip_(b: &[u8]) -> Result<(Vec<u8>, &'static str), &'static str> {
 }
 
 /// A DIB has no BMP file header: one is added.
-fn bmp(d: &[u8]) -> Vec<u8> {
+pub(crate) fn bmp(d: &[u8]) -> Vec<u8> {
     let header = u32_(d, 0) as usize;
     let bits = u16_(d, 14);
     let used = u32_(d, 32) as usize;
