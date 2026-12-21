@@ -308,6 +308,8 @@ pub(crate) struct Engine<'a> {
     remaining: usize,
     shapes: usize,
     pub letters: usize,
+    /// Size of the last text drawn, against the one it asks for.
+    pub text_scale: f32,
     warnings: BTreeSet<String>,
     default: Option<Node>,
     tables: Option<Node>,
@@ -320,7 +322,7 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), edit, only: None, layers: LayerState::default() }
+        Engine { q, fonts, parts, images, remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), edit, only: None, layers: LayerState::default() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images) = (self.parts, self.images);
@@ -816,7 +818,7 @@ impl Slide<'_, '_> {
                 q.of_text(begin, self.background, g.rotation, &mut d);
             }
             if editable {
-                recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: text::font_scale(&h.bodies), ..Default::default() });
+                recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: self.m.text_scale, ..Default::default() });
                 if let (false, Some(t)) = (with_text, ph.map(|p| p.0).and_then(sample_text)) {
                     // The sample text, with the font that typed text would have.
                     let mut n = tx.clone();

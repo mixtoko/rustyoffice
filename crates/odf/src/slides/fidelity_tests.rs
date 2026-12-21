@@ -44,3 +44,23 @@ fn shapes_say_where_their_text_goes() {
     let x = part(&o, "content.xml");
     assert!(x.contains("svg:viewBox=\"0 0 4000 2000\" draw:text-areas=\"1000 500 3000 1500\""), "{x}");
 }
+
+#[test]
+fn only_a_box_that_grows_sideways_does_not_wrap() {
+    let boxed = |grows: &str| {
+        let shape = r#"<draw:frame draw:style-name="g" svg:x="2cm" svg:y="2cm" svg:width="4cm" svg:height="2cm"><draw:text-box><text:p>a</text:p></draw:text-box></draw:frame>"#;
+        let style = format!(r#"<office:automatic-styles><style:style style:name="g" style:family="graphic"><style:graphic-properties fo:wrap-option="no-wrap"{grows}/></style:style>"#);
+        let d = String::from_utf8(deck("", "", "", shape)).unwrap().replacen("<office:automatic-styles>", &style, 1);
+        super::to_pptx(d.as_bytes()).unwrap().bytes
+    };
+    assert!(part(&boxed(""), "ppt/slides/slide1.xml").contains("wrap=\"square\""));
+    let grows = boxed(r#" draw:auto-grow-width="true""#);
+    assert!(part(&grows, "ppt/slides/slide1.xml").contains("wrap=\"none\""));
+    assert!(part(&super::from_pptx(&grows).unwrap().bytes, "content.xml").contains("draw:auto-grow-width=\"true\""));
+}
+
+#[test]
+fn a_drawing_without_page_size_is_a4() {
+    let d = format!(r#"<office:document {NS} office:mimetype="application/vnd.oasis.opendocument.graphics"><office:master-styles><style:master-page style:name="M"/></office:master-styles><office:body><office:drawing><draw:page draw:master-page-name="M"/></office:drawing></office:body></office:document>"#);
+    assert!(part(&super::to_pptx(d.as_bytes()).unwrap().bytes, "ppt/presentation.xml").contains(r#"cx="7560000" cy="10692000""#));
+}

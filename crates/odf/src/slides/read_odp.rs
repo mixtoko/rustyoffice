@@ -139,7 +139,8 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         p.masters.push(Master { name: "Predeterminado".into(), ..master_def });
     }
     if p.width <= 0 || p.height <= 0 {
-        (p.width, p.height) = (10_080_000, 5_670_000);
+        // As LibreOffice: A4 for a drawing.
+        (p.width, p.height) = if pres_el.is("office:drawing") { (21 * CM as Emu, 297 * CM as Emu / 10) } else { (10_080_000, 5_670_000) };
     }
     let (width0, height0) = (p.width, p.height);
     (p.width, p.height) = (p.width.clamp(914_400, 51_206_400), p.height.clamp(914_400, 51_206_400));
@@ -746,6 +747,10 @@ impl<'a, 'b> Odp<'a, 'b> {
                 let chart = super::charts::from_frame(e, &mut self.zip.borrow_mut(), &mut self.charts.borrow_mut());
                 if let Some(tb) = e.child("draw:text-box") {
                     with_text(&mut f, tb);
+                    // `fo:wrap-option` is for shapes: a box wraps unless it grows sideways.
+                    if let Some(t) = &mut f.text {
+                        t.wrap = Some(prop(&custom, "style:graphic-properties", "draw:auto-grow-width") != Some("true"));
+                    }
                     f.empty = e.attr("presentation:placeholder") == Some("true") && f.text.as_ref().is_none_or(|t| t.paragraphs.iter().all(|p| p.text().is_empty()));
                     if placeholder.is_none() && f.fill.is_none() {
                         f.fill = Some(Fill::Nothing);

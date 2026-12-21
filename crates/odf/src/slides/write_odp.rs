@@ -628,8 +628,8 @@ fn body_attrs(t: &Body, text_box: bool) -> String {
         None => {}
     }
     match t.wrap {
-        Some(false) => s += " fo:wrap-option=\"no-wrap\"",
-        Some(true) => s += " fo:wrap-option=\"wrap\"",
+        Some(false) => s += if text_box { " draw:auto-grow-width=\"true\" fo:wrap-option=\"no-wrap\"" } else { " fo:wrap-option=\"no-wrap\"" },
+        Some(true) => s += if text_box { " draw:auto-grow-width=\"false\" fo:wrap-option=\"wrap\"" } else { " fo:wrap-option=\"wrap\"" },
         None => {}
     }
     s

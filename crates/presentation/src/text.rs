@@ -152,9 +152,21 @@ pub(crate) fn frame(bodies: &[&Node]) -> TextFrame {
         gap: length("spcCol", 0.).max(0.),
     }
 }
-/// Part of its size the text is drawn at, because it would not fit.
-pub(crate) fn font_scale(bodies: &[&Node]) -> f32 {
-    bodies.first().and_then(|c| c.child("normAutofit")).and_then(|n| n.attr("fontScale")).and_then(percent).unwrap_or(1.).clamp(0.1, 1.)
+/// Sizes tried to make a text fit: part of the letter size and what the lines lose.
+pub(crate) const SCALES: [(f32, f32); 10] = [(1., 0.), (0.925, 0.1), (0.85, 0.2), (0.775, 0.2), (0.7, 0.2), (0.625, 0.2), (0.55, 0.2), (0.475, 0.2), (0.4, 0.2), (0.25, 0.2)];
+
+/// The size the file says the text is drawn at because it would not fit, and whether it is to be
+/// found here: it asks for the text to fit but whoever wrote it did not say how small.
+fn fit_scale(bodies: &[&Node]) -> ((f32, f32), bool) {
+    let own = bodies.first().and_then(|c| c.child("normAutofit"));
+    let pct = |k: &str| own.and_then(|n| n.attr(k)).and_then(percent);
+    match pct("fontScale") {
+        Some(s) => ((s.clamp(0.1, 1.), pct("lnSpcReduction").unwrap_or(0.).clamp(0., 0.9)), false),
+        None => {
+            let kind = bodies.iter().find_map(|c| ["normAutofit", "noAutofit", "spAutoFit"].iter().find(|k| c.child(k).is_some()));
+            (SCALES[0], kind == Some(&"normAutofit"))
+        }
+    }
 }
 
 impl Slide<'_, '_> {
@@ -439,39 +451,47 @@ impl Slide<'_, '_> {
         // When rotated, the margins are still those of the page.
         let (ml, mt, mr, mb) = if rotation == 90. { (mt, mr, mb, ml) } else if rotation == -90. { (mb, ml, mt, mr) } else { (ml, mt, mr, mb) };
         let (x, y, w, a) = (x + ml, y + mt, (w - ml - mr).max(1.), (a - mt - mb).max(0.));
-        let fitting = h.bodies.first().and_then(|c| c.child("normAutofit"));
-        let pct = |k: &str, d: f32| fitting.and_then(|n| n.attr(k)).and_then(percent).unwrap_or(d);
-        let scale = (pct("fontScale", 1.).clamp(0.1, 1.), pct("lnSpcReduction", 0.).clamp(0., 0.9));
+        let (mut scale, search) = fit_scale(&h.bodies);
         let free = body("wrap") == Some("none");
         let cols = body("numCol").and_then(|c| c.parse::<usize>().ok()).unwrap_or(1).clamp(1, 16);
         let stub = if cols > 1 { margin("spcCol", 0.).max(0.) } else { 0. };
         let wc = ((w - stub * (cols - 1) as f32) / cols as f32).max(1.);
-        let mut counts = [0; 9];
-        let mut ps: Vec<Paragraph> = vec![];
-        for (k, p) in tx.all_items("p").enumerate() {
-            if self.m.letters == 0 {
-                break;
-            }
-            let mut q = self.paragraph(p, h, &mut counts, scale, if free { 1e5 } else { wc });
-            q.para = k;
-            self.m.letters = self.m.letters.saturating_sub(1 + q.pieces.len());
-            ps.push(q);
-        }
-        // Line by line: height and what comes before.
         let height_of = |p: &Paragraph, l: &Line| match p.inter {
             Ok(k) => (l.asc + l.desc) * k,
             Err(v) => v,
         };
-        let mut total = 0.;
-        let mut rows: Vec<(usize, usize, f32, f32)> = vec![];
-        for (i, p) in ps.iter().enumerate() {
-            for (j, l) in p.lines.iter().enumerate() {
-                let before = if j == 0 && i > 0 { p.before + ps[i - 1].after } else { 0. };
-                let al = height_of(p, l);
-                rows.push((i, j, before, al));
-                total += before + al;
+        let mut sizes = SCALES[1..].iter();
+        let letters = self.m.letters;
+        let (mut ps, rows, total) = loop {
+            let mut counts = [0; 9];
+            let mut ps: Vec<Paragraph> = vec![];
+            for (k, p) in tx.all_items("p").enumerate() {
+                if self.m.letters == 0 {
+                    break;
+                }
+                let mut q = self.paragraph(p, h, &mut counts, scale, if free { 1e5 } else { wc });
+                q.para = k;
+                self.m.letters = self.m.letters.saturating_sub(1 + q.pieces.len());
+                ps.push(q);
             }
-        }
+            // Line by line: height and what comes before.
+            let mut total = 0.;
+            let mut rows: Vec<(usize, usize, f32, f32)> = vec![];
+            for (i, p) in ps.iter().enumerate() {
+                for (j, l) in p.lines.iter().enumerate() {
+                    let before = if j == 0 && i > 0 { p.before + ps[i - 1].after } else { 0. };
+                    let al = height_of(p, l);
+                    rows.push((i, j, before, al));
+                    total += before + al;
+                }
+            }
+            if !search || total <= a * cols as f32 + 0.5 {
+                break (ps, rows, total);
+            }
+            let Some(next) = sizes.next() else { break (ps, rows, total) };
+            (scale, self.m.letters) = (*next, letters);
+        };
+        self.m.text_scale = scale.0;
         if !paints {
             return if rotation == 0. { total + mt + mb } else { 0. };
         }
@@ -709,5 +729,22 @@ impl Paragraph {
             }
             o.texts.push(PageText { x: px, y, w: an, h: al, size: e.size, shape, following: After::Nothing, source: Default::default() });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn how_text_is_made_to_fit() {
+        let read = |x: &str| Node::read(x.as_bytes()).unwrap();
+        let (none, fit, sized, not) = (read("<bodyPr/>"), read("<bodyPr><normAutofit/></bodyPr>"), read("<bodyPr><normAutofit fontScale='70000' lnSpcReduction='20000'/></bodyPr>"), read("<bodyPr><noAutofit/></bodyPr>"));
+        assert_eq!(fit_scale(&[&none]), ((1., 0.), false));
+        assert_eq!(fit_scale(&[&sized, &fit]), ((0.7, 0.2), false));
+        assert_eq!(fit_scale(&[&none, &fit]), ((1., 0.), true));
+        // The size of the layout's sample text says nothing about this one.
+        assert_eq!(fit_scale(&[&none, &sized]), ((1., 0.), true));
+        assert_eq!(fit_scale(&[&not, &fit]), ((1., 0.), false));
     }
 }
