@@ -81,8 +81,6 @@ const COMPONENT_INFO: [ComponentInfo; 5] = [
             "text/rtf",
             "text/plain",
             "text/markdown",
-            "text/html",
-            "application/xhtml+xml",
         ],
     },
     ComponentInfo {
