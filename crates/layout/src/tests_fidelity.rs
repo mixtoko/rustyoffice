@@ -156,6 +156,13 @@ fn a_page_break_before_a_section_break_does_not_leave_a_blank_page() {
     let p = build(&d);
     assert_eq!(p.len(), 2);
     word(&p[1], "dos");
+    // The same if the break is in a section that began halfway down the page.
+    let first = Section { blocks: vec![Block::Paragraph(para("cero"))], ..d.sections[0].clone() };
+    d.sections[0].start = Start::Continuous;
+    d.sections.insert(0, first);
+    let p = build(&d);
+    assert_eq!(p.len(), 2);
+    word(&p[1], "dos");
 }
 
 #[test]

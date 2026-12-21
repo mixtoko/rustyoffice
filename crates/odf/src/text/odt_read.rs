@@ -78,6 +78,7 @@ fn setting(settings: &[u8], name: &str) -> Option<bool> {
 fn compatibility(d: &mut Doc, settings: &[u8]) {
     d.add_spacing = setting(settings, "AddParaTableSpacing").unwrap_or(true);
     d.no_shrink = setting(settings, "JustifyLinesWithShrinking") != Some(true);
+    d.note_gap = Some(6.2);
     d.no_expand_break = setting(settings, "DoNotJustifyLinesWithManualBreak").unwrap_or(false);
 }
 
@@ -620,6 +621,10 @@ impl<'a> Reader<'a> {
                 }
             }
             p.background = x.attr("fo:background-color").and_then(hex);
+            if let Some(s) = x.child("style:footnote-sep") {
+                let v = |k: &str| s.attr(k).and_then(length).unwrap_or(0.);
+                self.doc.note_gap = Some((v("style:distance-before-sep") + v("style:width") + v("style:distance-after-sep")).clamp(0., 200.));
+            }
             p.page_num_start = None;
         }
         let area = |l: Option<&E>, k: &str| -> (f32, f32) {

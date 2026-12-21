@@ -85,7 +85,8 @@ impl Checkpoint {
 /// Following blocks that a heading looks at so it is not left alone.
 const CHAIN_LEN: usize = 8;
 
-const NOTES_SEPARATOR: f32 = 10.;
+/// Height of the line above the footnotes: Word gives it a paragraph of 11 point text.
+const NOTES_SEPARATOR: f32 = 13.4;
 /// Room an object needs at each side for the text to go round both, as in Word.
 const BOTH_SIDES: f32 = 72.;
 const MAX_PAGES: usize = 20_000;
@@ -210,9 +211,13 @@ impl<'a> Engine<'a> {
     }
     fn background(&self) -> f32 {
         let p = self.page_list.last().expect("siempre hay una página abierta");
-        let n = if p.notes_height > 0. { p.notes_height + NOTES_SEPARATOR } else { 0. };
+        let n = if p.notes_height > 0. { p.notes_height + self.note_gap() } else { 0. };
         let b = self.floor - n;
         self.limit.map_or(b, |l| b.min(l))
+    }
+
+    fn note_gap(&self) -> f32 {
+        self.doc.note_gap.unwrap_or(NOTES_SEPARATOR)
     }
 
     fn area(&self, footer: bool, p: &PageState) -> Option<Arc<Vec<Block>>> {
@@ -748,7 +753,7 @@ impl<'a> Engine<'a> {
                 let new_items = if l.notes.is_empty() { vec![] } else { self.measure_notes(&l.notes) };
                 let mut h: f32 = new_items.iter().map(|q| q.height).sum();
                 if h > 0. && notes_height == 0. && self.page_idx().notes_height == 0. {
-                    h += NOTES_SEPARATOR;
+                    h += self.note_gap();
                 }
                 // A huge note may continue on the next page.
                 let count = h.min((self.floor - self.ceiling) * 0.5);
@@ -1031,7 +1036,12 @@ impl<'a> Engine<'a> {
             }
         } else {
             // A page break right before: the page it opened is the one of this section.
-            if self.page_list.len() > 1 && self.remaining_notes.is_empty() && self.page_list.last().is_some_and(|p| p.section_texts == 0 && p.is_empty()) && self.page_list[self.page_list.len() - 2].sec + 1 == i {
+            if self.page_list.len() > 1
+                && self.remaining_notes.is_empty()
+                && self.page_list.last().is_some_and(|p| p.section_texts == 0 && p.is_empty())
+                // Not the page the previous section itself began, which is blank on purpose.
+                && (self.page_list[self.page_list.len() - 2].sec + 1 == i || i > 0 && self.doc.sections[i - 1].start == Start::Continuous)
+            {
                 self.page_list.pop();
             }
             self.new_page();
@@ -1254,7 +1264,8 @@ impl<'a> Engine<'a> {
             let floor = s.height - if hp > 0. { s.margin[2].max(s.footer_dist + hp) } else { s.margin[2] };
             let x = s.margin[3];
             let mut y = floor - p.notes_height;
-            d.cmds.push(Command::Line { x0: x, y0: y - 5., x1: x + 144f32.min(w), y1: y - 5., thickness: 0.5, color: 0, dash: Dash::Solid });
+            let gap = (self.note_gap() / 2.).min(5.);
+            d.cmds.push(Command::Line { x0: x, y0: y - gap, x1: x + 144f32.min(w), y1: y - gap, thickness: 0.5, color: 0, dash: Dash::Solid });
             for n in p.notes {
                 overlay.put(n.d, x, y);
                 y += n.height;

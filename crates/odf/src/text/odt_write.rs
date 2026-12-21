@@ -621,6 +621,10 @@ impl OdtWriter<'_> {
             }
             pages.push_str("</style:columns>");
         }
+        // LibreOffice splits it before and after the line; Word's is a paragraph.
+        let gap = self.d.note_gap.unwrap_or(13.4);
+        let after = (gap / 2.).min(2.85);
+        let _ = write!(pages, "<style:footnote-sep style:width=\"0.5pt\" style:distance-before-sep=\"{}\" style:distance-after-sep=\"{}\" style:line-style=\"solid\" style:adjustment=\"left\" style:rel-width=\"25%\" style:color=\"#000000\"/>", pt((gap - after - 0.5).max(0.)), pt(after));
         pages.push_str("</style:page-layout-properties>");
         if header {
             let _ = write!(pages, "<style:header-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-bottom=\"0pt\" style:dynamic-spacing=\"true\"/></style:header-style>", pt((m[0] - top).max(0.)));

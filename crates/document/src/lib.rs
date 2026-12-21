@@ -572,6 +572,8 @@ pub struct Document {
     pub no_expand_break: bool,
     /// The spaces of a justified line may be shrunk so that one more word fits (Word 2013 and later).
     pub shrink_spaces: bool,
+    /// Height of the line that separates the footnotes, if the document gives it an exact one.
+    pub note_gap: Option<f32>,
     /// Automatic hyphenation (`w:autoHyphenation`).
     pub hyphenation: bool,
     pub hyphen_options: typography::HyphenOptions,

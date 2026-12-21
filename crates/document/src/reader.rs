@@ -1337,10 +1337,16 @@ impl Document {
         let num = read(q, "numbering", "las listas");
         let aj = read(q, "settings", "los ajustes");
         let mut origin = HashMap::new();
+        let mut note_gap = None;
         let mut notes_rels = [HashMap::new(), HashMap::new()];
         for (i, t) in ["footnotes", "endnotes"].iter().enumerate() {
             let Some(x) = read(q, t, "las notas") else { continue };
             notes_rels[i] = de(t).map(|p| q.relationships(&p)).unwrap_or_default();
+            if i == 0 {
+                let separator = x.children.iter().find(|k| k.attr("type") == Some("separator"));
+                let spacing = separator.and_then(|k| k.path(&["p", "pPr", "spacing"])).filter(|s| s.attr("lineRule") == Some("exact"));
+                note_gap = spacing.and_then(|s| twips(s, "line")).filter(|g| (0.0..=200.).contains(g));
+            }
             for k in x.children {
                 if let Some(id) = k.attr("id").filter(|_| k.attr("type").is_none_or(|t| t == "normal")) {
                     origin.insert((i == 1, id.to_string()), k);
@@ -1395,6 +1401,7 @@ impl Document {
         let shrink_spaces = setting("compatibilityMode").is_some_and(|m| m >= 15) && setting("shrinkJustifiedSpaces") != Some(0);
         let mut d = Document {
             shrink_spaces,
+            note_gap,
             background: n.child("background").and_then(|b| b.attr("color")).filter(|c| c.len() == 6).and_then(|c| u32::from_str_radix(c, 16).ok()),
             comments: list,
             show_changes: true,

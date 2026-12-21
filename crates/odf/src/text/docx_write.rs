@@ -168,7 +168,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     if e.n_footnotes > 0 {
         rels.set("footnotes", "footnotes.xml", false);
-        let x = format!("{X}<w:footnotes {NAMESPACES}><w:footnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>{}</w:footnotes>", e.notes);
+        let gap = d.note_gap.map(|g| format!("<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{}\" w:lineRule=\"exact\"/></w:pPr>", tw(g))).unwrap_or_default();
+        let x = format!("{X}<w:footnotes {NAMESPACES}><w:footnote w:type=\"separator\" w:id=\"-1\"><w:p>{gap}<w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>{}</w:footnotes>", e.notes);
         parts.push(("word/footnotes.xml".into(), x.into_bytes()));
         if !e.notes_rels.v.is_empty() {
             parts.push(("word/_rels/footnotes.xml.rels".into(), e.notes_rels.xml().into_bytes()));

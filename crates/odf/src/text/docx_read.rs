@@ -166,6 +166,10 @@ impl L<'_> {
         if let Some(s) = self.of_kind("styles").and_then(|p| self.xml(&p)) {
             self.styles(&s);
         }
+        if let Some(x) = self.of_kind("footnotes").and_then(|p| self.xml(&p)) {
+            let s = x.children("w:footnote").find(|n| n.attr("w:type") == Some("separator")).and_then(|n| n.path(&["w:p", "w:pPr", "w:spacing"]));
+            self.doc.note_gap = s.filter(|s| s.attr("w:lineRule") == Some("exact")).and_then(|s| s.attr("w:line")).and_then(tw);
+        }
         for (t, endnotes) in [("footnotes", false), ("endnotes", true)] {
             let Some(p) = self.of_kind(t) else { continue };
             let r = self.q.relationships(&p);
