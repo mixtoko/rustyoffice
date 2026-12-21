@@ -367,7 +367,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             }
             // Nearly all the formulas have one value: it does not need a list.
             let (mut res, mut alone) = (None, None);
-            let dynamic = n.matrix.is_some_and(|a| a.is_dynamic());
+            let (array, dynamic) = (n.matrix.is_some(), n.matrix.is_some_and(|a| a.is_dynamic()));
             let wants = n.matrix.and_then(|a| a.wants());
             let g = n.matrix.map(|a| a.range).filter(|g| dynamic || !large(g)).unwrap_or(Range::single(p.1, p.2));
             let mut size = (g.f1 - g.f0 + 1, g.c1 - g.c0 + 1);
@@ -427,7 +427,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             }
             // An array that changes size, or one from a file with cells missing.
             let settled = if res.is_none() { g.is_single() && wants.is_none() } else { to == g };
-            if dynamic && (!settled || missing(&l.sheets[p.0], g)) || !dynamic && res.is_some() && missing(&l.sheets[p.0], g) {
+            if dynamic && (!settled || missing(&l.sheets[p.0], g)) || array && !dynamic && res.is_some() && missing(&l.sheets[p.0], g) {
                 let x = Laid { p, size, values: res };
                 run.moved += l.sheets[p.0].cells.len();
                 if run.moved < MAX_MOVED {

@@ -279,19 +279,22 @@ impl ReadState<'_> {
                                                 }
                                             }
                                             b"f" => {
-                                                let fill = match l.attr_bool(b"t") {
-                                                    Some(b"array") => Some(if dynamic { Fill::Dynamic } else { Fill::Fixed }),
-                                                    Some(b"dataTable") => Some(Fill::Table),
-                                                    _ => None,
+                                                // Nearly all of them are plain: nothing else is looked up.
+                                                let (fill, shared) = match l.attr_bool(b"t") {
+                                                    None => (None, false),
+                                                    Some(b"shared") => (None, true),
+                                                    Some(b"array") => (Some(if dynamic { Fill::Dynamic } else { Fill::Fixed }), false),
+                                                    Some(b"dataTable") => (Some(Fill::Table), false),
+                                                    _ => (None, false),
                                                 };
                                                 if let Some(fill) = fill {
                                                     let r = l.attr_bool(b"ref").and_then(|r| std::str::from_utf8(r).ok()).and_then(Range::read);
                                                     array = r.filter(|r| r.f1 < MAX_ROWS && r.c1 < MAX_COLS).map(|range| Box::new(Array { range, fill, ..Array::single(0, 0) }));
-                                                    if l.attr_bool(b"t") == Some(b"dataTable") && h.data_tables.len() < 1000 {
+                                                    if fill == Fill::Table && h.data_tables.len() < 1000 {
                                                         h.data_tables.extend(crate::data_table::DataTable::read(&|k| l.attr(k).map(|v| v.into_owned())));
                                                     }
                                                 }
-                                                let on = l.attr_num::<u32>("si").filter(|_| l.attr_bool(b"t") == Some(b"shared"));
+                                                let on = if shared { l.attr_num::<u32>("si") } else { None };
                                                 let x = l.text_until_end()?;
                                                 formula = match on {
                                                     Some(i) => {
