@@ -1,5 +1,6 @@
 //! Text of shapes: typing, deleting, splitting and formatting on top of the original XML.
 //! The work is done on a copy of the `txBody`, which is then put back in its place.
+use crate::Spacing;
 use ooxml::tree::{insert, Tree, Elem, Child};
 
 /// Position in the text of a shape: paragraph and byte of its logical text.
@@ -14,6 +15,8 @@ pub enum TextFormat {
     Italic(bool),
     Underline(bool),
     Strike(bool),
+    /// Per cent the letters are raised (superscript, 30) or lowered (subscript, -25); 0, neither.
+    Baseline(i8),
     Size(f32),
     Font(String),
     Color(Option<u32>),
@@ -28,7 +31,19 @@ pub enum ParaFormat {
     Level(i32),
     /// 0 none, 1 bullet, 2 number.
     Bullet(u8),
+    /// A bullet with that sign.
+    Sign(char),
+    /// A kind of number (one of `NUMBERS`) and the first one.
+    Number(&'static str, u32),
+    /// Between lines, before and after; `None` leaves it as it is.
+    Spacing { line: Option<Spacing>, before: Option<Spacing>, after: Option<Spacing> },
+    /// Left margin and what the first line adds to it, in points.
+    Indent { left: Option<f32>, first: Option<f32> },
 }
+/// Bullet signs offered.
+pub const SIGNS: [char; 8] = ['•', '–', '○', '▪', '►', '✓', '★', '◆'];
+/// Kinds of number offered: an example and how the file names it.
+pub const NUMBERS: [(&str, &str); 7] = [("1. 2. 3.", "arabicPeriod"), ("1) 2) 3)", "arabicParenR"), ("(1) (2) (3)", "arabicParenBoth"), ("a) b) c)", "alphaLcParenR"), ("A. B. C.", "alphaUcPeriod"), ("i. ii. iii.", "romanLcPeriod"), ("I. II. III.", "romanUcPeriod")];
 
 const RPR_ORDER: &[&str] = &["ln", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "effectLst", "effectDag", "highlight", "uLnTx", "uLn", "uFillTx", "uFill", "latin", "ea", "cs", "sym", "hlinkClick", "hlinkMouseOver", "rtl", "extLst"];
 const PPR_ORDER: &[&str] = &["lnSpc", "spcBef", "spcAft", "buClrTx", "buClr", "buSzTx", "buSzPct", "buSzPts", "buFontTx", "buFont", "buNone", "buAutoNum", "buChar", "buBlip", "tabLst", "defRPr", "extLst"];
@@ -277,6 +292,8 @@ pub(crate) fn apply(a: &mut Tree, rpr: &mut Elem, f: &TextFormat, pre: &str) {
         TextFormat::Italic(b) => rpr.set_attr("i", is_true(*b)),
         TextFormat::Underline(b) => rpr.set_attr("u", if *b { "sng" } else { "none" }),
         TextFormat::Strike(b) => rpr.set_attr("strike", if *b { "sngStrike" } else { "noStrike" }),
+        TextFormat::Baseline(0) => rpr.remove_attr("baseline"),
+        TextFormat::Baseline(b) => rpr.set_attr("baseline", &(*b as i32 * 1000).to_string()),
         TextFormat::Size(t) => rpr.set_attr("sz", &((t.clamp(1., 4000.) * 100.).round() as i64).to_string()),
         TextFormat::Font(n) => {
             rpr.remove("latin");
@@ -479,7 +496,36 @@ pub(crate) fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: u
                     ppr.set_attr("marL", &(342_900 + 457_200 * n as i64).to_string());
                 }
             }
-            ParaFormat::Bullet(k) => {
+            ParaFormat::Spacing { line, before, after } => {
+                for (k, v) in [("lnSpc", line), ("spcBef", before), ("spcAft", after)] {
+                    let Some(v) = v else { continue };
+                    ppr.remove(k);
+                    let mut e = a.new(&name(pre, k));
+                    let (kind, val) = match v {
+                        Spacing::Lines(x) => ("spcPct", (x.clamp(0., 13.2) * 100_000.).round() as i64),
+                        Spacing::Points(x) => ("spcPts", (x.clamp(0., 1584.) * 100.).round() as i64),
+                    };
+                    let mut c = a.new(&name(pre, kind));
+                    c.set_attr("val", &val.to_string());
+                    e.children.push(Child::E(c));
+                    insert(&mut ppr, e, PPR_ORDER);
+                }
+            }
+            ParaFormat::Indent { left, first } => {
+                for (k, v, low) in [("marL", left, 0.), ("indent", first, -4032.)] {
+                    if let Some(v) = v {
+                        ppr.set_attr(k, &((v.clamp(low, 4032.) * 12_700.).round() as i64).to_string());
+                    }
+                }
+            }
+            ParaFormat::Bullet(_) | ParaFormat::Sign(_) | ParaFormat::Number(..) => {
+                let k = match f {
+                    ParaFormat::Bullet(k) => k,
+                    ParaFormat::Sign(_) => 1,
+                    _ => 2,
+                };
+                // Changing the sign keeps the indents the list already had.
+                let keep = has_bullet > 0 && k > 0;
                 for v in BULLETS {
                     ppr.remove(v);
                 }
@@ -490,18 +536,24 @@ pub(crate) fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: u
                         vec![a.new(&name(pre, "buNone"))]
                     }
                     _ => {
-                        let m = 342_900 + 457_200 * level as i64;
-                        ppr.set_attr("marL", &m.to_string());
-                        ppr.set_attr("indent", "-342900");
+                        if !keep {
+                            let m = 342_900 + 457_200 * level as i64;
+                            ppr.set_attr("marL", &m.to_string());
+                            ppr.set_attr("indent", "-342900");
+                        }
                         if k == 2 {
+                            let (kind, start) = if let ParaFormat::Number(t, n) = f { (t, n.clamp(1, 32_767)) } else { ("arabicPeriod", 1) };
                             let mut n = a.new(&name(pre, "buAutoNum"));
-                            n.set_attr("type", "arabicPeriod");
+                            n.set_attr("type", kind);
+                            if start > 1 {
+                                n.set_attr("startAt", &start.to_string());
+                            }
                             vec![n]
                         } else {
                             let mut fu = a.new(&name(pre, "buFont"));
                             fu.set_attr("typeface", "Arial");
                             let mut c = a.new(&name(pre, "buChar"));
-                            c.set_attr("char", "•");
+                            c.set_attr("char", &if let ParaFormat::Sign(s) = f { s } else { '•' }.to_string());
                             vec![fu, c]
                         }
                     }

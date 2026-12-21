@@ -1,7 +1,7 @@
 //! Editing of a presentation on top of its original XML: each slide is a tree changed in
 //! place; saving rewrites only the parts touched and copies the rest.
 use crate::text_edit::{self, with_body};
-pub use crate::text_edit::{ParaFormat, TextFormat, BodyPos};
+pub use crate::text_edit::{ParaFormat, TextFormat, BodyPos, NUMBERS, SIGNS};
 use crate::template::{self, CT_SLIDE, CT_NOTES, CT_NOTES_MASTER, CT_THEME, NS, REL};
 use crate::transition::{self, Transition};
 use crate::{ShapeView, Reader};
@@ -28,6 +28,8 @@ pub use outline::{OutlineSlide, MAX_LEVEL as MAX_OUTLINE_LEVEL};
 mod footer;
 mod stroke;
 mod transfer;
+mod frame;
+pub use frame::{FrameChange, MAX_SIDE};
 pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub use footer::{today_date, FooterDate, Footer};
@@ -774,6 +776,7 @@ impl Editor {
                 let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
                 for s in sites_mut(&mut f) {
                     set_xfrm(&mut x.0, s, *c, &pa);
+                    frame::scale_table(s, *c);
                 }
                 *Self::shape_mut(&mut x.0, *id)? = f;
             }

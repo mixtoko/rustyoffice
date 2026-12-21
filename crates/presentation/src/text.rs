@@ -1,5 +1,5 @@
 //! Text of shapes: paragraphs with bullets, autofit and alignment.
-use crate::{emu, is_true, Checkpoint, Slide, GlyphInfo, Batch, ParaInfo};
+use crate::{emu, is_true, Checkpoint, Fit, Slide, GlyphInfo, Batch, ParaInfo, Spacing, TextFrame};
 use render::{Face, Color, Shape, Fonts, Command, Dash};
 use layout::{PageLink, PageText, After};
 use ooxml::xml::Node;
@@ -12,6 +12,8 @@ struct Char {
     size: f32,
     color: Color,
     rise: f32,
+    /// Part of the letter size it is raised, as written.
+    base: f32,
     underline: bool,
     strike: bool,
     background: Option<Color>,
@@ -25,7 +27,7 @@ struct Char {
 impl Char {
     fn info(&self) -> GlyphInfo {
         let size = if self.rise != 0. { self.size / 0.66 } else { self.size };
-        GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline, strike: self.strike, color: self.color }
+        GlyphInfo { font: self.family.to_string(), size: (size / self.scale * 10.).round() / 10., bold: self.bold, italic: self.italic, underline: self.underline, strike: self.strike, color: self.color, rise: (self.base * 100.).round().clamp(-100., 100.) as i8 }
     }
 }
 enum Piece {
@@ -116,6 +118,34 @@ fn numeral(n: i64, kind: &str) -> String {
     }
 }
 
+/// How the text sits in its shape: what the shape says, or else what it inherits.
+pub(crate) fn frame(bodies: &[&Node]) -> TextFrame {
+    let attr = |k: &str| bodies.iter().find_map(|c| c.attr(k));
+    let length = |k: &str, d: f32| bodies.iter().find(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(-500., 4000.);
+    let fit = bodies.iter().find_map(|c| c.children.iter().find_map(|h| match &*h.name {
+        "noAutofit" => Some(Fit::None),
+        "normAutofit" => Some(Fit::Shrink),
+        "spAutoFit" => Some(Fit::Grow),
+        _ => None,
+    }));
+    TextFrame {
+        insets: [length("lIns", 7.2), length("tIns", 3.6), length("rIns", 7.2), length("bIns", 3.6)],
+        fit: fit.unwrap_or_default(),
+        wrap: attr("wrap") != Some("none"),
+        anchor: match attr("anchor") {
+            Some("ctr") => 1,
+            Some("b") => 2,
+            _ => 0,
+        },
+        columns: attr("numCol").and_then(|c| c.parse::<u8>().ok()).unwrap_or(1).clamp(1, 16),
+        gap: length("spcCol", 0.).max(0.),
+    }
+}
+/// Part of its size the text is drawn at, because it would not fit.
+pub(crate) fn font_scale(bodies: &[&Node]) -> f32 {
+    bodies.first().and_then(|c| c.child("normAutofit")).and_then(|n| n.attr("fontScale")).and_then(percent).unwrap_or(1.).clamp(0.1, 1.)
+}
+
 impl Slide<'_, '_> {
     /// `own_items` are the levels that come ahead of the style's colour.
     fn letter(&mut self, r: Option<&Node>, h: &Inheritance, lvl: &[&Node], own_items: usize, scale: f32) -> Char {
@@ -148,6 +178,7 @@ impl Slide<'_, '_> {
             face: self.m.fonts.find(&family, bold, italic),
             color: color.unwrap_or_else(|| self.theme.colors[0]),
             rise: rise * size,
+            base: rise,
             size: if rise != 0. { size * 0.66 } else { size },
             underline: link.is_some() || attr("u").is_some_and(|u| u != "none"),
             strike: attr("strike").is_some_and(|u| u != "noStrike"),
@@ -243,6 +274,7 @@ impl Slide<'_, '_> {
         let (left, indent) = (length("marL"), length("indent"));
         // Bullet: the first layer that says something wins.
         let bullet = all_items.iter().find_map(|d| d.children.iter().find(|x| matches!(&*x.name, "buNone" | "buChar" | "buAutoNum" | "buBlip")));
+        let bullet_node = bullet;
         let with_text = pieces.iter().any(|p| matches!(p, Piece::Word { .. }));
         let bullet_kind = match bullet.map(|v| &*v.name) {
             Some("buAutoNum") => 2,
@@ -311,7 +343,16 @@ impl Slide<'_, '_> {
             Some("just" | "dist") => 3,
             _ => 0,
         };
-        let info = edit.then(|| ParaInfo { align, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info() });
+        let info = edit.then(|| {
+            let space = |k: &str, d: f32| match child(k).and_then(ratio) {
+                Some(Ok(p)) => Spacing::Lines(p),
+                Some(Err(v)) => Spacing::Points(v),
+                None => Spacing::Lines(d),
+            };
+            let sign = bullet_node.and_then(|b| b.attr(if bullet_kind == 2 { "type" } else { "char" })).unwrap_or("").to_string();
+            let start = bullet_node.and_then(|b| b.num::<u32>("startAt")).unwrap_or(1);
+            ParaInfo { align, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start }
+        });
         let mut q = Paragraph { letters, pieces, lines: vec![], bullet, left, indent, before, after, align, inter, para: 0, logical, info, is_blank: None };
         q.distribute(width, &tabs, tab);
         for l in &mut q.lines {

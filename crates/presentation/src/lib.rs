@@ -84,6 +84,10 @@ pub struct TextView {
     pub bbox: [f32; 4],
     pub checkpoints: Vec<Checkpoint>,
     pub paragraphs: Vec<ParaInfo>,
+    pub frame: TextFrame,
+    /// What the text takes with its margins, and the part of its size it is drawn at.
+    pub height: f32,
+    pub scale: f32,
 }
 /// Piece of a line with a single format.
 #[derive(Clone, Debug)]
@@ -111,8 +115,43 @@ pub struct GlyphInfo {
     pub underline: bool,
     pub strike: bool,
     pub color: Color,
+    /// Per cent it is raised (superscript) or lowered (subscript).
+    pub rise: i8,
 }
-#[derive(Clone, Debug, Default)]
+/// A paragraph measurement: a part of the letter size (1 is a single line) or points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Spacing {
+    Lines(f32),
+    Points(f32),
+}
+/// How the text sits in its shape, with what it inherits already worked out.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TextFrame {
+    /// Left, top, right and bottom, in points.
+    pub insets: [f32; 4],
+    pub fit: Fit,
+    pub wrap: bool,
+    /// 0 top, 1 middle, 2 bottom.
+    pub anchor: u8,
+    pub columns: u8,
+    /// Between columns, in points.
+    pub gap: f32,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Fit {
+    #[default]
+    None,
+    /// Smaller letters when the text does not fit.
+    Shrink,
+    /// The shape is as tall as its text.
+    Grow,
+}
+impl Default for TextFrame {
+    fn default() -> Self {
+        TextFrame { insets: [7.2, 3.6, 7.2, 3.6], fit: Fit::None, wrap: true, anchor: 0, columns: 1, gap: 0. }
+    }
+}
+#[derive(Clone, Debug)]
 pub struct ParaInfo {
     /// 0 left, 1 centre, 2 right, 3 justified.
     pub align: u8,
@@ -120,6 +159,16 @@ pub struct ParaInfo {
     /// 0 no bullet, 1 bullet, 2 number.
     pub bullet: u8,
     pub letter: GlyphInfo,
+    pub line: Spacing,
+    pub before: Spacing,
+    pub after: Spacing,
+    /// Left margin and what the first line adds to it, in points.
+    pub left: f32,
+    pub indent: f32,
+    /// The bullet's sign, or the kind of number (`arabicPeriod`…).
+    pub sign: String,
+    /// Number of the first one.
+    pub start: u32,
 }
 impl Checkpoint {
     /// Distance from the start of the run to a logical byte.
@@ -718,9 +767,9 @@ impl Slide<'_, '_> {
                 self.background = c;
             }
             let before = std::mem::replace(&mut self.rels, rels.clone());
-            self.text(tx, &h, bbox, &mut d, true);
+            let height = self.text(tx, &h, bbox, &mut d, true);
             if editable {
-                recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, ..Default::default() });
+                recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: text::font_scale(&h.bodies), ..Default::default() });
                 if let (false, Some(t)) = (with_text, ph.map(|p| p.0).and_then(sample_text)) {
                     // The sample text, with the font that typed text would have.
                     let mut n = tx.clone();

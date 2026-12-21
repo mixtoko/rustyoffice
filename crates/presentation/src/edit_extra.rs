@@ -17,7 +17,7 @@ pub struct Match {
 /// At most this many results, so a huge presentation stays responsive.
 const MAX_MATCHES: usize = 10_000;
 
-fn num(e: Option<&Elem>, k: &str) -> f32 {
+pub(super) fn num(e: Option<&Elem>, k: &str) -> f32 {
     e.and_then(|e| e.attr(k)).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite()).map_or(0., |v| (v / EMU as f64) as f32)
 }
 fn xfrm_mut(s: &mut Elem) -> Option<&mut Elem> {
@@ -80,7 +80,7 @@ fn empty_cell(a: &mut Tree, tc: &Elem) -> Elem {
     }
     c
 }
-fn table_mut(f: &mut Elem) -> Option<&mut Elem> {
+pub(super) fn table_mut(f: &mut Elem) -> Option<&mut Elem> {
     f.child_mut("graphic")?.child_mut("graphicData")?.child_mut("tbl")
 }
 
