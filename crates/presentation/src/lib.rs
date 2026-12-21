@@ -79,6 +79,12 @@ pub struct ShapeView {
     /// Its own glue points, from 0 to 1 of its box without flips.
     pub glue: Vec<(f32, f32)>,
 }
+impl ShapeView {
+    /// How much its text is turned, about the centre of its box.
+    pub fn text_rotation(&self) -> f32 {
+        if self.text.as_ref().is_some_and(|t| t.upright) { 0. } else { self.rotation }
+    }
+}
 /// A table cell as drawn, for writing in it.
 #[derive(Clone, Debug, Default)]
 pub struct CellView {
@@ -102,6 +108,8 @@ pub struct TextView {
     /// What the text takes with its margins, and the part of its size it is drawn at.
     pub height: f32,
     pub scale: f32,
+    /// It stays level when its shape turns.
+    pub upright: bool,
 }
 /// Piece of a line with a single format.
 #[derive(Clone, Debug)]
@@ -483,6 +491,8 @@ impl Slide<'_, '_> {
             "blipFill" => {
                 let b = f.child("blip")?;
                 let data = b.rel("embed").or(b.rel("link")).and_then(|i| self.m.image(rels, i));
+                // Without its PNG, or with one that cannot be shown, the SVG it was made from.
+                let data = data.or_else(|| self.m.image(rels, ooxml::parts::svg_blip(b)?));
                 let Some(mut data) = data else { return Some(None) };
                 // Two tints or greys, widely used in theme backgrounds.
                 let duotone = match b.child("duotone") {
@@ -789,6 +799,8 @@ impl Slide<'_, '_> {
         let fake = (editable && real.is_none()).then(|| Node::read(b"<txBody><bodyPr anchor='ctr'/><p><pPr algn='ctr'/></p></txBody>").unwrap_or_default());
         let mut recorded = None;
         let mut track = vec![];
+        // Already, before its text, which stays level.
+        let mut turned = false;
         if let Some(tx) = real.filter(|_| with_text || editable).or(fake.as_ref()) {
             let mut lists: Vec<&Node> = layers.iter().filter_map(|c| c.path(&["txBody", "lstStyle"])).collect();
             let own = lists.len();
@@ -823,15 +835,25 @@ impl Slide<'_, '_> {
             if let Some(Paint::Solid(c, _)) = fill {
                 self.background = c;
             }
+            // The label of a connector is read level, whichever way it goes.
+            let upright = g.rotation != 0. && (h.bodies.iter().find_map(|b| b.attr("upright")).is_some_and(|v| is_true(Some(v))) || geo.and_then(|g| g.attr("prst")).is_some_and(|p| p.contains("Connector") && ooxml::shapes::is_line(p)));
+            let bbox = if upright {
+                d.rotate(g.x + g.w / 2., g.y + g.h / 2., g.rotation);
+                level_box(bbox, g)
+            } else {
+                bbox
+            };
+            turned = upright;
+            let rotation = if upright { 0. } else { g.rotation };
             let before = std::mem::replace(&mut self.rels, rels.clone());
             let begin = d.cmds.len();
             let height = self.text(tx, &h, bbox, &mut d, true);
             // Without fill or line, the letters are what casts it.
             if let Some(q) = shadow.filter(|_| fill.is_none() && stroke.is_none()) {
-                q.of_text(begin, self.background, g.rotation, &mut d);
+                q.of_text(begin, self.background, rotation, &mut d);
             }
             if editable {
-                recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: self.m.text_scale, ..Default::default() });
+                recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: self.m.text_scale, upright, ..Default::default() });
                 if let (false, Some(t)) = (with_text, ph.map(|p| p.0).and_then(sample_text)) {
                     // The sample text, with the font that typed text would have.
                     let mut n = tx.clone();
@@ -857,7 +879,7 @@ impl Slide<'_, '_> {
             }
             self.rels = before;
         }
-        if g.rotation != 0. {
+        if g.rotation != 0. && !turned {
             d.rotate(g.x + g.w / 2., g.y + g.h / 2., g.rotation);
             let mut e = Batch { cmds: std::mem::take(&mut track), ..Default::default() };
             e.rotate(g.x + g.w / 2., g.y + g.h / 2., g.rotation);
@@ -952,6 +974,16 @@ fn sample_text_es(kind: &str) -> Option<&'static str> {
 }
 
 /// Where the text fits in shapes that are not a rectangle.
+/// Where the box of a text that does not turn with its shape ends up: closer to a quarter turn
+/// than to none, lying the other way.
+fn level_box([x, y, w, h]: [f32; 4], g: TextPos) -> [f32; 4] {
+    let (sin, cos) = g.rotation.to_radians().sin_cos();
+    let (cx, cy) = (g.x + g.w / 2., g.y + g.h / 2.);
+    let (dx, dy) = (x + w / 2. - cx, y + h / 2. - cy);
+    let (px, py) = (cx + dx * cos - dy * sin, cy + dx * sin + dy * cos);
+    let (w, h) = if sin.abs() > cos.abs() { (h, w) } else { (w, h) };
+    [px - w / 2., py - h / 2., w, h]
+}
 fn text_box(n: &str, [x, y, w, h]: [f32; 4]) -> [f32; 4] {
     let d = |a: f32, b: f32, c: f32, e: f32| [x + w * a, y + h * b, w * (1. - a - c), h * (1. - b - e)];
     match n {

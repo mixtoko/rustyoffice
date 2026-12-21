@@ -1,6 +1,6 @@
 //! Windows metafiles (WMF, EMF and EMF+): the records are played into draw commands at the
 //! size asked for, so they are sharp at any zoom and stay vectors in a PDF. Nothing here runs
-//! unless a picture is one of them.
+//! unless a picture is one of them. SVG pictures (`crate::svg`) go the same way.
 //!
 //! What a GDI program does by reading the pixels underneath (most raster operations) has no
 //! equivalent in commands; the usual pair of a mask and a picture is turned into transparency.
@@ -49,17 +49,17 @@ pub(crate) fn colorref(v: u32) -> Color {
 }
 
 fn plain(b: &[u8]) -> bool {
-    emf::is_emf(b) || wmf::is_wmf(b)
+    emf::is_emf(b) || wmf::is_wmf(b) || crate::svg::is_svg(b)
 }
 const GZIP: [u8; 3] = [0x1F, 0x8B, 8];
 
-/// Whether `b` is a metafile (.wmf, .emf, or one of them compressed: .wmz, .emz).
+/// Whether `b` is a metafile or an SVG (.wmf, .emf, .svg, or one of them compressed: .wmz, .emz, .svgz).
 pub fn is_metafile(b: &[u8]) -> bool {
     if !b.starts_with(&GZIP) {
         return plain(b);
     }
     let mut head = vec![];
-    let _ = std::io::Read::read_to_end(&mut std::io::Read::take(flate2::read::GzDecoder::new(b), 64), &mut head);
+    let _ = std::io::Read::read_to_end(&mut std::io::Read::take(flate2::read::GzDecoder::new(b), 4096), &mut head);
     plain(&head)
 }
 fn unpacked(b: &[u8]) -> Cow<'_, [u8]> {
@@ -75,7 +75,7 @@ fn unpacked(b: &[u8]) -> Cow<'_, [u8]> {
 /// Size it asks for, in pixels at 96 per inch.
 pub fn size(b: &[u8]) -> Option<(f32, f32)> {
     let b = unpacked(b);
-    let (w, h) = if emf::is_emf(&b) { emf::size(&b)? } else { wmf::size(&b)? };
+    let (w, h) = if emf::is_emf(&b) { emf::size(&b)? } else if crate::svg::is_svg(&b) { crate::svg::size(&b)? } else { wmf::size(&b)? };
     let ok = |v: f64| v.is_finite() && v > 0.;
     (ok(w) && ok(h)).then_some((w.clamp(1., 30_000.) as f32, h.clamp(1., 30_000.) as f32))
 }
@@ -90,6 +90,8 @@ pub fn read(b: &[u8], f: &mut Fonts, w: f32, h: f32) -> Option<Vec<Command>> {
         emf::play(&b, f, w as f64, h as f64)
     } else if wmf::is_wmf(&b) {
         wmf::play(&b, f, w as f64, h as f64)
+    } else if crate::svg::is_svg(&b) {
+        crate::svg::play(&b, f, w as f64, h as f64)
     } else {
         None
     }
@@ -150,6 +152,13 @@ pub fn png(b: &[u8], f: &mut Fonts, w: u32, h: u32, clip: [f32; 4]) -> Option<Ve
     let px = pixels(b, f, w as usize, h as usize, clip, 0)?;
     let rgba = px.iter().flat_map(|p| { let [a, r, g, b] = p.to_be_bytes(); [r, g, b, a] }).collect();
     bitmap::png(w, h, rgba, true)
+}
+
+/// A PNG for the programs that cannot show the picture, twice as large as it asks for.
+pub fn fallback(b: &[u8], f: &mut Fonts) -> Option<Vec<u8>> {
+    let (w, h) = size(b)?;
+    let k = 2f32.min(3000. / w).min(3000. / h);
+    png(b, f, (w * k).ceil().max(1.) as u32, (h * k).ceil().max(1.) as u32, [0.; 4])
 }
 
 /// The metafile a command paints.

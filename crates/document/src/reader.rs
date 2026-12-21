@@ -124,6 +124,7 @@ fn compatible(b: &[u8]) -> bool {
         || b.starts_with(&[0xD7, 0xCD, 0xC6, 0x9A])
         || matches!(b, [1 | 2, 0, 9, 0, 0, 1 | 3, ..])
         || b.starts_with(&[0x1F, 0x8B, 8])
+        || ooxml::parts::is_svg(b)
 }
 
 fn named_section(x: &Node) -> Option<NamedSection> {
@@ -582,10 +583,16 @@ impl DocReader<'_> {
 
     fn pic(&mut self, n: &Node) -> Drawing {
         let f = n.child("blipFill");
-        let Some(id) = f.and_then(|f| f.child("blip")).and_then(|b| b.rel("embed").or(b.rel("link"))) else {
+        let blip = f.and_then(|f| f.child("blip"));
+        let svg = blip.and_then(ooxml::parts::svg_blip);
+        let Some(id) = blip.and_then(|b| b.rel("embed").or(b.rel("link"))).or(svg) else {
             return Drawing::Stub("Imagen".into());
         };
         let mut d = self.image(id);
+        // Without its PNG, or with one that cannot be shown, the SVG it was made from.
+        if let (Drawing::Stub(_), Some(s)) = (&d, svg) {
+            d = self.image(s);
+        }
         let washout = f.and_then(|f| f.child("blip")).is_some_and(crate::watermark::washed_dml);
         if let (Drawing::Image { clip, .. }, Some(s)) = (&mut d, f.and_then(|f| f.child("srcRect"))) {
             for (i, k) in ["l", "t", "r", "b"].iter().enumerate() {
@@ -632,6 +639,14 @@ impl DocReader<'_> {
         let m = |k: &str, d: f32| body.filter(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(0., 200.);
         let margin = [m("tIns", 3.6), m("rIns", 7.2), m("bIns", 3.6), m("lIns", 7.2)];
         let margin = sp.map_or(margin, |s| crate::art::text_margin(geo, margin, s));
+        // The margins are those of the shape: here, of the text already turned.
+        let [mt, mr, mb, ml] = margin;
+        let (turn, margin) = match body.and_then(|b| b.attr("vert")) {
+            Some("vert" | "eaVert" | "wordArtVert" | "wordArtVertRtl" | "mongolianVert") => (1, [mr, mb, ml, mt]),
+            Some("vert270") => (-1, [ml, mt, mr, mb]),
+            _ => (0, margin),
+        };
+        let turned = |d: Drawing| if turn == 0 { d } else { Drawing::Turned(Box::new(d), turn) };
         let blocks = match n.path(&["txbx", "txbxContent"]) {
             Some(x) => {
                 let fields = std::mem::take(&mut self.fields);
@@ -654,22 +669,22 @@ impl DocReader<'_> {
             };
             let line = crate::art::line(ln, &t, thickness, color.or(is_line.then_some(0)).filter(|_| !sin(ln)));
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
-            let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty()).then(|| Box::new(bbox));
+            let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty()).then(|| Box::new(turned(bbox)));
             return Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside)));
         }
         // Shapes that are neither a rectangle nor an ellipse carry their outline separately.
         if !matches!(geo, "rect" | "ellipse" | "") {
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
-            return Drawing::Figure { geometry: geo.into(), background, border: color.map(|c| (thickness, c)), inside: Some(Box::new(bbox)) };
+            return Drawing::Figure { geometry: geo.into(), background, border: color.map(|c| (thickness, c)), inside: Some(Box::new(turned(bbox))) };
         }
-        Drawing::Rect {
+        turned(Drawing::Rect {
             blocks,
             background,
             border: color.map(|c| (thickness, c)),
             margin,
             vertical: box_vertical(body),
             ellipse: geo == "ellipse",
-        }
+        })
     }
 
     fn group(&mut self, n: &Node, w: f32, h: f32) -> Drawing {
@@ -1071,9 +1086,11 @@ impl DocReader<'_> {
                 let outer = std::mem::replace(&mut self.form, form);
                 let blocks = self.blocks(tc, &layers);
                 self.form = outer;
-                if tcp.child("textDirection").and_then(|t| t.attr("val")).is_some_and(|t| t != "lrTb") {
-                    self.warn("texto vertical de tabla mostrado en horizontal");
-                }
+                let turn = match tcp.child("textDirection").and_then(|t| t.attr("val")) {
+                    Some("btLr" | "lr") => -1,
+                    Some("tbRl" | "tbRlV" | "rl" | "rlV" | "tbLrV" | "lrV") => 1,
+                    _ => 0,
+                };
                 f.cells.push(Cell {
                     columns,
                     union,
@@ -1082,6 +1099,7 @@ impl DocReader<'_> {
                     borders: b,
                     margin: mc,
                     vertical,
+                    turn,
                     width: tcp.child("tcW").filter(|w| w.attr("type") == Some("dxa")).and_then(|w| twips(w, "w")).filter(|w| *w > 0.),
                 });
                 col += columns;
@@ -1622,6 +1640,15 @@ mod tests {
                 _ => None,
             });
             assert_eq!(s.as_deref(), Some(want));
+        }
+    }
+    #[test]
+    fn svg_of_a_picture_without_its_png() {
+        let pic = |blip: &str| format!("<w:p><w:r><w:drawing><wp:inline><wp:extent cx='952500' cy='476250'/><a:graphic><a:graphicData><pic:pic><pic:blipFill>{blip}</pic:blipFill></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>");
+        let ext = "<a:extLst><a:ext><asvg:svgBlip r:embed='image'/></a:ext></a:extLst>";
+        for blip in [format!("<a:blip>{ext}</a:blip>"), format!("<a:blip r:embed='lost'>{ext}</a:blip>"), "<a:blip r:embed='image'/>".into()] {
+            let d = doc(&pic(&blip), &[("image", "a.svg", "<svg><rect width='9' height='9'/></svg>")]);
+            assert!(para(&d, 0).chunks.iter().any(|c| matches!(&c.content, RunContent::Object(o) if matches!(o.drawing, Drawing::Image { .. }))), "{blip}");
         }
     }
     #[test]

@@ -632,7 +632,9 @@ impl<'a> Reader<'a> {
             p.background = x.attr("fo:background-color").and_then(hex);
             if let Some(s) = x.child("style:footnote-sep") {
                 let v = |k: &str| s.attr(k).and_then(length).unwrap_or(0.);
-                self.doc.note_gap = Some((v("style:distance-before-sep") + v("style:width") + v("style:distance-after-sep")).clamp(0., 200.));
+                // As in Word, a paragraph: LibreOffice makes room for it.
+                let least = if self.doc.rules.iter().any(|r| r.0 == "ContinuousEndnotes" && r.1) { 13.4 } else { 0. };
+                self.doc.note_gap = Some((v("style:distance-before-sep") + v("style:width") + v("style:distance-after-sep")).clamp(least, 200.));
             }
             p.page_num_start = None;
         }
@@ -1411,7 +1413,10 @@ impl<'a> Reader<'a> {
         }
         // Among several versions of the image, the one we know how to paint.
         let imgs: Vec<&E> = f.children("draw:image").collect();
-        let img = imgs.iter().find(|i| !is_svg(i.attr("xlink:href").unwrap_or(""))).or(imgs.first()).copied();
+        let path = |i: &&E| i.attr("xlink:href").unwrap_or("").trim_start_matches("./").to_string();
+        let svg = imgs.iter().find(|i| path(i).to_ascii_lowercase().ends_with(".svg"));
+        let svg = svg.filter(|i| imgs.len() == 1 || self.q.as_mut().and_then(|q| q.part(&path(i)).ok()).is_some_and(|b| render::svg::readable(&b)));
+        let img = svg.or(imgs.iter().find(|i| !is_svg(&path(i)))).or(imgs.first()).copied();
         if f.child("draw:object").is_some() || f.child("draw:object-ole").is_some() {
             super::charts::warn(&mut self.doc, img.is_some());
         }
@@ -1595,6 +1600,11 @@ impl<'a> Reader<'a> {
         if p.attr("fo:padding").is_some() || p.attr("fo:padding-top").is_some() || p.attr("fo:padding-left").is_some() {
             c.fill = Some([r("fo:padding-top").unwrap_or(0.), r("fo:padding-bottom").unwrap_or(0.), r("fo:padding-left").unwrap_or(0.), r("fo:padding-right").unwrap_or(0.)]);
         }
+        c.turn = match p.attr("loext:writing-mode").or(p.attr("style:writing-mode")) {
+            Some("bt-lr") => -1,
+            Some("tb-rl" | "tb-lr" | "tb" | "tb-rl90") => 1,
+            _ => 0,
+        };
         c.valign = match p.attr("style:vertical-align") {
             Some("middle") => Some(CellVAlign::Center),
             Some("bottom") => Some(CellVAlign::Bottom),
@@ -1695,6 +1705,10 @@ pub fn border(s: &str) -> Option<Border> {
                 _ => {}
             }
         }
+    }
+    // Here, the width of the two lines and the gap; in Word, that of each of them.
+    if b.style == BorderStyle::Double {
+        b.width /= 3.;
     }
     Some(b)
 }

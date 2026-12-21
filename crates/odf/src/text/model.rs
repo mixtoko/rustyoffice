@@ -513,11 +513,13 @@ pub struct Cell {
     /// Top, bottom, left, right.
     pub fill: Option<[f32; 4]>,
     pub valign: Option<CellVAlign>,
+    /// Text turned a quarter, clockwise (1) or anticlockwise (-1).
+    pub turn: i8,
     pub blocks: Vec<Block>,
 }
 impl Default for Cell {
     fn default() -> Cell {
-        Cell { span: 1, vmerge: VMerge::No, background: None, borders: Default::default(), fill: None, valign: None, blocks: vec![] }
+        Cell { span: 1, vmerge: VMerge::No, background: None, borders: Default::default(), fill: None, valign: None, turn: 0, blocks: vec![] }
     }
 }
 #[derive(Clone, Debug, Default, PartialEq)]

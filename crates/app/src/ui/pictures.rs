@@ -41,23 +41,14 @@ pub(super) fn from_file(path: &Path, f: &mut Fonts) -> Result<Picture, String> {
     Ok(Picture { bytes, svg: None, ext, size: (w, h), note: None })
 }
 
-/// Its shapes, painted in a PNG with transparency.
+/// With a PNG of it, with transparency.
 fn from_svg(b: Vec<u8>, f: &mut Fonts) -> Result<Picture, String> {
-    const PX: f32 = 0.75;
-    let im = odf::slides::svg_import::import(&b)?;
-    let pptx = odf::slides::to_pptx(&im.odg).map_err(|e| e.to_string())?.bytes;
-    let (page, shapes) = presentation::edit::Editor::new(pptx)?.draw(0, f)?;
-    let area = match im.view {
-        Some(v) => v.map(|x| x as f32 * PX),
-        None => {
-            let b = shapes.iter().map(|x| x.bbox).fold([f32::MAX, f32::MAX, f32::MIN, f32::MIN], |b, c| [b[0].min(c[0]), b[1].min(c[1]), b[2].max(c[0] + c[2]), b[3].max(c[1] + c[3])]);
-            [b[0], b[1], (b[2] - b[0]).max(PX), (b[3] - b[1]).max(PX)]
-        }
-    };
-    let bytes = super::clip_io::paint_png(&page.commands, area).ok_or("el SVG está vacío")?;
-    let side = |x: f32| (x / PX).round().clamp(1., 20_000.) as u32;
-    let note = (im.skipped > 0).then(|| trf!("Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo", im.skipped));
-    Ok(Picture { bytes, svg: Some(b), ext: "png", size: (side(area[2]), side(area[3])), note })
+    let d = render::svg::read(&b)?;
+    let side = |x: f32| x.round().clamp(1., 20_000.) as u32;
+    let (w, h) = render::metafile::size(&b).ok_or("el SVG está vacío")?;
+    let bytes = render::metafile::fallback(&b, f).ok_or("el SVG está vacío")?;
+    let note = (d.skipped > 0).then(|| trf!("Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo", d.skipped));
+    Ok(Picture { bytes, svg: Some(b), ext: "png", size: (side(w), side(h)), note })
 }
 
 #[cfg(test)]
@@ -65,7 +56,7 @@ mod tests {
     use super::super::tests::Bench;
     use super::*;
 
-    const SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40" viewBox="0 0 40 20"><rect x="10" y="5" width="20" height="10" fill="#ff0000"/><text x="1" y="2">t</text></svg>"##;
+    const SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40" viewBox="0 0 40 20"><rect x="10" y="5" width="20" height="10" fill="#ff0000"/><unknown/></svg>"##;
 
     #[test]
     fn svg_is_painted_where_it_is() {

@@ -644,9 +644,8 @@ impl App {
             }
             let resolved = g.data.resolved;
             let color = layout::author_color(&g.data.author);
-            // Line from the text to the comment.
+            // The line from the text to the side of the page is painted with the page.
             let dash = render::Dash::Dashed;
-            o.push(Command::Line { x0: g.x, y0: g.y + g.height, x1: g.right_side, y1: g.y + g.height, thickness: 1., color, dash });
             o.push(Command::Line { x0: g.right_side, y0: g.y + g.height, x1: bx, y1: y + 10., thickness: 1., color, dash });
             let background = if self.dark { t.bar } else if resolved { 0xF2F2F2 } else { 0xFFFBE6 };
             o.push(Command::Overlay { x: bx + 1.5, y: y + 2., w, h, color: 0, alpha: 0.12 });

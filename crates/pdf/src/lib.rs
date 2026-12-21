@@ -431,7 +431,7 @@ impl State<'_> {
             links += &options::note(c.bbox, &c.text, h, drawn);
         }
         let f: String = letters.iter().map(|(k, v)| format!("/{k} {v} 0 R")).collect();
-        let g: String = overlays.iter().map(|(k, v)| format!("/V{k}<</ca {}>>", n(*v))).collect();
+        let g: String = overlays.iter().map(|(k, v)| format!("/V{k}<</ca {0}/CA {0}>>", n(*v))).collect();
         let sh: String = shadows.iter().map(|i| format!("/S{i} {i} 0 R")).collect();
         let i: String = drawings.keys().map(|i| format!("/I{i} {i} 0 R")).collect();
         self.w.set(self.pages[num].0, &format!(
@@ -793,6 +793,8 @@ mod tests {
             let s: usize = l[..10].parse().unwrap();
             assert!(b[s..].starts_with(format!("{} 0 obj", i + 1).as_bytes()), "objeto {}", i + 1);
         }
+        // Opacity for fills and for strokes.
+        assert!(table.is_ascii() && t.contains("/V50<</ca 0.5/CA 0.5>>"));
         assert!(create(&[], "", &AtomicBool::new(true)).is_some());
     }
 }

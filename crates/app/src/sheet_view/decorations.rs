@@ -1,6 +1,7 @@
 //! Conditional formatting icons and sparklines, drawn inside their cell.
 use crate::Rect;
-use render::{Command, Dash};
+use render::{Command, Dash, Figure, Paint};
+use spreadsheet::conditional::BarDrawn;
 use spreadsheet::sparklines::{Class, Group, Sparkline};
 use spreadsheet::Workbook;
 
@@ -53,6 +54,25 @@ fn symbol(o: &mut Vec<Command>, cx: f32, cy: f32, r: f32, which: u8, color: u32)
             rule(o, (cx - r * 0.5, cy), (cx - r * 0.12, cy + r * 0.4), g, color);
             rule(o, (cx - r * 0.12, cy + r * 0.4), (cx + r * 0.55, cy - r * 0.45), g, color);
         }
+    }
+}
+
+/// Data bar, from the edge or from its axis.
+pub fn data_bar(o: &mut Vec<Command>, m: &BarDrawn, b: Rect, px: f32) {
+    let (x, w, y, h) = (b[0] + px, b[2] - 3. * px, b[1] + px, b[3] - 3. * px);
+    let (from, to) = (x + w * m.from.clamp(0., 1.), x + w * m.to.clamp(0., 1.));
+    let (left, wide) = (from.min(to), (to - from).abs());
+    if wide > 0. && h > 0. {
+        if m.gradient {
+            let corners = vec![(left, y), (left + wide, y), (left + wide, y + h), (left, y + h)];
+            let fill = Paint::Linear { a: (from, y), b: (to, y), stops: vec![(0., m.color, 1.), (1., 0xFFFFFF, 1.)] };
+            o.push(Command::Figure(Box::new(Figure { contours: vec![(corners, true)], fill: Some(fill), stroke: None })));
+        } else {
+            o.push(Command::Rect { x: left, y, w: wide, h, color: m.color });
+        }
+    }
+    if let Some(color) = m.axis {
+        o.push(Command::Line { x0: from, y0: b[1], x1: from, y1: b[1] + b[3] - px, thickness: px, color, dash: Dash::Solid });
     }
 }
 

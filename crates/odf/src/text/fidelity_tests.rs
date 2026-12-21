@@ -88,6 +88,29 @@ fn the_room_above_the_footnotes_is_kept() {
 }
 
 #[test]
+fn a_text_from_word_leaves_a_line_above_the_footnotes() {
+    let sep = r#"<style:footnote-sep style:width="0.018cm" style:distance-before-sep="0.101cm" style:distance-after-sep="0.101cm"/></style:page-layout-properties>"#;
+    let body = r#"<text:p>a<text:note text:id="n" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>nota</text:p></text:note-body></text:note></text:p>"#;
+    let master = r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#;
+    for (word, gap) in [(true, 13.4), (false, 6.2)] {
+        let mut q = ooxml::Package::from_bytes(odt("", "", body, master)).unwrap();
+        let s = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+        let s = s.replacen("fo:margin-right=\"2cm\"/>", &format!("fo:margin-right=\"2cm\">{sep}"), 1);
+        q.set("styles.xml", s.into_bytes());
+        q.set("settings.xml", format!(r#"<office:document-settings xmlns:office="o" xmlns:config="c"><config:config-item config:name="ContinuousEndnotes" config:type="boolean">{word}</config:config-item></office:document-settings>"#).into_bytes());
+        let d = open(&to_docx(&q.write().unwrap()).unwrap().bytes);
+        assert!((d.note_gap.unwrap_or(13.4) - gap).abs() < 0.2, "{word} {:?}", d.note_gap);
+    }
+}
+
+#[test]
+fn double_borders_say_the_whole_width() {
+    let b = super::odt_read::border("3pt double #112233").unwrap();
+    assert_eq!((b.width, b.style), (1., super::model::BorderStyle::Double));
+    assert_eq!(super::odt_read::border("3pt solid #112233").unwrap().width, 3.);
+}
+
+#[test]
 fn a_text_from_word_keeps_its_rules_in_odt() {
     let rules = |add: bool, more: &str| {
         let mut q = ooxml::Package::from_bytes(odt("", "", "<text:p>a</text:p>", "")).unwrap();
@@ -127,4 +150,20 @@ fn each_side_of_a_picture_keeps_its_distance_to_the_text() {
     assert!(x.contains(r#"distT="0" distB="36000" distL="108000" distR="180000""#), "{x}");
     let x = part(&from_docx(&docx).unwrap().bytes, "content.xml");
     assert!(x.contains(r#"fo:margin-top="0pt" fo:margin-bottom="2.83pt""#) && x.contains(r#"fo:margin-right="14.17pt""#), "{x}");
+}
+
+#[test]
+fn turned_text_goes_and_comes_back() {
+    let cell = |d: &str| format!(r#"<w:tc><w:tcPr><w:tcW w:w="1000" w:type="dxa"/><w:textDirection w:val="{d}"/></w:tcPr><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc>"#);
+    let shape = |d: &str| format!(r#"<w:p><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:extent cx="900000" cy="900000"/><wp:docPr id="1" name="s"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="900000" cy="900000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>s</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr vert="{d}"/></wps:wsp></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>"#);
+    let body = format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"1000\"/><w:gridCol w:w=\"1000\"/></w:tblGrid><w:tr>{}{}</w:tr></w:tbl>{}{}", cell("btLr"), cell("tbRl"), shape("vert"), shape("vert270"));
+    let mut q = ooxml::Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    let i = x.find("<w:body>").unwrap() + 8;
+    q.set("word/document.xml", format!("{}{body}{}", &x[..i], &x[i..]).into_bytes());
+    let docx = to_docx(&from_docx(&q.write().unwrap()).unwrap().bytes).unwrap().bytes;
+    let x = part(&docx, "word/document.xml");
+    for k in [r#"textDirection w:val="btLr""#, r#"textDirection w:val="tbRl""#, r#"vert="vert""#, r#"vert="vert270""#] {
+        assert_eq!(x.matches(k).count(), 1, "{k} {x}");
+    }
 }

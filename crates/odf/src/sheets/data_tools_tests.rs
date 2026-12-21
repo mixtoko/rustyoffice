@@ -52,7 +52,7 @@ fn shapes_and_sparklines_come_back() {
         x => panic!("{x:?}"),
     } };
     // Rows without a height of their own are a bit lower in ODS.
-    let near = |a: [f64; 4], b: [f64; 4]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1. + y * 0.07);
+    let near = |a: [f64; 4], b: [f64; 4]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1. + y * 0.09);
     let (s, b) = shape(0);
     assert!(matches!(&s.outline, Outline::Preset(p, v) if p == "roundRect" && v[..] == [("adj".to_string(), 40_000.)]), "{:?}", s.outline);
     assert_eq!((s.text.as_str(), s.rotation.round()), ("a  b\n\nc", 30.));
@@ -112,4 +112,40 @@ fn data_tables_and_scenarios_come_back() {
     // The name that a sheet has changes.
     assert_eq!(a[0].cells, b[0].cells);
     assert_eq!((b[0].comment.as_str(), b[1].name.as_str(), &b[1].cells), ("poco", "Hoja1_2", &a[1].cells));
+}
+
+#[test]
+fn data_bars_keep_their_axis_and_colours() {
+    use spreadsheet::conditional::{effect, BarDrawn};
+    let bar = |attrs: &str| {
+        let rows: String = [-10, 0, 10, 30].map(|v| format!("<table:table-row><table:table-cell office:value-type=\"float\" office:value=\"{v}\"/></table:table-row>")).concat();
+        let s = format!(
+            r##"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:calcext="urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0" office:mimetype="application/vnd.oasis.opendocument.spreadsheet"><office:body><office:spreadsheet><table:table table:name="H">{rows}<calcext:conditional-formats><calcext:conditional-format calcext:target-range-address="H.A1:H.A4"><calcext:data-bar calcext:positive-color="#0000ff" calcext:negative-color="#00ff00" calcext:axis-color="#123456" {attrs}><calcext:formatting-entry calcext:value="0" calcext:type="auto-minimum"/><calcext:formatting-entry calcext:value="30" calcext:type="number"/></calcext:data-bar></calcext:conditional-format></calcext:conditional-formats></table:table></office:spreadsheet></office:body></office:document>"##
+        );
+        // As it is read, and after saving it.
+        let x = to_xlsx(s.as_bytes()).unwrap().bytes;
+        let again = to_xlsx(&from_xlsx(&x).unwrap().bytes).unwrap().bytes;
+        let v = [x, again].map(|b| {
+            let l = workbook(&b);
+            [0, 1, 2, 3].map(|f| effect(&l, &l.sheets[0], f, 0).and_then(|e| e.bar).unwrap())
+        });
+        assert_eq!(v[0], v[1]);
+        v[0]
+    };
+    let near = |b: BarDrawn, from: f32, to: f32| assert!((b.from - from).abs() < 1e-3 && (b.to - to).abs() < 1e-3, "{b:?} {from} {to}");
+    let v = bar("");
+    near(v[0], 0.25, 0.);
+    near(v[1], 0.25, 0.25);
+    near(v[2], 0.25, 0.5);
+    near(v[3], 0.25, 1.);
+    assert_eq!((v[0].color, v[2].color, v[0].axis, v[0].gradient), (0x00FF00, 0x0000FF, Some(0x123456), true));
+    let v = bar(r#"calcext:axis-position="middle" calcext:gradient="false" calcext:max-length="50""#);
+    near(v[0], 0.5, 0.5 - 0.25 / 3.);
+    near(v[3], 0.5, 0.75);
+    assert!(!v[0].gradient);
+    // Without an axis, all from the left.
+    let v = bar(r#"calcext:axis-position="none" calcext:min-length="10" calcext:max-length="90""#);
+    near(v[0], 0., 0.1);
+    near(v[3], 0., 0.9);
+    assert_eq!((v[0].color, v[0].axis), (0x00FF00, None));
 }

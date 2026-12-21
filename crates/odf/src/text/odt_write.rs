@@ -1439,6 +1439,12 @@ impl OdtWriter<'_> {
                 if let Some(r) = c.fill {
                     let _ = write!(cp, " fo:padding-top=\"{}\" fo:padding-bottom=\"{}\" fo:padding-left=\"{}\" fo:padding-right=\"{}\"", pt(r[0]), pt(r[1]), pt(r[2]), pt(r[3]));
                 }
+                match c.turn {
+                    0 => {}
+                    1 => cp.push_str(" style:writing-mode=\"tb-rl\""),
+                    // Not in ODF 1.3: LibreOffice reads the second one.
+                    _ => cp.push_str(" loext:writing-mode=\"bt-lr\""),
+                }
                 if let Some(v) = c.valign {
                     let v = match v {
                         CellVAlign::Top => "top",
@@ -1615,5 +1621,6 @@ fn border(x: &Border) -> String {
         BorderStyle::Points => "dotted",
         BorderStyle::Dashed => "dashed",
     };
-    format!("{} {e} #{}", pt(x.width), x.color)
+    let width = if x.style == BorderStyle::Double { 3. * x.width } else { x.width };
+    format!("{} {e} #{}", pt(width), x.color)
 }

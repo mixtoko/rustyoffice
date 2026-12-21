@@ -588,7 +588,9 @@ impl<'z, 'b> Reader<'z, 'b> {
         match &*s.name {
             "pic" => {
                 let bf = s.child("blipFill")?;
-                let Some(m) = bf.child("blip").and_then(|b| b.rel("embed")).and_then(|i| self.middle(&part.rels, i)) else {
+                let blip = bf.child("blip");
+                let svg = blip.and_then(ooxml::parts::svg_blip).filter(|i| part.rels.get(*i).and_then(|r| self.z.read(&r.target)).is_some_and(|b| render::svg::readable(&b)));
+                let Some(m) = svg.or(blip.and_then(|b| b.rel("embed"))).and_then(|i| self.middle(&part.rels, i)) else {
                     self.p.warnings.insert("alguna imagen enlazada o dañada no se convierte".into());
                     return None;
                 };
@@ -964,6 +966,7 @@ fn body_props(b: &Node, cu: &mut Body, inherited: bool) {
     }
     if !inherited && matches!(b.attr("vert"), Some("vert" | "eaVert" | "vert270" | "wordArtVert")) {
         cu.vertical = true;
+        cu.upwards = b.attr("vert") == Some("vert270");
     }
     if cu.fitting.is_none() || !inherited {
         if let Some(n) = b.child("normAutofit") {

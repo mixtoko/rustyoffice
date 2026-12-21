@@ -41,7 +41,6 @@ los objetos incrustados (OLE) no se ven	eingebettete (OLE-)Objekte werden nicht 
 no es un documento RTF	kein RTF-Dokument
 parte del texto usa una codificación asiática antigua que no se lee	ein Teil des Textes verwendet eine alte ostasiatische Kodierung, die nicht gelesen wird
 el documento es demasiado grande: solo se lee una parte	das Dokument ist zu groß: Es wird nur ein Teil gelesen
-los cuadros de texto se ven como texto normal	Textfelder werden als normaler Text angezeigt
 los objetos incrustados se ven como imagen	eingebettete Objekte werden als Bilder angezeigt
 los comentarios no se leen	Kommentare werden nicht gelesen
 No es una hoja de Excel: le falta el libro.	Keine Excel-Tabelle: Die Arbeitsmappe fehlt.
@@ -186,7 +185,6 @@ imagen externa no descargada	externes Bild nicht heruntergeladen
 objeto incrustado no visible	eingebettetes Objekt nicht angezeigt
 forma antigua no visible	alte Form nicht angezeigt
 control de cambios mostrado como aceptado	Änderungsverfolgung als angenommen angezeigt
-texto vertical de tabla mostrado en horizontal	vertikaler Tabellentext horizontal angezeigt
 tabla flotante colocada en el texto	schwebende Tabelle im Text platziert
 no se pudo leer una cabecera o un pie	eine Kopf- oder Fußzeile konnte nicht gelesen werden
 las macros no se ejecutan	Makros werden nicht ausgeführt

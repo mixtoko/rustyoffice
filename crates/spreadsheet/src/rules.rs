@@ -280,6 +280,7 @@ impl Editor {
             }
             let part = s.parts[i].clone();
             let x = crate::chunks::text(&s.package.part(&part).map_err(err)?).map_err(err)?;
+            let mut ext_list = None;
             let (n, nodes) = around(
                 &x,
                 |a, pre| {
@@ -337,6 +338,7 @@ impl Editor {
                             twins(ext, &outside, &changing);
                         }
                     }
+                    ext_list = a.root.child_mut("extLst").map(|e| e.to_node());
                     Ok(nodes)
                 },
                 |f, _| Ok(f.to_string()),
@@ -348,6 +350,9 @@ impl Editor {
             let mut v: Vec<CfRule> = vec![];
             for b in &nodes {
                 v.extend(conditional::read(b, &|c| est.color(c), &mut vec![], &mut order));
+            }
+            if let Some(e) = &ext_list {
+                conditional::extended(e, &mut v, &|c| est.color(c));
             }
             conditional::sort(&mut v);
             Arc::make_mut(&mut l.sheets[i]).conditional = v;

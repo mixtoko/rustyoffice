@@ -7,6 +7,7 @@ mod chart;
 pub mod sheets;
 pub mod slides;
 pub mod text;
+pub mod vector;
 
 /// Result of a conversion.
 #[derive(Debug, Default)]

@@ -118,6 +118,8 @@ pub(crate) struct Engine<'a> {
     heights: HashMap<(usize, usize, bool), f32>,
     depth: usize,
     pub in_cell: bool,
+    /// Inside a turned cell.
+    pub in_turned: bool,
     /// Only recorded if it is going to be edited.
     pub checkpoints: Option<Vec<Checkpoint>>,
     /// When laying out again: which section and block change, and the earlier milestones.
@@ -192,6 +194,7 @@ impl<'a> Engine<'a> {
             heights: HashMap::new(),
             depth: 0,
             in_cell: false,
+            in_turned: false,
             checkpoints: None,
             query: None,
             found: None,
@@ -466,7 +469,7 @@ impl<'a> Engine<'a> {
                 _ => 0.,
             };
         let source = crate::SourcePos { p: p.id, ..Default::default() };
-        l.d.texts.push(crate::PageText { x, y: 0., w: 0., h: height, size: p.end.size, shape, following: After::Paragraph, source });
+        l.d.texts.push(crate::PageText { turn: 0, x, y: 0., w: 0., h: height, size: p.end.size, shape, following: After::Paragraph, source });
         l
     }
 
@@ -484,6 +487,7 @@ impl<'a> Engine<'a> {
                 r = self.object(d, w, h);
                 r.cmds.push(Command::Overlay { x: 0., y: 0., w, h, color: 0xFFFFFF, alpha: document::watermark::WASHOUT });
             }
+            Drawing::Turned(d, turn) => r = self.object(d, h, w).turned(*turn, h, w),
             Drawing::Label(t) => label(&mut r.cmds, self.f, t, w, h),
             Drawing::Line { thickness, color, rise } => {
                 let (y0, y1) = if *rise { (h, 0.) } else { (0., h) };
@@ -1305,6 +1309,7 @@ impl<'a> Engine<'a> {
             }
             d.put(overlay, 0., 0.);
         }
+        let below = d.cmds.len();
         d.put(p.in_front, 0., 0.);
         d.cmds.shrink_to_fit();
         d.texts.shrink_to_fit();
@@ -1312,7 +1317,7 @@ impl<'a> Engine<'a> {
         let mut seen = std::collections::HashSet::new();
         d.balloons.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
         d.balloons.retain(|g| seen.insert(g.comment));
-        Page { width: s.width, height: s.height, margin: s.margin, commands: d.cmds, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs }
+        Page { width: s.width, height: s.height, margin: s.margin, commands: d.cmds, below, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs }
     }
 
     /// Header or footer. Its floating objects are placed relative to the page, in `background`.

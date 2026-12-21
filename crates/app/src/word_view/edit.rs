@@ -28,7 +28,7 @@ pub(super) fn x_of(t: &PageText, b: usize) -> f32 {
     if b == 0 {
         0.
     } else if b >= t.shape.text.len() {
-        t.w.max(t.shape.width * t.size)
+        t.length().max(t.shape.width * t.size)
     } else {
         t.shape.x_of(b) * t.size
     }
@@ -159,15 +159,16 @@ impl WordView {
     pub(super) fn cursor(&self) -> Option<(usize, Rect)> {
         let (a, b) = self.sel?;
         let t = self.pages.get(b.page_idx)?.texts.get(b.txt)?;
-        (a == b && self.editing.is_some() && self.position(b).is_some()).then(|| (b.page_idx, [t.x + x_of(t, b.byte), t.y, 0., t.h]))
+        (a == b && self.editing.is_some() && self.position(b).is_some()).then(|| (b.page_idx, t.part(x_of(t, b.byte), x_of(t, b.byte))))
     }
     /// Scrolls just enough for the cursor to be visible.
     pub(super) fn reveal_cursor(&mut self) {
         let Some((_, b)) = self.sel.filter(|_| self.area[3] > 0.) else { return };
         let Some(t) = self.pages.get(b.page_idx).and_then(|g| g.texts.get(b.txt)) else { return };
         let k = self.k();
-        let (y, h) = (self.top(b.page_idx) + (t.y * k) as f64, (t.h * k) as f64);
-        let x = self.origin(b.page_idx).0 + (t.x + x_of(t, b.byte)) * k;
+        let at = t.part(x_of(t, b.byte), x_of(t, b.byte));
+        let (y, h) = (self.top(b.page_idx) + (at[1] * k) as f64, (at[3] * k) as f64);
+        let x = self.origin(b.page_idx).0 + at[0] * k;
         let height = self.area[3] as f64;
         if y < self.y + 8. {
             self.scroll_to(true, y - 30.);
@@ -417,7 +418,7 @@ impl WordView {
                 }
                 None
             })?;
-        Some(Pos { page_idx, txt, byte: self.byte_at(&self.pages[page_idx].texts[txt], x) })
+        Some(Pos { page_idx, txt, byte: self.byte_at(&self.pages[page_idx].texts[txt], x, m) })
     }
     /// Moves the cursor. Returns whether the key was a movement key.
     pub fn move_cursor(&mut self, k: Key, extend: bool, ctrl: bool) -> bool {

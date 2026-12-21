@@ -15,6 +15,7 @@ mod protection;
 mod header_footer;
 mod color_filter;
 mod shapes;
+mod data_bars;
 mod sparklines;
 mod data_tables;
 mod scenarios;

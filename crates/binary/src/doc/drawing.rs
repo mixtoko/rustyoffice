@@ -14,10 +14,10 @@ const MAX_COMMENTS: usize = 20_000;
 const TWIP: i64 = 635;
 
 /// Where a floating shape goes in the page.
-struct Place {
-    shape: u32,
-    rect: [i64; 4],
-    flags: u16,
+pub(crate) struct Place {
+    pub shape: u32,
+    pub rect: [i64; 4],
+    pub flags: u16,
 }
 
 /// A slice of the text of the document.
@@ -267,16 +267,7 @@ impl Writer<'_, '_> {
     fn shape(&mut self, rels: &mut Rels, s: &Shape, [x, y, w, h]: [i64; 4], header: bool, degrees: f64, top: bool) -> Option<(&'static str, String)> {
         let p = &s.props;
         let mut o = String::new();
-        let mut xfrm = String::from("<a:xfrm");
-        if degrees > 0.01 {
-            let _ = write!(xfrm, " rot=\"{}\"", (degrees * 60_000.) as i64);
-        }
-        for (bit, k) in [(0x40, "flipH"), (0x80, "flipV")] {
-            if s.flags & bit != 0 {
-                let _ = write!(xfrm, " {k}=\"1\"");
-            }
-        }
-        let _ = write!(xfrm, "><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/>");
+        let mut xfrm = frame(s, [x, y, w, h], degrees);
         if !s.children.is_empty() {
             let r = s.inside;
             let (tag, ns) = if top { ("wpg:wgp", " xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\"") } else { ("wpg:grpSp", "") };
@@ -298,73 +289,15 @@ impl Writer<'_, '_> {
         }
         xfrm.push_str("</a:xfrm>");
         let picture = s.kind == 75;
-        let line = if p.flag(0x1FF, 8).unwrap_or(!picture) {
-            let color = p.get(0x1C0).and_then(rgb).unwrap_or(0);
-            format!("<a:ln w=\"{}\"><a:solidFill><a:srgbClr val=\"{color:06X}\"/></a:solidFill>{}</a:ln>", p.get(0x1CB).unwrap_or(9525).min(20_116_800), art::line_ends(p, s.kind != 0 || p.flag(0x1BF, 0x10) == Some(false)))
-        } else {
-            "<a:ln><a:noFill/></a:ln>".into()
-        };
         self.drawings += 1;
         let n = self.drawings;
         if let Some(pib) = p.get(0x104).filter(|&v| v > 0 && picture) {
             let name = self.stored(pib)?;
             rels.push(("image", format!("media/{name}")));
-            let _ = write!(
-                o,
-                "<pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{name}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"rIdD{}\"/>{}<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{}</pic:spPr></pic:pic>",
-                rels.len(),
-                art::crop(p),
-                if line.contains("noFill") { "" } else { &line }
-            );
+            picture_of(&mut o, n, &name, &format!("rIdD{}", rels.len()), s, &xfrm);
             return Some(("openxmlformats.org/drawingml/2006/picture", o));
         }
-        let ns = if top { " xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"" } else { "" };
-        let _ = write!(o, "<wps:wsp{ns}><wps:cNvPr id=\"{n}\" name=\"Forma {n}\"/><wps:cNvSpPr{}/><wps:spPr>{xfrm}", if s.kind == 202 { " txBox=\"1\"" } else { "" });
-        // The letters of a WordArt are the shape: here, its text without fill or outline.
-        let letters = utf16(p.data(0xC0));
-        let letters = letters.trim_end_matches('\0');
-        let art = (24..=31).contains(&s.kind) || (136..=175).contains(&s.kind);
-        if art && !letters.is_empty() {
-            o.push_str("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></wps:spPr>");
-            let rows: Vec<&str> = letters.split(['\r', '\n', '\u{b}']).collect();
-            let long = rows.iter().map(|r| r.chars().count()).max().unwrap_or(1).max(1);
-            // In half points, so that it fills the rectangle in either direction.
-            let size = (h as f64 / rows.len() as f64 * 0.8).min(w as f64 / (0.55 * long as f64)) / 6350.;
-            let mut run = String::from("<w:rPr>");
-            let font = utf16(p.data(0xC5));
-            let font = font.trim_end_matches('\0');
-            if !font.is_empty() {
-                for (k, a) in ["w:ascii", "w:hAnsi", "w:cs"].iter().enumerate() {
-                    let _ = write!(run, "{}{a}=\"", if k == 0 { "<w:rFonts " } else { " " });
-                    xml_escape(&mut run, font);
-                    run.push('"');
-                }
-                run.push_str("/>");
-            }
-            let color = p.get(0x181).and_then(rgb).unwrap_or(0xFFFFFF);
-            let _ = write!(run, "<w:color w:val=\"{color:06X}\"/><w:sz w:val=\"{}\"/></w:rPr>", size.clamp(2., 3276.) as u32);
-            o.push_str("<wps:txbx><w:txbxContent>");
-            for r in rows {
-                let _ = write!(o, "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/><w:jc w:val=\"center\"/></w:pPr><w:r>{run}<w:t xml:space=\"preserve\">");
-                xml_escape(&mut o, r);
-                o.push_str("</w:t></w:r></w:p>");
-            }
-            o.push_str("</w:txbxContent></wps:txbx><wps:bodyPr wrap=\"none\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"ctr\"/></wps:wsp>");
-            return Some(("microsoft.com/office/word/2010/wordprocessingShape", o));
-        }
-        o.push_str(&art::geometry(s.kind, p));
-        let open = matches!(s.kind, 19 | 20 | 32..=40);
-        if p.flag(0x1BF, 0x10).unwrap_or(!open && !picture) && !open {
-            o.push_str(&art::fill(p, &rgb, 0xFFFFFF));
-        } else {
-            o.push_str("<a:noFill/>");
-        }
-        let _ = write!(o, "{line}</wps:spPr>");
-        if let Some(t) = s.text.or(p.get(0x80)).and_then(|v| self.box_text(rels, v, s.id, header)) {
-            let _ = write!(o, "<wps:txbx><w:txbxContent>{t}</w:txbxContent></wps:txbx>");
-        }
-        body(&mut o, p);
-        o.push_str("</wps:wsp>");
+        graphic(&mut o, n, s, &xfrm, (w, h), top, &mut || self.box_text(rels, s.text.or(p.get(0x80))?, s.id, header));
         Some(("microsoft.com/office/word/2010/wordprocessingShape", o))
     }
 
@@ -415,8 +348,95 @@ impl Writer<'_, '_> {
     }
 }
 
+/// The place of a shape, open: a group still adds its own units.
+pub(crate) fn frame(s: &Shape, [x, y, w, h]: [i64; 4], degrees: f64) -> String {
+    let mut xfrm = String::from("<a:xfrm");
+    if degrees > 0.01 {
+        let _ = write!(xfrm, " rot=\"{}\"", (degrees * 60_000.) as i64);
+    }
+    for (bit, k) in [(0x40, "flipH"), (0x80, "flipV")] {
+        if s.flags & bit != 0 {
+            let _ = write!(xfrm, " {k}=\"1\"");
+        }
+    }
+    let _ = write!(xfrm, "><a:off x=\"{x}\" y=\"{y}\"/><a:ext cx=\"{w}\" cy=\"{h}\"/>");
+    xfrm
+}
+fn outline(s: &Shape) -> String {
+    let p = &s.props;
+    let picture = s.kind == 75;
+    if p.flag(0x1FF, 8).unwrap_or(!picture) {
+        let color = p.get(0x1C0).and_then(rgb).unwrap_or(0);
+        format!("<a:ln w=\"{}\"><a:solidFill><a:srgbClr val=\"{color:06X}\"/></a:solidFill>{}</a:ln>", p.get(0x1CB).unwrap_or(9525).min(20_116_800), art::line_ends(p, s.kind != 0 || p.flag(0x1BF, 0x10) == Some(false)))
+    } else {
+        "<a:ln><a:noFill/></a:ln>".into()
+    }
+}
+/// A picture. `id`: its relationship.
+pub(crate) fn picture_of(o: &mut String, n: usize, name: &str, id: &str, s: &Shape, xfrm: &str) {
+    let (p, line) = (&s.props, outline(s));
+    let _ = write!(
+        o,
+        "<pic:pic><pic:nvPicPr><pic:cNvPr id=\"{n}\" name=\"{name}\"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed=\"{}\"/>{}<a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr>{xfrm}<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{}</pic:spPr></pic:pic>",
+        id,
+        art::crop(p),
+        if line.contains("noFill") { "" } else { &line }
+    );
+}
+/// A shape that is neither a picture nor a group.
+pub(crate) fn graphic(o: &mut String, n: usize, s: &Shape, xfrm: &str, (w, h): (i64, i64), top: bool, text: &mut dyn FnMut() -> Option<String>) {
+    let p = &s.props;
+    let ns = if top { " xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"" } else { "" };
+    let _ = write!(o, "<wps:wsp{ns}><wps:cNvPr id=\"{n}\" name=\"Forma {n}\"/><wps:cNvSpPr{}/><wps:spPr>{xfrm}", if s.kind == 202 { " txBox=\"1\"" } else { "" });
+    // The letters of a WordArt are the shape: here, its text without fill or outline.
+    let letters = utf16(p.data(0xC0));
+    let letters = letters.trim_end_matches('\0');
+    let art = (24..=31).contains(&s.kind) || (136..=175).contains(&s.kind);
+    if art && !letters.is_empty() {
+        o.push_str("<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></wps:spPr>");
+        let rows: Vec<&str> = letters.split(['\r', '\n', '\u{b}']).collect();
+        let long = rows.iter().map(|r| r.chars().count()).max().unwrap_or(1).max(1);
+        // In half points, so that it fills the rectangle in either direction.
+        let size = (h as f64 / rows.len() as f64 * 0.8).min(w as f64 / (0.55 * long as f64)) / 6350.;
+        let mut run = String::from("<w:rPr>");
+        let font = utf16(p.data(0xC5));
+        let font = font.trim_end_matches('\0');
+        if !font.is_empty() {
+            for (k, a) in ["w:ascii", "w:hAnsi", "w:cs"].iter().enumerate() {
+                let _ = write!(run, "{}{a}=\"", if k == 0 { "<w:rFonts " } else { " " });
+                xml_escape(&mut run, font);
+                run.push('"');
+            }
+            run.push_str("/>");
+        }
+        let color = p.get(0x181).and_then(rgb).unwrap_or(0xFFFFFF);
+        let _ = write!(run, "<w:color w:val=\"{color:06X}\"/><w:sz w:val=\"{}\"/></w:rPr>", size.clamp(2., 3276.) as u32);
+        o.push_str("<wps:txbx><w:txbxContent>");
+        for r in rows {
+            let _ = write!(o, "<w:p><w:pPr><w:spacing w:before=\"0\" w:after=\"0\"/><w:jc w:val=\"center\"/></w:pPr><w:r>{run}<w:t xml:space=\"preserve\">");
+            xml_escape(o, r);
+            o.push_str("</w:t></w:r></w:p>");
+        }
+        o.push_str("</w:txbxContent></wps:txbx><wps:bodyPr wrap=\"none\" lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\" anchor=\"ctr\"/></wps:wsp>");
+        return;
+    }
+    o.push_str(&art::geometry(s.kind, p));
+    let open = matches!(s.kind, 19 | 20 | 32..=40);
+    if p.flag(0x1BF, 0x10).unwrap_or(!open && s.kind != 75) && !open {
+        o.push_str(&art::fill(p, &rgb, 0xFFFFFF));
+    } else {
+        o.push_str("<a:noFill/>");
+    }
+    let _ = write!(o, "{}</wps:spPr>", outline(s));
+    if let Some(t) = text() {
+        let _ = write!(o, "<wps:txbx><w:txbxContent>{t}</w:txbxContent></wps:txbx>");
+    }
+    body(o, p);
+    o.push_str("</wps:wsp>");
+}
+
 /// Everything of the anchor that goes before the graphic itself.
-fn anchor(x: &mut String, rpr: &str, place: &Place, s: &Shape, (w, h): (i64, i64), swapped: bool, id: usize) {
+pub(crate) fn anchor(x: &mut String, rpr: &str, place: &Place, s: &Shape, (w, h): (i64, i64), swapped: bool, id: usize) {
     let p = &s.props;
     let f = place.flags;
     let wrap = f >> 5 & 15;

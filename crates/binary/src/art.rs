@@ -54,6 +54,9 @@ impl<'a> Props<'a> {
             self.0.push((id & 0x3FFF, v, x));
         }
     }
+    pub fn set(&mut self, id: u16, v: u32, data: &'a [u8]) {
+        self.0.push((id, v, data));
+    }
     pub fn get(&self, id: u16) -> Option<u32> {
         self.0.iter().rev().find(|p| p.0 == id).map(|p| p.1)
     }

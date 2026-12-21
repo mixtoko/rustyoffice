@@ -133,7 +133,8 @@ struct Ods {
     media: Vec<(String, String)>,
     read_images: Vec<(String, Vec<u8>)>,
     charts: Vec<Chart>,
-    default_size: f64,
+    /// Height of a row of one line of the default style.
+    row_height: f64,
     /// Common cell styles that become named styles.
     named: cell_styles::NamedStyles,
 }
@@ -177,6 +178,9 @@ struct XlsxStyles {
     formats: Vec<(u32, String)>,
     xfs: Vec<String>,
     dxfs: Vec<String>,
+    data_bars: usize,
+    /// Twin rules of the data bars of the sheet being written.
+    twins: String,
     idx: HashMap<String, u32>,
 }
 impl Default for XlsxStyles {
@@ -188,6 +192,8 @@ impl Default for XlsxStyles {
             formats: vec![],
             xfs: vec![],
             dxfs: vec![],
+            data_bars: 0,
+            twins: String::new(),
             idx: HashMap::new(),
         }
     }
@@ -1040,7 +1046,10 @@ impl Ods {
         }
         let p = self.props(name, true);
         if self.x.xfs.is_empty() {
-            self.default_size = p.get("font-size").and_then(points).filter(|s| *s > 0. && *s < 410.).unwrap_or(10.);
+            let size = p.get("font-size").and_then(points).filter(|s| *s > 0. && *s < 410.).unwrap_or(10.);
+            // The lines of Calibri are somewhat lower.
+            let calibri = p.get("font-name").or(p.get("font-family")).is_some_and(|n| ["Calibri", "Carlito"].contains(&n.trim_matches(['\'', '"'])));
+            self.row_height = size.max(1.) * if calibri { 1.2524 } else { 1.28 };
         }
         let style_id = self.style_id(name);
         let font = self.font_xml(&p, false);
@@ -1308,8 +1317,9 @@ impl Ods {
                 h.breaks.0.extend((st.row.max(1)..st.row + rep).take(2000));
             }
         }
-        let default_row_height = self.default_size.max(1.) * 1.28;
-        if !fmt.fixed && fmt.height.is_some_and(|a| (a - default_row_height).abs() < 0.6) {
+        let default_row_height = self.row_height;
+        // One that fits its text and says some more, as Excel leaves them, will be fitted.
+        if !fmt.fixed && fmt.height.is_some_and(|a| (-0.6..1.3).contains(&(a - default_row_height))) {
             fmt.height = None;
         }
         if vis.as_deref().is_some_and(|v| v != b"visible") {
@@ -2173,7 +2183,7 @@ impl Ods {
             z.start_file(format!("xl/worksheets/sheet{k}.xml"), fast).map_err(|e| bad(&e))?;
             z.write_all(xml.as_bytes()).map_err(|e| bad(&e))?;
             z.write_all(h.data.as_bytes()).map_err(|e| bad(&e))?;
-            z.write_all(format!("</sheetData>{queue}{extra}{}</worksheet>", h.sparklines).as_bytes()).map_err(|e| bad(&e))?;
+            z.write_all(format!("</sheetData>{queue}{extra}{}</worksheet>", super::data_bars::ext_list(&std::mem::take(&mut self.x.twins), &h.sparklines)).as_bytes()).map_err(|e| bad(&e))?;
             if !rels.is_empty() {
                 set(&mut z, &format!("xl/worksheets/_rels/sheet{k}.xml.rels"), format!("{X}<Relationships xmlns=\"{P}\">{rels}</Relationships>").as_bytes(), true)?;
             }
@@ -2325,7 +2335,7 @@ impl Ods {
             o.push_str(&format!("<selection pane=\"{panel}\" activeCell=\"{cur}\" sqref=\"{cur}\"/>"));
         }
         o.push_str("</sheetView></sheetViews>");
-        let height = h.default_height.unwrap_or(self.default_size.max(1.) * 1.28);
+        let height = h.default_height.unwrap_or(self.row_height);
         o.push_str(&format!("<sheetFormatPr defaultRowHeight=\"{}\"", short(height)));
         if h.default_height.is_some() {
             o.push_str(" customHeight=\"1\"");
@@ -2548,8 +2558,9 @@ impl Ods {
             }
             let header_height_of = |k: &str| {
                 d.child(k).and_then(|s| s.child("header-footer-properties")).map(|x| {
-                    // At least a line of text.
-                    x.attr("min-height").and_then(points).unwrap_or(0.).max(11.5) + x.attr("margin-bottom").or(x.attr("margin-top")).and_then(points).unwrap_or(0.)
+                    // LibreOffice counts the space up to the body in it. At least a line of text.
+                    let space = x.attr("margin-bottom").or(x.attr("margin-top")).and_then(points).unwrap_or(0.);
+                    x.attr("min-height").and_then(points).unwrap_or(0.).max(11.5 + space)
                 })
             };
             header_height = (header_height_of("header-style").unwrap_or(0.), header_height_of("footer-style").unwrap_or(0.));
@@ -2629,7 +2640,11 @@ impl Ods {
                     "data-bar" => {
                         let cfvo: String = c.all_items("formatting-entry").map(threshold).collect();
                         let col = c.attr("positive-color").and_then(color_hex).unwrap_or_else(|| "638EC6".into());
-                        r = format!("<cfRule type=\"dataBar\" priority=\"{priority}\"><dataBar>{cfvo}<color rgb=\"FF{col}\"/></dataBar></cfRule>");
+                        // The rest goes in the extension of the sheet, with the same identifier.
+                        self.x.data_bars += 1;
+                        let id = format!("{{00000000-0000-4000-8000-{:012X}}}", self.x.data_bars);
+                        r = format!("<cfRule type=\"dataBar\" priority=\"{priority}\"><dataBar>{cfvo}<color rgb=\"FF{col}\"/></dataBar><extLst><ext uri=\"{{B025F937-C7B1-47D3-B67F-A62EFF666E3E}}\" xmlns:x14=\"{}\"><x14:id>{id}</x14:id></ext></extLst></cfRule>", super::data_bars::X14);
+                        self.x.twins.push_str(&super::data_bars::x14(c, &id, &sqref.join(" ")));
                     }
                     "icon-set" => {
                         let kind = c.attr("icon-set-type").unwrap_or("3Arrows");

@@ -1027,7 +1027,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 g += " draw:stroke=\"none\"";
             }
             g += &body_attrs(&t, text_box);
-            let pp = if t.vertical { "<style:paragraph-properties style:writing-mode=\"tb-rl\"/>" } else { "" };
+            let pp = if t.vertical { vertical_text(t.upwards) } else { "" };
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}{pp}", super::look::graphic_properties(&format!(" draw:textarea-horizontal-align=\"justify\"{g}"), Some(&t))));
             if text_box {
                 let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}><draw:text-box>", position(&f.bbox));
@@ -1352,4 +1352,8 @@ fn odf_text(s: &str, start: &mut bool) -> String {
     }
     release(&mut o, &mut spaces, start);
     o
+}
+/// Text that reads down or, as LibreOffice writes it, up.
+fn vertical_text(upwards: bool) -> &'static str {
+    if upwards { "<style:paragraph-properties loext:writing-mode=\"bt-lr\"/>" } else { "<style:paragraph-properties style:writing-mode=\"tb-rl\"/>" }
 }

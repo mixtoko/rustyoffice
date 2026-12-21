@@ -583,9 +583,8 @@ impl SheetView {
             if let Some(color) = color.or(force.then_some(0xFFFFFF)) {
                 o.push(Command::Rect { x: b[0] - px, y: b[1] - px, w: b[2] + px, h: b[3] + px, color });
             }
-            if let Some((k, color)) = ef.as_ref().and_then(|e| e.bar) {
-                let w = (b[2] - 4. * px) * k.clamp(0., 1.);
-                o.push(Command::Rect { x: b[0] + px, y: b[1] + px, w, h: b[3] - 3. * px, color });
+            if let Some(m) = ef.as_ref().and_then(|e| e.bar) {
+                decorations::data_bar(o, &m, b, px);
             }
             if let Some((k, i)) = ef.and_then(|e| e.icon) {
                 decorations::icon(o, k, i, b, px);

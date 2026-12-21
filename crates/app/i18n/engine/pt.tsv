@@ -41,7 +41,6 @@ los objetos incrustados (OLE) no se ven	os objetos incorporados (OLE) não são 
 no es un documento RTF	não é um documento RTF
 parte del texto usa una codificación asiática antigua que no se lee	parte do texto usa uma codificação antiga do Leste Asiático que não é lida
 el documento es demasiado grande: solo se lee una parte	o documento é demasiado grande: só é lida uma parte
-los cuadros de texto se ven como texto normal	as caixas de texto são mostradas como texto normal
 los objetos incrustados se ven como imagen	os objetos incorporados são mostrados como imagens
 los comentarios no se leen	os comentários não são lidos
 No es una hoja de Excel: le falta el libro.	Não é uma folha do Excel: falta o livro.
@@ -186,7 +185,6 @@ imagen externa no descargada	imagem externa não descarregada
 objeto incrustado no visible	objeto incorporado não mostrado
 forma antigua no visible	forma antiga não mostrada
 control de cambios mostrado como aceptado	controlo de alterações mostrado como aceite
-texto vertical de tabla mostrado en horizontal	texto vertical de tabela mostrado na horizontal
 tabla flotante colocada en el texto	tabela flutuante colocada no texto
 no se pudo leer una cabecera o un pie	não foi possível ler um cabeçalho ou um rodapé
 las macros no se ejecutan	as macros não são executadas

@@ -174,7 +174,7 @@ impl WordView {
     pub fn go_to_page(&mut self, i: usize) {
         self.scroll_to(true, self.top(i.min(self.pages.len().saturating_sub(1))) - FIGURE_SPACE as f64);
     }
-    fn origin(&self, i: usize) -> (f32, f32) {
+    pub(crate) fn origin(&self, i: usize) -> (f32, f32) {
         let w = self.pages[i].width * self.k();
         let free = self.area[2] - self.row_width().max(w);
         let column = (i % self.columns()) as f32 * (self.width * self.k() + FIGURE_SPACE);
@@ -213,7 +213,16 @@ impl WordView {
             l.rect(dx - 1., dy - 1., w * e + 2., h * e + 2., t.sheet_border);
             l.rect(dx, dy, w * e, h * e, 0xFFFFFF);
             l.push_clip(dx, dy, w * e, h * e);
-            p.paint(l, &g.commands, k * e, dx, dy);
+            let lines = if (self.extra - 12.) * k >= 50. { more::balloon_lines(g, k) } else { vec![] };
+            if lines.is_empty() {
+                p.paint(l, &g.commands, k * e, dx, dy);
+            } else {
+                // From the commented text to the margin, below the floating objects.
+                let (below, above) = g.commands.split_at(g.below.min(g.commands.len()));
+                p.paint(l, below, k * e, dx, dy);
+                p.paint(l, &lines, k * e, dx, dy);
+                p.paint(l, above, k * e, dx, dy);
+            }
             let mut overlays: Vec<Command> = g.comments.iter().map(|c| Command::Overlay { x: c.bbox[0], y: c.bbox[1], w: c.bbox[2], h: c.bbox[3], color: 0xFFC400, alpha: 0.25 }).collect();
             spelling::paint(&mut self.misspellings, i, g, self.sel.filter(|s| s.0 == s.1 && self.editing.is_some()).map(|s| s.1), k, &mut overlays);
             self.paint_forms(g, &mut overlays);
@@ -222,7 +231,8 @@ impl WordView {
             }
             let mut mark = |t: &PageText, a: usize, b: usize, color, alpha| {
                 let (xa, xb) = (edit::x_of(t, a), edit::x_of(t, b));
-                overlays.push(Command::Overlay { x: t.x + xa, y: t.y, w: (xb - xa).max(0.), h: t.h, color, alpha });
+                let [x, y, w, h] = t.part(xa, xb);
+                overlays.push(Command::Overlay { x, y, w, h, color, alpha });
             };
             let n = self.matches.partition_point(|h| h.0 < i);
             for (j, (_, v)) in self.matches[n..].iter().enumerate().take_while(|(_, h)| h.0 == i) {
@@ -244,7 +254,9 @@ impl WordView {
             }
             if let Some((_, c)) = cursor.filter(|c| c.0 == i) {
                 let g = (1.5 / k).max(1. / (k * e));
-                overlays.push(Command::Rect { x: c[0] - g / 2., y: c[1], w: g, h: c[3], color: 0x1F2328 });
+                // Lying down in turned text.
+                let (w, h) = if c[2] > 0. { (c[2], g) } else { (g, c[3]) };
+                overlays.push(Command::Rect { x: if c[2] > 0. { c[0] } else { c[0] - g / 2. }, y: if c[2] > 0. { c[1] - g / 2. } else { c[1] }, w, h, color: 0x1F2328 });
             }
             self.paint_drop(i, k, e, &mut overlays);
             p.paint(l, &overlays, k * e, dx, dy);
@@ -270,11 +282,12 @@ impl WordView {
         let (ox, oy) = self.origin(i);
         Some((i, (x - ox) / self.k(), (y - oy) / self.k()))
     }
-    fn byte_at(&self, t: &PageText, x: f32) -> usize {
+    fn byte_at(&self, t: &PageText, x: f32, y: f32) -> usize {
+        let d = t.along(x, y);
         if t.source.fixed {
-            return (x > t.x + t.w / 2.) as usize * t.shape.text.len().max(1);
+            return (d > t.length() / 2.) as usize * t.shape.text.len().max(1);
         }
-        if x >= t.x + t.w { t.shape.text.len() } else { t.shape.byte_at((x - t.x) / t.size.max(0.1)) }
+        if d >= t.length() { t.shape.text.len() } else { t.shape.byte_at(d / t.size.max(0.1)) }
     }
     fn page_pos_at(&self, x: f32, y: f32) -> Option<Pos> {
         self.pos_with(x, y, false)
@@ -294,7 +307,7 @@ impl WordView {
                 let d = |t: &PageText| far(y, t.y, t.h) * 100. + far(x, t.x, t.w);
                 d(a).total_cmp(&d(b))
             })?;
-        Some(Pos { page_idx, txt, byte: self.byte_at(t, x) })
+        Some(Pos { page_idx, txt, byte: self.byte_at(t, x, y) })
     }
     pub fn press(&mut self, x: f32, y: f32, extend: bool, times: u32) {
         self.exit_preview();
@@ -482,7 +495,7 @@ mod tests {
         let mut p = Page { width: 200., height: 100., ..Default::default() };
         for (i, (s, following)) in [("Hola", After::Nothing), (" ", After::Nothing), ("MUN", After::Nothing), ("do", After::Paragraph), ("fin", After::Paragraph)].iter().enumerate() {
             let shape = f.shape_text(&c, s);
-            p.texts.push(PageText { x: 20. * i as f32, y: 10., w: shape.width * 10., h: 12., size: 10., shape: Arc::clone(&shape), following: *following, source: Default::default() });
+            p.texts.push(PageText { turn: 0, x: 20. * i as f32, y: 10., w: shape.width * 10., h: 12., size: 10., shape: Arc::clone(&shape), following: *following, source: Default::default() });
         }
         let mut v = WordView::fresh(vec![p.clone(), p]);
         v.area = [0., 0., 600., 400.];
@@ -502,5 +515,20 @@ mod tests {
         assert_eq!(v.copy(), "MUNdo");
         v.expand_selection(Pos { page_idx: 1, txt: 1, byte: 0 }, true);
         assert_eq!(v.copy(), "Hola MUNdo");
+    }
+    /// The caret and the clicks in text that reads up or down.
+    #[test]
+    fn turned_text_is_clicked_along_its_line() {
+        let v = view();
+        let t = v.pages[0].texts[0].clone();
+        for turn in [-1, 1] {
+            let t = PageText { turn, x: 50., y: 20., w: 12., h: t.w, ..t.clone() };
+            for byte in 0..=4 {
+                let [x, y, w, h] = t.part(edit::x_of(&t, byte), edit::x_of(&t, byte));
+                assert!(w == 12. && h == 0. && x == 50. && y >= 19.99 && y <= 20.01 + t.h);
+                assert_eq!(v.byte_at(&t, x + 6., y), byte, "{turn}");
+            }
+            assert_eq!(v.byte_at(&t, 56., if turn < 0 { 0. } else { 90. }), 4);
+        }
     }
 }

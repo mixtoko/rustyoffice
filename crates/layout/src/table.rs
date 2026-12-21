@@ -32,6 +32,33 @@ pub(crate) struct LaidTable {
     pub p: u32,
 }
 
+/// Longest line of the text of a turned cell that decides the height of its row.
+const LONGEST: f32 = 250.;
+
+/// Whether a row goes on with the vertical merge of the column at `x`.
+fn continues(f: &Row, widths: &[f32], x: f32) -> bool {
+    let mut c = f.before;
+    f.cells.iter().any(|k| {
+        let at: f32 = widths.iter().take(c).sum();
+        c += k.columns;
+        k.union == UnionV::Continue && (at - x).abs() < 0.5
+    })
+}
+/// Longest line of some texts, wherever it is aligned.
+fn line_length(v: &[crate::PageText]) -> f32 {
+    let mut longest = 0f32;
+    let mut i = 0;
+    while i < v.len() {
+        let y = v[i].y;
+        let n = v[i..].iter().take_while(|t| (t.y - y).abs() < 0.5).count();
+        let line = &v[i..i + n];
+        let from = line.iter().map(|t| t.x).fold(f32::MAX, f32::min);
+        longest = longest.max(line.iter().map(|t| t.x + t.w).fold(0f32, f32::max) - from);
+        i += n;
+    }
+    longest
+}
+
 pub(crate) fn side(o: &mut Vec<Command>, l: &Option<Side>, x0: f32, y0: f32, x1: f32, y1: f32) {
     let Some(l) = l else { return };
     let dash = match l.style {
@@ -128,7 +155,7 @@ impl Engine<'_> {
             for k in &f.cells {
                 let margin = [k.margin[0] + above, k.margin[1], k.margin[2] + below, k.margin[3]];
                 let w: f32 = an.iter().skip(c).take(k.columns).sum();
-                let pieces = if k.union == UnionV::Continue {
+                let pieces = if k.union == UnionV::Continue || k.turn != 0 {
                     vec![]
                 } else {
                     self.in_cell = true;
@@ -152,6 +179,20 @@ impl Engine<'_> {
                 });
                 cx += w;
                 c += k.columns;
+            }
+            for (j, k) in f.cells.iter().enumerate().filter(|(_, k)| k.turn != 0 && k.union != UnionV::Continue) {
+                // As long as the rows it spans, if they say it; if not, as its longest line.
+                let x = m.cells[j].x;
+                let below = shown[r + 1..].iter().take_while(|f| k.union == UnionV::Start && continues(f, &an, x)).map(|f| f.height).sum::<f32>();
+                let c = &mut m.cells[j];
+                let room = m.height + below - c.margin[0] - c.margin[2];
+                let across = (c.w - k.margin[1] - k.margin[3]).max(4.);
+                let p = self.turned_cell(k, room, (f.height + below > 0., f.height > 0. && f.exact), across);
+                c.height = p.height + c.margin[0] + c.margin[2];
+                (c.pieces, c.vertical) = (vec![p], Vertical::Top);
+                if !m.exact && k.union == UnionV::No {
+                    m.height = m.height.max(c.height);
+                }
             }
             if !m.exact {
                 m.height = m.height.max(2.);
@@ -198,6 +239,43 @@ impl Engine<'_> {
         })).collect();
         let p = t.rows.first().and_then(|f| f.cells.first()).and_then(|c| c.blocks.first()).map_or(0, |b| if let Block::Paragraph(p) = b { p.id } else { 0 });
         LaidTable { x, rows, borders, p }
+    }
+
+    /// The text of a cell turned a quarter, `across` wide and at least `room` high, which the
+    /// document may have said, and be exact.
+    fn turned_cell(&mut self, k: &Cell, room: f32, (said, exact): (bool, bool), across: f32) -> Piece {
+        self.in_cell = true;
+        let mut length = room.max(4.);
+        // One inside another does not measure: each level would double the work.
+        let nested = std::mem::replace(&mut self.in_turned, true);
+        if nested && !said {
+            length = LONGEST / 4.;
+        } else if !exact && !nested {
+            // At least its longest word; if nothing says the height, its longest line.
+            let v = self.stack_up(&k.blocks, LONGEST);
+            let texts = v.iter().map(|p| &p.d.texts);
+            let least = if said { texts.flatten().map(|t| t.w).fold(0f32, f32::max) } else { texts.map(|t| line_length(t)).fold(0f32, f32::max) + 0.5 };
+            length = length.max(least.min(LONGEST));
+        }
+        self.in_cell = true;
+        let v = self.stack_up(&k.blocks, length);
+        self.in_turned = nested;
+        let total: f32 = v.iter().map(|p| p.height).sum();
+        let free = (across - total).max(0.);
+        let mut y = match k.vertical {
+            Vertical::Top => 0.,
+            Vertical::Center => free / 2.,
+            Vertical::Bottom => free,
+        };
+        let mut o = Piece::default();
+        o.height = length;
+        for p in v {
+            o.notes.extend(p.notes);
+            o.d.put(p.d, 0., y);
+            y += p.height;
+        }
+        o.d = o.d.turned(k.turn, length, across);
+        o
     }
 
     /// Splits the content of the vertical merges that start at row `i`: what does not fit in

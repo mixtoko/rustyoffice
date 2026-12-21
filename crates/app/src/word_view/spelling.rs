@@ -520,6 +520,9 @@ pub fn misspelling_spans(g: &Page, x: &Misspelling) -> Vec<(usize, f32, f32)> {
     let mut v = vec![];
     for q in x.a.0..=x.b.0.min(g.texts.len().saturating_sub(1)) {
         let t = &g.texts[q];
+        if t.turn != 0 {
+            continue;
+        }
         let begin = if q == x.a.0 { x.a.1 } else { 0 };
         let end = if q == x.b.0 { x.b.1 } else { t.shape.text.len() };
         v.push((q, t.x + edit::x_of(t, begin), t.x + edit::x_of(t, end)));
@@ -754,7 +757,7 @@ pub mod tests {
         for (s, following, lang) in chunks {
             let shape = f.shape_text(&c, s);
             let w = shape.width * 10.;
-            p.texts.push(PageText { x, y: 10., w, h: 12., size: 10., shape, following: *following, source: layout::SourcePos { lang: *lang, ..Default::default() } });
+            p.texts.push(PageText { turn: 0, x, y: 10., w, h: 12., size: 10., shape, following: *following, source: layout::SourcePos { lang: *lang, ..Default::default() } });
             x += w;
         }
         p

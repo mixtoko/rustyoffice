@@ -1809,16 +1809,7 @@ impl Xlsx {
                         x.push_str("</calcext:color-scale>");
                         x
                     }),
-                    "dataBar" => r.child("dataBar").map(|b| {
-                        let c = b.child("color").and_then(|c| self.color(c)).unwrap_or(0x638EC6);
-                        let mut x = format!("<calcext:data-bar calcext:positive-color=\"{}\" calcext:negative-color=\"#ff0000\" calcext:axis-color=\"#000000\">", hex(c));
-                        for v in b.all_items("cfvo") {
-                            let (val, kind) = threshold(v);
-                            x.push_str(&format!("<calcext:formatting-entry calcext:value=\"{}\" calcext:type=\"{kind}\"/>", escaped(&val)));
-                        }
-                        x.push_str("</calcext:data-bar>");
-                        x
-                    }),
+                    "dataBar" => r.child("dataBar").map(|b| super::data_bars::odf(r, b, w.child("extLst"), &|c| self.color(c), &threshold)),
                     "iconSet" => r.child("iconSet").map(|b| {
                         let mut x = format!("<calcext:icon-set calcext:icon-set-type=\"{}\">", escaped(b.attr("iconSet").unwrap_or("3TrafficLights1")));
                         for v in b.all_items("cfvo") {
@@ -1909,7 +1900,9 @@ impl Xlsx {
                 self.charts.push((name, c.xml));
                 (x, "Gráfico")
             } else if let Some(pic) = a.find("pic") {
-                let Some(img) = pic.find("blip").and_then(|b| b.rel("embed")).and_then(|i| rels.get(i)) else { continue };
+                let blip = pic.find("blip");
+                let svg = blip.and_then(ooxml::parts::svg_blip).and_then(|i| rels.get(i)).filter(|r| !r.external && q.part(&r.target).is_ok_and(|b| render::svg::readable(&b)));
+                let Some(img) = svg.or(blip.and_then(|b| b.rel("embed")).and_then(|i| rels.get(i))) else { continue };
                 if img.external {
                     continue;
                 }
@@ -2021,7 +2014,7 @@ impl Xlsx {
             let sep = (height * 0.25).min(18.);
             format!(
                 "<style:header-footer-properties fo:min-height=\"{}\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" {}=\"{}\"/>",
-                cm((height - sep).max(0.)),
+                cm(height),
                 if top { "fo:margin-bottom" } else { "fo:margin-top" },
                 cm(sep)
             )
@@ -2299,7 +2292,7 @@ fn find_sheet_data(b: &[u8]) -> (usize, usize) {
 }
 
 fn threshold(v: &Node) -> (String, &'static str) {
-    let val = v.attr("val").unwrap_or("0").to_string();
+    let val = v.attr("val").or(v.child("f").map(|f| f.text.trim())).unwrap_or("0").to_string();
     let t = match v.attr("type").unwrap_or("num") {
         "min" => "minimum",
         "max" => "maximum",

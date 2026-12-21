@@ -754,7 +754,14 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             x.raw(&super::look::pptx_effects(&f.look));
             x.raw("</p:spPr>");
             match &f.text {
-                Some(t) if !(f.empty && role == Role::Normal) => body(x, t, ctx, f.placeholder.is_some() && role == Role::Normal),
+                Some(t) if !(f.empty && role == Role::Normal) => {
+                    let begin = x.0.len();
+                    body(x, t, ctx, f.placeholder.is_some() && role == Role::Normal);
+                    // The box of a connector turns to leave its shapes; its label does not.
+                    if let Some(i) = x.0[begin..].find("<a:bodyPr").filter(|_| f.bbox.rot != 0. && matches!(f.kind, Kind::Connector(_))) {
+                        x.0.insert_str(begin + i + 9, " upright=\"1\"");
+                    }
+                }
                 _ if f.placeholder.is_some() && role != Role::Layout => {
                     x.raw("<p:txBody><a:bodyPr/><a:lstStyle/>");
                     // In the master, the text of the fields shows on every slide.
@@ -784,7 +791,7 @@ fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &
         let _ = write!(a, " lIns=\"{}\" tIns=\"{}\" rIns=\"{}\" bIns=\"{}\"", l.max(0), tt.max(0), r.max(0), b.max(0));
     }
     if t.vertical {
-        a += " vert=\"vert\"";
+        a += if t.upwards { " vert=\"vert270\"" } else { " vert=\"vert\"" };
     }
     a += &super::look::columns_to_pptx(t);
     match t.wrap {

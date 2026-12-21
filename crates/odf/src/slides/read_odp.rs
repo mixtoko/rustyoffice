@@ -779,7 +779,7 @@ impl<'a, 'b> Odp<'a, 'b> {
                     p.charts.push(c);
                     f.fill = None;
                     f.line = None;
-                } else if let Some(img) = image_of(e) {
+                } else if let Some(img) = image_of(e, &mut |h| self.zip.borrow_mut().read(h).is_some_and(|b| render::svg::readable(&b))) {
                     let Some(h) = img.attr("xlink:href").and_then(|h| internal_part(h, &self.zip.borrow().names)) else {
                         p.warnings.insert("las imágenes enlazadas fuera del archivo no se convierten".into());
                         return None;
@@ -1202,8 +1202,9 @@ fn class_of(c: &str) -> Option<Class> {
     })
 }
 
-/// First viewable image of a frame (skips SVG and LibreOffice's own metafiles if there is another one).
-fn image_of(e: &El) -> Option<&El> {
+/// The image of a frame: its SVG if all of it is understood; if not, the first one that is not an
+/// SVG or a metafile of LibreOffice.
+fn image_of<'a>(e: &'a El, readable: &mut dyn FnMut(&str) -> bool) -> Option<&'a El> {
     let mut imgs: Vec<&El> = e.all_items("draw:image").collect();
     for o in e.all_items("draw:object").chain(e.all_items("draw:object-ole")) {
         imgs.extend(o.all_items("draw:image"));
@@ -1212,7 +1213,9 @@ fn image_of(e: &El) -> Option<&El> {
         let h = h.to_ascii_lowercase();
         h.ends_with(".svg") || h.ends_with(".svm")
     });
-    imgs.iter().find(|i| !bad(i)).or(imgs.first()).copied()
+    let svg = |i: &&&El| i.attr("xlink:href").is_some_and(|h| h.to_ascii_lowercase().ends_with(".svg"));
+    let svg = imgs.iter().find(svg).filter(|i| imgs.len() == 1 || i.attr("xlink:href").is_some_and(|h| readable(h.trim_start_matches("./"))));
+    svg.or(imgs.iter().find(|i| !bad(i))).or(imgs.first()).copied()
 }
 
 /// Path inside the package, only if it exists there.
@@ -1429,7 +1432,9 @@ fn body_props(c: &[&El]) -> Body {
     cu.never_shrinks = a("draw:fit-to-size") == Some("false");
     cu.wrap = a("fo:wrap-option").map(|w| w != "no-wrap");
     cu.columns = super::look::columns_from_odf(c);
-    cu.vertical = matches!(prop(c, "style:paragraph-properties", "style:writing-mode"), Some("tb-rl" | "tb"));
+    let loext = prop(c, "style:paragraph-properties", "loext:writing-mode").or_else(|| a("loext:writing-mode"));
+    cu.upwards = loext == Some("bt-lr");
+    cu.vertical = cu.upwards || loext == Some("tb-rl90") || matches!(prop(c, "style:paragraph-properties", "style:writing-mode"), Some("tb-rl" | "tb"));
     cu
 }
 
