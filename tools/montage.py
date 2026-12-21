@@ -17,7 +17,7 @@ import sys
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FUENTES = os.path.join(RAIZ, "crates", "dibujo", "fuentes")
+FUENTES = os.path.join(RAIZ, "crates", "render", "fonts")
 OXIDO = "#D9622B"
 AZUL = "#3A78C2"
 
