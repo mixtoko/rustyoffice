@@ -99,8 +99,8 @@ impl App {
         if p.path.as_os_str().is_empty() {
             return self.save_as();
         }
-        // A legacy .doc/.xls is not overwritten: offer the modern format.
-        if crate::formats::legacy(&p.path) {
+        // A legacy .doc/.xls or an .rtf is not overwritten: offer the modern format.
+        if crate::formats::read_only(&p.path) {
             return self.save_as();
         }
         if !p.is_modified() {
@@ -173,7 +173,7 @@ impl App {
             (false, _) => crate::formats::TEXT_EXTS,
         };
         let mut path = path;
-        let legacy = crate::formats::legacy(Path::new(&format!("x.{custom}")));
+        let legacy = crate::formats::read_only(Path::new(&format!("x.{custom}")));
         if ext.is_empty() || crate::formats::legacy(&path) || ext != custom && !valid.contains(&ext.as_str()) {
             let e = if custom.is_empty() || legacy { valid[0].to_string() } else { custom.clone() };
             let mut n = path.into_os_string();

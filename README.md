@@ -33,7 +33,7 @@
 | **RustyDraw** | drawings and diagrams | `.odg` (also opens `.otg` and `.fodg`) |
 | **RustyOffice** | launcher | new document, open, recent files |
 
-Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed.
+Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="The RustyOffice launcher with recent files"></p>
 
@@ -274,7 +274,7 @@ Contributions are welcome in English or Spanish: see [CONTRIBUTING.md](CONTRIBUT
 - `tools/compare_libreoffice.py` produces the comparison above; `tools/screenshots.sh` takes the screenshots in `docs/images` from the sample documents written by `tools/samples.py`.
 
 ## Architecture
-A Cargo workspace of small crates: `ooxml` (ZIP, XML, themes, formats) → `hoja` (spreadsheets), `documento` (text documents) and `presentacion` (slides) → `maquetacion` (page layout) → `dibujo` (CPU rendering, no GPU) and `pdf` → `app` (windows, input, the four apps). `odf` and `binario` translate OpenDocument and legacy files to OOXML in memory; `ecuaciones` lays out equations and `ortografia` checks spelling.
+A Cargo workspace of small crates: `ooxml` (ZIP, XML, themes, formats) → `spreadsheet`, `document` (text documents) and `presentation` (slides) → `layout` (pages) → `render` (CPU rendering, no GPU) and `pdf` → `app` (windows, input, the four apps). `odf` and `binary` translate OpenDocument, legacy files and RTF to OOXML in memory; `equations` lays out equations and `spellcheck` checks spelling.
 
 ## Support
 If RustyOffice saves you time, you can support it on Ko-fi.

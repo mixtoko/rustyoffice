@@ -15,14 +15,19 @@ impl Render for Cells {
         (mime == clip::HTML).then(|| self.0.html().into_bytes())
     }
 }
-/// Copied text of a document, as HTML with its tables.
+/// Copied text of a document, as HTML and RTF with its tables.
 pub(super) struct Prose(pub document::edit::Excerpt);
 impl Render for Prose {
     fn formats(&self) -> Vec<&'static str> {
-        vec![clip::HTML]
+        vec![clip::HTML, clip::RTF]
     }
     fn render(&self, mime: &str) -> Option<Vec<u8>> {
-        (mime == clip::HTML && !self.0.is_empty()).then(|| self.0.html().into_bytes())
+        match mime {
+            _ if self.0.is_empty() => None,
+            clip::HTML => Some(self.0.html().into_bytes()),
+            clip::RTF => Some(self.0.rtf().into_bytes()),
+            _ => None,
+        }
     }
 }
 /// A picture copied as it is, and as PNG for programs that only take that.
@@ -128,7 +133,7 @@ impl App {
         }
         match text {
             Some(s) => {
-                let h = if self.wants_html() { c.html() } else { None };
+                let h = if self.wants_html() { c.html().or_else(|| c.rtf_as_html()) } else { None };
                 self.paste_with(&s, h);
             }
             None => {

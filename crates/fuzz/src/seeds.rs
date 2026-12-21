@@ -270,5 +270,6 @@ pub fn binary() -> Vec<Vec<u8>> {
         include_bytes!("../../binary/tests/fixtures/mixed.doc").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.xls").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.ppt").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/mixed.rtf").to_vec(),
     ]
 }

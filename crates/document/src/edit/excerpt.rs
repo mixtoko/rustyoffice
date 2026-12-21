@@ -122,6 +122,10 @@ impl Excerpt {
         crate::export::html_blocks(&self.0, &mut o);
         format!("<html><head><meta charset=\"utf-8\"></head><body><!--StartFragment-->{}<!--EndFragment--></body></html>", o.trim_end())
     }
+    /// RTF, which LibreOffice, Word and WordPad take before HTML.
+    pub fn rtf(&self) -> String {
+        crate::rtf::blocks(&self.0)
+    }
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
@@ -170,6 +174,9 @@ mod tests {
         assert!(h.contains("<td rowspan=\"2\" style=\"background:#FFFF00\"><p>a1</p></td>"), "{h}");
         assert!(h.contains("<td colspan=\"2\"><p>ancha</p></td>"), "whole rows, not cut cells: {h}");
         assert!(!h.contains("a4") && !h.contains("Después"), "{h}");
+        let r = e.excerpt((pos_at(&e, 0, 6), pos_at(&e, 5, 3))).rtf();
+        assert!(r.starts_with("{\\rtf1") && r.contains("\\clvmgf") && r.contains("ancha") && !r.contains("a4"), "{r}");
+        assert!(!e.excerpt((pos_at(&e, 0, 0), pos_at(&e, 0, 5))).rtf().contains("\\par\n"), "part of a line stays in the line");
         assert_eq!(h.matches("<tr>").count(), 3);
         // Within one cell there is no table.
         let h = e.excerpt((pos_at(&e, 4, 0), pos_at(&e, 4, 2))).html();

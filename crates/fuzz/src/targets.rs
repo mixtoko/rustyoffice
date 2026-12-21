@@ -341,7 +341,7 @@ impl Runner {
     fn binary(&mut self, b: &[u8]) -> bool {
         let _ = binary::kind(b);
         let mut ok = false;
-        if let Ok(c) = binary::doc::to_docx(b) {
+        for c in [binary::doc::to_docx(b), binary::rtf::to_docx(b)].into_iter().flatten() {
             ok = true;
             if let Ok(mut q) = Package::from_bytes(c.bytes) {
                 if let Some((part, n)) = q.primary().ok().and_then(|p| q.xml(&p).ok().map(|n| (p, n))) {

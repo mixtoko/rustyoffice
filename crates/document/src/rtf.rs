@@ -74,7 +74,8 @@ impl Tables {
 }
 
 struct Rtf<'a> {
-    d: &'a Document,
+    /// `None` for blocks without their document: fields and notes are left out.
+    d: Option<&'a Document>,
     t: Tables,
     o: String,
 }
@@ -98,6 +99,7 @@ impl Rtf<'_> {
         self.o.push('}');
     }
     fn paragraph(&mut self, p: &Paragraph, in_table: bool, last_in_cell: bool, level: u8) {
+        let no_data = Default::default();
         self.o.push_str("\\pard\\plain");
         if in_table {
             self.o.push_str("\\intbl");
@@ -156,10 +158,10 @@ impl Rtf<'_> {
                 RunContent::ColumnBreak if !in_table => self.o.push_str("\\column "),
                 RunContent::PageNum => self.o.push_str("{\\field{\\*\\fldinst PAGE}{\\fldrslt 1}}"),
                 RunContent::PageCount => self.o.push_str("{\\field{\\*\\fldinst NUMPAGES}{\\fldrslt 1}}"),
-                RunContent::Field(f) => self.chunk(&t.prop, &f.value(&self.d.field_data, crate::lang::name(t.prop.lang).as_deref().unwrap_or("es-ES"))),
+                RunContent::Field(f) => self.chunk(&t.prop, &f.value(self.d.map_or(&no_data, |d| &d.field_data), crate::lang::name(t.prop.lang).as_deref().unwrap_or("es-ES"))),
                 // Notes inside notes or too deep are left out.
                 RunContent::Note(i) if level == 0 => {
-                    if let Some(n) = self.d.notes.get(*i) {
+                    if let Some(n) = self.d.and_then(|d| d.notes.get(*i)) {
                         let _ = write!(self.o, "{{\\super\\chftn}}{{\\footnote{} \\pard\\plain{{\\super\\chftn}} ", if n.final_ { "\\ftnalt" } else { "" });
                         self.blocks(&n.blocks, false, 1);
                         self.o.push('}');
@@ -267,7 +269,7 @@ fn table_text(t: &Table, s: &mut String, level: u8) {
 
 /// The whole document in RTF.
 pub fn rtf(d: &Document) -> String {
-    let mut r = Rtf { d, t: Tables::default(), o: String::new() };
+    let mut r = Rtf { d: Some(d), t: Tables::default(), o: String::new() };
     if let Some(s) = d.sections.first() {
         let _ = writeln!(r.o, "\\paperw{}\\paperh{}\\margt{}\\margr{}\\margb{}\\margl{}", tw(s.width), tw(s.height), tw(s.margin[0]), tw(s.margin[1]), tw(s.margin[2]), tw(s.margin[3]));
     }
@@ -281,6 +283,22 @@ pub fn rtf(d: &Document) -> String {
         r.o.push('\n');
         r.blocks(&s.blocks, false, 0);
     }
+    r.end()
+}
+/// Some blocks in RTF, for the clipboard: no page, no notes.
+pub fn blocks(v: &[Block]) -> String {
+    let mut r = Rtf { d: None, t: Tables::default(), o: String::new() };
+    r.blocks(v, false, 0);
+    // Part of a paragraph is pasted into the line, without a new one.
+    if let ([Block::Paragraph(_)], Some(n)) = (v, r.o.strip_suffix("\\par\n").map(str::len)) {
+        r.o.truncate(n);
+    }
+    r.end()
+}
+impl Rtf<'_> {
+/// The whole file: the tables that gathered while writing go before the text.
+fn end(self) -> String {
+    let mut r = self;
     let mut header = String::from("{\\rtf1\\ansi\\ansicpg1252\\deff0\\uc1\n{\\fonttbl");
     if r.t.fonts.is_empty() {
         r.t.fonts.push("Calibri".into());
@@ -298,6 +316,7 @@ pub fn rtf(d: &Document) -> String {
     header.push_str(&r.o);
     header.push_str("}\n");
     header
+}
 }
 
 #[cfg(test)]

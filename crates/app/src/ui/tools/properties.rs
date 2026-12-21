@@ -41,7 +41,7 @@ pub(in crate::ui) fn from_tab(p: &Tab) -> Properties {
     from_file(&p.path)
 }
 fn from_file(r: &Path) -> Properties {
-    if r.as_os_str().is_empty() || crate::formats::legacy(r) {
+    if r.as_os_str().is_empty() || crate::formats::read_only(r) {
         return Properties::default();
     }
     Package::open(r).map(|mut q| props::read(&mut q)).unwrap_or_default()

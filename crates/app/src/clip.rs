@@ -6,6 +6,8 @@
 use std::sync::{Arc, OnceLock};
 
 pub const HTML: &str = "text/html";
+/// Rich text for programs that take it before HTML.
+pub const RTF: &str = "text/rtf";
 pub const PNG: &str = "image/png";
 /// Shapes from RustyImpress or RustyDraw, to paste them still editable in another window.
 pub const SHAPES: &str = "application/x-rustyoffice-shapes";
@@ -126,6 +128,21 @@ pub trait Source {
             return None;
         }
         decode_text(&self.read(HTML)?)
+    }
+    /// RTF from a program that offers no HTML (WordPad, TextEdit), as HTML.
+    fn rtf_as_html(&mut self) -> Option<String> {
+        if !self.has(RTF) {
+            return None;
+        }
+        let b = self.read(RTF)?;
+        guarded(|| {
+            let c = binary::rtf::to_docx(&b).ok()?;
+            let mut q = ooxml::Package::from_bytes(c.bytes).ok()?;
+            let part = q.primary().ok()?;
+            let n = q.xml(&part).ok()?;
+            let d = document::Document::read(&mut q, &part, &n, &mut Default::default()).ok()?;
+            Some(document::export::html(&d, ""))
+        })
     }
 }
 
