@@ -789,7 +789,8 @@ mod tests {
         assert_eq!(e.paint_format(&mut l, 0, r("F1:I2"), &look).unwrap(), r("F1:I2"));
         assert!(bold(&l, "F2") && !bold(&l, "G2") && bold(&l, "H1"));
         assert_eq!(e.paint_format(&mut l, 0, r("F9"), &look).unwrap(), r("F9:G9"));
-        e.paint_format(&mut l, 0, Range { f0: 0, c0: 20, f1: MAX_ROWS - 1, c1: 20 }, &Look::of(&l.sheets[0], r("A3"))).unwrap();
+        let look = Look::of(&l.sheets[0], r("A3"));
+        e.paint_format(&mut l, 0, Range { f0: 0, c0: 20, f1: MAX_ROWS - 1, c1: 20 }, &look).unwrap();
         assert!(bold(&l, "U90000"));
         (0..3).for_each(|_| drop(e.undo(&mut l, false)));
         e.delete_many(&mut l, 0, &v).unwrap();
