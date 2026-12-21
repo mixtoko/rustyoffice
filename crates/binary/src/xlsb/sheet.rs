@@ -42,7 +42,7 @@ fn bits(o: &mut String, v: u32, k: &[(u32, &str)]) {
     }
 }
 
-pub fn read<'a>(book: &Book, b: &'a [u8], budget: &mut usize, warnings: &mut Vec<String>) -> String {
+pub fn read<'a>(book: &Book, b: &'a [u8], budget: &mut usize, lost: &mut usize, warnings: &mut Vec<String>) -> String {
     let mut parts: [String; 13] = Default::default();
     let mut o = String::new();
     // Formulas that several cells share, by the cell they are in; true if it is of an array.
@@ -61,7 +61,7 @@ pub fn read<'a>(book: &Book, b: &'a [u8], budget: &mut usize, warnings: &mut Vec
                 continue;
             }
             next_column = column + 1;
-            flush(&mut o, book, last.take(), &shared, budget);
+            flush(&mut o, book, last.take(), &shared, budget, lost);
             let v = d.get(4..).unwrap_or(&[]);
             let mut c = Cell { row: r, column, style: u32_(d, 0) & 0xFF_FFFF, ..Default::default() };
             // Where the formula begins, after the value.
@@ -99,7 +99,7 @@ pub fn read<'a>(book: &Book, b: &'a [u8], budget: &mut usize, warnings: &mut Vec
         }
         match t {
             0 => {
-                flush(&mut o, book, last.take(), &shared, budget);
+                flush(&mut o, book, last.take(), &shared, budget, lost);
                 let r = u32_(d, 0);
                 if row.is_some() {
                     o.push_str("</row>");
@@ -283,7 +283,7 @@ pub fn read<'a>(book: &Book, b: &'a [u8], budget: &mut usize, warnings: &mut Vec
             _ => {}
         }
     }
-    flush(&mut o, book, last, &shared, budget);
+    flush(&mut o, book, last, &shared, budget, lost);
     if row.is_some() {
         o.push_str("</row>");
     }
@@ -315,15 +315,17 @@ fn rk(v: u32) -> f64 {
     if v & 1 != 0 { n / 100. } else { n }
 }
 
-fn flush(o: &mut String, book: &Book, c: Option<Cell>, shared: &HashMap<(u32, u32), (Tokens, bool)>, budget: &mut usize) {
+fn flush(o: &mut String, book: &Book, c: Option<Cell>, shared: &HashMap<(u32, u32), (Tokens, bool)>, budget: &mut usize, lost: &mut usize) {
     let Some(c) = c else { return };
     let mut f = None;
     if let Some(t) = c.formula {
+        let follows = t.elsewhere().and_then(|k| shared.get(&k)).is_some_and(|s| s.1);
         f = match t.elsewhere() {
             // The other cells of an array only have their value.
             Some(k) => shared.get(&k).filter(|s| !s.1).and_then(|s| translate(book, &s.0, (c.row, c.column), budget)),
             None => translate(book, &t, (c.row, c.column), budget),
         };
+        *lost += (f.is_none() && !follows) as usize;
     }
     o.push_str("<c r=\"");
     letters(o, c.column);

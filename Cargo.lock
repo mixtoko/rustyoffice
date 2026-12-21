@@ -1883,6 +1883,7 @@ name = "pdf"
 version = "0.2.0"
 dependencies = [
  "document",
+ "encryption",
  "flate2",
  "image",
  "layout",

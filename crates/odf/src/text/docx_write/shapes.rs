@@ -1,0 +1,41 @@
+//! Drawing shapes in a DOCX: `wps:wsp`, and `wpg:wgp` for the groups.
+use super::*;
+use crate::slides::model::Kind;
+use crate::slides::write_pptx::in_text;
+
+struct Host<'w, 'd, 'r> {
+    w: &'w mut DocxWriter<'d>,
+    rels: &'r mut Rels,
+    texts: &'w [(u32, Vec<Block>)],
+}
+impl in_text::Host for Host<'_, '_, '_> {
+    fn text(&mut self, id: u32) -> Option<String> {
+        let blocks = &self.texts.iter().find(|t| t.0 == id)?.1;
+        let mut b = String::new();
+        let saved = self.w.change.take();
+        self.w.blocks(blocks, &mut b, self.rels);
+        self.w.change = saved;
+        if !b.ends_with("</w:p>") {
+            b.push_str("<w:p/>");
+        }
+        Some(b)
+    }
+    fn image(&mut self, m: usize) -> Option<String> {
+        self.w.middle(m, self.rels)
+    }
+    fn next(&mut self) -> u32 {
+        self.w.docpr += 1;
+        self.w.docpr - 1
+    }
+}
+
+impl DocxWriter<'_> {
+    pub(super) fn figure(&mut self, f: &Figure, rels: &mut Rels) -> String {
+        let s = &f.shape;
+        let group = matches!(s.kind, Kind::Group(_));
+        let g = in_text::graphic(s, &mut Host { w: self, rels, texts: &f.texts });
+        let name = if s.name.is_empty() { format!("{} {}", if group { "Grupo" } else { "Forma" }, self.docpr) } else { s.name.clone() };
+        let d = self.drawing(s.bbox.w.max(0), s.bbox.h.max(0), f.anchor.as_ref(), &name, s.description.as_deref().unwrap_or(""), &g);
+        format!("<mc:AlternateContent><mc:Choice Requires=\"{}\">{d}</mc:Choice></mc:AlternateContent>", if group { "wpg" } else { "wps" })
+    }
+}

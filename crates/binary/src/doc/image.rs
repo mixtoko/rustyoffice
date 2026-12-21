@@ -113,9 +113,13 @@ pub(crate) fn placeable(r: [i32; 4], emu: i32) -> Vec<u8> {
 /// A DIB has no BMP file header: one is added.
 pub(crate) fn bmp(d: &[u8]) -> Vec<u8> {
     let header = u32_(d, 0) as usize;
-    let bits = u16_(d, 14);
+    // The header of OS/2 is shorter, and its colours take 3 bytes.
+    let old = header == 12;
+    let bits = u16_(d, if old { 10 } else { 14 });
     let used = u32_(d, 32) as usize;
-    let palette = if bits <= 8 {
+    let palette = if old {
+        if bits <= 8 { 3 << bits } else { 0 }
+    } else if bits <= 8 {
         4 * if used > 0 { used.min(256) } else { 1 << bits }
     } else if u32_(d, 16) == 3 {
         12

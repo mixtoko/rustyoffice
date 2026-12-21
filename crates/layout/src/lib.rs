@@ -1,4 +1,5 @@
 //! Splits a Word document into pages. Measurements in points.
+mod art;
 mod formula;
 mod hyphenation;
 mod pages;
@@ -81,6 +82,8 @@ pub struct PageObject {
 pub struct Page {
     pub width: f32,
     pub height: f32,
+    /// Margins of its section: top, right, bottom, left.
+    pub margin: [f32; 4],
     pub commands: Vec<Command>,
     pub texts: Vec<PageText>,
     pub links: Vec<PageLink>,

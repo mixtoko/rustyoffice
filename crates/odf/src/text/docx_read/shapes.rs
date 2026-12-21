@@ -1,0 +1,156 @@
+//! Drawing shapes of a DOCX, read by the reader of presentations: `wps:wsp` and `wpg:wgp` are the
+//! shapes and groups of a slide with other names. Their text is read as the rest of the document.
+use super::*;
+use crate::slides::read_pptx::in_text;
+
+/// Most shapes of a group, and most depth.
+const MAX_IN_GROUP: usize = 20_000;
+const MAX_DEPTH: usize = 30;
+
+/// A text box as such: a rectangle without anything that a frame of ODF cannot have.
+pub(super) fn is_text_box(w: &E) -> bool {
+    let Some(sp) = w.child("wps:spPr") else { return true };
+    let plain_fill = sp.elems().all(|x| !matches!(x.n.as_str(), "a:gradFill" | "a:blipFill" | "a:pattFill" | "a:custGeom"));
+    let rect = sp.child("a:prstGeom").is_none_or(|g| g.attr("prst") == Some("rect"));
+    let turned = sp.child("a:xfrm").is_some_and(|x| ["rot", "flipH", "flipV"].iter().any(|k| x.attr(k).is_some_and(|v| v != "0" && v != "false")));
+    let dashed = sp.child("a:ln").is_some_and(|l| l.child("a:prstDash").is_some_and(|d| d.attr("val") != Some("solid")));
+    let theme = w.child("wps:style").is_some() || sp.find("a:schemeClr").is_some() || sp.find("a:alpha").is_some();
+    let vertical = w.child("wps:bodyPr").is_some_and(|b| b.attr("vert").is_some_and(|v| v != "horz") || b.attr("anchor").is_some_and(|a| a != "t"));
+    let tables = || w.path(&["wps:txbx", "w:txbxContent"]).is_some_and(|t| t.child("w:tbl").is_some());
+    rect && !turned && ((plain_fill && !dashed && !theme && !vertical) || tables())
+}
+
+/// The shape with the names of a slide; the text of each one is left apart, numbered.
+fn slide<'e>(e: &'e E, texts: &mut Vec<&'e E>, n: &mut u32, lost: &mut bool, depth: usize) -> Option<E> {
+    *n += 1;
+    if *n as usize > MAX_IN_GROUP || depth > MAX_DEPTH {
+        *lost = true;
+        return None;
+    }
+    let new = |n: &str, h: Vec<H>| E { n: n.into(), a: vec![], h };
+    let id = |e: Option<&E>, k: usize| {
+        let mut a = vec![("id".to_string(), k.to_string())];
+        a.extend(e.into_iter().flat_map(|e| &e.a).filter(|x| matches!(x.0.as_str(), "name" | "descr")).cloned());
+        H::E(E { n: "p:cNvPr".into(), a, h: vec![] })
+    };
+    match e.n.as_str() {
+        "wpg:wgp" | "wpg:grpSp" => {
+            let mut r = new("p:grpSp", vec![H::E(new("p:nvGrpSpPr", vec![id(e.child("wpg:cNvPr"), 0)]))]);
+            for c in e.elems() {
+                if c.is("wpg:grpSpPr") {
+                    let mut c = c.clone();
+                    c.n = "p:grpSpPr".into();
+                    r.h.push(H::E(c));
+                } else if let Some(c) = slide(c, texts, n, lost, depth + 1) {
+                    r.h.push(H::E(c));
+                }
+            }
+            Some(r)
+        }
+        "wps:wsp" => {
+            let line = e.child("wps:cNvCnPr").is_some();
+            let text = e.path(&["wps:txbx", "w:txbxContent"]);
+            if let Some(t) = text {
+                texts.push(t);
+            }
+            let mut r = new(if line && text.is_none() { "p:cxnSp" } else { "p:sp" }, vec![H::E(new("p:nvSpPr", vec![id(e.child("wps:cNvPr"), text.map_or(0, |_| texts.len()))]))]);
+            for (from, to) in [("wps:spPr", "p:spPr"), ("wps:style", "p:style")] {
+                if let Some(c) = e.child(from) {
+                    let mut c = c.clone();
+                    c.n = to.into();
+                    r.h.push(H::E(c));
+                }
+            }
+            if text.is_some() {
+                let mut body = e.child("wps:bodyPr").cloned().unwrap_or_default();
+                body.n = "a:bodyPr".into();
+                let sign = new("a:p", vec![H::E(new("a:r", vec![H::E(new("a:t", vec![H::T("x".into())]))]))]);
+                r.h.push(H::E(new("p:txBody", vec![H::E(body), H::E(sign)])));
+            }
+            Some(r)
+        }
+        "pic:pic" => {
+            // The numbers of the pictures would be taken for those of the texts.
+            let mut r = e.clone();
+            for h in &mut r.h {
+                if let H::E(c) = h {
+                    if c.is("pic:nvPicPr") {
+                        *c = new("p:nvPicPr", vec![id(c.child("pic:cNvPr"), 0)]);
+                    }
+                }
+            }
+            Some(r)
+        }
+        "mc:AlternateContent" => choose(e)?.elems().find_map(|c| slide(c, texts, n, lost, depth + 1)),
+        "wpg:graphicFrame" | "wpg:contentPart" => {
+            *lost = true;
+            None
+        }
+        _ => None,
+    }
+}
+
+impl L<'_> {
+    /// A shape or group: `e` is `wps:wsp` or `wpg:wgp`.
+    pub(super) fn figure(&mut self, e: &E, size: (f32, f32), anchor: Option<Anchor>, name: &str, description: String) -> Option<Ins> {
+        let (mut texts, mut n, mut lost) = (vec![], 0, false);
+        let mut tree = slide(e, &mut texts, &mut n, &mut lost, 0)?;
+        // Without a box of its own, it is that of the drawing.
+        let points = |v: f32| ((v as f64 * 12_700.) as i64).to_string();
+        for p in tree.h.iter_mut().filter_map(|h| if let H::E(c) = h { Some(c) } else { None }).filter(|c| c.is("p:spPr") && c.child("a:xfrm").is_none()) {
+            let ext = E { n: "a:ext".into(), a: vec![("cx".into(), points(size.0)), ("cy".into(), points(size.1))], h: vec![] };
+            p.h.insert(0, H::E(E { n: "a:xfrm".into(), a: vec![], h: vec![H::E(ext)] }));
+        }
+        if lost {
+            self.doc.warn("Alguna forma de un grupo no se guarda en ODT.");
+        }
+        let node = super::super::formulas::node(&E { n: "p:spTree".into(), a: vec![], h: vec![H::E(tree)] })?;
+        if self.shapes.is_none() {
+            let theme = self.theme_path.clone().and_then(|p| self.q.xml(&p).ok());
+            self.shapes = in_text::Shapes::new(self.bytes, theme);
+        }
+        let rels = &self.rels;
+        let s = self.shapes.as_mut()?;
+        let read = s.read(node, &|id| rels.get(id).filter(|r| !r.external).map(|r| r.target.clone()));
+        let notes = s.warnings();
+        for w in notes {
+            let mut c = w.chars();
+            let w: String = c.next().into_iter().flat_map(|f| f.to_uppercase()).chain(c).chain(['.']).collect();
+            self.doc.warn(&w);
+        }
+        let Some(mut shape) = read else {
+            self.doc.warn("Alguna forma de dibujo no se guarda en ODT.");
+            return None;
+        };
+        // The pictures, each with its index in the document.
+        let mut used = std::collections::BTreeSet::new();
+        let seen = std::cell::RefCell::new(&mut used);
+        super::super::odt_read::remap(&mut shape, &|i| {
+            seen.borrow_mut().insert(i);
+            i
+        });
+        let mut own = HashMap::new();
+        for i in used {
+            let Some(path) = self.shapes.as_ref().and_then(|s| s.medium(i)).map(String::from) else { continue };
+            if let Some(m) = self.medium_at(path) {
+                own.insert(i, m);
+            }
+        }
+        super::super::odt_read::remap(&mut shape, &|i| own.get(&i).copied().unwrap_or(usize::MAX));
+        shape.name = name.to_string();
+        shape.description = Some(description).filter(|d| !d.is_empty());
+        let mut with_text = vec![];
+        super::super::odt_read::each(&mut shape, &mut |f| {
+            f.link = None;
+            f.id = f.id.filter(|i| *i > 0 && f.text.is_some());
+            if let Some(t) = &mut f.text {
+                t.paragraphs.clear();
+            }
+            with_text.extend(f.id);
+        });
+        let fields = std::mem::take(&mut self.fields);
+        let texts = with_text.into_iter().filter_map(|i| Some((i, self.blocks(texts.get(i as usize - 1)?)))).collect();
+        self.fields = fields;
+        Some(Ins::Figure(Box::new(Figure { shape, texts, anchor })))
+    }
+}

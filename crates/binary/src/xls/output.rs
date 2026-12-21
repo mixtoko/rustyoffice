@@ -1,5 +1,6 @@
 //! Writes the workbook read from BIFF as a minimal XLSX that `spreadsheet` understands.
 use super::formula::error;
+use super::objects::{drawing, Media};
 use super::{Cell, Str, Formula, Sheet, Workbook, Value, Xf};
 use crate::write::{col, xml_escape, num, Zip};
 use crate::{Converted, ConvResult};
@@ -10,8 +11,19 @@ const NS: &str = r#"xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/
 const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
 
+pub(super) const PATTERNS: [&str; 19] = [
+    "none", "solid", "mediumGray", "darkGray", "lightGray", "darkHorizontal", "darkVertical", "darkDown", "darkUp",
+    "darkGrid", "darkTrellis", "lightHorizontal", "lightVertical", "lightDown", "lightUp", "lightGrid",
+    "lightTrellis", "gray125", "gray0625",
+];
+
+pub(super) const STROKES: [&str; 14] = [
+    "", "thin", "medium", "dashed", "dotted", "thick", "double", "hair", "mediumDashed", "dashDot", "mediumDashDot",
+    "dashDotDot", "mediumDashDotDot", "slantDashDot",
+];
+
 pub fn xlsx(l: &Workbook) -> ConvResult {
-    let sheets: Vec<usize> = (0..l.sheets.len()).filter(|&i| l.sheets[i].kind == 0).collect();
+    let sheets: Vec<usize> = (0..l.sheets.len()).filter(|&i| l.sheets[i].kind == 0 || !l.sheets[i].drawing.objects.is_empty()).collect();
     if sheets.is_empty() {
         return Err("El libro de Excel no tiene hojas de cálculo que se puedan abrir.".into());
     }
@@ -23,7 +35,7 @@ pub fn xlsx(l: &Workbook) -> ConvResult {
     if l.f1904 {
         workbook.push_str("<workbookPr date1904=\"1\"/>");
     }
-    // Position of each BIFF sheet in the XLSX (chart sheets do not get through).
+    // Position of each BIFF sheet in the XLSX (macro sheets do not get through).
     let mut position: HashMap<usize, usize> = HashMap::new();
     for (k, &i) in sheets.iter().enumerate() {
         position.insert(i, k);
@@ -86,10 +98,17 @@ pub fn xlsx(l: &Workbook) -> ConvResult {
     let _ = write!(wrels, "<Relationship Id=\"rId{}\" Type=\"{REL}styles\" Target=\"styles.xml\"/>", k + 1);
     let _ = write!(wrels, "<Relationship Id=\"rId{}\" Type=\"{REL}sharedStrings\" Target=\"sharedStrings.xml\"/></Relationships>", k + 2);
 
+    let mut media = Media::new(&l.art);
     for (k, &i) in sheets.iter().enumerate() {
         let n = k + 1;
         let h = &l.sheets[i];
-        let (x, rels, extra) = sheet(l, h, n, k == active);
+        let art = drawing(l, h, &mut media);
+        let (x, rels, extra) = sheet(l, h, n, k == active, art.is_some());
+        if let Some((x, rels)) = art {
+            z.set(&format!("xl/drawings/drawing{n}.xml"), x.as_bytes())?;
+            z.set(&format!("xl/drawings/_rels/drawing{n}.xml.rels"), format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">{rels}</Relationships>").as_bytes())?;
+            let _ = write!(kinds, "<Override PartName=\"/xl/drawings/drawing{n}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.drawing+xml\"/>");
+        }
         z.set(&format!("xl/worksheets/sheet{n}.xml"), x.as_bytes())?;
         if let Some(r) = rels {
             z.set(&format!("xl/worksheets/_rels/sheet{n}.xml.rels"), r.as_bytes())?;
@@ -100,6 +119,22 @@ pub fn xlsx(l: &Workbook) -> ConvResult {
             }
             z.set(&name, b.as_bytes())?;
         }
+    }
+    for (n, x) in &media.charts {
+        z.set(&format!("xl/charts/{n}"), x.as_bytes())?;
+        let _ = write!(kinds, "<Override PartName=\"/xl/charts/{n}\" ContentType=\"application/vnd.openxmlformats-officedocument.drawingml.chart+xml\"/>");
+    }
+    for ext in ["png", "jpeg", "bmp", "tiff", "emf", "wmf"] {
+        if media.parts.iter().any(|p| p.0.ends_with(ext)) {
+            let kind = if matches!(ext, "emf" | "wmf") { format!("x-{ext}") } else { ext.into() };
+            kinds = kinds.replacen("<Override ", &format!("<Default Extension=\"{ext}\" ContentType=\"image/{kind}\"/><Override "), 1);
+        }
+    }
+    for (n, b) in &media.parts {
+        z.set(&format!("xl/media/{n}"), b)?;
+    }
+    for w in &media.warnings {
+        warning(&mut warnings, w);
     }
     kinds.push_str("</Types>");
     z.set("[Content_Types].xml", kinds.as_bytes())?;
@@ -201,11 +236,6 @@ fn styles(l: &Workbook) -> String {
         });
         ids.push((go_to, ib));
     }
-    const PATTERNS: [&str; 19] = [
-        "none", "solid", "mediumGray", "darkGray", "lightGray", "darkHorizontal", "darkVertical", "darkDown", "darkUp",
-        "darkGrid", "darkTrellis", "lightHorizontal", "lightVertical", "lightDown", "lightUp", "lightGrid",
-        "lightTrellis", "gray125", "gray0625",
-    ];
     let _ = write!(o, "<fills count=\"{}\">", fills.len());
     for (p, a, b) in &fills {
         let _ = write!(o, "<fill><patternFill patternType=\"{}\">", PATTERNS[*p as usize]);
@@ -218,10 +248,6 @@ fn styles(l: &Workbook) -> String {
         o.push_str("</patternFill></fill>");
     }
     o.push_str("</fills>");
-    const STROKES: [&str; 14] = [
-        "", "thin", "medium", "dashed", "dotted", "thick", "double", "hair", "mediumDashed", "dashDot", "mediumDashDot",
-        "dashDotDot", "mediumDashDotDot", "slantDashDot",
-    ];
     let _ = write!(o, "<borders count=\"{}\">", borders.len());
     for b in &borders {
         o.push_str("<border");
@@ -290,7 +316,11 @@ fn styles(l: &Workbook) -> String {
         }
         o.push_str("</xf>");
     }
-    o.push_str("</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles></styleSheet>");
+    o.push_str("</cellXfs><cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/></cellStyles>");
+    if !l.dxfs.is_empty() {
+        let _ = write!(o, "<dxfs count=\"{}\">{}</dxfs>", l.dxfs.len(), l.dxfs.concat());
+    }
+    o.push_str("</styleSheet>");
     o
 }
 
@@ -354,7 +384,7 @@ fn cell(o: &mut String, f: u16, c: u16) {
     let _ = write!(o, "{}", f as u32 + 1);
 }
 
-fn range(o: &mut String, r: [u16; 4]) {
+pub(super) fn range(o: &mut String, r: [u16; 4]) {
     cell(o, r[0], r[2]);
     if r[0] != r[1] || r[2] != r[3] {
         o.push(':');
@@ -420,7 +450,7 @@ fn value(o: &mut String, l: &Workbook, v: &Value, s: &str, f: Option<&Formula>) 
 }
 
 /// XML of the sheet, its relationships and attached parts (comments).
-fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool) -> (String, Option<String>, Vec<(String, String)>) {
+fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String, Option<String>, Vec<(String, String)>) {
     let nxf = l.xfs.len().max(1) as u16;
     let mut o = String::with_capacity(1024 + h.cells.len() * 34);
     o.push_str(HEADER);
@@ -563,6 +593,10 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool) -> (String, Option<Str
         }
         o.push_str("</mergeCells>");
     }
+    h.conditional.iter().for_each(|x| o.push_str(x));
+    if !h.validations.is_empty() {
+        let _ = write!(o, "<dataValidations count=\"{}\">{}</dataValidations>", h.validations.len(), h.validations.concat());
+    }
     let mut rels = String::new();
     let mut nrel = 0;
     if !h.links.is_empty() {
@@ -623,6 +657,11 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool) -> (String, Option<Str
             }
         }
         o.push_str("</headerFooter>");
+    }
+    if art {
+        nrel += 1;
+        let _ = write!(rels, "<Relationship Id=\"rId{nrel}\" Type=\"{REL}drawing\" Target=\"../drawings/drawing{n}.xml\"/>");
+        let _ = write!(o, "<drawing r:id=\"rId{nrel}\"/>");
     }
     let mut extra = vec![];
     if !h.notes.is_empty() {

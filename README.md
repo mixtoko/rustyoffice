@@ -27,13 +27,13 @@
 ## The suite
 | App | For | Opens and saves |
 |---|---|---|
-| **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx` |
-| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.xlsb`, `.csv`, `.tsv` |
+| **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx`, `.txt`, `.md`, `.html` |
+| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.xlsb`, `.csv`, `.tsv`, `.tab` |
 | **RustyImpress** | presentations | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
 | **RustyDraw** | drawings and diagrams | `.odg` (also opens `.otg` and `.fodg`) |
 | **RustyOffice** | launcher | new document, open, recent files |
 
-Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed.
+Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed. Shapes, charts and pivot tables cross between both families, and old `.xls` files bring their pictures, shapes, charts, conditional formatting and validation.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="The RustyOffice launcher with recent files"></p>
 
@@ -84,9 +84,10 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 <summary>Everything RustyWriter does today</summary>
 
 - Pages with headers, footers, footnotes, tables, images, columns and comments.
-- Editing of text, styles (styles panel with F11: apply, create, modify, delete), character and paragraph formatting (paragraph dialog with indents, spacing, borders and shading) and lists.
+- Editing of text, styles (styles panel with F11: apply, create, modify, delete), character and paragraph formatting (paragraph dialog with indents, spacing, outline level, text flow, tab stops with leaders, borders, shading and drop cap) and lists.
 - Character dialog and x² menu: superscript and subscript (or raised by points), small capitals and capitals, spacing between letters, single, double, thick, dotted, dashed or wavy underline with its own colour, single or double strikethrough and hidden text. Change case (Shift+F3 cycles) and a format brush (double-click to use it several times).
 - Lists to choose from a library of bullets and numbers or made to measure level by level, and numbered headings (1, 1.1, 1.1.1, "Chapter 1"...) tied to the heading styles, kept in DOCX and ODT.
+- Rulers (View > Rulers, Ctrl+Shift+R), in centimetres or inches: drag margins, indents and tab stops; click to add a tab stop, drag it off to remove it, double-click for the exact measures.
 - Formatting marks (Ctrl+F10): paragraph ends, spaces, tabs, line and page breaks, on screen only.
 - Tables: rows and columns, merge and split, borders, shading, header rows, sorting, column widths by dragging, text to table and back, table properties (width, alignment, indent, repeated header, rows kept whole), AutoFormat with built-in looks, split and join tables.
 - Formulas in table cells (`=SUM(ABOVE)`, `=A2*B3`, AVERAGE, MIN, MAX, COUNT, ROUND...) with number formats, updated on demand; kept as Word fields and as LibreOffice table formulas.
@@ -116,19 +117,24 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 ### RustyCalc
 ![RustyCalc with a sales workbook: data bars, icon sets, a colour scale, autofilters and two charts](docs/images/calc.png)
 
-317 functions with recalculation, Format Cells, conditional formatting, charts, pivot tables, filters, sorting and frozen panes.
+523 functions with recalculation, Format Cells, conditional formatting, charts, pivot tables, filters, sorting and frozen panes.
 
 <details>
 <summary>Everything RustyCalc does today</summary>
 
-- 317 functions with recalculation.
+- 523 functions with recalculation: nearly all those of LibreOffice and Excel (not the ones that read cubes or the network, `GROUPBY`, `PIVOTBY`, `MULTIPLE.OPERATIONS` or the option pricing `OPT_*`). There is `LAMBDA` (also in a defined name that calls itself), `GETPIVOTDATA`, regular expressions, statistics, bonds, engineering and complex numbers.
 - Follows a locale (es-ES, es-MX, en-US, en-GB, en-AU, en-CA, en-IN, fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES): function names as LibreOffice shows them in that language (SOMME, SUMME, SOMMA, SOMA, SUMA…), argument separator, decimals and thousands, dates, month and day names, currency, booleans and error names are typed and shown in its conventions; the English names are always accepted too. Function help in autocompletion and the Function Wizard is in Spanish or English (English for the other languages). Files do not change with it: `=SOMME(A1;A2)` typed in French is saved as `SUM(A1,A2)` and opens as `=SUMME(A1;A2)` in German. Tools > Preferences > Locale chooses it; by default it follows the interface language and the system.
 - Pivot tables, subtotals and new sheets get labels in the locale's language ("Sum of", "Grand Total", "Sheet1"); CSV uses its separator and decimal point.
 - Format Cells: numbers, alignment, font, borders, fill, protection.
 - Conditional formatting with colour scales, icon sets and data bars, and sparklines.
 - Data validation with drop-down lists.
 - Charts: create, change the type, data, titles, legend and colours, move, resize; kept as real charts in XLSX and ODS (and in DOCX, ODT, PPTX and ODP).
-- Comments, hyperlinks and paste special.
+- Comments, hyperlinks and paste special (add, subtract, multiply, divide, transpose, skip empty cells, link, shift cells; only formulas, values, formats, comments or validation).
+- Select several ranges, rows or columns with Ctrl, to format, clear, copy (when they line up) or total them in the status bar. Drag a selection to move it, with Ctrl to copy it.
+- Insert and delete cells shifting the rest down, right, up or left; formulas, merged cells, conditional formatting, validation, charts and names follow.
+- Row height and column width with a number or optimal; hide and show; fill in four directions and series (linear, growth, date, AutoFill, with day and month lists in seven languages).
+- Format brush, show formulas, freeze the first row or column.
+- Shortcuts: Ctrl+Shift+1…6 number formats, Ctrl+; date and Ctrl+Shift+; time, Ctrl+Shift++ and Ctrl+Shift+- insert and delete cells, Ctrl+D and Ctrl+J fill down and right, Ctrl+Space column, Shift+Space row, Ctrl+* data around, Ctrl+` formulas, F9 recalculate.
 - Copy a range into LibreOffice Calc, Excel, Google Sheets, a mail or RustyWriter as a table (values and basic formatting) or tab-separated text; tables pasted from other spreadsheets and web pages become cells with numbers, bold, italics and colours. Charts and pictures copy as images.
 - Function Wizard (Ctrl+F2 or the fx button): categories, search, argument fields with live values and help in your language. AutoInput completes text from the same column as you type.
 - Split window into two or four panes with draggable split bars; named cell styles (Good, Bad, Heading, Accent, Note…) to apply, create, update and delete; both saved in XLSX and ODS.
@@ -197,8 +203,8 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 
 ### In every app
 - **Spelling and AutoCorrect:** wavy red underline (text, visible cells, the cell being edited, slides and speaker notes), suggestions on right click, F7 to review word by word, and the document language in Tools. It works out of the box on every system: the Windows (8 and later) and macOS spell checkers for the languages you have there, or the Hunspell dictionaries of Linux and LibreOffice. **Tools > Languages and Dictionaries** shows what each language has (spelling, hyphenation, synonyms) and downloads LibreOffice's official dictionaries for a language when you ask (size and licence shown first; each file verified against a pinned catalog), installs an `.oxt` extension you already have, and removes them again. AutoCorrect while typing, LibreOffice style: capital at the start of sentences, two initial capitals, a replacement table per language (editable), typographic quotes, dashes, and in RustyWriter `*bold*`, `_underline_`, web and mail links and optional word completion. Ctrl+Z right after a correction undoes just the correction; nothing is corrected inside RustyCalc formulas.
-- **Export as PDF:** searchable text, with options for page range, lossless or JPEG images at 300 or 150 dpi, bookmarks from headings, sheets or slides, active links (web and table of contents jumps), comments as PDF notes, and title, author and subject.
-- **Printing (Ctrl+P):** an in-app dialog with the CUPS printer and its state, copies and collation, page range (all, current, selection or "1-3, 5"), duplex on the long or short edge, orientation, paper size, 1, 2 or 4 pages per sheet, and a live preview. RustyCalc prints the selection, the active sheet or the whole workbook, keeping the print area and repeated title rows; RustyImpress prints slides, notes pages or handouts with 3 or 6 slides per page. Without CUPS or printers, it opens the PDF in your viewer.
+- **Export as PDF:** searchable text, with options for page range, odd or even pages, lossless or JPEG images at 75 to 600 dpi, bookmarks from headings, sheets or slides, active links (web and table of contents jumps), comments as PDF notes, in the margin or at the end, PDF/A-2b, title, author, subject and keywords, and passwords to open and for permissions (AES-256). The options are remembered; the passwords never are.
+- **Printing (Ctrl+P):** an in-app dialog with the CUPS printer and its state, copies and collation, page range (all, current, selection or "1-3, 5"), odd or even pages, reverse order, greyscale, duplex on the long or short edge or one side at a time, orientation, paper size, 1 to 16 pages per sheet, brochures, and a live preview. RustyWriter prints comments in the margin, at the end or on their own. RustyCalc prints the selection, the active sheet or the whole workbook, keeping the print area and repeated title rows; RustyImpress prints slides, notes pages, handouts with 1 to 9 slides per page, or the outline. Without CUPS or printers, it opens the PDF in your viewer.
 - **Recovery and templates:** recovery copies of unsaved work (offered back after a crash) and optional autosave; File > New from template, with built-in letter, CV, report, fax, invoice, quote, monthly budget, weekly timetable and blank presentations, plus your own from the XDG templates folder; File > Save as template.
 - **Find and replace** with match case, whole words and regular expressions (Alt+C, Alt+W, Alt+R), and **Find All** with a list of every match and where it is.
 - **Passwords:** opens password-protected docx, xlsx and pptx (Agile and Standard encryption) and odt, ods, odp and odg (AES with PBKDF2 or Argon2id, and the old Blowfish), and old `.doc`, `.xls` and `.ppt` (XOR, RC4 and RC4 CryptoAPI; saved as docx, xlsx or pptx with the same password); keeps them encrypted with the same password when saving, and offers File > Save with Password… and File > Remove Password. Documents with a password to modify, or recommended read-only, open read-only (docx, xlsx, pptx, OpenDocument, `.doc` and `.xls`) until you type it or choose to edit; Save As makes an unrestricted copy, and both can be set or removed when saving. Passwords are never stored, and protected documents never get plaintext copies: recovery copies and autosave are encrypted with the same password, print previews are removed with the document, and copies in plain formats are asked about first.
@@ -207,7 +213,9 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **Special characters** with search by name or code and recently used ones first; **hyperlinks** with Ctrl+Alt+K in every app.
 - **Fonts, sizes and colours:** the list has every installed font, each drawn with itself, found as you type and with the recent ones on top; any size and any colour (palette, spectrum or `#RRGGBB`).
 - **Keyboard shortcuts** are LibreOffice's in each interface language (Ctrl+N, B, I, U, K, L, E, R, J and Ctrl+1 to 5 for headings in English; Ctrl+G bold in French; Ctrl+Shift+F bold in German). In Spanish, Tools > Preferences chooses between the usual ones and LibreOffice's. Help > Keyboard Shortcuts lists the ones that work in the open document.
-- **Export** RTF from RustyWriter and SVG of the current slide from RustyImpress, besides PDF, PNG, HTML, text and CSV.
+- **Text files:** `.txt` keeps its encoding and line breaks, `.html` its head and scripts, and `.md` the source of what has no other place (images, HTML, footnotes); after saving, a note says what the format cannot hold.
+- **Pictures from a file:** PNG, JPEG, GIF, BMP, WebP, TIFF and SVG (kept in the document with a PNG for older programs; editable shapes in RustyImpress and RustyDraw).
+- **Export** RTF from RustyWriter and SVG of the current slide from RustyImpress, besides PDF, PNG, HTML, Markdown, text and CSV.
 - **Keyboard and accessibility:** works with screen readers (Orca on Linux, NVDA and Narrator on Windows, VoiceOver on macOS, through AccessKit): menus, toolbars, tabs, dialogs and their fields, the RustyWriter page as text with heading levels, the active RustyCalc cell with its formula, and the slide and selected shape in RustyImpress and RustyDraw; nothing of it is built or connected unless a screen reader asks. F10 and Alt+letter open the menus, F6 goes round the bars like in LibreOffice, Shift+F10 or the Menu key opens the context menu, the keyboard choice is outlined, and there are high contrast themes (light and dark).
 - **Preferences:** your name, recovery interval, theme, spell checker language, units, default font, interface language and spreadsheet locale.
 - **Light and dark themes**, and an **interface in English, Spanish, French, German, Italian, Portuguese (Portugal and Brazil) and Catalan** (also for Valencian), with LibreOffice's terminology in each: it follows the system languages in order (LANGUAGE and LANG on Linux, the Windows display language, the macOS language list), English for any other. Tools > Preferences > Interface language chooses it, as does `RUSTYOFFICE_LANG=fr` (`es`, `en`, `fr`, `de`, `it`, `pt`, `pt-BR`, `ca`). Document text is never translated.

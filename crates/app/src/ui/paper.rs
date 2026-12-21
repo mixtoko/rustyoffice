@@ -1,5 +1,6 @@
 //! Export to PDF and print: the job done in another thread.
-use super::imposition::{self, Content};
+use super::imposition::{self, Comments, Content, Source, Topic};
+use super::sheets::Sheets;
 use super::outline::Outline;
 use super::printer::{Submission, Programs};
 use super::*;
@@ -25,7 +26,8 @@ pub(super) enum Marks {
     /// Text headings: already placed, to be read from the file or, when editing, the styled paragraphs.
     Text(Option<Outline>, Option<PathBuf>, Vec<(u32, String)>),
     Sheets,
-    Slides,
+    /// `true` for the pages of a drawing.
+    Slides(bool),
 }
 pub(super) enum Target {
     File(PathBuf),
@@ -36,14 +38,20 @@ pub(super) enum Target {
 pub(super) struct Job {
     pub origin: Origin,
     pub choice: Choice,
+    /// Of those, only the odd pages or the even ones.
+    pub odd: Option<bool>,
     pub content: Content,
     /// Notes of each slide.
     pub notes: Arc<Vec<String>>,
+    /// Text of each slide, for the outline.
+    pub topics: Arc<Vec<Topic>>,
     pub marks: Marks,
-    pub comments: bool,
+    pub comments: Comments,
     /// Outline in the PDF; `marks` may still be read for the internal link targets.
     pub bookmarks: bool,
     pub op: pdf::Options,
+    /// How the pages go on the paper, when printing.
+    pub sheets: Option<Sheets>,
     pub target: Target,
 }
 
@@ -82,7 +90,7 @@ impl App {
             }
             _ => return None,
         };
-        Some(Job { origin, choice: Choice::All, content: Content::Pages, notes, marks: Marks::Nothing, comments: false, bookmarks: false, op: pdf::Options::with_title(&base), target })
+        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op: pdf::Options::with_title(&base), sheets: None, target })
     }
     /// Runs the job in another thread.
     pub(super) fn run_job(&mut self, t: Job) {
@@ -194,6 +202,7 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
         Choice::List(v) => v.into_iter().filter(|i| *i < n).collect(),
         Choice::PageRange(s) => imposition::page_range(&s, n)?,
     };
+    let selected = imposition::parity(selected, t.odd);
     if selected.is_empty() && !c.load(Relaxed) {
         return Err("no hay nada que imprimir".into());
     }
@@ -202,7 +211,7 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
     for (k, i) in selected.iter().enumerate() {
         source.entry(*i).or_insert(t.content.place(k));
     }
-    let direct = t.content == Content::Pages;
+    let direct = t.content == Content::Pages && t.comments != Comments::Margin;
     let mut op = t.op;
     match t.marks {
         Marks::Nothing => {}
@@ -227,15 +236,17 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
                 Some(pdf::Bookmark { title: name.clone(), level: 1, page: *q, y: 0. })
             }).collect();
         }
-        Marks::Slides => {
+        // An outline has no slides to go to.
+        Marks::Slides(_) if t.content == Content::Outline => {}
+        Marks::Slides(drawing) => {
             let content = t.content;
             op.bookmarks = selected.iter().enumerate().map(|(k, i)| {
-                let title = first_text(&font[*i]).map_or(format!("Diapositiva {}", i + 1), |s| format!("{}. {s}", i + 1));
+                let title = first_text(&font[*i]).map_or(if drawing { trf!("Página {}", i + 1) } else { trf!("Diapositiva {}", i + 1) }, |s| format!("{}. {s}", i + 1));
                 pdf::Bookmark { title, level: 1, page: content.place(k), y: 0. }
             }).collect();
         }
     }
-    if t.comments && direct {
+    if t.comments == Comments::Notes && direct {
         // One note per comment, where it starts, signed by its author.
         op.notes = selected.iter().enumerate().flat_map(|(k, i)| font[*i].balloons.iter().map(move |g| {
             let c = &g.data;
@@ -243,15 +254,25 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
             pdf::Note { page: k, bbox: [g.x, g.y, 14., g.h.max(14.)], text }
         })).collect();
     }
+    let mut f = Fonts::default();
+    let source = Source::new(font.clone(), t.notes, &t.topics, selected, t.content, t.comments, &mut f);
+    if source.count() == 0 && !c.load(Relaxed) {
+        return Err(if t.comments == Comments::Only { "no hay comentarios en esas páginas".into() } else { "no hay nada que imprimir".into() });
+    }
     // Pages are only copied when they do not all come out as they are.
-    let all_as_is = direct && selected.len() == n && selected.iter().enumerate().all(|(k, i)| k == *i);
     let finished: Vec<Page>;
-    let pages: &[Page] = if all_as_is {
-        &font
-    } else {
-        let mut f = Fonts::default();
-        finished = (0..t.content.how_many(selected.len())).filter_map(|i| imposition::output(&font, &t.notes, &selected, t.content, i, &mut f)).collect();
-        &finished
+    let pages: &[Page] = match &t.sheets {
+        _ if c.load(Relaxed) => &[],
+        None if source.as_is() => &font,
+        None => {
+            finished = (0..source.count()).filter_map(|i| source.page(i, &mut f)).collect();
+            &finished
+        }
+        Some(s) if source.as_is() && s.changes_nothing(&font) => &font,
+        Some(s) => {
+            finished = s.sides(source.count()).iter().map(|side| s.compose(side, &source, &mut f)).collect();
+            &finished
+        }
     };
     let b = pdf::create_with(pages, &op, c).filter(|_| !c.load(Relaxed)).ok_or("cancelado")?;
     let base = file.rsplit_once('.').map_or(file, |x| x.0);

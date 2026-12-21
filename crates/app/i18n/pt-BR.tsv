@@ -162,7 +162,6 @@ Se puede escribir cualquier cosa.	Qualquer coisa pode ser digitada.
 ¿Quieres dejarlo así?	Deseja mantê-lo assim?
 Hay más de 10.000 valores distintos: busca los que quieras dejar	Há mais de 10.000 valores diferentes: procure os que deseja manter
 Solo se enseñan los 10.000 primeros	Só são exibidos os primeiros 10.000
-Borde alrededor	Borda ao redor
 Caracteres especiales…	Caractere especial…
 Centrada	Centralizado
 Control de viudas y huérfanas	Controle de viúvas e órfãs
@@ -171,7 +170,6 @@ Eliminar	Excluir
 Eliminar el comentario	Excluir comentário
 Hipervínculo	Hiperlink
 Hipervínculo…	Hiperlink…
-Interlineado (veces)	Entrelinhas (vezes)
 Mantener con el siguiente	Manter com o próximo parágrafo
 No hay cambios registrados	Não há alterações registradas
 Nota al final	Nota de fim
@@ -223,13 +221,9 @@ Tachado	Tachado
 Oficio	Ofício
  (solo las primeras 3000 páginas)	 (somente as primeiras 3000 páginas)
  (predeterminada)	 (padrão)
-150 ppp	150 dpi
-300 ppp	300 dpi
 Buscando impresoras…	Procurando impressoras…
 Caras	Lados
 Diapositivas	Slides
-Doble: borde corto	Frente e verso: borda curta
-Doble: borde largo	Frente e verso: borda longa
 Enlaces activos (web e índice)	Links ativos (web e sumário)
 Hoja activa	Planilha ativa
 La que se ve	Slide atual
@@ -483,7 +477,6 @@ Encabezado desde el borde (cm)	Cabeçalho a partir da borda (cm)
 Marca de agua	Marca d'água
 Pie desde el borde (cm)	Rodapé a partir da borda (cm)
 Texto (vacío: sin marca)	Texto (vazio: sem marca d'água)
-Interlineado (veces, pt o mín pt)	Entrelinhas (vezes, pt ou mín. pt)
 Escribe la posición de la tabulación	Digite a posição da tabulação
 Etiqueta	Rótulo
 Ilustración	Figura
@@ -745,3 +738,47 @@ Pestaña siguiente	Próxima aba
 Presentar desde esta diapositiva	Iniciar neste slide
 Carácter…	Caractere…
 Leyendo las letras instaladas…	Lendo as fontes instaladas…
+Movilizar la primera columna	Descongelar a primeira coluna
+Movilizar la primera fila	Descongelar a primeira linha
+No hay hojas	Não há planilhas
+El tamaño tiene que ser un número	O tamanho deve ser um número
+Eliminar columnas enteras	Excluir colunas inteiras
+Eliminar filas enteras	Excluir linhas inteiras
+El valor inicial tiene que ser un número o una fecha	O valor inicial deve ser um número ou uma data
+Pegar como enlace	Colar como vínculo
+Solo comentarios	Somente comentários
+Solo validación	Somente validação
+Eliminar celdas	Excluir células
+Formato de porcentaje	Formato de porcentagem
+Seleccionar los datos de alrededor	Selecionar os dados ao redor
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Inserido; {} elementos do SVG (textos, imagens…) não são mostrados aqui, mas são mantidos no arquivo
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	esse arquivo não é uma imagem PNG, JPEG, GIF, BMP, WebP ou TIFF
+Texto con tabuladores (solo esta hoja)	Texto separado por tabulações (só esta planilha)
+# Printing, PDF options, rulers and paragraph
+Bordes y fondo	Bordas e fundo
+Distancia al texto	Distância do texto
+Empezar con una letra capital	Começar com uma letra capitular
+Exacto	Exatamente
+Francesa	Deslocamento
+La separación del borde va de 0 a 31 puntos	O espaçamento da borda vai de 0 a 31 pontos
+Nivel de esquema	Nível da estrutura
+Sangría especial	Recuo especial
+Sangrías y espaciado	Recuos e espaçamento
+Separación del texto	Espaçamento do texto
+1 hoja de papel, por las dos caras	1 folha de papel, frente e verso
+{} hojas de papel, por las dos caras	{} folhas de papel, frente e verso
+Archivo de larga duración (PDF/A-2b)	Arquivo de longa duração (PDF/A-2b)
+Diapositivas con notas	Slides com anotações
+Doble cara, por el borde corto	Frente e verso, borda curta
+Doble cara, por el borde largo	Frente e verso, borda longa
+Escala de grises	Escala de cinza
+Folleto	Livreto
+Los permisos se aplican si hay contraseña de permisos.	As permissões se aplicam se houver senha de permissões.
+Solo los anversos	Somente as frentes
+Solo los reversos	Somente os versos
+Solo los comentarios	Somente os comentários
+la contraseña de permisos tiene que ser otra	a senha de permissões precisa ser outra
+la contraseña es demasiado larga o tiene caracteres que no valen	a senha é longa demais ou tem caracteres inválidos
+las contraseñas no coinciden	as senhas não coincidem
+un archivo PDF/A no puede llevar contraseña	um arquivo PDF/A não pode ter senha
+{} ppp	{} DPI

@@ -38,6 +38,7 @@ to eight while it derives keys).
 | Target | Entry points (as the app uses them) | Seeds |
 |---|---|---|
 | `svg` | `odf::slides::svg_import::import`, then `to_pptx` and the editor draws the page | `crates/fuzz/seeds/*.svg` and SVG in code |
+| `plain` | `document::plain::to_docx` as text, Markdown and web page, and `from_document` back | Texts in code |
 | `encryption` | `encryption::office::decrypt_checked` / `decrypt`, `encryption::odf::decrypt`, with the right password and a wrong one; `encryption::modify`: read, check, change and remove the password to modify | Agile OOXML, ODF per entry and whole package, all with low work factors (`encrypt_with_spin`, `encrypt_with_cost`); the Standard-encrypted LibreOffice test file; files with a password to modify |
 | `slides` | ODP through `odf::slides::to_pptx`; `presentation::read`; the editor's animation list, effects and pane edits; `odf::slides::from_pptx` | A deck with every animation effect and transitions (as PPTX and ODP), the `odf` test files |
 | `sheets` | ODS through `odf::sheets::to_xlsx`; `spreadsheet::Workbook::from_package`; saving with `spreadsheet::edit::Editor`; `odf::sheets::from_xlsx` | Named cell styles, split and frozen panes (as XLSX and ODS), the `binary` test file |

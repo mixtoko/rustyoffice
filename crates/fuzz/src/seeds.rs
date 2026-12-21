@@ -91,6 +91,17 @@ pub fn svg() -> Vec<Vec<u8>> {
     ]
 }
 
+pub fn plain() -> Vec<Vec<u8>> {
+    let mut windows = b"a\xF1o\r\n\x80 5\t\r\n".to_vec();
+    windows.extend(b"x\x0cy");
+    vec![
+        windows,
+        b"\xFF\xFEh\0o\0\n\0".to_vec(),
+        b"---\ntitle: x\n---\n# One\n\nTwo\n===\n\ntext *a **b*** ~~c~~ `d` [e](f \"g\") [h][i] ![j](k.png) <u>l</u> $m$ &amp; https://x.es [^1]\n\n- a\n  1. b\n\n     c\n- [x] d\n\n> q\n> > r\n\n```rust\nfn\n```\n\n    code\n\n| a | b |\n|:-:|--:|\n| 1 | 2 \\| 3 |\n\n***\n<div>\nx\n</div>\n\n[i]: https://y.es\n[^1]: note\n".to_vec(),
+        b"<!DOCTYPE html><html><head><meta charset='iso-8859-1'><style>p{}</style></head><body><h1 class=a>T</h1><p style='text-align:center;font-weight:bold'>a <b>b<i>c</b></i> <a href='d.html'>d</a><br>e<img src=x></p><ul><li>f<ol start=3><li>g</ol></ul><blockquote><pre><code class=language-c>h &lt; i\n</code></pre></blockquote><table><caption>j</caption><tr><th colspan=2>k<tr><td rowspan=2>l<td><p>m<p>n<tr><td><table><tr><td>o</table></table><script>if(a<b){}</script><dl><dt>p<dd>q</dl><hr><!-- r --></body></html>".to_vec(),
+    ]
+}
+
 /// A small plain DOCX, to encrypt.
 fn plain_docx() -> Vec<u8> {
     z(&[
@@ -291,6 +302,10 @@ pub fn charts() -> Vec<Vec<u8>> {
         v.extend(office.map(|c| c.bytes));
         v.push(b);
     }
+    v.push(include_bytes!("../../odf/tests/fixtures/pivots.ods").to_vec());
+    v.push(include_bytes!("../../odf/tests/fixtures/pivots.xlsx").to_vec());
+    v.push(include_bytes!("../../odf/tests/fixtures/shapes.odt").to_vec());
+    v.push(include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec());
     v
 }
 
@@ -374,7 +389,7 @@ pub fn docx() -> Vec<Vec<u8>> {
         ("word/header1.xml", header),
         ("word/settings.xml", settings),
     ]);
-    vec![docx, include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec()]
+    vec![docx, include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
 }
 
 /// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and
@@ -383,11 +398,13 @@ pub fn binary() -> Vec<Vec<u8>> {
     let mut v = vec![
         include_bytes!("../../binary/tests/fixtures/mixed.doc").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.xls").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/objects.xls").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.ppt").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.rtf").to_vec(),
         include_bytes!("../../binary/tests/fixtures/floating.doc").to_vec(),
         include_bytes!("../../binary/tests/fixtures/objects.ppt").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.xlsb").to_vec(),
+        include_bytes!("../../binary/tests/fixtures/metafile.xls").to_vec(),
     ];
     v.extend(legacy_encrypted());
     v

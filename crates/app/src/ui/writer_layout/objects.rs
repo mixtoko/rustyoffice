@@ -130,6 +130,9 @@ impl App {
         true
     }
     pub(in crate::ui) fn layout_drag(&mut self, x: f32, y: f32) {
+        if self.ruler_drag(x, y) {
+            return;
+        }
         if self.column_drag(x) {
             return;
         }
@@ -138,6 +141,9 @@ impl App {
         }
     }
     pub(in crate::ui) fn layout_release(&mut self, x: f32, y: f32) {
+        if self.ruler_release(x, y) {
+            return;
+        }
         if self.column_release(x) {
             return;
         }

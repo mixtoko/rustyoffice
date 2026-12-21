@@ -24,9 +24,11 @@ pub enum Target {
     Metafile,
     /// The charts of ODS, ODT and ODP and of their Office counterparts, converted there and back.
     Odf,
+    /// Plain text, Markdown and web pages, read as documents and written back.
+    Plain,
 }
 
-pub const ALL: [Target; 8] = [Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf];
+pub const ALL: [Target; 9] = [Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -39,6 +41,7 @@ impl Target {
             Target::Binary => "binary",
             Target::Metafile => "metafile",
             Target::Odf => "odf",
+            Target::Plain => "plain",
         }
     }
     pub fn from_name(n: &str) -> Option<Target> {
@@ -63,6 +66,7 @@ impl Target {
             Target::Binary => seeds::binary(),
             Target::Metafile => seeds::metafiles(),
             Target::Odf => seeds::charts(),
+            Target::Plain => seeds::plain(),
         }
     }
     /// Values the format gives meaning to, for the XML mutator.
@@ -254,6 +258,7 @@ impl Target {
                 "notBeside",
             ],
             Target::Binary | Target::Metafile => &[],
+            Target::Plain => &["**", "***", "_", "~~", "`", "```", "<b>", "</b>", "[", "](", ")", "![", "> ", "- ", "1. ", "| a |", "|-|", "\n\n", "    ", "&#x0;", "<table>", "<td>", "</td>", "<pre>", "<ul><li>", "rowspan=1000 ", "colspan=1000 ", "<!--", "$$"],
             Target::Odf => &[
                 "chart:bar",
                 "chart:line",
@@ -292,6 +297,7 @@ impl Target {
         }
         match self {
             Target::Svg => mutate::xml(r, b, self.dict()),
+            Target::Plain if k < 5 => mutate::xml(r, b, self.dict()),
             _ if zip => mutate::zip_package(r, b, other, self.dict()),
             _ if cfb => mutate::compound(r, b, other, self.dict()),
             _ => mutate::bytes(r, b, other),
@@ -313,6 +319,20 @@ impl Default for Runner {
 /// At most this many slides or sheets are looked at one by one.
 const MAX_EACH: usize = 16;
 
+fn plain(b: &[u8]) -> bool {
+    use document::plain::{from_document, to_docx, Format};
+    let mut ok = true;
+    for f in [Format::Text, Format::Markdown, Format::Html] {
+        let Ok((docx, _)) = to_docx(b, f) else { continue };
+        // What is written for a file always has to be a document that is read.
+        let d = Package::from_bytes(docx).ok().and_then(|mut q| document::Document::from_package(&mut q).ok());
+        let d = d.expect("the document of a plain file is not read");
+        let _ = from_document(&d, f, Some(b), "t");
+        ok &= !d.sections.is_empty();
+    }
+    ok
+}
+
 impl Runner {
     /// Feeds one input to the target. True if it was taken as a valid file (the fuzzer keeps
     /// those to mutate them further).
@@ -326,6 +346,7 @@ impl Runner {
             Target::Binary => self.binary(b),
             Target::Metafile => self.metafile(b),
             Target::Odf => odf(b),
+            Target::Plain => plain(b),
         }
     }
 

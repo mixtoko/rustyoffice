@@ -226,6 +226,8 @@ pub fn to_xlsx(b: &[u8]) -> ConvResult {
     let mut places: Vec<Option<usize>> = vec![];
     let mut kept = 0;
     let mut budget = formula::MAX_TOTAL;
+    // Formulas that only leave their value.
+    let mut lost = 0;
     for t in &tabs {
         places.push(None);
         let Some((kind, part)) = rels.target(&main, &t.relation) else { continue };
@@ -242,7 +244,7 @@ pub fn to_xlsx(b: &[u8]) -> ConvResult {
             continue;
         };
         let srels = Rels::read(&mut q, &part);
-        let xml = if kind == "worksheet" { sheet::read(&book, &b, &mut budget, &mut warnings) } else { sheet::chart(&b) };
+        let xml = if kind == "worksheet" { sheet::read(&book, &b, &mut budget, &mut lost, &mut warnings) } else { sheet::chart(&b) };
         if let Some(p) = srels.find(&part, "comments").filter(|p| p.to_ascii_lowercase().ends_with(".bin") && !new.contains_key(&p.to_ascii_lowercase())) {
             if let Ok(b) = q.part(&p) {
                 done(&mut q, &mut new, &mut kinds, &p, "comments", sheet::comments(&book, &b));
@@ -270,6 +272,9 @@ pub fn to_xlsx(b: &[u8]) -> ConvResult {
     }
     if kept == 0 {
         return Err("El libro de Excel no tiene hojas de cálculo que se puedan abrir.".into());
+    }
+    if lost > 0 {
+        warnings.push(format!("{lost} fórmulas no se pudieron traducir y se quedan como valor"));
     }
     if rels.find(&main, "vbaProject").is_some() {
         warning(&mut warnings, "las macros no se ejecutan ni se conservan");

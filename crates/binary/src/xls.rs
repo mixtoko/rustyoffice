@@ -2,9 +2,14 @@
 //!
 //! The `Workbook` stream is walked only once per substream: first the globals (fonts,
 //! formats, XFs, shared strings, names) and then each sheet from its position.
+mod chart;
 pub(crate) mod formula;
 pub(crate) mod functions;
+mod objects;
 mod output;
+mod rules;
+#[cfg(test)]
+mod tests_objects;
 
 use crate::cfb::Cfb;
 use crate::reading::{cp1252, u16_, u32_, L};
@@ -212,6 +217,10 @@ pub(crate) struct Sheet {
     pub default_height: Option<f64>,
     pub page: Page,
     pub filter: Option<[u16; 4]>,
+    pub drawing: objects::Drawing,
+    /// Conditional formats and validations, already as XLSX.
+    pub conditional: Vec<String>,
+    pub validations: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -245,6 +254,10 @@ pub(crate) struct Workbook {
     /// Sheet names, for the formulas (the sheets are read outside `sheets`).
     pub sheet_names: Vec<String>,
     pub warnings: Vec<String>,
+    /// Drawing of the whole workbook: its pictures.
+    pub art: Vec<u8>,
+    /// Differential formats, already as XLSX.
+    pub dxfs: Vec<String>,
     /// Formulas that could not be translated and stay as values.
     pub untranslated: usize,
 }
@@ -494,7 +507,10 @@ pub(crate) fn read(w: &[u8]) -> Result<Workbook, String> {
                     l.workbooks.push((false, true, vec![n]));
                 }
             }
-            0x00EB => {}
+            0x00EB => {
+                l.art.extend_from_slice(d);
+                it.continuations().iter().for_each(|c| l.art.extend_from_slice(c));
+            }
             _ => {}
         }
     }
@@ -515,7 +531,17 @@ pub(crate) fn read(w: &[u8]) -> Result<Workbook, String> {
     for (i, h) in sheets.iter_mut().enumerate() {
         match h.kind {
             0 => read_sheet(&mut l, w, h, i as u16),
-            2 => l.warning("las hojas de gráfico no se traducen"),
+            2 => {
+                let mut it = Records::at(w, h.pos as usize);
+                let c = it.next().filter(|r| r.0 == 0x0809).and_then(|_| chart::read(&l, &mut it));
+                match c {
+                    Some(c) => {
+                        c.warnings.iter().for_each(|a| l.warning(a));
+                        h.drawing = objects::Drawing::whole(c);
+                    }
+                    None => l.warning("alguna hoja de gráfico no se pudo leer"),
+                }
+            }
             6 => l.warning("las macros no se ejecutan ni se conservan"),
             _ => l.warning("las hojas de macros antiguas no se traducen"),
         }
@@ -717,6 +743,9 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
     let mut matrices: HashMap<(u16, u16), ([u16; 4], Vec<u8>, Vec<u8>)> = HashMap::new();
     let mut objects: HashMap<u16, String> = HashMap::new();
     let mut last_obj: Option<u16> = None;
+    let mut conditional = rules::Conditional::default();
+    // What the CONTINUE records that come now go on.
+    let mut in_art = false;
     let mut notes = vec![];
     let mut default_height = None;
     let mut sorted = true;
@@ -730,8 +759,19 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
     };
     while let Some((t, d)) = it.next() {
         if t == 0x0809 {
+            if u16_(d, 2) == 0x0020 && h.drawing.objects.last().is_some_and(|o| o.chart.is_none()) {
+                match chart::read(l, &mut it) {
+                    Some(c) => {
+                        c.warnings.iter().for_each(|a| l.warning(a));
+                        if let Some(o) = h.drawing.objects.last_mut() {
+                            o.chart = Some(Box::new(c));
+                        }
+                    }
+                    None => l.warning("algún gráfico no se pudo leer"),
+                }
+                continue;
+            }
             depth += 1;
-            l.warning("los gráficos no se traducen");
             continue;
         }
         if t == 0x000A {
@@ -748,7 +788,19 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
         if t != 0x0207 && t != 0x04BC && t != 0x0221 && t != 0x003C {
             pending_text = None;
         }
+        if t != 0x003C {
+            in_art = matches!(t, 0x00EC | 0x005D) && biff8;
+        }
         match t {
+            0x00EC => h.drawing.art.extend_from_slice(d),
+            0x003C if in_art => h.drawing.art.extend_from_slice(d),
+            0x007F => {
+                let mut b = d.to_vec();
+                it.continuations().iter().for_each(|c| b.extend_from_slice(c));
+                if let Some(o) = h.drawing.objects.last_mut().filter(|o| o.kind == 8) {
+                    o.picture = objects::bitmap(&b);
+                }
+            }
             0x0201 => push_cell(h, Cell { f, c, xf, v: Value::Empty }),
             0x00BE => {
                 let n = d.len().saturating_sub(6) / 2;
@@ -900,19 +952,17 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
             }
             0x005D => {
                 // First subrecord: ftCmo, with the object type and its number.
-                let ot = u16_(d, 4);
                 last_obj = Some(u16_(d, 6));
-                match ot {
-                    0x19 | 0x14 => {}
-                    0x05 => l.warning("los gráficos no se traducen"),
-                    0x08 => l.warning("las imágenes no se traducen"),
-                    _ => l.warning("las formas y controles no se traducen"),
-                }
+                h.drawing.add(d, biff8);
             }
             0x01B6 => {
                 let content = it.continuations();
                 if let Some(id) = last_obj.take() {
-                    objects.insert(id, txo_text(d, &content));
+                    let t = txo_text(d, &content);
+                    if let Some(o) = h.drawing.objects.last_mut().filter(|o| o.kind != 0x19) {
+                        o.text = t.clone();
+                    }
+                    objects.insert(id, t);
                 }
             }
             0x001C => {
@@ -946,8 +996,16 @@ fn read_sheet(l: &mut Workbook, w: &[u8], h: &mut Sheet, i: u16) {
                     h.page.footer = s
                 }
             }
-            0x01B0 | 0x01B1 | 0x087A | 0x087B => l.warning("el formato condicional no se traduce"),
-            0x01B2 => l.warning("la validación de datos no se traduce"),
+            0x01B0 => conditional.start(d),
+            0x01B1 => match conditional.rule(l, d) {
+                Some(x) => h.conditional.push(x),
+                None => l.warning("algún formato condicional no se traduce"),
+            },
+            0x087A => l.warning("algún formato condicional no se traduce"),
+            0x01BE => match rules::validation(l, d) {
+                Some(x) => h.validations.push(x),
+                None => l.warning("alguna validación de datos no se traduce"),
+            },
             0x0012 if f == 1 => l.warning("la protección de la hoja no se conserva"),
             _ => {}
         }

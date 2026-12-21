@@ -34,6 +34,18 @@ pub fn read_only(p: &Path) -> bool {
     legacy(p) || extension(p) == "rtf"
 }
 
+/// Plain text, Markdown or a web page: by extension, unless the content is of another format.
+pub fn plain(p: &Path) -> Option<document::plain::Format> {
+    let f = document::plain::Format::from_extension(&extension(p))?;
+    let mut begin = vec![];
+    if let Err(e) = std::fs::File::open(p).and_then(|x| x.take(8).read_to_end(&mut begin)) {
+        // Deleted while it was open: the name still says how to write it.
+        return (e.kind() == std::io::ErrorKind::NotFound).then_some(f);
+    }
+    let other = [&b"PK\x03\x04"[..], &binary::CFB_MAGIC, b"{\\rtf", b"%PDF-"].iter().any(|m| begin.starts_with(m));
+    (!other).then_some(f)
+}
+
 fn extension(p: &Path) -> String {
     p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
@@ -102,7 +114,7 @@ pub fn kind(p: &Path) -> Option<odf::Kind> {
     if extension(p) == "xlsb" {
         return Some(odf::Kind::Sheet);
     }
-    odf(p)
+    odf(p).or_else(|| plain(p).map(|_| odf::Kind::Text))
 }
 
 /// An .xlsb as XLSX; any other file, as it is.
@@ -144,7 +156,10 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
         return Ok((c.bytes, c.warnings));
     }
     match odf(p) {
-        None => xlsb(p, b, vec![]),
+        None => match plain(p) {
+            Some(f) => document::plain::to_docx(&b, f),
+            None => xlsb(p, b, vec![]),
+        },
         Some(t) => {
             let b = crate::encrypted::open_odf(p, b)?;
             crate::modify::note(|| encryption::modify::Modify::from_odf(&b));
@@ -176,7 +191,7 @@ fn noted(mut q: Package) -> Package {
 
 /// Whether what the tab holds is a translation and not the file itself.
 fn translated(p: &Path) -> bool {
-    extension(p) == "xlsb" || is_compound_file(p) || is_rtf(p) || odf(p).is_some()
+    extension(p) == "xlsb" || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some()
 }
 
 /// Whether writing to `target` means writing OpenDocument: by the extension or, if it is the tab's
@@ -199,6 +214,20 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
     }
     if FLAT_ODF.contains(&extension(target).as_str()) {
         return Err("no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods, .odp u .odg".into());
+    }
+    if let Some(f) = plain(own).filter(|f| document::plain::Format::from_extension(&extension(target)) == Some(*f)) {
+        let before = match std::fs::read(own) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+            x => Some(x.map_err(|e| e.to_string())?),
+        };
+        let mut q = Package::from_bytes(ooxml).map_err(|e| e.to_string())?;
+        let d = document::Document::from_package(&mut q).map_err(|e| e.to_string())?;
+        let title = target.file_stem().unwrap_or_default().to_string_lossy();
+        let (b, warnings) = document::plain::from_document(&d, f, before.as_deref(), &title);
+        // What was not understood on opening does not reach the new file either.
+        let mut lost = before.and_then(|b| document::plain::to_docx(&b, f).ok()).map(|x| x.1).unwrap_or_default();
+        lost.extend(warnings);
+        return Ok((b, lost));
     }
     match target_kind(target, own) {
         Some(t) => {
@@ -239,7 +268,7 @@ fn recompress(b: &[u8]) -> Result<Vec<u8>, String> {
 pub fn to_ooxml(name: &str) -> String {
     let (base, ext) = name.rsplit_once('.').unwrap_or((name, ""));
     match ext.to_lowercase().as_str() {
-        "odt" | "ott" | "fodt" | "doc" | "dot" | "rtf" => format!("{base}.docx"),
+        "odt" | "ott" | "fodt" | "doc" | "dot" | "rtf" | "txt" | "text" | "log" | "md" | "markdown" | "mkd" | "html" | "htm" | "xhtml" => format!("{base}.docx"),
         "ods" | "ots" | "fods" | "xls" | "xlt" | "xlsb" => format!("{base}.xlsx"),
         "odp" | "otp" | "fodp" | "ppt" | "pps" | "pot" => format!("{base}.pptx"),
         _ => name.to_string(),
@@ -261,8 +290,10 @@ pub fn warn_once(target: &Path, warnings: &[String]) -> Option<String> {
 }
 
 /// Formats each kind of tab can be saved in with Save As.
-pub const TEXT_EXTS: &[&str] = &["docx", "odt", "txt", "html", "htm", "rtf"];
-pub const SHEET_EXTS: &[&str] = &["xlsx", "ods", "csv"];
+pub const TEXT_EXTS: &[&str] = &["docx", "odt", "txt", "html", "htm", "md", "rtf"];
+pub const SHEET_EXTS: &[&str] = &["xlsx", "ods", "csv", "tsv", "tab"];
+/// What each component also opens, without offering itself to the system as its program.
+pub const PLAIN_TEXT_EXTS: &[&str] = &["txt", "text", "log", "md", "markdown", "mkd", "html", "htm", "xhtml"];
 pub const SLIDES_EXTS: &[&str] = &["pptx", "odp"];
 /// Drawings only save as ODG; PDF, PNG and SVG go through export.
 pub const DRAWING_EXTS: &[&str] = &["odg"];

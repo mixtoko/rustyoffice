@@ -9,11 +9,13 @@ mod lists;
 mod brush;
 mod clipboard;
 mod clip_io;
+mod pictures;
 mod common;
 mod gallery;
 mod preferences;
 mod recover;
 mod imposition;
+mod sheets;
 mod dialog;
 mod outline;
 mod printer;
@@ -49,6 +51,7 @@ mod compare_tests;
 /// Find options and results, and the other tools every app shares.
 mod tools;
 mod calc_tools;
+mod calc_cells;
 pub(crate) mod access;
 mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
@@ -68,6 +71,7 @@ use std::sync::Arc;
 use file::After;
 pub(crate) use bar::Appearance;
 pub(crate) use impress::MEDIA_EXTENSIONS;
+pub(crate) use pictures::IMAGE_EXTENSIONS;
 use bar::{op, rule};
 
 pub enum Event {
@@ -167,6 +171,8 @@ pub enum Key {
     F4,
     F5,
     F7,
+    /// Computes the sheet again.
+    F9,
     /// Moves between the bars and the document, as in LibreOffice.
     F6,
     /// The context menu key (Shift+F10 does the same).
@@ -424,6 +430,8 @@ enum Drag {
     /// Edge of a header.
     Border { rows: bool, i: u32 },
     Fill(::spreadsheet::Range),
+    /// The selected cells, held by one of them.
+    Cells { from: ::spreadsheet::Range, cell: (u32, u32) },
     /// An image or a chart, whole or by its corner.
     Object { i: usize, size: bool },
     /// A range is being pointed at for a formula.
@@ -498,7 +506,7 @@ pub struct App {
     /// The open save dialog is for a PDF.
     wants_pdf: bool,
     first_sheet_tab: usize,
-    summary: Option<((u64, usize, ::spreadsheet::Range), Option<String>)>,
+    summary: Option<((u64, usize, (::spreadsheet::Range, u64)), Option<String>)>,
     /// Scale the interface is prepared for.
     e: f32,
     writer: writer::Writer,
@@ -538,7 +546,7 @@ pub fn class(p: &Path) -> Class {
         "xlsx" | "xlsm" | "xltx" | "xltm" => return Class::Sheet,
         "docx" | "docm" | "dotx" | "dotm" => return Class::Word,
         "pptx" | "pptm" | "ppsx" | "ppsm" | "potx" | "potm" => return Class::Presentations,
-        "csv" | "tsv" => return Class::Csv,
+        "csv" | "tsv" | "tab" => return Class::Csv,
         _ => {}
     }
     if let Some(t) = crate::formats::kind(p) {
@@ -1222,6 +1230,7 @@ impl App {
                 }
             }
             if is_sheet {
+                x += self.button(o, "Celdas ▾", x, y, h, calc_cells::order(calc_cells::CellsOp::Menu), t) + 2.;
                 x += self.button(o, "Datos ▾", x, y, h, Action::Dialog(dialog::Act::DataMenu), t) + 2.;
             }
             if conv {
@@ -1410,8 +1419,8 @@ impl App {
             return;
         }
         let Some(View::Sheet(v)) = self.view() else { return };
-        if let Some((r, _)) = v.selection() {
-            let k = (self.tabs[self.current].id, v.idx, r);
+        if v.selection().is_some() {
+            let k = (self.tabs[self.current].id, v.idx, v.selection_key());
             if self.summary.as_ref().is_none_or(|x| x.0 != k) {
                 let s = v.summary();
                 self.summary = Some((k, s));
@@ -1951,6 +1960,10 @@ impl App {
                 }
                 return (true, Cursor::Crosshair);
             }
+            Drag::Cells { from, cell } => {
+                self.drag_cells(from, cell, x, y);
+                return (true, Cursor::Hand);
+            }
             Drag::Object { i, size } => {
                 let d = (x - self.pressed.0, y - self.pressed.1);
                 if let Some(v) = self.sheet_view() {
@@ -1970,6 +1983,8 @@ impl App {
         }
         let c = if matches!(now, Some(Action::TextField(_))) {
             Cursor::Text
+        } else if let Some(Action::WriterLayout(writer_layout::Am::Ruler(v))) = now {
+            self.ruler_cursor(v, x, y)
         } else if now.is_some() || !inside(self.content, x, y) {
             Cursor::Arrow
         } else {
@@ -1983,7 +1998,7 @@ impl App {
                         if size { Cursor::Crosshair } else { Cursor::Arrow }
                     } else if v.on_handle(x, y) {
                         Cursor::Crosshair
-                    } else if v.link_at(x, y).is_some() {
+                    } else if v.link_at(x, y).is_some() || v.on_edge(x, y) {
                         Cursor::Hand
                     } else {
                         Cursor::Cell
@@ -2124,6 +2139,10 @@ impl App {
                     self.dnd = a;
                     return None;
                 }
+                if let Some(a) = self.grab_cells(x, y, m, times) {
+                    self.dnd = a;
+                    return None;
+                }
                 let cell = self.sheet_view().and_then(|v| v.place(x, y)).is_some_and(|d| d.0.is_some() && d.1.is_some());
                 if times == 2 && cell && !m.shift {
                     self.start_cell(None);
@@ -2156,7 +2175,7 @@ impl App {
         if self.data_release(x, y) {
             return None;
         }
-        let a = std::mem::replace(&mut self.dnd, Drag::No);
+        let mut a = std::mem::replace(&mut self.dnd, Drag::No);
         match a {
             Drag::Impress => {
                 let r = self.slides_release(x, y);
@@ -2166,6 +2185,12 @@ impl App {
             Drag::Border { rows, i } => self.release_border(rows, i, x, y),
             Drag::Split { rows } => self.release_split(rows, x, y),
             Drag::WriterLayout => self.layout_release(x, y),
+            Drag::Cells { from, cell } => {
+                if self.drop_cells(from, cell, x, y) {
+                    return None;
+                }
+                a = Drag::Selection;
+            }
             Drag::Object { i, size } => {
                 let d = (x - self.pressed.0, y - self.pressed.1);
                 if let Some(v) = self.sheet_view() {
@@ -2192,6 +2217,9 @@ impl App {
         let still = (x - self.pressed.0).abs() < 4. && (y - self.pressed.1).abs() < 4.;
         if a != Drag::Selection || !still {
             return None;
+        }
+        if matches!(self.view(), Some(View::Sheet(_))) {
+            self.click_cells(x, y);
         }
         let d = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Sheet(v)) if self.ctrl_pressed => {
@@ -2652,6 +2680,8 @@ mod data_tests;
 #[cfg(test)]
 mod calc_tests;
 #[cfg(test)]
+mod cells_tests;
+#[cfg(test)]
 mod word_tests;
 #[cfg(test)]
 mod equation_tests;
@@ -2659,6 +2689,8 @@ mod equation_tests;
 mod writer_tests;
 #[cfg(test)]
 mod odf_tests;
+#[cfg(test)]
+mod plain_tests;
 #[cfg(test)]
 mod legacy_tests;
 #[cfg(test)]

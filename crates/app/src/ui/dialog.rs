@@ -7,6 +7,7 @@ use std::collections::HashMap;
 mod access;
 pub(super) use access::Ctl;
 mod cell;
+mod cells;
 mod conditional;
 mod data;
 mod format;
@@ -24,6 +25,7 @@ pub(super) use letters::{SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERL
 mod mailings;
 mod names;
 mod pages;
+pub(super) mod paragraph;
 #[cfg(test)]
 pub(super) use names::Cmd as NameOp;
 mod paste;
@@ -149,6 +151,9 @@ pub(super) struct Preview {
     pub fill: Option<u32>,
     /// 0 left, 1 centre, 2 right.
     pub align: u8,
+    /// Degrees the text is turned, and its indent in pixels.
+    pub rotation: f32,
+    pub indent: f32,
     /// Left, right, top, bottom and the two diagonals.
     pub borders: [Option<(Stroke, u32)>; 6],
     /// Inner horizontal and vertical, when a range is shown.
@@ -846,14 +851,29 @@ impl App {
         let size = (m.size * 96. / 72.).clamp(6., (c[3] - 8.).max(6.));
         let shape = self.fonts.shape_text(&face, &m.text);
         let tw = shape.width * size;
+        let (left, right) = if m.align == 2 { (0., m.indent) } else { (m.indent, 0.) };
         let tx = match m.align {
             1 => c[0] + (c[2] - tw) / 2.,
-            2 => c[0] + c[2] - tw - 16.,
-            _ => c[0] + 16.,
+            2 => c[0] + c[2] - tw - 16. - right,
+            _ => c[0] + 16. + left,
         };
         let base = c[1] + c[3] / 2. + face.x_height * size * 0.6;
         let color = m.color.unwrap_or(0);
         o.push(Command::Clip { x: c[0] + 2., y: c[1] + 2., w: c[2] - 4., h: c[3] - 4. });
+        if m.rotation != 0. {
+            // Turned around the middle of where it would be.
+            let (sn, cs) = m.rotation.to_radians().sin_cos();
+            let half = tw / 2. * cs.abs() + size / 2. * sn.abs();
+            let cx = match m.align {
+                1 => c[0] + c[2] / 2.,
+                2 => c[0] + c[2] - 16. - right - half,
+                _ => c[0] + 16. + left + half,
+            };
+            let (px, py) = (-tw / 2., face.x_height * size * 0.6);
+            o.push(Command::Text { x: cx + px * cs + py * sn, y: c[1] + c[3] / 2. - px * sn + py * cs, size, color, shape, rotation: m.rotation });
+            o.push(Command::EndClip);
+            return;
+        }
         o.push(Command::Text { x: tx, y: base, size, color, shape, rotation: 0. });
         if m.underline {
             o.push(Command::Rect { x: tx, y: base + size * 0.12, w: tw, h: (size / 16.).max(1.), color });

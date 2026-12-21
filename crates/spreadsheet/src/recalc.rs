@@ -224,7 +224,7 @@ pub fn complete(l: &mut Workbook, what: &[Pos]) -> Vec<Snapshot> {
                 let mut x = Ctx::new(l, &l.sheets[p.0], (p.1, p.2), (p.1, p.2));
                 x.pending_items = Some(&pending);
                 x.cache = Some(&cache);
-                x.is_array = n.matrix.is_some();
+                x.is_array.set(n.matrix.is_some());
                 res = if n.matrix.is_some() { x.compute_array(e, (g.f1 - g.f0 + 1) as usize, (g.c1 - g.c0 + 1) as usize) } else { x.compute(e).map(|v| vec![v]) };
                 work += x.count.cells.get();
                 if let Some(k) = x.count.is_missing.get().map(|k| anchors.get(&k).copied().unwrap_or(k)).filter(|k| !on_stack.contains(k)) {

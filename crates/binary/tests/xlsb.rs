@@ -102,3 +102,18 @@ fn broken_files() {
     }
     assert!(t.elapsed().as_secs() < 60);
 }
+
+/// A formula that cannot be translated keeps its value, and it is told.
+#[test]
+fn formulas_that_are_lost_are_told() {
+    let mut q = Package::from_bytes(MIXED.to_vec()).unwrap();
+    let mut b = q.part("xl/worksheets/sheet1.bin").unwrap();
+    // The function of =SUM(B4:B6), by another number that none has.
+    let sum = [0x25, 3, 0, 0, 0, 5, 0, 0, 0, 1, 0xC0, 1, 0xC0, 0x42, 1, 4, 0];
+    let i = b.windows(sum.len()).position(|w| w == sum).unwrap();
+    b[i + 16] = 0x70;
+    q.set("xl/worksheets/sheet1.bin", b);
+    let (l, _, warnings) = open(&q.write().unwrap());
+    assert_eq!(l.visible(&l.sheets[0], 3, 2), "12");
+    assert_eq!(warnings, ["1 fórmulas no se pudieron traducir y se quedan como valor"]);
+}
