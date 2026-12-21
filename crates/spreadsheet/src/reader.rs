@@ -677,6 +677,7 @@ impl ReadState<'_> {
                                 if n.find("sparklineGroup").is_some() {
                                     h.sparklines = crate::sparklines::read(&n, &|c| self.e.color(c));
                                 }
+                                conditional::extended(&n, &mut h.conditional, &|c| self.e.color(c));
                                 let mut others = false;
                                 n.walk(&mut |x| others |= x.is("cfRule") && x.attr("type").is_some_and(|t| t != "dataBar"));
                                 if others {

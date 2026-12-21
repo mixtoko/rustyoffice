@@ -177,6 +177,9 @@ struct XlsxStyles {
     formats: Vec<(u32, String)>,
     xfs: Vec<String>,
     dxfs: Vec<String>,
+    data_bars: usize,
+    /// Twin rules of the data bars of the sheet being written.
+    twins: String,
     idx: HashMap<String, u32>,
 }
 impl Default for XlsxStyles {
@@ -188,6 +191,8 @@ impl Default for XlsxStyles {
             formats: vec![],
             xfs: vec![],
             dxfs: vec![],
+            data_bars: 0,
+            twins: String::new(),
             idx: HashMap::new(),
         }
     }
@@ -2173,7 +2178,7 @@ impl Ods {
             z.start_file(format!("xl/worksheets/sheet{k}.xml"), fast).map_err(|e| bad(&e))?;
             z.write_all(xml.as_bytes()).map_err(|e| bad(&e))?;
             z.write_all(h.data.as_bytes()).map_err(|e| bad(&e))?;
-            z.write_all(format!("</sheetData>{queue}{extra}{}</worksheet>", h.sparklines).as_bytes()).map_err(|e| bad(&e))?;
+            z.write_all(format!("</sheetData>{queue}{extra}{}</worksheet>", super::data_bars::ext_list(&std::mem::take(&mut self.x.twins), &h.sparklines)).as_bytes()).map_err(|e| bad(&e))?;
             if !rels.is_empty() {
                 set(&mut z, &format!("xl/worksheets/_rels/sheet{k}.xml.rels"), format!("{X}<Relationships xmlns=\"{P}\">{rels}</Relationships>").as_bytes(), true)?;
             }
@@ -2629,7 +2634,11 @@ impl Ods {
                     "data-bar" => {
                         let cfvo: String = c.all_items("formatting-entry").map(threshold).collect();
                         let col = c.attr("positive-color").and_then(color_hex).unwrap_or_else(|| "638EC6".into());
-                        r = format!("<cfRule type=\"dataBar\" priority=\"{priority}\"><dataBar>{cfvo}<color rgb=\"FF{col}\"/></dataBar></cfRule>");
+                        // The rest goes in the extension of the sheet, with the same identifier.
+                        self.x.data_bars += 1;
+                        let id = format!("{{00000000-0000-4000-8000-{:012X}}}", self.x.data_bars);
+                        r = format!("<cfRule type=\"dataBar\" priority=\"{priority}\"><dataBar>{cfvo}<color rgb=\"FF{col}\"/></dataBar><extLst><ext uri=\"{{B025F937-C7B1-47D3-B67F-A62EFF666E3E}}\" xmlns:x14=\"{}\"><x14:id>{id}</x14:id></ext></extLst></cfRule>", super::data_bars::X14);
+                        self.x.twins.push_str(&super::data_bars::x14(c, &id, &sqref.join(" ")));
                     }
                     "icon-set" => {
                         let kind = c.attr("icon-set-type").unwrap_or("3Arrows");

@@ -13,6 +13,9 @@ use std::sync::{Arc, OnceLock};
 enum Threshold {
     Min,
     Max,
+    /// The minimum, or zero if it is above.
+    AutoMin,
+    AutoMax,
     Num(f64),
     Pct(f64),
     Percentile(f64),
@@ -31,9 +34,41 @@ enum Class {
     Media { over: bool, same: bool },
     TimePeriod(String),
     ColorScale(Vec<(Threshold, Color)>),
-    Bar(Threshold, Threshold, Color),
+    Bar(Box<Bar>),
     /// Set (in `rules::ICONS`), thresholds with whether equal values count, reversed and without the value.
     Icons { icon_set: u8, thresholds: Vec<(Threshold, bool)>, reverse: bool, only: bool },
+}
+/// A data bar. Those of Excel 2010 and of ODF have an axis, with the negatives to its left.
+#[derive(Clone, Debug)]
+struct Bar {
+    /// Of the rule of the Excel 2010 extension with the rest.
+    id: Option<String>,
+    ends: [Threshold; 2],
+    color: Color,
+    negative: Color,
+    axis: Color,
+    place: Axis,
+    gradient: bool,
+    /// Shortest and longest, as fractions of the width.
+    length: [f64; 2],
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Axis {
+    None,
+    Automatic,
+    Middle,
+}
+/// The bar of a cell, in fractions of its width.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BarDrawn {
+    pub from: f32,
+    /// Before `from` for a negative.
+    pub to: f32,
+    pub color: Color,
+    /// Towards white at its end.
+    pub gradient: bool,
+    /// Colour of the line at `from`.
+    pub axis: Option<Color>,
 }
 #[derive(Debug, Default)]
 struct Summary {
@@ -56,8 +91,7 @@ pub struct CfRule {
 #[derive(Clone, Debug, Default)]
 pub struct Effect {
     pub dxf: Dxf,
-    /// Fraction of the width, and color.
-    pub bar: Option<(f32, Color)>,
+    pub bar: Option<BarDrawn>,
     /// Icon set and which icon, from the lowest to the highest.
     pub icon: Option<(u8, u8)>,
     /// Only the icon, without the value.
@@ -73,6 +107,90 @@ fn key(v: &Value) -> Option<String> {
     }
 }
 
+fn threshold(c: &Node) -> Option<Threshold> {
+    // The extension has it in an element.
+    let t = c.attr("val").or(c.child("f").map(|f| f.text.trim())).unwrap_or("0");
+    let num = t.parse::<f64>();
+    Some(match c.attr("type")? {
+        "min" => Threshold::Min,
+        "max" => Threshold::Max,
+        "autoMin" => Threshold::AutoMin,
+        "autoMax" => Threshold::AutoMax,
+        "percent" => Threshold::Pct(num.ok()?),
+        "percentile" => Threshold::Percentile(num.ok()?),
+        _ => match num {
+            Ok(x) => Threshold::Num(x),
+            Err(_) => Threshold::Formula(compile(t)?),
+        },
+    })
+}
+
+/// What the `extLst` of the sheet says of the data bars already read.
+pub fn extended(ext: &Node, rules: &mut [CfRule], color: &dyn Fn(&Node) -> Option<Color>) {
+    if !rules.iter().any(|r| matches!(&r.class, Some(Class::Bar(b)) if b.id.is_some())) {
+        return;
+    }
+    let mut twins: HashMap<String, Node> = HashMap::new();
+    ext.walk(&mut |x| {
+        if let (true, Some(id), Some(b)) = (x.is("cfRule"), x.attr("id"), x.child("dataBar")) {
+            twins.insert(id.to_string(), b.clone());
+        }
+    });
+    for r in rules {
+        let Some(Class::Bar(b)) = &mut r.class else { continue };
+        let Some(e) = b.id.as_ref().and_then(|i| twins.get(i)) else { continue };
+        let on = |k: &str, d: bool| e.attr(k).map_or(d, |x| x == "1" || x == "true");
+        for (end, c) in b.ends.iter_mut().zip(e.all_items("cfvo")) {
+            *end = threshold(c).unwrap_or(end.clone());
+        }
+        let one = |k: &str| e.child(k).and_then(color);
+        b.color = one("fillColor").unwrap_or(b.color);
+        b.negative = if on("negativeBarColorSameAsPositive", false) { b.color } else { one("negativeFillColor").unwrap_or(b.negative) };
+        b.axis = one("axisColor").unwrap_or(b.axis);
+        b.place = match e.attr("axisPosition") {
+            Some("none") => Axis::None,
+            Some("middle") => Axis::Middle,
+            _ => Axis::Automatic,
+        };
+        b.gradient = on("gradient", true);
+        b.length = lengths(e);
+    }
+}
+fn lengths(e: &Node) -> [f64; 2] {
+    let v = |k: &str, d: f64| e.num::<f64>(k).unwrap_or(d).clamp(0., 100.) / 100.;
+    [v("minLength", 10.), v("maxLength", 90.)]
+}
+impl Bar {
+    /// The bar of a value between `a` and `b`, which are those of the ends.
+    fn draw(&self, y: f64, a: f64, b: f64) -> BarDrawn {
+        let [short, long] = self.length;
+        let along = |t: f64| short + t.clamp(0., 1.) * (long - short);
+        let part = |v: f64, whole: f64| if whole > 0. { v / whole } else { 1. };
+        let zero = match self.place {
+            _ if a >= 0. => 0.,
+            Axis::None => 0.,
+            _ if b <= 0. => 1.,
+            Axis::Automatic => -a / (b - a),
+            Axis::Middle => 0.5,
+        };
+        let mut o = BarDrawn { from: zero as f32, to: 0., color: self.color, gradient: self.gradient, axis: (zero > 0. && zero < 1.).then_some(self.axis) };
+        let end = if self.place == Axis::None {
+            along(if b > a { (y - a) / (b - a) } else { 1. })
+        } else if y < 0. {
+            o.color = self.negative;
+            let first = b.min(0.);
+            zero - zero * along(part(first - y, first - a))
+        } else if y == 0. {
+            zero
+        } else {
+            let first = a.max(0.);
+            zero + (1. - zero) * along(part(y - first, b - first))
+        };
+        o.to = end as f32;
+        o
+    }
+}
+
 /// Reads a `conditionalFormatting` block; whatever is not understood goes to `warnings`.
 pub fn read(n: &Node, color: &dyn Fn(&Node) -> Option<Color>, warnings: &mut Vec<String>, order: &mut u32) -> Vec<CfRule> {
     let ranges = Range::list(n.attr("sqref").unwrap_or(""));
@@ -84,20 +202,6 @@ pub fn read(n: &Node, color: &dyn Fn(&Node) -> Option<Color>, warnings: &mut Vec
         *order += 1;
         let formulas: Vec<&str> = r.all_items("formula").map(|f| f.text.trim()).collect();
         let on = |k: &str, d: bool| r.attr(k).map_or(d, |x| x == "1" || x == "true");
-        let threshold = |c: &Node| {
-            let t = c.attr("val").unwrap_or("0");
-            let num = t.parse::<f64>();
-            Some(match c.attr("type")? {
-                "min" | "autoMin" => Threshold::Min,
-                "max" | "autoMax" => Threshold::Max,
-                "percent" => Threshold::Pct(num.ok()?),
-                "percentile" => Threshold::Percentile(num.ok()?),
-                _ => match num {
-                    Ok(x) => Threshold::Num(x),
-                    Err(_) => Threshold::Formula(compile(t)?),
-                },
-            })
-        };
         let kind = r.attr("type").unwrap_or("");
         let class = (|| {
             Some(match kind {
@@ -137,7 +241,10 @@ pub fn read(n: &Node, color: &dyn Fn(&Node) -> Option<Color>, warnings: &mut Vec
                 "dataBar" => {
                     let e = r.child("dataBar")?;
                     let mut u = e.all_items("cfvo").map(threshold);
-                    Class::Bar(u.next()??, u.next()??, color(e.child("color")?)?)
+                    let mut id = None;
+                    r.child("extLst").inspect(|x| x.walk(&mut |x| id = id.take().or(x.is("id").then(|| x.text.trim().to_string()))));
+                    let color = color(e.child("color")?)?;
+                    Class::Bar(Box::new(Bar { id, ends: [u.next()??, u.next()??], color, negative: 0xFF0000, axis: 0, place: Axis::None, gradient: true, length: lengths(e) }))
                 }
                 "iconSet" => {
                 let e = r.child("iconSet")?;
@@ -204,6 +311,8 @@ impl CfRule {
         match u {
             Threshold::Min => a,
             Threshold::Max => b,
+            Threshold::AutoMin => a.min(0.),
+            Threshold::AutoMax => b.max(0.),
             Threshold::Num(n) => *n,
             Threshold::Pct(p) => a + (b - a) * p / 100.,
             Threshold::Percentile(p) => {
@@ -331,16 +440,13 @@ pub fn effect(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<Effect> {
                 }
                 continue;
             }
-            Class::Bar(a, b, col) => {
+            Class::Bar(b) => {
                 if let Some(y) = num {
                     let s = r.summary(l, h);
-                    let mut a0 = r.threshold(a, s, &x);
-                    if matches!(a, Threshold::Min) {
-                        a0 = a0.min(0.);
+                    let [lo, hi] = [0, 1].map(|k| r.threshold(&b.ends[k], s, &x));
+                    if lo.is_finite() && hi.is_finite() {
+                        out.get_or_insert_with(Default::default).bar.get_or_insert(b.draw(y, lo, hi));
                     }
-                    let b0 = r.threshold(b, s, &x);
-                    let t = if b0 > a0 { ((y - a0) / (b0 - a0)).clamp(0., 1.) } else { 0. };
-                    out.get_or_insert_with(Default::default).bar.get_or_insert((t as f32, *col));
                 }
                 continue;
             }
