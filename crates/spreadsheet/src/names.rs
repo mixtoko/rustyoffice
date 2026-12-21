@@ -101,7 +101,8 @@ impl Editor {
         if r.is_empty() {
             return Err("Escribe a qué se refiere el nombre".into());
         }
-        let formula = crate::functions::to_english(r)?;
+        // Its own name too: a LAMBDA may call itself.
+        let formula = crate::functions::from_local_with(r, &|n| n.to_lowercase() == name.to_lowercase() || l.defined(n))?;
         let same = |n: &Name, (x, h): (&str, Option<usize>)| n.sheet == h && n.name.to_lowercase() == x.to_lowercase();
         if l.names.iter().any(|n| same(n, (name, sheet)) && before.is_none_or(|a| !same(n, a))) {
             return Err("Ya hay un nombre así en ese ámbito".into());

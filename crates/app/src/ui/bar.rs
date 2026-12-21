@@ -674,6 +674,7 @@ pub(crate) struct Appearance {
 
 pub(super) fn help(a: Action) -> &'static str {
     match a {
+        Action::WriterLayout(super::writer_layout::Am::RulerTab) => "Tipo de tabulación que pone la regla",
         Action::Undo => "Deshacer",
         Action::Redo => "Rehacer",
         Action::Bold => "Negrita",

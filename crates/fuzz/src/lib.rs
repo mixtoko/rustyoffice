@@ -89,6 +89,10 @@ mod tests {
     }
 
     #[test]
+    fn plain() {
+        quick(Target::Plain, 300);
+    }
+    #[test]
     fn svg() {
         quick(Target::Svg, 400);
     }

@@ -133,13 +133,13 @@ impl Editor {
         let mut i = 0u32;
         for t in &p.chunks {
             if let RunContent::Object(o) = &t.content {
-                if matches!(o.drawing, Drawing::Image { .. } | Drawing::Chart(_) | Drawing::Rect { .. } | Drawing::Group(_) | Drawing::Figure { .. }) {
+                if matches!(o.drawing, Drawing::Image { .. } | Drawing::Chart(_) | Drawing::Rect { .. } | Drawing::Group(_) | Drawing::Figure { .. } | Drawing::Art(_)) {
                     *images += 1;
                     let what = match o.drawing {
                         Drawing::Image { .. } => "Imagen",
                         Drawing::Chart(_) => "Gráfico",
                         Drawing::Rect { .. } => "Cuadro",
-                        Drawing::Figure { .. } => "Forma",
+                        Drawing::Figure { .. } | Drawing::Art(_) => "Forma",
                         _ => "Dibujo",
                     };
                     // The drawing comes from the sources of the paragraph, without searching the tree.
