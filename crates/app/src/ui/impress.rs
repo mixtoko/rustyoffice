@@ -331,6 +331,22 @@ impl SlidesView {
     pub(super) fn title(&mut self, i: usize) -> String {
         self.editor.as_mut().map(|e| e.title(i)).unwrap_or_default()
     }
+    /// Title and texts of each slide, to print the outline. Before editing, what is on the page.
+    pub(super) fn topics(&mut self, pages: &[Page]) -> Vec<imposition::Topic> {
+        (0..pages.len())
+            .map(|i| match &mut self.editor {
+                Some(e) => {
+                    let o = e.outline(i);
+                    (o.title.unwrap_or_default(), o.body.unwrap_or_default())
+                }
+                None => {
+                    let text = pages[i].text();
+                    let mut l = text.lines().filter(|l| !l.trim().is_empty()).map(String::from);
+                    (l.next().unwrap_or_default(), l.map(|l| (0, l)).collect())
+                }
+            })
+            .collect()
+    }
     /// The page of a slide, for thumbnails, presenting or exporting.
     pub(super) fn page(&mut self, i: usize, f: &mut Fonts) -> Option<Arc<Page>> {
         if i >= self.num() {
