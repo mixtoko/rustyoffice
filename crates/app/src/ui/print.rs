@@ -531,11 +531,20 @@ impl Dialog {
 /// Paints one side of the paper with its pages, in the thumbnail thread.
 fn thumbnail(p: &Plan, sheet: usize, (w, h): (u32, u32), painter: &mut Painter, f: &mut Fonts) -> Option<Vec<u8>> {
     let mut px = vec![0xFFFFFFu32; w as usize * h as usize];
-    let page = p.sheets.compose(p.sides.get(sheet)?, &p.source, f);
+    let mut page = p.sheets.compose(p.sides.get(sheet)?, &p.source, f);
     let mut l = Canvas::new(&mut px, w as usize, h as usize);
     // The page may be turned with respect to the others.
     let (k, x, y) = imposition::fit((page.width, page.height), [0., 0., w as f32, h as f32]);
     l.push_clip(x, y, page.width * k, page.height * k);
+    // Letters of less than a pixel are not painted: a stroke stands for them.
+    for c in &mut page.commands {
+        if let Command::Text { x, y, size, color, shape, rotation: 0. } = c {
+            if *size * k < 1. {
+                let mix = |s: u32| ((*color >> s & 255) + 2 * 255) / 3 << s;
+                *c = Command::Rect { x: *x, y: *y - *size * 0.5, w: shape.width * *size, h: *size * 0.5, color: mix(16) | mix(8) | mix(0) };
+            }
+        }
+    }
     painter.paint(&mut l, &page.commands, k, x, y);
     l.pop_clip();
     if p.grey {
@@ -1178,8 +1187,8 @@ impl App {
                 Row::Subset => "Incluir",
                 Row::Comments => "Comentarios",
                 Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::MayModify | Row::MayAnnotate | Row::MayCopy => "",
-                Row::OpenKey => "Para abrir",
-                Row::OwnerKey => "De permisos",
+                Row::OpenKey => "Clave para abrir",
+                Row::OwnerKey => "Clave de permisos",
                 Row::OpenAgain | Row::OwnerAgain => "Repetir",
                 Row::MayPrint => "Imprimir",
                 Row::Keywords => "Palabras clave",
@@ -1351,7 +1360,8 @@ impl App {
             (Some(p), _) => match p.sheets.papers(n) {
                 1 if n == 1 => "1 hoja de papel".to_string(),
                 h if h == n => trf!("{} hojas de papel", n),
-                h => trf!("{} caras de papel, {} hojas", n, h),
+                1 => "1 hoja de papel, por las dos caras".to_string(),
+                h => trf!("{} hojas de papel, por las dos caras", h),
             },
         };
         let copies = if d.copies > 1 { trf!(" × {} copias", d.copies) } else { String::new() };
