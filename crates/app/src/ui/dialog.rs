@@ -340,6 +340,7 @@ impl App {
             Ok(()) => {
                 self.dialog = Some(d);
                 self.close_dialog();
+                self.open_linked();
             }
             Err(e) => {
                 d.note = Some(e);

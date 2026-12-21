@@ -2246,7 +2246,7 @@ impl App {
         if ooxml::is_safe_link(&d) {
             return Some(WindowCommand::OpenExternal(d));
         }
-        self.tabs[self.current].note = Some("Este enlace no se abre por seguridad".into());
+        self.ask_file_link(&d);
         None
     }
     pub fn press_middle(&mut self, x: f32, y: f32) {

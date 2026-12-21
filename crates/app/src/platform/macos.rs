@@ -36,6 +36,17 @@ pub fn dark_theme() -> Option<bool> {
     Some(s.status.success() && String::from_utf8_lossy(&s.stdout).trim().eq_ignore_ascii_case("dark"))
 }
 
+/// Whether what there is at `p` comes from another computer.
+pub fn is_remote(p: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(c) = std::ffi::CString::new(p.as_os_str().as_bytes()) else { return true };
+    // SAFETY: a zeroed `statfs` is valid, and it is only read if the call filled it in.
+    unsafe {
+        let mut s: libc::statfs = std::mem::zeroed();
+        // What does not exist is said later.
+        libc::statfs(c.as_ptr(), &mut s) == 0 && s.f_flags as u64 & libc::MNT_LOCAL as u64 == 0
+    }
+}
 /// Opens with the default program, without waiting.
 pub fn open_external(what: &std::ffi::OsStr) -> Result<(), String> {
     let mut h = Command::new("/usr/bin/open")

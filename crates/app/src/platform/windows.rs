@@ -22,6 +22,7 @@ extern "system" {
     fn OpenProcess(access: u32, inherit: i32, pid: u32) -> Handle;
     fn GetExitCodeProcess(h: Handle, code: *mut u32) -> i32;
     fn CloseHandle(h: Handle) -> i32;
+    fn GetDriveTypeW(root: *const u16) -> u32;
 }
 #[link(name = "shell32")]
 extern "system" {
@@ -145,6 +146,15 @@ pub fn dark_theme() -> Option<bool> {
     (r == 0).then_some(d == 0)
 }
 
+/// Whether what there is at `p` comes from another computer: its drive is a network one.
+pub fn is_remote(p: &Path) -> bool {
+    use std::path::{Component, Prefix};
+    let Some(Component::Prefix(d)) = p.components().next() else { return true };
+    let (Prefix::Disk(l) | Prefix::VerbatimDisk(l)) = d.kind() else { return true };
+    // SAFETY: plain Win32 call with a NUL-terminated string. 2, 3, 5 and 6 are removable, fixed,
+    // optical and in memory; 4 is of the network.
+    !matches!(unsafe { GetDriveTypeW(width(format!("{}:\\", l as char)).as_ptr()) }, 2 | 3 | 5 | 6)
+}
 /// Opens with the default program (ShellExecute), in another thread so nothing waits.
 pub fn open_external(what: &OsStr) -> Result<(), String> {
     let what = width(what);

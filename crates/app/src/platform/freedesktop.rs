@@ -72,6 +72,10 @@ pub fn dark_theme() -> Option<bool> {
     Some(t.split_whitespace().last()? == "1")
 }
 
+/// Whether what there is at `p` comes from another computer. It is known without touching it.
+pub fn is_remote(p: &Path) -> bool {
+    std::fs::read_to_string("/proc/self/mountinfo").map_or(true, |t| crate::file_link::remote_in(&t, p))
+}
 /// Opens with the default program, without waiting.
 pub fn open_external(what: &std::ffi::OsStr) -> Result<(), String> {
     let mut h = Command::new("xdg-open")

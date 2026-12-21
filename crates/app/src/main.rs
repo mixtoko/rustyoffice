@@ -15,6 +15,7 @@ mod clip;
 mod text_field;
 mod component;
 mod encrypted;
+mod file_link;
 mod formats;
 mod instance;
 mod ui;

@@ -3,6 +3,7 @@
 //! the interface only has short hooks to this module.
 use super::*;
 
+mod file_links;
 pub(super) mod files;
 pub(super) mod forms;
 pub(super) mod full;
@@ -40,6 +41,10 @@ pub(super) struct State {
     palette: Option<std::rc::Rc<palette::Palette>>,
     /// Chosen in the palette and still to be done.
     chosen: Option<Action>,
+    /// The file of a link, already accepted.
+    file_to_open: Option<std::path::PathBuf>,
+    #[cfg(test)]
+    opened_outside: Option<std::path::PathBuf>,
 }
 impl State {
     /// Something here takes the keys.
