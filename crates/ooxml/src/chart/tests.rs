@@ -1,0 +1,311 @@
+//! Reading, writing and changing charts.
+use super::*;
+use crate::xml::Node;
+
+#[test]
+fn bars() {
+    let x = r#"<c:chartSpace><c:chart><c:title><c:tx><c:rich><a:p><a:r><a:t>Gastos</a:t></a:r></a:p></c:rich></c:tx></c:title>
+    <c:plotArea><c:barChart><c:barDir val="col"/><c:grouping val="stacked"/><c:ser><c:tx><c:strRef><c:strCache><c:ptCount val="1"/><c:pt idx="0"><c:v>Luz</c:v></c:pt></c:strCache></c:strRef></c:tx>
+    <c:spPr><a:solidFill><a:schemeClr val="accent2"/></a:solidFill></c:spPr>
+    <c:cat><c:strRef><c:strCache><c:ptCount val="2"/><c:pt idx="0"><c:v>Ene</c:v></c:pt><c:pt idx="1"><c:v>Feb</c:v></c:pt></c:strCache></c:strRef></c:cat>
+    <c:val><c:numRef><c:numCache><c:formatCode>0.0</c:formatCode><c:ptCount val="2"/><c:pt idx="1"><c:v>4.5</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser></c:barChart>
+    <c:valAx><c:scaling><c:max val="10"/></c:scaling></c:valAx></c:plotArea><c:legend><c:legendPos val="b"/></c:legend></c:chart></c:chartSpace>"#;
+    let g = read(&Node::read(x.as_bytes()).unwrap(), &Theme::default());
+    assert_eq!(g.title.as_deref(), Some("Gastos"));
+    assert_eq!((g.legend, g.y.max), (Some(Pos::Bottom), Some(10.)));
+    let gr = &g.groups[0];
+    assert_eq!((gr.kind, gr.grouping), (Kind::Bars { horizontal: false }, Grouping::Yes));
+    let s = &gr.series[0];
+    assert_eq!((s.name.as_str(), s.color), ("Luz", Some(0xED7D31)));
+    assert_eq!((&s.categories[..], &s.values[..]), (&["Ene".to_string(), "Feb".into()][..], &[None, Some(4.5)][..]));
+}
+
+fn sample(kind: Kind) -> Chart {
+    let xy = kind.is_xy();
+    let s = |i: usize| Series {
+        name: format!("S{i} & <co>"),
+        color: Some(0x102030 + i as u32),
+        categories: if xy { vec![] } else { ["ene", "feb", "mar"].map(String::from).to_vec() },
+        xs: if xy { vec![1., 2.5, 4.] } else { vec![] },
+        values: vec![Some(3. + i as f64), None, Some(-1.5)],
+        sizes: if kind == Kind::Bubbles { vec![1., 2., 3.] } else { vec![] },
+        line: true,
+        refs: [Some(format!("Sheet1!${}$1", [ 'B', 'C', 'D', 'E'][i])), Some("Sheet1!$A$2:$A$4".into()), Some(format!("'Año 1'!${}$2:$B$4", ['B', 'C', 'D', 'E'][i]))],
+        size_ref: (kind == Kind::Bubbles).then(|| "Sheet1!$F$2:$F$4".into()),
+        ..Default::default()
+    };
+    Chart { groups: vec![Group { kind, series: (0..if kind == Kind::Stock { 3 } else { 2 }).map(s).collect(), vary: kind.is_round(), markers: kind == Kind::Dispersion, ..Default::default() }], y: Axis { grid: !kind.is_round(), ..Default::default() }, ..Default::default() }
+}
+const KINDS: [Kind; 11] = [Kind::Bars { horizontal: false }, Kind::Bars { horizontal: true }, Kind::Lines, Kind::Area, Kind::Circular { stub: false }, Kind::Circular { stub: true }, Kind::Dispersion, Kind::Bubbles, Kind::Radar { filled: false }, Kind::Radar { filled: true }, Kind::Stock];
+
+fn parsed(b: &[u8]) -> Chart {
+    read(&Node::read(b).unwrap(), &Theme::default())
+}
+/// What does not depend on how it was made: series numbers and what the file spells out.
+fn plain(g: &Chart) -> Chart {
+    let mut g = g.clone();
+    g.colors = vec![];
+    for q in &mut g.groups {
+        let (kind, markers) = (q.kind, q.markers);
+        for s in &mut q.series {
+            s.origin = None;
+            if kind.is_round() {
+                s.point_colors.clear();
+                s.color = None;
+            }
+            // What the group does, said or not.
+            if s.marker == Some(Marker { symbol: Symbol::None, ..Default::default() }) && !markers {
+                s.marker = None;
+            }
+            // Neither line nor marks: there is nowhere to keep the colour.
+            if !s.line && s.marker.is_none() && !markers {
+                s.color = None;
+            }
+            if s.marker == Some(Marker::default()) && markers {
+                s.marker = None;
+            }
+            s.width = s.width.or(kind.is_line().then_some(2.25));
+        }
+        if q.grouping != Grouping::No && matches!(kind, Kind::Bars { .. }) {
+            q.overlap = 100;
+        }
+    }
+    for a in [&mut g.x, &mut g.y, &mut g.y2] {
+        a.format = a.format.take().or(Some("General".into()));
+        a.grid_color = None;
+    }
+    g
+}
+#[track_caller]
+fn same(a: &Chart, b: &Chart) {
+    let (a, b) = (format!("{:#?}", plain(a)), format!("{:#?}", plain(b)));
+    if let Some((i, (x, y))) = a.lines().zip(b.lines()).enumerate().find(|(_, (x, y))| x != y) {
+        let near: Vec<&str> = a.lines().skip(i.saturating_sub(6)).take(6).collect();
+        panic!("{x} / {y}, after {}", near.join("\n"));
+    }
+    assert_eq!(a.len(), b.len());
+}
+/// All that can be asked of that kind.
+fn full(kind: Kind) -> Chart {
+    let mut g = sample(kind);
+    g.title = Some("Uno\nDos & <tres>".into());
+    g.legend = Some(Pos::Left);
+    g.blanks = Blanks::Span;
+    (g.text, g.size, g.transparent) = (Some(0x112233), Some(9.), true);
+    let q = &mut g.groups[0];
+    if kind.stacks() {
+        q.grouping = Grouping::Pct;
+    }
+    if matches!(kind, Kind::Bars { .. }) {
+        q.gap = 40;
+    }
+    if kind.is_round() {
+        (q.angle, q.counterclockwise) = (90., true);
+        (q.series[0].explosion, q.series[0].point_explosion) = (5, vec![(2, 30)]);
+    } else {
+        g.x = Axis { title: Some("X".into()), reversed: true, format: Some("0.0".into()), grid: true, ticks: Ticks::Low, ..Default::default() };
+        g.y = Axis { title: Some("Y".into()), min: Some(-2.), max: Some(100.), step: Some(20.), log: Some(10.), format: Some("0%".into()), grid: true, minor_grid: true, ..Default::default() };
+    }
+    if kind == (Kind::Circular { stub: true }) {
+        (q.hole, q.inwards) = (70, true);
+    }
+    q.candles = kind == Kind::Stock;
+    let s = &mut q.series[1];
+    s.labels = Labels { value: true, percent: kind.is_round(), category: true, series: true, key: true, pos: matches!(kind, Kind::Bars { .. } | Kind::Lines).then_some(LabelPos::Center), format: Some("0.00".into()), separator: Some("; ".into()) };
+    s.point_labels = vec![(0, None), (2, Some(Labels { value: true, ..Default::default() }))];
+    if kind.is_line() {
+        (s.dashed, s.width) = (true, Some(1.));
+    }
+    if write::has_marks(kind) {
+        s.marker = Some(Marker { symbol: Symbol::Diamond, size: Some(9.), color: Some(0x445566) });
+    }
+    if write::has_smooth(kind) {
+        s.smooth = true;
+    }
+    if !kind.is_round() {
+        s.point_colors = vec![(1, 0xABCDEF)];
+    }
+    if write::has_trends(kind) {
+        s.trends = vec![Trend { name: Some("T".into()), forward: 2., backward: 0.5, intercept: Some(1.), equation: true, r2: true, color: Some(0xFF), ..Trend::new(TrendKind::Poly(3)) }, Trend::new(TrendKind::Moving(3))];
+        s.errors = vec![ErrorBars { horizontal: false, plus: true, minus: false, cap: false, size: ErrorSize::Percent(5.), color: Some(0x595959) }];
+        if kind.is_xy() {
+            s.errors.push(ErrorBars { horizontal: true, plus: true, minus: true, cap: true, size: ErrorSize::Custom(vec![Some(1.), None], vec![Some(2.)]), color: Some(1) });
+        }
+    }
+    g
+}
+
+#[test]
+fn all_that_is_written_is_read() {
+    for kind in KINDS {
+        for g in [sample(kind), full(kind)] {
+            let b = write::write(&g, Some("rId1"));
+            let t = crate::tree::Tree::read(b.as_bytes()).unwrap();
+            assert_eq!(t.root.child("externalData").and_then(|e| e.attr("id")).as_deref(), Some("rId1"));
+            same(&parsed(b.as_bytes()), &g);
+        }
+    }
+}
+#[test]
+fn any_change_ends_as_asked() {
+    // Every pair of kinds, plain and with everything.
+    for a in KINDS {
+        for (from, whole) in [(sample(a), false), (full(a), true)] {
+            let part = write::write(&from, None).into_bytes();
+            let old = parsed(&part);
+            assert_eq!(edit::update(&part, &old, &Theme::default()).unwrap(), part);
+            for b in KINDS {
+                let mut new = if whole { full(b) } else { sample(b) };
+                for (s, o) in new.series_mut().zip(old.series()) {
+                    s.origin = o.origin;
+                }
+                let r = edit::update(&part, &new, &Theme::default()).unwrap();
+                same(&parsed(&r), &new);
+                // Back again, from the result.
+                let mut back = from.clone();
+                back.series_mut().enumerate().for_each(|(i, s)| s.origin = Some(i).filter(|i| *i < new.series().count()));
+                same(&parsed(&edit::update(&r, &back, &Theme::default()).unwrap()), &back);
+            }
+        }
+    }
+}
+#[test]
+fn a_change_keeps_what_is_not_understood() {
+    let g = full(Kind::Bars { horizontal: false });
+    let x = write::write(&g, Some("rId1")).replace("<c:roundedCorners val=\"0\"/>", "<c:roundedCorners val=\"1\"/><c:style val=\"7\"/>").replace("<c:invertIfNegative val=\"0\"/>", "<c:invertIfNegative val=\"1\"/>").replace("<c:layout/>", "<c:layout><c:mine/></c:layout>").replacen("<a:rPr lang=\"en-US\"/>", "<a:rPr lang=\"en-US\" b=\"1\" sz=\"3000\"/>", 1);
+    let mut n = parsed(x.as_bytes());
+    n.title = Some("Otro".into());
+    n.groups[0].series[0].color = Some(0xFF0000);
+    n.groups[0].series[1].values = vec![Some(8.)];
+    n.y.max = None;
+    n.legend = None;
+    let r = String::from_utf8(edit::update(x.as_bytes(), &n, &Theme::default()).unwrap()).unwrap();
+    same(&parsed(r.as_bytes()), &n);
+    for k in ["<c:style val=\"7\"/>", "<c:mine/>", "b=\"1\" sz=\"3000\"/><a:t>Otro", "<c:externalData r:id=\"rId1\">"] {
+        assert!(r.contains(k), "{k}\n{r}");
+    }
+    assert_eq!(r.matches("<c:invertIfNegative val=\"1\"/>").count(), 2);
+    // With other prefixes.
+    let other = x.replace("c:", "").replace("xmlns:c=", "xmlns=").replace("xmlnsxmlns", "xmlns");
+    let mut n = parsed(other.as_bytes());
+    n.groups[0].series[0].labels.value = true;
+    n.groups[0].kind = Kind::Lines;
+    n.x.title = Some("eje".into());
+    let r = String::from_utf8(edit::update(other.as_bytes(), &n, &Theme::default()).unwrap()).unwrap();
+    assert!(!r.contains("<c:") && r.contains("<lineChart>"), "{r}");
+    assert_eq!(parsed(r.as_bytes()).groups[0].kind, Kind::Lines);
+}
+#[test]
+fn second_axis_and_mixed_kinds() {
+    let g = sample(Kind::Bars { horizontal: false });
+    let part = write::write(&g, None).into_bytes();
+    let mut n = parsed(&part);
+    let s = n.groups[0].series.pop().unwrap();
+    n.groups.push(Group { kind: Kind::Lines, secondary: true, series: vec![s], ..Default::default() });
+    n.y2 = Axis { title: Some("Otra".into()), max: Some(9.), at_end: true, ..Default::default() };
+    let r = edit::update(&part, &n, &Theme::default()).unwrap();
+    let m = parsed(&r);
+    same(&m, &n);
+    assert_eq!(String::from_utf8_lossy(&r).matches("Ax>").count(), 8);
+    let mut n = m.clone();
+    n.y2.log = Some(2.);
+    let r = edit::update(&r, &n, &Theme::default()).unwrap();
+    same(&parsed(&r), &n);
+    // And without it.
+    let q = n.groups.pop().unwrap();
+    n.groups[0].series.extend(q.series);
+    n.y2 = Axis::default();
+    let r = edit::update(&r, &n, &Theme::default()).unwrap();
+    let mut m = parsed(&r);
+    assert_eq!((m.groups.len(), String::from_utf8_lossy(&r).matches("Ax>").count()), (1, 4));
+    m.groups[0].series.remove(0);
+    assert_eq!(parsed(&edit::update(&r, &m, &Theme::default()).unwrap()).groups[0].series.len(), 1);
+}
+#[test]
+fn table_there_and_back() {
+    for kind in KINDS {
+        let mut g = sample(kind);
+        let t = data::table(&g);
+        assert_eq!(t.rows.len(), 4);
+        data::apply(&mut g, &t, "Hoja 'x'");
+        assert_eq!(data::table(&g), t);
+        let first = if kind.is_xy() { 1 } else { 0 };
+        assert_eq!(t.columns.len(), [1 + g.series().count(), 5][(kind == Kind::Bubbles) as usize], "{kind:?} {first}");
+        assert_eq!(g.groups[0].series[0].refs[2].as_deref(), Some("'Hoja ''x'''!$B$2:$B$4"));
+    }
+    // One column less, and one more.
+    let mut g = sample(Kind::Bars { horizontal: false });
+    let mut t = data::table(&g);
+    t.columns.remove(1);
+    t.columns.push(data::Column::Values(2));
+    t.rows.iter_mut().enumerate().for_each(|(i, r)| {
+        r.remove(1);
+        r.push(if i == 0 { data::Value::Text("Nueva".into()) } else { data::Value::Number(i as f64) });
+    });
+    data::apply(&mut g, &t, data::SHEET);
+    let names: Vec<_> = g.series().map(|s| s.name.as_str()).collect();
+    assert_eq!(names, ["S1 & <co>", "Nueva"]);
+    assert_eq!(g.groups[0].series[1].values, [Some(1.), Some(2.), Some(3.)]);
+    let u = data::transposed(&t).unwrap();
+    assert_eq!((u.columns.len(), u.rows.len()), (4, 3));
+    assert_eq!(data::transposed(&u).unwrap().rows, t.rows);
+    let b = data::book(&t.rows).unwrap();
+    assert!(crate::Package::from_bytes(b).unwrap().exists("xl/worksheets/sheet1.xml"));
+}
+#[test]
+fn hostile_parts() {
+    let many: String = (0..2_000).map(|i| format!("<c:ser><c:idx val=\"{i}\"/><c:val><c:numLit><c:ptCount val=\"4000000000\"/><c:pt idx=\"99999\"><c:v>1e999</c:v></c:pt></c:numLit></c:val><c:dPt><c:idx val=\"4000000000\"/><c:explosion val=\"9\"/></c:dPt></c:ser>")).collect();
+    let x = format!("<c:chartSpace><c:chart><c:plotArea><c:barChart>{many}<c:gapWidth val=\"-9e99\"/><c:overlap val=\"nan\"/></c:barChart><c:valAx><c:scaling><c:logBase val=\"0\"/><c:min val=\"inf\"/></c:scaling><c:majorUnit val=\"-1\"/></c:valAx></c:plotArea></c:chart></c:chartSpace>");
+    let mut g = parsed(x.as_bytes());
+    assert!(g.series().count() <= MAX_SERIES && g.series().map(|s| s.values.len()).sum::<usize>() <= MAX_ALL);
+    assert_eq!((g.y.min, g.y.step, g.groups[0].gap), (None, None, 0));
+    g.y.min = Some(3.);
+    g.groups[0].series.truncate(2);
+    let r = edit::update(x.as_bytes(), &g, &Theme::default()).unwrap();
+    assert_eq!(parsed(&r).y.min, Some(3.));
+    for x in ["<x/>", "<c:chartSpace/>", "<c:chartSpace><c:chart/></c:chartSpace>", "<c:chartSpace><c:chart><c:plotArea><c:pieChart/></c:plotArea></c:chart></c:chartSpace>"] {
+        let g = parsed(x.as_bytes());
+        let _ = edit::update(x.as_bytes(), &Chart { title: Some("a".into()), groups: full(Kind::Lines).groups, ..g }, &Theme::default());
+    }
+}
+#[test]
+fn from_any_kind_to_any_other() {
+    let theme = Theme::default();
+    for a in 0..preset::COUNT {
+        let g = preset::sample(a, &["A", "B", "C"], &["1", "2", "3", "4"], &theme);
+        assert_eq!(preset::kind_of(&g), a);
+        let part = write::write(&g, None).into_bytes();
+        let old = parsed(&part);
+        same(&old, &{
+            let mut g = g.clone();
+            write::fill_colors(&mut g);
+            g
+        });
+        for b in 0..preset::COUNT {
+            let mut n = old.clone();
+            preset::set_kind(&mut n, b);
+            assert!(n.series().count() > 0 && n.series().all(|s| s.values.len() == 4), "{a} {b}");
+            let r = parsed(&edit::update(&part, &n, &theme).unwrap());
+            let few = n.series().count() < 3;
+            let kind = match b {
+                preset::COMBINED if n.groups.len() == 1 => preset::COLUMNS,
+                // Office does not admit it.
+                preset::STOCK if few => preset::LINES,
+                b => b,
+            };
+            assert_eq!(preset::kind_of(&r), kind, "{a} {b}");
+            assert!(r.series().zip(n.series()).all(|(x, y)| x.values == y.values && x.refs == y.refs && x.xs == y.xs && x.categories == y.categories && x.sizes == y.sizes), "{a} {b}");
+        }
+    }
+    let mut g = preset::sample(0, &["A", "B", "C"], &["1", "2", "3", "4"], &theme);
+    for k in [0, 0, 0, 7] {
+        preset::set_secondary(&mut g, k, true);
+    }
+    let names = |g: &Chart| g.groups.iter().map(|q| (q.secondary, q.series.iter().map(|s| s.name.clone()).collect::<String>())).collect::<Vec<_>>();
+    assert_eq!(names(&g), [(false, "C".into()), (true, "AB".into())]);
+    let m = parsed(write::write(&g, None).as_bytes());
+    assert_eq!(names(&m), names(&g));
+    preset::set_secondary(&mut g, 1, false);
+    preset::set_secondary(&mut g, 2, false);
+    assert_eq!(names(&g), [(false, "CAB".into())]);
+}
