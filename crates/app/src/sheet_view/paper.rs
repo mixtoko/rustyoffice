@@ -24,40 +24,6 @@ fn cuts(e: &Axis, a: u32, b: u32, fits: f64, breaks: &[u32]) -> Vec<(u32, u32)> 
     v
 }
 
-
-/// The three parts of a header or footer, with the codes already replaced.
-fn header(s: &str, page_idx: usize, total: usize, sheet: &str, file: &str) -> [String; 3] {
-    let mut v: [String; 3] = Default::default();
-    let mut k = 1;
-    let mut it = s.chars().peekable();
-    while let Some(c) = it.next() {
-        if c != '&' {
-            v[k].push(c);
-            continue;
-        }
-        match it.next() {
-            Some('L') => k = 0,
-            Some('C') => k = 1,
-            Some('R') => k = 2,
-            Some('P') => v[k] += &page_idx.to_string(),
-            Some('N') => v[k] += &total.to_string(),
-            Some('A') => v[k] += sheet,
-            Some('F') => v[k] += file,
-            Some('&') => v[k].push('&'),
-            // Quoted font, colour and size: they are ignored.
-            Some('"') => while it.next().is_some_and(|c| c != '"') {},
-            Some('K') => {
-                it.nth(5);
-            }
-            Some(d) if d.is_ascii_digit() => while it.peek().is_some_and(char::is_ascii_digit) {
-                it.next();
-            },
-            _ => {}
-        }
-    }
-    v
-}
-
 impl SheetView {
     /// Pages of the requested sheets. Also returns whether it was cut short for being too long.
     /// `only` replaces the print area of the first sheet (printing the selection); also returns each sheet's first page.
@@ -80,17 +46,16 @@ impl SheetView {
         let cut = every.len() >= MAX_PAGES;
         (every, cut, first)
     }
-    fn one_sheet(&mut self, file: &str, f: &mut Fonts, every: &mut Vec<Page>, cancel: &std::sync::atomic::AtomicBool, only: Option<Range>) {
-        let Some(h) = self.sheet() else { return };
-        let im = h.print.clone();
+    /// The pages of a sheet. `only` replaces the print area.
+    pub(super) fn page_layout(&self, h: &Arc<Sheet>, only: Option<Range>, f: &mut Fonts) -> Option<overlay::PageLayout> {
+        let im = &h.print;
         let (mut areas, titles) = self.workbook.print_area(self.idx);
         let title_cols = self.workbook.repeated_columns(self.idx);
         if let Some(r) = only {
             areas = vec![r];
         }
         if areas.is_empty() {
-            let Some(r) = self.content_range(&h, f) else { return };
-            areas.push(r);
+            areas.push(self.content_range(h, f)?);
         }
         let useful = ((im.paper.0 - im.margin[0] - im.margin[1]).max(50.), (im.paper.1 - im.margin[2] - im.margin[3]).max(50.));
         // Height of the title rows, in sheet pixels.
@@ -114,11 +79,22 @@ impl SheetView {
                 k -= 0.01;
             }
         }
+        let areas = areas.into_iter().map(|r| {
+            let (rows, cols) = dispatch(&r, k);
+            (r, rows, cols)
+        });
+        Some(overlay::PageLayout { areas: areas.collect(), scale: k })
+    }
+    fn one_sheet(&mut self, file: &str, f: &mut Fonts, every: &mut Vec<Page>, cancel: &std::sync::atomic::AtomicBool, only: Option<Range>) {
+        let Some(h) = self.sheet() else { return };
+        let im = h.print.clone();
+        let titles = self.workbook.print_area(self.idx).1;
+        let title_cols = self.workbook.repeated_columns(self.idx);
+        let Some(overlay::PageLayout { areas, scale: k }) = self.page_layout(&h, only, f) else { return };
         let first_line = every.len();
-        for r in &areas {
-            let (rows, cols) = dispatch(r, k);
-            for (c0, c1) in &cols {
-                for (f0, f1) in &rows {
+        for (_, rows, cols) in &areas {
+            for (c0, c1) in cols {
+                for (f0, f1) in rows {
                     if every.len() >= MAX_PAGES || cancel.load(std::sync::atomic::Ordering::Relaxed) {
                         return;
                     }
@@ -134,9 +110,13 @@ impl SheetView {
         }
         let total = every.len() - first_line;
         let face = f.find("Carlito", false, false);
+        let (now, local) = (spreadsheet::eval::now(false), |v: f64, id: u32| ooxml::format::Format::builtin(id).number(v, false).text);
+        let (date, time) = (local(now, 14), local(now, 20));
         for (i, p) in every[first_line..].iter_mut().enumerate() {
-            for (s, y) in [(&im.header, im.margin[4] + 8.), (&im.footer, im.paper.1 - im.margin[5])] {
-                for (k, t) in header(s, i + 1, total, &h.name, file).iter().enumerate().filter(|t| !t.1.trim().is_empty()) {
+            let fields = spreadsheet::header_footer::Fields { page: i + 1, pages: total, date: &date, time: &time, file, sheet: &h.name };
+            let (header, footer) = im.header_footer(i + 1);
+            for (s, y) in [(header, im.margin[4] + 8.), (footer, im.paper.1 - im.margin[5])] {
+                for (k, t) in spreadsheet::header_footer::printed(s, &fields).iter().enumerate().filter(|t| !t.1.trim().is_empty()) {
                     for (j, l) in t.lines().take(6).enumerate() {
                         let shape = f.shape_text(&face, l);
                         let an = shape.width * 10.;
@@ -249,7 +229,6 @@ mod tests {
         let e = Axis::new(20., vec![(5, 6, 0.), (10, 11, 500.)]);
         let v = cuts(&e, 0, 12, 100., &[3]);
         assert_eq!(v, [(0, 2), (3, 8), (9, 9), (10, 10), (11, 12)]);
-        assert_eq!(header("&LIzq&C&\"Arial,Bold\"&12Pág. &P de &N&R&A && &F", 2, 5, "H", "f"), ["Izq".to_string(), "Pág. 2 de 5".into(), "H & f".into()]);
     }
 
     #[test]

@@ -845,6 +845,29 @@ la contraseña es demasiado larga o tiene caracteres que no valen	a senha é lon
 las contraseñas no coinciden	as senhas não coincidem
 un archivo PDF/A no puede llevar contraseña	um arquivo PDF/A não pode ter senha
 {} ppp	{} DPI
+# Calc: data tools
+Errores de la hoja…	Erros da planilha…
+Errores de la hoja	Erros da planilha
+La fórmula lee una celda que se eliminó.	A fórmula lê uma célula que foi excluída.
+No hay errores en esta hoja	Não há erros nesta planilha
+Un número no vale para esa función, o el resultado es demasiado grande.	Um número não serve para essa função, ou o resultado é grande demais.
+Celdas que cambian	Células variáveis
+El resultado va a una hoja nueva, como valores.	O resultado vai para uma planilha nova, como valores.
+Guardar el escenario	Salvar o cenário
+Las celdas de entrada tienen que estar en la misma hoja	As células de entrada precisam estar na mesma planilha
+Las celdas de un escenario son de su hoja	As células de um cenário são da sua planilha
+Prueba t de datos emparejados	Teste t de dados pareados
+Resumen en otra hoja	Resumo em outra planilha
+Solución encontrada: {}. Deshacer devuelve los valores de antes	Solução encontrada: {}. Desfazer restaura os valores anteriores
+La del archivo	A do arquivo
+Llave	Chave
+No hay ninguna hoja	Não há nenhuma planilha
+El error empieza en {} de la hoja «{}»	O erro começa em {} da planilha «{}»
+También se usa en la hoja «{}»	Também é usada na planilha «{}»
+Buscando la solución…	Procurando a solução…
+Buscando la solución… {} s	Procurando a solução… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	Procurando a solução… {} s. A melhor até agora: {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	A planilha mudou durante a busca: a solução não foi aplicada
 # References, tables and sections of the text documents
 Leyendo {}…	Lendo {}…
 Eliminar de la lista	Remover da lista

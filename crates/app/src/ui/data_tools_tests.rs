@@ -1,0 +1,313 @@
+//! UI tests of page headers, page breaks and the other data tools.
+use super::data::DataAction;
+use super::data_tools::Tool;
+use super::dialog::Act;
+use super::tests::Bench;
+use super::*;
+
+fn tool(b: &mut Bench, t: Tool) {
+    b.app.make(Action::Data(DataAction::Tool(t)));
+    b.paint();
+}
+fn sheet(b: &mut Bench) -> std::sync::Arc<::spreadsheet::Sheet> {
+    b.app.sheet_view().unwrap().sheet().unwrap()
+}
+fn dialog(b: &mut Bench, a: Act) {
+    b.app.dialog_action(a);
+    b.paint();
+}
+fn set(b: &mut Bench, id: u8, s: &str) {
+    b.app.dialog.as_mut().unwrap().set(id, s);
+}
+
+#[test]
+fn three_zone_header_dialog() {
+    let mut b = Bench::table();
+    let before = sheet(&mut b).print.clone();
+    b.app.open_header_footer(true);
+    b.paint();
+    // The cursor is in the middle of the footer: a field goes there.
+    set(&mut b, 5, "Pág. ");
+    b.app.dialog.as_mut().unwrap().fields.get_mut(&5).unwrap().set(6, false);
+    b.paint();
+    dialog(&mut b, Act::Button(10));
+    set(&mut b, 1, "I&D");
+    // Its own first page.
+    dialog(&mut b, Act::Toggle(7));
+    set(&mut b, 2, "Portada");
+    dialog(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let p = sheet(&mut b).print.clone();
+    assert_eq!((p.header.as_str(), p.footer.as_str()), ("&LI&&D", "&CPág. &P"));
+    assert_eq!(p.first, Some(("&CPortada".into(), String::new())));
+    assert_eq!(p.even, None);
+    b.key(Key::Char('z'), true);
+    assert_eq!(sheet(&mut b).print, before);
+}
+
+#[test]
+fn page_breaks_are_dragged() {
+    let mut b = Bench::table();
+    b.app.edit(|e, v| e.write(&mut v.workbook, 0, vec![(20, 1, "x".into())])).unwrap();
+    b.app.edit(|e, v| e.page_break(&mut v.workbook, 0, true, 10, true)).unwrap();
+    tool(&mut b, Tool::BreakView);
+    let at = |b: &mut Bench, f: u32| {
+        let c = b.app.sheet_view().unwrap().bbox(::spreadsheet::Range::single(f, 0));
+        (c[0] + 20., c[1] + 0.5)
+    };
+    let drag = |b: &mut Bench, from: (f32, f32), to: (f32, f32)| {
+        b.app.move_to(from.0, from.1);
+        b.app.press(from.0, from.1, Mods::default(), 1);
+        b.app.move_to(to.0, to.1);
+        b.paint();
+        b.app.release(to.0, to.1);
+        b.paint();
+    };
+    let (p, q) = (at(&mut b, 10), at(&mut b, 14));
+    assert_eq!(b.app.sheet_view().unwrap().break_at(p.0, p.1), Some((true, 10)));
+    drag(&mut b, p, q);
+    assert_eq!(sheet(&mut b).print.breaks.0, [14]);
+    // Over the header it goes away, and one step brings it back.
+    let q = at(&mut b, 14);
+    let top = at(&mut b, 0).1 - 10.;
+    drag(&mut b, q, (q.0, top));
+    assert!(sheet(&mut b).print.breaks.0.is_empty());
+    b.key(Key::Char('z'), true);
+    assert_eq!(sheet(&mut b).print.breaks.0, [14]);
+    // Without the view there is nothing to grab.
+    tool(&mut b, Tool::BreakView);
+    assert_eq!(b.app.sheet_view().unwrap().break_at(q.0, q.1), None);
+}
+
+fn write(b: &mut Bench, v: &[(u32, u32, &str)]) {
+    b.app.edit(|e, w| e.write(&mut w.workbook, 0, v.iter().map(|x| (x.0, x.1, x.2.to_string())).collect())).unwrap();
+}
+fn seen(b: &mut Bench, f: u32, c: u32) -> String {
+    let v = b.app.sheet_view().unwrap();
+    v.workbook.visible(&v.workbook.sheets[v.idx], f, c)
+}
+fn choose(b: &mut Bench, r: &str) {
+    b.app.sheet_view().unwrap().choose(::spreadsheet::Range::read(r).unwrap());
+    b.paint();
+}
+
+#[test]
+fn arrows_of_formulas() {
+    let mut b = Bench::table();
+    write(&mut b, &[(10, 0, "2"), (10, 1, "=A11*2"), (10, 2, "=B11+A11"), (11, 0, "=1/0"), (11, 1, "=A12+1")]);
+    choose(&mut b, "C11");
+    let n = |b: &mut Bench| b.app.sheet_view().unwrap().overlay.arrows.len();
+    tool(&mut b, Tool::Trace(true));
+    assert_eq!(n(&mut b), 2);
+    tool(&mut b, Tool::Trace(true));
+    assert_eq!(n(&mut b), 3);
+    tool(&mut b, Tool::Trace(true));
+    assert_eq!(n(&mut b), 3);
+    tool(&mut b, Tool::ClearTraces);
+    choose(&mut b, "A11");
+    tool(&mut b, Tool::Trace(false));
+    assert_eq!(n(&mut b), 2);
+    tool(&mut b, Tool::ClearTraces);
+    // The error of B12 starts in A12.
+    choose(&mut b, "B12");
+    tool(&mut b, Tool::TraceError);
+    let a = b.app.sheet_view().unwrap().overlay.arrows.clone();
+    assert_eq!(a.len(), 1);
+    assert!(a[0].1.error && a[0].1.from.a1() == "A12");
+    tool(&mut b, Tool::Errors);
+    dialog(&mut b, Act::Choose(1, 1));
+    assert_eq!(b.app.sheet_view().unwrap().selection().unwrap().1, (11, 1));
+}
+
+#[test]
+fn shapes_and_sparklines() {
+    let mut b = Bench::table();
+    choose(&mut b, "D6");
+    tool(&mut b, Tool::Shape(3));
+    set(&mut b, 1, "Hola");
+    dialog(&mut b, Act::Color(3, Some(0x00AA00)));
+    dialog(&mut b, Act::Accept);
+    let shape = |b: &mut Bench| match &sheet(b).objects[0].content {
+        ::spreadsheet::Content::Shape(s) => (**s).clone(),
+        x => panic!("{x:?}"),
+    };
+    let s = shape(&mut b);
+    assert_eq!((s.text.as_str(), s.fill), ("Hola", Some(0x00AA00)));
+    // One step for each thing.
+    b.key(Key::Char('z'), true);
+    assert_eq!(shape(&mut b).text, "");
+    b.key(Key::Char('z'), true);
+    assert!(sheet(&mut b).objects.is_empty());
+
+    write(&mut b, &[(0, 0, "1"), (0, 1, "3"), (0, 2, "2")]);
+    choose(&mut b, "A1:C1");
+    tool(&mut b, Tool::Sparklines(false));
+    dialog(&mut b, Act::Choose(3, 1));
+    dialog(&mut b, Act::Color(6, Some(0xFF0000)));
+    dialog(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none());
+    let h = sheet(&mut b);
+    let m = h.sparkline(0, 3).expect("the sparkline");
+    assert_eq!((m.data.a1(), m.group.class, m.group.height), ("A1:C1".into(), ::spreadsheet::sparklines::Class::Column, Some(0xFF0000)));
+    choose(&mut b, "D1");
+    tool(&mut b, Tool::RemoveSparklines);
+    assert!(sheet(&mut b).sparklines.is_empty());
+}
+
+#[test]
+fn color_and_advanced_filters() {
+    let mut b = Bench::table();
+    b.app.edit(|e, w| e.style(&mut w.workbook, 0, ::spreadsheet::Range::read("A3").unwrap(), &|_, _| vec![::spreadsheet::Restyle::Fill(Some(0xFFFF00))])).unwrap();
+    choose(&mut b, "A1");
+    b.app.make(Action::Filter);
+    b.app.make(Action::FilterMenu(0));
+    b.paint();
+    b.action(Action::Data(DataAction::Tool(Tool::FilterColor(0, true, Some(0xFFFF00)))));
+    let shown = |b: &mut Bench| {
+        let h = sheet(b);
+        (0..h.used.0).filter(|f| h.height.size(*f) > 0.).collect::<Vec<u32>>()
+    };
+    assert_eq!(shown(&mut b), [0, 2]);
+    b.key(Key::Char('z'), true);
+    let all = shown(&mut b);
+    assert!(all.len() > 3);
+    let title = seen(&mut b, 0, 0);
+    let value = seen(&mut b, 2, 0);
+    write(&mut b, &[(0, 6, &title), (1, 6, &value)]);
+    tool(&mut b, Tool::AdvancedFilter);
+    set(&mut b, 2, "G1:G2");
+    dialog(&mut b, Act::Accept);
+    let note = b.app.dialog.as_ref().map(|d| (d.note.clone(), d.fields[&1].text.clone()));
+    assert_eq!(note, None);
+    assert!(shown(&mut b).contains(&2) && shown(&mut b).len() < all.len());
+    tool(&mut b, Tool::AllRows);
+    assert_eq!(shown(&mut b).len(), all.len());
+}
+
+/// Accepts the dialog and checks that it had nothing to complain about.
+fn accept(b: &mut Bench) {
+    dialog(b, Act::Accept);
+    let note = b.app.dialog.as_ref().map(|d| d.note.clone());
+    assert_eq!(note, None);
+}
+fn number(b: &mut Bench, f: u32, c: u32) -> f64 {
+    seen(b, f, c).replace(',', ".").parse().unwrap()
+}
+
+#[test]
+fn solver_dialog() {
+    let mut b = Bench::table();
+    write(&mut b, &[(20, 0, "0"), (20, 1, "0"), (20, 2, "=3*A21+5*B21"), (21, 0, "=A21"), (22, 0, "=2*B21"), (23, 0, "=3*A21+2*B21")]);
+    choose(&mut b, "C21");
+    tool(&mut b, Tool::Solver);
+    set(&mut b, 4, "A21:B21");
+    set(&mut b, 5, "A22 <= 4\nA23 <= 12\nA24 ? 18");
+    dialog(&mut b, Act::Accept);
+    assert!(b.app.dialog.as_ref().unwrap().note.as_ref().unwrap().contains("A24 ? 18"));
+    set(&mut b, 5, "A22 <= 4\nA23 <= 12\nA24 <= 18");
+    dialog(&mut b, Act::Accept);
+    // It works on its own; the dialog on top says so.
+    assert!(b.app.dialog.as_ref().unwrap().fields.is_empty() && b.app.is_loading());
+    b.wait();
+    assert!(b.app.dialog.is_none());
+    assert_eq!((number(&mut b, 20, 0), number(&mut b, 20, 2)), (2., 36.));
+    b.key(Key::Char('z'), true);
+    assert_eq!(number(&mut b, 20, 2), 0.);
+}
+
+#[test]
+fn solver_cancelled_or_late() {
+    let mut b = Bench::table();
+    write(&mut b, &[(20, 0, "0"), (20, 1, "0"), (20, 2, "=3*A21+5*B21")]);
+    choose(&mut b, "C21");
+    let open = |b: &mut Bench| {
+        tool(b, Tool::Solver);
+        set(b, 4, "A21:B21");
+        set(b, 5, "A21:B21 <= 4");
+        dialog(b, Act::Accept);
+    };
+    open(&mut b);
+    dialog(&mut b, Act::Cancel);
+    // Back to the model as it was; the result, when it comes, is ignored.
+    assert!(!b.app.is_loading());
+    assert_eq!(b.app.dialog.as_ref().unwrap().fields[&5].text, "A21:B21 <= 4");
+    b.wait_event();
+    assert_eq!(number(&mut b, 20, 2), 0.);
+    b.app.dialog = None;
+    // The sheet changes meanwhile.
+    open(&mut b);
+    write(&mut b, &[(25, 0, "1")]);
+    b.wait();
+    let note = b.app.dialog.as_ref().unwrap().note.clone().unwrap();
+    assert!(note.starts_with("La hoja ha cambiado"), "{note}");
+    assert_eq!(number(&mut b, 20, 2), 0.);
+    // Without a solution, the reason goes to the model.
+    set(&mut b, 5, "A21 <= 4\nA21 >= 5");
+    dialog(&mut b, Act::Accept);
+    b.wait();
+    assert!(b.app.dialog.as_ref().unwrap().note.as_ref().unwrap().contains("condiciones"));
+}
+
+#[test]
+fn scenarios_and_data_table_dialogs() {
+    let mut b = Bench::table();
+    write(&mut b, &[(20, 0, "2"), (20, 1, "=A21*10"), (20, 5, "=A21*10"), (21, 4, "5"), (22, 4, "6")]);
+    choose(&mut b, "A21");
+    tool(&mut b, Tool::Scenarios);
+    set(&mut b, 5, "Bajo");
+    dialog(&mut b, Act::Button(9));
+    write(&mut b, &[(20, 0, "7")]);
+    set(&mut b, 5, "Alto");
+    dialog(&mut b, Act::Button(9));
+    assert_eq!(sheet(&mut b).scenarios.len(), 2);
+    // The first one, back in its cell.
+    dialog(&mut b, Act::Choose(1, 0));
+    assert_eq!(b.app.dialog.as_ref().unwrap().fields[&5].text, "Bajo");
+    dialog(&mut b, Act::Button(2));
+    assert_eq!(number(&mut b, 20, 1), 20.);
+    set(&mut b, 8, "B21");
+    let home = b.app.sheet_view().unwrap().idx;
+    dialog(&mut b, Act::Button(4));
+    assert_eq!(seen(&mut b, 1, 3), "Alto");
+    assert_eq!(number(&mut b, 5, 3), 70.);
+    b.app.dialog = None;
+    b.app.sheet_view().unwrap().go_to_sheet(home);
+    choose(&mut b, "E21:F23");
+    tool(&mut b, Tool::DataTable);
+    set(&mut b, 3, "A21");
+    accept(&mut b);
+    assert_eq!((number(&mut b, 21, 5), number(&mut b, 22, 5)), (50., 60.));
+    choose(&mut b, "F22");
+    tool(&mut b, Tool::DataTable);
+    dialog(&mut b, Act::Button(4));
+    assert!(sheet(&mut b).data_tables.is_empty());
+}
+
+#[test]
+fn consolidate_analysis_and_look() {
+    let mut b = Bench::table();
+    write(&mut b, &[(20, 0, "x"), (20, 1, "y"), (21, 0, "1"), (21, 1, "2"), (22, 0, "2"), (22, 1, "4"), (23, 0, "3"), (23, 1, "7")]);
+    choose(&mut b, "A21:B24");
+    tool(&mut b, Tool::Consolidate);
+    let text = b.app.dialog.as_ref().unwrap().fields[&1].text.clone();
+    set(&mut b, 1, &format!("{text}{text}"));
+    dialog(&mut b, Act::Toggle(4));
+    set(&mut b, 6, "F21");
+    accept(&mut b);
+    assert_eq!((seen(&mut b, 20, 5), number(&mut b, 23, 6)), ("x".to_string(), 14.));
+    choose(&mut b, "A21:B24");
+    tool(&mut b, Tool::Autoformat);
+    accept(&mut b);
+    let v = b.app.sheet_view().unwrap();
+    assert_eq!(v.workbook.styles.style(v.workbook.sheets[v.idx].style(20, 0)).fill, Some(0x3A6EA5));
+    tool(&mut b, Tool::Analysis);
+    dialog(&mut b, Act::Choose(1, 2));
+    accept(&mut b);
+    assert_eq!(seen(&mut b, 0, 1), "y");
+    b.key(Key::Char('z'), true);
+    // The keyboard: what a formula reads.
+    write(&mut b, &[(30, 0, "=A22")]);
+    choose(&mut b, "A31");
+    b.app.key(Key::F9, Mods { shift: true, ..Default::default() }, None);
+    assert_eq!(b.app.sheet_view().unwrap().overlay.arrows.len(), 1);
+}

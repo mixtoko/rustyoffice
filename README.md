@@ -129,7 +129,8 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Follows a locale (es-ES, es-MX, en-US, en-GB, en-AU, en-CA, en-IN, fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES): function names as LibreOffice shows them in that language (SOMME, SUMME, SOMMA, SOMA, SUMA…), argument separator, decimals and thousands, dates, month and day names, currency, booleans and error names are typed and shown in its conventions; the English names are always accepted too. Function help in autocompletion and the Function Wizard is in Spanish or English (English for the other languages). Files do not change with it: `=SOMME(A1;A2)` typed in French is saved as `SUM(A1,A2)` and opens as `=SUMME(A1;A2)` in German. Tools > Preferences > Locale chooses it; by default it follows the interface language and the system.
 - Pivot tables, subtotals and new sheets get labels in the locale's language ("Sum of", "Grand Total", "Sheet1"); CSV uses its separator and decimal point.
 - Format Cells: numbers, alignment, font, borders, fill, protection.
-- Conditional formatting with colour scales, icon sets and data bars, and sparklines.
+- Conditional formatting with colour scales, icon sets and data bars.
+- Sparklines (line, column, win or loss) and shapes with text, arrows and callouts: insert, move and edit; kept in XLSX and ODS.
 - Data validation with drop-down lists.
 - Charts: columns, bars, lines, areas, pies, rings, scatter, bubbles, nets, stock and combined, stacked or 100%. One dialog with a live preview changes the data (by columns or rows, or series by series), titles, legend, data labels, axes (limits, logarithmic, reversed, grid lines, second axis), colours by series or point, markers, trend lines with their equation and error bars. Kept as real charts in XLSX and ODS, undone in one step.
 - Comments, hyperlinks and paste special (add, subtract, multiply, divide, transpose, skip empty cells, link, shift cells; only formulas, values, formats, comments or validation).
@@ -142,11 +143,13 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Function Wizard (Ctrl+F2 or the fx button): categories, search, argument fields with live values and help in your language. AutoInput completes text from the same column as you type.
 - Split window into two or four panes with draggable split bars; named cell styles (Good, Bad, Heading, Accent, Note…) to apply, create, update and delete; both saved in XLSX and ODS.
 - The fill handle continues weekday and month names (Ctrl-drag toggles series and copy); sort options for case, natural order, custom weekday or month order and left to right.
-- Filters (AutoFilter, Standard Filter with one or two conditions joined by AND or OR, largest or smallest N or N %), multi-column sort, fill series, remove duplicates, text to columns.
+- Filters (AutoFilter, Standard Filter with one or two conditions joined by AND or OR, largest or smallest N or N %), by cell or text colour, advanced filter with criteria in cells and copy to another place, multi-column sort, fill series, remove duplicates, text to columns.
 - Name Box and Manage Names (Ctrl+F3) for named ranges with workbook or sheet scope.
 - Merge cells, freeze panes; insert, hide, move and copy rows, columns and sheets, tab colour. Protect a sheet or the workbook structure with an optional password and a choice of what stays allowed; Excel and LibreOffice passwords are understood and kept, never stored in clear.
-- Print area, page setup, actual size, scale or fit to N × M pages, rows and columns to repeat, manual page breaks. Insert Image anchored to a cell.
-- Data menu: pivot tables (create, change fields, refresh, fold), grouping with outline buttons and subtotals, CSV import with a preview and CSV save options, goal seek and descriptive statistics.
+- Print area, page setup, actual size, scale or fit to N × M pages, rows and columns to repeat. Headers and footers with three zones, fields (page, pages, date, time, file, sheet) and different first and even pages; page break view with breaks to drag. Insert Image anchored to a cell.
+- Data menu: pivot tables (create, change fields, refresh, fold), grouping with outline buttons and subtotals, CSV import with a preview and CSV save options, goal seek, consolidate, scenarios, multiple operations (data tables) and a solver: simplex with whole numbers, and simple nonlinear problems.
+- Statistics on a new sheet: descriptive, correlation, covariance, regression, ANOVA, t and F tests, moving average and histogram. Table looks in any colour.
+- Trace precedents, dependents and errors with arrows, and a list of the errors of the sheet.
 </details>
 
 | Conditional formatting | Pivot tables |

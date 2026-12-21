@@ -356,8 +356,12 @@ impl Editor {
     }
     /// Format of a rule in the `dxfs` list. Returns its number.
     fn dxf(&mut self, l: &mut Workbook, f: &Format) -> R<usize> {
+        self.with_dxfs(l, |t| t.dxf(f))
+    }
+    /// Adds something to the `dxfs` list and reads the styles again if it was not there.
+    pub(crate) fn with_dxfs(&mut self, l: &mut Workbook, f: impl FnOnce(&mut crate::stylize::Sheets) -> R<usize>) -> R<usize> {
         let t = self.table_styles()?;
-        let n = t.dxf(f)?;
+        let n = f(t)?;
         if t.is_modified {
             t.is_modified = false;
             let (p, b) = (t.part.clone(), t.tree.write());

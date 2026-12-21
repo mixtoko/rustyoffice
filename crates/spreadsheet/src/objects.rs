@@ -173,7 +173,7 @@ impl Editor {
             Ok(h.objects.len() - 1)
         })
     }
-    fn touch_object(&mut self, l: &mut Workbook, i: usize, k: usize, f: impl FnOnce(&mut Tree, usize, &mut Sheet) -> Option<()>) -> R<()> {
+    pub(crate) fn touch_object(&mut self, l: &mut Workbook, i: usize, k: usize, f: impl FnOnce(&mut Tree, usize, &mut Sheet) -> Option<()>) -> R<()> {
         if l.sheets[i].protected {
             return Err("La hoja está protegida".into());
         }

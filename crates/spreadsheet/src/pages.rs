@@ -111,6 +111,38 @@ impl Editor {
             Ok(())
         })
     }
+    /// Moves the page break before row (or column) `from` to `to`: it becomes a manual one.
+    /// To the start of the sheet, it goes away.
+    pub fn move_break(&mut self, l: &mut Workbook, i: usize, rows: bool, from: u32, to: u32) -> R<()> {
+        let max = if rows { MAX_ROWS } else { MAX_COLS };
+        let old = if rows { &l.sheets[i].print.breaks.0 } else { &l.sheets[i].print.breaks.1 };
+        let mut new: Vec<u32> = old.iter().copied().filter(|x| *x != from).chain((to > 0 && to < max).then_some(to)).collect();
+        new.sort_unstable();
+        new.dedup();
+        if from == to || new == *old {
+            return Ok(());
+        }
+        if new.len() > MAX_BREAKS {
+            return Err("Son demasiados saltos de página".into());
+        }
+        self.whole(l, (i, crate::Range::single(0, 0)), |s, l| {
+            let p = &mut Arc::make_mut(&mut l.sheets[i]).print;
+            *(if rows { &mut p.breaks.0 } else { &mut p.breaks.1 }) = new;
+            s.k[i].print = true;
+            Ok(())
+        })
+    }
+    /// Takes every manual page break away.
+    pub fn remove_breaks(&mut self, l: &mut Workbook, i: usize) -> R<()> {
+        if l.sheets[i].print.breaks == (vec![], vec![]) {
+            return Ok(());
+        }
+        self.whole(l, (i, crate::Range::single(0, 0)), |s, l| {
+            Arc::make_mut(&mut l.sheets[i]).print.breaks = (vec![], vec![]);
+            s.k[i].print = true;
+            Ok(())
+        })
+    }
 }
 
 #[cfg(test)]
