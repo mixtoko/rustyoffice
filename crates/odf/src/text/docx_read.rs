@@ -24,6 +24,7 @@ struct OpenField {
     from: usize,
     kind: Option<Field>,
     link: bool,
+    form: Option<super::model::Form>,
 }
 
 struct L {
@@ -147,6 +148,7 @@ impl L {
             self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw);
             super::typography::docx_settings(&s, &mut self.doc);
             self.merge_source(&s);
+            self.doc.forms_only = s.child("w:documentProtection").is_some_and(|p| p.attr("w:edit") == Some("forms") && matches!(p.attr("w:enforcement"), Some("1" | "true" | "on")));
         }
         if let Some(n) = self.of_kind("numbering").and_then(|p| self.xml(&p)) {
             self.numbering(&n);
@@ -653,7 +655,11 @@ impl L {
                 "w:smartTag" | "w:customXml" | "w:dir" | "w:bdo" => self.inline(x, o),
                 "w:sdt" => {
                     if let Some(c) = x.child("w:sdtContent") {
+                        let form = super::forms::from_sdt(x);
+                        let is = form.is_some();
+                        o.extend(form.map(|f| Ins::FormStart(Box::new(f))));
                         self.inline(c, o);
+                        o.extend(is.then_some(Ins::FormEnd));
                     }
                 }
                 "mc:AlternateContent" => {
@@ -712,7 +718,7 @@ impl L {
                     }
                 }
                 "w:fldChar" => match x.attr("w:fldCharType") {
-                    Some("begin") => self.fields.push(OpenField { instr: String::new(), result: false, from: o.len(), kind: None, link: false }),
+                    Some("begin") => self.fields.push(OpenField { instr: String::new(), result: false, from: o.len(), kind: None, link: false, form: x.child("w:ffData").and_then(super::forms::from_ffdata) }),
                     Some("separate") => {
                         if let Some(c) = self.fields.last_mut() {
                             c.result = true;
@@ -721,7 +727,9 @@ impl L {
                             let instr = c.instr.clone();
                             self.warn_merge(&instr);
                             let Some(c) = self.fields.last_mut() else { continue };
-                            if c.kind.is_none() {
+                            if let Some(f) = &c.form {
+                                o.push(Ins::FormStart(Box::new(f.clone())));
+                            } else if c.kind.is_none() {
                                 if let Some(u) = field_link(&c.instr) {
                                     c.link = true;
                                     o.push(Ins::LinkStart(u));
@@ -731,7 +739,12 @@ impl L {
                     }
                     Some("end") => {
                         if let Some(c) = self.fields.pop() {
-                            if c.link {
+                            if let Some(f) = c.form {
+                                if !c.result {
+                                    o.push(Ins::FormStart(Box::new(f)));
+                                }
+                                o.push(Ins::FormEnd);
+                            } else if c.link {
                                 o.push(Ins::LinkEnd);
                             } else if let Some(t) = c.kind.clone().or_else(|| if c.result { None } else { field_kind(&c.instr) }) {
                                 let from = if c.result { c.from.min(o.len()) } else { o.len() };

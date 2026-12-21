@@ -7,7 +7,7 @@ use std::fmt::Write;
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const T: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-const NAMESPACES: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\"";
+const NAMESPACES: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" mc:Ignorable=\"w14\"";
 
 /// Known style names: ODF, Word identifier and Word name.
 pub const KNOWN: &[(&str, &str, &str)] = &[
@@ -328,6 +328,9 @@ impl DocxWriter<'_> {
             let (kind, query) = if m.sheet.is_empty() { ("textFile", format!("SELECT * FROM {}", m.url)) } else { ("native", format!("SELECT * FROM `{}$`", m.sheet)) };
             let _ = write!(o, "<w:mailMerge><w:mainDocumentType w:val=\"formLetters\"/><w:linkToQuery/><w:dataType w:val=\"{kind}\"/><w:query w:val=\"{}\"/><w:dataSource r:id=\"rId1\"/></w:mailMerge>", xml_escape(&query));
         }
+        if self.d.forms_only {
+            o.push_str("<w:documentProtection w:edit=\"forms\" w:enforcement=\"1\"/>");
+        }
         let _ = write!(o, "<w:defaultTabStop w:val=\"{}\"/>", tw(self.d.default_tab.unwrap_or(35.45)));
         if self.d.hyphenation {
             o.push_str("<w:autoHyphenation/>");
@@ -609,7 +612,7 @@ impl DocxWriter<'_> {
         if let Some(x) = self.prefix.take() {
             o.push_str(&x);
         }
-        let mut link = false;
+        let mut open = super::forms::Open::default();
         for i in &p.ins {
             match i {
                 Ins::Text { t, style, pc } => {
@@ -671,10 +674,8 @@ impl DocxWriter<'_> {
                     o.push_str("</w:fldSimple>");
                 }
                 Ins::LinkStart(d) => {
-                    if link {
-                        o.push_str("</w:hyperlink>");
-                    }
-                    link = true;
+                    open.close(o, "</w:hyperlink>");
+                    open.add("</w:hyperlink>");
                     if let Some(m) = d.strip_prefix('#') {
                         let _ = write!(o, "<w:hyperlink w:anchor=\"{}\">", xml_escape(m));
                     } else if d.is_empty() {
@@ -685,11 +686,14 @@ impl DocxWriter<'_> {
                     }
                 }
                 Ins::LinkEnd => {
-                    if link {
-                        o.push_str("</w:hyperlink>");
-                        link = false;
-                    }
+                    open.close(o, "</w:hyperlink>");
                 }
+                Ins::FormStart(f) => {
+                    let (a, b) = super::forms::docx(f);
+                    o.push_str(&a);
+                    open.add(b);
+                }
+                Ins::FormEnd => open.close_form(o, "</w:hyperlink>"),
                 Ins::BookmarkStart(n) => {
                     let id = self.next_bookmark;
                     self.next_bookmark += 1;
@@ -762,9 +766,7 @@ impl DocxWriter<'_> {
                 }
             }
         }
-        if link {
-            o.push_str("</w:hyperlink>");
-        }
+        open.close_all(o);
         o.push_str("</w:p>");
     }
 

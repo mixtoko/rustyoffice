@@ -6,6 +6,7 @@ mod docx_write;
 mod docx_read;
 mod dom;
 mod formulas;
+mod forms;
 mod model;
 mod odt_write;
 mod odt_read;
