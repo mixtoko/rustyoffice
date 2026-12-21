@@ -2613,3 +2613,61 @@ tecla::Mayús	Umschalt
 tecla::Intro	Eingabe
 tecla::Supr	Entf
 tecla::AvPág	Bild ab
+Celdas ▾	Zellen ▾
+Alto de fila…	Zeilenhöhe…
+Alto óptimo	Optimale Höhe
+Ancho de columna…	Spaltenbreite…
+Ancho óptimo	Optimale Breite
+Con varios rangos solo se puede copiar, no cortar	Mehrere Bereiche können nur kopiert, nicht ausgeschnitten werden
+Eliminar celdas…	Zellen löschen…
+Esto no se puede hacer con varios rangos a la vez	Das geht nicht mit mehreren Bereichen gleichzeitig
+Inmovilizar la primera columna	Erste Spalte fixieren
+Inmovilizar la primera fila	Erste Zeile fixieren
+Insertar celdas…	Zellen einfügen…
+Mostrar columnas	Spalten einblenden
+Mostrar filas	Zeilen einblenden
+Mostrar las fórmulas	Formeln anzeigen
+Mostrar los resultados	Ergebnisse anzeigen
+Movilizar la primera columna	Fixierung der ersten Spalte aufheben
+Movilizar la primera fila	Fixierung der ersten Zeile aufheben
+No hay hojas	Es gibt keine Tabellen
+No hay nada que copiar	Es gibt nichts zu kopieren
+Ocultar columnas	Spalten ausblenden
+Ocultar filas	Zeilen ausblenden
+Rellenar hacia arriba	Nach oben ausfüllen
+Rellenar hacia la izquierda	Nach links ausfüllen
+Volver a calcular	Neu berechnen
+Alto de fila	Zeilenhöhe
+Ancho de columna	Spaltenbreite
+Desplazar celdas a la derecha	Zellen nach rechts verschieben
+Desplazar celdas a la izquierda	Zellen nach links verschieben
+Desplazar celdas hacia abajo	Zellen nach unten verschieben
+Desplazar celdas hacia arriba	Zellen nach oben verschieben
+El tamaño tiene que ser un número	Die Größe muss eine Zahl sein
+Eliminar columnas enteras	Ganze Spalten löschen
+Eliminar filas enteras	Ganze Zeilen löschen
+Insertar columnas enteras	Ganze Spalten einfügen
+Insertar filas enteras	Ganze Zeilen einfügen
+Óptimo	Optimal
+Autorrelleno	Automatisch ausfüllen
+El valor inicial tiene que ser un número o una fecha	Der Startwert muss eine Zahl oder ein Datum sein
+Sigue lo que empiezan las primeras celdas: números, fechas, días, meses…	Setzt fort, was die ersten Zellen beginnen: Zahlen, Daten, Tage, Monate…
+Sin valor inicial, empieza en la primera celda de lo elegido.	Ohne Startwert beginnt es in der ersten ausgewählten Zelle.
+Sin límite, llena lo elegido.	Ohne Grenze wird die Auswahl gefüllt.
+Valor inicial 	Startwert 
+Desplazar celdas	Zellen verschieben
+No desplazar	Nicht verschieben
+Pegar como enlace	Als Verknüpfung einfügen
+Solo comentarios	Nur Kommentare
+Solo validación	Nur Gültigkeit
+Eliminar celdas	Zellen löschen
+Formato científico	Wissenschaftliches Format
+Formato de fecha	Datumsformat
+Formato de moneda	Währungsformat
+Formato de porcentaje	Prozentformat
+Formato general	Standardformat
+Hora de ahora	Aktuelle Uhrzeit
+Insertar celdas	Zellen einfügen
+Seleccionar la columna	Spalte auswählen
+Seleccionar la fila	Zeile auswählen
+Seleccionar los datos de alrededor	Umgebende Daten auswählen

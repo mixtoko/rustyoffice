@@ -127,7 +127,12 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Formato condicional con escalas de color, conjuntos de iconos y barras de datos, y minigráficos.
 - Validación de datos con listas desplegables.
 - Gráficos: crear, cambiar el tipo, datos, títulos, leyenda y colores, mover, cambiar el tamaño; se conservan como gráficos de verdad en XLSX y ODS (y en DOCX, ODT, PPTX y ODP).
-- Comentarios, hipervínculos y pegado especial.
+- Comentarios, hipervínculos y pegado especial (sumar, restar, multiplicar, dividir, transponer, omitir vacías, enlazar, desplazar celdas; solo fórmulas, valores, formatos, comentarios o validación).
+- Elegir varios rangos, filas o columnas con Ctrl, para darles formato, borrarlos, copiarlos (cuando están alineados) o ver su suma en la barra de estado. Arrastrar lo elegido lo mueve; con Ctrl, lo copia.
+- Insertar y eliminar celdas desplazando el resto hacia abajo, la derecha, arriba o la izquierda; las fórmulas, celdas combinadas, formato condicional, validación, gráficos y nombres se corrigen.
+- Alto de fila y ancho de columna con un número u óptimo; ocultar y mostrar; rellenar en las cuatro direcciones y series (lineal, geométrica, fecha, autorrelleno, con días y meses en siete idiomas).
+- Brocha de formato, mostrar las fórmulas, inmovilizar la primera fila o columna.
+- Atajos: Ctrl+Mayús+1…6 formatos de número, Ctrl+; fecha y Ctrl+Mayús+; hora, Ctrl+Mayús++ y Ctrl+Mayús+- insertar y eliminar celdas, Ctrl+D y Ctrl+J rellenar abajo y a la derecha, Ctrl+Espacio columna, Mayús+Espacio fila, Ctrl+* datos de alrededor, Ctrl+` fórmulas, F9 volver a calcular.
 - Copiar un rango a LibreOffice Calc, Excel, Google Sheets, un correo o RustyWriter como tabla (valores y formato básico) o como texto separado por tabuladores; las tablas pegadas desde otras hojas de cálculo y páginas web se convierten en celdas con números, negrita, cursiva y colores. Los gráficos y las imágenes se copian como imagen.
 - Asistente de funciones (Ctrl+F2 o el botón fx): categorías, búsqueda, un campo por argumento con su valor al momento y la ayuda en tu idioma. La entrada automática completa el texto con lo ya escrito en la columna.
 - Dividir la ventana en dos o cuatro paneles con barras que se arrastran; estilos de celda con nombre (Bueno, Malo, Título, Énfasis, Nota…) para aplicar, crear, actualizar y borrar; ambos se guardan en XLSX y ODS.

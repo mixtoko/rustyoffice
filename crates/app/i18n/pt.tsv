@@ -2613,3 +2613,61 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Delete
 tecla::AvPág	PgDn
+Celdas ▾	Células ▾
+Alto de fila…	Altura da linha…
+Alto óptimo	Altura ideal
+Ancho de columna…	Largura da coluna…
+Ancho óptimo	Largura ideal
+Con varios rangos solo se puede copiar, no cortar	Vários intervalos só podem ser copiados, não cortados
+Eliminar celdas…	Eliminar células…
+Esto no se puede hacer con varios rangos a la vez	Isto não se pode fazer com vários intervalos ao mesmo tempo
+Inmovilizar la primera columna	Fixar a primeira coluna
+Inmovilizar la primera fila	Fixar a primeira linha
+Insertar celdas…	Inserir células…
+Mostrar columnas	Mostrar colunas
+Mostrar filas	Mostrar linhas
+Mostrar las fórmulas	Mostrar as fórmulas
+Mostrar los resultados	Mostrar os resultados
+Movilizar la primera columna	Libertar a primeira coluna
+Movilizar la primera fila	Libertar a primeira linha
+No hay hojas	Não há folhas
+No hay nada que copiar	Não há nada para copiar
+Ocultar columnas	Ocultar colunas
+Ocultar filas	Ocultar linhas
+Rellenar hacia arriba	Preencher para cima
+Rellenar hacia la izquierda	Preencher para a esquerda
+Volver a calcular	Recalcular
+Alto de fila	Altura da linha
+Ancho de columna	Largura da coluna
+Desplazar celdas a la derecha	Deslocar células para a direita
+Desplazar celdas a la izquierda	Deslocar células para a esquerda
+Desplazar celdas hacia abajo	Deslocar células para baixo
+Desplazar celdas hacia arriba	Deslocar células para cima
+El tamaño tiene que ser un número	O tamanho tem de ser um número
+Eliminar columnas enteras	Eliminar colunas inteiras
+Eliminar filas enteras	Eliminar linhas inteiras
+Insertar columnas enteras	Inserir colunas inteiras
+Insertar filas enteras	Inserir linhas inteiras
+Óptimo	Ideal
+Autorrelleno	Preenchimento automático
+El valor inicial tiene que ser un número o una fecha	O valor inicial tem de ser um número ou uma data
+Sigue lo que empiezan las primeras celdas: números, fechas, días, meses…	Continua o que as primeiras células começam: números, datas, dias, meses…
+Sin valor inicial, empieza en la primera celda de lo elegido.	Sem valor inicial, começa na primeira célula selecionada.
+Sin límite, llena lo elegido.	Sem limite, preenche a seleção.
+Valor inicial 	Valor inicial 
+Desplazar celdas	Deslocar células
+No desplazar	Não deslocar
+Pegar como enlace	Colar como ligação
+Solo comentarios	Só comentários
+Solo validación	Só validação
+Eliminar celdas	Eliminar células
+Formato científico	Formato científico
+Formato de fecha	Formato de data
+Formato de moneda	Formato de moeda
+Formato de porcentaje	Formato de percentagem
+Formato general	Formato geral
+Hora de ahora	Hora atual
+Insertar celdas	Inserir células
+Seleccionar la columna	Selecionar a coluna
+Seleccionar la fila	Selecionar a linha
+Seleccionar los datos de alrededor	Selecionar os dados à volta

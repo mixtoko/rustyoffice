@@ -2613,3 +2613,61 @@ tecla::Mayús	Maj
 tecla::Intro	Entrée
 tecla::Supr	Suppr
 tecla::AvPág	Pg. suiv
+Celdas ▾	Cellules ▾
+Alto de fila…	Hauteur de ligne…
+Alto óptimo	Hauteur optimale
+Ancho de columna…	Largeur de colonne…
+Ancho óptimo	Largeur optimale
+Con varios rangos solo se puede copiar, no cortar	Plusieurs plages peuvent seulement être copiées, pas coupées
+Eliminar celdas…	Supprimer des cellules…
+Esto no se puede hacer con varios rangos a la vez	Impossible avec plusieurs plages à la fois
+Inmovilizar la primera columna	Figer la première colonne
+Inmovilizar la primera fila	Figer la première ligne
+Insertar celdas…	Insérer des cellules…
+Mostrar columnas	Afficher les colonnes
+Mostrar filas	Afficher les lignes
+Mostrar las fórmulas	Afficher les formules
+Mostrar los resultados	Afficher les résultats
+Movilizar la primera columna	Libérer la première colonne
+Movilizar la primera fila	Libérer la première ligne
+No hay hojas	Il n'y a pas de feuilles
+No hay nada que copiar	Il n'y a rien à copier
+Ocultar columnas	Masquer les colonnes
+Ocultar filas	Masquer les lignes
+Rellenar hacia arriba	Remplir vers le haut
+Rellenar hacia la izquierda	Remplir à gauche
+Volver a calcular	Recalculer
+Alto de fila	Hauteur de ligne
+Ancho de columna	Largeur de colonne
+Desplazar celdas a la derecha	Décaler les cellules vers la droite
+Desplazar celdas a la izquierda	Décaler les cellules vers la gauche
+Desplazar celdas hacia abajo	Décaler les cellules vers le bas
+Desplazar celdas hacia arriba	Décaler les cellules vers le haut
+El tamaño tiene que ser un número	La taille doit être un nombre
+Eliminar columnas enteras	Supprimer des colonnes entières
+Eliminar filas enteras	Supprimer des lignes entières
+Insertar columnas enteras	Insérer des colonnes entières
+Insertar filas enteras	Insérer des lignes entières
+Óptimo	Optimal
+Autorrelleno	Remplissage automatique
+El valor inicial tiene que ser un número o una fecha	La valeur initiale doit être un nombre ou une date
+Sigue lo que empiezan las primeras celdas: números, fechas, días, meses…	Poursuit ce que commencent les premières cellules : nombres, dates, jours, mois…
+Sin valor inicial, empieza en la primera celda de lo elegido.	Sans valeur initiale, commence à la première cellule sélectionnée.
+Sin límite, llena lo elegido.	Sans limite, remplit la sélection.
+Valor inicial 	Valeur initiale 
+Desplazar celdas	Décaler les cellules
+No desplazar	Ne pas décaler
+Pegar como enlace	Coller avec liaison
+Solo comentarios	Commentaires seulement
+Solo validación	Validation seulement
+Eliminar celdas	Supprimer des cellules
+Formato científico	Format scientifique
+Formato de fecha	Format de date
+Formato de moneda	Format monétaire
+Formato de porcentaje	Format pourcentage
+Formato general	Format standard
+Hora de ahora	Heure actuelle
+Insertar celdas	Insérer des cellules
+Seleccionar la columna	Sélectionner la colonne
+Seleccionar la fila	Sélectionner la ligne
+Seleccionar los datos de alrededor	Sélectionner les données autour

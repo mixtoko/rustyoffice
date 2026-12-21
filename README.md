@@ -128,7 +128,12 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Conditional formatting with colour scales, icon sets and data bars, and sparklines.
 - Data validation with drop-down lists.
 - Charts: create, change the type, data, titles, legend and colours, move, resize; kept as real charts in XLSX and ODS (and in DOCX, ODT, PPTX and ODP).
-- Comments, hyperlinks and paste special.
+- Comments, hyperlinks and paste special (add, subtract, multiply, divide, transpose, skip empty cells, link, shift cells; only formulas, values, formats, comments or validation).
+- Select several ranges, rows or columns with Ctrl, to format, clear, copy (when they line up) or total them in the status bar. Drag a selection to move it, with Ctrl to copy it.
+- Insert and delete cells shifting the rest down, right, up or left; formulas, merged cells, conditional formatting, validation, charts and names follow.
+- Row height and column width with a number or optimal; hide and show; fill in four directions and series (linear, growth, date, AutoFill, with day and month lists in seven languages).
+- Format brush, show formulas, freeze the first row or column.
+- Shortcuts: Ctrl+Shift+1…6 number formats, Ctrl+; date and Ctrl+Shift+; time, Ctrl+Shift++ and Ctrl+Shift+- insert and delete cells, Ctrl+D and Ctrl+J fill down and right, Ctrl+Space column, Shift+Space row, Ctrl+* data around, Ctrl+` formulas, F9 recalculate.
 - Copy a range into LibreOffice Calc, Excel, Google Sheets, a mail or RustyWriter as a table (values and basic formatting) or tab-separated text; tables pasted from other spreadsheets and web pages become cells with numbers, bold, italics and colours. Charts and pictures copy as images.
 - Function Wizard (Ctrl+F2 or the fx button): categories, search, argument fields with live values and help in your language. AutoInput completes text from the same column as you type.
 - Split window into two or four panes with draggable split bars; named cell styles (Good, Bad, Heading, Accent, Note…) to apply, create, update and delete; both saved in XLSX and ODS.
