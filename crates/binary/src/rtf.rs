@@ -141,10 +141,13 @@ struct CellDef {
     background: u16,
     borders: [Option<Border>; 4],
     vertical: &'static str,
+    /// Its own margins, if it says them: top, left, bottom, right.
+    pads: [Option<i32>; 4],
+    turned: &'static str,
 }
 impl Default for CellDef {
     fn default() -> Self {
-        CellDef { right: 0, vertical_merge: 0, merged_left: false, background: 0, borders: [None; 4], vertical: "top" }
+        CellDef { right: 0, vertical_merge: 0, merged_left: false, background: 0, borders: [None; 4], vertical: "top", pads: [None; 4], turned: "" }
     }
 }
 #[derive(Clone, Debug)]
@@ -1378,6 +1381,9 @@ impl<'a> Reader<'a> {
                 // The Unicode version of something written twice.
                 if w == "ud" {
                     self.state.dest = self.before_upr;
+                } else if w == "upr" {
+                    // Within what is not read, both.
+                    self.before_upr = Dest::Skip;
                 }
             }
             _ => return false,
@@ -1580,6 +1586,13 @@ impl<'a> Reader<'a> {
             "trgaph" => self.row_def().gap = short(v),
             // Cell margins said one by one win over half the gap between columns.
             "trpaddl" => self.row_def().gap = short(v),
+            // Word writes the left one as the top one and the other way round, and all do the same.
+            "clpadl" => self.cell_def().pads[0] = Some(short(v)),
+            "clpadt" => self.cell_def().pads[1] = Some(short(v)),
+            "clpadb" => self.cell_def().pads[2] = Some(short(v)),
+            "clpadr" => self.cell_def().pads[3] = Some(short(v)),
+            "cltxbtlr" => self.cell_def().turned = "btLr",
+            "cltxtbrl" => self.cell_def().turned = "tbRl",
             "trrh" => self.row_def().height = short(v),
             "trhdr" => self.row_def().header = on,
             "trkeep" => self.row_def().keep = on,

@@ -187,3 +187,13 @@ fn exported_lists_are_lists() {
         std::fs::write(p, r).unwrap();
     }
 }
+
+#[test]
+fn cell_margins_and_a_title_written_twice() {
+    let s = r"{\rtf1\ansi{\info{\upr{\title Hidden}{\*\ud{\title Hidden}}}}{\upr{old}{\*\ud{new}}}\par\trowd\clpadfl3\clpadl40\clpadft3\clpadt108\clpadfr3\clpadr200\cltxbtlr\cellx2000\cellx4000\intbl a\cell b\cell\row\pard c\par}";
+    assert_eq!(texts(&read(s).0), ["new", "c"]);
+    let mut q = ooxml::Package::from_bytes(to_docx(s.as_bytes()).unwrap().bytes).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap();
+    let mar = r#"<w:tcMar><w:top w:w="40" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:right w:w="200" w:type="dxa"/></w:tcMar><w:textDirection w:val="btLr"/>"#;
+    assert_eq!(x.matches(mar).count(), 1, "{x}");
+}

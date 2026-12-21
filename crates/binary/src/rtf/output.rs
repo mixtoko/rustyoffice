@@ -261,6 +261,18 @@ impl Reader<'_> {
                 if c.background != 0 {
                     fill(o, &self.colors, c.background);
                 }
+                if c.pads.iter().any(Option::is_some) {
+                    o.push_str("<w:tcMar>");
+                    for (p, tag) in c.pads.iter().zip(["top", "left", "bottom", "right"]) {
+                        if let Some(p) = p {
+                            let _ = write!(o, "<w:{tag} w:w=\"{}\" w:type=\"dxa\"/>", p.clamp(&0, &2000));
+                        }
+                    }
+                    o.push_str("</w:tcMar>");
+                }
+                if !c.turned.is_empty() {
+                    let _ = write!(o, "<w:textDirection w:val=\"{}\"/>", c.turned);
+                }
                 if c.vertical != "top" {
                     let _ = write!(o, "<w:vAlign w:val=\"{}\"/>", c.vertical);
                 }
