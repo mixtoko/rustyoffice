@@ -118,3 +118,19 @@ fn hostile_shapes() {
         }
     }
 }
+
+/// A file of LibreOffice and the DOCX it comes from.
+#[test]
+fn shapes_of_other_programs() {
+    let odt = include_bytes!("../../tests/fixtures/shapes.odt");
+    let docx = include_bytes!("../../tests/fixtures/shapes.docx");
+    let (from_odt, from_docx_) = (odt_read::read(odt).unwrap(), docx_read::read(docx).unwrap());
+    for d in [&from_odt, &from_docx_] {
+        assert!(d.warnings.is_empty(), "{:?}", d.warnings);
+        let (n, texts) = d.shapes();
+        assert_eq!(n, 10, "with the picture inside the group");
+        assert_eq!(texts, ["G text", "In the ellipse", "Rect text", "Star", "second"]);
+    }
+    let again = odt_read::read(&from_docx(&to_docx(odt).unwrap().bytes).unwrap().bytes).unwrap();
+    assert_eq!(again.shapes(), from_odt.shapes());
+}

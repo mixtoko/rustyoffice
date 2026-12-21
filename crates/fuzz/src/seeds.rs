@@ -241,6 +241,8 @@ pub fn charts() -> Vec<Vec<u8>> {
         v.extend(office.map(|c| c.bytes));
         v.push(b);
     }
+    v.push(include_bytes!("../../odf/tests/fixtures/shapes.odt").to_vec());
+    v.push(include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec());
     v
 }
 
@@ -324,7 +326,7 @@ pub fn docx() -> Vec<Vec<u8>> {
         ("word/header1.xml", header),
         ("word/settings.xml", settings),
     ]);
-    vec![docx, include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec()]
+    vec![docx, include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
 }
 
 /// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and
