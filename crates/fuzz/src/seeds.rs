@@ -80,12 +80,32 @@ pub fn encryption() -> Vec<Vec<u8>> {
         v.push(b);
     }
     v.push(include_bytes!("../../encryption/tests/fixtures/standard_libreoffice.docx").to_vec());
+    v.extend(legacy_encrypted());
+    // Not encrypted: password to modify.
+    macro_rules! modify {
+        ($($n:literal),*) => { $(v.push(include_bytes!(concat!("../../encryption/tests/fixtures/modify/password.", $n)).to_vec());)* };
+    }
+    modify!("docx", "xlsx", "pptx", "odt", "ods", "xls");
+    v
+}
+
+/// The legacy test files with each kind of encryption they can have.
+fn legacy_encrypted() -> Vec<Vec<u8>> {
+    use encryption::legacy::writer::{protect, Scheme};
+    let doc: &[u8] = include_bytes!("../../binary/tests/fixtures/mixed.doc");
+    let xls: &[u8] = include_bytes!("../../binary/tests/fixtures/mixed.xls");
+    let ppt: &[u8] = include_bytes!("../../binary/tests/fixtures/mixed.ppt");
+    let mut v = vec![];
+    for scheme in [Scheme::Xor, Scheme::Binary, Scheme::Api(128)] {
+        v.extend([doc, xls, ppt].into_iter().filter_map(|b| protect(b, scheme, PASSWORD)));
+    }
     v
 }
 
 /// Every animation effect the editor writes, with starts, delays, lengths and transitions, as
 /// PPTX and as ODP, plus the test files of `odf`.
 pub fn slides() -> Vec<Vec<u8>> {
+    use presentation::anim::options::{Options, Repeat, TextBy};
     use presentation::animation::{Effect, Start};
     use presentation::edit::Editor;
     use presentation::transition::{Direction, Kind, Transition};
@@ -102,15 +122,26 @@ pub fn slides() -> Vec<Vec<u8>> {
         (Effect::MotionPath(250, -100), false),
         (Effect::Fade, true),
         (Effect::Wipe(Direction::Down), true),
+        (Effect::Path(1), false),
     ];
-    for (k, (ef, output)) in effects.into_iter().enumerate() {
-        if let Ok(id) = e.insert_shape(0, k % 5, [20. + (k % 5) as f32 * 95., 60. + (k / 5) as f32 * 120., 80., 60.]) {
+    use presentation::anim::presets as p;
+    let more = p::IN_OUTS.iter().map(|x| p::first_choice(p::in_out(x.0, 0)));
+    let more = more.flat_map(|x| [(x, false), (x, true)]).chain(p::EMPHASES.iter().map(|x| (p::first_choice(p::emphasis(x.0, 0)), false)));
+    for (k, (ef, output)) in effects.into_iter().chain(more).enumerate() {
+        if let Ok(id) = e.insert_shape(0, k % 5, [20. + (k % 5) as f32 * 95., 60. + (k / 5 % 4) as f32 * 120., 80., 60.]) {
             let _ = e.set_effect(0, &[id], Some((ef, output)));
         }
     }
     let _ = e.set_animation_start(0, 2, Start::WithPrevious);
     let _ = e.set_animation_start(0, 3, Start::AfterPrevious);
     let _ = e.set_animation_timing(0, 4, 500, Some(1500));
+    let options = |repeat, text| Options { repeat, text, gap: 20, smooth_end: true, ..Default::default() };
+    let _ = e.set_animation_options(0, 1, &options(Repeat::UntilClick, TextBy::Letter));
+    let _ = e.set_animation_options(0, 5, &options(Repeat::Times(2500), TextBy::Word));
+    let mut wav = b"RIFF\x2c\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x08\0\0\0".to_vec();
+    wav.extend([128; 8]);
+    let _ = e.set_animation_sound(0, 1, Some((wav.clone(), "a.wav".into())));
+    let _ = e.set_transition_sound(&[0], Some((wav, "b.wav".into())));
     let _ = e.set_transition(0, Transition { kind: Kind::Push, dir: Direction::Up, ms: 700 });
     if let Ok(i) = e.new_slide(Some(0), 1) {
         let _ = e.set_transition(i, Transition { kind: Kind::Dissolve, dir: Direction::Left, ms: 300 });
@@ -178,6 +209,38 @@ pub fn sheets() -> Vec<Vec<u8>> {
     }
     v.push(xlsx);
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
+    v
+}
+
+/// A sheet with a chart of each kind, and a text and a slide with one of them, in ODF and in Office.
+pub fn charts() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, Range, Workbook};
+    let mut v = vec![];
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return v };
+    let Ok(mut e) = Editor::from_package(q) else { return v };
+    let t = [["Mes", "Luz", "Agua"], ["ene", "3", "1"], ["feb", "5", "2"], ["mar", "4", "6"]];
+    let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
+    for kind in 0..6 {
+        let _ = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 2 }, kind);
+    }
+    let Ok(xlsx) = e.bytes(&l) else { return v };
+    let Ok(ods) = odf::sheets::from_xlsx(&xlsx) else { return v };
+    let object = ooxml::Package::from_bytes(ods.bytes.clone()).ok().and_then(|mut q| q.part("Chart 1/content.xml").ok()).and_then(|b| String::from_utf8(b.to_vec()).ok()).unwrap_or_default();
+    v.extend([xlsx, ods.bytes]);
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" office:version=\"1.3\"";
+    let frame = "<draw:frame svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"6cm\"><draw:object xlink:href=\"./Object 1\"/></draw:frame>";
+    for (kind, body) in [("text", format!("<office:text><text:p>uno{frame}</text:p></office:text>")), ("presentation", format!("<office:presentation><draw:page draw:name=\"a\">{frame}</draw:page></office:presentation>"))] {
+        let b = z(&[
+            ("mimetype", format!("application/vnd.oasis.opendocument.{kind}")),
+            ("content.xml", format!("{X}<office:document-content {ns}><office:body>{body}</office:body></office:document-content>")),
+            // Once with the ranges of a sheet, without one: only its own data are left.
+            ("Object 1/content.xml", object.clone()),
+        ]);
+        let office = if kind == "text" { odf::text::to_docx(&b) } else { odf::slides::to_pptx(&b) };
+        v.extend(office.map(|c| c.bytes));
+        v.push(b);
+    }
     v
 }
 
@@ -264,12 +327,15 @@ pub fn docx() -> Vec<Vec<u8>> {
     vec![docx, include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec()]
 }
 
-/// The legacy test files of `binary` (made with LibreOffice from hand-written documents).
+/// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and
+/// the same with a password.
 pub fn binary() -> Vec<Vec<u8>> {
-    vec![
+    let mut v = vec![
         include_bytes!("../../binary/tests/fixtures/mixed.doc").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.xls").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.ppt").to_vec(),
         include_bytes!("../../binary/tests/fixtures/mixed.rtf").to_vec(),
-    ]
+    ];
+    v.extend(legacy_encrypted());
+    v
 }

@@ -4,8 +4,10 @@ use ooxml::tree::{insert, Tree, Elem, Child};
 use ooxml::Package;
 use std::collections::{HashMap, HashSet};
 mod merge;
+mod mailings;
 
 mod changes;
+mod compare;
 mod comments;
 mod links;
 mod formulas;
@@ -888,6 +890,10 @@ impl Editor {
     }
     /// Part an element is in; `None` if it is the document.
     pub(crate) fn part_of_id(&self, id: u32) -> Option<usize> {
+        // The body itself, the usual container, without searching the other parts.
+        if self.tree.root.elems().any(|x| x.id == id) {
+            return None;
+        }
         self.others.iter().position(|p| p.tree.root.find(id).is_some())
     }
     /// Root of the tree an element is in.

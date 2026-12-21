@@ -34,9 +34,9 @@ pub fn to_docx(b: &[u8]) -> ConvResult {
     output::docx(&d)
 }
 
-/// Is it encrypted? `fEncrypted` bit of the FIB header.
+/// Is it encrypted? `fEncrypted` bit of the FIB header (Word 95 and earlier are not read at all).
 pub fn encrypted(w: &[u8]) -> bool {
-    w.get(0x0B).is_some_and(|b| b & 1 != 0)
+    !(1..0x00C1).contains(&u16_(w, 2)) && w.get(0x0B).is_some_and(|b| b & 1 != 0)
 }
 
 pub(crate) struct Fib {
@@ -48,13 +48,17 @@ pub(crate) struct Fib {
 }
 
 impl Fib {
-    fn read(w: &[u8]) -> Result<Fib, String> {
+    /// Place in the table stream of the structure `i` of `FibRgFcLcb`: position and size.
+    pub fn table(&self, i: usize) -> (usize, usize) {
+        self.fclcb.get(i).map_or((0, 0), |x| (x.0 as usize, x.1 as usize))
+    }
+    pub fn read(w: &[u8]) -> Result<Fib, String> {
         if u16_(w, 0) != 0xA5EC {
             return Err("No es un documento de Word válido.".into());
         }
         let nfib = u16_(w, 2);
         if nfib < 0x00C1 && nfib != 0 {
-            return Err("Es un documento de Word 95 o anterior: Oficina solo abre los de Word 97 en adelante.".into());
+            return Err("Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.".into());
         }
         let flags = u16_(w, 0x0A);
         // FibRgLw97: after csw (2), fibRgW (28) and cslw (2).

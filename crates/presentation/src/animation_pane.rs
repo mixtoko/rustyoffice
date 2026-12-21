@@ -4,7 +4,8 @@
 //! (also the ones not understood here); only the click and group nodes around them, and the
 //! trigger sequences, are rebuilt from the start of each effect (on click, with the previous one,
 //! after the previous one).
-use crate::animation::{click_xml, duration, effect_of, children_of, children_of_mut, primary, delay, targets_of, trigger_of, Effect, Start};
+use crate::animation::{click_xml, duration, effect_of, children_of, children_of_mut, primary, delay, targets_of, trigger_of, Effect, Start, Texts};
+use crate::anim::options::{self, Options};
 use ooxml::tree::{insert, Tree, Elem, Child};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -41,6 +42,10 @@ pub struct PaneEffect {
     /// Built paragraph by paragraph, grouped down to this level (1: each first-level paragraph
     /// with the ones under it).
     pub build_level: Option<u8>,
+    /// Repeats, rewinding, smooth ends and text by words or letters.
+    pub options: Options,
+    /// Relationship id of its sound, and its name.
+    pub sound: Option<(String, String)>,
 }
 
 /// One effect while the sequences are rebuilt.
@@ -184,6 +189,8 @@ pub fn list(root: &Elem) -> Vec<PaneEffect> {
                 trigger_name: tr.as_ref().map(|t| t.1.clone()).unwrap_or_default(),
                 has_text,
                 build_level: None,
+                options: options::read(ef),
+                sound: c.and_then(|c| c.child("subTnLst")).and_then(sound_target),
             });
             if out.len() >= MAX_EFFECTS {
                 return out;
@@ -278,7 +285,7 @@ pub fn set_effect(a: &mut Tree, k: usize, effect: Effect, output: bool) -> R<()>
         let paragraphs = targets_of(old).into_iter().next().is_some_and(|t| t.1.is_some());
         let todos: Vec<usize> = if paragraphs { (0..v.len()).filter(|j| block_key(&v[*j].ef, &v[*j].trig) == key).collect() } else { vec![k] };
         for j in todos {
-            let old = &v[j].ef;
+            let old = &tree.copy(&v[j].ef);
             let (spid, para) = targets_of(old).into_iter().next().ok_or("ese efecto no anima ninguna forma")?;
             let (delay, dur) = (delay(old), duration(old));
             let click = tree.from_text(&click_xml(&p, &[spid], effect, output, n));
@@ -291,10 +298,32 @@ pub fn set_effect(a: &mut Tree, k: usize, effect: Effect, output: bool) -> R<()>
             if let Some(para) = para {
                 set_paragraph(&mut new, Some(para), tree);
             }
+            keep_options(tree, old, &mut new);
             v[j].ef = new;
         }
         Ok(())
     })
+}
+
+/// What was chosen for the old effect stays with the new one: its options and its sound.
+fn keep_options(tree: &mut Tree, old: &Elem, new: &mut Elem) {
+    let (was, now) = (options::read(old), options::read(new));
+    // How smooth a path is by itself says nothing about the next effect, and the other way round.
+    let path = |e: &Elem| e.child("cTn").and_then(|c| c.attr("presetClass")).as_deref() == Some("path");
+    let ends = if path(old) == path(new) { was } else { now };
+    options::write(tree, new, &Options { smooth_start: ends.smooth_start, smooth_end: ends.smooth_end, ..was });
+    let own = new.child("cTn").and_then(|c| c.attr("id")).unwrap_or_default();
+    if let Some(mut s) = old.child("cTn").and_then(|c| c.child("subTnLst")).map(|s| tree.copy(s)) {
+        let was = old.child("cTn").and_then(|c| c.attr("id"));
+        s.walk_mut(&mut |e| {
+            if e.is("tn") && e.attr("val") == was {
+                e.set_attr("val", &own);
+            }
+        });
+        if let Some(c) = new.child_mut("cTn") {
+            insert(c, s, &options::CTN_ORDER);
+        }
+    }
 }
 
 /// Builds the text of effect `k`'s shape as one object (`None`) or paragraph by paragraph,
@@ -394,12 +423,93 @@ pub fn set_trigger(a: &mut Tree, k: usize, trigger: Option<u32>) -> R<()> {
     })
 }
 
-/// Gives new `cTn` ids to a copied effect.
+/// Relationship id and name of the sound in a `subTnLst`.
+fn sound_target(l: &Elem) -> Option<(String, String)> {
+    let mut r = None;
+    l.walk(&mut |e| {
+        if r.is_none() && e.is("sndTgt") {
+            r = e.attr("embed").map(|i| (i, e.attr("name").unwrap_or_default()));
+        }
+    });
+    r
+}
+
+/// The effects that change together with `k`: a text built by paragraphs does as a whole.
+fn block(v: &[Item], k: usize) -> R<Vec<usize>> {
+    let x = v.get(k).ok_or("no hay ese efecto")?;
+    let key = block_key(&x.ef, &x.trig);
+    let paragraphs = targets_of(&x.ef).into_iter().next().is_some_and(|t| t.1.is_some());
+    Ok(if paragraphs { (0..v.len()).filter(|j| block_key(&v[*j].ef, &v[*j].trig) == key).collect() } else { vec![k] })
+}
+
+/// Repeats, rewinding, smooth ends and text by words or letters of effect `k`.
+pub fn set_options(a: &mut Tree, k: usize, o: &Options) -> R<()> {
+    edit(a, |v, tree, _| {
+        for j in block(v, k)? {
+            options::write(tree, &mut v[j].ef, o);
+        }
+        Ok(())
+    })
+}
+
+/// The path of effect `k`, which must be a motion path (`anim::path::drawn` makes one).
+pub fn set_path(a: &mut Tree, k: usize, d: &str) -> R<()> {
+    edit(a, |v, _, _| {
+        let mut done = false;
+        v.get_mut(k).ok_or("no hay ese efecto")?.ef.walk_mut(&mut |e| {
+            if e.is("animMotion") && !done {
+                e.set_attr("path", d);
+                e.set_attr("ptsTypes", "");
+                e.remove("rCtr");
+                done = true;
+            }
+        });
+        if done { Ok(()) } else { Err("ese efecto no es una trayectoria".into()) }
+    })
+}
+
+/// The sound effect `k` plays when it starts: relationship id and name.
+pub fn set_sound(a: &mut Tree, k: usize, sound: Option<(&str, &str)>) -> R<()> {
+    let p = a.root.prefix().to_string();
+    edit(a, |v, tree, n| {
+        let Some(c) = v.get_mut(k).ok_or("no hay ese efecto")?.ef.child_mut("cTn") else { return Err(CANNOT.into()) };
+        if let Some(l) = c.child_mut("subTnLst") {
+            l.children.retain(|h| !matches!(h, Child::E(e) if e.is("audio")));
+            if l.elems().next().is_none() {
+                c.remove("subTnLst");
+            }
+        }
+        let Some((rel, name)) = sound else { return Ok(()) };
+        let own = c.attr("id").unwrap_or_default();
+        let (rel, name) = (ooxml::tree::escape(rel), ooxml::tree::escape(name));
+        let audio = format!("<{p}:audio><{p}:cMediaNode><{p}:cTn id=\"{n}\" display=\"0\" masterRel=\"sameClick\"><{p}:stCondLst><{p}:cond evt=\"begin\" delay=\"0\"><{p}:tn val=\"{own}\"/></{p}:cond></{p}:stCondLst><{p}:endCondLst><{p}:cond evt=\"onStopAudio\" delay=\"0\"><{p}:tgtEl><{p}:sldTgt/></{p}:tgtEl></{p}:cond></{p}:endCondLst></{p}:cTn><{p}:tgtEl><{p}:sndTgt xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" r:embed=\"{rel}\" name=\"{name}\"/></{p}:tgtEl></{p}:cMediaNode></{p}:audio>");
+        *n += 1;
+        let x = tree.from_text(&format!("<{p}:subTnLst>{audio}</{p}:subTnLst>"));
+        match c.child_mut("subTnLst") {
+            Some(l) => l.children.extend(x.children),
+            None => insert(c, x, &options::CTN_ORDER),
+        }
+        Ok(())
+    })
+}
+
+/// Gives new `cTn` ids to a copied effect; what refers to them (its sound) follows.
 fn renumber(e: &mut Elem, n: &mut u32) {
+    let mut new: BTreeMap<String, String> = BTreeMap::new();
     e.walk_mut(&mut |x| {
-        if x.is("cTn") && x.attr("id").is_some() {
-            x.set_attr("id", &n.to_string());
-            *n += 1;
+        if x.is("cTn") {
+            if let Some(old) = x.attr("id") {
+                new.insert(old, n.to_string());
+                x.set_attr("id", &n.to_string());
+                *n += 1;
+            }
+        }
+    });
+    e.walk_mut(&mut |x| {
+        if x.is("tn") {
+            if let Some(v) = x.attr("val").and_then(|v| new.get(&v)) {
+                x.set_attr("val", v);
+            }
         }
     });
 }
@@ -586,6 +696,7 @@ fn rebuild(a: &mut Tree, p: &str, seq_id: &str, v: Vec<(Elem, Start)>, n: &mut u
         *n += 1;
         *n - 1
     };
+    let texts = Texts::of(&a.root);
     let mut clics: Vec<Elem> = vec![];
     // When the current group started and when its effects are over, from the click.
     let (mut ini_grupo, mut fin_grupo) = (0u32, 0u32);
@@ -617,7 +728,7 @@ fn rebuild(a: &mut Tree, p: &str, seq_id: &str, v: Vec<(Elem, Start)>, n: &mut u
                 l.children.push(Child::E(g));
             }
         }
-        fin_grupo = fin_grupo.max(ini_grupo.saturating_add(delay(&ef)).saturating_add(duration(&ef)));
+        fin_grupo = fin_grupo.max(ini_grupo.saturating_add(texts.end(&ef)));
         let group = clics.last_mut().and_then(children_of_mut).and_then(|l| l.elems_mut().last());
         if let Some(l) = group.and_then(children_of_mut) {
             l.children.push(Child::E(ef));

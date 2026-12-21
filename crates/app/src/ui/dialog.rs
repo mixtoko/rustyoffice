@@ -15,6 +15,7 @@ mod cell_styles;
 mod chart;
 mod filter_values;
 mod image;
+mod mailings;
 mod names;
 mod pages;
 #[cfg(test)]
@@ -77,6 +78,10 @@ pub(super) enum Open {
     SheetPrint,
     FunctionWizard,
     NewCellStyle,
+    /// RustyWriter: an envelope, and sheets of labels or business cards.
+    Envelope,
+    Labels,
+    Cards,
 }
 
 /// What a dialog draws, row by row.
@@ -85,6 +90,10 @@ pub(super) enum Control {
     /// Grey text that takes the rest of the row.
     Muted(String),
     TextField { id: u8, width: f32 },
+    /// Several lines: Enter starts another, Ctrl+Enter accepts the dialog.
+    Lines { id: u8, width: f32, rows: usize },
+    /// Drawing of a sheet of paper.
+    Paper(Box<mailings::Sketch>),
     /// A field that shows dots instead of what is typed.
     Key { id: u8, width: f32 },
     Checkbox { id: u8, text: String, on: bool },
@@ -122,6 +131,7 @@ pub(super) struct Preview {
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Kind {
     TextField,
+    Lines,
     Checkbox,
     Options,
     List,
@@ -140,6 +150,10 @@ pub(super) trait Content {
     /// Label of the accept button; without it, there is only «Cerrar».
     fn button(&self) -> Option<&'static str> {
         Some("Aceptar")
+    }
+    /// Label of the other one, when there is an accept button.
+    fn cancel_button(&self) -> &'static str {
+        "Cancelar"
     }
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
     /// Applies the choice; on error the dialog stays open and says so.
@@ -192,6 +206,16 @@ pub(super) const COLORS: [u32; 40] = [
     0xE06666, 0xF6B26B, 0xFFD966, 0xFFF176, 0xA9D08E, 0x63BE7B, 0x9BC2E6, 0x5B9BD5, 0x8EA9DB, 0xB4A7D6,
 ];
 const HEIGHT: f32 = 28.;
+/// A line of a field with several.
+const LINE: f32 = 20.;
+
+impl Kind {
+    fn is_text(self) -> bool {
+        matches!(self, Kind::TextField | Kind::Lines)
+    }
+}
+/// The dialog of a window without tabs.
+const NO_TAB: u64 = u64::MAX;
 
 impl Dialog {
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
@@ -248,6 +272,11 @@ impl App {
         self.menu = None;
         self.dialog = Some(Dialog::new(p.id, what, fields, focus));
     }
+    /// A dialog that does not need an open file.
+    pub(super) fn open_free_dialog(&mut self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) {
+        self.menu = None;
+        self.dialog = Some(Dialog::new(self.tabs.get(self.current).map_or(NO_TAB, |p| p.id), what, fields, focus));
+    }
     /// Closes the one on top; if it came from another, goes back to it with whatever it returns.
     pub(super) fn close_dialog(&mut self) {
         let Some(mut d) = self.dialog.take() else { return };
@@ -264,11 +293,19 @@ impl App {
             }
         }
     }
+    /// Hands the open dialog of tab `tab` something it asked for, such as a file that was chosen.
+    pub(super) fn give_dialog(&mut self, tab: u64, x: Box<dyn std::any::Any>) {
+        let Some(mut d) = self.dialog.take() else { return };
+        if d.tab == tab {
+            d.with_content(|q, d| q.receive(self, d, x));
+        }
+        self.dialog = Some(d);
+    }
     /// Applies the choice. If it fails, the dialog stays open with the reason.
     fn accept_dialog(&mut self) {
         let Some(mut d) = self.dialog.take() else { return };
-        let here = self.tabs.get(self.current).map(|p| p.id);
-        if here != Some(d.tab) {
+        let here = self.tabs.get(self.current).map_or(NO_TAB, |p| p.id);
+        if here != d.tab {
             return;
         }
         d.note = None;
@@ -311,6 +348,9 @@ impl App {
                 Open::SheetPrint => self.open_sheet_print(),
                 Open::FunctionWizard => self.open_function_wizard(),
                 Open::NewCellStyle => self.open_new_cell_style(),
+                Open::Envelope => self.open_envelope(),
+                Open::Labels => self.open_labels(false),
+                Open::Cards => self.open_labels(true),
                 x => self.open_data(x),
             }
             return;
@@ -387,19 +427,23 @@ impl App {
                 let i = d.order.iter().position(|x| x.0 == d.focus).map_or(-1, |i| i as i64);
                 let j = (i + if m.shift { -1 } else { 1 }).rem_euclid(n) as usize;
                 d.focus = d.order[j].0;
-                if let Some(c) = d.fields.get_mut(&d.focus).filter(|_| d.order[j].1 == Kind::TextField) {
+                if let Some(c) = d.fields.get_mut(&d.focus).filter(|_| d.order[j].1.is_text()) {
                     c.all();
                 }
                 None
             }
             Key::Enter if kind == Some(Kind::Button) => focus.map(|f| Act::Button(f.0)),
+            Key::Enter if kind == Some(Kind::Lines) && !m.ctrl => {
+                d.fields.entry(d.focus).or_default().insert("\n");
+                None
+            }
             Key::Enter => Some(Act::Accept),
             Key::Char(' ') if !m.ctrl => match focus {
                 Some((id, Kind::Checkbox, ..)) => Some(Act::Toggle(id)),
                 Some((id, Kind::Button, ..)) => Some(Act::Button(id)),
                 Some((id, Kind::Color, ..)) => Some(Act::Palette(id)),
                 Some((id, Kind::Options, ..)) => Some(Act::DropDown(id)),
-                Some((id, Kind::TextField, ..)) => {
+                Some((id, Kind::TextField | Kind::Lines, ..)) => {
                     d.fields.entry(id).or_default().key(k, m, text);
                     None
                 }
@@ -409,7 +453,7 @@ impl App {
             Key::Left | Key::Right if kind == Some(Kind::Tabs) => choose(if k == Key::Left { -1 } else { 1 }),
             Key::Char('v') if m.ctrl => return Some(WindowCommand::Paste),
             _ => {
-                if let Some((id, Kind::TextField, ..)) = focus {
+                if let Some((id, Kind::TextField | Kind::Lines, ..)) = focus {
                     d.fields.entry(id).or_default().key(k, m, text);
                 }
                 None
@@ -424,11 +468,14 @@ impl App {
     /// The dialog's text field being typed in, if any (for PRIMARY).
     pub(super) fn dialog_text_focus(&self) -> Option<u8> {
         let d = self.dialog.as_ref()?;
-        d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField).then_some(d.focus)
+        d.order.iter().any(|x| x.0 == d.focus && x.1.is_text()).then_some(d.focus)
     }
     pub(super) fn paste_dialog(&mut self, s: &str) {
         let Some(d) = self.dialog.as_mut() else { return };
-        if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField) {
+        if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::Lines) {
+            let s: String = s.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect();
+            d.fields.entry(d.focus).or_default().insert(&s);
+        } else if d.order.iter().any(|x| x.0 == d.focus && x.1 == Kind::TextField) {
             let s: String = s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(2000).collect();
             d.fields.entry(d.focus).or_default().insert(&s);
         }
@@ -451,6 +498,8 @@ impl App {
         match c {
             Control::List { rows, .. } => *rows as f32 * 22. + 4.,
             Control::Preview(m) => m.height,
+            Control::Lines { rows, .. } => *rows as f32 * LINE + 8.,
+            Control::Paper(s) => s.height,
             Control::Muted(_) => 20.,
             Control::Tabs { .. } => 30.,
             Control::Column(_, v) => v.iter().map(Self::row_height).sum::<f32>() - 8.,
@@ -478,13 +527,13 @@ impl App {
         d.bboxes.clear();
         let yy = self.dialog_rows(o, &mut d, rows, x + 16., y + 46., [x, w], t);
         if let Some(n) = &d.note {
-            self.clipped(o, n, x + 16., yy + 10., w - 32., SIZE, 0xC0392B);
+            self.clipped(o, &crate::lang::message(n), x + 16., yy + 10., w - 32., SIZE, 0xC0392B);
         }
         // Buttons at the bottom right: the first one is the accept button.
         let yb = y + h - 42.;
         let mut bx = x + w - 16.;
         let buttons: Vec<(&str, Act)> = match d.what.button() {
-            Some(s) => vec![(s, Act::Accept), ("Cancelar", Act::Cancel)],
+            Some(s) => vec![(s, Act::Accept), (d.what.cancel_button(), Act::Cancel)],
             None => vec![("Cerrar", Act::Cancel)],
         };
         for (i, (s, a)) in buttons.iter().enumerate().rev() {
@@ -559,6 +608,17 @@ impl App {
                 d.order.push((id, Kind::TextField, 0, 0));
                 d.bboxes.insert(id, c);
                 width + 8.
+            }
+            Control::Lines { id, width, .. } => {
+                let c = [xx, yy, width, ch];
+                self.dialog_lines(o, d, id, c, t);
+                d.order.push((id, Kind::Lines, 0, 0));
+                d.bboxes.insert(id, c);
+                width + 8.
+            }
+            Control::Paper(s) => {
+                s.paint(o, xx, yy, t);
+                s.width + 8.
             }
             Control::Key { id, width } => {
                 let c = [xx, yy, width, ch];

@@ -265,3 +265,52 @@ mmm yy
 yyyy-mm-dd h:mm
 pt-BR
 Strg
+# Names written into documents, or messages already in English
+Título 1
+Título 2
+Título 3
+Fuente de párrafo predeterminada
+Párrafo de lista
+Referencia de nota al pie
+Texto de comentario
+Texto de nota al pie
+Texto de nota final
+Texto en negrita
+Título de índice
+Título del libro
+Título {}
+no spacing
+no encrypted entries
+no manifest
+no mimetype
+no EncryptedPackage
+no EncryptionInfo
+no password key encryptor
+no random source: {}
+Patrón {}
+Solo el título
+Encabezado de sección
+Imagen de la diapositiva
+Título y objetos
+there is no function called {}
+Coeficiente de asimetría
+Desviación estándar
+Error típico
+Estadísticas {}
+no se pudieron leer los estilos
+Gráfico {}
+barn(inHorizontal)
+barn(inVertical)
+barn(outHorizontal)
+barn(outVertical)
+slide(fromBottom)
+slide(fromLeft)
+slide(fromRight)
+slide(fromTop)
+strips(downLeft)
+strips(downRight)
+strips(upLeft)
+strips(upRight)
+AlternateContent
+Choice
+Fallback

@@ -46,6 +46,10 @@ struct L {
     open_comments: std::collections::HashSet<String>,
     marks: HashMap<String, String>,
     media: HashMap<String, usize>,
+    charts: crate::chart::Budget,
+    /// Where the theme is, and its colours, read with the first chart.
+    theme_path: Option<String>,
+    theme: Option<ooxml::theme::Theme>,
     theme_fonts: (Option<String>, Option<String>),
     fields: Vec<OpenField>,
     next_change: usize,
@@ -82,6 +86,9 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         open_comments: Default::default(),
         marks: HashMap::new(),
         media: HashMap::new(),
+        charts: Default::default(),
+        theme_path: None,
+        theme: None,
         theme_fonts: (None, None),
         fields: vec![],
         next_change: 1,
@@ -120,8 +127,18 @@ impl L {
         self.rels.values().find(|r| r.kind == t && !r.external).map(|r| r.target.clone())
     }
 
+    fn merge_source(&mut self, s: &E) {
+        let Some(m) = s.child("w:mailMerge") else { return };
+        let Some(part) = self.of_kind("settings") else { return };
+        let Some(id) = m.child("w:dataSource").and_then(|d| d.attr("r:id")) else { return };
+        let Some(r) = self.q.relationships(&part).remove(id) else { return };
+        // SELECT * FROM `Sheet1$`
+        let sheet = val(m, "w:query").and_then(|q| q.split('`').nth(1)).map(|h| h.trim_end_matches('$').to_string()).unwrap_or_default();
+        self.doc.merge_source = Some(MergeSource { url: r.target, sheet });
+    }
     fn prepare(&mut self) {
-        if let Some(t) = self.of_kind("theme").and_then(|p| self.xml(&p)) {
+        self.theme_path = self.of_kind("theme");
+        if let Some(t) = self.theme_path.clone().and_then(|p| self.xml(&p)) {
             let f = |k: &str| t.find(k).and_then(|x| x.child("a:latin")).and_then(|x| x.attr("typeface")).map(String::from);
             self.theme_fonts = (f("a:majorFont"), f("a:minorFont"));
         }
@@ -129,6 +146,7 @@ impl L {
             self.even_pages = s.child("w:evenAndOddHeaders").is_some_and(active);
             self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw);
             super::typography::docx_settings(&s, &mut self.doc);
+            self.merge_source(&s);
         }
         if let Some(n) = self.of_kind("numbering").and_then(|p| self.xml(&p)) {
             self.numbering(&n);
@@ -587,6 +605,7 @@ impl L {
                     let instr = x.attr("w:instr").unwrap_or("");
                     let mut v = vec![];
                     self.inline(x, &mut v);
+                    self.warn_merge(instr);
                     match field_kind(instr) {
                         Some(c) => {
                             let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
@@ -697,6 +716,9 @@ impl L {
                             c.result = true;
                             c.from = o.len();
                             c.kind = field_kind(&c.instr);
+                            let instr = c.instr.clone();
+                            self.warn_merge(&instr);
+                            let Some(c) = self.fields.last_mut() else { continue };
                             if c.kind.is_none() {
                                 if let Some(u) = field_link(&c.instr) {
                                     c.link = true;
@@ -789,6 +811,13 @@ impl L {
                 }
                 _ => {}
             }
+        }
+    }
+    /// ODF has no switches for merge fields (text before and after, capitals).
+    fn warn_merge(&mut self, instr: &str) {
+        let v = ooxml::word_fields::words(instr);
+        if v.first().is_some_and(|f| f.eq_ignore_ascii_case("MERGEFIELD")) && v.iter().skip(2).any(|w| !w.eq_ignore_ascii_case("\\*") && !w.eq_ignore_ascii_case("MERGEFORMAT") && !w.eq_ignore_ascii_case("\\m")) {
+            self.doc.warn("El formato de los campos de combinación no se guarda en ODT.");
         }
     }
     fn in_instr(&self) -> bool {
@@ -893,13 +922,26 @@ impl L {
             return None;
         }
         if gd.find("c:chart").is_some() || gd.attr("uri").is_some_and(|u| u.contains("chart")) {
-            self.doc.warn("Los gráficos no se guardan en ODT.");
+            if let Some(c) = self.chart(gd, (width, height)) {
+                return Some(c.placed(width, height, anchor, description));
+            }
+            self.doc.warn("Algún gráfico no se pudo guardar en ODT.");
         } else if gd.attr("uri").is_some_and(|u| u.contains("diagram")) {
             self.doc.warn("Los diagramas SmartArt no se guardan en ODT.");
         } else {
             self.doc.warn("Las formas de dibujo no se guardan en ODT.");
         }
         None
+    }
+
+    fn chart(&mut self, gd: &E, size: (f32, f32)) -> Option<Chart> {
+        let r = self.rels.get(gd.find("c:chart")?.attr("r:id")?).filter(|r| !r.external)?;
+        let path = r.target.clone();
+        if self.theme.is_none() {
+            let t = self.theme_path.take().and_then(|p| self.q.xml(&p).ok());
+            self.theme = Some(t.map(|t| ooxml::theme::Theme::read(&t)).unwrap_or_default());
+        }
+        super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size)
     }
 
     fn vml(&mut self, p: &E) -> Option<Ins> {
@@ -1173,6 +1215,8 @@ fn field_kind(instr: &str) -> Option<Field> {
         "AUTHOR" | "LASTSAVEDBY" => Field::Author,
         "FILENAME" => Field::File,
         "NUMWORDS" => Field::Words,
+        "MERGEFIELD" => Field::Merge(ooxml::word_fields::words(instr).into_iter().nth(1).filter(|n| !n.starts_with('\\') && !n.is_empty())?),
+        "NEXT" => Field::Next,
         "SEQ" => Field::Sequence(sequence_name(instr.split_whitespace().nth(1)?)?),
         "XE" => {
             let (main, sub) = ooxml::word_fields::parse_xe(instr)?;

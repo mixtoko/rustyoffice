@@ -400,6 +400,15 @@ impl DocReader<'_> {
                 _ if self.fields.iter().any(|k| !k.result || k.kind != FieldKind::Other) => {}
                 "delText" if self.deleted && !c.hidden => self.put(v, c, RunContent::Text(x.text.clone()), x.id, true),
                 "tab" if self.deleted && !c.hidden => self.put(v, c, RunContent::Tab, x.id, false),
+                "drawing" if self.deleted && !c.hidden => {
+                    // It is seen until the change is accepted, and so is the text it holds.
+                    self.deleted = false;
+                    let o: Vec<Object> = x.children.iter().filter_map(|a| self.drawing(a)).collect();
+                    self.deleted = true;
+                    for o in o {
+                        self.put(v, c, RunContent::Object(o.into()), x.id, false);
+                    }
+                }
                 _ if c.hidden || self.deleted => {}
                 "t" => self.put(v, c, RunContent::Text(x.text.clone()), x.id, true),
                 "tab" | "ptab" => self.put(v, c, RunContent::Tab, x.id, false),
@@ -893,9 +902,14 @@ impl DocReader<'_> {
         for (fi, tr) in trs.into_iter().enumerate() {
             let trp = tr.child("trPr").unwrap_or(&empty);
             let v = |k: &str| trp.child(k).and_then(|x| x.num::<usize>("val")).unwrap_or(0).min(500);
-            if trp.child("del").is_some() {
-                self.warn("control de cambios mostrado como aceptado");
-                continue;
+            // Its text says so too, in case it is not marked on its own.
+            let row_revision = trp.child("del").or(trp.child("ins")).map(|x| {
+                self.has_changes = true;
+                Arc::new(revision(x, if x.is("ins") { RevisionKind::Inserted } else { RevisionKind::Deleted }))
+            });
+            let outer_revision = self.revision.clone();
+            if row_revision.is_some() {
+                self.revision = row_revision;
             }
             let mut f = Row {
                 before: v("gridBefore"),
@@ -903,6 +917,7 @@ impl DocReader<'_> {
                 exact: trp.child("trHeight").and_then(|h| h.attr("hRule")) == Some("exact"),
                 header: trp.child("tblHeader").is_some_and(|x| x.active()),
                 cant_split: trp.child("cantSplit").is_some_and(|x| x.active()),
+                deleted: trp.child("del").is_some(),
                 cells: vec![],
             };
             let mut tcs = vec![];
@@ -992,6 +1007,7 @@ impl DocReader<'_> {
                 });
                 col += columns;
             }
+            self.revision = outer_revision;
             rows.push(f);
         }
         if rows.iter().all(|f| f.cells.is_empty()) {
@@ -1404,6 +1420,7 @@ impl Document {
             d.field_data = crate::fields::FieldData { title: p.title, subject: p.subject, author: p.author, path: None };
         }
         d.warnings = l.warnings.into_iter().collect();
+        d.lists = l.n.into();
         Ok(d)
     }
 }

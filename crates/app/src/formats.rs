@@ -34,8 +34,6 @@ pub fn read_only(p: &Path) -> bool {
     legacy(p) || extension(p) == "rtf"
 }
 
-const ENCRYPTED_MSG: &str = "El archivo tiene contraseña: todavía no se pueden abrir .doc, .xls ni .ppt cifrados.";
-
 fn extension(p: &Path) -> String {
     p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default()
 }
@@ -80,12 +78,14 @@ fn is_compound_file(p: &Path) -> bool {
 }
 
 /// Kind of document by content, for files that are not plain OOXML: OpenDocument or legacy
-/// binary. An encrypted file goes by its extension, so that it opens in the right place and
+/// binary. An encrypted OOXML file goes by its extension, so that it opens in the right place and
 /// says it has a password.
 pub fn kind(p: &Path) -> Option<odf::Kind> {
     if is_compound_file(p) {
         let b = std::fs::read(p).ok().filter(|b| b.len() <= binary::MAX_FILE)?;
-        return match binary::kind(&b)? {
+        let t = binary::kind(&b)?;
+        let legacy = if t == binary::Kind::Encrypted { binary::protected::kind(&b) } else { None };
+        return match legacy.unwrap_or(t) {
             binary::Kind::Text => Some(odf::Kind::Text),
             binary::Kind::Sheet => Some(odf::Kind::Sheet),
             binary::Kind::Presentation => Some(odf::Kind::Presentation),
@@ -106,12 +106,21 @@ pub fn kind(p: &Path) -> Option<odf::Kind> {
 pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
     let b = std::fs::read(p).map_err(|e| e.to_string())?;
     if b.starts_with(&binary::CFB_MAGIC) {
-        let c = match binary::kind(&b) {
-            Some(binary::Kind::Encrypted) => return crate::encrypted::open_office(p, &b).unwrap_or_else(|| Err(ENCRYPTED_MSG.into())),
+        let mut kind = binary::kind(&b);
+        let mut b = b;
+        if kind == Some(binary::Kind::Encrypted) {
+            if let Some(r) = crate::encrypted::open_office(p, &b) {
+                return r;
+            }
+            b = crate::encrypted::open_legacy(p, &b)?;
+            kind = binary::kind(&b);
+        }
+        crate::modify::note(|| encryption::modify::Modify::from_legacy(&b));
+        let c = match kind {
             Some(binary::Kind::Text) => binary::doc::to_docx(&b),
             Some(binary::Kind::Sheet) => binary::xls::to_xlsx(&b),
             Some(binary::Kind::Presentation) => binary::ppt::to_pptx(&b),
-            None => Err("No se reconoce el contenido de este archivo.".into()),
+            Some(binary::Kind::Encrypted) | None => Err("No se reconoce el contenido de este archivo.".into()),
         }
         // If the translation fails, LibreOffice may still show it.
         .map_err(|e| format!("{FOREIGN}{e}"))?;
@@ -125,6 +134,7 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
         None => Ok((b, vec![])),
         Some(t) => {
             let b = crate::encrypted::open_odf(p, b)?;
+            crate::modify::note(|| encryption::modify::Modify::from_odf(&b));
             let c = match t {
                 odf::Kind::Text => odf::text::to_docx(&b),
                 odf::Kind::Sheet => odf::sheets::to_xlsx(&b),
@@ -139,10 +149,16 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
 /// OOXML package for the readers: the file as is, or its in-memory translation.
 pub fn package(p: &Path) -> Result<(Package, Vec<String>), String> {
     if !translated(p) {
-        return Package::open(p).map(|q| (q, vec![])).map_err(|e| e.to_string());
+        return Package::open(p).map(|q| (noted(q), vec![])).map_err(|e| e.to_string());
     }
     let (b, warnings) = read(p)?;
-    Package::from_bytes(b).map(|q| (q, warnings)).map_err(|e| e.to_string())
+    Package::from_bytes(b).map(|q| (noted(q), warnings)).map_err(|e| e.to_string())
+}
+
+/// A package about to be read by a tab: what it says about changing it is noted.
+fn noted(mut q: Package) -> Package {
+    crate::modify::note(|| encryption::modify::read(&mut q));
+    q
 }
 
 /// Whether what the tab holds is a translation and not the file itself.

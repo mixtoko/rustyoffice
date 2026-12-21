@@ -1,4 +1,7 @@
 target/
 .claude/
 /o.png
+# Working notes stay out of the repository.
+/docs/superpowers/
+/notas/
 __pycache__/

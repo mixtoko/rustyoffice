@@ -96,13 +96,14 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Leyendas (Ilustración, Tabla, Ecuación, Dibujo) numeradas con campos SEQ e índice de ilustraciones con números de página y enlaces.
 - Un navegador (Ctrl+F5) con títulos, tablas, imágenes, comentarios y marcadores, que también mueve capítulos enteros.
 - Encabezados y pies editados en su sitio (doble clic) con número de página, total de páginas y fecha.
-- Control de cambios (se ve como en LibreOffice, se graba con Ctrl+Mayús+C, aceptar o rechazar uno o todos) y comentarios en el margen (añadir, responder, editar, resolver, borrar).
+- Control de cambios (se ve como en LibreOffice, se graba con Ctrl+Mayús+C, aceptar o rechazar uno o todos), comparar dos versiones de un documento, combinar copias revisadas y comentarios en el margen (añadir, responder, editar, resolver, borrar).
 - Notas al pie y al final, índice, hipervínculos (Ctrl+clic abre los enlaces web y de correo), marcadores y referencias cruzadas, caracteres especiales.
 - Recuento de palabras en la barra de estado; buscar y reemplazar distinguiendo mayúsculas y palabras completas.
 - Pegar con formato desde otros programas (HTML) y copiar como HTML, con las tablas como tablas de verdad en ambos sentidos; una imagen elegida se copia como imagen; Guardar como texto sin formato o HTML.
 - Letra capital; separación silábica automática y sinónimos (Ctrl+F7) con los diccionarios de guiones y MyThes de LibreOffice; numeración de líneas; columnas de distinto ancho; marca de agua con imagen.
 - Campos: fecha, hora, autor, título, asunto, nombre de archivo, página y total de páginas, al día al abrir, imprimir y exportar a PDF.
 - Combinar correspondencia con datos de Excel, ODS o CSV, con vista previa, en un documento nuevo, un PDF o un PDF por registro.
+- Sobres (DL, C6, C6/C5, C5, C4, #10 o a medida) en el documento o aparte; hojas de etiquetas y tarjetas de visita con las medidas de las hojas Avery habituales o a medida, todas iguales, una sola o con un registro distinto de la combinación en cada una.
 - Ecuaciones de Word (OMML) y de OpenDocument (MathML), en línea o en su propio párrafo, en pantalla, en PDF y al imprimir. Insertar > Ecuación y el doble clic abren un editor con la sintaxis de LibreOffice Math, vista previa al momento y una paleta.
 </details>
 
@@ -122,7 +123,7 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Formato de celdas: números, alineación, fuente, bordes, relleno, protección.
 - Formato condicional con escalas de color, conjuntos de iconos y barras de datos, y minigráficos.
 - Validación de datos con listas desplegables.
-- Gráficos: crear, cambiar el tipo, datos, títulos, leyenda y colores, mover, cambiar el tamaño.
+- Gráficos: crear, cambiar el tipo, datos, títulos, leyenda y colores, mover, cambiar el tamaño; se conservan como gráficos de verdad en XLSX y ODS (y en DOCX, ODT, PPTX y ODP).
 - Comentarios, hipervínculos y pegado especial.
 - Copiar un rango a LibreOffice Calc, Excel, Google Sheets, un correo o RustyWriter como tabla (valores y formato básico) o como texto separado por tabuladores; las tablas pegadas desde otras hojas de cálculo y páginas web se convierten en celdas con números, negrita, cursiva y colores. Los gráficos y las imágenes se copian como imagen.
 - Asistente de funciones (Ctrl+F2 o el botón fx): categorías, búsqueda, un campo por argumento con su valor al momento y la ayuda en tu idioma. La entrada automática completa el texto con lo ya escrito en la columna.
@@ -154,12 +155,12 @@ Diapositivas con formas, tablas, gráficos, SmartArt, degradados e imágenes; tr
 - Formas: elegir, mover, cambiar el tamaño, girar con el tirador o de 90 en 90°, agrupar y desagrupar, copiar y pegar entre diapositivas y entre ventanas de RustyImpress y RustyDraw (siguen siendo editables), traer al frente y enviar al fondo, relleno y contorno. Las formas copiadas también llegan a otros programas como PNG transparente y, sin nada elegido, la diapositiva se copia como imagen.
 - Texto en su sitio con formato, viñetas y niveles; cuadros de texto, imágenes, formas básicas.
 - Tablas: escribir en las celdas, Tab a la siguiente, insertar y borrar filas y columnas.
-- Panel de animación: reordenar, quitar y cambiar tiempos de los efectos, cambiar efecto, inicio y dirección, con vista previa; las animaciones de objeto se conservan en PPTX y ODP.
+- Panel de animación: reordenar, quitar y cambiar tiempos de los efectos, cambiar efecto, inicio y dirección, con vista previa; repeticiones (un número de veces, hasta el clic o hasta el final de la diapositiva), ida y vuelta, rebobinado y comienzo y final suaves; texto que entra de una vez, por párrafos, por palabras o por letras; un sonido WAV por efecto; efectos que empiezan al hacer clic en otra forma; las animaciones de objeto se conservan en PPTX y ODP.
 - Configuración de la presentación: repetir hasta Esc, empezar en cualquier diapositiva, usar o no los tiempos; presentaciones personalizadas; ensayar intervalos.
 - Vista Esquema (editar títulos y viñetas de todas las diapositivas, niveles con Tab y Mayús+Tab) y vista Página de notas.
-- Vídeo y sonido conservados en PPTX y ODP y reproducidos en el pase con el reproductor del sistema; transiciones descubrir, dividir, disolver, zoom y forma.
+- Vídeo y sonido conservados en PPTX y ODP y reproducidos en el pase con el reproductor del sistema; cualquier transición puede llevar un sonido WAV incrustado.
 - Buscar y reemplazar en todas las diapositivas, zoom, notas del orador, deshacer y rehacer, exportar a PNG la diapositiva a la vista o todas y presentaciones nuevas desde una plantilla 16:9 incluida.
-- Presentación a pantalla completa con transiciones de desvanecer, empujar, barrido y cubrir (elegidas por diapositiva) y animaciones de entrada, énfasis (pulso, giro) y salida (aparecer, desvanecer, volar, barrido, zoom) y trayectorias rectas, que empiezan al hacer clic, con la anterior o después de ella. Las diapositivas pasan al hacer clic o solas a los 2 a 60 segundos.
+- Presentación a pantalla completa con 21 tipos de transición (desvanecer, empujar, barrido, cubrir, dividir, persianas, peine, rueda, noticias…), los efectos de entrada, salida y énfasis más usados de PowerPoint con sus direcciones, y trayectorias de movimiento: rectas, arcos, curvas, formas o dibujadas a mano. Los efectos empiezan al hacer clic, con el anterior o después de él. Las diapositivas pasan al hacer clic o solas a los 2 a 60 segundos.
 - Durante la presentación: un número e Intro salta a esa diapositiva, Inicio/Fin, la rueda del ratón, B o W para pantalla negra o blanca, L para el puntero láser, menú del botón derecho (siguiente, anterior, ir a la diapositiva, terminar); el cursor se esconde a los 3 s; Esc termina.
 - Consola del presentador con la diapositiva actual y la siguiente, notas de tamaño ajustable, cronómetro con pausa y puesta a cero, reloj, contador de diapositivas y una tira de miniaturas para saltar. Con dos monitores, la presentación va a pantalla completa en uno y la consola en el otro (se pueden intercambiar); con uno, la C cambia entre las dos.
 - Atajos: Ctrl+M diapositiva nueva, Ctrl+D duplicar, flechas para mover (con Ctrl, en pasos finos), Tab y Mayús+Tab cambian el nivel de la lista, F2 o Intro editan el texto de la forma elegida, Ctrl+rueda o Ctrl+más/menos para el zoom (Ctrl+0 ajusta), F5 presenta.
@@ -192,7 +193,7 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - **Imprimir (Ctrl+P):** un diálogo propio con la impresora de CUPS y su estado, copias y intercalar, intervalo de páginas (todas, la actual, la selección o "1-3, 5"), doble cara por el borde largo o el corto, orientación, tamaño de papel, 1, 2 o 4 páginas por hoja y vista previa al momento. RustyCalc imprime la selección, la hoja activa o el libro entero, respetando el área de impresión y las filas de títulos repetidas; RustyImpress imprime diapositivas, páginas de notas o documentos con 3 o 6 diapositivas por página. Sin CUPS o sin impresoras, abre el PDF en tu visor.
 - **Recuperación y plantillas:** copias de recuperación de lo no guardado (se ofrecen tras un cierre inesperado) y guardado automático opcional; Archivo > Nuevo desde plantilla, con carta, currículum, informe, fax, factura, presupuesto, presupuesto mensual, horario semanal y presentaciones en blanco incluidos, más las tuyas de la carpeta de plantillas XDG; Archivo > Guardar como plantilla.
 - **Buscar y reemplazar** distinguiendo mayúsculas, palabras completas y con expresiones regulares (Alt+C, Alt+W, Alt+R), y **Buscar todo** con la lista de coincidencias y dónde están.
-- **Contraseñas:** abre docx, xlsx y pptx con contraseña (cifrado Agile y Standard) y odt, ods, odp y odg (AES con PBKDF2 o Argon2id, y el antiguo Blowfish), los mantiene cifrados con la misma contraseña al guardar, y ofrece Archivo > Guardar con contraseña… y Archivo > Quitar la contraseña. Las contraseñas nunca se guardan y los documentos protegidos nunca dejan copias en claro (copias de recuperación, vistas previas de impresión y copias a formatos sin cifrado se rechazan o se preguntan antes).
+- **Contraseñas:** abre docx, xlsx y pptx con contraseña (cifrado Agile y Standard) y odt, ods, odp y odg (AES con PBKDF2 o Argon2id, y el antiguo Blowfish), y los `.doc`, `.xls` y `.ppt` antiguos (XOR, RC4 y RC4 CryptoAPI; se guardan como docx, xlsx o pptx con la misma contraseña); los mantiene cifrados con la misma contraseña al guardar, y ofrece Archivo > Guardar con contraseña… y Archivo > Quitar la contraseña. Las contraseñas nunca se guardan y los documentos protegidos nunca dejan copias en claro (copias de recuperación, vistas previas de impresión y copias a formatos sin cifrado se rechazan o se preguntan antes).
 - **Archivo > Propiedades:** título, asunto, autor, palabras clave, comentarios, categoría, fechas y estadísticas, guardados en los metadatos del archivo.
 - **Portapapeles:** al copiar se ofrecen todos los formatos que otro programa pueda querer (texto, HTML, PNG, formas editables) y cada uno se prepara solo cuando se pega; las imágenes de otros programas se pegan en documentos, celdas y diapositivas. Funciona en Wayland, X11, Windows y macOS; la selección del botón central (PRIMARY) funciona en X11 y en los compositores Wayland que la tienen, en documentos, cuadros de texto y campos de texto.
 - **Caracteres especiales** con búsqueda por nombre o código y los últimos usados primero; **hipervínculos** con Ctrl+Alt+K en todos los programas.
@@ -256,7 +257,7 @@ En Windows y macOS, `cargo build --release -p app` deja el programa en `target/r
 
 ## Estado y planes
 RustyOffice es una alfa: se usa a diario con documentos reales, pero aún tiene asperezas. Lo que todavía no funciona:
-- Las macros se conservan al guardar, pero nunca se ejecutan. Los `.doc`, `.xls` y `.ppt` antiguos con contraseña aún no se abren, y la «contraseña para modificar» no se respeta.
+- Las macros se conservan al guardar, pero nunca se ejecutan. La «contraseña para modificar» no se respeta.
 - OpenDocument es más reciente que los formatos de Office y está menos probado: guarda una copia de los `.odt`, `.ods` y `.odp` importantes.
 - La ayuda y los nombres de los argumentos de las funciones de RustyCalc solo existen en español e inglés; los demás idiomas ven la ayuda en inglés. No se agrupan los millares a la india (lakhs).
 - Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux.

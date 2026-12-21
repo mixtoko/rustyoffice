@@ -1,6 +1,6 @@
 //! The document as RTF, for programs that read nothing else: page size and margins, fonts,
 //! sizes, colours, bold, italic, underline, strikeout, raised and lowered text, alignment,
-//! indents and spacing, list markers, links, footnotes and tables (nested ones as text).
+//! indents and spacing, lists, links, footnotes and tables (nested ones as text).
 //! Changes are shown as accepted, like the other exports.
 use crate::*;
 use std::collections::HashMap;
@@ -73,10 +73,135 @@ impl Tables {
     }
 }
 
+/// The lists in use, numbered in order of appearance.
+#[derive(Default)]
+struct Lists {
+    of: Arc<Numbering>,
+    /// `\ls` of each list.
+    nums: Vec<i64>,
+    index: HashMap<i64, usize>,
+}
+impl Lists {
+    /// `\ls` of a list, if it can be written as one.
+    fn number(&mut self, num: i64, level: usize) -> Option<usize> {
+        if let Some(i) = self.index.get(&num) {
+            return Some(*i);
+        }
+        if self.nums.len() >= 2000 || self.of.level(num, level).is_none() {
+            return None;
+        }
+        self.nums.push(num);
+        self.index.insert(num, self.nums.len());
+        Some(self.nums.len())
+    }
+    /// `\listtable` and `\listoverridetable`.
+    fn write(&self, o: &mut String) {
+        if self.nums.is_empty() {
+            return;
+        }
+        // Lists with the same definition share it, and so their count.
+        let mut ids: HashMap<i64, usize> = HashMap::new();
+        let mut over = String::new();
+        o.push_str("{\\*\\listtable");
+        let mut n = 0;
+        for (k, num) in self.nums.iter().enumerate() {
+            let shared = self.of.shared(*num);
+            let id = match shared.and_then(|a| ids.get(&a)) {
+                Some(id) => *id,
+                None => {
+                    n += 1;
+                    if let Some(a) = shared {
+                        ids.insert(a, n);
+                    }
+                    let _ = write!(o, "\n{{\\list\\listtemplateid{n}");
+                    for l in 0..9 {
+                        self.level(*num, l, o);
+                    }
+                    let _ = write!(o, "{{\\listname ;}}\\listid{n}}}");
+                    n
+                }
+            };
+            let restarts = self.of.restarts(*num);
+            let levels = restarts.iter().rposition(Option::is_some).map_or(0, |l| l + 1);
+            let _ = write!(over, "\n{{\\listoverride\\listid{id}\\listoverridecount{levels}");
+            for (l, r) in restarts.iter().enumerate().take(levels) {
+                let start = r.or_else(|| self.of.level(*num, l).map(|x| x.start)).unwrap_or(1);
+                let _ = write!(over, "{{\\lfolevel\\listoverridestartat\\levelstartat{}}}", start.clamp(0, 32_767));
+            }
+            let _ = write!(over, "\\ls{}}}", k + 1);
+        }
+        let _ = write!(o, "}}\n{{\\*\\listoverridetable{over}}}\n");
+    }
+    fn level(&self, num: i64, l: usize, o: &mut String) {
+        let Some(v) = self.of.level(num, l) else {
+            // All nine have to be there: the ones the document lacks are empty.
+            let _ = write!(o, "{{\\listlevel\\levelnfc255\\levelnfcn255\\leveljc0\\leveljcn0\\levelfollow2\\levelstartat1{{\\leveltext\\'00;}}{{\\levelnumbers;}}}}");
+            return;
+        };
+        let nfc = match v.format.as_str() {
+            "upperRoman" => 1,
+            "lowerRoman" => 2,
+            "upperLetter" => 3,
+            "lowerLetter" => 4,
+            "ordinal" => 5,
+            "cardinalText" => 6,
+            "ordinalText" => 7,
+            "chicago" => 9,
+            "decimalZero" => 22,
+            "bullet" => 23,
+            "numberInDash" => 57,
+            "none" => 255,
+            _ => 0,
+        };
+        let jc = match v.align {
+            Align::Center => 1,
+            Align::Right => 2,
+            _ => 0,
+        };
+        let follow = if v.tab { 0 } else if v.space { 1 } else { 2 };
+        let _ = write!(o, "{{\\listlevel\\levelnfc{nfc}\\levelnfcn{nfc}\\leveljc{jc}\\leveljcn{jc}\\levelfollow{follow}\\levelstartat{}", v.start.clamp(0, 32_767));
+        if v.legal {
+            o.push_str("\\levellegal1");
+        }
+        // The text, with its length first and the levels it shows as characters 0 to 8;
+        // then, where those are.
+        let (mut text, mut places, mut len) = (String::new(), String::new(), 0);
+        let mut it = v.text.chars().map(|c| if nfc == 23 { symbol(c) } else { c }).peekable();
+        while let Some(c) = it.next() {
+            let level = it.peek().and_then(|d| d.to_digit(10)).filter(|d| c == '%' && nfc != 23 && (1..=9).contains(d));
+            let size = level.map_or(c.len_utf16(), |_| 1);
+            if len + size > 255 {
+                break;
+            }
+            len += size;
+            match level {
+                Some(d) => {
+                    it.next();
+                    let _ = write!(text, "\\'{:02x}", d - 1);
+                    let _ = write!(places, "\\'{len:02x}");
+                }
+                None if c == ';' => text.push_str("\\'3b"),
+                None => escape(c.encode_utf8(&mut [0; 4]), &mut text),
+            }
+        }
+        let _ = write!(o, "{{\\leveltext\\'{len:02x}{text};}}{{\\levelnumbers{places};}}");
+        for (tag, key) in [("b", "\\b"), ("i", "\\i")] {
+            if v.rpr.as_ref().and_then(|r| r.child(tag)).is_some_and(|x| x.active()) {
+                o.push_str(key);
+            }
+        }
+        let ind = v.ppr.as_ref().and_then(|p| p.child("ind"));
+        let of = |k: &str| ind.and_then(|i| i.num::<i64>(k)).map(|v| v.clamp(-31_680, 31_680));
+        let first = of("hanging").map(|h| -h).or(of("firstLine")).unwrap_or(0);
+        let _ = write!(o, "\\fi{first}\\li{}}}", of("left").or(of("start")).unwrap_or(0));
+    }
+}
+
 struct Rtf<'a> {
     /// `None` for blocks without their document: fields and notes are left out.
     d: Option<&'a Document>,
     t: Tables,
+    lists: Lists,
     o: String,
 }
 impl Rtf<'_> {
@@ -113,6 +238,11 @@ impl Rtf<'_> {
             Align::Justified => "\\qj",
             Align::Left => "\\ql",
         });
+        let mark = p.mark.as_ref().filter(|_| p.prop.num.is_some());
+        let list = p.prop.num.filter(|_| mark.is_some()).and_then(|(n, l)| Some((self.lists.number(n, l)?, l)));
+        if let Some((n, l)) = list {
+            let _ = write!(self.o, "\\ls{n}\\ilvl{l}");
+        }
         let _ = write!(self.o, "\\li{}\\ri{}\\fi{}\\sb{}\\sa{}", tw(p.prop.left), tw(p.prop.right), tw(p.prop.first_line), tw(p.prop.before), tw(p.prop.after));
         match p.prop.line_spacing {
             LineRule::Multiple(m) if (m - 1.).abs() > 0.01 => {
@@ -133,9 +263,16 @@ impl Rtf<'_> {
             let _ = write!(self.o, "\\cbpat{}", self.t.color(c));
         }
         self.o.push(' ');
-        if let Some(m) = p.mark.as_ref().filter(|_| p.prop.num.is_some()) {
-            let prop = m.prop.clone();
-            self.chunk(&prop, &format!("{}\t", m.text.trim()));
+        if let Some(m) = mark {
+            // Programs that know lists skip this text.
+            if list.is_some() {
+                self.o.push_str("{\\listtext ");
+            }
+            let after = if m.tab || list.is_none() { "\t" } else if m.space { " " } else { "" };
+            self.chunk(&m.prop, &format!("{}{after}", m.text.trim()));
+            if list.is_some() {
+                self.o.push('}');
+            }
         }
         for t in &p.chunks {
             if deleted(t) {
@@ -173,7 +310,7 @@ impl Rtf<'_> {
         self.o.push_str(if last_in_cell { "\\cell\n" } else { "\\par\n" });
     }
     fn table(&mut self, t: &Table, level: u8) {
-        for f in t.rows.iter().take(10_000) {
+        for f in t.rows.iter().filter(|f| !f.deleted).take(10_000) {
             self.o.push_str("\\trowd\\trgaph108");
             if f.header {
                 self.o.push_str("\\trhdr");
@@ -205,7 +342,7 @@ impl Rtf<'_> {
             }
             self.o.push('\n');
             for c in &f.cells {
-                let ps: Vec<&Block> = c.blocks.iter().collect();
+                let ps: Vec<&Block> = c.blocks.iter().filter(|b| !b.is_deleted()).collect();
                 if ps.is_empty() {
                     self.o.push_str("\\pard\\plain\\intbl \\cell\n");
                 }
@@ -229,7 +366,7 @@ impl Rtf<'_> {
         self.o.push_str("\\pard\n");
     }
     fn blocks(&mut self, v: &[Block], in_table: bool, level: u8) {
-        for b in v {
+        for b in v.iter().filter(|b| !b.is_deleted()) {
             match b {
                 Block::Paragraph(p) => self.paragraph(p, in_table, false, level),
                 Block::Table(t) => self.table(t, level),
@@ -239,7 +376,7 @@ impl Rtf<'_> {
 }
 /// A nested table as text: cells by tabs, rows by lines.
 fn table_text(t: &Table, s: &mut String, level: u8) {
-    for f in t.rows.iter().take(10_000) {
+    for f in t.rows.iter().filter(|f| !f.deleted).take(10_000) {
         for (i, c) in f.cells.iter().enumerate() {
             if i > 0 {
                 s.push('\t');
@@ -269,7 +406,7 @@ fn table_text(t: &Table, s: &mut String, level: u8) {
 
 /// The whole document in RTF.
 pub fn rtf(d: &Document) -> String {
-    let mut r = Rtf { d: Some(d), t: Tables::default(), o: String::new() };
+    let mut r = Rtf { d: Some(d), t: Tables::default(), lists: Lists { of: d.lists.clone(), ..Default::default() }, o: String::new() };
     if let Some(s) = d.sections.first() {
         let _ = writeln!(r.o, "\\paperw{}\\paperh{}\\margt{}\\margr{}\\margb{}\\margl{}", tw(s.width), tw(s.height), tw(s.margin[0]), tw(s.margin[1]), tw(s.margin[2]), tw(s.margin[3]));
     }
@@ -286,8 +423,8 @@ pub fn rtf(d: &Document) -> String {
     r.end()
 }
 /// Some blocks in RTF, for the clipboard: no page, no notes.
-pub fn blocks(v: &[Block]) -> String {
-    let mut r = Rtf { d: None, t: Tables::default(), o: String::new() };
+pub fn blocks(v: &[Block], lists: Arc<Numbering>) -> String {
+    let mut r = Rtf { d: None, t: Tables::default(), lists: Lists { of: lists, ..Default::default() }, o: String::new() };
     r.blocks(v, false, 0);
     // Part of a paragraph is pasted into the line, without a new one.
     if let ([Block::Paragraph(_)], Some(n)) = (v, r.o.strip_suffix("\\par\n").map(str::len)) {
@@ -312,7 +449,9 @@ fn end(self) -> String {
     for c in &r.t.colors {
         let _ = write!(header, "\\red{}\\green{}\\blue{};", c >> 16 & 255, c >> 8 & 255, c & 255);
     }
-    header.push_str("}\n\\viewkind4\n");
+    header.push_str("}\n");
+    r.lists.write(&mut header);
+    header.push_str("\\viewkind4\n");
     header.push_str(&r.o);
     header.push_str("}\n");
     header

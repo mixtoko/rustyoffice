@@ -1,0 +1,618 @@
+# Engine messages: Spanish<TAB>Catalan. Same keys as en.tsv.
+# Files
+El archivo está dañado ({}).	El fitxer està malmès ({}).
+El archivo está dañado o no es válido: {}.	El fitxer està malmès o no és vàlid: {}.
+El archivo tiene contraseña o usa un formato antiguo con otra extensión.	El fitxer té contrasenya o fa servir un format antic amb una altra extensió.
+El archivo tiene contraseña.	El fitxer té contrasenya.
+No se pudo leer el archivo: {}.	No s'ha pogut llegir el fitxer: {}.
+no existe	no existeix
+no tienes permiso	no teniu permís
+no es un documento de Office	no és un document d'Office
+falta el documento principal	falta el document principal
+no tienes permiso para escribir en esa carpeta	no teniu permís per a escriure en aquesta carpeta
+no queda espacio en el disco	no queda espai al disc
+el archivo es de solo lectura	el fitxer és de només lectura
+no se pudo descomprimir ({})	no s'ha pogut descomprimir ({})
+docProps/core.xml no es texto	docProps/core.xml no és text
+meta.xml no es texto	meta.xml no és text
+meta.xml dañado	meta.xml està malmès
+falta el elemento	falta l'element
+# Legacy formats and RTF
+no es un contenedor de Office	no és un contenidor d'Office
+tamaño de sector	mida del sector
+cadena DIFAT en bucle	cadena DIFAT en bucle
+sin raíz	sense arrel
+No es un documento de Word: le falta el texto.	No és un document de Word: li falta el text.
+El documento de Word está dañado: le falta la tabla.	El document de Word està malmès: li falta la taula.
+El documento de Word está dañado: no se encuentra su texto.	El document de Word està malmès: no se'n troba el text.
+No es un documento de Word válido.	No és un document de Word vàlid.
+Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	És un document de Word 95 o anterior: només s'obren els de Word 97 en endavant.
+los comentarios no se traducen	els comentaris no es converteixen
+los cuadros de texto no se traducen	els quadres de text no es converteixen
+El documento de Word es demasiado grande para abrirlo con seguridad.	El document de Word és massa gran per a obrir-lo amb seguretat.
+una imagen está dañada	una imatge està malmesa
+una imagen no se encontró	no s'ha trobat una imatge
+una imagen tiene un formato desconocido	una imatge té un format desconegut
+las imágenes WMF, EMF y PICT no se ven	les imatges WMF, EMF i PICT no es veuen
+las tablas dentro de tablas se aplanan	les taules dins de taules s'aplanen
+las imágenes y formas flotantes no se traducen	les imatges i formes flotants no es converteixen
+No es una presentación de PowerPoint.	No és una presentació de PowerPoint.
+La presentación está dañada: no se encuentra su índice.	La presentació està malmesa: no se'n troba l'índex.
+La presentación está dañada o es de una versión anterior a PowerPoint 97.	La presentació està malmesa o és anterior a PowerPoint 97.
+alguna diapositiva está dañada	alguna diapositiva està malmesa
+la presentación tiene demasiadas formas: no se ven todas	la presentació té massa formes: no es veuen totes
+los objetos incrustados (OLE) no se ven	els objectes incrustats (OLE) no es veuen
+los degradados se ven como color liso	els degradats es veuen com a color pla
+las formas libres se ven como rectángulos	les formes lliures es veuen com a rectangles
+no es un documento RTF	no és un document RTF
+parte del texto usa una codificación asiática antigua que no se lee	part del text fa servir una codificació antiga de l'Àsia oriental que no es llegeix
+el documento es demasiado grande: solo se lee una parte	el document és massa gran: només se'n llegeix una part
+los cuadros de texto se ven como texto normal	els quadres de text es veuen com a text normal
+los objetos incrustados se ven como imagen	els objectes incrustats es veuen com a imatge
+los comentarios no se leen	els comentaris no es llegeixen
+No es una hoja de Excel: le falta el libro.	No és un full d'Excel: li falta el llibre.
+{} fórmulas no se pudieron traducir y se quedan como valor	{} fórmules no s'han pogut convertir i es queden com a valors
+El archivo es demasiado grande para abrirlo con seguridad.	El fitxer és massa gran per a obrir-lo amb seguretat.
+El libro de Excel está vacío.	El llibre d'Excel està buit.
+Es una hoja de Excel anterior a Excel 95: RustyOffice no sabe abrirla.	És un fitxer anterior a Excel 95: no es pot obrir.
+algunos caracteres pueden salir mal (página de códigos antigua)	alguns caràcters poden eixir malament (pàgina de codis antiga)
+El libro de Excel no tiene hojas.	El llibre d'Excel no té fulls.
+las hojas de gráfico no se traducen	els fulls de diagrama no es converteixen
+las macros no se ejecutan ni se conservan	les macros no s'executen ni es conserven
+las hojas de macros antiguas no se traducen	els fulls de macros antics no es converteixen
+las hojas de gráfico o de macros no se traducen	els fulls de diagrama o de macros no es converteixen
+una hoja no se pudo leer	no s'ha pogut llegir un full
+los gráficos no se traducen	els diagrames no es converteixen
+las imágenes no se traducen	les imatges no es converteixen
+las formas y controles no se traducen	les formes i els controls no es converteixen
+el formato condicional no se traduce	la formatació condicional no es converteix
+la validación de datos no se traduce	la validesa de dades no es converteix
+la protección de la hoja no se conserva	la protecció del full no es conserva
+El libro de Excel no tiene hojas de cálculo que se puedan abrir.	El llibre d'Excel no té fulls de càlcul que es puguen obrir.
+algunos nombres definidos no se pudieron traducir	alguns noms definits no s'han pogut convertir
+# Text documents
+este documento usa una variante de formato que aquí solo se puede ver	aquest document fa servir una variant de format que ací només es pot veure
+el documento está protegido contra cambios	el document està protegit contra canvis
+no hay texto que editar	no hi ha text per a editar
+el cursor no está en un texto que se pueda editar	el cursor no és en un text editable
+ese campo no se puede borrar aquí	aquest camp no es pot esborrar ací
+los saltos de página y de columna van en el texto del documento	els salts de pàgina i de columna van al text del document
+eso es solo para hojas de cálculo	això només és per a fulls de càlcul
+el documento usa una variante de formato que no se puede ampliar	el document fa servir una variant de format que no es pot ampliar
+la tabla tiene celdas combinadas: sus columnas no se cambian aquí	la taula té cel·les combinades: ací no se'n poden canviar les columnes
+el documento se quedaría sin texto	el document es quedaria sense text
+al comprobar el archivo no salía lo mismo; no se ha tocado el original	en comprovar el fitxer no ha eixit el mateix; no s'ha tocat l'original
+lectura rápida distinta al partir	lectura ràpida diferent en partir
+lectura rápida distinta	lectura ràpida diferent
+no se encuentra el párrafo	no es troba el paràgraf
+la expresión regular no es válida	l'expressió regular no és vàlida
+sección no válida	secció no vàlida
+el documento no tiene cuerpo	el document no té cos
+lista no válida	llista no vàlida
+el cursor no está en una tabla	el cursor no és en una taula
+no se puede poner la imagen aquí	la imatge no es pot posar ací
+No hay entradas de índice: márcalas con Insertar > Entrada de índice.	No hi ha entrades d'índex: marqueu-les amb Insereix > Entrada d'índex.
+escribe el texto de la entrada	escriviu el text de l'entrada
+el índice va fuera de tablas y cuadros	l'índex va fora de taules i marcs
+pon el cursor en una celda de una tabla	poseu el cursor en una cel·la d'una taula
+no se encuentra la tabla	no es troba la taula
+no hay cambios registrados	no hi ha canvis registrats
+no hay nada que pegar	no hi ha res per a apegar
+no se puede leer una parte del documento	no es pot llegir una part del document
+no se puede leer una parte nueva	no es pot llegir una part nova
+ese comentario ya no está	aquest comentari ja no hi és
+no hay comentarios	no hi ha comentaris
+el documento tiene una parte suelta con ese nombre	el document té una part solta amb aquest nom
+elige el texto que quieres comentar	trieu el text que voleu comentar
+no se pueden leer los estilos	no es poden llegir els estils
+no existe ese estilo	aquest estil no existeix
+Elige primero el texto	Trieu primer el text
+Un estilo no puede basarse en sí mismo	Un estil no pot basar-se en si mateix
+Solo se borran los estilos creados a mano	Només s'esborren els estils creats a mà
+no se puede poner la ecuación aquí	l'equació no es pot posar ací
+no se encuentra la ecuación	no es troba l'equació
+dibujo no válido	dibuix no vàlid
+el objeto está en línea con el texto: elige antes otro ajuste	l'objecte està en línia amb el text: trieu abans un altre ajust
+el cursor no está en el documento	el cursor no és al document
+No hay leyendas de este tipo.	No hi ha llegendes d'aquest tipus.
+esa dirección no vale: pon una web (https://…), un correo o un marcador	aquesta adreça no val: poseu una pàgina web (https://…), un correu o una adreça d'interès
+no se encuentra el enlace	no es troba l'enllaç
+ese marcador ya no está	aquesta adreça d'interès ja no hi és
+ya hay un marcador «{}»	ja hi ha una adreça d'interès «{}»
+el enlace tiene que estar dentro de un párrafo	l'enllaç ha d'estar dins d'un paràgraf
+ahí no hay ningún enlace	allí no hi ha cap enllaç
+el campo no tiene nombre	el camp no té nom
+no se puede poner un campo aquí	no es pot posar un camp ací
+las notas solo se ponen en el texto del documento	les notes només es posen al text del document
+no se encuentra el objeto	no es troba l'objecte
+no se encuentra el párrafo del objeto	no es troba el paràgraf de l'objecte
+este objeto no tiene borde	aquest objecte no té vora
+solo las formas tienen relleno	només les formes tenen farciment
+forma no válida	forma no vàlida
+imagen no válida	imatge no vàlida
+no se puede poner aquí	no es pot posar ací
+solo las formas llevan texto	només les formes porten text
+ese objeto no se puede cambiar aquí	aquest objecte no es pot canviar ací
+los objetos en línea se mueven con el texto	els objectes en línia es mouen amb el text
+no puede quedar sin nada que ver	no pot quedar sense res visible
+solo se recortan las imágenes	només es retallen les imatges
+eso no es una imagen	això no és una imatge
+ese objeto no se puede borrar aquí	aquest objecte no es pot esborrar ací
+solo se llevan así los objetos en línea	només es porten així els objectes en línia
+solo se mueven los títulos del cuerpo	només es mouen els títols del cos
+eso no es un título	això no és un títol
+no hay otro capítulo encima	no hi ha un altre capítol damunt
+no hay otro capítulo debajo	no hi ha un altre capítol davall
+el capítulo cruza un cambio de sección	el capítol creua un salt de secció
+no se pueden leer los ajustes	no es poden llegir els paràmetres
+la lista no está en el documento	la llista no és al document
+el párrafo no está en el documento	el paràgraf no és al document
+no hay una lista anterior que seguir	no hi ha una llista anterior per a continuar
+ese tamaño de papel no es válido	aquesta mida de paper no és vàlida
+los márgenes no dejan sitio para el texto	els marges no deixen lloc per al text
+pon el cursor en un párrafo	poseu el cursor en un paràgraf
+el párrafo no está en una lista	el paràgraf no és en una llista
+escribe el texto de la marca de agua	escriviu el text de la marca d'aigua
+no se puede partir aquí	no es pot partir ací
+no hay sección	no hi ha secció
+el salto de sección va en el texto, fuera de tablas	el salt de secció va al text, fora de taules
+esta tabla tiene una estructura que no se puede cambiar aquí	aquesta taula té una estructura que no es pot canviar ací
+elige celdas de una misma tabla	trieu cel·les d'una mateixa taula
+elige varias celdas de una misma fila o de una misma columna	trieu diverses cel·les d'una mateixa fila o d'una mateixa columna
+fila no válida	fila no vàlida
+celda no válida	cel·la no vàlida
+las filas no tienen esa celda	les files no tenen aquesta cel·la
+esa celda no está combinada	aquesta cel·la no està combinada
+anchos no válidos	amplades no vàlides
+la tabla tiene celdas combinadas en vertical: no se puede ordenar	la taula té cel·les combinades en vertical: no es pot ordenar
+solo se convierten párrafos del cuerpo, fuera de las tablas	només es converteixen paràgrafs del cos, fora de les taules
+en lo elegido hay algo que no es un párrafo de texto	en el que heu triat hi ha alguna cosa que no és un paràgraf de text
+estilo de tabla desconocido	estil de taula desconegut
+el cursor no está en una fila	el cursor no és en una fila
+el cursor está en la primera fila: no hay nada que dividir	el cursor és a la primera fila: no hi ha res per a dividir
+no hay otra tabla justo después	no hi ha una altra taula just després
+la letra capital no tiene párrafo	la caplletra no té paràgraf
+la letra capital va en un párrafo del texto, fuera de tablas	la caplletra va en un paràgraf del text, fora de taules
+desactiva el control de cambios para poner o quitar la letra capital	desactiveu el control de canvis per a posar o llevar la caplletra
+el párrafo no empieza por texto	el paràgraf no comença per text
+este documento usa una variante de formato que aquí no se puede combinar	aquest document fa servir una variant de format que ací no es pot combinar
+el documento tiene caracteres de uso privado que no se pueden combinar	el document té caràcters d'ús privat que no es poden combinar
+no hay registros elegidos	no hi ha registres triats
+el resultado sería demasiado grande: elige menos registros	el resultat seria massa gran: trieu menys registres
+Imagen no encontrada	Imatge no trobada
+Imagen {} no compatible	Imatge {} no compatible
+imagen {} no compatible	imatge {} no compatible
+Objeto no compatible	Objecte no compatible
+{}: no visible	{}: no es veu
+no es un documento de Word	no és un document de Word
+contenido demasiado anidado, no visible	contingut massa imbricat, no es veu
+contenido incrustado no visible	contingut incrustat que no es veu
+campo sin cerrar: puede faltar o sobrar texto	camp sense tancar: pot faltar o sobrar text
+imagen externa no descargada	imatge externa no descarregada
+objeto incrustado no visible	objecte incrustat que no es veu
+forma antigua no visible	forma antiga que no es veu
+control de cambios mostrado como aceptado	control de canvis mostrat com a acceptat
+texto vertical de tabla mostrado en horizontal	text vertical de taula mostrat en horitzontal
+tabla flotante colocada en el texto	taula flotant posada al text
+no se pudo leer una cabecera o un pie	no s'ha pogut llegir una capçalera o un peu de pàgina
+las macros no se ejecutan	les macros no s'executen
+número no válido: {}	número no vàlid: {}
+celda no válida: {}	cel·la no vàlida: {}
+{} necesita un valor	{} necessita un valor
+carácter no válido en la fórmula: {}	caràcter no vàlid a la fórmula: {}
+función desconocida: {}	funció desconeguda: {}
+fórmula demasiado larga	fórmula massa llarga
+fórmula demasiado anidada	fórmula massa imbricada
+división entre cero	divisió entre zero
+falta un paréntesis	falta un parèntesi
+fórmula incompleta	fórmula incompleta
+no hay números que promediar	no hi ha números per a fer la mitjana
+la fórmula está vacía	la fórmula està buida
+sobra algo al final de la fórmula	sobra alguna cosa al final de la fórmula
+el resultado no es un número	el resultat no és un número
+# OpenDocument spreadsheets
+referencias a otros archivos	referències a altres fitxers
+referencia rara	referència estranya
+falta cerrar un corchete	falta tancar un claudàtor
+operaciones múltiples de LibreOffice	operacions múltiples de LibreOffice
+referencias a otros libros	referències a altres llibres
+referencias a tablas de Excel	referències a taules d'Excel
+faltan comillas	falten cometes
+nombres de una hoja concreta	noms d'un full concret
+fórmula sin signo igual	fórmula sense signe d'igual
+la función {} solo existe en LibreOffice	la funció {} només existeix en LibreOffice
+XML vacío	XML buit
+No se pudo crear el libro: {}	No s'ha pogut crear el llibre: {}
+No se pudieron leer los ajustes de la vista.	No s'han pogut llegir els paràmetres de la vista.
+Los estilos estaban dañados: se usan los de por defecto.	Els estils estaven malmesos: es fan servir els per defecte.
+No es una hoja de cálculo de OpenDocument.	No és un full de càlcul d'OpenDocument.
+El archivo no es una hoja de cálculo.	El fitxer no és un full de càlcul.
+Las tablas dinámicas se ven como datos normales y no se conservan al guardar.	Les taules dinàmiques es veuen com a dades normals i no es conserven en guardar.
+Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alguns noms de full s'han abreujat o han perdut signes que Excel no admet.
+Alguna hoja llega a la última fila.	Algun full arriba a l'última fila.
+Se omitió el formato de algunas celdas vacías.	S'ha omès la formatació d'algunes cel·les buides.
+La hoja es demasiado grande: faltan filas.	El full és massa gran: falten files.
+No se conservan algunas filas ocultas vacías.	No es conserven algunes files ocultes buides.
+Se omitió el formato de algunas filas vacías.	S'ha omès la formatació d'algunes files buides.
+Las formas y dibujos de LibreOffice no se ven.	Les formes i els dibuixos de LibreOffice no es veuen.
+Algún gráfico es de un tipo que no se puede mostrar.	Algun diagrama és d'un tipus que no es pot mostrar.
+Hay demasiados gráficos: faltan algunos.	Hi ha massa diagrames: en falten alguns.
+Las imágenes incrustadas en un ODS plano no se ven.	Les imatges incrustades en un ODS pla no es veuen.
+Algún rango con nombre no se pudo traducir.	Algun interval amb nom no s'ha pogut convertir.
+Falta alguna imagen dentro del archivo.	Falta alguna imatge dins del fitxer.
+La hoja de cálculo no tiene ninguna hoja.	El full de càlcul no té cap full.
+Alguna validación de datos no se pudo traducir.	Alguna validesa de dades no s'ha pogut convertir.
+Algún formato condicional no se pudo traducir.	Alguna formatació condicional no s'ha pogut convertir.
+Algún formato condicional por fechas no se pudo traducir.	Alguna formatació condicional per dates no s'ha pogut convertir.
+Hay fórmulas que no se pueden traducir ({}): se queda su último valor.	Hi ha fórmules que no es poden convertir ({}): es queda el seu últim valor.
+no es un libro de Excel	no és un llibre d'Excel
+el libro no tiene hojas	el llibre no té fulls
+No se pudo crear el ODS: {}	No s'ha pogut crear l'ODS: {}
+Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Hi ha fórmules que no es poden guardar en ODS ({}): es guarda el seu valor.
+Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Una contrasenya de protecció d'Excel no es pot guardar en ODS: l'estructura del llibre queda protegida sense contrasenya.
+Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Una contrasenya de protecció d'Excel no es pot guardar en ODS: el full queda protegit sense contrasenya.
+Algún nombre definido no se pudo traducir.	Algun nom definit no s'ha pogut convertir.
+Las hojas de gráfico y de macros no se guardan en ODS.	Els fulls de diagrama i de macros no es guarden en ODS.
+Los hilos de comentarios se guardan como notas simples.	Els fils de comentaris es guarden com a notes simples.
+Las tablas dinámicas se guardan como datos normales.	Les taules dinàmiques es guarden com a dades normals.
+Las tablas de Excel se guardan como rangos normales.	Les taules d'Excel es guarden com a intervals normals.
+Las tablas de datos de Excel se guardan como valores.	Les taules de dades d'Excel es guarden com a valors.
+Algún formato condicional no se pudo guardar en ODS.	Alguna formatació condicional no s'ha pogut guardar en ODS.
+Las formas de Excel no se guardan en ODS.	Les formes d'Excel no es guarden en ODS.
+Algún gráfico no se pudo guardar en ODS.	Algun diagrama no s'ha pogut guardar en ODS.
+# OpenDocument presentations and drawings
+un dibujo no tiene páginas ocultas: se ven todas	un dibuix no té pàgines ocultes: es veuen totes
+las transiciones no se guardan en un dibujo	les transicions no es guarden en un dibuix
+las notas del orador no se guardan en un dibujo	les notes de l'orador no es guarden en un dibuix
+los pies, fechas y números de página no se guardan en un dibujo	els peus, les dates i els números de pàgina no es guarden en un dibuix
+El archivo es demasiado grande.	El fitxer és massa gran.
+No es un dibujo ni una presentación de ODF.	No és un dibuix ni una presentació d'ODF.
+El archivo tiene demasiadas imágenes incrustadas.	El fitxer té massa imatges incrustades.
+El archivo está dañado o no es una presentación.	El fitxer està malmès o no és una presentació.
+XML dañado	XML malmès
+XML con DOCTYPE	XML amb DOCTYPE
+XML demasiado grande o profundo	XML massa gran o profund
+no es una presentación ni un dibujo	no és una presentació ni un dibuix
+la forma «{}» se ve como un rectángulo	la forma «{}» es veu com un rectangle
+el tamaño de la página no cabe en el motor y se ha ajustado	la mida de la pàgina està fora de límits i s'ha ajustat
+solo se convierten las primeras 5000 diapositivas	només es converteixen les primeres 5000 diapositives
+las páginas con otro tamaño usan el de la primera	les pàgines amb una altra mida fan servir la de la primera
+algunas animaciones se cambian por la más parecida	algunes animacions es canvien per la més semblant
+hay demasiadas formas en una diapositiva	hi ha massa formes en una diapositiva
+los objetos 3D no se convierten	els objectes 3D no es converteixen
+los controles no se convierten	els controls no es converteixen
+las imágenes enlazadas fuera del archivo no se convierten	les imatges enllaçades fora del fitxer no es converteixen
+los objetos y vídeos sin imagen de muestra no se convierten	els objectes i vídeos sense imatge de mostra no es converteixen
+El archivo no es una presentación de PowerPoint.	El fitxer no és una presentació de PowerPoint.
+alguna diapositiva está dañada y sale vacía	alguna diapositiva està malmesa i ix buida
+las tramas de relleno se ven como color liso	els farciments de trama es veuen com a color pla
+hay demasiadas formas	hi ha massa formes
+los grupos girados salen sin girar	els grups girats ixen sense girar
+la tinta dibujada a mano no se convierte	la tinta dibuixada a mà no es converteix
+alguna imagen enlazada o dañada no se convierte	alguna imatge enllaçada o malmesa no es converteix
+los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	els vídeos i sons enllaçats fora del fitxer es queden en la seua imatge fixa
+los objetos incrustados se convierten en imágenes	els objectes incrustats es converteixen en imatges
+algún gráfico no se puede convertir	algun diagrama no es pot convertir
+los diagramas SmartArt no se convierten	els diagrames SmartArt no es converteixen
+algún objeto incrustado no se convierte	algun objecte incrustat no es converteix
+los estilos de tabla se aproximan	els estils de taula s'aproximen
+el SVG define entidades propias	l'SVG defineix entitats pròpies
+no es un archivo SVG	no és un fitxer SVG
+el SVG está dañado	l'SVG està malmès
+el SVG no tiene formas que se puedan importar	l'SVG no té formes que es puguen importar
+# OpenDocument text
+El ODT escrito no se puede releer: {}	L'ODT escrit no es pot rellegir: {}
+La conversión a ODT perdería texto: no se ha guardado.	La conversió a ODT perdria text: no s'ha guardat.
+No se pudo empaquetar: {}	No s'ha pogut empaquetar: {}
+No es un documento de Word.	No és un document de Word.
+XML dañado: {}	XML malmès: {}
+instrucción sin cerrar	instrucció sense tancar
+cierre de más	tancament de més
+La alineación vertical de la página no se guarda en ODT.	L'alineació vertical de la pàgina no es guarda en ODT.
+Hay contenido incrustado de otro formato que no se ve.	Hi ha contingut incrustat d'un altre format que no es veu.
+Las ecuaciones se convierten en texto sencillo.	Les equacions es converteixen en text senzill.
+Las formas de dibujo no se guardan en ODT.	Les formes de dibuix no es guarden en ODT.
+Algún gráfico no se pudo guardar en ODT.	Algun diagrama no s'ha pogut guardar en ODT.
+Los diagramas SmartArt no se guardan en ODT.	Els diagrames SmartArt no es guarden en ODT.
+El documento está anidado demasiado hondo.	El document està imbricat massa a fons.
+El documento es demasiado grande.	El document és massa gran.
+No es un documento de texto ODF.	No és un document de text ODF.
+Las macros no se ejecutan ni se conservan al guardar.	Les macros no s'executen ni es conserven en guardar.
+Las secciones ocultas no se muestran.	Les seccions ocultes no es mostren.
+Los índices se ven como texto: no se actualizan.	Els índexs es veuen com a text: no s'actualitzen.
+Las formas de dibujo no se ven.	Les formes de dibuix no es veuen.
+Los objetos incrustados se ven como imagen fija.	Els objectes incrustats es veuen com a imatge fixa.
+Algunos objetos incrustados no se ven.	Alguns objectes incrustats no es veuen.
+Las imágenes enlazadas fuera del documento no se ven.	Les imatges enllaçades fora del document no es veuen.
+Una tabla tiene demasiadas filas: se ha cortado.	Una taula té massa files: s'ha retallat.
+# Charts
+gráfico de un tipo no compatible	diagrama d'un tipus no compatible
+Gráfico no compatible	Diagrama no compatible
+eje secundario de gráfico no visible	eix secundari del diagrama que no es veu
+gráfico 3D mostrado en plano	diagrama 3D mostrat en pla
+gráfico mostrado con un tipo parecido	diagrama mostrat amb un tipus semblant
+línea de tendencia no visible	línia de tendència que no es veu
+gráfico sin datos guardados	diagrama sense dades guardades
+# Presentations
+no se puede	no es pot
+esa forma no tiene animación	aquesta forma no té animació
+ese efecto no anima ninguna forma	aquest efecte no anima cap forma
+esa forma no se puede usar	aquesta forma no es pot fer servir
+las animaciones de esta diapositiva tienen identificadores dañados	les animacions d'aquesta diapositiva tenen identificadors malmesos
+elige una forma para animarla	trieu una forma per a animar-la
+es el primer efecto: no hay otro antes	és el primer efecte: no n'hi ha cap abans
+no hay ese efecto	no hi ha aquest efecte
+esa forma no tiene texto	aquesta forma no té text
+esta diapositiva no tiene animaciones	aquesta diapositiva no té animacions
+esta presentación usa una variante de formato que aquí solo se puede ver	aquesta presentació fa servir una variant de format que ací només es pot veure
+la lista de diapositivas está dañada	la llista de diapositives està malmesa
+falta una diapositiva	falta una diapositiva
+tiene demasiadas diapositivas para editarla	té massa diapositives per a editar-la
+la diapositiva está dañada	la diapositiva està malmesa
+la diapositiva {} está dañada	la diapositiva {} està malmesa
+una presentación necesita al menos una diapositiva	una presentació necessita almenys una diapositiva
+no hay nada que copiar	no hi ha res per a copiar
+en esta forma no se puede escribir	en aquesta forma no es pot escriure
+no existe esa diapositiva	no existeix aquesta diapositiva
+la forma ya no está	la forma ja no hi és
+la presentación no tiene diseños	la presentació no té dissenys
+falta el patrón de notas	falta el patró de notes
+diapositiva dañada	diapositiva malmesa
+el título ya no está	el títol ja no hi és
+la página está dañada	la pàgina està malmesa
+la forma está dañada	la forma està malmesa
+no es un grupo	no és un grup
+no se entienden las formas copiadas	no s'entenen les formes copiades
+esta tabla tiene celdas combinadas y aún no se pueden añadir ni quitar filas o columnas	aquesta taula té cel·les combinades: encara no es poden afegir ni llevar files o columnes
+ese giro no vale	aquest gir no val
+esta forma no se puede girar	aquesta forma no es pot girar
+no es una tabla	no és una taula
+no existe esa fila	no existeix aquesta fila
+una tabla necesita al menos una fila	una taula necessita almenys una fila
+no existe esa columna	no existeix aquesta columna
+una tabla necesita al menos una columna	una taula necessita almenys una columna
+Imagen no compatible	Imatge no compatible
+elige antes un conector	trieu primer un connector
+elige antes una forma con relleno	trieu primer una forma amb farciment
+ese tamaño de página no vale	aquesta mida de pàgina no val
+ya hay otra página con ese nombre	ja hi ha una altra pàgina amb aquest nom
+elige antes una forma	trieu primer una forma
+cada presentación personalizada necesita un nombre	cada presentació personalitzada necessita un nom
+ese sitio no vale	aquest lloc no val
+no es una línea	no és una línia
+hacen falta al menos dos puntos	calen almenys dos punts
+esa forma no vale	aquesta forma no val
+para agrupar hacen falta dos formas o más	per a agrupar calen dues formes o més
+los marcadores de posición no se pueden agrupar	els marcadors de posició no es poden agrupar
+son demasiados datos para copiar	són massa dades per a copiar
+las formas copiadas usan algo que no se puede pegar aquí	les formes copiades fan servir alguna cosa que no es pot apegar ací
+formas demasiado anidadas, no visibles	formes massa imbricades, no es veuen
+hay demasiadas formas: no se ven todas	hi ha massa formes: no es veuen totes
+trazos a mano, no visibles	traços a mà, no es veuen
+SmartArt: se ven sus textos, no su forma	SmartArt: es veuen els textos, no la forma
+objeto incrustado, no visible	objecte incrustat, no es veu
+la forma {} se ve como un rectángulo	la forma {} es veu com un rectangle
+# Spelling and dictionaries
+lo que se escribe debe ser una sola palabra, sin espacios	el que s'escriu ha de ser una sola paraula, sense espais
+ese reemplazo no vale	aquest reemplaçament no val
+no hay patrones de separación	no hi ha patrons de partició de paraules
+catálogo sin versión	catàleg sense versió
+catálogo: línea {} no válida	catàleg: línia {} no vàlida
+paquete no válido	paquet no vàlid
+el archivo es demasiado grande	el fitxer és massa gran
+la extensión tiene demasiados archivos	l'extensió té massa fitxers
+la extensión es demasiado grande	l'extensió és massa gran
+la extensión no contiene diccionarios	l'extensió no conté diccionaris
+no es una extensión de LibreOffice (.oxt) válida	no és una extensió de LibreOffice (.oxt) vàlida
+código de idioma no válido	codi d'idioma no vàlid
+no es una carpeta de diccionarios	no és una carpeta de diccionaris
+dirección no válida	adreça no vàlida
+la descarga es más grande de lo esperado	la descàrrega és més gran del que s'esperava
+sin conexión: no se puede llegar al servidor de diccionarios	sense connexió: no es pot arribar al servidor de diccionaris
+la descarga tardó demasiado o se quedó parada	la descàrrega ha tardat massa o s'ha quedat parada
+conexión segura rechazada (certificado)	connexió segura rebutjada (certificat)
+no se encuentra el programa curl para descargar	no es troba el programa curl per a descarregar
+{} no coincide con el catálogo: descarga dañada o cambiada	{} no coincideix amb el catàleg: descàrrega malmesa o canviada
+{} es demasiado grande	{} és massa gran
+{} está dañado	{} està malmès
+{} no es un archivo de diccionario válido	{} no és un fitxer de diccionari vàlid
+el servidor no tiene ese archivo ({})	el servidor no té aquest fitxer ({})
+no se pudo descargar: {}	no s'ha pogut descarregar: {}
+diccionario demasiado grande	diccionari massa gran
+diccionario dañado: {}	diccionari malmès: {}
+no hay diccionario para {}	no hi ha diccionari per a {}
+codificación {} no admitida	codificació {} no admesa
+esa palabra no se puede añadir	aquesta paraula no es pot afegir
+no se ha podido guardar el diccionario personal: {}	no s'ha pogut guardar el diccionari personal: {}
+no hay corrector del sistema	no hi ha corrector del sistema
+corrector del sistema desactivado	corrector del sistema desactivat
+el corrector del sistema falló	el corrector del sistema ha fallat
+el corrector del sistema no responde	el corrector del sistema no respon
+Windows no tiene corrector para {}	Windows no té corrector per a {}
+Windows no tiene corrector ortográfico	Windows no té corrector ortogràfic
+el diccionario de sinónimos está vacío	el diccionari de sinònims està buit
+el diccionario de sinónimos no dice su codificación	el diccionari de sinònims no diu la seua codificació
+entrada vacía	entrada buida
+entrada no válida	entrada no vàlida
+# Spreadsheets
+la hoja no tiene celdas	el full no té cel·les
+codificación no compatible para editar	codificació no compatible per a editar
+hoja no válida	full no vàlid
+regla de formato condicional no compatible	regla de formatació condicional no compatible
+el CSV supera el tamaño de una hoja y se muestra cortado	el CSV supera la mida d'un full i es mostra retallat
+El archivo es demasiado grande	El fitxer és massa gran
+El incremento no vale	L'increment no val
+Son demasiadas celdas: elige hasta dónde o pon un límite	Són massa cel·les: trieu fins on o poseu un límit
+Son demasiadas celdas de una vez	Són massa cel·les d'una vegada
+La primera celda tiene que ser un número o una fecha	La primera cel·la ha de ser un número o una data
+No se puede ordenar con celdas combinadas	No es pot ordenar amb cel·les combinades
+Elige al menos una columna	Trieu almenys una columna
+Quita antes el filtro	Lleveu primer el filtre
+Elige una sola columna	Trieu una sola columna
+No hay nada que separar con eso	No hi ha res per a separar amb això
+La hoja está protegida: estas celdas no se pueden cambiar	El full està protegit: aquestes cel·les no es poden canviar
+Esta celda es parte de una fórmula matricial y no se puede cambiar aquí	Aquesta cel·la és part d'una fórmula matricial i no es pot canviar ací
+Las tablas dinámicas no se pueden cambiar aquí	Les taules dinàmiques no es poden canviar ací
+Es la cabecera de una tabla: para cambiarla usa «Ver con LibreOffice» o Excel	És la capçalera d'una taula: per a canviar-la feu servir «Mostra amb LibreOffice» o Excel
+Una celda admite como mucho 32.767 caracteres	Una cel·la admet com a màxim 32.767 caràcters
+Hay fórmulas que usan estas celdas: no se pueden mover a otra hoja	Hi ha fórmules que fan servir aquestes cel·les: no es poden moure a un altre full
+Estas fórmulas usan celdas de su hoja: cópialas en vez de moverlas	Aquestes fórmules fan servir cel·les del seu full: copieu-les en lloc de moure-les
+Hay nombres, gráficos o reglas que usan estas celdas: no se pueden mover a otra hoja	Hi ha noms, diagrames o regles que fan servir aquestes cel·les: no es poden moure a un altre full
+Un CSV no guarda formatos: guárdalo como Excel para dárselos	Un CSV no guarda formats: deseu-lo com a Excel per a donar-li'n
+Selecciona varias celdas para combinarlas	Seleccioneu diverses cel·les per a combinar-les
+Las celdas de una tabla no se pueden combinar	Les cel·les d'una taula no es poden combinar
+Al combinar solo quedaría el primer dato: vacía antes las demás celdas	En combinar només es quedaria la primera dada: buideu abans les altres cel·les
+La selección corta otras celdas combinadas	La selecció talla altres cel·les combinades
+Excel no admite más de 255 caracteres ahí	Excel no admet més de 255 caràcters ací
+Es demasiado para inmovilizarlo	És massa per a immobilitzar-ho
+La comprobación ha fallado en {} y no se ha guardado nada	La comprovació ha fallat en {} i no s'ha guardat res
+el número de hojas	el nombre de fulls
+Eso no es un gráfico	Això no és un diagrama
+este gráfico no se puede cambiar	aquest diagrama no es pot canviar
+no se encuentra el gráfico	no es troba el diagrama
+No se sabe de dónde salen los datos de este gráfico: elige el rango	No se sap d'on ixen les dades d'aquest diagrama: trieu l'interval
+No hay una hoja «{}»	No hi ha cap full «{}»
+Son de 1 a 500 elementos	D'1 a 500 elements
+No hay ningún filtro	No hi ha cap filtre
+El filtro de una tabla todavía no se puede cambiar aquí	El filtre d'una taula encara no es pot canviar ací
+Un filtro lleva una o dos condiciones	Un filtre porta una o dues condicions
+El porcentaje va de 1 a 100	El percentatge va d'1 a 100
+Ese filtro no se sabe aplicar	Aquest filtre no se sap aplicar
+Esa columna está fuera del filtro	Aquesta columna està fora del filtre
+Hay otra columna con un filtro especial (por color, por condición…) que aquí no se sabe aplicar	Hi ha una altra columna amb un filtre especial (per color, per condició…) que ací no se sap aplicar
+no existe la función {}	no existeix la funció {}
+{} todavía no se puede escribir en RustyOffice	{} encara no es pot escriure en RustyOffice
+la fórmula no está bien escrita	la fórmula no està ben escrita
+La celda de la fórmula tiene que tener una fórmula	La cel·la de la fórmula ha de tenir una fórmula
+La celda variable tiene que tener un valor, no una fórmula	La cel·la variable ha de tenir un valor, no una fórmula
+Escribe el valor buscado	Escriviu el valor buscat
+Elige los datos, con o sin títulos	Trieu les dades, amb títols o sense
+Son demasiadas columnas: elige como mucho 200	Són massa columnes: trieu-ne com a màxim 200
+La fórmula no cambia con esa celda	La fórmula no canvia amb aquesta cel·la
+La fórmula da error cerca de la solución	La fórmula dona error prop de la solució
+No se ha llegado a una solución tras muchos intentos	No s'ha arribat a una solució després de molts intents
+No se ha encontrado ningún valor que dé ese resultado	No s'ha trobat cap valor que done aquest resultat
+Escribe a dónde lleva el enlace	Escriviu a on porta l'enllaç
+Escribe la celda o el nombre al que lleva	Escriviu la cel·la o el nom a què porta
+Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Només s'admeten enllaços web (http, https), de correu (mailto) o a un lloc del llibre (#Full!A1)
+Un CSV no guarda enlaces: guárdalo como Excel	Un CSV no guarda enllaços: deseu-lo com a Excel
+Escribe un nombre	Escriviu un nom
+Un nombre admite como mucho 255 caracteres	Un nom admet com a màxim 255 caràcters
+Un nombre empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Un nom comença per una lletra o «_» i només porta lletres, números, «_» i punts
+Ese nombre se confunde con una celda o un valor	Aquest nom es confon amb una cel·la o un valor
+Ese nombre está reservado	Aquest nom està reservat
+Un CSV no guarda nombres: guárdalo como Excel	Un CSV no guarda noms: deseu-lo com a Excel
+No existe esa hoja	Aquest full no existeix
+Escribe a qué se refiere el nombre	Escriviu a què es refereix el nom
+Ya hay un nombre así en ese ámbito	Ja hi ha un nom així en aquest àmbit
+Ese nombre ya no existe	Aquest nom ja no existeix
+Esa celda no tiene comentario	Aquesta cel·la no té comentari
+Un CSV no guarda comentarios: guárdalo como Excel	Un CSV no guarda comentaris: deseu-lo com a Excel
+Es un comentario con respuestas: cámbialo en Excel	És un comentari amb respostes: canvieu-lo en Excel
+Esta hoja tiene un dibujo de notas que RustyOffice no sabe cambiar	Aquest full té un dibuix de notes que RustyOffice no sap canviar
+Un CSV no guarda grupos: guárdalo antes como Excel	Un CSV no guarda grups: deseu-lo abans com a Excel
+Como mucho se agrupan 7 niveles	Com a màxim s'agrupen 7 nivells
+Son demasiadas filas de una vez	Són massa files d'una vegada
+Esas filas no están agrupadas	Aquestes files no estan agrupades
+Esas columnas no están agrupadas	Aquestes columnes no estan agrupades
+Aquí no hay ningún grupo	Ací no hi ha cap grup
+No hay grupos que quitar	No hi ha grups per a llevar
+Elige una tabla con títulos y al menos una fila de datos	Trieu una taula amb títols i almenys una fila de dades
+Elige al menos una columna que totalizar	Trieu almenys una columna per a totalitzar
+Las columnas tienen que ser de la tabla	Les columnes han de ser de la taula
+Salen más de {} grupos: ordena antes la tabla por esa columna	Eixirien més de {} grups: ordeneu abans la taula per aquesta columna
+Escribe de 1 a 999 páginas de ancho o de alto	Escriviu d'1 a 999 pàgines d'ample o d'alt
+La escala va del 10 % al 400 %	L'escala va del 10 % al 400 %
+Un CSV no guarda cómo se imprime: guárdalo como Excel	Un CSV no guarda com s'imprimeix: deseu-lo com a Excel
+Esas filas o columnas no existen	Aquestes files o columnes no existeixen
+Ahí no puede empezar una página	Allí no pot començar una pàgina
+Son demasiados saltos de página	Són massa salts de pàgina
+No hay hojas	No hi ha fulls
+La tabla dinámica usa un campo que ya no está en el origen	La taula dinàmica fa servir un camp que ja no és a l'origen
+La tabla dinámica saldría demasiado grande: pon menos campos en filas o columnas	La taula dinàmica eixiria massa gran: poseu menys camps en files o columnes
+No se encuentra la tabla dinámica	No es troba la taula dinàmica
+La tabla dinámica no tiene caché	La taula dinàmica no té memòria cau
+La tabla dinámica no dice dónde está	La taula dinàmica no diu on és
+Ahí no hay ninguna tabla dinámica	Allí no hi ha cap taula dinàmica
+Elige un elemento de las filas o de las columnas	Trieu un element de les files o de les columnes
+La tabla dinámica no cabe ahí	La taula dinàmica no hi cap allí
+La tabla dinámica no puede pisar sus datos de origen	La taula dinàmica no pot trepitjar les seues dades d'origen
+Ahí ya hay otra tabla dinámica	Allí ja hi ha una altra taula dinàmica
+Ahí hay una tabla o celdas combinadas: elige otro sitio	Allí hi ha una taula o cel·les combinades: trieu un altre lloc
+El sitio de la tabla dinámica no está vacío: elige otra celda	El lloc de la taula dinàmica no està buit: trieu una altra cel·la
+Guarda antes el CSV como Excel para hacer tablas dinámicas	Deseu abans el CSV com a Excel per a fer taules dinàmiques
+Ese elemento no tiene más detalle	Aquest element no té més detall
+La hoja de origen ya no existe	El full d'origen ja no existeix
+El origen de la tabla dinámica ya no existe	L'origen de la taula dinàmica ja no existeix
+El origen de la tabla dinámica no es un rango	L'origen de la taula dinàmica no és un interval
+El origen necesita una fila de títulos y al menos una de datos	L'origen necessita una fila de títols i almenys una de dades
+El origen tiene demasiadas columnas	L'origen té massa columnes
+Cada columna del origen necesita un título distinto en su primera fila	Cada columna de l'origen necessita un títol diferent en la seua primera fila
+Pon al menos un campo en filas, columnas o valores	Poseu almenys un camp en files, columnes o valors
+La tabla dinámica no dice de dónde salen sus datos	La taula dinàmica no diu d'on ixen les seues dades
+Un valor de la tabla dinámica usa un campo que no existe	Un valor de la taula dinàmica fa servir un camp que no existeix
+Esta tabla dinámica usa una función que no se conoce aquí	Aquesta taula dinàmica fa servir una funció que ací no es coneix
+Esta tabla dinámica {}: no se puede rehacer aquí	Aquesta taula dinàmica {}: no es pot refer ací
+toma sus datos de fuera del libro	pren les dades de fora del llibre
+no coincide con los títulos de su origen	no coincideix amb els títols del seu origen
+enseña los valores como porcentajes o diferencias	mostra els valors com a percentatges o diferències
+está vacía	està buida
+La contraseña no es correcta	La contrasenya no és correcta
+Esta protección usa un cifrado que RustyOffice no conoce: quítala en Excel o Calc	Aquesta protecció fa servir un xifratge desconegut: lleveu-la en Excel o Calc
+Un CSV no se puede proteger	Un CSV no es pot protegir
+La hoja ya está protegida	El full ja està protegit
+La estructura del libro ya está protegida	L'estructura del llibre ja està protegida
+La estructura del libro está protegida	L'estructura del llibre està protegida
+hoja de derecha a izquierda mostrada al revés	full de dreta a esquerra mostrat a l'inrevés
+controles u objetos incrustados no visibles	controls o objectes incrustats que no es veuen
+no se pudieron leer las imágenes y gráficos	no s'han pogut llegir les imatges i els diagrames
+flechas y líneas no visibles	fletxes i línies que no es veuen
+formato de número no reconocido	format de número no reconegut
+no se pudieron leer todos los textos	no s'han pogut llegir tots els textos
+hoja demasiado grande: se muestra incompleta	full massa gran: es mostra incomplet
+hoja dañada, se muestra lo que se pudo leer ({})	full malmès, es mostra el que s'ha pogut llegir ({})
+{} fórmulas sin resultado guardado, calculadas al abrir	{} fórmules sense resultat guardat, calculades en obrir
+{} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmules sense resultat guardat: es mostra la fórmula
+Imagen dañada	Imatge malmesa
+Grupo de formas	Grup de formes
+{} no visible	{} no es veu
+Rango no válido	Interval no vàlid
+Esta hoja tiene notas que RustyOffice no sabe mover	Aquest full té notes que RustyOffice no sap moure
+Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Són massa grups de files soltes: ordeneu abans per aquesta columna, o lleveu el filtre
+En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	En un CSV encara no es poden inserir ni llevar files: deseu-lo com a Excel
+Son demasiadas de una vez	Són massa d'una vegada
+La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	El full està protegit: hi ha cel·les bloquejades en el que s'eliminaria
+No cabe en la hoja	No hi cap al full
+Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Lleveu primer el filtre: amb columnes filtrades no es poden inserir ni eliminar columnes dins
+El nombre de la hoja debe tener entre 1 y 31 caracteres	El nom del full ha de tenir entre 1 i 31 caràcters
+El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	El nom del full no pot portar [ ] : * ? / \\ ni apòstrofs als extrems
+Ya hay una hoja con ese nombre	Ja hi ha un full amb aquest nom
+Un CSV solo tiene una hoja, sin nombre propio	Un CSV només té un full, sense nom propi
+Un CSV solo tiene una hoja: guárdalo como Excel para añadir más	Un CSV només té un full: deseu-lo com a Excel per a afegir-ne més
+Un CSV solo tiene una hoja	Un CSV només té un full
+El libro necesita al menos una hoja a la vista	El llibre necessita almenys un full a la vista
+El libro tiene tablas dinámicas: esta operación no se puede hacer aquí	El llibre té taules dinàmiques: aquesta operació no es pot fer ací
+{}: esta operación no se puede hacer aquí	{}: aquesta operació no es pot fer ací
+Movería una tabla dinámica	Mouria una taula dinàmica
+Cortaría una fórmula matricial	Tallaria una fórmula matricial
+Rompería una tabla	Trencaria una taula
+estilos dañados	estils malmesos
+El libro ya tiene demasiados formatos distintos	El llibre ja té massa formats diferents
+No hay ningún estilo «{}»	No hi ha cap estil «{}»
+Un CSV no guarda colores	Un CSV no guarda colors
+Esta hoja tiene contraseña	Aquest full té contrasenya
+Un CSV no guarda el área de impresión	Un CSV no guarda l'àrea d'impressió
+Son demasiados trozos de validación	Són massa trossos de validació
+la hoja «{}»	el full «{}»
+no se pudieron leer {}	no s'han pogut llegir {}
+los estilos	els estils
+las listas	les llistes
+los ajustes	els paràmetres
+las notas	les notes
+Conector con flecha	Connector amb fletxa
+Sin transición	Sense transició
+la celda {}{} de «{}»	la cel·la {}{} de «{}»
+no se encuentra la fila	no es troba la fila
+El formato de los campos de combinación no se guarda en ODT.	El format dels camps de combinació no es guarda en ODT.
+ese efecto no es una trayectoria	aquest efecte no és un camí de moviment
+los sonidos que están fuera del archivo no se convierten	els sons que són fora del fitxer no es converteixen

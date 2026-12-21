@@ -48,7 +48,6 @@ una hoja de cálculo	un full de càlcul
 una presentación	una presentació
 Ctrl+Mayús+N	Ctrl+Maj+N
 # Opening files
-El archivo tiene contraseña: todavía no se pueden abrir .doc, .xls ni .ppt cifrados.	El fitxer té contrasenya: encara no es poden obrir fitxers .doc, .xls ni .ppt xifrats.
 No se reconoce el contenido de este archivo.	No es reconeix el contingut d'aquest fitxer.
 los formatos antiguos de Office no se escriben: usa Guardar como	els formats antics d'Office no es poden escriure: utilitzeu Anomena i desa
 no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods u .odp	l'OpenDocument pla no es pot escriure: utilitzeu Anomena i desa per a triar .odt, .ods o .odp
@@ -1766,6 +1765,29 @@ Guardado sin contraseña	S'ha desat sense contrasenya
 Guardar con contraseña	Desa amb contrasenya
 Guardar con contraseña…	Desa amb contrasenya…
 Quitar la contraseña	Suprimeix la contrasenya
+solo lectura	només lectura
+Solo lectura: «Permitir editar…» está en el menú Archivo	Només lectura: «Permet l’edició…» és al menú Fitxer
+Contraseña para modificar «{}»	Contrasenya per modificar «{}»
+Editar	Edita
+Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	Ho demana qui el va desar. Edita’l només si l’has de canviar.
+Modificar	Modifica
+No se ha guardado: elige otro nombre para la copia	No s’ha desat: tria un altre nom per a la còpia
+Protegido con un método desconocido: guarda una copia para editar	Protegit amb un mètode desconegut: desa’n una còpia per editar
+Se recomienda abrir «{}» en solo lectura	Es recomana obrir «{}» en només lectura
+Sin ella se abre en solo lectura, y puedes guardar una copia.	Sense la contrasenya s’obre en només lectura, i en pots desar una còpia.
+Solo lectura	Només lectura
+Ya se puede editar	Ja es pot editar
+Comprobando la contraseña…	S’està comprovant la contrasenya…
+No hay memoria para comprobar la contraseña	No hi ha memòria per comprovar la contrasenya
+la contraseña para modificar	la contrasenya per modificar
+Contraseña para modificar	Contrasenya per modificar
+Guardado sin protección contra cambios	Desat sense protecció contra canvis
+Lo que dejes en blanco se queda como estaba.	El que deixis en blanc es queda com estava.
+Permitir editar…	Permet l’edició…
+Quitar la protección contra cambios	Suprimeix la protecció contra canvis
+Recomendar abrirlo en solo lectura	Recomana obrir-lo en només lectura
+Sin ella se abre en solo lectura. No cifra el archivo.	Sense la contrasenya s’obre en només lectura. No xifra el fitxer.
+La copia de recuperación está cifrada con la contraseña del documento.	La còpia de recuperació està xifrada amb la contrasenya del document.
 Si la olvidas, no hay forma de recuperar el archivo.	Si l'oblideu, no hi ha manera de recuperar el fitxer.
 Protegido con contraseña	Protegit amb contrasenya
 Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Els fitxers amb contrasenya no es passen a LibreOffice: obriu-los directament allà
@@ -2224,3 +2246,205 @@ no es un archivo	no és un fitxer
 Insertar audio o vídeo	Insereix àudio o vídeo
 Vídeos y sonidos	Vídeos i sons
 sin vista propia	sense vista pròpia
+# RustyWriter: compare and merge documents
+Comparar documento…	Compara un document…
+Combinar documento…	Combina un document…
+Comparar con otra versión	Compara amb una altra versió
+Combinar con una copia revisada	Combina amb una còpia revisada
+Comparando con {}…	S'està comparant amb {}…
+Los dos documentos dicen lo mismo	Els dos documents diuen el mateix
+El texto es el mismo	El text és el mateix
+Ese documento no tiene cambios registrados que añadir	Aquest document no té canvis registrats per afegir
+Inserciones: {}. Eliminaciones: {}	Insercions: {}. Eliminacions: {}
+Párrafos que solo cambian de formato, sin marcar: {}	Paràgrafs en què només canvia el format, sense marcar: {}
+Los cambios que ya había se han dado por aceptados	Els canvis que ja hi havia s'han donat per acceptats
+Hay encabezados o pies distintos que no se han comparado	Hi ha capçaleres o peus diferents que no s'han comparat
+Objetos que no se han podido traer: {}	Objectes que no s'han pogut portar: {}
+Cambios sin sitio en este documento: {}	Canvis sense lloc en aquest document: {}
+No se ha podido comparar con {}: {}	No s'ha pogut comparar amb {}: {}
+No se puede leer {}	No es pot llegir {}
+No se puede leer {}: {}	No es pot llegir {}: {}
+{} no es un documento de texto	{} no és un document de text
+Ese archivo tiene contraseña: ábrelo antes y repítelo	Aquest fitxer té contrasenya: obriu-lo abans i torneu-ho a provar
+hay algo en ese archivo que no se puede comparar	hi ha alguna cosa en aquest fitxer que no es pot comparar
+el documento ha cambiado mientras se comparaba: repítelo	el document ha canviat mentre es comparava: torneu-ho a provar
+usa una variante de formato que no se puede comparar	usa una variant de format que no es pot comparar
+falta el texto del documento	falta el text del document
+# Envelopes and labels
+A medida	A mida
+A4, para recortar	A4, per retallar
+Ancho y alto (mm)	Amplada i alçada (mm)
+Cargo	Càrrec
+Columnas y filas	Columnes i files
+Correo	Correu
+Destinatario	Destinatari
+Destinatario (mm)	Destinatari (mm)
+Dibujar los bordes para recortar	Dibuixa les vores per retallar
+Empresa	Empresa
+Escribe la fila y la columna de la etiqueta	Escriu la fila i la columna de l'etiqueta
+Escribe los campos así: «Nombre»	Escriu els camps així: «Nom»
+Este documento, al principio	Aquest document, al principi
+Etiquetas	Etiquetes
+Fila y columna	Fila i columna
+Hoja	Full
+Margen izq. y sup. (mm)	Marge esq. i sup. (mm)
+Nuevas etiquetas…	Etiquetes noves…
+Nuevas tarjetas de visita…	Targetes de visita noves…
+Poner en	Posa'l a
+Remitente	Remitent
+Remitente (mm)	Remitent (mm)
+Separación	Separació
+Separación (mm)	Separació (mm)
+Sobre	Sobre
+Sobre…	Sobre…
+Solo una	Només una
+Tarjetas de visita	Targetes de visita
+Teléfono	Telèfon
+Todas iguales	Totes iguals
+Un documento nuevo	Un document nou
+Un registro distinto en cada una	Un registre diferent a cadascuna
+Web	Web
+desde la izquierda y arriba	des de l'esquerra i a dalt
+{} × {} de {} × {} mm, {}	{} × {} de {} × {} mm, {}
+Copiar a todas las etiquetas	Copia a totes les etiquetes
+el destinatario tiene que ir debajo del remitente	el destinatari ha d'anar sota el remitent
+el papel tiene que medir entre 50 y 1000 mm de lado	el paper ha de fer entre 50 i 1000 mm de costat
+el sobre tiene que medir entre 50 y 1000 mm de lado	el sobre ha de fer entre 50 i 1000 mm de costat
+el texto es demasiado largo	el text és massa llarg
+esa etiqueta no existe en la hoja	aquesta etiqueta no existeix al full
+la etiqueta es demasiado pequeña	l'etiqueta és massa petita
+la primera etiqueta no tiene texto	la primera etiqueta no té text
+las direcciones no caben en el sobre	les adreces no caben al sobre
+las etiquetas no caben a lo alto del papel	les etiquetes no caben a l'alçada del paper
+las etiquetas no caben a lo ancho del papel	les etiquetes no caben a l'amplada del paper
+las filas y las columnas van de 1 a 50, con 1000 etiquetas como mucho	les files i les columnes van d'1 a 50, amb 1000 etiquetes com a molt
+los márgenes y las separaciones no pueden ser negativos	els marges i les separacions no poden ser negatius
+el documento no es una hoja de etiquetas	el document no és un full d'etiquetes
+Opciones de la transición…	Opcions de la transició…
+Dibujar…	Dibuixa…
+Otra	Una altra
+Repetición, texto y sonido…	Repetició, text i so…
+Trayectoria	Trajectòria
+10 veces	10 vegades
+2 veces	2 vegades
+3 veces	3 vegades
+4 veces	4 vegades
+5 veces	5 vegades
+Comienzo suave	Inici suau
+Espera entre ellas (%)	Espera entre elles (%)
+Final suave	Final suau
+Hasta el final de la diapositiva	Fins al final de la diapositiva
+Hasta el siguiente clic	Fins al clic següent
+Ida y vuelta	Anada i tornada
+Más efectos	Més efectes
+No	No
+Opciones del efecto	Opcions de l'efecte
+Por letras	Per lletres
+Por palabras	Per paraules
+Rebobinar al terminar	Rebobina en acabar
+Repetir	Repeteix
+Sin sonido	Sense so
+Sonido	So
+Todo a la vez	Tot alhora
+la espera tiene que ser un tanto por ciento	l'espera ha de ser un tant per cent
+solo se pueden usar sonidos WAV de hasta 50 MB	només es poden fer servir sons WAV de fins a 50 MB
+{} veces	{} vegades
+Dibujar trayectoria	Dibuixa una trajectòria
+Más efectos…	Més efectes…
+Dibuja la trayectoria con el ratón (Esc para dejarlo)	Dibuixeu la trajectòria amb el ratolí (Esc per deixar-ho)
+1 radio	1 radi
+2 radios	2 radis
+3 radios	3 radis
+4 radios	4 radis
+8 radios	8 radis
+Radios	Radis
+Elegir un sonido	Trieu un so
+Sonidos WAV	Sons WAV
+Aclarar	Aclareix
+Arco a la derecha	Arc a la dreta
+Arco a la izquierda	Arc a l'esquerra
+Arco hacia abajo	Arc cap avall
+Arco hacia arriba	Arc cap amunt
+Ascender	Ascendeix
+Asomar	Treu el cap
+Balancear	Balanceja
+Barras aleatorias	Barres aleatòries
+Botes a la derecha	Bots cap a la dreta
+Brillo	Brillantor
+Cambiar de color	Canvia de color
+Color complementario	Color complementari
+Color de la línea	Color de la línia
+Color de relleno	Color d'emplenament
+Color del texto	Color del text
+Comprimir	Comprimeix
+Contraer	Contreu
+Crecer o encoger	Creix o encongeix
+Crecer y girar	Creix i gira
+Créditos	Crèdits
+Cuadro	Quadre
+Curva en S	Corba en S
+Cuña	Falca
+Círculo	Cercle
+Damero	Tauler d'escacs
+Desaparecer	Desapareix
+Desaturar	Dessatura
+Descender	Descendeix
+Desde abajo a la derecha	Des de baix a la dreta
+Desde abajo a la izquierda	Des de baix a l'esquerra
+Desde arriba a la derecha	Des de dalt a la dreta
+Desde arriba a la izquierda	Des de dalt a l'esquerra
+Desde el centro de la pantalla	Des del centre de la pantalla
+Dos vueltas	Dues voltes
+Escalera	Escala
+Escalera diagonal	Tires diagonals
+Espiral	Espiral
+Estirar	Estira
+Expandir	Expandeix
+Flotar	Flota
+Girar sobre su eje	Gira sobre l'eix
+Giro hacia abajo	Gir cap avall
+Giro hacia arriba	Gir cap amunt
+Hacia abajo a la derecha	Cap avall a la dreta
+Hacia abajo a la izquierda	Cap avall a l'esquerra
+Hacia arriba a la derecha	Cap amunt a la dreta
+Hacia arriba a la izquierda	Cap amunt a l'esquerra
+Hacia dentro	Cap endins
+Hacia fuera	Cap enfora
+Horizontal hacia dentro	Horitzontal cap endins
+Horizontal hacia fuera	Horitzontal cap enfora
+Hundir	Enfonsa
+Media vuelta	Mitja volta
+Ocho horizontal	Vuit horitzontal
+Ocho vertical	Vuit vertical
+Ola	Ona
+Oscurecer	Enfosqueix
+Parpadear	Parpelleja
+Persianas	Persianes
+Rebotar	Rebota
+Remolino	Remolí
+Rueda	Roda
+Trayectoria dibujada a mano	Trajectòria dibuixada a mà
+Trayectoria en diagonal hacia abajo	Trajectòria diagonal cap avall
+Trayectoria en diagonal hacia arriba	Trajectòria diagonal cap amunt
+Trayectoria recta	Trajectòria recta
+Un cuarto de vuelta	Un quart de volta
+Un poco hacia dentro	Una mica cap endins
+Un poco hacia fuera	Una mica cap enfora
+Una vuelta	Una volta
+Vertical hacia dentro	Vertical cap endins
+Vertical hacia fuera	Vertical cap enfora
+Volar despacio	Vola a poc a poc
+Zigzag	Ziga-zaga
+Zoom básico	Zoom bàsic
+dibuja una línea más larga	dibuixeu una línia més llarga
+no se puede	no es pot
+no existe esa diapositiva	aquesta diapositiva no existeix
+Aleatoria	Aleatòria
+Desvanecer a través del negro	Esvaeix a través del negre
+Empujar	Empeny
+Hacia arriba	Cap amunt
+Hacia la izquierda	Cap a l'esquerra
+Noticias	Notícies
+Peine	Pinta
+Sin transición	Sense transició
+División	Divisió

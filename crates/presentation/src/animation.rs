@@ -2,6 +2,7 @@
 //! slideshow and can be added from the editor, starting on click, with the previous effect or
 //! after it; deleting shapes drops the effects that pointed at them, because PowerPoint reports
 //! as damaged a file that animates missing shapes.
+use crate::anim::presets;
 use crate::transition::Direction;
 use ooxml::tree::{insert, Tree, Elem, Child};
 use std::collections::{BTreeMap, BTreeSet};
@@ -9,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 /// At most this many click steps per slide.
 const MAX_STEPS: usize = 500;
 
-/// How a shape comes in or goes out.
+/// What an effect does. Numbers are PowerPoint's: see `anim::presets` for the ones with a name.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Effect {
     #[default]
@@ -20,25 +21,30 @@ pub enum Effect {
     /// Uncovered from that side.
     Wipe(Direction),
     Zoom,
+    /// Any other entrance or exit: `presetID` and `presetSubtype`.
+    InOut(u16, u16),
     /// Emphasis: grows a little and back.
     Pulse,
     /// Emphasis: one full turn.
     Rotate,
+    /// Any other emphasis: `presetID` and its amount (per cent, or degrees).
+    Emphasis(u16, u16),
+    /// Emphasis that changes a colour: `presetID` and the colour (`THEME` if it is not a plain one).
+    Color(u8, u32),
     /// Motion path in a straight line, in thousandths of the slide's width and height.
     MotionPath(i16, i16),
+    /// Any other motion path: `presetID`, 0 for one drawn by hand.
+    Path(u16),
 }
+/// The colour of an effect that takes it from the theme.
+pub const THEME: u32 = 0xFF00_0000;
 impl Effect {
     /// Emphasis and motion paths: they do not show or hide the shape.
     pub fn emphasis(self) -> bool {
-        matches!(self, Effect::Pulse | Effect::Rotate | Effect::MotionPath(..))
+        matches!(self, Effect::Pulse | Effect::Rotate | Effect::Emphasis(..) | Effect::Color(..)) || self.moves()
     }
-    fn class(self, output: bool) -> &'static str {
-        match self {
-            Effect::Pulse | Effect::Rotate => "emph",
-            Effect::MotionPath(..) => "path",
-            _ if output => "exit",
-            _ => "entr",
-        }
+    pub fn moves(self) -> bool {
+        matches!(self, Effect::MotionPath(..) | Effect::Path(_))
     }
 }
 /// When an effect starts.
@@ -65,6 +71,8 @@ pub struct Animation {
     pub dur_ms: u32,
     /// Only this paragraph of the shape's text (text built paragraph by paragraph).
     pub para: Option<u32>,
+    /// Tree id of the effect itself, to find what it does (`anim::play::Timeline`).
+    pub node: u32,
 }
 /// What happens on each click.
 pub type Steps = Vec<Vec<Animation>>;
@@ -81,62 +89,52 @@ pub const EMPHASIS: [(&str, Effect); 6] = [
     ("Trayectoria hacia arriba", Effect::MotionPath(0, -250)),
 ];
 
-/// Side from a PowerPoint preset subtype (1 top, 2 right, 4 bottom, 8 left).
-fn side(sub: Option<&str>, default: Direction) -> Direction {
-    match sub.and_then(|s| s.parse::<u32>().ok()) {
-        Some(1) => Direction::Up,
-        Some(2) => Direction::Right,
-        Some(4) => Direction::Down,
-        Some(8) => Direction::Left,
-        _ => default,
-    }
-}
-fn subtype(d: Direction) -> u32 {
-    match d {
-        Direction::Up => 1,
-        Direction::Right => 2,
-        Direction::Down => 4,
-        Direction::Left => 8,
-    }
-}
-/// End point of a motion path (`M 0 0 L 0.25 0 E`), in thousandths of the slide.
-fn path_end(d: &str) -> Option<(i16, i16)> {
-    let n: Vec<f32> = d.split(|c: char| c.is_whitespace() || c == ',').filter_map(|x| x.parse::<f32>().ok()).filter(|x| x.is_finite()).collect();
-    let (x, y) = (n.get(n.len().checked_sub(2)?)?, n.last()?);
-    let c = |v: f32| (v * 1000.).round().clamp(-30000., 30000.) as i16;
-    Some((c(*x), c(*y)))
-}
-/// The effect of a preset, or `None` for what is not one of ours.
+/// The effect of a preset, or `None` for what is not an animation of a shape. One without a name
+/// in the catalogue still says what it is by its number.
 pub(crate) fn effect_of(c: &Elem) -> Option<(Effect, bool)> {
+    let num = |k: &str| c.attr(k).and_then(|p| p.parse::<u16>().ok()).unwrap_or(0);
+    let id = num("presetID");
+    // The first behaviour of a kind and one of its attributes.
+    let first = |kind: &str| {
+        let mut r: Option<&Elem> = None;
+        c.walk(&mut |e| {
+            if r.is_none() && e.is(kind) {
+                r = Some(e);
+            }
+        });
+        r
+    };
     let output = match c.attr("presetClass").as_deref() {
         Some("entr") => false,
         Some("exit") => true,
         Some("emph") => {
-            // By what it does: a turn, or else a pulse (its look in the show).
-            let mut rotates = false;
-            c.walk(&mut |e| rotates |= e.is("animRot"));
-            return Some((if rotates { Effect::Rotate } else { Effect::Pulse }, false));
+            let value = |e: Option<&Elem>, k: &str, d: f32| e.and_then(|e| e.attr(k)).and_then(|v| v.parse::<f32>().ok()).map_or(0, |v| (v / d).round().clamp(0., 30_000.) as u16);
+            let e = match id {
+                8 => presets::emphasis(8, value(first("animRot"), "by", 60_000.)),
+                6 => presets::emphasis(6, value(first("animScale").and_then(|e| e.child("by")), "x", 1000.)),
+                9 => {
+                    let o = first("animEffect").and_then(|e| e.attr("prLst")).and_then(|p| p.strip_prefix("opacity:")?.trim().trim_end_matches(';').parse::<f32>().ok()).unwrap_or(1.);
+                    presets::emphasis(9, ((1. - o) * 100.).round().clamp(0., 100.) as u16)
+                }
+                1 | 3 | 7 | 19 => {
+                    let rgb = first("animClr").and_then(|e| e.child("to")).and_then(|e| e.child("srgbClr")).and_then(|e| e.attr("val")).and_then(|v| u32::from_str_radix(&v, 16).ok());
+                    Effect::Color(id as u8, rgb.map_or(THEME, |c| c & 0xFF_FFFF))
+                }
+                id => presets::emphasis(id, 0),
+            };
+            return Some((e, false));
         }
         Some("path") => {
-            let mut end = None;
-            c.walk(&mut |e| {
-                if end.is_none() && e.is("animMotion") {
-                    end = e.attr("path").and_then(|d| path_end(&d));
-                }
-            });
-            return end.map(|(x, y)| (Effect::MotionPath(x, y), false));
+            let d = first("animMotion")?.attr("path")?;
+            let e = match crate::anim::path::straight(&d) {
+                Some((x, y)) => Effect::MotionPath(x, y),
+                None => Effect::Path(if presets::PATHS.iter().any(|p| p.0 == id) { id } else { 0 }),
+            };
+            return Some((e, false));
         }
         _ => return None,
     };
-    let sub = c.attr("presetSubtype");
-    let e = match c.attr("presetID").and_then(|p| p.parse::<u32>().ok()) {
-        Some(2 | 7 | 12) => Effect::FlyIn(side(sub.as_deref(), Direction::Down)),
-        Some(22) => Effect::Wipe(side(sub.as_deref(), Direction::Left)),
-        Some(23 | 53 | 31) => Effect::Zoom,
-        Some(10 | 9 | 16 | 17 | 18 | 3 | 4 | 5 | 6 | 8 | 13 | 14 | 21 | 26) => Effect::Fade,
-        _ => Effect::Appear,
-    };
-    Some((e, output))
+    Some((presets::in_out(id, num("presetSubtype")), output))
 }
 
 /// `cNvPr` ids inside each top-level shape, mapped to that shape's tree id.
@@ -233,7 +231,6 @@ pub(crate) fn targets_of(e: &Elem) -> Vec<(String, Option<u32>)> {
 
 /// The clicks of a sequence's list.
 fn steps_of(list: &Elem, mapping: &BTreeMap<String, u32>) -> Steps {
-    let mut views = BTreeSet::new();
     let mut steps = vec![];
     for click in list.elems().filter(|e| e.is("par")).take(MAX_STEPS) {
         let mut step = vec![];
@@ -257,10 +254,7 @@ fn steps_of(list: &Elem, mapping: &BTreeMap<String, u32>) -> Steps {
                 let dur_ms = duration(e);
                 for (s, para) in targets_of(e) {
                     if let Some(id) = mapping.get(&s) {
-                        // One entrance and one exit per shape: later ones would contradict them.
-                        if effect.emphasis() || views.insert((*id, para, output)) {
-                            step.push(Animation { id: *id, effect, output, start, phase, ini_ms, dur_ms, para });
-                        }
+                        step.push(Animation { id: *id, effect, output, start, phase, ini_ms, dur_ms, para, node: e.id });
                     }
                 }
             });
@@ -276,19 +270,72 @@ fn steps_of(list: &Elem, mapping: &BTreeMap<String, u32>) -> Steps {
 pub(crate) fn delay(para: &Elem) -> u32 {
     para.child("cTn").and_then(|c| c.child("stCondLst")).and_then(|c| c.child("cond")).and_then(|c| c.attr("delay")).and_then(|d| d.parse::<u32>().ok()).unwrap_or(0).min(600_000)
 }
-/// How long an effect lasts once started: its longest behaviour (twice if it goes back).
+/// How long an effect lasts once started: its longest behaviour (twice if it goes back, and as
+/// many times as it repeats by itself).
 pub(crate) fn duration(ef: &Elem) -> u32 {
     let Some(l) = ef.child("cTn").and_then(|c| c.child("childTnLst")) else { return 0 };
     let num = |e: &Elem, k: &str| e.attr(k).and_then(|x| x.parse::<u32>().ok()).unwrap_or(0).min(600_000);
     let mut end = 0u32;
     l.walk(&mut |e| {
         if e.is("cTn") {
-            let d = num(e, "dur") * if e.attr("autoRev").as_deref() == Some("1") { 2 } else { 1 };
+            let d = num(e, "dur") as u64 * if e.attr("autoRev").as_deref() == Some("1") { 2 } else { 1 };
+            let d = d * num(e, "repeatCount").max(1000) as u64 / 1000;
             let r = e.child("stCondLst").and_then(|c| c.child("cond")).map_or(0, |c| num(c, "delay"));
-            end = end.max(d + r);
+            end = end.max(d.min(3_600_000) as u32 + r);
         }
     });
     end
+}
+/// Text of each paragraph of the slide's shapes, by `cNvPr` id: words and letters take their time.
+pub(crate) struct Texts(BTreeMap<String, Vec<String>>);
+impl Texts {
+    pub fn of(root: &Elem) -> Texts {
+        let mut m = BTreeMap::new();
+        for f in root.child("cSld").and_then(|c| c.child("spTree")).into_iter().flat_map(|t| t.elems()) {
+            let Some(id) = f.elems().next().and_then(|nv| nv.child("cNvPr")).and_then(|c| c.attr("id")) else { continue };
+            let Some(b) = f.child("txBody") else { continue };
+            let v = b.elems().filter(|p| p.is("p")).map(|p| {
+                let mut s = String::new();
+                p.walk(&mut |e| {
+                    if e.is("t") {
+                        s += &e.text();
+                    }
+                });
+                s
+            });
+            m.insert(id, v.collect());
+        }
+        Texts(m)
+    }
+    /// How long an effect keeps the next ones waiting, with its own delay.
+    pub fn end(&self, ef: &Elem) -> u32 {
+        let text = match ef.child("cTn").and_then(|c| c.child("iterate")).and_then(|_| targets_of(ef).into_iter().next()) {
+            Some((s, para)) => self.0.get(&s).map_or(String::new(), |v| match para {
+                Some(p) => v.get(p as usize).cloned().unwrap_or_default(),
+                None => v.join(" "),
+            }),
+            None => String::new(),
+        };
+        delay(ef).saturating_add(crate::anim::options::whole_length(ef, &text))
+    }
+    /// When a group of effects ends, from its click.
+    pub fn group_end(&self, g: &Elem) -> u32 {
+        let own = children_of(g).into_iter().flat_map(para_children).map(|e| self.end(e)).max().unwrap_or(0);
+        delay(g).saturating_add(own)
+    }
+}
+
+/// What each effect of the slide's sequences does over time, by its tree id.
+pub(crate) fn timelines(root: &Elem, color: &dyn Fn(&Elem) -> Option<u32>) -> std::collections::HashMap<u32, crate::anim::play::Timeline> {
+    let mut m = std::collections::HashMap::new();
+    if let Some(t) = root.child("timing") {
+        t.walk(&mut |e| {
+            if e.is("par") && m.len() < 5000 && e.child("cTn").and_then(effect_of).is_some() {
+                m.insert(e.id, crate::anim::play::Timeline::read(e, color));
+            }
+        });
+    }
+    m
 }
 
 /// Whether a shape is visible after `click` clicks of these steps.
@@ -297,23 +344,15 @@ pub fn visible(steps: &Steps, id: u32, click: usize) -> bool {
 }
 /// The same for one paragraph of its text (`None`: the shape as a whole).
 pub fn visible_part(steps: &Steps, id: u32, para: Option<u32>, click: usize) -> bool {
-    steps.iter().enumerate().all(|(j, p)| p.iter().filter(|a| a.id == id && a.para == para && !a.effect.emphasis()).all(|a| if a.output { j >= click } else { j < click }))
+    let mut own = steps.iter().enumerate().flat_map(|(j, p)| p.iter().filter(|a| a.id == id && a.para == para && !a.effect.emphasis()).map(move |a| (j, a.output))).peekable();
+    // What comes in first was not there.
+    let begins = own.peek().is_none_or(|x| x.1);
+    own.take_while(|x| x.0 < click).last().map_or(begins, |x| !x.1)
 }
 /// Paragraphs of a shape that some effect of these steps builds by itself.
 pub fn built_paragraphs(steps: &Steps, id: u32) -> BTreeSet<u32> {
     steps.iter().flatten().filter(|a| a.id == id).filter_map(|a| a.para).collect()
 }
-/// Where the motion paths of the first `click` clicks have taken a shape, in thousandths.
-pub fn offset(steps: &Steps, id: u32, click: usize) -> (i32, i32) {
-    let mut d = (0, 0);
-    for a in steps.iter().take(click).flatten().filter(|a| a.id == id) {
-        if let Effect::MotionPath(x, y) = a.effect {
-            d = (d.0 + x as i32, d.1 + y as i32);
-        }
-    }
-    d
-}
-
 /// XML of one click with one effect per shape. `ids`: `cNvPr` ids; `n`: first free `cTn` id.
 pub(crate) fn click_xml(p: &str, ids: &[String], effect: Effect, output: bool, n: &mut u32) -> String {
     let mut next = || {
@@ -322,71 +361,12 @@ pub(crate) fn click_xml(p: &str, ids: &[String], effect: Effect, output: bool, n
     };
     let (root, group) = (next(), next());
     let mut inside = String::new();
-    let class = effect.class(output);
-    let vis = if output { "hidden" } else { "visible" };
-    let (preset, sub) = match effect {
-        Effect::Pulse => (26, 0),
-        Effect::Rotate => (8, 0),
-        Effect::MotionPath(..) => (42, 0),
-        Effect::Appear => (1, 0),
-        Effect::Fade => (10, 0),
-        Effect::FlyIn(d) => (2, subtype(d)),
-        Effect::Wipe(d) => (22, subtype(d)),
-        Effect::Zoom => (53, 16),
-    };
+    let (preset, class, sub) = presets::numbers(effect, output);
+    // A path speeds up and slows down, as PowerPoint writes it.
+    let smooth = if class == "path" { " accel=\"50000\" decel=\"50000\"" } else { "" };
     for (k, s) in ids.iter().enumerate() {
         let tgt = format!("<{p}:tgtEl><{p}:spTgt spid=\"{s}\"/></{p}:tgtEl>");
-        // Exits hide the shape at the end; entrances show it at the start.
-        let delay = if output && effect != Effect::Appear { 499 } else { 0 };
-        let set = format!("<{p}:set><{p}:cBhvr><{p}:cTn id=\"{}\" dur=\"1\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"{delay}\"/></{p}:stCondLst></{p}:cTn>{tgt}<{p}:attrNameLst><{p}:attrName>style.visibility</{p}:attrName></{p}:attrNameLst></{p}:cBhvr><{p}:to><{p}:strVal val=\"{vis}\"/></{p}:to></{p}:set>", next());
-        let anim = |attr: &str, de: &str, a: &str, id: u32| format!("<{p}:anim calcmode=\"lin\" valueType=\"num\"><{p}:cBhvr additive=\"base\"><{p}:cTn id=\"{id}\" dur=\"500\" fill=\"hold\"/>{tgt}<{p}:attrNameLst><{p}:attrName>{attr}</{p}:attrName></{p}:attrNameLst></{p}:cBhvr><{p}:tavLst><{p}:tav tm=\"0\"><{p}:val><{p}:strVal val=\"{de}\"/></{p}:val></{p}:tav><{p}:tav tm=\"100000\"><{p}:val><{p}:strVal val=\"{a}\"/></{p}:val></{p}:tav></{p}:tavLst></{p}:anim>");
-        let filter = |f: &str, id: u32| format!("<{p}:animEffect transition=\"{}\" filter=\"{f}\"><{p}:cBhvr><{p}:cTn id=\"{id}\" dur=\"500\"/>{tgt}</{p}:cBhvr></{p}:animEffect>", if output { "out" } else { "in" });
-        let body = match effect {
-            Effect::Pulse => format!("<{p}:animScale><{p}:cBhvr><{p}:cTn id=\"{}\" dur=\"250\" autoRev=\"1\" fill=\"hold\"/>{tgt}</{p}:cBhvr><{p}:by x=\"105000\" y=\"105000\"/></{p}:animScale>", next()),
-            Effect::Rotate => format!("<{p}:animRot by=\"21600000\"><{p}:cBhvr><{p}:cTn id=\"{}\" dur=\"2000\" fill=\"hold\"/>{tgt}<{p}:attrNameLst><{p}:attrName>r</{p}:attrName></{p}:attrNameLst></{p}:cBhvr></{p}:animRot>", next()),
-            Effect::MotionPath(x, y) => format!(
-                "<{p}:animMotion origin=\"layout\" path=\"M 0 0 L {} {} E\" pathEditMode=\"relative\" ptsTypes=\"\"><{p}:cBhvr><{p}:cTn id=\"{}\" dur=\"2000\" fill=\"hold\"/>{tgt}<{p}:attrNameLst><{p}:attrName>ppt_x</{p}:attrName><{p}:attrName>ppt_y</{p}:attrName></{p}:attrNameLst></{p}:cBhvr><{p}:rCtr x=\"{}\" y=\"{}\"/></{p}:animMotion>",
-                x as f32 / 1000.,
-                y as f32 / 1000.,
-                next(),
-                x as i32 * 50,
-                y as i32 * 50
-            ),
-            Effect::Appear => set.clone(),
-            Effect::Fade => {
-                let f = filter("fade", next());
-                if output { format!("{f}{set}") } else { format!("{set}{f}") }
-            }
-            Effect::FlyIn(d) => {
-                let outside = match d {
-                    Direction::Left => ("ppt_x", "0-#ppt_w/2"),
-                    Direction::Right => ("ppt_x", "1+#ppt_w/2"),
-                    Direction::Up => ("ppt_y", "0-#ppt_h/2"),
-                    Direction::Down => ("ppt_y", "1+#ppt_h/2"),
-                };
-                let (other, still) = if outside.0 == "ppt_x" { ("ppt_y", "#ppt_y") } else { ("ppt_x", "#ppt_x") };
-                let is_own = format!("#{}", outside.0);
-                let (a, b) = if output { (is_own.as_str(), outside.1) } else { (outside.1, is_own.as_str()) };
-                let m = format!("{}{}", anim(outside.0, a, b, next()), anim(other, still, still, next()));
-                if output { format!("{m}{set}") } else { format!("{set}{m}") }
-            }
-            Effect::Wipe(d) => {
-                // The filter names the side it comes from, as PowerPoint and LibreOffice read it.
-                let f = match d {
-                    Direction::Left => "wipe(left)",
-                    Direction::Right => "wipe(right)",
-                    Direction::Up => "wipe(up)",
-                    Direction::Down => "wipe(down)",
-                };
-                let f = filter(f, next());
-                if output { format!("{f}{set}") } else { format!("{set}{f}") }
-            }
-            Effect::Zoom => {
-                let (a, b) = if output { (("#ppt_w", "0"), ("#ppt_h", "0")) } else { (("0", "#ppt_w"), ("0", "#ppt_h")) };
-                let m = format!("{}{}{}", anim("ppt_w", a.0, a.1, next()), anim("ppt_h", b.0, b.1, next()), filter("fade", next()));
-                if output { format!("{m}{set}") } else { format!("{set}{m}") }
-            }
-        };
+        let body = presets::behaviours(p, &tgt, effect, output, &mut next);
         let kind = if k == 0 { "clickEffect" } else { "withEffect" };
         let grp = match class {
             "entr" => 0,
@@ -394,7 +374,7 @@ pub(crate) fn click_xml(p: &str, ids: &[String], effect: Effect, output: bool, n
             "emph" => 2,
             _ => 3,
         };
-        inside += &format!("<{p}:par><{p}:cTn id=\"{}\" presetID=\"{preset}\" presetClass=\"{class}\" presetSubtype=\"{sub}\" fill=\"hold\" grpId=\"{grp}\" nodeType=\"{kind}\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst>{body}</{p}:childTnLst></{p}:cTn></{p}:par>", next());
+        inside += &format!("<{p}:par><{p}:cTn id=\"{}\" presetID=\"{preset}\" presetClass=\"{class}\" presetSubtype=\"{sub}\"{smooth} fill=\"hold\" grpId=\"{grp}\" nodeType=\"{kind}\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst>{body}</{p}:childTnLst></{p}:cTn></{p}:par>", next());
     }
     format!("<{p}:par><{p}:cTn id=\"{root}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"indefinite\"/></{p}:stCondLst><{p}:childTnLst><{p}:par><{p}:cTn id=\"{group}\" fill=\"hold\"><{p}:stCondLst><{p}:cond delay=\"0\"/></{p}:stCondLst><{p}:childTnLst>{inside}</{p}:childTnLst></{p}:cTn></{p}:par></{p}:childTnLst></{p}:cTn></{p}:par>")
 }
@@ -438,7 +418,7 @@ pub(crate) fn add(a: &mut Tree, shape_ids: &[u32], effect: Effect, output: bool)
     let remove: BTreeSet<String> = ids.iter().map(|x| x.0.clone()).collect();
     // A shape comes in and goes out once; emphasis and paths add up.
     if !effect.emphasis() {
-        remove_class(&mut a.root, &remove, Some(effect.class(output)));
+        remove_class(&mut a.root, &remove, Some(presets::numbers(effect, output).1));
     }
     let mut n = first_free_id(&a.root)?;
     let only: Vec<String> = ids.iter().map(|x| x.0.clone()).collect();
@@ -485,6 +465,7 @@ pub(crate) fn set_start(a: &mut Tree, shape: u32, start: Start) -> Result<(), St
     let cid = ids_of(t, &[shape]);
     a.root.child("timing").ok_or("esa forma no tiene animación")?;
     let mut n = first_free_id(&a.root)?;
+    let texts = Texts::of(&a.root);
     let list = main_list(&mut a.root).ok_or("esta diapositiva tiene animaciones que aquí no se saben cambiar")?;
     // The last effect of the shape: click, group and effect positions.
     let mut position = None;
@@ -556,7 +537,7 @@ pub(crate) fn set_start(a: &mut Tree, shape: u32, start: Start) -> Result<(), St
                 }
                 _ => {
                     // After the previous group ends.
-                    let end = last.and_then(|u| nth_para_mut(groups, u)).map_or(0, |g| group_end(g));
+                    let end = last.and_then(|u| nth_para_mut(groups, u)).map_or(0, |g| texts.group_end(g));
                     if let Some(c) = new_group.child_mut("cTn").and_then(|c| c.child_mut("stCondLst")).and_then(|c| c.child_mut("cond")) {
                         c.set_attr("delay", &end.to_string());
                     }
@@ -620,22 +601,6 @@ pub(crate) fn put_in_group(new: &mut Elem, ef: Elem) {
         }
     });
 }
-/// When a group of effects ends, in milliseconds from its click: its delay and its longest
-/// behaviour (twice if it goes back).
-pub(crate) fn group_end(g: &Elem) -> u32 {
-    let num = |e: &Elem, k: &str| e.attr(k).and_then(|x| x.parse::<u32>().ok()).unwrap_or(0);
-    let delay = g.child("cTn").and_then(|c| c.child("stCondLst")).and_then(|c| c.child("cond")).map_or(0, |c| num(c, "delay"));
-    let mut end = 0u32;
-    g.walk(&mut |e| {
-        if e.is("cTn") {
-            let d = num(e, "dur").min(600_000) * if e.attr("autoRev").as_deref() == Some("1") { 2 } else { 1 };
-            let r = e.child("stCondLst").and_then(|c| c.child("cond")).map_or(0, |c| num(c, "delay")).min(600_000);
-            end = end.max(d + r);
-        }
-    });
-    delay.saturating_add(end)
-}
-
 /// Removes every effect of these shapes (`ids` are tree ids).
 pub(crate) fn remove(a: &mut Tree, shape_ids: &[u32]) {
     let Some(t) = a.root.child("cSld").and_then(|c| c.child("spTree")) else { return };
@@ -748,8 +713,11 @@ mod tests {
         let a = Tree::read(SLIDE.as_bytes()).unwrap();
         let t = a.root.child("cSld").unwrap().child("spTree").unwrap();
         let ids: Vec<u32> = t.elems().filter(|e| e.is("sp")).map(|e| e.id).collect();
-        let a0 = Animation { id: ids[0], effect: Effect::Appear, output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 0, para: None };
-        assert_eq!(effects(&a.root), vec![vec![a0], vec![Animation { id: ids[1], effect: Effect::Fade, ..a0 }]]);
+        let a0 = Animation { id: ids[0], effect: Effect::Appear, output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 0, para: None, node: 0 };
+        let mut e = effects(&a.root);
+        assert!(e.iter().flatten().all(|x| a.root.find(x.node).is_some_and(|n| n.is("par"))));
+        e.iter_mut().flatten().for_each(|x| x.node = 0);
+        assert_eq!(e, vec![vec![a0], vec![Animation { id: ids[1], effect: Effect::Fade, ..a0 }]]);
     }
 
     #[test]
@@ -774,9 +742,9 @@ mod tests {
         add(&mut a, &[ids[0]], Effect::Wipe(Direction::Left), true).unwrap();
         let p = effects(&a.root);
         assert_eq!(p.len(), 3, "{p:?}");
-        assert_eq!(p[0], vec![Animation { id: ids[0], effect: Effect::FlyIn(Direction::Down), output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 500, para: None }]);
+        assert_eq!(p[0], vec![Animation { id: ids[0], effect: Effect::FlyIn(Direction::Down), output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 500, para: None, node: p[0][0].node }]);
         assert_eq!(p[1][0].effect, Effect::Zoom);
-        assert_eq!(p[2], vec![Animation { id: ids[0], effect: Effect::Wipe(Direction::Left), output: true, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 500, para: None }]);
+        assert_eq!(p[2], vec![Animation { id: ids[0], effect: Effect::Wipe(Direction::Left), output: true, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 500, para: None, node: p[2][0].node }]);
         // Visible between its entrance and its exit.
         assert!(!visible(&p, ids[0], 0) && visible(&p, ids[0], 1) && visible(&p, ids[0], 2) && !visible(&p, ids[0], 3));
         // Replacing an entrance keeps the exit; the cTn ids stay unique.
@@ -820,11 +788,9 @@ mod tests {
         let p = effects(&a.root);
         let e: Vec<Effect> = p.iter().flatten().map(|x| x.effect).collect();
         assert_eq!(e, [Effect::Appear, Effect::Pulse, Effect::Rotate, Effect::MotionPath(250, -100)]);
-        // Emphasis does not hide or show; the path moves the shape from its click on.
+        // Emphasis does not hide or show; the path does not either.
         assert!(visible(&p, ids[0], 1) && visible(&p, ids[0], 3));
         assert!(visible(&p, ids[1], 0));
-        assert_eq!(offset(&p, ids[1], 3), (0, 0));
-        assert_eq!(offset(&p, ids[1], 4), (250, -100));
         let x = String::from_utf8(a.write()).unwrap();
         assert!(x.contains("presetClass=\"emph\"") && x.contains("<p:animRot by=\"21600000\"") && x.contains("path=\"M 0 0 L 0.25 -0.1 E\""), "{x}");
         unique_ctn(&a);

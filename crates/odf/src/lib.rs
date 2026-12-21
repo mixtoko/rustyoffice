@@ -3,6 +3,7 @@
 //! The engines (`document`, `spreadsheet`, `presentation`) only understand OOXML. On open, an ODF file is
 //! translated to its Office equivalent without touching the disk; on save as ODF, it is translated back.
 //! Whatever cannot be translated, or is approximated, is reported in `warnings`.
+mod chart;
 pub mod sheets;
 pub mod slides;
 pub mod text;

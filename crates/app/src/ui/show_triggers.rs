@@ -9,14 +9,19 @@ impl SlideShow {
         let click = self.click;
         let effects = self.anim.as_ref().filter(|a| a.k == k).and_then(|a| a.steps.get(click).cloned()).unwrap_or_default();
         self.click += 1;
-        let moving: Vec<Animation> = effects.iter().filter(|a| a.effect.emphasis() || matches!(a.effect, Effect::FlyIn(_) | Effect::Wipe(_) | Effect::Zoom)).copied().collect();
-        let fades = effects.iter().any(|a| a.effect == Effect::Fade);
-        // Each effect plays at its own delay and for its own length, as the file says.
-        let len = super::effects::len(&effects).max(1);
-        let together = effects.iter().all(|a| a.ini_ms == 0);
-        let t = Transition { kind: Kind::Fade, dir: Direction::Left, ms: len };
-        let solo_fundido = moving.is_empty() && together;
-        self.step = (fades || !solo_fundido).then_some(Step { de: Some((k, click)), a: (k, click + 1), t, shapes: if solo_fundido { vec![] } else { effects }, maps: None });
+        // Those that go on until the slide ends keep playing where they were.
+        let mut plays = match self.step.take().map(|s| s.run) {
+            Some(Run::Effects { scene: Some(s), .. }) => s.carried(),
+            _ => vec![],
+        };
+        let carried = plays.len();
+        if let Some(a) = self.anim.as_ref() {
+            plays.extend(effects.iter().filter_map(|x| Some(play::Playing { a: *x, tl: a.timelines.get(&x.node)?.clone(), begun: None, since: x.ini_ms as f32 })));
+        }
+        // Appearing is not a movement: the slide is just drawn with it.
+        let at_once = |p: &play::Playing| p.a.dur_ms <= 1 && p.a.ini_ms == 0 && p.tl.sound.is_none() && p.tl.text.is_none();
+        let still = carried == 0 && plays.iter().all(at_once);
+        self.step = (!still).then_some(Step { a: (k, click + 1), run: Run::Effects { plays, scene: None } });
     }
 }
 
@@ -50,7 +55,7 @@ impl App {
     pub(super) fn trigger_click(&mut self, x: f32, y: f32) -> bool {
         let Some(p) = self.show.as_ref() else { return false };
         let (Some(k), (tw, th)) = (p.order.get(p.i).copied(), p.size) else { return false };
-        if p.step.is_some() || p.screen.is_some() {
+        if p.busy() || p.screen.is_some() {
             return false;
         }
         self.show_steps(k);
@@ -79,10 +84,10 @@ mod tests {
         let mut ranges = HashMap::new();
         ranges.insert((7, None), ((10, 20), [100., 100., 50., 50.]));
         ranges.insert((8, None), ((30, 40), [120., 120., 50., 50.]));
-        Anim { k: 0, page: Page { width: 800., height: 600., ..Default::default() }, ranges, steps, trig, fired: 0 }
+        Anim { k: 0, page: Page { width: 800., height: 600., ..Default::default() }, ranges, steps, trig, fired: 0, timelines: HashMap::new() }
     }
     fn one(id: u32) -> Vec<Animation> {
-        vec![Animation { id, effect: Effect::Appear, output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 1, para: None }]
+        vec![Animation { id, effect: animation::Effect::Appear, output: false, start: Start::Click, phase: 0, ini_ms: 0, dur_ms: 1, para: None, node: 0 }]
     }
 
     #[test]

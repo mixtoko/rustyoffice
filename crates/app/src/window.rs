@@ -127,6 +127,9 @@ impl Screen for App {
         if let Some(r) = self.impress_cmd(s) {
             return r;
         }
+        if self.compare_cmd(s) {
+            return None;
+        }
         self.common_cmd(s).or_else(|| self.calc_cmd(s))
     }
     fn paint(&mut self, px: &mut [u32], w: usize, h: usize, e: f32) {
@@ -288,6 +291,7 @@ pub fn launcher(dark: Option<bool>, start: Instant, socket: Option<PathBuf>, lis
 }
 
 fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool>, start: Instant, socket: Option<PathBuf>, listen: impl FnOnce(EventSender)) -> Result<(), String> {
+    crate::ui::allow_show_sounds();
     let mut b = EventLoop::<Event>::with_user_event();
     let event_loop = crate::platform::prepare_event_loop(&mut b).build().map_err(|e| format!("no hay escritorio gráfico: {e}"))?;
     event_loop.set_control_flow(ControlFlow::Wait);
@@ -460,7 +464,7 @@ impl<P: Screen> Frame<P> {
             Some(WindowCommand::OpenExternal(d)) => {
                 let _ = crate::libreoffice::open_external(std::ffi::OsStr::new(&d));
             }
-            Some(WindowCommand::SaveAs { id, name, folder, pdf }) => {
+            Some(WindowCommand::SaveAs { id, name, folder, pdf, purpose }) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
                     let mut d = rfd::FileDialog::new().set_title(crate::lang::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(&name);
@@ -482,7 +486,7 @@ impl<P: Screen> Frame<P> {
                     if let Some(c) = folder {
                         d = d.set_directory(c);
                     }
-                    em(Event::Save(id, d.save_file()));
+                    em(purpose.answer(id, d.save_file()));
                 });
             }
             Some(WindowCommand::Image(id)) => {
@@ -502,6 +506,14 @@ impl<P: Screen> Frame<P> {
                     }
                 });
             }
+            Some(WindowCommand::Sound(id)) => {
+                let em = self.sender.clone();
+                std::thread::spawn(move || {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Elegir un sonido")).add_filter(crate::lang::tr("Sonidos WAV"), &["wav"]).pick_file() {
+                        em(Event::Media(id, r))
+                    }
+                });
+            }
             Some(WindowCommand::Fullscreen(b)) => {
                 if b && self.separate.is_none() {
                     self.open_presenter(e);
@@ -515,6 +527,7 @@ impl<P: Screen> Frame<P> {
                     }
                 }
             }
+            Some(WindowCommand::Compare { id, task, folder }) => crate::ui::compare_dialog(id, task, folder, self.sender.clone()),
             Some(WindowCommand::Merge(p)) => crate::ui::merge_dialog(p, self.sender.clone()),
             Some(WindowCommand::Quit) => e.exit(),
             Some(WindowCommand::ActivationToken) => {

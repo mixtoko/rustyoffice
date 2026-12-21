@@ -1,5 +1,5 @@
 //! Word field instructions shared by the document model and the ODF translation: index entries
-//! (`XE`) and table formulas (`=SUM(ABOVE)`).
+//! (`XE`), merge fields and table formulas (`=SUM(ABOVE)`).
 
 /// Main entry and sub-entry of an `XE` instruction (`XE "Fruit:Apple"`); `\:` is a literal colon.
 pub fn parse_xe(instr: &str) -> Option<(String, String)> {
@@ -61,6 +61,45 @@ pub fn xe_instruction(main: &str, sub: &str) -> String {
     if clean(sub).is_empty() { format!("XE \"{}\"", esc(main)) } else { format!("XE \"{}:{}\"", esc(main), esc(sub)) }
 }
 
+/// Words of some field instructions: quotes group and `\"` is a quote.
+pub fn words(s: &str) -> Vec<String> {
+    let mut v = vec![];
+    let mut c = s.chars().peekable();
+    while let Some(x) = c.next() {
+        if x.is_whitespace() {
+            continue;
+        }
+        let mut p = String::new();
+        if x == '"' {
+            while let Some(y) = c.next() {
+                match y {
+                    '\\' if matches!(c.peek(), Some('"' | '\\')) => p.extend(c.next()),
+                    '"' => break,
+                    y => p.push(y),
+                }
+            }
+        } else {
+            p.push(x);
+            while let Some(y) = c.peek().copied().filter(|y| !y.is_whitespace() && *y != '"') {
+                p.push(y);
+                c.next();
+            }
+        }
+        v.push(p);
+        if v.len() > 40 {
+            break;
+        }
+    }
+    v
+}
+/// Instructions for a new merge field, as Word writes them.
+pub fn merge_instruction(name: &str) -> String {
+    if name.chars().any(|c| c.is_whitespace() || c == '"' || c == '\\') {
+        format!(" MERGEFIELD \"{}\" ", name.replace('\\', "\\\\").replace('"', "\\\""))
+    } else {
+        format!(" MERGEFIELD {name} ")
+    }
+}
 
 /// A number written in a cell: `1.234,56`, `1,234.56`, `-12`, `(3)`, `15 %`, `12 €`, `$7`.
 pub fn parse_number(s: &str) -> Option<f64> {

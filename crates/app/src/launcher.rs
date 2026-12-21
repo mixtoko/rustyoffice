@@ -432,7 +432,7 @@ impl crate::window::Screen for Launcher {
         }
         if let Some(n) = self.note.clone() {
             o.push(Command::Rect { x: PANEL, y: ah - 34., w: aw - PANEL, h: 34., color: t.warning });
-            self.clipped(&mut o, &n, PANEL + 20., ah - 17., aw - PANEL - 40., SIZE, t.text, false);
+            self.clipped(&mut o, &crate::lang::message(&n), PANEL + 20., ah - 17., aw - PANEL - 40., SIZE, t.text, false);
         }
         if self.dropping {
             o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: t.accent, alpha: 0.25 });

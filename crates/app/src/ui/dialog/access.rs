@@ -45,7 +45,7 @@ impl Dialog {
             .map(|&(id, k, value, options)| {
                 let kind = match k {
                     Kind::TextField if keys.contains(&id) => Ctl::Password,
-                    Kind::TextField => Ctl::Text,
+                    Kind::TextField | Kind::Lines => Ctl::Text,
                     Kind::Checkbox => Ctl::Check,
                     Kind::Options => Ctl::Combo,
                     Kind::List => Ctl::List,

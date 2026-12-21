@@ -302,6 +302,9 @@ impl<'a> Engine<'a> {
                 if used > room {
                     break;
                 }
+                if !self.doc.show_changes && x.is_deleted() {
+                    continue;
+                }
                 match x {
                     Block::Paragraph(p) => {
                         let next = b.get(i + 1);
@@ -896,6 +899,10 @@ impl<'a> Engine<'a> {
         for (i, x) in b.iter().enumerate().skip(from) {
             if self.page_list.len() >= self.until || points && self.record(i) {
                 return;
+            }
+            // As if it were accepted: not even its empty line.
+            if !self.doc.show_changes && x.is_deleted() {
+                continue;
             }
             match x {
                 Block::Paragraph(p) => {

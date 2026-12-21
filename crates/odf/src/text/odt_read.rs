@@ -22,6 +22,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         let empty = E::default();
         let mut l = Reader::new(&root, &root, &root, None);
         l.absolute_tabs = absolute_tabs(b);
+        l.page_zero = page_zero(&root);
         l.read_all(&empty)?;
         return Ok(l.doc);
     }
@@ -45,6 +46,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     let settings = if q.exists("settings.xml") { q.part("settings.xml").unwrap_or_default() } else { vec![] };
     let mut l = Reader::new(&content, &styles, &meta, Some(q));
     l.absolute_tabs = absolute_tabs(&settings);
+    l.page_zero = page_zero(&content);
     l.read_all(&styles)?;
     if macros {
         l.doc.warn("Las macros no se ejecutan ni se conservan al guardar.");
@@ -67,6 +69,8 @@ struct Ctx {
 
 struct Reader<'a> {
     absolute_tabs: bool,
+    /// `style:page-number="0"` is page 0: before ODF 1.3 it meant that there was no number.
+    page_zero: bool,
     doc: Doc,
     q: Option<ooxml::Package>,
     content: &'a E,
@@ -86,6 +90,7 @@ struct Reader<'a> {
     last: HashMap<usize, u32>,
     next_inst: u32,
     media: HashMap<String, usize>,
+    charts: crate::chart::Budget,
     comments: HashMap<String, usize>,
     changes: HashMap<String, &'a E>,
     next_change: usize,
@@ -112,6 +117,7 @@ impl<'a> Reader<'a> {
     fn new(content: &'a E, styles: &'a E, meta: &'a E, q: Option<ooxml::Package>) -> Reader<'a> {
         let mut l = Reader {
             absolute_tabs: false,
+            page_zero: false,
             doc: Doc::default(),
             q,
             content,
@@ -129,6 +135,7 @@ impl<'a> Reader<'a> {
             last: HashMap::new(),
             next_inst: 1,
             media: HashMap::new(),
+            charts: Default::default(),
             comments: HashMap::new(),
             changes: HashMap::new(),
             next_change: 1,
@@ -660,7 +667,7 @@ impl<'a> Reader<'a> {
                 if let Some(m) = est.and_then(|e| e.attr("style:master-page-name")).filter(|m| !m.is_empty()) {
                     let mut p = self.page_of(m);
                     let props = est.and_then(|e| e.child(if family == "table" { "style:table-properties" } else { "style:paragraph-properties" }));
-                    p.page_num_start = props.and_then(|x| x.attr("style:page-number")).and_then(|n| n.parse().ok()).filter(|n| *n > 0);
+                    p.page_num_start = props.and_then(|x| x.attr("style:page-number")).and_then(|n| n.parse().ok()).filter(|n| *n > 0 || self.page_zero);
                     self.page = p.clone();
                     self.cut(p, false);
                 }
@@ -1064,6 +1071,21 @@ impl<'a> Reader<'a> {
             "text:initial-creator" | "text:author-name" | "text:creator" => field(o, Field::Author, x, ctx),
             "text:file-name" => field(o, Field::File, x, ctx),
             "text:word-count" => field(o, Field::Words, x, ctx),
+            "text:database-display" => match x.attr("text:column-name").filter(|n| !n.is_empty()) {
+                Some(n) => {
+                    let n = n.to_string();
+                    if let (None, Some(u)) = (&self.doc.merge_source, x.child("form:connection-resource").and_then(|c| c.attr("xlink:href"))) {
+                        let csv = [".csv", ".tsv", ".txt"].iter().any(|e| u.to_ascii_lowercase().ends_with(e));
+                        let sheet = if csv { "" } else { x.attr("text:table-name").unwrap_or("") };
+                        self.doc.merge_source = Some(MergeSource { url: u.to_string(), sheet: sheet.to_string() });
+                    }
+                    // Shown as in Word, and not as LibreOffice does (<Name>).
+                    let text = format!("«{n}»");
+                    o.push(Ins::Field { field: Field::Merge(n), text, pc: ctx.pc.clone() });
+                }
+                None => self.inline(x, ctx, o, spacing),
+            },
+            "text:database-next" => o.push(Ins::Field { field: Field::Next, text: "«NEXT»".into(), pc: ctx.pc.clone() }),
             "text:sequence" => match x.attr("text:name").and_then(super::docx_read::sequence_name) {
                 Some(n) => field(o, Field::Sequence(n), x, ctx),
                 None => self.inline(x, ctx, o, spacing),
@@ -1124,9 +1146,14 @@ impl<'a> Reader<'a> {
     /// Where a frame or shape goes, from its anchor and its graphic style.
     fn anchor_of(&self, f: &'a E) -> Option<Anchor> {
         let anchor_type = f.attr("text:anchor-type").unwrap_or("paragraph");
-        let g = f.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
-        let gp = g.and_then(|g| g.child("style:graphic-properties"));
-        let ga = |k: &str| gp.and_then(|p| p.attr(k));
+        // The style only says what is different from its parent (`Graphics`, `OLE`…).
+        let mut chain = vec![];
+        let mut g = f.attr("draw:style-name").and_then(|s| self.style_el("graphic", s));
+        while let Some(s) = g.filter(|_| chain.len() < 10) {
+            chain.extend(s.child("style:graphic-properties"));
+            g = s.attr("style:parent-style-name").and_then(|p| self.common.get(&("graphic", p)).copied()).filter(|p| !std::ptr::eq(*p, s));
+        }
+        let ga = |k: &str| chain.iter().find_map(|p| p.attr(k));
         if anchor_type == "as-char" {
             return None;
         }
@@ -1239,21 +1266,16 @@ impl<'a> Reader<'a> {
         if let Some(i) = super::formulas::from_frame(f, self.q.as_mut()) {
             return Some(i);
         }
+        if let Some(c) = super::charts::from_frame(f, self.q.as_mut(), &mut self.charts) {
+            return Some(c.placed(width, height, anchor, description));
+        }
         // Among several versions of the image, the one we know how to paint.
         let imgs: Vec<&E> = f.children("draw:image").collect();
         let img = imgs.iter().find(|i| !is_svg(i.attr("xlink:href").unwrap_or(""))).or(imgs.first()).copied();
         if f.child("draw:object").is_some() || f.child("draw:object-ole").is_some() {
-            self.doc.warn("Los objetos incrustados (gráficos, fórmulas) se ven como imagen fija.");
+            super::charts::warn(&mut self.doc, img.is_some());
         }
-        let img = match img {
-            Some(i) => i,
-            None => {
-                if f.child("draw:object").is_some() || f.child("draw:object-ole").is_some() {
-                    self.doc.warn("Algunos objetos incrustados no se ven.");
-                }
-                return None;
-            }
-        };
+        let img = img?;
         let middle = self.middle(img)?;
         let washout = ga("draw:color-mode") == Some("watermark");
         Some(Ins::Image(Image { middle, width, height, anchor, description, washout }))
@@ -1458,6 +1480,9 @@ fn text(o: &mut Vec<Ins>, s: String, ctx: &Ctx) {
 /// The text of some pieces, to cut the one that a range index mark spans.
 fn plain(o: &[Ins]) -> String {
     o.iter().filter_map(|i| if let Ins::Text { t, .. } = i { Some(t.as_str()) } else { None }).collect()
+}
+fn page_zero(root: &E) -> bool {
+    root.attr("office:version").and_then(|v| v.parse::<f32>().ok()).is_some_and(|v| v >= 1.3)
 }
 /// An index entry from ODF's keys: `key1` is the main entry, `key2` and the text go below it.
 fn index_entry(key1: Option<&str>, key2: Option<&str>, value: &str) -> Option<Field> {

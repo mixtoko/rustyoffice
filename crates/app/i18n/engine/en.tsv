@@ -1,0 +1,619 @@
+# Messages of the engines (warnings and errors): Spanish<TAB>English. `{}` stands for any text.
+# The other languages have their own table here, with the same Spanish keys. tools/i18n_extract.py lists the missing ones.
+# Files
+El archivo está dañado ({}).	The file is damaged ({}).
+El archivo está dañado o no es válido: {}.	The file is damaged or not valid: {}.
+El archivo tiene contraseña o usa un formato antiguo con otra extensión.	The file has a password or is an old format with another extension.
+El archivo tiene contraseña.	The file has a password.
+No se pudo leer el archivo: {}.	The file could not be read: {}.
+no existe	it does not exist
+no tienes permiso	you do not have permission
+no es un documento de Office	not an Office document
+falta el documento principal	the main document is missing
+no tienes permiso para escribir en esa carpeta	you do not have permission to write in that folder
+no queda espacio en el disco	there is no space left on the disk
+el archivo es de solo lectura	the file is read-only
+no se pudo descomprimir ({})	it could not be decompressed ({})
+docProps/core.xml no es texto	docProps/core.xml is not text
+meta.xml no es texto	meta.xml is not text
+meta.xml dañado	meta.xml is damaged
+falta el elemento	the element is missing
+# Legacy formats and RTF
+no es un contenedor de Office	not an Office container
+tamaño de sector	sector size
+cadena DIFAT en bucle	looping DIFAT chain
+sin raíz	no root
+No es un documento de Word: le falta el texto.	Not a Word document: its text is missing.
+El documento de Word está dañado: le falta la tabla.	The Word document is damaged: its table is missing.
+El documento de Word está dañado: no se encuentra su texto.	The Word document is damaged: its text was not found.
+No es un documento de Word válido.	Not a valid Word document.
+Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	This is a Word 95 or older document: only Word 97 and later open.
+los comentarios no se traducen	comments are not converted
+los cuadros de texto no se traducen	text boxes are not converted
+El documento de Word es demasiado grande para abrirlo con seguridad.	The Word document is too large to open safely.
+una imagen está dañada	a picture is damaged
+una imagen no se encontró	a picture was not found
+una imagen tiene un formato desconocido	a picture has an unknown format
+las imágenes WMF, EMF y PICT no se ven	WMF, EMF and PICT pictures are not shown
+las tablas dentro de tablas se aplanan	tables inside tables are flattened
+las imágenes y formas flotantes no se traducen	floating pictures and shapes are not converted
+No es una presentación de PowerPoint.	Not a PowerPoint presentation.
+La presentación está dañada: no se encuentra su índice.	The presentation is damaged: its index was not found.
+La presentación está dañada o es de una versión anterior a PowerPoint 97.	The presentation is damaged or older than PowerPoint 97.
+alguna diapositiva está dañada	some slide is damaged
+la presentación tiene demasiadas formas: no se ven todas	the presentation has too many shapes: not all are shown
+los objetos incrustados (OLE) no se ven	embedded (OLE) objects are not shown
+los degradados se ven como color liso	gradients are shown as a solid colour
+las formas libres se ven como rectángulos	freeform shapes are shown as rectangles
+no es un documento RTF	not an RTF document
+parte del texto usa una codificación asiática antigua que no se lee	some text uses an old East Asian encoding that is not read
+el documento es demasiado grande: solo se lee una parte	the document is too large: only part of it is read
+los cuadros de texto se ven como texto normal	text boxes are shown as normal text
+los objetos incrustados se ven como imagen	embedded objects are shown as pictures
+los comentarios no se leen	comments are not read
+No es una hoja de Excel: le falta el libro.	Not an Excel file: its workbook is missing.
+{} fórmulas no se pudieron traducir y se quedan como valor	{} formulas could not be converted and are kept as values
+El archivo es demasiado grande para abrirlo con seguridad.	The file is too large to open safely.
+El libro de Excel está vacío.	The Excel workbook is empty.
+Es una hoja de Excel anterior a Excel 95: RustyOffice no sabe abrirla.	This file is older than Excel 95 and cannot be opened.
+algunos caracteres pueden salir mal (página de códigos antigua)	some characters may be wrong (old code page)
+El libro de Excel no tiene hojas.	The Excel workbook has no sheets.
+las hojas de gráfico no se traducen	chart sheets are not converted
+las macros no se ejecutan ni se conservan	macros do not run and are not kept
+las hojas de macros antiguas no se traducen	old macro sheets are not converted
+las hojas de gráfico o de macros no se traducen	chart and macro sheets are not converted
+una hoja no se pudo leer	a sheet could not be read
+los gráficos no se traducen	charts are not converted
+las imágenes no se traducen	pictures are not converted
+las formas y controles no se traducen	shapes and controls are not converted
+el formato condicional no se traduce	conditional formatting is not converted
+la validación de datos no se traduce	data validation is not converted
+la protección de la hoja no se conserva	sheet protection is not kept
+El libro de Excel no tiene hojas de cálculo que se puedan abrir.	The Excel workbook has no worksheets that can be opened.
+algunos nombres definidos no se pudieron traducir	some defined names could not be converted
+# Text documents
+este documento usa una variante de formato que aquí solo se puede ver	this document uses a format variant that can only be viewed here
+el documento está protegido contra cambios	the document is protected against changes
+no hay texto que editar	there is no text to edit
+el cursor no está en un texto que se pueda editar	the cursor is not in editable text
+ese campo no se puede borrar aquí	that field cannot be deleted here
+los saltos de página y de columna van en el texto del documento	page and column breaks go in the document text
+eso es solo para hojas de cálculo	that is only for spreadsheets
+el documento usa una variante de formato que no se puede ampliar	the document uses a format variant that cannot be extended
+la tabla tiene celdas combinadas: sus columnas no se cambian aquí	the table has merged cells: its columns cannot be changed here
+el documento se quedaría sin texto	the document would be left without text
+al comprobar el archivo no salía lo mismo; no se ha tocado el original	checking the file did not give the same content; the original was not touched
+lectura rápida distinta al partir	quick reading differs when splitting
+lectura rápida distinta	quick reading differs
+no se encuentra el párrafo	the paragraph was not found
+la expresión regular no es válida	the regular expression is not valid
+sección no válida	invalid section
+el documento no tiene cuerpo	the document has no body
+lista no válida	invalid list
+el cursor no está en una tabla	the cursor is not in a table
+no se puede poner la imagen aquí	the picture cannot go here
+No hay entradas de índice: márcalas con Insertar > Entrada de índice.	No index entries: mark them with Insert > Index Entry.
+escribe el texto de la entrada	type the text of the entry
+el índice va fuera de tablas y cuadros	the index goes outside tables and frames
+pon el cursor en una celda de una tabla	put the cursor in a table cell
+no se encuentra la tabla	the table was not found
+no hay cambios registrados	there are no tracked changes
+no hay nada que pegar	there is nothing to paste
+no se puede leer una parte del documento	a part of the document cannot be read
+no se puede leer una parte nueva	a new part cannot be read
+ese comentario ya no está	that comment is no longer there
+no hay comentarios	there are no comments
+el documento tiene una parte suelta con ese nombre	the document has a loose part with that name
+elige el texto que quieres comentar	select the text to comment on
+no se pueden leer los estilos	the styles cannot be read
+no existe ese estilo	that style does not exist
+Elige primero el texto	Select the text first
+Un estilo no puede basarse en sí mismo	A style cannot be based on itself
+Solo se borran los estilos creados a mano	Only custom styles can be deleted
+no se puede poner la ecuación aquí	the equation cannot go here
+no se encuentra la ecuación	the equation was not found
+dibujo no válido	invalid drawing
+el objeto está en línea con el texto: elige antes otro ajuste	the object is in line with the text: choose another wrapping first
+el cursor no está en el documento	the cursor is not in the document
+No hay leyendas de este tipo.	There are no captions of this kind.
+esa dirección no vale: pon una web (https://…), un correo o un marcador	that address is not valid: use a web page (https://…), an email or a bookmark
+no se encuentra el enlace	the link was not found
+ese marcador ya no está	that bookmark is no longer there
+ya hay un marcador «{}»	there is already a bookmark “{}”
+el enlace tiene que estar dentro de un párrafo	the link must be inside one paragraph
+ahí no hay ningún enlace	there is no link there
+el campo no tiene nombre	the field has no name
+no se puede poner un campo aquí	a field cannot go here
+las notas solo se ponen en el texto del documento	notes can only go in the document text
+no se encuentra el objeto	the object was not found
+no se encuentra el párrafo del objeto	the object's paragraph was not found
+este objeto no tiene borde	this object has no border
+solo las formas tienen relleno	only shapes have a fill
+forma no válida	invalid shape
+imagen no válida	invalid picture
+no se puede poner aquí	it cannot go here
+solo las formas llevan texto	only shapes hold text
+ese objeto no se puede cambiar aquí	that object cannot be changed here
+los objetos en línea se mueven con el texto	inline objects move with the text
+no puede quedar sin nada que ver	something must stay visible
+solo se recortan las imágenes	only pictures can be cropped
+eso no es una imagen	that is not a picture
+ese objeto no se puede borrar aquí	that object cannot be deleted here
+solo se llevan así los objetos en línea	only inline objects can be moved that way
+solo se mueven los títulos del cuerpo	only headings in the body can be moved
+eso no es un título	that is not a heading
+no hay otro capítulo encima	there is no other chapter above
+no hay otro capítulo debajo	there is no other chapter below
+el capítulo cruza un cambio de sección	the chapter crosses a section break
+no se pueden leer los ajustes	the settings cannot be read
+la lista no está en el documento	the list is not in the document
+el párrafo no está en el documento	the paragraph is not in the document
+no hay una lista anterior que seguir	there is no previous list to continue
+ese tamaño de papel no es válido	that paper size is not valid
+los márgenes no dejan sitio para el texto	the margins leave no room for text
+pon el cursor en un párrafo	put the cursor in a paragraph
+el párrafo no está en una lista	the paragraph is not in a list
+escribe el texto de la marca de agua	type the watermark text
+no se puede partir aquí	it cannot be split here
+no hay sección	there is no section
+el salto de sección va en el texto, fuera de tablas	section breaks go in the text, outside tables
+esta tabla tiene una estructura que no se puede cambiar aquí	this table has a structure that cannot be changed here
+elige celdas de una misma tabla	select cells of the same table
+elige varias celdas de una misma fila o de una misma columna	select several cells of the same row or column
+fila no válida	invalid row
+celda no válida	invalid cell
+las filas no tienen esa celda	the rows do not have that cell
+esa celda no está combinada	that cell is not merged
+anchos no válidos	invalid widths
+la tabla tiene celdas combinadas en vertical: no se puede ordenar	the table has vertically merged cells: it cannot be sorted
+solo se convierten párrafos del cuerpo, fuera de las tablas	only body paragraphs outside tables can be converted
+en lo elegido hay algo que no es un párrafo de texto	the selection has something that is not a text paragraph
+estilo de tabla desconocido	unknown table style
+el cursor no está en una fila	the cursor is not in a row
+el cursor está en la primera fila: no hay nada que dividir	the cursor is in the first row: there is nothing to split
+no hay otra tabla justo después	there is no other table right after
+la letra capital no tiene párrafo	the drop cap has no paragraph
+la letra capital va en un párrafo del texto, fuera de tablas	drop caps go in a text paragraph, outside tables
+desactiva el control de cambios para poner o quitar la letra capital	turn off track changes to add or remove the drop cap
+el párrafo no empieza por texto	the paragraph does not start with text
+este documento usa una variante de formato que aquí no se puede combinar	this document uses a format variant that cannot be merged here
+el documento tiene caracteres de uso privado que no se pueden combinar	the document has private use characters that cannot be merged
+no hay registros elegidos	no records are selected
+el resultado sería demasiado grande: elige menos registros	the result would be too large: select fewer records
+Imagen no encontrada	Picture not found
+Imagen {} no compatible	Unsupported {} picture
+imagen {} no compatible	unsupported {} picture
+Objeto no compatible	Unsupported object
+{}: no visible	{}: not shown
+no es un documento de Word	not a Word document
+contenido demasiado anidado, no visible	content nested too deep, not shown
+contenido incrustado no visible	embedded content not shown
+campo sin cerrar: puede faltar o sobrar texto	unclosed field: text may be missing or extra
+imagen externa no descargada	external picture not downloaded
+objeto incrustado no visible	embedded object not shown
+forma antigua no visible	old shape not shown
+control de cambios mostrado como aceptado	tracked changes shown as accepted
+texto vertical de tabla mostrado en horizontal	vertical table text shown horizontally
+tabla flotante colocada en el texto	floating table placed in the text
+no se pudo leer una cabecera o un pie	a header or footer could not be read
+las macros no se ejecutan	macros do not run
+número no válido: {}	invalid number: {}
+celda no válida: {}	invalid cell: {}
+{} necesita un valor	{} needs a value
+carácter no válido en la fórmula: {}	invalid character in the formula: {}
+función desconocida: {}	unknown function: {}
+fórmula demasiado larga	formula too long
+fórmula demasiado anidada	formula nested too deep
+división entre cero	division by zero
+falta un paréntesis	missing parenthesis
+fórmula incompleta	incomplete formula
+no hay números que promediar	there are no numbers to average
+la fórmula está vacía	the formula is empty
+sobra algo al final de la fórmula	unexpected text at the end of the formula
+el resultado no es un número	the result is not a number
+# OpenDocument spreadsheets
+referencias a otros archivos	references to other files
+referencia rara	unusual reference
+falta cerrar un corchete	missing closing bracket
+operaciones múltiples de LibreOffice	LibreOffice multiple operations
+referencias a otros libros	references to other workbooks
+referencias a tablas de Excel	Excel table references
+faltan comillas	missing quotes
+nombres de una hoja concreta	names local to a sheet
+fórmula sin signo igual	formula without an equals sign
+la función {} solo existe en LibreOffice	the function {} only exists in LibreOffice
+XML vacío	empty XML
+No se pudo crear el libro: {}	The workbook could not be created: {}
+No se pudieron leer los ajustes de la vista.	The view settings could not be read.
+Los estilos estaban dañados: se usan los de por defecto.	The styles were damaged: the default ones are used.
+No es una hoja de cálculo de OpenDocument.	Not an OpenDocument spreadsheet.
+El archivo no es una hoja de cálculo.	The file is not a spreadsheet.
+Las tablas dinámicas se ven como datos normales y no se conservan al guardar.	Pivot tables are shown as plain data and are not kept when saving.
+Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Some sheet names were shortened or lost characters that Excel does not allow.
+Alguna hoja llega a la última fila.	Some sheet reaches the last row.
+Se omitió el formato de algunas celdas vacías.	The formatting of some empty cells was left out.
+La hoja es demasiado grande: faltan filas.	The sheet is too large: rows are missing.
+No se conservan algunas filas ocultas vacías.	Some empty hidden rows are not kept.
+Se omitió el formato de algunas filas vacías.	The formatting of some empty rows was left out.
+Las formas y dibujos de LibreOffice no se ven.	LibreOffice shapes and drawings are not shown.
+Algún gráfico es de un tipo que no se puede mostrar.	A chart is of a type that cannot be shown.
+Hay demasiados gráficos: faltan algunos.	There are too many charts: some are missing.
+Las imágenes incrustadas en un ODS plano no se ven.	Pictures embedded in a flat ODS are not shown.
+Algún rango con nombre no se pudo traducir.	Some named range could not be converted.
+Falta alguna imagen dentro del archivo.	Some picture is missing from the file.
+La hoja de cálculo no tiene ninguna hoja.	The spreadsheet has no sheets.
+Alguna validación de datos no se pudo traducir.	Some data validation could not be converted.
+Algún formato condicional no se pudo traducir.	Some conditional formatting could not be converted.
+Algún formato condicional por fechas no se pudo traducir.	Some date-based conditional formatting could not be converted.
+Hay fórmulas que no se pueden traducir ({}): se queda su último valor.	Some formulas cannot be converted ({}): their last value is kept.
+no es un libro de Excel	not an Excel workbook
+el libro no tiene hojas	the workbook has no sheets
+No se pudo crear el ODS: {}	The ODS could not be created: {}
+Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Some formulas cannot be saved in ODS ({}): their value is saved.
+Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	An Excel protection password cannot be saved in ODS: the workbook structure stays protected without a password.
+Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	An Excel protection password cannot be saved in ODS: the sheet stays protected without a password.
+Algún nombre definido no se pudo traducir.	Some defined name could not be converted.
+Las hojas de gráfico y de macros no se guardan en ODS.	Chart and macro sheets are not saved in ODS.
+Los hilos de comentarios se guardan como notas simples.	Comment threads are saved as plain notes.
+Las tablas dinámicas se guardan como datos normales.	Pivot tables are saved as plain data.
+Las tablas de Excel se guardan como rangos normales.	Excel tables are saved as plain ranges.
+Las tablas de datos de Excel se guardan como valores.	Excel data tables are saved as values.
+Algún formato condicional no se pudo guardar en ODS.	Some conditional formatting could not be saved in ODS.
+Las formas de Excel no se guardan en ODS.	Excel shapes are not saved in ODS.
+Algún gráfico no se pudo guardar en ODS.	A chart could not be saved in ODS.
+# OpenDocument presentations and drawings
+un dibujo no tiene páginas ocultas: se ven todas	a drawing has no hidden pages: all are shown
+las transiciones no se guardan en un dibujo	transitions are not saved in a drawing
+las notas del orador no se guardan en un dibujo	speaker notes are not saved in a drawing
+los pies, fechas y números de página no se guardan en un dibujo	footers, dates and page numbers are not saved in a drawing
+El archivo es demasiado grande.	The file is too large.
+No es un dibujo ni una presentación de ODF.	Not an ODF drawing or presentation.
+El archivo tiene demasiadas imágenes incrustadas.	The file has too many embedded pictures.
+El archivo está dañado o no es una presentación.	The file is damaged or not a presentation.
+XML dañado	damaged XML
+XML con DOCTYPE	XML with a DOCTYPE
+XML demasiado grande o profundo	XML too large or too deep
+no es una presentación ni un dibujo	not a presentation or a drawing
+la forma «{}» se ve como un rectángulo	the shape “{}” is shown as a rectangle
+el tamaño de la página no cabe en el motor y se ha ajustado	the page size is out of range and was adjusted
+solo se convierten las primeras 5000 diapositivas	only the first 5000 slides are converted
+las páginas con otro tamaño usan el de la primera	pages of another size use that of the first one
+algunas animaciones se cambian por la más parecida	some animations are replaced with the closest one
+hay demasiadas formas en una diapositiva	there are too many shapes on a slide
+los objetos 3D no se convierten	3D objects are not converted
+los controles no se convierten	controls are not converted
+las imágenes enlazadas fuera del archivo no se convierten	pictures linked outside the file are not converted
+los objetos y vídeos sin imagen de muestra no se convierten	objects and videos without a preview picture are not converted
+El archivo no es una presentación de PowerPoint.	The file is not a PowerPoint presentation.
+alguna diapositiva está dañada y sale vacía	some slide is damaged and comes out empty
+las tramas de relleno se ven como color liso	pattern fills are shown as a solid colour
+hay demasiadas formas	there are too many shapes
+los grupos girados salen sin girar	rotated groups come out unrotated
+la tinta dibujada a mano no se convierte	hand-drawn ink is not converted
+alguna imagen enlazada o dañada no se convierte	some linked or damaged picture is not converted
+los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	videos and sounds linked outside the file become a still picture
+los objetos incrustados se convierten en imágenes	embedded objects are converted to pictures
+algún gráfico no se puede convertir	a chart cannot be converted
+los diagramas SmartArt no se convierten	SmartArt diagrams are not converted
+algún objeto incrustado no se convierte	some embedded object is not converted
+los estilos de tabla se aproximan	table styles are approximated
+el SVG define entidades propias	the SVG defines its own entities
+no es un archivo SVG	not an SVG file
+el SVG está dañado	the SVG is damaged
+el SVG no tiene formas que se puedan importar	the SVG has no shapes that can be imported
+# OpenDocument text
+El ODT escrito no se puede releer: {}	The ODT written cannot be read back: {}
+La conversión a ODT perdería texto: no se ha guardado.	Converting to ODT would lose text: it was not saved.
+No se pudo empaquetar: {}	It could not be packed: {}
+No es un documento de Word.	Not a Word document.
+XML dañado: {}	damaged XML: {}
+instrucción sin cerrar	unclosed instruction
+cierre de más	extra closing tag
+La alineación vertical de la página no se guarda en ODT.	Vertical page alignment is not saved in ODT.
+Hay contenido incrustado de otro formato que no se ve.	There is embedded content of another format that is not shown.
+Las ecuaciones se convierten en texto sencillo.	Equations are converted to plain text.
+Las formas de dibujo no se guardan en ODT.	Drawing shapes are not saved in ODT.
+Algún gráfico no se pudo guardar en ODT.	A chart could not be saved in ODT.
+Los diagramas SmartArt no se guardan en ODT.	SmartArt diagrams are not saved in ODT.
+El documento está anidado demasiado hondo.	The document is nested too deep.
+El documento es demasiado grande.	The document is too large.
+No es un documento de texto ODF.	Not an ODF text document.
+Las macros no se ejecutan ni se conservan al guardar.	Macros do not run and are not kept when saving.
+Las secciones ocultas no se muestran.	Hidden sections are not shown.
+Los índices se ven como texto: no se actualizan.	Indexes are shown as text: they do not update.
+Las formas de dibujo no se ven.	Drawing shapes are not shown.
+Los objetos incrustados se ven como imagen fija.	Embedded objects are shown as still pictures.
+Algunos objetos incrustados no se ven.	Some embedded objects are not shown.
+Las imágenes enlazadas fuera del documento no se ven.	Pictures linked outside the document are not shown.
+Una tabla tiene demasiadas filas: se ha cortado.	A table has too many rows: it was cut.
+# Charts
+gráfico de un tipo no compatible	unsupported chart type
+Gráfico no compatible	Unsupported chart
+eje secundario de gráfico no visible	secondary chart axis not shown
+gráfico 3D mostrado en plano	3D chart shown flat
+gráfico mostrado con un tipo parecido	chart shown with a similar type
+línea de tendencia no visible	trend line not shown
+gráfico sin datos guardados	chart without saved data
+# Presentations
+no se puede	it cannot be done
+esa forma no tiene animación	that shape has no animation
+ese efecto no anima ninguna forma	that effect does not animate any shape
+esa forma no se puede usar	that shape cannot be used
+las animaciones de esta diapositiva tienen identificadores dañados	the animations of this slide have damaged identifiers
+elige una forma para animarla	select a shape to animate
+es el primer efecto: no hay otro antes	this is the first effect: there is none before
+no hay ese efecto	that effect does not exist
+esa forma no tiene texto	that shape has no text
+esta diapositiva no tiene animaciones	this slide has no animations
+esta presentación usa una variante de formato que aquí solo se puede ver	this presentation uses a format variant that can only be viewed here
+la lista de diapositivas está dañada	the list of slides is damaged
+falta una diapositiva	a slide is missing
+tiene demasiadas diapositivas para editarla	it has too many slides to edit
+la diapositiva está dañada	the slide is damaged
+la diapositiva {} está dañada	slide {} is damaged
+una presentación necesita al menos una diapositiva	a presentation needs at least one slide
+no hay nada que copiar	there is nothing to copy
+en esta forma no se puede escribir	you cannot type in this shape
+no existe esa diapositiva	that slide does not exist
+la forma ya no está	the shape is no longer there
+la presentación no tiene diseños	the presentation has no layouts
+falta el patrón de notas	the notes master is missing
+diapositiva dañada	damaged slide
+el título ya no está	the title is no longer there
+la página está dañada	the page is damaged
+la forma está dañada	the shape is damaged
+no es un grupo	not a group
+no se entienden las formas copiadas	the copied shapes are not understood
+esta tabla tiene celdas combinadas y aún no se pueden añadir ni quitar filas o columnas	this table has merged cells: rows and columns cannot be added or removed yet
+ese giro no vale	that rotation is not valid
+esta forma no se puede girar	this shape cannot be rotated
+no es una tabla	not a table
+no existe esa fila	that row does not exist
+una tabla necesita al menos una fila	a table needs at least one row
+no existe esa columna	that column does not exist
+una tabla necesita al menos una columna	a table needs at least one column
+Imagen no compatible	Unsupported picture
+elige antes un conector	select a connector first
+elige antes una forma con relleno	select a shape with a fill first
+ese tamaño de página no vale	that page size is not valid
+ya hay otra página con ese nombre	there is already another page with that name
+elige antes una forma	select a shape first
+cada presentación personalizada necesita un nombre	every custom slide show needs a name
+ese sitio no vale	that place is not valid
+no es una línea	not a line
+hacen falta al menos dos puntos	at least two points are needed
+esa forma no vale	that shape is not valid
+para agrupar hacen falta dos formas o más	grouping needs two or more shapes
+los marcadores de posición no se pueden agrupar	placeholders cannot be grouped
+son demasiados datos para copiar	there is too much data to copy
+las formas copiadas usan algo que no se puede pegar aquí	the copied shapes use something that cannot be pasted here
+formas demasiado anidadas, no visibles	shapes nested too deep, not shown
+hay demasiadas formas: no se ven todas	there are too many shapes: not all are shown
+trazos a mano, no visibles	hand-drawn strokes, not shown
+SmartArt: se ven sus textos, no su forma	SmartArt: its text is shown, not its shape
+objeto incrustado, no visible	embedded object, not shown
+la forma {} se ve como un rectángulo	the shape {} is shown as a rectangle
+# Spelling and dictionaries
+lo que se escribe debe ser una sola palabra, sin espacios	what is typed must be a single word, without spaces
+ese reemplazo no vale	that replacement is not valid
+no hay patrones de separación	there are no hyphenation patterns
+catálogo sin versión	catalog without a version
+catálogo: línea {} no válida	catalog: invalid line {}
+paquete no válido	invalid package
+el archivo es demasiado grande	the file is too large
+la extensión tiene demasiados archivos	the extension has too many files
+la extensión es demasiado grande	the extension is too large
+la extensión no contiene diccionarios	the extension has no dictionaries
+no es una extensión de LibreOffice (.oxt) válida	not a valid LibreOffice extension (.oxt)
+código de idioma no válido	invalid language code
+no es una carpeta de diccionarios	not a dictionary folder
+dirección no válida	invalid address
+la descarga es más grande de lo esperado	the download is larger than expected
+sin conexión: no se puede llegar al servidor de diccionarios	offline: the dictionary server cannot be reached
+la descarga tardó demasiado o se quedó parada	the download took too long or stalled
+conexión segura rechazada (certificado)	secure connection rejected (certificate)
+no se encuentra el programa curl para descargar	the curl program was not found, needed to download
+{} no coincide con el catálogo: descarga dañada o cambiada	{} does not match the catalog: damaged or altered download
+{} es demasiado grande	{} is too large
+{} está dañado	{} is damaged
+{} no es un archivo de diccionario válido	{} is not a valid dictionary file
+el servidor no tiene ese archivo ({})	the server does not have that file ({})
+no se pudo descargar: {}	it could not be downloaded: {}
+diccionario demasiado grande	dictionary too large
+diccionario dañado: {}	damaged dictionary: {}
+no hay diccionario para {}	there is no dictionary for {}
+codificación {} no admitida	unsupported encoding {}
+esa palabra no se puede añadir	that word cannot be added
+no se ha podido guardar el diccionario personal: {}	the personal dictionary could not be saved: {}
+no hay corrector del sistema	there is no system spell checker
+corrector del sistema desactivado	system spell checker turned off
+el corrector del sistema falló	the system spell checker failed
+el corrector del sistema no responde	the system spell checker does not respond
+Windows no tiene corrector para {}	Windows has no spell checker for {}
+Windows no tiene corrector ortográfico	Windows has no spell checker
+el diccionario de sinónimos está vacío	the thesaurus is empty
+el diccionario de sinónimos no dice su codificación	the thesaurus does not say its encoding
+entrada vacía	empty entry
+entrada no válida	invalid entry
+# Spreadsheets
+la hoja no tiene celdas	the sheet has no cells
+codificación no compatible para editar	unsupported encoding for editing
+hoja no válida	invalid sheet
+regla de formato condicional no compatible	unsupported conditional formatting rule
+el CSV supera el tamaño de una hoja y se muestra cortado	the CSV is larger than a sheet and is shown cut
+El archivo es demasiado grande	The file is too large
+El incremento no vale	The increment is not valid
+Son demasiadas celdas: elige hasta dónde o pon un límite	Too many cells: choose how far or set a limit
+Son demasiadas celdas de una vez	Too many cells at once
+La primera celda tiene que ser un número o una fecha	The first cell must be a number or a date
+No se puede ordenar con celdas combinadas	Merged cells cannot be sorted
+Elige al menos una columna	Select at least one column
+Quita antes el filtro	Remove the filter first
+Elige una sola columna	Select a single column
+No hay nada que separar con eso	There is nothing to split with that
+La hoja está protegida: estas celdas no se pueden cambiar	The sheet is protected: these cells cannot be changed
+Esta celda es parte de una fórmula matricial y no se puede cambiar aquí	This cell is part of an array formula and cannot be changed here
+Las tablas dinámicas no se pueden cambiar aquí	Pivot tables cannot be changed here
+Es la cabecera de una tabla: para cambiarla usa «Ver con LibreOffice» o Excel	This is a table header: use “View with LibreOffice” or Excel to change it
+Una celda admite como mucho 32.767 caracteres	A cell holds at most 32,767 characters
+Hay fórmulas que usan estas celdas: no se pueden mover a otra hoja	Some formulas use these cells: they cannot move to another sheet
+Estas fórmulas usan celdas de su hoja: cópialas en vez de moverlas	These formulas use cells of their sheet: copy them instead of moving them
+Hay nombres, gráficos o reglas que usan estas celdas: no se pueden mover a otra hoja	Some names, charts or rules use these cells: they cannot move to another sheet
+Un CSV no guarda formatos: guárdalo como Excel para dárselos	A CSV does not keep formatting: save it as Excel to add it
+Selecciona varias celdas para combinarlas	Select several cells to merge them
+Las celdas de una tabla no se pueden combinar	Cells of a table cannot be merged
+Al combinar solo quedaría el primer dato: vacía antes las demás celdas	Merging would keep only the first value: clear the other cells first
+La selección corta otras celdas combinadas	The selection cuts through other merged cells
+Excel no admite más de 255 caracteres ahí	Excel does not allow more than 255 characters there
+Es demasiado para inmovilizarlo	That is too much to freeze
+La comprobación ha fallado en {} y no se ha guardado nada	The check failed at {} and nothing was saved
+el número de hojas	the number of sheets
+Eso no es un gráfico	That is not a chart
+este gráfico no se puede cambiar	this chart cannot be changed
+no se encuentra el gráfico	the chart was not found
+No se sabe de dónde salen los datos de este gráfico: elige el rango	The source of this chart's data is not known: select the range
+No hay una hoja «{}»	There is no sheet “{}”
+Son de 1 a 500 elementos	Between 1 and 500 items
+No hay ningún filtro	There is no filter
+El filtro de una tabla todavía no se puede cambiar aquí	The filter of a table cannot be changed here yet
+Un filtro lleva una o dos condiciones	A filter takes one or two conditions
+El porcentaje va de 1 a 100	The percentage goes from 1 to 100
+Ese filtro no se sabe aplicar	That filter is not supported
+Esa columna está fuera del filtro	That column is outside the filter
+Hay otra columna con un filtro especial (por color, por condición…) que aquí no se sabe aplicar	Another column has a special filter (by colour, by condition…) that is not supported here
+no existe la función {}	there is no function called {}
+{} todavía no se puede escribir en RustyOffice	{} cannot be typed in RustyOffice yet
+la fórmula no está bien escrita	the formula is not written correctly
+La celda de la fórmula tiene que tener una fórmula	The formula cell must contain a formula
+La celda variable tiene que tener un valor, no una fórmula	The variable cell must contain a value, not a formula
+Escribe el valor buscado	Type the target value
+Elige los datos, con o sin títulos	Select the data, with or without headings
+Son demasiadas columnas: elige como mucho 200	Too many columns: select at most 200
+La fórmula no cambia con esa celda	The formula does not change with that cell
+La fórmula da error cerca de la solución	The formula gives an error near the solution
+No se ha llegado a una solución tras muchos intentos	No solution was reached after many attempts
+No se ha encontrado ningún valor que dé ese resultado	No value was found that gives that result
+Escribe a dónde lleva el enlace	Type where the link goes
+Escribe la celda o el nombre al que lleva	Type the cell or name it goes to
+Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Only web (http, https), email (mailto) or workbook (#Sheet!A1) links are allowed
+Un CSV no guarda enlaces: guárdalo como Excel	A CSV does not keep links: save it as Excel
+Escribe un nombre	Type a name
+Un nombre admite como mucho 255 caracteres	A name holds at most 255 characters
+Un nombre empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	A name starts with a letter or “_” and has only letters, numbers, “_” and dots
+Ese nombre se confunde con una celda o un valor	That name looks like a cell or a value
+Ese nombre está reservado	That name is reserved
+Un CSV no guarda nombres: guárdalo como Excel	A CSV does not keep names: save it as Excel
+No existe esa hoja	That sheet does not exist
+Escribe a qué se refiere el nombre	Type what the name refers to
+Ya hay un nombre así en ese ámbito	There is already such a name in that scope
+Ese nombre ya no existe	That name no longer exists
+Esa celda no tiene comentario	That cell has no comment
+Un CSV no guarda comentarios: guárdalo como Excel	A CSV does not keep comments: save it as Excel
+Es un comentario con respuestas: cámbialo en Excel	This comment has replies: change it in Excel
+Esta hoja tiene un dibujo de notas que RustyOffice no sabe cambiar	This sheet has a notes drawing that cannot be changed here
+Un CSV no guarda grupos: guárdalo antes como Excel	A CSV does not keep groups: save it as Excel first
+Como mucho se agrupan 7 niveles	At most 7 levels can be grouped
+Son demasiadas filas de una vez	Too many rows at once
+Esas filas no están agrupadas	Those rows are not grouped
+Esas columnas no están agrupadas	Those columns are not grouped
+Aquí no hay ningún grupo	There is no group here
+No hay grupos que quitar	There are no groups to remove
+Elige una tabla con títulos y al menos una fila de datos	Select a table with headings and at least one data row
+Elige al menos una columna que totalizar	Select at least one column to total
+Las columnas tienen que ser de la tabla	The columns must belong to the table
+Salen más de {} grupos: ordena antes la tabla por esa columna	There would be more than {} groups: sort the table by that column first
+Escribe de 1 a 999 páginas de ancho o de alto	Type 1 to 999 pages wide or tall
+La escala va del 10 % al 400 %	The scale goes from 10% to 400%
+Un CSV no guarda cómo se imprime: guárdalo como Excel	A CSV does not keep print settings: save it as Excel
+Esas filas o columnas no existen	Those rows or columns do not exist
+Ahí no puede empezar una página	A page cannot start there
+Son demasiados saltos de página	Too many page breaks
+No hay hojas	There are no sheets
+La tabla dinámica usa un campo que ya no está en el origen	The pivot table uses a field that is no longer in the source
+La tabla dinámica saldría demasiado grande: pon menos campos en filas o columnas	The pivot table would be too large: use fewer row or column fields
+No se encuentra la tabla dinámica	The pivot table was not found
+La tabla dinámica no tiene caché	The pivot table has no cache
+La tabla dinámica no dice dónde está	The pivot table does not say where it is
+Ahí no hay ninguna tabla dinámica	There is no pivot table there
+Elige un elemento de las filas o de las columnas	Select an item of the rows or columns
+La tabla dinámica no cabe ahí	The pivot table does not fit there
+La tabla dinámica no puede pisar sus datos de origen	The pivot table cannot overwrite its source data
+Ahí ya hay otra tabla dinámica	There is already another pivot table there
+Ahí hay una tabla o celdas combinadas: elige otro sitio	There is a table or merged cells there: choose another place
+El sitio de la tabla dinámica no está vacío: elige otra celda	The place for the pivot table is not empty: choose another cell
+Guarda antes el CSV como Excel para hacer tablas dinámicas	Save the CSV as Excel first to make pivot tables
+Ese elemento no tiene más detalle	That item has no more detail
+La hoja de origen ya no existe	The source sheet no longer exists
+El origen de la tabla dinámica ya no existe	The source of the pivot table no longer exists
+El origen de la tabla dinámica no es un rango	The source of the pivot table is not a range
+El origen necesita una fila de títulos y al menos una de datos	The source needs a heading row and at least one data row
+El origen tiene demasiadas columnas	The source has too many columns
+Cada columna del origen necesita un título distinto en su primera fila	Every source column needs a different heading in its first row
+Pon al menos un campo en filas, columnas o valores	Add at least one field to rows, columns or values
+La tabla dinámica no dice de dónde salen sus datos	The pivot table does not say where its data comes from
+Un valor de la tabla dinámica usa un campo que no existe	A pivot table value uses a field that does not exist
+Esta tabla dinámica usa una función que no se conoce aquí	This pivot table uses a function that is not supported here
+Esta tabla dinámica {}: no se puede rehacer aquí	This pivot table {}: it cannot be rebuilt here
+toma sus datos de fuera del libro	takes its data from outside the workbook
+no coincide con los títulos de su origen	does not match the headings of its source
+enseña los valores como porcentajes o diferencias	shows values as percentages or differences
+está vacía	is empty
+La contraseña no es correcta	The password is not correct
+Esta protección usa un cifrado que RustyOffice no conoce: quítala en Excel o Calc	This protection uses an unknown encryption: remove it in Excel or Calc
+Un CSV no se puede proteger	A CSV cannot be protected
+La hoja ya está protegida	The sheet is already protected
+La estructura del libro ya está protegida	The workbook structure is already protected
+La estructura del libro está protegida	The workbook structure is protected
+hoja de derecha a izquierda mostrada al revés	right-to-left sheet shown reversed
+controles u objetos incrustados no visibles	embedded controls or objects not shown
+no se pudieron leer las imágenes y gráficos	the pictures and charts could not be read
+flechas y líneas no visibles	arrows and lines not shown
+formato de número no reconocido	unknown number format
+no se pudieron leer todos los textos	not all texts could be read
+hoja demasiado grande: se muestra incompleta	sheet too large: shown incomplete
+hoja dañada, se muestra lo que se pudo leer ({})	damaged sheet, showing what could be read ({})
+{} fórmulas sin resultado guardado, calculadas al abrir	{} formulas without a saved result, calculated on opening
+{} fórmulas sin resultado guardado: se muestra la fórmula	{} formulas without a saved result: the formula is shown
+Imagen dañada	Damaged picture
+Grupo de formas	Group of shapes
+{} no visible	{} not shown
+Rango no válido	Invalid range
+Esta hoja tiene notas que RustyOffice no sabe mover	This sheet has notes that RustyOffice cannot move
+Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Too many separate groups of rows: sort by that column first, or remove the filter
+En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	Rows cannot be inserted or deleted in a CSV yet: save it as Excel
+Son demasiadas de una vez	Too many at once
+La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	The sheet is protected: there are locked cells in what would be deleted
+No cabe en la hoja	It does not fit in the sheet
+Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Remove the filter first: columns cannot be inserted or deleted inside it
+El nombre de la hoja debe tener entre 1 y 31 caracteres	The sheet name must have 1 to 31 characters
+El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	The sheet name cannot contain [ ] : * ? / \\ or start or end with an apostrophe
+Ya hay una hoja con ese nombre	There is already a sheet with that name
+Un CSV solo tiene una hoja, sin nombre propio	A CSV has a single sheet, without its own name
+Un CSV solo tiene una hoja: guárdalo como Excel para añadir más	A CSV has a single sheet: save it as Excel to add more
+Un CSV solo tiene una hoja	A CSV has a single sheet
+El libro necesita al menos una hoja a la vista	The workbook needs at least one visible sheet
+El libro tiene tablas dinámicas: esta operación no se puede hacer aquí	The workbook has pivot tables: this cannot be done here
+{}: esta operación no se puede hacer aquí	{}: this cannot be done here
+Movería una tabla dinámica	It would move a pivot table
+Cortaría una fórmula matricial	It would cut an array formula
+Rompería una tabla	It would break a table
+estilos dañados	damaged styles
+El libro ya tiene demasiados formatos distintos	The workbook already has too many different formats
+No hay ningún estilo «{}»	There is no style “{}”
+Un CSV no guarda colores	A CSV does not keep colours
+Esta hoja tiene contraseña	This sheet has a password
+Un CSV no guarda el área de impresión	A CSV does not keep the print area
+Son demasiados trozos de validación	Too many validation pieces
+la hoja «{}»	the sheet “{}”
+no se pudieron leer {}	{} could not be read
+los estilos	the styles
+las listas	the lists
+los ajustes	the settings
+las notas	the notes
+Conector con flecha	Arrow connector
+Sin transición	No transition
+la celda {}{} de «{}»	cell {}{} of “{}”
+no se encuentra la fila	the row was not found
+El formato de los campos de combinación no se guarda en ODT.	The format of merge fields is not saved in ODT.
+los sonidos que están fuera del archivo no se convierten	sounds outside the file are not converted
+ese efecto no es una trayectoria	that effect is not a motion path

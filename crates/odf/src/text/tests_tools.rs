@@ -133,3 +133,71 @@ fn frame_side_and_position_both_ways() {
     assert_eq!((p.h.0, p.side), (RelativeTo::Page, WrapSide::Right));
     assert!((p.h.1 - 72.).abs() < 0.5, "{p:?}");
 }
+
+#[test]
+fn labels_with_merge_fields_both_ways() {
+    use document::mailings::{lines, Fill, LABELS};
+    use document::merge::Origin;
+    let sheet = LABELS[4]; // 2 x 7 with a gap
+    let q = sheet.document(document::blank::template(), &lines("«Nombre»\n«Primer apellido»", 9.), Fill::Records, false).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let source = Origin { path: "/datos/mi gente.xlsx".into(), sheet: Some("Hoja1".into()) };
+    e.set_merge_source(Some(&source)).unwrap();
+    let docx = e.bytes().unwrap();
+    let o = from_docx(&docx).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    well_formed(&o.bytes);
+    let c = part(&o.bytes, "content.xml");
+    assert_eq!(c.matches("<text:database-next ").count(), 13, "{c}");
+    assert_eq!(c.matches("text:column-name=\"Primer apellido\"").count(), 14);
+    assert!(c.contains("text:database-name=\"mi gente\" text:table-name=\"Hoja1\""), "{c}");
+    let back = to_docx(&o.bytes).unwrap().bytes;
+    let mut f = editor(&back);
+    // Still a sheet of labels, with the same fields and data.
+    assert_eq!(f.label_count(), Some(14));
+    assert_eq!(f.merge_source(), Some(source));
+    let names = |e: &Editor| e.merge_fields().into_iter().map(|c| (c.field.name, c.ahead)).collect::<Vec<_>>();
+    assert_eq!(names(&f), names(&e));
+    // And the same measures.
+    let table = |e: &Editor| match &e.doc.sections[0].blocks[0] {
+        document::Block::Table(t) => (t.grid.clone(), t.rows.iter().map(|r| (r.height, r.exact)).collect::<Vec<_>>()),
+        _ => panic!(),
+    };
+    let (a, b) = (table(&e), table(&f));
+    assert!(a.0.iter().zip(&b.0).all(|(x, y)| (x - y).abs() < 0.06) && a.0.len() == b.0.len(), "{a:?} {b:?}");
+    assert!(a.1.iter().zip(&b.1).all(|(x, y)| (x.0 - y.0).abs() < 0.06 && x.1 && y.1) && a.1.len() == b.1.len(), "{a:?} {b:?}");
+    let (s, z) = (&e.doc.sections[0], &f.doc.sections[0]);
+    assert!(s.margin.iter().zip(&z.margin).all(|(x, y)| (x - y).abs() < 0.06), "{:?} {:?}", s.margin, z.margin);
+    // A text file keeps no sheet.
+    let csv = Origin { path: "/datos/gente.csv".into(), sheet: None };
+    e.set_merge_source(Some(&csv)).unwrap();
+    let b = to_docx(&from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes;
+    assert_eq!(editor(&b).merge_source(), Some(csv));
+}
+
+#[test]
+fn envelope_both_ways() {
+    use document::mailings::Envelope;
+    let (to_pos, from_pos) = Envelope::positions(229., 162.);
+    let v = Envelope { width: 229., height: 162., to: "Ana\nVigo".into(), from: "Luis".into(), to_pos, from_pos };
+    let mut e = Editor::blank();
+    let s = e.write((e.start(), e.start()), "Querida Ana", &[]).unwrap();
+    e.insert_envelope(s, &v).unwrap();
+    let f = editor(&to_docx(&from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes);
+    assert_eq!(f.doc.sections.len(), 2);
+    let s = &f.doc.sections[0];
+    assert!((s.width - 649.1).abs() < 0.1 && (s.height - 459.2).abs() < 0.1, "{} {}", s.width, s.height);
+    assert_eq!(s.page_num_start, Some(0));
+    assert_eq!(f.envelope(), Some(("Ana\nVigo".into(), "Luis".into())));
+}
+
+#[test]
+fn merge_switches_are_reported() {
+    let mut e = Editor::blank();
+    e.insert_merge_field((e.start(), e.start()), "x").unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap().replace("MERGEFIELD x", "MERGEFIELD x \\* Upper");
+    q.set("word/document.xml", x.into_bytes());
+    let o = from_docx(&q.write().unwrap()).unwrap();
+    assert_eq!(o.warnings.len(), 1);
+}

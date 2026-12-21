@@ -217,10 +217,10 @@ fn passwords_are_never_told() {
     let mut b = Bench::new();
     b.action(Action::NewDocument);
     type_text(&mut b, "x");
-    let Some(WindowCommand::SaveAs { id, .. }) = b.app.make(Action::Password(password::Op::SaveAs)) else { panic!("save as") };
+    let Some(WindowCommand::SaveAs { id, purpose, .. }) = b.app.make(Action::Password(password::Op::SaveAs)) else { panic!("save as") };
     let tmp = testdir::TempDir::new("a11y");
     let path = tmp.join("a11y.docx");
-    b.app.handle_event(Event::Save(id, Some(path)));
+    b.app.handle_event(purpose.answer(id, Some(path)));
     assert!(b.app.dialog.is_some());
     // A frame first, as the window always draws one: it lays out the dialog's fields.
     b.paint();
@@ -229,7 +229,7 @@ fn passwords_are_never_told() {
     let mut v = vec![];
     every(t.state().root(), &mut v);
     let p: Vec<String> = v.iter().filter(|n| n.role() == Role::PasswordInput).map(|n| n.value().unwrap_or_default()).collect();
-    assert_eq!(p, ["•••••••", ""], "both fields, the first one typed in");
+    assert_eq!(p, ["•••••••", "", "", ""], "every field, the first one typed in");
     assert!(v.iter().all(|n| !n.value().unwrap_or_default().contains("secreto") && !label(n).contains("secreto")));
     b.app.key(Key::Esc, Mods::default(), None);
 }

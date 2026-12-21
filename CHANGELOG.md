@@ -24,6 +24,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Selections through tables copy as HTML tables; RustyCalc cells paste as a table.
 - `.rtf` files open natively, with styles, lists, nested tables, sections, notes, fields, tracked
   changes and pictures; text copies as RTF too, and pastes from programs that only offer RTF.
+- Review > Compare Document shows the differences with another version (DOCX, ODT, DOC or RTF) as
+  tracked changes, word by word and table row by table row; Merge Document adds the changes
+  recorded in a reviewed copy.
+- Deleted table rows and pictures stay visible, struck out, until the change is accepted.
+- Envelopes (Insert > Envelope), and sheets of labels and business cards (File menu) with the
+  measures of Avery sheets or custom ones; with mail merge, each label takes its own record.
+- Merge fields and their data source are kept in ODT; lists are exported to RTF as real lists.
 
 ### RustyCalc
 - Locales fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES, es-MX, en-AU, en-CA and en-IN: separators,
@@ -36,6 +43,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyImpress and RustyDraw
 - Text animations build paragraph by paragraph (by 1st, 2nd or 3rd level), in the show, PPTX and ODP.
 - Trigger animations start on a click on another shape.
+- Many more entrance, exit and emphasis effects and motion paths (lines, arcs, curves, shapes or
+  drawn by hand), text by words or letters, repeats, auto-reverse, rewind and smooth start and end.
+- Embedded WAV sounds on effects and transitions; blinds, comb, strips, wheel, newsflash and other
+  transitions, with their exact length. All kept in PPTX and ODP.
 - Insert > Audio or Video… embeds a clip, checked by its content, with a poster frame.
 - Multi-selection in the slide sorter and panel: drag, duplicate, delete and hide several slides.
 - Hidden slides are greyed and struck through in the sorter and skipped in the show.
@@ -44,6 +55,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   charts and pictures copy out as PNG.
 
 ### Every app
+- Charts are kept as real, editable charts in ODS, ODT and ODP, in both directions: type, series,
+  ranges, titles, axes, legend, labels, colours, position and size. In ODS they follow the cells.
+- Old `.doc`, `.xls` and `.ppt` files with a password open with it (XOR, RC4 and RC4 CryptoAPI) and
+  are saved in the modern format, encrypted with the same password. Workbooks with Excel's default
+  password (`.xls` and `.xlsx`) open without asking.
+- "Password to modify" and "read-only recommended" are honoured in Word, Excel, PowerPoint and
+  OpenDocument files: they open read-only until unlocked, and can be set or removed when saving.
+- Recovery copies and autosave work for documents with a password, encrypted with it.
 - Screen readers through AccessKit: Orca on Linux, NVDA and Narrator on Windows, VoiceOver on
   macOS, built only when a reader asks. Menus, toolbars, tabs, status bar, dialogs, the Writer
   page, the active Calc cell and the current slide are exposed; password fields never reveal
@@ -52,6 +71,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   open the context menu.
 - Interface in French, German, Italian, Portuguese (Portugal and Brazil) and Catalan (also for
   Valencian), with LibreOffice's terminology and Alt+letter menu keys in each language.
+- The 600 warnings and errors of the file readers and editors are translated into every
+  interface language, instead of always appearing in Spanish.
 - Spell checking on every system: the system spell checker on Windows 8+ and macOS, Hunspell on
   Linux. Tools > Languages and Dictionaries downloads LibreOffice's official dictionaries on
   demand (HTTPS, pinned catalog, SHA-256 per file) or installs them from an `.oxt`.

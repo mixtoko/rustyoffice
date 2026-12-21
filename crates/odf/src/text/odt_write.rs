@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write;
 
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-const NAMESPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" office:version=\"1.3\"";
+const NAMESPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" office:version=\"1.3\"";
 
 /// Automatic styles without repeats: the same formatting gets the same name.
 #[derive(Default)]
@@ -51,6 +51,7 @@ struct OdtWriter<'a> {
     next_frame: u32,
     /// MathML of each formula object, in order.
     formulas: Vec<Vec<u8>>,
+    charts: Vec<String>,
     next_table: u32,
     next_section: u32,
     next_comment: u32,
@@ -85,6 +86,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         media: HashMap::new(),
         next_frame: 1,
         formulas: vec![],
+        charts: vec![],
         next_table: 1,
         next_section: 1,
         next_comment: 1,
@@ -143,7 +145,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         "{X}<office:document-styles {NAMESPACES}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{common_styles}</office:styles><office:automatic-styles>{pages}{}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
         e.autos_s.xml
     );
-    let mut meta = format!("{X}<office:document-meta {NAMESPACES}><office:meta><meta:generator>Oficina</meta:generator>");
+    let mut meta = format!("{X}<office:document-meta {NAMESPACES}><office:meta><meta:generator>RustyOffice</meta:generator>");
     if let Some(t) = &d.title {
         let _ = write!(meta, "<dc:title>{}</dc:title>", xml_escape(t));
     }
@@ -175,6 +177,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         parts.push((path.clone(), d.media[*i].1.clone()));
     }
     super::formulas::parts(std::mem::take(&mut e.formulas), &mut manifest, &mut parts);
+    super::charts::odt_parts(std::mem::take(&mut e.charts), &mut manifest, &mut parts);
     manifest.push_str("</manifest:manifest>");
     parts.push(("content.xml".into(), content.into_bytes()));
     parts.push(("styles.xml".into(), styles.into_bytes()));
@@ -765,6 +768,25 @@ impl OdtWriter<'_> {
         o.push_str(if outline.is_some() { "</text:h>" } else { "</text:p>" });
     }
 
+    /// A mail merge field. LibreOffice needs a database and a table, even if made up.
+    fn merge_field(&self, f: &Field, o: &mut String) {
+        let m = self.d.merge_source.clone().unwrap_or_default();
+        let file = m.url.rsplit(['/', '\\']).next().unwrap_or("");
+        let base = file.rsplit_once('.').map_or(file, |x| x.0).replace("%20", " ");
+        let base = if base.is_empty() { "Datos".to_string() } else { base };
+        // A text file has no sheets: its table is the file.
+        let table = if m.sheet.is_empty() { &base } else { &m.sheet };
+        let at = format!("text:database-name=\"{}\" text:table-name=\"{}\" text:table-type=\"table\"", xml_escape(&base), xml_escape(table));
+        match f {
+            Field::Merge(n) => {
+                let source = if m.url.is_empty() { String::new() } else { format!("<form:connection-resource xlink:href=\"{}\"/>", xml_escape(&m.url)) };
+                let _ = write!(o, "<text:database-display {at} text:column-name=\"{0}\">{source}«{0}»</text:database-display>", xml_escape(n));
+            }
+            _ => {
+                let _ = write!(o, "<text:database-next {at} text:condition=\"ooow:TRUE\"/>");
+            }
+        }
+    }
     fn text_style_name(&mut self, style: Option<&str>, pc: &PropC) -> Option<String> {
         let parent = style.map(|s| self.name(s));
         if pc.empty() {
@@ -838,6 +860,16 @@ impl OdtWriter<'_> {
                     }
                     None => text(o, t, &mut spacing),
                 },
+                Ins::Field { field: field @ (Field::Merge(_) | Field::Next), pc, .. } => {
+                    let s = self.text_style_name(None, pc);
+                    if let Some(s) = &s {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
+                    }
+                    self.merge_field(field, o);
+                    if s.is_some() {
+                        o.push_str("</text:span>");
+                    }
+                }
                 Ins::Field { field, text: t, pc } => {
                     let seq;
                     let (e, extra) = match field {
@@ -855,7 +887,7 @@ impl OdtWriter<'_> {
                         Field::Author => ("text:initial-creator", ""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
-                        Field::IndexEntry { .. } | Field::Formula(_) => unreachable!(),
+                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next => unreachable!(),
                     };
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
@@ -919,6 +951,14 @@ impl OdtWriter<'_> {
                     spacing = false;
                 }
                 Ins::Image(im) => self.image(im, o),
+                Ins::Chart(c) => {
+                    self.charts.push(c.xml.clone());
+                    let k = self.charts.len();
+                    let (st, attrs) = self.frame(c.anchor.as_ref(), " draw:ole-draw-aspect=\"1\"");
+                    let n = self.next_frame;
+                    self.next_frame += 1;
+                    let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Gráfico{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{n}\">{}</draw:frame>", pt(c.width), pt(c.height), super::charts::object(k, &c.description));
+                }
                 Ins::Formula(f) => {
                     let st = self.autos_c.set("graphic", "fr", None, "", super::formulas::STYLE);
                     let (m, x) = super::formulas::to_odf(f, self.formulas.len() + 1, &st);

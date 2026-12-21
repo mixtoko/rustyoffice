@@ -20,6 +20,7 @@ mod instance;
 mod ui;
 mod launcher;
 mod libreoffice;
+mod modify;
 mod package;
 mod templates;
 mod platform;
@@ -256,7 +257,7 @@ fn help() -> &'static str {
 /// Input steps for screenshots: `c:x,y` click, `d:` double click, `r:` right click, `m:` move,
 /// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click
 /// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:templates`, `o:preferences` or
-/// `o:save-plantilla` open the common dialogs.
+/// `o:save-plantilla` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
 fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)) {
     use ui::{Mods, Key};
     let n = Mods::default();
@@ -499,9 +500,9 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     }
     if let Some(p) = app.tabs.first() {
         match &p.view {
-            ui::View::Error(e) => say!("error: {e}"),
+            ui::View::Error(e) => say!("error: {}", lang::message(e)),
             ui::View::Foreign(_) => say!("sin vista propia"),
-            _ => p.warnings.iter().for_each(|a| say!("aviso: {a}")),
+            _ => p.warnings.iter().for_each(|a| say!("aviso: {}", lang::message(a))),
         }
     }
     save_png(&px, w, h, output)
@@ -617,7 +618,7 @@ fn main() {
     };
     platform::at_exit();
     if let Err(e) = r {
-        eprintln!("{}: {e}", Component::Office.id());
+        eprintln!("{}: {}", Component::Office.id(), lang::message(&e));
         std::process::exit(1);
     }
 }

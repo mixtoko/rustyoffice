@@ -6,11 +6,11 @@
 //! repeated empty rows and cells cost nothing.
 use crate::ConvResult;
 
-mod formulas;
+pub(crate) mod formulas;
 mod read_ods;
 mod write_ods;
 mod protection;
-mod numbers;
+pub(crate) mod numbers;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

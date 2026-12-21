@@ -48,7 +48,6 @@ una hoja de cálculo	un foglio elettronico
 una presentación	una presentazione
 Ctrl+Mayús+N	Ctrl+Maiusc+N
 # Opening files
-El archivo tiene contraseña: todavía no se pueden abrir .doc, .xls ni .ppt cifrados.	Il file è protetto da password: i file .doc, .xls e .ppt cifrati non si possono ancora aprire.
 No se reconoce el contenido de este archivo.	Il contenuto di questo file non è riconosciuto.
 los formatos antiguos de Office no se escriben: usa Guardar como	i vecchi formati di Office non si possono scrivere: usa Salva con nome
 no se escribe OpenDocument plano: usa Guardar como para elegir .odt, .ods u .odp	l'OpenDocument piatto non si può scrivere: usa Salva con nome per scegliere .odt, .ods o .odp
@@ -1766,6 +1765,29 @@ Guardado sin contraseña	Salvato senza password
 Guardar con contraseña	Salva con password
 Guardar con contraseña…	Salva con password…
 Quitar la contraseña	Rimuovi password
+solo lectura	sola lettura
+Solo lectura: «Permitir editar…» está en el menú Archivo	Sola lettura: «Consenti modifiche…» è nel menu File
+Contraseña para modificar «{}»	Password per modificare «{}»
+Editar	Modifica
+Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	Lo chiede chi l’ha salvato. Modificalo solo se devi cambiarlo.
+Modificar	Modifica
+No se ha guardado: elige otro nombre para la copia	Non salvato: scegli un altro nome per la copia
+Protegido con un método desconocido: guarda una copia para editar	Protetto con un metodo sconosciuto: salva una copia per modificare
+Se recomienda abrir «{}» en solo lectura	Si consiglia di aprire «{}» in sola lettura
+Sin ella se abre en solo lectura, y puedes guardar una copia.	Senza password si apre in sola lettura e puoi salvarne una copia.
+Solo lectura	Sola lettura
+Ya se puede editar	Ora si può modificare
+Comprobando la contraseña…	Verifica della password…
+No hay memoria para comprobar la contraseña	Memoria insufficiente per verificare la password
+la contraseña para modificar	la password di modifica
+Contraseña para modificar	Password di modifica
+Guardado sin protección contra cambios	Salvato senza protezione dalle modifiche
+Lo que dejes en blanco se queda como estaba.	Ciò che lasci vuoto resta com’era.
+Permitir editar…	Consenti modifiche…
+Quitar la protección contra cambios	Rimuovi la protezione dalle modifiche
+Recomendar abrirlo en solo lectura	Consiglia l’apertura in sola lettura
+Sin ella se abre en solo lectura. No cifra el archivo.	Senza password si apre in sola lettura. Non cifra il file.
+La copia de recuperación está cifrada con la contraseña del documento.	La copia di ripristino è cifrata con la password del documento.
 Si la olvidas, no hay forma de recuperar el archivo.	Se la dimentichi, non c'è modo di recuperare il file.
 Protegido con contraseña	Protetto da password
 Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	I file protetti da password non vengono passati a LibreOffice: aprilo direttamente lì
@@ -2224,3 +2246,205 @@ no es un archivo	non è un file
 Insertar audio o vídeo	Inserisci audio o video
 Vídeos y sonidos	Video e suoni
 sin vista propia	nessuna vista propria
+# RustyWriter: compare and merge documents
+Comparar documento…	Confronta documento…
+Combinar documento…	Unisci documento…
+Comparar con otra versión	Confronta con un'altra versione
+Combinar con una copia revisada	Unisci una copia revisionata
+Comparando con {}…	Confronto con {}…
+Los dos documentos dicen lo mismo	I due documenti dicono la stessa cosa
+El texto es el mismo	Il testo è lo stesso
+Ese documento no tiene cambios registrados que añadir	Quel documento non ha revisioni da aggiungere
+Inserciones: {}. Eliminaciones: {}	Inserimenti: {}. Eliminazioni: {}
+Párrafos que solo cambian de formato, sin marcar: {}	Paragrafi in cui cambia solo la formattazione, non segnati: {}
+Los cambios que ya había se han dado por aceptados	Le modifiche già presenti sono state considerate accettate
+Hay encabezados o pies distintos que no se han comparado	Alcune intestazioni o piè di pagina diversi non sono stati confrontati
+Objetos que no se han podido traer: {}	Oggetti che non è stato possibile riportare: {}
+Cambios sin sitio en este documento: {}	Modifiche senza posto in questo documento: {}
+No se ha podido comparar con {}: {}	Impossibile confrontare con {}: {}
+No se puede leer {}	Impossibile leggere {}
+No se puede leer {}: {}	Impossibile leggere {}: {}
+{} no es un documento de texto	{} non è un documento di testo
+Ese archivo tiene contraseña: ábrelo antes y repítelo	Quel file ha una password: aprilo prima e riprova
+hay algo en ese archivo que no se puede comparar	qualcosa in quel file non può essere confrontato
+el documento ha cambiado mientras se comparaba: repítelo	il documento è cambiato durante il confronto: riprova
+usa una variante de formato que no se puede comparar	usa una variante di formato che non può essere confrontata
+falta el texto del documento	manca il testo del documento
+# Envelopes and labels
+A medida	Personalizzato
+A4, para recortar	A4, da ritagliare
+Ancho y alto (mm)	Larghezza e altezza (mm)
+Cargo	Qualifica
+Columnas y filas	Colonne e righe
+Correo	E-mail
+Destinatario	Destinatario
+Destinatario (mm)	Destinatario (mm)
+Dibujar los bordes para recortar	Disegna i bordi per ritagliare
+Empresa	Azienda
+Escribe la fila y la columna de la etiqueta	Inserisci la riga e la colonna dell'etichetta
+Escribe los campos así: «Nombre»	Scrivi i campi così: «Nome»
+Este documento, al principio	Questo documento, all'inizio
+Etiquetas	Etichette
+Fila y columna	Riga e colonna
+Hoja	Foglio
+Margen izq. y sup. (mm)	Margine sin., sup. (mm)
+Nuevas etiquetas…	Nuove etichette…
+Nuevas tarjetas de visita…	Nuovi biglietti da visita…
+Poner en	Inserisci in
+Remitente	Mittente
+Remitente (mm)	Mittente (mm)
+Separación	Spaziatura
+Separación (mm)	Spaziatura (mm)
+Sobre	Busta
+Sobre…	Busta…
+Solo una	Solo una
+Tarjetas de visita	Biglietti da visita
+Teléfono	Telefono
+Todas iguales	Tutte uguali
+Un documento nuevo	Un nuovo documento
+Un registro distinto en cada una	Un record diverso su ognuna
+Web	Sito web
+desde la izquierda y arriba	da sinistra e dall'alto
+{} × {} de {} × {} mm, {}	{} × {} da {} × {} mm, {}
+Copiar a todas las etiquetas	Copia su tutte le etichette
+el destinatario tiene que ir debajo del remitente	il destinatario deve stare sotto il mittente
+el papel tiene que medir entre 50 y 1000 mm de lado	la carta deve misurare tra 50 e 1000 mm per lato
+el sobre tiene que medir entre 50 y 1000 mm de lado	la busta deve misurare tra 50 e 1000 mm per lato
+el texto es demasiado largo	il testo è troppo lungo
+esa etiqueta no existe en la hoja	quell'etichetta non esiste nel foglio
+la etiqueta es demasiado pequeña	l'etichetta è troppo piccola
+la primera etiqueta no tiene texto	la prima etichetta non ha testo
+las direcciones no caben en el sobre	gli indirizzi non stanno sulla busta
+las etiquetas no caben a lo alto del papel	le etichette superano l'altezza della carta
+las etiquetas no caben a lo ancho del papel	le etichette superano la larghezza della carta
+las filas y las columnas van de 1 a 50, con 1000 etiquetas como mucho	righe e colonne vanno da 1 a 50, con 1000 etichette al massimo
+los márgenes y las separaciones no pueden ser negativos	i margini e le spaziature non possono essere negativi
+el documento no es una hoja de etiquetas	il documento non è un foglio di etichette
+Opciones de la transición…	Opzioni transizione…
+Dibujar…	Disegna…
+Otra	Altra
+Repetición, texto y sonido…	Ripetizione, testo e suono…
+Trayectoria	Percorso
+10 veces	10 volte
+2 veces	2 volte
+3 veces	3 volte
+4 veces	4 volte
+5 veces	5 volte
+Comienzo suave	Inizio graduale
+Espera entre ellas (%)	Ritardo tra di esse (%)
+Final suave	Fine graduale
+Hasta el final de la diapositiva	Fino alla fine della diapositiva
+Hasta el siguiente clic	Fino al clic successivo
+Ida y vuelta	Andata e ritorno
+Más efectos	Altri effetti
+No	No
+Opciones del efecto	Opzioni effetto
+Por letras	Per lettera
+Por palabras	Per parola
+Rebobinar al terminar	Riavvolgi al termine
+Repetir	Ripeti
+Sin sonido	Nessun suono
+Sonido	Suono
+Todo a la vez	Tutto insieme
+la espera tiene que ser un tanto por ciento	il ritardo deve essere una percentuale
+solo se pueden usar sonidos WAV de hasta 50 MB	si possono usare solo suoni WAV fino a 50 MB
+{} veces	{} volte
+Dibujar trayectoria	Disegna percorso
+Más efectos…	Altri effetti…
+Dibuja la trayectoria con el ratón (Esc para dejarlo)	Disegna il percorso con il mouse (Esc per annullare)
+1 radio	1 raggio
+2 radios	2 raggi
+3 radios	3 raggi
+4 radios	4 raggi
+8 radios	8 raggi
+Radios	Raggi
+Elegir un sonido	Scegli un suono
+Sonidos WAV	Suoni WAV
+Aclarar	Schiarisci
+Arco a la derecha	Arco a destra
+Arco a la izquierda	Arco a sinistra
+Arco hacia abajo	Arco verso il basso
+Arco hacia arriba	Arco verso l'alto
+Ascender	Ascendi
+Asomar	Sbircia
+Balancear	Oscilla
+Barras aleatorias	Barre casuali
+Botes a la derecha	Rimbalzi a destra
+Brillo	Luccichio
+Cambiar de color	Cambia colore
+Color complementario	Colore complementare
+Color de la línea	Colore linea
+Color de relleno	Colore riempimento
+Color del texto	Colore testo
+Comprimir	Comprimi
+Contraer	Contrai
+Crecer o encoger	Ingrandisci o riduci
+Crecer y girar	Ingrandisci e ruota
+Créditos	Titoli di coda
+Cuadro	Riquadro
+Curva en S	Curva a S
+Cuña	Cuneo
+Círculo	Cerchio
+Damero	Scacchiera
+Desaparecer	Scompari
+Desaturar	Desatura
+Descender	Discendi
+Desde abajo a la derecha	Dal basso a destra
+Desde abajo a la izquierda	Dal basso a sinistra
+Desde arriba a la derecha	Dall'alto a destra
+Desde arriba a la izquierda	Dall'alto a sinistra
+Desde el centro de la pantalla	Dal centro dello schermo
+Dos vueltas	Due giri
+Escalera	Scala
+Escalera diagonal	Strisce diagonali
+Espiral	Spirale
+Estirar	Allunga
+Expandir	Espandi
+Flotar	Fluttua
+Girar sobre su eje	Ruota sul proprio asse
+Giro hacia abajo	Curva verso il basso
+Giro hacia arriba	Curva verso l'alto
+Hacia abajo a la derecha	In basso a destra
+Hacia abajo a la izquierda	In basso a sinistra
+Hacia arriba a la derecha	In alto a destra
+Hacia arriba a la izquierda	In alto a sinistra
+Hacia dentro	Verso l'interno
+Hacia fuera	Verso l'esterno
+Horizontal hacia dentro	Orizzontale verso l'interno
+Horizontal hacia fuera	Orizzontale verso l'esterno
+Hundir	Affonda
+Media vuelta	Mezzo giro
+Ocho horizontal	Otto orizzontale
+Ocho vertical	Otto verticale
+Ola	Onda
+Oscurecer	Scurisci
+Parpadear	Lampeggia
+Persianas	Veneziane
+Rebotar	Rimbalza
+Remolino	Vortice
+Rueda	Ruota
+Trayectoria dibujada a mano	Percorso a mano libera
+Trayectoria en diagonal hacia abajo	Percorso diagonale verso il basso
+Trayectoria en diagonal hacia arriba	Percorso diagonale verso l'alto
+Trayectoria recta	Percorso rettilineo
+Un cuarto de vuelta	Un quarto di giro
+Un poco hacia dentro	Leggermente verso l'interno
+Un poco hacia fuera	Leggermente verso l'esterno
+Una vuelta	Un giro completo
+Vertical hacia dentro	Verticale verso l'interno
+Vertical hacia fuera	Verticale verso l'esterno
+Volar despacio	Entrata lenta
+Zigzag	Zigzag
+Zoom básico	Zoom semplice
+dibuja una línea más larga	disegna una linea più lunga
+no se puede	impossibile
+no existe esa diapositiva	quella diapositiva non esiste
+Aleatoria	Casuale
+Desvanecer a través del negro	Dissolvenza attraverso il nero
+Empujar	Spingi
+Hacia arriba	Verso l'alto
+Hacia la izquierda	Verso sinistra
+Noticias	Notizie
+Peine	Pettine
+Sin transición	Nessuna transizione
+División	Dividi

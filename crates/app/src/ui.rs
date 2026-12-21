@@ -26,15 +26,21 @@ mod equation;
 mod sheet;
 mod console;
 mod slides;
+pub(crate) use slides::sound::allow as allow_show_sounds;
 mod autocorrect;
 mod writer_layout;
 mod spelling;
 mod paper;
+mod modify;
 mod password;
+pub use password::SavePurpose;
 mod impress;
 pub(crate) mod suite;
 mod word;
 mod mail_merge;
+mod compare;
+#[cfg(test)]
+mod compare_tests;
 /// Find options and results, and the other tools every app shares.
 mod tools;
 mod calc_tools;
@@ -42,6 +48,7 @@ pub(crate) mod access;
 mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
 pub(crate) use mail_merge::dialog as merge_dialog;
+pub(crate) use compare::dialog as compare_dialog;
 use crate::text_field::TextField;
 use crate::sheet_view::SheetView;
 use crate::word_view::WordView;
@@ -66,11 +73,17 @@ pub enum Event {
     /// Reading finished, with its warnings.
     Ready(u64, Vec<String>),
     RegexError(u64, String),
+    /// What the file being read says about changing it.
+    Modify(u64, encryption::modify::Modify),
+    /// Answer to check number so-and-so of a password to modify: the password, if it is right.
+    ModifyChecked(u64, u64, Option<encryption::Password>),
     Converted(u64, Result<PathBuf, String>),
     /// PDF made here, whether it was cut short, and whether it is for printing.
     Pdf(u64, Result<(PathBuf, bool), String>, bool),
     /// Answer from the save dialog.
     Save(u64, Option<PathBuf>),
+    /// Answer from the save dialog of a request with its own purpose.
+    SaveFor(u64, SavePurpose, Option<PathBuf>),
     Image(u64, PathBuf),
     Media(u64, PathBuf),
     /// Result of search number so-and-so.
@@ -78,6 +91,8 @@ pub enum Event {
     Dark(bool),
     Dragging(bool),
     Merge(mail_merge::Message),
+    /// Other version of a document chosen, or already compared.
+    Compare(compare::Message),
     /// Printers, print preview and print jobs.
     Printer(print::Warning),
     /// Which recent files are still in place, for the launcher.
@@ -88,6 +103,8 @@ pub enum Event {
     Spelling,
     /// Time for the recovery copy (or autosave).
     Recover,
+    /// The next step of recovering copies with a password.
+    RecoverNext,
     /// Whole layout of a document made in another thread.
     WriterLayout(u64),
     /// Another X11 program wants the text selected here (PRIMARY); the window answers it.
@@ -105,15 +122,20 @@ pub enum WindowCommand {
     Copy(String),
     Paste,
     OpenExternal(String),
-    SaveAs { id: u64, name: String, folder: Option<PathBuf>, pdf: bool },
+    /// `purpose` comes back with the answer (`SavePurpose::answer`): several can be waiting.
+    SaveAs { id: u64, name: String, folder: Option<PathBuf>, pdf: bool, purpose: SavePurpose },
     /// Choose an image for the tab.
     Image(u64),
     /// Choose a video or sound for the tab.
     Media(u64),
+    /// Choose a WAV sound for the tab; it comes back as `Event::Media`.
+    Sound(u64),
     /// Enter or leave full screen.
     Fullscreen(bool),
     /// Mail merge dialog.
     Merge(mail_merge::Request),
+    /// Choose another version of a tab, to compare it or to combine its changes.
+    Compare { id: u64, task: document::compare::Task, folder: Option<PathBuf> },
     Quit,
     /// Ask for an activation token for the window that is about to open.
     ActivationToken,
@@ -201,6 +223,8 @@ pub struct Tab {
     props: Option<Box<(ooxml::properties::Properties, bool)>>,
     /// The document has a password: it is never saved in the clear (see `crate::encrypted`).
     password: Option<crate::encrypted::Protection>,
+    /// Password to modify and read-only recommendation, and whether it is locked for them.
+    modify: modify::State,
 }
 type Stamp = (std::time::SystemTime, u64);
 fn stamp(p: &Path) -> Option<Stamp> {
@@ -423,6 +447,7 @@ pub struct App {
     header_footer_panel: Option<area::HeaderFooterPanel>,
     equation: Option<equation::EquationPanel>,
     merge: Option<Box<mail_merge::Panel>>,
+    comparing: compare::Comparing,
     dialog: Option<dialog::Dialog>,
     data: data::Data,
     prompt: Option<file::Prompt>,
@@ -619,6 +644,7 @@ impl App {
             header_footer_panel: None,
             equation: None,
             merge: None,
+            comparing: Default::default(),
             dialog: None,
             data: Default::default(),
             calc: Default::default(),
@@ -660,10 +686,10 @@ impl App {
     }
     pub fn title(&self) -> String {
         let n = self.suite.component.name();
-        self.tabs.get(self.current).map_or(n.into(), |p| format!("{}{} — {n}", if p.is_modified() { "• " } else { "" }, p.title))
+        self.tabs.get(self.current).map_or(n.into(), |p| format!("{}{}{} — {n}", if p.is_modified() { "• " } else { "" }, p.title, if p.modify.locked { format!(" ({})", crate::lang::tr("solo lectura")) } else { String::new() }))
     }
     pub fn is_loading(&self) -> bool {
-        self.searching.is_some() || self.combining() || self.tabs.iter().any(|p| p.is_loading || p.conversion.is_some())
+        self.searching.is_some() || self.combining() || self.comparing() || self.tabs.iter().any(|p| p.is_loading || p.conversion.is_some())
     }
     /// Something is still left to draw: repaint as soon as possible.
     pub fn partial(&self) -> bool {
@@ -709,6 +735,7 @@ impl App {
             pdf: false,
             props: None,
             password: None,
+            modify: Default::default(),
         });
         self.choose(self.tabs.len() - 1);
         self.launch(id, path, closed);
@@ -750,7 +777,10 @@ impl App {
         let em = self.sender.clone();
         let thread = move || {
             // A strange file must never bring the application down.
-            let r = catch_unwind(AssertUnwindSafe(|| read(id, &path, &em, &closed)));
+            let (r, m) = crate::modify::watch(|| catch_unwind(AssertUnwindSafe(|| read(id, &path, &em, &closed))));
+            if matches!(r, Ok(Ok(Some(_)))) {
+                em(Event::Modify(id, m));
+            }
             em(match r {
                 Ok(Ok(Some(a))) => Event::Ready(id, a),
                 Ok(Ok(None)) => Event::RegexError(id, String::new()),
@@ -840,11 +870,14 @@ impl App {
                 if let (View::Sheet(v), None) = (&mut p.view, &p.editor) {
                     v.build_graph = true;
                 }
+                self.modify_ready(i);
                 crate::recent::record(&self.tabs[i].path);
                 if self.query.is_some() && i == self.current {
                     self.find_again();
                 }
             }
+            Event::Modify(id, m) => self.modify_read(id, m),
+            Event::ModifyChecked(id, n, password) => self.modify_checked(id, n, password),
             Event::RegexError(id, e) => {
                 let Some(i) = de(&mut self.tabs, id) else { return None };
                 let p = &mut self.tabs[i];
@@ -887,13 +920,13 @@ impl App {
                 return match r {
                     Some(r) => self.save_to(id, r),
                     None => {
-                        self.password_cancelled(id);
                         self.following = After::Nothing;
                         self.wants_pdf = false;
                         None
                     }
                 }
             }
+            Event::SaveFor(id, purpose, r) => return self.password_answer(id, purpose, r),
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Slides(_))) => self.slides_image(id, r),
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Sheet(_))) => self.set_sheet_image(id, r),
             Event::Image(id, r) => self.set_image(id, r),
@@ -908,12 +941,14 @@ impl App {
             Event::Dark(o) => self.dark = o,
             Event::Dragging(b) => self.dropping = b,
             Event::Merge(m) => return self.merge_event(m),
+            Event::Compare(m) => self.compare_event(m),
             Event::Printer(a) => self.print_notice(a),
             Event::Exist(_) | Event::Activate(_) | Event::Access(_) => {}
             #[cfg(all(unix, not(target_os = "macos")))]
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
             Event::Recover => self.recovery_tick(),
+            Event::RecoverNext => return self.recover_next(),
             Event::WriterLayout(id) => self.layout_ready(id),
         }
         None
@@ -1165,7 +1200,7 @@ impl App {
             } else {
                 x += self.button(o, "Ver con LibreOffice", x, y, h, Action::Libreoffice, t) + 8.;
                 if let Some(s) = note {
-                    self.clipped(o, &s, x, y + h / 2., (end - x - 130.).max(0.), SIZE, t.muted);
+                    self.clipped(o, &crate::lang::message(&s), x, y + h / 2., (end - x - 130.).max(0.), SIZE, t.muted);
                 }
             }
         }
@@ -1225,8 +1260,8 @@ impl App {
                 (t, d, false)
             }
             Some(View::Loading) => ("Abriendo…".into(), String::new(), false),
-            Some(View::Error(e)) => ("No se ha podido abrir".into(), e.clone(), false),
-            Some(View::Foreign(e)) => ("Sin vista propia".into(), e.clone(), true),
+            Some(View::Error(e)) => ("No se ha podido abrir".into(), crate::lang::message(e).into_owned(), false),
+            Some(View::Foreign(e)) => ("Sin vista propia".into(), crate::lang::message(e).into_owned(), true),
             _ => return,
         };
         let title = if self.password_button().is_some() { "Protegido con contraseña".into() } else { title };
@@ -1518,7 +1553,7 @@ impl App {
     }
     fn warnings_list(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(p) = self.tabs.get(self.current) else { return };
-        let mut v: Vec<String> = p.warnings.iter().take(14).cloned().collect();
+        let mut v: Vec<String> = p.warnings.iter().take(14).map(|a| crate::lang::message(a).into_owned()).collect();
         if p.warnings.len() > 14 {
             v.push(trf!("y {} más", p.warnings.len() - 14));
         }

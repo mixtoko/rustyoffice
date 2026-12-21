@@ -90,6 +90,7 @@ struct DocxWriter<'a> {
     /// Relationships of the footnotes and endnotes (their images and links).
     notes_rels: Rels,
     endnotes_rels: Rels,
+    charts: Vec<Chart>,
 }
 
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
@@ -114,6 +115,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         even_pages: d.sections.iter().any(|s| s.page.header.even_pages.is_some() || s.page.footer.even_pages.is_some()),
         notes_rels: Rels::default(),
         endnotes_rels: Rels::default(),
+        charts: vec![],
     };
     e.assign_ids();
     let styles = e.styles();
@@ -152,6 +154,11 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     rels.set("settings", "settings.xml", false);
     parts.push(("word/settings.xml".into(), e.settings().into_bytes()));
     overlay("settings.xml", &format!("{T}.settings+xml"), &mut kinds);
+    if let Some(m) = &d.merge_source {
+        let mut r = Rels::default();
+        r.set("mailMergeSource", &m.url, true);
+        parts.push(("word/_rels/settings.xml.rels".into(), r.xml().into_bytes()));
+    }
     if !e.nums.is_empty() || !d.lists.is_empty() {
         rels.set("numbering", "numbering.xml", false);
         parts.push(("word/numbering.xml".into(), e.numbering().into_bytes()));
@@ -204,6 +211,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         }
         parts.push((format!("word/{name}"), xml.into_bytes()));
     }
+    let books = super::charts::docx_parts(std::mem::take(&mut e.charts), &mut kinds, &mut parts);
     let mut exts = std::collections::BTreeSet::new();
     for (i, (n, b)) in d.media.iter().enumerate() {
         if e.used.contains(&i) {
@@ -223,6 +231,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     core.push_str("</cp:coreProperties>");
     parts.push(("docProps/core.xml".into(), core.into_bytes()));
     let mut ct = format!("{X}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>");
+    if books {
+        ct.push_str(crate::chart::BOOK_TYPE);
+    }
     for x in exts {
         let m = match x.as_str() {
             "jpg" | "jpeg" => "image/jpeg",
@@ -313,6 +324,10 @@ impl DocxWriter<'_> {
 
     fn settings(&self) -> String {
         let mut o = format!("{X}<w:settings {NAMESPACES}>");
+        if let Some(m) = &self.d.merge_source {
+            let (kind, query) = if m.sheet.is_empty() { ("textFile", format!("SELECT * FROM {}", m.url)) } else { ("native", format!("SELECT * FROM `{}$`", m.sheet)) };
+            let _ = write!(o, "<w:mailMerge><w:mainDocumentType w:val=\"formLetters\"/><w:linkToQuery/><w:dataType w:val=\"{kind}\"/><w:query w:val=\"{}\"/><w:dataSource r:id=\"rId1\"/></w:mailMerge>", xml_escape(&query));
+        }
         let _ = write!(o, "<w:defaultTabStop w:val=\"{}\"/>", tw(self.d.default_tab.unwrap_or(35.45)));
         if self.d.hyphenation {
             o.push_str("<w:autoHyphenation/>");
@@ -634,6 +649,11 @@ impl DocxWriter<'_> {
                             seq = format!(" SEQ {n} \\* ARABIC ");
                             seq.as_str()
                         }
+                        Field::Merge(n) => {
+                            seq = xml_escape(&ooxml::word_fields::merge_instruction(n));
+                            seq.as_str()
+                        }
+                        Field::Next => " NEXT ",
                         Field::Page => " PAGE ",
                         Field::Pages => " NUMPAGES ",
                         Field::Date => " DATE ",
@@ -710,6 +730,13 @@ impl DocxWriter<'_> {
                 }
                 Ins::Image(im) => {
                     let x = self.image(im, rels);
+                    self.run(o, "", &x);
+                }
+                Ins::Chart(c) => {
+                    let rid = rels.set("chart", &format!("charts/chart{}.xml", self.charts.len() + 1), false);
+                    self.charts.push(Chart { xml: c.xml.clone(), book: c.book.clone(), ..Default::default() });
+                    let n = self.docpr;
+                    let x = self.drawing(emu(c.width), emu(c.height), c.anchor.as_ref(), &format!("Gráfico {n}"), &c.description, &super::charts::graphic(&rid));
                     self.run(o, "", &x);
                 }
                 Ins::TextBox(c) => {

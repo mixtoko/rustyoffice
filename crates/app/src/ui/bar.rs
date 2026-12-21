@@ -316,6 +316,7 @@ impl App {
             Action::FileMenu => {
                 let mut v = self.new_options();
                 v.insert(1, op("Nuevo desde plantilla…", "", Action::Common(super::common::Op::Templates)));
+                v.splice(2..2, self.mailing_options());
                 if self.is_current_drawing() {
                     v.extend(super::impress::drawing_file_menu());
                 } else if self.is_presentation() {
@@ -352,6 +353,7 @@ impl App {
                 v.extend(self.writer_insert_menu());
                 if matches!(self.view(), Some(View::Word(_))) {
                     v.extend(self.layout_insert_options());
+                    v.push(self.envelope_option());
                 }
                 if matches!(self.view(), Some(View::Word(v)) if v.in_table()) {
                     v.extend(super::word::table_options());

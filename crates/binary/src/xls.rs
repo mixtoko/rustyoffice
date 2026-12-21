@@ -43,7 +43,7 @@ pub(crate) struct Records<'a> {
     pub p: usize,
 }
 impl<'a> Records<'a> {
-    fn new(b: &'a [u8]) -> Self {
+    pub fn new(b: &'a [u8]) -> Self {
         Records { b, p: 0 }
     }
     fn at(b: &'a [u8], p: usize) -> Self {
@@ -401,11 +401,11 @@ pub(crate) fn read(w: &[u8]) -> Result<Workbook, String> {
     let mut it = Records::new(w);
     let Some((t, d)) = it.next() else { return Err("El libro de Excel está vacío.".into()) };
     if t != 0x0809 {
-        return Err("Es una hoja de Excel anterior a Excel 95: Oficina no sabe abrirla.".into());
+        return Err("Es una hoja de Excel anterior a Excel 95: RustyOffice no sabe abrirla.".into());
     }
     let mut l = Workbook { biff8: u16_(d, 0) >= 0x0600, palette: PALETTE.to_vec(), ..Default::default() };
     if u16_(d, 0) < 0x0500 {
-        return Err("Es una hoja de Excel anterior a Excel 95: Oficina no sabe abrirla.".into());
+        return Err("Es una hoja de Excel anterior a Excel 95: RustyOffice no sabe abrirla.".into());
     }
     let mut cp = 1252u16;
     while let Some((t, d)) = it.next() {

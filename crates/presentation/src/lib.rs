@@ -1,4 +1,5 @@
 //! PowerPoint presentations: each slide is drawn as a page.
+pub mod anim;
 pub mod animation;
 pub mod animation_pane;
 pub mod edit;
@@ -934,6 +935,14 @@ impl Reader {
         let cache = Cache { default: x.child("defaultTextStyle").cloned(), tables, ..Default::default() };
         Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x) }
     }
+    /// The colours of a slide, as it names them.
+    pub(crate) fn theme(&mut self, q: &mut Package, f: &mut Fonts, x: &Node, rels: Relationships) -> Theme {
+        let mut m = Engine::with_cache(q, f, &mut self.cache, false);
+        let p = Arc::new(Part { node: x.clone(), rels: Arc::new(rels) });
+        let t = surroundings(&mut m, &p).4;
+        m.save(&mut self.cache);
+        t
+    }
     /// Draws a slide from its tree. When editing, records its shapes.
     #[allow(clippy::too_many_arguments)]
     pub fn draw(&mut self, q: &mut Package, f: &mut Fonts, x: &Node, rels: Relationships, i: usize, edit: bool, only: Option<u32>) -> (Page, Vec<ShapeView>, Vec<String>) {
@@ -1000,7 +1009,9 @@ fn notes(m: &mut Engine, p: &Part) -> String {
     notes_text(&n)
 }
 
-fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Vec<ShapeView> {
+/// Whether it is a master, its layout, its master, its theme, and the colours it is drawn with.
+#[allow(clippy::type_complexity)]
+fn surroundings(m: &mut Engine, p: &Arc<Part>) -> (bool, Option<Arc<Part>>, Option<Arc<Part>>, Option<Arc<Part>>, Theme) {
     // A layout or a master is drawn as a slide of its own, to edit it: its placeholders are shapes.
     let (is_layout, is_master) = (p.node.is("sldLayout"), p.node.is("sldMaster"));
     let layout = if is_layout || is_master { None } else { m.of_kind(p, "slideLayout") };
@@ -1016,6 +1027,10 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
     let own = |n: Option<&Node>| n.and_then(|n| n.path(&["clrMapOvr", "overrideClrMapping"])).cloned();
     let mapping = own(Some(&p.node)).or_else(|| own(layout.as_ref().map(|d| &d.node))).or_else(|| master.as_ref().and_then(|p| p.node.child("clrMap")).cloned());
     let theme_color = with_map(&base, mapping.as_ref());
+    (is_master, layout, master, theme, theme_color)
+}
+fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Vec<ShapeView> {
+    let (is_master, layout, master, theme, theme_color) = surroundings(m, p);
     let blank = theme_color.colors[1];
     let mut l = Slide { m, theme: theme_color, styles: theme, master: master.clone(), layout: layout.clone(), rels: p.rels.clone(), number, background: blank, shapes: vec![], last: None, cells: vec![] };
     let mut o = Batch::default();

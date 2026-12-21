@@ -163,7 +163,7 @@ fn draw_gray(g: &Chart, x: f32, y: f32, w: f32, h: f32, f: &mut Fonts) -> Vec<Co
     }
     let m = t * 0.8;
     let mut a = Area { x: x + m, y: y + m, w: w - 2. * m, h: h - 2. * m };
-    let single = g.groups.len() == 1 && g.groups[0].series.len() == 1;
+    let single = !g.no_title && g.groups.len() == 1 && g.groups[0].series.len() == 1;
     let title = g.title.clone().or_else(|| single.then(|| g.groups[0].series[0].name.clone())).filter(|t| !t.is_empty());
     if let Some(s) = title {
         let tt = t * 1.4;

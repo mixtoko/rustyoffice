@@ -10,6 +10,9 @@ use std::collections::HashMap;
 mod spelling;
 pub(super) mod access;
 mod animation_pane;
+mod effect_options;
+mod motion_path;
+mod transition_options;
 mod sorter;
 mod extra;
 mod show_settings;
@@ -254,6 +257,13 @@ impl SlidesView {
         let mut v = Self::from_read(presentation::Presentation { pages: vec![], hidden_items: vec![], notes: vec![], warnings: vec![], transitions: vec![] });
         v.editor = Some(e);
         v
+    }
+    pub(super) fn leave_editing(&mut self) {
+        // Without the pages as they were read, the editor is what is drawn.
+        if self.editor.is_some() && !self.read_cells.is_empty() {
+            (self.editor, self.sheet, self.text, self.notes_field) = (None, None, None, None);
+            self.sel.clear();
+        }
     }
     pub fn num(&self) -> usize {
         self.editor.as_ref().map_or(self.read_cells.len(), |e| e.num())
@@ -543,6 +553,11 @@ impl App {
     }
     /// Prepares editing: the file is read again, and it has to be the one in view.
     pub(super) fn prepare_slides(&mut self) -> Result<(), String> {
+        self.check_lock()?;
+        self.load_slides()
+    }
+    /// The same for what only reads: also in a presentation opened read-only.
+    pub(super) fn load_slides(&mut self) -> Result<(), String> {
         let p = self.tabs.get_mut(self.current).ok_or("no hay nada abierto")?;
         let View::Slides(v) = &mut p.view else { return Err("no es una presentación".into()) };
         if v.editor.is_some() {
@@ -787,10 +802,10 @@ impl App {
             Op::TransitionMenu => {
                 let current = self.slides().map(|v| {
                     let i = v.current;
-                    v.transition(i).kind
+                    v.transition(i).kind.index()
                 });
-                let mut v: Vec<bar::Choice> = KINDS.iter().enumerate().map(|(k, (tp, n))| op(format!("{}{}", if current == Some(*tp) { "✓ " } else { "     " }, crate::lang::tr(n)), "", Action::Impress(Op::Transition(k as u8)))).collect();
-                v.extend([rule(), op("Aplicar a todas", "", Action::Impress(Op::TransitionAll))]);
+                let mut v: Vec<bar::Choice> = KINDS.iter().enumerate().map(|(k, (_, n))| op(format!("{}{}", if current == Some(k) { "✓ " } else { "     " }, crate::lang::tr(n)), "", Action::Impress(Op::Transition(k as u8)))).collect();
+                v.extend([rule(), op("Opciones de la transición…", "", Action::Impress(Op::Extra(OpX::TransitionOptions))), op("Aplicar a todas", "", Action::Impress(Op::TransitionAll))]);
                 v.extend(self.advance_options());
                 self.menu_op(o, v);
             }
@@ -882,14 +897,12 @@ impl App {
             Op::Transition(k) => {
                 self.with_slides(|v, _| {
                     let kind = kind_of(k);
-                    v.editor.as_mut().ok_or("no se puede editar")?.set_transition(v.current, Transition { kind, dir: Direction::Left, ms: 700 })
+                    v.editor.as_mut().ok_or("no se puede editar")?.set_transition(v.current, Transition { kind, dir: kind.directions().first().map_or(Direction::Left, |d| d.0), ms: 700 })
                 });
             }
             Op::TransitionAll => {
                 self.with_slides(|v, _| {
-                    let t = v.transition(v.current);
-                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
-                    e.group(|e| (0..e.num()).try_for_each(|i| e.set_transition(i, t)))
+                    v.editor.as_mut().ok_or("no se puede editar")?.transition_to_all(v.current)
                 });
             }
             Op::Notes => self.start_notes(),
