@@ -19,6 +19,8 @@ cat "$M/snapcraft.yaml"
 # The build runs as root on a copy, so nothing owned by root is left in the temporary directory.
 docker run --rm --pull=missing --entrypoint /bin/bash -v "$M:/manifest:ro" -v "$OUT:/out" \
   -e NAME="rustyoffice-$V-linux-$ARCH.snap" -e OWNER="$(id -u):$(id -g)" "$IMAGE" -euo pipefail -c '
+# The image keeps craftctl, which the build steps call, out of the PATH.
+export PATH="$PATH:/usr/libexec/snapcraft"
 cp -r /manifest /build && cd /build
 apt-get update -q >/dev/null
 snapcraft pack --destructive-mode --output "/out/$NAME"

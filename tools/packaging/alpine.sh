@@ -37,7 +37,7 @@ esac
 case $PV in *_*dev*) PV=${N}_alpha0 ;; esac
 mkdir -p "$T/build" "$T/packages"
 cat > "$T/build/APKBUILD" <<APK
-# Maintainer: RustyOffice contributors <https://github.com/mixtoko/rustyoffice>
+# Maintainer: RustyOffice contributors <mixtoko@users.noreply.github.com>
 pkgname=$NAME
 pkgver=$PV
 pkgrel=0

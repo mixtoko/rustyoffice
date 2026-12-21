@@ -51,7 +51,7 @@ for id in $ID ${ID_LIKE:-}; do
 done
 [ -n "$FAMILY" ] || fail "unknown distribution $ID"
 echo "Distribution: $PRETTY_NAME ($ARCH, $FAMILY)"
-command -v getconf >/dev/null && echo "C library: $(getconf GNU_LIBC_VERSION)"
+getconf GNU_LIBC_VERSION 2>/dev/null || true
 
 pm_install() {  # files or package names, without weak dependencies
   case $FAMILY in

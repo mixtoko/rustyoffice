@@ -124,7 +124,6 @@ description: |
 license: MPL-2.0
 website: https://github.com/mixtoko/rustyoffice
 issues: https://github.com/mixtoko/rustyoffice/issues
-icon: rustyoffice.svg
 grade: $GRADE
 confinement: strict
 platforms:
@@ -169,7 +168,7 @@ cat <<'YML'
       - libxcursor1
       - libxi6
       - xkb-data
-      - adwaita-icon-theme
+      - dmz-cursor-theme
     override-build: |
       craftctl default
       # snapcraft looks for the icon by its path inside the package.
@@ -177,19 +176,20 @@ cat <<'YML'
         c=$(basename "$f" .desktop)
         sed -i "s|^Icon=.*|Icon=/share/icons/hicolor/scalable/apps/$c.svg|" "$f"
       done
+      # The package's own icon. As the `icon` key, every component would get it.
+      install -Dm644 share/icons/hicolor/scalable/apps/rustyoffice.svg $CRAFT_PART_INSTALL/meta/gui/icon.svg
       mkdir -p $CRAFT_PART_INSTALL/usr/share/icons/default
-      printf '[Icon Theme]\nInherits=Adwaita\n' > $CRAFT_PART_INSTALL/usr/share/icons/default/index.theme
+      printf '[Icon Theme]\nInherits=DMZ-White\n' > $CRAFT_PART_INSTALL/usr/share/icons/default/index.theme
     stage:
       - bin
+      - meta
       - share
       - usr/lib
       - usr/share/X11
       - usr/share/icons/default
-      - usr/share/icons/Adwaita/cursors
-      - usr/share/icons/Adwaita/index.theme
+      - usr/share/icons/DMZ-White
 YML
 } > "$O/snap/snapcraft.yaml"
-cp "$(dirname "$(realpath "$0")")/../../install/rustyoffice.svg" "$O/snap/"
 
 [ -z "$LOCAL" ] || { find "$O" -type f | sort; exit 0; }
 
@@ -301,7 +301,7 @@ cat > "$O/scoop/rustyoffice.json" <<JSON
     "checkver": {
         "url": "https://api.github.com/repos/mixtoko/rustyoffice/releases",
         "jsonpath": "\$[0].tag_name",
-        "regex": "v([\\w.-]+)"
+        "regex": "v([0-9A-Za-z.-]+)"
     },
     "autoupdate": {
         "architecture": {
@@ -320,6 +320,7 @@ cat > "$O/scoop/rustyoffice.json" <<JSON
     }
 }
 JSON
+python3 -m json.tool "$O/scoop/rustyoffice.json" >/dev/null
 
 # Homebrew cask.
 cat > "$O/homebrew/rustyoffice.rb" <<RB
