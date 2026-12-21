@@ -1,7 +1,7 @@
 //! QR codes, made here and put in the document as a picture.
 use super::*;
 use crate::ui::dialog::{Act, Content, Control, Dialog};
-use qrcodegen::{QrCode, QrCodeEcc};
+use qrcodegen::{QrCode, QrCodeEcc, QrSegment};
 
 const TEXT: u8 = 1;
 const LEVEL: u8 = 2;
@@ -17,7 +17,12 @@ fn picture(text: &str, level: usize) -> Result<Vec<u8>, String> {
         return Err("Escribe el texto o la dirección del código".into());
     }
     let level = [QrCodeEcc::Low, QrCodeEcc::Medium, QrCodeEcc::Quartile, QrCodeEcc::High][level % 4];
-    let q = QrCode::encode_text(text, level).map_err(|_| "Es demasiado largo para un código QR")?;
+    let mut segments = QrSegment::make_segments(text);
+    if !text.is_ascii() {
+        // Says that it is UTF-8: without it, some readers guess wrong.
+        segments.insert(0, QrSegment::make_eci(26));
+    }
+    let q = QrCode::encode_segments(&segments, level).map_err(|_| "Es demasiado largo para un código QR")?;
     let n = q.size() as usize + 2 * BORDER;
     let side = (n * SCALE) as u32;
     let dark = |x: u32| x as i32 / SCALE as i32 - BORDER as i32;
