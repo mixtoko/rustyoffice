@@ -39,6 +39,7 @@ mod hyphen_options;
 mod cell_formulas;
 mod table_tools;
 mod frames;
+mod find_format;
 pub mod forms;
 pub use frames::FramePosition;
 pub use table_tools::{TableProps, TableStyle, TABLE_STYLES};
@@ -143,6 +144,8 @@ pub struct Editor {
     pub author: String,
     /// Find and replace options.
     pub search: Search,
+    /// Replaces only where the text has this format.
+    pub format: search::Format,
     /// Next change or comment identifier; 0 if it has not been looked up yet.
     next_rev: u64,
     /// Prefix of the Word elements.
@@ -680,6 +683,7 @@ impl Editor {
             groups: HashMap::new(),
             author: system_author(),
             search: Search::default(),
+            format: Default::default(),
             next_rev: 0,
             pre,
             images: Default::default(),
@@ -1783,6 +1787,7 @@ impl Editor {
                 if let Some(s) = only {
                     v.retain(|x| x.0 == s.i as usize);
                 }
+                e.keep_format(p, &mut v);
                 if v.is_empty() {
                     continue;
                 }

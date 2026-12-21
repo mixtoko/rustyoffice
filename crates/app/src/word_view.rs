@@ -5,6 +5,7 @@ pub mod more;
 mod marks;
 mod paper;
 pub mod spelling;
+mod find_format;
 mod forms;
 mod zoom;
 pub use zoom::{Fit, MAX_COLUMNS};
@@ -40,6 +41,8 @@ pub struct WordView {
     pub which: usize,
     /// Match case and whole words only.
     pub search: document::edit::Search,
+    /// Only what looks like this.
+    pub format: search::Format,
     /// Zoom set by the user: it is not fitted to the width again.
     touched: bool,
     editing: Option<Box<edit::EditState>>,
@@ -401,7 +404,16 @@ impl WordView {
         self.matches.clear();
         self.which = 0;
         let Ok(master) = search::Pattern::new(what, self.search) else { return };
+        // Where the text has the format being looked for.
+        let ok = match &self.editing {
+            _ if self.format.empty() => None,
+            Some(e) => Some(e.ed.format_ranges(&self.format)),
+            None => return,
+        };
         if master.empty() {
+            if let Some(ok) = ok {
+                self.find_ranges(&ok);
+            }
             return;
         }
         for (i, p) in self.pages.iter().enumerate() {
@@ -426,6 +438,9 @@ impl WordView {
                         Some(u) if u.0 == *q => u.2 = u.2.max(*b),
                         _ => r.push((*q, *a, *b)),
                     }
+                }
+                if ok.as_ref().is_some_and(|ok| !Self::in_ranges(p, &r, ok)) {
+                    continue;
                 }
                 if !r.is_empty() {
                     self.matches.push((i, r));

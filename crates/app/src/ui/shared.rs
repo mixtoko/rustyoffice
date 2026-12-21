@@ -4,6 +4,7 @@
 use super::*;
 
 mod file_links;
+mod find_format;
 mod mail;
 pub(super) mod files;
 pub(super) mod forms;
@@ -25,6 +26,7 @@ pub(super) enum Cmd {
     Palette,
     Form(forms::Op),
     Mail,
+    FindFormat,
 }
 /// What another thread leaves ready.
 pub enum Message {
@@ -37,6 +39,9 @@ pub enum Message {
 #[derive(Default)]
 pub(super) struct State {
     pub zoom: zoom::State,
+    /// What the find bar looks for has to look like this.
+    pub format: search::Format,
+    slide_looks: find_format::SlideLooks,
     /// Editing without bars, on the whole screen.
     pub full: bool,
     pub files: files::State,
@@ -69,6 +74,7 @@ impl App {
             Cmd::Palette => self.open_palette(),
             Cmd::Form(o) => self.form_op(o),
             Cmd::Mail => self.send_by_mail(),
+            Cmd::FindFormat => self.ask_find_format(),
         }
         None
     }

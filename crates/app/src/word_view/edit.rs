@@ -263,6 +263,7 @@ impl WordView {
         };
         let e = self.editing.as_mut().ok_or("sin editor")?;
         e.ed.search = self.search;
+        e.ed.format = self.format.clone();
         let s = only.unwrap_or(e.ed.start());
         let (n, s) = e.ed.replace(de, a, only, (s, s))?;
         let (x, y, sel) = (self.x, self.y, self.sel);

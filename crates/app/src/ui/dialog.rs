@@ -12,6 +12,7 @@ mod data;
 mod format;
 mod function_wizard;
 mod cell_styles;
+pub(in crate::ui) use cell_styles::style_label;
 mod chart;
 mod filter_values;
 mod image;

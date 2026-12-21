@@ -208,7 +208,7 @@ impl Editor {
     /// The same with every option: whole words, regular expressions.
     pub fn find_pattern(&mut self, pattern: &search::Pattern) -> Vec<Match> {
         let mut v = vec![];
-        if pattern.empty() {
+        if pattern.no_text() {
             return v;
         }
         for d in 0..self.num() {

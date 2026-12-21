@@ -1508,7 +1508,7 @@ impl App {
     fn find_box(&mut self, o: &mut Vec<Command>, aw: f32, y: f32, t: &Theme) {
         let Some(query) = self.query.clone() else { return };
         let changes = self.replacement.clone();
-        let w = 540f32.min(aw - 20.);
+        let w = 580f32.min(aw - 20.);
         let (x, y, h) = (aw - w - 24., y + 8., if changes.is_some() { 72. } else { 38. });
         o.push(Command::Rect { x, y, w, h, color: t.bar });
         o.extend(render::frame(x, y, w, h, 1., t.line));
@@ -1518,7 +1518,7 @@ impl App {
         let right_side = 258.;
         let options = self.option_buttons(o, x + w - right_side - 4., y + 6., t);
         let face = self.fonts.find("Carlito", false, false);
-        let any = !query.text.is_empty();
+        let any = !query.text.is_empty() || !self.shared.format.empty();
         for (i, (k, track, which)) in [(Some(query), "Buscar", FieldId::Search), (changes.clone(), "Reemplazar por", FieldId::ReplaceField)].into_iter().enumerate() {
             let Some(k) = k else { continue };
             let c = [x + 6., y + 6. + i as f32 * 34., (w - right_side - 12. - options).max(20.), 26.];
@@ -1637,7 +1637,7 @@ impl App {
                 v.matches.clear();
                 return;
             };
-            if let Some(h) = v.sheet().filter(|h| !s.is_empty() && h.num_cells() > 50_000) {
+            if let Some(h) = v.sheet().filter(|h| !master.empty() && h.num_cells() > 50_000) {
                 v.matches.clear();
                 let stop = Arc::new(AtomicBool::new(false));
                 let (l, em, n, p) = (v.workbook.clone(), self.sender.clone(), self.search_seq, stop.clone());
@@ -1680,6 +1680,7 @@ impl App {
     }
     fn close_search(&mut self) {
         (self.query, self.replacement, self.focus) = (None, None, None);
+        self.shared.format = Default::default();
         self.herr.list = None;
         self.find_again();
         for p in &mut self.tabs {

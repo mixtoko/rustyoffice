@@ -409,27 +409,32 @@ impl App {
         let Some(v) = self.slides() else { return };
         v.extra.matches.clear();
         v.extra.which = 0;
-        if s.is_empty() {
+        if s.is_empty() && self.shared.format.empty() {
             return;
         }
         if self.prepare_slides().is_err() {
             return;
         }
         let master = self.master_of(s);
+        let found = self.match_slides(master);
         let Some(v) = self.slides() else { return };
-        let Some(e) = v.editor.as_mut() else { return };
-        v.extra.matches = master.map(|p| e.find_pattern(&p)).unwrap_or_default();
+        v.extra.matches = found;
         // The first one from the slide in view on.
         let i = v.current;
         v.extra.which = v.extra.matches.iter().position(|h| h.slide >= i).unwrap_or(0);
         self.show_match();
     }
+    fn match_slides(&mut self, master: Option<search::Pattern>) -> Vec<Match> {
+        let Some(p) = master else { return vec![] };
+        let Some(found) = self.slides().and_then(|v| v.editor.as_mut()).map(|e| e.find_pattern(&p)) else { return vec![] };
+        self.slides_with_format(found, &p)
+    }
     /// After a change: the results again, without moving.
     pub(in crate::ui) fn find_again_slides(&mut self, s: &str) {
         let master = self.master_of(s);
+        let found = self.match_slides(master);
         let Some(v) = self.slides() else { return };
-        let Some(e) = v.editor.as_mut() else { return };
-        v.extra.matches = master.map(|p| e.find_pattern(&p)).unwrap_or_default();
+        v.extra.matches = found;
         v.extra.which = v.extra.which.min(v.extra.matches.len().saturating_sub(1));
     }
     pub(in crate::ui) fn next_slides_match(&mut self, d: i32) {
