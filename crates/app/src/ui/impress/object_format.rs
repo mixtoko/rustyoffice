@@ -160,7 +160,7 @@ impl Content for ObjectFormat {
                     v.push(vec![tag("Ángulo (°)"), field(ANGLE)]);
                 }
                 v.push(vec![Control::Muted("Relleno o imagen".into())]);
-                v.push(pair("Transparencia (%)", TRANSPARENCY, "Radio de las esquinas (cm)", CORNER));
+                v.push(pair("Transparencia (%)", TRANSPARENCY, "Radio de esquinas (cm)", CORNER));
             }
             _ => {
                 v.push(pair("Horizontal (cm)", X, "Vertical (cm)", X + 1));

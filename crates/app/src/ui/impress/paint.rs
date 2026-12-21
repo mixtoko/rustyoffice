@@ -460,7 +460,6 @@ impl App {
             I(Icon::Indent(false), false, Action::Indent(-1)),
             I(Icon::Indent(true), false, Action::Indent(1)),
             L("Lista".into(), 60., p(Op::Extra(super::OpX::Obj(super::OpO::ListMenu)))),
-            L("Párrafo".into(), 76., p(Op::Extra(super::OpX::Obj(super::OpO::Paragraph)))),
             Separator,
             L("Organizar".into(), 90., p(Op::ArrangeMenu)),
             L("Diseño".into(), 72., p(Op::LayoutMenu)),

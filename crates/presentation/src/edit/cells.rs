@@ -424,9 +424,10 @@ impl Editor {
             for x in &mut g.cells {
                 let (r1, c1) = (x.r + x.rs - 1, x.c + x.cs - 1);
                 let inside = r.holds(x.r, x.c);
-                // Next to the range: the border they share is written on both sides.
-                let beside_h = x.r <= r.last_row && r1 >= r.row;
-                let beside_v = x.c <= r.last_col && c1 >= r.col;
+                // Next to the range: the border they share is written on both sides,
+                // unless it is only a piece of the border of a bigger cell.
+                let beside_h = x.r >= r.row && r1 <= r.last_row;
+                let beside_v = x.c >= r.col && c1 <= r.last_col;
                 let mut lines: Vec<(&str, Border)> = vec![];
                 if inside {
                     let edge = |at: bool, out: usize, inner: usize| if at { c.outside[out] } else { c.inside[inner] };

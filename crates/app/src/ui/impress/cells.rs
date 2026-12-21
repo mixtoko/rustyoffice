@@ -227,7 +227,7 @@ impl App {
         let Some(View::Slides(v)) = self.tabs.get(self.current).map(|p| &p.view) else { return vec![] };
         let Some((id, g)) = v.table_target() else { return vec![] };
         let count = v.shape(id).map_or(0, |f| f.cells.iter().filter(|c| g.holds(c.row, c.col)).count());
-        let mut o = vec![];
+        let mut o = vec![rule()];
         if count > 1 {
             o.push(op("Combinar celdas", "", obj(OpO::Merge)));
         } else if g.row != g.last_row || g.col != g.last_col {
@@ -398,14 +398,14 @@ mod tests {
         let (mut b, id) = bench();
         choose(&mut b, id, (0, 0), (1, 1));
         assert_eq!(b.app.slides().unwrap().chosen_cells(), Some((id, CellRange::new((0, 0), (1, 1)))));
-        assert_eq!(b.app.cell_menu()[0].order, Some(obj(OpO::Merge)));
+        assert_eq!(b.app.cell_menu()[1].order, Some(obj(OpO::Merge)));
         b.app.make(obj(OpO::Merge));
         assert_eq!(count(&mut b, id), 6);
         // Below the merged cell, as many rows as it takes and with its columns; then separate cells.
         b.app.make(Action::Impress(Op::Table(1)));
         assert_eq!(count(&mut b, id), 10);
         b.app.slides().unwrap().extra.menu_cell = Some((0, 0));
-        assert_eq!(b.app.cell_menu()[0].order, Some(obj(OpO::Split)));
+        assert_eq!(b.app.cell_menu()[1].order, Some(obj(OpO::Split)));
         b.app.make(obj(OpO::Split));
         assert_eq!(count(&mut b, id), 13);
         b.app.make(obj(OpO::SplitDialog));

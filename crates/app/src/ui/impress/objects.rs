@@ -119,7 +119,12 @@ impl App {
         if v.text.is_some() {
             o.push(op("Párrafo…", "", obj(OpO::Paragraph)));
         }
-        o.extend([op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(PLACE))), op("Acción al hacer clic…", "", obj(OpO::ClickAction)), op("Comentario nuevo…", "Ctrl+Alt+C", obj(OpO::NewComment))]);
+        o.push(op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(PLACE))));
+        // The menu of a table is long enough.
+        if !f.cells.is_empty() {
+            return o;
+        }
+        o.extend([op("Acción al hacer clic…", "", obj(OpO::ClickAction)), op("Comentario nuevo…", "Ctrl+Alt+C", obj(OpO::NewComment))]);
         o
     }
     /// Shortcuts of these orders. They come before the common ones of the window.

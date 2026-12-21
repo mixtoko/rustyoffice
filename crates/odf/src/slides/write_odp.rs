@@ -820,12 +820,13 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
     if let Some(a) = &address {
         let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(a));
     }
-    shape_element(o, f, ctx, (&layer, &name, &format!("{listener}{description}")));
+    // LibreOffice forgets the action of a shape when its text goes before.
+    shape_element(o, f, ctx, (&layer, &name, &listener, &description));
     if address.is_some() {
         o.push_str("</draw:a>");
     }
 }
-fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, description): (&str, &str, &str)) {
+fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listener, description): (&str, &str, &str, &str)) {
     // Graphic properties.
     let mut g = super::look::odf_style(&f.look, matches!(f.kind, Kind::Image { .. }));
     if let Some(r) = &f.fill {
@@ -866,12 +867,12 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, descrip
                 o.push_str("</draw:text-box>");
             }
         }
-        let _ = write!(o, "{description}</draw:frame>");
+        let _ = write!(o, "{listener}{description}</draw:frame>");
         return;
     }
     match &f.kind {
         Kind::Group(v) => {
-            let _ = write!(o, "<draw:g{name}>");
+            let _ = write!(o, "<draw:g{name}>{listener}");
             for h in v {
                 shape(o, h, ctx);
             }
@@ -900,13 +901,13 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, descrip
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
             let h = ctx.media.get(*middle).cloned().unwrap_or_default();
             let plugin = f.clip.and_then(|c| ctx.media.get(c.middle)).map(|m| super::media::odp_plugin(m)).unwrap_or_default();
-            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{description}</draw:frame>", position(&f.bbox));
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{listener}{description}</draw:frame>", position(&f.bbox));
         }
         Kind::Table(t) => {
             let est = ctx.auto.set("graphic", "gr", " style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/>".into());
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>", position(&Rect { rot: 0., ..f.bbox }));
             table(o, t, ctx);
-            let _ = write!(o, "{description}</draw:frame>");
+            let _ = write!(o, "{listener}{description}</draw:frame>");
         }
         Kind::Connector(prst) => {
             if f.line.is_none() {
@@ -939,7 +940,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, descrip
                     }
                 }
             }
-            let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{kind}{refs} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">", p(x1), p(y1), p(x2), p(y2));
+            let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{kind}{refs} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">{listener}", p(x1), p(y1), p(x2), p(y2));
             match &f.text {
                 Some(t) if !length => paragraphs(o, &t.paragraphs, ctx, false, &[]),
                 _ => o.push_str("<text:p/>"),
@@ -964,7 +965,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, descrip
             g += &body_attrs(&t, false);
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\">{}", super::look::graphic_properties(&g, Some(&t))));
             let (tag, shape_xml) = path_shape(c, &f.bbox);
-            let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{}{shape_xml}>", position(&f.bbox));
+            let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{}{shape_xml}>{listener}", position(&f.bbox));
             paragraphs(o, &t.paragraphs, ctx, false, &[]);
             let _ = write!(o, "{description}</{tag}>");
         }
@@ -983,10 +984,10 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, descrip
             if text_box {
                 let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}><draw:text-box>", position(&f.bbox));
                 paragraphs(o, &t.paragraphs, ctx, false, &[]);
-                let _ = write!(o, "</draw:text-box>{description}</draw:frame>");
+                let _ = write!(o, "</draw:text-box>{listener}{description}</draw:frame>");
                 return;
             }
-            let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{est}\"{layer}{}>", position(&f.bbox));
+            let _ = write!(o, "<draw:custom-shape{name} draw:style-name=\"{est}\"{layer}{}>{listener}", position(&f.bbox));
             paragraphs(o, &t.paragraphs, ctx, false, &[]);
             o.push_str(&odf_geometry(f));
             let _ = write!(o, "{description}</draw:custom-shape>");
@@ -1161,11 +1162,6 @@ fn table(o: &mut String, t: &Table, ctx: &mut Ctx) {
     o.push_str("</table:table>");
 }
 
-/// Whether a numbered paragraph goes on with the count of one before it.
-fn continues(v: &[Paragraph], k: usize) -> bool {
-    v[..k].iter().rev().take_while(|p| p.level >= v[k].level).find(|p| p.level == v[k].level).is_some_and(|p| p.bullet == v[k].bullet)
-}
-
 /// Paragraphs; in a body placeholder they go inside nested lists that give the level.
 fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels: &[Option<Paragraph>]) {
     if v.is_empty() {
@@ -1221,12 +1217,8 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
             o.push_str("<text:list-item><text:list>");
         }
         let item = if matches!(bullet, Some(Bullet::Nothing)) { "text:list-header" } else { "text:list-item" };
-        let start = match &bullet {
-            // Those that follow go on counting.
-            Some(Bullet::Num { start, .. }) if *start > 1 && p.bullet.is_some() && !continues(v, k) => format!(" text:start-value=\"{start}\""),
-            _ => String::new(),
-        };
-        let _ = write!(o, "<{item}{}>{para}</{item}>", if item == "text:list-item" { start.as_str() } else { "" });
+        // Where the count begins is in the style of the list: LibreOffice adds both up.
+        let _ = write!(o, "<{item}>{para}</{item}>");
         for _ in 0..nesting {
             o.push_str("</text:list></text:list-item>");
         }
