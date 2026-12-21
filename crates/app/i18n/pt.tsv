@@ -2978,3 +2978,8 @@ Desviación estándar	Desvio padrão
 Desviación estándar de la población	Desvio padrão da população
 Comentario	Comentário
 Condiciones, una en cada línea: B2:B5 <= 40	Condições, uma em cada linha: B2:B5 <= 40
+Buscando la solución…	A procurar a solução…
+Buscando la solución… {} s	A procurar a solução… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	A procurar a solução… {} s. A melhor até agora: {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	A folha mudou durante a procura: a solução não foi aplicada
+no se ha podido calcular	não foi possível calcular

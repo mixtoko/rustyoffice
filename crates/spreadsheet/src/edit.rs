@@ -123,6 +123,10 @@ impl Editor {
         let parts = crate::reader::parts(&mut q, &part)?;
         Ok(Self::from_parts(q, parts, part))
     }
+    /// To try values on a copy of a workbook, without a file behind.
+    pub(crate) fn scratch(l: &Workbook) -> Editor {
+        Self::from_parts(Package::new(&[]), vec![String::new(); l.sheets.len()], String::new())
+    }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
         Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false }

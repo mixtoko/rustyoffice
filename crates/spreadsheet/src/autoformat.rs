@@ -2,6 +2,7 @@
 use crate::edit::{Editor, R};
 use crate::stylize::{BorderSide, Restyle};
 use crate::styles::Stroke;
+use std::collections::HashMap;
 use crate::{Range, TableStyleIntensity, Workbook};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -56,8 +57,7 @@ impl Editor {
     pub fn autoformat(&mut self, l: &mut Workbook, i: usize, r: Range, look: &Look) -> R<()> {
         let rows = r.f1 - r.f0 + 1;
         let line = tint(look.color, if look.intensity == TableStyleIntensity::Dark { 0.5 } else { 0. });
-        self.style(l, i, r, &|f, c| {
-            let (f, c) = (f - r.f0, c - r.c0);
+        let dress = |f: u32, c: u32| {
             let (fill, letters, bold) = look.cell(f, c, rows);
             let mut v = vec![Restyle::Fill(fill), Restyle::Color((letters != 0).then_some(letters)), Restyle::Bold(bold)];
             let side = |on: bool, s: BorderSide, t: Stroke| Restyle::Border(s, on.then_some((t, line)));
@@ -66,6 +66,19 @@ impl Editor {
             v.push(side(f == 0 || total, BorderSide::Up, Stroke::Thin));
             v.push(side(f + 1 == rows || title, BorderSide::Down, Stroke::Thin));
             v
+        };
+        // There are few kinds of cells: each one is worked out once for every style it had.
+        let mut known: HashMap<(u16, [bool; 5]), u16> = HashMap::new();
+        let mut memo = Default::default();
+        self.style_with(l, i, r, &mut |e, l, base, f, c| {
+            let (f, c) = (f - r.f0, c - r.c0);
+            let k = (base, [f == 0, f + 1 == rows, f % 2 == 0, f == 1, c == 0]);
+            if let Some(s) = known.get(&k) {
+                return Ok(*s);
+            }
+            let s = e.restyled(l, &mut memo, base, dress(f, c))?;
+            known.insert(k, s);
+            Ok(s)
         })
     }
 }
@@ -102,6 +115,9 @@ mod tests {
         let t = std::time::Instant::now();
         e.autoformat(&mut l, 0, r, &Look { color: 0x3A6EA5, intensity: TableStyleIntensity::Media, titles: true, total: true, bands: true, first_column: false }).unwrap();
         clock("autoformat", t);
+        let t = std::time::Instant::now();
+        e.bytes(&l).unwrap();
+        clock("save", t);
         use crate::analysis::{Analysis, Tails};
         let two = Range::read("A1:B100000").unwrap();
         for (name, r, a) in [

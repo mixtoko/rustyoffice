@@ -106,6 +106,8 @@ pub enum Event {
     Merge(mail_merge::Message),
     /// Other version of a document chosen, or already compared.
     Compare(compare::Message),
+    /// How search number so-and-so of the solver goes, or its result.
+    Solver(u64, dialog::solving::Message),
     /// Printers, print preview and print jobs.
     Printer(print::Warning),
     /// Which recent files are still in place, for the launcher.
@@ -483,6 +485,7 @@ pub struct App {
     equation: Option<equation::EquationPanel>,
     merge: Option<Box<mail_merge::Panel>>,
     comparing: compare::Comparing,
+    solving: dialog::solving::Solving,
     dialog: Option<dialog::Dialog>,
     data: data::Data,
     prompt: Option<file::Prompt>,
@@ -686,6 +689,7 @@ impl App {
             equation: None,
             merge: None,
             comparing: Default::default(),
+            solving: Default::default(),
             dialog: None,
             data: Default::default(),
             calc: Default::default(),
@@ -732,7 +736,7 @@ impl App {
         self.tabs.get(self.current).map_or(n.into(), |p| format!("{}{}{} — {n}", if p.is_modified() { "• " } else { "" }, p.title, if p.modify.locked { format!(" ({})", crate::lang::tr("solo lectura")) } else { String::new() }))
     }
     pub fn is_loading(&self) -> bool {
-        self.searching.is_some() || self.combining() || self.comparing() || self.tabs.iter().any(|p| p.is_loading || p.conversion.is_some())
+        self.searching.is_some() || self.combining() || self.comparing() || self.solving() || self.tabs.iter().any(|p| p.is_loading || p.conversion.is_some())
     }
     /// Something is still left to draw: repaint as soon as possible.
     pub fn partial(&self) -> bool {
@@ -986,6 +990,7 @@ impl App {
             Event::Dragging(b) => self.dropping = b,
             Event::Merge(m) => return self.merge_event(m),
             Event::Compare(m) => self.compare_event(m),
+            Event::Solver(n, m) => self.solver_event(n, m),
             Event::Printer(a) => self.print_notice(a),
             Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) => {}
             #[cfg(all(unix, not(target_os = "macos")))]

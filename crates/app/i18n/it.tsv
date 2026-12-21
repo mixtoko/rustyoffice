@@ -2978,3 +2978,8 @@ Desviación estándar	Deviazione standard
 Desviación estándar de la población	Deviazione standard della popolazione
 Comentario	Commento
 Condiciones, una en cada línea: B2:B5 <= 40	Condizioni, una per riga: B2:B5 <= 40
+Buscando la solución…	Ricerca della soluzione…
+Buscando la solución… {} s	Ricerca della soluzione… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	Ricerca della soluzione… {} s. La migliore finora: {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	Il foglio è cambiato durante la ricerca: la soluzione non è stata applicata
+no se ha podido calcular	calcolo non riuscito

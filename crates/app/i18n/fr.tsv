@@ -2978,3 +2978,8 @@ Desviación estándar	Écart type
 Desviación estándar de la población	Écart type de la population
 Comentario	Commentaire
 Condiciones, una en cada línea: B2:B5 <= 40	Conditions, une par ligne : B2:B5 <= 40
+Buscando la solución…	Recherche de la solution…
+Buscando la solución… {} s	Recherche de la solution… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	Recherche de la solution… {} s. La meilleure jusqu’ici : {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	La feuille a changé pendant la recherche : la solution n’a pas été appliquée
+no se ha podido calcular	le calcul a échoué

@@ -2978,3 +2978,8 @@ Desviación estándar	Desviació estàndard
 Desviación estándar de la población	Desviació estàndard de la població
 Comentario	Comentari
 Condiciones, una en cada línea: B2:B5 <= 40	Condicions, una a cada línia: B2:B5 <= 40
+Buscando la solución…	S’està cercant la solució…
+Buscando la solución… {} s	S’està cercant la solució… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	S’està cercant la solució… {} s. La millor fins ara: {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	El full ha canviat durant la cerca: la solució no s’ha aplicat
+no se ha podido calcular	no s’ha pogut calcular

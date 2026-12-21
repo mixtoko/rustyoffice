@@ -29,6 +29,7 @@ mod header_footer;
 pub(super) mod form;
 mod analysis;
 mod compute;
+pub(super) mod solving;
 pub(super) mod drawings;
 pub(super) mod paragraph;
 #[cfg(test)]
@@ -194,6 +195,10 @@ pub(super) trait Content {
     fn cancel_button(&self) -> &'static str {
         "Cancelar"
     }
+    /// Label of the only button, when there is no accept button.
+    fn close_button(&self) -> &'static str {
+        "Cerrar"
+    }
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
     /// Applies the choice; on error the dialog stays open and says so.
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String>;
@@ -347,6 +352,13 @@ impl App {
         d.note = None;
         let r = d.with_content(|q, d| q.accept(self, d));
         match r {
+            // It is working: the dialog that says so goes on top.
+            Ok(()) if self.solving.running() => {
+                self.dialog = self.solving.opening().map(|mut n| {
+                    n.previous = Some(Box::new(d));
+                    *n
+                });
+            }
             // One dialog that leads to another takes its place.
             Ok(()) if d.next.is_some() => self.dialog = d.next.take().map(|n| *n),
             Ok(()) => {
@@ -597,7 +609,7 @@ impl App {
         let mut bx = x + w - 16.;
         let buttons: Vec<(&str, Act)> = match d.what.button() {
             Some(s) => vec![(s, Act::Accept), (d.what.cancel_button(), Act::Cancel)],
-            None => vec![("Cerrar", Act::Cancel)],
+            None => vec![(d.what.close_button(), Act::Cancel)],
         };
         for (i, (s, a)) in buttons.iter().enumerate().rev() {
             let bw = self.width(s, SIZE, false) + 32.;

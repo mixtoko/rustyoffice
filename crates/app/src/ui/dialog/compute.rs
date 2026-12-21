@@ -243,14 +243,7 @@ impl App {
             }
             let method = [Method::Automatic, Method::Linear, Method::Nonlinear][v.choice(9).min(2)];
             let m = Model { formula, goal, variables, limits: all, positive: v.on(8), method };
-            let s = app.dialog_edit(|e, w| {
-                let s = e.solve(&mut w.workbook, &m)?;
-                e.apply_solution(&mut w.workbook, &s)?;
-                Ok(s)
-            })?;
-            let result = crate::regional::decimal(((s.result * 1e6).round() / 1e6).to_string());
-            app.notify(if s.linear { trf!("Solución encontrada: {}. Deshacer devuelve los valores de antes", result) } else { trf!("Mejor solución encontrada: {}. Puede haber otra lejos de los valores de partida", result) });
-            Ok(())
+            app.start_solver(m)
         };
         let mut form = Form::new("Solver", items, Box::new(apply));
         form.width = 520.;

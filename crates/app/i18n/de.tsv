@@ -2978,3 +2978,8 @@ Desviación estándar	Standardabweichung
 Desviación estándar de la población	Standardabweichung der Grundgesamtheit
 Comentario	Kommentar
 Condiciones, una en cada línea: B2:B5 <= 40	Bedingungen, eine pro Zeile: B2:B5 <= 40
+Buscando la solución…	Lösung wird gesucht…
+Buscando la solución… {} s	Lösung wird gesucht… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	Lösung wird gesucht… {} s. Bisher beste: {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	Das Blatt hat sich während der Suche geändert: Die Lösung wurde nicht übernommen
+no se ha podido calcular	Berechnung nicht möglich

@@ -205,10 +205,47 @@ fn solver_dialog() {
     dialog(&mut b, Act::Accept);
     assert!(b.app.dialog.as_ref().unwrap().note.as_ref().unwrap().contains("A24 ? 18"));
     set(&mut b, 5, "A22 <= 4\nA23 <= 12\nA24 <= 18");
-    accept(&mut b);
+    dialog(&mut b, Act::Accept);
+    // It works on its own; the dialog on top says so.
+    assert!(b.app.dialog.as_ref().unwrap().fields.is_empty() && b.app.is_loading());
+    b.wait();
+    assert!(b.app.dialog.is_none());
     assert_eq!((number(&mut b, 20, 0), number(&mut b, 20, 2)), (2., 36.));
     b.key(Key::Char('z'), true);
     assert_eq!(number(&mut b, 20, 2), 0.);
+}
+
+#[test]
+fn solver_cancelled_or_late() {
+    let mut b = Bench::table();
+    write(&mut b, &[(20, 0, "0"), (20, 1, "0"), (20, 2, "=3*A21+5*B21")]);
+    choose(&mut b, "C21");
+    let open = |b: &mut Bench| {
+        tool(b, Tool::Solver);
+        set(b, 4, "A21:B21");
+        set(b, 5, "A21:B21 <= 4");
+        dialog(b, Act::Accept);
+    };
+    open(&mut b);
+    dialog(&mut b, Act::Cancel);
+    // Back to the model as it was; the result, when it comes, is ignored.
+    assert!(!b.app.is_loading());
+    assert_eq!(b.app.dialog.as_ref().unwrap().fields[&5].text, "A21:B21 <= 4");
+    b.wait_event();
+    assert_eq!(number(&mut b, 20, 2), 0.);
+    b.app.dialog = None;
+    // The sheet changes meanwhile.
+    open(&mut b);
+    write(&mut b, &[(25, 0, "1")]);
+    b.wait();
+    let note = b.app.dialog.as_ref().unwrap().note.clone().unwrap();
+    assert!(note.starts_with("La hoja ha cambiado"), "{note}");
+    assert_eq!(number(&mut b, 20, 2), 0.);
+    // Without a solution, the reason goes to the model.
+    set(&mut b, 5, "A21 <= 4\nA21 >= 5");
+    dialog(&mut b, Act::Accept);
+    b.wait();
+    assert!(b.app.dialog.as_ref().unwrap().note.as_ref().unwrap().contains("condiciones"));
 }
 
 #[test]

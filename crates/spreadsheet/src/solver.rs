@@ -5,6 +5,7 @@ use crate::edit::{Content, Editor, R};
 use crate::eval::{cell_value, Value};
 use crate::goal::CellPos;
 use crate::{Range, Workbook};
+use std::cell::Cell;
 use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -61,8 +62,24 @@ pub struct Solution {
 
 const MAX_VARIABLES: usize = 200;
 const MAX_LIMITS: usize = 1000;
-const TIME: Duration = Duration::from_secs(8);
+const TIME: Duration = Duration::from_secs(30);
 const EPS: f64 = 1e-9;
+
+/// The end of the time, and whoever wants to know how it goes or to stop it.
+struct Watch<'a> {
+    until: Instant,
+    /// Gets the best result so far; true to stop.
+    ask: &'a dyn Fn(Option<f64>) -> bool,
+    best: Cell<Option<f64>>,
+}
+impl Watch<'_> {
+    fn stopped(&self) -> bool {
+        (self.ask)(self.best.get())
+    }
+    fn over(&self) -> bool {
+        self.stopped() || Instant::now() > self.until
+    }
+}
 
 fn cells(v: &[(usize, Range)], max: usize) -> R<Vec<CellPos>> {
     let mut o: Vec<CellPos> = vec![];
@@ -94,7 +111,7 @@ enum Outcome {
 }
 
 /// Two-phase simplex for `min c·x`, with `x >= 0`.
-fn simplex(c: &[f64], rows: &[Row], until: Instant) -> R<Outcome> {
+fn simplex(c: &[f64], rows: &[Row], watch: &Watch) -> R<Outcome> {
     let n = c.len();
     let m = rows.len();
     // Slacks first, then one artificial variable for each row that needs it.
@@ -142,7 +159,7 @@ fn simplex(c: &[f64], rows: &[Row], until: Instant) -> R<Outcome> {
         }
         loop {
             steps += 1;
-            if steps % 32 == 0 && Instant::now() > until {
+            if steps % 32 == 0 && watch.over() {
                 return Err("Se tarda demasiado en encontrar la solución".into());
             }
             // The best column; after many steps, the first one, which never goes in circles.
@@ -203,7 +220,8 @@ fn pivot(t: &mut [Vec<f64>], z: &mut Vec<f64>, row: usize, col: usize) {
 }
 
 /// `min c·x` where each variable can be negative (`free`) or has to be whole.
-fn linear(c: &[f64], rows: Vec<Row>, free: bool, whole: &[bool], until: Instant) -> R<Vec<f64>> {
+/// `sign` and `base` turn it into the result of the formula.
+fn linear(c: &[f64], rows: Vec<Row>, free: bool, whole: &[bool], (sign, base): (f64, f64), watch: &Watch) -> R<Vec<f64>> {
     let n = c.len();
     // A free variable is the difference of two that are not.
     let split = |v: &[f64]| -> Vec<f64> { if free { v.iter().copied().chain(v.iter().map(|x| -x)).collect() } else { v.to_vec() } };
@@ -212,11 +230,11 @@ fn linear(c: &[f64], rows: Vec<Row>, free: bool, whole: &[bool], until: Instant)
     let mut queue = vec![rows];
     let mut first = true;
     while let Some(rows) = queue.pop() {
-        if Instant::now() > until {
+        if watch.over() {
             return best.map(|b| b.1).ok_or_else(|| "Se tarda demasiado en encontrar la solución".into());
         }
         let wide: Vec<Row> = rows.iter().map(|r| Row { a: split(&r.a), ..*r }).collect();
-        let x = match simplex(&cost, &wide, until)? {
+        let x = match simplex(&cost, &wide, watch)? {
             Outcome::Best(x) => x,
             Outcome::Unbounded if first => return Err("No hay límite: el resultado puede ser tan grande como se quiera".into()),
             Outcome::Impossible if first => return Err("No hay ningún valor que cumpla todas las condiciones".into()),
@@ -233,6 +251,7 @@ fn linear(c: &[f64], rows: Vec<Row>, free: bool, whole: &[bool], until: Instant)
         match (0..n).filter(|j| whole[*j] && far(x[*j]) > 1e-6).max_by(|a, b| far(x[*a]).total_cmp(&far(x[*b]))) {
             None => {
                 let x = x.iter().zip(whole).map(|(x, w)| if *w { x.round() } else { *x }).collect();
+                watch.best.set((sign != 0.).then_some(sign * z + base));
                 best = Some((z, x));
             }
             Some(j) => {
@@ -255,7 +274,7 @@ type Probe<'a> = dyn FnMut(&[f64]) -> Option<(f64, Vec<f64>)> + 'a;
 
 /// Searches from `x0`: quasi-Newton steps (BFGS) over the formula plus a penalty for what is
 /// not met, which grows (augmented Lagrangian).
-fn nonlinear(f: &mut Probe, goal: Goal, kinds: &[Relation], positive: bool, x0: Vec<f64>, until: Instant) -> R<Vec<f64>> {
+fn nonlinear(f: &mut Probe, goal: Goal, kinds: &[Relation], positive: bool, x0: Vec<f64>, watch: &Watch) -> R<Vec<f64>> {
     let n = x0.len();
     let sign = if goal == Goal::Max { -1. } else { 1. };
     let m = kinds.len();
@@ -316,7 +335,7 @@ fn nonlinear(f: &mut Probe, goal: Goal, kinds: &[Relation], positive: bool, x0: 
         let mut b = identity();
         let mut fresh = true;
         for _ in 0..200 {
-            if Instant::now() > until {
+            if watch.over() {
                 break;
             }
             // A variable at zero that would go below stays there.
@@ -386,13 +405,14 @@ fn nonlinear(f: &mut Probe, goal: Goal, kinds: &[Relation], positive: bool, x0: 
         if worst <= 1e-6 {
             let done = best.as_ref().is_some_and(|b| (b.0 - quality).abs() <= 1e-9 * quality.abs().max(1.));
             if best.as_ref().is_none_or(|b| quality < b.0) {
+                watch.best.set(Some(value));
                 best = Some((quality, x.clone()));
             }
             if done || m == 0 {
                 break;
             }
         }
-        if Instant::now() > until {
+        if watch.over() {
             break;
         }
         for i in 0..m {
@@ -409,9 +429,15 @@ fn nonlinear(f: &mut Probe, goal: Goal, kinds: &[Relation], positive: bool, x0: 
     }
 }
 
+/// Looks for the values of the variables, on a copy of the workbook: it can run in another
+/// thread. `ask` is called often with the best result so far, and stops the search with true.
+pub fn solve(l: &Workbook, m: &Model, ask: &dyn Fn(Option<f64>) -> bool) -> R<Solution> {
+    let mut copy = l.clone();
+    Editor::scratch(l).solve_on(&mut copy, m, ask)
+}
+
 impl Editor {
-    /// Looks for the values of the variables. Nothing changes in the workbook.
-    pub fn solve(&mut self, l: &mut Workbook, m: &Model) -> R<Solution> {
+    fn solve_on(&mut self, l: &mut Workbook, m: &Model, ask: &dyn Fn(Option<f64>) -> bool) -> R<Solution> {
         let formula = |l: &Workbook, p: CellPos| l.sheets.get(p.0).and_then(|h| h.cell(p.1, p.2)).is_some_and(|c| c.formula);
         if !formula(l, m.formula) {
             return Err("La celda objetivo tiene que tener una fórmula".into());
@@ -458,12 +484,14 @@ impl Editor {
         if limits.len() > MAX_LIMITS {
             return Err(format!("Son demasiadas condiciones: caben {MAX_LIMITS}"));
         }
-        let until = Instant::now() + TIME;
-        let mut found: R<Solution> = Err(String::new());
+        let watch = Watch { until: Instant::now() + TIME, ask, best: Cell::new(None) };
         let start: Vec<f64> = vars.iter().map(|p| l.number_at(p.0, p.1, p.2).unwrap_or(0.)).collect();
-        let _: R<()> = self.whole(l, (vars[0].0, Range::single(vars[0].1, vars[0].2)), |s, l| {
+        {
             let mut fault = None;
             let mut probe = |x: &[f64]| -> Option<(f64, Vec<f64>)> {
+                if watch.stopped() {
+                    return None;
+                }
                 let mut by_sheet: Vec<(usize, Vec<_>)> = vec![];
                 for (p, v) in vars.iter().zip(x) {
                     let c = (p.1, p.2, Some(Content::from_value(Value::Num(*v))), None);
@@ -472,7 +500,7 @@ impl Editor {
                         None => by_sheet.push((p.0, vec![c])),
                     }
                 }
-                if let Err(e) = s.change_unrecorded(l, by_sheet) {
+                if let Err(e) = self.change_unrecorded(l, by_sheet) {
                     fault = Some(e);
                     return None;
                 }
@@ -486,7 +514,7 @@ impl Editor {
                 let d = limits.iter().map(|(p, _, r)| Some(num(*p)? - match r { Right::Value(v) => *v, Right::Cell(q) => num(*q)? })).collect::<Option<Vec<f64>>>()?;
                 Some((y, d))
             };
-            found = (|| {
+            let found = (|| {
                 // The coefficients come from changing one variable at a time.
                 let mut model = None;
                 if m.method != Method::Nonlinear {
@@ -534,6 +562,11 @@ impl Editor {
                                 rows.push(Row { a, relation: Relation::AtLeast, b: 0. });
                             }
                         }
+                        let k = match m.goal {
+                            Goal::Max => -1.,
+                            Goal::Min => 1.,
+                            Goal::Value(_) => 0.,
+                        };
                         let cost: Vec<f64> = match m.goal {
                             Goal::Min => c,
                             Goal::Max => c.iter().map(|x| -x).collect(),
@@ -542,7 +575,7 @@ impl Editor {
                                 vec![0.; n]
                             }
                         };
-                        linear(&cost, rows, !m.positive, &whole, until)?
+                        linear(&cost, rows, !m.positive, &whole, (k, c0), &watch)?
                     }
                     None => {
                         if whole.iter().any(|w| *w) {
@@ -552,7 +585,7 @@ impl Editor {
                         let tries = [start.clone(), start.iter().map(|v| if *v == 0. { 1. } else { v * 1.5 }).collect()];
                         let mut best: R<(f64, Vec<f64>)> = Err(String::new());
                         for (k, x0) in tries.into_iter().enumerate() {
-                            let r = nonlinear(&mut probe, m.goal, &kinds, m.positive, x0, until);
+                            let r = nonlinear(&mut probe, m.goal, &kinds, m.positive, x0, &watch);
                             match r {
                                 Ok(x) => {
                                     let y = probe(&x).map_or(f64::NAN, |y| y.0);
@@ -591,12 +624,11 @@ impl Editor {
                 };
                 Ok(Solution { values: vars.iter().copied().zip(x).collect(), result: y, linear: linear_found })
             })();
-            if let (Err(_), Some(e)) = (&found, fault) {
-                found = Err(e);
+            match (found, fault) {
+                (Err(_), Some(e)) => Err(e),
+                (found, _) => found,
             }
-            Err(String::new())
-        });
-        found
+        }
     }
     /// Writes the values of a solution, in one step.
     pub fn apply_solution(&mut self, l: &mut Workbook, x: &Solution) -> R<()> {
@@ -643,7 +675,7 @@ mod tests {
             method: Method::Automatic,
         };
         let version = e.version();
-        let s = e.solve(&mut l, &m).unwrap();
+        let s = solve(&l, &m, &|_| false).unwrap();
         assert!(s.linear && s.result == 36. && values(&s) == [2., 6.], "{s:?}");
         assert_eq!((e.version(), l.number_at(0, 0, 0)), (version, Some(0.)));
         e.apply_solution(&mut l, &s).unwrap();
@@ -652,11 +684,11 @@ mod tests {
         assert_eq!(l.number_at(0, 0, 2), Some(0.));
         // The other way: at least 5 of x cannot be.
         m.limits.push(Limit { left: r("A1"), relation: Relation::AtLeast, right: Side::Value(5.) });
-        assert!(e.solve(&mut l, &m).unwrap_err().contains("condiciones"));
+        assert!(solve(&l, &m, &|_| false).unwrap_err().contains("condiciones"));
         m.limits.clear();
-        assert!(e.solve(&mut l, &m).unwrap_err().contains("límite"));
+        assert!(solve(&l, &m, &|_| false).unwrap_err().contains("límite"));
         // Free variables and an equality: min x + y with x + 2y = 3 and y <= 5: x = -7.
-        let (mut l, mut e) = workbook(&["0;0;=A1+B1;=A1+2*B1"]);
+        let (l, _) = workbook(&["0;0;=A1+B1;=A1+2*B1"]);
         let m = Model {
             formula: (0, 0, 2),
             goal: Goal::Min,
@@ -665,13 +697,13 @@ mod tests {
             positive: false,
             method: Method::Linear,
         };
-        let s = e.solve(&mut l, &m).unwrap();
+        let s = solve(&l, &m, &|_| false).unwrap();
         assert!(close(&values(&s), &[-7., 5.], 1e-9), "{s:?}");
     }
     #[test]
     fn whole_numbers() {
         // Knapsack: weights 5 4 6 3, values 10 40 30 50, up to 10: the second and the last, 90.
-        let (mut l, mut e) = workbook(&["0;0;0;0", "5;4;6;3", "10;40;30;50", "=SUMPRODUCT(A1:D1,A2:D2);=SUMPRODUCT(A1:D1,A3:D3);;"]);
+        let (l, _) = workbook(&["0;0;0;0", "5;4;6;3", "10;40;30;50", "=SUMPRODUCT(A1:D1,A2:D2);=SUMPRODUCT(A1:D1,A3:D3);;"]);
         let mut m = Model {
             formula: (0, 3, 1),
             goal: Goal::Max,
@@ -680,31 +712,44 @@ mod tests {
             positive: true,
             method: Method::Automatic,
         };
-        let s = e.solve(&mut l, &m).unwrap();
+        let s = solve(&l, &m, &|_| false).unwrap();
         assert_eq!((values(&s), s.result), (vec![0., 1., 0., 1.], 90.));
         // Whole, not binary: three of the last one.
         m.limits[1].relation = Relation::Whole;
-        assert_eq!(e.solve(&mut l, &m).unwrap().result, 150.);
+        assert_eq!(solve(&l, &m, &|_| false).unwrap().result, 150.);
     }
     #[test]
     fn nonlinear_models() {
         // Rosenbrock.
-        let (mut l, mut e) = workbook(&["-1,2;1;=(1-A1)^2+100*(B1-A1^2)^2;=A1+B1;=A1*B1"]);
+        let (l, _) = workbook(&["-1,2;1;=(1-A1)^2+100*(B1-A1^2)^2;=A1+B1;=A1*B1"]);
         let mut m = Model { formula: (0, 0, 2), goal: Goal::Min, variables: vec![r("A1:B1")], limits: vec![], positive: false, method: Method::Automatic };
-        let s = e.solve(&mut l, &m).unwrap();
+        let s = solve(&l, &m, &|_| false).unwrap();
         assert!(!s.linear && close(&values(&s), &[1., 1.], 1e-4), "{s:?}");
         // The largest rectangle with half a perimeter of 10.
         m.formula = (0, 0, 4);
         m.goal = Goal::Max;
         m.positive = true;
         m.limits = vec![Limit { left: r("D1"), relation: Relation::AtMost, right: Side::Value(10.) }];
-        let s = e.solve(&mut l, &m).unwrap();
+        let s = solve(&l, &m, &|_| false).unwrap();
         assert!(close(&values(&s), &[5., 5.], 1e-3) && (s.result - 25.).abs() < 1e-3, "{s:?}");
         // A value.
         m.goal = Goal::Value(12.);
-        let s = e.solve(&mut l, &m).unwrap();
+        let s = solve(&l, &m, &|_| false).unwrap();
         assert!((s.result - 12.).abs() < 1e-3, "{s:?}");
         m.method = Method::Linear;
-        assert!(e.solve(&mut l, &m).is_err());
+        assert!(solve(&l, &m, &|_| false).is_err());
+    }
+    #[test]
+    fn it_can_be_stopped() {
+        let (l, _) = workbook(&["-1,2;1;=(1-A1)^2+100*(B1-A1^2)^2"]);
+        let m = Model { formula: (0, 0, 2), goal: Goal::Min, variables: vec![r("A1:B1")], limits: vec![], positive: false, method: Method::Nonlinear };
+        let n = Cell::new(0);
+        let ask = |_| {
+            n.set(n.get() + 1);
+            n.get() > 40
+        };
+        assert!(solve(&l, &m, &ask).is_err());
+        // It leaves soon after being told.
+        assert!(n.get() < 5000, "{}", n.get());
     }
 }

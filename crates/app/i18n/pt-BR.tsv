@@ -823,3 +823,7 @@ Llave	Chave
 No hay ninguna hoja	Não há nenhuma planilha
 El error empieza en {} de la hoja «{}»	O erro começa em {} da planilha «{}»
 También se usa en la hoja «{}»	Também é usada na planilha «{}»
+Buscando la solución…	Procurando a solução…
+Buscando la solución… {} s	Procurando a solução… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	Procurando a solução… {} s. A melhor até agora: {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	A planilha mudou durante a busca: a solução não foi aplicada

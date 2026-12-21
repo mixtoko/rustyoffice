@@ -2977,3 +2977,8 @@ Desviación estándar	Standard deviation
 Desviación estándar de la población	Population standard deviation
 Comentario	Comment
 Condiciones, una en cada línea: B2:B5 <= 40	Conditions, one on each line: B2:B5 <= 40
+Buscando la solución…	Looking for the solution…
+Buscando la solución… {} s	Looking for the solution… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	Looking for the solution… {} s. Best so far: {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	The sheet changed during the search: the solution was not applied
+no se ha podido calcular	it could not be calculated
