@@ -8,6 +8,7 @@ mod dom;
 mod formulas;
 mod model;
 mod odt_write;
+mod references;
 mod odt_read;
 mod typography;
 #[cfg(test)]
@@ -22,6 +23,8 @@ mod tests_shapes;
 mod tests_tools;
 #[cfg(test)]
 mod tests_format;
+#[cfg(test)]
+mod references_tests;
 use crate::{Converted, ConvResult};
 pub(crate) use odt_read::{base64, extension};
 

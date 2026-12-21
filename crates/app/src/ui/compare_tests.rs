@@ -115,3 +115,26 @@ fn an_odt_keeps_the_text_of_the_changes() {
         assert_eq!(t, want);
     }
 }
+#[test]
+fn insert_a_document() {
+    let dir = testdir::TempDir::new("insert-document");
+    std::fs::create_dir_all(&*dir).unwrap();
+    let r = dir.join("piece.odt");
+    std::fs::write(&r, odf::text::from_docx(&docx(&["Dos", "Tres"]).bytes().unwrap()).unwrap().bytes).unwrap();
+    let mut b = Bench::new();
+    let own = dir.join("new.docx");
+    std::fs::write(&own, docx(&["Uno"]).bytes().unwrap()).unwrap();
+    b.app.open(own);
+    b.wait();
+    let _ = b.app.in_word(|v, _| {
+        let s = document::edit::TextPos { i: 3, ..v.editor().unwrap().start() };
+        v.go_to_pos((s, s));
+        Ok(())
+    });
+    let Some(WindowCommand::Compare { id, task, .. }) = b.app.make(Action::WriterLayout(writer_layout::Am::InsertDocument)) else { panic!("asks for a file") };
+    b.app.handle_event(Event::Compare(Message::Chosen(id, task, r)));
+    b.wait();
+    assert_eq!(text(&b), ["Uno", "Dos", "Tres"]);
+    b.app.make(Action::Undo);
+    assert_eq!(text(&b), ["Uno"]);
+}

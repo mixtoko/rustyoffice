@@ -2,6 +2,7 @@
 mod edit;
 pub mod access;
 pub mod more;
+mod drop;
 mod marks;
 mod paper;
 mod ruler;
@@ -55,6 +56,8 @@ pub struct WordView {
     count: more::WordCounts,
     /// Unknown words on each page.
     pub misspellings: spelling::Misspellings,
+    /// Where the text being dragged would go.
+    dropping: Option<Pos>,
     /// Spaces, tabs and ends of paragraph are shown.
     pub marks: bool,
 }
@@ -220,6 +223,7 @@ impl WordView {
                 let g = (1.5 / k).max(1. / (k * e));
                 overlays.push(Command::Rect { x: c[0] - g / 2., y: c[1], w: g, h: c[3], color: 0x1F2328 });
             }
+            self.paint_drop(i, k, e, &mut overlays);
             p.paint(l, &overlays, k * e, dx, dy);
             l.pop_clip();
             i += 1;

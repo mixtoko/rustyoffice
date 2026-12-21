@@ -2815,3 +2815,97 @@ no hay páginas impares entre las elegidas	il n’y a pas de pages impaires parm
 no hay páginas pares entre las elegidas	il n’y a pas de pages paires parmi celles choisies
 un archivo PDF/A no puede llevar contraseña	un fichier PDF/A ne peut pas avoir de mot de passe
 {} ppp	{} PPP
+# References, tables and sections of the text documents
+Documento insertado	Document inséré
+Insertar un documento	Insérer un document
+Leyendo {}…	Lecture de {}…
+No se ha podido insertar {}: {}	Impossible d'insérer {} : {}
+Actualizar índices y referencias	Mettre à jour les index et les renvois
+Texto automático	Texte automatique
+Texto automático…	Texte automatique…
+Documento…	Document…
+Más columnas…	Plus de colonnes…
+Índices, referencias y citas…	Index, renvois et citations…
+Elige un texto automático	Choisissez un texte automatique
+Eliminar de la lista	Supprimer de la liste
+Esa selección no se puede guardar como texto automático	Cette sélection ne peut pas être enregistrée comme texte automatique
+Escribe un nombre de hasta {} letras	Saisissez un nom de {} lettres au plus
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Enregistré : saisissez {} puis Ctrl+F3 pour l'insérer
+Guardar como texto automático	Enregistrer comme texte automatique
+No caben más textos automáticos	Il n'y a plus de place pour d'autres textes automatiques
+No hay textos automáticos: selecciona un texto y repite para guardarlo	Aucun texte automatique : sélectionnez un texte et recommencez pour l'enregistrer
+No se han podido guardar los textos automáticos: {}	Impossible d'enregistrer les textes automatiques : {}
+Qué hacer	Action
+     Girar la página de la selección	     Pivoter la page de la sélection
+Artículo de prensa	Article de presse
+Artículo de revista	Article de revue
+Autores (apellido, nombre)	Auteurs (nom, prénom)
+Bibliografía	Bibliographie
+Campos cambiados: {}. Índices: {}	Champs modifiés : {}. Index : {}
+Campos cambiados: {}. Índices: {}. Referencias a algo que ya no está: {}	Champs modifiés : {}. Index : {}. Renvois vers un élément disparu : {}
+Capítulo de un libro	Chapitre de livre
+Cita	Citation
+Cita…	Citation…
+Ciudad	Ville
+Con enlace a cada título	Avec un lien vers chaque titre
+Con enlace al destino	Avec un lien vers la cible
+Dirección web	Adresse web
+Edición	Édition
+Editorial	Éditeur
+Elige un elemento de la lista	Choisissez un élément de la liste
+Escribe el título de la fuente	Saisissez le titre de la source
+Ese título no está numerado	Ce titre n'est pas numéroté
+Estilo de las citas	Style des citations
+Etiqueta y número	Étiquette et numéro
+Fuente nueva	Nouvelle source
+Fuente nueva…	Nouvelle source…
+Fuentes bibliográficas	Sources bibliographiques
+Fuentes bibliográficas…	Sources bibliographiques…
+Guiones	Tirets
+Leyenda completa	Légende complète
+Modificar la fuente	Modifier la source
+Niveles de título	Niveaux de titre
+No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Aucun titre, légende, note ou paragraphe numéroté vers lequel renvoyer
+Notas al final	Notes de fin
+Notas al pie	Notes de bas de page
+Numeración de las notas…	Numérotation des notes…
+Numeración de las notas	Numérotation des notes
+Número completo	Numéro complet
+Ponencia de un congreso	Communication de congrès
+Páginas (opcional)	Pages (facultatif)
+Párrafos numerados	Paragraphes numérotés
+Referencia cruzada	Renvoi
+Referencia cruzada…	Renvoi…
+Relleno hasta el número	Points de suite avant le numéro
+Revista, libro o sitio	Revue, livre ou site
+Solo cambiar el estilo	Changer seulement le style
+Texto de la leyenda	Texte de la légende
+Todo estaba al día	Tout était à jour
+Volumen	Volume
+Índice…	Table des matières…
+Anchos (cm), separados por ; (vacío: iguales)	Largeurs (cm), séparées par ; (vide : égales)
+Elige una forma	Choisissez une forme
+Escribe los anchos así: 5; 8,5	Saisissez les largeurs ainsi : 5; 8,5
+Falta el ancho de alguna columna	Il manque la largeur d'une colonne
+Insertar una forma	Insérer une forme
+La separación va de 0 a 50 cm	L'écart va de 0 à 50 cm
+Las columnas van de 1 a {}	Les colonnes vont de 1 à {}
+Las notas empiezan en un número de 1 a 9999	Les notes commencent à un numéro de 1 à 9999
+Alto de la fila (cm; vacío: el del texto)	Hauteur de la ligne (cm ; vide : celle du texte)
+Alto exacto	Hauteur exacte
+Ancho de columna y alto de fila	Largeur de colonne et hauteur de ligne
+Ancho de columna y alto de fila…	Largeur de colonne et hauteur de ligne…
+Ancho de la columna (cm)	Largeur de la colonne (cm)
+De puntos	Pointillés
+Discontinua	Tirets
+El alto, en todas las filas	La hauteur, pour toutes les lignes
+Entre las columnas	Entre les colonnes
+Entre las filas	Entre les lignes
+Grosor (puntos)	Épaisseur (points)
+Interiores	Intérieures
+Lados	Côtés
+Las medidas van de 0,1 a 50 cm	Les mesures vont de 0,1 à 50 cm
+Sin línea	Sans ligne
+Bordes…	Bordures…
+Distribuir columnas	Répartir les colonnes
+Distribuir filas	Répartir les lignes

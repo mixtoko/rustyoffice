@@ -346,6 +346,13 @@ la tabla sería demasiado grande	a tabela ficaria grande demais
 la diapositiva ya tiene demasiados comentarios	o slide já tem comentários demais
 los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	os comentários deste slide são conversas do PowerPoint: aqui só podem ser lidos
 solo se admiten direcciones web y de correo	só são aceitos endereços web e de e-mail
+# References, tables and sections of the text documents
+esa fuente ya no está	essa fonte não existe mais
+ahí no se puede soltar	não se pode soltar aí
+eso a lo que apunta la referencia ya no está	aquilo a que a referência aponta não existe mais
+esto va en el texto del documento	isso vai no texto do documento
+la selección pasa de una sección a otra	a seleção passa de uma seção para outra
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	As fontes bibliográficas não citadas não são salvas em ODT.
 # Curves, guides, masters and slides from elsewhere
 el patrón está dañado	o slide mestre está danificado
 hay diapositivas que lo usan: dales antes otro diseño	há slides que o usam: dê-lhes primeiro outro layout

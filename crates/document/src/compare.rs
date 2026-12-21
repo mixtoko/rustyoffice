@@ -33,6 +33,8 @@ pub enum Task {
     Compare,
     /// The changes tracked in the other one are added to those here.
     Combine,
+    /// All its text, to put it somewhere with `Editor::insert_document`.
+    Insert,
 }
 /// The open document as it was when asked.
 pub struct Snapshot {
@@ -118,6 +120,9 @@ pub fn run(s: Snapshot, mut other: Package, task: Task) -> R<Patch> {
     let mut a = Side::new(parts, s.styles, s.numbering);
     let mut report = Report::default();
     let mut accept = false;
+    if task == Task::Insert {
+        b.accept();
+    }
     if task == Task::Compare {
         accept = a.has_changes();
         report.accepted = accept || b.has_changes();
@@ -153,12 +158,21 @@ pub fn run(s: Snapshot, mut other: Package, task: Task) -> R<Patch> {
             let v = e.container(ca, cb, 0, 0, true);
             e.ops.extend(v);
         }
+        Task::Insert => {
+            let new: Vec<Child> = cb.elems().filter_map(|x| e.adopt(x, Some(0), 0)).map(Child::E).collect();
+            if new.is_empty() {
+                return Err("ese documento está vacío".into());
+            }
+            e.ops.push(Op { parent: ca.id, i: 0, n: 0, new });
+        }
         Task::Combine => {
             let v = e.combine(ca, cb, 0, 0);
             e.ops.extend(v);
         }
     }
-    e.stories(task);
+    if task != Task::Insert {
+        e.stories(task);
+    }
     let (ops, brought, report, next) = (e.ops, e.out, e.report, e.next);
     Ok(Patch { report, accept, ops, brought, ids: s.next..next, version: s.version })
 }
@@ -577,6 +591,7 @@ impl<'a> Engine<'a> {
                     Some(kb) if done.insert(*ka) => {
                         let v = match task {
                             Task::Compare => self.container(&a.parts[*ka].root, &b.parts[*kb].root, *ka, *kb, true),
+                            Task::Insert => vec![],
                             Task::Combine => self.combine(&a.parts[*ka].root, &b.parts[*kb].root, *ka, *kb),
                         };
                         self.ops.extend(v);

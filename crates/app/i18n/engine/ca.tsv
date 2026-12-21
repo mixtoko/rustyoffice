@@ -640,6 +640,26 @@ elige antes una forma con texto	trieu abans una forma amb text
 el vídeo y el sonido ya usan el clic para reproducirse	el vídeo i el so ja fan servir el clic per reproduir-se
 no existe esa acción	aquesta acció no existeix
 solo se admiten direcciones web y de correo	només s'admeten adreces web i de correu
+# References, tables and sections of the text documents
+ese documento está vacío	aquest document és buit
+No hay fuentes en el documento.	No hi ha fonts al document.
+elige una fuente	trieu una font
+esa fuente ya no está	aquesta font ja no hi és
+la fuente necesita un nombre corto	la font necessita un nom curt
+no hay fuentes	no hi ha fonts
+No hay títulos: usa los estilos Título 1, 2 o 3.	No hi ha títols: useu els estils Títol 1, 2 o 3.
+ahí no se puede soltar	no es pot deixar anar aquí
+esa selección no se puede arrastrar: córtala y pégala	aquesta selecció no es pot arrossegar: retalleu-la i enganxeu-la
+esa leyenda no tiene texto	aquesta llegenda no té text
+ese párrafo está vacío	aquest paràgraf és buit
+ese párrafo no tiene número	aquest paràgraf no té número
+eso a lo que apunta la referencia ya no está	allò a què apunta la referència ja no hi és
+el documento ha cambiado mientras se leía el otro: repítelo	el document ha canviat mentre es llegia l'altre: repetiu-ho
+esas columnas no caben en la página	aquestes columnes no caben a la pàgina
+esto va en el texto del documento	això va al text del document
+la selección pasa de una sección a otra	la selecció passa d'una secció a una altra
+la tabla ya tiene todas las columnas que caben	la taula ja té totes les columnes que hi caben
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	Les fonts bibliogràfiques que no se citen no es desen en ODT.
 # Curves, guides, masters and slides from elsewhere
 esa curva no vale	aquesta corba no val
 esa forma no se puede convertir en curva	aquesta forma no es pot convertir en corba

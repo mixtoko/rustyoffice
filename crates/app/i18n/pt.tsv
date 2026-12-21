@@ -2815,3 +2815,97 @@ no hay páginas impares entre las elegidas	não há páginas ímpares entre as e
 no hay páginas pares entre las elegidas	não há páginas pares entre as escolhidas
 un archivo PDF/A no puede llevar contraseña	um ficheiro PDF/A não pode ter palavra-passe
 {} ppp	{} PPP
+# References, tables and sections of the text documents
+Documento insertado	Documento inserido
+Insertar un documento	Inserir um documento
+Leyendo {}…	A ler {}…
+No se ha podido insertar {}: {}	Não foi possível inserir {}: {}
+Actualizar índices y referencias	Atualizar índices e referências
+Texto automático	Texto automático
+Texto automático…	Texto automático…
+Documento…	Documento…
+Más columnas…	Mais colunas…
+Índices, referencias y citas…	Índices, referências e citações…
+Elige un texto automático	Escolha um texto automático
+Eliminar de la lista	Eliminar da lista
+Esa selección no se puede guardar como texto automático	Essa seleção não pode ser guardada como texto automático
+Escribe un nombre de hasta {} letras	Escreva um nome com até {} letras
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Guardado: escreva {} e prima Ctrl+F3 para o inserir
+Guardar como texto automático	Guardar como texto automático
+No caben más textos automáticos	Não cabem mais textos automáticos
+No hay textos automáticos: selecciona un texto y repite para guardarlo	Não há textos automáticos: selecione um texto e repita para o guardar
+No se han podido guardar los textos automáticos: {}	Não foi possível guardar os textos automáticos: {}
+Qué hacer	O que fazer
+     Girar la página de la selección	     Rodar a página da seleção
+Artículo de prensa	Artigo de imprensa
+Artículo de revista	Artigo de revista
+Autores (apellido, nombre)	Autores (apelido, nome)
+Bibliografía	Bibliografia
+Campos cambiados: {}. Índices: {}	Campos alterados: {}. Índices: {}
+Campos cambiados: {}. Índices: {}. Referencias a algo que ya no está: {}	Campos alterados: {}. Índices: {}. Referências a algo que já não existe: {}
+Capítulo de un libro	Capítulo de um livro
+Cita	Citação
+Cita…	Citação…
+Ciudad	Cidade
+Con enlace a cada título	Com ligação a cada título
+Con enlace al destino	Com ligação ao destino
+Dirección web	Endereço web
+Edición	Edição
+Editorial	Editora
+Elige un elemento de la lista	Escolha um elemento da lista
+Escribe el título de la fuente	Escreva o título da fonte
+Ese título no está numerado	Esse título não está numerado
+Estilo de las citas	Estilo das citações
+Etiqueta y número	Etiqueta e número
+Fuente nueva	Nova fonte
+Fuente nueva…	Nova fonte…
+Fuentes bibliográficas	Fontes bibliográficas
+Fuentes bibliográficas…	Fontes bibliográficas…
+Guiones	Traços
+Leyenda completa	Legenda completa
+Modificar la fuente	Modificar a fonte
+Niveles de título	Níveis de título
+No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Não há títulos, legendas, notas nem parágrafos numerados a que se referir
+Notas al final	Notas de fim
+Notas al pie	Notas de rodapé
+Numeración de las notas…	Numeração das notas…
+Numeración de las notas	Numeração das notas
+Número completo	Número completo
+Ponencia de un congreso	Comunicação de um congresso
+Páginas (opcional)	Páginas (opcional)
+Párrafos numerados	Parágrafos numerados
+Referencia cruzada	Referência cruzada
+Referencia cruzada…	Referência cruzada…
+Relleno hasta el número	Preenchimento até ao número
+Revista, libro o sitio	Revista, livro ou site
+Solo cambiar el estilo	Mudar apenas o estilo
+Texto de la leyenda	Texto da legenda
+Todo estaba al día	Estava tudo atualizado
+Volumen	Volume
+Índice…	Índice…
+Anchos (cm), separados por ; (vacío: iguales)	Larguras (cm), separadas por ; (vazio: iguais)
+Elige una forma	Escolha uma forma
+Escribe los anchos así: 5; 8,5	Escreva as larguras assim: 5; 8,5
+Falta el ancho de alguna columna	Falta a largura de alguma coluna
+Insertar una forma	Inserir uma forma
+La separación va de 0 a 50 cm	O espaçamento vai de 0 a 50 cm
+Las columnas van de 1 a {}	As colunas vão de 1 a {}
+Las notas empiezan en un número de 1 a 9999	As notas começam num número de 1 a 9999
+Alto de la fila (cm; vacío: el del texto)	Altura da linha (cm; vazio: a do texto)
+Alto exacto	Altura exata
+Ancho de columna y alto de fila	Largura da coluna e altura da linha
+Ancho de columna y alto de fila…	Largura da coluna e altura da linha…
+Ancho de la columna (cm)	Largura da coluna (cm)
+De puntos	Pontilhada
+Discontinua	Tracejada
+El alto, en todas las filas	A altura, em todas as linhas
+Entre las columnas	Entre as colunas
+Entre las filas	Entre as linhas
+Grosor (puntos)	Espessura (pontos)
+Interiores	Interiores
+Lados	Lados
+Las medidas van de 0,1 a 50 cm	As medidas vão de 0,1 a 50 cm
+Sin línea	Sem linha
+Bordes…	Contornos…
+Distribuir columnas	Distribuir colunas
+Distribuir filas	Distribuir linhas
