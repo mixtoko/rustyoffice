@@ -33,7 +33,6 @@ pub(super) struct Writer<'d, 'a> {
     pub(super) warnings: Vec<String>,
     /// State of the open fields: has the separator already been passed?
     pub(super) fields: Vec<bool>,
-    nested: bool,
 }
 
 pub fn docx(d: &Doc) -> ConvResult {
@@ -49,7 +48,6 @@ pub fn docx(d: &Doc) -> ConvResult {
         drawings: 0,
         warnings: d.warnings.clone(),
         fields: vec![],
-        nested: false,
     };
     for (k, notes) in d.notes.iter().enumerate() {
         for (i, (cp, _)) in notes.iter().enumerate() {
@@ -183,9 +181,6 @@ pub fn docx(d: &Doc) -> ConvResult {
         }
     }
     body.push_str("</w:body></w:document>");
-    if e.nested {
-        warning(&mut e.warnings, "las tablas dentro de tablas se aplanan");
-    }
     // The body relationships go after styles, notes and headers.
     let base = rels.len();
     let body = if drels.is_empty() { body } else { renumber(&body, base) };
@@ -193,7 +188,7 @@ pub fn docx(d: &Doc) -> ConvResult {
     z.set("word/document.xml", body.as_bytes())?;
     put_rels(&mut z, "word/_rels/document.xml.rels", &rels)?;
     z.set("word/styles.xml", styles(&e).as_bytes())?;
-    z.set("word/settings.xml", format!("{HEADER}<w:settings {W}><w:defaultTabStop w:val=\"{}\"/>{}</w:settings>", d.tab, if d.even_pages { "<w:evenAndOddHeaders/>" } else { "" }).as_bytes())?;
+    z.set("word/settings.xml", format!("{HEADER}<w:settings {W}><w:defaultTabStop w:val=\"{}\"/>{}{}</w:settings>", d.tab, if d.even_pages { "<w:evenAndOddHeaders/>" } else { "" }, if d.add_spacing { "<w:compat><w:doNotUseHTMLParagraphAutoSpacing/></w:compat>" } else { "" }).as_bytes())?;
     for (n, b) in &e.media {
         z.set(&format!("word/media/{n}"), b)?;
     }
@@ -336,6 +331,9 @@ fn rpr(e: &Writer, c: &CharProps, base: &CharProps) -> String {
     if let Some(s) = c.char_spacing.filter(|s| *s != 0) {
         let _ = write!(o, "<w:spacing w:val=\"{s}\"/>");
     }
+    if let Some(k) = c.kern.filter(|k| *k <= 3276) {
+        let _ = write!(o, "<w:kern w:val=\"{k}\"/>");
+    }
     if let Some(t) = c.size.filter(|t| (2..=3276).contains(t)) {
         let _ = write!(o, "<w:sz w:val=\"{t}\"/><w:szCs w:val=\"{t}\"/>");
     }
@@ -455,6 +453,9 @@ fn ppr2(o: &mut String, p: &ParaProps) {
         }
         o.push_str("/>");
     }
+    if let Some(v) = p.contextual {
+        o.push_str(if v { "<w:contextualSpacing/>" } else { "<w:contextualSpacing w:val=\"0\"/>" });
+    }
     if let Some(j) = p.alignment {
         let j = match j {
             1 => "center",
@@ -510,6 +511,8 @@ fn sect_pr(s: &Sec, areas: &[Option<String>; 6], even_pages: bool) -> String {
     o
 }
 
+/// Tables inside tables that are kept as such.
+const MAX_DEPTH: u32 = 8;
 /// A table row under construction: cells (XML of their paragraphs) and properties.
 #[derive(Default)]
 struct Table {
@@ -548,7 +551,8 @@ impl Writer<'_, '_> {
         let b = b.min(d.text.len() as u32);
         let runs = d.runs(a, b);
         let mut ti = 0;
-        let mut table: Option<Table> = None;
+        // The open tables, each one inside the last cell of the one before.
+        let mut tables: Vec<Table> = vec![];
         let mut cp = a;
         let mut first_mark = note.is_some();
         while cp < b {
@@ -563,10 +567,13 @@ impl Writer<'_, '_> {
             let has_mark = m < b;
             let para = if has_mark { d.paragraph(m) } else { ParaProps::default() };
             let last = m + 1 >= b;
-            let depth = if para.in_table { para.depth.unwrap_or(1).max(1) } else { 0 };
-            // End of a row of a top-level table: its properties close the row.
-            if depth == 1 && para.row_end {
-                let t = table.get_or_insert_with(Default::default);
+            let depth = if para.in_table { para.depth.unwrap_or(1).clamp(1, MAX_DEPTH) as usize } else { 0 };
+            self.close_tables(o, &mut tables, depth);
+            while tables.len() < depth {
+                tables.push(Table::default());
+            }
+            // End of a row: its properties close it.
+            if let Some(t) = tables.last_mut().filter(|_| if depth == 1 { para.row_end } else { para.inner_row }) {
                 let cells = std::mem::take(&mut t.cells);
                 t.rows.push((cells, para.row.clone().unwrap_or_default()));
                 cp = m + 1;
@@ -574,16 +581,6 @@ impl Writer<'_, '_> {
                     break;
                 }
                 continue;
-            }
-            if depth > 1 && para.inner_row {
-                self.nested = true;
-                cp = m + 1;
-                continue;
-            }
-            if depth == 0 {
-                if let Some(t) = table.take() {
-                    self.table(o, t);
-                }
             }
             let mut x = String::new();
             x.push_str("<w:p>");
@@ -620,15 +617,11 @@ impl Writer<'_, '_> {
             }
             self.text(&mut x, rels, &runs, &mut ti, cp, m, para.style, &mut first_mark);
             x.push_str("</w:p>");
-            match (&mut table, depth) {
-                (_, 0) => o.push_str(&x),
-                (t, _) => {
-                    let t = t.get_or_insert_with(Default::default);
+            match tables.last_mut() {
+                None => o.push_str(&x),
+                Some(t) => {
                     t.cell.push_str(&x);
-                    if depth > 1 {
-                        self.nested = true;
-                    }
-                    if has_mark && d.text[m as usize] == 7 && depth == 1 {
+                    if has_mark && if depth == 1 { d.text[m as usize] == 7 } else { para.inner_cell } {
                         let c = std::mem::take(&mut t.cell);
                         t.cells.push(c);
                     }
@@ -636,16 +629,8 @@ impl Writer<'_, '_> {
             }
             cp = m + 1;
         }
-        if let Some(mut t) = table.take() {
-            if !t.cell.is_empty() {
-                let c = std::mem::take(&mut t.cell);
-                t.cells.push(c);
-            }
-            if !t.cells.is_empty() {
-                let c = std::mem::take(&mut t.cells);
-                t.rows.push((c, Row::default()));
-            }
-            self.table(o, t);
+        if !tables.is_empty() {
+            self.close_tables(o, &mut tables, 0);
             // A section cannot end in a table: a paragraph is needed for its properties.
             if let Some(f) = end {
                 let _ = write!(o, "<w:p><w:pPr>{f}</w:pPr></w:p>");
@@ -817,7 +802,25 @@ impl Writer<'_, '_> {
         }
     }
 
-    fn table(&mut self, o: &mut String, t: Table) {
+    /// Ends the tables deeper than `depth`, with the row left half done if there is one.
+    fn close_tables(&mut self, o: &mut String, tables: &mut Vec<Table>, depth: usize) {
+        while tables.len() > depth {
+            let Some(mut t) = tables.pop() else { return };
+            if !t.cell.is_empty() {
+                t.cells.push(std::mem::take(&mut t.cell));
+            }
+            if !t.cells.is_empty() {
+                let row = t.rows.last().map(|r| r.1.clone()).unwrap_or_default();
+                t.rows.push((std::mem::take(&mut t.cells), row));
+            }
+            match tables.last_mut() {
+                Some(outside) => self.table(&mut outside.cell, t, true),
+                None => self.table(o, t, false),
+            }
+        }
+    }
+
+    fn table(&mut self, o: &mut String, t: Table, nested: bool) {
         if t.rows.is_empty() {
             return;
         }
@@ -830,9 +833,13 @@ impl Writer<'_, '_> {
         if let Some(j) = first_line.alignment.filter(|j| *j == 1 || *j == 2) {
             let _ = write!(o, "<w:jc w:val=\"{}\"/>", if j == 1 { "center" } else { "right" });
         }
-        let margin = first_line.margin.unwrap_or(108).clamp(0, 2000) as i32;
+        let pad = |k: usize| first_line.pads[k].map(|v| v.min(2000) as i32);
+        let margin = pad(1).unwrap_or(first_line.margin.unwrap_or(108).clamp(0, 2000) as i32);
+        let right = pad(3).unwrap_or(margin);
+        let (above, below) = (pad(0).unwrap_or(0), pad(2).unwrap_or(0));
         if let Some(&x) = first_line.cell_borders.first() {
-            let _ = write!(o, "<w:tblInd w:w=\"{}\" w:type=\"dxa\"/>", x as i32 + margin);
+            // That of the text, except inside another table.
+            let _ = write!(o, "<w:tblInd w:w=\"{}\" w:type=\"dxa\"/>", x as i32 + if nested { 0 } else { margin });
         }
         if first_line.borders.iter().any(|b| b.is_some()) {
             o.push_str("<w:tblBorders>");
@@ -843,7 +850,7 @@ impl Writer<'_, '_> {
             }
             o.push_str("</w:tblBorders>");
         }
-        let _ = write!(o, "<w:tblLayout w:type=\"fixed\"/><w:tblCellMar><w:left w:w=\"{margin}\" w:type=\"dxa\"/><w:right w:w=\"{margin}\" w:type=\"dxa\"/></w:tblCellMar><w:tblLook w:val=\"0000\"/></w:tblPr><w:tblGrid>");
+        let _ = write!(o, "<w:tblLayout w:type=\"fixed\"/><w:tblCellMar><w:top w:w=\"{above}\" w:type=\"dxa\"/><w:left w:w=\"{margin}\" w:type=\"dxa\"/><w:bottom w:w=\"{below}\" w:type=\"dxa\"/><w:right w:w=\"{right}\" w:type=\"dxa\"/></w:tblCellMar><w:tblLook w:val=\"0000\"/></w:tblPr><w:tblGrid>");
         for w in grid.windows(2) {
             let _ = write!(o, "<w:gridCol w:w=\"{}\"/>", w[1] - w[0]);
         }
@@ -908,6 +915,18 @@ impl Writer<'_, '_> {
                 }
                 if let Some(c) = p.background {
                     let _ = write!(o, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{c:06X}\"/>");
+                }
+                if p.pads.iter().any(Option::is_some) {
+                    o.push_str("<w:tcMar>");
+                    for (v, et) in p.pads.iter().zip(["top", "left", "bottom", "right"]) {
+                        if let Some(v) = v {
+                            let _ = write!(o, "<w:{et} w:w=\"{}\" w:type=\"dxa\"/>", (*v).min(2000));
+                        }
+                    }
+                    o.push_str("</w:tcMar>");
+                }
+                if let 1 | 3 | 5 = p.turned {
+                    let _ = write!(o, "<w:textDirection w:val=\"{}\"/>", if p.turned == 3 { "btLr" } else { "tbRl" });
                 }
                 if p.vertical > 0 {
                     let _ = write!(o, "<w:vAlign w:val=\"{}\"/>", if p.vertical == 1 { "center" } else { "bottom" });

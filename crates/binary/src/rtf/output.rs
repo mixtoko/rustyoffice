@@ -70,6 +70,9 @@ impl Reader<'_> {
         if c.spacing != base.spacing {
             let _ = write!(o, "<w:spacing w:val=\"{}\"/>", c.spacing);
         }
+        if c.kern != base.kern {
+            let _ = write!(o, "<w:kern w:val=\"{}\"/>", c.kern);
+        }
         if c.raised != base.raised {
             let _ = write!(o, "<w:position w:val=\"{}\"/>", c.raised);
         }
@@ -157,7 +160,7 @@ impl Reader<'_> {
     }
 
     /// The rows of a finished table.
-    pub(super) fn table(&self, o: &mut String, rows: &[RowDone]) {
+    pub(super) fn table(&self, o: &mut String, rows: &[RowDone], nested: bool) {
         let mut rest = rows;
         while !rest.is_empty() {
             // As many rows as share a reasonable number of edges.
@@ -176,11 +179,11 @@ impl Reader<'_> {
             if !std::ptr::eq(now, rows) && rows.len() != now.len() {
                 o.push_str("<w:p/>");
             }
-            self.one_table(o, now, &edges);
+            self.one_table(o, now, &edges, nested);
             rest = later;
         }
     }
-    fn one_table(&self, o: &mut String, rows: &[RowDone], edges: &std::collections::BTreeSet<i32>) {
+    fn one_table(&self, o: &mut String, rows: &[RowDone], edges: &std::collections::BTreeSet<i32>, nested: bool) {
         // Edges closer than a point are the same one, written with rounding.
         let mut grid: Vec<i32> = vec![];
         for e in edges {
@@ -195,7 +198,8 @@ impl Reader<'_> {
         if first.def.align != "left" {
             let _ = write!(o, "<w:jc w:val=\"{}\"/>", first.def.align);
         }
-        let _ = write!(o, "<w:tblInd w:w=\"{}\" w:type=\"dxa\"/>", grid.first().copied().unwrap_or(0) + gap);
+        // That of the text, except inside another table.
+        let _ = write!(o, "<w:tblInd w:w=\"{}\" w:type=\"dxa\"/>", grid.first().copied().unwrap_or(0) + if nested { 0 } else { gap });
         if first.def.borders.iter().any(Option::is_some) {
             o.push_str("<w:tblBorders>");
             for (b, tag) in first.def.borders.iter().zip(["top", "left", "bottom", "right", "insideH", "insideV"]) {
@@ -257,6 +261,18 @@ impl Reader<'_> {
                 }
                 if c.background != 0 {
                     fill(o, &self.colors, c.background);
+                }
+                if c.pads.iter().any(Option::is_some) {
+                    o.push_str("<w:tcMar>");
+                    for (p, tag) in c.pads.iter().zip(["top", "left", "bottom", "right"]) {
+                        if let Some(p) = p {
+                            let _ = write!(o, "<w:{tag} w:w=\"{}\" w:type=\"dxa\"/>", p.clamp(&0, &2000));
+                        }
+                    }
+                    o.push_str("</w:tcMar>");
+                }
+                if !c.turned.is_empty() {
+                    let _ = write!(o, "<w:textDirection w:val=\"{}\"/>", c.turned);
                 }
                 if c.vertical != "top" {
                     let _ = write!(o, "<w:vAlign w:val=\"{}\"/>", c.vertical);
@@ -397,7 +413,7 @@ impl Reader<'_> {
             z.set(&format!("word/{name}"), xml.as_bytes())
         };
         part(&mut z, "styles.xml", "styles", &self.styles(), Some("styles"))?;
-        let settings = format!("{HEADER}<w:settings {NS}><w:defaultTabStop w:val=\"{}\"/>{}</w:settings>", self.tab.clamp(1, 31_680), if self.facing { "<w:evenAndOddHeaders/>" } else { "" });
+        let settings = format!("{HEADER}<w:settings {NS}><w:defaultTabStop w:val=\"{}\"/>{}{}</w:settings>", self.tab.clamp(1, 31_680), if self.facing { "<w:evenAndOddHeaders/>" } else { "" }, if self.html_spacing { "" } else { "<w:compat><w:doNotUseHTMLParagraphAutoSpacing/></w:compat>" });
         part(&mut z, "settings.xml", "settings", &settings, Some("settings"))?;
         if !self.lists.is_empty() {
             part(&mut z, "numbering.xml", "numbering", &self.numbering(), Some("numbering"))?;

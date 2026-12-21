@@ -23,19 +23,21 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         if !root.n.ends_with(":document") && root.n != "office:document" {
             return Err("No es un documento de texto ODF.".into());
         }
-        let empty = E::default();
         let mut l = Reader::new(&root, &root, &root, None);
         l.absolute_tabs = absolute_tabs(b);
+        compatibility(&mut l.doc, b);
         l.page_zero = page_zero(&root);
-        l.read_all(&empty)?;
+        l.read_all(&root)?;
         return Ok(l.doc);
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
     // The package gives names in lower case.
     let macros = q.names().any(|n| n.starts_with("basic/") || n.starts_with("scripts/"));
     let part = |q: &mut ooxml::Package, n: &str| if q.exists(n) { q.part(n).ok() } else { None };
-    let bc = part(&mut q, "content.xml").ok_or("Al documento le falta su contenido (content.xml).")?;
     let (bs, bm) = (part(&mut q, "styles.xml"), part(&mut q, "meta.xml"));
+    // A template with only styles is a blank document.
+    let blank = || bs.is_some().then(|| b"<office:document-content><office:body><office:text/></office:body></office:document-content>".to_vec());
+    let bc = part(&mut q, "content.xml").or_else(blank).ok_or("Al documento le falta su contenido (content.xml).")?;
     // Styles are parsed together with the content: opening is what users notice most.
     let (content, styles, meta) = std::thread::scope(|h| {
         let other_ones = h.spawn(|| {
@@ -51,8 +53,9 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     let mut l = Reader::new(&content, &styles, &meta, Some(q));
     l.bytes = Some(b);
     l.absolute_tabs = absolute_tabs(&settings);
+    compatibility(&mut l.doc, &settings);
     l.page_zero = page_zero(&content);
-    l.doc.forms_only = setting(&settings, "ProtectForm", "true");
+    l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
     l.read_all(&styles)?;
     if macros {
         l.doc.warn("Las macros no se ejecutan ni se conservan al guardar.");
@@ -63,11 +66,22 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
 /// LibreOffice measures tabs from the indent unless the document says otherwise
 /// (as Word and the ODT files written here do).
 fn absolute_tabs(settings: &[u8]) -> bool {
-    setting(settings, "TabsRelativeToIndent", "false")
+    setting(settings, "TabsRelativeToIndent") == Some(false)
 }
-fn setting(settings: &[u8], name: &str, value: &str) -> bool {
+
+/// A yes or no item of the settings.
+fn setting(settings: &[u8], name: &str) -> Option<bool> {
     let s = String::from_utf8_lossy(settings);
-    s.find(&format!("\"{name}\"")).is_some_and(|i| s[i..].split('<').next().is_some_and(|v| v.rsplit('>').next() == Some(value)))
+    let i = s.find(&format!("\"{name}\""))?;
+    s[i..].split('<').next()?.rsplit('>').next()?.trim().parse().ok()
+}
+
+fn compatibility(d: &mut Doc, settings: &[u8]) {
+    d.add_spacing = setting(settings, "AddParaTableSpacing").unwrap_or(true);
+    d.no_shrink = setting(settings, "JustifyLinesWithShrinking") != Some(true);
+    d.note_gap = Some(6.2);
+    d.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(settings, r.0)?))).collect();
+    d.no_expand_break = setting(settings, "DoNotJustifyLinesWithManualBreak").unwrap_or(false);
 }
 
 #[derive(Clone, Default)]
@@ -407,6 +421,7 @@ impl<'a> Reader<'a> {
         c.small_caps = a("fo:font-variant").map(|v| v == "small-caps");
         c.caps = a("fo:text-transform").map(|v| v == "uppercase");
         c.hidden = a("text:display").map(|v| v == "none");
+        c.kern = a("style:letter-kerning").map(|v| v == "true");
         c.char_spacing = a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s) });
         c.scale = a("style:text-scale").and_then(|s| s.trim_end_matches('%').parse().ok());
         if let Some(l) = a("fo:language").filter(|l| *l != "zxx" && *l != "none") {
@@ -615,13 +630,18 @@ impl<'a> Reader<'a> {
                 }
             }
             p.background = x.attr("fo:background-color").and_then(hex);
+            if let Some(s) = x.child("style:footnote-sep") {
+                let v = |k: &str| s.attr(k).and_then(length).unwrap_or(0.);
+                self.doc.note_gap = Some((v("style:distance-before-sep") + v("style:width") + v("style:distance-after-sep")).clamp(0., 200.));
+            }
             p.page_num_start = None;
         }
         let area = |l: Option<&E>, k: &str| -> (f32, f32) {
             let h = l.and_then(|l| l.child(k)).and_then(|h| h.child("style:header-footer-properties"));
             let height = h.and_then(|h| h.attr("fo:min-height").or(h.attr("svg:height"))).and_then(length).unwrap_or(0.);
             let sep = h.and_then(|h| h.attr(if k == "style:header-style" { "fo:margin-bottom" } else { "fo:margin-top" })).and_then(length).unwrap_or(0.);
-            (height, sep)
+            let dynamic = h.and_then(|h| h.attr("style:dynamic-spacing")) == Some("true");
+            (height, if dynamic { 0. } else { sep })
         };
         p.margin = mg;
         self.in_styles = true;
@@ -642,23 +662,22 @@ impl<'a> Reader<'a> {
             p.footer = HeaderSet { first_line: Some(pn.unwrap_or_default()), normal: sp, even_pages: blocks(self, s.child("style:footer-left").filter(v)) };
         }
         self.in_styles = false;
+        // The minimum height already counts the gap to the text; a dynamic gap is given up to the header.
         // In ODF the header is inside the margin and pushes the text; in Word it sits in the margin.
         let lines = |b: &Option<Vec<Block>>| b.as_ref().map_or(0, |b| b.len().max(1)) as f32;
         let with_header = p.header.normal.is_some() || p.header.first_line.as_ref().is_some_and(|b| !b.is_empty());
         if with_header {
             let (height, sep) = area(pl, "style:header-style");
-            let height = height.max(lines(&p.header.normal).min(4.) * 14.);
             p.header_dist = mg[0];
-            p.margin[0] = mg[0] + height + sep;
+            p.margin[0] = mg[0] + height.max(lines(&p.header.normal).min(4.) * 14. + sep);
         } else {
             p.header_dist = (mg[0] / 2.).min(35.4);
         }
         let with_footer = p.footer.normal.is_some() || p.footer.first_line.as_ref().is_some_and(|b| !b.is_empty());
         if with_footer {
             let (height, sep) = area(pl, "style:footer-style");
-            let height = height.max(lines(&p.footer.normal).min(4.) * 14.);
             p.footer_dist = mg[2];
-            p.margin[2] = mg[2] + height + sep;
+            p.margin[2] = mg[2] + height.max(lines(&p.footer.normal).min(4.) * 14. + sep);
         } else {
             p.footer_dist = (mg[2] / 2.).min(35.4);
         }
@@ -1299,7 +1318,7 @@ impl<'a> Reader<'a> {
                 Some("dynamic" | "biggest") => WrapSide::Largest,
                 _ => WrapSide::Both,
             };
-            let margin = ["fo:margin-left", "fo:margin-right", "fo:margin-top", "fo:margin-bottom"].iter().filter_map(|k| ga(k).and_then(length)).fold(0f32, f32::max);
+            let margin = ["fo:margin-top", "fo:margin-bottom", "fo:margin-left", "fo:margin-right"].map(|k| ga(k).or(ga("fo:margin")).and_then(length).unwrap_or(0.).max(0.));
             Some(Anchor { x: f.attr("svg:x").and_then(length).unwrap_or(0.), y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin })
         }
     }

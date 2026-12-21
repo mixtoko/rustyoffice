@@ -1,12 +1,10 @@
 //! Place of the shapes with numbers and how the text sits in them: margins, columns, wrapping,
 //! anchor and what happens when it does not fit.
 use super::*;
-use crate::{Fit, TextFrame};
+use crate::{Fit, TextFrame, text::SCALES};
 
 const BODY_ORDER: &[&str] = &["prstTxWarp", "noAutofit", "normAutofit", "spAutoFit", "scene3d", "sp3d", "flatTx", "extLst"];
 const FITS: [&str; 3] = ["noAutofit", "normAutofit", "spAutoFit"];
-/// Sizes tried to make a text fit: part of the letter size and what the lines lose.
-const SCALES: [(f32, f32); 10] = [(1., 0.), (0.925, 0.1), (0.85, 0.2), (0.775, 0.2), (0.7, 0.2), (0.625, 0.2), (0.55, 0.2), (0.475, 0.2), (0.4, 0.2), (0.25, 0.2)];
 /// Largest place and size of a shape, in points (56 inches, as in PowerPoint).
 pub const MAX_SIDE: f32 = 4032.;
 
@@ -178,25 +176,29 @@ impl Editor {
             Fit::Shrink => {
                 let now = SCALES.iter().position(|s| (s.0 - t.scale).abs() < 0.038).unwrap_or(0);
                 let mut k = now;
-                let fits = |t: &crate::TextView| t.height <= t.bbox[3] + 0.5;
+                // If the size asked for is not the one drawn, it did not fit either.
+                let fits = |t: &crate::TextView, k: usize| t.height <= t.bbox[3] + 0.5 && t.scale > SCALES[k].0 - 0.038;
                 let mut last = t;
+                // Drawn smaller already, but the document does not say so yet.
+                let mut written = false;
                 // Down while it does not fit; otherwise up while it still would.
-                if !fits(&last) {
-                    while !fits(&last) && k + 1 < SCALES.len() {
+                if !fits(&last, k) {
+                    while !fits(&last, k) && k + 1 < SCALES.len() {
                         k += 1;
                         last = self.at_scale(i, id, k, f)?;
                     }
                 } else {
                     while k > 0 {
+                        written |= k == now;
                         last = self.at_scale(i, id, k - 1, f)?;
-                        if !fits(&last) {
+                        if !fits(&last, k - 1) {
                             self.at_scale(i, id, k, f)?;
                             break;
                         }
                         k -= 1;
                     }
                 }
-                Ok(k != now)
+                Ok(k != now || written)
             }
             _ => Ok(false),
         }
@@ -276,6 +278,20 @@ mod tests {
         e.delete_text(0, id, t.body, BodyPos { p: 0, i: 3 }, end).unwrap();
         assert!(e.refit(0, id, &mut f).unwrap());
         assert_eq!(text(&mut e, &mut f, id).scale, 1.);
+    }
+    #[test]
+    fn what_should_fit_and_does_not_say_how_is_drawn_smaller() {
+        let (mut e, mut f) = (Editor::blank(), Fonts::default());
+        let id = e.insert_text_box(0, [100., 100., 200., 60.]).unwrap();
+        let body = text(&mut e, &mut f, id).body;
+        e.write(0, id, body, BodyPos::default(), BodyPos::default(), "uno\ndos\ntres\ncuatro", &[]).unwrap();
+        let was = text(&mut e, &mut f, id).frame;
+        e.set_text_frame(0, &[id], FrameChange::between(&was, &TextFrame { fit: Fit::Shrink, ..was })).unwrap();
+        assert!(!xml(&mut e).contains("fontScale"));
+        let t = text(&mut e, &mut f, id);
+        assert!(t.scale < 1. && t.height <= 60.5, "{} {}", t.scale, t.height);
+        // Its fonts are still the ones asked for.
+        assert_eq!(t.paragraphs[0].letter.size, 18.);
     }
     #[test]
     fn a_table_takes_the_size_of_its_box() {

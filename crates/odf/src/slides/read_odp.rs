@@ -106,11 +106,11 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             o.footers.insert(n, d.text());
         }
     }
-    // Fixed dates; the current date is the master's field.
-    let mut dates: HashMap<&str, String> = HashMap::new();
-    for d in pres_el.all_items("presentation:date-time-decl").filter(|d| d.attr("presentation:source") != Some("current-date")) {
+    // Fixed dates; `None` is the current one, the master's field.
+    let mut dates: HashMap<&str, Option<String>> = HashMap::new();
+    for d in pres_el.all_items("presentation:date-time-decl") {
         if let Some(n) = d.attr("presentation:name") {
-            dates.insert(n, d.text());
+            dates.insert(n, (d.attr("presentation:source") != Some("current-date")).then(|| d.text()));
         }
     }
     let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), ..Default::default() };
@@ -139,7 +139,8 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         p.masters.push(Master { name: "Predeterminado".into(), ..master_def });
     }
     if p.width <= 0 || p.height <= 0 {
-        (p.width, p.height) = (10_080_000, 5_670_000);
+        // As LibreOffice: A4 for a drawing.
+        (p.width, p.height) = if pres_el.is("office:drawing") { (21 * CM as Emu, 297 * CM as Emu / 10) } else { (10_080_000, 5_670_000) };
     }
     let (width0, height0) = (p.width, p.height);
     (p.width, p.height) = (p.width.clamp(914_400, 51_206_400), p.height.clamp(914_400, 51_206_400));
@@ -194,21 +195,27 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 if let Some(mut f) = master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == class)).cloned() {
                     if class == Class::Footer {
                         let t = pg.attr("presentation:use-footer-name").and_then(|n| o.footers.get(n)).cloned().unwrap_or_default();
-                        if t.is_empty() {
+                        // The master's frame may hold its own text instead of the field.
+                        let own = f.text.as_ref().is_some_and(|c| c.paragraphs.iter().any(|p| !p.text().trim().is_empty()));
+                        if t.is_empty() && !own {
                             continue;
                         }
-                        f.text = Some(Body { paragraphs: vec![Paragraph { runs: vec![Run::Text(t, Char::default())], ..Default::default() }], ..Default::default() });
+                        if !t.is_empty() {
+                            f.text = Some(with_run(f.text, |c| Run::Text(t, c)));
+                        }
                     }
                     if class == Class::Date {
-                        let letter = f.text.as_ref().and_then(|c| c.paragraphs.first()).map(|p| p.end.clone()).unwrap_or_default();
                         let field = f.text.as_ref().is_some_and(|c| c.paragraphs.iter().flat_map(|p| &p.runs).any(|t| matches!(t, Run::Field(..))));
-                        // A fixed date, or else the current one (also when the master's frame is empty).
-                        let run = match pg.attr("presentation:use-date-time-name").and_then(|n| dates.get(n)) {
-                            Some(t) => Some(Run::Text(t.clone(), letter)),
-                            None => (!field).then(|| Run::Field(Field::Date, String::new(), letter)),
+                        // A fixed date or the current one (also when the master's frame is empty). Without
+                        // a declaration there is only the text the master may have.
+                        let body = match pg.attr("presentation:use-date-time-name").and_then(|n| dates.get(n)) {
+                            Some(Some(t)) if !t.trim().is_empty() => Some(with_run(f.text.clone(), |c| Run::Text(t.clone(), c))),
+                            None if !field && f.text.as_ref().is_some_and(|c| c.paragraphs.iter().any(|p| !p.text().trim().is_empty())) => None,
+                            None | Some(Some(_)) => continue,
+                            Some(None) => (!field).then(|| with_run(f.text.clone(), |c| Run::Field(Field::Date, String::new(), c))),
                         };
-                        if let Some(t) = run {
-                            f.text = Some(Body { paragraphs: vec![Paragraph { runs: vec![t], ..Default::default() }], ..Default::default() });
+                        if body.is_some() {
+                            f.text = body;
                         }
                     }
                     f.empty = false;
@@ -243,6 +250,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         resolve_links(&mut shapes);
         for f in &mut shapes {
             super::model::shrink(f, &master_def);
+            inherit_fit(f, &master_def);
         }
         l.shapes.splice(0..0, shapes);
         l.comments = super::comments::from_odf(pg);
@@ -469,6 +477,22 @@ impl<'a, 'b> Odp<'a, 'b> {
 
     fn fill(&self, c: &[&El], kind: &str, p: &mut Pres) -> Option<Fill> {
         let alpha = prop(c, kind, "draw:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
+        let veil = prop(c, kind, "draw:opacity-name").and_then(|n| self.objects.get(&("draw:opacity", n)));
+        let fill = self.opaque_fill(c, kind, p, alpha)?;
+        Some(match (fill, veil) {
+            (Fill::Solid(q), Some(v)) => Fill::Gradient(see_through(v, q.rgb)),
+            (Fill::Gradient(mut g), Some(v)) => {
+                // Two gradients at once are not possible: the middle of the transparency.
+                let v = see_through(v, 0).stops;
+                let mean = v.iter().map(|s| s.1.alpha).sum::<f32>() / v.len() as f32;
+                g.stops.iter_mut().for_each(|s| s.1.alpha = mean);
+                Fill::Gradient(g)
+            }
+            (f, _) => f,
+        })
+    }
+
+    fn opaque_fill(&self, c: &[&El], kind: &str, p: &mut Pres, alpha: f32) -> Option<Fill> {
         Some(match prop(c, kind, "draw:fill")? {
             "none" => Fill::Nothing,
             "solid" => Fill::Solid(Color { rgb: prop(c, kind, "draw:fill-color").and_then(color).unwrap_or(0x729FCF), alpha }),
@@ -595,10 +619,10 @@ impl<'a, 'b> Odp<'a, 'b> {
         let a = |k: &str| prop(c, t, k);
         let font = a("fo:font-family").map(unquote).or_else(|| a("style:font-name").map(|n| self.fonts.get(n).cloned().unwrap_or_else(|| n.to_string()))).filter(|f| !f.is_empty());
         let alpha = a("loext:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
-        let col = match (a("style:use-window-font-color"), a("fo:color").and_then(color)) {
-            (Some("true"), _) => None,
-            (_, c) => c.map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha } }),
-        };
+        // The nearest style that says something: a colour or the automatic one.
+        let says = |e: &&&El| e.child(t).is_some_and(|p| p.attr("fo:color").is_some() || p.attr("style:use-window-font-color").is_some());
+        let col = c.iter().find(says).and_then(|e| e.child(t)).filter(|p| p.attr("style:use-window-font-color") != Some("true"));
+        let col = col.and_then(|p| color(p.attr("fo:color")?)).map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha } });
         Char {
             font,
             size: a("fo:font-size").and_then(|s| s.trim().strip_suffix("pt")?.trim().parse::<f32>().ok()).filter(|v| *v > 0. && *v < 4000.),
@@ -740,6 +764,10 @@ impl<'a, 'b> Odp<'a, 'b> {
                 let chart = super::charts::from_frame(e, &mut self.zip.borrow_mut(), &mut self.charts.borrow_mut());
                 if let Some(tb) = e.child("draw:text-box") {
                     with_text(&mut f, tb);
+                    // `fo:wrap-option` is for shapes: a box wraps unless it grows sideways.
+                    if let Some(t) = &mut f.text {
+                        t.wrap = Some(prop(&custom, "style:graphic-properties", "draw:auto-grow-width") != Some("true"));
+                    }
                     f.empty = e.attr("presentation:placeholder") == Some("true") && f.text.as_ref().is_none_or(|t| t.paragraphs.iter().all(|p| p.text().is_empty()));
                     if placeholder.is_none() && f.fill.is_none() {
                         f.fill = Some(Fill::Nothing);
@@ -863,7 +891,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     Path { w: vw, h: vh, cmds, fill: true, line: true }
                 };
-                if e.is("draw:polyline") {
+                // As in LibreOffice, only what is closed has an inside.
+                if e.is("draw:polyline") || !closed(&c.cmds) {
                     c.fill = false;
                 }
                 move_to(&mut c, -vx, -vy);
@@ -1241,6 +1270,34 @@ pub(super) fn emu(v: f64) -> Emu {
     v.clamp(-1e12, 1e12) as Emu
 }
 
+/// In ODF the text is made to fit as the master says; in PPTX only if the shape says so itself.
+fn inherit_fit(f: &mut Shape, m: &Master) {
+    let (Some(b), Some(t)) = (f.placeholder, &mut f.text) else { return };
+    let kind = |c: Class| if c == Class::Object { Class::Body } else { c };
+    if matches!(t.fitting, None | Some(Wrap::Nothing)) && !t.never_shrinks {
+        let same = m.shapes.iter().find(|s| s.placeholder.is_some_and(|p| kind(p.class) == kind(b.class)));
+        if let Some(w @ Wrap::Shrink(_)) = same.and_then(|s| s.text.as_ref()?.fitting) {
+            t.fitting = Some(w);
+        }
+    }
+}
+
+/// The text of a master's footer or date with another run, keeping its alignment and its font.
+fn with_run(body: Option<Body>, run: impl FnOnce(Char) -> Run) -> Body {
+    let mut b = body.unwrap_or_default();
+    b.paragraphs.truncate(1);
+    if b.paragraphs.is_empty() {
+        b.paragraphs.push(Paragraph::default());
+    }
+    let p = &mut b.paragraphs[0];
+    let letter = match p.runs.first() {
+        Some(Run::Text(_, c) | Run::Break(c) | Run::Field(_, _, c)) => c.clone(),
+        None => p.end.clone(),
+    };
+    p.runs = vec![run(letter)];
+    b
+}
+
 /// The outline of a `draw:enhanced-geometry`, from its attributes and its equations.
 pub(super) fn outline<'a>(attr: &dyn Fn(&str) -> Option<&'a str>, equations: HashMap<&'a str, &'a str>, bbox: &Rect, warn: &mut dyn FnMut(String)) -> Kind {
     let kind = attr("draw:type").unwrap_or("non-primitive");
@@ -1369,6 +1426,7 @@ fn body_props(c: &[&El]) -> Body {
     } else if a("draw:auto-grow-height") == Some("false") {
         cu.fitting = Some(Wrap::Nothing);
     }
+    cu.never_shrinks = a("draw:fit-to-size") == Some("false");
     cu.wrap = a("fo:wrap-option").map(|w| w != "no-wrap");
     cu.columns = super::look::columns_from_odf(c);
     cu.vertical = matches!(prop(c, "style:paragraph-properties", "style:writing-mode"), Some("tb-rl" | "tb"));
@@ -1457,10 +1515,8 @@ fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>
 }
 
 fn gradient(g: &El, alpha: f32) -> Gradient {
-    let style = g.attr("draw:style").unwrap_or("linear");
     let begin = g.attr("draw:start-color").and_then(color).unwrap_or(0);
     let end = g.attr("draw:end-color").and_then(color).unwrap_or(0xFFFFFF);
-    let border = g.attr("draw:border").and_then(pct).unwrap_or(0.).clamp(0., 100.) / 100.;
     let c = |rgb| Color { rgb, alpha };
     let mut stops: Vec<(f32, Color)> = g
         .all_items("loext:gradient-stop")
@@ -1470,6 +1526,47 @@ fn gradient(g: &El, alpha: f32) -> Gradient {
     if stops.len() < 2 {
         stops = vec![(0., c(begin)), (1., c(end))];
     }
+    blend(g, stops)
+}
+
+/// A colour with the transparency of a `draw:opacity`, which runs like a gradient.
+fn see_through(g: &El, rgb: u32) -> Gradient {
+    let c = |v: f32| Color { rgb, alpha: v.clamp(0., 1.) };
+    let mut stops: Vec<(f32, Color)> = g
+        .all_items("loext:opacity-stop")
+        .filter_map(|s| Some((s.attr("svg:offset")?.parse::<f32>().ok()?.clamp(0., 1.), c(s.attr("svg:stop-opacity")?.parse().ok()?))))
+        .take(50)
+        .collect();
+    if stops.len() < 2 {
+        let v = |k: &str, d: f32| c(g.attr(k).and_then(pct).map_or(d, |p| p / 100.));
+        stops = vec![(0., v("draw:start", 1.)), (1., v("draw:end", 0.))];
+    }
+    blend(g, stops)
+}
+
+/// Whether every part of a path ends where it began.
+fn closed(cmds: &[Cmd]) -> bool {
+    let (mut begin, mut at) = ((0., 0.), (0., 0.));
+    let mut open = false;
+    for c in cmds {
+        match *c {
+            Cmd::M(x, y) => {
+                if open && at != begin {
+                    return false;
+                }
+                (begin, at, open) = ((x, y), (x, y), false);
+            }
+            Cmd::L(x, y) | Cmd::C([.., x, y]) | Cmd::Q([.., x, y]) => (at, open) = ((x, y), true),
+            Cmd::Z => (at, open) = (begin, false),
+        }
+    }
+    !open || at == begin
+}
+
+/// How a gradient runs: its border, its direction and whether it starts at the centre.
+fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
+    let style = g.attr("draw:style").unwrap_or("linear");
+    let border = g.attr("draw:border").and_then(pct).unwrap_or(0.).clamp(0., 100.) / 100.;
     // The border is the unblended part at the start.
     if border > 0. {
         for p in &mut stops {

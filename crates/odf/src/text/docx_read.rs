@@ -37,6 +37,9 @@ struct L<'b> {
     q: Package,
     rels: Relationships,
     table_styles: HashMap<String, [Option<Option<Border>>; 6]>,
+    /// Before Word 2013 the indent of a table is that of its text, not of its edge.
+    indent_of_text: bool,
+    tables: usize,
     abstract_nums: HashMap<String, usize>,
     /// numId → list, changed start values and whether it has its own numbering.
     nums: HashMap<String, (usize, Vec<(u8, u32)>)>,
@@ -82,6 +85,8 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         q,
         rels,
         table_styles: HashMap::new(),
+        indent_of_text: true,
+        tables: 0,
         abstract_nums: HashMap::new(),
         nums: HashMap::new(),
         num_inst: HashMap::new(),
@@ -126,8 +131,10 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     let end = body.child("w:sectPr");
     let s = l.section(end, std::mem::take(&mut blocks), &mut headers);
     l.doc.sections.push(s);
+    let color = root.child("w:background").and_then(|b| b.attr("w:color")).filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_hexdigit()));
     super::references::warn_uncited(&mut l.doc);
     for s in &mut l.doc.sections {
+        s.page.background = color.map(|c| c.to_ascii_uppercase());
         super::typography::join_drop_caps(&mut s.blocks);
     }
     Ok(l.doc)
@@ -161,6 +168,13 @@ impl L<'_> {
             self.even_pages = s.child("w:evenAndOddHeaders").is_some_and(active);
             self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw);
             super::typography::docx_settings(&s, &mut self.doc);
+            let compat = |k: &str| s.child("w:compat").and_then(|c| c.child(k)).is_some_and(active);
+            self.doc.add_spacing = compat("w:doNotUseHTMLParagraphAutoSpacing");
+            self.doc.no_expand_break = compat("w:doNotExpandShiftReturn");
+            let setting = |k: &str| s.child("w:compat")?.children("w:compatSetting").find(|x| x.attr("w:name") == Some(k))?.attr("w:val")?.parse::<i32>().ok();
+            self.indent_of_text = setting("compatibilityMode").is_none_or(|m| m < 15);
+            self.doc.no_shrink = setting("compatibilityMode").is_none_or(|m| m < 15) || setting("shrinkJustifiedSpaces") == Some(0);
+            self.doc.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(r.0)? != 0))).collect();
             super::references::docx_note_numbers(&s, &mut self.doc);
             self.merge_source(&s);
             self.doc.forms_only = s.child("w:documentProtection").is_some_and(|p| p.attr("w:edit") == Some("forms") && matches!(p.attr("w:enforcement"), Some("1" | "true" | "on")));
@@ -179,6 +193,10 @@ impl L<'_> {
         }
         if let Some(s) = self.of_kind("styles").and_then(|p| self.xml(&p)) {
             self.styles(&s);
+        }
+        if let Some(x) = self.of_kind("footnotes").and_then(|p| self.xml(&p)) {
+            let s = x.children("w:footnote").find(|n| n.attr("w:type") == Some("separator")).and_then(|n| n.path(&["w:p", "w:pPr", "w:spacing"]));
+            self.doc.note_gap = s.filter(|s| s.attr("w:lineRule") == Some("exact")).and_then(|s| s.attr("w:line")).and_then(tw);
         }
         for (t, endnotes) in [("footnotes", false), ("endnotes", true)] {
             let Some(p) = self.of_kind(t) else { continue };
@@ -334,6 +352,7 @@ impl L<'_> {
                     })
                 }
                 "w:spacing" => c.char_spacing = x.attr("w:val").and_then(tw),
+                "w:kern" => c.kern = x.attr("w:val").and_then(|v| v.parse::<u32>().ok()).map(|v| v > 0),
                 "w:w" => c.scale = x.attr("w:val").and_then(|v| v.parse::<u16>().ok()).map(|v| v.clamp(1, 600)),
                 "w:lang" => c.lang = x.attr("w:val").map(String::from),
                 _ => {}
@@ -600,7 +619,12 @@ impl L<'_> {
     fn block(&mut self, c: &E) -> Vec<Block> {
         match c.n.as_str() {
             "w:p" => vec![Block::P(self.paragraph(c))],
-            "w:tbl" => vec![Block::T(self.table(c))],
+            "w:tbl" => {
+                self.tables += 1;
+                let t = self.table(c);
+                self.tables -= 1;
+                vec![Block::T(t)]
+            }
             "w:sdt" => c.child("w:sdtContent").map(|x| self.blocks(x)).unwrap_or_default(),
             "w:customXml" => self.blocks(c),
             "w:altChunk" => {
@@ -958,7 +982,7 @@ impl L<'_> {
             } else {
                 Wrap::InFront
             };
-            let margin = ["distT", "distB", "distL", "distR"].iter().filter_map(|k| frame.attr(k).and_then(emu)).fold(0f32, f32::max);
+            let margin = ["distT", "distB", "distL", "distR"].map(|k| frame.attr(k).and_then(emu).unwrap_or(0.).max(0.));
             let side = ["wp:wrapSquare", "wp:wrapTight", "wp:wrapThrough"].iter().find_map(|k| frame.child(k)).and_then(|w| w.attr("wrapText")).map_or(WrapSide::Both, |v| match v {
                 "left" => WrapSide::Left,
                 "right" => WrapSide::Right,
@@ -1075,6 +1099,9 @@ impl L<'_> {
             if let Some(m) = pr.child("w:tblCellMar") {
                 let v = |k: &str, k2: &str| m.child(k).or(m.child(k2)).and_then(|x| x.attr("w:w")).and_then(tw);
                 fill = Some([v("w:top", "w:top").unwrap_or(0.), v("w:bottom", "w:bottom").unwrap_or(0.), v("w:left", "w:start").unwrap_or(5.4), v("w:right", "w:end").unwrap_or(5.4)]);
+            }
+            if self.indent_of_text && self.tables == 1 && (pr.child("w:tblInd").is_some() || pr.child("w:tblStyle").is_some()) {
+                r.indent = Some(r.indent.unwrap_or(0.) - fill.map_or(5.4, |m| m[2])).filter(|v| v.abs() > 0.05);
             }
         }
         if let Some(g) = t.child("w:tblGrid") {
@@ -1204,7 +1231,7 @@ fn vml_label(shape: &E, t: &E, style: &str, width: f32, height: f32) -> Label {
             v_align: al("mso-position-vertical").map(|k| [VAlign::Top, VAlign::Center, VAlign::Bottom][k]),
             fitting: if datum("z-index").is_some_and(|z| z.starts_with('-')) { Wrap::Behind } else { Wrap::InFront },
             side: WrapSide::Both,
-            margin: 0.,
+            margin: [0.; 4],
         }
     });
     let watermark = shape.attr("id").is_some_and(|i| i.starts_with("PowerPlusWaterMarkObject"));

@@ -102,6 +102,8 @@ struct DocReader<'a> {
     /// Content control being read, if it can be filled in.
     form: u32,
     forms: bool,
+    /// Before Word 2013 the indent of a table is that of its text, not of its edge.
+    indent_of_text: bool,
 }
 
 fn emu(n: &Node, k: &str) -> f32 {
@@ -1076,11 +1078,17 @@ impl DocReader<'_> {
             }
             _ => TableWidth::Auto,
         };
+        let own = tp.child("tblInd");
+        let mut indent = own.and_then(|i| twips(i, "w")).unwrap_or(0.);
+        let styled = tp.child("tblStyle").is_some() && string.iter().any(|s| s.child("tblPr").and_then(|p| p.child("tblInd")).is_some());
+        if self.indent_of_text && self.depth == 1 && (own.is_some() || styled) {
+            indent -= margin[3];
+        }
         Some(Table {
             grid,
             rows,
             align: tp.child("jc").and_then(|j| j.attr("val")).map(align).unwrap_or_default(),
-            indent: tp.child("tblInd").and_then(|i| twips(i, "w")).unwrap_or(0.),
+            indent,
             width,
             fixed_layout: tp.child("tblLayout").and_then(|l| l.attr("type")) == Some("fixed"),
         })
@@ -1369,10 +1377,16 @@ impl Document {
         let num = read(q, "numbering", "las listas");
         let aj = read(q, "settings", "los ajustes");
         let mut origin = HashMap::new();
+        let mut note_gap = None;
         let mut notes_rels = [HashMap::new(), HashMap::new()];
         for (i, t) in ["footnotes", "endnotes"].iter().enumerate() {
             let Some(x) = read(q, t, "las notas") else { continue };
             notes_rels[i] = de(t).map(|p| q.relationships(&p)).unwrap_or_default();
+            if i == 0 {
+                let separator = x.children.iter().find(|k| k.attr("type") == Some("separator"));
+                let spacing = separator.and_then(|k| k.path(&["p", "pPr", "spacing"])).filter(|s| s.attr("lineRule") == Some("exact"));
+                note_gap = spacing.and_then(|s| twips(s, "line")).filter(|g| (0.0..=200.).contains(g));
+            }
             for k in x.children {
                 if let Some(id) = k.attr("id").filter(|_| k.attr("type").is_none_or(|t| t == "normal")) {
                     origin.insert((i == 1, id.to_string()), k);
@@ -1418,13 +1432,26 @@ impl Document {
             fonts: vec![],
             form: 0,
             forms: false,
+            indent_of_text: false,
         };
+        let compat = |k: &str| aj.as_ref().and_then(|a| a.child("compat")).and_then(|c| c.child(k)).is_some_and(|x| x.active());
+        // The mode of Word 2013 on, unless a document that came from ODF says otherwise.
+        let setting = |k: &str| {
+            let c = aj.as_ref()?.child("compat")?;
+            c.children.iter().filter(|x| x.is("compatSetting")).find(|x| x.attr("name") == Some(k))?.attr("val")?.parse::<i32>().ok()
+        };
+        l.indent_of_text = setting("compatibilityMode").is_none_or(|m| m < 15);
+        let shrink_spaces = setting("compatibilityMode").is_some_and(|m| m >= 15) && setting("shrinkJustifiedSpaces") != Some(0);
         let mut d = Document {
+            shrink_spaces,
+            note_gap,
             background: n.child("background").and_then(|b| b.attr("color")).filter(|c| c.len() == 6).and_then(|c| u32::from_str_radix(c, 16).ok()),
             comments: list,
             show_changes: true,
             track_changes: aj.as_ref().and_then(|a| a.child("trackRevisions")).is_some_and(|x| x.active()),
             even_and_odd_headers: aj.as_ref().and_then(|a| a.child("evenAndOddHeaders")).is_some_and(|x| x.active()),
+            add_spacing: compat("doNotUseHTMLParagraphAutoSpacing"),
+            no_expand_break: compat("doNotExpandShiftReturn"),
             hyphenation: aj.as_ref().and_then(|a| a.child("autoHyphenation")).is_some_and(|x| x.active()),
             hyphen_options: aj.as_ref().map(crate::typography::hyphen_options).unwrap_or_default(),
             default_tab: aj

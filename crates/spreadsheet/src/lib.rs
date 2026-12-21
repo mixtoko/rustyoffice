@@ -531,6 +531,8 @@ pub struct Print {
     /// The ones of even pages and of the first page, if they have their own.
     pub even: Option<header_footer::Pair>,
     pub first: Option<header_footer::Pair>,
+    /// The number of its first page; without it, they go on from the sheet before.
+    pub first_page: Option<u32>,
     /// Manual breaks: the row or column starts a page.
     pub breaks: (Vec<u32>, Vec<u32>),
 }
@@ -563,7 +565,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, breaks: (vec![], vec![]) }
+        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, first_page: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {

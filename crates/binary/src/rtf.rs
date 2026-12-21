@@ -48,6 +48,7 @@ struct Chars {
     color: u16,
     background: u16,
     spacing: i16,
+    kern: u16,
     raised: i16,
     lang: u16,
     /// Inserted 1, deleted 2.
@@ -140,10 +141,13 @@ struct CellDef {
     background: u16,
     borders: [Option<Border>; 4],
     vertical: &'static str,
+    /// Its own margins, if it says them: top, left, bottom, right.
+    pads: [Option<i32>; 4],
+    turned: &'static str,
 }
 impl Default for CellDef {
     fn default() -> Self {
-        CellDef { right: 0, vertical_merge: 0, merged_left: false, background: 0, borders: [None; 4], vertical: "top" }
+        CellDef { right: 0, vertical_merge: 0, merged_left: false, background: 0, borders: [None; 4], vertical: "top", pads: [None; 4], turned: "" }
     }
 }
 #[derive(Clone, Debug)]
@@ -402,6 +406,8 @@ struct Reader<'a> {
     document: Section,
     section: Section,
     facing: bool,
+    /// `\htmautsp`: between two paragraphs the larger space counts, instead of both.
+    html_spacing: bool,
     /// Footnotes and endnotes, with their relationships.
     notes: [(String, Rels); 2],
     note_count: [usize; 2],
@@ -475,6 +481,7 @@ impl<'a> Reader<'a> {
             document: Section::default(),
             section: Section::default(),
             facing: false,
+            html_spacing: false,
             notes: Default::default(),
             note_count: [0; 2],
             areas: vec![],
@@ -749,7 +756,8 @@ impl<'a> Reader<'a> {
                 t.rows.push(RowDone { def, cells });
             }
             let mut o = String::new();
-            self.table(&mut o, &t.rows);
+            let nested = !self.story().tables.is_empty();
+            self.table(&mut o, &t.rows, nested);
             let s = self.story();
             match s.tables.last_mut() {
                 Some(l) => l.cell.push_str(&o),
@@ -1374,6 +1382,9 @@ impl<'a> Reader<'a> {
                 // The Unicode version of something written twice.
                 if w == "ud" {
                     self.state.dest = self.before_upr;
+                } else if w == "upr" {
+                    // Within what is not read, both.
+                    self.before_upr = Dest::Skip;
                 }
             }
             _ => return false,
@@ -1420,6 +1431,7 @@ impl<'a> Reader<'a> {
             "nosupersub" => self.state.chars.vertical = 0,
             "up" => self.state.chars.raised = n.unwrap_or(6).clamp(-3000, 3000) as i16,
             "dn" => self.state.chars.raised = -(n.unwrap_or(6).clamp(-3000, 3000) as i16),
+            "kerning" => self.state.chars.kern = v.clamp(0, 3276) as u16,
             "expndtw" => self.state.chars.spacing = v.clamp(-31_680, 31_680) as i16,
             "lang" => self.state.chars.lang = v.clamp(0, 65_535) as u16,
             "revised" => self.state.chars.change = on as u8,
@@ -1575,6 +1587,13 @@ impl<'a> Reader<'a> {
             "trgaph" => self.row_def().gap = short(v),
             // Cell margins said one by one win over half the gap between columns.
             "trpaddl" => self.row_def().gap = short(v),
+            // Word writes the left one as the top one and the other way round, and all do the same.
+            "clpadl" => self.cell_def().pads[0] = Some(short(v)),
+            "clpadt" => self.cell_def().pads[1] = Some(short(v)),
+            "clpadb" => self.cell_def().pads[2] = Some(short(v)),
+            "clpadr" => self.cell_def().pads[3] = Some(short(v)),
+            "cltxbtlr" => self.cell_def().turned = "btLr",
+            "cltxtbrl" => self.cell_def().turned = "tbRl",
             "trrh" => self.row_def().height = short(v),
             "trhdr" => self.row_def().header = on,
             "trkeep" => self.row_def().keep = on,
@@ -1628,6 +1647,7 @@ impl<'a> Reader<'a> {
             "titlepg" => self.section.title = true,
             "pgnstarts" | "pgnrestart" => self.section.first_page = Some(if n.is_some() { v.clamp(0, 32_767) } else { self.section.first_page.unwrap_or(1) }),
             "facingp" => self.facing = true,
+            "htmautsp" => self.html_spacing = true,
             "header" | "headerr" => self.new_story(StoryKind::Area, Opened::Area(0)),
             "headerl" => self.new_story(StoryKind::Area, Opened::Area(1)),
             "headerf" => self.new_story(StoryKind::Area, Opened::Area(2)),

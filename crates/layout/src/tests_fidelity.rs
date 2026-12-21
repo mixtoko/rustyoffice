@@ -1,0 +1,231 @@
+//! Details of the layout that Word and LibreOffice share.
+use super::*;
+use document::*;
+
+fn para(t: &str) -> Paragraph {
+    let prop = Arc::new(PropC { font: "Carlito".into(), size: 12., ..Default::default() });
+    let mut p = Paragraph { end: prop.clone(), ..Default::default() };
+    p.chunks.push(Run { prop, content: RunContent::Text(t.into()) });
+    p
+}
+fn push_run(p: &mut Paragraph, c: RunContent) {
+    let prop = p.end.clone();
+    p.chunks.push(Run { prop, content: c });
+}
+fn doc(b: Vec<Block>) -> Document {
+    Document { sections: vec![Section { width: 400., height: 400., margin: [20.; 4], blocks: b, ..Default::default() }], default_tab: 36., ..Default::default() }
+}
+fn build(d: &Document) -> Vec<Page> {
+    layout(d, &mut Fonts::default())
+}
+fn word<'a>(p: &'a Page, t: &str) -> &'a PageText {
+    p.texts.iter().find(|x| &*x.shape.text == t).unwrap()
+}
+
+#[test]
+fn only_the_larger_space_between_paragraphs_counts() {
+    let (mut a, mut b) = (para("uno"), para("dos"));
+    a.prop.after = 20.;
+    b.prop.before = 12.;
+    let mut d = doc(vec![Block::Paragraph(a), Block::Paragraph(b)]);
+    let gap = |d: &Document| {
+        let p = build(d);
+        word(&p[0], "dos").y - word(&p[0], "uno").y - word(&p[0], "uno").h
+    };
+    assert!((gap(&d) - 20.).abs() < 0.1);
+    d.add_spacing = true;
+    assert!((gap(&d) - 32.).abs() < 0.1);
+}
+
+#[test]
+fn justified_line_with_a_line_break_reaches_the_margin() {
+    let mut a = para("una línea");
+    push_run(&mut a, RunContent::LineBreak);
+    push_run(&mut a, RunContent::Text("fin".into()));
+    a.prop.align = Align::Justified;
+    let mut d = doc(vec![Block::Paragraph(a)]);
+    let end = |d: &Document| {
+        let p = build(d);
+        let t = word(&p[0], "línea");
+        t.x + t.w
+    };
+    assert!((end(&d) - 380.).abs() < 0.2);
+    d.no_expand_break = true;
+    assert!(end(&d) < 200.);
+}
+
+#[test]
+fn text_goes_round_both_sides_of_a_centred_object() {
+    let text = "palabra ".repeat(120);
+    let mut a = para(&text);
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, distance: [0.; 4] };
+    a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { drawing: Drawing::Stub("x".into()), width: 100., height: 60., anchor: Some(anchor) })) });
+    let p = build(&doc(vec![Block::Paragraph(a)]));
+    let first: Vec<_> = p[0].texts.iter().filter(|t| &*t.shape.text == "palabra" && (t.y - 20.).abs() < 0.1).collect();
+    assert!(first.iter().any(|t| t.x + t.w <= 150.) && first.iter().any(|t| t.x >= 250.), "both sides");
+    assert!(first.iter().all(|t| t.x + t.w <= 150.1 || t.x >= 249.9));
+    assert_eq!(p[0].texts.iter().filter(|t| &*t.shape.text == "palabra").count(), 120);
+}
+
+#[test]
+fn borders_push_the_next_paragraph() {
+    let mut a = para("uno");
+    let d = |a: &Paragraph| build(&doc(vec![Block::Paragraph(a.clone()), Block::Paragraph(para("dos"))]));
+    let before = word(&d(&a)[0], "dos").y;
+    a.prop.borders[2] = Some(Side { thickness: 3., color: 0, style: BorderStyle::Simple, space: 4. });
+    assert!((word(&d(&a)[0], "dos").y - before - 7.).abs() < 0.1);
+}
+
+/// Sections: one column, two that go on to the next page and one column again.
+fn columns() -> Document {
+    let mut d = doc(vec![Block::Paragraph(para("antes"))]);
+    let base = d.sections[0].clone();
+    let lines = |n: usize| (0..n).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect::<Vec<_>>();
+    let mut s = Section { columns: 2, column_gap: 20., column_line: true, start: Start::Continuous, blocks: lines(62), ..base.clone() };
+    let mut mark = para("");
+    mark.chunks.clear();
+    s.blocks.push(Block::Paragraph(mark));
+    d.sections.push(s);
+    d.sections.push(Section { start: Start::Continuous, blocks: vec![Block::Paragraph(para("final"))], ..base });
+    d
+}
+
+#[test]
+fn columns_are_balanced_on_the_last_page() {
+    let p = build(&columns());
+    assert_eq!(p.len(), 2);
+    let rest: Vec<_> = p[1].texts.iter().filter(|t| t.shape.text.starts_with('l')).collect();
+    let (left, right) = (rest.iter().filter(|t| t.x < 200.).count(), rest.iter().filter(|t| t.x > 200.).count());
+    assert!(right > 0 && left >= right && left - right <= 1, "{left} {right}");
+    // The end of the section does not leave an empty line.
+    let last = rest.iter().map(|t| t.y + t.h).fold(0., f32::max);
+    assert!((word(&p[1], "final").y - last).abs() < 0.6);
+}
+
+#[test]
+fn the_line_between_columns_is_only_in_its_section() {
+    let p = build(&columns());
+    for (page, others) in p.iter().zip(["antes", "final"]) {
+        let v: Vec<_> = page.commands.iter().filter_map(|c| match c {
+            Command::Line { x0, y0, x1, y1, .. } if x0 == x1 => Some((*y0, *y1)),
+            _ => None,
+        }).collect();
+        assert_eq!(v.len(), 1);
+        let t = word(page, others);
+        assert!(v[0].1 <= t.y + 0.6 || v[0].0 >= t.y + t.h - 0.1, "{v:?}");
+    }
+}
+
+#[test]
+fn a_heading_does_not_count_the_height_of_floating_objects() {
+    // The heading and a line fit; the object beside the text goes up with them.
+    let mut v: Vec<Block> = (0..20).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
+    let mut h = para("título");
+    h.prop.keep_next = true;
+    v.push(Block::Paragraph(h));
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, distance: [0.; 4] };
+    let mut a = para("texto");
+    a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { drawing: Drawing::Stub("x".into()), width: 100., height: 100., anchor: Some(anchor) })) });
+    v.push(Block::Paragraph(a));
+    assert_eq!(build(&doc(v)).len(), 1);
+}
+
+#[test]
+fn a_justified_line_shrinks_its_spaces_for_one_more_word() {
+    let mut a = para("aa aa aa aa aa aa aa aa aa aa bbbbbbbbb cc");
+    a.prop.align = Align::Justified;
+    let mut d = doc(vec![Block::Paragraph(a)]);
+    // As wide as the text up to the long word, less a point and a half.
+    let natural = build(&d);
+    let b = word(&natural[0], "bbbbbbbbb");
+    d.sections[0].width = b.x + b.w + 20. - 1.5;
+    assert!(word(&build(&d)[0], "bbbbbbbbb").y > 21.);
+    d.shrink_spaces = true;
+    let p = build(&d);
+    let b = word(&p[0], "bbbbbbbbb");
+    assert!(b.y < 21. && (b.x + b.w - (d.sections[0].width - 20.)).abs() < 0.1);
+    assert!(word(&p[0], "cc").y > 21.);
+}
+
+#[test]
+fn a_page_break_before_a_section_break_does_not_leave_a_blank_page() {
+    let mut a = para("uno");
+    push_run(&mut a, RunContent::PageBreak);
+    let mut d = doc(vec![Block::Paragraph(a)]);
+    d.sections.push(Section { blocks: vec![Block::Paragraph(para("dos"))], ..d.sections[0].clone() });
+    let p = build(&d);
+    assert_eq!(p.len(), 2);
+    word(&p[1], "dos");
+    // The same if the break is in a section that began halfway down the page.
+    let first = Section { blocks: vec![Block::Paragraph(para("cero"))], ..d.sections[0].clone() };
+    d.sections[0].start = Start::Continuous;
+    d.sections.insert(0, first);
+    let p = build(&d);
+    assert_eq!(p.len(), 2);
+    word(&p[1], "dos");
+}
+
+#[test]
+fn letters_are_kerned_only_if_asked() {
+    let width = |kern: f32| {
+        let mut a = para("");
+        a.chunks[0] = Run { prop: Arc::new(PropC { kern, ..(*a.end).clone() }), content: RunContent::Text("Teatro".into()) };
+        let p = build(&doc(vec![Block::Paragraph(a)]));
+        word(&p[0], "Teatro").w
+    };
+    assert!(width(0.) > width(1.) + 0.3);
+    // From a size on.
+    assert_eq!(width(0.), width(14.));
+}
+
+#[test]
+fn line_spacing_goes_under_the_text() {
+    let mut a = para("uno");
+    let y = |a: &Paragraph| {
+        let p = build(&doc(vec![Block::Paragraph(a.clone()), Block::Paragraph(para("dos"))]));
+        let base = |w: &str| p[0].commands.iter().find_map(|c| match c {
+            Command::Text { y, shape, .. } if &*shape.text == w => Some(*y),
+            _ => None,
+        }).unwrap();
+        (base("uno"), base("dos"))
+    };
+    let single = y(&a);
+    a.prop.line_spacing = LineRule::Multiple(2.);
+    let double = y(&a);
+    assert!((single.0 - double.0).abs() < 0.01 && double.1 > single.1 + 10.);
+}
+
+#[test]
+fn table_rules_take_height() {
+    let side = |thickness| Some(Side { thickness, color: 0, style: BorderStyle::Simple, space: 0. });
+    let table = |b: Option<Side>| {
+        let cell = |t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(para(t))], background: None, borders: [b; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
+        let rows = ["a", "b"].map(|t| Row { cells: vec![cell(t)], ..Default::default() }).to_vec();
+        let p = build(&doc(vec![Block::Table(Table { grid: vec![100.], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false }), Block::Paragraph(para("fin"))]));
+        ["a", "b", "fin"].map(|t| word(&p[0], t).y)
+    };
+    let (none, thick) = (table(None), table(side(2.)));
+    // One above each row and another at the end.
+    for (k, moved) in [2., 4., 6.].into_iter().enumerate() {
+        assert!((thick[k] - none[k] - moved).abs() < 0.01, "{none:?} {thick:?}");
+    }
+}
+
+/// Before Word 2013 the indent of a table is that of its text.
+#[test]
+fn old_documents_indent_the_text_of_their_tables() {
+    let at = |mode: &str, pr: &str| {
+        let ns = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main""#;
+        let table = format!(r#"<w:tbl><w:tblPr>{pr}<w:tblW w:w="4000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>"#);
+        let mut q = document::blank::template();
+        q.set("word/document.xml", format!("<w:document {ns}><w:body>{table}</w:body></w:document>").into_bytes());
+        q.set("word/settings.xml", format!(r#"<w:settings {ns}><w:compat><w:compatSetting w:name="compatibilityMode" w:val="{mode}"/></w:compat></w:settings>"#).into_bytes());
+        q.set("word/_rels/document.xml.rels", br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>"#.to_vec());
+        let n = q.xml("word/document.xml").unwrap();
+        let d = Document::read(&mut q, "word/document.xml", &n, &mut Default::default()).unwrap();
+        word(&build(&d)[0], "cell").x
+    };
+    let indent = r#"<w:tblInd w:w="0" w:type="dxa"/>"#;
+    assert!((at("15", indent) - at("14", indent) - 5.4).abs() < 0.01);
+    assert_eq!(at("15", ""), at("14", ""));
+}

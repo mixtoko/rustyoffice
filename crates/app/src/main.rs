@@ -157,6 +157,9 @@ programa.
             empieza con la galería de plantillas
   --pdf ARCHIVO SALIDA.pdf
             pasa un documento a PDF sin abrir la ventana
+  --convert ARCHIVO SALIDA
+            guarda un documento en el formato de la extensión de SALIDA (.odt,
+            .xlsx, .csv, .pdf…) sin abrir la ventana
   --version muestra la versión
   --help    muestra esto
 
@@ -189,6 +192,9 @@ to its app: RustyWriter (text), RustyCalc (spreadsheets), RustyImpress
             start with the template gallery
   --pdf FILE OUTPUT.pdf
             convert a document to PDF without opening a window
+  --convert FILE OUTPUT
+            save a document in the format of OUTPUT's extension (.odt, .xlsx,
+            .csv, .pdf…) without opening a window
   --version show the version
   --help    show this
 
@@ -372,9 +378,12 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
     }
 }
 
-fn to_pdf(a: &[String]) -> Result<(), String> {
+/// `--pdf` and `--convert`: the PDF goes through the print engine, the rest through Save As.
+fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
+    settings::keep_in_memory();
     let (file, output) = (a.first().ok_or(help())?, a.get(1).ok_or(help())?);
     let output = std::path::absolute(output).map_err(|e| e.to_string())?;
+    let pdf = pdf || output.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"));
     let (tx, rx) = std::sync::mpsc::channel();
     let tx = std::sync::Mutex::new(tx);
     let em: EventSender = Arc::new(move |e| {
@@ -394,6 +403,9 @@ fn to_pdf(a: &[String]) -> Result<(), String> {
             ui::View::Error(e) => return Err(e.clone()),
             ui::View::Foreign(e) => return Err(e.clone()),
             _ => {}
+        }
+        if !pdf {
+            return app.convert_to(&output);
         }
         app.export(output.clone());
         requested = true;
@@ -613,7 +625,8 @@ fn main() {
             Ok(())
         }
         Some("--screenshot") => screenshot(&text[1..]),
-        Some("--pdf") => to_pdf(&text[1..]),
+        Some("--pdf") => to_file(&text[1..], true),
+        Some("--convert") => to_file(&text[1..], false),
         Some("--components") => {
             component::ALL.iter().for_each(|c| say!("{}", c.id()));
             Ok(())

@@ -273,7 +273,10 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             let field = t.paragraphs.iter().flat_map(|p| &p.runs).any(|t| matches!(t, Run::Field(..)));
             let s: Vec<String> = t.paragraphs.iter().map(|p| p.text()).collect();
             let s = s.join(" ");
-            if !field && !s.trim().is_empty() {
+            if field {
+                let _ = write!(footers, "<presentation:date-time-decl presentation:name=\"fecha{0}\" presentation:source=\"current-date\"/>", i + 1);
+                footer += &format!(" presentation:use-date-time-name=\"fecha{}\"", i + 1);
+            } else if !s.trim().is_empty() {
                 let n = format!("fecha{}", i + 1);
                 let _ = write!(footers, "<presentation:date-time-decl presentation:name=\"{n}\" presentation:source=\"fixed\">{}</presentation:date-time-decl>", xml_escape(&s));
                 footer += &format!(" presentation:use-date-time-name=\"{n}\"");
@@ -625,8 +628,8 @@ fn body_attrs(t: &Body, text_box: bool) -> String {
         None => {}
     }
     match t.wrap {
-        Some(false) => s += " fo:wrap-option=\"no-wrap\"",
-        Some(true) => s += " fo:wrap-option=\"wrap\"",
+        Some(false) => s += if text_box { " draw:auto-grow-width=\"true\" fo:wrap-option=\"no-wrap\"" } else { " fo:wrap-option=\"no-wrap\"" },
+        Some(true) => s += if text_box { " draw:auto-grow-width=\"false\" fo:wrap-option=\"wrap\"" } else { " fo:wrap-option=\"wrap\"" },
         None => {}
     }
     s
@@ -1100,6 +1103,11 @@ fn path_shape(c: &Path, bbox: &Rect) -> (&'static str, String) {
 /// `draw:enhanced-geometry` with an explicit path, so LibreOffice does not depend on its own shapes.
 pub(super) fn odf_geometry(f: &Shape) -> String {
     let mirror = format!(" draw:mirror-horizontal=\"{}\" draw:mirror-vertical=\"{}\"", f.bbox.fh, f.bbox.fv);
+    // The box of the text, always: LibreOffice would take the one of its own shape, in its own units.
+    let areas = |prst: &str, w: f64, h: f64| {
+        let [l, t, r, b] = ooxml::shapes::text_area(prst).map(|v| v as f64);
+        format!(" draw:text-areas=\"{} {} {} {}\"", (w * l).round(), (h * t).round(), (w * (1. - r)).round(), (h * (1. - b)).round())
+    };
     // Hundredths of a millimetre.
     let (w, h) = ((f.bbox.w as f64 / 360.).max(1.), (f.bbox.h as f64 / 360.).max(1.));
     match &f.kind {
@@ -1107,7 +1115,7 @@ pub(super) fn odf_geometry(f: &Shape) -> String {
             let (bw, bh) = (v[0].w.max(1e-6), v[0].h.max(1e-6));
             let path: Vec<String> = v.iter().map(|c| geometry::odf_path_str(c, w / c.w.max(1e-6), h / c.h.max(1e-6))).collect();
             let _ = (bw, bh);
-            format!("<draw:enhanced-geometry svg:viewBox=\"0 0 {} {}\" draw:type=\"non-primitive\"{mirror} draw:enhanced-path=\"{}\"/>", w.round(), h.round(), path.join(" "))
+            format!("<draw:enhanced-geometry svg:viewBox=\"0 0 {} {}\"{} draw:type=\"non-primitive\"{mirror} draw:enhanced-path=\"{}\"/>", w.round(), h.round(), areas("", w, h), path.join(" "))
         }
         Kind::Geom { prst, aj } => {
             // With adjust values, LibreOffice's type would read them in its own units: better the OOXML one.
@@ -1136,9 +1144,9 @@ pub(super) fn odf_geometry(f: &Shape) -> String {
                 path += "N ";
             }
             let mods = if aj.is_empty() { String::new() } else { format!(" draw:modifiers=\"{}\"", aj.iter().map(|a| a.1.to_string()).collect::<Vec<_>>().join(" ")) };
-            format!("<draw:enhanced-geometry svg:viewBox=\"0 0 {} {}\" draw:type=\"{}\"{mods}{mirror} draw:enhanced-path=\"{}\"/>", w.round(), h.round(), xml_escape(&kind), path.trim_end())
+            format!("<draw:enhanced-geometry svg:viewBox=\"0 0 {} {}\"{} draw:type=\"{}\"{mods}{mirror} draw:enhanced-path=\"{}\"/>", w.round(), h.round(), areas(prst, w, h), xml_escape(&kind), path.trim_end())
         }
-        _ => format!("<draw:enhanced-geometry svg:viewBox=\"0 0 21600 21600\" draw:type=\"rectangle\"{mirror} draw:enhanced-path=\"M 0 0 L 21600 0 21600 21600 0 21600 Z N\"/>"),
+        _ => format!("<draw:enhanced-geometry svg:viewBox=\"0 0 21600 21600\" draw:text-areas=\"0 0 21600 21600\" draw:type=\"rectangle\"{mirror} draw:enhanced-path=\"M 0 0 L 21600 0 21600 21600 0 21600 Z N\"/>"),
     }
 }
 

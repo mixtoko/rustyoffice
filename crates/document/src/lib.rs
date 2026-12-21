@@ -95,6 +95,8 @@ pub struct PropC {
     pub small_caps: bool,
     pub hidden: bool,
     pub char_spacing: f32,
+    /// Font size from which pairs of letters are brought closer (`w:kern`); 0, never.
+    pub kern: f32,
     pub link: Option<Arc<str>>,
     /// Comments that span this text: their positions in `Document::comments`, separated by spaces.
     pub comment: Option<Arc<str>>,
@@ -147,6 +149,7 @@ impl Default for PropC {
             small_caps: false,
             hidden: false,
             char_spacing: 0.,
+            kern: 0.,
             link: None,
             comment: None,
             change: None,
@@ -421,7 +424,7 @@ pub enum Wrap {
 /// Which side of a wrapped object the text goes on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum WrapSide {
-    /// Both sides; a line takes the wider one.
+    /// Both sides; a line takes the wider one if the other has no room.
     #[default]
     Both,
     /// Only before the object (on its left).
@@ -572,6 +575,15 @@ pub struct Document {
     pub track_changes: bool,
     /// Colour of the pages (`w:background`).
     pub background: Option<Color>,
+    /// The spaces after a paragraph and before the next one add up (`w:doNotUseHTMLParagraphAutoSpacing`);
+    /// otherwise the larger one counts.
+    pub add_spacing: bool,
+    /// Justified lines that end in a line break are not stretched (`w:doNotExpandShiftReturn`).
+    pub no_expand_break: bool,
+    /// The spaces of a justified line may be shrunk so that one more word fits (Word 2013 and later).
+    pub shrink_spaces: bool,
+    /// Height of the line that separates the footnotes, if the document gives it an exact one.
+    pub note_gap: Option<f32>,
     /// Automatic hyphenation (`w:autoHyphenation`).
     pub hyphenation: bool,
     pub hyphen_options: typography::HyphenOptions,

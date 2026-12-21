@@ -80,3 +80,14 @@ fn numbered_lists_table_and_hidden() {
     let header = p.pages[0].commands.iter().find_map(|o| match o { Command::Rect { w, h, color: 0x4472C4, .. } => Some((*w, *h)), _ => None }).unwrap();
     assert!(header.0 == 200. && header.1 > 20., "la fila crece con su texto: {header:?}");
 }
+#[test]
+fn a_free_form_of_four_points_is_not_its_box() {
+    let path = |points: &str| format!("{}<a:custGeom><a:pathLst><a:path w='100' h='100'><a:moveTo><a:pt x='20' y='0'/></a:moveTo>{points}<a:close/></a:path></a:pathLst></a:custGeom><a:solidFill><a:srgbClr val='FF0000'/></a:solidFill>", xf(""));
+    let p = make(&shape("", &path("<a:lnTo><a:pt x='100' y='0'/></a:lnTo><a:lnTo><a:pt x='80' y='100'/></a:lnTo><a:lnTo><a:pt x='0' y='100'/></a:lnTo>"), ""), "");
+    let red = p.pages[0].commands.iter().find_map(|c| match c {
+        Command::Figure(f) => matches!(f.fill, Some(Paint::Solid(0xFF0000, _))).then(|| f.contours[0].0.clone()),
+        Command::Rect { color: 0xFF0000, .. } => panic!("drawn as its box"),
+        _ => None,
+    });
+    assert_eq!(red.unwrap()[0], (140., 100.));
+}

@@ -940,6 +940,7 @@ impl Xlsx {
         }
         // Images.
         let format = w.child("sheetFormatPr");
+        let default_fixed = format.is_some_and(|f| matches!(f.attr("customHeight"), Some("1" | "true")));
         let default_height = format.and_then(|f| f.num::<f64>("defaultRowHeight")).filter(|h| *h > 0. && *h < 410.).unwrap_or(15.);
         let default_width_pt = format
             .and_then(|f| f.num::<f64>("defaultColWidth"))
@@ -1041,7 +1042,7 @@ impl Xlsx {
         let data = &b[begin..end];
         let mut next = 0u32;
         if !data.is_empty() {
-            self.rows(data, &mut t, &mut e, &mut next, default_height, &styled_cols)?;
+            self.rows(data, &mut t, &mut e, &mut next, (default_height, default_fixed), &styled_cols)?;
         }
         // What is left of merged ranges, validations and comments after the last row.
         let close_deco = d
@@ -1145,7 +1146,7 @@ impl Xlsx {
         self.views.push_str(&o);
     }
 
-    fn rows(&mut self, data: &[u8], t: &mut String, e: &mut WriteState, next: &mut u32, default_height: f64, styled_cols: &[(u32, u32, usize)]) -> Result<(), ooxml::Error> {
+    fn rows(&mut self, data: &[u8], t: &mut String, e: &mut WriteState, next: &mut u32, (default_height, default_fixed): (f64, bool), styled_cols: &[(u32, u32, usize)]) -> Result<(), ooxml::Error> {
         let mut l = Reader::new(data)?;
         // Shared formulas: index → (row, column, text).
         let mut shared: HashMap<u32, (u32, u32, String)> = HashMap::new();
@@ -1256,7 +1257,7 @@ impl Xlsx {
                     let height_style = match (height, fixed) {
                         (Some(a), true) => Some(self.row_style(a, true)),
                         (Some(a), false) if (a - default_height).abs() > 0.3 => Some(self.row_style(a, false)),
-                        _ if (default_height - 15.).abs() > 0.3 => Some(self.row_style(default_height, true)),
+                        _ if (default_height - 15.).abs() > 0.3 => Some(self.row_style(default_height, default_fixed)),
                         _ => None,
                     };
                     e.row_style = style.and_then(|s| self.cell_style(s));
@@ -2161,7 +2162,7 @@ impl Xlsx {
             if p0.is_empty() { String::new() } else { format!("<style:paragraph-properties{p0}/>") },
         );
         let settings = format!(
-            "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:view-settings\"><config:config-item-map-indexed config:name=\"Views\"><config:config-item-map-entry><config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item><config:config-item-map-named config:name=\"Tables\">{}</config:config-item-map-named><config:config-item config:name=\"ActiveTable\" config:type=\"string\">{}</config:config-item><config:config-item config:name=\"ShowGrid\" config:type=\"boolean\">true</config:config-item></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set></office:settings></office:document-settings>",
+            "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:view-settings\"><config:config-item-map-indexed config:name=\"Views\"><config:config-item-map-entry><config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item><config:config-item-map-named config:name=\"Tables\">{}</config:config-item-map-named><config:config-item config:name=\"ActiveTable\" config:type=\"string\">{}</config:config-item><config:config-item config:name=\"ShowGrid\" config:type=\"boolean\">true</config:config-item></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set></office:settings></office:document-settings>",
             self.views,
             escaped(&self.active)
         );

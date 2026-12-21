@@ -884,3 +884,36 @@ fn edited_cells_round_trip() {
     }
     assert!(b.show_formulas);
 }
+
+#[test]
+fn headers_of_the_first_and_even_pages() {
+    let mut q = Package::from_bytes(xlsx()).unwrap();
+    let sheet = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    let (a, b) = (sheet.find("<headerFooter").unwrap(), sheet.find("</headerFooter>").unwrap() + "</headerFooter>".len());
+    let own = "<headerFooter differentOddEven=\"1\" differentFirst=\"1\"><oddHeader>&amp;Codd</oddHeader><evenFooter>&amp;C&amp;P</evenFooter><firstHeader>&amp;Cfirst</firstHeader></headerFooter>";
+    q.set("xl/worksheets/sheet1.xml", format!("{}{own}{}", &sheet[..a], &sheet[b..]).into_bytes());
+    let x = q.write().unwrap();
+    let o = from_xlsx(&x).unwrap();
+    let print = workbook(&to_xlsx(&o.bytes).unwrap().bytes).sheets[0].print.clone();
+    assert!(print.header.contains("odd") && print.footer.is_empty(), "{print:?}");
+    let (first, even) = (print.first.unwrap(), print.even.unwrap());
+    assert!(first.0.contains("first") && first.1.is_empty());
+    assert!(even.0.is_empty() && even.1.contains("&P"), "{even:?}");
+}
+
+/// Rows with an automatic height follow their text, here and when LibreOffice opens what was saved.
+#[test]
+fn automatic_row_heights() {
+    let auto = r#"<style:style style:name="r" style:family="table-row"><style:table-row-properties style:row-height="0.45cm" style:use-optimal-row-height="true"/></style:style><style:style style:name="co" style:family="table-column"><style:table-column-properties style:column-width="4cm"/></style:style><style:style style:name="w" style:family="table-cell"><style:table-cell-properties fo:wrap-option="wrap"/></style:style><style:style style:name="t" style:family="table-cell"><style:table-cell-properties style:rotation-angle="90"/></style:style>"#;
+    let row = |style: &str, s: &str| format!(r#"<table:table-row table:style-name="r"><table:table-cell table:style-name="{style}" office:value-type="string"><text:p>{s}</text:p></table:table-cell></table:table-row>"#);
+    let long = "some words that need more than a line to be read";
+    let body = format!(r#"<table:table table:name="H"><table:table-column table:style-name="co"/>{}{}{}{}</table:table>"#, row("w", "short"), row("w", long), row("t", long), row("", long));
+    let x = to_xlsx(&ods(auto, &body, "", "")).unwrap();
+    let h = |r: u32| workbook(&x.bytes).sheets[0].height.size(r);
+    assert!(h(0) < 25. && h(3) < 25., "{} {}", h(0), h(3));
+    assert!(h(1) > 1.8 * h(0) && h(1) < 5. * h(0), "{}", h(1));
+    assert!(h(2) > 200., "{}", h(2));
+    let saved = from_xlsx(&x.bytes).unwrap().bytes;
+    let c = String::from_utf8(Package::from_bytes(saved).unwrap().part("content.xml").unwrap()).unwrap();
+    assert!(c.contains("use-optimal-row-height=\"true\"") && !c.contains("use-optimal-row-height=\"false\""), "{c}");
+}

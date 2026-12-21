@@ -571,6 +571,7 @@ impl ReadState<'_> {
                                     _ => (595.3, 841.9),
                                 };
                                 h.print.paper = if n.attr("orientation") == Some("landscape") { (b, a) } else { (a, b) };
+                                h.print.first_page = n.num::<u32>("firstPageNumber").filter(|k| *k > 0 && matches!(n.attr("useFirstPageNumber"), Some("1" | "true")));
                                 h.print.scale = n.num::<f32>("scale").unwrap_or(100.).clamp(10., 400.) / 100.;
                                 if let Some(x) = &mut h.print.fit {
                                     *x = (n.num("fitToWidth").unwrap_or(1), n.num("fitToHeight").unwrap_or(1));
@@ -741,17 +742,73 @@ impl ReadState<'_> {
 /// Approximate height of a row for that cell to fit. Zero if the usual one is enough.
 pub(crate) fn auto_height(styles: &Styles, texts: &SharedStrings, h: &Sheet, c: &Cell, width: f64) -> f32 {
     let e = styles.style(c.style);
-    let t = styles.font(e).size;
-    let line = t * 96. / 72. * 1.25 + 1.7;
+    let font = styles.font(e);
+    let t = font.size;
+    let px = t * 96. / 72.;
+    let line = px * 1.25 + 1.7;
     let (a, n) = ((c.datum >> 24) as usize, (c.datum & 0xFF_FFFF) as usize);
     let s = match c.kind {
-        Kind::Inline if e.wrap_text => h.texts.get(a..a + n).unwrap_or(""),
-        Kind::SharedStr if e.wrap_text => texts.get(c.datum as usize),
+        Kind::Inline if e.wrap_text || e.rotation != 0 => h.texts.get(a..a + n).unwrap_or(""),
+        Kind::SharedStr if e.wrap_text || e.rotation != 0 => texts.get(c.datum as usize),
         _ => return if t > 11. { line } else { 0. },
     };
-    let header = (width as f32 / (t * 0.68)).max(1.);
-    let lines: f32 = s.lines().map(|l| l.chars().count() as f32).map(|n| if n * t * 0.6 <= width as f32 { 1. } else { (n / header).ceil() }).sum();
-    (lines * line).min(546.)
+    // Calibri is narrower than Arial and its lines are taller.
+    let narrow = matches!(&*font.name, "Calibri" | "Carlito");
+    let (em, pitch) = if narrow { (px * 0.9, px * 1.22) } else { (px, px * 1.15) };
+    if e.rotation != 0 {
+        let long = s.lines().map(text_width).fold(0f32, f32::max) * em;
+        let n = s.lines().count().max(1) as f32;
+        return match e.rotation {
+            // Letters one under another.
+            255 => s.chars().count() as f32 * pitch + 2.,
+            r => {
+                let (sin, cos) = (r as f32).to_radians().sin_cos();
+                long * sin.abs() + n * pitch * cos + 4.
+            }
+        }
+        .clamp(line, 546.);
+    }
+    let room = ((width as f32 - 4.) / em).max(0.5);
+    let lines: u32 = s.lines().take(100).map(|l| wrapped(l, room)).sum();
+    (lines as f32 * pitch + 2.).max(if lines > 0 { line } else { 0. }).min(546.)
+}
+
+/// Widths of the printable ASCII letters in Arial, in thousandths of the size.
+#[rustfmt::skip]
+const WIDTHS: [u16; 95] = [
+    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+    1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+    333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+];
+fn letter_width(c: char) -> f32 {
+    match c as u32 {
+        k @ 32..=126 => WIDTHS[k as usize - 32] as f32 / 1000.,
+        0x1100.. if c as u32 >= 0x2E80 || (c as u32) < 0x1200 => 1.,
+        _ => 0.556,
+    }
+}
+fn text_width(s: &str) -> f32 {
+    s.chars().take(2000).map(letter_width).sum()
+}
+/// Lines a paragraph takes in that room (in letter sizes), broken between words.
+fn wrapped(s: &str, room: f32) -> u32 {
+    let (mut lines, mut x) = (1, 0f32);
+    for word in s.split_inclusive(' ') {
+        let all = text_width(word);
+        let w = if word.ends_with(' ') { all - 0.278 } else { all };
+        if x > 0. && x + w > room {
+            lines += 1;
+            x = 0.;
+        }
+        // A word that does not fit in a line is cut.
+        if w > room {
+            lines += (w / room) as u32;
+            x = w % room;
+        } else {
+            x += all;
+        }
+    }
+    lines
 }
 
 /// Parts of the sheets, in workbook order.

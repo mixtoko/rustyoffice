@@ -1,0 +1,130 @@
+//! What LibreOffice and Word understand of a page and of its spaces, kept from one format to the other.
+use super::tests::{odt, well_formed};
+use super::*;
+use document::edit::Editor;
+use document::{Document, RunContent};
+
+fn part(b: &[u8], n: &str) -> String {
+    String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap().to_vec()).unwrap()
+}
+fn open(b: &[u8]) -> Document {
+    Document::from_package(&mut ooxml::Package::from_bytes(b.to_vec()).unwrap()).unwrap()
+}
+/// An ODT whose header area has these properties.
+fn with_header(properties: &str) -> Document {
+    let b = odt("", "", "<text:p>Cuerpo</text:p>", r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"><style:header><text:p>Cabecera</text:p></style:header></style:master-page>"#);
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    let s = String::from_utf8(q.part("styles.xml").unwrap().to_vec()).unwrap();
+    let old = r#"<style:header-footer-properties fo:min-height="0cm" fo:margin-bottom="0.5cm"/>"#;
+    assert!(s.contains(old));
+    q.set("styles.xml", s.replace(old, &format!("<style:header-footer-properties {properties}/>")).into_bytes());
+    open(&to_docx(&q.write().unwrap()).unwrap().bytes)
+}
+
+/// The places measured in what LibreOffice draws: the height of the area counts the gap.
+#[test]
+fn header_height_includes_the_gap_to_the_text() {
+    let top = |p: &str| (with_header(p).sections[0].margin[0] - 56.7) / 28.35;
+    assert!((top(r#"fo:min-height="2cm" fo:margin-bottom="0.5cm""#) - 2.).abs() < 0.02);
+    assert!((top(r#"fo:min-height="1.251cm" fo:margin-bottom="1.15cm" style:dynamic-spacing="true""#) - 1.251).abs() < 0.02);
+    // The text does not fit in the minimum: one line and the gap.
+    assert!((top(r#"fo:min-height="0cm" fo:margin-bottom="0.5cm""#) - 1.).abs() < 0.1);
+}
+
+#[test]
+fn a_column_break_after_a_page_break_is_a_single_attribute() {
+    let mut e = Editor::blank();
+    let s = e.write((e.start(), e.start()), "uno", &[]).unwrap();
+    e.columns(s, 2).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap().to_vec()).unwrap();
+    let i = x.find("<w:p>").or_else(|| x.find("<w:p ")).unwrap();
+    let extra = r#"<w:p><w:pPr><w:pageBreakBefore/></w:pPr><w:r><w:t>a</w:t></w:r><w:r><w:br w:type="column"/></w:r><w:r><w:t>b</w:t></w:r></w:p>"#;
+    q.set("word/document.xml", format!("{}{extra}{}", &x[..i], &x[i..]).into_bytes());
+    let o = from_docx(&q.write().unwrap()).unwrap().bytes;
+    well_formed(&o);
+    assert!(part(&o, "content.xml").contains("fo:break-before=\"column\""));
+}
+
+#[test]
+fn compatibility_settings_go_and_come_back() {
+    let settings = |add: &str, still: &str| {
+        let mut q = ooxml::Package::from_bytes(odt("", "", "<text:p>a</text:p>", "")).unwrap();
+        q.set("settings.xml", format!(r#"<office:document-settings xmlns:office="o" xmlns:config="c"><config:config-item config:name="AddParaTableSpacing" config:type="boolean">{add}</config:config-item><config:config-item config:name="DoNotJustifyLinesWithManualBreak" config:type="boolean">{still}</config:config-item></office:document-settings>"#).into_bytes());
+        q.write().unwrap()
+    };
+    for (add, still) in [(true, false), (false, true)] {
+        let docx = to_docx(&settings(&add.to_string(), &still.to_string())).unwrap().bytes;
+        let d = open(&docx);
+        assert_eq!((d.add_spacing, d.no_expand_break), (add, still));
+        let d = open(&to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes);
+        assert_eq!((d.add_spacing, d.no_expand_break), (add, still));
+    }
+}
+
+#[test]
+fn a_template_with_only_styles_opens_blank() {
+    let b = odt("", "", "<text:p>a</text:p>", "");
+    let mut old = ooxml::Package::from_bytes(b).unwrap();
+    let mut q = ooxml::Package::new(&[]);
+    for n in ["mimetype", "styles.xml"] {
+        q.set(n, old.part(n).unwrap().to_vec());
+    }
+    let d = open(&to_docx(&q.write().unwrap()).unwrap().bytes);
+    let mut texts = 0;
+    for s in &d.sections {
+        document::paragraphs(&s.blocks, &mut |p| texts += p.chunks.iter().filter(|c| matches!(c.content, RunContent::Text(_))).count());
+    }
+    assert_eq!(texts, 0);
+}
+
+#[test]
+fn the_room_above_the_footnotes_is_kept() {
+    let body = r#"<text:p>a<text:note text:id="n" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>nota</text:p></text:note-body></text:note></text:p>"#;
+    let docx = to_docx(&odt("", "", body, "")).unwrap().bytes;
+    assert!((open(&docx).note_gap.unwrap() - 6.2).abs() < 0.1);
+    let back = to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes;
+    assert!((open(&back).note_gap.unwrap() - 6.2).abs() < 0.1);
+}
+
+#[test]
+fn a_text_from_word_keeps_its_rules_in_odt() {
+    let rules = |add: bool, more: &str| {
+        let mut q = ooxml::Package::from_bytes(odt("", "", "<text:p>a</text:p>", "")).unwrap();
+        q.set("settings.xml", format!(r#"<office:document-settings xmlns:office="o" xmlns:config="c"><config:config-item config:name="AddParaTableSpacing" config:type="boolean">{add}</config:config-item>{more}</office:document-settings>"#).into_bytes());
+        let docx = to_docx(&q.write().unwrap()).unwrap().bytes;
+        let mut q = ooxml::Package::from_bytes(from_docx(&docx).unwrap().bytes).unwrap();
+        String::from_utf8(q.part("settings.xml").unwrap()).unwrap()
+    };
+    let on = |s: &str, k: &str| s.contains(&format!("\"{k}\" config:type=\"boolean\">true<"));
+    let (word, own) = (rules(false, ""), rules(true, ""));
+    assert!(on(&word, "ContinuousEndnotes") && !on(&own, "ContinuousEndnotes"));
+    // What the document says is kept.
+    let said = rules(false, r#"<config:config-item config:name="TabOverflow" config:type="boolean">true</config:config-item>"#);
+    assert!(on(&said, "TabOverflow") && !on(&said, "ContinuousEndnotes"));
+    // Without it LibreOffice ignores them all.
+    assert!(word.contains("xmlns:ooo="));
+}
+
+#[test]
+fn the_colour_of_the_pages_goes_and_comes_back() {
+    let styles = r##"<style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:background-color="#fffdf5"/></style:page-layout>"##;
+    let d = format!(r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text"><office:automatic-styles>{styles}</office:automatic-styles><office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"/></office:master-styles><office:body><office:text><text:p>a</text:p></office:text></office:body></office:document>"#);
+    let docx = to_docx(d.as_bytes()).unwrap().bytes;
+    assert_eq!(open(&docx).background, Some(0xFFFDF5));
+    let mut q = ooxml::Package::from_bytes(from_docx(&docx).unwrap().bytes).unwrap();
+    assert!(String::from_utf8(q.part("styles.xml").unwrap()).unwrap().contains("fo:background-color=\"#FFFDF5\""));
+}
+
+#[test]
+fn each_side_of_a_picture_keeps_its_distance_to_the_text() {
+    let props = r#"style:wrap="parallel" style:vertical-pos="from-top" style:vertical-rel="paragraph" fo:margin-left="0.3cm" fo:margin-right="0.5cm" fo:margin-top="0cm" fo:margin-bottom="0.1cm""#;
+    let styles = format!(r#"<style:style style:name="f" style:family="graphic"><style:graphic-properties {props}/></style:style>"#);
+    let body = r#"<text:p><draw:frame draw:style-name="f" text:anchor-type="paragraph" svg:x="0cm" svg:y="0cm" svg:width="5cm" svg:height="3cm"><draw:text-box><text:p>a</text:p></draw:text-box></draw:frame>b</text:p>"#;
+    let docx = to_docx(&odt(&styles, "", body, "")).unwrap().bytes;
+    let part = |b: &[u8], n: &str| String::from_utf8(ooxml::Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap()).unwrap();
+    let x = part(&docx, "word/document.xml");
+    assert!(x.contains(r#"distT="0" distB="36000" distL="108000" distR="180000""#), "{x}");
+    let x = part(&from_docx(&docx).unwrap().bytes, "content.xml");
+    assert!(x.contains(r#"fo:margin-top="0pt" fo:margin-bottom="2.83pt""#) && x.contains(r#"fo:margin-right="14.17pt""#), "{x}");
+}

@@ -145,6 +145,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   their tables, embedded charts and objects (as pictures), gradients, free forms and transitions.
 - `.xlsb` workbooks open in RustyCalc (values, formulas, formats, names, notes, charts and pictures)
   and are saved as `.xlsx`.
+- Documents look closer to LibreOffice: line and paragraph spacing, table rules, justified lines,
+  columns, notes, headers, text that shrinks to fit its box, curves and gradients; and less is lost
+  when saving as ODF or opening RTF and XLS. `--convert` saves in another format without a window.
 
 ### Packages
 - New packages: MSI for Windows (x64 and Arm64; for one user or for everyone, with optional "Open with"

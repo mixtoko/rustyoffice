@@ -313,6 +313,8 @@ pub(crate) struct Engine<'a> {
     remaining: usize,
     shapes: usize,
     pub letters: usize,
+    /// Size of the last text drawn, against the one it asks for.
+    pub text_scale: f32,
     warnings: BTreeSet<String>,
     default: Option<Node>,
     tables: Option<Node>,
@@ -325,7 +327,7 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), edit, only: None, layers: LayerState::default() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), edit, only: None, layers: LayerState::default() }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts) = (self.parts, self.images, self.charts);
@@ -738,12 +740,20 @@ impl Slide<'_, '_> {
                 keep_ratio: s.children.first().is_some_and(|n| n.children.iter().flat_map(|c| &c.children).any(|l| is_true(l.attr("noChangeAspect")))),
             };
         }
+        let tiled = fill.as_ref().and_then(|f| tiles(sp.iter().find_map(|p| p.path(&["blipFill", "tile"]))?, f, [g.x, g.y, g.w, g.h]));
         let pattern = sp.first().and_then(|p| p.child("pattFill")).and_then(|f| hatch::of_pattern(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, s));
         for t in v {
             let lines = pattern.as_ref().filter(|_| t.fill).map(|h| (h, t.contours.clone()));
-            let straight = t.contours.len() == 1 && t.contours[0].0.len() == 4 && matches!(geo.and_then(|g| g.attr("prst")), None | Some("rect"));
+            let straight = t.contours.len() == 1 && t.contours[0].0.len() == 4 && geo.is_none_or(|g| g.attr("prst") == Some("rect"));
             let re = if t.fill { fill.clone() } else { None };
             let tr = stroke.filter(|_| t.line);
+            let re = match &tiled {
+                Some(v) if t.fill => {
+                    d.cmds.extend(v.iter().map(|p| Command::Figure(Box::new(Figure { contours: t.contours.clone(), fill: Some(p.clone()), stroke: None }))));
+                    None
+                }
+                _ => re,
+            };
             // The common case takes the fast path.
             match (re, straight) {
                 (Some(Paint::Solid(c, a)), true) if a >= 1. && tr.is_none() => d.cmds.push(Command::Rect { x: g.x, y: g.y, w: g.w, h: g.h, color: c }),
@@ -821,7 +831,7 @@ impl Slide<'_, '_> {
                 q.of_text(begin, self.background, g.rotation, &mut d);
             }
             if editable {
-                recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: text::font_scale(&h.bodies), ..Default::default() });
+                recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: self.m.text_scale, ..Default::default() });
                 if let (false, Some(t)) = (with_text, ph.map(|p| p.0).and_then(sample_text)) {
                     // The sample text, with the font that typed text would have.
                     let mut n = tx.clone();
@@ -1202,6 +1212,53 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
         }
     }
     shapes
+}
+
+/// Most copies of a picture drawn in a shape; with more, it is stretched.
+const MAX_TILES: f32 = 600.;
+
+/// The copies of the picture of a tiled fill that cover a box.
+fn tiles(tile: &Node, fill: &Paint, [x, y, w, h]: [f32; 4]) -> Option<Vec<Paint>> {
+    let Paint::Image { data, clip, alpha, .. } = fill else { return None };
+    let (iw, ih, _) = render::canvas::image_size(data)?;
+    let n = |k: &str, d: f32| tile.num::<f32>(k).filter(|v| v.is_finite()).unwrap_or(d);
+    let (tw, th) = (iw as f32 * 0.75 * n("sx", 1e5) / 1e5, ih as f32 * 0.75 * n("sy", 1e5) / 1e5);
+    // Nothing is seen of what is this small, and it must not take forever.
+    if tw < 1. || th < 1. || (w / tw + 2.) * (h / th + 2.) > MAX_TILES {
+        return None;
+    }
+    let corner = tile.attr("algn").unwrap_or("tl");
+    let at = |start: char, end: char, room: f32| if corner.contains(end) { room } else if corner.contains(start) { 0. } else { room / 2. };
+    let (ox, oy) = (at('l', 'r', w - tw) + n("tx", 0.) / 12700., at('t', 'b', h - th) + n("ty", 0.) / 12700.);
+    let (ox, oy) = (x + ox - (ox / tw).ceil() * tw, y + oy - (oy / th).ceil() * th);
+    let count = |from: f32, to: f32, step: f32| ((to - from) / step - 0.001).ceil().max(0.) as usize;
+    let (nx, ny) = (count(ox, x + w, tw), count(oy, y + h, th));
+    Some((0..ny).flat_map(|j| (0..nx).map(move |i| (i, j))).map(|(i, j)| Paint::Image { data: data.clone(), clip: *clip, m: [tw, 0., 0., th, ox + i as f32 * tw, oy + j as f32 * th], alpha: *alpha }).collect())
+}
+
+#[cfg(test)]
+mod tile_tests {
+    use super::*;
+
+    #[test]
+    fn a_tiled_picture_covers_the_shape() {
+        // A BMP of 40 x 20.
+        let mut b = b"BM".to_vec();
+        for n in [54u32 + 2400, 0, 54, 40, 40, 20, 1 | 24 << 16, 0, 2400, 0, 0, 0, 0] {
+            b.extend(n.to_le_bytes());
+        }
+        b.resize(54 + 2400, 0);
+        let fill = Paint::Image { data: Arc::new(b), clip: [0.; 4], m: [1., 0., 0., 1., 0., 0.], alpha: 1. };
+        let read = |x: &str| Node::read(x.as_bytes()).unwrap();
+        let places = |x: &str, area: [f32; 4]| tiles(&read(x), &fill, area).map(|v| v.iter().map(|p| if let Paint::Image { m, .. } = p { [m[4], m[5], m[0], m[3]] } else { panic!() }).collect::<Vec<_>>());
+        let v = places("<tile sx='100000' sy='100000' algn='tl'/>", [10., 10., 60., 20.]).unwrap();
+        assert_eq!(v, [[10., 10., 30., 15.], [40., 10., 30., 15.], [10., 25., 30., 15.], [40., 25., 30., 15.]]);
+        // From the other corner, the ones cut are on the left.
+        let v = places("<tile sx='100000' sy='100000' algn='br'/>", [0., 0., 40., 15.]).unwrap();
+        assert_eq!(v, [[-20., 0., 30., 15.], [10., 0., 30., 15.]]);
+        // Too many.
+        assert!(places("<tile sx='1000' sy='1000'/>", [0., 0., 500., 500.]).is_none());
+    }
 }
 
 #[cfg(test)]

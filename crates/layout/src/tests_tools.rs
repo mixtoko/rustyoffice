@@ -80,8 +80,10 @@ fn text_on_one_side_of_a_frame() {
     assert!(right_end <= 101., "solo a la izquierda: {right_end}");
     let (left_start, _) = sides(WrapSide::Right);
     assert!(left_start >= 159., "solo a la derecha: {left_start}");
-    // Both: the wider side, the right one (120 pt against 80).
-    let (left_start, _) = sides(WrapSide::Both);
+    // Both, as there is room; the largest, the right one (120 pt against 80).
+    let (left_start, right_end) = sides(WrapSide::Both);
+    assert!(left_start < 21. && right_end > 200.);
+    let (left_start, _) = sides(WrapSide::Largest);
     assert!(left_start >= 159.);
 }
 

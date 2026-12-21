@@ -41,8 +41,9 @@ impl SheetView {
             }
             v.go_to_sheet(*i);
             first.push((*i, every.len()));
-            v.one_sheet(file, f, &mut every, cancel, only.take());
+            v.one_sheet(f, &mut every, cancel, only.take());
         }
+        v.page_headers(file, f, &mut every, &first);
         let cut = every.len() >= MAX_PAGES;
         (every, cut, first)
     }
@@ -85,13 +86,11 @@ impl SheetView {
         });
         Some(overlay::PageLayout { areas: areas.collect(), scale: k })
     }
-    fn one_sheet(&mut self, file: &str, f: &mut Fonts, every: &mut Vec<Page>, cancel: &std::sync::atomic::AtomicBool, only: Option<Range>) {
+    fn one_sheet(&mut self, f: &mut Fonts, every: &mut Vec<Page>, cancel: &std::sync::atomic::AtomicBool, only: Option<Range>) {
         let Some(h) = self.sheet() else { return };
-        let im = h.print.clone();
         let titles = self.workbook.print_area(self.idx).1;
         let title_cols = self.workbook.repeated_columns(self.idx);
         let Some(overlay::PageLayout { areas, scale: k }) = self.page_layout(&h, only, f) else { return };
-        let first_line = every.len();
         for (_, rows, cols) in &areas {
             for (c0, c1) in cols {
                 for (f0, f1) in rows {
@@ -108,24 +107,38 @@ impl SheetView {
                 }
             }
         }
-        let total = every.len() - first_line;
+    }
+    /// The header and the footer of the pages, which are numbered one sheet after another.
+    fn page_headers(&mut self, file: &str, f: &mut Fonts, every: &mut [Page], first: &[(usize, usize)]) {
+        let total = every.len();
         let face = f.find("Carlito", false, false);
         let (now, local) = (spreadsheet::eval::now(false), |v: f64, id: u32| ooxml::format::Format::builtin(id).number(v, false).text);
         let (date, time) = (local(now, 14), local(now, 20));
-        for (i, p) in every[first_line..].iter_mut().enumerate() {
-            let fields = spreadsheet::header_footer::Fields { page: i + 1, pages: total, date: &date, time: &time, file, sheet: &h.name };
-            let (header, footer) = im.header_footer(i + 1);
-            for (s, y) in [(header, im.margin[4] + 8.), (footer, im.paper.1 - im.margin[5])] {
-                for (k, t) in spreadsheet::header_footer::printed(s, &fields).iter().enumerate().filter(|t| !t.1.trim().is_empty()) {
-                    for (j, l) in t.lines().take(6).enumerate() {
-                        let shape = f.shape_text(&face, l);
-                        let an = shape.width * 10.;
-                        let x = match k {
-                            0 => im.margin[0],
-                            1 => (im.paper.0 - an) / 2.,
-                            _ => im.paper.0 - im.margin[1] - an,
-                        };
-                        p.commands.push(Command::Text { x, y: y + j as f32 * 12., size: 10., color: 0, shape, rotation: 0. });
+        let mut page = 0;
+        for (n, (sheet, from)) in first.iter().enumerate() {
+            let Some(h) = self.workbook.sheets.get(*sheet).cloned() else { continue };
+            let im = &h.print;
+            let to = first.get(n + 1).map_or(total, |x| x.1);
+            if let Some(k) = im.first_page {
+                page = k as usize - 1;
+            }
+            for (i, p) in every[*from..to].iter_mut().enumerate() {
+                page += 1;
+                let fields = spreadsheet::header_footer::Fields { page, pages: total, date: &date, time: &time, file, sheet: &h.name };
+                // The first one is that of each sheet; even or odd, by its number.
+                let (header, footer) = im.header_footer(i == 0, page);
+                for (s, y) in [(header, im.margin[4] + 8.), (footer, im.paper.1 - im.margin[5])] {
+                    for (k, t) in spreadsheet::header_footer::printed(s, &fields).iter().enumerate().filter(|t| !t.1.trim().is_empty()) {
+                        for (j, l) in t.lines().take(6).enumerate() {
+                            let shape = f.shape_text(&face, l);
+                            let an = shape.width * 10.;
+                            let x = match k {
+                                0 => im.margin[0],
+                                1 => (im.paper.0 - an) / 2.,
+                                _ => im.paper.0 - im.margin[1] - an,
+                            };
+                            p.commands.push(Command::Text { x, y: y + j as f32 * 12., size: 10., color: 0, shape, rotation: 0. });
+                        }
                     }
                 }
             }
@@ -190,10 +203,13 @@ impl SheetView {
         for (_, qx, x, vc) in &columns {
             let (px, x0, w) = (*qx, *x, vc.last().map_or(0., |u| (u.1 + u.2 - *qx) * zd));
             for (from, until, y) in titles.map(|t| (t.0, t.1, y0)).into_iter().chain([(r.f0, r.f1, y0 + at)]) {
-                let (p0, p1) = (h.height.pos(from), h.height.pos(until + 1));
-                let mut begin = p0;
+                let p0 = h.height.pos(from);
+                let p1 = h.height.pos(until + 1);
+                let mut row = from;
                 // Thousands of very short rows fit: `visible` gives at most 5000 at a time.
-                while begin < p1 {
+                // Goes on by rows: adding heights up, the end might never be reached.
+                while row <= until {
+                    let begin = h.height.pos(row);
                     let vf = visible(&h.height, begin, p1 - begin, until + 1);
                     let Some(u) = vf.last().copied() else { break };
                     if vc.is_empty() {
@@ -203,7 +219,7 @@ impl SheetView {
                     o.push(Command::Clip { x: x0 as f32 - 1., y: (y + (begin - p0) * zd) as f32 - 1., w: w as f32 + 2., h: ((u.1 + u.2 - begin) * zd) as f32 + 2. });
                     self.area(h, &vf, &vc, &|q| (x0 + (q - px) * zd) as f32, &|q| (y + (q - p0) * zd) as f32, z, f, o, &crate::LIGHT);
                     o.push(Command::EndClip);
-                    begin = u.1 + u.2;
+                    row = u.0.max(row) + 1;
                 }
             }
         }
@@ -229,6 +245,63 @@ mod tests {
         let e = Axis::new(20., vec![(5, 6, 0.), (10, 11, 500.)]);
         let v = cuts(&e, 0, 12, 100., &[3]);
         assert_eq!(v, [(0, 2), (3, 8), (9, 9), (10, 10), (11, 12)]);
+    }
+
+    #[test]
+    fn first_and_even_pages_have_their_own_header() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..200).map(|r| (r, 0, "x".to_string())).collect()).unwrap();
+        let print = |first: bool, even: bool| {
+            let mut l = l.clone();
+            let h = Arc::make_mut(&mut l.sheets[0]);
+            h.print.header = "odd".into();
+            h.print.first = first.then(|| ("first".into(), String::new()));
+            h.print.even = even.then(|| ("even".into(), String::new()));
+            let (p, _, _) = SheetView::pages_with(l, true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+            p.iter().take(4).map(|pg| pg.commands.iter().find_map(|o| match o {
+                Command::Text { shape, .. } if &*shape.text != "x" => Some(shape.text.to_string()),
+                _ => None,
+            }).unwrap_or_default()).collect::<Vec<_>>()
+        };
+        assert_eq!(print(false, false), ["odd"; 4]);
+        assert_eq!(print(true, true), ["first", "even", "odd", "even"]);
+    }
+
+    #[test]
+    fn pages_are_numbered_through_the_sheets() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..60).map(|r| (r, 0, "x".to_string())).collect()).unwrap();
+        Arc::make_mut(&mut l.sheets[0]).print.footer = "&P/&N".into();
+        let other = l.sheets[0].clone();
+        l.sheets.push(other);
+        let numbers = |l: Workbook| {
+            let (p, _, _) = SheetView::pages_with(l, true, &[0, 1], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+            p.iter().flat_map(|pg| pg.commands.iter().filter_map(|o| match o {
+                Command::Text { shape, .. } if shape.text.contains('/') => Some(shape.text.to_string()),
+                _ => None,
+            })).collect::<Vec<_>>()
+        };
+        assert_eq!(numbers(l.clone()), ["1/4", "2/4", "3/4", "4/4"]);
+        Arc::make_mut(&mut l.sheets[1]).print.first_page = Some(7);
+        assert_eq!(numbers(l), ["1/4", "2/4", "7/4", "8/4"]);
+    }
+
+    #[test]
+    fn heights_with_fractions_end() {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, (0..3000).map(|r| (r, 0, "x".to_string())).collect()).unwrap();
+        for default in [14.08 * 96. / 72., 12.8 * 96. / 72., 0.1 + 0.2 + 16.] {
+            Arc::make_mut(&mut l.sheets[0]).height = Axis::new(default, vec![(7, 8, 33.3)]);
+            let (p, _, _) = SheetView::pages_with(l.clone(), true, &[0], "x", &mut Fonts::default(), &std::sync::atomic::AtomicBool::new(false), None);
+            let n = p.iter().flat_map(|pg| &pg.commands).filter(|o| matches!(o, Command::Text { .. })).count();
+            assert_eq!(n, 3000);
+        }
     }
 
     #[test]

@@ -73,6 +73,24 @@ struct OdtWriter<'a> {
     area: (f32, f32),
 }
 
+/// The rules by which LibreOffice lays the text out: those the document had or, if it is from
+/// Word, Word's. All are
+/// said: with only some, the others are taken as in its oldest files.
+fn settings(d: &Doc) -> String {
+    let own = [("TabsRelativeToIndent", false), ("AddParaTableSpacing", d.add_spacing), ("JustifyLinesWithShrinking", !d.no_shrink), ("DoNotJustifyLinesWithManualBreak", d.no_expand_break)];
+    let mut o = String::new();
+    let mut put = |k: &str, v: bool| {
+        let _ = write!(o, "<config:config-item config:name=\"{k}\" config:type=\"boolean\">{v}</config:config-item>");
+    };
+    own.into_iter().for_each(|(k, v)| put(k, v));
+    if !d.rules.is_empty() {
+        d.rules.iter().for_each(|(k, v)| put(k, *v));
+    } else {
+        super::model::RULES.iter().for_each(|r| put(r.0, if d.add_spacing { r.2 } else { r.1 }));
+    }
+    o
+}
+
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let mut e = OdtWriter {
         d,
@@ -167,7 +185,10 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     meta.push_str("</office:meta></office:document-meta>");
     let protect = if d.forms_only { "<config:config-item config:name=\"ProtectForm\" config:type=\"boolean\">true</config:config-item>" } else { "" };
-    let settings = format!("{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"TabsRelativeToIndent\" config:type=\"boolean\">false</config:config-item>{protect}</config:config-item-set></office:settings></office:document-settings>");
+    let settings = format!(
+        "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">{}</config:config-item-set></office:settings></office:document-settings>",
+        settings(d) + protect
+    );
     let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>");
     let mut parts: Vec<(String, Vec<u8>)> = vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec())];
     for n in ["content.xml", "styles.xml", "meta.xml", "settings.xml"] {
@@ -356,6 +377,9 @@ impl OdtWriter<'_> {
         }
         if let Some(v) = c.char_spacing {
             let _ = write!(o, " fo:letter-spacing=\"{}\"", if v == 0. { "normal".into() } else { pt(v) });
+        }
+        if let Some(v) = c.kern {
+            let _ = write!(o, " style:letter-kerning=\"{v}\"");
         }
         if let Some(v) = c.scale {
             let _ = write!(o, " style:text-scale=\"{v}%\"");
@@ -627,6 +651,10 @@ impl OdtWriter<'_> {
             pages.push_str(&super::typography::odt_columns_xml(p));
             pages.push_str("</style:columns>");
         }
+        // LibreOffice splits it before and after the line; Word's is a paragraph.
+        let gap = self.d.note_gap.unwrap_or(13.4);
+        let after = (gap / 2.).min(2.85);
+        let _ = write!(pages, "<style:footnote-sep style:width=\"0.5pt\" style:distance-before-sep=\"{}\" style:distance-after-sep=\"{}\" style:line-style=\"solid\" style:adjustment=\"left\" style:rel-width=\"25%\" style:color=\"#000000\"/>", pt((gap - after - 0.5).max(0.)), pt(after));
         pages.push_str("</style:page-layout-properties>");
         if header {
             let _ = write!(pages, "<style:header-style><style:header-footer-properties fo:min-height=\"{}\" fo:margin-bottom=\"0pt\" style:dynamic-spacing=\"true\"/></style:header-style>", pt((m[0] - top).max(0.)));
@@ -770,6 +798,8 @@ impl OdtWriter<'_> {
         let style = p.style.as_deref().map(|s| self.name(s)).unwrap_or_else(|| "Standard".into());
         let master_page = self.master_page.take();
         let empty = !ins.iter().any(|i| matches!(i, Ins::Text { .. } | Ins::Tab { .. } | Ins::Field { .. }));
+        // A column break takes the place of the page break: the attribute can only appear once.
+        let pp = &if column { PropP { page_break_before: None, ..pp.clone() } } else { pp.clone() };
         let (mut a, h) = self.para_props(pp, master_page.as_ref().and_then(|m| m.1));
         if column {
             a.push_str(" fo:break-before=\"column\"");
@@ -1139,7 +1169,8 @@ impl OdtWriter<'_> {
                     RelV::Paragraph => "paragraph",
                     RelV::Line => "line",
                 };
-                let m = if a.margin > 0. { format!(" fo:margin-left=\"{0}\" fo:margin-right=\"{0}\" fo:margin-top=\"{0}\" fo:margin-bottom=\"{0}\"", pt(a.margin)) } else { String::new() };
+                let m = a.margin.map(pt);
+                let m = format!(" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", m[0], m[1], m[2], m[3]);
                 let anchor_type = if a.rel_h == RelH::Character || a.rel_v == RelV::Line { "char" } else { "paragraph" };
                 (
                     format!("{wrap} style:vertical-pos=\"{vpos}\" style:vertical-rel=\"{vrel}\" style:horizontal-pos=\"{hpos}\" style:horizontal-rel=\"{hrel}\"{m}"),

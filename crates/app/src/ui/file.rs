@@ -206,6 +206,17 @@ impl App {
         }
         self.write_to(path)
     }
+    /// Save As for the command line: the open document to `path`, in the format of its extension.
+    pub fn convert_to(&mut self, path: &Path) -> Result<(), String> {
+        let Some(p) = self.tabs.first() else { return Err(String::new()) };
+        let (id, before) = (p.id, stamp(path));
+        self.save_to(id, path.to_path_buf());
+        let p = &self.tabs[0];
+        match stamp(path) {
+            after if after.is_some() && (after != before || p.path == path) => Ok(()),
+            _ => Err(p.note.clone().unwrap_or_default()),
+        }
+    }
     pub(super) fn write_to(&mut self, path: PathBuf) -> Option<WindowCommand> {
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let following = std::mem::replace(&mut self.following, After::Nothing);

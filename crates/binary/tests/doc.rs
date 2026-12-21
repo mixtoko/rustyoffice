@@ -193,3 +193,23 @@ fn metafiles_are_kept_whole() {
         assert!(!render::metafile::read(&b, &mut f, 100., 100.).unwrap().is_empty());
     }
 }
+
+/// `tests/fixtures/tables.fodt` saved by LibreOffice: a row whose properties are too long for
+/// their page, and a table inside another.
+#[test]
+fn rows_with_long_properties_and_nested_tables() {
+    let (d, warnings) = open(include_bytes!("fixtures/tables.doc"));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let tables: Vec<_> = d.sections[0].blocks.iter().filter_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).collect();
+    let texts = |b: &[Block]| paragraphs(b).iter().map(|p| p.text()).collect::<Vec<_>>().join(" ");
+    assert_eq!(tables.len(), 2);
+    let row: Vec<_> = tables[0].rows[0].cells.iter().map(|c| texts(&c.blocks)).collect();
+    assert_eq!(row, (0..8).map(|i| format!("wide {i}")).collect::<Vec<_>>());
+    let margin = |k: usize| tables[0].rows[0].cells[k].margin[3];
+    assert!((margin(0) - 2.8).abs() < 0.3 && (margin(4) - 14.2).abs() < 0.3, "{} {}", margin(0), margin(4));
+    let cell = &tables[1].rows[0].cells[0];
+    let inside = cell.blocks.iter().find_map(|b| if let Block::Table(t) = b { Some(t) } else { None }).expect("the inner table");
+    assert_eq!(inside.rows.iter().map(|r| r.cells.len()).collect::<Vec<_>>(), [2, 2]);
+    assert_eq!(texts(&cell.blocks), "before a b c d after");
+    assert_eq!(texts(&tables[1].rows[0].cells[1].blocks), "right");
+}

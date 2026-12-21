@@ -265,3 +265,5 @@ mod layout_object_tests;
 mod tests_typography;
 #[cfg(test)]
 mod tests_tools;
+#[cfg(test)]
+mod tests_fidelity;

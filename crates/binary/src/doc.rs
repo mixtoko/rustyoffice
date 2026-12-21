@@ -136,6 +136,8 @@ pub(crate) struct Doc<'a> {
     /// Comments and floating shapes.
     pub around: drawing::Around<'a>,
     pub even_pages: bool,
+    /// The spaces between two paragraphs add up instead of the larger one counting.
+    pub add_spacing: bool,
     pub tab: u16,
     pub warnings: Vec<String>,
 }
@@ -186,6 +188,7 @@ impl<'a> Doc<'a> {
             notes: [vec![], vec![]],
             around: Default::default(),
             even_pages: false,
+            add_spacing: false,
             tab: 720,
             warnings: vec![],
         };
@@ -227,6 +230,8 @@ impl<'a> Doc<'a> {
         }
         let dop = chunk(t, d.fc(31));
         d.even_pages = dop.first().is_some_and(|b| b & 1 != 0);
+        // Word 97 did not have the option: its spaces always add up.
+        d.add_spacing = dop.get(512).is_none_or(|b| b & 4 != 0);
         d.tab = Some(u16_(dop, 10)).filter(|t| (36..=4320).contains(t)).unwrap_or(720);
         d.around = drawing::Around::read(t, &d.fib);
         Ok(d)
@@ -475,6 +480,10 @@ impl<'a> Doc<'a> {
             if let Some(x) = self.papx.get(i).filter(|x| x.0 <= fc) {
                 p.style = x.2;
                 p.apply(x.3);
+                if let Some(at) = p.elsewhere.map(|a| a as usize) {
+                    let n = u16_(self.data, at) as usize;
+                    p.apply(at.checked_add(2).and_then(|a| self.data.get(a..a + n)).unwrap_or(&[]));
+                }
             }
             p.apply(self.prm(pz.prm));
         }

@@ -69,6 +69,11 @@ impl Rels {
     }
 }
 
+/// Colour of the pages. In a DOCX all have the same.
+fn page_color(d: &Doc) -> Option<&String> {
+    d.sections.iter().find_map(|s| s.page.background.as_ref())
+}
+
 struct DocxWriter<'a> {
     d: &'a Doc,
     ids: HashMap<String, String>,
@@ -143,7 +148,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             body.push_str(&sect);
         }
     }
-    let document = format!("{X}<w:document {NAMESPACES}><w:body>{body}</w:body></w:document>");
+    let document = format!("{X}<w:document {NAMESPACES}>{}<w:body>{body}</w:body></w:document>", page_color(d).map(|c| format!("<w:background w:color=\"{c}\"/>")).unwrap_or_default());
     let mut parts: Vec<(String, Vec<u8>)> = vec![];
     let mut kinds = String::new();
     let overlay = |p: &str, t: &str, kinds: &mut String| {
@@ -168,7 +173,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     if e.n_footnotes > 0 {
         rels.set("footnotes", "footnotes.xml", false);
-        let x = format!("{X}<w:footnotes {NAMESPACES}><w:footnote w:type=\"separator\" w:id=\"-1\"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>{}</w:footnotes>", e.notes);
+        let gap = d.note_gap.map(|g| format!("<w:pPr><w:spacing w:before=\"0\" w:after=\"0\" w:line=\"{}\" w:lineRule=\"exact\"/></w:pPr>", tw(g))).unwrap_or_default();
+        let x = format!("{X}<w:footnotes {NAMESPACES}><w:footnote w:type=\"separator\" w:id=\"-1\"><w:p>{gap}<w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>{}</w:footnotes>", e.notes);
         parts.push(("word/footnotes.xml".into(), x.into_bytes()));
         if !e.notes_rels.v.is_empty() {
             parts.push(("word/_rels/footnotes.xml.rels".into(), e.notes_rels.xml().into_bytes()));
@@ -336,6 +342,9 @@ impl DocxWriter<'_> {
 
     fn settings(&self) -> String {
         let mut o = format!("{X}<w:settings {NAMESPACES}>");
+        if page_color(self.d).is_some() {
+            o.push_str("<w:displayBackgroundShape/>");
+        }
         if let Some(m) = &self.d.merge_source {
             let (kind, query) = if m.sheet.is_empty() { ("textFile", format!("SELECT * FROM {}", m.url)) } else { ("native", format!("SELECT * FROM `{}$`", m.sheet)) };
             let _ = write!(o, "<w:mailMerge><w:mainDocumentType w:val=\"formLetters\"/><w:linkToQuery/><w:dataType w:val=\"{kind}\"/><w:query w:val=\"{}\"/><w:dataSource r:id=\"rId1\"/></w:mailMerge>", xml_escape(&query));
@@ -358,7 +367,22 @@ impl DocxWriter<'_> {
         if self.n_endnotes > 0 {
             let _ = write!(o, "<w:endnotePr>{}<w:endnote w:id=\"-1\"/><w:endnote w:id=\"0\"/></w:endnotePr>", numbers(1));
         }
-        o + "<w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>"
+        o.push_str("<w:compat>");
+        if self.d.no_expand_break {
+            o.push_str("<w:doNotExpandShiftReturn/>");
+        }
+        if self.d.add_spacing {
+            o.push_str("<w:doNotUseHTMLParagraphAutoSpacing/>");
+        }
+        // Word has no such option (it depends on the mode, and an old one limits other things).
+        if self.d.no_shrink {
+            o.push_str("<w:compatSetting w:name=\"shrinkJustifiedSpaces\" w:uri=\"urn:rustyoffice\" w:val=\"0\"/>");
+        }
+        // To be there if it is saved as an ODT again.
+        for (k, v) in &self.d.rules {
+            let _ = write!(o, "<w:compatSetting w:name=\"{k}\" w:uri=\"urn:rustyoffice\" w:val=\"{}\"/>", *v as u8);
+        }
+        o + "<w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>"
     }
 
     fn numbering(&self) -> String {
@@ -915,7 +939,7 @@ impl DocxWriter<'_> {
         let Some(a) = anchor else {
             return format!("<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{pr}<wp:cNvGraphicFramePr/>{g}</wp:inline></w:drawing>");
         };
-        let m = emu(a.margin);
+        let [above, below, left, right] = a.margin.map(emu);
         let behind = a.fitting == Wrap::Behind;
         let rh = match a.rel_h {
             RelH::Page => "page",
@@ -951,7 +975,7 @@ impl DocxWriter<'_> {
             },
             Wrap::TopAndBottom => "<wp:wrapTopAndBottom/>",
         };
-        format!("<w:drawing><wp:anchor distT=\"{m}\" distB=\"{m}\" distL=\"{m}\" distR=\"{m}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH><wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}<wp:cNvGraphicFramePr/>{g}</wp:anchor></w:drawing>", 251658240 + n, behind as u8)
+        format!("<w:drawing><wp:anchor distT=\"{above}\" distB=\"{below}\" distL=\"{left}\" distR=\"{right}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH><wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}<wp:cNvGraphicFramePr/>{g}</wp:anchor></w:drawing>", 251658240 + n, behind as u8)
     }
 
     fn table(&mut self, t: &Table, o: &mut String, rels: &mut Rels) {
@@ -1242,6 +1266,9 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
     }
     if let Some(x) = c.scale {
         let _ = write!(o, "<w:w w:val=\"{x}\"/>");
+    }
+    if let Some(x) = c.kern {
+        let _ = write!(o, "<w:kern w:val=\"{}\"/>", 2 * x as u8);
     }
     if let Some(x) = c.raise {
         let _ = write!(o, "<w:position w:val=\"{}\"/>", (x * 2.).round().clamp(-3276., 3276.));

@@ -434,17 +434,22 @@ impl Fonts {
     }
 
     pub fn shape_text(&mut self, face: &Arc<Face>, text: &str) -> Arc<Shape> {
-        if let Some(f) = self.shapes.get(&face.key).and_then(|m| m.get(text)) {
+        self.shape_kern(face, text, true)
+    }
+    /// The same, bringing pairs of letters closer (`kern`) or not, as text documents may ask.
+    pub fn shape_kern(&mut self, face: &Arc<Face>, text: &str, kern: bool) -> Arc<Shape> {
+        let key = if kern { face.key } else { !face.key };
+        if let Some(f) = self.shapes.get(&key).and_then(|m| m.get(text)) {
             return f.clone();
         }
-        let f = Arc::new(self.shape_text_uncached(face, text));
+        let f = Arc::new(self.shape_text_uncached(face, text, kern));
         if text.len() <= 64 {
             if self.num_shapes > 20_000 {
                 self.shapes.clear();
                 self.num_shapes = 0;
             }
             self.num_shapes += 1;
-            self.shapes.entry(face.key).or_default().insert(text.into(), f.clone());
+            self.shapes.entry(key).or_default().insert(text.into(), f.clone());
         }
         f
     }
@@ -485,14 +490,14 @@ impl Fonts {
     }
     /// `text` (only `FAST_CHARS`) from the glyphs alone and the kerning of each pair, without
     /// shaping it. Pairs are checked; no default feature of these faces looks further.
-    fn fast(&mut self, face: &Face, text: &str) -> Option<(Vec<Glyph>, f32)> {
+    fn fast(&mut self, face: &Face, text: &str, kern: bool) -> Option<(Vec<Glyph>, f32)> {
         let mut r = self.fast.remove(&face.key).unwrap_or_else(|| Box::new(Fast { singles: [None; NR], before: [[f32::NAN; NR]; NR] }));
         let k: Vec<usize> = text.bytes().map(|b| FAST_CHARS.iter().position(|r| *r == b).unwrap_or(0)).collect();
         let mut glyphs = Vec::with_capacity(k.len());
         let mut x = 0.;
         for (i, a) in k.iter().enumerate() {
             let Some(g) = self.only(face, &mut r, *a) else { break };
-            let Some(advance) = k.get(i + 1).map_or(Some(g.advance), |b| self.before(face, &mut r, *a, *b)) else { break };
+            let Some(advance) = k.get(i + 1).map_or(Some(g.advance), |b| self.before(face, &mut r, *a, *b).map(|v| if kern { v } else { g.advance })) else { break };
             glyphs.push(Glyph { x: g.x + x, byte: i as u32, advance, ..g });
             x += advance;
         }
@@ -500,9 +505,9 @@ impl Fonts {
         (glyphs.len() == k.len()).then_some((glyphs, x))
     }
 
-    fn shape_text_uncached(&mut self, face: &Arc<Face>, text: &str) -> Shape {
+    fn shape_text_uncached(&mut self, face: &Arc<Face>, text: &str, kern: bool) -> Shape {
         if !text.is_empty() && text.len() <= 64 && text.bytes().all(|b| FAST_CHARS.contains(&b)) {
-            if let Some((glyphs, x)) = self.fast(face, text) {
+            if let Some((glyphs, x)) = self.fast(face, text, kern) {
                 return Shape { text: text.into(), faces: vec![face.clone()], glyphs, width: x };
             }
         }
@@ -550,6 +555,7 @@ impl Fonts {
                 .direction(if rtl { Direction::RightToLeft } else { Direction::LeftToRight })
                 .size(1.)
                 .variations(f.variations())
+                .features((!kern).then_some(("kern", 0)))
                 .build();
             sh.add_str(&text[a..b]);
             let begin = glyphs.len();
@@ -659,11 +665,11 @@ mod tests {
         let mut f = Fonts::default();
         for (n, b, i) in [("Carlito", false, false), ("Carlito", true, false), ("Caladea", false, true)] {
             let c = f.find(n, b, i);
-            for t in ["12.345,67", "-0,5 %", "01/02/2024 10:30", "(3)", " 7 ", "9", "1.-2", "++3", "-.5", "0123456789.,-+%:/() "] {
-                let (glyphs, width) = f.fast(&c, t).unwrap_or_else(|| panic!("{n} {t}"));
+            for (t, kern) in ["12.345,67", "-0,5 %", "01/02/2024 10:30", "(3)", " 7 ", "9", "1.-2", "++3", "-.5", "0123456789.,-+%:/() "].into_iter().flat_map(|t| [(t, false), (t, true)]) {
+                let (glyphs, width) = f.fast(&c, t, kern).unwrap_or_else(|| panic!("{n} {t}"));
                 // A table where every character needs swash: the ordinary path.
                 let table = f.fast.insert(c.key, Box::new(Fast { singles: [Some(None); NR], before: [[f32::NAN; NR]; NR] }));
-                let slow = f.shape_text_uncached(&c, t);
+                let slow = f.shape_text_uncached(&c, t, kern);
                 f.fast.insert(c.key, table.unwrap());
                 assert_eq!(format!("{glyphs:?}"), format!("{:?}", slow.glyphs), "{n} {t}");
                 assert_eq!(width.to_bits(), slow.width.to_bits(), "{n} {t}");

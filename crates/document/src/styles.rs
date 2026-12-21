@@ -289,6 +289,7 @@ impl Styles {
                     }
                 }
                 "position" => c.raise = x.num::<f32>("val").filter(|t| t.is_finite()).unwrap_or(0.).clamp(-200., 200.) / 2.,
+                "kern" => c.kern = x.num::<f32>("val").filter(|t| t.is_finite()).unwrap_or(0.).clamp(0., 3276.) / 2.,
                 "spacing" => c.char_spacing = twips(x, "val").unwrap_or(0.).clamp(-20., 100.),
                 _ => {}
             }
