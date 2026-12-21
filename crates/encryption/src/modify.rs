@@ -16,13 +16,16 @@ use zeroize::Zeroizing;
 const MAX_SPIN: u32 = 10_000_000;
 /// What Office and LibreOffice write.
 const SPIN: u32 = 100_000;
+/// The hash LibreOffice writes with PBKDF2. A longer one would take more work for each block.
+const PBKDF2_SIZE: usize = 16;
 const MAX_SALT: usize = 1024;
 
 /// How a password to modify is checked.
 #[derive(Clone)]
 pub enum Verifier {
-    /// Hash of salt and password in UTF-16, and then of itself and the round number.
-    Spun { algorithm: Hash, salt: Vec<u8>, hash: Vec<u8>, spin: u32 },
+    /// Hash of salt and password in UTF-16, and then of itself and the round number. In a Word
+    /// document (`word`), the password may have gone through `word_digits` first.
+    Spun { algorithm: Hash, salt: Vec<u8>, hash: Vec<u8>, spin: u32, word: bool },
     /// PBKDF2 with HMAC-SHA1 of the password in UTF-8: LibreOffice in OpenDocument files.
     Pbkdf2 { salt: Vec<u8>, hash: Vec<u8>, iterations: u32 },
     /// Excel's 16-bit hash.
@@ -37,7 +40,7 @@ impl PartialEq for Verifier {
     fn eq(&self, o: &Verifier) -> bool {
         use Verifier::*;
         match (self, o) {
-            (Spun { algorithm: a, salt: s, hash: h, spin: n }, Spun { algorithm: a2, salt: s2, hash: h2, spin: n2 }) => (a, s, h, n) == (a2, s2, h2, n2),
+            (Spun { algorithm: a, salt: s, hash: h, spin: n, .. }, Spun { algorithm: a2, salt: s2, hash: h2, spin: n2, .. }) => (a, s, h, n) == (a2, s2, h2, n2),
             (Pbkdf2 { salt: s, hash: h, iterations: n }, Pbkdf2 { salt: s2, hash: h2, iterations: n2 }) => (s, h, n) == (s2, h2, n2),
             (Short(a), Short(b)) => a == b,
             (Plain(a), Plain(b)) => a.as_str() == b.as_str(),
@@ -85,12 +88,12 @@ impl Verifier {
     pub fn new(password: &str, odf: bool) -> Result<Verifier> {
         let salt = random(16)?;
         Ok(if odf {
-            let mut hash = vec![0u8; 16];
+            let mut hash = vec![0u8; PBKDF2_SIZE];
             pbkdf2::pbkdf2_hmac::<sha1::Sha1>(password.as_bytes(), &salt, SPIN, &mut hash);
             Verifier::Pbkdf2 { salt, hash, iterations: SPIN }
         } else {
             let hash = spun(Hash::Sha512, &salt, &units(password), SPIN).to_vec();
-            Verifier::Spun { algorithm: Hash::Sha512, salt, hash, spin: SPIN }
+            Verifier::Spun { algorithm: Hash::Sha512, salt, hash, spin: SPIN, word: false }
         })
     }
 
@@ -100,13 +103,13 @@ impl Verifier {
             return false;
         }
         match self {
-            Verifier::Spun { algorithm, salt, hash, spin } => {
+            Verifier::Spun { algorithm, salt, hash, spin, word } => {
                 let right = |p: &str| spun(*algorithm, salt, &units(p), *spin)[..] == hash[..];
-                right(password) || right(&word_digits(password))
+                right(password) || *word && right(&word_digits(password))
             }
             Verifier::Pbkdf2 { salt, hash, iterations } => {
-                let mut h = Zeroizing::new(vec![0u8; hash.len()]);
-                pbkdf2::pbkdf2_hmac::<sha1::Sha1>(password.as_bytes(), salt, *iterations, &mut h);
+                let mut h = Zeroizing::new([0u8; PBKDF2_SIZE]);
+                pbkdf2::pbkdf2_hmac::<sha1::Sha1>(password.as_bytes(), salt, *iterations, &mut h[..]);
                 h[..] == hash[..]
             }
             Verifier::Short(h) => ooxml::key::legacy(password) == *h,
@@ -130,7 +133,7 @@ impl Verifier {
         };
         let salt = salt.unwrap_or_default();
         match (algorithm, hash, spin) {
-            (Some(algorithm), Some(hash), Some(spin)) if hash.len() == algorithm.size() && salt.len() <= MAX_SALT => Verifier::Spun { algorithm, salt, hash, spin },
+            (Some(algorithm), Some(hash), Some(spin)) if hash.len() == algorithm.size() && salt.len() <= MAX_SALT => Verifier::Spun { algorithm, salt, hash, spin, word: false },
             _ => Verifier::Unknown,
         }
     }
@@ -174,6 +177,8 @@ impl Modify {
     /// hash cannot be turned into another. `None`: it cannot be kept.
     pub fn converted(&self, to: Format, password: Option<&str>) -> Result<Option<Modify>> {
         let fits = match (&self.verifier, to) {
+            // Only Word documents are tried with the digits: made again if the password is known.
+            (Some(Verifier::Spun { word: true, .. }), Format::Sheet | Format::Slides | Format::Odf) => password.is_none(),
             (None, _) | (Some(Verifier::Spun { .. } | Verifier::Unknown), _) => true,
             (Some(Verifier::Pbkdf2 { .. }), Format::Odf) | (Some(Verifier::Short(_)), Format::Sheet) => true,
             _ => false,
@@ -266,6 +271,9 @@ pub fn read(q: &mut Package) -> Modify {
                 if hash.is_some_and(|h| !h.trim().is_empty()) {
                     let salt = t.get("salt").or(t.get("saltValue"));
                     m.verifier = Some(Verifier::spun_from(t.get("cryptAlgorithmSid").or(t.get("algorithmName")), salt.and_then(base64_decode), hash.and_then(base64_decode), t.get("cryptSpinCount").or(t.get("spinCount"))));
+                    if let Some(Verifier::Spun { word, .. }) = &mut m.verifier {
+                        *word = true;
+                    }
                 }
             }
         }
@@ -358,7 +366,7 @@ fn read_settings(text: &str) -> Modify {
         let (salt, hash) = (v("salt").and_then(base64_decode), v("hash").and_then(base64_decode));
         m.verifier = Some(if v("algorithm-name") == Some("PBKDF2") {
             match (salt, hash, v("iteration-count").and_then(|n| n.parse().ok())) {
-                (Some(salt), Some(hash), Some(iterations)) if (1..=MAX_SPIN).contains(&iterations) && (16..=64).contains(&hash.len()) && (1..=MAX_SALT).contains(&salt.len()) => Verifier::Pbkdf2 { salt, hash, iterations },
+                (Some(salt), Some(hash), Some(iterations)) if (1..=MAX_SPIN).contains(&iterations) && hash.len() == PBKDF2_SIZE && (1..=MAX_SALT).contains(&salt.len()) => Verifier::Pbkdf2 { salt, hash, iterations },
                 _ => Verifier::Unknown,
             }
         } else {
@@ -435,7 +443,7 @@ pub fn write(b: Vec<u8>, wanted: &Modify) -> Result<Vec<u8>> {
                     for n in ["cryptProviderType", "cryptAlgorithmClass", "cryptAlgorithmType", "cryptAlgorithmSid", "cryptSpinCount", "cryptProvider", "algIdExt", "algIdExtSource", "cryptProviderTypeExt", "cryptProviderTypeExtSource", "hash", "salt", "algorithmName", "hashValue", "saltValue", "spinCount"] {
                         x.remove_attr(n);
                     }
-                    if let Some(Verifier::Spun { algorithm, salt, hash, spin }) = &wanted.verifier {
+                    if let Some(Verifier::Spun { algorithm, salt, hash, spin, .. }) = &wanted.verifier {
                         for (n, v) in [("cryptProviderType", "rsaAES"), ("cryptAlgorithmClass", "hash"), ("cryptAlgorithmType", "typeAny"), ("cryptAlgorithmSid", sid(*algorithm)), ("cryptSpinCount", &spin.to_string()), ("hash", &base64_encode(hash)), ("salt", &base64_encode(salt))] {
                             set(x, n, v);
                         }
@@ -459,7 +467,7 @@ pub fn write(b: Vec<u8>, wanted: &Modify) -> Result<Vec<u8>> {
                     x.remove_attr(n);
                 }
                 match &wanted.verifier {
-                    Some(Verifier::Spun { algorithm, salt, hash, spin }) => {
+                    Some(Verifier::Spun { algorithm, salt, hash, spin, .. }) => {
                         for (n, v) in [("algorithmName", name_of(*algorithm)), ("hashValue", &base64_encode(hash)), ("saltValue", &base64_encode(salt)), ("spinCount", &spin.to_string())] {
                             x.set_attr(n, v);
                         }
@@ -478,7 +486,7 @@ pub fn write(b: Vec<u8>, wanted: &Modify) -> Result<Vec<u8>> {
             if !same {
                 parts::edit(&mut q, &p.main, |a| {
                     a.root.remove("modifyVerifier");
-                    if let Some(Verifier::Spun { algorithm, salt, hash, spin }) = &wanted.verifier {
+                    if let Some(Verifier::Spun { algorithm, salt, hash, spin, .. }) = &wanted.verifier {
                         // Only the extensions go after it.
                         let mut x = element(a, "modifyVerifier");
                         for (n, v) in [("cryptProviderType", "rsaAES"), ("cryptAlgorithmClass", "hash"), ("cryptAlgorithmType", "typeAny"), ("cryptAlgorithmSid", sid(*algorithm)), ("spinCount", &spin.to_string()), ("saltData", &base64_encode(salt)), ("hashData", &base64_encode(hash))] {
@@ -606,7 +614,7 @@ fn write_settings(q: &mut Package, p: &Place, wanted: &Modify, same: bool) -> Re
             let values = match &wanted.verifier {
                 Some(Verifier::Pbkdf2 { salt, hash, iterations }) => Some(("PBKDF2", salt, hash, *iterations, "base64Binary")),
                 // LibreOffice takes these as text, as it does from the Office formats.
-                Some(Verifier::Spun { algorithm, salt, hash, spin }) => Some((name_of(*algorithm), salt, hash, *spin, "string")),
+                Some(Verifier::Spun { algorithm, salt, hash, spin, .. }) => Some((name_of(*algorithm), salt, hash, *spin, "string")),
                 _ => None,
             };
             if let Some((name, salt, hash, n, kind)) = values {

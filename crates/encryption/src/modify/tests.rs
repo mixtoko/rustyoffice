@@ -35,7 +35,7 @@ fn ods() -> Vec<u8> {
 /// A verifier that is quick to check.
 fn quick(password: &str) -> Verifier {
     let salt = vec![9u8; 16];
-    Verifier::Spun { algorithm: Hash::Sha256, hash: spun(Hash::Sha256, &salt, &units(password), 10).to_vec(), salt, spin: 10 }
+    Verifier::Spun { algorithm: Hash::Sha256, hash: spun(Hash::Sha256, &salt, &units(password), 10).to_vec(), salt, spin: 10, word: false }
 }
 
 #[test]
@@ -44,8 +44,12 @@ fn password_in_digits() {
     assert_eq!(&*word_digits("Example"), "7EEDCE64");
     let salt = b"0123456789abcdef".to_vec();
     let hash = spun(Hash::Sha1, &salt, &units("7EEDCE64"), 5).to_vec();
-    let v = Verifier::Spun { algorithm: Hash::Sha1, salt, hash, spin: 5 };
+    let v = Verifier::Spun { algorithm: Hash::Sha1, salt, hash, spin: 5, word: true };
     assert!(v.check("Example") && !v.check("example") && !v.check(""));
+    // Only in Word documents: for another format it is made again, if the password is known.
+    let m = Modify { recommended: false, verifier: Some(v) };
+    let there = |b, password| read_bytes(&apply(b, &m, password).unwrap().0).verifier.unwrap().check("Example");
+    assert!(there(docx(""), None) && !there(xlsx(""), None) && there(xlsx(""), Some("Example")) && there(ods(), Some("Example")));
 }
 
 #[test]
@@ -124,6 +128,8 @@ fn work_and_sizes_are_bounded() {
     // Without a hash there is no password, only the recommendation.
     assert_eq!(read_bytes(&docx("<w:writeProtection w:recommended=\"true\"/>")), Modify { recommended: true, verifier: None });
     let s = |n: &str| format!("<c:config-item-set c:name=\"ModifyPasswordInfo\"><c:config-item c:name=\"algorithm-name\">PBKDF2</c:config-item><c:config-item c:name=\"salt\">AAAA</c:config-item><c:config-item c:name=\"iteration-count\">{n}</c:config-item><c:config-item c:name=\"hash\">{}</c:config-item></c:config-item-set>", base64_encode(&[1; 16]));
+    let long = s("1000").replace(&base64_encode(&[1; 16]), &base64_encode(&[1; 20]));
+    assert_eq!(read_settings(&long).verifier, Some(Verifier::Unknown));
     assert!(matches!(read_settings(&s("1000")).verifier, Some(Verifier::Pbkdf2 { .. })));
     for n in ["0", "10000001", "x"] {
         assert_eq!(read_settings(&s(n)).verifier, Some(Verifier::Unknown));
