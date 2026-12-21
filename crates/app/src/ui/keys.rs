@@ -169,6 +169,8 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers), "Reglas"),
     Entry(Writer, "Ctrl+F5", Action::WriterLayout(Am::Navigator), "Navegador"),
     Entry(Writer, "F11", Action::WriterLayout(Am::Styles), "Estilos"),
+    Entry(Writer, "F9", Action::WriterLayout(Am::UpdateAll), "Actualizar índices y referencias"),
+    Entry(Writer, "Ctrl+F3", Action::WriterLayout(Am::AutoText), "Texto automático"),
     Entry(Writer, "Ctrl+F7", ELSEWHERE, "Sinónimos"),
     Entry(Writer, "Ctrl+Alt+K", Action::Writer(Extra::Link), "Hipervínculo"),
     Entry(Writer, "Ctrl+Alt+C", Action::Writer(Extra::Comment), "Comentario"),
@@ -297,7 +299,7 @@ impl App {
     }
     /// What a combination does, if the table sees to it.
     fn bound(&self, k: Key, m: Mods) -> Option<Action> {
-        let special = matches!(k, Key::F3 | Key::F10 | Key::F11 | Key::F12);
+        let special = matches!(k, Key::F3 | Key::F9 | Key::F10 | Key::F11 | Key::F12);
         if !m.ctrl && !special {
             return None;
         }

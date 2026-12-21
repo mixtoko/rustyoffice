@@ -15,6 +15,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   1.1.1) tied to the heading styles, and formatting marks (Ctrl+F10).
 - Rulers (View > Rulers) with margins, indents and tab stops to drag, and one Paragraph dialog with
   spacing, text flow, tab stops with leaders, borders, shading and drop cap; kept in DOCX and ODT.
+- Cross-references to headings, captions, notes and numbered paragraphs, table of contents options,
+  citations and bibliography, all updated with F9 and kept in DOCX and ODT.
+- Table columns change through merged cells; exact widths and heights, even columns and rows, and
+  borders by side. Pages turned for a selection, up to 12 columns of any width, note numbering,
+  Insert > Document, every shape of the drawing gallery, AutoText (Ctrl+F3) and dragging the
+  selected text.
 - Alphabetical index: mark entries and subentries (Insert > Index Entry), then build or update the
   index with page numbers and letter headings; kept as Word `XE`/`INDEX` fields and LibreOffice
   alphabetical indexes.

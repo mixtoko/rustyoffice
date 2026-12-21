@@ -640,6 +640,26 @@ elige antes una forma con texto	selezionare prima una forma con testo
 el vídeo y el sonido ya usan el clic para reproducirse	video e audio usano già il clic per la riproduzione
 no existe esa acción	quell'azione non esiste
 solo se admiten direcciones web y de correo	sono ammessi solo indirizzi web e e-mail
+# References, tables and sections of the text documents
+ese documento está vacío	questo documento è vuoto
+No hay fuentes en el documento.	Non ci sono fonti nel documento.
+elige una fuente	scegli una fonte
+esa fuente ya no está	questa fonte non c'è più
+la fuente necesita un nombre corto	la fonte ha bisogno di un nome breve
+no hay fuentes	non ci sono fonti
+No hay títulos: usa los estilos Título 1, 2 o 3.	Non ci sono titoli: usa gli stili Titolo 1, 2 o 3.
+ahí no se puede soltar	non si può rilasciare lì
+esa selección no se puede arrastrar: córtala y pégala	questa selezione non si può trascinare: tagliala e incollala
+esa leyenda no tiene texto	questa didascalia non ha testo
+ese párrafo está vacío	questo paragrafo è vuoto
+ese párrafo no tiene número	questo paragrafo non ha numero
+eso a lo que apunta la referencia ya no está	la destinazione del riferimento non c'è più
+el documento ha cambiado mientras se leía el otro: repítelo	il documento è cambiato mentre si leggeva l'altro: riprova
+esas columnas no caben en la página	queste colonne non entrano nella pagina
+esto va en el texto del documento	questo va nel testo del documento
+la selección pasa de una sección a otra	la selezione passa da una sezione a un'altra
+la tabla ya tiene todas las columnas que caben	la tabella ha già il massimo di colonne
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	Le fonti bibliografiche non citate non si salvano in ODT.
 # Curves, guides, masters and slides from elsewhere
 esa curva no vale	quella curva non è valida
 esa forma no se puede convertir en curva	quella forma non si può convertire in curva

@@ -640,6 +640,26 @@ elige antes una forma con texto	sélectionnez d'abord une forme contenant du tex
 el vídeo y el sonido ya usan el clic para reproducirse	la vidéo et le son utilisent déjà le clic pour la lecture
 no existe esa acción	cette action n'existe pas
 solo se admiten direcciones web y de correo	seules les adresses web et e-mail sont acceptées
+# References, tables and sections of the text documents
+ese documento está vacío	ce document est vide
+No hay fuentes en el documento.	Il n'y a pas de sources dans le document.
+elige una fuente	choisissez une source
+esa fuente ya no está	cette source n'existe plus
+la fuente necesita un nombre corto	la source a besoin d'un nom court
+no hay fuentes	il n'y a pas de sources
+No hay títulos: usa los estilos Título 1, 2 o 3.	Aucun titre : utilisez les styles Titre 1, 2 ou 3.
+ahí no se puede soltar	impossible de déposer ici
+esa selección no se puede arrastrar: córtala y pégala	cette sélection ne peut pas être glissée : coupez-la et collez-la
+esa leyenda no tiene texto	cette légende n'a pas de texte
+ese párrafo está vacío	ce paragraphe est vide
+ese párrafo no tiene número	ce paragraphe n'a pas de numéro
+eso a lo que apunta la referencia ya no está	la cible du renvoi n'existe plus
+el documento ha cambiado mientras se leía el otro: repítelo	le document a changé pendant la lecture de l'autre : recommencez
+esas columnas no caben en la página	ces colonnes ne tiennent pas dans la page
+esto va en el texto del documento	ceci se place dans le texte du document
+la selección pasa de una sección a otra	la sélection s'étend sur plusieurs sections
+la tabla ya tiene todas las columnas que caben	le tableau a déjà le maximum de colonnes
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	Les sources bibliographiques non citées ne sont pas enregistrées en ODT.
 # Curves, guides, masters and slides from elsewhere
 esa curva no vale	cette courbe n’est pas valable
 esa forma no se puede convertir en curva	cette forme ne peut pas être convertie en courbe

@@ -244,6 +244,19 @@ pub struct ColumnBorder {
     pub scale: f32,
 }
 impl WordView {
+    /// How the table of a paragraph is shown: the widths of its columns and the mean height of
+    /// its rows, in points.
+    pub fn table_measures(&self, p: u32) -> Option<(Vec<f32>, f32)> {
+        let e = self.editor()?;
+        let mut widths = None;
+        let mut height = 0.;
+        // A table over several pages is there once for each one.
+        for t in self.pages.iter().flat_map(|g| &g.tables).filter(|t| e.same_table(t.p, p)) {
+            widths.get_or_insert_with(|| t.borders.windows(2).map(|b| b[1] - b[0]).collect::<Vec<f32>>());
+            height += t.bbox[3];
+        }
+        Some((widths?, height / e.table_rows(p).max(1) as f32))
+    }
     /// The column edge of a table at a point of the screen, if there is one.
     pub fn column_border(&self, x: f32, y: f32) -> Option<ColumnBorder> {
         self.editing.as_ref()?;
