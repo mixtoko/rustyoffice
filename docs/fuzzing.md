@@ -42,6 +42,7 @@ to eight while it derives keys).
 | `slides` | ODP through `odf::slides::to_pptx`; `presentation::read`; the editor's animation list, effects and pane edits; `odf::slides::from_pptx` | A deck with every animation effect and transitions (as PPTX and ODP), the `odf` test files |
 | `sheets` | ODS through `odf::sheets::to_xlsx`; `spreadsheet::Workbook::from_package`; saving with `spreadsheet::edit::Editor`; `odf::sheets::from_xlsx` | Named cell styles, split and frozen panes (as XLSX and ODS), the `binary` test file |
 | `docx` | `document::Document::read`, `layout::layout`, `odf::text::from_docx` | Fields of every kind, drop caps, line numbering; the `binary` test file |
+| `odf` | `odf::sheets`, `odf::text` and `odf::slides` in both directions, twice; `ooxml::chart::read` | A sheet with a chart of each kind, a text and a slide with one, in ODF and in Office |
 | `binary` | `binary::kind`, `doc::to_docx`, `xls::to_xlsx`, `ppt::to_pptx`, and the engines on their output | The `binary` test files (.doc, .xls, .ppt) |
 
 ## Mutators

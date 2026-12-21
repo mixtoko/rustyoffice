@@ -195,6 +195,38 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v
 }
 
+/// A sheet with a chart of each kind, and a text and a slide with one of them, in ODF and in Office.
+pub fn charts() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, Range, Workbook};
+    let mut v = vec![];
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return v };
+    let Ok(mut e) = Editor::from_package(q) else { return v };
+    let t = [["Mes", "Luz", "Agua"], ["ene", "3", "1"], ["feb", "5", "2"], ["mar", "4", "6"]];
+    let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
+    for kind in 0..6 {
+        let _ = e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 2 }, kind);
+    }
+    let Ok(xlsx) = e.bytes(&l) else { return v };
+    let Ok(ods) = odf::sheets::from_xlsx(&xlsx) else { return v };
+    let object = ooxml::Package::from_bytes(ods.bytes.clone()).ok().and_then(|mut q| q.part("Chart 1/content.xml").ok()).and_then(|b| String::from_utf8(b.to_vec()).ok()).unwrap_or_default();
+    v.extend([xlsx, ods.bytes]);
+    let ns = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" office:version=\"1.3\"";
+    let frame = "<draw:frame svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"9cm\" svg:height=\"6cm\"><draw:object xlink:href=\"./Object 1\"/></draw:frame>";
+    for (kind, body) in [("text", format!("<office:text><text:p>uno{frame}</text:p></office:text>")), ("presentation", format!("<office:presentation><draw:page draw:name=\"a\">{frame}</draw:page></office:presentation>"))] {
+        let b = z(&[
+            ("mimetype", format!("application/vnd.oasis.opendocument.{kind}")),
+            ("content.xml", format!("{X}<office:document-content {ns}><office:body>{body}</office:body></office:document-content>")),
+            // Once with the ranges of a sheet, without one: only its own data are left.
+            ("Object 1/content.xml", object.clone()),
+        ]);
+        let office = if kind == "text" { odf::text::to_docx(&b) } else { odf::slides::to_pptx(&b) };
+        v.extend(office.map(|c| c.bytes));
+        v.push(b);
+    }
+    v
+}
+
 /// Fields of every kind (complex, simple, nested, form fields), drop caps in a paragraph and in
 /// a style, line numbering in two sections; plus the test file of `binary`.
 pub fn docx() -> Vec<Vec<u8>> {

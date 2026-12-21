@@ -684,6 +684,34 @@ fn charts_round_trip() {
     let o = from_xlsx(&x.bytes).unwrap();
     assert!(o.warnings.is_empty(), "{:?}", o.warnings);
     check(&to_xlsx(&o.bytes).unwrap());
+
+    // They are changed like any other, and follow the cells.
+    use spreadsheet::edit_chart::{data_of, ChartChange};
+    let mut q = Package::from_bytes(to_xlsx(&o.bytes).unwrap().bytes).unwrap();
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    let chart = |l: &Workbook, k: usize| match &l.sheets[0].objects[k].content {
+        Content::Chart(g) => l.refreshed_chart(g, 0),
+        x => panic!("{x:?}"),
+    };
+    assert_eq!(data_of(&chart(&l, 0)).map(|d| d.1), spreadsheet::Range::read("A1:B4"));
+    for k in 0..3 {
+        e.edit_chart(&mut l, 0, k, ChartChange { title: Some(format!("Nuevo {k}")), colors: vec![(0, 0xABCDEF)], ..Default::default() }).unwrap();
+        e.move_object(&mut l, 0, k, [400., 50. + 300. * k as f64, 320., 240.]).unwrap();
+    }
+    e.write(&mut l, 0, vec![(1, 1, "30".into())]).unwrap();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let l = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    let mut seen: Vec<_> = (0..3).map(|k| {
+        let g = chart(&l, k);
+        let s = &g.groups[0].series[0];
+        assert_eq!((s.color, &s.values[..]), (Some(0xABCDEF), &[Some(30.), Some(5.), Some(4.)][..]));
+        let b = spreadsheet::objects::bbox(&l.sheets[0], &l.sheets[0].objects[k].anchor);
+        assert!((b[0] - 400.).abs() < 1.5 && (b[2] - 320.).abs() < 1.5 && (b[3] - 240.).abs() < 1.5, "{b:?}");
+        g.title.unwrap()
+    }).collect();
+    seen.sort();
+    assert_eq!(seen, ["Nuevo 0", "Nuevo 1", "Nuevo 2"]);
 }
 
 /// Sheet and workbook passwords: the ODS key comes back unchanged and the Excel one is recognised.
