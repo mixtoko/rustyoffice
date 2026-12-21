@@ -183,3 +183,94 @@ fn color_and_advanced_filters() {
     tool(&mut b, Tool::AllRows);
     assert_eq!(shown(&mut b).len(), all.len());
 }
+
+/// Accepts the dialog and checks that it had nothing to complain about.
+fn accept(b: &mut Bench) {
+    dialog(b, Act::Accept);
+    let note = b.app.dialog.as_ref().map(|d| d.note.clone());
+    assert_eq!(note, None);
+}
+fn number(b: &mut Bench, f: u32, c: u32) -> f64 {
+    seen(b, f, c).replace(',', ".").parse().unwrap()
+}
+
+#[test]
+fn solver_dialog() {
+    let mut b = Bench::table();
+    write(&mut b, &[(20, 0, "0"), (20, 1, "0"), (20, 2, "=3*A21+5*B21"), (21, 0, "=A21"), (22, 0, "=2*B21"), (23, 0, "=3*A21+2*B21")]);
+    choose(&mut b, "C21");
+    tool(&mut b, Tool::Solver);
+    set(&mut b, 4, "A21:B21");
+    set(&mut b, 5, "A22 <= 4\nA23 <= 12\nA24 ? 18");
+    dialog(&mut b, Act::Accept);
+    assert!(b.app.dialog.as_ref().unwrap().note.as_ref().unwrap().contains("A24 ? 18"));
+    set(&mut b, 5, "A22 <= 4\nA23 <= 12\nA24 <= 18");
+    accept(&mut b);
+    assert_eq!((number(&mut b, 20, 0), number(&mut b, 20, 2)), (2., 36.));
+    b.key(Key::Char('z'), true);
+    assert_eq!(number(&mut b, 20, 2), 0.);
+}
+
+#[test]
+fn scenarios_and_data_table_dialogs() {
+    let mut b = Bench::table();
+    write(&mut b, &[(20, 0, "2"), (20, 1, "=A21*10"), (20, 5, "=A21*10"), (21, 4, "5"), (22, 4, "6")]);
+    choose(&mut b, "A21");
+    tool(&mut b, Tool::Scenarios);
+    set(&mut b, 5, "Bajo");
+    dialog(&mut b, Act::Button(9));
+    write(&mut b, &[(20, 0, "7")]);
+    set(&mut b, 5, "Alto");
+    dialog(&mut b, Act::Button(9));
+    assert_eq!(sheet(&mut b).scenarios.len(), 2);
+    // The first one, back in its cell.
+    dialog(&mut b, Act::Choose(1, 0));
+    assert_eq!(b.app.dialog.as_ref().unwrap().fields[&5].text, "Bajo");
+    dialog(&mut b, Act::Button(2));
+    assert_eq!(number(&mut b, 20, 1), 20.);
+    set(&mut b, 8, "B21");
+    let home = b.app.sheet_view().unwrap().idx;
+    dialog(&mut b, Act::Button(4));
+    assert_eq!(seen(&mut b, 1, 3), "Alto");
+    assert_eq!(number(&mut b, 5, 3), 70.);
+    b.app.dialog = None;
+    b.app.sheet_view().unwrap().go_to_sheet(home);
+    choose(&mut b, "E21:F23");
+    tool(&mut b, Tool::DataTable);
+    set(&mut b, 3, "A21");
+    accept(&mut b);
+    assert_eq!((number(&mut b, 21, 5), number(&mut b, 22, 5)), (50., 60.));
+    choose(&mut b, "F22");
+    tool(&mut b, Tool::DataTable);
+    dialog(&mut b, Act::Button(4));
+    assert!(sheet(&mut b).data_tables.is_empty());
+}
+
+#[test]
+fn consolidate_analysis_and_look() {
+    let mut b = Bench::table();
+    write(&mut b, &[(20, 0, "x"), (20, 1, "y"), (21, 0, "1"), (21, 1, "2"), (22, 0, "2"), (22, 1, "4"), (23, 0, "3"), (23, 1, "7")]);
+    choose(&mut b, "A21:B24");
+    tool(&mut b, Tool::Consolidate);
+    let text = b.app.dialog.as_ref().unwrap().fields[&1].text.clone();
+    set(&mut b, 1, &format!("{text}{text}"));
+    dialog(&mut b, Act::Toggle(4));
+    set(&mut b, 6, "F21");
+    accept(&mut b);
+    assert_eq!((seen(&mut b, 20, 5), number(&mut b, 23, 6)), ("x".to_string(), 14.));
+    choose(&mut b, "A21:B24");
+    tool(&mut b, Tool::Autoformat);
+    accept(&mut b);
+    let v = b.app.sheet_view().unwrap();
+    assert_eq!(v.workbook.styles.style(v.workbook.sheets[v.idx].style(20, 0)).fill, Some(0x3A6EA5));
+    tool(&mut b, Tool::Analysis);
+    dialog(&mut b, Act::Choose(1, 2));
+    accept(&mut b);
+    assert_eq!(seen(&mut b, 0, 1), "y");
+    b.key(Key::Char('z'), true);
+    // The keyboard: what a formula reads.
+    write(&mut b, &[(30, 0, "=A22")]);
+    choose(&mut b, "A31");
+    b.app.key(Key::F9, Mods { shift: true, ..Default::default() }, None);
+    assert_eq!(b.app.sheet_view().unwrap().overlay.arrows.len(), 1);
+}

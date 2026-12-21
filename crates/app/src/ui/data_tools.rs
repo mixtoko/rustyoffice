@@ -23,6 +23,12 @@ pub(super) enum Tool {
     /// New ones, or change those of the cell.
     Sparklines(bool),
     RemoveSparklines,
+    Consolidate,
+    Scenarios,
+    DataTable,
+    Solver,
+    Analysis,
+    Autoformat,
 }
 /// The menus.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -32,6 +38,7 @@ pub(super) enum Group {
     Trace,
     Shapes,
     Sparklines,
+    Compute,
 }
 
 fn cmd(t: Tool) -> Action {
@@ -46,9 +53,11 @@ impl App {
             rule(),
             menu("Más filtros", Group::Filter),
             menu("Rastrear fórmulas", Group::Trace),
+            menu("Calcular y analizar", Group::Compute),
             menu("Insertar forma", Group::Shapes),
             menu("Minigráficos", Group::Sparklines),
             menu("Saltos de página", Group::Breaks),
+            op("Formato de tabla…", "", cmd(Tool::Autoformat)),
         ]
     }
     fn tool_menu(&mut self, g: Group) {
@@ -76,6 +85,14 @@ impl App {
                 v.extend([rule(), op("Editar la forma…", "", cmd(Tool::EditShape))]);
                 v
             }
+            Group::Compute => vec![
+                op("Consolidar…", "", cmd(Tool::Consolidate)),
+                op("Escenarios…", "", cmd(Tool::Scenarios)),
+                op("Operaciones múltiples…", "", cmd(Tool::DataTable)),
+                op("Solver…", "", cmd(Tool::Solver)),
+                rule(),
+                op("Análisis estadístico…", "", cmd(Tool::Analysis)),
+            ],
             Group::Sparklines => vec![
                 op("Insertar minigráficos…", "", cmd(Tool::Sparklines(false))),
                 op("Cambiar los minigráficos…", "", cmd(Tool::Sparklines(true))),
@@ -110,6 +127,12 @@ impl App {
             Tool::RemoveSparklines => {
                 self.edit(|e, v| e.remove_sparklines(&mut v.workbook, i, r));
             }
+            Tool::Consolidate => self.open_consolidate(),
+            Tool::Scenarios => self.open_scenarios(),
+            Tool::DataTable => self.open_data_table(),
+            Tool::Solver => self.open_solver(),
+            Tool::Analysis => self.open_analysis(),
+            Tool::Autoformat => self.open_autoformat(),
             Tool::Menu(g) => self.tool_menu(g),
             Tool::BreakView => {
                 if let Some(v) = self.sheet_view() {

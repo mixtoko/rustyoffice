@@ -55,6 +55,7 @@ pub mod scenarios;
 pub mod consolidate;
 pub mod solver;
 pub mod analysis;
+pub mod autoformat;
 pub mod trace;
 pub mod areas;
 pub mod blank;

@@ -28,6 +28,7 @@ mod pages;
 mod header_footer;
 pub(super) mod form;
 mod analysis;
+mod compute;
 pub(super) mod drawings;
 #[cfg(test)]
 pub(super) use names::Cmd as NameOp;
