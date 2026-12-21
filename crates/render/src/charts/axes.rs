@@ -513,11 +513,13 @@ pub(super) fn draw(d: &mut D, g: &Chart, mut a: Area) {
 
 /// A line with its marks.
 #[allow(clippy::too_many_arguments)]
-fn line(d: &mut D, g: &Chart, q: &Group, s: &Series, v: &[Option<(f64, f64)>], c: Color, own: &dyn Fn(usize) -> Color, at: &dyn Fn(usize, f64) -> (f32, f32)) {
+fn line(d: &mut D, g: &Chart, q: &Group, s: &Series, v: &[Option<(f64, f64)>], c: Color, own: &impl Fn(usize) -> Color, at: &impl Fn(usize, f64) -> (f32, f32)) {
     let wide = d.stroke_of(s);
     // A single point would not be seen.
     let marks = q.markers || q.kind == Kind::Dispersion && !s.line && s.marker.is_none() || v.len() <= 1;
-    let lone = |s: &Series| v.len() <= 1 && s.marker.is_none_or(|m| m.symbol == Symbol::None);
+    let lone = v.len() <= 1 && s.marker.is_none_or(|m| m.symbol == Symbol::None);
+    let marked = marks || s.marker.is_some();
+    let mut dots: Vec<(usize, (f32, f32))> = Vec::with_capacity(if marked { v.len() } else { 0 });
     let show = |i: usize, p: Option<(f64, f64)>| match p {
         Some(p) => Some(at(i, p.1)),
         None if g.blanks == Blanks::Zero => Some(at(i, 0.)),
@@ -526,22 +528,27 @@ fn line(d: &mut D, g: &Chart, q: &Group, s: &Series, v: &[Option<(f64, f64)>], c
     if s.line {
         // Without anything special, each stretch on its own; two points on the same dot are one.
         let plain = !s.dashed && !s.smooth;
+        let one_color = s.point_colors.is_empty();
+        let gap = g.blanks != Blanks::Span;
         let mut runs: Vec<Vec<(f32, f32)>> = vec![vec![]];
         let mut ant: Option<(f32, f32)> = None;
         for (i, p) in v.iter().enumerate() {
             let Some(p) = show(i, *p) else {
-                if g.blanks != Blanks::Span && i < s.values.len() {
+                if gap && i < s.values.len() {
                     ant = None;
                     runs.push(vec![]);
                 }
                 continue;
             };
+            if marked {
+                dots.push((i, p));
+            }
             if plain {
                 if let Some(a) = ant {
                     if (a.0 - p.0).abs() < 0.3 && (a.1 - p.1).abs() < 0.3 {
                         continue;
                     }
-                    d.line(a.0, a.1, p.0, p.1, wide, if s.point_colors.is_empty() { c } else { own(i) });
+                    d.line(a.0, a.1, p.0, p.1, wide, if one_color { c } else { own(i) });
                 }
             } else if let Some(r) = runs.last_mut() {
                 r.push(p);
@@ -552,17 +559,18 @@ fn line(d: &mut D, g: &Chart, q: &Group, s: &Series, v: &[Option<(f64, f64)>], c
             let runs = runs.into_iter().filter(|r| r.len() > 1).map(|r| (if s.smooth { curve(&r) } else { r }, false)).collect();
             d.path(runs, wide, c, if s.dashed { Dash::Dashed } else { Dash::Solid });
         }
+    } else if marked {
+        dots.extend(v.iter().enumerate().filter_map(|(i, p)| Some((i, show(i, *p)?))));
     }
-    if marks || s.marker.is_some() {
+    if marked {
         let dot = Series { marker: None, ..Default::default() };
         let mut ant = (f32::MIN, f32::MIN);
-        for (i, p) in v.iter().enumerate() {
-            let Some(p) = show(i, *p) else { continue };
+        for (i, p) in dots {
             if (ant.0 - p.0).abs() < 0.3 && (ant.1 - p.1).abs() < 0.3 {
                 continue;
             }
             ant = p;
-            d.mark(if lone(s) { &dot } else { s }, marks, i, p, own(i));
+            d.mark(if lone { &dot } else { s }, marks, i, p, own(i));
         }
     }
 }

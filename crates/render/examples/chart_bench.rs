@@ -34,8 +34,9 @@ fn main() {
         let g = ooxml::chart::read(&n, &Default::default());
         charts::draw_new(&g, 0., 0., 480., 290., &mut f);
         let mut best = f64::MAX;
-        let rounds = if points > 1000 { 200 } else { 3000 };
-        for _ in 0..7 {
+        // Short and many: the best of them is not disturbed by the rest of the machine.
+        let (rounds, times) = if points > 1000 { (4, 400) } else { (40, 2000) };
+        for _ in 0..times {
             let t = Instant::now();
             for _ in 0..rounds {
                 std::hint::black_box(charts::draw_new(&g, 0., 0., 480., 290., &mut f));

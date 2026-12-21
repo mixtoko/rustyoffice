@@ -44,7 +44,7 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
             }
             let mid = begin + turn * angle / 2.;
             let e = if last { away(s, i) * r } else { 0. };
-            let (cx, cy) = (cx + e * mid.cos(), cy + e * mid.sin());
+            let (cx, cy) = if e == 0. { (cx, cy) } else { (cx + e * mid.cos(), cy + e * mid.sin()) };
             let n = ((angle * r / 4.).ceil() as usize).clamp(2, 200);
             let point = |t: f32, r: f32| (cx + r * t.cos(), cy + r * t.sin());
             let mut p: Vec<_> = (0..=n).map(|j| point(begin + turn * angle * j as f32 / n as f32, r)).collect();
@@ -53,9 +53,10 @@ pub(super) fn draw(d: &mut D, g: &Chart, q: &Group, a: Area) {
             } else {
                 p.push((cx, cy));
             }
+            let b1 = p[0];
             let c = s.point_colors.iter().find(|x| x.0 == i).map_or_else(|| g.palette(i), |x| x.1);
             d.o.push(Command::Polygon { points: p, color: c });
-            let (b1, b2) = (point(begin, r), point(begin, ri));
+            let b2 = if ri > 0. { point(begin, ri) } else { (cx, cy) };
             d.line(b2.0, b2.1, b1.0, b1.1, 1., 0xFFFFFF);
             let l = s.point_labels.iter().find(|p| p.0 == i).map_or(Some(&s.labels), |p| p.1.as_ref());
             if let (Some(l), Some(t)) = (l.filter(|l| l.any()), texts[nth].get(i).filter(|t| !t.is_empty())) {
