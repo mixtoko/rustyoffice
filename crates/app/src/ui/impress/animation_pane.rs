@@ -115,6 +115,7 @@ impl App {
             self.notify(e);
             return;
         }
+        let picked = self.affected();
         let Some(v) = self.slides() else { return };
         let i = v.current;
         let Some(e) = v.editor.as_mut() else { return };
@@ -124,8 +125,7 @@ impl App {
         }
         let effects = e.animation_list(i);
         // The effect of the chosen shape, if it has one.
-        let selected = v.sel.first().copied();
-        let picked = v.sel.clone();
+        let selected = picked.first().copied();
         let sel = selected.and_then(|id| effects.iter().position(|x| x.shape == Some(id))).unwrap_or(0);
         let fields = effects.get(sel).map(|x| vec![(DELAY, seconds(x.delay_ms)), (DURATION, seconds(x.dur_ms))]).unwrap_or_default();
         let shapes = e.shape_names(i).into_iter().take(MAX_TRIGGERS).collect();
@@ -246,7 +246,7 @@ impl Content for AnimationPane {
                 o.push(Control::Button { id: OPTIONS, text: "Repetición, texto y sonido…".into() });
                 v.push(o);
             }
-            None => v.push(vec![Control::Label("Efecto".into()), Control::Muted("Otro efecto (se conserva tal cual)".into()), Control::Button { id: OPTIONS, text: "Repetición, texto y sonido…".into() }]),
+            None => v.push(vec![Control::Label("Efecto".into()), Control::Label("Otro efecto (se conserva tal cual)".into()), Control::Button { id: OPTIONS, text: "Repetición, texto y sonido…".into() }]),
         }
         let start = STARTS.iter().position(|s| s.1 == x.start).unwrap_or(0);
         v.push(vec![Control::Label("Inicio".into()), Control::Dropdown { id: START, width: 260., options: STARTS.iter().map(|s| s.0.to_string()).collect(), selected: start }]);

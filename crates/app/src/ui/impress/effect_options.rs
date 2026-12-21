@@ -28,6 +28,8 @@ const REPEATS: [(&str, Repeat); 8] = [
     ("Hasta el final de la diapositiva", Repeat::UntilSlideEnd),
 ];
 
+/// Letters of a sound's name that fit.
+const LONG: usize = 28;
 /// What a dialog does with a sound when it is accepted.
 #[derive(Default)]
 pub(super) enum Sound {
@@ -48,7 +50,12 @@ impl Sound {
             Sound::Kept(n) | Sound::New(_, n) => Some(n.clone()),
             _ => None,
         };
-        let mut v = vec![Control::Label("Sonido".into()), Control::Muted(name.clone().unwrap_or_else(|| crate::lang::tr("Sin sonido").to_string())), Control::Button { id: CHOOSE, text: "Elegir…".into() }];
+        let shown = match &name {
+            Some(n) if n.chars().count() > LONG => n.chars().take(LONG).chain(['…']).collect(),
+            Some(n) => n.clone(),
+            None => crate::lang::tr("Sin sonido").to_string(),
+        };
+        let mut v = vec![Control::Label("Sonido".into()), Control::Label(shown), Control::Button { id: CHOOSE, text: "Elegir…".into() }];
         if name.is_some() {
             v.push(Control::Button { id: REMOVE, text: "Quitar".into() });
         }
