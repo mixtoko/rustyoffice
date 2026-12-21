@@ -7,6 +7,7 @@ use crate::{ConvResult, ENCRYPTED_MSG};
 use std::collections::HashMap;
 
 mod output;
+pub(crate) use output::geometry;
 
 const MAX_SLIDES: usize = 5000;
 const MAX_SHAPES: usize = 50_000;
@@ -124,7 +125,7 @@ pub(crate) fn record(w: &[u8], p: usize) -> Option<(u16, u16, &[u8])> {
 }
 
 /// Consecutive records of a container: (instance, type, data).
-struct Children<'a> {
+pub(crate) struct Children<'a> {
     b: &'a [u8],
     p: usize,
 }
@@ -136,10 +137,10 @@ impl<'a> Iterator for Children<'a> {
         Some((vi >> 4, t, d))
     }
 }
-fn children(b: &[u8]) -> Children<'_> {
+pub(crate) fn children(b: &[u8]) -> Children<'_> {
     Children { b, p: 0 }
 }
-fn child(b: &[u8], kind: u16) -> Option<&[u8]> {
+pub(crate) fn child(b: &[u8], kind: u16) -> Option<&[u8]> {
     children(b).find(|h| h.1 == kind).map(|h| h.2)
 }
 

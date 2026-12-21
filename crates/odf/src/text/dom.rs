@@ -37,6 +37,7 @@ const NAMESPACES: &[(&str, &str)] = &[
     ("urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0", "field"),
     ("http://schemas.microsoft.com/office/word/2010/wordml", "w14"),
     ("http://schemas.microsoft.com/office/word/2012/wordml", "w15"),
+    ("http://openoffice.org/2010/draw", "drawooo"),
     ("http://www.w3.org/1999/xlink", "xlink"),
     ("http://purl.org/dc/elements/1.1/", "dc"),
     ("http://purl.org/dc/terms/", "dcterms"),

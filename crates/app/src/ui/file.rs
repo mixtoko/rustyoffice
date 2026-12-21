@@ -26,7 +26,8 @@ pub(super) fn suggestion(p: &Tab) -> (String, Option<PathBuf>) {
     let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
     let ext = p.path.extension().map(|e| e.to_string_lossy().to_lowercase());
     let ext = match (&p.view, ext.as_deref()) {
-        (View::Sheet(_), Some(e @ ("xlsm" | "xltx" | "xltm" | "csv"))) | (View::Word(_), Some(e @ ("docm" | "dotx" | "dotm"))) => e.to_string(),
+        (View::Sheet(_), Some(e @ ("xlsm" | "xltx" | "xltm" | "csv" | "tsv" | "tab"))) | (View::Word(_), Some(e @ ("docm" | "dotx" | "dotm"))) => e.to_string(),
+        (View::Word(_), Some(e)) if crate::formats::plain(&p.path).is_some() => e.to_string(),
         (View::Word(_), Some("odt" | "ott")) => "odt".into(),
         (View::Sheet(_), Some("ods" | "ots")) => "ods".into(),
         (View::Word(_), _) => "docx".into(),
@@ -221,13 +222,16 @@ impl App {
             let ooxml = match &mut p.view {
                 View::Sheet(v) => {
                     let e = p.editor.as_mut().ok_or("no hay nada que guardar")?;
-                    if ext == "csv" && !e.is_csv() {
+                    let tabs = matches!(ext.as_str(), "tsv" | "tab");
+                    let own_tabs = p.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("tsv") || e.eq_ignore_ascii_case("tab"));
+                    if ext == "csv" && (!e.is_csv() || own_tabs) || tabs && !(e.is_csv() && own_tabs) {
                         // A copy: the open workbook stays the one it was.
+                        let output = if tabs { ::spreadsheet::csv::Output { sep: b'\t', ..output.clone() } } else { output.clone() };
                         let b = super::import::export(&v.workbook, v.idx, &output);
                         ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
                         return Ok(false);
                     }
-                    if ext != "csv" && ext != "tsv" && e.is_csv() {
+                    if ext != "csv" && !tabs && e.is_csv() {
                         let before = v.names();
                         e.to_excel(&mut v.workbook)?;
                         v.after_edit(&before);
@@ -236,7 +240,9 @@ impl App {
                 }
                 View::Word(v) => {
                     // Text or web page: a copy, and the document stays the one it was.
-                    if let Some(b) = v.export(&ext, &p.title) {
+                    let own = crate::formats::plain(&p.path);
+                    let same = own.is_some() && own == document::plain::Format::from_extension(&ext);
+                    if let Some(b) = (!same).then(|| v.export(&ext, &p.title)).flatten() {
                         ooxml::save_atomic(&path, &b?).map_err(|e| e.to_string())?;
                         return Ok(false);
                     }
@@ -390,7 +396,7 @@ impl App {
                     return false;
                 }
                 let csv = class(&p.path) == Class::Csv;
-                match b.map_err(|e| e.to_string()).and_then(|b| Editor::new(b, csv).map_err(|e| e.to_string())) {
+                match b.map_err(|e| e.to_string()).and_then(|b| if csv { Ok(Editor::from_csv(b, ::spreadsheet::csv::prefers_tabs(&p.path))) } else { Editor::new(b, false) }.map_err(|e| e.to_string())) {
                     Ok(mut e) => {
                         if let View::Sheet(v) = &mut p.view {
                             e.receive_graph(v.graph.take());

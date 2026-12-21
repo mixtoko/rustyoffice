@@ -180,7 +180,7 @@ fn freehand_text_and_basic_shapes() {
 fn rotate_flip_and_grid() {
     let mut b = drawing();
     b.app.drawing_op(OpD::Grid);
-    assert!(vd(&mut b).drawing.as_ref().unwrap().grid);
+    assert!(vd(&mut b).grid());
     // With the grid, what is drawn starts and ends on it.
     let r = draw_stroke(&mut b, 5, (101., 99.), (203., 152.));
     let c = shape(&mut b, r).bbox;

@@ -565,7 +565,6 @@ Aceptar el cambio	Änderung annehmen
 Aceptar este cambio	Diese Änderung annehmen
 Aceptar todos	Alle annehmen
 Añadir marcador	Lesezeichen hinzufügen
-Borde alrededor	Umrandung ringsum
 Cambio anterior	Vorherige Änderung
 Campos y primera página…	Felder und erste Seite…
 Caracteres especiales	Sonderzeichen
@@ -591,7 +590,6 @@ Eñe mayúscula	großes N mit Tilde
 Hipervínculo	Hyperlink
 Hipervínculo…	Hyperlink…
 I aguda mayúscula	großes I mit Akut
-Interlineado (veces)	Zeilenabstand (Faktor)
 Ir	Gehe zu
 Justificada	Blocksatz
 Mantener con el siguiente	Mit folgendem Absatz zusammenhalten
@@ -806,23 +804,15 @@ este sistema no imprime con CUPS	dieses System druckt nicht mit CUPS
  (predeterminada)	 (Standard)
 1 hoja de papel	1 Blatt Papier
 {} hojas de papel	{} Blatt Papier
-150 ppp	150 dpi
-300 ppp	300 dpi
-3 por página	3 pro Seite
-6 por página	6 pro Seite
 Abrir en el visor	Im Betrachter öffnen
 Abrir en el visor de PDF	Im PDF-Betrachter öffnen
 Asunto	Betreff
 Autor	Autor
 Buscando impresoras…	Drucker werden gesucht…
 Caras	Seiten
-Comentarios como notas del PDF	Kommentare als PDF-Anmerkungen
-Con notas	Mit Notizen
 Contenido	Inhalt
 Copias	Exemplare
 Diapositivas	Folien
-Doble: borde corto	Beidseitig: kurze Kante
-Doble: borde largo	Beidseitig: lange Kante
 Enlaces activos (web e índice)	Aktive Links (Web und Verzeichnis)
 Enviado a la impresora	An den Drucker gesendet
 Espera a que termine de leerse	Warten Sie, bis das Laden abgeschlossen ist
@@ -1617,17 +1607,13 @@ Pie desde el borde (cm)	Fußzeile vom Rand (cm)
 Texto (vacío: sin marca)	Text (leer: kein Wasserzeichen)
 Transparencia	Transparenz
 Transparencia (%)	Transparenz (%)
-Interlineado (veces, pt o mín pt)	Zeilenabstand (Faktor, pt oder min. pt)
 No dividir el párrafo	Absatz nicht trennen
 Salto de página antes	Seitenumbruch davor
 Tabulaciones…	Tabulatoren…
 Decimal	Dezimal
 Escribe la posición de la tabulación	Geben Sie die Position des Tabulators ein
 Guiones ------	Striche ------
-La posición va de 0 a 50 cm	Die Position reicht von 0 bis 50 cm
-Posición (cm)	Position (cm)
 Puntos ......	Punkte ......
-Quitar las que hay	Vorhandene entfernen
 Tabulaciones	Tabulatoren
 hay	gesetzt
 mín	min.
@@ -2703,3 +2689,219 @@ Buscar por formato y estilo (Alt+F)	Nach Format und Vorlage suchen (Alt+F)
 Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Geschütztes Formular: Klicken Sie auf ein Feld oder drücken Sie Tab für das nächste
 Campos de formulario…	Formularfelder…
 Escribe aquí	Hier eingeben
+# Curves, guides, masters and slides from elsewhere
+Campo…	Feld …
+Curvas y puntos…	Kurven und Punkte …
+Más formas…	Weitere Formen …
+Abrir la curva aquí	Kurve hier öffnen
+Añadir un punto	Punkt hinzufügen
+Cerrar la curva	Kurve schließen
+Convertir en curva	In Kurve umwandeln
+Curva	Kurve
+Curvas, polígonos, puntos y combinar formas	Kurven, Polygone, Punkte und Formen kombinieren
+Elige dos formas o más	Wählen Sie zwei oder mehr Formen
+Elige una forma para editar sus puntos	Wählen Sie eine Form, um ihre Punkte zu bearbeiten
+Eliminar los puntos	Punkte löschen
+Igualar altos	Gleiche Höhe
+Igualar anchos	Gleiche Breite
+Igualar anchos y altos	Gleiche Breite und Höhe
+Intersecar	Schnittmenge
+Polilínea	Linienzug
+Polígono	Polygon
+Pulsa para poner puntos; doble clic o Intro para terminar, Esc para dejarlo	Klicken Sie, um Punkte zu setzen; Doppelklick oder Eingabe beendet, Esc bricht ab
+Punto de esquina	Eckpunkt
+Punto simétrico	Symmetrischer Punkt
+Punto suave	Glatter Punkt
+Segmento curvo	Gekrümmtes Segment
+Segmento recto	Gerades Segment
+Terminar de editar puntos	Punktbearbeitung beenden
+Unir	Verschmelzen
+Cambiar el nombre	Umbenennen
+Cambiar el nombre…	Umbenennen …
+Conservar su diseño	Ihr Design beibehalten
+Diapositiva resumen	Zusammenfassungsfolie
+Duplicar este diseño	Dieses Layout duplizieren
+Duplicar este patrón	Diesen Master duplizieren
+Elige alguna diapositiva	Wählen Sie mindestens eine Folie
+Elige antes una imagen	Wählen Sie zuerst ein Bild
+Eliminar este diseño	Dieses Layout löschen
+Eliminar este patrón	Diesen Master löschen
+Esa presentación no tiene diapositivas	Diese Präsentation hat keine Folien
+Escribe números del 1 al {}, como «1-3, 5»	Geben Sie Zahlen von 1 bis {} ein, z. B. „1-3, 5“
+Importar	Importieren
+Importar diapositivas…	Folien importieren …
+Importar diapositivas	Folien importieren
+Imágenes en cada diapositiva	Bilder pro Folie
+No se ha cambiado la imagen: {}	Das Bild wurde nicht geändert: {}
+No se puede importar: {}	Import nicht möglich: {}
+Patrón nuevo	Neuer Master
+Poner el nombre debajo	Namen darunter setzen
+Resumen	Zusammenfassung
+ninguno de esos archivos es una imagen que se pueda usar	keine dieser Dateien ist ein verwendbares Bild
+no se ha podido leer	konnte nicht gelesen werden
+son demasiadas imágenes para un álbum	zu viele Bilder für ein Album
+{} archivos no se han podido leer	{} Dateien konnten nicht gelesen werden
+{} imágenes	{} Bilder
+Álbum de fotos…	Fotoalbum …
+Álbum de fotos	Fotoalbum
+Almacenamiento fuera de línea	Offline-Speicher
+Arco	Bogen
+Banda diagonal	Diagonaler Streifen
+Cinta magnética	Magnetband
+Cuarto de círculo	Viertelkreis
+Datos almacenados	Gespeicherte Daten
+Dodecágono	Zwölfeck
+Dos esquinas cortadas	Zwei abgeschnittene Ecken
+Dos esquinas redondeadas	Zwei abgerundete Ecken
+Esquina en L	L-Form
+Esquinas opuestas cortadas	Gegenüberliegende abgeschnittene Ecken
+Esquinas opuestas redondeadas	Gegenüberliegende abgerundete Ecken
+Flecha a la izquierda y arriba	Pfeil nach links und oben
+Flecha a los lados y arriba	Pfeil nach links, rechts und oben
+Medio marco	Halber Rahmen
+Onda doble	Doppelte Welle
+Pantalla	Anzeige
+Placa	Plakette
+Tambor magnético	Trommelspeicher
+Una esquina redondeada	Eine abgerundete Ecke
+Una esquina redondeada y otra cortada	Eine abgerundete und eine abgeschnittene Ecke
+Varios documentos	Mehrere Dokumente
+Guía horizontal nueva	Neue horizontale Führungslinie
+Guía vertical nueva	Neue vertikale Führungslinie
+Guías	Führungslinien
+Quitar las guías	Führungslinien entfernen
+Patrones…	Master …
+Rejilla y guías…	Raster und Führungslinien …
+Añadir un punto de adhesión aquí	Klebepunkt hier hinzufügen
+Cambiar imagen…	Bild ändern …
+Combinar formas…	Formen kombinieren …
+Quitar los puntos de adhesión	Klebepunkte entfernen
+No hay ninguna forma con ese nombre	Es gibt keine Form mit diesem Namen
+{} formas	{} Formen
+Editar puntos	Punkte bearbeiten
+Celdas ▾	Zellen ▾
+Alto de fila…	Zeilenhöhe…
+Alto óptimo	Optimale Höhe
+Ancho de columna…	Spaltenbreite…
+Ancho óptimo	Optimale Breite
+Con varios rangos solo se puede copiar, no cortar	Mehrere Bereiche können nur kopiert, nicht ausgeschnitten werden
+Eliminar celdas…	Zellen löschen…
+Esto no se puede hacer con varios rangos a la vez	Das geht nicht mit mehreren Bereichen gleichzeitig
+Inmovilizar la primera columna	Erste Spalte fixieren
+Inmovilizar la primera fila	Erste Zeile fixieren
+Insertar celdas…	Zellen einfügen…
+Mostrar columnas	Spalten einblenden
+Mostrar filas	Zeilen einblenden
+Mostrar las fórmulas	Formeln anzeigen
+Mostrar los resultados	Ergebnisse anzeigen
+Movilizar la primera columna	Fixierung der ersten Spalte aufheben
+Movilizar la primera fila	Fixierung der ersten Zeile aufheben
+No hay hojas	Es gibt keine Tabellen
+No hay nada que copiar	Es gibt nichts zu kopieren
+Ocultar columnas	Spalten ausblenden
+Ocultar filas	Zeilen ausblenden
+Rellenar hacia arriba	Nach oben ausfüllen
+Rellenar hacia la izquierda	Nach links ausfüllen
+Volver a calcular	Neu berechnen
+Alto de fila	Zeilenhöhe
+Ancho de columna	Spaltenbreite
+Desplazar celdas a la derecha	Zellen nach rechts verschieben
+Desplazar celdas a la izquierda	Zellen nach links verschieben
+Desplazar celdas hacia abajo	Zellen nach unten verschieben
+Desplazar celdas hacia arriba	Zellen nach oben verschieben
+El tamaño tiene que ser un número	Die Größe muss eine Zahl sein
+Eliminar columnas enteras	Ganze Spalten löschen
+Eliminar filas enteras	Ganze Zeilen löschen
+Insertar columnas enteras	Ganze Spalten einfügen
+Insertar filas enteras	Ganze Zeilen einfügen
+Óptimo	Optimal
+Autorrelleno	Automatisch ausfüllen
+El valor inicial tiene que ser un número o una fecha	Der Startwert muss eine Zahl oder ein Datum sein
+Sigue lo que empiezan las primeras celdas: números, fechas, días, meses…	Setzt fort, was die ersten Zellen beginnen: Zahlen, Daten, Tage, Monate…
+Sin valor inicial, empieza en la primera celda de lo elegido.	Ohne Startwert beginnt es in der ersten ausgewählten Zelle.
+Sin límite, llena lo elegido.	Ohne Grenze wird die Auswahl gefüllt.
+Valor inicial 	Startwert 
+Desplazar celdas	Zellen verschieben
+No desplazar	Nicht verschieben
+Pegar como enlace	Als Verknüpfung einfügen
+Solo comentarios	Nur Kommentare
+Solo validación	Nur Gültigkeit
+Eliminar celdas	Zellen löschen
+Formato científico	Wissenschaftliches Format
+Formato de fecha	Datumsformat
+Formato de moneda	Währungsformat
+Formato de porcentaje	Prozentformat
+Formato general	Standardformat
+Hora de ahora	Aktuelle Uhrzeit
+Insertar celdas	Zellen einfügen
+Seleccionar la columna	Spalte auswählen
+Seleccionar la fila	Zeile auswählen
+Seleccionar los datos de alrededor	Umgebende Daten auswählen
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Eingefügt; {} SVG-Elemente (Texte, Bilder…) werden hier nicht angezeigt, bleiben aber in der Datei erhalten
+el SVG está dañado	das SVG ist beschädigt
+el SVG está vacío	das SVG ist leer
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	diese Datei ist kein PNG-, JPEG-, GIF-, BMP-, WebP- oder TIFF-Bild
+Markdown	Markdown
+Texto con tabuladores (solo esta hoja)	Tabulatorgetrennter Text (nur dieses Blatt)
+# Printing, PDF options, rulers and paragraph
+Tipo de tabulación que pone la regla	Tabulatorart, die das Lineal setzt
+Al menos	Mindestens
+Bordes y fondo	Umrandung und Hintergrund
+Distancia al texto	Abstand zum Text
+El espacio va de 0 a 1500 puntos	Der Abstand geht von 0 bis 1500 Punkt
+Empezar con una letra capital	Mit einer Initiale beginnen
+Exacto	Genau
+Flujo del texto	Textfluss
+Francesa	Hängend
+La separación del borde va de 0 a 31 puntos	Der Abstand zur Umrandung geht von 0 bis 31 Punkt
+Líneas que ocupa	Höhe in Zeilen
+Nivel de esquema	Gliederungsebene
+No separar las palabras en sílabas	Wörter nicht trennen
+Poner	Setzen
+Quitar todas	Alle löschen
+Revisa el interlineado	Prüfen Sie den Zeilenabstand
+Sangría especial	Sondereinzug
+Sangrías y espaciado	Einzüge und Abstände
+Separación del texto	Abstand zum Inhalt
+Sin espacio entre párrafos del mismo estilo	Kein Abstand zwischen Absätzen gleicher Vorlage
+Tabuladores	Tabstopps
+Un párrafo no lleva más de 64 tabulaciones	Ein Absatz hat höchstens 64 Tabulatoren
+líneas	Zeilen
+no hay comentarios en esas páginas	auf diesen Seiten gibt es keine Kommentare
+1 hoja de papel, por las dos caras	1 Blatt Papier, beidseitig
+{} hojas de papel, por las dos caras	{} Blatt Papier, beidseitig
+Al final del documento	Am Ende des Dokuments
+Archivo de larga duración (PDF/A-2b)	Archivdatei (PDF/A-2b)
+Clave de permisos	Für Rechte
+Clave para abrir	Zum Öffnen
+Como notas del PDF	Als PDF-Notizen
+Diapositivas con notas	Folien mit Notizen
+Doble cara, por el borde corto	Beidseitig, kurze Kante
+Doble cara, por el borde largo	Beidseitig, lange Kante
+Documento: 3 por página, con renglones	Handzettel: 3 pro Seite, mit Linien
+Documento: {} por página	Handzettel: {} pro Seite
+En baja calidad	Niedrige Qualität
+En el margen	Am Rand
+Escala de grises	Graustufen
+Folleto	Broschüre
+Impares	Ungerade
+Pares	Gerade
+Incluir	Einschließen
+Los permisos se aplican si hay contraseña de permisos.	Die Rechte gelten, wenn es ein Rechtekennwort gibt.
+Marcadores con las páginas	Lesezeichen für die Seiten
+Metadatos	Metadaten
+Orden inverso	Umgekehrte Reihenfolge
+Permitir cambiar el documento	Ändern des Dokuments erlauben
+Permitir comentar y rellenar formularios	Kommentieren und Ausfüllen von Formularen erlauben
+Permitir copiar texto e imágenes	Kopieren von Text und Bildern erlauben
+Seguridad	Sicherheit
+Solo los anversos	Nur Vorderseiten
+Solo los reversos	Nur Rückseiten
+Solo los comentarios	Nur Kommentare
+la contraseña de permisos tiene que ser otra	das Rechtekennwort muss ein anderes sein
+la contraseña es demasiado larga o tiene caracteres que no valen	das Kennwort ist zu lang oder enthält ungültige Zeichen
+las contraseñas no coinciden	die Kennwörter stimmen nicht überein
+no hay páginas impares entre las elegidas	unter den gewählten gibt es keine ungeraden Seiten
+no hay páginas pares entre las elegidas	unter den gewählten gibt es keine geraden Seiten
+un archivo PDF/A no puede llevar contraseña	eine PDF/A-Datei kann kein Kennwort haben
+{} ppp	{} DPI

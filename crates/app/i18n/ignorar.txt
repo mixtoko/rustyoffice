@@ -328,3 +328,9 @@ RePág
 [desktop entry]
 MenuShow
 Tools
+round1Rect
+round2DiagRect
+round2SameRect
+snip2DiagRect
+snip2SameRect
+del grupo

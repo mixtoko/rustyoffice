@@ -125,6 +125,8 @@ pub struct PropP {
     pub keep_next: Option<bool>,
     pub keep_lines: Option<bool>,
     pub widow_control: Option<bool>,
+    /// No space between paragraphs of the same style.
+    pub contextual: Option<bool>,
     pub page_break_before: Option<bool>,
     pub background: Option<String>,
     pub borders: Option<Borders>,
@@ -329,6 +331,15 @@ pub struct TextBox {
     pub border: Option<Border>,
     pub blocks: Vec<Block>,
 }
+/// A drawing shape or a group of them, as in a presentation. In `shape`, `id` numbers the shapes
+/// that have text, which is in `texts` with the formatting of the document, and pictures point into
+/// `Doc::media`. The position of the box only counts between the shapes of a group.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Figure {
+    pub shape: crate::slides::model::Shape,
+    pub texts: Vec<(u32, Vec<Block>)>,
+    pub anchor: Option<Anchor>,
+}
 /// Text drawn as a shape (watermarks, WordArt): stretched to its box and turned.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Label {
@@ -395,6 +406,7 @@ pub enum Ins {
     Chart(Box<Chart>),
     TextBox(Box<TextBox>),
     Label(Box<Label>),
+    Figure(Box<Figure>),
     /// Index into `Doc::comments`.
     CommentStart(usize),
     CommentEnd(usize),
@@ -645,6 +657,39 @@ impl Doc {
             texts(&s.blocks, &mut v);
         }
         v
+    }
+    /// How many shapes the body has, and the text of all of them, to check conversions.
+    pub fn shapes(&self) -> (usize, Vec<String>) {
+        fn count(s: &crate::slides::model::Shape) -> usize {
+            match &s.kind {
+                crate::slides::model::Kind::Group(v) => v.iter().map(count).sum(),
+                _ => 1,
+            }
+        }
+        fn walk(b: &[Block], n: &mut usize, v: &mut Vec<String>) {
+            for x in b {
+                match x {
+                    Block::P(p) => {
+                        for i in &p.ins {
+                            if let Ins::Figure(f) = i {
+                                *n += count(&f.shape);
+                                for (_, b) in &f.texts {
+                                    texts(b, v);
+                                    walk(b, n, v);
+                                }
+                            }
+                        }
+                    }
+                    Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).for_each(|c| walk(&c.blocks, n, v)),
+                    Block::Index(x) => walk(&x.blocks, n, v),
+                }
+            }
+        }
+        let (mut n, mut v) = (0, vec![]);
+        self.sections.iter().for_each(|s| walk(&s.blocks, &mut n, &mut v));
+        v.retain(|t| !t.is_empty());
+        v.sort();
+        (n, v)
     }
 }
 fn texts(b: &[Block], v: &mut Vec<String>) {

@@ -2,6 +2,7 @@
 use crate::{string, n, Writer};
 use std::collections::HashMap;
 use std::fmt::Write;
+use std::sync::Arc;
 
 /// How images are stored.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -57,10 +58,19 @@ pub struct Options {
     /// Comments, which go as PDF notes.
     pub notes: Vec<Note>,
     pub images: Images,
+    pub keywords: String,
+    /// When it was made, in seconds since 1970 (UTC).
+    pub created: Option<u64>,
+    /// Everything in greys.
+    pub grey: bool,
+    /// PDF/A-2b, to keep for years. Not together with `lock`, which wins.
+    pub archive: bool,
+    /// Password and permissions.
+    pub lock: Option<Arc<crate::lock::Keys>>,
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { title: String::new(), author: String::new(), subject: String::new(), bookmarks: vec![], links: true, targets: HashMap::new(), notes: vec![], images: Images::default() }
+        Options { title: String::new(), author: String::new(), subject: String::new(), bookmarks: vec![], links: true, targets: HashMap::new(), notes: vec![], images: Images::default(), keywords: String::new(), created: None, grey: false, archive: false, lock: None }
     }
 }
 impl Options {
@@ -72,12 +82,26 @@ impl Options {
 /// Info dictionary.
 pub(crate) fn info(op: &Options) -> String {
     let mut s = format!("<</Title {}/Producer(RustyOffice)", string(&op.title));
-    for (k, v) in [("Author", &op.author), ("Subject", &op.subject)] {
+    for (k, v) in [("Author", &op.author), ("Subject", &op.subject), ("Keywords", &op.keywords)] {
         if !v.trim().is_empty() {
             let _ = write!(s, "/{k} {}", string(v.trim()));
         }
     }
+    if let Some([y, m, d, h, min, sec]) = op.created.map(date) {
+        let _ = write!(s, "/CreationDate(D:{y:04}{m:02}{d:02}{h:02}{min:02}{sec:02}Z)");
+    }
     s + ">>"
+}
+/// Year, month, day, hour, minute and second.
+pub(crate) fn date(t: u64) -> [u64; 6] {
+    // Years that start in March, in cycles of 400.
+    let z = t / 86_400 + 719_468;
+    let (era, doe) = (z / 146_097, z % 146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    [yoe + era * 400 + (m <= 2) as u64, m, doy - (153 * mp + 2) / 5 + 1, t % 86_400 / 3600, t % 3600 / 60, t % 60]
 }
 
 /// Target within the document.
@@ -135,8 +159,10 @@ pub(crate) fn outline(w: &mut Writer, m: &[Bookmark], pages: &[(usize, f32)]) ->
 }
 
 /// Note with a comment, at the corner of what is commented.
-pub(crate) fn note(bbox: [f32; 4], text: &str, height: f32) -> String {
+pub(crate) fn note(bbox: [f32; 4], text: &str, height: f32, drawn: Option<usize>) -> String {
     let (x, y) = (bbox[0] + bbox[2], height - bbox[1]);
     let t: String = text.chars().take(4000).collect();
-    format!("<</Type/Annot/Subtype/Text/F 4/Name/Comment/C[1 .82 .2]/Rect[{} {} {} {}]/Contents {}>>", n(x), n(y - 16.), n(x + 16.), n(y), string(&t))
+    // Not zoomed nor turned, and with its own drawing: what an archive asks for.
+    let (flags, look) = drawn.map_or((4, String::new()), |i| (28, format!("/AP<</N {i} 0 R>>")));
+    format!("<</Type/Annot/Subtype/Text/F {flags}{look}/Name/Comment/C[1 .82 .2]/Rect[{} {} {} {}]/Contents {}>>", n(x), n(y - 16.), n(x + 16.), n(y), string(&t))
 }

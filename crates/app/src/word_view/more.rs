@@ -187,7 +187,7 @@ impl WordView {
     }
     /// The document as text (`txt`), as a web page (`html`) or in RTF; `None` for any other extension.
     pub fn export(&self, ext: &str, title: &str) -> Option<Result<Vec<u8>, String>> {
-        if !matches!(ext, "txt" | "html" | "htm" | "rtf") {
+        if !matches!(ext, "txt" | "html" | "htm" | "md" | "rtf") {
             return None;
         }
         let Some(e) = self.editor() else { return Some(Err("el documento no se puede leer para exportarlo".into())) };
@@ -195,6 +195,7 @@ impl WordView {
         Some(Ok(match ext {
             "txt" => document::export::plain_text(&e.doc),
             "rtf" => document::rtf::rtf(&e.doc),
+            "md" => return Some(Ok(document::plain::from_document(&e.doc, document::plain::Format::Markdown, None, t).0)),
             _ => document::export::html(&e.doc, t),
         }
         .into_bytes()))

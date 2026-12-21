@@ -1,0 +1,443 @@
+//! Paragraph: indents, spacing, how it breaks between pages, tab stops, borders, background and
+//! drop cap. Only what is touched changes, in one step, in all the selected paragraphs.
+use super::*;
+use crate::settings::Units;
+use document::edit::{DropCapSettings, ParaChange};
+use document::{Align, BorderStyle, LineRule, PropP, Side, TabStop};
+
+const PAGE: u8 = 1;
+pub(in super::super) const LEFT: u8 = 2;
+const RIGHT: u8 = 3;
+const FIRST: u8 = 4;
+const BEFORE: u8 = 5;
+const AFTER: u8 = 6;
+const LINE: u8 = 7;
+pub(in super::super) const STOP: u8 = 8;
+const GAP: u8 = 9;
+const CAP_LINES: u8 = 10;
+const CAP_LETTERS: u8 = 11;
+const CAP_GAP: u8 = 12;
+pub(in super::super) const ALIGN: u8 = 20;
+const OUTLINE: u8 = 21;
+const SPECIAL: u8 = 22;
+const CONTEXTUAL: u8 = 23;
+const RULE: u8 = 24;
+const WIDOWS: u8 = 25;
+pub(in super::super) const KEEP_NEXT: u8 = 26;
+const KEEP_LINES: u8 = 27;
+const NEW_PAGE: u8 = 28;
+const NO_HYPHENS: u8 = 29;
+const STOPS: u8 = 30;
+pub(in super::super) const KIND: u8 = 31;
+pub(in super::super) const LEADER: u8 = 32;
+pub(in super::super) const ADD: u8 = 33;
+const REMOVE: u8 = 34;
+pub(in super::super) const CLEAR: u8 = 35;
+/// And the next three: top, right, bottom and left.
+pub(in super::super) const SIDE: u8 = 36;
+const STROKE: u8 = 40;
+const WIDTH: u8 = 41;
+const COLOR: u8 = 42;
+pub(in super::super) const ALL: u8 = 43;
+const NONE: u8 = 44;
+const FILL: u8 = 45;
+pub(in super::super) const CAP: u8 = 46;
+
+const PAGES: [&str; 5] = ["Sangrías y espaciado", "Flujo del texto", "Tabuladores", "Bordes y fondo", "Letra capital"];
+const ALIGNMENTS: [(&str, Align); 4] = [("Izquierda", Align::Left), ("Centrada", Align::Center), ("Derecha", Align::Right), ("Justificada", Align::Justified)];
+const SPECIALS: [&str; 3] = ["Ninguna", "Primera línea", "Francesa"];
+const RULES: [&str; 6] = ["Sencillo", "1,5 líneas", "Doble", "Múltiple", "Exacto", "Al menos"];
+const KINDS: [(&str, Align, bool); 4] = [("Izquierda", Align::Left, false), ("Centro", Align::Center, false), ("Derecha", Align::Right, false), ("Decimal", Align::Left, true)];
+const LEADERS: [(&str, Option<char>); 4] = [("Ninguno", None), ("Puntos ......", Some('.')), ("Guiones ------", Some('-')), ("Raya ______", Some('_'))];
+const STROKES: [(&str, BorderStyle); 4] = [("Simple", BorderStyle::Simple), ("Doble", BorderStyle::Double), ("Puntos", BorderStyle::Points), ("Rayas", BorderStyle::Dashed)];
+const WIDTHS: [f32; 8] = [0.25, 0.5, 0.75, 1., 1.5, 2.25, 3., 6.];
+const LABEL: f32 = 140.;
+
+/// A length in the units of the settings, without them.
+pub(in super::super) fn measure(points: f32, u: Units) -> String {
+    let v = (points / u.points() * 100.).round() / 100.;
+    // Not «-0».
+    format!("{}", v + 0.).replace('.', ",")
+}
+/// A length as it is typed: with its unit, or in the ones of the settings.
+pub(in super::super) fn read_measure(s: &str, u: Units) -> Option<f32> {
+    let s = s.trim().to_lowercase();
+    let known = [("cm", 72. / 2.54), ("mm", 72. / 25.4), ("pt", 1.), ("in", 72.), ("\"", 72.), ("″", 72.)];
+    let (n, k) = known.iter().find_map(|(n, k)| s.strip_suffix(n).map(|r| (r, *k))).unwrap_or((s.as_str(), u.points()));
+    number(n).map(|v| v as f32 * k).filter(|v| v.abs() <= 1500.)
+}
+fn points(v: f32) -> String {
+    format!("{}", (v * 100.).round() / 100.).replace('.', ",")
+}
+fn read_points(s: &str) -> Option<f32> {
+    number(s.trim().trim_end_matches("pt")).map(|v| v as f32)
+}
+
+struct Form {
+    before: PropP,
+    now: PropP,
+    cap_before: Option<DropCapSettings>,
+    cap: bool,
+    page: usize,
+    special: usize,
+    rule: usize,
+    stop: usize,
+    kind: usize,
+    leader: usize,
+    /// What the next side that is put looks like.
+    side: Side,
+    units: Units,
+}
+
+impl App {
+    /// The paragraph dialog; `page` 2 is that of the tab stops and 4 that of the drop cap.
+    pub(in super::super) fn open_para_form(&mut self, page: usize) {
+        if let Err(e) = self.prepare_word() {
+            return self.notify(e);
+        }
+        let found = match self.view() {
+            Some(View::Word(v)) => v.current_selection().and_then(|s| v.with_editor(|e| e.paragraph(s.1.p).map(|p| (p.prop.clone(), e.drop_cap_at(s.1.p)))).flatten()),
+            _ => None,
+        };
+        let Some((p, cap)) = found else { return self.notify("Pon el cursor en el texto del documento") };
+        let units = crate::settings::current().units();
+        let c = cap.unwrap_or(DropCapSettings { lines: 3, letters: 1, distance: 0. });
+        let (rule, line) = match p.line_spacing {
+            LineRule::Multiple(m) => ([1., 1.5, 2.].iter().position(|x| (x - m).abs() < 0.005).unwrap_or(3), points(m)),
+            LineRule::Exact(v) => (4, points(v)),
+            LineRule::AtLeast(v) => (5, points(v)),
+        };
+        let side = p.borders.iter().flatten().next().copied().unwrap_or(Side { thickness: 0.5, color: 0, style: BorderStyle::Simple, space: 4. });
+        let fields = vec![
+            (LEFT, measure(p.left, units)),
+            (RIGHT, measure(p.right, units)),
+            (FIRST, measure(p.first_line.abs(), units)),
+            (BEFORE, points(p.before)),
+            (AFTER, points(p.after)),
+            (LINE, line),
+            (STOP, p.tabs.first().map_or(String::new(), |t| measure(t.pos, units))),
+            (GAP, points(side.space)),
+            (CAP_LINES, c.lines.to_string()),
+            (CAP_LETTERS, c.letters.to_string()),
+            (CAP_GAP, measure(c.distance, units)),
+        ];
+        let special = if p.first_line > 0. { 1 } else if p.first_line < 0. { 2 } else { 0 };
+        let mut f = Form { before: p.clone(), now: p, cap_before: cap, cap: cap.is_some() || page == 4, page: page.min(4), special, rule, stop: 0, kind: 0, leader: 0, side, units };
+        f.show_stop();
+        self.open_dialog(Box::new(f), fields, match page {
+            0 => LEFT,
+            2 => STOP,
+            4 => CAP_LINES,
+            _ => PAGE,
+        });
+    }
+}
+
+impl Form {
+    fn show_stop(&mut self) {
+        if let Some(t) = self.now.tabs.get(self.stop) {
+            self.kind = KINDS.iter().position(|k| (k.1, k.2) == (t.kind, t.decimal)).unwrap_or(if t.decimal { 3 } else { 0 });
+            self.leader = LEADERS.iter().position(|l| l.1 == t.leader).unwrap_or(0);
+        }
+    }
+    /// Puts the tab stop that is typed, in place of the one that was there.
+    fn add_stop(&mut self, s: &str) -> Result<(), String> {
+        let pos = read_measure(s, self.units).ok_or("Escribe la posición de la tabulación")?;
+        if self.now.tabs.len() >= 64 {
+            return Err("Un párrafo no lleva más de 64 tabulaciones".into());
+        }
+        // The same place, as it is shown: the exact one is kept.
+        let same = self.now.tabs.iter().position(|t| (t.pos - pos).abs() < 0.5);
+        let pos = same.map_or(pos, |i| self.now.tabs.remove(i).pos);
+        let (_, kind, decimal) = KINDS[self.kind];
+        self.now.tabs.push(TabStop { pos, kind, decimal, leader: LEADERS[self.leader].1 });
+        self.now.tabs.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+        self.stop = self.now.tabs.iter().position(|t| t.pos == pos).unwrap_or(0);
+        Ok(())
+    }
+    /// The four sides that are on take the look chosen.
+    fn dress(&mut self) {
+        let s = self.side;
+        self.now.borders.iter_mut().flatten().for_each(|b| *b = s);
+    }
+    /// The paragraph with what is typed in the fields.
+    fn result(&self, d: &Dialog) -> Result<PropP, (usize, String)> {
+        let mut p = self.now.clone();
+        let u = self.units;
+        // What is not touched keeps its exact value, not the one shown.
+        let length = |id: u8, was: f32| -> Result<f32, (usize, String)> {
+            let s = d.text(id);
+            if s == measure(was, u) {
+                return Ok(was);
+            }
+            read_measure(s, u).ok_or((0, "Revisa los números del párrafo".into()))
+        };
+        let space = |id: u8, was: f32| -> Result<f32, (usize, String)> {
+            let s = d.text(id);
+            if s == points(was) {
+                return Ok(was);
+            }
+            read_points(s).filter(|v| (0. ..=1500.).contains(v)).ok_or((0, "El espacio va de 0 a 1500 puntos".into()))
+        };
+        (p.left, p.right) = (length(LEFT, p.left)?, length(RIGHT, p.right)?);
+        let first = length(FIRST, self.before.first_line.abs())?.abs();
+        p.first_line = match self.special {
+            0 => 0.,
+            1 => first,
+            _ => -first,
+        };
+        (p.before, p.after) = (space(BEFORE, p.before)?, space(AFTER, p.after)?);
+        let typed = || read_points(d.text(LINE)).filter(|v| *v > 0.).ok_or((0, "Revisa el interlineado".to_string()));
+        p.line_spacing = match self.rule {
+            0 => LineRule::Multiple(1.),
+            1 => LineRule::Multiple(1.5),
+            2 => LineRule::Multiple(2.),
+            3 => LineRule::Multiple(typed()?.clamp(0.5, 10.)),
+            4 => LineRule::Exact(typed()?.clamp(1., 1500.)),
+            _ => LineRule::AtLeast(typed()?.clamp(1., 1500.)),
+        };
+        // Written with two decimals: closer than that is the same.
+        let near = |a: LineRule, b: LineRule| match (a, b) {
+            (LineRule::Multiple(a), LineRule::Multiple(b)) | (LineRule::Exact(a), LineRule::Exact(b)) | (LineRule::AtLeast(a), LineRule::AtLeast(b)) => (a - b).abs() < 0.006,
+            _ => false,
+        };
+        if near(p.line_spacing, self.before.line_spacing) {
+            p.line_spacing = self.before.line_spacing;
+        }
+        if d.text(GAP) != points(self.side.space) {
+            let v = read_points(d.text(GAP)).filter(|v| (0. ..=31.).contains(v)).ok_or((3, "La separación del borde va de 0 a 31 puntos".to_string()))?;
+            p.borders.iter_mut().flatten().for_each(|b| b.space = v.round());
+        }
+        Ok(p)
+    }
+    fn result_cap(&self, d: &Dialog) -> Result<Option<Option<DropCapSettings>>, (usize, String)> {
+        let cap = if self.cap {
+            let n = |id: u8| number(d.text(id)).filter(|v| v.fract() == 0.);
+            let lines = n(CAP_LINES).filter(|v| (2. ..=10.).contains(v)).ok_or((4, "La letra capital ocupa de 2 a 10 líneas".to_string()))?;
+            let letters = n(CAP_LETTERS).filter(|v| (1. ..=20.).contains(v)).ok_or((4, "La letra capital tiene de 1 a 20 letras".to_string()))?;
+            let was = self.cap_before.map_or(0., |c| c.distance);
+            let s = d.text(CAP_GAP);
+            let distance = if s == measure(was, self.units) { was } else { read_measure(s, self.units).ok_or((4, "Revisa los números del párrafo".to_string()))?.clamp(0., 200.) };
+            Some(DropCapSettings { lines: lines as u8, letters: letters as u8, distance })
+        } else {
+            None
+        };
+        Ok((cap != self.cap_before).then_some(cap))
+    }
+    fn stop_text(&self, t: &TabStop) -> String {
+        let kind = KINDS.iter().find(|k| k.2 == t.decimal && (t.decimal || k.1 == t.kind)).map_or("", |k| k.0);
+        let fill = LEADERS.iter().find(|l| l.1 == t.leader && t.leader.is_some()).map_or("", |l| l.0);
+        format!("{} {}   {}\t{}", measure(t.pos, self.units), self.units.symbol(), crate::lang::tr(kind), crate::lang::tr(fill))
+    }
+}
+
+impl Content for Form {
+    fn title(&self) -> String {
+        "Párrafo".into()
+    }
+    fn width(&self) -> f32 {
+        600.
+    }
+    fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        let p = &self.now;
+        // Labels in a column, so that what goes with them lines up.
+        let tag = |s: &str| Control::Column(LABEL, vec![vec![Control::Label(s.into())]]);
+        let text = |s: &str| Control::Label(s.into());
+        let unit = || Control::Label(self.units.symbol().into());
+        let field = |id: u8| Control::TextField { id, width: 70. };
+        let list = |id: u8, width: f32, v: Vec<String>, selected: usize| Control::Dropdown { id, width, options: v, selected };
+        let names = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let check = |id: u8, s: &str, on: bool| Control::Checkbox { id, text: s.into(), on };
+        let mut v = vec![vec![Control::Tabs { id: PAGE, options: PAGES.to_vec(), selected: self.page }]];
+        match self.page {
+            0 => {
+                let levels = std::iter::once(crate::lang::tr("Texto normal").to_string()).chain((1..=9).map(|n| trf!("Nivel {}", n))).collect();
+                let mut first = vec![tag("Sangría especial"), list(SPECIAL, 150., names(&SPECIALS), self.special)];
+                if self.special > 0 {
+                    first.extend([field(FIRST), unit()]);
+                }
+                let mut line = vec![tag("Interlineado"), list(RULE, 150., names(&RULES), self.rule)];
+                if self.rule > 2 {
+                    line.push(field(LINE));
+                    line.push(text(if self.rule == 3 { "líneas" } else { "pt" }));
+                }
+                v.extend([
+                    vec![tag("Alineación"), list(ALIGN, 150., names(&ALIGNMENTS.map(|a| a.0)), ALIGNMENTS.iter().position(|a| a.1 == p.align).unwrap_or(0))],
+                    vec![tag("Nivel de esquema"), list(OUTLINE, 150., levels, p.outline.map_or(0, |n| n as usize + 1))],
+                    vec![tag("Sangría izquierda"), field(LEFT), unit(), text("Derecha"), field(RIGHT), unit()],
+                    first,
+                    vec![tag("Espacio antes"), field(BEFORE), text("pt"), text("Después"), field(AFTER), text("pt")],
+                    line,
+                    vec![check(CONTEXTUAL, "Sin espacio entre párrafos del mismo estilo", p.contextual)],
+                ]);
+            }
+            1 => v.extend([
+                vec![check(WIDOWS, "Control de viudas y huérfanas", p.widow_control)],
+                vec![check(KEEP_NEXT, "Mantener con el siguiente", p.keep_next)],
+                vec![check(KEEP_LINES, "No dividir el párrafo", p.keep_lines)],
+                vec![check(NEW_PAGE, "Salto de página antes", p.page_break_before)],
+                vec![check(NO_HYPHENS, "No separar las palabras en sílabas", p.no_hyphenation)],
+            ]),
+            2 => {
+                let stops: Vec<String> = p.tabs.iter().map(|t| self.stop_text(t)).collect();
+                let form = vec![
+                    vec![Control::Column(84., vec![vec![text("Posición")]]), field(STOP), unit()],
+                    vec![Control::Column(84., vec![vec![text("Alineación")]]), list(KIND, 140., names(&KINDS.map(|k| k.0)), self.kind)],
+                    vec![Control::Column(84., vec![vec![text("Relleno")]]), list(LEADER, 140., names(&LEADERS.map(|k| k.0)), self.leader)],
+                    vec![Control::Button { id: ADD, text: "Poner".into() }, Control::Button { id: REMOVE, text: "Quitar".into() }, Control::Button { id: CLEAR, text: "Quitar todas".into() }],
+                ];
+                v.push(vec![Control::List { id: STOPS, width: 280., rows: 6, options: stops, selected: self.stop }, Control::Column(270., form)]);
+            }
+            3 => {
+                let stroke = |s: &Side| {
+                    let k = match s.style {
+                        BorderStyle::Double => ::spreadsheet::styles::Stroke::Double,
+                        BorderStyle::Points => ::spreadsheet::styles::Stroke::Points,
+                        BorderStyle::Dashed => ::spreadsheet::styles::Stroke::Dashed,
+                        BorderStyle::Simple if s.thickness > 2. => ::spreadsheet::styles::Stroke::Thick,
+                        BorderStyle::Simple if s.thickness > 1. => ::spreadsheet::styles::Stroke::Medium,
+                        BorderStyle::Simple => ::spreadsheet::styles::Stroke::Thin,
+                    };
+                    (k, s.color)
+                };
+                let b = p.borders.each_ref().map(|s| s.as_ref().map(stroke));
+                let sample = Preview { width: 150., height: 132., text: crate::lang::tr("Párrafo").to_string(), size: 13., fill: p.background, align: 1, borders: [b[3], b[1], b[0], b[2], None, None], ..Default::default() };
+                let widths: Vec<f32> = if WIDTHS.contains(&self.side.thickness) { WIDTHS.to_vec() } else { WIDTHS.iter().copied().chain([self.side.thickness]).collect() };
+                let at = widths.iter().position(|w| *w == self.side.thickness).unwrap_or(1);
+                let form = vec![
+                    vec![check(SIDE, "Arriba", p.borders[0].is_some()), check(SIDE + 2, "Abajo", p.borders[2].is_some())],
+                    vec![check(SIDE + 3, "Izquierda", p.borders[3].is_some()), check(SIDE + 1, "Derecha", p.borders[1].is_some())],
+                    vec![Control::Button { id: ALL, text: "Todos".into() }, Control::Button { id: NONE, text: "Ninguno".into() }],
+                    vec![text("Línea"), list(STROKE, 100., names(&STROKES.map(|s| s.0)), STROKES.iter().position(|s| s.1 == self.side.style).unwrap_or(0)), list(WIDTH, 90., widths.iter().map(|w| format!("{} pt", points(*w))).collect(), at), Control::Color { id: COLOR, color: Some(self.side.color) }],
+                ];
+                v.push(vec![Control::Preview(Box::new(sample)), Control::Column(400., form)]);
+                v.push(vec![tag("Separación del texto"), field(GAP), text("pt")]);
+                v.push(vec![tag("Color de fondo"), Control::Color { id: FILL, color: p.background }]);
+            }
+            _ => {
+                v.push(vec![check(CAP, "Empezar con una letra capital", self.cap)]);
+                if self.cap {
+                    v.extend([vec![tag("Líneas que ocupa"), field(CAP_LINES)], vec![tag("Letras"), field(CAP_LETTERS)], vec![tag("Distancia al texto"), field(CAP_GAP), unit()]]);
+                }
+            }
+        }
+        let _ = d;
+        v
+    }
+    fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
+        let p = &mut self.now;
+        match a {
+            Act::Choose(PAGE, i) => self.page = (i as usize).min(PAGES.len() - 1),
+            Act::Choose(ALIGN, i) => p.align = ALIGNMENTS[i as usize % 4].1,
+            Act::Choose(OUTLINE, i) => p.outline = (1..=9).contains(&i).then(|| i as u8 - 1),
+            Act::Choose(SPECIAL, i) => {
+                // With nothing in it, the usual measure.
+                if self.special == 0 && i > 0 && read_measure(d.text(FIRST), self.units).is_none_or(|v| v == 0.) {
+                    let v = if self.units == Units::Cm { 1. } else { 0.5 };
+                    d.set(FIRST, &measure(v * self.units.points(), self.units));
+                }
+                self.special = (i as usize).min(2);
+            }
+            Act::Choose(RULE, i) => {
+                let i = (i as usize).min(5);
+                // Lines and points are not the same number.
+                if (i == 3) != (self.rule <= 3) || i > 3 {
+                    if i > 3 && self.rule <= 3 {
+                        d.set(LINE, "14");
+                    } else if i == 3 && self.rule > 3 {
+                        d.set(LINE, "1,15");
+                    }
+                }
+                self.rule = i;
+            }
+            Act::Toggle(CONTEXTUAL) => p.contextual = !p.contextual,
+            Act::Toggle(WIDOWS) => p.widow_control = !p.widow_control,
+            Act::Toggle(KEEP_NEXT) => p.keep_next = !p.keep_next,
+            Act::Toggle(KEEP_LINES) => p.keep_lines = !p.keep_lines,
+            Act::Toggle(NEW_PAGE) => p.page_break_before = !p.page_break_before,
+            Act::Toggle(NO_HYPHENS) => p.no_hyphenation = !p.no_hyphenation,
+            Act::Choose(STOPS, i) => {
+                self.stop = i as usize;
+                if let Some(t) = p.tabs.get(self.stop) {
+                    let s = measure(t.pos, self.units);
+                    d.set(STOP, &s);
+                }
+                self.show_stop();
+            }
+            Act::Choose(KIND, i) => self.kind = i as usize % KINDS.len(),
+            Act::Choose(LEADER, i) => self.leader = i as usize % LEADERS.len(),
+            Act::Button(ADD) => d.note = self.add_stop(&d.text(STOP).to_string()).err(),
+            Act::Button(REMOVE) => {
+                if self.stop < p.tabs.len() {
+                    p.tabs.remove(self.stop);
+                    self.stop = self.stop.min(p.tabs.len().saturating_sub(1));
+                    let s = p.tabs.get(self.stop).map_or(String::new(), |t| measure(t.pos, self.units));
+                    d.set(STOP, &s);
+                    self.show_stop();
+                }
+            }
+            Act::Button(CLEAR) => {
+                p.tabs.clear();
+                self.stop = 0;
+                d.set(STOP, "");
+            }
+            Act::Toggle(i) if (SIDE..SIDE + 4).contains(&i) => {
+                let b = &mut p.borders[(i - SIDE) as usize];
+                *b = if b.is_some() { None } else { Some(self.side) };
+            }
+            Act::Button(ALL) => p.borders = [Some(self.side); 4],
+            Act::Button(NONE) => p.borders = [None; 4],
+            Act::Choose(STROKE, i) => {
+                self.side.style = STROKES[i as usize % STROKES.len()].1;
+                self.dress();
+            }
+            Act::Choose(WIDTH, i) => {
+                if let Some(w) = WIDTHS.get(i as usize) {
+                    self.side.thickness = *w;
+                    self.dress();
+                }
+            }
+            Act::Color(COLOR, c) => {
+                self.side.color = c.unwrap_or(0);
+                self.dress();
+            }
+            Act::Color(FILL, c) => p.background = c,
+            Act::Toggle(CAP) => self.cap = !self.cap,
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        // One that was typed and not put.
+        let typed = d.text(STOP).to_string();
+        let shown = self.now.tabs.get(self.stop).map_or(String::new(), |t| measure(t.pos, self.units));
+        if self.page == 2 && !typed.trim().is_empty() && (typed != shown || d.focus == STOP) {
+            self.add_stop(&typed)?;
+        }
+        let wrong = |s: &mut Self, (page, e): (usize, String)| {
+            s.page = page;
+            e
+        };
+        let to = self.result(d).map_err(|e| wrong(self, e))?;
+        let cap = self.result_cap(d).map_err(|e| wrong(self, e))?;
+        let change = ParaChange::between(&self.before, &to);
+        if !change.is_empty() || cap.is_some() {
+            app.edit_word(|e, s| e.paragraph_format(s, &change, cap));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn lengths_with_and_without_their_unit() {
+        assert_eq!(read_measure("2,54", Units::Cm), Some(72.));
+        assert_eq!(read_measure("1", Units::Inches), Some(72.));
+        assert_eq!(read_measure("1 in", Units::Cm), Some(72.));
+        assert_eq!(read_measure(" 25,4 mm ", Units::Inches), Some(72.));
+        assert_eq!(read_measure("-18 pt", Units::Cm), Some(-18.));
+        assert_eq!((read_measure("", Units::Cm), read_measure("x", Units::Cm), read_measure("99999", Units::Cm)), (None, None, None));
+        assert_eq!((measure(72., Units::Cm), measure(-0.001, Units::Inches)), ("2,54".to_string(), "0".to_string()));
+    }
+}

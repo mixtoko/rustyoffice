@@ -41,6 +41,7 @@ const NAMESPACES: &[(&str, &str)] = &[
     ("http://www.w3.org/2001/xml-events", "dom"),
     ("http://openoffice.org/2009/office", "officeooo"),
     (super::extras::URI, "ro"),
+    ("urn:oasis:names:tc:opendocument:xmlns:config:1.0", "config"),
     ("http://openoffice.org/2010/draw", "drawooo"),
     ("http://schemas.openxmlformats.org/drawingml/2006/main", "a"),
     ("http://schemas.openxmlformats.org/presentationml/2006/main", "p"),

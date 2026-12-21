@@ -293,8 +293,12 @@ impl App {
             return Some(());
         }
         if mode == Mode::Master {
-            // On the canvas, the normal menu; in the panel, none.
-            return self.slides().filter(|v| inside(v.position.panel, x, y)).map(|_| ());
+            // On the canvas, the normal menu; in the panel, that of the masters.
+            self.slides().filter(|v| inside(v.position.panel, x, y))?;
+            self.press_master(x, y);
+            self.menu_pos = (x, y);
+            self.object_op(OpO::Deck(super::deck::DeckCmd::MasterMenu));
+            return Some(());
         }
         let v = self.slides()?;
         let Some(i) = v.grid_thumb_at(x, y) else { return Some(()) };
@@ -308,6 +312,8 @@ impl App {
             op("Duplicar", "Ctrl+D", Action::Impress(Op::Duplicate)),
             op("Eliminar", "Supr", Action::Impress(Op::DeleteSlide)),
             op(if hidden { "Mostrar" } else { "Ocultar" }, "", Action::Impress(Op::Hide)),
+            op("Copiar", "Ctrl+C", Action::Copy),
+            op("Pegar", "Ctrl+V", Action::Paste),
             rule(),
             op("Presentar desde aquí", "Mayús+F5", Action::PresentHere),
         ];

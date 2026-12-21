@@ -441,6 +441,7 @@ name = "binary"
 version = "0.2.0"
 dependencies = [
  "document",
+ "flate2",
  "image",
  "layout",
  "odf",
@@ -1883,6 +1884,7 @@ name = "pdf"
 version = "0.2.0"
 dependencies = [
  "document",
+ "encryption",
  "flate2",
  "image",
  "layout",

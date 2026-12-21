@@ -91,7 +91,7 @@ const COMPONENT_INFO: [ComponentInfo; 5] = [
         color: 0x1F9D63,
         categories: "Office;Spreadsheet;",
         words: "excel;xlsx;ods;csv;hoja;cálculo;tabla;",
-        extensions: &["xlsx", "xlsm", "xltx", "xltm", "ods", "ots", "fods", "csv", "tsv", "xls", "xlt", "xlsb"],
+        extensions: &["xlsx", "xlsm", "xltx", "xltm", "ods", "ots", "fods", "csv", "tsv", "tab", "xls", "xlt", "xlsb"],
         mime: &[
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.template",
@@ -185,6 +185,9 @@ impl Component {
     /// By extension only, without reading the file: for lists that are drawn.
     pub fn from_extension(p: &Path) -> Option<Component> {
         let ext = p.extension()?.to_string_lossy().to_lowercase();
+        if crate::formats::PLAIN_TEXT_EXTS.contains(&ext.as_str()) {
+            return Some(Component::Writer);
+        }
         EDITORS.into_iter().find(|c| c.token().extensions.contains(&ext.as_str()))
     }
 }
@@ -220,7 +223,7 @@ pub fn renamed(dir: &Path, old: &str, new: &str) -> PathBuf {
 
 /// Extensions of all components.
 pub fn all_extensions() -> Vec<&'static str> {
-    EDITORS.iter().flat_map(|c| c.token().extensions.iter().copied()).collect()
+    EDITORS.iter().flat_map(|c| c.token().extensions.iter().copied()).chain(crate::formats::PLAIN_TEXT_EXTS.iter().copied()).collect()
 }
 
 /// Quotes a path for `Exec=`, as the `.desktop` specification requires.
@@ -292,7 +295,9 @@ mod tests {
         for (e, c) in [("odt", Component::Writer), ("ott", Component::Writer), ("rtf", Component::Writer), ("doc", Component::Writer), ("ods", Component::Calc), ("ots", Component::Calc), ("xls", Component::Calc), ("odp", Component::Impress), ("otp", Component::Impress), ("ppt", Component::Impress), ("odg", Component::Draw), ("otg", Component::Draw), ("fodg", Component::Draw)] {
             assert_eq!(d(&format!("/no/existe/a.{e}")), Some(c), "{e}");
         }
-        assert_eq!(d("/no/existe/a.txt"), None);
+        assert_eq!(d("/no/existe/a.md"), Some(Component::Writer));
+        assert_eq!(d("/no/existe/a.tab"), Some(Component::Calc));
+        assert_eq!(d("/no/existe/a.iso"), None);
         assert_eq!(d("/no/existe/sin_extension"), None);
         assert_eq!(Component::from_extension(Path::new("/a/b.ODS")), Some(Component::Calc));
     }

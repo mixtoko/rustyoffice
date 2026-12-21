@@ -139,32 +139,37 @@ fn visible(e: &Outline, rows: bool, a: u32, b: u32, n: u8, o: &mut Vec<(u32, u32
     }
 }
 
+/// First, last and size of rows that follow each other with the same size.
+pub(crate) type Run = (u32, u32, f32);
+pub(crate) fn runs_of(v: impl Iterator<Item = (u32, f32)>) -> Vec<Run> {
+    let mut o: Vec<Run> = vec![];
+    for (f, t) in v {
+        match o.last_mut() {
+            Some(x) if x.1 + 1 == f && x.2 == t => x.1 = f,
+            _ => o.push((f, f, t)),
+        }
+    }
+    o
+}
+
 impl Editor {
     /// Shows or hides rows or columns `a..=b`, keeping the size they had.
-    fn show(&mut self, l: &mut Workbook, i: usize, rows: bool, a: u32, b: u32, show: bool) {
+    pub(crate) fn show(&mut self, l: &mut Workbook, i: usize, rows: bool, a: u32, b: u32, show: bool) {
         let h = Arc::make_mut(&mut l.sheets[i]);
         let k = &mut self.k[i];
         if rows {
             if show {
-                // Rows that come back in stretches of equal height.
-                let mut run: Option<(u32, u32, f32)> = None;
                 let default = h.height.default.max(1.) as f32;
+                let mut back = vec![];
                 for f in a..=b {
                     if h.height.size(f) > 0. {
                         continue;
                     }
                     let t = h.previous_heights.remove(&f).unwrap_or(default);
-                    k.rows.entry(f).or_default().0 = Some((t, false));
-                    match &mut run {
-                        Some(x) if x.1 + 1 == f && x.2 == t => x.1 = f,
-                        _ => {
-                            if let Some(x) = run.replace((f, f, t)) {
-                                h.height.set(x.0, x.1, x.2);
-                            }
-                        }
-                    }
+                    k.rows.entry(f).or_default().0 = Some((t, h.fixed_heights.binary_search(&f).is_ok()));
+                    back.push((f, t));
                 }
-                if let Some(x) = run {
+                for x in runs_of(back.into_iter()) {
                     h.height.set(x.0, x.1, x.2);
                 }
             } else {
@@ -182,9 +187,11 @@ impl Editor {
             for c in a..=b {
                 let w = h.width.size(c) as f32;
                 if show && w == 0. {
-                    h.width.set(c, c, default);
-                    k.cols.push((c, c, Some(default), None));
+                    let w = h.previous_widths.remove(&c).unwrap_or(default);
+                    h.width.set(c, c, w);
+                    k.cols.push((c, c, Some(w), None));
                 } else if !show && w > 0. {
+                    h.previous_widths.insert(c, w);
                     h.width.set(c, c, 0.);
                     k.cols.push((c, c, Some(0.), None));
                 }

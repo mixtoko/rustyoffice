@@ -567,7 +567,6 @@ Aceptar el cambio	Accept Change
 Aceptar este cambio	Accept This Change
 Aceptar todos	Accept All
 Añadir marcador	Add Bookmark
-Borde alrededor	Border around
 Cambio anterior	Previous Change
 Campos y primera página…	Fields and First Page…
 Caracteres especiales	Special Characters
@@ -593,7 +592,6 @@ Eñe mayúscula	capital N tilde
 Hipervínculo	Hyperlink
 Hipervínculo…	Hyperlink…
 I aguda mayúscula	capital I acute
-Interlineado (veces)	Line spacing (times)
 Ir	Go to
 Justificada	Justified
 Mantener con el siguiente	Keep with next paragraph
@@ -808,23 +806,15 @@ este sistema no imprime con CUPS	this system does not print with CUPS
  (predeterminada)	 (default)
 1 hoja de papel	1 sheet of paper
 {} hojas de papel	{} sheets of paper
-150 ppp	150 dpi
-300 ppp	300 dpi
-3 por página	3 per page
-6 por página	6 per page
 Abrir en el visor	Open in Viewer
 Abrir en el visor de PDF	Open in PDF Viewer
 Asunto	Subject
 Autor	Author
 Buscando impresoras…	Looking for printers…
 Caras	Sides
-Comentarios como notas del PDF	Comments as PDF annotations
-Con notas	With notes
 Contenido	Content
 Copias	Copies
 Diapositivas	Slides
-Doble: borde corto	Both sides: short edge
-Doble: borde largo	Both sides: long edge
 Enlaces activos (web e índice)	Active links (web and contents)
 Enviado a la impresora	Sent to the printer
 Espera a que termine de leerse	Wait until it finishes loading
@@ -1619,17 +1609,13 @@ Pie desde el borde (cm)	Footer from edge (cm)
 Texto (vacío: sin marca)	Text (empty: no watermark)
 Transparencia	Transparency
 Transparencia (%)	Transparency (%)
-Interlineado (veces, pt o mín pt)	Line spacing (times, pt or min pt)
 No dividir el párrafo	Keep lines together
 Salto de página antes	Page break before
 Tabulaciones…	Tabs…
 Decimal	Decimal
 Escribe la posición de la tabulación	Type the position of the tab stop
 Guiones ------	Hyphens ------
-La posición va de 0 a 50 cm	The position goes from 0 to 50 cm
-Posición (cm)	Position (cm)
 Puntos ......	Dots ......
-Quitar las que hay	Remove the existing ones
 Tabulaciones	Tabs
 hay	set
 mín	min
@@ -2702,3 +2688,219 @@ Buscar por formato y estilo (Alt+F)	Find by format and style (Alt+F)
 Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Protected form: click a field, or press Tab to go to the next one
 Campos de formulario…	Form fields…
 Escribe aquí	Type here
+# Curves, guides, masters and slides from elsewhere
+Campo…	Field…
+Curvas y puntos…	Curves and points…
+Más formas…	More shapes…
+Abrir la curva aquí	Open the curve here
+Añadir un punto	Add a point
+Cerrar la curva	Close the curve
+Convertir en curva	Convert to curve
+Curva	Curve
+Curvas, polígonos, puntos y combinar formas	Curves, polygons, points and combining shapes
+Elige dos formas o más	Choose two or more shapes
+Elige una forma para editar sus puntos	Choose a shape to edit its points
+Eliminar los puntos	Delete the points
+Igualar altos	Same height
+Igualar anchos	Same width
+Igualar anchos y altos	Same width and height
+Intersecar	Intersect
+Polilínea	Polyline
+Polígono	Polygon
+Pulsa para poner puntos; doble clic o Intro para terminar, Esc para dejarlo	Click to place points; double click or Enter to finish, Esc to give up
+Punto de esquina	Corner point
+Punto simétrico	Symmetric point
+Punto suave	Smooth point
+Segmento curvo	Curved segment
+Segmento recto	Straight segment
+Terminar de editar puntos	Finish editing points
+Unir	Merge
+Cambiar el nombre	Rename
+Cambiar el nombre…	Rename…
+Conservar su diseño	Keep their design
+Diapositiva resumen	Summary slide
+Duplicar este diseño	Duplicate this layout
+Duplicar este patrón	Duplicate this master
+Elige alguna diapositiva	Choose at least one slide
+Elige antes una imagen	Choose a picture first
+Eliminar este diseño	Delete this layout
+Eliminar este patrón	Delete this master
+Esa presentación no tiene diapositivas	That presentation has no slides
+Escribe números del 1 al {}, como «1-3, 5»	Type numbers from 1 to {}, such as “1-3, 5”
+Importar	Import
+Importar diapositivas…	Import slides…
+Importar diapositivas	Import slides
+Imágenes en cada diapositiva	Pictures on each slide
+No se ha cambiado la imagen: {}	The picture was not changed: {}
+No se puede importar: {}	Cannot import: {}
+Patrón nuevo	New master
+Poner el nombre debajo	Put the name below
+Resumen	Summary
+ninguno de esos archivos es una imagen que se pueda usar	none of those files is a picture that can be used
+no se ha podido leer	it could not be read
+son demasiadas imágenes para un álbum	too many pictures for an album
+{} archivos no se han podido leer	{} files could not be read
+{} imágenes	{} pictures
+Álbum de fotos…	Photo album…
+Álbum de fotos	Photo album
+Almacenamiento fuera de línea	Offline storage
+Arco	Arc
+Banda diagonal	Diagonal stripe
+Cinta magnética	Magnetic tape
+Cuarto de círculo	Quarter circle
+Datos almacenados	Stored data
+Dodecágono	Dodecagon
+Dos esquinas cortadas	Two snipped corners
+Dos esquinas redondeadas	Two rounded corners
+Esquina en L	L-shaped corner
+Esquinas opuestas cortadas	Opposite snipped corners
+Esquinas opuestas redondeadas	Opposite rounded corners
+Flecha a la izquierda y arriba	Left and up arrow
+Flecha a los lados y arriba	Left, right and up arrow
+Medio marco	Half frame
+Onda doble	Double wave
+Pantalla	Display
+Placa	Plaque
+Tambor magnético	Magnetic drum
+Una esquina redondeada	One rounded corner
+Una esquina redondeada y otra cortada	One rounded and one snipped corner
+Varios documentos	Multiple documents
+Guía horizontal nueva	New horizontal guide
+Guía vertical nueva	New vertical guide
+Guías	Guides
+Quitar las guías	Remove the guides
+Patrones…	Masters…
+Rejilla y guías…	Grid and guides…
+Añadir un punto de adhesión aquí	Add a glue point here
+Cambiar imagen…	Change picture…
+Combinar formas…	Combine shapes…
+Quitar los puntos de adhesión	Remove the glue points
+No hay ninguna forma con ese nombre	There is no shape with that name
+{} formas	{} shapes
+Editar puntos	Edit points
+Celdas ▾	Cells ▾
+Alto de fila…	Row Height…
+Alto óptimo	Optimal Row Height
+Ancho de columna…	Column Width…
+Ancho óptimo	Optimal Column Width
+Con varios rangos solo se puede copiar, no cortar	Several ranges can only be copied, not cut
+Eliminar celdas…	Delete Cells…
+Esto no se puede hacer con varios rangos a la vez	This cannot be done with several ranges at once
+Inmovilizar la primera columna	Freeze First Column
+Inmovilizar la primera fila	Freeze First Row
+Insertar celdas…	Insert Cells…
+Mostrar columnas	Show Columns
+Mostrar filas	Show Rows
+Mostrar las fórmulas	Show Formulas
+Mostrar los resultados	Show Results
+Movilizar la primera columna	Unfreeze First Column
+Movilizar la primera fila	Unfreeze First Row
+No hay hojas	There are no sheets
+No hay nada que copiar	There is nothing to copy
+Ocultar columnas	Hide Columns
+Ocultar filas	Hide Rows
+Rellenar hacia arriba	Fill up
+Rellenar hacia la izquierda	Fill left
+Volver a calcular	Recalculate
+Alto de fila	Row Height
+Ancho de columna	Column Width
+Desplazar celdas a la derecha	Shift cells right
+Desplazar celdas a la izquierda	Shift cells left
+Desplazar celdas hacia abajo	Shift cells down
+Desplazar celdas hacia arriba	Shift cells up
+El tamaño tiene que ser un número	The size must be a number
+Eliminar columnas enteras	Delete entire columns
+Eliminar filas enteras	Delete entire rows
+Insertar columnas enteras	Insert entire columns
+Insertar filas enteras	Insert entire rows
+Óptimo	Optimal
+Autorrelleno	AutoFill
+El valor inicial tiene que ser un número o una fecha	The start value must be a number or a date
+Sigue lo que empiezan las primeras celdas: números, fechas, días, meses…	Continues what the first cells start: numbers, dates, days, months…
+Sin valor inicial, empieza en la primera celda de lo elegido.	Without a start value, it starts at the first selected cell.
+Sin límite, llena lo elegido.	Without a limit, it fills the selection.
+Valor inicial 	Start value 
+Desplazar celdas	Shift cells
+No desplazar	Don't shift
+Pegar como enlace	Paste as link
+Solo comentarios	Comments only
+Solo validación	Validation only
+Eliminar celdas	Delete cells
+Formato científico	Scientific format
+Formato de fecha	Date format
+Formato de moneda	Currency format
+Formato de porcentaje	Percent format
+Formato general	General format
+Hora de ahora	Current time
+Insertar celdas	Insert cells
+Seleccionar la columna	Select the column
+Seleccionar la fila	Select the row
+Seleccionar los datos de alrededor	Select the data around
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Inserted; {} SVG elements (text, images…) are not shown here, but they are kept in the file
+el SVG está dañado	the SVG is damaged
+el SVG está vacío	the SVG is empty
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	that file is not a PNG, JPEG, GIF, BMP, WebP or TIFF image
+Markdown	Markdown
+Texto con tabuladores (solo esta hoja)	Tab-separated text (this sheet only)
+# Printing, PDF options, rulers and paragraph
+Tipo de tabulación que pone la regla	Kind of Tab the Ruler Adds
+Al menos	At Least
+Bordes y fondo	Borders & Background
+Distancia al texto	Space to Text
+El espacio va de 0 a 1500 puntos	The spacing goes from 0 to 1500 points
+Empezar con una letra capital	Start with a drop cap
+Exacto	Exactly
+Flujo del texto	Text Flow
+Francesa	Hanging
+La separación del borde va de 0 a 31 puntos	The border padding goes from 0 to 31 points
+Líneas que ocupa	Lines to Drop
+Nivel de esquema	Outline Level
+No separar las palabras en sílabas	Don’t hyphenate words
+Poner	Set
+Quitar todas	Clear All
+Revisa el interlineado	Check the line spacing
+Sangría especial	Special Indent
+Sangrías y espaciado	Indents & Spacing
+Separación del texto	Padding
+Sin espacio entre párrafos del mismo estilo	No space between paragraphs of the same style
+Tabuladores	Tab Stops
+Un párrafo no lleva más de 64 tabulaciones	A paragraph has at most 64 tab stops
+líneas	lines
+no hay comentarios en esas páginas	there are no comments on those pages
+1 hoja de papel, por las dos caras	1 sheet of paper, on both sides
+{} hojas de papel, por las dos caras	{} sheets of paper, on both sides
+Al final del documento	At end of document
+Archivo de larga duración (PDF/A-2b)	Archival file (PDF/A-2b)
+Clave de permisos	For permissions
+Clave para abrir	To open
+Como notas del PDF	As PDF notes
+Diapositivas con notas	Slides with notes
+Doble cara, por el borde corto	Both sides, flip on short edge
+Doble cara, por el borde largo	Both sides, flip on long edge
+Documento: 3 por página, con renglones	Handouts: 3 per page, with lines
+Documento: {} por página	Handouts: {} per page
+En baja calidad	Low quality
+En el margen	In margins
+Escala de grises	Grayscale
+Folleto	Brochure
+Impares	Odd
+Pares	Even
+Incluir	Include
+Los permisos se aplican si hay contraseña de permisos.	Permissions apply if there is a permissions password.
+Marcadores con las páginas	Bookmarks for the pages
+Metadatos	Metadata
+Orden inverso	Reverse order
+Permitir cambiar el documento	Allow changing the document
+Permitir comentar y rellenar formularios	Allow commenting and filling in forms
+Permitir copiar texto e imágenes	Allow copying text and images
+Seguridad	Security
+Solo los anversos	Fronts only
+Solo los reversos	Backs only
+Solo los comentarios	Comments only
+la contraseña de permisos tiene que ser otra	the permissions password has to be a different one
+la contraseña es demasiado larga o tiene caracteres que no valen	the password is too long or has invalid characters
+las contraseñas no coinciden	the passwords do not match
+no hay páginas impares entre las elegidas	there are no odd pages among the chosen ones
+no hay páginas pares entre las elegidas	there are no even pages among the chosen ones
+un archivo PDF/A no puede llevar contraseña	a PDF/A file cannot have a password
+{} ppp	{} DPI

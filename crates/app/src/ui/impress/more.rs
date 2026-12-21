@@ -64,6 +64,16 @@ pub(in crate::ui) struct Extra {
     pub last_copy: Option<super::arrange::LastCopy>,
     /// Cells of a table chosen by dragging.
     pub cells: Option<super::cells::ChosenCells>,
+    /// The curve being drawn, or whose points are shown.
+    pub curves: super::curve_edit::Curves,
+    /// The picture asked for takes the place of this one.
+    pub change_picture: Option<u32>,
+    pub snaps: super::stroke::draw_snap::Snaps,
+    /// The slide as images while dragging.
+    pub drag: Option<super::drag_cache::DragCache>,
+    /// Without them, to compare.
+    #[cfg(test)]
+    pub no_images: bool,
 }
 
 /// Largest zoom, over fit to window.
@@ -272,6 +282,7 @@ impl App {
                     op(mark(Mode::Outline, "Esquema"), "", Action::Impress(Op::Mode(3))),
                     op(mark(Mode::NotesPage, "Página de notas"), "", Action::Impress(Op::Mode(4))),
                     rule(),
+                    op("Rejilla y guías…", "", super::objects::obj(super::objects::OpO::Snap(super::stroke::draw_snap::SnapCmd::Menu))),
                     op("Acercar", "Ctrl++", Action::Zoom(1)),
                     op("Alejar", "Ctrl+−", Action::Zoom(-1)),
                     op("Ajustar a la ventana", "Ctrl+0", Action::Zoom(0)),
