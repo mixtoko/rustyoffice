@@ -22,6 +22,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         let empty = E::default();
         let mut l = Reader::new(&root, &root, &root, None);
         l.absolute_tabs = absolute_tabs(b);
+        l.page_zero = page_zero(&root);
         l.read_all(&empty)?;
         return Ok(l.doc);
     }
@@ -45,6 +46,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     let settings = if q.exists("settings.xml") { q.part("settings.xml").unwrap_or_default() } else { vec![] };
     let mut l = Reader::new(&content, &styles, &meta, Some(q));
     l.absolute_tabs = absolute_tabs(&settings);
+    l.page_zero = page_zero(&content);
     l.read_all(&styles)?;
     if macros {
         l.doc.warn("Las macros no se ejecutan ni se conservan al guardar.");
@@ -67,6 +69,8 @@ struct Ctx {
 
 struct Reader<'a> {
     absolute_tabs: bool,
+    /// `style:page-number="0"` is page 0: before ODF 1.3 it meant that there was no number.
+    page_zero: bool,
     doc: Doc,
     q: Option<ooxml::Package>,
     content: &'a E,
@@ -112,6 +116,7 @@ impl<'a> Reader<'a> {
     fn new(content: &'a E, styles: &'a E, meta: &'a E, q: Option<ooxml::Package>) -> Reader<'a> {
         let mut l = Reader {
             absolute_tabs: false,
+            page_zero: false,
             doc: Doc::default(),
             q,
             content,
@@ -660,7 +665,7 @@ impl<'a> Reader<'a> {
                 if let Some(m) = est.and_then(|e| e.attr("style:master-page-name")).filter(|m| !m.is_empty()) {
                     let mut p = self.page_of(m);
                     let props = est.and_then(|e| e.child(if family == "table" { "style:table-properties" } else { "style:paragraph-properties" }));
-                    p.page_num_start = props.and_then(|x| x.attr("style:page-number")).and_then(|n| n.parse().ok()).filter(|n| *n > 0);
+                    p.page_num_start = props.and_then(|x| x.attr("style:page-number")).and_then(|n| n.parse().ok()).filter(|n| *n > 0 || self.page_zero);
                     self.page = p.clone();
                     self.cut(p, false);
                 }
@@ -1064,6 +1069,21 @@ impl<'a> Reader<'a> {
             "text:initial-creator" | "text:author-name" | "text:creator" => field(o, Field::Author, x, ctx),
             "text:file-name" => field(o, Field::File, x, ctx),
             "text:word-count" => field(o, Field::Words, x, ctx),
+            "text:database-display" => match x.attr("text:column-name").filter(|n| !n.is_empty()) {
+                Some(n) => {
+                    let n = n.to_string();
+                    if let (None, Some(u)) = (&self.doc.merge_source, x.child("form:connection-resource").and_then(|c| c.attr("xlink:href"))) {
+                        let csv = [".csv", ".tsv", ".txt"].iter().any(|e| u.to_ascii_lowercase().ends_with(e));
+                        let sheet = if csv { "" } else { x.attr("text:table-name").unwrap_or("") };
+                        self.doc.merge_source = Some(MergeSource { url: u.to_string(), sheet: sheet.to_string() });
+                    }
+                    // Shown as in Word, and not as LibreOffice does (<Name>).
+                    let text = format!("«{n}»");
+                    o.push(Ins::Field { field: Field::Merge(n), text, pc: ctx.pc.clone() });
+                }
+                None => self.inline(x, ctx, o, spacing),
+            },
+            "text:database-next" => o.push(Ins::Field { field: Field::Next, text: "«NEXT»".into(), pc: ctx.pc.clone() }),
             "text:sequence" => match x.attr("text:name").and_then(super::docx_read::sequence_name) {
                 Some(n) => field(o, Field::Sequence(n), x, ctx),
                 None => self.inline(x, ctx, o, spacing),
@@ -1458,6 +1478,9 @@ fn text(o: &mut Vec<Ins>, s: String, ctx: &Ctx) {
 /// The text of some pieces, to cut the one that a range index mark spans.
 fn plain(o: &[Ins]) -> String {
     o.iter().filter_map(|i| if let Ins::Text { t, .. } = i { Some(t.as_str()) } else { None }).collect()
+}
+fn page_zero(root: &E) -> bool {
+    root.attr("office:version").and_then(|v| v.parse::<f32>().ok()).is_some_and(|v| v >= 1.3)
 }
 /// An index entry from ODF's keys: `key1` is the main entry, `key2` and the text go below it.
 fn index_entry(key1: Option<&str>, key2: Option<&str>, value: &str) -> Option<Field> {

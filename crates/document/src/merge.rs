@@ -6,6 +6,8 @@
 use crate::*;
 use ooxml::tree::{escape, insert, Tree, Elem, Child};
 use ooxml::Package;
+use ooxml::word_fields::words;
+pub use ooxml::word_fields::merge_instruction as instruction;
 use std::path::{Path, PathBuf};
 
 pub const MAX_RECORDS: usize = 100_000;
@@ -117,37 +119,6 @@ pub enum Case {
     First,
     Words,
 }
-/// Words of some field instructions: quotes group and `\"` is a quote.
-fn words(s: &str) -> Vec<String> {
-    let mut v = vec![];
-    let mut c = s.chars().peekable();
-    while let Some(x) = c.next() {
-        if x.is_whitespace() {
-            continue;
-        }
-        let mut p = String::new();
-        if x == '"' {
-            while let Some(y) = c.next() {
-                match y {
-                    '\\' if matches!(c.peek(), Some('"' | '\\')) => p.extend(c.next()),
-                    '"' => break,
-                    y => p.push(y),
-                }
-            }
-        } else {
-            p.push(x);
-            while let Some(y) = c.peek().copied().filter(|y| !y.is_whitespace() && *y != '"') {
-                p.push(y);
-                c.next();
-            }
-        }
-        v.push(p);
-        if v.len() > 40 {
-            break;
-        }
-    }
-    v
-}
 /// Reads `MERGEFIELD Name \b "Sr. " \* Upper`, or `NEXT`. `None` if it is another field.
 pub fn parse_field(instr: &str) -> Option<Field> {
     let v = words(instr);
@@ -186,14 +157,6 @@ pub fn parse_field(instr: &str) -> Option<Field> {
         i += 2;
     }
     Some(c)
-}
-/// Instructions for a new field, as Word writes them.
-pub fn instruction(name: &str) -> String {
-    if name.chars().any(|c| c.is_whitespace() || c == '"' || c == '\\') {
-        format!(" MERGEFIELD \"{}\" ", name.replace('\\', "\\\\").replace('"', "\\\""))
-    } else {
-        format!(" MERGEFIELD {name} ")
-    }
 }
 /// What a field without data shows.
 pub fn label(name: &str) -> String {
