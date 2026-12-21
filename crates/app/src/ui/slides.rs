@@ -190,6 +190,8 @@ impl App {
         }
         let i = if from_here { order.iter().position(|i| *i >= v.current).unwrap_or(0) } else { 0 };
         (self.menu, self.target, self.help) = (None, None, None);
+        // It takes the whole screen its own way.
+        self.shared.full = false;
         self.show = Some(SlideShow {
             tab: id,
             order,

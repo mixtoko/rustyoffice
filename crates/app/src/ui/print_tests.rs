@@ -489,6 +489,14 @@ fn closing_waits_for_the_printer() {
     assert!(b.app.quit().is_none());
     assert!(b.app.reply(Action::PrintEnd(After::Quit, true)).is_none() && stop.load(Relaxed));
     assert_eq!(ends(&mut b, id, Err("cancelado".into())), Some(WindowCommand::Quit));
+    // Closing them all is the same.
+    let (id, _) = start(&mut b);
+    b.app.close_all();
+    b.app.reply(Action::PrintEnd(After::CloseAll, false));
+    assert_eq!(b.app.tabs.len(), 2);
+    ends(&mut b, id, sent());
+    assert!(b.app.tabs.is_empty());
+    b.app.make(Action::NewDocument);
     // It ended while the question was there.
     let (id, _) = start(&mut b);
     assert!(b.app.quit().is_none());

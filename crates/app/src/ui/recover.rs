@@ -19,6 +19,8 @@ const IDLE: Duration = Duration::from_secs(2);
 pub(crate) struct Recovery {
     /// Without a store nothing is copied (tests, `--screenshot`, `--pdf`).
     pub storage: Option<Store>,
+    /// Copies of what a tab had before going back to what was saved: its new number and the old one.
+    before: Vec<(u64, u64)>,
     /// Copied version of each tab.
     copied: HashMap<u64, u64>,
     armed: bool,
@@ -227,9 +229,19 @@ impl App {
         let r = &mut self.common.recovery;
         r.copied.remove(&id);
         r.derived.remove(&id);
+        let (gone, rest) = std::mem::take(&mut r.before).into_iter().partition(|x| x.0 == id);
+        r.before = rest;
+        let gone: Vec<(u64, u64)> = gone;
         if let Some(a) = &mut r.storage {
             a.delete(id);
+            gone.iter().for_each(|x| a.delete(x.1));
         }
+    }
+    /// The tab is read again with another number: the copy of what it had goes away with its own.
+    pub(super) fn inherit_copy(&mut self, old: u64, new: u64) {
+        let r = &mut self.common.recovery;
+        r.before.iter_mut().filter(|x| x.0 == old).for_each(|x| x.0 = new);
+        r.before.push((new, old));
     }
     /// Normal shutdown: no copy is left.
     pub(crate) fn finish_recovery(&mut self) {
@@ -538,6 +550,31 @@ mod tests {
         b.app.common.recovery.storage.as_mut().unwrap().wait(Duration::from_secs(5));
         assert!(copies(&d).is_empty(), "{:?}", copies(&d));
         let _ = before;
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    #[test]
+    fn going_back_keeps_the_copy_until_it_is_saved() {
+        let d = folder("volver");
+        let t = testdir::TempDir::new("volver");
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        b.app.new_document();
+        b.app.save_to(b.app.tabs[0].id, t.join("a.docx"));
+        b.paint();
+        b.app.key(Key::Char('h'), Mods::default(), Some("hola"));
+        b.paint();
+        tic(&mut b);
+        let copy = format!("{}-{}.docx", std::process::id(), b.app.tabs[0].id);
+        assert!(copies(&d).contains(&copy));
+        use crate::ui::shared::{files, Cmd};
+        b.app.make(Action::Shared(Cmd::File(files::Op::Revert)));
+        b.wait();
+        tic(&mut b);
+        assert!(!b.app.tabs[0].is_modified() && copies(&d).contains(&copy), "{:?}", copies(&d));
+        b.app.save_to(b.app.tabs[0].id, t.join("a.docx"));
+        b.app.common.recovery.storage.as_mut().unwrap().wait(Duration::from_secs(5));
+        assert!(copies(&d).is_empty(), "{:?}", copies(&d));
         std::fs::remove_dir_all(&d).ok();
     }
 

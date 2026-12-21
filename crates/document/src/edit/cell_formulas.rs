@@ -78,6 +78,10 @@ fn grid_of(tbl: &Elem) -> Cells {
 /// formula (instruction without `=`). Whether something changed.
 pub(super) fn set_results(e: &mut Editor, p: &mut Elem, value: &mut dyn FnMut(&str) -> Option<String>) -> bool {
     let mut changed = false;
+    // Those inside a content control.
+    for c in p.elems_mut().filter(|x| x.is("sdt")).filter_map(|x| x.child_mut("sdtContent")) {
+        changed |= set_results(e, c, value);
+    }
     // Simple fields.
     for f in p.elems_mut().filter(|x| x.is("fldSimple")) {
         let Some(i) = f.attr("instr") else { continue };

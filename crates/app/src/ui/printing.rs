@@ -12,6 +12,11 @@ pub(super) struct Waiting {
     stop: bool,
 }
 
+/// It concerns every tab.
+fn every(t: After) -> bool {
+    matches!(t, After::Quit | After::CloseAll)
+}
+
 impl App {
     fn printing(&self) -> Option<usize> {
         self.tabs.iter().position(|p| p.printing)
@@ -43,18 +48,18 @@ impl App {
     pub(super) fn print_end(&mut self, then: After, stop: bool) -> Option<WindowCommand> {
         let tab = self.tabs.get(self.current)?.id;
         self.imp.waiting = Some(Waiting { tab, then, stop });
-        for p in self.tabs.iter_mut().filter(|p| p.printing && (p.id == tab || then == After::Quit)) {
+        for p in self.tabs.iter_mut().filter(|p| p.printing && (p.id == tab || every(then))) {
             p.note = Some("Se cerrará cuando acabe de imprimirse".into());
             if let Some(c) = p.conversion.as_ref().filter(|_| stop) {
                 c.store(true, Relaxed);
             }
         }
         // It may have finished while the question was there.
-        if !self.tabs.iter().any(|p| p.printing && (p.id == tab || then == After::Quit)) { self.print_ended(tab, true) } else { None }
+        if !self.tabs.iter().any(|p| p.printing && (p.id == tab || every(then))) { self.print_ended(tab, true) } else { None }
     }
     /// The user stopped the job of this tab to close it.
     pub(super) fn print_stopped(&self, tab: u64) -> bool {
-        self.imp.waiting.is_some_and(|w| w.stop && (w.tab == tab || w.then == After::Quit))
+        self.imp.waiting.is_some_and(|w| w.stop && (w.tab == tab || every(w.then)))
     }
     /// The job of a tab ended, `printed` if it all came out: closes what was waiting for it.
     pub(super) fn print_ended(&mut self, tab: u64, printed: bool) -> Option<WindowCommand> {
@@ -62,24 +67,25 @@ impl App {
         if !printed && self.prompt.as_ref().is_some_and(|p| p.de == Some(tab) && matches!(p.buttons[0].1, Action::PrintEnd(..))) {
             self.prompt = None;
         }
-        let w = self.imp.waiting.filter(|w| w.tab == tab || w.then == After::Quit)?;
+        let w = self.imp.waiting.filter(|w| w.tab == tab || every(w.then))?;
         if !printed && !w.stop {
             // Why is in the note of the tab, which stays to be read.
             self.imp.waiting = None;
             return None;
         }
-        if w.then == After::Quit && self.any_printing() {
+        if every(w.then) && self.any_printing() {
             return None;
         }
         self.imp.waiting = None;
         match w.then {
             After::Quit => return self.quit(),
+            After::CloseAll => return self.close_all(),
             After::Close => {
                 if let Some(i) = self.tabs.iter().position(|p| p.id == tab) {
                     self.request_close(i);
                 }
             }
-            After::Nothing => {}
+            After::Nothing | After::SaveAll => {}
         }
         None
     }

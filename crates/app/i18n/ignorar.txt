@@ -334,6 +334,10 @@ toggleFullScreen:
 unhideAllApplications:
 InputSlot/
 InputSlot:
+/Network
+[desktop entry]
+MenuShow
+Tools
 round1Rect
 round2DiagRect
 round2SameRect

@@ -218,6 +218,10 @@ impl Package {
         Ok(z.finish().map_err(|e| bad(&e))?.into_inner())
     }
 
+    /// Parts bigger than this are not read.
+    pub fn limit_parts(&mut self, bytes: u64) {
+        self.max_part = self.max_part.min(bytes);
+    }
     pub fn names(&self) -> impl Iterator<Item = &str> {
         let removed = |k: &String| self.changes.get(k).is_some_and(|c| c.1.is_none());
         let new_items = self.changes.iter().filter(|(k, c)| c.1.is_some() && !self.index.contains_key(*k)).map(|(k, _)| k);

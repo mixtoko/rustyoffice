@@ -184,6 +184,79 @@ fn pages_and_tables_go_and_come_back() {
     check_pages_and_tables(Editor::new(to_docx(&odt).unwrap().bytes).unwrap(), "odt");
 }
 
+/// Name, kind and text of each form field.
+fn form_fields(e: &Editor) -> Vec<(String, String, String)> {
+    let mut v: Vec<(String, String, String)> = vec![];
+    let mut at = (e.start(), e.start());
+    while let Some(f) = e.next_form(at, false).filter(|f| !v.iter().any(|x| x.0 == f.name)) {
+        let text = e.logical(f.start.p)[f.start.i as usize..f.end.i as usize].to_string();
+        at = (f.start, f.end);
+        v.push((f.name, format!("{:?}", f.kind), text));
+    }
+    v.sort();
+    v
+}
+/// One field of each kind at the end of a paragraph, filled in.
+fn put_forms(e: &mut Editor, p: u32, pre: &str) {
+    use document::edit::forms::{FormKind, FormValue};
+    let list = FormKind::List { items: vec!["Uno".into(), "Dos".into()], free: false };
+    let date = FormKind::Date { picture: "dd/MM/yyyy".into(), language: "es-ES".into() };
+    for (n, k, v) in [("texto", FormKind::Text, FormValue::Text("Ana".into())), ("casilla", FormKind::Check(false), FormValue::Check(true)), ("lista", list, FormValue::Item(1)), ("fecha", date, FormValue::Date(20_808))] {
+        let s = e.write(at(p, e.len(p)), " ", &[]).unwrap();
+        let s = e.insert_form(s, &format!("{pre}{n}"), &k).unwrap();
+        let f = e.form_at(s.0).unwrap();
+        e.set_form(&f, v).unwrap();
+    }
+}
+#[test]
+fn forms_go_with_references_notes_and_columns() {
+    // References, indexes and citations, all inside a control, with other fields after them.
+    let mut e = all_kinds();
+    let last = e.final_().p;
+    put_forms(&mut e, last, "a-");
+    let x = part(&e.bytes().unwrap(), "word/document.xml");
+    let from = x.find(">Ver ").and_then(|i| x[..i].rfind("<w:r>")).unwrap();
+    let to = from + x[from..].find("</w:p>").unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    q.set("word/document.xml", format!("{}<w:sdt><w:sdtPr><w:alias w:val=\"a-rico\"/></w:sdtPr><w:sdtContent>{}</w:sdtContent></w:sdt>{}", &x[..from], &x[from..to], &x[to..]).into_bytes());
+    let docx = q.write().unwrap();
+    // Turned pages, columns of any width, and fields in a table, in a note and beside one.
+    let mut e = page_and_table_kinds();
+    let first = e.doc.sections[0].blocks.iter().find_map(|b| if let document::Block::Paragraph(p) = b { Some(p.id) } else { None }).unwrap();
+    put_forms(&mut e, first, "b-");
+    let mut cell = 0;
+    for b in &e.doc.sections[0].blocks {
+        if let document::Block::Table(t) = b {
+            if let document::Block::Paragraph(p) = &t.rows[0].cells[0].blocks[0] {
+                cell = p.id;
+            }
+        }
+    }
+    put_forms(&mut e, cell, "c-");
+    let last = e.final_().p;
+    put_forms(&mut e, last, "d-");
+    let pages = e.bytes().unwrap();
+    for (docx, n, references) in [(docx, 5, true), (pages, 12, false)] {
+        let before = form_fields(&Editor::new(docx.clone()).unwrap());
+        assert_eq!(before.len(), n, "{before:?}");
+        let odt = from_docx(&docx).unwrap().bytes;
+        well_formed(&odt);
+        let again = to_docx(&odt).unwrap().bytes;
+        let twice = to_docx(&from_docx(&again).unwrap().bytes).unwrap().bytes;
+        for (b, from) in [(docx, "docx"), (again, "odt"), (twice, "odt twice")] {
+            let mut e = Editor::new(b).unwrap();
+            assert_eq!(form_fields(&e), before, "{from}");
+            if references {
+                check(&mut e, LINE);
+                // Updating the references inside the control leaves it as it was.
+                assert_eq!(form_fields(&e).len(), n, "{from}");
+            } else {
+                check_pages_and_tables(e, from);
+            }
+        }
+    }
+}
+
 /// Writes the files LibreOffice is asked to open and save, and checks what it made of them:
 /// `REFERENCES_DIR=… cargo test -p odf libreoffice_agrees -- --ignored`, once to write them and
 /// again after converting `all.odt` and `all.docx` into `lo/`.

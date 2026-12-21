@@ -327,6 +327,7 @@ impl App {
             op("Texto automático…", "Ctrl+F3", Action::WriterLayout(super::writer_layout::Am::AutoText)),
             op("Caracteres especiales…", "", f(Extra::SpecialChars)),
             op("Campos y primera página…", "", f(Extra::FieldsMenu)),
+            op("Campos de formulario…", "", Action::Shared(super::shared::Cmd::Form(super::shared::forms::Op::Menu))),
             rule(),
             op("Carácter…", "", Action::Letters(letters::Op::Dialog)),
             op("Párrafo…", "", f(Extra::Paragraph)),
@@ -359,6 +360,7 @@ impl App {
         o.push(op("Párrafo…", "", f(Extra::Paragraph)));
         o.push(op("Tabulaciones…", "", Action::WriterLayout(super::writer_layout::Am::TabStops)));
         o.extend(super::writer_layout::paragraph_extra::list_options(e, s));
+        o.extend(self.form_options());
         o
     }
     /// Own shortcuts. Returns whether the key was one of them.

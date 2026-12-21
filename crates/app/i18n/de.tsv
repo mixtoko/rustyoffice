@@ -2598,6 +2598,96 @@ tecla::Mayús	Umschalt
 tecla::Intro	Eingabe
 tecla::Supr	Entf
 tecla::AvPág	Bild ab
+# Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
+El archivo del enlace no existe	Die Datei des Links gibt es nicht
+Este enlace no se abre por seguridad: el archivo es un programa	Dieser Link wird aus Sicherheitsgründen nicht geöffnet: Die Datei ist ein Programm
+Este enlace no se abre por seguridad: la ruta no es normal	Dieser Link wird aus Sicherheitsgründen nicht geöffnet: Der Pfad ist ungewöhnlich
+Este enlace no se abre por seguridad: lleva a otro equipo de la red	Dieser Link wird aus Sicherheitsgründen nicht geöffnet: Er führt zu einem anderen Rechner im Netzwerk
+Este enlace no se abre por seguridad: solo se abren documentos, imágenes, sonido y vídeo	Dieser Link wird aus Sicherheitsgründen nicht geöffnet: Nur Dokumente, Bilder, Ton und Video werden geöffnet
+Guarda antes el documento: el enlace depende de su carpeta	Speichern Sie zuerst das Dokument: Der Link hängt von seinem Ordner ab
+No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado	Es konnte kein Mailprogramm geöffnet werden: Prüfen Sie, ob eines installiert und als Standard gewählt ist
+Código QR…	QR-Code…
+Insertar código QR…	QR-Code einfügen…
+Copia guardada en {}	Kopie gespeichert in {}
+Buscar una orden	Befehl suchen
+Pantalla completa	Vollbild
+Repetir la última orden	Letzten Befehl wiederholen
+Buscar una orden…	Befehl suchen…
+El enlace del documento lleva a este archivo de tu equipo.	Der Link im Dokument führt zu dieser Datei auf Ihrem Rechner.
+¿Abrir este archivo?	Diese Datei öffnen?
+Ábrelo solo si te fías de quien te ha dado el documento.	Öffnen Sie sie nur, wenn Sie der Person vertrauen, die Ihnen das Dokument gegeben hat.
+Cerrar todo	Alle schließen
+Enviar por correo…	Per E-Mail senden…
+Guardar todo	Alle speichern
+Guardar una copia…	Kopie speichern…
+La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	Die Kopie einer CSV ist wieder eine CSV: Für eine Arbeitsmappe verwenden Sie Speichern unter
+Recargar	Neu laden
+Se pierden los cambios que no has guardado.	Nicht gespeicherte Änderungen gehen verloren.
+Todo guardado	Alles gespeichert
+Una copia va en otro archivo: para este, usa Guardar	Eine Kopie gehört in eine andere Datei: Für diese verwenden Sie Speichern
+Volver a la versión guardada	Zur gespeicherten Version zurück
+Volver a la versión guardada…	Zur gespeicherten Version zurück…
+¿Volver a la versión guardada de «{}»?	Zur gespeicherten Version von „{}“ zurückkehren?
+Buscar por formato	Nach Format suchen
+Como en el cursor	Wie am Cursor
+Cualquier formato	Beliebiges Format
+El tamaño no es un número	Die Größe ist keine Zahl
+Indiferente	Beliebig
+Letra	Schrift
+Campo siguiente	Nächstes Feld
+Casilla	Kontrollkästchen
+Cuadro combinado…	Kombinationsfeld…
+Escribe al menos una opción	Geben Sie mindestens eine Option ein
+Eso no es una fecha	Das ist kein Datum
+Hoy	Heute
+Lista desplegable	Dropdownliste
+Lista desplegable…	Dropdownliste…
+No hay campos que rellenar	Es gibt keine auszufüllenden Felder
+Opciones, una en cada línea	Optionen, eine pro Zeile
+Propiedades del campo	Feldeigenschaften
+Propiedades del campo…	Feldeigenschaften…
+Quitar el campo	Feld entfernen
+Salir de pantalla completa	Vollbild beenden
+Abriendo el programa de correo…	Mailprogramm wird geöffnet…
+Correo preparado: revísalo y envíalo tú	Nachricht bereit: Prüfen und senden Sie sie selbst
+No se ha podido preparar la copia	Die Kopie konnte nicht vorbereitet werden
+Archivo	Datei
+Ayuda	Hilfe
+Ejecutar	Ausführen
+Herramientas	Extras
+Ninguna orden se llama así	Kein Befehl heißt so
+Alta (25 %)	Hoch (25 %)
+Baja (7 %)	Niedrig (7 %)
+Código QR	QR-Code
+Es demasiado largo para un código QR	Das ist zu lang für einen QR-Code
+Escribe el texto o la dirección del código	Geben Sie den Text oder die Adresse des Codes ein
+Media (15 %)	Mittel (15 %)
+Máxima (30 %)	Höchste (30 %)
+Resistencia a manchas y dobleces	Schutz gegen Flecken und Knicke
+Texto o dirección web	Text oder Webadresse
+Documentos recientes	Zuletzt verwendete Dokumente
+Fijar en la lista (espacio)	An die Liste anheften (Leertaste)
+Quitar de la lista (Supr)	Aus der Liste entfernen (Entf)
+Quitar de los fijados	Lösen
+Sin vista previa	Keine Vorschau
+Todavía no hay nada que repetir	Es gibt noch nichts zu wiederholen
+Ajustar a la selección	An Auswahl anpassen
+Ajustar al ancho	An Breite anpassen
+Ancho de los datos	Breite der Daten
+Ancho de página	Seitenbreite
+Cuatro páginas	Vier Seiten
+Dos páginas	Zwei Seiten
+El zoom va del 25 al 400 %	Der Zoom reicht von 25 bis 400 %
+Otro porcentaje…	Anderer Prozentwert…
+Página entera	Ganze Seite
+Todos los datos	Alle Daten
+Tres páginas	Drei Seiten
+Una página	Eine Seite
+Recientes…	Zuletzt verwendet…
+Buscar por formato y estilo (Alt+F)	Nach Format und Vorlage suchen (Alt+F)
+Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Geschütztes Formular: Klicken Sie auf ein Feld oder drücken Sie Tab für das nächste
+Campos de formulario…	Formularfelder…
+Escribe aquí	Hier eingeben
 # Curves, guides, masters and slides from elsewhere
 Campo…	Feld …
 Curvas y puntos…	Kurven und Punkte …
@@ -2815,13 +2905,10 @@ no hay páginas pares entre las elegidas	unter den gewählten gibt es keine gera
 un archivo PDF/A no puede llevar contraseña	eine PDF/A-Datei kann kein Kennwort haben
 {} ppp	{} DPI
 Abrir reciente	Benutzte Dokumente
-Archivo	Ablage
-Ayuda	Hilfe
 Minimizar	Im Dock ablegen
 Mostrar todo	Alle einblenden
 Ocultar los demás	Andere ausblenden
 Ocultar {}	{} ausblenden
-Pantalla completa	Vollbild
 Salir de {}	{} beenden
 Traer todo al frente	Alle nach vorne bringen
 Ventana	Fenster
