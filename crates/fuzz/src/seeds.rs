@@ -86,6 +86,7 @@ pub fn encryption() -> Vec<Vec<u8>> {
 /// Every animation effect the editor writes, with starts, delays, lengths and transitions, as
 /// PPTX and as ODP, plus the test files of `odf`.
 pub fn slides() -> Vec<Vec<u8>> {
+    use presentation::anim::options::{Options, Repeat, TextBy};
     use presentation::animation::{Effect, Start};
     use presentation::edit::Editor;
     use presentation::transition::{Direction, Kind, Transition};
@@ -102,15 +103,26 @@ pub fn slides() -> Vec<Vec<u8>> {
         (Effect::MotionPath(250, -100), false),
         (Effect::Fade, true),
         (Effect::Wipe(Direction::Down), true),
+        (Effect::Path(1), false),
     ];
-    for (k, (ef, output)) in effects.into_iter().enumerate() {
-        if let Ok(id) = e.insert_shape(0, k % 5, [20. + (k % 5) as f32 * 95., 60. + (k / 5) as f32 * 120., 80., 60.]) {
+    use presentation::anim::presets as p;
+    let more = p::IN_OUTS.iter().map(|x| p::first_choice(p::in_out(x.0, 0)));
+    let more = more.flat_map(|x| [(x, false), (x, true)]).chain(p::EMPHASES.iter().map(|x| (p::first_choice(p::emphasis(x.0, 0)), false)));
+    for (k, (ef, output)) in effects.into_iter().chain(more).enumerate() {
+        if let Ok(id) = e.insert_shape(0, k % 5, [20. + (k % 5) as f32 * 95., 60. + (k / 5 % 4) as f32 * 120., 80., 60.]) {
             let _ = e.set_effect(0, &[id], Some((ef, output)));
         }
     }
     let _ = e.set_animation_start(0, 2, Start::WithPrevious);
     let _ = e.set_animation_start(0, 3, Start::AfterPrevious);
     let _ = e.set_animation_timing(0, 4, 500, Some(1500));
+    let options = |repeat, text| Options { repeat, text, gap: 20, smooth_end: true, ..Default::default() };
+    let _ = e.set_animation_options(0, 1, &options(Repeat::UntilClick, TextBy::Letter));
+    let _ = e.set_animation_options(0, 5, &options(Repeat::Times(2500), TextBy::Word));
+    let mut wav = b"RIFF\x2c\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\x40\x1f\0\0\x40\x1f\0\0\x01\0\x08\0data\x08\0\0\0".to_vec();
+    wav.extend([128; 8]);
+    let _ = e.set_animation_sound(0, 1, Some((wav.clone(), "a.wav".into())));
+    let _ = e.set_transition_sound(&[0], Some((wav, "b.wav".into())));
     let _ = e.set_transition(0, Transition { kind: Kind::Push, dir: Direction::Up, ms: 700 });
     if let Ok(i) = e.new_slide(Some(0), 1) {
         let _ = e.set_transition(i, Transition { kind: Kind::Dissolve, dir: Direction::Left, ms: 300 });
