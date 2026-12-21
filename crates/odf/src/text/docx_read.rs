@@ -158,6 +158,7 @@ impl L<'_> {
             self.doc.no_expand_break = compat("w:doNotExpandShiftReturn");
             let setting = |k: &str| s.child("w:compat")?.children("w:compatSetting").find(|x| x.attr("w:name") == Some(k))?.attr("w:val")?.parse::<i32>().ok();
             self.doc.no_shrink = setting("compatibilityMode").is_none_or(|m| m < 15) || setting("shrinkJustifiedSpaces") == Some(0);
+            self.doc.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(r.0)? != 0))).collect();
             self.merge_source(&s);
         }
         if let Some(n) = self.of_kind("numbering").and_then(|p| self.xml(&p)) {

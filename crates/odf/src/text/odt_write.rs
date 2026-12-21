@@ -71,6 +71,24 @@ struct OdtWriter<'a> {
     area: (f32, f32),
 }
 
+/// The rules by which LibreOffice lays the text out: those the document had or, if it is from
+/// Word, Word's. All are
+/// said: with only some, the others are taken as in its oldest files.
+fn settings(d: &Doc) -> String {
+    let own = [("TabsRelativeToIndent", false), ("AddParaTableSpacing", d.add_spacing), ("JustifyLinesWithShrinking", !d.no_shrink), ("DoNotJustifyLinesWithManualBreak", d.no_expand_break)];
+    let mut o = String::new();
+    let mut put = |k: &str, v: bool| {
+        let _ = write!(o, "<config:config-item config:name=\"{k}\" config:type=\"boolean\">{v}</config:config-item>");
+    };
+    own.into_iter().for_each(|(k, v)| put(k, v));
+    if !d.rules.is_empty() {
+        d.rules.iter().for_each(|(k, v)| put(k, *v));
+    } else {
+        super::model::RULES.iter().for_each(|r| put(r.0, if d.add_spacing { r.2 } else { r.1 }));
+    }
+    o
+}
+
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let mut e = OdtWriter {
         d,
@@ -160,7 +178,10 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         let _ = write!(meta, "<meta:initial-creator>{}</meta:initial-creator>", xml_escape(t));
     }
     meta.push_str("</office:meta></office:document-meta>");
-    let settings = format!("{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"TabsRelativeToIndent\" config:type=\"boolean\">false</config:config-item><config:config-item config:name=\"AddParaTableSpacing\" config:type=\"boolean\">{}</config:config-item><config:config-item config:name=\"JustifyLinesWithShrinking\" config:type=\"boolean\">{}</config:config-item><config:config-item config:name=\"DoNotJustifyLinesWithManualBreak\" config:type=\"boolean\">{}</config:config-item></config:config-item-set></office:settings></office:document-settings>", d.add_spacing, !d.no_shrink, d.no_expand_break);
+    let settings = format!(
+        "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\">{}</config:config-item-set></office:settings></office:document-settings>",
+        settings(d)
+    );
     let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>");
     let mut parts: Vec<(String, Vec<u8>)> = vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec())];
     for n in ["content.xml", "styles.xml", "meta.xml", "settings.xml"] {

@@ -79,6 +79,7 @@ fn compatibility(d: &mut Doc, settings: &[u8]) {
     d.add_spacing = setting(settings, "AddParaTableSpacing").unwrap_or(true);
     d.no_shrink = setting(settings, "JustifyLinesWithShrinking") != Some(true);
     d.note_gap = Some(6.2);
+    d.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(settings, r.0)?))).collect();
     d.no_expand_break = setting(settings, "DoNotJustifyLinesWithManualBreak").unwrap_or(false);
 }
 

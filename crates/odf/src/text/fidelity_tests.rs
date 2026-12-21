@@ -86,3 +86,22 @@ fn the_room_above_the_footnotes_is_kept() {
     let back = to_docx(&from_docx(&docx).unwrap().bytes).unwrap().bytes;
     assert!((open(&back).note_gap.unwrap() - 6.2).abs() < 0.1);
 }
+
+#[test]
+fn a_text_from_word_keeps_its_rules_in_odt() {
+    let rules = |add: bool, more: &str| {
+        let mut q = ooxml::Package::from_bytes(odt("", "", "<text:p>a</text:p>", "")).unwrap();
+        q.set("settings.xml", format!(r#"<office:document-settings xmlns:office="o" xmlns:config="c"><config:config-item config:name="AddParaTableSpacing" config:type="boolean">{add}</config:config-item>{more}</office:document-settings>"#).into_bytes());
+        let docx = to_docx(&q.write().unwrap()).unwrap().bytes;
+        let mut q = ooxml::Package::from_bytes(from_docx(&docx).unwrap().bytes).unwrap();
+        String::from_utf8(q.part("settings.xml").unwrap()).unwrap()
+    };
+    let on = |s: &str, k: &str| s.contains(&format!("\"{k}\" config:type=\"boolean\">true<"));
+    let (word, own) = (rules(false, ""), rules(true, ""));
+    assert!(on(&word, "ContinuousEndnotes") && !on(&own, "ContinuousEndnotes"));
+    // What the document says is kept.
+    let said = rules(false, r#"<config:config-item config:name="TabOverflow" config:type="boolean">true</config:config-item>"#);
+    assert!(on(&said, "TabOverflow") && !on(&said, "ContinuousEndnotes"));
+    // Without it LibreOffice ignores them all.
+    assert!(word.contains("xmlns:ooo="));
+}

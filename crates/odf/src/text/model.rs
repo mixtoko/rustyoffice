@@ -600,6 +600,8 @@ pub struct Doc {
     pub note_gap: Option<f32>,
     /// The spaces of a justified line are never made narrower to fit one more word.
     pub no_shrink: bool,
+    /// Those of `RULES` that an ODT says, with their value.
+    pub rules: Vec<(&'static str, bool)>,
     pub hyphenation: bool,
     pub line_numbering: Option<LineNumbering>,
     pub hyphen: HyphenSettings,
@@ -713,3 +715,58 @@ pub fn pt(v: f32) -> String {
     let s = s.trim_end_matches('0').trim_end_matches('.');
     format!("{}pt", if s == "-0" { "0" } else { s })
 }
+
+/// Settings of an ODT that change how it is laid out, with what LibreOffice gives them in a text
+/// from Word and in one of its own.
+#[rustfmt::skip]
+pub const RULES: [(&str, bool, bool); 49] = [
+    ("PropLineSpacingShrinksFirstLine", true, true),
+    ("AddParaSpacingToTableCells", true, true),
+    ("AddParaLineSpacingToTableCells", true, true),
+    ("AddParaTableSpacingAtStart", true, true),
+    ("AddExternalLeading", true, true),
+    ("AlignTabStopPosition", true, true),
+    ("CollapseEmptyCellPara", true, true),
+    ("MathBaselineAlignment", true, true),
+    ("ContinuousEndnotes", true, false),
+    ("NoGapAfterNoteNumber", true, false),
+    ("TableRowKeep", true, false),
+    ("TabAtLeftIndentForParagraphsInList", true, false),
+    ("HeaderSpacingBelowLastPara", true, false),
+    ("MinRowHeightInclBorder", true, false),
+    ("InvertBorderSpacing", true, false),
+    ("TabOverSpacing", true, false),
+    ("TreatSingleColumnBreakAsPageBreak", true, false),
+    ("IgnoreTabsAndBlanksForLineCalculation", true, false),
+    ("MsWordCompTrailingBlanks", true, false),
+    ("MsWordCompGridMetrics", true, false),
+    ("SurroundTextWrapSmall", true, false),
+    ("UnbreakableNumberings", true, false),
+    ("ApplyParagraphMarkFormatToNumbering", true, false),
+    ("ApplyParagraphMarkFormatToEmptyLineAtEndOfParagraph", true, false),
+    ("ClippedPictures", true, false),
+    ("NoNumberingShowFollowBy", true, false),
+    ("BackgroundParaOverDrawings", true, false),
+    ("NoClippingWithWrapPolygon", true, false),
+    ("FrameAutowidthWithMorePara", true, false),
+    ("DisableOffPagePositioning", true, false),
+    ("ConsiderTextWrapOnObjPos", true, false),
+    ("AddVerticalFrameOffsets", true, false),
+    ("EmptyDbFieldHidesPara", true, false),
+    ("DoNotMirrorRtlDrawObjs", true, false),
+    ("FootnoteInColumnToPageEnd", true, true),
+    ("AutoFirstLineIndentDisregardLineSpace", true, true),
+    ("TabOverflow", true, true),
+    ("TabOverMargin", false, false),
+    ("AddFrameOffsets", false, false),
+    ("UseFormerLineSpacing", false, false),
+    ("UseFormerObjectPositioning", false, false),
+    ("UseFormerTextWrapping", false, false),
+    ("IgnoreFirstLineIndentInNumbering", false, false),
+    ("OutlineLevelYieldsNumbering", false, false),
+    ("UseOldNumbering", false, false),
+    ("AdjustTableLineHeightsToGridHeight", false, true),
+    ("DoNotCaptureDrawObjsOnPage", false, false),
+    ("SmallCapsPercentage66", false, false),
+    ("DoNotResetParaAttrsForNumFont", false, false),
+];

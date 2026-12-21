@@ -565,7 +565,7 @@ fn recommend_slides(q: &mut Package, main: &str, on: bool) -> Result<()> {
 }
 
 const CONFIG_NS: &str = "urn:oasis:names:tc:opendocument:xmlns:config:1.0";
-const SETTINGS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings/></office:document-settings>";
+const SETTINGS: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings/></office:document-settings>";
 
 fn write_settings(q: &mut Package, p: &Place, wanted: &Modify, same: bool) -> Result<()> {
     if p.part.is_none() {

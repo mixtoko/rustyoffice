@@ -356,6 +356,10 @@ impl DocxWriter<'_> {
         if self.d.no_shrink {
             o.push_str("<w:compatSetting w:name=\"shrinkJustifiedSpaces\" w:uri=\"urn:rustyoffice\" w:val=\"0\"/>");
         }
+        // To be there if it is saved as an ODT again.
+        for (k, v) in &self.d.rules {
+            let _ = write!(o, "<w:compatSetting w:name=\"{k}\" w:uri=\"urn:rustyoffice\" w:val=\"{}\"/>", *v as u8);
+        }
         o + "<w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>"
     }
 
