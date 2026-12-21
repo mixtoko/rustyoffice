@@ -689,7 +689,7 @@ impl App {
     }
     fn merge_footer(&mut self, o: &mut Vec<Command>, note: Option<String>, xi: f32, wi: f32, bottom: f32, t: &Theme) {
         if let Some(n) = note {
-            self.clipped(o, &n, xi, bottom - 12., wi, 13., t.text);
+            self.clipped(o, &crate::lang::message(&n), xi, bottom - 12., wi, 13., t.text);
         }
     }
 }

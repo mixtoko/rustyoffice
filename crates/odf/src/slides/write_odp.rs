@@ -136,7 +136,7 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     w.write_all(content.as_bytes()).map_err(|e| e.to_string())?;
     w.start_file("styles.xml", op).map_err(bad)?;
     w.write_all(styles.as_bytes()).map_err(|e| e.to_string())?;
-    let mut meta = format!("{HEADER}<office:document-meta {NS}><office:meta><meta:generator>Oficina</meta:generator>");
+    let mut meta = format!("{HEADER}<office:document-meta {NS}><office:meta><meta:generator>RustyOffice</meta:generator>");
     if let Some(t) = &p.title {
         let _ = write!(meta, "<dc:title>{}</dc:title>", xml_escape(t));
     }

@@ -1165,7 +1165,7 @@ impl App {
             } else {
                 x += self.button(o, "Ver con LibreOffice", x, y, h, Action::Libreoffice, t) + 8.;
                 if let Some(s) = note {
-                    self.clipped(o, &s, x, y + h / 2., (end - x - 130.).max(0.), SIZE, t.muted);
+                    self.clipped(o, &crate::lang::message(&s), x, y + h / 2., (end - x - 130.).max(0.), SIZE, t.muted);
                 }
             }
         }
@@ -1225,8 +1225,8 @@ impl App {
                 (t, d, false)
             }
             Some(View::Loading) => ("Abriendo…".into(), String::new(), false),
-            Some(View::Error(e)) => ("No se ha podido abrir".into(), e.clone(), false),
-            Some(View::Foreign(e)) => ("Sin vista propia".into(), e.clone(), true),
+            Some(View::Error(e)) => ("No se ha podido abrir".into(), crate::lang::message(e).into_owned(), false),
+            Some(View::Foreign(e)) => ("Sin vista propia".into(), crate::lang::message(e).into_owned(), true),
             _ => return,
         };
         let title = if self.password_button().is_some() { "Protegido con contraseña".into() } else { title };
@@ -1518,7 +1518,7 @@ impl App {
     }
     fn warnings_list(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(p) = self.tabs.get(self.current) else { return };
-        let mut v: Vec<String> = p.warnings.iter().take(14).cloned().collect();
+        let mut v: Vec<String> = p.warnings.iter().take(14).map(|a| crate::lang::message(a).into_owned()).collect();
         if p.warnings.len() > 14 {
             v.push(trf!("y {} más", p.warnings.len() - 14));
         }

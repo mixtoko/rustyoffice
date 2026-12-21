@@ -39,6 +39,10 @@ NO_UI = {'println', 'eprintln', 'print', 'eprint', 'panic', 'assert', 'assert_eq
          'debug_assert_eq', 'debug_assert_ne', 'unreachable', 'todo', 'unimplemented', 'include_str', 'include_bytes',
          'concat', 'env', 'matches', 'cfg', 'compile_error', 'expect', 'dbg', 'say', 'say_raw'}
 SI_UI = {'tr', 'trf'}
+# Warnings and errors the other crates write in Spanish: `lang::message` translates them.
+DIR_MOTORES = os.path.join(DIR_TABLAS, 'engine')
+SIN_MENSAJES = ('app', 'fuzz', 'testdir')
+FRASE = re.compile(r'[áéíóúñ¿¡«]|\b(el|la|los|las|un|una|no|de|del|se|es|hay|que|con|en|para)\b')
 
 ESPANOL = re.compile(r'[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]{2,}')
 
@@ -211,6 +215,25 @@ def extraer():
     return ui, plantillas
 
 
+def extraer_motores():
+    """Spanish sentences of the crates without interface, holes as `{}` → first place."""
+    crates = os.path.join(RAIZ, 'crates')
+    fuera = {'spreadsheet/src/catalog.rs', 'spreadsheet/src/labels.rs', 'ooxml/src/regional.rs', 'ooxml/src/paper.rs', 'ooxml/src/format.rs'}
+    r = {}
+    for c in sorted(os.listdir(crates)):
+        if c in SIN_MENSAJES:
+            continue
+        for ruta in rs_de([f'crates/{c}/src']):
+            rel = os.path.relpath(ruta, crates)
+            if rel in fuera:
+                continue
+            for s, ctx, _ in literales(open(ruta, encoding='utf-8').read()):
+                if ' ' not in s.strip() or ctx.rstrip('!') in NO_UI or not FRASE.search(s) or re.search(r'[<=|\n]', s):
+                    continue
+                r.setdefault(re.sub(r'\{[^{}]*\}', '{}', s), 'crates/' + rel)
+    return r
+
+
 def leer_tabla(ruta=TABLA):
     tabla = {}
     if os.path.exists(ruta):
@@ -219,7 +242,7 @@ def leer_tabla(ruta=TABLA):
             if not l or l.startswith('#') or '\t' not in l:
                 continue
             es, en = l.split('\t', 1)
-            tabla[es.replace('\\n', '\n')] = en
+            tabla[es.replace('\\\\', '\0').replace('\\n', '\n').replace('\0', '\\')] = en
     return tabla
 
 
@@ -306,6 +329,19 @@ def main():
     print(f'# {faltan} {"strings" if todas else "missing"}; {len(tabla)} in en.tsv, {len(ignorar)} ignored', file=sys.stderr)
     if todas:
         return
+    motores = leer_tabla(os.path.join(DIR_MOTORES, 'en.tsv'))
+    n = 0
+    for s, r in sorted(extraer_motores().items(), key=lambda x: (x[1], x[0])):
+        if s not in motores and s not in tabla and s not in ignorar:
+            n += 1
+            print(f'engine\t{s}\t# {r}')
+    print(f'# engine: {n} missing; {len(motores)} in engine/en.tsv', file=sys.stderr)
+    for f in sorted(os.listdir(DIR_MOTORES)):
+        if f != 'en.tsv':
+            mal = revisar_idioma(f[:-4], os.path.join(DIR_MOTORES, f), set(motores))
+            for es, problema in mal:
+                print(f'engine/{f[:-4]}\t{es}\t# {problema}')
+            print(f'# engine/{f[:-4]}: {len(mal)} problems', file=sys.stderr)
     claves_en = {es for es, _, _ in lineas_tabla(TABLA)}
     for codigo, ruta in otros_idiomas():
         mal = revisar_idioma(codigo, ruta, claves_en)
