@@ -29,6 +29,8 @@ pub fn sample() -> (Vec<u8>, u32) {
 fn masters_guides_and_glue_points() {
     let (b, _) = sample();
     let odp = super::from_pptx(&b).unwrap().bytes;
+    let styles = ooxml::Package::from_bytes(odp.clone()).unwrap().part("styles.xml").unwrap();
+    assert!(String::from_utf8(styles).unwrap().contains("style:display-name=\"Second-title\""), "LibreOffice looks for this name");
     let back = super::to_pptx(&odp).unwrap().bytes;
     let mut e = Editor::new(back).unwrap();
     assert_eq!(masters(&mut e), ["First", "Second", "Without slides"]);
