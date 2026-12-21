@@ -2528,7 +2528,8 @@ impl Ods {
             }
             let header_height_of = |k: &str| {
                 d.child(k).and_then(|s| s.child("header-footer-properties")).map(|x| {
-                    x.attr("min-height").and_then(points).unwrap_or(0.) + x.attr("margin-bottom").or(x.attr("margin-top")).and_then(points).unwrap_or(0.)
+                    // At least a line of text.
+                    x.attr("min-height").and_then(points).unwrap_or(0.).max(11.5) + x.attr("margin-bottom").or(x.attr("margin-top")).and_then(points).unwrap_or(0.)
                 })
             };
             header_height = (header_height_of("header-style").unwrap_or(0.), header_height_of("footer-style").unwrap_or(0.));

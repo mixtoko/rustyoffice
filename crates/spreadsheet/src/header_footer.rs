@@ -184,9 +184,9 @@ pub fn printed(s: &str, f: &Fields) -> [String; 3] {
 
 impl Print {
     /// Header and footer of page `n`, which starts at 1.
-    pub fn header_footer(&self, n: usize) -> (&str, &str) {
+    pub fn header_footer(&self, first: bool, n: usize) -> (&str, &str) {
         match (&self.first, &self.even) {
-            (Some(p), _) if n == 1 => (&p.0, &p.1),
+            (Some(p), _) if first => (&p.0, &p.1),
             (_, Some(p)) if n.is_multiple_of(2) => (&p.0, &p.1),
             _ => (&self.header, &self.footer),
         }
@@ -301,10 +301,10 @@ mod tests {
         let m = read(e.bytes(&l).unwrap());
         assert_eq!(m.sheets[0].print, l.sheets[0].print);
         let p = &m.sheets[0].print;
-        assert_eq!([p.header_footer(1), p.header_footer(2), p.header_footer(3)], [("", "&Cportada"), ("&Rpar", ""), ("&LA & B", "&C&P")]);
+        assert_eq!([p.header_footer(true, 1), p.header_footer(false, 2), p.header_footer(false, 3)], [("", "&Cportada"), ("&Rpar", ""), ("&LA & B", "&C&P")]);
         // Switched off, one step back.
         e.headers_and_footers(&mut l, 0, ("x".into(), String::new()), None, None).unwrap();
-        assert_eq!(read(e.bytes(&l).unwrap()).sheets[0].print.header_footer(1), ("x", ""));
+        assert_eq!(read(e.bytes(&l).unwrap()).sheets[0].print.header_footer(true, 1), ("x", ""));
         e.undo(&mut l, false).unwrap();
         assert!(l.sheets[0].print.first.is_some());
         assert!(e.headers_and_footers(&mut l, 0, ("x".repeat(256), String::new()), None, None).is_err());
