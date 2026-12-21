@@ -3,19 +3,24 @@ use super::comments::put_at;
 use super::*;
 
 impl Editor {
-    /// Inserts a note at the cursor and leaves the cursor in its text.
-    pub fn insert_note(&mut self, sel: Selection, final_: bool) -> R<Selection> {
+    /// Position of the part with the footnotes or the endnotes, creating it if there is none.
+    pub(super) fn notes_part(&mut self, final_: bool) -> R<usize> {
         let (kind, plural) = if final_ { ("endnote", "endnotes") } else { ("footnote", "footnotes") };
-        if !self.in_body(sel.1.p) {
-            return Err("las notas solo se ponen en el texto del documento".into());
-        }
         let is_blank = format!(
             "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:{plural} xmlns:w=\"{W}\">\
              <w:{kind} w:type=\"separator\" w:id=\"-1\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:r><w:separator/></w:r></w:p></w:{kind}>\
              <w:{kind} w:type=\"continuationSeparator\" w:id=\"0\"><w:p><w:pPr><w:spacing w:after=\"0\" w:line=\"240\" w:lineRule=\"auto\"/></w:pPr><w:r><w:continuationSeparator/></w:r></w:p></w:{kind}></w:{plural}>"
         );
         let mime = format!("application/vnd.openxmlformats-officedocument.wordprocessingml.{plural}+xml");
-        let k = self.editable_part(plural, plural, &mime, &is_blank, None)?;
+        self.editable_part(plural, plural, &mime, &is_blank, None)
+    }
+    /// Inserts a note at the cursor and leaves the cursor in its text.
+    pub fn insert_note(&mut self, sel: Selection, final_: bool) -> R<Selection> {
+        let kind = if final_ { "endnote" } else { "footnote" };
+        if !self.in_body(sel.1.p) {
+            return Err("las notas solo se ponen en el texto del documento".into());
+        }
+        let k = self.notes_part(final_)?;
         let mut max = 0i64;
         self.others[k].tree.root.walk(&mut |x| {
             if x.is(kind) {

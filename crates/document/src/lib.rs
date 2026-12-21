@@ -5,6 +5,7 @@ pub mod merge;
 pub mod lang;
 mod reader;
 pub mod edit;
+pub mod compare;
 mod numbering;
 pub mod blank;
 pub mod export;

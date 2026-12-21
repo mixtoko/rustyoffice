@@ -1,0 +1,357 @@
+//! Accepts or rejects every tracked change of a tree in one pass.
+use super::Op;
+use ooxml::tree::{Child, Elem};
+
+/// Wrapper of inserted, deleted or moved text.
+pub(crate) fn is_wrapper(e: &Elem) -> bool {
+    matches!(e.local(), "ins" | "del" | "moveFrom" | "moveTo")
+}
+pub(crate) fn deletes(e: &Elem) -> bool {
+    matches!(e.local(), "del" | "moveFrom" | "cellDel")
+}
+fn is_range_mark(n: &str) -> bool {
+    matches!(n, "moveFromRangeStart" | "moveFromRangeEnd" | "moveToRangeStart" | "moveToRangeEnd")
+}
+/// There is something to accept or reject in it.
+pub fn has_changes(e: &Elem) -> bool {
+    let n = e.local();
+    matches!(n, "ins" | "del" | "moveFrom" | "moveTo" | "cellIns" | "cellDel") || n.ends_with("Change") && n != "Change" || is_range_mark(n) || e.elems().any(has_changes)
+}
+
+fn rename(e: &mut Elem, n: &str) {
+    let pre = e.prefix().to_string();
+    e.name = if pre.is_empty() { n.into() } else { format!("{pre}:{n}").into() };
+}
+/// Deleted text becomes normal text again. What is deleted again inside keeps its own state.
+pub(crate) fn undelete(e: &mut Elem) {
+    match e.local() {
+        "delText" => rename(e, "t"),
+        "delInstrText" => rename(e, "instrText"),
+        "del" | "moveFrom" => return,
+        _ => {}
+    }
+    e.elems_mut().for_each(undelete);
+}
+/// The text becomes deleted. That of a text box is not: the box is deleted whole.
+pub(crate) fn mark_deleted(e: &mut Elem) {
+    match e.local() {
+        "t" => rename(e, "delText"),
+        "instrText" => rename(e, "delInstrText"),
+        "txbxContent" => return,
+        _ => {}
+    }
+    e.elems_mut().for_each(mark_deleted);
+}
+
+/// Something that shows in a paragraph, and not only its properties or loose marks.
+fn is_content(e: &Elem) -> bool {
+    !matches!(
+        e.local(),
+        "pPr" | "bookmarkStart" | "bookmarkEnd" | "proofErr" | "commentRangeStart" | "commentRangeEnd" | "permStart" | "permEnd" | "moveFromRangeStart" | "moveFromRangeEnd" | "moveToRangeStart" | "moveToRangeEnd"
+    )
+}
+pub(crate) fn is_empty(p: &Elem) -> bool {
+    !p.elems().any(is_content)
+}
+/// Change of the mark of a paragraph: `Some(true)` if deleted.
+pub(crate) fn mark_change(p: &Elem) -> Option<&Elem> {
+    p.child("pPr")?.child("rPr")?.elems().find(|x| is_wrapper(x))
+}
+pub(crate) fn is_block(e: &Elem) -> bool {
+    matches!(e.local(), "p" | "tbl")
+}
+
+/// Changed properties: keeps the new ones or goes back to the old ones.
+fn properties(e: &mut Elem, accept: bool) {
+    let name = e.local().to_string();
+    let change = format!("{name}Change");
+    if let Some(c) = e.child(&change) {
+        let old = c.child(&name).cloned();
+        e.remove(&change);
+        if let Some(old) = old.filter(|_| !accept) {
+            // What the change does not record stays.
+            let keep: &[&str] = match &name[..] {
+                "pPr" => &["rPr", "sectPr"],
+                "sectPr" => &["headerReference", "footerReference"],
+                "trPr" => &["ins", "del"],
+                "tcPr" => &["cellIns", "cellDel", "cellMerge"],
+                _ => &[],
+            };
+            let (mut first, mut last): (Vec<Child>, Vec<Child>) = Default::default();
+            for h in std::mem::take(&mut e.children) {
+                match &h {
+                    Child::E(x) if keep.contains(&x.local()) => if name == "sectPr" { first.push(h) } else { last.push(h) },
+                    _ => {}
+                }
+            }
+            first.extend(old.children);
+            first.append(&mut last);
+            e.children = first;
+        }
+    }
+    e.remove("numberingChange");
+    e.elems_mut().filter(|x| x.local().ends_with("Pr") || x.is("tblGrid") || x.is("tblPrEx")).for_each(|x| properties(x, accept));
+}
+/// Removes a mark of change among the properties; `Some(false)` if its element has to go.
+fn take_state(pr: Option<&mut Elem>, accept: bool) -> Option<bool> {
+    let pr = pr?;
+    let is_mark = |x: &Elem| is_wrapper(x) || matches!(x.local(), "cellIns" | "cellDel");
+    pr.elems().find(|x| is_mark(x))?;
+    // Inserted by one and deleted by another: it only stays if both say so.
+    let k = pr.elems().filter(|x| is_mark(x)).all(|x| accept != deletes(x));
+    pr.children.retain(|h| !matches!(h, Child::E(x) if is_mark(x)));
+    Some(k)
+}
+
+/// Resolves what an element has inside, without its own mark.
+pub(crate) fn resolve(e: &mut Elem, accept: bool) {
+    if !has_changes(e) {
+        return;
+    }
+    if e.local().ends_with("Pr") || matches!(e.local(), "tblGrid" | "tblPrEx") {
+        return properties(e, accept);
+    }
+    if e.is("tbl") {
+        wrapped(&mut e.children, accept);
+        e.children.retain_mut(|h| {
+            let Child::E(x) = h else { return true };
+            let keep = !x.is("tr") || take_state(x.child_mut("trPr"), accept).unwrap_or(true);
+            if keep {
+                resolve(x, accept);
+            }
+            keep && !(x.is("tr") && x.child("tc").is_none() && x.child("sdt").is_none() && x.child("customXml").is_none())
+        });
+        return;
+    }
+    if e.is("tr") {
+        e.children.retain_mut(|h| {
+            let Child::E(x) = h else { return true };
+            let keep = !x.is("tc") || take_state(x.child_mut("tcPr"), accept).unwrap_or(true);
+            if keep {
+                resolve(x, accept);
+            }
+            keep
+        });
+        return;
+    }
+    let blocks = e.elems().any(|x| is_block(x) || is_wrapper(x) && x.elems().any(is_block) || x.is("sdt") && x.child("sdtContent").is_some_and(|c| c.elems().any(is_block)));
+    if blocks && !e.is("p") {
+        let v = std::mem::take(&mut e.children);
+        e.children = list(v, accept, !e.is("sdtContent"), false, true);
+        return;
+    }
+    // Text.
+    wrapped(&mut e.children, accept);
+    e.children.retain_mut(|h| {
+        let Child::E(x) = h else { return true };
+        if is_range_mark(x.local()) {
+            return false;
+        }
+        let holds = |x: &Elem| match x.local() {
+            "hyperlink" | "fldSimple" | "smartTag" | "customXml" | "dir" | "bdo" => x.elems().any(|y| is_content(y) && !y.local().ends_with("Pr")),
+            "sdt" => x.child("sdtContent").is_some_and(|c| c.elems().any(is_content)),
+            _ => true,
+        };
+        let before = holds(x);
+        resolve(x, accept);
+        // A link or a control whose text goes away goes with it.
+        !before || holds(x)
+    });
+}
+/// Unwraps or removes the changed text among some children.
+fn wrapped(v: &mut Vec<Child>, accept: bool) {
+    if !v.iter().any(|h| matches!(h, Child::E(x) if is_wrapper(x))) {
+        return;
+    }
+    let mut out = Vec::with_capacity(v.len());
+    for h in std::mem::take(v) {
+        match h {
+            Child::E(mut x) if is_wrapper(&x) => {
+                if accept != deletes(&x) {
+                    let mut inside = std::mem::take(&mut x.children);
+                    if deletes(&x) {
+                        inside.iter_mut().for_each(|h| if let Child::E(e) = h { undelete(e) });
+                    }
+                    wrapped(&mut inside, accept);
+                    out.append(&mut inside);
+                }
+            }
+            h => out.push(h),
+        }
+    }
+    *v = out;
+}
+
+/// Joins a paragraph whose mark goes away with the next one.
+/// The format is that of the one with text, so an empty one leaves nothing behind.
+fn join(mut a: Elem, mut b: Elem) -> Elem {
+    if is_empty(&a) {
+        // Its loose marks (bookmarks) stay at the start of the next one.
+        a.children.retain(|h| !matches!(h, Child::E(x) if x.is("pPr")));
+        let k = b.children.iter().position(|h| matches!(h, Child::E(x) if x.is("pPr"))).map_or(0, |k| k + 1);
+        b.children.splice(k..k, a.children);
+        return b;
+    }
+    let (mut pa, pb) = (a.child("pPr").cloned(), b.child("pPr"));
+    // The mark that stays is that of the second one, with its section.
+    let ends: Vec<Child> = pb.into_iter().flat_map(|p| p.children.iter()).filter(|h| matches!(h, Child::E(x) if matches!(x.local(), "rPr" | "sectPr"))).cloned().collect();
+    if pa.is_none() && !ends.is_empty() {
+        pa = pb.map(|p| p.childless());
+    }
+    if let Some(p) = &mut pa {
+        p.remove("rPr");
+        p.remove("sectPr");
+        let k = p.children.iter().position(|h| matches!(h, Child::E(x) if x.is("pPrChange"))).unwrap_or(p.children.len());
+        p.children.splice(k..k, ends);
+    }
+    a.remove("pPr");
+    b.remove("pPr");
+    if let Some(p) = pa {
+        a.children.insert(0, Child::E(p));
+    }
+    a.children.append(&mut b.children);
+    a
+}
+
+/// Resolves some consecutive blocks. `needs`: a paragraph has to remain at the end of the container.
+/// `after`: there is a paragraph right before them. `ends`: nothing else comes after.
+fn list(v: Vec<Child>, accept: bool, needs: bool, after: bool, ends: bool) -> Vec<Child> {
+    let mut out: Vec<Option<Child>> = Vec::with_capacity(v.len());
+    // Paragraph whose mark goes away, waiting for the next one.
+    let mut waiting: Option<usize> = None;
+    let mut last_is_p = after;
+    let mut stack: Vec<Child> = v.into_iter().rev().collect();
+    while let Some(h) = stack.pop() {
+        let mut e = match h {
+            Child::E(e) => e,
+            h => {
+                out.push(Some(h));
+                continue;
+            }
+        };
+        if is_wrapper(&e) {
+            if accept != deletes(&e) {
+                if deletes(&e) {
+                    e.elems_mut().for_each(undelete);
+                }
+                stack.extend(e.children.into_iter().rev());
+            }
+            continue;
+        }
+        if is_range_mark(e.local()) {
+            continue;
+        }
+        if !e.is("p") {
+            if e.is("sectPr") || !is_block(&e) && !matches!(e.local(), "sdt" | "customXml") {
+                resolve(&mut e, accept);
+                out.push(Some(Child::E(e)));
+                continue;
+            }
+            let had = has_changes(&e);
+            resolve(&mut e, accept);
+            let empty = match e.local() {
+                "tbl" => e.child("tr").is_none() && e.child("sdt").is_none() && e.child("customXml").is_none(),
+                "sdt" => e.child("sdtContent").is_none_or(|c| c.elems().next().is_none()),
+                _ => false,
+            };
+            if had && empty {
+                continue;
+            }
+            if let Some(i) = waiting.take() {
+                close(&mut out, i);
+            }
+            last_is_p = false;
+            out.push(Some(Child::E(e)));
+            continue;
+        }
+        resolve(&mut e, accept);
+        let goes = take_state(e.child_mut("pPr").and_then(|p| p.child_mut("rPr")), accept) == Some(false);
+        let i = match waiting.take() {
+            Some(i) => {
+                if let Some(Child::E(a)) = out[i].take() {
+                    e = join(a, e);
+                }
+                i
+            }
+            None => {
+                out.push(None);
+                out.len() - 1
+            }
+        };
+        out[i] = Some(Child::E(e));
+        if goes {
+            waiting = Some(i);
+        } else {
+            last_is_p = true;
+        }
+    }
+    if let Some(i) = waiting {
+        let empty = matches!(&out[i], Some(Child::E(p)) if is_empty(p));
+        // The last one of a cell or of the document has to stay.
+        if empty && (!ends || last_is_p || !needs) {
+            close(&mut out, i);
+        }
+    }
+    out.into_iter().flatten().collect()
+}
+/// A paragraph without a mark and with nothing after it to join: it goes away if it has no text.
+fn close(out: &mut [Option<Child>], i: usize) {
+    if matches!(&out[i], Some(Child::E(p)) if is_empty(p)) {
+        out[i] = None;
+    }
+}
+
+/// Elements whose children are blocks, in a part.
+pub fn containers(root: &Elem) -> Vec<&Elem> {
+    match root.local() {
+        "document" => root.child("body").into_iter().collect(),
+        "footnotes" | "endnotes" => root.elems().filter(|x| matches!(x.local(), "footnote" | "endnote")).collect(),
+        "hdr" | "ftr" => vec![root],
+        _ => vec![],
+    }
+}
+
+/// Replacements that resolve every change of a container, in order.
+pub fn ops(c: &Elem, accept: bool) -> Vec<Op> {
+    let (mut v, mut i) = (vec![], 0);
+    let n = c.children.len();
+    let mut after = false;
+    while i < n {
+        let Child::E(e) = &c.children[i] else {
+            i += 1;
+            continue;
+        };
+        if !has_changes(e) {
+            after = match e.local() {
+                "p" => true,
+                _ if is_block(e) || e.is("sdt") => false,
+                _ => after,
+            };
+            i += 1;
+            continue;
+        }
+        // Up to a paragraph without changes, which may take the text before it.
+        let mut j = i;
+        while j < n {
+            j += 1;
+            if matches!(&c.children[j - 1], Child::E(x) if x.is("p") && !has_changes(x)) {
+                break;
+            }
+        }
+        let new = list(c.children[i..j].to_vec(), accept, true, after, j == n);
+        v.push(Op { parent: c.id, i, n: j - i, new });
+        after = true;
+        i = j;
+    }
+    v
+}
+
+/// A whole part with every change accepted or rejected.
+pub fn apply(root: &mut Elem, accept: bool) {
+    let v: Vec<Op> = containers(root).into_iter().flat_map(|c| ops(c, accept)).collect();
+    for o in v.into_iter().rev() {
+        if let Some(c) = root.find_mut(o.parent) {
+            c.children.splice(o.i..o.i + o.n, o.new);
+        }
+    }
+}
