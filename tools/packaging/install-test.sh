@@ -1,8 +1,9 @@
 #!/bin/bash
 # Installs the Linux packages in a clean container of a distribution and runs the smoke
-# test (smoke.sh) on each: first the distribution's own format (.deb, .rpm or the Arch
+# test (smoke.sh) on each: first the distribution's own format (.deb, .rpm, .apk or the Arch
 # package) on a bare system, so its dependencies are proven to be enough; then the
-# portable .tar.gz with its install.sh, and the AppImage without FUSE.
+# portable .tar.gz with its install.sh, and the AppImage without FUSE (both need glibc, so
+# not on Alpine).
 # Usage, on the host:  tools/packaging/install-test.sh --docker IMAGE DIST_DIR SAMPLES_DIR
 #   inside the container (as root): install-test.sh DIST_DIR SAMPLES_DIR
 #   DIST_DIR holds the packages of this machine's architecture; SAMPLES_DIR the documents
@@ -15,7 +16,7 @@ if [ "${1:-}" = --docker ]; then
   REPO=$(cd "$HERE/../.." && pwd)
   exec docker run --rm --pull=missing -e EXPECT_VERSION="${EXPECT_VERSION:-}" \
     -v "$REPO:/src:ro" -v "$DIST:/dist:ro" -v "$SAMPLES:/samples:ro" \
-    "$IMG" /src/tools/packaging/install-test.sh /dist /samples
+    "$IMG" sh -c '[ ! -e /etc/alpine-release ] || apk add -q bash; exec bash /src/tools/packaging/install-test.sh /dist /samples'
 fi
 
 DIST=${1:?dist dir}; SAMPLES=${2:?samples dir}
@@ -45,6 +46,7 @@ for id in $ID ${ID_LIKE:-}; do
     fedora|rhel) FAMILY=dnf; break ;;
     suse|opensuse*) FAMILY=zypper; break ;;
     arch) FAMILY=pacman; break ;;
+    alpine) FAMILY=apk; break ;;
   esac
 done
 [ -n "$FAMILY" ] || fail "unknown distribution $ID"
@@ -57,6 +59,7 @@ pm_install() {  # files or package names, without weak dependencies
     dnf) dnf install -y -q --setopt=install_weak_deps=False --nogpgcheck "$@" ;;
     zypper) zypper -n -q install --no-recommends --allow-unsigned-rpm "$@" ;;
     pacman) pacman -U --noconfirm --needed "$@" ;;
+    apk) apk add -q --allow-untrusted "$@" ;;
   esac
 }
 pm_remove() {
@@ -65,6 +68,7 @@ pm_remove() {
     dnf) dnf remove -y -q "$@" ;;
     zypper) zypper -n -q remove "$@" ;;
     pacman) pacman -R --noconfirm "$@" ;;
+    apk) apk del -q "$@" ;;
   esac
 }
 # What desktops already have and the portable formats rely on.
@@ -80,9 +84,10 @@ pm_desktop_base() {
 # running the program (what ldd does, also where ldd is not installed).
 libraries() {
   local out
-  out=$(LD_TRACE_LOADED_OBJECTS=1 "$1") || fail "the loader could not list the libraries of $1"
+  # musl's loader does it when called as ldd.
+  if [ "$FAMILY" = apk ]; then out=$(ldd "$1" 2>&1); else out=$(LD_TRACE_LOADED_OBJECTS=1 "$1"); fi || fail "the loader could not list the libraries of $1"
   echo "$out"
-  ! grep -q 'not found' <<<"$out" || fail "$1 needs libraries this system does not have"
+  ! grep -qE 'not found|Error loading' <<<"$out" || fail "$1 needs libraries this system does not have"
 }
 # The desktop files point at programs that exist.
 desktop_files() {
@@ -105,6 +110,7 @@ case $FAMILY in
   deb) PKG=$(one "rustyoffice_*_$DEB.deb"); NAME=rustyoffice ;;
   dnf|zypper) PKG=$(one "rustyoffice-*.$ARCH.rpm"); NAME=rustyoffice ;;
   pacman) PKG=$(one "rustyoffice-bin-*-$ARCH.pkg.tar.zst"); NAME=rustyoffice-bin ;;
+  apk) PKG=$(one "rustyoffice-*-alpine-$ARCH.apk"); NAME=rustyoffice ;;
 esac
 step "Install $(basename "$PKG")"
 cp "$PKG" /tmp/ && pm_install "/tmp/$(basename "$PKG")"
@@ -117,6 +123,11 @@ desktop_files /usr/share/applications
 pm_remove "$NAME"
 [ ! -e /usr/bin/rustyoffice ] && [ ! -e /usr/bin/rustywriter ] || fail "removing the package left the programs behind"
 end
+
+if [ "$FAMILY" = apk ]; then
+  echo "INSTALL TEST OK: $PRETTY_NAME ($ARCH)"
+  exit
+fi
 
 TAR=$(one "rustyoffice-*-linux-$ARCH.tar.gz")
 step "Portable $(basename "$TAR")"
