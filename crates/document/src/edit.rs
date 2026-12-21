@@ -10,6 +10,8 @@ mod changes;
 mod letter_case;
 pub use letter_case::LetterCase;
 mod brush;
+mod lists;
+pub use lists::{bullet_library, chapter_library, number_library, ListLevel, ListLevels};
 pub use brush::Brush;
 mod compare;
 mod comments;
@@ -209,11 +211,14 @@ const PPR_ORDER: &[&str] = &[
     "suppressOverlap", "jc", "textDirection", "textAlignment", "textboxTightWrap", "outlineLvl", "divId", "cnfStyle", "rPr", "sectPr", "pPrChange",
 ];
 /// Internal name, display name, and properties if it has to be created.
-const STYLES: [(&str, &str, &str, &str); 8] = [
+const STYLES: [(&str, &str, &str, &str); 11] = [
     ("normal", "Normal", "", ""),
     ("heading 1", "Título 1", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"360\" w:after=\"80\"/><w:outlineLvl w:val=\"0\"/>", "<w:color w:val=\"1F4E79\"/><w:sz w:val=\"36\"/><w:szCs w:val=\"36\"/>"),
     ("heading 2", "Título 2", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"240\" w:after=\"80\"/><w:outlineLvl w:val=\"1\"/>", "<w:color w:val=\"1F4E79\"/><w:sz w:val=\"30\"/><w:szCs w:val=\"30\"/>"),
     ("heading 3", "Título 3", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"200\" w:after=\"60\"/><w:outlineLvl w:val=\"2\"/>", "<w:b/><w:bCs/><w:color w:val=\"1F4E79\"/><w:sz w:val=\"25\"/><w:szCs w:val=\"25\"/>"),
+    ("heading 4", "Título 4", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"160\" w:after=\"40\"/><w:outlineLvl w:val=\"3\"/>", "<w:b/><w:bCs/><w:i/><w:iCs/><w:color w:val=\"1F4E79\"/><w:sz w:val=\"23\"/><w:szCs w:val=\"23\"/>"),
+    ("heading 5", "Título 5", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"140\" w:after=\"40\"/><w:outlineLvl w:val=\"4\"/>", "<w:color w:val=\"1F4E79\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/>"),
+    ("heading 6", "Título 6", "<w:keepNext/><w:keepLines/><w:spacing w:before=\"140\" w:after=\"40\"/><w:outlineLvl w:val=\"5\"/>", "<w:i/><w:iCs/><w:color w:val=\"1F4E79\"/><w:sz w:val=\"22\"/><w:szCs w:val=\"22\"/>"),
     ("title", "Título", "<w:spacing w:after=\"120\"/><w:contextualSpacing/>", "<w:sz w:val=\"56\"/><w:szCs w:val=\"56\"/>"),
     ("subtitle", "Subtítulo", "<w:spacing w:after=\"160\"/>", "<w:color w:val=\"595959\"/><w:sz w:val=\"28\"/><w:szCs w:val=\"28\"/>"),
     ("caption", "Leyenda", "<w:spacing w:before=\"60\" w:after=\"200\"/>", "<w:i/><w:iCs/><w:color w:val=\"44546A\"/><w:sz w:val=\"18\"/><w:szCs w:val=\"18\"/>"),
@@ -2024,6 +2029,7 @@ impl Editor {
         let name = if n.starts_with("heading") { n.to_string() } else { format!("{}{}", n[..1].to_uppercase(), &n[1..]) };
         let s = format!("<w:style xmlns:w=\"{W}\" w:type=\"paragraph\" w:styleId=\"{id}\"><w:name w:val=\"{name}\"/>{base}<w:qFormat/><w:pPr>{}</w:pPr><w:rPr>{}</w:rPr></w:style>", e.2, e.3);
         self.insert_style(&s)?;
+        self.number_new_heading(n, &id)?;
         Ok(id)
     }
     fn next_style(&mut self, id: &str) -> Option<String> {

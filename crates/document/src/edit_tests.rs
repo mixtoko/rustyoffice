@@ -892,3 +892,77 @@ fn copy_the_format() {
     assert_eq!(texts(&e), ["rojo entero", "uno dos tres", "otro más"]);
     assert!(!e.is_modified());
 }
+
+fn marks(e: &Editor) -> Vec<String> {
+    let mut v = vec![];
+    for s in &e.doc.sections {
+        paragraphs(&s.blocks, &mut |p| v.push(p.mark.as_ref().map(|m| m.text.clone()).unwrap_or_default()));
+    }
+    v
+}
+
+#[test]
+fn lists_to_choose() {
+    let mut e = editor_with(&["uno", "dos", "tres", "fuera"].map(p).concat());
+    let all = (pos_at(&e, 0, 0), pos_at(&e, 2, 1));
+    let one = |e: &Editor, n| (pos_at(e, n, 0), pos_at(e, n, 0));
+    e.set_list(all, &number_library()[1]).unwrap();
+    assert_eq!(marks(&e), ["1)", "2)", "3)", ""]);
+    e.paragraphs_with(one(&e, 1), &ParaFormat::Level(1)).unwrap();
+    assert_eq!(marks(&e), ["1)", "a)", "2)", ""]);
+    // With just the cursor, the whole list changes and each keeps its level.
+    e.set_list(one(&e, 2), &number_library()[3]).unwrap();
+    assert_eq!(marks(&e), ["1.", "1.1.", "2.", ""]);
+    // The next one goes on from it.
+    e.set_list(one(&e, 3), &number_library()[3]).unwrap();
+    assert_eq!(marks(&e), ["1.", "1.1.", "2.", "3."]);
+    // Made to measure, on top of what there is.
+    let (mut l, n) = e.list_levels(pos_at(&e, 1, 0).p).unwrap();
+    assert_eq!((n, &l), (1, &number_library()[3]));
+    l[1] = ListLevel { format: "upperRoman".into(), text: "Art. %2 -".into(), start: 4, left: 90., hanging: 30. };
+    e.set_list(one(&e, 1), &l).unwrap();
+    assert_eq!(marks(&e), ["1.", "Art. IV -", "2.", "3."]);
+    let q = e.paragraph(pos_at(&e, 1, 0).p).unwrap();
+    assert_eq!((q.prop.left, q.prop.first_line), (90., -30.));
+    e.set_list(one(&e, 0), &bullet_library()[5]).unwrap();
+    assert_eq!(marks(&e), ["✓", "–", "✓", "✓"]);
+    // Saved and read again.
+    let f = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!(marks(&f), marks(&e));
+    e.undo(false);
+    e.undo(false);
+    assert_eq!(marks(&e), ["1.", "1.1.", "2.", "3."]);
+}
+
+#[test]
+fn numbering_of_headings() {
+    let mut e = editor_with(&["Uno", "texto", "Dos", "Tres", "Cuatro"].map(p).concat());
+    let one = |e: &Editor, n| (pos_at(e, n, 0), pos_at(e, n, 0));
+    let style = |e: &mut Editor, n: usize, name: &str| {
+        let k = e.styles().into_iter().find(|s| s.1 == name).unwrap().0;
+        e.paragraphs_with(one(e, n), &ParaFormat::Style(k)).unwrap();
+    };
+    style(&mut e, 0, "Título 1");
+    style(&mut e, 2, "Título 2");
+    style(&mut e, 4, "Título 1");
+    assert!(e.chapters().is_none());
+    let s = one(&e, 0);
+    e.set_chapters(s, Some(&chapter_library("Capítulo")[0])).unwrap();
+    assert_eq!(marks(&e), ["1", "", "1.1", "", "2"]);
+    // Styles made afterwards are numbered too.
+    style(&mut e, 3, "Título 3");
+    assert_eq!(marks(&e), ["1", "", "1.1", "1.1.1", "2"]);
+    style(&mut e, 3, "Título 4");
+    assert_eq!(marks(&e)[3], "1.1.1.1");
+    assert_eq!(e.chapters().unwrap(), chapter_library("Capítulo")[0]);
+    e.set_chapters(s, Some(&chapter_library("Capítulo")[2])).unwrap();
+    assert_eq!(marks(&e)[..3], ["Capítulo 1", "", "1.1"]);
+    let f = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!(marks(&f), marks(&e));
+    e.set_chapters(s, None).unwrap();
+    assert!(marks(&e).iter().all(String::is_empty) && e.chapters().is_none());
+    e.undo(false);
+    assert_eq!(marks(&e)[4], "Capítulo 2");
+    while e.undo(false).is_some() {}
+    assert!(!e.is_modified() && marks(&e).iter().all(String::is_empty));
+}
