@@ -58,6 +58,9 @@ pub struct Imported {
     pub shapes: usize,
     /// Elements left out (text, images, `use`...).
     pub skipped: usize,
+    /// What the file shows, from the corner of its shapes, in CSS pixels (left, top, width and
+    /// height), if it says it.
+    pub view: Option<[f64; 4]>,
 }
 
 /// Reads an SVG file.
@@ -100,7 +103,15 @@ pub fn import(svg: &[u8]) -> Result<Imported, String> {
         return Err("el SVG no tiene formas que se puedan importar".into());
     }
     let n = r.shapes.len();
-    Ok(Imported { odg: odg(&r.shapes), shapes: n, skipped: r.skipped })
+    let view = match (vb.get(2..4), w, h) {
+        (Some(v), Some(w), Some(h)) if base != ID || v[0] > 0. && v[1] > 0. => Some([(v[0] * base[0] - w) / 2., (v[1] * base[0] - h) / 2., w, h]),
+        (Some(v), ..) if v[0] > 0. && v[1] > 0. => Some([0., 0., v[0] * base[0], v[1] * base[0]]),
+        (_, Some(w), Some(h)) => Some([0., 0., w, h]),
+        _ => None,
+    };
+    let corner = corner(&r.shapes);
+    let view = view.map(|v| [v[0] - corner.0, v[1] - corner.1, v[2], v[3]]);
+    Ok(Imported { odg: odg(&r.shapes), shapes: n, skipped: r.skipped, view })
 }
 
 fn local(n: &str) -> &str {
@@ -565,6 +576,23 @@ fn arc(v: &mut Vec<Sec>, p0: (f64, f64), p1: (f64, f64), mut rx: f64, mut ry: f6
 }
 
 /// The ODG with each shape as a `draw:path`, on a page as large as the drawing.
+/// Left and top end of the points of all the shapes.
+fn corner(shapes: &[Shape]) -> (f64, f64) {
+    let mut c = (f64::MAX, f64::MAX);
+    let mut see = |x: f64, y: f64| c = (c.0.min(x), c.1.min(y));
+    for g in shapes.iter().flat_map(|s| &s.segs) {
+        match *g {
+            Sec::M(x, y) | Sec::L(x, y) => see(x, y),
+            Sec::C(a, b, c, d, x, y) => {
+                see(a, b);
+                see(c, d);
+                see(x, y);
+            }
+            Sec::Z => {}
+        }
+    }
+    c
+}
 fn odg(shapes: &[Shape]) -> Vec<u8> {
     let pts = |s: &Shape| -> Vec<(f64, f64)> {
         s.segs.iter().flat_map(|g| match *g {

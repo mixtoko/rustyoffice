@@ -9,6 +9,7 @@ mod lists;
 mod brush;
 mod clipboard;
 mod clip_io;
+mod pictures;
 mod common;
 mod gallery;
 mod preferences;
@@ -68,6 +69,7 @@ use std::sync::Arc;
 use file::After;
 pub(crate) use bar::Appearance;
 pub(crate) use impress::MEDIA_EXTENSIONS;
+pub(crate) use pictures::IMAGE_EXTENSIONS;
 use bar::{op, rule};
 
 pub enum Event {

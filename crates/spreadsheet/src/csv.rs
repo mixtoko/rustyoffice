@@ -663,12 +663,12 @@ mod tests {
     }
     #[test]
     fn decimal_comma() {
-        assert_eq!(separator("1,5;2,5;3,5\n4,5;5,5;6,5\n"), b';');
-        assert_eq!(separator("1,5;2,5;3,5"), b';');
-        assert_eq!(separator("a,b,c\n\"x;y\",2,3\n"), b',');
-        assert_eq!(separator("a;b\n\n1;2\n"), b';');
-        assert_eq!(separator(&"1,25;2,25;3\n".repeat(20_000)), b';');
-        assert_eq!(separator("a\tb\n1,2\t3\n"), b'\t');
+        assert_eq!(separator("1,5;2,5;3,5\n4,5;5,5;6,5\n", false), b';');
+        assert_eq!(separator("1,5;2,5;3,5", false), b';');
+        assert_eq!(separator("a,b,c\n\"x;y\",2,3\n", false), b',');
+        assert_eq!(separator("a;b\n\n1;2\n", false), b';');
+        assert_eq!(separator(&"1,25;2,25;3\n".repeat(20_000), false), b';');
+        assert_eq!(separator("a\tb\n1,2\t3\n", false), b'\t');
     }
     #[test]
     fn separators_and_quotes() {

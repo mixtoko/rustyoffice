@@ -50,10 +50,6 @@ pub trait Screen {
     fn order(&mut self, _: &str) -> Option<WindowCommand> {
         None
     }
-    /// Whether Insert > Image may offer SVG files for tab `id` (only slides and drawings take them).
-    fn inserts_svg(&self, _id: u64) -> bool {
-        false
-    }
     /// Pastes from the clipboard, choosing among the formats it has.
     fn paste_from(&mut self, c: &mut dyn crate::clip::Source) {
         if let Some(s) = c.text() {
@@ -174,9 +170,6 @@ impl Screen for App {
     }
     fn paste(&mut self, s: &str) {
         App::paste(self, s)
-    }
-    fn inserts_svg(&self, id: u64) -> bool {
-        App::inserts_svg(self, id)
     }
     fn paste_from(&mut self, c: &mut dyn crate::clip::Source) {
         App::paste_from(self, c)
@@ -491,9 +484,8 @@ impl<P: Screen> Frame<P> {
             }
             Some(WindowCommand::Image(id)) => {
                 let em = self.sender.clone();
-                let types: &[&str] = if self.app.inserts_svg(id) { &["png", "jpg", "jpeg", "gif", "bmp", "svg"] } else { &["png", "jpg", "jpeg", "gif", "bmp"] };
                 std::thread::spawn(move || {
-                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar imagen")).add_filter(crate::lang::tr("Imágenes"), types).pick_file() {
+                    if let Some(r) = rfd::FileDialog::new().set_title(crate::lang::tr("Insertar imagen")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_file() {
                         em(Event::Image(id, r))
                     }
                 });

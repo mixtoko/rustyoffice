@@ -126,7 +126,6 @@ fn tables_image_and_replace() {
     std::fs::write(&r, png).unwrap();
     b.key_with(Key::End, true, false);
     let Some(WindowCommand::Image(id)) = b.app.make(Action::Image) else { panic!() };
-    assert!(!b.app.inserts_svg(id), "Writer does not import SVG");
     b.app.handle_event(Event::Image(id, r.clone()));
     b.typed("pie antes");
     std::fs::remove_file(r).unwrap();

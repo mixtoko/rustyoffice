@@ -1170,16 +1170,7 @@ impl App {
         if self.background_image_from(&path) || self.import_svg(&path) {
             return;
         }
-        let read_back = (|| {
-            let m = std::fs::metadata(&path).map_err(|e| e.to_string())?;
-            if m.len() > 50 << 20 {
-                return Err("la imagen es demasiado grande".to_string());
-            }
-            let b = std::fs::read(&path).map_err(|e| e.to_string())?;
-            let (w, h, ext) = render::image_size(&b).ok_or("ese archivo no es una imagen PNG, JPEG, GIF o BMP")?;
-            Ok((b, w, h, ext))
-        })();
-        match read_back {
+        match super::pictures::plain_image(&path) {
             Ok((b, w, h, ext)) => {
                 self.with_slides(|v, _| {
                     v.leave_text();
