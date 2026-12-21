@@ -238,7 +238,8 @@ impl Content for FillSeries {
         f.push(vec![rot("Valor inicial "), Control::TextField { id: 3, width: 180. }]);
         f.push(vec![rot("Incremento  "), Control::TextField { id: 1, width: 180. }]);
         f.push(vec![rot("Límite          "), Control::TextField { id: 2, width: 180. }]);
-        f.push(vec![Control::Muted("Sin valor inicial, empieza en la primera celda de lo elegido. Sin límite, llena lo elegido.".into())]);
+        f.push(vec![Control::Muted("Sin valor inicial, empieza en la primera celda de lo elegido.".into())]);
+        f.push(vec![Control::Muted("Sin límite, llena lo elegido.".into())]);
         f
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {

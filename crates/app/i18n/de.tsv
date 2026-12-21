@@ -2652,7 +2652,8 @@ Insertar filas enteras	Ganze Zeilen einfügen
 Autorrelleno	Automatisch ausfüllen
 El valor inicial tiene que ser un número o una fecha	Der Startwert muss eine Zahl oder ein Datum sein
 Sigue lo que empiezan las primeras celdas: números, fechas, días, meses…	Setzt fort, was die ersten Zellen beginnen: Zahlen, Daten, Tage, Monate…
-Sin valor inicial, empieza en la primera celda de lo elegido. Sin límite, llena lo elegido.	Ohne Startwert beginnt es in der ersten ausgewählten Zelle. Ohne Grenze wird die Auswahl gefüllt.
+Sin valor inicial, empieza en la primera celda de lo elegido.	Ohne Startwert beginnt es in der ersten ausgewählten Zelle.
+Sin límite, llena lo elegido.	Ohne Grenze wird die Auswahl gefüllt.
 Valor inicial 	Startwert 
 Desplazar celdas	Zellen verschieben
 No desplazar	Nicht verschieben

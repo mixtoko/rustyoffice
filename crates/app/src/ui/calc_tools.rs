@@ -154,6 +154,11 @@ impl App {
             "split" => self.calc_act(CalcAct::Split),
             "function-wizard" => self.open_function_wizard(),
             "sort" => self.dialog_action(Act::Open(Open::Sort)),
+            "cells" => self.cells_op(super::calc_cells::CellsOp::Menu),
+            "insert-cells" => self.cells_op(super::calc_cells::CellsOp::Insert),
+            "row-height" => self.cells_op(super::calc_cells::CellsOp::Size(true)),
+            "series" => self.dialog_action(Act::Open(Open::Series)),
+            "formulas" => self.cells_op(super::calc_cells::CellsOp::Formulas),
             _ => {}
         }
         None

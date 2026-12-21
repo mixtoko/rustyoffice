@@ -2652,7 +2652,8 @@ Insertar filas enteras	Inserisci righe intere
 Autorrelleno	Riempimento automatico
 El valor inicial tiene que ser un número o una fecha	Il valore iniziale deve essere un numero o una data
 Sigue lo que empiezan las primeras celdas: números, fechas, días, meses…	Continua ciò che iniziano le prime celle: numeri, date, giorni, mesi…
-Sin valor inicial, empieza en la primera celda de lo elegido. Sin límite, llena lo elegido.	Senza valore iniziale parte dalla prima cella selezionata. Senza limite riempie la selezione.
+Sin valor inicial, empieza en la primera celda de lo elegido.	Senza valore iniziale parte dalla prima cella selezionata.
+Sin límite, llena lo elegido.	Senza limite riempie la selezione.
 Valor inicial 	Valore iniziale 
 Desplazar celdas	Sposta le celle
 No desplazar	Non spostare
