@@ -1,5 +1,5 @@
 # Messages of the engines (warnings and errors): Spanish<TAB>English. `{}` stands for any text.
-# Languages other than Spanish show these in English. tools/i18n_extract.py --engine lists the missing ones.
+# The other languages have their own table here, with the same Spanish keys. tools/i18n_extract.py lists the missing ones.
 # Files
 El archivo está dañado ({}).	The file is damaged ({}).
 El archivo está dañado o no es válido: {}.	The file is damaged or not valid: {}.

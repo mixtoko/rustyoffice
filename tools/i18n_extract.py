@@ -274,6 +274,7 @@ def revisar_idioma(codigo, ruta, claves_en):
     mal, vistas = [], set()
     superpuesta = '-' in codigo
     for es, tr, n in lineas_tabla(ruta):
+        es = es.replace('\\\\', '\0').replace('\\n', '\n').replace('\0', '\\')  # same unescaping as leer_tabla
         if es in vistas:
             mal.append((es, f'line {n}: duplicate'))
         vistas.add(es)
