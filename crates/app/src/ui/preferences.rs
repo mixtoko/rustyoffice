@@ -15,6 +15,8 @@ pub(super) struct Pref {
     /// 0 light, 1 dark, 2 the desktop's.
     theme: u8,
     contrast: bool,
+    /// The shortcuts of LibreOffice in Spanish instead of the usual ones.
+    libre_keys: bool,
     lang: String,
     /// Installed dictionaries, as `es-ES`.
     langs: Vec<String>,
@@ -76,6 +78,7 @@ impl App {
             auto: a.autosave(),
             theme,
             contrast: super::tools::contrast::height(),
+            libre_keys: a.value(keys::KEY) == Some("libreoffice"),
             lang,
             langs,
             inches: a.units() == settings::Units::Inches,
@@ -133,6 +136,7 @@ impl App {
             Op::PrefsAutocorrect => p.autocorrect = !p.autocorrect,
             Op::PrefsTheme(t) => p.theme = t.min(2),
             Op::PrefsContrast => p.contrast = !p.contrast,
+            Op::PrefsKeys => p.libre_keys = !p.libre_keys,
             Op::PrefInches(s) => p.inches = s,
             Op::Minutes(i) => p.minutes = MINUTES.get(i as usize).copied().unwrap_or(p.minutes),
             Op::Lang(i) => p.lang = p.langs.get(i as usize).cloned().unwrap_or_default(),
@@ -181,7 +185,13 @@ impl App {
             } else {
                 a.remove(super::tools::contrast::KEY);
             }
+            if p.libre_keys {
+                a.set(keys::KEY, "libreoffice");
+            } else {
+                a.remove(keys::KEY);
+            }
         });
+        self.libre_keys.set(Some(p.libre_keys));
         super::tools::contrast::set(p.contrast);
         // The interface speaks the new language from the next frame (RUSTYOFFICE_LANG still wins).
         if p.ui_lang != p.ui_lang_before && std::env::var_os("RUSTYOFFICE_LANG").is_none() {
@@ -235,13 +245,15 @@ impl App {
         let Some(Dialog::Preferences(p)) = &self.common.dialog else { return };
         let (name, minutes, auto, theme, lang, inches, font, size, check, autoc, regional) =
             (p.name.clone(), p.minutes, p.auto, p.theme, p.lang.clone(), p.inches, p.font.clone(), p.size, p.check, p.autocorrect, p.regional);
-        let contrast = p.contrast;
+        let (contrast, libre_keys) = (p.contrast, p.libre_keys);
         const ROW_H: f32 = 36.;
         let ui_lang = p.ui_lang;
         // The label column fits the longest label (German ones run long).
         let tags = ["Tu nombre", "Copia de recuperación", "Tema", "Idioma del corrector", "Unidades", "Letra de los nuevos", "Idioma de la interfaz", "Configuración regional"];
         let col = tags.iter().map(|s| self.width(s, SIZE, false)).fold(176f32, f32::max) + 12.;
-        let (w, h) = (412. + col, 56. + 12. * ROW_H + 66.);
+        // The other languages only have those of LibreOffice.
+        let choose_keys = ui_lang.unwrap_or_else(crate::lang::system_default) == crate::lang::Lang::Es;
+        let (w, h) = (412. + col, 56. + if choose_keys { 13. } else { 12. } * ROW_H + 66.);
         let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Preferencias", t);
         let (xl, xc) = (x + 22., x + 22. + col);
         let row = |i: f32| y + 56. + i * ROW_H;
@@ -281,6 +293,9 @@ impl App {
         // Numbers, dates and function names in spreadsheets.
         tag(self, o, "Configuración regional", 11.);
         self.dropdown(o, &regional_text(regional), xc, row(11.), 300., Action::Common(Op::MenuRegional), t);
+        if choose_keys {
+            self.dialog_check(o, "Los atajos de teclado de LibreOffice", xc, row(12.), libre_keys, Action::Common(Op::PrefsKeys), t);
+        }
         let yb = y + h - 46.;
         let mut bx = x + w - 20.;
         for (s, a, primary) in [("Cancelar", Op::Close, false), ("Aceptar", Op::PrefsAccept, true)] {
@@ -335,6 +350,16 @@ mod tests {
         b.action(Action::Common(Op::PrefsAccept));
         assert!(b.app.common.dialog.is_none());
         assert!(b.app.dark, "el tema se aplica al aceptar");
+        b.app.make(Action::Common(Op::Preferences));
+        b.paint();
+        b.action(Action::Common(Op::PrefsKeys));
+        b.action(Action::Common(Op::PrefsAccept));
+        assert!(b.app.libreoffice_keys());
+        // Tests do not save the settings: it opens again without it.
+        b.app.make(Action::Common(Op::Preferences));
+        b.paint();
+        b.action(Action::Common(Op::PrefsAccept));
+        assert!(!b.app.libreoffice_keys());
         // High contrast: ticked, accepted, painted with it.
         b.app.make(Action::Common(Op::Preferences));
         b.paint();

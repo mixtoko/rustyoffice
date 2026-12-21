@@ -178,6 +178,7 @@ impl App {
         }
         if over {
             self.help = Some((help(a), x, c[1] + c[3]));
+            self.help_keys = self.keys_of(a);
         }
         super::access::pressed(c, active);
         self.areas.push((c, a));
@@ -317,11 +318,16 @@ impl App {
     }
     /// What the button under the mouse does.
     pub(super) fn paint_help(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
+        let keys = std::mem::take(&mut self.help_keys);
         let Some((s, x, y)) = self.help.take().filter(|a| !a.0.is_empty() && self.menu.is_none()) else { return };
-        let w = self.width(s, 13., false) + 14.;
+        let mut s = std::borrow::Cow::Borrowed(crate::lang::tr(s));
+        if !keys.is_empty() {
+            s = format!("{s} ({})", crate::lang::shortcut(keys)).into();
+        }
+        let w = self.raw_width(&s, 13., false) + 14.;
         let x = x.min(aw - w - 4.).max(2.);
         o.push(Command::Rect { x, y: y + 8., w, h: 22., color: t.text });
-        self.label(o, s, x + 7., y + 19., 13., t.bar, false);
+        self.raw_label(o, &s, x + 7., y + 19., 13., t.bar, false);
     }
 
     // ---------- Menus ----------
@@ -440,7 +446,11 @@ impl App {
             o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));
         };
         match m.what {
-            List::Options(v) => {
+            List::Options(mut v) => {
+                // The real shortcuts, in this language.
+                for x in &mut v {
+                    x.shortcut = self.shown_keys(x.order, x.shortcut);
+                }
                 let mut w = 120f32;
                 for x in &v {
                     let a = if x.shortcut.is_empty() { 0. } else { self.width(&crate::lang::shortcut(x.shortcut), 13., false) + 24. };
@@ -664,11 +674,11 @@ pub(crate) struct Appearance {
 
 pub(super) fn help(a: Action) -> &'static str {
     match a {
-        Action::Undo => "Deshacer (Ctrl+Z)",
-        Action::Redo => "Rehacer (Ctrl+Y)",
-        Action::Bold => "Negrita (Ctrl+N)",
-        Action::Italic => "Cursiva (Ctrl+K)",
-        Action::Underline => "Subrayado (Ctrl+U)",
+        Action::Undo => "Deshacer",
+        Action::Redo => "Rehacer",
+        Action::Bold => "Negrita",
+        Action::Italic => "Cursiva",
+        Action::Underline => "Subrayado",
         Action::MenuColor(false) => "Color de la letra",
         Action::MenuColor(true) => "Color de fondo",
         Action::BordersMenu => "Bordes",

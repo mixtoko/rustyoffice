@@ -234,6 +234,10 @@ impl Kind {
 const NO_TAB: u64 = u64::MAX;
 
 impl Dialog {
+    #[cfg(test)]
+    pub fn content(&self) -> &dyn Content {
+        &*self.what
+    }
     pub fn new(tab: u64, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) -> Dialog {
         let fields = fields.into_iter().map(|(i, s)| (i, TextField::new(&s))).collect();
         let mut d = Dialog { tab, what, fields, focus, from: HashMap::new(), note: None, order: vec![], bboxes: HashMap::new(), previous: None, next: None, close: false, returns: None, only_on_top: false };
@@ -289,7 +293,7 @@ impl App {
         self.dialog = Some(Dialog::new(p.id, what, fields, focus));
     }
     /// A dialog that does not need an open file.
-    fn open_free_dialog(&mut self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) {
+    pub(super) fn open_free_dialog(&mut self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) {
         self.menu = None;
         self.dialog = Some(Dialog::new(self.tabs.get(self.current).map_or(NO_TAB, |p| p.id), what, fields, focus));
     }
@@ -725,7 +729,15 @@ impl App {
                     } else if inside(q, self.mouse.0, self.mouse.1) {
                         o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: t.over });
                     }
-                    self.clipped(o, s, q[0] + 6., q[1] + 11., q[2] - 14., SIZE, t.text);
+                    // What goes after a tab, at the right.
+                    let (s, right) = s.split_once('\t').unwrap_or((s, ""));
+                    let mut room = q[2] - 14.;
+                    if !right.is_empty() {
+                        let rw = self.raw_width(right, SIZE, false);
+                        self.raw_label(o, right, q[0] + q[2] - rw - 12., q[1] + 11., SIZE, t.muted, false);
+                        room -= rw + 14.;
+                    }
+                    self.clipped(o, s, q[0] + 6., q[1] + 11., room, SIZE, t.text);
                     self.areas.push((q, Action::Dialog(Act::Choose(id, k as u16))));
                 }
                 if n > rows {

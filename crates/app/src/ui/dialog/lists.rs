@@ -150,7 +150,7 @@ impl Content for Form {
         }
         right.push(vec![tag("Texto a (cm)"), Control::TextField { id: LEFT, width: 60. }, tag("Número antes (cm)"), Control::TextField { id: HANGING, width: 60. }]);
         right.push(vec![Control::Marks((0..9).map(|i| (now[i].left - now[i].hanging, now[i].left, first_mark(&now, i), i == self.level)).collect())]);
-        let names = (1..=9).map(|n| if self.chapters { trf!("Título {}", n) } else { trf!("Nivel {}", n) }).collect();
+        let names = (1..=9).map(|n| if self.chapters { format!("{} {n}", crate::lang::trc("nivel", "Título")) } else { trf!("Nivel {}", n) }).collect();
         rows.push(vec![Control::List { id: LEVEL, width: 120., rows: 9, options: names, selected: self.level }, Control::Column(450., right)]);
         rows
     }

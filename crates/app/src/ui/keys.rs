@@ -1,0 +1,519 @@
+//! Keyboard shortcuts: one table says what each combination does, what the menus and tooltips
+//! show and what Help > Keyboard shortcuts lists. Each interface language has those of
+//! LibreOffice; in Spanish, the ones people already use here can be kept or changed for them.
+//!
+//! What is not in the table (or says `Elsewhere`) is still handled by each part of the program.
+use super::*;
+use super::dialog::{Act, Content, Control, Dialog, Open};
+use super::writer::Extra;
+use super::writer_layout::Am;
+use crate::lang::Lang;
+
+/// Setting with the choice in Spanish: `libreoffice` or nothing.
+pub(super) const KEY: &str = "atajos";
+
+/// What has no action of its own.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Do {
+    Replace,
+    /// Heading of this level, or with 0 the normal text.
+    Heading(u8),
+    RemoveList,
+    /// The list of shortcuts.
+    Help,
+}
+/// Where a shortcut works.
+#[derive(Clone, Copy, PartialEq, Debug)]
+enum At {
+    All,
+    Writer,
+    Sheet,
+    Slides,
+    /// Where letters have every format (see `App::has_letters_menu`).
+    Letters,
+}
+use At::*;
+struct Entry(At, &'static str, Action, &'static str);
+/// The key does something, but another part of the program sees to it.
+const ELSEWHERE: Action = Action::Bar(false);
+
+const LEFT: Action = Action::HAlign(0);
+const CENTER: Action = Action::HAlign(1);
+const RIGHT: Action = Action::HAlign(2);
+const JUSTIFY: Action = Action::HAlign(3);
+const REPLACE: Action = Action::Keys(Do::Replace);
+const SUPER: Action = Action::Letters(letters::Op::Position(1));
+const SUB: Action = Action::Letters(letters::Op::Position(-1));
+const DOUBLE: Action = Action::Letters(letters::Op::DoubleUnderline);
+const SMALL_CAPS: Action = Action::Letters(letters::Op::SmallCaps);
+const fn heading(n: u8) -> Action {
+    Action::Keys(Do::Heading(n))
+}
+
+/// Spanish as this program has always had it, plus what was missing.
+const SPANISH: &[Entry] = &[
+    Entry(All, "Ctrl+S", Action::Save, "Guardar"),
+    Entry(All, "Ctrl+G", Action::Save, "Guardar"),
+    Entry(All, "Ctrl+L", REPLACE, "Reemplazar"),
+    Entry(All, "Ctrl+H", REPLACE, "Reemplazar"),
+    Entry(All, "Ctrl+N", Action::Bold, "Negrita"),
+    Entry(All, "Ctrl+B", Action::Bold, "Negrita"),
+    Entry(All, "Ctrl+K", Action::Italic, "Cursiva"),
+    Entry(All, "Ctrl+I", Action::Italic, "Cursiva"),
+    Entry(All, "Ctrl+U", Action::Underline, "Subrayado"),
+    Entry(Writer, "Ctrl+Mayús+L", LEFT, "Alinear a la izquierda"),
+    Entry(Slides, "Ctrl+Mayús+L", LEFT, "Alinear a la izquierda"),
+    Entry(All, "Ctrl+T", CENTER, "Centrar"),
+    Entry(All, "Ctrl+E", CENTER, "Centrar"),
+    Entry(Writer, "Ctrl+1", heading(1), "Título 1"),
+    Entry(Writer, "Ctrl+2", heading(2), "Título 2"),
+    Entry(Writer, "Ctrl+3", heading(3), "Título 3"),
+    Entry(Writer, "Ctrl+4", heading(4), "Título 4"),
+];
+/// Spanish as LibreOffice has it.
+const SPANISH_LIBREOFFICE: &[Entry] = &[
+    Entry(All, "Ctrl+U", Action::NewCustom, "Nuevo"),
+    Entry(All, "Ctrl+A", Action::Open, "Abrir"),
+    Entry(All, "Ctrl+G", Action::Save, "Guardar"),
+    Entry(All, "Ctrl+B", Action::Find, "Buscar"),
+    Entry(All, "Ctrl+Alt+B", REPLACE, "Reemplazar"),
+    Entry(All, "Ctrl+E", Action::All, "Seleccionar todo"),
+    Entry(All, "Ctrl+N", Action::Bold, "Negrita"),
+    Entry(All, "Ctrl+K", Action::Italic, "Cursiva"),
+    Entry(All, "Ctrl+S", Action::Underline, "Subrayado"),
+    Entry(All, "Ctrl+L", LEFT, "Alinear a la izquierda"),
+    Entry(All, "Ctrl+T", CENTER, "Centrar"),
+];
+const FRENCH: &[Entry] = &[Entry(All, "Ctrl+G", Action::Bold, "Negrita")];
+const GERMAN: &[Entry] = &[
+    Entry(All, "Ctrl+Mayús+F", Action::Bold, "Negrita"),
+    Entry(All, "Ctrl+Mayús+K", Action::Italic, "Cursiva"),
+    Entry(All, "Ctrl+Mayús+U", Action::Underline, "Subrayado"),
+    Entry(All, "Ctrl+Alt+F", REPLACE, "Reemplazar"),
+    Entry(Writer, "Ctrl+B", JUSTIFY, "Justificar"),
+    Entry(Slides, "Ctrl+B", JUSTIFY, "Justificar"),
+    Entry(Letters, "Ctrl+H", SUPER, "Superíndice"),
+    Entry(Letters, "Ctrl+T", SUB, "Subíndice"),
+    Entry(All, "Ctrl+8", Action::Size(-1), "Letra más pequeña"),
+    Entry(All, "Ctrl+9", Action::Size(1), "Letra más grande"),
+];
+/// The ones LibreOffice has in English, which the other languages share.
+const ENGLISH: &[Entry] = &[
+    Entry(All, "Ctrl+N", Action::NewCustom, "Nuevo"),
+    Entry(All, "Ctrl+S", Action::Save, "Guardar"),
+    Entry(All, "Ctrl+H", REPLACE, "Reemplazar"),
+    Entry(All, "Ctrl+B", Action::Bold, "Negrita"),
+    Entry(All, "Ctrl+I", Action::Italic, "Cursiva"),
+    Entry(All, "Ctrl+U", Action::Underline, "Subrayado"),
+    Entry(Writer, "Ctrl+K", Action::Writer(Extra::Link), "Hipervínculo"),
+    Entry(Sheet, "Ctrl+K", Action::Dialog(Act::Open(Open::Link)), "Hipervínculo"),
+    Entry(Slides, "Ctrl+K", Action::Herr(tools::Hr::Link), "Hipervínculo"),
+    Entry(All, "Ctrl+L", LEFT, "Alinear a la izquierda"),
+    Entry(All, "Ctrl+E", CENTER, "Centrar"),
+];
+/// LibreOffice's in every language, but not where ours are kept.
+const LIBREOFFICE: &[Entry] = &[
+    Entry(Writer, "Ctrl+0", heading(0), "Texto normal"),
+    Entry(Writer, "Ctrl+1", heading(1), "Título 1"),
+    Entry(Writer, "Ctrl+2", heading(2), "Título 2"),
+    Entry(Writer, "Ctrl+3", heading(3), "Título 3"),
+    Entry(Writer, "Ctrl+4", heading(4), "Título 4"),
+    Entry(Writer, "Ctrl+5", heading(5), "Título 5"),
+];
+const COMMON: &[Entry] = &[
+    Entry(All, "Ctrl+Mayús+N", Action::NewCustom, "Nuevo"),
+    Entry(All, "Ctrl+O", Action::Open, "Abrir"),
+    Entry(All, "Ctrl+Mayús+S", Action::SaveAs, "Guardar como"),
+    Entry(All, "Ctrl+P", Action::Print, "Imprimir"),
+    Entry(All, "Ctrl+W", ELSEWHERE, "Cerrar"),
+    Entry(All, "Ctrl+Q", ELSEWHERE, "Salir"),
+    Entry(All, "Ctrl+Tab", ELSEWHERE, "Pestaña siguiente"),
+    Entry(All, "Ctrl+Z", Action::Undo, "Deshacer"),
+    Entry(All, "Ctrl+Y", Action::Redo, "Rehacer"),
+    Entry(All, "Ctrl+Mayús+Z", Action::Redo, "Rehacer"),
+    Entry(All, "Ctrl+X", Action::Cut, "Cortar"),
+    Entry(All, "Ctrl+C", Action::Copy, "Copiar"),
+    Entry(All, "Ctrl+V", Action::Paste, "Pegar"),
+    Entry(All, "Ctrl+Mayús+V", Action::PasteValues, "Pegar sin formato"),
+    Entry(All, "Ctrl+A", Action::All, "Seleccionar todo"),
+    Entry(All, "Ctrl+F", Action::Find, "Buscar"),
+    Entry(All, "F3", ELSEWHERE, "Buscar siguiente"),
+    Entry(All, "Ctrl++", ELSEWHERE, "Ampliar"),
+    Entry(All, "Ctrl+-", ELSEWHERE, "Reducir"),
+    Entry(All, "Ctrl+0", ELSEWHERE, "Tamaño real"),
+    Entry(All, "F7", ELSEWHERE, "Revisar la ortografía"),
+    Entry(All, "F10", ELSEWHERE, "Abrir los menús"),
+    Entry(All, "F6", ELSEWHERE, "Pasar de las barras al documento"),
+    // Letters.
+    Entry(All, "Ctrl+5", Action::Strike, "Tachado"),
+    Entry(Letters, "Ctrl+D", DOUBLE, "Subrayado doble"),
+    Entry(Letters, "Ctrl+Mayús+P", SUPER, "Superíndice"),
+    Entry(Letters, "Ctrl+Mayús+B", SUB, "Subíndice"),
+    Entry(Letters, "Ctrl+Mayús+K", SMALL_CAPS, "Versalitas"),
+    Entry(Letters, "Mayús+F3", Action::Letters(letters::Op::Case(None)), "Cambiar mayúsculas y minúsculas"),
+    Entry(All, "Ctrl+[", Action::Size(-1), "Letra más pequeña"),
+    Entry(All, "Ctrl+]", Action::Size(1), "Letra más grande"),
+    Entry(Writer, "Ctrl+M", Action::ClearFormat, "Quitar formato"),
+    Entry(Sheet, "Ctrl+M", Action::ClearFormat, "Quitar formato"),
+    // Paragraphs.
+    Entry(All, "Ctrl+R", RIGHT, "Alinear a la derecha"),
+    Entry(Writer, "Ctrl+J", JUSTIFY, "Justificar"),
+    Entry(Slides, "Ctrl+J", JUSTIFY, "Justificar"),
+    Entry(Writer, "F12", Action::ListText(true), "Lista numerada"),
+    Entry(Writer, "Mayús+F12", Action::ListText(false), "Lista con viñetas"),
+    Entry(Writer, "Ctrl+Mayús+F12", Action::Keys(Do::RemoveList), "Sin lista"),
+    // Text documents.
+    Entry(Writer, "Ctrl+F10", Action::WriterLayout(Am::Marks), "Marcas de formato"),
+    Entry(Writer, "Ctrl+F5", Action::WriterLayout(Am::Navigator), "Navegador"),
+    Entry(Writer, "F11", Action::WriterLayout(Am::Styles), "Estilos"),
+    Entry(Writer, "Ctrl+F7", ELSEWHERE, "Sinónimos"),
+    Entry(Writer, "Ctrl+Alt+K", Action::Writer(Extra::Link), "Hipervínculo"),
+    Entry(Writer, "Ctrl+Alt+C", Action::Writer(Extra::Comment), "Comentario"),
+    Entry(Writer, "Ctrl+Alt+F", Action::Writer(Extra::Note(false)), "Nota al pie"),
+    Entry(Writer, "Ctrl+Alt+D", Action::Writer(Extra::Note(true)), "Nota al final"),
+    Entry(Writer, "Ctrl+Mayús+C", Action::Writer(Extra::Track), "Control de cambios"),
+    Entry(Writer, "Mayús+Intro", ELSEWHERE, "Salto de línea"),
+    Entry(Writer, "Ctrl+Intro", Action::PageBreak, "Salto de página"),
+    Entry(Writer, "Ctrl+Mayús+Intro", Action::Writer(Extra::ColumnBreak), "Salto de columna"),
+    // Sheets.
+    Entry(Sheet, "Ctrl+1", Action::Dialog(Act::Open(Open::Format)), "Formato de celdas"),
+    Entry(Sheet, "Ctrl+Mayús+L", Action::Filter, "Filtro"),
+    Entry(Sheet, "Ctrl+D", ELSEWHERE, "Rellenar hacia abajo"),
+    Entry(Sheet, "Ctrl+J", ELSEWHERE, "Rellenar hacia la derecha"),
+    Entry(Sheet, "Ctrl+;", ELSEWHERE, "Fecha de hoy"),
+    Entry(Sheet, "Alt+=", ELSEWHERE, "Sumar"),
+    Entry(Sheet, "F2", ELSEWHERE, "Editar la celda"),
+    Entry(Sheet, "F4", ELSEWHERE, "Fijar la referencia ($)"),
+    Entry(Sheet, "Ctrl+F2", ELSEWHERE, "Asistente de funciones"),
+    Entry(Sheet, "Ctrl+F3", ELSEWHERE, "Nombres"),
+    Entry(Sheet, "Ctrl+Alt+K", Action::Dialog(Act::Open(Open::Link)), "Hipervínculo"),
+    Entry(Sheet, "Ctrl+Alt+C", Action::Dialog(Act::Open(Open::Note)), "Comentario"),
+    Entry(Sheet, "Mayús+F11", ELSEWHERE, "Insertar hoja"),
+    Entry(Sheet, "Ctrl+AvPág", ELSEWHERE, "Hoja siguiente"),
+    // Slides.
+    Entry(Slides, "Ctrl+M", ELSEWHERE, "Diapositiva nueva"),
+    Entry(Slides, "Ctrl+D", ELSEWHERE, "Duplicar"),
+    Entry(Slides, "Ctrl+Alt+K", Action::Herr(tools::Hr::Link), "Hipervínculo"),
+    Entry(Slides, "F5", ELSEWHERE, "Presentar"),
+    Entry(Slides, "Mayús+F5", ELSEWHERE, "Presentar desde esta diapositiva"),
+];
+
+/// If a combination, as the table writes it, is this one.
+fn is(s: &str, k: Key, m: Mods) -> bool {
+    let (mut ctrl, mut shift, mut alt, mut key) = (false, false, false, "");
+    // The last one can be `+` itself.
+    let cut = s.char_indices().next_back().and_then(|(i, _)| s[..i].rfind('+')).map_or(0, |i| i + 1);
+    for p in s[..cut].split('+').filter(|p| !p.is_empty()) {
+        match p {
+            "Ctrl" => ctrl = true,
+            "Mayús" => shift = true,
+            "Alt" => alt = true,
+            _ => key = p,
+        }
+    }
+    if key.is_empty() {
+        key = &s[cut..];
+    }
+    if (ctrl, shift, alt) != (m.ctrl, m.shift, m.alt) {
+        return false;
+    }
+    match k {
+        Key::Char(c) => {
+            let mut x = key.chars();
+            x.next().is_some_and(|x| x.to_lowercase().eq(c.to_lowercase())) && x.next().is_none()
+        }
+        Key::Enter => key == "Intro",
+        Key::Tab => key == "Tab",
+        Key::PageDown => key == "AvPág",
+        Key::F2 => key == "F2",
+        Key::F3 => key == "F3",
+        Key::F4 => key == "F4",
+        Key::F5 => key == "F5",
+        Key::F6 => key == "F6",
+        Key::F7 => key == "F7",
+        Key::F10 => key == "F10",
+        Key::F11 => key == "F11",
+        Key::F12 => key == "F12",
+        _ => false,
+    }
+}
+
+impl App {
+    /// Spanish with LibreOffice's shortcuts.
+    pub(super) fn libreoffice_keys(&self) -> bool {
+        if let Some(v) = self.libre_keys.get() {
+            return v;
+        }
+        let v = crate::settings::current().value(KEY) == Some("libreoffice");
+        self.libre_keys.set(Some(v));
+        v
+    }
+    fn here(&self, a: At) -> bool {
+        match a {
+            All => true,
+            Writer => matches!(self.view(), Some(View::Word(v)) if v.slides.is_none()),
+            Sheet => matches!(self.view(), Some(View::Sheet(_))),
+            Slides => matches!(self.view(), Some(View::Slides(_))),
+            Letters => self.has_letters_menu(),
+        }
+    }
+    /// The shortcuts that work now; if two share a combination, the first one has it.
+    fn shortcuts(&self) -> impl Iterator<Item = &'static Entry> + '_ {
+        let v: [&'static [Entry]; 4] = match crate::lang::lang() {
+            Lang::Es if self.libreoffice_keys() => [SPANISH_LIBREOFFICE, LIBREOFFICE, &[], COMMON],
+            Lang::Es => [SPANISH, &[], &[], COMMON],
+            Lang::Fr => [FRENCH, ENGLISH, LIBREOFFICE, COMMON],
+            Lang::De => [GERMAN, ENGLISH, LIBREOFFICE, COMMON],
+            _ => [ENGLISH, LIBREOFFICE, &[], COMMON],
+        };
+        v.into_iter().flatten().filter(|e| self.here(e.0))
+    }
+    /// What a combination does, if the table sees to it.
+    fn bound(&self, k: Key, m: Mods) -> Option<Action> {
+        let special = matches!(k, Key::F3 | Key::F10 | Key::F11 | Key::F12);
+        if !m.ctrl && !special {
+            return None;
+        }
+        self.shortcuts().find(|e| is(e.1, k, m)).map(|e| e.2).filter(|a| *a != ELSEWHERE)
+    }
+    /// What works wherever the focus is. `Err` if the combination is for later.
+    pub(super) fn key_always(&self, k: Key, m: Mods) -> Result<Option<Action>, ()> {
+        match self.bound(k, m) {
+            Some(a @ (Action::NewCustom | Action::Open | Action::Save | Action::SaveAs | Action::Print | Action::Find | Action::Filter | REPLACE)) => Ok(Some(a)),
+            Some(_) => Err(()),
+            None => Ok(None),
+        }
+    }
+    /// What acts on the document.
+    pub(super) fn key_document(&self, k: Key, m: Mods) -> Option<Action> {
+        self.bound(k, m)
+    }
+    /// Combination of an action, or empty.
+    pub(super) fn keys_of(&self, a: Action) -> &'static str {
+        self.shortcuts().find(|e| e.2 == a && self.shortcuts().find(|x| x.1 == e.1).is_some_and(|x| x.2 == a)).map_or("", |e| e.1)
+    }
+    /// The one a menu entry shows: the real one, whatever it was written with.
+    pub(super) fn shown_keys(&self, a: Option<Action>, written: &'static str) -> &'static str {
+        let Some(a) = a else { return written };
+        match self.keys_of(a) {
+            // Another action took it in this language.
+            "" if self.shortcuts().find(|e| e.1 == written).is_some_and(|e| e.2 != ELSEWHERE && e.2 != a) => "",
+            "" => written,
+            s => s,
+        }
+    }
+    pub(super) fn keys_op(&mut self, a: Do) -> Option<WindowCommand> {
+        match a {
+            Do::Replace => {
+                self.make(Action::Find);
+                if self.query.is_some() && self.replacement.is_none() {
+                    self.make(Action::ReplaceField);
+                    self.focus = Some(FieldId::Search);
+                }
+            }
+            Do::Heading(n) => {
+                let name = if n == 0 { "Normal".to_string() } else { format!("Título {n}") };
+                let i = match self.view() {
+                    Some(View::Word(v)) => v.styles().iter().position(|s| *s == name)?,
+                    _ => return None,
+                };
+                return self.make(Action::Style(i as u8));
+            }
+            Do::RemoveList => self.lists_op(lists::Op::Remove),
+            Do::Help => self.open_keys_help(),
+        }
+        None
+    }
+    fn open_keys_help(&mut self) {
+        let mut v: Vec<(&'static str, Vec<&'static str>)> = vec![];
+        let mut taken: Vec<&str> = vec![];
+        // First what is of this kind of document.
+        for own in [true, false] {
+            for e in self.shortcuts().filter(|e| (e.0 == All) != own) {
+                if taken.contains(&e.1) || self.shortcuts().find(|x| x.1 == e.1).is_some_and(|x| x.3 != e.3) {
+                    continue;
+                }
+                taken.push(e.1);
+                match v.iter_mut().find(|x| x.0 == e.3) {
+                    Some(x) => x.1.push(e.1),
+                    None => v.push((e.3, vec![e.1])),
+                }
+            }
+        }
+        let rows = v.into_iter().map(|(what, keys)| (what, keys.into_iter().map(|k| crate::lang::shortcut(k).into_owned()).collect::<Vec<_>>().join(", "))).collect();
+        self.open_free_dialog(Box::new(Help { rows, at: 0 }), vec![], 1);
+    }
+}
+
+struct Help {
+    rows: Vec<(&'static str, String)>,
+    at: usize,
+}
+impl Content for Help {
+    fn title(&self) -> String {
+        "Atajos de teclado".into()
+    }
+    fn width(&self) -> f32 {
+        520.
+    }
+    fn button(&self) -> Option<&'static str> {
+        None
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        // What goes after the tab is drawn at the right.
+        let name = |s: &'static str| match s.strip_prefix("Título ") {
+            // The bare name is that of the style, which is never translated.
+            Some(n) => format!("{} {n}", crate::lang::trc("nivel", "Título")),
+            None => crate::lang::tr(s).to_string(),
+        };
+        let options = self.rows.iter().map(|r| format!("{}\t{}", name(r.0), r.1)).collect();
+        vec![vec![Control::List { id: 1, width: 488., rows: 16, options, selected: self.at }]]
+    }
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+        if let Act::Choose(1, i) = a {
+            self.at = i as usize;
+        }
+    }
+    fn accept(&mut self, _: &mut App, _: &mut Dialog) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::tests::Bench;
+    use super::*;
+    use crate::lang::set_global;
+
+    const CTRL: Mods = Mods { ctrl: true, shift: false, alt: false };
+    const SHIFT: Mods = Mods { ctrl: true, shift: true, alt: false };
+
+    fn writer() -> Bench {
+        let mut b = Bench::new();
+        b.action(Action::NewDocument);
+        for c in "Hola".chars() {
+            b.app.key(Key::Char(c.to_ascii_lowercase()), Mods::default(), Some(&c.to_string()));
+        }
+        b.paint();
+        b
+    }
+    fn press(b: &mut Bench, c: char, m: Mods) {
+        b.app.key(Key::Char(c), m, None);
+        b.paint();
+    }
+    fn all(b: &mut Bench) {
+        b.app.make(Action::All);
+    }
+    fn look(b: &mut Bench) -> bar::Appearance {
+        b.app.appearance().unwrap()
+    }
+
+    #[test]
+    fn combinations() {
+        assert!(is("Ctrl+Mayús+S", Key::Char('s'), SHIFT) && !is("Ctrl+S", Key::Char('s'), SHIFT));
+        assert!(is("Ctrl++", Key::Char('+'), CTRL) && is("Ctrl+-", Key::Char('-'), CTRL));
+        assert!(is("Mayús+F3", Key::F3, Mods { shift: true, ..Mods::default() }) && !is("F3", Key::F2, Mods::default()));
+        // They can all be understood, and in each place each is there once.
+        for v in [SPANISH, SPANISH_LIBREOFFICE, FRENCH, GERMAN, ENGLISH, LIBREOFFICE, COMMON] {
+            for (i, e) in v.iter().enumerate() {
+                assert!(!v[..i].iter().any(|x| x.1 == e.1 && (x.0 == e.0 || x.0 == All || e.0 == All) && x.2 != ELSEWHERE && e.2 != ELSEWHERE && (x.0, e.0) != (All, Sheet)), "{} twice", e.1);
+            }
+        }
+    }
+
+    #[test]
+    fn spanish_keeps_its_own() {
+        let mut b = writer();
+        all(&mut b);
+        for (c, m) in [('n', CTRL), ('b', CTRL)] {
+            press(&mut b, c, m);
+            assert!(look(&mut b).bold);
+            press(&mut b, c, m);
+            assert!(!look(&mut b).bold);
+        }
+        for (c, m, n) in [('e', CTRL, 1), ('r', CTRL, 2), ('j', CTRL, 3), ('t', CTRL, 1), ('l', SHIFT, 0)] {
+            press(&mut b, c, m);
+            assert_eq!(look(&mut b).align, n, "{c}");
+        }
+        press(&mut b, '2', CTRL);
+        assert_eq!(look(&mut b).paragraph.as_deref(), Some("Título 2"));
+        press(&mut b, 'l', CTRL);
+        assert!(b.app.replacement.is_some());
+        assert_eq!(b.app.keys_of(Action::Bold), "Ctrl+N");
+        assert_eq!(b.app.keys_of(REPLACE), "Ctrl+L");
+    }
+
+    #[test]
+    fn spanish_of_libreoffice() {
+        let mut b = writer();
+        b.app.libre_keys.set(Some(true));
+        press(&mut b, 'e', CTRL);
+        press(&mut b, 's', CTRL);
+        assert!(look(&mut b).underline);
+        press(&mut b, 'l', CTRL);
+        assert!(b.app.replacement.is_none() && look(&mut b).align == 0);
+        press(&mut b, 'b', CTRL);
+        assert!(b.app.query.is_some() && !look(&mut b).bold);
+        assert_eq!((b.app.keys_of(Action::Save), b.app.keys_of(Action::NewCustom)), ("Ctrl+G", "Ctrl+U"));
+    }
+
+    #[test]
+    fn english_and_german() {
+        set_global(Lang::En);
+        let mut b = writer();
+        all(&mut b);
+        press(&mut b, 'b', CTRL);
+        press(&mut b, 'e', CTRL);
+        assert!(look(&mut b).bold && look(&mut b).align == 1);
+        press(&mut b, 'l', CTRL);
+        assert!(b.app.replacement.is_none() && look(&mut b).align == 0);
+        press(&mut b, 'k', CTRL);
+        assert!(b.app.writer.dialog.is_some() && !look(&mut b).italic);
+        b.app.writer.dialog = None;
+        let n = b.app.tabs.len();
+        press(&mut b, 'n', CTRL);
+        assert_eq!(b.app.tabs.len(), n + 1);
+        // What a menu says is what happens.
+        assert_eq!(b.app.shown_keys(Some(Action::NewCustom), "Ctrl+Mayús+N"), "Ctrl+N");
+        assert_eq!(b.app.shown_keys(Some(Action::Writer(Extra::Link)), "Ctrl+Alt+K"), "Ctrl+K");
+        set_global(Lang::De);
+        assert_eq!(b.app.keys_of(Action::Bold), "Ctrl+Mayús+F");
+        assert_eq!(b.app.shown_keys(Some(Action::Writer(Extra::Note(false))), "Ctrl+Alt+F"), "");
+        assert_eq!(b.app.keys_of(Action::Undo), "Ctrl+Z");
+        set_global(Lang::Es);
+    }
+
+    #[test]
+    fn letters_and_lists_from_the_keyboard() {
+        let mut b = writer();
+        all(&mut b);
+        press(&mut b, 'p', SHIFT);
+        assert_eq!(look(&mut b).position, 1);
+        press(&mut b, 'm', CTRL);
+        assert_eq!(look(&mut b).position, 0);
+        let shift = Mods { shift: true, ..Mods::default() };
+        b.app.key(Key::F3, shift, None);
+        b.app.make(Action::All);
+        assert_eq!(b.app.make(Action::Copy), Some(WindowCommand::Copy("HOLA".into())));
+        b.app.key(Key::F12, Mods::default(), None);
+        assert_eq!(look(&mut b).list, 2);
+        b.app.key(Key::F12, shift, None);
+        assert_eq!(look(&mut b).list, 1);
+        b.app.key(Key::F12, SHIFT, None);
+        assert_eq!(look(&mut b).list, 0);
+    }
+
+    #[test]
+    fn help_says_what_works() {
+        let mut b = writer();
+        b.app.make(Action::Keys(Do::Help));
+        b.paint();
+        let rows = b.app.dialog.as_ref().map(|d| d.content().rows(d)).unwrap();
+        let Control::List { options, .. } = &rows[0][0] else { panic!() };
+        assert!(options.contains(&"Negrita\tCtrl+N, Ctrl+B".to_string()), "{options:?}");
+        assert!(options.contains(&"Título 1\tCtrl+1".to_string()));
+        assert!(!options.iter().any(|o| o.starts_with("Formato de celdas")));
+        b.key(Key::Esc, false);
+        assert!(b.app.dialog.is_none());
+    }
+}

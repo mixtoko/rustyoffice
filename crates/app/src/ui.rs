@@ -3,6 +3,7 @@ mod file;
 mod help;
 mod bar;
 mod picker;
+mod keys;
 mod letters;
 mod lists;
 mod brush;
@@ -301,6 +302,7 @@ enum Action {
     /// Format of the letters beyond bold and colour, their case, and the brush.
     Letters(letters::Op),
     Lists(lists::Op),
+    Keys(keys::Do),
     /// Font or fill.
     Color(bool, Option<u32>),
     HAlign(u8),
@@ -460,6 +462,10 @@ pub struct App {
     prompt: Option<file::Prompt>,
     following: After,
     help: Option<(&'static str, f32, f32)>,
+    /// Shortcut of what `help` explains.
+    help_keys: &'static str,
+    /// Spanish with LibreOffice's shortcuts; `None` until the settings are read.
+    libre_keys: std::cell::Cell<Option<bool>>,
     /// What was copied here: source tab, cells and sheet.
     internal: Option<(u64, ::spreadsheet::edit::Clipboard, usize)>,
     copy: Option<word::CopiedDoc>,
@@ -660,6 +666,8 @@ impl App {
             prompt: None,
             following: After::Nothing,
             help: None,
+            help_keys: "",
+            libre_keys: Default::default(),
             internal: None,
             copy: None,
             outgoing: None,
@@ -1730,6 +1738,7 @@ impl App {
             Action::Picker(o) => return self.picker_op(o),
             Action::Letters(o) => self.letters_op(o),
             Action::Lists(o) => self.lists_op(o),
+            Action::Keys(o) => return self.keys_op(o),
             Action::Tab(i) => self.choose(i),
             Action::Close(i) => self.request_close(i),
             Action::CloseCurrent => self.request_close(self.current),
@@ -2399,7 +2408,11 @@ impl App {
             return r;
         }
         // What always applies.
-        if m.ctrl {
+        let bound = self.key_always(k, m);
+        if let Ok(Some(a)) = bound {
+            return self.make(a);
+        }
+        if m.ctrl && bound.is_ok() {
             let a = match k {
                 Key::Char('o') => Action::Open,
                 // Ctrl+N is bold: the new document goes with Shift.
@@ -2412,14 +2425,7 @@ impl App {
                 Key::Char('w') => Action::CloseCurrent,
                 Key::Char('l') if m.shift && matches!(self.view(), Some(View::Sheet(_))) => Action::Filter,
                 Key::Char('f') => Action::Find,
-                Key::Char('h' | 'l') => {
-                    self.make(Action::Find);
-                    if self.query.is_some() && self.replacement.is_none() {
-                        self.make(Action::ReplaceField);
-                        self.focus = Some(FieldId::Search);
-                    }
-                    return None;
-                }
+                Key::Char('h' | 'l') => Action::Keys(keys::Do::Replace),
                 Key::Char('+' | '=') => Action::Zoom(1),
                 Key::Char('-') => Action::Zoom(-1),
                 Key::Char('0') => Action::Zoom(0),
@@ -2507,6 +2513,9 @@ impl App {
             if self.internal.take().is_some() {
                 self.mark();
             }
+        }
+        if let Some(a) = self.key_document(k, m) {
+            return self.make(a);
         }
         if let Some(a) = self.writer_key(k, m) {
             return self.writer_op(a);

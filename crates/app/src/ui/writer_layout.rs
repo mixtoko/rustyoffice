@@ -248,7 +248,6 @@ impl App {
         }
         match k {
             Key::F11 if !m.shift => self.toggle_styles(),
-            Key::F10 if m.ctrl => self.writer_layout.toggle_marks(),
             Key::F5 if m.ctrl => self.toggle_nav(),
             Key::F7 if m.ctrl => self.typography_order(Am::Thesaurus),
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
