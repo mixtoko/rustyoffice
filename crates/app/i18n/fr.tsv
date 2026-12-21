@@ -1766,13 +1766,13 @@ Guardar con contraseña	Enregistrer avec mot de passe
 Guardar con contraseña…	Enregistrer avec mot de passe…
 Quitar la contraseña	Supprimer le mot de passe
 solo lectura	lecture seule
-Abierto en solo lectura: «Permitir editar…», en el menú Archivo, lo desbloquea	Ouvert en lecture seule : « Autoriser la modification… », dans le menu Fichier, le déverrouille
+Solo lectura: «Permitir editar…» está en el menú Archivo	Lecture seule : « Autoriser la modification… » dans le menu Fichier
 Contraseña para modificar «{}»	Mot de passe pour modifier « {} »
 Editar	Modifier
 Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	La personne qui l’a enregistré le demande. Ne le modifiez que si c’est nécessaire.
 Modificar	Modifier
-No se ha guardado: está abierto en solo lectura, elige otro nombre para la copia	Non enregistré : il est ouvert en lecture seule, choisissez un autre nom pour la copie
-Protegido contra cambios con un método que RustyOffice no conoce: guarda una copia para editarlo	Protégé contre les modifications par une méthode que RustyOffice ne connaît pas : enregistrez une copie pour le modifier
+No se ha guardado: elige otro nombre para la copia	Non enregistré : choisissez un autre nom pour la copie
+Protegido con un método desconocido: guarda una copia para editar	Protégé par une méthode inconnue : enregistrez une copie pour modifier
 Se recomienda abrir «{}» en solo lectura	Il est recommandé d’ouvrir « {} » en lecture seule
 Sin ella se abre en solo lectura, y puedes guardar una copia.	Sans lui, le fichier s’ouvre en lecture seule et vous pouvez en enregistrer une copie.
 Solo lectura	Lecture seule

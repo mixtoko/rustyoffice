@@ -1766,13 +1766,13 @@ Guardar con contraseña	Salva con password
 Guardar con contraseña…	Salva con password…
 Quitar la contraseña	Rimuovi password
 solo lectura	sola lettura
-Abierto en solo lectura: «Permitir editar…», en el menú Archivo, lo desbloquea	Aperto in sola lettura: «Consenti modifiche…», nel menu File, lo sblocca
+Solo lectura: «Permitir editar…» está en el menú Archivo	Sola lettura: «Consenti modifiche…» è nel menu File
 Contraseña para modificar «{}»	Password per modificare «{}»
 Editar	Modifica
 Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	Lo chiede chi l’ha salvato. Modificalo solo se devi cambiarlo.
 Modificar	Modifica
-No se ha guardado: está abierto en solo lectura, elige otro nombre para la copia	Non salvato: è aperto in sola lettura, scegli un altro nome per la copia
-Protegido contra cambios con un método que RustyOffice no conoce: guarda una copia para editarlo	Protetto dalle modifiche con un metodo che RustyOffice non conosce: salva una copia per modificarlo
+No se ha guardado: elige otro nombre para la copia	Non salvato: scegli un altro nome per la copia
+Protegido con un método desconocido: guarda una copia para editar	Protetto con un metodo sconosciuto: salva una copia per modificare
 Se recomienda abrir «{}» en solo lectura	Si consiglia di aprire «{}» in sola lettura
 Sin ella se abre en solo lectura, y puedes guardar una copia.	Senza password si apre in sola lettura e puoi salvarne una copia.
 Solo lectura	Sola lettura

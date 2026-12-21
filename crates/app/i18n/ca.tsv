@@ -1766,13 +1766,13 @@ Guardar con contraseña	Desa amb contrasenya
 Guardar con contraseña…	Desa amb contrasenya…
 Quitar la contraseña	Suprimeix la contrasenya
 solo lectura	només lectura
-Abierto en solo lectura: «Permitir editar…», en el menú Archivo, lo desbloquea	Obert en només lectura: «Permet l’edició…», al menú Fitxer, el desbloqueja
+Solo lectura: «Permitir editar…» está en el menú Archivo	Només lectura: «Permet l’edició…» és al menú Fitxer
 Contraseña para modificar «{}»	Contrasenya per modificar «{}»
 Editar	Edita
 Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	Ho demana qui el va desar. Edita’l només si l’has de canviar.
 Modificar	Modifica
-No se ha guardado: está abierto en solo lectura, elige otro nombre para la copia	No s’ha desat: està obert en només lectura, tria un altre nom per a la còpia
-Protegido contra cambios con un método que RustyOffice no conoce: guarda una copia para editarlo	Protegit contra canvis amb un mètode que RustyOffice no coneix: desa’n una còpia per editar-lo
+No se ha guardado: elige otro nombre para la copia	No s’ha desat: tria un altre nom per a la còpia
+Protegido con un método desconocido: guarda una copia para editar	Protegit amb un mètode desconegut: desa’n una còpia per editar
 Se recomienda abrir «{}» en solo lectura	Es recomana obrir «{}» en només lectura
 Sin ella se abre en solo lectura, y puedes guardar una copia.	Sense la contrasenya s’obre en només lectura, i en pots desar una còpia.
 Solo lectura	Només lectura

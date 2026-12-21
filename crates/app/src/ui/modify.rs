@@ -11,9 +11,9 @@ use encryption::modify::{Modify, Verifier};
 use encryption::Password;
 use std::sync::OnceLock;
 
-const LOCKED: &str = "Abierto en solo lectura: «Permitir editar…», en el menú Archivo, lo desbloquea";
-const LOCKED_UNKNOWN: &str = "Protegido contra cambios con un método que RustyOffice no conoce: guarda una copia para editarlo";
-const SAME_FILE: &str = "No se ha guardado: está abierto en solo lectura, elige otro nombre para la copia";
+const LOCKED: &str = "Solo lectura: «Permitir editar…» está en el menú Archivo";
+const LOCKED_UNKNOWN: &str = "Protegido con un método desconocido: guarda una copia para editar";
+const SAME_FILE: &str = "No se ha guardado: elige otro nombre para la copia";
 const NOT_KEPT: &str = "la contraseña para modificar";
 
 /// What a tab knows about changing its file.

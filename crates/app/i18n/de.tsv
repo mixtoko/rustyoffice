@@ -1766,13 +1766,13 @@ Guardar con contraseña	Mit Kennwort speichern
 Guardar con contraseña…	Mit Kennwort speichern…
 Quitar la contraseña	Kennwort entfernen
 solo lectura	schreibgeschützt
-Abierto en solo lectura: «Permitir editar…», en el menú Archivo, lo desbloquea	Schreibgeschützt geöffnet: „Bearbeitung zulassen…“ im Menü Datei hebt das auf
+Solo lectura: «Permitir editar…» está en el menú Archivo	Schreibgeschützt: „Bearbeitung zulassen…“ im Menü Datei
 Contraseña para modificar «{}»	Kennwort zum Ändern von „{}“
 Editar	Bearbeiten
 Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	Darum bittet, wer die Datei gespeichert hat. Bearbeiten Sie sie nur, wenn Sie etwas ändern müssen.
 Modificar	Ändern
-No se ha guardado: está abierto en solo lectura, elige otro nombre para la copia	Nicht gespeichert: Die Datei ist schreibgeschützt geöffnet, wählen Sie einen anderen Namen für die Kopie
-Protegido contra cambios con un método que RustyOffice no conoce: guarda una copia para editarlo	Mit einem Verfahren gegen Änderungen geschützt, das RustyOffice nicht kennt: Speichern Sie zum Bearbeiten eine Kopie
+No se ha guardado: elige otro nombre para la copia	Nicht gespeichert: Wählen Sie einen anderen Namen für die Kopie
+Protegido con un método desconocido: guarda una copia para editar	Mit unbekanntem Verfahren geschützt: zum Bearbeiten Kopie speichern
 Se recomienda abrir «{}» en solo lectura	Es wird empfohlen, „{}“ schreibgeschützt zu öffnen
 Sin ella se abre en solo lectura, y puedes guardar una copia.	Ohne das Kennwort wird die Datei schreibgeschützt geöffnet, und Sie können eine Kopie speichern.
 Solo lectura	Schreibgeschützt
