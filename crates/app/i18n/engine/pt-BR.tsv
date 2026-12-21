@@ -343,3 +343,8 @@ Son demasiados rangos sueltos de una vez	Muitos intervalos separados de uma vez
 Un CSV no guarda formatos: guárdalo como Excel	Um CSV não salva formatos: salve-o como Excel
 Rompería una tabla: esta operación no se puede hacer aquí	Quebraria uma tabela: esta operação não pode ser feita aqui
 Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o los valores	Muitos comentários ou validações de uma vez: cole somente as fórmulas ou os valores
+# Slides: objects, tables, links and comments
+la tabla sería demasiado grande	a tabela ficaria grande demais
+la diapositiva ya tiene demasiados comentarios	o slide já tem comentários demais
+los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	os comentários deste slide são conversas do PowerPoint: aqui só podem ser lidos
+solo se admiten direcciones web y de correo	só são aceitos endereços web e de e-mail

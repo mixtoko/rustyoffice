@@ -64,7 +64,7 @@ impl Editor {
     pub(super) fn complete_masters(&mut self) {
         if self.state.masters.is_empty() && !self.master_info.is_empty() {
             let base = self.next_version;
-            self.state.masters = self.master_info.iter().enumerate().map(|(k, i)| Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, fresh: false, changed: false, show: base + k as u64 })).collect();
+            self.state.masters = self.master_info.iter().enumerate().map(|(k, i)| Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, comments: None, fresh: false, changed: false, show: base + k as u64 })).collect();
             self.next_version += self.master_info.len() as u64;
         }
     }
@@ -100,7 +100,7 @@ impl Editor {
         v.extend(themes);
         let mut slides = vec![];
         for (k, i) in v.iter().enumerate() {
-            slides.push(Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, fresh: false, changed: false, show: self.next_version }));
+            slides.push(Arc::new(Slide { part: i.part.clone(), sid: u32::MAX - k as u32, rid: String::new(), x: None, notes: None, comments: None, fresh: false, changed: false, show: self.next_version }));
             self.next_version += 1;
         }
         self.master_info = v;

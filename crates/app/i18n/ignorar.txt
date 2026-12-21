@@ -319,5 +319,8 @@ strips(upRight)
 AlternateContent
 Choice
 Fallback
+band1H
+band1V
 el cambio de un párrafo cambia otros
 lectura rápida distinta al unir
+RePág

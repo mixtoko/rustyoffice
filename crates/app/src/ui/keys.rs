@@ -148,7 +148,7 @@ const COMMON: &[Entry] = &[
     Entry(All, "F6", ELSEWHERE, "Pasar de las barras al documento"),
     // Letters.
     Entry(All, "Ctrl+5", Action::Strike, "Tachado"),
-    Entry(Letters, "Ctrl+D", DOUBLE, "Subrayado doble"),
+    Entry(Writer, "Ctrl+D", DOUBLE, "Subrayado doble"),
     Entry(Letters, "Ctrl+Mayús+P", SUPER, "Superíndice"),
     Entry(Letters, "Ctrl+Mayús+B", SUB, "Subíndice"),
     Entry(Letters, "Ctrl+Mayús+K", SMALL_CAPS, "Versalitas"),
@@ -209,6 +209,10 @@ const COMMON: &[Entry] = &[
     // Slides.
     Entry(Slides, "Ctrl+M", ELSEWHERE, "Diapositiva nueva"),
     Entry(Slides, "Ctrl+D", ELSEWHERE, "Duplicar"),
+    Entry(Slides, "F4", ELSEWHERE, "Posición y tamaño"),
+    Entry(Slides, "Ctrl+Mayús+RePág", ELSEWHERE, "Adelante un puesto"),
+    Entry(Slides, "Ctrl+Mayús+AvPág", ELSEWHERE, "Atrás un puesto"),
+    Entry(Slides, "Ctrl+Alt+C", ELSEWHERE, "Comentario"),
     Entry(Slides, "Ctrl+Alt+K", Action::Herr(tools::Hr::Link), "Hipervínculo"),
     Entry(Slides, "F5", ELSEWHERE, "Presentar"),
     Entry(Slides, "Mayús+F5", ELSEWHERE, "Presentar desde esta diapositiva"),
@@ -241,6 +245,7 @@ fn is(s: &str, k: Key, m: Mods) -> bool {
         Key::Enter => key == "Intro",
         Key::Tab => key == "Tab",
         Key::PageDown => key == "AvPág",
+        Key::PageUp => key == "RePág",
         Key::F2 => key == "F2",
         Key::F3 => key == "F3",
         Key::F4 => key == "F4",

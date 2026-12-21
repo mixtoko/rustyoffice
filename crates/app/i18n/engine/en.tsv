@@ -630,3 +630,16 @@ Rompería una tabla: esta operación no se puede hacer aquí	It would break a ta
 Lo copiado no tiene comentarios	What was copied has no comments
 Lo copiado no tiene validación	What was copied has no validation
 Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o los valores	Too many comments or validations at once: paste only the formulas or the values
+# Slides: objects, tables, links and comments
+elige antes varias celdas de la tabla	select several cells of the table first
+esta tabla no tiene celdas	this table has no cells
+la tabla sería demasiado grande	the table would be too big
+no existe esa celda	that cell does not exist
+la diapositiva ya tiene demasiados comentarios	the slide already has too many comments
+los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	the comments on this slide are PowerPoint threads: here they can only be read
+ese recorte no vale	that crop is not valid
+esto no se puede cambiar en lo elegido	this cannot be changed in the selection
+elige antes una forma con texto	select a shape with text first
+el vídeo y el sonido ya usan el clic para reproducirse	video and sound already use the click to play
+no existe esa acción	that action does not exist
+solo se admiten direcciones web y de correo	only web and email addresses are accepted

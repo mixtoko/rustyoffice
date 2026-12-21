@@ -26,7 +26,10 @@ impl Paint for document::edit::Brush {
 
 impl App {
     /// The format at the cursor, in the applications with a brush.
-    fn pick_brush(&self) -> Option<std::rc::Rc<dyn Paint>> {
+    fn pick_brush(&mut self) -> Option<std::rc::Rc<dyn Paint>> {
+        if self.is_presentation() {
+            return self.slide_brush();
+        }
         match self.view()? {
             View::Word(v) if v.slides.is_none() => Some(std::rc::Rc::new(v.editor()?.pick_format(v.current_selection()?)?)),
             View::Sheet(_) => self.pick_cells(),
@@ -38,7 +41,7 @@ impl App {
         match self.view() {
             Some(View::Word(v)) => v.slides.is_none(),
             Some(View::Sheet(v)) => !v.workbook.sheets.is_empty(),
-            _ => false,
+            _ => self.is_presentation(),
         }
     }
     /// The button: takes the format here, or puts the brush away.
@@ -49,6 +52,7 @@ impl App {
         let Some(tab) = self.tabs.get(self.current).map(|p| p.id) else { return };
         match self.pick_brush() {
             Some(format) => self.brush = Some(Brush { tab, locked: false, format }),
+            None if self.is_presentation() => self.notify("Elige antes un objeto"),
             None => self.notify("Pon el cursor en el texto cuyo formato quieres copiar"),
         }
     }

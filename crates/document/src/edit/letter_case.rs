@@ -88,6 +88,11 @@ impl LetterCase {
             LetterCase::Upper
         }
     }
+    /// This one, or the next in the round if it leaves `t[a..b]` as it is: a word in the
+    /// middle of a sentence has no capital to gain from it.
+    pub fn or_next(self, t: &str, a: usize, b: usize) -> LetterCase {
+        if self == LetterCase::Sentence && self.apply(t, a, b) == t[a..b] { LetterCase::Title } else { self }
+    }
 }
 
 /// The word around a position of a text.
@@ -131,7 +136,13 @@ impl Editor {
                     break;
                 }
             }
-            LetterCase::next(&t)
+            match v[..] {
+                [p] => {
+                    let (d, h) = limits(self, p);
+                    LetterCase::next(&t).or_next(&self.logical(p), d, h)
+                }
+                _ => LetterCase::next(&t),
+            }
         });
         let empty = sel.0 == sel.1;
         self.step(sel, false, |e| {

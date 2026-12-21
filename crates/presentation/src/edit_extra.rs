@@ -17,7 +17,7 @@ pub struct Match {
 /// At most this many results, so a huge presentation stays responsive.
 const MAX_MATCHES: usize = 10_000;
 
-fn num(e: Option<&Elem>, k: &str) -> f32 {
+pub(super) fn num(e: Option<&Elem>, k: &str) -> f32 {
     e.and_then(|e| e.attr(k)).and_then(|v| v.parse::<f64>().ok()).filter(|v| v.is_finite()).map_or(0., |v| (v / EMU as f64) as f32)
 }
 fn xfrm_mut(s: &mut Elem) -> Option<&mut Elem> {
@@ -49,21 +49,8 @@ fn family(t: &str) -> &str {
         t => t,
     }
 }
-/// The tables of these edits: merged cells would need much more care.
-fn unmerged(tbl: &Elem) -> R<()> {
-    let mut merged_at = false;
-    tbl.walk(&mut |e| {
-        if e.is("tc") && ["gridSpan", "rowSpan", "hMerge", "vMerge"].iter().any(|k| e.attr(k).is_some_and(|v| v != "1" && v != "0" && v != "false")) {
-            merged_at = true;
-        }
-    });
-    if merged_at {
-        return Err("esta tabla tiene celdas combinadas y aún no se pueden añadir ni quitar filas o columnas".into());
-    }
-    Ok(())
-}
 /// A copy of a cell with its text emptied, keeping the paragraph and letter formats.
-fn empty_cell(a: &mut Tree, tc: &Elem) -> Elem {
+pub(super) fn empty_cell(a: &mut Tree, tc: &Elem) -> Elem {
     let mut c = a.copy(tc);
     if let Some(tx) = c.child_mut("txBody") {
         let mut first = true;
@@ -80,7 +67,7 @@ fn empty_cell(a: &mut Tree, tc: &Elem) -> Elem {
     }
     c
 }
-fn table_mut(f: &mut Elem) -> Option<&mut Elem> {
+pub(super) fn table_mut(f: &mut Elem) -> Option<&mut Elem> {
     f.child_mut("graphic")?.child_mut("graphicData")?.child_mut("tbl")
 }
 
@@ -210,94 +197,6 @@ impl Editor {
         // The hint texts of the placeholders, as Impress shows them in the master.
         p.commands.extend(v.iter().flat_map(|x| x.track.iter().cloned()));
         Ok((p, v))
-    }
-    /// Adds a row (or column) next to `n`, after it if `behind`, as a copy with no text; or
-    /// removes it.
-    pub fn table(&mut self, i: usize, id: u32, rows: bool, n: usize, action: Table) -> R<()> {
-        self.make(None, |e| {
-            let x = e.touch(i)?;
-            let mut f = Self::shape_mut(&mut x.0, id)?.clone();
-            let tbl = table_mut(&mut f).ok_or("no es una tabla")?;
-            unmerged(tbl)?;
-            let trs: Vec<usize> = tbl.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(e) if e.is("tr"))).map(|x| x.0).collect();
-            let ncol = tbl.child("tblGrid").map_or(0, |g| g.elems().filter(|c| c.is("gridCol")).count());
-            let mut height = 0.;
-            let mut width = 0.;
-            if rows {
-                let &k = trs.get(n).ok_or("no existe esa fila")?;
-                let Child::E(row) = &tbl.children[k] else { return Err("no existe esa fila".into()) };
-                height = num(Some(row), "h");
-                match action {
-                    Table::Remove => {
-                        if trs.len() <= 1 {
-                            return Err("una tabla necesita al menos una fila".into());
-                        }
-                        tbl.children.remove(k);
-                        height = -height;
-                    }
-                    Table::Before | Table::Behind => {
-                        let mut fresh = x.0.copy(row);
-                        let cells: Vec<Elem> = fresh.elems().filter(|c| c.is("tc")).cloned().collect();
-                        let empty: Vec<Elem> = cells.iter().map(|c| empty_cell(&mut x.0, c)).collect();
-                        fresh.children.retain(|h| !matches!(h, Child::E(c) if c.is("tc")));
-                        let k2 = fresh.children.iter().position(|h| matches!(h, Child::E(c) if c.is("extLst"))).unwrap_or(fresh.children.len());
-                        fresh.children.splice(k2..k2, empty.into_iter().map(Child::E));
-                        let tbl = table_mut(&mut f).ok_or("no es una tabla")?;
-                        tbl.children.insert(if action == Table::Behind { k + 1 } else { k }, Child::E(fresh));
-                    }
-                }
-            } else {
-                if n >= ncol {
-                    return Err("no existe esa columna".into());
-                }
-                let grid = tbl.child_mut("tblGrid").ok_or("tabla sin columnas")?;
-                let gk: Vec<usize> = grid.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(e) if e.is("gridCol"))).map(|x| x.0).collect();
-                let Child::E(col) = grid.children[gk[n]].clone() else { return Err("no existe esa columna".into()) };
-                width = num(Some(&col), "w");
-                match action {
-                    Table::Remove => {
-                        if ncol <= 1 {
-                            return Err("una tabla necesita al menos una columna".into());
-                        }
-                        grid.children.remove(gk[n]);
-                        width = -width;
-                    }
-                    _ => {
-                        let c = x.0.copy(&col);
-                        let grid = table_mut(&mut f).and_then(|t| t.child_mut("tblGrid")).ok_or("tabla sin columnas")?;
-                        grid.children.insert(if action == Table::Behind { gk[n] + 1 } else { gk[n] }, Child::E(c));
-                    }
-                }
-                for k in trs {
-                    let tbl = table_mut(&mut f).ok_or("no es una tabla")?;
-                    let Child::E(row) = &tbl.children[k] else { continue };
-                    let ck: Vec<usize> = row.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(e) if e.is("tc"))).map(|x| x.0).collect();
-                    let Some(&j) = ck.get(n) else { continue };
-                    let model = match (&row.children[j], action) {
-                        (_, Table::Remove) => None,
-                        (Child::E(c), _) => Some(c.clone()),
-                        _ => None,
-                    };
-                    let fresh = model.map(|c| empty_cell(&mut x.0, &c));
-                    let tbl = table_mut(&mut f).ok_or("no es una tabla")?;
-                    let Child::E(row) = &mut tbl.children[k] else { continue };
-                    match fresh {
-                        None => {
-                            row.children.remove(j);
-                        }
-                        Some(c) => row.children.insert(if action == Table::Behind { j + 1 } else { j }, Child::E(c)),
-                    }
-                }
-            }
-            // The frame grows or shrinks with the table.
-            if let Some(xf) = f.child_mut("xfrm").and_then(|x| x.child_mut("ext")) {
-                let (k, d) = if rows { ("cy", height) } else { ("cx", width) };
-                let v = num(Some(xf), k) + d;
-                xf.set_attr(k, &emu(v.max(1.)));
-            }
-            *Self::shape_mut(&mut x.0, id)? = f;
-            Ok(())
-        })
     }
     /// Text matching `what` in every slide, in order: shapes and table cells.
     pub fn find(&mut self, what: &str, shift: bool) -> Vec<Match> {

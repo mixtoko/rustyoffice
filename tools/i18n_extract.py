@@ -31,7 +31,8 @@ IGNORAR = os.path.join(RAIZ, 'crates/app/i18n/ignorar.txt')
 FUENTES = ['crates/app/src']
 # UI tables that live outside the app crate (chart types, paper sizes, margins...).
 OTROS = ['crates/spreadsheet/src/objects.rs', 'crates/ooxml/src/paper.rs', 'crates/presentation/src/anim/presets.rs',
-         'crates/presentation/src/transition.rs', 'crates/presentation/src/edit/sounds.rs', 'crates/presentation/src/edit/animations.rs']
+         'crates/presentation/src/transition.rs', 'crates/presentation/src/edit/sounds.rs', 'crates/presentation/src/edit/animations.rs',
+         'crates/ooxml/src/table_styles.rs', 'crates/presentation/src/link.rs']
 
 # Macros whose first literal is a format string, not text drawn as is.
 FORMATO = {'format', 'write', 'writeln', 'format_args'}
@@ -221,7 +222,8 @@ def extraer():
 def extraer_motores():
     """Spanish sentences of the crates without interface, holes as `{}` → first place."""
     crates = os.path.join(RAIZ, 'crates')
-    fuera = {'spreadsheet/src/catalog.rs', 'spreadsheet/src/labels.rs', 'ooxml/src/regional.rs', 'ooxml/src/paper.rs', 'ooxml/src/format.rs'}
+    fuera = {'spreadsheet/src/catalog.rs', 'spreadsheet/src/labels.rs', 'ooxml/src/regional.rs', 'ooxml/src/paper.rs', 'ooxml/src/format.rs',
+             'ooxml/src/table_styles.rs'}
     r = {}
     for c in sorted(os.listdir(crates)):
         if c in SIN_MENSAJES:

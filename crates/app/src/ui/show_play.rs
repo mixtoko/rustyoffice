@@ -440,6 +440,75 @@ pub(super) fn still(a: &Anim, click: usize, w: usize, h: usize, painter: &mut Pa
     Map { w, h, px }
 }
 
+impl App {
+    /// The target of the topmost link at a point of the show, if it is in sight.
+    pub(super) fn show_link(&mut self, x: f32, y: f32) -> Option<Arc<str>> {
+        let p = self.show.as_ref()?;
+        let (k, click, (tw, th)) = (*p.order.get(p.i)?, p.click, p.size);
+        if p.busy() || p.screen.is_some() {
+            return None;
+        }
+        // With effects, the page of the scene; without, the one in view.
+        self.show_steps(k);
+        let animated = self.show.as_ref()?.anim.as_ref().is_some_and(|a| a.k == k);
+        let plain = if animated { None } else { self.show_page(k, click) };
+        let page: &Page = match &plain {
+            Some(p) => p,
+            None => &self.show.as_ref()?.anim.as_ref()?.page,
+        };
+        let s = (tw / page.width.max(1.)).min(th / page.height.max(1.));
+        if s <= 0. {
+            return None;
+        }
+        let (x, y) = ((x - (tw - page.width * s) / 2.) / s, (y - (th - page.height * s) / 2.) / s);
+        let within = |b: &[f32; 4], x: f32, y: f32| x >= b[0] && x <= b[0] + b[2] && y >= b[1] && y <= b[1] + b[3];
+        let l = page.links.iter().rev().find(|l| within(&l.bbox, x, y))?;
+        // What has not come in yet, or has gone, cannot be clicked.
+        if let Some(a) = self.show.as_ref()?.anim.as_ref().filter(|a| a.k == k) {
+            let (cx, cy) = (l.bbox[0] + l.bbox[2] / 2., l.bbox[1] + l.bbox[3] / 2.);
+            if a.ranges.iter().any(|((id, part), (_, b))| part.is_none() && within(b, cx, cy) && !presentation::animation::visible(&a.steps, *id, click)) {
+                return None;
+            }
+        }
+        Some(l.target.clone())
+    }
+    /// A click on the show over a link: another slide, a move or a web page.
+    pub(super) fn link_click(&mut self, x: f32, y: f32) -> Option<Option<WindowCommand>> {
+        let target = self.show_link(x, y)?;
+        if ooxml::is_safe_link(&target) {
+            return Some(Some(WindowCommand::OpenExternal(target.to_string())));
+        }
+        // Where the slide is now is known by the editor.
+        self.prepare_slides().ok()?;
+        let n = self.show.as_ref()?.order.len();
+        match self.show_view()?.editor.as_ref()?.action_of(&target)? {
+            presentation::ClickAction::Slide(k) => self.go_to_slide_shown(k),
+            presentation::ClickAction::Web(_) => {}
+            presentation::ClickAction::Jump(j) => match presentation::JUMPS.get(j)?.0 {
+                "nextslide" => {
+                    let i = self.show.as_ref()?.i + 1;
+                    if i >= n {
+                        return Some(self.end_show());
+                    }
+                    self.go_to_show_slide(i);
+                }
+                "previousslide" => {
+                    let i = self.show.as_ref()?.i.saturating_sub(1);
+                    self.go_to_show_slide(i);
+                }
+                "firstslide" => self.go_to_show_slide(0),
+                "lastslide" => self.go_to_show_slide(n.saturating_sub(1)),
+                "lastslideviewed" => {
+                    let k = self.show.as_ref()?.extra.last?;
+                    self.go_to_slide_shown(k);
+                }
+                _ => return Some(self.end_show()),
+            },
+        }
+        Some(None)
+    }
+}
+
 #[cfg(test)]
 #[path = "show_play_tests.rs"]
 mod tests;

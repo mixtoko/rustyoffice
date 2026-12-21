@@ -157,8 +157,12 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 - View > Master edits masters and layouts on the canvas, with undo. Design > Background (colour, picture or none, for one slide or all) and Design > Colours and Fonts (eight built-in designs written to the theme).
 - Insert > Header and Footer: automatic or fixed date, slide number and footer text, optionally not on the title slide.
 - Shapes: select, move, resize, rotate with a handle or by 90°, group and ungroup, copy and paste between slides and between RustyImpress and RustyDraw windows (still editable), front and back, fill and outline. Copied shapes also go to other programs as a transparent PNG, and with nothing chosen the slide copies as a picture.
-- In-place text with formatting, bullets and levels; text boxes, images, basic shapes.
-- Tables: write in the cells, Tab to the next one, insert and delete rows and columns.
+- Position, Size and Effects (F4): exact position, size and rotation with an optional fixed ratio, text margins, autofit, columns, wrapping and vertical alignment, shadow, transparency and rounded corners. Pictures crop with the mouse or by numbers.
+- Bring forward and send backward one step, the format brush on shapes and texts, duplicate with an offset (Ctrl+D repeats the last one) or several copies at once.
+- In-place text with formatting, bullets and numbering to choose from, levels, line and paragraph spacing, indents, and every character format of the documents (superscript, small capitals, spacing, kinds of underline, highlight, letter case); text boxes, images, basic shapes.
+- Tables: write in the cells, Tab to the next one, insert and delete rows and columns, merge and split cells, even rows and columns, table styles with their options, and borders, fill and margins for the chosen cells (drag or Shift+click).
+- Links to web pages, other slides and moves of the show (next, last viewed, end…) on text and on whole objects, followed during the show.
+- Slide comments: add, edit, delete and go from one to another.
 - Animation pane: reorder, remove and retime effects, change effect, start and direction, with preview; repeats (a number of times, until the click or until the slide ends), auto-reverse, rewind and smooth start and end; text that comes in all at once, by paragraphs, by words or by letters; a WAV sound per effect; triggers (an effect starts on a click on another shape); all kept in PPTX and ODP.
 - Slide show settings: loop until Esc, start from any slide, use timings or not; custom shows; rehearse timings.
 - Outline view (edit every slide's title and bullets, Tab/Shift+Tab levels) and Notes Page view; long notes and outline lines wrap.
@@ -167,7 +171,7 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 - Full-screen presentation with 21 kinds of transition (fade, push, wipe, cover, split, blinds, comb, wheel, newsflash…), the common PowerPoint entrance, exit and emphasis effects with their directions, and motion paths: straight lines, arcs, curves, shapes or drawn by hand. Effects start on click, with the previous one or after it. Slides can advance on click or after 2 to 60 seconds.
 - During the show: a number and Enter jumps to that slide, Home/End, the mouse wheel, B or W for a black or white screen, L for a laser pointer, a right-click menu (next, previous, go to slide, end); the cursor hides after 3 s; Esc ends.
 - Presenter console with the current and next slides, speaker notes in an adjustable size, a timer with pause and reset, the clock, the slide counter and a strip of thumbnails to jump. With two monitors the show goes full screen on one and the console on the other (they can be swapped); with one, C switches between them.
-- Shortcuts: Ctrl+M new slide, Ctrl+D duplicate, arrows nudge (Ctrl for fine steps), Tab and Shift+Tab change the list level, F2 or Enter edits the selected shape's text, Ctrl+wheel or Ctrl+plus/minus zoom (Ctrl+0 fits), F5 presents.
+- Shortcuts: Ctrl+M new slide, Ctrl+D duplicate, arrows nudge (Ctrl for fine steps), Tab and Shift+Tab change the list level, F2 or Enter edits the selected shape's text, Ctrl+wheel or Ctrl+plus/minus zoom (Ctrl+0 fits), F4 position and size, Ctrl+Shift+PgUp/PgDn one step forward or back, Shift+F3 duplicates with options (while writing, changes the case), Ctrl+Alt+K link, Ctrl+Alt+C comment, F5 presents.
 </details>
 
 ![The presenter console: current and next slide, notes, timer and thumbnails](docs/images/impress-presenter.png)
