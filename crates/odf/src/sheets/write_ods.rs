@@ -877,7 +877,7 @@ impl Xlsx {
         }
         let filter = w.child("autoFilter").and_then(|a| Some((a, a.attr("ref").and_then(range)?)));
         if let Some((a, r)) = &filter {
-            self.bases.push_str(&database(index, name, *r, a));
+            self.bases.push_str(&database(index, name, *r, a, &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
         }
 
         // Table header: style, print range, columns.
@@ -2247,7 +2247,7 @@ fn threshold(v: &Node) -> (String, &'static str) {
     (val, t)
 }
 
-fn database(i: usize, sheet: &str, r: (u32, u32, u32, u32), a: &Node) -> String {
+fn database(i: usize, sheet: &str, r: (u32, u32, u32, u32), a: &Node, dxf: &dyn Fn(usize) -> Option<Color>) -> String {
     let mut o = format!(
         "<table:database-range table:name=\"__Anonymous_Sheet_DB__{i}\" table:target-range-address=\"{}\" table:display-filter-buttons=\"true\"",
         escaped(&range_address(sheet, &r))
@@ -2307,6 +2307,8 @@ fn database(i: usize, sheet: &str, r: (u32, u32, u32, u32), a: &Node) -> String 
                 (_, true) | (1, _) => columns.push(vec![v]),
                 _ => columns.push(v.into_iter().map(|x| vec![x]).collect()),
             }
+        } else if let Some(t) = c.child("colorFilter") {
+            columns.push(vec![vec![super::color_filter::odf(k, t, dxf)]]);
         } else if let Some(t) = c.child("top10") {
             let op = match (matches!(t.attr("top"), Some("0" | "false")), matches!(t.attr("percent"), Some("1" | "true"))) {
                 (false, false) => "top values",

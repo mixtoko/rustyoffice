@@ -131,8 +131,7 @@ impl Filter {
                         Some((x, Some(dxf))) if dxf < dxfs.len() => {
                             let background = !matches!(x.attr("cellColor"), Some("0" | "false"));
                             let d = &dxfs[dxf];
-                            // Some programs put the colour of the letters in the fill as well.
-                            Criterion::Color { background, color: if background { d.fill } else { d.color.or(d.fill) }, dxf }
+                            Criterion::Color { background, color: d.filter.or(if background { d.fill } else { d.color }), dxf }
                         }
                         _ => Criterion::Other,
                     },

@@ -51,10 +51,9 @@ impl Editor {
         if self.is_csv() || l.sheets[i].filter.is_none() {
             return self.filter_by(l, i, col, Some(Criterion::Color { background, color, dxf: 0 }), None);
         }
-        let f = crate::rules::Format { fill: color.filter(|_| background), color: color.filter(|_| !background), ..Default::default() };
         let r = l.sheets[i].filter.as_ref().map_or(Range::single(0, 0), |g| g.range);
         self.whole(l, (i, Range { f1: r.f0, ..r }), |s, l| {
-            let dxf = s.dxf(l, &f)?;
+            let dxf = s.with_dxfs(l, |t| t.filter_dxf(color))?;
             s.unrecorded(|s| s.filter_by(l, i, col, Some(Criterion::Color { background, color, dxf }), None))
         })
     }

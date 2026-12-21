@@ -11,6 +11,7 @@ mod read_ods;
 mod write_ods;
 mod protection;
 mod header_footer;
+mod color_filter;
 pub(crate) mod numbers;
 #[cfg(test)]
 mod tests;

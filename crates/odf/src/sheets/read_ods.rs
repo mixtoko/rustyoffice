@@ -187,6 +187,14 @@ impl Default for XlsxStyles {
     }
 }
 impl XlsxStyles {
+    /// Differential format of a filter by colour.
+    fn filter_dxf(&mut self, color: Option<&str>) -> u32 {
+        self.dxfs.push(match color {
+            Some(c) => format!("<dxf><fill><patternFill patternType=\"solid\"><fgColor rgb=\"FF{c}\"/><bgColor rgb=\"FF{c}\"/></patternFill></fill></dxf>"),
+            None => "<dxf><fill><patternFill patternType=\"none\"/></fill></dxf>".into(),
+        });
+        self.dxfs.len() as u32 - 1
+    }
     fn intern(&mut self, kind: u8, s: String) -> u32 {
         let k = format!("{}{s}", kind as char);
         if let Some(i) = self.idx.get(&k) {
@@ -1913,7 +1921,7 @@ impl Ods {
             if self.sheets[h].filter.is_some() {
                 continue;
             }
-            let criteria = b.child("filter").map(|f| filter_xml(f, c0)).unwrap_or_default();
+            let criteria = b.child("filter").map(|f| filter_xml(f, &mut |c| self.x.filter_dxf(c))).unwrap_or_default();
             self.sheets[h].filter = Some((f0, c0, f1, c1, criteria));
         }
         let active = self.active.as_ref().and_then(|a| self.sheets.iter().position(|h| &h.name == a)).unwrap_or(0);
@@ -2724,8 +2732,7 @@ fn condition_xml(v: &str, first_line: &str) -> Option<(String, String)> {
 /// one column, a list of values, two conditions joined by AND or OR, or the top N. The tree
 /// is flattened to OR of ANDs: what every branch has is ANDed, and if the branches differ by
 /// one condition each on the same column, that column is an OR.
-fn filter_xml(f: &Node, c0: u32) -> String {
-    let _ = c0;
+fn filter_xml(f: &Node, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
     let branches = branches(f, 0);
     let key = |c: &Node| ["operator", "value", "data-type"].iter().map(|k| c.attr(k).unwrap_or("")).collect::<Vec<_>>().join("\u{1}") + &c.all_items("filter-set-item").filter_map(|i| i.attr("value")).collect::<Vec<_>>().join("\u{1}");
     // What each branch has of each column, and the different ones per column.
@@ -2787,6 +2794,10 @@ fn filter_xml(f: &Node, c0: u32) -> String {
                 o.push_str(&format!("<filter val=\"{}\"/>", escaped(v)));
             }
             o.push_str("</filters></filterColumn>");
+            continue;
+        }
+        if let Some(x) = super::color_filter::xlsx(k, cs[0], dxf) {
+            o.push_str(&x);
             continue;
         }
         if cs.len() == 1 {
