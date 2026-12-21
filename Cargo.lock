@@ -209,6 +209,7 @@ dependencies = [
  "image",
  "layout",
  "libc",
+ "log",
  "odf",
  "ooxml",
  "pdf",
@@ -221,6 +222,7 @@ dependencies = [
  "spreadsheet",
  "sys-locale",
  "testdir",
+ "tracing",
  "wayland-backend",
  "wayland-client",
  "wayland-protocols",
@@ -1810,6 +1812,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 name = "ooxml"
 version = "0.2.0"
 dependencies = [
+ "flate2",
  "image",
  "libc",
  "memchr",

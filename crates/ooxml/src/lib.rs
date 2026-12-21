@@ -10,6 +10,7 @@ pub mod properties;
 pub mod regional;
 pub mod xml;
 pub mod word_fields;
+mod pack;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -178,6 +179,14 @@ impl Package {
         let bad = |e: &dyn fmt::Display| Error::Io(e.to_string());
         let mut z = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let op = zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).large_file(false);
+        let put = |z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], op| -> Result<(), zip::result::ZipError> {
+            // Big parts are compressed by several threads and copied in.
+            if let Some(mut a) = Some(b).filter(|b| b.len() >= pack::LARGE).and_then(|b| pack::single(n, b)) {
+                return z.raw_copy_file(a.by_index_raw(0)?);
+            }
+            z.start_file(n, op)?;
+            Ok(z.write_all(b)?)
+        };
         let mut written = std::collections::HashSet::new();
         if let Some(a) = &mut self.zip {
             for i in 0..a.len() {
@@ -191,8 +200,7 @@ impl Package {
                         drop(e);
                         // A name repeated in the ZIP is written only once.
                         if written.insert(k) {
-                            z.start_file(n, op).map_err(|e| bad(&e))?;
-                            z.write_all(b).map_err(|e| bad(&e))?;
+                            put(&mut z, &n, b, op).map_err(|e| bad(&e))?;
                         }
                     }
                 }
@@ -201,8 +209,7 @@ impl Package {
         // `[Content_Types].xml` starts with a character that sorts before letters.
         for (k, (n, b)) in &self.changes {
             if let Some(b) = b.as_ref().filter(|_| !written.contains(k) && !self.index.contains_key(k)) {
-                z.start_file(n.as_str(), op).map_err(|e| bad(&e))?;
-                z.write_all(b).map_err(|e| bad(&e))?;
+                put(&mut z, n, b, op).map_err(|e| bad(&e))?;
             }
         }
         Ok(z.finish().map_err(|e| bad(&e))?.into_inner())
