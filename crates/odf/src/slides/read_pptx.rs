@@ -53,6 +53,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     (l.p.width, l.p.height) = (size("cx", 12_192_000), size("cy", 6_858_000));
     l.default = pres.node.child("defaultTextStyle").cloned();
     l.p.layers = super::extras::read_layers(&pres.node);
+    l.p.guides = super::guides::from_pptx(&pres.node);
     if let Some(core) = l.z.read("docProps/core.xml").and_then(|b| Node::read(&b).ok()) {
         l.p.title = core.child("title").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
         l.p.author = core.child("creator").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
@@ -528,6 +529,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         let sppr: Vec<(&Node, &HashMap<String, Rel>)> = layers.iter().filter_map(|(x, p)| Some((x.child("spPr")?, p.as_ref().map_or(&part.rels, |p| &p.rels)))).collect();
         let x = sppr.iter().find_map(|p| p.0.child("xfrm"))?;
         f.bbox = step.carries(bbox(x));
+        super::glue::from_extras(&mut f);
         let style = |k: &str| s.path(&["style", k]);
         match &*s.name {
             "pic" => {

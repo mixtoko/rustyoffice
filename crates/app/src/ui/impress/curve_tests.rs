@@ -181,3 +181,65 @@ fn combining_and_same_size_from_the_menus() {
         assert!(b.app.tabs[b.app.current].note.is_some());
     }
 }
+
+/// A page with an open curve, a turned heart as a curve, and a shape with a hole.
+fn sample(b: &mut Bench) -> Vec<u8> {
+    b.app
+        .with_slides(|v, _| {
+            let i = v.current;
+            let e = v.editor.as_mut().unwrap();
+            let n = |p: Pt, h: Pt| Node { p, before: (p.0 - h.0, p.1 - h.1), after: (p.0 + h.0, p.1 + h.1) };
+            e.insert_curve(i, &Curve { contours: vec![Contour { nodes: vec![Node::corner((60., 200.)), n((160., 80.), (50., 0.)), n((260., 200.), (20., 60.)), Node::corner((330., 90.))], closed: false, part: 0 }], parts: vec![(false, true)] })?;
+            let h = e.insert_geometry(i, "Corazon", "heart", [380., 60., 150., 140.])?;
+            e.rotate_shapes(i, &[(h, [380., 60., 150., 140.], 30.)])?;
+            e.to_curves(i, &[h])?;
+            let r = e.insert_geometry(i, "Placa", "roundRect", [80., 260., 260., 180.])?;
+            let c = e.insert_geometry(i, "Hueco", "ellipse", [140., 290., 100., 100.])?;
+            let d = e.insert_geometry(i, "Saliente", "ellipse", [290., 300., 120., 90.])?;
+            let r = e.combine_shapes(i, &[r, c], BoolOp::Subtract)?;
+            e.combine_shapes(i, &[r, d], BoolOp::Merge)?;
+            Ok(())
+        })
+        .unwrap();
+    v(b).editor.as_mut().unwrap().bytes().unwrap()
+}
+fn curves(b: Vec<u8>, i: usize) -> Vec<Curve> {
+    let mut e = Editor::new(b).unwrap();
+    let ids: Vec<u32> = e.draw(i, &mut Fonts::default()).unwrap().1.iter().map(|f| f.id).collect();
+    ids.iter().filter_map(|id| e.curve(i, *id)).filter(|c| c.contours.iter().any(|k| (0..k.segments()).any(|i| !k.segment(i).1))).collect()
+}
+
+#[test]
+fn curves_go_to_odf_and_back() {
+    for drawing in [true, false] {
+        let mut b = bench(drawing);
+        let i = v(&mut b).current;
+        let x = sample(&mut b);
+        let before: Vec<Curve> = curves(x.clone(), i);
+        let odf = if drawing { odf::slides::from_pptx_drawing(&x) } else { odf::slides::from_pptx(&x) }.unwrap().bytes;
+        let after = curves(odf::slides::to_pptx(&odf).unwrap().bytes, i);
+        assert_eq!((before.len(), after.len()), (3, 3), "{drawing} {before:?}\n{after:?}");
+        for (a, b) in before.iter().zip(&after) {
+            assert_eq!((a.contours.len(), a.len()), (b.contours.len(), b.len()));
+            for (p, q) in a.contours.iter().flat_map(|c| &c.nodes).zip(b.contours.iter().flat_map(|c| &c.nodes)) {
+                assert!(near(p.p, q.p) && near(p.after, q.after) && near(p.before, q.before) && p.kind() == q.kind(), "{p:?} {q:?}");
+            }
+        }
+    }
+}
+/// Writes the sample in the three formats to `CURVE_SAMPLES`, to open it with other programs.
+#[test]
+#[ignore = "it writes files to look at"]
+fn write_samples() {
+    let Some(d) = std::env::var_os("CURVE_SAMPLES").map(PathBuf::from) else { return };
+    for drawing in [true, false] {
+        let mut b = bench(drawing);
+        let x = sample(&mut b);
+        if drawing {
+            std::fs::write(d.join("curves.odg"), odf::slides::from_pptx_drawing(&x).unwrap().bytes).unwrap();
+        } else {
+            std::fs::write(d.join("curves.odp"), odf::slides::from_pptx(&x).unwrap().bytes).unwrap();
+            std::fs::write(d.join("curves.pptx"), x).unwrap();
+        }
+    }
+}

@@ -152,6 +152,11 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     meta += "</office:meta></office:document-meta>";
     w.start_file("meta.xml", op).map_err(bad)?;
     w.write_all(meta.as_bytes()).map_err(|e| e.to_string())?;
+    if let Some(s) = super::guides::settings(HEADER, &p.guides) {
+        w.start_file("settings.xml", op).map_err(bad)?;
+        w.write_all(s.as_bytes()).map_err(|e| e.to_string())?;
+        manifest += "<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/>";
+    }
     let man = format!(
         "{HEADER}<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"{mimetype}\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>{manifest}</manifest:manifest>"
     );
@@ -341,6 +346,9 @@ fn alive(v: &[Shape]) -> std::collections::HashSet<u32> {
 /// OOXML connection point (0 top, 1 left, 2 bottom, 3 right) to the ODF one (0 top,
 /// 1 right, 2 bottom, 3 left): the same swap both ways. The others are not translated.
 fn odf_point(idx: u32) -> Option<u32> {
+    if let Some(k) = super::glue::own(idx) {
+        return Some(k as u32 + 4);
+    }
     [0, 3, 2, 1].get(idx as usize).copied()
 }
 
@@ -840,6 +848,7 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
     if let Some(a) = &address {
         let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(a));
     }
+    let listener = listener + &super::glue::write(f);
     // LibreOffice forgets the action of a shape when its text goes before.
     shape_element(o, f, ctx, (&layer, &name, &listener, &description));
     if address.is_some() {

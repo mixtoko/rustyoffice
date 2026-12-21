@@ -12,6 +12,8 @@ pub mod svg_import;
 mod write_odp;
 mod write_pptx;
 mod geometry;
+mod glue;
+mod guides;
 mod hatch;
 mod links;
 mod look;
