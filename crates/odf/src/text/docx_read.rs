@@ -64,6 +64,8 @@ struct L<'b> {
     even_pages: bool,
     /// The alphabetical index being read: whether it has letter headings, and its blocks.
     index: Option<Index>,
+    /// An index closed in the paragraph being read.
+    closed_index: Option<Index>,
 }
 
 pub fn read(b: &[u8]) -> Result<Doc, String> {
@@ -104,11 +106,15 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         text_width: 451.,
         even_pages: false,
         index: None,
+        closed_index: None,
     };
     l.prepare();
     if let Some(s) = body.child("w:sectPr") {
         let p = l.basic_page(s);
         l.text_width = (p.width - p.margin[1] - p.margin[3]).max(72.);
+    }
+    if let Some(s) = body.elems().find_map(|c| if c.is("w:sectPr") { Some(c) } else { c.path(&["w:pPr", "w:sectPr"]) }) {
+        super::references::docx_note_numbers(s, &mut l.doc);
     }
     let mut blocks = vec![];
     let mut headers: [Option<String>; 6] = Default::default();
@@ -119,6 +125,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     let end = body.child("w:sectPr");
     let s = l.section(end, std::mem::take(&mut blocks), &mut headers);
     l.doc.sections.push(s);
+    super::references::warn_uncited(&mut l.doc);
     for s in &mut l.doc.sections {
         super::typography::join_drop_caps(&mut s.blocks);
     }
@@ -153,7 +160,17 @@ impl L<'_> {
             self.even_pages = s.child("w:evenAndOddHeaders").is_some_and(active);
             self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw);
             super::typography::docx_settings(&s, &mut self.doc);
+            super::references::docx_note_numbers(&s, &mut self.doc);
             self.merge_source(&s);
+        }
+        let mut custom: Vec<String> = self.rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.clone()).collect();
+        custom.sort();
+        for p in custom.iter().take(200) {
+            if let Some(x) = self.q.xml(p).ok().filter(|x| x.is("Sources")) {
+                self.doc.sources = ooxml::bibliography::read(&x);
+                self.doc.numbered_citations = x.attr("StyleName").is_some_and(|n| ooxml::bibliography::Style::read(n) == ooxml::bibliography::Style::Ieee);
+                break;
+            }
         }
         if let Some(n) = self.of_kind("numbering").and_then(|p| self.xml(&p)) {
             self.numbering(&n);
@@ -507,14 +524,15 @@ impl L<'_> {
         match c.n.as_str() {
             "w:p" => {
                 let was = self.index.is_some();
+                self.closed_index = None;
                 let p = self.paragraph(c);
+                let closed = self.closed_index.take();
                 let s = c.path(&["w:pPr", "w:sectPr"]);
-                // The paragraphs of an `INDEX` field, from the one that opens it to the one that closes it.
-                let open = self.fields.iter().find(|f| f.instr.split_whitespace().next().is_some_and(|w| w.eq_ignore_ascii_case("INDEX")));
-                if was || open.is_some() {
-                    let letters = open.is_some_and(|f| f.instr.contains("\\h"));
+                // The paragraphs of an index field, from the one that opens it to the one that closes it.
+                let open = self.fields.iter().find_map(|f| super::references::word_index(&f.instr));
+                if was || open.is_some() || closed.is_some() {
                     let closes = open.is_none() || s.is_some();
-                    self.index.get_or_insert(Index { letters, blocks: vec![] }).blocks.push(Block::P(p));
+                    self.index.get_or_insert(open.or(closed).unwrap_or_default()).blocks.push(Block::P(p));
                     if closes {
                         blocks.extend(self.index.take().map(Block::Index));
                     }
@@ -535,7 +553,26 @@ impl L<'_> {
                 }
             }
             "w:sdt" | "w:customXml" => {
-                if let Some(x) = c.child("w:sdtContent").or(if c.is("w:customXml") { Some(c) } else { None }) {
+                let gallery = c.child("w:sdtPr").and_then(|p| p.child("w:docPartObj")).and_then(|p| val(p, "w:docPartGallery"));
+                if let (Some(x), true) = (c.child("w:sdtContent"), gallery.is_some_and(|g| super::references::GALLERIES.contains(&g))) {
+                    // What goes before the index, in its control, is its title.
+                    // LibreOffice puts several of them in the same control.
+                    let mut from = blocks.len();
+                    let mut sections = self.doc.sections.len();
+                    for y in x.elems() {
+                        self.in_body(y, blocks, headers);
+                        if self.doc.sections.len() != sections {
+                            sections = self.doc.sections.len();
+                            from = blocks.len();
+                        } else if let (true, Some(Block::Index(_))) = (blocks.len() > from, blocks.last()) {
+                            let title: Vec<Block> = blocks.drain(from..blocks.len() - 1).collect();
+                            if let Some(Block::Index(i)) = blocks.last_mut() {
+                                i.title = title;
+                            }
+                            from = blocks.len();
+                        }
+                    }
+                } else if let Some(x) = c.child("w:sdtContent").or(if c.is("w:customXml") { Some(c) } else { None }) {
                     for y in x.elems() {
                         self.in_body(y, blocks, headers);
                     }
@@ -596,9 +633,15 @@ impl L<'_> {
         let mut ins = vec![];
         self.inline(p, &mut ins);
         r.ins = ins;
+        // A field that goes on in the next paragraph stays as its text.
+        self.fields.iter_mut().for_each(|f| f.kind = None);
         r
     }
 
+    /// The page numbers in an index are part of its text.
+    fn in_index(&self, k: &Field) -> bool {
+        matches!(k, Field::Ref { .. }) && self.fields.iter().any(|f| super::references::word_index(&f.instr).is_some())
+    }
     fn inline(&mut self, e: &E, o: &mut Vec<Ins>) {
         for x in e.elems() {
             match x.n.as_str() {
@@ -615,7 +658,7 @@ impl L<'_> {
                     let mut v = vec![];
                     self.inline(x, &mut v);
                     self.warn_merge(instr);
-                    match field_kind(instr) {
+                    match field_kind(instr).filter(|k| !self.in_index(k)) {
                         Some(c) => {
                             let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
                             o.push(Ins::Field { field: c, text: texts(&v), pc });
@@ -724,8 +767,10 @@ impl L<'_> {
                         if let Some(c) = self.fields.last_mut() {
                             c.result = true;
                             c.from = o.len();
-                            c.kind = field_kind(&c.instr);
                             let instr = c.instr.clone();
+                            let kind = field_kind(&instr).filter(|k| !self.in_index(k));
+                            let Some(c) = self.fields.last_mut() else { continue };
+                            c.kind = kind;
                             self.warn_merge(&instr);
                             let Some(c) = self.fields.last_mut() else { continue };
                             if c.kind.is_none() {
@@ -738,6 +783,7 @@ impl L<'_> {
                     }
                     Some("end") => {
                         if let Some(c) = self.fields.pop() {
+                            self.closed_index = super::references::word_index(&c.instr).or(self.closed_index.take());
                             if c.link {
                                 o.push(Ins::LinkEnd);
                             } else if let Some(t) = c.kind.clone().or_else(|| if c.result { None } else { field_kind(&c.instr) }) {
@@ -1234,6 +1280,7 @@ fn field_kind(instr: &str) -> Option<Field> {
         "MERGEFIELD" => Field::Merge(ooxml::word_fields::words(instr).into_iter().nth(1).filter(|n| !n.starts_with('\\') && !n.is_empty())?),
         "NEXT" => Field::Next,
         "SEQ" => Field::Sequence(sequence_name(instr.split_whitespace().nth(1)?)?),
+        "REF" | "PAGEREF" | "NOTEREF" | "CITATION" => super::references::word_field(instr)?,
         "XE" => {
             let (main, sub) = ooxml::word_fields::parse_xe(instr)?;
             Field::IndexEntry { main, sub }

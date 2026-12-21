@@ -27,23 +27,18 @@ El documento de Word está dañado: le falta la tabla.	Das Word-Dokument ist bes
 El documento de Word está dañado: no se encuentra su texto.	Das Word-Dokument ist beschädigt: Der Text wurde nicht gefunden.
 No es un documento de Word válido.	Kein gültiges Word-Dokument.
 Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	Dies ist ein Word-95-Dokument oder älter: Nur Dokumente ab Word 97 lassen sich öffnen.
-los comentarios no se traducen	Kommentare werden nicht umgewandelt
-los cuadros de texto no se traducen	Textfelder werden nicht umgewandelt
 El documento de Word es demasiado grande para abrirlo con seguridad.	Das Word-Dokument ist zu groß, um es sicher zu öffnen.
 una imagen está dañada	ein Bild ist beschädigt
 una imagen no se encontró	ein Bild wurde nicht gefunden
 una imagen tiene un formato desconocido	ein Bild hat ein unbekanntes Format
-las imágenes WMF, EMF y PICT no se ven	WMF-, EMF- und PICT-Bilder werden nicht angezeigt
+las imágenes PICT no se ven	PICT-Bilder werden nicht angezeigt
 las tablas dentro de tablas se aplanan	verschachtelte Tabellen werden verflacht
-las imágenes y formas flotantes no se traducen	schwebende Bilder und Formen werden nicht umgewandelt
 No es una presentación de PowerPoint.	Keine PowerPoint-Präsentation.
 La presentación está dañada: no se encuentra su índice.	Die Präsentation ist beschädigt: Ihr Index wurde nicht gefunden.
 La presentación está dañada o es de una versión anterior a PowerPoint 97.	Die Präsentation ist beschädigt oder älter als PowerPoint 97.
 alguna diapositiva está dañada	eine Folie ist beschädigt
 la presentación tiene demasiadas formas: no se ven todas	die Präsentation enthält zu viele Formen: Nicht alle werden angezeigt
 los objetos incrustados (OLE) no se ven	eingebettete (OLE-)Objekte werden nicht angezeigt
-los degradados se ven como color liso	Farbverläufe werden einfarbig angezeigt
-las formas libres se ven como rectángulos	Freiformen werden als Rechtecke angezeigt
 no es un documento RTF	kein RTF-Dokument
 parte del texto usa una codificación asiática antigua que no se lee	ein Teil des Textes verwendet eine alte ostasiatische Kodierung, die nicht gelesen wird
 el documento es demasiado grande: solo se lee una parte	das Dokument ist zu groß: Es wird nur ein Teil gelesen
@@ -640,6 +635,32 @@ elige antes una forma con texto	wählen Sie zuerst eine Form mit Text aus
 el vídeo y el sonido ya usan el clic para reproducirse	Video und Klang verwenden den Klick bereits zum Abspielen
 no existe esa acción	diese Aktion existiert nicht
 solo se admiten direcciones web y de correo	nur Web- und E-Mail-Adressen sind zulässig
+# References, tables and sections of the text documents
+ese documento está vacío	dieses Dokument ist leer
+No hay fuentes en el documento.	Das Dokument enthält keine Quellen.
+elige una fuente	wählen Sie eine Quelle
+esa fuente ya no está	diese Quelle ist nicht mehr vorhanden
+la fuente necesita un nombre corto	die Quelle braucht einen Kurznamen
+no hay fuentes	es gibt keine Quellen
+No hay títulos: usa los estilos Título 1, 2 o 3.	Keine Überschriften: Verwenden Sie die Vorlagen Überschrift 1, 2 oder 3.
+ahí no se puede soltar	hier kann nichts abgelegt werden
+esa selección no se puede arrastrar: córtala y pégala	diese Auswahl kann nicht gezogen werden: Bitte ausschneiden und einfügen
+esa leyenda no tiene texto	diese Beschriftung hat keinen Text
+ese párrafo está vacío	dieser Absatz ist leer
+ese párrafo no tiene número	dieser Absatz hat keine Nummer
+eso a lo que apunta la referencia ya no está	das Ziel des Verweises ist nicht mehr vorhanden
+el documento ha cambiado mientras se leía el otro: repítelo	das Dokument wurde geändert, während das andere gelesen wurde: Bitte wiederholen
+esas columnas no caben en la página	diese Spalten passen nicht auf die Seite
+esto va en el texto del documento	das gehört in den Text des Dokuments
+la selección pasa de una sección a otra	die Auswahl reicht über mehrere Abschnitte
+la tabla ya tiene todas las columnas que caben	die Tabelle hat bereits die maximale Spaltenzahl
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	Nicht zitierte Literaturquellen werden in ODT nicht gespeichert.
+una forma no se encontró	eine Form wurde nicht gefunden
+el documento tiene demasiadas formas: no se ven todas	das Dokument hat zu viele Formen: nicht alle werden angezeigt
+El libro de Excel está dañado.	Die Excel-Arbeitsmappe ist beschädigt.
+No es un libro binario de Excel.	Das ist keine binäre Excel-Arbeitsmappe.
+las tablas con formato quedan como celdas normales	formatierte Tabellen werden zu normalen Zellen
+las tablas dinámicas quedan como celdas normales	Pivot-Tabellen werden zu normalen Zellen
 # Curves, guides, masters and slides from elsewhere
 esa curva no vale	diese Kurve ist ungültig
 esa forma no se puede convertir en curva	diese Form kann nicht in eine Kurve umgewandelt werden
@@ -698,3 +719,4 @@ Alguna forma de dibujo no se guarda en ODT.	Eine Zeichnungsform wird in ODT nich
 Alguna forma de un grupo no se guarda en ODT.	Eine Form einer Gruppe wird in ODT nicht gespeichert.
 Alguna forma de dibujo no se ve.	Eine Zeichnungsform wird nicht angezeigt.
 El documento tiene demasiadas formas: algunas no se ven.	Das Dokument enthält zu viele Formen: Einige werden nicht angezeigt.
+las formas libres se ven como rectángulos	Freiformen werden als Rechtecke angezeigt

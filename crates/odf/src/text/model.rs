@@ -219,6 +219,18 @@ pub enum Break {
     Page,
     Column,
 }
+/// What a cross-reference shows of its target.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RefShow {
+    Text,
+    Page,
+    Number,
+    /// With the levels above.
+    FullNumber,
+    LastNumber,
+    /// «Above» or «below».
+    Direction,
+}
 #[derive(Clone, Debug, PartialEq)]
 pub enum Field {
     Page,
@@ -232,6 +244,12 @@ pub enum Field {
     Words,
     /// A numbered sequence (captions): `SEQ name`, `text:sequence`.
     Sequence(String),
+    /// A cross-reference to a bookmark: `REF`, `PAGEREF`, `text:bookmark-ref`.
+    Ref { target: String, show: RefShow },
+    /// The number of the note inside a bookmark: `NOTEREF`, `text:note-ref`.
+    NoteRef(String),
+    /// `CITATION`, `text:bibliography-mark`.
+    Citation(ooxml::bibliography::Citation),
     /// An alphabetical index entry: `XE "main:sub"`, `text:alphabetical-index-mark`.
     IndexEntry { main: String, sub: String },
     /// A mail merge field: `MERGEFIELD name`, `text:database-display`.
@@ -496,11 +514,23 @@ pub struct Table {
 pub enum Block {
     P(Paragraph),
     T(Table),
-    /// An alphabetical index (Word's `INDEX` field, `text:alphabetical-index`) with its last result.
+    /// An index (Word's `INDEX`, `TOC` and `BIBLIOGRAPHY` fields) with its last result.
     Index(Index),
 }
 #[derive(Clone, Debug, Default, PartialEq)]
+pub enum IndexKind {
+    #[default]
+    Alphabetical,
+    /// Headings down to `levels`, and these other styles with their level.
+    Contents { levels: u8, links: bool, pages: bool, styles: Vec<(String, u8)> },
+    /// The captions of a sequence.
+    Figures(String),
+    Bibliography,
+}
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Index {
+    pub kind: IndexKind,
+    pub title: Vec<Block>,
     /// Groups the entries under their initial letter.
     pub letters: bool,
     pub blocks: Vec<Block>,
@@ -595,6 +625,11 @@ pub struct Doc {
     pub line_numbering: Option<LineNumbering>,
     pub hyphen: HyphenSettings,
     pub merge_source: Option<MergeSource>,
+    /// Of the footnotes and of the endnotes.
+    pub note_numbers: [NoteNumbers; 2],
+    /// Bibliographic sources, and whether they are cited by number.
+    pub sources: Vec<ooxml::bibliography::Source>,
+    pub numbered_citations: bool,
 }
 /// Data file of the mail merge.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -673,7 +708,10 @@ fn texts(b: &[Block], v: &mut Vec<String>) {
             }
             // The contents of a cell merged with the one above are not visible.
             Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).filter(|c| c.vmerge != VMerge::Continue).for_each(|c| texts(&c.blocks, v)),
-            Block::Index(x) => texts(&x.blocks, v),
+            Block::Index(x) => {
+                texts(&x.title, v);
+                texts(&x.blocks, v);
+            }
         }
     }
 }
@@ -703,4 +741,22 @@ pub fn pt(v: f32) -> String {
     let s = format!("{:.2}", v);
     let s = s.trim_end_matches('0').trim_end_matches('.');
     format!("{}pt", if s == "-0" { "0" } else { s })
+}
+
+/// How notes are numbered: the Word name of the format and the first number.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NoteNumbers {
+    pub format: String,
+    pub start: u32,
+}
+impl NoteNumbers {
+    pub fn usual() -> [NoteNumbers; 2] {
+        ["decimal", "lowerRoman"].map(|f| NoteNumbers { format: f.into(), start: 1 })
+    }
+}
+/// Until the document says how: an empty format.
+impl Default for NoteNumbers {
+    fn default() -> NoteNumbers {
+        NoteNumbers { format: String::new(), start: 1 }
+    }
 }

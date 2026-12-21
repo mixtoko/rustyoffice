@@ -10,12 +10,10 @@ el archivo es de solo lectura	o arquivo é somente leitura
 no se pudo descomprimir ({})	não foi possível descompactá-lo ({})
 no es un contenedor de Office	não é um contêiner do Office
 El documento de Word es demasiado grande para abrirlo con seguridad.	O documento do Word é grande demais para ser aberto com segurança.
-las imágenes WMF, EMF y PICT no se ven	as imagens WMF, EMF e PICT não são exibidas
+las imágenes PICT no se ven	as imagens PICT não são exibidas
 alguna diapositiva está dañada	algum slide está danificado
 la presentación tiene demasiadas formas: no se ven todas	a apresentação tem formas demais: nem todas são exibidas
 los objetos incrustados (OLE) no se ven	os objetos incorporados (OLE) não são exibidos
-los degradados se ven como color liso	os gradientes são exibidos como cor sólida
-las formas libres se ven como rectángulos	as formas livres são exibidas como retângulos
 el documento es demasiado grande: solo se lee una parte	o documento é grande demais: só uma parte é lida
 los cuadros de texto se ven como texto normal	as caixas de texto são exibidas como texto normal
 los objetos incrustados se ven como imagen	os objetos incorporados são exibidos como imagens
@@ -346,6 +344,18 @@ la tabla sería demasiado grande	a tabela ficaria grande demais
 la diapositiva ya tiene demasiados comentarios	o slide já tem comentários demais
 los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	os comentários deste slide são conversas do PowerPoint: aqui só podem ser lidos
 solo se admiten direcciones web y de correo	só são aceitos endereços web e de e-mail
+# References, tables and sections of the text documents
+esa fuente ya no está	essa fonte não existe mais
+ahí no se puede soltar	não se pode soltar aí
+eso a lo que apunta la referencia ya no está	aquilo a que a referência aponta não existe mais
+esto va en el texto del documento	isso vai no texto do documento
+la selección pasa de una sección a otra	a seleção passa de uma seção para outra
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	As fontes bibliográficas não citadas não são salvas em ODT.
+el documento tiene demasiadas formas: no se ven todas	o documento tem formas demais: nem todas são exibidas
+El libro de Excel está dañado.	A pasta de trabalho do Excel está danificada.
+No es un libro binario de Excel.	Não é uma pasta de trabalho binária do Excel.
+las tablas con formato quedan como celdas normales	as tabelas formatadas viram células normais
+las tablas dinámicas quedan como celdas normales	as tabelas dinâmicas viram células normais
 # Curves, guides, masters and slides from elsewhere
 el patrón está dañado	o slide mestre está danificado
 hay diapositivas que lo usan: dales antes otro diseño	há slides que o usam: dê-lhes primeiro outro layout
@@ -384,3 +394,4 @@ Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como dat
 Alguna forma de dibujo no se guarda en ODT.	Alguma forma de desenho não é salva em ODT.
 Alguna forma de un grupo no se guarda en ODT.	Alguma forma de um grupo não é salva em ODT.
 El documento tiene demasiadas formas: algunas no se ven.	O documento tem muitas formas: algumas não são mostradas.
+las formas libres se ven como rectángulos	as formas livres são exibidas como retângulos

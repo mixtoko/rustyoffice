@@ -3,7 +3,8 @@
 use super::chart::Chart;
 use super::{Sheet, Workbook};
 use crate::doc::image;
-use crate::ppt::{child, children, geometry};
+use crate::art;
+use crate::ppt::{child, children};
 use crate::reading::{i32_, u16_, u32_, utf16};
 use crate::write::xml_escape;
 use std::collections::HashMap;
@@ -84,13 +85,8 @@ impl<'a> Media<'a> {
         }
         let r = self.store.get(i).copied().filter(|e| e.len() >= 36).and_then(|e| {
             let blip = e.get(36 + e[33] as usize..)?;
-            match image::blip_(blip).or_else(|w| image::metafile(blip).ok_or(w)) {
-                Ok((b, ext)) => {
-                    if matches!(ext, "emf" | "wmf") {
-                        self.warn("las imágenes WMF, EMF y PICT no se ven");
-                    }
-                    self.add(b, ext)
-                }
+            match image::blip_(blip) {
+                Ok((b, ext)) => self.add(b, ext),
                 Err(w) => {
                     self.warn(w);
                     None
@@ -329,14 +325,13 @@ impl Writer<'_, '_, '_> {
             self.m.warn("los controles no se traducen");
             return None;
         }
-        let name = geometry(kind);
-        let line = name == "line";
-        let free = matches!(kind, 0 | 100 | 4095);
-        let geometry = if free { outline(&p) } else { None };
-        if free && geometry.is_none() {
+        let line = art::preset(kind) == "line";
+        let mut own = art::Props::default();
+        children(x).filter(|c| matches!(c.1, 0xF00B | 0xF122)).for_each(|c| own.read(c.0, c.2));
+        let geometry = art::geometry(kind, &own);
+        if matches!(kind, 0 | 100 | 4095) && !geometry.starts_with("<a:custGeom") {
             self.m.warn("las formas libres se ven como rectángulos");
         }
-        let geometry = geometry.unwrap_or_else(|| format!("<a:prstGeom prst=\"{name}\"><a:avLst/></a:prstGeom>"));
         let nv = self.named(&p, "Forma");
         let mut o = format!("<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr>{nv}<xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm{turn}>{xfrm}</a:xfrm>{geometry}");
         if p.flag(0x01BF, 4).unwrap_or(!line) {
@@ -373,75 +368,6 @@ impl Writer<'_, '_, '_> {
         o.push_str("</xdr:sp>");
         Some(o)
     }
-}
-
-/// The outline of a free shape: its points, and how they are joined.
-fn outline(p: &Props) -> Option<String> {
-    /// Most points of a shape.
-    const MAX: usize = 50_000;
-    let v = p.0.get(&0x0145)?.1;
-    let (n, size) = (u16_(v, 0) as usize, u16_(v, 4));
-    let long = size == 8;
-    let step = if long { 8 } else { 4 };
-    if n == 0 || n > MAX || v.len() < 6 + n * step {
-        return None;
-    }
-    let mut points = (0..n).map(|k| {
-        let i = 6 + k * step;
-        let at = |i: usize| if long { i32_(v, i) as i64 } else { u16_(v, i) as i16 as i64 };
-        (at(i), at(i + step / 2))
-    });
-    let side = |id: u16, d: i64| p.get(id).map_or(d, |v| v as i32 as i64);
-    let (x0, y0) = (side(0x0140, 0), side(0x0141, 0));
-    let (w, h) = (side(0x0142, 21_600) - x0, side(0x0143, 21_600) - y0);
-    if w <= 0 || h <= 0 {
-        return None;
-    }
-    let mut o = format!("<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l=\"0\" t=\"0\" r=\"r\" b=\"b\"/><a:pathLst><a:path w=\"{w}\" h=\"{h}\">");
-    let mut point = |o: &mut String| {
-        // The numbers above this are not places, but results of formulas.
-        let (x, y) = points.next().filter(|q| q.0 > i32::MIN as i64 + 0x1000 && q.1 > i32::MIN as i64 + 0x1000)?;
-        let _ = write!(o, "<a:pt x=\"{}\" y=\"{}\"/>", x - x0, y - y0);
-        Some(())
-    };
-    let segments: Vec<u16> = match p.0.get(&0x0146) {
-        Some((_, s)) if s.len() > 6 => s[6..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect(),
-        _ => vec![0x4000, (n - 1).min(0x1FFF) as u16, 0x6000],
-    };
-    let mut started = false;
-    for s in segments {
-        let count = (s & 0x1FFF).max(1);
-        match s >> 13 {
-            0 | 1 if !started => return None,
-            0 => {
-                for _ in 0..count {
-                    o.push_str("<a:lnTo>");
-                    point(&mut o)?;
-                    o.push_str("</a:lnTo>");
-                }
-            }
-            1 => {
-                for _ in 0..count {
-                    o.push_str("<a:cubicBezTo>");
-                    (0..3).try_for_each(|_| point(&mut o))?;
-                    o.push_str("</a:cubicBezTo>");
-                }
-            }
-            2 => {
-                started = true;
-                o.push_str("<a:moveTo>");
-                point(&mut o)?;
-                o.push_str("</a:moveTo>");
-            }
-            3 => o.push_str("<a:close/>"),
-            4 => break,
-            // Marks for the editor and for a path without line or fill; the arcs are not read.
-            _ if matches!(s >> 8 & 0x1F, 0x0A | 0x0B | 0x0C | 0x10..=0x1F) => {}
-            _ => return None,
-        }
-    }
-    o.push_str("</a:path></a:pathLst></a:custGeom>");
-    started.then_some(o)
 }
 
 /// The picture of an IMDATA record of Excel 95: only bitmaps.

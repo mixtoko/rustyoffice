@@ -2828,3 +2828,97 @@ Ventana	Finestra
 Automática	Automatico
 Bandeja	Cassetto
 La impresora no lo admite ({}): se abre en el visor de PDF	La stampante non lo accetta ({}): si apre nel visualizzatore PDF
+# References, tables and sections of the text documents
+Documento insertado	Documento inserito
+Insertar un documento	Inserisci un documento
+Leyendo {}…	Lettura di {}…
+No se ha podido insertar {}: {}	Impossibile inserire {}: {}
+Actualizar índices y referencias	Aggiorna indici e riferimenti
+Texto automático	Testo automatico
+Texto automático…	Testo automatico…
+Documento…	Documento…
+Más columnas…	Altre colonne…
+Índices, referencias y citas…	Indici, riferimenti e citazioni…
+Elige un texto automático	Scegli un testo automatico
+Eliminar de la lista	Rimuovi dall'elenco
+Esa selección no se puede guardar como texto automático	Questa selezione non si può salvare come testo automatico
+Escribe un nombre de hasta {} letras	Scrivi un nome di massimo {} lettere
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Salvato: scrivi {} e premi Ctrl+F3 per inserirlo
+Guardar como texto automático	Salva come testo automatico
+No caben más textos automáticos	Non c'è spazio per altri testi automatici
+No hay textos automáticos: selecciona un texto y repite para guardarlo	Non ci sono testi automatici: seleziona un testo e ripeti per salvarlo
+No se han podido guardar los textos automáticos: {}	Impossibile salvare i testi automatici: {}
+Qué hacer	Che cosa fare
+     Girar la página de la selección	     Ruota la pagina della selezione
+Artículo de prensa	Articolo di giornale
+Artículo de revista	Articolo di rivista
+Autores (apellido, nombre)	Autori (cognome, nome)
+Bibliografía	Bibliografia
+Campos cambiados: {}. Índices: {}	Campi modificati: {}. Indici: {}
+Campos cambiados: {}. Índices: {}. Referencias a algo que ya no está: {}	Campi modificati: {}. Indici: {}. Riferimenti a qualcosa che non c'è più: {}
+Capítulo de un libro	Capitolo di un libro
+Cita	Citazione
+Cita…	Citazione…
+Ciudad	Città
+Con enlace a cada título	Con un collegamento a ogni titolo
+Con enlace al destino	Con un collegamento alla destinazione
+Dirección web	Indirizzo web
+Edición	Edizione
+Editorial	Editore
+Elige un elemento de la lista	Scegli un elemento dell'elenco
+Escribe el título de la fuente	Scrivi il titolo della fonte
+Ese título no está numerado	Questo titolo non è numerato
+Estilo de las citas	Stile delle citazioni
+Etiqueta y número	Etichetta e numero
+Fuente nueva	Nuova fonte
+Fuente nueva…	Nuova fonte…
+Fuentes bibliográficas	Fonti bibliografiche
+Fuentes bibliográficas…	Fonti bibliografiche…
+Guiones	Trattini
+Leyenda completa	Didascalia completa
+Modificar la fuente	Modifica la fonte
+Niveles de título	Livelli dei titoli
+No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Non ci sono titoli, didascalie, note o paragrafi numerati a cui fare riferimento
+Notas al final	Note di chiusura
+Notas al pie	Note a piè di pagina
+Numeración de las notas…	Numerazione delle note…
+Numeración de las notas	Numerazione delle note
+Número completo	Numero completo
+Ponencia de un congreso	Relazione di un convegno
+Páginas (opcional)	Pagine (facoltativo)
+Párrafos numerados	Paragrafi numerati
+Referencia cruzada	Riferimento incrociato
+Referencia cruzada…	Riferimento incrociato…
+Relleno hasta el número	Riempimento fino al numero
+Revista, libro o sitio	Rivista, libro o sito
+Solo cambiar el estilo	Cambia solo lo stile
+Texto de la leyenda	Testo della didascalia
+Todo estaba al día	Era già tutto aggiornato
+Volumen	Volume
+Índice…	Indice…
+Anchos (cm), separados por ; (vacío: iguales)	Larghezze (cm), separate da ; (vuoto: uguali)
+Elige una forma	Scegli una forma
+Escribe los anchos así: 5; 8,5	Scrivi le larghezze così: 5; 8,5
+Falta el ancho de alguna columna	Manca la larghezza di una colonna
+Insertar una forma	Inserisci una forma
+La separación va de 0 a 50 cm	La distanza va da 0 a 50 cm
+Las columnas van de 1 a {}	Le colonne vanno da 1 a {}
+Las notas empiezan en un número de 1 a 9999	Le note iniziano da un numero tra 1 e 9999
+Alto de la fila (cm; vacío: el del texto)	Altezza della riga (cm; vuoto: quella del testo)
+Alto exacto	Altezza esatta
+Ancho de columna y alto de fila	Larghezza colonna e altezza riga
+Ancho de columna y alto de fila…	Larghezza colonna e altezza riga…
+Ancho de la columna (cm)	Larghezza della colonna (cm)
+De puntos	Punteggiata
+Discontinua	Tratteggiata
+El alto, en todas las filas	L'altezza, in tutte le righe
+Entre las columnas	Tra le colonne
+Entre las filas	Tra le righe
+Grosor (puntos)	Spessore (punti)
+Interiores	Interni
+Lados	Lati
+Las medidas van de 0,1 a 50 cm	Le misure vanno da 0,1 a 50 cm
+Sin línea	Nessuna linea
+Bordes…	Bordi…
+Distribuir columnas	Distribuisci colonne
+Distribuir filas	Distribuisci righe

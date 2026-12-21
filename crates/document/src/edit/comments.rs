@@ -8,6 +8,13 @@ const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\
 
 /// Inserts elements at a position of the paragraph, between two runs. Keeps `f` up to date.
 pub(super) fn put_at(a: &mut Tree, p: &mut Elem, f: &mut Vec<Font>, i: u32, new_ones: Vec<Elem>) {
+    // Next to a field, outside it: inside, it would be lost when the field is updated.
+    if let Some((parent, k)) = border(p, f, i).and_then(|(c, m)| split_apart(a, p, &c, m)) {
+        if let Some(x) = p.at_path_mut(&parent) {
+            x.children.splice(k..k, new_ones.into_iter().map(Child::E));
+            return;
+        }
+    }
     isolate(a, p, f, i);
     let left = runs(f).filter(|(x, y)| y.id != 0 && x + y.len == i && y.len > 0).last().and_then(|(_, y)| path(p, y.id));
     let right = runs(f).find(|(x, y)| y.id != 0 && *x == i && y.len > 0).and_then(|(_, y)| path(p, y.id));

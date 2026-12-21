@@ -7,6 +7,7 @@ mod font_registry;
 pub mod figure;
 pub mod fonts;
 pub mod geometry;
+pub mod metafile;
 pub mod charts;
 pub mod canvas;
 pub mod sprite;

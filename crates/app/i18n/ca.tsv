@@ -2828,3 +2828,97 @@ Ventana	Finestra
 Automática	Automàtica
 Bandeja	Safata
 La impresora no lo admite ({}): se abre en el visor de PDF	La impressora no l’admet ({}): s’obre al visor de PDF
+# References, tables and sections of the text documents
+Documento insertado	S'ha inserit el document
+Insertar un documento	Insereix un document
+Leyendo {}…	S'està llegint {}…
+No se ha podido insertar {}: {}	No s'ha pogut inserir {}: {}
+Actualizar índices y referencias	Actualitza els índexs i les referències
+Texto automático	Text automàtic
+Texto automático…	Text automàtic…
+Documento…	Document…
+Más columnas…	Més columnes…
+Índices, referencias y citas…	Índexs, referències i citacions…
+Elige un texto automático	Trieu un text automàtic
+Eliminar de la lista	Elimina de la llista
+Esa selección no se puede guardar como texto automático	Aquesta selecció no es pot desar com a text automàtic
+Escribe un nombre de hasta {} letras	Escriviu un nom de fins a {} lletres
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Desat: escriviu {} i premeu Ctrl+F3 per inserir-lo
+Guardar como texto automático	Desa com a text automàtic
+No caben más textos automáticos	No hi caben més textos automàtics
+No hay textos automáticos: selecciona un texto y repite para guardarlo	No hi ha textos automàtics: seleccioneu un text i repetiu per desar-lo
+No se han podido guardar los textos automáticos: {}	No s'han pogut desar els textos automàtics: {}
+Qué hacer	Què cal fer
+     Girar la página de la selección	     Gira la pàgina de la selecció
+Artículo de prensa	Article de premsa
+Artículo de revista	Article de revista
+Autores (apellido, nombre)	Autors (cognom, nom)
+Bibliografía	Bibliografia
+Campos cambiados: {}. Índices: {}	Camps canviats: {}. Índexs: {}
+Campos cambiados: {}. Índices: {}. Referencias a algo que ya no está: {}	Camps canviats: {}. Índexs: {}. Referències a coses que ja no hi són: {}
+Capítulo de un libro	Capítol d'un llibre
+Cita	Citació
+Cita…	Citació…
+Ciudad	Ciutat
+Con enlace a cada título	Amb enllaç a cada títol
+Con enlace al destino	Amb enllaç a la destinació
+Dirección web	Adreça web
+Edición	Edició
+Editorial	Editorial
+Elige un elemento de la lista	Trieu un element de la llista
+Escribe el título de la fuente	Escriviu el títol de la font
+Ese título no está numerado	Aquest títol no està numerat
+Estilo de las citas	Estil de les citacions
+Etiqueta y número	Etiqueta i número
+Fuente nueva	Font nova
+Fuente nueva…	Font nova…
+Fuentes bibliográficas	Fonts bibliogràfiques
+Fuentes bibliográficas…	Fonts bibliogràfiques…
+Guiones	Guions
+Leyenda completa	Llegenda sencera
+Modificar la fuente	Modifica la font
+Niveles de título	Nivells de títol
+No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	No hi ha títols, llegendes, notes ni paràgrafs numerats als quals apuntar
+Notas al final	Notes al final
+Notas al pie	Notes al peu
+Numeración de las notas…	Numeració de les notes…
+Numeración de las notas	Numeració de les notes
+Número completo	Número complet
+Ponencia de un congreso	Ponència d'un congrés
+Páginas (opcional)	Pàgines (opcional)
+Párrafos numerados	Paràgrafs numerats
+Referencia cruzada	Referència creuada
+Referencia cruzada…	Referència creuada…
+Relleno hasta el número	Emplenament fins al número
+Revista, libro o sitio	Revista, llibre o lloc
+Solo cambiar el estilo	Només canvia l'estil
+Texto de la leyenda	Text de la llegenda
+Todo estaba al día	Tot estava al dia
+Volumen	Volum
+Índice…	Índex…
+Anchos (cm), separados por ; (vacío: iguales)	Amplades (cm), separades per ; (buit: iguals)
+Elige una forma	Trieu una forma
+Escribe los anchos así: 5; 8,5	Escriviu les amplades així: 5; 8,5
+Falta el ancho de alguna columna	Falta l'amplada d'alguna columna
+Insertar una forma	Insereix una forma
+La separación va de 0 a 50 cm	La separació va de 0 a 50 cm
+Las columnas van de 1 a {}	Les columnes van d'1 a {}
+Las notas empiezan en un número de 1 a 9999	Les notes comencen en un número d'1 a 9999
+Alto de la fila (cm; vacío: el del texto)	Alçada de la fila (cm; buit: la del text)
+Alto exacto	Alçada exacta
+Ancho de columna y alto de fila	Amplada de columna i alçada de fila
+Ancho de columna y alto de fila…	Amplada de columna i alçada de fila…
+Ancho de la columna (cm)	Amplada de la columna (cm)
+De puntos	De punts
+Discontinua	Discontínua
+El alto, en todas las filas	L'alçada, a totes les files
+Entre las columnas	Entre les columnes
+Entre las filas	Entre les files
+Grosor (puntos)	Gruix (punts)
+Interiores	Interiors
+Lados	Costats
+Las medidas van de 0,1 a 50 cm	Les mides van de 0,1 a 50 cm
+Sin línea	Sense línia
+Bordes…	Vores…
+Distribuir columnas	Distribueix les columnes
+Distribuir filas	Distribueix les files

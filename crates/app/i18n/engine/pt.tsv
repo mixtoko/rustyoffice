@@ -27,23 +27,18 @@ El documento de Word está dañado: le falta la tabla.	O documento do Word está
 El documento de Word está dañado: no se encuentra su texto.	O documento do Word está danificado: o texto não foi encontrado.
 No es un documento de Word válido.	Não é um documento do Word válido.
 Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	É um documento do Word 95 ou anterior: só abrem os do Word 97 em diante.
-los comentarios no se traducen	os comentários não são convertidos
-los cuadros de texto no se traducen	as caixas de texto não são convertidas
 El documento de Word es demasiado grande para abrirlo con seguridad.	O documento do Word é demasiado grande para ser aberto em segurança.
 una imagen está dañada	uma imagem está danificada
 una imagen no se encontró	uma imagem não foi encontrada
 una imagen tiene un formato desconocido	uma imagem tem um formato desconhecido
-las imágenes WMF, EMF y PICT no se ven	as imagens WMF, EMF e PICT não são mostradas
+las imágenes PICT no se ven	as imagens PICT não são mostradas
 las tablas dentro de tablas se aplanan	as tabelas dentro de tabelas são achatadas
-las imágenes y formas flotantes no se traducen	as imagens e formas flutuantes não são convertidas
 No es una presentación de PowerPoint.	Não é uma apresentação do PowerPoint.
 La presentación está dañada: no se encuentra su índice.	A apresentação está danificada: o seu índice não foi encontrado.
 La presentación está dañada o es de una versión anterior a PowerPoint 97.	A apresentação está danificada ou é anterior ao PowerPoint 97.
 alguna diapositiva está dañada	algum diapositivo está danificado
 la presentación tiene demasiadas formas: no se ven todas	a apresentação tem demasiadas formas: nem todas são mostradas
 los objetos incrustados (OLE) no se ven	os objetos incorporados (OLE) não são mostrados
-los degradados se ven como color liso	os gradientes são mostrados como cor lisa
-las formas libres se ven como rectángulos	as formas livres são mostradas como retângulos
 no es un documento RTF	não é um documento RTF
 parte del texto usa una codificación asiática antigua que no se lee	parte do texto usa uma codificação antiga do Leste Asiático que não é lida
 el documento es demasiado grande: solo se lee una parte	o documento é demasiado grande: só é lida uma parte
@@ -640,6 +635,32 @@ elige antes una forma con texto	selecione primeiro uma forma com texto
 el vídeo y el sonido ya usan el clic para reproducirse	o vídeo e o som já usam o clique para reproduzir
 no existe esa acción	essa ação não existe
 solo se admiten direcciones web y de correo	só são aceites endereços web e de e-mail
+# References, tables and sections of the text documents
+ese documento está vacío	esse documento está vazio
+No hay fuentes en el documento.	Não há fontes no documento.
+elige una fuente	escolha uma fonte
+esa fuente ya no está	essa fonte já não existe
+la fuente necesita un nombre corto	a fonte precisa de um nome curto
+no hay fuentes	não há fontes
+No hay títulos: usa los estilos Título 1, 2 o 3.	Não há títulos: use os estilos Título 1, 2 ou 3.
+ahí no se puede soltar	não se pode largar aí
+esa selección no se puede arrastrar: córtala y pégala	essa seleção não pode ser arrastada: corte-a e cole-a
+esa leyenda no tiene texto	essa legenda não tem texto
+ese párrafo está vacío	esse parágrafo está vazio
+ese párrafo no tiene número	esse parágrafo não tem número
+eso a lo que apunta la referencia ya no está	aquilo a que a referência aponta já não existe
+el documento ha cambiado mientras se leía el otro: repítelo	o documento mudou enquanto se lia o outro: repita
+esas columnas no caben en la página	essas colunas não cabem na página
+esto va en el texto del documento	isto vai no texto do documento
+la selección pasa de una sección a otra	a seleção passa de uma secção para outra
+la tabla ya tiene todas las columnas que caben	a tabela já tem todas as colunas que cabem
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	As fontes bibliográficas não citadas não são guardadas em ODT.
+una forma no se encontró	uma forma não foi encontrada
+el documento tiene demasiadas formas: no se ven todas	o documento tem demasiadas formas: não são mostradas todas
+El libro de Excel está dañado.	O livro do Excel está danificado.
+No es un libro binario de Excel.	Não é um livro binário do Excel.
+las tablas con formato quedan como celdas normales	as tabelas formatadas passam a células normais
+las tablas dinámicas quedan como celdas normales	as tabelas dinâmicas passam a células normais
 # Curves, guides, masters and slides from elsewhere
 esa curva no vale	essa curva não é válida
 esa forma no se puede convertir en curva	essa forma não pode ser convertida em curva
@@ -698,3 +719,4 @@ Alguna forma de dibujo no se guarda en ODT.	Alguma forma de desenho não é guar
 Alguna forma de un grupo no se guarda en ODT.	Alguma forma de um grupo não é guardada em ODT.
 Alguna forma de dibujo no se ve.	Alguma forma de desenho não é mostrada.
 El documento tiene demasiadas formas: algunas no se ven.	O documento tem demasiadas formas: algumas não são mostradas.
+las formas libres se ven como rectángulos	as formas livres são mostradas como retângulos
