@@ -231,7 +231,8 @@ impl Styles {
                 }
                 "b" => c.bold = x.active(),
                 "i" => c.italic = x.active(),
-                "strike" | "dstrike" => c.strike = x.active(),
+                "strike" => c.strike = x.active(),
+                "dstrike" => c.double_strike = x.active(),
                 "caps" => c.caps = x.active(),
                 "smallCaps" => c.small_caps = x.active(),
                 "vanish" => c.hidden = x.active(),
@@ -247,10 +248,13 @@ impl Styles {
                     c.underline = match v {
                         None | Some("none") => None,
                         Some("double") => Some(Underline::Double),
+                        Some("thick") => Some(Underline::Thick),
                         Some(s) if s.starts_with("dotted") => Some(Underline::Points),
-                        Some(s) if s.to_ascii_lowercase().contains("dash") => Some(Underline::Dashed),
+                        Some(s) if s.to_ascii_lowercase().contains("dash") || s.starts_with("dot") => Some(Underline::Dashed),
+                        Some(s) if s.starts_with("wav") => Some(Underline::Wave),
                         _ => Some(Underline::Simple),
-                    }
+                    };
+                    c.underline_color = if x.attr("themeColor").is_some() { color(x, &self.theme) } else { x.attr("color").and_then(hex) };
                 }
                 "color" => c.color = color(x, &self.theme),
                 "highlight" => {

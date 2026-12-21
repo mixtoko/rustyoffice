@@ -7,6 +7,10 @@ mod merge;
 mod mailings;
 
 mod changes;
+mod letter_case;
+pub use letter_case::LetterCase;
+mod brush;
+pub use brush::Brush;
 mod compare;
 mod comments;
 mod links;
@@ -70,6 +74,18 @@ pub enum CharFormat {
     Font(String),
     Color(Option<u32>),
     Background(Option<u32>),
+    /// Kind of underline and its own colour, if it has one.
+    UnderlineKind(Option<Underline>, Option<u32>),
+    DoubleStrike(bool),
+    Caps(bool),
+    SmallCaps(bool),
+    Hidden(bool),
+    /// Superscript (1), subscript (-1) or neither.
+    Position(i8),
+    /// Points above the baseline, with the same size.
+    Raise(f32),
+    /// Points added after each letter.
+    Spacing(f32),
     Clear,
 }
 #[derive(Clone, Debug, PartialEq)]
@@ -1622,7 +1638,39 @@ impl Editor {
                 CharFormat::Bold(b) => set(&["b", "bCs"], &[("val", on(*b))]),
                 CharFormat::Italic(b) => set(&["i", "iCs"], &[("val", on(*b))]),
                 CharFormat::Underline(b) => set(&["u"], &[("val", if *b { "single" } else { "none" })]),
-                CharFormat::Strike(b) => set(&["strike"], &[("val", on(*b))]),
+                CharFormat::Strike(b) => {
+                    set(&["strike"], &[("val", on(*b))]);
+                    set(&["dstrike"], &[("val", "0")]);
+                }
+                CharFormat::DoubleStrike(b) => {
+                    set(&["dstrike"], &[("val", on(*b))]);
+                    set(&["strike"], &[("val", "0")]);
+                }
+                CharFormat::UnderlineKind(None, _) => set(&["u"], &[("val", "none")]),
+                CharFormat::UnderlineKind(Some(k), c) => {
+                    let k = match k {
+                        Underline::Simple => "single",
+                        Underline::Double => "double",
+                        Underline::Points => "dotted",
+                        Underline::Dashed => "dash",
+                        Underline::Thick => "thick",
+                        Underline::Wave => "wave",
+                    };
+                    set(&["u"], &[("val", k), ("color", &c.map_or("auto".into(), |c| format!("{c:06X}")))])
+                }
+                // One rules out the other.
+                CharFormat::Caps(b) => {
+                    set(&["caps"], &[("val", on(*b))]);
+                    set(&["smallCaps"], &[("val", "0")]);
+                }
+                CharFormat::SmallCaps(b) => {
+                    set(&["smallCaps"], &[("val", on(*b))]);
+                    set(&["caps"], &[("val", "0")]);
+                }
+                CharFormat::Hidden(b) => set(&["vanish"], &[("val", on(*b))]),
+                CharFormat::Position(n) => set(&["vertAlign"], &[("val", ["subscript", "baseline", "superscript"][(n.signum() + 1) as usize])]),
+                CharFormat::Raise(p) => set(&["position"], &[("val", &((p * 2.).round().clamp(-3276., 3276.) as i32).to_string())]),
+                CharFormat::Spacing(p) => set(&["spacing"], &[("val", &((p * 20.).round().clamp(-31680., 31680.) as i32).to_string())]),
                 CharFormat::Size(t) => set(&["sz", "szCs"], &[("val", &((t * 2.).round().clamp(2., 3276.) as i32).to_string())]),
                 CharFormat::Font(f) => set(&["rFonts"], &[("ascii", f), ("hAnsi", f), ("eastAsia", f), ("cs", f)]),
                 CharFormat::Color(c) => set(&["color"], &[("val", &c.map_or("auto".into(), |c| format!("{c:06X}")))]),
@@ -1639,6 +1687,10 @@ impl Editor {
         }
     }
     fn apply_format(&mut self, s: Selection, v: &[CharFormat]) -> R<()> {
+        self.each_format(s, &mut |e, k| e.character(k, v))
+    }
+    /// Goes over the character properties (`rPr`) of a selection, creating those missing.
+    fn each_format(&mut self, s: Selection, change: &mut dyn FnMut(&mut Self, &mut Elem)) -> R<()> {
         let (a, b) = self.normalized(s);
         for p in self.spans((a, b)) {
             let mut f = self.fonts(p);
@@ -1656,7 +1708,7 @@ impl Editor {
                 let Some(r) = e.at_path_mut(&c[..c.len() - 1]).filter(|r| finished.insert(r.id)) else { continue };
                 self.rpr(r, &[]);
                 if let Some(k) = r.child_mut("rPr") {
-                    self.character(k, v);
+                    change(self, k);
                 }
             }
             // The paragraph mark, if the whole paragraph is selected.
@@ -1668,7 +1720,7 @@ impl Editor {
                 if let Some(q) = e.child_mut("pPr") {
                     self.rpr(q, PPR_ORDER);
                     if let Some(k) = q.child_mut("rPr") {
-                        self.character(k, v);
+                        change(self, k);
                     }
                 }
             }

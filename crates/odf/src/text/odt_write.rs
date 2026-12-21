@@ -286,7 +286,12 @@ impl OdtWriter<'_> {
             };
             let _ = write!(o, " style:text-underline-style=\"{style}\"{extra}");
             if u != Sub::No {
-                o.push_str(" style:text-underline-color=\"font-color\"");
+                match c.underline_color.as_deref().filter(|k| *k != "auto") {
+                    Some(k) => {
+                        let _ = write!(o, " style:text-underline-color=\"#{}\"", xml_escape(k));
+                    }
+                    None => o.push_str(" style:text-underline-color=\"font-color\""),
+                }
                 if u != Sub::Thick {
                     o.push_str(" style:text-underline-width=\"auto\"");
                 }
@@ -298,7 +303,12 @@ impl OdtWriter<'_> {
             Some(_) => o.push_str(" style:text-line-through-style=\"solid\""),
             None => {}
         }
+        let raise = c.raise.filter(|r| *r != 0. && !matches!(c.vertical, Some(Vert::Super | Vert::Sub)));
         match c.vertical {
+            _ if raise.is_some() => {
+                let p = raise.unwrap_or(0.) / c.size.unwrap_or(11.).max(1.) * 100.;
+                let _ = write!(o, " style:text-position=\"{}% 100%\"", p.round().clamp(-100., 100.));
+            }
             Some(Vert::Super) => o.push_str(" style:text-position=\"super 58%\""),
             Some(Vert::Sub) => o.push_str(" style:text-position=\"sub 58%\""),
             Some(Vert::Normal) => o.push_str(" style:text-position=\"0% 100%\""),

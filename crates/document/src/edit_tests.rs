@@ -809,3 +809,86 @@ fn from_the_header() {
     let o = Editor::new(e.bytes().unwrap()).unwrap();
     assert!(o.doc.sections[0].title_page && o.doc.sections[0].headers[1].is_some());
 }
+
+#[test]
+fn letter_case() {
+    let c = |k: LetterCase, t: &str| k.apply(t, 0, t.len());
+    assert_eq!(c(LetterCase::Upper, "straße ñu"), "STRASSE ÑU");
+    assert_eq!(c(LetterCase::Sentence, "HOLA. ADIÓS A RUST.ORG ¿QUÉ TAL? ¡BIEN!"), "Hola. Adiós a rust.org ¿qué tal? ¡Bien!");
+    assert_eq!(c(LetterCase::Title, "el mar de l'àvia"), "El Mar De L'àvia");
+    assert_eq!(c(LetterCase::Toggle, "aBc"), "AbC");
+    assert_eq!(c(LetterCase::Lower, "ΟΔΟΣ"), "οδος");
+    // What goes before decides.
+    assert_eq!(LetterCase::Title.apply("hola", 2, 4), "la");
+    assert_eq!(LetterCase::Sentence.apply("Uno. dos", 5, 8), "Dos");
+    let mut t = "hola gran mundo".to_string();
+    let mut v = vec![];
+    for _ in 0..4 {
+        t = c(LetterCase::next(&t), &t);
+        v.push(t.clone());
+    }
+    assert_eq!(v, ["Hola gran mundo", "Hola Gran Mundo", "HOLA GRAN MUNDO", "hola gran mundo"]);
+}
+
+#[test]
+fn letter_case_in_the_document() {
+    let mut e = editor_with("<w:p><w:r><w:t xml:space=\"preserve\">una gro</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>ße casa</w:t></w:r></w:p>");
+    // The word at the cursor, with its two formats.
+    let c = pos_at(&e, 0, 6);
+    e.letter_case((c, c), Some(LetterCase::Upper)).unwrap();
+    assert_eq!(texts(&e), ["una GROSSE casa"]);
+    assert!(xml(&mut e).contains("<w:b/></w:rPr><w:t>SSE casa"));
+    let s = (pos_at(&e, 0, 0), pos_at(&e, 0, 10));
+    let s = e.letter_case(s, None).unwrap();
+    assert_eq!(texts(&e), ["UNA GROSSE casa"]);
+    let s = e.letter_case(s, None).unwrap();
+    assert_eq!(texts(&e), ["una grosse casa"]);
+    e.letter_case(s, None).unwrap();
+    assert_eq!(texts(&e), ["Una grosse casa"]);
+    while e.undo(false).is_some() {}
+    assert_eq!(texts(&e), ["una große casa"]);
+    // Tracked: the old text is struck out and the new one inserted, each with its format.
+    e.doc.track_changes = true;
+    e.letter_case((pos_at(&e, 0, 0), pos_at(&e, 0, 11)), Some(LetterCase::Upper)).unwrap();
+    let x = xml(&mut e);
+    assert!(x.contains("<w:delText xml:space=\"preserve\">una gro</w:delText>") && x.contains("<w:t>UNA GRO</w:t>") && x.contains("<w:t xml:space=\"preserve\">SSE </w:t>") && x.matches("<w:b/>").count() == 3, "{x}");
+}
+
+#[test]
+fn all_the_character_formats() {
+    let mut e = editor_with(&p("letras"));
+    let s = (pos_at(&e, 0, 0), pos_at(&e, 0, 6));
+    let c = |e: &Editor| e.paragraph(e.start().p).unwrap().chunks[0].prop.clone();
+    e.format_value(s, &[CharFormat::Position(1), CharFormat::SmallCaps(true), CharFormat::Spacing(1.5), CharFormat::Raise(-3.), CharFormat::DoubleStrike(true), CharFormat::UnderlineKind(Some(Underline::Wave), Some(0xFF0000))]).unwrap();
+    let x = c(&e);
+    assert!(x.position == 1 && x.small_caps && !x.caps && x.char_spacing == 1.5 && x.raise == -3. && x.double_strike && !x.strike, "{x:?}");
+    assert_eq!((x.underline, x.underline_color), (Some(Underline::Wave), Some(0xFF0000)));
+    e.format_value(s, &[CharFormat::Caps(true), CharFormat::Strike(true), CharFormat::Position(0), CharFormat::UnderlineKind(Some(Underline::Thick), None)]).unwrap();
+    let x = c(&e);
+    assert!(x.position == 0 && !x.small_caps && x.caps && !x.double_strike && x.strike && x.underline == Some(Underline::Thick) && x.underline_color.is_none(), "{x:?}");
+    e.format_value(s, &[CharFormat::Hidden(true)]).unwrap();
+    assert!(xml(&mut e).contains("<w:vanish w:val=\"1\"/>"));
+}
+
+#[test]
+fn copy_the_format() {
+    let mut e = editor_with(&format!("<w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:b/><w:color w:val=\"FF0000\"/></w:rPr><w:t>rojo entero</w:t></w:r></w:p>{}{}", p("uno dos tres"), p("otro más")));
+    // Some letters: only their look, on the word clicked.
+    let f = e.pick_format((pos_at(&e, 0, 0), pos_at(&e, 0, 4))).unwrap();
+    let c = pos_at(&e, 1, 5);
+    e.brush((c, c), &f).unwrap();
+    let q = e.paragraph(c.p).unwrap();
+    assert_eq!(q.chunks.iter().map(|x| x.prop.bold).collect::<Vec<_>>(), [false, true, false]);
+    assert_eq!((q.chunks[1].prop.color, q.prop.align), (Some(0xFF0000), Align::Left));
+    // The paragraph, when nothing was selected.
+    let c = pos_at(&e, 0, 2);
+    let f = e.pick_format((c, c)).unwrap();
+    let c = pos_at(&e, 2, 1);
+    e.brush((c, c), &f).unwrap();
+    let q = e.paragraph(c.p).unwrap();
+    assert!(q.prop.align == Align::Center && q.chunks.iter().all(|x| x.prop.bold));
+    e.undo(false);
+    e.undo(false);
+    assert_eq!(texts(&e), ["rojo entero", "uno dos tres", "otro más"]);
+    assert!(!e.is_modified());
+}
