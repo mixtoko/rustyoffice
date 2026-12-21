@@ -12,7 +12,7 @@ fn bar_shortcut(a: Action) -> Option<[char; 8]> {
     Some(match a {
         Action::FileMenu => ['a', 'f', 'f', 'd', 'f', 'f', 'a', 'f'],
         Action::Spell(spelling::Oo::Tools) => ['h', 't', 'o', 'x', 'r', 't', 't', 'n'],
-        Action::WriterLayout(writer_layout::Am::ViewMenu) => ['v', 'v', 'a', 'a', 'v', 'v', 'x', 'v'],
+        Action::WriterLayout(writer_layout::Am::ViewMenu) | Action::Shared(shared::Cmd::ViewMenu) => ['v', 'v', 'a', 'a', 'v', 'v', 'x', 'v'],
         Action::Dialog(dialog::Act::DataMenu) => ['d', 'd', 's', 'n', 'd', 'd', 'd', 'd'],
         Action::Help(help::Ay::Menu) => ['u', 'h', 'e', 'h', 'u', 'd', 'u', 'a'],
         _ => return None,

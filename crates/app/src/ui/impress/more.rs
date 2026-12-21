@@ -82,6 +82,12 @@ impl SlidesView {
             self.extra.scroll_off = (0., 0.);
         }
     }
+    pub(in crate::ui) fn fit_width(&mut self) {
+        let (sw, _) = self.sizes();
+        if self.extra.fitting > 0. && sw > 0. {
+            self.set_zoom((self.position.canvas[2] - 40.) / (sw * self.extra.fitting));
+        }
+    }
     /// Zoom that keeps the point under the mouse (if it is over the slide) where it is.
     pub(in crate::ui) fn set_zoom_at(&mut self, z: f32, mouse: (f32, f32)) {
         let kfit = self.extra.fitting;
@@ -259,7 +265,7 @@ impl App {
             Op::ViewMenu => {
                 let mode = self.slides().map(|v| v.extra.mode).unwrap_or_default();
                 let mark = |m: Mode, s: &str| format!("{}{s}", if m == mode { "✓ " } else { "     " });
-                let v = vec![
+                let mut v = vec![
                     op(mark(Mode::Normal, "Normal"), "", Action::Impress(Op::Mode(0))),
                     op(mark(Mode::Sorter, "Clasificador de diapositivas"), "", Action::Impress(Op::Mode(1))),
                     op(mark(Mode::Master, "Patrón de diapositivas"), "", Action::Impress(Op::Mode(2))),
@@ -270,6 +276,7 @@ impl App {
                     op("Alejar", "Ctrl+−", Action::Zoom(-1)),
                     op("Ajustar a la ventana", "Ctrl+0", Action::Zoom(0)),
                 ];
+                v.extend(self.view_options());
                 self.menu_op(o, v);
             }
             Op::Mode(m) => {

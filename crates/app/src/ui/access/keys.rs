@@ -33,6 +33,9 @@ impl App {
     }
     /// The buttons of a bar as painted last, from left to right.
     fn pane_items(&self, p: Pane) -> Vec<(Rect, Action)> {
+        if self.is_full() {
+            return vec![];
+        }
         let top = TAB_HEIGHT + BAR_HEIGHT;
         let with_format = matches!(self.view(), Some(View::Sheet(_) | View::Slides(_))) || matches!(self.view(), Some(View::Word(v)) if v.slides.is_none());
         let format_end = if with_format { top + bar::FORMAT_BAR_HEIGHT } else { top };

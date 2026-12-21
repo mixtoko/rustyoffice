@@ -5,6 +5,8 @@ pub mod more;
 mod marks;
 mod paper;
 pub mod spelling;
+mod zoom;
+pub use zoom::{Fit, MAX_COLUMNS};
 pub use edit::{ColumnBorder, NavChanges, ObjectView};
 use crate::{Rect, Theme};
 use render::{Canvas, Command, Painter};
@@ -55,6 +57,9 @@ pub struct WordView {
     pub misspellings: spelling::Misspellings,
     /// Spaces, tabs and ends of paragraph are shown.
     pub marks: bool,
+    /// What the zoom follows, and pages in a row (0 or 1: one under another).
+    fit: Option<Fit>,
+    cols: u8,
 }
 
 impl WordView {
@@ -75,18 +80,22 @@ impl WordView {
         }
     }
     fn set_pages(&mut self, p: Vec<Page>) {
-        self.cap.clear();
-        let mut y = 0f64;
-        for g in &p {
-            self.cap.push(y);
-            y += g.height as f64;
-        }
-        self.cap.push(y);
-        self.width = p.iter().map(|g| g.width).fold(0., f32::max);
         self.pages = p;
+        self.measure();
         self.sel = None;
         self.matches.clear();
         self.measure_balloons();
+    }
+    /// Where each page (or row of pages) starts.
+    fn measure(&mut self) {
+        self.cap.clear();
+        let mut y = 0f64;
+        for row in self.pages.chunks(self.columns()) {
+            self.cap.resize(self.cap.len() + row.len(), y);
+            y += row.iter().map(|g| g.height).fold(0., f32::max) as f64;
+        }
+        self.cap.push(y);
+        self.width = self.pages.iter().map(|g| g.width).fold(0., f32::max);
     }
     fn k(&self) -> f32 {
         self.zoom * PX_PER_PT
@@ -98,11 +107,12 @@ impl WordView {
         let i = self.page_at(self.y + middle);
         let inside = (self.y + middle - self.top(i)) / self.k() as f64;
         self.zoom = z;
-        self.touched = true;
+        (self.touched, self.fit) = (true, None);
         self.y = self.top(i) + inside * self.k() as f64 - middle;
         self.shift(0., 0.);
     }
-    pub fn fit_width(&mut self) {
+    /// Fits a narrow window, until the user chooses a zoom.
+    fn fit_width(&mut self) {
         if self.width > 0. {
             self.set_zoom((self.area[2] - 2. * FIGURE_SPACE) / ((self.width + self.extra) * PX_PER_PT));
             self.x = 0.;
@@ -110,7 +120,7 @@ impl WordView {
     }
     /// Top edge of the page in logical pixels from the start.
     fn top(&self, i: usize) -> f64 {
-        self.cap.get(i).copied().unwrap_or(0.) * self.k() as f64 + FIGURE_SPACE as f64 * (i + 1) as f64
+        self.cap.get(i).copied().unwrap_or(0.) * self.k() as f64 + FIGURE_SPACE as f64 * (self.row(i) + 1) as f64
     }
     fn page_at(&self, y: f64) -> usize {
         let (mut a, mut b) = (0, self.pages.len());
@@ -122,7 +132,8 @@ impl WordView {
                 b = m
             }
         }
-        a
+        // The first of its row.
+        a - a % self.columns()
     }
     pub fn current_page(&self) -> usize {
         self.page_at(self.y + self.area[3] as f64 * 0.4)
@@ -131,7 +142,7 @@ impl WordView {
         if vertical {
             (self.y, self.area[3] as f64, self.top(self.pages.len()).max(self.area[3] as f64))
         } else {
-            (self.x, self.area[2] as f64, (((self.width + self.extra) * self.k() + 2. * FIGURE_SPACE) as f64).max(self.area[2] as f64))
+            (self.x, self.area[2] as f64, ((self.row_width() + 2. * FIGURE_SPACE) as f64).max(self.area[2] as f64))
         }
     }
     pub fn scroll_to(&mut self, vertical: bool, p: f64) {
@@ -155,15 +166,20 @@ impl WordView {
     }
     fn origin(&self, i: usize) -> (f32, f32) {
         let w = self.pages[i].width * self.k();
-        let free = self.area[2] - ((self.width + self.extra) * self.k()).max(w);
-        let x = self.area[0] + (free / 2.).max(FIGURE_SPACE) + (self.width * self.k() - w) / 2. - self.x as f32;
+        let free = self.area[2] - self.row_width().max(w);
+        let column = (i % self.columns()) as f32 * (self.width * self.k() + FIGURE_SPACE);
+        let x = self.area[0] + (free / 2.).max(FIGURE_SPACE) + column + (self.width * self.k() - w) / 2. - self.x as f32;
         (x, self.area[1] + (self.top(i) - self.y) as f32)
     }
 
     pub fn paint(&mut self, l: &mut Canvas, p: &mut Painter, area: Rect, e: f32, t: &Theme) {
         let fresh = self.area[2] != area[2];
+        let resized = fresh || self.area[3] != area[3];
         self.area = area;
-        if fresh && !self.touched && self.width * PX_PER_PT + 2. * FIGURE_SPACE > area[2] {
+        if resized {
+            self.refit();
+        }
+        if fresh && !self.zoom_chosen() && self.width * PX_PER_PT + 2. * FIGURE_SPACE > area[2] {
             // Narrow window: fit to width.
             self.fit_width();
             self.touched = false;
@@ -234,7 +250,10 @@ impl WordView {
         if self.pages.is_empty() {
             return None;
         }
-        let i = self.page_at(self.y + (y - self.area[1]) as f64);
+        let mut i = self.page_at(self.y + (y - self.area[1]) as f64);
+        while (i + 1) % self.columns() != 0 && i + 1 < self.pages.len() && x >= self.origin(i + 1).0 - FIGURE_SPACE / 2. {
+            i += 1;
+        }
         let (ox, oy) = self.origin(i);
         Some((i, (x - ox) / self.k(), (y - oy) / self.k()))
     }

@@ -267,7 +267,8 @@ fn zoom_wheel_and_pages() {
     b.app.wheel(0., 40., Mods::default());
     b.paint();
     assert!(vd(&mut b).position.oy < oy);
-    b.action(Action::Zoom(0));
+    b.app.make(Action::Zoom(0));
+    b.paint();
     assert!((vd(&mut b).position.k - k0).abs() < 1e-4, "ver la página entera");
     // Pages: new, then the thumbnails reorder them.
     b.app.drawing_op(OpD::NewPage);

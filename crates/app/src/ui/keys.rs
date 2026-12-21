@@ -141,6 +141,7 @@ const COMMON: &[Entry] = &[
     Entry(All, "Ctrl++", ELSEWHERE, "Ampliar"),
     Entry(All, "Ctrl+-", ELSEWHERE, "Reducir"),
     Entry(All, "Ctrl+0", ELSEWHERE, "Tamaño real"),
+    Entry(All, "Ctrl+Mayús+J", Action::Shared(shared::Cmd::FullScreen), "Pantalla completa"),
     Entry(All, "F7", ELSEWHERE, "Revisar la ortografía"),
     Entry(All, "F10", ELSEWHERE, "Abrir los menús"),
     Entry(All, "F6", ELSEWHERE, "Pasar de las barras al documento"),

@@ -34,6 +34,7 @@ mod slides;
 pub(crate) use slides::sound::allow as allow_show_sounds;
 mod autocorrect;
 mod writer_layout;
+mod shared;
 mod spelling;
 mod paper;
 mod modify;
@@ -139,6 +140,8 @@ pub enum WindowCommand {
     Sound(u64),
     /// Enter or leave full screen.
     Fullscreen(bool),
+    /// The same to edit: it has nothing to do with the slide show.
+    WholeScreen(bool),
     /// Mail merge dialog.
     Merge(mail_merge::Request),
     /// Choose another version of a tab, to compare it or to combine its changes.
@@ -392,6 +395,7 @@ enum Action {
     Data(data::DataAction),
     /// Tools shared by every app (find options and results…).
     Herr(tools::Hr),
+    Shared(shared::Cmd),
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum FieldId {
@@ -509,6 +513,7 @@ pub struct App {
     spell: spelling::Spelling,
     common: common::Common,
     writer_layout: writer_layout::WriterLayout,
+    shared: shared::State,
     herr: tools::Tools,
     password: password::State,
     calc: calc_tools::CalcState,
@@ -702,6 +707,7 @@ impl App {
             spell,
             common: Default::default(),
             writer_layout: Default::default(),
+            shared: Default::default(),
             herr: Default::default(),
             password: Default::default(),
             access: Default::default(),
@@ -1000,6 +1006,7 @@ impl App {
         let mut y = TAB_HEIGHT + BAR_HEIGHT;
         let is_sheet = matches!(self.view(), Some(View::Sheet(_)));
         let slides = matches!(self.view(), Some(View::Slides(_)));
+        let full = self.is_full();
         let with_format = is_sheet || slides || matches!(self.view(), Some(View::Word(v)) if v.slides.is_none());
         if with_format {
             y += bar::FORMAT_BAR_HEIGHT;
@@ -1007,11 +1014,15 @@ impl App {
         if is_sheet {
             y += FORMULA_HEIGHT;
         }
+        if full {
+            y = 0.;
+        }
         y += self.notice_height(aw);
         let footer = if self.tabs.is_empty() { 0. } else { FOOTER_HEIGHT };
         let side = self.mail_merge_width(aw);
         self.content = [0., y, (aw - SCROLLBAR_WIDTH - side).max(1.), (ah - y - footer - SCROLLBAR_WIDTH).max(1.)];
         self.reserve_layout();
+        self.first_zoom();
         l.rect(0., y * e, w as f32, (ah - y) * e, t.workspace);
         let area = self.content;
         // A drawing failure only affects its own tab.
@@ -1039,15 +1050,21 @@ impl App {
         self.paint_balloons(&mut o, t);
         self.paint_writer_header_footer(&mut o, t);
         self.bars(&mut o, t);
-        self.top(&mut o, aw, t);
-        if slides && self.is_current_drawing() {
+        if full {
+            self.paint_full(&mut o, aw, t);
+        } else {
+            self.top(&mut o, aw, t);
+        }
+        if full {
+            // Only the document and the status bar.
+        } else if slides && self.is_current_drawing() {
             self.drawing_bar(&mut o, aw, t);
         } else if slides {
             self.slides_bar(&mut o, aw, t);
         } else if with_format {
             self.format(&mut o, aw, t);
         }
-        if is_sheet {
+        if is_sheet && !full {
             self.formula(&mut o, aw, t);
         }
         self.paint_notice(&mut o, aw, t);
@@ -1222,6 +1239,7 @@ impl App {
                 }
             }
             if is_sheet {
+                x += self.button(o, "Ver ▾", x, y, h, Action::Shared(shared::Cmd::ViewMenu), t) + 2.;
                 x += self.button(o, "Datos ▾", x, y, h, Action::Dialog(dialog::Act::DataMenu), t) + 2.;
             }
             if conv {
@@ -1357,14 +1375,8 @@ impl App {
         o.push(Command::Rect { x: 0., y, w: aw, h: FOOTER_HEIGHT, color: t.bar });
         o.push(Command::Rect { x: 0., y, w: aw, h: 1. / self.e, color: t.line });
         let mut right = aw - 6.;
-        let zoom = match self.view() {
-            Some(View::Sheet(v)) => Some(v.zoom()),
-            Some(View::Word(v)) => Some(v.zoom),
-            Some(View::Slides(v)) => Some(v.zoom()),
-            _ => None,
-        };
-        if let Some(z) = zoom {
-            for (s, a) in [("+".to_string(), Action::Zoom(1)), (format!("{} %", (z * 100.).round()), Action::Zoom(0)), ("−".into(), Action::Zoom(-1))] {
+        if let Some(z) = self.zoom_now() {
+            for (s, a) in [("+".to_string(), Action::Zoom(1)), (format!("{} %", (z * 100.).round()), Action::Shared(shared::Cmd::Zoom(shared::zoom::Op::Menu))), ("−".into(), Action::Zoom(-1))] {
                 right -= self.width(&s, SIZE, false) + 20.;
                 self.button(o, &s, right, y + 1., FOOTER_HEIGHT - 2., a, t);
             }
@@ -1687,11 +1699,12 @@ impl App {
         };
         let mouse = self.mouse;
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => v.set_zoom(new(v.zoom())),
-            Some(View::Word(v)) => v.set_zoom(new(v.zoom)),
+            Some(View::Sheet(v)) => v.set_zoom_at(new(v.zoom()), mouse),
+            Some(View::Word(v)) => v.set_zoom_at(new(v.zoom), mouse),
             Some(View::Slides(v)) => v.set_zoom_at(new(v.zoom()), mouse),
             _ => {}
         }
+        self.zoom_used();
     }
     fn convert(&mut self) {
         self.confirm_cell(0, 0);
@@ -1752,6 +1765,7 @@ impl App {
             Action::FilterClose => {}
             Action::Data(d) => return self.data_op(d),
             Action::Herr(h) => return self.tools_op(h),
+            Action::Shared(c) => return self.shared_cmd(c),
             Action::Picker(o) => return self.picker_op(o),
             Action::Letters(o) => self.letters_op(o),
             Action::Lists(o) => self.lists_op(o),
@@ -1788,11 +1802,7 @@ impl App {
             }
             Action::ScrollSheetTabs(d) => self.first_sheet_tab = (self.first_sheet_tab as i32 + d).max(0) as usize,
             Action::Zoom(d) => self.zoom(d),
-            Action::Fit => {
-                if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-                    v.fit_width();
-                }
-            }
+            Action::Fit => return self.shared_cmd(shared::Cmd::Zoom(shared::zoom::Op::Set(shared::zoom::Choice::Width))),
             Action::Warnings => self.show_warnings = !self.show_warnings,
             Action::Next(d) => self.next(d),
             Action::CloseSearch => self.close_search(),
