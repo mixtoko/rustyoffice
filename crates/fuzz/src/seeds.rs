@@ -81,6 +81,11 @@ pub fn encryption() -> Vec<Vec<u8>> {
     }
     v.push(include_bytes!("../../encryption/tests/fixtures/standard_libreoffice.docx").to_vec());
     v.extend(legacy_encrypted());
+    // Not encrypted: password to modify.
+    macro_rules! modify {
+        ($($n:literal),*) => { $(v.push(include_bytes!(concat!("../../encryption/tests/fixtures/modify/password.", $n)).to_vec());)* };
+    }
+    modify!("docx", "xlsx", "pptx", "odt", "ods", "xls");
     v
 }
 

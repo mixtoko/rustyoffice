@@ -20,6 +20,7 @@ mod instance;
 mod ui;
 mod launcher;
 mod libreoffice;
+mod modify;
 mod package;
 mod templates;
 mod platform;

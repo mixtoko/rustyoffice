@@ -849,6 +849,7 @@ dependencies = [
  "hmac",
  "md-5",
  "odf",
+ "ooxml",
  "pbkdf2",
  "sha1",
  "sha2",

@@ -31,6 +31,7 @@ mod autocorrect;
 mod writer_layout;
 mod spelling;
 mod paper;
+mod modify;
 mod password;
 pub use password::SavePurpose;
 mod impress;
@@ -72,6 +73,10 @@ pub enum Event {
     /// Reading finished, with its warnings.
     Ready(u64, Vec<String>),
     RegexError(u64, String),
+    /// What the file being read says about changing it.
+    Modify(u64, encryption::modify::Modify),
+    /// Answer to check number so-and-so of a password to modify: the password, if it is right.
+    ModifyChecked(u64, u64, Option<encryption::Password>),
     Converted(u64, Result<PathBuf, String>),
     /// PDF made here, whether it was cut short, and whether it is for printing.
     Pdf(u64, Result<(PathBuf, bool), String>, bool),
@@ -98,6 +103,8 @@ pub enum Event {
     Spelling,
     /// Time for the recovery copy (or autosave).
     Recover,
+    /// The next step of recovering copies with a password.
+    RecoverNext,
     /// Whole layout of a document made in another thread.
     WriterLayout(u64),
     /// Another X11 program wants the text selected here (PRIMARY); the window answers it.
@@ -216,6 +223,8 @@ pub struct Tab {
     props: Option<Box<(ooxml::properties::Properties, bool)>>,
     /// The document has a password: it is never saved in the clear (see `crate::encrypted`).
     password: Option<crate::encrypted::Protection>,
+    /// Password to modify and read-only recommendation, and whether it is locked for them.
+    modify: modify::State,
 }
 type Stamp = (std::time::SystemTime, u64);
 fn stamp(p: &Path) -> Option<Stamp> {
@@ -677,7 +686,7 @@ impl App {
     }
     pub fn title(&self) -> String {
         let n = self.suite.component.name();
-        self.tabs.get(self.current).map_or(n.into(), |p| format!("{}{} — {n}", if p.is_modified() { "• " } else { "" }, p.title))
+        self.tabs.get(self.current).map_or(n.into(), |p| format!("{}{}{} — {n}", if p.is_modified() { "• " } else { "" }, p.title, if p.modify.locked { format!(" ({})", crate::lang::tr("solo lectura")) } else { String::new() }))
     }
     pub fn is_loading(&self) -> bool {
         self.searching.is_some() || self.combining() || self.comparing() || self.tabs.iter().any(|p| p.is_loading || p.conversion.is_some())
@@ -726,6 +735,7 @@ impl App {
             pdf: false,
             props: None,
             password: None,
+            modify: Default::default(),
         });
         self.choose(self.tabs.len() - 1);
         self.launch(id, path, closed);
@@ -767,7 +777,10 @@ impl App {
         let em = self.sender.clone();
         let thread = move || {
             // A strange file must never bring the application down.
-            let r = catch_unwind(AssertUnwindSafe(|| read(id, &path, &em, &closed)));
+            let (r, m) = crate::modify::watch(|| catch_unwind(AssertUnwindSafe(|| read(id, &path, &em, &closed))));
+            if matches!(r, Ok(Ok(Some(_)))) {
+                em(Event::Modify(id, m));
+            }
             em(match r {
                 Ok(Ok(Some(a))) => Event::Ready(id, a),
                 Ok(Ok(None)) => Event::RegexError(id, String::new()),
@@ -857,11 +870,14 @@ impl App {
                 if let (View::Sheet(v), None) = (&mut p.view, &p.editor) {
                     v.build_graph = true;
                 }
+                self.modify_ready(i);
                 crate::recent::record(&self.tabs[i].path);
                 if self.query.is_some() && i == self.current {
                     self.find_again();
                 }
             }
+            Event::Modify(id, m) => self.modify_read(id, m),
+            Event::ModifyChecked(id, n, password) => self.modify_checked(id, n, password),
             Event::RegexError(id, e) => {
                 let Some(i) = de(&mut self.tabs, id) else { return None };
                 let p = &mut self.tabs[i];
@@ -932,6 +948,7 @@ impl App {
             Event::PrimaryRequested => {}
             Event::Spelling => self.spelling_ready(),
             Event::Recover => self.recovery_tick(),
+            Event::RecoverNext => return self.recover_next(),
             Event::WriterLayout(id) => self.layout_ready(id),
         }
         None

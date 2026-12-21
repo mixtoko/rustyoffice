@@ -1765,6 +1765,29 @@ Guardado sin contraseña	Salvato senza password
 Guardar con contraseña	Salva con password
 Guardar con contraseña…	Salva con password…
 Quitar la contraseña	Rimuovi password
+solo lectura	sola lettura
+Solo lectura: «Permitir editar…» está en el menú Archivo	Sola lettura: «Consenti modifiche…» è nel menu File
+Contraseña para modificar «{}»	Password per modificare «{}»
+Editar	Modifica
+Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	Lo chiede chi l’ha salvato. Modificalo solo se devi cambiarlo.
+Modificar	Modifica
+No se ha guardado: elige otro nombre para la copia	Non salvato: scegli un altro nome per la copia
+Protegido con un método desconocido: guarda una copia para editar	Protetto con un metodo sconosciuto: salva una copia per modificare
+Se recomienda abrir «{}» en solo lectura	Si consiglia di aprire «{}» in sola lettura
+Sin ella se abre en solo lectura, y puedes guardar una copia.	Senza password si apre in sola lettura e puoi salvarne una copia.
+Solo lectura	Sola lettura
+Ya se puede editar	Ora si può modificare
+Comprobando la contraseña…	Verifica della password…
+No hay memoria para comprobar la contraseña	Memoria insufficiente per verificare la password
+la contraseña para modificar	la password di modifica
+Contraseña para modificar	Password di modifica
+Guardado sin protección contra cambios	Salvato senza protezione dalle modifiche
+Lo que dejes en blanco se queda como estaba.	Ciò che lasci vuoto resta com’era.
+Permitir editar…	Consenti modifiche…
+Quitar la protección contra cambios	Rimuovi la protezione dalle modifiche
+Recomendar abrirlo en solo lectura	Consiglia l’apertura in sola lettura
+Sin ella se abre en solo lectura. No cifra el archivo.	Senza password si apre in sola lettura. Non cifra il file.
+La copia de recuperación está cifrada con la contraseña del documento.	La copia di ripristino è cifrata con la password del documento.
 Si la olvidas, no hay forma de recuperar el archivo.	Se la dimentichi, non c'è modo di recuperare il file.
 Protegido con contraseña	Protetto da password
 Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	I file protetti da password non vengono passati a LibreOffice: aprilo direttamente lì

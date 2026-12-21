@@ -151,6 +151,10 @@ pub(super) trait Content {
     fn button(&self) -> Option<&'static str> {
         Some("Aceptar")
     }
+    /// Label of the other one, when there is an accept button.
+    fn cancel_button(&self) -> &'static str {
+        "Cancelar"
+    }
     fn touch(&mut self, _app: &mut App, _d: &mut Dialog, _a: Act) {}
     /// Applies the choice; on error the dialog stays open and says so.
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String>;
@@ -269,7 +273,7 @@ impl App {
         self.dialog = Some(Dialog::new(p.id, what, fields, focus));
     }
     /// A dialog that does not need an open file.
-    fn open_free_dialog(&mut self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) {
+    pub(super) fn open_free_dialog(&mut self, what: Box<dyn Content>, fields: Vec<(u8, String)>, focus: u8) {
         self.menu = None;
         self.dialog = Some(Dialog::new(self.tabs.get(self.current).map_or(NO_TAB, |p| p.id), what, fields, focus));
     }
@@ -529,7 +533,7 @@ impl App {
         let yb = y + h - 42.;
         let mut bx = x + w - 16.;
         let buttons: Vec<(&str, Act)> = match d.what.button() {
-            Some(s) => vec![(s, Act::Accept), ("Cancelar", Act::Cancel)],
+            Some(s) => vec![(s, Act::Accept), (d.what.cancel_button(), Act::Cancel)],
             None => vec![("Cerrar", Act::Cancel)],
         };
         for (i, (s, a)) in buttons.iter().enumerate().rev() {

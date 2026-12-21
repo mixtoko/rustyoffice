@@ -238,6 +238,12 @@ impl XorKey {
     }
 }
 
+/// The two halves of the key Word makes from a password: the XOR key and the verifier.
+pub(crate) fn xor_key(password: &str) -> (u16, u16) {
+    let k = XorKey::new(&single_byte(password)[0]);
+    (k.key, k.verifier)
+}
+
 /// Data transformation method 1.
 struct XorExcel(Zeroizing<[u8; 16]>);
 impl Cipher for XorExcel {
