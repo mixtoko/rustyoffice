@@ -342,6 +342,19 @@ fn files_without_values_or_marks() {
     });
 }
 #[test]
+fn as_libreoffice_leaves_the_signs() {
+    en(|| {
+        let mut q = crate::blank::template("Sheet1");
+        let x = "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>\
+            <row r=\"1\"><c r=\"A1\"><f t=\"array\" ref=\"A1:A2\">{1;2}</f><v>1</v></c><c r=\"B1\" t=\"e\"><f t=\"array\" ref=\"B1:B2\">_xlfn.anchorarray(A1)*10</f><v>#NAME?</v></c><c r=\"C1\" t=\"e\"><f>SUM(_xlfn.single(A1:A2),1)</f><v>#NAME?</v></c><c r=\"D1\"><f>B1+C1</f><v>0</v></c></row>\
+            <row r=\"2\"><c r=\"A2\"><v>2</v></c><c r=\"B2\" t=\"e\"><v>#NAME?</v></c></row></sheetData></worksheet>";
+        q.set("xl/worksheets/sheet1.xml", x.as_bytes().to_vec());
+        let t = open(q.write().unwrap());
+        assert_eq!(t.see("A1:D2"), "1|10|2|12/2|20||");
+        assert_eq!((t.shown("B1"), t.shown("C1")), ("=A1#*10".into(), "=SUM(@A1:A2,1)".into()));
+    });
+}
+#[test]
 fn rows_and_cells_around() {
     en(|| {
         let new = || {

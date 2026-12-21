@@ -259,7 +259,7 @@ impl ReadState<'_> {
                                                         Some(Formula::Shared(i))
                                                     }
                                                     None if x.is_empty() => None,
-                                                    None => Some(Formula::Own(x.into())),
+                                                    None => Some(Formula::Own(crate::arrays::known_names(x).into())),
                                                 };
                                             }
                                             b"is" => own = Some(read_si(l, self.e)?.0),
@@ -332,6 +332,9 @@ impl ReadState<'_> {
                                     }
                                 };
                                 let with_formula = formula.is_some();
+                                if kind == Kind::Error && matches!(&formula, Some(Formula::Own(t)) if crate::arrays::with_signs(t).is_some()) {
+                                    self.retry.borrow_mut().push((n, c));
+                                }
                                 if let Some(mut a) = array.filter(|a| (with_formula && a.anchor() == (n, c) || a.fill == Fill::Table) && h.arrays.len() < MAX_ARRAYS) {
                                     let size = (a.range.f1 - a.range.f0 + 1) as u64 * (a.range.c1 - a.range.c0 + 1) as u64;
                                     if a.is_dynamic() && (size > 1 << 20 || filled + size > MAX_FILLED) {
@@ -341,7 +344,7 @@ impl ReadState<'_> {
                                     } else {
                                         filled += size;
                                     }
-                                    if a.is_dynamic() && kind == Kind::Error {
+                                    if a.is_dynamic() && kind == Kind::Error && self.retry.borrow().last() != Some(&(n, c)) {
                                         self.retry.borrow_mut().push((n, c));
                                     }
                                     h.arrays.set(a.anchor(), Some(a));
@@ -946,7 +949,7 @@ impl Workbook {
                 Err(e) => h.warnings.push(format!("hoja dañada, se muestra lo que se pudo leer ({e})")),
             }
             h.loaded = true;
-            retry.extend(rd.retry.into_inner().into_iter().filter(|p| h.arrays.at(p.0, p.1).is_some()).map(|p| (i, p.0, p.1)));
+            retry.extend(rd.retry.into_inner().into_iter().filter(|p| h.formula(p.0, p.1).is_some()).map(|p| (i, p.0, p.1)));
             l.sheets[i] = Arc::new(h);
             if k == 0 && parts.len() > 1 {
                 advance(&l);

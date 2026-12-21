@@ -442,6 +442,14 @@ pub(crate) fn without_signs(f: &str) -> String {
     o
 }
 /// The other way round, to show it. `None`: it has none of those functions.
+/// LibreOffice does not know `_xlfn.SINGLE` nor `_xlfn.ANCHORARRAY`: it writes them in lower
+/// case, and with the error they give there.
+pub(crate) fn known_names(f: String) -> String {
+    if !f.contains("_xlfn.anchorarray(") && !f.contains("_xlfn.single(") {
+        return f;
+    }
+    f.replace("_xlfn.anchorarray(", "_xlfn.ANCHORARRAY(").replace("_xlfn.single(", "_xlfn.SINGLE(")
+}
 pub(crate) fn with_signs(f: &str) -> Option<String> {
     if !f.contains("SINGLE(") && !f.contains("ANCHORARRAY(") {
         return None;

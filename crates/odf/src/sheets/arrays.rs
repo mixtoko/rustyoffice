@@ -61,6 +61,8 @@ mod tests {
         assert_eq!(resolved("SUM(_xlfn.ANCHORARRAY(C1))+1", "A b", &all).unwrap(), "SUM(C1:C3)+1");
         assert_eq!(resolved("_xlfn.ANCHORARRAY('A b'!$D$1)*_xlfn.ANCHORARRAY(F1)", "a b", &all).unwrap(), "'A b'!D1:E2*F1");
         assert_eq!(resolved("SUM(C1)", "a b", &all), None);
+        // As LibreOffice writes it when it comes from Excel.
+        assert_eq!(super::super::formulas::to_excel("of:=_xlfn.anchorarray([.C1])*10").unwrap(), "_xlfn.ANCHORARRAY(C1)*10");
     }
     #[test]
     fn dynamic_arrays_go_to_ods_and_back() {
