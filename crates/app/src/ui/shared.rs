@@ -6,6 +6,7 @@ use super::*;
 mod file_links;
 mod find_format;
 mod mail;
+mod qr;
 pub(super) mod files;
 pub(super) mod forms;
 pub(super) mod full;
@@ -27,6 +28,7 @@ pub(super) enum Cmd {
     Form(forms::Op),
     Mail,
     FindFormat,
+    Qr,
 }
 /// What another thread leaves ready.
 pub enum Message {
@@ -52,6 +54,8 @@ pub(super) struct State {
     chosen: Option<Action>,
     /// The file of a link, already accepted.
     file_to_open: Option<std::path::PathBuf>,
+    /// A QR code, ready to be put.
+    qr: Option<Vec<u8>>,
     #[cfg(test)]
     opened_outside: Option<std::path::PathBuf>,
 }
@@ -75,6 +79,7 @@ impl App {
             Cmd::Form(o) => self.form_op(o),
             Cmd::Mail => self.send_by_mail(),
             Cmd::FindFormat => self.ask_find_format(),
+            Cmd::Qr => self.ask_qr(),
         }
         None
     }

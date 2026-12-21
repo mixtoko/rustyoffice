@@ -342,6 +342,7 @@ impl App {
                 self.dialog = Some(d);
                 self.close_dialog();
                 self.open_linked();
+                self.put_qr();
             }
             Err(e) => {
                 d.note = Some(e);

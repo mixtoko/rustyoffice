@@ -100,6 +100,7 @@ impl App {
             op("Filtro estándar…", "", opener(Open::Standard(u16::MAX))),
             op("Gestionar nombres…", "Ctrl+F3", opener(Open::Names)),
             op("Insertar imagen…", "", Action::Image),
+            op("Insertar código QR…", "", Action::Shared(crate::ui::shared::Cmd::Qr)),
             rule(),
             op("Definir área de impresión", "", cmd(SheetOp::Area(true))),
         ]);

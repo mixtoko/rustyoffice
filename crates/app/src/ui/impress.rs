@@ -842,6 +842,7 @@ impl App {
             Op::InsertMenu => {
                 let mut v = vec![op("Cuadro de texto", "", Action::Impress(Op::TextBox)), op("Imagen…", "", Action::Image), op("Audio o vídeo…", "", Action::Impress(Op::Extra(OpX::InsertMedia))), op("Tabla…", "", Action::TableMenu), op("Encabezado y pie de página…", "", Action::Impress(Op::Master(OpP::Footer))), rule()];
                 v.splice(4..4, comments::menu());
+                v.insert(2, op("Código QR…", "", Action::Shared(super::shared::Cmd::Qr)));
                 v.extend(SHAPES.iter().enumerate().map(|(k, f)| op(f.0, "", Action::Impress(Op::Shape(k as u8)))));
                 self.menu_op(o, v);
             }
