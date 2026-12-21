@@ -543,7 +543,7 @@ fn recovery_copies_do_not_bring_the_lock_back() {
             assert_eq!(said(&std::fs::read(own).unwrap()), Modify::default(), "{n}: {}", note(&b));
             change(&mut b);
             tick(&mut b);
-            let copy = std::fs::read_dir(&store).unwrap().map(|f| f.unwrap().path()).find(|f| !matches!(f.extension().and_then(|e| e.to_str()), Some("info" | "lock"))).expect(n);
+            let copy = std::fs::read_dir(&store).unwrap().map(|f| f.unwrap().path()).find(|f| f.extension() == std::path::Path::new(n).extension()).expect(n);
             assert_eq!(said(&std::fs::read(&copy).unwrap()), Modify::default(), "{n} {unlocked}");
             std::mem::forget(std::mem::take(&mut b.app.common.recovery.storage));
             let mut b = Bench::new();
