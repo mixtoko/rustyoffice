@@ -104,7 +104,8 @@ fn opens_menu(a: Action) -> bool {
     s.ends_with("Menu") || matches!(s, "MenuShow" | "Tools")
 }
 /// The menus of the bars, in case they are not in view.
-fn roots() -> [(Action, &'static str); 8] {
+fn roots() -> [(Action, &'static str); 17] {
+    use crate::ui::impress::{Op, OpP, OpX};
     use crate::ui::writer::Extra;
     [
         (Action::FileMenu, "Archivo"),
@@ -115,6 +116,15 @@ fn roots() -> [(Action, &'static str); 8] {
         (Action::InsertMenu, "Insertar"),
         (Action::Writer(Extra::ReviewMenu), "Revisar"),
         (Action::Help(help::Ay::Menu), "Ayuda"),
+        (Action::Impress(Op::ViewMenu), "Ver"),
+        (Action::Impress(Op::InsertMenu), "Insertar"),
+        (Action::Impress(Op::ArrangeMenu), "Organizar"),
+        (Action::Impress(Op::LayoutMenu), "Diseño"),
+        (Action::Impress(Op::TransitionMenu), "Transición"),
+        (Action::Impress(Op::AnimationMenu), "Animación"),
+        (Action::Impress(Op::Extra(OpX::MenuShow)), "Presentar"),
+        (Action::Impress(Op::Master(OpP::BackgroundMenu)), "Fondo"),
+        (Action::Impress(Op::Master(OpP::ThemeMenu)), "Tema"),
     ]
 }
 
@@ -136,12 +146,14 @@ impl App {
         let (pos, note, menu) = (self.menu_pos, self.tabs.get(self.current).and_then(|p| p.note.clone()), self.menu.take());
         let mut v: Vec<(String, String, Action)> = vec![];
         let word = matches!(self.view(), Some(View::Word(_)));
+        let slides = matches!(self.view(), Some(View::Slides(_)));
         let any = matches!(self.view(), Some(View::Sheet(_) | View::Word(_) | View::Slides(_)));
         for (a, name) in roots() {
             let here = match a {
                 Action::WriterLayout(_) | Action::InsertMenu | Action::Writer(_) => word,
                 Action::Dialog(_) => matches!(self.view(), Some(View::Sheet(_))),
-                Action::Shared(_) => any && !word,
+                Action::Shared(_) => any && !word && !slides,
+                Action::Impress(_) => slides,
                 _ => true,
             };
             if here {
