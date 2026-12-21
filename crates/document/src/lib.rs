@@ -11,6 +11,7 @@ pub mod compare;
 mod numbering;
 pub mod blank;
 pub mod export;
+pub mod plain;
 pub mod rtf;
 pub mod html;
 pub mod fields;
