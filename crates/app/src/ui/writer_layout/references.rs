@@ -69,6 +69,11 @@ impl App {
         if a == Am::ReferencesMenu {
             let am = |s: &'static str, k: &'static str, m: Am| op(s, k, Action::WriterLayout(m));
             let v = vec![
+                am("Índice…", "", Am::Contents),
+                am("Índice de ilustraciones…", "", Am::FiguresIndex),
+                am("Índice alfabético…", "", Am::AlphabeticalIndex),
+                am("Entrada de índice…", "", Am::IndexEntry),
+                rule(),
                 am("Referencia cruzada…", "", Am::Reference),
                 am("Cita…", "", Am::Citation),
                 am("Fuentes bibliográficas…", "", Am::Sources),
@@ -120,6 +125,12 @@ impl App {
         })
     }
     fn update_references(&mut self) {
+        // It does not matter where the cursor is; without one, at the start.
+        if let Some(v) = self.vw_layout().filter(|v| v.current_selection().is_none()) {
+            if let Some(s) = v.editor().map(|e| e.start()) {
+                v.go_to_pos((s, s));
+            }
+        }
         let Some(u) = self.edit_with_pages(|e, s, page| e.update_all(s, page)) else { return };
         let Updated { fields, broken, indexes } = u;
         let s = match broken {
@@ -256,7 +267,7 @@ impl App {
         let t = |s: &str| Value::Text(TextField::new(s));
         let fields = vec![
             ("Tipo", Value::Choose(kind, SOURCE_KINDS.iter().map(|s| s.to_string()).collect())),
-            ("Autores (Apellido, Nombre; …)", t(&ooxml::bibliography::authors_text(&x))),
+            ("Autores (apellido, nombre)", t(&ooxml::bibliography::authors_text(&x))),
             ("Título", t(&x.title)),
             ("Año", t(&x.year)),
             ("Revista, libro o sitio", t(&x.container)),

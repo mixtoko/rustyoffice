@@ -31,7 +31,6 @@ pub(super) enum Extra {
     Note(bool),
     TextField(u8),
     DifferentFirst,
-    Index,
     Link,
     RemoveLink,
     Paragraph,
@@ -213,7 +212,6 @@ impl App {
                 let on = matches!(self.view(), Some(View::Word(v)) if v.section().is_some_and(|s| s.title_page));
                 self.edit_word(|e, s| e.title_page(s, !on));
             }
-            Extra::Index => self.index(),
             Extra::Link => self.open_writer_dialog(What::Link),
             Extra::RemoveLink => self.edit_word(|e, s| e.remove_link(s)),
             Extra::Paragraph => self.open_writer_dialog(What::Paragraph),
@@ -348,12 +346,8 @@ impl App {
             op("Nota al final", "Ctrl+Alt+D", f(Extra::Note(true))),
             op("Hipervínculo…", "Ctrl+Alt+K", f(Extra::Link)),
             op("Marcador y referencia…", "", f(Extra::Bookmarks)),
-            op("Referencias y citas…", "", Action::WriterLayout(super::writer_layout::Am::ReferencesMenu)),
-            op("Índice…", "", Action::WriterLayout(super::writer_layout::Am::Contents)),
+            op("Índices, referencias y citas…", "", Action::WriterLayout(super::writer_layout::Am::ReferencesMenu)),
             op("Leyenda…", "", Action::WriterLayout(super::writer_layout::Am::Legend)),
-            op("Índice de ilustraciones…", "", Action::WriterLayout(super::writer_layout::Am::FiguresIndex)),
-            op("Entrada de índice…", "", Action::WriterLayout(super::writer_layout::Am::IndexEntry)),
-            op("Índice alfabético…", "", Action::WriterLayout(super::writer_layout::Am::AlphabeticalIndex)),
             op("Caracteres especiales…", "", f(Extra::SpecialChars)),
             op("Campos y primera página…", "", f(Extra::FieldsMenu)),
             rule(),
@@ -403,12 +397,6 @@ impl App {
             Key::Enter if m.shift => Extra::ColumnBreak,
             _ => return None,
         })
-    }
-
-    // ---------- Table of contents ----------
-
-    fn index(&mut self) {
-        self.edit_with_pages(|e, s, page| Ok((e.insert_toc(s, page)?, ())));
     }
 
     // ---------- Dialogs ----------
