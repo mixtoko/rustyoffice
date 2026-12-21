@@ -529,6 +529,8 @@ pub struct Document {
     pub hyphen_options: typography::HyphenOptions,
     /// Title, author… and file name, for the fields that show them.
     pub field_data: fields::FieldData,
+    /// Definitions of the lists, to write them as such in other formats.
+    pub lists: Arc<Numbering>,
 }
 impl Document {
     /// Text of some comments to show it on hover.
@@ -543,7 +545,7 @@ impl Document {
 }
 
 pub use reader::{Images, Parts};
-pub use numbering::{number, symbol};
+pub use numbering::{number, symbol, Numbering};
 
 /// Walks all the paragraphs of the document: body, notes, headers and footers.
 pub fn all_paragraphs<'a>(d: &'a Document, f: &mut dyn FnMut(&'a Paragraph)) {

@@ -152,3 +152,38 @@ fn broken_input_never_fails() {
     assert_eq!(texts(&d), ["x", "y"]);
     assert!(to_docx(b"hola").is_err());
 }
+
+/// Lists written by RustyWriter are lists when read again, not text.
+#[test]
+fn exported_lists_are_lists() {
+    use document::edit::{Editor, ParaFormat};
+    let w = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"";
+    let level = |l: usize, f: &str, t: &str| format!("<w:lvl w:ilvl=\"{l}\"><w:start w:val=\"{}\"/><w:numFmt w:val=\"{f}\"/><w:lvlText w:val=\"{t}\"/><w:lvlJc w:val=\"left\"/><w:pPr><w:ind w:left=\"{}\" w:hanging=\"360\"/></w:pPr></w:lvl>", 1 + l, 720 * (l + 1));
+    let numbering = format!(
+        "<w:numbering {w}><w:abstractNum w:abstractNumId=\"0\">{}{}{}</w:abstractNum><w:abstractNum w:abstractNumId=\"1\">{}</w:abstractNum><w:num w:numId=\"1\"><w:abstractNumId w:val=\"0\"/></w:num><w:num w:numId=\"2\"><w:abstractNumId w:val=\"1\"/></w:num><w:num w:numId=\"3\"><w:abstractNumId w:val=\"0\"/><w:lvlOverride w:ilvl=\"0\"><w:startOverride w:val=\"7\"/></w:lvlOverride></w:num></w:numbering>",
+        level(0, "upperRoman", "%1;"), level(1, "lowerLetter", "(%1-%2) ñ"), level(2, "decimal", "%3 €"), level(0, "bullet", "\u{F0B7}")
+    );
+    let mut e = Editor::blank();
+    let s = e.start();
+    e.paragraphs_with((s, s), &ParaFormat::List(Some(true))).unwrap();
+    let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
+    let item = |n: usize, l: usize| format!("<w:p><w:pPr><w:numPr><w:ilvl w:val=\"{l}\"/><w:numId w:val=\"{n}\"/></w:numPr></w:pPr><w:r><w:t>x{n}{l}</w:t></w:r></w:p>");
+    let body: String = [(1, 0), (1, 1), (1, 1), (2, 0), (1, 0), (1, 2), (3, 0), (3, 0)].iter().map(|x| item(x.0, x.1)).collect();
+    assert!(q.exists("word/numbering.xml"));
+    q.set("word/numbering.xml", numbering.into_bytes());
+    q.set("word/document.xml", format!("<w:document {w}><w:body>{body}<w:p/><w:sectPr/></w:body></w:document>").into_bytes());
+    let e = Editor::from_package(q).unwrap();
+    let r = document::rtf::rtf(&e.doc);
+    assert_eq!((r.matches("\\listid1}").count(), r.matches("{\\listoverride\\").count(), r.matches("{\\listtext").count()), (1, 3, 8), "{r}");
+    let (d, warnings) = read(&r);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let marks = |d: &Document| paragraphs(d).iter().map(|p| (p.mark.as_ref().map(|m| m.text.clone()), p.text(), p.prop.num.map(|n| n.1), p.prop.left, p.prop.first_line)).collect::<Vec<_>>();
+    assert_eq!(marks(&d)[..8], marks(&e.doc)[..8]);
+    assert_eq!(marks(&d)[1].0.as_deref(), Some("(I-b) ñ"));
+    // On the clipboard too.
+    let c = document::rtf::blocks(&e.doc.sections[0].blocks[..2], e.doc.lists.clone());
+    assert_eq!(marks(&read(&c).0)[1].0.as_deref(), Some("(I-b) ñ"));
+    if let Some(p) = std::env::var_os("RTF_OUTPUT") {
+        std::fs::write(p, r).unwrap();
+    }
+}

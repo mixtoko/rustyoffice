@@ -2224,3 +2224,53 @@ no es un archivo	ce n'est pas un fichier
 Insertar audio o vídeo	Insérer un audio ou une vidéo
 Vídeos y sonidos	Vidéos et sons
 sin vista propia	pas de vue propre
+# Envelopes and labels
+A medida	Personnalisé
+A4, para recortar	A4, à découper
+Ancho y alto (mm)	Largeur et hauteur (mm)
+Cargo	Fonction
+Columnas y filas	Colonnes et lignes
+Correo	E-mail
+Destinatario	Destinataire
+Destinatario (mm)	Destinataire (mm)
+Dibujar los bordes para recortar	Tracer les bords pour découper
+Empresa	Entreprise
+Escribe la fila y la columna de la etiqueta	Saisissez la ligne et la colonne de l'étiquette
+Escribe los campos así: «Nombre»	Saisissez les champs ainsi : «Nom»
+Este documento, al principio	Ce document, au début
+Etiquetas	Étiquettes
+Fila y columna	Ligne et colonne
+Hoja	Feuille
+Margen izq. y sup. (mm)	Marge gauche, haut (mm)
+Nuevas etiquetas…	Nouvelles étiquettes…
+Nuevas tarjetas de visita…	Nouvelles cartes de visite…
+Poner en	Placer dans
+Remitente	Expéditeur
+Remitente (mm)	Expéditeur (mm)
+Separación	Espacement
+Separación (mm)	Espacement (mm)
+Sobre	Enveloppe
+Sobre…	Enveloppe…
+Solo una	Une seule
+Tarjetas de visita	Cartes de visite
+Teléfono	Téléphone
+Todas iguales	Toutes identiques
+Un documento nuevo	Un nouveau document
+Un registro distinto en cada una	Un enregistrement différent sur chacune
+Web	Site web
+desde la izquierda y arriba	depuis la gauche et le haut
+{} × {} de {} × {} mm, {}	{} × {} de {} × {} mm, {}
+Copiar a todas las etiquetas	Copier sur toutes les étiquettes
+el destinatario tiene que ir debajo del remitente	le destinataire doit être sous l'expéditeur
+el papel tiene que medir entre 50 y 1000 mm de lado	le papier doit mesurer entre 50 et 1000 mm de côté
+el sobre tiene que medir entre 50 y 1000 mm de lado	l'enveloppe doit mesurer entre 50 et 1000 mm de côté
+el texto es demasiado largo	le texte est trop long
+esa etiqueta no existe en la hoja	cette étiquette n'existe pas sur la feuille
+la etiqueta es demasiado pequeña	l'étiquette est trop petite
+la primera etiqueta no tiene texto	la première étiquette n'a pas de texte
+las direcciones no caben en el sobre	les adresses ne tiennent pas sur l'enveloppe
+las etiquetas no caben a lo alto del papel	les étiquettes dépassent la hauteur du papier
+las etiquetas no caben a lo ancho del papel	les étiquettes dépassent la largeur du papier
+las filas y las columnas van de 1 a 50, con 1000 etiquetas como mucho	les lignes et les colonnes vont de 1 à 50, avec 1000 étiquettes au maximum
+los márgenes y las separaciones no pueden ser negativos	les marges et les espacements ne peuvent pas être négatifs
+el documento no es una hoja de etiquetas	le document n'est pas une planche d'étiquettes

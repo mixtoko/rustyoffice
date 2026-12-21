@@ -2223,3 +2223,53 @@ no es un archivo	it is not a file
 Insertar audio o vídeo	Insert Audio or Video
 Vídeos y sonidos	Videos and sounds
 sin vista propia	no view of its own
+# Envelopes and labels
+A medida	Custom
+A4, para recortar	A4, to cut out
+Ancho y alto (mm)	Width and height (mm)
+Cargo	Job title
+Columnas y filas	Columns and rows
+Correo	Email
+Destinatario	Addressee
+Destinatario (mm)	Addressee (mm)
+Dibujar los bordes para recortar	Draw the edges as cutting guides
+Empresa	Company
+Escribe la fila y la columna de la etiqueta	Enter the row and column of the label
+Escribe los campos así: «Nombre»	Type the fields like this: «Name»
+Este documento, al principio	This document, at the beginning
+Etiquetas	Labels
+Fila y columna	Row and column
+Hoja	Sheet
+Margen izq. y sup. (mm)	Left, top margin (mm)
+Nuevas etiquetas…	New Labels…
+Nuevas tarjetas de visita…	New Business Cards…
+Poner en	Put in
+Remitente	Sender
+Remitente (mm)	Sender (mm)
+Separación	Gap
+Separación (mm)	Gap (mm)
+Sobre	Envelope
+Sobre…	Envelope…
+Solo una	Only one
+Tarjetas de visita	Business Cards
+Teléfono	Phone
+Todas iguales	All the same
+Un documento nuevo	A new document
+Un registro distinto en cada una	A different record on each one
+Web	Website
+desde la izquierda y arriba	from the left and top
+{} × {} de {} × {} mm, {}	{} × {} of {} × {} mm, {}
+Copiar a todas las etiquetas	Copy to all the labels
+el destinatario tiene que ir debajo del remitente	the addressee has to be below the sender
+el papel tiene que medir entre 50 y 1000 mm de lado	the paper has to measure between 50 and 1000 mm per side
+el sobre tiene que medir entre 50 y 1000 mm de lado	the envelope has to measure between 50 and 1000 mm per side
+el texto es demasiado largo	the text is too long
+esa etiqueta no existe en la hoja	that label is not on the sheet
+la etiqueta es demasiado pequeña	the label is too small
+la primera etiqueta no tiene texto	the first label has no text
+las direcciones no caben en el sobre	the addresses do not fit on the envelope
+las etiquetas no caben a lo alto del papel	the labels do not fit in the height of the paper
+las etiquetas no caben a lo ancho del papel	the labels do not fit in the width of the paper
+las filas y las columnas van de 1 a 50, con 1000 etiquetas como mucho	rows and columns go from 1 to 50, with 1000 labels at most
+los márgenes y las separaciones no pueden ser negativos	margins and gaps cannot be negative
+el documento no es una hoja de etiquetas	the document is not a sheet of labels

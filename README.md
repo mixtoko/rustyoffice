@@ -104,6 +104,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Alphabetical index: mark entries and subentries (Insert > Index Entry), then build or update the index with page numbers and letter headings; kept as Word `XE`/`INDEX` fields and as LibreOffice's alphabetical index.
 - Fields: date, time, author, title, subject, file name, page and page count, updated on open, print and PDF export.
 - Mail merge from Excel, ODS or CSV data, with preview, into a new document, one PDF or one PDF per record.
+- Envelopes (DL, C6, C6/C5, C5, C4, #10 or custom) in the document or on their own; sheets of labels and business cards with the measures of the usual Avery sheets or custom ones, all the same, a single one or a different mail merge record on each.
 - Equations from Word (OMML) and OpenDocument (MathML), inline or as their own paragraph, on screen, in PDF and in print. Insert > Equation and double-click open an editor in LibreOffice Math syntax with a live preview and a palette.
 </details>
 

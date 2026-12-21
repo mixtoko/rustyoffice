@@ -24,6 +24,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Selections through tables copy as HTML tables; RustyCalc cells paste as a table.
 - `.rtf` files open natively, with styles, lists, nested tables, sections, notes, fields, tracked
   changes and pictures; text copies as RTF too, and pastes from programs that only offer RTF.
+- Envelopes (Insert > Envelope), and sheets of labels and business cards (File menu) with the
+  measures of Avery sheets or custom ones; with mail merge, each label takes its own record.
+- Merge fields and their data source are kept in ODT; lists are exported to RTF as real lists.
 
 ### RustyCalc
 - Locales fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES, es-MX, en-AU, en-CA and en-IN: separators,

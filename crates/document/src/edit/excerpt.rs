@@ -5,7 +5,7 @@ use super::*;
 
 /// Selected blocks, independent of the document they came from.
 #[derive(Clone, Debug, Default)]
-pub struct Excerpt(pub Vec<Block>);
+pub struct Excerpt(pub Vec<Block>, Arc<crate::Numbering>);
 
 /// The part of a paragraph between two positions of `logical`.
 fn cut(p: &Paragraph, from: usize, until: usize) -> Paragraph {
@@ -62,7 +62,7 @@ impl Editor {
                 p.mark = None;
             }
         }
-        Excerpt(out)
+        Excerpt(out, self.doc.lists.clone())
     }
 }
 
@@ -124,7 +124,7 @@ impl Excerpt {
     }
     /// RTF, which LibreOffice, Word and WordPad take before HTML.
     pub fn rtf(&self) -> String {
-        crate::rtf::blocks(&self.0)
+        crate::rtf::blocks(&self.0, self.1.clone())
     }
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()

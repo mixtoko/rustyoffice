@@ -1404,6 +1404,7 @@ impl Document {
             d.field_data = crate::fields::FieldData { title: p.title, subject: p.subject, author: p.author, path: None };
         }
         d.warnings = l.warnings.into_iter().collect();
+        d.lists = l.n.into();
         Ok(d)
     }
 }

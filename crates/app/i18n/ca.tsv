@@ -2224,3 +2224,53 @@ no es un archivo	no és un fitxer
 Insertar audio o vídeo	Insereix àudio o vídeo
 Vídeos y sonidos	Vídeos i sons
 sin vista propia	sense vista pròpia
+# Envelopes and labels
+A medida	A mida
+A4, para recortar	A4, per retallar
+Ancho y alto (mm)	Amplada i alçada (mm)
+Cargo	Càrrec
+Columnas y filas	Columnes i files
+Correo	Correu
+Destinatario	Destinatari
+Destinatario (mm)	Destinatari (mm)
+Dibujar los bordes para recortar	Dibuixa les vores per retallar
+Empresa	Empresa
+Escribe la fila y la columna de la etiqueta	Escriu la fila i la columna de l'etiqueta
+Escribe los campos así: «Nombre»	Escriu els camps així: «Nom»
+Este documento, al principio	Aquest document, al principi
+Etiquetas	Etiquetes
+Fila y columna	Fila i columna
+Hoja	Full
+Margen izq. y sup. (mm)	Marge esq. i sup. (mm)
+Nuevas etiquetas…	Etiquetes noves…
+Nuevas tarjetas de visita…	Targetes de visita noves…
+Poner en	Posa'l a
+Remitente	Remitent
+Remitente (mm)	Remitent (mm)
+Separación	Separació
+Separación (mm)	Separació (mm)
+Sobre	Sobre
+Sobre…	Sobre…
+Solo una	Només una
+Tarjetas de visita	Targetes de visita
+Teléfono	Telèfon
+Todas iguales	Totes iguals
+Un documento nuevo	Un document nou
+Un registro distinto en cada una	Un registre diferent a cadascuna
+Web	Web
+desde la izquierda y arriba	des de l'esquerra i a dalt
+{} × {} de {} × {} mm, {}	{} × {} de {} × {} mm, {}
+Copiar a todas las etiquetas	Copia a totes les etiquetes
+el destinatario tiene que ir debajo del remitente	el destinatari ha d'anar sota el remitent
+el papel tiene que medir entre 50 y 1000 mm de lado	el paper ha de fer entre 50 i 1000 mm de costat
+el sobre tiene que medir entre 50 y 1000 mm de lado	el sobre ha de fer entre 50 i 1000 mm de costat
+el texto es demasiado largo	el text és massa llarg
+esa etiqueta no existe en la hoja	aquesta etiqueta no existeix al full
+la etiqueta es demasiado pequeña	l'etiqueta és massa petita
+la primera etiqueta no tiene texto	la primera etiqueta no té text
+las direcciones no caben en el sobre	les adreces no caben al sobre
+las etiquetas no caben a lo alto del papel	les etiquetes no caben a l'alçada del paper
+las etiquetas no caben a lo ancho del papel	les etiquetes no caben a l'amplada del paper
+las filas y las columnas van de 1 a 50, con 1000 etiquetas como mucho	les files i les columnes van d'1 a 50, amb 1000 etiquetes com a molt
+los márgenes y las separaciones no pueden ser negativos	els marges i les separacions no poden ser negatius
+el documento no es una hoja de etiquetas	el document no és un full d'etiquetes

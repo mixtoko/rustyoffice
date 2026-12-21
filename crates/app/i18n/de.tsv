@@ -2224,3 +2224,53 @@ no es un archivo	keine Datei
 Insertar audio o vídeo	Audio oder Video einfügen
 Vídeos y sonidos	Videos und Töne
 sin vista propia	keine eigene Ansicht
+# Envelopes and labels
+A medida	Benutzerdefiniert
+A4, para recortar	A4, zum Ausschneiden
+Ancho y alto (mm)	Breite und Höhe (mm)
+Cargo	Position
+Columnas y filas	Spalten und Zeilen
+Correo	E-Mail
+Destinatario	Empfänger
+Destinatario (mm)	Empfänger (mm)
+Dibujar los bordes para recortar	Ränder als Schnittlinien zeichnen
+Empresa	Firma
+Escribe la fila y la columna de la etiqueta	Geben Sie Zeile und Spalte des Etiketts ein
+Escribe los campos así: «Nombre»	Felder so eingeben: «Name»
+Este documento, al principio	Dieses Dokument, am Anfang
+Etiquetas	Etiketten
+Fila y columna	Zeile und Spalte
+Hoja	Bogen
+Margen izq. y sup. (mm)	Rand links, oben (mm)
+Nuevas etiquetas…	Neue Etiketten…
+Nuevas tarjetas de visita…	Neue Visitenkarten…
+Poner en	Einfügen in
+Remitente	Absender
+Remitente (mm)	Absender (mm)
+Separación	Abstand
+Separación (mm)	Abstand (mm)
+Sobre	Umschlag
+Sobre…	Umschlag…
+Solo una	Nur eines
+Tarjetas de visita	Visitenkarten
+Teléfono	Telefon
+Todas iguales	Alle gleich
+Un documento nuevo	Ein neues Dokument
+Un registro distinto en cada una	Ein anderer Datensatz auf jedem
+Web	Webseite
+desde la izquierda y arriba	von links und oben
+{} × {} de {} × {} mm, {}	{} × {} zu {} × {} mm, {}
+Copiar a todas las etiquetas	Auf alle Etiketten kopieren
+el destinatario tiene que ir debajo del remitente	der Empfänger muss unter dem Absender stehen
+el papel tiene que medir entre 50 y 1000 mm de lado	das Papier muss zwischen 50 und 1000 mm Seitenlänge haben
+el sobre tiene que medir entre 50 y 1000 mm de lado	der Umschlag muss zwischen 50 und 1000 mm Seitenlänge haben
+el texto es demasiado largo	der Text ist zu lang
+esa etiqueta no existe en la hoja	dieses Etikett gibt es auf dem Bogen nicht
+la etiqueta es demasiado pequeña	das Etikett ist zu klein
+la primera etiqueta no tiene texto	das erste Etikett hat keinen Text
+las direcciones no caben en el sobre	die Adressen passen nicht auf den Umschlag
+las etiquetas no caben a lo alto del papel	die Etiketten passen nicht in die Höhe des Papiers
+las etiquetas no caben a lo ancho del papel	die Etiketten passen nicht in die Breite des Papiers
+las filas y las columnas van de 1 a 50, con 1000 etiquetas como mucho	Zeilen und Spalten gehen von 1 bis 50, mit höchstens 1000 Etiketten
+los márgenes y las separaciones no pueden ser negativos	Ränder und Abstände dürfen nicht negativ sein
+el documento no es una hoja de etiquetas	das Dokument ist kein Etikettenbogen
