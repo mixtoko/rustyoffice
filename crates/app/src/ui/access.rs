@@ -306,7 +306,7 @@ impl App {
         }
         if let Some(s) = self.tabs.get(self.current).and_then(|p| p.note.clone()) {
             let mut n = Node::new(Role::Status);
-            n.set_label(s);
+            n.set_label(crate::lang::message(&s).into_owned());
             n.set_live(Live::Polite);
             children.push(b.add(LIVE, n));
         }

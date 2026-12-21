@@ -478,7 +478,7 @@ impl App {
         d.bboxes.clear();
         let yy = self.dialog_rows(o, &mut d, rows, x + 16., y + 46., [x, w], t);
         if let Some(n) = &d.note {
-            self.clipped(o, n, x + 16., yy + 10., w - 32., SIZE, 0xC0392B);
+            self.clipped(o, &crate::lang::message(n), x + 16., yy + 10., w - 32., SIZE, 0xC0392B);
         }
         // Buttons at the bottom right: the first one is the accept button.
         let yb = y + h - 42.;

@@ -241,7 +241,7 @@ impl App {
             yy += h;
         }
         if let Some(e) = &d.error {
-            self.clipped(o, e, x + 14., yy + 12., WIDTH - 28., SIZE, 0xC42B1C);
+            self.clipped(o, &crate::lang::message(e), x + 14., yy + 12., WIDTH - 28., SIZE, 0xC42B1C);
             yy += 24.;
         }
         let w = self.width("Cancelar", SIZE, false) + 20.;

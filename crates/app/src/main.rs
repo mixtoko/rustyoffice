@@ -499,9 +499,9 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     }
     if let Some(p) = app.tabs.first() {
         match &p.view {
-            ui::View::Error(e) => say!("error: {e}"),
+            ui::View::Error(e) => say!("error: {}", lang::message(e)),
             ui::View::Foreign(_) => say!("sin vista propia"),
-            _ => p.warnings.iter().for_each(|a| say!("aviso: {a}")),
+            _ => p.warnings.iter().for_each(|a| say!("aviso: {}", lang::message(a))),
         }
     }
     save_png(&px, w, h, output)
@@ -617,7 +617,7 @@ fn main() {
     };
     platform::at_exit();
     if let Err(e) = r {
-        eprintln!("{}: {e}", Component::Office.id());
+        eprintln!("{}: {}", Component::Office.id(), lang::message(&e));
         std::process::exit(1);
     }
 }

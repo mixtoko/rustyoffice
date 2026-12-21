@@ -208,6 +208,8 @@ impl Hasher for Fnv {
 type Table = HashMap<Cow<'static, str>, Cow<'static, str>, BuildHasherDefault<Fnv>>;
 
 const EN_SOURCE: &str = include_str!("../i18n/en.tsv");
+/// Warnings and errors of the other crates, which write them in Spanish.
+const EN_ENGINE: &str = include_str!("../i18n/engine/en.tsv");
 // The packed tables made by build.rs: `PACKED: &[(code, deflated lines)]`.
 include!(concat!(env!("OUT_DIR"), "/i18n_tables.rs"));
 
@@ -243,9 +245,9 @@ fn entries(font: &'static str) -> impl Iterator<Item = (&'static str, &'static s
 
 /// The translations of a packed table, one line per entry of `en.tsv` (empty: none).
 /// Inflated once and kept for the life of the program, as the table borrows from it.
-fn unpack(code: &str) -> Vec<&'static str> {
+fn unpack(packed: &[(&str, &[u8])], code: &str) -> Vec<&'static str> {
     use std::io::Read;
-    let Some((_, z)) = PACKED.iter().find(|p| p.0 == code) else { return vec![] };
+    let Some((_, z)) = packed.iter().find(|p| p.0 == code) else { return vec![] };
     let mut s = String::with_capacity(z.len() * 4);
     if flate2::read::DeflateDecoder::new(*z).take(4 << 20).read_to_string(&mut s).is_err() {
         return vec![];
@@ -259,17 +261,20 @@ fn unpack(code: &str) -> Vec<&'static str> {
 fn table(l: Lang) -> &'static Table {
     static T: [OnceLock<Table>; Lang::ALL.len()] = [const { OnceLock::new() }; Lang::ALL.len()];
     T[l as usize].get_or_init(|| {
-        let layers: Vec<Vec<&'static str>> = match l {
-            Lang::Es | Lang::En => vec![],
-            Lang::PtBr => vec![unpack("pt"), unpack("pt-BR")],
-            l => vec![unpack(l.code())],
-        };
         let mut t = Table::default();
-        t.reserve(2200);
-        for (i, (es, en, _)) in entries(EN_SOURCE).enumerate() {
-            let v = layers.iter().rev().filter_map(|x| x.get(i).copied()).find(|x| !x.is_empty()).unwrap_or(en);
-            if !v.is_empty() {
-                t.insert(unescape(es), unescape(v));
+        t.reserve(3200);
+        // The interface goes last: its wording wins if a key is in both.
+        for (source, packed) in [(EN_ENGINE, PACKED_ENGINE), (EN_SOURCE, PACKED)] {
+            let layers: Vec<Vec<&'static str>> = match l {
+                Lang::Es | Lang::En => vec![],
+                Lang::PtBr => vec![unpack(packed, "pt"), unpack(packed, "pt-BR")],
+                l => vec![unpack(packed, l.code())],
+            };
+            for (i, (es, en, _)) in entries(source).enumerate() {
+                let v = layers.iter().rev().filter_map(|x| x.get(i).copied()).find(|x| !x.is_empty()).unwrap_or(en);
+                if !v.is_empty() {
+                    t.insert(unescape(es), unescape(v));
+                }
             }
         }
         t
@@ -291,6 +296,64 @@ fn translate(l: Lang, s: &str) -> &str {
         Some(en) => en,
         None => s,
     }
+}
+
+/// A finished warning or error of any crate in the current language. Fixed texts are in the
+/// table; the ones with data inside («la forma X se ve…») are matched against its templates,
+/// and what they carry is translated too, as an error often wraps another. Text nobody
+/// translated comes back as it is.
+pub fn message(s: &str) -> Cow<'_, str> {
+    match lang() {
+        Lang::Es => Cow::Borrowed(s),
+        l => message_in(l, s, 0),
+    }
+}
+fn message_in(l: Lang, s: &str, depth: u8) -> Cow<'_, str> {
+    static TEMPLATES: OnceLock<Vec<Cow<'static, str>>> = OnceLock::new();
+    if let Some(v) = table(l).get(s) {
+        return Cow::Borrowed(v);
+    }
+    if depth > 3 || s.len() > 2000 {
+        return Cow::Borrowed(s);
+    }
+    let mut found: Option<(&Cow<str>, Vec<&str>)> = None;
+    for t in TEMPLATES.get_or_init(|| entries(EN_ENGINE).filter(|e| e.0.contains("{}")).map(|e| unescape(e.0)).collect()) {
+        // The one with most text of its own is the one that made the message.
+        if found.as_ref().is_none_or(|f| f.0.len() < t.len()) {
+            if let Some(v) = captures(t, s) {
+                found = Some((t, v));
+            }
+        }
+    }
+    if let Some((t, v)) = found {
+        let v: Vec<Cow<str>> = v.into_iter().map(|x| message_in(l, x, depth + 1)).collect();
+        let args: Vec<&dyn Display> = v.iter().map(|x| x as &dyn Display).collect();
+        return Cow::Owned(format_value(translate(l, t), &args));
+    }
+    // «Hoja1: warning», or an interface text already translated with an error after it.
+    // Only at the outside and a few times, so that text full of colons costs nothing.
+    for (i, _) in s.match_indices(": ").take(if depth == 0 { 6 } else { 0 }) {
+        let tail = &s[i + 2..];
+        let v = message_in(l, tail, depth + 1);
+        if v != tail {
+            return Cow::Owned(format!("{}: {v}", &s[..i]));
+        }
+    }
+    Cow::Borrowed(s)
+}
+
+/// What each `{}` of a template stands for in `s`, if `s` was made with it.
+fn captures<'a>(template: &str, s: &'a str) -> Option<Vec<&'a str>> {
+    let mut parts = template.split("{}");
+    let mut rest = s.strip_prefix(parts.next()?)?;
+    let mut v = vec![];
+    let mut parts = parts.peekable();
+    while let Some(p) = parts.next() {
+        let at = if parts.peek().is_none() { rest.len().checked_sub(p.len()).filter(|_| rest.ends_with(p))? } else { rest.find(p)? };
+        v.push(&rest[..at]);
+        rest = &rest[at + p.len()..];
+    }
+    Some(v)
 }
 
 /// A key combination as the interface language writes it: `Ctrl+O` is `Strg+O` in German
@@ -420,6 +483,28 @@ mod tests {
         assert_eq!(format_value("{} {} {}", &[&1]), "1  ");
     }
 
+    /// Messages of the other crates, with data and other messages inside.
+    #[test]
+    fn engine_messages() {
+        let en = |s: &str| message_in(Lang::En, s, 0).into_owned();
+        assert_eq!(en("gráfico 3D mostrado en plano"), "3D chart shown flat");
+        assert_eq!(en("la forma cloud se ve como un rectángulo"), "the shape cloud is shown as a rectangle");
+        assert_eq!(en("El archivo está dañado o no es válido: no es un documento de Word."), "The file is damaged or not valid: not a Word document.");
+        assert_eq!(en("Hoja1: 12 fórmulas sin resultado guardado: se muestra la fórmula"), "Hoja1: 12 formulas without a saved result: the formula is shown");
+        assert_eq!(en("Not saved: No se pudo leer el archivo: no tienes permiso."), "Not saved: The file could not be read: you do not have permission.");
+        assert_eq!(en("nada que ver: 1 de 2"), "nada que ver: 1 de 2");
+        assert_eq!(en(""), "");
+        // Hostile text costs little.
+        let long = "a: ".repeat(600);
+        assert_eq!(en(&long), long);
+        assert_eq!(captures("{} de «{}»", "la celda B2 de «Hoja de 3»"), Some(vec!["la celda B2", "Hoja de 3"]));
+        assert_eq!(captures("a{}a", "a"), None);
+        for (es, tr, n) in entries(EN_ENGINE) {
+            assert_eq!(es.matches("{}").count(), tr.matches("{}").count(), "engine/en.tsv line {n}");
+            assert!(!tr.is_empty(), "engine/en.tsv line {n}");
+        }
+    }
+
     #[test]
     fn language_codes() {
         assert_eq!(code("es_ES.UTF-8"), Some(Lang::Es));
@@ -512,7 +597,7 @@ mod tests {
             if l != Lang::PtBr && seen.len() != keys.len() {
                 failures.push(format!("{}.tsv: {} of {} entries", l.code(), seen.len(), keys.len()));
             }
-            let packed = unpack(l.code());
+            let packed = unpack(PACKED, l.code());
             assert_eq!(packed.len(), keys.len(), "{l:?}");
             for (k, p) in keys.iter().zip(&packed) {
                 let want = entries(text).find(|e| e.0 == *k).map_or("", |e| e.1);

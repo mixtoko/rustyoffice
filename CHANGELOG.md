@@ -52,6 +52,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   open the context menu.
 - Interface in French, German, Italian, Portuguese (Portugal and Brazil) and Catalan (also for
   Valencian), with LibreOffice's terminology and Alt+letter menu keys in each language.
+- The 600 warnings and errors of the file readers and editors are translated too, instead of
+  always appearing in Spanish.
 - Spell checking on every system: the system spell checker on Windows 8+ and macOS, Hunspell on
   Linux. Tools > Languages and Dictionaries downloads LibreOffice's official dictionaries on
   demand (HTTPS, pinned catalog, SHA-256 per file) or installs them from an `.oxt`.
