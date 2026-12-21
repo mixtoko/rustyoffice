@@ -14,6 +14,7 @@ mod gallery;
 mod preferences;
 mod recover;
 mod imposition;
+mod sheets;
 mod dialog;
 mod outline;
 mod printer;
