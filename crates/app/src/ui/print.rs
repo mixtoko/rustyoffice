@@ -1,5 +1,6 @@
 //! Print dialog (CUPS, with preview) and export-to-PDF dialog with options.
-use super::imposition::{self, Content};
+use super::imposition::{self, Comments, Content, Source, Topic};
+use super::sheets::{Sheets, Side};
 use super::outline::Outline;
 use super::printer::{Sides, Submission, Printers, Paper, Programs};
 use super::paper::{Target, Choice, Done, Marks, Origin, Job};
@@ -44,6 +45,19 @@ enum Row {
     Title,
     Author,
     Subject,
+    Keywords,
+    Subset,
+    Grey,
+    Reverse,
+    Archive,
+    OpenKey,
+    OpenAgain,
+    OwnerKey,
+    OwnerAgain,
+    MayPrint,
+    MayModify,
+    MayAnnotate,
+    MayCopy,
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Scope {
@@ -58,6 +72,10 @@ pub(super) enum Press {
     /// Row and option.
     Choice(u8, u8),
     Toggle(u8),
+    /// The list of a row with many options.
+    RowMenu(u8),
+    /// Page of the dialog.
+    Pane(u8),
     /// Row and step (printer or copies).
     Step(u8, i8),
     Interleaved,
@@ -83,12 +101,10 @@ const QUALITIES: [Option<u8>; 5] = [None, Some(95), Some(85), Some(75), Some(50)
 /// What the thumbnail thread sees.
 struct Plan {
     generation: u64,
-    font: Arc<Vec<Page>>,
-    notes: Arc<Vec<String>>,
-    selected: Vec<usize>,
-    content: Content,
-    per_sheet: u8,
-    sheet: (f32, f32),
+    source: Source,
+    sheets: Sheets,
+    sides: Vec<Side>,
+    grey: bool,
 }
 struct Request {
     plan: Arc<Plan>,
@@ -101,8 +117,13 @@ pub(super) struct Dialog {
     class: Class,
     tab: u64,
     stamp: u64,
+    /// The rows of the page of the dialog that is seen, out of `panes`.
     rows: Vec<Row>,
+    panes: Vec<(&'static str, Vec<Row>)>,
+    pane: usize,
     focus: usize,
+    /// It is a drawing and not a presentation.
+    drawing: bool,
     printers: Option<Printers>,
     printer: usize,
     copies: u32,
@@ -114,7 +135,14 @@ pub(super) struct Dialog {
     scopes: Vec<Scope>,
     scope: Scope,
     page_range: TextField,
+    /// Only the odd pages or only the even ones.
+    odd: Option<bool>,
     faces: Sides,
+    /// One side at a time, turning the paper by hand: fronts or backs.
+    by_hand: Option<bool>,
+    brochure: bool,
+    grey: bool,
+    reverse: bool,
     landscape: bool,
     natural: bool,
     paper: Paper,
@@ -123,14 +151,24 @@ pub(super) struct Dialog {
     dpi: u32,
     bookmarks: bool,
     links: bool,
-    comments: bool,
+    comments: Comments,
+    archive: bool,
+    /// Printing allowed to whoever only has the password to open: 0 no, 1 as a draft, 2 yes.
+    may_print: u8,
+    may_modify: bool,
+    may_annotate: bool,
+    may_copy: bool,
     title: TextField,
     author: TextField,
     subject: TextField,
+    keywords: TextField,
+    /// To open and to lift the restrictions, each typed twice. Wiped when the dialog closes.
+    keys: [TextField; 4],
     // Document data.
     font: Option<Arc<Vec<Page>>>,
     sheets: Vec<(String, usize)>,
     notes: Arc<Vec<String>>,
+    topics: Arc<Vec<Topic>>,
     current: usize,
     selected_doc: Option<(usize, usize)>,
     workbook: Option<(Workbook, bool, usize, Option<::spreadsheet::Range>)>,
@@ -154,18 +192,110 @@ pub(super) struct State {
     /// PDF job already chosen, waiting for the file name.
     pub pending: Option<(u64, Job)>,
     next: u64,
-    remembered: Option<(usize, u32, bool, bool, bool)>,
+    remembered: Option<Kept>,
+    /// The last printer used.
+    printer: Option<String>,
     /// Where to look for `lp` and `lpstat` (tests swap them).
     pub programs: Programs,
 }
 
+impl Drop for Dialog {
+    fn drop(&mut self) {
+        self.keys.iter_mut().for_each(|k| encryption::wipe(&mut k.text));
+    }
+}
+/// What is remembered of an export for the next one, also in the settings. Never a password.
+#[derive(Clone, Debug, PartialEq)]
+struct Kept {
+    quality: usize,
+    dpi: u32,
+    bookmarks: bool,
+    links: bool,
+    comments: Comments,
+    archive: bool,
+    /// Print, modify, annotate and copy.
+    may: [u8; 4],
+}
+/// Fields from this one on are passwords.
+pub(super) const KEYS: u8 = 5;
+const KEPT_KEY: &str = "pdf_opciones";
+impl Default for Kept {
+    fn default() -> Self {
+        Kept { quality: 0, dpi: 300, bookmarks: true, links: true, comments: Comments::No, archive: false, may: [2, 1, 1, 1] }
+    }
+}
+impl Kept {
+    fn text(&self) -> String {
+        let comments = Comments::ALL.iter().position(|c| *c == self.comments).unwrap_or(0);
+        let mut v = vec![self.quality as u32, self.dpi, self.bookmarks as u32, self.links as u32, comments as u32, self.archive as u32];
+        v.extend(self.may.map(u32::from));
+        v.iter().map(u32::to_string).collect::<Vec<_>>().join(" ")
+    }
+    /// What cannot be understood stays as from the factory.
+    fn read(s: &str) -> Kept {
+        let v: Vec<Option<u32>> = s.split(' ').take(10).map(|x| x.parse().ok()).collect();
+        let n = |i: usize, max: u32| v.get(i).copied().flatten().filter(|x| *x <= max);
+        let d = Kept::default();
+        Kept {
+            quality: n(0, QUALITIES.len() as u32 - 1).map_or(d.quality, |x| x as usize),
+            dpi: n(1, 600).filter(|x| RESOLUTIONS.contains(x)).unwrap_or(d.dpi),
+            bookmarks: n(2, 1).map_or(d.bookmarks, |x| x == 1),
+            links: n(3, 1).map_or(d.links, |x| x == 1),
+            comments: n(4, 3).map_or(d.comments, |x| Comments::ALL[x as usize]),
+            archive: n(5, 1).map_or(d.archive, |x| x == 1),
+            may: std::array::from_fn(|i| n(6 + i, d.may[i] as u32).map_or(d.may[i], |x| x as u8)),
+        }
+    }
+}
+const RESOLUTIONS: [u32; 5] = [600, 300, 200, 150, 75];
+const PER_SHEET: [u8; 6] = [1, 2, 4, 6, 9, 16];
+const CONTENTS: [Content; 9] = [Content::Pages, Content::Notes, Content::Booklet(1), Content::Booklet(2), Content::Booklet(3), Content::Booklet(4), Content::Booklet(6), Content::Booklet(9), Content::Outline];
+
 impl Dialog {
+    fn kept(&self) -> Kept {
+        Kept {
+            quality: self.quality,
+            dpi: self.dpi,
+            bookmarks: self.bookmarks,
+            links: self.links,
+            comments: self.comments,
+            archive: self.archive,
+            may: [self.may_print, self.may_modify as u8, self.may_annotate as u8, self.may_copy as u8],
+        }
+    }
+    fn show_pane(&mut self, i: usize) {
+        let i = i.min(self.panes.len() - 1);
+        if i != self.pane {
+            (self.pane, self.focus, self.rows) = (i, 0, self.panes[i].1.clone());
+        }
+    }
+    /// Goes to a row, wherever it is.
+    fn focus_row(&mut self, f: Row) {
+        if let Some(i) = self.panes.iter().position(|p| p.1.contains(&f)) {
+            self.show_pane(i);
+            self.focus = self.rows.iter().position(|x| *x == f).unwrap_or(0);
+        }
+    }
+    /// The places offered for the comments.
+    fn comment_places(&self) -> &'static [Comments] {
+        match (self.mode, self.class) {
+            (Mode::Print, _) => &[Comments::No, Comments::Margin, Comments::End, Comments::Only],
+            (_, Class::Text) => &[Comments::No, Comments::Notes, Comments::Margin, Comments::End],
+            _ => &[Comments::No, Comments::Notes],
+        }
+    }
+    /// These have too many options, or too long, to be all in sight.
+    fn drops(f: Row) -> bool {
+        matches!(f, Row::Content | Row::Sides | Row::Comments | Row::Images)
+    }
     fn field(&mut self, k: u8) -> Option<&mut TextField> {
         match k {
             0 => Some(&mut self.page_range),
             1 => Some(&mut self.title),
             2 => Some(&mut self.author),
             3 => Some(&mut self.subject),
+            4 => Some(&mut self.keywords),
+            KEYS..=8 => Some(&mut self.keys[(k - KEYS) as usize]),
             _ => None,
         }
     }
@@ -175,6 +305,11 @@ impl Dialog {
             Row::Title => Some(1),
             Row::Author => Some(2),
             Row::Subject => Some(3),
+            Row::Keywords => Some(4),
+            Row::OpenKey => Some(5),
+            Row::OpenAgain => Some(6),
+            Row::OwnerKey => Some(7),
+            Row::OwnerAgain => Some(8),
             _ => None,
         }
     }
@@ -196,21 +331,56 @@ impl Dialog {
         Some(match f {
             Row::What => (v(&["Hoja activa", "Selección", "Todo el libro"]), self.what as usize),
             Row::Content => (
-                v(&["Diapositivas", "Con notas", "3 por página", "6 por página"]),
-                match self.content {
-                    Content::Pages => 0,
-                    Content::Notes => 1,
-                    Content::Booklet(3) => 2,
-                    Content::Booklet(_) => 3,
+                CONTENTS
+                    .iter()
+                    .map(|c| match c {
+                        Content::Pages => crate::lang::tr("Diapositivas").to_string(),
+                        Content::Notes => crate::lang::tr("Diapositivas con notas").to_string(),
+                        Content::Booklet(3) => crate::lang::tr("Documento: 3 por página, con renglones").to_string(),
+                        Content::Booklet(n) => trf!("Documento: {} por página", n),
+                        Content::Outline => crate::lang::tr("Esquema").to_string(),
+                    })
+                    .collect(),
+                CONTENTS.iter().position(|c| *c == self.content).unwrap_or(0),
+            ),
+            Row::Subset => (
+                v(&["Todas", "Impares", "Pares"]),
+                match self.odd {
+                    None => 0,
+                    Some(true) => 1,
+                    Some(false) => 2,
                 },
             ),
+            Row::Comments => {
+                let places = self.comment_places();
+                let name = |c: &Comments| match c {
+                    Comments::No => "No",
+                    Comments::Notes => "Como notas del PDF",
+                    Comments::Margin => "En el margen",
+                    Comments::End => "Al final del documento",
+                    Comments::Only => "Solo los comentarios",
+                };
+                (places.iter().map(|c| name(c).to_string()).collect(), places.iter().position(|c| *c == self.comments).unwrap_or(0))
+            }
+            Row::MayPrint => (v(&["No", "En baja calidad", "Sí"]), self.may_print as usize),
             Row::Pages => (self.scopes.iter().map(|a| self.scope_name(*a).to_string()).collect(), self.scopes.iter().position(|a| *a == self.scope).unwrap_or(0)),
-            Row::Sides => (v(&["Una cara", "Doble: borde largo", "Doble: borde corto"]), self.faces as usize),
+            Row::Sides => (
+                v(&["Una cara", "Doble cara, por el borde largo", "Doble cara, por el borde corto", "Solo los anversos", "Solo los reversos"]),
+                match self.by_hand {
+                    None => self.faces as usize,
+                    Some(true) => 3,
+                    Some(false) => 4,
+                },
+            ),
             Row::Orientation => (v(&[crate::lang::trc("papel", "Vertical"), crate::lang::trc("papel", "Horizontal")]), self.landscape as usize),
             Row::Paper => (Paper::ALL.iter().map(|p| p.name().to_string()).collect(), Paper::ALL.iter().position(|p| *p == self.paper).unwrap_or(0)),
-            Row::PerSheet => (v(&["1", "2", "4"]), [1, 2, 4].iter().position(|n| *n == self.per_sheet).unwrap_or(0)),
+            Row::PerSheet => {
+                let mut v: Vec<String> = PER_SHEET.iter().map(u8::to_string).collect();
+                v.push("Folleto".into());
+                (v, if self.brochure { PER_SHEET.len() } else { PER_SHEET.iter().position(|n| *n == self.per_sheet).unwrap_or(0) })
+            }
             Row::Images => (QUALITIES.iter().map(|c| c.map_or("Sin pérdidas".into(), |q| format!("JPEG {q} %"))).collect(), self.quality),
-            Row::Resolution => (v(&["300 ppp", "150 ppp"]), (self.dpi == 150) as usize),
+            Row::Resolution => (RESOLUTIONS.iter().map(|d| trf!("{} ppp", d)).collect(), RESOLUTIONS.iter().position(|d| *d == self.dpi).unwrap_or(1)),
             _ => return None,
         })
     }
@@ -221,34 +391,91 @@ impl Dialog {
         match f {
             Row::What => self.what = i as u8,
             Row::Content => {
-                self.content = [Content::Pages, Content::Notes, Content::Booklet(3), Content::Booklet(6)][i];
+                self.content = CONTENTS[i];
                 // Notes pages and handouts are portrait A4; slides are landscape.
-                self.landscape = i == 0;
+                self.landscape = i == 0 && self.natural;
             }
             Row::Pages => self.scope = self.scopes[i],
-            Row::Sides => self.faces = [Sides::OneCell, Sides::LongEdge, Sides::ShortEdge][i],
+            Row::Sides => {
+                self.faces = [Sides::OneCell, Sides::LongEdge, Sides::ShortEdge, Sides::OneCell, Sides::OneCell][i];
+                self.by_hand = [None, None, None, Some(true), Some(false)][i];
+            }
+            Row::Subset => self.odd = [None, Some(true), Some(false)][i],
+            Row::Comments => self.comments = self.comment_places()[i],
+            Row::MayPrint => self.may_print = i as u8,
             Row::Orientation => self.landscape = i == 1,
             Row::Paper => self.paper = Paper::ALL[i],
-            Row::PerSheet => self.per_sheet = [1, 2, 4][i],
+            Row::PerSheet => {
+                let was = self.brochure;
+                self.brochure = i == PER_SHEET.len();
+                self.per_sheet = PER_SHEET.get(i).copied().unwrap_or(1);
+                // A brochure is folded: both sides, turned by the short edge.
+                if self.brochure && !was {
+                    (self.faces, self.by_hand) = (Sides::ShortEdge, None);
+                } else if was && !self.brochure {
+                    self.faces = Sides::OneCell;
+                }
+            }
             Row::Images => self.quality = i,
-            Row::Resolution => self.dpi = if i == 1 { 150 } else { 300 },
+            Row::Resolution => self.dpi = RESOLUTIONS[i],
             _ => {}
         }
-        !matches!(f, Row::Sides | Row::Images | Row::Resolution)
+        !matches!(f, Row::Images | Row::Resolution | Row::MayPrint)
     }
     fn mark(&mut self, f: Row) -> Option<&mut bool> {
         match f {
             Row::Bookmarks => Some(&mut self.bookmarks),
             Row::Links => Some(&mut self.links),
-            Row::Comments => Some(&mut self.comments),
+            Row::Grey => Some(&mut self.grey),
+            Row::Reverse => Some(&mut self.reverse),
+            Row::Archive => Some(&mut self.archive),
+            Row::MayModify => Some(&mut self.may_modify),
+            Row::MayAnnotate => Some(&mut self.may_annotate),
+            Row::MayCopy => Some(&mut self.may_copy),
             _ => None,
         }
+    }
+    /// The password and permissions asked for, or what is wrong with them and where.
+    fn lock(&self) -> Result<Option<Arc<pdf::lock::Keys>>, (Row, &'static str)> {
+        let [open, open2, owner, owner2] = &self.keys;
+        if self.mode == Mode::Print || self.keys.iter().all(|k| k.text.is_empty()) {
+            return Ok(None);
+        }
+        if self.archive {
+            return Err((Row::OpenKey, "un archivo PDF/A no puede llevar contraseña"));
+        }
+        if open.text != open2.text {
+            return Err((Row::OpenAgain, "las contraseñas no coinciden"));
+        }
+        if owner.text != owner2.text {
+            return Err((Row::OwnerAgain, "las contraseñas no coinciden"));
+        }
+        if open.text == owner.text {
+            return Err((Row::OwnerKey, "la contraseña de permisos tiene que ser otra"));
+        }
+        use pdf::lock::{Keys, Permissions, Print};
+        let password = |k: &TextField| (!k.text.is_empty()).then(|| encryption::Password::take(&mut k.text.clone()));
+        let (open, owner) = (password(open), password(owner));
+        let may = if owner.is_some() {
+            Permissions { print: [Print::No, Print::Draft, Print::Full][self.may_print.min(2) as usize], modify: self.may_modify, annotate: self.may_annotate, copy: self.may_copy }
+        } else {
+            Permissions::ALL
+        };
+        Keys::new(open.as_ref(), owner.as_ref(), may).map(|k| Some(Arc::new(k))).map_err(|_| (Row::OpenKey, "la contraseña es demasiado larga o tiene caracteres que no valen"))
     }
     fn source_total(&self) -> Option<usize> {
         self.font.as_ref().map(|f| f.len())
     }
     /// Source pages that come out, or why it is not known.
     fn selected(&self) -> Result<Vec<usize>, String> {
+        let v = imposition::parity(self.chosen()?, self.odd);
+        match (v.is_empty(), self.odd) {
+            (true, Some(true)) => Err("no hay páginas impares entre las elegidas".into()),
+            (true, Some(false)) => Err("no hay páginas pares entre las elegidas".into()),
+            _ => Ok(v),
+        }
+    }
+    fn chosen(&self) -> Result<Vec<usize>, String> {
         let n = self.source_total().ok_or("")?;
         match self.scope {
             Scope::All => Ok((0..n).collect()),
@@ -257,14 +484,21 @@ impl Dialog {
             Scope::PageRange => imposition::page_range(&self.page_range.text, n),
         }
     }
-    /// Paper sheet as seen: turned when two pages go on it.
-    fn sheet(&self) -> (f32, f32) {
-        let (w, h) = self.paper.sizes();
-        let (w, h) = if self.landscape { (h, w) } else { (w, h) };
-        if self.per_sheet == 2 {
-            (h, w)
-        } else {
-            (w, h)
+    /// How the pages go on the paper.
+    fn paper_layout(&self) -> Sheets {
+        let own = self.content == Content::Pages;
+        Sheets {
+            per_sheet: self.per_sheet,
+            brochure: self.brochure,
+            paper: self.paper.sizes(),
+            landscape: self.landscape,
+            // Notes pages and handouts come out portrait whatever the slides are.
+            forced: self.landscape != (self.natural && own),
+            // Slides are painted to the edge, where printers do not reach.
+            margin: if self.class == Class::Slides && own { 14. } else { 0. },
+            reverse: self.reverse,
+            duplex: self.faces != Sides::OneCell,
+            only: self.by_hand,
         }
     }
     /// Rebuilds what the preview shows after an option changes.
@@ -277,36 +511,44 @@ impl Dialog {
         self.plan = None;
         let Some(font) = self.font.clone() else { return };
         match self.selected() {
+            Ok(_) if self.mode == Mode::Pdf => {}
             Ok(selected) => {
-                self.plan = Some(Arc::new(Plan { generation: self.generation, font, notes: self.notes.clone(), selected, content: self.content, per_sheet: self.per_sheet, sheet: self.sheet() }));
+                let source = Source::new(font, self.notes.clone(), &self.topics, selected, self.content, self.comments, &mut Fonts::default());
+                let sheets = self.paper_layout();
+                let sides = sheets.sides(source.count());
+                self.plan = Some(Arc::new(Plan { generation: self.generation, source, sheets, sides, grey: self.grey }));
             }
             Err(e) => self.error = Some(e),
         }
         self.from = self.from.min(self.preview_height);
     }
+    /// Sides of paper that come out.
     fn paper_sheets(&self) -> usize {
-        self.plan.as_ref().map_or(0, |p| p.content.how_many(p.selected.len()).div_ceil(p.per_sheet.max(1) as usize))
+        self.plan.as_ref().map_or(0, |p| p.sides.len())
     }
 }
 
-/// Paints one paper sheet with its pages, in the thumbnail thread.
+/// Paints one side of the paper with its pages, in the thumbnail thread.
 fn thumbnail(p: &Plan, sheet: usize, (w, h): (u32, u32), painter: &mut Painter, f: &mut Fonts) -> Option<Vec<u8>> {
     let mut px = vec![0xFFFFFFu32; w as usize * h as usize];
+    let mut page = p.sheets.compose(p.sides.get(sheet)?, &p.source, f);
     let mut l = Canvas::new(&mut px, w as usize, h as usize);
-    let n = p.per_sheet.max(1) as usize;
-    for (j, c) in imposition::dispatch(p.per_sheet).iter().enumerate() {
-        let i = sheet * n + j;
-        let Some(page_idx) = imposition::output(&p.font, &p.notes, &p.selected, p.content, i, f) else { break };
-        // A small margin, like the printer leaves.
-        let bbox = [c[0] * w as f32, c[1] * h as f32, c[2] * w as f32, c[3] * h as f32];
-        let m = bbox[2].min(bbox[3]) * 0.03;
-        let (k, x, y) = imposition::fit((page_idx.width, page_idx.height), [bbox[0] + m, bbox[1] + m, bbox[2] - 2. * m, bbox[3] - 2. * m]);
-        l.push_clip(x, y, page_idx.width * k, page_idx.height * k);
-        painter.paint(&mut l, &page_idx.commands, k, x, y);
-        l.pop_clip();
-        if n > 1 {
-            l.line((x, y), (x + page_idx.width * k, y), 1., 0xD0D0D0, render::Dash::Solid);
+    // The page may be turned with respect to the others.
+    let (k, x, y) = imposition::fit((page.width, page.height), [0., 0., w as f32, h as f32]);
+    l.push_clip(x, y, page.width * k, page.height * k);
+    // Letters of less than a pixel are not painted: a stroke stands for them.
+    for c in &mut page.commands {
+        if let Command::Text { x, y, size, color, shape, rotation: 0. } = c {
+            if *size * k < 1. {
+                let mix = |s: u32| ((*color >> s & 255) + 2 * 255) / 3 << s;
+                *c = Command::Rect { x: *x, y: *y - *size * 0.5, w: shape.width * *size, h: *size * 0.5, color: mix(16) | mix(8) | mix(0) };
+            }
         }
+    }
+    painter.paint(&mut l, &page.commands, k, x, y);
+    l.pop_clip();
+    if p.grey {
+        px.iter_mut().for_each(|c| *c = ((*c >> 16 & 255) * 299 + (*c >> 8 & 255) * 587 + (*c & 255) * 114) / 1000 * 0x010101);
     }
     let rgb: Vec<u8> = px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
     let mut b = vec![];
@@ -345,14 +587,21 @@ impl App {
             self.notify("Espera a que termine de leerse");
             return;
         }
+        let (mut topics, mut drawing, mut author) = (vec![], false, String::new());
         let (class, font, notes, current, selected_doc, workbook) = match &mut p.view {
             // Slides being edited are drawn now (they are cached), with the notes being typed.
             View::Slides(v) => {
                 let notes = Arc::new((0..v.num()).map(|i| v.notes_of(i)).collect());
-                (Class::Slides, Some(Arc::new(v.every(&mut self.fonts))), notes, v.current, None, None)
+                drawing = v.is_drawing();
+                let font = v.every(&mut self.fonts);
+                if !drawing {
+                    topics = v.topics(&font);
+                }
+                (Class::Slides, Some(Arc::new(font)), notes, v.current, None, None)
             }
             View::Word(v) => {
                 let notes = Arc::<Vec<String>>::default();
+                author = v.document().map(|d| d.field_data.author.clone()).unwrap_or_default();
                 (if v.slides.is_some() { Class::Slides } else { Class::Text }, Some(Arc::new(v.pages.clone())), notes, v.current_page(), v.selected_pages(), None)
             }
             View::Sheet(v) => {
@@ -372,19 +621,28 @@ impl App {
         }
         match class {
             Class::Sheet => rows.push(Row::What),
-            Class::Slides => rows.push(Row::Content),
-            Class::Text => {}
+            Class::Slides if !drawing => rows.push(Row::Content),
+            _ => {}
         }
-        rows.push(Row::Pages);
-        if mode == Mode::Print {
-            rows.extend([Row::Sides, Row::Orientation, Row::Paper, Row::PerSheet]);
+        rows.extend([Row::Pages, Row::Subset]);
+        let panes = if mode == Mode::Print {
+            if class == Class::Text {
+                rows.push(Row::Comments);
+            }
+            rows.extend([Row::Sides, Row::Orientation, Row::Paper, Row::PerSheet, Row::Grey, Row::Reverse]);
+            vec![("", rows)]
         } else {
-            rows.extend([Row::Images, Row::Resolution, Row::Bookmarks, Row::Links]);
+            rows.extend([Row::Images, Row::Resolution]);
             if class != Class::Slides {
                 rows.push(Row::Comments);
             }
-            rows.extend([Row::Title, Row::Author, Row::Subject]);
-        }
+            rows.extend([Row::Bookmarks, Row::Links, Row::Archive]);
+            vec![
+                ("General", rows),
+                ("Metadatos", vec![Row::Title, Row::Author, Row::Subject, Row::Keywords]),
+                ("Seguridad", vec![Row::OpenKey, Row::OpenAgain, Row::OwnerKey, Row::OwnerAgain, Row::MayPrint, Row::MayModify, Row::MayAnnotate, Row::MayCopy]),
+            ]
+        };
         let scopes = match class {
             Class::Text if selected_doc.is_some() => vec![Scope::All, Scope::Current, Scope::Selection, Scope::PageRange],
             Class::Text | Class::Slides => vec![Scope::All, Scope::Current, Scope::PageRange],
@@ -392,14 +650,17 @@ impl App {
         };
         let first_line = font.as_ref().and_then(|f| f.first()).map(|g| (g.width, g.height));
         let natural = first_line.is_some_and(|(w, h)| w > h);
-        let (quality, dpi, bookmarks, links, comments) = self.imp.remembered.unwrap_or((0, 300, true, true, false));
+        let kept = self.imp.remembered.get_or_insert_with(|| crate::settings::current().value(KEPT_KEY).map(Kept::read).unwrap_or_default()).clone();
         let mut d = Dialog {
             mode,
             class,
             tab,
             stamp,
-            rows,
+            rows: panes[0].1.clone(),
+            panes,
+            pane: 0,
             focus: 0,
+            drawing,
             printers: None,
             printer: 0,
             copies: 1,
@@ -411,22 +672,35 @@ impl App {
             scopes,
             scope: Scope::All,
             page_range: TextField::default(),
+            odd: None,
             faces: Sides::OneCell,
+            by_hand: None,
+            brochure: false,
+            grey: false,
+            reverse: false,
             landscape: natural,
             natural,
             paper: first_line.map_or(Paper::A4, |(w, h)| Paper::from_size(w, h)),
             per_sheet: 1,
-            quality: quality.min(QUALITIES.len() - 1),
-            dpi,
-            bookmarks,
-            links,
-            comments,
+            quality: kept.quality,
+            dpi: kept.dpi,
+            bookmarks: kept.bookmarks,
+            links: kept.links,
+            comments: Comments::No,
+            archive: kept.archive,
+            may_print: kept.may[0],
+            may_modify: kept.may[1] == 1,
+            may_annotate: kept.may[2] == 1,
+            may_copy: kept.may[3] == 1,
             title: TextField::new(&title),
-            author: TextField::default(),
+            author: TextField::new(&author),
             subject: TextField::default(),
+            keywords: TextField::default(),
+            keys: Default::default(),
             font,
             sheets: vec![],
             notes,
+            topics: Arc::new(topics),
             current,
             selected_doc,
             workbook,
@@ -443,6 +717,9 @@ impl App {
             from: 0.,
             preview_height: 0.,
         };
+        if mode == Mode::Pdf && d.comment_places().contains(&kept.comments) {
+            d.comments = kept.comments;
+        }
         if d.class == Class::Sheet && d.workbook.as_ref().is_some_and(|l| l.3.is_some()) && mode == Mode::Print {
             // With several cells selected, LibreOffice offers to print the selection.
             d.what = 1;
@@ -502,7 +779,8 @@ impl App {
         let Some(d) = self.imp.dialog.as_mut() else { return };
         match a {
             Warning::Printers(s, i) if s == d.stamp => {
-                d.printer = 0;
+                // The one used last time, or the system's.
+                d.printer = self.imp.printer.as_ref().and_then(|n| i.list.iter().position(|p| p.name == *n)).unwrap_or(0);
                 d.printers = Some(i);
             }
             Warning::Pages(n, p, h) if n == d.requested_pages => {
@@ -545,6 +823,7 @@ impl App {
                 d.scope = Scope::PageRange;
                 d.redo();
             }
+            d.error = d.error.take().filter(|_| f == Row::Pages);
         }
         true
     }
@@ -555,7 +834,9 @@ impl App {
     }
     fn close_print(&mut self) {
         if let Some(d) = self.imp.dialog.take() {
-            self.imp.remembered = Some((d.quality, d.dpi, d.bookmarks, d.links, d.comments));
+            if d.mode == Mode::Pdf {
+                self.imp.remembered = Some(d.kept());
+            }
         }
         self.painter.clear_images();
     }
@@ -587,6 +868,18 @@ impl App {
                 if let Some(m) = d.mark(row) {
                     *m = !*m;
                 }
+                if matches!(row, Row::Grey | Row::Reverse) {
+                    d.redo();
+                }
+            }
+            Press::Pane(i) => d.show_pane(i as usize),
+            Press::RowMenu(f) => {
+                let row = *d.rows.get(f as usize)?;
+                d.focus = f as usize;
+                let (v, now) = d.options(row)?;
+                let v = v.into_iter().enumerate().map(|(k, s)| bar::op(format!("{}{}", if k == now { "✓ " } else { "     " }, crate::lang::tr(&s)), "", Action::PrintDialog(Press::Choice(f, k as u8)))).collect();
+                let c = self.areas.iter().find(|z| z.1 == Action::PrintDialog(p)).map(|z| z.0)?;
+                self.open_menu(c[0], c[1] + c[3] + 1., v);
             }
             Press::Step(f, s) => {
                 let row = *d.rows.get(f as usize)?;
@@ -625,10 +918,20 @@ impl App {
             if let Err(e) = d.selected() {
                 let d = self.imp.dialog.as_mut()?;
                 d.error = Some(e);
-                d.focus = d.rows.iter().position(|f| *f == Row::Pages).unwrap_or(0);
+                d.focus_row(Row::Pages);
                 return None;
             }
         }
+        let lock = match self.imp.dialog.as_ref()?.lock() {
+            Ok(k) => k,
+            Err((f, e)) => {
+                let d = self.imp.dialog.as_mut()?;
+                d.error = Some(e.into());
+                d.focus_row(f);
+                return None;
+            }
+        };
+        let d = self.imp.dialog.as_ref()?;
         let printer = d.printers.as_ref().and_then(|i| i.list.get(d.printer)).map(|i| i.name.clone());
         let target = match (d.mode, printer) {
             (Mode::Pdf, _) => Target::Visor,
@@ -638,10 +941,8 @@ impl App {
                     copies: d.copies,
                     interleaved: d.interleaved,
                     faces: d.faces,
-                    // Notes pages and handouts come out portrait whatever the slides are.
-                    landscape: (d.landscape != (d.natural && d.content == Content::Pages)).then_some(d.landscape),
                     paper: d.paper,
-                    per_sheet: d.per_sheet,
+                    grey: d.grey,
                     title: self.tabs[self.current].title.clone(),
                 },
                 self.imp.programs.clone(),
@@ -649,10 +950,19 @@ impl App {
             // No printers (yet): open it in the viewer.
             (Mode::Print, _) => Target::Visor,
         };
-        let t = self.job_for(d, target)?;
-        let (mode, tab) = (d.mode, d.tab);
+        let mut t = self.job_for(d, target)?;
+        t.op.lock = lock;
+        let (mode, tab, kept) = (d.mode, d.tab, d.kept());
+        if let Target::Printer(e, _) = &t.target {
+            self.imp.printer = Some(e.printer.clone());
+        }
         self.close_print();
         if mode == Mode::Pdf {
+            let kept = kept.text();
+            if crate::settings::current().value(KEPT_KEY) != Some(kept.as_str()) {
+                // Not being able to remember it is no reason to bother.
+                let _ = crate::settings::change(|a| a.set(KEPT_KEY, kept));
+            }
             self.imp.pending = Some((tab, t));
             return self.choose_pdf();
         }
@@ -672,7 +982,7 @@ impl App {
         let choice = match d.scope {
             Scope::All => Choice::All,
             Scope::PageRange => Choice::PageRange(d.page_range.text.clone()),
-            _ => Choice::List(d.selected().unwrap_or_default()),
+            _ => Choice::List(d.chosen().unwrap_or_default()),
         };
         let pdf_ = d.mode == Mode::Pdf;
         let marks = match d.class {
@@ -698,17 +1008,22 @@ impl App {
             }
             _ if !pdf_ || !d.bookmarks => Marks::Nothing,
             Class::Sheet => Marks::Sheets,
-            Class::Slides => Marks::Slides,
+            Class::Slides => Marks::Slides(d.drawing),
             Class::Text => Marks::Nothing,
         };
         let mut op = pdf::Options::with_title(d.title.text.trim());
         if pdf_ {
             op.author = d.author.text.trim().into();
             op.subject = d.subject.text.trim().into();
+            op.keywords = d.keywords.text.trim().into();
+            op.created = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|t| t.as_secs());
+            op.archive = d.archive;
             op.links = d.links;
             op.images = pdf::Images { quality: QUALITIES[d.quality].map_or(pdf::Quality::Lossless, pdf::Quality::Jpeg), dpi: d.dpi };
         }
-        Some(Job { origin, choice, content: d.content, notes: d.notes.clone(), marks, comments: pdf_ && d.comments, bookmarks: pdf_ && d.bookmarks, op, target })
+        op.grey = d.grey;
+        let sheets = (!pdf_).then(|| d.paper_layout());
+        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target })
     }
 
     pub(super) fn print_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
@@ -718,6 +1033,11 @@ impl App {
         match k {
             Key::Esc => self.close_print(),
             Key::Enter => return self.accept_print(false),
+            Key::Tab | Key::PageDown | Key::PageUp if m.ctrl && d.panes.len() > 1 => {
+                let n = d.panes.len();
+                let back = m.shift || k == Key::PageUp;
+                d.show_pane((d.pane + if back { n - 1 } else { 1 }) % n);
+            }
             Key::Tab if m.shift => d.focus = (d.focus + n - 1) % n,
             Key::Tab | Key::Down => d.focus = (d.focus + 1) % n,
             Key::Up => d.focus = (d.focus + n - 1) % n,
@@ -727,7 +1047,7 @@ impl App {
             _ => {
                 // On the pages row, arrows change the option and typing goes to the range.
                 let to_field = match row {
-                    Row::Title | Row::Author | Row::Subject => true,
+                    Row::Title | Row::Author | Row::Subject | Row::Keywords | Row::OpenKey | Row::OpenAgain | Row::OwnerKey | Row::OwnerAgain => true,
                     Row::Pages => !m.ctrl && (matches!(k, Key::Backspace | Key::Delete | Key::Home | Key::End) || text.is_some_and(|t| !t.is_empty() && t.chars().all(|c| c.is_ascii_digit() || matches!(c, '-' | ',' | ';' | ' ')))),
                     _ => false,
                 };
@@ -735,6 +1055,9 @@ impl App {
                     let f = d.field(c)?;
                     let before = f.text.clone();
                     f.key(k, m, text);
+                    if c >= KEYS {
+                        d.error = None;
+                    }
                     if c == 0 && (d.page_range.text != before || d.scope != Scope::PageRange) {
                         d.scope = Scope::PageRange;
                         d.redo();
@@ -806,7 +1129,9 @@ impl App {
         let Some(mut d) = self.imp.dialog.take() else { return };
         let preview = d.mode == Mode::Print;
         let width = if preview { (LEFT_W + 360.).min(aw - 16.) } else { LEFT_W.min(aw - 16.) };
-        let height = (58. + d.rows.len() as f32 * ROW_H + 96.).min(ah - 16.).max(200.);
+        // All the pages of the dialog are as tall as the tallest: it does not jump.
+        let (most, tabs) = (d.panes.iter().map(|p| p.1.len()).max().unwrap_or(0), if d.panes.len() > 1 { 34. } else { 0. });
+        let height = (58. + tabs + most as f32 * ROW_H + 96.).min(ah - 16.).max(200.);
         let (x, y) = (((aw - width) / 2.).max(4.).round(), ((ah - height) / 2.).max(4.).round());
         // Modal: nothing outside can be clicked.
         self.areas.push(([0., 0., aw, ah], Action::PrintDialog(Press::Nothing)));
@@ -819,8 +1144,25 @@ impl App {
         self.label(o, name, x + 16., y + 22., 17., t.text, false);
         let face = self.fonts.find("Carlito", false, false);
         let left = if preview { LEFT_W.min(width) } else { width };
+        if tabs > 0. {
+            let mut xx = x + 16.;
+            for (i, (s, _)) in d.panes.iter().enumerate() {
+                let w = self.width(s, SIZE, false) + 24.;
+                let c = [xx, y + 44., w, 28.];
+                if i == d.pane {
+                    o.push(Command::Rect { x: c[0], y: c[1], w, h: c[3], color: t.field });
+                    o.push(Command::Rect { x: c[0], y: c[1] + c[3] - 2., w, h: 2., color: t.accent });
+                } else if inside(c, self.mouse.0, self.mouse.1) {
+                    o.push(Command::Rect { x: c[0], y: c[1], w, h: c[3], color: t.over });
+                }
+                self.label(o, s, xx + 12., c[1] + 14., SIZE, t.text, false);
+                self.areas.push((c, Action::PrintDialog(Press::Pane(i as u8))));
+                xx += w;
+            }
+            o.push(Command::Rect { x: x + 12., y: y + 72., w: width - 24., h: 1. / self.e, color: t.line });
+        }
         for (i, f) in d.rows.clone().into_iter().enumerate() {
-            let fy = y + 48. + i as f32 * ROW_H;
+            let fy = y + 48. + tabs + i as f32 * ROW_H;
             if fy + ROW_H > y + height - 56. {
                 break;
             }
@@ -834,7 +1176,7 @@ impl App {
                 Row::Copies => "Copias",
                 Row::What => "Imprimir",
                 Row::Content => "Contenido",
-                Row::Pages if d.class == Class::Slides => "Diapositivas",
+                Row::Pages if d.class == Class::Slides && !d.drawing => "Diapositivas",
                 Row::Pages => "Páginas",
                 Row::Sides => "Caras",
                 Row::Orientation => "Orientación",
@@ -842,7 +1184,14 @@ impl App {
                 Row::PerSheet => "Por hoja",
                 Row::Images => "Imágenes",
                 Row::Resolution => "Resolución",
-                Row::Bookmarks | Row::Links | Row::Comments => "",
+                Row::Subset => "Incluir",
+                Row::Comments => "Comentarios",
+                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::MayModify | Row::MayAnnotate | Row::MayCopy => "",
+                Row::OpenKey => "Clave para abrir",
+                Row::OwnerKey => "Clave de permisos",
+                Row::OpenAgain | Row::OwnerAgain => "Repetir",
+                Row::MayPrint => "Imprimir",
+                Row::Keywords => "Palabras clave",
                 Row::Title => "Título",
                 Row::Author => "Autor",
                 Row::Subject => "Asunto",
@@ -852,6 +1201,18 @@ impl App {
             let oy = fy + 3.;
             let row = i as u8;
             self.areas.push(([x + 6., fy, left - 12., ROW_H - 2.], Action::PrintDialog(Press::Choice(row, u8::MAX))));
+            if let Some((v, sel)) = d.options(f).filter(|_| Dialog::drops(f)) {
+                let s = v.get(sel).cloned().unwrap_or_default();
+                let c = [ox, oy, (left - LABEL_W - 32.).min(300.), 24.];
+                let over = inside(c, self.mouse.0, self.mouse.1);
+                o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if over { t.over } else { t.field } });
+                o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
+                self.clipped(o, &s, c[0] + 8., oy + 12., c[2] - 28., 13., t.text);
+                let ax = c[0] + c[2] - 12.;
+                o.push(Command::Polygon { points: vec![(ax - 4., oy + 10.), (ax + 4., oy + 10.), (ax, oy + 15.)], color: t.muted });
+                self.areas.push((c, Action::PrintDialog(Press::RowMenu(row))));
+                continue;
+            }
             if let Some((v, sel)) = d.options(f) {
                 let mut xx = ox;
                 for (j, s) in v.iter().enumerate() {
@@ -910,26 +1271,45 @@ impl App {
                     self.label(o, "Intercaladas", xx + 20., oy + 12., 13., if d.copies > 1 { t.text } else { t.muted }, false);
                     self.areas.push(([xx - 4., oy, 120., 24.], Action::PrintDialog(Press::Interleaved)));
                 }
-                Row::Bookmarks | Row::Links | Row::Comments => {
+                Row::Bookmarks | Row::Links | Row::Grey | Row::Reverse | Row::Archive | Row::MayModify | Row::MayAnnotate | Row::MayCopy => {
                     let s = match (f, d.class) {
+                        (Row::Bookmarks, _) if d.drawing => "Marcadores con las páginas",
                         (Row::Bookmarks, Class::Text) => "Marcadores con los títulos",
                         (Row::Bookmarks, Class::Sheet) => "Marcadores con las hojas",
                         (Row::Bookmarks, _) => "Marcadores con las diapositivas",
                         (Row::Links, _) => "Enlaces activos (web e índice)",
-                        _ => "Comentarios como notas del PDF",
+                        (Row::Grey, _) => "Escala de grises",
+                        (Row::Reverse, _) => "Orden inverso",
+                        (Row::Archive, _) => "Archivo de larga duración (PDF/A-2b)",
+                        (Row::MayModify, _) => "Permitir cambiar el documento",
+                        (Row::MayAnnotate, _) => "Permitir comentar y rellenar formularios",
+                        _ => "Permitir copiar texto e imágenes",
                     };
                     let on = d.mark(f).is_some_and(|m| *m);
                     self.paint_check(o, [x + 16., oy + 5., 14., 14.], on, t);
                     self.label(o, s, x + 38., oy + 12., SIZE, t.text, false);
                     self.areas.push(([x + 6., fy, left - 12., ROW_H - 2.], Action::PrintDialog(Press::Toggle(row))));
                 }
-                Row::Title | Row::Author | Row::Subject => {
+                Row::Title | Row::Author | Row::Subject | Row::Keywords | Row::OpenKey | Row::OpenAgain | Row::OwnerKey | Row::OwnerAgain => {
                     let k = Dialog::field_of(f).unwrap_or(1);
                     let c = [ox, oy, left - LABEL_W - 32., 24.];
                     o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
                     o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
                     let field = d.field(k).cloned().unwrap_or_default();
-                    self.dialog_field(o, &field, c, focus, FieldId::Print(k), &face, t);
+                    if k >= KEYS {
+                        // Dots, one per character, and not among the fields a click finds text in.
+                        let at = |i: usize| field.text.get(..i).map_or(0, |s| s.chars().count()) * '•'.len_utf8();
+                        let dots = TextField { text: "•".repeat(field.text.chars().count()), cur: at(field.cur), anchor: at(field.anchor) };
+                        if focus {
+                            self.paint_field(o, &dots, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &face, 13., t.text, t);
+                        } else {
+                            self.raw_clipped(o, &dots.text, c[0] + 6., c[1] + 12., c[2] - 12., 13., t.text);
+                        }
+                        let mut field = field;
+                        encryption::wipe(&mut field.text);
+                    } else {
+                        self.dialog_field(o, &field, c, focus, FieldId::Print(k), &face, t);
+                    }
                     self.areas.push((c, Action::TextField(FieldId::Print(k))));
                 }
                 _ => {}
@@ -940,6 +1320,7 @@ impl App {
         let no_printer = preview && d.printers.as_ref().is_some_and(|i| i.list.is_empty());
         let warning = match (&d.error, no_printer) {
             (Some(e), _) if !e.is_empty() => Some((e.clone(), true)),
+            _ if d.panes[d.pane].0 == "Seguridad" => Some(("Los permisos se aplican si hay contraseña de permisos.".to_string(), false)),
             (_, true) => Some(("No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.".to_string(), false)),
             _ => None,
         };
@@ -976,13 +1357,17 @@ impl App {
         let title = match (&d.plan, d.font.is_some()) {
             (_, false) => "Preparando la vista previa…".to_string(),
             (None, _) => "Nada que imprimir".to_string(),
-            (Some(_), _) if n == 1 => "1 hoja de papel".to_string(),
-            _ => trf!("{} hojas de papel", n),
+            (Some(p), _) => match p.sheets.papers(n) {
+                1 if n == 1 => "1 hoja de papel".to_string(),
+                h if h == n => trf!("{} hojas de papel", n),
+                1 => "1 hoja de papel, por las dos caras".to_string(),
+                h => trf!("{} hojas de papel, por las dos caras", h),
+            },
         };
         let copies = if d.copies > 1 { trf!(" × {} copias", d.copies) } else { String::new() };
         self.label(o, &format!("{title}{copies}"), c[0] + 10., c[1] + 14., 13., t.muted, false);
         let Some(plan) = d.plan.clone() else { return };
-        let (hw, hh) = plan.sheet;
+        let (hw, hh) = plan.sheets.size();
         let k = (SIDE / hw).min(SIDE / hh);
         let (tw, th) = ((hw * k).round(), (hh * k).round());
         let (step_x, step_y) = (SIDE + 14., SIDE + 26.);

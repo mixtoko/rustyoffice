@@ -1020,12 +1020,12 @@ mod tests {
     }
     #[test]
     fn formulas() {
-        let l = workbook("<sheetData><row r='1'><c r='A1'><f t='shared' ref='A1:A2' si='0'>SUM(B1,$C$1)</f><v>3</v></c></row><row r='2'><c r='A2'><f t='shared' si='0'/><v>4</v></c><c r='B2'><f>1.5+A1</f></c><c r='C2'><f>B2*2</f></c><c r='D2'><f>CONVERT(1,\"m\",\"cm\")</f></c><c r='E2'><f>E2+1</f></c></row></sheetData>", &[], "");
+        let l = workbook("<sheetData><row r='1'><c r='A1'><f t='shared' ref='A1:A2' si='0'>SUM(B1,$C$1)</f><v>3</v></c></row><row r='2'><c r='A2'><f t='shared' si='0'/><v>4</v></c><c r='B2'><f>1.5+A1</f></c><c r='C2'><f>B2*2</f></c><c r='D2'><f>_xlfn.WEBSERVICE(\"m\")</f></c><c r='E2'><f>E2+1</f></c></row></sheetData>", &[], "");
         let h = &l.sheets[0];
         assert_eq!(l.editable(h, 1, 0), "=SUMA(B2;$C$1)");
         assert_eq!(l.visible(h, 1, 1), "4,5");
         assert_eq!(l.visible(h, 1, 2), "9");
-        assert_eq!(l.visible(h, 1, 3), "=CONVERTIR(1;\"m\";\"cm\")");
+        assert_eq!(l.visible(h, 1, 3), "=SERVICIOWEB(\"m\")");
         assert_eq!(l.visible(h, 1, 4), "=E2+1");
         assert_eq!(h.warnings.len(), 2);
     }

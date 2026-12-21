@@ -9,6 +9,7 @@ use crate::ConvResult;
 pub(crate) mod formulas;
 mod read_ods;
 mod write_ods;
+mod pivot;
 mod protection;
 mod header_footer;
 mod color_filter;
@@ -25,6 +26,8 @@ mod regional_tests;
 mod tests_calc_tools;
 #[cfg(test)]
 mod data_tools_tests;
+#[cfg(test)]
+mod tests_pivots;
 
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
 pub fn to_xlsx(odf: &[u8]) -> ConvResult {

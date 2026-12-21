@@ -25,23 +25,69 @@ const RENAMED: &[(&str, &str)] = &[
     // Calc's functions without a prefix: Excel has them under another name.
     ("CEILING", "_xlfn.CEILING.MATH"),
     ("FLOOR", "_xlfn.FLOOR.MATH"),
+    ("FDIST", "_xlfn.F.DIST"),
+    ("FINV", "_xlfn.F.INV"),
+    ("COM.MICROSOFT.ISO.CEILING", "ISO.CEILING"),
+    ("COM.MICROSOFT.BAHTTEXT", "BAHTTEXT"),
+    ("EASTERSUNDAY", "_xlfn.ORG.OPENOFFICE.EASTERSUNDAY"),
+    ("ORG.OPENOFFICE.ERRORTYPE", "_xlfn.ORG.OPENOFFICE.ERRORTYPE"),
+    ("ORG.OPENOFFICE.WEEKS", "WEEKS"),
+    ("ORG.OPENOFFICE.MONTHS", "MONTHS"),
+    ("ORG.OPENOFFICE.YEARS", "YEARS"),
+    ("ORG.OPENOFFICE.ISLEAPYEAR", "ISLEAPYEAR"),
+    ("ORG.OPENOFFICE.DAYSINMONTH", "DAYSINMONTH"),
+    ("ORG.OPENOFFICE.DAYSINYEAR", "DAYSINYEAR"),
+    ("ORG.OPENOFFICE.WEEKSINYEAR", "WEEKSINYEAR"),
+    ("ORG.OPENOFFICE.ROT13", "ROT13"),
 ];
+
+/// Other names for the same: only to read.
+const ALSO: &[(&str, &str)] = &[
+    ("B", "_xlfn.BINOM.DIST.RANGE"),
+    ("ORG.OPENOFFICE.CONVERT", "CONVERT"),
+    ("COM.SUN.STAR.SHEET.ADDIN.DATEFUNCTIONS.GETROT13", "ROT13"),
+];
+
+/// Functions only LibreOffice has, which it writes the same in Excel's XML after `_xlfn.`.
+const LIBREOFFICE: &[&str] = &[
+    "COLOR", "FORECAST.ETS.MULT", "FORECAST.ETS.PI.MULT", "FORECAST.ETS.STAT.MULT", "FOURIER", "RAND.NV",
+    "RANDBETWEEN.NV", "RAWSUBTRACT", "REGEX", "ROUNDSIG",
+];
+/// The Analysis add-in (old files name its functions by its service).
+const ANALYSIS: &str = "COM.SUN.STAR.SHEET.ADDIN.ANALYSIS.GET";
+const DATES: &str = "COM.SUN.STAR.SHEET.ADDIN.DATEFUNCTIONS.GET";
 
 /// Functions OpenFormula names the same as Excel, but which carry `_xlfn.` in Excel's XML.
 const NEW_FUNCS: &[&str] = &[
     "ACOT", "ACOTH", "ARABIC", "BASE", "BITAND", "BITLSHIFT", "BITOR", "BITRSHIFT", "BITXOR", "COMBINA", "COT", "COTH",
     "CSC", "CSCH", "DAYS", "DECIMAL", "GAMMA", "GAUSS", "IFNA", "IMCOSH", "IMCOT", "IMCSC", "IMCSCH", "IMSEC", "IMSECH",
     "IMSINH", "IMTAN", "ISFORMULA", "ISOWEEKNUM", "MUNIT", "NUMBERVALUE", "PDURATION", "PERMUTATIONA", "PHI", "RRI",
-    "SEC", "SECH", "SHEET", "SHEETS", "UNICHAR", "UNICODE", "XOR", "ENCODEURL", "FILTERXML", "WEBSERVICE",
+    "SEC", "SECH", "SHEET", "SHEETS", "UNICHAR", "UNICODE", "XOR", "BINOM.DIST.RANGE",
 ];
 
-fn to_excel_name(n: &str) -> String {
+/// It has no counterpart in Excel's syntax.
+fn only_libreoffice(n: &str) -> bool {
     let u = n.to_ascii_uppercase();
-    if let Some(r) = RENAMED.iter().find(|r| r.0 == u) {
+    match u.strip_prefix("ORG.LIBREOFFICE.") {
+        Some(x) => !LIBREOFFICE.contains(&x),
+        None => u.starts_with("ORG.OPENOFFICE.") && !RENAMED.iter().chain(ALSO).any(|r| r.0 == u),
+    }
+}
+fn to_excel_name(n: &str) -> String {
+    let mut u = n.to_ascii_uppercase();
+    if let Some(x) = u.strip_prefix(ANALYSIS) {
+        u = x.into();
+    } else if let Some(x) = u.strip_prefix(DATES) {
+        u = format!("ORG.OPENOFFICE.{}", x.strip_prefix("DIFF").unwrap_or(x));
+    }
+    if let Some(r) = RENAMED.iter().chain(ALSO).find(|r| r.0 == u) {
         return r.1.into();
     }
     if let Some(x) = u.strip_prefix("COM.MICROSOFT.") {
         return format!("_xlfn.{x}");
+    }
+    if u.starts_with("ORG.LIBREOFFICE.") {
+        return format!("_xlfn.{u}");
     }
     if NEW_FUNCS.contains(&u.as_str()) {
         return format!("_xlfn.{u}");
@@ -77,7 +123,7 @@ fn to_odf_name(n: &str) -> String {
     if !prefix {
         return n.into();
     }
-    if NEW_FUNCS.contains(&x) {
+    if NEW_FUNCS.contains(&x) || x.starts_with("ORG.") {
         x.into()
     } else {
         format!("COM.MICROSOFT.{x}")
@@ -372,7 +418,7 @@ pub fn to_excel(f: &str) -> Result<String, String> {
                     k += 1;
                 }
                 if b.get(k) == Some(&b'(') {
-                    if n.to_ascii_uppercase().starts_with("ORG.OPENOFFICE.") || n.to_ascii_uppercase().starts_with("ORG.LIBREOFFICE.") {
+                    if only_libreoffice(n) {
                         return Err(format!("la función {} solo existe en LibreOffice", n.rsplit('.').next().unwrap_or(n)));
                     }
                     // The ones of a data table were read before.
@@ -739,7 +785,11 @@ mod tests {
         assert_eq!(t("msoxl:=SUM(A1,B1)"), "SUM(A1,B1)");
         assert_eq!(t("oooc:=SUM([.A1];[.A2])"), "SUM(A1,A2)");
         assert_eq!(t("of:=[$A1.B2]"), "'A1'!B2");
-        assert!(to_excel("of:=ORG.OPENOFFICE.WEEKS(1;2;0)").is_err());
+        assert_eq!(t("of:=ORG.OPENOFFICE.WEEKS(1;2;0)"), "WEEKS(1,2,0)");
+        assert_eq!(t("of:=ORG.LIBREOFFICE.REGEX([.A1];\"a\")"), "_xlfn.ORG.LIBREOFFICE.REGEX(A1,\"a\")");
+        assert_eq!(t("of:=com.sun.star.sheet.addin.Analysis.getBesselj(1;2)"), "BESSELJ(1,2)");
+        assert_eq!(t("of:=com.sun.star.sheet.addin.DateFunctions.getDiffWeeks(1;2;0)"), "WEEKS(1,2,0)");
+        assert!(to_excel("of:=ORG.OPENOFFICE.STYLE(\"x\")").is_err());
         assert_eq!(super::addresses(" $'Hoja dos'.$A$1:.$A$2  $B.C1 "), ["$'Hoja dos'.$A$1:.$A$2", "$B.C1"]);
         assert!(to_excel("of:=['file:///x.ods'#$Hoja1.A1]").is_err());
         assert!(to_excel("of:=SUM([.A1").is_err());
@@ -771,6 +821,15 @@ mod tests {
     fn round_trip() {
         for f in ["SUM(A1:B2,'Hoja 2'!$C$3)", "IF(A1<>\"\",VLOOKUP(A1,Datos!A:C,3,FALSE()),\"-\")", "_xlfn.XLOOKUP(1,B:B,C:C)", "SUM(1:3)*-2%^2"] {
             assert_eq!(to_excel(&to_odf(f, 0, 0).unwrap()).unwrap(), f);
+        }
+    }
+    #[test]
+    fn round_trip_of_every_function() {
+        for f in spreadsheet::catalog::every() {
+            let x = format!("{}{}(1)", f.prefix, f.english);
+            let odf = to_odf(&x, 0, 0).unwrap();
+            // Three have two names in Excel and one in LibreOffice, or the other way round.
+            assert_eq!(to_excel(&odf).unwrap(), x, "{odf}");
         }
     }
     #[test]

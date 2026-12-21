@@ -21,6 +21,22 @@ pub const ND: u8 = 6;
 mod more;
 #[path = "eval_cache.rs"]
 mod cache;
+#[path = "eval_stats.rs"]
+mod stats;
+#[path = "eval_engineering.rs"]
+mod engineering;
+#[path = "eval_finance.rs"]
+mod finance;
+#[path = "eval_matrix.rs"]
+mod algebra;
+#[path = "eval_words.rs"]
+mod words;
+#[path = "eval_ets.rs"]
+mod ets;
+#[path = "eval_lambda.rs"]
+mod lambda;
+#[path = "eval_pivotdata.rs"]
+mod pivotdata;
 pub use cache::Cache;
 pub use more::{CALC, SPILL};
 
@@ -45,10 +61,13 @@ pub struct Ctx<'a> {
     /// LET names in scope.
     vars: RefCell<Vec<(String, more::Bound<'a>)>>,
     /// Array formula: ranges inside operations are computed element by element.
-    pub(crate) is_array: bool,
+    pub(crate) is_array: Cell<bool>,
+    /// Defined names that turned out to be a LAMBDA (or not), to read each one once.
+    functions: RefCell<Vec<Named<'a>>>,
     /// Indexes of the tables being searched, during a recalculation.
     pub(crate) cache: Option<&'a Cache>,
 }
+type Named<'a> = (String, Option<std::rc::Rc<lambda::Closure<'a>>>);
 /// What a calculation has spent.
 #[derive(Default)]
 pub struct Count {
@@ -56,6 +75,10 @@ pub struct Count {
     /// The result cannot be trusted: the formula has to be shown.
     doubtful: Cell<bool>,
     depth: Cell<u32>,
+    /// LAMBDA calls one inside another, and where the stack was at the first one.
+    calls: Cell<(u32, usize)>,
+    /// A LAMBDA calls itself without end.
+    endless: Cell<bool>,
     /// A cell not yet computed that was needed.
     pub(crate) is_missing: Cell<Option<(usize, u32, u32)>>,
 }
@@ -248,9 +271,12 @@ pub(crate) fn wildcard_match(t: &[char], pattern: &[char]) -> bool {
     }
 }
 
+/// Most cells of an array.
+const MAX: u64 = 2_000_000;
+
 impl<'a> Ctx<'a> {
     pub fn new(workbook: &'a Workbook, sheet: &'a Sheet, cell: (u32, u32), base: (u32, u32)) -> Ctx<'a> {
-        Ctx { workbook, sheet, cell, base, count: Default::default(), pending_items: None, vars: Default::default(), is_array: false, cache: None }
+        Ctx { workbook, sheet, cell, base, count: Default::default(), pending_items: None, vars: Default::default(), is_array: Cell::new(false), functions: Default::default(), cache: None }
     }
     fn locate(&self, r: &Corner) -> Option<(u32, u32)> {
         let m = |x: u32, fixed: bool, a: u32, b: u32, max: u32| {
@@ -467,7 +493,11 @@ impl<'a> Ctx<'a> {
     }
     /// Result, or nothing if it cannot be trusted.
     pub fn compute(&self, e: &Expr) -> Option<Value> {
-        let v = if self.is_array && self.returns_array(e) { self.matrix(e).map_or_else(Error, |m| m.value_at(0, 0)) } else { self.eval(e) };
+        let v = self.compute_any(e);
+        if self.count.endless.get() { Some(Error(NUM)) } else { v }
+    }
+    fn compute_any(&self, e: &Expr) -> Option<Value> {
+        let v = if self.is_array.get() && self.returns_array(e) { self.matrix(e).map_or_else(Error, |m| m.value_at(0, 0)) } else { self.eval(e) };
         (!self.count.doubtful.get()).then_some(v)
     }
     /// Values of an array formula of `rows`×`cols` cells, row by row: a single row or
@@ -517,6 +547,8 @@ impl<'a> Ctx<'a> {
         match self.variable(n) {
             Some(more::Bound::Value(v)) => return v,
             Some(more::Bound::Mat(m)) if m.v.len() == 1 => return m.v[0].clone(),
+            Some(more::Bound::Omitted) => return Empty,
+            Some(more::Bound::Fun(_)) => return Error(CALC),
             Some(_) => {
                 self.doubt();
                 return Error(VALUE);
@@ -585,32 +617,39 @@ impl<'a> Ctx<'a> {
             }),
         }
     }
+    /// Values of the cells of a range.
+    fn range_values(&self, h: &Sheet, mut r: Range) -> Result<Mat, u8> {
+        // Whole columns: going as far as there is data anywhere is enough.
+        if r.f1 - r.f0 == MAX_ROWS - 1 {
+            r.f1 = self.workbook.sheets.iter().map(|h| h.used.0).max().unwrap_or(1).max(self.sheet.used.0).max(1) - 1;
+        }
+        let (f, c) = ((r.f1 - r.f0 + 1) as usize, (r.c1 - r.c0 + 1) as usize);
+        if (f * c) as u64 > MAX || !self.spend((f * c) as u64) {
+            self.doubt();
+            return Err(VALUE);
+        }
+        let mut v = vec![Empty; f * c];
+        for (y, x) in h.in_range(r) {
+            v[(y - r.f0) as usize * c + (x.col as u32 - r.c0) as usize] = value(self.workbook, h, x);
+        }
+        Ok(Mat { f, c, v })
+    }
     /// Value of an expression with ranges, element by element.
     fn matrix(&self, e: &Expr) -> Result<Mat, u8> {
-        const MAX: u64 = 2_000_000;
         if let Expr::Name(n) = e {
             match self.variable(n) {
-                Some(more::Bound::Mat(m)) => return Ok(m),
+                Some(more::Bound::Mat(m)) => {
+                    self.spend(m.v.len() as u64);
+                    return Ok(std::rc::Rc::unwrap_or_clone(m));
+                }
                 Some(more::Bound::Value(v)) => return Ok(Mat { f: 1, c: 1, v: vec![v] }),
+                Some(more::Bound::Fun(_)) => return Err(CALC),
                 _ => {}
             }
         }
         if let Some(r) = self.range(e) {
-            let (h, mut r) = r?;
-            // Whole columns: going as far as there is data anywhere is enough.
-            if r.f1 - r.f0 == MAX_ROWS - 1 {
-                r.f1 = self.workbook.sheets.iter().map(|h| h.used.0).max().unwrap_or(1).max(self.sheet.used.0).max(1) - 1;
-            }
-            let (f, c) = ((r.f1 - r.f0 + 1) as usize, (r.c1 - r.c0 + 1) as usize);
-            if (f * c) as u64 > MAX || !self.spend((f * c) as u64) {
-                self.doubt();
-                return Err(VALUE);
-            }
-            let mut v = vec![Empty; f * c];
-            for (y, x) in h.in_range(r) {
-                v[(y - r.f0) as usize * c + (x.col as u32 - r.c0) as usize] = value(self.workbook, h, x);
-            }
-            return Ok(Mat { f, c, v });
+            let (h, r) = r?;
+            return self.range_values(h, r);
         }
         let apply = |v: &[Mat], g: &dyn Fn(&[Value]) -> Value| {
             let (f, c) = (v.iter().map(|m| m.f).max().unwrap_or(1), v.iter().map(|m| m.c).max().unwrap_or(1));
@@ -639,6 +678,16 @@ impl<'a> Ctx<'a> {
                 apply(&m, &|v| self.scale_cmd(n, v))
             }
             Expr::F(n, a) if n == "IF" => {
+                let test = self.matrix(&a[0])?;
+                // A single condition only computes its branch, as in a cell.
+                if test.v.len() == 1 {
+                    return match (&test.v[0], a.get(2)) {
+                        (Error(e), _) => Err(*e),
+                        (x, _) if x.as_bool() => self.matrix(&a[1]),
+                        (_, Some(e)) => self.matrix(e),
+                        _ => Ok(Mat { f: 1, c: 1, v: vec![Log(false)] }),
+                    };
+                }
                 let m = a.iter().map(|e| self.matrix(e)).collect::<Result<Vec<_>, _>>()?;
                 apply(&m, &|v| match &v[0] {
                     Error(e) => Error(*e),
@@ -646,6 +695,7 @@ impl<'a> Ctx<'a> {
                     _ => v.get(2).cloned().unwrap_or(Log(false)),
                 })
             }
+            Expr::F(n, _) if self.is_call(n) => self.cells_of(self.bound(e)),
             e => Ok(Mat { f: 1, c: 1, v: vec![self.eval(e)] }),
         })
         .unwrap_or(Err(VALUE))

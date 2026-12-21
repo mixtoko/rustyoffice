@@ -30,6 +30,7 @@ pub(super) mod form;
 mod analysis;
 mod compute;
 pub(super) mod drawings;
+pub(super) mod paragraph;
 #[cfg(test)]
 pub(super) use names::Cmd as NameOp;
 mod paste;

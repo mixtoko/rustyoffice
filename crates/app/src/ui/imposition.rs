@@ -1,6 +1,8 @@
-//! Which pages come out and how: ranges, notes pages, slide handouts and several pages per sheet.
+//! Which pages come out and how: ranges, notes pages, slide handouts, outlines and comments.
+//! How they go on the paper is in `sheets`.
 use render::{Fonts, Command};
 use layout::{PageLink, Page};
+use std::sync::Arc;
 
 /// A4 portrait, in points.
 pub const A4: (f32, f32) = (595.3, 841.9);
@@ -47,8 +49,10 @@ pub enum Content {
     Pages,
     /// Each slide with its notes below.
     Notes,
-    /// Several slides per page: 3 (with lines to write on) or 6.
+    /// Several slides per page: 1 to 9, and with 3, lines to write on.
     Booklet(u8),
+    /// The titles and texts of the slides, without the slides.
+    Outline,
 }
 impl Content {
     pub fn per_page(self) -> usize {
@@ -150,16 +154,21 @@ pub fn output(font: &[Page], notes: &[String], selected: &[usize], c: Content, i
             }
         }
         Content::Booklet(_) => {
-            // Three: one column with lines beside to write on. Six: two columns.
-            let (cols, rows) = if n <= 3 { (1, n) } else { (2, n.div_ceil(2)) };
+            // Three: one column with lines beside to write on. Four or six: two columns.
+            let (cols, rows) = match n {
+                1..=3 => (1, n),
+                4..=6 => (2, n.div_ceil(2)),
+                _ => (3, n.div_ceil(3)),
+            };
             let (x0, y0, aw, ah) = (40., 48., w - 80., h - 96.);
-            let (cw, ch) = (if cols == 1 { aw * 0.5 } else { aw / 2. }, ah / rows as f32);
+            let lined = n == 3;
+            let (cw, ch) = (if lined { aw * 0.5 } else { aw / cols as f32 }, ah / rows as f32);
             for (j, d) in chunk.iter().enumerate() {
                 let (cx, cy) = (x0 + (j % cols) as f32 * cw, y0 + (j / cols) as f32 * ch);
                 let (k, x, y) = fit((d.width, d.height), [cx + 8., cy + 8., cw - 16., ch - 16.]);
                 put(&mut p, d, k, x, y);
                 frame(&mut p, k, x, y, d);
-                if cols == 1 {
+                if lined {
                     let mut ly = y + 18.;
                     while ly < y + d.height * k {
                         p.commands.push(Command::Line { x0: x0 + aw * 0.55, y0: ly, x1: x0 + aw, y1: ly, thickness: 0.5, color: 0xA0A0A0, dash: render::Dash::Solid });
@@ -168,19 +177,213 @@ pub fn output(font: &[Page], notes: &[String], selected: &[usize], c: Content, i
                 }
             }
         }
-        Content::Pages => {}
+        Content::Pages | Content::Outline => {}
     }
     Some(p)
 }
 
-/// Place of each page on a sheet holding `n` pages, as fractions of the sheet.
-/// With two, the sheet is turned and they go side by side, as CUPS does.
-pub fn dispatch(n: u8) -> Vec<[f32; 4]> {
-    match n {
-        2 => vec![[0., 0., 0.5, 1.], [0.5, 0., 0.5, 1.]],
-        4 => vec![[0., 0., 0.5, 0.5], [0.5, 0., 0.5, 0.5], [0., 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]],
-        _ => vec![[0., 0., 1., 1.]],
+/// Where the comments of a text go.
+#[derive(Clone, Copy, PartialEq, Debug, Default)]
+pub enum Comments {
+    #[default]
+    No,
+    /// As notes of the PDF, to open with the mouse.
+    Notes,
+    /// Beside the text, which is made smaller.
+    Margin,
+    /// On pages of their own, after the text.
+    End,
+    /// Those pages and nothing else.
+    Only,
+}
+impl Comments {
+    pub const ALL: [Comments; 5] = [Comments::No, Comments::Notes, Comments::Margin, Comments::End, Comments::Only];
+}
+/// The odd pages (`Some(true)`) or the even ones, by their number in the document.
+pub fn parity(v: Vec<usize>, odd: Option<bool>) -> Vec<usize> {
+    match odd {
+        Some(odd) => v.into_iter().filter(|i| (i % 2 == 0) == odd).collect(),
+        None => v,
     }
+}
+
+/// Title and lines, with their level, of a slide.
+pub type Topic = (String, Vec<(u8, String)>);
+
+/// The pages that come out, before they go on the paper.
+#[derive(Default)]
+pub struct Source {
+    pub font: Arc<Vec<Page>>,
+    pub notes: Arc<Vec<String>>,
+    pub selected: Vec<usize>,
+    pub content: Content,
+    pub comments: Comments,
+    /// Pages written for the occasion: the outline, or the comments.
+    extra: Vec<Page>,
+}
+impl Source {
+    pub fn new(font: Arc<Vec<Page>>, notes: Arc<Vec<String>>, topics: &[Topic], selected: Vec<usize>, content: Content, comments: Comments, f: &mut Fonts) -> Source {
+        let extra = match (content, comments) {
+            (Content::Outline, _) => outline(topics, &selected, f),
+            (_, Comments::End | Comments::Only) => comment_pages(&font, &selected, f),
+            _ => vec![],
+        };
+        Source { font, notes, selected, content, comments, extra }
+    }
+    fn own(&self) -> usize {
+        if self.content == Content::Outline || self.comments == Comments::Only { 0 } else { self.content.how_many(self.selected.len()) }
+    }
+    pub fn count(&self) -> usize {
+        self.own() + self.extra.len()
+    }
+    /// They are the pages of the document, all of them and just as they are.
+    pub fn as_is(&self) -> bool {
+        self.content == Content::Pages && matches!(self.comments, Comments::No | Comments::Notes) && self.selected.len() == self.font.len() && self.selected.iter().enumerate().all(|(k, i)| k == *i)
+    }
+    pub fn page(&self, i: usize, f: &mut Fonts) -> Option<Page> {
+        let n = self.own();
+        if i >= n {
+            return self.extra.get(i - n).cloned();
+        }
+        let p = output(&self.font, &self.notes, &self.selected, self.content, i, f)?;
+        Some(if self.comments == Comments::Margin && self.content == Content::Pages { beside(&p, f) } else { p })
+    }
+}
+
+/// A paragraph of a page written here.
+struct Item {
+    text: String,
+    size: f32,
+    bold: bool,
+    left: f32,
+    before: f32,
+    color: u32,
+}
+/// Pages of A4 with those paragraphs, one after another.
+fn flow(items: &[Item], f: &mut Fonts) -> Vec<Page> {
+    const M: f32 = 56.;
+    let fresh = || Page { width: A4.0, height: A4.1, ..Default::default() };
+    let mut v = vec![fresh()];
+    let mut y = M;
+    for it in items {
+        let face = f.find("Carlito", it.bold, false);
+        let run = [crate::text::Run { text: it.text.chars().take(50_000).collect(), face, size: it.size, color: it.color, underline: false, strike: false, rise: 0. }];
+        let lines = crate::text::compose(&run, Some(A4.0 - 2. * M - it.left), f32::MAX, f);
+        if y > M {
+            y += it.before;
+        }
+        // A title does not stay alone at the foot of the page.
+        if it.bold && y + 4. * it.size > A4.1 - M {
+            y = A4.1;
+        }
+        for l in lines {
+            if y + l.height() > A4.1 - M {
+                if v.len() >= 3000 {
+                    return v;
+                }
+                v.push(fresh());
+                y = M;
+            }
+            if let Some(p) = v.last_mut() {
+                l.paint(&run, M + it.left, y + l.asc, &mut p.commands);
+            }
+            y += l.height();
+        }
+    }
+    v
+}
+fn outline(topics: &[Topic], selected: &[usize], f: &mut Fonts) -> Vec<Page> {
+    let mut v = vec![];
+    for i in selected {
+        let Some((title, lines)) = topics.get(*i) else { continue };
+        v.push(Item { text: format!("{}. {}", i + 1, title.trim()), size: 14., bold: true, left: 0., before: 12., color: 0 });
+        v.extend(lines.iter().filter(|l| !l.1.trim().is_empty()).map(|(level, s)| Item { text: format!("• {}", s.trim()), size: 11., bold: false, left: 18. + 16. * *level as f32, before: 2., color: 0x202020 }));
+    }
+    flow(&v, f)
+}
+/// Who wrote a comment and when, to go before it.
+fn signature(c: &document::Comment) -> String {
+    let day = c.date.get(..10).unwrap_or("");
+    match (c.author.trim(), day) {
+        (a, "") => a.to_string(),
+        ("", d) => d.to_string(),
+        (a, d) => format!("{a} · {d}"),
+    }
+}
+fn comment_pages(font: &[Page], selected: &[usize], f: &mut Fonts) -> Vec<Page> {
+    let mut v = vec![];
+    for i in selected {
+        let Some(p) = font.get(*i).filter(|p| !p.balloons.is_empty()) else { continue };
+        v.push(Item { text: trf!("Página {}", i + 1), size: 13., bold: true, left: 0., before: 14., color: 0 });
+        for g in &p.balloons {
+            // Replies go further in.
+            let left = if g.data.parent.is_some() { 24. } else { 8. };
+            let s = signature(&g.data);
+            if !s.is_empty() {
+                v.push(Item { text: s, size: 9., bold: false, left, before: 6., color: 0x606060 });
+            }
+            v.push(Item { text: g.data.text.trim().to_string(), size: 11., bold: false, left, before: 1., color: 0 });
+        }
+    }
+    if v.is_empty() {
+        return vec![];
+    }
+    v.insert(0, Item { text: crate::lang::tr("Comentarios").to_string(), size: 17., bold: true, left: 0., before: 0., color: 0 });
+    flow(&v, f)
+}
+/// The page made smaller, with its comments on the right.
+fn beside(p: &Page, f: &mut Fonts) -> Page {
+    if p.balloons.is_empty() {
+        return p.clone();
+    }
+    const K: f32 = 0.74;
+    let mut o = Page { width: p.width, height: p.height, ..Default::default() };
+    let dy = p.height * (1. - K) / 2.;
+    put(&mut o, p, K, 0., dy);
+    let (x, w) = (p.width * K + 6., p.width * (1. - K) - 16.);
+    o.commands.push(Command::Rect { x: p.width * K, y: 0., w: 0.5, h: p.height, color: 0xC0C0C0 });
+    // The letters shrink until they all fit.
+    let mut size = 8f32;
+    let boxes = loop {
+        let v: Vec<_> = p
+            .balloons
+            .iter()
+            .map(|g| {
+                let mut runs = vec![];
+                let s = signature(&g.data);
+                if !s.is_empty() {
+                    runs.push(crate::text::Run { text: s + "\n", face: f.find("Carlito", true, false), size, color: 0x404040, underline: false, strike: false, rise: 0. });
+                }
+                runs.push(crate::text::Run { text: g.data.text.trim().chars().take(5000).collect(), face: f.find("Carlito", false, false), size, color: 0, underline: false, strike: false, rise: 0. });
+                let lines = crate::text::compose(&runs, Some(w - 8.), f32::MAX, f);
+                let h = lines.iter().map(|l| l.height()).sum::<f32>() + 6.;
+                (g, runs, lines, h)
+            })
+            .collect();
+        let all: f32 = v.iter().map(|b| b.3 + 4.).sum();
+        if all <= p.height - 24. || size <= 3.5 {
+            break v;
+        }
+        size -= 0.5;
+    };
+    // Each next to its place, pushed down by the one above and up by the ones below.
+    let mut below: f32 = boxes.iter().map(|b| b.3 + 4.).sum();
+    let mut top = 12f32;
+    for (g, runs, lines, h) in &boxes {
+        let mark = (g.x * K, (g.y + g.h) * K + dy);
+        let y = (g.y * K + dy).min(p.height - 12. - below).max(top);
+        o.commands.push(Command::Line { x0: mark.0, y0: mark.1, x1: x, y1: y + 6., thickness: 0.4, color: 0xB08000, dash: render::Dash::Dashed });
+        o.commands.push(Command::Rect { x, y, w, h: *h, color: 0xFFF6D6 });
+        o.commands.extend(render::frame(x, y, w, *h, 0.4, 0xB08000));
+        let mut yy = y + 3.;
+        for l in lines {
+            l.paint(runs, x + 4., yy + l.asc, &mut o.commands);
+            yy += l.height();
+        }
+        top = y + h + 4.;
+        below -= h + 4.;
+    }
+    o
 }
 
 #[cfg(test)]
@@ -226,6 +429,9 @@ mod tests {
         // Six per page: 7 give 2 pages, the second with a single slide.
         let c = Content::Booklet(6);
         assert_eq!((c.how_many(7), c.place(6)), (2, 1));
+        // Nine: three columns.
+        let q = output(&d, &notes, &selected, Content::Booklet(9), 0, &mut f).unwrap();
+        assert_eq!(q.commands.iter().filter(|o| matches!(o, Command::Rect { w, .. } if (*w - q.links[0].bbox[2] * 100. / 720.).abs() < 0.1)).count(), 7);
         let p = output(&d, &notes, &selected, c, 1, &mut f).unwrap();
         assert_eq!(p.commands.iter().filter(|o| matches!(o, Command::Rect { .. })).count(), 1);
         assert!(output(&d, &notes, &selected, c, 2, &mut f).is_none());
@@ -244,5 +450,41 @@ mod tests {
         assert_eq!(h.contours, g.contours);
         assert_eq!(h.stroke.unwrap().thickness, 1.);
         assert_eq!(fit((200., 100.), [0., 0., 100., 100.]), (0.5, 0., 25.));
+    }
+
+    fn commented(n: usize, text: &str) -> Page {
+        let mut p = Page { width: 595., height: 842., ..Default::default() };
+        p.balloons = (0..n).map(|i| layout::Balloon { x: 100., y: 100. + i as f32, h: 12., comment: i, data: Arc::new(document::Comment { author: "Ana".into(), date: "2026-01-02T10:00:00Z".into(), text: text.into(), ..Default::default() }) }).collect();
+        p
+    }
+    #[test]
+    fn comments_in_the_margin_never_leave_the_page() {
+        let mut f = Fonts::default();
+        for (n, text) in [(1, "Corto"), (12, "Uno que ocupa varias líneas en una columna estrecha como la del margen")] {
+            let p = beside(&commented(n, text), &mut f);
+            assert_eq!((p.width, p.height), (595., 842.));
+            let bottom = p.commands.iter().filter_map(|o| if let Command::Text { y, .. } = o { Some(*y) } else { None }).fold(0f32, f32::max);
+            assert!(bottom > 0. && bottom < 842., "{bottom}");
+            assert_eq!(p.commands.iter().filter(|o| matches!(o, Command::Rect { color: 0xFFF6D6, .. })).count(), n);
+        }
+        // A page without comments stays as it is.
+        assert!(beside(&commented(0, ""), &mut f).commands.is_empty());
+    }
+    #[test]
+    fn comments_and_outline_on_their_own_pages() {
+        let mut f = Fonts::default();
+        let font = Arc::new(vec![commented(0, ""), commented(2, "Texto")]);
+        let s = |c, f: &mut Fonts| Source::new(font.clone(), Arc::default(), &[], vec![0, 1], Content::Pages, c, f);
+        assert_eq!((s(Comments::No, &mut f).count(), s(Comments::End, &mut f).count(), s(Comments::Only, &mut f).count()), (2, 3, 1));
+        assert!(s(Comments::No, &mut f).as_is() && !s(Comments::End, &mut f).as_is() && !s(Comments::Margin, &mut f).as_is());
+        let topics: Vec<Topic> = (0..60).map(|i| (format!("Título {i}"), vec![(0, "Uno".into()), (1, "Dos".into())])).collect();
+        let o = Source::new(Arc::new(vec![Page::default(); 60]), Arc::default(), &topics, (0..60).collect(), Content::Outline, Comments::No, &mut f);
+        assert!(o.count() > 2 && o.page(0, &mut f).unwrap().commands.len() > 20 && o.page(o.count(), &mut f).is_none());
+    }
+    #[test]
+    fn odd_and_even() {
+        assert_eq!(parity(vec![0, 1, 2, 5], Some(true)), [0, 2]);
+        assert_eq!(parity(vec![0, 1, 2, 5], Some(false)), [1, 5]);
+        assert_eq!(parity(vec![3], None), [3]);
     }
 }

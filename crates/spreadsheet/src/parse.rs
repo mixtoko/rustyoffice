@@ -90,11 +90,7 @@ pub(crate) fn read_ref(v: &[Token], i: usize) -> Option<(Corner, Corner, usize)>
 }
 
 fn unprefixed(n: &str) -> String {
-    let mut n = n;
-    while let Some(r) = n.strip_prefix("_xlfn.").or(n.strip_prefix("_xlws.")) {
-        n = r;
-    }
-    n.to_ascii_uppercase()
+    crate::functions::strip_prefixes(n).to_ascii_uppercase()
 }
 
 impl<'a> Parser<'a> {
@@ -135,6 +131,16 @@ impl<'a> Parser<'a> {
             self.unary()?
         } else {
             let mut a = self.atom()?;
+            // A function just written, called at once: LAMBDA(x;x+1)(5).
+            while matches!(a, Expr::F(..)) && self.takes("(").is_some() {
+                let mut v = vec![a];
+                v.append(&mut self.args()?);
+                a = Expr::F("()".into(), v);
+                self.ops += 1;
+                if self.ops > 1000 {
+                    return None;
+                }
+            }
             while self.takes("%").is_some() {
                 a = Expr::Pct(a.into());
             }
@@ -155,6 +161,21 @@ impl<'a> Parser<'a> {
         };
         self.i += 1;
         Some(v)
+    }
+    /// Arguments of a call whose parenthesis is already open.
+    fn args(&mut self) -> Option<Vec<Expr>> {
+        let mut a = vec![];
+        if self.takes(")").is_none() {
+            loop {
+                // An empty argument counts: SI(A1;;3).
+                a.push(if matches!(self.op(), Some("," | ")")) { Expr::V(Value::Empty) } else { self.level(0)? });
+                if self.takes(",").is_none() {
+                    break;
+                }
+            }
+            self.takes(")")?;
+        }
+        Some(a)
     }
     fn atom(&mut self) -> Option<Expr> {
         if let Some((a, b, n)) = read_ref(&self.v, self.i).filter(|r| self.v.get(self.i + r.2) != Some(&Token::Op("("))) {
@@ -211,17 +232,7 @@ impl<'a> Parser<'a> {
             }
             Token::Ident(t) => {
                 if self.takes("(").is_some() {
-                    let mut a = vec![];
-                    if self.takes(")").is_none() {
-                        loop {
-                            // An empty argument counts: SI(A1;;3).
-                            a.push(if matches!(self.op(), Some("," | ")")) { Expr::V(Value::Empty) } else { self.level(0)? });
-                            if self.takes(",").is_none() {
-                                break;
-                            }
-                        }
-                        self.takes(")")?;
-                    }
+                    let a = self.args()?;
                     return Some(Expr::F(unprefixed(t), a));
                 }
                 match t.to_ascii_uppercase().as_str() {
@@ -264,7 +275,11 @@ fn valid(e: &Expr, matrix: bool) -> bool {
         Expr::Neg(a) | Expr::Pct(a) => valid(a, matrix),
         Expr::Bin(_, a, b) => valid(a, matrix) && valid(b, matrix),
         Expr::F(n, a) => {
-            let Some((min, max, kind)) = signature(n).filter(|f| f.2 != 'x') else { return false };
+            // What is not in the catalog may be a LAMBDA with a name: evaluating it will tell.
+            let Some((min, max, kind)) = signature(n) else { return a.iter().all(|x| valid(x, true)) };
+            if kind == 'x' {
+                return false;
+            }
             let only_ref = matches!(n.as_str(), "ROW" | "COLUMN" | "ISFORMULA" | "COUNTBLANK" | "OFFSET");
             let even_pages = matches!(n.as_str(), "COUNTIF" | "COUNTIFS" | "SUMIF" | "SUMIFS" | "AVERAGEIF" | "AVERAGEIFS" | "MAXIFS" | "MINIFS");
             (min..=max).contains(&a.len())
@@ -304,6 +319,8 @@ pub struct Deps {
     pub(crate) row: bool,
     /// Cannot be known: it depends on any change.
     pub always: bool,
+    /// Defined names already followed because they are called as functions.
+    called: Vec<String>,
 }
 pub(crate) fn bbox(a: &Corner, b: &Corner) -> Range {
     Range { f0: a.2.min(b.2), c0: a.0.min(b.0), f1: a.2.max(b.2), c1: a.0.max(b.0) }
@@ -359,7 +376,7 @@ fn pieces(f: &str) -> Option<Vec<Piece<'_>>> {
     Some(v)
 }
 /// `deps` for simple formulas, which are most of them, at a fraction of the cost.
-fn simple_deps(sheet: usize, f: &str, d: &mut Deps) -> Option<()> {
+fn simple_deps(sheet: usize, f: &str, names: bool, d: &mut Deps) -> Option<()> {
     let v = pieces(f)?;
     fn text<'a>(p: Option<&Piece<'a>>) -> Option<&'a str> {
         match p {
@@ -372,7 +389,7 @@ fn simple_deps(sheet: usize, f: &str, d: &mut Deps) -> Option<()> {
     while i < v.len() {
         if let Piece::Ident(t) = v[i] {
             if v.get(i + 1) == Some(&Piece::Op(b'(')) {
-                if matches!(unprefixed(t).as_str(), "OFFSET" | "INDIRECT" | "CELL" | "GETPIVOTDATA") {
+                if matches!(unprefixed(t).as_str(), "OFFSET" | "INDIRECT" | "CELL" | "GETPIVOTDATA") || names && signature(&unprefixed(t)).is_none() {
                     return None;
                 }
                 i += 1;
@@ -407,7 +424,7 @@ fn simple_deps(sheet: usize, f: &str, d: &mut Deps) -> Option<()> {
 }
 
 pub fn deps(l: &Workbook, sheet: usize, cell: (u32, u32), f: &str, depth: usize, d: &mut Deps) {
-    if simple_deps(sheet, f, d).is_none() {
+    if simple_deps(sheet, f, !l.names.is_empty(), d).is_none() {
         all_deps(l, sheet, cell, f, depth, d);
     }
 }
@@ -427,6 +444,14 @@ fn all_deps(l: &Workbook, sheet: usize, cell: (u32, u32), f: &str, depth: usize,
             }
             if func {
                 d.always |= matches!(unprefixed(t).as_str(), "OFFSET" | "INDIRECT" | "CELL" | "GETPIVOTDATA");
+                if !l.names.is_empty() && signature(&unprefixed(t)).is_none() {
+                    // A LAMBDA with a name depends on what its formula does; once is enough.
+                    let u = t.to_uppercase();
+                    if let Some(n) = l.name(t, sheet).filter(|_| depth < 8 && !d.called.contains(&u)) {
+                        d.called.push(u);
+                        deps(l, sheet, cell, &n.formula, depth + 1, d);
+                    }
+                }
                 i += 1;
                 continue;
             }
@@ -466,12 +491,12 @@ mod dependency_tests {
         ];
         for f in cases {
             let (mut a, mut b) = (Deps::default(), Deps::default());
-            assert!(simple_deps(0, f, &mut a).is_some(), "{f}");
+            assert!(simple_deps(0, f, false, &mut a).is_some(), "{f}");
             all_deps(&l, 0, (0, 0), f, 0, &mut b);
             assert_eq!((a.ranges, a.row, a.always), (b.ranges, b.row, b.always), "{f}");
         }
         for f in ["Hoja2!A1", "'Mi hoja'!A1", "\"a\"&A1", "Tabla1[Col]", "OFFSET(A1,1,1)", "INDIRECT(\"A1\")", "TRUE", "precio*2", "#REF!+1", "{1,2}", "Ñ1", "A1:precio", "ZZZZ1", "A0", "A"] {
-            assert!(simple_deps(0, f, &mut Deps::default()).is_none(), "{f}");
+            assert!(simple_deps(0, f, false, &mut Deps::default()).is_none(), "{f}");
         }
     }
 }

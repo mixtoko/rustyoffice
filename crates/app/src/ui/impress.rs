@@ -331,6 +331,22 @@ impl SlidesView {
     pub(super) fn title(&mut self, i: usize) -> String {
         self.editor.as_mut().map(|e| e.title(i)).unwrap_or_default()
     }
+    /// Title and texts of each slide, to print the outline. Before editing, what is on the page.
+    pub(super) fn topics(&mut self, pages: &[Page]) -> Vec<imposition::Topic> {
+        (0..pages.len())
+            .map(|i| match &mut self.editor {
+                Some(e) => {
+                    let o = e.outline(i);
+                    (o.title.unwrap_or_default(), o.body.unwrap_or_default())
+                }
+                None => {
+                    let text = pages[i].text();
+                    let mut l = text.lines().filter(|l| !l.trim().is_empty()).map(String::from);
+                    (l.next().unwrap_or_default(), l.map(|l| (0, l)).collect())
+                }
+            })
+            .collect()
+    }
     /// The page of a slide, for thumbnails, presenting or exporting.
     pub(super) fn page(&mut self, i: usize, f: &mut Fonts) -> Option<Arc<Page>> {
         if i >= self.num() {
@@ -1170,16 +1186,7 @@ impl App {
         if self.background_image_from(&path) || self.import_svg(&path) {
             return;
         }
-        let read_back = (|| {
-            let m = std::fs::metadata(&path).map_err(|e| e.to_string())?;
-            if m.len() > 50 << 20 {
-                return Err("la imagen es demasiado grande".to_string());
-            }
-            let b = std::fs::read(&path).map_err(|e| e.to_string())?;
-            let (w, h, ext) = render::image_size(&b).ok_or("ese archivo no es una imagen PNG, JPEG, GIF o BMP")?;
-            Ok((b, w, h, ext))
-        })();
-        match read_back {
+        match super::pictures::plain_image(&path) {
             Ok((b, w, h, ext)) => {
                 self.with_slides(|v, _| {
                     v.leave_text();

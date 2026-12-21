@@ -565,7 +565,6 @@ Aceptar el cambio	Änderung annehmen
 Aceptar este cambio	Diese Änderung annehmen
 Aceptar todos	Alle annehmen
 Añadir marcador	Lesezeichen hinzufügen
-Borde alrededor	Umrandung ringsum
 Cambio anterior	Vorherige Änderung
 Campos y primera página…	Felder und erste Seite…
 Caracteres especiales	Sonderzeichen
@@ -591,7 +590,6 @@ Eñe mayúscula	großes N mit Tilde
 Hipervínculo	Hyperlink
 Hipervínculo…	Hyperlink…
 I aguda mayúscula	großes I mit Akut
-Interlineado (veces)	Zeilenabstand (Faktor)
 Ir	Gehe zu
 Justificada	Blocksatz
 Mantener con el siguiente	Mit folgendem Absatz zusammenhalten
@@ -806,23 +804,15 @@ este sistema no imprime con CUPS	dieses System druckt nicht mit CUPS
  (predeterminada)	 (Standard)
 1 hoja de papel	1 Blatt Papier
 {} hojas de papel	{} Blatt Papier
-150 ppp	150 dpi
-300 ppp	300 dpi
-3 por página	3 pro Seite
-6 por página	6 pro Seite
 Abrir en el visor	Im Betrachter öffnen
 Abrir en el visor de PDF	Im PDF-Betrachter öffnen
 Asunto	Betreff
 Autor	Autor
 Buscando impresoras…	Drucker werden gesucht…
 Caras	Seiten
-Comentarios como notas del PDF	Kommentare als PDF-Anmerkungen
-Con notas	Mit Notizen
 Contenido	Inhalt
 Copias	Exemplare
 Diapositivas	Folien
-Doble: borde corto	Beidseitig: kurze Kante
-Doble: borde largo	Beidseitig: lange Kante
 Enlaces activos (web e índice)	Aktive Links (Web und Verzeichnis)
 Enviado a la impresora	An den Drucker gesendet
 Espera a que termine de leerse	Warten Sie, bis das Laden abgeschlossen ist
@@ -1617,17 +1607,13 @@ Pie desde el borde (cm)	Fußzeile vom Rand (cm)
 Texto (vacío: sin marca)	Text (leer: kein Wasserzeichen)
 Transparencia	Transparenz
 Transparencia (%)	Transparenz (%)
-Interlineado (veces, pt o mín pt)	Zeilenabstand (Faktor, pt oder min. pt)
 No dividir el párrafo	Absatz nicht trennen
 Salto de página antes	Seitenumbruch davor
 Tabulaciones…	Tabulatoren…
 Decimal	Dezimal
 Escribe la posición de la tabulación	Geben Sie die Position des Tabulators ein
 Guiones ------	Striche ------
-La posición va de 0 a 50 cm	Die Position reicht von 0 bis 50 cm
-Posición (cm)	Position (cm)
 Puntos ......	Punkte ......
-Quitar las que hay	Vorhandene entfernen
 Tabulaciones	Tabulatoren
 hay	gesetzt
 mín	min.
@@ -2671,3 +2657,71 @@ Insertar celdas	Zellen einfügen
 Seleccionar la columna	Spalte auswählen
 Seleccionar la fila	Zeile auswählen
 Seleccionar los datos de alrededor	Umgebende Daten auswählen
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Eingefügt; {} SVG-Elemente (Texte, Bilder…) werden hier nicht angezeigt, bleiben aber in der Datei erhalten
+el SVG está dañado	das SVG ist beschädigt
+el SVG está vacío	das SVG ist leer
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	diese Datei ist kein PNG-, JPEG-, GIF-, BMP-, WebP- oder TIFF-Bild
+Markdown	Markdown
+Texto con tabuladores (solo esta hoja)	Tabulatorgetrennter Text (nur dieses Blatt)
+# Printing, PDF options, rulers and paragraph
+Tipo de tabulación que pone la regla	Tabulatorart, die das Lineal setzt
+Al menos	Mindestens
+Bordes y fondo	Umrandung und Hintergrund
+Distancia al texto	Abstand zum Text
+El espacio va de 0 a 1500 puntos	Der Abstand geht von 0 bis 1500 Punkt
+Empezar con una letra capital	Mit einer Initiale beginnen
+Exacto	Genau
+Flujo del texto	Textfluss
+Francesa	Hängend
+La separación del borde va de 0 a 31 puntos	Der Abstand zur Umrandung geht von 0 bis 31 Punkt
+Líneas que ocupa	Höhe in Zeilen
+Nivel de esquema	Gliederungsebene
+No separar las palabras en sílabas	Wörter nicht trennen
+Poner	Setzen
+Quitar todas	Alle löschen
+Revisa el interlineado	Prüfen Sie den Zeilenabstand
+Sangría especial	Sondereinzug
+Sangrías y espaciado	Einzüge und Abstände
+Separación del texto	Abstand zum Inhalt
+Sin espacio entre párrafos del mismo estilo	Kein Abstand zwischen Absätzen gleicher Vorlage
+Tabuladores	Tabstopps
+Un párrafo no lleva más de 64 tabulaciones	Ein Absatz hat höchstens 64 Tabulatoren
+líneas	Zeilen
+no hay comentarios en esas páginas	auf diesen Seiten gibt es keine Kommentare
+1 hoja de papel, por las dos caras	1 Blatt Papier, beidseitig
+{} hojas de papel, por las dos caras	{} Blatt Papier, beidseitig
+Al final del documento	Am Ende des Dokuments
+Archivo de larga duración (PDF/A-2b)	Archivdatei (PDF/A-2b)
+Clave de permisos	Für Rechte
+Clave para abrir	Zum Öffnen
+Como notas del PDF	Als PDF-Notizen
+Diapositivas con notas	Folien mit Notizen
+Doble cara, por el borde corto	Beidseitig, kurze Kante
+Doble cara, por el borde largo	Beidseitig, lange Kante
+Documento: 3 por página, con renglones	Handzettel: 3 pro Seite, mit Linien
+Documento: {} por página	Handzettel: {} pro Seite
+En baja calidad	Niedrige Qualität
+En el margen	Am Rand
+Escala de grises	Graustufen
+Folleto	Broschüre
+Impares	Ungerade
+Pares	Gerade
+Incluir	Einschließen
+Los permisos se aplican si hay contraseña de permisos.	Die Rechte gelten, wenn es ein Rechtekennwort gibt.
+Marcadores con las páginas	Lesezeichen für die Seiten
+Metadatos	Metadaten
+Orden inverso	Umgekehrte Reihenfolge
+Permitir cambiar el documento	Ändern des Dokuments erlauben
+Permitir comentar y rellenar formularios	Kommentieren und Ausfüllen von Formularen erlauben
+Permitir copiar texto e imágenes	Kopieren von Text und Bildern erlauben
+Seguridad	Sicherheit
+Solo los anversos	Nur Vorderseiten
+Solo los reversos	Nur Rückseiten
+Solo los comentarios	Nur Kommentare
+la contraseña de permisos tiene que ser otra	das Rechtekennwort muss ein anderes sein
+la contraseña es demasiado larga o tiene caracteres que no valen	das Kennwort ist zu lang oder enthält ungültige Zeichen
+las contraseñas no coinciden	die Kennwörter stimmen nicht überein
+no hay páginas impares entre las elegidas	unter den gewählten gibt es keine ungeraden Seiten
+no hay páginas pares entre las elegidas	unter den gewählten gibt es keine geraden Seiten
+un archivo PDF/A no puede llevar contraseña	eine PDF/A-Datei kann kein Kennwort haben
+{} ppp	{} DPI
