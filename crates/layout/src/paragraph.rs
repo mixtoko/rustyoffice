@@ -71,6 +71,22 @@ pub(crate) fn letter_space(f: &Arc<Shape>, e: f32) -> Arc<Shape> {
     Arc::new(Shape { text: f.text.clone(), faces: f.faces.clone(), glyphs, width: f.width + x })
 }
 
+/// A wavy line. The waves go by the position on the line, so they follow on from one word to the next.
+fn wave(o: &mut Vec<Command>, x: f32, y: f32, w: f32, thickness: f32, color: u32) {
+    let step = (thickness * 2.5).max(1.5);
+    // A line of the page at most.
+    let (mut a, end, mut k) = (x, x + w.min(4000.), (x / step) as i32);
+    while a < end {
+        let b = ((k + 1) as f32 * step).max(a + step * 0.05).min(end);
+        let height = |v: f32| {
+            let p = (v / step).rem_euclid(2.);
+            y + thickness * if p < 1. { p } else { 2. - p } * 1.4
+        };
+        o.push(Command::Line { x0: a, y0: height(a), x1: b, y1: height(b), thickness: thickness * 0.8, color, dash: Dash::Solid });
+        (a, k) = (b, k + 1);
+    }
+}
+
 fn ideograph(c: char) -> bool {
     matches!(c as u32, 0x2E80..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF | 0xFF00..=0xFF60 | 0x20000..=0x3FFFF)
 }
@@ -215,7 +231,7 @@ impl Engine<'_> {
                 complete = false;
                 break;
             }
-            let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), lang: t.prop.lang };
+            let source = SourcePos { p: p.id, begin: pos, fixed: !matches!(t.content, RunContent::Text(_)), brk: matches!(t.content, RunContent::PageBreak | RunContent::ColumnBreak), lang: t.prop.lang };
             pos += t.content.len() as u32;
             // As if accepted: what is deleted is not shown, but it still takes its place in the paragraph.
             if !self.doc.show_changes && t.prop.change.as_ref().is_some_and(|c| c.kind == RevisionKind::Deleted) {
@@ -603,9 +619,9 @@ impl Engine<'_> {
             changed |= a.prop.change.is_some() && self.doc.show_changes;
             let color = rev.or(a.prop.color).unwrap_or_else(|| auto(a.prop.background.or(pr.background)));
             let g = (a.prop.size / 16.).max(0.5);
-            let mut rule = |y: f32, dash| {
+            let line = |o: &mut Vec<Command>, y: f32, thickness, color, dash| {
                 if w > 0. {
-                    l.d.cmds.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y, thickness: g, color, dash });
+                    o.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y, thickness, color, dash });
                 }
             };
             if let Some(s) = a.prop.underline {
@@ -615,17 +631,31 @@ impl Engine<'_> {
                     Underline::Dashed => Dash::Dashed,
                     _ => Dash::Solid,
                 };
-                rule(y, pt);
+                // Its own colour, unless the text shows a tracked change.
+                let color = rev.or(a.prop.underline_color).unwrap_or(color);
+                match s {
+                    Underline::Wave => wave(&mut l.d.cmds, x, y + g, w, g, color),
+                    Underline::Thick => line(&mut l.d.cmds, y + g * 0.5, g * 2., color, pt),
+                    _ => line(&mut l.d.cmds, y, g, color, pt),
+                }
                 if s == Underline::Double {
-                    rule(y + g * 2., pt);
+                    line(&mut l.d.cmds, y + g * 2., g, color, pt);
                 }
             }
+            let mut rule = |y: f32| {
+                if w > 0. {
+                    l.d.cmds.push(Command::Line { x0: x, y0: y, x1: x + w, y1: y, thickness: g, color, dash: Dash::Solid });
+                }
+            };
             let kind = a.prop.change.as_ref().filter(|_| rev.is_some()).map(|c| c.kind);
             if kind == Some(RevisionKind::Inserted) && a.prop.underline.is_none() {
-                rule(base + a.prop.size * 0.12, Dash::Solid);
+                rule(base + a.prop.size * 0.12);
             }
             if a.prop.strike || kind == Some(RevisionKind::Deleted) {
-                rule(base - a.rise - a.size * 0.26, Dash::Solid);
+                rule(base - a.rise - a.size * 0.26);
+            } else if a.prop.double_strike {
+                rule(base - a.rise - a.size * 0.26 - g);
+                rule(base - a.rise - a.size * 0.26 + g);
             }
             if let Some(d) = a.prop.link.as_ref().filter(|_| w > 0.) {
                 match l.d.links.last_mut() {

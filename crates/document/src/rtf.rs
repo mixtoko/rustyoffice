@@ -208,7 +208,7 @@ impl Rtf<'_> {
     fn chunk(&mut self, p: &PropC, text: &str) {
         let f = self.t.font(&p.font);
         let _ = write!(self.o, "{{\\f{f}\\fs{}", (p.size * 2.).round().clamp(2., 3276.) as i64);
-        for (on, k) in [(p.bold, "\\b"), (p.italic, "\\i"), (p.underline.is_some(), "\\ul"), (p.strike, "\\strike"), (p.caps, "\\caps"), (p.small_caps, "\\scaps"), (p.hidden, "\\v"), (p.position > 0, "\\super"), (p.position < 0, "\\sub")] {
+        for (on, k) in [(p.bold, "\\b"), (p.italic, "\\i"), (p.underline == Some(Underline::Simple), "\\ul"), (p.underline == Some(Underline::Double), "\\uldb"), (p.underline == Some(Underline::Points), "\\uld"), (p.underline == Some(Underline::Dashed), "\\uldash"), (p.underline == Some(Underline::Thick), "\\ulth"), (p.underline == Some(Underline::Wave), "\\ulwave"), (p.strike, "\\strike"), (p.double_strike, "\\striked1"), (p.caps, "\\caps"), (p.small_caps, "\\scaps"), (p.hidden, "\\v"), (p.position > 0, "\\super"), (p.position < 0, "\\sub")] {
             if on {
                 self.o.push_str(k);
             }

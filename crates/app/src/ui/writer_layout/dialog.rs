@@ -8,6 +8,9 @@ pub(super) enum Value {
     Lines(TextField),
     Check(bool),
     Choose(usize, Vec<String>),
+    /// Text with a list of fonts or sizes.
+    Combo(TextField, picker::Kind),
+    Color(Option<u32>),
 }
 /// What the dialog is for.
 pub(super) enum Target {
@@ -67,21 +70,12 @@ pub(super) const COLORS: [(&str, Option<u32>); 10] = [
     ("Naranja", Some(0xED7D31)),
 ];
 pub(super) fn pick_color(c: Option<u32>) -> Value {
-    let mut v: Vec<String> = COLORS.iter().map(|x| x.0.to_string()).collect();
-    let i = match COLORS.iter().position(|x| x.1 == c) {
-        Some(i) => i,
-        None => {
-            v.push(format!("#{:06X}", c.unwrap_or(0)));
-            v.len() - 1
-        }
-    };
-    Value::Choose(i, v)
+    Value::Color(c)
 }
-/// The colour chosen in a list made by `pick_color`; `before` if it is the one it had.
+/// The colour chosen in a field made by `pick_color`; `before` if there is none.
 pub(super) fn chosen_color(v: &Value, before: Option<u32>) -> Option<u32> {
     match v {
-        // The one it had, if not in the list, is written as #RRGGBB.
-        Value::Choose(i, l) => COLORS.get(*i).map_or_else(|| l.get(*i).and_then(|s| u32::from_str_radix(s.trim_start_matches('#'), 16).ok()).or(before), |x| x.1),
+        Value::Color(c) => *c,
         _ => before,
     }
 }
@@ -96,7 +90,7 @@ impl Dialog {
     }
     pub fn text(&self, i: usize) -> String {
         match self.fields.get(i).map(|c| &c.1) {
-            Some(Value::Text(c) | Value::Lines(c)) => c.text.clone(),
+            Some(Value::Text(c) | Value::Lines(c) | Value::Combo(c, _)) => c.text.clone(),
             _ => String::new(),
         }
     }
@@ -111,7 +105,7 @@ impl Dialog {
     }
     pub fn paste(&mut self, s: &str) {
         match self.fields.get_mut(self.focus).map(|c| &mut c.1) {
-            Some(Value::Text(c)) => c.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>()),
+            Some(Value::Text(c) | Value::Combo(c, _)) => c.insert(&s.lines().next().unwrap_or("").chars().filter(|c| !c.is_control()).take(500).collect::<String>()),
             Some(Value::Lines(c)) => c.insert(&s.replace('\r', "").chars().filter(|c| *c == '\n' || !c.is_control()).take(5000).collect::<String>()),
             _ => {}
         }
@@ -119,6 +113,11 @@ impl Dialog {
     fn change(&mut self, i: usize, d: i8) {
         match self.fields.get_mut(i).map(|c| &mut c.1) {
             Some(Value::Check(b)) => *b = !*b,
+            // Through the usual ones; any other from the palette.
+            Some(Value::Color(c)) => {
+                let i = COLORS.iter().position(|x| x.1 == *c).map_or(if d > 0 { -1 } else { 0 }, |i| i as i64);
+                *c = COLORS[(i + d as i64).rem_euclid(COLORS.len() as i64) as usize].1;
+            }
             Some(Value::Choose(k, v)) if !v.is_empty() => *k = (*k as i64 + d as i64).rem_euclid(v.len() as i64) as usize,
             _ => {}
         }
@@ -143,6 +142,12 @@ impl App {
                 d.focus = i as usize;
                 d.change(i as usize, k);
             }
+            Am::Pick(i) => self.pick_in_form(i),
+            Am::Color(i, c) => {
+                if let Some((_, Value::Color(x))) = d.fields.get_mut(i as usize) {
+                    *x = c;
+                }
+            }
             Am::Cancel => self.writer_layout.dialog = None,
             Am::Accept => self.accept_layout_dialog(),
             _ => {}
@@ -161,7 +166,7 @@ impl App {
             Key::Enter => self.accept_layout_dialog(),
             Key::Tab => {
                 d.focus = (d.focus + if m.shift { n - 1 } else { 1 }) % n;
-                if let Some((_, Value::Text(c) | Value::Lines(c))) = d.fields.get_mut(d.focus) {
+                if let Some((_, Value::Text(c) | Value::Lines(c) | Value::Combo(c, _))) = d.fields.get_mut(d.focus) {
                     c.all();
                 }
             }
@@ -169,7 +174,10 @@ impl App {
             _ => {
                 let i = d.focus;
                 match d.fields.get_mut(i).map(|c| &mut c.1) {
-                    Some(Value::Text(c) | Value::Lines(c)) => {
+                    Some(Value::Combo(..)) if k == Key::Down => self.pick_in_form(i as u8),
+                    Some(Value::Color(_)) if matches!(k, Key::Down | Key::Char(' ')) => self.pick_in_form(i as u8),
+                    Some(Value::Color(_)) if matches!(k, Key::Left | Key::Right) => d.change(i, if k == Key::Left { -1 } else { 1 }),
+                    Some(Value::Text(c) | Value::Lines(c) | Value::Combo(c, _)) => {
                         c.key(k, m, text);
                     }
                     Some(Value::Choose(..)) if matches!(k, Key::Left | Key::Right | Key::Up | Key::Down) => d.change(i, if matches!(k, Key::Left | Key::Up) { -1 } else { 1 }),
@@ -201,7 +209,7 @@ impl App {
             let focus = i == d.focus;
             let c = [cx, yy + 2., cw, h - 6.];
             match v {
-                Value::Text(k) | Value::Lines(k) => {
+                Value::Text(k) | Value::Lines(k) | Value::Combo(k, _) => {
                     o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
                     o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
                     if focus {
@@ -213,6 +221,22 @@ impl App {
                         }
                     }
                     self.areas.push((c, Action::WriterLayout(Am::Focus(i as u8))));
+                    if matches!(v, Value::Combo(..)) {
+                        self.form_arrow(o, i, c, t);
+                    }
+                }
+                Value::Color(k) => {
+                    o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: t.field });
+                    o.extend(render::frame(c[0], c[1], c[2], c[3], 1., if focus { t.accent } else { t.line }));
+                    let q = [c[0] + 5., c[1] + 5., 30., c[3] - 10.];
+                    if let Some(k) = k {
+                        o.push(Command::Rect { x: q[0], y: q[1], w: q[2], h: q[3], color: *k });
+                    }
+                    o.extend(render::frame(q[0], q[1], q[2], q[3], 1., t.line));
+                    let s = COLORS.iter().find(|x| x.1 == *k).map_or_else(|| picker::color_text(k.unwrap_or(0)), |x| crate::lang::tr(x.0).to_string());
+                    self.raw_clipped(o, &s, c[0] + 44., c[1] + c[3] / 2., c[2] - 70., SIZE, t.text);
+                    self.areas.push((c, Action::WriterLayout(Am::Pick(i as u8))));
+                    self.form_arrow(o, i, c, t);
                 }
                 Value::Check(b) => {
                     let q = [c[0], c[1] + (c[3] - 16.) / 2., 16., 16.];
@@ -249,6 +273,31 @@ impl App {
         let w2 = self.width("Aceptar", SIZE, false) + 20.;
         self.button(o, "Aceptar", x + WIDTH - w - w2 - 20., yy + 10., 28., Action::WriterLayout(Am::Accept), t);
         self.writer_layout.dialog = Some(d);
+    }
+    /// The arrow that opens the list of a field.
+    fn form_arrow(&mut self, o: &mut Vec<Command>, i: usize, c: Rect, t: &Theme) {
+        let b = [c[0] + c[2] - 23., c[1] + 1., 22., c[3] - 2.];
+        o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: if inside(b, self.mouse.0, self.mouse.1) { t.over } else { t.field } });
+        let (x, y) = (b[0] + 11., b[1] + b[3] / 2.);
+        o.push(Command::Polygon { points: vec![(x - 4., y - 2.), (x + 4., y - 2.), (x, y + 3.)], color: t.muted });
+        self.areas.push((b, Action::WriterLayout(Am::Pick(i as u8))));
+    }
+    fn pick_in_form(&mut self, i: u8) {
+        let Some(d) = &mut self.writer_layout.dialog else { return };
+        d.focus = i as usize;
+        let (kind, text) = match d.fields.get(i as usize) {
+            Some((_, Value::Combo(c, k))) => (*k, c.text.clone()),
+            Some((_, Value::Color(c))) => (picker::Kind::Color(true), c.map(picker::color_text).unwrap_or_default()),
+            _ => return,
+        };
+        let Some(at) = self.areas.iter().find(|z| matches!(z.1, Action::WriterLayout(Am::Focus(k) | Am::Pick(k)) if k == i)).map(|z| z.0) else { return };
+        self.open_picker(kind, picker::Target::Form(i), at, &text);
+    }
+    /// What was chosen in the list of a field.
+    pub(in crate::ui) fn form_picked(&mut self, i: u8, s: &str) {
+        if let Some((_, Value::Combo(c, _))) = self.writer_layout.dialog.as_mut().and_then(|d| d.fields.get_mut(i as usize)) {
+            *c = TextField::new(s);
+        }
     }
     /// Does what the dialog is for; if something is wrong it stays open with the reason.
     fn accept_layout_dialog(&mut self) {

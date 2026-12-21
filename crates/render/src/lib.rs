@@ -10,7 +10,7 @@ pub mod canvas;
 pub mod sprite;
 
 pub use figure::{Figure, Paint, Stroke};
-pub use fonts::{Face, Shape, Fonts};
+pub use fonts::{families, Face, Shape, Fonts};
 pub use canvas::{image_size, Canvas, Painter};
 pub use ooxml::theme::Color;
 use std::sync::Arc;

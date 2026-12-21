@@ -61,6 +61,9 @@ impl Fontconfig {
         }
         Fontconfig { list, preferred }
     }
+    pub fn families(&self) -> Vec<String> {
+        self.list.iter().map(|e| e.family.clone()).collect()
+    }
     /// The one that best matches the family (in lowercase), the weight and the slant.
     fn choose(&self, family: &str, weight: i32, italic: bool) -> Option<usize> {
         let note = |e: &Entry| (e.weight - weight).abs() + if e.italic == italic { 0 } else { 1000 };

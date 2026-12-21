@@ -810,6 +810,163 @@ fn from_the_header() {
     assert!(o.doc.sections[0].title_page && o.doc.sections[0].headers[1].is_some());
 }
 
+#[test]
+fn letter_case() {
+    let c = |k: LetterCase, t: &str| k.apply(t, 0, t.len());
+    assert_eq!(c(LetterCase::Upper, "straße ñu"), "STRASSE ÑU");
+    assert_eq!(c(LetterCase::Sentence, "HOLA. ADIÓS A RUST.ORG ¿QUÉ TAL? ¡BIEN!"), "Hola. Adiós a rust.org ¿qué tal? ¡Bien!");
+    assert_eq!(c(LetterCase::Title, "el mar de l'àvia"), "El Mar De L'àvia");
+    assert_eq!(c(LetterCase::Toggle, "aBc"), "AbC");
+    assert_eq!(c(LetterCase::Lower, "ΟΔΟΣ"), "οδος");
+    // What goes before decides.
+    assert_eq!(LetterCase::Title.apply("hola", 2, 4), "la");
+    assert_eq!(LetterCase::Sentence.apply("Uno. dos", 5, 8), "Dos");
+    let mut t = "hola gran mundo".to_string();
+    let mut v = vec![];
+    for _ in 0..4 {
+        t = c(LetterCase::next(&t), &t);
+        v.push(t.clone());
+    }
+    assert_eq!(v, ["Hola gran mundo", "Hola Gran Mundo", "HOLA GRAN MUNDO", "hola gran mundo"]);
+}
+
+#[test]
+fn letter_case_in_the_document() {
+    let mut e = editor_with("<w:p><w:r><w:t xml:space=\"preserve\">una gro</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>ße casa</w:t></w:r></w:p>");
+    // The word at the cursor, with its two formats.
+    let c = pos_at(&e, 0, 6);
+    e.letter_case((c, c), Some(LetterCase::Upper)).unwrap();
+    assert_eq!(texts(&e), ["una GROSSE casa"]);
+    assert!(xml(&mut e).contains("<w:b/></w:rPr><w:t>SSE casa"));
+    let s = (pos_at(&e, 0, 0), pos_at(&e, 0, 10));
+    let s = e.letter_case(s, None).unwrap();
+    assert_eq!(texts(&e), ["UNA GROSSE casa"]);
+    let s = e.letter_case(s, None).unwrap();
+    assert_eq!(texts(&e), ["una grosse casa"]);
+    e.letter_case(s, None).unwrap();
+    assert_eq!(texts(&e), ["Una grosse casa"]);
+    while e.undo(false).is_some() {}
+    assert_eq!(texts(&e), ["una große casa"]);
+    // Tracked: the old text is struck out and the new one inserted, each with its format.
+    e.doc.track_changes = true;
+    e.letter_case((pos_at(&e, 0, 0), pos_at(&e, 0, 11)), Some(LetterCase::Upper)).unwrap();
+    let x = xml(&mut e);
+    assert!(x.contains("<w:delText xml:space=\"preserve\">una gro</w:delText>") && x.contains("<w:t>UNA GRO</w:t>") && x.contains("<w:t xml:space=\"preserve\">SSE </w:t>") && x.matches("<w:b/>").count() == 3, "{x}");
+}
+
+#[test]
+fn all_the_character_formats() {
+    let mut e = editor_with(&p("letras"));
+    let s = (pos_at(&e, 0, 0), pos_at(&e, 0, 6));
+    let c = |e: &Editor| e.paragraph(e.start().p).unwrap().chunks[0].prop.clone();
+    e.format_value(s, &[CharFormat::Position(1), CharFormat::SmallCaps(true), CharFormat::Spacing(1.5), CharFormat::Raise(-3.), CharFormat::DoubleStrike(true), CharFormat::UnderlineKind(Some(Underline::Wave), Some(0xFF0000))]).unwrap();
+    let x = c(&e);
+    assert!(x.position == 1 && x.small_caps && !x.caps && x.char_spacing == 1.5 && x.raise == -3. && x.double_strike && !x.strike, "{x:?}");
+    assert_eq!((x.underline, x.underline_color), (Some(Underline::Wave), Some(0xFF0000)));
+    e.format_value(s, &[CharFormat::Caps(true), CharFormat::Strike(true), CharFormat::Position(0), CharFormat::UnderlineKind(Some(Underline::Thick), None)]).unwrap();
+    let x = c(&e);
+    assert!(x.position == 0 && !x.small_caps && x.caps && !x.double_strike && x.strike && x.underline == Some(Underline::Thick) && x.underline_color.is_none(), "{x:?}");
+    e.format_value(s, &[CharFormat::Hidden(true)]).unwrap();
+    assert!(xml(&mut e).contains("<w:vanish w:val=\"1\"/>"));
+}
+
+#[test]
+fn copy_the_format() {
+    let mut e = editor_with(&format!("<w:p><w:pPr><w:jc w:val=\"center\"/></w:pPr><w:r><w:rPr><w:b/><w:color w:val=\"FF0000\"/></w:rPr><w:t>rojo entero</w:t></w:r></w:p>{}{}", p("uno dos tres"), p("otro más")));
+    // Some letters: only their look, on the word clicked.
+    let f = e.pick_format((pos_at(&e, 0, 0), pos_at(&e, 0, 4))).unwrap();
+    let c = pos_at(&e, 1, 5);
+    e.brush((c, c), &f).unwrap();
+    let q = e.paragraph(c.p).unwrap();
+    assert_eq!(q.chunks.iter().map(|x| x.prop.bold).collect::<Vec<_>>(), [false, true, false]);
+    assert_eq!((q.chunks[1].prop.color, q.prop.align), (Some(0xFF0000), Align::Left));
+    // The paragraph, when nothing was selected.
+    let c = pos_at(&e, 0, 2);
+    let f = e.pick_format((c, c)).unwrap();
+    let c = pos_at(&e, 2, 1);
+    e.brush((c, c), &f).unwrap();
+    let q = e.paragraph(c.p).unwrap();
+    assert!(q.prop.align == Align::Center && q.chunks.iter().all(|x| x.prop.bold));
+    e.undo(false);
+    e.undo(false);
+    assert_eq!(texts(&e), ["rojo entero", "uno dos tres", "otro más"]);
+    assert!(!e.is_modified());
+}
+
+fn marks(e: &Editor) -> Vec<String> {
+    let mut v = vec![];
+    for s in &e.doc.sections {
+        paragraphs(&s.blocks, &mut |p| v.push(p.mark.as_ref().map(|m| m.text.clone()).unwrap_or_default()));
+    }
+    v
+}
+
+#[test]
+fn lists_to_choose() {
+    let mut e = editor_with(&["uno", "dos", "tres", "fuera"].map(p).concat());
+    let all = (pos_at(&e, 0, 0), pos_at(&e, 2, 1));
+    let one = |e: &Editor, n| (pos_at(e, n, 0), pos_at(e, n, 0));
+    e.set_list(all, &number_library()[1]).unwrap();
+    assert_eq!(marks(&e), ["1)", "2)", "3)", ""]);
+    e.paragraphs_with(one(&e, 1), &ParaFormat::Level(1)).unwrap();
+    assert_eq!(marks(&e), ["1)", "a)", "2)", ""]);
+    // With just the cursor, the whole list changes and each keeps its level.
+    e.set_list(one(&e, 2), &number_library()[3]).unwrap();
+    assert_eq!(marks(&e), ["1.", "1.1.", "2.", ""]);
+    // The next one goes on from it.
+    e.set_list(one(&e, 3), &number_library()[3]).unwrap();
+    assert_eq!(marks(&e), ["1.", "1.1.", "2.", "3."]);
+    // Made to measure, on top of what there is.
+    let (mut l, n) = e.list_levels(pos_at(&e, 1, 0).p).unwrap();
+    assert_eq!((n, &l), (1, &number_library()[3]));
+    l[1] = ListLevel { format: "upperRoman".into(), text: "Art. %2 -".into(), start: 4, left: 90., hanging: 30. };
+    e.set_list(one(&e, 1), &l).unwrap();
+    assert_eq!(marks(&e), ["1.", "Art. IV -", "2.", "3."]);
+    let q = e.paragraph(pos_at(&e, 1, 0).p).unwrap();
+    assert_eq!((q.prop.left, q.prop.first_line), (90., -30.));
+    e.set_list(one(&e, 0), &bullet_library()[5]).unwrap();
+    assert_eq!(marks(&e), ["✓", "–", "✓", "✓"]);
+    // Saved and read again.
+    let f = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!(marks(&f), marks(&e));
+    e.undo(false);
+    e.undo(false);
+    assert_eq!(marks(&e), ["1.", "1.1.", "2.", "3."]);
+}
+
+#[test]
+fn numbering_of_headings() {
+    let mut e = editor_with(&["Uno", "texto", "Dos", "Tres", "Cuatro"].map(p).concat());
+    let one = |e: &Editor, n| (pos_at(e, n, 0), pos_at(e, n, 0));
+    let style = |e: &mut Editor, n: usize, name: &str| {
+        let k = e.styles().into_iter().find(|s| s.1 == name).unwrap().0;
+        e.paragraphs_with(one(e, n), &ParaFormat::Style(k)).unwrap();
+    };
+    style(&mut e, 0, "Título 1");
+    style(&mut e, 2, "Título 2");
+    style(&mut e, 4, "Título 1");
+    assert!(e.chapters().is_none());
+    let s = one(&e, 0);
+    e.set_chapters(s, Some(&chapter_library("Capítulo")[0])).unwrap();
+    assert_eq!(marks(&e), ["1", "", "1.1", "", "2"]);
+    // Styles made afterwards are numbered too.
+    style(&mut e, 3, "Título 3");
+    assert_eq!(marks(&e), ["1", "", "1.1", "1.1.1", "2"]);
+    style(&mut e, 3, "Título 4");
+    assert_eq!(marks(&e)[3], "1.1.1.1");
+    assert_eq!(e.chapters().unwrap(), chapter_library("Capítulo")[0]);
+    e.set_chapters(s, Some(&chapter_library("Capítulo")[2])).unwrap();
+    assert_eq!(marks(&e)[..3], ["Capítulo 1", "", "1.1"]);
+    let f = Editor::new(e.bytes().unwrap()).unwrap();
+    assert_eq!(marks(&f), marks(&e));
+    e.set_chapters(s, None).unwrap();
+    assert!(marks(&e).iter().all(String::is_empty) && e.chapters().is_none());
+    e.undo(false);
+    assert_eq!(marks(&e)[4], "Capítulo 2");
+    while e.undo(false).is_some() {}
+    assert!(!e.is_modified() && marks(&e).iter().all(String::is_empty));
+}
+
 /// Typing in cells, notes and paragraphs with notes only touches their block; in the debug build
 /// every fast read is also compared with reading the whole document.
 #[test]
