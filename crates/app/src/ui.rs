@@ -31,6 +31,7 @@ mod writer_layout;
 mod spelling;
 mod paper;
 mod password;
+pub use password::SavePurpose;
 mod impress;
 pub(crate) mod suite;
 mod word;
@@ -71,6 +72,8 @@ pub enum Event {
     Pdf(u64, Result<(PathBuf, bool), String>, bool),
     /// Answer from the save dialog.
     Save(u64, Option<PathBuf>),
+    /// Answer from the save dialog of a request with its own purpose.
+    SaveFor(u64, SavePurpose, Option<PathBuf>),
     Image(u64, PathBuf),
     Media(u64, PathBuf),
     /// Result of search number so-and-so.
@@ -105,7 +108,8 @@ pub enum WindowCommand {
     Copy(String),
     Paste,
     OpenExternal(String),
-    SaveAs { id: u64, name: String, folder: Option<PathBuf>, pdf: bool },
+    /// `purpose` comes back with the answer (`SavePurpose::answer`): several can be waiting.
+    SaveAs { id: u64, name: String, folder: Option<PathBuf>, pdf: bool, purpose: SavePurpose },
     /// Choose an image for the tab.
     Image(u64),
     /// Choose a video or sound for the tab.
@@ -887,13 +891,13 @@ impl App {
                 return match r {
                     Some(r) => self.save_to(id, r),
                     None => {
-                        self.password_cancelled(id);
                         self.following = After::Nothing;
                         self.wants_pdf = false;
                         None
                     }
                 }
             }
+            Event::SaveFor(id, purpose, r) => return self.password_answer(id, purpose, r),
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Slides(_))) => self.slides_image(id, r),
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Sheet(_))) => self.set_sheet_image(id, r),
             Event::Image(id, r) => self.set_image(id, r),

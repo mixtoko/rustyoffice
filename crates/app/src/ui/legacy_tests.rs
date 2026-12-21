@@ -132,6 +132,95 @@ fn encrypted_doc_asks_and_is_saved_encrypted_as_docx() {
     std::fs::remove_dir_all(&d).unwrap();
 }
 
+/// Makes a request to choose a file and gives what the window answers it with.
+fn ask(b: &mut Bench, a: Action) -> impl Fn(Option<PathBuf>) -> Event {
+    let Some(WindowCommand::SaveAs { id, purpose, .. }) = b.app.make(a) else { panic!("{:?}", b.app.tabs[0].note) };
+    move |f| purpose.answer(id, f)
+}
+
+/// The dialogs do not block the window: each answer does what its own request asked for.
+#[test]
+fn answers_go_with_their_request() {
+    use encryption::legacy::writer::{protect, Scheme};
+    let d = folder("respuestas");
+    let data = protect(PPT, Scheme::Api(128), "clave").unwrap();
+    let encrypted = |f: &Path| encryption::office::decrypt(&std::fs::read(f).unwrap(), "clave").is_ok();
+    let plain = |f: &Path| std::fs::read(f).unwrap().starts_with(b"PK");
+    let remove = Action::Password(password::Op::Remove);
+    let export = Action::Impress(impress::Op::ExportPng);
+    let new = |n: &str| {
+        let (mut b, _) = open(&d, &format!("{n}.ppt"), &data);
+        type_password(&mut b, "clave");
+        assert!(b.app.is_presentation(), "{:?}", b.app.tabs[0].note);
+        (b, d.join(format!("{n}-guardar.pptx")), d.join(format!("{n}-quitar.pptx")))
+    };
+    // Remove, then Save, which is answered first; then the other one.
+    let (mut b, kept, removed) = new("uno");
+    let first = ask(&mut b, remove.clone());
+    let second = ask(&mut b, Action::Save);
+    b.app.handle_event(second(Some(kept.clone())));
+    assert!(encrypted(&kept) && b.app.tabs[0].password.is_some());
+    // On the file just saved, even: what it says is what is on disk.
+    b.app.handle_event(first(Some(kept.clone())));
+    assert!(plain(&kept) && b.app.tabs[0].password.is_none(), "{:?}", b.app.tabs[0].note);
+    assert!(!removed.exists());
+    // The other way round.
+    let (mut b, kept, removed) = new("dos");
+    let first = ask(&mut b, Action::Save);
+    let second = ask(&mut b, remove.clone());
+    b.app.handle_event(first(Some(kept.clone())));
+    assert!(encrypted(&kept) && b.app.tabs[0].password.is_some());
+    b.app.handle_event(second(Some(removed.clone())));
+    assert!(plain(&removed) && b.app.tabs[0].password.is_none());
+    // With an export to an image and one to PDF between them, all still open.
+    let (mut b, kept, removed) = new("tres");
+    let first = ask(&mut b, remove.clone());
+    let image = ask(&mut b, export);
+    let save = ask(&mut b, Action::Save);
+    let Some(WindowCommand::SaveAs { id, purpose, .. }) = b.app.choose_pdf() else { panic!() };
+    b.app.handle_event(image(Some(d.join("tres.png"))));
+    assert!(!d.join("tres.png").exists() && b.app.prompt.take().is_some(), "a copy in the clear is asked about");
+    b.app.handle_event(purpose.answer(id, None));
+    b.app.handle_event(save(Some(kept.clone())));
+    assert!(encrypted(&kept) && b.app.tabs[0].password.is_some(), "{:?}", b.app.tabs[0].note);
+    // The answer to Remove is not taken for the PDF, nor cancels it.
+    assert!(b.app.choose_pdf().is_some());
+    b.app.handle_event(first(Some(removed.clone())));
+    assert!(plain(&removed) && b.app.wants_pdf);
+    // Save with Password and Save: only the first one asks for a new password.
+    let (mut b, kept, removed) = new("cuatro");
+    let first = ask(&mut b, Action::Password(password::Op::SaveAs));
+    let second = ask(&mut b, Action::Save);
+    b.app.handle_event(second(Some(kept.clone())));
+    assert!(encrypted(&kept) && b.app.dialog.is_none());
+    b.app.handle_event(first(Some(removed)));
+    assert!(b.app.dialog.is_some());
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+/// The password is right and the document cannot be read: LibreOffice would not get further.
+#[test]
+fn unreadable_protected_file_is_not_converted() {
+    use encryption::legacy::writer::{protect, Scheme};
+    // Without its piece table there is no text.
+    let mut doc = DOC.to_vec();
+    let w = (512..doc.len()).step_by(512).find(|&i| doc[i..].starts_with(&[0xEC, 0xA5])).unwrap();
+    let u16_at = |i: usize| u16::from_le_bytes([doc[i], doc[i + 1]]) as usize;
+    let lw = w + 0x22 + 2 * u16_at(w + 0x20);
+    let clx = lw + 2 + 4 * u16_at(lw) + 2 + 8 * 33;
+    doc[clx..clx + 8].fill(0);
+    let d = folder("ilegible");
+    let (mut b, p) = open(&d, "roto.doc", &protect(&doc, Scheme::Binary, "clave").unwrap());
+    type_password(&mut b, "clave");
+    assert!(matches!(b.app.view(), Some(View::Foreign(_))));
+    b.app.convert();
+    assert!(b.app.tabs[0].conversion.is_none());
+    assert!(b.app.tabs[0].note.as_deref().is_some_and(|n| n.contains("contraseña")), "{:?}", b.app.tabs[0].note);
+    b.app.close(0);
+    assert!(!crate::encrypted::is_known(&p));
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
 #[test]
 fn removing_the_password_of_a_legacy_file_saves_a_new_one() {
     use encryption::legacy::writer::{protect, Scheme};
@@ -141,28 +230,22 @@ fn removing_the_password_of_a_legacy_file_saves_a_new_one() {
     assert_eq!(class(&p), Class::Presentations);
     type_password(&mut b, "clave");
     assert!(b.app.is_presentation(), "{:?}", b.app.tabs[0].note);
-    let id = b.app.tabs[0].id;
     let remove = Action::Password(password::Op::Remove);
-    assert!(matches!(b.app.make(remove.clone()), Some(WindowCommand::SaveAs { .. })));
-    // Cancelled: nothing changes, and the next save is not affected.
-    b.app.handle_event(Event::Save(id, None));
+    // Cancelled: nothing changes.
+    let answer = ask(&mut b, remove.clone());
+    b.app.handle_event(answer(None));
     assert!(b.app.tabs[0].password.is_some());
-    let kept = d.join("con.pptx");
-    b.app.make(remove);
+    let answer = ask(&mut b, remove);
     let taken = d.join("ocupado.pptx");
     std::fs::create_dir_all(&taken).unwrap();
-    b.app.handle_event(Event::Save(id, Some(taken)));
+    b.app.handle_event(answer(Some(taken)));
     assert!(b.app.tabs[0].password.is_some() && b.app.tabs[0].path == p, "a failed save keeps the protection");
-    let Some(WindowCommand::SaveAs { .. }) = b.action(Action::Save) else { panic!() };
-    b.app.handle_event(Event::Save(id, Some(kept.clone())));
-    assert!(encryption::office::is_encrypted_package(&std::fs::read(&kept).unwrap()));
     // Opened again, and the password removed.
     let (mut b, _) = open(&d, "otro.ppt", &protect(PPT, Scheme::Api(40), "clave").unwrap());
     type_password(&mut b, "clave");
-    let id = b.app.tabs[0].id;
-    b.app.make(Action::Password(password::Op::Remove));
+    let answer = ask(&mut b, Action::Password(password::Op::Remove));
     let plain = d.join("sin.pptx");
-    b.app.handle_event(Event::Save(id, Some(plain.clone())));
+    b.app.handle_event(answer(Some(plain.clone())));
     assert!(std::fs::read(&plain).unwrap().starts_with(b"PK"), "{:?}", b.app.tabs[0].note);
     assert!(b.app.tabs[0].password.is_none() && b.app.tabs[0].path == plain);
     std::fs::remove_dir_all(&d).unwrap();

@@ -22,13 +22,31 @@ pub(super) enum Op {
     MergePlain,
 }
 
+/// What a request to choose a file to save to is for. It travels with the request and comes
+/// back with its answer: the dialog does not block the window, so others can be open at the
+/// same time, for the same tab.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum SavePurpose {
+    /// Save or export, as the name says.
+    Plain,
+    /// Save, and ask for the password of the new file.
+    SetPassword,
+    /// Save a legacy file in a modern format without its password.
+    RemovePassword,
+}
+
+impl SavePurpose {
+    pub fn answer(self, id: u64, file: Option<PathBuf>) -> Event {
+        match self {
+            SavePurpose::Plain => Event::Save(id, file),
+            p => Event::SaveFor(id, p, file),
+        }
+    }
+}
+
 /// Passwords waiting for a save, and what protected documents leave behind.
 #[derive(Default)]
 pub(super) struct State {
-    /// Tabs whose next Save As answer asks for a password.
-    ask: Vec<u64>,
-    /// Tabs with a legacy file whose next Save As answer is saved without the password.
-    unprotect: Vec<u64>,
     /// The password chosen for the next save of a tab.
     pending: Vec<(u64, Password)>,
     /// A copy of a protected tab in a format without encryption, waiting for the answer:
@@ -153,7 +171,7 @@ impl Content for SetPassword {
         }
         app.password.pending.retain(|p| p.0 != self.tab);
         app.password.pending.push((self.tab, pw));
-        let o = app.save_to(self.tab, self.path.clone());
+        let o = app.save_not_export(self.tab, self.path.clone());
         // If that save did not happen, the password does not wait for another one.
         app.password.pending.retain(|p| p.0 != self.tab);
         debug_assert!(o.is_none() || matches!(o, Some(WindowCommand::Quit)));
@@ -171,14 +189,7 @@ impl App {
                 self.password_prompt(false);
                 None
             }
-            Op::SaveAs => {
-                let r = self.save_as();
-                if let Some(WindowCommand::SaveAs { id, .. }) = &r {
-                    self.password_cancelled(*id);
-                    self.password.ask.push(*id);
-                }
-                r
-            }
+            Op::SaveAs => self.save_as_for(SavePurpose::SetPassword),
             Op::Remove => self.remove_password(),
             Op::MergePlain => {
                 let (id, q) = self.password.merge.take()?;
@@ -274,26 +285,45 @@ impl App {
             }
         }
     }
-    /// Answer of the Save As dialog: after «Guardar con contraseña…», the password first.
-    /// `None`: nothing to do here, the save goes on as usual.
-    pub(super) fn password_save_as(&mut self, id: u64, path: &Path) -> Option<Option<WindowCommand>> {
-        if let Some(k) = self.password.unprotect.iter().position(|x| *x == id) {
-            self.password.unprotect.remove(k);
-            return Some(self.save_unprotected(id, path));
+    fn save_as_for(&mut self, wanted: SavePurpose) -> Option<WindowCommand> {
+        let mut r = self.save_as();
+        if let Some(WindowCommand::SaveAs { purpose, .. }) = &mut r {
+            *purpose = wanted;
         }
-        let k = self.password.ask.iter().position(|x| *x == id)?;
-        self.password.ask.remove(k);
+        r
+    }
+    /// The answer to one of the requests of this module.
+    pub(super) fn password_answer(&mut self, id: u64, purpose: SavePurpose, file: Option<PathBuf>) -> Option<WindowCommand> {
+        let Some(path) = file else {
+            self.following = After::Nothing;
+            return None;
+        };
+        match purpose {
+            SavePurpose::Plain => self.save_to(id, path),
+            SavePurpose::SetPassword => self.ask_new_password(id, &path),
+            SavePurpose::RemovePassword => self.save_unprotected(id, path),
+        }
+    }
+    /// `save_to` for a file that is not the answer to an export to PDF still waiting for its own.
+    fn save_not_export(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
+        let pdf = std::mem::take(&mut self.wants_pdf);
+        let r = self.save_to(id, path);
+        self.wants_pdf = pdf;
+        r
+    }
+    /// After «Guardar con contraseña…» and choosing the file, the password.
+    fn ask_new_password(&mut self, id: u64, path: &Path) -> Option<WindowCommand> {
         let i = self.tabs.iter().position(|p| p.id == id)?;
         self.choose(i);
         if crate::encrypted::is_plain_format(path) {
             self.notify(crate::encrypted::NO_ENCRYPTION);
-            return Some(None);
+            return None;
         }
         self.open_dialog(Box::new(SetPassword { tab: id, path: path.to_path_buf() }), vec![(FIELD, String::new()), (REPEAT, String::new())], FIELD);
         if let Some(d) = self.dialog.as_mut() {
             d.fields.values_mut().for_each(|c| c.text.reserve(ROOM));
         }
-        Some(None)
+        None
     }
     /// Answer of the Save As dialog for a protected tab: a copy in a format without
     /// encryption (text, web page, CSV, PDF, image) is only made once confirmed.
@@ -347,11 +377,6 @@ impl App {
             t.password = Some(k);
         }
     }
-    /// The Save As dialog was cancelled.
-    pub(super) fn password_cancelled(&mut self, id: u64) {
-        self.password.ask.retain(|x| *x != id);
-        self.password.unprotect.retain(|x| *x != id);
-    }
     /// The password chosen for this save of the current tab, if any.
     pub(super) fn take_pending_password(&mut self) -> Option<Password> {
         let id = self.tabs.get(self.current)?.id;
@@ -363,20 +388,29 @@ impl App {
     pub(super) fn password_blocks_conversion(&mut self) -> bool {
         let Some(p) = self.tabs.get(self.current) else { return false };
         let locked = matches!(&p.view, View::Error(e) if e == NEEDS_TEXT || e == WRONG_TEXT);
-        if !locked && p.password.is_none() {
+        // The key ring too: the password may be right and the document unreadable.
+        if !locked && p.password.is_none() && !crate::encrypted::is_known(&p.path) {
             return false;
         }
         self.notify("Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente");
         true
     }
     /// The answer of Save As after «Quitar la contraseña» on a legacy file.
-    fn save_unprotected(&mut self, id: u64, path: &Path) -> Option<WindowCommand> {
+    fn save_unprotected(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
+        if crate::encrypted::is_plain_format(&path) {
+            // A copy, asked about like any other: the tab stays protected.
+            return self.save_not_export(id, path);
+        }
         let p = self.tabs.iter_mut().find(|p| p.id == id)?;
-        let (own, was) = (p.path.clone(), p.password.take());
-        let r = self.save_to(id, path.to_path_buf());
-        if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id).filter(|p| p.path == own) {
-            // Not saved, or only a copy: the tab is still the protected file.
-            p.password = was;
+        let own = p.path.clone();
+        let Some(was) = p.password.take() else { return self.save_not_export(id, path) };
+        // A save without a password takes the file out of the key ring: that tells if there was one.
+        crate::encrypted::remember(&own, was.clone());
+        let r = self.save_not_export(id, path);
+        if crate::encrypted::is_known(&own) {
+            if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) {
+                p.password = Some(was);
+            }
         } else {
             self.notify("Guardado sin contraseña");
         }
@@ -393,12 +427,7 @@ impl App {
         if crate::formats::read_only(&path) {
             // A legacy file is not written: a new one without the password, as when saving.
             p.password.as_ref()?;
-            let r = self.save_as();
-            if matches!(r, Some(WindowCommand::SaveAs { .. })) {
-                self.password_cancelled(id);
-                self.password.unprotect.push(id);
-            }
-            return r;
+            return self.save_as_for(SavePurpose::RemovePassword);
         }
         let was = p.password.take()?;
         let r = self.write_to(path.clone());
@@ -566,11 +595,10 @@ mod tests {
         let id = b.app.tabs[0].id;
         // A cancelled Save As does not leave the next one asking.
         assert!(matches!(b.app.make(Action::Password(Op::SaveAs)), Some(WindowCommand::SaveAs { .. })));
-        b.app.handle_event(Event::Save(id, None));
-        assert!(b.app.password.ask.is_empty());
+        b.app.handle_event(Event::SaveFor(id, SavePurpose::SetPassword, None));
         assert!(matches!(b.app.make(Action::Password(Op::SaveAs)), Some(WindowCommand::SaveAs { .. })));
         let docx = d.join("carta.docx");
-        b.app.handle_event(Event::Save(id, Some(docx.clone())));
+        b.app.handle_event(Event::SaveFor(id, SavePurpose::SetPassword, Some(docx.clone())));
         assert!(b.app.dialog.is_some() && !docx.exists());
         type_in(&mut b, "uno");
         b.app.key(Key::Tab, Mods::default(), None);
@@ -687,7 +715,7 @@ mod tests {
         // «Guardar con contraseña…» as text is refused before asking for one.
         b.app.make(Action::Password(Op::SaveAs));
         let txt = d.join("carta.txt");
-        b.app.handle_event(Event::Save(id, Some(txt.clone())));
+        b.app.handle_event(Event::SaveFor(id, SavePurpose::SetPassword, Some(txt.clone())));
         assert!(b.app.dialog.is_none() && !txt.exists());
         assert_eq!(b.app.tabs[0].note.as_deref(), Some(crate::encrypted::NO_ENCRYPTION));
         // A plain copy of the protected document is asked about first, and can be cancelled.

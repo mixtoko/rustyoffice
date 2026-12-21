@@ -64,7 +64,7 @@ impl App {
         let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
         let folder = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
         self.wants_pdf = true;
-        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}.pdf"), folder, pdf: true })
+        Some(WindowCommand::SaveAs { id: p.id, name: format!("{base}.pdf"), folder, pdf: true, purpose: SavePurpose::Plain })
     }
     /// The plain job: every page (in a workbook, the visible sheets or the one in view).
     pub(super) fn basic_job(&mut self, target: Target) -> Option<Job> {

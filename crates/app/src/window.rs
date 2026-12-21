@@ -460,7 +460,7 @@ impl<P: Screen> Frame<P> {
             Some(WindowCommand::OpenExternal(d)) => {
                 let _ = crate::libreoffice::open_external(std::ffi::OsStr::new(&d));
             }
-            Some(WindowCommand::SaveAs { id, name, folder, pdf }) => {
+            Some(WindowCommand::SaveAs { id, name, folder, pdf, purpose }) => {
                 let em = self.sender.clone();
                 std::thread::spawn(move || {
                     let mut d = rfd::FileDialog::new().set_title(crate::lang::tr(if pdf { "Exportar a PDF" } else { "Guardar como" })).set_file_name(&name);
@@ -482,7 +482,7 @@ impl<P: Screen> Frame<P> {
                     if let Some(c) = folder {
                         d = d.set_directory(c);
                     }
-                    em(Event::Save(id, d.save_file()));
+                    em(purpose.answer(id, d.save_file()));
                 });
             }
             Some(WindowCommand::Image(id)) => {

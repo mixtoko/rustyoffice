@@ -86,6 +86,11 @@ fn forget_if(path: &Path, tried: &Protection) {
     keys().retain(|x| x.path != path || x.protection.password.as_str() != tried.password.as_str());
 }
 
+/// Whether a file has a password in the key ring: typed for it and not found wrong.
+pub fn is_known(path: &Path) -> bool {
+    lookup(path).is_some()
+}
+
 fn lookup(path: &Path) -> Option<Protection> {
     let k = keys();
     if k.is_empty() || path.as_os_str().is_empty() {

@@ -130,11 +130,11 @@ impl App {
         }
         let p = &self.tabs[self.current];
         let (name, folder) = suggestion(p);
-        Some(WindowCommand::SaveAs { id: p.id, name, folder, pdf: false })
+        Some(WindowCommand::SaveAs { id: p.id, name, folder, pdf: false, purpose: SavePurpose::Plain })
     }
     /// Answer from the save dialog.
     pub(super) fn save_to(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
-        if let Some(o) = self.password_save_as(id, &path).or_else(|| self.password_plain_copy(id, &path)) {
+        if let Some(o) = self.password_plain_copy(id, &path) {
             return o;
         }
         let i = self.tabs.iter().position(|p| p.id == id)?;
