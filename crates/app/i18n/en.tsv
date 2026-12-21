@@ -3278,3 +3278,28 @@ Cancelar la impresión	Cancel Printing
 Se cerrará cuando acabe de imprimirse	It will close when it has been printed
 Espera a que acabe de imprimirse	Wait until it has been printed
 la impresora no ha aceptado la página	the printer did not take the page
+# Named sections, notes and groups in RustyWriter
+Lo que hay en las secciones ocultas no va en ella	What the hidden sections hold is not in it
+Secciones con nombre…	Named Sections…
+Los objetos tienen que estar en la misma página	The objects have to be on the same page
+No hay ningún párrafo en esa página del que colgarlos	There is no paragraph on that page to anchor them to
+Secciones	Sections
+Al pie de la página	At the foot of the page
+Debajo del texto	Below the text
+Dónde van	Placement
+Se cuentan	Numbering
+Empieza en cada página	Restarts on each page
+Empieza en cada sección	Restarts in each section
+Escribe un nombre	Type a name
+Oculta	Hidden
+oculta	hidden
+protegida	protected
+Poner los párrafos elegidos en una sección	Put the Selected Paragraphs in a Section
+Protegida: su texto no se puede cambiar	Protected: its text cannot be changed
+Quitar la sección y dejar su texto	Remove the section and keep its text
+Secciones con nombre	Named Sections
+Sección	Section
+Sección con nombre	Named Section
+Sección nueva…	New section…
+Seguida en todo el documento	Continuous through the document
+Ya hay una sección con ese nombre	There is already a section with that name

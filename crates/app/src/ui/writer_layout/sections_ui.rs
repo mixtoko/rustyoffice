@@ -52,11 +52,11 @@ impl App {
                 let fields = vec![
                     ("Notas al pie", kinds(&f)),
                     ("Empezar en", text(f.start.to_string())),
-                    ("Cuenta", restart(&f, 3)),
+                    ("Se cuentan", restart(&f, 3)),
                     ("Dónde van", place),
                     ("Notas al final", kinds(&g)),
                     ("Empezar en", text(g.start.to_string())),
-                    ("Cuenta", restart(&g, 2)),
+                    ("Se cuentan", restart(&g, 2)),
                 ];
                 Dialog::new("Numeración de las notas", Target::Notes(Box::new([f, g])), fields, tab)
             }

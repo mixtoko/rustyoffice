@@ -310,7 +310,6 @@ El documento está anidado demasiado hondo.	El document està imbricat massa a f
 El documento es demasiado grande.	El document és massa gran.
 No es un documento de texto ODF.	No és un document de text ODF.
 Las macros no se ejecutan ni se conservan al guardar.	Les macros no s'executen ni es conserven en guardar.
-Las secciones ocultas no se muestran.	Les seccions ocultes no es mostren.
 Los índices se ven como texto: no se actualizan.	Els índexs es veuen com a text: no s'actualitzen.
 Las formas de dibujo no se ven.	Les formes de dibuix no es veuen.
 Los objetos incrustados se ven como imagen fija.	Els objectes incrustats es veuen com a imatge fixa.
@@ -812,3 +811,25 @@ Son demasiados minigráficos	Són massa minigràfics
 no se puede escribir	no es pot escriure
 Un CSV solo guarda valores: guárdalo como Excel u ODS	Un CSV només desa valors: desa’l com a Excel o ODS
 las formas libres se ven como rectángulos	les formes lliures es veuen com a rectangles
+el grupo está girado: no se puede desagrupar	el grup està girat: no es pot desagrupar
+el grupo está vacío	el grup és buit
+el grupo tiene dentro algo que no se puede sacar	el grup té a dins alguna cosa que no es pot treure
+elige varios objetos con Mayús y un clic en cada uno	trieu diversos objectes amb Maj i un clic a cadascun
+eso no es un grupo	això no és un grup
+los objetos en línea con el texto no se agrupan: elige antes otro ajuste	els objectes en línia amb el text no s’agrupen: trieu abans un altre ajust
+los objetos tienen que estar en el mismo texto	els objectes han de ser al mateix text
+solo se agrupan formas e imágenes	només s’agrupen formes i imatges
+ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	aquí hi ha una secció amagada o protegida: mostreu-la o desprotegiu-la abans
+aquí no se puede poner una sección	aquí no es pot posar una secció
+el texto está en una sección protegida	el text és en una secció protegida
+esa sección ya no está	aquesta secció ja no hi és
+la sección necesita un nombre	la secció necessita un nom
+la selección corta un índice o un campo: cógelo entero	la selecció talla un índex o un camp: agafeu-lo sencer
+la selección no está en un solo texto	la selecció no és en un sol text
+ya hay una sección con ese nombre	ja hi ha una secció amb aquest nom
+dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	dins d’una secció amb nom no hi cap un salt de secció: poseu-lo abans o després
+lo que hay en las secciones ocultas no se guarda	el contingut de les seccions amagades no es desa
+La contraseña de las secciones protegidas no se conserva.	La contrasenya de les seccions protegides no es conserva.
+Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Les seccions enllaçades a un altre fitxer es desen amb el seu contingut, sense l’enllaç.
+Las secciones que se ocultan con una condición se quedan como están ahora.	Les seccions que s’amaguen amb una condició es queden com estan ara.
+Las notas que se numeran por capítulo se cuentan por sección.	Les notes que es numeren per capítol es compten per secció.

@@ -663,6 +663,10 @@ pub struct NoteRules {
     pub restart: NoteRestart,
 }
 impl Document {
+    /// There is text that is not shown, nor written to the formats that have nothing like it.
+    pub fn has_hidden_sections(&self) -> bool {
+        self.named_sections.iter().any(|s| s.section.hidden)
+    }
     /// The footnotes are numbered page by page: `Note::mark` is only a first guess.
     pub fn notes_by_page(&self) -> bool {
         self.note_rules[0].restart == NoteRestart::Page && self.note_place != NotePlace::End
