@@ -54,6 +54,7 @@ impl App {
         if let Some(e) = &v.read_only {
             return Err(e.clone());
         }
+        let protected = "Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente";
         let before = stamp(&p.path);
         let b = crate::formats::read(&p.path).map(|x| x.0);
         if before.is_none() || before != p.stamp || before != stamp(&p.path) {
@@ -69,6 +70,10 @@ impl App {
                 v.set_editor(e, fonts)
             }))).unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe cambiar".into()))
         });
+        if r.is_ok() && matches!(&p.view, View::Word(v) if v.editor().is_some_and(|e| e.forms_only())) {
+            p.note = Some(protected.into());
+        }
+        let View::Word(v) = &mut p.view else { return r };
         if let Err(e) = &r {
             v.read_only = Some(trf!("No se puede editar: {}", e));
         }
@@ -196,6 +201,9 @@ impl App {
         }
     }
     pub(super) fn word_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> bool {
+        if self.form_key(k, m) {
+            return true;
+        }
         let Some(View::Word(v)) = self.view() else { return false };
         if v.slides.is_some() {
             return false;

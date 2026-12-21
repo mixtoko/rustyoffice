@@ -5,6 +5,7 @@ pub mod more;
 mod marks;
 mod paper;
 pub mod spelling;
+mod forms;
 mod zoom;
 pub use zoom::{Fit, MAX_COLUMNS};
 pub use edit::{ColumnBorder, NavChanges, ObjectView};
@@ -58,6 +59,7 @@ pub struct WordView {
     /// Spaces, tabs and ends of paragraph are shown.
     pub marks: bool,
     /// What the zoom follows, and pages in a row (0 or 1: one under another).
+    shades: forms::Shades,
     fit: Option<Fit>,
     cols: u8,
 }
@@ -188,6 +190,7 @@ impl WordView {
         let [ax, ay, aw, ah] = area;
         l.push_clip(ax * e, ay * e, aw * e, ah * e);
         l.rect(ax * e, ay * e, aw * e, ah * e, t.workspace);
+        self.collect_forms();
         let k = self.k();
         let mut i = self.page_at(self.y);
         let cursor = self.cursor();
@@ -205,6 +208,7 @@ impl WordView {
             p.paint(l, &g.commands, k * e, dx, dy);
             let mut overlays: Vec<Command> = g.comments.iter().map(|c| Command::Overlay { x: c.bbox[0], y: c.bbox[1], w: c.bbox[2], h: c.bbox[3], color: 0xFFC400, alpha: 0.25 }).collect();
             spelling::paint(&mut self.misspellings, i, g, self.sel.filter(|s| s.0 == s.1 && self.editing.is_some()).map(|s| s.1), k, &mut overlays);
+            self.paint_forms(g, &mut overlays);
             if self.marks {
                 marks::paint(g, ((ay - y) / k, (ay + ah - y) / k), &mut overlays);
             }

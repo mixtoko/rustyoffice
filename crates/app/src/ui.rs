@@ -2225,7 +2225,13 @@ impl App {
                 }
                 d
             }
-            Some(View::Word(v)) if !v.has_selection() || v.editor().is_some() => v.link_at(x, y)?,
+            Some(View::Word(v)) if !v.has_selection() || v.editor().is_some() => match v.link_at(x, y) {
+                Some(d) => d,
+                None => {
+                    self.form_click(x, y);
+                    return None;
+                }
+            },
             _ => return None,
         };
         // In a document being edited, a click places the cursor: links open with Ctrl.

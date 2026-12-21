@@ -39,6 +39,7 @@ mod hyphen_options;
 mod cell_formulas;
 mod table_tools;
 mod frames;
+pub mod forms;
 pub use frames::FramePosition;
 pub use table_tools::{TableProps, TableStyle, TABLE_STYLES};
 pub use alpha_index::{index_lines, parse_xe, IndexLine};
@@ -153,6 +154,12 @@ pub struct Editor {
     order: HashMap<u32, usize>,
     /// There are controls with their value in another part, or with placeholder text.
     linked: bool,
+    /// The document is protected: only its form fields can be changed.
+    forms_only: bool,
+    /// What an empty form field shows, in the language of the program.
+    pub form_hint: String,
+    /// A field is being filled in.
+    filling: bool,
     in_progress: Vec<Subst>,
     done: Vec<Step>,
     undone: Vec<Step>,
@@ -578,7 +585,7 @@ fn isolate(a: &mut Tree, p: &mut Elem, f: &mut Vec<Font>, i: u32) {
         let n = cut(a, e, &c[r..], m);
         let new = n.elems().find(|e| e.is("t")).map_or(0, |e| e.id);
         f[k].len = b as u32;
-        f.insert(k + 1, Font { id: new, len: t.len - b as u32, text: true, deleted: t.deleted });
+        f.insert(k + 1, Font { id: new, len: t.len - b as u32, text: true, form: t.form, deleted: t.deleted });
         insert_after(p, &c[..r], n);
     } else {
         let r = c.len() - 1;
@@ -654,10 +661,14 @@ impl Editor {
             return Err("este documento usa una variante de formato que aquí solo se puede ver".into());
         }
         let rels = q.relationships(&part);
+        let mut forms_only = false;
         if let Some(r) = rels.values().find(|r| r.kind == "settings") {
             let aj = q.xml(&r.target).unwrap_or_default();
             let on = |v: Option<&str>| matches!(v, Some("1" | "true" | "on"));
-            if aj.child("documentProtection").is_some_and(|p| on(p.attr("enforcement"))) {
+            if let Some(p) = aj.child("documentProtection").filter(|p| on(p.attr("enforcement"))) {
+                forms_only = p.attr("edit") == Some("forms");
+            }
+            if !forms_only && aj.child("documentProtection").is_some_and(|p| on(p.attr("enforcement"))) {
                 return Err("el documento está protegido contra cambios".into());
             }
         }
@@ -676,6 +687,9 @@ impl Editor {
             ids: vec![],
             order: HashMap::new(),
             linked: false,
+            forms_only,
+            form_hint: "Escribe aquí".into(),
+            filling: false,
             in_progress: vec![],
             done: vec![],
             undone: vec![],
@@ -1214,6 +1228,9 @@ impl Editor {
         if !self.exists(sel.0) || !self.exists(sel.1) {
             return Err("el cursor no está en un texto que se pueda editar".into());
         }
+        if self.forms_only && !self.filling {
+            return Err(forms::PROTECTED.into());
+        }
         let r = f(self).and_then(|d| self.reread().map(|_| d));
         match r {
             Ok(d) => {
@@ -1525,6 +1542,9 @@ impl Editor {
         Ok(a)
     }
     pub fn delete(&mut self, s: Selection) -> R<Selection> {
+        if let Some(r) = self.type_in_form(s, "") {
+            return r;
+        }
         self.step(s, false, |e| e.delete_sel(s).map(|x| (x, x)))
     }
     /// Deletes a character or a word backwards (-1) or forwards (1).
@@ -1553,6 +1573,9 @@ impl Editor {
             return Err("ese campo no se puede borrar aquí".into());
         }
         // When tracking, the deleted text stays and the cursor skips it forwards.
+        if let Some(r) = self.type_in_form((a, b), "") {
+            return r;
+        }
         let before = t.len() as u32;
         let r = self.step((s, s), true, |e| e.delete_sel((a, b)).map(|x| (x, x)))?;
         if self.doc.track_changes && d > 0 && self.len(s.p) == before {
@@ -1564,6 +1587,9 @@ impl Editor {
     pub fn write(&mut self, sel: Selection, s: &str, format: &[CharFormat]) -> R<Selection> {
         if s.contains(['\u{c}', '\u{b}']) && !self.in_body(sel.1.p) {
             return Err("los saltos de página y de columna van en el texto del documento".into());
+        }
+        if let Some(r) = self.type_in_form(sel, s) {
+            return r;
         }
         let typed = sel.0 == sel.1 && format.is_empty();
         self.step(sel, typed, |e| {

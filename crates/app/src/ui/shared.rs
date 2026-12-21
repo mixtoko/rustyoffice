@@ -4,6 +4,7 @@
 use super::*;
 
 pub(super) mod files;
+pub(super) mod forms;
 pub(super) mod full;
 pub(super) mod palette;
 pub(super) mod recents;
@@ -20,6 +21,7 @@ pub(super) enum Cmd {
     Recent(recents::Op),
     Repeat,
     Palette,
+    Form(forms::Op),
 }
 /// What another thread leaves ready.
 pub enum Message {
@@ -56,6 +58,7 @@ impl App {
             Cmd::Recent(o) => self.recent_op(o),
             Cmd::Repeat => return self.repeat_last(),
             Cmd::Palette => self.open_palette(),
+            Cmd::Form(o) => self.form_op(o),
         }
         None
     }
