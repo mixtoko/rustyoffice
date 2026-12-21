@@ -72,7 +72,7 @@ pub fn data_bar(o: &mut Vec<Command>, m: &BarDrawn, b: Rect, px: f32) {
         }
     }
     if let Some(color) = m.axis {
-        o.push(Command::Line { x0: from, y0: b[1], x1: from, y1: b[1] + b[3] - px, thickness: px, color, dash: Dash::Dashed });
+        o.push(Command::Line { x0: from, y0: b[1], x1: from, y1: b[1] + b[3] - px, thickness: px, color, dash: Dash::Solid });
     }
 }
 

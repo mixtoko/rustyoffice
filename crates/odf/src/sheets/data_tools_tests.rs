@@ -140,12 +140,12 @@ fn data_bars_keep_their_axis_and_colours() {
     near(v[3], 0.25, 1.);
     assert_eq!((v[0].color, v[2].color, v[0].axis, v[0].gradient), (0x00FF00, 0x0000FF, Some(0x123456), true));
     let v = bar(r#"calcext:axis-position="middle" calcext:gradient="false" calcext:max-length="50""#);
-    near(v[0], 0.5, 0.25);
+    near(v[0], 0.5, 0.5 - 0.25 / 3.);
     near(v[3], 0.5, 0.75);
     assert!(!v[0].gradient);
-    // Without an axis, all from the left and of one colour.
+    // Without an axis, all from the left.
     let v = bar(r#"calcext:axis-position="none" calcext:min-length="10" calcext:max-length="90""#);
     near(v[0], 0., 0.1);
     near(v[3], 0., 0.9);
-    assert_eq!((v[0].color, v[0].axis), (0x0000FF, None));
+    assert_eq!((v[0].color, v[0].axis), (0x00FF00, None));
 }

@@ -174,10 +174,14 @@ impl Bar {
             Axis::Middle => 0.5,
         };
         let mut o = BarDrawn { from: zero as f32, to: 0., color: self.color, gradient: self.gradient, axis: (zero > 0. && zero < 1.).then_some(self.axis) };
+        if y < 0. {
+            o.color = self.negative;
+        }
+        // In the middle, both sides have the same scale.
+        let (a, b) = if zero == 0.5 && self.place == Axis::Middle { (a.min(-b), b.max(-a)) } else { (a, b) };
         let end = if self.place == Axis::None {
             along(if b > a { (y - a) / (b - a) } else { 1. })
         } else if y < 0. {
-            o.color = self.negative;
             let first = b.min(0.);
             zero - zero * along(part(first - y, first - a))
         } else if y == 0. {
