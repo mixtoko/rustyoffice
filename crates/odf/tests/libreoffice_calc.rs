@@ -115,3 +115,61 @@ fn filter_without_background() {
         assert_eq!((0..6).filter(|f| l.sheets[0].height.size(*f) > 0.).collect::<Vec<u32>>(), [0, 3, 4, 5], "{what}");
     }
 }
+
+fn drawn() -> Vec<u8> {
+    use spreadsheet::shapes::{Place, Shape};
+    use spreadsheet::sparklines::{Class, Group};
+    edited(|e, l| {
+        e.write(l, 0, vec![(10, 0, "1".into()), (10, 1, "-2".into()), (10, 2, "3".into()), (11, 0, "4".into()), (11, 1, "5".into()), (11, 2, "2".into())]).unwrap();
+        let g = Group { class: Class::Column, series: 0x112233, negative: Some(0xFF0000), height: Some(0x00AA00), min: Some(-4.), ..Default::default() };
+        let r = |s| Range::read(s).unwrap();
+        e.insert_sparklines(l, 0, r("D11:D12"), (0, r("A11:C12")), &g).unwrap();
+        e.insert_sparklines(l, 0, r("E11"), (0, r("A11:C11")), &Group { last: Some(0xFF00FF), ..Default::default() }).unwrap();
+        let mut s = Shape::new("ellipse");
+        (s.text, s.bold, s.size, s.color) = ("Uno & dos\nTres".into(), true, 14., 0xAA0000);
+        e.insert_shape(l, 0, [300., 20., 160., 90.], &s).unwrap();
+        let mut s = Shape::new("wedgeRoundRectCallout");
+        (s.fill, s.across, s.down, s.width) = (None, Place::End, Place::End, 4.);
+        s.text = "Nota".into();
+        e.insert_shape(l, 0, [500., 20., 120., 60.], &s).unwrap();
+        let mut s = Shape::new("straightConnector1");
+        s.heads.1 = true;
+        s.flip.1 = true;
+        e.insert_shape(l, 0, [300., 130., 200., 50.], &s).unwrap();
+    })
+}
+
+#[test]
+#[ignore]
+fn shapes_and_sparklines() {
+    use spreadsheet::shapes::{Outline, Place, Shape};
+    use spreadsheet::sparklines::Class;
+    for (what, l) in Lo::new("drawn").trips(&drawn()) {
+        let h = &l.sheets[0];
+        let v: Vec<_> = h.sparklines.iter().map(|m| (m.cell, m.data.a1(), m.group.class, m.group.series, m.group.negative, m.group.height, m.group.last, m.group.min)).collect();
+        assert_eq!(
+            v,
+            [
+                ((10, 3), "A11:C11".to_string(), Class::Column, 0x112233, Some(0xFF0000), Some(0x00AA00), None, Some(-4.)),
+                ((10, 4), "A11:C11".to_string(), Class::Line, 0x376092, None, None, Some(0xFF00FF), None),
+                ((11, 3), "A12:C12".to_string(), Class::Column, 0x112233, Some(0xFF0000), Some(0x00AA00), None, Some(-4.)),
+            ],
+            "{what}"
+        );
+        let shapes: Vec<(&Shape, [f64; 4])> = h.objects.iter().filter_map(|o| if let spreadsheet::Content::Shape(s) = &o.content { Some((&**s, spreadsheet::objects::bbox(h, &o.anchor))) } else { None }).collect();
+        assert_eq!(shapes.len(), 3, "{what}");
+        // Its columns are not as wide as ours to the pixel.
+        let near = |a: [f64; 4], b: [f64; 4]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 4. + y * 0.25);
+        let (s, b) = shapes[0];
+        assert!(matches!(&s.outline, Outline::Preset(p, _) if p == "ellipse"), "{what}: {:?}", s.outline);
+        assert_eq!((s.text.as_str(), s.bold, s.size, s.color, s.fill, s.border, s.across, s.down), ("Uno & dos\nTres", true, 14., 0xAA0000, Some(0xDDE8F7), Some(0x3A6EA5), Place::Middle, Place::Middle), "{what}");
+        assert!(near(b, [300., 20., 160., 90.]), "{what}: {b:?}");
+        let (s, b) = shapes[1];
+        assert!(matches!(&s.outline, Outline::Preset(p, _) if p == "wedgeRoundRectCallout"), "{what}: {:?}", s.outline);
+        assert_eq!((s.text.as_str(), s.fill, s.across, s.down), ("Nota", None, Place::End, Place::End), "{what}");
+        assert!((s.width - 4.).abs() < 0.2 && near(b, [500., 20., 120., 60.]), "{what}: {b:?} {}", s.width);
+        let (s, b) = shapes[2];
+        assert!(s.line && s.heads == (false, true) && s.flip == (false, true), "{what}: {s:?}");
+        assert!(near(b, [300., 130., 200., 50.]), "{what}: {b:?}");
+    }
+}

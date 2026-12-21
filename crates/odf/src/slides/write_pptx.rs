@@ -599,7 +599,7 @@ fn line(x: &mut Xml, l: &Line, tag: &str) {
     let _ = write!(x.0, "</{tag}>");
 }
 
-fn geometry(x: &mut Xml, t: &Kind) {
+pub(super) fn geometry(x: &mut Xml, t: &Kind) {
     match t {
         Kind::Geom { prst, aj } => {
             let _ = write!(x.0, "<a:prstGeom prst=\"{}\"><a:avLst>", super::dom::xml_escape(prst));

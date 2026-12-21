@@ -12,6 +12,8 @@ mod write_ods;
 mod protection;
 mod header_footer;
 mod color_filter;
+mod shapes;
+mod sparklines;
 pub(crate) mod numbers;
 #[cfg(test)]
 mod tests;

@@ -15,6 +15,7 @@ mod geometry;
 mod hatch;
 mod links;
 mod look;
+pub(crate) mod outlines;
 mod table_style;
 mod read_odp;
 mod read_pptx;

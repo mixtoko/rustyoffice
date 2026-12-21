@@ -955,7 +955,7 @@ impl Step {
 }
 
 /// `custGeom` paths (guides with formulas are taken as zero).
-fn paths(g: &Node) -> Vec<Path> {
+pub(super) fn paths(g: &Node) -> Vec<Path> {
     let mut v = vec![];
     for p in g.child("pathLst").into_iter().flat_map(|l| l.all_items("path")).take(100) {
         let w = p.num::<f64>("w").unwrap_or(0.);
