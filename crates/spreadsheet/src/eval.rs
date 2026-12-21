@@ -21,6 +21,14 @@ pub const ND: u8 = 6;
 mod more;
 #[path = "eval_cache.rs"]
 mod cache;
+#[path = "eval_stats.rs"]
+mod stats;
+#[path = "eval_engineering.rs"]
+mod engineering;
+#[path = "eval_finance.rs"]
+mod finance;
+#[path = "eval_matrix.rs"]
+mod algebra;
 pub use cache::Cache;
 pub use more::{CALC, SPILL};
 
