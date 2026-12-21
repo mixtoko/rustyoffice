@@ -1309,6 +1309,7 @@ impl<'a> Engine<'a> {
             }
             d.put(overlay, 0., 0.);
         }
+        let below = d.cmds.len();
         d.put(p.in_front, 0., 0.);
         d.cmds.shrink_to_fit();
         d.texts.shrink_to_fit();
@@ -1316,7 +1317,7 @@ impl<'a> Engine<'a> {
         let mut seen = std::collections::HashSet::new();
         d.balloons.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
         d.balloons.retain(|g| seen.insert(g.comment));
-        Page { width: s.width, height: s.height, margin: s.margin, commands: d.cmds, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs }
+        Page { width: s.width, height: s.height, margin: s.margin, commands: d.cmds, below, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs }
     }
 
     /// Header or footer. Its floating objects are placed relative to the page, in `background`.

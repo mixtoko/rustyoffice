@@ -184,3 +184,36 @@ fn find_whole_words_and_paste_html() {
     let o = crate::clip::Offer::new(String::new(), b.app.take_extra());
     assert!(o.html().is_some_and(|h| h.contains("<b>dos</b>")));
 }
+
+/// The line from a commented text to its comment goes below what floats over the text.
+#[test]
+fn the_line_of_a_comment_goes_below_floating_objects() {
+    let mut b = doc("Hola mundo");
+    select_back(&mut b, 5);
+    b.app.make(Action::Writer(Extra::Comment));
+    b.app.paste("Revisar");
+    key(&mut b, Key::Enter, false, false);
+    b.paint();
+    let k = {
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        v.zoom_real()
+    };
+    // Painted with the page: a box in front of the text hides its part of the line.
+    let Some(View::Word(v)) = b.app.tabs.first_mut().map(|t| &mut t.view) else { panic!() };
+    let g = &v.pages[0];
+    let (y, x) = (g.balloons[0].y + g.balloons[0].h, g.balloons[0].x + 60.);
+    assert_eq!(g.below, g.commands.len());
+    v.pages[0].commands.push(render::Command::Rect { x, y: y - 20., w: 100., h: 40., color: 0xFFFFFF });
+    let (w, h) = (900, 600);
+    let mut px = vec![0u32; w * h];
+    b.app.paint(&mut px, w, h, 1.);
+    let Some(View::Word(v)) = b.app.view() else { panic!() };
+    let (ox, oy) = v.origin(0);
+    let line = layout::author_color(&v.pages[0].balloons[0].data.author);
+    let near = |p: u32| (0..3).all(|i| (p >> (8 * i) & 255).abs_diff(line >> (8 * i) & 255) < 90);
+    let seen = |a: f32, z: f32| {
+        ((ox + a * k) as usize..(ox + z * k) as usize).any(|col| ((oy + y * k) as usize - 1..=(oy + y * k) as usize + 1).any(|py| near(px[py * w + col] & 0xFFFFFF)))
+    };
+    assert!(!seen(x + 2., x + 98.), "over the box");
+    assert!(seen(x + 104., x + 200.), "beside it");
+}

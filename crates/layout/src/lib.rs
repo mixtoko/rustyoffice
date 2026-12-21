@@ -88,6 +88,8 @@ pub struct Page {
     /// Margins of its section: top, right, bottom, left.
     pub margin: [f32; 4],
     pub commands: Vec<Command>,
+    /// How many of them go below the floating objects.
+    pub below: usize,
     pub texts: Vec<PageText>,
     pub links: Vec<PageLink>,
     /// Commented text; the target is the comment.

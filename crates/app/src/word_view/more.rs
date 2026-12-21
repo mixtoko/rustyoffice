@@ -14,7 +14,6 @@ pub struct BalloonView {
     pub comment: usize,
     pub data: std::sync::Arc<document::Comment>,
     /// Anchor in the text, in the window's logical pixels.
-    pub x: f32,
     pub y: f32,
     pub height: f32,
     /// Right edge of the page.
@@ -263,7 +262,7 @@ impl WordView {
             }
             let g = &self.pages[i];
             for b in &g.balloons {
-                v.push(BalloonView { comment: b.comment, data: b.data.clone(), x: x + b.x * k, y: y + b.y * k, height: b.h * k, right_side: x + g.width * k });
+                v.push(BalloonView { comment: b.comment, data: b.data.clone(), y: y + b.y * k, height: b.h * k, right_side: x + g.width * k });
             }
             i += 1;
         }
@@ -371,6 +370,16 @@ impl WordView {
     pub fn cursor_page(&self) -> usize {
         self.sel.map_or(self.current_page(), |s| s.1.page_idx) + 1
     }
+}
+
+/// The dashed line under each commented text, up to the right side of the page. Replies share it.
+pub(super) fn balloon_lines(g: &layout::Page, k: f32) -> Vec<Command> {
+    let shared = |b: &layout::Balloon| b.data.parent.is_some_and(|p| g.balloons.iter().any(|x| x.comment == p));
+    g.balloons
+        .iter()
+        .filter(|b| !shared(b))
+        .map(|b| Command::Line { x0: b.x, y0: b.y + b.h, x1: g.width, y1: b.y + b.h, thickness: 1. / k, color: layout::author_color(&b.data.author), dash: render::Dash::Dashed })
+        .collect()
 }
 
 #[cfg(test)]

@@ -174,7 +174,7 @@ impl WordView {
     pub fn go_to_page(&mut self, i: usize) {
         self.scroll_to(true, self.top(i.min(self.pages.len().saturating_sub(1))) - FIGURE_SPACE as f64);
     }
-    fn origin(&self, i: usize) -> (f32, f32) {
+    pub(crate) fn origin(&self, i: usize) -> (f32, f32) {
         let w = self.pages[i].width * self.k();
         let free = self.area[2] - self.row_width().max(w);
         let column = (i % self.columns()) as f32 * (self.width * self.k() + FIGURE_SPACE);
@@ -213,7 +213,16 @@ impl WordView {
             l.rect(dx - 1., dy - 1., w * e + 2., h * e + 2., t.sheet_border);
             l.rect(dx, dy, w * e, h * e, 0xFFFFFF);
             l.push_clip(dx, dy, w * e, h * e);
-            p.paint(l, &g.commands, k * e, dx, dy);
+            let lines = if (self.extra - 12.) * k >= 50. { more::balloon_lines(g, k) } else { vec![] };
+            if lines.is_empty() {
+                p.paint(l, &g.commands, k * e, dx, dy);
+            } else {
+                // From the commented text to the margin, below the floating objects.
+                let (below, above) = g.commands.split_at(g.below.min(g.commands.len()));
+                p.paint(l, below, k * e, dx, dy);
+                p.paint(l, &lines, k * e, dx, dy);
+                p.paint(l, above, k * e, dx, dy);
+            }
             let mut overlays: Vec<Command> = g.comments.iter().map(|c| Command::Overlay { x: c.bbox[0], y: c.bbox[1], w: c.bbox[2], h: c.bbox[3], color: 0xFFC400, alpha: 0.25 }).collect();
             spelling::paint(&mut self.misspellings, i, g, self.sel.filter(|s| s.0 == s.1 && self.editing.is_some()).map(|s| s.1), k, &mut overlays);
             self.paint_forms(g, &mut overlays);
