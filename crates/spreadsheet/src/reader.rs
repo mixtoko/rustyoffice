@@ -1,3 +1,4 @@
+use crate::arrays::{Array, Fill, MAX_ARRAYS};
 use crate::styles::Styles;
 use crate::*;
 use ooxml::xml::{Ev, Reader, Node};
@@ -5,6 +6,8 @@ use ooxml::{Package, Relationships};
 use std::path::Path;
 
 const EMU: f64 = 9525.;
+/// Cells of all the arrays of a sheet that are computed.
+const MAX_FILLED: u64 = 8 << 20;
 const MAX_TEXTS: usize = u32::MAX as usize;
 
 fn large_range() -> Error {
@@ -144,6 +147,10 @@ struct ReadState<'a> {
     f1904: bool,
     texts: Arc<SharedStrings>,
     rels: Relationships,
+    /// The values of `cm` that mark a dynamic array.
+    dynamic: &'a [bool],
+    /// Dynamic arrays with an error: with this program they may have a result.
+    retry: std::cell::RefCell<Vec<(u32, u32)>>,
 }
 
 impl ReadState<'_> {
@@ -162,9 +169,50 @@ impl ReadState<'_> {
         r
     }
 
+    /// The array of a cell with a formula. Apart from the loop of the cells, which nearly never
+    /// have one.
+    #[inline(never)]
+    fn array(&self, h: &mut Sheet, (n, c): (u32, u32), array: Option<Box<Array>>, formula: Option<&Formula>, kind: Kind, filled: &mut u64) {
+        if kind == Kind::Error && matches!(formula, Some(Formula::Own(t)) if crate::arrays::with_signs(t).is_some()) {
+            self.retry.borrow_mut().push((n, c));
+        }
+        let Some(mut a) = array else {
+            // Written by a program that computes nothing: it is what it looks like.
+            if let Some(Formula::Own(t)) = formula {
+                if h.no_value.contains(&(n, c)) && h.arrays.len() < MAX_ARRAYS && crate::arrays::is_array_call(t) {
+                    h.arrays.set((n, c), Some(Array { fresh: true, ..Array::single(n, c) }));
+                }
+            }
+            return;
+        };
+        if !(formula.is_some() && a.anchor() == (n, c) || a.fill == Fill::Table) || h.arrays.len() >= MAX_ARRAYS {
+            return;
+        }
+        // They do not overlap, except in a broken file: the first one stays.
+        if !a.alone() && h.arrays.touching(a.range, |r| (r.f0, r.c0) != a.anchor()).is_some() {
+            if !a.is_dynamic() {
+                return;
+            }
+            a.range = Range::single(a.range.f0, a.range.c0);
+        }
+        let size = (a.range.f1 - a.range.f0 + 1) as u64 * (a.range.c1 - a.range.c0 + 1) as u64;
+        if a.is_dynamic() && (size > 1 << 20 || *filled + size > MAX_FILLED) {
+            a.range = Range::single(n, c);
+        } else if a.fill == Fill::Fixed && *filled + size > MAX_FILLED {
+            a.fill = Fill::Table;
+        } else {
+            *filled += size;
+        }
+        if a.is_dynamic() && kind == Kind::Error && self.retry.borrow().last() != Some(&(n, c)) {
+            self.retry.borrow_mut().push((n, c));
+        }
+        h.arrays.set(a.anchor(), Some(*a));
+    }
     fn unsorted_cells(&self, l: &mut Reader<&mut dyn std::io::Read>, h: &mut Sheet, heights: &mut Vec<(u32, u32, f32)>, autos: &mut Vec<u32>, in_order: &mut bool) -> Result<(), Error> {
         let mut f: Option<u32> = None;
         let mut value: Vec<u8> = vec![];
+        // Cells of the arrays: too many are only in a file made to be slow.
+        let mut filled = 0u64;
                 loop {
             match l.next()? {
                 Ev::Open if l.name() == b"row" => {
@@ -208,6 +256,8 @@ impl ReadState<'_> {
                                 let tb = l.attr_bool(b"t").unwrap_or(b"n");
                                 let nt = tb.len().min(9);
                                 t[..nt].copy_from_slice(&tb[..nt]);
+                                let dynamic = !self.dynamic.is_empty() && l.attr_num::<usize>("cm").is_some_and(|i| i > 0 && self.dynamic.get(i - 1) == Some(&true));
+                                let mut array: Option<Box<Array>> = None;
                                 value.clear();
                                 let mut has_v = false;
                                 let mut formula = None;
@@ -229,14 +279,22 @@ impl ReadState<'_> {
                                                 }
                                             }
                                             b"f" => {
-                                                if matches!(l.attr_bool(b"t"), Some(b"array" | b"dataTable")) {
+                                                // Nearly all of them are plain: nothing else is looked up.
+                                                let (fill, shared) = match l.attr_bool(b"t") {
+                                                    None => (None, false),
+                                                    Some(b"shared") => (None, true),
+                                                    Some(b"array") => (Some(if dynamic { Fill::Dynamic } else { Fill::Fixed }), false),
+                                                    Some(b"dataTable") => (Some(Fill::Table), false),
+                                                    _ => (None, false),
+                                                };
+                                                if let Some(fill) = fill {
                                                     let r = l.attr_bool(b"ref").and_then(|r| std::str::from_utf8(r).ok()).and_then(Range::read);
-                                                    h.matrices.extend(r.filter(|_| h.matrices.len() < 100_000));
-                                                    if l.attr_bool(b"t") == Some(b"dataTable") && h.data_tables.len() < 1000 {
+                                                    array = r.filter(|r| r.f1 < MAX_ROWS && r.c1 < MAX_COLS).map(|range| Box::new(Array { range, fill, ..Array::single(0, 0) }));
+                                                    if fill == Fill::Table && h.data_tables.len() < 1000 {
                                                         h.data_tables.extend(crate::data_table::DataTable::read(&|k| l.attr(k).map(|v| v.into_owned())));
                                                     }
                                                 }
-                                                let on = l.attr_num::<u32>("si").filter(|_| l.attr_bool(b"t") == Some(b"shared"));
+                                                let on = if shared { l.attr_num::<u32>("si") } else { None };
                                                 let x = l.text_until_end()?;
                                                 formula = match on {
                                                     Some(i) => {
@@ -246,6 +304,7 @@ impl ReadState<'_> {
                                                         Some(Formula::Shared(i))
                                                     }
                                                     None if x.is_empty() => None,
+                                                    None if x.contains('_') => Some(Formula::Own(crate::arrays::known_names(x).into())),
                                                     None => Some(Formula::Own(x.into())),
                                                 };
                                             }
@@ -319,6 +378,9 @@ impl ReadState<'_> {
                                     }
                                 };
                                 let with_formula = formula.is_some();
+                                if array.is_some() || with_formula && (kind == Kind::Error || !h.no_value.is_empty()) {
+                                    self.array(h, (n, c), array.take(), formula.as_ref(), kind, &mut filled);
+                                }
                                 if let Some(x) = formula {
                                     h.formulas.push((n, c as u16, x));
                                 }
@@ -639,7 +701,11 @@ impl ReadState<'_> {
         if self.rels.values().any(|r| r.kind == "pivotTable") {
             for r in self.rels.values().filter(|r| r.kind == "pivotTable") {
                 // If it is not known where it is, the whole sheet is protected.
-                let g = p.xml(&r.target).ok().and_then(|n| Range::read(n.child("location")?.attr("ref")?));
+                let table = p.xml(&r.target).ok();
+                let g = table.as_ref().and_then(|n| Range::read(n.child("location")?.attr("ref")?));
+                if let (Some(t), Some(g)) = (&table, g) {
+                    h.pivot_layouts.extend(crate::pivot_layout::read(p, &r.target, t, g).map(Arc::new));
+                }
                 h.pivots.push(g.unwrap_or(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }));
                 h.pivot_parts.push(r.target.clone());
             }
@@ -877,13 +943,15 @@ impl Workbook {
         if l.sheets.get(l.active).is_none_or(|h| h.hidden) {
             l.active = l.sheets.iter().position(|h| !h.hidden).unwrap_or(0);
         }
+        let dynamic = de("sheetMetadata").and_then(|m| q.xml(&m).ok()).map(|n| crate::metadata::dynamic_marks(&n)).unwrap_or_default();
+        let mut retry: Vec<(usize, u32, u32)> = vec![];
         let mut order: Vec<usize> = (0..parts.len()).collect();
         order.swap(0, l.active);
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part) };
+            let rd = ReadState { e: &l.styles, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default() };
             let r = rd.sheet(q, part, &mut h);
             h.truncated = r.is_err();
             match r {
@@ -892,15 +960,31 @@ impl Workbook {
                 Err(e) => h.warnings.push(format!("hoja dañada, se muestra lo que se pudo leer ({e})")),
             }
             h.loaded = true;
+            retry.extend(rd.retry.into_inner().into_iter().filter(|p| h.formula(p.0, p.1).is_some()).map(|p| (i, p.0, p.1)));
             l.sheets[i] = Arc::new(h);
             if k == 0 && parts.len() > 1 {
                 advance(&l);
             }
         }
-        let sin: Vec<_> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.no_value.iter().map(move |p| (i, p.0, p.1))).collect();
+        let mut sin: Vec<_> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.no_value.iter().map(move |p| (i, p.0, p.1))).collect();
+        if !retry.is_empty() {
+            sin.extend(recalc::Graph::new(&l).affected(&l, &retry));
+            sin.extend(retry);
+        }
         if !sin.is_empty() {
             let before: Vec<usize> = l.sheets.iter().map(|h| h.no_value.len()).collect();
-            recalc::complete(&mut l, &sin);
+            let photos = recalc::complete(&mut l, &sin);
+            let mut last: Option<(usize, Range)> = None;
+            for f in photos.iter().filter(|f| !l.sheets[f.pos.0].arrays.is_empty()).map(|f| f.pos).collect::<Vec<_>>() {
+                // The cells of an array come one after the other.
+                if last.is_some_and(|(h, r)| h == f.0 && r.contains(f.1, f.2)) {
+                    continue;
+                }
+                last = l.sheets[f.0].arrays.covering(f.1, f.2).map(|a| (f.0, a.range));
+                if let Some((h, r)) = last {
+                    Arc::make_mut(&mut l.sheets[h]).arrays.refresh((r.f0, r.c0));
+                }
+            }
             for (h, n) in l.sheets.iter_mut().zip(before).filter(|x| x.1 > 0) {
                 let remaining = h.no_value.len();
                 let h = Arc::make_mut(h);

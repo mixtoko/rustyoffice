@@ -37,6 +37,9 @@ pub fn error_local(i: usize) -> &'static str {
     current().errors.get(i).copied().unwrap_or("#¿?")
 }
 
+/// The `#` of `A1#` while a formula is being translated.
+pub(crate) const SPILLED: &str = "\u{1}";
+
 /// Piece of a formula, borrowed from its text.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) enum Token<'a> {
@@ -160,6 +163,8 @@ pub fn to_local(f: &str) -> String {
 }
 /// A formula of the file as those conventions show it.
 pub fn to_regional(f: &str, cv: &Conventions) -> String {
+    let signs = crate::arrays::with_signs(f);
+    let f = signs.as_deref().unwrap_or(f);
     let v = tokens(f);
     let mut o = String::with_capacity(f.len() + 8);
     let mut braces = 0;
@@ -201,6 +206,7 @@ pub fn to_regional(f: &str, cv: &Conventions) -> String {
                     o.push('}');
                 }
                 "," => o.push(if braces > 0 { cv.column } else { cv.separator }),
+                SPILLED => o.push('#'),
                 p => o.push_str(p),
             },
         }
@@ -257,6 +263,12 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool) -
                 i += typed.chars().count();
                 continue;
             }
+            // `A1#`: not to be taken for the beginning of an error.
+            if t.ends_with(|x: char| x.is_ascii_alphanumeric()) {
+                t.push_str(SPILLED);
+                i += 1;
+                continue;
+            }
         }
         match x {
             '"' | '\'' => {
@@ -286,13 +298,16 @@ fn from_regional_with(f: &str, cv: &Conventions, known: &dyn Fn(&str) -> bool) -
                 t.push(if loose && continues { '.' } else { ',' });
             }
             '“' | '”' => t.push('"'),
-            '\n' | '\t' | '\r' => t.push(' '),
+            '\n' | '\t' | '\r' | '\u{1}' => t.push(' '),
             x => t.push(x),
         }
         i += 1;
     }
     if q.is_some() {
         return Err(message(cv, "falta cerrar unas comillas".into(), "a quotation mark is not closed".into()));
+    }
+    if t.contains(['@', '\u{1}']) {
+        t = crate::arrays::without_signs(&t);
     }
     let v = tokens(&t);
     let (params, bare) = let_params(&v);

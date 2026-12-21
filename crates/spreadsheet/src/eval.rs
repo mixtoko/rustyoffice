@@ -39,6 +39,9 @@ mod lambda;
 mod pivotdata;
 pub use cache::Cache;
 pub use more::{CALC, SPILL};
+pub(crate) use more::{is_array, is_legacy, variable_name};
+#[path = "eval_lift.rs"]
+mod lift;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Value {
@@ -66,6 +69,8 @@ pub struct Ctx<'a> {
     functions: RefCell<Vec<Named<'a>>>,
     /// Indexes of the tables being searched, during a recalculation.
     pub(crate) cache: Option<&'a Cache>,
+    /// A dynamic array being computed: the cells it takes now, which are not data for it.
+    pub(crate) own: Option<Range>,
 }
 type Named<'a> = (String, Option<std::rc::Rc<lambda::Closure<'a>>>);
 /// What a calculation has spent.
@@ -276,7 +281,7 @@ const MAX: u64 = 2_000_000;
 
 impl<'a> Ctx<'a> {
     pub fn new(workbook: &'a Workbook, sheet: &'a Sheet, cell: (u32, u32), base: (u32, u32)) -> Ctx<'a> {
-        Ctx { workbook, sheet, cell, base, count: Default::default(), pending_items: None, vars: Default::default(), is_array: Cell::new(false), functions: Default::default(), cache: None }
+        Ctx { workbook, sheet, cell, base, count: Default::default(), pending_items: None, vars: Default::default(), is_array: Cell::new(false), functions: Default::default(), cache: None, own: None }
     }
     fn locate(&self, r: &Corner) -> Option<(u32, u32)> {
         let m = |x: u32, fixed: bool, a: u32, b: u32, max: u32| {
@@ -390,6 +395,10 @@ impl<'a> Ctx<'a> {
             };
         }
         let (h, g) = ok!(self.range(&a[0])?);
+        if n == "ANCHORARRAY" {
+            // `A1#`: the cells of the array that starts there.
+            return Some(h.arrays.at(g.f0, g.c0).filter(|_| g.is_single()).map(|x| (h, x.range)).ok_or(REF));
+        }
         let (rows, cols) = (g.f1 - g.f0 + 1, g.c1 - g.c0 + 1);
         if n == "INDEX" {
             let (mut f, mut c) = (ok!(num(1, 0.)), ok!(num(2, 0.)));
@@ -501,12 +510,12 @@ impl<'a> Ctx<'a> {
         (!self.count.doubtful.get()).then_some(v)
     }
     /// Values of an array formula of `rows`×`cols` cells, row by row: a single row or
-    /// column is repeated, as in Excel. Nothing if it cannot be trusted or if the result
-    /// has another size (a dynamic array that grows or shrinks).
+    /// column is repeated and what is missing is #N/A, as in Excel. Nothing if it cannot be
+    /// trusted.
     pub fn compute_array(&self, e: &Expr, rows: usize, cols: usize) -> Option<Vec<Value>> {
         let m = if self.returns_array(e) { self.matrix(e) } else { Ok(Mat { f: 1, c: 1, v: vec![self.eval(e)] }) };
         let m = m.unwrap_or_else(|x| Mat { f: 1, c: 1, v: vec![Error(x)] });
-        if self.count.doubtful.get() || (m.f != rows && m.f != 1) || (m.c != cols && m.c != 1) {
+        if self.count.doubtful.get() {
             return None;
         }
         Some((0..rows).flat_map(|f| (0..cols).map(move |c| (f, c))).map(|(f, c)| m.value_at(f, c)).collect())
@@ -529,6 +538,7 @@ impl<'a> Ctx<'a> {
             },
             _ => match self.range(e) {
                 Some(Ok((h, r))) if r.f0 == r.f1 && r.c0 == r.c1 => cell_value(self.workbook, h, r.f0, r.c0),
+                Some(Ok((h, r))) if !self.is_array.get() => self.crossing(h, r),
                 Some(Ok(_)) => {
                     self.doubt();
                     Error(VALUE)
@@ -621,7 +631,10 @@ impl<'a> Ctx<'a> {
     fn range_values(&self, h: &Sheet, mut r: Range) -> Result<Mat, u8> {
         // Whole columns: going as far as there is data anywhere is enough.
         if r.f1 - r.f0 == MAX_ROWS - 1 {
-            r.f1 = self.workbook.sheets.iter().map(|h| h.used.0).max().unwrap_or(1).max(self.sheet.used.0).max(1) - 1;
+            r.f1 = match self.own {
+                None => self.workbook.sheets.iter().map(|h| h.used.0).max().unwrap_or(1).max(self.sheet.used.0).max(1) - 1,
+                Some(own) => self.rows_with_data(h, r, own),
+            };
         }
         let (f, c) = ((r.f1 - r.f0 + 1) as usize, (r.c1 - r.c0 + 1) as usize);
         if (f * c) as u64 > MAX || !self.spend((f * c) as u64) {
@@ -636,6 +649,17 @@ impl<'a> Ctx<'a> {
     }
     /// Value of an expression with ranges, element by element.
     fn matrix(&self, e: &Expr) -> Result<Mat, u8> {
+        let before = self.is_array.replace(true);
+        let r = self.elements(e);
+        self.is_array.set(before);
+        r
+    }
+    fn elements(&self, e: &Expr) -> Result<Mat, u8> {
+        if let Expr::F(n, a) = e {
+            if let Some(r) = self.lifted(e, n, a) {
+                return r;
+            }
+        }
         if let Expr::Name(n) = e {
             match self.variable(n) {
                 Some(more::Bound::Mat(m)) => {
@@ -673,27 +697,9 @@ impl<'a> Ctx<'a> {
             Expr::Bin(o, a, b) => apply(&[self.matrix(a)?, self.matrix(b)?], &|v| self.binary_op(o, &v[0], &v[1])),
             Expr::F(n, a) if more::is_array(n) || n == "LET" => self.extra_array(n, a),
             Expr::F(n, a) if n == "INDEX" && !a.is_empty() && !self.is_reference(&a[0]) => self.array_index(a),
-            Expr::F(n, a) if crate::parse::signature(n).is_some_and(|f| f.2 == 'e') && !a.is_empty() && !matches!(n.as_str(), "IF" | "IFS" | "SWITCH" | "CHOOSE") => {
+            Expr::F(n, a) if crate::parse::signature(n).is_some_and(|f| f.2 == 'e') && !a.is_empty() && !lift::is_lazy(n) => {
                 let m = a.iter().map(|e| self.matrix(e)).collect::<Result<Vec<_>, _>>()?;
                 apply(&m, &|v| self.scale_cmd(n, v))
-            }
-            Expr::F(n, a) if n == "IF" => {
-                let test = self.matrix(&a[0])?;
-                // A single condition only computes its branch, as in a cell.
-                if test.v.len() == 1 {
-                    return match (&test.v[0], a.get(2)) {
-                        (Error(e), _) => Err(*e),
-                        (x, _) if x.as_bool() => self.matrix(&a[1]),
-                        (_, Some(e)) => self.matrix(e),
-                        _ => Ok(Mat { f: 1, c: 1, v: vec![Log(false)] }),
-                    };
-                }
-                let m = a.iter().map(|e| self.matrix(e)).collect::<Result<Vec<_>, _>>()?;
-                apply(&m, &|v| match &v[0] {
-                    Error(e) => Error(*e),
-                    x if x.as_bool() => v[1].clone(),
-                    _ => v.get(2).cloned().unwrap_or(Log(false)),
-                })
             }
             Expr::F(n, _) if self.is_call(n) => self.cells_of(self.bound(e)),
             e => Ok(Mat { f: 1, c: 1, v: vec![self.eval(e)] }),

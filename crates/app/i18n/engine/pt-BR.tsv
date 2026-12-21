@@ -397,6 +397,9 @@ Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como dat
 Alguna forma de dibujo no se guarda en ODT.	Alguma forma de desenho não é salva em ODT.
 Alguna forma de un grupo no se guarda en ODT.	Alguma forma de um grupo não é salva em ODT.
 El documento tiene demasiadas formas: algunas no se ven.	O documento tem muitas formas: algumas não são mostradas.
+Las fórmulas matriciales de varias celdas no pueden ir en una tabla	As fórmulas matriciais de várias células não podem estar em uma tabela
+Las fórmulas matriciales no pueden ocupar celdas combinadas	As fórmulas matriciais não podem ocupar células mescladas
+Un CSV no guarda fórmulas: guárdalo como Excel para usarlas	Um CSV não salva fórmulas: salve-o como Excel para usá-las
 # Calc: data tools
 Los grupos de formas de Excel no se guardan en ODS.	Os grupos de formas do Excel não são salvos em ODS.
 Un CSV solo tiene una hoja: guárdalo como Excel u ODS	Um CSV só tem uma planilha: salve-o como Excel ou ODS

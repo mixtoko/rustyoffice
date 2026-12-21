@@ -2556,6 +2556,8 @@ Buscar siguiente	Weitersuchen
 Cambiar mayúsculas y minúsculas	Groß-/Kleinschreibung wechseln
 Control de cambios	Änderungen aufzeichnen
 Editar la celda	Zelle bearbeiten
+Es una fórmula matricial: confirma el cambio con Ctrl+Mayús+Intro	Das ist eine Matrixformel: Änderung mit Strg+Umschalt+Eingabe bestätigen
+Fórmula matricial en las celdas elegidas	Matrixformel in den ausgewählten Zellen
 Fecha de hoy	Heutiges Datum
 Fijar la referencia ($)	Bezug absolut setzen ($)
 Filtro	Filter

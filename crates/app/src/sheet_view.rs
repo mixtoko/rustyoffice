@@ -763,6 +763,11 @@ impl SheetView {
                 o.push(Command::Rect { x: b[0] + b[2] - 3., y: b[1] + b[3] - 3., w: 6., h: 6., color: t.accent });
             }
         }
+        // The array the active cell is part of.
+        if let Some(r) = h.array(s.cur.0, s.cur.1).map(|a| a.range).filter(|r| !r.is_single() && r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0) {
+            let b = bbox(&r);
+            o.extend(frame(b[0] - px, b[1] - px, b[2] + px, b[3] + px, px.max(1.), t.accent));
+        }
         for (r, color) in self.marks.iter().copied().chain(self.fill.map(|r| (r, t.accent))) {
             if r.f0 <= vis.f1 && r.f1 >= vis.f0 && r.c0 <= vis.c1 && r.c1 >= vis.c0 {
                 let b = bbox(&r);

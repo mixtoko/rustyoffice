@@ -269,8 +269,23 @@ pub fn sheets() -> Vec<Vec<u8>> {
         v.push(ods.bytes);
     }
     v.push(xlsx);
+    v.extend(arrays());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
     v
+}
+
+/// Formulas that fill their neighbours, others over a fixed range, and references to them.
+fn arrays() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, Range, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let cells = [(0, 0, "3"), (1, 0, "1"), (2, 0, "2"), (0, 2, "=SEQUENCE(4,2)"), (0, 5, "=C1#*2"), (0, 8, "=SUM(F1#)+@A1:A3"), (6, 0, "=A1:A3+C1:C3"), (6, 2, "={1,2;3,4}")];
+    let _ = e.write(&mut l, 0, cells.iter().map(|c| (c.0, c.1, c.2.to_string())).collect());
+    let _ = e.write_array(&mut l, 0, Range { f0: 10, c0: 0, f1: 12, c1: 1 }, "=A1:A3*2");
+    let Ok(xlsx) = e.bytes(&l) else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).map(|o| o.bytes);
+    ods.into_iter().chain([xlsx]).collect()
 }
 
 /// A sheet with a chart of each kind, and a text and a slide with one of them, in ODF and in Office.

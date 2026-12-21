@@ -79,6 +79,9 @@ struct Xlsx {
     /// Kind and format of each `xf`, computed when it is used.
     classes: Vec<Option<(Class, Option<Format>, String)>>,
     texts: Vec<String>,
+    /// Sheet being written, and the arrays of all of them if any is dynamic.
+    current: String,
+    arrays: HashMap<String, super::arrays::Ranges>,
     /// Rich texts: index → runs (text, text style).
     rich_runs: HashMap<u32, Vec<(String, Option<String>)>>,
     text_styles: HashMap<String, String>,
@@ -296,6 +299,8 @@ struct C {
     v: String,
     f: Option<String>,
     matrix: Option<(u32, u32)>,
+    /// An array that takes the cells it needs.
+    dynamic: bool,
     rich: Option<Node>,
 }
 
@@ -395,6 +400,13 @@ impl Xlsx {
                 None => self.names.push_str(&x),
             }
         }
+        if q.names().any(|n| n.eq_ignore_ascii_case("xl/metadata.xml")) {
+            for (name, _, path) in &sheets {
+                if let Some(p) = path {
+                    self.arrays.insert(name.to_lowercase(), super::arrays::ranges(&q.part(p)?));
+                }
+            }
+        }
         let rels_dir = |p: &str| p.rsplit_once('/').map_or(String::new(), |x| x.0.to_string());
         self.table_names = sheets.iter().map(|s| s.0.clone()).collect();
         for (i, (name, hidden, path)) in sheets.iter().enumerate() {
@@ -403,6 +415,7 @@ impl Xlsx {
                 continue;
             };
             let _ = rels_dir;
+            self.current = name.clone();
             let b = q.part(path)?;
             let rels_h = q.relationships(path);
             self.sheet(q, i, name, *hidden, &b, &rels_h, areas.get(&i), titles.get(&i), locals.get(&i).map(|s| s.as_str()).unwrap_or(""))?;
@@ -1166,6 +1179,7 @@ impl Xlsx {
                                 }
                                 col_auto = c.col + 1;
                                 c.s = l.attr_num::<usize>("s").unwrap_or(0);
+                                c.dynamic = !self.arrays.is_empty() && l.attr_bool(b"cm").is_some();
                                 c.t = match l.attr_bool(b"t") {
                                     Some(b"s") => b's',
                                     Some(b"inlineStr") => b'i',
@@ -1459,10 +1473,20 @@ impl Xlsx {
                 let dc: i64 = p.next().and_then(|x| x.parse().ok()).unwrap_or(0);
                 formulas::to_odf(p.next().unwrap_or(""), df, dc)
             } else {
-                formulas::to_odf(fx, 0, 0)
+                // Another program does not know what `A1#` is.
+                let plain = if self.arrays.is_empty() { None } else { super::arrays::resolved(fx, &self.current, &self.arrays) };
+                if let (Some(_), Ok(x)) = (&plain, formulas::to_odf(fx, 0, 0)) {
+                    t.push_str(" ro:source=\"");
+                    xml_escape(t, &x);
+                    t.push('"');
+                }
+                formulas::to_odf(plain.as_ref().unwrap_or(fx), 0, 0)
             };
             match r {
                 Ok(x) => {
+                    if c.dynamic && c.matrix.is_some() {
+                        t.push_str(" ro:spill=\"true\"");
+                    }
                     t.push_str(" table:formula=\"");
                     xml_escape(t, &x);
                     t.push('"');
@@ -2019,7 +2043,7 @@ impl Xlsx {
     }
 
     fn write(mut self) -> ConvResult {
-        const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:tableooo=\"http://openoffice.org/2009/table\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\"";
+        const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:tableooo=\"http://openoffice.org/2009/table\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:ro=\"urn:rustyoffice:odf\"";
         const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         let cells = self.cell_styles_xml();
         let font0 = self.fonts.first().cloned().unwrap_or_default();

@@ -1,0 +1,565 @@
+use crate::arrays::Fill;
+use crate::edit::{Axis2, Editor};
+use crate::{Range, Workbook};
+use ooxml::regional::{with_regional, Regional};
+use ooxml::Package;
+
+/// A workbook being edited, in the English locale.
+struct T {
+    l: Workbook,
+    e: Editor,
+}
+fn a1(t: &str) -> Range {
+    Range::read(t).unwrap()
+}
+fn open(b: Vec<u8>) -> T {
+    T { l: Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap(), e: Editor::new(b, false).unwrap() }
+}
+impl T {
+    fn new(v: &[(&str, &str)]) -> T {
+        let mut t = open(crate::blank::template("Sheet1").write().unwrap());
+        v.iter().for_each(|(p, x)| t.put(p, x));
+        t
+    }
+    fn try_put(&mut self, p: &str, x: &str) -> Result<(), String> {
+        let r = a1(p);
+        self.e.write(&mut self.l, 0, vec![(r.f0, r.c0, x.into())])
+    }
+    fn put(&mut self, p: &str, x: &str) {
+        self.try_put(p, x).unwrap_or_else(|e| panic!("{p} {x}: {e}"));
+    }
+    /// What is seen in a range: rows with `/`, columns with `|`.
+    fn see(&self, r: &str) -> String {
+        let r = a1(r);
+        let row = |f: u32| (r.c0..=r.c1).map(|c| self.l.visible(&self.l.sheets[0], f, c)).collect::<Vec<_>>().join("|");
+        (r.f0..=r.f1).map(row).collect::<Vec<_>>().join("/")
+    }
+    fn array(&self, p: &str) -> Option<(String, Fill)> {
+        let r = a1(p);
+        self.l.sheets[0].array(r.f0, r.c0).map(|a| (a.range.a1(), a.fill))
+    }
+    fn shown(&self, p: &str) -> String {
+        let r = a1(p);
+        self.l.edit_text(&self.l.sheets[0], r.f0, r.c0)
+    }
+    fn undo(&mut self) {
+        self.e.undo(&mut self.l, false).unwrap();
+    }
+    fn redo(&mut self) {
+        self.e.undo(&mut self.l, true).unwrap();
+    }
+    fn saved(&mut self) -> T {
+        open(self.e.bytes(&self.l).unwrap())
+    }
+    fn xml(&mut self, part: &str) -> String {
+        let b = self.e.bytes(&self.l).unwrap();
+        String::from_utf8(Package::from_bytes(b).unwrap().part(part).unwrap().to_vec()).unwrap()
+    }
+}
+fn en(f: impl FnOnce()) {
+    with_regional(Regional::EnUs, f)
+}
+const FIVE: [(&str, &str); 5] = [("A1", "3"), ("A2", "1"), ("A3", "2"), ("A4", "1"), ("A5", "5")];
+
+#[test]
+fn formulas_spill() {
+    en(|| {
+        let all: &[(&str, &str, &str)] = &[
+            ("SORT(A1:A5)", "C1:C6", "1/1/2/3/5/"),
+            ("UNIQUE(A1:A5)", "C1:C5", "3/1/2/5/"),
+            ("FILTER(A1:A5,A1:A5>1)", "C1:C4", "3/2/5/"),
+            ("SEQUENCE(2,3)", "C1:F3", "1|2|3|/4|5|6|/|||"),
+            ("A1:A5*2", "C1:C6", "6/2/4/2/10/"),
+            ("TRANSPOSE(A1:A5)", "C1:H1", "3|1|2|1|5|"),
+            ("A1:A3", "C1:C4", "3/1/2/"),
+            ("{1,2;3,4}", "C1:E3", "1|2|/3|4|/||"),
+            ("{1,2;3,4}+10", "C1:D2", "11|12/13|14"),
+            ("MAP(A1:A3,LAMBDA(x,x*x))", "C1:C4", "9/1/4/"),
+            ("BYROW(A1:A3,LAMBDA(r,SUM(r)))", "C1:C4", "3/1/2/"),
+            ("LET(x,A1:A3,x+1)", "C1:C4", "4/2/3/"),
+            ("IF(A1:A5>1,\"y\",\"n\")", "C1:C6", "y/n/y/n/y/"),
+            ("IFERROR(1/(A1:A3-1),0)", "C1:C4", "0.5/0/1/"),
+            ("IFERROR(FILTER(A1:A5,A1:A5>9),\"none\")", "C1:C2", "none/"),
+            ("LEN(A1:A3)", "C1:C4", "1/1/1/"),
+            ("ROW(A1:A3)", "C1:C4", "1/2/3/"),
+            ("VLOOKUP(A1:A2,A1:A5,1,FALSE)", "C1:C3", "3/1/"),
+            ("COUNTIF(A1:A5,A1:A3)", "C1:C4", "1/2/1/"),
+            ("SUMIF(A1:A5,{1,2})", "C1:E1", "2|2|"),
+            ("INDEX(A1:A5,0)", "C1:C6", "3/1/2/1/5/"),
+            ("LARGE(A1:A5,{1;2})", "C1:C3", "5/3/"),
+            ("CHOOSE({1,2},A1:A2,A2:A3)", "C1:D2", "3|1/1|2"),
+            ("SUM(IF(A1:A5>1,1,0))", "C1:C2", "3/"),
+            ("SUM(A1:A5*A1:A5)", "C1:C2", "40/"),
+            ("MAX(LEN(A1:A5))", "C1:C2", "1/"),
+            ("VSTACK(A1:A2,A5)", "C1:C4", "3/1/5/"),
+            ("OFFSET(A1,1,0,2,1)", "C1:C3", "1/2/"),
+        ];
+        for (f, r, want) in all {
+            let mut t = T::new(&FIVE);
+            t.put("C1", &format!("={f}"));
+            assert_eq!(t.see(r), *want, "{f}");
+            assert_eq!(t.shown("C1"), format!("={f}"));
+            // The same after saving and opening it.
+            let s = t.saved();
+            assert_eq!(s.see(r), *want, "{f} saved");
+            assert_eq!(s.array("C1"), t.array("C1"), "{f}");
+        }
+    });
+}
+#[test]
+fn what_gives_one_value_is_a_plain_formula() {
+    en(|| {
+        for f in ["SUM(A1:A5)", "A1*2", "VLOOKUP(1,A1:B5,1,FALSE)", "SUMPRODUCT(A1:A5*A1:A5)", "SUMPRODUCT((A1:A5>1)*1)", "INDEX(A1:B5,2,1)", "COUNTIF(A1:A5,1)", "IF(A1>1,SUM(A1:A5),0)", "LET(x,A1,x+1)", "XLOOKUP(1,A1:A5,A1:A5)", "TEXTJOIN(\",\",TRUE,A1:A5)", "INDEX(A1:A5,MATCH(2,A1:A5,0))", "SUBTOTAL(9,A1:A5)", "LARGE(A1:A5,2)", "ROW()"] {
+            let mut t = T::new(&FIVE);
+            t.put("C1", &format!("={f}"));
+            assert_eq!(t.array("C1"), None, "{f}");
+            assert!(!t.see("C1").starts_with('='), "{f}");
+            assert_eq!(t.shown("C1"), format!("={f}"));
+        }
+    });
+}
+#[test]
+fn it_grows_shrinks_and_is_undone_in_one_step() {
+    en(|| {
+        let mut t = T::new(&FIVE);
+        t.put("C1", "=FILTER(A1:A5,A1:A5>1)");
+        t.put("E1", "=SUM(C1:C5)");
+        t.put("E2", "=C4");
+        assert_eq!(t.see("C1:C5"), "3/2/5//");
+        assert_eq!(t.see("E1:E2"), "10/0");
+        t.put("A2", "7");
+        assert_eq!((t.see("C1:C5"), t.see("E1:E2")), ("3/7/2/5/".into(), "17/5".into()));
+        t.undo();
+        assert_eq!((t.see("C1:C5"), t.see("E1:E2")), ("3/2/5//".into(), "10/0".into()));
+        assert_eq!(t.array("C3"), Some(("C1:C3".into(), Fill::Dynamic)));
+        t.redo();
+        assert_eq!((t.see("C1:C5"), t.see("E1:E2")), ("3/7/2/5/".into(), "17/5".into()));
+        // The formula is deleted with everything it fills.
+        t.put("C1", "");
+        assert_eq!((t.see("C1:C5"), t.see("E1:E2")), ("////".into(), "0/0".into()));
+        assert_eq!(t.array("C1"), None);
+        t.undo();
+        assert_eq!((t.see("C1:C5"), t.see("E1:E2")), ("3/7/2/5/".into(), "17/5".into()));
+    });
+}
+#[test]
+fn something_in_the_way() {
+    en(|| {
+        let mut t = T::new(&[("A3", "x"), ("A1", "=SEQUENCE(4)"), ("B1", "=SUM(A1:A4)")]);
+        assert_eq!((t.see("A1:A4"), t.see("B1")), ("#SPILL!//x/".into(), "#SPILL!".into()));
+        t.put("A3", "");
+        assert_eq!((t.see("A1:A4"), t.see("B1")), ("1/2/3/4".into(), "10".into()));
+        // Writing on it breaks nothing, and what was written stays.
+        t.put("A2", "9");
+        assert_eq!(t.see("A1:A4"), "#SPILL!/9//");
+        t.undo();
+        assert_eq!((t.see("A1:A4"), t.see("B1")), ("1/2/3/4".into(), "10".into()));
+        // Emptying a cell it fills does nothing.
+        t.e.delete(&mut t.l, 0, a1("A2:A3")).unwrap();
+        assert_eq!(t.see("A1:A4"), "1/2/3/4");
+        // Two that want the same cells.
+        t.put("A1", "=SEQUENCE(2)");
+        t.put("A4", "=SEQUENCE(1,2)");
+        t.put("B2", "=SEQUENCE(4)");
+        assert_eq!(t.see("A1:B5"), "1|4/2|#SPILL!/|/1|2/|");
+        t.put("A4", "");
+        assert_eq!(t.see("A1:B5"), "1|3/2|1/|2/|3/|4");
+        // Beyond the end of the sheet.
+        t.put("D1048576", "=SEQUENCE(2)");
+        assert_eq!(t.see("D1048576"), "#SPILL!");
+    });
+}
+#[test]
+fn chains_and_the_hash() {
+    en(|| {
+        let mut t = T::new(&FIVE);
+        t.put("G1", "5");
+        t.put("C1", "=SEQUENCE(G1)");
+        t.put("D1", "=C1#*10");
+        t.put("E1", "=SUM(D1#)");
+        t.put("F1", "=SORT(D1#,1,-1)");
+        assert_eq!((t.see("D1:D6"), t.see("E1"), t.see("F1:F6")), ("10/20/30/40/50/".into(), "150".into(), "50/40/30/20/10/".into()));
+        t.put("G1", "2");
+        assert_eq!((t.see("D1:D6"), t.see("E1"), t.see("F1:F6")), ("10/20////".into(), "30".into(), "20/10////".into()));
+        t.put("G1", "4");
+        assert_eq!((t.see("D1:D6"), t.see("E1"), t.see("F1:F6")), ("10/20/30/40//".into(), "100".into(), "40/30/20/10//".into()));
+        t.undo();
+        assert_eq!(t.see("C1:F5"), "1|10|30|20/2|20||10/|||/|||/|||");
+        assert_eq!((t.shown("D1"), t.shown("E1")), ("=C1#*10".into(), "=SUM(D1#)".into()));
+        // Of what is not an array.
+        t.put("H1", "=G1#");
+        assert_eq!(t.see("H1"), "#REF!");
+        t.put("H2", "=Sheet1!C1#/2");
+        assert_eq!((t.see("H2:H3"), t.shown("H2")), ("0.5/1".into(), "=Sheet1!C1#/2".into()));
+        let s = t.saved();
+        assert_eq!(s.see("C1:H3"), t.see("C1:H3"));
+        assert_eq!(s.shown("H2"), "=Sheet1!C1#/2");
+    });
+}
+#[test]
+fn the_at_sign() {
+    en(|| {
+        let mut t = T::new(&FIVE);
+        t.put("B2", "=@A1:A5");
+        t.put("B3", "=@A1:A5*2");
+        t.put("B9", "=@A1:A5");
+        t.put("B4", "=SUM(@A1:A5,1)");
+        t.put("B5", "=@SORT(A1:A5)");
+        t.put("C1", "=@A1+@$A$2");
+        assert_eq!(t.see("B2:B5"), "1/4/2/1");
+        assert_eq!((t.see("B9"), t.see("C1")), ("#VALUE!".into(), "4".into()));
+        for (p, f) in [("B2", "=@A1:A5"), ("B3", "=@A1:A5*2"), ("B4", "=SUM(@A1:A5,1)"), ("B5", "=@SORT(A1:A5)"), ("C1", "=A1+$A$2")] {
+            assert_eq!(t.shown(p), f);
+        }
+        // As older programs write it.
+        let x = t.xml("xl/worksheets/sheet1.xml");
+        assert!(x.contains("<f>A1:A5*2</f>"), "{x}");
+        let s = t.saved();
+        assert_eq!((s.see("B2:B5"), s.shown("B3"), s.shown("B4")), ("1/4/2/1".into(), "=@A1:A5*2".into(), "=SUM(@A1:A5,1)".into()));
+        // Whatever is shown can be typed again.
+        for p in ["B2", "B3", "B4", "B5"] {
+            let (before, f) = (t.see(p), t.shown(p));
+            t.put(p, &f);
+            assert_eq!((t.see(p), t.shown(p)), (before, f));
+        }
+    });
+}
+#[test]
+fn circular_ones() {
+    en(|| {
+        let mut t = T::new(&[]);
+        t.put("A1", "=SEQUENCE(3)+A3");
+        assert!(t.see("A1").starts_with('='), "{}", t.see("A1:A3"));
+        assert_eq!(t.see("A2:A3"), "/");
+        let mut t = T::new(&[]);
+        t.put("B1", "=COUNT(A1:A9)");
+        // It changes size with the cells it fills: it never settles.
+        t.put("A1", "=SEQUENCE(1+MOD(B1,3))");
+        t.put("C1", "=1+1");
+        assert_eq!(t.see("C1"), "2");
+        // It reads what another fills, which reads it.
+        let mut t = T::new(&[("D1", "2")]);
+        t.put("A1", "=SEQUENCE(D1)");
+        t.put("C1", "=SEQUENCE(A2)");
+        assert_eq!(t.see("A1:C2"), "1||1/2||2");
+        t.put("D1", "=C2+1");
+        assert_eq!(t.array("B5"), None);
+    });
+}
+#[test]
+fn whole_columns_do_not_grow_by_themselves() {
+    en(|| {
+        let mut t = T::new(&FIVE);
+        t.put("C1", "=A:A*2");
+        assert_eq!(t.array("C1").unwrap().0, "C1:C5");
+        for _ in 0..3 {
+            t.put("A2", "4");
+            assert_eq!(t.array("C1").unwrap().0, "C1:C5");
+        }
+        t.put("A6", "4");
+        assert_eq!(t.see("C1:C7"), "6/8/4/2/10/8/");
+    });
+}
+#[test]
+fn classic_array_formulas() {
+    en(|| {
+        let mut t = T::new(&FIVE);
+        t.e.write_array(&mut t.l, 0, a1("C1:C5"), "=A1:A5*2").unwrap();
+        assert_eq!((t.see("C1:C6"), t.array("C3")), ("6/2/4/2/10/".into(), Some(("C1:C5".into(), Fill::Fixed))));
+        t.put("A1", "4");
+        assert_eq!(t.see("C1:C2"), "8/2");
+        // It is changed whole or not at all.
+        assert!(t.try_put("C2", "1").is_err() && t.try_put("C1", "1").is_err());
+        assert!(t.e.delete(&mut t.l, 0, a1("C2:C3")).is_err());
+        assert!(t.e.insert(&mut t.l, 0, Axis2::Rows, 2, 1).is_err());
+        t.e.write_array(&mut t.l, 0, a1("C2"), "=A1:A5*3").unwrap();
+        assert_eq!(t.see("C1:C5"), "12/3/6/3/15");
+        t.undo();
+        assert_eq!(t.see("C1:C5"), "8/2/4/2/10");
+        t.redo();
+        // More cells than values, fewer, and a row for all of them.
+        t.e.write_array(&mut t.l, 0, a1("E1:F3"), "=A1:A2").unwrap();
+        assert_eq!(t.see("E1:F3"), "4|4/1|1/#N/A|#N/A");
+        t.e.write_array(&mut t.l, 0, a1("H1:H2"), "=SEQUENCE(5)").unwrap();
+        assert_eq!(t.see("H1:H3"), "1/2/");
+        t.e.write_array(&mut t.l, 0, a1("J1"), "=SUM(A1:A5*A1:A5)").unwrap();
+        assert_eq!((t.see("J1"), t.array("J1")), ("47".into(), Some(("J1".into(), Fill::Fixed))));
+        let mut s = t.saved();
+        assert_eq!((s.see("A1:J5"), s.array("C1"), s.array("E3"), s.array("J1")), (t.see("A1:J5"), t.array("C1"), t.array("E3"), t.array("J1")));
+        assert!(t.xml("xl/worksheets/sheet1.xml").contains("<f t=\"array\" ref=\"C1:C5\">A1:A5*3</f>"));
+        // Inserting above moves it whole, and it goes on.
+        s.e.insert(&mut s.l, 0, Axis2::Rows, 0, 2).unwrap();
+        s.put("A3", "1");
+        assert_eq!((s.see("C3:C4"), s.array("C4").unwrap().0), ("3/3".into(), "C3:C7".into()));
+        s.e.delete(&mut s.l, 0, a1("C3:C7")).unwrap();
+        assert_eq!((s.see("C3:C4"), s.array("C4")), ("/".into(), None));
+        s.undo();
+        assert_eq!((s.see("C3:C4"), s.array("C4").unwrap().0), ("3/3".into(), "C3:C7".into()));
+    });
+}
+#[test]
+fn as_excel_writes_it() {
+    en(|| {
+        let mut t = T::new(&FIVE);
+        t.put("C1", "=A1:A5*2");
+        t.put("E1", "=SEQUENCE(9)");
+        t.put("E5", "x");
+        let x = t.xml("xl/worksheets/sheet1.xml");
+        assert!(x.contains("<c r=\"C1\" cm=\"1\"><f t=\"array\" ref=\"C1:C5\">A1:A5*2</f><v>6</v></c>"), "{x}");
+        assert!(x.contains("<c r=\"E1\" t=\"e\" cm=\"1\"><f t=\"array\" ref=\"E1\">_xlfn.SEQUENCE(9)</f><v>#VALUE!</v></c>"), "{x}");
+        assert!(t.xml("xl/metadata.xml").contains("fDynamic=\"1\""));
+        assert!(t.xml("[Content_Types].xml").contains("sheetMetadata+xml"));
+        assert!(t.xml("xl/_rels/workbook.xml.rels").contains("/sheetMetadata\""));
+        // The blocked one knows what it waits for after opening the file.
+        let mut s = t.saved();
+        assert_eq!(s.see("E1:E2"), "#SPILL!/");
+        s.put("E5", "");
+        assert_eq!(s.see("E1:E3"), "1/2/3");
+        // A change elsewhere leaves its formula as it was.
+        s.put("A1", "10");
+        let mut r = s.saved();
+        assert_eq!((r.see("C1:C5"), r.see("E9")), ("20/2/4/2/10".into(), "9".into()));
+        r.put("A5", "");
+        assert_eq!(r.see("C1:C6"), "20/2/4/2/0/");
+    });
+}
+#[test]
+fn files_without_values_or_marks() {
+    en(|| {
+        let mut q = crate::blank::template("Sheet1");
+        let x = "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>\
+            <row r=\"1\"><c r=\"A1\"><v>1</v></c><c r=\"C1\"><f>_xlfn.SEQUENCE(3)</f></c><c r=\"D1\"><f>SUM(C1:C3)</f></c><c r=\"E1\"><f>A1:A3*2</f></c></row>\
+            <row r=\"2\"><c r=\"A2\"><v>2</v></c><c r=\"E2\"><f>A1:A3*2</f><v>4</v></c><c r=\"F2\"><f t=\"array\" ref=\"F2:F3\">A1:A2+1</f><v>2</v></c></row>\
+            </sheetData></worksheet>";
+        q.set("xl/worksheets/sheet1.xml", x.as_bytes().to_vec());
+        let mut t = open(q.write().unwrap());
+        assert_eq!(t.see("C1:F3"), "1|6|2|/2||4|2/3|||");
+        assert_eq!((t.shown("E2"), t.array("F3").unwrap().1), ("=@A1:A3*2".into(), Fill::Fixed));
+        // Saving a change elsewhere keeps what was computed.
+        t.put("A1", "5");
+        let s = t.saved();
+        assert_eq!(s.see("C1:F3"), "1|6|10|/2||4|6/3|||3");
+    });
+}
+#[test]
+fn as_libreoffice_leaves_the_signs() {
+    en(|| {
+        let mut q = crate::blank::template("Sheet1");
+        let x = "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>\
+            <row r=\"1\"><c r=\"A1\"><f t=\"array\" ref=\"A1:A2\">{1;2}</f><v>1</v></c><c r=\"B1\" t=\"e\"><f t=\"array\" ref=\"B1:B2\">_xlfn.anchorarray(A1)*10</f><v>#NAME?</v></c><c r=\"C1\" t=\"e\"><f>SUM(_xlfn.single(A1:A2),1)</f><v>#NAME?</v></c><c r=\"D1\"><f>B1+C1</f><v>0</v></c></row>\
+            <row r=\"2\"><c r=\"A2\"><v>2</v></c><c r=\"B2\" t=\"e\"><v>#NAME?</v></c></row></sheetData></worksheet>";
+        q.set("xl/worksheets/sheet1.xml", x.as_bytes().to_vec());
+        let t = open(q.write().unwrap());
+        assert_eq!(t.see("A1:D2"), "1|10|2|12/2|20||");
+        assert_eq!((t.shown("B1"), t.shown("C1")), ("=A1#*10".into(), "=SUM(@A1:A2,1)".into()));
+    });
+}
+#[test]
+fn rows_and_cells_around() {
+    en(|| {
+        let new = || {
+            let mut t = T::new(&FIVE);
+            t.put("C2", "=SORT(A1:A5)");
+            t.put("D2", "=SUM(C2:C6)");
+            t
+        };
+        // In the middle: it goes on filling the same number of cells.
+        let mut t = new();
+        t.e.insert(&mut t.l, 0, Axis2::Rows, 3, 1).unwrap();
+        assert_eq!((t.see("C1:C8"), t.array("C4").unwrap().0), ("/1/1/2/3/5/0/".into(), "C2:C7".into()));
+        t.undo();
+        assert_eq!((t.see("C1:C7"), t.array("C4").unwrap().0), ("/1/1/2/3/5/".into(), "C2:C6".into()));
+        t.e.insert(&mut t.l, 0, Axis2::Rows, 3, -1).unwrap();
+        assert_eq!((t.see("C1:C7"), t.see("D2")), ("/1/2/3/5//".into(), "11".into()));
+        // The formula goes away, and its cells with it.
+        t.e.insert(&mut t.l, 0, Axis2::Rows, 1, -1).unwrap();
+        assert_eq!((t.see("C1:C7"), t.array("C2")), ("//////".into(), None));
+        // Cells of its column.
+        let mut t = new();
+        t.e.insert_cells(&mut t.l, 0, a1("C3"), Axis2::Rows).unwrap();
+        assert_eq!(t.see("C1:C7"), "/1/1/2/3/5/");
+        t.e.insert_cells(&mut t.l, 0, a1("C1"), Axis2::Rows).unwrap();
+        assert_eq!((t.see("C1:C8"), t.array("C5").unwrap().0), ("//1/1/2/3/5/".into(), "C3:C7".into()));
+        t.undo();
+        assert_eq!((t.see("C1:C7"), t.array("C5").unwrap().0), ("/1/1/2/3/5/".into(), "C2:C6".into()));
+        t.e.insert(&mut t.l, 0, Axis2::Columns, 0, 1).unwrap();
+        assert_eq!((t.see("D1:D7"), t.shown("D2")), ("/1/1/2/3/5/".into(), "=SORT(B1:B5)".into()));
+        let s = t.saved();
+        assert_eq!(s.see("A1:F8"), t.see("A1:F8"));
+    });
+}
+#[test]
+fn copy_move_fill_and_sort() {
+    en(|| {
+        let new = || T::new(&[("A1", "3"), ("A2", "1"), ("C1", "=A1:A2+1"), ("D1", "=C1#")]);
+        let copy = |t: &T, r: &str, cut| Editor::copy(&t.l, 0, a1(r), String::new(), cut);
+        // The formula alone brings the rest; its cells, only their values.
+        let mut t = new();
+        let k = copy(&t, "C1", false);
+        t.e.paste(&mut t.l, 0, a1("F1"), &k, false).unwrap();
+        assert_eq!((t.see("F1:F3"), t.shown("F1")), ("5/3/".into(), "=D1:D2+1".into()));
+        let mut t = new();
+        let k = copy(&t, "C2", false);
+        t.e.paste(&mut t.l, 0, a1("F1"), &k, false).unwrap();
+        assert_eq!((t.see("F1:F2"), t.shown("F1")), ("2/".into(), "2".into()));
+        let k = copy(&t, "C1:C2", false);
+        t.e.paste(&mut t.l, 0, a1("H1"), &k, true).unwrap();
+        assert_eq!((t.see("H1:H3"), t.array("H1")), ("4/2/".into(), None));
+        // Moving takes it whole, and whoever used it follows.
+        let k = copy(&t, "C1:C2", true);
+        t.e.paste(&mut t.l, 0, a1("C5"), &k, false).unwrap();
+        assert_eq!((t.see("C1:D2"), t.see("C5:C7"), t.shown("D1"), t.array("C5").unwrap().0), ("|4/|2".into(), "4/2/".into(), "=C5#".into(), "C5:C6".into()));
+        t.undo();
+        assert_eq!((t.see("C1:D2"), t.see("C5:C7")), ("4|4/2|2".into(), "//".into()));
+        let k = copy(&t, "C1:C2", true);
+        t.e.paste(&mut t.l, 0, a1("C2"), &k, false).unwrap();
+        assert_eq!((t.see("C1:C4"), t.array("C2").unwrap().0), ("/4/2/".into(), "C2:C3".into()));
+        // One row each: they are sorted and filled like any other formula.
+        let mut t = T::new(&[("A1", "3"), ("A2", "1"), ("A3", "2"), ("B1", "=A1*{1,10}"), ("B2", "=A2*{1,10}"), ("B3", "=A3*{1,10}")]);
+        t.e.sort(&mut t.l, 0, a1("A1:C3"), 0, false).unwrap();
+        assert_eq!(t.see("A1:C3"), "1|1|10/2|2|20/3|3|30");
+        assert!(new().e.sort(&mut new().l, 0, a1("C1:D2"), 2, false).is_err());
+        t.undo();
+        assert_eq!(t.see("A1:C3"), "3|3|30/1|1|10/2|2|20");
+        t.e.fill_in(&mut t.l, 0, a1("B3"), a1("B3:B5")).unwrap();
+        assert_eq!(t.see("B3:C5"), "2|20/0|0/0|0");
+    });
+}
+#[test]
+fn merging_and_names() {
+    en(|| {
+        let mut t = T::new(&FIVE);
+        t.e.merge(&mut t.l, 0, a1("C3:D3")).unwrap();
+        t.put("C1", "=A1:A5");
+        assert_eq!(t.see("C1:C2"), "#SPILL!/");
+        t.e.merge(&mut t.l, 0, a1("C3:D3")).unwrap();
+        assert_eq!(t.see("C1:C5"), "3/1/2/1/5");
+        assert!(t.e.merge(&mut t.l, 0, a1("C3:D3")).is_err());
+    });
+}
+#[test]
+fn many_cells_and_many_arrays() {
+    en(|| {
+        let start = std::time::Instant::now();
+        let mut t = T::new(&[("A1", "100000"), ("C1", "=SEQUENCE(A1)"), ("D1", "=C1#*2"), ("E1", "=SUM(D1#)")]);
+        assert_eq!((t.see("E1"), t.see("D100000")), ("10000100000".into(), "200000".into()));
+        t.put("A1", "200000");
+        assert_eq!((t.see("E1"), t.see("D200000")), ("40000200000".into(), "400000".into()));
+        t.undo();
+        assert_eq!((t.see("E1"), t.see("D100001")), ("10000100000".into(), "".into()));
+        let mut t = T::new(&[]);
+        let v = (0..5000).map(|f| (f, 1, format!("=A{}+{{1,2,3}}", f + 1))).collect();
+        t.e.write(&mut t.l, 0, v).unwrap();
+        assert_eq!(t.see("B5000:D5000"), "1|2|3");
+        t.put("A5000", "1");
+        assert_eq!(t.see("B5000:D5000"), "2|3|4");
+        assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
+    });
+}
+#[test]
+fn hostile_ranges() {
+    let mut x = String::from("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>");
+    for f in 1..300 {
+        x.push_str(&format!("<row r=\"{f}\"><c r=\"A{f}\" t=\"e\" cm=\"1\"><f t=\"array\" ref=\"A{f}:XFD1048576\">_xlfn.SEQUENCE(1048576)</f><v>#VALUE!</v></c><c r=\"B{f}\"><f t=\"array\" ref=\"B{f}:ALL{}\">A1:A9</f></c></row>", f + 90));
+    }
+    x.push_str("</sheetData></worksheet>");
+    let mut t = T::new(&[("A1", "=SEQUENCE(2)")]);
+    let mut q = Package::from_bytes(t.e.bytes(&t.l).unwrap()).unwrap();
+    q.set("xl/worksheets/sheet1.xml", x.into_bytes());
+    let start = std::time::Instant::now();
+    let mut t = open(q.write().unwrap());
+    let _ = t.try_put("Z999", "1");
+    let _ = t.e.bytes(&t.l);
+    assert!(start.elapsed().as_secs() < 60, "{:?}", start.elapsed());
+}
+/// Opens a sheet with these rows (number and cells) and says how long it took.
+fn sheet(rows: impl Iterator<Item = (u32, String)>) -> Package {
+    let mut x = String::from("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>");
+    rows.for_each(|(f, c)| x.push_str(&format!("<row r=\"{f}\">{c}</row>")));
+    x.push_str("</sheetData></worksheet>");
+    let mut q = crate::blank::template("Sheet1");
+    q.set("xl/worksheets/sheet1.xml", x.into_bytes());
+    q
+}
+fn timed(what: &str, start: std::time::Instant) {
+    let t = start.elapsed();
+    println!("{what}: {t:?}");
+    assert!(t.as_secs() < 20, "{what}: {t:?}");
+}
+#[test]
+fn a_tall_array_next_to_many_small_ones() {
+    en(|| {
+        // Without values, as other programs write them: everything is computed when opening.
+        let small = |f: u32| if f % 2 == 1 && f < 100_000 { format!("<c r=\"D{f}\"><f t=\"array\" ref=\"D{f}:E{}\">A{f}:B{f}*2</f></c>", f + 1) } else { String::new() };
+        let top = |f: u32| if f == 1 { "<c r=\"C1\"><f>_xlfn.SEQUENCE(100000)</f></c>" } else { "" };
+        let total = |f: u32| if f <= 200 { format!("<c r=\"G{f}\"><f>SUM(C:C)+SUM(D:E)</f></c><c r=\"H{f}\"><f>_xlfn.TAKE(_xlfn._xlws.SORT(C:C),1)</f></c>") } else { String::new() };
+        let mut q = sheet((1..=100_000).map(|f| (f, format!("<c r=\"A{f}\"><v>1</v></c><c r=\"B{f}\"><v>2</v></c>{}{}{}", top(f), small(f), total(f)))));
+        let b = q.write().unwrap();
+        let start = std::time::Instant::now();
+        let mut t = open(b);
+        timed("open", start);
+        assert_eq!(t.see("C99999:E100000"), "99999|2|4/100000|2|4");
+        assert_eq!((t.see("G200"), t.see("H1")), ("5000650000".into(), "1".into()));
+        assert_eq!(t.l.sheets[0].arrays.wide().count(), 50_001);
+        // All of them again, and only one.
+        let start = std::time::Instant::now();
+        let v = (0..100_000).map(|f| (f, 0, "5".to_string())).collect();
+        t.e.write(&mut t.l, 0, v).unwrap();
+        timed("everything", start);
+        assert_eq!(t.see("C99999:E100000"), "99999|10|4/100000|10|4");
+        let start = std::time::Instant::now();
+        t.put("A99999", "7");
+        t.put("J5", "1");
+        timed("two cells", start);
+        assert_eq!(t.see("D99999:E100000"), "14|4/14|4");
+        // Clearing them, back, saving and reading again.
+        let start = std::time::Instant::now();
+        t.e.delete(&mut t.l, 0, a1("D1:E100000")).unwrap();
+        assert_eq!(t.see("D99999:E100000"), "|/|");
+        t.undo();
+        assert_eq!(t.see("D99999:E100000"), "14|4/14|4");
+        timed("clear", start);
+        let start = std::time::Instant::now();
+        let s = t.saved();
+        timed("save", start);
+        assert_eq!((s.see("C99999:E100000"), s.l.sheets[0].arrays.wide().count()), ("99999|14|4/100000|14|4".into(), 50_001));
+    });
+}
+#[test]
+fn many_blocked_arrays() {
+    en(|| {
+        // Each one wants a column that has something further down.
+        let mut q = sheet((1..=100u32).map(|f| {
+            let c: String = (0..400u32).map(|c| if f % 2 == 1 { format!("<c r=\"{}{f}\"><f>_xlfn.SEQUENCE(3)</f></c>", crate::letters(c)) } else { format!("<c r=\"{}{f}\"><v>1</v></c>", crate::letters(c)) }).collect();
+            (f, c)
+        }));
+        let b = q.write().unwrap();
+        let start = std::time::Instant::now();
+        let mut t = open(b);
+        assert_eq!(t.see("A1"), "#SPILL!");
+        assert_eq!(t.l.sheets[0].arrays.blocked().count(), 20_000);
+        t.e.delete(&mut t.l, 0, a1("B2:B2")).unwrap();
+        assert_eq!(t.see("B1:B3"), "#SPILL!/|#SPILL!".replace("|", "/"));
+        t.e.delete(&mut t.l, 0, a1("B3:B3")).unwrap();
+        assert_eq!(t.see("B1:B3"), "1/2/3");
+        timed("blocked", start);
+    });
+}
+#[test]
+fn hostile_chains_and_overlaps() {
+    en(|| {
+        // A row of arrays that read the ones before, and ranges over one another of all sizes.
+        let chain: String = (0..16_000u32).map(|c| if c == 0 { "<c r=\"A1\"><f>_xlfn.SEQUENCE(4)</f></c>".into() } else { format!("<c r=\"{}1\"><f t=\"array\" ref=\"{0}1:{0}5\">{}1:{1}4*2</f></c>", crate::letters(c), crate::letters(c - 1)) }).collect();
+        let over = |f: u32| (0..200u32).map(|c| format!("<c r=\"{}{f}\"><f t=\"array\" ref=\"{0}{f}:{}{}\">A1:A4*{f}</f></c>", crate::letters(c), crate::letters(c + (f * c) % 300), f + (1 << (c % 16)))).collect::<String>();
+        let mut q = sheet((1..=100u32).map(|f| (f, if f == 1 { chain.clone() } else if f > 10 { over(f) } else { String::new() })));
+        let b = q.write().unwrap();
+        let start = std::time::Instant::now();
+        let mut t = open(b);
+        let _ = t.try_put("A1", "=SEQUENCE(3)");
+        let _ = t.e.bytes(&t.l);
+        timed("hostile", start);
+        // What is left does not overlap.
+        let h = &t.l.sheets[0];
+        assert!(h.arrays.wide().all(|a| h.arrays.touching(a.range, |r| r != a.range).is_none()));
+    });
+}

@@ -29,7 +29,11 @@ pub enum Expr {
 
 /// Minimum, maximum and kind of arguments (see `catalog`).
 pub(crate) fn signature(n: &str) -> Option<(usize, usize, char)> {
-    crate::catalog::by_en_name(n).map(|f| (f.min, f.max, f.kind))
+    match n {
+        // The operators `@` and `#`, which the file writes as functions.
+        "SINGLE" | "ANCHORARRAY" => Some((1, 1, 'r')),
+        _ => crate::catalog::by_en_name(n).map(|f| (f.min, f.max, f.kind)),
+    }
 }
 
 struct Parser<'a> {
@@ -37,6 +41,8 @@ struct Parser<'a> {
     i: usize,
     depth: usize,
     ops: usize,
+    /// Tokens (first, and the one after the last) of each reference and name, in order.
+    places: Option<Vec<(usize, usize)>>,
 }
 
 /// `$A` or `A`: column and whether it is absolute.
@@ -94,6 +100,11 @@ fn unprefixed(n: &str) -> String {
 }
 
 impl<'a> Parser<'a> {
+    fn place(&mut self, p: (usize, usize)) {
+        if let Some(v) = &mut self.places {
+            v.push(p);
+        }
+    }
     fn op(&self) -> Option<&'a str> {
         match self.v.get(self.i) {
             Some(Token::Op(o)) => Some(o),
@@ -155,6 +166,7 @@ impl<'a> Parser<'a> {
             Token::Num(n) => Value::Num(n.parse::<f64>().ok()? * if neg { -1. } else { 1. }),
             _ if neg => return None,
             Token::Str(s) => string(s)?,
+            Token::Error(e) => Value::Error(crate::ERRORS.iter().position(|x| x.0.eq_ignore_ascii_case(e))? as u8),
             Token::Ident(t) if t.eq_ignore_ascii_case("TRUE") => Value::Log(true),
             Token::Ident(t) if t.eq_ignore_ascii_case("FALSE") => Value::Log(false),
             _ => return None,
@@ -179,6 +191,7 @@ impl<'a> Parser<'a> {
     }
     fn atom(&mut self) -> Option<Expr> {
         if let Some((a, b, n)) = read_ref(&self.v, self.i).filter(|r| self.v.get(self.i + r.2) != Some(&Token::Op("("))) {
+            self.place((self.i, self.i + n));
             self.i += n;
             return Some(Expr::R(CellRef { sheet: None, a, b }));
         }
@@ -227,6 +240,7 @@ impl<'a> Parser<'a> {
                     return Some(Expr::V(Value::Error(crate::eval::REF)));
                 }
                 let (a, b, n) = read_ref(&self.v, self.i)?;
+                self.place((self.i - 1, self.i + n));
                 self.i += n;
                 Expr::R(CellRef { sheet: Some(sheet_name(t).into()), a, b })
             }
@@ -238,7 +252,10 @@ impl<'a> Parser<'a> {
                 match t.to_ascii_uppercase().as_str() {
                     "TRUE" => Expr::V(Value::Log(true)),
                     "FALSE" => Expr::V(Value::Log(false)),
-                    _ => Expr::Name(t.into()),
+                    _ => {
+                        self.place((self.i - 1, self.i));
+                        Expr::Name(t.into())
+                    }
                 }
             }
         })
@@ -250,6 +267,18 @@ fn string(s: &str) -> Option<Value> {
 
 /// Only the grammar: it may contain functions that cannot be computed.
 pub fn parse(f: &str) -> Option<Expr> {
+    parse_with(f, None).map(|x| x.0)
+}
+/// The same with the bytes where each reference and each name is, in the order of the text.
+pub(crate) fn parse_places(f: &str) -> Option<(Expr, Vec<(usize, usize)>)> {
+    let (e, v, places) = parse_with(f, Some(vec![]))?;
+    // The tokens are borrowed from `f`.
+    let at = |t: &Token| (t.text().as_ptr() as usize).checked_sub(f.as_ptr() as usize);
+    let places = places.into_iter().map(|(a, b)| Some((at(v.get(a)?)?, v.get(b.checked_sub(1)?).and_then(|t| Some(at(t)? + t.text().len()))?))).collect::<Option<_>>()?;
+    Some((e, places))
+}
+type Parsed<'a> = (Expr, Vec<Token<'a>>, Vec<(usize, usize)>);
+fn parse_with(f: &str, places: Option<Vec<(usize, usize)>>) -> Option<Parsed<'_>> {
     if f.len() > MAX_FORMULA && f.chars().take(MAX_FORMULA + 1).count() > MAX_FORMULA {
         return None;
     }
@@ -257,14 +286,14 @@ pub fn parse(f: &str) -> Option<Expr> {
         .into_iter()
         .filter(|x| !matches!(x, Token::Op(o) if o.trim().is_empty()))
         .collect();
-    let mut a = Parser { v, i: 0, depth: 0, ops: 0 };
+    let mut a = Parser { v, i: 0, depth: 0, ops: 0, places };
     let e = a.level(0)?;
-    (a.i == a.v.len()).then_some(e)
+    (a.i == a.v.len()).then_some((e, a.v, a.places.unwrap_or_default()))
 }
 
 /// Functions that return a reference.
 pub(crate) fn da_ref(e: &Expr) -> bool {
-    matches!(e, Expr::F(n, _) if matches!(n.as_str(), "INDEX" | "OFFSET" | "INDIRECT"))
+    matches!(e, Expr::F(n, _) if matches!(n.as_str(), "INDEX" | "OFFSET" | "INDIRECT" | "ANCHORARRAY"))
 }
 /// A range where a single value goes is an array formula: it cannot be computed.
 fn valid(e: &Expr, matrix: bool) -> bool {
@@ -280,7 +309,7 @@ fn valid(e: &Expr, matrix: bool) -> bool {
             if kind == 'x' {
                 return false;
             }
-            let only_ref = matches!(n.as_str(), "ROW" | "COLUMN" | "ISFORMULA" | "COUNTBLANK" | "OFFSET");
+            let only_ref = matches!(n.as_str(), "ROW" | "COLUMN" | "ISFORMULA" | "COUNTBLANK" | "OFFSET" | "ANCHORARRAY");
             let even_pages = matches!(n.as_str(), "COUNTIF" | "COUNTIFS" | "SUMIF" | "SUMIFS" | "AVERAGEIF" | "AVERAGEIFS" | "MAXIFS" | "MINIFS");
             (min..=max).contains(&a.len())
                 && a.iter().enumerate().all(|(i, x)| {
@@ -306,8 +335,9 @@ fn valid(e: &Expr, matrix: bool) -> bool {
 pub fn compile(f: &str) -> Option<Expr> {
     parse(f).filter(|e| valid(e, false))
 }
-/// For an array formula ({=…} in Excel), where ranges operate cell by cell.
-pub fn compile_array(f: &str) -> Option<Expr> {
+/// For a formula in a cell, of any kind: the ranges where a single value goes give one per
+/// cell in an array formula, and in the rest the one in the row or column of the cell.
+pub fn compile_cell(f: &str) -> Option<Expr> {
     parse(f).filter(|e| valid(e, true))
 }
 

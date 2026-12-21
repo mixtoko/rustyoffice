@@ -52,6 +52,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - 206 more functions, 523 in all: distributions and tests, bonds, engineering and complex numbers,
   matrices, exponential smoothing, regular expressions, `GETPIVOTDATA`, and `LAMBDA` with `MAP`,
   `REDUCE`, `SCAN`, `BYROW`, `BYCOL` and `MAKEARRAY`. Results checked against LibreOffice.
+- Formulas with several results spill into their neighbours, with `#SPILL!`, `A1#` and `@`, and array
+  formulas over a range with Ctrl+Shift+Enter; both kept in XLSX and ODS. `GETPIVOTDATA` finds fields
+  and items in compact pivot tables.
 - Ranges copy to other programs as an HTML table with values and basic formatting, plus
   tab-separated text; HTML tables from spreadsheets and web pages paste as cells.
 - Several ranges at once with Ctrl; cells inserted and deleted in any direction; ranges dragged to move
