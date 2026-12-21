@@ -27,23 +27,18 @@ El documento de Word está dañado: le falta la tabla.	Il documento Word è dann
 El documento de Word está dañado: no se encuentra su texto.	Il documento Word è danneggiato: il testo non è stato trovato.
 No es un documento de Word válido.	Non è un documento Word valido.
 Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	È un documento Word 95 o precedente: si aprono solo quelli da Word 97 in poi.
-los comentarios no se traducen	i commenti non vengono convertiti
-los cuadros de texto no se traducen	le caselle di testo non vengono convertite
 El documento de Word es demasiado grande para abrirlo con seguridad.	Il documento Word è troppo grande per essere aperto in sicurezza.
 una imagen está dañada	un'immagine è danneggiata
 una imagen no se encontró	un'immagine non è stata trovata
 una imagen tiene un formato desconocido	un'immagine ha un formato sconosciuto
-las imágenes WMF, EMF y PICT no se ven	le immagini WMF, EMF e PICT non vengono mostrate
+las imágenes PICT no se ven	le immagini PICT non vengono mostrate
 las tablas dentro de tablas se aplanan	le tabelle dentro le tabelle vengono appiattite
-las imágenes y formas flotantes no se traducen	le immagini e le forme mobili non vengono convertite
 No es una presentación de PowerPoint.	Non è una presentazione PowerPoint.
 La presentación está dañada: no se encuentra su índice.	La presentazione è danneggiata: l'indice non è stato trovato.
 La presentación está dañada o es de una versión anterior a PowerPoint 97.	La presentazione è danneggiata o precedente a PowerPoint 97.
 alguna diapositiva está dañada	una diapositiva è danneggiata
 la presentación tiene demasiadas formas: no se ven todas	la presentazione ha troppe forme: non vengono mostrate tutte
 los objetos incrustados (OLE) no se ven	gli oggetti incorporati (OLE) non vengono mostrati
-los degradados se ven como color liso	i gradienti vengono mostrati come colore pieno
-las formas libres se ven como rectángulos	le forme libere vengono mostrate come rettangoli
 no es un documento RTF	non è un documento RTF
 parte del texto usa una codificación asiática antigua que no se lee	una parte del testo usa una vecchia codifica dell'Asia orientale che non viene letta
 el documento es demasiado grande: solo se lee una parte	il documento è troppo grande: ne viene letta solo una parte
@@ -660,6 +655,12 @@ esto va en el texto del documento	questo va nel testo del documento
 la selección pasa de una sección a otra	la selezione passa da una sezione a un'altra
 la tabla ya tiene todas las columnas que caben	la tabella ha già il massimo di colonne
 Las fuentes bibliográficas que no se citan no se guardan en ODT.	Le fonti bibliografiche non citate non si salvano in ODT.
+una forma no se encontró	una forma non è stata trovata
+el documento tiene demasiadas formas: no se ven todas	il documento ha troppe forme: non vengono mostrate tutte
+El libro de Excel está dañado.	La cartella di lavoro di Excel è danneggiata.
+No es un libro binario de Excel.	Non è una cartella di lavoro binaria di Excel.
+las tablas con formato quedan como celdas normales	le tabelle formattate diventano celle normali
+las tablas dinámicas quedan como celdas normales	le tabelle pivot diventano celle normali
 # Curves, guides, masters and slides from elsewhere
 esa curva no vale	quella curva non è valida
 esa forma no se puede convertir en curva	quella forma non si può convertire in curva
@@ -786,3 +787,4 @@ Para una sola celda, los datos tienen que ser una fila o una columna	Per una sol
 Son demasiados minigráficos	Troppe sparkline
 no se puede escribir	non si può scrivere
 Un CSV solo guarda valores: guárdalo como Excel u ODS	Un CSV conserva solo valori: salvalo come Excel o ODS
+las formas libres se ven como rectángulos	le forme libere vengono mostrate come rettangoli

@@ -1644,7 +1644,7 @@ fn borders_of(p: &E) -> Option<Borders> {
 }
 
 fn is_svg(h: &str) -> bool {
-    h.to_ascii_lowercase().ends_with(".svg") || h.to_ascii_lowercase().ends_with(".svm") || h.to_ascii_lowercase().ends_with(".wmf") || h.to_ascii_lowercase().ends_with(".emf")
+    h.to_ascii_lowercase().ends_with(".svg") || h.to_ascii_lowercase().ends_with(".svm")
 }
 /// Extension from the first bytes.
 pub fn extension(b: &[u8]) -> Option<&'static str> {

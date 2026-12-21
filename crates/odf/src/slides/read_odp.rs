@@ -1173,7 +1173,7 @@ fn class_of(c: &str) -> Option<Class> {
     })
 }
 
-/// First viewable image of a frame (skips SVG and metafiles if there is another one).
+/// First viewable image of a frame (skips SVG and LibreOffice's own metafiles if there is another one).
 fn image_of(e: &El) -> Option<&El> {
     let mut imgs: Vec<&El> = e.all_items("draw:image").collect();
     for o in e.all_items("draw:object").chain(e.all_items("draw:object-ole")) {
@@ -1181,7 +1181,7 @@ fn image_of(e: &El) -> Option<&El> {
     }
     let bad = |i: &&El| i.attr("xlink:href").is_none_or(|h| {
         let h = h.to_ascii_lowercase();
-        h.ends_with(".svg") || h.ends_with(".svm") || h.ends_with(".wmf") || h.ends_with(".emf")
+        h.ends_with(".svg") || h.ends_with(".svm")
     });
     imgs.iter().find(|i| !bad(i)).or(imgs.first()).copied()
 }

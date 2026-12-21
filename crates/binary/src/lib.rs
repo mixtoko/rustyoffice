@@ -1,8 +1,9 @@
 //! Legacy binary Office formats (Word 97-2003, Excel 97-2003 and PowerPoint 97-2003).
 //!
-//! As with ODF, the engines only speak OOXML: here a `.doc`, `.xls` or `.ppt` is translated
+//! As with ODF, the engines only speak OOXML: here a `.doc`, `.xls`, `.xlsb` or `.ppt` is translated
 //! in memory into its modern equivalent. Reading only: on save, the app offers the
 //! modern format. Whatever is not translated is reported in `warnings`.
+mod art;
 pub mod cfb;
 pub mod doc;
 pub mod modify;
@@ -12,6 +13,7 @@ pub mod ppt;
 pub mod protected;
 pub mod rtf;
 pub mod xls;
+pub mod xlsb;
 
 pub use odf::{Converted, ConvResult};
 pub use reading::cp1252_byte;

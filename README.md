@@ -28,12 +28,12 @@
 | App | For | Opens and saves |
 |---|---|---|
 | **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx`, `.txt`, `.md`, `.html` |
-| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv`, `.tab` |
+| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.xlsb`, `.csv`, `.tsv`, `.tab` |
 | **RustyImpress** | presentations | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
 | **RustyDraw** | drawings and diagrams | `.odg` (also opens `.otg` and `.fodg`) |
 | **RustyOffice** | launcher | new document, open, recent files |
 
-Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed. Shapes, charts and pivot tables cross between both families, and old `.xls` files bring their pictures, shapes, charts, conditional formatting and validation.
+Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed. Shapes, charts and pivot tables cross between both families, and old `.xls` files bring their pictures, shapes, charts, conditional formatting and validation.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="The RustyOffice launcher with recent files"></p>
 
@@ -286,7 +286,7 @@ On Windows and macOS, `cargo build --release -p app` builds `target/release/rust
 
 ## Status and roadmap
 RustyOffice is an alpha: it is used for real documents every day, but expect rough edges. Things that do not work yet:
-- Macros are kept when saving, but never run. The "password to modify" of old `.ppt` files is not read.
+- Macros are kept when saving (except those of `.xlsb` and the old binary formats), but never run. The "password to modify" of old `.ppt` files is not read.
 - OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
 - RustyCalc's function help and argument names exist only in Spanish and English; other languages show the English help. Indian thousands grouping (lakhs) is not supported.
 - Windows and macOS builds are new and less tested than Linux.

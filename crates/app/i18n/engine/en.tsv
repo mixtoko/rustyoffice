@@ -28,23 +28,18 @@ El documento de Word está dañado: le falta la tabla.	The Word document is dama
 El documento de Word está dañado: no se encuentra su texto.	The Word document is damaged: its text was not found.
 No es un documento de Word válido.	Not a valid Word document.
 Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	This is a Word 95 or older document: only Word 97 and later open.
-los comentarios no se traducen	comments are not converted
-los cuadros de texto no se traducen	text boxes are not converted
 El documento de Word es demasiado grande para abrirlo con seguridad.	The Word document is too large to open safely.
 una imagen está dañada	a picture is damaged
 una imagen no se encontró	a picture was not found
 una imagen tiene un formato desconocido	a picture has an unknown format
-las imágenes WMF, EMF y PICT no se ven	WMF, EMF and PICT pictures are not shown
+las imágenes PICT no se ven	PICT pictures are not shown
 las tablas dentro de tablas se aplanan	tables inside tables are flattened
-las imágenes y formas flotantes no se traducen	floating pictures and shapes are not converted
 No es una presentación de PowerPoint.	Not a PowerPoint presentation.
 La presentación está dañada: no se encuentra su índice.	The presentation is damaged: its index was not found.
 La presentación está dañada o es de una versión anterior a PowerPoint 97.	The presentation is damaged or older than PowerPoint 97.
 alguna diapositiva está dañada	some slide is damaged
 la presentación tiene demasiadas formas: no se ven todas	the presentation has too many shapes: not all are shown
 los objetos incrustados (OLE) no se ven	embedded (OLE) objects are not shown
-los degradados se ven como color liso	gradients are shown as a solid colour
-las formas libres se ven como rectángulos	freeform shapes are shown as rectangles
 no es un documento RTF	not an RTF document
 parte del texto usa una codificación asiática antigua que no se lee	some text uses an old East Asian encoding that is not read
 el documento es demasiado grande: solo se lee una parte	the document is too large: only part of it is read
@@ -661,6 +656,12 @@ esto va en el texto del documento	this goes in the text of the document
 la selección pasa de una sección a otra	the selection goes from one section to another
 la tabla ya tiene todas las columnas que caben	the table already has as many columns as it can
 Las fuentes bibliográficas que no se citan no se guardan en ODT.	Bibliographic sources that are not cited are not saved in ODT.
+una forma no se encontró	a shape was not found
+el documento tiene demasiadas formas: no se ven todas	the document has too many shapes: not all are shown
+El libro de Excel está dañado.	The Excel workbook is damaged.
+No es un libro binario de Excel.	It is not an Excel binary workbook.
+las tablas con formato quedan como celdas normales	formatted tables become normal cells
+las tablas dinámicas quedan como celdas normales	pivot tables become normal cells
 # Curves, guides, masters and slides from elsewhere
 esa curva no vale	that curve is not valid
 esa forma no se puede convertir en curva	that shape cannot be converted to a curve
@@ -787,3 +788,4 @@ Para una sola celda, los datos tienen que ser una fila o una columna	For a singl
 Son demasiados minigráficos	Too many sparklines
 no se puede escribir	it cannot be written
 Un CSV solo guarda valores: guárdalo como Excel u ODS	A CSV only keeps values: save it as Excel or ODS
+las formas libres se ven como rectángulos	freeform shapes are shown as rectangles
