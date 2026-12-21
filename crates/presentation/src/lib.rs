@@ -7,6 +7,8 @@ mod text_edit;
 mod hatch;
 mod layers;
 mod measure;
+mod shadow;
+pub use shadow::{Look, Shadow};
 pub use layers::LayerState;
 pub mod template;
 mod table;
@@ -67,6 +69,8 @@ pub struct ShapeView {
     /// Each paragraph of its text: (position in the text, its orders, its box), for showing the
     /// text paragraph by paragraph.
     pub paragraphs: Vec<(u32, (usize, usize), [f32; 4])>,
+    /// Shadow, corners, transparency and crop.
+    pub look: Look,
 }
 /// A table cell as drawn, for writing in it.
 #[derive(Clone, Debug, Default)]
@@ -352,6 +356,7 @@ pub(crate) struct Slide<'a, 'b> {
     /// Only when editing: shapes of the slide and what the last one drawn left recorded.
     pub shapes: Vec<ShapeView>,
     last: Option<(TextPos, Option<TextView>, Vec<Command>)>,
+    look: Look,
     /// Cells of the last table drawn while editing.
     pub(crate) cells: Vec<CellView>,
 }
@@ -544,6 +549,7 @@ impl Slide<'_, '_> {
             let points = self.m.edit && bookmarks && depth == 0 && editable;
             let (o0, h0, p0, m0) = (o.cmds.len(), o.checkpoints.len(), o.pars.len(), o.para_marks.len());
             self.last = None;
+            self.look = Look::default();
             self.cells.clear();
             self.one_shape(s, rels, step, bookmarks, depth, o);
             if points {
@@ -576,7 +582,7 @@ impl Slide<'_, '_> {
         o.checkpoints.truncate(h0);
         o.pars.truncate(p0);
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![] });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look } });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -691,6 +697,23 @@ impl Slide<'_, '_> {
         let lns: Vec<&Node> = sp.iter().filter_map(|p| p.child("ln")).collect();
         let stroke = self.stroke(&lns, style("lnRef").map(|(i, n)| (i, self.theme.color_dml(n))));
         let mut d = Batch::default();
+        let shadow = self.shadow(&sp, s, g.rotation);
+        if let Some(q) = shadow.filter(|_| fill.is_some() || stroke.is_some()) {
+            q.draw(&v, fill.is_some(), stroke, g.rotation, &mut d.cmds);
+        }
+        if self.m.edit {
+            let picture = s.child("blipFill").or_else(|| sp.first()?.child("blipFill"));
+            self.look = Look {
+                shadow,
+                corner: shadow::corner(geo, g.w, g.h).filter(|_| !s.is("cxnSp")),
+                transparency: fill.as_ref().map(|f| 1. - match f {
+                    Paint::Solid(_, a) | Paint::Image { alpha: a, .. } => *a,
+                    Paint::Linear { stops, .. } | Paint::Radial { stops, .. } => stops.first().map_or(1., |s| s.2),
+                }),
+                crop: picture.map(shadow::crop),
+                keep_ratio: s.children.first().is_some_and(|n| n.children.iter().flat_map(|c| &c.children).any(|l| is_true(l.attr("noChangeAspect")))),
+            };
+        }
         let pattern = sp.first().and_then(|p| p.child("pattFill")).and_then(|f| hatch::of_pattern(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, s));
         for t in v {
             let lines = pattern.as_ref().filter(|_| t.fill).map(|h| (h, t.contours.clone()));
@@ -767,7 +790,12 @@ impl Slide<'_, '_> {
                 self.background = c;
             }
             let before = std::mem::replace(&mut self.rels, rels.clone());
+            let begin = d.cmds.len();
             let height = self.text(tx, &h, bbox, &mut d, true);
+            // Without fill or line, the letters are what casts it.
+            if let Some(q) = shadow.filter(|_| fill.is_none() && stroke.is_none()) {
+                q.of_text(begin, self.background, g.rotation, &mut d);
+            }
             if editable {
                 recorded = Some(TextView { body: real.map_or(0, |t| t.id), bbox, frame: text::frame(&h.bodies), height, scale: text::font_scale(&h.bodies), ..Default::default() });
                 if let (false, Some(t)) = (with_text, ph.map(|p| p.0).and_then(sample_text)) {
@@ -1081,7 +1109,7 @@ fn surroundings(m: &mut Engine, p: &Arc<Part>) -> (bool, Option<Arc<Part>>, Opti
 fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Vec<ShapeView> {
     let (is_master, layout, master, theme, theme_color) = surroundings(m, p);
     let blank = theme_color.colors[1];
-    let mut l = Slide { m, theme: theme_color, styles: theme, master: master.clone(), layout: layout.clone(), rels: p.rels.clone(), number, background: blank, shapes: vec![], last: None, cells: vec![] };
+    let mut l = Slide { m, theme: theme_color, styles: theme, master: master.clone(), layout: layout.clone(), rels: p.rels.clone(), number, background: blank, shapes: vec![], last: None, look: Look::default(), cells: vec![] };
     let mut o = Batch::default();
     let bbox = [0., 0., page_idx.width, page_idx.height];
     // Background: that of the slide, the layout or the master.

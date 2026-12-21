@@ -30,6 +30,8 @@ mod stroke;
 mod transfer;
 mod frame;
 pub use frame::{FrameChange, MAX_SIDE};
+mod effects;
+pub use effects::{fit_crop, MAX_CROP};
 pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub use footer::{today_date, FooterDate, Footer};
