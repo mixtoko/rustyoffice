@@ -32,6 +32,10 @@ mod frame;
 pub use frame::{FrameChange, MAX_SIDE};
 mod effects;
 pub use effects::{fit_crop, MAX_CROP};
+mod arrange;
+pub use arrange::Look;
+mod cells;
+pub use cells::{Border, CellChange, CellRange, TableLook};
 pub use page::Layer;
 pub use master::{Class as MasterKind, Background, MasterInfo, MASTER, THEMES};
 pub use footer::{today_date, FooterDate, Footer};
@@ -916,11 +920,13 @@ impl Editor {
             let mut next = next_cnv(&x.0.root);
             let busy: Vec<(String, Option<String>)> = tree_of(&x.0.root).into_iter().flat_map(|t| t.elems()).filter_map(placeholder_of).collect();
             let mut new_ones = vec![];
+            let mut numbers: Vec<(String, String)> = vec![];
             for f in &r.shapes {
                 let mut c = x.0.copy(f);
                 let mut pending_items = vec![];
                 c.walk_mut(&mut |el| {
                     if el.is("cNvPr") {
+                        numbers.extend(el.attr("id").map(|old| (old, next.to_string())));
                         el.set_attr("id", &next.to_string());
                         next += 1;
                     }
@@ -952,6 +958,16 @@ impl Editor {
                 let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
                 let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
                 t.children.insert(k, Child::E(c));
+            }
+            // Connectors copied with what they join, join the copies.
+            for id in &new_ones {
+                Self::shape_mut(&mut x.0, *id)?.walk_mut(&mut |el| {
+                    if matches!(el.local(), "stCxn" | "endCxn") {
+                        if let Some(n) = numbers.iter().find(|n| el.attr("id").as_ref() == Some(&n.0)) {
+                            el.set_attr("id", &n.1);
+                        }
+                    }
+                });
             }
             Ok(new_ones)
         })
@@ -1256,6 +1272,7 @@ impl Editor {
             insert(&mut pres.root, list, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz"]);
         }
         self.write_show(&mut pres, &mut pres_rels, &mut new_ct, &mut written)?;
+        self.write_table_styles(&mut pres_rels, &mut new_ct, &mut written)?;
         // Content types.
         let tp = kinds.root.prefix().to_string();
         let name = |l: &str| if tp.is_empty() { l.to_string() } else { format!("{tp}:{l}") };

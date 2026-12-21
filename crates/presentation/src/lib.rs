@@ -77,6 +77,9 @@ pub struct ShapeView {
 pub struct CellView {
     pub row: usize,
     pub col: usize,
+    /// How many it takes.
+    pub rows: usize,
+    pub cols: usize,
     pub bbox: [f32; 4],
     pub text: TextView,
 }

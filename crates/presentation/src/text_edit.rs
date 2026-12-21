@@ -45,7 +45,7 @@ pub const SIGNS: [char; 8] = ['•', '–', '○', '▪', '►', '✓', '★', '
 /// Kinds of number offered: an example and how the file names it.
 pub const NUMBERS: [(&str, &str); 7] = [("1. 2. 3.", "arabicPeriod"), ("1) 2) 3)", "arabicParenR"), ("(1) (2) (3)", "arabicParenBoth"), ("a) b) c)", "alphaLcParenR"), ("A. B. C.", "alphaUcPeriod"), ("i. ii. iii.", "romanLcPeriod"), ("I. II. III.", "romanUcPeriod")];
 
-const RPR_ORDER: &[&str] = &["ln", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "effectLst", "effectDag", "highlight", "uLnTx", "uLn", "uFillTx", "uFill", "latin", "ea", "cs", "sym", "hlinkClick", "hlinkMouseOver", "rtl", "extLst"];
+pub(crate) const RPR_ORDER: &[&str] = &["ln", "noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill", "effectLst", "effectDag", "highlight", "uLnTx", "uLn", "uFillTx", "uFill", "latin", "ea", "cs", "sym", "hlinkClick", "hlinkMouseOver", "rtl", "extLst"];
 const PPR_ORDER: &[&str] = &["lnSpc", "spcBef", "spcAft", "buClrTx", "buClr", "buSzTx", "buSzPct", "buSzPts", "buFontTx", "buFont", "buNone", "buAutoNum", "buChar", "buBlip", "tabLst", "defRPr", "extLst"];
 const FILLS: [&str; 6] = ["noFill", "solidFill", "gradFill", "blipFill", "pattFill", "grpFill"];
 const BULLETS: [&str; 5] = ["buNone", "buAutoNum", "buChar", "buBlip", "buFont"];
@@ -432,6 +432,17 @@ pub(crate) fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> Bod
 
 /// Character format on a range. Without a range, it only counts in an empty paragraph.
 pub(crate) fn format_value(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, f: &TextFormat, pre: &str) {
+    format_with(a, tx, from, until, pre, &mut |a, r| apply(a, r, f, pre));
+}
+/// The run properties at a place: of the letter before it, or else the first ones.
+pub(crate) fn letters_at(tx: &Elem, pos: BodyPos) -> Option<&Elem> {
+    let p = para(tx, pos.p)?;
+    let v = runs(p);
+    let k = v.iter().find(|(_, a, b)| *a < pos.i && pos.i <= *b).or_else(|| v.iter().find(|(_, a, b)| a < b));
+    k.and_then(|x| elem(p, x.0)?.child("rPr")).or_else(|| p.child("endParaRPr"))
+}
+/// The same with any change of the run properties.
+pub(crate) fn format_with(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, pre: &str, f: &mut dyn FnMut(&mut Tree, &mut Elem)) {
     let (from, until) = if from <= until { (from, until) } else { (until, from) };
     for pi in from.p..=until.p {
         let Some(p) = para_mut(tx, pi) else { break };
@@ -450,7 +461,7 @@ pub(crate) fn format_value(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: Bo
                     x.children.insert(0, Child::E(r));
                 }
                 let mut r = x.child("rPr").cloned().expect("rPr");
-                apply(a, &mut r, f, pre);
+                f(a, &mut r);
                 *x.child_mut("rPr").expect("rPr") = r;
             }
         }
@@ -463,7 +474,7 @@ pub(crate) fn format_value(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: Bo
                 p2.children.insert(k, Child::E(e));
             }
             let mut r = p2.child("endParaRPr").cloned().expect("fin");
-            apply(a, &mut r, f, pre);
+            f(a, &mut r);
             *p2.child_mut("endParaRPr").expect("fin") = r;
         }
         *para_mut(tx, pi).expect("párrafo") = p2;

@@ -1,0 +1,280 @@
+//! One step up or down in the stack, copies set apart, and the look of a shape or text put on
+//! others (format painter).
+use super::*;
+use crate::{GlyphInfo, ParaInfo, Spacing};
+
+/// Look taken from a shape or a text, to put it on others.
+#[derive(Clone, Default)]
+pub struct Look {
+    /// Fill, line and effects.
+    parts: Vec<Elem>,
+    style: Option<Elem>,
+    /// The shape had a look of its own to give (it was not only a text).
+    shape: bool,
+    rpr: Option<Elem>,
+    letter: Option<GlyphInfo>,
+    para: Option<ParaInfo>,
+}
+const LOOK_PARTS: [&str; 7] = ["noFill", "solidFill", "gradFill", "pattFill", "ln", "effectLst", "effectDag"];
+const LETTER_ATTRS: [&str; 9] = ["b", "i", "u", "strike", "sz", "baseline", "cap", "spc", "kern"];
+const LETTER_PARTS: [&str; 13] = ["ln", "noFill", "solidFill", "gradFill", "pattFill", "effectLst", "highlight", "uLn", "uFill", "latin", "ea", "cs", "sym"];
+
+/// Puts the letter format of `l` in some run properties. Links stay.
+fn paint_letters(a: &mut Tree, r: &mut Elem, l: &Look, pre: &str) {
+    for k in LETTER_ATTRS {
+        r.remove_attr(k);
+    }
+    for k in LETTER_PARTS {
+        r.remove(k);
+    }
+    if let Some(m) = &l.rpr {
+        for k in LETTER_ATTRS {
+            if let Some(v) = m.attr(k) {
+                r.set_attr(k, &v);
+            }
+        }
+        for e in m.elems().filter(|e| LETTER_PARTS.contains(&e.local())) {
+            let e = a.copy(e);
+            insert(r, e, text_edit::RPR_ORDER);
+        }
+    }
+    // What the original inherited is written, as it may not be the same here.
+    let Some(g) = &l.letter else { return };
+    let mut fix = |f: TextFormat| text_edit::apply(a, r, &f, pre);
+    let own = |k: &str| l.rpr.as_ref().is_some_and(|m| m.attr(k).is_some());
+    let has = |v: &[&str]| l.rpr.as_ref().is_some_and(|m| m.elems().any(|e| v.contains(&e.local())));
+    if !own("b") {
+        fix(TextFormat::Bold(g.bold));
+    }
+    if !own("i") {
+        fix(TextFormat::Italic(g.italic));
+    }
+    if !own("sz") {
+        fix(TextFormat::Size(g.size));
+    }
+    if !has(&["latin"]) {
+        fix(TextFormat::Font(g.font.clone()));
+    }
+    if !has(&["solidFill", "gradFill", "pattFill", "noFill"]) {
+        fix(TextFormat::Color(Some(g.color)));
+    }
+}
+
+impl Editor {
+    /// One place up or down in the stack, past the next thing that is not chosen.
+    pub fn z_step(&mut self, i: usize, ids: &[u32], up: bool) -> R<()> {
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let at: Vec<usize> = t.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(f) if !matches!(f.local(), "nvGrpSpPr" | "grpSpPr" | "extLst"))).map(|x| x.0).collect();
+            let chosen = |c: &Child| matches!(c, Child::E(f) if ids.contains(&f.id));
+            let pairs: Vec<(usize, usize)> = at.windows(2).map(|w| (w[0], w[1])).collect();
+            // The first ones in the direction of the move go first, so they do not trip.
+            let mut step = |a: usize, b: usize| {
+                let (from, to) = if up { (a, b) } else { (b, a) };
+                if chosen(&t.children[from]) && !chosen(&t.children[to]) {
+                    t.children.swap(a, b);
+                }
+            };
+            if up { pairs.iter().rev().for_each(|p| step(p.0, p.1)) } else { pairs.iter().for_each(|p| step(p.0, p.1)) }
+            Ok(())
+        })
+    }
+    /// Copies of some shapes on the same slide, each one `d` further than the last and turned
+    /// `turn` more. Returns those of the last copy.
+    pub fn duplicate_shapes(&mut self, i: usize, shapes: &[(u32, [f32; 4], f32)], copies: usize, d: (f32, f32), turn: f32) -> R<Vec<u32>> {
+        let boxes: Vec<(u32, [f32; 4])> = shapes.iter().map(|s| (s.0, s.1)).collect();
+        let clip = self.copy(i, &boxes)?;
+        // As pasted: those that are still there, in the same order.
+        let found: Vec<&(u32, [f32; 4], f32)> = {
+            let t = tree_of(&self.xml(i)?.0.root).ok_or("diapositiva sin formas")?;
+            shapes.iter().filter(|s| t.elems().any(|e| e.id == s.0)).collect()
+        };
+        self.group(|e| {
+            let mut ids = vec![];
+            for k in 1..=copies.clamp(1, 100) {
+                ids = e.paste(i, &clip)?;
+                let k = k as f32;
+                let moved: Vec<(u32, [f32; 4])> = ids.iter().zip(&found).map(|(id, s)| (*id, [s.1[0] + d.0 * k, s.1[1] + d.1 * k, s.1[2], s.1[3]])).collect();
+                e.set_boxes(i, &moved)?;
+                if turn != 0. {
+                    let turned: Vec<(u32, [f32; 4], f32)> = moved.iter().zip(&found).map(|(m, s)| (m.0, m.1, s.2 + turn * k)).collect();
+                    e.rotate_shapes(i, &turned)?;
+                }
+            }
+            Ok(ids)
+        })
+    }
+    /// The look of a shape, or only that of its text at `at` (body and place) while writing.
+    pub fn pick_look(&mut self, i: usize, id: u32, at: Option<(u32, BodyPos)>, letter: Option<GlyphInfo>, para: Option<ParaInfo>) -> R<Look> {
+        let mut s = self.xml(i)?.0.clone();
+        let mut f = Self::shape_mut(&mut s, id)?.clone();
+        let mut l = Look { letter, para, ..Default::default() };
+        let mut v = sites_mut(&mut f);
+        let s = v.first_mut().ok_or("la forma ya no está")?;
+        if at.is_none() && matches!(s.local(), "sp" | "cxnSp" | "pic") {
+            l.shape = true;
+            l.parts = s.child("spPr").into_iter().flat_map(|p| p.elems()).filter(|e| LOOK_PARTS.contains(&e.local())).cloned().collect();
+            l.style = s.child("style").cloned();
+        }
+        let (body, pos) = at.unwrap_or_default();
+        let body = if body == 0 { s.child("txBody") } else { s.find(body) };
+        l.rpr = body.and_then(|b| text_edit::letters_at(b, pos)).cloned();
+        Ok(l)
+    }
+    /// Puts a look on whole shapes. What a shape cannot take (the fill of a line) is left out.
+    pub fn put_look(&mut self, i: usize, ids: &[u32], l: &Look) -> R<()> {
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            let pa = prefix(&mut x.0.root, A, "a");
+            for id in ids {
+                let mut f = Self::shape_mut(&mut x.0, *id)?.clone();
+                for s in sites_mut(&mut f) {
+                    let line = s.is("cxnSp");
+                    if l.shape && matches!(s.local(), "sp" | "cxnSp" | "pic") {
+                        let pic = s.is("pic");
+                        if let Some(sp) = s.child_mut("spPr") {
+                            for k in LOOK_PARTS.iter().filter(|k| !(line || pic) || matches!(**k, "ln" | "effectLst" | "effectDag")) {
+                                // The ends of a line are its own.
+                                if *k == "ln" && line && !l.parts.iter().any(|p| p.is("ln")) {
+                                    continue;
+                                }
+                                sp.remove(k);
+                            }
+                            for p in &l.parts {
+                                if (line || pic) && !matches!(p.local(), "ln" | "effectLst" | "effectDag") {
+                                    continue;
+                                }
+                                let p = x.0.copy(p);
+                                insert(sp, p, SPPR_ORDER);
+                            }
+                        }
+                        if let Some(st) = &l.style {
+                            s.remove("style");
+                            let mut st = x.0.copy(st);
+                            st.name = if s.prefix().is_empty() { "style".into() } else { format!("{}:style", s.prefix()).into() };
+                            insert(s, st, SP_ORDER);
+                        } else if s.child("style").is_some() && !pic {
+                            // Without a style, what it did not say would come out as before.
+                            let missing: Vec<&str> = [("ln", "ln"), ("solidFill", "noFill")].iter().filter(|(k, _)| if *k == "ln" { !l.parts.iter().any(|p| p.is("ln")) } else { !l.parts.iter().any(|p| p.local().ends_with("Fill")) }).map(|m| m.1).collect();
+                            s.remove("style");
+                            if let Some(sp) = s.child_mut("spPr") {
+                                for m in missing.into_iter().filter(|m| !(line && *m == "noFill")) {
+                                    let n = if m == "ln" { x.0.from_text(&format!("<{pa}:ln><{pa}:noFill/></{pa}:ln>")) } else { x.0.new(&format!("{pa}:noFill")) };
+                                    insert(sp, n, SPPR_ORDER);
+                                }
+                            }
+                        }
+                    }
+                    if let Some(mut tx) = s.child("txBody").cloned() {
+                        let end = BodyPos { p: text_edit::para_count(&tx).saturating_sub(1), i: usize::MAX };
+                        Self::paint_text(&mut x.0, &mut tx, BodyPos::default(), end, l, &pa, true);
+                        *s.child_mut("txBody").expect("txBody") = tx;
+                    }
+                }
+                *Self::shape_mut(&mut x.0, *id)? = f;
+            }
+            Ok(())
+        })
+    }
+    /// Puts the letter format of a look on a stretch of text; if whole paragraphs are chosen,
+    /// their alignment and spacing too.
+    pub fn put_look_on_text(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, l: &Look) -> R<u32> {
+        self.text(i, shape, body, false, |a, t, p| {
+            let whole = from.i == 0 && until.i >= text_edit::len(t, until.p);
+            Self::paint_text(a, t, from, until, l, p, whole);
+        })
+        .map(|r| r.0)
+    }
+    fn paint_text(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, l: &Look, pre: &str, paragraphs: bool) {
+        if l.letter.is_some() || l.rpr.is_some() {
+            text_edit::format_with(a, tx, from, until, pre, &mut |a, r| paint_letters(a, r, l, pre));
+        }
+        let Some(p) = l.para.as_ref().filter(|_| paragraphs) else { return };
+        let some = |s: Spacing| Some(s);
+        for f in [ParaFormat::Align(p.align), ParaFormat::Spacing { line: some(p.line), before: some(p.before), after: some(p.after) }] {
+            text_edit::paragraphs_with(a, tx, from.p, until.p, f, &[], pre);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn order(e: &mut Editor) -> Vec<u32> {
+        e.draw(0, &mut Fonts::default()).unwrap().1.iter().map(|s| s.id).collect()
+    }
+    #[test]
+    fn one_step_in_the_stack() {
+        let mut e = Editor::blank();
+        let v: Vec<u32> = (0..4).map(|k| e.insert_shape(0, 0, [10. * k as f32, 0., 10., 10.]).unwrap()).collect();
+        let base = order(&mut e);
+        let n = base.len() - 4;
+        assert_eq!(base[n..], v);
+        e.z_step(0, &[v[0]], true).unwrap();
+        assert_eq!(order(&mut e)[n..], [v[1], v[0], v[2], v[3]]);
+        // Two together go past the next one, and at the top they stay.
+        e.z_step(0, &[v[0], v[2]], true).unwrap();
+        assert_eq!(order(&mut e)[n..], [v[1], v[3], v[0], v[2]]);
+        e.z_step(0, &[v[0], v[2]], true).unwrap();
+        assert_eq!(order(&mut e)[n..], [v[1], v[3], v[0], v[2]]);
+        e.z_step(0, &[v[2]], false).unwrap();
+        assert_eq!(order(&mut e)[n..], [v[1], v[3], v[2], v[0]]);
+    }
+    #[test]
+    fn copies_set_apart() {
+        let mut e = Editor::blank();
+        let a = e.insert_shape(0, 0, [100., 100., 50., 40.]).unwrap();
+        let n = e.done.len();
+        let last = e.duplicate_shapes(0, &[(a, [100., 100., 50., 40.], 0.)], 3, (20., 10.), 15.).unwrap();
+        assert_eq!(e.done.len(), n + 1);
+        let v = e.draw(0, &mut Fonts::default()).unwrap().1;
+        let s = v.iter().find(|s| s.id == last[0]).unwrap();
+        assert!((s.bbox[0] - 160.).abs() < 0.01 && (s.bbox[1] - 130.).abs() < 0.01 && (s.rotation - 45.).abs() < 0.01);
+        let count = v.len();
+        e.undo(false);
+        assert_eq!(order(&mut e).len(), count - 3);
+    }
+    #[test]
+    fn copied_connectors_join_the_copies() {
+        let mut e = Editor::blank();
+        let a = e.insert_shape(0, 0, [100., 100., 50., 40.]).unwrap();
+        let b = e.insert_shape(0, 0, [300., 100., 50., 40.]).unwrap();
+        let u = |shape| Some(Union { shape, position: 3 });
+        let c = e.insert_line(0, (150., 120.), (300., 120.), ["none", "none"], [u(a), u(b)]).unwrap();
+        let box_of = |e: &mut Editor, id| e.draw(0, &mut Fonts::default()).unwrap().1.iter().find(|s| s.id == id).unwrap().bbox;
+        let cb = box_of(&mut e, c);
+        let new = e.duplicate_shapes(0, &[(a, [100., 100., 50., 40.], 0.), (b, [300., 100., 50., 40.], 0.), (c, cb, 0.)], 1, (0., 200.), 0.).unwrap();
+        assert!((box_of(&mut e, new[2])[1] - cb[1] - 200.).abs() < 0.5);
+        assert_eq!(e.joins(0, new[2]).map(|j| j.map(|j| j.shape)), [Some(new[0]), Some(new[1])]);
+    }
+    #[test]
+    fn painter_on_shapes_and_text() {
+        let mut e = Editor::blank();
+        let mut f = Fonts::default();
+        let a = e.insert_shape(0, 0, [100., 100., 50., 40.]).unwrap();
+        let b = e.insert_text_box(0, [200., 100., 200., 40.]).unwrap();
+        e.set_color(0, &[a], false, Some(0x123456)).unwrap();
+        let body = |e: &mut Editor, f: &mut Fonts, id| e.draw(0, f).unwrap().1.iter().find(|s| s.id == id).unwrap().text.clone().unwrap();
+        let t = body(&mut e, &mut f, a);
+        e.write(0, a, t.body, BodyPos::default(), BodyPos::default(), "modelo", &[TextFormat::Bold(true), TextFormat::Size(30.)]).unwrap();
+        let t2 = body(&mut e, &mut f, b);
+        e.write(0, b, t2.body, BodyPos::default(), BodyPos::default(), "otro texto", &[]).unwrap();
+        let t = body(&mut e, &mut f, a);
+        let l = e.pick_look(0, a, None, Some(t.checkpoints[0].letter.clone()), Some(t.paragraphs[0].clone())).unwrap();
+        e.put_look(0, &[b], &l).unwrap();
+        let t2 = body(&mut e, &mut f, b);
+        let g = &t2.checkpoints[0].letter;
+        assert_eq!((g.bold, g.size, g.color, t2.paragraphs[0].align), (true, 30., t.checkpoints[0].letter.color, 1));
+        let s = String::from_utf8(e.xml(0).unwrap().0.write()).unwrap();
+        assert_eq!(s.matches("<a:solidFill><a:srgbClr val=\"123456\"/></a:solidFill>").count(), 2);
+        // Only on a word of another text.
+        e.undo(false);
+        let l = e.pick_look(0, a, Some((t.body, BodyPos::default())), Some(t.checkpoints[0].letter.clone()), None).unwrap();
+        e.put_look_on_text(0, b, t2.body, BodyPos { p: 0, i: 5 }, BodyPos { p: 0, i: 10 }, &l).unwrap();
+        let t2 = body(&mut e, &mut f, b);
+        let bold: Vec<bool> = t2.checkpoints.iter().map(|c| c.letter.bold).collect();
+        assert_eq!(bold, [false, true]);
+    }
+}
