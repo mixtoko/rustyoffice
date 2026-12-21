@@ -2014,7 +2014,7 @@ impl Xlsx {
             let sep = (height * 0.25).min(18.);
             format!(
                 "<style:header-footer-properties fo:min-height=\"{}\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" {}=\"{}\"/>",
-                cm((height - sep).max(0.)),
+                cm(height),
                 if top { "fo:margin-bottom" } else { "fo:margin-top" },
                 cm(sep)
             )

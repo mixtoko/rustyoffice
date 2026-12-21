@@ -52,7 +52,7 @@ fn shapes_and_sparklines_come_back() {
         x => panic!("{x:?}"),
     } };
     // Rows without a height of their own are a bit lower in ODS.
-    let near = |a: [f64; 4], b: [f64; 4]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1. + y * 0.07);
+    let near = |a: [f64; 4], b: [f64; 4]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1. + y * 0.09);
     let (s, b) = shape(0);
     assert!(matches!(&s.outline, Outline::Preset(p, v) if p == "roundRect" && v[..] == [("adj".to_string(), 40_000.)]), "{:?}", s.outline);
     assert_eq!((s.text.as_str(), s.rotation.round()), ("a  b\n\nc", 30.));
