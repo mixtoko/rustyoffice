@@ -292,7 +292,8 @@ pub fn warn_once(target: &Path, warnings: &[String]) -> Option<String> {
 /// Formats each kind of tab can be saved in with Save As.
 pub const TEXT_EXTS: &[&str] = &["docx", "odt", "txt", "html", "htm", "md", "rtf"];
 pub const SHEET_EXTS: &[&str] = &["xlsx", "ods", "csv", "tsv", "tab"];
-/// What each component also opens, without offering itself to the system as its program.
+/// What each component also opens. The packages offer it in "Open with", never as the default;
+/// on Linux web pages are left out, where the first program found can end up being the default.
 pub const PLAIN_TEXT_EXTS: &[&str] = &["txt", "text", "log", "md", "markdown", "mkd", "html", "htm", "xhtml"];
 pub const SLIDES_EXTS: &[&str] = &["pptx", "odp"];
 /// Drawings only save as ODG; PDF, PNG and SVG go through export.

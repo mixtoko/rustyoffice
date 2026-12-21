@@ -134,6 +134,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - `.xlsb` workbooks open in RustyCalc (values, formulas, formats, names, notes, charts and pictures)
   and are saved as `.xlsx`.
 
+### Packages
+- New packages: MSI for Windows (x64 and Arm64; for one user or for everyone, with optional "Open with"
+  entries), Snap and Alpine Linux (x86_64 and aarch64). Draft manifests for Snap and Scoop too.
+- Flat OpenDocument, `.xlsb`, template, text, Markdown and HTML files are declared on every system, and
+  never become the default. The `.deb` and `.rpm` recommend the libraries the window needs.
+- The menus of Linux desktops show the programs in English, or in any language of the interface,
+  instead of always in Spanish.
+
 ### Security
 - Foreign clipboard data is parsed under strict limits (size, cells, nesting, time) and can never
   end the program; formulas in pasted HTML from other programs arrive as text.

@@ -248,15 +248,18 @@ Pre-release packages are on the [releases page](https://github.com/mixtoko/rusty
 
 | System | x86_64 / x64 | aarch64 / Arm64 |
 |---|---|---|
-| **Windows 10 and 11** | [installer `…-windows-x64-setup.exe`, portable `…-windows-x64.zip`](https://github.com/mixtoko/rustyoffice/releases) | [installer `…-windows-arm64-setup.exe`, portable `…-windows-arm64.zip`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Windows 10 and 11** | [installer `…-windows-x64-setup.exe`, package `…-windows-x64.msi`, portable `…-windows-x64.zip`](https://github.com/mixtoko/rustyoffice/releases) | [installer `…-windows-arm64-setup.exe`, package `…-windows-arm64.msi`, portable `…-windows-arm64.zip`](https://github.com/mixtoko/rustyoffice/releases) |
 | **macOS 11 or later** | [universal `…-macos-universal.dmg`](https://github.com/mixtoko/rustyoffice/releases) (Intel and Apple silicon) | same `.dmg` |
 | **Debian, Ubuntu, Mint** | [`rustyoffice_…_amd64.deb`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice_…_arm64.deb`](https://github.com/mixtoko/rustyoffice/releases) |
-| **Fedora, openSUSE, RHEL** | [`rustyoffice-….x86_64.rpm`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-….aarch64.rpm`](https://github.com/mixtoko/rustyoffice/releases) |
-| **Any Linux** | [`RustyOffice-…-x86_64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-x86_64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) | [`RustyOffice-…-aarch64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-aarch64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Fedora, openSUSE, RHEL 10** | [`rustyoffice-….x86_64.rpm`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-….aarch64.rpm`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Arch Linux, Manjaro** | [`rustyoffice-bin-…-x86_64.pkg.tar.zst`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-bin-…-aarch64.pkg.tar.zst`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Alpine Linux** | [`rustyoffice-…-alpine-x86_64.apk`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-…-alpine-aarch64.apk`](https://github.com/mixtoko/rustyoffice/releases) |
+| **Any Linux** | [`rustyoffice-…-linux-x86_64.flatpak`](https://github.com/mixtoko/rustyoffice/releases), [`….snap`](https://github.com/mixtoko/rustyoffice/releases), [`RustyOffice-…-x86_64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-x86_64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) | [`rustyoffice-…-linux-aarch64.flatpak`](https://github.com/mixtoko/rustyoffice/releases), [`….snap`](https://github.com/mixtoko/rustyoffice/releases), [`RustyOffice-…-aarch64.AppImage`](https://github.com/mixtoko/rustyoffice/releases), [`rustyoffice-…-linux-aarch64.tar.gz`](https://github.com/mixtoko/rustyoffice/releases) |
 
 ### Install
 #### Windows (10 and 11, x64 or Arm64)
-- **Installer:** run `rustyoffice-VERSION-windows-x64-setup.exe` (or `-arm64-`). It installs for your user only, with no administrator rights, and adds RustyOffice, RustyWriter, RustyCalc and RustyImpress to the Start menu. The installer is not code-signed yet, so SmartScreen may say the publisher is unknown: click *More info*, then *Run anyway*. Uninstall it from *Settings > Apps*.
+- **Installer:** run `rustyoffice-VERSION-windows-x64-setup.exe` (or `-arm64-`). It installs for your user only, with no administrator rights, and adds RustyOffice, RustyWriter, RustyCalc, RustyImpress and RustyDraw to the Start menu. The installer is not code-signed yet, so SmartScreen may say the publisher is unknown: click *More info*, then *Run anyway*. Uninstall it from *Settings > Apps*.
+- **MSI package**, for administrators and unattended installations: `msiexec /i rustyoffice-VERSION-windows-x64.msi /qn` installs for the current user; add `ALLUSERS=1` (from an administrator's console) to install for everyone, and `ADDLOCAL=Main` to leave RustyOffice out of "Open with". Opened with a double click, it asks what to install. A newer `.msi` replaces the previous one, in the same scope; `msiexec /x FILE.msi /qn` uninstalls it. The installer and the MSI package cannot be installed at the same time.
 - **Portable:** unzip `rustyoffice-VERSION-windows-x64.zip` anywhere and run `rustyoffice.exe`. `rustyoffice.exe --component rustywriter` (or `rustycalc`, `rustyimpress`) opens a component directly.
 
 #### macOS (11 Big Sur or later, Apple silicon and Intel)
@@ -273,11 +276,16 @@ You only need to do this once.
 | Distribution | Package | Install with |
 |---|---|---|
 | Debian, Ubuntu, Mint | `rustyoffice_VERSION_amd64.deb` (`_arm64.deb`) | `sudo apt install ./rustyoffice_*.deb` |
-| Fedora, openSUSE, RHEL | `rustyoffice-VERSION.x86_64.rpm` (`.aarch64.rpm`) | `sudo dnf install ./rustyoffice-*.rpm` |
+| Fedora, RHEL 10 and its rebuilds | `rustyoffice-VERSION.x86_64.rpm` (`.aarch64.rpm`) | `sudo dnf install ./rustyoffice-*.rpm` |
+| openSUSE | the same `.rpm` | `sudo zypper install --allow-unsigned-rpm ./rustyoffice-*.rpm` |
+| Arch Linux, Manjaro | `rustyoffice-bin-VERSION-1-x86_64.pkg.tar.zst` (`-aarch64`) | `sudo pacman -U ./rustyoffice-bin-*.pkg.tar.zst` |
+| Alpine 3.22 or later | `rustyoffice-VERSION-alpine-x86_64.apk` (`-aarch64`) | `sudo apk add --allow-untrusted ./rustyoffice-*.apk` |
+| Any distribution, Flatpak | `rustyoffice-VERSION-linux-x86_64.flatpak` (`-aarch64`) | `flatpak install --user ./rustyoffice-*.flatpak` (gets the runtime from Flathub) |
+| Any distribution with snapd | `rustyoffice-VERSION-linux-x86_64.snap` (`-aarch64`) | `sudo snap install --dangerous ./rustyoffice-*.snap` (it is not in the store, so snapd asks for that option) |
 | Any distribution | `RustyOffice-VERSION-x86_64.AppImage` (`-aarch64`) | `chmod +x RustyOffice-*.AppImage`, then run it |
 | Any distribution, no root | `rustyoffice-VERSION-linux-x86_64.tar.gz` (`-aarch64`) | unpack it and run `./install.sh` (into `~/.local`; `./install.sh --uninstall` removes it) |
 
-It works on Wayland and X11, with a native clipboard on both (no `wl-clipboard` or `xclip`): text, formatting, tables and images both ways and middle-click paste of the selection; on X11 the copied content stays available after the window closes. Linux builds need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 or newer).
+It works on Wayland and X11, with a native clipboard on both (no `wl-clipboard` or `xclip`): text, formatting, tables and images both ways and middle-click paste of the selection; on X11 the copied content stays available after the window closes. Linux builds need glibc 2.35 or later (Ubuntu 22.04, Debian 12, Fedora 36 or newer); the Alpine package is built for musl.
 
 ## Build from source
 You need a recent stable Rust toolchain.
