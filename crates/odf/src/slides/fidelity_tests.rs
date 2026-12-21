@@ -64,3 +64,19 @@ fn a_drawing_without_page_size_is_a4() {
     let d = format!(r#"<office:document {NS} office:mimetype="application/vnd.oasis.opendocument.graphics"><office:master-styles><style:master-page style:name="M"/></office:master-styles><office:body><office:drawing><draw:page draw:master-page-name="M"/></office:drawing></office:body></office:document>"#);
     assert!(part(&super::to_pptx(d.as_bytes()).unwrap().bytes, "ppt/presentation.xml").contains(r#"cx="7560000" cy="10692000""#));
 }
+
+#[test]
+fn curves_that_go_on_from_the_previous_one() {
+    let shape = r#"<draw:path svg:x="0cm" svg:y="0cm" svg:width="1cm" svg:height="1cm" svg:viewBox="0 0 1000 1000" svg:d="M1000 500c0-276-224-500-500-500s-500 224-500 500 224 500 500 500 500-224 500-500z"/>"#;
+    let x = part(&super::to_pptx(&deck("", "", "", shape)).unwrap().bytes, "ppt/slides/slide1.xml");
+    assert_eq!(x.matches("<a:cubicBezTo>").count(), 4, "{x}");
+}
+
+#[test]
+fn the_nearest_style_gives_the_colour_of_the_text() {
+    let shape = r#"<draw:custom-shape draw:style-name="g" svg:x="0cm" svg:y="0cm" svg:width="1cm" svg:height="1cm"><text:p text:style-name="C">a</text:p><text:p>b</text:p></draw:custom-shape>"#;
+    let style = r##"<office:styles><style:style style:name="far" style:family="graphic"><style:text-properties style:use-window-font-color="true"/></style:style></office:styles><office:automatic-styles><style:style style:name="C" style:family="paragraph"><style:text-properties fo:color="#62cf51"/></style:style><style:style style:name="g" style:family="graphic" style:parent-style-name="far"/>"##;
+    let d = String::from_utf8(deck("", "", "", shape)).unwrap().replacen("<office:automatic-styles>", style, 1);
+    let x = part(&super::to_pptx(d.as_bytes()).unwrap().bytes, "ppt/slides/slide1.xml");
+    assert!(x.matches("62CF51").count() >= 1 && !x[x.find(">b<").unwrap() - 60..].contains("62CF51"), "{x}");
+}

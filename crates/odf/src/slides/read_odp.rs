@@ -602,10 +602,10 @@ impl<'a, 'b> Odp<'a, 'b> {
         let a = |k: &str| prop(c, t, k);
         let font = a("fo:font-family").map(unquote).or_else(|| a("style:font-name").map(|n| self.fonts.get(n).cloned().unwrap_or_else(|| n.to_string()))).filter(|f| !f.is_empty());
         let alpha = a("loext:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
-        let col = match (a("style:use-window-font-color"), a("fo:color").and_then(color)) {
-            (Some("true"), _) => None,
-            (_, c) => c.map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha } }),
-        };
+        // The nearest style that says something: a colour or the automatic one.
+        let says = |e: &&&El| e.child(t).is_some_and(|p| p.attr("fo:color").is_some() || p.attr("style:use-window-font-color").is_some());
+        let col = c.iter().find(says).and_then(|e| e.child(t)).filter(|p| p.attr("style:use-window-font-color") != Some("true"));
+        let col = col.and_then(|p| color(p.attr("fo:color")?)).map(|rgb| Color { rgb, alpha: if alpha == 0. { 1. } else { alpha } });
         Char {
             font,
             size: a("fo:font-size").and_then(|s| s.trim().strip_suffix("pt")?.trim().parse::<f32>().ok()).filter(|v| *v > 0. && *v < 4000.),

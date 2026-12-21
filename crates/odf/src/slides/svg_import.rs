@@ -28,7 +28,7 @@ fn ap(m: &M, p: (f64, f64)) -> (f64, f64) {
 
 /// A path segment, absolute.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Sec {
+pub(super) enum Sec {
     M(f64, f64),
     L(f64, f64),
     C(f64, f64, f64, f64, f64, f64),
@@ -372,7 +372,7 @@ fn rounded(x: f64, y: f64, w: f64, h: f64, rx: f64, ry: f64) -> Vec<Sec> {
 }
 
 /// SVG path data, every command made absolute; quadratic curves and arcs become cubic ones.
-fn path(d: &str) -> Vec<Sec> {
+pub(super) fn path(d: &str) -> Vec<Sec> {
     let b = d.as_bytes();
     let mut i = 0;
     let num = |i: &mut usize| -> Option<f64> {
