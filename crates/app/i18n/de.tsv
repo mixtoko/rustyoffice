@@ -2671,3 +2671,9 @@ Insertar celdas	Zellen einfügen
 Seleccionar la columna	Spalte auswählen
 Seleccionar la fila	Zeile auswählen
 Seleccionar los datos de alrededor	Umgebende Daten auswählen
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Eingefügt; {} SVG-Elemente (Texte, Bilder…) werden hier nicht angezeigt, bleiben aber in der Datei erhalten
+el SVG está dañado	das SVG ist beschädigt
+el SVG está vacío	das SVG ist leer
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	diese Datei ist kein PNG-, JPEG-, GIF-, BMP-, WebP- oder TIFF-Bild
+Markdown	Markdown
+Texto con tabuladores (solo esta hoja)	Tabulatorgetrennter Text (nur dieses Blatt)

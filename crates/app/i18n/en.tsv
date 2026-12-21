@@ -2670,3 +2670,9 @@ Insertar celdas	Insert cells
 Seleccionar la columna	Select the column
 Seleccionar la fila	Select the row
 Seleccionar los datos de alrededor	Select the data around
+Insertado; aquí no se ven {} elementos del SVG (textos, imágenes…), que se conservan en el archivo	Inserted; {} SVG elements (text, images…) are not shown here, but they are kept in the file
+el SVG está dañado	the SVG is damaged
+el SVG está vacío	the SVG is empty
+ese archivo no es una imagen PNG, JPEG, GIF, BMP, WebP o TIFF	that file is not a PNG, JPEG, GIF, BMP, WebP or TIFF image
+Markdown	Markdown
+Texto con tabuladores (solo esta hoja)	Tab-separated text (this sheet only)

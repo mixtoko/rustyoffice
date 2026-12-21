@@ -762,12 +762,7 @@ pub fn from_document(d: &Document, f: Format, before: Option<&[u8]>, title: &str
             warnings.push(s.to_string());
         }
     };
-    let what = match f {
-        Format::Text => "un archivo de texto",
-        Format::Markdown => "Markdown",
-        Format::Html => "una página web",
-    };
-    say(lost.images, &format!("las imágenes, los dibujos y las ecuaciones no caben en {what}"));
+    say(lost.images, "las imágenes, los dibujos y las ecuaciones no se guardan en este formato");
     say(lost.format, if f == Format::Text { "un archivo de texto solo guarda el texto, sin formato ni tablas" } else { "los colores y otros formatos del texto no se guardan" });
     say(lost.layout, "los encabezados, los pies y los saltos de página no se guardan");
     say(lost.notes, "las notas quedan como texto al final y los comentarios no se guardan");
