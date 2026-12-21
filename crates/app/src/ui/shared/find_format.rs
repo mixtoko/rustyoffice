@@ -1,0 +1,266 @@
+//! Finding by format and by style: what the find bar looks for, only where it looks like this;
+//! with nothing written, everything that does.
+use super::*;
+use crate::ui::dialog::{Act, Content, Control, Dialog};
+use crate::ui::picker;
+use presentation::edit::{BodyPos, Match};
+use search::{join, Format, Letters};
+use std::collections::HashMap;
+
+const FONT: u8 = 1;
+const SIZE_FIELD: u8 = 2;
+const COLOR: u8 = 3;
+const STYLE: u8 = 4;
+/// Bold, italic, underline and strike go from here.
+const MARKS: u8 = 10;
+const FROM_CURSOR: u8 = 20;
+const NOTHING: u8 = 21;
+
+struct Ask {
+    format: Format,
+    /// Id or name in the document, and how it is shown.
+    styles: Vec<(String, String)>,
+}
+fn marks(f: &mut Format) -> [(&'static str, &mut Option<bool>); 4] {
+    [("Negrita", &mut f.bold), ("Cursiva", &mut f.italic), ("Subrayado", &mut f.underline), ("Tachado", &mut f.strike)]
+}
+fn size_text(s: Option<f32>) -> String {
+    s.map_or(String::new(), picker::size_text)
+}
+impl Ask {
+    fn put(&self, d: &mut Dialog) {
+        d.set(FONT, self.format.font.as_deref().unwrap_or(""));
+        d.set(SIZE_FIELD, &size_text(self.format.size));
+    }
+}
+impl Content for Ask {
+    fn title(&self) -> String {
+        "Buscar por formato".into()
+    }
+    fn width(&self) -> f32 {
+        440.
+    }
+    fn button(&self) -> Option<&'static str> {
+        Some("Buscar")
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        let label = |s: &str| Control::Column(100., vec![vec![Control::Label(s.into())]]);
+        let mut f = self.format.clone();
+        let mut v = vec![vec![label("Letra"), Control::Combo { id: FONT, width: 190., kind: picker::Kind::Font }, Control::Combo { id: SIZE_FIELD, width: 70., kind: picker::Kind::Size }]];
+        let m = marks(&mut f).map(|(n, x)| (n, x.map_or(0, |b| if b { 1 } else { 2 })));
+        for (i, (n, selected)) in m.into_iter().enumerate() {
+            v.push(vec![label(n), Control::Dropdown { id: MARKS + i as u8, width: 190., options: ["Indiferente", "Sí", "No"].map(String::from).to_vec(), selected }]);
+        }
+        v.push(vec![label("Color"), Control::Color { id: COLOR, color: self.format.color }]);
+        if !self.styles.is_empty() {
+            let mut options = vec!["Indiferente".to_string()];
+            options.extend(self.styles.iter().map(|s| s.1.clone()));
+            let selected = self.format.style.as_ref().and_then(|s| self.styles.iter().position(|x| x.0 == *s)).map_or(0, |i| i + 1);
+            v.push(vec![label("Estilo"), Control::Dropdown { id: STYLE, width: 260., options, selected }]);
+        }
+        v.push(vec![Control::Button { id: FROM_CURSOR, text: "Como en el cursor".into() }, Control::Button { id: NOTHING, text: "Cualquier formato".into() }]);
+        v
+    }
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
+        match a {
+            Act::Choose(k, i) if (MARKS..MARKS + 4).contains(&k) => *marks(&mut self.format)[(k - MARKS) as usize].1 = [None, Some(true), Some(false)][i as usize % 3],
+            Act::Choose(STYLE, i) => self.format.style = (i as usize).checked_sub(1).and_then(|i| self.styles.get(i)).map(|s| s.0.clone()),
+            Act::Color(COLOR, c) => self.format.color = c,
+            Act::Button(FROM_CURSOR) => {
+                if let Some(x) = app.appearance() {
+                    let style = app.style_at_cursor(x.paragraph.as_ref());
+                    self.format = Format { bold: Some(x.bold), italic: Some(x.italic), underline: Some(x.underline), strike: Some(x.strike), font: Some(x.font), size: Some(x.size), color: x.color, style };
+                    self.put(d);
+                }
+            }
+            Act::Button(NOTHING) => {
+                self.format = Format::default();
+                self.put(d);
+            }
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let mut f = self.format.clone();
+        f.font = Some(d.text(FONT).trim().to_string()).filter(|s| !s.is_empty());
+        let s = d.text(SIZE_FIELD).trim().replace(',', ".");
+        f.size = if s.is_empty() { None } else { Some(s.parse().ok().filter(|x| (1. ..=1000.).contains(x)).ok_or("El tamaño no es un número")?) };
+        app.shared.format = f;
+        app.find_again();
+        Ok(())
+    }
+}
+
+impl App {
+    fn style_at_cursor(&mut self, paragraph: Option<&String>) -> Option<String> {
+        if let Some((_, _, (f, c))) = self.active() {
+            let v = self.sheet_view()?;
+            let h = v.sheet()?;
+            return Some(v.workbook.styles.named_style(h.style(f, c)).map_or("Normal".into(), |s| s.name.clone()));
+        }
+        paragraph.cloned()
+    }
+    pub(super) fn ask_find_format(&mut self) {
+        if self.query.is_none() {
+            self.make(Action::Find);
+        }
+        // The styles and where each text comes from are known once it is ready to be edited.
+        if matches!(self.view(), Some(View::Word(_))) {
+            if let Err(e) = self.load_word() {
+                return self.notify(e);
+            }
+        }
+        let styles = match self.view() {
+            Some(View::Word(v)) => v.styles().into_iter().enumerate().filter_map(|(i, n)| Some((v.style(i)?, n))).collect(),
+            Some(View::Sheet(v)) => v.workbook.styles.style_names().into_iter().map(|n| (n.clone(), crate::ui::dialog::style_label(&n))).collect(),
+            _ => vec![],
+        };
+        let f = Ask { format: self.shared.format.clone(), styles };
+        let fields = vec![(FONT, f.format.font.clone().unwrap_or_default()), (SIZE_FIELD, size_text(f.format.size))];
+        self.open_dialog(Box::new(f), fields, FONT);
+    }
+    /// Slides: where the text looks like what is asked for, once laid out.
+    pub(in crate::ui) fn slides_with_format(&mut self, found: Vec<Match>, p: &search::Pattern) -> Vec<Match> {
+        if p.format().empty() {
+            return found;
+        }
+        let fonts = &mut self.fonts;
+        let Some(tab) = self.tabs.get_mut(self.current) else { return found };
+        let View::Slides(v) = &mut tab.view else { return found };
+        let Some(e) = v.editor.as_mut() else { return found };
+        let known = &mut self.shared.slide_looks;
+        if known.of != Some(tab.id) || known.format != *p.format() {
+            *known = SlideLooks { of: Some(tab.id), format: p.format().clone(), ..Default::default() };
+        }
+        let mut r = vec![];
+        for i in 0..e.num() {
+            let here: Vec<&Match> = found.iter().filter(|m| m.slide == i).collect();
+            if here.is_empty() && !p.no_text() || r.len() >= search::MAX_MATCHES {
+                continue;
+            }
+            let version = e.version(i);
+            if known.slides.get(&i).is_none_or(|x| x.0 != version) {
+                let Ok((_, shapes)) = e.draw(i, fonts) else { continue };
+                known.slides.insert(i, (version, shapes.iter().flat_map(|s| stretches(s, p.format())).collect()));
+            }
+            let ok = &known.slides[&i].1;
+            if p.no_text() {
+                r.extend(ok.iter().flat_map(|s| s.ranges.iter().map(move |(a, b)| Match { slide: i, shape: s.shape, body: s.body, from: BodyPos { p: s.para, i: *a as usize }, until: BodyPos { p: s.para, i: *b as usize } })));
+            } else {
+                let fits = |m: &&&Match| ok.iter().any(|s| s.body == m.body && s.para == m.from.p && search::covers(&s.ranges, m.from.i as u32, m.until.i as u32));
+                r.extend(here.iter().filter(fits).map(|m| (*m).clone()));
+            }
+        }
+        r
+    }
+}
+
+/// Where each slide looks like a format, so that going from result to result does not lay
+/// them out again.
+#[derive(Default)]
+pub(super) struct SlideLooks {
+    of: Option<u64>,
+    format: Format,
+    slides: HashMap<usize, (u64, Vec<Stretches>)>,
+}
+/// In a paragraph of a shape or of a cell.
+struct Stretches {
+    shape: u32,
+    body: u32,
+    para: usize,
+    ranges: Vec<(u32, u32)>,
+}
+fn stretches(s: &presentation::ShapeView, f: &Format) -> Vec<Stretches> {
+    let mut r: Vec<Stretches> = vec![];
+    for t in s.text.iter().chain(s.cells.iter().map(|c| &c.text)).filter(|t| t.body != 0) {
+        let mut before = (usize::MAX, 0);
+        for c in &t.checkpoints {
+            let g = &c.letter;
+            // The space where a line breaks is not in any: it goes with what it separates.
+            let end = std::mem::replace(&mut before, (c.para, c.end));
+            if !f.fits(&Letters { font: &g.font, size: g.size, bold: g.bold, italic: g.italic, underline: g.underline, strike: g.strike, color: Some(g.color) }) {
+                continue;
+            }
+            if r.last().is_none_or(|x| (x.body, x.para) != (t.body, c.para)) {
+                r.push(Stretches { shape: s.id, body: t.body, para: c.para, ranges: vec![] });
+            }
+            if let Some(x) = r.last_mut() {
+                let goes_on = end.0 == c.para && x.ranges.last().is_some_and(|x| x.1 as usize == end.1);
+                join(&mut x.ranges, if goes_on { end.1 } else { c.begin } as u32, c.end as u32);
+            }
+        }
+    }
+    r.retain(|x| !x.ranges.is_empty());
+    r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::tests::Bench;
+    use super::*;
+
+    fn write(b: &mut Bench, s: &str) {
+        for c in s.chars() {
+            b.app.key(Key::Char(c.to_ascii_lowercase()), Mods::default(), Some(&c.to_string()));
+        }
+        b.paint();
+    }
+    fn find(b: &mut Bench, s: &str, f: Format) -> usize {
+        b.key(Key::Char('f'), true);
+        let q = b.app.query.as_mut().unwrap();
+        q.all();
+        q.insert(s);
+        b.app.shared.format = f;
+        b.app.find_again();
+        b.paint();
+        b.app.match_count().0
+    }
+    fn bold() -> Format {
+        Format { bold: Some(true), ..Default::default() }
+    }
+    #[test]
+    fn in_a_text() {
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        write(&mut b, "uno ");
+        b.app.make(Action::Bold);
+        write(&mut b, "uno dos");
+        b.app.make(Action::Bold);
+        write(&mut b, " tres uno");
+        assert_eq!((find(&mut b, "uno", Format::default()), find(&mut b, "uno", bold()), find(&mut b, "", bold()), find(&mut b, "tres", bold())), (3, 1, 1, 0));
+        assert_eq!(find(&mut b, "uno", Format { style: Some("NoEsta".into()), ..Default::default() }), 0);
+        // Replacing all of them only changes the ones that look like that.
+        find(&mut b, "uno", bold());
+        b.app.make(Action::ReplaceField);
+        write(&mut b, "x");
+        b.app.make(Action::Replace(true));
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let e = v.editor().unwrap();
+        assert_eq!(e.logical(e.start().p), "uno x dos tres uno");
+        // Closed, the next search is of any format.
+        b.app.make(Action::CloseSearch);
+        assert!(b.app.shared.format.empty());
+    }
+    #[test]
+    fn in_a_sheet() {
+        let mut b = Bench::new();
+        b.app.make(Action::New);
+        b.app.make(Action::Bold);
+        write(&mut b, "Uno\n");
+        write(&mut b, "Uno\n");
+        assert_eq!((find(&mut b, "uno", bold()), find(&mut b, "", bold()), find(&mut b, "", Format { style: Some("Good".into()), ..Default::default() })), (1, 1, 0));
+    }
+    #[test]
+    fn in_slides_and_the_dialog() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        let n = find(&mut b, "", Format { strike: Some(true), ..Default::default() });
+        assert_eq!(n, 0);
+        b.app.ask_find_format();
+        b.paint();
+        assert!(b.app.dialog.is_some());
+        b.key(Key::Enter, false);
+        assert!(b.app.dialog.is_none());
+    }
+}

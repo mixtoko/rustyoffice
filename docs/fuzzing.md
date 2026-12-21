@@ -44,7 +44,8 @@ to eight while it derives keys).
 | `sheets` | ODS through `odf::sheets::to_xlsx`; `spreadsheet::Workbook::from_package`; saving with `spreadsheet::edit::Editor`; `odf::sheets::from_xlsx` | Named cell styles, split and frozen panes (as XLSX and ODS), the `binary` test file |
 | `docx` | `document::Document::read`, `layout::layout`, `odf::text::from_docx` | Fields of every kind, drop caps, line numbering; the `binary` test file |
 | `odf` | `odf::sheets`, `odf::text` and `odf::slides` in both directions, twice; `ooxml::chart::read` | A sheet with a chart of each kind, a text and a slide with one, in ODF and in Office |
-| `binary` | `binary::kind`, `doc::to_docx`, `xls::to_xlsx`, `ppt::to_pptx`, and the engines on their output | The `binary` test files (.doc, .xls, .ppt) |
+| `metafile` | `render::metafile`: size, commands, painted whole and cropped, and expanded for a PDF | An EMF with EMF+ records, and an EMF and a WMF with a record of each kind |
+| `binary` | `binary::kind`, `doc::to_docx`, `xls::to_xlsx`, `xlsb::to_xlsx`, `ppt::to_pptx`, and the engines on their output | The `binary` test files (.doc, .xls, .xlsb, .ppt, .rtf) |
 
 ## Mutators
 

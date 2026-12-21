@@ -30,7 +30,6 @@ pub(super) enum Extra {
     Note(bool),
     TextField(u8),
     DifferentFirst,
-    Index,
     Link,
     RemoveLink,
     Paragraph,
@@ -198,7 +197,6 @@ impl App {
                 let on = matches!(self.view(), Some(View::Word(v)) if v.section().is_some_and(|s| s.title_page));
                 self.edit_word(|e, s| e.title_page(s, !on));
             }
-            Extra::Index => self.index(),
             Extra::Link => self.open_writer_dialog(What::Link),
             Extra::RemoveLink => self.edit_word(|e, s| e.remove_link(s)),
             Extra::Paragraph => self.open_para_form(0),
@@ -302,7 +300,7 @@ impl App {
                 ]);
                 v
             }
-            Extra::ColumnsMenu => (1..=3).map(|n| op(if n == 1 { "Una columna".to_string() } else { trf!("{} columnas", n) }, "", f(Extra::Columns(n)))).collect(),
+            Extra::ColumnsMenu => (1..=3).map(|n| op(if n == 1 { "Una columna".to_string() } else { trf!("{} columnas", n) }, "", f(Extra::Columns(n)))).chain([op("Más columnas…", "", Action::WriterLayout(super::writer_layout::Am::ColumnsDialog))]).collect(),
             _ => return,
         };
         self.open_menu(x, y, v);
@@ -317,19 +315,19 @@ impl App {
             op("Salto de columna", "Ctrl+Mayús+Intro", f(Extra::ColumnBreak)),
             op("Salto de sección", "", f(Extra::SectionBreak)),
             op("Columnas…", "", f(Extra::ColumnsMenu)),
+            op("Documento…", "", Action::WriterLayout(super::writer_layout::Am::InsertDocument)),
             rule(),
             op("Comentario…", "Ctrl+Alt+C", f(Extra::Comment)),
             op("Nota al pie", "Ctrl+Alt+F", f(Extra::Note(false))),
             op("Nota al final", "Ctrl+Alt+D", f(Extra::Note(true))),
             op("Hipervínculo…", "Ctrl+Alt+K", f(Extra::Link)),
             op("Marcador y referencia…", "", f(Extra::Bookmarks)),
-            op("Índice", "", f(Extra::Index)),
+            op("Índices, referencias y citas…", "", Action::WriterLayout(super::writer_layout::Am::ReferencesMenu)),
             op("Leyenda…", "", Action::WriterLayout(super::writer_layout::Am::Legend)),
-            op("Índice de ilustraciones…", "", Action::WriterLayout(super::writer_layout::Am::FiguresIndex)),
-            op("Entrada de índice…", "", Action::WriterLayout(super::writer_layout::Am::IndexEntry)),
-            op("Índice alfabético…", "", Action::WriterLayout(super::writer_layout::Am::AlphabeticalIndex)),
+            op("Texto automático…", "Ctrl+F3", Action::WriterLayout(super::writer_layout::Am::AutoText)),
             op("Caracteres especiales…", "", f(Extra::SpecialChars)),
             op("Campos y primera página…", "", f(Extra::FieldsMenu)),
+            op("Campos de formulario…", "", Action::Shared(super::shared::Cmd::Form(super::shared::forms::Op::Menu))),
             rule(),
             op("Carácter…", "", Action::Letters(letters::Op::Dialog)),
             op("Párrafo…", "", f(Extra::Paragraph)),
@@ -362,6 +360,7 @@ impl App {
         o.push(op("Párrafo…", "", f(Extra::Paragraph)));
         o.push(op("Tabulaciones…", "", Action::WriterLayout(super::writer_layout::Am::TabStops)));
         o.extend(super::writer_layout::paragraph_extra::list_options(e, s));
+        o.extend(self.form_options());
         o
     }
     /// Own shortcuts. Returns whether the key was one of them.
@@ -377,23 +376,6 @@ impl App {
             Key::Enter if m.shift => Extra::ColumnBreak,
             _ => return None,
         })
-    }
-
-    // ---------- Table of contents ----------
-
-    fn index(&mut self) {
-        self.in_word(|v, f| {
-            let mapping = v.paragraph_pages();
-            v.edit(f, |e, s| e.insert_toc(s, &|p| mapping.get(&p).copied()))?;
-            // With the table of contents in place the pages move: it is updated with the current ones.
-            let mapping = v.paragraph_pages();
-            let before = v.editor().map(|e| e.undo_step_count());
-            v.edit(f, |e, s| e.insert_toc(s, &|p| mapping.get(&p).copied()))?;
-            if let Some(e) = v.editor_mut().filter(|e| Some(e.undo_step_count()) != before) {
-                e.merge_undo_steps();
-            }
-            Ok(())
-        });
     }
 
     // ---------- Dialogs ----------

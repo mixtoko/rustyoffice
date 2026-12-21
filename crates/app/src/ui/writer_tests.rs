@@ -143,7 +143,9 @@ fn notes_toc_and_bookmarks() {
     write(&mut b, "Cita");
     assert_eq!(ed(&b).doc.notes.len(), 1);
     key(&mut b, Key::Home, true, false);
-    b.app.make(Action::Writer(Extra::Index));
+    for a in [super::writer_layout::Am::Contents, super::writer_layout::Am::Accept] {
+        b.app.make(Action::WriterLayout(a));
+    }
     assert!(ed(&b).has_toc());
     // Inserting the table of contents is undone in one step.
     b.app.make(Action::Undo);

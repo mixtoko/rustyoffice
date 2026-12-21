@@ -28,23 +28,18 @@ El documento de Word está dañado: le falta la tabla.	The Word document is dama
 El documento de Word está dañado: no se encuentra su texto.	The Word document is damaged: its text was not found.
 No es un documento de Word válido.	Not a valid Word document.
 Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	This is a Word 95 or older document: only Word 97 and later open.
-los comentarios no se traducen	comments are not converted
-los cuadros de texto no se traducen	text boxes are not converted
 El documento de Word es demasiado grande para abrirlo con seguridad.	The Word document is too large to open safely.
 una imagen está dañada	a picture is damaged
 una imagen no se encontró	a picture was not found
 una imagen tiene un formato desconocido	a picture has an unknown format
-las imágenes WMF, EMF y PICT no se ven	WMF, EMF and PICT pictures are not shown
+las imágenes PICT no se ven	PICT pictures are not shown
 las tablas dentro de tablas se aplanan	tables inside tables are flattened
-las imágenes y formas flotantes no se traducen	floating pictures and shapes are not converted
 No es una presentación de PowerPoint.	Not a PowerPoint presentation.
 La presentación está dañada: no se encuentra su índice.	The presentation is damaged: its index was not found.
 La presentación está dañada o es de una versión anterior a PowerPoint 97.	The presentation is damaged or older than PowerPoint 97.
 alguna diapositiva está dañada	some slide is damaged
 la presentación tiene demasiadas formas: no se ven todas	the presentation has too many shapes: not all are shown
 los objetos incrustados (OLE) no se ven	embedded (OLE) objects are not shown
-los degradados se ven como color liso	gradients are shown as a solid colour
-las formas libres se ven como rectángulos	freeform shapes are shown as rectangles
 no es un documento RTF	not an RTF document
 parte del texto usa una codificación asiática antigua que no se lee	some text uses an old East Asian encoding that is not read
 el documento es demasiado grande: solo se lee una parte	the document is too large: only part of it is read
@@ -647,6 +642,68 @@ elige antes una forma con texto	select a shape with text first
 el vídeo y el sonido ya usan el clic para reproducirse	video and sound already use the click to play
 no existe esa acción	that action does not exist
 solo se admiten direcciones web y de correo	only web and email addresses are accepted
+# Forms
+Escribe aquí	Type here
+aquí no cabe un campo	a field does not fit here
+aquí no se puede escribir	you cannot type here
+el documento está protegido: solo se pueden rellenar sus campos	the document is protected: only its fields can be filled in
+elige un valor de la lista	choose a value from the list
+en una casilla no se escribe: púlsala	a check box is not typed in: click it
+esa opción no está en la lista	that option is not in the list
+ese campo es de otro tipo	that field is of another kind
+ese campo está bloqueado	that field is locked
+ese campo no se puede cambiar aquí	that field cannot be changed here
+los campos antiguos se rellenan, pero no se cambian aquí	old fields can be filled in, but not changed here
+no se encuentra el campo	the field cannot be found
+ya hay un campo aquí	there is already a field here
+# References, tables and sections of the text documents
+ese documento está vacío	that document is empty
+No hay fuentes en el documento.	There are no sources in the document.
+elige una fuente	choose a source
+esa fuente ya no está	that source is gone
+la fuente necesita un nombre corto	the source needs a short name
+no hay fuentes	there are no sources
+No hay títulos: usa los estilos Título 1, 2 o 3.	There are no headings: use the Heading 1, 2 or 3 styles.
+ahí no se puede soltar	it cannot be dropped there
+esa selección no se puede arrastrar: córtala y pégala	that selection cannot be dragged: cut and paste it
+esa leyenda no tiene texto	that caption has no text
+ese párrafo está vacío	that paragraph is empty
+ese párrafo no tiene número	that paragraph has no number
+eso a lo que apunta la referencia ya no está	what the reference points to is gone
+el documento ha cambiado mientras se leía el otro: repítelo	the document changed while the other one was being read: try again
+esas columnas no caben en la página	those columns do not fit on the page
+esto va en el texto del documento	this goes in the text of the document
+la selección pasa de una sección a otra	the selection goes from one section to another
+la tabla ya tiene todas las columnas que caben	the table already has as many columns as it can
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	Bibliographic sources that are not cited are not saved in ODT.
+una forma no se encontró	a shape was not found
+el documento tiene demasiadas formas: no se ven todas	the document has too many shapes: not all are shown
+El libro de Excel está dañado.	The Excel workbook is damaged.
+No es un libro binario de Excel.	It is not an Excel binary workbook.
+las tablas con formato quedan como celdas normales	formatted tables become normal cells
+las tablas dinámicas quedan como celdas normales	pivot tables become normal cells
+# Curves, guides, masters and slides from elsewhere
+esa curva no vale	that curve is not valid
+esa forma no se puede convertir en curva	that shape cannot be converted to a curve
+hacen falta dos formas o más	two or more shapes are needed
+la forma no tiene contorno	the shape has no outline
+no queda nada: las formas tienen que ser cerradas y tocarse	nothing is left: the shapes must be closed and touch each other
+solo se pueden combinar formas, no imágenes, tablas ni grupos	only shapes can be combined, not pictures, tables or groups
+esas formas tienen demasiados puntos	those shapes have too many points
+el patrón está dañado	the master is damaged
+es demasiado para traerlo aquí	it is too much to bring here
+hace falta un nombre	a name is needed
+hay diapositivas que lo usan: dales antes otro diseño	some slides use it: give them another layout first
+no existe ese patrón	that master does not exist
+no hay diapositivas que traer	there are no slides to bring
+tendría demasiadas diapositivas para editarla	it would have too many slides to be edited
+tiene que quedar al menos uno	at least one has to stay
+esa forma no puede tener puntos de adhesión	that shape cannot have glue points
+esa forma ya tiene demasiados puntos de adhesión	that shape already has too many glue points
+no caben más guías	there is no room for more guides
+esas diapositivas no tienen título	those slides have no title
+la diapositiva es demasiado pequeña	the slide is too small
+no hay imágenes	there are no pictures
 alguna hoja de gráfico no se pudo leer	a chart sheet could not be read
 alguna validación de datos no se traduce	some data validation is not converted
 algún formato condicional no se traduce	some conditional formatting is not converted
@@ -683,3 +740,4 @@ Alguna forma de dibujo no se guarda en ODT.	Some drawing shape is not saved in O
 Alguna forma de un grupo no se guarda en ODT.	Some shape of a group is not saved in ODT.
 Alguna forma de dibujo no se ve.	Some drawing shape is not shown.
 El documento tiene demasiadas formas: algunas no se ven.	The document has too many shapes: some are not shown.
+las formas libres se ven como rectángulos	freeform shapes are shown as rectangles

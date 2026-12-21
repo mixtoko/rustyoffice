@@ -8,7 +8,7 @@ use std::fmt::Write;
 mod shapes;
 
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
-const NAMESPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" office:version=\"1.3\"";
+const NAMESPACES: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:meta=\"urn:oasis:names:tc:opendocument:xmlns:meta:1.0\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:field=\"urn:openoffice:names:experimental:ooo-ms-interop:xmlns:field:1.0\" office:version=\"1.3\"";
 
 /// Automatic styles without repeats: the same formatting gets the same name.
 #[derive(Default)]
@@ -51,6 +51,8 @@ struct OdtWriter<'a> {
     next_change: u32,
     media: HashMap<usize, String>,
     next_frame: u32,
+    /// Notes with cross-references to their number.
+    pointed_notes: HashMap<String, bool>,
     /// MathML of each formula object, in order.
     formulas: Vec<Vec<u8>>,
     charts: Vec<String>,
@@ -90,6 +92,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         next_change: 1,
         media: HashMap::new(),
         next_frame: 1,
+        pointed_notes: super::references::pointed_notes(d),
         formulas: vec![],
         charts: vec![],
         drawings: Default::default(),
@@ -127,7 +130,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             b = p + &b;
         }
         if s.continuous && s.page.columns > 1 {
-            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"false\"><style:columns fo:column-count=\"{}\" fo:column-gap=\"{}\"/></style:section-properties>", s.page.columns, pt(s.page.column_gap)));
+            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"false\"><style:columns fo:column-count=\"{}\"{}>{}</style:columns></style:section-properties>", s.page.columns, column_gap(&s.page), super::typography::odt_columns_xml(&s.page)));
             let n = e.next_section;
             e.next_section += 1;
             let _ = write!(body, "<text:section text:style-name=\"{st}\" text:name=\"Sección{n}\">{b}</text:section>");
@@ -135,7 +138,10 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             body.push_str(&b);
         }
     }
-    let common_styles = e.common();
+    let mut common_styles = e.common();
+    if d.numbered_citations {
+        common_styles.push_str(super::references::NUMBERED);
+    }
     let fonts: String = e.fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", xml_escape(f), xml_escape(&if f.contains(' ') { format!("'{f}'") } else { f.clone() }))).collect();
     let changes = if e.changes.is_empty() { String::new() } else { format!("<text:tracked-changes text:track-changes=\"false\">{}</text:tracked-changes>", e.changes) };
     let changes = if e.sequences.is_empty() {
@@ -160,7 +166,8 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         let _ = write!(meta, "<meta:initial-creator>{}</meta:initial-creator>", xml_escape(t));
     }
     meta.push_str("</office:meta></office:document-meta>");
-    let settings = format!("{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"TabsRelativeToIndent\" config:type=\"boolean\">false</config:config-item></config:config-item-set></office:settings></office:document-settings>");
+    let protect = if d.forms_only { "<config:config-item config:name=\"ProtectForm\" config:type=\"boolean\">true</config:config-item>" } else { "" };
+    let settings = format!("{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"TabsRelativeToIndent\" config:type=\"boolean\">false</config:config-item>{protect}</config:config-item-set></office:settings></office:document-settings>");
     let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>");
     let mut parts: Vec<(String, Vec<u8>)> = vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec())];
     for n in ["content.xml", "styles.xml", "meta.xml", "settings.xml"] {
@@ -520,7 +527,9 @@ impl OdtWriter<'_> {
             o.push_str("<style:style style:name=\"Frame\" style:family=\"graphic\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/></style:style>");
         }
         o.push_str(&super::typography::odt_line_numbering_xml(d));
-        o.push_str("<text:notes-configuration text:note-class=\"footnote\" style:num-format=\"1\" text:start-value=\"0\" text:footnotes-position=\"page\" text:start-numbering-at=\"document\"/><text:notes-configuration text:note-class=\"endnote\" style:num-format=\"i\" text:start-value=\"0\"/>");
+        for (n, class, more) in [(&d.note_numbers[0], "footnote", " text:footnotes-position=\"page\" text:start-numbering-at=\"document\""), (&d.note_numbers[1], "endnote", "")] {
+            let _ = write!(o, "<text:notes-configuration text:note-class=\"{class}\" style:num-format=\"{}\" text:start-value=\"{}\"{more}/>", odf_format(&n.format).unwrap_or("1"), n.start.max(1) - 1);
+        }
         o
     }
 
@@ -611,11 +620,11 @@ impl OdtWriter<'_> {
         }
         pages.push('>');
         if p.columns > 1 {
-            let _ = write!(pages, "<style:columns fo:column-count=\"{}\" fo:column-gap=\"{}\">", p.columns, pt(p.column_gap));
-            pages.push_str(&super::typography::odt_columns_xml(p));
+            let _ = write!(pages, "<style:columns fo:column-count=\"{}\"{}>", p.columns, column_gap(p));
             if p.col_separator {
                 pages.push_str("<style:column-sep style:width=\"0.5pt\" style:color=\"#000000\" style:height=\"100%\"/>");
             }
+            pages.push_str(&super::typography::odt_columns_xml(p));
             pages.push_str("</style:columns>");
         }
         pages.push_str("</style:page-layout-properties>");
@@ -685,7 +694,7 @@ impl OdtWriter<'_> {
                 match b {
                     Block::P(p) => self.paragraph(p, o),
                     Block::T(t) => self.table(t, o),
-                    Block::Index(x) => self.alphabetical_index(x, o),
+                    Block::Index(x) => self.index(x, o),
                 }
                 continue;
             };
@@ -822,7 +831,7 @@ impl OdtWriter<'_> {
 
     fn inline(&mut self, ins: &[Ins], o: &mut String) {
         let mut spacing = true;
-        let mut link = false;
+        let mut open = super::forms::Open::default();
         // Open deletion: number, author and date, deleted text and its space state.
         let mut deleted: Option<(u32, String, String, bool)> = None;
         let mut i = 0;
@@ -894,6 +903,17 @@ impl OdtWriter<'_> {
                         o.push_str("</text:span>");
                     }
                 }
+                Ins::Field { field: field @ (Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_)), text: t, pc } => {
+                    let s = self.text_style_name(None, pc);
+                    if let Some(s) = &s {
+                        let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
+                    }
+                    o.push_str(&super::references::odf_xml(field, t, self.d, &self.pointed_notes).unwrap_or_default());
+                    if s.is_some() {
+                        o.push_str("</text:span>");
+                    }
+                    spacing = false;
+                }
                 Ins::Field { field, text: t, pc } => {
                     let seq;
                     let (e, extra) = match field {
@@ -911,7 +931,7 @@ impl OdtWriter<'_> {
                         Field::Author => ("text:initial-creator", ""),
                         Field::File => ("text:file-name", " text:display=\"name-and-extension\""),
                         Field::Words => ("text:word-count", ""),
-                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next => unreachable!(),
+                        Field::IndexEntry { .. } | Field::Formula(_) | Field::Merge(_) | Field::Next | Field::Ref { .. } | Field::NoteRef(_) | Field::Citation(_) => unreachable!(),
                     };
                     let s = self.text_style_name(None, pc);
                     if let Some(s) = &s {
@@ -923,18 +943,20 @@ impl OdtWriter<'_> {
                     }
                 }
                 Ins::LinkStart(d) => {
-                    if link {
-                        o.push_str("</text:a>");
-                    }
-                    link = true;
+                    open.close(o, "</text:a>");
+                    open.add("</text:a>");
                     let _ = write!(o, "<text:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(d));
                 }
                 Ins::LinkEnd => {
-                    if link {
-                        o.push_str("</text:a>");
-                        link = false;
-                    }
+                    open.close(o, "</text:a>");
                 }
+                Ins::FormStart(f) => {
+                    let (a, b) = super::forms::odt(f);
+                    o.push_str(&a);
+                    open.add(b);
+                    spacing = false;
+                }
+                Ins::FormEnd => open.close_form(o, "</text:a>"),
                 Ins::BookmarkStart(n) => {
                     if matches!(ins.get(i), Some(Ins::BookmarkEnd(m)) if m == n) {
                         i += 1;
@@ -959,6 +981,7 @@ impl OdtWriter<'_> {
                         let _ = write!(o, "<text:span text:style-name=\"{}\">", xml_escape(s));
                     }
                     let id = if *final_ { format!("edn{n}") } else { format!("ftn{n}") };
+                    let id = super::references::note_id(&ins[..i.saturating_sub(1)], &self.pointed_notes).unwrap_or(id);
                     let _ = write!(o, "<text:note text:id=\"{id}\" text:note-class=\"{class}\"><text:note-citation>{quoted}</text:note-citation><text:note-body>");
                     let saved = (self.master_page.take(), self.brk.take());
                     let mut b = String::new();
@@ -1058,9 +1081,7 @@ impl OdtWriter<'_> {
         if let Some((n, info, b, _)) = deleted.take() {
             let _ = write!(self.changes, "<text:changed-region xml:id=\"ct{n}\" text:id=\"ct{n}\"><text:deletion>{info}<text:p>{b}</text:p></text:deletion></text:changed-region>");
         }
-        if link {
-            o.push_str("</text:a>");
-        }
+        open.close_all(o);
         if let Some(n) = self.insertion.take() {
             let _ = write!(o, "<text:change-end text:change-id=\"ct{n}\"/>");
         }
@@ -1222,22 +1243,18 @@ impl OdtWriter<'_> {
         o.push_str("</draw:enhanced-geometry></draw:custom-shape>");
     }
 
-    /// An alphabetical index with its last result; LibreOffice rebuilds it from the source.
-    fn alphabetical_index(&mut self, x: &Index, o: &mut String) {
+    /// An index with its last result; LibreOffice rebuilds it from the source.
+    fn index(&mut self, x: &Index, o: &mut String) {
         self.next_section += 1;
         let n = self.next_section;
-        let _ = write!(
-            o,
-            "<text:alphabetical-index text:name=\"Índice alfabético{n}\"><text:alphabetical-index-source text:alphabetic-separators=\"{}\" text:ignore-case=\"true\" text:combine-entries=\"true\"><text:index-title-template text:style-name=\"Standard\"/>",
-            x.letters
-        );
-        o.push_str("<text:alphabetical-index-entry-template text:outline-level=\"separator\" text:style-name=\"Standard\"><text:index-entry-text/></text:alphabetical-index-entry-template>");
-        for level in 1..=3 {
-            let _ = write!(o, "<text:alphabetical-index-entry-template text:outline-level=\"{level}\" text:style-name=\"Standard\"><text:index-entry-text/><text:index-entry-span>, </text:index-entry-span><text:index-entry-page-number/></text:alphabetical-index-entry-template>");
-        }
-        o.push_str("</text:alphabetical-index-source><text:index-body>");
+        let style = |name: &str| self.d.styles.iter().find(|s| s.name.eq_ignore_ascii_case(name)).and_then(|s| self.names.get(&s.id)).cloned();
+        let (before, after) = super::references::odf_index_around(x, n, &style);
+        o.push_str(&before);
+        let mut t = String::new();
+        self.blocks(&x.title, &mut t);
+        o.push_str(&super::references::index_title(n, &t));
         self.blocks(&x.blocks, o);
-        o.push_str("</text:index-body></text:alphabetical-index>");
+        o.push_str(&after);
     }
 
     fn table(&mut self, t: &Table, o: &mut String) {
@@ -1392,12 +1409,22 @@ fn flatten(b: &[Block], o: &mut Vec<Block>) {
                 o.push(Block::P(p));
             }
             Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).for_each(|c| flatten(&c.blocks, o)),
-            Block::Index(x) => flatten(&x.blocks, o),
+            Block::Index(x) => {
+                flatten(&x.title, o);
+                flatten(&x.blocks, o);
+            }
         }
     }
 }
 
 /// ODF's `style:num-format` for a Word number format.
+/// With a gap for all of them the columns are alike: those that are not say theirs one by one.
+fn column_gap(p: &Page) -> String {
+    if p.col_widths.len() > 1 {
+        return String::new();
+    }
+    format!(" fo:column-gap=\"{}\"", pt(p.column_gap))
+}
 pub(super) fn odf_format(f: &str) -> Option<&'static str> {
     Some(match f {
         "lowerRoman" => "i",

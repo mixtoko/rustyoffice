@@ -104,6 +104,24 @@ pub fn record(path: &Path) {
         let _ = change(&p, |v| set(v, &path, now()));
     });
 }
+/// The most that can be pinned.
+pub const MAX_PINNED: usize = 20;
+fn pins_file() -> Option<PathBuf> {
+    platform::state_base_dir().map(|d| crate::component::folder(&d).join("pinned"))
+}
+/// The documents pinned in the lists, in the order they were pinned.
+pub fn pinned() -> Vec<PathBuf> {
+    pins_file().map(|p| read_from(&p)).unwrap_or_default().into_iter().rev().map(|r| r.path).take(MAX_PINNED).collect()
+}
+/// Pins a document, which then stays however many are opened after it.
+pub fn pin(path: &Path, on: bool) {
+    if !crate::IN_DESKTOP_SESSION.load(Relaxed) || path.as_os_str().as_encoded_bytes().contains(&b'\n') {
+        return;
+    }
+    if let Some(p) = pins_file() {
+        let _ = change(&p, |v| if on { set(v, path, now()) } else { v.retain(|r| r.path != path) });
+    }
+}
 /// Removes one from the list.
 pub fn remove(path: &Path) {
     if let Some(p) = file() {

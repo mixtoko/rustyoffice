@@ -2601,6 +2601,186 @@ tecla::Mayús	Maj
 tecla::Intro	Retorn
 tecla::Supr	Supr
 tecla::AvPág	AvPàg
+# Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
+El archivo del enlace no existe	El fitxer de l’enllaç no existeix
+Este enlace no se abre por seguridad: el archivo es un programa	Aquest enllaç no s’obre per seguretat: el fitxer és un programa
+Este enlace no se abre por seguridad: la ruta no es normal	Aquest enllaç no s’obre per seguretat: el camí no és normal
+Este enlace no se abre por seguridad: lleva a otro equipo de la red	Aquest enllaç no s’obre per seguretat: porta a un altre equip de la xarxa
+Este enlace no se abre por seguridad: solo se abren documentos, imágenes, sonido y vídeo	Aquest enllaç no s’obre per seguretat: només s’obren documents, imatges, so i vídeo
+Guarda antes el documento: el enlace depende de su carpeta	Desa abans el document: l’enllaç depèn de la seva carpeta
+No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado	No s’ha pogut obrir cap programa de correu: comprova que n’hi ha un d’instal·lat i triat com a predeterminat
+Código QR…	Codi QR…
+Insertar código QR…	Insereix un codi QR…
+Copia guardada en {}	Còpia desada a {}
+Buscar una orden	Cerca una ordre
+Pantalla completa	Pantalla completa
+Repetir la última orden	Repeteix l’última ordre
+Buscar una orden…	Cerca una ordre…
+El enlace del documento lleva a este archivo de tu equipo.	L’enllaç del document porta a aquest fitxer del teu equip.
+¿Abrir este archivo?	Vols obrir aquest fitxer?
+Ábrelo solo si te fías de quien te ha dado el documento.	Obre’l només si et fies de qui t’ha donat el document.
+Cerrar todo	Tanca-ho tot
+Enviar por correo…	Envia per correu…
+Guardar todo	Desa-ho tot
+Guardar una copia…	Desa una còpia…
+La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	La còpia d’un CSV és un altre CSV: per passar-lo a un llibre, fes servir Desa com a
+Recargar	Torna a carregar
+Se pierden los cambios que no has guardado.	Es perden els canvis que no has desat.
+Todo guardado	Tot desat
+Una copia va en otro archivo: para este, usa Guardar	Una còpia va en un altre fitxer: per a aquest, fes servir Desa
+Volver a la versión guardada	Torna a la versió desada
+Volver a la versión guardada…	Torna a la versió desada…
+¿Volver a la versión guardada de «{}»?	Vols tornar a la versió desada de «{}»?
+Buscar por formato	Cerca per format
+Como en el cursor	Com al cursor
+Cualquier formato	Qualsevol format
+El tamaño no es un número	La mida no és un nombre
+Indiferente	Indiferent
+Letra	Lletra
+Campo siguiente	Camp següent
+Casilla	Casella
+Cuadro combinado…	Quadre combinat…
+Escribe al menos una opción	Escriu almenys una opció
+Eso no es una fecha	Això no és una data
+Hoy	Avui
+Lista desplegable	Llista desplegable
+Lista desplegable…	Llista desplegable…
+No hay campos que rellenar	No hi ha camps per omplir
+Opciones, una en cada línea	Opcions, una a cada línia
+Propiedades del campo	Propietats del camp
+Propiedades del campo…	Propietats del camp…
+Quitar el campo	Treu el camp
+Salir de pantalla completa	Surt de la pantalla completa
+Abriendo el programa de correo…	S’està obrint el programa de correu…
+Correo preparado: revísalo y envíalo tú	Correu preparat: revisa’l i envia’l tu
+No se ha podido preparar la copia	No s’ha pogut preparar la còpia
+Archivo	Fitxer
+Ayuda	Ajuda
+Ejecutar	Executa
+Herramientas	Eines
+Ninguna orden se llama así	Cap ordre no es diu així
+Alta (25 %)	Alta (25 %)
+Baja (7 %)	Baixa (7 %)
+Código QR	Codi QR
+Es demasiado largo para un código QR	És massa llarg per a un codi QR
+Escribe el texto o la dirección del código	Escriu el text o l’adreça del codi
+Media (15 %)	Mitjana (15 %)
+Máxima (30 %)	Màxima (30 %)
+Resistencia a manchas y dobleces	Resistència a taques i plecs
+Texto o dirección web	Text o adreça web
+Documentos recientes	Documents recents
+Fijar en la lista (espacio)	Fixa a la llista (espai)
+Quitar de la lista (Supr)	Treu de la llista (Supr)
+Quitar de los fijados	Treu dels fixats
+Sin vista previa	Sense previsualització
+Todavía no hay nada que repetir	Encara no hi ha res per repetir
+Ajustar a la selección	Ajusta a la selecció
+Ajustar al ancho	Ajusta a l’amplada
+Ancho de los datos	Amplada de les dades
+Ancho de página	Amplada de la pàgina
+Cuatro páginas	Quatre pàgines
+Dos páginas	Dues pàgines
+El zoom va del 25 al 400 %	El zoom va del 25 al 400 %
+Otro porcentaje…	Un altre percentatge…
+Página entera	Pàgina sencera
+Todos los datos	Totes les dades
+Tres páginas	Tres pàgines
+Una página	Una pàgina
+Recientes…	Recents…
+Buscar por formato y estilo (Alt+F)	Cerca per format i estil (Alt+F)
+Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Formulari protegit: fes clic en un camp, o Tabulador per anar al següent
+Campos de formulario…	Camps de formulari…
+Escribe aquí	Escriu aquí
+# Curves, guides, masters and slides from elsewhere
+Campo…	Camp…
+Curvas y puntos…	Corbes i punts…
+Más formas…	Més formes…
+Abrir la curva aquí	Obre la corba aquí
+Añadir un punto	Afegeix un punt
+Cerrar la curva	Tanca la corba
+Convertir en curva	Converteix en corba
+Curva	Corba
+Curvas, polígonos, puntos y combinar formas	Corbes, polígons, punts i combinar formes
+Elige dos formas o más	Tria dues formes o més
+Elige una forma para editar sus puntos	Tria una forma per editar-ne els punts
+Eliminar los puntos	Elimina els punts
+Igualar altos	Iguala les alçàries
+Igualar anchos	Iguala les amplàries
+Igualar anchos y altos	Iguala amplàries i alçàries
+Intersecar	Interseca
+Polilínea	Polilínia
+Polígono	Polígon
+Pulsa para poner puntos; doble clic o Intro para terminar, Esc para dejarlo	Fes clic per posar punts; doble clic o Retorn per acabar, Esc per deixar-ho
+Punto de esquina	Punt de cantonada
+Punto simétrico	Punt simètric
+Punto suave	Punt suau
+Segmento curvo	Segment corb
+Segmento recto	Segment recte
+Terminar de editar puntos	Acaba d’editar els punts
+Unir	Uneix
+Cambiar el nombre	Canvia el nom
+Cambiar el nombre…	Canvia el nom…
+Conservar su diseño	Conserva’n el disseny
+Diapositiva resumen	Diapositiva de resum
+Duplicar este diseño	Duplica aquest disseny
+Duplicar este patrón	Duplica aquest patró
+Elige alguna diapositiva	Tria alguna diapositiva
+Elige antes una imagen	Tria abans una imatge
+Eliminar este diseño	Elimina aquest disseny
+Eliminar este patrón	Elimina aquest patró
+Esa presentación no tiene diapositivas	Aquesta presentació no té diapositives
+Escribe números del 1 al {}, como «1-3, 5»	Escriu números de l’1 al {}, com «1-3, 5»
+Importar	Importa
+Importar diapositivas…	Importa diapositives…
+Importar diapositivas	Importa diapositives
+Imágenes en cada diapositiva	Imatges a cada diapositiva
+No se ha cambiado la imagen: {}	No s’ha canviat la imatge: {}
+No se puede importar: {}	No es pot importar: {}
+Patrón nuevo	Patró nou
+Poner el nombre debajo	Posa el nom a sota
+Resumen	Resum
+ninguno de esos archivos es una imagen que se pueda usar	cap d’aquests fitxers és una imatge que es puga usar
+no se ha podido leer	no s’ha pogut llegir
+son demasiadas imágenes para un álbum	són massa imatges per a un àlbum
+{} archivos no se han podido leer	{} fitxers no s’han pogut llegir
+{} imágenes	{} imatges
+Álbum de fotos…	Àlbum de fotos…
+Álbum de fotos	Àlbum de fotos
+Almacenamiento fuera de línea	Emmagatzematge fora de línia
+Arco	Arc
+Banda diagonal	Banda diagonal
+Cinta magnética	Cinta magnètica
+Cuarto de círculo	Quart de cercle
+Datos almacenados	Dades emmagatzemades
+Dodecágono	Dodecàgon
+Dos esquinas cortadas	Dues cantonades tallades
+Dos esquinas redondeadas	Dues cantonades arredonides
+Esquina en L	Cantonada en L
+Esquinas opuestas cortadas	Cantonades oposades tallades
+Esquinas opuestas redondeadas	Cantonades oposades arredonides
+Flecha a la izquierda y arriba	Fletxa a l’esquerra i amunt
+Flecha a los lados y arriba	Fletxa als costats i amunt
+Medio marco	Mig marc
+Onda doble	Ona doble
+Pantalla	Pantalla
+Placa	Placa
+Tambor magnético	Tambor magnètic
+Una esquina redondeada	Una cantonada arredonida
+Una esquina redondeada y otra cortada	Una cantonada arredonida i una altra tallada
+Varios documentos	Diversos documents
+Guía horizontal nueva	Guia horitzontal nova
+Guía vertical nueva	Guia vertical nova
+Guías	Guies
+Quitar las guías	Lleva les guies
+Patrones…	Patrons…
+Rejilla y guías…	Graella i guies…
+Añadir un punto de adhesión aquí	Afegeix un punt d’adhesió aquí
+Cambiar imagen…	Canvia la imatge…
+Combinar formas…	Combina formes…
+Quitar los puntos de adhesión	Lleva els punts d’adhesió
+No hay ninguna forma con ese nombre	No hi ha cap forma amb aquest nom
+{} formas	{} formes
+Editar puntos	Edita els punts
 Celdas ▾	Cel·les ▾
 Alto de fila…	Alçada de fila…
 Alto óptimo	Alçada òptima
@@ -2727,3 +2907,97 @@ no hay páginas impares entre las elegidas	no hi ha pàgines senars entre les tr
 no hay páginas pares entre las elegidas	no hi ha pàgines parells entre les triades
 un archivo PDF/A no puede llevar contraseña	un fitxer PDF/A no pot dur contrasenya
 {} ppp	{} ppp
+# References, tables and sections of the text documents
+Documento insertado	S'ha inserit el document
+Insertar un documento	Insereix un document
+Leyendo {}…	S'està llegint {}…
+No se ha podido insertar {}: {}	No s'ha pogut inserir {}: {}
+Actualizar índices y referencias	Actualitza els índexs i les referències
+Texto automático	Text automàtic
+Texto automático…	Text automàtic…
+Documento…	Document…
+Más columnas…	Més columnes…
+Índices, referencias y citas…	Índexs, referències i citacions…
+Elige un texto automático	Trieu un text automàtic
+Eliminar de la lista	Elimina de la llista
+Esa selección no se puede guardar como texto automático	Aquesta selecció no es pot desar com a text automàtic
+Escribe un nombre de hasta {} letras	Escriviu un nom de fins a {} lletres
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Desat: escriviu {} i premeu Ctrl+F3 per inserir-lo
+Guardar como texto automático	Desa com a text automàtic
+No caben más textos automáticos	No hi caben més textos automàtics
+No hay textos automáticos: selecciona un texto y repite para guardarlo	No hi ha textos automàtics: seleccioneu un text i repetiu per desar-lo
+No se han podido guardar los textos automáticos: {}	No s'han pogut desar els textos automàtics: {}
+Qué hacer	Què cal fer
+     Girar la página de la selección	     Gira la pàgina de la selecció
+Artículo de prensa	Article de premsa
+Artículo de revista	Article de revista
+Autores (apellido, nombre)	Autors (cognom, nom)
+Bibliografía	Bibliografia
+Campos cambiados: {}. Índices: {}	Camps canviats: {}. Índexs: {}
+Campos cambiados: {}. Índices: {}. Referencias a algo que ya no está: {}	Camps canviats: {}. Índexs: {}. Referències a coses que ja no hi són: {}
+Capítulo de un libro	Capítol d'un llibre
+Cita	Citació
+Cita…	Citació…
+Ciudad	Ciutat
+Con enlace a cada título	Amb enllaç a cada títol
+Con enlace al destino	Amb enllaç a la destinació
+Dirección web	Adreça web
+Edición	Edició
+Editorial	Editorial
+Elige un elemento de la lista	Trieu un element de la llista
+Escribe el título de la fuente	Escriviu el títol de la font
+Ese título no está numerado	Aquest títol no està numerat
+Estilo de las citas	Estil de les citacions
+Etiqueta y número	Etiqueta i número
+Fuente nueva	Font nova
+Fuente nueva…	Font nova…
+Fuentes bibliográficas	Fonts bibliogràfiques
+Fuentes bibliográficas…	Fonts bibliogràfiques…
+Guiones	Guions
+Leyenda completa	Llegenda sencera
+Modificar la fuente	Modifica la font
+Niveles de título	Nivells de títol
+No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	No hi ha títols, llegendes, notes ni paràgrafs numerats als quals apuntar
+Notas al final	Notes al final
+Notas al pie	Notes al peu
+Numeración de las notas…	Numeració de les notes…
+Numeración de las notas	Numeració de les notes
+Número completo	Número complet
+Ponencia de un congreso	Ponència d'un congrés
+Páginas (opcional)	Pàgines (opcional)
+Párrafos numerados	Paràgrafs numerats
+Referencia cruzada	Referència creuada
+Referencia cruzada…	Referència creuada…
+Relleno hasta el número	Emplenament fins al número
+Revista, libro o sitio	Revista, llibre o lloc
+Solo cambiar el estilo	Només canvia l'estil
+Texto de la leyenda	Text de la llegenda
+Todo estaba al día	Tot estava al dia
+Volumen	Volum
+Índice…	Índex…
+Anchos (cm), separados por ; (vacío: iguales)	Amplades (cm), separades per ; (buit: iguals)
+Elige una forma	Trieu una forma
+Escribe los anchos así: 5; 8,5	Escriviu les amplades així: 5; 8,5
+Falta el ancho de alguna columna	Falta l'amplada d'alguna columna
+Insertar una forma	Insereix una forma
+La separación va de 0 a 50 cm	La separació va de 0 a 50 cm
+Las columnas van de 1 a {}	Les columnes van d'1 a {}
+Las notas empiezan en un número de 1 a 9999	Les notes comencen en un número d'1 a 9999
+Alto de la fila (cm; vacío: el del texto)	Alçada de la fila (cm; buit: la del text)
+Alto exacto	Alçada exacta
+Ancho de columna y alto de fila	Amplada de columna i alçada de fila
+Ancho de columna y alto de fila…	Amplada de columna i alçada de fila…
+Ancho de la columna (cm)	Amplada de la columna (cm)
+De puntos	De punts
+Discontinua	Discontínua
+El alto, en todas las filas	L'alçada, a totes les files
+Entre las columnas	Entre les columnes
+Entre las filas	Entre les files
+Grosor (puntos)	Gruix (punts)
+Interiores	Interiors
+Lados	Costats
+Las medidas van de 0,1 a 50 cm	Les mides van de 0,1 a 50 cm
+Sin línea	Sense línia
+Bordes…	Vores…
+Distribuir columnas	Distribueix les columnes
+Distribuir filas	Distribueix les files

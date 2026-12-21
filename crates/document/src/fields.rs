@@ -183,6 +183,18 @@ pub fn format_date(local: i64, picture: &str, language: &str) -> String {
     out
 }
 
+/// Year, month and day to days since 1970, if there is such a day.
+pub fn days(y: i64, m: i64, d: i64) -> Option<i64> {
+    if !(1..=12).contains(&m) || !(1..=31).contains(&d) || !(0..100_000).contains(&y) {
+        return None;
+    }
+    let z = if m <= 2 { y - 1 } else { y };
+    let era = z.div_euclid(400);
+    let yoe = z - era * 400;
+    let doy = (153 * (if m > 2 { m - 3 } else { m + 9 }) + 2) / 5 + d - 1;
+    let n = era * 146_097 + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719_468;
+    (civil(n) == (y, m, d)).then_some(n)
+}
 /// Days since 1970 to year, month and day (Howard Hinnant's algorithm).
 fn civil(d: i64) -> (i64, i64, i64) {
     let z = d + 719_468;
@@ -218,6 +230,10 @@ mod tests {
         assert_eq!(format_date(t, "MMM d, yy", "en-US"), "Dec 18, 26");
         assert_eq!(format_date(t, "HH:mm:ss", "es"), "14:05:09");
         assert_eq!(format_date(t, "h:mm AM/PM", "en-US"), "2:05 PM");
+    }
+    #[test]
+    fn days_there_and_back() {
+        assert_eq!((days(1970, 1, 1), days(2026, 12, 21), days(2024, 2, 29), days(2023, 2, 29)), (Some(0), Some(20_808), Some(19_782), None));
     }
     #[test]
     fn values() {

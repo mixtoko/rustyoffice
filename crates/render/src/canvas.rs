@@ -8,7 +8,7 @@ use swash::zeno::{Angle, Format, Transform, Vector};
 
 const MAX_GLYPHS: usize = 8 << 20;
 const MAX_IMAGES: usize = 48 << 20;
-const MAX_PIXELS: u64 = 64_000_000;
+pub(crate) const MAX_PIXELS: u64 = 64_000_000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Rect {
@@ -353,11 +353,15 @@ pub struct Painter {
     bits: Vec<u8>,
     images: HashMap<ImageKey, Option<Scaled>>,
     usage: u64,
+    /// For the text of metafiles; made when the first one is painted.
+    fonts: Option<Box<crate::Fonts>>,
+    /// Metafiles this one is inside of.
+    depth: u8,
 }
 
 /// Formats that can be shown.
 pub fn is_supported_image(b: &[u8]) -> bool {
-    image::guess_format(b).is_ok_and(|f| f.reading_enabled())
+    image::guess_format(b).is_ok_and(|f| f.reading_enabled()) || crate::metafile::is_metafile(b)
 }
 /// Width, height and file extension of an image Word can open.
 pub fn image_size(b: &[u8]) -> Option<(u32, u32, &'static str)> {
@@ -455,6 +459,15 @@ fn scale_cmd(b: &[u8], w: i32, h: i32, r: [f32; 4]) -> Option<Scaled> {
 }
 
 impl Painter {
+    /// For what is inside a metafile.
+    pub(crate) fn nested(depth: u8) -> Painter {
+        Painter { depth, ..Painter::default() }
+    }
+    /// A metafile at its on-screen size.
+    fn metafile(&mut self, b: &[u8], w: i32, h: i32, r: [f32; 4]) -> Option<Scaled> {
+        let px = crate::metafile::pixels(b, self.fonts.get_or_insert_with(Default::default), w as usize, h as usize, r, self.depth)?;
+        Some(Scaled { w, h, opaque: px.iter().all(|p| p >> 24 == 255), px, usage: 0 })
+    }
     /// Paints with `scale` pixels per unit and the origin shifted.
     pub fn paint(&mut self, l: &mut Canvas, commands: &[Command], e: f32, dx: f32, dy: f32) {
         let base = l.stack.len();
@@ -653,7 +666,7 @@ impl Painter {
         self.usage += 1;
         let k = (Arc::as_ptr(d) as usize, d.len(), w, h, r.map(f32::to_bits));
         if !self.images.contains_key(&k) {
-            let n = scale_cmd(d, w, h, r);
+            let n = if crate::metafile::is_metafile(d) { self.metafile(d, w, h, r) } else { scale_cmd(d, w, h, r) };
             let new = n.as_ref().map_or(0, |n| n.px.len() * 4);
             let mut total: usize = self.images.values().flatten().map(|i| i.px.len() * 4).sum();
             while total + new > MAX_IMAGES {

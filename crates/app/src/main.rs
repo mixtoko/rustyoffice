@@ -15,6 +15,7 @@ mod clip;
 mod text_field;
 mod component;
 mod encrypted;
+mod file_link;
 mod formats;
 mod instance;
 mod ui;
@@ -333,6 +334,7 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
                     "Delete" | "Supr" => Key::Delete,
                     "F5" => Key::F5,
                     "F7" => Key::F7,
+                    "F8" => Key::F8,
                     "F9" => Key::F9,
                     "F10" => Key::F10,
                     "F11" => Key::F11,

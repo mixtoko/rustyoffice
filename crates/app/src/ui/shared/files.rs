@@ -1,0 +1,261 @@
+//! More ways of saving, closing and reading files again.
+use super::*;
+use crate::ui::file::Prompt;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(in crate::ui) enum Op {
+    SaveCopy,
+    SaveAll,
+    CloseAll,
+    /// Reads the file again; if there are changes, asks before losing them.
+    Reload,
+    /// Already asked.
+    Revert,
+    /// The panel of recent documents.
+    Recent,
+}
+#[derive(Default)]
+pub(in crate::ui) struct State {
+    /// What is being written is a copy, and the tab stays with its own file.
+    pub copying: bool,
+    /// Tab in view when saving all of them began.
+    back: Option<u64>,
+}
+
+impl App {
+    /// Our entries in the File menu, after the ones that save.
+    pub(in crate::ui) fn file_options(&self, v: &mut Vec<bar::Choice>) {
+        let Some(p) = self.tabs.get(self.current).filter(|p| matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_))) else { return };
+        let at = v.iter().position(|o| o.order == Some(Action::SaveAs)).map_or(v.len(), |i| i + 1);
+        let own = |o| Action::Shared(Cmd::File(o));
+        let mut more = vec![op("Guardar una copia…", "", own(Op::SaveCopy))];
+        if self.tabs.iter().filter(|p| p.is_modified()).count() > 1 {
+            more.push(op("Guardar todo", "", own(Op::SaveAll)));
+        }
+        if !p.path.as_os_str().is_empty() {
+            more.push(if p.is_modified() { op("Volver a la versión guardada…", "", own(Op::Reload)) } else { op("Recargar", if matches!(p.view, View::Slides(_)) { "" } else { "F5" }, own(Op::Reload)) });
+        }
+        more.push(op("Enviar por correo…", "", Action::Shared(Cmd::Mail)));
+        v.splice(at..at, more);
+    }
+    pub(in crate::ui) fn close_options(&self) -> Vec<bar::Choice> {
+        if self.tabs.len() < 2 {
+            return vec![];
+        }
+        vec![op("Cerrar todo", "", Action::Shared(Cmd::File(Op::CloseAll)))]
+    }
+    pub(super) fn files_op(&mut self, o: Op) -> Option<WindowCommand> {
+        match o {
+            Op::SaveCopy => return self.save_as_for(SavePurpose::Copy),
+            Op::SaveAll => {
+                self.shared.files.back = self.tabs.get(self.current).map(|p| p.id);
+                return self.save_all();
+            }
+            Op::CloseAll => return self.close_all(),
+            Op::Reload => self.ask_reload(),
+            Op::Revert => self.revert(),
+            Op::Recent => self.open_recent(),
+        }
+        None
+    }
+    /// The file chosen for a copy.
+    pub(in crate::ui) fn save_copy_to(&mut self, id: u64, path: PathBuf) -> Option<WindowCommand> {
+        let p = self.tabs.iter_mut().find(|p| p.id == id)?;
+        let real = |p: &Path| p.canonicalize().unwrap_or(p.to_path_buf());
+        if real(&p.path) == real(&path) {
+            p.note = Some("Una copia va en otro archivo: para este, usa Guardar".into());
+            return None;
+        }
+        let ext = |p: &Path| p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        // Turning a CSV into a workbook changes the open document, not only the copy.
+        let csv = matches!(ext(&p.path).as_str(), "csv" | "tsv");
+        if csv && matches!(p.view, View::Sheet(_)) && !matches!(ext(&path).as_str(), "csv" | "tsv" | "pdf") {
+            p.note = Some("La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como".into());
+            return None;
+        }
+        self.shared.files.copying = true;
+        let r = self.save_not_export(id, path);
+        self.shared.files.copying = false;
+        r
+    }
+    /// Saves the first tab with changes; each save goes on with the next one.
+    pub(in crate::ui) fn save_all(&mut self) -> Option<WindowCommand> {
+        if let Some(i) = self.tabs.iter().position(|p| p.is_modified() || p.cell.is_some()) {
+            self.choose(i);
+            if !self.confirm_cell(0, 0) {
+                return None;
+            }
+            if self.tabs.get(i).is_some_and(|p| p.is_modified()) {
+                return self.save(After::SaveAll);
+            }
+            return self.save_all();
+        }
+        let back = self.shared.files.back.take();
+        if let Some(i) = self.tabs.iter().position(|p| Some(p.id) == back) {
+            self.choose(i);
+        }
+        self.notify("Todo guardado");
+        None
+    }
+    /// Closes every tab, asking about those with changes.
+    pub(in crate::ui) fn close_all(&mut self) -> Option<WindowCommand> {
+        while let Some(i) = self.tabs.iter().position(|p| p.cell.is_some()) {
+            self.choose(i);
+            if !self.confirm_cell(0, 0) {
+                return None;
+            }
+        }
+        if let Some(i) = self.tabs.iter().position(|p| p.is_modified()) {
+            self.choose(i);
+            self.ask_save(Action::DontSave(After::CloseAll), Action::SaveThen(After::CloseAll));
+            return None;
+        }
+        while !self.tabs.is_empty() {
+            self.close(self.tabs.len() - 1);
+        }
+        None
+    }
+    fn ask_reload(&mut self) {
+        let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && !p.path.as_os_str().is_empty()) else { return };
+        if !p.is_modified() && p.cell.is_none() {
+            return self.reload();
+        }
+        if !p.path.is_file() {
+            p.note = Some("El archivo ya no está en su sitio".into());
+            return;
+        }
+        let text = trf!("¿Volver a la versión guardada de «{}»?", p.title);
+        self.prompt = Some(Prompt {
+            de: Some(p.id),
+            text,
+            detail: "Se pierden los cambios que no has guardado.".into(),
+            // The first one is what Enter does.
+            buttons: vec![("Cancelar", Action::Cancelled), ("Volver a la versión guardada", Action::Shared(Cmd::File(Op::Revert)))],
+        });
+    }
+    fn revert(&mut self) {
+        let Some(p) = self.tabs.get(self.current).filter(|p| !p.is_loading) else { return };
+        let id = p.id;
+        self.internal = None;
+        self.reread();
+        // The copy kept in case of a crash stays until the document is saved or closed.
+        if let Some(new) = self.tabs.get(self.current).map(|p| p.id).filter(|n| *n != id) {
+            self.inherit_copy(id, new);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::tests::Bench;
+    use super::*;
+
+    fn file(o: Op) -> Action {
+        Action::Shared(Cmd::File(o))
+    }
+    fn write(b: &mut Bench, s: &str) {
+        for c in s.chars() {
+            b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+        }
+        b.paint();
+    }
+    #[test]
+    fn a_copy_leaves_the_tab_alone() {
+        let d = testdir::TempDir::new("copy");
+        std::fs::create_dir_all(&d).unwrap();
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        write(&mut b, "uno");
+        let id = b.app.tabs[0].id;
+        b.app.save_to(id, d.join("a.docx"));
+        write(&mut b, "dos");
+        let Some(WindowCommand::SaveAs { purpose, .. }) = b.app.make(file(Op::SaveCopy)) else { panic!() };
+        let before = std::fs::read(d.join("a.docx")).unwrap();
+        b.app.handle_event(purpose.answer(id, Some(d.join("b.docx"))));
+        let p = &b.app.tabs[0];
+        assert!(p.is_modified() && p.path.ends_with("a.docx") && p.title == "a.docx", "{:?}", p.note);
+        assert_eq!(std::fs::read(d.join("a.docx")).unwrap(), before);
+        // The copy has the changes.
+        let e = document::edit::Editor::new(std::fs::read(d.join("b.docx")).unwrap()).unwrap();
+        assert_eq!(e.logical(e.start().p), "unodos");
+        // Over itself, no.
+        b.app.handle_event(SavePurpose::Copy.answer(id, Some(d.join("a.docx"))));
+        assert_eq!(std::fs::read(d.join("a.docx")).unwrap(), before);
+        // And the next one that is saved is really saved.
+        assert_eq!(b.key(Key::Char('s'), true), None);
+        assert!(!b.app.tabs[0].is_modified());
+    }
+    #[test]
+    fn saves_and_closes_all() {
+        let d = testdir::TempDir::new("all");
+        std::fs::create_dir_all(&d).unwrap();
+        let mut b = Bench::new();
+        for n in ["a.docx", "b.docx"] {
+            b.app.make(Action::NewDocument);
+            let id = b.app.tabs.last().unwrap().id;
+            b.app.save_to(id, d.join(n));
+            write(&mut b, "x");
+        }
+        b.app.make(Action::NewDocument);
+        write(&mut b, "nuevo");
+        let id = b.app.tabs[2].id;
+        // The new one has to be given a name, and then it goes on.
+        let Some(WindowCommand::SaveAs { purpose, id: asked, .. }) = b.app.make(file(Op::SaveAll)) else { panic!() };
+        assert_eq!(asked, id);
+        assert!(!b.app.tabs[0].is_modified() && !b.app.tabs[1].is_modified());
+        b.app.handle_event(purpose.answer(id, Some(d.join("c.docx"))));
+        assert!(b.app.tabs.iter().all(|p| !p.is_modified()));
+        write(&mut b, "y");
+        b.app.make(file(Op::CloseAll));
+        assert!(b.app.tabs.len() == 3 && b.app.prompt.is_some());
+        b.key(Key::Esc, false);
+        assert_eq!(b.app.tabs.len(), 3, "cancelled");
+        b.app.make(file(Op::CloseAll));
+        b.paint();
+        b.action(Action::DontSave(After::CloseAll));
+        assert!(b.app.tabs.is_empty());
+    }
+    #[test]
+    fn back_to_what_was_saved() {
+        let d = testdir::TempDir::new("revert");
+        std::fs::create_dir_all(&d).unwrap();
+        for (new, ext) in [(Action::New, "xlsx"), (Action::NewDocument, "docx"), (Action::Impress(crate::ui::impress::Op::NewPresentation), "pptx")] {
+            let mut b = Bench::new();
+            b.app.make(new);
+            let id = b.app.tabs[0].id;
+            b.app.save_to(id, d.join(format!("a.{ext}")));
+            assert!(!b.app.tabs[0].is_modified(), "{ext}");
+            if ext == "pptx" {
+                b.key(Key::Char('m'), true);
+            } else {
+                write(&mut b, "7");
+                b.key(Key::Enter, false);
+            }
+            assert!(b.app.tabs[0].is_modified(), "{ext}");
+            b.app.make(file(Op::Reload));
+            assert!(b.app.prompt.is_some());
+            b.key(Key::Esc, false);
+            assert!(b.app.tabs[0].is_modified() && !b.app.is_loading());
+            // Enter does not discard anything.
+            b.app.make(file(Op::Reload));
+            b.key(Key::Enter, false);
+            assert!(b.app.prompt.is_none() && b.app.tabs[0].is_modified() && !b.app.is_loading());
+            // If the file cannot be read, what was written is still there.
+            let path = d.join(format!("a.{ext}"));
+            let good = std::fs::read(&path).unwrap();
+            std::fs::write(&path, &good[..good.len() / 2]).unwrap();
+            b.app.make(file(Op::Reload));
+            b.paint();
+            b.action(file(Op::Revert));
+            b.wait();
+            let p = &b.app.tabs[0];
+            assert!(p.is_modified() && p.note.is_some() && !matches!(p.view, View::Error(_) | View::Foreign(_)), "{ext}");
+            std::fs::write(&path, good).unwrap();
+            b.app.make(file(Op::Reload));
+            b.paint();
+            b.action(file(Op::Revert));
+            b.wait();
+            assert!(!b.app.tabs[0].is_modified(), "{ext}");
+        }
+    }
+}

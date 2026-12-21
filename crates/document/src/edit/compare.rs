@@ -32,7 +32,16 @@ impl Editor {
         if p.version != self.version() {
             return Err("el documento ha cambiado mientras se comparaba: repítelo".into());
         }
-        let r = self.step(sel, false, |e| {
+        let r = self.put_patch_ops(sel, p, None)?;
+        Ok(self.next_change(self.start(), 1).map_or(r, |s| (s.0, s.0)))
+    }
+    /// The only piece of a patch goes where `put` says, which tells the paragraph of the cursor.
+    pub(super) fn put_patch(&mut self, sel: Selection, p: Patch, put: impl FnOnce(&mut Editor, Vec<Child>) -> R<Option<u32>>) -> R<Selection> {
+        self.put_patch_ops(sel, p, Some(Box::new(put)))
+    }
+    #[allow(clippy::type_complexity)]
+    fn put_patch_ops<'f>(&mut self, sel: Selection, p: Patch, put: Option<Box<dyn FnOnce(&mut Editor, Vec<Child>) -> R<Option<u32>> + 'f>>) -> R<Selection> {
+        self.step(sel, false, |e| {
             if p.accept {
                 e.resolve_parts(true);
             }
@@ -51,6 +60,19 @@ impl Editor {
                 })
             };
             e.bring(p.brought, &mut ready)?;
+            if let Some(put) = put {
+                let mut new = p.ops.into_iter().next().map(|o| o.new).unwrap_or_default();
+                for h in &mut new {
+                    if let Child::E(x) = h {
+                        ready(e, x);
+                    }
+                }
+                let target = put(e, new)?;
+                e.pending.all = true;
+                e.reread()?;
+                let s = target.filter(|p| e.exists(TextPos { p: *p, i: 0 })).map_or(sel.1, |p| TextPos { p, i: e.len(p) });
+                return Ok((s, s));
+            }
             for mut o in e.gather(p.ops).into_iter().rev() {
                 for h in &mut o.new {
                     if let Child::E(x) = h {
@@ -63,8 +85,7 @@ impl Editor {
             e.reread()?;
             let s = if e.exists(sel.1) { sel.1 } else { e.start() };
             Ok((s, s))
-        })?;
-        Ok(self.next_change(self.start(), 1).map_or(r, |s| (s.0, s.0)))
+        })
     }
     /// With linked controls every replacement looks at the whole document: one for each container.
     fn gather(&self, v: Vec<Op>) -> Vec<Op> {

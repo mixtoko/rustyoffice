@@ -28,12 +28,12 @@
 | App | For | Opens and saves |
 |---|---|---|
 | **RustyWriter** | text documents | `.docx`, `.docm`, `.dotx`, `.txt`, `.md`, `.html` |
-| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.csv`, `.tsv`, `.tab` |
+| **RustyCalc** | spreadsheets | `.xlsx`, `.xlsm`, `.xltx`, `.xlsb`, `.csv`, `.tsv`, `.tab` |
 | **RustyImpress** | presentations | `.pptx`, `.pptm`, `.ppsx`, `.potx`, `.odp` |
 | **RustyDraw** | drawings and diagrams | `.odg` (also opens `.otg` and `.fodg`) |
 | **RustyOffice** | launcher | new document, open, recent files |
 
-Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates) and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed. Shapes, charts and pivot tables cross between both families, and old `.xls` files bring their pictures, shapes, charts, conditional formatting and validation.
+Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.rtf` open in the matching app through an in-memory translation and can be edited; saving one offers the modern format instead of overwriting it. OpenDocument files (`.odt`, `.ods`, `.odp`, `.odg`) open and save through the same in-memory translation; whatever cannot be translated opens through LibreOffice, if it is installed. Shapes, charts and pivot tables cross between both families, and old `.xls` files bring their pictures, shapes, charts, conditional formatting and validation.
 
 <p align="center"><img src="docs/images/launcher.png" width="640" alt="The RustyOffice launcher with recent files"></p>
 
@@ -89,18 +89,20 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Lists to choose from a library of bullets and numbers or made to measure level by level, and numbered headings (1, 1.1, 1.1.1, "Chapter 1"...) tied to the heading styles, kept in DOCX and ODT.
 - Rulers (View > Rulers, Ctrl+Shift+R), in centimetres or inches: drag margins, indents and tab stops; click to add a tab stop, drag it off to remove it, double-click for the exact measures.
 - Formatting marks (Ctrl+F10): paragraph ends, spaces, tabs, line and page breaks, on screen only.
-- Tables: rows and columns, merge and split, borders, shading, header rows, sorting, column widths by dragging, text to table and back, table properties (width, alignment, indent, repeated header, rows kept whole), AutoFormat with built-in looks, split and join tables.
+- Tables: rows and columns, merge and split, columns added and removed through merged cells, exact widths and heights, columns and rows shared out evenly, borders side by side with their line, thickness and colour, shading, header rows, sorting, column widths by dragging, text to table and back, table properties (width, alignment, indent, repeated header, rows kept whole), AutoFormat with built-in looks, split and join tables.
 - Formulas in table cells (`=SUM(ABOVE)`, `=A2*B3`, AVERAGE, MIN, MAX, COUNT, ROUND...) with number formats, updated on demand; kept as Word fields and as LibreOffice table formulas.
 - Images and shapes: select, move, resize, rotate, wrapping, border, crop, alt text, text boxes; exact position against the page, margin or text, and text on both sides, only before, only after or on the wider side.
 - Page, column and section breaks; page setup, including columns and page colour.
-- Page Format dialog per section: paper size (or custom), orientation, margins, header and footer distance, page number format and start, vertical alignment; so a landscape page in the middle of a document is a section break away.
+- Page Format dialog per section: paper size (or custom), orientation, margins, header and footer distance, page number format and start, vertical alignment; "Rotate the Page of the Selection" in the page menu turns some paragraphs sideways in one step. Up to 12 columns, equal or each with its width. Insert > Document brings in a whole DOCX, ODT, DOC or RTF.
 - Different odd and even headers and footers, "Page X of Y" in one step, page borders, a line between columns and a text watermark (saved as Word and LibreOffice do).
 - Line spacing (multiple, exact, at least), keep lines together and page break before, a Tabs dialog with leaders, and restart, continue or start numbering at N.
 - Captions (Figure, Table, Equation, Drawing) numbered with SEQ fields, and a table of figures with page numbers and links.
 - A navigator (Ctrl+F5) with headings, tables, images, comments and bookmarks that also moves whole chapters.
 - Headers and footers edited in place (double-click) with page number, page count and date fields.
 - Track changes (shown like LibreOffice, recorded with Ctrl+Shift+C, accept or reject one or all), comparing two versions of a document, merging reviewed copies, and comments in the margin (add, reply, edit, resolve, delete).
-- Footnotes and endnotes, table of contents, hyperlinks (Ctrl+click opens web and mail links), bookmarks and cross-references, special characters.
+- Footnotes and endnotes with their numbering, hyperlinks (Ctrl+click opens web and mail links), bookmarks, special characters.
+- Cross-references to headings, captions, notes and numbered paragraphs, by text, number or page; a table of contents with its title, levels, leader and links; citations and a bibliography (APA or IEEE) from sources shared with Word and LibreOffice. F9 updates them all, also the ones other programs made.
+- Drag the selected text to move it, with Ctrl to copy it. AutoText (Ctrl+F3): keep a selection under a name and write it anywhere by its name.
 - Word count in the status bar; find and replace with match case and whole words.
 - Paste with formatting from other applications (HTML) and copy as HTML, with tables as real tables both ways; a chosen picture copies as an image; Save As plain text or HTML.
 - Drop caps; automatic hyphenation and a thesaurus (Ctrl+F7) with LibreOffice's hyphenation and MyThes dictionaries; line numbering; columns of different widths; a picture watermark.
@@ -162,11 +164,16 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 - Slides with shapes, tables, charts, SmartArt, gradients and images.
 - A thumbnail panel: new slide from a master layout, change a slide's layout, duplicate, delete, hide, reorder by dragging. A slide sorter (grid of thumbnails, drag to reorder); Ctrl and Shift pick several slides to drag, duplicate, delete or hide together, and hidden slides are greyed and skipped in the show.
 - View > Master edits masters and layouts on the canvas, with undo. Design > Background (colour, picture or none, for one slide or all) and Design > Colours and Fonts (eight built-in designs written to the theme).
+- Several masters: add, duplicate, rename and delete masters and layouts (right click on the master panel).
+- Import slides from another presentation (all or some, with their design or with yours), copy slides between windows with Ctrl+C and Ctrl+V, a photo album from a set of pictures, and a summary slide with the titles.
 - Insert > Header and Footer: automatic or fixed date, slide number and footer text, optionally not on the title slide.
+- Date, time and slide number as fields anywhere in a text.
 - Shapes: select, move, resize, rotate with a handle or by 90°, group and ungroup, copy and paste between slides and between RustyImpress and RustyDraw windows (still editable), front and back, fill and outline. Copied shapes also go to other programs as a transparent PNG, and with nothing chosen the slide copies as a picture.
 - Position, Size and Effects (F4): exact position, size and rotation with an optional fixed ratio, text margins, autofit, columns, wrapping and vertical alignment, shadow, transparency and rounded corners. Pictures crop with the mouse or by numbers.
 - Bring forward and send backward one step, the format brush on shapes and texts, duplicate with an offset (Ctrl+D repeats the last one) or several copies at once.
-- In-place text with formatting, bullets and numbering to choose from, levels, line and paragraph spacing, indents, and every character format of the documents (superscript, small capitals, spacing, kinds of underline, highlight, letter case); text boxes, images, basic shapes.
+- Bézier curves, polygons and polylines, drawn by clicking and dragging. Edit Points (F8) moves, adds and deletes points, makes them corner, smooth or symmetric, and opens or closes the curve; any shape converts to a curve. Merge, subtract, intersect or combine shapes.
+- Align, distribute and give the same width or height; snap to a grid, to other shapes and to fixed guides, which are dragged with the mouse and saved in PPTX, ODP and ODG.
+- In-place text with formatting, bullets and numbering to choose from, levels, line and paragraph spacing, indents, and every character format of the documents (superscript, small capitals, spacing, kinds of underline, highlight, letter case); text boxes, images (which can be replaced by another in the same place), and a library of about 120 shapes with search by name.
 - Tables: write in the cells, Tab to the next one, insert and delete rows and columns, merge and split cells, even rows and columns, table styles with their options, and borders, fill and margins for the chosen cells (drag or Shift+click).
 - Links to web pages, other slides and moves of the show (next, last viewed, end…) on text and on whole objects, followed during the show.
 - Slide comments: add, edit, delete and go from one to another.
@@ -178,7 +185,7 @@ Slides with shapes, tables, charts, SmartArt, gradients and images; transitions 
 - Full-screen presentation with 21 kinds of transition (fade, push, wipe, cover, split, blinds, comb, wheel, newsflash…), the common PowerPoint entrance, exit and emphasis effects with their directions, and motion paths: straight lines, arcs, curves, shapes or drawn by hand. Effects start on click, with the previous one or after it. Slides can advance on click or after 2 to 60 seconds.
 - During the show: a number and Enter jumps to that slide, Home/End, the mouse wheel, B or W for a black or white screen, L for a laser pointer, a right-click menu (next, previous, go to slide, end); the cursor hides after 3 s; Esc ends.
 - Presenter console with the current and next slides, speaker notes in an adjustable size, a timer with pause and reset, the clock, the slide counter and a strip of thumbnails to jump. With two monitors the show goes full screen on one and the console on the other (they can be swapped); with one, C switches between them.
-- Shortcuts: Ctrl+M new slide, Ctrl+D duplicate, arrows nudge (Ctrl for fine steps), Tab and Shift+Tab change the list level, F2 or Enter edits the selected shape's text, Ctrl+wheel or Ctrl+plus/minus zoom (Ctrl+0 fits), F4 position and size, Ctrl+Shift+PgUp/PgDn one step forward or back, Shift+F3 duplicates with options (while writing, changes the case), Ctrl+Alt+K link, Ctrl+Alt+C comment, F5 presents.
+- Shortcuts: Ctrl+M new slide, Ctrl+D duplicate, arrows nudge (Ctrl for fine steps), Tab and Shift+Tab change the list level, F2 or Enter edits the selected shape's text, Ctrl+wheel or Ctrl+plus/minus zoom (Ctrl+0 fits), F4 position and size, F8 edits points, Ctrl+Shift+PgUp/PgDn one step forward or back, Shift+F3 duplicates with options (while writing, changes the case), Ctrl+Alt+K link, Ctrl+Alt+C comment, F5 presents.
 </details>
 
 ![The presenter console: current and next slide, notes, timer and thumbnails](docs/images/impress-presenter.png)
@@ -193,10 +200,11 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 
 - Pages with a thumbnail panel (add, duplicate, delete, reorder); File > Page for name, size (A3, A4, A5, Letter, Legal, 16:9 or custom) and orientation.
 - Tools for lines, arrows, connectors (standard elbow, straight and curved) that stay glued to their shapes when these move, freehand lines (closed when they end where they began), dimension lines, text boxes and images.
-- A shape gallery with about 100 shapes: basic shapes, symbols, block arrows, flowchart, callouts and stars.
+- Curves, polygons, point editing and combining shapes, as in RustyImpress; own glue points on any shape for the connectors (right click).
+- A shape gallery with about 120 shapes: basic shapes, symbols, block arrows, flowchart, callouts and stars.
 - Fills: plain colour, linear and radial gradients, hatches and transparency.
 - Layers: show or hide, lock, add, and move shapes between them (kept in ODG).
-- Rulers in centimetres, snap to other shapes and to the page with guide lines.
+- Rulers in centimetres, snap to other shapes and to the page with guide lines; fixed guides, dragged from the rulers.
 - Line width, dash and arrowheads, fill and outline colour, rotation with a handle or by 90°, flips, grouping, align and distribute, snap to grid (also 15° rotation steps).
 - Zoom with Ctrl+wheel and scrolling, undo and redo for everything.
 - Saves ODG; exports PDF (all pages), and the current page or the selection as PNG or SVG; Insert > Image also takes SVG files as editable shapes.
@@ -207,7 +215,14 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **Export as PDF:** searchable text, with options for page range, odd or even pages, lossless or JPEG images at 75 to 600 dpi, bookmarks from headings, sheets or slides, active links (web and table of contents jumps), comments as PDF notes, in the margin or at the end, PDF/A-2b, title, author, subject and keywords, and passwords to open and for permissions (AES-256). The options are remembered; the passwords never are.
 - **Printing (Ctrl+P):** an in-app dialog with the CUPS printer and its state, copies and collation, page range (all, current, selection or "1-3, 5"), odd or even pages, reverse order, greyscale, duplex on the long or short edge or one side at a time, orientation, paper size, 1 to 16 pages per sheet, brochures, and a live preview. RustyWriter prints comments in the margin, at the end or on their own. RustyCalc prints the selection, the active sheet or the whole workbook, keeping the print area and repeated title rows; RustyImpress prints slides, notes pages, handouts with 1 to 9 slides per page, or the outline. Without CUPS or printers, it opens the PDF in your viewer.
 - **Recovery and templates:** recovery copies of unsaved work (offered back after a crash) and optional autosave; File > New from template, with built-in letter, CV, report, fax, invoice, quote, monthly budget, weekly timetable and blank presentations, plus your own from the XDG templates folder; File > Save as template.
-- **Find and replace** with match case, whole words and regular expressions (Alt+C, Alt+W, Alt+R), and **Find All** with a list of every match and where it is.
+- **View:** zoom to the page width, the whole page or an exact percentage (the last one is remembered), two, three or four pages side by side in RustyWriter, Ctrl+wheel, and full screen editing with Ctrl+Shift+J.
+- **Files:** save a copy, save all, close all, reload or go back to the saved version, and recent documents with preview and pinned ones first.
+- **Command palette** (Shift+Esc): find any menu command by its name. Ctrl+Shift+Y repeats the last command.
+- **Form fields** in DOCX and ODT: fill in check boxes, lists, dates and text (content controls and the old form fields), going from one to the next with Tab, also in documents protected as forms; Insert > Form Fields makes them.
+- **Links to files** ask before opening, and never open programs or network paths.
+- **Send by email** (File menu): your mail program opens with a copy attached, and you send it.
+- **QR codes** as pictures, made on your computer.
+- **Find and replace** with match case, whole words and regular expressions (Alt+C, Alt+W, Alt+R), by format and by style (Alt+F: font, size, colour, bold, italic, underline, strikethrough, paragraph or cell style), and **Find All** with a list of every match and where it is.
 - **Passwords:** opens password-protected docx, xlsx and pptx (Agile and Standard encryption) and odt, ods, odp and odg (AES with PBKDF2 or Argon2id, and the old Blowfish), and old `.doc`, `.xls` and `.ppt` (XOR, RC4 and RC4 CryptoAPI; saved as docx, xlsx or pptx with the same password); keeps them encrypted with the same password when saving, and offers File > Save with Password… and File > Remove Password. Documents with a password to modify, or recommended read-only, open read-only (docx, xlsx, pptx, OpenDocument, `.doc` and `.xls`) until you type it or choose to edit; Save As makes an unrestricted copy, and both can be set or removed when saving. Passwords are never stored, and protected documents never get plaintext copies: recovery copies and autosave are encrypted with the same password, print previews are removed with the document, and copies in plain formats are asked about first.
 - **File > Properties:** title, subject, author, keywords, comments, category, dates and statistics, saved in the file's metadata.
 - **Clipboard:** copy offers every format another program may want (text, HTML, PNG, editable shapes) and makes each one only when it is pasted; images from other programs paste into documents, cells and slides. Works on Wayland, X11, Windows and macOS; the middle-click selection (PRIMARY) works on X11 and on Wayland compositors that have it, in documents, text boxes and text fields.
@@ -276,9 +291,10 @@ On Windows and macOS, `cargo build --release -p app` builds `target/release/rust
 
 ## Status and roadmap
 RustyOffice is an alpha: it is used for real documents every day, but expect rough edges. Things that do not work yet:
-- Macros are kept when saving, but never run. The "password to modify" of old `.ppt` files is not read.
+- Macros are kept when saving (except those of `.xlsb` and the old binary formats), but never run. The "password to modify" of old `.ppt` files is not read.
 - OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
 - RustyCalc's function help and argument names exist only in Spanish and English; other languages show the English help. Indian thousands grouping (lakhs) is not supported.
+- Find by format finds text with a format, but replacing only changes the text, not the format. Links to files are not kept in slides.
 - Windows and macOS builds are new and less tested than Linux.
 
 ## Contributing

@@ -2601,6 +2601,186 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Delete
 tecla::AvPág	PgDn
+# Commands every application has: zoom, files, forms, links, mail, find by format, QR, palette
+El archivo del enlace no existe	O ficheiro da ligação não existe
+Este enlace no se abre por seguridad: el archivo es un programa	Esta ligação não é aberta por segurança: o ficheiro é um programa
+Este enlace no se abre por seguridad: la ruta no es normal	Esta ligação não é aberta por segurança: o caminho não é normal
+Este enlace no se abre por seguridad: lleva a otro equipo de la red	Esta ligação não é aberta por segurança: leva a outro computador da rede
+Este enlace no se abre por seguridad: solo se abren documentos, imágenes, sonido y vídeo	Esta ligação não é aberta por segurança: só se abrem documentos, imagens, som e vídeo
+Guarda antes el documento: el enlace depende de su carpeta	Guarde primeiro o documento: a ligação depende da sua pasta
+No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado	Não foi possível abrir um programa de correio: verifique se há um instalado e predefinido
+Código QR…	Código QR…
+Insertar código QR…	Inserir código QR…
+Copia guardada en {}	Cópia guardada em {}
+Buscar una orden	Procurar um comando
+Pantalla completa	Ecrã inteiro
+Repetir la última orden	Repetir o último comando
+Buscar una orden…	Procurar um comando…
+El enlace del documento lleva a este archivo de tu equipo.	A ligação do documento leva a este ficheiro do seu computador.
+¿Abrir este archivo?	Abrir este ficheiro?
+Ábrelo solo si te fías de quien te ha dado el documento.	Abra-o só se confia em quem lhe deu o documento.
+Cerrar todo	Fechar tudo
+Enviar por correo…	Enviar por correio…
+Guardar todo	Guardar tudo
+Guardar una copia…	Guardar uma cópia…
+La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	A cópia de um CSV é outro CSV: para o passar a livro, use Guardar como
+Recargar	Recarregar
+Se pierden los cambios que no has guardado.	Perdem-se as alterações que não guardou.
+Todo guardado	Tudo guardado
+Una copia va en otro archivo: para este, usa Guardar	Uma cópia vai para outro ficheiro: para este, use Guardar
+Volver a la versión guardada	Voltar à versão guardada
+Volver a la versión guardada…	Voltar à versão guardada…
+¿Volver a la versión guardada de «{}»?	Voltar à versão guardada de «{}»?
+Buscar por formato	Procurar por formato
+Como en el cursor	Como no cursor
+Cualquier formato	Qualquer formato
+El tamaño no es un número	O tamanho não é um número
+Indiferente	Indiferente
+Letra	Letra
+Campo siguiente	Campo seguinte
+Casilla	Caixa
+Cuadro combinado…	Caixa de combinação…
+Escribe al menos una opción	Escreva pelo menos uma opção
+Eso no es una fecha	Isso não é uma data
+Hoy	Hoje
+Lista desplegable	Lista pendente
+Lista desplegable…	Lista pendente…
+No hay campos que rellenar	Não há campos para preencher
+Opciones, una en cada línea	Opções, uma por linha
+Propiedades del campo	Propriedades do campo
+Propiedades del campo…	Propriedades do campo…
+Quitar el campo	Retirar o campo
+Salir de pantalla completa	Sair do ecrã inteiro
+Abriendo el programa de correo…	A abrir o programa de correio…
+Correo preparado: revísalo y envíalo tú	Mensagem pronta: reveja-a e envie-a
+No se ha podido preparar la copia	Não foi possível preparar a cópia
+Archivo	Ficheiro
+Ayuda	Ajuda
+Ejecutar	Executar
+Herramientas	Ferramentas
+Ninguna orden se llama así	Nenhum comando se chama assim
+Alta (25 %)	Alta (25%)
+Baja (7 %)	Baixa (7%)
+Código QR	Código QR
+Es demasiado largo para un código QR	É demasiado longo para um código QR
+Escribe el texto o la dirección del código	Escreva o texto ou o endereço do código
+Media (15 %)	Média (15%)
+Máxima (30 %)	Máxima (30%)
+Resistencia a manchas y dobleces	Resistência a manchas e dobras
+Texto o dirección web	Texto ou endereço web
+Documentos recientes	Documentos recentes
+Fijar en la lista (espacio)	Fixar na lista (espaço)
+Quitar de la lista (Supr)	Retirar da lista (Del)
+Quitar de los fijados	Desafixar
+Sin vista previa	Sem pré-visualização
+Todavía no hay nada que repetir	Ainda não há nada para repetir
+Ajustar a la selección	Ajustar à seleção
+Ajustar al ancho	Ajustar à largura
+Ancho de los datos	Largura dos dados
+Ancho de página	Largura da página
+Cuatro páginas	Quatro páginas
+Dos páginas	Duas páginas
+El zoom va del 25 al 400 %	O zoom vai de 25 a 400%
+Otro porcentaje…	Outra percentagem…
+Página entera	Página inteira
+Todos los datos	Todos os dados
+Tres páginas	Três páginas
+Una página	Uma página
+Recientes…	Recentes…
+Buscar por formato y estilo (Alt+F)	Procurar por formato e estilo (Alt+F)
+Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Formulário protegido: clique num campo, ou Tab para ir para o seguinte
+Campos de formulario…	Campos de formulário…
+Escribe aquí	Escreva aqui
+# Curves, guides, masters and slides from elsewhere
+Campo…	Campo…
+Curvas y puntos…	Curvas e pontos…
+Más formas…	Mais formas…
+Abrir la curva aquí	Abrir a curva aqui
+Añadir un punto	Adicionar um ponto
+Cerrar la curva	Fechar a curva
+Convertir en curva	Converter em curva
+Curva	Curva
+Curvas, polígonos, puntos y combinar formas	Curvas, polígonos, pontos e combinar formas
+Elige dos formas o más	Escolha duas ou mais formas
+Elige una forma para editar sus puntos	Escolha uma forma para editar os seus pontos
+Eliminar los puntos	Eliminar os pontos
+Igualar altos	Igualar alturas
+Igualar anchos	Igualar larguras
+Igualar anchos y altos	Igualar larguras e alturas
+Intersecar	Intersetar
+Polilínea	Polilinha
+Polígono	Polígono
+Pulsa para poner puntos; doble clic o Intro para terminar, Esc para dejarlo	Clique para pôr pontos; duplo clique ou Enter para terminar, Esc para desistir
+Punto de esquina	Ponto de canto
+Punto simétrico	Ponto simétrico
+Punto suave	Ponto suave
+Segmento curvo	Segmento curvo
+Segmento recto	Segmento reto
+Terminar de editar puntos	Terminar de editar pontos
+Unir	Unir
+Cambiar el nombre	Mudar o nome
+Cambiar el nombre…	Mudar o nome…
+Conservar su diseño	Manter o seu design
+Diapositiva resumen	Diapositivo de resumo
+Duplicar este diseño	Duplicar este esquema
+Duplicar este patrón	Duplicar este modelo global
+Elige alguna diapositiva	Escolha algum diapositivo
+Elige antes una imagen	Escolha primeiro uma imagem
+Eliminar este diseño	Eliminar este esquema
+Eliminar este patrón	Eliminar este modelo global
+Esa presentación no tiene diapositivas	Essa apresentação não tem diapositivos
+Escribe números del 1 al {}, como «1-3, 5»	Escreva números de 1 a {}, como «1-3, 5»
+Importar	Importar
+Importar diapositivas…	Importar diapositivos…
+Importar diapositivas	Importar diapositivos
+Imágenes en cada diapositiva	Imagens em cada diapositivo
+No se ha cambiado la imagen: {}	A imagem não foi alterada: {}
+No se puede importar: {}	Não é possível importar: {}
+Patrón nuevo	Modelo global novo
+Poner el nombre debajo	Pôr o nome por baixo
+Resumen	Resumo
+ninguno de esos archivos es una imagen que se pueda usar	nenhum desses ficheiros é uma imagem que se possa usar
+no se ha podido leer	não foi possível ler
+son demasiadas imágenes para un álbum	são demasiadas imagens para um álbum
+{} archivos no se han podido leer	Não foi possível ler {} ficheiros
+{} imágenes	{} imagens
+Álbum de fotos…	Álbum de fotografias…
+Álbum de fotos	Álbum de fotografias
+Almacenamiento fuera de línea	Armazenamento offline
+Arco	Arco
+Banda diagonal	Faixa diagonal
+Cinta magnética	Fita magnética
+Cuarto de círculo	Quarto de círculo
+Datos almacenados	Dados armazenados
+Dodecágono	Dodecágono
+Dos esquinas cortadas	Dois cantos cortados
+Dos esquinas redondeadas	Dois cantos arredondados
+Esquina en L	Canto em L
+Esquinas opuestas cortadas	Cantos opostos cortados
+Esquinas opuestas redondeadas	Cantos opostos arredondados
+Flecha a la izquierda y arriba	Seta para a esquerda e para cima
+Flecha a los lados y arriba	Seta para os lados e para cima
+Medio marco	Meia moldura
+Onda doble	Onda dupla
+Pantalla	Ecrã
+Placa	Placa
+Tambor magnético	Tambor magnético
+Una esquina redondeada	Um canto arredondado
+Una esquina redondeada y otra cortada	Um canto arredondado e outro cortado
+Varios documentos	Vários documentos
+Guía horizontal nueva	Guia horizontal nova
+Guía vertical nueva	Guia vertical nova
+Guías	Guias
+Quitar las guías	Remover as guias
+Patrones…	Modelos globais…
+Rejilla y guías…	Grelha e guias…
+Añadir un punto de adhesión aquí	Adicionar um ponto de colagem aqui
+Cambiar imagen…	Mudar imagem…
+Combinar formas…	Combinar formas…
+Quitar los puntos de adhesión	Remover os pontos de colagem
+No hay ninguna forma con ese nombre	Não há nenhuma forma com esse nome
+{} formas	{} formas
+Editar puntos	Editar pontos
 Celdas ▾	Células ▾
 Alto de fila…	Altura da linha…
 Alto óptimo	Altura ideal
@@ -2727,3 +2907,97 @@ no hay páginas impares entre las elegidas	não há páginas ímpares entre as e
 no hay páginas pares entre las elegidas	não há páginas pares entre as escolhidas
 un archivo PDF/A no puede llevar contraseña	um ficheiro PDF/A não pode ter palavra-passe
 {} ppp	{} PPP
+# References, tables and sections of the text documents
+Documento insertado	Documento inserido
+Insertar un documento	Inserir um documento
+Leyendo {}…	A ler {}…
+No se ha podido insertar {}: {}	Não foi possível inserir {}: {}
+Actualizar índices y referencias	Atualizar índices e referências
+Texto automático	Texto automático
+Texto automático…	Texto automático…
+Documento…	Documento…
+Más columnas…	Mais colunas…
+Índices, referencias y citas…	Índices, referências e citações…
+Elige un texto automático	Escolha um texto automático
+Eliminar de la lista	Eliminar da lista
+Esa selección no se puede guardar como texto automático	Essa seleção não pode ser guardada como texto automático
+Escribe un nombre de hasta {} letras	Escreva um nome com até {} letras
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Guardado: escreva {} e prima Ctrl+F3 para o inserir
+Guardar como texto automático	Guardar como texto automático
+No caben más textos automáticos	Não cabem mais textos automáticos
+No hay textos automáticos: selecciona un texto y repite para guardarlo	Não há textos automáticos: selecione um texto e repita para o guardar
+No se han podido guardar los textos automáticos: {}	Não foi possível guardar os textos automáticos: {}
+Qué hacer	O que fazer
+     Girar la página de la selección	     Rodar a página da seleção
+Artículo de prensa	Artigo de imprensa
+Artículo de revista	Artigo de revista
+Autores (apellido, nombre)	Autores (apelido, nome)
+Bibliografía	Bibliografia
+Campos cambiados: {}. Índices: {}	Campos alterados: {}. Índices: {}
+Campos cambiados: {}. Índices: {}. Referencias a algo que ya no está: {}	Campos alterados: {}. Índices: {}. Referências a algo que já não existe: {}
+Capítulo de un libro	Capítulo de um livro
+Cita	Citação
+Cita…	Citação…
+Ciudad	Cidade
+Con enlace a cada título	Com ligação a cada título
+Con enlace al destino	Com ligação ao destino
+Dirección web	Endereço web
+Edición	Edição
+Editorial	Editora
+Elige un elemento de la lista	Escolha um elemento da lista
+Escribe el título de la fuente	Escreva o título da fonte
+Ese título no está numerado	Esse título não está numerado
+Estilo de las citas	Estilo das citações
+Etiqueta y número	Etiqueta e número
+Fuente nueva	Nova fonte
+Fuente nueva…	Nova fonte…
+Fuentes bibliográficas	Fontes bibliográficas
+Fuentes bibliográficas…	Fontes bibliográficas…
+Guiones	Traços
+Leyenda completa	Legenda completa
+Modificar la fuente	Modificar a fonte
+Niveles de título	Níveis de título
+No hay títulos, leyendas, notas ni párrafos numerados a los que apuntar	Não há títulos, legendas, notas nem parágrafos numerados a que se referir
+Notas al final	Notas de fim
+Notas al pie	Notas de rodapé
+Numeración de las notas…	Numeração das notas…
+Numeración de las notas	Numeração das notas
+Número completo	Número completo
+Ponencia de un congreso	Comunicação de um congresso
+Páginas (opcional)	Páginas (opcional)
+Párrafos numerados	Parágrafos numerados
+Referencia cruzada	Referência cruzada
+Referencia cruzada…	Referência cruzada…
+Relleno hasta el número	Preenchimento até ao número
+Revista, libro o sitio	Revista, livro ou site
+Solo cambiar el estilo	Mudar apenas o estilo
+Texto de la leyenda	Texto da legenda
+Todo estaba al día	Estava tudo atualizado
+Volumen	Volume
+Índice…	Índice…
+Anchos (cm), separados por ; (vacío: iguales)	Larguras (cm), separadas por ; (vazio: iguais)
+Elige una forma	Escolha uma forma
+Escribe los anchos así: 5; 8,5	Escreva as larguras assim: 5; 8,5
+Falta el ancho de alguna columna	Falta a largura de alguma coluna
+Insertar una forma	Inserir uma forma
+La separación va de 0 a 50 cm	O espaçamento vai de 0 a 50 cm
+Las columnas van de 1 a {}	As colunas vão de 1 a {}
+Las notas empiezan en un número de 1 a 9999	As notas começam num número de 1 a 9999
+Alto de la fila (cm; vacío: el del texto)	Altura da linha (cm; vazio: a do texto)
+Alto exacto	Altura exata
+Ancho de columna y alto de fila	Largura da coluna e altura da linha
+Ancho de columna y alto de fila…	Largura da coluna e altura da linha…
+Ancho de la columna (cm)	Largura da coluna (cm)
+De puntos	Pontilhada
+Discontinua	Tracejada
+El alto, en todas las filas	A altura, em todas as linhas
+Entre las columnas	Entre as colunas
+Entre las filas	Entre as linhas
+Grosor (puntos)	Espessura (pontos)
+Interiores	Interiores
+Lados	Lados
+Las medidas van de 0,1 a 50 cm	As medidas vão de 0,1 a 50 cm
+Sin línea	Sem linha
+Bordes…	Contornos…
+Distribuir columnas	Distribuir colunas
+Distribuir filas	Distribuir linhas

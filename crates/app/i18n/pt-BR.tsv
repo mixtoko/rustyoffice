@@ -738,6 +738,56 @@ Pestaña siguiente	Próxima aba
 Presentar desde esta diapositiva	Iniciar neste slide
 Carácter…	Caractere…
 Leyendo las letras instaladas…	Lendo as fontes instaladas…
+# Commands every application has
+El archivo del enlace no existe	O arquivo do link não existe
+Pantalla completa	Tela inteira
+Salir de pantalla completa	Sair da tela inteira
+Archivo	Arquivo
+Guardar todo	Salvar tudo
+Guardar una copia…	Salvar uma cópia…
+Copia guardada en {}	Cópia salva em {}
+Todo guardado	Tudo salvo
+Lista desplegable	Lista suspensa
+Lista desplegable…	Lista suspensa…
+Enviar por correo…	Enviar por e-mail…
+Abriendo el programa de correo…	Abrindo o programa de e-mail…
+¿Abrir este archivo?	Abrir este arquivo?
+El enlace del documento lleva a este archivo de tu equipo.	O link do documento leva a este arquivo do seu computador.
+Volver a la versión guardada	Voltar à versão salva
+Volver a la versión guardada…	Voltar à versão salva…
+¿Volver a la versión guardada de «{}»?	Voltar à versão salva de “{}”?
+Se pierden los cambios que no has guardado.	As alterações não salvas serão perdidas.
+Una copia va en otro archivo: para este, usa Guardar	Uma cópia vai em outro arquivo: para este, use Salvar
+La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	A cópia de um CSV é outro CSV: para convertê-lo em pasta de trabalho, use Salvar como
+Guarda antes el documento: el enlace depende de su carpeta	Salve antes o documento: o link depende da pasta dele
+Este enlace no se abre por seguridad: el archivo es un programa	Este link não é aberto por segurança: o arquivo é um programa
+Este enlace no se abre por seguridad: la ruta no es normal	Este link não é aberto por segurança: o caminho não é normal
+Este enlace no se abre por seguridad: lleva a otro equipo de la red	Este link não é aberto por segurança: leva a outro computador da rede
+Este enlace no se abre por seguridad: solo se abren documentos, imágenes, sonido y vídeo	Este link não é aberto por segurança: só se abrem documentos, imagens, som e vídeo
+No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado	Não foi possível abrir um programa de e-mail: verifique se há um instalado e definido como padrão
+Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente	Formulário protegido: clique em um campo, ou Tab para ir ao próximo
+# Curves, guides, masters and slides from elsewhere
+Intersecar	Interseção
+Cambiar el nombre	Alterar o nome
+Cambiar el nombre…	Alterar o nome…
+Duplicar este diseño	Duplicar este layout
+Duplicar este patrón	Duplicar este slide mestre
+Elige alguna diapositiva	Escolha algum slide
+Eliminar este diseño	Eliminar este layout
+Eliminar este patrón	Eliminar este slide mestre
+Esa presentación no tiene diapositivas	Essa apresentação não tem slides
+Importar diapositivas…	Importar slides…
+Importar diapositivas	Importar slides
+Imágenes en cada diapositiva	Imagens em cada slide
+Patrón nuevo	Novo slide mestre
+ninguno de esos archivos es una imagen que se pueda usar	nenhum desses arquivos é uma imagem que se possa usar
+{} archivos no se han podido leer	Não foi possível ler {} arquivos
+Álbum de fotos…	Álbum de fotos…
+Álbum de fotos	Álbum de fotos
+Pantalla	Tela
+Patrones…	Slides mestres…
+Rejilla y guías…	Grade e guias…
+Cambiar imagen…	Alterar imagem…
 Movilizar la primera columna	Descongelar a primeira coluna
 Movilizar la primera fila	Descongelar a primeira linha
 No hay hojas	Não há planilhas
@@ -782,3 +832,20 @@ la contraseña es demasiado larga o tiene caracteres que no valen	a senha é lon
 las contraseñas no coinciden	as senhas não coincidem
 un archivo PDF/A no puede llevar contraseña	um arquivo PDF/A não pode ter senha
 {} ppp	{} DPI
+# References, tables and sections of the text documents
+Leyendo {}…	Lendo {}…
+Eliminar de la lista	Remover da lista
+Esa selección no se puede guardar como texto automático	Essa seleção não pode ser salva como texto automático
+Guardado: escribe {} y pulsa Ctrl+F3 para ponerlo	Salvo: digite {} e pressione Ctrl+F3 para inseri-lo
+Guardar como texto automático	Salvar como texto automático
+No hay textos automáticos: selecciona un texto y repite para guardarlo	Não há textos automáticos: selecione um texto e repita para salvá-lo
+No se han podido guardar los textos automáticos: {}	Não foi possível salvar os textos automáticos: {}
+     Girar la página de la selección	     Girar a página da seleção
+Autores (apellido, nombre)	Autores (sobrenome, nome)
+Con enlace a cada título	Com link para cada título
+Con enlace al destino	Com link para o destino
+Etiqueta y número	Rótulo e número
+Ponencia de un congreso	Artigo de congresso
+Relleno hasta el número	Preenchimento até o número
+Las notas empiezan en un número de 1 a 9999	As notas começam em um número de 1 a 9999
+Bordes…	Bordas…

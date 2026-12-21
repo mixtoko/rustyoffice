@@ -180,7 +180,7 @@ fn freehand_text_and_basic_shapes() {
 fn rotate_flip_and_grid() {
     let mut b = drawing();
     b.app.drawing_op(OpD::Grid);
-    assert!(vd(&mut b).drawing.as_ref().unwrap().grid);
+    assert!(vd(&mut b).grid());
     // With the grid, what is drawn starts and ends on it.
     let r = draw_stroke(&mut b, 5, (101., 99.), (203., 152.));
     let c = shape(&mut b, r).bbox;
@@ -267,7 +267,8 @@ fn zoom_wheel_and_pages() {
     b.app.wheel(0., 40., Mods::default());
     b.paint();
     assert!(vd(&mut b).position.oy < oy);
-    b.action(Action::Zoom(0));
+    b.app.make(Action::Zoom(0));
+    b.paint();
     assert!((vd(&mut b).position.k - k0).abs() < 1e-4, "ver la página entera");
     // Pages: new, then the thumbnails reorder them.
     b.app.drawing_op(OpD::NewPage);

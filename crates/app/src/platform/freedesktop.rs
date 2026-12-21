@@ -72,6 +72,16 @@ pub fn dark_theme() -> Option<bool> {
     Some(t.split_whitespace().last()? == "1")
 }
 
+/// Whether what there is at `p` comes from another computer. It is known without touching it.
+pub fn is_remote(p: &Path) -> bool {
+    std::fs::read_to_string("/proc/self/mountinfo").map_or(true, |t| crate::file_link::remote_in(&t, p))
+}
+/// Opens a new message in the mail program with the file attached; nothing is sent. It waits.
+pub fn compose_mail(f: &Path) -> Result<(), String> {
+    // `xdg-email` knows how each mail program and desktop wants the attachment, the portal included.
+    let r = Command::new("xdg-email").arg("--attach").arg(f).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0).status();
+    if r.is_ok_and(|s| s.success()) { Ok(()) } else { Err(super::NO_MAIL.into()) }
+}
 /// Opens with the default program, without waiting.
 pub fn open_external(what: &std::ffi::OsStr) -> Result<(), String> {
     let mut h = Command::new("xdg-open")

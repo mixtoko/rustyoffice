@@ -15,6 +15,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   1.1.1) tied to the heading styles, and formatting marks (Ctrl+F10).
 - Rulers (View > Rulers) with margins, indents and tab stops to drag, and one Paragraph dialog with
   spacing, text flow, tab stops with leaders, borders, shading and drop cap; kept in DOCX and ODT.
+- Cross-references to headings, captions, notes and numbered paragraphs, table of contents options,
+  citations and bibliography, all updated with F9 and kept in DOCX and ODT.
+- Table columns change through merged cells; exact widths and heights, even columns and rows, and
+  borders by side. Pages turned for a selection, up to 12 columns of any width, note numbering,
+  Insert > Document, every shape of the drawing gallery, AutoText (Ctrl+F3) and dragging the
+  selected text.
 - Alphabetical index: mark entries and subentries (Insert > Index Entry), then build or update the
   index with page numbers and letter headings; kept as Word `XE`/`INDEX` fields and LibreOffice
   alphabetical indexes.
@@ -57,6 +63,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   format brush, show formulas, paste as link, and the usual spreadsheet shortcuts.
 
 ### RustyImpress and RustyDraw
+- Curves, polygons and polylines, point editing (F8), merging and subtracting shapes, own glue points, fixed guides and a searchable shape library.
+- Import slides from other presentations and copy them between windows; several masters; date, time and number fields; change picture; photo album and summary slide.
+- ODP files keep the title and outline styles of their masters when LibreOffice opens them.
 - Exact position, size, rotation, text margins, columns, shadow, transparency and rounded corners (F4); picture cropping; paragraph spacing, indents and numbering; duplicate with offset.
 - The Character dialog, letter case and format brush of the documents also work on slides and drawings.
 - Table styles, cell borders and fills, merged and split cells; links to slides and click actions in the show; slide comments. All kept in PPTX, ODP and ODG.
@@ -74,6 +83,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   charts and pictures copy out as PNG.
 
 ### Every app
+- Zoom to the page width, the whole page or an exact percentage, several pages side by side, full
+  screen (Ctrl+Shift+J), command palette (Shift+Esc) and repeat the last command (Ctrl+Shift+Y).
+- Save a copy, save all, close all, go back to the saved version, and pinned recent documents.
+- Form fields in DOCX and ODT can be filled in and created; find by format and style; QR codes;
+  send a copy by email; links to local files open after asking, never programs or network paths.
 - Fewer losses between formats: shapes are kept in ODT and DOCX in both directions; pivot tables in ODS
   and XLSX, with groups, order and hidden items; `.xls` files bring pictures, shapes, charts,
   conditional formatting and validation.
@@ -112,6 +126,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   demand (HTTPS, pinned catalog, SHA-256 per file) or installs them from an `.oxt`.
 - Clipboard with every format on Wayland, X11, Windows and macOS, made only when another program
   asks; images paste from other programs; PRIMARY selection on Wayland.
+- WMF, EMF and EMF+ pictures are drawn in every format, as vectors in PDF, and keep their original
+  when saving.
+- Old `.doc` files bring their comments, text boxes, floating pictures and shapes; old `.ppt` files
+  their tables, embedded charts and objects (as pictures), gradients, free forms and transitions.
+- `.xlsb` workbooks open in RustyCalc (values, formulas, formats, names, notes, charts and pictures)
+  and are saved as `.xlsx`.
 
 ### Security
 - Foreign clipboard data is parsed under strict limits (size, cells, nesting, time) and can never

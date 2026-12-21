@@ -64,6 +64,16 @@ pub(in crate::ui) struct Extra {
     pub last_copy: Option<super::arrange::LastCopy>,
     /// Cells of a table chosen by dragging.
     pub cells: Option<super::cells::ChosenCells>,
+    /// The curve being drawn, or whose points are shown.
+    pub curves: super::curve_edit::Curves,
+    /// The picture asked for takes the place of this one.
+    pub change_picture: Option<u32>,
+    pub snaps: super::stroke::draw_snap::Snaps,
+    /// The slide as images while dragging.
+    pub drag: Option<super::drag_cache::DragCache>,
+    /// Without them, to compare.
+    #[cfg(test)]
+    pub no_images: bool,
 }
 
 /// Largest zoom, over fit to window.
@@ -80,6 +90,12 @@ impl SlidesView {
         self.extra.zoom = ((z - 1.).abs() > 0.001).then_some(z);
         if self.extra.zoom.is_none() {
             self.extra.scroll_off = (0., 0.);
+        }
+    }
+    pub(in crate::ui) fn fit_width(&mut self) {
+        let (sw, _) = self.sizes();
+        if self.extra.fitting > 0. && sw > 0. {
+            self.set_zoom((self.position.canvas[2] - 40.) / (sw * self.extra.fitting));
         }
     }
     /// Zoom that keeps the point under the mouse (if it is over the slide) where it is.
@@ -259,17 +275,19 @@ impl App {
             Op::ViewMenu => {
                 let mode = self.slides().map(|v| v.extra.mode).unwrap_or_default();
                 let mark = |m: Mode, s: &str| format!("{}{s}", if m == mode { "✓ " } else { "     " });
-                let v = vec![
+                let mut v = vec![
                     op(mark(Mode::Normal, "Normal"), "", Action::Impress(Op::Mode(0))),
                     op(mark(Mode::Sorter, "Clasificador de diapositivas"), "", Action::Impress(Op::Mode(1))),
                     op(mark(Mode::Master, "Patrón de diapositivas"), "", Action::Impress(Op::Mode(2))),
                     op(mark(Mode::Outline, "Esquema"), "", Action::Impress(Op::Mode(3))),
                     op(mark(Mode::NotesPage, "Página de notas"), "", Action::Impress(Op::Mode(4))),
                     rule(),
+                    op("Rejilla y guías…", "", super::objects::obj(super::objects::OpO::Snap(super::stroke::draw_snap::SnapCmd::Menu))),
                     op("Acercar", "Ctrl++", Action::Zoom(1)),
                     op("Alejar", "Ctrl+−", Action::Zoom(-1)),
                     op("Ajustar a la ventana", "Ctrl+0", Action::Zoom(0)),
                 ];
+                v.extend(self.view_options());
                 self.menu_op(o, v);
             }
             Op::Mode(m) => {
@@ -402,27 +420,32 @@ impl App {
         let Some(v) = self.slides() else { return };
         v.extra.matches.clear();
         v.extra.which = 0;
-        if s.is_empty() {
+        if s.is_empty() && self.shared.format.empty() {
             return;
         }
         if self.prepare_slides().is_err() {
             return;
         }
         let master = self.master_of(s);
+        let found = self.match_slides(master);
         let Some(v) = self.slides() else { return };
-        let Some(e) = v.editor.as_mut() else { return };
-        v.extra.matches = master.map(|p| e.find_pattern(&p)).unwrap_or_default();
+        v.extra.matches = found;
         // The first one from the slide in view on.
         let i = v.current;
         v.extra.which = v.extra.matches.iter().position(|h| h.slide >= i).unwrap_or(0);
         self.show_match();
     }
+    fn match_slides(&mut self, master: Option<search::Pattern>) -> Vec<Match> {
+        let Some(p) = master else { return vec![] };
+        let Some(found) = self.slides().and_then(|v| v.editor.as_mut()).map(|e| e.find_pattern(&p)) else { return vec![] };
+        self.slides_with_format(found, &p)
+    }
     /// After a change: the results again, without moving.
     pub(in crate::ui) fn find_again_slides(&mut self, s: &str) {
         let master = self.master_of(s);
+        let found = self.match_slides(master);
         let Some(v) = self.slides() else { return };
-        let Some(e) = v.editor.as_mut() else { return };
-        v.extra.matches = master.map(|p| e.find_pattern(&p)).unwrap_or_default();
+        v.extra.matches = found;
         v.extra.which = v.extra.which.min(v.extra.matches.len().saturating_sub(1));
     }
     pub(in crate::ui) fn next_slides_match(&mut self, d: i32) {
