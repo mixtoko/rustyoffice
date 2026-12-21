@@ -55,6 +55,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     (l.p.width, l.p.height) = (size("cx", 12_192_000), size("cy", 6_858_000));
     l.default = pres.node.child("defaultTextStyle").cloned();
     l.p.layers = super::extras::read_layers(&pres.node);
+    l.p.guides = super::guides::from_pptx(&pres.node);
     if let Some(core) = l.z.read("docProps/core.xml").and_then(|b| Node::read(&b).ok()) {
         l.p.title = core.child("title").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
         l.p.author = core.child("creator").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
@@ -62,8 +63,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let ids: Vec<String> = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| s.rel("id")).filter_map(|i| pres.rels.get(i)).map(|r| r.target.clone()).take(5000).collect();
     l.slide_parts = ids.clone();
     l.table_styles = l.of_kind(&pres, "tableStyles");
-    // One ODP master for each layout in use.
+    // One ODP master for each layout in use, and one for each master without slides.
     let mut layouts: Vec<String> = vec![];
+    let mut masters: Vec<String> = vec![];
     for d in &ids {
         let Some(s) = l.part(d) else {
             l.p.warnings.insert("alguna diapositiva está dañada y sale vacía".into());
@@ -78,6 +80,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
                 let c = l.layers(None, &layout);
                 let master_def = l.master(&c, layouts.len());
                 l.p.masters.push(master_def);
+                masters.push(l.master_part(&layout).unwrap_or_default());
                 layouts.len() - 1
             }
         };
@@ -93,6 +96,25 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         }
         l.p.slides.push(lam);
     }
+    let all: Vec<String> = pres.node.child("sldMasterIdLst").into_iter().flat_map(|x| x.all_items("sldMasterId")).filter_map(|s| pres.rels.get(s.rel("id")?)).map(|r| r.target.clone()).take(200).collect();
+    // The one a presentation without slides or with damaged ones would get is made below.
+    let some = !l.p.masters.is_empty();
+    for m in all.into_iter().filter(|_| some) {
+        if masters.contains(&m) {
+            continue;
+        }
+        // Its layout with a title and a text, as a page of LibreOffice has.
+        let Some(part) = l.part(&m) else { continue };
+        let own: Vec<String> = part.node.child("sldLayoutIdLst").into_iter().flat_map(|x| x.all_items("sldLayoutId")).filter_map(|s| part.rels.get(s.rel("id")?)).map(|r| r.target.clone()).take(100).collect();
+        let plain = own.iter().find(|d| l.part(d).is_some_and(|p| p.node.attr("type") == Some("obj"))).or(own.first()).cloned();
+        let Some(layout) = plain else { continue };
+        let c = l.layers(None, &layout);
+        let master_def = l.master(&c, l.p.masters.len() + 1);
+        l.p.masters.push(master_def);
+        layouts.push(layout);
+        masters.push(m);
+    }
+    l.name_masters(&layouts, &masters);
     if l.p.masters.is_empty() {
         l.p.masters.push(Master { name: "Predeterminado".into(), body: vec![Level::default(); 9], ..Default::default() });
     }
@@ -308,6 +330,37 @@ impl<'z, 'b> Reader<'z, 'b> {
                 self.fill(&wrapped, c, &theme_rels, ph).or(ph.map(|c| Fill::Solid(Color::from_rgb(c))))
             }
             None => ph.map(|c| Fill::Solid(Color::from_rgb(c))),
+        }
+    }
+
+    fn master_part(&mut self, layout: &str) -> Option<String> {
+        self.part(layout)?.rels.values().find(|r| r.kind == "slideMaster").map(|r| r.target.clone())
+    }
+    /// Each ODP master is called as its master in the file, or as its layout when several of
+    /// the same master are used; never two the same.
+    fn name_masters(&mut self, layouts: &[String], masters: &[String]) {
+        let mut used: Vec<String> = vec![];
+        for (k, (layout, master)) in layouts.iter().zip(masters).enumerate() {
+            let mut name = |d: &str| self.part(d).and_then(|p| p.node.child("cSld")?.attr("name").map(|n| n.trim().to_string())).filter(|n| !n.is_empty());
+            let (m, l) = (name(master), name(layout));
+            let alone = masters.iter().filter(|x| *x == master).count() == 1;
+            let base = match (m, l) {
+                (Some(m), None) => m,
+                (Some(m), _) if alone => m,
+                (Some(m), Some(l)) => format!("{m} - {l}"),
+                (None, Some(l)) => l,
+                (None, None) => format!("Patrón {}", k + 1),
+            };
+            let mut n = base.clone();
+            let mut j = 2;
+            while used.contains(&n) {
+                n = format!("{base} {j}");
+                j += 1;
+            }
+            used.push(n.clone());
+            if let Some(m) = self.p.masters.get_mut(k) {
+                m.name = n;
+            }
         }
     }
 
@@ -530,6 +583,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         let sppr: Vec<(&Node, &HashMap<String, Rel>)> = layers.iter().filter_map(|(x, p)| Some((x.child("spPr")?, p.as_ref().map_or(&part.rels, |p| &p.rels)))).collect();
         let x = sppr.iter().find_map(|p| p.0.child("xfrm"))?;
         f.bbox = step.carries(bbox(x));
+        super::glue::from_extras(&mut f);
         let style = |k: &str| s.path(&["style", k]);
         match &*s.name {
             "pic" => {

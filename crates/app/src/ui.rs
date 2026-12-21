@@ -71,6 +71,7 @@ use std::sync::Arc;
 use file::After;
 pub(crate) use bar::Appearance;
 pub(crate) use impress::MEDIA_EXTENSIONS;
+pub use impress::deck::FilesFor;
 pub(crate) use pictures::IMAGE_EXTENSIONS;
 use bar::{op, rule};
 
@@ -95,6 +96,7 @@ pub enum Event {
     SaveFor(u64, SavePurpose, Option<PathBuf>),
     Image(u64, PathBuf),
     Media(u64, PathBuf),
+    Files(u64, FilesFor, Vec<PathBuf>),
     /// Result of search number so-and-so.
     Found(u64, Vec<(u32, u32)>),
     Dark(bool),
@@ -139,6 +141,8 @@ pub enum WindowCommand {
     Image(u64),
     /// Choose a video or sound for the tab.
     Media(u64),
+    /// Choose a presentation or pictures for the tab.
+    Files(u64, FilesFor),
     /// Choose a WAV sound for the tab; it comes back as `Event::Media`.
     Sound(u64),
     /// Enter or leave full screen.
@@ -171,6 +175,7 @@ pub enum Key {
     F4,
     F5,
     F7,
+    F8,
     /// Computes the sheet again.
     F9,
     /// Moves between the bars and the document, as in LibreOffice.
@@ -965,6 +970,7 @@ impl App {
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Sheet(_))) => self.set_sheet_image(id, r),
             Event::Image(id, r) => self.set_image(id, r),
             Event::Media(id, r) => self.slides_media(id, r),
+            Event::Files(id, w, r) => self.slides_files(id, w, r),
             Event::Found(n, r) => {
                 if n == self.search_seq && self.searching.take().is_some() {
                     if let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -2027,7 +2033,8 @@ impl App {
         if note != self.comment.as_ref().map(|c| c.0.clone()) {
             self.comment = note.map(|n| (n, x, y));
         }
-        (before != now || changes, c)
+        let pen = self.pen_moves(x, y);
+        (before != now || changes || pen, c)
     }
     fn link_at(&self, x: f32, y: f32) -> Option<String> {
         match self.view()? {

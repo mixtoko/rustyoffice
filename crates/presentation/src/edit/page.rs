@@ -23,6 +23,7 @@ pub struct Layer {
 pub(crate) struct Doc {
     pub size: Option<(f32, f32)>,
     pub layers: Option<Vec<Layer>>,
+    pub guides: Option<Vec<Guide>>,
 }
 
 /// Layers carried in `p:presentation`'s extension.
@@ -55,6 +56,9 @@ impl Editor {
                 // A custom size: PowerPoint's names (A4, letter…) no longer apply.
                 s.remove_attr("type");
             }
+        }
+        if let Some(v) = &d.guides {
+            glue::write_guides(pres, v);
         }
         if let Some(layers) = &d.layers {
             let pp = pres.root.prefix().to_string();
@@ -135,7 +139,7 @@ impl Editor {
 }
 
 /// The `ro:odf` element of a shape, made if it is not there.
-fn odf_ext_mut<'a>(a: &mut Tree, s: &'a mut Elem, pp: &str) -> Option<&'a mut Elem> {
+pub(super) fn odf_ext_mut<'a>(a: &mut Tree, s: &'a mut Elem, pp: &str) -> Option<&'a mut Elem> {
     let nv = s.children.iter_mut().find_map(|h| match h {
         Child::E(e) if e.local().starts_with("nv") => Some(e),
         _ => None,

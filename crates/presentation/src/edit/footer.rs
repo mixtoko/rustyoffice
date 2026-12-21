@@ -107,7 +107,7 @@ impl Editor {
     fn footer_idx(&mut self, i: usize) -> Vec<(String, Option<String>)> {
         self.ensure_masters();
         let Some(part) = self.layout_of(i).and_then(|k| self.layouts.get(k)).map(|d| d.part.clone()) else { return vec![] };
-        let Some(k) = self.master_info.iter().position(|p| p.part == part) else { return vec![] };
+        let Some(k) = self.state.infos.iter().position(|p| p.part == part) else { return vec![] };
         let Ok(x) = self.xml(MASTER + k) else { return vec![] };
         let mut v = vec![];
         for f in tree_of(&x.0.root).into_iter().flat_map(|t| t.elems()) {
