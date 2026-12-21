@@ -2014,9 +2014,12 @@ impl Xlsx {
         content.push_str("</office:automatic-styles><office:body><office:spreadsheet");
         content.push_str(self.structure.as_deref().unwrap_or(""));
         content.push('>');
+        // Criteria and searches as in Excel: `*` and `?`, without minding the case.
+        content.push_str("<table:calculation-settings table:case-sensitive=\"false\" table:use-regular-expressions=\"false\" table:use-wildcards=\"true\">");
         if self.f1904 {
-            content.push_str("<table:calculation-settings><table:null-date table:date-value=\"1904-01-01\"/></table:calculation-settings>");
+            content.push_str("<table:null-date table:date-value=\"1904-01-01\"/>");
         }
+        content.push_str("</table:calculation-settings>");
         if !self.validations.is_empty() {
             content.push_str(&format!("<table:content-validations>{}</table:content-validations>", self.validations));
         }

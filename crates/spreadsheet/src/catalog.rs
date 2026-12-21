@@ -9,7 +9,8 @@ use std::sync::OnceLock;
 const TABLE_EN: &str = include_str!("catalogo_en.txt");
 
 /// One line per function: english|spanish|prefix|min|max|kind|category|syntax|help.
-/// Prefix it is saved with: `-` none, `f` `_xlfn.`, `w` `_xlfn._xlws.`.
+/// Prefix it is saved with: `-` none, `f` `_xlfn.`, `w` `_xlfn._xlws.`,
+/// and for those of LibreOffice `l` `_xlfn.ORG.LIBREOFFICE.` and `o` `_xlfn.ORG.OPENOFFICE.`.
 /// Kind of arguments: `e` none accepts ranges, `r` all, `m` also operations between
 /// ranges, a digit the first ones; with `x`, RustyOffice does not compute it.
 /// Category: M math, E statistics, B lookup, T text, F date, L logical,
@@ -203,7 +204,7 @@ TAKE|TOMAR|f|2|3|m|B|matriz;filas;[columnas]|Las primeras (o últimas) filas y c
 DROP|EXCLUIR|f|2|3|m|B|matriz;filas;[columnas]|Quita las primeras (o últimas) filas y columnas.
 CHOOSECOLS|ELEGIRCOLS|f|2|255|m|B|matriz;núm_col1;[núm_col2];…|Las columnas indicadas.
 CHOOSEROWS|ELEGIRFILAS|f|2|255|m|B|matriz;núm_fila1;[núm_fila2];…|Las filas indicadas.
-GETPIVOTDATA|IMPORTARDATOSDINAMICOS|-|2|254|x|B|camp_datos;tabla_dinámica;[campo1];[elemento1];…|Dato de una tabla dinámica.
+GETPIVOTDATA|IMPORTARDATOSDINAMICOS|-|2|254|r|B|camp_datos;tabla_dinámica;[campo1];[elemento1];…|Dato de una tabla dinámica.
 LEFT|IZQUIERDA|-|1|2|e|T|texto;[núm_de_caracteres]|Los primeros caracteres.
 RIGHT|DERECHA|-|1|2|e|T|texto;[núm_de_caracteres]|Los últimos caracteres.
 MID|EXTRAE|-|3|3|e|T|texto;posición_inicial;núm_de_caracteres|Los caracteres desde una posición.
@@ -273,7 +274,7 @@ TRUE|VERDADERO|-|0|0|e|L||El valor VERDADERO.
 FALSE|FALSO|-|0|0|e|L||El valor FALSO.
 SWITCH|CAMBIAR|f|3|254|e|L|expresión;valor1;resultado1;…;[predeterminado]|El resultado del primer valor que coincide.
 LET|LET|f|3|253|m|L|nombre1;valor1;…;cálculo|Da nombre a valores para usarlos en el cálculo.
-LAMBDA|LAMBDA|f|1|254|x|L|[parámetro1];…;cálculo|Función propia.
+LAMBDA|LAMBDA|f|1|254|m|L|[parámetro1];…;cálculo|Función propia, con sus parámetros y lo que calcula.
 ISBLANK|ESBLANCO|-|1|1|e|I|valor|VERDADERO si está vacía.
 ISERROR|ESERROR|-|1|1|e|I|valor|VERDADERO si es un error.
 ISERR|ESERR|-|1|1|e|I|valor|VERDADERO si es un error que no es #N/D.
@@ -325,13 +326,221 @@ DAVERAGE|BDPROMEDIO|-|3|3|r|D|base_de_datos;nombre_de_campo;criterios|Media de u
 DMAX|BDMAX|-|3|3|r|D|base_de_datos;nombre_de_campo;criterios|El mayor de un campo en las filas que cumplen los criterios.
 DMIN|BDMIN|-|3|3|r|D|base_de_datos;nombre_de_campo;criterios|El menor de un campo en las filas que cumplen los criterios.
 DGET|BDEXTRAER|-|3|3|r|D|base_de_datos;nombre_de_campo;criterios|El único valor de un campo que cumple los criterios.
-CONVERT|CONVERTIR|-|3|3|x|G|número;de_unidad;a_unidad|Cambia de unidad de medida.
+CONVERT|CONVERTIR|-|3|3|e|G|número;de_unidad;a_unidad|Cambia de unidad de medida.
 DEC2BIN|DEC.A.BIN|-|1|2|e|G|número;[caracteres]|Decimal a binario.
 BIN2DEC|BIN.A.DEC|-|1|1|e|G|número|Binario a decimal.
 DEC2HEX|DEC.A.HEX|-|1|2|e|G|número;[caracteres]|Decimal a hexadecimal.
 HEX2DEC|HEX.A.DEC|-|1|1|e|G|número|Hexadecimal a decimal.
 DEC2OCT|DEC.A.OCT|-|1|2|e|G|número;[caracteres]|Decimal a octal.
-OCT2DEC|OCT.A.DEC|-|1|1|e|G|número|Octal a decimal.";
+OCT2DEC|OCT.A.DEC|-|1|1|e|G|número|Octal a decimal.
+ACOTH|ACOTH|f|1|1|e|M|número|Cotangente hiperbólica inversa.
+CSCH|CSCH|f|1|1|e|M|número|Cosecante hiperbólica.
+SECH|SECH|f|1|1|e|M|número|Secante hiperbólica.
+ROUNDSIG|REDONDEAR.PRECISION|l|2|2|e|M|número;cifras|Redondea a las cifras significativas indicadas.
+SERIESSUM|SUMA.SERIES|-|4|4|r|M|x;n;m;coeficientes|Suma de una serie de potencias.
+MDETERM|MDETERM|-|1|1|m|M|matriz|Determinante de una matriz.
+MINVERSE|MINVERSA|-|1|1|m|M|matriz|Matriz inversa.
+MMULT|MMULT|-|2|2|m|M|matriz1;matriz2|Producto de dos matrices.
+MUNIT|MUNITARIA|f|1|1|e|M|dimensión|Matriz identidad del tamaño indicado.
+RAND.NV|ALEATORIO.NV|l|0|0|e|M||Número al azar entre 0 y 1 que no cambia al recalcular.
+RANDBETWEEN.NV|ALEATORIO.ENTRE.NV|l|2|2|e|M|inferior;superior|Entero al azar entre dos números que no cambia al recalcular.
+RAWSUBTRACT|RESTA.BRUTO|l|2|255|e|M|minuendo;sustraendo1;[sustraendo2];…|Resta sin quitar el ruido del redondeo.
+PERCENTOF|PORCENTAJEDE|f|2|2|m|M|subconjunto;todo|Qué parte del total suma un subconjunto.
+COLOR|COLOR|l|3|4|e|M|rojo;verde;azul;[alfa]|Número de un color según sus componentes.
+BETA.DIST|DISTR.BETA.N|f|4|6|e|E|x;alfa;beta;acumulado;[A];[B]|Distribución beta.
+BETA.INV|INV.BETA.N|f|3|5|e|E|probabilidad;alfa;beta;[A];[B]|Inversa de la distribución beta acumulada.
+BETADIST|DISTR.BETA|-|3|6|e|E|x;alfa;beta;[A];[B];[acumulado]|Distribución beta acumulada.
+BETAINV|DISTR.BETA.INV|-|3|5|e|E|probabilidad;alfa;beta;[A];[B]|Inversa de la distribución beta acumulada.
+BINOM.DIST.RANGE|DISTR.BINOM.SERIE|f|3|4|e|E|ensayos;prob_éxito;núm_éxito;[núm_éxito2]|Probabilidad de que los aciertos estén en un intervalo.
+BINOM.INV|INV.BINOM|f|3|3|e|E|ensayos;prob_éxito;alfa|Menor número de aciertos cuya probabilidad acumulada llega al criterio.
+CRITBINOM|BINOM.CRIT|-|3|3|e|E|ensayos;prob_éxito;alfa|Menor número de aciertos cuya probabilidad acumulada llega al criterio.
+CHIDIST|DISTR.CHI|-|2|2|e|E|x;grados_de_libertad|Cola derecha de la distribución chi cuadrado.
+CHIINV|PRUEBA.CHI.INV|-|2|2|e|E|probabilidad;grados_de_libertad|Inversa de la cola derecha de la distribución chi cuadrado.
+CHISQ.DIST|DISTR.CHICUAD|f|3|3|e|E|x;grados_de_libertad;acumulado|Distribución chi cuadrado.
+CHISQ.DIST.RT|DISTR.CHICUAD.CD|f|2|2|e|E|x;grados_de_libertad|Cola derecha de la distribución chi cuadrado.
+CHISQ.INV|INV.CHICUAD|f|2|2|e|E|probabilidad;grados_de_libertad|Inversa de la distribución chi cuadrado.
+CHISQ.INV.RT|INV.CHICUAD.CD|f|2|2|e|E|probabilidad;grados_de_libertad|Inversa de la cola derecha de la distribución chi cuadrado.
+CHISQ.TEST|PRUEBA.CHICUAD|f|2|2|m|E|rango_actual;rango_esperado|Prueba de independencia chi cuadrado.
+CHISQDIST|CHISQDIST|-|2|3|e|E|x;grados_de_libertad;[acumulado]|Distribución chi cuadrado.
+CHISQINV|CHISQINV|-|2|2|e|E|probabilidad;grados_de_libertad|Inversa de la distribución chi cuadrado.
+CHITEST|PRUEBA.CHI|-|2|2|m|E|rango_actual;rango_esperado|Prueba de independencia chi cuadrado.
+CONFIDENCE.T|INTERVALO.CONFIANZA.T|f|3|3|e|E|alfa;desv_estándar;tamaño|Intervalo de confianza de la media con la distribución t.
+F.DIST|DIST.F|f|3|4|e|E|x;grados_de_libertad1;grados_de_libertad2;[acumulado]|Distribución F.
+F.DIST.RT|DISTR.F.CD|f|3|3|e|E|x;grados_de_libertad1;grados_de_libertad2|Cola derecha de la distribución F.
+F.INV|F.INV|f|3|3|e|E|probabilidad;grados_de_libertad1;grados_de_libertad2|Inversa de la distribución F.
+F.INV.RT|INV.F.CD|f|3|3|e|E|probabilidad;grados_de_libertad1;grados_de_libertad2|Inversa de la cola derecha de la distribución F.
+F.TEST|PRUEBA.F.N|f|2|2|m|E|matriz1;matriz2|Probabilidad de que dos muestras tengan la misma varianza.
+FDIST|DISTR.F|-|3|3|e|E|x;grados_de_libertad1;grados_de_libertad2|Cola derecha de la distribución F.
+FINV|DISTR.F.INV|-|3|3|e|E|probabilidad;grados_de_libertad1;grados_de_libertad2|Inversa de la cola derecha de la distribución F.
+FTEST|PRUEBA.F|-|2|2|m|E|matriz1;matriz2|Probabilidad de que dos muestras tengan la misma varianza.
+FISHER|FISHER|-|1|1|e|E|x|Transformación de Fisher.
+FISHERINV|PRUEBA.FISHER.INV|-|1|1|e|E|y|Inversa de la transformación de Fisher.
+FORECAST.ETS|PRONOSTICO.ETS.SUM|f|3|6|m|E|fecha_objetivo;valores;escala_de_tiempo;[estacionalidad];[completar_datos];[agregación]|Valor futuro por suavizado exponencial, con tendencia y estaciones.
+FORECAST.ETS.CONFINT|PRONOSTICO.ETS.PI.SUM|f|3|7|m|E|fecha_objetivo;valores;escala_de_tiempo;[nivel_confianza];[estacionalidad];[completar_datos];[agregación]|Margen de confianza de un valor futuro por suavizado exponencial.
+FORECAST.ETS.SEASONALITY|PRONOSTICO.ETS.ESTACIONALIDAD|f|2|4|m|E|valores;escala_de_tiempo;[completar_datos];[agregación]|Longitud del patrón que se repite en los datos.
+FORECAST.ETS.STAT|PRONOSTICO.ETS.ESTADISTICA.SUM|f|3|6|m|E|valores;escala_de_tiempo;tipo_de_estadística;[estacionalidad];[completar_datos];[agregación]|Constantes y errores del suavizado exponencial.
+FORECAST.ETS.MULT|PRONOSTICO.ETS.MULT|l|3|6|m|E|fecha_objetivo;valores;escala_de_tiempo;[estacionalidad];[completar_datos];[agregación]|Como PRONOSTICO.ETS.SUM, con estaciones que multiplican en vez de sumar.
+FORECAST.ETS.PI.MULT|PRONOSTICO.ETS.PI.MULT|l|3|7|m|E|fecha_objetivo;valores;escala_de_tiempo;[nivel_confianza];[estacionalidad];[completar_datos];[agregación]|Margen de confianza con estaciones que multiplican.
+FORECAST.ETS.STAT.MULT|PRONOSTICO.ETS.ESTADISTICA.MULT|l|3|6|m|E|valores;escala_de_tiempo;tipo_de_estadística;[estacionalidad];[completar_datos];[agregación]|Constantes y errores con estaciones que multiplican.
+FOURIER|FOURIER|l|2|5|m|E|matriz;agrupada_por_columnas;[inversa];[polar];[magnitud_mínima]|Transformada discreta de Fourier.
+GAMMA|GAMMA|f|1|1|e|E|número|Función gamma.
+GAMMA.DIST|DISTR.GAMMA.N|f|4|4|e|E|x;alfa;beta;acumulado|Distribución gamma.
+GAMMA.INV|INV.GAMMA|f|3|3|e|E|probabilidad;alfa;beta|Inversa de la distribución gamma acumulada.
+GAMMADIST|DISTR.GAMMA|-|3|4|e|E|x;alfa;beta;[acumulado]|Distribución gamma.
+GAMMAINV|DISTR.GAMMA.INV|-|3|3|e|E|probabilidad;alfa;beta|Inversa de la distribución gamma acumulada.
+GAMMALN|GAMMA.LN|-|1|1|e|E|x|Logaritmo natural de la función gamma.
+GAMMALN.PRECISE|GAMMA.LN.EXACTO|f|1|1|e|E|x|Logaritmo natural de la función gamma.
+GAUSS|GAUSS|f|1|1|e|E|z|Probabilidad de estar entre la media y z desviaciones.
+GROWTH|CRECIMIENTO|-|1|4|m|E|conocido_y;[conocido_x];[nueva_matriz_x];[constante]|Valores de una tendencia exponencial.
+HYPGEOM.DIST|DISTR.HIPERGEOM.N|f|5|5|e|E|muestra_éxito;núm_de_muestra;población_éxito;núm_de_población;acumulado|Distribución hipergeométrica.
+HYPGEOMDIST|DISTR.HIPERGEOM|-|4|5|e|E|muestra_éxito;núm_de_muestra;población_éxito;núm_de_población;[acumulado]|Distribución hipergeométrica.
+LINEST|ESTIMACION.LINEAL|-|1|4|m|E|conocido_y;[conocido_x];[constante];[estadística]|Recta o plano que mejor se ajusta a los datos.
+LOGEST|ESTIMACION.LOGARITMICA|-|1|4|m|E|conocido_y;[conocido_x];[constante];[estadística]|Curva exponencial que mejor se ajusta a los datos.
+LOGINV|INV.LOG|-|1|3|e|E|probabilidad;[media];[desv_estándar]|Inversa de la distribución logarítmico-normal.
+LOGNORM.DIST|DISTR.LOGNORM|f|4|4|e|E|x;media;desv_estándar;acumulado|Distribución logarítmico-normal.
+LOGNORM.INV|INV.LOGNORM|f|3|3|e|E|probabilidad;media;desv_estándar|Inversa de la distribución logarítmico-normal.
+LOGNORMDIST|DISTR.LOG.NORM|-|1|4|e|E|x;[media];[desv_estándar];[acumulado]|Distribución logarítmico-normal acumulada.
+NEGBINOM.DIST|NEGBINOM.DIST|f|4|4|e|E|núm_fracasos;núm_éxitos;prob_éxito;acumulado|Distribución binomial negativa.
+NEGBINOMDIST|NEGBINOMDIST|-|3|3|e|E|núm_fracasos;núm_éxitos;prob_éxito|Distribución binomial negativa.
+PHI|FI|f|1|1|e|E|x|Densidad de la distribución normal estándar.
+PROB|PROBABILIDAD|-|3|4|m|E|rango_x;rango_probabilidad;límite_inf;[límite_sup]|Probabilidad de que un valor esté entre dos límites.
+SKEW.P|COEFICIENTE.ASIMETRIA.P|f|1|255|r|E|número1;[número2];…|Asimetría de toda la población.
+T.DIST|DISTR.T.N|f|3|3|e|E|x;grados_de_libertad;acumulado|Distribución t de Student.
+T.DIST.2T|DISTR.T.2C|f|2|2|e|E|x;grados_de_libertad|Las dos colas de la distribución t de Student.
+T.DIST.RT|DISTR.T.CD|f|2|2|e|E|x;grados_de_libertad|Cola derecha de la distribución t de Student.
+T.INV|INV.T|f|2|2|e|E|probabilidad;grados_de_libertad|Inversa de la distribución t de Student.
+T.INV.2T|INV.T.2C|f|2|2|e|E|probabilidad;grados_de_libertad|Inversa de las dos colas de la distribución t de Student.
+T.TEST|PRUEBA.T.N|f|4|4|m|E|matriz1;matriz2;colas;tipo|Probabilidad de que dos muestras tengan la misma media.
+TDIST|DISTR.T|-|3|3|e|E|x;grados_de_libertad;colas|Una o las dos colas de la distribución t de Student.
+TINV|DISTR.T.INV|-|2|2|e|E|probabilidad;grados_de_libertad|Inversa de las dos colas de la distribución t de Student.
+TTEST|PRUEBA.T|-|4|4|m|E|matriz1;matriz2;colas;tipo|Probabilidad de que dos muestras tengan la misma media.
+WEIBULL|DIST.WEIBULL|-|4|4|e|E|x;alfa;beta;acumulado|Distribución de Weibull.
+WEIBULL.DIST|DISTR.WEIBULL|f|4|4|e|E|x;alfa;beta;acumulado|Distribución de Weibull.
+Z.TEST|PRUEBA.Z.N|f|2|3|m|E|matriz;x;[sigma]|Probabilidad de una media mayor que la de la muestra.
+ZTEST|PRUEBA.Z|-|2|3|m|E|matriz;x;[sigma]|Probabilidad de una media mayor que la de la muestra.
+EXPAND|EXPANDIR|f|1|4|m|B|matriz;[filas];[columnas];[rellenar_con]|Amplía una matriz hasta el tamaño indicado.
+WRAPCOLS|AJUSTARCOLS|f|2|3|m|B|vector;núm_por_columna;[rellenar_con]|Reparte una fila o columna en varias columnas.
+WRAPROWS|AJUSTARFILAS|f|2|3|m|B|vector;núm_por_fila;[rellenar_con]|Reparte una fila o columna en varias filas.
+TRIMRANGE|RECORTARRANGO|f|1|3|m|B|rango;[recortar_filas];[recortar_columnas]|Quita las filas y columnas vacías de los bordes.
+ASC|ASC|-|1|1|e|T|texto|Pasa los caracteres anchos asiáticos a ancho normal.
+JIS|JIS|-|1|1|e|T|texto|Pasa los caracteres a los anchos asiáticos.
+ARRAYTOTEXT|MATRIZATEXTO|f|1|2|m|T|matriz;[formato]|Los valores de una matriz en un texto.
+BAHTTEXT|TEXTOBAHT|-|1|1|e|T|número|Un importe en baht escrito en tailandés.
+ENCODEURL|URLCODIF|f|1|1|e|T|texto|Texto preparado para una dirección web.
+FINDB|ENCONTRARB|-|2|3|e|T|texto_buscado;dentro_del_texto;[núm_inicial]|Como ENCONTRAR, contando los caracteres asiáticos como dos.
+SEARCHB|HALLARB|-|2|3|e|T|texto_buscado;dentro_del_texto;[núm_inicial]|Como HALLAR, contando los caracteres asiáticos como dos.
+LEFTB|IZQUIERDAB|-|1|2|e|T|texto;[núm_bytes]|Como IZQUIERDA, contando los caracteres asiáticos como dos.
+RIGHTB|DERECHAB|-|1|2|e|T|texto;[núm_bytes]|Como DERECHA, contando los caracteres asiáticos como dos.
+MIDB|EXTRAEB|-|3|3|e|T|texto;posición_inicial;núm_bytes|Como EXTRAE, contando los caracteres asiáticos como dos.
+LENB|LARGOB|-|1|1|e|T|texto|Como LARGO, contando los caracteres asiáticos como dos.
+REPLACEB|REEMPLAZARB|-|4|4|e|T|texto_original;núm_inicial;núm_bytes;texto_nuevo|Como REEMPLAZAR, contando los caracteres asiáticos como dos.
+REGEX|EXP.REG|l|2|4|e|T|texto;expresión;[reemplazo];[indicadores_u_ocurrencia]|Busca o reemplaza con una expresión regular.
+REGEXTEST|REGEXTEST|f|2|3|e|T|texto;patrón;[ignora_mayúsculas]|Dice si el texto contiene una expresión regular.
+REGEXEXTRACT|REGEXEXTRACT|f|2|4|e|T|texto;patrón;[modo];[ignora_mayúsculas]|Lo que coincide con una expresión regular.
+REGEXREPLACE|REGEXREPLACE|f|3|5|e|T|texto;patrón;reemplazo;[ocurrencia];[ignora_mayúsculas]|Cambia lo que coincide con una expresión regular.
+ROT13|ROT13|-|1|1|e|T|texto|Cambia cada letra por la que está trece puestos después.
+DAYSINMONTH|DIASENMES|-|1|1|e|F|fecha|Días que tiene el mes de una fecha.
+DAYSINYEAR|DIASENAÑO|-|1|1|e|F|fecha|Días que tiene el año de una fecha.
+EASTERSUNDAY|DOMINGOPASCUA|o|1|1|e|F|año|Fecha del domingo de Pascua.
+ISLEAPYEAR|ESAÑOBISIESTO|-|1|1|e|F|fecha|1 si el año de la fecha es bisiesto y 0 si no.
+MONTHS|MESES|-|3|3|e|F|fecha_inicial;fecha_final;tipo|Meses entre dos fechas.
+WEEKS|SEMANAS|-|3|3|e|F|fecha_inicial;fecha_final;tipo|Semanas entre dos fechas.
+YEARS|AÑOS|-|3|3|e|F|fecha_inicial;fecha_final;tipo|Años entre dos fechas.
+WEEKSINYEAR|SEMANASENAÑO|-|1|1|e|F|fecha|Semanas que tiene el año de una fecha.
+MAP|MAP|f|2|255|m|L|matriz1;[matriz2];…;función|Aplica una función a cada valor.
+REDUCE|REDUCE|f|3|3|m|L|valor_inicial;matriz;función|Reduce una matriz a un valor, acumulando con una función.
+SCAN|SCAN|f|3|3|m|L|valor_inicial;matriz;función|Como REDUCE, con todos los valores intermedios.
+BYROW|BYROW|f|2|2|m|L|matriz;función|Aplica una función a cada fila.
+BYCOL|BYCOL|f|2|2|m|L|matriz;función|Aplica una función a cada columna.
+MAKEARRAY|MAKEARRAY|f|3|3|m|L|filas;columnas;función|Matriz calculada con una función de la fila y la columna.
+ISOMITTED|ISOMITTED|f|1|1|r|I|argumento|Dice si falta un argumento opcional de LAMBDA.
+ERRORTYPE|TIPO.DE.ERROR.OOO|o|1|1|r|I|referencia|Número interno del error de una celda.
+INFO|INFO|-|1|1|e|I|tipo|Información del programa y del sistema.
+WEBSERVICE|SERVICIOWEB|f|1|1|x|I|url|Datos de una dirección web.
+FILTERXML|XMLFILTRO|f|2|2|x|I|xml;xpath|Datos de un texto XML.
+ACCRINT|INT.ACUM|-|6|8|e|$|emisión;primer_interés;liquidación;tasa;par;frecuencia;[base];[método_calc]|Interés acumulado de un valor con pagos periódicos.
+ACCRINTM|INT.ACUM.V|-|3|5|e|$|emisión;liquidación;tasa;[par];[base]|Interés acumulado de un valor que paga al vencer.
+AMORDEGRC|AMORTIZ.PROGRE|-|6|7|e|$|costo;fecha_compra;primer_período;valor_residual;período;tasa;[base]|Amortización decreciente del sistema francés.
+AMORLINC|AMORTIZ.LIN|-|6|7|e|$|costo;fecha_compra;primer_período;valor_residual;período;tasa;[base]|Amortización lineal del sistema francés.
+COUPDAYBS|CUPON.DIAS.L1|-|3|4|e|$|liquidación;vencimiento;frecuencia;[base]|Días del período del cupón antes de la liquidación.
+COUPDAYS|CUPON.DIAS|-|3|4|e|$|liquidación;vencimiento;frecuencia;[base]|Días del período del cupón en que cae la liquidación.
+COUPDAYSNC|CUPON.DIAS.L2|-|3|4|e|$|liquidación;vencimiento;frecuencia;[base]|Días desde la liquidación hasta el siguiente cupón.
+COUPNCD|CUPON.FECHA.L2|-|3|4|e|$|liquidación;vencimiento;frecuencia;[base]|Fecha del siguiente cupón tras la liquidación.
+COUPNUM|CUPON.NUM|-|3|4|e|$|liquidación;vencimiento;frecuencia;[base]|Cupones que quedan por pagar.
+COUPPCD|CUPON.FECHA.L1|-|3|4|e|$|liquidación;vencimiento;frecuencia;[base]|Fecha del cupón anterior a la liquidación.
+DISC|TASA.DESC|-|4|5|e|$|liquidación;vencimiento;precio;rescate;[base]|Tasa de descuento de un valor.
+DOLLARDE|MONEDA.DEC|-|2|2|e|$|dólar_fraccional;fracción|Precio en fracciones, como decimal.
+DOLLARFR|MONEDA.FRAC|-|2|2|e|$|dólar_decimal;fracción|Precio decimal, en fracciones.
+DURATION|DURACION|-|5|6|e|$|liquidación;vencimiento;cupón;rendimiento;frecuencia;[base]|Duración de Macaulay de un bono, en años.
+MDURATION|DURACION.MODIF|-|5|6|e|$|liquidación;vencimiento;cupón;rendimiento;frecuencia;[base]|Duración modificada de un bono.
+INTRATE|TASA.INT|-|4|5|e|$|liquidación;vencimiento;inversión;rescate;[base]|Tasa de interés de un valor invertido por completo.
+ODDFPRICE|PRECIO.PER.IRREGULAR.1|-|8|9|e|$|liquidación;vencimiento;emisión;primer_cupón;tasa;rendimiento;rescate;frecuencia;[base]|Precio de un bono cuyo primer período es irregular.
+ODDFYIELD|RENDTO.PER.IRREGULAR.1|-|8|9|e|$|liquidación;vencimiento;emisión;primer_cupón;tasa;precio;rescate;frecuencia;[base]|Rendimiento de un bono cuyo primer período es irregular.
+ODDLPRICE|PRECIO.PER.IRREGULAR.2|-|7|8|e|$|liquidación;vencimiento;último_interés;tasa;rendimiento;rescate;frecuencia;[base]|Precio de un bono cuyo último período es irregular.
+ODDLYIELD|RENDTO.PER.IRREGULAR.2|-|7|8|e|$|liquidación;vencimiento;último_interés;tasa;precio;rescate;frecuencia;[base]|Rendimiento de un bono cuyo último período es irregular.
+PRICE|PRECIO|-|6|7|e|$|liquidación;vencimiento;tasa;rendimiento;rescate;frecuencia;[base]|Precio de un bono por cada 100 de valor nominal.
+PRICEDISC|PRECIO.DESCUENTO|-|4|5|e|$|liquidación;vencimiento;descuento;rescate;[base]|Precio de un valor con descuento.
+PRICEMAT|PRECIO.VENCIMIENTO|-|5|6|e|$|liquidación;vencimiento;emisión;tasa;rendimiento;[base]|Precio de un valor que paga el interés al vencer.
+RECEIVED|CANTIDAD.RECIBIDA|-|4|5|e|$|liquidación;vencimiento;inversión;descuento;[base]|Lo que se recibe al vencer un valor invertido por completo.
+TBILLEQ|LETRA.DE.TES.EQV.A.BONO|-|3|3|e|$|liquidación;vencimiento;descuento|Rendimiento de una letra del Tesoro como si fuera un bono.
+TBILLPRICE|LETRA.DE.TES.PRECIO|-|3|3|e|$|liquidación;vencimiento;descuento|Precio de una letra del Tesoro.
+TBILLYIELD|LETRA.DE.TES.RENDTO|-|3|3|e|$|liquidación;vencimiento;precio|Rendimiento de una letra del Tesoro.
+YIELD|RENDTO|-|6|7|e|$|liquidación;vencimiento;tasa;precio;rescate;frecuencia;[base]|Rendimiento de un bono con pagos periódicos.
+YIELDDISC|RENDTO.DESC|-|4|5|e|$|liquidación;vencimiento;precio;rescate;[base]|Rendimiento anual de un valor con descuento.
+YIELDMAT|RENDTO.VENCTO|-|5|6|e|$|liquidación;vencimiento;emisión;tasa;precio;[base]|Rendimiento anual de un valor que paga el interés al vencer.
+DPRODUCT|BDPRODUCTO|-|3|3|r|D|base_de_datos;nombre_de_campo;criterios|Multiplica los valores de las filas que cumplen los criterios.
+DSTDEV|BDDESVEST|-|3|3|r|D|base_de_datos;nombre_de_campo;criterios|Desviación típica de una muestra de las filas que cumplen los criterios.
+DSTDEVP|BDDESVESTP|-|3|3|r|D|base_de_datos;nombre_de_campo;criterios|Desviación típica de todas las filas que cumplen los criterios.
+DVAR|BDVAR|-|3|3|r|D|base_de_datos;nombre_de_campo;criterios|Varianza de una muestra de las filas que cumplen los criterios.
+DVARP|BDVARP|-|3|3|r|D|base_de_datos;nombre_de_campo;criterios|Varianza de todas las filas que cumplen los criterios.
+BESSELI|BESSELI|-|2|2|e|G|x;n|Función de Bessel modificada In(x).
+BESSELJ|BESSELJ|-|2|2|e|G|x;n|Función de Bessel Jn(x).
+BESSELK|BESSELK|-|2|2|e|G|x;n|Función de Bessel modificada Kn(x).
+BESSELY|BESSELY|-|2|2|e|G|x;n|Función de Bessel Yn(x).
+BIN2HEX|BIN.A.HEX|-|1|2|e|G|número;[cifras]|De binario a hexadecimal.
+BIN2OCT|BIN.A.OCT|-|1|2|e|G|número;[cifras]|De binario a octal.
+HEX2BIN|HEX.A.BIN|-|1|2|e|G|número;[cifras]|De hexadecimal a binario.
+HEX2OCT|HEX.A.OCT|-|1|2|e|G|número;[cifras]|De hexadecimal a octal.
+OCT2BIN|OCT.A.BIN|-|1|2|e|G|número;[cifras]|De octal a binario.
+OCT2HEX|OCT.A.HEX|-|1|2|e|G|número;[cifras]|De octal a hexadecimal.
+BITAND|BIT.Y|f|2|2|e|G|número1;número2|Y bit a bit.
+BITOR|BIT.O|f|2|2|e|G|número1;número2|O bit a bit.
+BITXOR|BIT.XO|f|2|2|e|G|número1;número2|O exclusivo bit a bit.
+BITLSHIFT|BIT.DESPLIZQDA|f|2|2|e|G|número;desplazamiento|Desplaza los bits a la izquierda.
+BITRSHIFT|BIT.DESPLDCHA|f|2|2|e|G|número;desplazamiento|Desplaza los bits a la derecha.
+COMPLEX|COMPLEJO|-|2|3|e|G|núm_real;i_núm;[sufijo]|Número complejo a partir de sus dos partes.
+DELTA|DELTA|-|1|2|e|G|número1;[número2]|1 si los dos números son iguales y 0 si no.
+GESTEP|MAYOR.O.IGUAL|-|1|2|e|G|número;[paso]|1 si el número llega al umbral y 0 si no.
+ERF|FUN.ERROR|-|1|2|e|G|límite_inferior;[límite_superior]|Función de error entre dos límites.
+ERF.PRECISE|FUN.ERROR.EXACTO|f|1|1|e|G|x|Función de error entre cero y el límite.
+ERFC|FUN.ERROR.COMPL|-|1|1|e|G|x|Función de error complementaria.
+ERFC.PRECISE|FUN.ERROR.COMPL.EXACTO|f|1|1|e|G|x|Función de error complementaria.
+EUROCONVERT|EUROCONVERT|-|3|5|e|G|número;origen;destino;[precisión_total];[precisión_triangulación]|Cambia entre el euro y las monedas que sustituyó.
+IMABS|IM.ABS|-|1|1|e|G|inúmero|Módulo de un número complejo.
+IMAGINARY|IMAGINARIO|-|1|1|e|G|inúmero|Parte imaginaria de un número complejo.
+IMARGUMENT|IM.ANGULO|-|1|1|e|G|inúmero|Ángulo de un número complejo, en radianes.
+IMCONJUGATE|IM.CONJUGADA|-|1|1|e|G|inúmero|Conjugado de un número complejo.
+IMCOS|IM.COS|-|1|1|e|G|inúmero|Coseno de un número complejo.
+IMCOSH|IM.COSH|f|1|1|e|G|inúmero|Coseno hiperbólico de un número complejo.
+IMCOT|IM.COT|f|1|1|e|G|inúmero|Cotangente de un número complejo.
+IMCSC|IM.CSC|f|1|1|e|G|inúmero|Cosecante de un número complejo.
+IMCSCH|IM.CSCH|f|1|1|e|G|inúmero|Cosecante hiperbólica de un número complejo.
+IMDIV|IM.DIV|-|2|2|e|G|inúmero1;inúmero2|Cociente de dos números complejos.
+IMEXP|IM.EXP|-|1|1|e|G|inúmero|e elevado a un número complejo.
+IMLN|IM.LN|-|1|1|e|G|inúmero|Logaritmo natural de un número complejo.
+IMLOG10|IM.LOG10|-|1|1|e|G|inúmero|Logaritmo en base 10 de un número complejo.
+IMLOG2|IM.LOG2|-|1|1|e|G|inúmero|Logaritmo en base 2 de un número complejo.
+IMPOWER|IM.POT|-|2|2|e|G|inúmero;número|Un número complejo elevado a otro real.
+IMPRODUCT|IM.PRODUCT|-|1|255|r|G|inúmero1;[inúmero2];…|Producto de números complejos.
+IMREAL|IM.REAL|-|1|1|e|G|inúmero|Parte real de un número complejo.
+IMSEC|IM.SEC|f|1|1|e|G|inúmero|Secante de un número complejo.
+IMSECH|IM.SECH|f|1|1|e|G|inúmero|Secante hiperbólica de un número complejo.
+IMSIN|IM.SENO|-|1|1|e|G|inúmero|Seno de un número complejo.
+IMSINH|IM.SENOH|f|1|1|e|G|inúmero|Seno hiperbólico de un número complejo.
+IMSQRT|IM.RAIZ2|-|1|1|e|G|inúmero|Raíz cuadrada de un número complejo.
+IMSUB|IM.SUSTR|-|2|2|e|G|inúmero1;inúmero2|Diferencia de dos números complejos.
+IMSUM|IM.SUM|-|1|255|r|G|inúmero1;[inúmero2];…|Suma de números complejos.
+IMTAN|IM.TAN|f|1|1|e|G|inúmero|Tangente de un número complejo.";
 
 /// A function of the catalog.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -434,6 +643,8 @@ fn index() -> &'static Index {
                     prefix: match prefix {
                         "f" => "_xlfn.",
                         "w" => "_xlfn._xlws.",
+                        "l" => "_xlfn.ORG.LIBREOFFICE.",
+                        "o" => "_xlfn.ORG.OPENOFFICE.",
                         _ => "",
                     },
                     min: min.parse().ok()?,
@@ -520,7 +731,7 @@ pub fn by_locale_name(n: &str) -> Option<&'static Function> {
 pub fn by_name(n: &str, cv: &ooxml::regional::Conventions) -> Option<&'static Function> {
     let u = n.to_uppercase();
     let mut u = u.as_str();
-    while let Some(r) = u.strip_prefix("_XLFN.").or(u.strip_prefix("_XLWS.")) {
+    while let Some(r) = ["_XLFN.", "_XLWS.", "ORG.LIBREOFFICE.", "ORG.OPENOFFICE."].iter().find_map(|p| u.strip_prefix(p)) {
         u = r;
     }
     match cv.language {
@@ -649,7 +860,7 @@ mod tests {
         let n = |p: &str| suggestions(p, 4).iter().map(|f| f.es_name).collect::<Vec<_>>();
         assert_eq!(n("su"), ["SUMA", "SUMAR.SI", "SUMAR.SI.CONJUNTO", "SUMAPRODUCTO"]);
         assert_eq!(n("bus"), ["BUSCARV", "BUSCARX", "BUSCARH", "BUSCAR"]);
-        assert_eq!(n("añ"), ["AÑO"]);
+        assert_eq!(n("añ"), ["AÑO", "AÑOS"]);
         assert_eq!(n("indi"), ["INDICE", "INDIRECTO"]);
         assert!(n("").is_empty() && n("zzz").is_empty());
         let a = |t: &str| open_call(t).map(|(f, i)| (f.es_name, i));
