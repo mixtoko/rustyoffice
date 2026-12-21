@@ -166,6 +166,7 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+Mayús+F12", Action::Keys(Do::RemoveList), "Sin lista"),
     // Text documents.
     Entry(Writer, "Ctrl+F10", Action::WriterLayout(Am::Marks), "Marcas de formato"),
+    Entry(Writer, "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers), "Reglas"),
     Entry(Writer, "Ctrl+F5", Action::WriterLayout(Am::Navigator), "Navegador"),
     Entry(Writer, "F11", Action::WriterLayout(Am::Styles), "Estilos"),
     Entry(Writer, "Ctrl+F7", ELSEWHERE, "Sinónimos"),

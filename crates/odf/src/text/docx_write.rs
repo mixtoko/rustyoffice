@@ -534,6 +534,7 @@ impl DocxWriter<'_> {
             }
             o.push_str("/>");
         }
+        b(&mut o, "contextualSpacing", p.contextual);
         if let Some(a) = p.align {
             let v = match a {
                 Align::Left => "left",

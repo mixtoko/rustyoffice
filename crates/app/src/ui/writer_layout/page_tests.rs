@@ -92,33 +92,44 @@ fn borders_watermark_and_even_pages() {
 
 #[test]
 fn tab_stops_with_leader_from_dialog() {
+    use crate::ui::dialog::{paragraph as pa, Act};
     let mut b = bench();
     b.app.writer_layout_cmd(Am::TabStops);
-    assert!(b.app.writer_layout.dialog.is_some());
     b.paint();
-    set(&mut b, 0, "12,5");
-    choose(&mut b, 1, 2);
-    choose(&mut b, 2, 1);
-    accept(&mut b);
+    let act = |b: &mut Bench, a: Act| {
+        b.app.make(Action::Dialog(a));
+        b.paint();
+    };
     let tabs = |b: &mut Bench| {
         let v = vw(b);
         let s = v.current_selection().unwrap();
         v.editor().unwrap().paragraph(s.1.p).unwrap().prop.tabs.clone()
     };
+    let type_in = |b: &mut Bench, s: &str| b.app.dialog.as_mut().unwrap().set(pa::STOP, s);
+    type_in(&mut b, "3");
+    act(&mut b, Act::Button(pa::ADD));
+    // The second one is not put with the button: accepting is enough.
+    type_in(&mut b, "12,5");
+    act(&mut b, Act::Choose(pa::KIND, 2));
+    act(&mut b, Act::Choose(pa::LEADER, 1));
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none());
     let t = tabs(&mut b);
-    assert_eq!(t.len(), 1);
-    assert!((t[0].pos - 12.5 * 28.3465).abs() < 0.5 && t[0].kind == document::Align::Right && t[0].leader == Some('.'), "{t:?}");
-    // A wrong position keeps the dialog open; «remove» clears them.
-    b.app.writer_layout_cmd(Am::TabStops);
-    set(&mut b, 0, "abc");
-    b.app.writer_layout_cmd(Am::Accept);
-    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
-    set(&mut b, 0, "");
-    if let Some((_, Value::Check(x))) = b.app.writer_layout.dialog.as_mut().unwrap().fields.get_mut(3) {
-        *x = true;
-    }
-    accept(&mut b);
+    assert_eq!(t.len(), 2);
+    assert!((t[1].pos - 12.5 * 28.3465).abs() < 0.5 && t[1].kind == document::Align::Right && t[1].leader == Some('.'), "{t:?}");
+    // One undo takes both away, and one redo brings them back.
+    b.key(Key::Char('z'), true);
     assert!(tabs(&mut b).is_empty());
+    b.key(Key::Char('y'), true);
+    // A wrong position keeps the dialog open.
+    b.app.writer_layout_cmd(Am::TabStops);
+    b.paint();
+    type_in(&mut b, "abc");
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some()));
+    act(&mut b, Act::Button(pa::CLEAR));
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none() && tabs(&mut b).is_empty());
 }
 
 #[test]

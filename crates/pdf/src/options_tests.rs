@@ -3,7 +3,7 @@ use super::*;
 use layout::PageLink;
 
 /// Minimal reader: each object by its number, according to the table at the end.
-struct ParsedPdf {
+pub struct ParsedPdf {
     b: Vec<u8>,
     positions: Vec<usize>,
 }
@@ -29,10 +29,10 @@ impl ParsedPdf {
         let i = o.find(&format!("{k} "))? + k.len() + 1;
         o[i..].split(|c: char| !c.is_ascii_digit()).next()?.parse().ok()
     }
-    fn all_items(&self) -> Vec<String> {
+    pub fn all_items(&self) -> Vec<String> {
         (1..=self.positions.len()).map(|i| self.obj(i)).collect()
     }
-    fn catalog(&self) -> String {
+    pub fn catalog(&self) -> String {
         self.all_items().into_iter().find(|o| o.contains("/Type/Catalog")).unwrap()
     }
 }
@@ -44,7 +44,7 @@ fn text(o: &str, k: &str) -> String {
     String::from_utf16(&u).unwrap()
 }
 
-fn pages(n: usize) -> Vec<Page> {
+pub fn pages(n: usize) -> Vec<Page> {
     let mut f = render::Fonts::default();
     let c = f.find("Carlito", false, false);
     (0..n)
@@ -55,11 +55,11 @@ fn pages(n: usize) -> Vec<Page> {
         })
         .collect()
 }
-fn create_now(p: &[Page], op: &Options) -> ParsedPdf {
+pub fn create_now(p: &[Page], op: &Options) -> ParsedPdf {
     ParsedPdf::new(create_with(p, op, &AtomicBool::new(false)).unwrap())
 }
 /// Passes the PDF to a poppler or qpdf program, if installed.
-fn tool(name: &str, b: &[u8], args: &[&str]) -> Option<String> {
+pub fn tool(name: &str, b: &[u8], args: &[&str]) -> Option<String> {
     let tmp = testdir::TempDir::new("pdf-tool");
     let d = tmp.join(format!("{name}.pdf"));
     std::fs::write(&d, b).unwrap();

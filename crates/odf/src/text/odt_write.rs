@@ -408,6 +408,9 @@ impl OdtWriter<'_> {
             let n = if v { 2 } else { 0 };
             let _ = write!(o, " fo:widows=\"{n}\" fo:orphans=\"{n}\"");
         }
+        if let Some(v) = p.contextual {
+            let _ = write!(o, " style:contextual-spacing=\"{v}\"");
+        }
         if let Some(v) = p.page_break_before {
             let _ = write!(o, " fo:break-before=\"{}\"", if v { "page" } else { "auto" });
         }
