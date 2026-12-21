@@ -211,6 +211,8 @@ pub struct Shape {
     pub link: Option<Link>,
     /// ODF-only attributes carried through PPTX (`extras::KEYS`).
     pub extras: Vec<(String, String)>,
+    /// Own glue points: identifier and place, from 0 to 1 of the box as it is seen.
+    pub glue: Vec<(u32, f64, f64)>,
     /// A picture that is the poster frame of a video or sound.
     pub clip: Option<super::media::Clip>,
     pub look: super::look::Look,
@@ -219,7 +221,7 @@ pub struct Shape {
 }
 impl Shape {
     pub fn fresh(kind: Kind) -> Shape {
-        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![], clip: None, look: Default::default(), click: None }
+        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![], glue: vec![], clip: None, look: Default::default(), click: None }
     }
 }
 
@@ -490,6 +492,7 @@ pub struct Pres {
     pub warnings: std::collections::BTreeSet<String>,
     /// Layers of a drawing that are not the standard ones with their usual settings.
     pub layers: Vec<Layer>,
+    pub guides: Vec<Guide>,
     /// Slide show settings and custom shows.
     pub show: super::show::Show,
 }
@@ -501,6 +504,13 @@ pub struct ChartPart {
     pub xml: String,
     /// Workbook with its data, which PowerPoint opens to edit them.
     pub book: Option<Vec<u8>>,
+}
+
+/// A fixed guide of the pages, and where it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Guide {
+    pub vertical: bool,
+    pub at: Emu,
 }
 
 /// A drawing layer: whether its shapes are shown, printed and can be changed.

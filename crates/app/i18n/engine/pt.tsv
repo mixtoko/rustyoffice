@@ -640,6 +640,28 @@ elige antes una forma con texto	selecione primeiro uma forma com texto
 el vídeo y el sonido ya usan el clic para reproducirse	o vídeo e o som já usam o clique para reproduzir
 no existe esa acción	essa ação não existe
 solo se admiten direcciones web y de correo	só são aceites endereços web e de e-mail
+# Curves, guides, masters and slides from elsewhere
+esa curva no vale	essa curva não é válida
+esa forma no se puede convertir en curva	essa forma não pode ser convertida em curva
+hacen falta dos formas o más	são precisas duas ou mais formas
+la forma no tiene contorno	a forma não tem contorno
+no queda nada: las formas tienen que ser cerradas y tocarse	não resta nada: as formas têm de ser fechadas e tocar-se
+solo se pueden combinar formas, no imágenes, tablas ni grupos	só se podem combinar formas, não imagens, tabelas nem grupos
+esas formas tienen demasiados puntos	essas formas têm demasiados pontos
+el patrón está dañado	o modelo global está danificado
+es demasiado para traerlo aquí	é demasiado para trazer para aqui
+hace falta un nombre	é preciso um nome
+hay diapositivas que lo usan: dales antes otro diseño	há diapositivos que o usam: dê-lhes primeiro outro esquema
+no existe ese patrón	esse modelo global não existe
+no hay diapositivas que traer	não há diapositivos para trazer
+tendría demasiadas diapositivas para editarla	teria demasiados diapositivos para a editar
+tiene que quedar al menos uno	tem de ficar pelo menos um
+esa forma no puede tener puntos de adhesión	essa forma não pode ter pontos de colagem
+esa forma ya tiene demasiados puntos de adhesión	essa forma já tem demasiados pontos de colagem
+no caben más guías	não cabem mais guias
+esas diapositivas no tienen título	esses diapositivos não têm título
+la diapositiva es demasiado pequeña	o diapositivo é demasiado pequeno
+no hay imágenes	não há imagens
 alguna hoja de gráfico no se pudo leer	não foi possível ler uma folha de gráfico
 alguna validación de datos no se traduce	alguma validação de dados não é convertida
 algún formato condicional no se traduce	alguma formatação condicional não é convertida

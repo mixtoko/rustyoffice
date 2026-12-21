@@ -154,6 +154,11 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     meta += "</office:meta></office:document-meta>";
     w.start_file("meta.xml", op).map_err(bad)?;
     w.write_all(meta.as_bytes()).map_err(|e| e.to_string())?;
+    if let Some(s) = super::guides::settings(HEADER, &p.guides) {
+        w.start_file("settings.xml", op).map_err(bad)?;
+        w.write_all(s.as_bytes()).map_err(|e| e.to_string())?;
+        manifest += "<manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/>";
+    }
     let man = format!(
         "{HEADER}<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"{mimetype}\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>{manifest}</manifest:manifest>"
     );
@@ -343,6 +348,9 @@ fn alive(v: &[Shape]) -> std::collections::HashSet<u32> {
 /// OOXML connection point (0 top, 1 left, 2 bottom, 3 right) to the ODF one (0 top,
 /// 1 right, 2 bottom, 3 left): the same swap both ways. The others are not translated.
 fn odf_point(idx: u32) -> Option<u32> {
+    if let Some(k) = super::glue::own(idx) {
+        return Some(k as u32 + 4);
+    }
     [0, 3, 2, 1].get(idx as usize).copied()
 }
 
@@ -361,6 +369,9 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
     for (i, master_def) in p.masters.iter().enumerate() {
         ctx.master = i;
         let n = master_name(i);
+        // LibreOffice finds the styles of a master by the name it shows. Not that of the background:
+        // it is empty and would hide the one of the page.
+        let shown = xml_escape(&master_def.name);
         let mut dp = String::from("<style:drawing-page-properties draw:background-size=\"full\"");
         dp += &fill_attrs(master_def.background.as_ref().unwrap_or(&Fill::Solid(Color::from_rgb(0xFFFFFF))), &mut ctx);
         dp += "/>";
@@ -407,8 +418,8 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
             Some(TextAnchor::Top) => "top".into(),
             None => d.into(),
         };
-        let _ = write!(common, "<style:style style:name=\"{n}-title\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:textarea-vertical-align=\"{}\" draw:auto-grow-height=\"false\"/>{}</style:style>", allowed(anchor(Class::Title), "middle"), level_props(&master_def.title, &mut ctx, true));
-        let _ = write!(common, "<style:style style:name=\"{n}-subtitle\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:textarea-vertical-align=\"{}\" draw:auto-grow-height=\"false\"/>{}</style:style>", allowed(anchor(Class::Subtitle), "top"), level_props(&Level { align: master_def.subtitle.align.or(Some(Align::Center)), ..master_def.subtitle.clone() }, &mut ctx, true));
+        let _ = write!(common, "<style:style style:name=\"{n}-title\" style:display-name=\"{shown}-title\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:textarea-vertical-align=\"{}\" draw:auto-grow-height=\"false\"/>{}</style:style>", allowed(anchor(Class::Title), "middle"), level_props(&master_def.title, &mut ctx, true));
+        let _ = write!(common, "<style:style style:name=\"{n}-subtitle\" style:display-name=\"{shown}-subtitle\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:textarea-vertical-align=\"{}\" draw:auto-grow-height=\"false\"/>{}</style:style>", allowed(anchor(Class::Subtitle), "top"), level_props(&Level { align: master_def.subtitle.align.or(Some(Align::Center)), ..master_def.subtitle.clone() }, &mut ctx, true));
         let mut list = String::new();
         for (k, nv) in master_def.body.iter().enumerate().take(9) {
             list += &list_level(k, nv, nv.bullet.as_ref(), &mut ctx);
@@ -417,9 +428,9 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
             let parent = if k == 0 { String::new() } else { format!(" style:parent-style-name=\"{n}-outline{k}\"") };
             let graphic = if k == 0 { format!("<style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\" draw:auto-grow-height=\"false\" draw:fit-to-size=\"false\"><text:list-style style:name=\"{n}-outline1\">{list}</text:list-style></style:graphic-properties>") } else { String::new() };
             let without_margin = Level { margin_left: None, indent: None, bullet: None, ..nv.clone() };
-            let _ = write!(common, "<style:style style:name=\"{n}-outline{}\" style:family=\"presentation\"{parent}>{graphic}{}</style:style>", k + 1, level_props(&without_margin, &mut ctx, true));
+            let _ = write!(common, "<style:style style:name=\"{n}-outline{0}\" style:display-name=\"{shown}-outline{0}\" style:family=\"presentation\"{parent}>{graphic}{1}</style:style>", k + 1, level_props(&without_margin, &mut ctx, true));
         }
-        let _ = write!(common, "<style:style style:name=\"{n}-notes\" style:family=\"presentation\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/><style:paragraph-properties fo:margin-left=\"0cm\" fo:text-indent=\"0cm\"/><style:text-properties fo:font-size=\"12pt\"/></style:style>");
+        let _ = write!(common, "<style:style style:name=\"{n}-notes\" style:display-name=\"{shown}-notes\" style:family=\"presentation\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/><style:paragraph-properties fo:margin-left=\"0cm\" fo:text-indent=\"0cm\"/><style:text-properties fo:font-size=\"12pt\"/></style:style>");
         let _ = write!(common, "<style:style style:name=\"{n}-background\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"/></style:style><style:style style:name=\"{n}-backgroundobjects\" style:family=\"presentation\"/>");
     }
     let other = p.masters.first().map(|x| x.other.clone()).unwrap_or_default();
@@ -848,6 +859,7 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
     if let Some(a) = &address {
         let _ = write!(o, "<draw:a xlink:type=\"simple\" xlink:href=\"{}\">", xml_escape(a));
     }
+    let listener = listener + &super::glue::write(f);
     // LibreOffice forgets the action of a shape when its text goes before.
     shape_element(o, f, ctx, (&layer, &name, &listener, &description));
     if address.is_some() {

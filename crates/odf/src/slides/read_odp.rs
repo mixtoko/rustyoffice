@@ -49,7 +49,12 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let content = dom::read(&z.read("content.xml").ok_or("falta content.xml")?)?;
     let styles = z.read("styles.xml").and_then(|b| dom::read(&b).ok()).unwrap_or_default();
     let meta = z.read("meta.xml").and_then(|b| dom::read(&b).ok());
-    read_trees(&content, &styles, meta.as_ref(), z)
+    let settings = z.read("settings.xml").and_then(|b| dom::read(&b).ok());
+    let mut p = read_trees(&content, &styles, meta.as_ref(), z)?;
+    if let Some(s) = settings {
+        p.guides = super::guides::from_odf(&s);
+    }
+    Ok(p)
 }
 
 /// The styles and definitions that the shapes use.
@@ -108,7 +113,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             dates.insert(n, d.text());
         }
     }
-    let mut p = Pres { layers: super::extras::read_layer_set(styles), ..Default::default() };
+    let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), ..Default::default() };
     if let Some(m) = meta.and_then(|m| m.child("office:meta")) {
         p.title = m.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
         p.author = m.child("dc:creator").or(m.child("meta:initial-creator")).map(|t| t.text()).filter(|t| !t.is_empty());
@@ -261,21 +266,24 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
 
 /// End of a connector glued to a shape without saying at which point.
 const NO_POINT: u32 = u32::MAX;
+/// Plus the identifier of one of the shape's own points.
+const OWN_POINT: u32 = 1 << 31;
 
 /// Gives a connection point to the ends that lack one (the nearest side of the shape) and removes
 /// those that point to a shape that is not on the page.
 fn resolve_links(shapes: &mut [Shape]) {
-    fn bboxes(v: &[Shape], m: &mut HashMap<u32, Rect>) {
+    type Site = (Rect, Vec<(u32, f64, f64)>);
+    fn bboxes(v: &[Shape], m: &mut HashMap<u32, Site>) {
         for f in v {
             if let Some(i) = f.id {
-                m.insert(i, f.bbox);
+                m.insert(i, (f.bbox, f.glue.clone()));
             }
             if let Kind::Group(h) = &f.kind {
                 bboxes(h, m);
             }
         }
     }
-    fn continues(v: &mut [Shape], m: &HashMap<u32, Rect>) {
+    fn continues(v: &mut [Shape], m: &HashMap<u32, Site>) {
         for f in v {
             if let Kind::Group(h) = &mut f.kind {
                 continues(h, m);
@@ -284,8 +292,11 @@ fn resolve_links(shapes: &mut [Shape]) {
             let (a, b) = f.bbox.ends();
             let fix_end = |l: Option<(u32, u32)>, p: (f64, f64)| -> Option<(u32, u32)> {
                 let (id, idx) = l?;
-                let c = m.get(&id)?;
-                if idx != NO_POINT {
+                let (c, glue) = m.get(&id)?;
+                if let Some(k) = (idx & OWN_POINT != 0 && idx != NO_POINT).then(|| super::glue::by_id(glue, idx - OWN_POINT)).flatten() {
+                    return Some((id, k));
+                }
+                if idx < OWN_POINT {
                     return Some((id, idx));
                 }
                 let d = |k: u32| c.connection(k).map_or(f64::MAX, |q| (q.0 - p.0).powi(2) + (q.1 - p.1).powi(2));
@@ -699,6 +710,7 @@ impl<'a, 'b> Odp<'a, 'b> {
             f.extras.push(("layer".into(), l.chars().take(200).collect()));
         }
         f.id = id_odf(e).map(|i| self.id(i));
+        f.glue = super::glue::read(e);
         self.paragraph_ids(e, &mut f);
         f.placeholder = placeholder;
         f.description = e.child("svg:desc").or(e.child("svg:title")).map(|d| d.text()).filter(|d| !d.is_empty());
@@ -822,6 +834,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                         let id = self.id(e.attr(shape)?);
                         let idx = match e.attr(point).and_then(|v| v.trim().parse::<u32>().ok()) {
                             Some(k @ 0..=3) => [0, 3, 2, 1][k as usize],
+                            // One of its own: which one, once the shape is known.
+                            Some(k) if k < NO_POINT - OWN_POINT => OWN_POINT + k,
                             _ => NO_POINT,
                         };
                         Some((id, idx))
