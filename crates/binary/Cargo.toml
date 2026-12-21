@@ -8,6 +8,8 @@ repository.workspace=true
 ooxml.workspace=true
 odf.workspace=true
 zip.workspace=true
+# Metafiles inside OfficeArt are compressed; already in the tree for zip and pdf.
+flate2={version="1",default-features=false,features=["zlib-rs"]}
 [dev-dependencies]
 spreadsheet.workspace=true
 document.workspace=true

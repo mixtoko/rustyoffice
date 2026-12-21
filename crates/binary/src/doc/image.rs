@@ -49,7 +49,8 @@ pub fn read(data: &[u8], pos: u32) -> Result<Image, &'static str> {
     Err("una imagen no se encontró")
 }
 
-/// Data of an OfficeArtBlip record: PNG and JPEG as they are, DIB with its BMP header.
+/// Data of an OfficeArtBlip record: PNG and JPEG as they are, DIB with its BMP header,
+/// metafiles decompressed.
 pub fn blip_(b: &[u8]) -> Result<(Vec<u8>, &'static str), &'static str> {
     let inst = u16_(b, 0) >> 4;
     let kind = u16_(b, 2);
@@ -62,7 +63,9 @@ pub fn blip_(b: &[u8]) -> Result<(Vec<u8>, &'static str), &'static str> {
         0xF01E => (uids(0x6E0) + 1, "png"),
         0xF01F => (uids(0x7A8) + 1, "bmp"),
         0xF029 => (uids(0x6E4) + 1, "tiff"),
-        0xF01A | 0xF01B | 0xF01C => return Err("las imágenes WMF, EMF y PICT no se ven"),
+        0xF01A => return metafile(d.get(uids(0x3D4)..).unwrap_or(&[]), false),
+        0xF01B => return metafile(d.get(uids(0x216)..).unwrap_or(&[]), true),
+        0xF01C => return Err("las imágenes PICT no se ven"),
         _ => return Err("una imagen tiene un formato desconocido"),
     };
     let x = d.get(brk..).ok_or("una imagen está dañada")?;
@@ -70,6 +73,41 @@ pub fn blip_(b: &[u8]) -> Result<(Vec<u8>, &'static str), &'static str> {
         return Ok((bmp(x), ext));
     }
     Ok((x.to_vec(), ext))
+}
+
+/// Largest metafile once decompressed.
+const MAX_METAFILE: u64 = 64 << 20;
+
+/// WMF or EMF after its header (size, bounds and compression), as a file of its own.
+fn metafile(b: &[u8], wmf: bool) -> Result<(Vec<u8>, &'static str), &'static str> {
+    use std::io::Read;
+    let x = b.get(34..).ok_or("una imagen está dañada")?;
+    let mut data = vec![];
+    // An EMF has its size inside; a WMF is stored without the header that says it.
+    if wmf && u32_(x, 0) != 0x9AC6_CDD7 {
+        data = placeable([4, 8, 12, 16].map(|i| u32_(b, i) as i32), u32_(b, 20) as i32);
+    }
+    if b[32] == 0 {
+        let whole = flate2::read::ZlibDecoder::new(x).take(MAX_METAFILE).read_to_end(&mut data);
+        // What came before an error is still a picture.
+        if whole.is_err() && data.len() < 100 {
+            return Err("una imagen está dañada");
+        }
+    } else {
+        data.extend_from_slice(x);
+    }
+    Ok((data, if wmf { "wmf" } else { "emf" }))
+}
+/// Header of a WMF file: the rectangle that is seen and how many units an inch has.
+pub(crate) fn placeable(r: [i32; 4], emu: i32) -> Vec<u8> {
+    let r = r.map(|v| v.clamp(-32768, 32767));
+    let inch = (r[2] - r[0]).unsigned_abs() as f64 / (emu.max(1) as f64 / 914_400.);
+    let mut o = 0x9AC6_CDD7u32.to_le_bytes().to_vec();
+    let words = [0, r[0], r[1], r[2], r[3], inch.clamp(1., 65535.) as i32, 0, 0];
+    words.iter().for_each(|v| o.extend_from_slice(&(*v as u16).to_le_bytes()));
+    let sum = o.chunks_exact(2).fold(0, |s, c| s ^ u16::from_le_bytes([c[0], c[1]]));
+    o.extend_from_slice(&sum.to_le_bytes());
+    o
 }
 
 /// A DIB has no BMP file header: one is added.

@@ -111,6 +111,11 @@ fn compatible(b: &[u8]) -> bool {
         || b.starts_with(b"II*\0")
         || b.starts_with(b"MM\0*")
         || b.starts_with(b"RIFF") && b.get(8..12) == Some(b"WEBP")
+        // Metafiles: EMF, WMF with and without a header, and compressed.
+        || b.starts_with(&[1, 0, 0, 0]) && b.get(40..44) == Some(b" EMF")
+        || b.starts_with(&[0xD7, 0xCD, 0xC6, 0x9A])
+        || matches!(b, [1 | 2, 0, 9, 0, 0, 1 | 3, ..])
+        || b.starts_with(&[0x1F, 0x8B, 8])
 }
 
 impl DocReader<'_> {

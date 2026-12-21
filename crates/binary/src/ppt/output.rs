@@ -28,7 +28,7 @@ struct Writer<'d, 'a> {
 pub fn pptx(d: &Doc) -> ConvResult {
     let mut e = Writer { d, media: HashMap::new(), z: Zip::new(), warnings: d.warnings.clone(), fields: 0 };
     let mut kinds = String::from(HEADER);
-    kinds.push_str(r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="bmp" ContentType="image/bmp"/><Default Extension="tiff" ContentType="image/tiff"/>"#);
+    kinds.push_str(r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="bmp" ContentType="image/bmp"/><Default Extension="emf" ContentType="image/x-emf"/><Default Extension="wmf" ContentType="image/x-wmf"/><Default Extension="tiff" ContentType="image/tiff"/>"#);
     let kind = |t: &mut String, p: &str, c: &str| {
         let _ = write!(t, "<Override PartName=\"/ppt/{p}\" ContentType=\"application/vnd.openxmlformats-officedocument.{c}+xml\"/>");
     };
