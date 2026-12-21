@@ -323,7 +323,7 @@ impl Content for LabelsDialog {
             l.push(beside("Texto"));
             f.push(vec![Control::Lines { id: TEXT, width: FIELD_COLUMN - 16., rows: LINES }]);
         }
-        l.push(label("Rellenar"));
+        l.push(label("Contenido"));
         f.push(vec![Control::Dropdown { id: FILL, width: FIELD_COLUMN - 16., options: vec![tr("Todas iguales"), tr("Solo una"), tr("Un registro distinto en cada una")], selected: self.fill }]);
         match self.fill {
             1 => {
