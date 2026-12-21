@@ -538,7 +538,7 @@ pub fn class(p: &Path) -> Class {
         "xlsx" | "xlsm" | "xltx" | "xltm" => return Class::Sheet,
         "docx" | "docm" | "dotx" | "dotm" => return Class::Word,
         "pptx" | "pptm" | "ppsx" | "ppsm" | "potx" | "potm" => return Class::Presentations,
-        "csv" | "tsv" => return Class::Csv,
+        "csv" | "tsv" | "tab" => return Class::Csv,
         _ => {}
     }
     if let Some(t) = crate::formats::kind(p) {
@@ -2659,6 +2659,8 @@ mod equation_tests;
 mod writer_tests;
 #[cfg(test)]
 mod odf_tests;
+#[cfg(test)]
+mod plain_tests;
 #[cfg(test)]
 mod legacy_tests;
 #[cfg(test)]
