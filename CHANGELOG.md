@@ -45,6 +45,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   tab-separated text; HTML tables from spreadsheets and web pages paste as cells.
 
 ### RustyImpress and RustyDraw
+- Curves, polygons and polylines, point editing (F8), merging and subtracting shapes, own glue points, fixed guides and a searchable shape library.
+- Import slides from other presentations and copy them between windows; several masters; date, time and number fields; change picture; photo album and summary slide.
 - Exact position, size, rotation, text margins, columns, shadow, transparency and rounded corners (F4); picture cropping; paragraph spacing, indents and numbering; duplicate with offset.
 - The Character dialog, letter case and format brush of the documents also work on slides and drawings.
 - Table styles, cell borders and fills, merged and split cells; links to slides and click actions in the show; slide comments. All kept in PPTX, ODP and ODG.

@@ -2613,3 +2613,93 @@ tecla::Mayús	Maj
 tecla::Intro	Retorn
 tecla::Supr	Supr
 tecla::AvPág	AvPàg
+# Curves, guides, masters and slides from elsewhere
+Campo…	Camp…
+Curvas y puntos…	Corbes i punts…
+Más formas…	Més formes…
+Abrir la curva aquí	Obre la corba aquí
+Añadir un punto	Afegeix un punt
+Cerrar la curva	Tanca la corba
+Convertir en curva	Converteix en corba
+Curva	Corba
+Curvas, polígonos, puntos y combinar formas	Corbes, polígons, punts i combinar formes
+Elige dos formas o más	Tria dues formes o més
+Elige una forma para editar sus puntos	Tria una forma per editar-ne els punts
+Eliminar los puntos	Elimina els punts
+Igualar altos	Iguala les alçàries
+Igualar anchos	Iguala les amplàries
+Igualar anchos y altos	Iguala amplàries i alçàries
+Intersecar	Interseca
+Polilínea	Polilínia
+Polígono	Polígon
+Pulsa para poner puntos; doble clic o Intro para terminar, Esc para dejarlo	Fes clic per posar punts; doble clic o Retorn per acabar, Esc per deixar-ho
+Punto de esquina	Punt de cantonada
+Punto simétrico	Punt simètric
+Punto suave	Punt suau
+Segmento curvo	Segment corb
+Segmento recto	Segment recte
+Terminar de editar puntos	Acaba d’editar els punts
+Unir	Uneix
+Cambiar el nombre	Canvia el nom
+Cambiar el nombre…	Canvia el nom…
+Conservar su diseño	Conserva’n el disseny
+Diapositiva resumen	Diapositiva de resum
+Duplicar este diseño	Duplica aquest disseny
+Duplicar este patrón	Duplica aquest patró
+Elige alguna diapositiva	Tria alguna diapositiva
+Elige antes una imagen	Tria abans una imatge
+Eliminar este diseño	Elimina aquest disseny
+Eliminar este patrón	Elimina aquest patró
+Esa presentación no tiene diapositivas	Aquesta presentació no té diapositives
+Escribe números del 1 al {}, como «1-3, 5»	Escriu números de l’1 al {}, com «1-3, 5»
+Importar	Importa
+Importar diapositivas…	Importa diapositives…
+Importar diapositivas	Importa diapositives
+Imágenes en cada diapositiva	Imatges a cada diapositiva
+No se ha cambiado la imagen: {}	No s’ha canviat la imatge: {}
+No se puede importar: {}	No es pot importar: {}
+Patrón nuevo	Patró nou
+Poner el nombre debajo	Posa el nom a sota
+Resumen	Resum
+ninguno de esos archivos es una imagen que se pueda usar	cap d’aquests fitxers és una imatge que es puga usar
+no se ha podido leer	no s’ha pogut llegir
+son demasiadas imágenes para un álbum	són massa imatges per a un àlbum
+{} archivos no se han podido leer	{} fitxers no s’han pogut llegir
+{} imágenes	{} imatges
+Álbum de fotos…	Àlbum de fotos…
+Álbum de fotos	Àlbum de fotos
+Almacenamiento fuera de línea	Emmagatzematge fora de línia
+Arco	Arc
+Banda diagonal	Banda diagonal
+Cinta magnética	Cinta magnètica
+Cuarto de círculo	Quart de cercle
+Datos almacenados	Dades emmagatzemades
+Dodecágono	Dodecàgon
+Dos esquinas cortadas	Dues cantonades tallades
+Dos esquinas redondeadas	Dues cantonades arredonides
+Esquina en L	Cantonada en L
+Esquinas opuestas cortadas	Cantonades oposades tallades
+Esquinas opuestas redondeadas	Cantonades oposades arredonides
+Flecha a la izquierda y arriba	Fletxa a l’esquerra i amunt
+Flecha a los lados y arriba	Fletxa als costats i amunt
+Medio marco	Mig marc
+Onda doble	Ona doble
+Pantalla	Pantalla
+Placa	Placa
+Tambor magnético	Tambor magnètic
+Una esquina redondeada	Una cantonada arredonida
+Una esquina redondeada y otra cortada	Una cantonada arredonida i una altra tallada
+Varios documentos	Diversos documents
+Guía horizontal nueva	Guia horitzontal nova
+Guía vertical nueva	Guia vertical nova
+Guías	Guies
+Quitar las guías	Lleva les guies
+Patrones…	Patrons…
+Rejilla y guías…	Graella i guies…
+Añadir un punto de adhesión aquí	Afegeix un punt d’adhesió aquí
+Cambiar imagen…	Canvia la imatge…
+Combinar formas…	Combina formes…
+Quitar los puntos de adhesión	Lleva els punts d’adhesió
+No hay ninguna forma con ese nombre	No hi ha cap forma amb aquest nom
+{} formas	{} formes
+Editar puntos	Edita els punts

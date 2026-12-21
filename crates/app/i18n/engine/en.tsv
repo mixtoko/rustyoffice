@@ -630,3 +630,25 @@ elige antes una forma con texto	select a shape with text first
 el vídeo y el sonido ya usan el clic para reproducirse	video and sound already use the click to play
 no existe esa acción	that action does not exist
 solo se admiten direcciones web y de correo	only web and email addresses are accepted
+# Curves, guides, masters and slides from elsewhere
+esa curva no vale	that curve is not valid
+esa forma no se puede convertir en curva	that shape cannot be converted to a curve
+hacen falta dos formas o más	two or more shapes are needed
+la forma no tiene contorno	the shape has no outline
+no queda nada: las formas tienen que ser cerradas y tocarse	nothing is left: the shapes must be closed and touch each other
+solo se pueden combinar formas, no imágenes, tablas ni grupos	only shapes can be combined, not pictures, tables or groups
+esas formas tienen demasiados puntos	those shapes have too many points
+el patrón está dañado	the master is damaged
+es demasiado para traerlo aquí	it is too much to bring here
+hace falta un nombre	a name is needed
+hay diapositivas que lo usan: dales antes otro diseño	some slides use it: give them another layout first
+no existe ese patrón	that master does not exist
+no hay diapositivas que traer	there are no slides to bring
+tendría demasiadas diapositivas para editarla	it would have too many slides to be edited
+tiene que quedar al menos uno	at least one has to stay
+esa forma no puede tener puntos de adhesión	that shape cannot have glue points
+esa forma ya tiene demasiados puntos de adhesión	that shape already has too many glue points
+no caben más guías	there is no room for more guides
+esas diapositivas no tienen título	those slides have no title
+la diapositiva es demasiado pequeña	the slide is too small
+no hay imágenes	there are no pictures
