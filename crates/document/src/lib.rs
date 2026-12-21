@@ -2,6 +2,7 @@
 mod styles;
 mod formulas;
 pub mod merge;
+pub mod mailings;
 pub mod lang;
 mod reader;
 pub mod edit;
@@ -22,6 +23,8 @@ mod layout_tests;
 mod page_setup_tests;
 #[cfg(test)]
 mod index_tests;
+#[cfg(test)]
+mod mailings_tests;
 
 pub use equations;
 pub use ooxml::chart::Chart;

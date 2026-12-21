@@ -19,7 +19,11 @@ const FIELD: char = '\u{E000}';
 const FIELD_END: char = '\u{E001}';
 const ID: char = '\u{E002}';
 const BODY: char = '\u{E003}';
-const RESERVED: [char; 4] = [FIELD, FIELD_END, ID, BODY];
+/// Around the paragraphs of a cell that go if they are empty.
+const OPTIONAL: char = '\u{E004}';
+/// Around a cell with `NEXT`; its empty version comes first.
+const CELL: char = '\u{E005}';
+const RESERVED: [char; 6] = [FIELD, FIELD_END, ID, BODY, OPTIONAL, CELL];
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 
@@ -101,6 +105,8 @@ pub struct Field {
     pub after: String,
     /// `\* Upper`, `Lower`, `FirstCap` or `Caps`.
     pub shift: Case,
+    /// It is `NEXT` and shows nothing: what follows belongs to the next record.
+    pub next: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub enum Case {
@@ -142,9 +148,12 @@ fn words(s: &str) -> Vec<String> {
     }
     v
 }
-/// Reads `MERGEFIELD Name \b "Sr. " \* Upper`. `None` if it is another field.
+/// Reads `MERGEFIELD Name \b "Sr. " \* Upper`, or `NEXT`. `None` if it is another field.
 pub fn parse_field(instr: &str) -> Option<Field> {
     let v = words(instr);
+    if v.first()?.eq_ignore_ascii_case("NEXT") {
+        return Some(Field { next: true, ..Default::default() });
+    }
     if !v.first()?.eq_ignore_ascii_case("MERGEFIELD") {
         return None;
     }
@@ -222,6 +231,9 @@ impl Field {
     }
     /// Value of record `row`; empty if the data does not have that field.
     pub fn value_in(&self, d: &Data, row: usize) -> String {
+        if self.next {
+            return String::new();
+        }
         d.column(&self.name).map(|c| self.value(d.cell(row, c))).unwrap_or_default()
     }
 }
@@ -233,6 +245,8 @@ pub struct FieldView {
     pub a: u32,
     pub b: u32,
     pub field: Field,
+    /// How many `NEXT` there are before it: which record after the current one it shows.
+    pub ahead: u32,
 }
 
 /// A field in the XML of a paragraph.
@@ -556,12 +570,50 @@ enum Piece {
     Field(usize),
     /// Unique identifier of a drawing.
     Id,
+    /// Paragraph of a cell with only fields: it goes if they all come out empty.
+    Optional(Vec<Piece>),
+    /// Cell that starts another record, and what it is when there are no more.
+    Cell(Vec<Piece>, String),
 }
-/// Paragraph that only has fields: if they all come out empty, it is removed (as Word does with addresses).
+/// A block of the body. A paragraph that only has fields is `optional`: if they all come out
+/// empty, it is removed (as Word does with addresses).
 #[derive(Clone, Debug)]
 struct Block2 {
     pieces: Vec<Piece>,
-    optional: Option<Vec<usize>>,
+    optional: bool,
+}
+/// The record being written; `NEXT` moves it.
+#[derive(Clone, Copy)]
+struct Cursor<'a> {
+    data: &'a Data,
+    /// Column of each field.
+    cols: &'a [Option<usize>],
+    rows: &'a [usize],
+    at: usize,
+}
+impl Cursor<'_> {
+    /// What a field gives here.
+    fn value(&mut self, fields: &[Field], k: usize) -> String {
+        let Some(c) = fields.get(k) else { return String::new() };
+        if c.next {
+            self.at += 1;
+            return String::new();
+        }
+        match (self.cols.get(k).copied().flatten(), self.rows.get(self.at)) {
+            (Some(col), Some(row)) => c.value(self.data.cell(*row, col)),
+            _ => String::new(),
+        }
+    }
+    /// Whether all the fields of a line are empty, and the record after it.
+    fn empty(mut self, fields: &[Field], v: &[Piece]) -> (bool, usize) {
+        let mut empty = true;
+        for p in v {
+            if let Piece::Field(k) = p {
+                empty &= self.value(fields, *k).is_empty();
+            }
+        }
+        (empty, self.at)
+    }
 }
 /// Main document prepared to generate copies.
 #[derive(Clone, Debug)]
@@ -634,8 +686,21 @@ fn mark(e: &mut Elem, pre: &str, fields: &mut Vec<Field>) {
 fn pieces(s: &str) -> Vec<Piece> {
     let mut v = vec![];
     let mut r = s;
-    while let Some(i) = r.find([FIELD, ID]) {
+    while let Some(i) = r.find([FIELD, ID, OPTIONAL, CELL]) {
         v.push(Piece::Xml(r[..i].to_string()));
+        if r[i..].starts_with([OPTIONAL, CELL]) {
+            let (m, x) = r[i..].split_at(OPTIONAL.len_utf8());
+            let (inside, x) = x.split_once(m).unwrap_or((x, ""));
+            if m.starts_with(CELL) {
+                let (cell, x) = x.split_once(m).unwrap_or((x, ""));
+                v.push(Piece::Cell(pieces(cell), inside.to_string()));
+                r = x;
+            } else {
+                v.push(Piece::Optional(pieces(inside)));
+                r = x;
+            }
+            continue;
+        }
         if r[i..].starts_with(ID) {
             v.push(Piece::Id);
             r = &r[i + ID.len_utf8()..];
@@ -666,10 +731,60 @@ fn only_fields(p: &Elem) -> Option<Vec<usize>> {
     let rest: String = pieces(&t).iter().filter_map(|x| if let Piece::Xml(s) = x { Some(s.as_str()) } else { None }).collect();
     (!other && !v.is_empty() && rest.trim().is_empty()).then_some(v)
 }
+/// Marks, in the tables, the lines that go if they are empty and the cells of another record.
+fn mark_cells(e: &mut Elem, fields: &[Field]) {
+    let mark = |c: char| Child::T(c.to_string().into());
+    if e.is("tc") {
+        // The last one stays: a cell has to end in a paragraph.
+        let last = e.children.iter().rposition(|h| matches!(h, Child::E(x) if x.is("p"))).unwrap_or(0);
+        let v = std::mem::take(&mut e.children);
+        for (i, h) in v.into_iter().enumerate() {
+            let goes = i < last && matches!(&h, Child::E(x) if only_fields(x).is_some());
+            if goes {
+                e.children.extend([mark(OPTIONAL), h, mark(OPTIONAL)]);
+            } else {
+                e.children.push(h);
+            }
+        }
+    }
+    e.elems_mut().for_each(|x| mark_cells(x, fields));
+    if e.is("tr") {
+        let v = std::mem::take(&mut e.children);
+        for h in v {
+            let next = match &h {
+                Child::E(x) if x.is("tc") => {
+                    let (mut next, mut nested) = (false, false);
+                    x.walk(&mut |y| {
+                        nested |= y.is("tbl");
+                        next |= y.is("t") && pieces(&y.text()).iter().any(|p| matches!(p, Piece::Field(k) if fields.get(*k).is_some_and(|c| c.next)));
+                    });
+                    next && !nested
+                }
+                _ => false,
+            };
+            let Child::E(x) = h else {
+                e.children.push(h);
+                continue;
+            };
+            if next {
+                let mut empty = x.clone();
+                empty.children.retain(|h| matches!(h, Child::E(y) if y.is("tcPr") || y.is("p")));
+                let p = empty.children.iter().position(|h| matches!(h, Child::E(y) if y.is("p"))).unwrap_or(0);
+                empty.children.truncate(p + 1);
+                if let Some(Child::E(p)) = empty.children.last_mut() {
+                    p.children.retain(|h| matches!(h, Child::E(y) if y.is("pPr")));
+                }
+                e.children.extend([mark(CELL), Child::E(empty), mark(CELL), Child::E(x), mark(CELL)]);
+            } else {
+                e.children.push(Child::E(x));
+            }
+        }
+    }
+}
 fn block(e: &Elem, optional: bool) -> Block2 {
     let mut s = String::new();
     e.write(&mut s);
-    Block2 { pieces: pieces(&s), optional: if optional { only_fields(e) } else { None } }
+    Block2 { pieces: pieces(&s), optional: optional && only_fields(e).is_some() }
 }
 
 impl Template {
@@ -699,6 +814,7 @@ impl Template {
         clear(body);
         let mut fields = vec![];
         mark(body, &pre, &mut fields);
+        mark_cells(body, &fields);
         let mut v: Vec<Elem> = std::mem::take(&mut body.children).into_iter().filter_map(|h| if let Child::E(e) = h { Some(e) } else { None }).collect();
         let mut section = match v.last() {
             Some(e) if e.is("sectPr") => v.pop(),
@@ -740,7 +856,7 @@ impl Template {
                 let mut x = format!("<{pre}:p><{pre}:pPr>");
                 section.write(&mut x);
                 x += &format!("</{pre}:pPr></{pre}:p>");
-                (vec![], vec![Block2 { pieces: vec![Piece::Xml(x)], optional: None }])
+                (vec![], vec![Block2 { pieces: vec![Piece::Xml(x)], optional: false }])
             }
         };
         let body_elem = a.root.child_mut("body").ok_or("el documento no tiene cuerpo")?;
@@ -752,7 +868,7 @@ impl Template {
     /// Names of the fields it uses, without repeats.
     pub fn names(&self) -> Vec<String> {
         let mut v: Vec<String> = vec![];
-        for c in &self.fields {
+        for c in self.fields.iter().filter(|c| !c.next) {
             if !v.iter().any(|x| key(x) == key(&c.name)) {
                 v.push(c.name.clone());
             }
@@ -773,22 +889,43 @@ impl Template {
             }
         }
     }
-    fn write(&self, v: &[Block2], values: &[String], id: &mut u32, o: &mut String) {
+    fn write(&self, v: &[Block2], c: &mut Cursor, id: &mut u32, o: &mut String) {
         for b in v {
-            if b.optional.as_ref().is_some_and(|k| k.iter().all(|k| values.get(*k).is_none_or(|s| s.is_empty()))) {
-                continue;
-            }
-            for p in &b.pieces {
-                match p {
-                    Piece::Xml(s) => o.push_str(s),
-                    Piece::Field(k) => self.xml_value(values.get(*k).map_or("", String::as_str), o),
-                    Piece::Id => {
-                        *o += &id.to_string();
-                        *id += 1;
-                    }
-                }
+            if b.optional {
+                self.write_optional(&b.pieces, c, id, o);
+            } else {
+                self.write_pieces(&b.pieces, c, id, o);
             }
         }
+    }
+    fn write_optional(&self, v: &[Piece], c: &mut Cursor, id: &mut u32, o: &mut String) {
+        match c.empty(&self.fields, v) {
+            (true, at) => c.at = at,
+            _ => self.write_pieces(v, c, id, o),
+        }
+    }
+    fn write_pieces(&self, v: &[Piece], c: &mut Cursor, id: &mut u32, o: &mut String) {
+        for p in v {
+            match p {
+                Piece::Xml(s) => o.push_str(s),
+                Piece::Field(k) => self.xml_value(&c.value(&self.fields, *k), o),
+                Piece::Id => {
+                    *o += &id.to_string();
+                    *id += 1;
+                }
+                Piece::Optional(v) => self.write_optional(v, c, id, o),
+                // No records left: not even its fixed text.
+                Piece::Cell(_, empty) if c.at + 1 >= c.rows.len() => {
+                    c.at = c.rows.len();
+                    o.push_str(empty);
+                }
+                Piece::Cell(v, _) => self.write_pieces(v, c, id, o),
+            }
+        }
+    }
+    /// How many records each copy takes: one, and another for each `NEXT`.
+    pub fn records_per_copy(&self) -> usize {
+        1 + self.fields.iter().filter(|c| c.next).count()
     }
     /// XML of the body of the copies of some records.
     fn document(&self, d: &Data, rows: &[usize], advance: &mut dyn FnMut(usize) -> bool) -> Result<String, String> {
@@ -799,13 +936,14 @@ impl Template {
         let mut o = String::with_capacity(self.before.len() + self.after.len() + 4096 * rows.len().min(10_000));
         o.push_str(&self.before);
         let mut id = 100_000u32;
-        for (i, f) in rows.iter().enumerate() {
+        let by = self.records_per_copy();
+        for i in (0..rows.len()).step_by(by) {
             if !advance(i) {
                 return Err("cancelado".into());
             }
-            let values: Vec<String> = self.fields.iter().zip(&cols).map(|(c, k)| k.map(|k| c.value(d.cell(*f, k))).unwrap_or_default()).collect();
-            self.write(&self.body, &values, &mut id, &mut o);
-            self.write(if i + 1 < rows.len() { &self.break_end } else { &self.end }, &values, &mut id, &mut o);
+            let mut c = Cursor { data: d, cols: &cols, rows, at: i };
+            self.write(&self.body, &mut c, &mut id, &mut o);
+            self.write(if i + by < rows.len() { &self.break_end } else { &self.end }, &mut c, &mut id, &mut o);
             if o.len() > MAX_OUTPUT {
                 return Err("el resultado sería demasiado grande: elige menos registros".into());
             }
@@ -813,7 +951,8 @@ impl Template {
         o.push_str(&self.after);
         Ok(o)
     }
-    /// A document with one copy per record, in the given order, separated by page breaks.
+    /// A document with one copy per record (or per several, with `NEXT`), in the given order,
+    /// separated by page breaks.
     /// `advance` receives how many are done and returns `false` to cancel.
     pub fn generate(&self, d: &Data, rows: &[usize], advance: &mut dyn FnMut(usize) -> bool) -> Result<Vec<u8>, String> {
         let x = self.document(d, rows, advance)?;

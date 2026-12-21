@@ -58,6 +58,7 @@ impl Editor {
             });
         }
         let mut v = vec![];
+        let mut ahead = 0;
         self.tree.root.walk(&mut |e| {
             let Some(p) = by.get(&e.id).filter(|_| e.is("p")) else { return };
             for c in xml_fields(e) {
@@ -66,9 +67,11 @@ impl Editor {
                     let b = a + f.len;
                     r = Some(r.map_or((a, b), |r| (r.0.min(a), r.1.max(b))));
                 }
+                let next = c.field.next;
                 if let Some((a, b)) = r {
-                    v.push(FieldView { p: p.id, a, b, field: c.field });
+                    v.push(FieldView { p: p.id, a, b, field: c.field, ahead });
                 }
+                ahead += next as u32;
             }
         });
         v
