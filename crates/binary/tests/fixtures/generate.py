@@ -404,6 +404,11 @@ if __name__ == '__main__':
             shutil.copy(f'{t}/mixed.pptx', f'{DEST}/mixed.pptx')
             lo(f'{t}/mixed.pptx', 'MS PowerPoint 97', 'ppt', t, f'{DEST}/mixed.ppt')
             sin_miniatura(f'{DEST}/mixed.ppt')
+        # What the generators above do not have, from flat OpenDocument files kept here.
+        if 'flotantes' in que:
+            lo(f'{DEST}/floating.fodt', 'MS Word 97', 'doc', t, f'{DEST}/floating.doc')
+            lo(f'{DEST}/objects.fodp', 'MS PowerPoint 97', 'ppt', t, f'{DEST}/objects.ppt')
+            sin_miniatura(f'{DEST}/objects.ppt')
         if 'textogrande' in que:
             doc_grande(f'{t}/grande.docx')
             lo(f'{t}/grande.docx', 'MS Word 97', 'doc', t, f'{DEST}/grande.doc')

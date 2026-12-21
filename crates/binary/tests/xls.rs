@@ -120,3 +120,14 @@ fn broken_files() {
     assert!(read_count > 50, "{read_count}");
     assert!(t.elapsed().as_secs() < 60);
 }
+
+/// A metafile comes whole, with its type, and nothing is said to be missing.
+#[test]
+fn metafile_pictures() {
+    let (_, mut q, warnings) = open(include_bytes!("fixtures/metafile.xls"));
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let n = q.names().find(|n| n.ends_with(".emf")).expect("an EMF").to_string();
+    let b = q.part(&n).unwrap();
+    assert_eq!((&b[..4], &b[40..44]), (&[1u8, 0, 0, 0][..], &b" EMF"[..]));
+    assert!(String::from_utf8(q.part("[Content_Types].xml").unwrap()).unwrap().contains("Extension=\"emf\" ContentType=\"image/x-emf\""));
+}

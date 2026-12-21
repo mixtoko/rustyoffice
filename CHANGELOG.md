@@ -122,6 +122,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   demand (HTTPS, pinned catalog, SHA-256 per file) or installs them from an `.oxt`.
 - Clipboard with every format on Wayland, X11, Windows and macOS, made only when another program
   asks; images paste from other programs; PRIMARY selection on Wayland.
+- WMF, EMF and EMF+ pictures are drawn in every format, as vectors in PDF, and keep their original
+  when saving.
+- Old `.doc` files bring their comments, text boxes, floating pictures and shapes; old `.ppt` files
+  their tables, embedded charts and objects (as pictures), gradients, free forms and transitions.
+- `.xlsb` workbooks open in RustyCalc (values, formulas, formats, names, notes, charts and pictures)
+  and are saved as `.xlsx`.
 
 ### Security
 - Foreign clipboard data is parsed under strict limits (size, cells, nesting, time) and can never
