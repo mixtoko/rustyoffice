@@ -560,9 +560,19 @@ impl<'a> R<'a> {
             let _ = write!(x, "<c:axId val=\"{}\"/><c:axId val=\"{}\"/>", 500_001 + k, 500_002 + k);
         }
         // Office only turns clockwise. ODF too, but as an option.
-        let turn = axes.iter().find(|a| a.attr("dimension") == Some("y")).and_then(|a| self.props(a, "chart-properties")).and_then(|p| p.attr("reverse-direction"));
-        if kind.is_round() && turn != Some("true") {
-            let _ = write!(x, "<c:extLst><c:ext uri=\"{URI}\"><ro:chart xmlns:ro=\"{URI}\" counterclockwise=\"1\"/></c:ext></c:extLst>");
+        // Rings go from the inside out here, and either way there.
+        let reversed = |d: &str| axes.iter().find(|a| a.attr("dimension") == Some(d)).and_then(|a| self.props(a, "chart-properties")).and_then(|p| p.attr("reverse-direction")) == Some("true");
+        let turn = match kind {
+            Kind::Radar | Kind::FilledRadar => !reversed("x"),
+            k => k.is_round() && !reversed("y"),
+        };
+        let inwards = kind == Kind::Ring && reversed("x");
+        if turn || inwards {
+            let _ = write!(x, "<c:extLst><c:ext uri=\"{URI}\"><ro:chart xmlns:ro=\"{URI}\"");
+            for (k, _) in [("counterclockwise", turn), ("inwards", inwards)].iter().filter(|m| m.1) {
+                let _ = write!(x, " {k}=\"1\"");
+            }
+            *x += "/></c:ext></c:extLst>";
         }
         let _ = write!(x, "</c:{tag}>");
     }
@@ -684,6 +694,8 @@ impl<'a> R<'a> {
         let symbol = match self.prop(n, "symbol-type").unwrap_or("none") {
             "none" => return "<c:marker><c:symbol val=\"none\"/></c:marker>".into(),
             "named-symbol" => self.prop(n, "symbol-name").and_then(|s| to_right(SYMBOLS, s)).unwrap_or("square"),
+            // A picture, which LibreOffice also says of lines without marks.
+            "image" => return "<c:marker><c:symbol val=\"none\"/></c:marker>".into(),
             // Automatic: each series its own.
             _ => SYMBOLS[i % 8].1,
         };

@@ -327,10 +327,10 @@ pub(crate) fn from_ooxml(part: &Node, theme: &Theme, data: Data, size: (f64, f64
     Some(Object { xml, ranges })
 }
 
-/// Whether the chart came from an ODF that turns the other way.
-fn counterclockwise(area: &Node) -> bool {
-    let ext = area.children.iter().filter(|g| kind(g).is_some_and(Kind::is_round)).filter_map(|g| g.child("extLst")).flat_map(|l| l.all_items("ext"));
-    ext.filter(|e| e.attr("uri") == Some(URI)).filter_map(|e| e.child("chart")).any(|c| c.attr("counterclockwise") == Some("1"))
+/// What the reader left written about a chart that came from ODF: `counterclockwise` or `inwards`.
+fn mark(area: &Node, name: &str) -> bool {
+    let ext = area.children.iter().filter_map(|g| g.child("extLst")).flat_map(|l| l.all_items("ext"));
+    ext.filter(|e| e.attr("uri") == Some(URI)).filter_map(|e| e.child("chart")).any(|c| c.attr(name) == Some("1"))
 }
 /// Whether what should be numbers are names.
 fn only_texts(n: &Node) -> bool {
@@ -475,7 +475,12 @@ impl W<'_> {
         let _ = write!(p, " chart:logarithmic=\"{}\"", scale("logBase").is_some());
         // Round charts turn clockwise, which ODF says as a reversed axis.
         // The angle is that of the values in a pie, and that of the categories in a net.
-        let clockwise = if round { dimension == "y" && !counterclockwise(area) } else { dimension == "x" && matches!(base, Kind::Radar | Kind::FilledRadar) };
+        let clockwise = match (dimension, base) {
+            ("x", Kind::Radar | Kind::FilledRadar) => !mark(area, "counterclockwise"),
+            ("x", Kind::Ring) => mark(area, "inwards"),
+            ("y", _) => round && !mark(area, "counterclockwise"),
+            _ => false,
+        };
         let _ = write!(p, " chart:reverse-direction=\"{}\"", clockwise || n.and_then(|n| n.child("scaling")).and_then(|s| val(s, "orientation")) == Some("maxMin"));
         for (e, major, usual) in [("majorTickMark", "major", "cross"), ("minorTickMark", "minor", "cross")] {
             let m = v(e).unwrap_or(if n.is_some() { usual } else { "none" });

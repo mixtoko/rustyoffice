@@ -99,13 +99,27 @@ fn kinds_and_stacking() {
         assert_eq!(n.find("explosion").and_then(|x| x.attr("val")), Some("10"));
     }
     // LibreOffice's own ones may turn the other way: they are saved as they were.
-    let p = part(&format!("<c:plotArea><c:pieChart>{}</c:pieChart></c:plotArea>", ser(1, "")));
-    let o = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
-    let other = o.replace("chart:reverse-direction=\"true\"", "chart:reverse-direction=\"false\"");
-    for x in [o, other] {
-        let part = to_ooxml(&Node::read(x.as_bytes()).unwrap(), SHEET).unwrap().xml;
-        let back = from_ooxml(&Node::read(part.as_bytes()).unwrap(), &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
-        assert_eq!(x.contains("reverse-direction=\"true\""), back.contains("reverse-direction=\"true\""));
+    // The rings may go inwards too.
+    let turns = |x: &str| -> Vec<String> {
+        let reversed: Vec<&str> = x.split("<style:style ").filter(|s| s.contains("reverse-direction=\"true\"")).filter_map(|s| s.split('"').nth(1)).collect();
+        let mut v = vec![];
+        Node::read(x.as_bytes()).unwrap().walk(&mut |n| if n.is("axis") && n.attr("style-name").is_some_and(|s| reversed.contains(&s)) { v.extend(n.attr("dimension").map(String::from)) });
+        v
+    };
+    for kind in ["pieChart", "doughnutChart", "radarChart"] {
+        let p = part(&format!("<c:plotArea><c:{kind}>{}{}</c:{kind}></c:plotArea>", ser(0, ""), ser(1, "")));
+        let o = from_ooxml(&p, &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+        let swap = |x: &str| x.replace("reverse-direction=\"true\"", "reverse-direction=\"?\"").replace("reverse-direction=\"false\"", "reverse-direction=\"true\"").replace("reverse-direction=\"?\"", "reverse-direction=\"false\"");
+        let mut all = vec![o.clone(), o.replace("reverse-direction=\"true\"", "reverse-direction=\"false\"")];
+        if kind == "doughnutChart" {
+            all.push(swap(&o));
+        }
+        for x in all {
+            let part = to_ooxml(&Node::read(x.as_bytes()).unwrap(), SHEET).unwrap().xml;
+            let back = from_ooxml(&Node::read(part.as_bytes()).unwrap(), &Theme::default(), SHEET, (400., 300.)).unwrap().xml;
+            assert_eq!(turns(&x), turns(&back), "{kind}");
+        }
+        assert_eq!(turns(&o), [if kind == "radarChart" { "x" } else { "y" }]);
     }
     for style in ["filled", "marker"] {
         let p = part(&format!("<c:plotArea><c:radarChart><c:radarStyle val=\"{style}\"/>{}{AX}</c:radarChart>{}</c:plotArea>", ser(0, ""), axes("")));
