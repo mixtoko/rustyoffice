@@ -66,6 +66,8 @@ pub(in crate::ui) struct Extra {
     pub cells: Option<super::cells::ChosenCells>,
     /// The curve being drawn, or whose points are shown.
     pub curves: super::curve_edit::Curves,
+    /// The picture asked for takes the place of this one.
+    pub change_picture: Option<u32>,
     pub snaps: super::stroke::draw_snap::Snaps,
     /// The slide as images while dragging.
     pub drag: Option<super::drag_cache::DragCache>,

@@ -222,6 +222,113 @@ fn preset_with(name: &str, aj: &dyn Fn(&str) -> Option<f32>, w: f32, h: f32, exa
         "flowChartManualInput" => p.poly(&[(0., h / 5.), (w, 0.), (w, h), (0., h)]),
         "flowChartOffpageConnector" => p.poly(&[(0., 0.), (w, 0.), (w, h * 0.8), (cx, h), (0., h * 0.8)]),
         "flowChartPreparation" => p.poly(&[(w / 5., 0.), (w * 0.8, 0.), (w, cy), (w * 0.8, h), (w / 5., h), (0., cy)]),
+        "flowChartOnlineStorage" => {
+            let x = w / 6.;
+            p.move_to(x, 0.);
+            p.line(w, 0.);
+            p.arc(x, cy, -PI / 2., -PI);
+            p.line(x, h);
+            p.arc(x, cy, PI / 2., PI);
+            p.close();
+        }
+        "flowChartOfflineStorage" => {
+            p.poly(&[(0., 0.), (w, 0.), (cx, h)]);
+            let mut q = Pen::new(exact);
+            q.move_to(w * 0.4, h * 0.8);
+            q.line(w * 0.6, h * 0.8);
+            return Some(vec![p.end(true, true), q.end(false, true)]);
+        }
+        "flowChartMagneticDrum" => {
+            let x = w / 6.;
+            p.move_to(x, 0.);
+            p.line(w - x, 0.);
+            p.arc(x, cy, -PI / 2., PI);
+            p.line(x, h);
+            p.arc(x, cy, PI / 2., PI);
+            p.close();
+            let mut q = Pen::new(exact);
+            q.move_to(w - x, h);
+            q.arc(x, cy, PI / 2., PI);
+            return Some(vec![p.end(true, true), q.end(false, true)]);
+        }
+        "flowChartMagneticTape" => {
+            p.move_to(cx, h);
+            p.arc(cx, cy, PI / 2., TAU - PI / 4.);
+            p.line(w, cy + cy * (PI / 4.).sin());
+            p.line(w, h);
+            p.close();
+        }
+        "flowChartDisplay" => {
+            let x = w / 6.;
+            p.move_to(0., cy);
+            p.line(x, 0.);
+            p.line(w - x, 0.);
+            p.arc(x, cy, -PI / 2., PI);
+            p.line(x, h);
+            p.close();
+        }
+        "flowChartSort" => {
+            p.poly(&[(cx, 0.), (w, cy), (cx, h), (0., cy)]);
+            let mut q = Pen::new(exact);
+            q.move_to(0., cy);
+            q.line(w, cy);
+            return Some(vec![p.end(true, true), q.end(false, true)]);
+        }
+        "flowChartMultidocument" => {
+            // The one behind first, each covering part of the next.
+            let at = |x: f32, y: f32| (x / 21600. * w, y / 21600. * h);
+            let sheet = |v: [(f32, f32); 5], c: [(f32, f32); 2]| {
+                let mut p = Pen::new(exact);
+                let v = v.map(|q| at(q.0, q.1));
+                p.move_to(v[0].0, v[0].1);
+                p.line(v[1].0, v[1].1);
+                p.line(v[2].0, v[2].1);
+                p.line(v[3].0, v[3].1);
+                p.cubic(at(c[0].0, c[0].1), at(c[1].0, c[1].1), v[4]);
+                p.close();
+                p.end(true, true)
+            };
+            return Some(vec![
+                sheet([(2972., 14467.), (2972., 0.), (21600., 0.), (21600., 14392.), (20000., 14467.)], [(20800., 14392.), (20000., 14467.)]),
+                sheet([(1532., 16352.), (1532., 1815.), (20000., 1815.), (20000., 16252.), (18595., 16352.)], [(19298., 16252.), (18595., 16352.)]),
+                sheet([(0., 20782.), (0., 3675.), (18595., 3675.), (18595., 18022.), (0., 20782.)], [(9298., 18022.), (9298., 23542.)]),
+            ]);
+        }
+        "pieWedge" => {
+            p.move_to(0., h);
+            p.arc(w, h, PI, PI / 2.);
+            p.line(w, h);
+            p.close();
+        }
+        "mathDivide" => {
+            let (bar, gap, r) = (h * a1(23520.).clamp(0., 0.73) / 2., h * a("adj2", 5880.).clamp(0., 0.4), h * a("adj3", 11760.).clamp(0.01, 0.4));
+            let (dx, y) = (w * 0.73490 / 2., bar + gap + r);
+            p.poly(&[(cx - dx, cy - bar), (cx + dx, cy - bar), (cx + dx, cy + bar), (cx - dx, cy + bar)]);
+            p.ellipse(cx, cy - y, r, r);
+            p.ellipse(cx, cy + y, r, r);
+        }
+        "doubleWave" => {
+            let d = h * a1(6250.).clamp(0., 0.125);
+            let k = d * 10. / 3.;
+            p.move_to(0., d);
+            p.cubic((w / 6., d - k), (w / 3., d + k), (cx, d));
+            p.cubic((w * 2. / 3., d - k), (w * 5. / 6., d + k), (w, d));
+            let y = h - d;
+            p.line(w, y);
+            p.cubic((w * 5. / 6., y + k), (w * 2. / 3., y - k), (cx, y));
+            p.cubic((w / 3., y + k), (w / 6., y - k), (0., y));
+            p.close();
+        }
+        "leftUpArrow" => {
+            let (c, d, t) = (s * a1(25000.).clamp(0., 1.) / 2., s * a("adj2", 25000.).clamp(0., 0.5), s * a("adj3", 25000.).clamp(0., 1.));
+            let (x, y) = (w - d, h - d);
+            p.poly(&[(0., y), (t, h - 2. * d), (t, y - c), (x - c, y - c), (x - c, t), (w - 2. * d, t), (x, 0.), (w, t), (x + c, t), (x + c, y + c), (t, y + c), (t, h)]);
+        }
+        "leftRightUpArrow" => {
+            let (c, d, t) = (s * a1(25000.).clamp(0., 1.) / 2., s * a("adj2", 25000.).clamp(0., 0.5), s * a("adj3", 25000.).clamp(0., 0.5));
+            let y = h - d;
+            p.poly(&[(0., y), (t, h - 2. * d), (t, y - c), (cx - c, y - c), (cx - c, t), (cx - d, t), (cx, 0.), (cx + d, t), (cx + c, t), (cx + c, y - c), (w - t, y - c), (w - t, h - 2. * d), (w, y), (w - t, h), (w - t, y + c), (t, y + c), (t, h)]);
+        }
         "flowChartDelay" => {
             p.move_to(0., 0.);
             p.line(cx, 0.);
@@ -757,7 +864,7 @@ mod tests {
     use super::*;
     #[test]
     fn presets_fit_their_box() {
-        for n in ["rect", "roundRect", "ellipse", "triangle", "hexagon", "star5", "rightArrow", "donut", "pie", "blockArc", "can", "leftBrace", "bracePair", "chevron", "noSmoking", "octagon"] {
+        for n in ["rect", "roundRect", "ellipse", "triangle", "hexagon", "star5", "rightArrow", "donut", "pie", "blockArc", "can", "leftBrace", "bracePair", "chevron", "noSmoking", "octagon", "flowChartOnlineStorage", "flowChartOfflineStorage", "flowChartMagneticDrum", "flowChartMagneticTape", "flowChartDisplay", "flowChartSort", "pieWedge", "mathDivide", "leftUpArrow", "leftRightUpArrow"] {
             let t = preset(n, &|_| None, 200., 100.).unwrap();
             for q in t.iter().flat_map(|t| &t.contours).flat_map(|c| &c.0) {
                 assert!((-0.5..=200.5).contains(&q.0) && (-0.5..=100.5).contains(&q.1), "{n}: {q:?}");
@@ -766,7 +873,7 @@ mod tests {
         assert!(preset("nada", &|_| None, 1., 1.).is_none());
         // Absurd measurements do not fail.
         for (w, h) in [(0., 0.), (0., 50.), (1e6, 1.)] {
-            for n in ["wedgeRectCallout", "noSmoking", "mathMultiply", "cloud", "arc", "bentArrow"] {
+            for n in ["mathDivide", "doubleWave", "leftUpArrow", "flowChartMultidocument", "wedgeRectCallout", "noSmoking", "mathMultiply", "cloud", "arc", "bentArrow"] {
                 preset(n, &|_| Some(-9e9), w, h);
             }
         }

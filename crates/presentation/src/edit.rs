@@ -112,6 +112,8 @@ struct Step {
 pub struct Layout {
     pub part: String,
     pub name: String,
+    /// Name of its master, or its place among them.
+    master: String,
     bookmarks: Vec<(String, Option<String>)>,
 }
 /// Copied shapes, with the relationships they use.
@@ -335,8 +337,9 @@ impl Editor {
     }
     fn read_layouts(&mut self) -> Vec<Layout> {
         let mut v = vec![];
-        for p in self.entries().into_iter().map(|d| d.part) {
+        for (n, p) in self.entries().into_iter().map(|d| d.part).enumerate() {
             let Ok(x) = self.q.xml(&p) else { continue };
+            let master = x.child("cSld").and_then(|c| c.attr("name")).filter(|n| !n.is_empty()).map_or_else(|| (n + 1).to_string(), String::from);
             let rp = self.q.relationships(&p);
             for l in x.child("sldLayoutIdLst").into_iter().flat_map(|l| l.all_items("sldLayoutId")).filter_map(|l| rp.get(l.rel("id")?)).take(100) {
                 let Ok(d) = self.q.xml(&l.target) else { continue };
@@ -349,7 +352,7 @@ impl Editor {
                     .map(|p| (p.attr("type").unwrap_or("obj").to_string(), p.attr("idx").map(String::from)))
                     .filter(|m| !matches!(m.0.as_str(), "dt" | "ftr" | "sldNum" | "hdr"))
                     .collect();
-                v.push(Layout { part: l.target.clone(), name, bookmarks });
+                v.push(Layout { part: l.target.clone(), name, master: master.clone(), bookmarks });
             }
         }
         v
@@ -372,7 +375,8 @@ impl Editor {
         self.state.slides.iter().chain(&self.state.masters).map(|d| d.show + (self.state.generation << 32)).collect()
     }
     pub fn layouts(&self) -> Vec<String> {
-        self.layouts.iter().map(|d| d.name.clone()).collect()
+        let several = self.layouts.windows(2).any(|p| p[0].master != p[1].master);
+        self.layouts.iter().map(|d| if several { format!("{} · {}", d.master, d.name) } else { d.name.clone() }).collect()
     }
     pub fn sizes(&self) -> (f32, f32) {
         (self.reader.width, self.reader.height)

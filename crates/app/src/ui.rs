@@ -68,6 +68,7 @@ use std::sync::Arc;
 use file::After;
 pub(crate) use bar::Appearance;
 pub(crate) use impress::MEDIA_EXTENSIONS;
+pub use impress::deck::FilesFor;
 use bar::{op, rule};
 
 pub enum Event {
@@ -91,6 +92,7 @@ pub enum Event {
     SaveFor(u64, SavePurpose, Option<PathBuf>),
     Image(u64, PathBuf),
     Media(u64, PathBuf),
+    Files(u64, FilesFor, Vec<PathBuf>),
     /// Result of search number so-and-so.
     Found(u64, Vec<(u32, u32)>),
     Dark(bool),
@@ -135,6 +137,8 @@ pub enum WindowCommand {
     Image(u64),
     /// Choose a video or sound for the tab.
     Media(u64),
+    /// Choose a presentation or pictures for the tab.
+    Files(u64, FilesFor),
     /// Choose a WAV sound for the tab; it comes back as `Event::Media`.
     Sound(u64),
     /// Enter or leave full screen.
@@ -958,6 +962,7 @@ impl App {
             Event::Image(id, r) if self.tabs.iter().any(|p| p.id == id && matches!(p.view, View::Sheet(_))) => self.set_sheet_image(id, r),
             Event::Image(id, r) => self.set_image(id, r),
             Event::Media(id, r) => self.slides_media(id, r),
+            Event::Files(id, w, r) => self.slides_files(id, w, r),
             Event::Found(n, r) => {
                 if n == self.search_seq && self.searching.take().is_some() {
                     if let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {

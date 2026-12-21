@@ -2,6 +2,7 @@
 //! copies, format painter, table cells, click actions and comments. Each group is in a module.
 use super::*;
 use super::curve_edit::CurveCmd;
+use super::deck::DeckCmd;
 use super::stroke::draw_snap::SnapCmd;
 
 /// Pages of the object format dialog.
@@ -39,6 +40,8 @@ pub(in crate::ui) enum OpO {
     Snap(SnapCmd),
     /// Glue points of the chosen shapes: one where the menu was opened, or none.
     Glue(bool),
+    /// Slides from elsewhere, masters, fields and albums (`deck`).
+    Deck(super::deck::DeckCmd),
     /// Curves, their points and combining shapes (`curve_edit`).
     Curve(super::curve_edit::CurveCmd),
 }
@@ -90,6 +93,7 @@ impl App {
             OpO::NewComment => self.open_comment(None),
             OpO::Comments => self.open_comments(),
             OpO::Curve(c) => self.curve_cmd(c),
+            OpO::Deck(c) => return self.deck_cmd(c),
             OpO::Snap(c) => self.snap_cmd(c),
             OpO::Glue(add) => self.glue_points(add),
         }
@@ -111,6 +115,15 @@ impl App {
             "en-curva" => OpO::Curve(CurveCmd::ToCurve),
             "menu-curvas" => OpO::Curve(CurveCmd::Menu),
             "combinar-formas" => OpO::Curve(CurveCmd::Combine(n())),
+            "importar" => {
+                self.open_import(Path::new(a));
+                return None;
+            }
+            "resumen" => OpO::Deck(DeckCmd::Summary),
+            "campo" => OpO::Deck(DeckCmd::Field(n())),
+            "formas" => OpO::Deck(DeckCmd::Shapes),
+            "patron-nuevo" => OpO::Deck(DeckCmd::NewMaster),
+            "menu-patrones" => OpO::Deck(DeckCmd::MasterMenu),
             "rejilla" => OpO::Snap(SnapCmd::Grid),
             "guia" => OpO::Snap(SnapCmd::Add(a == "v")),
             "menu-guias" => OpO::Snap(SnapCmd::Menu),
@@ -129,6 +142,7 @@ impl App {
         let mut o = vec![];
         if f.look.crop.is_some() && v.sel.len() == 1 {
             o.push(op("Recortar", "", obj(OpO::Crop)));
+            o.push(op("Cambiar imagen…", "", super::deck::deck(DeckCmd::ChangePicture)));
         }
         if v.text.is_some() {
             o.push(op("Párrafo…", "", obj(OpO::Paragraph)));

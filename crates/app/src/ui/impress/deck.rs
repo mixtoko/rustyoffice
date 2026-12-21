@@ -1,0 +1,462 @@
+//! Slides from other presentations and between windows, masters that are added, renamed or
+//! deleted, loose fields, another picture in the place of one, photo albums and summary slides.
+use super::super::dialog::{Act, Content, Control, Dialog};
+use super::objects::{obj, OpO};
+use super::*;
+use presentation::edit::{AlbumPicture, MasterKind, TextField as Field, MASTER};
+
+/// Copied slides travel with the clipboard format of the shapes: this tells them apart.
+const MAGIC: &[u8] = b"RUSTYOFFICE-SLIDES\x01";
+/// Most slides copied at once with their design.
+const MAX_COPIED: usize = 500;
+/// Limits of a photo album.
+const MAX_PICTURES: usize = 500;
+const MAX_ALBUM: u64 = 1 << 30;
+
+const RANGE: u8 = 10;
+const LIST: u8 = 11;
+const DESIGN: u8 = 12;
+const NAME: u8 = 13;
+const PER_SLIDE: u8 = 14;
+const NAMES: u8 = 15;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(in crate::ui) enum DeckCmd {
+    /// Asks for a presentation to take slides from.
+    Import,
+    /// Asks for the pictures of an album.
+    Album,
+    Summary,
+    /// The Field menu, and one from it.
+    FieldMenu,
+    Field(u8),
+    ChangePicture,
+    /// The shape library, by name.
+    Shapes,
+    NewMaster,
+    /// Another like the master or layout in view.
+    CopyMaster,
+    RenameMaster,
+    DeleteMaster,
+    MasterMenu,
+}
+pub(super) fn deck(c: DeckCmd) -> Action {
+    obj(OpO::Deck(c))
+}
+/// The end of the New Slide menu.
+pub(super) fn slide_menu() -> [bar::Choice; 4] {
+    [rule(), op("Importar diapositivas…", "", deck(DeckCmd::Import)), op("Álbum de fotos…", "", deck(DeckCmd::Album)), op("Diapositiva resumen", "", deck(DeckCmd::Summary))]
+}
+/// What a file that was asked for is for.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum FilesFor {
+    Slides,
+    Album,
+}
+
+/// `1-3, 5` as positions from 0, in the order written. `None` if it is not understood.
+pub(super) fn parse_range(s: &str, n: usize) -> Option<Vec<usize>> {
+    let mut v = vec![];
+    for p in s.split([',', ';']).map(str::trim).filter(|p| !p.is_empty()) {
+        let (a, b) = p.split_once('-').map_or((p, p), |(a, b)| (a.trim(), b.trim()));
+        let (a, b): (usize, usize) = (a.parse().ok()?, b.parse().ok()?);
+        if a == 0 || b == 0 || a > n || b > n {
+            return None;
+        }
+        let one = |k: usize, v: &mut Vec<usize>| {
+            if !v.contains(&(k - 1)) {
+                v.push(k - 1);
+            }
+        };
+        if a <= b {
+            (a..=b).for_each(|k| one(k, &mut v));
+        } else {
+            (b..=a).rev().for_each(|k| one(k, &mut v));
+        }
+    }
+    Some(v)
+}
+/// The other way: positions as a range.
+fn write_range(v: &[usize]) -> String {
+    let mut o: Vec<String> = vec![];
+    let mut k = 0;
+    while k < v.len() {
+        let mut j = k;
+        while j + 1 < v.len() && v[j + 1] == v[j] + 1 {
+            j += 1;
+        }
+        o.push(if j > k { format!("{}-{}", v[k] + 1, v[j] + 1) } else { (v[k] + 1).to_string() });
+        k = j + 1;
+    }
+    o.join(", ")
+}
+fn file_name(p: &Path) -> String {
+    p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+}
+
+/// Choosing which slides of another presentation come.
+struct Import {
+    from: Editor,
+    name: String,
+    titles: Vec<String>,
+    at: usize,
+    design: bool,
+    /// The last one touched in the list.
+    last: usize,
+}
+struct Album {
+    pictures: Vec<PathBuf>,
+    per_slide: usize,
+    names: bool,
+}
+/// The name of the master or layout in view.
+struct Rename {
+    i: usize,
+}
+
+impl App {
+    pub(super) fn deck_cmd(&mut self, c: DeckCmd) -> Option<WindowCommand> {
+        if let Err(e) = self.prepare_slides() {
+            self.notify(e);
+            return None;
+        }
+        let id = self.tabs.get(self.current)?.id;
+        match c {
+            DeckCmd::Import => return Some(WindowCommand::Files(id, FilesFor::Slides)),
+            DeckCmd::Album => return Some(WindowCommand::Files(id, FilesFor::Album)),
+            DeckCmd::Summary => {
+                let title = crate::lang::tr("Resumen").to_string();
+                self.with_slides(|v, _| {
+                    v.leave_text();
+                    let p = v.picked();
+                    let e = v.editor.as_mut().ok_or("no se puede editar")?;
+                    // The ones picked, or all.
+                    let p = if p.len() > 1 { p } else { (0..e.num()).collect() };
+                    let i = e.summary(&p, &title)?;
+                    v.extra.picked.clear();
+                    v.sel.clear();
+                    v.current = i;
+                    Ok(())
+                });
+            }
+            DeckCmd::FieldMenu => {
+                let v = Field::ALL.iter().enumerate().map(|(k, f)| op(f.0, "", deck(DeckCmd::Field(k as u8)))).collect();
+                self.menu_op(Op::Extra(OpX::Obj(OpO::Deck(c))), v);
+            }
+            DeckCmd::Field(k) => self.insert_field(Field::ALL[k as usize % Field::ALL.len()].1),
+            DeckCmd::ChangePicture => {
+                let v = self.slides()?;
+                let shape = v.sel.first().copied().filter(|s| v.sel.len() == 1 && v.shape(*s).is_some_and(|f| f.look.crop.is_some()));
+                if shape.is_none() {
+                    self.notify("Elige antes una imagen");
+                    return None;
+                }
+                v.extra.change_picture = shape;
+                return Some(WindowCommand::Image(id));
+            }
+            DeckCmd::Shapes => self.open_shape_search(),
+            DeckCmd::MasterMenu => {
+                let class = self.slides().and_then(|v| Some(v.editor.as_ref()?.masters().get(v.current.checked_sub(MASTER)?)?.class));
+                let is_master = class == Some(MasterKind::Master);
+                let v = vec![
+                    op("Patrón nuevo", "", deck(DeckCmd::NewMaster)),
+                    op(if is_master { "Duplicar este patrón" } else { "Duplicar este diseño" }, "", deck(DeckCmd::CopyMaster)),
+                    op("Cambiar el nombre…", "", deck(DeckCmd::RenameMaster)),
+                    op(if is_master { "Eliminar este patrón" } else { "Eliminar este diseño" }, "", deck(DeckCmd::DeleteMaster)),
+                ];
+                self.menu_op(Op::Extra(OpX::Obj(OpO::Deck(c))), v);
+            }
+            DeckCmd::NewMaster | DeckCmd::CopyMaster | DeckCmd::DeleteMaster | DeckCmd::RenameMaster => self.master_cmd(c),
+        }
+        None
+    }
+    fn master_cmd(&mut self, c: DeckCmd) {
+        if !self.slides().is_some_and(|v| v.in_master()) {
+            self.impress_op(Op::Mode(2));
+        }
+        if c == DeckCmd::RenameMaster {
+            let Some(v) = self.slides() else { return };
+            let i = v.current;
+            let Some(name) = v.editor.as_ref().and_then(|e| e.masters().get(i.checked_sub(MASTER)?)).map(|m| m.name.clone()) else { return };
+            return self.open_dialog(Box::new(Rename { i }), vec![(NAME, name)], NAME);
+        }
+        self.with_slides(|v, _| {
+            v.leave_text();
+            let (i, drawing) = (v.current, v.is_drawing());
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            let next = match c {
+                DeckCmd::NewMaster => e.new_master(drawing)?,
+                DeckCmd::CopyMaster => e.copy_master(i)?,
+                _ => {
+                    e.delete_master(i)?;
+                    // The one before it, or the first.
+                    let k = (0..(i - MASTER).min(e.masters().len())).rev().find(|k| e.masters()[*k].class != MasterKind::Theme);
+                    MASTER + k.unwrap_or(0)
+                }
+            };
+            v.sel.clear();
+            v.go_to_master(next);
+            Ok(())
+        });
+    }
+    fn insert_field(&mut self, field: Field) {
+        let writing = self.slides().is_some_and(|v| v.text.is_some());
+        if writing {
+            return self.in_text(|e, i, t| {
+                let (a, b) = t.range();
+                e.insert_field(i, t.shape, t.body, a, b, field, &t.pending)
+            });
+        }
+        // Nowhere to put it: a box of its own.
+        self.with_slides(|v, _| {
+            let i = v.current;
+            let (w, h) = v.sizes();
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            let id = e.group(|e| {
+                let id = e.insert_text_box(i, [w * 0.4, h * 0.42, w * 0.2, h * 0.08])?;
+                e.insert_field(i, id, 0, BodyPos::default(), BodyPos::default(), field, &[])?;
+                Ok(id)
+            })?;
+            v.sel = vec![id];
+            Ok(())
+        });
+    }
+    /// The picture asked for takes the place of another. True if it was for that.
+    pub(super) fn change_picture_from(&mut self, path: &Path) -> bool {
+        let Some(id) = self.slides().and_then(|v| v.extra.change_picture.take()) else { return false };
+        match read_picture(path, 50 << 20) {
+            Ok(p) => {
+                self.with_slides(|v, _| {
+                    let i = v.current;
+                    v.editor.as_mut().ok_or("no se puede editar")?.change_image(i, id, p.bytes, &p.ext, p.size)?;
+                    v.sel = vec![id];
+                    Ok(())
+                });
+            }
+            Err(e) => self.notify(trf!("No se ha cambiado la imagen: {}", e)),
+        }
+        true
+    }
+    /// Files that were asked for with `WindowCommand::Files`.
+    pub(in crate::ui) fn slides_files(&mut self, id: u64, what: FilesFor, files: Vec<PathBuf>) {
+        let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
+        self.choose(i);
+        if self.slides().is_none() || files.is_empty() {
+            return;
+        }
+        match what {
+            FilesFor::Slides => self.open_import(&files[0]),
+            FilesFor::Album => {
+                let mut pictures = files;
+                pictures.truncate(MAX_PICTURES);
+                self.open_dialog(Box::new(Album { pictures, per_slide: 1, names: false }), vec![], PER_SLIDE);
+            }
+        }
+    }
+    pub(super) fn open_import(&mut self, path: &Path) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let read = catch_unwind(AssertUnwindSafe(|| crate::formats::read(path).and_then(|x| Editor::new(x.0)))).unwrap_or_else(|_| Err("no se ha podido leer".into()));
+        match read {
+            Ok(mut from) if from.num() > 0 => {
+                let titles = (0..from.num()).map(|i| from.title(i)).collect();
+                let at = self.slides().map_or(0, |v| if v.in_master() { v.num() } else { v.current + 1 });
+                let all = write_range(&(0..from.num()).collect::<Vec<_>>());
+                self.open_dialog(Box::new(Import { from, name: file_name(path), titles, at, design: true, last: 0 }), vec![(RANGE, all)], RANGE);
+            }
+            Ok(_) => self.notify("Esa presentación no tiene diapositivas"),
+            Err(e) => {
+                let e = e.strip_prefix(crate::formats::FOREIGN).unwrap_or(&e).to_string();
+                self.notify(trf!("No se puede importar: {}", e));
+            }
+        }
+    }
+    /// The slides picked, to paste them in another window.
+    pub(super) fn slides_out(&mut self) -> Option<Vec<u8>> {
+        self.load_slides().ok()?;
+        let v = self.slides()?;
+        if v.in_master() {
+            return None;
+        }
+        let p = v.picked();
+        let e = v.editor.as_mut()?;
+        if p.len() > MAX_COPIED {
+            return None;
+        }
+        let b = catch_unwind(AssertUnwindSafe(|| e.slides_bytes(&p))).ok()?.ok()?;
+        (b.len() + MAGIC.len() <= crate::clip::MAX_READ).then(|| [MAGIC, &b].concat())
+    }
+    /// Slides copied here or in another window, after the one in view. `None` if it is not that.
+    pub(super) fn paste_slides_from(&mut self, b: &[u8]) -> Option<bool> {
+        let b = b.strip_prefix(MAGIC)?;
+        let r = self.with_slides(|v, _| {
+            let at = if v.in_master() { v.num() } else { v.current + 1 };
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            let made = catch_unwind(AssertUnwindSafe(|| {
+                let mut from = Editor::new(b.to_vec())?;
+                let all: Vec<usize> = (0..from.num()).collect();
+                e.import_slides(&mut from, &all, at, true)
+            }))
+            .unwrap_or_else(|_| Err("no se ha podido hacer".into()))?;
+            v.show_new(made);
+            Ok(())
+        });
+        Some(r.is_some())
+    }
+}
+impl SlidesView {
+    /// Goes to slides just made, and picks them.
+    fn show_new(&mut self, made: Vec<usize>) {
+        self.exit_master();
+        self.sel.clear();
+        self.current = made.first().copied().unwrap_or(0);
+        self.extra.anchor = self.current;
+        self.extra.picked = if made.len() > 1 { made } else { vec![] };
+    }
+}
+fn read_picture(path: &Path, max: u64) -> Result<AlbumPicture, String> {
+    let m = std::fs::metadata(path).map_err(|e| e.to_string())?;
+    if m.len() > max || !m.is_file() {
+        return Err("la imagen es demasiado grande".to_string());
+    }
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let (w, h, ext) = render::image_size(&bytes).ok_or("ese archivo no es una imagen PNG, JPEG, GIF o BMP")?;
+    let name = path.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok(AlbumPicture { bytes, ext: ext.to_string(), size: (w, h), name })
+}
+
+impl Content for Import {
+    fn title(&self) -> String {
+        "Importar diapositivas".into()
+    }
+    fn width(&self) -> f32 {
+        560.
+    }
+    fn button(&self) -> Option<&'static str> {
+        Some("Importar")
+    }
+    fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        let picked = parse_range(d.text(RANGE), self.titles.len()).unwrap_or_default();
+        let options = self.titles.iter().enumerate().map(|(k, t)| format!("{}{}. {}", if picked.contains(&k) { "✓ " } else { "     " }, k + 1, if t.is_empty() { crate::lang::tr("Sin título") } else { t })).collect();
+        vec![
+            vec![Control::Muted(self.name.clone())],
+            vec![Control::List { id: LIST, width: 528., rows: 11, options, selected: self.last }],
+            vec![Control::Label("Diapositivas".into()), Control::TextField { id: RANGE, width: 220. }, Control::Muted(trf!("{} de {}", picked.len(), self.titles.len()))],
+            vec![Control::Checkbox { id: DESIGN, text: "Conservar su diseño".into(), on: self.design }],
+        ]
+    }
+    fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
+        match a {
+            Act::Choose(LIST, k) => {
+                let mut v = parse_range(d.text(RANGE), self.titles.len()).unwrap_or_default();
+                let k = k as usize;
+                self.last = k;
+                if v.contains(&k) {
+                    v.retain(|x| *x != k);
+                } else {
+                    // In its place, unless another order was written.
+                    let at = if v.is_sorted() { v.partition_point(|x| *x < k) } else { v.len() };
+                    v.insert(at, k);
+                }
+                d.set(RANGE, &write_range(&v));
+            }
+            Act::Toggle(DESIGN) => self.design = !self.design,
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let p = parse_range(d.text(RANGE), self.titles.len()).ok_or_else(|| trf!("Escribe números del 1 al {}, como «1-3, 5»", self.titles.len()))?;
+        if p.is_empty() {
+            return Err("Elige alguna diapositiva".into());
+        }
+        let (at, design) = (self.at, self.design);
+        let from = &mut self.from;
+        app.with_slides(|v, _| {
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            let made = catch_unwind(AssertUnwindSafe(|| e.import_slides(from, &p, at, design))).unwrap_or_else(|_| Err("no se ha podido hacer".into()))?;
+            v.show_new(made);
+            Ok(())
+        })
+        .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
+    }
+}
+impl Content for Album {
+    fn title(&self) -> String {
+        "Álbum de fotos".into()
+    }
+    fn width(&self) -> f32 {
+        440.
+    }
+    fn button(&self) -> Option<&'static str> {
+        Some("Crear")
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        vec![
+            vec![Control::Muted(trf!("{} imágenes", self.pictures.len()))],
+            vec![Control::Label("Imágenes en cada diapositiva".into()), Control::Dropdown { id: PER_SLIDE, width: 80., options: ["1", "2", "4"].map(String::from).to_vec(), selected: [1, 2, 4].iter().position(|n| *n == self.per_slide).unwrap_or(0) }],
+            vec![Control::Checkbox { id: NAMES, text: "Poner el nombre debajo".into(), on: self.names }],
+        ]
+    }
+    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
+        match a {
+            Act::Choose(PER_SLIDE, k) => self.per_slide = [1, 2, 4][k as usize % 3],
+            Act::Toggle(NAMES) => self.names = !self.names,
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, _: &mut Dialog) -> Result<(), String> {
+        let mut pictures = vec![];
+        let mut total = 0;
+        let mut bad = 0;
+        for p in &self.pictures {
+            match read_picture(p, 50 << 20) {
+                Ok(x) => {
+                    total += x.bytes.len() as u64;
+                    if total > MAX_ALBUM {
+                        return Err("son demasiadas imágenes para un álbum".into());
+                    }
+                    pictures.push(x);
+                }
+                Err(_) => bad += 1,
+            }
+        }
+        if pictures.is_empty() {
+            return Err("ninguno de esos archivos es una imagen que se pueda usar".into());
+        }
+        let n = pictures.len();
+        let (per, names) = (self.per_slide, self.names);
+        app.with_slides(|v, _| {
+            v.leave_text();
+            let at = if v.in_master() { v.num() - 1 } else { v.current };
+            let first = v.editor.as_mut().ok_or("no se puede editar")?.photo_album(at, pictures, per, names)?;
+            v.show_new((first..first + n.div_ceil(per)).collect());
+            Ok(())
+        })
+        .ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())?;
+        if bad > 0 {
+            app.notify(trf!("{} archivos no se han podido leer", bad));
+        }
+        Ok(())
+    }
+}
+impl Content for Rename {
+    fn title(&self) -> String {
+        "Cambiar el nombre".into()
+    }
+    fn width(&self) -> f32 {
+        420.
+    }
+    fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
+        vec![vec![Control::Label("Nombre".into()), Control::TextField { id: NAME, width: 300. }]]
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let name = d.text(NAME).to_string();
+        let i = self.i;
+        app.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.rename_master(i, &name)).ok_or_else(|| app.tabs.get(app.current).and_then(|p| p.note.clone()).unwrap_or_default())
+    }
+}
+
+#[cfg(test)]
+#[path = "deck_tests.rs"]
+mod tests;
