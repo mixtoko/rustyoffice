@@ -106,6 +106,7 @@ const DM_DEFAULTSOURCE: u32 = 0x200;
 const DM_COLOR: u32 = 0x800;
 const DM_DUPLEX: u32 = 0x1000;
 const DM_COLLATE: u32 = 0x8000;
+const DM_FORMNAME: u32 = 0x1_0000;
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().filter(|c| *c != 0).chain([0]).collect()
@@ -276,6 +277,8 @@ impl Settings {
 /// Writes the choices in the DEVMODE. `papers`: the ones the printer says it has.
 fn choose(m: &mut DevMode, e: &Submission, papers: &[u16], copies: u32) {
     let n = paper_number(e.paper);
+    // A form chosen by name in the driver would win over the paper.
+    m.fields &= !DM_FORMNAME;
     m.fields |= DM_COPIES | DM_COLLATE | DM_COLOR | DM_DUPLEX;
     if papers.is_empty() || papers.contains(&(n as u16)) {
         m.fields = m.fields & !(DM_PAPERLENGTH | DM_PAPERWIDTH) | DM_PAPERSIZE;
@@ -301,45 +304,67 @@ fn choose(m: &mut DevMode, e: &Submission, papers: &[u16], copies: u32) {
         m.source = t as i16;
     }
 }
+/// Whether the settings still ask for those copies, once the driver has been through them.
+fn takes_copies(m: &DevMode, copies: u32, collated: bool) -> bool {
+    copies <= 1 || m.fields & DM_COPIES != 0 && m.copies as i64 == copies as i64 && (!collated || m.fields & DM_COLLATE != 0 && m.collate == 1)
+}
 fn turn(m: &mut DevMode, landscape: bool) {
     m.fields |= DM_ORIENTATION;
     m.orientation = if landscape { 2 } else { 1 };
 }
 
 /// A device context, deleted on drop.
-struct Dc(Handle);
+struct Dc {
+    h: Handle,
+    /// What can be printed of the sheet, in dots.
+    area: (i32, i32),
+}
 impl Drop for Dc {
     fn drop(&mut self) {
         // SAFETY: made by us and deleted once.
-        unsafe { DeleteDC(self.0) };
+        unsafe { DeleteDC(self.h) };
     }
 }
 impl Dc {
-    fn paper(&self) -> strips::Paper {
+    fn paper(&mut self) -> strips::Paper {
         // SAFETY: plain questions about a valid context.
-        let c = |i: i32| unsafe { GetDeviceCaps(self.0, i) };
+        let c = |i: i32| unsafe { GetDeviceCaps(self.h, i) };
+        // HORZRES and VERTRES.
+        let area = (c(8).max(1), c(10).max(1));
         // LOGPIXELSX/Y, PHYSICALWIDTH/HEIGHT and PHYSICALOFFSETX/Y.
         let (dpi, mut size) = ((c(88).max(36) as f32, c(90).max(36) as f32), (c(110), c(111)));
         if size.0 <= 0 || size.1 <= 0 {
-            // Without a sheet, what can be printed: HORZRES and VERTRES.
-            size = (c(8).max(1), c(10).max(1));
+            // Without a sheet, what can be printed.
+            size = area;
         }
-        strips::Paper { dpi, size, origin: (c(112).max(0), c(113).max(0)) }
+        let origin = (c(112).max(0), c(113).max(0));
+        self.area = area;
+        strips::Paper { dpi, size, origin }
     }
 }
 impl Sink for Dc {
     fn strip(&mut self, px: &[u8], w: usize, h: usize, at: [i32; 4]) -> Result<(), String> {
         assert!(px.len() >= ((w * 3 + 3) & !3) * h);
+        // Nothing of it would be seen, and StretchDIBits says zero then as when it fails.
+        if !strips::visible(at, self.area) {
+            return Ok(());
+        }
         // Negative height: the first row is the top one.
         let info = BitmapInfo { size: 40, width: w as i32, height: -(h as i32), planes: 1, bits: 24, compression: 0, image: 0, x_per_meter: 0, y_per_meter: 0, used: 0, important: 0 };
         // SAFETY: the rows are padded to four bytes, as GDI reads them, and the size was checked.
         // 3 = COLORONCOLOR, 0 = DIB_RGB_COLORS, 0xCC0020 = SRCCOPY.
         let r = unsafe {
-            SetStretchBltMode(self.0, 3);
-            StretchDIBits(self.0, at[0], at[1], at[2], at[3], 0, 0, w as i32, h as i32, px.as_ptr().cast(), &info, 0, 0x00CC_0020)
+            SetStretchBltMode(self.h, 3);
+            StretchDIBits(self.h, at[0], at[1], at[2], at[3], 0, 0, w as i32, h as i32, px.as_ptr().cast(), &info, 0, 0x00CC_0020)
         };
-        // Zero is also what comes back when nothing of the strip falls inside the sheet.
-        if r < 0 { Err(failure()) } else { Ok(()) }
+        // Zero rows, or GDI_ERROR (-1). GDI does not always say why.
+        if r > 0 {
+            return Ok(());
+        }
+        Err(match std::io::Error::last_os_error() {
+            e if e.raw_os_error() == Some(0) => "la impresora no ha aceptado la página".into(),
+            e => e.to_string(),
+        })
     }
 }
 
@@ -355,13 +380,24 @@ pub fn print(e: &Submission, pages: &[layout::Page], output: Option<&Path>, stop
     // Some drivers make many copies but do not know how to collate them.
     let makes = capability(&name, DC_COPIES).max(1) as u32;
     let own = e.copies <= makes && (!e.interleaved || e.copies <= 1 || capability(&name, DC_COLLATE) == 1);
-    let (copies, order) = strips::copies(pages.len(), e.copies, e.interleaved, e.faces != Sides::OneCell, own);
+    let share = |own| strips::copies(pages.len(), e.copies, e.interleaved, e.faces != Sides::OneCell, own);
+    let (copies, mut order) = share(own);
     let mut settings = Settings::new(&printer, &name).map_err(before)?;
-    choose(settings.mode(), e, &capability_list(&name, DC_PAPERS, 1), copies);
+    let papers = capability_list(&name, DC_PAPERS, 1);
+    choose(settings.mode(), e, &papers, copies);
     let landscape = |i: Option<usize>| i.and_then(|i| pages.get(i)).map(|p| p.width > p.height);
     let mut turned = order.first().and_then(|i| landscape(*i)).unwrap_or(false);
     turn(settings.mode(), turned);
     settings.agree(&printer, &name);
+    // What the driver said it does and what it accepts are not always the same: then the copies
+    // are sent from here, one by one.
+    if !takes_copies(settings.mode(), copies, e.interleaved) {
+        let copies;
+        (copies, order) = share(false);
+        choose(settings.mode(), e, &papers, copies);
+        turn(settings.mode(), turned);
+        settings.agree(&printer, &name);
+    }
 
     let title = wide(&e.title.chars().filter(|c| !c.is_control()).take(120).collect::<String>());
     let file = output.map(|p| wide(&p.to_string_lossy()));
@@ -371,12 +407,13 @@ pub fn print(e: &Submission, pages: &[layout::Page], output: Option<&Path>, stop
         if dc.is_null() {
             return Err(before(failure()));
         }
-        let mut dc = Dc(dc);
+        let mut dc = Dc { h: dc, area: (0, 0) };
         let info = DocInfo { size: std::mem::size_of::<DocInfo>() as i32, name: title.as_ptr(), output: file.as_ref().map_or(std::ptr::null(), |f| f.as_ptr()), kind: std::ptr::null(), flags: 0 };
-        let job = StartDocW(dc.0, &info);
+        let job = StartDocW(dc.h, &info);
         if job <= 0 {
-            // 1223 = ERROR_CANCELLED: the driver asked for a file and the answer was no.
-            let cancelled = std::io::Error::last_os_error().raw_os_error() == Some(1223);
+            // ERROR_CANCELLED or ERROR_PRINT_CANCELLED: the driver asked for a file and the
+            // answer was no.
+            let cancelled = matches!(std::io::Error::last_os_error().raw_os_error(), Some(1223 | 63));
             return Err(if cancelled { Failure::Midway("cancelado".into()) } else { before(failure()) });
         }
         let mut painter = render::Painter::default();
@@ -386,11 +423,11 @@ pub fn print(e: &Submission, pages: &[layout::Page], output: Option<&Path>, stop
                 if let Some(l) = landscape(i).filter(|l| *l != turned) {
                     turned = l;
                     turn(settings.mode(), l);
-                    if ResetDCW(dc.0, settings.ptr()).is_null() {
+                    if ResetDCW(dc.h, settings.ptr()).is_null() {
                         return Err(failure());
                     }
                 }
-                if StartPage(dc.0) <= 0 {
+                if StartPage(dc.h) <= 0 {
                     return Err(failure());
                 }
                 if let Some(p) = i.and_then(|i| pages.get(i)) {
@@ -399,7 +436,7 @@ pub fn print(e: &Submission, pages: &[layout::Page], output: Option<&Path>, stop
                     // Pictures scaled to the size of the paper are large.
                     painter.clear_images();
                 }
-                if EndPage(dc.0) <= 0 {
+                if EndPage(dc.h) <= 0 {
                     return Err(failure());
                 }
             }
@@ -407,9 +444,9 @@ pub fn print(e: &Submission, pages: &[layout::Page], output: Option<&Path>, stop
         };
         // A page that cannot be drawn must not leave the job open in the spooler.
         let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(&mut all)).unwrap_or_else(|_| Err("hay algo en el archivo que no se puede dibujar".into()));
-        let r = r.and_then(|_| if EndDoc(dc.0) > 0 { Ok(job.to_string()) } else { Err(failure()) });
+        let r = r.and_then(|_| if EndDoc(dc.h) > 0 { Ok(job.to_string()) } else { Err(failure()) });
         r.map_err(|e| {
-            AbortDoc(dc.0);
+            AbortDoc(dc.h);
             Failure::Midway(e)
         })
     }
@@ -439,10 +476,16 @@ mod tests {
         choose(&mut m, &e, &[1, 9], 3);
         assert_eq!((m.paper, m.copies, m.collate, m.color, m.duplex, m.source), (9, 3, 1, 1, 3, 260));
         assert_eq!(m.fields & (DM_PAPERSIZE | DM_PAPERWIDTH | DM_DEFAULTSOURCE), DM_PAPERSIZE | DM_DEFAULTSOURCE);
+        assert!(takes_copies(&m, 3, true) && !takes_copies(&m, 4, false));
+        m.collate = 0;
+        assert!(!takes_copies(&m, 3, true) && takes_copies(&m, 3, false) && takes_copies(&m, 1, true));
+        // A form by name does not get in the way.
+        m.fields |= DM_FORMNAME;
         // A printer that does not list it takes it by its size.
         choose(&mut m, &Submission { paper: Paper::B5, tray: None, ..e }, &[1, 9], 1);
         assert_eq!((m.paper, m.width, m.length), (0, 1760, 2500));
         assert_eq!(m.fields & (DM_PAPERSIZE | DM_PAPERWIDTH | DM_PAPERLENGTH), DM_PAPERWIDTH | DM_PAPERLENGTH);
+        assert_eq!(m.fields & DM_FORMNAME, 0);
         turn(&mut m, true);
         assert_eq!(m.orientation, 2);
         assert_eq!([state(0), state(0x400), state(0x480)], ["lista", "imprimiendo", "parada"]);
@@ -475,18 +518,18 @@ mod tests {
         let info = BitmapInfo { size: 40, width: w, height: -h, planes: 1, bits: 32, compression: 0, image: 0, x_per_meter: 0, y_per_meter: 0, used: 0, important: 0 };
         // SAFETY: a bitmap of our own, checked, read after flushing and deleted at the end.
         unsafe {
-            let mut dc = Dc(CreateCompatibleDC(std::ptr::null_mut()));
+            let mut dc = Dc { h: CreateCompatibleDC(std::ptr::null_mut()), area: (w, h) };
             let mut bits = std::ptr::null_mut();
-            let b = CreateDIBSection(dc.0, &info, 0, &mut bits, std::ptr::null_mut(), 0);
-            assert!(!dc.0.is_null() && !b.is_null() && !bits.is_null());
-            let old = SelectObject(dc.0, b);
+            let b = CreateDIBSection(dc.h, &info, 0, &mut bits, std::ptr::null_mut(), 0);
+            assert!(!dc.h.is_null() && !b.is_null() && !bits.is_null());
+            let old = SelectObject(dc.h, b);
             let paper = strips::Paper { dpi: (150., 150.), size: (w, h), origin: (0, 0) };
             strips::page(&strips::tests::sample(), &paper, false, &mut render::Painter::default(), &mut dc, &|| false).unwrap();
             GdiFlush();
             let px = std::slice::from_raw_parts(bits, (w * h) as usize);
             assert_eq!(px[(200 * w + 200) as usize] & 0xFFFFFF, 0xFF0000);
             assert_eq!(px[(1718 * w + 600) as usize] & 0xFFFFFF, 0x0000FF);
-            SelectObject(dc.0, old);
+            SelectObject(dc.h, old);
             DeleteObject(b);
         }
     }

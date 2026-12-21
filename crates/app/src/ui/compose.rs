@@ -10,6 +10,8 @@ pub(super) struct State {
     mark: Option<(usize, usize)>,
     /// Text cursor of the field painted last, if one has the keyboard.
     pub field: Option<Rect>,
+    /// The keyboard is in a password.
+    pub secret: bool,
 }
 
 /// A mark that can be used to cut the text.
@@ -32,13 +34,22 @@ impl App {
     }
     /// The fields painted before belong to another frame.
     pub(super) fn forget_caret(&mut self) {
-        self.compose.field = None;
+        (self.compose.field, self.compose.secret) = (None, false);
+    }
+    /// The last frame had the keyboard in a password: no input method there, as it would show
+    /// what is typed, and learn it.
+    pub(crate) fn in_password(&self) -> bool {
+        self.compose.secret
     }
     pub(super) fn paint_composition(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
         if self.compose.text.is_empty() {
             return;
         }
-        let (s, mark) = (self.compose.text.clone(), self.compose.mark);
+        let (mut s, mut mark) = (self.compose.text.clone(), self.compose.mark);
+        if self.compose.secret {
+            // It should not get here, but it is never seen.
+            (s, mark) = ("•".repeat(s.chars().count()), None);
+        }
         let [cx, cy, _, ch] = self.caret_area();
         let w = self.raw_width(&s, SIZE, false);
         let h = ch.max(18.);
@@ -87,6 +98,30 @@ mod tests {
         }
         b.app.make(Action::All);
         assert_eq!(b.app.make(Action::Copy), Some(WindowCommand::Copy("\u{65e5}\u{672c}".into())));
+    }
+    #[test]
+    fn a_password_is_never_seen() {
+        let mut b = Bench::new();
+        b.action(Action::NewDocument);
+        b.app.make(Action::ExportPdf);
+        b.paint();
+        assert!(!b.app.in_password());
+        b.app.print_focus_password();
+        b.paint();
+        assert!(Screen::in_password(&b.app));
+        b.app.compose("claveñ".into(), Some((0, 5)));
+        let mut o = vec![];
+        let t = b.app.theme();
+        b.app.paint_composition(&mut o, 1000., t);
+        let texts: Vec<String> = o.iter().filter_map(|c| if let Command::Text { shape, .. } = c { Some(shape.text.to_string()) } else { None }).collect();
+        assert_eq!(texts.concat(), "••••••");
+        b.key(Key::Esc, false);
+        b.paint();
+        assert!(!b.app.in_password());
+        // And in the dialogs with a password.
+        b.app.password_prompt(false);
+        b.paint();
+        assert!(b.app.in_password());
     }
     #[test]
     fn in_a_field_it_goes_with_its_cursor() {

@@ -230,6 +230,8 @@ pub fn request_token(_: &Window) -> bool {
 }
 pub fn token_received(_: winit::window::ActivationToken) {}
 pub fn activation(_: &ActiveEventLoop, w: &Window, _: String) -> bool {
+    // A minimised window takes no focus.
+    w.set_minimized(false);
     w.focus_window();
     w.has_focus()
 }

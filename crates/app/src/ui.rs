@@ -22,6 +22,7 @@ pub(crate) mod printer;
 pub(crate) mod strips;
 pub(crate) mod menubar;
 mod compose;
+mod printing;
 mod print;
 mod data;
 mod pivot;
@@ -246,6 +247,8 @@ pub struct Tab {
     cell: Option<sheet::CellEdit>,
     /// The conversion in progress is our own, not LibreOffice's.
     pdf: bool,
+    /// And it is a print job: ending now would cut it short.
+    printing: bool,
     /// Document properties once edited (the engines do not keep them), and whether that
     /// edit is still unsaved.
     props: Option<Box<(ooxml::properties::Properties, bool)>>,
@@ -286,6 +289,8 @@ enum Action {
     SaveAs,
     SaveThen(After),
     DontSave(After),
+    /// Close when the print job ends, or stop it first.
+    PrintEnd(After, bool),
     Present,
     PresentHere,
     Notes,
@@ -785,6 +790,7 @@ impl App {
             editor: None,
             cell: None,
             pdf: false,
+            printing: false,
             props: None,
             password: None,
             modify: Default::default(),
@@ -808,6 +814,10 @@ impl App {
         let Some(p) = self.tabs.get_mut(self.current).filter(|p| !p.is_loading && !p.path.as_os_str().is_empty()) else { return };
         if p.is_modified() {
             p.note = Some("Hay cambios sin guardar: guárdalos antes de volver a leer el archivo".into());
+            return;
+        }
+        if p.printing {
+            p.note = Some("Espera a que acabe de imprimirse".into());
             return;
         }
         // Whatever is being converted belongs to the previous version.
@@ -995,7 +1005,7 @@ impl App {
             Event::Dragging(b) => self.dropping = b,
             Event::Merge(m) => return self.merge_event(m),
             Event::Compare(m) => self.compare_event(m),
-            Event::Printer(a) => self.print_notice(a),
+            Event::Printer(a) => return self.print_notice(a),
             Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit => {}
             #[cfg(all(unix, not(target_os = "macos")))]
             Event::PrimaryRequested => {}
@@ -1846,6 +1856,7 @@ impl App {
                 return self.save_as();
             }
             Action::SaveThen(t) => return self.save(t),
+            Action::PrintEnd(t, stop) => return self.print_end(t, stop),
             Action::DontSave(t) => return self.dont_save(t),
             Action::Overwrite => return self.overwrite(),
             Action::Cancelled => self.following = After::Nothing,

@@ -684,6 +684,7 @@ impl App {
                 });
                 let bbox = [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.];
                 if focus {
+                    self.compose.secret = true;
                     let face = self.fonts.find("Carlito", false, false);
                     // Not in `drawn_fields`: a click places no cursor in the hidden text.
                     self.paint_field(o, &hidden, bbox, &face, SIZE, t.text, t);

@@ -44,10 +44,11 @@ pub fn files() -> Vec<PathBuf> {
     }
     v
 }
-/// A registered value, if it is a whole path (`C:\…` or `\\server\…`).
+/// A registered value, if it is a whole path (`C:\…`). Not on a server (`\\server\…`), which
+/// could take a long time to answer, or never do it.
 fn path(d: &[u16]) -> Option<PathBuf> {
     let s = String::from_utf16_lossy(&d[..d.iter().position(|c| *c == 0).unwrap_or(d.len())]);
-    (s.get(1..3) == Some(":\\") || s.starts_with("\\\\")).then(|| s.into())
+    (s.get(1..3) == Some(":\\")).then(|| s.into())
 }
 
 #[cfg(test)]
@@ -59,6 +60,7 @@ mod tests {
         assert_eq!(p("arial.ttf"), None);
         assert_eq!(p("D:\\Fonts\\ñ.otf"), Some("D:\\Fonts\\ñ.otf".into()));
         assert_eq!(p("é"), None);
+        assert_eq!(p("\\\\server\\a.ttf"), None);
         assert_eq!(path(&[]), None);
     }
     #[cfg(windows)]

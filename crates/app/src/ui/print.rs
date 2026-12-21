@@ -197,6 +197,8 @@ pub(super) struct State {
     pub dialog: Option<Box<Dialog>>,
     /// PDF job already chosen, waiting for the file name.
     pub pending: Option<(u64, Job)>,
+    /// What waits for a print job to end.
+    pub waiting: Option<super::printing::Waiting>,
     next: u64,
     remembered: Option<Kept>,
     /// The last printer used.
@@ -796,29 +798,52 @@ impl App {
             em(Event::Printer(Warning::Pages(n, Arc::new(p), h)));
         });
     }
-    pub(super) fn print_notice(&mut self, a: Warning) {
+    pub(super) fn print_notice(&mut self, a: Warning) -> Option<WindowCommand> {
         if let Warning::Printed(id, r) = a {
-            let note = match r {
-                Ok((f, _, Sent::Refused(why))) => {
-                    self.password_printed(id, &f);
+            return self.printed(id, r);
+        }
+        self.dialog_notice(a);
+        None
+    }
+    /// A job ended.
+    fn printed(&mut self, id: u64, r: Result<Done, String>) -> Option<WindowCommand> {
+        let printed = matches!(&r, Ok((_, _, Sent::Printer(..))));
+        // Before anything is opened: the tab may have gone, or be about to.
+        if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) {
+            (p.conversion, p.printing) = (None, false);
+        }
+        let stopped = self.print_stopped(id);
+        let note = match r {
+            Ok((f, _, Sent::Refused(why))) => {
+                // Without a tab there is nobody to print it for.
+                let of = if stopped { u64::MAX } else { id };
+                if self.password_printed(of, &f) {
                     match libreoffice::open_external(f.as_os_str()) {
                         Ok(()) => trf!("La impresora no lo admite ({}): se abre en el visor de PDF", crate::lang::message(&why)),
                         Err(_) => trf!("No se ha impreso: {}", why),
                     }
+                } else {
+                    trf!("No se ha impreso: {}", why)
                 }
-                Ok((_, cut, Sent::Printer(imp, work))) => {
-                    let rest = if cut { " (solo las primeras 3000 páginas)" } else { "" };
-                    let t = if work.is_empty() { String::new() } else { trf!(" (trabajo {})", work) };
-                    trf!("Enviado a {}{}{}", imp, t, crate::lang::tr(rest))
-                }
-                Ok(_) => "Enviado a la impresora".into(),
-                Err(e) => trf!("No se ha impreso: {}", e),
-            };
-            if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) {
-                (p.conversion, p.note) = (None, Some(note));
             }
-            return;
+            Ok((_, cut, Sent::Printer(imp, work))) => {
+                let rest = if cut { " (solo las primeras 3000 páginas)" } else { "" };
+                let t = if work.is_empty() { String::new() } else { trf!(" (trabajo {})", work) };
+                trf!("Enviado a {}{}{}", imp, t, crate::lang::tr(rest))
+            }
+            Ok(_) => "Enviado a la impresora".into(),
+            Err(e) => trf!("No se ha impreso: {}", e),
+        };
+        if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) {
+            p.note = Some(note);
         }
+        self.print_ended(id, printed)
+    }
+    #[cfg(test)]
+    pub(super) fn print_focus_password(&mut self) {
+        self.imp.dialog.as_mut().unwrap().focus_row(Row::OpenKey);
+    }
+    fn dialog_notice(&mut self, a: Warning) {
         let Some(d) = self.imp.dialog.as_mut() else { return };
         match a {
             Warning::Printers(s, i) if s == d.stamp => {
@@ -1071,7 +1096,7 @@ impl App {
         }
         op.grey = d.grey;
         let sheets = (!pdf_).then(|| d.paper_layout());
-        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target })
+        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some() })
     }
 
     pub(super) fn print_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
@@ -1350,6 +1375,7 @@ impl App {
                         let at = |i: usize| field.text.get(..i).map_or(0, |s| s.chars().count()) * '•'.len_utf8();
                         let dots = TextField { text: "•".repeat(field.text.chars().count()), cur: at(field.cur), anchor: at(field.anchor) };
                         if focus {
+                            self.compose.secret = true;
                             self.paint_field(o, &dots, [c[0] + 6., c[1] + 1., c[2] - 12., c[3] - 2.], &face, 13., t.text, t);
                         } else {
                             self.raw_clipped(o, &dots.text, c[0] + 6., c[1] + 12., c[2] - 12., 13., t.text);

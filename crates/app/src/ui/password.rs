@@ -319,11 +319,19 @@ impl App {
         }
     }
     /// A PDF for the viewer was made in the cache: if the document is protected, it is
-    /// removed with the tab instead of staying there until the cache is cleaned.
-    pub(super) fn password_printed(&mut self, id: u64, f: &Path) {
-        let Some(p) = self.tabs.iter().find(|p| p.id == id && p.password.is_some()) else { return };
-        crate::encrypted::mark_protected_copy(f);
-        self.password.printed.push((p.path.clone(), f.to_path_buf()));
+    /// removed with the tab instead of staying there until the cache is cleaned. `false` if
+    /// there is no tab any more: then the PDF goes now, and is not to be opened.
+    pub(super) fn password_printed(&mut self, id: u64, f: &Path) -> bool {
+        let Some(p) = self.tabs.iter().find(|p| p.id == id) else {
+            let _ = std::fs::remove_file(f);
+            let _ = f.parent().map(std::fs::remove_dir);
+            crate::encrypted::remove_protected_copy(f);
+            return false;
+        };
+        if f.parent().is_some_and(crate::encrypted::is_protected_copy) {
+            self.password.printed.push((p.path.clone(), f.to_path_buf()));
+        }
+        true
     }
     /// A tab could not be read for lack of the right password: it says so and asks for it.
     /// `false` if the failure was something else.
@@ -337,7 +345,7 @@ impl App {
         }
         true
     }
-    fn password_prompt(&mut self, wrong: bool) {
+    pub(super) fn password_prompt(&mut self, wrong: bool) {
         let Some(p) = self.tabs.get(self.current).filter(|p| !p.is_loading) else { return };
         let d = AskPassword { name: p.title.clone(), path: p.path.clone() };
         self.open_dialog(Box::new(d), vec![(FIELD, String::new())], FIELD);
@@ -861,8 +869,8 @@ mod tests {
         std::fs::create_dir_all(&copy).unwrap();
         let pdf = copy.join("vista.pdf");
         std::fs::write(&pdf, b"%PDF").unwrap();
-        b.app.password_printed(b.app.tabs[0].id, &pdf);
-        assert!(crate::encrypted::is_protected_copy(&copy));
+        crate::encrypted::mark_protected_copy(&pdf).unwrap();
+        assert!(b.app.password_printed(b.app.tabs[0].id, &pdf));
         b.app.close(0);
         assert!(!pdf.exists() && !copy.exists());
         // On quitting, the window only flushes (no drop): the PDFs go there too.
@@ -872,8 +880,15 @@ mod tests {
         b.wait();
         std::fs::create_dir_all(&copy).unwrap();
         std::fs::write(&pdf, b"%PDF").unwrap();
-        b.app.password_printed(b.app.tabs[0].id, &pdf);
+        crate::encrypted::mark_protected_copy(&pdf).unwrap();
+        assert!(b.app.password_printed(b.app.tabs[0].id, &pdf));
         b.app.password_exit();
+        assert!(!copy.exists());
+        // If the tab went while it was being made, it goes at once and is not opened.
+        std::fs::create_dir_all(&copy).unwrap();
+        std::fs::write(&pdf, b"%PDF").unwrap();
+        crate::encrypted::mark_protected_copy(&pdf).unwrap();
+        assert!(b.app.handle_event(Event::Pdf(u64::MAX, Ok((pdf.clone(), false)), true)).is_none());
         assert!(!copy.exists());
         // And if a run ended without that, the next start removes them at once.
         let cache = d.join("cache");
@@ -882,7 +897,7 @@ mod tests {
             std::fs::create_dir_all(f).unwrap();
             std::fs::write(f.join("x.pdf"), b"%PDF").unwrap();
         }
-        crate::encrypted::mark_protected_copy(&marked.join("x.pdf"));
+        crate::encrypted::mark_protected_copy(&marked.join("x.pdf")).unwrap();
         crate::libreoffice::clear(&cache);
         assert!(!marked.exists() && fresh.exists());
         done(&d);

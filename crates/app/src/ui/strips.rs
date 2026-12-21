@@ -26,6 +26,13 @@ pub trait Sink {
     fn strip(&mut self, px: &[u8], w: usize, h: usize, at: [i32; 4]) -> Result<(), String>;
 }
 
+/// Whether something of a rectangle (`at`) falls inside the part that can be printed, which
+/// starts at the origin.
+pub fn visible(at: [i32; 4], area: (i32, i32)) -> bool {
+    let [x, y, w, h] = at.map(i64::from);
+    w > 0 && h > 0 && x < area.0.into() && y < area.1.into() && x + w > 0 && y + h > 0
+}
+
 /// Where a page goes: pixels painted per point, and printer dots per painted pixel with the
 /// place of the first.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -150,6 +157,12 @@ pub(crate) mod tests {
         }
     }
     /// An inch square, red, at an inch from the corner of an A4, and a blue line at the foot.
+    #[test]
+    fn what_can_be_seen_of_a_strip() {
+        let v = |at| visible(at, (100, 200));
+        assert!(v([-10, -10, 11, 11]) && v([99, 199, 5, 5]) && v([-50, 0, 500, 1]));
+        assert!(!v([-10, 0, 10, 5]) && !v([0, 200, 100, 5]) && !v([0, 5, 100, 0]) && !v([i32::MAX, 0, i32::MAX, 9]));
+    }
     pub fn sample() -> Page {
         let commands = vec![Command::Rect { x: 72., y: 72., w: 72., h: 72., color: 0xFF0000 }, Command::Rect { x: 0., y: 820., w: 595., h: 10., color: 0x0000FF }];
         Page { width: 595.3, height: 841.9, commands, ..Default::default() }

@@ -18,6 +18,8 @@ pub(super) struct State {
     dark: Option<bool>,
     /// What the menu bar was made for.
     menu: Option<(u8, bool)>,
+    /// Input methods are allowed.
+    ime: bool,
 }
 impl State {
     /// Which button this is, from press to release.
@@ -48,18 +50,18 @@ fn letters(s: &str) -> impl Iterator<Item = (Key, String)> + '_ {
 }
 
 impl<P: Screen> Frame<P> {
-    /// Once the window exists.
-    pub(super) fn native_start(&mut self) {
-        if let Some((w, _)) = self.window.as_ref().filter(|_| crate::platform::THROUGH_WINDOW) {
-            w.set_ime_allowed(true);
-        }
-    }
     /// After each frame: nothing, unless something changed.
     pub(super) fn native_frame(&mut self) {
         if !crate::platform::THROUGH_WINDOW {
             return;
         }
         crate::platform::set_unsaved(self.app.unsaved());
+        // Not in a password: the input method would show it.
+        let ime = !self.app.in_password();
+        if let Some((w, _)) = self.window.as_ref().filter(|_| self.native.ime != ime) {
+            w.set_ime_allowed(ime);
+            self.native.ime = ime;
+        }
         let menu = Some(self.app.menubar_stamp());
         if self.native.menu != menu {
             self.native.menu = menu;

@@ -115,6 +115,10 @@ pub trait Screen {
     fn caret_area(&mut self) -> [f32; 4] {
         [0.; 4]
     }
+    /// The keyboard is in a password.
+    fn in_password(&self) -> bool {
+        false
+    }
     fn is_dark(&self) -> bool;
     fn is_sheet(&self) -> bool {
         false
@@ -214,6 +218,10 @@ impl Screen for App {
         App::quit(self)
     }
     fn flush(&mut self) {
+        // The Dock of a Mac quits without coming through `quit`.
+        if !self.unsaved() {
+            self.finish_recovery();
+        }
         self.password_exit();
         self.tabs.clear()
     }
@@ -267,6 +275,9 @@ impl Screen for App {
     }
     fn caret_area(&mut self) -> [f32; 4] {
         App::caret_area(self)
+    }
+    fn in_password(&self) -> bool {
+        App::in_password(self)
     }
     fn is_dark(&self) -> bool {
         self.dark
@@ -686,7 +697,6 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
         if let Some((w, _)) = &self.window {
             self.clipboard.connect(e, w, self.sender.clone());
         }
-        self.native_start();
         self.redraw();
     }
     fn user_event(&mut self, e: &ActiveEventLoop, ev: Event) {
@@ -711,6 +721,10 @@ impl<P: Screen> ApplicationHandler<Event> for Frame<P> {
         }
         if matches!(&ev, Event::Open(_)) {
             if let Some((w, _)) = &self.window {
+                // A minimised window takes no focus.
+                if w.is_minimized() == Some(true) {
+                    w.set_minimized(false);
+                }
                 w.focus_window();
                 if !w.has_focus() {
                     w.request_user_attention(Some(UserAttentionType::Informational));

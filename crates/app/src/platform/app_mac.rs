@@ -76,10 +76,30 @@ pub fn external_documents(em: EventSender) {
     // functions (Q is an unsigned 64-bit integer).
     unsafe {
         let c = objc_getClass(c"WinitApplicationDelegate".as_ptr());
-        if !c.is_null() {
-            class_addMethod(c, sel(c"application:openURLs:"), open_urls as *const c_void, c"v@:@@".as_ptr());
-            class_addMethod(c, sel(c"applicationShouldTerminate:"), should_terminate as *const c_void, c"Q@:@".as_ptr());
+        let added = !c.is_null()
+            && class_addMethod(c, sel(c"application:openURLs:"), open_urls as *const c_void, c"v@:@@".as_ptr()) != 0
+            && class_addMethod(c, sel(c"applicationShouldTerminate:"), should_terminate as *const c_void, c"Q@:@".as_ptr()) != 0;
+        if !added {
+            eprintln!("the files opened from the Finder will not arrive: winit's delegate has changed");
         }
+        let pool = message!(message!(class(c"NSAutoreleasePool"), c"alloc"; Id), c"init"; Id);
+        // AppKit looks at what the delegate answers to when it is set: once more, now that it
+        // answers to more. winit keeps it alive meanwhile.
+        let app = shared_app();
+        let delegate = message!(app, c"delegate"; Id);
+        if !delegate.is_null() {
+            message!(app, c"setDelegate:", std::ptr::null_mut() => Id; ());
+            message!(app, c"setDelegate:", delegate => Id; ());
+        }
+        // A key held down repeats, as in any editor, instead of offering its accents, which
+        // would need a system text field. Only a default: the user's own choice wins.
+        let no = message!(class(c"NSNumber"), c"numberWithBool:", 0 => i8; Id);
+        let d = message!(class(c"NSDictionary"), c"dictionaryWithObject:forKey:", no => Id, ns_string("ApplePressAndHoldEnabled") => Id; Id);
+        let defaults = message!(class(c"NSUserDefaults"), c"standardUserDefaults"; Id);
+        if !defaults.is_null() && !d.is_null() {
+            message!(defaults, c"registerDefaults:", d => Id; ());
+        }
+        message!(pool, c"drain"; ());
     }
 }
 pub fn set_unsaved(on: bool) {
