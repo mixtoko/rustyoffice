@@ -1,54 +1,22 @@
-//! Changing a chart that already exists: kind, data, titles, legend and colors.
-//! Titles, legend and colors are edited in its XML; the kind and the data rebuild it.
+//! Charts whose data is in the sheets: making them from a range, and changing them.
 use crate::edit::{err, Editor, R};
-use crate::objects::{anchor, chart};
-use crate::{Content, Workbook, Range};
-use ooxml::tree::{escape, Tree, Elem, Child};
-use ooxml::chart::{Chart, Pos, Kind};
-use ooxml::parts::edit;
+use crate::objects::anchor;
+use crate::{letters, Content, Kind as Cell, Range, Sheet, Workbook};
+use ooxml::chart::{edit::update, preset, Axis, Chart, Group, Pos, Series};
+use ooxml::tree::Tree;
 use ooxml::xml::Node;
 use std::sync::Arc;
 
-const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
-const CHART_ORDER: &[&str] = &["title", "autoTitleDeleted", "pivotFmts", "view3D", "floor", "sideWall", "backWall", "plotArea", "legend", "plotVisOnly", "dispBlanksAs", "showDLblsOverMax", "extLst"];
-const AXIS_ORDER: &[&str] = &["axId", "scaling", "delete", "axPos", "majorGridlines", "minorGridlines", "title", "numFmt", "majorTickMark", "minorTickMark", "tickLblPos", "spPr", "txPr", "crossAx", "crosses", "crossesAt"];
-const SERIES_ORDER: &[&str] = &["idx", "order", "tx", "spPr"];
-
-/// What is changed; whatever is `None` is left as it is.
-#[derive(Clone, Debug, Default)]
-pub struct ChartChange {
-    /// One of `objects::CHARTS`.
-    pub kind: Option<usize>,
-    /// Sheet (by its name, or the same one) and range of the data.
-    pub data: Option<(Option<String>, Range)>,
-    /// Empty removes the title.
-    pub title: Option<String>,
-    pub x_axis: Option<String>,
-    pub y_axis: Option<String>,
-    /// `Some(None)` removes the legend.
-    pub legend: Option<Option<Pos>>,
-    /// Color of each series, in their order.
-    pub colors: Vec<(usize, u32)>,
-}
-
-/// Kind from `objects::CHARTS` closest to the chart's own.
-pub fn kind_of(g: &Chart) -> usize {
-    match g.groups.first().map(|x| x.kind) {
-        Some(Kind::Bars { horizontal: true }) => 1,
-        Some(Kind::Lines) => 2,
-        Some(Kind::Area) => 3,
-        Some(Kind::Circular { .. }) => 4,
-        Some(Kind::Dispersion) => 5,
-        _ => 0,
-    }
-}
+/// Series and points of a chart made from a range.
+const MAX_SERIES: u32 = 100;
+const MAX_POINTS: u32 = 20_000;
 
 /// Sheet and range that cover the data of all the series.
 pub fn data_of(g: &Chart) -> Option<(Option<String>, Range)> {
     let mut sheet: Option<Option<String>> = None;
     let mut r: Option<Range> = None;
-    for s in g.groups.iter().flat_map(|x| &x.series) {
-        for f in s.refs.iter().flatten() {
+    for s in g.series() {
+        for f in s.refs.iter().chain([&s.size_ref]).flatten() {
             let f = f.trim().trim_start_matches('=').trim_matches(['(', ')']);
             for part in f.split(',') {
                 let (h, x) = match part.rsplit_once('!') {
@@ -70,94 +38,162 @@ pub fn data_of(g: &Chart) -> Option<(Option<String>, Range)> {
     Some((sheet?, r?))
 }
 
-fn prefix(a: &Tree) -> String {
-    let p = a.root.prefix();
-    if p.is_empty() { String::new() } else { format!("{p}:") }
+/// The cells of a range, as series by points.
+struct Cells<'a> {
+    l: &'a Workbook,
+    h: &'a Sheet,
+    r: Range,
+    /// Each row is a series.
+    sideways: bool,
 }
-/// Title with its text, for the chart or for an axis.
-fn title(a: &mut Tree, pre: &str, s: &str) -> Elem {
-    let paragraphs: String = s.lines().map(|l| format!("<a:p><a:r><a:t>{}</a:t></a:r></a:p>", escape(l))).collect();
-    a.from_text(&format!("<{pre}title><{pre}tx><{pre}rich xmlns:a=\"{DML}\"><a:bodyPr/><a:lstStyle/>{paragraphs}</{pre}rich></{pre}tx><{pre}overlay val=\"0\"/></{pre}title>"))
-}
-fn set_title(a: &mut Tree, s: &str) {
-    let pre = prefix(a);
-    let new = (!s.trim().is_empty()).then(|| title(a, &pre, s.trim()));
-    let auto = a.from_text(&format!("<{pre}autoTitleDeleted val=\"{}\"/>", if new.is_some() { 0 } else { 1 }));
-    let Some(c) = a.root.child_mut("chart") else { return };
-    c.remove("title");
-    c.remove("autoTitleDeleted");
-    if let Some(t) = new {
-        crate::dump::insert(c, t, CHART_ORDER);
+impl Cells<'_> {
+    fn at(&self, s: u32, p: u32) -> (u32, u32) {
+        if self.sideways { (self.r.f0 + s, self.r.c0 + p) } else { (self.r.f0 + p, self.r.c0 + s) }
     }
-    crate::dump::insert(c, auto, CHART_ORDER);
-}
-/// Axes: the horizontal one is the first except in horizontal bar charts.
-fn set_axis(a: &mut Tree, x: bool, s: &str) {
-    let pre = prefix(a);
-    let new = (!s.trim().is_empty()).then(|| title(a, &pre, s.trim()));
-    let Some(area) = a.root.child_mut("chart").and_then(|c| c.child_mut("plotArea")) else { return };
-    let sideways = area.elems().any(|e| e.is("barChart") && e.child("barDir").and_then(|d| d.attr("val")).as_deref() == Some("bar"));
-    let axes: Vec<usize> = area.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(e) if matches!(e.local(), "catAx" | "valAx" | "dateAx"))).map(|(i, _)| i).collect();
-    let k = if x != sideways { 0 } else { 1 };
-    let Some(Child::E(e)) = axes.get(k).and_then(|i| area.children.get_mut(*i)) else { return };
-    e.remove("title");
-    if let Some(t) = new {
-        crate::dump::insert(e, t, AXIS_ORDER);
+    fn is_text(&self, s: u32, p: u32) -> bool {
+        let (f, c) = self.at(s, p);
+        self.h.cell(f, c).is_some_and(|x| matches!(x.kind, Cell::SharedStr | Cell::Inline))
+    }
+    fn is_date(&self, s: u32, p: u32) -> bool {
+        let (f, c) = self.at(s, p);
+        self.h.cell(f, c).is_some_and(|x| x.kind == Cell::Num && self.l.styles.format(x.style).is_date())
+    }
+    fn number(&self, s: u32, p: u32) -> Option<f64> {
+        let (f, c) = self.at(s, p);
+        self.l.number(self.h.cell(f, c)?).filter(|v| v.is_finite())
+    }
+    fn text(&self, s: u32, p: u32) -> String {
+        let (f, c) = self.at(s, p);
+        self.l.visible(self.h, f, c).chars().filter(|c| !c.is_control()).collect()
+    }
+    fn reference(&self, s: u32, a: u32, b: u32) -> String {
+        let ((f0, c0), (f1, c1)) = (self.at(s, a), self.at(s, b));
+        let sheet = self.h.name.replace('\'', "''");
+        let single = format!("'{sheet}'!${}${}", letters(c0), f0 + 1);
+        if a == b { single } else { format!("{single}:${}${}", letters(c1), f1 + 1) }
     }
 }
-fn set_legend(a: &mut Tree, p: Option<Pos>) {
-    let pre = prefix(a);
-    let fresh = p.map(|p| {
-        let v = match p {
-            Pos::Right => "r",
-            Pos::Left => "l",
-            Pos::Top => "t",
-            Pos::Bottom => "b",
-        };
-        a.from_text(&format!("<{pre}legend><{pre}legendPos val=\"{v}\"/><{pre}overlay val=\"0\"/></{pre}legend>"))
-    });
-    let Some(c) = a.root.child_mut("chart") else { return };
-    // The existing one keeps its formatting; only its place changes.
-    match (c.child_mut("legend"), fresh) {
-        (Some(l), Some(n)) => {
-            let pos = n.child("legendPos").cloned();
-            l.remove("legendPos");
-            if let Some(p) = pos {
-                l.children.insert(0, Child::E(p));
+
+/// Whether each row is taken as a series, if nobody says otherwise: when there are more columns than rows.
+pub fn by_rows(r: Range, kind: usize) -> bool {
+    r.c1 - r.c0 > r.f1 - r.f0 && !matches!(kind, preset::SCATTER | preset::BUBBLES | preset::STOCK)
+}
+
+/// The chart of a range. `kind` is one of `objects::CHARTS`.
+pub fn chart(l: &Workbook, h: &Sheet, r: Range, kind: usize, rows: Option<bool>) -> R<Chart> {
+    let sideways = rows.unwrap_or_else(|| by_rows(r, kind));
+    let v = Cells { l, h, r, sideways };
+    let xy = matches!(kind, preset::SCATTER | preset::BUBBLES);
+    // Everything in terms of series (s) and points (p).
+    let (ns, np) = if sideways { (r.f1 - r.f0 + 1, r.c1 - r.c0 + 1) } else { (r.c1 - r.c0 + 1, r.f1 - r.f0 + 1) };
+    if xy && ns < 2 {
+        return Err("Para un gráfico de dispersión hacen falta dos columnas: X e Y".into());
+    }
+    if ns > MAX_SERIES + 1 || np > MAX_POINTS {
+        return Err("Son demasiados datos para un gráfico".into());
+    }
+    // The first series is the categories if it holds texts, dates or an empty corner.
+    let corner = h.cell(r.f0, r.c0).is_none_or(|x| x.kind == Cell::Blank);
+    let header = np > 1 && (0..ns).any(|s| v.is_text(s, 0)) && (0..ns).all(|s| v.is_text(s, 0) || s == 0);
+    let p0 = header as u32;
+    let first = |s: u32| (p0..np).take(200).any(|p| v.is_text(s, p) || v.is_date(s, p));
+    // Names before X and Y, as a table of places would have.
+    let skip = (kind == preset::BUBBLES && ns > 3 && first(0)) as u32;
+    let cat = ns > 1 && (xy || header && corner || first(0));
+    let s0 = skip + cat as u32;
+    let numbers = (s0..ns).any(|s| (p0..np).any(|p| v.number(s, p).is_some()));
+    if !numbers {
+        return Err("No hay números que dibujar en lo seleccionado".into());
+    }
+    let until = match kind {
+        preset::PIE => (s0 + 1).min(ns),
+        preset::STOCK if ns - s0 < 3 => return Err("Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)".into()),
+        preset::STOCK => (s0 + 4).min(ns),
+        _ => ns,
+    };
+    let points = |s: u32| v.reference(s, p0, np - 1);
+    // With an odd number of columns after X, there is no size for the last one.
+    let step = if kind == preset::BUBBLES { 2 } else { 1 };
+    let series: Vec<Series> = (s0..until)
+        .step_by(step)
+        .map(|s| {
+            let size = Some(s + 1).filter(|s| step == 2 && *s < until);
+            Series {
+                name: if header { v.text(s, 0) } else { String::new() },
+                categories: if cat && !xy { (p0..np).map(|p| v.text(0, p)).collect() } else { vec![] },
+                xs: if xy { (p0..np).map(|p| v.number(skip, p).unwrap_or((p - p0 + 1) as f64)).collect() } else { vec![] },
+                values: (p0..np).map(|p| v.number(s, p)).collect(),
+                sizes: size.map(|s| (p0..np).map(|p| v.number(s, p).unwrap_or(0.)).collect()).unwrap_or_default(),
+                size_ref: size.map(points),
+                line: kind != preset::SCATTER && kind != preset::STOCK,
+                refs: [header.then(|| v.reference(s, 0, 0)), cat.then(|| points(skip)), Some(points(s))],
+                ..Default::default()
             }
-        }
-        (None, Some(n)) => crate::dump::insert(c, n, CHART_ORDER),
-        (Some(_), None) => {
-            c.remove("legend");
-        }
-        (None, None) => {}
+        })
+        .collect();
+    let mut g = Chart { colors: l.styles.theme.colors[4..10].to_vec(), y: Axis { grid: true, ..Default::default() }, no_title: true, ..Default::default() };
+    // Series that already are of that kind only get what a new one has.
+    let mut base = Chart { groups: vec![Group::default()], ..Default::default() };
+    base.groups[0].series.push(Series::default());
+    preset::set_kind(&mut base, kind);
+    let shape = Group { series: vec![], ..base.groups.swap_remove(0) };
+    if kind == preset::COMBINED && series.len() > 1 {
+        g.groups = vec![Group { series, ..Default::default() }];
+        preset::set_kind(&mut g, kind);
+    } else {
+        let bare = ooxml::chart::Marker { symbol: ooxml::chart::Symbol::None, ..Default::default() };
+        let series = series.into_iter().map(|s| Series { marker: (kind == preset::STOCK).then_some(bare), ..s }).collect();
+        g.groups = vec![Group { series, ..shape }];
+        g.groups[0].candles = kind == preset::STOCK && g.groups[0].series.len() == 4;
     }
+    let count = g.series().count();
+    g.legend = (shape_is_round(kind) || count > 1).then_some(Pos::Bottom);
+    // With a single named series, the name is the title.
+    if header && count == 1 {
+        g.title = Some(v.text(s0, 0));
+        g.title_ref = Some(v.reference(s0, 0, 0));
+        g.no_title = false;
+    }
+    Ok(g)
 }
-fn set_color(a: &mut Tree, k: usize, color: u32) {
-    let pre = prefix(a);
-    let fill = format!("<a:solidFill><a:srgbClr val=\"{:06X}\"/></a:solidFill>", color & 0xFFFFFF);
-    let line = a.from_text(&format!("<{pre}spPr xmlns:a=\"{DML}\"><a:ln w=\"28575\" cap=\"rnd\">{fill}<a:round/></a:ln></{pre}spPr>"));
-    let full = a.from_text(&format!("<{pre}spPr xmlns:a=\"{DML}\">{fill}</{pre}spPr>"));
-    let Some(area) = a.root.child_mut("chart").and_then(|c| c.child_mut("plotArea")) else { return };
-    let mut n = 0;
-    for g in area.elems_mut().filter(|e| e.local().ends_with("Chart")) {
-        let is_line = matches!(g.local(), "lineChart" | "line3DChart" | "scatterChart" | "radarChart");
-        for s in g.elems_mut().filter(|e| e.is("ser")) {
-            if n == k {
-                s.remove("spPr");
-                crate::dump::insert(s, if is_line { line.clone() } else { full.clone() }, SERIES_ORDER);
-                // The markers, in the same color.
-                if let Some(m) = s.child_mut("marker").and_then(|m| m.child_mut("spPr")) {
-                    m.children.retain(|h| !matches!(h, Child::E(e) if e.is("solidFill")));
-                    if let Ok(x) = Tree::read(format!("<x xmlns:a=\"{DML}\">{fill}</x>").as_bytes()) {
-                        m.children.splice(0..0, x.root.children);
-                    }
+fn shape_is_round(kind: usize) -> bool {
+    matches!(kind, preset::PIE | preset::RING)
+}
+
+/// The chart with other data: a range of a sheet, by columns or by rows. Each series keeps the
+/// looks of the one that was in its place.
+pub fn with_data(l: &Workbook, g: &Chart, sheet: usize, r: Range, rows: Option<bool>) -> R<Chart> {
+    let h = l.sheets.get(sheet).ok_or("No hay esa hoja")?;
+    let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..r };
+    let new = chart(l, h, r, preset::kind_of(g), rows)?;
+    let mut o = g.clone();
+    let mut fresh: Vec<Series> = new.groups.into_iter().flat_map(|q| q.series).collect();
+    let total = fresh.len();
+    let old: Vec<usize> = o.groups.iter().map(|q| q.series.len()).collect();
+    let n = o.groups.len();
+    for (i, q) in o.groups.iter_mut().enumerate() {
+        // The last group keeps how many it had and the first one takes the rest.
+        let after: usize = old[i + 1..].iter().sum();
+        let take = if i == n - 1 { fresh.len() } else if i == 0 { total.saturating_sub(after).max(1) } else { old[i] }.min(fresh.len());
+        let model = q.series.last().cloned();
+        let mut had = std::mem::take(&mut q.series).into_iter();
+        q.series = fresh
+            .drain(..take)
+            .map(|s| {
+                let looks = had.next().or_else(|| model.as_ref().map(|m| Series { origin: None, color: None, point_colors: vec![], point_labels: vec![], point_explosion: vec![], marker: m.marker.map(|k| ooxml::chart::Marker { color: None, ..k }), trends: vec![], errors: vec![], ..m.clone() }));
+                match looks {
+                    Some(k) => Series { name: s.name, categories: s.categories, xs: s.xs, values: s.values, sizes: s.sizes, refs: s.refs, size_ref: s.size_ref, ..k },
+                    None => s,
                 }
-                return;
-            }
-            n += 1;
-        }
+            })
+            .collect();
     }
+    o.groups.retain(|q| !q.series.is_empty());
+    if o.title_ref.is_some() {
+        (o.title, o.title_ref) = (new.title, new.title_ref);
+        o.no_title = o.title.is_none();
+    }
+    Ok(o)
 }
 
 impl Editor {
@@ -178,59 +214,19 @@ impl Editor {
         let r = self.package.relationships(&d);
         r.get(&id).filter(|r| !r.external).map(|r| r.target.clone()).ok_or_else(|| "no se encuentra el gráfico".into())
     }
-    pub fn edit_chart(&mut self, l: &mut Workbook, i: usize, k: usize, c: ChartChange) -> R<()> {
+    /// Leaves the chart as `g` says, in one step.
+    pub fn set_chart(&mut self, l: &mut Workbook, i: usize, k: usize, g: &Chart) -> R<()> {
         if l.sheets[i].protected {
             return Err("La hoja está protegida".into());
         }
         let part = self.chart_part(l, i, k)?;
-        let Content::Chart(g) = &l.sheets[i].objects[k].content else { return Err("Eso no es un gráfico".into()) };
-        let g = g.clone();
-        // Rebuild it, if the kind or the data change.
-        let new = if c.kind.is_some_and(|t| t != kind_of(&g)) || c.data.is_some() {
-            let (sheet, r) = c.data.clone().or_else(|| data_of(&g)).ok_or("No se sabe de dónde salen los datos de este gráfico: elige el rango")?;
-            let j = match &sheet {
-                Some(n) => l.sheet_index(n).ok_or_else(|| format!("No hay una hoja «{n}»"))?,
-                None => i,
-            };
-            let h = l.sheets[j].clone();
-            let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..r };
-            Some(chart(l, &h, r, c.kind.unwrap_or_else(|| kind_of(&g)))?)
-        } else {
-            None
-        };
         let theme = l.styles.theme.clone();
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             s.package.refresh();
-            if let Some(x) = new {
-                s.package.set(&part, x.into_bytes());
-                // Whatever it had and was not changed is kept.
-                if c.title.is_none() {
-                    if let Some(t) = &g.title {
-                        edit(&mut s.package, &part, |a| Ok(set_title(a, t))).map_err(err)?;
-                    }
-                }
-            }
-            let b = edit(&mut s.package, &part, |a| {
-                if let Some(t) = &c.title {
-                    set_title(a, t);
-                }
-                if let Some(t) = &c.x_axis {
-                    set_axis(a, true, t);
-                }
-                if let Some(t) = &c.y_axis {
-                    set_axis(a, false, t);
-                }
-                if let Some(p) = c.legend {
-                    set_legend(a, p);
-                }
-                for (k, color) in &c.colors {
-                    set_color(a, *k, *color);
-                }
-                Ok(a.write())
-            })
-            .map_err(err)?;
-            let g = ooxml::chart::read(&Node::read(&b).map_err(err)?, &theme);
-            Arc::make_mut(&mut l.sheets[i]).objects[k].content = Content::Chart(g.into());
+            let b = update(&s.package.part(&part).map_err(err)?, g, &theme).map_err(err)?;
+            let new = ooxml::chart::read(&Node::read(&b).map_err(err)?, &theme);
+            s.package.set(&part, b);
+            Arc::make_mut(&mut l.sheets[i]).objects[k].content = Content::Chart(new.into());
             Ok(())
         })
     }
@@ -239,45 +235,81 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::edit::Editor;
 
-    #[test]
-    fn change_titles_legend_colors_and_kind() {
+    fn book() -> (Workbook, Editor) {
         let mut q = crate::blank::template("Datos");
-        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap().to_vec()).unwrap();
-        let mut rows = String::from("<row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>Mes</t></is></c><c r=\"B1\" t=\"inlineStr\"><is><t>Ventas</t></is></c><c r=\"C1\" t=\"inlineStr\"><is><t>Gastos</t></is></c></row>");
-        for f in 2..=5 {
-            rows += &format!("<row r=\"{f}\"><c r=\"A{f}\" t=\"inlineStr\"><is><t>M{f}</t></is></c><c r=\"B{f}\"><v>{}</v></c><c r=\"C{f}\"><v>{}</v></c></row>", f * 10, f * 3);
-        }
-        q.set("xl/worksheets/sheet1.xml", s.replace("<sheetData/>", &format!("<sheetData>{rows}</sheetData>")).into_bytes());
         let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
         let mut e = Editor::from_package(q).unwrap();
-        let k = e.insert_chart(&mut l, 0, Range::read("A1:C5").unwrap(), 0).unwrap();
-        let g = |l: &Workbook| match &l.sheets[0].objects[k].content {
-            Content::Chart(g) => g.clone(),
+        let t = [["Mes", "Ventas", "Gastos", "Otros", "Más"], ["M1", "20", "6", "3", "4"], ["M2", "30", "9", "5", "4"], ["M3", "40", "12", "1", "4"], ["M4", "50", "15", "2", "4"]];
+        e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+        (l, e)
+    }
+    fn of(l: &Workbook, k: usize) -> Chart {
+        match &l.sheets[0].objects[k].content {
+            Content::Chart(g) => (**g).clone(),
             _ => panic!(),
-        };
-        assert_eq!(data_of(&g(&l)).map(|x| x.1), Range::read("A1:C5"));
-        let c = ChartChange { title: Some("Resumen".into()), x_axis: Some("Mes".into()), y_axis: Some("Euros".into()), legend: Some(Some(Pos::Right)), colors: vec![(1, 0xFF0000)], ..Default::default() };
-        e.edit_chart(&mut l, 0, k, c).unwrap();
-        let x = g(&l);
-        assert_eq!((x.title.as_deref(), x.cat_title.as_deref(), x.val_title.as_deref(), x.legend), (Some("Resumen"), Some("Mes"), Some("Euros"), Some(Pos::Right)));
-        assert_eq!(x.groups[0].series[1].color, Some(0xFF0000));
-        // It is saved and read back the same.
-        let b = e.bytes(&l).unwrap();
-        let mut q = ooxml::Package::from_bytes(b).unwrap();
-        let r = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
-        let Content::Chart(y) = &r.sheets[0].objects[0].content else { panic!() };
-        assert_eq!((y.title.as_deref(), y.val_title.as_deref(), y.legend), (Some("Resumen"), Some("Euros"), Some(Pos::Right)));
-        // Another kind: lines, with the same title; and with no legend or title.
-        e.edit_chart(&mut l, 0, k, ChartChange { kind: Some(2), ..Default::default() }).unwrap();
-        assert_eq!((kind_of(&g(&l)), g(&l).title.as_deref()), (2, Some("Resumen")));
-        e.edit_chart(&mut l, 0, k, ChartChange { title: Some(String::new()), legend: Some(None), ..Default::default() }).unwrap();
-        assert_eq!((g(&l).title.clone(), g(&l).legend), (None, None));
-        // Less data.
-        e.edit_chart(&mut l, 0, k, ChartChange { data: Some((None, Range::read("A1:B5").unwrap())), ..Default::default() }).unwrap();
-        assert_eq!(g(&l).groups[0].series.len(), 1);
+        }
+    }
+    fn saved(l: &Workbook, e: &mut Editor) -> Workbook {
+        Workbook::from_package(&mut ooxml::Package::from_bytes(e.bytes(l).unwrap()).unwrap(), &mut |_| {}).unwrap()
+    }
+    #[test]
+    fn change_everything_in_one_step() {
+        let (mut l, mut e) = book();
+        let k = e.insert_chart(&mut l, 0, Range::read("A1:C5").unwrap(), 0).unwrap();
+        assert_eq!(data_of(&of(&l, k)).map(|x| x.1), Range::read("A1:C5"));
+        let before = of(&l, k);
+        let mut g = before.clone();
+        g.title = Some("Resumen".into());
+        (g.x.title, g.y.title, g.legend) = (Some("Mes".into()), Some("Euros".into()), Some(Pos::Right));
+        (g.y.min, g.y.max, g.y.step) = (Some(-10.), Some(60.), Some(10.));
+        g.groups[0].series[1].color = Some(0xFF0000);
+        g.groups[0].series[1].labels.value = true;
+        preset::set_secondary(&mut g, 1, true);
+        e.set_chart(&mut l, 0, k, &g).unwrap();
+        for l in [&l, &saved(&l, &mut e)] {
+            let x = of(l, k);
+            assert_eq!((x.title.as_deref(), x.x.title.as_deref(), x.y.title.as_deref(), x.legend, x.y.step), (Some("Resumen"), Some("Mes"), Some("Euros"), Some(Pos::Right), Some(10.)));
+            assert!(x.groups[1].secondary && x.groups[1].series[0].labels.value && x.groups[1].series[0].color == Some(0xFF0000));
+        }
         e.undo(&mut l, false).unwrap();
-        assert_eq!(g(&l).groups[0].series.len(), 2);
+        assert_eq!(of(&l, k), before);
+        e.undo(&mut l, true).unwrap();
+        assert_eq!(of(&l, k).title.as_deref(), Some("Resumen"));
+    }
+    #[test]
+    fn other_data_and_other_way_round() {
+        let (mut l, mut e) = book();
+        let k = e.insert_chart(&mut l, 0, Range::read("A1:C5").unwrap(), 2).unwrap();
+        let mut g = of(&l, k);
+        g.groups[0].series[0].color = Some(0x123456);
+        // More series: the first keeps its looks.
+        let m = with_data(&l, &g, 0, Range::read("A1:D5").unwrap(), None).unwrap();
+        assert_eq!((m.series().count(), m.groups[0].series[0].color, m.groups[0].series[2].name.as_str()), (3, Some(0x123456), "Otros"));
+        // By rows: four series of two points.
+        let r = with_data(&l, &g, 0, Range::read("A1:C5").unwrap(), Some(true)).unwrap();
+        assert_eq!((r.series().count(), r.groups[0].series[1].name.as_str(), &r.groups[0].series[1].categories[..]), (4, "M2", &["Ventas".to_string(), "Gastos".into()][..]));
+        e.set_chart(&mut l, 0, k, &r).unwrap();
+        assert_eq!(of(&saved(&l, &mut e), 0).groups[0].series[3].values, [Some(50.), Some(15.)]);
+        assert!(with_data(&l, &g, 0, Range::read("H1:I5").unwrap(), None).is_err());
+        assert!(with_data(&l, &g, 7, Range::read("A1:B5").unwrap(), None).is_err());
+    }
+    #[test]
+    fn every_kind_from_its_cells() {
+        let (mut l, mut e) = book();
+        for kind in 0..preset::COUNT {
+            let k = e.insert_chart(&mut l, 0, Range::read("A1:E5").unwrap(), kind).unwrap();
+            let g = of(&l, k);
+            assert_eq!((preset::kind_of(&g), g.series().next().unwrap().values.len()), (kind, 4));
+            // What the cells say now is what it had.
+            let n = l.refreshed_chart(&g, 0);
+            assert!(n.series().zip(g.series()).all(|(a, b)| a.values == b.values && a.xs == b.xs && a.sizes == b.sizes && a.name == b.name), "{kind}");
+        }
+        let m = saved(&l, &mut e);
+        assert_eq!(m.sheets[0].objects.len(), preset::COUNT);
+        let b = of(&m, preset::BUBBLES);
+        // The names, then X, Y and size.
+        assert_eq!((b.groups[0].series.len(), &b.groups[0].series[0].xs[..], &b.groups[0].series[0].sizes[..]), (2, &[20., 30., 40., 50.][..], &[3., 5., 1., 2.][..]));
+        assert!(e.insert_chart(&mut l, 0, Range::read("A1:C5").unwrap(), preset::STOCK).is_err());
     }
 }

@@ -59,11 +59,11 @@ fn columns_keep_everything() {
     let (n, g) = round(&p, SHEET);
     let original = engine(&p, &Theme::default());
     assert_eq!(g.title.as_deref(), Some("Año <1>"));
-    assert_eq!((g.cat_title.as_deref(), g.legend, g.min, g.max), (Some("Meses"), Some(Pos::Bottom), Some(-5.), Some(40.)));
-    assert_eq!(g.val_format.as_deref(), Some("0.00"));
+    assert_eq!((g.x.title.as_deref(), g.legend, g.y.min, g.y.max), (Some("Meses"), Some(Pos::Bottom), Some(-5.), Some(40.)));
+    assert_eq!(g.y.format.as_deref(), Some("0.00"));
     assert!(g.warnings.is_empty(), "{:?}", g.warnings);
     for (a, b) in original.groups[0].series.iter().zip(&g.groups[0].series) {
-        assert_eq!((&a.name, a.color, &a.categories, &a.values, a.labels, &a.point_colors), (&b.name, b.color, &b.categories, &b.values, b.labels, &b.point_colors));
+        assert_eq!((&a.name, a.color, &a.categories, &a.values, &a.labels, &a.point_colors), (&b.name, b.color, &b.categories, &b.values, &b.labels, &b.point_colors));
         // Always absolute, and only once the sheet.
         assert_eq!(a.refs, b.refs);
     }

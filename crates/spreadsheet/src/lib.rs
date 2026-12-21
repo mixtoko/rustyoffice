@@ -612,8 +612,11 @@ impl Workbook {
         let num = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.sheets[h].cell(f, c).and_then(|x| self.number(x)));
         let txt = |v: Vec<(usize, u32, u32)>| v.into_iter().map(|(h, f, c)| self.visible(&self.sheets[h], f, c)).collect::<Vec<_>>();
         let mut g = g.clone();
+        if let Some(v) = read(&g.title_ref) {
+            g.title = Some(txt(v).join(" "));
+        }
         for (points, s) in g.groups.iter_mut().flat_map(|g| {
-            let points = g.kind == ooxml::chart::Kind::Dispersion;
+            let points = g.kind.is_xy();
             g.series.iter_mut().map(move |s| (points, s))
         }) {
             if let Some(v) = read(&s.refs[0]) {
@@ -627,6 +630,9 @@ impl Workbook {
             }
             if let Some(v) = read(&s.refs[2]) {
                 s.values = num(v).collect();
+            }
+            if let Some(v) = read(&s.size_ref) {
+                s.sizes = num(v).map(|x| x.unwrap_or(0.)).collect();
             }
         }
         g
