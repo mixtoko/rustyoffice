@@ -17,7 +17,7 @@ const ORDER: [Pane; 5] = [Pane::Tabs, Pane::Top, Pane::Format, Pane::Formula, Pa
 
 impl App {
     /// Something on top takes the keys: a menu, a question, a dialog or a panel.
-    fn modal(&self) -> bool {
+    pub(in crate::ui) fn modal(&self) -> bool {
         self.menu.is_some()
             || self.prompt.is_some()
             || self.dialog.is_some()

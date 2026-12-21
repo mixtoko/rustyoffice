@@ -131,6 +131,8 @@ const COMMON: &[Entry] = &[
     Entry(All, "Ctrl+Z", Action::Undo, "Deshacer"),
     Entry(All, "Ctrl+Y", Action::Redo, "Rehacer"),
     Entry(All, "Ctrl+Mayús+Z", Action::Redo, "Rehacer"),
+    Entry(All, "Ctrl+Mayús+Y", Action::Shared(shared::Cmd::Repeat), "Repetir la última orden"),
+    Entry(All, "Mayús+Esc", Action::Shared(shared::Cmd::Palette), "Buscar una orden"),
     Entry(All, "Ctrl+X", Action::Cut, "Cortar"),
     Entry(All, "Ctrl+C", Action::Copy, "Copiar"),
     Entry(All, "Ctrl+V", Action::Paste, "Pegar"),
@@ -229,6 +231,7 @@ fn is(s: &str, k: Key, m: Mods) -> bool {
         }
         Key::Enter => key == "Intro",
         Key::Tab => key == "Tab",
+        Key::Esc => key == "Esc",
         Key::PageDown => key == "AvPág",
         Key::PageUp => key == "RePág",
         Key::F2 => key == "F2",
@@ -307,6 +310,10 @@ impl App {
             "" => written,
             s => s,
         }
+    }
+    /// Name and action of what the table does here.
+    pub(super) fn table_orders(&self) -> Vec<(String, Action)> {
+        self.shortcuts().filter(|e| e.2 != ELSEWHERE).map(|e| (crate::lang::tr(e.3).to_string(), e.2)).collect()
     }
     pub(super) fn keys_op(&mut self, a: Do) -> Option<WindowCommand> {
         match a {

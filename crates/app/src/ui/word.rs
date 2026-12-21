@@ -237,8 +237,10 @@ impl App {
                 if s.is_empty() {
                     return false;
                 }
+                self.note_typing(&s);
                 self.in_word(|v, f| v.write(f, &s));
                 self.autocorrect(&s);
+                self.note_typed();
             }
             _ => return false,
         }

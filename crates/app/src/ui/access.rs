@@ -220,7 +220,7 @@ fn ignored(a: Action) -> bool {
     matches!(a, Action::Bar(_) | Action::CloseMenu) || format!("{a:?}").contains("Nothing")
 }
 /// What a button is called: its tooltip, or what it does when it shows only a symbol.
-fn tooltip(a: Action) -> &'static str {
+pub(super) fn tooltip(a: Action) -> &'static str {
     match a {
         Action::Impress(op) => super::impress::op_help(op),
         Action::NewSheet => "Insertar hoja",

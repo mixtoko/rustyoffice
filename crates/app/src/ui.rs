@@ -1746,12 +1746,16 @@ impl App {
     }
 
     fn make(&mut self, a: Action) -> Option<WindowCommand> {
+        self.note_order(a);
         if !matches!(a, Action::FilterMark(_) | Action::FilterSort(_) | Action::FilterAccept) {
             self.filter = None;
         }
         match a {
             Action::Writer(m) => return self.writer_op(m),
-            Action::Dialog(d) => self.dialog_action(d),
+            Action::Dialog(d) => {
+                self.dialog_action(d);
+                return self.run_chosen();
+            }
             Action::Filter => self.toggle_filter(),
             Action::MailMerge(o) => return self.merge_cmd(o),
             Action::OpenHeaderFooter(footer) => self.open_header_footer(footer),
@@ -2409,7 +2413,7 @@ impl App {
             return r;
         }
         if self.dialog.is_some() {
-            return self.dialog_key(k, m, text);
+            return self.dialog_key(k, m, text).or_else(|| self.run_chosen());
         }
         if self.header_footer_panel.is_some() {
             return self.header_footer_key(k, m, text);

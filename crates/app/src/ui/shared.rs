@@ -5,7 +5,9 @@ use super::*;
 
 pub(super) mod files;
 pub(super) mod full;
+pub(super) mod palette;
 pub(super) mod recents;
+pub(super) mod repeat;
 pub(super) mod zoom;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -16,6 +18,8 @@ pub(super) enum Cmd {
     FullScreen,
     File(files::Op),
     Recent(recents::Op),
+    Repeat,
+    Palette,
 }
 /// What another thread leaves ready.
 pub enum Message {
@@ -30,6 +34,10 @@ pub(super) struct State {
     pub full: bool,
     pub files: files::State,
     recent: Option<recents::Panel>,
+    pub repeat: repeat::State,
+    palette: Option<std::rc::Rc<palette::Palette>>,
+    /// Chosen in the palette and still to be done.
+    chosen: Option<Action>,
 }
 impl State {
     /// Something here takes the keys.
@@ -46,12 +54,22 @@ impl App {
             Cmd::FullScreen => return self.toggle_full(),
             Cmd::File(o) => return self.files_op(o),
             Cmd::Recent(o) => self.recent_op(o),
+            Cmd::Repeat => return self.repeat_last(),
+            Cmd::Palette => self.open_palette(),
         }
         None
     }
     /// What the View menus of every application end with.
     pub(super) fn view_options(&self) -> Vec<bar::Choice> {
         vec![op("Zoom", "›", Action::Shared(Cmd::Zoom(zoom::Op::Menu))), op("Pantalla completa", "Ctrl+Mayús+J", Action::Shared(Cmd::FullScreen))]
+    }
+    /// The first entries of the Tools menu.
+    pub(super) fn order_options(&self, mark: &dyn Fn(bool, &str) -> String) -> Vec<bar::Choice> {
+        let mut v = vec![op(mark(false, "Buscar una orden…"), "Mayús+Esc", Action::Shared(Cmd::Palette))];
+        if self.tabs.get(self.current).is_some_and(|p| !p.is_loading) {
+            v.push(op(mark(false, "Repetir la última orden"), "Ctrl+Mayús+Y", Action::Shared(Cmd::Repeat)));
+        }
+        v
     }
     fn shared_view_menu(&mut self) {
         let own = self.areas.iter().find(|z| z.1 == Action::Shared(Cmd::ViewMenu)).map(|z| z.0);
@@ -65,9 +83,16 @@ impl App {
         }
     }
     /// Keys for our panels, which take them all.
-    pub(super) fn shared_panel_key(&mut self, k: Key, _m: Mods, _text: Option<&str>) -> Option<Option<WindowCommand>> {
+    pub(super) fn shared_panel_key(&mut self, k: Key, m: Mods, _text: Option<&str>) -> Option<Option<WindowCommand>> {
         if self.shared.recent.is_some() {
             self.recent_key(k);
+            return Some(None);
+        }
+        if self.palette_list_key(k) {
+            return Some(None);
+        }
+        if self.palette_key(k, m) {
+            self.open_palette();
             return Some(None);
         }
         None
@@ -77,7 +102,7 @@ impl App {
             self.recent_wheel(dy);
             return true;
         }
-        false
+        self.palette_wheel(dy)
     }
     pub(super) fn paint_shared(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         self.paint_recent(o, aw, ah, t);
