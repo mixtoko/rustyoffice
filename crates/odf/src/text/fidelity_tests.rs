@@ -88,6 +88,29 @@ fn the_room_above_the_footnotes_is_kept() {
 }
 
 #[test]
+fn a_text_from_word_leaves_a_line_above_the_footnotes() {
+    let sep = r#"<style:footnote-sep style:width="0.018cm" style:distance-before-sep="0.101cm" style:distance-after-sep="0.101cm"/></style:page-layout-properties>"#;
+    let body = r#"<text:p>a<text:note text:id="n" text:note-class="footnote"><text:note-citation>1</text:note-citation><text:note-body><text:p>nota</text:p></text:note-body></text:note></text:p>"#;
+    let master = r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/>"#;
+    for (word, gap) in [(true, 13.4), (false, 6.2)] {
+        let mut q = ooxml::Package::from_bytes(odt("", "", body, master)).unwrap();
+        let s = String::from_utf8(q.part("styles.xml").unwrap()).unwrap();
+        let s = s.replacen("fo:margin-right=\"2cm\"/>", &format!("fo:margin-right=\"2cm\">{sep}"), 1);
+        q.set("styles.xml", s.into_bytes());
+        q.set("settings.xml", format!(r#"<office:document-settings xmlns:office="o" xmlns:config="c"><config:config-item config:name="ContinuousEndnotes" config:type="boolean">{word}</config:config-item></office:document-settings>"#).into_bytes());
+        let d = open(&to_docx(&q.write().unwrap()).unwrap().bytes);
+        assert!((d.note_gap.unwrap_or(13.4) - gap).abs() < 0.2, "{word} {:?}", d.note_gap);
+    }
+}
+
+#[test]
+fn double_borders_say_the_whole_width() {
+    let b = super::odt_read::border("3pt double #112233").unwrap();
+    assert_eq!((b.width, b.style), (1., super::model::BorderStyle::Double));
+    assert_eq!(super::odt_read::border("3pt solid #112233").unwrap().width, 3.);
+}
+
+#[test]
 fn a_text_from_word_keeps_its_rules_in_odt() {
     let rules = |add: bool, more: &str| {
         let mut q = ooxml::Package::from_bytes(odt("", "", "<text:p>a</text:p>", "")).unwrap();

@@ -632,7 +632,9 @@ impl<'a> Reader<'a> {
             p.background = x.attr("fo:background-color").and_then(hex);
             if let Some(s) = x.child("style:footnote-sep") {
                 let v = |k: &str| s.attr(k).and_then(length).unwrap_or(0.);
-                self.doc.note_gap = Some((v("style:distance-before-sep") + v("style:width") + v("style:distance-after-sep")).clamp(0., 200.));
+                // As in Word, a paragraph: LibreOffice makes room for it.
+                let least = if self.doc.rules.iter().any(|r| r.0 == "ContinuousEndnotes" && r.1) { 13.4 } else { 0. };
+                self.doc.note_gap = Some((v("style:distance-before-sep") + v("style:width") + v("style:distance-after-sep")).clamp(least, 200.));
             }
             p.page_num_start = None;
         }
@@ -1677,6 +1679,10 @@ pub fn border(s: &str) -> Option<Border> {
                 _ => {}
             }
         }
+    }
+    // Here, the width of the two lines and the gap; in Word, that of each of them.
+    if b.style == BorderStyle::Double {
+        b.width /= 3.;
     }
     Some(b)
 }

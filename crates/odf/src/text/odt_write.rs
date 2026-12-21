@@ -1558,5 +1558,6 @@ fn border(x: &Border) -> String {
         BorderStyle::Points => "dotted",
         BorderStyle::Dashed => "dashed",
     };
-    format!("{} {e} #{}", pt(x.width), x.color)
+    let width = if x.style == BorderStyle::Double { 3. * x.width } else { x.width };
+    format!("{} {e} #{}", pt(width), x.color)
 }
