@@ -172,6 +172,8 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers), "Reglas"),
     Entry(Writer, "Ctrl+F5", Action::WriterLayout(Am::Navigator), "Navegador"),
     Entry(Writer, "F11", Action::WriterLayout(Am::Styles), "Estilos"),
+    Entry(Writer, "F9", Action::WriterLayout(Am::UpdateAll), "Actualizar índices y referencias"),
+    Entry(Writer, "Ctrl+F3", Action::WriterLayout(Am::AutoText), "Texto automático"),
     Entry(Writer, "Ctrl+F7", ELSEWHERE, "Sinónimos"),
     Entry(Writer, "Ctrl+Alt+K", Action::Writer(Extra::Link), "Hipervínculo"),
     Entry(Writer, "Ctrl+Alt+C", Action::Writer(Extra::Comment), "Comentario"),
@@ -299,7 +301,7 @@ impl App {
     }
     /// What a combination does, if the table sees to it.
     fn bound(&self, k: Key, m: Mods) -> Option<Action> {
-        let special = matches!(k, Key::F3 | Key::F10 | Key::F11 | Key::F12);
+        let special = matches!(k, Key::F3 | Key::F9 | Key::F10 | Key::F11 | Key::F12);
         if !m.ctrl && !special {
             return None;
         }
@@ -441,6 +443,22 @@ mod tests {
         b.app.appearance().unwrap()
     }
 
+    #[test]
+    fn no_combination_twice() {
+        for t in [COMMON, SPANISH, SPANISH_LIBREOFFICE, LIBREOFFICE, ENGLISH, FRENCH, GERMAN] {
+            for (i, a) in t.iter().enumerate() {
+                let again = t[..i].iter().find(|b| b.1 == a.1 && (a.0 as u8 == b.0 as u8));
+                assert!(again.is_none(), "{}: {} and {}", a.1, a.3, again.map_or("", |b| b.3));
+            }
+        }
+        // The same keys do one thing in texts and another one in sheets.
+        let ctrl = Mods { ctrl: true, ..Default::default() };
+        let mut b = writer();
+        assert_eq!(b.app.key_document(Key::F9, Mods::default()), Some(Action::WriterLayout(Am::UpdateAll)));
+        assert_eq!(b.app.key_document(Key::F3, ctrl), Some(Action::WriterLayout(Am::AutoText)));
+        b.app.make(Action::New);
+        assert_eq!((b.app.key_document(Key::F9, Mods::default()), b.app.key_document(Key::F3, ctrl)), (None, None));
+    }
     #[test]
     fn combinations() {
         assert!(is("Ctrl+Mayús+S", Key::Char('s'), SHIFT) && !is("Ctrl+S", Key::Char('s'), SHIFT));

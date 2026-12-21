@@ -2,7 +2,7 @@
 //! table styles applied as direct formatting (AutoFormat), and splitting and joining tables.
 use super::*;
 
-const TBLPR_ORDER: &[&str] = &[
+pub(super) const TBLPR_ORDER: &[&str] = &[
     "tblStyle", "tblpPr", "tblOverlap", "bidiVisual", "tblStyleRowBandSize", "tblStyleColBandSize", "tblW", "jc", "tblCellSpacing", "tblInd", "tblBorders", "shd", "tblLayout",
     "tblCellMar", "tblLook", "tblCaption", "tblDescription",
 ];

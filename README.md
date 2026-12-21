@@ -89,18 +89,20 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Lists to choose from a library of bullets and numbers or made to measure level by level, and numbered headings (1, 1.1, 1.1.1, "Chapter 1"...) tied to the heading styles, kept in DOCX and ODT.
 - Rulers (View > Rulers, Ctrl+Shift+R), in centimetres or inches: drag margins, indents and tab stops; click to add a tab stop, drag it off to remove it, double-click for the exact measures.
 - Formatting marks (Ctrl+F10): paragraph ends, spaces, tabs, line and page breaks, on screen only.
-- Tables: rows and columns, merge and split, borders, shading, header rows, sorting, column widths by dragging, text to table and back, table properties (width, alignment, indent, repeated header, rows kept whole), AutoFormat with built-in looks, split and join tables.
+- Tables: rows and columns, merge and split, columns added and removed through merged cells, exact widths and heights, columns and rows shared out evenly, borders side by side with their line, thickness and colour, shading, header rows, sorting, column widths by dragging, text to table and back, table properties (width, alignment, indent, repeated header, rows kept whole), AutoFormat with built-in looks, split and join tables.
 - Formulas in table cells (`=SUM(ABOVE)`, `=A2*B3`, AVERAGE, MIN, MAX, COUNT, ROUND...) with number formats, updated on demand; kept as Word fields and as LibreOffice table formulas.
 - Images and shapes: select, move, resize, rotate, wrapping, border, crop, alt text, text boxes; exact position against the page, margin or text, and text on both sides, only before, only after or on the wider side.
 - Page, column and section breaks; page setup, including columns and page colour.
-- Page Format dialog per section: paper size (or custom), orientation, margins, header and footer distance, page number format and start, vertical alignment; so a landscape page in the middle of a document is a section break away.
+- Page Format dialog per section: paper size (or custom), orientation, margins, header and footer distance, page number format and start, vertical alignment; "Rotate the Page of the Selection" in the page menu turns some paragraphs sideways in one step. Up to 12 columns, equal or each with its width. Insert > Document brings in a whole DOCX, ODT, DOC or RTF.
 - Different odd and even headers and footers, "Page X of Y" in one step, page borders, a line between columns and a text watermark (saved as Word and LibreOffice do).
 - Line spacing (multiple, exact, at least), keep lines together and page break before, a Tabs dialog with leaders, and restart, continue or start numbering at N.
 - Captions (Figure, Table, Equation, Drawing) numbered with SEQ fields, and a table of figures with page numbers and links.
 - A navigator (Ctrl+F5) with headings, tables, images, comments and bookmarks that also moves whole chapters.
 - Headers and footers edited in place (double-click) with page number, page count and date fields.
 - Track changes (shown like LibreOffice, recorded with Ctrl+Shift+C, accept or reject one or all), comparing two versions of a document, merging reviewed copies, and comments in the margin (add, reply, edit, resolve, delete).
-- Footnotes and endnotes, table of contents, hyperlinks (Ctrl+click opens web and mail links), bookmarks and cross-references, special characters.
+- Footnotes and endnotes with their numbering, hyperlinks (Ctrl+click opens web and mail links), bookmarks, special characters.
+- Cross-references to headings, captions, notes and numbered paragraphs, by text, number or page; a table of contents with its title, levels, leader and links; citations and a bibliography (APA or IEEE) from sources shared with Word and LibreOffice. F9 updates them all, also the ones other programs made.
+- Drag the selected text to move it, with Ctrl to copy it. AutoText (Ctrl+F3): keep a selection under a name and write it anywhere by its name.
 - Word count in the status bar; find and replace with match case and whole words.
 - Paste with formatting from other applications (HTML) and copy as HTML, with tables as real tables both ways; a chosen picture copies as an image; Save As plain text or HTML.
 - Drop caps; automatic hyphenation and a thesaurus (Ctrl+F7) with LibreOffice's hyphenation and MyThes dictionaries; line numbering; columns of different widths; a picture watermark.

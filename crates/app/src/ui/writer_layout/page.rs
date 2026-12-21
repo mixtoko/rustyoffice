@@ -25,9 +25,10 @@ impl App {
         let Some(View::Word(v)) = self.view() else { return vec![] };
         let n = v.section().map_or(1, |s| s.columns);
         let line = v.section().is_some_and(|s| s.column_line);
-        let mut o = vec![rule(), op("     Formato de página…", "", Action::WriterLayout(Am::PageFormat))];
+        let mut o = vec![rule(), op("     Formato de página…", "", Action::WriterLayout(Am::PageFormat)), op("     Girar la página de la selección", "", Action::WriterLayout(Am::TurnPage))];
         o.push(rule());
         o.extend(COLUMNS.iter().enumerate().map(|(i, t)| op(format!("{}{t}", if n == i + 1 { "✓ " } else { "     " }), "", Action::WriterLayout(Am::Columns(i as u8 + 1)))));
+        o.push(op(format!("{}{}", if n > COLUMNS.len() { "✓ " } else { "     " }, crate::lang::tr("Más columnas…")), "", Action::WriterLayout(Am::ColumnsDialog)));
         if n > 1 {
             o.push(op(format!("{}{}", if line { "✓ " } else { "     " }, crate::lang::tr("Línea entre columnas")), "", Action::WriterLayout(Am::ColumnLine)));
         }

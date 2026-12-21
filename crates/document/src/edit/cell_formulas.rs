@@ -76,8 +76,12 @@ fn grid_of(tbl: &Elem) -> Cells {
 
 /// Puts new results into the formula fields of a paragraph; `value` gives the text of each
 /// formula (instruction without `=`). Whether something changed.
-fn set_results(e: &mut Editor, p: &mut Elem, value: &mut dyn FnMut(&str) -> Option<String>) -> bool {
+pub(super) fn set_results(e: &mut Editor, p: &mut Elem, value: &mut dyn FnMut(&str) -> Option<String>) -> bool {
     let mut changed = false;
+    // Those inside a content control.
+    for c in p.elems_mut().filter(|x| x.is("sdt")).filter_map(|x| x.child_mut("sdtContent")) {
+        changed |= set_results(e, c, value);
+    }
     // Simple fields.
     for f in p.elems_mut().filter(|x| x.is("fldSimple")) {
         let Some(i) = f.attr("instr") else { continue };
@@ -130,9 +134,14 @@ fn set_results(e: &mut Editor, p: &mut Elem, value: &mut dyn FnMut(&str) -> Opti
             continue;
         };
         changed = true;
-        let rpr = match &p.children[begin] {
-            Child::E(r) => r.child("rPr").cloned(),
+        // The look of the old result, or that of the field.
+        let look = |k: usize| match &p.children[k] {
+            Child::E(r) if r.is("r") => r.child("rPr").cloned(),
             _ => None,
+        };
+        let rpr = match sep {
+            Some(s) if s + 1 < end => look(s + 1),
+            _ => look(begin),
         };
         let rpr = rpr.map(|r| e.tree.copy(&r));
         let result = e.run(&v, rpr.as_ref());

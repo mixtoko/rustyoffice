@@ -90,17 +90,19 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Diálogo Carácter y menú x²: superíndice y subíndice (o elevado en puntos), versalitas y mayúsculas, espacio entre letras, subrayado simple, doble, grueso, de puntos, de rayas u ondulado con su propio color, tachado simple o doble y texto oculto. Cambiar mayúsculas y minúsculas (Mayús+F3 las va alternando) y copiar formato con la brocha (doble clic para usarla varias veces).
 - Listas a elegir de una biblioteca de viñetas y números o a medida nivel por nivel, y títulos numerados (1, 1.1, 1.1.1, «Capítulo 1»...) ligados a los estilos de título; se guardan en DOCX y en ODT.
 - Marcas de formato (Ctrl+F10): fin de párrafo, espacios, tabuladores, saltos de línea y de página, solo en pantalla.
-- Tablas: filas y columnas, combinar y dividir, bordes, sombreado, filas de cabecera, ordenar, anchos arrastrando, texto en tabla y al revés.
+- Tablas: filas y columnas, combinar y dividir, columnas que se añaden y se quitan aunque haya celdas combinadas, ancho y alto exactos, columnas y filas repartidas por igual, bordes por lado con su línea, grosor y color, sombreado, filas de cabecera, ordenar, anchos arrastrando, texto en tabla y al revés.
 - Imágenes y formas: elegir, mover, cambiar el tamaño, girar, ajuste del texto, borde, recorte, texto alternativo, cuadros de texto.
 - Saltos de página, de columna y de sección; configurar página, columnas y color de página incluidos.
-- Diálogo Formato de página por sección: papel (o a medida), orientación, márgenes, distancia de encabezado y pie, formato y número inicial de página, alineación vertical; una página apaisada en medio del documento es un salto de sección y este diálogo.
+- Diálogo Formato de página por sección: papel (o a medida), orientación, márgenes, distancia de encabezado y pie, formato y número inicial de página, alineación vertical; «Girar la página de la selección», en el menú de la página, pone unos párrafos en apaisado de una vez. Hasta 12 columnas, iguales o cada una con su ancho. Insertar > Documento trae entero un DOCX, ODT, DOC o RTF.
 - Encabezados y pies distintos en pares e impares, «Página X de Y» de una vez, bordes de página, línea entre columnas y marca de agua de texto (guardada como lo hacen Word y LibreOffice).
 - Interlineado (múltiple, exacto, mínimo), no dividir el párrafo y salto de página antes, diálogo de Tabulaciones con relleno, y reiniciar, seguir o empezar la numeración en N.
 - Leyendas (Ilustración, Tabla, Ecuación, Dibujo) numeradas con campos SEQ e índice de ilustraciones con números de página y enlaces.
 - Un navegador (Ctrl+F5) con títulos, tablas, imágenes, comentarios y marcadores, que también mueve capítulos enteros.
 - Encabezados y pies editados en su sitio (doble clic) con número de página, total de páginas y fecha.
 - Control de cambios (se ve como en LibreOffice, se graba con Ctrl+Mayús+C, aceptar o rechazar uno o todos), comparar dos versiones de un documento, combinar copias revisadas y comentarios en el margen (añadir, responder, editar, resolver, borrar).
-- Notas al pie y al final, índice, hipervínculos (Ctrl+clic abre los enlaces web y de correo), marcadores y referencias cruzadas, caracteres especiales.
+- Notas al pie y al final con su numeración, hipervínculos (Ctrl+clic abre los enlaces web y de correo), marcadores, caracteres especiales.
+- Referencias cruzadas a títulos, leyendas, notas y párrafos numerados, por su texto, su número o su página; índice con título, niveles, relleno y enlaces; citas y bibliografía (APA o IEEE) con fuentes que comparten Word y LibreOffice. F9 lo actualiza todo, también lo que hicieron otros programas.
+- Arrastrar el texto elegido para moverlo, con Ctrl para copiarlo. Texto automático (Ctrl+F3): guarda una selección con un nombre y la escribe donde sea con solo ese nombre.
 - Recuento de palabras en la barra de estado; buscar y reemplazar distinguiendo mayúsculas y palabras completas.
 - Pegar con formato desde otros programas (HTML) y copiar como HTML, con las tablas como tablas de verdad en ambos sentidos; una imagen elegida se copia como imagen; Guardar como texto sin formato o HTML.
 - Letra capital; separación silábica automática y sinónimos (Ctrl+F7) con los diccionarios de guiones y MyThes de LibreOffice; numeración de líneas; columnas de distinto ancho; marca de agua con imagen.

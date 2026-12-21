@@ -7,26 +7,40 @@ pub fn sequence_name(tag: &str) -> String {
     if n.is_empty() { "Ilustracion".into() } else { n }
 }
 
-/// Whether a field instruction is `SEQ name`.
-fn is_sequence(instr: &str, name: &str) -> bool {
-    let mut t = instr.split_whitespace();
-    t.next().is_some_and(|x| x.eq_ignore_ascii_case("SEQ")) && t.next().is_some_and(|x| x.trim_matches('"') == name)
+/// The name of a `SEQ` instruction, and whether it just counts on (no switches that restart,
+/// repeat or hide the number).
+pub(super) fn parse_sequence(instr: &str) -> Option<(String, bool)> {
+    let mut w = ooxml::word_fields::words(instr).into_iter();
+    if !w.next()?.eq_ignore_ascii_case("SEQ") {
+        return None;
+    }
+    let name = w.next()?;
+    let mut plain = true;
+    let mut last = String::new();
+    for x in w {
+        // `\\* ARABIC` is how it is written, the only way we write it.
+        plain &= x == "\\*" || last == "\\*" && matches!(x.to_ascii_uppercase().as_str(), "ARABIC" | "MERGEFORMAT");
+        last = x;
+    }
+    Some((name, plain))
 }
-
-/// Whether the paragraph holds a `SEQ name` field, simple or complex.
-fn has_sequence(x: &Elem, name: &str) -> bool {
-    let mut on = false;
-    x.walk(&mut |y| {
-        if (y.is("fldSimple") && y.attr("instr").is_some_and(|i| is_sequence(&i, name))) || (y.is("instrText") && is_sequence(&y.text(), name)) {
-            on = true;
-        }
-    });
-    on
+/// Whether a field instruction is `SEQ name`.
+pub(super) fn is_sequence(instr: &str, name: &str) -> bool {
+    parse_sequence(instr).is_some_and(|x| x.0 == name)
+}
+/// The sequence that numbers a paragraph and the number it shows, if it is a caption.
+pub(super) fn sequence_of(x: &Elem) -> Option<(String, String)> {
+    fields(x).iter().find_map(|c| {
+        let (n, _) = parse_sequence(&super::references::instruction(x, c))?;
+        let mut t = String::new();
+        super::references::field_text(x, c, &mut t);
+        Some((n, t))
+    })
 }
 
 impl Editor {
     fn paragraphs_with_sequence(&self, name: &str) -> Vec<u32> {
-        self.ids.iter().copied().filter(|p| self.place(*p).is_ok_and(|(_, _, x)| has_sequence(&x, name))).collect()
+        self.body_elems().into_iter().filter(|x| fields(x).iter().any(|c| is_sequence(&super::references::instruction(x, c), name))).map(|x| x.id).collect()
     }
 
     /// Adds a caption paragraph («Ilustración 3: texto») below the paragraph at the cursor,
@@ -83,90 +97,6 @@ impl Editor {
             e.subst(parent, i + 1, 0, vec![Child::E(x)]);
             let s = TextPos { p: new, i: 0 };
             Ok((s, s))
-        })
-    }
-
-    /// The table of figures that is already there for `name`: its element and place in the body.
-    fn current_table_of_figures(&self, name: &str) -> Option<(u32, usize)> {
-        let body = self.tree.root.child("body")?;
-        body.children.iter().enumerate().find_map(|(i, h)| {
-            let Child::E(x) = h else { return None };
-            let g = x.child("sdtPr")?.child("docPartObj")?.child("docPartGallery")?.attr("val")?;
-            let mut own = false;
-            x.walk(&mut |y| {
-                if y.is("instrText") && y.text().contains(&format!("\\c \"{name}\"")) {
-                    own = true;
-                }
-            });
-            (x.is("sdt") && g == "Table of Figures" && own).then_some((body.id, i))
-        })
-    }
-
-    /// Puts the table of figures for a caption label before the cursor, or updates it.
-    /// `page` gives the page of a paragraph.
-    pub fn insert_table_of_figures(&mut self, sel: Selection, tag: &str, title: &str, page: &dyn Fn(u32) -> Option<usize>) -> R<Selection> {
-        let name = sequence_name(tag);
-        let title: String = title.chars().filter(|c| !c.is_control()).take(200).collect();
-        let entries: Vec<(u32, String)> = self.paragraphs_with_sequence(&name).into_iter().filter_map(|p| Some((p, self.paragraph(p)?.text()))).take(5000).collect();
-        let make = |e: &mut Editor| -> R<Elem> {
-            let width = e.doc.sections.first().map_or(451., |s| s.width - s.margin[1] - s.margin[3]);
-            let pos = ((width * 20.) as i32).to_string();
-            let mut sdt = e.xml("<w:sdt><w:sdtPr><w:docPartObj><w:docPartGallery w:val=\"Table of Figures\"/></w:docPartObj></w:sdtPr><w:sdtContent/></w:sdt>");
-            let mut content = vec![];
-            if !title.trim().is_empty() {
-                let mut t = e.xml("<w:p><w:pPr><w:spacing w:before=\"240\" w:after=\"120\"/></w:pPr></w:p>");
-                let r = e.xml("<w:r><w:rPr><w:b/><w:sz w:val=\"28\"/></w:rPr></w:r>");
-                let mut r = r;
-                r.children.extend(e.content(title.trim()));
-                t.children.push(Child::E(r));
-                content.push(t);
-            }
-            let mut para = e.xml(&format!("<w:p><w:pPr><w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"{pos}\"/></w:tabs><w:spacing w:after=\"60\"/></w:pPr></w:p>"));
-            para.children.extend(e.field_begin(&format!("TOC \\h \\z \\c \"{name}\"")));
-            let n = entries.len();
-            for (k, (p, text)) in entries.iter().enumerate() {
-                if k > 0 {
-                    para = e.xml(&format!("<w:p><w:pPr><w:tabs><w:tab w:val=\"right\" w:leader=\"dot\" w:pos=\"{pos}\"/></w:tabs><w:spacing w:after=\"60\"/></w:pPr></w:p>"));
-                }
-                let mark = e.toc_bookmark(*p);
-                let mut h = e.e("hyperlink", &[("anchor", &mark), ("history", "1")]);
-                let t = e.run(text, None);
-                let tab = e.run("\t", None);
-                let num = e.run(&page(*p).map_or("?".into(), |n| n.to_string()), None);
-                h.children.extend([Child::E(t), Child::E(tab), Child::E(num)]);
-                para.children.push(Child::E(h));
-                if k + 1 < n {
-                    content.push(para.clone());
-                }
-            }
-            if n == 0 {
-                let r = e.run("No hay leyendas de este tipo.", None);
-                para.children.push(Child::E(r));
-            }
-            let end = e.xml("<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
-            para.children.push(Child::E(end));
-            content.push(para);
-            if let Some(c) = sdt.child_mut("sdtContent") {
-                c.children = content.into_iter().map(Child::E).collect();
-            }
-            Ok(sdt)
-        };
-        if let Some((body, i)) = self.current_table_of_figures(&name) {
-            return self.step(sel, false, |e| {
-                let x = make(e)?;
-                e.subst(body, i, 1, vec![Child::E(x)]);
-                Ok(sel)
-            });
-        }
-        let body = self.tree.root.child("body").map(|b| b.id).ok_or("el documento no tiene cuerpo")?;
-        let (parent, i, _) = self.place(sel.1.p)?;
-        if parent != body {
-            return Err("el índice va fuera de tablas y cuadros".into());
-        }
-        self.step(sel, false, |e| {
-            let x = make(e)?;
-            e.subst(body, i, 0, vec![Child::E(x)]);
-            Ok(sel)
         })
     }
 }

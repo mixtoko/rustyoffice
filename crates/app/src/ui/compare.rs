@@ -48,6 +48,12 @@ fn summary(r: &Report, task: Task, nothing: bool) -> String {
         v.push(crate::lang::tr("Hay encabezados o pies distintos que no se han comparado").into());
     }
     let quiet = v.is_empty() && r.format_only == 0;
+    if task == Task::Insert {
+        if v.is_empty() {
+            v.push(crate::lang::tr("Documento insertado").into());
+        }
+        return v.join(". ");
+    }
     v.push(match (task, nothing) {
         (Task::Compare, true) if quiet => crate::lang::tr("Los dos documentos dicen lo mismo").into(),
         (Task::Compare, true) => crate::lang::tr("El texto es el mismo").into(),
@@ -76,11 +82,12 @@ impl App {
         let p = self.tabs.get(self.current)?;
         Some(WindowCommand::Compare { id: p.id, task, folder: p.path.parent().filter(|d| d.is_dir()).map(Path::to_path_buf) })
     }
-    /// `compare=FILE` and `combine=FILE`, for screenshots.
+    /// `compare=FILE`, `combine=FILE` and `insert=FILE`, for screenshots.
     pub(crate) fn compare_cmd(&mut self, s: &str) -> bool {
         let (task, path) = match s.split_once('=') {
             Some(("compare", p)) => (Task::Compare, p),
             Some(("combine", p)) => (Task::Combine, p),
+            Some(("insert", p)) => (Task::Insert, p),
             _ => return false,
         };
         if let Some(WindowCommand::Compare { id, .. }) = self.ask_compare(task) {
@@ -109,6 +116,9 @@ impl App {
                         v.to_start();
                     }
                     v.edit(fonts, |e, sel| {
+                        if task == Task::Insert {
+                            return e.insert_document(sel, x);
+                        }
                         // They are of no use hidden.
                         let before = std::mem::replace(&mut e.doc.show_changes, true);
                         let r = e.apply_patch(sel, x);
@@ -123,6 +133,7 @@ impl App {
                 });
                 p.note = Some(match done {
                     Ok(s) => s,
+                    Err(e) if task == Task::Insert => trf!("No se ha podido insertar {}: {}", name, crate::lang::message(&e)),
                     Err(e) => trf!("No se ha podido comparar con {}: {}", name, crate::lang::message(&e)),
                 });
                 if current {
@@ -144,7 +155,7 @@ impl App {
         self.comparing.num += 1;
         self.comparing.running = true;
         let (num, em, other) = (self.comparing.num, self.sender.clone(), name(&path));
-        self.notify(trf!("Comparando con {}…", other));
+        self.notify(if task == Task::Insert { trf!("Leyendo {}…", other) } else { trf!("Comparando con {}…", other) });
         let thread = move || {
             let r = catch_unwind(AssertUnwindSafe(|| read_and_compare(&path, s, task))).unwrap_or_else(|_| Err("hay algo en ese archivo que no se puede comparar".into()));
             em(Event::Compare(Message::Done { tab: id, num, name: other, task, r }));
@@ -162,7 +173,11 @@ pub(crate) fn dialog(id: u64, task: Task, folder: Option<PathBuf>, em: EventSend
     std::thread::spawn(move || {
         let t = crate::component::Component::Writer.token();
         let mut d = rfd::FileDialog::new()
-            .set_title(crate::lang::tr(if task == Task::Compare { "Comparar con otra versión" } else { "Combinar con una copia revisada" }))
+            .set_title(crate::lang::tr(match task {
+                Task::Compare => "Comparar con otra versión",
+                Task::Combine => "Combinar con una copia revisada",
+                Task::Insert => "Insertar un documento",
+            }))
             .add_filter(crate::lang::tr(t.kinds), t.extensions)
             .add_filter(crate::lang::tr("Todos los archivos"), &["*"]);
         if let Some(c) = folder {

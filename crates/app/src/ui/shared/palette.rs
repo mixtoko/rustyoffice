@@ -320,7 +320,7 @@ mod tests {
     fn every_application_has_its_own() {
         for (new, has, has_not) in [
             (Action::New, vec!["insertar celdas", "volver a calcular", "inmovilizar la primera fila", "filtro", "sumar", "zoom", "imprimir", "propiedades"], "nota al pie"),
-            (Action::NewDocument, vec!["reglas", "dos paginas", "nota al pie", "negrita", "ortografia", "indice alfabetico"], "filtro"),
+            (Action::NewDocument, vec!["referencia cruzada", "bibliografia", "actualizar indices y referencias", "numeracion de las notas", "texto automatico", "documento", "reglas", "dos paginas", "nota al pie", "negrita", "ortografia", "indice alfabetico"], "filtro"),
             (Action::Impress(crate::ui::impress::Op::NewPresentation), vec!["mas formas", "campo", "rejilla y guias", "presentar", "negrita", "clasificador"], "nota al pie"),
         ] {
             let mut b = Bench::new();

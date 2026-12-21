@@ -654,6 +654,26 @@ ese campo no se puede cambiar aquí	esse campo não se pode alterar aqui
 los campos antiguos se rellenan, pero no se cambian aquí	os campos antigos preenchem-se, mas não se alteram aqui
 no se encuentra el campo	não se encontra o campo
 ya hay un campo aquí	já há um campo aqui
+# References, tables and sections of the text documents
+ese documento está vacío	esse documento está vazio
+No hay fuentes en el documento.	Não há fontes no documento.
+elige una fuente	escolha uma fonte
+esa fuente ya no está	essa fonte já não existe
+la fuente necesita un nombre corto	a fonte precisa de um nome curto
+no hay fuentes	não há fontes
+No hay títulos: usa los estilos Título 1, 2 o 3.	Não há títulos: use os estilos Título 1, 2 ou 3.
+ahí no se puede soltar	não se pode largar aí
+esa selección no se puede arrastrar: córtala y pégala	essa seleção não pode ser arrastada: corte-a e cole-a
+esa leyenda no tiene texto	essa legenda não tem texto
+ese párrafo está vacío	esse parágrafo está vazio
+ese párrafo no tiene número	esse parágrafo não tem número
+eso a lo que apunta la referencia ya no está	aquilo a que a referência aponta já não existe
+el documento ha cambiado mientras se leía el otro: repítelo	o documento mudou enquanto se lia o outro: repita
+esas columnas no caben en la página	essas colunas não cabem na página
+esto va en el texto del documento	isto vai no texto do documento
+la selección pasa de una sección a otra	a seleção passa de uma secção para outra
+la tabla ya tiene todas las columnas que caben	a tabela já tem todas as colunas que cabem
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	As fontes bibliográficas não citadas não são guardadas em ODT.
 # Curves, guides, masters and slides from elsewhere
 esa curva no vale	essa curva não é válida
 esa forma no se puede convertir en curva	essa forma não pode ser convertida em curva
