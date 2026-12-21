@@ -61,7 +61,7 @@ pub struct Solution {
 
 const MAX_VARIABLES: usize = 200;
 const MAX_LIMITS: usize = 1000;
-const TIME: Duration = Duration::from_secs(20);
+const TIME: Duration = Duration::from_secs(8);
 const EPS: f64 = 1e-9;
 
 fn cells(v: &[(usize, Range)], max: usize) -> R<Vec<CellPos>> {
