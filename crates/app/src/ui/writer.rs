@@ -325,7 +325,7 @@ impl App {
                 ]);
                 v
             }
-            Extra::ColumnsMenu => (1..=3).map(|n| op(if n == 1 { "Una columna".to_string() } else { trf!("{} columnas", n) }, "", f(Extra::Columns(n)))).collect(),
+            Extra::ColumnsMenu => (1..=3).map(|n| op(if n == 1 { "Una columna".to_string() } else { trf!("{} columnas", n) }, "", f(Extra::Columns(n)))).chain([op("Más columnas…", "", Action::WriterLayout(super::writer_layout::Am::ColumnsDialog))]).collect(),
             _ => return,
         };
         self.open_menu(x, y, v);
@@ -340,10 +340,12 @@ impl App {
             op("Salto de columna", "Ctrl+Mayús+Intro", f(Extra::ColumnBreak)),
             op("Salto de sección", "", f(Extra::SectionBreak)),
             op("Columnas…", "", f(Extra::ColumnsMenu)),
+            op("Documento…", "", Action::WriterLayout(super::writer_layout::Am::InsertDocument)),
             rule(),
             op("Comentario…", "Ctrl+Alt+C", f(Extra::Comment)),
             op("Nota al pie", "Ctrl+Alt+F", f(Extra::Note(false))),
             op("Nota al final", "Ctrl+Alt+D", f(Extra::Note(true))),
+            op("Numeración de las notas…", "", Action::WriterLayout(super::writer_layout::Am::NotesDialog)),
             op("Hipervínculo…", "Ctrl+Alt+K", f(Extra::Link)),
             op("Marcador y referencia…", "", f(Extra::Bookmarks)),
             op("Índices, referencias y citas…", "", Action::WriterLayout(super::writer_layout::Am::ReferencesMenu)),

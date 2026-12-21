@@ -923,7 +923,6 @@ mod draw_svg;
 mod draw_snap;
 #[path = "draw_shapes.rs"]
 mod draw_shapes;
-#[cfg(test)]
 pub(in crate::ui) use draw_shapes::LIBRARY;
 
 #[cfg(test)]

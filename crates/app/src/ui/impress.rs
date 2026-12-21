@@ -41,6 +41,7 @@ mod cells;
 pub(super) mod action;
 mod comments;
 use objects::{obj, OpO};
+pub(super) use stroke::LIBRARY as SHAPE_LIBRARY;
 pub(super) use stroke::{drawing_file_menu, Drawing, OpD};
 pub(super) use more::Mode;
 pub(super) use master::OpP;

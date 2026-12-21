@@ -82,6 +82,11 @@ pub(super) enum Target {
     /// The width and the height as they were written.
     TableSize(String, String),
     TableBorders,
+    /// The widths there were, and how they were written.
+    Columns(Vec<f32>, String),
+    /// Footnotes and endnotes as they were.
+    Notes(Box<[document::edit::NoteNumbering; 2]>),
+    AnyShape,
     TableAutoFormat,
     FramePosition(u32),
     /// What can be pointed at, and the kind listed.
@@ -434,6 +439,7 @@ impl App {
             Target::TableFormula => self.accept_formula(&d),
             Target::TableProps => self.accept_table_props(&d),
             Target::TableSize(..) => self.accept_table_size(&d),
+            Target::Columns(..) | Target::Notes(_) | Target::AnyShape => self.accept_sections(&d),
             Target::TableBorders => self.accept_table_borders(&d),
             Target::TableAutoFormat => self.accept_autoformat(&d),
             Target::FramePosition(id) => self.accept_frame_position(&d, *id),

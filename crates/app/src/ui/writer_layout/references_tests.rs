@@ -162,3 +162,39 @@ fn table_size_borders_and_sharing_out() {
     b.app.writer_layout_cmd(Am::TableBorders);
     assert!(b.app.writer_layout.dialog.is_none());
 }
+#[test]
+fn turned_page_columns_notes_and_shapes() {
+    let mut b = bench("Uno");
+    b.app.writer_layout_cmd(Am::TurnPage);
+    let section = |b: &mut Bench| vw(b).section().unwrap().clone();
+    assert!(section(&mut b).width > section(&mut b).height);
+    b.app.make(Action::Undo);
+    b.app.writer_layout_cmd(Am::ColumnsDialog);
+    b.paint();
+    set(&mut b, 0, "3");
+    set(&mut b, 2, "2; 4,5");
+    accept(&mut b);
+    let w = section(&mut b).column_widths;
+    assert!(w.len() == 3 && (w[1].0 - 4.5 * CM).abs() < 0.2, "{w:?}");
+    // The same widths again change nothing; more columns than widths are not accepted.
+    b.app.writer_layout_cmd(Am::ColumnsDialog);
+    set(&mut b, 0, "7");
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.is_some());
+    set(&mut b, 2, "");
+    accept(&mut b);
+    let s = section(&mut b);
+    assert!(s.columns == 7 && s.column_widths.is_empty(), "{}", s.columns);
+    b.app.writer_layout_cmd(Am::NotesDialog);
+    b.paint();
+    set(&mut b, 1, "5");
+    accept(&mut b);
+    assert_eq!(vw(&mut b).with_editor_mut(|e| (e.note_numbering(false).start, e.note_numbering(true).start)).unwrap(), (5, 1));
+    b.app.writer_layout_cmd(Am::MoreShapes);
+    b.paint();
+    accept(&mut b);
+    assert!(b.app.writer_layout.dialog.is_none());
+    let x = vw(&mut b).with_editor_mut(|e| e.bytes().unwrap()).unwrap();
+    let x = ooxml::Package::from_bytes(x).unwrap().part("word/document.xml").unwrap();
+    assert!(String::from_utf8_lossy(&x).contains("<a:prstGeom prst="));
+}
