@@ -75,13 +75,21 @@ if t is None:
 m = t.get(commit.original_id.decode())
 if m is not None:
     commit.message = m.encode() + b"\n"
+# Links to private work sessions are of no use to anyone else.
+commit.message = re.sub(rb"(?m)^Claude-Session:.*\n?", b"", commit.message).rstrip() + b"\n"
 ' \
-  --invert-paths --path o.png --path tools/publish/messages.json --path herramientas/publicar/mensajes.json
+  --blob-callback '
+blob.data = blob.data.replace(b"/.cache/rustyoffice-tests/", b"/.cache/rustyoffice-tests/")
+# Links in the README to the working notes, which are not published.
+if b"](docs/superpowers/" in blob.data and not blob.data.startswith(b"#!"):
+    link = rb"(?:See the|The|El) \[(?:design document|documento de dise[^\]]*)\]\(docs/superpowers/[^)]*\)[^\n]*"
+    blob.data = re.sub(rb"(?m)^" + link + rb"\n\n?", b"", blob.data)
+    blob.data = re.sub(rb" ?" + link, b"", blob.data)
+' \
+  --invert-paths --path docs/superpowers --path notas --path o.png --path tools/publish/messages.json --path herramientas/publicar/mensajes.json
 # Working notes, session files and data of this machine never go out: look at every published tip.
 for r in "${RAMAS[@]}"; do
   git show-ref -q --verify "refs/heads/$r" || continue
-  # main keeps what its last release had until the next one.
-  [ "$r" = main ] && continue
   malo=$(git ls-tree -r --name-only "$r" | grep -E '(^|/)(superpowers|\.claude|notas|CLAUDE\.md|AGENTS\.md|\.env)(/|$)' || true)
   malo+=$(git grep -nIE "/home/$USER|[A-Za-z0-9._%+-]+@gmail\.com|claude-tmp|superpowers:|192\.168\.[0-9]+\.[0-9]+" "$r" -- ':!tools/publish.sh' | cut -c1-160 || true)
   if [ -n "$malo" ]; then
