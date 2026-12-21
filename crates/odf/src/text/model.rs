@@ -544,6 +544,10 @@ pub enum Block {
     T(Table),
     /// An index (Word's `INDEX`, `TOC` and `BIBLIOGRAPHY` fields) with its last result.
     Index(Index),
+    /// A named section starts here…
+    Open(Box<ooxml::named_section::NamedSection>),
+    /// …and the last one open, with this name, ends here.
+    Close(String),
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum IndexKind {
@@ -728,6 +732,7 @@ impl Doc {
                     }
                     Block::T(t) => t.rows.iter().flat_map(|f| &f.cells).for_each(|c| walk(&c.blocks, n, v)),
                     Block::Index(x) => walk(&x.blocks, n, v),
+                    Block::Open(_) | Block::Close(_) => {}
                 }
             }
         }
@@ -752,6 +757,7 @@ fn texts(b: &[Block], v: &mut Vec<String>) {
                 texts(&x.title, v);
                 texts(&x.blocks, v);
             }
+            Block::Open(_) | Block::Close(_) => {}
         }
     }
 }
@@ -842,15 +848,33 @@ pub const RULES: [(&str, bool, bool); 49] = [
 pub struct NoteNumbers {
     pub format: String,
     pub start: u32,
+    pub restart: NoteRestart,
+    /// Only the footnotes have a choice.
+    pub place: NotePlace,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NoteRestart {
+    #[default]
+    Never,
+    /// Each section in Word, each chapter in ODF.
+    Section,
+    Page,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum NotePlace {
+    #[default]
+    Foot,
+    Beneath,
+    End,
 }
 impl NoteNumbers {
     pub fn usual() -> [NoteNumbers; 2] {
-        ["decimal", "lowerRoman"].map(|f| NoteNumbers { format: f.into(), start: 1 })
+        ["decimal", "lowerRoman"].map(|f| NoteNumbers { format: f.into(), ..Default::default() })
     }
 }
 /// Until the document says how: an empty format.
 impl Default for NoteNumbers {
     fn default() -> NoteNumbers {
-        NoteNumbers { format: String::new(), start: 1 }
+        NoteNumbers { format: String::new(), start: 1, restart: NoteRestart::Never, place: NotePlace::Foot }
     }
 }

@@ -63,7 +63,7 @@ fn has(n: &Node, k: &str) -> bool {
 /// Does the shape need `Art`? A plain one keeps the simple drawing.
 pub(crate) fn needed(sp: &Node, theme: &Theme) -> bool {
     let xf = sp.child("xfrm");
-    let line = sp.child("prstGeom").and_then(|g| g.attr("prst")).is_some_and(|p| p == "line" || p.contains("Connector"));
+    let line = sp.child("prstGeom").and_then(|g| g.attr("prst")).is_some_and(ooxml::shapes::is_line);
     let turned = xf.and_then(|x| x.num::<f32>("rot")).is_some_and(|r| r != 0.);
     let flipped = !line && (on(xf, "flipH") || on(xf, "flipV"));
     let adjusted = sp.path(&["prstGeom", "avLst"]).is_some_and(|a| !a.children.is_empty());

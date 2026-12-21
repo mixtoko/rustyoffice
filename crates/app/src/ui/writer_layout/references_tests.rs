@@ -25,6 +25,16 @@ fn headings() -> Bench {
     b.paint();
     b
 }
+fn tick(b: &mut Bench, i: usize) {
+    if let Value::Check(x) = &mut b.app.writer_layout.dialog.as_mut().unwrap().fields[i].1 {
+        *x = !*x;
+    }
+}
+fn choose(b: &mut Bench, i: usize, n: usize) {
+    if let Value::Choose(x, _) = &mut b.app.writer_layout.dialog.as_mut().unwrap().fields[i].1 {
+        *x = n;
+    }
+}
 fn change(b: &mut Bench, i: u8) {
     b.app.writer_layout_cmd(Am::Change(i, 1));
 }
@@ -163,6 +173,40 @@ fn table_size_borders_and_sharing_out() {
     assert!(b.app.writer_layout.dialog.is_none());
 }
 #[test]
+fn named_sections_from_their_dialog() {
+    let mut b = bench("Uno");
+    let names = |b: &mut Bench| vw(b).with_editor(|e| e.named_sections()).unwrap();
+    // The first one goes straight to its form.
+    b.app.writer_layout_cmd(Am::NamedSections);
+    b.paint();
+    set(&mut b, 0, "Resumen");
+    tick(&mut b, 1);
+    accept(&mut b);
+    assert_eq!(names(&mut b), [document::NamedSection { name: "Resumen".into(), hidden: false, protected: true }]);
+    let before = vw(&mut b).with_editor(|e| e.start().p).unwrap();
+    b.app.edit_word(|e, s| e.write((e.start(), e.start()), "x", &[]).or(Ok(s)));
+    assert_eq!(vw(&mut b).with_editor(|e| e.paragraph(before).unwrap().text()).unwrap(), "Uno");
+    // Then they are listed, the one with the cursor chosen.
+    b.app.writer_layout_cmd(Am::NamedSections);
+    b.paint();
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.fields.len() == 4));
+    set(&mut b, 0, " ");
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().is_some_and(|d| d.error.is_some()));
+    set(&mut b, 0, "Otra");
+    tick(&mut b, 2);
+    accept(&mut b);
+    assert!(names(&mut b)[0].hidden && names(&mut b)[0].name == "Otra");
+    b.paint();
+    b.app.make(Action::Undo);
+    b.app.writer_layout_cmd(Am::NamedSections);
+    b.app.writer_layout_cmd(Am::Accept);
+    tick(&mut b, 3);
+    accept(&mut b);
+    assert!(names(&mut b).is_empty());
+}
+#[test]
 fn turned_page_columns_notes_and_shapes() {
     let mut b = bench("Uno");
     b.app.writer_layout_cmd(Am::TurnPage);
@@ -190,6 +234,15 @@ fn turned_page_columns_notes_and_shapes() {
     set(&mut b, 1, "5");
     accept(&mut b);
     assert_eq!(vw(&mut b).with_editor_mut(|e| (e.note_numbering(false).start, e.note_numbering(true).start)).unwrap(), (5, 1));
+    b.app.writer_layout_cmd(Am::NotesDialog);
+    choose(&mut b, 2, 2);
+    choose(&mut b, 3, 1);
+    choose(&mut b, 6, 1);
+    accept(&mut b);
+    let n = |b: &mut Bench, end| vw(b).with_editor_mut(|e| e.note_numbering(end)).unwrap();
+    let (f, g) = (n(&mut b, false), n(&mut b, true));
+    assert_eq!((f.start, f.restart, f.place), (5, document::NoteRestart::Page, document::NotePlace::Beneath));
+    assert_eq!((g.start, g.restart, g.place), (1, document::NoteRestart::Section, document::NotePlace::Foot));
     b.app.writer_layout_cmd(Am::MoreShapes);
     b.paint();
     accept(&mut b);

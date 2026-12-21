@@ -298,7 +298,11 @@ impl App {
             }
             Ok(false) => {
                 let what = if matches!(p.view, View::Word(_)) { "del documento" } else { "de esta hoja" };
-                p.note = Some(trf!("Copia {} guardada en {}", crate::lang::tr(what), name));
+                let mut note = trf!("Copia {} guardada en {}", crate::lang::tr(what), name);
+                if matches!(&p.view, View::Word(v) if v.document().is_some_and(|d| d.has_hidden_sections())) {
+                    note = format!("{note}. {}", crate::lang::tr("Lo que hay en las secciones ocultas no va en ella"));
+                }
+                p.note = Some(note);
                 p.leave_editing();
                 None
             }

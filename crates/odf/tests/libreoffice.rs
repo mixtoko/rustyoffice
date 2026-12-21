@@ -266,3 +266,54 @@ fn libreoffice_keeps_charts() {
     compare("ods", view(&open(r.bytes)));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Named sections and the rules of the notes: LibreOffice opens both formats and keeps
+/// them.
+#[test]
+fn sections_and_notes_through_libreoffice() {
+    use document::edit::{Editor, NoteNumbering};
+    use document::{NamedSection, NotePlace, NoteRestart};
+    if soffice().is_none() {
+        eprintln!("sin LibreOffice: se salta");
+        return;
+    }
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-secciones-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut e = Editor::blank();
+    let mut s = (e.start(), e.start());
+    for t in ["visible", "secreto", "protegido", "final"] {
+        s = e.write(s, t, &[]).unwrap();
+        s = e.split(s).unwrap();
+    }
+    let first = (e.start(), e.start());
+    let second = e.neighbor(first.0.p, 1).unwrap();
+    let third = e.neighbor(second, 1).unwrap();
+    let on = |p| (document::edit::TextPos { p, i: 0 }, document::edit::TextPos { p, i: 0 });
+    e.insert_note(first, false).unwrap();
+    let rules = NoteNumbering { format: "lowerLetter".into(), start: 1, restart: NoteRestart::Page, place: NotePlace::Beneath };
+    e.set_note_numbering(first, false, &rules).unwrap();
+    e.insert_named_section(on(third), &NamedSection { name: "Fija".into(), hidden: false, protected: true }).unwrap();
+    e.insert_named_section(on(second), &NamedSection { name: "Oculta".into(), hidden: true, protected: false }).unwrap();
+    let sections = e.named_sections();
+    let docx = dir.join("a.docx");
+    std::fs::write(&docx, e.bytes().unwrap()).unwrap();
+    let odt = dir.join("b.odt");
+    std::fs::write(&odt, odf::text::from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap();
+    for t in convert(&dir, "txt:Text (encoded):UTF8", &[&docx, &odt]) {
+        let l = lines(&t).join("|");
+        assert!(l.contains("visible") && l.contains("protegido"), "{}: {l}", t.display());
+    }
+    // Through LibreOffice and back.
+    let again = convert(&dir, "fodt:OpenDocument Text Flat XML", &[&odt]).remove(0);
+    let b = odf::text::to_docx(&std::fs::read(&again).unwrap()).unwrap().bytes;
+    let mut e = Editor::new(b).unwrap();
+    assert_eq!(e.named_sections(), sections);
+    // It has no notes right below the text.
+    assert_eq!(e.note_numbering(false), NoteNumbering { place: NotePlace::Foot, ..rules });
+    // And its DOCX of ours keeps the rules too.
+    let again = convert(&dir, "docx:MS Word 2007 XML", &[&odt]).remove(0);
+    let mut e = Editor::new(std::fs::read(&again).unwrap()).unwrap();
+    assert_eq!(e.note_numbering(false).restart, NoteRestart::Page);
+    let _ = std::fs::remove_dir_all(&dir);
+}

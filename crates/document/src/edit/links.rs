@@ -403,7 +403,10 @@ impl Editor {
         let k = after_ppr(&x);
         x.children.insert(k, Child::E(begin));
         x.children.push(Child::E(end));
+        // The bookmark does not change the text: it can also go in a protected section.
+        let before = std::mem::replace(&mut self.on_sections, true);
         self.set_paragraph(pp, i, x);
+        self.on_sections = before;
         name
     }
 }

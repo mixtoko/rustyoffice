@@ -134,3 +134,52 @@ fn shapes_of_other_programs() {
     let again = odt_read::read(&from_docx(&to_docx(odt).unwrap().bytes).unwrap().bytes).unwrap();
     assert_eq!(again.shapes(), from_odt.shapes());
 }
+
+/// A group made here is still one in ODT, with everything in its place.
+#[test]
+fn groups_go_and_come_back() {
+    use document::edit::{Editor, NewShape, ShapeKind, TextPos};
+    let groups = |e: &Editor| {
+        let mut v = vec![];
+        document::paragraphs(&e.doc.sections[0].blocks, &mut |p| {
+            for c in &p.chunks {
+                if let document::RunContent::Object(o) = &c.content {
+                    if let document::Drawing::Group(g) = &o.drawing {
+                        v.push((o.width.round(), o.height.round(), g.iter().map(|x| x.0.map(f32::round)).collect::<Vec<_>>(), o.anchor.is_some()));
+                    }
+                }
+            }
+        });
+        v
+    };
+    let mut e = Editor::blank();
+    let s = e.start();
+    let first = e.write((s, s), "texto", &[]).unwrap().0.p;
+    let s = (TextPos { p: first, i: 0 }, TextPos { p: first, i: 0 });
+    let mut items = vec![];
+    for (i, x) in [100., 200.].into_iter().enumerate() {
+        let f = NewShape { kind: ShapeKind::Ellipse, fill: Some(0xFF0000), shape_outline: None, text: format!("t{i}"), width: 60., height: 30., x: Some(x), y: 10. };
+        e.insert_shape(s, &f).unwrap();
+        items.push((e.object_at(s.0).unwrap(), [x, 80. + 40. * i as f32, 60., 30.]));
+    }
+    let (s, g) = e.group_objects(s, &items, first, 70.).unwrap();
+    e.object_size(s, g, 320., 140.).unwrap();
+    let before = groups(&e);
+    assert_eq!(before, [(320., 140., vec![[0., 0., 120., 60.], [200., 80., 120., 60.]], true)]);
+    let r = from_docx(&e.bytes().unwrap()).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    if let Ok(p) = std::env::var("GROUP_ODT") {
+        std::fs::write(&p, &r.bytes).unwrap();
+        std::fs::write(format!("{p}.docx"), e.bytes().unwrap()).unwrap();
+    }
+    let x = String::from_utf8(ooxml::Package::from_bytes(r.bytes.clone()).unwrap().part("content.xml").unwrap().to_vec()).unwrap();
+    assert_eq!(x.matches("<draw:g").count(), 1);
+    let mut e = Editor::new(to_docx(&r.bytes).unwrap().bytes).unwrap();
+    assert_eq!(groups(&e), before);
+    // And it can be taken apart.
+    let mut at = None;
+    document::paragraphs(&e.doc.sections[0].blocks, &mut |p| at = at.or((0..9).find_map(|i| e.object_at(TextPos { p: p.id, i })).map(|g| (p.id, g))));
+    let (p, g) = at.unwrap();
+    let s = (TextPos { p, i: 0 }, TextPos { p, i: 0 });
+    assert_eq!(e.ungroup_object(s, g, (100., 80.), p, 70.).unwrap().1.len(), 2);
+}

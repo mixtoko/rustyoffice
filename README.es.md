@@ -91,17 +91,18 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Listas a elegir de una biblioteca de viñetas y números o a medida nivel por nivel, y títulos numerados (1, 1.1, 1.1.1, «Capítulo 1»...) ligados a los estilos de título; se guardan en DOCX y en ODT.
 - Marcas de formato (Ctrl+F10): fin de párrafo, espacios, tabuladores, saltos de línea y de página, solo en pantalla.
 - Tablas: filas y columnas, combinar y dividir, columnas que se añaden y se quitan aunque haya celdas combinadas, ancho y alto exactos, columnas y filas repartidas por igual, bordes por lado con su línea, grosor y color, sombreado, filas de cabecera, ordenar, anchos arrastrando, texto en tabla y al revés.
-- Imágenes y formas: elegir, mover, cambiar el tamaño, girar, ajuste del texto, borde, recorte, texto alternativo, cuadros de texto.
+- Imágenes y formas: elegir, mover, cambiar el tamaño, girar, ajuste del texto, borde, recorte, texto alternativo, cuadros de texto. Con Mayús+clic se eligen varias flotantes, para borrarlas o agruparlas (clic derecho > Agrupar); un grupo se mueve y se escala entero, y se puede desagrupar.
+- Secciones con nombre (Insertar > Secciones con nombre): meter párrafos en una, cambiarle el nombre, protegerla, ocultarla o quitarla; se guardan en ODT como secciones y en DOCX como controles de contenido que Word respeta. El texto oculto no se pierde nunca al guardar.
 - Saltos de página, de columna y de sección; configurar página, columnas y color de página incluidos.
 - Diálogo Formato de página por sección: papel (o a medida), orientación, márgenes, distancia de encabezado y pie, formato y número inicial de página, alineación vertical; «Girar la página de la selección», en el menú de la página, pone unos párrafos en apaisado de una vez. Hasta 12 columnas, iguales o cada una con su ancho. Insertar > Documento trae entero un DOCX, ODT, DOC o RTF.
 - Encabezados y pies distintos en pares e impares, «Página X de Y» de una vez, bordes de página, línea entre columnas y marca de agua de texto (guardada como lo hacen Word y LibreOffice).
 - Interlineado (múltiple, exacto, mínimo), no dividir el párrafo y salto de página antes, diálogo de Tabulaciones con relleno, y reiniciar, seguir o empezar la numeración en N.
 - Leyendas (Ilustración, Tabla, Ecuación, Dibujo) numeradas con campos SEQ e índice de ilustraciones con números de página y enlaces.
-- Un navegador (Ctrl+F5) con títulos, tablas, imágenes, comentarios y marcadores, que también mueve capítulos enteros.
+- Un navegador (Ctrl+F5) con títulos, tablas, imágenes, comentarios, marcadores y secciones con nombre, que también mueve capítulos enteros.
 - Gráficos (Insertar > Gráfico) con una cuadrícula pequeña para escribir o pegar los datos, que luego se editan con doble clic; los datos viajan en un libro dentro del DOCX, como hace Word.
 - Encabezados y pies editados en su sitio (doble clic) con número de página, total de páginas y fecha.
 - Control de cambios (se ve como en LibreOffice, se graba con Ctrl+Mayús+C, aceptar o rechazar uno o todos), comparar dos versiones de un documento, combinar copias revisadas y comentarios en el margen (añadir, responder, editar, resolver, borrar).
-- Notas al pie y al final con su numeración, hipervínculos (Ctrl+clic abre los enlaces web y de correo), marcadores, caracteres especiales.
+- Notas al pie y al final con su numeración, que puede empezar de nuevo en cada página o sección, y las del pie al pie de la página, debajo del texto o al final del documento; hipervínculos (Ctrl+clic abre los enlaces web y de correo), marcadores, caracteres especiales.
 - Referencias cruzadas a títulos, leyendas, notas y párrafos numerados, por su texto, su número o su página; índice con título, niveles, relleno y enlaces; citas y bibliografía (APA o IEEE) con fuentes que comparten Word y LibreOffice. F9 lo actualiza todo, también lo que hicieron otros programas.
 - Arrastrar el texto elegido para moverlo, con Ctrl para copiarlo. Texto automático (Ctrl+F3): guarda una selección con un nombre y la escribe donde sea con solo ese nombre.
 - Recuento de palabras en la barra de estado; buscar y reemplazar distinguiendo mayúsculas y palabras completas.

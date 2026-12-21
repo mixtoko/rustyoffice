@@ -1,5 +1,9 @@
 //! What several crates need to know of the preset shapes.
 
+/// Whether a preset shape is only a line. Some boxes of the flowcharts are also called connectors.
+pub fn is_line(prst: &str) -> bool {
+    prst == "line" || prst.contains("Connector") && !prst.starts_with("flowChart")
+}
 /// Parts of the width and height that the text leaves free: left, top, right and bottom.
 pub fn text_area(shape: &str) -> [f32; 4] {
     match shape {

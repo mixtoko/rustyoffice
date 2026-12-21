@@ -10,6 +10,8 @@ pub enum EntryKind {
     Image,
     Comment,
     Bookmark,
+    /// A named section.
+    Section,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
@@ -129,6 +131,9 @@ impl Editor {
                 let mark = p.mark.as_ref().map(|m| format!("{} ", m.text)).unwrap_or_default();
                 v.push(Entry { kind: EntryKind::Title(n), text: short(&format!("{mark}{text}")), position: TextPos { p: p.id, i: 0 }, order });
             }
+        }
+        for s in self.doc.named_sections.iter().filter(|s| s.first == p.id) {
+            v.push(Entry { kind: EntryKind::Section, text: s.section.name.clone(), position: TextPos { p: p.id, i: 0 }, order });
         }
         let mut i = 0u32;
         for t in &p.chunks {

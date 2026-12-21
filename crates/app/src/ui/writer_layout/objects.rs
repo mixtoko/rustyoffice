@@ -5,8 +5,10 @@ use super::*;
 use document::edit::{Wrapper, NewShape, ShapeKind};
 
 pub(super) struct Selected {
-    tab: u64,
-    ov: ObjectView,
+    pub tab: u64,
+    pub ov: ObjectView,
+    /// Others chosen with it, on the same page.
+    pub more: Vec<ObjectView>,
 }
 /// Dragging the chosen object (`handle` is the handle, or none to move it).
 #[derive(Clone, Copy)]
@@ -86,13 +88,10 @@ impl App {
     pub(super) fn refreshed_selection(&mut self) -> Option<ObjectView> {
         let id = self.layout_tab();
         let e = self.writer_layout.object.as_ref().filter(|o| o.tab == id)?.ov;
-        let v = self.vw_layout()?;
-        // Usually it is where it was; if not, it is searched by its element.
-        let same = v.pages.get(e.page_idx).and_then(|g| g.objects.iter().find(|o| o.source.p == e.position.p && o.source.begin == e.position.i)).map(|o| ObjectView { bbox: o.bbox, floating: o.floating, ..e });
-        let ov = same.or_else(|| v.find_object(e.id, e.page_idx));
-        match ov {
-            Some(ov) => self.writer_layout.object = Some(Selected { tab: id, ov }),
-            None => self.writer_layout.object = None,
+        let ov = self.vw_layout()?.object_now(e);
+        match (ov, &mut self.writer_layout.object) {
+            (Some(ov), Some(s)) => s.ov = ov,
+            _ => self.writer_layout.object = None,
         }
         ov
     }
@@ -102,7 +101,7 @@ impl App {
         Some((ov, c))
     }
     /// A click on the document: on an object, it is chosen and starts to move. `true` if it was.
-    pub(in crate::ui) fn press_layout(&mut self, x: f32, y: f32, times: u32) -> bool {
+    pub(in crate::ui) fn press_layout(&mut self, x: f32, y: f32, times: u32, shift: bool) -> bool {
         if !self.is_word_layout() || self.writer_layout.dialog.is_some() {
             return false;
         }
@@ -123,8 +122,12 @@ impl App {
             self.writer_layout.object = None;
             return false;
         };
+        if shift && self.choose_also(ov) {
+            return true;
+        }
+        let Some(v) = self.vw_layout() else { return false };
         v.cursor_at(ov.position);
-        self.writer_layout.object = Some(Selected { tab: id, ov });
+        self.writer_layout.object = Some(Selected { tab: id, ov, more: vec![] });
         if times >= 2 && self.vw_layout().and_then(|v| v.with_editor(|e| e.object_info(ov.id))).flatten().is_some_and(|i| i.shape) {
             self.object_cmd(Am::ShapeText);
             return true;
@@ -200,6 +203,10 @@ impl App {
         // Only inside the document.
         let short = |x: f32, y: f32| inside(area, x, y);
         let accent = t.accent;
+        for ov in self.more_chosen() {
+            let Some(c) = self.vw_layout().map(|v| v.to_screen(ov.page_idx, ov.bbox)) else { continue };
+            o.extend(render::frame(c[0], c[1], c[2], c[3], 1., accent).into_iter().filter(|_| short(c[0] + c[2] / 2., c[1] + c[3] / 2.) || short(c[0], c[1])));
+        }
         o.extend(render::frame(c[0], c[1], c[2], c[3], 1., accent).into_iter().filter(|_| short(c[0] + c[2] / 2., c[1] + c[3] / 2.) || short(c[0], c[1])));
         for (x, y) in handles(c) {
             if short(x, y) {
@@ -234,7 +241,10 @@ impl App {
         let Some(ov) = v.object_at_point(x, y) else { return false };
         v.cursor_at(ov.position);
         let info = v.with_editor(|e| e.object_info(ov.id)).flatten();
-        self.writer_layout.object = Some(Selected { tab: id, ov });
+        // One of those chosen together does not leave out the others.
+        if !matches!(&self.writer_layout.object, Some(s) if s.tab == id && (s.ov.id == ov.id || s.more.iter().any(|o| o.id == ov.id))) {
+            self.writer_layout.object = Some(Selected { tab: id, ov, more: vec![] });
+        }
         let Some(i) = info else { return false };
         let mut m = vec![op("Ajuste del texto…", "", Action::WriterLayout(Am::WrapMenu))];
         if self.chosen_chart() {
@@ -250,9 +260,17 @@ impl App {
         if i.image {
             m.push(op("Recortar…", "", Action::WriterLayout(Am::Crop)));
         }
-        m.push(op(if i.shape { "Contorno…" } else { "Borde…" }, "", Action::WriterLayout(Am::Border)));
+        let groups = self.group_options();
+        // A group has no border of its own.
+        if !groups.iter().any(|g| g.order == Some(Action::WriterLayout(Am::Ungroup))) {
+            m.push(op(if i.shape { "Contorno…" } else { "Borde…" }, "", Action::WriterLayout(Am::Border)));
+        }
         if i.shape {
             m.extend([op("Relleno…", "", Action::WriterLayout(Am::Fill)), op("Texto de la forma…", "", Action::WriterLayout(Am::ShapeText))]);
+        }
+        if !groups.is_empty() {
+            m.push(rule());
+            m.extend(groups);
         }
         m.extend([op("Texto alternativo…", "", Action::WriterLayout(Am::AltText)), rule(), op("Eliminar", "Supr", Action::WriterLayout(Am::DeleteObject))]);
         self.menu_pos = (x, y);
@@ -318,7 +336,16 @@ impl App {
                 self.edit_word(|ed, s| ed.change_image(s, id, g, ext, true));
             }
             Am::DeleteObject => {
-                self.edit_word(|ed, s| ed.delete_object(s, id));
+                let ids: Vec<u32> = std::iter::once(id).chain(self.more_chosen().iter().map(|o| o.id)).collect();
+                self.edit_word(|ed, s| {
+                    ed.as_one(|ed| {
+                        let mut s = s;
+                        for id in &ids {
+                            s = ed.delete_object(s, *id)?;
+                        }
+                        Ok(s)
+                    })
+                });
                 self.writer_layout.object = None;
             }
             Am::Size => {

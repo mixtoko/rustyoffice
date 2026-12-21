@@ -315,6 +315,7 @@ impl App {
             op("Salto de columna", "Ctrl+Mayús+Intro", f(Extra::ColumnBreak)),
             op("Salto de sección", "", f(Extra::SectionBreak)),
             op("Columnas…", "", f(Extra::ColumnsMenu)),
+            op("Secciones con nombre…", "", Action::WriterLayout(super::writer_layout::Am::NamedSections)),
             op("Documento…", "", Action::WriterLayout(super::writer_layout::Am::InsertDocument)),
             rule(),
             op("Comentario…", "Ctrl+Alt+C", f(Extra::Comment)),

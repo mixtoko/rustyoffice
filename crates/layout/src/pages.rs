@@ -41,6 +41,10 @@ struct PageState {
     first_number: u32,
     /// Where the texts of the current section start in `body`.
     section_texts: usize,
+    /// Notes referred to, if they are numbered by page.
+    refs: Vec<usize>,
+    /// Where the text placed so far ends.
+    bottom: f32,
 }
 
 impl PageState {
@@ -130,6 +134,10 @@ pub(crate) struct Engine<'a> {
     /// Height beyond which the next `stack_up` stops (a header or footer is not laid out
     /// beyond the page, where it cannot be seen). Taken by that call; nested ones have no limit.
     room: f32,
+    /// Marks of the notes numbered by page, in place of those in the document.
+    pub marks: Option<Vec<String>>,
+    /// The note whose first paragraph comes next: its text starts with its mark.
+    pub(crate) note_now: Option<usize>,
 }
 
 /// Pages, the last one, `y`, `ceiling`, `floor`, `is_blank` and the block where columns start.
@@ -192,6 +200,8 @@ impl<'a> Engine<'a> {
             drop: None,
             hyphen_run: (0, 0, 0),
             room: f32::INFINITY,
+            marks: None,
+            note_now: None,
         }
     }
 
@@ -313,11 +323,17 @@ impl<'a> Engine<'a> {
     fn measure_notes(&mut self, v: &[usize]) -> Vec<Piece> {
         let s = self.s();
         let w = s.width - s.margin[1] - s.margin[3];
-        v.iter()
-            .filter_map(|i| self.doc.notes.get(*i))
-            .filter(|n| !n.final_)
-            .flat_map(|n| self.stack_up(&n.blocks, w))
-            .collect()
+        let mut o = vec![];
+        for i in v {
+            let Some(n) = self.doc.notes.get(*i).filter(|n| !self.at_the_end(n)) else { continue };
+            self.note_now = self.marks.is_some().then_some(*i);
+            o.append(&mut self.stack_up(&n.blocks, w));
+            self.note_now = None;
+        }
+        o
+    }
+    fn at_the_end(&self, n: &Note) -> bool {
+        n.final_ || self.doc.note_place == NotePlace::End
     }
 
     // ---------- Unpaginated stacks: cells, boxes, headers and notes ----------
@@ -794,6 +810,10 @@ impl<'a> Engine<'a> {
                 } else {
                     None
                 };
+                if self.marks.is_some() {
+                    let refs: Vec<usize> = ls[..n].iter().flat_map(|l| l.0.notes.iter().copied()).collect();
+                    self.page_idx().refs.extend(refs);
+                }
                 let bases: Vec<f32> = ls[..n].iter().map(|(l, yy, _)| yy + l.base).collect();
                 self.number_lines(p, x, &bases);
                 let g = self.page_idx();
@@ -806,6 +826,8 @@ impl<'a> Engine<'a> {
                 let y1 = if i >= at.len() { letter_bottom.map_or(y1, |f| y1.max(f)) } else { y1 };
                 self.set_notes(notes);
                 self.y = y1;
+                let g = self.page_idx();
+                g.bottom = g.bottom.max(y1);
                 self.is_blank = false;
                 beginning = false;
                 if i >= at.len() {
@@ -939,8 +961,14 @@ impl<'a> Engine<'a> {
         if !notes.is_empty() {
             let v = self.measure_notes(&notes);
             self.set_notes(v);
+            if self.marks.is_some() && !repeat {
+                self.page_idx().refs.append(&mut notes);
+            }
         }
         self.y += t.rows[i].height;
+        let y = self.y;
+        let g = self.page_idx();
+        g.bottom = g.bottom.max(y);
         self.is_blank = false;
     }
 
@@ -1133,8 +1161,13 @@ impl<'a> Engine<'a> {
             Some(j) => old[j].page_list - 1,
             None => self.page_list.len(),
         };
-        let whole = self.found.is_some() || end == pages.len() && self.remaining_notes.is_empty() && !self.doc.notes.iter().any(|n| n.final_);
-        if self.uses_total || !whole {
+        let whole = self.found.is_some() || end == pages.len() && self.remaining_notes.is_empty() && !self.doc.notes.iter().any(|n| self.at_the_end(n));
+        // Notes numbered by page: those of the pages laid out again must keep their marks.
+        let same_marks = self.marks.as_ref().is_none_or(|m| {
+            let now = self.doc.marks_by_page(self.page_list[base..end].iter().map(|p| &p.refs[..]));
+            self.page_list[base..end].iter().flat_map(|p| &p.refs).all(|i| now.get(*i) == m.get(*i))
+        });
+        if self.uses_total || !whole || !same_marks {
             *checkpoints = old;
             return false;
         }
@@ -1182,10 +1215,6 @@ impl<'a> Engine<'a> {
         Some((from, v.into_iter().map(|p| self.close(p, true)).collect()))
     }
 
-    pub fn all(self, advance: &mut dyn FnMut(Vec<Page>)) -> (Vec<Page>, bool) {
-        let (p, u, _) = self.all_with(advance);
-        (p, u)
-    }
     pub fn all_with(mut self, advance: &mut dyn FnMut(Vec<Page>)) -> (Vec<Page>, bool, Vec<Checkpoint>) {
         if self.doc.sections.is_empty() {
             return (vec![], false, vec![]);
@@ -1202,7 +1231,8 @@ impl<'a> Engine<'a> {
             }
         }
         self.close_columns();
-        let endnotes: Vec<&Note> = self.doc.notes.iter().filter(|n| n.final_).collect();
+        let mut endnotes: Vec<&Note> = self.doc.notes.iter().filter(|n| self.at_the_end(n)).collect();
+        endnotes.sort_by_key(|n| n.final_);
         if !endnotes.is_empty() {
             self.y += 8.;
             let (x, y) = (self.x_col(), self.y);
@@ -1264,6 +1294,9 @@ impl<'a> Engine<'a> {
             let floor = s.height - if hp > 0. { s.margin[2].max(s.footer_dist + hp) } else { s.margin[2] };
             let x = s.margin[3];
             let mut y = floor - p.notes_height;
+            if self.doc.note_place == NotePlace::Beneath {
+                y = y.min(p.bottom + down + self.note_gap());
+            }
             let gap = (self.note_gap() / 2.).min(5.);
             d.cmds.push(Command::Line { x0: x, y0: y - gap, x1: x + 144f32.min(w), y1: y - gap, thickness: 0.5, color: 0, dash: Dash::Solid });
             for n in p.notes {
@@ -1279,7 +1312,7 @@ impl<'a> Engine<'a> {
         let mut seen = std::collections::HashSet::new();
         d.balloons.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap_or(std::cmp::Ordering::Equal));
         d.balloons.retain(|g| seen.insert(g.comment));
-        Page { width: s.width, height: s.height, margin: s.margin, commands: d.cmds, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables }
+        Page { width: s.width, height: s.height, margin: s.margin, commands: d.cmds, texts: d.texts, links: d.links, comments: d.comments, balloons: d.balloons, objects: d.objects, tables: d.tables, notes: p.refs }
     }
 
     /// Header or footer. Its floating objects are placed relative to the page, in `background`.
