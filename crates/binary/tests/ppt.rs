@@ -51,9 +51,39 @@ fn slides_text_shapes_and_images() {
     assert!(z.by_name("ppt/media/imagen1.png").is_ok_and(|f| f.size() > 50));
 }
 
+/// `objects.ppt`, made with LibreOffice from `objects.fodp`: a table with joined cells, a chart,
+/// a metafile, a gradient, free forms, an arrow and transitions.
+const OBJECTS: &[u8] = include_bytes!("fixtures/objects.ppt");
+
+#[test]
+fn tables_objects_gradients_and_transitions() {
+    let c = binary::ppt::to_pptx(OBJECTS).expect("se traduce");
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    let mut q = Package::from_bytes(c.bytes.clone()).unwrap();
+    let p = presentation::read(&mut q, &mut render::Fonts::default(), &mut |_| {}).expect("presentacion lo lee");
+    let t = p.pages[0].text();
+    assert!(["Cabecera", "A2", "B3", "Alta"].iter().all(|x| t.contains(x)), "{t}");
+    let s1 = part(&c.bytes, "ppt/slides/slide1.xml");
+    let count = |x: &str| s1.matches(x).count();
+    assert_eq!((count("<a:tbl>"), count("<a:gridCol "), count("<a:tr "), count("<a:tc")), (1, 3, 3, 9 + 9));
+    assert_eq!((count(" gridSpan=\"2\""), count(" hMerge=\"1\""), count(" rowSpan=\"2\""), count(" vMerge=\"1\"")), (1, 1, 1, 1));
+    // The metafile and the picture of the chart, which is what is seen of an embedded object.
+    assert_eq!((count("<p:pic>"), count("<p:sp>")), (2, 0));
+    assert!(s1.contains(r#"<p:transition spd="slow" advTm="7168"><p:push dir="d"/></p:transition></p:sld>"#), "{s1}");
+    let s2 = part(&c.bytes, "ppt/slides/slide2.xml");
+    let count = |x: &str| s2.matches(x).count();
+    assert_eq!((count("<a:custGeom>"), count("<a:cubicBezTo>"), count("<a:gradFill"), count("<a:tailEnd type=\"triangle\"/>")), (2, 1, 1, 1));
+    assert!(s2.contains("<p:fade/>"));
+}
+
 /// Corrupted variants: no panics or hangs, and whatever comes out is readable by `presentation`.
 #[test]
 fn broken_files() {
+    corrupt(MIXED, 1);
+    corrupt(OBJECTS, 3);
+}
+
+fn corrupt(file: &[u8], part: usize) {
     let mut s = 0x9E37_79B9_7F4A_7C15u64;
     let mut random = move || {
         s ^= s << 13;
@@ -62,10 +92,10 @@ fn broken_files() {
         s
     };
     let t = std::time::Instant::now();
-    let n: usize = std::env::var("RUSTYOFFICE_CORRUPT_ITERS").ok().and_then(|n| n.parse().ok()).unwrap_or(3000);
+    let n: usize = std::env::var("RUSTYOFFICE_CORRUPT_ITERS").ok().and_then(|n| n.parse().ok()).unwrap_or(3000) / part;
     let mut read_count = 0;
     for k in 0..n {
-        let mut b = MIXED.to_vec();
+        let mut b = file.to_vec();
         for _ in 0..1 + random() % 12 {
             // Almost everything interesting is in the PowerPoint Document stream, at the start.
             let i = (random() as usize) % if k % 2 == 0 { 20_000.min(b.len()) } else { b.len() };

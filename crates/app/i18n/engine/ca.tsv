@@ -27,23 +27,18 @@ El documento de Word está dañado: le falta la tabla.	El document de Word està
 El documento de Word está dañado: no se encuentra su texto.	El document de Word està malmès: no se'n troba el text.
 No es un documento de Word válido.	No és un document de Word vàlid.
 Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	És un document de Word 95 o anterior: només s'obren els de Word 97 en endavant.
-los comentarios no se traducen	els comentaris no es converteixen
-los cuadros de texto no se traducen	els quadres de text no es converteixen
 El documento de Word es demasiado grande para abrirlo con seguridad.	El document de Word és massa gran per a obrir-lo amb seguretat.
 una imagen está dañada	una imatge està malmesa
 una imagen no se encontró	no s'ha trobat una imatge
 una imagen tiene un formato desconocido	una imatge té un format desconegut
-las imágenes WMF, EMF y PICT no se ven	les imatges WMF, EMF i PICT no es veuen
+las imágenes PICT no se ven	les imatges PICT no es veuen
 las tablas dentro de tablas se aplanan	les taules dins de taules s'aplanen
-las imágenes y formas flotantes no se traducen	les imatges i formes flotants no es converteixen
 No es una presentación de PowerPoint.	No és una presentació de PowerPoint.
 La presentación está dañada: no se encuentra su índice.	La presentació està malmesa: no se'n troba l'índex.
 La presentación está dañada o es de una versión anterior a PowerPoint 97.	La presentació està malmesa o és anterior a PowerPoint 97.
 alguna diapositiva está dañada	alguna diapositiva està malmesa
 la presentación tiene demasiadas formas: no se ven todas	la presentació té massa formes: no es veuen totes
 los objetos incrustados (OLE) no se ven	els objectes incrustats (OLE) no es veuen
-los degradados se ven como color liso	els degradats es veuen com a color pla
-las formas libres se ven como rectángulos	les formes lliures es veuen com a rectangles
 no es un documento RTF	no és un document RTF
 parte del texto usa una codificación asiática antigua que no se lee	part del text fa servir una codificació antiga de l'Àsia oriental que no es llegeix
 el documento es demasiado grande: solo se lee una parte	el document és massa gran: només se'n llegeix una part
@@ -660,6 +655,12 @@ esto va en el texto del documento	això va al text del document
 la selección pasa de una sección a otra	la selecció passa d'una secció a una altra
 la tabla ya tiene todas las columnas que caben	la taula ja té totes les columnes que hi caben
 Las fuentes bibliográficas que no se citan no se guardan en ODT.	Les fonts bibliogràfiques que no se citen no es desen en ODT.
+una forma no se encontró	una forma no s'ha trobat
+el documento tiene demasiadas formas: no se ven todas	el document té massa formes: no es veuen totes
+El libro de Excel está dañado.	El llibre d'Excel està malmès.
+No es un libro binario de Excel.	No és un llibre binari d'Excel.
+las tablas con formato quedan como celdas normales	les taules amb format queden com a cel·les normals
+las tablas dinámicas quedan como celdas normales	les taules dinàmiques queden com a cel·les normals
 # Curves, guides, masters and slides from elsewhere
 esa curva no vale	aquesta corba no val
 esa forma no se puede convertir en curva	aquesta forma no es pot convertir en corba
@@ -718,3 +719,4 @@ Alguna forma de dibujo no se guarda en ODT.	Alguna forma de dibuix no es guarda 
 Alguna forma de un grupo no se guarda en ODT.	Alguna forma d'un grup no es guarda en ODT.
 Alguna forma de dibujo no se ve.	Alguna forma de dibuix no es veu.
 El documento tiene demasiadas formas: algunas no se ven.	El document té massa formes: algunes no es veuen.
+las formas libres se ven como rectángulos	les formes lliures es veuen com a rectangles

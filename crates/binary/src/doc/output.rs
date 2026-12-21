@@ -1,6 +1,6 @@
 //! Writes the document read from Word 97 as DOCX: body, styles, lists, notes,
-//! headers and footers, and inline images.
-use super::image;
+//! headers and footers, and inline images. What floats around the text is in `drawing`.
+use super::{drawing, image};
 use super::prop::{Border, CharProps, Toggle, Row, ParaProps, Sec, ITALIC, DOUBLE, CAPS, BOLD, HIDDEN, STRIKE, SMALL_CAPS};
 use super::Doc;
 use crate::write::{xml_escape, Zip};
@@ -8,23 +8,31 @@ use crate::{Converted, ConvResult};
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-const W: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture""#;
+pub(super) const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
+pub(super) const W: &str = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture""#;
 const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
 
-/// Relationships of a part: type and target.
-type Rels = Vec<(&'static str, String)>;
+/// The threads of the comments, whose type is not among the usual ones.
+const EXTENDED: &str = "http://schemas.microsoft.com/office/2011/relationships/commentsExtended";
 
-struct Writer<'d, 'a> {
-    d: &'d Doc<'a>,
+/// Relationships of a part: type and target.
+pub(super) type Rels = Vec<(&'static str, String)>;
+
+pub(super) struct Writer<'d, 'a> {
+    pub(super) d: &'d Doc<'a>,
     ids: Vec<String>,
     rpr: HashMap<(usize, usize, usize, usize, u16), (String, CharProps)>,
-    media: Vec<(String, Vec<u8>)>,
+    pub(super) media: Vec<(String, Vec<u8>)>,
+    /// Pictures of the store already kept, and boxes whose text has already been written.
+    pub(super) stored: HashMap<u32, Option<String>>,
+    pub(super) boxes: std::collections::HashSet<(bool, usize)>,
+    /// First comment mark not yet written.
+    mark: usize,
     calls: HashMap<u32, (bool, usize)>,
-    drawings: usize,
-    warnings: Vec<String>,
+    pub(super) drawings: usize,
+    pub(super) warnings: Vec<String>,
     /// State of the open fields: has the separator already been passed?
-    fields: Vec<bool>,
+    pub(super) fields: Vec<bool>,
     nested: bool,
 }
 
@@ -34,6 +42,9 @@ pub fn docx(d: &Doc) -> ConvResult {
         ids: style_ids(d),
         rpr: HashMap::new(),
         media: vec![],
+        stored: HashMap::new(),
+        boxes: Default::default(),
+        mark: 0,
         calls: HashMap::new(),
         drawings: 0,
         warnings: d.warnings.clone(),
@@ -47,7 +58,7 @@ pub fn docx(d: &Doc) -> ConvResult {
     }
     let mut z = Zip::new();
     let mut kinds = String::from(HEADER);
-    kinds.push_str(r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="bmp" ContentType="image/bmp"/><Default Extension="tiff" ContentType="image/tiff"/>"#);
+    kinds.push_str(r#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="bmp" ContentType="image/bmp"/><Default Extension="emf" ContentType="image/x-emf"/><Default Extension="wmf" ContentType="image/x-wmf"/><Default Extension="tiff" ContentType="image/tiff"/>"#);
     let kind = |t: &mut String, p: &str, c: &str| {
         let _ = write!(t, "<Override PartName=\"/word/{p}\" ContentType=\"application/vnd.openxmlformats-officedocument.wordprocessingml.{c}+xml\"/>");
     };
@@ -82,6 +93,19 @@ pub fn docx(d: &Doc) -> ConvResult {
         rels.push((if k == 0 { "footnotes" } else { "endnotes" }, format!("{name}.xml")));
         z.set(&format!("word/{name}.xml"), o.as_bytes())?;
         put_rels(&mut z, &format!("word/_rels/{name}.xml.rels"), &r)?;
+    }
+    if !d.around.comments.is_empty() {
+        let mut r: Rels = vec![];
+        let (o, more) = e.comments(&mut r);
+        kind(&mut kinds, "comments.xml", "comments");
+        rels.push(("comments", "comments.xml".into()));
+        z.set("word/comments.xml", renumber(&o, 0).as_bytes())?;
+        put_rels(&mut z, "word/_rels/comments.xml.rels", &r)?;
+        if let Some(o) = more {
+            kind(&mut kinds, "commentsExtended.xml", "commentsExtended");
+            rels.push((EXTENDED, "commentsExtended.xml".into()));
+            z.set("word/commentsExtended.xml", o.as_bytes())?;
+        }
     }
     // Headers and footers: one part per story; empty ones inherit from the previous section.
     let mut parts: HashMap<usize, String> = HashMap::new();
@@ -202,7 +226,7 @@ fn put_rels(z: &mut Zip, n: &str, r: &Rels) -> Result<(), String> {
     }
     let mut o = format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
     for (k, (t, d)) in r.iter().enumerate() {
-        let _ = write!(o, "<Relationship Id=\"rId{}\" Type=\"{REL}{t}\" Target=\"", k + 1);
+        let _ = write!(o, "<Relationship Id=\"rId{}\" Type=\"{}{t}\" Target=\"", k + 1, if *t == EXTENDED { "" } else { REL });
         xml_escape(&mut o, d);
         o.push_str("\"/>");
     }
@@ -210,7 +234,7 @@ fn put_rels(z: &mut Zip, n: &str, r: &Rels) -> Result<(), String> {
     z.set(n, o.as_bytes())
 }
 
-fn warning(v: &mut Vec<String>, a: &str) {
+pub(super) fn warning(v: &mut Vec<String>, a: &str) {
     if !v.iter().any(|x| x == a) {
         v.push(a.into());
     }
@@ -519,7 +543,7 @@ impl Writer<'_, '_> {
 
     /// Writes the paragraphs and tables of `[a, b)`. `end` goes in the last paragraph (section
     /// properties). `note` says whether this is the text of a note (and which one) for its mark.
-    fn blocks(&mut self, o: &mut String, rels: &mut Rels, a: u32, b: u32, end: Option<&str>, note: Option<bool>) {
+    pub(super) fn blocks(&mut self, o: &mut String, rels: &mut Rels, a: u32, b: u32, end: Option<&str>, note: Option<bool>) {
         let d = self.d;
         let b = b.min(d.text.len() as u32);
         let runs = d.runs(a, b);
@@ -634,7 +658,13 @@ impl Writer<'_, '_> {
     fn text(&mut self, x: &mut String, rels: &mut Rels, runs: &[(u32, u32, &[u8], &[u8])], ti: &mut usize, a: u32, m: u32, style: u16, first_mark: &mut bool) {
         let d = self.d;
         let mut cp = a;
+        // The marks are of the body, which is written once and in order.
+        let marks = if a < d.fib.ccp[0] { &d.around.marks[..] } else { &[] };
         while cp < m {
+            while let Some(k) = marks.get(self.mark).filter(|k| k.0 <= cp) {
+                drawing::mark(x, *k);
+                self.mark += 1;
+            }
             while *ti < runs.len() && runs[*ti].1 <= cp {
                 *ti += 1;
             }
@@ -642,6 +672,7 @@ impl Writer<'_, '_> {
                 Some(t) => (t.1.min(m), t.2, t.3),
                 None => (m, &[][..], &[][..]),
             };
+            let end = marks.get(self.mark).map_or(end, |k| end.min(k.0));
             let (r, c) = self.car(g, prm, style).clone();
             if c.deleted {
                 cp = end;
@@ -728,7 +759,8 @@ impl Writer<'_, '_> {
                         }
                     }
                     8 if c.special => {
-                        warning(&mut self.warnings, "las imágenes y formas flotantes no se traducen");
+                        opener(x, &mut t);
+                        self.floating(x, rels, &rpr, k);
                     }
                     0x28 if c.symbol.is_some() => {
                         opener(x, &mut t);
@@ -762,6 +794,10 @@ impl Writer<'_, '_> {
             opener(x, &mut t);
             open_ins(x, &mut ins);
             cp = end;
+        }
+        while let Some(k) = marks.get(self.mark).filter(|k| k.0 <= m) {
+            drawing::mark(x, *k);
+            self.mark += 1;
         }
     }
 

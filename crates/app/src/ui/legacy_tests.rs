@@ -3,6 +3,7 @@ use super::tests::Bench;
 use super::*;
 
 const XLS: &[u8] = include_bytes!("../../../binary/tests/fixtures/mixed.xls");
+const XLSB: &[u8] = include_bytes!("../../../binary/tests/fixtures/mixed.xlsb");
 const DOC: &[u8] = include_bytes!("../../../binary/tests/fixtures/mixed.doc");
 const PPT: &[u8] = include_bytes!("../../../binary/tests/fixtures/mixed.ppt");
 
@@ -63,6 +64,25 @@ fn xls_is_edited_and_saved_as_xlsx() {
     let l = ::spreadsheet::Workbook::open(&new, &mut |_| {}).unwrap();
     let h = &l.sheets[0];
     assert_eq!(l.visible(h, 98, 25), "1234");
+    std::fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn xlsb_opens_and_is_saved_as_xlsx() {
+    let d = folder("xlsb");
+    let (mut b, p) = open(&d, "mixed.xlsb", XLSB);
+    assert_eq!(class(&p), Class::Sheet);
+    assert!(matches!(b.app.view(), Some(View::Sheet(_))), "{:?}", b.app.tabs[0].note);
+    let View::Sheet(v) = &mut b.app.tabs[0].view else { panic!() };
+    // The file opens on its second sheet.
+    v.go_to_cell(30, 1);
+    b.app.key(Key::Char('5'), Mods::default(), Some("5"));
+    b.key(Key::Enter, false);
+    assert!(b.app.tabs[0].is_modified());
+    let new = save_as_modern(&mut b, &p, "mixed.xlsx");
+    assert_eq!(std::fs::read(&p).unwrap(), XLSB, "the original is untouched");
+    let l = ::spreadsheet::Workbook::open(&new, &mut |_| {}).unwrap();
+    assert_eq!((l.visible(&l.sheets[1], 30, 1), l.visible(&l.sheets[0], 3, 1)), ("5".into(), "2".into()));
     std::fs::remove_dir_all(&d).unwrap();
 }
 
