@@ -27,6 +27,10 @@ impl Values<'_> {
     pub fn text(&self, id: u8) -> &str {
         self.d.text(id).trim()
     }
+    /// As typed, with its spaces.
+    pub fn raw(&self, id: u8) -> &str {
+        self.d.text(id)
+    }
     pub fn on(&self, id: u8) -> bool {
         self.form.iter().any(|i| matches!(i, Item::Check(k, _, true) if *k == id))
     }
@@ -82,7 +86,7 @@ impl Form {
 }
 impl Content for Form {
     fn title(&self) -> String {
-        crate::lang::tr(self.title).to_string()
+        self.title.to_string()
     }
     fn width(&self) -> f32 {
         self.width
@@ -91,9 +95,8 @@ impl Content for Form {
         self.button
     }
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
-        let tr = |s: &str| crate::lang::tr(s).to_string();
         let values = Values { form: &self.items, d };
-        let label = |s: &str| Control::Column(self.labels, vec![vec![Control::Label(tr(s))]]);
+        let label = |s: &str| Control::Column(self.labels, vec![vec![Control::Label(s.to_string())]]);
         let mut v = vec![];
         for i in &self.items {
             let id = match i {
@@ -103,25 +106,26 @@ impl Content for Form {
             if !(self.visible)(&values, id) {
                 continue;
             }
-            v.push(match i {
+            let row = match i {
                 Item::Text(id, s, width, hint) => {
                     let mut r = vec![label(s), Control::TextField { id: *id, width: *width }];
                     if !hint.is_empty() {
-                        r.push(Control::Muted(tr(hint)));
+                        r.push(Control::Muted(hint.to_string()));
                     }
                     r
                 }
                 Item::Lines(id, s, rows) => {
-                    v.push(vec![Control::Label(tr(s))]);
+                    v.push(vec![Control::Label(s.to_string())]);
                     vec![Control::Lines { id: *id, width: self.width - 32., rows: *rows }]
                 }
-                Item::Check(id, s, on) => vec![Control::Checkbox { id: *id, text: tr(s), on: *on }],
+                Item::Check(id, s, on) => vec![Control::Checkbox { id: *id, text: s.to_string(), on: *on }],
                 Item::Choice(id, s, options, selected) => vec![label(s), Control::Dropdown { id: *id, width: (self.width - self.labels - 40.).min(230.), options: options.clone(), selected: *selected }],
                 Item::List(id, rows, options, selected) => vec![Control::List { id: *id, width: self.width - 32., rows: *rows, options: options.clone(), selected: *selected }],
                 Item::Color(id, s, color) => vec![label(s), Control::Color { id: *id, color: *color }],
-                Item::Note(s) => vec![Control::Muted(tr(s))],
-                Item::Buttons(b) => b.iter().map(|(id, s)| Control::Button { id: *id, text: tr(s) }).collect(),
-            });
+                Item::Note(s) => vec![Control::Muted(s.to_string())],
+                Item::Buttons(b) => b.iter().map(|(id, s)| Control::Button { id: *id, text: s.to_string() }).collect(),
+            };
+            v.push(row);
         }
         v
     }

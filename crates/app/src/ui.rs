@@ -20,6 +20,7 @@ mod printer;
 mod print;
 mod data;
 mod data_tools;
+mod trace;
 mod pivot;
 mod group;
 mod import;

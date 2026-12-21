@@ -11,6 +11,7 @@ use ooxml::theme::mix;
 use std::sync::Arc;
 
 mod decorations;
+mod shapes;
 pub mod overlay;
 pub mod spelling;
 mod split;
@@ -192,6 +193,7 @@ impl SheetView {
         self.edited = true;
         self.selected = None;
         self.overlay.invalidate();
+        self.overlay.arrows.clear();
         self.effects.clear();
         self.charts.clear();
         let now = self.names();
@@ -1020,24 +1022,7 @@ impl SheetView {
                     o.extend(v);
                 }
             }
-            Content::Shape { text, fill, border, color } => {
-                if let Some(c) = fill {
-                    o.push(Command::Rect { x, y, w, h, color: *c });
-                }
-                if let Some(c) = border {
-                    o.extend(frame(x, y, w, h, z, *c));
-                }
-                let face = f.find("Carlito", false, false);
-                let t = [Run { text: text.clone(), face, size: 14.6 * z, color: *color, underline: false, strike: false, rise: 0. }];
-                let ls = compose(&t, Some((w - 12. * z).max(1.)), h, f);
-                o.push(Command::Clip { x, y, w, h });
-                let mut yy = y + 5. * z;
-                for l in ls {
-                    l.paint(&t, x + 6. * z, yy + l.asc, o);
-                    yy += l.height();
-                }
-                o.push(Command::EndClip);
-            }
+            Content::Shape(s) => shapes::draw(s, b, z, f, o),
             Content::Other(n) => render::stub(o, f, x, y, w, h, n),
         }
     }

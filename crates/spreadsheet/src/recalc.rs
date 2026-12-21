@@ -421,6 +421,15 @@ impl Graph {
             self.put(l, p, &mut Reader::default());
         }
     }
+    /// Formulas that read a cell themselves.
+    pub(crate) fn readers(&self, p: &Pos) -> Vec<Pos> {
+        let k = key(*p);
+        let i = self.read_cells.partition_point(|x| *x < k);
+        let mut v: Vec<u32> = (i..self.read_cells.len()).take_while(|j| self.read_cells[*j] == k).map(|j| self.readers[j]).collect();
+        v.extend(self.loose.get(p).into_iter().flatten());
+        v.extend(self.large.get(p.0).into_iter().flatten().filter(|(r, _)| p.1 >= r.0 && p.1 <= r.2 && p.2 >= r.1 && p.2 <= r.3).flat_map(|x| x.1));
+        v.into_iter().filter(|n| self.alive[*n as usize]).map(|n| from_key(self.nodes[n as usize])).collect()
+    }
     /// Formulas that depend, directly or not, on those cells.
     pub fn affected(&self, l: &Workbook, changes: &[Pos]) -> Vec<Pos> {
         let mut seen = vec![false; self.nodes.len()];

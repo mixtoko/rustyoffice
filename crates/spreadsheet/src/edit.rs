@@ -159,6 +159,9 @@ impl Editor {
         self.wait_graph(l);
         self.graph.take().unwrap_or_else(|| Graph::new(l))
     }
+    pub(crate) fn leave_graph(&mut self, g: Graph) {
+        self.graph = Some(g);
+    }
     /// The workbook is replaced: the graph no longer fits.
     pub(crate) fn forget_graph(&mut self) {
         if let Some(e) = self.pending_graph.take() {

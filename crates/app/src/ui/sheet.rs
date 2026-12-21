@@ -302,6 +302,10 @@ impl App {
         }
         if let Some((i, size)) = v.object_at(x, y) {
             v.selected = Some(i);
+            if times == 2 && self.on_shape() {
+                self.edit_shape();
+                return Some(Drag::No);
+            }
             return Some(Drag::Object { i, size });
         }
         if v.on_handle(x, y) {
@@ -794,6 +798,9 @@ impl App {
         if let Some((i, _)) = vh.object_at(x, y) {
             vh.selected = Some(i);
             let mut v = self.object_options(i);
+            if self.on_shape() {
+                v.push(op("Editar la forma…", "", Action::Data(super::data::DataAction::Tool(super::data_tools::Tool::EditShape))));
+            }
             v.push(op("Eliminar", "Supr", Action::RemoveObject));
             return self.open_menu(x, y, v);
         }

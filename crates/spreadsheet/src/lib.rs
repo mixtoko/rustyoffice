@@ -47,6 +47,10 @@ mod stylize;
 mod structure;
 pub mod filter;
 pub mod filter_more;
+pub mod shapes;
+pub mod sparklines_edit;
+mod tail;
+pub mod trace;
 pub mod areas;
 pub mod blank;
 pub mod cells;
@@ -242,7 +246,7 @@ pub struct Link {
 pub enum Content {
     Image(Arc<Vec<u8>>),
     Chart(Arc<Chart>),
-    Shape { text: String, fill: Option<Color>, border: Option<Color>, color: Color },
+    Shape(Box<shapes::Shape>),
     Other(String),
 }
 /// Position in cells plus offset in pixels.

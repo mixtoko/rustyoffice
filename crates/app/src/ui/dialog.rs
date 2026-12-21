@@ -27,6 +27,8 @@ mod names;
 mod pages;
 mod header_footer;
 pub(super) mod form;
+mod analysis;
+pub(super) mod drawings;
 #[cfg(test)]
 pub(super) use names::Cmd as NameOp;
 mod paste;

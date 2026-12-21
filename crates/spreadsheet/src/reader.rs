@@ -793,24 +793,8 @@ fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sh
                 }
                 None => Content::Other("Objeto no compatible".into()),
             }
-        } else if let Some(x) = a.child("sp") {
-            let sp = x.child("spPr");
-            let fill = sp.and_then(|s| s.child("solidFill")).and_then(|f| theme.color_dml(f));
-            let sin = sp.is_some_and(|s| s.child("noFill").is_some());
-            Content::Shape {
-                text: x.child("txBody").map(ooxml::chart::dml_text).unwrap_or_default(),
-                fill: fill.or_else(|| (!sin).then(|| x.path(&["style", "fillRef"]).and_then(|f| theme.color_dml(f))).flatten()),
-                border: sp.and_then(|s| s.path(&["ln", "solidFill"])).and_then(|f| theme.color_dml(f)),
-                color: x
-                    .child("txBody")
-                    .and_then(|t| t.find("solidFill"))
-                    .and_then(|f| theme.color_dml(f))
-                    .or_else(|| x.path(&["style", "fontRef"]).and_then(|f| theme.color_dml(f)))
-                    .unwrap_or(0),
-            }
-        } else if a.child("cxnSp").is_some() {
-            h.warnings.push("flechas y líneas no visibles".into());
-            continue;
+        } else if let Some(x) = a.child("sp").or(a.child("cxnSp")) {
+            Content::Shape(crate::shapes::Shape::read(x, theme).into())
         } else if a.child("grpSp").is_some() {
             Content::Other("Grupo de formas".into())
         } else {

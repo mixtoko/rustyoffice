@@ -8,11 +8,30 @@ pub(super) enum Tool {
     Menu(Group),
     BreakView,
     RemoveBreaks,
+    /// Of the column of a filter: background or letters, and the colour.
+    FilterColor(u32, bool, Option<u32>),
+    AdvancedFilter,
+    AllRows,
+    /// Arrows: to what the formula reads, or to who reads the cell.
+    Trace(bool),
+    TraceError,
+    ClearTraces,
+    Errors,
+    /// Of the list of shapes.
+    Shape(u8),
+    EditShape,
+    /// New ones, or change those of the cell.
+    Sparklines(bool),
+    RemoveSparklines,
 }
 /// The menus.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(super) enum Group {
     Breaks,
+    Filter,
+    Trace,
+    Shapes,
+    Sparklines,
 }
 
 fn cmd(t: Tool) -> Action {
@@ -23,7 +42,14 @@ impl App {
     /// Entries of the «Datos» menu.
     pub(super) fn tool_entries(&mut self) -> Vec<bar::Choice> {
         let menu = |s: &str, g: Group| op(format!("{} ▸", crate::lang::tr(s)), "", cmd(Tool::Menu(g)));
-        vec![rule(), menu("Saltos de página", Group::Breaks)]
+        vec![
+            rule(),
+            menu("Más filtros", Group::Filter),
+            menu("Rastrear fórmulas", Group::Trace),
+            menu("Insertar forma", Group::Shapes),
+            menu("Minigráficos", Group::Sparklines),
+            menu("Saltos de página", Group::Breaks),
+        ]
     }
     fn tool_menu(&mut self, g: Group) {
         let v = match g {
@@ -36,6 +62,25 @@ impl App {
                 }
                 v
             }
+            Group::Filter => vec![op("Filtro avanzado…", "", cmd(Tool::AdvancedFilter)), op("Mostrar todas las filas", "", cmd(Tool::AllRows))],
+            Group::Trace => vec![
+                op("Rastrear precedentes", "Mayús+F9", cmd(Tool::Trace(true))),
+                op("Rastrear dependientes", "Mayús+F5", cmd(Tool::Trace(false))),
+                op("Rastrear el error", "", cmd(Tool::TraceError)),
+                op("Quitar las flechas", "", cmd(Tool::ClearTraces)),
+                rule(),
+                op("Errores de la hoja…", "", cmd(Tool::Errors)),
+            ],
+            Group::Shapes => {
+                let mut v: Vec<bar::Choice> = dialog::drawings::SHAPES.iter().enumerate().map(|(k, s)| op(s.0, "", cmd(Tool::Shape(k as u8)))).collect();
+                v.extend([rule(), op("Editar la forma…", "", cmd(Tool::EditShape))]);
+                v
+            }
+            Group::Sparklines => vec![
+                op("Insertar minigráficos…", "", cmd(Tool::Sparklines(false))),
+                op("Cambiar los minigráficos…", "", cmd(Tool::Sparklines(true))),
+                op("Quitar los minigráficos", "", cmd(Tool::RemoveSparklines)),
+            ],
         };
         let (x, y) = self.menu_pos;
         self.open_menu(x, y, v);
@@ -44,8 +89,27 @@ impl App {
         if !self.confirm_cell(0, 0) {
             return;
         }
-        let Some((i, ..)) = self.active() else { return };
+        let Some((i, r, _)) = self.active() else { return };
+        // The view and the menus work on a sheet that cannot be changed.
+        if !matches!(t, Tool::Menu(_) | Tool::BreakView | Tool::ClearTraces) && !self.can_edit() {
+            return;
+        }
         match t {
+            Tool::FilterColor(c, background, color) => self.filter_color(c, background, color),
+            Tool::AdvancedFilter => self.open_advanced_filter(),
+            Tool::AllRows => {
+                self.edit(|e, v| e.show_all_rows(&mut v.workbook, i));
+            }
+            Tool::Trace(back) => self.trace(back),
+            Tool::TraceError => self.trace_error(),
+            Tool::ClearTraces => self.clear_traces(),
+            Tool::Errors => self.open_errors(),
+            Tool::Shape(k) => self.insert_shape(k as usize),
+            Tool::EditShape => self.edit_shape(),
+            Tool::Sparklines(change) => self.open_sparklines(change),
+            Tool::RemoveSparklines => {
+                self.edit(|e, v| e.remove_sparklines(&mut v.workbook, i, r));
+            }
             Tool::Menu(g) => self.tool_menu(g),
             Tool::BreakView => {
                 if let Some(v) = self.sheet_view() {
