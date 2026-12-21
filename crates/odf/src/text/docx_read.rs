@@ -46,6 +46,10 @@ struct L {
     open_comments: std::collections::HashSet<String>,
     marks: HashMap<String, String>,
     media: HashMap<String, usize>,
+    charts: crate::chart::Budget,
+    /// Where the theme is, and its colours, read with the first chart.
+    theme_path: Option<String>,
+    theme: Option<ooxml::theme::Theme>,
     theme_fonts: (Option<String>, Option<String>),
     fields: Vec<OpenField>,
     next_change: usize,
@@ -82,6 +86,9 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         open_comments: Default::default(),
         marks: HashMap::new(),
         media: HashMap::new(),
+        charts: Default::default(),
+        theme_path: None,
+        theme: None,
         theme_fonts: (None, None),
         fields: vec![],
         next_change: 1,
@@ -130,7 +137,8 @@ impl L {
         self.doc.merge_source = Some(MergeSource { url: r.target, sheet });
     }
     fn prepare(&mut self) {
-        if let Some(t) = self.of_kind("theme").and_then(|p| self.xml(&p)) {
+        self.theme_path = self.of_kind("theme");
+        if let Some(t) = self.theme_path.clone().and_then(|p| self.xml(&p)) {
             let f = |k: &str| t.find(k).and_then(|x| x.child("a:latin")).and_then(|x| x.attr("typeface")).map(String::from);
             self.theme_fonts = (f("a:majorFont"), f("a:minorFont"));
         }
@@ -916,13 +924,26 @@ impl L {
             return None;
         }
         if gd.find("c:chart").is_some() || gd.attr("uri").is_some_and(|u| u.contains("chart")) {
-            self.doc.warn("Los gráficos no se guardan en ODT.");
+            if let Some(c) = self.chart(gd, (width, height)) {
+                return Some(c.placed(width, height, anchor, description));
+            }
+            self.doc.warn("Algún gráfico no se pudo guardar en ODT.");
         } else if gd.attr("uri").is_some_and(|u| u.contains("diagram")) {
             self.doc.warn("Los diagramas SmartArt no se guardan en ODT.");
         } else {
             self.doc.warn("Las formas de dibujo no se guardan en ODT.");
         }
         None
+    }
+
+    fn chart(&mut self, gd: &E, size: (f32, f32)) -> Option<Chart> {
+        let r = self.rels.get(gd.find("c:chart")?.attr("r:id")?).filter(|r| !r.external)?;
+        let path = r.target.clone();
+        if self.theme.is_none() {
+            let t = self.theme_path.take().and_then(|p| self.q.xml(&p).ok());
+            self.theme = Some(t.map(|t| ooxml::theme::Theme::read(&t)).unwrap_or_default());
+        }
+        super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size)
     }
 
     fn vml(&mut self, p: &E) -> Option<Ins> {

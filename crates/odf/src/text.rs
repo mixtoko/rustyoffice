@@ -1,6 +1,7 @@
 //! ODT ↔ DOCX.
 //!
 //! Both formats are read into a neutral model (`model`) and written from it.
+mod charts;
 mod docx_write;
 mod docx_read;
 mod dom;

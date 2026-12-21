@@ -1748,6 +1748,29 @@ Guardado sin contraseña	Guardado sem palavra-passe
 Guardar con contraseña	Guardar com palavra-passe
 Guardar con contraseña…	Guardar com palavra-passe…
 Quitar la contraseña	Remover palavra-passe
+solo lectura	só de leitura
+Solo lectura: «Permitir editar…» está en el menú Archivo	Só de leitura: «Permitir edição…» está no menu Ficheiro
+Contraseña para modificar «{}»	Palavra-passe para modificar «{}»
+Editar	Editar
+Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	É o que pede quem o guardou. Edite-o só se tiver de o alterar.
+Modificar	Modificar
+No se ha guardado: elige otro nombre para la copia	Não foi guardado: escolha outro nome para a cópia
+Protegido con un método desconocido: guarda una copia para editar	Protegido com um método desconhecido: guarde uma cópia para editar
+Se recomienda abrir «{}» en solo lectura	Recomenda-se abrir «{}» só de leitura
+Sin ella se abre en solo lectura, y puedes guardar una copia.	Sem ela abre-se só de leitura, e pode guardar uma cópia.
+Solo lectura	Só de leitura
+Ya se puede editar	Já pode ser editado
+Comprobando la contraseña…	A verificar a palavra-passe…
+No hay memoria para comprobar la contraseña	Não há memória para verificar a palavra-passe
+la contraseña para modificar	a palavra-passe para modificar
+Contraseña para modificar	Palavra-passe para modificar
+Guardado sin protección contra cambios	Guardado sem proteção contra alterações
+Lo que dejes en blanco se queda como estaba.	O que deixar em branco fica como estava.
+Permitir editar…	Permitir edição…
+Quitar la protección contra cambios	Remover a proteção contra alterações
+Recomendar abrirlo en solo lectura	Recomendar abri-lo só de leitura
+Sin ella se abre en solo lectura. No cifra el archivo.	Sem ela abre-se só de leitura. Não cifra o ficheiro.
+La copia de recuperación está cifrada con la contraseña del documento.	A cópia de recuperação está cifrada com a palavra-passe do documento.
 Si la olvidas, no hay forma de recuperar el archivo.	Se a esquecer, não há forma de recuperar o ficheiro.
 Protegido con contraseña	Protegido com palavra-passe
 Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Os ficheiros com palavra-passe não são passados ao LibreOffice: abra o ficheiro diretamente nele

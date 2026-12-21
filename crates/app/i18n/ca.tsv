@@ -1748,6 +1748,29 @@ Guardado sin contraseña	S'ha desat sense contrasenya
 Guardar con contraseña	Desa amb contrasenya
 Guardar con contraseña…	Desa amb contrasenya…
 Quitar la contraseña	Suprimeix la contrasenya
+solo lectura	només lectura
+Solo lectura: «Permitir editar…» está en el menú Archivo	Només lectura: «Permet l’edició…» és al menú Fitxer
+Contraseña para modificar «{}»	Contrasenya per modificar «{}»
+Editar	Edita
+Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	Ho demana qui el va desar. Edita’l només si l’has de canviar.
+Modificar	Modifica
+No se ha guardado: elige otro nombre para la copia	No s’ha desat: tria un altre nom per a la còpia
+Protegido con un método desconocido: guarda una copia para editar	Protegit amb un mètode desconegut: desa’n una còpia per editar
+Se recomienda abrir «{}» en solo lectura	Es recomana obrir «{}» en només lectura
+Sin ella se abre en solo lectura, y puedes guardar una copia.	Sense la contrasenya s’obre en només lectura, i en pots desar una còpia.
+Solo lectura	Només lectura
+Ya se puede editar	Ja es pot editar
+Comprobando la contraseña…	S’està comprovant la contrasenya…
+No hay memoria para comprobar la contraseña	No hi ha memòria per comprovar la contrasenya
+la contraseña para modificar	la contrasenya per modificar
+Contraseña para modificar	Contrasenya per modificar
+Guardado sin protección contra cambios	Desat sense protecció contra canvis
+Lo que dejes en blanco se queda como estaba.	El que deixis en blanc es queda com estava.
+Permitir editar…	Permet l’edició…
+Quitar la protección contra cambios	Suprimeix la protecció contra canvis
+Recomendar abrirlo en solo lectura	Recomana obrir-lo en només lectura
+Sin ella se abre en solo lectura. No cifra el archivo.	Sense la contrasenya s’obre en només lectura. No xifra el fitxer.
+La copia de recuperación está cifrada con la contraseña del documento.	La còpia de recuperació està xifrada amb la contrasenya del document.
 Si la olvidas, no hay forma de recuperar el archivo.	Si l'oblideu, no hi ha manera de recuperar el fitxer.
 Protegido con contraseña	Protegit amb contrasenya
 Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Els fitxers amb contrasenya no es passen a LibreOffice: obriu-los directament allà

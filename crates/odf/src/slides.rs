@@ -4,6 +4,7 @@
 //! decompressed: they are copied as they are from one ZIP to the other.
 mod animations;
 mod connectors;
+mod charts;
 mod dom;
 pub mod extras;
 pub mod svg_import;

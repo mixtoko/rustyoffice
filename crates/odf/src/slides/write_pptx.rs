@@ -41,6 +41,11 @@ struct Output {
     kinds: Vec<(String, String)>,
 }
 impl Output {
+    fn binary(&mut self, n: &str, b: &[u8]) -> Result<(), String> {
+        let op = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+        self.w.start_file(n, op).map_err(|e| e.to_string())?;
+        self.w.write_all(b).map_err(|e| e.to_string())
+    }
     fn part(&mut self, n: &str, kind: Option<&str>, b: &str) -> Result<(), String> {
         let op = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated).compression_level(Some(3));
         self.w.start_file(n, op).map_err(|e| e.to_string())?;
@@ -65,6 +70,14 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
             exts.insert(m.ext.clone());
         }
         media.push(format!("../media/imagen{}.{}", i + 1, m.ext));
+    }
+    for (i, c) in p.charts.iter().enumerate() {
+        let n = i + 1;
+        s.part(&format!("ppt/charts/chart{n}.xml"), Some(crate::chart::CONTENT_TYPE), &c.xml)?;
+        if let Some(b) = &c.book {
+            s.part(&format!("ppt/charts/_rels/chart{n}.xml.rels"), None, &crate::chart::book_rels(n))?;
+            s.binary(&format!("ppt/embeddings/{}", crate::chart::book_name(n)), b)?;
+        }
     }
     let mut master_ids = String::new();
     let mut layout_id = 2_147_483_648u64 + n_master as u64 * 20;
@@ -153,6 +166,9 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     s.part("docProps/app.xml", Some("application/vnd.openxmlformats-officedocument.extended-properties+xml"), &format!("{HEADER}<Properties xmlns=\"http://schemas.openxmlformats.org/officeDocument/2006/extended-properties\"><Application>RustyOffice</Application><Slides>{}</Slides></Properties>", p.slides.len()))?;
     s.part("_rels/.rels", None, &format!("{HEADER}<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{REL}/officeDocument\" Target=\"ppt/presentation.xml\"/><Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/><Relationship Id=\"rId3\" Type=\"{REL}/extended-properties\" Target=\"docProps/app.xml\"/></Relationships>"))?;
     let mut ct = format!("{HEADER}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>");
+    if p.charts.iter().any(|c| c.book.is_some()) {
+        ct += crate::chart::BOOK_TYPE;
+    }
     for e in &exts {
         let _ = write!(ct, "<Default Extension=\"{e}\" ContentType=\"{}\"/>", image_kind(e));
     }
@@ -378,7 +394,7 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
             if f.empty && matches!(m.class, Class::Image | Class::Chart | Class::Table | Class::Object) {
                 continue;
             }
-            if matches!(f.kind, Kind::Image { .. } | Kind::Table(_)) {
+            if matches!(f.kind, Kind::Image { .. } | Kind::Table(_) | Kind::Chart(_)) {
                 f.placeholder = None;
             }
         }
@@ -666,6 +682,13 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
             x.raw("<a:graphic><a:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\">");
             table(x, t, ctx);
             x.raw("</a:graphicData></a:graphic></p:graphicFrame>");
+        }
+        Kind::Chart(i) => {
+            let r = ctx.rels.set("chart", &format!("../charts/chart{}.xml", i + 1), false);
+            let _ = write!(x.0, "<p:graphicFrame><p:nvGraphicFramePr>{cnv}<p:cNvGraphicFramePr><a:graphicFrameLocks noGrp=\"1\"/></p:cNvGraphicFramePr>{nvpr}</p:nvGraphicFramePr>");
+            xfrm(x, &Rect { rot: 0., fh: false, fv: false, ..f.bbox }, "p:xfrm");
+            x.raw(&super::charts::graphic(&r));
+            x.raw("</p:graphicFrame>");
         }
         Kind::Group(v) => {
             let _ = write!(x.0, "<p:grpSp><p:nvGrpSpPr>{cnv}<p:cNvGrpSpPr/>{nvpr}</p:nvGrpSpPr><p:grpSpPr>");

@@ -20,6 +20,7 @@ mod instance;
 mod ui;
 mod launcher;
 mod libreoffice;
+mod modify;
 mod package;
 mod templates;
 mod platform;
@@ -398,6 +399,7 @@ fn save_png(px: &[u32], w: usize, h: usize, output: &str) -> Result<(), String> 
 }
 
 fn screenshot(a: &[String]) -> Result<(), String> {
+    settings::keep_in_memory();
     let (file, output) = (a.first().ok_or(help())?, a.get(1).ok_or(help())?);
     let op = |n: &str| a.iter().position(|x| x == n).and_then(|i| a.get(i + 1)).map(String::as_str);
     let num = |n: &str| op(n).and_then(|s| s.parse::<f32>().ok());

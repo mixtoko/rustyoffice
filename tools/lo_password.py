@@ -4,7 +4,9 @@
 Usage: lo_password.py PROFILE_DIR JOBS_JSON [ODF_VERSION]
 ODF_VERSION sets /org.openoffice.Office.Common/Save/ODF/DefaultVersion (4 = ODF 1.2, 10 = 1.3)
 in the throwaway profile before converting.
-JOBS_JSON is a list of {"in": path, "out": path, "filter": name, "load": pw?, "save": pw?}.
+JOBS_JSON is a list of {"in": path, "out": path, "filter": name, "load": pw?, "save": pw?,
+"modify": bool?}. With "modify", the password to modify LibreOffice read in the file goes on to
+the new one, and its line ends with whether it is recommended read-only.
 Prints one line per job: "ok OUT" or "error IN: message". Headless, throwaway profile.
 """
 import json, os, subprocess, sys, time, uuid
@@ -53,9 +55,15 @@ def main():
                 out = [prop("FilterName", j["filter"]), prop("Overwrite", True)]
                 if j.get("save"):
                     out.append(prop("Password", j["save"]))
+                note = ""
+                if j.get("modify"):
+                    settings = doc.createInstance("com.sun.star.document.Settings")
+                    info = settings.getPropertyValue("ModifyPasswordInfo")
+                    out.append(prop("ModifyPasswordInfo", uno.Any("[]com.sun.star.beans.PropertyValue", info)))
+                    note = " " + str(settings.getPropertyValue("LoadReadonly"))
                 doc.storeToURL(uno.systemPathToFileUrl(os.path.abspath(j["out"])), tuple(out))
                 doc.close(True)
-                print(f"ok {j['out']}")
+                print(f"ok {j['out']}{note}")
             except Exception as e:
                 print(f"error {j['in']}: {e}")
         try:

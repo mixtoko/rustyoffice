@@ -64,7 +64,7 @@ pub fn decrypt_checked(b: &[u8], password: &str) -> Result<(Vec<u8>, Integrity)>
     }
     let (major, minor) = (u16::from_le_bytes([info[0], info[1]]), u16::from_le_bytes([info[2], info[3]]));
     match (major, minor) {
-        (4, 4) => agile(&info[8..], &package, size as usize, password),
+        (4, 4) => agile(&info[8..], &package, size as usize, Secrets::Password(password)),
         (2..=4, 2) => standard(&info[8..], &package, size as usize, password).map(|v| (v, Integrity::NotInScheme)),
         (3 | 4, 3) => Err(Error::Unsupported("extensible encryption".into())),
         _ => Err(Error::Unsupported(format!("encryption version {major}.{minor}"))),
@@ -116,7 +116,13 @@ fn cbc_decrypt(key: &[u8], iv: &[u8], data: &[u8]) -> Result<Secret> {
     Ok(v)
 }
 
-fn agile(xml_bytes: &[u8], package: &[u8], size: usize, password: &str) -> Result<(Vec<u8>, Integrity)> {
+/// What opens an Agile package: the password, or the key it was just encrypted with.
+enum Secrets<'a> {
+    Password(&'a str),
+    Key(&'a Key),
+}
+
+fn agile(xml_bytes: &[u8], package: &[u8], size: usize, with: Secrets) -> Result<(Vec<u8>, Integrity)> {
     let text = std::str::from_utf8(xml_bytes).map_err(|_| damaged("descriptor"))?;
     let tags: Vec<xml::Tag> = xml::tags(text).collect();
     let key_data = params(tags.iter().find(|t| t.name == "keyData" && !t.closing).ok_or_else(|| damaged("keyData"))?)?;
@@ -126,7 +132,10 @@ fn agile(xml_bytes: &[u8], package: &[u8], size: usize, password: &str) -> Resul
         .ok_or_else(|| Error::Unsupported("no password key encryptor".into()))?;
     let p = params(enc)?;
     let spin: u32 = enc.get("spinCount").and_then(|s| s.trim().parse().ok()).filter(|s| *s <= MAX_SPIN).ok_or_else(|| damaged("spinCount"))?;
-    let h = spun(p.hash, &p.salt, password, spin);
+    let h = match with {
+        Secrets::Password(password) => spun(p.hash, &p.salt, password, spin),
+        Secrets::Key(k) => k.hash.clone(),
+    };
     let iv = fit(&p.salt, p.block, 0);
     let key_for = |block_key: &[u8]| fit(&p.hash.digest(&[&h, block_key]), p.key_bytes, 0x36);
 
@@ -239,24 +248,55 @@ fn standard_key(salt: &[u8], password: &str, key_bytes: usize) -> Secret {
     fit(&x, key_bytes, 0)
 }
 
+/// The costly half of a password: hashed with its own salt, once. Files encrypted with it share
+/// that salt, and each has its own package key.
+pub struct Key {
+    salt: Vec<u8>,
+    hash: Secret,
+    spin: u32,
+}
+
+impl Key {
+    pub fn new(password: &str) -> Result<Key> {
+        Key::with_spin(password, SPIN)
+    }
+    fn with_spin(password: &str, spin: u32) -> Result<Key> {
+        let salt = random(16)?;
+        Ok(Key { hash: spun(Hash::Sha512, &salt, password, spin), salt, spin })
+    }
+}
+
 /// Encrypts an OOXML package with Agile AES-256 and SHA-512, like Office.
 pub fn encrypt(package: &[u8], password: &str) -> Result<Vec<u8>> {
-    encrypt_with(package, password, SPIN)
+    encrypt_with(package, &Key::new(password)?)
+}
+
+/// Like `encrypt`, with a key already derived. The result is decrypted again with it: a
+/// package that would not open is never returned.
+pub fn encrypt_with_key(package: &[u8], key: &Key) -> Result<Vec<u8>> {
+    let out = encrypt_with(package, key)?;
+    let c = Cfb::open(&out).map_err(|_| damaged("compound file"))?;
+    let (info, sealed) = (c.stream("EncryptionInfo").unwrap_or_default(), c.stream("EncryptedPackage").unwrap_or_default());
+    let info = info.get(8..).ok_or_else(|| damaged("EncryptionInfo"))?;
+    if sealed.len() < 8 || agile(info, &sealed, package.len(), Secrets::Key(key))?.0 != package {
+        return Err(damaged("the encrypted package does not open"));
+    }
+    Ok(out)
 }
 
 /// Like `encrypt`, with `spin` rounds instead of Office's 100,000: cheap files for the fuzzer
 /// and the tests. Never for files a user keeps.
 #[doc(hidden)]
 pub fn encrypt_with_spin(package: &[u8], password: &str, spin: u32) -> Result<Vec<u8>> {
-    encrypt_with(package, password, spin)
+    encrypt_with(package, &Key::with_spin(password, spin)?)
 }
 
-fn encrypt_with(package: &[u8], password: &str, spin: u32) -> Result<Vec<u8>> {
+fn encrypt_with(package: &[u8], key: &Key) -> Result<Vec<u8>> {
     let hash = Hash::Sha512;
     let (key_bytes, block) = (32, 16);
     let secret: Secret = Zeroizing::new(random(key_bytes)?);
     let key_salt = random(16)?;
-    let pw_salt = random(16)?;
+    let (pw_salt, spin, h) = (&key.salt, key.spin, &key.hash);
 
     let mut stream = Vec::with_capacity(8 + package.len().div_ceil(16) * 16);
     stream.extend_from_slice(&(package.len() as u64).to_le_bytes());
@@ -281,9 +321,8 @@ fn encrypt_with(package: &[u8], password: &str, spin: u32) -> Result<Vec<u8>> {
     let enc_hmac_key = cbc(&secret, &block_iv(&HMAC_KEY), &hmac_key)?;
     let enc_hmac_value = cbc(&secret, &block_iv(&HMAC_VALUE), &hmac_value)?;
 
-    let h = spun(hash, &pw_salt, password, spin);
-    let key_for = |block_key: &[u8]| fit(&hash.digest(&[&h, block_key]), key_bytes, 0x36);
-    let iv = fit(&pw_salt, block, 0);
+    let key_for = |block_key: &[u8]| fit(&hash.digest(&[h, block_key]), key_bytes, 0x36);
+    let iv = fit(pw_salt, block, 0);
     let verifier: Secret = Zeroizing::new(random(16)?);
     let enc_input = cbc(&key_for(&VERIFIER_INPUT), &iv, &verifier)?;
     let enc_value = cbc(&key_for(&VERIFIER_VALUE), &iv, &hash.digest(&[&verifier]))?;
@@ -303,7 +342,7 @@ fn encrypt_with(package: &[u8], password: &str, spin: u32) -> Result<Vec<u8>> {
 <p:encryptedKey spinCount=\"{spin}\" {common} saltValue=\"{}\" encryptedVerifierHashInput=\"{enc_input}\" encryptedVerifierHashValue=\"{enc_value}\" encryptedKeyValue=\"{enc_key}\"/>\
 </keyEncryptor></keyEncryptors></encryption>",
         base64_encode(&key_salt),
-        base64_encode(&pw_salt),
+        base64_encode(pw_salt),
     );
     let mut info = vec![4, 0, 4, 0, 0x40, 0, 0, 0];
     info.extend_from_slice(descriptor.as_bytes());
@@ -412,6 +451,17 @@ mod tests {
     }
 
     #[test]
+    fn one_key_for_several_files() {
+        let k = Key::new("clavé").unwrap();
+        let (a, b) = (encrypt_with_key(&zip_like(), &k).unwrap(), encrypt_with_key(&zip_like(), &k).unwrap());
+        assert!(a != b);
+        for f in [a, b] {
+            assert_eq!(decrypt_checked(&f, "clavé").unwrap(), (zip_like(), Integrity::Checked));
+            assert_eq!(decrypt(&f, "clave"), Err(Error::WrongPassword));
+        }
+    }
+
+    #[test]
     fn standard_round_trip() {
         // Build a Standard file the way LibreOffice does, with this module's own key derivation.
         let salt = [7u8; 16];
@@ -449,7 +499,7 @@ mod tests {
 
     #[test]
     fn broken_files_do_not_panic() {
-        let f = encrypt_with(&zip_like(), "x", 1000).unwrap();
+        let f = encrypt_with_spin(&zip_like(), "x", 1000).unwrap();
         let mut seed = 12345u32;
         for _ in 0..200 {
             let mut g = f.clone();

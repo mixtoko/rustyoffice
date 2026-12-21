@@ -8,6 +8,8 @@ repository.workspace=true
 # pure Rust, MIT/Apache, no default features.
 [dependencies]
 binary.workspace=true
+# Packages and their XML, to read and write the restrictions to modify a file.
+ooxml.workspace=true
 zip.workspace=true
 flate2={version="1.1",default-features=false,features=["zlib-rs"]}
 aes={version="0.9",default-features=false,features=["zeroize"]}

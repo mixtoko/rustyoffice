@@ -235,7 +235,8 @@ La hoja es demasiado grande: faltan filas.	A folha é demasiado grande: faltam l
 No se conservan algunas filas ocultas vacías.	Algumas linhas ocultas vazias não são mantidas.
 Se omitió el formato de algunas filas vacías.	Omitiu-se a formatação de algumas linhas vazias.
 Las formas y dibujos de LibreOffice no se ven.	As formas e os desenhos do LibreOffice não são mostrados.
-Los gráficos de LibreOffice no se ven todavía.	Os gráficos do LibreOffice ainda não são mostrados.
+Algún gráfico es de un tipo que no se puede mostrar.	Um gráfico é de um tipo que não pode ser mostrado.
+Hay demasiados gráficos: faltan algunos.	Há demasiados gráficos: faltam alguns.
 Las imágenes incrustadas en un ODS plano no se ven.	As imagens incorporadas num ODS simples não são mostradas.
 Algún rango con nombre no se pudo traducir.	Algum intervalo com nome não pôde ser convertido.
 Falta alguna imagen dentro del archivo.	Falta alguma imagem dentro do ficheiro.
@@ -258,7 +259,7 @@ Las tablas de Excel se guardan como rangos normales.	As tabelas do Excel são gu
 Las tablas de datos de Excel se guardan como valores.	As tabelas de dados do Excel são guardadas como valores.
 Algún formato condicional no se pudo guardar en ODS.	Alguma formatação condicional não pôde ser guardada em ODS.
 Las formas de Excel no se guardan en ODS.	As formas do Excel não são guardadas em ODS.
-Los gráficos todavía no se guardan en ODS.	Os gráficos ainda não são guardados em ODS.
+Algún gráfico no se pudo guardar en ODS.	Não foi possível guardar um gráfico em ODS.
 # OpenDocument presentations and drawings
 un dibujo no tiene páginas ocultas: se ven todas	um desenho não tem páginas ocultas: são mostradas todas
 las transiciones no se guardan en un dibujo	as transições não são guardadas num desenho
@@ -281,8 +282,7 @@ hay demasiadas formas en una diapositiva	há demasiadas formas num diapositivo
 los objetos 3D no se convierten	os objetos 3D não são convertidos
 los controles no se convierten	os controlos não são convertidos
 las imágenes enlazadas fuera del archivo no se convierten	as imagens ligadas fora do ficheiro não são convertidas
-los gráficos y objetos incrustados se convierten en imágenes	os gráficos e os objetos incorporados são convertidos em imagens
-los gráficos, objetos y vídeos sin imagen de muestra no se convierten	os gráficos, objetos e vídeos sem imagem de pré-visualização não são convertidos
+los objetos y vídeos sin imagen de muestra no se convierten	os objetos e vídeos sem imagem de pré-visualização não são convertidos
 El archivo no es una presentación de PowerPoint.	O ficheiro não é uma apresentação do PowerPoint.
 alguna diapositiva está dañada y sale vacía	algum diapositivo está danificado e fica vazio
 las tramas de relleno se ven como color liso	os preenchimentos de padrão são mostrados como cor lisa
@@ -292,7 +292,7 @@ la tinta dibujada a mano no se convierte	a tinta desenhada à mão não é conve
 alguna imagen enlazada o dañada no se convierte	alguma imagem ligada ou danificada não é convertida
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	os vídeos e sons ligados fora do ficheiro ficam como imagem fixa
 los objetos incrustados se convierten en imágenes	os objetos incorporados são convertidos em imagens
-los gráficos no se convierten	os gráficos não são convertidos
+algún gráfico no se puede convertir	um gráfico não pode ser convertido
 los diagramas SmartArt no se convierten	os diagramas SmartArt não são convertidos
 algún objeto incrustado no se convierte	algum objeto incorporado não é convertido
 los estilos de tabla se aproximan	os estilos de tabela são aproximados
@@ -312,7 +312,7 @@ La alineación vertical de la página no se guarda en ODT.	O alinhamento vertica
 Hay contenido incrustado de otro formato que no se ve.	Há conteúdo incorporado de outro formato que não é mostrado.
 Las ecuaciones se convierten en texto sencillo.	As equações são convertidas em texto simples.
 Las formas de dibujo no se guardan en ODT.	As formas de desenho não são guardadas em ODT.
-Los gráficos no se guardan en ODT.	Os gráficos não são guardados em ODT.
+Algún gráfico no se pudo guardar en ODT.	Não foi possível guardar um gráfico em ODT.
 Los diagramas SmartArt no se guardan en ODT.	Os diagramas SmartArt não são guardados em ODT.
 El documento está anidado demasiado hondo.	O documento está aninhado demasiado fundo.
 El documento es demasiado grande.	O documento é demasiado grande.
@@ -321,7 +321,7 @@ Las macros no se ejecutan ni se conservan al guardar.	As macros não são execut
 Las secciones ocultas no se muestran.	As secções ocultas não são mostradas.
 Los índices se ven como texto: no se actualizan.	Os índices são mostrados como texto: não se atualizam.
 Las formas de dibujo no se ven.	As formas de desenho não são mostradas.
-Los objetos incrustados (gráficos, fórmulas) se ven como imagen fija.	Os objetos incorporados (gráficos, fórmulas) são mostrados como imagem fixa.
+Los objetos incrustados se ven como imagen fija.	Os objetos incorporados são mostrados como imagem fixa.
 Algunos objetos incrustados no se ven.	Alguns objetos incorporados não são mostrados.
 Las imágenes enlazadas fuera del documento no se ven.	As imagens ligadas fora do documento não são mostradas.
 Una tabla tiene demasiadas filas: se ha cortado.	Uma tabela tem demasiadas linhas: foi cortada.
@@ -345,7 +345,6 @@ no hay ese efecto	esse efeito não existe
 esa forma no tiene texto	essa forma não tem texto
 esta diapositiva no tiene animaciones	este diapositivo não tem animações
 esta presentación usa una variante de formato que aquí solo se puede ver	esta apresentação usa uma variante de formato que aqui só se pode ver
-la presentación está protegida contra cambios	a apresentação está protegida contra alterações
 la lista de diapositivas está dañada	a lista de diapositivos está danificada
 falta una diapositiva	falta um diapositivo
 tiene demasiadas diapositivas para editarla	tem demasiados diapositivos para a editar

@@ -145,3 +145,43 @@ fn libreoffice_opens_what_we_encrypt() {
     }
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// The password to modify and the recommendation RustyOffice writes are read by LibreOffice,
+/// which takes them to an OpenDocument file.
+#[test]
+#[ignore]
+fn libreoffice_reads_the_password_to_modify() {
+    use encryption::modify::{self, Modify, Verifier};
+    let dir = testdir::TempDir::new("modify");
+    std::fs::create_dir_all(&dir).unwrap();
+    let plain = Modify { recommended: true, verifier: Some(Verifier::Plain(encryption::Password::take(&mut "clave ñ".to_string()))) };
+    let files: [(&str, &[u8], &str, &str); 6] = [
+        ("a.docx", include_bytes!("fixtures/modify/password.docx"), "odt", "writer8"),
+        ("a.odt", include_bytes!("fixtures/modify/password.odt"), "odt", "writer8"),
+        ("a.xlsx", include_bytes!("fixtures/modify/password.xlsx"), "ods", "calc8"),
+        ("a.ods", include_bytes!("fixtures/modify/password.ods"), "ods", "calc8"),
+        ("a.pptx", include_bytes!("fixtures/modify/password.pptx"), "odp", "impress8"),
+        ("a.odp", include_bytes!("fixtures/modify/password.odp"), "odp", "impress8"),
+    ];
+    let mut jobs = vec![];
+    for (n, b, ext, filter) in &files {
+        let clean = modify::write(b.to_vec(), &Modify::default()).unwrap();
+        std::fs::write(dir.join(n), modify::apply(clean, &plain, None).unwrap().0).unwrap();
+        let p = dir.join(n).display().to_string();
+        jobs.push(format!(r#"{{"in":"{p}","out":"{p}.{ext}","filter":"{filter}","modify":true}}"#));
+    }
+    let script = concat!(env!("CARGO_MANIFEST_DIR"), "/../../tools/lo_password.py");
+    let out = std::process::Command::new("timeout")
+        .args(["300", "python3", script, &dir.join("profile").display().to_string(), &format!("[{}]", jobs.join(","))])
+        .output()
+        .unwrap();
+    let log = String::from_utf8_lossy(&out.stdout);
+    for (n, _, ext, _) in &files {
+        let b = std::fs::read(dir.join(format!("{n}.{ext}"))).unwrap_or_else(|_| panic!("{n}: {log}"));
+        let m = modify::read(&mut ooxml::Package::from_bytes(b).unwrap());
+        assert!(m.verifier.as_ref().is_some_and(|v| v.check("clave ñ") && !v.check("clave")), "{n}: {m:?} {log}");
+        // Of PowerPoint's recommendation, LibreOffice only knows «mark as final».
+        assert_eq!(log.contains(&format!("{n}.{ext} True")), *n != "a.pptx", "{log}");
+    }
+    std::fs::remove_dir_all(&dir).unwrap();
+}

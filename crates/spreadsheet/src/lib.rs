@@ -597,10 +597,7 @@ pub(crate) fn logical(b: bool) -> &'static str {
 
 impl Workbook {
     /// The chart with the values its cells have now.
-    /// Some programs save charts without a copy of their data.
-    pub fn lacks_cached_values(g: &Chart) -> bool {
-        g.groups.iter().flat_map(|g| &g.series).any(|s| s.values.is_empty() && s.refs[2].is_some())
-    }
+    /// Some programs save charts without a copy of their data, and others an old one.
     pub fn refreshed_chart(&self, g: &Chart, sheet: usize) -> Chart {
         let read = |r: &Option<String>| {
             let r = r.as_deref()?;

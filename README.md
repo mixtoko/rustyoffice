@@ -127,7 +127,7 @@ Pages with headers, footers, footnotes, tables, images, shapes and columns; styl
 - Format Cells: numbers, alignment, font, borders, fill, protection.
 - Conditional formatting with colour scales, icon sets and data bars, and sparklines.
 - Data validation with drop-down lists.
-- Charts: create, change the type, data, titles, legend and colours, move, resize.
+- Charts: create, change the type, data, titles, legend and colours, move, resize; kept as real charts in XLSX and ODS (and in DOCX, ODT, PPTX and ODP).
 - Comments, hyperlinks and paste special.
 - Copy a range into LibreOffice Calc, Excel, Google Sheets, a mail or RustyWriter as a table (values and basic formatting) or tab-separated text; tables pasted from other spreadsheets and web pages become cells with numbers, bold, italics and colours. Charts and pictures copy as images.
 - Function Wizard (Ctrl+F2 or the fx button): categories, search, argument fields with live values and help in your language. AutoInput completes text from the same column as you type.
@@ -197,7 +197,7 @@ Diagrams and drawings on the RustyImpress engine, with connectors that stay glue
 - **Printing (Ctrl+P):** an in-app dialog with the CUPS printer and its state, copies and collation, page range (all, current, selection or "1-3, 5"), duplex on the long or short edge, orientation, paper size, 1, 2 or 4 pages per sheet, and a live preview. RustyCalc prints the selection, the active sheet or the whole workbook, keeping the print area and repeated title rows; RustyImpress prints slides, notes pages or handouts with 3 or 6 slides per page. Without CUPS or printers, it opens the PDF in your viewer.
 - **Recovery and templates:** recovery copies of unsaved work (offered back after a crash) and optional autosave; File > New from template, with built-in letter, CV, report, fax, invoice, quote, monthly budget, weekly timetable and blank presentations, plus your own from the XDG templates folder; File > Save as template.
 - **Find and replace** with match case, whole words and regular expressions (Alt+C, Alt+W, Alt+R), and **Find All** with a list of every match and where it is.
-- **Passwords:** opens password-protected docx, xlsx and pptx (Agile and Standard encryption) and odt, ods, odp and odg (AES with PBKDF2 or Argon2id, and the old Blowfish), and old `.doc`, `.xls` and `.ppt` (XOR, RC4 and RC4 CryptoAPI; saved as docx, xlsx or pptx with the same password); keeps them encrypted with the same password when saving, and offers File > Save with Password… and File > Remove Password. Passwords are never stored, and protected documents never get plaintext copies (recovery files, print previews and copies in plain formats are refused or asked first).
+- **Passwords:** opens password-protected docx, xlsx and pptx (Agile and Standard encryption) and odt, ods, odp and odg (AES with PBKDF2 or Argon2id, and the old Blowfish), and old `.doc`, `.xls` and `.ppt` (XOR, RC4 and RC4 CryptoAPI; saved as docx, xlsx or pptx with the same password); keeps them encrypted with the same password when saving, and offers File > Save with Password… and File > Remove Password. Documents with a password to modify, or recommended read-only, open read-only (docx, xlsx, pptx, OpenDocument, `.doc` and `.xls`) until you type it or choose to edit; Save As makes an unrestricted copy, and both can be set or removed when saving. Passwords are never stored, and protected documents never get plaintext copies: recovery copies and autosave are encrypted with the same password, print previews are removed with the document, and copies in plain formats are asked about first.
 - **File > Properties:** title, subject, author, keywords, comments, category, dates and statistics, saved in the file's metadata.
 - **Clipboard:** copy offers every format another program may want (text, HTML, PNG, editable shapes) and makes each one only when it is pasted; images from other programs paste into documents, cells and slides. Works on Wayland, X11, Windows and macOS; the middle-click selection (PRIMARY) works on X11 and on Wayland compositors that have it, in documents, text boxes and text fields.
 - **Special characters** with search by name or code and recently used ones first; **hyperlinks** with Ctrl+Alt+K in every app.
@@ -263,7 +263,7 @@ On Windows and macOS, `cargo build --release -p app` builds `target/release/rust
 
 ## Status and roadmap
 RustyOffice is an alpha: it is used for real documents every day, but expect rough edges. Things that do not work yet:
-- Macros are kept when saving, but never run. The "password to modify" is not enforced.
+- Macros are kept when saving, but never run. The "password to modify" of old `.ppt` files is not read.
 - OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
 - RustyCalc's function help and argument names exist only in Spanish and English; other languages show the English help. Indian thousands grouping (lakhs) is not supported.
 - Windows and macOS builds are new and less tested than Linux.

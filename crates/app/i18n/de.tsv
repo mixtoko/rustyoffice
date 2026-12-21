@@ -1748,6 +1748,29 @@ Guardado sin contraseña	Ohne Kennwort gespeichert
 Guardar con contraseña	Mit Kennwort speichern
 Guardar con contraseña…	Mit Kennwort speichern…
 Quitar la contraseña	Kennwort entfernen
+solo lectura	schreibgeschützt
+Solo lectura: «Permitir editar…» está en el menú Archivo	Schreibgeschützt: „Bearbeitung zulassen…“ im Menü Datei
+Contraseña para modificar «{}»	Kennwort zum Ändern von „{}“
+Editar	Bearbeiten
+Lo pide quien lo guardó. Edítalo solo si tienes que cambiarlo.	Darum bittet, wer die Datei gespeichert hat. Bearbeiten Sie sie nur, wenn Sie etwas ändern müssen.
+Modificar	Ändern
+No se ha guardado: elige otro nombre para la copia	Nicht gespeichert: Wählen Sie einen anderen Namen für die Kopie
+Protegido con un método desconocido: guarda una copia para editar	Mit unbekanntem Verfahren geschützt: zum Bearbeiten Kopie speichern
+Se recomienda abrir «{}» en solo lectura	Es wird empfohlen, „{}“ schreibgeschützt zu öffnen
+Sin ella se abre en solo lectura, y puedes guardar una copia.	Ohne das Kennwort wird die Datei schreibgeschützt geöffnet, und Sie können eine Kopie speichern.
+Solo lectura	Schreibgeschützt
+Ya se puede editar	Die Datei kann jetzt bearbeitet werden
+Comprobando la contraseña…	Kennwort wird geprüft…
+No hay memoria para comprobar la contraseña	Nicht genügend Speicher, um das Kennwort zu prüfen
+la contraseña para modificar	das Kennwort zum Ändern
+Contraseña para modificar	Kennwort zum Ändern
+Guardado sin protección contra cambios	Ohne Schutz gegen Änderungen gespeichert
+Lo que dejes en blanco se queda como estaba.	Was Sie leer lassen, bleibt unverändert.
+Permitir editar…	Bearbeitung zulassen…
+Quitar la protección contra cambios	Schutz gegen Änderungen entfernen
+Recomendar abrirlo en solo lectura	Schreibgeschütztes Öffnen empfehlen
+Sin ella se abre en solo lectura. No cifra el archivo.	Ohne das Kennwort wird die Datei schreibgeschützt geöffnet. Es verschlüsselt die Datei nicht.
+La copia de recuperación está cifrada con la contraseña del documento.	Die Wiederherstellungskopie ist mit dem Kennwort des Dokuments verschlüsselt.
 Si la olvidas, no hay forma de recuperar el archivo.	Wenn Sie es vergessen, lässt sich die Datei nicht wiederherstellen.
 Protegido con contraseña	Kennwortgeschützt
 Los archivos con contraseña no se pasan a LibreOffice: ábrelo allí directamente	Kennwortgeschützte Dateien werden nicht an LibreOffice übergeben: Öffnen Sie die Datei direkt dort

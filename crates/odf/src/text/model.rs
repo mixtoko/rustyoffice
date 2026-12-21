@@ -308,6 +308,18 @@ pub struct Image {
     /// Washed out, as a picture watermark.
     pub washout: bool,
 }
+/// A chart, already translated for the format it goes to.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Chart {
+    /// The `c:chartSpace` part for Word, or the `content.xml` of the object for ODF.
+    pub xml: String,
+    /// Workbook with its data, which Word opens to edit them.
+    pub book: Option<Vec<u8>>,
+    pub width: f32,
+    pub height: f32,
+    pub anchor: Option<Anchor>,
+    pub description: String,
+}
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextBox {
     pub width: f32,
@@ -353,6 +365,7 @@ pub enum Ins {
     BookmarkEnd(String),
     Note { final_: bool, body: Vec<Block>, pc: PropC },
     Image(Image),
+    Chart(Box<Chart>),
     TextBox(Box<TextBox>),
     Label(Box<Label>),
     /// Index into `Doc::comments`.

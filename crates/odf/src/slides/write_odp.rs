@@ -129,6 +129,12 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
         }
         media.push(n);
     }
+    for (i, c) in p.charts.iter().enumerate() {
+        let folder = super::charts::folder(i);
+        w.start_file(format!("{folder}/content.xml"), op).map_err(bad)?;
+        w.write_all(c.xml.as_bytes()).map_err(|e| e.to_string())?;
+        manifest += &crate::chart::manifest(&folder);
+    }
     let mut com = CommonStyles::default();
     let content = content(p, &mut com, &media, &sizes, drawing);
     let styles = styles(p, &mut com, &media, &sizes, drawing);
@@ -830,6 +836,7 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
                 let _ = write!(o, "<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>");
             }
             Kind::Table(t) => table(o, t, ctx),
+            Kind::Chart(i) => o.push_str(&super::charts::object(*i)),
             _ => {
                 o.push_str("<draw:text-box>");
                 if !f.empty {
@@ -889,6 +896,10 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
             let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>", position(&Rect { rot: 0., ..f.bbox }));
             table(o, t, ctx);
             let _ = write!(o, "{description}</draw:frame>");
+        }
+        Kind::Chart(i) => {
+            let est = ctx.auto.set("graphic", "gr", " style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/>".into());
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{}{description}</draw:frame>", position(&Rect { rot: 0., ..f.bbox }), super::charts::object(*i));
         }
         Kind::Connector(prst) => {
             if f.line.is_none() {

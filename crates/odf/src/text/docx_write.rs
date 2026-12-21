@@ -90,6 +90,7 @@ struct DocxWriter<'a> {
     /// Relationships of the footnotes and endnotes (their images and links).
     notes_rels: Rels,
     endnotes_rels: Rels,
+    charts: Vec<Chart>,
 }
 
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
@@ -114,6 +115,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         even_pages: d.sections.iter().any(|s| s.page.header.even_pages.is_some() || s.page.footer.even_pages.is_some()),
         notes_rels: Rels::default(),
         endnotes_rels: Rels::default(),
+        charts: vec![],
     };
     e.assign_ids();
     let styles = e.styles();
@@ -209,6 +211,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         }
         parts.push((format!("word/{name}"), xml.into_bytes()));
     }
+    let books = super::charts::docx_parts(std::mem::take(&mut e.charts), &mut kinds, &mut parts);
     let mut exts = std::collections::BTreeSet::new();
     for (i, (n, b)) in d.media.iter().enumerate() {
         if e.used.contains(&i) {
@@ -228,6 +231,9 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     core.push_str("</cp:coreProperties>");
     parts.push(("docProps/core.xml".into(), core.into_bytes()));
     let mut ct = format!("{X}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>");
+    if books {
+        ct.push_str(crate::chart::BOOK_TYPE);
+    }
     for x in exts {
         let m = match x.as_str() {
             "jpg" | "jpeg" => "image/jpeg",
@@ -724,6 +730,13 @@ impl DocxWriter<'_> {
                 }
                 Ins::Image(im) => {
                     let x = self.image(im, rels);
+                    self.run(o, "", &x);
+                }
+                Ins::Chart(c) => {
+                    let rid = rels.set("chart", &format!("charts/chart{}.xml", self.charts.len() + 1), false);
+                    self.charts.push(Chart { xml: c.xml.clone(), book: c.book.clone(), ..Default::default() });
+                    let n = self.docpr;
+                    let x = self.drawing(emu(c.width), emu(c.height), c.anchor.as_ref(), &format!("Gráfico {n}"), &c.description, &super::charts::graphic(&rid));
                     self.run(o, "", &x);
                 }
                 Ins::TextBox(c) => {

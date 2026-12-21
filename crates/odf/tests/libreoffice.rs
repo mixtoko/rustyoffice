@@ -206,3 +206,63 @@ fn libreoffice_numbers_lists_and_headings() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Charts of our ODS seen by LibreOffice: it saves them as XLSX with the same kinds, data, ranges
+/// and places, and back from its own ODS too.
+#[test]
+fn libreoffice_keeps_charts() {
+    use spreadsheet::{edit::Editor, Content, Range, Workbook};
+    if soffice().is_none() {
+        eprintln!("sin LibreOffice: se salta");
+        return;
+    }
+    let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("odf-lo-graficos-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut q = spreadsheet::blank::template("Año 1");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let t = [["Mes", "Luz", "Agua"], ["ene", "3", "1"], ["feb", "5", "2"], ["mar", "4", "6"]];
+    e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).unwrap();
+    // Columns, bars, lines, areas, pie and points.
+    for kind in 0..6 {
+        e.insert_chart(&mut l, 0, Range { f0: 0, c0: 0, f1: 3, c1: 2 }, kind).unwrap();
+    }
+    let ods = dir.join("own.ods");
+    let r = odf::sheets::from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    std::fs::write(&ods, r.bytes).unwrap();
+    let open = |b: Vec<u8>| Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+    let view = |l: &Workbook| {
+        let mut v: Vec<_> = l.sheets[0].objects.iter().map(|o| {
+            let Content::Chart(g) = &o.content else { panic!("{o:?}") };
+            let g = l.refreshed_chart(g, 0);
+            let s: Vec<_> = g.groups.iter().flat_map(|g| &g.series).map(|s| (s.name.clone(), s.values.clone(), s.xs.clone(), s.refs[2].as_deref().map(|r| r.replace('$', "")))).collect();
+            // Its cell, and its size to a couple of pixels: the height of the rows depends on the font.
+            let (spreadsheet::Anchor::OneCell(p, ..) | spreadsheet::Anchor::TwoCell(p, _)) = &o.anchor;
+            let b = spreadsheet::objects::bbox(&l.sheets[0], &o.anchor);
+            ([p.row as i64, p.col as i64, (b[2] / 2.).round() as i64, (b[3] / 2.).round() as i64], format!("{:?}", g.groups[0].kind), s)
+        }).collect();
+        v.sort_by_key(|x| x.0[0]);
+        v
+    };
+    let expected = view(&l);
+    assert_eq!(expected.len(), 6);
+    let compare = |n: &str, v: Vec<([i64; 4], String, Vec<_>)>| {
+        assert_eq!(v.len(), 6, "{n}");
+        for (a, b) in expected.iter().zip(&v) {
+            // In XLSX the width goes in columns, measured with another font.
+            let same = |i: usize| (a.0[i] - b.0[i]).abs() <= 1 || i == 2 && n == "xlsx";
+            assert!((0..4).all(same), "{n}: {:?} {:?}", a.0, b.0);
+            assert_eq!((&a.1, &a.2), (&b.1, &b.2), "{n}");
+        }
+    };
+    compare("own", view(&open(odf::sheets::to_xlsx(&std::fs::read(&ods).unwrap()).unwrap().bytes)));
+    let xlsx = convert(&dir, "xlsx:Calc MS Excel 2007 XML", &[&ods]).remove(0);
+    compare("xlsx", view(&open(std::fs::read(xlsx).unwrap())));
+    let theirs = convert(&dir, "ods:calc8", &[&ods]).remove(0);
+    let r = odf::sheets::to_xlsx(&std::fs::read(theirs).unwrap()).unwrap();
+    assert!(r.warnings.is_empty(), "{:?}", r.warnings);
+    compare("ods", view(&open(r.bytes)));
+    let _ = std::fs::remove_dir_all(&dir);
+}

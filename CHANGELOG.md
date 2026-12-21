@@ -64,9 +64,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - LibreOffice's keyboard shortcuts in each interface language: in English Ctrl+N is now New and
   Ctrl+K a hyperlink (before, bold and italic). Spanish keeps its own, or takes LibreOffice's in
   Preferences. Help > Keyboard Shortcuts lists them, and menus and tooltips show the real ones.
+- Charts are kept as real, editable charts in ODS, ODT and ODP, in both directions: type, series,
+  ranges, titles, axes, legend, labels, colours, position and size. In ODS they follow the cells.
 - Old `.doc`, `.xls` and `.ppt` files with a password open with it (XOR, RC4 and RC4 CryptoAPI) and
   are saved in the modern format, encrypted with the same password. Workbooks with Excel's default
-  password open without asking.
+  password (`.xls` and `.xlsx`) open without asking.
+- "Password to modify" and "read-only recommended" are honoured in Word, Excel, PowerPoint and
+  OpenDocument files: they open read-only until unlocked, and can be set or removed when saving.
+- Recovery copies and autosave work for documents with a password, encrypted with it.
 - Screen readers through AccessKit: Orca on Linux, NVDA and Narrator on Windows, VoiceOver on
   macOS, built only when a reader asks. Menus, toolbars, tabs, status bar, dialogs, the Writer
   page, the active Calc cell and the current slide are exposed; password fields never reveal

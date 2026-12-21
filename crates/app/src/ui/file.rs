@@ -69,6 +69,7 @@ impl App {
             pdf: false,
             props: None,
             password: None,
+            modify: Default::default(),
         });
         self.choose(self.tabs.len() - 1);
     }
@@ -107,17 +108,24 @@ impl App {
             self.notify("No hay cambios que guardar");
             return self.after();
         }
-        if stamp(&p.path) != p.stamp {
-            let text = if p.path.exists() { "Otro programa ha cambiado el archivo" } else { "El archivo ya no está en su sitio" };
-            self.prompt = Some(Prompt {
-                de: Some(p.id),
-                text: text.into(),
-                detail: "Si lo sobrescribes se pierde lo que tenga ahora.".into(),
-                buttons: vec![("Sobrescribir", Action::Overwrite), ("Guardar como…", Action::SaveAs), ("Cancelar", Action::Cancelled)],
-            });
+        let path = p.path.clone();
+        if self.changed_outside(Action::Overwrite, Action::SaveAs) {
             return None;
         }
-        self.write_to(p.path.clone())
+        self.write_to(path)
+    }
+    /// Before writing over the file of the current tab: if it is not the one that was read, asks,
+    /// and the answers go on with what was being done. `true`: asked, nothing to do yet.
+    pub(super) fn changed_outside(&mut self, overwrite: Action, elsewhere: Action) -> bool {
+        let Some(p) = self.tabs.get(self.current).filter(|p| stamp(&p.path) != p.stamp) else { return false };
+        let text = if p.path.exists() { "Otro programa ha cambiado el archivo" } else { "El archivo ya no está en su sitio" };
+        self.prompt = Some(Prompt {
+            de: Some(p.id),
+            text: text.into(),
+            detail: "Si lo sobrescribes se pierde lo que tenga ahora.".into(),
+            buttons: vec![("Sobrescribir", overwrite), ("Guardar como…", elsewhere), ("Cancelar", Action::Cancelled)],
+        });
+        true
     }
     pub(super) fn save_as(&mut self) -> Option<WindowCommand> {
         if !self.confirm_cell(0, 0) {
@@ -196,12 +204,13 @@ impl App {
     pub(super) fn write_to(&mut self, path: PathBuf) -> Option<WindowCommand> {
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let following = std::mem::replace(&mut self.following, After::Nothing);
-        if !self.can_edit() {
+        if self.lock_refuses(&path) || !self.load_editing() {
             return None;
         }
         let output = self.data.output.clone();
-        let key = self.take_pending_password();
+        let (key, chosen) = self.take_pending_password();
         let p = self.tabs.get_mut(self.current)?;
+        let mut wanted = p.modify.for_save(chosen);
         let key = crate::encrypted::for_save(key, p.password.as_ref(), &path).map_err(|e| p.note = Some(trf!("No se ha guardado: {}", e))).ok()?;
         let mut lost = vec![];
         let r = (|| -> Result<bool, String> {
@@ -234,6 +243,7 @@ impl App {
             };
             let b;
             (b, lost) = super::tools::properties::for_saving(&path, &p.path, p.props.as_ref().map(|x| &x.0), ooxml)?;
+            let b = super::modify::write(b, &mut wanted, &mut lost)?;
             let b = crate::encrypted::seal(key.as_ref(), b)?;
             ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
             Ok(true)
@@ -245,6 +255,7 @@ impl App {
                 p.stamp = stamp(&path);
                 crate::encrypted::saved(&p.path, &path, key.as_ref());
                 p.password = key;
+                p.modify.saved(wanted);
                 p.note = Some(match crate::formats::warn_once(&path, &lost) {
                     Some(a) => trf!("Guardado, aunque puede faltar algo: {}", a),
                     None => "Guardado".into(),
@@ -261,10 +272,12 @@ impl App {
             Ok(false) => {
                 let what = if matches!(p.view, View::Word(_)) { "del documento" } else { "de esta hoja" };
                 p.note = Some(trf!("Copia {} guardada en {}", crate::lang::tr(what), name));
+                p.leave_editing();
                 None
             }
             Err(e) => {
                 p.note = Some(trf!("No se ha guardado: {}", e));
+                p.leave_editing();
                 None
             }
         }
@@ -331,6 +344,14 @@ impl App {
     }
     /// Prepares the current tab for editing. If that is not possible, explains why.
     pub(super) fn can_edit(&mut self) -> bool {
+        if let Err(e) = self.check_lock() {
+            self.notify(e);
+            return false;
+        }
+        self.load_editing()
+    }
+    /// The same for what only reads it (saving a copy): also if it was opened read-only.
+    pub(super) fn load_editing(&mut self) -> bool {
         let Some(p) = self.tabs.get_mut(self.current) else { return false };
         if p.is_loading {
             p.note = Some("Espera a que termine de leerse para editar".into());
@@ -368,14 +389,14 @@ impl App {
                 }
                 true
             }
-            View::Word(_) => match self.prepare_word() {
+            View::Word(_) => match self.load_word() {
                 Ok(()) => true,
                 Err(e) => {
                     self.notify(e);
                     false
                 }
             },
-            View::Slides(_) => match self.prepare_slides() {
+            View::Slides(_) => match self.load_slides() {
                 Ok(()) => true,
                 Err(e) => {
                     self.notify(e);

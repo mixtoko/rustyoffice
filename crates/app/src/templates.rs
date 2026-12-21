@@ -190,7 +190,7 @@ fn kinds(b: Vec<u8>, de: &str, a: &str) -> Result<Vec<u8>, String> {
 pub fn to_document(b: Vec<u8>, ext: &str) -> Result<(Vec<u8>, &'static str), String> {
     let ext = ext.to_ascii_lowercase();
     if let Some(c) = TEMPLATE_TYPES.iter().find(|c| c.0 == ext || c.1 == ext) {
-        return Ok((kinds(b, c.2, c.3)?, c.1));
+        return Ok((crate::modify::strip(kinds(b, c.2, c.3)?), c.1));
     }
     let r = match ext.as_str() {
         "ott" | "odt" => odf::text::to_docx(&b).map(|c| (c.bytes, "docx")),
@@ -204,7 +204,7 @@ pub fn to_document(b: Vec<u8>, ext: &str) -> Result<(Vec<u8>, &'static str), Str
 pub fn to_template(b: Vec<u8>, ext: &str) -> Result<(Vec<u8>, &'static str), String> {
     let ext = ext.to_ascii_lowercase();
     let c = TEMPLATE_TYPES.iter().find(|c| c.1 == ext || c.0 == ext).ok_or("este documento no se puede guardar como plantilla")?;
-    Ok((kinds(b, c.3, c.2)?, c.0))
+    Ok((crate::modify::strip(kinds(b, c.3, c.2)?), c.0))
 }
 
 // ---------- Dates ----------

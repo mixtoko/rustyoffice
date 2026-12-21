@@ -32,6 +32,9 @@ pub struct Info {
     pub date: u64,
     /// Date and size of the original when it was read, so changes from another program are not overwritten.
     pub stamp: Option<(SystemTime, u64)>,
+    /// The copy is encrypted with the password of the document; and whether its OpenDocument
+    /// file was encrypted as a whole package.
+    pub protected: Option<bool>,
 }
 impl Info {
     fn text(&self) -> String {
@@ -48,6 +51,9 @@ impl Info {
         if let Some((t, n)) = self.stamp {
             let d = t.duration_since(UNIX_EPOCH).unwrap_or_default();
             a.set("sello", format!("{} {} {n}", d.as_secs(), d.subsec_nanos()));
+        }
+        if let Some(whole) = self.protected {
+            a.set("cifrada", if whole { "entera" } else { "si" });
         }
         a.text()
     }
@@ -70,7 +76,8 @@ impl Info {
             let (s, ns, n) = (v.next()??, v.next()??, v.next()??);
             Some((UNIX_EPOCH + Duration::new(s, ns.min(999_999_999) as u32), n))
         });
-        Some(Info { path, title: a.value("titulo").unwrap_or("Sin título").to_string(), ext, date: a.value("fecha").and_then(|f| f.parse().ok()).unwrap_or(0), stamp })
+        let protected = a.value("cifrada").map(|v| v == "entera");
+        Some(Info { protected, path, title: a.value("titulo").unwrap_or("Sin título").to_string(), ext, date: a.value("fecha").and_then(|f| f.parse().ok()).unwrap_or(0), stamp })
     }
 }
 
@@ -155,7 +162,13 @@ impl Store {
         self.alive.contains(&id)
     }
     /// Copy of a document. It replaces the previous one of the same document.
+    #[cfg(test)]
     pub fn save(&mut self, id: u64, info: Info, b: Vec<u8>) {
+        self.save_with(id, info, b, Some);
+    }
+    /// The same, with one more step before the disk, in the thread that writes (encrypting it).
+    /// Without a result nothing is written.
+    pub fn save_with(&mut self, id: u64, info: Info, b: Vec<u8>, finish: impl FnOnce(Vec<u8>) -> Option<Vec<u8>> + Send + 'static) {
         let session = (!self.session).then(|| (self.session_file(), format!("pid={}\ninicio={}\n", self.pid, self.start)));
         self.session = true;
         self.alive.insert(id);
@@ -168,6 +181,11 @@ impl Store {
             }
             if let Some((r, s)) = session {
                 let _ = write_atomic(&r, s.as_bytes());
+            }
+            let Some(b) = finish(b) else { return };
+            // Closed while that was being done: it is not written any more.
+            if closed.load(Relaxed) {
+                return;
             }
             // The info file goes afterwards: a copy without an info file is not offered.
             if write_atomic(&copy, &b).is_ok() {
@@ -336,13 +354,17 @@ mod tests {
         pid
     }
     fn info(path: &str, ext: &str) -> Info {
-        Info { path: path.into(), title: "Carta.docx".into(), ext: ext.into(), date: now(), stamp: Some((UNIX_EPOCH + Duration::new(1_700_000_000, 5), 42)) }
+        Info { path: path.into(), title: "Carta.docx".into(), ext: ext.into(), date: now(), stamp: Some((UNIX_EPOCH + Duration::new(1_700_000_000, 5), 42)), protected: None }
     }
 
     #[test]
     fn info_round_trip() {
         let i = info("/home/x/Documentos/carta=1.docx", "docx");
-        assert_eq!(Info::parse(&i.text()), Some(i));
+        assert_eq!(Info::parse(&i.text()), Some(i.clone()));
+        for whole in [false, true] {
+            let i = Info { protected: Some(whole), ..i.clone() };
+            assert_eq!(Info::parse(&i.text()), Some(i));
+        }
         // A name with line breaks or bytes that are not UTF-8.
         #[cfg(unix)]
         {

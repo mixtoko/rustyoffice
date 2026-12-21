@@ -269,7 +269,9 @@ impl App {
                 Place::Slide { i, misspelling, pos }
             }
             Place::Notes { i, a, b } => {
-                let _ = self.prepare_slides();
+                if self.prepare_slides().is_err() {
+                    return Place::Notes { i, a, b };
+                }
                 if let Some(v) = self.slides() {
                     if (v.current == i || v.go_to(i).is_ok()) && v.notes_field.is_none() {
                         v.leave_text();

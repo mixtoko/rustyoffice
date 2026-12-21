@@ -633,6 +633,87 @@ fn images_round_trip() {
     assert_eq!(images(&l2), 2);
 }
 
+/// A chart of LibreOffice in each kind of anchor: it is read, with its ranges, and saved again.
+#[test]
+fn charts_round_trip() {
+    use spreadsheet::{Anchor, Content};
+    let chart = |range: &str| {
+        format!(
+            r##"<?xml version="1.0" encoding="UTF-8"?><office:document-content {NS} xmlns:chart="urn:oasis:names:tc:opendocument:xmlns:chart:1.0"><office:automatic-styles><style:style style:name="s" style:family="chart"><style:graphic-properties draw:fill-color="#123456"/></style:style></office:automatic-styles><office:body><office:chart><chart:chart xlink:href=".." chart:class="chart:bar"><chart:title><text:p>Ventas</text:p></chart:title><chart:plot-area><chart:axis chart:dimension="x" chart:name="primary-x"><chart:categories table:cell-range-address="H.A2:H.A4"/></chart:axis><chart:axis chart:dimension="y" chart:name="primary-y"/><chart:series chart:style-name="s" chart:values-cell-range-address="{range}" chart:label-cell-address="H.B1:H.B1" chart:class="chart:bar"/></chart:plot-area><table:table table:name="local-table"><table:table-header-rows><table:table-row><table:table-cell/><table:table-cell><text:p>Viejo</text:p><draw:g><svg:desc>H.B1:H.B1</svg:desc></draw:g></table:table-cell></table:table-row></table:table-header-rows><table:table-rows><table:table-row><table:table-cell><text:p>x</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="99"><text:p>99</text:p><draw:g><svg:desc>{range}</svg:desc></draw:g></table:table-cell></table:table-row></table:table-rows></table:table></chart:chart></office:chart></office:body></office:document-content>"##
+        )
+    };
+    let frame = |n: &str, more: &str| format!(r#"<draw:frame draw:name="{n}" svg:width="6cm" svg:height="4cm" svg:x="1cm" svg:y="0.5cm"{more}><draw:object xlink:href="./{n}"/><draw:image xlink:href="./ObjectReplacements/{n}"/></draw:frame>"#);
+    let row = |a: &str, b: &str, more: &str| format!(r#"<table:table-row table:style-name="r"><table:table-cell office:value-type="string"><text:p>{a}</text:p></table:table-cell><table:table-cell office:value-type="float" office:value="{b}"/>{more}</table:table-row>"#);
+    let body = format!(
+        r#"<table:table table:name="H"><table:shapes>{}</table:shapes><table:table-row table:style-name="r"><table:table-cell/><table:table-cell office:value-type="string"><text:p>Total</text:p></table:table-cell><table:table-cell table:number-columns-spanned="2">{}</table:table-cell><table:covered-table-cell>{}</table:covered-table-cell></table:table-row>{}{}{}</table:table>"#,
+        frame("Page chart", ""),
+        frame("Object 1", r#" table:end-cell-address="H.F6" table:end-x="1cm" table:end-y="0cm""#),
+        frame("Object 2", ""),
+        row("Ene", "3", ""),
+        row("Feb", "5", ""),
+        row("Mar", "4", "")
+    );
+    let auto = r#"<style:style style:name="r" style:family="table-row"><style:table-row-properties style:row-height="2cm" style:use-optimal-row-height="false"/></style:style>"#;
+    let mut q = Package::from_bytes(ods(auto, &body, "", "")).unwrap();
+    for n in ["Page chart", "Object 1", "Object 2"] {
+        q.set(&format!("{n}/content.xml"), chart("H.B2:H.B4").into_bytes());
+    }
+    let check = |x: &crate::Converted| {
+        assert!(x.warnings.is_empty(), "{:?}", x.warnings);
+        let l = workbook(&x.bytes);
+        let v = &l.sheets[0].objects;
+        assert_eq!(v.len(), 3);
+        for o in v {
+            let Content::Chart(g) = &o.content else { panic!("{o:?}") };
+            assert_eq!(g.title.as_deref(), Some("Ventas"));
+            // What the cells say, not the old copy.
+            let g = l.refreshed_chart(g, 0);
+            let s = &g.groups[0].series[0];
+            assert_eq!((s.name.as_str(), s.color, &s.categories[..], &s.values[..]), ("Total", Some(0x123456), &["Ene".to_string(), "Feb".into(), "Mar".into()][..], &[Some(3.), Some(5.), Some(4.)][..]));
+        }
+        let near = |a: f64, b: f64| (a - b).abs() < 0.6;
+        let px = 96. / 2.54;
+        let find = |f: &dyn Fn(&Anchor) -> bool| v.iter().any(|o| f(&o.anchor));
+        assert!(find(&|a| matches!(a, Anchor::TwoCell(a, b) if (a.row, a.col, b.row, b.col) == (0, 2, 5, 5) && near(a.dx, px) && near(a.dy, px / 2.) && near(b.dx, px) && near(b.dy, 0.))), "{v:?}");
+        assert!(find(&|a| matches!(a, Anchor::OneCell(a, w, h) if (a.row, a.col) == (0, 3) && near(a.dx, px) && near(*w, 6. * px) && near(*h, 4. * px))), "{v:?}");
+        // Fixed on the sheet, from its corner.
+        assert!(v.iter().any(|o| { let b = spreadsheet::objects::bbox(&l.sheets[0], &o.anchor); near(b[0], px) && near(b[1], px / 2.) }), "{v:?}");
+    };
+    let x = to_xlsx(&q.write().unwrap()).unwrap();
+    check(&x);
+    let o = from_xlsx(&x.bytes).unwrap();
+    assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+    check(&to_xlsx(&o.bytes).unwrap());
+
+    // They are changed like any other, and follow the cells.
+    use spreadsheet::edit_chart::{data_of, ChartChange};
+    let mut q = Package::from_bytes(to_xlsx(&o.bytes).unwrap().bytes).unwrap();
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    let chart = |l: &Workbook, k: usize| match &l.sheets[0].objects[k].content {
+        Content::Chart(g) => l.refreshed_chart(g, 0),
+        x => panic!("{x:?}"),
+    };
+    assert_eq!(data_of(&chart(&l, 0)).map(|d| d.1), spreadsheet::Range::read("A1:B4"));
+    for k in 0..3 {
+        e.edit_chart(&mut l, 0, k, ChartChange { title: Some(format!("Nuevo {k}")), colors: vec![(0, 0xABCDEF)], ..Default::default() }).unwrap();
+        e.move_object(&mut l, 0, k, [400., 50. + 300. * k as f64, 320., 240.]).unwrap();
+    }
+    e.write(&mut l, 0, vec![(1, 1, "30".into())]).unwrap();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let l = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    let mut seen: Vec<_> = (0..3).map(|k| {
+        let g = chart(&l, k);
+        let s = &g.groups[0].series[0];
+        assert_eq!((s.color, &s.values[..]), (Some(0xABCDEF), &[Some(30.), Some(5.), Some(4.)][..]));
+        let b = spreadsheet::objects::bbox(&l.sheets[0], &l.sheets[0].objects[k].anchor);
+        assert!((b[0] - 400.).abs() < 1.5 && (b[2] - 320.).abs() < 1.5 && (b[3] - 240.).abs() < 1.5, "{b:?}");
+        g.title.unwrap()
+    }).collect();
+    seen.sort();
+    assert_eq!(seen, ["Nuevo 0", "Nuevo 1", "Nuevo 2"]);
+}
+
 /// Sheet and workbook passwords: the ODS key comes back unchanged and the Excel one is recognised.
 #[test]
 fn password_protection() {

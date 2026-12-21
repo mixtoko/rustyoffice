@@ -48,6 +48,8 @@ pub enum Pos {
 #[derive(Debug, Clone, Default)]
 pub struct Chart {
     pub title: Option<String>,
+    /// The title was removed: the name of a single series is not used instead.
+    pub no_title: bool,
     pub groups: Vec<Group>,
     pub legend: Option<Pos>,
     pub cat_title: Option<String>,
@@ -101,7 +103,8 @@ fn title(n: Option<&Node>) -> Option<String> {
     (!s.trim().is_empty()).then(|| s.trim().to_string())
 }
 
-fn points(n: &Node) -> Vec<Option<String>> {
+/// Texts stored for a reference (or written as literals), by position.
+pub fn points(n: &Node) -> Vec<Option<String>> {
     let Some(c) = ["strCache", "numCache", "strLit", "numLit", "multiLvlStrCache"].iter().find_map(|x| n.find(x))
     else {
         return vec![];
@@ -124,7 +127,8 @@ fn points(n: &Node) -> Vec<Option<String>> {
     v
 }
 
-fn numbers(n: &Node) -> Vec<Option<f64>> {
+/// Numbers stored for a reference (or written as literals), by position.
+pub fn numbers(n: &Node) -> Vec<Option<f64>> {
     let Some(c) = n.find("numCache").or_else(|| n.find("numLit")) else { return vec![] };
     let total = c.child("ptCount").and_then(|p| p.num::<usize>("val")).unwrap_or(0).min(MAX_POINTS);
     let mut v = vec![None; total];
@@ -158,6 +162,7 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
         return g;
     };
     g.title = title(c.child("title"));
+    g.no_title = c.child("title").is_none() && c.child("autoTitleDeleted").is_some_and(Node::active);
     g.legend = c.child("legend").map(|l| match l.child("legendPos").and_then(|p| p.attr("val")) {
         Some("l") => Pos::Left,
         Some("t") => Pos::Top,
@@ -229,6 +234,7 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
                 sp.and_then(|p| p.path(&["ln", "solidFill"]))
                     .and_then(|f| theme.color_dml(f))
                     .or_else(|| color_of(s.path(&["marker", "spPr"]), theme))
+                    .or_else(|| color_of(sp, theme))
             } else {
                 color_of(sp, theme)
             };
