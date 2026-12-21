@@ -119,7 +119,9 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     let end = body.child("w:sectPr");
     let s = l.section(end, std::mem::take(&mut blocks), &mut headers);
     l.doc.sections.push(s);
+    let color = root.child("w:background").and_then(|b| b.attr("w:color")).filter(|c| c.len() == 6 && c.bytes().all(|b| b.is_ascii_hexdigit()));
     for s in &mut l.doc.sections {
+        s.page.background = color.map(|c| c.to_ascii_uppercase());
         super::typography::join_drop_caps(&mut s.blocks);
     }
     Ok(l.doc)

@@ -69,6 +69,11 @@ impl Rels {
     }
 }
 
+/// Colour of the pages. In a DOCX all have the same.
+fn page_color(d: &Doc) -> Option<&String> {
+    d.sections.iter().find_map(|s| s.page.background.as_ref())
+}
+
 struct DocxWriter<'a> {
     d: &'a Doc,
     ids: HashMap<String, String>,
@@ -143,7 +148,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             body.push_str(&sect);
         }
     }
-    let document = format!("{X}<w:document {NAMESPACES}><w:body>{body}</w:body></w:document>");
+    let document = format!("{X}<w:document {NAMESPACES}>{}<w:body>{body}</w:body></w:document>", page_color(d).map(|c| format!("<w:background w:color=\"{c}\"/>")).unwrap_or_default());
     let mut parts: Vec<(String, Vec<u8>)> = vec![];
     let mut kinds = String::new();
     let overlay = |p: &str, t: &str, kinds: &mut String| {
@@ -327,6 +332,9 @@ impl DocxWriter<'_> {
 
     fn settings(&self) -> String {
         let mut o = format!("{X}<w:settings {NAMESPACES}>");
+        if page_color(self.d).is_some() {
+            o.push_str("<w:displayBackgroundShape/>");
+        }
         if let Some(m) = &self.d.merge_source {
             let (kind, query) = if m.sheet.is_empty() { ("textFile", format!("SELECT * FROM {}", m.url)) } else { ("native", format!("SELECT * FROM `{}$`", m.sheet)) };
             let _ = write!(o, "<w:mailMerge><w:mainDocumentType w:val=\"formLetters\"/><w:linkToQuery/><w:dataType w:val=\"{kind}\"/><w:query w:val=\"{}\"/><w:dataSource r:id=\"rId1\"/></w:mailMerge>", xml_escape(&query));

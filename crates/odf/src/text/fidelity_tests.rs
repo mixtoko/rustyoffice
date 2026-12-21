@@ -105,3 +105,13 @@ fn a_text_from_word_keeps_its_rules_in_odt() {
     // Without it LibreOffice ignores them all.
     assert!(word.contains("xmlns:ooo="));
 }
+
+#[test]
+fn the_colour_of_the_pages_goes_and_comes_back() {
+    let styles = r##"<style:page-layout style:name="pm1"><style:page-layout-properties fo:page-width="21cm" fo:page-height="29.7cm" fo:background-color="#fffdf5"/></style:page-layout>"##;
+    let d = format!(r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.text"><office:automatic-styles>{styles}</office:automatic-styles><office:master-styles><style:master-page style:name="Standard" style:page-layout-name="pm1"/></office:master-styles><office:body><office:text><text:p>a</text:p></office:text></office:body></office:document>"#);
+    let docx = to_docx(d.as_bytes()).unwrap().bytes;
+    assert_eq!(open(&docx).background, Some(0xFFFDF5));
+    let mut q = ooxml::Package::from_bytes(from_docx(&docx).unwrap().bytes).unwrap();
+    assert!(String::from_utf8(q.part("styles.xml").unwrap()).unwrap().contains("fo:background-color=\"#FFFDF5\""));
+}
