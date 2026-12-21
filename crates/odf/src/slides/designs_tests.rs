@@ -44,6 +44,45 @@ fn masters_guides_and_glue_points() {
     let mut e = Editor::new(super::to_pptx(&odp).unwrap().bytes).unwrap();
     assert_eq!(masters(&mut e), ["First", "Second", "Without slides"]);
 }
+/// A deck with fields, imported slides, an album and a summary.
+fn deck() -> Vec<u8> {
+    const PICTURE: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\x00\x04\x00\x00\x00\x02\x08\x02\x00\x00\x00\xf0\xca\xea\x34\x00\x00\x00\x10\x49\x44\x41\x54\x78\x9c\x63\x38\x11\x25\x07\x47\x0c\xc8\x1c\x00\x87\x6a\x0a\x01\x18\xa4\xbd\x0e\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
+    let mut from = Editor::new(sample().0).unwrap();
+    let mut e = Editor::blank();
+    let made = e.import_slides(&mut from, &[1], 1, true).unwrap();
+    assert_eq!(made, [1]);
+    for (k, (_, f)) in TextField::ALL.into_iter().enumerate() {
+        let t = e.insert_text_box(0, [20., 20. + 60. * k as f32, 300., 40.]).unwrap();
+        e.insert_field(0, t, 0, BodyPos::default(), BodyPos::default(), f, &[]).unwrap();
+    }
+    let pictures = (0..3).map(|k| AlbumPicture { bytes: PICTURE.to_vec(), ext: "png".into(), size: (4, 2), name: format!("Picture {k}") }).collect();
+    e.photo_album(1, pictures, 2, true).unwrap();
+    e.new_slide(Some(3), 1).unwrap();
+    let title = e.draw(4, &mut render::Fonts::default()).unwrap().1[0].id;
+    e.write(4, title, 0, BodyPos::default(), BodyPos::default(), "Last one", &[]).unwrap();
+    e.summary(&[4], "Summary").unwrap();
+    e.bytes().unwrap()
+}
+#[test]
+fn fields_albums_and_imported_slides() {
+    let kinds = |e: &mut Editor| {
+        let b = e.bytes().unwrap();
+        let mut p = ooxml::Package::from_bytes(b).unwrap();
+        let x = String::from_utf8(p.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+        ["slidenum", "datetime1\"", "datetime10"].map(|k| x.matches(&format!("type=\"{k}")).count())
+    };
+    let b = deck();
+    let mut e = Editor::new(b.clone()).unwrap();
+    let before = (kinds(&mut e), e.num());
+    let mut e = Editor::new(super::to_pptx(&super::from_pptx(&b).unwrap().bytes).unwrap().bytes).unwrap();
+    assert_eq!((kinds(&mut e), e.num()), before);
+    // Each layout in use is a master page of ODF; they do not grow any more after that.
+    let n = masters(&mut e).len();
+    let again = super::to_pptx(&super::from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes;
+    assert_eq!(masters(&mut Editor::new(again).unwrap()).len(), n);
+    let titles: Vec<String> = (0..e.num()).map(|i| e.title(i)).collect();
+    assert!(titles.contains(&"Summary".into()) && titles.contains(&"Last one".into()), "{titles:?}");
+}
 /// Files to look at in LibreOffice, in the folder `DESIGN_SAMPLES`.
 #[test]
 #[ignore]
@@ -53,4 +92,7 @@ fn write_samples() {
     std::fs::write(format!("{d}/designs.odp"), super::from_pptx(&b).unwrap().bytes).unwrap();
     std::fs::write(format!("{d}/designs.odg"), super::from_pptx_drawing(&b).unwrap().bytes).unwrap();
     std::fs::write(format!("{d}/designs.pptx"), b).unwrap();
+    let b = deck();
+    std::fs::write(format!("{d}/deck.odp"), super::from_pptx(&b).unwrap().bytes).unwrap();
+    std::fs::write(format!("{d}/deck.pptx"), b).unwrap();
 }
