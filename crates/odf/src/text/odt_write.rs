@@ -1260,7 +1260,11 @@ impl OdtWriter<'_> {
             }
             None => extra.push_str(" fo:border=\"none\""),
         }
-        let (st, attrs) = self.frame(c.anchor.as_ref(), &extra);
+        // Without `Frame` behind it LibreOffice takes the box for a drawing, which cannot have
+        // sections: it does not open the document.
+        let (props, attrs) = Self::placement(c.anchor.as_ref());
+        self.frame_style = true;
+        let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {props}{extra}/>"));
         let n = self.next_frame;
         self.next_frame += 1;
         let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Cuadro{n}\"{attrs} svg:width=\"{}\" draw:z-index=\"{n}\"><draw:text-box fo:min-height=\"{}\">", pt(c.width), pt(c.height));
