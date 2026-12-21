@@ -20,7 +20,7 @@ impl App {
             }
         }
         let z = match self.view() {
-            Some(View::Sheet(v)) => v.sheet().map(|h| h.print.area(footer)),
+            Some(View::Sheet(_)) => return self.open_sheet_header(footer),
             Some(View::Word(v)) => v.area(footer),
             _ => None,
         };

@@ -733,4 +733,72 @@ Alguna forma de dibujo no se guarda en ODT.	Alguna forma de dibuix no es guarda 
 Alguna forma de un grupo no se guarda en ODT.	Alguna forma d'un grup no es guarda en ODT.
 Alguna forma de dibujo no se ve.	Alguna forma de dibuix no es veu.
 El documento tiene demasiadas formas: algunas no se ven.	El document té massa formes: algunes no es veuen.
+# Calc: data tools
+Algún dibujo de LibreOffice no se ve.	Algun dibuix del LibreOffice no es veu.
+Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Hi ha operacions múltiples que no es poden traduir: en queda l’últim valor.
+Los grupos de formas de Excel no se guardan en ODS.	Els grups de formes de l’Excel no es desen en ODS.
+El número de intervalos va de 1 a 1000	El nombre d’intervals va d’1 a 1000
+El periodo va de 2 a la cantidad de números	El període va de 2 a la quantitat de nombres
+Hacen falta al menos dos columnas con varios números	Calen almenys dues columnes amb diversos nombres
+Hacen falta al menos dos filas y dos columnas con números	Calen almenys dues files i dues columnes amb nombres
+Hacen falta al menos dos números en cada columna	Calen almenys dos nombres a cada columna
+Hacen falta más filas con datos que variables	Calen més files amb dades que variables
+Los datos no varían: no hay nada que comparar	Les dades no varien: no hi ha res a comparar
+No hay números en esas celdas	No hi ha nombres en aquestes cel·les
+Un CSV solo tiene una hoja: guárdalo como Excel u ODS	Un CSV només té un full: desa’l com a Excel o ODS
+«{}» no varía o depende de las otras variables	«{}» no varia o depèn de les altres variables
+Añade al menos un rango de datos	Afegeix almenys un interval de dades
+Desviación estándar de la población	Desviació estàndard de la població
+El resultado no cabe en la hoja	El resultat no cap al full
+El resultado taparía los datos: elige otro sitio	El resultat taparia les dades: tria un altre lloc
+En {} solo hay títulos	A {} només hi ha títols
+Hay demasiadas celdas con el mismo título para enlazarlas	Hi ha massa cel·les amb el mateix títol per enllaçar-les
+No hay datos que consolidar	No hi ha dades per consolidar
+Son demasiadas celdas para consolidar	Són massa cel·les per consolidar
+Varianza de la población	Variància de la població
+Ahí ya hay una fórmula matricial u otras operaciones múltiples	Aquí ja hi ha una fórmula matricial o unes altres operacions múltiples
+Elige también la fila y la columna con los valores y las fórmulas	Tria també la fila i la columna amb els valors i les fórmules
+Indica al menos una celda de entrada	Indica almenys una cel·la d’entrada
+La fórmula tiene que estar en la esquina de arriba a la izquierda	La fórmula ha de ser a la cantonada de dalt a l’esquerra
+Las celdas de entrada tienen que estar fuera de la tabla	Les cel·les d’entrada han de ser fora de la taula
+Las celdas de entrada tienen que tener valores, no fórmulas	Les cel·les d’entrada han de tenir valors, no fórmules
+Las dos celdas de entrada no pueden ser la misma	Les dues cel·les d’entrada no poden ser la mateixa
+Las fórmulas tienen que estar en la primera columna	Les fórmules han de ser a la primera columna
+Las fórmulas tienen que estar en la primera fila	Les fórmules han de ser a la primera fila
+No hay operaciones múltiples en esas celdas	No hi ha operacions múltiples en aquestes cel·les
+Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Un CSV no desa operacions múltiples: desa’l com a Excel o ODS
+Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Hi ha una altra columna amb un filtre especial (per data, per sobre de la mitjana…) que aquí no se sap aplicar
+Debajo de los títulos de los criterios tiene que haber condiciones	A sota dels títols dels criteris hi ha d’haver condicions
+La copia no puede caer encima de los datos	La còpia no pot caure a sobre de les dades
+Los títulos de los criterios tienen que ser los de los datos	Els títols dels criteris han de ser els de les dades
+No cabe en la hoja a partir de esa celda	No cap al full a partir d’aquesta cel·la
+El escenario está vacío	L’escenari és buit
+Escribe un nombre para el escenario	Escriu un nom per a l’escenari
+La hoja no tiene escenarios	El full no té escenaris
+Ya hay demasiados escenarios	Ja hi ha massa escenaris
+Un escenario guarda entre 1 y {} celdas	Un escenari desa entre 1 i {} cel·les
+{} tiene una fórmula: un escenario guarda valores	{} té una fórmula: un escenari desa valors
+Eso no es una forma	Això no és una forma
+Un CSV no guarda formas: guárdalo como Excel u ODS	Un CSV no desa formes: desa’l com a Excel o ODS
+Ya hay demasiados objetos en la hoja	Ja hi ha massa objectes al full
+Con los valores de ahora la fórmula da error: empieza con otros	Amb els valors d’ara la fórmula dona error: comença amb uns altres
+Con números enteros el modelo tiene que ser lineal	Amb nombres enters el model ha de ser lineal
+El modelo no es lineal: elige el método no lineal	El model no és lineal: tria el mètode no lineal
+Indica las celdas que pueden cambiar	Indica les cel·les que poden canviar
+La celda objetivo tiene que tener una fórmula	La cel·la objectiu ha de tenir una fórmula
+La solución está vacía	La solució és buida
+Las celdas que cambian tienen que tener valores, no fórmulas	Les cel·les que canvien han de tenir valors, no fórmules
+Los dos lados de una condición tienen que tener las mismas celdas	Els dos costats d’una condició han de tenir les mateixes cel·les
+No hay límite: el resultado puede ser tan grande como se quiera	No hi ha límit: el resultat pot ser tan gran com es vulgui
+No hay ningún valor que cumpla todas las condiciones	Cap valor no compleix totes les condicions
+No se han encontrado valores que cumplan todas las condiciones	No s’han trobat valors que compleixin totes les condicions
+Se tarda demasiado en encontrar la solución	Es triga massa a trobar la solució
+Solo pueden ser enteras o binarias las celdas que cambian	Només les cel·les que canvien poden ser enteres o binàries
+Hay {} celdas para {} filas y {} columnas de datos	Hi ha {} cel·les per a {} files i {} columnes de dades
+Los minigráficos van en una fila o en una columna de celdas	Els minigràfics van en una fila o en una columna de cel·les
+No hay minigráficos en esas celdas	No hi ha minigràfics en aquestes cel·les
+Para una sola celda, los datos tienen que ser una fila o una columna	Per a una sola cel·la, les dades han de ser una fila o una columna
+Son demasiados minigráficos	Són massa minigràfics
+no se puede escribir	no es pot escriure
+Un CSV solo guarda valores: guárdalo como Excel u ODS	Un CSV només desa valors: desa’l com a Excel o ODS
 las formas libres se ven como rectángulos	les formes lliures es veuen com a rectangles

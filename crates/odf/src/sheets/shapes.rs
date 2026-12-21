@@ -1,0 +1,346 @@
+//! Shapes over the cells: from `xdr:sp` and `xdr:cxnSp` to `draw:custom-shape` and `draw:line`,
+//! and back.
+use super::{color_hex, escaped, points, short};
+use crate::slides::outlines;
+use ooxml::theme::{Color, Theme};
+use ooxml::xml::Node;
+use std::fmt::Write;
+
+const DML: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const EMU: f64 = 12_700.;
+/// The tip of the lines with an arrow.
+pub const MARKER: &str = "<draw:marker draw:name=\"Arrow\" svg:viewBox=\"0 0 20 30\" svg:d=\"M10 0l-10 30h20z\"/>";
+
+fn cm(pt: f64) -> String {
+    format!("{}cm", short(pt / 72. * 2.54))
+}
+fn hex(c: Color) -> String {
+    format!("#{:06x}", c & 0xFFFFFF)
+}
+fn yes(n: Option<&Node>, k: &str) -> bool {
+    n.and_then(|n| n.attr(k)).is_some_and(|v| v == "1" || v == "true")
+}
+
+/// Where a shape goes, in points from its cell or from the corner of the sheet.
+pub struct Spot {
+    pub at: (f64, f64),
+    pub size: (f64, f64),
+    /// Attributes with the cell where it ends.
+    pub end: String,
+    pub index: usize,
+}
+
+/// The shape in ODF, and the automatic styles it needs, whose names start with `sh` and its index.
+pub fn odf(x: &Node, theme: &Theme, name: &str, p: &Spot) -> (String, String) {
+    let sp = x.child("spPr");
+    let ln = sp.and_then(|s| s.child("ln"));
+    let solid = |n: Option<&Node>| n.and_then(|s| s.child("solidFill")).and_then(|f| theme.color_dml(f));
+    let none = |n: Option<&Node>| n.is_some_and(|s| s.child("noFill").is_some());
+    let of_style = |k: &str| x.path(&["style", k]).filter(|r| r.attr("idx") != Some("0")).and_then(|f| theme.color_dml(f));
+    let gradient = sp.and_then(|s| s.path(&["gradFill", "gsLst", "gs"])).and_then(|f| theme.color_dml(f));
+    let prst = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst"));
+    let straight = matches!(prst, Some("line" | "straightConnector1"));
+    let line = x.is("cxnSp") || straight;
+    let fill = if none(sp) || line { None } else { solid(sp).or(gradient).or_else(|| of_style("fillRef")) };
+    let border = if none(ln) { None } else { solid(ln).or_else(|| of_style("lnRef")).or((ln.is_some() || line).then_some(0)) };
+    let width = ln.and_then(|l| l.num::<f64>("w")).map_or(1., |w| w / EMU).clamp(0., 200.);
+    let head = |k: &str| ln.and_then(|l| l.child(k)).and_then(|h| h.attr("type")).is_some_and(|t| t != "none");
+
+    let id = p.index;
+    let mut g = String::new();
+    match border {
+        Some(c) => {
+            let _ = write!(g, " draw:stroke=\"solid\" svg:stroke-width=\"{}\" svg:stroke-color=\"{}\"", cm(width), hex(c));
+        }
+        None => g += " draw:stroke=\"none\"",
+    }
+    for (k, on) in [("start", head("headEnd")), ("end", head("tailEnd"))] {
+        if on {
+            let _ = write!(g, " draw:marker-{k}=\"Arrow\" draw:marker-{k}-width=\"{}\"", cm((width * 4.).max(6.)));
+        }
+    }
+    match fill {
+        Some(c) => {
+            let _ = write!(g, " draw:fill=\"solid\" draw:fill-color=\"{}\"", hex(c));
+        }
+        None => g += " draw:fill=\"none\"",
+    }
+    let body = x.child("txBody");
+    let place = match body.and_then(|b| b.child("bodyPr")).and_then(|b| b.attr("anchor")) {
+        Some("ctr") => "middle",
+        Some("b") => "bottom",
+        _ => "top",
+    };
+    let _ = write!(g, " draw:textarea-horizontal-align=\"justify\" draw:textarea-vertical-align=\"{place}\" draw:auto-grow-height=\"false\" fo:padding-top=\"0.125cm\" fo:padding-bottom=\"0.125cm\" fo:padding-left=\"0.25cm\" fo:padding-right=\"0.25cm\" fo:wrap-option=\"wrap\"");
+    let mut styles = format!("<style:style style:name=\"sh{id}\" style:family=\"graphic\"><style:graphic-properties{g}/></style:style>");
+
+    let font_color = x.path(&["style", "fontRef"]).and_then(|f| theme.color_dml(f));
+    let mut text = String::new();
+    let mut last = String::new();
+    let mut n = 0;
+    for para in body.into_iter().flat_map(|b| b.all_items("p")).take(2000) {
+        let align = match para.child("pPr").and_then(|p| p.attr("algn")) {
+            Some("ctr") => "center",
+            Some("r") => "end",
+            Some("just") => "justify",
+            _ => "start",
+        };
+        n += 1;
+        let _ = write!(styles, "<style:style style:name=\"sh{id}p{n}\" style:family=\"paragraph\"><style:paragraph-properties fo:text-align=\"{align}\"/></style:style>");
+        let _ = write!(text, "<text:p text:style-name=\"sh{id}p{n}\">");
+        for r in para.children.iter().take(2000) {
+            if r.is("br") {
+                text += "<text:line-break/>";
+                continue;
+            }
+            let Some(t) = r.child("t").map(|t| &t.text) else { continue };
+            let f = r.child("rPr");
+            let mut a = String::new();
+            let _ = write!(a, " fo:font-size=\"{}pt\"", short(f.and_then(|f| f.num::<f64>("sz")).map_or(11., |s| s / 100.).clamp(1., 400.)));
+            let _ = write!(a, " fo:color=\"{}\"", hex(solid(f).or(font_color).unwrap_or(0)));
+            if yes(f, "b") {
+                a += " fo:font-weight=\"bold\"";
+            }
+            if yes(f, "i") {
+                a += " fo:font-style=\"italic\"";
+            }
+            if f.and_then(|f| f.attr("u")).is_some_and(|u| u != "none") {
+                a += " style:text-underline-style=\"solid\" style:text-underline-width=\"auto\" style:text-underline-color=\"font-color\"";
+            }
+            if let Some(face) = f.and_then(|f| f.child("latin")).and_then(|l| l.attr("typeface")).filter(|t| !t.starts_with('+')) {
+                let _ = write!(a, " fo:font-family=\"{}\"", escaped(face));
+            }
+            // Runs that look the same share a style.
+            if a != last {
+                n += 1;
+                let _ = write!(styles, "<style:style style:name=\"sh{id}p{n}\" style:family=\"text\"><style:text-properties{a}/></style:style>");
+                last = a;
+            }
+            let _ = write!(text, "<text:span text:style-name=\"sh{id}p{n}\">");
+            super::write_ods::odf_text(&mut text, t);
+            text += "</text:span>";
+        }
+        last.clear();
+        text += "</text:p>";
+    }
+    let xfrm = sp.and_then(|s| s.child("xfrm"));
+    let (fh, fv) = (yes(xfrm, "flipH"), yes(xfrm, "flipV"));
+    let ((x0, y0), (w, h)) = (p.at, p.size);
+    let who = format!("draw:z-index=\"{id}\" draw:style-name=\"sh{id}\" draw:name=\"{}\"{}", escaped(name), p.end);
+    if line && straight {
+        let (xa, xb) = if fh { (x0 + w, x0) } else { (x0, x0 + w) };
+        let (ya, yb) = if fv { (y0 + h, y0) } else { (y0, y0 + h) };
+        return (format!("<draw:line {who} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\"><text:p/></draw:line>", cm(xa), cm(ya), cm(xb), cm(yb)), styles);
+    }
+    let turn = xfrm.and_then(|f| f.num::<f64>("rot")).map_or(0., |r| r / 60_000. % 360.);
+    let spot = if turn == 0. {
+        format!("svg:x=\"{}\" svg:y=\"{}\"", cm(x0), cm(y0))
+    } else {
+        // Turned around its corner and then moved, so that the centre stays.
+        let a = -turn.to_radians();
+        let (s, c) = a.sin_cos();
+        let (cx, cy) = (w / 2., h / 2.);
+        let (tx, ty) = (x0 + cx - (cx * c + cy * s), y0 + cy - (-cx * s + cy * c));
+        format!("draw:transform=\"rotate ({a}) translate ({} {})\"", cm(tx), cm(ty))
+    };
+    let empty = Node::default();
+    let geometry = outlines::to_odf(sp.unwrap_or(&empty), (w, h), (fh, fv));
+    (format!("<draw:custom-shape {who} svg:width=\"{}\" svg:height=\"{}\" {spot}>{text}{geometry}</draw:custom-shape>", cm(w), cm(h)), styles)
+}
+
+/// A shape read from ODF: its place in points, and its XML with `{who}` where the name goes.
+pub struct Read {
+    pub at: (f64, f64),
+    pub size: (f64, f64),
+    pub xml: String,
+}
+/// Finds a property of a style and its parents: family, name, element and attribute.
+pub type Find<'a> = dyn Fn(&str, &str, &str, &str) -> Option<String> + 'a;
+
+/// `text`: with the pieces of text in order, as `mixed_node` leaves them.
+pub fn xlsx(m: &Node, find: &Find) -> Option<Read> {
+    let pt = |k: &str| m.attr(k).and_then(points).unwrap_or(0.);
+    let style = m.attr("style-name").unwrap_or("");
+    let g = |k: &str| find("graphic", style, "graphic-properties", k);
+    let is_line = m.is("line") || m.is("connector");
+    let (mut at, mut size, mut flip, mut turn) = ((pt("x"), pt("y")), (pt("width").max(0.), pt("height").max(0.)), (false, false), 0.);
+    let geometry = match &*m.name {
+        "custom-shape" => match m.child("enhanced-geometry") {
+            Some(e) => {
+                let (x, f) = outlines::from_odf(e, size);
+                flip = f;
+                x
+            }
+            None => "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>".into(),
+        },
+        "rect" if pt("corner-radius") > 0. => {
+            let k = (pt("corner-radius") / size.0.min(size.1).max(0.1) * 100_000.).clamp(0., 50_000.) as i64;
+            format!("<a:prstGeom prst=\"roundRect\"><a:avLst><a:gd name=\"adj\" fmla=\"val {k}\"/></a:avLst></a:prstGeom>")
+        }
+        "rect" | "text-box" | "frame" => "<a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>".into(),
+        "ellipse" | "circle" if matches!(m.attr("kind"), None | Some("full")) => {
+            if m.attr("width").is_none() {
+                let (rx, ry) = if m.is("circle") { (pt("r"), pt("r")) } else { (pt("rx"), pt("ry")) };
+                (at, size) = ((pt("cx") - rx, pt("cy") - ry), (2. * rx, 2. * ry));
+            }
+            "<a:prstGeom prst=\"ellipse\"><a:avLst/></a:prstGeom>".into()
+        }
+        "line" | "connector" => {
+            let (a, b) = ((pt("x1"), pt("y1")), (pt("x2"), pt("y2")));
+            (at, size) = ((a.0.min(b.0), a.1.min(b.1)), ((a.0 - b.0).abs(), (a.1 - b.1).abs()));
+            flip = (b.0 < a.0, b.1 < a.1);
+            let prst = match m.attr("type") {
+                Some("curve") => "curvedConnector3",
+                Some("standard" | "lines") => "bentConnector3",
+                None if m.is("connector") => "bentConnector3",
+                _ => "straightConnector1",
+            };
+            format!("<a:prstGeom prst=\"{prst}\"><a:avLst/></a:prstGeom>")
+        }
+        "polygon" | "polyline" => outlines::from_points(m.attr("points")?, m.attr("viewBox")?, m.is("polygon"))?,
+        _ => return None,
+    };
+    if let Some(t) = m.attr("transform") {
+        let (a, x, y) = transform(t);
+        // The centre, turned and moved.
+        let (s, c) = a.sin_cos();
+        let (cx, cy) = (at.0 + size.0 / 2., at.1 + size.1 / 2.);
+        at = (cx * c + cy * s + x - size.0 / 2., -cx * s + cy * c + y - size.1 / 2.);
+        turn = (-a.to_degrees()).rem_euclid(360.);
+        if !(0.01..359.99).contains(&turn) {
+            turn = 0.;
+        }
+    }
+    let on = |c: Option<String>| c.as_deref().and_then(color_hex);
+    // A shape with no style of its own has a fill and an outline; a text box has none.
+    let boxed = m.is("text-box") || m.is("frame");
+    let fill = match g("fill").as_deref() {
+        Some("none") => None,
+        None if boxed => None,
+        Some("gradient" | "hatch" | "bitmap") | Some("solid") | None => Some(on(g("fill-color")).unwrap_or_else(|| "729FCF".into())),
+        _ => None,
+    };
+    let solid = |c: &str| format!("<a:solidFill><a:srgbClr val=\"{c}\"/></a:solidFill>");
+    let stroke = match g("stroke").as_deref() {
+        Some("none") => None,
+        None if boxed => None,
+        _ => Some(on(g("stroke-color")).unwrap_or_else(|| "3465A4".into())),
+    };
+    let width = g("stroke-width").and_then(|w| points(&w)).filter(|w| *w > 0.).unwrap_or(0.75).clamp(0., 200.);
+    let tip = |k: &str, tag: &str| if stroke.is_some() && g(k).is_some_and(|v| !v.is_empty()) { format!("<a:{tag} type=\"triangle\"/>") } else { String::new() };
+    let ln = match &stroke {
+        Some(c) => format!("<a:ln w=\"{}\">{}{}{}</a:ln>", (width * EMU) as i64, solid(c), tip("marker-start", "headEnd"), tip("marker-end", "tailEnd")),
+        None => "<a:ln><a:noFill/></a:ln>".into(),
+    };
+    let flag = |on: bool, k: &str| if on { format!(" {k}=\"1\"") } else { String::new() };
+    let rot = if turn == 0. { String::new() } else { format!(" rot=\"{}\"", (turn * 60_000.).round() as i64) };
+    let e = |v: f64| (v.clamp(-1e7, 1e7) * EMU).round() as i64;
+    let sp = format!(
+        "<xdr:spPr xmlns:a=\"{DML}\"><a:xfrm{rot}{}{}><a:off x=\"{}\" y=\"{}\"/><a:ext cx=\"{}\" cy=\"{}\"/></a:xfrm>{geometry}{}{ln}</xdr:spPr>",
+        flag(flip.0, "flipH"),
+        flag(flip.1, "flipV"),
+        e(at.0.max(0.)),
+        e(at.1.max(0.)),
+        e(size.0),
+        e(size.1),
+        if is_line { String::new() } else { fill.map_or("<a:noFill/>".into(), |c| solid(&c)) }
+    );
+    if is_line {
+        return Some(Read { at, size, xml: format!("<xdr:cxnSp macro=\"\"><xdr:nvCxnSpPr>{{who}}<xdr:cNvCxnSpPr/></xdr:nvCxnSpPr>{sp}</xdr:cxnSp>") });
+    }
+    let inner = m.child("text-box").unwrap_or(m);
+    let mut body = String::new();
+    for p in inner.children.iter().filter(|p| p.is("p") || p.is("h")).take(2000) {
+        let ps = p.attr("style-name").unwrap_or("");
+        let align = find("paragraph", ps, "paragraph-properties", "text-align").or_else(|| find("graphic", style, "paragraph-properties", "text-align"));
+        // Without anything said, the text of a shape is centered and that of a box is not.
+        let align = match align.as_deref() {
+            Some("center") => "ctr",
+            Some("end" | "right") => "r",
+            Some("justify") => "just",
+            None if !boxed => "ctr",
+            _ => "l",
+        };
+        let _ = write!(body, "<a:p><a:pPr algn=\"{align}\"/>");
+        let run = |o: &mut String, span: Option<&str>, t: &str| {
+            if t.is_empty() {
+                return;
+            }
+            let of = |k: &str| span.and_then(|s| find("text", s, "text-properties", k)).or_else(|| find("paragraph", ps, "text-properties", k)).or_else(|| find("graphic", style, "text-properties", k));
+            let size = of("font-size").and_then(|s| points(&s)).filter(|s| *s > 0.).unwrap_or(18.).clamp(1., 400.);
+            let _ = write!(o, "<a:r><a:rPr sz=\"{}\"", (size * 100.).round() as i64);
+            if of("font-weight").is_some_and(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600)) {
+                *o += " b=\"1\"";
+            }
+            if of("font-style").is_some_and(|w| w == "italic" || w == "oblique") {
+                *o += " i=\"1\"";
+            }
+            if of("text-underline-style").is_some_and(|w| w != "none") {
+                *o += " u=\"sng\"";
+            }
+            let _ = write!(o, ">{}", solid(&of("color").as_deref().and_then(color_hex).unwrap_or_else(|| "000000".into())));
+            if let Some(f) = of("font-family") {
+                let _ = write!(o, "<a:latin typeface=\"{}\"/>", escaped(f.trim_matches('\'')));
+            }
+            let _ = write!(o, "</a:rPr><a:t>{}</a:t></a:r>", escaped(t));
+        };
+        runs(p, None, &mut |span, t| {
+            for (i, part) in t.split('\n').enumerate() {
+                if i > 0 {
+                    body += "<a:br/>";
+                }
+                run(&mut body, span, part);
+            }
+        });
+        body += "</a:p>";
+    }
+    if body.is_empty() {
+        body += "<a:p/>";
+    }
+    let anchor = match g("textarea-vertical-align").as_deref() {
+        Some("middle" | "center") => "ctr",
+        Some("bottom") => "b",
+        None if !boxed => "ctr",
+        _ => "t",
+    };
+    let xml = format!("<xdr:sp macro=\"\" textlink=\"\"><xdr:nvSpPr>{{who}}<xdr:cNvSpPr{}/></xdr:nvSpPr>{sp}<xdr:txBody><a:bodyPr wrap=\"square\" anchor=\"{anchor}\"/><a:lstStyle/>{body}</xdr:txBody></xdr:sp>", if boxed { " txBox=\"1\"" } else { "" });
+    Some(Read { at, size, xml })
+}
+/// The pieces of a paragraph with the style of their `span`.
+fn runs<'a>(p: &'a Node, span: Option<&'a str>, f: &mut dyn FnMut(Option<&str>, &str)) {
+    let mixed = p.children.iter().any(|h| h.is("#"));
+    for h in &p.children {
+        match &*h.name {
+            "#" => f(span, &h.text),
+            "s" => f(span, &" ".repeat(h.num::<usize>("c").unwrap_or(1).min(1000))),
+            "tab" => f(span, "\t"),
+            "line-break" => f(span, "\n"),
+            "span" => runs(h, h.attr("style-name").or(span), f),
+            _ => runs(h, span, f),
+        }
+    }
+    if !mixed && !p.text.trim().is_empty() {
+        f(span, &p.text);
+    }
+}
+/// Rotation in radians and movement in points of a `draw:transform`.
+fn transform(t: &str) -> (f64, f64, f64) {
+    let (mut a, mut x, mut y) = (0f64, 0f64, 0f64);
+    for op in t.split(')').take(20) {
+        let Some((name, args)) = op.split_once('(') else { continue };
+        let v: Vec<&str> = args.split([' ', ',']).filter(|s| !s.is_empty()).collect();
+        match name.trim().trim_start_matches(',').trim() {
+            "rotate" => {
+                let r = v.first().and_then(|s| s.parse::<f64>().ok()).filter(|r| r.is_finite()).unwrap_or(0.);
+                let (s, c) = r.sin_cos();
+                (a, x, y) = (a + r, x * c + y * s, -x * s + y * c);
+            }
+            "translate" => {
+                x += v.first().and_then(|s| points(s)).unwrap_or(0.);
+                y += v.get(1).and_then(|s| points(s)).unwrap_or(0.);
+            }
+            _ => {}
+        }
+    }
+    (a, x, y)
+}

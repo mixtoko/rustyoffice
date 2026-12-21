@@ -1,0 +1,189 @@
+//! Calc tools of the «Datos» menu that are not panels: page break view, formula tracer and the
+//! menus that lead to the dialogs of `dialog::analysis`, `dialog::drawings` and the like.
+use super::*;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Tool {
+    /// A menu that opens in the place of this one.
+    Menu(Group),
+    BreakView,
+    RemoveBreaks,
+    /// Of the column of a filter: background or letters, and the colour.
+    FilterColor(u32, bool, Option<u32>),
+    AdvancedFilter,
+    AllRows,
+    /// Arrows: to what the formula reads, or to who reads the cell.
+    Trace(bool),
+    TraceError,
+    ClearTraces,
+    Errors,
+    /// Of the list of shapes.
+    Shape(u8),
+    EditShape,
+    /// New ones, or change those of the cell.
+    Sparklines(bool),
+    RemoveSparklines,
+    Consolidate,
+    Scenarios,
+    DataTable,
+    Solver,
+    Analysis,
+    Autoformat,
+}
+/// The menus.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(super) enum Group {
+    Breaks,
+    Filter,
+    Trace,
+    Shapes,
+    Sparklines,
+    Compute,
+}
+
+fn cmd(t: Tool) -> Action {
+    Action::Data(data::DataAction::Tool(t))
+}
+
+impl App {
+    /// Entries of the «Datos» menu.
+    pub(super) fn tool_entries(&mut self) -> Vec<bar::Choice> {
+        let menu = |s: &str, g: Group| op(format!("{} ▸", crate::lang::tr(s)), "", cmd(Tool::Menu(g)));
+        vec![
+            rule(),
+            menu("Más filtros", Group::Filter),
+            menu("Rastrear fórmulas", Group::Trace),
+            menu("Calcular y analizar", Group::Compute),
+            menu("Insertar forma", Group::Shapes),
+            menu("Minigráficos", Group::Sparklines),
+            menu("Saltos de página", Group::Breaks),
+            op("Formato de tabla…", "", cmd(Tool::Autoformat)),
+        ]
+    }
+    fn tool_menu(&mut self, g: Group) {
+        let v = match g {
+            Group::Breaks => {
+                let on = self.sheet_view().is_some_and(|v| v.overlay.breaks);
+                let mut v = vec![op(if on { "Ocultar los saltos de página" } else { "Ver los saltos de página" }, "", cmd(Tool::BreakView))];
+                v.extend(self.break_options());
+                if self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| h.print.breaks != (vec![], vec![])) {
+                    v.push(op("Quitar todos los saltos de página", "", cmd(Tool::RemoveBreaks)));
+                }
+                v
+            }
+            Group::Filter => vec![op("Filtro avanzado…", "", cmd(Tool::AdvancedFilter)), op("Mostrar todas las filas", "", cmd(Tool::AllRows))],
+            Group::Trace => vec![
+                op("Rastrear precedentes", "Mayús+F9", cmd(Tool::Trace(true))),
+                op("Rastrear dependientes", "Mayús+F5", cmd(Tool::Trace(false))),
+                op("Rastrear el error", "", cmd(Tool::TraceError)),
+                op("Quitar las flechas", "", cmd(Tool::ClearTraces)),
+                rule(),
+                op("Errores de la hoja…", "", cmd(Tool::Errors)),
+            ],
+            Group::Shapes => {
+                let mut v: Vec<bar::Choice> = dialog::drawings::SHAPES.iter().enumerate().map(|(k, s)| op(s.0, "", cmd(Tool::Shape(k as u8)))).collect();
+                v.extend([rule(), op("Editar la forma…", "", cmd(Tool::EditShape))]);
+                v
+            }
+            Group::Compute => vec![
+                op("Consolidar…", "", cmd(Tool::Consolidate)),
+                op("Escenarios…", "", cmd(Tool::Scenarios)),
+                op("Operaciones múltiples…", "", cmd(Tool::DataTable)),
+                op("Solver…", "", cmd(Tool::Solver)),
+                rule(),
+                op("Análisis estadístico…", "", cmd(Tool::Analysis)),
+            ],
+            Group::Sparklines => vec![
+                op("Insertar minigráficos…", "", cmd(Tool::Sparklines(false))),
+                op("Cambiar los minigráficos…", "", cmd(Tool::Sparklines(true))),
+                op("Quitar los minigráficos", "", cmd(Tool::RemoveSparklines)),
+            ],
+        };
+        let (x, y) = self.menu_pos;
+        self.open_menu(x, y, v);
+    }
+    /// Named orders of these tools for `--script`.
+    pub(super) fn data_order(&mut self, s: &str) {
+        let t = match s {
+            "breaks" => Tool::BreakView,
+            "precedents" => Tool::Trace(true),
+            "dependents" => Tool::Trace(false),
+            "advanced-filter" => Tool::AdvancedFilter,
+            "errors" => Tool::Errors,
+            "shape" => Tool::Shape(0),
+            "sparklines" => Tool::Sparklines(false),
+            "consolidate" => Tool::Consolidate,
+            "scenarios" => Tool::Scenarios,
+            "data-table" => Tool::DataTable,
+            "solver" => Tool::Solver,
+            "analysis" => Tool::Analysis,
+            "table-look" => Tool::Autoformat,
+            "compute-menu" => Tool::Menu(Group::Compute),
+            _ => return,
+        };
+        self.data_tool(t);
+    }
+    pub(super) fn data_tool(&mut self, t: Tool) {
+        if !self.confirm_cell(0, 0) {
+            return;
+        }
+        let Some((i, r, _)) = self.active() else { return };
+        // The view and the menus work on a sheet that cannot be changed.
+        if !matches!(t, Tool::Menu(_) | Tool::BreakView | Tool::ClearTraces) && !self.can_edit() {
+            return;
+        }
+        match t {
+            Tool::FilterColor(c, background, color) => self.filter_color(c, background, color),
+            Tool::AdvancedFilter => self.open_advanced_filter(),
+            Tool::AllRows => {
+                self.edit(|e, v| e.show_all_rows(&mut v.workbook, i));
+            }
+            Tool::Trace(back) => self.trace(back),
+            Tool::TraceError => self.trace_error(),
+            Tool::ClearTraces => self.clear_traces(),
+            Tool::Errors => self.open_errors(),
+            Tool::Shape(k) => self.insert_shape(k as usize),
+            Tool::EditShape => self.edit_shape(),
+            Tool::Sparklines(change) => self.open_sparklines(change),
+            Tool::RemoveSparklines => {
+                self.edit(|e, v| e.remove_sparklines(&mut v.workbook, i, r));
+            }
+            Tool::Consolidate => self.open_consolidate(),
+            Tool::Scenarios => self.open_scenarios(),
+            Tool::DataTable => self.open_data_table(),
+            Tool::Solver => self.open_solver(),
+            Tool::Analysis => self.open_analysis(),
+            Tool::Autoformat => self.open_autoformat(),
+            Tool::Menu(g) => self.tool_menu(g),
+            Tool::BreakView => {
+                if let Some(v) = self.sheet_view() {
+                    v.show_breaks(!v.overlay.breaks);
+                }
+            }
+            Tool::RemoveBreaks => {
+                self.edit(|e, v| e.remove_breaks(&mut v.workbook, i));
+            }
+        }
+    }
+    /// A page break line is being dragged.
+    pub(super) fn break_drag(&mut self, x: f32, y: f32) -> (bool, Cursor) {
+        let rows = self.sheet_view().and_then(|v| {
+            v.drag_break(x, y);
+            v.overlay.dragged
+        });
+        (true, if rows.is_some_and(|d| d.0) { Cursor::RowResize } else { Cursor::ColResize })
+    }
+    pub(super) fn release_break(&mut self, x: f32, y: f32) {
+        let moved = (x - self.pressed.0).abs() >= 4. || (y - self.pressed.1).abs() >= 4.;
+        let Some((i, ..)) = self.active() else { return };
+        let Some((rows, from, to)) = self.sheet_view().and_then(|v| {
+            v.drag_break(x, y);
+            v.overlay.dragged.take()
+        }) else {
+            return;
+        };
+        if moved {
+            self.edit(|e, v| e.move_break(&mut v.workbook, i, rows, from, to));
+        }
+    }
+}

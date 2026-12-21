@@ -2905,6 +2905,174 @@ no hay páginas impares entre las elegidas	no hi ha pàgines senars entre les tr
 no hay páginas pares entre las elegidas	no hi ha pàgines parells entre les triades
 un archivo PDF/A no puede llevar contraseña	un fitxer PDF/A no pot dur contrasenya
 {} ppp	{} ppp
+# Calc: data tools
+Análisis estadístico…	Anàlisi estadística…
+Calcular y analizar	Calcula i analitza
+Cambiar los minigráficos…	Canvia els minigràfics…
+Consolidar…	Consolida…
+Editar la forma…	Edita la forma…
+Errores de la hoja…	Errors del full…
+Escenarios…	Escenaris…
+Filtro avanzado…	Filtre avançat…
+Formato de tabla…	Format de taula…
+Insertar forma	Insereix una forma
+Insertar minigráficos…	Insereix minigràfics…
+Minigráficos	Minigràfics
+Mostrar todas las filas	Mostra totes les files
+Más filtros	Més filtres
+Ocultar los saltos de página	Amaga els salts de pàgina
+Operaciones múltiples…	Operacions múltiples…
+Quitar las flechas	Treu les fletxes
+Quitar los minigráficos	Treu els minigràfics
+Quitar todos los saltos de página	Treu tots els salts de pàgina
+Rastrear dependientes	Rastreja els dependents
+Rastrear el error	Rastreja l’error
+Rastrear fórmulas	Rastreja fórmules
+Rastrear precedentes	Rastreja els precedents
+Saltos de página	Salts de pàgina
+Solver…	Solver…
+Ver los saltos de página	Mostra els salts de pàgina
+Celdas con los criterios	Cel·les amb els criteris
+Copiar el resultado a otro sitio	Copia el resultat en un altre lloc
+Datos, con sus títulos	Dades, amb els títols
+Dos rangos no tienen ninguna celda en común.	Dos intervals no tenen cap cel·la en comú.
+El resultado no cabe: hay algo escrito en las celdas que necesita.	El resultat no hi cap: hi ha alguna cosa escrita a les cel·les que necessita.
+Errores de la hoja	Errors del full
+Filtro avanzado	Filtre avançat
+Hay un nombre o una función que no existe.	Hi ha un nom o una funció que no existeix.
+Indica las celdas con los criterios	Indica les cel·les amb els criteris
+La fórmula lee una celda que se eliminó.	La fórmula llegeix una cel·la que es va suprimir.
+La fórmula no se puede calcular.	La fórmula no es pot calcular.
+Los criterios llevan los mismos títulos encima. Los de una fila se cumplen a la vez; los de filas distintas, unos u otros.	Els criteris duen els mateixos títols a sobre. Els d’una fila es compleixen alhora; els de files diferents, els uns o els altres.
+Los que llevan ● empiezan en su propia celda; los demás los heredan de otra.	Els que duen ● comencen a la seva cel·la; els altres els hereten d’una altra.
+No hay errores en esta hoja	No hi ha errors en aquest full
+No se ha encontrado el valor buscado.	No s’ha trobat el valor cercat.
+Primera celda de la copia	Primera cel·la de la còpia
+Quitar las filas repetidas	Treu les files repetides
+Se divide entre cero o entre una celda vacía.	Es divideix entre zero o entre una cel·la buida.
+Un dato no es del tipo que espera la fórmula, como un texto donde va un número.	Una dada no és del tipus que espera la fórmula, com un text on va un nombre.
+Un número no vale para esa función, o el resultado es demasiado grande.	Un nombre no val per a aquesta funció, o el resultat és massa gran.
+{} filas cumplen los criterios	{} files compleixen els criteris
+Análisis	Anàlisi
+Análisis estadístico	Anàlisi estadística
+Celda objetivo	Cel·la objectiu
+Celdas que cambian	Cel·les que canvien
+Con término constante	Amb terme constant
+Con títulos se junta lo que tiene el mismo; sin ellos, lo que está en la misma posición.	Amb títols s’ajunta el que té el mateix; sense, el que és a la mateixa posició.
+Con una sola celda, las fórmulas van al otro lado; con las dos, hay una fórmula en la esquina.	Amb una sola cel·la, les fórmules van a l’altre costat; amb totes dues, hi ha una fórmula a la cantonada.
+Consolidar	Consolida
+Convertir en valores	Converteix en valors
+Correlación	Correlació
+Covarianza	Covariància
+Cuántos valores cada vez	Quants valors cada vegada
+Datos, en columnas	Dades, en columnes
+Destacar la primera columna	Destaca la primera columna
+Diferencia supuesta	Diferència suposada
+El resultado va a una hoja nueva, como valores.	El resultat va a un full nou, com a valors.
+Enlazar con los datos mediante fórmulas	Enllaça amb les dades mitjançant fórmules
+Escenarios	Escenaris
+Escribe un número entero	Escriu un nombre enter
+Filas alternas	Files alternes
+Guardar el escenario	Desa l’escenari
+Histograma	Histograma
+Igual a un valor	Igual a un valor
+Intervalos	Intervals
+La primera columna	La primera columna
+La primera columna tiene títulos	La primera columna té títols
+La primera fila tiene títulos	La primera fila té títols
+La primera fila y la primera columna tienen los valores que se prueban y las fórmulas.	La primera fila i la primera columna tenen els valors que es proven i les fórmules.
+La última columna	L’última columna
+La última fila tiene los totales	L’última fila té els totals
+Las celdas de entrada tienen que estar en la misma hoja	Les cel·les d’entrada han de ser al mateix full
+Las celdas de un escenario son de su hoja	Les cel·les d’un escenari són del seu full
+Lineal (símplex)	Lineal (símplex)
+Lo mayor posible	El més gran possible
+Lo menor posible	El més petit possible
+Lo que se explica	El que s’explica
+Los valores de la columna van a	Els valors de la columna van a
+Los valores de la fila van a	Els valors de la fila van a
+Media móvil	Mitjana mòbil
+Mejor solución encontrada: {}. Puede haber otra lejos de los valores de partida	Millor solució trobada: {}. N’hi pot haver una altra lluny dels valors de partida
+Método	Mètode
+No lineal	No lineal
+No se entiende la condición «{}»	No s’entén la condició «{}»
+Opcional	Opcional
+Operaciones múltiples	Operacions múltiples
+Primera celda del resultado	Primera cel·la del resultat
+Prueba F de las varianzas	Prova F de les variàncies
+Prueba t con varianzas distintas	Prova t amb variàncies diferents
+Prueba t con varianzas iguales	Prova t amb variàncies iguals
+Prueba t de datos emparejados	Prova t de dades aparellades
+Que sea	Que sigui
+Rangos de datos, uno en cada línea	Intervals de dades, un a cada línia
+Regresión lineal	Regressió lineal
+Resultados del resumen	Resultats del resum
+Resumen en otra hoja	Resum en un altre full
+Sin valores negativos	Sense valors negatius
+Solo pueden ser 0 o 1	Només poden ser 0 o 1
+Solución encontrada: {}. Deshacer devuelve los valores de antes	Solució trobada: {}. Desfer torna els valors d’abans
+Solver	Solver
+Tabla entera	Taula sencera
+Tienen que ser enteras	Han de ser enteres
+Un escenario guarda los valores que hay ahora en unas celdas, hasta 32.	Un escenari desa els valors que hi ha ara en unes cel·les, fins a 32.
+Vacío: los que convengan	Buit: els que convinguin
+Varianza (ANOVA) de dos factores	Variància (ANOVA) de dos factors
+Varianza (ANOVA) de un factor	Variància (ANOVA) d’un factor
+Alineación horizontal	Alineació horitzontal
+Bocadillo	Globus
+Cambiar los minigráficos	Canvia els minigràfics
+Celdas donde van	Cel·les on van
+Eje horizontal	Eix horitzontal
+El más alto	El més alt
+El más bajo	El més baix
+El primero	El primer
+El último	L’últim
+Elige antes una forma pulsando en ella	Tria abans una forma fent-hi clic
+En medio	Al mig
+Flecha hacia abajo	Fletxa cap avall
+Flecha hacia arriba	Fletxa cap amunt
+Flecha recta	Fletxa recta
+Ganancia o pérdida	Guany o pèrdua
+Insertar minigráficos	Insereix minigràfics
+La del archivo	La del fitxer
+Llave	Clau
+Los negativos	Els negatius
+Máximo del eje	Màxim de l’eix
+Mínimo del eje	Mínim de l’eix
+No hay minigráficos en esas celdas	No hi ha minigràfics en aquestes cel·les
+Punta al final	Punta al final
+Punta al principio	Punta al principi
+Puntos que se resaltan, con su color:	Punts que es ressalten, amb el seu color:
+vacío: automático	buit: automàtic
+No hay ninguna hoja	No hi ha cap full
+«{}» no es una celda ni un rango	«{}» no és una cel·la ni un interval
+Primera página	Primera pàgina
+Primera página diferente	Primera pàgina diferent
+Páginas impares	Pàgines senars
+Páginas pares	Pàgines parelles
+Páginas pares e impares diferentes	Pàgines parelles i senars diferents
+Todas las páginas	Totes les pàgines
+Por fondo	Per fons
+Por letra	Per color del text
+El error empieza en {}	L’error comença a {}
+El error empieza en {} de la hoja «{}»	L’error comença a {} del full «{}»
+El error está en la fórmula de esta celda	L’error és a la fórmula d’aquesta cel·la
+La celda no tiene ningún error	La cel·la no té cap error
+La celda no tiene una fórmula que lea otras	La cel·la no té cap fórmula que en llegeixi d’altres
+Ninguna fórmula lee esta celda	Cap fórmula no llegeix aquesta cel·la
+No hay más niveles que rastrear	No hi ha més nivells per rastrejar
+También se usa en la hoja «{}»	També es fa servir al full «{}»
+Varianza	Variància
+Varianza de la población	Variància de la població
+Desviación estándar	Desviació estàndard
+Desviación estándar de la población	Desviació estàndard de la població
+Comentario	Comentari
+Condiciones, una en cada línea: B2:B5 <= 40	Condicions, una a cada línia: B2:B5 <= 40
+Buscando la solución…	S’està cercant la solució…
+Buscando la solución… {} s	S’està cercant la solució… {} s
+Buscando la solución… {} s. La mejor hasta ahora: {}	S’està cercant la solució… {} s. La millor fins ara: {}
+La hoja ha cambiado mientras se buscaba la solución: no se ha aplicado	El full ha canviat durant la cerca: la solució no s’ha aplicat
+no se ha podido calcular	no s’ha pogut calcular
 # References, tables and sections of the text documents
 Documento insertado	S'ha inserit el document
 Insertar un documento	Insereix un document

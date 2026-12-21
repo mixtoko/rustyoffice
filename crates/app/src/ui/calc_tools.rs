@@ -159,7 +159,7 @@ impl App {
             "row-height" => self.cells_op(super::calc_cells::CellsOp::Size(true)),
             "series" => self.dialog_action(Act::Open(Open::Series)),
             "formulas" => self.cells_op(super::calc_cells::CellsOp::Formulas),
-            _ => {}
+            s => self.data_order(s),
         }
         None
     }
@@ -171,6 +171,8 @@ impl App {
         }
         match k {
             Key::F2 if m.ctrl && !m.alt => self.open_function_wizard(),
+            Key::F9 if m.shift && !m.ctrl && !m.alt => self.trace(true),
+            Key::F5 if m.shift && !m.ctrl && !m.alt => self.trace(false),
             Key::F9 => self.cells_op(super::calc_cells::CellsOp::Recalculate),
             _ if self.format_key(k, m) => {}
             _ => return false,

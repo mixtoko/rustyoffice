@@ -42,6 +42,7 @@ pub(super) enum DataAction {
     // Tools.
     GoalSeek,
     Statistics,
+    Tool(super::data_tools::Tool),
     /// Text field of a panel.
     Focus(u8),
     Accept,
@@ -97,6 +98,7 @@ impl App {
             DataAction::CsvOutput => self.output_options(),
             DataAction::GoalSeek => self.open_goal_seek(),
             DataAction::Statistics => self.statistics(),
+            DataAction::Tool(t) => self.data_tool(t),
             DataAction::Focus(i) => self.data_focus(i),
             DataAction::Accept => self.accept_data(),
             DataAction::Cancel => self.close_data(),
@@ -104,7 +106,7 @@ impl App {
         None
     }
     fn belongs_to_panel(&self, a: DataAction) -> bool {
-        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RemovePivot | DataAction::Collapse | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::GoalSeek | DataAction::Statistics)
+        !matches!(a, DataAction::Pivot | DataAction::Refresh | DataAction::RemovePivot | DataAction::Collapse | DataAction::Group(_) | DataAction::Ungroup(_) | DataAction::Detail(_) | DataAction::RemoveOutline | DataAction::Level(..) | DataAction::GroupButton(..) | DataAction::Subtotals | DataAction::ImportCsv | DataAction::CsvOutput | DataAction::GoalSeek | DataAction::Statistics | DataAction::Tool(_))
     }
     /// Id of the visible tab: a panel belongs to one tab.
     pub(super) fn current_tab(&self) -> u64 {
@@ -134,6 +136,7 @@ impl App {
             op("Estadísticas descriptivas", "", Action::Data(DataAction::Statistics)),
             op("Buscar objetivo…", "", Action::Data(DataAction::GoalSeek)),
         ]);
+        v.extend(self.tool_entries());
         v
     }
     /// Data entries for the right-click menu.

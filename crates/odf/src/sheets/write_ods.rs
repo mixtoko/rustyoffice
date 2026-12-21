@@ -91,6 +91,8 @@ struct Xlsx {
     written_data: HashMap<u32, String>,
     pages: Vec<(String, String)>,
     tables: String,
+    /// To give other names to the scenarios.
+    table_names: Vec<String>,
     validations: String,
     nval: usize,
     names: String,
@@ -105,6 +107,8 @@ struct Xlsx {
     charts: Vec<(String, String)>,
     warnings: Vec<String>,
     used_dxfs: Vec<usize>,
+    /// How many shapes have been written.
+    shapes: usize,
 }
 
 fn color_of(n: &Node, theme: &Theme, palette: &[Color]) -> Option<Color> {
@@ -145,7 +149,7 @@ fn paragraphs(o: &mut String, t: &str, link: Option<&str>) {
         o.push_str("</text:p>");
     }
 }
-fn odf_text(o: &mut String, t: &str) {
+pub(super) fn odf_text(o: &mut String, t: &str) {
     let mut spaces = 0;
     let mut prev_space = true;
     let flush = |o: &mut String, n: &mut usize| {
@@ -182,7 +186,7 @@ fn odf_text(o: &mut String, t: &str) {
 }
 
 /// ODF sheet name quoted if needed, for addresses such as `Sheet.A1`.
-fn sheet_address(h: &str) -> String {
+pub(super) fn sheet_address(h: &str) -> String {
     if h.chars().all(|c| c.is_alphanumeric() || c == '_') && !h.starts_with(|c: char| c.is_ascii_digit()) {
         h.into()
     } else {
@@ -201,7 +205,7 @@ fn range_address(h: &str, r: &(u32, u32, u32, u32)) -> String {
     }
 }
 
-fn range(s: &str) -> Option<(u32, u32, u32, u32)> {
+pub(super) fn range(s: &str) -> Option<(u32, u32, u32, u32)> {
     let s = s.rsplit('!').next()?.replace('$', "");
     let (a, b) = s.split_once(':').unwrap_or((&s, &s));
     let p = |x: &str| -> Option<(u32, u32)> {
@@ -392,6 +396,7 @@ impl Xlsx {
             }
         }
         let rels_dir = |p: &str| p.rsplit_once('/').map_or(String::new(), |x| x.0.to_string());
+        self.table_names = sheets.iter().map(|s| s.0.clone()).collect();
         for (i, (name, hidden, path)) in sheets.iter().enumerate() {
             let Some(path) = path else {
                 self.warning("Las hojas de gráfico y de macros no se guardan en ODS.");
@@ -878,7 +883,7 @@ impl Xlsx {
         }
         let filter = w.child("autoFilter").and_then(|a| Some((a, a.attr("ref").and_then(range)?)));
         if let Some((a, r)) = &filter {
-            self.bases.push_str(&database(index, name, *r, a));
+            self.bases.push_str(&database(index, name, *r, a, &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
         }
 
         // Table header: style, print range, columns.
@@ -1051,7 +1056,13 @@ impl Xlsx {
         if !cf.is_empty() {
             t.push_str(&format!("<calcext:conditional-formats>{cf}</calcext:conditional-formats>"));
         }
+        if let Some(e) = w.child("extLst") {
+            t.push_str(&super::sparklines::odf(e, name, &|c| self.color(c)));
+        }
         t.push_str("</table:table>");
+        if let Some(e) = w.child("scenarios") {
+            t.push_str(&super::scenarios::odf(e, name, &mut self.table_names));
+        }
         if self.tables.is_empty() {
             self.tables = t;
         } else {
@@ -1125,6 +1136,7 @@ impl Xlsx {
         let mut l = Reader::new(data)?;
         // Shared formulas: index → (row, column, text).
         let mut shared: HashMap<u32, (u32, u32, String)> = HashMap::new();
+        let mut multiple: Vec<super::data_tables::Table> = vec![];
         let mut cells: Vec<C> = vec![];
         let mut auto_row = 0u32;
         loop {
@@ -1172,6 +1184,9 @@ impl Xlsx {
                                                 let kind = l.attr_bool(b"t").map(|t| t.to_vec());
                                                 let si = l.attr_num::<u32>("si");
                                                 let r = l.attr("ref").and_then(|r| range(&r));
+                                                if kind.as_deref() == Some(b"dataTable") && multiple.len() < 1000 {
+                                                    multiple.extend(r.and_then(|r| super::data_tables::Table::read(r, &|k| l.attr(k).map(|v| v.into_owned()))));
+                                                }
                                                 let text = l.text_until_end()?;
                                                 match kind.as_deref() {
                                                     Some(b"shared") => {
@@ -1189,7 +1204,7 @@ impl Xlsx {
                                                         }
                                                         c.f = Some(text);
                                                     }
-                                                    Some(b"dataTable") => self.warning("Las tablas de datos de Excel se guardan como valores."),
+                                                    Some(b"dataTable") => {}
                                                     _ => c.f = Some(text),
                                                 }
                                             }
@@ -1205,6 +1220,9 @@ impl Xlsx {
                                         Ev::End => return Err(ooxml::Error::Corrupt("XML incompleto".into())),
                                         Ev::Text => {}
                                     }
+                                }
+                                if let Some(x) = multiple.iter().find_map(|t| t.formula(f, c.col)) {
+                                    c.f = Some(x);
                                 }
                                 if c.col < MAX_COLS && cells.last().is_none_or(|u: &C| u.col < c.col) {
                                     cells.push(c);
@@ -1875,13 +1893,24 @@ impl Xlsx {
                 let name = format!("Pictures/imagen{}.{ext}", self.images.len() + 1);
                 self.images.push((name.clone(), bytes));
                 (format!("<draw:image xlink:href=\"{name}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>"), "Imagen")
+            } else if let Some(shape) = a.child("sp").or(a.child("cxnSp")) {
+                self.shapes += 1;
+                let end = end.map(|(f, c, x, y)| format!(" table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\"", escaped(&dir(sheet, f, c)), cm(x), cm(y))).unwrap_or_default();
+                let name = shape.find("cNvPr").and_then(|w| w.attr("name")).unwrap_or("");
+                let (xml, styles) = super::shapes::odf(shape, &self.theme, name, &super::shapes::Spot { at: (x, y), size: (w, h), end, index: self.images.len() + self.charts.len() + self.shapes });
+                self.auto.push_str(&styles);
+                match cell {
+                    Some(c) => frames.entry(c).or_default().push_str(&xml),
+                    None => o.push_str(&xml),
+                }
+                continue;
             } else {
-                if a.find("sp").is_some() {
-                    self.warning("Las formas de Excel no se guardan en ODS.");
+                if a.child("grpSp").is_some() {
+                    self.warning("Los grupos de formas de Excel no se guardan en ODS.");
                 }
                 continue;
             };
-            let count = self.images.len() + self.charts.len();
+            let count = self.images.len() + self.charts.len() + self.shapes;
             let who = a.find("cNvPr");
             let name = who.and_then(|w| w.attr("name")).filter(|n| !n.is_empty()).map(String::from).unwrap_or_else(|| format!("{kind} {count}"));
             let description = who.and_then(|w| w.attr("descr")).filter(|d| !d.is_empty()).map(|d| format!("<svg:desc>{}</svg:desc>", escaped(d))).unwrap_or_default();
@@ -1959,8 +1988,7 @@ impl Xlsx {
             _ => {}
         }
         let hf = w.child("headerFooter");
-        let text = |k: &str| hf.and_then(|h| h.child(k)).map(|x| x.text.clone()).unwrap_or_default();
-        let (tc, tp) = (text("oddHeader"), text("oddFooter"));
+        let hf = super::header_footer::Texts::read(hf);
         // Header height: the distance from the header margin to the body margin.
         let header_height = (up - header).max(0.);
         let footer_height = (bottom - footer).max(0.);
@@ -1975,14 +2003,10 @@ impl Xlsx {
         };
         let layout = format!(
             "<style:page-layout-properties {props} style:writing-mode=\"lr-tb\"/><style:header-style>{}</style:header-style><style:footer-style>{}</style:footer-style>",
-            if tc.is_empty() { String::new() } else { hf_style(header_height, true) },
-            if tp.is_empty() { String::new() } else { hf_style(footer_height, false) }
+            if hf.any(0) { hf_style(header_height, true) } else { String::new() },
+            if hf.any(1) { hf_style(footer_height, false) } else { String::new() }
         );
-        let mut master_page = String::new();
-        master_page.push_str(&if tc.is_empty() { "<style:header style:display=\"false\"/>".into() } else { format!("<style:header>{}</style:header>", odf_header_footer(&tc)) });
-        master_page.push_str("<style:header-left style:display=\"false\"/>");
-        master_page.push_str(&if tp.is_empty() { "<style:footer style:display=\"false\"/>".into() } else { format!("<style:footer>{}</style:footer>", odf_header_footer(&tp)) });
-        master_page.push_str("<style:footer-left style:display=\"false\"/>");
+        let master_page = hf.odf(&odf_header_footer);
         let key = format!("{layout}{master_page}");
         if let Some(i) = self.pages.iter().position(|p| p.0 == key) {
             return if i == 0 { "Default".into() } else { format!("Pagina{}", i + 1) };
@@ -2105,8 +2129,9 @@ impl Xlsx {
             common.push_str("</style:style>");
         }
         common.push_str(&self.named_styles_xml());
+        let markers = if self.shapes > 0 { super::shapes::MARKER } else { "" };
         let styles = format!(
-            "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles><style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/><style:text-properties{text0}/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}<style:text-properties{text0}/></style:style>{common}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
+            "{X}<office:document-styles {NS} office:version=\"1.3\"><office:font-face-decls>{decl}</office:font-face-decls><office:styles>{markers}<style:default-style style:family=\"table-cell\"><style:paragraph-properties style:tab-stop-distance=\"1.25cm\"/><style:text-properties{text0}/></style:default-style><style:style style:name=\"Default\" style:family=\"table-cell\"{}>{}{}<style:text-properties{text0}/></style:style>{common}</office:styles><office:automatic-styles>{auto_est}</office:automatic-styles><office:master-styles>{master_pages}</office:master-styles></office:document-styles>",
             data0.as_ref().map(|d| format!(" style:data-style-name=\"{d}\"")).unwrap_or_default(),
             if c0.is_empty() { String::new() } else { format!("<style:table-cell-properties{c0}/>") },
             if p0.is_empty() { String::new() } else { format!("<style:paragraph-properties{p0}/>") },
@@ -2262,7 +2287,7 @@ fn threshold(v: &Node) -> (String, &'static str) {
     (val, t)
 }
 
-fn database(i: usize, sheet: &str, r: (u32, u32, u32, u32), a: &Node) -> String {
+fn database(i: usize, sheet: &str, r: (u32, u32, u32, u32), a: &Node, dxf: &dyn Fn(usize) -> Option<Color>) -> String {
     let mut o = format!(
         "<table:database-range table:name=\"__Anonymous_Sheet_DB__{i}\" table:target-range-address=\"{}\" table:display-filter-buttons=\"true\"",
         escaped(&range_address(sheet, &r))
@@ -2322,6 +2347,8 @@ fn database(i: usize, sheet: &str, r: (u32, u32, u32, u32), a: &Node) -> String 
                 (_, true) | (1, _) => columns.push(vec![v]),
                 _ => columns.push(v.into_iter().map(|x| vec![x]).collect()),
             }
+        } else if let Some(t) = c.child("colorFilter") {
+            columns.push(vec![vec![super::color_filter::odf(k, t, dxf)]]);
         } else if let Some(t) = c.child("top10") {
             let op = match (matches!(t.attr("top"), Some("0" | "false")), matches!(t.attr("percent"), Some("1" | "true"))) {
                 (false, false) => "top values",
