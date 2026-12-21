@@ -211,10 +211,13 @@ pub struct Shape {
     pub extras: Vec<(String, String)>,
     /// A picture that is the poster frame of a video or sound.
     pub clip: Option<super::media::Clip>,
+    pub look: super::look::Look,
+    /// What a click on it does in the show (`links`).
+    pub click: Option<String>,
 }
 impl Shape {
     pub fn fresh(kind: Kind) -> Shape {
-        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![], clip: None }
+        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![], clip: None, look: Default::default(), click: None }
     }
 }
 
@@ -243,6 +246,8 @@ pub struct Body {
     pub wrap: Option<bool>,
     /// Text rotated 90 degrees.
     pub vertical: bool,
+    /// How many columns it is in, and the gap between them.
+    pub columns: Option<(u32, Emu)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -356,8 +361,9 @@ pub struct Cell {
 pub struct Table {
     pub cols: Vec<Emu>,
     pub rows: Vec<(Emu, Vec<Cell>)>,
-    pub first_row: bool,
-    pub bands: bool,
+    /// Id of its PowerPoint style, and which of its parts are used (`table_style::FLAGS`).
+    pub style: Option<String>,
+    pub parts: [bool; 6],
 }
 
 /// Format of one text level of a master: paragraph without text and its font in `end`.
@@ -374,7 +380,24 @@ pub struct Master {
     /// Nine levels.
     pub body: Vec<Level>,
     pub other: Level,
+    /// Colours of its theme, in the order of the files (`THEME`).
+    pub colors: Option<[u32; 12]>,
 }
+/// Names of the colours of a theme in PPTX and in ODF, and what they are if nobody says.
+pub const THEME: [(&str, &str, u32); 12] = [
+    ("dk1", "dark1", 0x000000),
+    ("lt1", "light1", 0xFFFFFF),
+    ("dk2", "dark2", 0x44546A),
+    ("lt2", "light2", 0xE7E6E6),
+    ("accent1", "accent1", 0x4472C4),
+    ("accent2", "accent2", 0xED7D31),
+    ("accent3", "accent3", 0xA5A5A5),
+    ("accent4", "accent4", 0xFFC000),
+    ("accent5", "accent5", 0x5B9BD5),
+    ("accent6", "accent6", 0x70AD47),
+    ("hlink", "hyperlink", 0x0563C1),
+    ("folHlink", "followed-hyperlink", 0x954F72),
+];
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Transition {
@@ -401,6 +424,7 @@ pub struct Slide {
     pub transition: Option<Transition>,
     /// Object animations: the main sequence and then the ones of the triggers.
     pub animations: Vec<super::animations::Anim>,
+    pub comments: Vec<super::comments::Comment>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

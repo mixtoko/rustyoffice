@@ -35,10 +35,14 @@ struct Reader<'z, 'b> {
     shapes: usize,
     /// Exact hatch of the shape being read (`extras`), for its `pattFill`.
     hatch_actual: Option<String>,
+    /// The part of each slide, for the links to them.
+    slide_parts: Vec<String>,
+    /// Table styles of the file.
+    table_styles: Option<Rc<Part>>,
 }
 
 pub fn read(z: &mut Zip) -> Result<Pres, String> {
-    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, hatch_actual: None };
+    let mut l = Reader { z, parts: HashMap::new(), p: Pres::default(), default: None, shapes: 0, hatch_actual: None, slide_parts: vec![], table_styles: None };
     let primary = l.rels_path("").into_iter().find(|(_, r)| r.kind == "officeDocument").map(|(_, r)| r.target).ok_or("El archivo no es una presentación de PowerPoint.")?;
     let pres = l.part(&primary).ok_or("El archivo no es una presentación de PowerPoint.")?;
     if !pres.node.is("presentation") {
@@ -53,6 +57,8 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         l.p.author = core.child("creator").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
     }
     let ids: Vec<String> = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| s.rel("id")).filter_map(|i| pres.rels.get(i)).map(|r| r.target.clone()).take(5000).collect();
+    l.slide_parts = ids.clone();
+    l.table_styles = l.of_kind(&pres, "tableStyles");
     // One ODP master for each layout in use.
     let mut layouts: Vec<String> = vec![];
     for d in &ids {
@@ -73,7 +79,15 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
             }
         };
         let c = l.layers(Some(s.clone()), &layout);
-        let lam = l.slide(&c, master);
+        let mut lam = l.slide(&c, master);
+        let mut parts: Vec<String> = s.rels.values().filter(|r| r.kind == "comments" && !r.external).map(|r| r.target.clone()).collect();
+        parts.sort();
+        for d in parts {
+            let who: Vec<_> = ["commentAuthors", "authors"].into_iter().filter_map(|k| l.of_kind(&pres, k)).flat_map(|a| super::comments::authors(&a.node)).collect();
+            if let Some(c) = l.part(&d) {
+                lam.comments.extend(super::comments::from_pptx(&c.node, &who));
+            }
+        }
         l.p.slides.push(lam);
     }
     if l.p.masters.is_empty() {
@@ -296,7 +310,7 @@ impl<'z, 'b> Reader<'z, 'b> {
 
     fn master(&mut self, c: &Layers, n: usize) -> Master {
         let name = c.layout.as_ref().and_then(|d| d.node.child("cSld")?.attr("name")).filter(|s| !s.is_empty()).map(String::from).unwrap_or_else(|| format!("Patrón {n}"));
-        let mut master_def = Master { name: format!("{name} {n}"), ..Default::default() };
+        let mut master_def = Master { name: format!("{name} {n}"), colors: c.format.as_ref().map(|_| c.theme.colors), ..Default::default() };
         let layers: Vec<Rc<Part>> = [c.layout.clone(), c.master.clone()].into_iter().flatten().collect();
         master_def.background = layers.iter().find_map(|p| p.node.path(&["cSld", "bg"]).map(|_| p.clone())).and_then(|p| self.background(&p, c));
         let ve = |n: &Node| !matches!(n.attr("showMasterSp"), Some("0" | "false"));
@@ -453,6 +467,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                     let mut f = Shape::fresh(Kind::Group(vec![]));
                     f.name = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.attr("name")).unwrap_or("").into();
                     f.id = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.num::<u32>("id"));
+                    f.click = s.path(&["nvGrpSpPr", "cNvPr", "hlinkClick"]).and_then(|h| self.link(&part.rels, h));
                     f.bbox = super::read_odp::box_of(&children);
                     f.kind = Kind::Group(children);
                     o.push(f);
@@ -481,6 +496,8 @@ impl<'z, 'b> Reader<'z, 'b> {
         f.description = cnv.and_then(|c| c.attr("descr")).filter(|d| !d.is_empty()).map(String::from);
         f.id = cnv.and_then(|c| c.num::<u32>("id"));
         f.extras = super::extras::read_shape(nv);
+        f.look = super::look::from_pptx(s, nv, &c.theme);
+        f.click = cnv.and_then(|n| n.child("hlinkClick")).and_then(|h| self.link(&part.rels, h));
         self.hatch_actual = super::extras::get(&f.extras, "hatch").map(String::from);
         if s.is("cxnSp") {
             // Ends glued to other shapes: `a:stCxn` and `a:endCxn` (shape id and point).
@@ -623,6 +640,7 @@ impl<'z, 'b> Reader<'z, 'b> {
         let mut f = Shape::fresh(Kind::Group(vec![]));
         f.bbox = step.carries(bbox(x));
         f.name = s.path(&["nvGraphicFramePr", "cNvPr"]).and_then(|n| n.attr("name")).unwrap_or("").into();
+        f.click = s.path(&["nvGraphicFramePr", "cNvPr", "hlinkClick"]).and_then(|h| self.link(&part.rels, h));
         let d = s.path(&["graphic", "graphicData"])?;
         if let Some(t) = d.child("tbl") {
             f.kind = Kind::Table(self.table(t, c, &part.rels));
@@ -649,18 +667,23 @@ impl<'z, 'b> Reader<'z, 'b> {
         let cols = t.child("tblGrid").into_iter().flat_map(|g| g.all_items("gridCol")).take(200).map(|g| g.num::<i64>("w").unwrap_or(914_400).max(1)).collect();
         let mut tb = Table { cols, ..Default::default() };
         let pr = t.child("tblPr");
-        tb.first_row = pr.is_some_and(|p| matches!(p.attr("firstRow"), Some("1" | "true")));
-        tb.bands = pr.is_some_and(|p| matches!(p.attr("bandRow"), Some("1" | "true")));
-        if pr.and_then(|p| p.child("tableStyleId")).is_some() {
-            self.p.warnings.insert("los estilos de tabla se aproximan".into());
-        }
-        for r in t.all_items("tr").take(1000) {
+        tb.parts = super::table_style::FLAGS.map(|(k, _)| pr.is_some_and(|p| matches!(p.attr(k), Some("1" | "true"))));
+        // What the style gives is written in the cells too: other programs do not know it.
+        let id = pr.and_then(|p| p.child("tableStyleId")).map(|i| i.text.trim().to_string());
+        let style = id.as_ref().and_then(|id| super::table_style::definition(id, self.table_styles.as_ref().map(|p| &p.node)));
+        tb.style = id.filter(|_| style.is_some());
+        let size = (t.all_items("tr").count().min(1000), tb.cols.len());
+        for (f, r) in t.all_items("tr").take(1000).enumerate() {
             let mut cells = vec![];
-            for tc in r.all_items("tc").take(200) {
+            for (k, tc) in r.all_items("tc").take(200).enumerate() {
                 let mut ce = Cell { cols: tc.num("gridSpan").unwrap_or(1u32).clamp(1, 200), rows: tc.num("rowSpan").unwrap_or(1u32).clamp(1, 1000), ..Default::default() };
                 ce.covered = matches!(tc.attr("hMerge"), Some("1" | "true")) || matches!(tc.attr("vMerge"), Some("1" | "true"));
+                let look = style.as_ref().filter(|_| !ce.covered).map(|s| super::table_style::look(s, &c.theme, &tb.parts, size, (f, k), (f + ce.rows as usize, k + ce.cols as usize))).unwrap_or_default();
                 if let Some(tx) = tc.child("txBody") {
-                    ce.body = self.body(tx, c, None, true, None, &[]);
+                    ce.body = self.body(tx, c, look.color, true, None, &[]);
+                    if look.bold.is_some() {
+                        super::table_style::each_letter(&mut ce.body, |l| l.bold = l.bold.or(look.bold));
+                    }
                 }
                 if let Some(p) = tc.child("tcPr") {
                     ce.fill = self.fill(p, c, rels, None);
@@ -669,6 +692,12 @@ impl<'z, 'b> Reader<'z, 'b> {
                     ce.body.anchor = p.attr("anchor").map(anchor);
                     for (i, k) in ["lnL", "lnR", "lnT", "lnB"].iter().enumerate() {
                         ce.borders[i] = p.child(k).and_then(|l| self.line(l, c, None));
+                    }
+                }
+                if !ce.covered {
+                    ce.fill = ce.fill.or(look.fill);
+                    for (own, given) in ce.borders.iter_mut().zip(look.borders) {
+                        *own = own.take().or(given);
                     }
                 }
                 cells.push(ce);
@@ -718,7 +747,11 @@ impl<'z, 'b> Reader<'z, 'b> {
             for r in &p.children {
                 match &*r.name {
                     "r" => {
-                        let mut l = self.letter(r.child("rPr"), c, r.child("rPr").and_then(|x| x.child("hlinkClick")).and_then(|h| h.rel("id")).and_then(|i| self.link(c, i)));
+                        let mut l = self.letter(r.child("rPr"), c, r.child("rPr").and_then(|x| x.child("hlinkClick")).and_then(|h| self.link(&c.slide.as_ref()?.rels, h)));
+                        if l.link.is_some() {
+                            l.color = l.color.or_else(|| c.theme.by_name("hlink").map(Color::from_rgb));
+                            l.underline = l.underline.or(Some(true));
+                        }
                         l.overlay(&base);
                         let t = r.child("t").map(|t| t.text.clone()).unwrap_or_default();
                         if let Some(Run::Text(s, l0)) = para.runs.last_mut() {
@@ -756,9 +789,8 @@ impl<'z, 'b> Reader<'z, 'b> {
         cu
     }
 
-    fn link(&self, c: &Layers, id: &str) -> Option<String> {
-        let r = c.slide.as_ref()?.rels.get(id)?;
-        (r.external && ooxml::is_safe_link(&r.target)).then(|| r.target.clone())
+    fn link(&self, rels: &HashMap<String, Rel>, h: &Node) -> Option<String> {
+        super::links::from_pptx(h, |id| rels.get(id).map(|r| (r.target.clone(), r.external)), |part| self.slide_parts.iter().position(|p| p == part))
     }
 
     fn ppr(&self, p: &Node, c: &Layers) -> Paragraph {
@@ -851,6 +883,9 @@ fn body_props(b: &Node, cu: &mut Body, inherited: bool) {
         if let Some(w) = b.attr("wrap") {
             cu.wrap = Some(w != "none");
         }
+    }
+    if cu.columns.is_none() || !inherited {
+        cu.columns = super::look::columns_from_pptx(b).or(cu.columns);
     }
     if !inherited && matches!(b.attr("vert"), Some("vert" | "eaVert" | "vert270" | "wordArtVert")) {
         cu.vertical = true;

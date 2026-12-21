@@ -28,6 +28,8 @@ struct Odp<'a, 'b> {
     /// Paragraph `xml:id` (or `text:id`) to its shape's number and its position, for effects
     /// that build a text paragraph by paragraph; one page at a time.
     paras: RefCell<HashMap<String, (u32, u32)>>,
+    /// The name of each page, for the links to them.
+    pages: Vec<String>,
 }
 
 /// What the text inherits from its shape.
@@ -49,7 +51,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
 
 /// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
 pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), zip: RefCell::new(z), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()) };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), zip: RefCell::new(z), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), pages: vec![] };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -84,6 +86,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     }
     // A drawing (ODG) is the same without placeholders, notes or transitions.
     let pres_el = content.path(&["office:body", "office:presentation"]).or_else(|| content.path(&["office:body", "office:drawing"])).ok_or("no es una presentación ni un dibujo")?;
+    o.pages = pres_el.all_items("draw:page").take(5000).map(|pg| pg.attr("draw:name").unwrap_or_default().to_string()).collect();
     for d in pres_el.all_items("presentation:footer-decl") {
         if let Some(n) = d.attr("presentation:name") {
             o.footers.insert(n, d.text());
@@ -228,6 +231,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             super::model::shrink(f, &master_def);
         }
         l.shapes.splice(0..0, shapes);
+        l.comments = super::comments::from_odf(pg);
         if let Some(n) = pg.child("presentation:notes") {
             for fr in n.all_items("draw:frame").filter(|f| f.attr("presentation:class") == Some("notes")) {
                 if let Some(tb) = fr.child("draw:text-box") {
@@ -559,6 +563,10 @@ impl<'a, 'b> Odp<'a, 'b> {
         master_def.other = para_props(&c);
         master_def.other.end = self.letter(&c);
         self.shapes(m, Scope::Styles, p, &mut master_def.shapes, 0);
+        if let Some(c) = m.path(&["loext:theme", "loext:theme-colors"]) {
+            let one = |n: &str| c.all_items("loext:color").find(|x| x.attr("loext:name") == Some(n)).and_then(|x| x.attr("loext:color")).and_then(color);
+            master_def.colors = Some(THEME.map(|(_, n, usual)| one(n).unwrap_or(usual)));
+        }
         master_def
     }
 
@@ -610,11 +618,17 @@ impl<'a, 'b> Odp<'a, 'b> {
                     let mut f = Shape::fresh(Kind::Group(vec![]));
                     f.name = e.attr("draw:name").unwrap_or("").into();
                     f.id = id_odf(e).map(|i| self.id(i));
+                    f.click = super::links::from_listeners(e, &self.pages);
                     f.bbox = box_of(&children);
                     f.kind = Kind::Group(children);
                     o.push(f);
                 }
-                "draw:a" => self.shapes(e, style_scope, p, o, depth + 1),
+                "draw:a" => {
+                    let n = o.len();
+                    self.shapes(e, style_scope, p, o, depth + 1);
+                    let link = e.attr("xlink:href").and_then(|h| super::links::from_href(h, &self.pages));
+                    o[n..].iter_mut().filter(|f| f.click.is_none()).for_each(|f| f.click = link.clone());
+                }
                 "dr3d:scene" => {
                     p.warnings.insert("los objetos 3D no se convierten".into());
                 }
@@ -662,6 +676,8 @@ impl<'a, 'b> Odp<'a, 'b> {
         }
         f.line = self.line(&custom);
         f.bbox = odf_box(e);
+        f.look = super::look::from_odf(e, |k| prop(&custom, "style:graphic-properties", k));
+        f.click = super::links::from_listeners(e, &self.pages);
         let shape_list = e
             .attr("draw:style-name")
             .and_then(|n| self.style("graphic", n, style_scope))
@@ -897,8 +913,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                 tb.cols.push(width(c));
             }
         }
-        tb.first_row = t.attr("table:use-first-row-styles") == Some("true");
-        tb.bands = t.attr("table:use-banding-rows-styles") == Some("true");
+        tb.parts = super::table_style::FLAGS.map(|(_, k)| t.attr(&format!("table:{k}")) == Some("true"));
+        tb.style = t.attr("table:template-name").filter(|n| ooxml::table_styles::known(n).is_some()).map(String::from);
         let rows = t.all_items("table:table-row").chain(t.all_items("table:table-rows").flat_map(|x| x.all_items("table:table-row"))).chain(t.all_items("table:table-header-rows").flat_map(|x| x.all_items("table:table-row")));
         for (i, r) in rows.enumerate() {
             if i >= 1000 {
@@ -1054,8 +1070,8 @@ impl<'a, 'b> Odp<'a, 'b> {
                         self.runs(x, &l, link, o, space, depth + 1, style_scope);
                     }
                     "text:a" => {
-                        let h = x.attr("xlink:href").filter(|h| ooxml::is_safe_link(h));
-                        self.runs(x, letter, h.or(link), o, space, depth + 1, style_scope);
+                        let h = x.attr("xlink:href").and_then(|h| super::links::from_href(h, &self.pages));
+                        self.runs(x, letter, h.as_deref().or(link), o, space, depth + 1, style_scope);
                     }
                     "text:s" => {
                         let n = x.attr("text:c").and_then(|v| v.parse::<usize>().ok()).unwrap_or(1).clamp(1, 1000);
@@ -1295,6 +1311,7 @@ fn body_props(c: &[&El]) -> Body {
         cu.fitting = Some(Wrap::Nothing);
     }
     cu.wrap = a("fo:wrap-option").map(|w| w != "no-wrap");
+    cu.columns = super::look::columns_from_odf(c);
     cu.vertical = matches!(prop(c, "style:paragraph-properties", "style:writing-mode"), Some("tb-rl" | "tb"));
     cu
 }
