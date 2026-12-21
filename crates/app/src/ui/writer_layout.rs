@@ -17,6 +17,7 @@ mod index_ui;
 mod references;
 mod hyphen_ui;
 mod table_tools;
+mod autotext;
 mod drag_text;
 mod table_size;
 mod sections_ui;
@@ -132,6 +133,7 @@ pub(super) enum Am {
     ColumnsDialog,
     NotesDialog,
     MoreShapes,
+    AutoText,
     TableSize,
     TableBorders,
     /// The same width for the columns (true), or the same height for the rows.
@@ -159,6 +161,7 @@ pub(super) struct WriterLayout {
     dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
     drag_obj: Option<objects::ObjectDrag>,
+    autotext: Option<autotext::Entries>,
     column: Option<tables::Column>,
     /// Formatting marks are shown; `None` until a document is seen.
     marks: Option<bool>,
@@ -272,6 +275,7 @@ impl App {
             Am::HyphenOptions => self.hyphen_options_dialog(),
             Am::FramePosition => self.frame_position_dialog(),
             Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::MoreShapes => return self.sections_cmd(a),
+            Am::AutoText => self.autotext_cmd(),
             Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
             Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
             Am::DropCap | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),

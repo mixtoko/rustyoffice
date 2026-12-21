@@ -86,6 +86,9 @@ pub(super) enum Target {
     /// Footnotes and endnotes as they were.
     Notes(Box<[document::edit::NoteNumbering; 2]>),
     AnyShape,
+    /// The HTML to keep under a name, and the list of those kept.
+    NewAutoText(String),
+    AutoText,
     TableAutoFormat,
     FramePosition(u32),
     /// What can be pointed at, and the kind listed.
@@ -438,6 +441,7 @@ impl App {
             Target::TableProps => self.accept_table_props(&d),
             Target::TableSize(..) => self.accept_table_size(&d),
             Target::Columns(..) | Target::Notes(_) | Target::AnyShape => self.accept_sections(&d),
+            Target::NewAutoText(_) | Target::AutoText => self.accept_autotext(&d),
             Target::TableBorders => self.accept_table_borders(&d),
             Target::TableAutoFormat => self.accept_autoformat(&d),
             Target::FramePosition(id) => self.accept_frame_position(&d, *id),

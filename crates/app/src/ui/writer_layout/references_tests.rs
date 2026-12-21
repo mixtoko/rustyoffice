@@ -237,3 +237,32 @@ fn selected_text_is_dragged() {
     drag(&mut b, start, start, false);
     assert!(text(&mut b) == "uno dos" && !vw(&mut b).has_selection());
 }
+#[test]
+fn autotext_kept_and_written() {
+    let mut b = bench("Un saludo");
+    let ctrl_f3 = |b: &mut Bench| b.app.key(Key::F3, Mods { ctrl: true, ..Default::default() }, None);
+    b.app.make(Action::All);
+    b.app.make(Action::Bold);
+    ctrl_f3(&mut b);
+    b.paint();
+    set(&mut b, 0, "sal");
+    accept(&mut b);
+    let _ = b.app.in_word(|v, _| {
+        let s = document::edit::TextPos { i: 9, ..v.editor().unwrap().start() };
+        v.go_to_pos((s, s));
+        Ok(())
+    });
+    b.app.edit_word(|e, s| e.write(s, " y sal", &[]));
+    ctrl_f3(&mut b);
+    assert_eq!(texts(&mut b), ["Un saludo y Un saludo"]);
+    // Nothing with that name: the list, to put one in or take it off.
+    ctrl_f3(&mut b);
+    b.paint();
+    accept(&mut b);
+    assert_eq!(texts(&mut b), ["Un saludo y Un saludoUn saludo"]);
+    ctrl_f3(&mut b);
+    b.app.writer_layout_cmd(Am::Change(1, 1));
+    accept(&mut b);
+    ctrl_f3(&mut b);
+    assert!(b.app.writer_layout.dialog.is_none());
+}

@@ -170,6 +170,7 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+F5", Action::WriterLayout(Am::Navigator), "Navegador"),
     Entry(Writer, "F11", Action::WriterLayout(Am::Styles), "Estilos"),
     Entry(Writer, "F9", Action::WriterLayout(Am::UpdateAll), "Actualizar índices y referencias"),
+    Entry(Writer, "Ctrl+F3", Action::WriterLayout(Am::AutoText), "Texto automático"),
     Entry(Writer, "Ctrl+F7", ELSEWHERE, "Sinónimos"),
     Entry(Writer, "Ctrl+Alt+K", Action::Writer(Extra::Link), "Hipervínculo"),
     Entry(Writer, "Ctrl+Alt+C", Action::Writer(Extra::Comment), "Comentario"),

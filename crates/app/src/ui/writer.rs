@@ -324,6 +324,7 @@ impl App {
             op("Marcador y referencia…", "", f(Extra::Bookmarks)),
             op("Índices, referencias y citas…", "", Action::WriterLayout(super::writer_layout::Am::ReferencesMenu)),
             op("Leyenda…", "", Action::WriterLayout(super::writer_layout::Am::Legend)),
+            op("Texto automático…", "Ctrl+F3", Action::WriterLayout(super::writer_layout::Am::AutoText)),
             op("Caracteres especiales…", "", f(Extra::SpecialChars)),
             op("Campos y primera página…", "", f(Extra::FieldsMenu)),
             rule(),

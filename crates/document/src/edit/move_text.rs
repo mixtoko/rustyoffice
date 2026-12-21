@@ -2,6 +2,10 @@
 use super::*;
 
 impl Editor {
+    /// The text of a paragraph up to a place.
+    pub fn text_before(&self, s: TextPos) -> String {
+        self.logical(s.p).get(..s.i as usize).unwrap_or("").to_string()
+    }
     /// Moves the selection, with its format, to `target`; with `copies` it stays here too.
     pub fn move_text(&mut self, sel: Selection, target: TextPos, copies: bool) -> R<Selection> {
         let (a, b) = self.normalized(sel);
