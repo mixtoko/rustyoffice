@@ -102,6 +102,8 @@ struct DocReader<'a> {
     /// Content control being read, if it can be filled in.
     form: u32,
     forms: bool,
+    /// Before Word 2013 the indent of a table is that of its text, not of its edge.
+    indent_of_text: bool,
 }
 
 fn emu(n: &Node, k: &str) -> f32 {
@@ -1076,11 +1078,17 @@ impl DocReader<'_> {
             }
             _ => TableWidth::Auto,
         };
+        let own = tp.child("tblInd");
+        let mut indent = own.and_then(|i| twips(i, "w")).unwrap_or(0.);
+        let styled = tp.child("tblStyle").is_some() && string.iter().any(|s| s.child("tblPr").and_then(|p| p.child("tblInd")).is_some());
+        if self.indent_of_text && self.depth == 1 && (own.is_some() || styled) {
+            indent -= margin[3];
+        }
         Some(Table {
             grid,
             rows,
             align: tp.child("jc").and_then(|j| j.attr("val")).map(align).unwrap_or_default(),
-            indent: tp.child("tblInd").and_then(|i| twips(i, "w")).unwrap_or(0.),
+            indent,
             width,
             fixed_layout: tp.child("tblLayout").and_then(|l| l.attr("type")) == Some("fixed"),
         })
@@ -1424,6 +1432,7 @@ impl Document {
             fonts: vec![],
             form: 0,
             forms: false,
+            indent_of_text: false,
         };
         let compat = |k: &str| aj.as_ref().and_then(|a| a.child("compat")).and_then(|c| c.child(k)).is_some_and(|x| x.active());
         // The mode of Word 2013 on, unless a document that came from ODF says otherwise.
@@ -1431,6 +1440,7 @@ impl Document {
             let c = aj.as_ref()?.child("compat")?;
             c.children.iter().filter(|x| x.is("compatSetting")).find(|x| x.attr("name") == Some(k))?.attr("val")?.parse::<i32>().ok()
         };
+        l.indent_of_text = setting("compatibilityMode").is_none_or(|m| m < 15);
         let shrink_spaces = setting("compatibilityMode").is_some_and(|m| m >= 15) && setting("shrinkJustifiedSpaces") != Some(0);
         let mut d = Document {
             shrink_spaces,

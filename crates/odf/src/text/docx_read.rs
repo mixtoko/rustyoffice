@@ -37,6 +37,9 @@ struct L<'b> {
     q: Package,
     rels: Relationships,
     table_styles: HashMap<String, [Option<Option<Border>>; 6]>,
+    /// Before Word 2013 the indent of a table is that of its text, not of its edge.
+    indent_of_text: bool,
+    tables: usize,
     abstract_nums: HashMap<String, usize>,
     /// numId → list, changed start values and whether it has its own numbering.
     nums: HashMap<String, (usize, Vec<(u8, u32)>)>,
@@ -82,6 +85,8 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         q,
         rels,
         table_styles: HashMap::new(),
+        indent_of_text: true,
+        tables: 0,
         abstract_nums: HashMap::new(),
         nums: HashMap::new(),
         num_inst: HashMap::new(),
@@ -167,6 +172,7 @@ impl L<'_> {
             self.doc.add_spacing = compat("w:doNotUseHTMLParagraphAutoSpacing");
             self.doc.no_expand_break = compat("w:doNotExpandShiftReturn");
             let setting = |k: &str| s.child("w:compat")?.children("w:compatSetting").find(|x| x.attr("w:name") == Some(k))?.attr("w:val")?.parse::<i32>().ok();
+            self.indent_of_text = setting("compatibilityMode").is_none_or(|m| m < 15);
             self.doc.no_shrink = setting("compatibilityMode").is_none_or(|m| m < 15) || setting("shrinkJustifiedSpaces") == Some(0);
             self.doc.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(r.0)? != 0))).collect();
             super::references::docx_note_numbers(&s, &mut self.doc);
@@ -613,7 +619,12 @@ impl L<'_> {
     fn block(&mut self, c: &E) -> Vec<Block> {
         match c.n.as_str() {
             "w:p" => vec![Block::P(self.paragraph(c))],
-            "w:tbl" => vec![Block::T(self.table(c))],
+            "w:tbl" => {
+                self.tables += 1;
+                let t = self.table(c);
+                self.tables -= 1;
+                vec![Block::T(t)]
+            }
             "w:sdt" => c.child("w:sdtContent").map(|x| self.blocks(x)).unwrap_or_default(),
             "w:customXml" => self.blocks(c),
             "w:altChunk" => {
@@ -1088,6 +1099,9 @@ impl L<'_> {
             if let Some(m) = pr.child("w:tblCellMar") {
                 let v = |k: &str, k2: &str| m.child(k).or(m.child(k2)).and_then(|x| x.attr("w:w")).and_then(tw);
                 fill = Some([v("w:top", "w:top").unwrap_or(0.), v("w:bottom", "w:bottom").unwrap_or(0.), v("w:left", "w:start").unwrap_or(5.4), v("w:right", "w:end").unwrap_or(5.4)]);
+            }
+            if self.indent_of_text && self.tables == 1 && (pr.child("w:tblInd").is_some() || pr.child("w:tblStyle").is_some()) {
+                r.indent = Some(r.indent.unwrap_or(0.) - fill.map_or(5.4, |m| m[2])).filter(|v| v.abs() > 0.05);
             }
         }
         if let Some(g) = t.child("w:tblGrid") {

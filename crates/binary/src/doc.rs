@@ -480,6 +480,10 @@ impl<'a> Doc<'a> {
             if let Some(x) = self.papx.get(i).filter(|x| x.0 <= fc) {
                 p.style = x.2;
                 p.apply(x.3);
+                if let Some(at) = p.elsewhere.map(|a| a as usize) {
+                    let n = u16_(self.data, at) as usize;
+                    p.apply(at.checked_add(2).and_then(|a| self.data.get(a..a + n)).unwrap_or(&[]));
+                }
             }
             p.apply(self.prm(pz.prm));
         }

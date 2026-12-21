@@ -250,6 +250,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         resolve_links(&mut shapes);
         for f in &mut shapes {
             super::model::shrink(f, &master_def);
+            inherit_fit(f, &master_def);
         }
         l.shapes.splice(0..0, shapes);
         l.comments = super::comments::from_odf(pg);
@@ -1267,6 +1268,16 @@ pub fn box_of(v: &[Shape]) -> Rect {
 /// A coordinate computed in floating point, within the range `length` gives (NaN is 0).
 pub(super) fn emu(v: f64) -> Emu {
     v.clamp(-1e12, 1e12) as Emu
+}
+
+/// In ODF the text is made to fit as the master says; in PPTX only if the shape says so itself.
+fn inherit_fit(f: &mut Shape, m: &Master) {
+    let (Some(b), Some(t)) = (f.placeholder, &mut f.text) else { return };
+    let kind = |c: Class| if c == Class::Object { Class::Body } else { c };
+    if t.fitting.is_none() {
+        let same = m.shapes.iter().find(|s| s.placeholder.is_some_and(|p| kind(p.class) == kind(b.class)));
+        t.fitting = same.and_then(|s| s.text.as_ref()?.fitting).filter(|w| matches!(w, Wrap::Shrink(_)));
+    }
 }
 
 /// The text of a master's footer or date with another run, keeping its alignment and its font.

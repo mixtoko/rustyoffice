@@ -210,3 +210,22 @@ fn table_rules_take_height() {
         assert!((thick[k] - none[k] - moved).abs() < 0.01, "{none:?} {thick:?}");
     }
 }
+
+/// Before Word 2013 the indent of a table is that of its text.
+#[test]
+fn old_documents_indent_the_text_of_their_tables() {
+    let at = |mode: &str, pr: &str| {
+        let ns = r#"xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main""#;
+        let table = format!(r#"<w:tbl><w:tblPr>{pr}<w:tblW w:w="4000" w:type="dxa"/></w:tblPr><w:tblGrid><w:gridCol w:w="4000"/></w:tblGrid><w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>"#);
+        let mut q = document::blank::template();
+        q.set("word/document.xml", format!("<w:document {ns}><w:body>{table}</w:body></w:document>").into_bytes());
+        q.set("word/settings.xml", format!(r#"<w:settings {ns}><w:compat><w:compatSetting w:name="compatibilityMode" w:val="{mode}"/></w:compat></w:settings>"#).into_bytes());
+        q.set("word/_rels/document.xml.rels", br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/settings" Target="settings.xml"/></Relationships>"#.to_vec());
+        let n = q.xml("word/document.xml").unwrap();
+        let d = Document::read(&mut q, "word/document.xml", &n, &mut Default::default()).unwrap();
+        word(&build(&d)[0], "cell").x
+    };
+    let indent = r#"<w:tblInd w:w="0" w:type="dxa"/>"#;
+    assert!((at("15", indent) - at("14", indent) - 5.4).abs() < 0.01);
+    assert_eq!(at("15", ""), at("14", ""));
+}

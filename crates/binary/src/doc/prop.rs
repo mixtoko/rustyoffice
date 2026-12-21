@@ -219,6 +219,8 @@ pub struct ParaProps {
     pub background: Option<Option<u32>>,
     /// What it says about the table row, in the last paragraph of each row.
     pub row: Option<Row>,
+    /// Where the data stream has the properties, when they are too long for their page.
+    pub elsewhere: Option<u32>,
 }
 
 fn tabs(p: &mut ParaProps, d: &[u8]) {
@@ -249,6 +251,7 @@ impl ParaProps {
                 0x2406 => self.keep_next = b != 0,
                 0x2407 => self.page_break_before = b != 0,
                 0x2431 => self.widow_control = Some(b != 0),
+                0x6645 | 0x6646 => self.elsewhere = Some(u32_(d, 0)),
                 0x246D => self.contextual = Some(b != 0),
                 0x260A => self.list_level = Some(b),
                 0x460B => self.list = Some(w),
@@ -293,6 +296,10 @@ pub struct Cell {
     /// Top, left, bottom, right.
     pub borders: [Option<Border>; 4],
     pub background: Option<u32>,
+    /// Its own margins: top, left, bottom, right.
+    pub pads: [Option<u16>; 4],
+    /// Text turned: 1 or 5 clockwise, 3 the other way.
+    pub turned: u8,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -306,6 +313,8 @@ pub struct Row {
     pub margin: Option<i16>,
     /// Top, left, bottom, right, inside horizontal and vertical.
     pub borders: [Option<Border>; 6],
+    /// Margins of its cells: top, left, bottom, right.
+    pub pads: [Option<u16>; 4],
 }
 
 impl Row {
@@ -330,6 +339,8 @@ impl Row {
                                     vertical: ((g >> 7) & 3) as u8,
                                     borders: [Some(brc80(&t[4..8])), Some(brc80(&t[8..12])), Some(brc80(&t[12..16])), Some(brc80(&t[16..20]))],
                                     background: None,
+                                    pads: [None; 4],
+                                    turned: ((g >> 2) & 7) as u8,
                                 }
                             }
                             None => Cell::default(),
@@ -342,6 +353,25 @@ impl Row {
             0x3403 => self.cant_split = d.first() == Some(&1),
             0x5400 | 0x548A => self.alignment = Some(w as u8),
             0x9602 => self.margin = Some(w as i16),
+            // Borders and margins of some sides of some cells, or margins for all.
+            0xD62F | 0xD632 | 0xD634 if d.len() >= 7 => {
+                let sides = (0..4).filter(|k| d[3] >> k & 1 != 0);
+                let pad = if d[4] == 3 { u16_(d, 5) } else { 0 };
+                if s == 0xD634 {
+                    sides.for_each(|k| self.pads[k] = Some(pad));
+                    return;
+                }
+                let n = self.cells.len();
+                for c in self.cells.iter_mut().take(d[2] as usize).skip(d[1] as usize).take(n) {
+                    for k in sides.clone() {
+                        if s == 0xD632 {
+                            c.pads[k] = Some(pad);
+                        } else {
+                            c.borders[k] = Some(brc(&d[4..]));
+                        }
+                    }
+                }
+            }
             0xD605 => {
                 for k in 0..6 {
                     self.borders[k] = d.get(1 + 4 * k..5 + 4 * k).map(brc80);
@@ -460,5 +490,15 @@ mod tests {
         let mut p = ParaProps::default();
         p.apply(&[0x03, 0x24, 1, 0x13, 0xA4, 0xF0, 0x00, 0x6D, 0x24, 1]);
         assert_eq!((p.alignment, p.before, p.contextual), (Some(1), Some(240), Some(true)));
+        // Two cells; the second with its own right rule, and margins for all and for the first.
+        let mut r = Row { cells: vec![Cell::default(); 2], ..Row::default() };
+        r.apply(0xD62F, &[11, 1, 2, 8, 0xFF, 0, 0, 0, 8, 1, 0, 0]);
+        r.apply(0xD634, &[6, 0, 1, 2, 3, 108, 0]);
+        r.apply(0xD632, &[6, 0, 1, 1, 3, 20, 0]);
+        assert_eq!((r.cells[0].borders[3], r.cells[1].borders[3].map(|b| b.color)), (None, Some(Some(0xFF0000))));
+        assert_eq!((r.pads, r.cells[0].pads, r.cells[1].pads), ([None, Some(108), None, None], [Some(20), None, None, None], [None; 4]));
+        // Cells that are not there.
+        r.apply(0xD62F, &[11, 0, 255, 255, 0, 0, 0, 0, 8, 1, 0, 0]);
+        r.apply(0xD62F, &[11, 9, 3, 15, 0, 0, 0]);
     }
 }
