@@ -50,7 +50,12 @@ impl App {
             Component::Calc => self.new_workbook(),
             Component::Impress => self.new_presentation(),
             Component::Draw => self.new_drawing(),
-            Component::Office => {}
+            // Of the same kind as the one on screen.
+            Component::Office => match self.view() {
+                Some(View::Sheet(_)) => self.new_workbook(),
+                Some(View::Slides(_)) => self.new_presentation(),
+                _ => self.new_document(),
+            },
         }
     }
     /// The first thing in the file menu.

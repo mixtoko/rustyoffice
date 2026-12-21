@@ -47,7 +47,7 @@ impl Engine<'_> {
         let w = shape.width * size;
         let indent = if d.margin { 0. } else { w + d.distance };
         let color = prop.color.unwrap_or(0);
-        self.drop = Some(Pending { shape, size, color, indent, lines, margin: d.margin, distance: d.distance, line, source: SourcePos { p: p.id, begin: 0, fixed: false, lang: prop.lang } });
+        self.drop = Some(Pending { shape, size, color, indent, lines, margin: d.margin, distance: d.distance, line, source: SourcePos { p: p.id, begin: 0, fixed: false, brk: false, lang: prop.lang } });
         true
     }
 

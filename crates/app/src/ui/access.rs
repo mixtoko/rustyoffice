@@ -558,8 +558,9 @@ impl App {
             if checkable {
                 n.set_toggled(Toggled::from(checked));
             }
-            if !c.shortcut.is_empty() {
-                n.set_keyboard_shortcut(crate::lang::tr(c.shortcut));
+            let keys = self.shown_keys(c.order, c.shortcut);
+            if !keys.is_empty() {
+                n.set_keyboard_shortcut(crate::lang::shortcut(keys));
             }
             n.add_action(Ax::Click);
             let id = b.id(("menu item", i, &c.text));

@@ -162,6 +162,7 @@ impl Store {
         self.alive.contains(&id)
     }
     /// Copy of a document. It replaces the previous one of the same document.
+    #[cfg(test)]
     pub fn save(&mut self, id: u64, info: Info, b: Vec<u8>) {
         self.save_with(id, info, b, Some);
     }

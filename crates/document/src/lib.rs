@@ -39,6 +39,8 @@ pub enum Underline {
     Double,
     Points,
     Dashed,
+    Thick,
+    Wave,
 }
 /// Character properties.
 #[derive(Clone, Debug, PartialEq)]
@@ -48,7 +50,10 @@ pub struct PropC {
     pub bold: bool,
     pub italic: bool,
     pub underline: Option<Underline>,
+    /// Without one, that of the text.
+    pub underline_color: Option<Color>,
     pub strike: bool,
+    pub double_strike: bool,
     pub color: Option<Color>,
     pub background: Option<Color>,
     /// 1 superscript, -1 subscript.
@@ -99,7 +104,9 @@ impl Default for PropC {
             bold: false,
             italic: false,
             underline: None,
+            underline_color: None,
             strike: false,
+            double_strike: false,
             color: None,
             background: None,
             position: 0,

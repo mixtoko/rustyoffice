@@ -359,12 +359,19 @@ fn captures<'a>(template: &str, s: &'a str) -> Option<Vec<&'a str>> {
 /// A key combination as the interface language writes it: `Ctrl+O` is `Strg+O` in German
 /// (the table gives the ones with other key names, like `Ctrl+Mayús+S`).
 pub fn shortcut(s: &str) -> Cow<'_, str> {
-    let t = tr(s);
-    if lang() == Lang::De && t.contains("Ctrl") {
-        Cow::Owned(t.replace("Ctrl", "Strg"))
-    } else {
-        Cow::Borrowed(t)
+    let l = lang();
+    if l == Lang::Es || s.len() < 2 {
+        return Cow::Borrowed(s);
     }
+    // Key by key; the last one can be `+` itself.
+    let cut = s.char_indices().next_back().and_then(|(i, _)| s[..i].rfind('+')).map_or(0, |i| i + 1);
+    let mut o = String::with_capacity(s.len() + 8);
+    for k in s[..cut].split('+').filter(|k| !k.is_empty()) {
+        o.push_str(if l == Lang::De && k == "Ctrl" { "Strg" } else { trc("tecla", k) });
+        o.push('+');
+    }
+    o.push_str(trc("tecla", &s[cut..]));
+    Cow::Owned(o)
 }
 
 /// [`tr`] for a word whose translation depends on where it is: the table key is

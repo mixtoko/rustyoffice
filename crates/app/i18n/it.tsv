@@ -46,7 +46,6 @@ Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo	Premi C
 un texto	un documento di testo
 una hoja de cálculo	un foglio elettronico
 una presentación	una presentazione
-Ctrl+Mayús+N	Ctrl+Maiusc+N
 # Opening files
 No se reconoce el contenido de este archivo.	Il contenuto di questo file non è riconosciuto.
 los formatos antiguos de Office no se escriben: usa Guardar como	i vecchi formati di Office non si possono scrivere: usa Salva con nome
@@ -63,7 +62,6 @@ Cambiar nombre…	Rinomina…
 Cancelar	Annulla
 Cerrar	Chiudi
 Convirtiendo con LibreOffice…	Conversione con LibreOffice…
-Ctrl+Mayús+S	Ctrl+Maiusc+S
 Datos ▾	Dati ▾
 El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	Il file è cambiato e non si può leggere: vedi la versione precedente (F5 riprova)
 El archivo no existe.	Il file non esiste.
@@ -78,7 +76,6 @@ Insertar hoja	Inserisci foglio
 La presentación no tiene diapositivas.	La presentazione non ha diapositive.
 Leyendo…	Lettura…
 LibreOffice no está instalado	LibreOffice non è installato
-Mayús+F11	Maiusc+F11
 No es un archivo.	Non è un file.
 No hay memoria para abrir el archivo.	Memoria insufficiente per aprire il file.
 No se ha podido abrir	Impossibile aprire
@@ -154,9 +151,6 @@ Color de fondo	Colore di sfondo
 Color de la letra	Colore carattere
 Combinar o separar celdas	Unisci o separa celle
 Configurar página…	Impostazione pagina…
-Ctrl+Intro	Ctrl+Invio
-Cursiva (Ctrl+K)	Corsivo (Ctrl+I)
-Deshacer (Ctrl+Z)	Annulla (Ctrl+Z)
 Ecuación…	Oggetto formula…
 Encabezado…	Intestazione…
 Espacio entre líneas	Interlinea
@@ -179,17 +173,14 @@ Menos decimales	Elimina cifra decimale
 Menos sangría	Riduci rientro
 Más decimales	Aggiungi cifra decimale
 Más sangría	Aumenta rientro
-Negrita (Ctrl+N)	Grassetto (Ctrl+B)
 Ordenar de mayor a menor	Ordina in modo decrescente
 Ordenar de menor a mayor	Ordina in modo crescente
 Pie y número de página…	Piè di pagina e numero di pagina…
 Porcentaje	Percentuale
-Rehacer (Ctrl+Y)	Ripristina (Ctrl+Y)
 Revisar	Revisione
 Salto de página	Interruzione di pagina
 Sin bordes	Senza bordi
 Sin relleno	Nessun riempimento
-Subrayado (Ctrl+U)	Sottolineato (Ctrl+U)
 Tabla…	Tabella…
 Tamaño de la letra	Dimensione carattere
 Tamaño de la tabla	Dimensione tabella
@@ -584,8 +575,6 @@ Centrada	Centrato
 Columnas…	Colonne…
 Comentario…	Commento…
 Control de viudas y huérfanas	Controllo righe vedove e orfane
-Ctrl+Mayús+C	Ctrl+Maiusc+C
-Ctrl+Mayús+Intro	Ctrl+Maiusc+Invio
 Dirección	Indirizzo
 E aguda mayúscula	E maiuscola con accento acuto
 Editar el comentario	Modifica commento
@@ -771,8 +760,6 @@ Centrar en vertical	Centra verticalmente
 Contabilidad  €	Contabilità  €
 Copiar	Copia
 Cortar	Taglia
-Ctrl+Mayús+L	Ctrl+Maiusc+L
-Ctrl+Mayús+V	Ctrl+Maiusc+V
 El contenido de esta celda es demasiado largo para editarlo aquí	Il contenuto di questa cella è troppo lungo per modificarlo qui
 Eliminar columnas	Elimina colonne
 Eliminar filas	Elimina righe
@@ -890,7 +877,6 @@ Duplicar	Duplica diapositiva
 Enviar al fondo	Porta in fondo
 Gris	Grigio
 Insertar cuadro de texto, imagen, forma o tabla	Inserisci casella di testo, immagine, forma o tabella
-Mayús+F5	Maiusc+F5
 Naranja	Arancione
 Negro	Nero
 No hay nada que deshacer	Non c'è niente da annullare
@@ -1091,8 +1077,6 @@ Sumar en:	Calcola subtotali per:
 Actualizar la tabla dinámica	Aggiorna tabella pivot
 Agrupar columnas	Raggruppa colonne
 Agrupar filas	Raggruppa righe
-Alt+Mayús+←	Alt+Maiusc+←
-Alt+Mayús+→	Alt+Maiusc+→
 Buscar objetivo…	Ricerca valore destinazione…
 Cambiar la tabla dinámica…	Modifica tabella pivot…
 Desagrupar columnas	Separa colonne
@@ -1368,7 +1352,6 @@ Acercar	Ingrandisci
 Ajustar a la ventana	Adatta alla finestra
 Alejar	Riduci
 Clasificador de diapositivas	Ordine diapositive
-Ctrl+−	Ctrl+−
 Elige antes una forma para animarla	Seleziona prima una forma da animare
 Elige una forma para animarla	Seleziona una forma per animarla
 Entrada	Entrata
@@ -2448,3 +2431,84 @@ Noticias	Notizie
 Peine	Pettine
 Sin transición	Nessuna transizione
 División	Dividi
+# Fonts, letters, lists and keyboard shortcuts
+Copiar formato	Copia formattazione
+Copiar formato (doble clic: varias veces)	Copia formattazione (doppio clic: più volte)
+Deshacer	Annulla
+Rehacer	Ripeti
+Elegir la lista	Scegli l'elenco
+Más formato de las letras	Altra formattazione dei caratteri
+Pon el cursor en el texto cuyo formato quieres copiar	Posiziona il cursore nel testo di cui vuoi copiare la formattazione
+Como están escritas	Come digitate
+El espacio entre letras va de -200 a 200 puntos	La spaziatura dei caratteri va da -200 a 200 punti
+Elevar (pt)	Alza (pt)
+Espacio entre letras (pt)	Spaziatura caratteri (pt)
+Fondo	Evidenziazione
+La altura va de -200 a 200 puntos	L'altezza va da -200 a 200 punti
+Mayúsculas	Maiuscole
+Oculto	Nascosto
+Ondulado	Ondulato
+Simple	Singola
+Antes	Prima
+Capítulo	Capitolo
+Después	Dopo
+Empieza en	Inizia da
+Escribe la viñeta	Digita il punto elenco
+La sangría va de 0 a 50 cm	Il rientro va da 0 a 50 cm
+Lista a medida	Elenco personalizzato
+Lista a medida…	Elenco personalizzato…
+Nivel {}	Livello {}
+Numeración de los títulos	Numerazione titoli
+Numerar los títulos	Numera i titoli
+Numerar los títulos…	Numerazione titoli…
+Número antes (cm)	Numero prima (cm)
+Sin número	Nessun numero
+Texto a (cm)	Testo a (cm)
+Viñeta	Punto elenco
+I, II, III…	I, II, III…
+i, ii, iii…	i, ii, iii…
+Atajos de teclado	Scorciatoie da tastiera
+Atajos de teclado…	Scorciatoie da tastiera…
+Los atajos de teclado de LibreOffice	Le scorciatoie da tastiera di LibreOffice
+Abrir los menús	Apri i menu
+Buscar siguiente	Trova successivo
+Cambiar mayúsculas y minúsculas	Alterna maiuscole/minuscole
+Control de cambios	Traccia le modifiche
+Editar la celda	Modifica la cella
+Fecha de hoy	Data odierna
+Fijar la referencia ($)	Rendi assoluto il riferimento ($)
+Filtro	Filtro
+Hoja siguiente	Foglio successivo
+Marcas de formato	Segni di formattazione
+Nombres	Nomi
+Nuevo	Nuovo
+Pasar de las barras al documento	Passa dalle barre al documento
+Pestaña siguiente	Scheda successiva
+Presentar desde esta diapositiva	Avvia da questa diapositiva
+Rellenar hacia abajo	Riempi in basso
+Rellenar hacia la derecha	Riempi a destra
+Revisar la ortografía	Controlla l'ortografia
+Salir	Esci
+Salto de línea	Interruzione di riga
+Sin lista	Nessun elenco
+Subrayado doble	Sottolineatura doppia
+Texto normal	Testo normale
+Versalitas	Maiuscoletto
+Borrar el formato	Cancella la formattazione
+Carácter…	Carattere…
+Muestra	Esempio
+Pasar a la siguiente	Alterna maiuscole/minuscole
+Poner En Mayúsculas Cada Palabra	Iniziali Maiuscole
+Tipo oración	Maiuscole a inizio frase
+Todo en mayúsculas	Tutto maiuscolo
+MAYÚSCULAS	MAIUSCOLO
+iNVERTIR mAYÚSCULAS y minúsculas	iNVERTI mAIUSCOLE/mINUSCOLE
+minúsculas	minuscolo
+Leyendo las letras instaladas…	Lettura dei caratteri installati…
+Ninguna instalada se llama así	Nessun carattere installato ha questo nome
+no instalada	non installato
+nivel::Título	Titolo
+tecla::Mayús	Maiusc
+tecla::Intro	Invio
+tecla::Supr	Canc
+tecla::AvPág	Pag giù

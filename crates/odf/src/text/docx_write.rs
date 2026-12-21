@@ -1205,6 +1205,9 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
     if let Some(x) = c.scale {
         let _ = write!(o, "<w:w w:val=\"{x}\"/>");
     }
+    if let Some(x) = c.raise {
+        let _ = write!(o, "<w:position w:val=\"{}\"/>", (x * 2.).round().clamp(-3276., 3276.));
+    }
     if let Some(t) = c.size {
         let h = ((t * 2.).round() as i64).clamp(2, 3276);
         let _ = write!(o, "<w:sz w:val=\"{h}\"/><w:szCs w:val=\"{h}\"/>");
@@ -1229,7 +1232,10 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
             Sub::Wave => "wave",
             Sub::Words => "words",
         };
-        let _ = write!(o, "<w:u w:val=\"{v}\"/>");
+        let _ = match &c.underline_color {
+            Some(k) => write!(o, "<w:u w:val=\"{v}\" w:color=\"{}\"/>", xml_escape(k)),
+            None => write!(o, "<w:u w:val=\"{v}\"/>"),
+        };
     }
     if let Some(r) = c.highlight.as_deref().filter(|r| *r != "transparent" && !HIGHLIGHTS.iter().any(|x| x.0 == *r)) {
         let _ = write!(o, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{r}\"/>");

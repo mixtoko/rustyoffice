@@ -46,7 +46,6 @@ Pulsa Ctrl+O, arrastra aquí tus archivos o crea uno nuevo desde Archivo	Prima C
 un texto	um documento de texto
 una hoja de cálculo	uma folha de cálculo
 una presentación	uma apresentação
-Ctrl+Mayús+N	Ctrl+Shift+N
 # Opening files
 No se reconoce el contenido de este archivo.	O conteúdo deste ficheiro não é reconhecido.
 los formatos antiguos de Office no se escriben: usa Guardar como	os formatos antigos do Office não podem ser escritos: utilize Guardar como
@@ -63,7 +62,6 @@ Cambiar nombre…	Mudar nome…
 Cancelar	Cancelar
 Cerrar	Fechar
 Convirtiendo con LibreOffice…	A converter com o LibreOffice…
-Ctrl+Mayús+S	Ctrl+Shift+S
 Datos ▾	Dados ▾
 El archivo ha cambiado y no se puede leer: ves la versión anterior (F5 reintenta)	O ficheiro foi alterado e não pode ser lido: está a ver a versão anterior (F5 tenta novamente)
 El archivo no existe.	O ficheiro não existe.
@@ -78,7 +76,6 @@ Insertar hoja	Inserir folha
 La presentación no tiene diapositivas.	A apresentação não tem diapositivos.
 Leyendo…	A ler…
 LibreOffice no está instalado	O LibreOffice não está instalado
-Mayús+F11	Shift+F11
 No es un archivo.	Não é um ficheiro.
 No hay memoria para abrir el archivo.	Não há memória suficiente para abrir o ficheiro.
 No se ha podido abrir	Não foi possível abrir
@@ -154,9 +151,6 @@ Color de fondo	Cor de fundo
 Color de la letra	Cor do tipo de letra
 Combinar o separar celdas	Unir ou separar células
 Configurar página…	Configurar página…
-Ctrl+Intro	Ctrl+Enter
-Cursiva (Ctrl+K)	Itálico (Ctrl+I)
-Deshacer (Ctrl+Z)	Desfazer (Ctrl+Z)
 Ecuación…	Objeto de fórmula…
 Encabezado…	Cabeçalho…
 Espacio entre líneas	Espaçamento entre linhas
@@ -179,17 +173,14 @@ Menos decimales	Eliminar casa decimal
 Menos sangría	Diminuir avanço
 Más decimales	Adicionar casa decimal
 Más sangría	Aumentar avanço
-Negrita (Ctrl+N)	Negrito (Ctrl+B)
 Ordenar de mayor a menor	Ordem descendente
 Ordenar de menor a mayor	Ordem ascendente
 Pie y número de página…	Rodapé e número de página…
 Porcentaje	Percentagem
-Rehacer (Ctrl+Y)	Refazer (Ctrl+Y)
 Revisar	Rever
 Salto de página	Quebra de página
 Sin bordes	Sem contornos
 Sin relleno	Sem preenchimento
-Subrayado (Ctrl+U)	Sublinhado (Ctrl+U)
 Tabla…	Tabela…
 Tamaño de la letra	Tamanho do tipo de letra
 Tamaño de la tabla	Tamanho da tabela
@@ -584,8 +575,6 @@ Centrada	Centrado
 Columnas…	Colunas…
 Comentario…	Comentário…
 Control de viudas y huérfanas	Controlo de viúvas e órfãs
-Ctrl+Mayús+C	Ctrl+Shift+C
-Ctrl+Mayús+Intro	Ctrl+Shift+Enter
 Dirección	Endereço
 E aguda mayúscula	E maiúsculo com acento agudo
 Editar el comentario	Editar comentário
@@ -771,8 +760,6 @@ Centrar en vertical	Centrar na vertical
 Contabilidad  €	Contabilidade  €
 Copiar	Copiar
 Cortar	Cortar
-Ctrl+Mayús+L	Ctrl+Shift+L
-Ctrl+Mayús+V	Ctrl+Shift+V
 El contenido de esta celda es demasiado largo para editarlo aquí	O conteúdo desta célula é demasiado longo para ser editado aqui
 Eliminar columnas	Eliminar colunas
 Eliminar filas	Eliminar linhas
@@ -890,7 +877,6 @@ Duplicar	Duplicar diapositivo
 Enviar al fondo	Enviar para trás
 Gris	Cinzento
 Insertar cuadro de texto, imagen, forma o tabla	Inserir caixa de texto, imagem, forma ou tabela
-Mayús+F5	Shift+F5
 Naranja	Laranja
 Negro	Preto
 No hay nada que deshacer	Não há nada para desfazer
@@ -1091,8 +1077,6 @@ Sumar en:	Calcular subtotais para:
 Actualizar la tabla dinámica	Atualizar tabela dinâmica
 Agrupar columnas	Agrupar colunas
 Agrupar filas	Agrupar linhas
-Alt+Mayús+←	Alt+Shift+←
-Alt+Mayús+→	Alt+Shift+→
 Buscar objetivo…	Atingir objetivo…
 Cambiar la tabla dinámica…	Editar tabela dinâmica…
 Desagrupar columnas	Desagrupar colunas
@@ -1368,7 +1352,6 @@ Acercar	Ampliar
 Ajustar a la ventana	Ajustar à janela
 Alejar	Reduzir
 Clasificador de diapositivas	Organizador de diapositivos
-Ctrl+−	Ctrl+−
 Elige antes una forma para animarla	Selecione primeiro uma forma para a animar
 Elige una forma para animarla	Selecione uma forma para a animar
 Entrada	Entrada
@@ -2448,3 +2431,84 @@ Noticias	Notícias
 Peine	Pente
 Sin transición	Sem transição
 División	Dividir
+# Fonts, letters, lists and keyboard shortcuts
+Copiar formato	Clonar formatação
+Copiar formato (doble clic: varias veces)	Clonar formatação (duplo clique: várias vezes)
+Deshacer	Anular
+Rehacer	Refazer
+Elegir la lista	Escolher a lista
+Más formato de las letras	Mais formatação de caracteres
+Pon el cursor en el texto cuyo formato quieres copiar	Coloque o cursor no texto cuja formatação quer copiar
+Como están escritas	Como foram escritas
+El espacio entre letras va de -200 a 200 puntos	O espaçamento entre caracteres vai de -200 a 200 pontos
+Elevar (pt)	Elevar (pt)
+Espacio entre letras (pt)	Espaçamento entre caracteres (pt)
+Fondo	Realce
+La altura va de -200 a 200 puntos	A altura vai de -200 a 200 pontos
+Mayúsculas	Maiúsculas
+Oculto	Oculto
+Ondulado	Ondulado
+Simple	Simples
+Antes	Antes
+Capítulo	Capítulo
+Después	Depois
+Empieza en	Começa em
+Escribe la viñeta	Escreva o marcador
+La sangría va de 0 a 50 cm	O avanço vai de 0 a 50 cm
+Lista a medida	Lista personalizada
+Lista a medida…	Lista personalizada…
+Nivel {}	Nível {}
+Numeración de los títulos	Numeração de títulos
+Numerar los títulos	Numerar os títulos
+Numerar los títulos…	Numeração de títulos…
+Número antes (cm)	Número antes (cm)
+Sin número	Sem número
+Texto a (cm)	Texto em (cm)
+Viñeta	Marcador
+I, II, III…	I, II, III…
+i, ii, iii…	i, ii, iii…
+Atajos de teclado	Atalhos de teclado
+Atajos de teclado…	Atalhos de teclado…
+Los atajos de teclado de LibreOffice	Os atalhos de teclado do LibreOffice
+Abrir los menús	Abrir os menus
+Buscar siguiente	Localizar seguinte
+Cambiar mayúsculas y minúsculas	Alternar maiúsculas e minúsculas
+Control de cambios	Registar alterações
+Editar la celda	Editar a célula
+Fecha de hoy	Data de hoje
+Fijar la referencia ($)	Tornar a referência absoluta ($)
+Filtro	Filtro
+Hoja siguiente	Folha seguinte
+Marcas de formato	Marcas de formatação
+Nombres	Nomes
+Nuevo	Novo
+Pasar de las barras al documento	Passar das barras para o documento
+Pestaña siguiente	Separador seguinte
+Presentar desde esta diapositiva	Iniciar neste diapositivo
+Rellenar hacia abajo	Preencher para baixo
+Rellenar hacia la derecha	Preencher para a direita
+Revisar la ortografía	Verificar a ortografia
+Salir	Sair
+Salto de línea	Quebra de linha
+Sin lista	Sem lista
+Subrayado doble	Sublinhado duplo
+Texto normal	Texto normal
+Versalitas	Versaletes
+Borrar el formato	Limpar a formatação
+Carácter…	Carácter…
+Muestra	Amostra
+Pasar a la siguiente	Alternar maiúsculas/minúsculas
+Poner En Mayúsculas Cada Palabra	Primeira Letra De Cada Palavra Em Maiúscula
+Tipo oración	Letra maiúscula na frase
+Todo en mayúsculas	Tudo em maiúsculas
+MAYÚSCULAS	MAIÚSCULAS
+iNVERTIR mAYÚSCULAS y minúsculas	iNVERTER mAIÚSCULAS e minúsculas
+minúsculas	minúsculas
+Leyendo las letras instaladas…	A ler as fontes instaladas…
+Ninguna instalada se llama así	Nenhuma fonte instalada tem esse nome
+no instalada	não instalada
+nivel::Título	Título
+tecla::Mayús	Shift
+tecla::Intro	Enter
+tecla::Supr	Delete
+tecla::AvPág	PgDn
