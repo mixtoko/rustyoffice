@@ -26,30 +26,47 @@ pub fn error_local(i: usize) -> &'static str {
     current().errors.get(i).copied().unwrap_or("#¿?")
 }
 
-#[derive(Debug, Clone, PartialEq)]
-pub(crate) enum Token {
+/// Piece of a formula, borrowed from its text.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum Token<'a> {
     /// Text between double quotes, quotes included.
-    Str(String),
+    Str(&'a str),
     /// Identifier, reference or quoted sheet (includes `!`).
-    Ident(String),
-    Num(String),
-    Error(String),
-    Op(String),
+    Ident(&'a str),
+    Num(&'a str),
+    Error(&'a str),
+    Op(&'a str),
 }
 
-pub(crate) fn tokens(f: &str) -> Vec<Token> {
-    let c: Vec<char> = f.chars().collect();
-    let mut v = vec![];
+impl<'a> Token<'a> {
+    pub(crate) fn text(&self) -> &'a str {
+        match self {
+            Token::Ident(t) | Token::Str(t) | Token::Num(t) | Token::Error(t) | Token::Op(t) => t,
+        }
+    }
+}
+
+/// Reading a large workbook goes through here for every formula: nothing is copied.
+pub(crate) fn tokens(f: &str) -> Vec<Token<'_>> {
+    let b = f.as_bytes();
+    // The character at a byte position, which is always the start of one.
+    let at = |i: usize| match b.get(i) {
+        Some(x) if x.is_ascii() => Some(*x as char),
+        Some(_) => f[i..].chars().next(),
+        None => None,
+    };
+    let digit = |i: usize| b.get(i).is_some_and(u8::is_ascii_digit);
+    let mut v = Vec::with_capacity(8);
     let mut i = 0;
-    while i < c.len() {
+    while let Some(x) = at(i) {
         let begin = i;
-        let until = |i: usize| c[begin..i.min(c.len())].iter().collect::<String>();
-        match c[i] {
-            q @ ('"' | '\'') => {
+        match x {
+            '"' | '\'' => {
+                let q = x as u8;
                 i += 1;
-                while i < c.len() {
-                    if c[i] == q {
-                        if c.get(i + 1) == Some(&q) {
+                while i < b.len() {
+                    if b[i] == q {
+                        if b.get(i + 1) == Some(&q) {
                             i += 1;
                         } else {
                             break;
@@ -57,65 +74,65 @@ pub(crate) fn tokens(f: &str) -> Vec<Token> {
                     }
                     i += 1;
                 }
-                i = (i + 1).min(c.len());
-                if q == '\'' && c.get(i) == Some(&'!') {
+                i = (i + 1).min(b.len());
+                if x == '\'' && b.get(i) == Some(&b'!') {
                     i += 1;
                 }
-                let t = until(i);
-                v.push(if q == '"' { Token::Str(t) } else { Token::Ident(t) });
+                let t = &f[begin..i];
+                v.push(if x == '"' { Token::Str(t) } else { Token::Ident(t) });
             }
             '#' => {
-                while i < c.len() && (c[i].is_ascii_alphanumeric() || matches!(c[i], '#' | '/')) {
+                while i < b.len() && (b[i].is_ascii_alphanumeric() || matches!(b[i], b'#' | b'/')) {
                     i += 1;
                 }
-                if matches!(c.get(i), Some('!' | '?')) {
+                if matches!(b.get(i), Some(b'!' | b'?')) {
                     i += 1;
                 }
-                v.push(Token::Error(until(i)));
+                v.push(Token::Error(&f[begin..i]));
             }
-            x if x.is_ascii_digit() || x == '.' && c.get(i + 1).is_some_and(|d| d.is_ascii_digit()) => {
-                while i < c.len() && (c[i].is_ascii_digit() || c[i] == '.') {
+            x if x.is_ascii_digit() || x == '.' && digit(i + 1) => {
+                while digit(i) || b.get(i) == Some(&b'.') {
                     i += 1;
                 }
-                if matches!(c.get(i), Some('E' | 'e')) {
-                    let s = matches!(c.get(i + 1), Some('+' | '-')) as usize;
-                    if c.get(i + 1 + s).is_some_and(|d| d.is_ascii_digit()) {
+                if matches!(b.get(i), Some(b'E' | b'e')) {
+                    let s = matches!(b.get(i + 1), Some(b'+' | b'-')) as usize;
+                    if digit(i + 1 + s) {
                         i += 1 + s;
-                        while i < c.len() && c[i].is_ascii_digit() {
+                        while digit(i) {
                             i += 1;
                         }
                     }
                 }
-                v.push(Token::Num(until(i)));
+                v.push(Token::Num(&f[begin..i]));
             }
             x if x.is_alphabetic() || matches!(x, '_' | '$' | '\\' | '[') => {
-                while i < c.len() {
-                    if c[i] == '[' {
+                while let Some(x) = at(i) {
+                    if x == '[' {
                         let mut p = 0;
-                        while i < c.len() {
-                            p += (c[i] == '[') as i32 - (c[i] == ']') as i32;
+                        while i < b.len() {
+                            p += (b[i] == b'[') as i32 - (b[i] == b']') as i32;
                             i += 1;
                             if p == 0 {
                                 break;
                             }
                         }
-                    } else if c[i].is_alphanumeric() || matches!(c[i], '_' | '$' | '.' | '\\' | '·') {
-                        i += 1;
-                    } else if c[i] == '!' {
+                    } else if x.is_alphanumeric() || matches!(x, '_' | '$' | '.' | '\\' | '·') {
+                        i += x.len_utf8();
+                    } else if x == '!' {
                         i += 1;
                         break;
                     } else {
                         break;
                     }
                 }
-                v.push(Token::Ident(until(i)));
+                v.push(Token::Ident(&f[begin..i]));
             }
             x => {
-                i += 1;
-                if matches!((x, c.get(i)), ('<', Some('=' | '>')) | ('>', Some('='))) {
+                i += x.len_utf8();
+                if matches!((x, b.get(i)), ('<', Some(b'=' | b'>')) | ('>', Some(b'='))) {
                     i += 1;
                 }
-                v.push(Token::Op(until(i)));
+                v.push(Token::Op(&f[begin..i]));
             }
         }
     }
@@ -145,7 +162,7 @@ pub fn to_regional(f: &str, cv: &Conventions) -> String {
                 o.push_str(crate::ERRORS.iter().position(|x| x.0 == u).map_or(e, |i| cv.errors[i]))
             }
             Token::Ident(t) => {
-                let func = v.get(i + 1) == Some(&Token::Op("(".into()));
+                let func = v.get(i + 1) == Some(&Token::Op("("));
                 let u = t.to_ascii_uppercase();
                 if let Some(x) = t.get(6..).filter(|_| u.starts_with("_XLPM.")) {
                     o.push_str(x);
@@ -157,7 +174,7 @@ pub fn to_regional(f: &str, cv: &Conventions) -> String {
                     o.push_str(t);
                 }
             }
-            Token::Op(p) => match p.as_str() {
+            Token::Op(p) => match *p {
                 "{" => {
                     braces += 1;
                     o.push('{');
@@ -258,7 +275,7 @@ pub fn from_regional(f: &str, cv: &Conventions) -> Result<String, String> {
     for (i, x) in v.iter().enumerate() {
         match x {
             Token::Ident(n) => {
-                let func = v.get(i + 1) == Some(&Token::Op("(".into()));
+                let func = v.get(i + 1) == Some(&Token::Op("("));
                 let u = n.to_uppercase();
                 if func {
                     // With or without accent: ÍNDICE is valid too; and so is the English name.
@@ -292,8 +309,8 @@ pub fn from_regional(f: &str, cv: &Conventions) -> Result<String, String> {
     }
     // Missing parentheses at the end are closed automatically, as in Excel.
     let open = tokens(&o).iter().fold(0i32, |n, x| match x {
-        Token::Op(p) if p == "(" => n + 1,
-        Token::Op(p) if p == ")" => n - 1,
+        Token::Op(p) if *p == "(" => n + 1,
+        Token::Op(p) if *p == ")" => n - 1,
         _ => n,
     });
     if (1..60).contains(&open) {
@@ -311,7 +328,7 @@ fn let_params(v: &[Token]) -> Vec<String> {
     let mut depth = 0;
     for (i, x) in v.iter().enumerate() {
         match x {
-            Token::Op(o) if o == "(" => {
+            Token::Op(o) if *o == "(" => {
                 depth += 1;
                 if let Some(Token::Ident(t)) = i.checked_sub(1).and_then(|k| v.get(k)) {
                     let u = t.to_ascii_uppercase();
@@ -320,18 +337,18 @@ fn let_params(v: &[Token]) -> Vec<String> {
                     }
                 }
             }
-            Token::Op(o) if o == ")" => {
+            Token::Op(o) if *o == ")" => {
                 if stack.last().is_some_and(|p| p.0 == depth) {
                     stack.pop();
                 }
                 depth = depth.saturating_sub(1);
             }
-            Token::Op(o) if o == "," || o == ";" => {
+            Token::Op(o) if *o == "," || *o == ";" => {
                 if let Some(p) = stack.last_mut().filter(|p| p.0 == depth) {
                     p.1 += 1;
                 }
             }
-            Token::Ident(t) if stack.last().is_some_and(|p| p.0 == depth && p.1 % 2 == 0) && matches!(v.get(i + 1), Some(Token::Op(o)) if o == "," || o == ";") => {
+            Token::Ident(t) if stack.last().is_some_and(|p| p.0 == depth && p.1 % 2 == 0) && matches!(v.get(i + 1), Some(Token::Op(o)) if *o == "," || *o == ";") => {
                 r.push(t.to_uppercase().trim_start_matches("_XLPM.").to_string());
             }
             _ => {}
@@ -428,7 +445,7 @@ pub fn shift(f: &str, df: i64, dc: i64) -> String {
         }
         match x {
             Token::Ident(t) => {
-                let func = v.get(i + 1) == Some(&Token::Op("(".into()));
+                let func = v.get(i + 1) == Some(&Token::Op("("));
                 match ref_a1(t).filter(|_| !func) {
                     Some((c, cf, fi, ff)) => {
                         match (move_to(c, dc, cf, MAX_COLS), move_to(fi, df, ff, MAX_ROWS)) {

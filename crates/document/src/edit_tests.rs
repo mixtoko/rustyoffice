@@ -966,3 +966,53 @@ fn numbering_of_headings() {
     while e.undo(false).is_some() {}
     assert!(!e.is_modified() && marks(&e).iter().all(String::is_empty));
 }
+
+/// Typing in cells, notes and paragraphs with notes only touches their block; in the debug build
+/// every fast read is also compared with reading the whole document.
+#[test]
+fn typing_in_cells_notes_and_joins_is_local() {
+    let cell = |t: &str| format!("<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr>{}</w:tc>", p(t));
+    let li = |t: &str| format!("<w:p><w:pPr><w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"1\"/></w:numPr></w:pPr><w:r><w:t>{t}</w:t></w:r></w:p>");
+    let tbl = |x: &str| format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr>{}{}</w:tr><w:tr>{}<w:tc><w:tcPr/>{x}</w:tc></w:tr></w:tbl>", cell("a"), cell("b"), cell("c"));
+    let mut e = editor_with(&[p("uno"), li("lista"), tbl(&li("en celda")), li("sigue"), tbl(&p("otra")), p("dos"), p("tres")].concat());
+    e.take_change();
+    let at = |e: &Editor, t: &str| {
+        let mut r = None;
+        paragraphs(&e.doc.sections[0].blocks, &mut |x| if x.logical() == t && r.is_none() { r = Some(x.id) });
+        TextPos { p: r.unwrap(), i: 0 }
+    };
+    for (t, block) in [("a", 2), ("en celda", 2), ("otra", 4), ("sigue", 3), ("dos", 5)] {
+        let s = at(&e, t);
+        let s = e.write((s, s), "x", &[]).unwrap();
+        assert_eq!(e.take_change(), Change::Paragraph(0, block), "{t}");
+        e.write(s, "y", &[]).unwrap();
+        assert_eq!(e.take_change(), Change::Paragraph(0, block), "{t}");
+    }
+    e.undo(false).unwrap();
+    assert_eq!(e.take_change(), Change::Paragraph(0, 5));
+    // Backspace at the start joins two paragraphs, undo parts them again.
+    let s = at(&e, "tres");
+    let s = e.delete_forward(s, -1, false).unwrap();
+    assert_eq!((e.take_change(), texts(&e).last().unwrap().as_str(), s.0.i), (Change::Join(0, 5), "dostres", 3));
+    e.undo(false).unwrap();
+    assert_eq!((e.take_change(), texts(&e).last().unwrap().as_str()), (Change::Split(0, 5), "tres"));
+    e.undo(true).unwrap();
+    assert_eq!(e.take_change(), Change::Join(0, 5));
+    // Joining to a list or splitting one changes the numbers after it.
+    let s = at(&e, "xysigue");
+    e.split((s, s)).unwrap();
+    assert_eq!(e.take_change(), Change::All);
+    // A note: its text and that of the paragraph it is in.
+    let s = at(&e, "uno");
+    e.insert_note((TextPos { i: 3, ..s }, TextPos { i: 3, ..s }), false).unwrap();
+    assert_eq!(e.take_change(), Change::All);
+    let n = e.doc.notes[0].blocks.iter().find_map(|b| if let Block::Paragraph(p) = b { Some(p.id) } else { None }).unwrap();
+    let s = TextPos { p: n, i: e.len(n) };
+    e.write((s, s), "nota", &[]).unwrap();
+    assert_eq!(e.take_change(), Change::Paragraph(0, 0));
+    let s = TextPos { i: 1, ..e.start() };
+    e.write((s, s), "z", &[]).unwrap();
+    assert_eq!(e.take_change(), Change::Paragraph(0, 0));
+    assert_eq!(e.end_of(n).p, n);
+    assert_eq!(e.end_of(s.p).p, *e.doc.sections[0].blocks.iter().rev().find_map(|b| if let Block::Paragraph(p) = b { Some(&p.id) } else { None }).unwrap());
+}

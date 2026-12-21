@@ -309,6 +309,30 @@ fn relayout_split_matches_full_layout() {
     }
     assert!(fast > 3, "{fast}");
 }
+
+#[test]
+fn relayout_join_matches_full_layout() {
+    let v: Vec<Block> = (0..140).map(|i| Block::Paragraph(para(&format!("{i} {}", "palabra ".repeat(i % 40))))).collect();
+    let mut d = doc(v);
+    let mut f = Fonts::default();
+    let (mut p, mut h) = layout_editable(&d, &mut f);
+    let mut fast = 0;
+    for b in [0, 3, 29, 49, 70, 20, 20, 20, 20, 21, 22, 23, 100, 125] {
+        // Backspace at the start of block `b + 1`: one block where there were two.
+        d.sections[0].blocks[b] = Block::Paragraph(para(&"unidas ".repeat(b % 30 + 1)));
+        d.sections[0].blocks.remove(b + 1);
+        let ok = crate::relayout_join(&d, &mut f, 0, b, &mut p, &mut h);
+        let (q, g) = layout_editable(&d, &mut f);
+        if ok {
+            fast += 1;
+            assert_eq!(format!("{p:?}"), format!("{q:?}"), "bloque {b}");
+        } else {
+            (p, h) = (q, g);
+        }
+    }
+    assert!(fast > 5, "{fast}");
+}
+
 #[test]
 fn deleted_rows_and_paragraphs_go_when_changes_are_hidden() {
     let gone = Some(Arc::new(Revision { kind: RevisionKind::Deleted, author: "Eva".into(), date: "".into() }));
