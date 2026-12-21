@@ -114,6 +114,51 @@ impl Sheet {
     }
 }
 
+/// A formula waiting to be computed.
+struct Node {
+    e: Option<Expr>,
+    refs: Vec<(usize, Range)>,
+    /// Array formula: the cells it fills.
+    matrix: Option<Range>,
+}
+fn large(g: &Range) -> bool {
+    (g.f1 - g.f0 + 1) as u64 * (g.c1 - g.c0 + 1) as u64 > MAX_ARRAY
+}
+/// Reads the given formulas, in the same order. After `max` bytes of text the rest are left
+/// without expression: a small file can ask for enormous shared formulas.
+fn read_formulas(l: &Workbook, what: &[Pos], max: usize) -> Vec<Option<Node>> {
+    use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+    let written = AtomicUsize::new(0);
+    let read = |v: &[Pos]| -> Vec<Option<Node>> {
+        let mut reader = Reader::default();
+        v.iter()
+            .map(|p| {
+                let h = &l.sheets[p.0];
+                let t = if written.load(Relaxed) > max { None } else { h.formula(p.1, p.2) };
+                written.fetch_add(t.as_ref().map_or(0, |t| t.len()), Relaxed);
+                let matrix = h.matrices.iter().find(|g| (g.f0, g.c0) == (p.1, p.2)).copied();
+                let refs = reader.read(l, *p).0;
+                let e = t.filter(|_| !matrix.as_ref().is_some_and(large)).and_then(|t| if matrix.is_some() { compile_array(&t) } else { compile(&t) });
+                Some(Node { e, refs, matrix })
+            })
+            .collect()
+    };
+    // Below this, starting threads costs as much as it saves.
+    if what.len() >= 4_000 {
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 8);
+        let parts: Option<Vec<_>> = std::thread::scope(|s| {
+            let hs: Vec<_> = what.chunks(what.len().div_ceil(threads)).map(|v| s.spawn(|| read(v))).collect();
+            hs.into_iter().map(|h| h.join().ok()).collect()
+        });
+        // Over the limit, which ones are left out must not depend on the threads.
+        if let Some(v) = parts.filter(|_| written.load(Relaxed) <= max) {
+            return v.into_iter().flatten().collect();
+        }
+        written.store(0, Relaxed);
+    }
+    read(what)
+}
+
 /// Computes the given formulas, each one after those it needs. Those that cannot be
 /// computed are left showing the formula. Returns how the ones that change were before.
 pub fn complete(l: &mut Workbook, what: &[Pos]) -> Vec<Snapshot> {
@@ -123,36 +168,24 @@ pub fn complete(l: &mut Workbook, what: &[Pos]) -> Vec<Snapshot> {
     // `bad` are the ones that cannot be computed; whatever depends on them cannot either.
     let (mut pending, mut bad) = (Maps::default(), Maps::default());
     let mut photos = vec![];
-    let mut reader = Reader::default();
-    let mut written = 0;
-    struct Node {
-        e: Option<Expr>,
-        refs: Vec<(usize, Range)>,
-        /// Array formula: the cells it fills.
-        matrix: Option<Range>,
-    }
-    let mut nodes: BTreeMap<Pos, Node> = BTreeMap::new();
+    let mut order = what.to_vec();
+    order.sort_unstable();
+    order.dedup();
+    let mut nodes = read_formulas(l, &order, MAX_NEW);
+    let find = |p: &Pos| order.binary_search(p).ok();
     // Cells of an array formula that are not the first one: they wait for that one.
     let mut anchors: HashMap<Pos, Pos> = HashMap::new();
-    for p in what {
-        let h = &l.sheets[p.0];
-        let t = if written > MAX_NEW { None } else { h.formula(p.1, p.2) };
-        written += t.as_ref().map_or(0, |t| t.len());
-        let matrix = h.matrices.iter().find(|g| (g.f0, g.c0) == (p.1, p.2)).copied();
-        let large = matrix.is_some_and(|g| (g.f1 - g.f0 + 1) as u64 * (g.c1 - g.c0 + 1) as u64 > MAX_ARRAY);
-        for (f, c) in matrix.filter(|_| !large).iter().flat_map(|g| cells(*g)).skip(1) {
+    for (p, n) in order.iter().zip(&nodes) {
+        let matrix = n.as_ref().and_then(|n| n.matrix).filter(|g| !large(g));
+        for (f, c) in matrix.iter().flat_map(|g| cells(*g)).skip(1) {
             anchors.insert((p.0, f, c), *p);
             pending.put((p.0, f, c));
         }
-        let refs = reader.read(l, *p).0;
-        let e = t.filter(|_| !large).and_then(|t| if matrix.is_some() { compile_array(&t) } else { compile(&t) });
-        nodes.insert(*p, Node { e, refs, matrix });
         pending.put(*p);
     }
-    drop(reader);
     for (i, h) in l.sheets.iter().enumerate() {
         for (f, c) in &h.no_value {
-            if !nodes.contains_key(&(i, *f, *c)) {
+            if find(&(i, *f, *c)).is_none() {
                 bad.put((i, *f, *c));
             }
         }
@@ -160,12 +193,11 @@ pub fn complete(l: &mut Workbook, what: &[Pos]) -> Vec<Snapshot> {
     let mut work = 0;
     let mut new = 0;
     let cache = crate::eval::Cache::default();
-    let order: Vec<Pos> = nodes.keys().copied().collect();
     let mut on_stack: HashSet<Pos> = HashSet::new();
-    for start in order {
-        let mut stack = vec![start];
+    for start in &order {
+        let mut stack = vec![*start];
         while let Some(&p) = stack.last() {
-            let Some(n) = nodes.get(&p) else {
+            let Some(n) = find(&p).and_then(|i| nodes[i].as_ref()) else {
                 stack.pop();
                 continue;
             };
@@ -199,7 +231,7 @@ pub fn complete(l: &mut Workbook, what: &[Pos]) -> Vec<Snapshot> {
             }
             stack.pop();
             on_stack.remove(&p);
-            nodes.remove(&p);
+            find(&p).into_iter().for_each(|i| nodes[i] = None);
             for (f, c) in cells(g) {
                 pending.remove((p.0, f, c));
                 cache.invalidate((p.0, f, c));
