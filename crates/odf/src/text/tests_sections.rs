@@ -140,3 +140,16 @@ fn made_here() {
     assert_eq!(again.named_sections(), e.named_sections());
     assert_eq!(texts(&again), texts(&e));
 }
+
+/// A section in a text box: LibreOffice only opens it if the box comes from the `Frame` style.
+#[test]
+fn in_a_text_box() {
+    let body = r##"<text:p>a<draw:frame draw:name="F" text:anchor-type="paragraph" svg:x="1cm" svg:y="1cm" svg:width="5cm"><draw:text-box fo:min-height="2cm"><text:section text:name="Logo"><text:p>dentro</text:p></text:section></draw:text-box></draw:frame></text:p>"##;
+    let b = from_docx(&to_docx(&odt("", AUTOS, body, MASTER_PAGES)).unwrap().bytes).unwrap().bytes;
+    let x = content(&b);
+    let i = x.find("<draw:text-box").unwrap();
+    assert!(x[i..].contains("<text:section text:name=\"Logo\""), "{x}");
+    let frame = &x[x[..i].rfind("<draw:frame").unwrap()..i];
+    let style = frame.split("draw:style-name=\"").nth(1).unwrap().split('"').next().unwrap();
+    assert!(x.contains(&format!("<style:style style:name=\"{style}\" style:family=\"graphic\" style:parent-style-name=\"Frame\"")), "{x}");
+}
