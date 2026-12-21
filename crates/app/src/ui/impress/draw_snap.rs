@@ -1,7 +1,8 @@
-//! RustyDraw: while moving shapes their edges and centres snap to those of the other shapes and
-//! of the page, with a guide line where they meet; and rulers in centimetres along the top and
+//! While moving shapes their edges and centres snap to the grid, to the guides, or to those of
+//! the other shapes and of the page, with a line where they meet; and, in RustyDraw, rulers in centimetres along the top and
 //! the left of the canvas, marking the extent of the chosen shapes.
 use super::*;
+use presentation::edit::Guide;
 
 /// Distance, in pixels, at which an edge snaps.
 const SNAP_PX: f32 = 6.;
@@ -23,48 +24,216 @@ fn nearest(moving: [f32; 3], candidates: &[f32], tol: f32) -> Option<(f32, f32)>
     best
 }
 
+/// Orders of the grid, the snapping and the guides.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub(in crate::ui) enum SnapCmd {
+    Menu,
+    Grid,
+    /// To the edges and middles of the other shapes and of the page.
+    Shapes,
+    /// Shows the guides, or hides them.
+    Guides,
+    /// A new guide in the middle of the page; vertical or not.
+    Add(bool),
+    Clear,
+}
+fn order(c: SnapCmd) -> Action {
+    obj(OpO::Snap(c))
+}
+/// What things stick to while they are moved.
+#[derive(Default, Debug)]
+pub(in crate::ui) struct Snaps {
+    /// Snap to the grid, and show it.
+    pub grid: bool,
+    /// Moving shapes snaps to the others and to the page; off by default, as in LibreOffice.
+    pub shapes: bool,
+    pub hide_guides: bool,
+    /// Lines of the snap under way, in page points: vertical or not, and where.
+    pub marks: Vec<(bool, f32)>,
+}
+
+/// Entries of the menus.
+pub(in crate::ui) fn items(v: &SlidesView) -> Vec<bar::Choice> {
+    let s = &v.extra.snaps;
+    let check = |on: bool, n: &str| format!("{}{}", if on { "✓ " } else { "     " }, crate::lang::tr(n));
+    let mut o = vec![
+        op(check(s.grid, "Ajustar a la rejilla"), "", order(SnapCmd::Grid)),
+        op(check(s.shapes, "Ajustar a las formas"), "", order(SnapCmd::Shapes)),
+        op(check(!s.hide_guides, "Guías"), "", order(SnapCmd::Guides)),
+        op("Guía vertical nueva", "", order(SnapCmd::Add(true))),
+        op("Guía horizontal nueva", "", order(SnapCmd::Add(false))),
+    ];
+    if !v.guides().is_empty() {
+        o.push(op("Quitar las guías", "", order(SnapCmd::Clear)));
+    }
+    o
+}
+
+impl App {
+    pub(in crate::ui) fn snap_cmd(&mut self, c: SnapCmd) {
+        if let SnapCmd::Add(_) | SnapCmd::Clear = c {
+            if let Err(e) = self.prepare_slides() {
+                return self.notify(e);
+            }
+        }
+        let Some(v) = self.slides() else { return };
+        match c {
+            SnapCmd::Menu => {
+                let o = items(v);
+                self.menu_op(Op::Extra(OpX::Obj(OpO::Snap(c))), o);
+            }
+            SnapCmd::Grid => v.extra.snaps.grid = !v.extra.snaps.grid,
+            SnapCmd::Shapes => v.extra.snaps.shapes = !v.extra.snaps.shapes,
+            SnapCmd::Guides => v.extra.snaps.hide_guides = !v.extra.snaps.hide_guides,
+            SnapCmd::Add(vertical) => {
+                let (w, h) = v.sizes();
+                let mut g = v.guides();
+                // Not over another one.
+                let mut at = if vertical { w } else { h } / 2.;
+                while g.iter().any(|x| x.vertical == vertical && (x.at - at).abs() < 1.) {
+                    at += PT_CM;
+                }
+                g.push(Guide { vertical, at });
+                v.extra.snaps.hide_guides = false;
+                self.put_guides(g);
+            }
+            SnapCmd::Clear => self.put_guides(vec![]),
+        }
+    }
+    fn put_guides(&mut self, g: Vec<Guide>) {
+        self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_guides(g));
+    }
+    /// A guide is dropped: outside of the page, it goes away.
+    pub(in crate::ui) fn guide_release(&mut self, k: Option<usize>, vertical: bool, at: f32) {
+        let Some(v) = self.slides() else { return };
+        let (w, h) = v.sizes();
+        let mut g = v.guides();
+        let before = g.clone();
+        let inside = at >= 0. && at <= if vertical { w } else { h };
+        match k {
+            Some(k) if k < g.len() && !inside => {
+                g.remove(k);
+            }
+            Some(k) if k < g.len() => g[k].at = at,
+            None if inside => g.push(Guide { vertical, at }),
+            _ => {}
+        }
+        if g != before {
+            self.put_guides(g);
+        }
+    }
+}
+
 impl SlidesView {
-    /// The move `d` of the chosen shapes, snapped to other shapes and to the page. Leaves the
-    /// guide lines to show while moving.
+    pub(in crate::ui) fn guides(&self) -> Vec<Guide> {
+        self.editor.as_ref().map(|e| e.guides()).unwrap_or_default()
+    }
+    /// How near something has to be to stick, in slide points.
+    fn reach(&self) -> f32 {
+        SNAP_PX / self.position.k.max(0.01)
+    }
+    fn shown_guides(&self) -> Vec<Guide> {
+        if self.extra.snaps.hide_guides { vec![] } else { self.guides() }
+    }
+    /// A coordinate on the nearest guide, or on the grid.
+    pub(in crate::ui) fn snap_axis(&self, vertical: bool, v: f32) -> f32 {
+        let near = self.shown_guides().into_iter().filter(|g| g.vertical == vertical).map(|g| g.at).min_by(|a, b| (a - v).abs().total_cmp(&(b - v).abs()));
+        match near {
+            Some(g) if (g - v).abs() <= self.reach() => g,
+            _ if self.grid() => stroke::round(v),
+            _ => v,
+        }
+    }
+    /// Starts moving the guide under the mouse, or a new one from a ruler.
+    pub(in crate::ui) fn guide_grab(&self, x: f32, y: f32) -> Option<Gesture> {
+        let [lx, ly, ..] = self.position.canvas;
+        let at = self.to_slide(x, y);
+        if self.drawing.as_ref().is_some_and(|d| !d.hide_rulers) {
+            let (left, top) = (x < lx + RULER, y < ly + RULER);
+            if left != top {
+                return Some(Gesture::Guide { k: None, vertical: left, at: if left { at.0 } else { at.1 } });
+            }
+        }
+        let near = 4. / self.position.k.max(0.01);
+        let g = self.shown_guides();
+        let k = g.iter().rposition(|g| (g.at - if g.vertical { at.0 } else { at.1 }).abs() <= near)?;
+        Some(Gesture::Guide { k: Some(k), vertical: g[k].vertical, at: g[k].at })
+    }
+    /// The move `d` of the chosen shapes, snapped to other shapes, to the page and to the
+    /// guides. Leaves the lines to show while moving.
     pub(in crate::ui) fn snap_objects(&mut self, d: (f32, f32)) -> (f32, f32) {
-        let Some(drawing) = &self.drawing else { return d };
-        if !drawing.snap || drawing.grid {
+        self.extra.snaps.marks.clear();
+        let guides = self.shown_guides();
+        let others = self.extra.snaps.shapes && !self.grid();
+        if !others && guides.is_empty() {
             return d;
         }
         let (sw, sh) = self.sizes();
         let shapes = self.shapes();
-        let selected: Vec<[f32; 4]> = shapes.iter().filter(|f| self.sel.contains(&f.id)).map(|f| f.bbox).collect();
-        let Some(b) = selected.iter().map(|c| [c[0], c[1], c[0] + c[2], c[1] + c[3]]).reduce(|a, c| [a[0].min(c[0]), a[1].min(c[1]), a[2].max(c[2]), a[3].max(c[3])]) else { return d };
-        let (mut xs, mut ys) = (vec![0., sw / 2., sw], vec![0., sh / 2., sh]);
-        // The other shapes; a page with thousands only snaps to the first ones.
-        for f in shapes.iter().filter(|f| !self.sel.contains(&f.id)).take(2000) {
-            let [x, y, w, h] = f.bbox;
-            xs.extend([x, x + w / 2., x + w]);
-            ys.extend([y, y + h / 2., y + h]);
+        let selected = shapes.iter().filter(|f| self.sel.contains(&f.id)).map(|f| f.bbox);
+        let Some(b) = selected.map(|c| [c[0], c[1], c[0] + c[2], c[1] + c[3]]).reduce(|a, c| [a[0].min(c[0]), a[1].min(c[1]), a[2].max(c[2]), a[3].max(c[3])]) else { return d };
+        let line = |vertical: bool| guides.iter().filter(move |g| g.vertical == vertical).map(|g| g.at);
+        let (mut xs, mut ys): (Vec<f32>, Vec<f32>) = (line(true).collect(), line(false).collect());
+        if others {
+            xs.extend([0., sw / 2., sw]);
+            ys.extend([0., sh / 2., sh]);
+            // The other shapes; a page with thousands only snaps to the first ones.
+            for f in shapes.iter().filter(|f| !self.sel.contains(&f.id)).take(2000) {
+                let [x, y, w, h] = f.bbox;
+                xs.extend([x, x + w / 2., x + w]);
+                ys.extend([y, y + h / 2., y + h]);
+            }
         }
-        let tol = SNAP_PX / self.position.k.max(0.01);
+        let tol = self.reach();
         let mx = [b[0] + d.0, (b[0] + b[2]) / 2. + d.0, b[2] + d.0];
         let my = [b[1] + d.1, (b[1] + b[3]) / 2. + d.1, b[3] + d.1];
         let (sx, sy) = (nearest(mx, &xs, tol), nearest(my, &ys, tol));
-        let guides = sx.map(|g| (true, g.1)).into_iter().chain(sy.map(|g| (false, g.1))).collect();
-        if let Some(drawing) = &mut self.drawing {
-            drawing.guides = guides;
-        }
+        self.extra.snaps.marks = sx.map(|g| (true, g.1)).into_iter().chain(sy.map(|g| (false, g.1))).collect();
         (d.0 + sx.map_or(0., |g| g.0), d.1 + sy.map_or(0., |g| g.0))
     }
-
-    /// Guides of the move under way, and the rulers.
-    pub(in crate::ui) fn draw_overlays(&self, o: &mut Vec<Command>, f: &mut Fonts, t: &Theme) {
-        let Some(drawing) = &self.drawing else { return };
+    /// The dots of the grid, only in view and never closer than 8 pixels.
+    pub(in crate::ui) fn grid_layer(&self, o: &mut Vec<Command>) {
+        if !self.grid() {
+            return;
+        }
         let s = self.position;
+        let (sw, sh) = self.sizes();
+        let step = stroke::GRID * (8. / (stroke::GRID * s.k)).max(1.).ceil();
         let l = s.canvas;
-        if matches!(self.gesture, Gesture::Move { .. }) {
-            for (vertical, at) in &drawing.guides {
-                let (x0, y0, x1, y1) = if *vertical { let x = s.ox + at * s.k; (x, l[1], x, l[1] + l[3]) } else { let y = s.oy + at * s.k; (l[0], y, l[0] + l[2], y) };
-                o.push(Command::Line { x0, y0, x1, y1, thickness: 1., color: 0xD9622B, dash: Dash::Dashed });
+        let (i0, i1) = (((l[0] - s.ox) / s.k / step).floor().max(0.) as i32, ((l[0] + l[2] - s.ox) / s.k / step).ceil().min(sw / step) as i32);
+        let (j0, j1) = (((l[1] - s.oy) / s.k / step).floor().max(0.) as i32, ((l[1] + l[3] - s.oy) / s.k / step).ceil().min(sh / step) as i32);
+        for i in i0..=i1 {
+            for j in j0..=j1 {
+                let q = (s.ox + i as f32 * step * s.k, s.oy + j as f32 * step * s.k);
+                o.push(Command::Rect { x: q.0 - 0.5, y: q.1 - 0.5, w: 1.2, h: 1.2, color: 0x8C939D });
             }
         }
-        if !drawing.hide_rulers {
+    }
+
+    /// The guides, those of the move under way, and the rulers.
+    pub(in crate::ui) fn draw_overlays(&self, o: &mut Vec<Command>, f: &mut Fonts, t: &Theme) {
+        let s = self.position;
+        let l = s.canvas;
+        let line = |o: &mut Vec<Command>, vertical: bool, at: f32, color: u32| {
+            let (x0, y0, x1, y1) = if vertical { let x = s.ox + at * s.k; (x, l[1], x, l[1] + l[3]) } else { let y = s.oy + at * s.k; (l[0], y, l[0] + l[2], y) };
+            o.push(Command::Line { x0, y0, x1, y1, thickness: 1., color, dash: Dash::Dashed });
+        };
+        let moving = match self.gesture {
+            Gesture::Guide { k, vertical, at } => {
+                line(o, vertical, at, t.accent);
+                k
+            }
+            _ => None,
+        };
+        for (_, g) in self.shown_guides().iter().enumerate().filter(|g| Some(g.0) != moving) {
+            line(o, g.vertical, g.at, 0x4FA3A5);
+        }
+        if matches!(self.gesture, Gesture::Move { .. }) {
+            for (vertical, at) in &self.extra.snaps.marks {
+                line(o, *vertical, *at, 0xD9622B);
+            }
+        }
+        if self.drawing.as_ref().is_some_and(|d| !d.hide_rulers) {
             self.rulers(o, f, t);
         }
     }
@@ -132,5 +301,73 @@ impl SlidesView {
             }
         }
         o.push(Command::Rect { x: lx, y: ly, w: RULER, h: RULER, color: t.bar });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::tests::Bench;
+
+    #[test]
+    fn guides_grid_and_snapping_in_impress_too() {
+        for drawing in [true, false] {
+            let mut b = Bench::new();
+            if drawing {
+                b.app.new_drawing();
+            } else {
+                b.app.new_presentation();
+            }
+            b.app.prepare_slides().unwrap();
+            let id = b.app.with_slides(|v, _| v.editor.as_mut().unwrap().insert_geometry(0, "x", "rect", [100., 420., 50., 50.])).unwrap();
+            b.paint();
+            macro_rules! v {
+                () => {
+                    b.app.slides().unwrap()
+                };
+            }
+            b.app.make(order(SnapCmd::Add(true)));
+            b.app.make(order(SnapCmd::Add(false)));
+            b.app.make(order(SnapCmd::Add(true)));
+            assert_eq!(v!().guides().len(), 3);
+            b.app.make(Action::Undo);
+            let (w, h) = v!().sizes();
+            assert_eq!(v!().guides(), [Guide { vertical: true, at: w / 2. }, Guide { vertical: false, at: h / 2. }]);
+            // A shape sticks to the guide.
+            v!().sel = vec![id];
+            assert_eq!(v!().snap_objects((w / 2. - 103., 0.)).0, w / 2. - 100.);
+            assert_eq!(v!().extra.snaps.marks, [(true, w / 2.)]);
+            assert_eq!(v!().snap((w / 2. + 1., 7.)), (w / 2., 7.));
+            // The grid, away from the guides.
+            b.app.make(order(SnapCmd::Grid));
+            assert!((v!().snap((15., 7.)).0 - stroke::GRID).abs() < 0.01);
+            b.app.make(order(SnapCmd::Grid));
+            // Dragged somewhere else, and out of the page.
+            let s = v!().position;
+            let y = s.oy + 20. * s.k;
+            let x = s.ox + w / 2. * s.k;
+            v!().sel.clear();
+            for (a, z) in [(x, s.ox + 30. * s.k), (s.ox + 30. * s.k, s.ox - 20.)] {
+                b.app.press(a, y, Mods::default(), 1);
+                b.app.move_to(z, y);
+                b.paint();
+                b.app.release(z, y);
+                b.paint();
+                if z > s.ox {
+                    assert!(v!().guides().iter().any(|g| g.vertical && (g.at - 30.).abs() < 1.), "{:?}", v!().guides());
+                }
+            }
+            assert_eq!(v!().guides().len(), 1);
+            // From a ruler comes a new one.
+            if drawing {
+                let c = v!().position.canvas;
+                b.app.press(c[0] + 5., c[1] + 200., Mods::default(), 1);
+                b.app.move_to(x, c[1] + 200.);
+                b.app.release(x, c[1] + 200.);
+                assert_eq!(v!().guides().len(), 2);
+            }
+            b.app.make(order(SnapCmd::Clear));
+            assert!(v!().guides().is_empty());
+        }
     }
 }

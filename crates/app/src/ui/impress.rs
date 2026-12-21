@@ -194,6 +194,8 @@ pub(super) enum Gesture {
     Crop { id: u32, handle: u8, from: (f32, f32), before: [f32; 4], crop: [f32; 4] },
     /// Moving the mark of a comment, or opening it.
     Comment { k: usize, from: (f32, f32), d: (f32, f32) },
+    /// Moving a guide, or taking a new one (`None`) from a ruler.
+    Guide { k: Option<usize>, vertical: bool, at: f32 },
     /// Drawing a curve or changing its points.
     Curve(curve_edit::Grab),
 }

@@ -2,6 +2,7 @@
 //! copies, format painter, table cells, click actions and comments. Each group is in a module.
 use super::*;
 use super::curve_edit::CurveCmd;
+use super::stroke::draw_snap::SnapCmd;
 
 /// Pages of the object format dialog.
 pub(in crate::ui) const PLACE: u8 = 0;
@@ -34,6 +35,10 @@ pub(in crate::ui) enum OpO {
     NewComment,
     /// The list of all the comments.
     Comments,
+    /// Grid, guides and snapping (`draw_snap`).
+    Snap(SnapCmd),
+    /// Glue points of the chosen shapes: one where the menu was opened, or none.
+    Glue(bool),
     /// Curves, their points and combining shapes (`curve_edit`).
     Curve(super::curve_edit::CurveCmd),
 }
@@ -85,6 +90,8 @@ impl App {
             OpO::NewComment => self.open_comment(None),
             OpO::Comments => self.open_comments(),
             OpO::Curve(c) => self.curve_cmd(c),
+            OpO::Snap(c) => self.snap_cmd(c),
+            OpO::Glue(add) => self.glue_points(add),
         }
         None
     }
@@ -104,6 +111,9 @@ impl App {
             "en-curva" => OpO::Curve(CurveCmd::ToCurve),
             "menu-curvas" => OpO::Curve(CurveCmd::Menu),
             "combinar-formas" => OpO::Curve(CurveCmd::Combine(n())),
+            "rejilla" => OpO::Snap(SnapCmd::Grid),
+            "guia" => OpO::Snap(SnapCmd::Add(a == "v")),
+            "menu-guias" => OpO::Snap(SnapCmd::Menu),
             "duplicar" => OpO::DuplicateDialog,
             "accion" => OpO::ClickAction,
             "formato-tabla" => OpO::TableDialog(n()),
@@ -132,6 +142,12 @@ impl App {
             o.push(op("Combinar formas…", "", super::curve_edit::curve(CurveCmd::CombineMenu)));
         } else if f.look.crop.is_none() {
             o.push(op("Editar puntos", "F8", super::curve_edit::curve(CurveCmd::Points)));
+        }
+        if v.is_drawing() && !f.line {
+            o.push(op("Añadir un punto de adhesión aquí", "", obj(OpO::Glue(true))));
+            if !f.glue.is_empty() {
+                o.push(op("Quitar los puntos de adhesión", "", obj(OpO::Glue(false))));
+            }
         }
         o.extend([op("Acción al hacer clic…", "", obj(OpO::ClickAction)), op("Comentario nuevo…", "Ctrl+Alt+C", obj(OpO::NewComment))]);
         o

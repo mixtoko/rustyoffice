@@ -77,7 +77,10 @@ impl SlidesView {
         match self.shape_at(sx, sy).and_then(|id| self.shape(id)) {
             Some(f) if !f.track.is_empty() => Cursor::Text,
             Some(_) => Cursor::Hand,
-            None => Cursor::Arrow,
+            None => match self.guide_grab(x, y) {
+                Some(Gesture::Guide { vertical, .. }) => if vertical { Cursor::ColResize } else { Cursor::RowResize },
+                _ => Cursor::Arrow,
+            },
         }
     }
     /// Text position under a point of the slide.
@@ -326,6 +329,10 @@ impl App {
             v.gesture = Gesture::Size { id, handle, bbox0: c, bbox: c, from: (sx, sy), shift: m.shift != keep };
             return None;
         }
+        if let Some(g) = v.guide_grab(x, y).filter(|g| matches!(g, Gesture::Guide { k: None, .. }) || v.shape_at(sx, sy).is_none()) {
+            v.gesture = g;
+            return None;
+        }
         match v.shape_at(sx, sy) {
             Some(id) => {
                 if m.shift {
@@ -441,6 +448,10 @@ impl App {
             Gesture::Nothing => Cursor::Arrow,
             Gesture::Create { .. } | Gesture::Freehand { .. } | Gesture::Endpoint { .. } => self.drawing_drag(sx, sy),
             Gesture::Curve(_) => self.curve_drag(x, y),
+            Gesture::Guide { k, vertical, at } => {
+                v.gesture = Gesture::Guide { k, vertical, at: if still { at } else if vertical { sx } else { sy } };
+                if vertical { Cursor::ColResize } else { Cursor::RowResize }
+            }
         };
         (true, c)
     }
@@ -491,6 +502,7 @@ impl App {
             }
             g @ Gesture::Crop { .. } => self.crop_release(g),
             Gesture::Curve(g) => self.curve_release(g),
+            Gesture::Guide { k, vertical, at } => self.guide_release(k, vertical, at),
             Gesture::Comment { k, d, .. } => self.comment_release(k, d),
             g @ (Gesture::Create { .. } | Gesture::Freehand { .. } | Gesture::Endpoint { .. }) => self.drawing_release(g),
             _ => {}
