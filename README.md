@@ -39,7 +39,7 @@ Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.
 
 ## Why RustyOffice
 - **Fast.** A document is on screen in tens of milliseconds, and a 100,000-row spreadsheet in about 0.3 seconds. Only what is visible gets drawn, and nothing runs while you are not doing anything.
-- **Light.** One 26 MB program for the whole suite, a 12 MB download, and tens of megabytes of memory with a document open.
+- **Light.** One 33 MB program for the whole suite, a 16 MB download, and tens of megabytes of memory with a document open.
 - **Safe saving.** Edits are applied to the original file: parts RustyOffice does not understand are copied byte for byte, the new file is read back to check it before it replaces the old one, and the swap is atomic. If another program changed the file in the meantime, RustyOffice asks first.
 - **Your files, as they are.** Word, Excel and PowerPoint formats are the native ones, not an import.
 
@@ -60,10 +60,10 @@ Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.
 | 50 slides with photos (pptx) | **RustyOffice** | **0.01 s** | **0.07 s** | **45 MB** | 0 |
 | | LibreOffice | 1.08 s | 1.30 s | 554 MB | 1 |
 
-| Size | RustyOffice (21 December 2026) | LibreOffice 26.8.3 (Arch package) |
+| Size | RustyOffice (22 December 2026) | LibreOffice 26.8.3 (Arch package) |
 |---|---:|---:|
-| Download | 11.4 MiB (`.tar.gz`) | 148.6 MiB |
-| Installed | 24.4 MiB | 424.5 MiB, plus the system libraries it needs |
+| Download | 14.9 MiB (`.tar.gz`) | 148.6 MiB |
+| Installed | 31.4 MiB | 424.5 MiB, plus the system libraries it needs |
 
 <details>
 <summary>How this was measured</summary>
