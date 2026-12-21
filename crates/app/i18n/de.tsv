@@ -793,7 +793,6 @@ CUPS no está instalado	CUPS ist nicht installiert
 Carta	Letter
 Oficio	Legal
 error desconocido	unbekannter Fehler
-este sistema no imprime con CUPS	dieses System druckt nicht mit CUPS
  (solo las primeras 3000 páginas)	 (nur die ersten 3000 Seiten)
  (predeterminada)	 (Standard)
 1 hoja de papel	1 Blatt Papier
@@ -824,7 +823,7 @@ Marcadores con las diapositivas	Lesezeichen für Folien
 Marcadores con las hojas	Lesezeichen für Tabellen
 Marcadores con los títulos	Lesezeichen für Überschriften
 Nada que imprimir	Nichts zu drucken
-No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.	Es gibt keine CUPS-Drucker: Sie können es im PDF-Betrachter öffnen und von dort drucken.
+No hay impresoras: puedes abrirlo en el visor de PDF e imprimir desde ahí.	Es gibt keine Drucker: Sie können es im PDF-Betrachter öffnen und von dort drucken.
 No hay ninguna impresora	Es gibt keinen Drucker
 Orientación	Ausrichtung
 Papel	Papier
@@ -3003,6 +3002,17 @@ no hay páginas impares entre las elegidas	unter den gewählten gibt es keine un
 no hay páginas pares entre las elegidas	unter den gewählten gibt es keine geraden Seiten
 un archivo PDF/A no puede llevar contraseña	eine PDF/A-Datei kann kein Kennwort haben
 {} ppp	{} DPI
+Abrir reciente	Benutzte Dokumente
+Minimizar	Im Dock ablegen
+Mostrar todo	Alle einblenden
+Ocultar los demás	Andere ausblenden
+Ocultar {}	{} ausblenden
+Salir de {}	{} beenden
+Traer todo al frente	Alle nach vorne bringen
+Ventana	Fenster
+Automática	Automatisch
+Bandeja	Fach
+La impresora no lo admite ({}): se abre en el visor de PDF	Der Drucker nimmt es nicht an ({}): Es wird im PDF-Betrachter geöffnet
 # Calc: data tools
 Análisis estadístico…	Statistische Analyse…
 Calcular y analizar	Berechnen und analysieren
@@ -3263,3 +3273,10 @@ Sin línea	Keine Linie
 Bordes…	Umrandung…
 Distribuir columnas	Spalten gleichmäßig verteilen
 Distribuir filas	Zeilen gleichmäßig verteilen
+«{}» se está imprimiendo	„{}“ wird gerade gedruckt
+Si se cierra ahora, la impresión queda a medias.	Beim Schließen würde der Druck abgebrochen.
+Cerrar al acabar	Danach schließen
+Cancelar la impresión	Druck abbrechen
+Se cerrará cuando acabe de imprimirse	Wird nach dem Drucken geschlossen
+Espera a que acabe de imprimirse	Warten Sie, bis der Druck fertig ist
+la impresora no ha aceptado la página	der Drucker hat die Seite nicht angenommen

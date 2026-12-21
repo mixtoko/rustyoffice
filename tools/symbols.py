@@ -15,7 +15,7 @@ from fontTools.pens.ttGlyphPen import TTGlyphPen
 EM = 2048
 # Centre of Carlito's minus sign: symbols that sit on the math axis are centred on it.
 EJE = 620
-SALIDA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "crates", "dibujo", "fuentes", "Symbols.ttf")
+SALIDA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "crates", "render", "fonts", "Symbols.ttf")
 
 
 def area(p):
@@ -185,6 +185,12 @@ def glifos():
     # Prime and non-breaking hyphen, which Carlito lacks.
     g[0x2032] = (452, [lleno([(240, 1380), (400, 1380), (230, 900), (140, 900)])])
     g[0x2011] = (627, [lleno(rect(75, 504, 553, 653))])
+    # The keys of a Mac: Shift, Control, Option and Command.
+    g[0x21E7] = (1300, [lleno(p) for p in trazo([(650, 1180), (170, 640), (430, 640), (430, 80), (870, 80), (870, 640), (1130, 640), (650, 1180), (170, 640)], 110)])
+    g[0x2303] = (1200, [lleno(p) for p in trazo([(220, 700), (600, 1120), (980, 700)], 130)])
+    g[0x2325] = (1500, [lleno(p) for p in trazo([(180, 1040), (560, 1040), (980, 160), (1320, 160)], 120) + trazo([(880, 1040), (1320, 1040)], 120)])
+    aro = lambda x, y: trazo(circulo(x, y, 145, 20) + circulo(x, y, 145, 20)[:2], 110, False)
+    g[0x2318] = (1500, [lleno(p) for p in trazo([(450, 275), (450, 965)], 110) + trazo([(1050, 275), (1050, 965)], 110) + trazo([(305, 420), (1195, 420)], 110) + trazo([(305, 820), (1195, 820)], 110) + aro(305, 275) + aro(1195, 275) + aro(305, 965) + aro(1195, 965)])
     # Same advances as DejaVu Sans, the usual fallback before, so the interface keeps its layout.
     for cp, adv in ((0x2713, 1716), (0x2610, 1836), (0x2611, 1836), (0x2612, 1836), (0x21C4, 1716), (0x270E, 1716), (0x21B3, 1716),
                     (0x25B2, 1575), (0x25BC, 1575), (0x25B6, 1575), (0x25C0, 1575)):

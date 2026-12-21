@@ -16,3 +16,6 @@ image={version="0.25",default-features=false,features=["png","jpeg","gif","bmp",
 fontconfig="0.11"
 [dev-dependencies]
 testdir.workspace=true
+[lints.rust]
+# `--cfg clip_check` type-checks the Windows code on Linux (see font_registry.rs).
+unexpected_cfgs={level="warn",check-cfg=["cfg(clip_check)"]}

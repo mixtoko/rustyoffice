@@ -1,7 +1,7 @@
 //! Windows: %APPDATA% and %LOCALAPPDATA%, the registry, ShellExecute, the clipboard and
 //! a loopback TCP channel with a secret token for the single instance (Rust's standard
 //! library has no Unix sockets or named pipes there). Win32 is called directly: no new crates.
-use crate::ui::EventSender;
+use crate::ui::{EventSender, Key, Mods};
 use std::borrow::Cow;
 use std::ffi::{c_void, OsStr};
 use std::io::{Read, Write};
@@ -28,6 +28,10 @@ extern "system" {
 extern "system" {
     fn ShellExecuteW(window: Handle, op: *const u16, file: *const u16, params: *const u16, folder: *const u16, show: i32) -> Handle;
     fn SetCurrentProcessExplicitAppUserModelID(id: *const u16) -> i32;
+}
+#[link(name = "user32")]
+extern "system" {
+    fn AllowSetForegroundWindow(process: u32) -> i32;
 }
 #[link(name = "advapi32")]
 extern "system" {
@@ -87,19 +91,9 @@ pub fn make_private(_: &Path) {}
 pub fn executable(p: &Path) -> bool {
     p.is_file()
 }
-/// `file:///C:/…` address of an absolute path.
+/// `file:///C:/…` address of an absolute path, or `file://server/…` of a shared one.
 pub fn file_url(p: &Path) -> String {
-    let mut s = String::from("file:///");
-    let t = p.to_string_lossy();
-    let t = t.strip_prefix(r"\\?\").unwrap_or(&t);
-    for b in t.bytes() {
-        match b {
-            b'\\' => s.push('/'),
-            b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'/' | b'-' | b'_' | b'.' | b'~' | b':' => s.push(b as char),
-            _ => s += &format!("%{b:02X}"),
-        }
-    }
-    s
+    super::rules::windows_url(&p.to_string_lossy())
 }
 
 /// No console window flashes, and the child's tree can be killed with `taskkill /T`.
@@ -142,7 +136,7 @@ pub fn dark_theme() -> Option<bool> {
     let (sub, value) = (width(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"), width("AppsUseLightTheme"));
     let (mut d, mut n) = (0u32, 4u32);
     // SAFETY: HKEY_CURRENT_USER is a predefined key; the buffer is a DWORD and says so.
-    let r = unsafe { RegGetValueW(0x8000_0001usize as Handle, sub.as_ptr(), value.as_ptr(), 0x10, std::ptr::null_mut(), (&mut d as *mut u32).cast(), &mut n) };
+    let r = unsafe { RegGetValueW(0x8000_0001u32 as i32 as isize as Handle, sub.as_ptr(), value.as_ptr(), 0x10, std::ptr::null_mut(), (&mut d as *mut u32).cast(), &mut n) };
     (r == 0).then_some(d == 0)
 }
 
@@ -203,6 +197,10 @@ pub fn connect(s: &Path) -> std::io::Result<Stream> {
     let (p, k) = t.trim().split_once(' ').ok_or(std::io::ErrorKind::InvalidData)?;
     let p: u16 = p.parse().map_err(|_| std::io::ErrorKind::InvalidData)?;
     let mut c = TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, p).into(), WAIT)?;
+    // Only who was just clicked may bring a window to the front, and here that is us: the
+    // window that answers is let do it (ASFW_ANY), or its button would only blink.
+    // SAFETY: no preconditions; failing changes nothing.
+    unsafe { AllowSetForegroundWindow(u32::MAX) };
     c.set_write_timeout(Some(WAIT))?;
     c.write_all(format!("{k}\n").as_bytes())?;
     Ok(c)
@@ -246,13 +244,42 @@ pub fn request_token(_: &Window) -> bool {
 }
 pub fn token_received(_: winit::window::ActivationToken) {}
 pub fn activation(_: &ActiveEventLoop, w: &Window, _: String) -> bool {
+    // A minimised window takes no focus.
+    w.set_minimized(false);
     w.focus_window();
     w.has_focus()
 }
 pub fn ctrl(m: ModifiersState) -> bool {
     m.control_key()
 }
+/// What a key means here: nothing special.
+pub fn key(k: Key, m: ModifiersState, _: bool) -> (Key, Mods) {
+    (k, Mods { ctrl: ctrl(m), shift: m.shift_key(), alt: m.alt_key() })
+}
+pub fn click_is_right(_: ModifiersState) -> bool {
+    false
+}
+// There is no menu bar outside the window, nor a way to quit without it.
+pub fn install_menu(_: impl FnOnce() -> Vec<crate::ui::menubar::Menu>, _: &'static str) {}
+pub fn set_unsaved(_: bool) {}
+/// Whether input methods and the changes of theme come through the window.
+pub const THROUGH_WINDOW: bool = true;
 pub fn external_documents(_: EventSender) {}
+/// Adds a document to the Jump List of its app and to the system's recent ones.
+pub fn note_recent(p: &Path) {
+    super::shell_win::note_recent(p);
+}
 
 /// The clipboard, with every format (see `clip_win.rs`).
 pub use super::clip_win::Clipboard;
+
+// Windows has no CUPS: the printers come from its spooler and the pages are drawn here.
+pub fn own_printers() -> Option<crate::ui::printer::Printers> {
+    Some(super::print_win::printers())
+}
+pub fn own_trays(printer: &str) -> Option<Vec<crate::ui::printer::Tray>> {
+    Some(super::print_win::trays(printer))
+}
+pub fn own_print(e: &crate::ui::printer::Submission, pages: &[layout::Page], stop: &dyn Fn() -> bool) -> Option<Result<String, crate::ui::printer::Failure>> {
+    Some(super::print_win::print(e, pages, None, stop))
+}

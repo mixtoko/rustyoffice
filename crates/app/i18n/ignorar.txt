@@ -324,6 +324,16 @@ band1V
 el cambio de un párrafo cambia otros
 lectura rápida distinta al unir
 RePág
+# Messages of the system in the menu bar of a Mac, and an option of CUPS.
+arrangeInFront:
+hideOtherApplications:
+performMiniaturize:
+performZoom:
+selectAll:
+toggleFullScreen:
+unhideAllApplications:
+InputSlot/
+InputSlot:
 /Network
 [desktop entry]
 MenuShow

@@ -793,7 +793,6 @@ CUPS no está instalado	CUPS no està instal·lat
 Carta	Carta
 Oficio	Legal
 error desconocido	error desconegut
-este sistema no imprime con CUPS	aquest sistema no imprimeix amb CUPS
  (solo las primeras 3000 páginas)	 (només les primeres 3000 pàgines)
  (predeterminada)	 (predeterminada)
 1 hoja de papel	1 full de paper
@@ -824,7 +823,7 @@ Marcadores con las diapositivas	Adreces d'interès per a les diapositives
 Marcadores con las hojas	Adreces d'interès per als fulls
 Marcadores con los títulos	Adreces d'interès per als títols
 Nada que imprimir	No hi ha res per imprimir
-No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.	No hi ha impressores de CUPS: podeu obrir-lo al visualitzador de PDF i imprimir des d'allà.
+No hay impresoras: puedes abrirlo en el visor de PDF e imprimir desde ahí.	No hi ha impressores: podeu obrir-lo al visualitzador de PDF i imprimir des d'allà.
 No hay ninguna impresora	No hi ha cap impressora
 Orientación	Orientació
 Papel	Paper
@@ -3003,6 +3002,17 @@ no hay páginas impares entre las elegidas	no hi ha pàgines senars entre les tr
 no hay páginas pares entre las elegidas	no hi ha pàgines parells entre les triades
 un archivo PDF/A no puede llevar contraseña	un fitxer PDF/A no pot dur contrasenya
 {} ppp	{} ppp
+Abrir reciente	Obre recent
+Minimizar	Minimitza
+Mostrar todo	Mostra-ho tot
+Ocultar los demás	Amaga els altres
+Ocultar {}	Amaga {}
+Salir de {}	Surt de {}
+Traer todo al frente	Porta-ho tot al davant
+Ventana	Finestra
+Automática	Automàtica
+Bandeja	Safata
+La impresora no lo admite ({}): se abre en el visor de PDF	La impressora no l’admet ({}): s’obre al visor de PDF
 # Calc: data tools
 Análisis estadístico…	Anàlisi estadística…
 Calcular y analizar	Calcula i analitza
@@ -3263,3 +3273,10 @@ Sin línea	Sense línia
 Bordes…	Vores…
 Distribuir columnas	Distribueix les columnes
 Distribuir filas	Distribueix les files
+«{}» se está imprimiendo	«{}» s’està imprimint
+Si se cierra ahora, la impresión queda a medias.	Si es tanca ara, la impressió queda a mitges.
+Cerrar al acabar	Tanca en acabar
+Cancelar la impresión	Cancel·la la impressió
+Se cerrará cuando acabe de imprimirse	Es tancarà quan acabi d’imprimir-se
+Espera a que acabe de imprimirse	Espereu que acabi d’imprimir-se
+la impresora no ha aceptado la página	la impressora no ha acceptat la pàgina

@@ -53,6 +53,8 @@ pub(super) struct Job {
     /// How the pages go on the paper, when printing.
     pub sheets: Option<Sheets>,
     pub target: Target,
+    /// The document has a password: a PDF of it does not stay in the cache.
+    pub protected: bool,
 }
 
 impl App {
@@ -90,7 +92,7 @@ impl App {
             }
             _ => return None,
         };
-        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op: pdf::Options::with_title(&base), sheets: None, target })
+        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op: pdf::Options::with_title(&base), sheets: None, target, protected: p.password.is_some() })
     }
     /// Runs the job in another thread.
     pub(super) fn run_job(&mut self, t: Job) {
@@ -106,6 +108,7 @@ impl App {
         }
         let c = Arc::new(AtomicBool::new(false));
         (p.conversion, p.note, p.pdf) = (Some(c.clone()), None, true);
+        p.printing = matches!(t.target, Target::Printer(..));
         let (id, file) = (p.id, p.title.clone());
         let thread = move || {
             let prints = matches!(t.target, Target::Visor);
@@ -119,7 +122,7 @@ impl App {
             crate::platform::release_memory();
         };
         if std::thread::Builder::new().stack_size(16 << 20).spawn(thread).is_err() {
-            p.conversion = None;
+            (p.conversion, p.printing) = (None, false);
         }
     }
     pub(super) fn export_pdf(&mut self, path: PathBuf) -> Option<WindowCommand> {
@@ -156,7 +159,9 @@ impl App {
     }
     pub(super) fn pdf_done(&mut self, id: u64, r: Result<(PathBuf, bool), String>, prints: bool) {
         if let (true, Ok((f, _))) = (prints, &r) {
-            self.password_printed(id, f);
+            if !self.password_printed(id, f) {
+                return;
+            }
         }
         let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return };
         p.conversion = None;
@@ -183,8 +188,16 @@ fn first_text(p: &Page) -> Option<String> {
     Some(t.chars().take(80).collect())
 }
 
-/// Path of the PDF, whether it was truncated and, if printed, printer and job id.
-pub(super) type Done = (PathBuf, bool, Option<(String, String)>);
+/// Where the pages went besides the PDF.
+pub enum Sent {
+    Nowhere,
+    /// Printer and job id.
+    Printer(String, String),
+    /// The printer did not take them, and why: the PDF is there to be printed from the viewer.
+    Refused(String),
+}
+/// Path of the PDF, whether it was truncated and, if printed, how it went.
+pub(super) type Done = (PathBuf, bool, Sent);
 
 pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String> {
     let (font, sheets, cut) = match t.origin {
@@ -274,23 +287,45 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
             &finished
         }
     };
+    let mut refused = None;
+    if let Target::Printer(e, prog) = &t.target {
+        use super::printer::Failure;
+        // Where the program prints by itself, there is no PDF to make.
+        match crate::platform::own_print(e, pages, &|| c.load(Relaxed)) {
+            Some(Ok(job)) => return Ok((PathBuf::new(), cut, Sent::Printer(e.printer.clone(), job))),
+            Some(Err(Failure::Before(m))) if prog.falls_back() => refused = Some(m),
+            Some(Err(Failure::Before(m) | Failure::Midway(m))) => return Err(m),
+            None => {}
+        }
+    }
     let b = pdf::create_with(pages, &op, c).filter(|_| !c.load(Relaxed)).ok_or("cancelado")?;
     let base = file.rsplit_once('.').map_or(file, |x| x.0);
     let path = match &t.target {
         Target::File(r) => r.clone(),
-        _ => libreoffice::new_dir().map_err(|e| e.to_string())?.join(format!("{}.pdf", base.replace('/', "-"))),
+        _ if t.protected => {
+            // Marked before there is anything in it, whatever happens next.
+            let f = libreoffice::new_dir().map_err(|e| e.to_string())?.join("copy.pdf");
+            crate::encrypted::mark_protected_copy(&f).map_err(|e| trf!("no se ha guardado: {}", e))?;
+            f.with_file_name(format!("{}.pdf", crate::platform::rules::file_name(base, cfg!(windows))))
+        }
+        _ => libreoffice::new_dir().map_err(|e| e.to_string())?.join(format!("{}.pdf", crate::platform::rules::file_name(base, cfg!(windows)))),
     };
     ooxml::save_atomic(&path, &b).map_err(|e| trf!("no se ha guardado: {}", e))?;
     let sent = match &t.target {
+        Target::Printer(..) if refused.is_some() => Sent::Refused(refused.unwrap_or_default()),
         Target::Printer(e, prog) => {
-            let r = prog.send(e, &path);
+            let r = match prog.send(e, &path) {
+                Err(m) if prog.falls_back() => return Ok((path, cut, Sent::Refused(m))),
+                r => r,
+            };
             // CUPS already has its own copy.
             let _ = std::fs::remove_file(&path);
             // And its folder, which only held it (fails harmlessly if anything else is there).
             let _ = path.parent().map(std::fs::remove_dir);
-            Some((e.printer.clone(), r?))
+            crate::encrypted::remove_protected_copy(&path);
+            Sent::Printer(e.printer.clone(), r?)
         }
-        _ => None,
+        _ => Sent::Nowhere,
     };
     Ok((path, cut, sent))
 }

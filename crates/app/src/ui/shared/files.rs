@@ -105,6 +105,9 @@ impl App {
                 return None;
             }
         }
+        if self.ask_printing(None, After::CloseAll) {
+            return None;
+        }
         if let Some(i) = self.tabs.iter().position(|p| p.is_modified()) {
             self.choose(i);
             self.ask_save(Action::DontSave(After::CloseAll), Action::SaveThen(After::CloseAll));

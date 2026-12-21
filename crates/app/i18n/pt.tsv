@@ -793,7 +793,6 @@ CUPS no está instalado	O CUPS não está instalado
 Carta	Carta
 Oficio	Legal
 error desconocido	erro desconhecido
-este sistema no imprime con CUPS	este sistema não imprime com o CUPS
  (solo las primeras 3000 páginas)	 (apenas as primeiras 3000 páginas)
  (predeterminada)	 (predefinida)
 1 hoja de papel	1 folha de papel
@@ -824,7 +823,7 @@ Marcadores con las diapositivas	Marcadores para os diapositivos
 Marcadores con las hojas	Marcadores para as folhas
 Marcadores con los títulos	Marcadores para os títulos
 Nada que imprimir	Nada para imprimir
-No hay impresoras de CUPS: puedes abrirlo en el visor de PDF e imprimir desde ahí.	Não há impressoras CUPS: pode abri-lo no visualizador de PDF e imprimir a partir daí.
+No hay impresoras: puedes abrirlo en el visor de PDF e imprimir desde ahí.	Não há impressoras: pode abri-lo no visualizador de PDF e imprimir a partir daí.
 No hay ninguna impresora	Não há nenhuma impressora
 Orientación	Orientação
 Papel	Papel
@@ -3003,6 +3002,17 @@ no hay páginas impares entre las elegidas	não há páginas ímpares entre as e
 no hay páginas pares entre las elegidas	não há páginas pares entre as escolhidas
 un archivo PDF/A no puede llevar contraseña	um ficheiro PDF/A não pode ter palavra-passe
 {} ppp	{} PPP
+Abrir reciente	Abrir recentes
+Minimizar	Minimizar
+Mostrar todo	Mostrar tudo
+Ocultar los demás	Ocultar outros
+Ocultar {}	Ocultar {}
+Salir de {}	Sair do {}
+Traer todo al frente	Trazer tudo para a frente
+Ventana	Janela
+Automática	Automática
+Bandeja	Tabuleiro
+La impresora no lo admite ({}): se abre en el visor de PDF	A impressora não o aceita ({}): abre-se no visualizador de PDF
 # Calc: data tools
 Análisis estadístico…	Análise estatística…
 Calcular y analizar	Calcular e analisar
@@ -3263,3 +3273,10 @@ Sin línea	Sem linha
 Bordes…	Contornos…
 Distribuir columnas	Distribuir colunas
 Distribuir filas	Distribuir linhas
+«{}» se está imprimiendo	«{}» está a ser impresso
+Si se cierra ahora, la impresión queda a medias.	Se fechar agora, a impressão fica a meio.
+Cerrar al acabar	Fechar ao terminar
+Cancelar la impresión	Cancelar a impressão
+Se cerrará cuando acabe de imprimirse	Será fechado quando terminar a impressão
+Espera a que acabe de imprimirse	Aguarde que termine a impressão
+la impresora no ha aceptado la página	a impressora não aceitou a página

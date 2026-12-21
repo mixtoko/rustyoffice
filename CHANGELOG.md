@@ -134,6 +134,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   demand (HTTPS, pinned catalog, SHA-256 per file) or installs them from an `.oxt`.
 - Clipboard with every format on Wayland, X11, Windows and macOS, made only when another program
   asks; images paste from other programs; PRIMARY selection on Wayland.
+- Printing on Windows without leaving the program: printers, copies, both sides, colour, paper and
+  tray, with the pages drawn at the printer's resolution. CUPS printers offer their trays too.
+- macOS: menu bar with Open Recent, Command in shortcuts, menus and help, and a question before
+  quitting from the Dock with unsaved changes. Windows: recent documents in the Jump List. Both:
+  input methods, the system theme as it changes, and fonts installed anywhere the system looks.
 - WMF, EMF and EMF+ pictures are drawn in every format, as vectors in PDF, and keep their original
   when saving.
 - Old `.doc` files bring their comments, text boxes, floating pictures and shapes; old `.ppt` files

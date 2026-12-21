@@ -28,6 +28,21 @@ mod mail_win;
 #[path = "platform/clip_mac.rs"]
 mod clip_mac;
 
+// The rest of what needs raw calls, checked the same way.
+#[cfg(any(windows, clip_check))]
+#[path = "platform/print_win.rs"]
+mod print_win;
+#[cfg(any(windows, clip_check))]
+#[path = "platform/shell_win.rs"]
+mod shell_win;
+#[cfg(any(target_os = "macos", clip_check))]
+#[path = "platform/app_mac.rs"]
+mod app_mac;
+#[cfg(any(target_os = "macos", clip_check))]
+#[path = "platform/objc.rs"]
+mod objc;
+pub mod rules;
+
 /// When there is no mail program that takes the file.
 const NO_MAIL: &str = "No se ha podido abrir un programa de correo: comprueba que hay uno instalado y elegido como predeterminado";
 
