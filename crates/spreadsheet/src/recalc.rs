@@ -190,6 +190,8 @@ const MAX_NEW: usize = 64 << 20;
 /// Times an array can change size, and rounds of arrays that change others.
 const MAX_TIMES: u32 = 20;
 const MAX_ROUNDS: u32 = 100;
+/// Formulas computed again in those rounds, besides some times the ones there were.
+const MAX_AGAIN: usize = 200_000;
 /// Cells moved to make room for the arrays before doing it for many at once.
 const MAX_MOVED: usize = 4_000_000;
 
@@ -233,6 +235,9 @@ pub(crate) fn complete_with(l: &mut Workbook, what: &[Pos], graph: Option<&Graph
         // Whoever reads the cells that an array takes or leaves, and the arrays waiting for them.
         let own = if graph.is_none() { Some(Graph::new(l)) } else { None };
         let graph = graph.or(own.as_ref());
+        // A long chain settles in a few rounds; those of many are only in a file made for it.
+        let again = MAX_AGAIN + 4 * what.len();
+        let mut last = false;
         for k in 0.. {
             let free = waiting(l, &deltas);
             deltas.extend(free.iter().map(|p| (p.0, Range::single(p.1, p.2))));
@@ -243,12 +248,13 @@ pub(crate) fn complete_with(l: &mut Workbook, what: &[Pos], graph: Option<&Graph
             if next.is_empty() {
                 break;
             }
-            if k == MAX_ROUNDS {
+            if k == MAX_ROUNDS || more.len() > again {
+                last = true;
                 run.circular.extend(next.iter().copied());
             }
             deltas = pass(l, &next, &mut run);
             more.extend(next);
-            if deltas.is_empty() || k > MAX_ROUNDS {
+            if deltas.is_empty() || last {
                 break;
             }
         }
@@ -343,6 +349,7 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
             }
             let mut res = None;
             let dynamic = n.matrix.is_some_and(|a| a.is_dynamic());
+            let wants = n.matrix.and_then(|a| a.wants());
             let g = n.matrix.map(|a| a.range).filter(|g| dynamic || !large(g)).unwrap_or(Range::single(p.1, p.2));
             let mut size = (g.f1 - g.f0 + 1, g.c1 - g.c0 + 1);
             if let Some(e) = n.e.as_ref().filter(|_| !bad_one) {
@@ -397,7 +404,8 @@ fn pass(l: &mut Workbook, what: &[Pos], run: &mut Run) -> Vec<(usize, Range)> {
                 }
             }
             // An array that changes size, or one from a file with cells missing.
-            if dynamic && (res.is_none() || to != g || missing(&l.sheets[p.0], g)) || !dynamic && res.is_some() && missing(&l.sheets[p.0], g) {
+            let settled = if res.is_none() { g.is_single() && wants.is_none() } else { to == g };
+            if dynamic && (!settled || missing(&l.sheets[p.0], g)) || !dynamic && res.is_some() && missing(&l.sheets[p.0], g) {
                 let x = Laid { p, size, values: res };
                 run.moved += l.sheets[p.0].cells.len();
                 if run.moved < MAX_MOVED {

@@ -169,6 +169,38 @@ impl ReadState<'_> {
         r
     }
 
+    /// The array of a cell with a formula. Apart from the loop of the cells, which nearly never
+    /// have one.
+    #[inline(never)]
+    fn array(&self, h: &mut Sheet, (n, c): (u32, u32), array: Option<Box<Array>>, formula: Option<&Formula>, kind: Kind, filled: &mut u64) {
+        if kind == Kind::Error && matches!(formula, Some(Formula::Own(t)) if crate::arrays::with_signs(t).is_some()) {
+            self.retry.borrow_mut().push((n, c));
+        }
+        let Some(mut a) = array else {
+            // Written by a program that computes nothing: it is what it looks like.
+            if let Some(Formula::Own(t)) = formula {
+                if h.no_value.contains(&(n, c)) && h.arrays.len() < MAX_ARRAYS && crate::arrays::is_array_call(t) {
+                    h.arrays.set((n, c), Some(Array { fresh: true, ..Array::single(n, c) }));
+                }
+            }
+            return;
+        };
+        if !(formula.is_some() && a.anchor() == (n, c) || a.fill == Fill::Table) || h.arrays.len() >= MAX_ARRAYS {
+            return;
+        }
+        let size = (a.range.f1 - a.range.f0 + 1) as u64 * (a.range.c1 - a.range.c0 + 1) as u64;
+        if a.is_dynamic() && (size > 1 << 20 || *filled + size > MAX_FILLED) {
+            a.range = Range::single(n, c);
+        } else if a.fill == Fill::Fixed && *filled + size > MAX_FILLED {
+            a.fill = Fill::Table;
+        } else {
+            *filled += size;
+        }
+        if a.is_dynamic() && kind == Kind::Error && self.retry.borrow().last() != Some(&(n, c)) {
+            self.retry.borrow_mut().push((n, c));
+        }
+        h.arrays.set(a.anchor(), Some(*a));
+    }
     fn unsorted_cells(&self, l: &mut Reader<&mut dyn std::io::Read>, h: &mut Sheet, heights: &mut Vec<(u32, u32, f32)>, autos: &mut Vec<u32>, in_order: &mut bool) -> Result<(), Error> {
         let mut f: Option<u32> = None;
         let mut value: Vec<u8> = vec![];
@@ -218,7 +250,7 @@ impl ReadState<'_> {
                                 let nt = tb.len().min(9);
                                 t[..nt].copy_from_slice(&tb[..nt]);
                                 let dynamic = !self.dynamic.is_empty() && l.attr_num::<usize>("cm").is_some_and(|i| i > 0 && self.dynamic.get(i - 1) == Some(&true));
-                                let mut array = None;
+                                let mut array: Option<Box<Array>> = None;
                                 value.clear();
                                 let mut has_v = false;
                                 let mut formula = None;
@@ -247,7 +279,7 @@ impl ReadState<'_> {
                                                 };
                                                 if let Some(fill) = fill {
                                                     let r = l.attr_bool(b"ref").and_then(|r| std::str::from_utf8(r).ok()).and_then(Range::read);
-                                                    array = r.filter(|r| r.f1 < MAX_ROWS && r.c1 < MAX_COLS).map(|range| Array { range, fill, ..Array::single(0, 0) });
+                                                    array = r.filter(|r| r.f1 < MAX_ROWS && r.c1 < MAX_COLS).map(|range| Box::new(Array { range, fill, ..Array::single(0, 0) }));
                                                 }
                                                 let on = l.attr_num::<u32>("si").filter(|_| l.attr_bool(b"t") == Some(b"shared"));
                                                 let x = l.text_until_end()?;
@@ -332,27 +364,8 @@ impl ReadState<'_> {
                                     }
                                 };
                                 let with_formula = formula.is_some();
-                                if kind == Kind::Error && matches!(&formula, Some(Formula::Own(t)) if crate::arrays::with_signs(t).is_some()) {
-                                    self.retry.borrow_mut().push((n, c));
-                                }
-                                if let Some(mut a) = array.filter(|a| (with_formula && a.anchor() == (n, c) || a.fill == Fill::Table) && h.arrays.len() < MAX_ARRAYS) {
-                                    let size = (a.range.f1 - a.range.f0 + 1) as u64 * (a.range.c1 - a.range.c0 + 1) as u64;
-                                    if a.is_dynamic() && (size > 1 << 20 || filled + size > MAX_FILLED) {
-                                        a.range = Range::single(n, c);
-                                    } else if a.fill == Fill::Fixed && filled + size > MAX_FILLED {
-                                        a.fill = Fill::Table;
-                                    } else {
-                                        filled += size;
-                                    }
-                                    if a.is_dynamic() && kind == Kind::Error && self.retry.borrow().last() != Some(&(n, c)) {
-                                        self.retry.borrow_mut().push((n, c));
-                                    }
-                                    h.arrays.set(a.anchor(), Some(a));
-                                } else if let Some(Formula::Own(t)) = formula.as_ref().filter(|_| array.is_none() && h.no_value.contains(&(n, c)) && h.arrays.len() < MAX_ARRAYS) {
-                                    // Written by a program that computes nothing: it is what it looks like.
-                                    if crate::arrays::is_array_call(t) {
-                                        h.arrays.set((n, c), Some(Array { fresh: true, ..Array::single(n, c) }));
-                                    }
+                                if with_formula || array.is_some() {
+                                    self.array(h, (n, c), array.take(), formula.as_ref(), kind, &mut filled);
                                 }
                                 if let Some(x) = formula {
                                     h.formulas.push((n, c as u16, x));
