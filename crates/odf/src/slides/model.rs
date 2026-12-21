@@ -252,6 +252,8 @@ pub struct Body {
     pub wrap: Option<bool>,
     /// Text rotated 90 degrees.
     pub vertical: bool,
+    /// Vertical and read upwards (`vert270`).
+    pub upwards: bool,
     /// How many columns it is in, and the gap between them.
     pub columns: Option<(u32, Emu)>,
 }

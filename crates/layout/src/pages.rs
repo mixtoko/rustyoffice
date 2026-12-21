@@ -450,7 +450,7 @@ impl<'a> Engine<'a> {
                 _ => 0.,
             };
         let source = crate::SourcePos { p: p.id, ..Default::default() };
-        l.d.texts.push(crate::PageText { x, y: 0., w: 0., h: height, size: p.end.size, shape, following: After::Paragraph, source });
+        l.d.texts.push(crate::PageText { turn: 0, x, y: 0., w: 0., h: height, size: p.end.size, shape, following: After::Paragraph, source });
         l
     }
 
@@ -468,6 +468,7 @@ impl<'a> Engine<'a> {
                 r = self.object(d, w, h);
                 r.cmds.push(Command::Overlay { x: 0., y: 0., w, h, color: 0xFFFFFF, alpha: document::watermark::WASHOUT });
             }
+            Drawing::Turned(d, turn) => r = self.object(d, h, w).turned(*turn, h, w),
             Drawing::Label(t) => label(&mut r.cmds, self.f, t, w, h),
             Drawing::Line { thickness, color, rise } => {
                 let (y0, y1) = if *rise { (h, 0.) } else { (0., h) };

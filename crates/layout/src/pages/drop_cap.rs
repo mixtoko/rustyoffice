@@ -74,7 +74,7 @@ impl Engine<'_> {
         let g = self.page_list.last_mut()?;
         g.body.cmds.push(Command::Text { x: lx, y: base, size: d.size, color: d.color, shape: d.shape.clone(), rotation: 0. });
         let top = base - d.size * CAP;
-        g.body.texts.push(PageText { x: lx, y: top, w, h: d.size * CAP, size: d.size, shape: d.shape, following: After::Paragraph, source: d.source });
+        g.body.texts.push(PageText { turn: 0, x: lx, y: top, w, h: d.size * CAP, size: d.size, shape: d.shape, following: After::Paragraph, source: d.source });
         Some(base + d.size * 0.05)
     }
 }

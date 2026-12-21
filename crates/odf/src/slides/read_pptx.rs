@@ -966,6 +966,7 @@ fn body_props(b: &Node, cu: &mut Body, inherited: bool) {
     }
     if !inherited && matches!(b.attr("vert"), Some("vert" | "eaVert" | "vert270" | "wordArtVert")) {
         cu.vertical = true;
+        cu.upwards = b.attr("vert") == Some("vert270");
     }
     if cu.fitting.is_none() || !inherited {
         if let Some(n) = b.child("normAutofit") {

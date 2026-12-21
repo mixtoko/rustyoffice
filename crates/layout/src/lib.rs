@@ -6,6 +6,7 @@ mod pages;
 mod paragraph;
 pub use paragraph::{letter_space, wave};
 mod table;
+mod turned;
 
 use render::{Shape, Fonts, Command};
 use document::Document;
@@ -29,6 +30,8 @@ pub struct PageText {
     pub shape: Arc<Shape>,
     pub following: After,
     pub source: SourcePos,
+    /// Turned a quarter, clockwise (1) or anticlockwise (-1): it reads down or up its box.
+    pub turn: i8,
 }
 /// Location of the editable paragraph a text comes from.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]

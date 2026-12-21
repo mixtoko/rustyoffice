@@ -1140,6 +1140,11 @@ impl L<'_> {
                         cell.vmerge = if v.attr("w:val") == Some("restart") { VMerge::Start } else { VMerge::Continue };
                     }
                     cell.background = pr.child("w:shd").and_then(|s| s.attr("w:fill")).filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
+                    cell.turn = match val(pr, "w:textDirection") {
+                        Some("btLr" | "lr") => -1,
+                        Some("tbRl" | "tbRlV" | "rl" | "rlV" | "tbLrV" | "lrV") => 1,
+                        _ => 0,
+                    };
                     cell.valign = val(pr, "w:vAlign").map(|v| match v {
                         "center" => CellVAlign::Center,
                         "bottom" => CellVAlign::Bottom,

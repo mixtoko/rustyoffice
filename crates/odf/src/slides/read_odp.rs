@@ -1432,7 +1432,9 @@ fn body_props(c: &[&El]) -> Body {
     cu.never_shrinks = a("draw:fit-to-size") == Some("false");
     cu.wrap = a("fo:wrap-option").map(|w| w != "no-wrap");
     cu.columns = super::look::columns_from_odf(c);
-    cu.vertical = matches!(prop(c, "style:paragraph-properties", "style:writing-mode"), Some("tb-rl" | "tb"));
+    let loext = prop(c, "style:paragraph-properties", "loext:writing-mode").or_else(|| a("loext:writing-mode"));
+    cu.upwards = loext == Some("bt-lr");
+    cu.vertical = cu.upwards || loext == Some("tb-rl90") || matches!(prop(c, "style:paragraph-properties", "style:writing-mode"), Some("tb-rl" | "tb"));
     cu
 }
 

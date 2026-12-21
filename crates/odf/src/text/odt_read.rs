@@ -1579,6 +1579,11 @@ impl<'a> Reader<'a> {
         if p.attr("fo:padding").is_some() || p.attr("fo:padding-top").is_some() || p.attr("fo:padding-left").is_some() {
             c.fill = Some([r("fo:padding-top").unwrap_or(0.), r("fo:padding-bottom").unwrap_or(0.), r("fo:padding-left").unwrap_or(0.), r("fo:padding-right").unwrap_or(0.)]);
         }
+        c.turn = match p.attr("loext:writing-mode").or(p.attr("style:writing-mode")) {
+            Some("bt-lr") => -1,
+            Some("tb-rl" | "tb-lr" | "tb" | "tb-rl90") => 1,
+            _ => 0,
+        };
         c.valign = match p.attr("style:vertical-align") {
             Some("middle") => Some(CellVAlign::Center),
             Some("bottom") => Some(CellVAlign::Bottom),

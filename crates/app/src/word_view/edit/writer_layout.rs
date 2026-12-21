@@ -135,7 +135,7 @@ impl WordView {
             let d = |t: &PageText| far(py, t.y, t.h) * 100. + far(px, t.x, t.w);
             d(a).total_cmp(&d(b))
         })?;
-        let p = Pos { page_idx, txt, byte: self.byte_at(t, px) };
+        let p = Pos { page_idx, txt, byte: self.byte_at(t, px, py) };
         let s = self.position(p)?;
         let top = g.texts.iter().filter(|t| t.source.p == s.p).map(|t| t.y).fold(f32::MAX, f32::min);
         Some((s, top))

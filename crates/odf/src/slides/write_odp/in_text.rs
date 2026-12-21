@@ -89,7 +89,7 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
                 let side = |size: Emu, free: f64, m: Emu| cm(((size as f64 * (1. - free)) as Emu - m).max(0));
                 let _ = write!(g, " fo:min-height=\"{}\" fo:min-width=\"{}\"", side(f.bbox.h, t + b, m[1] + m[3]), side(f.bbox.w, l + r, m[0] + m[2]));
             }
-            let pp = if body.vertical { "<style:paragraph-properties style:writing-mode=\"tb-rl\"/>" } else { "" };
+            let pp = if body.vertical { super::vertical_text(body.upwards) } else { "" };
             let st = h.style(&g, pp, top, text.is_some());
             // The routed connectors go as the shape they are drawn as.
             let as_shape = match k {

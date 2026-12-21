@@ -784,7 +784,7 @@ fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &
         let _ = write!(a, " lIns=\"{}\" tIns=\"{}\" rIns=\"{}\" bIns=\"{}\"", l.max(0), tt.max(0), r.max(0), b.max(0));
     }
     if t.vertical {
-        a += " vert=\"vert\"";
+        a += if t.upwards { " vert=\"vert270\"" } else { " vert=\"vert\"" };
     }
     a += &super::look::columns_to_pptx(t);
     match t.wrap {

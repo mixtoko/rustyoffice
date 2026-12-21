@@ -199,7 +199,7 @@ fn line_spacing_goes_under_the_text() {
 fn table_rules_take_height() {
     let side = |thickness| Some(Side { thickness, color: 0, style: BorderStyle::Simple, space: 0. });
     let table = |b: Option<Side>| {
-        let cell = |t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(para(t))], background: None, borders: [b; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
+        let cell = |t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(para(t))], background: None, borders: [b; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
         let rows = ["a", "b"].map(|t| Row { cells: vec![cell(t)], ..Default::default() }).to_vec();
         let p = build(&doc(vec![Block::Table(Table { grid: vec![100.], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false }), Block::Paragraph(para("fin"))]));
         ["a", "b", "fin"].map(|t| word(&p[0], t).y)
@@ -228,4 +228,33 @@ fn old_documents_indent_the_text_of_their_tables() {
     let indent = r#"<w:tblInd w:w="0" w:type="dxa"/>"#;
     assert!((at("15", indent) - at("14", indent) - 5.4).abs() < 0.01);
     assert_eq!(at("15", ""), at("14", ""));
+}
+
+/// `textDirection` of a cell and `vert` of a shape.
+#[test]
+fn turned_text_reads_along_its_box() {
+    let cell = |d: &str, t: &str| Cell { turn: if d == "up" { -1 } else { (d == "down") as i8 }, blocks: vec![Block::Paragraph(para(t))], columns: 1, union: UnionV::No, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
+    let build_row = |height: f32| {
+        let rows = vec![Row { height, cells: vec![cell("up", "going up"), cell("down", "going down"), cell("", "as always")], ..Default::default() }];
+        build(&doc(vec![Block::Table(Table { grid: vec![60.; 3], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false }), Block::Paragraph(para("end"))]))
+    };
+    let p = build_row(100.);
+    let (up, up2, down, down2) = (word(&p[0], "going"), word(&p[0], "up"), p[0].texts.iter().filter(|t| &*t.shape.text == "going").nth(1).unwrap(), word(&p[0], "down"));
+    let (x, y) = (p[0].margin[3], p[0].margin[0]);
+    // It starts at the bottom left and at the top right.
+    assert!((up.x - x).abs() < 0.1 && (up.y + up.h - y - 100.).abs() < 0.1 && up2.y < up.y, "{up:?}");
+    assert!((down.x + down.w - x - 120.).abs() < 0.1 && (down.y - y).abs() < 0.1 && down2.y > down.y, "{down:?}");
+    assert_eq!([up.turn, down.turn, word(&p[0], "always").turn], [-1, 1, 0]);
+    assert!((word(&p[0], "end").y - y - 100.).abs() < 0.1);
+    assert_eq!(p[0].commands.iter().filter(|c| matches!(c, Command::Text { rotation, .. } if rotation.abs() == 90.)).count(), p[0].texts.iter().filter(|t| t.turn != 0 && !t.shape.text.trim().is_empty()).count());
+    // Along its line and back.
+    for t in [up, down] {
+        let [x, y, w, h] = t.part(2., 5.);
+        assert!((t.along(x + w / 2., y + h / 2.) - 3.5).abs() < 0.01 && (h - 3.).abs() < 0.01);
+    }
+    // Without a height, that of the longest line.
+    let p = build_row(0.);
+    let height = word(&p[0], "end").y - y;
+    let line: f32 = ["going", "down"].iter().map(|t| word(&p[0], t).h).sum();
+    assert!(height > line && height < line + 12., "{height} {line}");
 }

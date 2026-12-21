@@ -372,6 +372,8 @@ pub struct Cell {
     pub margin: [f32; 4],
     pub vertical: Vertical,
     pub width: Option<f32>,
+    /// Text turned a quarter, clockwise (1) or anticlockwise (-1).
+    pub turn: i8,
 }
 #[derive(Clone, Debug, Default)]
 pub struct Row {
@@ -470,6 +472,8 @@ pub enum Drawing {
     Stub(String),
     /// Washed out, as Word's picture watermark (VML `gain`, DrawingML `a:lum`).
     Washout(Box<Drawing>),
+    /// Text of a shape turned a quarter, clockwise (1) or anticlockwise (-1), with the box it is in.
+    Turned(Box<Drawing>, i8),
 }
 
 /// Text drawn as a shape: a watermark or WordArt.
@@ -644,6 +648,7 @@ pub fn paragraphs<'a>(b: &'a [Block], f: &mut dyn FnMut(&'a Paragraph)) {
             Drawing::Group(v) => v.iter().for_each(|x| drawing(&x.1, f)),
             Drawing::Figure { inside: Some(d), .. } => drawing(d, f),
             Drawing::Art(a) => a.inside.iter().for_each(|d| drawing(d, f)),
+            Drawing::Turned(d, _) => drawing(d, f),
             _ => {}
         }
     }

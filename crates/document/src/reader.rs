@@ -609,6 +609,14 @@ impl DocReader<'_> {
         let m = |k: &str, d: f32| body.filter(|c| c.attr(k).is_some()).map_or(d, |c| emu(c, k)).clamp(0., 200.);
         let margin = [m("tIns", 3.6), m("rIns", 7.2), m("bIns", 3.6), m("lIns", 7.2)];
         let margin = sp.map_or(margin, |s| crate::art::text_margin(geo, margin, s));
+        // The margins are those of the shape: here, of the text already turned.
+        let [mt, mr, mb, ml] = margin;
+        let (turn, margin) = match body.and_then(|b| b.attr("vert")) {
+            Some("vert" | "eaVert" | "wordArtVert" | "wordArtVertRtl" | "mongolianVert") => (1, [mr, mb, ml, mt]),
+            Some("vert270") => (-1, [ml, mt, mr, mb]),
+            _ => (0, margin),
+        };
+        let turned = |d: Drawing| if turn == 0 { d } else { Drawing::Turned(Box::new(d), turn) };
         let blocks = match n.path(&["txbx", "txbxContent"]) {
             Some(x) => {
                 let fields = std::mem::take(&mut self.fields);
@@ -631,22 +639,22 @@ impl DocReader<'_> {
             };
             let line = crate::art::line(ln, &t, thickness, color.or(is_line.then_some(0)).filter(|_| !sin(ln)));
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
-            let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty()).then(|| Box::new(bbox));
+            let inside = matches!(&bbox, Drawing::Rect { blocks, .. } if !blocks.is_empty()).then(|| Box::new(turned(bbox)));
             return Drawing::Art(Box::new(crate::art::art(sp, fill, line, inside)));
         }
         // Shapes that are neither a rectangle nor an ellipse carry their outline separately.
         if !matches!(geo, "rect" | "ellipse" | "") {
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
-            return Drawing::Figure { geometry: geo.into(), background, border: color.map(|c| (thickness, c)), inside: Some(Box::new(bbox)) };
+            return Drawing::Figure { geometry: geo.into(), background, border: color.map(|c| (thickness, c)), inside: Some(Box::new(turned(bbox))) };
         }
-        Drawing::Rect {
+        turned(Drawing::Rect {
             blocks,
             background,
             border: color.map(|c| (thickness, c)),
             margin,
             vertical: box_vertical(body),
             ellipse: geo == "ellipse",
-        }
+        })
     }
 
     fn group(&mut self, n: &Node, w: f32, h: f32) -> Drawing {
@@ -1048,9 +1056,11 @@ impl DocReader<'_> {
                 let outer = std::mem::replace(&mut self.form, form);
                 let blocks = self.blocks(tc, &layers);
                 self.form = outer;
-                if tcp.child("textDirection").and_then(|t| t.attr("val")).is_some_and(|t| t != "lrTb") {
-                    self.warn("texto vertical de tabla mostrado en horizontal");
-                }
+                let turn = match tcp.child("textDirection").and_then(|t| t.attr("val")) {
+                    Some("btLr" | "lr") => -1,
+                    Some("tbRl" | "tbRlV" | "rl" | "rlV" | "tbLrV" | "lrV") => 1,
+                    _ => 0,
+                };
                 f.cells.push(Cell {
                     columns,
                     union,
@@ -1059,6 +1069,7 @@ impl DocReader<'_> {
                     borders: b,
                     margin: mc,
                     vertical,
+                    turn,
                     width: tcp.child("tcW").filter(|w| w.attr("type") == Some("dxa")).and_then(|w| twips(w, "w")).filter(|w| *w > 0.),
                 });
                 col += columns;

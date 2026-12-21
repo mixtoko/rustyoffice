@@ -1061,6 +1061,9 @@ impl DocxWriter<'_> {
                 if let Some(r) = base.fill {
                     let _ = write!(o, "<w:tcMar><w:top w:w=\"{}\" w:type=\"dxa\"/><w:left w:w=\"{}\" w:type=\"dxa\"/><w:bottom w:w=\"{}\" w:type=\"dxa\"/><w:right w:w=\"{}\" w:type=\"dxa\"/></w:tcMar>", tw(r[0]), tw(r[2]), tw(r[1]), tw(r[3]));
                 }
+                if base.turn != 0 {
+                    let _ = write!(o, "<w:textDirection w:val=\"{}\"/>", if base.turn < 0 { "btLr" } else { "tbRl" });
+                }
                 if let Some(v) = base.valign {
                     let v = match v {
                         CellVAlign::Top => "top",

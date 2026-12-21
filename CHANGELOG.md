@@ -35,7 +35,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   only after or on the wider side.
 - Selections through tables copy as HTML tables; RustyCalc cells paste as a table.
 - `.rtf` files open natively, with styles, lists, nested tables, sections, notes, fields, tracked
-  changes and pictures; text copies as RTF too, and pastes from programs that only offer RTF.
+  changes, floating pictures, text boxes and shapes; text copies as RTF too, and pastes from
+  programs that only offer RTF.
+- Text turned up or down in table cells and shapes, kept in DOCX and ODT.
 - Review > Compare Document shows the differences with another version (DOCX, ODT, DOC or RTF) as
   tracked changes, word by word and table row by table row; Merge Document adds the changes
   recorded in a reviewed copy.
@@ -148,6 +150,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Documents look closer to LibreOffice: line and paragraph spacing, table rules, justified lines,
   columns, notes, headers, text that shrinks to fit its box, curves and gradients; and less is lost
   when saving as ODF or opening RTF and XLS. `--convert` saves in another format without a window.
+- SVG pictures inside ODT, ODS, ODP, ODG and Office files are shown and printed as vectors, and data
+  bars with negative values draw their axis, colours and gradient.
 
 ### Packages
 - New packages: MSI for Windows (x64 and Arm64; for one user or for everyone, with optional "Open with"
