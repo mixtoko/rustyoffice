@@ -255,6 +255,7 @@ impl<'a> Reader<'a> {
         }
         if let Some(s) = styles.child("office:styles") {
             self.doc.line_numbering = super::typography::odt_line_numbering(s);
+            super::references::odt_note_numbers(s, &mut self.doc);
         }
         if let Some(o) = styles.path(&["office:styles", "text:outline-style"]) {
             let l = self.list_of(o);
@@ -695,13 +696,14 @@ impl<'a> Reader<'a> {
                     .attr("text:style-name")
                     .and_then(|s| self.auto("section", s).or_else(|| self.common.get(&("section", s)).copied()))
                     .and_then(|s| s.path(&["style:section-properties", "style:columns"]))
-                    .map(|x| (x.attr("fo:column-count").and_then(|n| n.parse::<u32>().ok()).unwrap_or(1).clamp(1, 16), x.attr("fo:column-gap").and_then(length)));
-                let multi = cols.is_some_and(|c| c.0 > 1);
+                    .map(|x| (x, x.attr("fo:column-count").and_then(|n| n.parse::<u32>().ok()).unwrap_or(1).clamp(1, 16), x.attr("fo:column-gap").and_then(length)));
+                let multi = cols.is_some_and(|c| c.1 > 1);
                 if multi {
                     let mut p = self.page.clone();
                     p.page_num_start = None;
-                    let (n, g) = cols.unwrap();
+                    let (x, n, g) = cols.unwrap();
                     p.columns = n;
+                    p.col_widths = super::typography::odt_columns(x, p.width - p.margin[1] - p.margin[3]);
                     p.column_gap = g.unwrap_or(p.column_gap);
                     self.cut(p, true);
                 }

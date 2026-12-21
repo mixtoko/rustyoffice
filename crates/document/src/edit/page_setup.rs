@@ -3,12 +3,12 @@
 use super::*;
 
 /// Order of the children of `w:sectPr`.
-const SECTPR_ORDER: &[&str] = &[
+pub(super) const SECTPR_ORDER: &[&str] = &[
     "headerReference", "footerReference", "footnotePr", "endnotePr", "type", "pgSz", "pgMar", "paperSrc", "pgBorders", "lnNumType", "pgNumType", "cols", "formProt", "vAlign", "noEndnote", "titlePg",
     "textDirection", "bidi", "rtlGutter", "docGrid", "printerSettings", "sectPrChange",
 ];
 /// What may come after `evenAndOddHeaders` in the settings.
-const AFTER_EVEN_AND_ODD: &[&str] = &[
+pub(super) const AFTER_EVEN_AND_ODD: &[&str] = &[
     "bookFoldRevPrinting", "bookFoldPrinting", "bookFoldPrintingSheets", "drawingGridHorizontalSpacing", "drawingGridVerticalSpacing", "displayHorizontalDrawingGridEvery", "displayVerticalDrawingGridEvery",
     "doNotUseMarginsForDrawingGridOrigin", "drawingGridHorizontalOrigin", "drawingGridVerticalOrigin", "doNotShadeFormData", "noPunctuationKerning", "characterSpacingControl", "printTwoOnOne",
     "strictFirstAndLastChars", "noLineBreaksAfter", "noLineBreaksBefore", "savePreviewPicture", "doNotValidateAgainstSchema", "saveInvalidXml", "ignoreMixedContent", "alwaysShowPlaceholderText",
@@ -451,7 +451,7 @@ impl Editor {
         Ok(rel)
     }
 
-    fn setup_settings_part(&mut self) -> R<usize> {
+    pub(super) fn setup_settings_part(&mut self) -> R<usize> {
         let is_blank = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<w:settings xmlns:w=\"{W}\"/>");
         let p = match self.part_of("settings") {
             Some(p) => p,

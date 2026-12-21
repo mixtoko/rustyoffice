@@ -17,6 +17,8 @@ mod compare;
 mod comments;
 mod links;
 mod references;
+mod sections;
+pub use sections::{ColumnLayout, NoteNumbering, MAX_SECTION_COLUMNS};
 mod table_grid;
 pub use table_grid::{CellLine, LineKind, Sides};
 mod contents;

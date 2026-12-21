@@ -464,3 +464,48 @@ pub fn warn_uncited(d: &mut Doc) {
     }
 }
 pub const NUMBERED: &str = "<text:bibliography-configuration text:prefix=\"[\" text:suffix=\"]\" text:numbered-entries=\"true\" text:sort-by-position=\"true\"/>";
+
+// ---------- Numbers of the notes ----------
+
+/// `w:footnotePr` and `w:endnotePr` of the settings, and of the first section, which wins.
+pub fn docx_note_numbers(s: &E, d: &mut Doc) {
+    if d.note_numbers[0].format.is_empty() {
+        d.note_numbers = NoteNumbers::usual();
+    }
+    for (k, n) in ["w:footnotePr", "w:endnotePr"].iter().enumerate() {
+        let val = |x: &str| s.path(&[n, x]).and_then(|y| y.attr("w:val"));
+        if let Some(f) = val("w:numFmt").filter(|f| super::odt_write::odf_format(f).is_some()) {
+            d.note_numbers[k].format = f.into();
+        }
+        if let Some(n) = val("w:numStart").and_then(|v| v.parse::<u32>().ok()) {
+            d.note_numbers[k].start = n.clamp(1, 32767);
+        }
+    }
+}
+pub fn note_numbers_xml(d: &Doc, k: usize) -> String {
+    let (n, usual) = (&d.note_numbers[k], &NoteNumbers::usual()[k]);
+    let mut o = String::new();
+    if !n.format.is_empty() && n.format != usual.format {
+        o += &format!("<w:numFmt w:val=\"{}\"/>", xml_escape(&n.format));
+    }
+    if n.start > 1 {
+        o += &format!("<w:numStart w:val=\"{}\"/>", n.start);
+    }
+    o
+}
+/// `text:notes-configuration`: its first number is one less.
+pub fn odt_note_numbers(styles: &E, d: &mut Doc) {
+    d.note_numbers = NoteNumbers::usual();
+    for c in styles.children("text:notes-configuration") {
+        let k = usize::from(c.attr("text:note-class") == Some("endnote"));
+        let f = match c.attr("style:num-format") {
+            Some("i") => "lowerRoman",
+            Some("I") => "upperRoman",
+            Some("a") => "lowerLetter",
+            Some("A") => "upperLetter",
+            _ => "decimal",
+        };
+        let start = c.attr("text:start-value").and_then(|v| v.parse::<u32>().ok()).unwrap_or(0).min(32766) + 1;
+        d.note_numbers[k] = NoteNumbers { format: f.into(), start };
+    }
+}

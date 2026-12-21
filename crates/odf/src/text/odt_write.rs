@@ -123,7 +123,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
             b = p + &b;
         }
         if s.continuous && s.page.columns > 1 {
-            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"false\"><style:columns fo:column-count=\"{}\" fo:column-gap=\"{}\"/></style:section-properties>", s.page.columns, pt(s.page.column_gap)));
+            let st = e.autos_c.set("section", "Sect", None, "", &format!("<style:section-properties text:dont-balance-text-columns=\"false\"><style:columns fo:column-count=\"{}\"{}>{}</style:columns></style:section-properties>", s.page.columns, column_gap(&s.page), super::typography::odt_columns_xml(&s.page)));
             let n = e.next_section;
             e.next_section += 1;
             let _ = write!(body, "<text:section text:style-name=\"{st}\" text:name=\"Sección{n}\">{b}</text:section>");
@@ -512,7 +512,9 @@ impl OdtWriter<'_> {
             }
         }
         o.push_str(&super::typography::odt_line_numbering_xml(d));
-        o.push_str("<text:notes-configuration text:note-class=\"footnote\" style:num-format=\"1\" text:start-value=\"0\" text:footnotes-position=\"page\" text:start-numbering-at=\"document\"/><text:notes-configuration text:note-class=\"endnote\" style:num-format=\"i\" text:start-value=\"0\"/>");
+        for (n, class, more) in [(&d.note_numbers[0], "footnote", " text:footnotes-position=\"page\" text:start-numbering-at=\"document\""), (&d.note_numbers[1], "endnote", "")] {
+            let _ = write!(o, "<text:notes-configuration text:note-class=\"{class}\" style:num-format=\"{}\" text:start-value=\"{}\"{more}/>", odf_format(&n.format).unwrap_or("1"), n.start.max(1) - 1);
+        }
         o
     }
 
@@ -603,11 +605,11 @@ impl OdtWriter<'_> {
         }
         pages.push('>');
         if p.columns > 1 {
-            let _ = write!(pages, "<style:columns fo:column-count=\"{}\" fo:column-gap=\"{}\">", p.columns, pt(p.column_gap));
-            pages.push_str(&super::typography::odt_columns_xml(p));
+            let _ = write!(pages, "<style:columns fo:column-count=\"{}\"{}>", p.columns, column_gap(p));
             if p.col_separator {
                 pages.push_str("<style:column-sep style:width=\"0.5pt\" style:color=\"#000000\" style:height=\"100%\"/>");
             }
+            pages.push_str(&super::typography::odt_columns_xml(p));
             pages.push_str("</style:columns>");
         }
         pages.push_str("</style:page-layout-properties>");
@@ -1396,6 +1398,13 @@ fn flatten(b: &[Block], o: &mut Vec<Block>) {
 }
 
 /// ODF's `style:num-format` for a Word number format.
+/// With a gap for all of them the columns are alike: those that are not say theirs one by one.
+fn column_gap(p: &Page) -> String {
+    if p.col_widths.len() > 1 {
+        return String::new();
+    }
+    format!(" fo:column-gap=\"{}\"", pt(p.column_gap))
+}
 pub(super) fn odf_format(f: &str) -> Option<&'static str> {
     Some(match f {
         "lowerRoman" => "i",

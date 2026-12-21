@@ -1340,13 +1340,12 @@ impl Document {
         let e = Styles::read(est.as_ref(), theme);
         let mut num = num.map(|n| Numbering::read(&n)).unwrap_or_default();
         num.link(&|s| e.num_of(s));
-        let fmt = |k: &str, d: &str| {
-            aj.as_ref()
-                .and_then(|a| a.path(&[k, "numFmt"]))
-                .and_then(|f| f.attr("val"))
-                .unwrap_or(d)
-                .to_string()
-        };
+        // Some programs say it in every section instead of in the settings.
+        let of_section = body.children.iter().find_map(|x| if x.is("sectPr") { Some(x) } else { x.path(&["pPr", "sectPr"]) });
+        let numbering = |k: &str, what: &str| [of_section, aj.as_ref()].into_iter().flatten().find_map(|a| a.path(&[k, what])?.attr("val"));
+        let fmt = |k: &str, d: &str| numbering(k, "numFmt").unwrap_or(d).to_string();
+        // The first number, less one: it is added before each note.
+        let start = |k: &str| numbering(k, "numStart").and_then(|v| v.parse::<i64>().ok()).unwrap_or(1).clamp(1, 32767) - 1;
         let mut l = DocReader {
             q,
             e,
@@ -1356,7 +1355,7 @@ impl Document {
             notes: vec![],
             origin,
             notes_rels,
-            note_count: [0; 2],
+            note_count: [start("footnotePr"), start("endnotePr")],
             notes_format: [fmt("footnotePr", "decimal"), fmt("endnotePr", "lowerRoman")],
             note_mark: None,
             comments,

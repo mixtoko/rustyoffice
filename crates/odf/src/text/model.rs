@@ -613,6 +613,8 @@ pub struct Doc {
     pub line_numbering: Option<LineNumbering>,
     pub hyphen: HyphenSettings,
     pub merge_source: Option<MergeSource>,
+    /// Of the footnotes and of the endnotes.
+    pub note_numbers: [NoteNumbers; 2],
     /// Bibliographic sources, and whether they are cited by number.
     pub sources: Vec<ooxml::bibliography::Source>,
     pub numbered_citations: bool,
@@ -694,4 +696,22 @@ pub fn pt(v: f32) -> String {
     let s = format!("{:.2}", v);
     let s = s.trim_end_matches('0').trim_end_matches('.');
     format!("{}pt", if s == "-0" { "0" } else { s })
+}
+
+/// How notes are numbered: the Word name of the format and the first number.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NoteNumbers {
+    pub format: String,
+    pub start: u32,
+}
+impl NoteNumbers {
+    pub fn usual() -> [NoteNumbers; 2] {
+        ["decimal", "lowerRoman"].map(|f| NoteNumbers { format: f.into(), start: 1 })
+    }
+}
+/// Until the document says how: an empty format.
+impl Default for NoteNumbers {
+    fn default() -> NoteNumbers {
+        NoteNumbers { format: String::new(), start: 1 }
+    }
 }

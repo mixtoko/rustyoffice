@@ -113,6 +113,7 @@ impl Editor {
                 return Err("la tabla ya tiene todas las columnas que caben".into());
             }
             let mut target = None;
+            let width: f32 = grid(&table).iter().sum();
             let of_cursor = c.t.row;
             for (k, f) in table.children.iter_mut().enumerate() {
                 let Child::E(f) = f else { continue };
@@ -154,10 +155,30 @@ impl Editor {
                     f.children.insert(place, Child::E(x));
                 }
             }
+            if e.tree.root.path(table.id).is_some_and(|c| c.len() == 2) {
+                e.keep_in_page(&mut table, width);
+            }
             e.fit_cells(&mut table);
             e.subst(parent, i, 1, vec![Child::E(table)]);
             e.near(cur, target)
         })
+    }
+    /// A table that fitted in the page goes on fitting: all its columns make room.
+    fn keep_in_page(&mut self, table: &mut Elem, before: f32) {
+        let g = grid(table);
+        let now: f32 = g.iter().sum();
+        let room = self.doc.sections.get(self.section_of(table.id)).map_or(f32::MAX, |s| s.width - s.margin[1] - s.margin[3]);
+        // As wide as the text, give or take the margins of the cells.
+        if before <= 0. || before > room + 12. || now <= room.max(before) {
+            return;
+        }
+        let k = room.max(before) / now;
+        let pre = self.pre.clone();
+        if let Some(x) = table.child_mut("tblGrid") {
+            for (c, w) in x.elems_mut().filter(|c| c.is("gridCol")).zip(g) {
+                c.set_attr(&format!("{pre}:w"), &((w * k * 20.).round() as i64).to_string());
+            }
+        }
     }
     /// Removes the columns of the cursor's cell; with the last one goes the table.
     pub fn remove_column(&mut self, cur: TextPos) -> R<Selection> {

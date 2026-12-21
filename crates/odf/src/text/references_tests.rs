@@ -138,6 +138,52 @@ fn a_reference_over_two_paragraphs_keeps_its_text() {
     assert!(c.contains("auno<") && c.contains("dosz<"), "{c}");
 }
 
+/// Turned pages, unequal columns, note numbers and the borders and sizes of tables.
+fn page_and_table_kinds() -> Editor {
+    let mut e = Editor::blank();
+    let mut s = (e.start(), e.start());
+    for t in ["Uno", "Dos", "Tres"] {
+        s = e.write(s, t, &[]).unwrap();
+        s = e.split(s).unwrap();
+    }
+    s = e.write(s, "Cuatro", &[]).unwrap();
+    let first = e.start();
+    e.insert_note((first, first), false).unwrap();
+    e.set_note_numbering((first, first), false, &NoteNumbering { format: "upperRoman".into(), start: 4 }).unwrap();
+    let two = e.neighbor(first.p, 1).unwrap();
+    let two = TextPos { p: two, i: 0 };
+    let t = e.insert_table((first, first), 2, 3).unwrap();
+    let c = t.1;
+    e.insert_column(c, true).unwrap();
+    e.set_columns_width((c, c), &[], 85.).unwrap();
+    e.set_rows_height((c, c), false, Some((40., true))).unwrap();
+    e.cell_borders((c, c), Sides { bottom: true, ..Default::default() }, Some(CellLine { kind: LineKind::Dashed, width: 2.25, color: 0x3366CC })).unwrap();
+    e.turned_page((two, two)).unwrap();
+    e.set_column_layout(s, &ColumnLayout { count: 3, gap: 18., line: true, widths: vec![72., 108., 0.] }).unwrap();
+    e
+}
+fn check_pages_and_tables(mut e: Editor, from: &str) {
+    let wide: Vec<bool> = e.doc.sections.iter().map(|s| s.width > s.height).collect();
+    assert_eq!(wide, [false, true, false], "{from}");
+    let s = e.doc.sections.last().unwrap();
+    assert_eq!(s.columns, 3, "{from}");
+    let w: Vec<f32> = s.column_widths.iter().map(|c| c.0.round()).collect();
+    assert!((w[0] - 72.).abs() < 3. && (w[1] - 108.).abs() < 3. && s.column_line, "{from}: {w:?}");
+    assert_eq!(e.note_numbering(false), NoteNumbering { format: "upperRoman".into(), start: 4 }, "{from}");
+    assert_eq!(e.doc.notes[0].mark, "IV", "{from}");
+    let t = e.doc.sections[0].blocks.iter().find_map(|b| if let document::Block::Table(t) = b { Some(t) } else { None }).unwrap();
+    assert!(t.grid.len() == 4 && (t.grid[0] - 85.).abs() < 1.5, "{from}: {:?}", t.grid);
+    let x = part(&e.bytes().unwrap(), "word/document.xml");
+    assert!(x.contains("w:color=\"3366CC\"") && x.contains("w:val=\"dashed\"") && x.contains("w:hRule=\"exact\""), "{from}: {x}");
+}
+#[test]
+fn pages_and_tables_go_and_come_back() {
+    let docx = page_and_table_kinds().bytes().unwrap();
+    check_pages_and_tables(Editor::new(docx.clone()).unwrap(), "docx");
+    let odt = from_docx(&docx).unwrap().bytes;
+    check_pages_and_tables(Editor::new(to_docx(&odt).unwrap().bytes).unwrap(), "odt");
+}
+
 /// Writes the files LibreOffice is asked to open and save, and checks what it made of them:
 /// `REFERENCES_DIR=… cargo test -p odf libreoffice_agrees -- --ignored`, once to write them and
 /// again after converting `all.odt` and `all.docx` into `lo/`.
@@ -149,6 +195,15 @@ fn libreoffice_agrees() {
     let docx = all_kinds().bytes().unwrap();
     std::fs::write(d.join("all.odt"), from_docx(&docx).unwrap().bytes).unwrap();
     std::fs::write(d.join("all.docx"), docx).unwrap();
+    let docx = page_and_table_kinds().bytes().unwrap();
+    std::fs::write(d.join("pages.odt"), from_docx(&docx).unwrap().bytes).unwrap();
+    std::fs::write(d.join("pages.docx"), docx).unwrap();
+    if let Ok(b) = std::fs::read(d.join("lo/pages.odt")) {
+        check_pages_and_tables(Editor::new(to_docx(&b).unwrap().bytes).unwrap(), "LibreOffice odt");
+    }
+    if let Ok(b) = std::fs::read(d.join("lo/pages.docx")) {
+        check_pages_and_tables(Editor::new(b).unwrap(), "LibreOffice docx");
+    }
     if let Ok(b) = std::fs::read(d.join("lo/all.odt")) {
         let mut e = Editor::new(to_docx(&b).unwrap().bytes).unwrap();
         println!("{:#?}\n{:?}", texts(&e), e.toc_options());

@@ -106,6 +106,9 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         let p = l.basic_page(s);
         l.text_width = (p.width - p.margin[1] - p.margin[3]).max(72.);
     }
+    if let Some(s) = body.elems().find_map(|c| if c.is("w:sectPr") { Some(c) } else { c.path(&["w:pPr", "w:sectPr"]) }) {
+        super::references::docx_note_numbers(s, &mut l.doc);
+    }
     let mut blocks = vec![];
     let mut headers: [Option<String>; 6] = Default::default();
     for c in body.elems() {
@@ -150,6 +153,7 @@ impl L {
             self.even_pages = s.child("w:evenAndOddHeaders").is_some_and(active);
             self.doc.default_tab = val(&s, "w:defaultTabStop").and_then(tw);
             super::typography::docx_settings(&s, &mut self.doc);
+            super::references::docx_note_numbers(&s, &mut self.doc);
             self.merge_source(&s);
         }
         let mut custom: Vec<String> = self.rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.clone()).collect();

@@ -346,11 +346,12 @@ impl DocxWriter<'_> {
         if self.even_pages {
             o.push_str("<w:evenAndOddHeaders/>");
         }
+        let numbers = |k: usize| super::references::note_numbers_xml(self.d, k);
         if self.n_footnotes > 0 {
-            o.push_str("<w:footnotePr><w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr>");
+            let _ = write!(o, "<w:footnotePr>{}<w:footnote w:id=\"-1\"/><w:footnote w:id=\"0\"/></w:footnotePr>", numbers(0));
         }
         if self.n_endnotes > 0 {
-            o.push_str("<w:endnotePr><w:endnote w:id=\"-1\"/><w:endnote w:id=\"0\"/></w:endnotePr>");
+            let _ = write!(o, "<w:endnotePr>{}<w:endnote w:id=\"-1\"/><w:endnote w:id=\"0\"/></w:endnotePr>", numbers(1));
         }
         o + "<w:compat><w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>"
     }
@@ -1100,6 +1101,13 @@ impl DocxWriter<'_> {
                 let part = self.header(b, footer);
                 let id = rels.set(if footer { "footer" } else { "header" }, &part, false);
                 let _ = write!(o, "<w:{tag} w:type=\"{kind}\" r:id=\"{id}\"/>");
+            }
+        }
+        // Here too: some programs only look for them in the sections.
+        for (k, n) in ["footnotePr", "endnotePr"].iter().enumerate() {
+            let x = super::references::note_numbers_xml(self.d, k);
+            if !x.is_empty() {
+                let _ = write!(o, "<w:{n}>{x}</w:{n}>");
             }
         }
         if s.continuous && !first_line {
