@@ -29,6 +29,8 @@ mod tests;
 #[cfg(test)]
 mod page_tests;
 #[cfg(test)]
+mod gallery_tests;
+#[cfg(test)]
 mod ruler_tests;
 #[cfg(test)]
 mod tests_typography;

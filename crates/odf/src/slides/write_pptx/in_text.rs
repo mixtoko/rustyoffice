@@ -61,7 +61,7 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
         }
         Kind::Table(_) | Kind::Chart(_) => {}
         _ => {
-            let line = matches!(f.kind, Kind::Connector(_)) || matches!(&f.kind, Kind::Geom { prst, .. } if prst == "line" || prst.contains("Connector"));
+            let line = matches!(f.kind, Kind::Connector(_)) || matches!(&f.kind, Kind::Geom { prst, .. } if ooxml::shapes::is_line(prst));
             let text = f.id.filter(|_| f.text.is_some()).and_then(|i| h.text(i));
             // Word does not take text in a connector.
             let _ = write!(x.0, "<wps:wsp>{}{}<wps:spPr>", if top { String::new() } else { nv("wps:cNvPr") }, if line && text.is_none() { "<wps:cNvCnPr/>" } else { "<wps:cNvSpPr/>" });

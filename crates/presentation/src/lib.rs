@@ -600,7 +600,7 @@ impl Slide<'_, '_> {
         };
         let Some(g) = bbox else { return };
         let geo = s.path(&["spPr", "prstGeom"]).and_then(|g| g.attr("prst")).unwrap_or("");
-        let line = s.is("cxnSp") || geo == "line" || geo.contains("Connector");
+        let line = s.is("cxnSp") || ooxml::shapes::is_line(geo);
         if let Some(t) = &mut text {
             t.checkpoints = o.checkpoints.drain(h0..).collect();
             t.paragraphs = o.pars.drain(p0..).collect();

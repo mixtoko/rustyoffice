@@ -620,7 +620,7 @@ impl DocReader<'_> {
         let thickness = ln.and_then(|l| l.num::<f32>("w")).filter(|w| w.is_finite()).map_or(0.75, |w| (w / EMU).clamp(0.25, 50.));
         let geo = sp.and_then(|s| s.child("prstGeom")).and_then(|g| g.attr("prst")).unwrap_or("rect");
         let art = sp.filter(|s| crate::art::needed(s, &t));
-        let is_line = matches!(geo, "line" | "straightConnector1") || geo.contains("Connector");
+        let is_line = ooxml::shapes::is_line(geo);
         if is_line && art.is_none() {
             let rise = sp.and_then(|s| s.child("xfrm")).is_some_and(|x| {
                 let on = |k: &str| matches!(x.attr(k), Some("1" | "true"));
