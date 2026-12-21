@@ -3,6 +3,7 @@ use crate::dump::{insert, ORDER};
 use crate::edit::{Content, Editor, R};
 use crate::eval::Value;
 use crate::functions::quote_sheet;
+use crate::labels::label;
 use crate::{cell_ref, letters, Range, Workbook};
 use ooxml::tree::escape;
 use ooxml::xml::Node;
@@ -164,14 +165,14 @@ impl Editor {
             return Err(e);
         }
         let txt = |t: &str| Some(Content::from_value(Value::Txt(t.into())));
-        let mut v = vec![(0, 0, txt("Resumen de escenarios"), None), (1, 1, txt("Valores actuales"), None), (2, 0, txt("Celdas que cambian"), None)];
+        let mut v = vec![(0, 0, txt(label("Resumen de escenarios")), None), (1, 1, txt(label("Valores actuales")), None), (2, 0, txt(label("Celdas que cambian")), None)];
         for (k, s) in h.scenarios.iter().enumerate() {
             v.push((1, k as u32 + 2, txt(&s.name), None));
         }
         let gap = if results.is_empty() { 0 } else { 1 };
         let row = |k: usize| 3 + k as u32 + if k >= cells.len() { gap } else { 0 };
         if gap > 0 {
-            v.push((3 + cells.len() as u32, 0, txt("Resultados"), None));
+            v.push((3 + cells.len() as u32, 0, txt(label("Resultados")), None));
         }
         for (k, p) in cells.iter().chain(&results).enumerate() {
             v.push((row(k), 0, txt(&format!("{}!{}", quote_sheet(&h.name), name_of(*p))), None));
@@ -179,7 +180,7 @@ impl Editor {
                 v.push((row(k), j as u32 + 1, Some(Content::from_value(c[k].clone())), None));
             }
         }
-        self.report(l, i, "Resumen de escenarios", v, &[190., 110.])
+        self.report(l, i, label("Resumen de escenarios"), v, &[190., 110.])
     }
     /// A new sheet after `after` with those cells, all in one step. `widths`: of the first
     /// columns, in pixels. Returns its number.

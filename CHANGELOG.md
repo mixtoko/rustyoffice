@@ -52,6 +52,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   or copy them, with formulas, merged cells, conditional formatting, validation, charts and names corrected.
 - Row height and column width by number or optimal, fill in four directions, more series and lists,
   format brush, show formulas, paste as link, and the usual spreadsheet shortcuts.
+- Data tools: three-zone headers and footers with fields and first and even pages, page breaks to drag,
+  filters by colour and with criteria in cells, formula tracer and error list, consolidate, scenarios,
+  multiple operations, solver, regression, ANOVA, t and F tests, histogram and table looks.
+- Sparklines and drawn shapes can be inserted and edited, and are kept in XLSX and ODS.
 
 ### RustyImpress and RustyDraw
 - Exact position, size, rotation, text margins, columns, shadow, transparency and rounded corners (F4); picture cropping; paragraph spacing, indents and numbering; duplicate with offset.

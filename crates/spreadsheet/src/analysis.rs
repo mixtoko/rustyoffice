@@ -2,6 +2,7 @@
 //! (ANOVA), t and F tests, moving average and histogram.
 use crate::edit::{Content, Editor, R};
 use crate::eval::Value;
+use crate::labels::label;
 use crate::{letters, Range, Workbook};
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -130,11 +131,16 @@ fn n(x: f64) -> Value {
     if x.is_finite() { Value::Num(x) } else { Value::Error(1) }
 }
 impl Report {
-    fn text(&mut self, v: &[&str]) {
-        self.0.push(v.iter().map(|s| if s.is_empty() { Value::Empty } else { t(*s) }).collect());
+    /// Our own words, in the locale's language.
+    fn text(&mut self, v: &[&'static str]) {
+        self.0.push(v.iter().map(|s| if s.is_empty() { Value::Empty } else { t(label(s)) }).collect());
     }
-    fn row(&mut self, label: &str, v: impl IntoIterator<Item = f64>) {
-        self.0.push(std::iter::once(t(label)).chain(v.into_iter().map(n)).collect());
+    fn row(&mut self, name: &'static str, v: impl IntoIterator<Item = f64>) {
+        self.named(label(name), v);
+    }
+    /// With the name of a column of the data.
+    fn named(&mut self, name: &str, v: impl IntoIterator<Item = f64>) {
+        self.0.push(std::iter::once(t(name)).chain(v.into_iter().map(n)).collect());
     }
     fn gap(&mut self) {
         self.0.push(vec![]);
@@ -214,7 +220,7 @@ fn regression(names: &[String], y_name: &str, mut x: Vec<Vec<f64>>, y: Vec<f64>,
     let s2 = residual / df;
     let critical = inverse(|t| t_two_tails(t, df), 0.05);
     let mut o = Report::default();
-    o.0.push(vec![t("Regresión lineal"), t(y_name)]);
+    o.0.push(vec![t(label("Regresión lineal")), t(y_name)]);
     o.gap();
     let r2 = explained / total;
     o.row("R múltiple", [r2.sqrt()]);
@@ -232,11 +238,11 @@ fn regression(names: &[String], y_name: &str, mut x: Vec<Vec<f64>>, y: Vec<f64>,
     o.text(&["", "Coeficiente", "Error típico", "Estadístico t", "Probabilidad", "Inferior 95 %", "Superior 95 %"]);
     let mut line = |name: &str, b: f64, e: f64| {
         let q = b / e;
-        o.row(name, [b, e, q, t_two_tails(q, df), b - critical * e, b + critical * e]);
+        o.named(name, [b, e, q, t_two_tails(q, df), b - critical * e, b + critical * e]);
     };
     if intercept {
         let back: f64 = (0..k).map(|c| (0..=c).map(|i| inv[i][c] * centers[i]).sum::<f64>().powi(2)).sum();
-        line("Constante", y_center - dot(&b, &centers), (s2 * (1. / rows as f64 + back)).sqrt());
+        line(label("Constante"), y_center - dot(&b, &centers), (s2 * (1. / rows as f64 + back)).sqrt());
     }
     for i in 0..k {
         line(&names[i], b[i], (s2 * dot(&inv[i], &inv[i])).sqrt());
@@ -248,12 +254,12 @@ fn summary(o: &mut Report, names: &[String], cols: &[Vec<f64>]) {
     o.text(&["Grupo", "Cuenta", "Suma", "Media", "Varianza"]);
     for (name, v) in names.iter().zip(cols) {
         let s = Sums::new(v);
-        o.row(name, [s.n, s.n * s.mean, s.mean, s.variance()]);
+        o.named(name, [s.n, s.n * s.mean, s.mean, s.variance()]);
     }
     o.gap();
     o.text(&["Origen", "Suma de cuadrados", "Grados de libertad", "Media de cuadrados", "F", "Probabilidad", "F crítico al 5 %"]);
 }
-fn source(o: &mut Report, name: &str, squares: f64, df: f64, error: (f64, f64)) {
+fn source(o: &mut Report, name: &'static str, squares: f64, df: f64, error: (f64, f64)) {
     let m = squares / df;
     let f = m / (error.0 / error.1);
     o.row(name, [squares, df, m, f, f_right(f, df, error.1), inverse(|x| f_right(x, df, error.1), 0.05)]);
@@ -329,7 +335,7 @@ fn t_test(names: &[String], a: &[f64], b: &[f64], kind: Tails, difference: f64) 
     let mut o = Report::default();
     o.text(&[title]);
     o.gap();
-    o.text(&["", &names[0], &names[1]]);
+    o.0.push(vec![Value::Empty, t(&names[0]), t(&names[1])]);
     o.row("Media", [x.mean, y.mean]);
     o.row("Varianza", [x.variance(), y.variance()]);
     o.row("Observaciones", [x.n, y.n]);
@@ -356,7 +362,7 @@ fn f_test(names: &[String], a: &[f64], b: &[f64]) -> R<Report> {
     let mut o = Report::default();
     o.text(&["Prueba F de las varianzas"]);
     o.gap();
-    o.text(&["", &names[0], &names[1]]);
+    o.0.push(vec![Value::Empty, t(&names[0]), t(&names[1])]);
     o.row("Media", [x.mean, y.mean]);
     o.row("Varianza", [x.variance(), y.variance()]);
     o.row("Observaciones", [x.n, y.n]);
@@ -403,7 +409,7 @@ fn histogram(v: &[f64], bins: Option<usize>) -> R<Report> {
         sum += c;
         let (a, b) = (clean(start + i as f64 * step), clean(start + (i + 1) as f64 * step));
         let show = |x: f64| { let k = 10f64.powi((3 - step.log10().floor() as i32).clamp(0, 12)); crate::functions::to_local(&((x * k).round() / k).to_string()) };
-        o.row(&format!("{} – {}", show(a), show(b)), [*c, sum / v.len() as f64 * 100., a, b]);
+        o.named(&format!("{} – {}", show(a), show(b)), [*c, sum / v.len() as f64 * 100., a, b]);
     }
     Ok(o)
 }
@@ -435,7 +441,7 @@ impl Editor {
         let mut names: Vec<String> = (r.c0..=r.c1)
             .map(|c| {
                 let t = if titles { l.visible(&h, r.f0, c) } else { String::new() };
-                if t.trim().is_empty() { format!("Columna {}", letters(c)) } else { t }
+                if t.trim().is_empty() { format!("{} {}", label("Columna"), letters(c)) } else { t }
             })
             .collect();
         // What is not a number is missing.
@@ -486,10 +492,10 @@ impl Editor {
         let v = o.0.into_iter().enumerate().flat_map(|(f, row)| row.into_iter().enumerate().filter(|x| !matches!(x.1, Value::Empty)).map(move |(c, x)| (f as u32, c as u32, Some(Content::from_value(x)), None))).collect();
         let widths = [190., 130., 130., 130., 110., 110., 110.];
         if !matches!(what, Analysis::Histogram(_)) {
-            return self.report(l, sheet, name, v, &widths);
+            return self.report(l, sheet, label(name), v, &widths);
         }
         self.whole(l, (sheet, r), |s, l| {
-            let i = s.unrecorded(|s| s.report(l, sheet, name, v, &widths[..1]))?;
+            let i = s.unrecorded(|s| s.report(l, sheet, label(name), v, &widths[..1]))?;
             s.unrecorded(|s| s.insert_chart(l, i, Range { f0: 0, c0: 0, f1: rows - 1, c1: 1 }, 0))?;
             Ok(i)
         })

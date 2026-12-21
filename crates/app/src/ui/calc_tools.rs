@@ -159,7 +159,7 @@ impl App {
             "row-height" => self.cells_op(super::calc_cells::CellsOp::Size(true)),
             "series" => self.dialog_action(Act::Open(Open::Series)),
             "formulas" => self.cells_op(super::calc_cells::CellsOp::Formulas),
-            _ => {}
+            s => self.data_order(s),
         }
         None
     }

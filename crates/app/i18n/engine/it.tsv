@@ -676,3 +676,71 @@ Alguna forma de dibujo no se guarda en ODT.	Una forma disegnata non viene salvat
 Alguna forma de un grupo no se guarda en ODT.	Una forma di un gruppo non viene salvata in ODT.
 Alguna forma de dibujo no se ve.	Una forma disegnata non si vede.
 El documento tiene demasiadas formas: algunas no se ven.	Il documento ha troppe forme: alcune non si vedono.
+# Calc: data tools
+Algún dibujo de LibreOffice no se ve.	Qualche disegno di LibreOffice non è visibile.
+Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Alcune operazioni multiple non si possono tradurre: resta l’ultimo valore.
+Los grupos de formas de Excel no se guardan en ODS.	I gruppi di forme di Excel non si salvano in ODS.
+El número de intervalos va de 1 a 1000	Il numero di intervalli va da 1 a 1000
+El periodo va de 2 a la cantidad de números	Il periodo va da 2 alla quantità di numeri
+Hacen falta al menos dos columnas con varios números	Servono almeno due colonne con vari numeri
+Hacen falta al menos dos filas y dos columnas con números	Servono almeno due righe e due colonne di numeri
+Hacen falta al menos dos números en cada columna	Servono almeno due numeri in ogni colonna
+Hacen falta más filas con datos que variables	Servono più righe di dati che variabili
+Los datos no varían: no hay nada que comparar	I dati non variano: non c’è nulla da confrontare
+No hay números en esas celdas	Non ci sono numeri in quelle celle
+Un CSV solo tiene una hoja: guárdalo como Excel u ODS	Un CSV ha un solo foglio: salvalo come Excel o ODS
+«{}» no varía o depende de las otras variables	«{}» non varia o dipende dalle altre variabili
+Añade al menos un rango de datos	Aggiungi almeno un intervallo di dati
+Desviación estándar de la población	Deviazione standard della popolazione
+El resultado no cabe en la hoja	Il risultato non sta nel foglio
+El resultado taparía los datos: elige otro sitio	Il risultato coprirebbe i dati: scegli un altro punto
+En {} solo hay títulos	In {} ci sono solo titoli
+Hay demasiadas celdas con el mismo título para enlazarlas	Troppe celle hanno lo stesso titolo per collegarle
+No hay datos que consolidar	Non ci sono dati da consolidare
+Son demasiadas celdas para consolidar	Troppe celle da consolidare
+Varianza de la población	Varianza della popolazione
+Ahí ya hay una fórmula matricial u otras operaciones múltiples	Lì c’è già una formula matriciale o altre operazioni multiple
+Elige también la fila y la columna con los valores y las fórmulas	Scegli anche la riga e la colonna con i valori e le formule
+Indica al menos una celda de entrada	Indica almeno una cella di input
+La fórmula tiene que estar en la esquina de arriba a la izquierda	La formula deve stare nell’angolo in alto a sinistra
+Las celdas de entrada tienen que estar fuera de la tabla	Le celle di input devono stare fuori dalla tabella
+Las celdas de entrada tienen que tener valores, no fórmulas	Le celle di input devono avere valori, non formule
+Las dos celdas de entrada no pueden ser la misma	Le due celle di input non possono essere la stessa
+Las fórmulas tienen que estar en la primera columna	Le formule devono stare nella prima colonna
+Las fórmulas tienen que estar en la primera fila	Le formule devono stare nella prima riga
+No hay operaciones múltiples en esas celdas	Non ci sono operazioni multiple in quelle celle
+Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Un CSV non conserva le operazioni multiple: salvalo come Excel o ODS
+Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Un’altra colonna ha un filtro speciale (per data, sopra la media…) che qui non si sa applicare
+Debajo de los títulos de los criterios tiene que haber condiciones	Sotto i titoli dei criteri devono esserci condizioni
+La copia no puede caer encima de los datos	La copia non può finire sui dati
+Los títulos de los criterios tienen que ser los de los datos	I titoli dei criteri devono essere quelli dei dati
+No cabe en la hoja a partir de esa celda	Non sta nel foglio a partire da quella cella
+El escenario está vacío	Lo scenario è vuoto
+Escribe un nombre para el escenario	Scrivi un nome per lo scenario
+La hoja no tiene escenarios	Il foglio non ha scenari
+Ya hay demasiados escenarios	Ci sono già troppi scenari
+Un escenario guarda entre 1 y {} celdas	Uno scenario conserva da 1 a {} celle
+{} tiene una fórmula: un escenario guarda valores	{} ha una formula: uno scenario conserva valori
+Eso no es una forma	Quella non è una forma
+Un CSV no guarda formas: guárdalo como Excel u ODS	Un CSV non conserva le forme: salvalo come Excel o ODS
+Ya hay demasiados objetos en la hoja	Ci sono già troppi oggetti nel foglio
+Con los valores de ahora la fórmula da error: empieza con otros	Con i valori attuali la formula dà errore: parti da altri
+Con números enteros el modelo tiene que ser lineal	Con numeri interi il modello deve essere lineare
+El modelo no es lineal: elige el método no lineal	Il modello non è lineare: scegli il metodo non lineare
+Indica las celdas que pueden cambiar	Indica le celle che possono cambiare
+La celda objetivo tiene que tener una fórmula	La cella obiettivo deve avere una formula
+La solución está vacía	La soluzione è vuota
+Las celdas que cambian tienen que tener valores, no fórmulas	Le celle variabili devono avere valori, non formule
+Los dos lados de una condición tienen que tener las mismas celdas	I due lati di una condizione devono avere le stesse celle
+No hay límite: el resultado puede ser tan grande como se quiera	Non c’è limite: il risultato può essere grande quanto si vuole
+No hay ningún valor que cumpla todas las condiciones	Nessun valore soddisfa tutte le condizioni
+No se han encontrado valores que cumplan todas las condiciones	Non sono stati trovati valori che soddisfino tutte le condizioni
+Se tarda demasiado en encontrar la solución	Trovare la soluzione richiede troppo tempo
+Solo pueden ser enteras o binarias las celdas que cambian	Solo le celle variabili possono essere intere o binarie
+Hay {} celdas para {} filas y {} columnas de datos	Ci sono {} celle per {} righe e {} colonne di dati
+Los minigráficos van en una fila o en una columna de celdas	Le sparkline vanno in una riga o in una colonna di celle
+No hay minigráficos en esas celdas	Non ci sono sparkline in quelle celle
+Para una sola celda, los datos tienen que ser una fila o una columna	Per una sola cella, i dati devono essere una riga o una colonna
+Son demasiados minigráficos	Troppe sparkline
+no se puede escribir	non si può scrivere
+Un CSV solo guarda valores: guárdalo como Excel u ODS	Un CSV conserva solo valori: salvalo come Excel o ODS

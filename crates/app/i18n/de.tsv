@@ -2725,3 +2725,166 @@ no hay páginas impares entre las elegidas	unter den gewählten gibt es keine un
 no hay páginas pares entre las elegidas	unter den gewählten gibt es keine geraden Seiten
 un archivo PDF/A no puede llevar contraseña	eine PDF/A-Datei kann kein Kennwort haben
 {} ppp	{} DPI
+# Calc: data tools
+Análisis estadístico…	Statistische Analyse…
+Calcular y analizar	Berechnen und analysieren
+Cambiar los minigráficos…	Sparklines ändern…
+Consolidar…	Konsolidieren…
+Editar la forma…	Form bearbeiten…
+Errores de la hoja…	Fehler im Blatt…
+Escenarios…	Szenarien…
+Filtro avanzado…	Spezialfilter…
+Formato de tabla…	Tabellenformat…
+Insertar forma	Form einfügen
+Insertar minigráficos…	Sparklines einfügen…
+Minigráficos	Sparklines
+Mostrar todas las filas	Alle Zeilen anzeigen
+Más filtros	Weitere Filter
+Ocultar los saltos de página	Seitenumbrüche ausblenden
+Operaciones múltiples…	Mehrfachoperationen…
+Quitar las flechas	Pfeile entfernen
+Quitar los minigráficos	Sparklines entfernen
+Quitar todos los saltos de página	Alle Seitenumbrüche entfernen
+Rastrear dependientes	Spur zum Nachfolger
+Rastrear el error	Spur zum Fehler
+Rastrear fórmulas	Formeln verfolgen
+Rastrear precedentes	Spur zum Vorgänger
+Saltos de página	Seitenumbrüche
+Solver…	Solver…
+Ver los saltos de página	Seitenumbrüche anzeigen
+Celdas con los criterios	Zellen mit den Kriterien
+Copiar el resultado a otro sitio	Ergebnis an andere Stelle kopieren
+Datos, con sus títulos	Daten mit Überschriften
+Dos rangos no tienen ninguna celda en común.	Zwei Bereiche haben keine gemeinsame Zelle.
+El resultado no cabe: hay algo escrito en las celdas que necesita.	Das Ergebnis passt nicht: Die benötigten Zellen sind belegt.
+Errores de la hoja	Fehler im Blatt
+Filtro avanzado	Spezialfilter
+Hay un nombre o una función que no existe.	Ein Name oder eine Funktion existiert nicht.
+Indica las celdas con los criterios	Geben Sie die Zellen mit den Kriterien an
+La fórmula lee una celda que se eliminó.	Die Formel liest eine gelöschte Zelle.
+La fórmula no se puede calcular.	Die Formel kann nicht berechnet werden.
+Los criterios llevan los mismos títulos encima. Los de una fila se cumplen a la vez; los de filas distintas, unos u otros.	Kriterien haben dieselben Überschriften. In einer Zeile gelten sie zusammen, in verschiedenen Zeilen wahlweise.
+Los que llevan ● empiezan en su propia celda; los demás los heredan de otra.	Die mit ● entstehen in ihrer eigenen Zelle, die anderen kommen aus einer anderen.
+No hay errores en esta hoja	Keine Fehler in diesem Blatt
+No se ha encontrado el valor buscado.	Der gesuchte Wert wurde nicht gefunden.
+Primera celda de la copia	Erste Zelle der Kopie
+Quitar las filas repetidas	Doppelte Zeilen entfernen
+Se divide entre cero o entre una celda vacía.	Es wird durch null oder eine leere Zelle geteilt.
+Un dato no es del tipo que espera la fórmula, como un texto donde va un número.	Ein Wert hat nicht den erwarteten Typ, etwa Text statt einer Zahl.
+Un número no vale para esa función, o el resultado es demasiado grande.	Eine Zahl ist für diese Funktion ungültig oder das Ergebnis ist zu groß.
+{} filas cumplen los criterios	{} Zeilen erfüllen die Kriterien
+Análisis	Analyse
+Análisis estadístico	Statistische Analyse
+Celda objetivo	Zielzelle
+Celdas que cambian	Veränderbare Zellen
+Con término constante	Mit konstantem Glied
+Con títulos se junta lo que tiene el mismo; sin ellos, lo que está en la misma posición.	Mit Überschriften gehört Gleichnamiges zusammen, ohne sie das an derselben Position.
+Con una sola celda, las fórmulas van al otro lado; con las dos, hay una fórmula en la esquina.	Mit einer Zelle stehen die Formeln auf der anderen Seite, mit beiden steht eine Formel in der Ecke.
+Consolidar	Konsolidieren
+Convertir en valores	In Werte umwandeln
+Correlación	Korrelation
+Covarianza	Kovarianz
+Cuántos valores cada vez	Anzahl der Werte je Schritt
+Datos, en columnas	Daten, in Spalten
+Destacar la primera columna	Erste Spalte hervorheben
+Diferencia supuesta	Angenommene Differenz
+El resultado va a una hoja nueva, como valores.	Das Ergebnis kommt als Werte in ein neues Blatt.
+Enlazar con los datos mediante fórmulas	Mit Formeln an die Daten binden
+Escenarios	Szenarien
+Escribe un número entero	Geben Sie eine ganze Zahl ein
+Filas alternas	Gebänderte Zeilen
+Guardar el escenario	Szenario speichern
+Histograma	Histogramm
+Igual a un valor	Gleich einem Wert
+Intervalos	Intervalle
+La primera columna	Die erste Spalte
+La primera columna tiene títulos	Erste Spalte enthält Überschriften
+La primera fila tiene títulos	Erste Zeile enthält Überschriften
+La primera fila y la primera columna tienen los valores que se prueban y las fórmulas.	Erste Zeile und erste Spalte enthalten die Probewerte und die Formeln.
+La última columna	Die letzte Spalte
+La última fila tiene los totales	Letzte Zeile enthält die Summen
+Las celdas de entrada tienen que estar en la misma hoja	Die Eingabezellen müssen im selben Blatt liegen
+Las celdas de un escenario son de su hoja	Die Zellen eines Szenarios liegen in seinem Blatt
+Lineal (símplex)	Linear (Simplex)
+Lo mayor posible	So groß wie möglich
+Lo menor posible	So klein wie möglich
+Lo que se explica	Erklärte Größe
+Los valores de la columna van a	Werte der Spalte gehen nach
+Los valores de la fila van a	Werte der Zeile gehen nach
+Media móvil	Gleitender Durchschnitt
+Mejor solución encontrada: {}. Puede haber otra lejos de los valores de partida	Beste gefundene Lösung: {}. Fern der Startwerte kann es eine andere geben
+Método	Methode
+No lineal	Nichtlinear
+No se entiende la condición «{}»	Die Bedingung „{}“ ist unverständlich
+Opcional	Optional
+Operaciones múltiples	Mehrfachoperationen
+Primera celda del resultado	Erste Zelle des Ergebnisses
+Prueba F de las varianzas	F-Test der Varianzen
+Prueba t con varianzas distintas	t-Test mit ungleichen Varianzen
+Prueba t con varianzas iguales	t-Test mit gleichen Varianzen
+Prueba t de datos emparejados	Gepaarter t-Test
+Que sea	Soll sein
+Rangos de datos, uno en cada línea	Datenbereiche, einer pro Zeile
+Regresión lineal	Lineare Regression
+Resultados del resumen	Ergebnisse der Übersicht
+Resumen en otra hoja	Übersicht in neuem Blatt
+Sin valores negativos	Keine negativen Werte
+Solo pueden ser 0 o 1	Nur 0 oder 1
+Solución encontrada: {}. Deshacer devuelve los valores de antes	Lösung gefunden: {}. Rückgängig stellt die vorigen Werte wieder her
+Solver	Solver
+Tabla entera	Ganze Tabelle
+Tienen que ser enteras	Müssen ganzzahlig sein
+Un escenario guarda los valores que hay ahora en unas celdas, hasta 32.	Ein Szenario bewahrt die jetzigen Werte von bis zu 32 Zellen.
+Vacío: los que convengan	Leer: passende Anzahl
+Varianza (ANOVA) de dos factores	Varianz (ANOVA), zwei Faktoren
+Varianza (ANOVA) de un factor	Varianz (ANOVA), ein Faktor
+Alineación horizontal	Horizontale Ausrichtung
+Bocadillo	Sprechblase
+Cambiar los minigráficos	Sparklines ändern
+Celdas donde van	Zielzellen
+Eje horizontal	Horizontale Achse
+El más alto	Höchster
+El más bajo	Niedrigster
+El primero	Erster
+El último	Letzter
+Elige antes una forma pulsando en ella	Wählen Sie zuerst eine Form durch Anklicken
+En medio	Mitte
+Flecha hacia abajo	Pfeil nach unten
+Flecha hacia arriba	Pfeil nach oben
+Flecha recta	Gerader Pfeil
+Ganancia o pérdida	Gewinn oder Verlust
+Insertar minigráficos	Sparklines einfügen
+La del archivo	Aus der Datei
+Llave	Geschweifte Klammer
+Los negativos	Negative
+Máximo del eje	Achsenmaximum
+Mínimo del eje	Achsenminimum
+No hay minigráficos en esas celdas	In diesen Zellen gibt es keine Sparklines
+Punta al final	Pfeilspitze am Ende
+Punta al principio	Pfeilspitze am Anfang
+Puntos que se resaltan, con su color:	Hervorgehobene Punkte mit ihrer Farbe:
+vacío: automático	leer: automatisch
+No hay ninguna hoja	Kein Blatt vorhanden
+«{}» no es una celda ni un rango	„{}“ ist weder Zelle noch Bereich
+Primera página	Erste Seite
+Primera página diferente	Erste Seite anders
+Páginas impares	Ungerade Seiten
+Páginas pares	Gerade Seiten
+Páginas pares e impares diferentes	Gerade und ungerade Seiten anders
+Todas las páginas	Alle Seiten
+Por fondo	Nach Hintergrund
+Por letra	Nach Schriftfarbe
+El error empieza en {}	Der Fehler beginnt in {}
+El error empieza en {} de la hoja «{}»	Der Fehler beginnt in {} im Blatt „{}“
+El error está en la fórmula de esta celda	Der Fehler liegt in der Formel dieser Zelle
+La celda no tiene ningún error	Die Zelle enthält keinen Fehler
+La celda no tiene una fórmula que lea otras	Die Zelle hat keine Formel, die andere liest
+Ninguna fórmula lee esta celda	Keine Formel liest diese Zelle
+No hay más niveles que rastrear	Keine weiteren Ebenen zu verfolgen
+También se usa en la hoja «{}»	Wird auch im Blatt „{}“ verwendet
+Varianza	Varianz
+Varianza de la población	Varianz der Grundgesamtheit
+Desviación estándar	Standardabweichung
+Desviación estándar de la población	Standardabweichung der Grundgesamtheit
+Comentario	Kommentar
+Condiciones, una en cada línea: B2:B5 <= 40	Bedingungen, eine pro Zeile: B2:B5 <= 40

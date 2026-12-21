@@ -14,6 +14,7 @@ pub mod sort_options;
 pub mod conditional;
 pub mod rules;
 pub mod labels;
+mod report_labels;
 pub mod sparklines;
 pub mod validation;
 pub mod edit_chart;

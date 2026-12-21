@@ -2724,3 +2724,166 @@ no hay páginas impares entre las elegidas	there are no odd pages among the chos
 no hay páginas pares entre las elegidas	there are no even pages among the chosen ones
 un archivo PDF/A no puede llevar contraseña	a PDF/A file cannot have a password
 {} ppp	{} DPI
+# Calc: data tools
+Análisis estadístico…	Statistical analysis…
+Calcular y analizar	Calculate and analyse
+Cambiar los minigráficos…	Change sparklines…
+Consolidar…	Consolidate…
+Editar la forma…	Edit shape…
+Errores de la hoja…	Errors in the sheet…
+Escenarios…	Scenarios…
+Filtro avanzado…	Advanced filter…
+Formato de tabla…	Table format…
+Insertar forma	Insert shape
+Insertar minigráficos…	Insert sparklines…
+Minigráficos	Sparklines
+Mostrar todas las filas	Show all rows
+Más filtros	More filters
+Ocultar los saltos de página	Hide page breaks
+Operaciones múltiples…	Multiple operations…
+Quitar las flechas	Remove arrows
+Quitar los minigráficos	Remove sparklines
+Quitar todos los saltos de página	Remove all page breaks
+Rastrear dependientes	Trace dependents
+Rastrear el error	Trace error
+Rastrear fórmulas	Trace formulas
+Rastrear precedentes	Trace precedents
+Saltos de página	Page breaks
+Solver…	Solver…
+Ver los saltos de página	Show page breaks
+Celdas con los criterios	Criteria cells
+Copiar el resultado a otro sitio	Copy the result elsewhere
+Datos, con sus títulos	Data, with its titles
+Dos rangos no tienen ninguna celda en común.	Two ranges have no cell in common.
+El resultado no cabe: hay algo escrito en las celdas que necesita.	The result does not fit: there is something in the cells it needs.
+Errores de la hoja	Errors in the sheet
+Filtro avanzado	Advanced filter
+Hay un nombre o una función que no existe.	There is a name or a function that does not exist.
+Indica las celdas con los criterios	Enter the criteria cells
+La fórmula lee una celda que se eliminó.	The formula reads a cell that was deleted.
+La fórmula no se puede calcular.	The formula cannot be calculated.
+Los criterios llevan los mismos títulos encima. Los de una fila se cumplen a la vez; los de filas distintas, unos u otros.	Criteria have the same titles above. Those in one row apply together; those in different rows, either one.
+Los que llevan ● empiezan en su propia celda; los demás los heredan de otra.	Those with ● start in their own cell; the others come from another one.
+No hay errores en esta hoja	There are no errors in this sheet
+No se ha encontrado el valor buscado.	The value looked for was not found.
+Primera celda de la copia	First cell of the copy
+Quitar las filas repetidas	Remove duplicate rows
+Se divide entre cero o entre una celda vacía.	It divides by zero or by an empty cell.
+Un dato no es del tipo que espera la fórmula, como un texto donde va un número.	A value is not of the type the formula expects, like text where a number goes.
+Un número no vale para esa función, o el resultado es demasiado grande.	A number is not valid for that function, or the result is too large.
+{} filas cumplen los criterios	{} rows match the criteria
+Análisis	Analysis
+Análisis estadístico	Statistical analysis
+Celda objetivo	Target cell
+Celdas que cambian	Changing cells
+Con término constante	With a constant term
+Con títulos se junta lo que tiene el mismo; sin ellos, lo que está en la misma posición.	With titles, what has the same one goes together; without them, what is in the same position.
+Con una sola celda, las fórmulas van al otro lado; con las dos, hay una fórmula en la esquina.	With one cell, the formulas go on the other side; with both, there is one formula in the corner.
+Consolidar	Consolidate
+Convertir en valores	Convert to values
+Correlación	Correlation
+Covarianza	Covariance
+Cuántos valores cada vez	How many values each time
+Datos, en columnas	Data, in columns
+Destacar la primera columna	Highlight the first column
+Diferencia supuesta	Assumed difference
+El resultado va a una hoja nueva, como valores.	The result goes to a new sheet, as values.
+Enlazar con los datos mediante fórmulas	Link to the data with formulas
+Escenarios	Scenarios
+Escribe un número entero	Type a whole number
+Filas alternas	Banded rows
+Guardar el escenario	Save scenario
+Histograma	Histogram
+Igual a un valor	Equal to a value
+Intervalos	Intervals
+La primera columna	The first column
+La primera columna tiene títulos	The first column has titles
+La primera fila tiene títulos	The first row has titles
+La primera fila y la primera columna tienen los valores que se prueban y las fórmulas.	The first row and the first column have the values to try and the formulas.
+La última columna	The last column
+La última fila tiene los totales	The last row has the totals
+Las celdas de entrada tienen que estar en la misma hoja	The input cells must be in the same sheet
+Las celdas de un escenario son de su hoja	The cells of a scenario belong to its sheet
+Lineal (símplex)	Linear (simplex)
+Lo mayor posible	As large as possible
+Lo menor posible	As small as possible
+Lo que se explica	What is explained
+Los valores de la columna van a	Values of the column go to
+Los valores de la fila van a	Values of the row go to
+Media móvil	Moving average
+Mejor solución encontrada: {}. Puede haber otra lejos de los valores de partida	Best solution found: {}. There may be another far from the starting values
+Método	Method
+No lineal	Nonlinear
+No se entiende la condición «{}»	The condition “{}” is not understood
+Opcional	Optional
+Operaciones múltiples	Multiple operations
+Primera celda del resultado	First cell of the result
+Prueba F de las varianzas	F-test of variances
+Prueba t con varianzas distintas	t-test with unequal variances
+Prueba t con varianzas iguales	t-test with equal variances
+Prueba t de datos emparejados	Paired t-test
+Que sea	Make it
+Rangos de datos, uno en cada línea	Data ranges, one on each line
+Regresión lineal	Linear regression
+Resultados del resumen	Results for the summary
+Resumen en otra hoja	Summary in another sheet
+Sin valores negativos	No negative values
+Solo pueden ser 0 o 1	Can only be 0 or 1
+Solución encontrada: {}. Deshacer devuelve los valores de antes	Solution found: {}. Undo brings back the earlier values
+Solver	Solver
+Tabla entera	Whole table
+Tienen que ser enteras	Must be whole numbers
+Un escenario guarda los valores que hay ahora en unas celdas, hasta 32.	A scenario keeps the current values of some cells, up to 32.
+Vacío: los que convengan	Empty: as many as suitable
+Varianza (ANOVA) de dos factores	Variance (ANOVA), two factors
+Varianza (ANOVA) de un factor	Variance (ANOVA), one factor
+Alineación horizontal	Horizontal alignment
+Bocadillo	Speech bubble
+Cambiar los minigráficos	Change sparklines
+Celdas donde van	Cells where they go
+Eje horizontal	Horizontal axis
+El más alto	Highest
+El más bajo	Lowest
+El primero	First
+El último	Last
+Elige antes una forma pulsando en ella	First choose a shape by clicking it
+En medio	Middle
+Flecha hacia abajo	Down arrow
+Flecha hacia arriba	Up arrow
+Flecha recta	Straight arrow
+Ganancia o pérdida	Win or loss
+Insertar minigráficos	Insert sparklines
+La del archivo	From the file
+Llave	Brace
+Los negativos	Negatives
+Máximo del eje	Axis maximum
+Mínimo del eje	Axis minimum
+No hay minigráficos en esas celdas	There are no sparklines in those cells
+Punta al final	Arrowhead at the end
+Punta al principio	Arrowhead at the start
+Puntos que se resaltan, con su color:	Points to highlight, with their colour:
+vacío: automático	empty: automatic
+No hay ninguna hoja	There is no sheet
+«{}» no es una celda ni un rango	“{}” is not a cell or a range
+Primera página	First page
+Primera página diferente	Different first page
+Páginas impares	Odd pages
+Páginas pares	Even pages
+Páginas pares e impares diferentes	Different odd and even pages
+Todas las páginas	All pages
+Por fondo	By background
+Por letra	By text colour
+El error empieza en {}	The error starts in {}
+El error empieza en {} de la hoja «{}»	The error starts in {} of sheet “{}”
+El error está en la fórmula de esta celda	The error is in the formula of this cell
+La celda no tiene ningún error	The cell has no error
+La celda no tiene una fórmula que lea otras	The cell has no formula that reads others
+Ninguna fórmula lee esta celda	No formula reads this cell
+No hay más niveles que rastrear	There are no more levels to trace
+También se usa en la hoja «{}»	Also used in sheet “{}”
+Varianza	Variance
+Varianza de la población	Population variance
+Desviación estándar	Standard deviation
+Desviación estándar de la población	Population standard deviation
+Comentario	Comment
+Condiciones, una en cada línea: B2:B5 <= 40	Conditions, one on each line: B2:B5 <= 40

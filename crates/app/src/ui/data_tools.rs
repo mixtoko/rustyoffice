@@ -102,6 +102,27 @@ impl App {
         let (x, y) = self.menu_pos;
         self.open_menu(x, y, v);
     }
+    /// Named orders of these tools for `--script`.
+    pub(super) fn data_order(&mut self, s: &str) {
+        let t = match s {
+            "breaks" => Tool::BreakView,
+            "precedents" => Tool::Trace(true),
+            "dependents" => Tool::Trace(false),
+            "advanced-filter" => Tool::AdvancedFilter,
+            "errors" => Tool::Errors,
+            "shape" => Tool::Shape(0),
+            "sparklines" => Tool::Sparklines(false),
+            "consolidate" => Tool::Consolidate,
+            "scenarios" => Tool::Scenarios,
+            "data-table" => Tool::DataTable,
+            "solver" => Tool::Solver,
+            "analysis" => Tool::Analysis,
+            "table-look" => Tool::Autoformat,
+            "compute-menu" => Tool::Menu(Group::Compute),
+            _ => return,
+        };
+        self.data_tool(t);
+    }
     pub(super) fn data_tool(&mut self, t: Tool) {
         if !self.confirm_cell(0, 0) {
             return;

@@ -124,7 +124,8 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Sigue una configuración regional (es-ES, es-MX, en-US, en-GB, en-AU, en-CA, en-IN, fr-FR, de-DE, it-IT, pt-PT, pt-BR, ca-ES): nombres de función como los muestra LibreOffice en ese idioma (SOMME, SUMME, SOMMA, SOMA, SUMA…), separador de argumentos, decimales y millares, fechas, nombres de meses y días, moneda, valores lógicos y nombres de error se escriben y se ven con sus convenciones; los nombres en inglés se aceptan siempre. La ayuda de las funciones al autocompletar y en el Asistente está en español o en inglés (en inglés para los demás idiomas). Los archivos no cambian: `=SOMME(A1;A2)` escrita en francés se guarda como `SUM(A1,A2)` y se abre como `=SUMME(A1;A2)` en alemán. Se elige en Herramientas > Preferencias > Configuración regional; por defecto sigue el idioma de la interfaz y el del sistema.
 - Las tablas dinámicas, los subtotales y las hojas nuevas llevan rótulos en el idioma de esa configuración («Suma de», «Total general», «Hoja1»); CSV usa su separador y su coma o punto decimal.
 - Formato de celdas: números, alineación, fuente, bordes, relleno, protección.
-- Formato condicional con escalas de color, conjuntos de iconos y barras de datos, y minigráficos.
+- Formato condicional con escalas de color, conjuntos de iconos y barras de datos.
+- Minigráficos (línea, columna, ganancia o pérdida) y formas con texto, flechas y bocadillos: insertar, mover y editar; se guardan en XLSX y ODS.
 - Validación de datos con listas desplegables.
 - Gráficos: crear, cambiar el tipo, datos, títulos, leyenda y colores, mover, cambiar el tamaño; se conservan como gráficos de verdad en XLSX y ODS (y en DOCX, ODT, PPTX y ODP).
 - Comentarios, hipervínculos y pegado especial (sumar, restar, multiplicar, dividir, transponer, omitir vacías, enlazar, desplazar celdas; solo fórmulas, valores, formatos, comentarios o validación).
@@ -137,11 +138,13 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Asistente de funciones (Ctrl+F2 o el botón fx): categorías, búsqueda, un campo por argumento con su valor al momento y la ayuda en tu idioma. La entrada automática completa el texto con lo ya escrito en la columna.
 - Dividir la ventana en dos o cuatro paneles con barras que se arrastran; estilos de celda con nombre (Bueno, Malo, Título, Énfasis, Nota…) para aplicar, crear, actualizar y borrar; ambos se guardan en XLSX y ODS.
 - El controlador de relleno continúa días de la semana y meses (Ctrl al arrastrar alterna entre serie y copia); opciones de ordenar por mayúsculas, orden natural, orden de días o meses y de izquierda a derecha.
-- Filtros (autofiltro, filtro estándar con una o dos condiciones unidas por Y u O, los N mayores o menores o el N %), ordenar por varias columnas, rellenar series, quitar duplicados, texto en columnas.
+- Filtros (autofiltro, filtro estándar con una o dos condiciones unidas por Y u O, los N mayores o menores o el N %), por color de celda o de letra, filtro avanzado con criterios en celdas y copia a otro sitio, ordenar por varias columnas, rellenar series, quitar duplicados, texto en columnas.
 - Cuadro de nombres y Gestionar nombres (Ctrl+F3) para rangos con nombre de ámbito de libro o de hoja.
 - Combinar celdas, inmovilizar paneles; insertar, ocultar, mover y copiar filas, columnas y hojas, color de pestaña. Proteger la hoja o la estructura del libro con contraseña opcional y eligiendo qué se sigue permitiendo; se entienden y conservan las contraseñas de Excel y LibreOffice, nunca guardadas en claro.
-- Área de impresión, configurar página, tamaño real, escala o ajustar a N × M páginas, filas y columnas que se repiten, saltos de página manuales. Insertar imagen anclada a una celda.
-- Menú Datos: tablas dinámicas (crear, cambiar campos, actualizar, plegar), agrupar con botones de esquema y subtotales, importar CSV con vista previa y opciones al guardar CSV, buscar objetivo y estadística descriptiva.
+- Área de impresión, configurar página, tamaño real, escala o ajustar a N × M páginas, filas y columnas que se repiten. Encabezados y pies con tres zonas, campos (página, páginas, fecha, hora, archivo, hoja) y primera página y pares diferentes; vista de saltos de página, que se arrastran. Insertar imagen anclada a una celda.
+- Menú Datos: tablas dinámicas (crear, cambiar campos, actualizar, plegar), agrupar con botones de esquema y subtotales, importar CSV con vista previa y opciones al guardar CSV, buscar objetivo, consolidar, escenarios, operaciones múltiples (tablas de datos) y un solver: símplex con números enteros y problemas no lineales sencillos.
+- Estadística en una hoja nueva: descriptiva, correlación, covarianza, regresión, ANOVA, pruebas t y F, media móvil e histograma. Formato de tabla en cualquier color.
+- Rastrear precedentes, dependientes y errores con flechas, y una lista de los errores de la hoja.
 </details>
 
 | Formato condicional | Tablas dinámicas |

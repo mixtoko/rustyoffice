@@ -376,3 +376,26 @@ Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como dat
 Alguna forma de dibujo no se guarda en ODT.	Alguma forma de desenho não é salva em ODT.
 Alguna forma de un grupo no se guarda en ODT.	Alguma forma de um grupo não é salva em ODT.
 El documento tiene demasiadas formas: algunas no se ven.	O documento tem muitas formas: algumas não são mostradas.
+# Calc: data tools
+Los grupos de formas de Excel no se guardan en ODS.	Os grupos de formas do Excel não são salvos em ODS.
+Un CSV solo tiene una hoja: guárdalo como Excel u ODS	Um CSV só tem uma planilha: salve-o como Excel ou ODS
+El resultado no cabe en la hoja	O resultado não cabe na planilha
+La fórmula tiene que estar en la esquina de arriba a la izquierda	A fórmula precisa estar no canto superior esquerdo
+Las celdas de entrada tienen que estar fuera de la tabla	As células de entrada precisam estar fora da tabela
+Las celdas de entrada tienen que tener valores, no fórmulas	As células de entrada precisam ter valores, não fórmulas
+Las fórmulas tienen que estar en la primera columna	As fórmulas precisam estar na primeira coluna
+Las fórmulas tienen que estar en la primera fila	As fórmulas precisam estar na primeira linha
+Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Um CSV não guarda operações múltiplas: salve-o como Excel ou ODS
+Debajo de los títulos de los criterios tiene que haber condiciones	Por baixo dos títulos dos critérios precisa haver condições
+Los títulos de los criterios tienen que ser los de los datos	Os títulos dos critérios precisam ser os dos dados
+No cabe en la hoja a partir de esa celda	Não cabe na planilha a partir dessa célula
+La hoja no tiene escenarios	A planilha não tem cenários
+Un CSV no guarda formas: guárdalo como Excel u ODS	Um CSV não guarda formas: salve-o como Excel ou ODS
+Ya hay demasiados objetos en la hoja	Já há demasiados objetos na planilha
+Con números enteros el modelo tiene que ser lineal	Com números inteiros o modelo precisa ser linear
+La celda objetivo tiene que tener una fórmula	A célula objetivo precisa ter uma fórmula
+Las celdas que cambian tienen que tener valores, no fórmulas	As células variáveis precisam ter valores, não fórmulas
+Los dos lados de una condición tienen que tener las mismas celdas	Os dois lados de uma condição precisam ter as mesmas células
+Solo pueden ser enteras o binarias las celdas que cambian	Só as células variáveis podem ser inteiras ou binárias
+Para una sola celda, los datos tienen que ser una fila o una columna	Para uma só célula, os dados precisam ser uma linha ou uma coluna
+Un CSV solo guarda valores: guárdalo como Excel u ODS	Um CSV só guarda valores: salve-o como Excel ou ODS

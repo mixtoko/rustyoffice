@@ -677,3 +677,71 @@ Alguna forma de dibujo no se guarda en ODT.	Some drawing shape is not saved in O
 Alguna forma de un grupo no se guarda en ODT.	Some shape of a group is not saved in ODT.
 Alguna forma de dibujo no se ve.	Some drawing shape is not shown.
 El documento tiene demasiadas formas: algunas no se ven.	The document has too many shapes: some are not shown.
+# Calc: data tools
+Algún dibujo de LibreOffice no se ve.	Some LibreOffice drawing is not shown.
+Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Some multiple operations cannot be translated: their last value stays.
+Los grupos de formas de Excel no se guardan en ODS.	Groups of Excel shapes are not saved in ODS.
+El número de intervalos va de 1 a 1000	The number of intervals goes from 1 to 1000
+El periodo va de 2 a la cantidad de números	The period goes from 2 to the count of numbers
+Hacen falta al menos dos columnas con varios números	At least two columns with several numbers are needed
+Hacen falta al menos dos filas y dos columnas con números	At least two rows and two columns with numbers are needed
+Hacen falta al menos dos números en cada columna	At least two numbers in each column are needed
+Hacen falta más filas con datos que variables	More rows with data than variables are needed
+Los datos no varían: no hay nada que comparar	The data does not vary: there is nothing to compare
+No hay números en esas celdas	There are no numbers in those cells
+Un CSV solo tiene una hoja: guárdalo como Excel u ODS	A CSV has only one sheet: save it as Excel or ODS
+«{}» no varía o depende de las otras variables	“{}” does not vary or depends on the other variables
+Añade al menos un rango de datos	Add at least one data range
+Desviación estándar de la población	Population standard deviation
+El resultado no cabe en la hoja	The result does not fit in the sheet
+El resultado taparía los datos: elige otro sitio	The result would cover the data: choose another place
+En {} solo hay títulos	There are only titles in {}
+Hay demasiadas celdas con el mismo título para enlazarlas	Too many cells have the same title to link them
+No hay datos que consolidar	There is no data to consolidate
+Son demasiadas celdas para consolidar	Too many cells to consolidate
+Varianza de la población	Population variance
+Ahí ya hay una fórmula matricial u otras operaciones múltiples	There is already an array formula or other multiple operations there
+Elige también la fila y la columna con los valores y las fórmulas	Also select the row and the column with the values and the formulas
+Indica al menos una celda de entrada	Enter at least one input cell
+La fórmula tiene que estar en la esquina de arriba a la izquierda	The formula must be in the top left corner
+Las celdas de entrada tienen que estar fuera de la tabla	The input cells must be outside the table
+Las celdas de entrada tienen que tener valores, no fórmulas	The input cells must have values, not formulas
+Las dos celdas de entrada no pueden ser la misma	The two input cells cannot be the same
+Las fórmulas tienen que estar en la primera columna	The formulas must be in the first column
+Las fórmulas tienen que estar en la primera fila	The formulas must be in the first row
+No hay operaciones múltiples en esas celdas	There are no multiple operations in those cells
+Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	A CSV does not keep multiple operations: save it as Excel or ODS
+Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Another column has a special filter (by date, above average…) that cannot be applied here
+Debajo de los títulos de los criterios tiene que haber condiciones	There must be conditions below the criteria titles
+La copia no puede caer encima de los datos	The copy cannot fall on the data
+Los títulos de los criterios tienen que ser los de los datos	The criteria titles must be those of the data
+No cabe en la hoja a partir de esa celda	It does not fit in the sheet from that cell
+El escenario está vacío	The scenario is empty
+Escribe un nombre para el escenario	Type a name for the scenario
+La hoja no tiene escenarios	The sheet has no scenarios
+Ya hay demasiados escenarios	There are already too many scenarios
+Un escenario guarda entre 1 y {} celdas	A scenario keeps from 1 to {} cells
+{} tiene una fórmula: un escenario guarda valores	{} has a formula: a scenario keeps values
+Eso no es una forma	That is not a shape
+Un CSV no guarda formas: guárdalo como Excel u ODS	A CSV does not keep shapes: save it as Excel or ODS
+Ya hay demasiados objetos en la hoja	There are already too many objects in the sheet
+Con los valores de ahora la fórmula da error: empieza con otros	With the current values the formula gives an error: start with others
+Con números enteros el modelo tiene que ser lineal	With whole numbers the model must be linear
+El modelo no es lineal: elige el método no lineal	The model is not linear: choose the nonlinear method
+Indica las celdas que pueden cambiar	Enter the cells that can change
+La celda objetivo tiene que tener una fórmula	The target cell must have a formula
+La solución está vacía	The solution is empty
+Las celdas que cambian tienen que tener valores, no fórmulas	The changing cells must have values, not formulas
+Los dos lados de una condición tienen que tener las mismas celdas	Both sides of a condition must have the same number of cells
+No hay límite: el resultado puede ser tan grande como se quiera	There is no limit: the result can be as large as wanted
+No hay ningún valor que cumpla todas las condiciones	No value meets all the conditions
+No se han encontrado valores que cumplan todas las condiciones	No values meeting all the conditions were found
+Se tarda demasiado en encontrar la solución	Finding the solution takes too long
+Solo pueden ser enteras o binarias las celdas que cambian	Only the changing cells can be whole or binary
+Hay {} celdas para {} filas y {} columnas de datos	There are {} cells for {} rows and {} columns of data
+Los minigráficos van en una fila o en una columna de celdas	Sparklines go in a row or in a column of cells
+No hay minigráficos en esas celdas	There are no sparklines in those cells
+Para una sola celda, los datos tienen que ser una fila o una columna	For a single cell, the data must be a row or a column
+Son demasiados minigráficos	Too many sparklines
+no se puede escribir	it cannot be written
+Un CSV solo guarda valores: guárdalo como Excel u ODS	A CSV only keeps values: save it as Excel or ODS
