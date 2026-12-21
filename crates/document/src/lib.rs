@@ -89,6 +89,8 @@ pub struct PropC {
     pub small_caps: bool,
     pub hidden: bool,
     pub char_spacing: f32,
+    /// Font size from which pairs of letters are brought closer (`w:kern`); 0, never.
+    pub kern: f32,
     pub link: Option<Arc<str>>,
     /// Comments that span this text: their positions in `Document::comments`, separated by spaces.
     pub comment: Option<Arc<str>>,
@@ -141,6 +143,7 @@ impl Default for PropC {
             small_caps: false,
             hidden: false,
             char_spacing: 0.,
+            kern: 0.,
             link: None,
             comment: None,
             change: None,
@@ -567,6 +570,8 @@ pub struct Document {
     pub add_spacing: bool,
     /// Justified lines that end in a line break are not stretched (`w:doNotExpandShiftReturn`).
     pub no_expand_break: bool,
+    /// The spaces of a justified line may be shrunk so that one more word fits (Word 2013 and later).
+    pub shrink_spaces: bool,
     /// Automatic hyphenation (`w:autoHyphenation`).
     pub hyphenation: bool,
     pub hyphen_options: typography::HyphenOptions,

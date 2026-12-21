@@ -160,7 +160,7 @@ impl Engine<'_> {
 
     #[allow(clippy::too_many_arguments)]
     fn set_text(&mut self, t: &str, es: bool, cut: bool, prop: &Arc<PropC>, face: &Arc<Face>, size: f32, rise: f32, source: SourcePos, v: &mut Vec<Atom>) {
-        let f = self.f.shape_text(face, t);
+        let f = self.f.shape_kern(face, t, kerned(prop));
         let f = letter_space(&f, prop.char_spacing / size);
         v.push(Atom {
             width: f.width * size,
@@ -372,6 +372,7 @@ impl Engine<'_> {
         // Last possible break: next atom.
         let mut cut: Option<usize> = None;
         let mut after_tab = 0;
+        let mut shrunk = 0;
         let mut leaders: Vec<(f32, f32, char, usize)> = vec![];
         let mut forced_end = false;
         let mut manual_break = false;
@@ -423,7 +424,22 @@ impl Engine<'_> {
                 _ => {}
             }
             let hanging = matches!(a.kind, Kind::Space(_));
+            // Up to this atom the line goes on past the margin: its spaces will be shrunk.
+            if j < shrunk {
+                pos.push(x);
+                x += a.width;
+                j += 1;
+                cut = Some(j);
+                continue;
+            }
             if x + a.width > right + 0.05 && !hanging && a.width > 0. {
+                if shrunk == 0 && pr.align == Align::Justified && self.doc.shrink_spaces {
+                    let c = cut.unwrap_or(j);
+                    if let Some(end) = pos.get(c - i).or(Some(&x)).and_then(|p| shrink(&v[..], i.max(after_tab), c, *p, right)) {
+                        shrunk = end;
+                        continue;
+                    }
+                }
                 // The word that starts here does not fit: part of it, with a hyphen.
                 if (cut == Some(j) || j == i) && self.doc.hyphenation && !pr.no_hyphenation && self.may_hyphenate(p, i, right - x) {
                     if let Some([m, g, n]) = self.hyphenate_atom(&v[j], right - x) {
@@ -456,7 +472,7 @@ impl Engine<'_> {
                     if b > 0 && b < t.len() {
                         let base = v[j].clone();
                         let mut half = |s: &str, from: usize| {
-                            let f = self.f.shape_text(&base.face, s);
+                            let f = self.f.shape_kern(&base.face, s, kerned(&base.prop));
                             let f = letter_space(&f, base.prop.char_spacing / base.size);
                             Atom { width: f.width * base.size, kind: Kind::Text(f), cut: true, source: SourcePos { begin: base.source.begin + if base.source.fixed { 0 } else { from as u32 }, ..base.source }, ..base.clone() }
                         };
@@ -508,6 +524,10 @@ impl Engine<'_> {
         let excess = right - end;
         let mut extra = 0.;
         let mut moves = 0.;
+        if shrunk > 0 && excess < 0. {
+            let n = at[after_tab.max(i) - i..useful].iter().filter(|a| matches!(a.kind, Kind::Space(_))).count();
+            extra = excess / n.max(1) as f32;
+        }
         if leaders.is_empty() && excess > 0. {
             match pr.align {
                 Align::Center => moves = excess / 2.,
@@ -539,7 +559,7 @@ impl Engine<'_> {
             LineRule::Multiple(m) if has_object => {
                 let c = self.face_of(&p.end);
                 let extra = (c.height() * p.end.size * (m - 1.)).max(0.);
-                (asc + desc + extra, asc + extra)
+                (asc + desc + extra, asc)
             }
             _ => line_height(&pr.line_spacing, asc, desc),
         };
@@ -559,7 +579,7 @@ impl Engine<'_> {
             if matches!(a.kind, Kind::Hyphen(..)) && k + 1 < at.len() {
                 w = 0.;
             }
-            if extra > 0. && k < useful && k + i >= after_tab && matches!(a.kind, Kind::Space(_)) {
+            if extra != 0. && k < useful && k + i >= after_tab && matches!(a.kind, Kind::Space(_)) {
                 w += extra;
                 shift += extra;
             }
@@ -757,6 +777,36 @@ impl Engine<'_> {
     }
 }
 
+/// Whether the word that starts at `c` (at `x`), too long for the line, fits by making its spaces
+/// narrower: the atom after the word. As Word 2013 and LibreOffice: at most a quarter, and only if
+/// stretching the line without the word would change the spaces much more.
+fn shrink(v: &[Atom], from: usize, c: usize, x: f32, right: f32) -> Option<usize> {
+    let mut end = c;
+    let mut word = 0.;
+    while let Some(a) = v.get(end).filter(|a| matches!(a.kind, Kind::Text(_) | Kind::Anchor)) {
+        word += a.width;
+        end += 1;
+        if a.cut {
+            break;
+        }
+    }
+    let before = v.get(from..c)?;
+    let is_space = |a: &&Atom| matches!(a.kind, Kind::Space(_));
+    let spaces: f32 = before.iter().filter(is_space).map(|a| a.width).sum();
+    let last: f32 = before.iter().rev().take_while(is_space).map(|a| a.width).sum();
+    let over = x + word - right;
+    if end == c || over <= 0. || spaces <= last || over > spaces * 0.25 {
+        return None;
+    }
+    let stretched = (right - (x - last)) / (spaces - last);
+    (stretched >= 2.4 * over / spaces).then_some(end)
+}
+
+/// Whether the pairs of letters are brought closer. Word does not unless told to.
+pub(crate) fn kerned(c: &PropC) -> bool {
+    c.kern > 0. && c.size >= c.kern
+}
+
 /// Automatic colour: white on dark backgrounds.
 fn auto(background: Option<Color>) -> Color {
     match background {
@@ -771,7 +821,8 @@ fn line_height(i: &LineRule, asc: f32, desc: f32) -> (f32, f32) {
     match i {
         LineRule::Multiple(m) => {
             let h = n * m;
-            (h, if *m >= 1. { h - desc } else { h - desc * m })
+            // What is added goes under the text; what is taken off, from above.
+            (h, if *m >= 1. { asc } else { h - desc * m })
         }
         LineRule::AtLeast(v) => (n.max(*v), n.max(*v) - desc),
         LineRule::Exact(v) => (*v, v - (desc + (v - n).min(0.) * 0.2).max(v * 0.15)),

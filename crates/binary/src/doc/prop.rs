@@ -104,6 +104,8 @@ pub struct CharProps {
     pub symbol: Option<(u16, u16)>,
     pub deleted: bool,
     pub char_spacing: Option<i16>,
+    /// Half points from which pairs are kerned.
+    pub kern: Option<u16>,
 }
 pub const BOLD: usize = 0;
 pub const ITALIC: usize = 1;
@@ -152,6 +154,7 @@ impl CharProps {
                 0x6A09 => self.symbol = Some((u16_(d, 0), u16_(d, 2))),
                 0x0800 => self.deleted = b != 0,
                 0x8840 => self.char_spacing = Some(w as i16),
+                0x484B => self.kern = Some(w as u16),
                 _ => {}
             }
         }

@@ -77,6 +77,7 @@ fn setting(settings: &[u8], name: &str) -> Option<bool> {
 
 fn compatibility(d: &mut Doc, settings: &[u8]) {
     d.add_spacing = setting(settings, "AddParaTableSpacing").unwrap_or(true);
+    d.no_shrink = setting(settings, "JustifyLinesWithShrinking") != Some(true);
     d.no_expand_break = setting(settings, "DoNotJustifyLinesWithManualBreak").unwrap_or(false);
 }
 
@@ -410,6 +411,7 @@ impl<'a> Reader<'a> {
         c.small_caps = a("fo:font-variant").map(|v| v == "small-caps");
         c.caps = a("fo:text-transform").map(|v| v == "uppercase");
         c.hidden = a("text:display").map(|v| v == "none");
+        c.kern = a("style:letter-kerning").map(|v| v == "true");
         c.char_spacing = a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s) });
         c.scale = a("style:text-scale").and_then(|s| s.trim_end_matches('%').parse().ok());
         if let Some(l) = a("fo:language").filter(|l| *l != "zxx" && *l != "none") {

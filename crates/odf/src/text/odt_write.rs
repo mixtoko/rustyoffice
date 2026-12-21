@@ -160,7 +160,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         let _ = write!(meta, "<meta:initial-creator>{}</meta:initial-creator>", xml_escape(t));
     }
     meta.push_str("</office:meta></office:document-meta>");
-    let settings = format!("{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"TabsRelativeToIndent\" config:type=\"boolean\">false</config:config-item><config:config-item config:name=\"AddParaTableSpacing\" config:type=\"boolean\">{}</config:config-item><config:config-item config:name=\"DoNotJustifyLinesWithManualBreak\" config:type=\"boolean\">{}</config:config-item></config:config-item-set></office:settings></office:document-settings>", d.add_spacing, d.no_expand_break);
+    let settings = format!("{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"TabsRelativeToIndent\" config:type=\"boolean\">false</config:config-item><config:config-item config:name=\"AddParaTableSpacing\" config:type=\"boolean\">{}</config:config-item><config:config-item config:name=\"JustifyLinesWithShrinking\" config:type=\"boolean\">{}</config:config-item><config:config-item config:name=\"DoNotJustifyLinesWithManualBreak\" config:type=\"boolean\">{}</config:config-item></config:config-item-set></office:settings></office:document-settings>", d.add_spacing, !d.no_shrink, d.no_expand_break);
     let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.text\"/>");
     let mut parts: Vec<(String, Vec<u8>)> = vec![("mimetype".into(), b"application/vnd.oasis.opendocument.text".to_vec())];
     for n in ["content.xml", "styles.xml", "meta.xml", "settings.xml"] {
@@ -349,6 +349,9 @@ impl OdtWriter<'_> {
         }
         if let Some(v) = c.char_spacing {
             let _ = write!(o, " fo:letter-spacing=\"{}\"", if v == 0. { "normal".into() } else { pt(v) });
+        }
+        if let Some(v) = c.kern {
+            let _ = write!(o, " style:letter-kerning=\"{v}\"");
         }
         if let Some(v) = c.scale {
             let _ = write!(o, " style:text-scale=\"{v}%\"");

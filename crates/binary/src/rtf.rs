@@ -48,6 +48,7 @@ struct Chars {
     color: u16,
     background: u16,
     spacing: i16,
+    kern: u16,
     raised: i16,
     lang: u16,
     /// Inserted 1, deleted 2.
@@ -1414,6 +1415,7 @@ impl<'a> Reader<'a> {
             "nosupersub" => self.state.chars.vertical = 0,
             "up" => self.state.chars.raised = n.unwrap_or(6).clamp(-3000, 3000) as i16,
             "dn" => self.state.chars.raised = -(n.unwrap_or(6).clamp(-3000, 3000) as i16),
+            "kerning" => self.state.chars.kern = v.clamp(0, 3276) as u16,
             "expndtw" => self.state.chars.spacing = v.clamp(-31_680, 31_680) as i16,
             "lang" => self.state.chars.lang = v.clamp(0, 65_535) as u16,
             "revised" => self.state.chars.change = on as u8,

@@ -156,6 +156,8 @@ impl L<'_> {
             let compat = |k: &str| s.child("w:compat").and_then(|c| c.child(k)).is_some_and(active);
             self.doc.add_spacing = compat("w:doNotUseHTMLParagraphAutoSpacing");
             self.doc.no_expand_break = compat("w:doNotExpandShiftReturn");
+            let setting = |k: &str| s.child("w:compat")?.children("w:compatSetting").find(|x| x.attr("w:name") == Some(k))?.attr("w:val")?.parse::<i32>().ok();
+            self.doc.no_shrink = setting("compatibilityMode").is_none_or(|m| m < 15) || setting("shrinkJustifiedSpaces") == Some(0);
             self.merge_source(&s);
         }
         if let Some(n) = self.of_kind("numbering").and_then(|p| self.xml(&p)) {
@@ -318,6 +320,7 @@ impl L<'_> {
                     })
                 }
                 "w:spacing" => c.char_spacing = x.attr("w:val").and_then(tw),
+                "w:kern" => c.kern = x.attr("w:val").and_then(|v| v.parse::<u32>().ok()).map(|v| v > 0),
                 "w:w" => c.scale = x.attr("w:val").and_then(|v| v.parse::<u16>().ok()).map(|v| v.clamp(1, 600)),
                 "w:lang" => c.lang = x.attr("w:val").map(String::from),
                 _ => {}

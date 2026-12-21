@@ -51,6 +51,11 @@ pub(crate) fn side(o: &mut Vec<Command>, l: &Option<Side>, x0: f32, y0: f32, x1:
     }
 }
 
+/// Height or width a border takes.
+fn border_width(l: &Option<Side>) -> f32 {
+    l.map_or(0., |l| if l.style == BorderStyle::Double { 3. * l.thickness } else { l.thickness })
+}
+
 impl Engine<'_> {
     fn widths(&mut self, t: &Table, disp: f32) -> Vec<f32> {
         let n = t
@@ -111,11 +116,17 @@ impl Engine<'_> {
             _ => t.indent,
         };
         let mut rows: Vec<LaidRow> = vec![];
-        for f in t.rows.iter().filter(|f| self.doc.show_changes || !f.deleted) {
+        // The rules between rows take their place: the widest above each row, and the last one below.
+        let shown: Vec<&Row> = t.rows.iter().filter(|f| self.doc.show_changes || !f.deleted).collect();
+        let rule = |f: Option<&&Row>, k: usize| f.map_or(0., |f| f.cells.iter().map(|c| border_width(&c.borders[k])).fold(0f32, f32::max));
+        for (r, f) in shown.iter().enumerate() {
+            let above = rule(Some(f), 0).max(r.checked_sub(1).map_or(0., |r| rule(shown.get(r), 2)));
+            let below = if r + 1 == shown.len() { rule(Some(f), 2) } else { 0. };
             let mut c = f.before;
             let mut cx: f32 = an.iter().take(c).sum();
             let mut m = LaidRow { height: f.height, exact: f.exact && f.height > 0., header: f.header, cant_split: f.cant_split, cells: vec![] };
             for k in &f.cells {
+                let margin = [k.margin[0] + above, k.margin[1], k.margin[2] + below, k.margin[3]];
                 let w: f32 = an.iter().skip(c).take(k.columns).sum();
                 let pieces = if k.union == UnionV::Continue {
                     vec![]
@@ -123,7 +134,7 @@ impl Engine<'_> {
                     self.in_cell = true;
                     self.stack_up(&k.blocks, (w - k.margin[1] - k.margin[3]).max(4.))
                 };
-                let height = pieces.iter().map(|p| p.height).sum::<f32>() + k.margin[0] + k.margin[2];
+                let height = pieces.iter().map(|p| p.height).sum::<f32>() + margin[0] + margin[2];
                 if !m.exact && k.union == UnionV::No {
                     m.height = m.height.max(height);
                 }
@@ -134,7 +145,7 @@ impl Engine<'_> {
                     height,
                     background: k.background,
                     borders: k.borders,
-                    margin: k.margin,
+                    margin,
                     vertical: k.vertical,
                     union: k.union,
                     spans: 1,

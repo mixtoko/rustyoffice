@@ -312,6 +312,9 @@ fn rpr(e: &Writer, c: &CharProps, base: &CharProps) -> String {
     if let Some(s) = c.char_spacing.filter(|s| *s != 0) {
         let _ = write!(o, "<w:spacing w:val=\"{s}\"/>");
     }
+    if let Some(k) = c.kern.filter(|k| *k <= 3276) {
+        let _ = write!(o, "<w:kern w:val=\"{k}\"/>");
+    }
     if let Some(t) = c.size.filter(|t| (2..=3276).contains(t)) {
         let _ = write!(o, "<w:sz w:val=\"{t}\"/><w:szCs w:val=\"{t}\"/>");
     }

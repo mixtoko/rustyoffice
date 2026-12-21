@@ -43,6 +43,12 @@ struct PageState {
     section_texts: usize,
 }
 
+impl PageState {
+    fn is_empty(&self) -> bool {
+        [&self.body, &self.behind, &self.in_front].iter().all(|d| d.cmds.is_empty() && d.texts.is_empty()) && self.notes.is_empty()
+    }
+}
+
 /// State when starting the first block of a page: layout can continue from here.
 #[derive(Clone)]
 pub(crate) struct Checkpoint {
@@ -1024,6 +1030,10 @@ impl<'a> Engine<'a> {
                 self.page_idx().num = n;
             }
         } else {
+            // A page break right before: the page it opened is the one of this section.
+            if self.page_list.len() > 1 && self.remaining_notes.is_empty() && self.page_list.last().is_some_and(|p| p.section_texts == 0 && p.is_empty()) && self.page_list[self.page_list.len() - 2].sec + 1 == i {
+                self.page_list.pop();
+            }
             self.new_page();
             let n = self.page_idx().num;
             if s.page_num_start.is_none() && self.page_list.len() > 1 && (s.start == Start::ParaProps && n % 2 != 0 || s.start == Start::OddPage && n % 2 == 0) {

@@ -351,6 +351,10 @@ impl DocxWriter<'_> {
         if self.d.add_spacing {
             o.push_str("<w:doNotUseHTMLParagraphAutoSpacing/>");
         }
+        // Word has no such option (it depends on the mode, and an old one limits other things).
+        if self.d.no_shrink {
+            o.push_str("<w:compatSetting w:name=\"shrinkJustifiedSpaces\" w:uri=\"urn:rustyoffice\" w:val=\"0\"/>");
+        }
         o + "<w:compatSetting w:name=\"compatibilityMode\" w:uri=\"http://schemas.microsoft.com/office/word\" w:val=\"15\"/></w:compat></w:settings>"
     }
 
@@ -1218,6 +1222,9 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
     }
     if let Some(x) = c.scale {
         let _ = write!(o, "<w:w w:val=\"{x}\"/>");
+    }
+    if let Some(x) = c.kern {
+        let _ = write!(o, "<w:kern w:val=\"{}\"/>", 2 * x as u8);
     }
     if let Some(x) = c.raise {
         let _ = write!(o, "<w:position w:val=\"{}\"/>", (x * 2.).round().clamp(-3276., 3276.));

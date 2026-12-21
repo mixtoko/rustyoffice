@@ -70,6 +70,9 @@ impl Reader<'_> {
         if c.spacing != base.spacing {
             let _ = write!(o, "<w:spacing w:val=\"{}\"/>", c.spacing);
         }
+        if c.kern != base.kern {
+            let _ = write!(o, "<w:kern w:val=\"{}\"/>", c.kern);
+        }
         if c.raised != base.raised {
             let _ = write!(o, "<w:position w:val=\"{}\"/>", c.raised);
         }

@@ -129,3 +129,77 @@ fn a_heading_does_not_count_the_height_of_floating_objects() {
     v.push(Block::Paragraph(a));
     assert_eq!(build(&doc(v)).len(), 1);
 }
+
+#[test]
+fn a_justified_line_shrinks_its_spaces_for_one_more_word() {
+    let mut a = para("aa aa aa aa aa aa aa aa aa aa bbbbbbbbb cc");
+    a.prop.align = Align::Justified;
+    let mut d = doc(vec![Block::Paragraph(a)]);
+    // As wide as the text up to the long word, less a point and a half.
+    let natural = build(&d);
+    let b = word(&natural[0], "bbbbbbbbb");
+    d.sections[0].width = b.x + b.w + 20. - 1.5;
+    assert!(word(&build(&d)[0], "bbbbbbbbb").y > 21.);
+    d.shrink_spaces = true;
+    let p = build(&d);
+    let b = word(&p[0], "bbbbbbbbb");
+    assert!(b.y < 21. && (b.x + b.w - (d.sections[0].width - 20.)).abs() < 0.1);
+    assert!(word(&p[0], "cc").y > 21.);
+}
+
+#[test]
+fn a_page_break_before_a_section_break_does_not_leave_a_blank_page() {
+    let mut a = para("uno");
+    push_run(&mut a, RunContent::PageBreak);
+    let mut d = doc(vec![Block::Paragraph(a)]);
+    d.sections.push(Section { blocks: vec![Block::Paragraph(para("dos"))], ..d.sections[0].clone() });
+    let p = build(&d);
+    assert_eq!(p.len(), 2);
+    word(&p[1], "dos");
+}
+
+#[test]
+fn letters_are_kerned_only_if_asked() {
+    let width = |kern: f32| {
+        let mut a = para("");
+        a.chunks[0] = Run { prop: Arc::new(PropC { kern, ..(*a.end).clone() }), content: RunContent::Text("Teatro".into()) };
+        let p = build(&doc(vec![Block::Paragraph(a)]));
+        word(&p[0], "Teatro").w
+    };
+    assert!(width(0.) > width(1.) + 0.3);
+    // From a size on.
+    assert_eq!(width(0.), width(14.));
+}
+
+#[test]
+fn line_spacing_goes_under_the_text() {
+    let mut a = para("uno");
+    let y = |a: &Paragraph| {
+        let p = build(&doc(vec![Block::Paragraph(a.clone()), Block::Paragraph(para("dos"))]));
+        let base = |w: &str| p[0].commands.iter().find_map(|c| match c {
+            Command::Text { y, shape, .. } if &*shape.text == w => Some(*y),
+            _ => None,
+        }).unwrap();
+        (base("uno"), base("dos"))
+    };
+    let single = y(&a);
+    a.prop.line_spacing = LineRule::Multiple(2.);
+    let double = y(&a);
+    assert!((single.0 - double.0).abs() < 0.01 && double.1 > single.1 + 10.);
+}
+
+#[test]
+fn table_rules_take_height() {
+    let side = |thickness| Some(Side { thickness, color: 0, style: BorderStyle::Simple, space: 0. });
+    let table = |b: Option<Side>| {
+        let cell = |t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(para(t))], background: None, borders: [b; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
+        let rows = ["a", "b"].map(|t| Row { cells: vec![cell(t)], ..Default::default() }).to_vec();
+        let p = build(&doc(vec![Block::Table(Table { grid: vec![100.], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false }), Block::Paragraph(para("fin"))]));
+        ["a", "b", "fin"].map(|t| word(&p[0], t).y)
+    };
+    let (none, thick) = (table(None), table(side(2.)));
+    // One above each row and another at the end.
+    for (k, moved) in [2., 4., 6.].into_iter().enumerate() {
+        assert!((thick[k] - none[k] - moved).abs() < 0.01, "{none:?} {thick:?}");
+    }
+}

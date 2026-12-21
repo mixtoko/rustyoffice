@@ -48,6 +48,7 @@ pub struct PropC {
     pub caps: Option<bool>,
     pub hidden: Option<bool>,
     pub char_spacing: Option<f32>,
+    pub kern: Option<bool>,
     /// Horizontal scale in %.
     pub scale: Option<u16>,
     /// `es-ES`.
@@ -59,7 +60,7 @@ impl PropC {
     /// Overlays what `o` defines.
     pub fn over(&mut self, o: &PropC) {
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
-        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, scale, lang, shape_outline, shadow);
+        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow);
     }
     pub fn empty(&self) -> bool {
         *self == PropC::default()
@@ -595,6 +596,8 @@ pub struct Doc {
     pub add_spacing: bool,
     /// Justified lines that end in a line break are not stretched.
     pub no_expand_break: bool,
+    /// The spaces of a justified line are never made narrower to fit one more word.
+    pub no_shrink: bool,
     pub hyphenation: bool,
     pub line_numbering: Option<LineNumbering>,
     pub hyphen: HyphenSettings,
