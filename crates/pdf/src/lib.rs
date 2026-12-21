@@ -128,6 +128,8 @@ struct State<'a> {
     fonts: Vec<Font>,
     by_key: HashMap<u64, usize>,
     images: HashMap<ImageKey, Option<(usize, bool)>>,
+    /// Fonts of the metafiles, if there are any.
+    metafile_fonts: Option<Box<render::Fonts>>,
 }
 
 fn rgb(c: u32) -> String {
@@ -160,7 +162,7 @@ pub fn create(page_list: &[Page], title: &str, cancel: &AtomicBool) -> Option<Ve
 /// Like `create`, with bookmarks, metadata and whatever else is chosen.
 pub fn create_with(page_list: &[Page], op: &Options, cancel: &AtomicBool) -> Option<Vec<u8>> {
     let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![] };
-    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: HashMap::new(), images: HashMap::new() };
+    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: HashMap::new(), images: HashMap::new(), metafile_fonts: None };
     let catalog = e.w.reserve();
     let root = e.w.reserve();
     e.pages = page_list.iter().map(|p| (e.w.reserve(), p.height)).collect();
@@ -212,7 +214,9 @@ impl State<'_> {
                 col.1 = Some(c);
             }
         }
-        for o in &p.commands {
+        // Metafiles go as vectors.
+        let expanded = render::metafile::expand(&p.commands, &mut self.metafile_fonts);
+        for o in expanded.as_ref().unwrap_or(&p.commands) {
             match o {
                 Command::Rect { x, y, w, h: a, color } => {
                     fill(&mut s, &mut col, *color);
