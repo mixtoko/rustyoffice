@@ -124,3 +124,21 @@ fn direction_of_the_first_strong_letter() {
     assert!(!starts_rtl("12 34"));
     assert!(starts_rtl("«مرحبا»"));
 }
+
+#[test]
+#[ignore]
+fn time_of_a_paragraph() {
+    let w = ["مرحبا", "بالعالم", "هذا", "نص", "تجريبي", "مع", "أرقام", "2026", "وكلمات", "كثيرة", "(بين", "أقواس)"];
+    let t: Vec<&str> = (0..60).map(|k| w[k % w.len()]).collect();
+    let s = t.join(" ");
+    let i = std::time::Instant::now();
+    for _ in 0..3000 {
+        std::hint::black_box(levels(&s, Some(true)));
+    }
+    println!("{} bytes: {:?} per paragraph", s.len(), i.elapsed() / 3000);
+    let i = std::time::Instant::now();
+    for _ in 0..3000 {
+        std::hint::black_box(s.chars().map(class).collect::<Vec<_>>());
+    }
+    println!("classes alone: {:?}", i.elapsed() / 3000);
+}

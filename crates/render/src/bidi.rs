@@ -163,6 +163,14 @@ pub(crate) fn resolve(chars: &[char], original: &[BidiClass], base: Option<u8>) 
     let base = base.unwrap_or_else(|| first_strong(original, 0, false).unwrap_or(0)).min(1);
     let mut levels = vec![base; n];
     let mut classes = original.to_vec();
+    // Without embeddings, isolates or separators the whole paragraph is one sequence at its
+    // own level: the usual case.
+    if !original.iter().any(|k| matches!(k, RLE | LRE | RLO | LRO | RLI | LRI | FSI | PDI | PDF | BN | B)) {
+        let embedding = levels.clone();
+        let seq: Vec<usize> = (0..n).collect();
+        sequence(chars, original, &mut classes, &mut levels, &embedding, &seq, &[], base);
+        return (base, levels);
+    }
     // Matching PDI of each isolate initiator, and whether a PDI has an initiator (BD9).
     let mut matching: Vec<Option<usize>> = vec![None; n];
     let mut opener_of: Vec<Option<usize>> = vec![None; n];
@@ -322,11 +330,12 @@ fn sequence(chars: &[char], original: &[BidiClass], classes: &mut [BidiClass], l
     let (Some(&first), Some(&last)) = (seq.first(), seq.last()) else { return };
     let level = embedding[first];
     let dir = |l: u8| if l % 2 == 1 { R } else { L };
-    let before = (0..first).rev().find(|i| !removed[*i]).map_or(base, |i| embedding[i]);
+    let kept = |i: &usize| !removed.get(*i).copied().unwrap_or(false);
+    let before = (0..first).rev().find(kept).map_or(base, |i| embedding[i]);
     let after = if matches!(original[last], LRI | RLI | FSI) {
         base
     } else {
-        (last + 1..chars.len()).find(|i| !removed[*i]).map_or(base, |i| embedding[i])
+        (last + 1..chars.len()).find(kept).map_or(base, |i| embedding[i])
     };
     let sos = dir(level.max(before));
     let eos = dir(level.max(after));

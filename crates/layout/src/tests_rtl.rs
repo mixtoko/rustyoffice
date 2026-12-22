@@ -136,11 +136,13 @@ fn three_hundred_pages_of_arabic_and_of_latin() {
         d
     };
     let arabic = words(&["مرحبا", "بالعالم", "هذا", "نص", "تجريبي", "مع", "أرقام", "2026", "وكلمات", "كثيرة", "(بين", "أقواس)"], true);
+    let hebrew = words(&["שלום", "עולם", "זהו", "מסמך", "בדיקה", "עם", "מספרים", "2026", "ומילים", "רבות", "(בין", "סוגריים)"], true);
     let latin = words(&["Hello", "world", "this", "is", "sample", "text", "with", "numbers", "2026", "and", "many", "(words)"], false);
     let mut f = Fonts::default();
     // Fonts and shapes warmed up for both.
     layout(&arabic, &mut f);
     layout(&latin, &mut f);
+    layout(&hebrew, &mut f);
     let time = |d: &Document, f: &mut Fonts| {
         let t = std::time::Instant::now();
         let n = layout(d, f).len();
@@ -148,6 +150,7 @@ fn three_hundred_pages_of_arabic_and_of_latin() {
     };
     let (na, ta) = time(&arabic, &mut f);
     let (nl, tl) = time(&latin, &mut f);
-    println!("arabic: {na} pages in {ta:?}; latin: {nl} pages in {tl:?}");
+    let (nh, th) = time(&hebrew, &mut f);
+    println!("arabic: {na} pages in {ta:?}; hebrew: {nh} pages in {th:?}; latin: {nl} pages in {tl:?}");
     assert!(na > 200 && nl > 200);
 }
