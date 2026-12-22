@@ -306,6 +306,7 @@ impl Engine<'_> {
                 }
                 RunContent::PageCount => {
                     self.uses_total |= self.in_body;
+                    self.shows_total = true;
                     let s = self.total.to_string();
                     self.text(&s, &t.prop, source, &mut v)
                 }
