@@ -1250,6 +1250,19 @@ fn the_width_of_a_cell_inside_many() {
     assert!(t.elapsed().as_secs() < 40);
 }
 
+#[test]
+fn places_inside_a_letter_and_past_the_end() {
+    let mut e = editor_with("<w:p><w:r><w:t></w:t></w:r></w:p>");
+    let s = e.start();
+    e.write((s, s), "a»é", &[]).unwrap();
+    let at = |i| TextPos { i, ..s };
+    assert_eq!([0, 1, 2, 3, 4, 5, 9].map(|i| e.whole_letters(at(i)).i), [0, 1, 1, 3, 3, 5, 5]);
+    e.write((at(2), at(4)), "ñ", &[]).unwrap();
+    assert_eq!(e.logical(s.p), "añé");
+    e.delete((at(4), at(2))).unwrap();
+    assert_eq!(e.logical(s.p), "aé");
+}
+
 /// At the start of a paragraph a table goes before it, so one can be put above a title.
 #[test]
 fn a_table_goes_before_the_paragraph_that_starts_there() {

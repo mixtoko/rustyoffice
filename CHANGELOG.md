@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
 - PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in the PDF itself, which is still a form. Opening one tells it. Scripts of the PDF are not run.
 - RustyDraw inserts pages of another drawing or of a PDF (Page > Insert Pages from File…), so PDFs can be joined. The fonts embedded in a PDF go with its pages, also when they are copied to another window.
@@ -51,6 +52,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- A CSV or TSV with a single column keeps the commas, semicolons and tabs of its texts: they were read as more columns.
+- What a merged range covers is no longer lost when opening an ODS, and shows again when the range is split.
+- Sheets with thousands of columns: sorting them, making a table of them or removing their rows takes tenths of a second
+  instead of half a minute or hanging, and a filter put with the selection beyond the data works.
+- A small ODS that says it repeats millions of full cells no longer takes half a gigabyte, and `=1/0:n` no longer closes the program.
 - IFERROR, SUMIFS, COUNTIFS and others of an XLS are saved with the name that other programs know.
 - Grouped rows and columns are kept in ODS, folded or not, both on opening and on saving.
 - The last items of a long list can be reached when choosing the ones a pivot table shows.
@@ -61,6 +67,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Amounts with a plus in a CSV (`+1.250,00`), as many banks write them, are numbers.
 - Timelines of pivot tables (Data > Timeline): years, quarters, months or days, chosen with a click, by dragging or with
   Shift. They are read from and saved to XLSX; an ODS file keeps the filter, not its buttons.
+- Pivot tables by dates and by intervals: Group Field, in the panel or over the table, puts dates by years, quarters, months, days
+  or smaller, several at once, and numbers from, to and every so many. The groups that an Excel or LibreOffice file brings, also
+  those made by hand, can be refreshed, changed and taken away.
+- What is hidden among the dates and numbers of a pivot table is kept hidden when LibreOffice refreshes it in an ODS file.
 - Slicers with a style of the workbook are drawn with it, and Slicer Settings makes new ones from a colour.
 - Bars and areas start where the axes cross when that is the end of the scale, as in Excel and LibreOffice.
 - Hours worked out with `MOD(end-start,1)` are shown as hours, and their total counts past 24 (`37:00`).
@@ -84,6 +94,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
+- Insert > Fields > Fixed Date or Another Format puts the date of today as it is written in the language of the text («22 de
+  diciembre de 2026», with the day of the week, short…), as text that stays or as a field that is updated.
+- Table > Cell Margins changes the room between the edges and the text, in the chosen cells or in the whole table, and
+  Table > Cell Properties turns the text of the cells to read upwards or downwards.
+- Typing after a double click on the header no longer closes the program when the text it was opened from changed meanwhile.
+- A list that starts at its second level keeps its numbers when saved as ODT: the first item of the level above came back as 2.
 - An EPUB with text in another font opens in other programs.
 - A DOCX that a version before 0.4.4 left so that other programs do not open it is said on opening it: saving it repairs it.
 - A paragraph that takes off the list of its style has no number, nor its indent, when it is saved as ODT or RTF.

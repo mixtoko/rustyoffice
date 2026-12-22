@@ -217,6 +217,7 @@ El archivo no es una hoja de cálculo.	Plik nie jest arkuszem kalkulacyjnym.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Niektóre nazwy arkuszy skrócono lub usunięto z nich znaki, których Excel nie dopuszcza.
 Alguna hoja llega a la última fila.	Jeden z arkuszy sięga ostatniego wiersza.
 Se omitió el formato de algunas celdas vacías.	Pominięto formatowanie niektórych pustych komórek.
+La hoja es demasiado grande: faltan celdas.	Arkusz jest za duży: brakuje komórek.
 La hoja es demasiado grande: faltan filas.	Arkusz jest za duży: brakuje wierszy.
 No se conservan algunas filas ocultas vacías.	Niektóre puste ukryte wiersze nie są zachowywane.
 Se omitió el formato de algunas filas vacías.	Pominięto formatowanie niektórych pustych wierszy.
@@ -977,5 +978,19 @@ un formulario cifrado no se puede rellenar todavía	zaszyfrowanego formularza ni
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Osie czasu wymagają skoroszytu, który liczy daty od 1900 roku
 Una escala de tiempo necesita un campo que solo tenga fechas	Oś czasu wymaga pola zawierającego tylko daty
 Todos los periodos	Wszystkie okresy
+Los grupos de un campo no se entienden	Nie można zrozumieć grup jednego z pól
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Fragmentator filtruje tę tabelę przestawną i inne naraz: usuń go przed zmianą grup
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	Fragmentator używa pola grup, którego już by nie było: najpierw go usuń
+Cada tramo tiene que ser mayor que cero	Każdy przedział musi być większy od zera
+El final de los grupos va antes que el principio	Koniec grup jest przed początkiem
+Elige al menos una forma de agrupar	Wybierz co najmniej jeden sposób grupowania
+Ese campo tiene grupos hechos a mano: quítalos antes	To pole ma grupy utworzone ręcznie: najpierw je usuń
+Ese campo ya es un grupo: agrupa el de sus datos	To pole jest już grupą: zgrupuj pole z jego danymi
+Esos grupos no se entienden	Nie można zrozumieć tych grup
+Saldrían demasiados grupos: elige tramos más grandes	Powstałoby zbyt wiele grup: wybierz większe przedziały
+Un campo agrupado no tiene ninguna fecha ni número	Zgrupowane pole nie zawiera dat ani liczb
+Un campo agrupado por fechas tiene números que no son fechas	Pole zgrupowane według dat zawiera liczby, które nie są datami
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Zgrupowane pole zawiera teksty lub błędy wśród dat lub liczb: popraw je lub rozgrupuj pole
+tiene unos grupos que no se entienden	zawiera grupy, których nie można zrozumieć
 no se ha podido leer el diccionario personal	nie udało się odczytać słownika osobistego
 el diccionario personal está lleno	słownik osobisty jest pełny

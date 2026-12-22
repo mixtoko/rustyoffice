@@ -72,10 +72,14 @@ impl App {
                     op("Alinear abajo", "", Action::WriterLayout(Am::Cells(1, 2))),
                     rule(),
                 ];
+                let turn = self.vw_layout().and_then(|v| v.with_editor(|e| v.cursor_pos().and_then(|s| e.cell_text(s.p))).flatten()).map_or(0, |c| c.turn);
+                v.extend([(0, "Texto en horizontal"), (-1i8, "Texto girado hacia arriba"), (1, "Texto girado hacia abajo")].map(|(k, s)| op(mark(turn == k, s), "", Action::WriterLayout(Am::Cells(5, (k + 1) as u8)))));
+                v.extend([rule(), op("Márgenes de las celdas…", "", Action::WriterLayout(Am::CellMargins)), rule()]);
                 v.extend(COLORS.iter().enumerate().map(|(i, c)| op(trf!("Sombreado: {}", c.0.to_lowercase()), "", Action::WriterLayout(Am::Cells(2, i as u8)))));
                 v.extend([rule(), op(mark(header, "Repetir como cabecera en cada página"), "", Action::WriterLayout(Am::Cells(3, !header as u8))), op(mark(whole, "No partir la fila entre páginas"), "", Action::WriterLayout(Am::Cells(4, !whole as u8)))]);
                 self.open_menu(self.mouse.0, self.mouse.1, v);
             }
+            Am::Cells(5, v) => self.edit_word(|e, s| e.turn_cell_text(s, v.min(2) as i8 - 1)),
             Am::Cells(what, v) => {
                 let mut p = CellProps::default();
                 match what {
