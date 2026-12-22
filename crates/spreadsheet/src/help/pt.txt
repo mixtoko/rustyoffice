@@ -122,9 +122,9 @@ PERCENTILE.EXC|matriz;k|O k-ésimo percentil, entre 0 e 1 exclusive.
 QUARTILE|matriz;quartil|Quartil, de 0 a 4.
 QUARTILE.INC|matriz;quartil|Quartil, de 0 a 4.
 QUARTILE.EXC|matriz;quartil|Quartil, de 1 a 3, sem os extremos.
-PERCENTRANK|matriz;x;[algarismos_significativos]|Posição relativa de x na lista.
-PERCENTRANK.INC|matriz;x;[algarismos_significativos]|Posição relativa de x na lista, de 0 a 1.
-PERCENTRANK.EXC|matriz;x;[algarismos_significativos]|Posição relativa de x na lista, sem 0 nem 1.
+PERCENTRANK|matriz;x;[núm_algarismos]|Posição relativa de x na lista.
+PERCENTRANK.INC|matriz;x;[núm_algarismos]|Posição relativa de x na lista, de 0 a 1.
+PERCENTRANK.EXC|matriz;x;[núm_algarismos]|Posição relativa de x na lista, sem 0 nem 1.
 CORREL|matriz1;matriz2|Coeficiente de correlação.
 PEARSON|matriz1;matriz2|Coeficiente de correlação de Pearson.
 RSQ|y_conhecidos;x_conhecidos|Quadrado do coeficiente de correlação.
@@ -498,7 +498,7 @@ ERF|limite_inferior;[limite_superior]|Função de erro entre dois limites.
 ERF.PRECISE|x|Função de erro entre zero e o limite.
 ERFC|x|Função de erro complementar.
 ERFC.PRECISE|x|Função de erro complementar.
-EUROCONVERT|número;moeda_origem;moeda_destino;[precisão_total];[precisão_triangulação]|Converte entre o euro e as moedas que este substituiu.
+EUROCONVERT|número;moeda_origem;moeda_destino;[precisão_total];[precisão_intermédia]|Converte entre o euro e as moedas que este substituiu.
 IMABS|núm_complexo|Valor absoluto de um número complexo.
 IMAGINARY|núm_complexo|Parte imaginária de um número complexo.
 IMARGUMENT|núm_complexo|Ângulo de um número complexo, em radianos.

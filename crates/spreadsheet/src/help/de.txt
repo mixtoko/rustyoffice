@@ -417,7 +417,7 @@ RIGHTB|Text;[Anzahl_Bytes]|Wie RECHTS, asiatische Zeichen zählen doppelt.
 MIDB|Text;Startposition;Anzahl_Bytes|Wie TEIL, asiatische Zeichen zählen doppelt.
 LENB|Text|Wie LÄNGE, asiatische Zeichen zählen doppelt.
 REPLACEB|Alter_Text;Startposition;Anzahl_Bytes;Neuer_Text|Wie ERSETZEN, asiatische Zeichen zählen doppelt.
-REGEX|Text;Ausdruck;[Ersatz];[Optionen_oder_Vorkommen]|Sucht oder ersetzt mit einem regulären Ausdruck.
+REGEX|Text;Ausdruck;[Ersatz];[Optionen_oder_Nummer]|Sucht oder ersetzt mit einem regulären Ausdruck.
 REGEXTEST|Text;Muster;[Groß_klein_ignorieren]|Ob der Text zu einem regulären Ausdruck passt.
 REGEXEXTRACT|Text;Muster;[Rückgabemodus];[Groß_klein_ignorieren]|Was zu einem regulären Ausdruck passt.
 REGEXREPLACE|Text;Muster;Ersatz;[Vorkommen];[Groß_klein_ignorieren]|Ersetzt, was zu einem regulären Ausdruck passt.
@@ -498,7 +498,7 @@ ERF|Untergrenze;[Obergrenze]|Fehlerfunktion zwischen zwei Grenzen.
 ERF.PRECISE|x|Fehlerfunktion zwischen null und der Grenze.
 ERFC|x|Komplementäre Fehlerfunktion.
 ERFC.PRECISE|x|Komplementäre Fehlerfunktion.
-EUROCONVERT|Zahl;Ausgangswährung;Zielwährung;[Volle_Genauigkeit];[Genauigkeit_Triangulation]|Rechnet zwischen dem Euro und den Währungen um, die er abgelöst hat.
+EUROCONVERT|Zahl;Ausgangswährung;Zielwährung;[Volle_Genauigkeit];[Zwischengenauigkeit]|Rechnet zwischen dem Euro und den Währungen um, die er abgelöst hat.
 IMABS|Komplexe_Zahl|Betrag einer komplexen Zahl.
 IMAGINARY|Komplexe_Zahl|Imaginärteil einer komplexen Zahl.
 IMARGUMENT|Komplexe_Zahl|Winkel einer komplexen Zahl, im Bogenmaß.

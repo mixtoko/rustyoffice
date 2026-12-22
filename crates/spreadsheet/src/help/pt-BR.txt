@@ -114,3 +114,4 @@ DSTDEV|base_de_dados;campo;critérios|Desvio padrão de uma amostra das linhas q
 DSTDEVP|base_de_dados;campo;critérios|Desvio padrão de todas as linhas que atendem aos critérios.
 DVAR|base_de_dados;campo;critérios|Variância de uma amostra das linhas que atendem aos critérios.
 DVARP|base_de_dados;campo;critérios|Variância de todas as linhas que atendem aos critérios.
+EUROCONVERT|número;moeda_origem;moeda_destino;[precisão_total];[precisão_intermediária]|Converte entre o euro e as moedas que este substituiu.

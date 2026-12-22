@@ -498,7 +498,7 @@ ERF|límit_inferior;[límit_superior]|Funció d'error entre dos límits.
 ERF.PRECISE|x|Funció d'error entre zero i el límit.
 ERFC|x|Funció d'error complementària.
 ERFC.PRECISE|x|Funció d'error complementària.
-EUROCONVERT|nombre;moneda_origen;moneda_destinació;[precisió_total];[precisió_triangulació]|Converteix entre l'euro i les monedes que va substituir.
+EUROCONVERT|nombre;moneda_origen;moneda_destinació;[precisió_total];[precisió_intermèdia]|Converteix entre l'euro i les monedes que va substituir.
 IMABS|núm_complex|Valor absolut d'un nombre complex.
 IMAGINARY|núm_complex|Part imaginària d'un nombre complex.
 IMARGUMENT|núm_complex|Angle d'un nombre complex, en radiants.
