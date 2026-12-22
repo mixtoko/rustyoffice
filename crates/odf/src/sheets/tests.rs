@@ -917,3 +917,23 @@ fn automatic_row_heights() {
     let c = String::from_utf8(Package::from_bytes(saved).unwrap().part("content.xml").unwrap()).unwrap();
     assert!(c.contains("use-optimal-row-height=\"true\"") && !c.contains("use-optimal-row-height=\"false\""), "{c}");
 }
+
+#[test]
+fn what_the_view_shows() {
+    use spreadsheet::sheet_extras::Shows;
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    let round = |e: &mut spreadsheet::edit::Editor, l: &Workbook| {
+        let o = from_xlsx(&e.bytes(l).unwrap()).unwrap();
+        let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+        let h = &m.sheets[0];
+        (h.gridlines, h.headers, h.zeros)
+    };
+    assert_eq!(round(&mut e, &l), (true, true, true));
+    e.show_in_view(&mut l, 0, Shows::Headers, false).unwrap();
+    assert_eq!(round(&mut e, &l), (true, false, true));
+    e.show_in_view(&mut l, 0, Shows::Zeros, false).unwrap();
+    e.show_in_view(&mut l, 0, Shows::Gridlines, false).unwrap();
+    assert_eq!(round(&mut e, &l), (false, false, false));
+}

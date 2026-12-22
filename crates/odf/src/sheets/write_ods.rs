@@ -1165,6 +1165,9 @@ impl Xlsx {
         item(&mut o, "ZoomValue", "int", &zoom.to_string());
         item(&mut o, "PageViewZoomValue", "int", "60");
         item(&mut o, "ShowGrid", "boolean", if grid { "true" } else { "false" });
+        let shown = |k: &str| if v.is_some_and(|v| matches!(v.attr(k), Some("0" | "false"))) { "false" } else { "true" };
+        item(&mut o, "ShowZeroValues", "boolean", shown("showZeros"));
+        item(&mut o, "HasColumnRowHeaders", "boolean", shown("showRowColHeaders"));
         // Of our own: the format has no word for it, and others skip it.
         if formulas {
             item(&mut o, "ShowFormulas", "boolean", "true");

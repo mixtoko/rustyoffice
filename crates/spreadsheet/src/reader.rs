@@ -559,6 +559,7 @@ impl ReadState<'_> {
                             b"printOptions" => {
                                 let on = |k: &str| matches!(n.attr(k), Some("1" | "true"));
                                 h.print.gridlines = on("gridLines");
+                                h.print.headings = on("headings");
                                 h.print.centered = (on("horizontalCentered"), on("verticalCentered"));
                             }
                             b"pageSetup" => {
@@ -571,6 +572,7 @@ impl ReadState<'_> {
                                     _ => (595.3, 841.9),
                                 };
                                 h.print.paper = if n.attr("orientation") == Some("landscape") { (b, a) } else { (a, b) };
+                                h.print.across = n.attr("pageOrder") == Some("overThenDown");
                                 h.print.first_page = n.num::<u32>("firstPageNumber").filter(|k| *k > 0 && matches!(n.attr("useFirstPageNumber"), Some("1" | "true")));
                                 h.print.scale = n.num::<f32>("scale").unwrap_or(100.).clamp(10., 400.) / 100.;
                                 if let Some(x) = &mut h.print.fit {
@@ -592,7 +594,10 @@ impl ReadState<'_> {
                             }
                             b"sheetViews" => {
                                 let Some(v) = n.child("sheetView") else { continue };
-                                h.gridlines = v.attr("showGridLines") != Some("0");
+                                let shown = |k: &str| !matches!(v.attr(k), Some("0" | "false"));
+                                h.gridlines = shown("showGridLines");
+                                h.headers = shown("showRowColHeaders");
+                                h.zeros = shown("showZeros");
                                 h.show_formulas = matches!(v.attr("showFormulas"), Some("1" | "true"));
                                 h.zoom = v.num::<f32>("zoomScale").unwrap_or(100.).clamp(10., 400.) / 100.;
                                 if let Some(o) = v.attr("topLeftCell").and_then(cell_ref) {

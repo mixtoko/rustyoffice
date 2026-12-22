@@ -27,6 +27,8 @@ pub struct Changes {
     /// Height of the rows that say nothing.
     pub default_height: bool,
     pub show_formulas: bool,
+    /// What the view shows: grid lines, headers and zeros.
+    pub view: bool,
     /// What marks a formula as a dynamic array in this file (`cm`).
     pub dynamic: u32,
     /// Relationship to its drawing, if it is new.
@@ -34,7 +36,7 @@ pub struct Changes {
 }
 impl Changes {
     pub fn empty(&self) -> bool {
-        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.show_formulas && self.drawing.is_none()
+        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.show_formulas && !self.view && self.drawing.is_none()
     }
 }
 
@@ -399,13 +401,18 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
                     e.set_attr("customHeight", "1");
                 }
             }
-            if k.show_formulas {
+            if k.show_formulas || k.view {
                 if a.root.child("sheetViews").is_none() {
                     let e = a.from_text(&format!("<{pre}sheetViews><{pre}sheetView workbookViewId=\"0\"/></{pre}sheetViews>"));
                     insert(&mut a.root, e, ORDER);
                 }
                 if let Some(v) = a.root.child_mut("sheetViews").and_then(|v| v.child_mut("sheetView")) {
                     if h.show_formulas { v.set_attr("showFormulas", "1") } else { v.remove_attr("showFormulas") }
+                    if k.view {
+                        for (n, on) in [("showGridLines", h.gridlines), ("showRowColHeaders", h.headers), ("showZeros", h.zeros)] {
+                            if on { v.remove_attr(n) } else { v.set_attr(n, "0") }
+                        }
+                    }
                 }
             }
             if k.print {
@@ -440,9 +447,8 @@ fn paper(a: &mut Tree, pre: &str, p: &crate::Print) {
         }
     }
     if let Some(e) = a.root.child_mut("printOptions") {
-        e.remove_attr("gridLines");
-        if p.gridlines {
-            e.set_attr("gridLines", "1");
+        for (k, on) in [("gridLines", p.gridlines), ("headings", p.headings), ("horizontalCentered", p.centered.0), ("verticalCentered", p.centered.1)] {
+            if on { e.set_attr(k, "1") } else { e.remove_attr(k) }
         }
     }
     if let Some(e) = a.root.child_mut("pageMargins") {
@@ -457,6 +463,14 @@ fn paper(a: &mut Tree, pre: &str, p: &crate::Print) {
         // A paper that is not in the list stays as it came.
         if let Some(n) = ooxml::paper::paper(p.paper.0, p.paper.1) {
             e.set_attr("paperSize", &ooxml::paper::PAPERS[n as usize].3.to_string());
+        }
+        if p.across { e.set_attr("pageOrder", "overThenDown") } else { e.remove_attr("pageOrder") }
+        match p.first_page {
+            Some(n) => {
+                e.set_attr("firstPageNumber", &n.to_string());
+                e.set_attr("useFirstPageNumber", "1");
+            }
+            None => ["firstPageNumber", "useFirstPageNumber"].iter().for_each(|k| e.remove_attr(k)),
         }
         e.set_attr("orientation", if p.paper.0 > p.paper.1 { "landscape" } else { "portrait" });
         match p.fit {

@@ -11,6 +11,8 @@ pub mod autoinput;
 pub mod split;
 pub mod fill;
 pub mod sort_options;
+mod sheet_copy;
+pub mod sheet_extras;
 pub mod conditional;
 pub mod rules;
 pub mod labels;
@@ -363,6 +365,10 @@ pub struct Sheet {
     pub division: (f32, f32),
     pub origin: (u32, u32),
     pub gridlines: bool,
+    /// The view shows the letters and numbers of columns and rows.
+    pub headers: bool,
+    /// The view shows the zeros.
+    pub zeros: bool,
     /// Cells show their formulas instead of the results.
     pub show_formulas: bool,
     pub zoom: f32,
@@ -426,6 +432,8 @@ impl Default for Sheet {
             division: (0., 0.),
             origin: (0, 0),
             gridlines: true,
+            headers: true,
+            zeros: true,
             show_formulas: false,
             zoom: 1.,
             tab_color: None,
@@ -546,6 +554,10 @@ pub struct Print {
     /// Pages wide and tall it has to fit in; zero is no limit.
     pub fit: Option<(u32, u32)>,
     pub gridlines: bool,
+    /// The letters and numbers of columns and rows.
+    pub headings: bool,
+    /// Pages go to the right first, and then down.
+    pub across: bool,
     pub centered: (bool, bool),
     /// Header and footer text, with Excel's codes.
     pub header: String,
@@ -587,7 +599,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, first_page: None, breaks: (vec![], vec![]) }
+        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, first_page: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {
