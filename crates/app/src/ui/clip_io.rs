@@ -259,7 +259,7 @@ impl App {
             ::spreadsheet::Content::Image(d) => Arc::new(Image(d.clone())),
             ::spreadsheet::Content::Chart(g) => {
                 let (w, hh) = (w as f32, hh as f32);
-                let commands = render::charts::draw(&v.workbook.refreshed_chart(g, v.idx), 0., 0., w, hh, fonts);
+                let commands = render::charts::draw(&v.workbook.drawn_chart(g, v.idx), 0., 0., w, hh, fonts);
                 Arc::new(Picture { commands, area: [0., 0., w, hh] })
             }
             _ => return Some(None),

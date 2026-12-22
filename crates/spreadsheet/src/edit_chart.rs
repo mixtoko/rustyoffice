@@ -295,6 +295,19 @@ mod tests {
         assert!(with_data(&l, &g, 7, Range::read("A1:B5").unwrap(), None).is_err());
     }
     #[test]
+    fn an_axis_writes_its_numbers_as_the_cells_do() {
+        let (mut l, mut e) = book();
+        e.style(&mut l, 0, Range::read("B2:B5").unwrap(), &|_, _| vec![crate::Restyle::Format("#,##0.0".into())]).unwrap();
+        let k = e.insert_chart(&mut l, 0, Range::read("A1:C5").unwrap(), 2).unwrap();
+        let mut g = of(&l, k);
+        assert_eq!(l.drawn_chart(&g, 0).y.format.as_deref(), Some("#,##0.0"));
+        // The one of the axis itself goes first, and what is edited does not change.
+        g.y.format = Some("0%".into());
+        assert_eq!(l.drawn_chart(&g, 0).y.format.as_deref(), Some("0%"));
+        g.y.format = Some("General".into());
+        assert_eq!(l.refreshed_chart(&g, 0).y.format.as_deref(), Some("General"));
+    }
+    #[test]
     fn every_kind_from_its_cells() {
         let (mut l, mut e) = book();
         for kind in 0..preset::COUNT {
