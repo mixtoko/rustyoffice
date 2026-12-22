@@ -3730,3 +3730,7 @@ Documento censurado	Geschwärztes Dokument
 censurado	geschwärzt
 escribe el texto que hay que censurar	geben Sie den zu schwärzenden Text ein
 no hay nada que exportar	es gibt nichts zu exportieren
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Warnung: Das Dokument enthält zum Schwärzen markierten Text, der in diesem PDF nicht abgedeckt ist
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Nicht markierte Bilder: {}; niemand hat geprüft, was darauf zu sehen ist
+Marcados: {}; puede quedar alguno más sin marcar	Markiert: {}; es können weitere unmarkiert geblieben sein
+Sitios tapados: {}	Abgedeckte Stellen: {}

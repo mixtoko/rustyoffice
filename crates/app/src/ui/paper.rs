@@ -46,6 +46,8 @@ pub(super) struct Job {
     /// Notes of each slide.
     pub notes: Arc<Vec<presentation::Notes>>,
     pub notes_page: presentation::NotesPage,
+    /// Of a redacted document: places covered, and pictures left.
+    pub redacted: Option<(usize, usize)>,
     /// Text of each slide, for the outline.
     pub topics: Arc<Vec<Topic>>,
     pub marks: Marks,
@@ -107,7 +109,7 @@ impl App {
             }
             _ => return None,
         };
-        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, notes_page: Default::default(), topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op: pdf::Options::with_title(&base), sheets: None, target, protected: p.password.is_some(), sign: None })
+        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, notes_page: Default::default(), redacted: None, topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op: pdf::Options::with_title(&base), sheets: None, target, protected: p.password.is_some(), sign: None })
     }
     /// Runs the job in another thread.
     pub(super) fn run_job(&mut self, t: Job) {
@@ -124,7 +126,7 @@ impl App {
         let c = Arc::new(AtomicBool::new(false));
         (p.conversion, p.note, p.pdf) = (Some(c.clone()), None, true);
         p.printing = matches!(t.target, Target::Printer(..));
-        let (id, file) = (p.id, p.title.clone());
+        let (id, file, redacted) = (p.id, p.title.clone(), t.redacted);
         let thread = move || {
             let prints = matches!(t.target, Target::Visor);
             let to_lp = matches!(t.target, Target::Printer(..));
@@ -139,6 +141,7 @@ impl App {
         if std::thread::Builder::new().stack_size(16 << 20).spawn(thread).is_err() {
             (p.conversion, p.printing) = (None, false);
         }
+        self.export_started(id, redacted);
     }
     pub(super) fn export_pdf(&mut self, path: PathBuf) -> Option<WindowCommand> {
         if let Some(t) = self.pdf_job(path) {
@@ -150,13 +153,14 @@ impl App {
     /// chosen for this tab.
     pub(super) fn pdf_job(&mut self, path: PathBuf) -> Option<Job> {
         let id = self.tabs.get(self.current)?.id;
-        match self.imp.pending.take() {
+        let t = match self.imp.pending.take() {
             Some((i, mut t)) if i == id => {
-                t.target = Target::File(path);
-                Some(t)
+                t.target = Target::File(path.clone());
+                t
             }
-            _ => self.basic_job(Target::File(path)),
-        }
+            _ => self.basic_job(Target::File(path.clone()))?,
+        };
+        self.with_marks_known(path, t)
     }
     /// For the command line.
     pub fn export(&mut self, path: PathBuf) {
@@ -186,20 +190,21 @@ impl App {
             }
         }
         let signed = self.signing.exported(id);
+        let redacted = self.redaction_done(id);
         let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return };
         p.conversion = None;
         p.note = Some(match r {
             Ok((f, cut)) => {
-                let rest = if cut { CUT } else { "" };
+                let rest = format!("{redacted}{}", if cut { crate::lang::tr(CUT) } else { "" });
                 if signed {
-                    trf!("Exportado y firmado en {}{}", f.file_name().unwrap_or_default().to_string_lossy(), crate::lang::tr(rest))
+                    trf!("Exportado y firmado en {}{}", f.file_name().unwrap_or_default().to_string_lossy(), rest)
                 } else if prints {
                     match libreoffice::open_external(f.as_os_str()) {
-                        Ok(()) => trf!("Abierto en el visor de PDF: imprime desde ahí{}", crate::lang::tr(rest)),
+                        Ok(()) => trf!("Abierto en el visor de PDF: imprime desde ahí{}", rest),
                         Err(e) => e,
                     }
                 } else {
-                    trf!("Exportado a {}{}", f.file_name().unwrap_or_default().to_string_lossy(), crate::lang::tr(rest))
+                    trf!("Exportado a {}{}", f.file_name().unwrap_or_default().to_string_lossy(), rest)
                 }
             }
             Err(e) => format!("PDF: {e}"),

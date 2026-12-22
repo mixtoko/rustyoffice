@@ -3730,3 +3730,7 @@ Documento censurado	Document caviardé
 censurado	caviardé
 escribe el texto que hay que censurar	saisissez le texte à caviarder
 no hay nada que exportar	il n’y a rien à exporter
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Attention : le document contient du texte marqué pour être caviardé, et il n’est pas couvert dans ce PDF
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Images non marquées : {} ; personne n’a vérifié ce qu’elles montrent
+Marcados: {}; puede quedar alguno más sin marcar	Marqués : {} ; il peut en rester d’autres non marqués
+Sitios tapados: {}	Endroits couverts : {}

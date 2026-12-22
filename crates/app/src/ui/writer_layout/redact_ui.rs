@@ -3,10 +3,28 @@
 use super::dialog::{Dialog, Target, Value};
 use super::*;
 use crate::ui::file::Prompt;
+use crate::ui::mail_merge::{Oc, What};
 use crate::ui::paper::{Choice, Job, Marks, Origin};
 use crate::ui::imposition::{Comments, Content};
 use document::redact::{has_marks, redact, Redacted, Secrets};
+use super::redact_pictures::{said, Pictures};
 use layout::After;
+
+/// A PDF that waits for an answer: its document has marks that it would not cover.
+struct Waiting {
+    tab: u64,
+    path: PathBuf,
+    signed: bool,
+}
+#[derive(Default)]
+pub(super) struct State {
+    waiting: Option<Waiting>,
+    /// The next PDF of this tab goes with its marks, as was answered.
+    anyway: Option<u64>,
+    merge: Option<(u64, What)>,
+    /// The redacted PDF being made: places covered and pictures that nobody has looked at.
+    made: Option<(u64, (usize, usize))>,
+}
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum RedactOp {
@@ -18,6 +36,10 @@ pub(in crate::ui) enum RedactOp {
     Next,
     Clear,
     Export,
+    /// The PDF that was asked for, as it is.
+    Anyway,
+    /// The same, for the PDFs of a mail merge.
+    Merge,
 }
 const fn order(r: RedactOp) -> Action {
     Action::WriterLayout(Am::Redact(r))
@@ -27,24 +49,59 @@ impl App {
     pub(in crate::ui) fn redact_option(&self) -> bar::Choice {
         op("Censurar…", "", order(RedactOp::Menu))
     }
-    /// A PDF is about to be made of a document with marks: says that they are not covered in it. `true` if it asked.
-    pub(in crate::ui) fn ask_about_marks(&mut self) -> bool {
-        let View::Word(v) = (match self.tabs.get(self.current) {
-            Some(p) => &p.view,
-            None => return false,
-        }) else {
-            return false;
-        };
-        if v.slides.is_some() || !v.document().is_some_and(has_marks) {
-            return false;
-        }
+    pub(crate) fn has_redaction_marks(&self) -> bool {
+        self.tabs.get(self.current).is_some_and(|p| matches!(&p.view, View::Word(v) if v.slides.is_none() && v.document().is_some_and(has_marks)))
+    }
+    fn ask_about_marks(&mut self, buttons: Vec<(&'static str, Action)>) {
         self.prompt = Some(Prompt {
             de: self.tabs.get(self.current).map(|p| p.id),
             text: crate::lang::tr("Hay texto marcado para censurar").to_string(),
             detail: "En un PDF normal se ve y se puede copiar.".into(),
-            buttons: vec![("Exportar censurado", order(RedactOp::Export)), ("Exportar igualmente", Action::WriterLayout(Am::Check(check_ui::CheckOp::Export))), ("Cancelar", Action::Cancelled)],
+            buttons,
         });
+    }
+    /// Every PDF of a tab goes through here: if its marks would not be covered, it is kept until that is answered.
+    pub(in crate::ui) fn with_marks_known(&mut self, path: PathBuf, t: Job) -> Option<Job> {
+        let tab = self.tabs.get(self.current)?.id;
+        if t.redacted.is_some() || self.writer_layout.redaction.anyway.take() == Some(tab) || !self.has_redaction_marks() {
+            return Some(t);
+        }
+        self.imp.pending = Some((tab, t));
+        self.writer_layout.redaction.waiting = Some(Waiting { tab, path, signed: false });
+        self.ask_about_marks(vec![("Exportar censurado", order(RedactOp::Export)), ("Exportar igualmente", order(RedactOp::Anyway)), ("Cancelar", Action::Cancelled)]);
+        None
+    }
+    /// The PDF that is waiting, if there is one, was going to be signed.
+    pub(in crate::ui) fn waits_to_be_signed(&mut self) {
+        if let Some(w) = &mut self.writer_layout.redaction.waiting {
+            w.signed = true;
+        }
+    }
+    /// The same for the PDFs of a mail merge. `true` if it asked.
+    pub(in crate::ui) fn marks_ask_merge(&mut self, id: u64, q: What) -> bool {
+        if self.writer_layout.redaction.merge.take() == Some((id, q)) || self.tabs.get(self.current).is_none_or(|p| p.id != id) || !self.has_redaction_marks() {
+            return false;
+        }
+        self.writer_layout.redaction.merge = Some((id, q));
+        self.ask_about_marks(vec![("Exportar igualmente", order(RedactOp::Merge)), ("Cancelar", Action::Cancelled)]);
         true
+    }
+    /// It was cancelled: what was prepared is not for the next one.
+    pub(in crate::ui) fn forget_export(&mut self) {
+        self.imp.pending = None;
+        self.writer_layout.redaction = State { made: self.writer_layout.redaction.made.take(), ..Default::default() };
+    }
+    pub(in crate::ui) fn export_started(&mut self, tab: u64, redacted: Option<(usize, usize)>) {
+        self.writer_layout.redaction.made = redacted.map(|n| (tab, n));
+    }
+    /// What to say of a redacted PDF once it is written.
+    pub(in crate::ui) fn redaction_done(&mut self, tab: u64) -> String {
+        let Some((_, (covered, seen))) = self.writer_layout.redaction.made.take_if(|m| m.0 == tab) else { return String::new() };
+        let mut s = format!(". {}", trf!("Sitios tapados: {}", covered));
+        if seen > 0 {
+            s += &format!(". {}", trf!("Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas", seen));
+        }
+        s
     }
     pub(super) fn redact_cmd(&mut self, r: RedactOp) -> Option<WindowCommand> {
         if let Err(e) = self.prepare_word() {
@@ -90,7 +147,21 @@ impl App {
                     self.edit_in_background(|e, s| e.clear_redactions(s));
                 }
             }
-            RedactOp::Export => return self.export_redacted(),
+            RedactOp::Export => {
+                let signed = self.writer_layout.redaction.waiting.take().is_some_and(|w| w.signed);
+                return self.export_redacted(signed);
+            }
+            RedactOp::Anyway => {
+                let w = self.writer_layout.redaction.waiting.take()?;
+                self.writer_layout.redaction.anyway = Some(w.tab);
+                let r = if w.signed { self.sign_export_to(w.tab, w.path) } else { self.export_pdf(w.path) };
+                self.writer_layout.redaction.anyway = None;
+                return r;
+            }
+            RedactOp::Merge => {
+                let q = self.writer_layout.redaction.merge?.1;
+                return self.make(Action::MailMerge(Oc::Generate(q)));
+            }
         }
         None
     }
@@ -106,13 +177,13 @@ impl App {
             Ok(r.0)
         });
         if done {
-            self.notify(trf!("Marcados: {}", n));
+            self.notify(if n >= document::edit::MAX_REDACTIONS { trf!("Marcados: {}; puede quedar alguno más sin marcar", n) } else { trf!("Marcados: {}", n) });
             Ok(())
         } else {
             Err(self.tabs.get_mut(self.current).and_then(|p| p.note.take()).unwrap_or_default())
         }
     }
-    fn export_redacted(&mut self) -> Option<WindowCommand> {
+    fn export_redacted(&mut self, signed: bool) -> Option<WindowCommand> {
         let (t, name) = match self.redacted_job() {
             Ok(x) => x,
             Err(e) => {
@@ -120,7 +191,13 @@ impl App {
                 return None;
             }
         };
-        self.imp.pending = Some((self.tabs.get(self.current)?.id, t));
+        let id = self.tabs.get(self.current)?.id;
+        self.imp.pending = Some((id, t));
+        if signed {
+            self.signing.sign_next(id);
+        } else {
+            self.signing.plain_export();
+        }
         let mut w = self.choose_pdf();
         if let Some(WindowCommand::SaveAs { name: n, .. }) = &mut w {
             *n = name;
@@ -138,9 +215,17 @@ impl App {
         }
         .filter(|r| r.covered > 0)
         .ok_or("No hay nada marcado para censurar")?;
-        let Redacted { doc, secrets, .. } = r;
+        let Redacted { doc, secrets, mut covered } = r;
         // From the copy, everything: pages, bookmarks and tags. Nothing is read from the file again.
-        let pages = document_layout(&doc, &mut self.fonts);
+        let mut pages = document_layout(&doc, &mut self.fonts);
+        let mut pictures = Pictures::new(&secrets);
+        for p in &mut pages {
+            pictures.clean(p);
+            p.links.retain(|l| !secrets.touch_link(&l.target));
+        }
+        covered += pictures.covered;
+        let seen = pictures.seen();
+        let mut fonts = pictures.fonts.take();
         let mut titles = vec![];
         for s in &doc.sections {
             document::paragraphs(&s.blocks, &mut |p| {
@@ -160,7 +245,7 @@ impl App {
         o.created = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).ok().map(|t| t.as_secs());
         let in_outline = outline.titles.iter().any(|a| secrets.are_in(&a.title));
         let in_tags = tags.nodes.iter().filter_map(|n| n.alt.as_deref()).any(|a| secrets.are_in(a));
-        if in_outline || in_tags || pages.iter().any(|p| says(p, &secrets)) {
+        if in_outline || in_tags || pages.iter().any(|p| says(p, &secrets, &mut fonts)) {
             return Err("No se ha exportado: queda texto censurado que no se ha podido tapar".into());
         }
         o.tags = Some(Arc::new(tags));
@@ -181,6 +266,7 @@ impl App {
             protected,
             sign: None,
             notes_page: Default::default(),
+            redacted: Some((covered, seen)),
         };
         Ok((job, name))
     }
@@ -189,7 +275,7 @@ fn document_layout(d: &document::Document, f: &mut Fonts) -> Vec<Page> {
     layout::layout(d, f)
 }
 /// Whether the page still says any of them, in its text, in anything drawn or in a link.
-fn says(p: &Page, s: &Secrets) -> bool {
+fn says(p: &Page, s: &Secrets, f: &mut Option<Box<Fonts>>) -> bool {
     let mut all = String::new();
     for t in &p.texts {
         all.push_str(&t.shape.text);
@@ -197,7 +283,10 @@ fn says(p: &Page, s: &Secrets) -> bool {
             all.push(' ');
         }
     }
-    s.are_in(&all) || p.commands.iter().any(|c| matches!(c, Command::Text { shape, .. } if s.are_in(&shape.text)))
+    // As the PDF will draw it: with what vector pictures have inside, if there were any left.
+    let drawn = render::metafile::expand(&p.commands, f);
+    let drawn = drawn.as_deref().unwrap_or(&p.commands);
+    s.are_in(&all) || s.are_in(&said(drawn)) || drawn.iter().any(|c| matches!(c, Command::Text { shape, .. } if s.are_in(&shape.text))) || p.links.iter().any(|l| s.touch_link(&l.target))
 }
 
 #[cfg(test)]
@@ -275,13 +364,11 @@ pub(super) mod tests {
     #[test]
     fn nothing_of_it_is_left_in_the_pdf() {
         let mut b = secret_document();
-        assert!(!b.app.ask_about_marks());
+        assert!(!b.app.has_redaction_marks());
         assert!(b.app.redacted_job().is_err());
         b.app.writer_layout_cmd(Am::Redact(RedactOp::All));
         set(&mut b, 0, "zoraida quintero");
         accept(&mut b);
-        // An ordinary PDF warns: it would be there for anybody to read.
-        assert!(b.app.ask_about_marks() && b.app.prompt.take().is_some());
         let (pdf, name) = pdf_of(&mut b);
         assert!(!name.to_lowercase().contains("zoraida"));
         let s = said(&pdf).to_lowercase();
@@ -313,5 +400,34 @@ pub(super) mod tests {
         assert!(!vw(&mut b).copy().is_empty());
         b.app.writer_layout_cmd(Am::Redact(RedactOp::Menu));
         assert!(b.app.menu.is_some());
+    }
+
+    #[test]
+    fn no_pdf_without_asking() {
+        let mut b = secret_document();
+        let dir = testdir::TempDir::new("redact-ask");
+        let (id, to) = (b.app.tabs[b.app.current].id, dir.path().join("x.pdf"));
+        b.app.edit_word(|e, s| e.mark_redactions(s, "zoraida quintero").map(|r| r.0));
+        // Saving with the extension of a PDF.
+        assert!(b.app.save_to(id, to.clone()).is_none());
+        assert!(b.app.prompt.is_some() && b.app.imp.pending.is_some());
+        b.app.reply(Action::Cancelled);
+        assert!(b.app.imp.pending.is_none() && b.app.writer_layout.redaction.waiting.is_none() && !to.exists());
+        // Signed too, and it is still going to be signed after the answer.
+        b.app.signing.sign_next(id);
+        assert!(b.app.signing_event(id, crate::ui::signing::Message::Target(Some(to.clone()))).is_none());
+        let p = b.app.prompt.as_ref().unwrap();
+        assert_eq!(p.buttons.len(), 3);
+        assert!(b.app.reply(order(RedactOp::Anyway)).is_some() && b.app.prompt.is_none());
+        // The redacted one does not ask, and says what it did.
+        let c = b.app.redact_cmd(RedactOp::Export);
+        assert!(matches!(c, Some(WindowCommand::SaveAs { pdf: true, .. })) && b.app.imp.pending.as_ref().is_some_and(|p| p.1.redacted == Some((2, 1))));
+        // A name was not chosen: it does not stay for the next PDF.
+        b.app.handle_event(Event::Save(id, None));
+        assert!(b.app.imp.pending.is_none());
+        b.app.writer_layout.redaction.made = Some((id, (2, 1)));
+        b.app.pdf_done(id, Ok((to, false)), false);
+        assert!(b.app.tabs[b.app.current].note.as_ref().is_some_and(|n| n.contains(&trf!("Sitios tapados: {}", 2)) && n.len() > 60));
+        assert!(b.app.writer_layout.redaction.made.is_none());
     }
 }

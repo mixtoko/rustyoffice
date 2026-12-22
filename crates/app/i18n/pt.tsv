@@ -3730,3 +3730,7 @@ Documento censurado	Documento com texto ocultado
 censurado	com texto ocultado
 escribe el texto que hay que censurar	escreva o texto a ocultar
 no hay nada que exportar	não há nada para exportar
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Aviso: o documento tem texto marcado para ocultar, e neste PDF não é coberto
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Imagens não marcadas: {}; ninguém verificou o que mostram
+Marcados: {}; puede quedar alguno más sin marcar	Marcados: {}; pode haver mais por marcar
+Sitios tapados: {}	Locais cobertos: {}

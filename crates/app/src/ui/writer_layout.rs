@@ -25,6 +25,7 @@ mod frame_ui;
 mod groups_ui;
 pub(super) mod changes_ui;
 pub(super) mod check_ui;
+mod redact_pictures;
 pub(super) mod redact_ui;
 pub(super) mod load_styles;
 #[cfg(test)]
@@ -190,6 +191,7 @@ pub(super) struct WriterLayout {
     nav: Option<navigator::Nav>,
     changes: Option<changes_ui::Panel>,
     check: Option<check_ui::Panel>,
+    redaction: redact_ui::State,
     dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
     drag_obj: Option<objects::ObjectDrag>,

@@ -3730,3 +3730,7 @@ Documento censurado	Redacted document
 censurado	redacted
 escribe el texto que hay que censurar	type the text to redact
 no hay nada que exportar	there is nothing to export
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Warning: the document has text marked for redaction, and it is not covered in this PDF
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Pictures not marked: {}; nobody has looked at what they show
+Marcados: {}; puede quedar alguno más sin marcar	Marked: {}; there may be more left unmarked
+Sitios tapados: {}	Places covered: {}

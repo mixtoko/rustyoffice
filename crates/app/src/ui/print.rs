@@ -1105,9 +1105,6 @@ impl App {
                 let _ = crate::settings::change(|a| a.set(KEPT_KEY, kept));
             }
             self.imp.pending = Some((tab, t));
-            if self.ask_about_marks() {
-                return None;
-            }
             // Meant for everybody: what would get in their way, while it can still be put right.
             if tagged && self.ask_before_export() {
                 return None;
@@ -1171,7 +1168,7 @@ impl App {
         }
         op.grey = d.grey;
         let sheets = (!pdf_).then(|| d.paper_layout());
-        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), notes_page: d.notes_page.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some(), sign: None })
+        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), notes_page: d.notes_page.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some(), sign: None, redacted: None })
     }
 
     pub(super) fn print_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {

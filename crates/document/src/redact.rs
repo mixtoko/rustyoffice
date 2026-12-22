@@ -2,8 +2,11 @@
 //! does not exist any more, to export it. Nothing is hidden behind anything: the copy has other text.
 //! A mark is a background colour of its own, so it is saved in any format and undone as any other.
 use crate::*;
+use letters::{dense, folded, with_unseen};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
+
+mod letters;
 
 /// Background of what is marked.
 pub const MARK: Color = 0xF7B3B9;
@@ -11,6 +14,8 @@ pub const MARK: Color = 0xF7B3B9;
 const BLOCK: &str = "XXXXXXXX";
 /// A marked text with fewer letters is not looked for in the rest of the document.
 const MIN_LETTERS: usize = 3;
+/// In Chinese or Japanese two are already a whole name.
+const MIN_DENSE: usize = 2;
 const MAX_DEPTH: usize = 40;
 
 /// A word of what is marked with fewer letters says nothing by itself, unless it has digits.
@@ -18,33 +23,61 @@ const MIN_WORD: usize = 4;
 /// With more words than these, what is not seen on the page is not even looked at: it does not go.
 const MAX_WORDS: usize = 2000;
 
-/// Texts that must not be anywhere.
+/// Texts that must not be anywhere, already folded, and the words in them.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Secrets(Vec<Vec<char>>, HashSet<String>);
 
-/// Without case or accents, one letter for each.
-fn fold(c: char) -> char {
-    if c.is_whitespace() || c.is_control() {
-        return ' ';
-    }
-    match c.to_lowercase().next().unwrap_or(c) {
-        'à'..='å' => 'a',
-        'ç' => 'c',
-        'è'..='ë' => 'e',
-        'ì'..='ï' => 'i',
-        'ñ' => 'n',
-        'ò'..='ö' => 'o',
-        'ù'..='ü' => 'u',
-        'ý' | 'ÿ' => 'y',
-        c => c,
-    }
+fn letters(s: &str) -> Vec<char> {
+    folded(&s.chars().collect::<Vec<_>>()).into_iter().map(|x| x.0).collect()
 }
+/// Every place where one of `v` is, in characters of `text`. With `whole`, only as whole words.
+fn find(v: &[Vec<char>], text: &[char], whole: bool) -> Vec<(usize, usize)> {
+    let mut by_first: HashMap<char, Vec<&Vec<char>>> = HashMap::new();
+    v.iter().filter(|s| !s.is_empty()).for_each(|s| by_first.entry(s[0]).or_default().push(s));
+    let t = folded(text);
+    // A word goes on here. Where words are written together, nobody can tell.
+    let goes_on = |i: usize| t[i - 1].0.is_alphanumeric() && t[i].0.is_alphanumeric() && !dense(t[i - 1].0) && !dense(t[i].0);
+    let mut o = vec![];
+    let mut i = 0;
+    while i < t.len() {
+        let hit = by_first.get(&t[i].0).and_then(|v| {
+            v.iter().map(|s| (i + s.len(), s)).find(|(end, s)| {
+                *end <= t.len() && t[i..*end].iter().zip(s.iter()).all(|(a, b)| a.0 == *b) && !(whole && (i > 0 && goes_on(i) || *end < t.len() && goes_on(*end)))
+            })
+        });
+        match hit {
+            Some((end, _)) => {
+                o.push((t[i].1, with_unseen(text, t[end - 1].1 + 1)));
+                i = end;
+            }
+            None => i += 1,
+        }
+    }
+    o
+}
+/// Where a text is, also inside a word: from which byte to which.
+pub(crate) fn places(s: &str, want: &str) -> Vec<(usize, usize)> {
+    let w: Vec<char> = letters(want.trim());
+    let (mut at, text): (Vec<usize>, Vec<char>) = s.char_indices().unzip();
+    at.push(s.len());
+    find(&[w], &text, false).into_iter().map(|(a, b)| (at[a], at[b])).collect()
+}
+
 impl Secrets {
     pub fn new<'a>(v: impl IntoIterator<Item = &'a str>) -> Secrets {
-        let all: Vec<Vec<char>> = v.into_iter().map(|s| s.trim().chars().map(fold).collect()).collect();
-        let long = |w: &&[char]| w.len() >= MIN_WORD || w.len() >= MIN_LETTERS && w.iter().any(|c| c.is_ascii_digit());
+        let all: Vec<Vec<char>> = v
+            .into_iter()
+            .map(|s| {
+                // The signs around it were marked with it, but the name is the same without them.
+                let l = letters(s);
+                let end = l.iter().rposition(|c| c.is_alphanumeric()).map_or(0, |i| i + 1);
+                l[l.iter().position(|c| c.is_alphanumeric()).unwrap_or(0)..end].to_vec()
+            })
+            .collect();
+        let named = |w: &[char]| w.iter().filter(|c| dense(**c)).count() >= MIN_DENSE;
+        let long = |w: &&[char]| w.len() >= MIN_WORD || w.len() >= MIN_LETTERS && w.iter().any(|c| c.is_ascii_digit()) || named(w);
         let words = all.iter().flat_map(|s| s.split(|c| !c.is_alphanumeric())).filter(long).map(|w| w.iter().collect()).collect();
-        let mut o: Vec<Vec<char>> = all.into_iter().filter(|s| s.iter().filter(|c| c.is_alphanumeric()).count() >= MIN_LETTERS).collect();
+        let mut o: Vec<Vec<char>> = all.into_iter().filter(|s| s.iter().filter(|c| c.is_alphanumeric()).count() >= MIN_LETTERS || named(s)).collect();
         // The longest first: they take in the shorter ones.
         o.sort_by(|a, b| b.len().cmp(&a.len()).then_with(|| a.cmp(b)));
         o.dedup();
@@ -53,46 +86,37 @@ impl Secrets {
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
-    /// Where they are, in characters: whole words, without looking at the case.
-    fn find(&self, text: &[char]) -> Vec<(usize, usize)> {
-        let mut by_first: HashMap<char, Vec<&Vec<char>>> = HashMap::new();
-        self.0.iter().for_each(|s| by_first.entry(s[0]).or_default().push(s));
-        let word = |i: usize| text[i].is_alphanumeric();
-        let mut o = vec![];
-        let mut i = 0;
-        while i < text.len() {
-            let hit = by_first.get(&text[i]).and_then(|v| {
-                v.iter().map(|s| (i + s.len(), s)).find(|(end, s)| {
-                    *end <= text.len() && text[i..*end] == s[..] && !(i > 0 && word(i) && word(i - 1)) && !(*end < text.len() && word(*end - 1) && word(*end))
-                })
-            });
-            match hit {
-                Some((end, _)) => {
-                    o.push((i, end));
-                    i = end;
-                }
-                None => i += 1,
-            }
-        }
-        o
-    }
+    /// Whether it says any of them, as whole words.
     pub fn are_in(&self, s: &str) -> bool {
-        !self.0.is_empty() && !self.find(&s.chars().map(fold).collect::<Vec<_>>()).is_empty()
+        !self.0.is_empty() && !find(&self.0, &s.chars().collect::<Vec<_>>(), true).is_empty()
+    }
+    /// Whether it says any of them, also inside a word or with other spaces: for what is covered as a whole.
+    pub fn within(&self, s: &str) -> bool {
+        if self.0.is_empty() {
+            return false;
+        }
+        let close = |v: &[char]| v.iter().copied().filter(|c| *c != ' ').collect::<Vec<_>>();
+        let v: Vec<Vec<char>> = self.0.iter().map(|s| close(s)).collect();
+        !find(&v, &close(&letters(s)), false).is_empty()
     }
     /// For what goes in the file without being seen: whether it has any word of them, even inside another.
     pub fn touch(&self, s: &str) -> bool {
         if s.trim().is_empty() {
             return false;
         }
-        let f: String = s.chars().map(fold).collect();
-        self.1.len() > MAX_WORDS || self.are_in(s) || self.1.iter().any(|w| f.contains(w))
+        let f: String = letters(s).into_iter().collect();
+        self.1.len() > MAX_WORDS || self.within(s) || self.1.iter().any(|w| f.contains(w))
+    }
+    /// The same for an address, also with its `%20` as what they are.
+    pub fn touch_link(&self, s: &str) -> bool {
+        self.touch(s) || self.touch(&unescaped(s))
     }
     /// The text without them.
     pub fn clean(&self, s: &str) -> String {
         let c: Vec<char> = s.chars().collect();
         let mut o = String::new();
         let mut from = 0;
-        for (a, b) in self.find(&c.iter().map(|c| fold(*c)).collect::<Vec<_>>()) {
+        for (a, b) in find(&self.0, &c, true) {
             o.extend(&c[from..a]);
             o.push_str(BLOCK);
             from = b;
@@ -179,9 +203,11 @@ pub fn redact(d: &Document) -> Redacted {
     }
     let f = &mut doc.field_data;
     for s in [&mut f.title, &mut f.subject, &mut f.author] {
-        *s = w.secrets.clean(s);
+        if w.secrets.touch(s) {
+            *s = BLOCK.into();
+        }
     }
-    f.path = f.path.take().map(|p| w.secrets.clean(&p).into());
+    f.path = f.path.take().map(|p| if w.secrets.touch(&p) { BLOCK.into() } else { p });
     Redacted { doc, covered: w.covered, secrets: w.secrets }
 }
 
@@ -221,12 +247,12 @@ impl Walk {
         let mut said: Vec<char> = vec![];
         for t in &p.chunks {
             match &t.content {
-                RunContent::Text(s) => said.extend(s.chars().map(fold)),
+                RunContent::Text(s) => said.extend(s.chars()),
                 RunContent::Tab | RunContent::LineBreak => said.push(' '),
                 _ => said.push('\u{1}'),
             }
         }
-        let hits = self.secrets.find(&said);
+        let hits = find(&self.secrets.0, &said, true);
         let mut next = hits.iter().peekable();
         let mut covered = |i: usize| {
             while next.next_if(|h| h.1 <= i).is_some() {}
@@ -236,10 +262,10 @@ impl Walk {
         let mut hidden: Option<(Arc<PropC>, usize)> = None;
         let mut i = 0;
         for mut t in std::mem::take(&mut p.chunks) {
-            let whole = all || is_marked(&t.prop);
+            let whole = all || is_marked(&t.prop) || matches!(&t.content, RunContent::Equation(e) if self.secrets.within(&e.text()));
             let clean = {
                 let q = &t.prop;
-                let link = q.link.as_ref().filter(|l| !whole && !self.secrets.touch(l) && !self.secrets.touch(&unescaped(l))).cloned();
+                let link = q.link.as_ref().filter(|l| !whole && !self.secrets.touch_link(l)).cloned();
                 if link != q.link || q.comment.is_some() || q.change.is_some() || is_marked(q) {
                     Arc::new(PropC { link, comment: None, change: None, background: q.background.filter(|c| *c != MARK), ..(**q).clone() })
                 } else {
@@ -314,13 +340,13 @@ impl Walk {
     }
     fn drawing(&mut self, d: &mut Drawing, depth: usize) {
         let said = match d {
-            Drawing::Chart(c) => Some(format!("{c:?}")),
+            Drawing::Chart(c) => Some(undebugged(&format!("{c:?}"))),
             Drawing::Label(l) => Some(l.text.clone()),
             Drawing::Stub(s) => Some(s.clone()),
             Drawing::Art(a) => a.warp.as_ref().map(|w| w.lines.iter().map(|l| l.iter().map(|p| p.text.as_str()).collect::<String>()).collect::<Vec<_>>().join("\n")),
             _ => None,
         };
-        if depth > MAX_DEPTH || said.is_some_and(|s| self.secrets.are_in(&s)) {
+        if depth > MAX_DEPTH || said.is_some_and(|s| self.secrets.within(&s)) {
             self.covered += 1;
             *d = black();
             return;
@@ -345,6 +371,18 @@ impl Walk {
 fn black() -> Drawing {
     Drawing::Rect { blocks: vec![], background: Some(0), border: None, margin: [0.; 4], vertical: Vertical::Top, ellipse: false }
 }
+/// Without the `\u{ad}` that debugging writes for what cannot be seen.
+fn undebugged(s: &str) -> String {
+    let mut o = String::new();
+    let mut rest = s;
+    while let Some((a, b)) = rest.split_once("\\u{") {
+        o.push_str(a);
+        let (code, after) = b.split_once('}').unwrap_or((b, ""));
+        o.extend(u32::from_str_radix(code, 16).ok().and_then(char::from_u32));
+        rest = after;
+    }
+    o + rest
+}
 /// An address with its `%20` as what they are.
 fn unescaped(s: &str) -> String {
     let b = s.as_bytes();
@@ -363,7 +401,7 @@ fn clean_image(d: &mut Arc<Vec<u8>>) {
         *d = Arc::new(b);
     }
 }
-fn clean_jpeg(b: &[u8]) -> Option<Vec<u8>> {
+pub fn clean_jpeg(b: &[u8]) -> Option<Vec<u8>> {
     if !b.starts_with(&[0xFF, 0xD8]) {
         return None;
     }
@@ -386,9 +424,17 @@ fn clean_jpeg(b: &[u8]) -> Option<Vec<u8>> {
             let next = b[end..].windows(2).position(|w| w[0] == 0xFF && !matches!(w[1], 0 | 0xD0..=0xD7 | 0xFF));
             end = next.map_or(b.len(), |n| end + n);
         }
-        // What is needed to see it well: JFIF, the colour profile and Adobe's colour model.
-        if !matches!(kind, 0xE1 | 0xE3..=0xED | 0xEF | 0xFE) {
-            o.extend(&b[i..end]);
+        // What is needed to see it well: JFIF, but not the thumbnail it may have, of the photo before
+        // it was edited; the colour profile and Adobe's colour model.
+        match kind {
+            0xE0 if b[i + 4..end].starts_with(b"JFIF\0") && end >= i + 18 => {
+                o.extend([0xFF, 0xE0, 0, 16]);
+                o.extend(&b[i + 4..i + 16]);
+                o.extend([0, 0]);
+            }
+            0xE2 if b[i + 4..end].starts_with(b"ICC_PROFILE\0") => o.extend(&b[i..end]),
+            0xE0..=0xED | 0xEF | 0xFE => {}
+            _ => o.extend(&b[i..end]),
         }
         i = end;
     }
@@ -431,13 +477,53 @@ mod tests {
         assert_eq!(s.0.len(), 1);
         assert_eq!(s.clean("Contrato de ANA\u{a0}ruiz."), "Contrato de XXXXXXXX.");
         assert!(s.touch("https://a.es/anaruíz") && !s.touch("Ana") && !s.touch(" "));
-        assert!(!s.are_in("Mariana Ruiz") && s.are_in(&unescaped("mailto:ana%20ruiz@a.es")));
-        let jpeg = [&[0xFF, 0xD8, 0xFF, 0xE0, 0, 3, 7][..], &[0xFF, 0xE1, 0, 5, b'A', b'n', b'a'], &[0xFF, 0xFE, 0, 3, 9], &[0xFF, 0xDA, 1, 2, 3]].concat();
-        assert_eq!(clean_jpeg(&jpeg).unwrap(), [0xFF, 0xD8, 0xFF, 0xE0, 0, 3, 7, 0xFF, 0xDA, 1, 2, 3]);
-        assert_eq!(clean_jpeg(&jpeg[..12]).unwrap(), [0xFF, 0xD8, 0xFF, 0xE0, 0, 3, 7]);
+        assert!(!s.are_in("Mariana Ruiz") && s.touch_link("mailto:ana%20ruiz@a.es"));
+        let jfif = |t: [u8; 2]| [&[0xFF, 0xE0, 0, if t[0] > 0 { 19 } else { 16 }][..], b"JFIF\0", &[1, 2, 0, 0, 1, 0, 1], &t, if t[0] > 0 { b"Ana" } else { b"" }].concat();
+        let profile = [&[0xFF, 0xE2, 0, 15][..], b"ICC_PROFILE\0", &[1]].concat();
+        let jpeg = [
+            &[0xFF, 0xD8][..], &jfif([1, 1]), &[0xFF, 0xE0, 0, 10], b"JFXX\0Ana", &[0xFF, 0xE1, 0, 5], b"Ana", &[0xFF, 0xE2, 0, 9], b"MPF\0Ana", &profile,
+            &[0xFF, 0xFE, 0, 3, 9, 0xFF, 0xDA, 1, 2, 3],
+        ].concat();
+        assert_eq!(clean_jpeg(&jpeg).unwrap(), [&[0xFF, 0xD8][..], &jfif([0, 0]), &profile, &[0xFF, 0xDA, 1, 2, 3]].concat());
+        assert_eq!(clean_jpeg(&jpeg[..12]).unwrap(), [0xFF, 0xD8]);
         assert!(clean_jpeg(b"\x89PNG").is_none());
         // Two scans, and what a phone leaves after the end.
         let two = [&[0xFF, 0xD8, 0xFF, 0xDA, 0, 2, 8, 0xFF, 0, 0xFF, 0xD0, 9, 0xFF, 0xDA, 0, 2, 7, 0xFF, 0xD9][..], b"Ana"].concat();
         assert_eq!(clean_jpeg(&two).unwrap(), two[..two.len() - 3]);
+    }
+
+    #[test]
+    fn found_however_it_is_written() {
+        let s = Secrets::new(["(Quintanilla),", "Jose\u{301} Pe\u{301}rez", "山田", "\u{AD}", "¡!"]);
+        for t in ["Quinta\u{AD}nilla", "QUINTA\u{200B}NILLA.", "José  Pérez", "jose\u{A0}perez", "J\u{2060}osé Pe\u{301}rez", "ｑｕｉｎｔａｎｉｌｌａ", "会社の山田さん"] {
+            assert!(s.are_in(t), "{t:?}");
+        }
+        for t in ["Quintanillas", "José Pérezoso", "山本田", "Jose", ""] {
+            assert!(!s.are_in(t), "{t:?}");
+        }
+        assert!(s.within("laquintanillas") && s.within("JoséPérez") && !s.within("quintana"));
+        // With its accent, that does not stay behind.
+        assert_eq!(s.clean("a José Pe\u{301}rez\u{301}: Quintanilla"), "a XXXXXXXX: XXXXXXXX");
+        assert_eq!(places("a\u{AD}n\u{301}a, Ana y mañana", "ana"), [(0, 7), (9, 12), (16, 20)]);
+        assert!(places("abc", "\u{AD} ").is_empty());
+        assert_eq!(undebugged(r"Qu\u{ad}in\u{x}"), "Qu\u{AD}in");
+    }
+    #[test]
+    fn equations_and_charts() {
+        let e = editor_with(&format!(
+            r#"<w:p><w:r>{M}<w:t>Zoraida</w:t></w:r><m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:r><m:t>xzoraida</m:t></m:r></m:oMath><m:oMath xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"><m:r><m:t>y+1</m:t></m:r></m:oMath></w:p>"#
+        ));
+        let count = |d: &Document| {
+            let mut n = 0;
+            every(d, &mut |p| n += p.chunks.iter().filter(|t| matches!(t.content, RunContent::Equation(_))).count());
+            n
+        };
+        assert_eq!((count(&e.doc), count(&redact(&e.doc).doc)), (2, 1));
+        let mut w = Walk { secrets: Secrets::new(["zoraida"]), covered: 0, notes: HashSet::new() };
+        for (d, gone) in [(Drawing::Stub("ventasZoraida2".into()), true), (Drawing::Stub("ventas".into()), false)] {
+            let mut d = d;
+            w.drawing(&mut d, 0);
+            assert_eq!(matches!(d, Drawing::Rect { .. }), gone);
+        }
     }
 }

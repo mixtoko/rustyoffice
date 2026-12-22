@@ -1,9 +1,9 @@
 //! Marks of what a redacted copy will cover: put them, take them away, find them.
 use super::*;
-use crate::redact::{every, is_marked, MARK};
+use crate::redact::{every, is_marked, places, MARK};
 
 /// More places than these are not marked at once.
-const MAX_PLACES: usize = 20_000;
+pub const MAX_PLACES: usize = 20_000;
 
 impl Editor {
     /// What is marked, in order.
@@ -45,8 +45,7 @@ impl Editor {
     }
     /// Marks every place that says a text, in one step. Returns how many there are.
     pub fn mark_redactions(&mut self, sel: Selection, text: &str) -> R<(Selection, usize)> {
-        let want: Vec<char> = text.trim().chars().flat_map(char::to_lowercase).collect();
-        if want.is_empty() {
+        if text.trim().is_empty() {
             return Err("escribe el texto que hay que censurar".into());
         }
         let mut v: Vec<Selection> = vec![];
@@ -54,20 +53,10 @@ impl Editor {
             if p.id == 0 || v.len() >= MAX_PLACES {
                 return;
             }
-            // Each letter with where it comes from, as making it lowercase may change its length.
-            let s = p.logical();
-            let c: Vec<(char, usize, usize)> = s.char_indices().flat_map(|(i, c)| c.to_lowercase().map(move |l| (if l.is_whitespace() { ' ' } else { l }, i, i + c.len_utf8()))).collect();
-            let mut i = 0;
-            while i + want.len() <= c.len() {
-                if c[i..i + want.len()].iter().zip(&want).all(|(a, b)| a.0 == if b.is_whitespace() { ' ' } else { *b }) {
-                    let at = |i: usize| TextPos { p: p.id, i: i as u32 };
-                    v.push((at(c[i].1), at(c[i + want.len() - 1].2)));
-                    i += want.len();
-                } else {
-                    i += 1;
-                }
-            }
+            let at = |i: usize| TextPos { p: p.id, i: i as u32 };
+            v.extend(places(&p.logical(), text).into_iter().map(|(a, b)| (at(a), at(b))));
         });
+        v.truncate(MAX_PLACES);
         let n = v.len();
         if n == 0 {
             return Err("ese texto no está en el documento".into());
@@ -97,7 +86,7 @@ mod tests {
         let mut e = editor_with("<w:p><w:r><w:t>Ana y Eva</w:t></w:r></w:p><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r><w:r><w:t>NA dice</w:t></w:r></w:p>");
         let s = (e.start(), e.start());
         assert!(e.toggle_redaction(s).is_err() && e.mark_redactions(s, "Luis").is_err() && e.clear_redactions(s).is_err());
-        assert_eq!(e.mark_redactions(s, " ana").unwrap().1, 2);
+        assert_eq!(e.mark_redactions(s, " ána").unwrap().1, 2);
         let at = |p: u32, a, b| (TextPos { p, i: a }, TextPos { p, i: b });
         let (p, q) = (e.ids[0], e.ids[1]);
         assert_eq!(e.redaction_marks(), [at(p, 0, 3), at(q, 0, 3)]);

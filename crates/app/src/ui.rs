@@ -1040,6 +1040,7 @@ impl App {
                     None => {
                         self.following = After::Nothing;
                         self.wants_pdf = false;
+                        self.forget_export();
                         None
                     }
                 }
@@ -1938,7 +1939,10 @@ impl App {
             Action::PrintEnd(t, stop) => return self.print_end(t, stop),
             Action::DontSave(t) => return self.dont_save(t),
             Action::Overwrite => return self.overwrite(),
-            Action::Cancelled => self.following = After::Nothing,
+            Action::Cancelled => {
+                self.following = After::Nothing;
+                self.forget_export();
+            }
             Action::ExportPdf => return self.request_pdf(),
             Action::Print => self.print(),
             Action::Present => return self.present(false),
