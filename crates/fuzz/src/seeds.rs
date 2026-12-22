@@ -344,6 +344,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(slicers());
     v.extend(timeline());
     v.extend(links());
+    v.extend(controls());
     v.extend(pivot_groups());
     v.extend(pivot_values());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
@@ -637,6 +638,20 @@ fn timeline() -> Vec<Vec<u8>> {
     e.bytes(&l).into_iter().collect()
 }
 
+/// Check boxes, options, lists and bars over the cells: XLSX and ODS.
+pub fn controls() -> Vec<Vec<u8>> {
+    let mut q = spreadsheet::blank::template("Hoja1");
+    let Some(s) = q.part("xl/worksheets/sheet1.xml").ok().and_then(|b| String::from_utf8(b).ok()) else { return vec![] };
+    let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    q.set("xl/worksheets/sheet1.xml", s.replace("</worksheet>", &format!("<legacyDrawing xmlns:r=\"{r}\" r:id=\"v\"/><controls xmlns:r=\"{r}\"><control shapeId=\"0\" r:id=\"c\"/></controls></worksheet>")).into_bytes());
+    q.set("xl/worksheets/_rels/sheet1.xml.rels", format!("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"v\" Type=\"{r}/vmlDrawing\" Target=\"../drawings/v.vml\"/><Relationship Id=\"c\" Type=\"{r}/ctrlProp\" Target=\"../ctrlProps/c.xml\"/></Relationships>").into_bytes());
+    q.set("xl/ctrlProps/c.xml", b"<formControlPr xmlns=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/main\" objectType=\"CheckBox\" checked=\"Checked\" fmlaLink=\"$D$4\"/>".to_vec());
+    let shapes: String = ["Checkbox", "Radio", "Radio", "GBox", "Drop", "List", "Spin", "Scroll", "Button", "Label"].iter().enumerate().map(|(i, k)| format!("<v:shape id=\"_x0000_s{i}\"><v:textbox><div>{k}<br></div></v:textbox><x:ClientData ObjectType=\"{k}\"><x:Anchor>1, 2, {i}, 3, 3, 4, {}, 5</x:Anchor><x:FmlaLink>Hoja1!$D${}</x:FmlaLink><x:FmlaRange>$A$1:$A$3</x:FmlaRange><x:Sel>2</x:Sel><x:Checked>1</x:Checked><x:Val>3</x:Val><x:Max>9</x:Max></x:ClientData></v:shape>", i + 1, i + 1)).collect();
+    q.set("xl/drawings/v.vml", format!("<xml xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:x=\"urn:schemas-microsoft-com:office:excel\">{shapes}</xml>").into_bytes());
+    let Ok(xlsx) = q.write() else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).ok().map(|c| c.bytes);
+    ods.into_iter().chain([xlsx]).collect()
+}
 /// Formulas that read other workbooks, with what is kept of them, and pictures in the headers:
 /// XLSX and ODS.
 pub fn links() -> Vec<Vec<u8>> {

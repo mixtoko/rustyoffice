@@ -47,6 +47,8 @@ pub(super) enum Tool {
     /// A button of a slicer: the object and its place.
     Slicer(u16, u16),
     ClearSlicer(u16),
+    /// A check box, an option or a button over the cells.
+    Control(u16),
     /// Its buttons, a view up or down.
     ScrollSlicer(u16, bool),
     /// The settings of the slicer that is chosen.
@@ -195,6 +197,7 @@ impl App {
             Tool::TimeLevel(n, k) => self.time_level(n as usize, k),
             Tool::Slicer(n, k) => self.slicer_click(n as usize, k as usize),
             Tool::ClearSlicer(n) => self.clear_slicer(n as usize),
+            Tool::Control(n) => self.press_control(n as usize),
             Tool::SlicerSettings => self.open_slicer_settings(),
             Tool::ScrollSlicer(n, down) => {
                 if let Some(v) = self.sheet_view() {
