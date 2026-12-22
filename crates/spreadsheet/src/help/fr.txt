@@ -151,8 +151,8 @@ BINOM.DIST|nb_succès;essais;probabilité_succès;cumulative|Loi binomiale.
 BINOMDIST|nb_succès;essais;probabilité_succès;cumulative|Loi binomiale.
 POISSON.DIST|x;moyenne;cumulative|Loi de Poisson.
 POISSON|x;moyenne;cumulative|Loi de Poisson.
-EXPON.DIST|x;fonction;cumulative|Loi exponentielle.
-EXPONDIST|x;fonction;cumulative|Loi exponentielle.
+EXPON.DIST|x;lambda;cumulative|Loi exponentielle.
+EXPONDIST|x;lambda;cumulative|Loi exponentielle.
 CONFIDENCE.NORM|alpha;écart_type;taille_échantillon|Marge de l'intervalle de confiance de la moyenne.
 CONFIDENCE|alpha;écart_type;taille_échantillon|Marge de l'intervalle de confiance de la moyenne.
 VLOOKUP|valeur_cherchée;table_matrice;n°_colonne;[valeur_proche]|Cherche dans la première colonne et renvoie la valeur de la même ligne (FAUX : valeur exacte).
@@ -493,7 +493,7 @@ BITLSHIFT|nombre;décalage|Décale les bits vers la gauche.
 BITRSHIFT|nombre;décalage|Décale les bits vers la droite.
 COMPLEX|partie_réelle;partie_imaginaire;[suffixe]|Nombre complexe à partir de ses deux parties.
 DELTA|nombre1;[nombre2]|1 si les deux nombres sont égaux, 0 sinon.
-GESTEP|nombre;[pas]|1 si le nombre atteint le seuil, 0 sinon.
+GESTEP|nombre;[seuil]|1 si le nombre atteint le seuil, 0 sinon.
 ERF|limite_inf;[limite_sup]|Fonction d'erreur entre deux limites.
 ERF.PRECISE|x|Fonction d'erreur entre zéro et la limite.
 ERFC|x|Fonction d'erreur complémentaire.

@@ -151,8 +151,8 @@ BINOM.DIST|núm_èxits;assajos;probabilitat_èxit;acumulada|Distribució binomia
 BINOMDIST|núm_èxits;assajos;probabilitat_èxit;acumulada|Distribució binomial.
 POISSON.DIST|x;mitjana;acumulada|Distribució de Poisson.
 POISSON|x;mitjana;acumulada|Distribució de Poisson.
-EXPON.DIST|x;funció;acumulada|Distribució exponencial.
-EXPONDIST|x;funció;acumulada|Distribució exponencial.
+EXPON.DIST|x;lambda;acumulada|Distribució exponencial.
+EXPONDIST|x;lambda;acumulada|Distribució exponencial.
 CONFIDENCE.NORM|alfa;desv_estàndard;mida_mostra|Marge de l'interval de confiança de la mitjana.
 CONFIDENCE|alfa;desv_estàndard;mida_mostra|Marge de l'interval de confiança de la mitjana.
 VLOOKUP|valor_cercat;matriu_taula;índex_columna;[cerca_aproximada]|Cerca a la primera columna i retorna el valor de la mateixa fila (FALS: coincidència exacta).
@@ -493,7 +493,7 @@ BITLSHIFT|nombre;desplaçament|Desplaça els bits a l'esquerra.
 BITRSHIFT|nombre;desplaçament|Desplaça els bits a la dreta.
 COMPLEX|part_real;part_imaginària;[sufix]|Nombre complex a partir de les seves dues parts.
 DELTA|nombre1;[nombre2]|1 si els dos nombres són iguals, 0 si no.
-GESTEP|nombre;[pas]|1 si el nombre arriba al llindar, 0 si no.
+GESTEP|nombre;[llindar]|1 si el nombre arriba al llindar, 0 si no.
 ERF|límit_inferior;[límit_superior]|Funció d'error entre dos límits.
 ERF.PRECISE|x|Funció d'error entre zero i el límit.
 ERFC|x|Funció d'error complementària.

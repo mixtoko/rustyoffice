@@ -151,8 +151,8 @@ BINOM.DIST|Erfolge;Versuche;Erfolgswahrscheinlichkeit;Kumuliert|Binomialverteilu
 BINOMDIST|Erfolge;Versuche;Erfolgswahrscheinlichkeit;Kumuliert|Binomialverteilung.
 POISSON.DIST|x;Mittelwert;Kumuliert|Poisson-Verteilung.
 POISSON|x;Mittelwert;Kumuliert|Poisson-Verteilung.
-EXPON.DIST|x;Funktion;Kumuliert|Exponentialverteilung.
-EXPONDIST|x;Funktion;Kumuliert|Exponentialverteilung.
+EXPON.DIST|x;Lambda;Kumuliert|Exponentialverteilung.
+EXPONDIST|x;Lambda;Kumuliert|Exponentialverteilung.
 CONFIDENCE.NORM|Alpha;Standardabweichung;Umfang_Stichprobe|Halbe Breite des Konfidenzintervalls für den Mittelwert.
 CONFIDENCE|Alpha;Standardabweichung;Umfang_Stichprobe|Halbe Breite des Konfidenzintervalls für den Mittelwert.
 VLOOKUP|Suchwert;Tabellenmatrix;Spaltenindex;[Bereichssuche]|Sucht in der ersten Spalte und gibt den Wert aus derselben Zeile zurück (FALSCH: genaue Übereinstimmung).
@@ -493,7 +493,7 @@ BITLSHIFT|Zahl;Verschiebung|Verschiebt die Bits nach links.
 BITRSHIFT|Zahl;Verschiebung|Verschiebt die Bits nach rechts.
 COMPLEX|Realteil;Imaginärteil;[Suffix]|Komplexe Zahl aus ihren beiden Teilen.
 DELTA|Zahl1;[Zahl2]|1, wenn beide Zahlen gleich sind, sonst 0.
-GESTEP|Zahl;[Schritt]|1, wenn die Zahl den Schwellenwert erreicht, sonst 0.
+GESTEP|Zahl;[Schwellenwert]|1, wenn die Zahl den Schwellenwert erreicht, sonst 0.
 ERF|Untergrenze;[Obergrenze]|Fehlerfunktion zwischen zwei Grenzen.
 ERF.PRECISE|x|Fehlerfunktion zwischen null und der Grenze.
 ERFC|x|Komplementäre Fehlerfunktion.

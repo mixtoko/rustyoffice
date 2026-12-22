@@ -151,8 +151,8 @@ BINOM.DIST|num_successi;prove;probabilità_successo;cumulativa|Distribuzione bin
 BINOMDIST|num_successi;prove;probabilità_successo;cumulativa|Distribuzione binomiale.
 POISSON.DIST|x;media;cumulativa|Distribuzione di Poisson.
 POISSON|x;media;cumulativa|Distribuzione di Poisson.
-EXPON.DIST|x;funzione;cumulativa|Distribuzione esponenziale.
-EXPONDIST|x;funzione;cumulativa|Distribuzione esponenziale.
+EXPON.DIST|x;lambda;cumulativa|Distribuzione esponenziale.
+EXPONDIST|x;lambda;cumulativa|Distribuzione esponenziale.
 CONFIDENCE.NORM|alfa;dev_standard;dim_campione|Margine dell'intervallo di confidenza per la media.
 CONFIDENCE|alfa;dev_standard;dim_campione|Margine dell'intervallo di confidenza per la media.
 VLOOKUP|valore_cercato;matrice_tabella;indice_colonna;[ricerca_approssimata]|Cerca nella prima colonna e restituisce il valore della stessa riga (FALSO: corrispondenza esatta).
@@ -493,7 +493,7 @@ BITLSHIFT|numero;spostamento|Sposta i bit a sinistra.
 BITRSHIFT|numero;spostamento|Sposta i bit a destra.
 COMPLEX|parte_reale;parte_immaginaria;[suffisso]|Numero complesso dalle sue due parti.
 DELTA|numero1;[numero2]|1 se i due numeri sono uguali, 0 se non lo sono.
-GESTEP|numero;[passo]|1 se il numero raggiunge la soglia, 0 se non la raggiunge.
+GESTEP|numero;[soglia]|1 se il numero raggiunge la soglia, 0 se non la raggiunge.
 ERF|limite_inf;[limite_sup]|Funzione di errore tra due limiti.
 ERF.PRECISE|x|Funzione di errore tra zero e il limite.
 ERFC|x|Funzione di errore complementare.
