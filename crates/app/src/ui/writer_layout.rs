@@ -18,6 +18,7 @@ mod index_ui;
 mod references;
 mod hyphen_ui;
 mod table_tools;
+mod table_look;
 mod autotext;
 mod drag_text;
 mod table_size;
@@ -100,7 +101,9 @@ pub(super) enum Am {
     ShapeText,
     DeleteObject,
     ShapesMenu,
+    /// A shape with its data in a dialog, or drawn on the page.
     Shape(u8),
+    Draw(u8),
     // Tables.
     TableBefore(bool),
     Merge,
@@ -209,6 +212,7 @@ pub(super) struct WriterLayout {
     dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
     drag_obj: Option<objects::ObjectDrag>,
+    pen: Option<objects::Pen>,
     autotext: Option<autotext::Entries>,
     column: Option<tables::Column>,
     /// Formatting marks are shown; `None` until a document is seen.
@@ -396,6 +400,7 @@ impl App {
             Key::F7 if m.ctrl => self.typography_order(Am::Thesaurus),
             Key::Delete | Key::Backspace if self.object_selected() => self.object_cmd(Am::DeleteObject),
             Key::Esc if self.writer_layout.ruler.dragging() => self.ruler_cancel(),
+            Key::Esc | Key::Enter if self.draws_shape() => self.leave_pen(k == Key::Enter),
             Key::Esc if self.object_selected() => self.writer_layout.object = None,
             _ => {
                 // Typing goes back to the text.

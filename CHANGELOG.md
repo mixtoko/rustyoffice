@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- The table styles that a presentation brings can be chosen for its other tables.
 - Charts pasted from another program, and charts or SmartArt copied again before saving (also by duplicating their slide), are saved as what they are: PowerPoint could call the presentation damaged. Those saved by 0.4.4 or before are put right when they are saved again.
 - The alternative text and the title of a group are kept between ODP and PPTX.
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
@@ -34,8 +35,18 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Arrange greys out what needs a shape chosen, or a group.
 - Printed notes have the number of their slide, not that of the sheet.
 - Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
+- Header and Footer opened from the title slide shows the footer of the others, instead of an empty one that took it off all of them.
+- Pictures mirrored in LibreOffice open mirrored; saved in ODP they stay so, and pictures put in a placeholder keep what was cropped of them.
+- Tab stops of the text are kept between ODP and PPTX, and those that centre it or align it to the right are followed.
+- Fills with a pattern of dots, checks or bricks go to ODP as they are, instead of as a plain colour. In LibreOffice the footers of an ODP no longer have a blue box, nor the charts a white one, and the slide number is seen.
+- Moving to another slide with the keys leaves only that one chosen: Delete could take all those chosen before.
+- Changing the design keeps the text of the right column at the right when a picture or a video has the left one, a chart inserted under a title no longer covers it, and connectors leave turned shapes by the right side.
+- Fills repeated over the background of a slide (textures and patterns) are drawn repeated.
 
 ### In every app
+- Autocorrect no longer puts a capital after an ellipsis, where the sentence may go on.
+- Emoji are drawn in colours, with their skin tones, if the system has a font for them: some came out as an odd black sign.
+- Tools > Change Keyboard Shortcuts: search a command by its name, press the shortcut it should have (it says so if another command has it), take it away or put all of them back as they were. It applies at once to every open window, and menus and tooltips show the shortcuts in force.
 - Closing while a PDF is being exported, a mail merge is under way or a document is being signed asks first, and can wait for it to finish; if it fails, the document stays open and says why.
 - Several windows of the same program (Window > New Window), without starting it again: the Window menu lists them and goes from one to another. A document can be moved to another window, or to a new one, from that menu or from its tab. A file is open in one window only; opening it again shows that window. Quitting asks about the changes of all of them first, and cancelling leaves every window as it was.
 - The fonts embedded in a presentation, drawing or PDF leave the memory when it is closed: they stayed in it for as long as the program was open.
@@ -58,6 +69,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Sheets saved as ODS keep the height of their rows, also when they come back to XLSX: they came out lower, and charts one under another overlapped. Sheets whose rows are hidden by default keep them hidden.
 - A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
 - In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
+- A protected document exported to a PDF with a password of its own no longer says that it goes without one.
+- Typing the first letters of an option chooses it in the lists of the dialogs.
 - Buttons that only show a sign (close a tab, zoom, new sheet, tab stops of the ruler, name box) say what they do under the mouse.
 - Texts that were cut, covered or too faint in some languages, in dark mode or in small windows can be read whole: dialogs, the print preview, templates, the box to find and replace, and menu entries that are off.
 - Without a window (`--screenshot`, `--convert`…) nothing outside the program is touched: no file dialogs, downloads, printing, mail or other programs.
@@ -69,9 +82,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- Shift+F11 inserts a sheet, as the menu and the help said.
 - A picture in the header or footer of the pages (Header and Footer > Picture…), with its size: a logo, for instance. The ones of Excel files are seen and printed too. ODS keeps one in each header and footer.
 - Check boxes, option buttons, lists, bars and buttons over the cells are drawn and printed, and a click on a check box or an option changes its cell. Buttons run nothing: macros are never run. Kept in XLSX and ODS.
 - Formulas can read other workbooks: `='[prices.xlsx]Sheet1'!B2`, or as LibreOffice writes them. A file shows the values it was saved with and never opens another one by itself; Edit > Links to Other Workbooks updates them, changes where they lead or turns them into values. Workbooks of the network are not read. Kept in XLSX and ODS.
+- Dates and amounts filled with Fill > Series, Ctrl+D, Ctrl+J or Ctrl and the handle widen their column, as those of the handle did, and do not come out as ####.
+- Charts of columns that are not together, chosen with Ctrl, as long as they have the same rows; the box with the name of the cell also takes several ranges («A1:A9;D1:D9»).
+- Insert > Chart on a pivot table makes a pivot chart, and those with several fields in columns name their series and leave out subtotals.
 - Find and replace can look in all the sheets of the workbook (Alt+S); what is replaced in them is undone in one step.
 - Importing a CSV: texts of fixed width, cut where you say, and a list of types for each column with "Number", that reads 007, 1.234,50- or (12,50). Dates may come without separators (20261231) or with a time.
 - Lists of your own for the fill handle and for sorting (Tools > Preferences > Fill lists).
@@ -128,10 +145,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
+- What is typed in a document that was just opened goes in where the text begins, and Ctrl+End to its end: it was lost without a click first.
+- What is written after a check box of a form keeps the font of the text.
+- Table styles (Table > Table Style): those the document brings and 30 of Word's, in the colours of its theme, chosen from a sample, with header row, total row, first and last column and bands. Rows added later get the look of their place. They are saved in DOCX as real styles, and in ODT as the look of each cell. They replace AutoFormat.
 - User fields and properties of the document: a name with its value, shown wherever it is put, which changes everywhere at once (Insert > Fields > User Fields and Properties…). Those of DOCX (`DOCVARIABLE`, `DOCPROPERTY`) and of LibreOffice are read and written, instead of becoming plain text in ODT.
 - Conditional text in letters: one text or another depending on the data of each record (Insert > Fields > Conditional Text…). Word's `IF` fields, also one inside another, are now followed when merging; in ODT they are LibreOffice's conditional text. Conditions that Word does not have are kept as they are.
 - Deleting a field that has others in its instruction no longer leaves their text behind.
 - Citations and bibliography in ISO 690 (first element and date), MLA (9th edition), Chicago (author-date, 18th edition) and Harvard (Anglia), besides APA and IEEE. Documents of Word that use them are now updated instead of left as they were, and ODT keeps the style.
+- Shapes, lines and text boxes are drawn on the page by dragging (Insert > Shape and Insert > Text Box), or put with their usual size with a click; Enter gives their measures instead.
 - Frames of Word (`w:framePr`: the address of a letter or an envelope, the page number of a header) are drawn where they say, with the text around them, instead of among the paragraphs, and are saved in ODT as text boxes.
 - The page styles of an ODT keep their names when it is saved, instead of becoming «Standard».
 - Works of the same author and year are told apart with a letter (2021a, 2021b), also in APA.

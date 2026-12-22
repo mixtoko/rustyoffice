@@ -605,6 +605,8 @@ pub struct App {
     help_keys: &'static str,
     /// Spanish with LibreOffice's shortcuts; `None` until the settings are read.
     libre_keys: std::cell::Cell<Option<bool>>,
+    /// The user's own, and the dialog that waits for one.
+    own_keys: keys::State,
     compose: compose::State,
     /// What was copied here: source tab, cells and sheet.
     internal: Option<(u64, ::spreadsheet::edit::Clipboard, usize)>,
@@ -841,6 +843,7 @@ impl App {
             help_box: None,
             help_keys: "",
             libre_keys: Default::default(),
+            own_keys: Default::default(),
             compose: Default::default(),
             internal: None,
             chart_copy: None,
@@ -2204,6 +2207,7 @@ impl App {
                         Cursor::Cell
                     }
                 }
+                Some(View::Word(_)) if self.draws_shape() => Cursor::Crosshair,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
                 Some(View::Word(v)) if v.link_at(x, y).is_some() => Cursor::Hand,
                 Some(View::Word(v)) if v.over_text(x, y) => Cursor::Text,
@@ -2651,6 +2655,11 @@ impl App {
             return self.show_key(k, m);
         }
         self.layout_before(self.is_typing(k, m));
+        let (k, m, text) = match self.own_key(k, m) {
+            keys::Own::Not => (k, m, text),
+            keys::Own::Key(k, m) => (k, m, None),
+            keys::Own::Done(r) => return r,
+        };
         if let Some(r) = self.shared_panel_key(k, m, text) {
             return r;
         }

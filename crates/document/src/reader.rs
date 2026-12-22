@@ -1476,12 +1476,13 @@ impl Document {
             }
             x.ok()
         };
-        let est = read(q, "styles", "los estilos");
+        // Without a part of styles, those that come without a name.
+        let est = read(q, "styles", "los estilos").or_else(|| extra.get("").cloned());
         let num = read(q, "numbering", "las listas");
         let aj = read(q, "settings", "los ajustes");
         let mut origin = HashMap::new();
         let mut note_gap = None;
-        let mut notes_rels = [HashMap::new(), HashMap::new()];
+        let mut notes_rels = [Default::default(), Default::default()];
         for (i, t) in ["footnotes", "endnotes"].iter().enumerate() {
             let Some(x) = read(q, t, "las notas") else { continue };
             notes_rels[i] = de(t).map(|p| q.relationships(&p)).unwrap_or_default();

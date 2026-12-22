@@ -2166,8 +2166,6 @@ Zona de separación (cm)	Zone de coupure (cm)
 Opciones de separación silábica…	Options de coupure des mots…
 Actualizar fórmulas	Actualiser les formules
 Ancho (cm; vacío: automático)	Largeur (cm ; vide : automatique)
-Autoformato de tabla	AutoFormat de tableau
-Autoformato de tabla…	AutoFormat de tableau…
 Dividir tabla	Scinder le tableau
 Formato del número	Format de nombre
 Fórmula…	Formule…
@@ -4100,3 +4098,33 @@ Fecha (MDA)	Date (MJA)
 ese archivo está abierto en otra ventana	ce fichier est ouvert dans une autre fenêtre
 Láser	Laser
 ✓ Láser	✓ Laser
+Cambiar…	Modifier…
+Asignar	Attribuer
+Cambiar los atajos de teclado	Modifier les raccourcis clavier
+Cambiar los atajos de teclado…	Modifier les raccourcis clavier…
+Como de fábrica	Réinitialiser
+Todos como de fábrica	Tout réinitialiser
+Esa tecla no puede ser un atajo	Cette touche ne peut pas être un raccourci
+Ese atajo no se puede quitar	Ce raccourci ne peut pas être supprimé
+No caben más atajos propios	Il n’y a plus de place pour d’autres raccourcis personnels
+Pulsa la combinación, o Esc para dejarlo	Appuyez sur la combinaison, ou sur Échap pour annuler
+Pulsar otro atajo	Saisir un autre raccourci
+{}: ahora es de «{}», que se quedará sin él	{} : utilisé par « {} », qui le perdra
+{}: está libre	{} : libre
+Alt y una letra abre los menús: añade Ctrl	Alt et une lettre ouvre les menus : ajoutez Ctrl
+Con esa tecla hacen falta Ctrl y Alt	Cette touche demande Ctrl et Alt
+Hace falta Ctrl o una tecla de función	Il faut Ctrl ou une touche de fonction
+Bandas	Bandes
+Cuadrícula clara	Grille claire
+Cuadrícula y encabezado	Grille et en-tête
+Estilo de tabla	Style de tableau
+en el documento	dans le document
+tecla::Izquierda	Gauche
+tecla::Derecha	Droite
+tecla::Inicio	Début
+tecla::Fin	Fin
+tecla::Retroceso	Retour arrière
+tecla::Espacio	Espace
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Faites glisser sur la page pour la dessiner. Un clic la place à sa taille habituelle ; Entrée permet de saisir la taille ; Échap annule.
+Aquí no se puede dibujar: empieza dentro de la página	Impossible de dessiner ici : commencez dans la page
+Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas	Pour un graphique, choisissez des colonnes ayant les mêmes lignes, ou des lignes ayant les mêmes colonnes

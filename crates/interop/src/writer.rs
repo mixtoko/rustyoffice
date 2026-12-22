@@ -167,9 +167,13 @@ const FEATURES: &[Feature] = &[
         e.insert_table_formula((s.1, s.1), "=SUM(ABOVE)", Some("#,##0"))?;
         Ok(())
     }),
-    ("table-style", &[("<table:table ", 1)], &["celda3"], |e| {
-        let s = table(e, 3, 3)?;
-        e.autoformat_table(s, 1).map(drop)
+    ("table-styles", &[("<table:table ", 6)], &["celda3"], |e| {
+        for name in ["Grid Table 4 Accent 1", "Grid Table 1 Light", "List Table 1 Light Accent 2", "Grid Table 5 Dark Accent 3", "Table Grid", "Plain Table 2"] {
+            let s = table(e, 3, 3)?;
+            e.set_table_look(s, &TableLook { style: format!("+{name}"), parts: [true, true, true, false, true, false] }, true)?;
+            e.table((s.1).to_owned(), false, false)?;
+        }
+        Ok(())
     }),
     ("picture", &[("<draw:image", 2)], &["pie"], |e| {
         let s = line(e, "Imagen ")?;
