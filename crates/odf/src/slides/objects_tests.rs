@@ -208,6 +208,31 @@ fn links_to_files() {
     assert_eq!(again, want);
 }
 #[test]
+fn title_file_and_author() {
+    let mut e = Editor::blank();
+    e.set_path(Some("/tmp/Talk.pptx"));
+    e.set_author("Ada");
+    let id = e.insert_text_box(0, [50., 50., 600., 40.]).unwrap();
+    let body = e.draw(0, &mut Default::default()).unwrap().1.iter().find(|s| s.id == id).unwrap().text.as_ref().unwrap().body;
+    let start = presentation::edit::BodyPos::default();
+    for f in [TextField::Author, TextField::File, TextField::Title] {
+        e.insert_field(0, id, body, start, start, f, &[]).unwrap();
+    }
+    let footer = presentation::edit::Footer { text: Some("&[title] - &[file]".into()), ..Default::default() };
+    e.set_footer(&[0], &footer, false).unwrap();
+    e.poner_nombre_pagina(0, "Start").unwrap();
+    let odp = from_pptx(&e.bytes().unwrap()).unwrap().bytes;
+    let x = draw_tests::part(&odp, "content.xml");
+    for t in ["<loext:page-name>", "<text:file-name text:display=\"name-and-extension\">Talk.pptx<", "<text:author-name text:fixed=\"true\">Ada<", "ro:fields="] {
+        assert!(x.contains(t), "{t} in {x}");
+    }
+    let mut e = Editor::new(to_pptx(&odp).unwrap().bytes).unwrap();
+    assert_eq!(e.footer(0), footer);
+    e.set_path(Some("Other.odp"));
+    let t = e.draw(0, &mut Default::default()).unwrap().0.text();
+    assert!(t.matches("Other.odp").count() == 2 && t.matches("Start").count() == 2 && t.contains("Ada"), "{t}");
+}
+#[test]
 fn numbers_of_the_slides() {
     let mut e = Editor::blank();
     let id = e.insert_text_box(0, [50., 50., 300., 40.]).unwrap();

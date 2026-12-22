@@ -207,13 +207,13 @@ mod tests {
                 Sheets { reverse: true, duplex: true, ..Default::default() },
                 Sheets { brochure: true, ..Default::default() },
             ] {
-                let src = Source::new(font.clone(), Arc::default(), &[], vec![2, 0, 1], content, Comments::No, &mut f);
+                let src = Source::new(font.clone(), Arc::default(), Default::default(), &[], vec![2, 0, 1], content, Comments::No, &mut f);
                 let sides = s.sides(src.count());
                 let made: Vec<_> = sides.iter().map(|x| s.compose(x, &src, &mut f)).map(|p| (p.width, p.height)).collect();
                 let out = Composed::new(&src, Some(&s));
                 assert_eq!((0..out.len()).map(|i| out.size(i).unwrap()).collect::<Vec<_>>(), made);
             }
-            let src = Source::new(font.clone(), Arc::default(), &[], vec![2, 0, 1], content, Comments::No, &mut f);
+            let src = Source::new(font.clone(), Arc::default(), Default::default(), &[], vec![2, 0, 1], content, Comments::No, &mut f);
             let out = Composed::new(&src, None);
             assert!((0..src.count()).all(|i| src.page(i, &mut f).map(|p| (p.width, p.height)) == out.size(i)));
         }
@@ -256,7 +256,7 @@ mod tests {
         };
         let mut f = Fonts::default();
         let font = Arc::new(vec![page(595., 842.), page(842., 595.), page(720., 405.)]);
-        let src = Source::new(font.clone(), Arc::default(), &[], vec![0, 1, 2], Content::Pages, Comments::No, &mut f);
+        let src = Source::new(font.clone(), Arc::default(), Default::default(), &[], vec![0, 1, 2], Content::Pages, Comments::No, &mut f);
         let s = Sheets::default();
         // Each page keeps its own orientation, and an A4 one is not touched.
         assert!(s.changes_nothing(&&font[..2]) && !s.changes_nothing(&*font));

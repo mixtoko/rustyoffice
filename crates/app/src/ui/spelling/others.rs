@@ -35,9 +35,14 @@ impl App {
                 crate::ui::impress::wrap::row_around(text, &e.wrap, a)
             };
             let b = b.min(end);
-            let shape = self.fonts.shape_text(k, &text[begin..end]);
             let x = e.bbox[0] - e.dx;
-            let (xa, xb) = (x + shape.x_of(a - begin) * e.size, x + shape.x_of(b - begin) * e.size);
+            let (xa, xb) = match &e.rich {
+                Some(r) => (x + r.x_in(l, a), x + r.x_in(l, b)),
+                None => {
+                    let shape = self.fonts.shape_text(k, &text[begin..end]);
+                    (x + shape.x_of(a - begin) * e.size, x + shape.x_of(b - begin) * e.size)
+                }
+            };
             let base = e.y0 + l as f32 * e.step + (k.ascent + k.line_gap) * e.size;
             if base < e.bbox[1] || base - e.size > e.bbox[1] + e.bbox[3] {
                 continue;

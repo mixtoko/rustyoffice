@@ -351,7 +351,8 @@ impl<'a> Ctx<'a> {
                 o(if cumulative { normal(z) } else { density(z) / s / x })
             }
             "LOGINV" | "LOGNORM.INV" => {
-                let (p, m, s) = (num(0)?, opt(1, 0.)?, opt(2, 1.)?);
+                // An empty deviation is 0, and there is none.
+                let (p, m, s) = (num(0)?, opt(1, 0.)?, if v.len() > 2 { num(2)? } else { 1. });
                 check(s > 0. && p > 0. && p < 1.)?;
                 o((m + s * normal_inv(p)).exp())
             }
@@ -495,7 +496,7 @@ impl<'a> Ctx<'a> {
                     2. * q.min(1. - q)
                 }
                 "CHISQ.TEST" | "CHITEST" => {
-                    let (p, q) = (self.matrix(&a[0])?, self.matrix(&a[1])?);
+                    let (p, q) = (self.unfailed(&a[0])?, self.unfailed(&a[1])?);
                     if (p.f, p.c) != (q.f, q.c) || p.v.len() == 1 {
                         return Err(ND);
                     }

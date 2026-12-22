@@ -363,12 +363,11 @@ fn notes_box(n: Rect, face: &Arc<render::Face>) -> Rect {
     let step = face.height() * NOTES_SIZE;
     [n[0] + 12., n[1] + 8., (n[2] - 24.).max(step), (n[3] - 14.).max(step)]
 }
-pub(in crate::ui) fn notes_byte_at(s: &str, n: Rect, x: f32, y: f32, f: &mut Fonts) -> usize {
+pub(super) fn notes_byte_at(v: &mut SlidesView, n: Rect, x: f32, y: f32, f: &mut Fonts) -> usize {
     let face = f.find("Carlito", false, false);
     let c = notes_box(n, &face);
-    let wrap = super::wrap::wrap(f, &face, s, c[2], NOTES_SIZE);
-    let e = bar::DrawnField { bbox: c, dx: 0., y0: c[1] + 1., step: face.height() * NOTES_SIZE, size: NOTES_SIZE, face, wrap };
-    super::wrap::byte_at(f, s, &e, x, y)
+    let r = v.notes_laid_out(c[2], NOTES_SIZE, f);
+    r.byte_at(x - c[0], y - c[1] - 1.)
 }
 
 impl App {
@@ -383,20 +382,19 @@ impl App {
             return;
         }
         let i = v.current;
+        v.sync_notes();
         let field = v.notes_field.clone();
-        let text = match &field {
-            Some(c) => c.text.clone(),
-            None => v.notes_of(i),
-        };
+        let text = v.notes_of(i);
         o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: n[3], color: t.field });
         o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: 1., color: t.line });
         let face = self.fonts.find("Carlito", false, false);
         let c = notes_box(n, &face);
-        let rows = self.notes_rows(&text, c, &face, NOTES_SIZE);
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        let rich = v.notes_laid_out(c[2], NOTES_SIZE, &mut self.fonts);
         match field {
             Some(k) => {
                 o.extend(render::frame(n[0] + 2., n[1] + 2., n[2] - 4., n[3] - 4., 1.5, t.accent));
-                let e = self.paint_wrapped_field(o, &k, c, &face, NOTES_SIZE, t.text, t, rows);
+                let e = self.paint_rich_field(o, &k, c, &rich, NOTES_SIZE, t.text, t);
                 self.underline_field(o, &k.text, &e, Some(k.cur), Some(i));
                 self.drawn_fields.push((FieldId::Notes, e));
                 self.areas.push((n, Action::TextField(FieldId::Notes)));
@@ -405,19 +403,10 @@ impl App {
                 if text.is_empty() {
                     self.label(o, "Haga clic para añadir notas", c[0], c[1] + c[3].min(face.height() * NOTES_SIZE) / 2., NOTES_SIZE, t.muted, false);
                 } else {
-                    let step = face.height() * NOTES_SIZE;
-                    let y0 = c[1] + 1.;
+                    let (step, y0) = (rich.step, c[1] + 1.);
                     o.push(Command::Clip { x: n[0], y: n[1] + 1., w: n[2], h: n[3] - 1. });
-                    for r in 0..rows.len() {
-                        let base = y0 + r as f32 * step + (face.ascent + face.line_gap) * NOTES_SIZE;
-                        if base > n[1] + n[3] + step {
-                            break;
-                        }
-                        let (a, b) = super::wrap::row(&text, &rows, r);
-                        let shape = self.fonts.shape_text(&face, &text[a..b]);
-                        o.push(Command::Text { x: c[0], y: base, size: NOTES_SIZE, color: t.text, shape, rotation: 0. });
-                    }
-                    let e = bar::DrawnField { bbox: [c[0], n[1] + 1., n[2], n[3] - 1.], dx: 0., y0, step, size: NOTES_SIZE, face: face.clone(), wrap: rows };
+                    rich.paint(o, c[0], y0, t.text, 0..((n[3] / step).ceil() as usize + 1).min(rich.len()));
+                    let e = bar::DrawnField { bbox: [c[0], n[1] + 1., n[2], n[3] - 1.], dx: 0., y0, step, size: NOTES_SIZE, face: face.clone(), wrap: rich.starts(), rich: Some(rich) };
                     self.underline_field(o, &text, &e, None, Some(i));
                     o.push(Command::EndClip);
                 }

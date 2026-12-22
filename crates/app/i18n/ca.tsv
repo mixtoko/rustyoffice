@@ -2818,6 +2818,15 @@ Cambiar el nombre	Canvia el nom
 Cambiar el nombre…	Canvia el nom…
 Conservar su diseño	Conserva’n el disseny
 Diapositiva resumen	Diapositiva de resum
+Expandir la diapositiva	Expandeix la diapositiva
+Patrón de notas…	Patró de notes…
+Patrón de notas	Patró de notes
+Como está	Com està
+Pequeña	Petita
+Mediana	Mitjana
+Grande	Gran
+A todo el ancho	A tota l’amplada
+escribe un tamaño entre 4 y 96	escriviu una mida entre 4 i 96
 Duplicar este diseño	Duplica aquest disseny
 Duplicar este patrón	Duplica aquest patró
 Elige alguna diapositiva	Tria alguna diapositiva
@@ -3629,6 +3638,11 @@ De derecha a izquierda	De dreta a esquerra
 Hoja de derecha a izquierda	Full de dreta a esquerra
 Hoja de izquierda a derecha	Full d'esquerra a dreta
 Dirección del texto	Direcció del text
+Diapositivas ocultas	Diapositives ocultes
+Título de la diapositiva	Títol de la diapositiva
+Pausa: la presentación vuelve a empezar enseguida	Pausa: la presentació torna a començar de seguida
+Pausa entre repeticiones (s)	Pausa entre repeticions (s)
+escribe una pausa entre 0 y {} segundos	escriu una pausa entre 0 i {} segons
 Entrar en el grupo	Entra al grup
 Salir del grupo	Surt del grup
 Delante de un objeto…	Davant d'un objecte…
@@ -3658,3 +3672,41 @@ Todos los autores	Tots els autors
 Todos los tipos	Tots els tipus
 {} (fila): {}	{} (fila): {}
 {} de {} cambios	{} de {} canvis
+# Accessibility check
+1 aviso	1 avís
+Accesibilidad	Accessibilitat
+Arreglar	Arregla
+Comprobar de nuevo	Comprova de nou
+Comprobar la accesibilidad	Comprova l’accessibilitat
+Del nivel {} al {}: {}	Del nivell {} al {}: {}
+El documento ha cambiado desde entonces	El document ha canviat des d’aleshores
+Enlaces que solo muestran la dirección	Enllaços que només mostren l’adreça
+Ese objeto ya no está	Aquest objecte ja no hi és
+Exportar igualmente	Exporta igualment
+Falta el idioma del documento	Falta l’idioma del document
+Falta el título del documento	Falta el títol del document
+Hay 1 aviso de accesibilidad	Hi ha 1 avís d’accessibilitat
+Hay {} avisos de accesibilidad	Hi ha {} avisos d’accessibilitat
+Idioma del documento	Idioma del document
+Imagen u objeto {}	Imatge o objecte {}
+Imágenes y objetos sin texto alternativo	Imatges i objectes sense text alternatiu
+Más de {} avisos	Més de {} avisos
+No se ha encontrado ningún problema	No s’ha trobat cap problema
+Poco contraste	Poc contrast
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Qui llegisca el PDF amb un lector de pantalla pot tindre problemes.
+Saltos en los niveles de título	Salts en els nivells de títol
+Tablas con celdas combinadas	Taules amb cel·les combinades
+Tablas sin fila de encabezado	Taules sense fila d’encapçalament
+Texto del enlace	Text de l’enllaç
+Ver los avisos	Mostra els avisos
+escribe el texto del enlace	escriu el text de l’enllaç
+{} avisos	{} avisos
+# Styles of another document
+Cargar	Carrega
+Cargar de un archivo…	Carrega d’un fitxer…
+Cargar estilos de un archivo	Carrega estils d’un fitxer
+Elige algún estilo	Tria algun estil
+Estilos cargados: {}	Estils carregats: {}
+Los que usa	Els que usa
+Sustituir los que ya están	Substitueix els que ja hi són
+ya está aquí	ja hi és

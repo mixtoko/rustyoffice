@@ -48,15 +48,16 @@ pub(super) fn typed(c: &CellEdit) -> Option<Typed> {
 
 /// Writes the texts of a replacement; those with several formats change only in their pieces.
 #[allow(clippy::type_complexity)]
-pub(super) fn replaced(e: &mut Editor, v: &mut SheetView, sheet: usize, items: Vec<(u32, u32, String, Option<(Vec<(usize, usize, String)>, String)>)>) -> Result<(), String> {
+pub(super) fn replaced(e: &mut Editor, v: &mut SheetView, sheet: usize, items: Vec<(u32, u32, Option<(String, Option<(Vec<(usize, usize, String)>, String)>)>)>, look: &search::Format) -> Result<(), String> {
     let items = items
         .into_iter()
-        .map(|(f, c, new, pieces)| {
+        .map(|(f, c, t)| {
+            let Some((new, pieces)) = t else { return (f, c, None) };
             let rich = pieces.and_then(|(p, shown)| e.rich_replaced(&v.workbook, sheet, f, c, &shown, &p));
-            (f, c, rich.filter(|r| r.text() == new).map_or(Typed::Plain(new), Typed::Rich))
+            (f, c, Some(rich.filter(|r| r.text() == new).map_or(Typed::Plain(new), Typed::Rich)))
         })
         .collect();
-    e.write_rich(&mut v.workbook, sheet, items)
+    e.replace_cells(&mut v.workbook, sheet, items, look)
 }
 
 fn restyle(c: &letters::Change) -> Option<Restyle> {
@@ -383,7 +384,7 @@ impl App {
         self.compose.field = Some([xc.clamp(x, x + w), r.y, 1.3, r.h]);
         super::access::field(bbox, &field.text);
         let face = self.fonts.find("Carlito", false, false);
-        self.drawn_fields.push((which, bar::DrawnField { bbox, dx, y0, step: r.h, size: SIZE, face, wrap: vec![] }));
+        self.drawn_fields.push((which, bar::DrawnField { bbox, dx, y0, step: r.h, size: SIZE, face, wrap: vec![], rich: None }));
         if let Some(e) = self.cell_edit().and_then(|c| c.rich.as_mut()) {
             e.drawn.retain(|d| d.0 != which);
             e.drawn.push((which, rows));

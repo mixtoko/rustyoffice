@@ -344,6 +344,9 @@ en esta forma no se puede escribir	nesta forma não se pode escrever
 no existe esa diapositiva	esse diapositivo não existe
 la forma ya no está	a forma já não existe
 la presentación no tiene diseños	a apresentação não tem esquemas
+esta diapositiva no tiene un texto que repartir	este diapositivo não tem texto para repartir
+las notas están dañadas	as notas estão danificadas
+el patrón de notas está dañado	o modelo de notas está danificado
 falta el patrón de notas	falta o modelo de notas
 diapositiva dañada	diapositivo danificado
 el título ya no está	o título já não existe
@@ -934,3 +937,10 @@ no hay nada que dividir: elige una línea o una forma con varios lados	nada para
 elige dos líneas abiertas o más	escolha duas ou mais linhas abertas
 elige otro objeto	escolha outro objeto
 ese cambio ya no está	essa alteração já não existe
+aquí no hay ningún enlace	não há nenhuma ligação aqui
+escribe el texto del enlace	escreva o texto da ligação
+este aviso no se arregla solo	este aviso não se corrige sozinho
+ese idioma no vale	esse idioma não é válido
+ese archivo no tiene estilos	esse ficheiro não tem estilos
+ese archivo usa una variante de formato que aquí no se lee	esse ficheiro usa uma variante de formato que aqui não é lida
+esos estilos ya están en el documento	esses estilos já estão no documento
