@@ -207,7 +207,7 @@ cd rustyoffice
 On Windows and macOS, `cargo build --release -p rustyoffice` builds `target/release/rustyoffice`; the packages are made by `tools/packaging/` (see `.github/workflows/release.yml`).
 
 ## Status and roadmap
-RustyOffice is an alpha: it is used for real documents every day, but expect rough edges. Things that do not work yet:
+RustyOffice is an alpha: it handles everyday documents, but expect rough edges. Things that do not work yet:
 - Macros are kept when saving (except those of `.xlsb` and the old binary formats), but never run. The "password to modify" of old `.ppt` files is not read.
 - Digital signatures: revocation is not checked (no OCSP or CRL: nothing goes to the network), signatures carry no timestamp (XAdES-T, PAdES-T), signatures added to a PDF are invisible (no signature box on the page), macro signatures are not read, and password-protected documents cannot be signed yet. Signatures with SHA-1 or RSA keys under 2048 bits are shown as valid with a weak algorithm, and certificates not meant for signing documents (such as those of web servers) as not valid. On Windows, certificates are shown as not verified, since the system's roots are not read.
 - OpenDocument support is newer than the Office formats and less tested: keep a copy of important `.odt`, `.ods` and `.odp` files.
