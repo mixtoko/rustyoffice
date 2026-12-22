@@ -28,10 +28,10 @@ impl SlidesView {
         s.k = k;
         s.ox = (page[0] + bx + (bw - sw * k) / 2.).round();
         s.oy = (page[1] + by + (bh - sh * k) / 2.).round();
-        // Whole within the page, wherever the master says.
+        // Whole within the page, wherever the master says, and down to its foot as on paper.
         let [bx, by, bw, bh] = look.body.map(|v| v * z);
         let (left, top) = (bx.clamp(0., pw - 20.), by.clamp(0., (ph - 20.).max(0.)));
-        s.notes = [page[0] + left, page[1] + top, bw.clamp(20., pw - left), bh.clamp(20., (ph - top).max(20.))];
+        s.notes = [page[0] + left, page[1] + top, bw.clamp(20., pw - left), bh.max(ph * 0.94 - top).clamp(20., (ph - top).max(20.))];
         s.canvas = page;
     }
     /// The white page under the slide and the notes.

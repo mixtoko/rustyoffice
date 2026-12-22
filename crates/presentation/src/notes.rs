@@ -174,6 +174,10 @@ impl Notes {
 
 /// The notes of a notes part. `theme` gives the colours it names, only if it names any.
 pub(crate) fn read(n: &Node, theme: &mut dyn FnMut() -> Theme) -> Notes {
+    read_whole(n, theme).trimmed()
+}
+/// The same with the spaces and empty lines at the end, which may still be being typed.
+pub(crate) fn read_whole(n: &Node, theme: &mut dyn FnMut() -> Theme) -> Notes {
     let mut o = Notes { text: String::new(), runs: vec![], lines: vec![] };
     let mut colors: Option<Theme> = None;
     let bodies = n.path(&["cSld", "spTree"]).into_iter().flat_map(|t| t.all_items("sp")).filter(|s| crate::placeholder(s).is_some_and(|m| m.0 == "body"));
@@ -221,7 +225,7 @@ pub(crate) fn read(n: &Node, theme: &mut dyn FnMut() -> Theme) -> Notes {
     if o.lines.is_empty() {
         o.lines.push(NoteLine::default());
     }
-    o.trimmed()
+    o
 }
 fn push(o: &mut Notes, s: &str, look: NoteLook) {
     if s.is_empty() {

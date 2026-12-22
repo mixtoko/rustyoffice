@@ -216,7 +216,8 @@ pub(in crate::ui) fn distribute(bboxes: &[(u32, [f32; 4])], horizontal: bool) ->
     v
 }
 pub(super) fn round(v: f32) -> f32 {
-    (v / GRID).round() * GRID
+    let g = units::grid_step();
+    (v / g).round() * g
 }
 
 impl SlidesView {
@@ -697,13 +698,14 @@ impl App {
                         o.push(op("Invertir el orden", "", od(OpD::Tool(draw_cmds::DrawCmd::Reverse))));
                     }
                     o.push(op("Ver de cerca lo elegido", "", od(OpD::Tool(draw_cmds::DrawCmd::ZoomSelection))));
-                    o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Adelante un puesto", "Ctrl+Mayús+RePág", objects::obj(objects::OpO::Step(true))), op("Atrás un puesto", "Ctrl+Mayús+AvPág", objects::obj(objects::OpO::Step(false))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
+                    o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Adelante un puesto", "Ctrl+Mayús+RePág", objects::obj(objects::OpO::Step(true))), op("Atrás un puesto", "Ctrl+Mayús+AvPág", objects::obj(objects::OpO::Step(false))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Delante de un objeto…", "", objects::obj(objects::OpO::Beside(true))), op("Detrás de un objeto…", "", objects::obj(objects::OpO::Beside(false))), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
                 }
                 None => {
                     v.leave_text();
                     v.sel.clear();
                     o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Ver la página entera", "Ctrl+0", Action::Zoom(0)), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog)))]);
                     o.splice(4..4, draw_cmds::view_items(v));
+                    o.splice(0..0, group_edit::menu(v));
                 }
             }
         }

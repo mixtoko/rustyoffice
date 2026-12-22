@@ -283,6 +283,7 @@ impl App {
             Ok(true) => {
                 crate::recent::record(&path);
                 p.stamp = stamp(&path);
+                crate::kept::written(&path);
                 crate::encrypted::saved(&p.path, &path, key.as_ref());
                 p.password = key;
                 p.modify.saved(wanted);
@@ -421,7 +422,7 @@ impl App {
                 }
                 // What was read and what is going to be edited must be the same thing.
                 let before = stamp(&p.path);
-                let b = crate::formats::read(&p.path).map(|x| x.0);
+                let b = crate::formats::read_again(&p.path);
                 if before.is_none() || before != p.stamp || before != stamp(&p.path) {
                     self.notify("El archivo ha cambiado: se vuelve a leer");
                     self.reload();

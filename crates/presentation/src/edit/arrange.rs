@@ -70,7 +70,7 @@ impl Editor {
     pub fn z_step(&mut self, i: usize, ids: &[u32], up: bool) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let at: Vec<usize> = t.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(f) if !matches!(f.local(), "nvGrpSpPr" | "grpSpPr" | "extLst"))).map(|x| x.0).collect();
             let chosen = |c: &Child| matches!(c, Child::E(f) if ids.contains(&f.id));
             let pairs: Vec<(usize, usize)> = at.windows(2).map(|w| (w[0], w[1])).collect();
@@ -92,7 +92,7 @@ impl Editor {
         let clip = self.copy(i, &boxes)?;
         // As pasted: those that are still there, in the same order.
         let found: Vec<&(u32, [f32; 4], f32)> = {
-            let t = tree_of(&self.xml(i)?.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped(&self.xml(i)?.0).ok_or("diapositiva sin formas")?;
             shapes.iter().filter(|s| t.elems().any(|e| e.id == s.0)).collect()
         };
         self.group(|e| {

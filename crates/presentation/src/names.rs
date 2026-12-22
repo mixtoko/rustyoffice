@@ -82,10 +82,11 @@ mod tests {
         e.set_path(Some("/x/Talk.pptx"));
         e.set_author("Ada");
         let id = e.insert_text_box(0, [100., 300., 600., 50.]).unwrap();
+        let mut body = 0;
         for f in [TextField::Author, TextField::File, TextField::Title] {
-            e.insert_field(0, id, 0, BodyPos::default(), BodyPos::default(), f, &[]).unwrap();
+            body = e.insert_field(0, id, body, BodyPos::default(), BodyPos::default(), f, &[]).unwrap().0;
         }
-        assert!(e.logical(0, 0, 0).contains("Talk.pptx"));
+        assert!(e.logical(0, body, 0).contains("Talk.pptx"));
         let t = drawn(&mut e, 0);
         assert!(t.contains("Talk.pptx") && t.contains("Ada"), "{t}");
         let v = e.version(0);

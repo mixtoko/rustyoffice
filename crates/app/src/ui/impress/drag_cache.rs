@@ -14,6 +14,8 @@ struct Key {
     show: u64,
     /// What moves; nothing if it is another kind of drag.
     sel: Vec<u32>,
+    /// The orders of the group being edited: the rest is dimmed.
+    group: Option<(usize, usize)>,
     region: [i32; 4],
     at: [u32; 3],
 }
@@ -28,7 +30,7 @@ pub(in crate::ui) struct DragCache {
 impl SlidesView {
     /// Paints the page under a drag with what moves shifted by `d` (slide points). `false` if
     /// there is no drag, or it is not worth it: then it is painted as usual.
-    pub(super) fn paint_dragging(&mut self, l: &mut Canvas, painter: &mut Painter, page: &Page, moved: &[(usize, usize)], d: (f32, f32), (ke, x0, y0): (f32, f32, f32)) -> bool {
+    pub(super) fn paint_dragging(&mut self, l: &mut Canvas, painter: &mut Painter, page: &Page, moved: &[(usize, usize)], d: (f32, f32), (ke, x0, y0): (f32, f32, f32), group: Option<(usize, usize)>) -> bool {
         let busy = match self.gesture {
             Gesture::Nothing | Gesture::Text | Gesture::Mini { .. } | Gesture::Crop { .. } | Gesture::Comment { .. } => false,
             Gesture::Move { d, .. } => d != (0., 0.),
@@ -48,7 +50,7 @@ impl SlidesView {
         if region[2] <= region[0] || region[3] <= region[1] {
             return false;
         }
-        let key = Key { show: self.show(self.current), sel: if moved.is_empty() { vec![] } else { self.sel.clone() }, region, at: [ke, x0, y0].map(f32::to_bits) };
+        let key = Key { show: self.show(self.current), sel: if moved.is_empty() { vec![] } else { self.sel.clone() }, group, region, at: [ke, x0, y0].map(f32::to_bits) };
         if self.extra.drag.as_ref().is_none_or(|k| k.key != key) {
             self.extra.drag = Some(make(painter, page, moved, key, (ke, x0, y0)));
         }
@@ -64,9 +66,18 @@ impl SlidesView {
 
 fn make(painter: &mut Painter, page: &Page, moved: &[(usize, usize)], key: Key, (ke, x0, y0): (f32, f32, f32)) -> DragCache {
     let cmds = &page.commands;
+    let r = key.region;
+    let (w, h) = ((r[2] - r[0]) as usize, (r[3] - r[1]) as usize);
+    let mut under = vec![0xFFFFFF; w * h];
+    let mut l = Canvas::new(&mut under, w, h);
     // Stretches of the page, in order.
     let mut parts: Vec<(bool, usize, usize)> = vec![];
     let mut a = 0;
+    let mut cmds = &cmds[..];
+    if let Some(g) = key.group {
+        group_edit::surroundings(&mut l, painter, cmds, g, (page.width, page.height), (ke, x0 - r[0] as f32, y0 - r[1] as f32));
+        (a, cmds) = (g.0, &cmds[..g.1]);
+    }
     for (i0, i1) in moved {
         let (i0, i1) = ((*i0).clamp(a, cmds.len()), (*i1).clamp(a, cmds.len()));
         for p in [(false, a, i0), (true, i0, i1)] {
@@ -81,10 +92,6 @@ fn make(painter: &mut Painter, page: &Page, moved: &[(usize, usize)], key: Key, 
     if a < cmds.len() {
         parts.push((false, a, cmds.len()));
     }
-    let r = key.region;
-    let (w, h) = ((r[2] - r[0]) as usize, (r[3] - r[1]) as usize);
-    let mut under = vec![0xFFFFFF; w * h];
-    let mut l = Canvas::new(&mut under, w, h);
     let mut over = vec![];
     // What moves may come from outside of the view.
     let far = [r[0] - w as i32, r[1] - h as i32, r[2] + w as i32, r[3] + h as i32];

@@ -73,6 +73,7 @@ pub struct ShapeView {
     pub placeholder: Option<String>,
     /// Line or connector: grabbed by its ends.
     pub line: bool,
+    pub group: bool,
     /// Flipped horizontally and vertically: for a line, which corner is its start.
     pub flip: (bool, bool),
     pub text: Option<TextView>,
@@ -297,7 +298,7 @@ impl Batch {
                     g.transform(&f);
                     *o = Command::Figure(Box::new(g));
                 }
-                Command::Clip { .. } | Command::EndClip => {}
+                Command::Clip { .. } | Command::EndClip | Command::ScreenOnly(_) => {}
             }
         }
         // Search marks the place, though not the slant.
@@ -360,11 +361,13 @@ pub(crate) struct Engine<'a> {
     /// Fontwork whose text is being edited: drawn flat.
     flat: Option<u32>,
     layers: LayerState,
+    /// Groups being edited from inside, the outer one first: the shapes recorded are the last one's.
+    scope: Vec<u32>,
 }
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), scope: vec![] }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts) = (self.parts, self.images, self.charts);
@@ -582,11 +585,7 @@ impl Slide<'_, '_> {
         let (color, alpha) = layers.iter().find_map(|n| paints(n, None)).or_else(|| base.and_then(|(n, c)| paints(n, c)))??;
         let all_items = || layers.iter().copied().chain(base.map(|b| b.0));
         let thickness = all_items().find_map(|n| n.attr("w").map(|_| emu(n, "w"))).unwrap_or(0.75).clamp(0.1, 500.);
-        let dash = match all_items().find_map(|n| n.child("prstDash")).and_then(|d| d.attr("val")) {
-            Some("dot" | "sysDot") => Dash::Points,
-            Some(d) if d != "solid" => Dash::Dashed,
-            _ => Dash::Solid,
-        };
+        let dash = all_items().find_map(|n| n.child("prstDash")).and_then(|d| d.attr("val")).map_or(Dash::Solid, Dash::preset);
         Some(Stroke { thickness, color, alpha: alpha as f32, dash })
     }
 
@@ -595,6 +594,9 @@ impl Slide<'_, '_> {
             self.m.warnings.insert("formas demasiado anidadas, no visibles".into());
             return;
         }
+        // Whether these are the shapes being edited: the slide's, or those of the group entered.
+        let level = self.m.scope.len();
+        let own = bookmarks && depth == level && (level == 0 || self.m.scope[level - 1] == n.id);
         for s in &n.children {
             if self.m.shapes == 0 {
                 self.m.warnings.insert("hay demasiadas formas: no se ven todas".into());
@@ -604,7 +606,7 @@ impl Slide<'_, '_> {
             if !bookmarks && placeholder(s).is_some() {
                 continue;
             }
-            if bookmarks && depth == 0 && self.m.only.is_some_and(|i| i != s.id) {
+            if bookmarks && self.m.only.is_some_and(|i| if own { i != s.id } else { depth < level && self.m.scope[depth] != s.id }) {
                 continue;
             }
             let hidden = s.children.first().and_then(|n| n.child("cNvPr")).is_some_and(|c| is_true(c.attr("hidden")));
@@ -613,7 +615,7 @@ impl Slide<'_, '_> {
                 continue;
             }
             self.m.shapes -= 1;
-            let points = self.m.edit && bookmarks && depth == 0 && editable;
+            let points = self.m.edit && own && editable;
             let (o0, h0, p0, m0) = (o.cmds.len(), o.checkpoints.len(), o.pars.len(), o.para_marks.len());
             self.last = None;
             self.look = Look::default();
@@ -649,7 +651,7 @@ impl Slide<'_, '_> {
         o.checkpoints.truncate(h0);
         o.pars.truncate(p0);
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), fontwork: fontwork::of_shape(s), adjust: edit::adjust::of_shape(s) });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), fontwork: fontwork::of_shape(s), adjust: edit::adjust::of_shape(s) });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -668,12 +670,19 @@ impl Slide<'_, '_> {
                     let p = Step { ox, oy, ex: if cw > 0. { (g.w / cw).min(1e4) } else { 1. }, ey: if ch > 0. { (g.h / ch).min(1e4) } else { 1. }, x: g.x, y: g.y };
                     // A group's fill is given to its shapes with `grpFill`; it is rare and let through.
                     let mut d = Batch::default();
+                    let recorded = self.shapes.len();
                     self.tree(s, rels, p, bookmarks, depth + 1, &mut d);
                     if g.fh || g.fv {
                         mirror(&mut d, g);
                     }
                     if g.rotation != 0. {
                         d.rotate(g.x + g.w / 2., g.y + g.h / 2., g.rotation);
+                    }
+                    // Shapes recorded inside a group being edited: their orders go after these.
+                    let base = o.cmds.len();
+                    for f in self.shapes.iter_mut().skip(recorded) {
+                        f.commands = (f.commands.0 + base, f.commands.1 + base);
+                        f.paragraphs.iter_mut().for_each(|p| p.1 = (p.1 .0 + base, p.1 .1 + base));
                     }
                     o.put(d);
                 }
@@ -1065,7 +1074,7 @@ fn mirror(d: &mut Batch, g: TextPos) {
                 let p = f((*x + a / 2., *y));
                 (*x, *y) = (p.0 - a / 2., p.1);
             }
-            Command::EndClip => {}
+            Command::EndClip | Command::ScreenOnly(_) => {}
         }
     }
     for t in &mut d.texts {
@@ -1122,6 +1131,8 @@ pub struct Reader {
     pub layers: LayerState,
     /// A fontwork shape whose text is being edited, drawn flat.
     pub flat: Option<u32>,
+    /// Groups being edited from inside, for the next drawing.
+    pub(crate) scope: Vec<u32>,
     /// How many slides there are.
     pub total: usize,
 }
@@ -1144,7 +1155,7 @@ impl Reader {
         let mid = |k: &str, d: f32| x.child("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
         let tables = rels.values().find(|r| r.kind == "tableStyles").and_then(|r| q.xml(&r.target).ok());
         let cache = Cache { default: x.child("defaultTextStyle").cloned(), tables, ..Default::default() };
-        Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x), flat: None, total: 0 }
+        Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x), flat: None, scope: vec![], total: 0 }
     }
     /// The colours of a slide, as it names them.
     pub(crate) fn theme(&mut self, q: &mut Package, f: &mut Fonts, x: &Node, rels: Relationships) -> Theme {
@@ -1163,6 +1174,9 @@ impl Reader {
         m.flat = self.flat;
         m.total = self.total;
         m.layers = self.layers.clone();
+        if edit {
+            m.scope = std::mem::take(&mut self.scope);
+        }
         let mut page_idx = Page { width: self.width, height: self.height, ..Default::default() };
         page_idx.commands.push(Command::Rect { x: 0., y: 0., w: self.width, h: self.height, color: 0xFFFFFF });
         let p = Arc::new(Part { node: x.clone(), rels: Arc::new(rels) });

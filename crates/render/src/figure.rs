@@ -77,6 +77,7 @@ pub(crate) fn stroke_outline(c: &[(Vec<(f32, f32)>, bool)], thickness: f32, p: D
         Dash::Solid => vec![],
         Dash::Points => vec![thickness, thickness],
         Dash::Dashed => vec![thickness * 4., thickness * 3.],
+        Dash::Pattern(v) => v.iter().map(|k| thickness * *k as f32).collect(),
     };
     // With so many dashes they could not be told apart, and stroking them one by one would never finish.
     let len: f64 = c.iter().flat_map(|(v, _)| v.windows(2)).map(|w| ((w[1].0 - w[0].0) as f64).hypot((w[1].1 - w[0].1) as f64)).filter(|x| x.is_finite()).sum();

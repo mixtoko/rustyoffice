@@ -95,6 +95,8 @@ struct View {
     cursor: (u32, u32),
     zoom: Option<u32>,
     gridlines: Option<bool>,
+    zeros: Option<bool>,
+    headers: Option<bool>,
     formulas: bool,
 }
 
@@ -114,6 +116,8 @@ struct Ods {
     views: HashMap<String, View>,
     active: Option<String>,
     gridlines: Option<bool>,
+    zeros: Option<bool>,
+    headers: Option<bool>,
     date1904: bool,
     /// Some array takes the cells it needs.
     dynamic: bool,
@@ -810,6 +814,8 @@ impl Ods {
         let item = |n: &Node, k: &str| n.all_items("config-item").find(|i| i.attr("name") == Some(k)).map(|i| i.text.trim().to_string());
         self.active = item(view, "ActiveTable");
         self.gridlines = item(view, "ShowGrid").map(|s| s == "true");
+        self.zeros = item(view, "ShowZeroValues").map(|s| s == "true");
+        self.headers = item(view, "HasColumnRowHeaders").map(|s| s == "true");
         let Some(tables) = view.children.iter().find(|h| h.attr("name") == Some("Tables")) else { return };
         for e in &tables.children {
             let Some(name) = e.attr("name") else { continue };
@@ -827,6 +833,8 @@ impl Ods {
             x.zoom = item(e, "ZoomValue").and_then(|s| s.parse().ok()).filter(|z| (10..=400).contains(z));
             x.formulas = item(e, "ShowFormulas").is_some_and(|s| s == "true");
             x.gridlines = item(e, "ShowGrid").map(|s| s == "true");
+            x.zeros = item(e, "ShowZeroValues").map(|s| s == "true");
+            x.headers = item(e, "HasColumnRowHeaders").map(|s| s == "true");
             self.views.insert(name.into(), x);
         }
     }
@@ -2323,6 +2331,12 @@ impl Ods {
         }
         if v.gridlines.or(self.gridlines) == Some(false) {
             o.push_str(" showGridLines=\"0\"");
+        }
+        if v.headers.or(self.headers) == Some(false) {
+            o.push_str(" showRowColHeaders=\"0\"");
+        }
+        if v.zeros.or(self.zeros) == Some(false) {
+            o.push_str(" showZeros=\"0\"");
         }
         if v.formulas {
             o.push_str(" showFormulas=\"1\"");

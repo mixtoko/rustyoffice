@@ -125,6 +125,7 @@ impl<'a> Ctx<'a> {
     pub(super) fn is_reference(&self, e: &Expr) -> bool {
         match e {
             Expr::R(_) => true,
+            Expr::F(n, _) if n == "," => true,
             Expr::Name(n) => !matches!(self.variable(n), Some(Bound::Value(_) | Bound::Mat(_) | Bound::Fun(_) | Bound::Omitted)),
             e => da_ref(e),
         }
@@ -332,7 +333,7 @@ impl<'a> Ctx<'a> {
                 Num(r)
             }
             "MULTINOMIAL" => {
-                let x = self.nums(a)?;
+                let x = self.strict_nums(a)?;
                 if x.iter().any(|y| *y < 0. || *y > 1e6) {
                     return Err(NUM);
                 }
@@ -507,6 +508,17 @@ impl<'a> Ctx<'a> {
                     Some(t) if h.cell(r.f0, r.c0).is_some_and(|c| c.formula) => self.text(format!("={}", crate::functions::to_spanish(&t))),
                     _ => return Err(ND),
                 }
+            }
+            "AREAS" if matches!(&a[0], Expr::F(n, _) if n == ",") => {
+                let Expr::F(_, l) = &a[0] else { return Err(VALUE) };
+                for e in l {
+                    self.range(e).ok_or(VALUE)??;
+                }
+                Num(l.len() as f64)
+            }
+            "," => {
+                self.doubt();
+                return Err(VALUE);
             }
             "AREAS" => match self.range(&a[0]) {
                 Some(r) => Num(r.map(|_| 1.)?),
@@ -758,7 +770,9 @@ impl<'a> Ctx<'a> {
         let opt = |i: usize, d: f64| if v.len() > i && v[i] != Empty { num(i) } else { Ok(d) };
         let txt = |i: usize| v.get(i).map(Value::txt).unwrap_or_default();
         let o = |x: f64| if x.is_finite() { Ok(Num(x)) } else { Err(NUM) };
-        let acc = |i: usize| v.get(i).is_some_and(Value::as_bool);
+        // An empty cell is a zero: only what is not written takes the default.
+        let given = |i: usize, d: f64| if v.len() > i { num(i) } else { Ok(d) };
+        let acc = |i: usize| v.get(i).map_or(Ok(false), truth);
         match n {
             "SQRTPI" => {
                 let x = num(0)?;
@@ -821,7 +835,7 @@ impl<'a> Ctx<'a> {
                 if x < 0. || k < 0. { Err(NUM) } else { o(x.powf(k)) }
             }
             "CEILING.PRECISE" | "FLOOR.PRECISE" | "ISO.CEILING" => {
-                let (x, m) = (num(0)?, opt(1, 1.)?.abs());
+                let (x, m) = (num(0)?, given(1, 1.)?.abs());
                 if m == 0. {
                     return o(0.);
                 }
@@ -918,11 +932,11 @@ impl<'a> Ctx<'a> {
                     return Err(NUM);
                 }
                 let z = (x - m) / s;
-                o(if acc(3) { normal(z) } else { (-z * z / 2.).exp() / (2. * PI).sqrt() / s })
+                o(if acc(3)? { normal(z) } else { (-z * z / 2.).exp() / (2. * PI).sqrt() / s })
             }
             "NORM.S.DIST" => {
                 let z = num(0)?;
-                o(if acc(1) { normal(z) } else { (-z * z / 2.).exp() / (2. * PI).sqrt() })
+                o(if acc(1)? { normal(z) } else { (-z * z / 2.).exp() / (2. * PI).sqrt() })
             }
             "NORMSDIST" => o(normal(num(0)?)),
             "NORM.INV" | "NORMINV" | "NORM.S.INV" | "NORMSINV" => {
@@ -947,11 +961,11 @@ impl<'a> Ctx<'a> {
                 }
                 let f = |i: f64| {
                     if p == 0. || p == 1. {
-                        return if (p == 1.) == (i == t) { 1. } else { 0. };
+                        return if i == p * t { 1. } else { 0. };
                     }
                     (ln_gamma(t + 1.) - ln_gamma(i + 1.) - ln_gamma(t - i + 1.) + i * p.ln() + (t - i) * (1. - p).ln()).exp()
                 };
-                o(if acc(3) { (0..=k as u64).map(|i| f(i as f64)).sum::<f64>().min(1.) } else { f(k) })
+                o(if acc(3)? { (0..=k as u64).map(|i| f(i as f64)).sum::<f64>().min(1.) } else { f(k) })
             }
             "POISSON" | "POISSON.DIST" => {
                 let (x, m) = (num(0)?.trunc(), num(1)?);
@@ -959,14 +973,14 @@ impl<'a> Ctx<'a> {
                     return Err(NUM);
                 }
                 let f = |i: f64| if m == 0. { (i == 0.) as u8 as f64 } else { (i * m.ln() - m - ln_gamma(i + 1.)).exp() };
-                o(if acc(2) { (0..=x as u64).map(|i| f(i as f64)).sum::<f64>().min(1.) } else { f(x) })
+                o(if acc(2)? { (0..=x as u64).map(|i| f(i as f64)).sum::<f64>().min(1.) } else { f(x) })
             }
             "EXPON.DIST" | "EXPONDIST" => {
                 let (x, l) = (num(0)?, num(1)?);
                 if x < 0. || l <= 0. {
                     return Err(NUM);
                 }
-                o(if acc(2) { -(-l * x).exp_m1() } else { l * (-l * x).exp() })
+                o(if acc(2)? { -(-l * x).exp_m1() } else { l * (-l * x).exp() })
             }
             "NUMBERVALUE" => {
                 let sep = |i: usize, d: char| match v.get(i) {
@@ -998,7 +1012,7 @@ impl<'a> Ctx<'a> {
             }
             "UNICODE" => txt(0).chars().next().map(|c| Num(c as u32 as f64)).ok_or(VALUE),
             "DOLLAR" => {
-                let (x, d) = (num(0)?, opt(1, 2.)?.trunc());
+                let (x, d) = (num(0)?, given(1, 2.)?.trunc());
                 if d > 127. {
                     return Err(VALUE);
                 }

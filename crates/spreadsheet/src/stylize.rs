@@ -205,6 +205,31 @@ impl Sheets {
         self.put("numFmts", e)?;
         Ok(n)
     }
+    /// Style `s` of another workbook, in this one. `ours` makes an element of its file be of this one.
+    pub fn adopt(&mut self, from: &Sheets, s: u16, ours: impl Fn(&mut Elem, &str, &str)) -> Result<u16, String> {
+        let pre = (from.pre(), self.pre());
+        let mut x = from.elem("cellXfs", s as usize).ok_or("estilos dañados")?;
+        ours(&mut x, &pre.0, &pre.1);
+        let num = |x: &Elem, k: &str| x.attr(k).and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
+        for (list, k) in [("fonts", "fontId"), ("fills", "fillId"), ("borders", "borderId")] {
+            let mut e = from.elem(list, num(&x, k) as usize).or_else(|| from.elem(list, 0)).ok_or("estilos dañados")?;
+            ours(&mut e, &pre.0, &pre.1);
+            let e = self.tree.copy(&e);
+            let n = self.put(list, e)?;
+            x.set_attr(k, &n.to_string());
+        }
+        let id = num(&x, "numFmtId");
+        // The built-in ones are the same everywhere.
+        let id = if id < 164 && ooxml::format::builtin(id).is_some() { id } else { self.format_id(&from.code(id))? };
+        x.set_attr("numFmtId", &id.to_string());
+        // What it had from its named style, it has by itself.
+        x.set_attr("xfId", "0");
+        for k in ["applyNumberFormat", "applyFont", "applyFill", "applyBorder", "applyAlignment", "applyProtection"] {
+            x.set_attr(k, "1");
+        }
+        let x = self.tree.copy(&x);
+        self.put("cellXfs", x).map(|i| i as u16)
+    }
     /// Style like `base` but with that change.
     pub fn derive(&mut self, base: u16, what: &Restyle) -> Result<u16, String> {
         let pre = self.pre();

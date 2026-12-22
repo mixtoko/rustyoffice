@@ -30,12 +30,17 @@ pub(in crate::ui) enum OpO {
     Merge,
     Split,
     SplitDialog,
+    /// Into the chosen group, to edit its shapes, and out of it.
+    EnterGroup,
+    LeaveGroup,
     /// Same size for the rows (or columns) chosen.
     Even(bool),
     ClickAction,
     NewComment,
     /// The list of all the comments.
     Comments,
+    /// The chosen shapes in front of, or behind, the one clicked next.
+    Beside(bool),
     /// Grid, guides and snapping (`draw_snap`).
     Snap(SnapCmd),
     /// Glue points of the chosen shapes: one where the menu was opened, or none.
@@ -55,12 +60,12 @@ pub(super) fn help(o: OpO) -> &'static str {
         _ => "",
     }
 }
-/// Points as centimetres, as the dialogs show them.
+/// Points in the unit in use (centimetres), as the dialogs show them.
 pub(super) fn cm(pt: f32) -> String {
-    trim(pt * 2.54 / 72.)
+    trim(pt / super::units::unit().points())
 }
 pub(super) fn from_cm(v: f64) -> f32 {
-    v as f32 * 72. / 2.54
+    v as f32 * super::units::unit().points()
 }
 /// A number with two decimals at most.
 pub(super) fn trim(v: f32) -> String {
@@ -89,11 +94,14 @@ impl App {
             OpO::Split => self.split_cell(0, 0),
             OpO::SplitDialog => self.open_split(),
             OpO::Even(rows) => self.even_lines(rows),
+            OpO::EnterGroup => self.group_order(true),
+            OpO::LeaveGroup => self.group_order(false),
             OpO::ClickAction => self.open_click_action(),
             OpO::NewComment => self.open_comment(None),
             OpO::Comments => self.open_comments(),
             OpO::Curve(c) => self.curve_cmd(c),
             OpO::Deck(c) => return self.deck_cmd(c),
+            OpO::Beside(front) => self.pick_beside(front),
             OpO::Snap(c) => self.snap_cmd(c),
             OpO::Glue(add) => self.glue_points(add),
         }
@@ -132,7 +140,14 @@ impl App {
             "guia" => OpO::Snap(SnapCmd::Add(a == "v")),
             "menu-guias" => OpO::Snap(SnapCmd::Menu),
             "duplicar" => OpO::DuplicateDialog,
+            "delante-de" => OpO::Beside(true),
+            "detras-de" => OpO::Beside(false),
+            "paso-rejilla" => OpO::Snap(SnapCmd::Step),
+            "dividir-lineas" => OpO::Curve(CurveCmd::Apart),
+            "conectar-lineas" => OpO::Curve(CurveCmd::Together),
             "accion" => OpO::ClickAction,
+            "entrar-grupo" => OpO::EnterGroup,
+            "salir-grupo" => OpO::LeaveGroup,
             "formato-tabla" => OpO::TableDialog(n()),
             "combinar-celdas" => OpO::Merge,
             "dividir-celda" => OpO::SplitDialog,
@@ -143,7 +158,7 @@ impl App {
     pub(super) fn shape_options(&self, id: u32) -> Vec<bar::Choice> {
         let Some(View::Slides(v)) = self.tabs.get(self.current).map(|p| &p.view) else { return vec![] };
         let Some(f) = v.shape(id) else { return vec![] };
-        let mut o = vec![];
+        let mut o = super::group_edit::menu(v);
         if f.look.crop.is_some() && v.sel.len() == 1 {
             o.push(op("Recortar", "", obj(OpO::Crop)));
             o.push(op("Cambiar imagen…", "", super::deck::deck(DeckCmd::ChangePicture)));
@@ -203,6 +218,13 @@ impl App {
             Key::F4 if some && !m.ctrl && !m.alt && !m.shift => OpO::Format(PLACE),
             // While writing, it changes the case.
             Key::F3 if some && !text && m.shift && !m.ctrl && !m.alt => OpO::DuplicateDialog,
+            Key::F3 if !text && !m.shift && !m.ctrl && !m.alt && v.chosen_group().is_some() => OpO::EnterGroup,
+            Key::F3 if m.ctrl && !m.shift && !m.alt && v.in_group() => OpO::LeaveGroup,
+            Key::Esc if v.extra.beside.is_some() => {
+                v.extra.beside = None;
+                return Some(None);
+            }
+            Key::Esc if !text && v.in_group() && v.tool().is_none() => OpO::LeaveGroup,
             Key::PageUp if some && !text && m.ctrl && m.shift => OpO::Step(true),
             Key::PageDown if some && !text && m.ctrl && m.shift => OpO::Step(false),
             Key::Char('c') if m.ctrl && m.alt && !m.shift && !master => OpO::NewComment,

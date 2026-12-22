@@ -512,20 +512,21 @@ impl<'z, 'b> Reader<'z, 'b> {
                     }
                 }
                 "grpSp" => {
-                    let Some(x) = s.path(&["grpSpPr", "xfrm"]) else { continue };
+                    let empty = Node::default();
+                    let x = s.path(&["grpSpPr", "xfrm"]).unwrap_or(&empty);
                     let n = |k: &str, h: &str| num::<f64>(x.child(k), h).unwrap_or(0.);
                     let (ox, oy, ew, eh) = (n("off", "x"), n("off", "y"), n("ext", "cx"), n("ext", "cy"));
                     let (cx, cy, cw, ch) = (n("chOff", "x"), n("chOff", "y"), n("chExt", "cx"), n("chExt", "cy"));
                     let (sx, sy) = (if cw > 0. { ew / cw } else { 1. }, if ch > 0. { eh / ch } else { 1. });
-                    if num::<i64>(Some(x), "rot").is_some_and(|r| r != 0) {
-                        self.p.warnings.insert("los grupos girados salen sin girar".into());
-                    }
                     let interior = Step { sx: sx * step.sx, sy: sy * step.sy, dx: step.dx + step.sx * (ox - cx * sx), dy: step.dy + step.sy * (oy - cy * sy) };
                     let mut children = vec![];
                     self.tree(s, part, c, &mut children, interior, depth + 1, from_master);
                     if children.is_empty() {
                         continue;
                     }
+                    let own = bbox(x);
+                    let place = |v: f64, k: f64, d: f64| super::read_odp::emu(v * k + d);
+                    super::groups::turn(&mut children, &Rect { x: place(ox, step.sx, step.dx), y: place(oy, step.sy, step.dy), w: place(ew, step.sx, 0.), h: place(eh, step.sy, 0.), ..own });
                     let mut f = Shape::fresh(Kind::Group(vec![]));
                     f.name = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.attr("name")).unwrap_or("").into();
                     f.id = s.path(&["nvGrpSpPr", "cNvPr"]).and_then(|n| n.num::<u32>("id"));

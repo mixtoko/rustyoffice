@@ -29,7 +29,7 @@ impl App {
                     t.origin = Origin::Pages(Arc::new(v.pages.clone()), vec![]);
                 }
                 let pages: &[Page] = match &t.origin {
-                    Origin::Pages(p, _) => p,
+                    Origin::Pages(p, _) => p.ready().unwrap_or(&[]),
                     Origin::Workbook { .. } => return,
                 };
                 if tagged {
@@ -72,7 +72,7 @@ impl App {
         let Some(d) = self.imp.dialog.as_mut() else { return };
         let Some(View::Slides(v)) = self.tabs.iter_mut().find(|p| p.id == d.tab).map(|p| &mut p.view) else { return };
         let s = slides(v, d.hidden, &mut self.fonts);
-        (d.font, d.notes, d.topics, d.current) = (Some(Arc::new(s.pages)), Arc::new(s.notes), Arc::new(s.topics), s.current);
+        (d.font, d.notes, d.topics, d.current) = (Some(Arc::new(s.pages) as super::imposition::Pages), Arc::new(s.notes), Arc::new(s.topics), s.current);
         d.redo();
     }
 }

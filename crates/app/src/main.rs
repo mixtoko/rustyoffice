@@ -17,6 +17,7 @@ mod encrypted;
 mod file_link;
 mod formats;
 mod instance;
+mod kept;
 mod ui;
 mod launcher;
 mod libreoffice;

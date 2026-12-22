@@ -124,7 +124,7 @@ impl<'a> Canvas<'a> {
         let chunk = match p {
             Dash::Solid => 0.,
             Dash::Points => g.max(1.),
-            Dash::Dashed => g * 3.,
+            Dash::Dashed | Dash::Pattern(_) => g * 3.,
         };
         if dx == 0. || dy == 0. {
             // Lines aligned with the pixels: sharp.
@@ -519,6 +519,7 @@ impl Painter {
                     self.image(l, data, x0, y0, w, h, *clip);
                 }
                 Command::Clip { x, y, w, h } => l.push_clip(x * e + dx, y * e + dy, w * e, h * e),
+                Command::ScreenOnly(_) => {}
                 Command::EndClip => {
                     if l.stack.len() > base {
                         l.pop_clip()

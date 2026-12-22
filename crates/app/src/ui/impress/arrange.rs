@@ -123,7 +123,7 @@ impl Content for Duplicate {
         420.
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
-        let row = |s: &str, id: u8| vec![Control::Column(260., vec![vec![Control::Label(s.into())]]), Control::TextField { id, width: 80. }];
+        let row = |s: &str, id: u8| vec![Control::Column(260., vec![vec![Control::Label(units::label(s))]]), Control::TextField { id, width: 80. }];
         vec![row("Número de copias", COPIES), row("Desplazamiento a la derecha (cm)", RIGHT), row("Desplazamiento hacia abajo (cm)", DOWN), row("Giro de cada copia (°)", TURN)]
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {

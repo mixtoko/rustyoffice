@@ -205,7 +205,7 @@ mod tests {
     fn rows_bytes_and_places() {
         let mut f = Fonts::default();
         let bold = NoteLook { bold: true, ..Default::default() };
-        let mut n = Notes::from("uno dos tres cuatro cinco seis siete ocho nueve\nlista corta\n\nfin");
+        let mut n = Notes::from("uno dos tres cuatro cinco seis siete ocho nueve\nlista corta\n\nend");
         let end = n.text.len();
         n.runs = vec![(4, NoteLook::default()), (30, bold), (end, NoteLook { color: Some(0xFF0000), ..Default::default() })];
         n.lines[1].list = NoteList::Bullet('•');

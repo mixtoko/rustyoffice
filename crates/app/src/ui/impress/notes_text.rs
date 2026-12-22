@@ -143,6 +143,7 @@ impl App {
                 F::Lines(f) => e.format_note_lines(i, from..until, *f)?,
             }
             v.shown_notes = None;
+            v.rich_notes_of(i);
             Ok(())
         });
         true
@@ -167,7 +168,7 @@ mod tests {
 
     #[test]
     fn words() {
-        assert_eq!((word("uno dós, tres", 6), word("uno dós, tres", 0), word("a  b", 2), word("", 0)), ((4, 8), (0, 3), (2, 2), (0, 0)));
+        assert_eq!((word("uno dós, tres", 7), word("uno dós, tres", 0), word("a  b", 2), word("", 0)), ((4, 8), (0, 3), (2, 2), (0, 0)));
     }
 
     #[test]

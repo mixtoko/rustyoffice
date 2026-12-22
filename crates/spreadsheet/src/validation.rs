@@ -269,6 +269,30 @@ impl Sheet {
     }
 }
 
+impl Workbook {
+    /// Cells whose value their validation would not let in, at most `max`, and whether all
+    /// were looked at (it gives up after some seconds).
+    pub fn invalid_cells(&self, i: usize, max: usize) -> (Vec<(u32, u32)>, bool) {
+        let Some(h) = self.sheets.get(i) else { return (vec![], true) };
+        let (mut o, begin) = (vec![], std::time::Instant::now());
+        for v in &h.validations {
+            for r in &v.ranges {
+                for (k, (f, c)) in h.in_range(*r).enumerate() {
+                    if o.len() >= max || k % 256 == 255 && begin.elapsed().as_secs() >= 3 {
+                        return (o, false);
+                    }
+                    let c = c.col as u32;
+                    if !v.matches(self, h, (f, c), &crate::eval::cell_value(self, h, f, c)) {
+                        o.push((f, c));
+                    }
+                }
+            }
+        }
+        o.sort_unstable();
+        o.dedup();
+        (o, true)
+    }
+}
 impl Editor {
     /// Sets (or removes, without `v`) the validation of a range, taking the range away from the existing ones.
     pub fn validate(&mut self, l: &mut Workbook, i: usize, r: Range, v: Option<Validation>) -> R<()> {
@@ -331,7 +355,10 @@ impl Editor {
                     insert(&mut a.root, b, ORDER);
                     Ok(Some(node))
                 },
-                |f, _| Ok(f.to_string()),
+                |f, _, o| {
+                    o.push_str(f);
+                    Ok(())
+                },
             )
             .map_err(err)?;
             s.package.set(&part, n.into_bytes());

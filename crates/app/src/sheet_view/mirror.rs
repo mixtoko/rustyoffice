@@ -54,7 +54,7 @@ pub(super) fn commands(o: &mut [Command], area: Rect) {
                 *x = m - (*x + cs * w);
                 *y -= sn * w;
             }
-            Command::EndClip => {}
+            Command::EndClip | Command::ScreenOnly(_) => {}
         }
     }
 }

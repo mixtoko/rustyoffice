@@ -56,7 +56,9 @@ impl Editor {
             return Notes::from("");
         }
         let part = self.notes_part(i);
-        let node = match self.state.slides.get(i).and_then(|d| d.notes.clone()) {
+        let edited = self.state.slides.get(i).and_then(|d| d.notes.clone());
+        let read = if edited.is_some() { crate::notes::read_whole } else { crate::notes::read };
+        let node = match edited {
             Some(t) => t.root.to_node(),
             None => {
                 let Some(p) = &part else { return Notes::from("") };
@@ -68,7 +70,7 @@ impl Editor {
             }
         };
         let q = &mut self.q;
-        crate::notes::read(&node, &mut || part.as_deref().map(|p| theme_of(q, p)).unwrap_or_default())
+        read(&node, &mut || part.as_deref().map(|p| theme_of(q, p)).unwrap_or_default())
     }
     pub fn notes(&mut self, i: usize) -> String {
         self.rich_notes(i).text
