@@ -40,21 +40,24 @@ pub fn from_sdt(x: &E) -> Option<Form> {
     } else {
         FormKind::Rich
     };
-    Some(Form { name: val(p, "w:alias").unwrap_or("").into(), tag: val(p, "w:tag").unwrap_or("").into(), lock: val(p, "w:lock").unwrap_or("").into(), hint: on(p.child("w:showingPlcHdr"), "w:val"), kind, old: false })
+    Some(Form { name: val(p, "w:alias").unwrap_or("").into(), tag: val(p, "w:tag").unwrap_or("").into(), lock: val(p, "w:lock").unwrap_or("").into(), hint: on(p.child("w:showingPlcHdr"), "w:val"), kind, ..Default::default() })
 }
 /// The field in the `w:ffData` of an old one.
 pub fn from_ffdata(x: &E) -> Option<Form> {
     let name = val(x, "w:name").unwrap_or("").to_string();
+    let (mut first, mut max) = (String::new(), None);
     let kind = if let Some(c) = x.child("w:checkBox") {
         FormKind::Check(on(c.child("w:checked").or(c.child("w:default")), "w:val"))
     } else if let Some(l) = x.child("w:ddList") {
         let chosen = val(l, "w:result").or(val(l, "w:default")).and_then(|n| n.parse().ok()).unwrap_or(0);
         FormKind::List { items: list(l.children("w:listEntry").map(|i| (i.attr("w:val"), None))), free: false, chosen: Some(chosen) }
     } else {
-        x.child("w:textInput")?;
+        let t = x.child("w:textInput")?;
+        first = val(t, "w:default").unwrap_or("").into();
+        max = val(t, "w:maxLength").and_then(|v| v.parse().ok()).filter(|v| *v > 0);
         FormKind::Text
     };
-    Some(Form { name, kind, old: true, ..Default::default() })
+    Some(Form { name, kind, old: true, first, max, help: val(x, "w:helpText").unwrap_or("").into(), ..Default::default() })
 }
 /// What goes before the content, and after it.
 pub fn docx(f: &Form) -> (String, &'static str) {
@@ -65,9 +68,19 @@ pub fn docx(f: &Form) -> (String, &'static str) {
                 let v: String = items.iter().map(|i| format!("<w:listEntry w:val=\"{}\"/>", xml_escape(&i.0))).collect();
                 (format!("<w:ddList><w:result w:val=\"{}\"/>{v}</w:ddList>", chosen.unwrap_or(0)), "FORMDROPDOWN")
             }
-            _ => ("<w:textInput/>".into(), "FORMTEXT"),
+            _ => {
+                let mut v = String::new();
+                if !f.first.is_empty() {
+                    let _ = write!(v, "<w:default w:val=\"{}\"/>", xml_escape(&f.first));
+                }
+                if let Some(n) = f.max {
+                    let _ = write!(v, "<w:maxLength w:val=\"{n}\"/>");
+                }
+                (format!("<w:textInput>{v}</w:textInput>"), "FORMTEXT")
+            }
         };
-        let begin = format!("<w:r><w:fldChar w:fldCharType=\"begin\"><w:ffData><w:name w:val=\"{}\"/><w:enabled/><w:calcOnExit w:val=\"0\"/>{data}</w:ffData></w:fldChar></w:r><w:r><w:instrText xml:space=\"preserve\"> {instr} </w:instrText></w:r>", xml_escape(&f.name));
+        let help = if f.help.is_empty() { String::new() } else { format!("<w:helpText w:type=\"text\" w:val=\"{}\"/>", xml_escape(&f.help)) };
+        let begin = format!("<w:r><w:fldChar w:fldCharType=\"begin\"><w:ffData><w:name w:val=\"{}\"/><w:enabled/><w:calcOnExit w:val=\"0\"/>{help}{data}</w:ffData></w:fldChar></w:r><w:r><w:instrText xml:space=\"preserve\"> {instr} </w:instrText></w:r>", xml_escape(&f.name));
         let text = matches!(f.kind, FormKind::Text);
         return (begin + if text { "<w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>" } else { "" }, "<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>");
     }
@@ -131,7 +144,7 @@ pub fn from_control(x: &E) -> Option<Form> {
     } else {
         FormKind::Rich
     };
-    Some(Form { name: a("loext:alias"), tag: a("loext:tag"), lock: a("loext:lock"), hint: is("loext:showing-place-holder"), kind, old: false })
+    Some(Form { name: a("loext:alias"), tag: a("loext:tag"), lock: a("loext:lock"), hint: is("loext:showing-place-holder"), kind, ..Default::default() })
 }
 /// The field in a `field:fieldmark` or in where one starts.
 pub fn from_mark(x: &E) -> Option<Form> {
@@ -147,7 +160,8 @@ pub fn from_mark(x: &E) -> Option<Form> {
         },
         _ => return None,
     };
-    Some(Form { name: x.attr("text:name").unwrap_or("").into(), kind, old: true, ..Default::default() })
+    let text = |k: &str| one(k).unwrap_or("").chars().take(4000).collect();
+    Some(Form { name: x.attr("text:name").unwrap_or("").into(), kind, old: true, first: text("Content"), help: text("Help"), max: one("MaxLength").and_then(|v| v.parse().ok()).filter(|v| *v > 0), ..Default::default() })
 }
 /// A `text:placeholder` as a control that shows its hint until it is filled in. Its text is not
 /// printed (`ooxml::word_fields::PLACEHOLDER_TAG`).
@@ -168,15 +182,21 @@ pub fn odt(f: &Form) -> (String, &'static str) {
             let p: String = v.iter().map(|(n, v)| format!("<field:param field:name=\"{n}\" field:value=\"{}\"/>", xml_escape(v))).collect();
             (format!("<field:fieldmark text:name=\"{name}\" field:type=\"{TYPE}{kind}\">{p}</field:fieldmark>"), "")
         };
+        let max = f.max.map(|n| n.to_string()).unwrap_or_default();
+        let more: Vec<(&str, &str)> = [("Content", f.first.as_str()), ("Help", f.help.as_str()), ("MaxLength", max.as_str())].into_iter().filter(|p| !p.1.is_empty()).collect();
         return match &f.kind {
-            FormKind::Check(b) => mark("FORMCHECKBOX", &[("Checkbox_Checked", if *b { "true" } else { "false" })]),
+            FormKind::Check(b) => mark("FORMCHECKBOX", &[&[("Checkbox_Checked", if *b { "true" } else { "false" })], &more[..]].concat()),
             FormKind::List { items, chosen, .. } => {
                 let n = chosen.unwrap_or(0).to_string();
                 let mut v: Vec<(&str, &str)> = items.iter().map(|i| ("Dropdown_ListEntry", i.0.as_str())).collect();
                 v.push(("Dropdown_Selected", &n));
+                v.extend(&more);
                 mark("FORMDROPDOWN", &v)
             }
-            _ => (format!("<field:fieldmark-start text:name=\"{name}\" field:type=\"{TYPE}FORMTEXT\"/><field:fieldmark-separator/>"), "<field:fieldmark-end/>"),
+            _ => {
+                let p: String = more.iter().map(|(n, v)| format!("<field:param field:name=\"{n}\" field:value=\"{}\"/>", xml_escape(v))).collect();
+                (format!("<field:fieldmark-start text:name=\"{name}\" field:type=\"{TYPE}FORMTEXT\">{p}</field:fieldmark-start><field:fieldmark-separator/>"), "<field:fieldmark-end/>")
+            }
         };
     }
     let mut o = String::from("<loext:content-control");

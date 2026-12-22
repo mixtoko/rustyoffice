@@ -837,6 +837,15 @@ pub(super) fn numbering(t: &str) -> (&'static str, &'static str, &'static str) {
 }
 
 /// Box with rotation: `svg:x`... or `draw:transform`.
+/// How a picture is flipped.
+fn mirror(b: &Rect) -> String {
+    let v = match (b.fh, b.fv) {
+        (true, true) => "horizontal vertical",
+        (true, false) => "horizontal",
+        _ => "vertical",
+    };
+    format!(" style:mirror=\"{v}\"")
+}
 fn position(c: &Rect) -> String {
     let mut s = format!(" svg:width=\"{}\" svg:height=\"{}\"", cm(c.w.max(0)), cm(c.h.max(0)));
     if c.rot.abs() < 0.01 || (c.rot - 360.).abs() < 0.01 {
@@ -992,11 +1001,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
                 }
             }
             if f.bbox.fh || f.bbox.fv {
-                let _ = write!(g, " style:mirror=\"{}\"", match (f.bbox.fh, f.bbox.fv) {
-                    (true, true) => "horizontal vertical",
-                    (true, false) => "horizontal",
-                    _ => "vertical",
-                });
+                g += &mirror(&f.bbox);
             }
             if f.fill.is_none() {
                 g += " draw:fill=\"none\"";

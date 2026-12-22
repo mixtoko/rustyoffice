@@ -110,6 +110,7 @@ struct DocxWriter<'a> {
     endnotes_rels: Rels,
     charts: Vec<Chart>,
     sections: super::named_sections::Controls,
+    tabs: HashMap<String, std::rc::Rc<Vec<Tab>>>,
 }
 
 pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
@@ -137,6 +138,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         endnotes_rels: Rels::default(),
         charts: vec![],
         sections: Default::default(),
+        tabs: HashMap::new(),
     };
     e.assign_ids();
     let styles = e.styles();
@@ -284,13 +286,14 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     }
     parts.push(("word/_rels/document.xml.rels".into(), rels.xml().into_bytes()));
     parts.push(("word/document.xml".into(), document.into_bytes()));
-    let mut core = format!("{X}<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\">");
+    let mut core = format!("{X}<cp:coreProperties xmlns:cp=\"http://schemas.openxmlformats.org/package/2006/metadata/core-properties\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:dcterms=\"http://purl.org/dc/terms/\" xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\">");
     if let Some(t) = &d.title {
         let _ = write!(core, "<dc:title>{}</dc:title>", xml_escape(t));
     }
     if let Some(t) = &d.author {
         let _ = write!(core, "<dc:creator>{}</dc:creator>", xml_escape(t));
     }
+    core.push_str(&super::properties::docx(d));
     core.push_str("</cp:coreProperties>");
     parts.push(("docProps/core.xml".into(), core.into_bytes()));
     if !d.properties.is_empty() {
@@ -377,7 +380,9 @@ impl DocxWriter<'_> {
             o.push_str("<w:qFormat/>");
             if s.kind == StyleKind::Paragraph {
                 let num = s.list.map(|(l, n)| if l == NO_LIST { (0, 0) } else { (self.style_num(l), n) });
-                let p = self.ppr(&s.pp, None, num, None, None, None);
+                let mut pp = s.pp.clone();
+                super::marks::clear_tabs(&mut pp.tabs, &self.tabs_of(s.parent.as_deref()));
+                let p = self.ppr(&pp, None, num, None, None, None);
                 if !p.is_empty() {
                     let _ = write!(o, "<w:pPr>{p}</w:pPr>");
                 }
@@ -395,6 +400,12 @@ impl DocxWriter<'_> {
         let mut o = format!("{X}<w:settings {NAMESPACES}>");
         if page_color(self.d).is_some() {
             o.push_str("<w:displayBackgroundShape/>");
+        }
+        if self.d.mirrored {
+            o.push_str("<w:mirrorMargins/>");
+        }
+        if self.d.recording {
+            o.push_str("<w:trackRevisions/>");
         }
         if let Some(m) = &self.d.merge_source {
             let (kind, query) = if m.sheet.is_empty() { ("textFile", format!("SELECT * FROM {}", m.url)) } else { ("native", format!("SELECT * FROM `{}$`", m.sheet)) };
@@ -444,16 +455,7 @@ impl DocxWriter<'_> {
         for (i, l) in self.d.lists.iter().enumerate() {
             let _ = write!(o, "<w:abstractNum w:abstractNumId=\"{i}\"><w:multiLevelType w:val=\"{}\"/>", if l.levels.len() > 1 { "multilevel" } else { "singleLevel" });
             for (k, n) in l.levels.iter().take(9).enumerate() {
-                let fmt = match n.format {
-                    NumFormat::Decimal => "decimal",
-                    NumFormat::DecimalZero => "decimalZero",
-                    NumFormat::LowerLetter => "lowerLetter",
-                    NumFormat::UpperLetter => "upperLetter",
-                    NumFormat::RomanLower => "lowerRoman",
-                    NumFormat::RomanUpper => "upperRoman",
-                    NumFormat::Bullet => "bullet",
-                    NumFormat::Nothing => "none",
-                };
+                let fmt = n.format.word();
                 let _ = write!(o, "<w:lvl w:ilvl=\"{k}\"><w:start w:val=\"{}\"/><w:numFmt w:val=\"{fmt}\"/>", n.start);
                 match n.continues {
                     Continue::Tab => {}
@@ -526,6 +528,27 @@ impl DocxWriter<'_> {
         n
     }
 
+    /// The tab stops a style gives, its own or those of an ancestor.
+    fn tabs_of(&mut self, style: Option<&str>) -> std::rc::Rc<Vec<Tab>> {
+        let d = self.d;
+        let key = style.unwrap_or("").to_string();
+        if let Some(t) = self.tabs.get(&key) {
+            return t.clone();
+        }
+        let mut at = style.and_then(|s| d.style(s));
+        let mut found = None;
+        for _ in 0..40 {
+            let Some(s) = at else { break };
+            found = s.pp.tabs.as_ref();
+            if found.is_some() {
+                break;
+            }
+            at = s.parent.as_deref().and_then(|p| d.style(p));
+        }
+        let t = std::rc::Rc::new(found.or(d.default_pp.tabs.as_ref()).cloned().unwrap_or_default());
+        self.tabs.insert(key, t.clone());
+        t
+    }
     fn ppr_simple(&mut self, p: &PropP) -> String {
         self.ppr(p, None, None, None, None, None)
     }
@@ -569,6 +592,7 @@ impl DocxWriter<'_> {
                         TabKind::Center => "center",
                         TabKind::Right => "right",
                         TabKind::Decimal => "decimal",
+                        TabKind::Clear => "clear",
                     };
                     let rel = match x.fill {
                         Some('.') => " w:leader=\"dot\"",
@@ -716,7 +740,11 @@ impl DocxWriter<'_> {
             Some(l) if (l.level as usize) < 9 && l.list < self.d.lists.len() => (Some((self.num(l), l.level)), None),
             _ => (None, None),
         };
-        let ppr = self.ppr(&p.pp, p.style.as_deref(), num, ind, Some(&p.pc), sect);
+        let mut pp = p.pp.clone();
+        if pp.tabs.is_some() {
+            super::marks::clear_tabs(&mut pp.tabs, &self.tabs_of(p.style.as_deref()));
+        }
+        let ppr = self.ppr(&pp, p.style.as_deref(), num, ind, Some(&p.pc), sect);
         o.push_str("<w:p>");
         if !ppr.is_empty() {
             let _ = write!(o, "<w:pPr>{ppr}</w:pPr>");
@@ -780,6 +808,15 @@ impl DocxWriter<'_> {
                         }
                         Field::Next => " NEXT ",
                         Field::Page => " PAGE ",
+                        Field::PageAs(f) => {
+                            seq = super::properties::page_instruction(f);
+                            seq.as_str()
+                        }
+                        Field::Made(saved, p) => {
+                            seq = xml_escape(&super::properties::made_instruction(*saved, p.as_deref())).into();
+                            seq.as_str()
+                        }
+                        Field::Info(n) => n,
                         Field::Pages => " NUMPAGES ",
                         Field::Date(None) => " DATE ",
                         Field::Hour(None) => " TIME ",
@@ -1082,6 +1119,9 @@ impl DocxWriter<'_> {
         }
         let total: f32 = t.columns.iter().sum();
         match t.width {
+            _ if t.percent.is_some() => {
+                let _ = write!(o, "<w:tblW w:w=\"{}\" w:type=\"pct\"/>", (t.percent.unwrap_or(100.) * 50.).round());
+            }
             Some(a) => {
                 let _ = write!(o, "<w:tblW w:w=\"{}\" w:type=\"dxa\"/>", tw(a));
             }
@@ -1103,7 +1143,13 @@ impl DocxWriter<'_> {
         if let Some(f) = &t.background {
             let _ = write!(o, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{f}\"/>");
         }
-        o.push_str("<w:tblLayout w:type=\"fixed\"/><w:tblLook w:val=\"04A0\" w:firstRow=\"1\" w:lastRow=\"0\" w:firstColumn=\"1\" w:lastColumn=\"0\" w:noHBand=\"0\" w:noVBand=\"1\"/></w:tblPr><w:tblGrid>");
+        o.push_str("<w:tblLayout w:type=\"fixed\"/><w:tblLook w:val=\"04A0\" w:firstRow=\"1\" w:lastRow=\"0\" w:firstColumn=\"1\" w:lastColumn=\"0\" w:noHBand=\"0\" w:noVBand=\"1\"/>");
+        for (k, v) in [("Caption", &t.title), ("Description", &t.description)] {
+            if !v.is_empty() {
+                let _ = write!(o, "<w:tbl{k} w:val=\"{}\"/>", xml_escape(v));
+            }
+        }
+        o.push_str("</w:tblPr><w:tblGrid>");
         for c in &t.columns {
             let _ = write!(o, "<w:gridCol w:w=\"{}\"/>", tw(*c));
         }
@@ -1251,10 +1297,12 @@ impl DocxWriter<'_> {
         }
         if s.continuous && !first_line {
             o.push_str("<w:type w:val=\"continuous\"/>");
+        } else if let Some(odd) = p.side {
+            let _ = write!(o, "<w:type w:val=\"{}Page\"/>", if odd { "odd" } else { "even" });
         }
         let _ = write!(o, "<w:pgSz w:w=\"{}\" w:h=\"{}\"{}/>", tw(p.width), tw(p.height), if p.horizontal { " w:orient=\"landscape\"" } else { "" });
         let m = p.margin;
-        let _ = write!(o, "<w:pgMar w:top=\"{}\" w:right=\"{}\" w:bottom=\"{}\" w:left=\"{}\" w:header=\"{}\" w:footer=\"{}\" w:gutter=\"0\"/>", tw(m[0]), tw(m[1]), tw(m[2]), tw(m[3]), tw(p.header_dist), tw(p.footer_dist));
+        let _ = write!(o, "<w:pgMar w:top=\"{}\" w:right=\"{}\" w:bottom=\"{}\" w:left=\"{}\" w:header=\"{}\" w:footer=\"{}\" w:gutter=\"{}\"/>", tw(m[0]), tw(m[1]), tw(m[2]), tw(m[3]), tw(p.header_dist), tw(p.footer_dist), tw(p.gutter));
         if p.borders.iter().any(Option::is_some) {
             // ODF measures the gap from the text, as `offsetFrom="text"` does; but Word does not
             // go beyond 31 points, and then it is said from the edge of the paper.
@@ -1375,6 +1423,12 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
     }
     b(&mut o, "outline", c.shape_outline);
     b(&mut o, "shadow", c.shadow);
+    match c.relief {
+        Some(Relief::Raised) => o.push_str("<w:emboss/>"),
+        Some(Relief::Sunken) => o.push_str("<w:imprint/>"),
+        Some(Relief::No) => o.push_str("<w:emboss w:val=\"0\"/><w:imprint w:val=\"0\"/>"),
+        None => {}
+    }
     if c.lang.as_deref() == Some(NOT_CHECKED) {
         o.push_str("<w:noProof/>");
     }
@@ -1411,20 +1465,14 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
         }
     }
     if let Some(u) = c.underline {
-        let v = match u {
-            Sub::No => "none",
-            Sub::Simple => "single",
-            Sub::Double => "double",
-            Sub::Thick => "thick",
-            Sub::Points => "dotted",
-            Sub::Dashed => "dash",
-            Sub::Wave => "wave",
-            Sub::Words => "words",
-        };
+        let v = super::looks::underline_word(u);
         let _ = match &c.underline_color {
             Some(k) => write!(o, "<w:u w:val=\"{v}\" w:color=\"{}\"/>", xml_escape(k)),
             None => write!(o, "<w:u w:val=\"{v}\"/>"),
         };
+    }
+    if let Some(b) = &c.border {
+        o.push_str(&border("bdr", b.as_ref()));
     }
     if let Some(r) = c.highlight.as_deref().filter(|r| *r != "transparent" && !HIGHLIGHTS.iter().any(|x| x.0 == *r)) {
         let _ = write!(o, "<w:shd w:val=\"clear\" w:color=\"auto\" w:fill=\"{r}\"/>");
@@ -1436,6 +1484,9 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
             Vert::Normal => "baseline",
         };
         let _ = write!(o, "<w:vertAlign w:val=\"{v}\"/>");
+    }
+    if let Some(e) = c.emphasis {
+        let _ = write!(o, "<w:em w:val=\"{e}\"/>");
     }
     let lang = c.lang.as_ref().filter(|l| *l != NOT_CHECKED);
     if lang.is_some() || c.lang_complex.is_some() {
