@@ -813,6 +813,8 @@ impl<'a> Reader<'a> {
         let Some(m) = self.master_page(n).or(self.master_pages.first().copied()) else { return p };
         // "First page" that leads to another one: in Word, a different first page.
         let next = m.attr("style:next-style-name").filter(|s| Some(*s) != m.attr("style:name")).and_then(|s| self.master_page(s));
+        // Those that follow give the name: they are most of the pages.
+        p.style_name = style_name(next.unwrap_or(m));
         let pl = m.attr("style:page-layout-name").and_then(|l| self.layout(l));
         let props = pl.and_then(|l| l.child("style:page-layout-properties"));
         let mut mg = [56.7f32; 4];
@@ -1972,6 +1974,10 @@ fn field(o: &mut Vec<Ins>, c: Field, x: &E, ctx: &Ctx) {
 }
 
 /// `Heading_20_1` → `Heading 1`.
+fn style_name(m: &E) -> Option<String> {
+    let id = m.attr("style:name")?;
+    super::model::page_style_name(&m.attr("style:display-name").map_or_else(|| decode(id), String::from))
+}
 pub fn decode(s: &str) -> String {
     let mut o = String::new();
     let mut r = s;

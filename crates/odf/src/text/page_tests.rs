@@ -174,3 +174,27 @@ fn captions_via_odt() {
     assert!(t.iter().any(|t| t == "Tabla 1: Ventas"), "{t:?}");
     assert!(t.iter().any(|t| t == "Tabla 1: Ventas\t1"), "{t:?}");
 }
+
+/// The page styles of an ODT keep their names; one that is changed apart gets another.
+#[test]
+fn names_of_page_styles() {
+    use document::edit::Editor;
+    let autos = r#"<style:style style:name="P1" style:family="paragraph" style:master-page-name="Primera"/><style:style style:name="P2" style:family="paragraph" style:master-page-name="Tapa_20_y_20_más"/><style:style style:name="P3" style:family="paragraph" style:master-page-name="Apaisada"/>"#;
+    let body = r#"<text:p text:style-name="P2">Tapa</text:p><text:p text:style-name="P1">Uno</text:p><text:p text:style-name="P3">Dos</text:p>"#;
+    let master_pages = r#"<style:master-page style:name="Standard" style:page-layout-name="pm1"/><style:master-page style:name="Tapa_20_y_20_más" style:display-name="Tapa &amp; &quot;más&quot;" style:page-layout-name="pm1"/><style:master-page style:name="Primera" style:page-layout-name="pm1" style:next-style-name="Resto"><style:header><text:p>A</text:p></style:header></style:master-page><style:master-page style:name="Resto" style:page-layout-name="pm1"><style:header><text:p>B</text:p></style:header></style:master-page><style:master-page style:name="Apaisada" style:page-layout-name="pm2"/>"#;
+    let docx = crate::text::to_docx(&odt("", autos, body, master_pages)).unwrap().bytes;
+    let names = |b: &[u8]| -> Vec<String> { part(b, "styles.xml").split("<style:master-page ").skip(1).map(|x| x.split(" style:page-layout-name").next().unwrap().to_string()).collect() };
+    let same = ["style:name=\"Tapa_20__26__20__22_m_e1_s_22_\" style:display-name=\"Tapa &amp; &quot;más&quot;\"", "style:name=\"Resto\"", "style:name=\"Apaisada\""];
+    let b = crate::text::from_docx(&docx).unwrap().bytes;
+    assert_eq!(names(&b), same);
+    // Again, after going through the editor.
+    let mut e = Editor::new(crate::text::to_docx(&b).unwrap().bytes).unwrap();
+    let s = e.start();
+    e.write((s, s), "x", &[]).unwrap();
+    assert_eq!(names(&crate::text::from_docx(&e.bytes().unwrap()).unwrap().bytes), same);
+    // Two of the same name that are not alike.
+    let mut q = ooxml::Package::from_bytes(docx).unwrap();
+    let x = String::from_utf8(q.part("word/document.xml").unwrap()).unwrap().replace("ro:page=\"Apaisada\"", "ro:page=\"Resto\"");
+    q.set("word/document.xml", x.into_bytes());
+    assert_eq!(names(&crate::text::from_docx(&q.write().unwrap()).unwrap().bytes)[2], "style:name=\"Resto_20_3\" style:display-name=\"Resto 3\"");
+}

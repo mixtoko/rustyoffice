@@ -633,8 +633,16 @@ pub struct HeaderSet {
     pub first_line: Option<Vec<Block>>,
     pub even_pages: Option<Vec<Block>>,
 }
+/// The name of a page style, without what cannot be in one.
+pub fn page_style_name(n: &str) -> Option<String> {
+    let n: String = n.chars().filter(|c| !c.is_control()).take(200).collect();
+    let n = n.trim();
+    (!n.is_empty()).then(|| n.to_string())
+}
 #[derive(Clone, Debug, PartialEq)]
 pub struct Page {
+    /// Name of its style, as it is shown. Word has none: a DOCX made here says it in `ro:page`.
+    pub style_name: Option<String>,
     pub width: f32,
     pub height: f32,
     pub horizontal: bool,
@@ -664,6 +672,7 @@ impl Default for Page {
     fn default() -> Page {
         // A4 with LibreOffice's margins.
         Page {
+            style_name: None,
             width: 595.3,
             height: 841.9,
             horizontal: false,
