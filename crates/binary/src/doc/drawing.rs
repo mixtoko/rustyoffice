@@ -240,6 +240,7 @@ impl Writer<'_, '_> {
         let Some(v) = d.around.places.get(&cp) else {
             return warning(&mut self.warnings, "una forma no se encontró");
         };
+        let in_line = in_line(&d.text, cp as usize);
         for p in v {
             let Some(s) = d.around.shapes.get(&p.shape) else {
                 warning(&mut self.warnings, "una forma no se encontró");
@@ -258,8 +259,14 @@ impl Writer<'_, '_> {
             let (degrees, swapped) = art::turned(s.props.get(4));
             let (w, h) = if swapped { (h, w) } else { (w, h) };
             let Some((uri, body)) = self.shape(rels, s, [0, 0, w, h], header, degrees, true) else { continue };
-            anchor(x, rpr, p, s, (w, h), swapped, id);
-            let _ = write!(x, "<a:graphic><a:graphicData uri=\"http://schemas.{uri}\">{body}</a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>");
+            let tag = if in_line { "inline" } else { "anchor" };
+            if in_line {
+                let _ = write!(x, "<w:r>{rpr}<w:drawing><wp:inline distT=\"0\" distB=\"0\" distL=\"0\" distR=\"0\"><wp:extent cx=\"{w}\" cy=\"{h}\"/>");
+                named(x, &s.props, id);
+            } else {
+                anchor(x, rpr, p, s, (w, h), swapped, id);
+            }
+            let _ = write!(x, "<a:graphic><a:graphicData uri=\"http://schemas.{uri}\">{body}</a:graphicData></a:graphic></wp:{tag}></w:drawing></w:r>");
         }
     }
 
@@ -476,6 +483,18 @@ pub(crate) fn anchor(x: &mut String, rpr: &str, place: &Place, s: &Shape, (w, h)
         5 => write!(x, "<wp:wrapThrough wrapText=\"{side}\">{polygon}</wp:wrapThrough>"),
         _ => write!(x, "<wp:wrapSquare wrapText=\"{side}\"/>"),
     };
+    named(x, p, id);
+}
+/// Whether the shape anchored at that character goes as one more letter of the text: it is then
+/// the result of a field `SHAPE`.
+pub(crate) fn in_line(text: &[u16], at: usize) -> bool {
+    let before = &text[at.saturating_sub(64).min(text.len())..at.min(text.len())];
+    let Some((0x14, code)) = before.split_last() else { return false };
+    let begin = code.iter().rposition(|c| *c == 0x13).map_or(code.len(), |i| i + 1);
+    String::from_utf16_lossy(&code[begin..]).split_whitespace().next() == Some("SHAPE")
+}
+/// The name and the description of a shape.
+fn named(x: &mut String, p: &Props, id: usize) {
     let _ = write!(x, "<wp:docPr id=\"{id}\" name=\"");
     let name = utf16(p.data(0x380));
     let name = name.trim_end_matches('\0');
@@ -505,4 +524,17 @@ fn body(o: &mut String, p: &Props) {
     let _ = write!(o, "<wps:bodyPr{vertical} wrap=\"{}\" lIns=\"{}\" tIns=\"{}\" rIns=\"{}\" bIns=\"{}\" anchor=\"{anchor}\">", if p.get(0x85) == Some(2) { "none" } else { "square" }, m(0x81, 91_440), m(0x82, 45_720), m(0x83, 91_440), m(0x84, 45_720));
     o.push_str(if p.flag(0xBF, 2) == Some(true) { "<a:spAutoFit/>" } else { "<a:noAutofit/>" });
     o.push_str("</wps:bodyPr>");
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_shape_field_keeps_its_shape_in_line() {
+        let at = |t: &str| {
+            let v: Vec<u16> = t.encode_utf16().collect();
+            super::in_line(&v, v.iter().position(|c| *c == 8).unwrap())
+        };
+        assert!(at("a\u{13} SHAPE  \\* MERGEFORMAT \u{14}\u{8}\u{1}\u{15}"));
+        assert!(!at("a\u{8}\u{1}") && !at("\u{8}") && !at("\u{13} PAGE \u{14}\u{8}") && !at("\u{13} SHAPE \u{14}1\u{8}"));
+    }
 }

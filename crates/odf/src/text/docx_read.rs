@@ -60,6 +60,7 @@ struct L<'b, 'p> {
     marks: HashMap<String, String>,
     media: HashMap<String, usize>,
     charts: crate::chart::Budget,
+    diagrams: ooxml::smartart::Budget,
     /// Where the theme is, and its colours, read with the first chart.
     theme_path: Option<String>,
     theme: Option<ooxml::theme::Theme>,
@@ -113,6 +114,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         marks: HashMap::new(),
         media: HashMap::new(),
         charts: Default::default(),
+        diagrams: Default::default(),
         theme_path: None,
         theme: None,
         theme_fonts: (None, None),
@@ -500,7 +502,7 @@ impl L<'_, '_> {
             for (k, m) in [(0, p.margin[0]), (1, p.margin[2]), (2, p.margin[3]), (3, p.margin[1])] {
                 if let Some(Some(mut l)) = v[k].clone() {
                     if from_page {
-                        l.space = (m - l.space - l.width).max(0.);
+                        l.space = (m - l.space - l.whole()).max(0.);
                     }
                     p.borders[k] = Some(l);
                 }
@@ -1104,13 +1106,32 @@ impl L<'_, '_> {
             }
             self.doc.warn("Algún gráfico no se pudo guardar en ODT.");
         } else if gd.attr("uri").is_some_and(|u| u.contains("diagram")) {
-            self.doc.warn("Los diagramas SmartArt no se guardan en ODT.");
+            if let Some(f) = self.smartart(gd, (width, height), anchor, name, description) {
+                self.doc.warn("Los diagramas SmartArt se guardan como grupos de formas.");
+                return Some(f);
+            }
+            self.doc.warn("Algún diagrama SmartArt no se pudo guardar.");
         } else {
             self.doc.warn("Las formas de dibujo no se guardan en ODT.");
         }
         None
     }
 
+    fn smartart(&mut self, gd: &E, size: (f32, f32), anchor: Option<Anchor>, name: &str, description: String) -> Option<Ins> {
+        let ids = super::formulas::node(gd)?;
+        let (rels, q) = (&self.rels, &mut self.q);
+        let a = ooxml::smartart::read(ids.find("relIds")?, &mut self.diagrams, &mut |p| q.part(p).ok(), &|i| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone()), size)?;
+        self.read_theme();
+        let group = dom::read(ooxml::smartart::to_word(&a.tree, self.theme.as_ref()?, size).as_bytes()).ok()?;
+        // Its pictures are those of its own part.
+        let own = a.part.map(|p| self.q.relationships(&p));
+        let before = own.map(|r| std::mem::replace(&mut self.rels, r));
+        let f = self.figure(&group, size, anchor, name, description);
+        if let Some(r) = before {
+            self.rels = r;
+        }
+        f
+    }
     fn painted_chart(&mut self, gd: &E, size: (f32, f32)) -> Option<usize> {
         let path = self.rels.get(gd.find("c:chart")?.attr("r:id")?).filter(|r| !r.external)?.target.clone();
         self.read_theme();

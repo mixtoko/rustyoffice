@@ -643,7 +643,7 @@ pub(super) fn geometry(x: &mut Xml, t: &Kind) {
             x.raw("<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l=\"l\" t=\"t\" r=\"r\" b=\"b\"/><a:pathLst>");
             for c in v {
                 let r = |v: f64| v.round() as i64;
-                let _ = write!(x.0, "<a:path w=\"{}\" h=\"{}\"{}{}>", r(c.w).max(1), r(c.h).max(1), if c.fill { "" } else { " fill=\"none\"" }, if c.line { "" } else { " stroke=\"0\"" });
+                let _ = write!(x.0, "<a:path w=\"{}\" h=\"{}\"{}{}>", r(c.w).max(1), r(c.h).max(1), if c.fill { super::outlines::fill_of(c.shade) } else { " fill=\"none\"".into() }, if c.line { "" } else { " stroke=\"0\"" });
                 for m in &c.cmds {
                     let pt = |x: f64, y: f64| format!("<a:pt x=\"{}\" y=\"{}\"/>", r(x), r(y));
                     let _ = match m {

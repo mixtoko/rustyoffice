@@ -25,7 +25,7 @@ pub(crate) fn draw(a: &Art, w: f32, h: f32) -> (Vec<Command>, Vec<Command>) {
     let (mut under, mut over) = (vec![], vec![]);
     for t in paths {
         if let Some(f) = a.fill.as_ref().filter(|_| t.fill) {
-            let mut q = Figure { contours: t.contours.clone(), fill: Some(paint(f, w, h)), stroke: None };
+            let mut q = Figure { contours: t.contours.clone(), fill: Some(t.shaded(paint(f, w, h))), stroke: None };
             q.transform(&place);
             under.push(Command::Figure(q.into()));
         }

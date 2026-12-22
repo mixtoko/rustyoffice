@@ -351,6 +351,7 @@ pub(crate) struct Engine<'a> {
     /// Patterns that can still be made into a picture.
     patterns: usize,
     remaining: usize,
+    diagrams: ooxml::smartart::Budget,
     shapes: usize,
     pub letters: usize,
     /// Size of the last text drawn, against the one it asks for.
@@ -380,7 +381,7 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![], every: false }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts) = (self.parts, self.images, self.charts, self.own_fonts);
@@ -842,13 +843,15 @@ impl Slide<'_, '_> {
             let fill = Paint::Image { data: made, clip: [0.; 4], m: [1., 0., 0., 1., 0., 0.], alpha: 1. };
             tiles(&Node::read(pattern::TILE.as_bytes()).ok()?, &fill, [g.x, g.y, g.w, g.h])
         });
-        for t in v {
+        // Over a pattern or a picture there are no shades to paint.
+        let plain = tiled.is_none() && !matches!(fill, Some(Paint::Image { .. }));
+        for t in v.into_iter().filter(|t| plain || t.shade == 0. || t.line) {
             let lines = pattern.as_ref().filter(|_| t.fill).map(|h| (h, t.contours.clone()));
             let straight = t.contours.len() == 1 && t.contours[0].0.len() == 4 && geo.is_none_or(|g| g.attr("prst") == Some("rect"));
-            let re = if t.fill { fill.clone() } else { None };
+            let re = if t.fill { fill.clone().map(|f| t.shaded(f)) } else { None };
             let tr = stroke.filter(|_| t.line);
             let re = match &tiled {
-                Some(v) if t.fill => {
+                Some(v) if t.fill && t.shade == 0. => {
                     d.cmds.extend(v.iter().map(|p| Command::Figure(Box::new(Figure { contours: t.contours.clone(), fill: Some(p.clone()), stroke: None }))));
                     None
                 }
@@ -1024,28 +1027,11 @@ impl Slide<'_, '_> {
             return;
         }
         // SmartArt: PowerPoint saves the finished drawing alongside.
-        if let Some(p) = d.child("relIds").and_then(|r| target(r, "dm")).and_then(|p| self.m.q.xml(&p).ok()) {
-            let drawing = p.find("dataModelExt").and_then(|e| e.attr("relId")).and_then(|i| rels.get(i)).map(|r| r.target.clone());
-            if let Some(p) = drawing.and_then(|d| self.m.part(&d, false)) {
-                if let Some(a) = p.node.child("spTree") {
-                    let step = Step { x: g.x, y: g.y, ..Step::IDENTITY };
-                    return self.tree(a, &p.rels, step, true, depth + 1, o);
-                }
-            }
-            // No saved drawing: at least its texts, one per box.
-            let points: Vec<&Node> = p.find("ptLst").into_iter().flat_map(|l| l.all_items("pt")).filter(|p| matches!(p.attr("type"), None | Some("node"))).filter_map(|p| p.child("t")).filter(|t| !ooxml::chart::dml_text(t).trim().is_empty()).take(40).collect();
-            if !points.is_empty() {
-                self.m.warnings.insert("SmartArt: se ven sus textos, no su forma".into());
-                let height = g.h / points.len() as f32;
-                let c = self.theme.colors[4];
-                let body = Node::read(b"<bodyPr anchor='ctr'><normAutofit fontScale='70000'/></bodyPr>").unwrap_or_default();
-                for (i, t) in points.into_iter().enumerate() {
-                    let bbox = [g.x, g.y + height * i as f32, g.w, height * 0.88];
-                    o.cmds.push(Command::Rect { x: bbox[0], y: bbox[1], w: bbox[2], h: bbox[3], color: c });
-                    let h = Inheritance { lists: vec![], bodies: vec![&body], color: Some((0, render::charts::contrast(c))), bold: None };
-                    self.text(t, &h, bbox, o, true);
-                }
-                return;
+        if let Some(r) = d.child("relIds") {
+            let of = |i: &str| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone());
+            if let Some(a) = ooxml::smartart::read(r, &mut self.m.diagrams, &mut |p| self.m.q.part(p).ok(), &of, (g.w, g.h)) {
+                let own = a.part.map_or(rels.clone(), |p| Arc::new(self.m.q.relationships(&p)));
+                return self.tree(&a.tree, &own, Step { x: g.x, y: g.y, ..Step::IDENTITY }, true, depth + 1, o);
             }
         }
         // Embedded object: its image.

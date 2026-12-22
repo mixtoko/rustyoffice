@@ -281,7 +281,7 @@ alguna imagen enlazada o dañada no se convierte	ein verknüpftes oder beschädi
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	außerhalb der Datei verknüpfte Videos und Töne bleiben ein Standbild
 los objetos incrustados se convierten en imágenes	eingebettete Objekte werden in Bilder umgewandelt
 algún gráfico no se puede convertir	ein Diagramm kann nicht umgewandelt werden
-los diagramas SmartArt no se convierten	SmartArt-Diagramme werden nicht umgewandelt
+los diagramas SmartArt se convierten en grupos de formas	SmartArt-Diagramme werden in Formgruppen umgewandelt
 algún objeto incrustado no se convierte	ein eingebettetes Objekt wird nicht umgewandelt
 los estilos de tabla se aproximan	Tabellenformatvorlagen werden angenähert
 el SVG define entidades propias	das SVG definiert eigene Entitäten
@@ -301,7 +301,7 @@ Hay contenido incrustado de otro formato que no se ve.	Es gibt eingebetteten Inh
 Las ecuaciones se convierten en texto sencillo.	Formeln werden in einfachen Text umgewandelt.
 Las formas de dibujo no se guardan en ODT.	Zeichenformen werden nicht in ODT gespeichert.
 Algún gráfico no se pudo guardar en ODT.	Ein Diagramm konnte nicht in ODT gespeichert werden.
-Los diagramas SmartArt no se guardan en ODT.	SmartArt-Diagramme werden nicht in ODT gespeichert.
+Los diagramas SmartArt se guardan como grupos de formas.	SmartArt-Diagramme werden als Formgruppen gespeichert.
 El documento está anidado demasiado hondo.	Das Dokument ist zu tief verschachtelt.
 El documento es demasiado grande.	Das Dokument ist zu groß.
 No es un documento de texto ODF.	Kein ODF-Textdokument.
@@ -379,7 +379,7 @@ las formas copiadas usan algo que no se puede pegar aquí	die kopierten Formen v
 formas demasiado anidadas, no visibles	Formen zu tief verschachtelt, nicht angezeigt
 hay demasiadas formas: no se ven todas	es gibt zu viele Formen: Nicht alle werden angezeigt
 trazos a mano, no visibles	Freihandstriche, nicht angezeigt
-SmartArt: se ven sus textos, no su forma	SmartArt: Der Text wird angezeigt, nicht die Form
+algún diagrama SmartArt no se puede convertir	ein SmartArt-Diagramm kann nicht umgewandelt werden
 objeto incrustado, no visible	eingebettetes Objekt, nicht angezeigt
 la forma {} se ve como un rectángulo	die Form {} wird als Rechteck angezeigt
 # Spelling and dictionaries
@@ -742,7 +742,7 @@ El documento tiene demasiadas formas: algunas no se ven.	Das Dokument enthält z
 # Calc: data tools
 Algún dibujo de LibreOffice no se ve.	Eine LibreOffice-Zeichnung wird nicht angezeigt.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Einige Mehrfachoperationen sind nicht übertragbar: Ihr letzter Wert bleibt.
-Los grupos de formas de Excel no se guardan en ODS.	Gruppen von Excel-Formen werden nicht in ODS gespeichert.
+Los grupos de formas se guardan en ODS como formas sueltas.	Formgruppen werden in ODS als einzelne Formen gespeichert.
 El número de intervalos va de 1 a 1000	Die Anzahl der Intervalle reicht von 1 bis 1000
 El periodo va de 2 a la cantidad de números	Der Zeitraum reicht von 2 bis zur Anzahl der Zahlen
 Hacen falta al menos dos columnas con varios números	Mindestens zwei Spalten mit mehreren Zahlen sind nötig
@@ -946,7 +946,7 @@ ese idioma no vale	diese Sprache ist ungültig
 La alineación vertical de la página no se guarda en RTF.	Die vertikale Seitenausrichtung wird in RTF nicht gespeichert.
 Las formas de dibujo no se guardan en RTF.	Zeichnungsformen werden in RTF nicht gespeichert.
 Algún gráfico no se pudo guardar en RTF.	Ein Diagramm konnte nicht in RTF gespeichert werden.
-Los diagramas SmartArt no se guardan en RTF.	SmartArt-Diagramme werden in RTF nicht gespeichert.
+Algún diagrama SmartArt no se pudo guardar.	Ein SmartArt-Diagramm konnte nicht gespeichert werden.
 El formato de los campos de combinación no se guarda en RTF.	Das Format der Seriendruckfelder wird in RTF nicht gespeichert.
 Alguna forma de dibujo no se guarda en RTF.	Eine Zeichnungsform wird in RTF nicht gespeichert.
 Alguna forma de un grupo no se guarda en RTF.	Eine Form einer Gruppe wird in RTF nicht gespeichert.

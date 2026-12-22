@@ -281,7 +281,7 @@ alguna imagen enlazada o dañada no se convierte	alguna imatge enllaçada o malm
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	els vídeos i sons enllaçats fora del fitxer es queden en la seua imatge fixa
 los objetos incrustados se convierten en imágenes	els objectes incrustats es converteixen en imatges
 algún gráfico no se puede convertir	algun diagrama no es pot convertir
-los diagramas SmartArt no se convierten	els diagrames SmartArt no es converteixen
+los diagramas SmartArt se convierten en grupos de formas	els diagrames SmartArt es converteixen en grups de formes
 algún objeto incrustado no se convierte	algun objecte incrustat no es converteix
 los estilos de tabla se aproximan	els estils de taula s'aproximen
 el SVG define entidades propias	l'SVG defineix entitats pròpies
@@ -301,7 +301,7 @@ Hay contenido incrustado de otro formato que no se ve.	Hi ha contingut incrustat
 Las ecuaciones se convierten en texto sencillo.	Les equacions es converteixen en text senzill.
 Las formas de dibujo no se guardan en ODT.	Les formes de dibuix no es guarden en ODT.
 Algún gráfico no se pudo guardar en ODT.	Algun diagrama no s'ha pogut guardar en ODT.
-Los diagramas SmartArt no se guardan en ODT.	Els diagrames SmartArt no es guarden en ODT.
+Los diagramas SmartArt se guardan como grupos de formas.	Els diagrames SmartArt es desen com a grups de formes.
 El documento está anidado demasiado hondo.	El document està imbricat massa a fons.
 El documento es demasiado grande.	El document és massa gran.
 No es un documento de texto ODF.	No és un document de text ODF.
@@ -379,7 +379,7 @@ las formas copiadas usan algo que no se puede pegar aquí	les formes copiades fa
 formas demasiado anidadas, no visibles	formes massa imbricades, no es veuen
 hay demasiadas formas: no se ven todas	hi ha massa formes: no es veuen totes
 trazos a mano, no visibles	traços a mà, no es veuen
-SmartArt: se ven sus textos, no su forma	SmartArt: es veuen els textos, no la forma
+algún diagrama SmartArt no se puede convertir	algun diagrama SmartArt no es pot convertir
 objeto incrustado, no visible	objecte incrustat, no es veu
 la forma {} se ve como un rectángulo	la forma {} es veu com un rectangle
 # Spelling and dictionaries
@@ -742,7 +742,7 @@ El documento tiene demasiadas formas: algunas no se ven.	El document té massa f
 # Calc: data tools
 Algún dibujo de LibreOffice no se ve.	Algun dibuix del LibreOffice no es veu.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Hi ha operacions múltiples que no es poden traduir: en queda l’últim valor.
-Los grupos de formas de Excel no se guardan en ODS.	Els grups de formes de l’Excel no es desen en ODS.
+Los grupos de formas se guardan en ODS como formas sueltas.	Els grups de formes es desen en ODS com a formes separades.
 El número de intervalos va de 1 a 1000	El nombre d’intervals va d’1 a 1000
 El periodo va de 2 a la cantidad de números	El període va de 2 a la quantitat de nombres
 Hacen falta al menos dos columnas con varios números	Calen almenys dues columnes amb diversos nombres
@@ -946,7 +946,7 @@ ese idioma no vale	aquest idioma no val
 La alineación vertical de la página no se guarda en RTF.	L'alineació vertical de la pàgina no es desa en RTF.
 Las formas de dibujo no se guardan en RTF.	Les formes de dibuix no es desen en RTF.
 Algún gráfico no se pudo guardar en RTF.	Algun gràfic no s'ha pogut desar en RTF.
-Los diagramas SmartArt no se guardan en RTF.	Els diagrames SmartArt no es desen en RTF.
+Algún diagrama SmartArt no se pudo guardar.	Algun diagrama SmartArt no s'ha pogut desar.
 El formato de los campos de combinación no se guarda en RTF.	El format dels camps de combinació no es desa en RTF.
 Alguna forma de dibujo no se guarda en RTF.	Alguna forma de dibuix no es desa en RTF.
 Alguna forma de un grupo no se guarda en RTF.	Alguna forma d'un grup no es desa en RTF.

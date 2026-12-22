@@ -275,7 +275,7 @@ alguna imagen enlazada o dañada no se convierte	een gekoppelde of beschadigde a
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	video's en geluiden die buiten het bestand zijn gekoppeld, worden een stilstaand beeld
 los objetos incrustados se convierten en imágenes	ingesloten objecten worden naar afbeeldingen geconverteerd
 algún gráfico no se puede convertir	een diagram kan niet worden geconverteerd
-los diagramas SmartArt no se convierten	SmartArt-diagrammen worden niet geconverteerd
+los diagramas SmartArt se convierten en grupos de formas	SmartArt-diagrammen worden geconverteerd naar groepen vormen
 algún objeto incrustado no se convierte	een ingesloten object wordt niet geconverteerd
 los estilos de tabla se aproximan	tabelstijlen worden benaderd
 el SVG define entidades propias	de SVG definieert eigen entiteiten
@@ -294,7 +294,7 @@ Hay contenido incrustado de otro formato que no se ve.	Er is ingesloten inhoud i
 Las ecuaciones se convierten en texto sencillo.	Formules worden naar platte tekst geconverteerd.
 Las formas de dibujo no se guardan en ODT.	Tekenvormen worden niet in ODT opgeslagen.
 Algún gráfico no se pudo guardar en ODT.	Een diagram kon niet in ODT worden opgeslagen.
-Los diagramas SmartArt no se guardan en ODT.	SmartArt-diagrammen worden niet in ODT opgeslagen.
+Los diagramas SmartArt se guardan como grupos de formas.	SmartArt-diagrammen worden opgeslagen als groepen vormen.
 El documento está anidado demasiado hondo.	Het document is te diep genest.
 El documento es demasiado grande.	Het document is te groot.
 No es un documento de texto ODF.	Het is geen ODF-tekstdocument.
@@ -370,7 +370,7 @@ las formas copiadas usan algo que no se puede pegar aquí	de gekopieerde vormen 
 formas demasiado anidadas, no visibles	vormen te diep genest, niet weergegeven
 hay demasiadas formas: no se ven todas	er zijn te veel vormen: niet alle worden weergegeven
 trazos a mano, no visibles	met de hand getekende streken, niet weergegeven
-SmartArt: se ven sus textos, no su forma	SmartArt: de tekst wordt weergegeven, niet de vorm
+algún diagrama SmartArt no se puede convertir	een SmartArt-diagram kan niet worden geconverteerd
 objeto incrustado, no visible	ingesloten object, niet weergegeven
 la forma {} se ve como un rectángulo	de vorm {} wordt als rechthoek weergegeven
 lo que se escribe debe ser una sola palabra, sin espacios	wat u typt moet één woord zijn, zonder spaties
@@ -725,7 +725,7 @@ Alguna forma de dibujo no se ve.	Een tekenvorm wordt niet weergegeven.
 El documento tiene demasiadas formas: algunas no se ven.	Het document heeft te veel vormen: sommige worden niet weergegeven.
 Algún dibujo de LibreOffice no se ve.	Een LibreOffice-tekening wordt niet weergegeven.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Sommige meervoudige bewerkingen kunnen niet worden omgezet: de laatste waarde blijft behouden.
-Los grupos de formas de Excel no se guardan en ODS.	Groepen Excel-vormen worden niet in ODS opgeslagen.
+Los grupos de formas se guardan en ODS como formas sueltas.	Groepen vormen worden in ODS als losse vormen opgeslagen.
 El número de intervalos va de 1 a 1000	Het aantal intervallen loopt van 1 tot 1000
 El periodo va de 2 a la cantidad de números	De periode loopt van 2 tot het aantal getallen
 Hacen falta al menos dos columnas con varios números	Er zijn minstens twee kolommen met meerdere getallen nodig
@@ -923,7 +923,7 @@ ese idioma no vale	die taal is ongeldig
 La alineación vertical de la página no se guarda en RTF.	De verticale uitlijning van de pagina wordt niet in RTF opgeslagen.
 Las formas de dibujo no se guardan en RTF.	Tekenvormen worden niet in RTF opgeslagen.
 Algún gráfico no se pudo guardar en RTF.	Een diagram kon niet in RTF worden opgeslagen.
-Los diagramas SmartArt no se guardan en RTF.	SmartArt-diagrammen worden niet in RTF opgeslagen.
+Algún diagrama SmartArt no se pudo guardar.	Een SmartArt-diagram kon niet worden opgeslagen.
 El formato de los campos de combinación no se guarda en RTF.	De opmaak van samenvoegvelden wordt niet in RTF opgeslagen.
 Alguna forma de dibujo no se guarda en RTF.	Een tekenvorm wordt niet in RTF opgeslagen.
 Alguna forma de un grupo no se guarda en RTF.	Een vorm uit een groep wordt niet in RTF opgeslagen.

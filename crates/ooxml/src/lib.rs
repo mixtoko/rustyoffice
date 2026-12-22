@@ -6,6 +6,7 @@ pub mod parts;
 pub mod format;
 pub mod chart;
 pub mod shapes;
+pub mod smartart;
 pub mod theme;
 pub mod paper;
 pub mod properties;

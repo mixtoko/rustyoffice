@@ -1221,6 +1221,7 @@ pub(super) fn odf_geometry(f: &Shape) -> String {
                 if !t.fill {
                     path += "F ";
                 }
+                path += geometry::odf_shade(t.shade);
                 if !t.line {
                     path += "S ";
                 }

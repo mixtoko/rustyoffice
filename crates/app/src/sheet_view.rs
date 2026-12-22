@@ -1138,6 +1138,7 @@ impl SheetView {
                 }
             }
             Content::Shape(s) => shapes::draw(s, b, z, f, o),
+            Content::Group(v) => v.iter().for_each(|(p, c)| self.object(i, c, [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h], z, f, o)),
             Content::Slicer(s) => self.draw_slicer(i, s, b, z, f, o),
             Content::Other(n) => render::stub(o, f, x, y, w, h, n),
         }

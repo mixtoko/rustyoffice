@@ -2766,15 +2766,21 @@ impl Ods {
             }
             let first_line = sqref[0].split(':').next().unwrap_or("A1").to_string();
             let mut rules = String::new();
-            for c in &f.children {
+            let conditions = |n: &Node| matches!(&*n.name, "condition" | "date-is");
+            // From there on there are only conditions.
+            let only = f.children.iter().rposition(|n| !conditions(n)).unwrap_or(0);
+            for (k, c) in f.children.iter().enumerate() {
                 let mut r = String::new();
+                // Of the conditions of a format only the first that is met counts; its scales, bars
+                // and icons are drawn all the same.
+                let stop = if k >= only && k + 1 < f.children.len() { " stopIfTrue=\"1\"" } else { "" };
                 match &*c.name {
                     "condition" => {
                         let Some(v) = c.attr("value") else { continue };
                         let dxf = c.attr("apply-style-name").map(|s| self.dxf(s));
                         let dxf = dxf.map(|d| format!(" dxfId=\"{d}\"")).unwrap_or_default();
                         match condition_xml(v, &first_line) {
-                            Some((attr, inside)) => r = format!("<cfRule{attr}{dxf} priority=\"{priority}\">{inside}</cfRule>"),
+                            Some((attr, inside)) => r = format!("<cfRule{attr}{stop}{dxf} priority=\"{priority}\">{inside}</cfRule>"),
                             None => self.warning("Algún formato condicional no se pudo traducir."),
                         }
                     }
@@ -2796,7 +2802,7 @@ impl Ods {
                                 continue;
                             }
                         };
-                        r = format!("<cfRule type=\"timePeriod\"{dxf} priority=\"{priority}\" timePeriod=\"{p}\"/>");
+                        r = format!("<cfRule type=\"timePeriod\"{stop}{dxf} priority=\"{priority}\" timePeriod=\"{p}\"/>");
                     }
                     "color-scale" => {
                         let (mut cfvo, mut colors) = (String::new(), String::new());

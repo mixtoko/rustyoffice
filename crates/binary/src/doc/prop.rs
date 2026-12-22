@@ -104,6 +104,8 @@ pub struct CharProps {
     pub symbol: Option<(u16, u16)>,
     pub deleted: bool,
     pub char_spacing: Option<i16>,
+    /// Half points above the line, or below if negative: formulas are placed with it.
+    pub raised: Option<i16>,
     /// Half points from which pairs are kerned.
     pub kern: Option<u16>,
 }
@@ -154,6 +156,7 @@ impl CharProps {
                 0x6A09 => self.symbol = Some((u16_(d, 0), u16_(d, 2))),
                 0x0800 => self.deleted = b != 0,
                 0x8840 => self.char_spacing = Some(w as i16),
+                0x4845 => self.raised = Some(w as i16),
                 0x484B => self.kern = Some(w as u16),
                 _ => {}
             }
@@ -419,6 +422,12 @@ pub struct Sec {
     pub page_num_format: u8,
     pub page_num_start: Option<u16>,
     pub vertical: u8,
+    /// Top, left, bottom, right.
+    pub borders: [Border; 4],
+    /// The borders are measured from the edge of the paper and not from the text.
+    pub from_page: bool,
+    /// A line between the columns.
+    pub line: bool,
 }
 impl Default for Sec {
     fn default() -> Self {
@@ -436,6 +445,9 @@ impl Default for Sec {
             page_num_format: 0,
             page_num_start: None,
             vertical: 0,
+            borders: [Border::default(); 4],
+            from_page: false,
+            line: false,
         }
     }
 }
@@ -464,6 +476,10 @@ impl Sec {
                 0x3011 => restarts = b != 0,
                 0x501C => start = Some(w),
                 0x301A => self.vertical = b,
+                0x702B..=0x702E => self.borders[s as usize - 0x702B] = brc80(d),
+                0xD234..=0xD237 => self.borders[s as usize - 0xD234] = brc(d.get(1..).unwrap_or(&[])),
+                0x522F => self.from_page = w >> 5 & 7 == 1,
+                0x3019 => self.line = b != 0,
                 _ => {}
             }
         }
@@ -485,6 +501,8 @@ mod tests {
         assert_eq!(c.toggles[BOLD], Toggle::Yes);
         assert_eq!(c.size, Some(24));
         assert_eq!(c.color, Some(Some(0xFF0000)));
+        c.apply(&[0x45, 0x48, 0xF6, 0xFF]);
+        assert_eq!(c.raised, Some(-10));
         // A truncated sprm does not read out of bounds.
         assert_eq!(sprms(&g[..g.len() - 1]).count(), 2);
         let mut p = ParaProps::default();
@@ -497,6 +515,10 @@ mod tests {
         r.apply(0xD632, &[6, 0, 1, 1, 3, 20, 0]);
         assert_eq!((r.cells[0].borders[3], r.cells[1].borders[3].map(|b| b.color)), (None, Some(Some(0xFF0000))));
         assert_eq!((r.pads, r.cells[0].pads, r.cells[1].pads), ([None, Some(108), None, None], [Some(20), None, None, None], [None; 4]));
+        let mut s = Sec::default();
+        s.apply(&[0x2B, 0x70, 24, 11, 14, 24, 0x35, 0xD2, 8, 0x7F, 0x60, 0, 0, 24, 11, 24, 0, 0x2F, 0x52, 0x20, 0, 0x19, 0x30, 1]);
+        assert_eq!((s.borders[0].kind, s.borders[1], s.borders[2]), (11, Border { thickness: 24, kind: 11, color: Some(0x7F6000), space: 24 }, Border::default()));
+        assert!(s.from_page && s.line);
         // Cells that are not there.
         r.apply(0xD62F, &[11, 0, 255, 255, 0, 0, 0, 0, 8, 1, 0, 0]);
         r.apply(0xD62F, &[11, 9, 3, 15, 0, 0, 0]);

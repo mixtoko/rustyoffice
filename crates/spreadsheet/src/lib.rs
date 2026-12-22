@@ -286,6 +286,8 @@ pub enum Content {
     Image(Arc<Vec<u8>>),
     Chart(Arc<Chart>),
     Shape(Box<shapes::Shape>),
+    /// Shapes and pictures of a group or of a SmartArt, each with its box as parts of the whole.
+    Group(Arc<Vec<([f32; 4], Content)>>),
     Slicer(Arc<slicers::Slicer>),
     Other(String),
 }

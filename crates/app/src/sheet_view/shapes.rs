@@ -38,6 +38,7 @@ pub fn draw(s: &Shape, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Co
     };
     let thickness = (s.width * z).max(0.5);
     for p in outline(s, w, h) {
+        let shade = GeomPath { contours: vec![], curves: vec![], ..p };
         let contours: Vec<(Vec<(f32, f32)>, bool)> = p.contours.into_iter().map(|(v, closed)| (v.into_iter().map(place).collect(), closed)).collect();
         if let Some(c) = s.border.filter(|_| s.line) {
             if let Some((v, _)) = contours.first().filter(|c| c.0.len() > 1) {
@@ -51,7 +52,7 @@ pub fn draw(s: &Shape, [x, y, w, h]: Rect, z: f32, f: &mut Fonts, o: &mut Vec<Co
         o.push(Command::Figure(
             Figure {
                 contours,
-                fill: s.fill.filter(|_| p.fill && !s.line).map(|c| Paint::Solid(c, 1.)),
+                fill: s.fill.filter(|_| p.fill && !s.line).map(|c| Paint::Solid(shade.tint(c), 1.)),
                 stroke: s.border.filter(|_| p.line).map(|color| render::Stroke { thickness, color, alpha: 1., dash: Dash::Solid }),
             }
             .into(),
