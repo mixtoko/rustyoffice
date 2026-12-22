@@ -190,7 +190,7 @@ impl App {
             }
             Action::Backspace => self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, 1, false) } else { e.delete(s) }),
             Action::Page(q) => self.edit_word(|e, s| e.page(s, q)),
-            Action::PageBreak => self.edit_word(|e, s| e.write(s, "\u{c}", &[])),
+            Action::PageBreak => self.edit_word(|e, s| e.page_break(s)),
             Action::Table(f, c) => self.edit_word(|e, s| e.insert_table(s, f as usize, c as usize)),
             Action::TableCells(column, removes) => self.edit_word(|e, s| e.table(s.1, column, removes)),
             Action::RemoveTable => self.edit_word(|e, s| e.remove_table(s.1)),
@@ -237,12 +237,22 @@ impl App {
         }
         let (in_table, in_list, at_line_start) = (v.in_table(), v.in_list(), v.at_line_start());
         match k {
-            Key::Esc => return false,
+            Key::Esc if v.editing_story() => {
+                self.writer_op(super::writer::Extra::ExitHeaderFooter);
+            }
+            Key::Esc => {
+                // From a note, back to its mark in the text.
+                let Some(s) = v.current_selection().and_then(|s| v.editor()?.note_reference(s.1.p)) else { return false };
+                if let Some(v) = self.text_view() {
+                    v.go_to_pos((s, s));
+                }
+                return true;
+            }
             Key::Backspace | Key::Delete => {
                 let d = if k == Key::Backspace { -1 } else { 1 };
                 self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, d, m.ctrl) } else { e.delete(s) });
             }
-            Key::Enter if m.ctrl => self.edit_word(|e, s| e.write(s, "\u{c}", &[])),
+            Key::Enter if m.ctrl => self.edit_word(|e, s| e.page_break(s)),
             Key::Enter if m.shift => self.edit_word(|e, s| e.write(s, "\n", &[])),
             Key::Enter => {
                 if !self.accept_completion() && !self.auto_line() {

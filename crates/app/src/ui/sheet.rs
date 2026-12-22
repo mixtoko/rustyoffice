@@ -133,6 +133,7 @@ impl App {
         let over = self.typed_over(pos);
         let sheets = self.sheet_view().map(|v| v.chosen_sheets()).unwrap_or_default();
         if let Some(v) = self.sheet_view() {
+            v.begin_entry(pos);
             v.go_to_cell(pos.0, pos.1);
         }
         let p = &mut self.tabs[self.current];
@@ -159,6 +160,7 @@ impl App {
     }
     /// Ends the edit and moves the cursor. Returns `false` if what was typed is not valid and must be fixed.
     pub(super) fn confirm_cell(&mut self, df: i64, dc: i64) -> bool {
+        self.accept_autoinput();
         let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.take()) else { return true };
         let (f, col) = c.pos;
         let text = c.field.text.clone();
@@ -183,6 +185,9 @@ impl App {
                 self.array_hint(c.sheet, f, col);
                 return false;
             }
+            if !same {
+                self.grow_columns(&[Range::single(f, col)]);
+            }
         }
         self.mark();
         if df != 0 || dc != 0 {
@@ -191,6 +196,14 @@ impl App {
             }
         }
         true
+    }
+    /// Enter or Tab in the cell being typed: keeps it and goes to the next one.
+    fn confirm_entry(&mut self, down: bool, back: bool) {
+        if self.confirm_cell(0, 0) {
+            if let Some(v) = self.sheet_view() {
+                v.advance(down, back);
+            }
+        }
     }
     /// In a formula, is a reference due where the cursor is?
     pub(super) fn señalando(&self) -> bool {
@@ -243,11 +256,11 @@ impl App {
             Key::Enter if m.alt || m.ctrl => c.field.insert("\n"),
             Key::Enter => {
                 self.autocorrect_cell("\n");
-                self.confirm_cell(if m.shift { -1 } else { 1 }, 0);
+                self.confirm_entry(true, m.shift);
             }
             Key::Tab => {
                 self.autocorrect_cell("\n");
-                self.confirm_cell(0, if m.shift { -1 } else { 1 });
+                self.confirm_entry(false, m.shift);
             }
             Key::F2 => c.direct = !c.direct,
             Key::F4 => {
@@ -383,6 +396,7 @@ impl App {
     }
     pub(super) fn fill_in(&mut self, de: Range, until: Range) {
         if de != until && self.edit_group(|e, l, i| e.fill_in(l, i, de, until)).is_some() {
+            self.grow_columns(&[until]);
             if let Some(v) = self.sheet_view() {
                 v.choose(until);
             }
@@ -498,7 +512,26 @@ impl App {
     /// Changes the format of all the ranges; `what` also gets which one it is.
     pub(super) fn stylize(&mut self, what: &dyn Fn(usize, u32, u32) -> Vec<Restyle>) {
         let v = self.ranges();
-        self.edit_group(|e, l, i| e.style_many(l, i, &v, what));
+        if self.edit_group(|e, l, i| e.style_many(l, i, &v, what)).is_some() {
+            self.grow_columns(&v);
+        }
+    }
+    /// Numbers that no longer fit widen their column, if nobody gave it a width, in the chosen sheets.
+    fn grow_columns(&mut self, r: &[Range]) {
+        let mut f = std::mem::take(&mut self.fonts);
+        let v: Vec<_> = self.sheet_view().map(|v| v.chosen_sheets().into_iter().map(|i| (i, v.grow_columns(i, r, &mut f))).filter(|x| !x.1.is_empty()).collect()).unwrap_or_default();
+        self.fonts = f;
+        if v.is_empty() {
+            return;
+        }
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
+        if let (View::Sheet(w), Some(e)) = (&mut p.view, &mut p.editor) {
+            let names = w.names();
+            for (i, v) in &v {
+                let _ = e.grow_widths(&mut w.workbook, *i, v);
+            }
+            w.after_edit(&names);
+        }
     }
     /// Commands from the format bar and the context menu.
     pub(super) fn sheet_cmd(&mut self, a: Action) -> Option<WindowCommand> {

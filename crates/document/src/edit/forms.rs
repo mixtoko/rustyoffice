@@ -445,7 +445,7 @@ impl Editor {
         Ok((f.start, end))
     }
     /// The field that takes what is typed at a position. Between two together, the text one.
-    fn typing_form(&self, s: TextPos, typing: bool) -> Option<FormField> {
+    pub(super) fn typing_form(&self, s: TextPos, typing: bool) -> Option<FormField> {
         if !typing {
             return self.form_at(s);
         }

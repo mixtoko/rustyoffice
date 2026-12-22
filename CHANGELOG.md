@@ -29,7 +29,19 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - RustyCalc: format part of the text of a cell (font, size, color, bold, italic, underline, strikethrough, superscript, subscript) while editing it,
   in the cell or in the input line; kept in XLSX, ODS and HTML copy and paste, and by find and replace.
 
+### RustyCalc
+- CSV files are edited as any other workbook: numbers, amounts, percentages, dates and times are values that sort, add up and take
+  formulas, formats, filters, pivot tables and charts; saving the CSV rewrites only what changed and says what a CSV does not keep.
+- Enter goes back to the column where the row was begun with Tab, and goes round the chosen range; columns widen when a format makes a number not fit.
+- A formula in a cell without a format takes that of the cells it uses (euros, percentages, dates); merged cells keep their borders when an ODS is opened again. A new chart does not cover the columns beside its data.
+
 ### RustyWriter
+- Esc, the Close button or a click on the page leave the header and go back to the text; a page break starts a new paragraph,
+  so a heading after it does not change what comes before.
+- Esc in a footnote goes back to its mark in the text, and what is typed after the mark is not raised.
+- Indexes and references show the number each page has when the numbering does not start at 1.
+- Text pasted from a web page keeps nested lists, a numbering for each list, superscripts, program text and cells over several columns or rows, and leaves out what the page hides.
+- Words replaced with tracked changes are no longer marked as misspelled; a right click on a comment opens its menu.
 - RTF export keeps headers and footers (first and even pages too), inline and floating pictures, shapes and text boxes,
   notes, comments, tracked changes with their dates, styles, fields, form fields, columns, table styles, nested tables
   and equations, and says what RTF cannot hold; opening RTF reads comments, bookmarks, form fields, equations,

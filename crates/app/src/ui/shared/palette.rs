@@ -241,6 +241,8 @@ impl App {
     pub(in crate::ui) fn run_chosen(&mut self) -> Option<WindowCommand> {
         let a = self.shared.chosen.take()?;
         self.shared.palette = None;
+        // A menu opens where the palette was.
+        self.menu_pos = ((self.content[0] + (self.content[2] - 620.) / 2.).max(0.), self.content[1] + 8.);
         self.make(a)
     }
 }
@@ -309,6 +311,12 @@ mod tests {
         assert!(b.app.dialog.is_none());
         let Some(View::Word(v)) = b.app.view() else { panic!() };
         assert_eq!(v.pages.len(), 2);
+        // A menu opens in view, below the bars.
+        b.app.key(Key::Esc, SHIFT, None);
+        b.paint();
+        write(&mut b, "configurar pagina");
+        b.key(Key::Enter, false);
+        assert!(b.app.menu.take().is_some_and(|m| m.y > b.app.content[1]));
         // One that needs the window, with the mouse.
         b.app.key(Key::Esc, SHIFT, None);
         b.paint();
