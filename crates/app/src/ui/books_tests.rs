@@ -125,3 +125,43 @@ fn saved_elsewhere() {
     done(&mut b);
     assert_eq!(see(&mut b, 0, 0), "6");
 }
+/// A copy in another folder, or a save that fails, and then the file itself: its link still
+/// starts from its folder, inside too.
+#[test]
+fn a_copy_does_not_move_the_link() {
+    let dir = testdir::TempDir::new("books-ui-copy");
+    std::fs::create_dir(dir.join("dentro")).unwrap();
+    csv(&dir, "otro.csv", "5\n");
+    let inside = |p: PathBuf, part: &str| String::from_utf8(ooxml::Package::from_bytes(std::fs::read(p).unwrap()).unwrap().part(part).unwrap()).unwrap();
+    for (ext, part) in [("xlsx", "xl/externalLinks/_rels/externalLink1.xml.rels"), ("ods", "content.xml")] {
+        let own = dir.join(format!("uno.{ext}"));
+        let mut b = Bench::new();
+        b.action(Action::New);
+        saved(&mut b, own.clone());
+        write(&mut b, 0, "=[otro.csv]otro!A1");
+        done(&mut b);
+        saved(&mut b, own.clone());
+        let mut b = Bench::new();
+        b.app.open(own.clone());
+        b.wait();
+        let relative = |s: &str| !s.contains("file://") || !s.contains("books-ui-copy");
+        let first = inside(own.clone(), part);
+        assert!(relative(&first), "{first}");
+        write(&mut b, 3, "1");
+        let copy = dir.join(format!("dentro/copia.{ext}"));
+        b.app.shared.files.copying = true;
+        saved(&mut b, copy.clone());
+        b.app.shared.files.copying = false;
+        assert!(!relative(&inside(copy, part)), "{ext}");
+        write(&mut b, 4, "2");
+        saved(&mut b, own.clone());
+        let s = inside(own.clone(), part);
+        assert!(relative(&s) && s.contains("otro.csv"), "{ext}: {s}");
+        write(&mut b, 5, "3");
+        saved(&mut b, dir.join(format!("no/existe/uno.{ext}")));
+        saved(&mut b, own.clone());
+        let s = inside(own.clone(), part);
+        assert!(relative(&s) && s.contains("otro.csv"), "{ext}: {s}");
+        assert_eq!(see(&mut b, 0, 0), "5");
+    }
+}

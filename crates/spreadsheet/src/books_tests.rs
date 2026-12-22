@@ -203,3 +203,75 @@ fn hostile() {
     let other = Workbook { sheets: vec![Arc::new(big)], ..Default::default() };
     assert!(l.asked_of(0).take(&other).is_err());
 }
+
+/// A column with a formula of its own in each row, twice, and all that is done with it.
+#[test]
+fn many_formulas() {
+    let n: u32 = std::env::var("BOOKS_ROWS").ok().and_then(|n| n.parse().ok()).unwrap_or(100_000);
+    let (mut l, mut e) = book(&[]);
+    let (mut other, mut e2) = book(&[]);
+    e2.write(&mut other, 0, (0..n).map(|f| (f, 0, f.to_string())).collect()).unwrap();
+    let t = testdir::CpuTimer::start();
+    let mut last = t.elapsed();
+    let mut step = |what: &str| {
+        let now = t.elapsed();
+        println!("{what}: {:?}", now - last);
+        last = now;
+    };
+    for c in [2, 3] {
+        e.write(&mut l, 0, (0..n).map(|f| (f, c, format!("='[x.xlsx]Hoja1'!A{}*{c}", f + 1))).collect()).unwrap();
+        step("typed");
+    }
+    assert_eq!((l.far_waiting(), l.far_uses()), (vec![0], vec![2 * n as usize]));
+    step("dialog");
+    let taken = l.asked_of(0).take(&other).unwrap();
+    e.update_books(&mut l, vec![(0, None, taken)]).unwrap();
+    step("updated");
+    assert!(l.far_waiting().is_empty());
+    assert_eq!(l.visible(&l.sheets[0], n - 1, 3), ((n - 1) * 3).to_string());
+    e.bytes(&l).unwrap();
+    step("saved");
+    assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+}
+/// Many that name many workbooks, one after the other and pasted.
+#[test]
+fn many_books() {
+    let (mut l, mut e) = book(&[]);
+    let f = |k: usize| format!("='/d{}/[l{k}.xlsx]H'!A{}", k % 7, k + 1);
+    let t = testdir::CpuTimer::start();
+    let text: Vec<String> = (0..30_000).map(|k| f(k % MAX_BOOKS)).collect();
+    e.paste_text(&mut l, 0, (0, 0), &text.join("\n")).unwrap();
+    assert_eq!((l.books.list.len(), l.far_uses()[999]), (MAX_BOOKS, 30));
+    assert!(e.write(&mut l, 0, vec![(0, 1, "=[otro.xlsx]H!A1".into())]).is_err());
+    // By the name alone, now that it is in the list, wherever it is.
+    e.write(&mut l, 0, vec![(0, 1, "=[L999.XLSX]H!A1".into())]).unwrap();
+    assert_eq!(file(&l, "B1"), "'[1000]H'!A1");
+    assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+}
+/// A copy in another folder writes the links from there; the file itself, as they were.
+#[test]
+fn a_copy_elsewhere() {
+    let b = made(REF, &[("e1", "y.xlsx", "<sheetNames><sheetName val=\"H\"/></sheetNames>")], "<row r=\"1\"><c r=\"A1\"><f>[1]H!A1</f><v>4</v></c></row>");
+    let target = |b: Vec<u8>| {
+        let mut q = Package::from_bytes(b).unwrap();
+        q.relationships("xl/externalLinks/e1.xml").values().map(|r| (r.kind.clone(), r.target.clone())).collect::<Vec<_>>()
+    };
+    let is = |t: &str| vec![("externalLinkPath".to_string(), t.to_string())];
+    let (mut l, mut e) = load(&b);
+    let old = l.books.clone();
+    e.place_books(&mut l, Path::new("/copias"));
+    assert_eq!(target(e.bytes(&l).unwrap()), is("file:///docs/cuentas/y.xlsx"));
+    e.restore_books(&mut l, old);
+    for _ in 0..2 {
+        e.place_books(&mut l, Path::new("/docs/cuentas"));
+        assert_eq!(target(e.bytes(&l).unwrap()), is("y.xlsx"));
+    }
+    // Two copies, one after the other.
+    for d in ["/copias", "/docs"] {
+        let old = l.books.clone();
+        e.place_books(&mut l, Path::new(d));
+        e.bytes(&l).unwrap();
+        e.restore_books(&mut l, old);
+    }
+    assert_eq!(target(e.bytes(&l).unwrap()), is("y.xlsx"));
+}

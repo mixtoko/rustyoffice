@@ -81,3 +81,15 @@ fn hostile() {
         assert_eq!(see(&workbook(&to_xlsx(&o.bytes).unwrap().bytes))[0], "1", "{bad}");
     }
 }
+/// Many references to many sheets of the same one.
+#[test]
+fn many_sheets() {
+    let cells: String = (0..40_000).map(|i| format!("<table:table-cell table:formula=\"of:=['file:///o.ods'#$H{}.A1]\" office:value-type=\"float\" office:value=\"1\"/>", 9_999 - i % 10_000)).collect();
+    let rows = cells.replace("$H0.A1]\" office:value-type=\"float\" office:value=\"1\"/>", "$H0.A1]\" office:value-type=\"float\" office:value=\"1\"/></table:table-row><table:table-row>");
+    let t = testdir::CpuTimer::start();
+    let x = to_xlsx(&flat(&rows, "")).unwrap();
+    assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+    let l = workbook(&x.bytes);
+    assert_eq!(l.books.list.len(), 1);
+    assert_eq!((l.editable(&l.sheets[0], 3, 9_999), l.editable(&l.sheets[0], 0, 0)), ("='/[o.ods]H0'!A1".into(), "='/[o.ods]H9999'!A1".into()));
+}

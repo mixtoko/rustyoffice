@@ -225,6 +225,21 @@ fn a_tab_that_cannot_move() {
     assert_eq!(attend(&mut v), [false]);
     assert_eq!(v[0].app.tabs.len(), 2);
 }
+/// Neither while the workbooks that it reads are being read, which this window waits for.
+#[test]
+fn a_tab_that_reads_others() {
+    let mut v = windows(2);
+    write(&mut v[0], "uno");
+    write(&mut v[0], "dos");
+    let id = v[0].app.tabs[1].id;
+    v[0].app.books.busy = Some(id);
+    assert!(!move_to(&mut v, 0, 1));
+    // That of another one does not matter; and the end goes to the window that has the tab.
+    v[0].app.books.busy = Some(v[0].app.tabs[0].id);
+    assert!(move_to(&mut v, 0, 1));
+    assert_eq!(v[1].app.tabs[0].id, id);
+    assert_eq!(Event::Books((id, 0, None)).tab(), Some(id));
+}
 /// What was on its way for the tab reaches it where it is now.
 #[test]
 fn events_follow_the_tab() {

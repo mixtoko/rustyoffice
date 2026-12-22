@@ -9,13 +9,16 @@ use ooxml::xml::{Ev, Reader};
 use ooxml::{Error, Package};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use ranges::{Index, Ranges};
+use std::sync::{Arc, OnceLock};
 
 #[path = "books_edit.rs"]
 mod edit;
 pub use edit::Taken;
 #[path = "books_paths.rs"]
 mod paths;
+#[path = "books_ranges.rs"]
+mod ranges;
 pub use paths::is_network;
 #[cfg(test)]
 #[path = "books_tests.rs"]
@@ -28,8 +31,8 @@ const MAX_KEPT: usize = 2_000_000;
 const MAX_TEXT: usize = 64 << 20;
 /// Sheets of another workbook that are written down.
 const MAX_SHEETS: usize = 10_000;
-/// Different places of other workbooks that the formulas may read.
-const MAX_PLACES: usize = 200_000;
+/// Cells looked at to know whether what new formulas read is already kept.
+const MAX_LOOKED: u64 = 4_000_000;
 
 /// The other workbooks that this one reads.
 #[derive(Clone, Debug, Default)]
@@ -37,6 +40,14 @@ pub struct Books {
     pub list: Vec<Book>,
     /// Folder that relative targets start from.
     pub folder: Option<PathBuf>,
+    names: OnceLock<Names>,
+}
+/// Where the workbooks of the list are, by what tells them apart.
+#[derive(Clone, Debug, Default)]
+struct Names {
+    paths: HashMap<String, usize>,
+    /// By name in lower case; none if there are several.
+    names: HashMap<String, Option<usize>>,
 }
 #[derive(Clone, Debug)]
 pub struct Book {
@@ -62,7 +73,7 @@ pub(crate) struct Far {
     /// There is a copy of its cells: what is not there was empty.
     pub known: bool,
     /// Places read by some formula that nobody has looked at yet.
-    pub missing: Vec<Range>,
+    pub missing: Index,
 }
 impl Book {
     fn new(target: String, is_file: bool) -> Book {
@@ -81,10 +92,10 @@ impl Book {
 }
 impl Far {
     fn new(name: &str, known: bool) -> Far {
-        Far { name: name.into(), cells: Arc::new(Sheet { name: name.into(), loaded: true, ..Default::default() }), known, missing: vec![] }
+        Far { name: name.into(), cells: Arc::new(Sheet { name: name.into(), loaded: true, ..Default::default() }), known, missing: Index::default() }
     }
     pub(crate) fn unknown(&self, r: Range) -> bool {
-        !self.known || self.missing.iter().any(|m| crate::areas::intersect(*m, r).is_some())
+        !self.known || self.missing.touches(r)
     }
 }
 
@@ -118,8 +129,38 @@ pub(crate) fn sheet_of(name: &str, mut v: Cells) -> Sheet {
     h
 }
 
-/// Places of other workbooks: number of the workbook, sheet and cells.
-pub(crate) type Place = (usize, String, Range);
+/// A sheet of another workbook that is read, and what is read of it.
+pub(crate) struct Place {
+    book: usize,
+    sheet: String,
+    ranges: Index,
+}
+/// Those of many formulas.
+#[derive(Default)]
+struct Places {
+    at: HashMap<(usize, String), usize>,
+    v: Vec<(usize, String, Ranges)>,
+}
+impl Places {
+    /// What the formula reads.
+    fn read(&mut self, f: &str) {
+        places(f, |k, sheet, r| self.add(k, sheet, r));
+    }
+    fn add(&mut self, k: usize, sheet: &str, r: Range) {
+        // Nearly always the same one as before.
+        if let Some(x) = self.v.last_mut().filter(|x| x.0 == k && x.1 == sheet) {
+            return x.2.add(r);
+        }
+        let i = *self.at.entry((k, sheet.to_lowercase())).or_insert_with(|| {
+            self.v.push((k, sheet.into(), Ranges::default()));
+            self.v.len() - 1
+        });
+        self.v[i].2.add(r);
+    }
+    fn done(self) -> Vec<Place> {
+        self.v.into_iter().map(|(book, sheet, r)| Place { book, sheet, ranges: r.index() }).collect()
+    }
+}
 /// What a formula reads of other workbooks.
 pub(crate) fn places(f: &str, mut put: impl FnMut(usize, &str, Range)) {
     if !f.contains('[') {
@@ -319,12 +360,21 @@ impl Books {
         (k < self.list.len()).then_some(k)
     }
     fn known_or(&self, path: &str, add: &mut dyn FnMut(&str) -> Result<usize, String>) -> Result<usize, String> {
-        let key = paths::key(path, self.folder.as_deref());
-        let found = self.list.iter().position(|b| b.is_file && paths::key_of_target(&b.target, self.folder.as_deref()) == key);
+        let names = self.names.get_or_init(|| {
+            let mut n = Names::default();
+            for (k, b) in self.list.iter().enumerate().filter(|x| x.1.is_file) {
+                n.paths.entry(paths::key_of_target(&b.target, self.folder.as_deref())).or_insert(k);
+                n.names.entry(paths::shown(&b.target).1.to_lowercase()).and_modify(|x| *x = None).or_insert(Some(k));
+            }
+            n
+        });
+        let found = names.paths.get(&paths::key(path, self.folder.as_deref())).copied();
         // Only its name, and there is one with it in another folder.
-        let alone = |b: &Book| b.is_file && paths::shown(&b.target).1.to_lowercase() == path.to_lowercase();
-        let by_name = || (self.list.iter().filter(|b| alone(b)).count() == 1).then(|| self.list.iter().position(alone)).flatten();
-        found.or_else(by_name).map_or_else(|| add(path), Ok)
+        found.or_else(|| *names.names.get(&path.to_lowercase())?).map_or_else(|| add(path), Ok)
+    }
+    /// The list or its folder change: where each one is has to be looked for again.
+    fn forget(&mut self) {
+        self.names = OnceLock::new();
     }
     /// The workbook of that path, added to the list if it is not there.
     pub(crate) fn add(&mut self, path: &str) -> Result<usize, String> {
@@ -332,6 +382,7 @@ impl Books {
             return Err("Este libro ya lee demasiados libros".into());
         }
         let target = paths::to_target(path, self.folder.as_deref())?;
+        self.forget();
         self.list.push(Book { changed: true, moved: true, added: true, ..Book::new(target, true) });
         Ok(self.list.len() - 1)
     }
@@ -340,6 +391,7 @@ impl Books {
         if self.folder.as_deref() == Some(folder) {
             return;
         }
+        self.forget();
         if let Some(from) = &self.folder {
             for b in self.list.iter_mut().filter(|b| b.is_file) {
                 if let Some(t) = paths::rebase(&b.target, from, folder) {
@@ -374,17 +426,10 @@ impl Workbook {
         });
         cells.chain(self.names.iter().filter(|n| n.formula.contains('[')).map(|n| (None, n.formula.clone())))
     }
-    /// What the formulas read of other workbooks, each place once.
-    pub(crate) fn far_places(&self) -> Vec<Place> {
-        let mut seen: HashSet<(usize, String, [u32; 4])> = HashSet::new();
-        let mut v = vec![];
-        for (_, f) in self.far_formulas() {
-            places(&f, |k, sheet, r| {
-                if v.len() < MAX_PLACES && seen.insert((k, sheet.to_lowercase(), [r.f0, r.c0, r.f1, r.c1])) {
-                    v.push((k, sheet.to_string(), r));
-                }
-            });
-        }
+    /// What the formulas read of other workbooks.
+    fn far_places(&self) -> Places {
+        let mut v = Places::default();
+        self.far_formulas().for_each(|(_, f)| v.read(&f));
         v
     }
     /// Cells of each workbook of the list with some formula that names it, for the user.
@@ -399,34 +444,42 @@ impl Workbook {
         }
         n
     }
-    /// The places those formulas read that neither are kept nor `read` by others.
-    pub(crate) fn uncovered<'a>(&self, formulas: impl Iterator<Item = &'a str>, read: &[Place]) -> Vec<Place> {
-        let mut v: Vec<Place> = vec![];
-        let mut seen: HashSet<(usize, String, [u32; 4])> = HashSet::new();
+    /// The places those new formulas read that neither are kept nor read by the ones there are.
+    pub(crate) fn uncovered<'a>(&self, formulas: impl Iterator<Item = &'a str>) -> Vec<Place> {
+        let mut new = Places::default();
+        let mut left = MAX_LOOKED;
         for f in formulas {
             places(f, |k, sheet, r| {
-                if v.len() >= MAX_PLACES || !seen.insert((k, sheet.to_lowercase(), [r.f0, r.c0, r.f1, r.c1])) {
-                    return;
-                }
                 let kept = self.books.find(k, sheet).is_some_and(|h| {
                     let all = (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64;
-                    h.known && all <= MAX_KEPT as u64 && h.cells.in_range(r).count() as u64 == all
+                    h.known && all <= left && {
+                        left -= all;
+                        h.cells.in_range(r).count() as u64 == all
+                    }
                 });
-                let same = |x: &Place| x.0 == k && x.1.eq_ignore_ascii_case(sheet) && crate::areas::inside(r, x.2);
-                if !kept && !read.iter().any(same) {
-                    v.push((k, sheet.to_string(), r));
+                if !kept {
+                    new.add(k, sheet, r);
                 }
             });
         }
-        v
+        let mut new = new.done();
+        if !new.is_empty() {
+            let read: HashMap<_, _> = self.far_places().done().into_iter().map(|p| ((p.book, p.sheet.to_lowercase()), p.ranges)).collect();
+            for p in &mut new {
+                let Some(read) = read.get(&(p.book, p.sheet.to_lowercase())) else { continue };
+                p.ranges.without(read);
+            }
+            new.retain(|p| !p.ranges.is_empty());
+        }
+        new
     }
     /// The workbooks with cells that some formula reads and nobody has read yet.
     pub fn far_waiting(&self) -> Vec<usize> {
         let mut waiting = vec![false; self.books.list.len()];
-        for (k, sheet, r) in if self.books.is_empty() { vec![] } else { self.far_places() } {
-            let waits = |b: &Book| b.is_file && b.find(&sheet).map_or(b.sheets.is_empty(), |h| h.unknown(r));
-            if waiting.get(k) == Some(&false) && self.books.list.get(k).is_some_and(waits) {
-                waiting[k] = true;
+        for p in if self.books.is_empty() { vec![] } else { self.far_places().done() } {
+            let waits = |b: &Book| b.is_file && b.find(&p.sheet).map_or(b.sheets.is_empty(), |h| p.ranges.full || p.ranges.list.iter().any(|r| h.unknown(*r)));
+            if self.books.list.get(p.book).is_some_and(waits) {
+                waiting[p.book] = true;
             }
         }
         waiting.iter().enumerate().filter(|x| *x.1).map(|x| x.0).collect()
@@ -441,7 +494,9 @@ impl Workbook {
     /// Where the file is, for the links that start from its folder.
     pub fn set_folder(&mut self, file: &Path) {
         if let Some(d) = std::path::absolute(file).ok().as_deref().and_then(Path::parent).filter(|d| self.books.folder.as_deref() != Some(d)) {
-            Arc::make_mut(&mut self.books).folder = Some(d.into());
+            let b = Arc::make_mut(&mut self.books);
+            b.folder = Some(d.into());
+            b.forget();
         }
     }
     pub(crate) fn miss(&mut self, v: Vec<Place>) {
@@ -449,8 +504,8 @@ impl Workbook {
             return;
         }
         let books = Arc::make_mut(&mut self.books);
-        for (k, sheet, r) in v {
-            let Some(b) = books.list.get_mut(k).filter(|b| b.is_file) else { continue };
+        for Place { book, sheet, ranges } in v {
+            let Some(b) = books.list.get_mut(book).filter(|b| b.is_file) else { continue };
             let low = sheet.to_lowercase();
             let i = b.index.get(&low).copied().unwrap_or_else(|| {
                 b.sheets.push(Far::new(&sheet, true));
@@ -460,7 +515,8 @@ impl Workbook {
             });
             let h = &mut b.sheets[i];
             if h.known {
-                h.missing.push(r);
+                h.missing.full |= ranges.full;
+                h.missing.more(ranges.list);
             }
         }
     }
@@ -469,7 +525,7 @@ impl Workbook {
 /// The workbooks that a file says it reads, with what it keeps of them.
 pub(crate) fn read(q: &mut Package, workbook: &ooxml::xml::Node, rels: &ooxml::Relationships) -> Books {
     let folder = q.path.as_deref().map(Path::new).filter(|p| p.is_absolute()).and_then(Path::parent).map(Path::to_path_buf);
-    let mut books = Books { list: vec![], folder };
+    let mut books = Books { folder, ..Default::default() };
     let Some(refs) = workbook.child("externalReferences") else { return books };
     let (mut cells, mut bytes) = (MAX_KEPT, MAX_TEXT);
     let mut seen = HashSet::new();
@@ -557,21 +613,16 @@ fn read_part(l: &mut Reader<&mut dyn std::io::Read>, b: &mut Book, rels: &ooxml:
 }
 
 /// Another workbook as it has been read, cut down to the cells that the formulas ask for.
-pub struct Asked(Vec<(String, Vec<Range>)>);
+pub struct Asked(Vec<Place>);
 impl Workbook {
     /// What the formulas read of workbook `k`, to look for it in its file.
     pub fn asked_of(&self, k: usize) -> Asked {
-        let mut v: Vec<(String, Vec<Range>)> = vec![];
-        let mut at: HashMap<String, usize> = HashMap::new();
-        let waiting = self.books.list.get(k).into_iter().flat_map(|b| &b.sheets).flat_map(|h| h.missing.iter().map(|r| (k, h.name.clone(), *r)));
-        for (_, sheet, r) in self.far_places().into_iter().filter(|x| x.0 == k).chain(waiting) {
-            let i = *at.entry(sheet.to_lowercase()).or_insert_with(|| {
-                v.push((sheet.clone(), vec![]));
-                v.len() - 1
-            });
-            v[i].1.push(r);
+        let mut v = self.far_places();
+        for h in self.books.list.get(k).into_iter().flat_map(|b| &b.sheets) {
+            h.missing.list.iter().for_each(|r| v.add(k, &h.name, *r));
         }
-        Asked(v)
+        v.v.retain(|x| x.0 == k);
+        Asked(v.done())
     }
 }
 impl Asked {
@@ -583,15 +634,20 @@ impl Asked {
         }
         let (mut cells, mut bytes, mut work) = (MAX_KEPT, MAX_TEXT, crate::recalc::MAX_WORK);
         let mut t = Taken { sheets: vec![], lost: vec![], names: l.sheets.iter().map(|h| h.name.clone()).collect() };
-        for (name, ranges) in &self.0 {
+        if self.0.iter().any(|p| p.ranges.full) {
+            return Err("son demasiadas celdas".into());
+        }
+        for Place { sheet: name, ranges, .. } in &self.0 {
+            let ranges = &ranges.list;
             let Some(i) = l.sheet_index(name) else {
                 t.lost.push(name.clone());
                 continue;
             };
             let h = &l.sheets[i];
             let mut seen: HashSet<(u32, u32)> = HashSet::new();
-            let mut far = Far { missing: vec![], ..Far::new(&h.name, true) };
+            let mut far = Far::new(&h.name, true);
             let mut v: Cells = vec![];
+            let mut unknown = vec![];
             for (f, c) in ranges.iter().flat_map(|r| h.in_range(*r)) {
                 let c = c.col as u32;
                 work = work.checked_sub(1).ok_or("son demasiadas celdas")?;
@@ -600,7 +656,7 @@ impl Asked {
                 }
                 // One that could not be computed is not known.
                 if h.no_value.contains(&(f, c)) {
-                    far.missing.push(Range::single(f, c));
+                    unknown.push(Range::single(f, c));
                     continue;
                 }
                 let x = cell_value(l, h, f, c);
@@ -614,6 +670,7 @@ impl Asked {
                 v.push((f, c, x));
             }
             debug_assert!(v.iter().all(|x| x.0 < MAX_ROWS && x.1 < MAX_COLS));
+            far.missing.more(unknown);
             far.cells = Arc::new(sheet_of(&h.name, v));
             t.sheets.push(far);
         }

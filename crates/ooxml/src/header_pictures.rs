@@ -2,6 +2,7 @@
 //! shape says which zone it is of.
 use crate::xml::Node;
 use crate::Package;
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// Points a side can have.
@@ -36,37 +37,55 @@ fn points(s: &str) -> Option<f32> {
 
 /// A place, the size in points and the picture itself.
 pub type Found = (u8, (f32, f32), Arc<Vec<u8>>);
-/// The pictures of a drawing of headers, by place, each place once.
-pub fn read(q: &mut Package, part: &str) -> Vec<Found> {
-    let mut v: Vec<Found> = vec![];
-    if let Ok(n) = q.xml(part) {
-        let rels = q.relationships(part);
-        let mut found: Vec<(u8, (f32, f32), String)> = vec![];
-        n.walk(&mut |e: &Node| {
-            let Some(p) = e.attr("id").filter(|_| e.is("shape")).and_then(place_of).filter(|p| found.iter().all(|x| x.0 != *p)) else { return };
-            let side = |k: &str| e.attr("style")?.split(';').filter_map(|x| x.split_once(':')).find(|x| x.0.trim() == k).and_then(|x| points(x.1));
-            let picture = e.child("imagedata").and_then(|i| i.attr("relid").or_else(|| i.rel("id"))).and_then(|i| rels.get(i)).filter(|r| !r.external);
-            if let (Some(w), Some(h), Some(r)) = (side("width"), side("height"), picture) {
-                found.push((p, (w, h), r.target.clone()));
-            }
-        });
-        // The same one in several places is read once.
-        let mut known: Vec<(String, Arc<Vec<u8>>)> = vec![];
-        for (p, size, target) in found {
-            let data = match known.iter().find(|k| k.0 == target) {
-                Some(k) => k.1.clone(),
-                None => {
-                    let Ok(b) = q.part(&target) else { continue };
-                    let b = Arc::new(b);
-                    known.push((target, b.clone()));
-                    b
-                }
-            };
-            v.push((p, size, data));
+/// Bytes of all the pictures of the headers of a file.
+const MAX_BYTES: usize = 256 << 20;
+
+/// What has been read of the headers of a file, by part: a picture or a drawing that many sheets
+/// name is read and kept once.
+#[derive(Debug, Default)]
+pub struct Known {
+    drawings: HashMap<String, Vec<(u8, (f32, f32), String)>>,
+    pictures: HashMap<String, Option<Arc<Vec<u8>>>>,
+    bytes: usize,
+}
+impl Known {
+    fn picture(&mut self, q: &mut Package, part: &str) -> Option<Arc<Vec<u8>>> {
+        let k = crate::normal(part);
+        if let Some(x) = self.pictures.get(&k) {
+            return x.clone();
         }
-        v.sort_by_key(|x| x.0);
+        let b = if self.bytes < MAX_BYTES { q.part(part).ok() } else { None };
+        let b = b.filter(|b| self.bytes + b.len() <= MAX_BYTES).map(Arc::new);
+        self.bytes += b.as_ref().map_or(0, |b| b.len());
+        self.pictures.insert(k, b.clone());
+        b
     }
-    v
+    /// The pictures of a drawing of headers, by place, each place once.
+    pub fn read(&mut self, q: &mut Package, part: &str) -> Vec<Found> {
+        let k = crate::normal(part);
+        if !self.drawings.contains_key(&k) {
+            let v = places(q, part);
+            self.drawings.insert(k.clone(), v);
+        }
+        let list = self.drawings.get(&k).cloned().unwrap_or_default();
+        list.into_iter().filter_map(|(p, size, target)| Some((p, size, self.picture(q, &target)?))).collect()
+    }
+}
+/// The places of a drawing, with the size and the part of their pictures.
+fn places(q: &mut Package, part: &str) -> Vec<(u8, (f32, f32), String)> {
+    let Ok(n) = q.xml(part) else { return vec![] };
+    let rels = q.relationships(part);
+    let mut found: Vec<(u8, (f32, f32), String)> = vec![];
+    n.walk(&mut |e: &Node| {
+        let Some(p) = e.attr("id").filter(|_| e.is("shape")).and_then(place_of).filter(|p| found.iter().all(|x| x.0 != *p)) else { return };
+        let side = |k: &str| e.attr("style")?.split(';').filter_map(|x| x.split_once(':')).find(|x| x.0.trim() == k).and_then(|x| points(x.1));
+        let picture = e.child("imagedata").and_then(|i| i.attr("relid").or_else(|| i.rel("id"))).and_then(|i| rels.get(i)).filter(|r| !r.external);
+        if let (Some(w), Some(h), Some(r)) = (side("width"), side("height"), picture) {
+            found.push((p, (w, h), r.target.clone()));
+        }
+    });
+    found.sort_by_key(|x| x.0);
+    found
 }
 
 #[test]

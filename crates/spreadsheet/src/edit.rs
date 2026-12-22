@@ -496,7 +496,7 @@ impl Editor {
         let far = |x: &&(u32, u32, Option<Content>, Option<u16>)| x.2.as_ref().is_some_and(|x| x.array != Fills::Same && x.formula.as_ref().is_some_and(|t| t.contains('[')));
         if !l.books.is_empty() && all.iter().any(|t| t.1.iter().any(|x| far(&x))) {
             let new = all.iter().flat_map(|t| t.1.iter().filter(far)).filter_map(|x| x.2.as_ref()?.formula.as_deref());
-            let v = l.uncovered(new, &l.far_places());
+            let v = l.uncovered(new);
             self.books_dirty |= !v.is_empty();
             l.miss(v);
         }

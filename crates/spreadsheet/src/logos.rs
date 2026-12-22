@@ -45,9 +45,9 @@ pub fn asks(zone: &str) -> bool {
 }
 
 /// Reads the drawing of the headers.
-pub(crate) fn read(q: &mut Package, sheet: &Relationships, id: &str) -> Logos {
+pub(crate) fn read(q: &mut Package, known: &mut header_pictures::Known, sheet: &Relationships, id: &str) -> Logos {
     let Some(part) = sheet.get(id).filter(|r| !r.external).map(|r| r.target.clone()) else { return Logos::default() };
-    Logos { list: header_pictures::read(q, &part).into_iter().map(|(p, size, data)| (p, Logo { data, size })).collect(), part }
+    Logos { list: known.read(q, &part).into_iter().map(|(p, size, data)| (p, Logo { data, size })).collect(), part }
 }
 
 fn kind_of(b: &[u8]) -> Option<(&'static str, &'static str)> {

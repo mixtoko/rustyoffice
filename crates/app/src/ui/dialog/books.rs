@@ -30,7 +30,7 @@ pub type Message = (u64, u64, Option<Box<Read>>);
 pub(in super::super) struct Books {
     /// The number of the last job, and the tab it is for while it works.
     num: u64,
-    busy: Option<u64>,
+    pub(in super::super) busy: Option<u64>,
     /// The file dialog was asked for, for that link.
     ask: Option<usize>,
     asking: bool,
