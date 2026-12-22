@@ -3785,7 +3785,7 @@ Marcar	Marcar
 No se puede rellenar: {}	Non se pode encher: {}
 Quien firmó el PDF no permite cambiarlo	Quen asinou o PDF non permite cambialo
 Rellenar «{}»	Encher «{}»
-Un PDF con contraseña no se puede rellenar todavía	Un PDF con contrasinal aínda non se pode encher
+Los permisos del PDF no dejan rellenar el formulario	Os permisos do PDF non deixan encher o formulario
 el archivo ha cambiado mientras se rellenaba	o ficheiro cambiou mentres se enchía
 «{}» admite {} caracteres como mucho	«{}» admite {} caracteres como máximo
 * Hay que rellenarlo	* Obrigatorio
@@ -3912,6 +3912,27 @@ valores guardados	valores gardados
 {} fórmulas	{} fórmulas
 «{}» ya no tiene la hoja «{}»	«{}» xa non ten a folla «{}»
 Tamaño de la imagen (mm)	Tamaño da imaxe (mm)
+Campos de usuario y propiedades…	Campos de usuario e propiedades…
+Texto según una condición…	Texto segundo unha condición…
+Campos de usuario y propiedades	Campos de usuario e propiedades
+Texto según una condición	Texto segundo unha condición
+Campo de usuario	Campo de usuario
+Condición	Condición
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Escolle antes os datos en «Combinar correspondencia…», ou crea un campo de usuario
+Escribe el texto que tiene que salir	Escribe o texto que ten que saír
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Este texto leva outros campos dentro: aquí non se pode cambiar
+No hay nada con ese nombre	Non hai nada con ese nome
+Nuevo…	Novo…
+Ponerlo en el texto	Poñelo no texto
+Propiedad	Propiedade
+Propiedad del documento	Propiedade do documento
+Se guarda como	Gárdase como
+Si el campo	Se o campo
+Solo cambiar su valor	Só cambiar o seu valor
+Texto si no	Texto se non
+Texto si se cumple	Texto se se cumpre
+Valor (nada: vacío)	Valor (nada: baleiro)
+es distinto de	é distinto de
 Empieza	Comeza
 Al acabar la presentación	Ao rematar a presentación
 Al pasar de diapositiva	Ao pasar de diapositiva
@@ -3963,3 +3984,5 @@ Título del eje secundario	Título do eixe secundario
 Título del eje vertical	Título do eixe vertical
 1 fórmula	1 fórmula
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A presentación pon en marcha demasiados vídeos ou sons pola súa conta: preme nos que falten
+Láser	Láser
+✓ Láser	✓ Láser

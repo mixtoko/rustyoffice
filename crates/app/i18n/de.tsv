@@ -3849,7 +3849,7 @@ Marcar	Markieren
 No se puede rellenar: {}	Kann nicht ausgefüllt werden: {}
 Quien firmó el PDF no permite cambiarlo	Wer das PDF signiert hat, erlaubt keine Änderungen
 Rellenar «{}»	„{}“ ausfüllen
-Un PDF con contraseña no se puede rellenar todavía	Ein passwortgeschütztes PDF kann noch nicht ausgefüllt werden
+Los permisos del PDF no dejan rellenar el formulario	Die Berechtigungen des PDF lassen das Ausfüllen des Formulars nicht zu
 el archivo ha cambiado mientras se rellenaba	die Datei hat sich beim Ausfüllen geändert
 «{}» admite {} caracteres como mucho	„{}“ erlaubt höchstens {} Zeichen
 * Hay que rellenarlo	* Pflichtfeld
@@ -3976,6 +3976,27 @@ valores guardados	gespeicherte Werte
 {} fórmulas	{} Formeln
 «{}» ya no tiene la hoja «{}»	„{}“ hat das Blatt „{}“ nicht mehr
 Tamaño de la imagen (mm)	Bildgröße (mm)
+Campos de usuario y propiedades…	Benutzerfelder und Eigenschaften…
+Texto según una condición…	Bedingter Text…
+Campos de usuario y propiedades	Benutzerfelder und Eigenschaften
+Texto según una condición	Bedingter Text
+Campo de usuario	Benutzerfeld
+Condición	Bedingung
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Wählen Sie zuerst die Daten unter „Serienbrief…“ oder legen Sie ein Benutzerfeld an
+Escribe el texto que tiene que salir	Geben Sie den anzuzeigenden Text ein
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Dieser Text enthält andere Felder und kann hier nicht geändert werden
+No hay nada con ese nombre	Es gibt nichts mit diesem Namen
+Nuevo…	Neu…
+Ponerlo en el texto	In den Text einfügen
+Propiedad	Eigenschaft
+Propiedad del documento	Dokumenteigenschaft
+Se guarda como	Gespeichert als
+Si el campo	Wenn das Feld
+Solo cambiar su valor	Nur den Wert ändern
+Texto si no	Text andernfalls
+Texto si se cumple	Text, wenn erfüllt
+Valor (nada: vacío)	Wert (nichts: leer)
+es distinto de	ist nicht gleich
 Empieza	Beginnt
 Al acabar la presentación	Am Ende der Präsentation
 Al pasar de diapositiva	Beim Folienwechsel
@@ -4027,3 +4048,5 @@ Título del eje secundario	Titel der Sekundärachse
 Título del eje vertical	Titel der vertikalen Achse
 1 fórmula	1 Formel
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Die Präsentation startet von selbst zu viele Videos oder Klänge: Klicken Sie auf die fehlenden
+Láser	Laser
+✓ Láser	✓ Laser

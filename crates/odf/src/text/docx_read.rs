@@ -214,6 +214,9 @@ impl L<'_, '_> {
             self.doc.endnotes_apart = setting("endnotesApart") == Some(1);
             super::references::docx_note_numbers(&s, &mut self.doc);
             self.merge_source(&s);
+            if s.child("w:docVars").is_some() {
+                self.doc.variables = self.of_kind("settings").and_then(|p| self.q.xml(&p).ok()).map(|n| ooxml::custom::variables(&n)).unwrap_or_default();
+            }
             self.doc.forms_only = s.child("w:documentProtection").is_some_and(|p| p.attr("w:edit") == Some("forms") && matches!(p.attr("w:enforcement"), Some("1" | "true" | "on")));
         }
         let mut custom: Vec<String> = self.rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.clone()).collect();
@@ -227,7 +230,7 @@ impl L<'_, '_> {
             if let Some(x) = x.filter(|x| x.is("Sources") && !found) {
                 found = true;
                 self.doc.sources = ooxml::bibliography::read(&x);
-                self.doc.numbered_citations = x.attr("StyleName").is_some_and(|n| ooxml::bibliography::Style::read(n) == Some(ooxml::bibliography::Style::Ieee));
+                self.doc.citation_style = ooxml::bibliography::Style::of(x.attr("StyleName"), x.attr("SelectedStyle")).unwrap_or_default();
                 self.doc.foreign_citations = ooxml::bibliography::foreign_style(x.attr("StyleName"), x.attr("SelectedStyle"));
             }
         }
@@ -281,6 +284,7 @@ impl L<'_, '_> {
                 self.threads(&x);
             }
         }
+        self.doc.properties = ooxml::custom::read(&mut self.q);
         let core = self.q.relationships("").values().find(|r| r.kind == "core-properties").map(|r| r.target.clone());
         if let Some(c) = core.and_then(|p| self.xml(&p)) {
             self.doc.title = c.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
@@ -771,9 +775,16 @@ impl L<'_, '_> {
                     let instr = x.attr("w:instr").unwrap_or("");
                     let mut v = vec![];
                     self.inline(x, &mut v);
+                    if self.in_instr() {
+                        self.nested(instr, &v);
+                        continue;
+                    }
                     self.warn_merge(instr);
                     match field_kind(instr).filter(|k| !self.in_index(k)) {
-                        Some(c) => {
+                        Some(mut c) => {
+                            if let Field::Property(_, f) | Field::Variable(_, f) = &mut c {
+                                *f = x.attr("ro:format").filter(|f| f.len() <= 1000).map(String::from);
+                            }
                             let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or_default();
                             o.push(Ins::Field { field: c, text: texts(&v), pc });
                         }
@@ -904,7 +915,12 @@ impl L<'_, '_> {
                     Some("end") => {
                         if let Some(c) = self.fields.pop() {
                             self.closed_index = super::references::word_index(&c.instr).or(self.closed_index.take());
-                            if let Some(f) = c.form {
+                            if self.in_instr() {
+                                // Part of the instruction of another: nothing of it is seen.
+                                let from = if c.result { c.from.min(o.len()) } else { o.len() };
+                                let v: Vec<Ins> = o.drain(from..).collect();
+                                self.nested(&c.instr, &v);
+                            } else if let Some(f) = c.form {
                                 if !c.result {
                                     o.push(Ins::FormStart(Box::new(f)));
                                 }
@@ -916,8 +932,10 @@ impl L<'_, '_> {
                                 let v: Vec<Ins> = o.drain(from..).collect();
                                 let pc = v.iter().find_map(|i| if let Ins::Text { pc, .. } = i { Some(pc.clone()) } else { None }).unwrap_or(pc.clone());
                                 // Whatever is not result text stays.
-                                let rest: Vec<Ins> = v.iter().filter(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. })).cloned().collect();
-                                o.push(Ins::Field { field: t, text: texts(&v), pc });
+                                let whole = matches!(t, Field::If(_));
+                                let rest: Vec<Ins> = v.iter().filter(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. }) && !(whole && matches!(i, Ins::Field { .. }))).cloned().collect();
+                                let text = if whole { super::user_fields::shown(&v) } else { texts(&v) };
+                                o.push(Ins::Field { field: t, text, pc });
                                 o.extend(rest);
                             } else if let Some(t) = ooxml::word_fields::button_text(&c.instr).filter(|_| !c.result) {
                                 set_text(o, t, style.clone(), pc.clone());
@@ -928,8 +946,8 @@ impl L<'_, '_> {
                 },
                 "w:instrText" => {
                     if let Some(c) = self.fields.last_mut().filter(|c| !c.result) {
-                        if c.instr.len() < 4096 {
-                            c.instr.push_str(&x.text());
+                        if c.instr.len() < ooxml::condition::MAX_INSTRUCTION {
+                            c.instr.push_str(&ooxml::condition::unmarked(&x.text()));
                         }
                     }
                 }
@@ -996,8 +1014,28 @@ impl L<'_, '_> {
         }
     }
     /// ODF has no switches for merge fields (text before and after, capitals).
+    /// A field inside the instruction of another, which takes it as a part.
+    fn nested(&mut self, instr: &str, v: &[Ins]) {
+        if let Some(c) = self.fields.last_mut() {
+            let t = ooxml::condition::nested(instr, &super::user_fields::shown(v));
+            if c.instr.len() + t.len() < ooxml::condition::MAX_INSTRUCTION {
+                c.instr.push_str(&t);
+            } else {
+                // Without a part it would say another thing: none of it is read.
+                c.instr = "?".repeat(ooxml::condition::MAX_INSTRUCTION + 1);
+            }
+        }
+    }
     fn warn_merge(&mut self, instr: &str) {
+        if let Some(Field::If(c)) = super::user_fields::word_field(instr) {
+            if !super::user_fields::fits_odf(&c) {
+                self.doc.warn("Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.");
+            }
+        }
         let v = ooxml::word_fields::words(instr);
+        if v.first().is_some_and(|f| f.eq_ignore_ascii_case("DOCVARIABLE")) && super::user_fields::with_picture(&v) {
+            self.doc.warn("Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.");
+        }
         if v.first().is_some_and(|f| f.eq_ignore_ascii_case("MERGEFIELD")) && v.iter().skip(2).any(|w| !w.eq_ignore_ascii_case("\\*") && !w.eq_ignore_ascii_case("MERGEFORMAT") && !w.eq_ignore_ascii_case("\\m")) {
             self.doc.warn("El formato de los campos de combinación no se guarda en ODT.");
         }
@@ -1501,7 +1539,8 @@ fn field_kind(instr: &str) -> Option<Field> {
             let (main, sub) = ooxml::word_fields::parse_xe(instr)?;
             Field::IndexEntry { main, sub }
         }
-        _ => return None,
+        // One that ODF cannot say is what it shows, with the fields that has.
+        _ => return super::user_fields::word_field(instr).filter(|f| !matches!(f, Field::If(c) if !super::user_fields::fits_odf(c))),
     })
 }
 /// The name of a sequence, as a safe identifier for both formats.

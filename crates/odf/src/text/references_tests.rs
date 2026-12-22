@@ -101,6 +101,20 @@ fn numbered_citations_both_ways() {
     let mut e = Editor::new(to_docx(&o.bytes).unwrap().bytes).unwrap();
     assert_eq!(e.citation_style(), CitationStyle::Ieee);
 }
+#[test]
+fn every_style_of_citations_both_ways() {
+    for (style, _) in document::edit::CITATION_STYLES {
+        let mut e = all_kinds();
+        let s = e.start();
+        e.set_citation_style((s, s), style).unwrap();
+        let before = texts(&e);
+        let mut e = Editor::new(to_docx(&from_docx(&e.bytes().unwrap()).unwrap().bytes).unwrap().bytes).unwrap();
+        assert_eq!((e.citation_style(), e.foreign_citation_style()), (style, None));
+        let s = e.start();
+        e.update_citations((s, s)).unwrap();
+        assert_eq!(texts(&e), before, "{style:?}");
+    }
+}
 /// A style of Word that is not written here is still that one in an ODT.
 #[test]
 fn citations_in_another_style_both_ways() {

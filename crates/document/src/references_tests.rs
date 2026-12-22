@@ -204,13 +204,13 @@ fn citations_in_another_style_stay_as_they_are() {
     e.set_source(at(a, 0), &source("Alba", "Alba, Ana", "Alfa", "1999")).unwrap();
     e.insert_citation(at(a, 7), &cite("Ruiz")).unwrap();
     e.insert_bibliography(at(b, 0), "Bibliografía").unwrap();
-    // As Word leaves it with MLA.
+    // As Word leaves it with GOST.
     let mut q = ooxml::Package::from_bytes(e.bytes().unwrap()).unwrap();
     let name = "customXml/item1.xml";
     let x = String::from_utf8(q.part(name).unwrap()).unwrap();
-    let mla = "SelectedStyle=\"\\MLASeventhEditionOfficeOnline.xsl\" StyleName=\"MLA\"";
-    let x = x.replace("SelectedStyle=\"\\APASixthEditionOfficeOnline.xsl\" StyleName=\"APA\"", mla);
-    assert!(x.contains(mla), "{x}");
+    let gost = "SelectedStyle=\"\\GostName.XSL\" StyleName=\"GOST - Name Sort\"";
+    let x = x.replace("SelectedStyle=\"\\APASixthEditionOfficeOnline.xsl\" StyleName=\"APA\"", gost);
+    assert!(x.contains(gost), "{x}");
     q.set(name, x.into_bytes());
     let name = "word/document.xml";
     let x = String::from_utf8(q.part(name).unwrap()).unwrap().replace("(Ruiz, 2001)", "(Ruiz)").replace("Ruiz, L. (2001). ", "Ruiz, Luis. ");
@@ -220,7 +220,7 @@ fn citations_in_another_style_stay_as_they_are() {
     assert_eq!(before[0], "Según (Ruiz)");
     let s = e.start();
     let (_, u) = e.update_all((s, s), &|_| Some(1)).unwrap();
-    assert_eq!((u.fields, u.foreign_style.as_deref()), (0, Some("MLA")));
+    assert_eq!((u.fields, u.foreign_style.as_deref()), (0, Some("GOST - Name Sort")));
     assert_eq!(texts(&e), before);
     // A new one is written, and the others stay.
     let a = nth(&e, 0);
@@ -228,7 +228,7 @@ fn citations_in_another_style_stay_as_they_are() {
     assert_eq!(texts(&e)[0], "Según (Ruiz) (Alba, 1999)");
     assert_eq!(texts(&e)[1..], before[1..]);
     let b = e.bytes().unwrap();
-    assert!(String::from_utf8(ooxml::Package::from_bytes(b.clone()).unwrap().part("customXml/item1.xml").unwrap()).unwrap().contains(mla));
+    assert!(String::from_utf8(ooxml::Package::from_bytes(b.clone()).unwrap().part("customXml/item1.xml").unwrap()).unwrap().contains(gost));
     // Another style only if it is asked for.
     let mut e = Editor::new(b).unwrap();
     e.set_citation_style((s, s), CitationStyle::Apa).unwrap();

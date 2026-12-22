@@ -319,6 +319,11 @@ impl App {
             p.loading = false;
         }
     }
+    /// The names of the data chosen for the current document.
+    pub(super) fn merge_names(&self) -> Vec<String> {
+        let tab = self.tabs.get(self.current).map(|p| p.id);
+        self.merge.as_ref().filter(|p| Some(p.tab) == tab).and_then(|p| p.data.as_ref()).map(|d| d.fields.clone()).unwrap_or_default()
+    }
     /// After the chosen records change, the preview stays on one of them.
     fn on_records_changed(&mut self) {
         let Some(id) = self.merge.as_ref().map(|p| p.tab) else { return };

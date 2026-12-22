@@ -3785,7 +3785,7 @@ Marcar	Zaznacz
 No se puede rellenar: {}	Nie można wypełnić: {}
 Quien firmó el PDF no permite cambiarlo	Osoba, która podpisała plik PDF, nie pozwala go zmieniać
 Rellenar «{}»	Wypełnij „{}”
-Un PDF con contraseña no se puede rellenar todavía	Pliku PDF z hasłem nie można jeszcze wypełnić
+Los permisos del PDF no dejan rellenar el formulario	Uprawnienia pliku PDF nie pozwalają wypełnić formularza
 el archivo ha cambiado mientras se rellenaba	plik zmienił się podczas wypełniania
 «{}» admite {} caracteres como mucho	„{}” przyjmuje najwyżej {} znaków
 * Hay que rellenarlo	* Wymagane
@@ -3912,6 +3912,27 @@ valores guardados	zapisane wartości
 {} fórmulas	formuły: {}
 «{}» ya no tiene la hoja «{}»	„{}” nie ma już arkusza „{}”
 Tamaño de la imagen (mm)	Rozmiar obrazu (mm)
+Campos de usuario y propiedades…	Pola użytkownika i właściwości…
+Texto según una condición…	Tekst warunkowy…
+Campos de usuario y propiedades	Pola użytkownika i właściwości
+Texto según una condición	Tekst warunkowy
+Campo de usuario	Pole użytkownika
+Condición	Warunek
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Najpierw wybierz dane w „Korespondencja seryjna…” albo utwórz pole użytkownika
+Escribe el texto que tiene que salir	Wpisz tekst do wyświetlenia
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Ten tekst zawiera inne pola: tutaj nie można go zmienić
+No hay nada con ese nombre	Nie ma nic o tej nazwie
+Nuevo…	Nowe…
+Ponerlo en el texto	Wstaw do tekstu
+Propiedad	Właściwość
+Propiedad del documento	Właściwość dokumentu
+Se guarda como	Zapisywane jako
+Si el campo	Jeśli pole
+Solo cambiar su valor	Tylko zmień wartość
+Texto si no	Tekst w przeciwnym razie
+Texto si se cumple	Tekst, jeśli spełniony
+Valor (nada: vacío)	Wartość (nic: puste)
+es distinto de	jest różne od
 Empieza	Zaczyna się
 Al acabar la presentación	Po zakończeniu pokazu
 Al pasar de diapositiva	Przy zmianie slajdu
@@ -3963,3 +3984,5 @@ Título del eje secundario	Tytuł osi pomocniczej
 Título del eje vertical	Tytuł osi pionowej
 1 fórmula	1 formuła
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Prezentacja sama uruchamia zbyt wiele filmów lub dźwięków: kliknij te, których brakuje
+Láser	Laser
+✓ Láser	✓ Laser

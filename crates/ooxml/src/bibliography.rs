@@ -1,7 +1,10 @@
 //! Bibliographic sources: Word's `b:Sources` part, LibreOffice's `text:bibliography-mark`, and
-//! the text of citations and references in the APA and IEEE styles.
+//! the text of citations and references in the APA, IEEE, ISO 690, MLA, Chicago and Harvard styles.
+mod styles;
+
 use crate::tree::escape;
 use crate::xml::Node;
+use std::collections::HashMap;
 
 pub const NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/bibliography";
 /// Most sources read from a document.
@@ -49,28 +52,59 @@ pub enum Style {
     #[default]
     Apa,
     Ieee,
+    /// First element and date.
+    Iso,
+    Mla,
+    /// Author-date.
+    Chicago,
+    /// That of Anglia Ruskin, the one Word has.
+    Harvard,
 }
+/// The styles, as they are offered.
+pub const STYLES: [(Style, &str); 6] = [(Style::Apa, "APA"), (Style::Ieee, "IEEE"), (Style::Iso, "ISO 690"), (Style::Mla, "MLA"), (Style::Chicago, "Chicago"), (Style::Harvard, "Harvard")];
 impl Style {
     /// By the name Word gives it, or its style sheet; `None` for one that is not written here.
     pub fn read(name: &str) -> Option<Style> {
-        let starts = |x: &str| name.to_ascii_uppercase().split(|c: char| !c.is_alphanumeric()).any(|w| w.starts_with(x));
-        if name.trim().is_empty() || starts("APA") { Some(Style::Apa) } else { starts("IEEE").then_some(Style::Ieee) }
+        let name = name.to_ascii_uppercase();
+        let words: Vec<&str> = name.split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()).collect();
+        let starts = |x: &str| words.iter().any(|w| w.starts_with(x));
+        let has = |x: &str| name.contains(x);
+        Some(match words.first().copied() {
+            _ if name.trim().is_empty() || starts("APA") => Style::Apa,
+            _ if starts("IEEE") => Style::Ieee,
+            _ if starts("MLA") => Style::Mla,
+            _ if starts("CHICAGO") && !has("NOTE") && !has("FOOT") => Style::Chicago,
+            // There are as many as universities: this one is that of Word.
+            Some("HARVARD") if words.len() == 1 || has("ANGLIA") => Style::Harvard,
+            Some(w) if w.starts_with("HARVARDANGLIA") => Style::Harvard,
+            // Not the one with numbers.
+            Some("ISO") if has("FIRST ELEMENT") => Style::Iso,
+            Some("ISO690") if words.len() <= 2 && words.get(1).is_none_or(|w| *w == "XSL") => Style::Iso,
+            _ => return None,
+        })
+    }
+    /// The same, by the style sheet if there is no name.
+    pub fn of(name: Option<&str>, sheet: Option<&str>) -> Option<Style> {
+        Style::read(name.filter(|n| !n.trim().is_empty()).or(sheet).unwrap_or(""))
     }
     /// Name, version and style sheet as Word writes them.
     pub fn word(self) -> (&'static str, &'static str, &'static str) {
         match self {
             Style::Apa => ("APA", "6", "\\APASixthEditionOfficeOnline.xsl"),
             Style::Ieee => ("IEEE", "2006", "\\IEEE2006OfficeOnline.xsl"),
+            Style::Iso => ("ISO 690 - First Element and Date", "1987", "\\ISO690.XSL"),
+            Style::Mla => ("MLA", "7", "\\MLASeventhEditionOfficeOnline.xsl"),
+            Style::Chicago => ("Chicago", "16", "\\CHICAGO.XSL"),
+            Style::Harvard => ("Harvard - Anglia", "2008", "\\HarvardAnglia2008OfficeOnline.xsl"),
         }
     }
 }
 
-/// Name and style sheet of a style that is not written here, such as MLA: what is cited with it
+/// Name and style sheet of a style that is not written here, such as GOST: what is cited with it
 /// has to stay as it is.
 pub fn foreign_style(name: Option<&str>, sheet: Option<&str>) -> Option<(String, String)> {
     let (name, sheet) = (name.unwrap_or("").trim(), sheet.unwrap_or("").trim());
-    let said = if name.is_empty() { sheet } else { name };
-    Style::read(said).is_none().then(|| (name.to_string(), sheet.to_string()))
+    Style::of(Some(name), Some(sheet)).is_none().then(|| (name.to_string(), sheet.to_string()))
 }
 
 fn container_element(kind: &str) -> &'static str {
@@ -324,41 +358,99 @@ fn initials(first: &str) -> String {
 fn or_unknown<'a>(s: &'a str, d: &'a str) -> &'a str {
     if s.is_empty() { d } else { s }
 }
-/// The text of a citation. `number` gives the place of a source in the list.
-pub fn cite(c: &Citation, find: &dyn Fn(&str) -> Option<Source>, number: &dyn Fn(&str) -> usize, style: Style, lang: &str) -> String {
-    let [and, no_date, ..] = words(lang);
-    let part = |tag: &str, pages: &str| -> String {
-        let range = pages.contains(['-', '–', ',']);
-        let at = if pages.is_empty() { String::new() } else { format!(", {} {pages}", if range { "pp." } else { "p." }) };
-        let Some(s) = find(tag) else { return format!("{tag}{at}") };
-        if style == Style::Ieee {
-            return format!("[{}{at}]", number(tag));
+/// What the text of a citation needs to know of the rest of the document: the sources, their
+/// place in the list and those that would be taken one for another.
+pub struct Cited<'a> {
+    sources: HashMap<&'a str, &'a Source>,
+    numbers: HashMap<&'a str, usize>,
+    /// Told apart with a letter after the year.
+    letters: HashMap<&'a str, String>,
+    /// Those an author has more than one of.
+    several: HashMap<String, usize>,
+    style: Style,
+    lang: &'a str,
+}
+impl<'a> Cited<'a> {
+    /// `order` has the short names of the sources, as they are listed.
+    pub fn new(sources: &'a [Source], order: &'a [String], style: Style, lang: &'a str) -> Self {
+        let mut c = Cited { sources: HashMap::new(), numbers: HashMap::new(), letters: HashMap::new(), several: HashMap::new(), style, lang };
+        for s in sources {
+            c.sources.entry(&s.tag).or_insert(s);
         }
-        let who = match &s.authors[..] {
+        for (i, t) in order.iter().enumerate() {
+            c.numbers.entry(t).or_insert(i + 1);
+        }
+        if matches!(style, Style::Ieee) {
+            return c;
+        }
+        let mut alike: HashMap<(String, &str), Vec<&'a str>> = HashMap::new();
+        for s in order.iter().filter_map(|t| c.sources.get(t.as_str())) {
+            let who = c.who(s);
+            *c.several.entry(who.clone()).or_default() += 1;
+            alike.entry((who, &s.year)).or_default().push(&s.tag);
+        }
+        if style != Style::Mla {
+            for v in alike.into_values().filter(|v| v.len() > 1) {
+                for (i, t) in v.into_iter().enumerate() {
+                    c.letters.insert(t, letters(i));
+                }
+            }
+        }
+        c
+    }
+    pub fn find(&self, tag: &str) -> Option<&'a Source> {
+        self.sources.get(tag).copied()
+    }
+    fn number(&self, tag: &str) -> usize {
+        self.numbers.get(tag).copied().unwrap_or(0)
+    }
+    fn letter(&self, tag: &str) -> &str {
+        self.letters.get(tag).map_or("", |x| x)
+    }
+    fn who(&self, s: &Source) -> String {
+        if !matches!(self.style, Style::Apa | Style::Ieee) {
+            return styles::who(s, self.style, self.lang);
+        }
+        let and = words(self.lang)[0];
+        match &s.authors[..] {
             _ if !s.corporate.is_empty() => s.corporate.clone(),
             [] => s.title.split_whitespace().take(4).collect::<Vec<_>>().join(" "),
             [a] => a.0.clone(),
             [a, b] => format!("{} {and} {}", a.0, b.0),
             [a, ..] => format!("{} et al.", a.0),
-        };
-        format!("{}, {}{at}", or_unknown(&who, tag), or_unknown(&s.year, no_date))
+        }
+    }
+}
+/// a, b… z, aa, ab…
+fn letters(i: usize) -> String {
+    let last = char::from(b'a' + (i % 26) as u8);
+    if i < 26 { last.to_string() } else { letters(i / 26 - 1) + &last.to_string() }
+}
+/// The text of a citation.
+pub fn cite(c: &Citation, all: &Cited) -> String {
+    let (style, lang) = (all.style, all.lang);
+    let no_date = words(lang)[1];
+    let part = |tag: &str, pages: &str| -> String {
+        let range = pages.contains(['-', '–', ',']);
+        let at = if pages.is_empty() { String::new() } else { format!(", {} {pages}", if range { "pp." } else { "p." }) };
+        let Some(s) = all.find(tag) else { return format!("{tag}{at}") };
+        let who = all.who(s);
+        match style {
+            Style::Ieee => format!("[{}{at}]", all.number(tag)),
+            Style::Apa => format!("{}, {}{}{at}", or_unknown(&who, tag), or_unknown(&s.year, no_date), all.letter(tag)),
+            _ => styles::cited(s, all.letter(tag), pages, all.several.get(&who).is_some_and(|n| *n > 1), style, lang),
+        }
     };
     let v: Vec<String> = c.items.iter().map(|(t, p)| part(t, p)).collect();
     if style == Style::Ieee { v.join(", ") } else { format!("({})", v.join("; ")) }
 }
 /// A source as listed in the bibliography: pieces of text, some in italics.
-pub fn entry(s: &Source, number: usize, style: Style, lang: &str) -> Vec<(String, bool)> {
+/// `before` is the one above it.
+pub fn entry(s: &Source, all: &Cited, before: Option<&Source>) -> Vec<(String, bool)> {
+    let (style, lang, number) = (all.style, all.lang, all.number(&s.tag));
     let [and, no_date, inside, ed, issue] = words(lang);
-    let mut o: Vec<(String, bool)> = vec![];
-    let mut put = |t: String, italic: bool| {
-        if t.is_empty() {
-            return;
-        }
-        match o.last_mut() {
-            Some(x) if x.1 == italic => x.0 += &t,
-            _ => o.push((t, italic)),
-        }
-    };
+    let mut o = styles::Pieces::default();
+    let mut put = |t: String, italic: bool| o.put(&t, italic);
     let article = matches!(s.kind.as_str(), "JournalArticle" | "ArticleInAPeriodical");
     let section = matches!(s.kind.as_str(), "BookSection" | "ConferenceProceedings") && !s.container.is_empty();
     let dot = |t: &str| if t.ends_with(['.', '?', '!']) { t.to_string() } else { format!("{t}.") };
@@ -370,7 +462,7 @@ pub fn entry(s: &Source, number: usize, style: Style, lang: &str) -> Vec<(String
                 Some((l, [])) => l.clone(),
                 Some((l, rest)) => format!("{}{} {and} {l}", rest.join(", "), if and == "&" { "," } else { "" }),
             };
-            let mut when = or_unknown(&s.year, no_date).to_string();
+            let mut when = or_unknown(&s.year, no_date).to_string() + all.letter(&s.tag);
             if s.kind == "InternetSite" && !s.month.is_empty() {
                 when += &format!(", {}", [&s.day, &s.month].iter().filter(|x| !x.is_empty()).map(|x| x.as_str()).collect::<Vec<_>>().join(" "));
             }
@@ -457,13 +549,17 @@ pub fn entry(s: &Source, number: usize, style: Style, lang: &str) -> Vec<(String
                 put(format!(" {}", s.url), false);
             }
         }
+        _ => {
+            let again = before.is_some_and(|b| (!s.authors.is_empty() || !s.corporate.is_empty()) && b.authors == s.authors && b.corporate == s.corporate);
+            return styles::entry(s, all.letter(&s.tag), again, style, lang);
+        }
     }
-    o
+    o.done()
 }
-/// What the list is sorted by in the author-date styles.
-pub fn sort_key(s: &Source) -> String {
+/// What the list is sorted by, in the styles without numbers.
+pub fn sort_key(s: &Source, style: Style) -> String {
     let who = if s.corporate.is_empty() { s.authors.iter().map(|a| format!("{} {}", a.0, a.1)).collect::<Vec<_>>().join(" ") } else { s.corporate.clone() };
-    format!("{} {} {}", or_unknown(&who, &s.title), s.year, s.title).to_lowercase()
+    format!("{} {} {}", or_unknown(&who, &s.title), if style == Style::Mla { "" } else { &s.year }, s.title).to_lowercase()
 }
 
 #[cfg(test)]
@@ -497,14 +593,19 @@ mod tests {
     }
     #[test]
     fn apa_and_ieee() {
-        let s = book();
-        let find = |t: &str| (t == "Per20").then(book);
+        let (s, order) = ([book()], ["Per20".to_string()]);
         let c = |v: &[(&str, &str)]| Citation { items: v.iter().map(|x| (x.0.to_string(), x.1.to_string())).collect() };
-        assert_eq!(cite(&c(&[("Per20", "")]), &find, &|_| 1, Style::Apa, "es-ES"), "(Pérez y Ruiz, 2020)");
-        assert_eq!(cite(&c(&[("Per20", "7"), ("No", "")]), &find, &|_| 1, Style::Apa, "en"), "(Pérez & Ruiz, 2020, p. 7; No)");
-        assert_eq!(cite(&c(&[("Per20", "7")]), &find, &|_| 4, Style::Ieee, "en"), "[4, p. 7]");
-        assert_eq!(text(entry(&s, 1, Style::Apa, "es")), "Pérez, A. M. y Ruiz, L. (2020). *Los <mapas>.* Madrid: Alba.");
-        assert_eq!(text(entry(&s, 1, Style::Ieee, "es")), "[1]\tA. M. Pérez y L. Ruiz, *Los <mapas>*, Madrid: Alba, 2020.");
+        let all = |style, lang| Cited::new(&s, &order, style, lang);
+        assert_eq!(cite(&c(&[("Per20", "")]), &all(Style::Apa, "es-ES")), "(Pérez y Ruiz, 2020)");
+        assert_eq!(cite(&c(&[("Per20", "7"), ("No", "")]), &all(Style::Apa, "en")), "(Pérez & Ruiz, 2020, p. 7; No)");
+        assert_eq!(cite(&c(&[("Per20", "7")]), &all(Style::Ieee, "en")), "[1, p. 7]");
+        assert_eq!(text(entry(&s[0], &all(Style::Apa, "es"), None)), "Pérez, A. M. y Ruiz, L. (2020). *Los <mapas>.* Madrid: Alba.");
+        assert_eq!(text(entry(&s[0], &all(Style::Ieee, "es"), None)), "[1]\tA. M. Pérez y L. Ruiz, *Los <mapas>*, Madrid: Alba, 2020.");
+        // Two of the same author and year.
+        let two = [book(), Source { tag: "b".into(), ..book() }];
+        let order = ["Per20".to_string(), "b".into()];
+        assert_eq!(cite(&c(&[("b", "")]), &Cited::new(&two, &order, Style::Apa, "es")), "(Pérez y Ruiz, 2020b)");
+        assert_eq!([letters(0), letters(25), letters(26), letters(52)], ["a", "z", "aa", "ba"]);
     }
     #[test]
     fn authors_as_typed() {
@@ -519,6 +620,11 @@ mod tests {
     fn styles_that_are_not_ours() {
         let foreign = |n: &str, s: &str| foreign_style(Some(n), Some(s)).is_some();
         assert!(!foreign("", "") && !foreign("APA", "") && !foreign("APASixthEdition", "") && !foreign("IEEE 2006", "") && !foreign("", "\\APA.XSL"));
-        assert!(foreign("MLA", "\\APA.XSL") && foreign("Chicago", "") && foreign("Japanese", "") && foreign("", "\\ISO690.XSL"));
+        assert!(foreign("GOST", "\\APA.XSL") && foreign("Turabian", "") && foreign("Japanese", "") && foreign("", "\\ISO690Nmerical.XSL"));
+        assert!(foreign("ISO 690 - Numerical Reference", "") && foreign("Harvard - Leeds", "") && foreign("Chicago footnotes", ""));
+        for (s, _) in STYLES {
+            let (name, _, sheet) = s.word();
+            assert_eq!([Style::read(name), Style::read(sheet)], [Some(s); 2]);
+        }
     }
 }
