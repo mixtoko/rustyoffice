@@ -45,10 +45,16 @@ pub(super) fn folded(s: &str) -> String {
 fn plain(s: &str) -> String {
     s.replace(['✓', '▾', '▸', '›'], "").trim().trim_end_matches('…').trim().to_string()
 }
+/// The start of a long word, which those of its family share.
+fn stem(w: &str) -> &str {
+    let n = w.chars().count();
+    if n < 7 { w } else { w.char_indices().nth((n - 4).max(5)).map_or(w, |(i, _)| &w[..i]) }
+}
 /// How well a name fits; less is better.
 fn rank(i: &Item, words: &[String]) -> Option<usize> {
     if !words.iter().all(|w| i.all.contains(w.as_str())) {
-        return None;
+        // Another word of the same family: «numbering» for «number the headings».
+        return words.iter().all(|w| i.all.split(' ').any(|p| p.starts_with(stem(w)))).then_some(5);
     }
     let first = words.first()?;
     let whole = words.join(" ");
@@ -296,6 +302,14 @@ mod tests {
             b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
         }
         b.paint();
+    }
+    #[test]
+    fn a_word_of_the_same_family_finds_it() {
+        let item = |s: &str| Item { text: s.into(), all: folded(s), name: folded(s), order: Action::Save };
+        let words = |s: &str| s.split(' ').map(folded).collect::<Vec<_>>();
+        assert_eq!(rank(&item("Numerar los títulos"), &words("numeración títulos")), Some(5));
+        assert_eq!(rank(&item("Numerar los títulos"), &words("numerar")), Some(1));
+        assert_eq!(rank(&item("Nueva hoja"), &words("numeración")), None);
     }
     #[test]
     fn finds_and_runs() {

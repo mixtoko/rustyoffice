@@ -504,6 +504,24 @@ fn enter_goes_back_to_where_the_row_began() {
     assert_eq!(["F1", "F2", "G1", "G2"].map(|a| b.value(a)), ["5", "2", "3", "4"]);
 }
 #[test]
+fn tab_and_enter_go_around_the_unlocked_cells() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    for a in ["B2", "D2", "B5"] {
+        b.go_to(a);
+        b.app.stylize(&|_, _, _| vec![::spreadsheet::edit::Restyle::Locked(false)]);
+    }
+    let v = b.app.sheet_view().unwrap();
+    std::sync::Arc::make_mut(&mut v.workbook.sheets[0]).protected = true;
+    b.go_to("B2");
+    let keys = [(Key::Tab, false, (1, 3)), (Key::Tab, false, (4, 1)), (Key::Tab, false, (1, 1)), (Key::Tab, true, (4, 1)), (Key::Enter, false, (1, 3)), (Key::Enter, true, (4, 1))];
+    for (i, (k, shift, to)) in keys.into_iter().enumerate() {
+        b.write("7");
+        b.app.key(k, Mods { shift, ..Default::default() }, None);
+        assert_eq!(b.sheet().selection().unwrap().1, to, "{i}");
+    }
+}
+#[test]
 fn a_format_that_does_not_fit_widens_its_column() {
     let mut b = Bench::new();
     b.action(Action::New);
