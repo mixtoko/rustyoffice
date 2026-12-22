@@ -1,0 +1,948 @@
+El archivo está dañado ({}).	Plik jest uszkodzony ({}).
+El archivo está dañado o no es válido: {}.	Plik jest uszkodzony lub nieprawidłowy: {}.
+El archivo tiene contraseña o usa un formato antiguo con otra extensión.	Plik ma hasło lub jest w dawnym formacie z innym rozszerzeniem.
+El archivo tiene contraseña.	Plik ma hasło.
+No se pudo leer el archivo: {}.	Nie udało się odczytać pliku: {}.
+no existe	nie istnieje
+no tienes permiso	brak uprawnień
+no es un documento de Office	to nie jest dokument Office
+falta el documento principal	brakuje głównego dokumentu
+no tienes permiso para escribir en esa carpeta	brak uprawnień do zapisu w tym folderze
+no queda espacio en el disco	brak miejsca na dysku
+el archivo es de solo lectura	plik jest tylko do odczytu
+no se pudo descomprimir ({})	nie udało się rozpakować ({})
+docProps/core.xml no es texto	docProps/core.xml nie jest tekstem
+meta.xml no es texto	meta.xml nie jest tekstem
+meta.xml dañado	plik meta.xml jest uszkodzony
+falta el elemento	brakuje elementu
+no es un contenedor de Office	to nie jest kontener Office
+tamaño de sector	rozmiar sektora
+cadena DIFAT en bucle	zapętlony łańcuch DIFAT
+sin raíz	brak elementu głównego
+No es un documento de Word: le falta el texto.	To nie jest dokument programu Word: brakuje jego tekstu.
+El documento de Word está dañado: le falta la tabla.	Dokument programu Word jest uszkodzony: brakuje jego tabeli.
+El documento de Word está dañado: no se encuentra su texto.	Dokument programu Word jest uszkodzony: nie znaleziono jego tekstu.
+No es un documento de Word válido.	To nie jest prawidłowy dokument programu Word.
+Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	To dokument programu Word 95 lub starszego: otwierane są tylko dokumenty od wersji Word 97.
+El documento de Word es demasiado grande para abrirlo con seguridad.	Dokument programu Word jest za duży, aby go bezpiecznie otworzyć.
+una imagen está dañada	obraz jest uszkodzony
+una imagen no se encontró	nie znaleziono obrazu
+una imagen tiene un formato desconocido	obraz ma nieznany format
+las imágenes PICT no se ven	obrazy PICT nie są wyświetlane
+No es una presentación de PowerPoint.	To nie jest prezentacja programu PowerPoint.
+La presentación está dañada: no se encuentra su índice.	Prezentacja jest uszkodzona: nie znaleziono jej indeksu.
+La presentación está dañada o es de una versión anterior a PowerPoint 97.	Prezentacja jest uszkodzona lub starsza niż PowerPoint 97.
+alguna diapositiva está dañada	jeden ze slajdów jest uszkodzony
+la presentación tiene demasiadas formas: no se ven todas	prezentacja ma za dużo kształtów: nie wszystkie są wyświetlane
+los objetos incrustados (OLE) no se ven	obiekty osadzone (OLE) nie są wyświetlane
+no es un documento RTF	to nie jest dokument RTF
+parte del texto usa una codificación asiática antigua que no se lee	część tekstu używa dawnego kodowania wschodnioazjatyckiego, które nie jest odczytywane
+el documento es demasiado grande: solo se lee una parte	dokument jest za duży: odczytywana jest tylko część
+los objetos incrustados se ven como imagen	obiekty osadzone są wyświetlane jako obrazy
+los comentarios de las notas y los cuadros de texto no se leen	komentarze w przypisach i polach tekstowych nie są odczytywane
+No es una hoja de Excel: le falta el libro.	To nie jest plik programu Excel: brakuje skoroszytu.
+{} fórmulas no se pudieron traducir y se quedan como valor	formuły, których nie udało się przekształcić i które pozostają jako wartości: {}
+El archivo es demasiado grande para abrirlo con seguridad.	Plik jest za duży, aby go bezpiecznie otworzyć.
+El libro de Excel está vacío.	Skoroszyt programu Excel jest pusty.
+Es una hoja de Excel anterior a Excel 95: RustyOffice no sabe abrirla.	To arkusz starszy niż Excel 95: RustyOffice nie potrafi go otworzyć.
+algunos caracteres pueden salir mal (página de códigos antigua)	niektóre znaki mogą być nieprawidłowe (dawna strona kodowa)
+El libro de Excel no tiene hojas.	Skoroszyt programu Excel nie ma arkuszy.
+las hojas de gráfico no se traducen	arkusze wykresów nie są przekształcane
+las macros no se ejecutan ni se conservan	makra nie są uruchamiane ani zachowywane
+las hojas de macros antiguas no se traducen	dawne arkusze makr nie są przekształcane
+las hojas de gráfico o de macros no se traducen	arkusze wykresów i makr nie są przekształcane
+una hoja no se pudo leer	nie udało się odczytać arkusza
+los gráficos no se traducen	wykresy nie są przekształcane
+las imágenes no se traducen	obrazy nie są przekształcane
+las formas y controles no se traducen	kształty i formanty nie są przekształcane
+el formato condicional no se traduce	formatowanie warunkowe nie jest przekształcane
+la validación de datos no se traduce	reguły poprawności danych nie są przekształcane
+la protección de la hoja no se conserva	ochrona arkusza nie jest zachowywana
+El libro de Excel no tiene hojas de cálculo que se puedan abrir.	Skoroszyt programu Excel nie ma arkuszy, które można otworzyć.
+algunos nombres definidos no se pudieron traducir	niektórych zdefiniowanych nazw nie udało się przekształcić
+este documento usa una variante de formato que aquí solo se puede ver	ten dokument używa wariantu formatu, który można tu tylko wyświetlać
+el documento está protegido contra cambios	dokument jest chroniony przed zmianami
+no hay texto que editar	nie ma tekstu do edycji
+el cursor no está en un texto que se pueda editar	kursor nie znajduje się w tekście, który można edytować
+ese campo no se puede borrar aquí	tego pola nie można tutaj usunąć
+los saltos de página y de columna van en el texto del documento	podziały strony i kolumny wstawia się w tekście dokumentu
+eso es solo para hojas de cálculo	to działa tylko w arkuszach kalkulacyjnych
+el documento usa una variante de formato que no se puede ampliar	dokument używa wariantu formatu, którego nie można rozszerzyć
+la tabla tiene celdas combinadas: sus columnas no se cambian aquí	tabela ma scalone komórki: jej kolumn nie można tutaj zmieniać
+el documento se quedaría sin texto	dokument zostałby bez tekstu
+al comprobar el archivo no salía lo mismo; no se ha tocado el original	sprawdzenie pliku nie dało tej samej zawartości; oryginał pozostał nietknięty
+lectura rápida distinta al partir	szybki odczyt różni się przy podziale
+lectura rápida distinta	szybki odczyt się różni
+no se encuentra el párrafo	nie znaleziono akapitu
+la expresión regular no es válida	wyrażenie regularne jest nieprawidłowe
+sección no válida	nieprawidłowa sekcja
+el documento no tiene cuerpo	dokument nie ma treści
+lista no válida	nieprawidłowa lista
+el cursor no está en una tabla	kursor nie znajduje się w tabeli
+no se puede poner la imagen aquí	nie można tutaj wstawić obrazu
+No hay entradas de índice: márcalas con Insertar > Entrada de índice.	Brak wpisów indeksu: oznacz je poleceniem Wstaw > Wpis indeksu.
+escribe el texto de la entrada	wpisz tekst wpisu
+el índice va fuera de tablas y cuadros	indeks umieszcza się poza tabelami i ramkami
+pon el cursor en una celda de una tabla	umieść kursor w komórce tabeli
+no se encuentra la tabla	nie znaleziono tabeli
+no hay cambios registrados	brak zarejestrowanych zmian
+no hay nada que pegar	nie ma nic do wklejenia
+no se puede leer una parte del documento	nie można odczytać części dokumentu
+no se puede leer una parte nueva	nie można odczytać nowej części
+ese comentario ya no está	tego komentarza już nie ma
+no hay comentarios	brak komentarzy
+el documento tiene una parte suelta con ese nombre	dokument ma luźną część o tej nazwie
+elige el texto que quieres comentar	zaznacz tekst, który chcesz skomentować
+no se pueden leer los estilos	nie można odczytać stylów
+no existe ese estilo	taki styl nie istnieje
+Elige primero el texto	Najpierw zaznacz tekst
+Un estilo no puede basarse en sí mismo	Styl nie może być oparty na sobie samym
+Solo se borran los estilos creados a mano	Usuwać można tylko style użytkownika
+no se puede poner la ecuación aquí	nie można tutaj wstawić formuły
+no se encuentra la ecuación	nie znaleziono formuły
+dibujo no válido	nieprawidłowy rysunek
+el objeto está en línea con el texto: elige antes otro ajuste	obiekt jest w linii z tekstem: najpierw wybierz inne zawijanie
+el cursor no está en el documento	kursor nie znajduje się w dokumencie
+No hay leyendas de este tipo.	Brak podpisów tego typu.
+esa dirección no vale: pon una web (https://…), un correo o un marcador	ten adres jest nieprawidłowy: podaj stronę internetową (https://…), e-mail lub zakładkę
+no se encuentra el enlace	nie znaleziono łącza
+ese marcador ya no está	tej zakładki już nie ma
+ya hay un marcador «{}»	istnieje już zakładka „{}”
+el enlace tiene que estar dentro de un párrafo	łącze musi się mieścić w jednym akapicie
+ahí no hay ningún enlace	nie ma tam żadnego łącza
+el campo no tiene nombre	pole nie ma nazwy
+no se puede poner un campo aquí	nie można tutaj wstawić pola
+las notas solo se ponen en el texto del documento	przypisy można wstawiać tylko w tekście dokumentu
+no se encuentra el objeto	nie znaleziono obiektu
+no se encuentra el párrafo del objeto	nie znaleziono akapitu obiektu
+este objeto no tiene borde	ten obiekt nie ma krawędzi
+solo las formas tienen relleno	tylko kształty mają wypełnienie
+forma no válida	nieprawidłowy kształt
+imagen no válida	nieprawidłowy obraz
+no se puede poner aquí	nie można tutaj umieścić
+solo las formas llevan texto	tylko kształty mogą zawierać tekst
+ese objeto no se puede cambiar aquí	tego obiektu nie można tutaj zmienić
+los objetos en línea se mueven con el texto	obiekty w linii przesuwają się razem z tekstem
+no puede quedar sin nada que ver	coś musi pozostać widoczne
+solo se recortan las imágenes	przycinać można tylko obrazy
+eso no es una imagen	to nie jest obraz
+ese objeto no se puede borrar aquí	tego obiektu nie można tutaj usunąć
+solo se llevan así los objetos en línea	w ten sposób można przenosić tylko obiekty w linii
+solo se mueven los títulos del cuerpo	przenosić można tylko nagłówki z treści dokumentu
+eso no es un título	to nie jest nagłówek
+no hay otro capítulo encima	powyżej nie ma innego rozdziału
+no hay otro capítulo debajo	poniżej nie ma innego rozdziału
+el capítulo cruza un cambio de sección	rozdział przechodzi przez podział sekcji
+no se pueden leer los ajustes	nie można odczytać ustawień
+la lista no está en el documento	listy nie ma w dokumencie
+el párrafo no está en el documento	akapitu nie ma w dokumencie
+no hay una lista anterior que seguir	nie ma poprzedniej listy do kontynuowania
+ese tamaño de papel no es válido	ten rozmiar papieru jest nieprawidłowy
+los márgenes no dejan sitio para el texto	marginesy nie pozostawiają miejsca na tekst
+pon el cursor en un párrafo	umieść kursor w akapicie
+el párrafo no está en una lista	akapit nie należy do listy
+escribe el texto de la marca de agua	wpisz tekst znaku wodnego
+no se puede partir aquí	nie można tutaj podzielić
+no hay sección	brak sekcji
+el salto de sección va en el texto, fuera de tablas	podział sekcji wstawia się w tekście, poza tabelami
+esta tabla tiene una estructura que no se puede cambiar aquí	ta tabela ma strukturę, której nie można tutaj zmienić
+elige celdas de una misma tabla	zaznacz komórki tej samej tabeli
+elige varias celdas de una misma fila o de una misma columna	zaznacz kilka komórek w tym samym wierszu lub w tej samej kolumnie
+fila no válida	nieprawidłowy wiersz
+celda no válida	nieprawidłowa komórka
+las filas no tienen esa celda	wiersze nie mają tej komórki
+esa celda no está combinada	ta komórka nie jest scalona
+anchos no válidos	nieprawidłowe szerokości
+la tabla tiene celdas combinadas en vertical: no se puede ordenar	tabela ma komórki scalone w pionie: nie można jej posortować
+solo se convierten párrafos del cuerpo, fuera de las tablas	przekształcać można tylko akapity z treści dokumentu, poza tabelami
+en lo elegido hay algo que no es un párrafo de texto	zaznaczenie zawiera coś, co nie jest akapitem tekstu
+estilo de tabla desconocido	nieznany styl tabeli
+el cursor no está en una fila	kursor nie znajduje się w wierszu
+el cursor está en la primera fila: no hay nada que dividir	kursor jest w pierwszym wierszu: nie ma czego dzielić
+no hay otra tabla justo después	bezpośrednio dalej nie ma innej tabeli
+la letra capital no tiene párrafo	inicjał nie ma akapitu
+la letra capital va en un párrafo del texto, fuera de tablas	inicjał umieszcza się w akapicie tekstu, poza tabelami
+desactiva el control de cambios para poner o quitar la letra capital	aby dodać lub usunąć inicjał, wyłącz rejestrowanie zmian
+el párrafo no empieza por texto	akapit nie zaczyna się od tekstu
+este documento usa una variante de formato que aquí no se puede combinar	ten dokument używa wariantu formatu, którego nie można tutaj scalić
+el documento tiene caracteres de uso privado que no se pueden combinar	dokument zawiera znaki użytku prywatnego, których nie można scalić
+no hay registros elegidos	nie wybrano żadnych rekordów
+el resultado sería demasiado grande: elige menos registros	wynik byłby za duży: wybierz mniej rekordów
+Imagen no encontrada	Nie znaleziono obrazu
+Imagen {} no compatible	Nieobsługiwany obraz {}
+imagen {} no compatible	nieobsługiwany obraz {}
+Objeto no compatible	Nieobsługiwany obiekt
+{}: no visible	{}: niewidoczne
+no es un documento de Word	to nie jest dokument programu Word
+contenido demasiado anidado, no visible	zbyt głęboko zagnieżdżona zawartość, niewidoczna
+contenido incrustado no visible	osadzona zawartość niewidoczna
+campo sin cerrar: puede faltar o sobrar texto	niezamknięte pole: może brakować tekstu lub być go za dużo
+imagen externa no descargada	nie pobrano obrazu zewnętrznego
+objeto incrustado no visible	osadzony obiekt niewidoczny
+forma antigua no visible	dawny kształt niewidoczny
+control de cambios mostrado como aceptado	zarejestrowane zmiany pokazano jako zaakceptowane
+tabla flotante colocada en el texto	pływającą tabelę umieszczono w tekście
+no se pudo leer una cabecera o un pie	nie udało się odczytać główki lub stopki
+las macros no se ejecutan	makra nie są uruchamiane
+número no válido: {}	nieprawidłowa liczba: {}
+celda no válida: {}	nieprawidłowa komórka: {}
+{} necesita un valor	{} wymaga wartości
+carácter no válido en la fórmula: {}	nieprawidłowy znak w formule: {}
+función desconocida: {}	nieznana funkcja: {}
+fórmula demasiado larga	formuła jest za długa
+fórmula demasiado anidada	formuła jest zbyt głęboko zagnieżdżona
+división entre cero	dzielenie przez zero
+falta un paréntesis	brakuje nawiasu
+fórmula incompleta	niekompletna formuła
+no hay números que promediar	nie ma liczb do obliczenia średniej
+la fórmula está vacía	formuła jest pusta
+sobra algo al final de la fórmula	nadmiarowy tekst na końcu formuły
+el resultado no es un número	wynik nie jest liczbą
+referencias a otros archivos	odwołania do innych plików
+referencia rara	nietypowe odwołanie
+falta cerrar un corchete	brakuje zamykającego nawiasu kwadratowego
+operaciones múltiples de LibreOffice	operacje wielokrotne LibreOffice
+referencias a otros libros	odwołania do innych skoroszytów
+referencias a tablas de Excel	odwołania do tabel programu Excel
+faltan comillas	brakuje cudzysłowu
+nombres de una hoja concreta	nazwy lokalne arkusza
+fórmula sin signo igual	formuła bez znaku równości
+la función {} solo existe en LibreOffice	funkcja {} istnieje tylko w LibreOffice
+XML vacío	pusty XML
+No se pudo crear el libro: {}	Nie udało się utworzyć skoroszytu: {}
+No se pudieron leer los ajustes de la vista.	Nie udało się odczytać ustawień widoku.
+Los estilos estaban dañados: se usan los de por defecto.	Style były uszkodzone: używane są domyślne.
+No es una hoja de cálculo de OpenDocument.	To nie jest arkusz kalkulacyjny OpenDocument.
+El archivo no es una hoja de cálculo.	Plik nie jest arkuszem kalkulacyjnym.
+Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Niektóre nazwy arkuszy skrócono lub usunięto z nich znaki, których Excel nie dopuszcza.
+Alguna hoja llega a la última fila.	Jeden z arkuszy sięga ostatniego wiersza.
+Se omitió el formato de algunas celdas vacías.	Pominięto formatowanie niektórych pustych komórek.
+La hoja es demasiado grande: faltan filas.	Arkusz jest za duży: brakuje wierszy.
+No se conservan algunas filas ocultas vacías.	Niektóre puste ukryte wiersze nie są zachowywane.
+Se omitió el formato de algunas filas vacías.	Pominięto formatowanie niektórych pustych wierszy.
+Las formas y dibujos de LibreOffice no se ven.	Kształty i rysunki LibreOffice nie są wyświetlane.
+Algún gráfico es de un tipo que no se puede mostrar.	Jeden z wykresów jest typu, którego nie można wyświetlić.
+Hay demasiados gráficos: faltan algunos.	Jest za dużo wykresów: niektórych brakuje.
+Las imágenes incrustadas en un ODS plano no se ven.	Obrazy osadzone w płaskim pliku ODS nie są wyświetlane.
+Algún rango con nombre no se pudo traducir.	Nie udało się przekształcić jednego z nazwanych zakresów.
+Falta alguna imagen dentro del archivo.	W pliku brakuje obrazu.
+La hoja de cálculo no tiene ninguna hoja.	Arkusz kalkulacyjny nie ma żadnych arkuszy.
+Alguna validación de datos no se pudo traducir.	Nie udało się przekształcić niektórych reguł poprawności danych.
+Algún formato condicional no se pudo traducir.	Nie udało się przekształcić części formatowania warunkowego.
+Algún formato condicional por fechas no se pudo traducir.	Nie udało się przekształcić części formatowania warunkowego opartego na datach.
+Hay fórmulas que no se pueden traducir ({}): se queda su último valor.	Niektórych formuł nie można przekształcić ({}): zachowano ich ostatnią wartość.
+no es un libro de Excel	to nie jest skoroszyt programu Excel
+el libro no tiene hojas	skoroszyt nie ma arkuszy
+No se pudo crear el ODS: {}	Nie udało się utworzyć pliku ODS: {}
+Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Niektórych formuł nie można zapisać w ODS ({}): zapisywana jest ich wartość.
+Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Hasła ochrony programu Excel nie można zapisać w ODS: struktura skoroszytu pozostaje chroniona bez hasła.
+Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Hasła ochrony programu Excel nie można zapisać w ODS: arkusz pozostaje chroniony bez hasła.
+Algún nombre definido no se pudo traducir.	Nie udało się przekształcić jednej ze zdefiniowanych nazw.
+Las hojas de gráfico y de macros no se guardan en ODS.	Arkusze wykresów i makr nie są zapisywane w ODS.
+Los hilos de comentarios se guardan como notas simples.	Wątki komentarzy są zapisywane jako zwykłe notatki.
+Las tablas de Excel se guardan como rangos normales.	Tabele programu Excel są zapisywane jako zwykłe zakresy.
+Las tablas de datos de Excel se guardan como valores.	Tabele danych programu Excel są zapisywane jako wartości.
+Algún formato condicional no se pudo guardar en ODS.	Nie udało się zapisać w ODS części formatowania warunkowego.
+Las formas de Excel no se guardan en ODS.	Kształty programu Excel nie są zapisywane w ODS.
+Algún gráfico no se pudo guardar en ODS.	Nie udało się zapisać w ODS jednego z wykresów.
+un dibujo no tiene páginas ocultas: se ven todas	rysunek nie ma ukrytych stron: widoczne są wszystkie
+las transiciones no se guardan en un dibujo	przejścia nie są zapisywane w rysunku
+las notas del orador no se guardan en un dibujo	notatki prelegenta nie są zapisywane w rysunku
+los pies, fechas y números de página no se guardan en un dibujo	stopki, daty i numery stron nie są zapisywane w rysunku
+El archivo es demasiado grande.	Plik jest za duży.
+No es un dibujo ni una presentación de ODF.	To nie jest rysunek ani prezentacja ODF.
+El archivo tiene demasiadas imágenes incrustadas.	Plik zawiera za dużo osadzonych obrazów.
+El archivo está dañado o no es una presentación.	Plik jest uszkodzony lub nie jest prezentacją.
+XML dañado	uszkodzony XML
+XML con DOCTYPE	XML z DOCTYPE
+XML demasiado grande o profundo	XML jest za duży lub zbyt głęboki
+no es una presentación ni un dibujo	to nie jest prezentacja ani rysunek
+la forma «{}» se ve como un rectángulo	kształt „{}” jest wyświetlany jako prostokąt
+el tamaño de la página no cabe en el motor y se ha ajustado	rozmiar strony wykracza poza zakres i został dostosowany
+solo se convierten las primeras 5000 diapositivas	przekształcanych jest tylko pierwsze 5000 slajdów
+las páginas con otro tamaño usan el de la primera	strony o innym rozmiarze używają rozmiaru pierwszej
+algunas animaciones se cambian por la más parecida	niektóre animacje są zastępowane najbardziej podobnymi
+hay demasiadas formas en una diapositiva	na slajdzie jest za dużo kształtów
+los objetos 3D no se convierten	obiekty 3D nie są przekształcane
+los controles no se convierten	formanty nie są przekształcane
+las imágenes enlazadas fuera del archivo no se convierten	obrazy połączone spoza pliku nie są przekształcane
+los objetos y vídeos sin imagen de muestra no se convierten	obiekty i wideo bez obrazu podglądu nie są przekształcane
+El archivo no es una presentación de PowerPoint.	Plik nie jest prezentacją programu PowerPoint.
+alguna diapositiva está dañada y sale vacía	jeden ze slajdów jest uszkodzony i pozostaje pusty
+las tramas de relleno se ven como color liso	desenie wypełnienia są wyświetlane jako jednolity kolor
+hay demasiadas formas	jest za dużo kształtów
+la tinta dibujada a mano no se convierte	odręczne pismo nie jest przekształcane
+alguna imagen enlazada o dañada no se convierte	niektóre połączone lub uszkodzone obrazy nie są przekształcane
+los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	wideo i dźwięki połączone spoza pliku są zastępowane nieruchomym obrazem
+los objetos incrustados se convierten en imágenes	osadzone obiekty są przekształcane w obrazy
+algún gráfico no se puede convertir	jednego z wykresów nie można przekształcić
+los diagramas SmartArt no se convierten	diagramy SmartArt nie są przekształcane
+algún objeto incrustado no se convierte	niektóre osadzone obiekty nie są przekształcane
+los estilos de tabla se aproximan	style tabel są przybliżone
+el SVG define entidades propias	plik SVG definiuje własne encje
+no es un archivo SVG	to nie jest plik SVG
+el SVG está dañado	plik SVG jest uszkodzony
+el SVG no tiene formas que se puedan importar	plik SVG nie zawiera kształtów, które można zaimportować
+El ODT escrito no se puede releer: {}	Nie można ponownie odczytać zapisanego pliku ODT: {}
+La conversión a ODT perdería texto: no se ha guardado.	Konwersja do ODT spowodowałaby utratę tekstu: nie zapisano.
+No se pudo empaquetar: {}	Nie udało się spakować: {}
+No es un documento de Word.	To nie jest dokument programu Word.
+XML dañado: {}	uszkodzony XML: {}
+instrucción sin cerrar	niezamknięta instrukcja
+cierre de más	nadmiarowy znacznik zamykający
+La alineación vertical de la página no se guarda en ODT.	Wyrównanie strony w pionie nie jest zapisywane w ODT.
+Hay contenido incrustado de otro formato que no se ve.	Dokument zawiera osadzoną zawartość w innym formacie, która nie jest wyświetlana.
+Las ecuaciones se convierten en texto sencillo.	Formuły są przekształcane w zwykły tekst.
+Las formas de dibujo no se guardan en ODT.	Kształty rysunkowe nie są zapisywane w ODT.
+Algún gráfico no se pudo guardar en ODT.	Nie udało się zapisać w ODT jednego z wykresów.
+Los diagramas SmartArt no se guardan en ODT.	Diagramy SmartArt nie są zapisywane w ODT.
+El documento está anidado demasiado hondo.	Dokument jest zbyt głęboko zagnieżdżony.
+El documento es demasiado grande.	Dokument jest za duży.
+No es un documento de texto ODF.	To nie jest dokument tekstowy ODF.
+Las macros no se ejecutan ni se conservan al guardar.	Makra nie są uruchamiane ani zachowywane przy zapisie.
+Los índices se ven como texto: no se actualizan.	Spisy są wyświetlane jako tekst: nie są aktualizowane.
+Las formas de dibujo no se ven.	Kształty rysunkowe nie są wyświetlane.
+Los objetos incrustados se ven como imagen fija.	Osadzone obiekty są wyświetlane jako nieruchome obrazy.
+Algunos objetos incrustados no se ven.	Niektóre osadzone obiekty nie są wyświetlane.
+Las imágenes enlazadas fuera del documento no se ven.	Obrazy połączone spoza dokumentu nie są wyświetlane.
+Una tabla tiene demasiadas filas: se ha cortado.	Tabela ma za dużo wierszy: została obcięta.
+gráfico de un tipo no compatible	nieobsługiwany typ wykresu
+Gráfico no compatible	Nieobsługiwany wykres
+eje secundario de gráfico no visible	pomocnicza oś wykresu niewidoczna
+gráfico 3D mostrado en plano	wykres 3D wyświetlany płasko
+gráfico mostrado con un tipo parecido	wykres wyświetlany jako podobny typ
+línea de tendencia no visible	linia trendu niewidoczna
+gráfico sin datos guardados	wykres bez zapisanych danych
+no se puede	nie można tego zrobić
+esa forma no tiene animación	ten kształt nie ma animacji
+ese efecto no anima ninguna forma	ten efekt nie animuje żadnego kształtu
+esa forma no se puede usar	tego kształtu nie można użyć
+las animaciones de esta diapositiva tienen identificadores dañados	animacje tego slajdu mają uszkodzone identyfikatory
+elige una forma para animarla	zaznacz kształt, aby go animować
+es el primer efecto: no hay otro antes	to pierwszy efekt: przed nim nie ma innego
+no hay ese efecto	nie ma takiego efektu
+esa forma no tiene texto	ten kształt nie ma tekstu
+esta diapositiva no tiene animaciones	ten slajd nie ma animacji
+esta presentación usa una variante de formato que aquí solo se puede ver	ta prezentacja używa wariantu formatu, który można tu tylko wyświetlać
+la lista de diapositivas está dañada	lista slajdów jest uszkodzona
+falta una diapositiva	brakuje slajdu
+tiene demasiadas diapositivas para editarla	prezentacja ma za dużo slajdów, aby ją edytować
+la diapositiva está dañada	slajd jest uszkodzony
+la diapositiva {} está dañada	slajd {} jest uszkodzony
+una presentación necesita al menos una diapositiva	prezentacja musi mieć co najmniej jeden slajd
+no hay nada que copiar	nie ma nic do skopiowania
+en esta forma no se puede escribir	w tym kształcie nie można pisać
+no existe esa diapositiva	taki slajd nie istnieje
+la forma ya no está	kształtu już nie ma
+la presentación no tiene diseños	prezentacja nie ma układów
+esta diapositiva no tiene un texto que repartir	ten slajd nie ma tekstu do podzielenia
+las notas están dañadas	notatki są uszkodzone
+el patrón de notas está dañado	wzorzec notatek jest uszkodzony
+falta el patrón de notas	brakuje wzorca notatek
+diapositiva dañada	uszkodzony slajd
+el título ya no está	tytułu już nie ma
+la página está dañada	strona jest uszkodzona
+la forma está dañada	kształt jest uszkodzony
+no es un grupo	to nie jest grupa
+no se entienden las formas copiadas	nie rozpoznano skopiowanych kształtów
+esta tabla tiene celdas combinadas y aún no se pueden añadir ni quitar filas o columnas	ta tabela ma scalone komórki i nie można jeszcze dodawać ani usuwać wierszy lub kolumn
+ese giro no vale	ten obrót jest nieprawidłowy
+esta forma no se puede girar	tego kształtu nie można obrócić
+no es una tabla	to nie jest tabela
+no existe esa fila	taki wiersz nie istnieje
+una tabla necesita al menos una fila	tabela musi mieć co najmniej jeden wiersz
+no existe esa columna	taka kolumna nie istnieje
+una tabla necesita al menos una columna	tabela musi mieć co najmniej jedną kolumnę
+Imagen no compatible	Nieobsługiwany obraz
+elige antes un conector	najpierw zaznacz łącznik
+elige antes una forma con relleno	najpierw zaznacz kształt z wypełnieniem
+ese tamaño de página no vale	ten rozmiar strony jest nieprawidłowy
+ya hay otra página con ese nombre	istnieje już inna strona o tej nazwie
+elige antes una forma	najpierw zaznacz kształt
+cada presentación personalizada necesita un nombre	każdy niestandardowy pokaz slajdów musi mieć nazwę
+ese sitio no vale	to miejsce jest nieprawidłowe
+no es una línea	to nie jest linia
+hacen falta al menos dos puntos	potrzebne są co najmniej dwa punkty
+esa forma no vale	ten kształt jest nieprawidłowy
+para agrupar hacen falta dos formas o más	do grupowania potrzebne są co najmniej dwa kształty
+los marcadores de posición no se pueden agrupar	symboli zastępczych nie można grupować
+son demasiados datos para copiar	za dużo danych do skopiowania
+las formas copiadas usan algo que no se puede pegar aquí	skopiowane kształty używają czegoś, czego nie można tutaj wkleić
+formas demasiado anidadas, no visibles	zbyt głęboko zagnieżdżone kształty, niewidoczne
+hay demasiadas formas: no se ven todas	jest za dużo kształtów: nie wszystkie są wyświetlane
+trazos a mano, no visibles	pociągnięcia odręczne, niewidoczne
+SmartArt: se ven sus textos, no su forma	SmartArt: widoczny jest tekst, a nie kształt
+objeto incrustado, no visible	osadzony obiekt, niewidoczny
+la forma {} se ve como un rectángulo	kształt {} jest wyświetlany jako prostokąt
+lo que se escribe debe ser una sola palabra, sin espacios	wpisywany tekst musi być jednym słowem, bez spacji
+ese reemplazo no vale	ta zamiana jest nieprawidłowa
+no hay patrones de separación	brak wzorców dzielenia wyrazów
+catálogo sin versión	katalog bez wersji
+catálogo: línea {} no válida	katalog: nieprawidłowy wiersz {}
+paquete no válido	nieprawidłowy pakiet
+el archivo es demasiado grande	plik jest za duży
+la extensión tiene demasiados archivos	rozszerzenie zawiera za dużo plików
+la extensión es demasiado grande	rozszerzenie jest za duże
+la extensión no contiene diccionarios	rozszerzenie nie zawiera słowników
+no es una extensión de LibreOffice (.oxt) válida	to nie jest prawidłowe rozszerzenie LibreOffice (.oxt)
+código de idioma no válido	nieprawidłowy kod języka
+no es una carpeta de diccionarios	to nie jest folder słowników
+dirección no válida	nieprawidłowy adres
+la descarga es más grande de lo esperado	pobierany plik jest większy, niż oczekiwano
+sin conexión: no se puede llegar al servidor de diccionarios	brak połączenia: serwer słowników jest nieosiągalny
+la descarga tardó demasiado o se quedó parada	pobieranie trwało za długo lub się zatrzymało
+conexión segura rechazada (certificado)	odrzucono bezpieczne połączenie (certyfikat)
+no se encuentra el programa curl para descargar	nie znaleziono programu curl potrzebnego do pobierania
+{} no coincide con el catálogo: descarga dañada o cambiada	{} nie zgadza się z katalogiem: pobrany plik jest uszkodzony lub zmieniony
+{} es demasiado grande	{} jest za duży
+{} está dañado	{} jest uszkodzony
+{} no es un archivo de diccionario válido	{} nie jest prawidłowym plikiem słownika
+el servidor no tiene ese archivo ({})	serwer nie ma tego pliku ({})
+no se pudo descargar: {}	nie udało się pobrać: {}
+diccionario demasiado grande	słownik jest za duży
+diccionario dañado: {}	uszkodzony słownik: {}
+no hay diccionario para {}	brak słownika dla języka: {}
+codificación {} no admitida	nieobsługiwane kodowanie {}
+esa palabra no se puede añadir	tego słowa nie można dodać
+no se ha podido guardar el diccionario personal: {}	nie udało się zapisać słownika osobistego: {}
+no hay corrector del sistema	brak systemowego modułu sprawdzania pisowni
+corrector del sistema desactivado	systemowe sprawdzanie pisowni jest wyłączone
+el corrector del sistema falló	systemowe sprawdzanie pisowni nie powiodło się
+el corrector del sistema no responde	systemowe sprawdzanie pisowni nie odpowiada
+Windows no tiene corrector para {}	Windows nie ma modułu sprawdzania pisowni dla języka: {}
+Windows no tiene corrector ortográfico	Windows nie ma modułu sprawdzania pisowni
+el diccionario de sinónimos está vacío	słownik synonimów jest pusty
+el diccionario de sinónimos no dice su codificación	słownik synonimów nie podaje swojego kodowania
+entrada vacía	pusty wpis
+entrada no válida	nieprawidłowy wpis
+la hoja no tiene celdas	arkusz nie ma komórek
+codificación no compatible para editar	kodowanie nieobsługiwane przy edycji
+hoja no válida	nieprawidłowy arkusz
+regla de formato condicional no compatible	nieobsługiwana reguła formatowania warunkowego
+el CSV supera el tamaño de una hoja y se muestra cortado	plik CSV jest większy niż arkusz i jest wyświetlany w skróconej postaci
+El archivo es demasiado grande	Plik jest za duży
+El incremento no vale	Przyrost jest nieprawidłowy
+Son demasiadas celdas: elige hasta dónde o pon un límite	Za dużo komórek: wybierz zasięg lub podaj wartość końcową
+Son demasiadas celdas de una vez	Za dużo komórek naraz
+La primera celda tiene que ser un número o una fecha	Pierwsza komórka musi być liczbą lub datą
+No se puede ordenar con celdas combinadas	Nie można sortować scalonych komórek
+Elige al menos una columna	Wybierz co najmniej jedną kolumnę
+Quita antes el filtro	Najpierw usuń filtr
+Elige una sola columna	Zaznacz tylko jedną kolumnę
+No hay nada que separar con eso	Przy tym ustawieniu nie ma czego rozdzielać
+La hoja está protegida: estas celdas no se pueden cambiar	Arkusz jest chroniony: tych komórek nie można zmienić
+Esta celda es parte de una fórmula matricial y no se puede cambiar aquí	Ta komórka jest częścią formuły macierzowej i nie można jej tutaj zmienić
+Las fórmulas matriciales de varias celdas no pueden ir en una tabla	Formuły macierzowe obejmujące kilka komórek nie mogą znajdować się w tabeli
+Las fórmulas matriciales no pueden ocupar celdas combinadas	Formuły macierzowe nie mogą zajmować scalonych komórek
+Un CSV no guarda fórmulas: guárdalo como Excel para usarlas	Plik CSV nie przechowuje formuł: aby ich używać, zapisz go jako Excel
+No se puede ordenar con fórmulas matriciales que ocupan varias filas	Nie można sortować przy formułach macierzowych zajmujących kilka wierszy
+las fórmulas matriciales de «{}»	formuły macierzowe z „{}”
+metadatos no válidos	nieprawidłowe metadane
+Las tablas dinámicas no se pueden cambiar aquí	Tabel przestawnych nie można tutaj zmieniać
+Es la cabecera de una tabla: para cambiarla usa «Ver con LibreOffice» o Excel	To jest nagłówek tabeli: aby go zmienić, użyj polecenia „Otwórz w LibreOffice” lub programu Excel
+Una celda admite como mucho 32.767 caracteres	Komórka może zawierać najwyżej 32 767 znaków
+Hay fórmulas que usan estas celdas: no se pueden mover a otra hoja	Niektóre formuły używają tych komórek: nie można ich przenieść do innego arkusza
+Estas fórmulas usan celdas de su hoja: cópialas en vez de moverlas	Te formuły używają komórek swojego arkusza: skopiuj je, zamiast przenosić
+Hay nombres, gráficos o reglas que usan estas celdas: no se pueden mover a otra hoja	Niektóre nazwy, wykresy lub reguły używają tych komórek: nie można ich przenieść do innego arkusza
+Un CSV no guarda formatos: guárdalo como Excel para dárselos	Plik CSV nie przechowuje formatowania: aby je dodać, zapisz go jako Excel
+Selecciona varias celdas para combinarlas	Zaznacz kilka komórek, aby je scalić
+Las celdas de una tabla no se pueden combinar	Komórek tabeli nie można scalać
+Al combinar solo quedaría el primer dato: vacía antes las demás celdas	Scalenie zachowałoby tylko pierwszą wartość: najpierw wyczyść pozostałe komórki
+La selección corta otras celdas combinadas	Zaznaczenie przecina inne scalone komórki
+Excel no admite más de 255 caracteres ahí	Excel nie dopuszcza tam więcej niż 255 znaków
+Es demasiado para inmovilizarlo	To za duży obszar, aby go zablokować
+La comprobación ha fallado en {} y no se ha guardado nada	Sprawdzanie nie powiodło się w {} i niczego nie zapisano
+el número de hojas	liczba arkuszy
+Eso no es un gráfico	To nie jest wykres
+este gráfico no se puede cambiar	tego wykresu nie można zmienić
+no se encuentra el gráfico	nie znaleziono wykresu
+No se sabe de dónde salen los datos de este gráfico: elige el rango	Nie wiadomo, skąd pochodzą dane tego wykresu: zaznacz zakres
+No hay una hoja «{}»	Nie ma arkusza „{}”
+Son de 1 a 500 elementos	Liczba elementów musi wynosić od 1 do 500
+No hay ningún filtro	Nie ma żadnego filtra
+El filtro de una tabla todavía no se puede cambiar aquí	Filtra tabeli nie można jeszcze tutaj zmieniać
+Un filtro lleva una o dos condiciones	Filtr może mieć jeden lub dwa warunki
+El porcentaje va de 1 a 100	Wartość procentowa może wynosić od 1 do 100
+Ese filtro no se sabe aplicar	Tego filtra nie można zastosować
+Esa columna está fuera del filtro	Ta kolumna jest poza filtrem
+Hay otra columna con un filtro especial (por color, por condición…) que aquí no se sabe aplicar	Inna kolumna ma specjalny filtr (według koloru, warunku…), którego nie można tutaj zastosować
+no existe la función {}	funkcja {} nie istnieje
+{} todavía no se puede escribir en RustyOffice	{} nie można jeszcze wpisać w RustyOffice
+la fórmula no está bien escrita	formuła jest nieprawidłowo zapisana
+La celda de la fórmula tiene que tener una fórmula	Komórka z formułą musi zawierać formułę
+La celda variable tiene que tener un valor, no una fórmula	Komórka zmienna musi zawierać wartość, a nie formułę
+Escribe el valor buscado	Wpisz wartość docelową
+Elige los datos, con o sin títulos	Zaznacz dane, z nagłówkami lub bez
+Son demasiadas columnas: elige como mucho 200	Za dużo kolumn: zaznacz najwyżej 200
+La fórmula no cambia con esa celda	Wynik formuły nie zależy od tej komórki
+La fórmula da error cerca de la solución	Formuła zwraca błąd w pobliżu rozwiązania
+No se ha llegado a una solución tras muchos intentos	Mimo wielu prób nie osiągnięto rozwiązania
+No se ha encontrado ningún valor que dé ese resultado	Nie znaleziono wartości dającej ten wynik
+Escribe a dónde lleva el enlace	Podaj, dokąd prowadzi łącze
+Escribe la celda o el nombre al que lleva	Podaj docelową komórkę lub nazwę
+Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Dozwolone są tylko łącza internetowe (http, https), e-mail (mailto) lub do miejsca w skoroszycie (#Arkusz!A1)
+Un CSV no guarda enlaces: guárdalo como Excel	Plik CSV nie przechowuje łączy: zapisz go jako Excel
+Escribe un nombre	Wpisz nazwę
+Un nombre admite como mucho 255 caracteres	Nazwa może mieć najwyżej 255 znaków
+Un nombre empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Nazwa zaczyna się od litery lub „_” i zawiera tylko litery, cyfry, „_” i kropki
+Ese nombre se confunde con una celda o un valor	Ta nazwa wygląda jak komórka lub wartość
+Ese nombre está reservado	Ta nazwa jest zastrzeżona
+Un CSV no guarda nombres: guárdalo como Excel	Plik CSV nie przechowuje nazw: zapisz go jako Excel
+No existe esa hoja	Taki arkusz nie istnieje
+Escribe a qué se refiere el nombre	Podaj, do czego odwołuje się nazwa
+Ya hay un nombre así en ese ámbito	W tym zakresie istnieje już taka nazwa
+Ese nombre ya no existe	Ta nazwa już nie istnieje
+Esa celda no tiene comentario	Ta komórka nie ma komentarza
+Un CSV no guarda comentarios: guárdalo como Excel	Plik CSV nie przechowuje komentarzy: zapisz go jako Excel
+Es un comentario con respuestas: cámbialo en Excel	Ten komentarz ma odpowiedzi: zmień go w programie Excel
+Esta hoja tiene un dibujo de notas que RustyOffice no sabe cambiar	Ten arkusz ma rysunek notatek, którego RustyOffice nie potrafi zmienić
+Un CSV no guarda grupos: guárdalo antes como Excel	Plik CSV nie przechowuje grup: najpierw zapisz go jako Excel
+Como mucho se agrupan 7 niveles	Można grupować najwyżej 7 poziomów
+Son demasiadas filas de una vez	Za dużo wierszy naraz
+Esas filas no están agrupadas	Te wiersze nie są zgrupowane
+Esas columnas no están agrupadas	Te kolumny nie są zgrupowane
+Aquí no hay ningún grupo	Nie ma tutaj żadnej grupy
+No hay grupos que quitar	Nie ma grup do usunięcia
+Elige una tabla con títulos y al menos una fila de datos	Zaznacz tabelę z nagłówkami i co najmniej jednym wierszem danych
+Elige al menos una columna que totalizar	Wybierz co najmniej jedną kolumnę do sumowania
+Las columnas tienen que ser de la tabla	Kolumny muszą należeć do tabeli
+Salen más de {} grupos: ordena antes la tabla por esa columna	Powstałoby więcej grup niż {}: najpierw posortuj tabelę według tej kolumny
+Escribe de 1 a 999 páginas de ancho o de alto	Podaj szerokość lub wysokość od 1 do 999 stron
+La escala va del 10 % al 400 %	Skala może wynosić od 10% do 400%
+Un CSV no guarda cómo se imprime: guárdalo como Excel	Plik CSV nie przechowuje ustawień drukowania: zapisz go jako Excel
+Esas filas o columnas no existen	Te wiersze lub kolumny nie istnieją
+Ahí no puede empezar una página	Strona nie może się tam zaczynać
+Son demasiados saltos de página	Za dużo podziałów stron
+No hay hojas	Brak arkuszy
+La tabla dinámica usa un campo que ya no está en el origen	Tabela przestawna używa pola, którego nie ma już w źródle
+La tabla dinámica saldría demasiado grande: pon menos campos en filas o columnas	Tabela przestawna byłaby za duża: użyj mniej pól w wierszach lub kolumnach
+No se encuentra la tabla dinámica	Nie znaleziono tabeli przestawnej
+La tabla dinámica no tiene caché	Tabela przestawna nie ma pamięci podręcznej
+La tabla dinámica no dice dónde está	Tabela przestawna nie podaje swojego położenia
+Ahí no hay ninguna tabla dinámica	Nie ma tam żadnej tabeli przestawnej
+Elige un elemento de las filas o de las columnas	Wybierz element wierszy lub kolumn
+La tabla dinámica no cabe ahí	Tabela przestawna się tam nie mieści
+La tabla dinámica no puede pisar sus datos de origen	Tabela przestawna nie może zastąpić swoich danych źródłowych
+Ahí ya hay otra tabla dinámica	Jest tam już inna tabela przestawna
+Ahí hay una tabla o celdas combinadas: elige otro sitio	Jest tam tabela lub scalone komórki: wybierz inne miejsce
+El sitio de la tabla dinámica no está vacío: elige otra celda	Miejsce na tabelę przestawną nie jest puste: wybierz inną komórkę
+Guarda antes el CSV como Excel para hacer tablas dinámicas	Aby tworzyć tabele przestawne, najpierw zapisz plik CSV jako Excel
+Ese elemento no tiene más detalle	Ten element nie ma więcej szczegółów
+La hoja de origen ya no existe	Arkusz źródłowy już nie istnieje
+El origen de la tabla dinámica ya no existe	Źródło tabeli przestawnej już nie istnieje
+El origen de la tabla dinámica no es un rango	Źródło tabeli przestawnej nie jest zakresem
+El origen necesita una fila de títulos y al menos una de datos	Źródło musi mieć wiersz nagłówków i co najmniej jeden wiersz danych
+El origen tiene demasiadas columnas	Źródło ma za dużo kolumn
+Cada columna del origen necesita un título distinto en su primera fila	Każda kolumna źródła musi mieć inny nagłówek w pierwszym wierszu
+Pon al menos un campo en filas, columnas o valores	Dodaj co najmniej jedno pole do wierszy, kolumn lub wartości
+La tabla dinámica no dice de dónde salen sus datos	Tabela przestawna nie podaje, skąd pochodzą jej dane
+Un valor de la tabla dinámica usa un campo que no existe	Wartość tabeli przestawnej używa pola, które nie istnieje
+Esta tabla dinámica usa una función que no se conoce aquí	Ta tabela przestawna używa funkcji, która nie jest tu obsługiwana
+Esta tabla dinámica {}: no se puede rehacer aquí	Ta tabela przestawna {}: nie można jej tutaj odtworzyć
+toma sus datos de fuera del libro	pobiera dane spoza skoroszytu
+no coincide con los títulos de su origen	nie zgadza się z nagłówkami swojego źródła
+enseña los valores como porcentajes o diferencias	pokazuje wartości jako procenty lub różnice
+está vacía	jest pusta
+La contraseña no es correcta	Hasło jest nieprawidłowe
+Esta protección usa un cifrado que RustyOffice no conoce: quítala en Excel o Calc	Ta ochrona używa szyfrowania, którego RustyOffice nie zna: usuń ją w programie Excel lub Calc
+Un CSV no se puede proteger	Pliku CSV nie można chronić
+La hoja ya está protegida	Arkusz jest już chroniony
+La estructura del libro ya está protegida	Struktura skoroszytu jest już chroniona
+La estructura del libro está protegida	Struktura skoroszytu jest chroniona
+controles u objetos incrustados no visibles	osadzone formanty lub obiekty niewidoczne
+no se pudieron leer las imágenes y gráficos	nie udało się odczytać obrazów i wykresów
+flechas y líneas no visibles	strzałki i linie niewidoczne
+formato de número no reconocido	nierozpoznany format liczb
+no se pudieron leer todos los textos	nie udało się odczytać wszystkich tekstów
+hoja demasiado grande: se muestra incompleta	arkusz jest za duży: wyświetlany jest niekompletny
+hoja dañada, se muestra lo que se pudo leer ({})	arkusz uszkodzony, wyświetlana jest odczytana część ({})
+{} fórmulas sin resultado guardado, calculadas al abrir	formuły bez zapisanego wyniku, obliczone przy otwieraniu: {}
+{} fórmulas sin resultado guardado: se muestra la fórmula	formuły bez zapisanego wyniku, wyświetlane jako formuły: {}
+Imagen dañada	Uszkodzony obraz
+Grupo de formas	Grupa kształtów
+{} no visible	{}: niewidoczne
+Rango no válido	Nieprawidłowy zakres
+Esta hoja tiene notas que RustyOffice no sabe mover	Ten arkusz ma notatki, których RustyOffice nie potrafi przenieść
+Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Za dużo osobnych grup wierszy: najpierw posortuj według tej kolumny lub usuń filtr
+En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	W pliku CSV nie można jeszcze wstawiać ani usuwać wierszy: zapisz go jako Excel
+Son demasiadas de una vez	Za dużo naraz
+La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Arkusz jest chroniony: w usuwanym obszarze są zablokowane komórki
+No cabe en la hoja	Nie mieści się w arkuszu
+Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Najpierw usuń filtr: przy filtrowanych kolumnach nie można wstawiać ani usuwać kolumn wewnątrz filtra
+El nombre de la hoja debe tener entre 1 y 31 caracteres	Nazwa arkusza musi mieć od 1 do 31 znaków
+El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	Nazwa arkusza nie może zawierać [ ] : * ? / \\ ani zaczynać się lub kończyć apostrofem
+Ya hay una hoja con ese nombre	Istnieje już arkusz o tej nazwie
+Un CSV solo tiene una hoja, sin nombre propio	Plik CSV ma tylko jeden arkusz, bez własnej nazwy
+Un CSV solo tiene una hoja: guárdalo como Excel para añadir más	Plik CSV ma tylko jeden arkusz: aby dodać więcej, zapisz go jako Excel
+Un CSV solo tiene una hoja	Plik CSV ma tylko jeden arkusz
+El libro necesita al menos una hoja a la vista	Skoroszyt musi mieć co najmniej jeden widoczny arkusz
+El libro tiene tablas dinámicas: esta operación no se puede hacer aquí	Skoroszyt zawiera tabele przestawne: tej operacji nie można tutaj wykonać
+{}: esta operación no se puede hacer aquí	{}: tej operacji nie można tutaj wykonać
+Movería una tabla dinámica	Spowodowałoby to przesunięcie tabeli przestawnej
+Cortaría una fórmula matricial	Spowodowałoby to przecięcie formuły macierzowej
+Rompería una tabla	Spowodowałoby to uszkodzenie tabeli
+estilos dañados	uszkodzone style
+El libro ya tiene demasiados formatos distintos	Skoroszyt ma już za dużo różnych formatów
+No hay ningún estilo «{}»	Nie ma stylu „{}”
+Un CSV no guarda colores	Plik CSV nie przechowuje kolorów
+Esta hoja tiene contraseña	Ten arkusz ma hasło
+Un CSV no guarda el área de impresión	Plik CSV nie przechowuje zakresu wydruku
+Son demasiados trozos de validación	Za dużo fragmentów reguł poprawności
+la hoja «{}»	arkusz „{}”
+no se pudieron leer {}	nie udało się odczytać: {}
+los estilos	style
+las listas	listy
+los ajustes	ustawienia
+las notas	notatki
+Conector con flecha	Łącznik ze strzałką
+Sin transición	Bez przejścia
+la celda {}{} de «{}»	komórka {}{} arkusza „{}”
+no se encuentra la fila	nie znaleziono wiersza
+El formato de los campos de combinación no se guarda en ODT.	Format pól korespondencji seryjnej nie jest zapisywany w ODT.
+los sonidos que están fuera del archivo no se convierten	dźwięki spoza pliku nie są przekształcane
+ese efecto no es una trayectoria	ten efekt nie jest ścieżką ruchu
+Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	Spowodowałoby to przecięcie scalonych komórek: najpierw je rozdziel lub zaznacz całą ich szerokość
+La primera celda está vacía: no hay nada que continuar	Pierwsza komórka jest pusta: nie ma czego kontynuować
+Movería una fórmula matricial	Spowodowałoby to przesunięcie formuły macierzowej
+No hay nada que copiar	Nie ma nic do skopiowania
+No se pueden copiar a la vez rangos que no comparten filas ni columnas	Nie można jednocześnie kopiować zakresów, które nie mają wspólnych wierszy ani kolumn
+Quita antes el filtro: con filas filtradas no se pueden mover celdas	Najpierw usuń filtr: przy filtrowanych wierszach nie można przesuwać komórek
+Son demasiados grupos de filas o columnas sueltas de una vez	Za dużo osobnych grup wierszy lub kolumn naraz
+Son demasiados rangos sueltos de una vez	Za dużo osobnych zakresów naraz
+Un CSV no guarda formatos: guárdalo como Excel	Plik CSV nie przechowuje formatów: zapisz go jako Excel
+Rompería una tabla: esta operación no se puede hacer aquí	Spowodowałoby to uszkodzenie tabeli: tej operacji nie można tutaj wykonać
+Lo copiado no tiene comentarios	Skopiowana zawartość nie ma komentarzy
+Lo copiado no tiene validación	Skopiowana zawartość nie ma reguł poprawności
+Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o los valores	Za dużo komentarzy lub reguł poprawności naraz: wklej tylko formuły lub wartości
+elige antes varias celdas de la tabla	najpierw zaznacz kilka komórek tabeli
+esta tabla no tiene celdas	ta tabela nie ma komórek
+la tabla sería demasiado grande	tabela byłaby za duża
+no existe esa celda	taka komórka nie istnieje
+la diapositiva ya tiene demasiados comentarios	slajd ma już za dużo komentarzy
+los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	komentarze tego slajdu to wątki programu PowerPoint: tutaj można je tylko czytać
+ese recorte no vale	to przycięcie jest nieprawidłowe
+esto no se puede cambiar en lo elegido	nie można tego zmienić w zaznaczeniu
+elige antes una forma con texto	najpierw zaznacz kształt z tekstem
+el vídeo y el sonido ya usan el clic para reproducirse	wideo i dźwięk używają już kliknięcia do odtwarzania
+no existe esa acción	taka akcja nie istnieje
+solo se admiten direcciones web y de correo	dozwolone są tylko adresy internetowe i e-mail
+no es un gráfico	to nie jest wykres
+No hay esa hoja	Nie ma takiego arkusza
+Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Wykres giełdowy wymaga trzech kolumn (maksimum, minimum i zamknięcie) lub czterech (otwarcie, maksimum, minimum i zamknięcie)
+Columnas y líneas	Kolumny i linie
+Escribe aquí	Pisz tutaj
+aquí no cabe un campo	pole się tutaj nie mieści
+aquí no se puede escribir	tutaj nie można pisać
+el documento está protegido: solo se pueden rellenar sus campos	dokument jest chroniony: można tylko wypełniać jego pola
+elige un valor de la lista	wybierz wartość z listy
+en una casilla no se escribe: púlsala	w polu wyboru się nie pisze: kliknij je
+esa opción no está en la lista	tej opcji nie ma na liście
+ese campo es de otro tipo	to pole jest innego typu
+ese campo está bloqueado	to pole jest zablokowane
+ese campo no se puede cambiar aquí	tego pola nie można tutaj zmienić
+los campos antiguos se rellenan, pero no se cambian aquí	dawne pola można wypełniać, ale nie można ich tutaj zmieniać
+no se encuentra el campo	nie znaleziono pola
+ya hay un campo aquí	tutaj jest już pole
+ese documento está vacío	ten dokument jest pusty
+No hay fuentes en el documento.	W dokumencie nie ma źródeł.
+elige una fuente	wybierz źródło
+esa fuente ya no está	tego źródła już nie ma
+la fuente necesita un nombre corto	źródło musi mieć krótką nazwę
+no hay fuentes	brak źródeł
+No hay títulos: usa los estilos Título 1, 2 o 3.	Brak nagłówków: użyj stylów Nagłówek 1, 2 lub 3.
+ahí no se puede soltar	nie można tam upuścić
+esa selección no se puede arrastrar: córtala y pégala	tego zaznaczenia nie można przeciągnąć: wytnij je i wklej
+esa leyenda no tiene texto	ten podpis nie ma tekstu
+ese párrafo está vacío	ten akapit jest pusty
+ese párrafo no tiene número	ten akapit nie ma numeru
+eso a lo que apunta la referencia ya no está	element wskazywany przez odsyłacz już nie istnieje
+el documento ha cambiado mientras se leía el otro: repítelo	dokument zmienił się podczas odczytywania drugiego: spróbuj ponownie
+esas columnas no caben en la página	te kolumny nie mieszczą się na stronie
+esto va en el texto del documento	to umieszcza się w tekście dokumentu
+la selección pasa de una sección a otra	zaznaczenie przechodzi z jednej sekcji do drugiej
+la tabla ya tiene todas las columnas que caben	tabela ma już maksymalną liczbę kolumn
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	Niecytowane źródła bibliograficzne nie są zapisywane w ODT.
+una forma no se encontró	nie znaleziono kształtu
+el documento tiene demasiadas formas: no se ven todas	dokument ma za dużo kształtów: nie wszystkie są wyświetlane
+El libro de Excel está dañado.	Skoroszyt programu Excel jest uszkodzony.
+No es un libro binario de Excel.	To nie jest binarny skoroszyt programu Excel.
+las tablas con formato quedan como celdas normales	sformatowane tabele stają się zwykłymi komórkami
+las tablas dinámicas quedan como celdas normales	tabele przestawne stają się zwykłymi komórkami
+esa curva no vale	ta krzywa jest nieprawidłowa
+esa forma no se puede convertir en curva	tego kształtu nie można przekształcić w krzywą
+hacen falta dos formas o más	potrzebne są co najmniej dwa kształty
+la forma no tiene contorno	kształt nie ma konturu
+no queda nada: las formas tienen que ser cerradas y tocarse	nic nie pozostaje: kształty muszą być zamknięte i stykać się ze sobą
+solo se pueden combinar formas, no imágenes, tablas ni grupos	łączyć można tylko kształty, a nie obrazy, tabele ani grupy
+esas formas tienen demasiados puntos	te kształty mają za dużo punktów
+el patrón está dañado	wzorzec jest uszkodzony
+es demasiado para traerlo aquí	to za dużo, aby to tutaj wstawić
+hace falta un nombre	potrzebna jest nazwa
+hay diapositivas que lo usan: dales antes otro diseño	niektóre slajdy go używają: najpierw nadaj im inny układ
+no existe ese patrón	taki wzorzec nie istnieje
+no hay diapositivas que traer	nie ma slajdów do wstawienia
+tendría demasiadas diapositivas para editarla	prezentacja miałaby za dużo slajdów, aby ją edytować
+tiene que quedar al menos uno	musi pozostać co najmniej jeden
+esa forma no puede tener puntos de adhesión	ten kształt nie może mieć punktów sklejenia
+esa forma ya tiene demasiados puntos de adhesión	ten kształt ma już za dużo punktów sklejenia
+no caben más guías	nie można dodać więcej prowadnic
+esas diapositivas no tienen título	te slajdy nie mają tytułu
+la diapositiva es demasiado pequeña	slajd jest za mały
+no hay imágenes	brak obrazów
+alguna hoja de gráfico no se pudo leer	nie udało się odczytać arkusza wykresu
+alguna validación de datos no se traduce	niektóre reguły poprawności danych nie są przekształcane
+algún formato condicional no se traduce	część formatowania warunkowego nie jest przekształcana
+algún gráfico no se pudo leer	nie udało się odczytać wykresu
+algunas barras de error de los gráficos no se traducen	niektóre słupki błędów wykresów nie są przekształcane
+hay demasiadas imágenes: algunas no se ven	jest za dużo obrazów: niektóre nie są wyświetlane
+los controles no se traducen	formanty nie są przekształcane
+El archivo de texto es demasiado grande para abrirlo aquí.	Plik tekstowy jest za duży, aby go tutaj otworzyć.
+la numeración de las listas pasa a ser de números	numeracja list zostaje zamieniona na zwykłe liczby
+las celdas combinadas y las tablas dentro de otras quedan separadas	scalone komórki i tabele zagnieżdżone zostają rozdzielone
+las imágenes, los dibujos y las ecuaciones no se guardan en este formato	obrazy, rysunki i formuły nie są zapisywane w tym formacie
+las notas quedan como texto al final y los comentarios no se guardan	przypisy stają się tekstem na końcu, a komentarze nie są zapisywane
+los colores y otros formatos del texto no se guardan	kolory i inne formatowanie tekstu nie są zapisywane
+los encabezados, los pies y los saltos de página no se guardan	główki, stopki i podziały stron nie są zapisywane
+tiene caracteres que no existen en la codificación que tenía: se guarda en UTF-8	plik zawiera znaki, których nie ma w jego dotychczasowym kodowaniu: zostanie zapisany w UTF-8
+un archivo de texto solo guarda el texto, sin formato ni tablas	plik tekstowy przechowuje tylko tekst, bez formatowania i tabel
+Al guardar esta página web, las listas y los títulos de dentro de las tablas quedan como texto.	Po zapisaniu tej strony internetowej listy i nagłówki wewnątrz tabel staną się tekstem.
+Al guardar esta página web, sus elementos pierden las clases, los identificadores y los estilos propios.	Po zapisaniu tej strony internetowej jej elementy stracą klasy, identyfikatory i własne style.
+El filtro que una tabla dinámica pone a su origen no se conserva al guardar.	Filtr stosowany przez tabelę przestawną do jej źródła nie jest zachowywany przy zapisie.
+El origen de una tabla dinámica ya no existe: se ve como datos normales y no se conserva al guardar.	Źródło tabeli przestawnej już nie istnieje: tabela jest wyświetlana jako zwykłe dane i nie jest zachowywana przy zapisie.
+Hay demasiadas tablas dinámicas: algunas se ven como datos normales y no se conservan al guardar.	Jest za dużo tabel przestawnych: niektóre są wyświetlane jako zwykłe dane i nie są zachowywane przy zapisie.
+Los grupos de una tabla dinámica no se entienden: se ve como datos normales y no se conserva al guardar.	Nie rozpoznano grup tabeli przestawnej: jest ona wyświetlana jako zwykłe dane i nie jest zachowywana przy zapisie.
+Una tabla dinámica no se entiende: se ve como datos normales y no se conserva al guardar.	Nie rozpoznano tabeli przestawnej: jest ona wyświetlana jako zwykłe dane i nie jest zachowywana przy zapisie.
+Una tabla dinámica toma sus datos de fuera del libro: se ve como datos normales y no se conserva al guardar.	Tabela przestawna pobiera dane spoza skoroszytu: jest wyświetlana jako zwykłe dane i nie jest zachowywana przy zapisie.
+Una tabla dinámica usa un campo que ya no está en su origen: se ve como datos normales y no se conserva al guardar.	Tabela przestawna używa pola, którego nie ma już w jej źródle: jest wyświetlana jako zwykłe dane i nie jest zachowywana przy zapisie.
+Una tabla dinámica usa una función que Excel no tiene (como la mediana): al guardar queda como suma.	Tabela przestawna używa funkcji, której nie ma w programie Excel (np. mediany): przy zapisie zostanie zamieniona na sumę.
+El origen de una tabla dinámica ya no existe: en ODS se guarda como datos normales.	Źródło tabeli przestawnej już nie istnieje: w ODS tabela jest zapisywana jako zwykłe dane.
+Los campos calculados de una tabla dinámica no se guardan en ODS.	Pola obliczeniowe tabeli przestawnej nie są zapisywane w ODS.
+Los filtros por etiqueta o por valor de una tabla dinámica no se guardan en ODS.	Filtry etykiet i wartości tabeli przestawnej nie są zapisywane w ODS.
+Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guardan tal cual.	Tabela przestawna pokazuje wartości w sposób niedostępny w ODS: są zapisywane bez zmian.
+Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Tabela przestawna jest uszkodzona: w ODS jest zapisywana jako zwykłe dane.
+Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Tabela przestawna pobiera dane spoza skoroszytu: w ODS jest zapisywana jako zwykłe dane.
+Alguna forma de dibujo no se guarda en ODT.	Niektóre kształty rysunkowe nie są zapisywane w ODT.
+Alguna forma de un grupo no se guarda en ODT.	Niektóre kształty z grupy nie są zapisywane w ODT.
+Alguna forma de dibujo no se ve.	Niektóre kształty rysunkowe nie są wyświetlane.
+El documento tiene demasiadas formas: algunas no se ven.	Dokument ma za dużo kształtów: niektóre nie są wyświetlane.
+Algún dibujo de LibreOffice no se ve.	Niektóre rysunki LibreOffice nie są wyświetlane.
+Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Niektórych operacji wielokrotnych nie można przekształcić: zachowano ich ostatnią wartość.
+Los grupos de formas de Excel no se guardan en ODS.	Grupy kształtów programu Excel nie są zapisywane w ODS.
+El número de intervalos va de 1 a 1000	Liczba przedziałów może wynosić od 1 do 1000
+El periodo va de 2 a la cantidad de números	Okres może wynosić od 2 do liczby wartości
+Hacen falta al menos dos columnas con varios números	Potrzebne są co najmniej dwie kolumny z kilkoma liczbami
+Hacen falta al menos dos filas y dos columnas con números	Potrzebne są co najmniej dwa wiersze i dwie kolumny z liczbami
+Hacen falta al menos dos números en cada columna	W każdej kolumnie potrzebne są co najmniej dwie liczby
+Hacen falta más filas con datos que variables	Potrzeba więcej wierszy z danymi niż zmiennych
+Los datos no varían: no hay nada que comparar	Dane się nie zmieniają: nie ma czego porównywać
+No hay números en esas celdas	W tych komórkach nie ma liczb
+Un CSV solo tiene una hoja: guárdalo como Excel u ODS	Plik CSV ma tylko jeden arkusz: zapisz go jako Excel lub ODS
+«{}» no varía o depende de las otras variables	„{}” się nie zmienia lub zależy od innych zmiennych
+Añade al menos un rango de datos	Dodaj co najmniej jeden zakres danych
+Desviación estándar de la población	Odchylenie standardowe populacji
+El resultado no cabe en la hoja	Wynik nie mieści się w arkuszu
+El resultado taparía los datos: elige otro sitio	Wynik zakryłby dane: wybierz inne miejsce
+En {} solo hay títulos	W {} są tylko nagłówki
+Hay demasiadas celdas con el mismo título para enlazarlas	Za dużo komórek ma ten sam nagłówek, aby je połączyć
+No hay datos que consolidar	Brak danych do konsolidacji
+Son demasiadas celdas para consolidar	Za dużo komórek do konsolidacji
+Varianza de la población	Wariancja populacji
+Ahí ya hay una fórmula matricial u otras operaciones múltiples	Jest tam już formuła macierzowa lub inne operacje wielokrotne
+Elige también la fila y la columna con los valores y las fórmulas	Zaznacz także wiersz i kolumnę z wartościami i formułami
+Indica al menos una celda de entrada	Podaj co najmniej jedną komórkę wejściową
+La fórmula tiene que estar en la esquina de arriba a la izquierda	Formuła musi znajdować się w lewym górnym rogu
+Las celdas de entrada tienen que estar fuera de la tabla	Komórki wejściowe muszą znajdować się poza tabelą
+Las celdas de entrada tienen que tener valores, no fórmulas	Komórki wejściowe muszą zawierać wartości, a nie formuły
+Las dos celdas de entrada no pueden ser la misma	Dwie komórki wejściowe nie mogą być tą samą komórką
+Las fórmulas tienen que estar en la primera columna	Formuły muszą znajdować się w pierwszej kolumnie
+Las fórmulas tienen que estar en la primera fila	Formuły muszą znajdować się w pierwszym wierszu
+No hay operaciones múltiples en esas celdas	W tych komórkach nie ma operacji wielokrotnych
+Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Plik CSV nie przechowuje operacji wielokrotnych: zapisz go jako Excel lub ODS
+Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Inna kolumna ma specjalny filtr (według daty, powyżej średniej…), którego nie można tutaj zastosować
+Debajo de los títulos de los criterios tiene que haber condiciones	Pod nagłówkami kryteriów muszą znajdować się warunki
+La copia no puede caer encima de los datos	Kopia nie może zakrywać danych
+Los títulos de los criterios tienen que ser los de los datos	Nagłówki kryteriów muszą być takie same jak nagłówki danych
+No cabe en la hoja a partir de esa celda	Nie mieści się w arkuszu od tej komórki
+El escenario está vacío	Scenariusz jest pusty
+Escribe un nombre para el escenario	Wpisz nazwę scenariusza
+La hoja no tiene escenarios	Arkusz nie ma scenariuszy
+Ya hay demasiados escenarios	Jest już za dużo scenariuszy
+Un escenario guarda entre 1 y {} celdas	Scenariusz może zawierać od 1 do {} komórek
+{} tiene una fórmula: un escenario guarda valores	{} zawiera formułę: scenariusz przechowuje wartości
+Eso no es una forma	To nie jest kształt
+Un CSV no guarda formas: guárdalo como Excel u ODS	Plik CSV nie przechowuje kształtów: zapisz go jako Excel lub ODS
+Ya hay demasiados objetos en la hoja	W arkuszu jest już za dużo obiektów
+Con los valores de ahora la fórmula da error: empieza con otros	Przy bieżących wartościach formuła zwraca błąd: zacznij od innych
+Con números enteros el modelo tiene que ser lineal	Przy liczbach całkowitych model musi być liniowy
+El modelo no es lineal: elige el método no lineal	Model nie jest liniowy: wybierz metodę nieliniową
+Indica las celdas que pueden cambiar	Podaj komórki, które można zmieniać
+La celda objetivo tiene que tener una fórmula	Komórka docelowa musi zawierać formułę
+La solución está vacía	Rozwiązanie jest puste
+Las celdas que cambian tienen que tener valores, no fórmulas	Komórki zmieniane muszą zawierać wartości, a nie formuły
+Los dos lados de una condición tienen que tener las mismas celdas	Obie strony warunku muszą mieć tyle samo komórek
+No hay límite: el resultado puede ser tan grande como se quiera	Nie ma ograniczenia: wynik może być dowolnie duży
+No hay ningún valor que cumpla todas las condiciones	Żadna wartość nie spełnia wszystkich warunków
+No se han encontrado valores que cumplan todas las condiciones	Nie znaleziono wartości spełniających wszystkie warunki
+Se tarda demasiado en encontrar la solución	Szukanie rozwiązania trwa za długo
+Solo pueden ser enteras o binarias las celdas que cambian	Całkowite lub binarne mogą być tylko komórki zmieniane
+Hay {} celdas para {} filas y {} columnas de datos	Komórki: {}, a dane mają wiersze: {} i kolumny: {}
+Los minigráficos van en una fila o en una columna de celdas	Wykresy przebiegu w czasie umieszcza się w jednym wierszu lub jednej kolumnie komórek
+No hay minigráficos en esas celdas	W tych komórkach nie ma wykresów przebiegu w czasie
+Para una sola celda, los datos tienen que ser una fila o una columna	W przypadku jednej komórki dane muszą być wierszem lub kolumną
+Son demasiados minigráficos	Za dużo wykresów przebiegu w czasie
+no se puede escribir	nie można zapisać
+Un CSV solo guarda valores: guárdalo como Excel u ODS	Plik CSV przechowuje tylko wartości: zapisz go jako Excel lub ODS
+las formas libres se ven como rectángulos	kształty swobodne są wyświetlane jako prostokąty
+el grupo está girado: no se puede desagrupar	grupa jest obrócona: nie można jej rozgrupować
+el grupo está vacío	grupa jest pusta
+el grupo tiene dentro algo que no se puede sacar	grupa zawiera coś, czego nie można z niej wyjąć
+elige varios objetos con Mayús y un clic en cada uno	zaznacz kilka obiektów, klikając każdy z wciśniętym klawiszem Shift
+eso no es un grupo	to nie jest grupa
+los objetos en línea con el texto no se agrupan: elige antes otro ajuste	obiektów w linii z tekstem nie można grupować: najpierw wybierz inne zawijanie
+los objetos tienen que estar en el mismo texto	obiekty muszą znajdować się w tym samym tekście
+solo se agrupan formas e imágenes	grupować można tylko kształty i obrazy
+ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	jest tam ukryta lub chroniona sekcja: najpierw ją pokaż lub usuń jej ochronę
+aquí no se puede poner una sección	nie można tutaj umieścić sekcji
+el texto está en una sección protegida	tekst znajduje się w chronionej sekcji
+esa sección ya no está	tej sekcji już nie ma
+la sección necesita un nombre	sekcja musi mieć nazwę
+la selección corta un índice o un campo: cógelo entero	zaznaczenie przecina spis lub pole: zaznacz całość
+la selección no está en un solo texto	zaznaczenie nie znajduje się w jednym tekście
+ya hay una sección con ese nombre	istnieje już sekcja o tej nazwie
+dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	wewnątrz nazwanej sekcji nie może być podziału sekcji: umieść go przed nią lub za nią
+lo que hay en las secciones ocultas no se guarda	zawartość ukrytych sekcji nie jest zapisywana
+La contraseña de las secciones protegidas no se conserva.	Hasło chronionych sekcji nie jest zachowywane.
+Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Sekcje połączone z innym plikiem są zapisywane z zawartością, bez łącza.
+Las secciones que se ocultan con una condición se quedan como están ahora.	Sekcje ukrywane warunkowo pozostają w obecnym stanie.
+Las notas que se numeran por capítulo se cuentan por sección.	Przypisy numerowane według rozdziałów są liczone według sekcji.
+no es un estilo de Fontwork	to nie jest styl Fontwork
+esta forma no tiene texto	ten kształt nie ma tekstu
+el PDF es demasiado grande	plik PDF jest za duży
+el PDF estaba dañado y se ha leído como se ha podido	plik PDF był uszkodzony i odczytano go w miarę możliwości
+el PDF está dañado: {}	plik PDF jest uszkodzony: {}
+el PDF está protegido con contraseña	plik PDF jest chroniony hasłem
+el PDF usa algo que no se puede leer: {}	plik PDF używa czegoś, czego nie można odczytać: {}
+las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	strony pliku PDF mają różne rozmiary i wszystkim nadano największy z nich
+alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	niektóre strony pliku PDF są większe, niż dopuszcza rysunek, i nie mieszczą się w całości
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	niektóre litery pliku PDF są wyświetlane zainstalowaną czcionką zamiast własnej
+algunos degradados y tramas del PDF se convierten en colores lisos	niektóre gradienty i desenie pliku PDF są zamieniane na jednolite kolory
+algunos recortes del PDF son aproximados	niektóre przycięcia w pliku PDF są przybliżone
+no es un archivo PDF	to nie jest plik PDF
+una parte del contenido del PDF no se ha podido leer	nie udało się odczytać części zawartości pliku PDF
+una página del PDF tiene demasiados objetos: se han dejado algunos fuera	strona pliku PDF ma za dużo obiektów: niektóre pominięto
+algunas imágenes del PDF no se han podido leer	nie udało się odczytać niektórych obrazów pliku PDF
+las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	obrazy JPEG 2000, JBIG2 i faksowe z pliku PDF nie są importowane
+falta el catálogo del documento	brakuje katalogu dokumentu
+no tiene páginas	brak stron
+un cifrado distinto del estándar	szyfrowanie inne niż standardowe
+el PDF es demasiado grande o complejo: se ha dejado fuera una parte	plik PDF jest za duży lub zbyt złożony: część pominięto
+algunas imágenes del PDF se han guardado con menos resolución para que quepan	niektóre obrazy pliku PDF zapisano w niższej rozdzielczości, aby się zmieściły
+hay datos antes del principio del PDF	przed początkiem pliku PDF są dane
+la tabla de referencias cruzadas está rota	tablica odsyłaczy jest uszkodzona
+no hay tabla de referencias cruzadas	brak tablicy odsyłaczy
+un PDF cifrado no se puede firmar todavía	zaszyfrowanego pliku PDF nie można jeszcze podpisać
+firmarlo cambiaría lo que cubren las firmas anteriores	podpisanie zmieniłoby to, co obejmują wcześniejsze podpisy
+Es la cabecera de una tabla: escribe un nombre de columna	To jest nagłówek tabeli: wpisz nazwę kolumny
+El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Nazwa tabeli zaczyna się od litery lub „_” i zawiera tylko litery, cyfry, „_” i kropki
+El nuevo rango tiene que tocar la tabla	Nowy zakres musi się pokrywać z tabelą
+En ese rango hay otra tabla, una tabla dinámica o celdas combinadas	W tym zakresie jest inna tabela, tabela przestawna lub scalone komórki
+Esa columna está fuera de la tabla	Ta kolumna jest poza tabelą
+Esa columna no es de la tabla	Ta kolumna nie należy do tabeli
+Esa tabla ya no existe	Ta tabela już nie istnieje
+Esas celdas ya son parte de una tabla	Te komórki są już częścią tabeli
+Ese estilo de tabla no existe	Taki styl tabeli nie istnieje
+Ese filtro no se sabe aplicar a una tabla	Tego filtra nie można zastosować do tabeli
+Hay otra columna con un filtro especial que aquí no se sabe aplicar	Inna kolumna ma specjalny filtr, którego nie można tutaj zastosować
+La fila de títulos de la tabla tiene que seguir en su sitio	Wiersz nagłówków tabeli musi pozostać na swoim miejscu
+La tabla necesita su fila de títulos y al menos una de datos	Tabela musi mieć wiersz nagłówków i co najmniej jeden wiersz danych
+La tabla no cabe en la hoja	Tabela nie mieści się w arkuszu
+La tabla no tiene botones de filtro	Tabela nie ma przycisków filtra
+No cabe una fila más en la hoja	W arkuszu nie zmieści się kolejny wiersz
+Un CSV no guarda tablas: guárdalo como Excel u ODS	Plik CSV nie przechowuje tabel: zapisz go jako Excel lub ODS
+Una tabla no puede estar encima de una tabla dinámica	Tabela nie może znajdować się na tabeli przestawnej
+Una tabla no puede tener celdas combinadas: sepáralas antes	Tabela nie może mieć scalonych komórek: najpierw je rozdziel
+Una tabla no puede tener fórmulas matriciales de varias celdas	Tabela nie może zawierać formuł macierzowych obejmujących kilka komórek
+Ya hay una tabla o un nombre que se llama así	Istnieje już tabela lub nazwa o takim brzmieniu
+La tabla dinámica no tiene ningún valor que dibujar	Tabela przestawna nie ma wartości do przedstawienia na wykresie
+La tabla dinámica no tiene nombre	Tabela przestawna nie ma nazwy
+El factor va de 0 a 1	Współczynnik może wynosić od 0 do 1
+El periodo va de 1 a la cantidad de filas	Okres może wynosić od 1 do liczby wierszy
+Estadístico z	Statystyka z
+Ji cuadrado crítico al 5 %	Wartość krytyczna chi-kwadrat przy 5%
+La muestra tiene que ser más pequeña que los datos	Próbka musi być mniejsza niż dane
+Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	Liczebności nie mogą być ujemne, a każdy wiersz i każda kolumna musi mieć jakąś niezerową
+Prueba ji cuadrado de independencia	Test chi-kwadrat niezależności
+Prueba z de dos medias	Test z dla dwóch średnich
+z crítico de dos colas al 5 %	Dwustronna wartość krytyczna z przy 5%
+z crítico de una cola al 5 %	Jednostronna wartość krytyczna z przy 5%
+El número de la primera página va de 1 a 9999	Numer pierwszej strony może wynosić od 1 do 9999
+Hay celdas con letras de varios formatos: no se cambian aquí	Niektóre komórki zawierają litery w różnych formatach: nie są tutaj zmieniane
+Hay fórmulas que no se han podido calcular	Niektórych formuł nie udało się obliczyć
+La hoja no tiene comentarios	Arkusz nie ma komentarzy
+No hay títulos que sirvan de nombre	Brak nagłówków, których można użyć jako nazw
+Selecciona los datos junto con sus títulos	Zaznacz dane razem z nagłówkami
+Son demasiados comentarios de una vez	Za dużo komentarzy naraz
+Son demasiados nombres de una vez	Za dużo nazw naraz
+Esa hoja no se ha podido leer entera	Nie udało się odczytać całego arkusza
+Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	Oba skoroszyty liczą daty od różnych dni: nie można ich połączyć
+La hoja tiene una tabla dinámica: no se puede duplicar	Arkusz zawiera tabelę przestawną: nie można go zduplikować
+las celdas elegidas no forman un rectángulo	zaznaczone komórki nie tworzą prostokąta
+lo copiado tiene más columnas de las que quedan en la tabla	skopiowana zawartość ma więcej kolumn, niż pozostało w tabeli
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	obiekt w linii z tekstem nie zasłania innych: najpierw zmień jego zawijanie
+ahí cambia la sección: no se puede mover al otro lado	w tym miejscu zmienia się sekcja: nie można przenieść na drugą stronę
+elige los párrafos que quieres ordenar	zaznacz akapity, które chcesz posortować
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	zaznacz kolejne akapity w obrębie jednej komórki lub jednego pola tekstowego
+elige solo párrafos, sin tablas	zaznacz tylko akapity, bez tabel
+tras una tabla tiene que quedar un párrafo	po tabeli musi pozostać akapit
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Rozpoczynaj listę po wpisaniu „- ” lub „1. ” i rysuj linię po wpisaniu „---”
+esta forma no tiene puntos de ajuste	ten kształt nie ma punktów dopasowania
+Ese gráfico ya no existe	Ten wykres już nie istnieje
+Ese tipo de gráfico no vale para una tabla dinámica	Tego typu wykresu nie można użyć z tabelą przestawną
+objeto no compatible no visible	nieobsługiwany obiekt niewidoczny
+Esa segmentación filtra algo que aquí no se conoce	Ten fragmentator filtruje coś, co nie jest tu obsługiwane
+Esa segmentación ya no existe	Ten fragmentator już nie istnieje
+Esa tabla dinámica ya no existe	Ta tabela przestawna już nie istnieje
+Ese valor ya no está	Tej wartości już nie ma
+Hay demasiados valores distintos para elegir varios	Jest za dużo różnych wartości, aby wybrać kilka
+La tabla de esa segmentación ya no existe	Tabela tego fragmentatora już nie istnieje
+La tabla dinámica de esa segmentación ya no existe	Tabela przestawna tego fragmentatora już nie istnieje
+La tabla dinámica ya no tiene ese campo	Tabela przestawna nie ma już tego pola
+La tabla necesita su fila de encabezado para filtrarse	Aby filtrować tabelę, potrzebny jest jej wiersz nagłówka
+Un CSV no guarda segmentaciones: guárdalo como Excel	Plik CSV nie przechowuje fragmentatorów: zapisz go jako Excel
+La primera fila de la tabla tiene que seguir en su sitio	Pierwszy wiersz tabeli musi pozostać na swoim miejscu
+La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	Tabela ma filtr, którego nie można tutaj przenieść: najpierw go usuń
+el número va de 0 a 9999	numer może wynosić od 0 do 9999
+Número total de diapositivas	Łączna liczba slajdów
+eso no es un archivo	to nie jest plik
+las formas de un grupo no se animan por separado	kształtów z grupy nie można animować osobno
+la forma tiene texto: quítalo antes de dividirla	kształt zawiera tekst: usuń go przed podzieleniem
+no hay nada que dividir: elige una línea o una forma con varios lados	nie ma czego dzielić: wybierz linię lub kształt o kilku bokach
+elige dos líneas abiertas o más	zaznacz co najmniej dwie otwarte linie
+elige otro objeto	wybierz inny obiekt
+ese cambio ya no está	tej zmiany już nie ma
+aquí no hay ningún enlace	nie ma tutaj żadnego łącza
+escribe el texto del enlace	wpisz tekst łącza
+este aviso no se arregla solo	tego ostrzeżenia nie można naprawić automatycznie
+ese idioma no vale	ten język jest nieprawidłowy
+La alineación vertical de la página no se guarda en RTF.	Wyrównanie strony w pionie nie jest zapisywane w RTF.
+Las formas de dibujo no se guardan en RTF.	Kształty rysunkowe nie są zapisywane w RTF.
+Algún gráfico no se pudo guardar en RTF.	Nie udało się zapisać w RTF jednego z wykresów.
+Los diagramas SmartArt no se guardan en RTF.	Diagramy SmartArt nie są zapisywane w RTF.
+El formato de los campos de combinación no se guarda en RTF.	Format pól korespondencji seryjnej nie jest zapisywany w RTF.
+Alguna forma de dibujo no se guarda en RTF.	Niektóre kształty rysunkowe nie są zapisywane w RTF.
+Alguna forma de un grupo no se guarda en RTF.	Niektóre kształty z grupy nie są zapisywane w RTF.
+Los gráficos se guardan en RTF como imagen.	Wykresy są zapisywane w RTF jako obrazy.
+Las secciones ocultas se guardan en RTF como texto oculto.	Ukryte sekcje są zapisywane w RTF jako ukryty tekst.
+Las secciones con nombre no se guardan en RTF, solo su contenido.	Nazwane sekcje nie są zapisywane w RTF, tylko ich zawartość.
+Los controles de contenido se guardan en RTF como campos de formulario.	Kontrolki zawartości są zapisywane w RTF jako pola formularza.
+El origen de datos de la combinación de correspondencia no se guarda en RTF.	Źródło danych korespondencji seryjnej nie jest zapisywane w RTF.
+Las fuentes bibliográficas no se guardan en RTF, solo sus citas.	Źródła bibliograficzne nie są zapisywane w RTF, tylko ich cytowania.
+El texto curvado se guarda en RTF como texto corriente.	Zakrzywiony tekst jest zapisywany w RTF jako zwykły tekst.
+Algún objeto de un grupo no se guarda en RTF.	Niektóre obiekty z grupy nie są zapisywane w RTF.
+Algún degradado se simplifica en RTF.	Niektóre gradienty są upraszczane w RTF.
+Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Wypełnienia kształtów obrazami lub deseniami nie są zapisywane w RTF.
+Alguna imagen no se pudo guardar en RTF.	Nie udało się zapisać w RTF jednego z obrazów.
+ese archivo no tiene estilos	ten plik nie ma stylów
+ese archivo usa una variante de formato que aquí no se lee	ten plik używa wariantu formatu, który nie jest tutaj odczytywany
+esos estilos ya están en el documento	te style są już w dokumencie
+la tabla no cabe en una diapositiva	tabela nie mieści się na slajdzie

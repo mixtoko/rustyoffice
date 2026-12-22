@@ -1,0 +1,948 @@
+El archivo está dañado ({}).	Het bestand is beschadigd ({}).
+El archivo está dañado o no es válido: {}.	Het bestand is beschadigd of ongeldig: {}.
+El archivo tiene contraseña o usa un formato antiguo con otra extensión.	Het bestand heeft een wachtwoord of is een oude indeling met een andere extensie.
+El archivo tiene contraseña.	Het bestand heeft een wachtwoord.
+No se pudo leer el archivo: {}.	Het bestand kon niet worden gelezen: {}.
+no existe	het bestaat niet
+no tienes permiso	u hebt geen toestemming
+no es un documento de Office	het is geen Office-document
+falta el documento principal	het hoofddocument ontbreekt
+no tienes permiso para escribir en esa carpeta	u hebt geen toestemming om in die map te schrijven
+no queda espacio en el disco	er is geen ruimte meer op de schijf
+el archivo es de solo lectura	het bestand is alleen-lezen
+no se pudo descomprimir ({})	het kon niet worden uitgepakt ({})
+docProps/core.xml no es texto	docProps/core.xml is geen tekst
+meta.xml no es texto	meta.xml is geen tekst
+meta.xml dañado	meta.xml is beschadigd
+falta el elemento	het element ontbreekt
+no es un contenedor de Office	het is geen Office-container
+tamaño de sector	sectorgrootte
+cadena DIFAT en bucle	DIFAT-keten in een lus
+sin raíz	geen hoofdelement
+No es un documento de Word: le falta el texto.	Het is geen Word-document: de tekst ontbreekt.
+El documento de Word está dañado: le falta la tabla.	Het Word-document is beschadigd: de tabel ontbreekt.
+El documento de Word está dañado: no se encuentra su texto.	Het Word-document is beschadigd: de tekst is niet gevonden.
+No es un documento de Word válido.	Het is geen geldig Word-document.
+Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	Dit is een document van Word 95 of ouder: alleen Word 97 en later worden geopend.
+El documento de Word es demasiado grande para abrirlo con seguridad.	Het Word-document is te groot om veilig te openen.
+una imagen está dañada	een afbeelding is beschadigd
+una imagen no se encontró	een afbeelding is niet gevonden
+una imagen tiene un formato desconocido	een afbeelding heeft een onbekende indeling
+las imágenes PICT no se ven	PICT-afbeeldingen worden niet weergegeven
+No es una presentación de PowerPoint.	Het is geen PowerPoint-presentatie.
+La presentación está dañada: no se encuentra su índice.	De presentatie is beschadigd: de index is niet gevonden.
+La presentación está dañada o es de una versión anterior a PowerPoint 97.	De presentatie is beschadigd of ouder dan PowerPoint 97.
+alguna diapositiva está dañada	een dia is beschadigd
+la presentación tiene demasiadas formas: no se ven todas	de presentatie heeft te veel vormen: niet alle worden weergegeven
+los objetos incrustados (OLE) no se ven	ingesloten objecten (OLE) worden niet weergegeven
+no es un documento RTF	het is geen RTF-document
+parte del texto usa una codificación asiática antigua que no se lee	een deel van de tekst gebruikt een oude Oost-Aziatische codering die niet wordt gelezen
+el documento es demasiado grande: solo se lee una parte	het document is te groot: slechts een deel wordt gelezen
+los objetos incrustados se ven como imagen	ingesloten objecten worden als afbeelding weergegeven
+los comentarios de las notas y los cuadros de texto no se leen	opmerkingen in noten en tekstvakken worden niet gelezen
+No es una hoja de Excel: le falta el libro.	Het is geen Excel-bestand: de werkmap ontbreekt.
+{} fórmulas no se pudieron traducir y se quedan como valor	{} formules konden niet worden omgezet en blijven als waarde staan
+El archivo es demasiado grande para abrirlo con seguridad.	Het bestand is te groot om veilig te openen.
+El libro de Excel está vacío.	De Excel-werkmap is leeg.
+Es una hoja de Excel anterior a Excel 95: RustyOffice no sabe abrirla.	Dit Excel-bestand is ouder dan Excel 95: RustyOffice kan het niet openen.
+algunos caracteres pueden salir mal (página de códigos antigua)	sommige tekens kunnen onjuist zijn (oude codepagina)
+El libro de Excel no tiene hojas.	De Excel-werkmap heeft geen werkbladen.
+las hojas de gráfico no se traducen	diagrambladen worden niet omgezet
+las macros no se ejecutan ni se conservan	macro's worden niet uitgevoerd en niet bewaard
+las hojas de macros antiguas no se traducen	oude macrobladen worden niet omgezet
+las hojas de gráfico o de macros no se traducen	diagram- en macrobladen worden niet omgezet
+una hoja no se pudo leer	een werkblad kon niet worden gelezen
+los gráficos no se traducen	diagrammen worden niet omgezet
+las imágenes no se traducen	afbeeldingen worden niet omgezet
+las formas y controles no se traducen	vormen en besturingselementen worden niet omgezet
+el formato condicional no se traduce	voorwaardelijke opmaak wordt niet omgezet
+la validación de datos no se traduce	geldigheidsregels worden niet omgezet
+la protección de la hoja no se conserva	werkbladbeveiliging wordt niet bewaard
+El libro de Excel no tiene hojas de cálculo que se puedan abrir.	De Excel-werkmap heeft geen werkbladen die kunnen worden geopend.
+algunos nombres definidos no se pudieron traducir	sommige gedefinieerde namen konden niet worden omgezet
+este documento usa una variante de formato que aquí solo se puede ver	dit document gebruikt een variant van de indeling die hier alleen kan worden bekeken
+el documento está protegido contra cambios	het document is beveiligd tegen wijzigingen
+no hay texto que editar	er is geen tekst om te bewerken
+el cursor no está en un texto que se pueda editar	de cursor staat niet in bewerkbare tekst
+ese campo no se puede borrar aquí	dat veld kan hier niet worden verwijderd
+los saltos de página y de columna van en el texto del documento	pagina- en kolomeinden horen in de documenttekst
+eso es solo para hojas de cálculo	dat is alleen voor werkbladen
+el documento usa una variante de formato que no se puede ampliar	het document gebruikt een variant van de indeling die niet kan worden uitgebreid
+la tabla tiene celdas combinadas: sus columnas no se cambian aquí	de tabel heeft samengevoegde cellen: de kolommen kunnen hier niet worden gewijzigd
+el documento se quedaría sin texto	het document zou zonder tekst achterblijven
+al comprobar el archivo no salía lo mismo; no se ha tocado el original	controle van het bestand gaf niet dezelfde inhoud; het origineel is niet gewijzigd
+lectura rápida distinta al partir	snel lezen verschilt bij het splitsen
+lectura rápida distinta	snel lezen verschilt
+no se encuentra el párrafo	de alinea is niet gevonden
+la expresión regular no es válida	de reguliere expressie is ongeldig
+sección no válida	ongeldige sectie
+el documento no tiene cuerpo	het document heeft geen hoofdtekst
+lista no válida	ongeldige lijst
+el cursor no está en una tabla	de cursor staat niet in een tabel
+no se puede poner la imagen aquí	de afbeelding kan hier niet worden geplaatst
+No hay entradas de índice: márcalas con Insertar > Entrada de índice.	Er zijn geen indexitems: markeer ze met Invoegen > Indexitem.
+escribe el texto de la entrada	voer de tekst van het item in
+el índice va fuera de tablas y cuadros	de index hoort buiten tabellen en kaders
+pon el cursor en una celda de una tabla	plaats de cursor in een cel van een tabel
+no se encuentra la tabla	de tabel is niet gevonden
+no hay cambios registrados	er zijn geen bijgehouden wijzigingen
+no hay nada que pegar	er is niets om te plakken
+no se puede leer una parte del documento	een deel van het document kan niet worden gelezen
+no se puede leer una parte nueva	een nieuw deel kan niet worden gelezen
+ese comentario ya no está	die opmerking is er niet meer
+no hay comentarios	er zijn geen opmerkingen
+el documento tiene una parte suelta con ese nombre	het document heeft een los onderdeel met die naam
+elige el texto que quieres comentar	selecteer de tekst waarbij u een opmerking wilt plaatsen
+no se pueden leer los estilos	de stijlen kunnen niet worden gelezen
+no existe ese estilo	die stijl bestaat niet
+Elige primero el texto	Selecteer eerst de tekst
+Un estilo no puede basarse en sí mismo	Een stijl kan niet op zichzelf gebaseerd zijn
+Solo se borran los estilos creados a mano	Alleen aangepaste stijlen kunnen worden verwijderd
+no se puede poner la ecuación aquí	de formule kan hier niet worden geplaatst
+no se encuentra la ecuación	de formule is niet gevonden
+dibujo no válido	ongeldige tekening
+el objeto está en línea con el texto: elige antes otro ajuste	het object staat in de tekstregel: kies eerst een andere omloop
+el cursor no está en el documento	de cursor staat niet in het document
+No hay leyendas de este tipo.	Er zijn geen bijschriften van dit type.
+esa dirección no vale: pon una web (https://…), un correo o un marcador	dat adres is ongeldig: gebruik een webpagina (https://…), een e-mailadres of een bladwijzer
+no se encuentra el enlace	de koppeling is niet gevonden
+ese marcador ya no está	die bladwijzer is er niet meer
+ya hay un marcador «{}»	er is al een bladwijzer “{}”
+el enlace tiene que estar dentro de un párrafo	de koppeling moet binnen één alinea liggen
+ahí no hay ningún enlace	daar is geen koppeling
+el campo no tiene nombre	het veld heeft geen naam
+no se puede poner un campo aquí	hier kan geen veld worden geplaatst
+las notas solo se ponen en el texto del documento	noten kunnen alleen in de documenttekst worden geplaatst
+no se encuentra el objeto	het object is niet gevonden
+no se encuentra el párrafo del objeto	de alinea van het object is niet gevonden
+este objeto no tiene borde	dit object heeft geen rand
+solo las formas tienen relleno	alleen vormen hebben een vulling
+forma no válida	ongeldige vorm
+imagen no válida	ongeldige afbeelding
+no se puede poner aquí	het kan hier niet worden geplaatst
+solo las formas llevan texto	alleen vormen bevatten tekst
+ese objeto no se puede cambiar aquí	dat object kan hier niet worden gewijzigd
+los objetos en línea se mueven con el texto	objecten in de tekstregel verplaatsen met de tekst mee
+no puede quedar sin nada que ver	er moet iets zichtbaar blijven
+solo se recortan las imágenes	alleen afbeeldingen kunnen worden bijgesneden
+eso no es una imagen	dat is geen afbeelding
+ese objeto no se puede borrar aquí	dat object kan hier niet worden verwijderd
+solo se llevan así los objetos en línea	alleen objecten in de tekstregel kunnen zo worden verplaatst
+solo se mueven los títulos del cuerpo	alleen koppen in de hoofdtekst kunnen worden verplaatst
+eso no es un título	dat is geen kop
+no hay otro capítulo encima	er staat geen ander hoofdstuk boven
+no hay otro capítulo debajo	er staat geen ander hoofdstuk onder
+el capítulo cruza un cambio de sección	het hoofdstuk loopt over een sectie-einde heen
+no se pueden leer los ajustes	de instellingen kunnen niet worden gelezen
+la lista no está en el documento	de lijst staat niet in het document
+el párrafo no está en el documento	de alinea staat niet in het document
+no hay una lista anterior que seguir	er is geen vorige lijst om voort te zetten
+ese tamaño de papel no es válido	dat papierformaat is ongeldig
+los márgenes no dejan sitio para el texto	de marges laten geen ruimte voor de tekst
+pon el cursor en un párrafo	plaats de cursor in een alinea
+el párrafo no está en una lista	de alinea staat niet in een lijst
+escribe el texto de la marca de agua	voer de tekst van het watermerk in
+no se puede partir aquí	hier kan niet worden gesplitst
+no hay sección	er is geen sectie
+el salto de sección va en el texto, fuera de tablas	het sectie-einde hoort in de tekst, buiten tabellen
+esta tabla tiene una estructura que no se puede cambiar aquí	deze tabel heeft een structuur die hier niet kan worden gewijzigd
+elige celdas de una misma tabla	selecteer cellen van dezelfde tabel
+elige varias celdas de una misma fila o de una misma columna	selecteer meerdere cellen van dezelfde rij of dezelfde kolom
+fila no válida	ongeldige rij
+celda no válida	ongeldige cel
+las filas no tienen esa celda	de rijen hebben die cel niet
+esa celda no está combinada	die cel is niet samengevoegd
+anchos no válidos	ongeldige breedten
+la tabla tiene celdas combinadas en vertical: no se puede ordenar	de tabel heeft verticaal samengevoegde cellen: sorteren is niet mogelijk
+solo se convierten párrafos del cuerpo, fuera de las tablas	alleen alinea's in de hoofdtekst, buiten tabellen, kunnen worden geconverteerd
+en lo elegido hay algo que no es un párrafo de texto	de selectie bevat iets wat geen tekstalinea is
+estilo de tabla desconocido	onbekende tabelstijl
+el cursor no está en una fila	de cursor staat niet in een rij
+el cursor está en la primera fila: no hay nada que dividir	de cursor staat in de eerste rij: er is niets om te splitsen
+no hay otra tabla justo después	er staat geen andere tabel direct erna
+la letra capital no tiene párrafo	de initiaal heeft geen alinea
+la letra capital va en un párrafo del texto, fuera de tablas	de initiaal hoort in een tekstalinea, buiten tabellen
+desactiva el control de cambios para poner o quitar la letra capital	schakel het bijhouden van wijzigingen uit om de initiaal toe te voegen of te verwijderen
+el párrafo no empieza por texto	de alinea begint niet met tekst
+este documento usa una variante de formato que aquí no se puede combinar	dit document gebruikt een variant van de indeling die hier niet kan worden samengevoegd
+el documento tiene caracteres de uso privado que no se pueden combinar	het document heeft tekens voor privégebruik die niet kunnen worden samengevoegd
+no hay registros elegidos	er zijn geen records geselecteerd
+el resultado sería demasiado grande: elige menos registros	het resultaat zou te groot zijn: selecteer minder records
+Imagen no encontrada	Afbeelding niet gevonden
+Imagen {} no compatible	Afbeelding {} niet ondersteund
+imagen {} no compatible	afbeelding {} niet ondersteund
+Objeto no compatible	Object niet ondersteund
+{}: no visible	{}: niet weergegeven
+no es un documento de Word	het is geen Word-document
+contenido demasiado anidado, no visible	inhoud te diep genest, niet weergegeven
+contenido incrustado no visible	ingesloten inhoud niet weergegeven
+campo sin cerrar: puede faltar o sobrar texto	niet-gesloten veld: er kan tekst ontbreken of te veel zijn
+imagen externa no descargada	externe afbeelding niet gedownload
+objeto incrustado no visible	ingesloten object niet weergegeven
+forma antigua no visible	oude vorm niet weergegeven
+control de cambios mostrado como aceptado	bijgehouden wijzigingen als geaccepteerd weergegeven
+tabla flotante colocada en el texto	zwevende tabel in de tekst geplaatst
+no se pudo leer una cabecera o un pie	een kop- of voettekst kon niet worden gelezen
+las macros no se ejecutan	macro's worden niet uitgevoerd
+número no válido: {}	ongeldig getal: {}
+celda no válida: {}	ongeldige cel: {}
+{} necesita un valor	{} heeft een waarde nodig
+carácter no válido en la fórmula: {}	ongeldig teken in de formule: {}
+función desconocida: {}	onbekende functie: {}
+fórmula demasiado larga	formule te lang
+fórmula demasiado anidada	formule te diep genest
+división entre cero	deling door nul
+falta un paréntesis	er ontbreekt een haakje
+fórmula incompleta	onvolledige formule
+no hay números que promediar	er zijn geen getallen om het gemiddelde van te nemen
+la fórmula está vacía	de formule is leeg
+sobra algo al final de la fórmula	er staat iets te veel aan het einde van de formule
+el resultado no es un número	het resultaat is geen getal
+referencias a otros archivos	verwijzingen naar andere bestanden
+referencia rara	ongebruikelijke verwijzing
+falta cerrar un corchete	er ontbreekt een blokhaak sluiten
+operaciones múltiples de LibreOffice	meervoudige bewerkingen van LibreOffice
+referencias a otros libros	verwijzingen naar andere werkmappen
+referencias a tablas de Excel	verwijzingen naar Excel-tabellen
+faltan comillas	er ontbreken aanhalingstekens
+nombres de una hoja concreta	namen van een specifiek werkblad
+fórmula sin signo igual	formule zonder isgelijkteken
+la función {} solo existe en LibreOffice	de functie {} bestaat alleen in LibreOffice
+XML vacío	lege XML
+No se pudo crear el libro: {}	De werkmap kon niet worden gemaakt: {}
+No se pudieron leer los ajustes de la vista.	De weergave-instellingen konden niet worden gelezen.
+Los estilos estaban dañados: se usan los de por defecto.	De stijlen waren beschadigd: de standaardstijlen worden gebruikt.
+No es una hoja de cálculo de OpenDocument.	Het is geen OpenDocument-werkblad.
+El archivo no es una hoja de cálculo.	Het bestand is geen werkblad.
+Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Sommige werkbladnamen zijn ingekort of hebben tekens verloren die Excel niet toestaat.
+Alguna hoja llega a la última fila.	Een werkblad loopt door tot de laatste rij.
+Se omitió el formato de algunas celdas vacías.	De opmaak van sommige lege cellen is weggelaten.
+La hoja es demasiado grande: faltan filas.	Het werkblad is te groot: er ontbreken rijen.
+No se conservan algunas filas ocultas vacías.	Sommige lege verborgen rijen worden niet bewaard.
+Se omitió el formato de algunas filas vacías.	De opmaak van sommige lege rijen is weggelaten.
+Las formas y dibujos de LibreOffice no se ven.	Vormen en tekeningen van LibreOffice worden niet weergegeven.
+Algún gráfico es de un tipo que no se puede mostrar.	Een diagram is van een type dat niet kan worden weergegeven.
+Hay demasiados gráficos: faltan algunos.	Er zijn te veel diagrammen: er ontbreken er enkele.
+Las imágenes incrustadas en un ODS plano no se ven.	Afbeeldingen in een platte ODS worden niet weergegeven.
+Algún rango con nombre no se pudo traducir.	Een benoemd bereik kon niet worden omgezet.
+Falta alguna imagen dentro del archivo.	Er ontbreekt een afbeelding in het bestand.
+La hoja de cálculo no tiene ninguna hoja.	De werkmap heeft geen werkbladen.
+Alguna validación de datos no se pudo traducir.	Een geldigheidsregel kon niet worden omgezet.
+Algún formato condicional no se pudo traducir.	Een voorwaardelijke opmaak kon niet worden omgezet.
+Algún formato condicional por fechas no se pudo traducir.	Een voorwaardelijke opmaak op datum kon niet worden omgezet.
+Hay fórmulas que no se pueden traducir ({}): se queda su último valor.	Sommige formules kunnen niet worden omgezet ({}): de laatste waarde blijft behouden.
+no es un libro de Excel	het is geen Excel-werkmap
+el libro no tiene hojas	de werkmap heeft geen werkbladen
+No se pudo crear el ODS: {}	De ODS kon niet worden gemaakt: {}
+Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Sommige formules kunnen niet in ODS worden opgeslagen ({}): de waarde wordt opgeslagen.
+Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Een beveiligingswachtwoord van Excel kan niet in ODS worden opgeslagen: de werkmapstructuur blijft zonder wachtwoord beveiligd.
+Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Een beveiligingswachtwoord van Excel kan niet in ODS worden opgeslagen: het werkblad blijft zonder wachtwoord beveiligd.
+Algún nombre definido no se pudo traducir.	Een gedefinieerde naam kon niet worden omgezet.
+Las hojas de gráfico y de macros no se guardan en ODS.	Diagram- en macrobladen worden niet in ODS opgeslagen.
+Los hilos de comentarios se guardan como notas simples.	Opmerkingen met antwoorden worden als gewone notities opgeslagen.
+Las tablas de Excel se guardan como rangos normales.	Excel-tabellen worden als gewone bereiken opgeslagen.
+Las tablas de datos de Excel se guardan como valores.	Gegevenstabellen van Excel worden als waarden opgeslagen.
+Algún formato condicional no se pudo guardar en ODS.	Een voorwaardelijke opmaak kon niet in ODS worden opgeslagen.
+Las formas de Excel no se guardan en ODS.	Excel-vormen worden niet in ODS opgeslagen.
+Algún gráfico no se pudo guardar en ODS.	Een diagram kon niet in ODS worden opgeslagen.
+un dibujo no tiene páginas ocultas: se ven todas	een tekening heeft geen verborgen pagina's: ze worden allemaal weergegeven
+las transiciones no se guardan en un dibujo	overgangen worden niet in een tekening opgeslagen
+las notas del orador no se guardan en un dibujo	sprekernotities worden niet in een tekening opgeslagen
+los pies, fechas y números de página no se guardan en un dibujo	voetteksten, datums en paginanummers worden niet in een tekening opgeslagen
+El archivo es demasiado grande.	Het bestand is te groot.
+No es un dibujo ni una presentación de ODF.	Het is geen ODF-tekening of ODF-presentatie.
+El archivo tiene demasiadas imágenes incrustadas.	Het bestand heeft te veel ingesloten afbeeldingen.
+El archivo está dañado o no es una presentación.	Het bestand is beschadigd of is geen presentatie.
+XML dañado	beschadigde XML
+XML con DOCTYPE	XML met DOCTYPE
+XML demasiado grande o profundo	XML te groot of te diep
+no es una presentación ni un dibujo	het is geen presentatie of tekening
+la forma «{}» se ve como un rectángulo	de vorm “{}” wordt als rechthoek weergegeven
+el tamaño de la página no cabe en el motor y se ha ajustado	het paginaformaat valt buiten het bereik en is aangepast
+solo se convierten las primeras 5000 diapositivas	alleen de eerste 5000 dia's worden geconverteerd
+las páginas con otro tamaño usan el de la primera	pagina's met een ander formaat gebruiken dat van de eerste
+algunas animaciones se cambian por la más parecida	sommige animaties worden vervangen door de meest gelijkende
+hay demasiadas formas en una diapositiva	er staan te veel vormen op een dia
+los objetos 3D no se convierten	3D-objecten worden niet geconverteerd
+los controles no se convierten	besturingselementen worden niet geconverteerd
+las imágenes enlazadas fuera del archivo no se convierten	afbeeldingen die buiten het bestand zijn gekoppeld, worden niet geconverteerd
+los objetos y vídeos sin imagen de muestra no se convierten	objecten en video's zonder voorbeeldafbeelding worden niet geconverteerd
+El archivo no es una presentación de PowerPoint.	Het bestand is geen PowerPoint-presentatie.
+alguna diapositiva está dañada y sale vacía	een dia is beschadigd en blijft leeg
+las tramas de relleno se ven como color liso	opvulpatronen worden als effen kleur weergegeven
+hay demasiadas formas	er zijn te veel vormen
+la tinta dibujada a mano no se convierte	met de hand getekende inkt wordt niet geconverteerd
+alguna imagen enlazada o dañada no se convierte	een gekoppelde of beschadigde afbeelding wordt niet geconverteerd
+los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	video's en geluiden die buiten het bestand zijn gekoppeld, worden een stilstaand beeld
+los objetos incrustados se convierten en imágenes	ingesloten objecten worden naar afbeeldingen geconverteerd
+algún gráfico no se puede convertir	een diagram kan niet worden geconverteerd
+los diagramas SmartArt no se convierten	SmartArt-diagrammen worden niet geconverteerd
+algún objeto incrustado no se convierte	een ingesloten object wordt niet geconverteerd
+los estilos de tabla se aproximan	tabelstijlen worden benaderd
+el SVG define entidades propias	de SVG definieert eigen entiteiten
+no es un archivo SVG	het is geen SVG-bestand
+el SVG está dañado	de SVG is beschadigd
+el SVG no tiene formas que se puedan importar	de SVG heeft geen vormen die kunnen worden geïmporteerd
+El ODT escrito no se puede releer: {}	De geschreven ODT kan niet worden teruggelezen: {}
+La conversión a ODT perdería texto: no se ha guardado.	Bij de conversie naar ODT zou tekst verloren gaan: het is niet opgeslagen.
+No se pudo empaquetar: {}	Het kon niet worden ingepakt: {}
+No es un documento de Word.	Het is geen Word-document.
+XML dañado: {}	beschadigde XML: {}
+instrucción sin cerrar	niet-gesloten instructie
+cierre de más	overbodige afsluitende tag
+La alineación vertical de la página no se guarda en ODT.	De verticale uitlijning van de pagina wordt niet in ODT opgeslagen.
+Hay contenido incrustado de otro formato que no se ve.	Er is ingesloten inhoud in een andere indeling die niet wordt weergegeven.
+Las ecuaciones se convierten en texto sencillo.	Formules worden naar platte tekst geconverteerd.
+Las formas de dibujo no se guardan en ODT.	Tekenvormen worden niet in ODT opgeslagen.
+Algún gráfico no se pudo guardar en ODT.	Een diagram kon niet in ODT worden opgeslagen.
+Los diagramas SmartArt no se guardan en ODT.	SmartArt-diagrammen worden niet in ODT opgeslagen.
+El documento está anidado demasiado hondo.	Het document is te diep genest.
+El documento es demasiado grande.	Het document is te groot.
+No es un documento de texto ODF.	Het is geen ODF-tekstdocument.
+Las macros no se ejecutan ni se conservan al guardar.	Macro's worden niet uitgevoerd en niet bewaard bij het opslaan.
+Los índices se ven como texto: no se actualizan.	Indexen worden als tekst weergegeven: ze worden niet bijgewerkt.
+Las formas de dibujo no se ven.	Tekenvormen worden niet weergegeven.
+Los objetos incrustados se ven como imagen fija.	Ingesloten objecten worden als stilstaand beeld weergegeven.
+Algunos objetos incrustados no se ven.	Sommige ingesloten objecten worden niet weergegeven.
+Las imágenes enlazadas fuera del documento no se ven.	Afbeeldingen die buiten het document zijn gekoppeld, worden niet weergegeven.
+Una tabla tiene demasiadas filas: se ha cortado.	Een tabel heeft te veel rijen: de tabel is afgekapt.
+gráfico de un tipo no compatible	diagramtype niet ondersteund
+Gráfico no compatible	Diagram niet ondersteund
+eje secundario de gráfico no visible	secundaire as van diagram niet weergegeven
+gráfico 3D mostrado en plano	3D-diagram plat weergegeven
+gráfico mostrado con un tipo parecido	diagram met een vergelijkbaar type weergegeven
+línea de tendencia no visible	trendlijn niet weergegeven
+gráfico sin datos guardados	diagram zonder opgeslagen gegevens
+no se puede	dit is niet mogelijk
+esa forma no tiene animación	die vorm heeft geen animatie
+ese efecto no anima ninguna forma	dat effect animeert geen enkele vorm
+esa forma no se puede usar	die vorm kan niet worden gebruikt
+las animaciones de esta diapositiva tienen identificadores dañados	de animaties van deze dia hebben beschadigde id's
+elige una forma para animarla	selecteer een vorm om te animeren
+es el primer efecto: no hay otro antes	dit is het eerste effect: er is geen eerder effect
+no hay ese efecto	dat effect bestaat niet
+esa forma no tiene texto	die vorm heeft geen tekst
+esta diapositiva no tiene animaciones	deze dia heeft geen animaties
+esta presentación usa una variante de formato que aquí solo se puede ver	deze presentatie gebruikt een variant van de indeling die hier alleen kan worden bekeken
+la lista de diapositivas está dañada	de lijst met dia's is beschadigd
+falta una diapositiva	er ontbreekt een dia
+tiene demasiadas diapositivas para editarla	er zijn te veel dia's om te bewerken
+la diapositiva está dañada	de dia is beschadigd
+la diapositiva {} está dañada	dia {} is beschadigd
+una presentación necesita al menos una diapositiva	een presentatie heeft minstens één dia nodig
+no hay nada que copiar	er is niets om te kopiëren
+en esta forma no se puede escribir	in deze vorm kunt u niet typen
+no existe esa diapositiva	die dia bestaat niet
+la forma ya no está	de vorm is er niet meer
+la presentación no tiene diseños	de presentatie heeft geen lay-outs
+esta diapositiva no tiene un texto que repartir	deze dia heeft geen tekst om te verdelen
+las notas están dañadas	de notities zijn beschadigd
+el patrón de notas está dañado	het notitiemodel is beschadigd
+falta el patrón de notas	het notitiemodel ontbreekt
+diapositiva dañada	beschadigde dia
+el título ya no está	de titel is er niet meer
+la página está dañada	de pagina is beschadigd
+la forma está dañada	de vorm is beschadigd
+no es un grupo	het is geen groep
+no se entienden las formas copiadas	de gekopieerde vormen worden niet begrepen
+esta tabla tiene celdas combinadas y aún no se pueden añadir ni quitar filas o columnas	deze tabel heeft samengevoegde cellen: er kunnen nog geen rijen of kolommen worden toegevoegd of verwijderd
+ese giro no vale	die draaiing is ongeldig
+esta forma no se puede girar	deze vorm kan niet worden gedraaid
+no es una tabla	het is geen tabel
+no existe esa fila	die rij bestaat niet
+una tabla necesita al menos una fila	een tabel heeft minstens één rij nodig
+no existe esa columna	die kolom bestaat niet
+una tabla necesita al menos una columna	een tabel heeft minstens één kolom nodig
+Imagen no compatible	Afbeelding niet ondersteund
+elige antes un conector	selecteer eerst een verbinding
+elige antes una forma con relleno	selecteer eerst een vorm met vulling
+ese tamaño de página no vale	dat paginaformaat is ongeldig
+ya hay otra página con ese nombre	er is al een andere pagina met die naam
+elige antes una forma	selecteer eerst een vorm
+cada presentación personalizada necesita un nombre	elke aangepaste presentatie heeft een naam nodig
+ese sitio no vale	die plaats is ongeldig
+no es una línea	het is geen lijn
+hacen falta al menos dos puntos	er zijn minstens twee punten nodig
+esa forma no vale	die vorm is ongeldig
+para agrupar hacen falta dos formas o más	om te groeperen zijn twee of meer vormen nodig
+los marcadores de posición no se pueden agrupar	tijdelijke aanduidingen kunnen niet worden gegroepeerd
+son demasiados datos para copiar	er zijn te veel gegevens om te kopiëren
+las formas copiadas usan algo que no se puede pegar aquí	de gekopieerde vormen gebruiken iets wat hier niet kan worden geplakt
+formas demasiado anidadas, no visibles	vormen te diep genest, niet weergegeven
+hay demasiadas formas: no se ven todas	er zijn te veel vormen: niet alle worden weergegeven
+trazos a mano, no visibles	met de hand getekende streken, niet weergegeven
+SmartArt: se ven sus textos, no su forma	SmartArt: de tekst wordt weergegeven, niet de vorm
+objeto incrustado, no visible	ingesloten object, niet weergegeven
+la forma {} se ve como un rectángulo	de vorm {} wordt als rechthoek weergegeven
+lo que se escribe debe ser una sola palabra, sin espacios	wat u typt moet één woord zijn, zonder spaties
+ese reemplazo no vale	die vervanging is ongeldig
+no hay patrones de separación	er zijn geen afbreekpatronen
+catálogo sin versión	catalogus zonder versie
+catálogo: línea {} no válida	catalogus: ongeldige regel {}
+paquete no válido	ongeldig pakket
+el archivo es demasiado grande	het bestand is te groot
+la extensión tiene demasiados archivos	de extensie heeft te veel bestanden
+la extensión es demasiado grande	de extensie is te groot
+la extensión no contiene diccionarios	de extensie bevat geen woordenboeken
+no es una extensión de LibreOffice (.oxt) válida	het is geen geldige LibreOffice-extensie (.oxt)
+código de idioma no válido	ongeldige taalcode
+no es una carpeta de diccionarios	het is geen map met woordenboeken
+dirección no válida	ongeldig adres
+la descarga es más grande de lo esperado	de download is groter dan verwacht
+sin conexión: no se puede llegar al servidor de diccionarios	geen verbinding: de woordenboekserver is niet bereikbaar
+la descarga tardó demasiado o se quedó parada	de download duurde te lang of is vastgelopen
+conexión segura rechazada (certificado)	beveiligde verbinding geweigerd (certificaat)
+no se encuentra el programa curl para descargar	het programma curl, nodig om te downloaden, is niet gevonden
+{} no coincide con el catálogo: descarga dañada o cambiada	{} komt niet overeen met de catalogus: beschadigde of gewijzigde download
+{} es demasiado grande	{} is te groot
+{} está dañado	{} is beschadigd
+{} no es un archivo de diccionario válido	{} is geen geldig woordenboekbestand
+el servidor no tiene ese archivo ({})	de server heeft dat bestand niet ({})
+no se pudo descargar: {}	het kon niet worden gedownload: {}
+diccionario demasiado grande	woordenboek te groot
+diccionario dañado: {}	beschadigd woordenboek: {}
+no hay diccionario para {}	er is geen woordenboek voor {}
+codificación {} no admitida	codering {} niet ondersteund
+esa palabra no se puede añadir	dat woord kan niet worden toegevoegd
+no se ha podido guardar el diccionario personal: {}	het persoonlijke woordenboek kon niet worden opgeslagen: {}
+no hay corrector del sistema	er is geen spellingcontrole van het systeem
+corrector del sistema desactivado	spellingcontrole van het systeem uitgeschakeld
+el corrector del sistema falló	de spellingcontrole van het systeem is mislukt
+el corrector del sistema no responde	de spellingcontrole van het systeem reageert niet
+Windows no tiene corrector para {}	Windows heeft geen spellingcontrole voor {}
+Windows no tiene corrector ortográfico	Windows heeft geen spellingcontrole
+el diccionario de sinónimos está vacío	de synoniemenlijst is leeg
+el diccionario de sinónimos no dice su codificación	de synoniemenlijst vermeldt de codering niet
+entrada vacía	leeg item
+entrada no válida	ongeldig item
+la hoja no tiene celdas	het werkblad heeft geen cellen
+codificación no compatible para editar	codering niet ondersteund voor bewerken
+hoja no válida	ongeldig werkblad
+regla de formato condicional no compatible	regel voor voorwaardelijke opmaak niet ondersteund
+el CSV supera el tamaño de una hoja y se muestra cortado	de CSV is groter dan een werkblad en wordt afgekapt weergegeven
+El archivo es demasiado grande	Het bestand is te groot
+El incremento no vale	De toename is ongeldig
+Son demasiadas celdas: elige hasta dónde o pon un límite	Te veel cellen: selecteer tot waar of voer een eindwaarde in
+Son demasiadas celdas de una vez	Te veel cellen tegelijk
+La primera celda tiene que ser un número o una fecha	De eerste cel moet een getal of een datum zijn
+No se puede ordenar con celdas combinadas	Sorteren is niet mogelijk met samengevoegde cellen
+Elige al menos una columna	Selecteer minstens één kolom
+Quita antes el filtro	Verwijder eerst het filter
+Elige una sola columna	Selecteer één kolom
+No hay nada que separar con eso	Daarmee valt er niets te splitsen
+La hoja está protegida: estas celdas no se pueden cambiar	Het werkblad is beveiligd: deze cellen kunnen niet worden gewijzigd
+Esta celda es parte de una fórmula matricial y no se puede cambiar aquí	Deze cel maakt deel uit van een matrixformule en kan hier niet worden gewijzigd
+Las fórmulas matriciales de varias celdas no pueden ir en una tabla	Matrixformules over meerdere cellen kunnen niet in een tabel staan
+Las fórmulas matriciales no pueden ocupar celdas combinadas	Matrixformules kunnen geen samengevoegde cellen beslaan
+Un CSV no guarda fórmulas: guárdalo como Excel para usarlas	Een CSV bewaart geen formules: sla het op als Excel om ze te gebruiken
+No se puede ordenar con fórmulas matriciales que ocupan varias filas	Sorteren is niet mogelijk met matrixformules die meerdere rijen beslaan
+las fórmulas matriciales de «{}»	de matrixformules van “{}”
+metadatos no válidos	ongeldige metagegevens
+Las tablas dinámicas no se pueden cambiar aquí	Draaitabellen kunnen hier niet worden gewijzigd
+Es la cabecera de una tabla: para cambiarla usa «Ver con LibreOffice» o Excel	Dit is de kop van een tabel: gebruik “Openen met LibreOffice” of Excel om deze te wijzigen
+Una celda admite como mucho 32.767 caracteres	Een cel kan maximaal 32.767 tekens bevatten
+Hay fórmulas que usan estas celdas: no se pueden mover a otra hoja	Er zijn formules die deze cellen gebruiken: ze kunnen niet naar een ander werkblad worden verplaatst
+Estas fórmulas usan celdas de su hoja: cópialas en vez de moverlas	Deze formules gebruiken cellen van hun werkblad: kopieer ze in plaats van ze te verplaatsen
+Hay nombres, gráficos o reglas que usan estas celdas: no se pueden mover a otra hoja	Er zijn namen, diagrammen of regels die deze cellen gebruiken: ze kunnen niet naar een ander werkblad worden verplaatst
+Un CSV no guarda formatos: guárdalo como Excel para dárselos	Een CSV bewaart geen opmaak: sla het op als Excel om opmaak toe te voegen
+Selecciona varias celdas para combinarlas	Selecteer meerdere cellen om ze samen te voegen
+Las celdas de una tabla no se pueden combinar	De cellen van een tabel kunnen niet worden samengevoegd
+Al combinar solo quedaría el primer dato: vacía antes las demás celdas	Bij samenvoegen zou alleen de eerste waarde overblijven: maak eerst de andere cellen leeg
+La selección corta otras celdas combinadas	De selectie doorsnijdt andere samengevoegde cellen
+Excel no admite más de 255 caracteres ahí	Excel staat daar niet meer dan 255 tekens toe
+Es demasiado para inmovilizarlo	Dat is te veel om vast te zetten
+La comprobación ha fallado en {} y no se ha guardado nada	De controle is mislukt bij {} en er is niets opgeslagen
+el número de hojas	het aantal werkbladen
+Eso no es un gráfico	Dat is geen diagram
+este gráfico no se puede cambiar	dit diagram kan niet worden gewijzigd
+no se encuentra el gráfico	het diagram is niet gevonden
+No se sabe de dónde salen los datos de este gráfico: elige el rango	Het is niet bekend waar de gegevens van dit diagram vandaan komen: selecteer het bereik
+No hay una hoja «{}»	Er is geen werkblad “{}”
+Son de 1 a 500 elementos	Van 1 tot 500 items
+No hay ningún filtro	Er is geen filter
+El filtro de una tabla todavía no se puede cambiar aquí	Het filter van een tabel kan hier nog niet worden gewijzigd
+Un filtro lleva una o dos condiciones	Een filter heeft een of twee voorwaarden
+El porcentaje va de 1 a 100	Het percentage loopt van 1 tot 100
+Ese filtro no se sabe aplicar	Dat filter wordt niet ondersteund
+Esa columna está fuera del filtro	Die kolom valt buiten het filter
+Hay otra columna con un filtro especial (por color, por condición…) que aquí no se sabe aplicar	Een andere kolom heeft een speciaal filter (op kleur, op voorwaarde…) dat hier niet wordt ondersteund
+no existe la función {}	de functie {} bestaat niet
+{} todavía no se puede escribir en RustyOffice	{} kan nog niet worden getypt in RustyOffice
+la fórmula no está bien escrita	de formule is niet juist geschreven
+La celda de la fórmula tiene que tener una fórmula	De formulecel moet een formule bevatten
+La celda variable tiene que tener un valor, no una fórmula	De variabele cel moet een waarde bevatten, geen formule
+Escribe el valor buscado	Voer de doelwaarde in
+Elige los datos, con o sin títulos	Selecteer de gegevens, met of zonder koppen
+Son demasiadas columnas: elige como mucho 200	Te veel kolommen: selecteer er maximaal 200
+La fórmula no cambia con esa celda	De formule verandert niet met die cel
+La fórmula da error cerca de la solución	De formule geeft een fout in de buurt van de oplossing
+No se ha llegado a una solución tras muchos intentos	Na veel pogingen is er geen oplossing bereikt
+No se ha encontrado ningún valor que dé ese resultado	Er is geen waarde gevonden die dat resultaat geeft
+Escribe a dónde lleva el enlace	Voer in waar de koppeling naartoe gaat
+Escribe la celda o el nombre al que lleva	Voer de cel of de naam in waar de koppeling naartoe gaat
+Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Alleen koppelingen naar web (http, https), e-mail (mailto) of een plaats in de werkmap (#Blad!A1) zijn toegestaan
+Un CSV no guarda enlaces: guárdalo como Excel	Een CSV bewaart geen koppelingen: sla het op als Excel
+Escribe un nombre	Voer een naam in
+Un nombre admite como mucho 255 caracteres	Een naam kan maximaal 255 tekens bevatten
+Un nombre empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Een naam begint met een letter of “_” en bevat alleen letters, cijfers, “_” en punten
+Ese nombre se confunde con una celda o un valor	Die naam lijkt op een cel of een waarde
+Ese nombre está reservado	Die naam is gereserveerd
+Un CSV no guarda nombres: guárdalo como Excel	Een CSV bewaart geen namen: sla het op als Excel
+No existe esa hoja	Dat werkblad bestaat niet
+Escribe a qué se refiere el nombre	Voer in waarnaar de naam verwijst
+Ya hay un nombre así en ese ámbito	Er is al zo'n naam in die reikwijdte
+Ese nombre ya no existe	Die naam bestaat niet meer
+Esa celda no tiene comentario	Die cel heeft geen opmerking
+Un CSV no guarda comentarios: guárdalo como Excel	Een CSV bewaart geen opmerkingen: sla het op als Excel
+Es un comentario con respuestas: cámbialo en Excel	Deze opmerking heeft antwoorden: wijzig ze in Excel
+Esta hoja tiene un dibujo de notas que RustyOffice no sabe cambiar	Dit werkblad heeft een notitietekening die RustyOffice niet kan wijzigen
+Un CSV no guarda grupos: guárdalo antes como Excel	Een CSV bewaart geen groepen: sla het eerst op als Excel
+Como mucho se agrupan 7 niveles	Er kunnen maximaal 7 niveaus worden gegroepeerd
+Son demasiadas filas de una vez	Te veel rijen tegelijk
+Esas filas no están agrupadas	Die rijen zijn niet gegroepeerd
+Esas columnas no están agrupadas	Die kolommen zijn niet gegroepeerd
+Aquí no hay ningún grupo	Hier is geen groep
+No hay grupos que quitar	Er zijn geen groepen om te verwijderen
+Elige una tabla con títulos y al menos una fila de datos	Selecteer een tabel met koppen en minstens één gegevensrij
+Elige al menos una columna que totalizar	Selecteer minstens één kolom om te totaliseren
+Las columnas tienen que ser de la tabla	De kolommen moeten bij de tabel horen
+Salen más de {} grupos: ordena antes la tabla por esa columna	Er zouden meer dan {} groepen ontstaan: sorteer de tabel eerst op die kolom
+Escribe de 1 a 999 páginas de ancho o de alto	Voer 1 tot 999 pagina's breed of hoog in
+La escala va del 10 % al 400 %	De schaal loopt van 10 % tot 400 %
+Un CSV no guarda cómo se imprime: guárdalo como Excel	Een CSV bewaart geen afdrukinstellingen: sla het op als Excel
+Esas filas o columnas no existen	Die rijen of kolommen bestaan niet
+Ahí no puede empezar una página	Daar kan geen pagina beginnen
+Son demasiados saltos de página	Te veel pagina-einden
+No hay hojas	Er zijn geen werkbladen
+La tabla dinámica usa un campo que ya no está en el origen	De draaitabel gebruikt een veld dat niet meer in de bron staat
+La tabla dinámica saldría demasiado grande: pon menos campos en filas o columnas	De draaitabel zou te groot worden: gebruik minder velden in rijen of kolommen
+No se encuentra la tabla dinámica	De draaitabel is niet gevonden
+La tabla dinámica no tiene caché	De draaitabel heeft geen cache
+La tabla dinámica no dice dónde está	De draaitabel vermeldt niet waar deze staat
+Ahí no hay ninguna tabla dinámica	Daar is geen draaitabel
+Elige un elemento de las filas o de las columnas	Selecteer een item van de rijen of kolommen
+La tabla dinámica no cabe ahí	De draaitabel past daar niet
+La tabla dinámica no puede pisar sus datos de origen	De draaitabel kan de eigen brongegevens niet overschrijven
+Ahí ya hay otra tabla dinámica	Daar staat al een andere draaitabel
+Ahí hay una tabla o celdas combinadas: elige otro sitio	Daar staan een tabel of samengevoegde cellen: kies een andere plaats
+El sitio de la tabla dinámica no está vacío: elige otra celda	De plaats voor de draaitabel is niet leeg: kies een andere cel
+Guarda antes el CSV como Excel para hacer tablas dinámicas	Sla de CSV eerst op als Excel om draaitabellen te maken
+Ese elemento no tiene más detalle	Dat item heeft geen verdere details
+La hoja de origen ya no existe	Het bronwerkblad bestaat niet meer
+El origen de la tabla dinámica ya no existe	De bron van de draaitabel bestaat niet meer
+El origen de la tabla dinámica no es un rango	De bron van de draaitabel is geen bereik
+El origen necesita una fila de títulos y al menos una de datos	De bron heeft een koprij en minstens één gegevensrij nodig
+El origen tiene demasiadas columnas	De bron heeft te veel kolommen
+Cada columna del origen necesita un título distinto en su primera fila	Elke bronkolom heeft een andere kop in de eerste rij nodig
+Pon al menos un campo en filas, columnas o valores	Plaats minstens één veld in rijen, kolommen of waarden
+La tabla dinámica no dice de dónde salen sus datos	De draaitabel vermeldt niet waar de gegevens vandaan komen
+Un valor de la tabla dinámica usa un campo que no existe	Een waarde van de draaitabel gebruikt een veld dat niet bestaat
+Esta tabla dinámica usa una función que no se conoce aquí	Deze draaitabel gebruikt een functie die hier niet bekend is
+Esta tabla dinámica {}: no se puede rehacer aquí	Deze draaitabel {}: opnieuw opbouwen is hier niet mogelijk
+toma sus datos de fuera del libro	haalt gegevens van buiten de werkmap
+no coincide con los títulos de su origen	komt niet overeen met de koppen van de bron
+enseña los valores como porcentajes o diferencias	toont de waarden als percentages of verschillen
+está vacía	is leeg
+La contraseña no es correcta	Het wachtwoord is onjuist
+Esta protección usa un cifrado que RustyOffice no conoce: quítala en Excel o Calc	Deze beveiliging gebruikt een versleuteling die RustyOffice niet kent: verwijder deze in Excel of Calc
+Un CSV no se puede proteger	Een CSV kan niet worden beveiligd
+La hoja ya está protegida	Het werkblad is al beveiligd
+La estructura del libro ya está protegida	De werkmapstructuur is al beveiligd
+La estructura del libro está protegida	De werkmapstructuur is beveiligd
+controles u objetos incrustados no visibles	ingesloten besturingselementen of objecten niet weergegeven
+no se pudieron leer las imágenes y gráficos	de afbeeldingen en diagrammen konden niet worden gelezen
+flechas y líneas no visibles	pijlen en lijnen niet weergegeven
+formato de número no reconocido	onbekende getalopmaak
+no se pudieron leer todos los textos	niet alle teksten konden worden gelezen
+hoja demasiado grande: se muestra incompleta	werkblad te groot: onvolledig weergegeven
+hoja dañada, se muestra lo que se pudo leer ({})	beschadigd werkblad, wat kon worden gelezen wordt weergegeven ({})
+{} fórmulas sin resultado guardado, calculadas al abrir	{} formules zonder opgeslagen resultaat, berekend bij het openen
+{} fórmulas sin resultado guardado: se muestra la fórmula	{} formules zonder opgeslagen resultaat: de formule wordt weergegeven
+Imagen dañada	Beschadigde afbeelding
+Grupo de formas	Groep vormen
+{} no visible	{} niet weergegeven
+Rango no válido	Ongeldig bereik
+Esta hoja tiene notas que RustyOffice no sabe mover	Dit werkblad heeft notities die RustyOffice niet kan verplaatsen
+Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Te veel losse groepen rijen: sorteer eerst op die kolom, of verwijder het filter
+En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	In een CSV kunnen nog geen rijen worden ingevoegd of verwijderd: sla het op als Excel
+Son demasiadas de una vez	Te veel tegelijk
+La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Het werkblad is beveiligd: er zijn beveiligde cellen in wat zou worden verwijderd
+No cabe en la hoja	Het past niet op het werkblad
+Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Verwijder eerst het filter: bij gefilterde kolommen kunnen daarbinnen geen kolommen worden ingevoegd of verwijderd
+El nombre de la hoja debe tener entre 1 y 31 caracteres	De naam van het werkblad moet 1 tot 31 tekens lang zijn
+El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	De naam van het werkblad mag geen [ ] : * ? / \\ bevatten en niet met een apostrof beginnen of eindigen
+Ya hay una hoja con ese nombre	Er is al een werkblad met die naam
+Un CSV solo tiene una hoja, sin nombre propio	Een CSV heeft maar één werkblad, zonder eigen naam
+Un CSV solo tiene una hoja: guárdalo como Excel para añadir más	Een CSV heeft maar één werkblad: sla het op als Excel om er meer toe te voegen
+Un CSV solo tiene una hoja	Een CSV heeft maar één werkblad
+El libro necesita al menos una hoja a la vista	De werkmap heeft minstens één zichtbaar werkblad nodig
+El libro tiene tablas dinámicas: esta operación no se puede hacer aquí	De werkmap heeft draaitabellen: deze bewerking is hier niet mogelijk
+{}: esta operación no se puede hacer aquí	{}: deze bewerking is hier niet mogelijk
+Movería una tabla dinámica	Er zou een draaitabel worden verplaatst
+Cortaría una fórmula matricial	Er zou een matrixformule worden doorgesneden
+Rompería una tabla	Er zou een tabel worden verbroken
+estilos dañados	beschadigde stijlen
+El libro ya tiene demasiados formatos distintos	De werkmap heeft al te veel verschillende opmaken
+No hay ningún estilo «{}»	Er is geen stijl “{}”
+Un CSV no guarda colores	Een CSV bewaart geen kleuren
+Esta hoja tiene contraseña	Dit werkblad heeft een wachtwoord
+Un CSV no guarda el área de impresión	Een CSV bewaart het afdrukbereik niet
+Son demasiados trozos de validación	Te veel losse delen met geldigheidsregels
+la hoja «{}»	het werkblad “{}”
+no se pudieron leer {}	{} konden niet worden gelezen
+los estilos	de stijlen
+las listas	de lijsten
+los ajustes	de instellingen
+las notas	de notities
+Conector con flecha	Verbinding met pijl
+Sin transición	Geen overgang
+la celda {}{} de «{}»	de cel {}{} van “{}”
+no se encuentra la fila	de rij is niet gevonden
+El formato de los campos de combinación no se guarda en ODT.	De opmaak van samenvoegvelden wordt niet in ODT opgeslagen.
+los sonidos que están fuera del archivo no se convierten	geluiden buiten het bestand worden niet geconverteerd
+ese efecto no es una trayectoria	dat effect is geen bewegingspad
+Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	Er zouden samengevoegde cellen worden doorgesneden: splits ze eerst of selecteer de volledige breedte
+La primera celda está vacía: no hay nada que continuar	De eerste cel is leeg: er is niets om voort te zetten
+Movería una fórmula matricial	Er zou een matrixformule worden verplaatst
+No hay nada que copiar	Er is niets om te kopiëren
+No se pueden copiar a la vez rangos que no comparten filas ni columnas	Bereiken zonder gemeenschappelijke rijen of kolommen kunnen niet tegelijk worden gekopieerd
+Quita antes el filtro: con filas filtradas no se pueden mover celdas	Verwijder eerst het filter: bij gefilterde rijen kunnen geen cellen worden verplaatst
+Son demasiados grupos de filas o columnas sueltas de una vez	Te veel losse groepen rijen of kolommen tegelijk
+Son demasiados rangos sueltos de una vez	Te veel losse bereiken tegelijk
+Un CSV no guarda formatos: guárdalo como Excel	Een CSV bewaart geen opmaak: sla het op als Excel
+Rompería una tabla: esta operación no se puede hacer aquí	Er zou een tabel worden verbroken: deze bewerking is hier niet mogelijk
+Lo copiado no tiene comentarios	De gekopieerde inhoud heeft geen opmerkingen
+Lo copiado no tiene validación	De gekopieerde inhoud heeft geen geldigheidsregels
+Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o los valores	Te veel opmerkingen of geldigheidsregels tegelijk: plak alleen de formules of de waarden
+elige antes varias celdas de la tabla	selecteer eerst meerdere cellen van de tabel
+esta tabla no tiene celdas	deze tabel heeft geen cellen
+la tabla sería demasiado grande	de tabel zou te groot worden
+no existe esa celda	die cel bestaat niet
+la diapositiva ya tiene demasiados comentarios	de dia heeft al te veel opmerkingen
+los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	de opmerkingen op deze dia zijn PowerPoint-gesprekken: hier kunnen ze alleen worden gelezen
+ese recorte no vale	die bijsnijding is ongeldig
+esto no se puede cambiar en lo elegido	dit kan in de selectie niet worden gewijzigd
+elige antes una forma con texto	selecteer eerst een vorm met tekst
+el vídeo y el sonido ya usan el clic para reproducirse	video en geluid gebruiken de klik al om af te spelen
+no existe esa acción	die actie bestaat niet
+solo se admiten direcciones web y de correo	alleen web- en e-mailadressen zijn toegestaan
+no es un gráfico	het is geen diagram
+No hay esa hoja	Dat werkblad bestaat niet
+Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Een koersdiagram heeft drie kolommen nodig (hoogste, laagste en slotkoers) of vier (openings-, hoogste, laagste en slotkoers)
+Columnas y líneas	Kolommen en lijnen
+Escribe aquí	Typ hier
+aquí no cabe un campo	hier past geen veld
+aquí no se puede escribir	hier kunt u niet typen
+el documento está protegido: solo se pueden rellenar sus campos	het document is beveiligd: alleen de velden kunnen worden ingevuld
+elige un valor de la lista	kies een waarde uit de lijst
+en una casilla no se escribe: púlsala	in een selectievakje typt u niet: klik erop
+esa opción no está en la lista	die optie staat niet in de lijst
+ese campo es de otro tipo	dat veld is van een ander type
+ese campo está bloqueado	dat veld is vergrendeld
+ese campo no se puede cambiar aquí	dat veld kan hier niet worden gewijzigd
+los campos antiguos se rellenan, pero no se cambian aquí	oude velden kunnen worden ingevuld, maar hier niet gewijzigd
+no se encuentra el campo	het veld is niet gevonden
+ya hay un campo aquí	er is hier al een veld
+ese documento está vacío	dat document is leeg
+No hay fuentes en el documento.	Er zijn geen bronnen in het document.
+elige una fuente	kies een bron
+esa fuente ya no está	die bron is er niet meer
+la fuente necesita un nombre corto	de bron heeft een korte naam nodig
+no hay fuentes	er zijn geen bronnen
+No hay títulos: usa los estilos Título 1, 2 o 3.	Er zijn geen koppen: gebruik de stijlen Kop 1, 2 of 3.
+ahí no se puede soltar	daar kan het niet worden neergezet
+esa selección no se puede arrastrar: córtala y pégala	die selectie kan niet worden gesleept: knip en plak deze
+esa leyenda no tiene texto	dat bijschrift heeft geen tekst
+ese párrafo está vacío	die alinea is leeg
+ese párrafo no tiene número	die alinea heeft geen nummer
+eso a lo que apunta la referencia ya no está	waar de verwijzing naar wijst, is er niet meer
+el documento ha cambiado mientras se leía el otro: repítelo	het document is gewijzigd terwijl het andere werd gelezen: probeer het opnieuw
+esas columnas no caben en la página	die kolommen passen niet op de pagina
+esto va en el texto del documento	dit hoort in de tekst van het document
+la selección pasa de una sección a otra	de selectie loopt van de ene sectie naar de andere
+la tabla ya tiene todas las columnas que caben	de tabel heeft al het maximale aantal kolommen
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	Bibliografische bronnen die niet worden geciteerd, worden niet in ODT opgeslagen.
+una forma no se encontró	een vorm is niet gevonden
+el documento tiene demasiadas formas: no se ven todas	het document heeft te veel vormen: niet alle worden weergegeven
+El libro de Excel está dañado.	De Excel-werkmap is beschadigd.
+No es un libro binario de Excel.	Het is geen binaire Excel-werkmap.
+las tablas con formato quedan como celdas normales	opgemaakte tabellen worden gewone cellen
+las tablas dinámicas quedan como celdas normales	draaitabellen worden gewone cellen
+esa curva no vale	die curve is ongeldig
+esa forma no se puede convertir en curva	die vorm kan niet worden omgezet in een curve
+hacen falta dos formas o más	er zijn twee of meer vormen nodig
+la forma no tiene contorno	de vorm heeft geen omtrek
+no queda nada: las formas tienen que ser cerradas y tocarse	er blijft niets over: de vormen moeten gesloten zijn en elkaar raken
+solo se pueden combinar formas, no imágenes, tablas ni grupos	alleen vormen kunnen worden gecombineerd, geen afbeeldingen, tabellen of groepen
+esas formas tienen demasiados puntos	die vormen hebben te veel punten
+el patrón está dañado	het model is beschadigd
+es demasiado para traerlo aquí	het is te veel om hierheen te halen
+hace falta un nombre	er is een naam nodig
+hay diapositivas que lo usan: dales antes otro diseño	sommige dia's gebruiken deze: geef ze eerst een andere lay-out
+no existe ese patrón	dat model bestaat niet
+no hay diapositivas que traer	er zijn geen dia's om over te nemen
+tendría demasiadas diapositivas para editarla	er zouden te veel dia's zijn om te bewerken
+tiene que quedar al menos uno	er moet er minstens één overblijven
+esa forma no puede tener puntos de adhesión	die vorm kan geen lijmpunten hebben
+esa forma ya tiene demasiados puntos de adhesión	die vorm heeft al te veel lijmpunten
+no caben más guías	er passen geen hulplijnen meer bij
+esas diapositivas no tienen título	die dia's hebben geen titel
+la diapositiva es demasiado pequeña	de dia is te klein
+no hay imágenes	er zijn geen afbeeldingen
+alguna hoja de gráfico no se pudo leer	een diagramblad kon niet worden gelezen
+alguna validación de datos no se traduce	een geldigheidsregel wordt niet omgezet
+algún formato condicional no se traduce	een voorwaardelijke opmaak wordt niet omgezet
+algún gráfico no se pudo leer	een diagram kon niet worden gelezen
+algunas barras de error de los gráficos no se traducen	sommige foutbalken van de diagrammen worden niet omgezet
+hay demasiadas imágenes: algunas no se ven	er zijn te veel afbeeldingen: sommige worden niet weergegeven
+los controles no se traducen	besturingselementen worden niet omgezet
+El archivo de texto es demasiado grande para abrirlo aquí.	Het tekstbestand is te groot om hier te openen.
+la numeración de las listas pasa a ser de números	lijstnummering wordt gewone nummering met cijfers
+las celdas combinadas y las tablas dentro de otras quedan separadas	samengevoegde cellen en tabellen binnen andere tabellen worden gesplitst
+las imágenes, los dibujos y las ecuaciones no se guardan en este formato	afbeeldingen, tekeningen en formules worden niet in deze indeling opgeslagen
+las notas quedan como texto al final y los comentarios no se guardan	noten worden tekst aan het einde en opmerkingen worden niet opgeslagen
+los colores y otros formatos del texto no se guardan	kleuren en andere tekstopmaak worden niet opgeslagen
+los encabezados, los pies y los saltos de página no se guardan	kopteksten, voetteksten en pagina-einden worden niet opgeslagen
+tiene caracteres que no existen en la codificación que tenía: se guarda en UTF-8	het bevat tekens die niet in de oorspronkelijke codering bestaan: het wordt opgeslagen in UTF-8
+un archivo de texto solo guarda el texto, sin formato ni tablas	een tekstbestand bewaart alleen de tekst, zonder opmaak of tabellen
+Al guardar esta página web, las listas y los títulos de dentro de las tablas quedan como texto.	Bij het opslaan van deze webpagina worden lijsten en koppen in tabellen gewone tekst.
+Al guardar esta página web, sus elementos pierden las clases, los identificadores y los estilos propios.	Bij het opslaan van deze webpagina verliezen de elementen hun klassen, id's en eigen stijlen.
+El filtro que una tabla dinámica pone a su origen no se conserva al guardar.	Het filter dat een draaitabel op de bron toepast, wordt bij het opslaan niet bewaard.
+El origen de una tabla dinámica ya no existe: se ve como datos normales y no se conserva al guardar.	De bron van een draaitabel bestaat niet meer: deze wordt als gewone gegevens weergegeven en bij het opslaan niet bewaard.
+Hay demasiadas tablas dinámicas: algunas se ven como datos normales y no se conservan al guardar.	Er zijn te veel draaitabellen: sommige worden als gewone gegevens weergegeven en bij het opslaan niet bewaard.
+Los grupos de una tabla dinámica no se entienden: se ve como datos normales y no se conserva al guardar.	De groepen van een draaitabel worden niet begrepen: deze wordt als gewone gegevens weergegeven en bij het opslaan niet bewaard.
+Una tabla dinámica no se entiende: se ve como datos normales y no se conserva al guardar.	Een draaitabel wordt niet begrepen: deze wordt als gewone gegevens weergegeven en bij het opslaan niet bewaard.
+Una tabla dinámica toma sus datos de fuera del libro: se ve como datos normales y no se conserva al guardar.	Een draaitabel haalt gegevens van buiten de werkmap: deze wordt als gewone gegevens weergegeven en bij het opslaan niet bewaard.
+Una tabla dinámica usa un campo que ya no está en su origen: se ve como datos normales y no se conserva al guardar.	Een draaitabel gebruikt een veld dat niet meer in de bron staat: deze wordt als gewone gegevens weergegeven en bij het opslaan niet bewaard.
+Una tabla dinámica usa una función que Excel no tiene (como la mediana): al guardar queda como suma.	Een draaitabel gebruikt een functie die Excel niet heeft (zoals de mediaan): bij het opslaan wordt dit een som.
+El origen de una tabla dinámica ya no existe: en ODS se guarda como datos normales.	De bron van een draaitabel bestaat niet meer: in ODS wordt deze als gewone gegevens opgeslagen.
+Los campos calculados de una tabla dinámica no se guardan en ODS.	De berekende velden van een draaitabel worden niet in ODS opgeslagen.
+Los filtros por etiqueta o por valor de una tabla dinámica no se guardan en ODS.	De label- en waardefilters van een draaitabel worden niet in ODS opgeslagen.
+Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guardan tal cual.	Een draaitabel toont de waarden op een manier die ODS niet kent: ze worden ongewijzigd opgeslagen.
+Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Een draaitabel is beschadigd: in ODS wordt deze als gewone gegevens opgeslagen.
+Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Een draaitabel haalt gegevens van buiten de werkmap: in ODS wordt deze als gewone gegevens opgeslagen.
+Alguna forma de dibujo no se guarda en ODT.	Een tekenvorm wordt niet in ODT opgeslagen.
+Alguna forma de un grupo no se guarda en ODT.	Een vorm uit een groep wordt niet in ODT opgeslagen.
+Alguna forma de dibujo no se ve.	Een tekenvorm wordt niet weergegeven.
+El documento tiene demasiadas formas: algunas no se ven.	Het document heeft te veel vormen: sommige worden niet weergegeven.
+Algún dibujo de LibreOffice no se ve.	Een LibreOffice-tekening wordt niet weergegeven.
+Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Sommige meervoudige bewerkingen kunnen niet worden omgezet: de laatste waarde blijft behouden.
+Los grupos de formas de Excel no se guardan en ODS.	Groepen Excel-vormen worden niet in ODS opgeslagen.
+El número de intervalos va de 1 a 1000	Het aantal intervallen loopt van 1 tot 1000
+El periodo va de 2 a la cantidad de números	De periode loopt van 2 tot het aantal getallen
+Hacen falta al menos dos columnas con varios números	Er zijn minstens twee kolommen met meerdere getallen nodig
+Hacen falta al menos dos filas y dos columnas con números	Er zijn minstens twee rijen en twee kolommen met getallen nodig
+Hacen falta al menos dos números en cada columna	Er zijn minstens twee getallen per kolom nodig
+Hacen falta más filas con datos que variables	Er zijn meer rijen met gegevens dan variabelen nodig
+Los datos no varían: no hay nada que comparar	De gegevens variëren niet: er is niets om te vergelijken
+No hay números en esas celdas	Er staan geen getallen in die cellen
+Un CSV solo tiene una hoja: guárdalo como Excel u ODS	Een CSV heeft maar één werkblad: sla het op als Excel of ODS
+«{}» no varía o depende de las otras variables	“{}” varieert niet of hangt af van de andere variabelen
+Añade al menos un rango de datos	Voeg minstens één gegevensbereik toe
+Desviación estándar de la población	Standaardafwijking van de populatie
+El resultado no cabe en la hoja	Het resultaat past niet op het werkblad
+El resultado taparía los datos: elige otro sitio	Het resultaat zou de gegevens bedekken: kies een andere plaats
+En {} solo hay títulos	In {} staan alleen koppen
+Hay demasiadas celdas con el mismo título para enlazarlas	Te veel cellen hebben dezelfde kop om ze te koppelen
+No hay datos que consolidar	Er zijn geen gegevens om te consolideren
+Son demasiadas celdas para consolidar	Te veel cellen om te consolideren
+Varianza de la población	Variantie van de populatie
+Ahí ya hay una fórmula matricial u otras operaciones múltiples	Daar staat al een matrixformule of een andere meervoudige bewerking
+Elige también la fila y la columna con los valores y las fórmulas	Selecteer ook de rij en de kolom met de waarden en de formules
+Indica al menos una celda de entrada	Geef minstens één invoercel op
+La fórmula tiene que estar en la esquina de arriba a la izquierda	De formule moet in de linkerbovenhoek staan
+Las celdas de entrada tienen que estar fuera de la tabla	De invoercellen moeten buiten de tabel staan
+Las celdas de entrada tienen que tener valores, no fórmulas	De invoercellen moeten waarden bevatten, geen formules
+Las dos celdas de entrada no pueden ser la misma	De twee invoercellen kunnen niet dezelfde zijn
+Las fórmulas tienen que estar en la primera columna	De formules moeten in de eerste kolom staan
+Las fórmulas tienen que estar en la primera fila	De formules moeten in de eerste rij staan
+No hay operaciones múltiples en esas celdas	Er zijn geen meervoudige bewerkingen in die cellen
+Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Een CSV bewaart geen meervoudige bewerkingen: sla het op als Excel of ODS
+Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Een andere kolom heeft een speciaal filter (op datum, boven het gemiddelde…) dat hier niet wordt ondersteund
+Debajo de los títulos de los criterios tiene que haber condiciones	Onder de koppen van de criteria moeten voorwaarden staan
+La copia no puede caer encima de los datos	De kopie mag niet over de gegevens vallen
+Los títulos de los criterios tienen que ser los de los datos	De koppen van de criteria moeten die van de gegevens zijn
+No cabe en la hoja a partir de esa celda	Het past vanaf die cel niet op het werkblad
+El escenario está vacío	Het scenario is leeg
+Escribe un nombre para el escenario	Voer een naam in voor het scenario
+La hoja no tiene escenarios	Het werkblad heeft geen scenario's
+Ya hay demasiados escenarios	Er zijn al te veel scenario's
+Un escenario guarda entre 1 y {} celdas	Een scenario bewaart 1 tot {} cellen
+{} tiene una fórmula: un escenario guarda valores	{} bevat een formule: een scenario bewaart waarden
+Eso no es una forma	Dat is geen vorm
+Un CSV no guarda formas: guárdalo como Excel u ODS	Een CSV bewaart geen vormen: sla het op als Excel of ODS
+Ya hay demasiados objetos en la hoja	Er staan al te veel objecten op het werkblad
+Con los valores de ahora la fórmula da error: empieza con otros	Met de huidige waarden geeft de formule een fout: begin met andere
+Con números enteros el modelo tiene que ser lineal	Met gehele getallen moet het model lineair zijn
+El modelo no es lineal: elige el método no lineal	Het model is niet lineair: kies de niet-lineaire methode
+Indica las celdas que pueden cambiar	Geef de cellen op die mogen veranderen
+La celda objetivo tiene que tener una fórmula	De doelcel moet een formule bevatten
+La solución está vacía	De oplossing is leeg
+Las celdas que cambian tienen que tener valores, no fórmulas	De veranderende cellen moeten waarden bevatten, geen formules
+Los dos lados de una condición tienen que tener las mismas celdas	Beide zijden van een voorwaarde moeten evenveel cellen hebben
+No hay límite: el resultado puede ser tan grande como se quiera	Er is geen limiet: het resultaat kan willekeurig groot worden
+No hay ningún valor que cumpla todas las condiciones	Geen enkele waarde voldoet aan alle voorwaarden
+No se han encontrado valores que cumplan todas las condiciones	Er zijn geen waarden gevonden die aan alle voorwaarden voldoen
+Se tarda demasiado en encontrar la solución	Het duurt te lang om de oplossing te vinden
+Solo pueden ser enteras o binarias las celdas que cambian	Alleen de veranderende cellen kunnen geheel of binair zijn
+Hay {} celdas para {} filas y {} columnas de datos	Er zijn {} cellen voor {} rijen en {} kolommen met gegevens
+Los minigráficos van en una fila o en una columna de celdas	Sparklines staan in een rij of een kolom van cellen
+No hay minigráficos en esas celdas	Er zijn geen sparklines in die cellen
+Para una sola celda, los datos tienen que ser una fila o una columna	Voor één cel moeten de gegevens een rij of een kolom zijn
+Son demasiados minigráficos	Te veel sparklines
+no se puede escribir	kan niet worden geschreven
+Un CSV solo guarda valores: guárdalo como Excel u ODS	Een CSV bewaart alleen waarden: sla het op als Excel of ODS
+las formas libres se ven como rectángulos	vrije vormen worden als rechthoeken weergegeven
+el grupo está girado: no se puede desagrupar	de groep is gedraaid: de groepering kan niet worden opgeheven
+el grupo está vacío	de groep is leeg
+el grupo tiene dentro algo que no se puede sacar	de groep bevat iets wat er niet uit kan worden gehaald
+elige varios objetos con Mayús y un clic en cada uno	selecteer meerdere objecten door er met Shift op te klikken
+eso no es un grupo	dat is geen groep
+los objetos en línea con el texto no se agrupan: elige antes otro ajuste	objecten in de tekstregel kunnen niet worden gegroepeerd: kies eerst een andere omloop
+los objetos tienen que estar en el mismo texto	de objecten moeten in dezelfde tekst staan
+solo se agrupan formas e imágenes	alleen vormen en afbeeldingen kunnen worden gegroepeerd
+ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	daar is een verborgen of beveiligde sectie: geef deze eerst weer of hef de beveiliging op
+aquí no se puede poner una sección	hier kan geen sectie worden geplaatst
+el texto está en una sección protegida	de tekst staat in een beveiligde sectie
+esa sección ya no está	die sectie is er niet meer
+la sección necesita un nombre	de sectie heeft een naam nodig
+la selección corta un índice o un campo: cógelo entero	de selectie doorsnijdt een index of een veld: selecteer het in zijn geheel
+la selección no está en un solo texto	de selectie staat niet in één tekst
+ya hay una sección con ese nombre	er is al een sectie met die naam
+dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	binnen een benoemde sectie past geen sectie-einde: plaats het ervoor of erna
+lo que hay en las secciones ocultas no se guarda	de inhoud van verborgen secties wordt niet opgeslagen
+La contraseña de las secciones protegidas no se conserva.	Het wachtwoord van beveiligde secties wordt niet bewaard.
+Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Secties die aan een ander bestand zijn gekoppeld, worden met hun inhoud opgeslagen, zonder de koppeling.
+Las secciones que se ocultan con una condición se quedan como están ahora.	Secties die door een voorwaarde worden verborgen, blijven zoals ze nu zijn.
+Las notas que se numeran por capítulo se cuentan por sección.	Noten die per hoofdstuk zijn genummerd, worden per sectie geteld.
+no es un estilo de Fontwork	het is geen Fontwork-stijl
+esta forma no tiene texto	deze vorm heeft geen tekst
+el PDF es demasiado grande	de PDF is te groot
+el PDF estaba dañado y se ha leído como se ha podido	de PDF was beschadigd en is zo goed mogelijk gelezen
+el PDF está dañado: {}	de PDF is beschadigd: {}
+el PDF está protegido con contraseña	de PDF is beveiligd met een wachtwoord
+el PDF usa algo que no se puede leer: {}	de PDF gebruikt iets wat niet kan worden gelezen: {}
+las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	de pagina's van de PDF hebben verschillende formaten en hebben allemaal het grootste gekregen
+alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	een pagina van de PDF is groter dan een tekening toestaat en past er niet helemaal in
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	sommige letters van de PDF worden met een geïnstalleerd lettertype weergegeven in plaats van het eigen
+algunos degradados y tramas del PDF se convierten en colores lisos	sommige kleurverlopen en patronen van de PDF worden effen kleuren
+algunos recortes del PDF son aproximados	sommige uitsneden van de PDF zijn bij benadering
+no es un archivo PDF	het is geen PDF-bestand
+una parte del contenido del PDF no se ha podido leer	een deel van de inhoud van de PDF kon niet worden gelezen
+una página del PDF tiene demasiados objetos: se han dejado algunos fuera	een pagina van de PDF heeft te veel objecten: sommige zijn weggelaten
+algunas imágenes del PDF no se han podido leer	sommige afbeeldingen van de PDF konden niet worden gelezen
+las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	JPEG 2000-, JBIG2- en faxafbeeldingen van de PDF worden niet geïmporteerd
+falta el catálogo del documento	de catalogus van het document ontbreekt
+no tiene páginas	het heeft geen pagina's
+un cifrado distinto del estándar	een andere versleuteling dan de standaard
+el PDF es demasiado grande o complejo: se ha dejado fuera una parte	de PDF is te groot of te complex: een deel is weggelaten
+algunas imágenes del PDF se han guardado con menos resolución para que quepan	sommige afbeeldingen van de PDF zijn met een lagere resolutie opgeslagen zodat ze passen
+hay datos antes del principio del PDF	er staan gegevens vóór het begin van de PDF
+la tabla de referencias cruzadas está rota	de kruisverwijzingstabel is beschadigd
+no hay tabla de referencias cruzadas	er is geen kruisverwijzingstabel
+un PDF cifrado no se puede firmar todavía	een versleutelde PDF kan nog niet worden ondertekend
+firmarlo cambiaría lo que cubren las firmas anteriores	ondertekenen zou wijzigen wat de eerdere handtekeningen dekken
+Es la cabecera de una tabla: escribe un nombre de columna	Dit is de kop van een tabel: voer een kolomnaam in
+El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Een tabelnaam begint met een letter of “_” en bevat alleen letters, cijfers, “_” en punten
+El nuevo rango tiene que tocar la tabla	Het nieuwe bereik moet de tabel overlappen
+En ese rango hay otra tabla, una tabla dinámica o celdas combinadas	In dat bereik staat een andere tabel, een draaitabel of samengevoegde cellen
+Esa columna está fuera de la tabla	Die kolom valt buiten de tabel
+Esa columna no es de la tabla	Die kolom hoort niet bij de tabel
+Esa tabla ya no existe	Die tabel bestaat niet meer
+Esas celdas ya son parte de una tabla	Die cellen maken al deel uit van een tabel
+Ese estilo de tabla no existe	Die tabelstijl bestaat niet
+Ese filtro no se sabe aplicar a una tabla	Dat filter kan niet op een tabel worden toegepast
+Hay otra columna con un filtro especial que aquí no se sabe aplicar	Een andere kolom heeft een speciaal filter dat hier niet wordt ondersteund
+La fila de títulos de la tabla tiene que seguir en su sitio	De koprij van de tabel moet blijven waar deze is
+La tabla necesita su fila de títulos y al menos una de datos	De tabel heeft een koprij en minstens één gegevensrij nodig
+La tabla no cabe en la hoja	De tabel past niet op het werkblad
+La tabla no tiene botones de filtro	De tabel heeft geen filterknoppen
+No cabe una fila más en la hoja	Er past geen rij meer op het werkblad
+Un CSV no guarda tablas: guárdalo como Excel u ODS	Een CSV bewaart geen tabellen: sla het op als Excel of ODS
+Una tabla no puede estar encima de una tabla dinámica	Een tabel kan niet over een draaitabel heen staan
+Una tabla no puede tener celdas combinadas: sepáralas antes	Een tabel kan geen samengevoegde cellen bevatten: splits ze eerst
+Una tabla no puede tener fórmulas matriciales de varias celdas	Een tabel kan geen matrixformules over meerdere cellen bevatten
+Ya hay una tabla o un nombre que se llama así	Er is al een tabel of een naam die zo heet
+La tabla dinámica no tiene ningún valor que dibujar	De draaitabel heeft geen waarde om weer te geven in een diagram
+La tabla dinámica no tiene nombre	De draaitabel heeft geen naam
+El factor va de 0 a 1	De factor loopt van 0 tot 1
+El periodo va de 1 a la cantidad de filas	De periode loopt van 1 tot het aantal rijen
+Estadístico z	z-waarde
+Ji cuadrado crítico al 5 %	Kritieke chi-kwadraat bij 5 %
+La muestra tiene que ser más pequeña que los datos	De steekproef moet kleiner zijn dan de gegevens
+Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	De aantallen kunnen niet negatief zijn, en elke rij en kolom moet er een hebben
+Prueba ji cuadrado de independencia	Chi-kwadraattoets voor onafhankelijkheid
+Prueba z de dos medias	z-toets voor twee gemiddelden
+z crítico de dos colas al 5 %	Tweezijdige kritieke z bij 5 %
+z crítico de una cola al 5 %	Eenzijdige kritieke z bij 5 %
+El número de la primera página va de 1 a 9999	Het nummer van de eerste pagina loopt van 1 tot 9999
+Hay celdas con letras de varios formatos: no se cambian aquí	Er zijn cellen met letters in verschillende opmaken: die worden hier niet gewijzigd
+Hay fórmulas que no se han podido calcular	Sommige formules konden niet worden berekend
+La hoja no tiene comentarios	Het werkblad heeft geen opmerkingen
+No hay títulos que sirvan de nombre	Er zijn geen koppen die als naam kunnen dienen
+Selecciona los datos junto con sus títulos	Selecteer de gegevens samen met de koppen
+Son demasiados comentarios de una vez	Te veel opmerkingen tegelijk
+Son demasiados nombres de una vez	Te veel namen tegelijk
+Esa hoja no se ha podido leer entera	Dat werkblad kon niet volledig worden gelezen
+Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	De twee werkmappen tellen datums vanaf verschillende dagen: ze kunnen niet worden samengevoegd
+La hoja tiene una tabla dinámica: no se puede duplicar	Het werkblad heeft een draaitabel: het kan niet worden gedupliceerd
+las celdas elegidas no forman un rectángulo	de geselecteerde cellen vormen geen rechthoek
+lo copiado tiene más columnas de las que quedan en la tabla	de gekopieerde inhoud heeft meer kolommen dan er in de tabel over zijn
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	een object in de tekstregel bedekt geen andere objecten: wijzig eerst de omloop
+ahí cambia la sección: no se puede mover al otro lado	daar wisselt de sectie: verplaatsen naar de andere kant is niet mogelijk
+elige los párrafos que quieres ordenar	selecteer de alinea's die u wilt sorteren
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	selecteer opeenvolgende alinea's, binnen één cel of tekstvak
+elige solo párrafos, sin tablas	selecteer alleen alinea's, zonder tabellen
+tras una tabla tiene que quedar un párrafo	na een tabel moet een alinea blijven staan
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Een lijst beginnen met “- ” of “1. ”, en een lijn trekken met “---”
+esta forma no tiene puntos de ajuste	deze vorm heeft geen aanpassingspunten
+Ese gráfico ya no existe	Dat diagram bestaat niet meer
+Ese tipo de gráfico no vale para una tabla dinámica	Dat diagramtype is niet geschikt voor een draaitabel
+objeto no compatible no visible	niet-ondersteund object niet weergegeven
+Esa segmentación filtra algo que aquí no se conoce	Die slicer filtert iets wat hier niet bekend is
+Esa segmentación ya no existe	Die slicer bestaat niet meer
+Esa tabla dinámica ya no existe	Die draaitabel bestaat niet meer
+Ese valor ya no está	Die waarde is er niet meer
+Hay demasiados valores distintos para elegir varios	Er zijn te veel verschillende waarden om er meerdere te kiezen
+La tabla de esa segmentación ya no existe	De tabel van die slicer bestaat niet meer
+La tabla dinámica de esa segmentación ya no existe	De draaitabel van die slicer bestaat niet meer
+La tabla dinámica ya no tiene ese campo	De draaitabel heeft dat veld niet meer
+La tabla necesita su fila de encabezado para filtrarse	De tabel heeft een koprij nodig om te kunnen filteren
+Un CSV no guarda segmentaciones: guárdalo como Excel	Een CSV bewaart geen slicers: sla het op als Excel
+La primera fila de la tabla tiene que seguir en su sitio	De eerste rij van de tabel moet blijven waar deze is
+La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	De tabel heeft een filter dat hier niet kan worden verplaatst: verwijder het eerst
+el número va de 0 a 9999	het nummer loopt van 0 tot 9999
+Número total de diapositivas	Totaal aantal dia's
+eso no es un archivo	dat is geen bestand
+las formas de un grupo no se animan por separado	de vormen van een groep kunnen niet afzonderlijk worden geanimeerd
+la forma tiene texto: quítalo antes de dividirla	de vorm heeft tekst: verwijder deze voordat u de vorm splitst
+no hay nada que dividir: elige una línea o una forma con varios lados	er is niets om te splitsen: selecteer een lijn of een vorm met meerdere zijden
+elige dos líneas abiertas o más	selecteer twee of meer open lijnen
+elige otro objeto	kies een ander object
+ese cambio ya no está	die wijziging is er niet meer
+aquí no hay ningún enlace	hier is geen koppeling
+escribe el texto del enlace	voer de koppelingstekst in
+este aviso no se arregla solo	deze waarschuwing kan niet automatisch worden hersteld
+ese idioma no vale	die taal is ongeldig
+La alineación vertical de la página no se guarda en RTF.	De verticale uitlijning van de pagina wordt niet in RTF opgeslagen.
+Las formas de dibujo no se guardan en RTF.	Tekenvormen worden niet in RTF opgeslagen.
+Algún gráfico no se pudo guardar en RTF.	Een diagram kon niet in RTF worden opgeslagen.
+Los diagramas SmartArt no se guardan en RTF.	SmartArt-diagrammen worden niet in RTF opgeslagen.
+El formato de los campos de combinación no se guarda en RTF.	De opmaak van samenvoegvelden wordt niet in RTF opgeslagen.
+Alguna forma de dibujo no se guarda en RTF.	Een tekenvorm wordt niet in RTF opgeslagen.
+Alguna forma de un grupo no se guarda en RTF.	Een vorm uit een groep wordt niet in RTF opgeslagen.
+Los gráficos se guardan en RTF como imagen.	Diagrammen worden in RTF als afbeelding opgeslagen.
+Las secciones ocultas se guardan en RTF como texto oculto.	Verborgen secties worden in RTF als verborgen tekst opgeslagen.
+Las secciones con nombre no se guardan en RTF, solo su contenido.	Benoemde secties worden niet in RTF opgeslagen, alleen hun inhoud.
+Los controles de contenido se guardan en RTF como campos de formulario.	Inhoudsbesturingselementen worden in RTF als formuliervelden opgeslagen.
+El origen de datos de la combinación de correspondencia no se guarda en RTF.	De gegevensbron voor het samenvoegen wordt niet in RTF opgeslagen.
+Las fuentes bibliográficas no se guardan en RTF, solo sus citas.	Bibliografische bronnen worden niet in RTF opgeslagen, alleen hun citaten.
+El texto curvado se guarda en RTF como texto corriente.	Gebogen tekst wordt in RTF als gewone tekst opgeslagen.
+Algún objeto de un grupo no se guarda en RTF.	Een object uit een groep wordt niet in RTF opgeslagen.
+Algún degradado se simplifica en RTF.	Een kleurverloop wordt in RTF vereenvoudigd.
+Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Vullingen met afbeeldingen of patronen van vormen worden niet in RTF opgeslagen.
+Alguna imagen no se pudo guardar en RTF.	Een afbeelding kon niet in RTF worden opgeslagen.
+ese archivo no tiene estilos	dat bestand heeft geen stijlen
+ese archivo usa una variante de formato que aquí no se lee	dat bestand gebruikt een variant van de indeling die hier niet wordt gelezen
+esos estilos ya están en el documento	die stijlen staan al in het document
+la tabla no cabe en una diapositiva	de tabel past niet op een dia

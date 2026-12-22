@@ -149,7 +149,9 @@ pub fn thousands(n: u32) -> String {
     o
 }
 fn words(n: u32) -> String {
-    format!("{} {}", thousands(n), crate::lang::tr(if n == 1 { "palabra" } else { "palabras" }))
+    // Polish has a form of its own for 2 to 4, 22 to 24...
+    let few = crate::lang::lang() == crate::lang::Lang::Pl && matches!(n % 10, 2..=4) && !matches!(n % 100, 12..=14);
+    format!("{} {}", thousands(n), if few { "słowa" } else { crate::lang::tr(if n == 1 { "palabra" } else { "palabras" }) })
 }
 
 impl WordView {
