@@ -26,6 +26,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   value highlighting, bulk cell commands (Cells > More Cell Commands), more print options, and z and chi-square tests, smoothing and sampling.
 - RustyCalc: format part of the text of a cell (font, size, color, bold, italic, underline, strikethrough, superscript, subscript) while editing it,
   in the cell or in the input line; kept in XLSX, ODS and HTML copy and paste, and by find and replace.
+- RustyDraw opens pictures (PNG, JPEG, GIF, BMP, WebP, TIFF and SVG, this one as shapes) as a new drawing of their proportions;
+  shapes and text boxes of RustyImpress's Insert menu are drawn with the mouse where they go.
 
 ### RustyWriter
 - RTF export keeps headers and footers (first and even pages too), inline and floating pictures, shapes and text boxes,

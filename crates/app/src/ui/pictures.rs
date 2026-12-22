@@ -51,10 +51,94 @@ fn from_svg(b: Vec<u8>, f: &mut Fonts) -> Result<Picture, String> {
     Ok(Picture { bytes, svg: Some(b), ext: "png", size: (side(w), side(h)), note })
 }
 
+/// By its name: what `open_picture` takes.
+pub(crate) fn is_picture(path: &Path) -> bool {
+    path.extension().is_some_and(|e| IMAGE_EXTENSIONS.iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
+impl App {
+    /// A picture file opens as a new drawing with it on a page of its proportions, A4 at most
+    /// in the long side. The file itself is never written over. `false` if it is not a picture.
+    pub(super) fn open_picture(&mut self, path: &Path) -> bool {
+        if !is_picture(path) || !path.is_file() {
+            return false;
+        }
+        let svg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
+        let p = match from_file(path, &mut self.fonts) {
+            Ok(p) => p,
+            Err(e) => {
+                self.notify(trf!("No se ha abierto: {}", crate::lang::tr(&e)));
+                // With nothing else open, the tab of the file says that it cannot be read.
+                return !self.tabs.is_empty();
+            }
+        };
+        let (w, h) = (p.size.0.max(1) as f32, p.size.1.max(1) as f32);
+        // The slide engine takes from 1 inch to 56.
+        let k = (841.89 / w.max(h)).min(0.75);
+        let (w, h) = ((w * k).max(72.), (h * k).max(72.));
+        self.new_drawing();
+        // Saving offers its name, as ODG.
+        if let (Some(t), Some(n)) = (self.tabs.last_mut(), path.file_stem()) {
+            t.title = n.to_string_lossy().into_owned();
+        }
+        self.with_slides(|v, _| {
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            e.set_slide_size(w, h, false)?;
+            if svg {
+                return Ok(());
+            }
+            let id = e.insert_image(0, p.bytes, p.ext, p.size.0, p.size.1)?;
+            e.set_boxes(0, &[(id, [0., 0., w, h])])
+        });
+        // Its shapes, each one on its own.
+        if svg {
+            self.import_svg(path);
+        } else if let Some(n) = p.note {
+            self.notify(n);
+        }
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::tests::Bench;
     use super::*;
+
+    #[test]
+    fn a_picture_file_opens_as_a_drawing_of_its_proportions() {
+        let dir = std::env::temp_dir().join(format!("picture-open-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (good, bad) = (dir.join("plano.png"), dir.join("rota.png"));
+        std::fs::write(&good, crate::clip::encode_png(&image::RgbaImage::from_pixel(40, 20, image::Rgba([10, 80, 160, 255]))).unwrap()).unwrap();
+        std::fs::write(&bad, b"\x89PNG\r\n\x1a\n rota").unwrap();
+        let mut b = Bench::new();
+        b.app.open(good.clone());
+        b.paint();
+        let v = b.app.slides().unwrap();
+        let (w, h) = v.sizes();
+        assert!(v.is_drawing() && (w - 2. * h).abs() < 80., "{w} {h}");
+        assert_eq!(v.shapes().len(), 1);
+        let c = v.shapes()[0].bbox;
+        assert!(c[0].abs() < 0.1 && (c[2] - w).abs() < 0.1 && (c[3] - h).abs() < 0.1, "{c:?}");
+        // It is a new drawing: saving asks for a name.
+        assert!(b.app.tabs[0].path.as_os_str().is_empty());
+        assert_eq!(b.app.tabs[0].title, "plano");
+        b.app.open(bad);
+        assert_eq!(b.app.tabs.len(), 1);
+        assert!(b.app.tabs[0].note.as_ref().unwrap().contains("No se ha abierto"));
+        // An SVG comes as its shapes, not as one picture.
+        let svg = dir.join("mapa.SVG");
+        std::fs::write(&svg, SVG).unwrap();
+        b.app.open(svg);
+        b.paint();
+        let v = b.app.slides().unwrap();
+        let (w, h) = v.sizes();
+        assert!(v.is_drawing() && (w - 2. * h).abs() < 80., "{w} {h}");
+        let s = &v.shapes()[0].bbox;
+        assert!(v.shapes().len() == 1 && s[2] < w * 0.95, "{s:?} {w}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 
     const SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40" viewBox="0 0 40 20"><rect x="10" y="5" width="20" height="10" fill="#ff0000"/><unknown/></svg>"##;
 

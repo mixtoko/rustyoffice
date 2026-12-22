@@ -252,7 +252,7 @@ impl SlidesView {
     /// The drawing tool in use, if it is not the selection one.
     pub(super) fn tool(&self) -> Option<Herr> {
         // A motion path is drawn like any freehand line.
-        self.extra.path.map(|_| Herr::Freehand).or(self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose))
+        self.extra.path.map(|_| Herr::Freehand).or(self.extra.place.map(place_shape::tool)).or(self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose))
     }
     pub(super) fn grid(&self) -> bool {
         self.extra.snaps.grid
@@ -312,7 +312,7 @@ impl SlidesView {
             q.0 >= x - tol && q.0 <= x + w + tol && q.1 >= y - tol && q.1 <= y + h + tol
         })
     }
-    fn union_at(&self, p: (f32, f32), except: Option<u32>) -> Option<(Union, (f32, f32))> {
+    pub(super) fn union_at(&self, p: (f32, f32), except: Option<u32>) -> Option<(Union, (f32, f32))> {
         let f = self.shape_to_connect(p, except)?;
         let k = nearest_site(f, p);
         Some((Union { shape: f.id, position: k }, shape_pos(f, k)))
@@ -321,7 +321,7 @@ impl SlidesView {
     pub(super) fn drawing_layer(&self, o: &mut Vec<Command>, t: &Theme) {
         self.path_layer(o, t);
         self.grid_layer(o);
-        let Some(d) = &self.drawing else { return };
+        let Some(herr) = self.extra.place.map(place_shape::tool).or(self.drawing.as_ref().map(|d| d.herr)) else { return };
         let s = self.position;
         let p = |q: (f32, f32)| (s.ox + q.0 * s.k, s.oy + q.1 * s.k);
         let line = |o: &mut Vec<Command>, a: (f32, f32), b: (f32, f32), dash| o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.2, color: t.accent, dash });
@@ -336,7 +336,7 @@ impl SlidesView {
             }
         };
         // The own points of the shape chosen, or of all with the connector tool.
-        for f in self.shapes().iter().filter(|f| !f.glue.is_empty() && (self.sel == [f.id] || d.herr == Herr::Connector)) {
+        for f in self.shapes().iter().filter(|f| !f.glue.is_empty() && (self.sel == [f.id] || herr == Herr::Connector)) {
             for (x, y) in sites(f).skip(4).map(|k| p(shape_pos(f, k))) {
                 line(o, (x - 3.5, y - 3.5), (x + 3.5, y + 3.5), Dash::Solid);
                 line(o, (x - 3.5, y + 3.5), (x + 3.5, y - 3.5), Dash::Solid);
@@ -346,9 +346,9 @@ impl SlidesView {
             Gesture::Create { from, until } => {
                 let (from, until) = &self.created(*from, *until);
                 let (a, b) = (p(*from), p(*until));
-                match d.herr {
+                match herr {
                     Herr::Line | Herr::Arrow | Herr::Connector => {
-                        if d.herr == Herr::Connector {
+                        if herr == Herr::Connector {
                             for q in [*from, *until] {
                                 if let Some(f) = self.shape_to_connect(q, None) {
                                     positions(o, f);
@@ -367,7 +367,7 @@ impl SlidesView {
                     _ => {
                         let (x, y, w, h) = (a.0.min(b.0), a.1.min(b.1), (a.0 - b.0).abs(), (a.1 - b.1).abs());
                         o.push(Command::Overlay { x, y, w, h, color: t.accent, alpha: 0.08 });
-                        let dash = if d.herr == Herr::Text { Dash::Dashed } else { Dash::Solid };
+                        let dash = if herr == Herr::Text { Dash::Dashed } else { Dash::Solid };
                         for (u, v) in [((x, y), (x + w, y)), ((x + w, y), (x + w, y + h)), ((x + w, y + h), (x, y + h)), ((x, y + h), (x, y))] {
                             line(o, u, v, dash);
                         }
@@ -516,6 +516,9 @@ impl App {
     }
     /// Esc drops the drawing tool. Says whether the key was used.
     pub(in crate::ui) fn drawing_key(&mut self, k: Key) -> bool {
+        if self.placing_key(k) {
+            return true;
+        }
         let Some(v) = self.slides() else { return false };
         if k != Key::Esc || v.tool().is_none() {
             return false;
@@ -572,6 +575,11 @@ impl App {
     /// Release of the drawing gestures.
     pub(super) fn drawing_release(&mut self, g: Gesture) {
         let Some(v) = self.slides() else { return };
+        if let Gesture::Create { from, until } = &g {
+            if let Some(k) = v.extra.place.take() {
+                return self.place_shape(k, *from, *until);
+            }
+        }
         let k = v.position.k.max(0.01);
         let herr = v.tool().unwrap_or_default();
         let forma_lib = v.drawing.as_ref().and_then(|d| d.forma_lib);

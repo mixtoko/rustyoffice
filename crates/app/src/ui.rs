@@ -9,7 +9,7 @@ mod lists;
 mod brush;
 mod clipboard;
 pub(crate) mod clip_io;
-mod pictures;
+pub(crate) mod pictures;
 mod common;
 mod gallery;
 mod preferences;
@@ -801,7 +801,7 @@ impl App {
     }
 
     pub fn open(&mut self, path: PathBuf) {
-        if self.redirect(&path) || self.open_csv(&path) {
+        if self.redirect(&path) || self.open_csv(&path) || self.open_picture(&path) {
             return;
         }
         if crate::templates::is_template(&path) {
