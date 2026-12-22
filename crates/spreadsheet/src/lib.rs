@@ -298,6 +298,8 @@ pub struct Table {
     pub name: String,
     pub id: u32,
     pub columns: Vec<String>,
+    /// Id of each column in the file: it stays when others are inserted or removed.
+    pub(crate) column_ids: Vec<u32>,
     /// What the totals row shows under each column, in the order of `columns`.
     pub totals_row: Vec<tables::Total>,
     /// Formula of each column that is computed for every row, if it is one.

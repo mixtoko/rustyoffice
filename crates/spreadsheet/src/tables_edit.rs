@@ -207,6 +207,7 @@ impl Editor {
                 name: name.clone(),
                 id,
                 columns,
+                column_ids: (1..=n as u32).collect(),
                 totals_row: vec![Total::None; n],
                 calculated: vec![None; n],
                 range: r,
@@ -534,17 +535,21 @@ impl Editor {
             let t = l.sheets[i].tables[k].clone();
             let h = &l.sheets[i];
             let mut n = t.clone();
-            (n.columns, n.totals_row, n.calculated) = (vec![], vec![], vec![]);
+            (n.columns, n.column_ids, n.totals_row, n.calculated) = (vec![], vec![], vec![], vec![]);
+            let mut id = t.free_id();
             let mut texts = vec![];
             for c in r.c0..=r.c1 {
                 match (c >= t.range.c0 && c <= t.range.c1).then(|| (c - t.range.c0) as usize) {
                     Some(j) => {
                         texts.push(t.columns[j].clone());
+                        n.column_ids.push(t.column_ids[j]);
                         n.totals_row.push(t.totals_row[j].clone());
                         n.calculated.push(t.calculated[j].clone());
                     }
                     None => {
                         texts.push(l.visible(h, r.f0, c));
+                        n.column_ids.push(id);
+                        id += 1;
                         n.totals_row.push(Total::None);
                         n.calculated.push(None);
                     }
@@ -687,6 +692,142 @@ impl Editor {
     }
 }
 
+/// A table after inserting (positive `n`) or deleting columns of its sheet from `en` on, when
+/// that cuts it.
+struct Cut {
+    table: Table,
+    /// Places in the table of its new columns.
+    new: Vec<usize>,
+    /// A deleted column was filtered: other rows are shown now.
+    refilter: bool,
+}
+/// Whether inserting or deleting columns there changes the columns of `r`.
+pub(crate) fn cuts(r: Range, en: u32, n: i64) -> bool {
+    if n > 0 { en > r.c0 && en <= r.c1 } else { r.c0 < en + n.unsigned_abs() as u32 && r.c1 >= en }
+}
+/// The table afterwards; `None` if nothing of it is left.
+fn cut(t: &Table, en: u32, n: i64) -> Option<Cut> {
+    let k = n.unsigned_abs() as u32;
+    let mut x = t.clone();
+    (x.columns, x.column_ids, x.totals_row, x.calculated) = (vec![], vec![], vec![], vec![]);
+    let (mut new, mut id) = (vec![], t.free_id());
+    for (j, c) in (t.range.c0..=t.range.c1).enumerate() {
+        if n > 0 && c == en {
+            for _ in 0..k {
+                new.push(x.columns.len());
+                x.columns.push(String::new());
+                x.column_ids.push(id);
+                x.totals_row.push(Total::None);
+                x.calculated.push(None);
+                id += 1;
+            }
+        }
+        if n < 0 && c >= en && c < en + k {
+            continue;
+        }
+        x.columns.push(t.columns[j].clone());
+        x.column_ids.push(t.column_ids[j]);
+        x.totals_row.push(t.totals_row[j].clone());
+        x.calculated.push(t.calculated[j].clone());
+    }
+    if x.columns.is_empty() {
+        return None;
+    }
+    if !new.is_empty() {
+        let names = tables::column_names(x.columns.clone(), label("Columna"));
+        new.iter().for_each(|j| x.columns[*j] = names[*j].clone());
+    }
+    let c0 = if n < 0 { t.range.c0.min(en) } else { t.range.c0 };
+    x.range = Range { c0, c1: c0 + x.columns.len() as u32 - 1, ..t.range };
+    let mut refilter = false;
+    if let Some(g) = &mut x.filter {
+        g.range = Range { c0: x.range.c0, c1: x.range.c1, ..g.range };
+        g.criteria = std::mem::take(&mut g.criteria)
+            .into_iter()
+            .filter_map(|(c, y)| {
+                if n > 0 {
+                    return Some((if c >= en { c + k } else { c }, y));
+                }
+                let gone = c >= en && c < en + k;
+                refilter |= gone;
+                (!gone).then_some((if c >= en { c - k } else { c }, y))
+            })
+            .collect();
+    }
+    Some(Cut { table: x, new, refilter })
+}
+
+impl Editor {
+    /// Runs `f`, which inserts or deletes whole columns of sheet `i` and reads the workbook again,
+    /// taking along the tables those columns cut: columns, names, totals, filters and formulas.
+    pub(crate) fn cutting_tables(&mut self, l: &mut Workbook, i: usize, en: u32, n: i64, f: impl FnOnce(&mut Editor, &mut Workbook) -> R<()>) -> R<()> {
+        let mut gone = vec![];
+        for (k, t) in l.sheets[i].tables.clone().iter().enumerate().filter(|(_, t)| cuts(t.range, en, n)) {
+            if t.filter.as_ref().is_some_and(|g| g.criteria.values().any(|x| matches!(x, Criterion::Other))) {
+                return Err("La tabla tiene un filtro que aquí no se sabe mover: quítalo antes".into());
+            }
+            if n < 0 {
+                let out = |j: usize| (en..en + n.unsigned_abs() as u32).contains(&(t.range.c0 + j as u32));
+                self.rewrite_everywhere(l, &|h, at, f| tables::without_columns(f, t, h == i && t.range.contains(at.0, at.1), &out))?;
+                if (0..t.columns.len()).all(out) {
+                    self.show_table_rows(l, i, k);
+                    gone.push(t.part.clone());
+                }
+            }
+        }
+        for part in &gone {
+            let Some(k) = l.sheets[i].tables.iter().position(|t| t.part == *part) else { continue };
+            let t = l.sheets[i].tables[k].clone();
+            self.drop_part(l, i, &t)?;
+            let mut v = l.sheets[i].tables.clone();
+            v.remove(k);
+            self.swap_tables(l, i, v);
+        }
+        let sheet = l.sheets[i].name.clone();
+        let op = crate::structure::Op::Shift { axis: Axis2::Columns, en, n };
+        let mut after: Vec<Cut> = l.sheets[i].tables.iter().filter(|t| cuts(t.range, en, n)).filter_map(|t| cut(t, en, n)).collect();
+        for x in &mut after {
+            // The references to cells of its formulas move like those of any other.
+            let fix = |f: &mut String| {
+                if let Some(y) = crate::structure::fix(f, true, &sheet, &op) {
+                    *f = y;
+                }
+            };
+            x.table.calculated.iter_mut().flatten().for_each(fix);
+            x.table.totals_row.iter_mut().for_each(|y| if let Total::Custom(f) = y { fix(f) });
+        }
+        self.cut = after.iter().map(|x| x.table.clone()).collect();
+        let r = f(self, l);
+        self.cut.clear();
+        r?;
+        for x in after {
+            let Some(k) = l.sheets[i].tables.iter().position(|t| t.part == x.table.part) else { continue };
+            let t = &l.sheets[i].tables[k];
+            if t.header && !x.new.is_empty() {
+                let v = x.new.iter().map(|j| (t.range.f0, t.range.c0 + *j as u32, text(&t.columns[*j]))).collect();
+                self.put(l, i, v)?;
+            }
+            if x.refilter {
+                let g = l.sheets[i].tables[k].filter.clone();
+                if let Some(g) = g {
+                    let (a, b, show) = l.shown_rows(i, Some(&g), g.range);
+                    self.shown_or_hidden(l, i, (a, b), &|f| show[(f - a) as usize]);
+                }
+            }
+        }
+        Ok(())
+    }
+    /// The parts of the tables being cut, with their columns as they are left.
+    pub(crate) fn write_cut(&mut self) -> R<()> {
+        for t in std::mem::take(&mut self.cut) {
+            let mut a = Tree::read(&self.package.part(&t.part).map_err(err)?).map_err(err)?;
+            tables::write(&mut a, &t);
+            self.package.set(&t.part, a.write());
+        }
+        Ok(())
+    }
+}
+
 /// The workbook ready for OpenDocument, which has no tables of its own: their style stays as
 /// formats of the cells and the formulas get references to cells. `None` if it has no tables.
 pub fn for_ods(b: &[u8]) -> R<Option<Vec<u8>>> {
@@ -759,6 +900,7 @@ fn grow(l: &Workbook, h: &Sheet, v: &[(u32, u32, String)]) -> Option<(Vec<Table>
                 if typed.as_deref() != Some(name.as_str()) && (t.header && h.cell(t.range.f0, c).is_none_or(|x| l.raw(h, x) != name)) {
                     names.push((t.range.f0, c, format!("'{name}")));
                 }
+                n.column_ids.push(n.free_id());
                 n.columns.push(name);
                 n.totals_row.push(Total::None);
                 n.calculated.push(None);
