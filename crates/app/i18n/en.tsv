@@ -2593,6 +2593,7 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Del
 tecla::AvPág	PgDn
+tecla::RePág	PgUp
 # Charts
 Actualizar	Update
 Agujero (%)	Hole (%)

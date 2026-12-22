@@ -2594,6 +2594,7 @@ tecla::Mayús	Maiusc
 tecla::Intro	Invio
 tecla::Supr	Canc
 tecla::AvPág	Pag giù
+tecla::RePág	Pag su
 # Charts
 Actualizar	Aggiorna
 Agujero (%)	Foro (%)

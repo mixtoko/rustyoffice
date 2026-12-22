@@ -210,6 +210,19 @@ pub fn slides() -> Vec<Vec<u8>> {
             let _ = e.set_effect(i, &[id], Some((Effect::FlyIn(Direction::Down), false)));
         }
     }
+    // A group in a group, turned and flipped.
+    if let Ok(i) = e.new_slide(Some(0), 1) {
+        let boxes = [[100., 100., 80., 40.], [260., 180., 60., 90.], [400., 90., 50., 50.]];
+        let ids: Vec<u32> = boxes.iter().filter_map(|b| e.insert_shape(i, 0, *b).ok()).collect();
+        if let [a, b, c] = ids[..] {
+            if let Ok(g) = e.group_shapes(i, &[(a, boxes[0]), (b, boxes[1])]) {
+                let _ = e.rotate_shapes(i, &[(g, [100., 100., 220., 170.], 30.)]);
+                if let Ok(g) = e.group_shapes(i, &[(g, [100., 100., 220., 170.]), (c, boxes[2])]) {
+                    let _ = e.flip_shapes(i, &[g], true);
+                }
+            }
+        }
+    }
     if let Ok(pptx) = e.bytes() {
         if let Ok(odp) = odf::slides::from_pptx(&pptx) {
             v.push(odp.bytes);
