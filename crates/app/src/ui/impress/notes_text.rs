@@ -53,13 +53,35 @@ impl SlidesView {
         let i = self.current;
         let Some(text) = self.notes_field.as_ref().map(|c| c.text.clone()) else { return };
         let before = self.rich_notes_base(i);
+        let cur = self.notes_field.as_ref().map_or(0, |c| c.range().1);
         if before == text.as_str() {
+            if (self.extra.notes_pending.0.0, self.extra.notes_pending.0.2) != (i, cur) {
+                self.extra.notes_pending.1.clear();
+            }
             return;
         }
+        let ((slide, from, last), pending) = std::mem::take(&mut self.extra.notes_pending);
+        // Letters just typed where a format was asked for the ones to come.
+        let typed = !pending.is_empty() && slide == i && last < cur && text.len() == before.text.len() + cur - last;
         let Some(e) = self.editor.as_mut() else { return };
+        if typed && !text[from..cur].trim().is_empty() {
+            let r = e.group(|e| {
+                e.type_notes(i, &text)?;
+                pending.iter().try_for_each(|f| e.format_notes(i, from..cur, f))
+            });
+            if r.is_ok() {
+                let n = e.rich_notes(i);
+                self.shown_notes = Some((i, n.follow(&text)));
+                return;
+            }
+        }
         if e.type_notes(i, &text).is_ok() {
             // Spaces at the end are not notes, but they are still being typed.
             self.shown_notes = Some((i, before.follow(&text)));
+            if typed {
+                // Only spaces so far: still to come.
+                self.extra.notes_pending = ((i, from, cur), pending);
+            }
         }
     }
     fn rich_notes_base(&mut self, i: usize) -> Notes {
@@ -95,6 +117,19 @@ impl SlidesView {
         let (from, until) = c.range();
         let l = n.look_at(if from < until { from + 1 } else { from });
         (a.bold, a.italic, a.underline, a.strike, a.color) = (l.bold, l.italic, l.underline, l.strike, l.color);
+        if (self.extra.notes_pending.0.0, self.extra.notes_pending.0.2) == (self.current, until) {
+            for f in &self.extra.notes_pending.1 {
+                match f {
+                    TextFormat::Bold(b) => a.bold = *b,
+                    TextFormat::Italic(b) => a.italic = *b,
+                    TextFormat::Underline(b) => a.underline = *b,
+                    TextFormat::Strike(b) => a.strike = *b,
+                    TextFormat::Color(c) => a.color = *c,
+                    TextFormat::Clear => (a.bold, a.italic, a.underline, a.strike, a.color) = (false, false, false, false, None),
+                    _ => {}
+                }
+            }
+        }
         let k = c.text[..from].matches('\n').count();
         a.list = match n.lines.get(k).map(|l| &l.list) {
             Some(NoteList::Bullet(_)) => 1,
@@ -106,7 +141,7 @@ impl SlidesView {
 }
 
 impl App {
-    /// Format of the notes being typed: that of what is chosen, or of the word at the cursor.
+    /// Format of the notes being typed: that of what is chosen, of the word the cursor is in or, if it is in none, of what is typed next.
     /// Whether the action was one of those.
     pub(super) fn format_notes(&mut self, a: Action) -> bool {
         let Some(v) = self.slides() else { return false };
@@ -129,11 +164,20 @@ impl App {
             Action::ListText(n) => F::Lines(ParaFormat::Bullet(if look.list == 1 + n as u8 { 0 } else { 1 + n as u8 })),
             _ => return false,
         };
-        if from == until && matches!(f, F::Letters(_)) {
-            (from, until) = word(&c.text, from);
-            if from == until {
+        if let (true, F::Letters(x)) = (from == until, &f) {
+            let (a, b) = word(&c.text, from);
+            // Not inside a word, it is for what is typed next, as in the slide.
+            if a == from || b == from {
+                let p = &mut v.extra.notes_pending;
+                if (p.0.0, p.0.2) != (i, from) || matches!(x, TextFormat::Clear) {
+                    p.1.clear();
+                }
+                p.0 = (i, from, from);
+                p.1.retain(|y| std::mem::discriminant(y) != std::mem::discriminant(x));
+                p.1.push(x.clone());
                 return true;
             }
+            (from, until) = (a, b);
         }
         self.with_slides(|v, _| {
             let e = v.editor.as_mut().ok_or("no se puede editar")?;
@@ -183,7 +227,7 @@ mod tests {
         write(&mut b, "one two");
         b.app.make(Action::Bold);
         assert!(b.app.slides().unwrap().appearance().bold);
-        // What is typed after it is bold too; at the start, not.
+        // What is typed from there on is bold; at the start, not.
         write(&mut b, "s\npoint\nother");
         b.app.make(Action::ListText(false));
         b.app.slides().unwrap().notes_field.as_mut().unwrap().set(0, false);
@@ -196,12 +240,40 @@ mod tests {
         assert!(v.notes_field.is_none());
         let n = v.rich_notes_of(0);
         assert_eq!(n, "xone twos\npoint\nother");
-        assert!(!n.look_at(2).bold && n.look_at(8).bold && n.look_at(8).color == Some(0x00AA00), "{n:?}");
+        assert!(!n.look_at(2).bold && !n.look_at(8).bold && n.look_at(9).bold && n.look_at(8).color == Some(0x00AA00), "{n:?}");
         assert_eq!(n.marks(), ["", "", "•"]);
         // One step each: the colour, and what was typed before.
         b.app.make(Action::Undo);
         assert_eq!(b.app.slides().unwrap().rich_notes_of(0).look_at(8).color, None);
         b.app.make(Action::Undo);
         assert_eq!(b.app.slides().unwrap().rich_notes_of(0), "one twos\npoint\nother");
+    }
+
+    #[test]
+    fn a_format_is_for_the_letters_to_come() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        let n = b.app.slides().unwrap().position.notes;
+        b.app.move_to(n[0] + 40., n[1] + 20.);
+        b.app.press(n[0] + 40., n[1] + 20., Mods::default(), 1);
+        b.app.release(n[0] + 40., n[1] + 20.);
+        write(&mut b, "remember the ");
+        b.app.make(Action::Bold);
+        write(&mut b, "date");
+        b.app.make(Action::Bold);
+        assert!(!b.app.slides().unwrap().appearance().bold);
+        write(&mut b, " please");
+        // Asked for and gone elsewhere, it is forgotten.
+        b.app.make(Action::Bold);
+        b.app.slides().unwrap().notes_field.as_mut().unwrap().set(0, false);
+        b.paint();
+        write(&mut b, "x");
+        b.app.key(Key::Esc, Mods::default(), None);
+        b.paint();
+        let n = b.app.slides().unwrap().rich_notes_of(0);
+        assert_eq!(n, "xremember the date please");
+        let bold: String = n.text.char_indices().filter(|(i, _)| n.look_at(i + 1).bold).map(|c| c.1).collect();
+        assert_eq!(bold, "date", "{n:?}");
     }
 }

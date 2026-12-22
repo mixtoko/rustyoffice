@@ -58,6 +58,8 @@ enum What {
     All(Box<State>),
     /// Cells, and the tables of a sheet as they were: those that grew as they were typed in.
     Tables(Vec<Snapshot>, usize, Vec<crate::Table>),
+    /// The same on several sheets, in the order it was done.
+    Several(Vec<Step>),
 }
 pub(crate) type Memo = HashMap<(u16, String), u16>;
 type Restyler<'a> = &'a mut dyn FnMut(&mut Editor, &mut Workbook, u16, u32, u32) -> R<u16>;
@@ -100,6 +102,8 @@ pub struct Editor {
     pub(crate) renaming: bool,
     /// Texts with several formats of the cells whose whole format is being changed.
     pub(crate) restyled: crate::rich::Restyled,
+    /// Steps that will be a single one are being made: none can be forgotten.
+    gathering: bool,
 }
 
 /// Maximum memory for undo.
@@ -159,7 +163,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, cut: vec![], renaming: false, restyled: Default::default() }
+        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, cut: vec![], renaming: false, restyled: Default::default(), gathering: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()
@@ -215,12 +219,19 @@ impl Editor {
     fn record(&mut self, what: What, focus: (usize, Range)) {
         let weight = match &what {
             What::Cells(v) | What::Tables(v, ..) => v.len() * std::mem::size_of::<Snapshot>() + 100,
+            What::Several(v) => v.iter().map(|p| p.weight).sum(),
             What::All(e) => e.workbook.sheets.iter().map(|h| h.cells.len() * 16 + h.texts.len() + h.formulas.len() * 40).sum::<usize>() + 1000,
         };
         self.done.push(Step { before: self.id, after: self.next, what, focus, weight });
         self.undone.clear();
         self.id = self.next;
         self.next += 1;
+        if self.gathering {
+            return;
+        }
+        self.forget_old_steps();
+    }
+    fn forget_old_steps(&mut self) {
         let mut total: usize = self.done.iter().map(|p| p.weight).sum();
         while self.done.len() > 1 && (total > MAX_WEIGHT || self.done.len() > 500) {
             total -= self.done.remove(0).weight;
@@ -265,10 +276,62 @@ impl Editor {
         (self.done, self.id) = (done, id);
         r
     }
+    /// The same change on several sheets, as one step. If one of them does not take it, none does.
+    /// Returns what the first one gives.
+    pub fn on_sheets<T>(&mut self, l: &mut Workbook, sheets: &[usize], f: &dyn Fn(&mut Editor, &mut Workbook, usize) -> R<T>) -> R<T> {
+        let [first, rest @ ..] = sheets else { return Err("la hoja ya no está".into()) };
+        if rest.is_empty() {
+            return f(self, l, *first);
+        }
+        let (done, undone, before) = (std::mem::take(&mut self.done), std::mem::take(&mut self.undone), self.id);
+        let nested = std::mem::replace(&mut self.gathering, true);
+        let mut r = f(self, l, *first);
+        for i in rest {
+            if r.is_err() {
+                break;
+            }
+            if let Err(e) = f(self, l, *i) {
+                r = Err(e);
+            }
+        }
+        self.gathering = nested;
+        if r.is_err() {
+            while self.undo(l, false).is_some() {}
+        }
+        let mut steps = std::mem::replace(&mut self.done, done);
+        if r.is_err() || steps.is_empty() {
+            (self.undone, self.id) = (undone, before);
+            return r;
+        }
+        self.undone.clear();
+        let (after, weight) = (self.id, steps.iter().map(|p| p.weight).sum());
+        let focus = steps.first().map_or((*first, Range::single(0, 0)), |p| p.focus);
+        self.done.push(if steps.len() == 1 { steps.remove(0) } else { Step { before, after, what: What::Several(steps), focus, weight } });
+        self.forget_old_steps();
+        r
+    }
     /// Undoes or redoes. Returns where to look.
     pub fn undo(&mut self, l: &mut Workbook, redo: bool) -> Option<(usize, Range)> {
         let mut p = if redo { self.undone.pop()? } else { self.done.pop()? };
-        p.what = match p.what {
+        p.what = self.swap(l, p.what, redo);
+        self.id = if redo { p.after } else { p.before };
+        let focus = p.focus;
+        if redo { self.done.push(p) } else { self.undone.push(p) }
+        Some(focus)
+    }
+    /// Puts back what a step keeps. Returns what there was.
+    fn swap(&mut self, l: &mut Workbook, what: What, redo: bool) -> What {
+        match what {
+            What::Several(mut v) => {
+                if !redo {
+                    v.reverse();
+                }
+                let mut now: Vec<Step> = v.into_iter().map(|p| Step { what: self.swap(l, p.what, redo), ..p }).collect();
+                if !redo {
+                    now.reverse();
+                }
+                What::Several(now)
+            }
             What::Cells(v) => {
                 let now: Vec<Snapshot> = v.iter().map(|f| l.sheets[f.pos.0].snapshot(f.pos)).collect();
                 self.restore(l, v);
@@ -286,11 +349,7 @@ impl Editor {
                 self.restore(l, v);
                 What::Tables(now, i, old)
             }
-        };
-        self.id = if redo { p.after } else { p.before };
-        let focus = p.focus;
-        if redo { self.done.push(p) } else { self.undone.push(p) }
-        Some(focus)
+        }
     }
     fn restore(&mut self, l: &mut Workbook, v: Vec<Snapshot>) {
         self.wait_graph(l);

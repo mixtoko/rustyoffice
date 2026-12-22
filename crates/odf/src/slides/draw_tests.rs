@@ -113,6 +113,8 @@ fn dimension_lines_are_kept_and_drawn_with_their_length() {
     let content = part(&back, "content.xml");
     assert!(content.contains("<draw:measure draw:name=\"M\"") && content.contains("draw:layer=\"measurelines\"") && content.contains("svg:x1=\"2cm\""), "{content}");
     assert!(content.contains("svg:x2=\"8cm\""), "{content}");
+    // With the fields LibreOffice needs to show it.
+    assert!(content.contains("<text:measure text:kind=\"value\">6.00</text:measure><text:measure text:kind=\"unit\">cm</text:measure>"), "{content}");
 }
 
 #[test]

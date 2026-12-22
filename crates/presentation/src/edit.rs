@@ -706,6 +706,14 @@ impl Editor {
     }
     /// Empty slide with a layout, after `following` (or at the beginning). Returns its position.
     pub fn new_slide(&mut self, following: Option<usize>, layout: usize) -> R<usize> {
+        let footer = self.footer_around(following);
+        self.group(|e| {
+            let i = e.bare_slide(following, layout)?;
+            e.follow_footer(i, footer)?;
+            Ok(i)
+        })
+    }
+    fn bare_slide(&mut self, following: Option<usize>, layout: usize) -> R<usize> {
         // Edited layouts may have other placeholders now.
         if self.state.generation > 0 {
             self.synchronize();
