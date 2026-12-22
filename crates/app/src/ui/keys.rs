@@ -313,7 +313,13 @@ impl App {
     }
     /// The shortcuts that work now; if two share a combination, the first one has it.
     fn shortcuts(&self) -> impl Iterator<Item = &'static Entry> + '_ {
-        with_tables(lists(crate::lang::lang(), self.libreoffice_keys())).filter(|e| self.here(e.0))
+        let (l, libre) = (crate::lang::lang(), self.libreoffice_keys());
+        // Which keys of tables are free is worked out once per language.
+        static FREE: std::sync::OnceLock<Vec<Vec<&'static Entry>>> = std::sync::OnceLock::new();
+        let free = FREE.get_or_init(|| Lang::ALL.iter().flat_map(|l| [false, true].map(|b| with_tables(lists(*l, b)).filter(|e| e.2 == TABLE).collect())).collect());
+        let k = Lang::ALL.iter().position(|x| *x == l).unwrap_or(0) * 2 + libre as usize;
+        let tables = free.get(k).map_or(&[][..], |v| &v[..]);
+        lists(l, libre).into_iter().flatten().chain(tables.iter().copied()).filter(|e| self.here(e.0))
     }
     /// What a combination does, if the table sees to it.
     fn bound(&self, k: Key, m: Mods) -> Option<Action> {
