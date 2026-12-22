@@ -86,8 +86,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
-- Typing after a double click on the header no longer closes the program when the text it was opened from changed meanwhile,
-  and Ctrl+Home inside a header or a note goes to its start.
+- Typing after a double click on the header no longer closes the program when the text it was opened from changed meanwhile.
 - A list that starts at its second level keeps its numbers when saved as ODT: the first item of the level above came back as 2.
 - An EPUB with text in another font opens in other programs.
 - A DOCX that a version before 0.4.4 left so that other programs do not open it is said on opening it: saving it repairs it.

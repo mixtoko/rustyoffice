@@ -1456,11 +1456,6 @@ impl Editor {
         let p = self.ids[self.ids.len() - 1];
         TextPos { p, i: self.len(p) }
     }
-    /// Start of the text `p` is in: the body, or that note, header or footer.
-    pub fn start_of(&self, p: u32) -> TextPos {
-        let g = self.groups.get(&p);
-        self.ids.iter().find(|x| self.groups.get(x) == g).map_or(self.start(), |p| TextPos { p: *p, i: 0 })
-    }
     /// The place itself, or the nearest one before it that is not inside a letter nor past the
     /// end: what was kept from before a change may be either.
     pub fn whole_letters(&self, s: TextPos) -> TextPos {

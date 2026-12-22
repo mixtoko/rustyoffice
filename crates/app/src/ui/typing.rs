@@ -31,7 +31,7 @@ const KEPT: usize = 490;
 /// What the CSV and TSV begin with, and the sheets that begin with a file.
 const CELLS_FILE: &str = "zone;n;note\nSouth;2;a\nEast;7;b\nSouth;3;ñu\nWest;5;c\nEast;1;d\n";
 /// The text of the other files.
-const TEXT_FILE: &str = "Straße\nk:Enter\nt:漢字ßx";
+const TEXT_FILE: &str = "Straße\nk:Enter\nt:€“ßx";
 /// What `a:` does. Not here: what chooses files, prints, sends or opens other programs.
 const ACTIONS: &[(&str, Action)] = &[
     ("rows", Action::Rows(1)),
