@@ -959,6 +959,7 @@ impl Workbook {
         let de = |t: &str| rels.values().find(|r| r.kind == t).map(|r| r.target.clone());
         let mut l = Workbook {
             f1904: n.child("workbookPr").is_some_and(|w| matches!(w.attr("date1904"), Some("1" | "true"))),
+            calculation: crate::calculation::Calculation::read(&n),
             ..Default::default()
         };
         let e = match de("styles").map(|s| q.xml(&s)) {

@@ -70,6 +70,9 @@ struct Xlsx {
     theme: Theme,
     palette: Vec<Color>,
     f1904: bool,
+    /// Computed by hand; and `table:iteration`, if it is not the usual one.
+    manual: bool,
+    iteration: String,
     formats: HashMap<u32, String>,
     fonts: Vec<Font>,
     fills: Vec<Option<Color>>,
@@ -327,6 +330,15 @@ impl Xlsx {
         self.theme = q.theme(&rels);
         self.palette = PALETTE.to_vec();
         self.f1904 = w.child("workbookPr").is_some_and(|p| matches!(p.attr("date1904"), Some("1" | "true")));
+        if let Some(c) = w.child("calcPr") {
+            self.manual = c.attr("calcMode") == Some("manual");
+            let on = matches!(c.attr("iterate"), Some("1" | "true"));
+            let count = c.num::<u32>("iterateCount").unwrap_or(100).clamp(1, 32_767);
+            let delta = c.num::<f64>("iterateDelta").filter(|d| d.is_finite() && *d >= 0.).unwrap_or(0.001);
+            if (on, count, delta) != (false, 100, 0.001) {
+                self.iteration = format!("<table:iteration table:status=\"{}\" table:steps=\"{count}\" table:maximum-difference=\"{delta}\"/>", if on { "enable" } else { "disable" });
+            }
+        }
         if let Some(p) = w.child("workbookProtection").filter(|p| matches!(p.attr("lockStructure"), Some("1" | "true"))) {
             let (k, lost) = super::protection::odf_keys(p, true);
             if lost {
@@ -2111,6 +2123,7 @@ impl Xlsx {
         if self.f1904 {
             content.push_str("<table:null-date table:date-value=\"1904-01-01\"/>");
         }
+        content.push_str(&self.iteration);
         content.push_str("</table:calculation-settings>");
         if !self.validations.is_empty() {
             content.push_str(&format!("<table:content-validations>{}</table:content-validations>", self.validations));
@@ -2204,9 +2217,10 @@ impl Xlsx {
             if p0.is_empty() { String::new() } else { format!("<style:paragraph-properties{p0}/>") },
         );
         let settings = format!(
-            "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:view-settings\"><config:config-item-map-indexed config:name=\"Views\"><config:config-item-map-entry><config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item><config:config-item-map-named config:name=\"Tables\">{}</config:config-item-map-named><config:config-item config:name=\"ActiveTable\" config:type=\"string\">{}</config:config-item><config:config-item config:name=\"ShowGrid\" config:type=\"boolean\">true</config:config-item></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set></office:settings></office:document-settings>",
+            "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:view-settings\"><config:config-item-map-indexed config:name=\"Views\"><config:config-item-map-entry><config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item><config:config-item-map-named config:name=\"Tables\">{}</config:config-item-map-named><config:config-item config:name=\"ActiveTable\" config:type=\"string\">{}</config:config-item><config:config-item config:name=\"ShowGrid\" config:type=\"boolean\">true</config:config-item></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set>{}</office:settings></office:document-settings>",
             self.views,
-            escaped(&self.active)
+            escaped(&self.active),
+            if self.manual { "<config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"AutoCalculate\" config:type=\"boolean\">false</config:config-item></config:config-item-set>" } else { "" }
         );
         let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.spreadsheet\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>");
         for (n, _) in &self.images {

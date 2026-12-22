@@ -174,7 +174,9 @@ impl App {
             "cells" => self.cells_op(super::calc_cells::CellsOp::Menu),
             "insert-cells" => self.cells_op(super::calc_cells::CellsOp::Insert),
             "row-height" => self.cells_op(super::calc_cells::CellsOp::Size(true)),
+            "form" => self.dialog_action(Act::Open(Open::DataForm)),
             "series" => self.dialog_action(Act::Open(Open::Series)),
+            "calculation" => self.cells_op(super::calc_cells::CellsOp::Calculation),
             "formulas" => self.cells_op(super::calc_cells::CellsOp::Formulas),
             s => self.data_order(s),
         }
@@ -191,6 +193,7 @@ impl App {
             Key::F3 if self.is_editing() && !m.shift && !m.ctrl && !m.alt => self.more_cells(super::calc_more::More::Names),
             Key::F9 if m.shift && !m.ctrl && !m.alt => self.trace(true),
             Key::F5 if m.shift && !m.ctrl && !m.alt => self.trace(false),
+            Key::F9 if m.ctrl && m.shift => self.compute_all(),
             Key::F9 => self.cells_op(super::calc_cells::CellsOp::Recalculate),
             _ if self.format_key(k, m) => {}
             _ => return false,

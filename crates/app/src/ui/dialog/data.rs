@@ -107,6 +107,7 @@ impl App {
             rule(),
             op("Ordenar…", "", opener(Open::Sort)),
             op("Rellenar serie…", "", opener(Open::Series)),
+            op("Formulario…", "", opener(Open::DataForm)),
             op("Quitar duplicados…", "", opener(Open::Duplicates)),
             op("Texto en columnas…", "", opener(Open::Columns)),
             op(if filtered { "Quitar el filtro" } else { "Filtrar" }, "Ctrl+Mayús+L", Action::Filter),
@@ -177,6 +178,15 @@ impl App {
                 let rows = [sort_dialog::row_names(l, &h, r, false), sort_dialog::row_names(l, &h, r, true)];
                 let d = Sort { sheet, range: r, header, names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], keys: [(col + 1, false), (0, false), (0, false)], options: Default::default(), rows };
                 (Box::new(d), vec![], 10)
+            }
+            Open::DataForm => {
+                let r = data_range(&h, r, cell);
+                if (r.c0..=r.c1).all(|c| h.cell(r.f0, c).is_none_or(|x| x.kind == CellKind::Blank)) {
+                    return self.warn("Ponte en una lista con títulos en la primera fila");
+                }
+                let d = super::data_form::DataForm::new(l, &h, sheet, r, cell.0);
+                let (fields, first) = (d.fields(), d.first());
+                (Box::new(d), fields, first)
             }
             Open::Duplicates => {
                 let r = data_range(&h, r, cell);
