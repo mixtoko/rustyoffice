@@ -5,6 +5,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ## [Unreleased]
 
 ### RustyImpress and RustyDraw
+- Comments carry the local time, as in PowerPoint.
 - ODP, ODG and PPT files keep the language of their text when they are opened and saved, and new text is marked with that of the program.
 - The date and the footer of new presentations have the right font in LibreOffice.
 - Shapes copied in RustyImpress or RustyDraw paste into RustyWriter as shapes, with their text, instead of as a picture (tables, charts and media still go as a picture).
@@ -20,6 +21,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Large CSV files open in a third less time, and slides with many big shapes over each other are painted five times faster.
 - The program is 3 MB smaller and its windows take less memory.
 - The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
+- Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
 - Equal rows, one after another, keep their cells once: an ODS that repeats a row a million times (a column filled down to
@@ -36,6 +38,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
+- Pictures, tables and charts put in a table cell fit in it, and the page numbers of an index end where the text of its section does.
 - F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
 - The header and footer dialogs have three zones of several lines, with fields, keep the letters there were and can reach
   every section of the document.

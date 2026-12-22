@@ -1,5 +1,6 @@
 //! Insert > Envelope, and File > New labels and business cards: what is asked and a drawing of
 //! the paper. The documents are built by `document::mailings`.
+use super::super::measures;
 use super::*;
 use document::mailings::{lines, Envelope, Fill, Line, Sheet, A4, CARDS, ENVELOPES, LABELS, LETTER};
 
@@ -9,10 +10,19 @@ const FIELD_COLUMN: f32 = 300.;
 const LINES: usize = 5;
 
 /// Millimetres as they are typed.
+/// Millimetres in the unit in use.
 fn mm(v: f64) -> String {
-    let s = format!("{v:.2}");
-    let s = s.trim_end_matches('0').trim_end_matches('.').to_string();
-    if ooxml::regional::current().decimal == ',' { s.replace('.', ",") } else { s }
+    measures::show(v as f32 * measures::CM / 10.)
+}
+/// The lengths that were put in the fields, exact and in millimetres: the ones shown are rounded.
+type Exact = Vec<(u8, f64)>;
+/// Puts lengths in fields.
+fn put(d: &mut Dialog, exact: &mut Exact, v: &[(u8, f64)]) {
+    for (id, x) in v {
+        d.set(*id, &mm(*x));
+        exact.retain(|e| e.0 != *id);
+        exact.push((*id, *x));
+    }
 }
 fn tr(s: &str) -> String {
     crate::lang::tr(s).to_string()
@@ -59,9 +69,13 @@ fn beside(s: &str) -> Vec<Control> {
     let room = Sketch { width: 0., height: LINES as f32 * LINE + 8., paper: (0., 0.), boxes: vec![], lines: vec![] };
     vec![Control::Column(LABEL_COLUMN, vec![vec![Control::Label(s.into())]]), Control::Paper(Box::new(room))]
 }
-/// Reads a measure; the message names the field.
-fn measure(d: &Dialog, id: u8, what: &str) -> Result<f64, String> {
-    number(d.text(id)).ok_or_else(|| trf!("{}: escribe un número", crate::lang::tr(what)))
+/// Reads a measure, in millimetres; the message names the field.
+fn measure(d: &Dialog, exact: &Exact, id: u8, what: &str) -> Result<f64, String> {
+    let s = d.text(id).trim();
+    if let Some(e) = exact.iter().find(|e| e.0 == id && mm(e.1) == s) {
+        return Ok(e.1);
+    }
+    measures::read(s).map(|v| (v as f64 * 25.4 / 72. * 1000.).round() / 1000.).ok_or_else(|| trf!("{}: escribe un número", crate::lang::tr(what)))
 }
 
 // ---------- Envelope ----------
@@ -84,13 +98,14 @@ struct EnvelopeDialog {
     /// There is a document to put it in, and it was chosen.
     document: bool,
     here: bool,
+    exact: Exact,
 }
 impl EnvelopeDialog {
     /// Width and height as it is printed.
     fn paper(&self, d: &Dialog) -> Result<(f64, f64), String> {
         let (w, h) = match ENVELOPES.get(self.size) {
             Some(e) => (e.1, e.2),
-            None => (measure(d, WIDTH, "Ancho")?, measure(d, HEIGHT_ID, "Alto")?),
+            None => (measure(d, &self.exact, WIDTH, "Ancho")?, measure(d, &self.exact, HEIGHT_ID, "Alto")?),
         };
         let (long, short) = (w.max(h), w.min(h));
         Ok(if self.portrait { (short, long) } else { (long, short) })
@@ -102,21 +117,19 @@ impl EnvelopeDialog {
             height,
             to: d.text(TO).into(),
             from: d.text(FROM).into(),
-            to_pos: (measure(d, TO_X, "Destinatario")?, measure(d, TO_Y, "Destinatario")?),
-            from_pos: (measure(d, FROM_X, "Remitente")?, measure(d, FROM_Y, "Remitente")?),
+            to_pos: (measure(d, &self.exact, TO_X, "Destinatario")?, measure(d, &self.exact, TO_Y, "Destinatario")?),
+            from_pos: (measure(d, &self.exact, FROM_X, "Remitente")?, measure(d, &self.exact, FROM_Y, "Remitente")?),
         })
     }
-    fn place(&self, d: &mut Dialog) {
+    fn place(&mut self, d: &mut Dialog) {
         if let Ok((w, h)) = self.paper(d) {
-            for (id, v) in positions(w, h) {
-                d.set(id, &v);
-            }
+            put(d, &mut self.exact, &positions(w, h));
         }
     }
 }
-fn positions(w: f64, h: f64) -> [(u8, String); 4] {
+fn positions(w: f64, h: f64) -> [(u8, f64); 4] {
     let (to, from) = Envelope::positions(w, h);
-    [(TO_X, mm(to.0)), (TO_Y, mm(to.1)), (FROM_X, mm(from.0)), (FROM_Y, mm(from.1))]
+    [(TO_X, to.0), (TO_Y, to.1), (FROM_X, from.0), (FROM_Y, from.1)]
 }
 impl Content for EnvelopeDialog {
     fn title(&self) -> String {
@@ -128,7 +141,7 @@ impl Content for EnvelopeDialog {
     fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
         let label = |s: &str| vec![Control::Label(s.into())];
         let field = |id: u8| Control::TextField { id, width: 64. };
-        let mut names: Vec<String> = ENVELOPES.iter().map(|e| format!("{} ({} × {} mm)", e.0, mm(e.1), mm(e.2))).collect();
+        let mut names: Vec<String> = ENVELOPES.iter().map(|e| format!("{} ({} × {} {})", e.0, mm(e.1), mm(e.2), measures::name())).collect();
         names.push(tr("A medida"));
         let mut f = vec![vec![Control::Dropdown { id: SIZE_ID, width: 220., options: names, selected: self.size }]];
         let mut l = vec![label("Formato")];
@@ -165,8 +178,7 @@ impl Content for EnvelopeDialog {
                 if i == ENVELOPES.len() && self.size < i {
                     // Starts from the one it was.
                     let e = ENVELOPES[self.size];
-                    d.set(WIDTH, &mm(e.1));
-                    d.set(HEIGHT_ID, &mm(e.2));
+                    put(d, &mut self.exact, &[(WIDTH, e.1), (HEIGHT_ID, e.2)]);
                 }
                 self.size = i;
                 self.place(d);
@@ -234,6 +246,7 @@ struct LabelsDialog {
     letter: bool,
     fill: usize,
     edges: bool,
+    exact: Exact,
 }
 impl LabelsDialog {
     fn sheets(&self) -> &'static [Sheet] {
@@ -244,7 +257,7 @@ impl LabelsDialog {
             return Ok(*s);
         }
         let count = |id: u8, what: &str| -> Result<usize, String> { d.text(id).trim().parse::<usize>().map_err(|_| trf!("{}: escribe un número", crate::lang::tr(what))) };
-        let (width, height) = (measure(d, LABEL_W, "Ancho")?, measure(d, LABEL_H, "Alto")?);
+        let (width, height) = (measure(d, &self.exact, LABEL_W, "Ancho")?, measure(d, &self.exact, LABEL_H, "Alto")?);
         Ok(Sheet {
             name: "",
             paper: if self.letter { LETTER } else { A4 },
@@ -252,9 +265,9 @@ impl LabelsDialog {
             rows: count(ROWS, "Filas")?,
             width,
             height,
-            pitch: (width + measure(d, GAP_X, "Separación")?, height + measure(d, GAP_Y, "Separación")?),
-            left: measure(d, LEFT, "Margen izquierdo")?,
-            top: measure(d, TOP, "Margen superior")?,
+            pitch: (width + measure(d, &self.exact, GAP_X, "Separación")?, height + measure(d, &self.exact, GAP_Y, "Separación")?),
+            left: measure(d, &self.exact, LEFT, "Margen izquierdo")?,
+            top: measure(d, &self.exact, TOP, "Margen superior")?,
         })
     }
     fn fill(&self, d: &Dialog) -> Result<Fill, String> {
@@ -285,8 +298,8 @@ impl LabelsDialog {
             .collect()
     }
 }
-fn sheet_fields(s: &Sheet) -> [(u8, String); 8] {
-    [(COLS, s.cols.to_string()), (ROWS, s.rows.to_string()), (LABEL_W, mm(s.width)), (LABEL_H, mm(s.height)), (LEFT, mm(s.left)), (TOP, mm(s.top)), (GAP_X, mm((s.pitch.0 - s.width).max(0.))), (GAP_Y, mm((s.pitch.1 - s.height).max(0.)))]
+fn sheet_lengths(s: &Sheet) -> [(u8, f64); 6] {
+    [(LABEL_W, s.width), (LABEL_H, s.height), (LEFT, s.left), (TOP, s.top), (GAP_X, (s.pitch.0 - s.width).max(0.)), (GAP_Y, (s.pitch.1 - s.height).max(0.))]
 }
 impl Content for LabelsDialog {
     fn title(&self) -> String {
@@ -306,7 +319,7 @@ impl Content for LabelsDialog {
         match self.sheets().get(self.sheet) {
             Some(s) => {
                 l.push(vec![Control::Muted(String::new())]);
-                f.push(vec![Control::Muted(trf!("{} × {} de {} × {} mm, {}", s.cols, s.rows, mm(s.width), mm(s.height), paper(s.paper)))]);
+                f.push(vec![Control::Muted(trf!("{} × {} de {} × {} mm, {}", s.cols, s.rows, mm(s.width), mm(s.height), paper(s.paper)).replacen(" mm", &format!(" {}", measures::name()), 1))]);
             }
             None => {
                 l.extend(["Papel", "Columnas y filas", "Ancho y alto (mm)", "Margen izq. y sup. (mm)", "Separación (mm)"].map(label));
@@ -372,9 +385,9 @@ impl Content for LabelsDialog {
                 let i = (i as usize).min(self.sheets().len());
                 if let Some(s) = self.sheets().get(self.sheet).filter(|_| i == self.sheets().len()) {
                     self.letter = s.paper == LETTER;
-                    for (id, v) in sheet_fields(s) {
-                        d.set(id, &v);
-                    }
+                    d.set(COLS, &s.cols.to_string());
+                    d.set(ROWS, &s.rows.to_string());
+                    put(d, &mut self.exact, &sheet_lengths(s));
                 }
                 self.sheet = i;
             }
@@ -437,9 +450,11 @@ impl App {
         }
         let size = a.value("sobre").and_then(|n| ENVELOPES.iter().position(|e| e.0 == n)).unwrap_or(0);
         let e = ENVELOPES[size];
-        let mut fields = vec![(TO, to), (FROM, from), (WIDTH, mm(e.1)), (HEIGHT_ID, mm(e.2))];
-        fields.extend(positions(e.1, e.2));
-        self.open_free_dialog(Box::new(EnvelopeDialog { size, portrait: false, document, here: document }), fields, TO);
+        let mut fields = vec![(TO, to), (FROM, from)];
+        let mut exact = vec![(WIDTH, e.1), (HEIGHT_ID, e.2)];
+        exact.extend(positions(e.1, e.2));
+        fields.extend(exact.iter().map(|x| (x.0, mm(x.1))));
+        self.open_free_dialog(Box::new(EnvelopeDialog { size, portrait: false, document, here: document, exact }), fields, TO);
     }
     /// `o:envelope`, `o:labels` and `o:cards` of a script.
     pub(in super::super) fn open_mailing(&mut self, s: &str) {
@@ -450,7 +465,7 @@ impl App {
     }
     pub(in super::super) fn open_labels(&mut self, cards: bool) {
         let a = crate::settings::current();
-        let mut w = LabelsDialog { cards, sheet: if cards { 0 } else { 1 }, letter: false, fill: 0, edges: false };
+        let mut w = LabelsDialog { cards, sheet: if cards { 0 } else { 1 }, letter: false, fill: 0, edges: false, exact: vec![] };
         let saved = a.value(sheet_key(cards)).unwrap_or("");
         let mut base = w.sheets()[w.sheet];
         if let Some(i) = w.sheets().iter().position(|s| s.name == saved) {
@@ -458,8 +473,9 @@ impl App {
         } else if let Some((letter, s)) = custom_sheet(saved) {
             (w.sheet, w.letter, base) = (w.sheets().len(), letter, s);
         }
-        let mut fields = sheet_fields(&base).to_vec();
-        fields.extend([(FILL_ROW, "1".to_string()), (FILL_COL, "1".to_string())]);
+        w.exact = sheet_lengths(&base).to_vec();
+        let mut fields: Vec<(u8, String)> = w.exact.iter().map(|x| (x.0, mm(x.1))).collect();
+        fields.extend([(COLS, base.cols.to_string()), (ROWS, base.rows.to_string()), (FILL_ROW, "1".to_string()), (FILL_COL, "1".to_string())]);
         if cards {
             let v = a.lines("tarjeta").unwrap_or_else(|| a.name());
             fields.extend(v.split('\n').take(CARD_LINES.len()).enumerate().map(|(i, s)| (CARD + i as u8, s.to_string())));

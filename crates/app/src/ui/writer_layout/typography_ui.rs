@@ -1,5 +1,5 @@
 //! Drop caps, automatic hyphenation, line numbering and the thesaurus (Ctrl+F7) in RustyWriter.
-use super::dialog::{Dialog, Target, Value};
+use super::dialog::{length, Dialog, Target, Value};
 use super::*;
 use document::edit::{DropCapSettings, FieldKind};
 use document::typography::{LineNumbers, LineRestart};
@@ -85,7 +85,7 @@ impl App {
             ("Letra capital", Value::Check(true)),
             ("Líneas", text(d.lines.to_string())),
             ("Letras", text(d.letters.to_string())),
-            ("Distancia al texto (cm)", text(cm(d.distance))),
+            ("Distancia al texto (cm)", length(d.distance)),
         ];
         let tab = self.layout_tab();
         self.open_layout_dialog(Dialog::new("Letra capital", Target::DropCap, fields, tab));
@@ -103,7 +103,7 @@ impl App {
             ("Numerar las líneas", Value::Check(true)),
             ("Mostrar cada (líneas)", text(l.count_by.to_string())),
             ("Empezar en", text(l.start.to_string())),
-            ("Distancia al texto (cm, 0: automática)", text(cm(l.distance))),
+            ("Distancia al texto (cm, 0: automática)", length(l.distance)),
             ("Volver a empezar", Value::Choose(restart, RESTARTS.iter().map(|s| s.to_string()).collect())),
         ];
         let tab = self.layout_tab();
@@ -179,7 +179,7 @@ impl App {
                     if !(1. ..=20.).contains(&letters) {
                         return Err("La letra capital tiene de 1 a 20 letras".into());
                     }
-                    let distance = (num(3, "Distancia")? * CM).clamp(0., 200.);
+                    let distance = d.length(3, 0. ..=200.)?;
                     Some(DropCapSettings { lines: lines as u8, letters: letters as u8, distance })
                 } else {
                     None
@@ -194,7 +194,7 @@ impl App {
                         return Err("Escribe un número de 1 a 100 y un comienzo de 1 a 100000".into());
                     }
                     let restart = [LineRestart::Page, LineRestart::Section, LineRestart::Continuous][d.selected(4).min(2)];
-                    Some(LineNumbers { count_by: count_by as u32, start: start as u32, distance: (num(3, "Distancia")? * CM).clamp(0., 200.), restart })
+                    Some(LineNumbers { count_by: count_by as u32, start: start as u32, distance: d.length(3, 0. ..=200.)?, restart })
                 } else {
                     None
                 };

@@ -1,8 +1,9 @@
-//! Measures as they are shown (centimetres or inches, as in Preferences), the distance between
+//! Measures as they are shown (in the unit of Preferences), the distance between
 //! the dots of the grid, and what the status bar says of the chosen shapes.
-use super::super::dialog::{number, Content, Control, Dialog};
+use super::super::dialog::{Content, Control, Dialog};
 use super::objects::{cm, trim};
 use super::*;
+use super::super::measures;
 use crate::settings::{self, Units};
 use std::cell::Cell;
 
@@ -11,12 +12,13 @@ const GRID_KEY: &str = "rejilla";
 const STEP: u8 = 10;
 
 thread_local! {
-    static NOW: Cell<Option<(Units, f32)>> = const { Cell::new(None) };
+    static NOW: Cell<Option<f32>> = const { Cell::new(None) };
 }
-fn now() -> (Units, f32) {
+/// Distance between the dots of the grid, in points.
+pub(in crate::ui) fn grid_step() -> f32 {
     NOW.get().unwrap_or_else(|| {
         // Tests do not depend on the language of the system.
-        let v = if cfg!(test) { (Units::Cm, stroke::GRID) } else { (settings::units(), settings::current().value(GRID_KEY).and_then(|v| v.parse().ok()).filter(|v| (1. ..=720.).contains(v)).unwrap_or(stroke::GRID)) };
+        let v = if cfg!(test) { stroke::GRID } else { settings::current().value(GRID_KEY).and_then(|v| v.parse().ok()).filter(|v| (1. ..=720.).contains(v)).unwrap_or(stroke::GRID) };
         NOW.set(Some(v));
         v
     })
@@ -26,18 +28,11 @@ pub(in crate::ui) fn forget() {
     NOW.set(None);
 }
 pub(super) fn unit() -> Units {
-    now().0
-}
-/// Distance between the dots of the grid, in points.
-pub(in crate::ui) fn grid_step() -> f32 {
-    now().1
+    measures::unit()
 }
 /// The name of a field in the interface language, with the unit in use.
 pub(super) fn label(s: &str) -> String {
-    match unit() {
-        Units::Inches if s.contains("(cm)") => crate::lang::tr(s).replace("(cm)", "(in)"),
-        _ => s.to_string(),
-    }
+    measures::label(s).into_owned()
 }
 
 impl SlidesView {
@@ -66,7 +61,7 @@ impl SlidesView {
                 [b[0] + d.0, b[1] + d.1, b[2] - b[0], b[3] - b[1]]
             }
         };
-        let u = if unit() == Units::Inches { "in" } else { "cm" };
+        let u = measures::name();
         let turn = match self.gesture {
             Gesture::Rotate { g, .. } => g,
             _ => match self.sel[..] {
@@ -96,13 +91,9 @@ impl Content for Step {
         vec![vec![Control::Column(240., vec![vec![Control::Label(label("Distancia entre puntos (cm)"))]]), Control::TextField { id: STEP, width: 80. }]]
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
-        let k = unit().points() as f64;
-        let (a, b) = (1. / k, 720. / k);
-        // What its two decimals round away is still the least one.
-        let v = number(d.text(STEP)).filter(|v| (a - 0.005..=b + 0.005).contains(v)).ok_or_else(|| trf!("«{}» no es un valor posible: va de {} a {}", d.text(STEP).trim(), trim(a as f32), trim(b as f32)))?;
-        let step = ((v * k) as f32).clamp(1., 720.);
+        let step = measures::between(d.text(STEP), 1. ..=720.)?;
         let r = settings::change(|s| s.set(GRID_KEY, step.to_string()));
-        NOW.set(Some((unit(), step)));
+        NOW.set(Some(step));
         if let Some(v) = app.slides() {
             v.extra.snaps.grid = true;
         }
@@ -110,15 +101,5 @@ impl Content for Step {
     }
 }
 
-/// Until dropped, this thread measures so.
 #[cfg(test)]
-pub(in crate::ui) fn pretend(u: Units) -> impl Drop {
-    struct Back;
-    impl Drop for Back {
-        fn drop(&mut self) {
-            forget();
-        }
-    }
-    NOW.set(Some((u, stroke::GRID)));
-    Back
-}
+pub(in crate::ui) use super::super::measures::pretend;

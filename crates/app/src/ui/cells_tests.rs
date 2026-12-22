@@ -180,7 +180,7 @@ fn sizes_and_hidden_rows() {
         b.app.key(Key::Char(c), Mods::default(), Some("2"));
     }
     b.key(Key::Enter, false);
-    let px = (2. * crate::settings::units().points() * 96. / 72.).round() as f64;
+    let px = (2. * measures::unit().points() * 96. / 72.).round() as f64;
     assert_eq!([0, 1, 2, 3].map(|f| height(&mut b, f)), [px, px, usual, px]);
     b.app.make(Action::Hide(true, true));
     assert_eq!([0, 2, 3].map(|f| height(&mut b, f)), [0., usual, 0.]);

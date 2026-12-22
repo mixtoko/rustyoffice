@@ -686,7 +686,7 @@ impl App {
     fn control(&mut self, o: &mut Vec<Command>, d: &mut Dialog, c: Control, xx: f32, yy: f32, [x, w]: [f32; 2], t: &Theme) -> f32 {
         let ch = Self::control_height(&c);
         match c {
-            Control::Label(s) => self.label(o, &s, xx, yy + ch / 2., SIZE, t.text, false) + 8.,
+            Control::Label(s) => self.label(o, &measures::label(&s), xx, yy + ch / 2., SIZE, t.text, false) + 8.,
             Control::Muted(s) => {
                 self.clipped(o, &s, xx, yy + 10., (x + w - xx - 16.).max(10.), 13., t.muted);
                 0.

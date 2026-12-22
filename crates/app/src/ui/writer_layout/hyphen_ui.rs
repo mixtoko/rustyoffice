@@ -1,6 +1,6 @@
 //! Tools > Hyphenation Options, and the keys for soft hyphens (Ctrl+-), non-breaking hyphens
 //! (Ctrl+Shift+-) and non-breaking spaces (Ctrl+Shift+Space).
-use super::dialog::{Dialog, Target, Value};
+use super::dialog::{length, Dialog, Target, Value};
 use super::*;
 use document::typography::HyphenOptions;
 
@@ -12,7 +12,7 @@ impl App {
         let Some(View::Word(v)) = self.view() else { return };
         let o = v.document().map(|d| d.hyphen_options).unwrap_or_default();
         let fields = vec![
-            ("Zona de separación (cm)", Value::Text(TextField::new(&cm(o.zone)))),
+            ("Zona de separación (cm)", length(o.zone)),
             ("Guiones seguidos como máximo (0: sin límite)", Value::Text(TextField::new(&o.limit.to_string()))),
             ("No separar palabras en MAYÚSCULAS", Value::Check(o.no_caps)),
         ];
@@ -21,7 +21,7 @@ impl App {
     }
 
     pub(super) fn accept_hyphen_options(&mut self, d: &Dialog) -> Result<(), String> {
-        let zone = number(&d.text(0)).filter(|z| (0. ..=5.).contains(z)).ok_or(crate::lang::tr("La zona va de 0 a 5 cm"))? * CM;
+        let zone = d.length(0, 0. ..=5. * CM)?;
         let limit = d.text(1).trim().parse::<u8>().ok().filter(|n| *n <= 99).ok_or(crate::lang::tr("Los guiones seguidos van de 0 a 99"))?;
         let o = HyphenOptions { zone, limit, no_caps: d.is_checked(2) };
         self.edit_in_background(|e, s| e.set_hyphen_options(s, o));
