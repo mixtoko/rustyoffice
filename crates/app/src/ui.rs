@@ -1029,6 +1029,7 @@ impl App {
             c.store(true, Relaxed);
         }
         drop(p);
+        self.fonts.forget_closed();
         self.painter.clear_images();
         self.summary = None;
         crate::platform::release_memory();

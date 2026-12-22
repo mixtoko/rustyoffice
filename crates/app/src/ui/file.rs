@@ -291,6 +291,8 @@ impl App {
         let output = self.data.output.clone();
         let copying = self.shared.files.copying;
         let (key, chosen) = self.take_pending_password();
+        let mut lighter = self.shared.files.lighter.take();
+        let lightening = lighter.is_some();
         let p = self.tabs.get_mut(self.current)?;
         let mut wanted = p.modify.for_save(chosen);
         let key = crate::encrypted::for_save(key, p.password.as_ref(), &path).map_err(|e| p.note = Some(trf!("No se ha guardado: {}", e))).ok()?;
@@ -324,7 +326,7 @@ impl App {
                         return Ok(false);
                     }
                     let (own, props) = (&p.path, p.props.as_ref().map(|x| &x.0));
-                    let other = crate::formats::target_kind(&path, own).is_some();
+                    let other = lighter.is_none() && crate::formats::target_kind(&path, own).is_some();
                     let books = v.workbook.books.clone();
                     if let Some(d) = std::path::absolute(&path).ok().as_deref().and_then(Path::parent) {
                         e.place_books(&mut v.workbook, d);
@@ -353,6 +355,10 @@ impl App {
                 View::Slides(v) => v.bytes()?,
                 _ => return Err("no hay nada que guardar".into()),
             };
+            let ooxml = match lighter.take() {
+                Some(l) => l.of(ooxml)?,
+                None => ooxml,
+            };
             let b;
             (b, lost) = match done {
                 Some(r) => r?,
@@ -369,6 +375,7 @@ impl App {
         if let (Some(old), View::Sheet(v), Some(e)) = (was_in.filter(|_| copying || r.is_err()), &mut p.view, &mut p.editor) {
             e.restore_books(&mut v.workbook, old);
         }
+        self.shared.files.lightened = r.as_ref().ok().filter(|_| lightening).map(|_| lighter.is_none());
         match r {
             Ok(true) if copying => {
                 p.note = Some(trf!("Copia guardada en {}", name));

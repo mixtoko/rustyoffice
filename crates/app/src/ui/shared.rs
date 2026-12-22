@@ -7,6 +7,7 @@ mod file_links;
 pub(super) use file_links::lines as file_link_lines;
 mod fontwork;
 mod find_format;
+pub(super) mod lighter;
 mod mail;
 mod qr;
 pub(super) mod files;
@@ -41,6 +42,8 @@ pub enum Message {
     Preview(PathBuf, Option<(Vec<u8>, u32, u32)>),
     /// How opening the mail program went, for a tab, with the copy made for it.
     Mail(u64, PathBuf, Result<(), String>),
+    /// A copy with lighter pictures, by the number it was asked with.
+    Lighter(u64, Box<lighter::Outcome>),
 }
 
 #[derive(Default)]
@@ -63,6 +66,9 @@ pub(super) struct State {
     file_to_open: Option<std::path::PathBuf>,
     /// The form field whose list is open.
     field: Option<document::edit::forms::FormField>,
+    /// A lighter copy that waits for its file, and the number of the last one that was asked for.
+    lighter: Option<lighter::Ready>,
+    lighter_number: u64,
     /// A QR code, ready to be put.
     qr: Option<Vec<u8>>,
     #[cfg(test)]
@@ -117,6 +123,7 @@ impl App {
         match m {
             Message::Preview(path, t) => self.preview_ready(path, t),
             Message::Mail(id, f, r) => self.mail_done(id, f, r),
+            Message::Lighter(n, r) => self.lighter_done(n, r),
         }
     }
     /// Keys for our panels, which take them all.

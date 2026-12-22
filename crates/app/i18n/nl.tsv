@@ -3852,6 +3852,23 @@ Parte que se oculta por cada lado, en % de la imagen:	Verborgen deel aan elke ka
 de -100 a 100	van -100 tot 100
 eso no es una imagen	dat is geen afbeelding
 no puede quedar sin nada que ver	er moet iets van zichtbaar blijven
+Guardar una copia más ligera…	Kleinere kopie opslaan…
+Guardar una copia más ligera	Kleinere kopie opslaan
+220 puntos por pulgada (para imprimir)	220 punten per inch (om af te drukken)
+150 puntos por pulgada (para la pantalla)	150 punten per inch (voor het scherm)
+96 puntos por pulgada (para el correo)	96 punten per inch (voor e-mail)
+Dejar la que tienen	Laten zoals het is
+Resolución de las imágenes	Resolutie van de afbeeldingen
+Quitar lo que está recortado	Bijgesneden delen verwijderen
+Las imágenes ocupan	De afbeeldingen beslaan
+En la copia ocuparán	In de kopie beslaan ze
+{} (cambian {} de {})	{} ({} van {} veranderen)
+Las imágenes no se pueden aligerar más con estas opciones	Met deze opties kunnen de afbeeldingen niet kleiner worden
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Kopie opgeslagen in {0}: de afbeeldingen gaan van {1} naar {2}
+Calculando…	Bezig met berekenen…
+Aún se está calculando	De berekening loopt nog
+Este documento no tiene imágenes	Dit document bevat geen afbeeldingen
+Copia guardada, pero en ese formato las imágenes no se aligeran	Kopie opgeslagen, maar in die indeling worden de afbeeldingen niet kleiner
 Agrupar el campo…	Veld groeperen…
 Desagrupar el campo	Groepering van veld opheffen
 Agrupar un campo	Een veld groeperen

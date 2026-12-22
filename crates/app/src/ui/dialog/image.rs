@@ -85,18 +85,25 @@ impl App {
         self.old_picture = Some(Old { tab, sheet, k, data: p.data });
         Some(WindowCommand::Image(tab))
     }
-    /// The same for a document or a slide, where the rest has its own dialogs.
-    fn open_look_form(&mut self) {
+    /// The chosen picture of a document or a slide, with its colours.
+    fn chosen_look(&mut self) -> Option<(u32, Look)> {
         let id = self.selected_object_id();
-        let now = match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
+        match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Word(v)) if v.slides.is_none() => id.and_then(|id| Some((id, v.with_editor(|e| e.object_info(id))?.filter(|i| i.image)?.look))),
             Some(View::Slides(v)) if v.sel.len() == 1 => {
                 let (i, id) = (v.current, v.sel[0]);
                 v.editor.as_mut().and_then(|e| e.picture_look(i, id)).map(|l| (id, l))
             }
             _ => None,
-        };
-        let Some((id, now)) = now else { return self.warn("Elige antes una imagen") };
+        }
+    }
+    /// There is a picture to change.
+    pub(in super::super) fn picture_chosen(&mut self) -> bool {
+        self.sheet_picture().is_some() || self.chosen_look().is_some()
+    }
+    /// The same for a document or a slide, where the rest has its own dialogs.
+    fn open_look_form(&mut self) {
+        let Some((id, now)) = self.chosen_look() else { return self.warn("Elige antes una imagen") };
         let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
             let new = look_of(v, &now)?.tidy();
             if new == now {

@@ -3916,6 +3916,23 @@ Parte que se oculta por cada lado, en % de la imagen:	Partie masquée de chaque 
 de -100 a 100	de -100 à 100
 eso no es una imagen	ce n’est pas une image
 no puede quedar sin nada que ver	il doit en rester une partie visible
+Guardar una copia más ligera…	Enregistrer une copie allégée…
+Guardar una copia más ligera	Enregistrer une copie allégée
+220 puntos por pulgada (para imprimir)	220 points par pouce (pour imprimer)
+150 puntos por pulgada (para la pantalla)	150 points par pouce (pour l’écran)
+96 puntos por pulgada (para el correo)	96 points par pouce (pour le courrier)
+Dejar la que tienen	Laisser telle quelle
+Resolución de las imágenes	Résolution des images
+Quitar lo que está recortado	Supprimer ce qui est rogné
+Las imágenes ocupan	Les images occupent
+En la copia ocuparán	Dans la copie, elles occuperont
+{} (cambian {} de {})	{} ({} sur {} changent)
+Las imágenes no se pueden aligerar más con estas opciones	Les images ne peuvent pas être allégées davantage avec ces options
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Copie enregistrée dans {0} : les images passent de {1} à {2}
+Calculando…	Calcul en cours…
+Aún se está calculando	Le calcul est encore en cours
+Este documento no tiene imágenes	Ce document ne contient pas d’images
+Copia guardada, pero en ese formato las imágenes no se aligeran	Copie enregistrée, mais les images ne sont pas allégées dans ce format
 Agrupar el campo…	Grouper le champ…
 Desagrupar el campo	Dissocier le champ
 Agrupar un campo	Grouper un champ
