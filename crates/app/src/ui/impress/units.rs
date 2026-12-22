@@ -70,6 +70,12 @@ impl SlidesView {
             },
         };
         let turn = if turn.abs() < 0.05 { String::new() } else { format!("     {}°", trim(turn)) };
+        // Drawn to scale: what it stands for, as the dimension lines say it.
+        if let Some(s) = self.editor.as_ref().map(|e| e.scale()).filter(|s| s.paper != s.real) {
+            let v = b.map(|p| trim(s.value(p) as f32));
+            let u = s.unit.name();
+            return format!("     X {}  Y {} {u}     {} × {} {u}{turn}     {}:{}", v[0], v[1], v[2], v[3], s.paper, s.real);
+        }
         format!("     X {}  Y {} {u}     {} × {} {u}{turn}", cm(b[0]), cm(b[1]), cm(b[2]), cm(b[3]))
     }
 }

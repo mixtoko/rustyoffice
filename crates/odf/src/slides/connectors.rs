@@ -30,6 +30,19 @@ pub(super) fn orient(f: &mut Shape) {
     f.kind = Kind::Connector(prst);
 }
 
+/// A connector glued to the same side of its two shapes goes round them: where LibreOffice puts
+/// its middle leg, half a centimetre out, and where its ends are, on the axis of that side.
+fn round(f: &Shape) -> Option<(f64, f64, f64)> {
+    let l = f.link?;
+    let side = l.begin?.1 % 4;
+    if l.end?.1 % 4 != side || !matches!(&f.kind, Kind::Connector(p) if p.ends_with('3')) {
+        return None;
+    }
+    let (a, b) = f.bbox.ends();
+    let (p, q) = if side % 2 == 0 { (a.1, b.1) } else { (a.0, b.0) };
+    let q = if (q - p).abs() < 1. { p + 1270. } else { q };
+    Some((if side < 2 { p.min(q) - 180_000. } else { p.max(q) + 180_000. }, p, q))
+}
 /// Which way the first leg of a connector goes on the page, across or down: along the axis or against it.
 fn way(b: &Rect) -> f64 {
     let q = (b.rot / 90.).round().rem_euclid(4.) as u8;
@@ -38,14 +51,28 @@ fn way(b: &Rect) -> f64 {
 /// The middle leg moved away from the centre (`draw:line-skew`, in EMU) of a connector, from its
 /// adjust value; `None` in the centre or without that leg.
 pub(super) fn skew(f: &Shape) -> Option<i64> {
+    if let Some((edge, p, q)) = round(f) {
+        let v: f64 = super::extras::get(&f.extras, "bend")?.parse().ok()?;
+        let x = p + (q - p) * v / 100_000. - edge;
+        return (x.abs() >= 1000.).then_some(x.round() as i64);
+    }
     let v: f64 = super::extras::get(&f.extras, "bend")?.parse().ok()?;
     let x = (v / 100_000. - 0.5) * f.bbox.w as f64 * way(&f.bbox);
     (matches!(&f.kind, Kind::Connector(p) if p.ends_with('3')) && x.abs() >= 1.).then_some(x.round() as i64)
 }
 /// Turns the `skew` read from ODF, once the connector has its box, into its adjust value (`bend`).
 pub(super) fn bend(f: &mut Shape) {
-    let Some(i) = f.extras.iter().position(|e| e.0 == "skew") else { return };
-    let v = f.extras.remove(i).1.parse::<f64>().unwrap_or(0.);
+    let skew = f.extras.iter().position(|e| e.0 == "skew").map(|i| f.extras.remove(i).1.parse::<f64>().unwrap_or(0.));
+    if f.link.is_some() && f.bbox.w < 1270 && round(f).is_some() {
+        // The leg is a part of the width of the box, which cannot be none.
+        f.bbox.w = 1270;
+    }
+    if let Some((edge, p, q)) = round(f) {
+        let adj = (edge + skew.unwrap_or(0.) - p) / (q - p) * 100_000.;
+        f.extras.push(("bend".into(), (adj.clamp(-2e9, 2e9).round() as i64).to_string()));
+        return;
+    }
+    let Some(v) = skew else { return };
     if v != 0. && f.bbox.w > 0 && matches!(&f.kind, Kind::Connector(p) if p.ends_with('3')) {
         let adj = (0.5 + v * way(&f.bbox) / f.bbox.w as f64) * 100_000.;
         f.extras.push(("bend".into(), (adj.clamp(-1e6, 1e6).round() as i64).to_string()));

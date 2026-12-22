@@ -3771,6 +3771,10 @@ Varias de esas celdas tienen datos	Più celle tra queste contengono dati
 Al combinarlas queda una sola celda.	Unendole resta una sola cella.
 Dejar solo el primero	Mantieni solo il primo
 Juntar los textos	Unisci i testi
+Guardar como CSV	Salva come CSV
+Guardar como Excel…	Salva come Excel…
+Guardar como ODS…	Salva come ODS…
+Un CSV no guarda todo lo que tiene esta hoja	Un CSV non conserva tutto il contenuto di questo foglio
 Milímetros	Millimetri
 Puntos (pt)	Punti (pt)
 Pegar con el diseño de aquí	Incolla con lo stile di qui
@@ -3797,3 +3801,5 @@ Banda	Banda
 Lateral	Laterale
 Esquina	Angolo
 Noche	Notte
+Unidad de las cotas	Unità delle linee di quotatura
+la escala son dos números enteros, como 1 : 100	la scala è fatta di due numeri interi, come 1 : 100

@@ -468,6 +468,7 @@ Hay otra columna con un filtro especial (por color, por condición…) que aquí
 no existe la función {}	de functie {} bestaat niet
 {} todavía no se puede escribir en RustyOffice	{} kan nog niet worden getypt in RustyOffice
 la fórmula no está bien escrita	de formule is niet juist geschreven
+La fórmula lee una tabla que no existe	De formule leest een tabel die niet bestaat
 La celda de la fórmula tiene que tener una fórmula	De formulecel moet een formule bevatten
 La celda variable tiene que tener un valor, no una fórmula	De variabele cel moet een waarde bevatten, geen formule
 Escribe el valor buscado	Voer de doelwaarde in
@@ -958,3 +959,4 @@ Ese alto no vale para los botones	Die hoogte is niet geldig voor de knoppen
 La tabla no tiene subtotales	De tabel heeft geen subtotalen
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Een tabel kan geen subtotalen hebben: voeg een totaalrij toe of converteer hem eerst naar een bereik
 ese título no puede cambiar más de nivel	die kop kan niet verder van niveau veranderen
+las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	samengevoegde cellen, validatieregels en voorwaardelijke opmaak worden niet opgeslagen

@@ -11,7 +11,7 @@ impl Bench {
     fn vl(&mut self) -> &mut SlidesView {
         self.app.slides().expect("no es una presentación")
     }
-    fn type_text(&mut self, s: &str) {
+    pub(super) fn type_text(&mut self, s: &str) {
         for c in s.chars() {
             let t = c.to_string();
             let k = match c {

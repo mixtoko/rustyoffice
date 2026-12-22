@@ -3707,6 +3707,10 @@ Varias de esas celdas tienen datos	Kilka z tych komórek zawiera dane
 Al combinarlas queda una sola celda.	Po scaleniu zostaje jedna komórka.
 Dejar solo el primero	Zachowaj tylko pierwszą
 Juntar los textos	Połącz teksty
+Guardar como CSV	Zapisz jako CSV
+Guardar como Excel…	Zapisz jako Excel…
+Guardar como ODS…	Zapisz jako ODS…
+Un CSV no guarda todo lo que tiene esta hoja	Plik CSV nie zachowuje wszystkiego z tego arkusza
 Milímetros	Milimetry
 Puntos (pt)	Punkty (pt)
 Pegar con el diseño de aquí	Wklej z tutejszym projektem
@@ -3733,3 +3737,5 @@ Banda	Pas
 Lateral	Bok
 Esquina	Narożnik
 Noche	Noc
+Unidad de las cotas	Jednostka linii wymiarowych
+la escala son dos números enteros, como 1 : 100	skala to dwie liczby całkowite, na przykład 1 : 100

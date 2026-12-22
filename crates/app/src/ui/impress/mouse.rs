@@ -379,7 +379,8 @@ impl App {
                     v.gesture = Gesture::Text;
                     return None;
                 }
-                let write = (already && f.text.is_some()).then_some(id);
+                // The label of a line is typed or asked for with a double click.
+                let write = (already && f.text.is_some() && !f.line).then_some(id);
                 if !v.sel.contains(&id) {
                     v.sel = vec![id];
                 }

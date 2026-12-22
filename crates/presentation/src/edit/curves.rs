@@ -63,16 +63,7 @@ pub(super) fn put_curve(a: &mut Tree, s: &mut Elem, c: &Curve, pa: &str) -> R<()
     insert(pr, e, SPPR_ORDER);
     if s.is("cxnSp") {
         // A connector with its own points is a shape like any other.
-        let p = s.prefix().to_string();
-        let n = |l: &str| if p.is_empty() { l.to_string() } else { format!("{p}:{l}") };
-        s.name = n("sp").into();
-        if let Some(nv) = s.child_mut("nvCxnSpPr") {
-            nv.name = n("nvSpPr").into();
-            if let Some(c) = nv.child_mut("cNvCxnSpPr") {
-                let mut e = Elem::new(c.id, &n("cNvSpPr"));
-                std::mem::swap(c, &mut e);
-            }
-        }
+        label::to_shape(s);
     }
     Ok(())
 }

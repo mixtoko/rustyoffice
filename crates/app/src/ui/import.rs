@@ -211,7 +211,17 @@ impl App {
         let (op, output, focus, other, row, view, column, from_col) = (p.o.clone(), p.output, p.focus, p.other.clone(), p.row.clone(), p.view.clone(), p.column, p.from_col);
         let title = if output { "Opciones al guardar como CSV".to_string() } else { trf!("Importar {}", p.path.file_name().map_or(String::new(), |n| n.to_string_lossy().into_owned())) };
         let height = if output { 170. } else { HEIGHT };
-        let width = if output { 560. } else { WIDTH };
+        // Wide enough for the longest language.
+        let code = ENCODINGS.iter().find(|c| c.0 == op.code).map_or("UTF-8", |c| c.1);
+        let q = match op.quotes {
+            Some(b'"') => "Dobles \"",
+            Some(_) => "Simples '",
+            None => "Ninguna",
+        };
+        let mut long = |v: &[&str], more: f32| v.iter().map(|s| self.width(s, SIZE, false)).sum::<f32>() + more;
+        let separators = SEPARATORS.iter().map(|s| long(&[s.1], 34.)).sum::<f32>() + long(&["Separador:", "Otro"], 90.);
+        let second = long(&["Codificación:", code, " ▸"], 68.) + if output { long(&["Comillas en todos los textos"], 46.) } else { long(&["Comillas:", q, " ▸", "Desde la fila:"], 132.) };
+        let width = if output { 560f32 } else { WIDTH }.max(separators).max(second).min(aw - 8.);
         let (x, y) = self.panel_frame(o, aw, ah, width, height, &title, t);
         let mut yy = y + 36.;
         // Separators.
@@ -227,17 +237,11 @@ impl App {
         // Encoding and quotes.
         let mut xx = x + 12.;
         xx += self.label(o, "Codificación:", xx, yy + 11., SIZE, t.muted, false) + 8.;
-        let code = ENCODINGS.iter().find(|c| c.0 == op.code).map_or("UTF-8", |c| c.1);
         xx += self.button(o, &format!("{code} ▸"), xx, yy - 1., 24., Action::Data(DataAction::CsvEncoding), t) + 16.;
         if output {
             self.panel_checkbox(o, xx, yy, "Comillas en todos los textos", op.point, Action::Data(DataAction::CsvOption(2)), t);
         } else {
             xx += self.label(o, "Comillas:", xx, yy + 11., SIZE, t.muted, false) + 8.;
-            let q = match op.quotes {
-                Some(b'"') => "Dobles \"",
-                Some(_) => "Simples '",
-                None => "Ninguna",
-            };
             xx += self.button(o, &format!("{q} ▸"), xx, yy - 1., 24., Action::Data(DataAction::CsvOption(1)), t) + 16.;
             xx += self.label(o, "Desde la fila:", xx, yy + 11., SIZE, t.muted, false) + 8.;
             self.panel_field(o, &row, [xx, yy - 1., 60., 24.], 1, focus == Some(1), t);
@@ -246,7 +250,7 @@ impl App {
             xx += self.panel_checkbox(o, xx, yy, "Juntar separadores", op.join, Action::Data(DataAction::CsvOption(0)), t);
             self.panel_checkbox(o, xx, yy, "Decimales con punto (1.5)", op.point, Action::Data(DataAction::CsvOption(2)), t);
             yy += 30.;
-            self.csv_preview(o, x + 12., yy, WIDTH - 24., &op, &view, column, from_col, t);
+            self.csv_preview(o, x + 12., yy, width - 24., &op, &view, column, from_col, t);
             self.label(o, "Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.", x + 12., y + height - 52., 12., t.muted, false);
         }
         let w = self.button(o, "Aceptar", x + 8., y + height - 38., 30., Action::Data(DataAction::Accept), t);

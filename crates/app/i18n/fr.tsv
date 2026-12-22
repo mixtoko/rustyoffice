@@ -1031,7 +1031,7 @@ Fax o nota	Fax ou mémo
 Factura	Facture
 Presupuesto	Devis
 Gastos mensuales	Budget mensuel
-Horario semanal	Emploi du temps hebdomadaire
+Horario semanal	Emploi du temps
 Presentación clara	Présentation claire
 Presentación oscura	Présentation sombre
 el archivo está dañado	le fichier est endommagé
@@ -3771,6 +3771,10 @@ Varias de esas celdas tienen datos	Plusieurs de ces cellules contiennent des don
 Al combinarlas queda una sola celda.	La fusion ne laisse qu'une seule cellule.
 Dejar solo el primero	Garder seulement la première
 Juntar los textos	Réunir les textes
+Guardar como CSV	Enregistrer en CSV
+Guardar como Excel…	Enregistrer en Excel…
+Guardar como ODS…	Enregistrer en ODS…
+Un CSV no guarda todo lo que tiene esta hoja	Un CSV ne conserve pas tout le contenu de cette feuille
 Milímetros	Millimètres
 Puntos (pt)	Points (pt)
 Pegar con el diseño de aquí	Coller avec le design d'ici
@@ -3797,3 +3801,5 @@ Banda	Bande
 Lateral	Latéral
 Esquina	Coin
 Noche	Nuit
+Unidad de las cotas	Unité des lignes de cote
+la escala son dos números enteros, como 1 : 100	l'échelle est formée de deux nombres entiers, comme 1 : 100

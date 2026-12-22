@@ -479,6 +479,7 @@ Hay otra columna con un filtro especial (por color, por condición…) que aquí
 no existe la función {}	es gibt keine Funktion namens {}
 {} todavía no se puede escribir en RustyOffice	{} kann in RustyOffice noch nicht eingegeben werden
 la fórmula no está bien escrita	die Formel ist nicht korrekt geschrieben
+La fórmula lee una tabla que no existe	Die Formel liest eine Tabelle, die es nicht gibt
 La celda de la fórmula tiene que tener una fórmula	Die Formelzelle muss eine Formel enthalten
 La celda variable tiene que tener un valor, no una fórmula	Die variable Zelle muss einen Wert enthalten, keine Formel
 Escribe el valor buscado	Geben Sie den Zielwert ein
@@ -978,3 +979,4 @@ Ese alto no vale para los botones	Diese Höhe ist für die Schaltflächen nicht 
 La tabla no tiene subtotales	Die Tabelle hat keine Teilergebnisse
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Eine Tabelle kann keine Teilergebnisse haben: Fügen Sie eine Ergebniszeile hinzu oder wandeln Sie sie zuerst in einen Bereich um
 ese título no puede cambiar más de nivel	diese Überschrift kann ihre Ebene nicht weiter ändern
+las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	verbundene Zellen, Gültigkeitsregeln und bedingte Formate werden nicht gespeichert

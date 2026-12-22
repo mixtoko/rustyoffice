@@ -588,6 +588,9 @@ fn error_code(t: &str) -> Option<&'static str> {
         "#NAME?" | "#NOMBRE?" | "#NOM?" | "#NOME?" => "#NAME?",
         "#NUM!" | "#NOMBRE!" | "#ZAHL!" => "#NUM!",
         "#N/A" | "#N/D" | "#NV" => "#N/A",
+        // LibreOffice has no name for these two: they are RustyCalc's.
+        "#SPILL!" => "#SPILL!",
+        "#CALC!" => "#CALC!",
         // LibreOffice's own errors, as it passes them to Excel.
         "ERR:502" | "ERR:503" => "#NUM!",
         _ if t.starts_with("ERR:") => "#N/A",

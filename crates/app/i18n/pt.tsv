@@ -3771,6 +3771,10 @@ Varias de esas celdas tienen datos	Várias dessas células têm dados
 Al combinarlas queda una sola celda.	Ao uni-las fica uma única célula.
 Dejar solo el primero	Manter só o primeiro
 Juntar los textos	Juntar os textos
+Guardar como CSV	Guardar como CSV
+Guardar como Excel…	Guardar como Excel…
+Guardar como ODS…	Guardar como ODS…
+Un CSV no guarda todo lo que tiene esta hoja	Um CSV não guarda tudo o que esta folha tem
 Milímetros	Milímetros
 Puntos (pt)	Pontos (pt)
 Pegar con el diseño de aquí	Colar com o design daqui
@@ -3797,3 +3801,5 @@ Banda	Banda
 Lateral	Lateral
 Esquina	Canto
 Noche	Noite
+Unidad de las cotas	Unidade das cotas
+la escala son dos números enteros, como 1 : 100	a escala são dois números inteiros, como 1 : 100
