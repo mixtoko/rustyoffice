@@ -68,7 +68,7 @@ if [ "${1:-}" = --uninstall ] || [ "${1:-}" = --quitar ]; then
   exit
 fi
 
-cargo build --release --locked -p app
+cargo build --release --locked -p rustyoffice
 NEW=target/release/rustyoffice
 IDS=$(components "$NEW")
 # File types and which component owns each one.

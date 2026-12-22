@@ -74,7 +74,7 @@ impl Palette {
             true => (0..self.items.len()).map(|i| (0, i)).collect(),
             false => self.items.iter().enumerate().filter_map(|(i, x)| Some((rank(x, &words)?, i))).collect(),
         };
-        v.sort();
+        v.sort_unstable();
         *self.found.borrow_mut() = v.into_iter().map(|x| x.1).collect();
         *self.text.borrow_mut() = Some(text.into());
         self.at.set(0);

@@ -13,6 +13,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as
   shapes, images, encrypted PDFs with their password; saved as ODG, never over the PDF.
 
+### Performance
+- The program is 11 % smaller (33.0 to 29.3 MB) and its windows take 1 to 2 MB less memory, with the same
+  startup and speed: one JPEG decoder instead of three, the interface built for size in its own package
+  (`crates/rustyoffice` links it; build the binary with `cargo build -p rustyoffice`), and identical
+  functions folded.
+- `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
+
 ## [0.3.0-alpha] - 2026-12-22
 
 ### Highlights

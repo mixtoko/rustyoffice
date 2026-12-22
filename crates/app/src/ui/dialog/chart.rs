@@ -617,7 +617,7 @@ impl ChartDialog {
                         Some(p) => {
                             s.point_explosion.retain(|x| x.0 != p);
                             s.point_explosion.push((p, v));
-                            s.point_explosion.sort();
+                            s.point_explosion.sort_unstable();
                         }
                         None => {
                             s.explosion = v;
@@ -943,7 +943,7 @@ impl ChartDialog {
                         Some(p) => {
                             s.point_colors.retain(|x| x.0 != p);
                             s.point_colors.extend(c.map(|c| (p, c)));
-                            s.point_colors.sort();
+                            s.point_colors.sort_unstable();
                         }
                         None => s.color = c,
                     }

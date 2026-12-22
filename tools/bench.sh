@@ -8,6 +8,6 @@
 set -e
 cd "$(dirname "$0")/.."
 case " $* " in *" --help "*|*" -h "*) sed -n '2,7p' "$0" | cut -c3-; exit;; esac
-case " $* " in *" --bin "*) ;; *) cargo build --release -q -p app -j"${JOBS:-4}";; esac
+case " $* " in *" --bin "*) ;; *) cargo build --release -q -p rustyoffice -j"${JOBS:-4}";; esac
 cargo run --release -q -j"${JOBS:-4}" --example file_bench -p ooxml -- target/bench
 exec python3 -I tools/bench.py "$@"

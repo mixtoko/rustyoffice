@@ -154,7 +154,7 @@ impl SlidesView {
             _ => (0., 0.),
         };
         let mut moved: Vec<(usize, usize)> = if d != (0., 0.) { self.shapes().iter().filter(|f| self.sel.contains(&f.id)).map(|f| f.commands).collect() } else { vec![] };
-        moved.sort();
+        moved.sort_unstable();
         let cmds = &page_idx.commands;
         if !self.paint_dragging(l, painter, &page_idx, &moved, d, (ke, x0, y0)) {
             let mut a = 0;

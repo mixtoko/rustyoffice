@@ -235,7 +235,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{n}\" manifest:media-type=\"text/xml\"/>");
     }
     let mut media: Vec<(&usize, &String)> = e.media.iter().collect();
-    media.sort();
+    media.sort_unstable();
     for (i, path) in media {
         let kind = match path.rsplit_once('.').map(|x| x.1) {
             Some("jpeg" | "jpg") => "image/jpeg",

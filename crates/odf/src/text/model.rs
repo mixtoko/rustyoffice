@@ -741,7 +741,7 @@ impl Doc {
         let (mut n, mut v) = (0, vec![]);
         self.sections.iter().for_each(|s| walk(&s.blocks, &mut n, &mut v));
         v.retain(|t| !t.is_empty());
-        v.sort();
+        v.sort_unstable();
         (n, v)
     }
 }

@@ -4,6 +4,7 @@ version.workspace=true
 edition.workspace=true
 license.workspace=true
 repository.workspace=true
+autobins=false
 [dependencies]
 ooxml.workspace=true
 render.workspace=true
@@ -63,7 +64,7 @@ accesskit_winit={version="0.34",default-features=false,features=["rwh_06"]}
 # Reads the trees back in the tests, the way the adapters do.
 accesskit_consumer="0.39"
 testdir.workspace=true
-[[bin]]
+[lib]
 name="rustyoffice"
 path="src/main.rs"
 # `--cfg clip_check` type-checks the Windows and macOS clipboard code on Linux (see clip_win.rs).

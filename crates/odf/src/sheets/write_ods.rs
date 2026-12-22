@@ -992,7 +992,7 @@ impl Xlsx {
             for p in pieces {
                 let mut cuts = vec![p.0, p.1];
                 cuts.extend(points.iter().copied().filter(|k| *k > p.0 && *k < p.1));
-                cuts.sort();
+                cuts.sort_unstable();
                 cuts.dedup();
                 for w in cuts.windows(2) {
                     v.push((w[0], w[1], p.2, p.3, p.4));
@@ -2042,7 +2042,7 @@ impl Xlsx {
         let cells = self.cell_styles_xml();
         let font0 = self.fonts.first().cloned().unwrap_or_default();
         let mut fonts: Vec<String> = self.fonts.iter().filter_map(|f| f.name.clone()).collect();
-        fonts.sort();
+        fonts.sort_unstable();
         fonts.dedup();
         let decl: String = fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", escaped(f), escaped(&format!("'{f}'")))).collect();
         let mut content = String::with_capacity(self.tables.len() + self.auto.len() + 4096);

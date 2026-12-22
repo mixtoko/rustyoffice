@@ -941,7 +941,7 @@ impl Editor {
             .filter(|r| !r.external && matches!(r.kind.as_str(), "footnotes" | "endnotes" | "comments" | "commentsExtended" | "header" | "footer"))
             .map(|r| r.target.clone())
             .collect();
-        v.sort();
+        v.sort_unstable();
         v.dedup();
         for n in v {
             self.load_part(&n);

@@ -41,7 +41,7 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) y los 
 
 ## Por qué RustyOffice
 - **Rápida.** Un documento sale en pantalla en decenas de milisegundos, y una hoja de 100.000 filas en unos 0,3 segundos. Solo se dibuja lo que se ve, y no se hace nada mientras no haces nada.
-- **Ligera.** Un solo programa de 33 MB para toda la suite, una descarga de 16 MB y unas decenas de megas de memoria con un documento abierto.
+- **Ligera.** Un solo programa de 29 MB para toda la suite, una descarga de 15 MB y unas decenas de megas de memoria con un documento abierto.
 - **Guardar sin perder nada.** Los cambios se aplican sobre el archivo original: lo que RustyOffice no entiende se copia byte a byte, el archivo nuevo se vuelve a leer para comprobarlo antes de sustituir al anterior, y el cambio es atómico. Si otro programa lo modificó mientras tanto, pregunta antes.
 - **Tus archivos, tal cual.** Los formatos de Word, Excel y PowerPoint son los propios, no una importación.
 
@@ -294,7 +294,7 @@ cd rustyoffice
 ./install.sh --uninstall   # desinstala
 ```
 
-En Windows y macOS, `cargo build --release -p app` deja el programa en `target/release/rustyoffice`; los paquetes se hacen con `tools/packaging/` (ver `.github/workflows/release.yml`).
+En Windows y macOS, `cargo build --release -p rustyoffice` deja el programa en `target/release/rustyoffice`; los paquetes se hacen con `tools/packaging/` (ver `.github/workflows/release.yml`).
 
 ## Estado y planes
 RustyOffice es una alfa: se usa a diario con documentos reales, pero aún tiene asperezas. Lo que todavía no funciona:
@@ -313,7 +313,7 @@ Las contribuciones son bienvenidas en español o en inglés: mira [CONTRIBUTING.
 - `cargo test -p odf -- --ignored libreoffice` comprueba que LibreOffice abre los ODS que escribe RustyCalc (sin ventana y con un perfil de usar y tirar); `ODF_COMPARAR=a.ods:b.ods cargo test -p odf -- --ignored comparar_con_libreoffice --nocapture` compara la traducción de ODS reales con la de LibreOffice.
 - `tools/measure.sh` mide arranque, memoria y CPU en reposo en un compositor invisible. El rendimiento es una función más: cada cambio se mide antes y después.
 - **Antes de cada fusión**, `tools/bench.sh --compare`: compila, crea en `target/bench` archivos de prueba pequeños y grandes (Excel y CSV de 100.000 filas, Word de 300 páginas, PowerPoint de 50 diapositivas con fotos) y mide lectura, primer dibujo, latencia de pulsaciones en RustyWriter y RustyCalc (primer clic, letras e Intro por separado), PDF, memoria, CPU en reposo y tamaño del binario. Lo que empeore más de un 10 % respecto a `tools/baseline.txt` sale en rojo y el script termina con 1. Con la máquina cargada, mejor `--against BINARIO_ANTERIOR`, que mide los dos por turnos. `--save` rehace la línea base; `--quick` mide solo lo pequeño y sin ventana.
-- `tools/startup_order.py` pone al principio del binario el código que se ejecuta al abrir un componente (`crates/app/startup.ld`, que usan las compilaciones release en Linux y los BSD), así cada ventana tiene unos 4 MB menos de él en memoria. Hay que volver a pasarlo tras cambios grandes en el arranque; si la lista se queda vieja, solo ayuda menos. El banco de pruebas saca los binarios de la caché de páginas antes de medir, porque el PSS depende de cómo llegaron allí.
+- `tools/startup_order.py` pone al principio del binario el código que se ejecuta al abrir un componente (`crates/rustyoffice/startup.ld`, que usan las compilaciones release en Linux y los BSD), así cada ventana tiene unos 4 MB menos de él en memoria. Hay que volver a pasarlo tras cambios grandes en el arranque; si la lista se queda vieja, solo ayuda menos. El banco de pruebas saca los binarios de la caché de páginas antes de medir, porque el PSS depende de cómo llegaron allí.
 - `tools/compare_libreoffice.py` hace la comparación de arriba; `tools/screenshots.sh` hace las capturas de `docs/images` con los documentos de ejemplo que escribe `tools/samples.py`.
 
 ## Arquitectura

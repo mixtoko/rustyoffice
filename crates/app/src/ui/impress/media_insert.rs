@@ -56,7 +56,7 @@ impl App {
         let tw = self.raw_width(name, 22., false).min(w as f32 - 40.);
         self.raw_clipped(&mut o, name, cx - tw / 2., h as f32 - 52., w as f32 - 40., 22., 0xE6E6E6);
         self.painter.paint(&mut l, &o, 1., 0., 0.);
-        let b: Vec<u8> = px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
+        let b = render::canvas::rgb8(&px);
         let mut png = vec![];
         image::write_buffer_with_format(&mut std::io::Cursor::new(&mut png), &b, w as u32, h as u32, image::ExtendedColorType::Rgb8, image::ImageFormat::Png).map_err(|e| e.to_string())?;
         // The card is drawn at three quarters of a point per pixel.

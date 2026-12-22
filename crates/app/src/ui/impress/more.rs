@@ -543,7 +543,7 @@ impl App {
 pub(super) const REMOVE: u8 = 255;
 
 pub(super) fn save_png(m: &Map, path: &Path) -> Result<(), String> {
-    let b: Vec<u8> = m.px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
+    let b = render::canvas::rgb8(&m.px);
     let mut tmp = path.as_os_str().to_owned();
     tmp.push(".tmp");
     let tmp = PathBuf::from(tmp);

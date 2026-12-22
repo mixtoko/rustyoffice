@@ -706,7 +706,7 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
         }
         g.groups.push(q);
     }
-    g.warnings.sort();
+    g.warnings.sort_unstable();
     g.warnings.dedup();
     g
 }

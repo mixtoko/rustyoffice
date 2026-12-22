@@ -6,7 +6,7 @@ and generic code repeated for many types.
   tools/binary_size.py NEW --against OLD                    code per crate, side by side
 
 BINARY has to keep its symbols (by default target/release/rustyoffice):
-  CARGO_PROFILE_RELEASE_STRIP=false cargo build --release -p app
+  CARGO_PROFILE_RELEASE_STRIP=false cargo build --release -p rustyoffice
 A function counts for the crate it is written in. With one codegen unit, code inlined from
 another crate counts for the function that swallowed it, as in any tool of this kind.
 """

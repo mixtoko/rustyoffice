@@ -8,8 +8,8 @@ Packed together it is about 3.5 MB.
 
 How: builds the release binary with its symbols, opens each component (with and without a file)
 in an invisible weston with tools/startup_order/pagetrace.c preloaded, which records the first
-function to run on every code page, and writes the functions in crates/app/startup.ld, which
-crates/app/build.rs gives to the linker. A page only shows its first function, so it does a few
+function to run on every code page, and writes the functions in crates/rustyoffice/startup.ld, which
+crates/rustyoffice/build.rs gives to the linker. A page only shows its first function, so it does a few
 passes, relinking in between. The script holds name patterns without crate hashes (`Cs*_`), so
 it keeps working across compiler and dependency versions; a function it no longer names just
 goes back to its usual place.
@@ -23,7 +23,7 @@ import os, re, shutil, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORK = os.path.join(ROOT, "target", "startup_order")
-SCRIPT = os.path.join(ROOT, "crates", "app", "startup.ld")
+SCRIPT = os.path.join(ROOT, "crates", "rustyoffice", "startup.ld")
 FILES = os.path.join(ROOT, "target", "bench")
 # (component, file): what the user sees first. `-` is the component without a file.
 SCENARIOS = [
@@ -50,7 +50,7 @@ def build(jobs, plain):
     env.pop("RUSTYOFFICE_NO_STARTUP_ORDER", None)
     if plain:
         env["RUSTYOFFICE_NO_STARTUP_ORDER"] = "1"
-    run(["cargo", "build", "--release", "-q", "-p", "app", f"-j{jobs}"], cwd=ROOT, env=env)
+    run(["cargo", "build", "--release", "-q", "-p", "rustyoffice", f"-j{jobs}"], cwd=ROOT, env=env)
     return os.path.join(ROOT, "target", "release", "rustyoffice")
 
 

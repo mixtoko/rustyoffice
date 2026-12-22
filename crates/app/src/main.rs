@@ -1,6 +1,5 @@
 //! RustyOffice: a fast document suite. A single program for RustyWriter, RustyCalc, RustyImpress and the launcher.
-// On Windows it is a window program: no console opens with it.
-#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+//! Built as a library (optimised for size) that crates/rustyoffice links into the program.
 #[macro_use]
 mod lang;
 mod activation;
@@ -415,7 +414,7 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
 }
 
 fn save_png(px: &[u32], w: usize, h: usize, output: &str) -> Result<(), String> {
-    let b: Vec<u8> = px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
+    let b = render::canvas::rgb8(px);
     image::save_buffer(output, &b, w as u32, h as u32, image::ExtendedColorType::Rgb8).map_err(|e| e.to_string())
 }
 
@@ -607,7 +606,7 @@ fn listen(p: instance::Paper, em: EventSender) {
     }
 }
 
-fn main() {
+pub fn main() {
     let start = std::time::Instant::now();
     platform::at_start();
     let _ = presentation::TRANSLATE.set(lang::tr);
