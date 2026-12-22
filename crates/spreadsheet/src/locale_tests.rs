@@ -215,13 +215,13 @@ fn system_short_date() {
 
 #[test]
 fn pivot_table_in_english() {
-    use crate::pivot::{compute, tests::{workbook, SALES}, Definition, Function::*};
+    use crate::pivot::{compute, tests::{workbook, SALES}, Data, Definition, Function::*};
     use crate::eval::Value;
     let texts = || {
         let (l, _) = workbook(SALES);
         let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
         d.rows = vec![0];
-        d.values = vec![(2, Sum), (3, Max)];
+        d.values = vec![Data::new(2, Sum), Data::new(3, Max)];
         let c = compute(&l, &d).unwrap();
         c.cells.iter().filter_map(|x| if let Value::Txt(t) = &x.2 { Some(t.clone()) } else { None }).collect::<Vec<_>>()
     };

@@ -8,6 +8,10 @@ use std::cmp::Ordering;
 mod pivot_groups;
 pub use pivot_groups::{unit_name, By, Extra};
 pub(crate) use pivot_groups::{group_xml, read_groups};
+#[path = "pivot_values.rs"]
+mod pivot_values;
+pub use pivot_values::{titles, Data, Order, Show, Top};
+pub(crate) use pivot_values::{data_xml, filters_xml, read as read_values, sort_attrs, sort_scope};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
@@ -65,7 +69,11 @@ pub struct Definition {
     pub origin: Range,
     pub rows: Vec<usize>,
     pub columns: Vec<usize>,
-    pub values: Vec<(usize, Function)>,
+    pub values: Vec<Data>,
+    /// Fields of the rows or the columns that are not in the usual order, from smallest to biggest.
+    pub order: BTreeMap<usize, Order>,
+    /// Those that show only some of their items, by a value.
+    pub top: BTreeMap<usize, Top>,
     pub filters: Vec<usize>,
     /// Items that are not counted, per field, with their key.
     pub hidden: BTreeMap<usize, BTreeSet<String>>,
@@ -84,7 +92,7 @@ pub struct Definition {
 }
 impl Definition {
     pub fn fresh(sheet: usize, origin: Range) -> Definition {
-        Definition { sheet, origin, rows: vec![], columns: vec![], values: vec![], filters: vec![], hidden: Default::default(), grouped: Default::default(), extra: vec![], between: Default::default(), collapsed: Default::default(), total_rows: true, total_columns: true, subtotals: true }
+        Definition { sheet, origin, rows: vec![], columns: vec![], values: vec![], order: Default::default(), top: Default::default(), filters: vec![], hidden: Default::default(), grouped: Default::default(), extra: vec![], between: Default::default(), collapsed: Default::default(), total_rows: true, total_columns: true, subtotals: true }
     }
     /// Fields in rows, columns or filters: they need their list of items.
     pub(crate) fn on_axes(&self) -> impl Iterator<Item = usize> + '_ {
@@ -95,7 +103,9 @@ impl Definition {
         self.rows.retain(|x| *x != c);
         self.columns.retain(|x| *x != c);
         self.filters.retain(|x| *x != c);
-        self.values.retain(|x| x.0 != c);
+        while let Some(k) = self.values.iter().position(|x| x.field == c) {
+            self.remove_value(k);
+        }
     }
 }
 
@@ -242,9 +252,11 @@ pub struct Mark {
     pub bold: bool,
     /// Carries the number format of that source field.
     pub format: Option<usize>,
+    /// Or this one of the workbook, by its `numFmtId`.
+    pub number: Option<u32>,
 }
-const NORMAL: Mark = Mark { bold: false, format: None };
-const STRONG: Mark = Mark { bold: true, format: None };
+const NORMAL: Mark = Mark { bold: false, format: None, number: None };
+const STRONG: Mark = Mark { bold: true, ..NORMAL };
 
 /// The computed table. Positions count from the corner of the filters.
 #[derive(Clone, Debug, Default)]
@@ -450,7 +462,7 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     if !d.sound() {
         return Err("Los grupos de un campo no se entienden".into());
     }
-    if d.on_axes().any(|c| c >= d.len()) || d.values.iter().any(|v| v.0 >= d.width()) {
+    if d.on_axes().any(|c| c >= d.len()) || d.values.iter().any(|v| v.field >= d.width()) {
         return Err(GONE.into());
     }
     let names = fields(l, d);
@@ -472,7 +484,7 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     let mut internal: Vec<Codes> = (0..mu).map(|_| Codes::default()).collect();
     let mut nums: Vec<f64> = Vec::with_capacity(total * kn);
     let mut full: Vec<bool> = Vec::with_capacity(total * kn);
-    let mut cols: Vec<(u32, usize, bool)> = which.iter().enumerate().map(|(j, c)| (o.c0 + *c as u32, j, false)).chain(d.values.iter().enumerate().map(|(k, v)| (o.c0 + v.0 as u32, k, true))).collect();
+    let mut cols: Vec<(u32, usize, bool)> = which.iter().enumerate().map(|(j, c)| (o.c0 + *c as u32, j, false)).chain(d.values.iter().enumerate().map(|(k, v)| (o.c0 + v.field as u32, k, true))).collect();
     cols.sort_by_key(|x| x.0);
     let mut row_u = vec![0u32; mu];
     let mut row_v = vec![(f64::NAN, false); kn];
@@ -557,17 +569,37 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
         }
     }
     // The leaves, in order.
-    let sort = |m: HashMap<Box<[u32]>, u32>| {
+    let sort = |m: HashMap<Box<[u32]>, u32>, axis: &[usize], pages: &mut HashMap<(u32, u32), usize>, of: fn(&(u32, u32)) -> u32| {
         let mut v: Vec<(Box<[u32]>, u32)> = m.into_iter().collect();
         v.sort_unstable();
-        let mut new = vec![0u32; v.len()];
+        let all = v.len();
+        if axis.iter().any(|f| d.order.contains_key(f) || d.top.contains_key(f)) {
+            let mut sums = vec![ACC; all * kn];
+            for (p, k) in pages.iter() {
+                for j in 0..kn {
+                    sums[of(p) as usize * kn + j].join(&accs[k + j]);
+                }
+            }
+            let leaves = v.into_iter().map(|(p, i)| (p, i, sums[i as usize * kn..(i as usize + 1) * kn].to_vec())).collect();
+            v = pivot_values::arrange(d, axis, leaves).into_iter().map(|x| (x.0, x.1)).collect();
+        }
+        let mut new = vec![u32::MAX; all];
         for (p, x) in v.iter().enumerate() {
             new[x.1 as usize] = p as u32;
         }
+        if v.len() < all {
+            pages.retain(|p, _| new[of(p) as usize] != u32::MAX);
+        }
         (v.into_iter().map(|x| x.0).collect::<Vec<_>>(), new)
     };
-    let (row_paths, nf) = sort(row_leaves);
-    let (col_paths, nc) = sort(col_leaves);
+    let before = even_pages.len();
+    let (row_paths, nf) = sort(row_leaves, &d.rows, &mut even_pages, |p| p.0);
+    if even_pages.len() < before {
+        // The columns that were only of the rows taken away.
+        let left: std::collections::HashSet<u32> = even_pages.keys().map(|p| p.1).collect();
+        col_leaves.retain(|_, k| left.contains(k));
+    }
+    let (col_paths, nc) = sort(col_leaves, &d.columns, &mut even_pages, |p| p.1);
     // Data of each row leaf, per column leaf.
     let mut by_row: Vec<Vec<(u32, usize)>> = vec![vec![]; row_paths.len()];
     for ((a, b), k) in even_pages {
@@ -649,10 +681,8 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
         };
         put(i as u32, 1, Value::Txt(t), NORMAL);
     }
-    let title = |k: usize| {
-        let (field, f) = d.values[k];
-        crate::labels::label_for(f.name(), &names[field])
-    };
+    let titles = titles(l, d);
+    let title = |k: usize| titles[k].clone();
     // Headers.
     if kn == 1 {
         // Without a column axis, the value title goes above its column.
@@ -670,7 +700,7 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     }
     let fmt_item = |field: usize, rk: u32| {
         let i = item_of(field, rk);
-        (i.value(), Mark { bold: false, format: matches!(i, Item::Num(_)).then(|| d.column(field)) })
+        (i.value(), Mark { format: matches!(i, Item::Num(_)).then(|| d.column(field)), ..NORMAL })
     };
     // Columns: each node for each value.
     let mut columns: Vec<(usize, usize)> = vec![];
@@ -735,6 +765,22 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     let nrows = if vf.is_empty() && r == 0 { 1 } else { vf.len() };
     let mut before: Option<Vec<u32>> = None;
     let mut row_acc: Vec<Acc> = vec![ACC; col_paths.len().max(1) * kn];
+    // What the parts are of: the whole of each column leaf, and of the table.
+    let leaves = col_paths.len();
+    let mut whole: Vec<Acc> = vec![];
+    if d.values.iter().any(|v| v.show != Show::Plain) {
+        whole = vec![ACC; leaves.max(1) * kn];
+        for (hc, k) in by_row.iter().flatten() {
+            for v in 0..kn {
+                whole[*hc as usize * kn + v].join(&accs[k + v]);
+            }
+        }
+    }
+    let across = |list: &[Acc], (a, b): (usize, usize), k: usize| {
+        let mut t = ACC;
+        (a..b).for_each(|hc| t.join(&list[hc * kn + k]));
+        t
+    };
     for y in 0..nrows {
         let row = y1 + y as u32;
         let node = vf.get(y);
@@ -794,14 +840,23 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
             for hc in ca..cb {
                 a.join(&row_acc[hc * kn + k]);
             }
-            let f = d.values[*k].1;
-            let v = a.value(f);
+            let of = &d.values[*k];
+            let f = of.function;
+            let mut v = a.value(f);
             if f == Count && a.full == 0 {
                 continue;
             }
             let strong = bold || matches!(vc.get(*ni), Some(Node::General) | Some(Node::Group { folded: false, .. }));
-            let fmt = (!matches!(f, Count | CountNums)).then_some(d.values[*k].0);
-            put(row, (lab + x) as u32, v, Mark { bold: strong, format: fmt });
+            let all = (0, leaves.max(1));
+            match of.show {
+                Show::Plain => {}
+                Show::OfTotal => v = pivot_values::part(v, &across(&whole, all, *k), f),
+                Show::OfRow => v = pivot_values::part(v, &across(&row_acc, all, *k), f),
+                Show::OfColumn => v = pivot_values::part(v, &across(&whole, (ca, cb), *k), f),
+            }
+            let number = of.number_format();
+            let fmt = (number.is_none() && !matches!(f, Count | CountNums)).then_some(of.field);
+            put(row, (lab + x) as u32, v, Mark { bold: strong, format: fmt, number });
         }
     }
     // Labels also count from the corner of the filters.
@@ -843,7 +898,7 @@ pub(crate) mod tests {
         let (l, _) = workbook(SALES);
         let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
         d.rows = vec![0];
-        d.values = vec![(2, Sum)];
+        d.values = vec![Data::new(2, Sum)];
         let c = compute(&l, &d).unwrap();
         assert_eq!(grid(&c), [["Región", "Suma de Ventas"], ["Este", "7"], ["Norte", "16"], ["Sur", "23"], ["Total general", "46"]]);
         assert_eq!(c.header, (1, 1, 1));
@@ -857,7 +912,7 @@ pub(crate) mod tests {
         let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
         d.rows = vec![0, 1];
         d.columns = vec![];
-        d.values = vec![(2, Sum), (3, Count)];
+        d.values = vec![Data::new(2, Sum), Data::new(3, Count)];
         let c = compute(&l, &d).unwrap();
         let g = grid(&c);
         assert_eq!(g[0], ["", "", "Valores", ""]);
@@ -879,7 +934,7 @@ pub(crate) mod tests {
         d.rows = vec![1];
         d.columns = vec![0];
         d.filters = vec![3];
-        d.values = vec![(2, Average)];
+        d.values = vec![Data::new(2, Average)];
         let c = compute(&l, &d).unwrap();
         let g = grid(&c);
         assert_eq!(c.page_idx, 2);
@@ -898,7 +953,7 @@ pub(crate) mod tests {
     fn values_only_and_blank() {
         let (l, _) = workbook(SALES);
         let mut d = Definition::fresh(0, Range::read("A1:D7").unwrap());
-        d.values = vec![(2, Max)];
+        d.values = vec![Data::new(2, Max)];
         assert_eq!(grid(&compute(&l, &d).unwrap()), [["Máx de Ventas"], ["20"]]);
         d.values = vec![];
         d.rows = vec![1];

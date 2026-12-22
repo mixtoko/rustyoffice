@@ -525,13 +525,13 @@ fn fontwork_text() -> Option<Vec<u8>> {
 
 /// A pivot table and the chart that follows it.
 fn pivot_chart() -> Option<Vec<u8>> {
-    use spreadsheet::{edit::Editor, pivot::{Definition, Function}, Range, Target, Workbook};
+    use spreadsheet::{edit::Editor, pivot::{Data, Definition, Function}, Range, Target, Workbook};
     let mut q = spreadsheet::blank::template("Datos");
     let mut l = Workbook::from_package(&mut q, &mut |_| {}).ok()?;
     let mut e = Editor::from_package(q).ok()?;
     let rows = [["Zona", "Ventas"], ["Norte", "10"], ["Sur", "20"], ["Norte", "5"]];
     e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).ok()?;
-    let d = Definition { rows: vec![0], values: vec![(1, Function::Sum)], ..Definition::fresh(0, Range { f0: 0, c0: 0, f1: 3, c1: 1 }) };
+    let d = Definition { rows: vec![0], values: vec![Data::new(1, Function::Sum)], ..Definition::fresh(0, Range { f0: 0, c0: 0, f1: 3, c1: 1 }) };
     let (k, _) = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 4)).ok()?;
     e.insert_pivot_chart(&mut l, 0, k, 0).ok()?;
     e.bytes(&l).ok()
@@ -547,7 +547,7 @@ fn slicers() -> Vec<Vec<u8>> {
     let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
     let range = Range { f0: 0, c0: 0, f1: 4, c1: 2 };
     let mut d = pivot::Definition::fresh(0, range);
-    (d.rows, d.values) = (vec![0], vec![(2, pivot::Function::Sum)]);
+    (d.rows, d.values) = (vec![0], vec![pivot::Data::new(2, pivot::Function::Sum)]);
     let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5));
     let _ = e.insert_pivot_chart(&mut l, 0, 0, 0);
     let _ = e.create_table(&mut l, 0, range, true, None);
@@ -569,7 +569,7 @@ fn pivot_groups() -> Vec<Vec<u8>> {
     let t = [["Zona", "Fecha", "Uds"], ["Sur", "2025-11-05", "3"], ["Norte", "", "1"], ["Oeste", "2026-04-01", "14"]];
     let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
     let mut d = pivot::Definition::fresh(0, Range { f0: 0, c0: 0, f1: 3, c1: 2 });
-    (d.rows, d.columns, d.values) = (vec![1], vec![2], vec![(2, pivot::Function::Sum)]);
+    (d.rows, d.columns, d.values) = (vec![1], vec![2], vec![pivot::Data::new(2, pivot::Function::Sum)]);
     let mut by_hand = d.clone();
     let _ = d.group_dates(&l, 1, &[Unit::Months, Unit::Quarters, Unit::Years].into(), None, None, 1.);
     let _ = d.group_numbers(&l, 2, Some(2.), Some(12.), 5.);
@@ -591,7 +591,7 @@ fn timeline() -> Vec<Vec<u8>> {
     let t = [["Zona", "Fecha", "Uds"], ["Sur", "2025-11-05", "3"], ["Norte", "2026-01-31", "1"], ["Sur", "2026-04-01", "4"]];
     let _ = e.write(&mut l, 0, t.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect());
     let mut d = pivot::Definition::fresh(0, Range { f0: 0, c0: 0, f1: 3, c1: 2 });
-    (d.rows, d.values) = (vec![0], vec![(2, pivot::Function::Sum)]);
+    (d.rows, d.values) = (vec![0], vec![pivot::Data::new(2, pivot::Function::Sum)]);
     let _ = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5));
     let _ = e.insert_timelines(&mut l, 0, 0, &[1]);
     let _ = e.choose_span(&mut l, 0, 0, Some((46_023, 46_053)), false);

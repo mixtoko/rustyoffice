@@ -4,7 +4,7 @@ use super::tests::workbook;
 use super::{from_xlsx, to_xlsx};
 use ooxml::Package;
 use spreadsheet::edit::Editor;
-use spreadsheet::pivot::{Definition, Function};
+use spreadsheet::pivot::{Data, Definition, Function};
 use spreadsheet::{Range, Target};
 
 const ODS: &[u8] = include_bytes!("../../tests/fixtures/pivots.ods");
@@ -31,7 +31,7 @@ fn from_libreoffice_to_the_engine() {
     let (averages, regions, shares, months) = (at[0].1, at[1].1, at[2].1, at[3].1);
     let d = e.read_pivot(&l, 1, regions).unwrap();
     assert_eq!((d.rows, d.columns, d.filters), (vec![0, 1], vec![], vec![2]));
-    assert_eq!(d.values, [(4, Function::Count), (5, Function::Sum)]);
+    assert_eq!(d.values, [Data::new(4, Function::Count), Data::new(5, Function::Sum)]);
     assert_eq!((d.hidden[&1].iter().next().unwrap().as_str(), d.hidden[&2].iter().next().unwrap().as_str()), ("figs", "2025"));
     // Percentages are kept, but the engine does not compute them.
     assert!(e.read_pivot(&l, 1, shares).is_err());
@@ -94,7 +94,7 @@ fn ours_through_ods() {
     e.write(&mut l, 0, cells).unwrap();
     let mut d = Definition::fresh(0, Range::read("A1:C5").unwrap());
     d.rows = vec![0, 1];
-    d.values = vec![(2, Function::Sum), (2, Function::Max)];
+    d.values = vec![Data::new(2, Function::Sum), Data::new(2, Function::Max)];
     d.collapsed.insert(0, ["north".to_string()].into());
     d.hidden.insert(1, ["pears".to_string()].into());
     e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
@@ -122,7 +122,7 @@ fn groups_through_ods() {
     let mut d = Definition::fresh(0, Range::read("A1:C6").unwrap());
     d.rows = vec![0];
     d.columns = vec![1];
-    d.values = vec![(2, Function::Sum)];
+    d.values = vec![Data::new(2, Function::Sum)];
     d.group_dates(&l, 0, &[Months, Quarters, Years].into(), None, None, 1.).unwrap();
     d.group_numbers(&l, 1, Some(20.), Some(60.), 20.).unwrap();
     d.hidden.insert(0, ["ene".to_string()].into());
@@ -169,7 +169,7 @@ fn hidden_dates_and_numbers_through_ods() {
     let mut d = Definition::fresh(0, Range::read("A1:C5").unwrap());
     d.rows = vec![0];
     d.columns = vec![1];
-    d.values = vec![(2, Function::Sum)];
+    d.values = vec![Data::new(2, Function::Sum)];
     let day = |y, m, d| format!("{}", ooxml::format::series(y, m, d, false).unwrap());
     d.hidden.insert(0, [day(2024, 11, 5)].into());
     d.hidden.insert(1, ["3".to_string(), "2,25".into()].into());

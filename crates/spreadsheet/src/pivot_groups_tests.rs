@@ -1,6 +1,6 @@
 use super::*;
 use crate::pivot::tests::workbook;
-use crate::pivot::{compute, Function};
+use crate::pivot::{compute, Data, Function};
 use crate::{edit::Editor, Of, Range, Target};
 use ooxml::Package;
 
@@ -9,7 +9,7 @@ const BANK: &[&str] = &["Fecha;Zona;Importe", "05/11/2024;Norte;10", "20/12/2024
 fn def(columns: &str) -> Definition {
     let mut d = Definition::fresh(0, Range::read(columns).unwrap());
     d.rows = vec![0];
-    d.values = vec![(2, Function::Sum)];
+    d.values = vec![Data::new(2, Function::Sum)];
     d
 }
 fn units(u: &[Unit]) -> BTreeSet<Unit> {
@@ -213,7 +213,7 @@ fn groups_by_hand() {
     let of: BTreeMap<String, String> = [("roma", "Italia"), ("turín", "Italia")].map(|x| (x.0.into(), x.1.into())).into();
     d.extra.push(Extra { name: "Ciudad2".into(), base: 0, by: By::Names(of) });
     d.rows = vec![2, 0];
-    d.values = vec![(1, Function::Sum)];
+    d.values = vec![Data::new(1, Function::Sum)];
     let mut e = Editor::new(crate::blank::template("Datos").write().unwrap(), false).unwrap();
     let mut l2 = l.clone();
     let mut e2 = workbook(&["Ciudad;N", "Roma;1", "Oslo;2", "Turín;25"]).1;
