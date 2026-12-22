@@ -1249,6 +1249,11 @@ mod tests {
         let f = |r, c| l.sheets[0].formula(r, c).unwrap();
         assert_eq!(f(0, 0), "IFERROR(1/0,\"_xlfn.SUM(\")&_xlfn.STDEV.S(1,2)");
         assert_eq!((f(0, 1), f(1, 1), f(0, 2)), ("SUMIFS(C1,D1,1)".into(), "SUMIFS(C2,D2,1)".into(), "_xlfn.FOO(1)".into()));
+        // Thousands of prefixes without a function.
+        let many = "_xlfn.".repeat(200_000);
+        let t = testdir::CpuTimer::start();
+        assert_eq!(crate::arrays::known_names(many.clone()), many);
+        assert!(t.elapsed().as_secs() < 2, "{:?}", t.elapsed());
     }
     #[test]
     fn formulas() {

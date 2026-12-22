@@ -455,8 +455,9 @@ fn without_needless(f: &str) -> Option<String> {
     use ooxml::without_needless_prefix as needless;
     // Most have only prefixes that are needed: seen without cutting them in pieces.
     f.match_indices(PREFIX).find(|(i, _)| {
-        let n = &f[*i..];
-        n.find('(').is_some_and(|k| needless(&n[..k]).is_some())
+        // As far as the longest of those names goes: there may be thousands of prefixes.
+        let k = f.as_bytes()[*i..].iter().take(32).position(|b| *b == b'(');
+        k.is_some_and(|k| needless(&f[*i..i + k]).is_some())
     })?;
     let v = tokens(f);
     let mut o = String::with_capacity(f.len());
