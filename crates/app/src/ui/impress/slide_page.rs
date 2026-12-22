@@ -37,10 +37,11 @@ impl App {
         let (w, h) = v.sizes();
         let Some(e) = v.editor.as_mut() else { return };
         let (a, b) = (w.max(h), w.min(h));
-        let size = SIZES.iter().position(|s| (s.1 - a).abs() < 2. && (s.2 - b).abs() < 2.).unwrap_or(SIZES.len());
+        // The same screen comes in several sizes: PowerPoint also has a smaller 16:9.
+        let size = SIZES.iter().position(|s| if s.0.starts_with("Pantalla") { (a / b - s.1 / s.2).abs() < 0.005 } else { (s.1 - a).abs() < 2. && (s.2 - b).abs() < 2. }).unwrap_or(SIZES.len());
         let name = e.nombre_pagina(i).unwrap_or_default();
         let on = e.shows_master(i);
-        let d = Properties { before: (w, h), size, landscape: w >= h, fit: true, master: (on, on), i, picked };
+        let d = Properties { before: (w, h), size, landscape: w >= h, was: (size, w >= h), fit: true, master: (on, on), i, picked };
         let first = e.first_number().to_string();
         let cm = |x: f32| format!("{:.2}", x / PT_CM).replace('.', ",");
         self.open_dialog(Box::new(d), vec![(NAME, name), (WIDTH, cm(w)), (HEIGHT, cm(h)), (FIRST, first)], NAME);
@@ -57,6 +58,8 @@ struct Properties {
     /// Index in `SIZES`, or its length for a custom size.
     size: usize,
     landscape: bool,
+    /// The two before as the dialog opened.
+    was: (usize, bool),
     fit: bool,
     /// Whether what the master has is seen, before and now.
     master: (bool, bool),
@@ -72,6 +75,9 @@ impl Properties {
         Ok(if self.landscape { (s.1, s.2) } else { (s.2, s.1) })
     }
     fn new_size(&self, d: &Dialog) -> Result<Option<(f32, f32)>, String> {
+        if self.size < SIZES.len() && self.was == (self.size, self.landscape) {
+            return Ok(None);
+        }
         let s = self.size(d)?;
         // What the fields show is rounded.
         let same = (s.0 - self.before.0).abs() < 2. && (s.1 - self.before.1).abs() < 2.;

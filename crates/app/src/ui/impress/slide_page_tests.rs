@@ -71,3 +71,15 @@ fn moves_to_the_ends() {
     let v = b.app.slides().unwrap();
     assert_eq!((v.current, v.editor.as_mut().unwrap().nombre_pagina(0).as_deref()), (0, Some("Primera")));
 }
+
+#[test]
+fn a_small_widescreen_is_known_and_kept() {
+    let mut b = bench();
+    b.app.slides().unwrap().editor.as_mut().unwrap().poner_tamano(720., 405.).unwrap();
+    b.app.make(deck(DeckCmd::Properties));
+    b.paint();
+    write(&mut b, NAME, "Una");
+    b.key(Key::Enter, false);
+    assert!(b.app.dialog.is_none());
+    assert_eq!(b.app.slides().unwrap().sizes(), (720., 405.));
+}

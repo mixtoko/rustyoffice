@@ -238,7 +238,7 @@ impl Content for KeepInk {
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let n = self.strokes.len();
         let s = if n == 1 { crate::lang::tr("Has dibujado en una diapositiva durante la presentación.").to_string() } else { trf!("Has dibujado en {} diapositivas durante la presentación.", n) };
-        vec![vec![Control::Label(s)], vec![Control::Muted("Los trazos pueden quedarse como líneas, que se cambian y se borran como cualquier forma.".into())]]
+        vec![vec![Control::Label(s)], vec![Control::Muted("Los trazos se quedan como líneas que se pueden cambiar.".into())]]
     }
     fn button(&self) -> Option<&'static str> {
         Some("Conservar")
