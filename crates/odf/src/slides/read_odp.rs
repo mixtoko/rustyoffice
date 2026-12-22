@@ -840,6 +840,10 @@ impl<'a, 'b> Odp<'a, 'b> {
                     }
                     let clip = prop(&string, "style:graphic-properties", "fo:clip").and_then(|c| self.clip(c, &h)).unwrap_or([0.; 4]);
                     f.kind = Kind::Image { middle: m, clip };
+                    // The picture is mirrored inside its frame, before turning it, as in OOXML.
+                    let mirror = prop(&string, "style:graphic-properties", "style:mirror").unwrap_or("");
+                    f.bbox.fh ^= mirror.split_whitespace().any(|w| w == "horizontal");
+                    f.bbox.fv ^= mirror.split_whitespace().any(|w| w == "vertical");
                     if placeholder.is_none() {
                         f.fill = f.fill.filter(|r| *r != Fill::Nothing);
                         f.line = f.line.filter(|l| l.color.is_some());
@@ -1128,6 +1132,9 @@ impl<'a, 'b> Odp<'a, 'b> {
         } else if sin {
             p.bullet = Some(Bullet::Nothing);
         }
+        // They are measured from the margin; those of OOXML, from the edge of the text.
+        let left = p.margin_left.unwrap_or(0);
+        p.tabs.iter_mut().flatten().for_each(|t| t.0 = t.0.saturating_add(left).max(0));
         let letter = self.letter(&all);
         p.end = letter.clone();
         let mut space = true;
@@ -1558,6 +1565,15 @@ fn para_props(c: &[&El]) -> Paragraph {
         before: a("fo:margin-top").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
         after: a("fo:margin-bottom").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
         rtl,
+        tabs: c.iter().find_map(|e| e.child(t)?.child("style:tab-stops")).map(|l| {
+            let kind = |t: &El| match t.attr("style:type") {
+                Some("center") => TabKind::Center,
+                Some("right") => TabKind::Right,
+                Some("char") => TabKind::Decimal,
+                _ => TabKind::Left,
+            };
+            l.all_items("style:tab-stop").take(MAX_TABS).filter_map(|t| Some((t.attr("style:position").and_then(length)?, kind(t)))).collect()
+        }),
         ..Default::default()
     }
 }

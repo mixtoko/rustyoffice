@@ -34,6 +34,13 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Arrange greys out what needs a shape chosen, or a group.
 - Printed notes have the number of their slide, not that of the sheet.
 - Duplicating the slide puts the curve tool away, and a turned connector says in the status bar what it takes up as it is seen.
+- Header and Footer opened from the title slide shows the footer of the others, instead of an empty one that took it off all of them.
+- Pictures mirrored in LibreOffice open mirrored; saved in ODP they stay so, and pictures put in a placeholder keep what was cropped of them.
+- Tab stops of the text are kept between ODP and PPTX, and those that centre it or align it to the right are followed.
+- Fills with a pattern of dots, checks or bricks go to ODP as they are, instead of as a plain colour. In LibreOffice the footers of an ODP no longer have a blue box, nor the charts a white one, and the slide number is seen.
+- Moving to another slide with the keys leaves only that one chosen: Delete could take all those chosen before.
+- Changing the design keeps the text of the right column at the right when a picture or a video has the left one, a chart inserted under a title no longer covers it, and connectors leave turned shapes by the right side.
+- Fills repeated over the background of a slide (textures and patterns) are drawn repeated.
 
 ### In every app
 - Closing while a PDF is being exported, a mail merge is under way or a document is being signed asks first, and can wait for it to finish; if it fails, the document stays open and says why.
@@ -58,6 +65,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Sheets saved as ODS keep the height of their rows, also when they come back to XLSX: they came out lower, and charts one under another overlapped. Sheets whose rows are hidden by default keep them hidden.
 - A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
 - In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
+- A protected document exported to a PDF with a password of its own no longer says that it goes without one.
+- Typing the first letters of an option chooses it in the lists of the dialogs.
 - Buttons that only show a sign (close a tab, zoom, new sheet, tab stops of the ruler, name box) say what they do under the mouse.
 - Texts that were cut, covered or too faint in some languages, in dark mode or in small windows can be read whole: dialogs, the print preview, templates, the box to find and replace, and menu entries that are off.
 - Without a window (`--screenshot`, `--convert`…) nothing outside the program is touched: no file dialogs, downloads, printing, mail or other programs.
