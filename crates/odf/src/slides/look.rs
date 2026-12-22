@@ -18,8 +18,8 @@ pub struct Shadow {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Look {
     pub shadow: Option<Shadow>,
-    /// How opaque a picture is, if not whole.
-    pub alpha: Option<f32>,
+    /// Brightness, colours and transparency of a picture.
+    pub seen: ooxml::picture::Look,
     /// The outline of a picture that is not a rectangle, and its adjustments.
     pub outline: Option<(String, Vec<(String, i64)>)>,
     /// Said by itself: pictures keep their proportions and the rest do not.
@@ -48,7 +48,7 @@ pub fn from_pptx(s: &Node, nv: &Node, theme: &Theme) -> Look {
         o.ratio = Some(locks);
     }
     if picture {
-        o.alpha = s.path(&["blipFill", "blip", "alphaModFix"]).and_then(|a| a.num::<f32>("amt")).map(|a| (a / 100_000.).clamp(0., 1.)).filter(|a| *a < 0.999);
+        o.seen = s.path(&["blipFill", "blip"]).map(ooxml::picture::Look::of).unwrap_or_default();
         if let Some(g) = pr.and_then(|p| p.child("prstGeom")) {
             let adjust = g.child("avLst").into_iter().flat_map(|l| l.all_items("gd")).take(8).filter_map(|d| Some((d.attr("name")?.to_string(), d.attr("fmla")?.strip_prefix("val ")?.trim().parse().ok()?))).collect();
             o.outline = g.attr("prst").filter(|p| *p != "rect").map(|p| (p.to_string(), adjust));
@@ -82,8 +82,8 @@ pub fn odf_style(l: &Look, picture: bool) -> String {
             let _ = write!(o, " loext:shadow-blur=\"{}\"", cm(s.blur));
         }
     }
-    if let Some(a) = l.alpha.filter(|_| picture) {
-        let _ = write!(o, " draw:image-opacity=\"{}%\"", (a * 100.).round());
+    if picture {
+        o.push_str(&l.seen.odf());
     }
     o
 }
@@ -108,7 +108,7 @@ pub fn from_odf<'a>(e: &El, prop: impl Fn(&str) -> Option<&'a str>) -> Look {
         let rgb = prop("draw:shadow-color").and_then(super::read_odp::color).unwrap_or(0x80_8080);
         o.shadow = Some(Shadow { color: Color { rgb, alpha: percent("draw:shadow-opacity").unwrap_or(1.) }, dx: length("draw:shadow-offset-x"), dy: length("draw:shadow-offset-y"), blur: length("loext:shadow-blur").max(0) });
     }
-    o.alpha = percent("draw:image-opacity").filter(|a| *a < 0.999);
+    o.seen = ooxml::picture::Look::from_odf(&prop);
     o.ratio = e.attr("ro:keep-ratio").map(|v| v == "true");
     o.outline = e.attr("ro:outline").and_then(|s| {
         let word = |s: &str| !s.is_empty() && s.len() <= 40 && s.bytes().all(|b| b.is_ascii_alphanumeric());

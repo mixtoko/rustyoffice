@@ -33,6 +33,8 @@ pub struct ObjectInfo {
     pub fill: Option<u32>,
     /// Cropped fractions: left, top, right and bottom.
     pub clip: [f32; 4],
+    /// Brightness, colours and transparency of a picture.
+    pub look: ooxml::picture::Look,
     pub alt_text: String,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -166,6 +168,7 @@ impl Editor {
             border: color_of(ln).map(|c| (ln.map_or(0.75, |l| from_emu(l, "w").max(0.25)), c)),
             fill: color_of(sp),
             clip,
+            look: f.and_then(|f| f.child("blipFill")).and_then(|b| b.child("blip")).map(ooxml::picture::Look::of_elem).unwrap_or_default(),
             alt_text: m.child("docPr").and_then(|d| d.attr("descr")).unwrap_or_default(),
         })
     }
@@ -467,6 +470,14 @@ impl Editor {
             if b.child("extLst").is_some_and(|l| l.elems().next().is_none()) {
                 b.remove("extLst");
             }
+            Ok(())
+        })
+    }
+
+    pub fn set_picture_look(&mut self, sel: Selection, id: u32, look: ooxml::picture::Look) -> R<Selection> {
+        self.with_drawing(sel, id, |e, d| {
+            let b = frame_mut(d).and_then(figure_mut).and_then(|f| f.child_mut("blipFill")).and_then(|b| b.child_mut("blip")).ok_or("eso no es una imagen")?;
+            look.put(&mut e.tree, b);
             Ok(())
         })
     }

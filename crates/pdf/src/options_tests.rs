@@ -169,3 +169,22 @@ fn jpeg_images_and_resolution() {
     // If it is already small, it is not recompressed.
     assert_eq!(show(&jpg, Images { quality: Quality::Jpeg(80), dpi: 1200 }).0, 1000);
 }
+
+/// A huge picture of few bytes, with a thousand looks: it is not read a thousand times.
+#[test]
+fn too_many_looks_of_a_picture() {
+    use ooxml::picture::{Look, Tone};
+    let huge = Arc::new(render::image_write::png(&vec![90; 8000 * 8000], 8000, 8000, image::ExtendedColorType::L8).unwrap());
+    let small = Arc::new(render::image_write::png(&[200, 100, 50].repeat(16), 4, 4, image::ExtendedColorType::Rgb8).unwrap());
+    let mut p = Page { width: 300., height: 300., ..Default::default() };
+    for i in 1..=1000 {
+        p.commands.push(render::look::command([0., 0., 20., 20.], huge.clone(), [0.; 4], Look { bright: i as f32 / 1000., ..Look::default() }.into()));
+    }
+    let grey = Look { tone: Tone::Grey, ..Look::default() };
+    p.commands.push(render::look::command([50., 50., 20., 20.], small, [0.25, 0., 0., 0.], grey.into()));
+    let l = create_now(&[p], &Options::default());
+    let v: Vec<String> = l.all_items().into_iter().filter(|o| o.contains("/Subtype/Image")).collect();
+    // Nine with their look, the rest as the file is, and the other one.
+    assert_eq!(v.len(), 11);
+    assert_eq!(v.iter().filter(|o| ParsedPdf::ref_after(o, "/Width") == Some(3)).count(), 1, "without what is cropped");
+}

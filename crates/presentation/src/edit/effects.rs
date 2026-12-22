@@ -1,6 +1,7 @@
 //! Shadow, transparency and rounded corners of shapes and pictures, and what a picture hides.
 use super::*;
 use crate::shadow::Shadow;
+use ooxml::picture::Look;
 
 const EFFECT_ORDER: &[&str] = &["blur", "fillOverlay", "glow", "innerShdw", "outerShdw", "prstShdw", "reflection", "softEdge"];
 const FILL_ORDER: &[&str] = &["blip", "srcRect", "tile", "stretch"];
@@ -124,6 +125,18 @@ impl Editor {
             })
         })
     }
+    /// Brightness, colours and transparency of a picture, or of the one that fills a shape.
+    pub fn picture_look(&mut self, i: usize, id: u32) -> Option<Look> {
+        let mut x = self.xml(i).ok()?.0.clone();
+        sites_mut(Self::shape_mut(&mut x, id).ok()?).into_iter().find_map(|s| Some(Look::of_elem(blip_fill(s)?.child("blip")?)))
+    }
+    pub fn set_picture_look(&mut self, i: usize, ids: &[u32], look: Look) -> R<()> {
+        self.each_shape(i, ids, |x, s, _| {
+            let Some(b) = blip_fill(s).and_then(|f| f.child_mut("blip")) else { return false };
+            look.put(x, b);
+            true
+        })
+    }
     /// Hides part of a picture on each side (left, top, right, bottom; a part of itself), with
     /// the box it is left in.
     pub fn set_crop(&mut self, i: usize, id: u32, crop: [f32; 4], bbox: [f32; 4]) -> R<()> {
@@ -226,8 +239,22 @@ mod tests {
         assert_eq!(v.look.crop, Some([0.25, 0., 0.25, 0.5]));
         assert!((v.look.transparency.unwrap() - 0.4).abs() < 0.01 && (v.bbox[2] - w / 2.).abs() < 0.01);
         assert_eq!(fit_crop([0.9, 0., 0.9, 2.])[2], MAX_CROP - 0.9);
+        // Its colours: other pixels are drawn, and the transparency stays as it was set.
+        let drawn = |e: &mut Editor| {
+            let (l, _) = e.draw(0, &mut Fonts::default()).unwrap();
+            format!("{:?}", l.commands)
+        };
+        let before = drawn(&mut e);
+        let grey = Look { tone: ooxml::picture::Tone::Grey, bright: 0.1, ..e.picture_look(0, id).unwrap() };
+        assert!((grey.alpha - 0.6).abs() < 0.001);
+        e.set_picture_look(0, &[id], grey).unwrap();
+        assert_eq!(e.picture_look(0, id), Some(grey));
+        assert_ne!(drawn(&mut e), before);
+        e.undo(false);
+        assert_eq!(drawn(&mut e), before);
         // A shape without a picture has nothing to crop.
         let s = e.insert_shape(0, 0, [0., 0., 10., 10.]).unwrap();
         assert!(e.set_crop(0, s, [0.1; 4], [0., 0., 5., 5.]).is_err());
+        assert!(e.picture_look(0, s).is_none() && e.set_picture_look(0, &[s], grey).is_err());
     }
 }

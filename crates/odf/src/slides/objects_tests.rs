@@ -7,6 +7,8 @@ use presentation::{ClickAction, Fit, Shadow, ShapeView, Spacing, JUMPS};
 /// 2x2 pixels.
 const PNG64: &str = "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHgQCAbyTTGkAAAAASUVORK5CYII=";
 
+const LOOK: ooxml::picture::Look = ooxml::picture::Look { bright: -0.1, contrast: 0.3, tone: ooxml::picture::Tone::Grey, alpha: 0.5 };
+
 pub fn sample() -> Vec<u8> {
     let mut e = Editor::blank();
     let mut f = render::Fonts::default();
@@ -46,6 +48,7 @@ pub fn sample() -> Vec<u8> {
     e.set_corner(0, &[(p2, [640., 40., 200., 100.])], 20.).unwrap();
     e.set_transparency(0, &[p2], 40).unwrap();
     e.set_keep_ratio(0, &[p2], false).unwrap();
+    e.set_picture_look(0, &[p1], LOOK).unwrap();
     // What a click does.
     for (i, ids, c) in [(0, p1, ClickAction::Slide(1)), (0, p2, ClickAction::Web("https://example.org/a?b=1&c=2".into())), (0, b, ClickAction::Jump(4))] {
         e.set_click_action(i, &[ids], Some(&c)).unwrap();
@@ -79,6 +82,9 @@ pub fn seen(b: Vec<u8>) -> Vec<String> {
             }
             l.corner = l.corner.map(r);
             l.crop = l.crop.map(|c| c.map(|v| (v * 100.).round()));
+            if let Some(p) = e.picture_look(i, s.id) {
+                o.push(format!("  {:.2} {:.2} {:?} {:.2}", p.bright, p.contrast, p.tone, p.alpha));
+            }
             o.push(format!("{i} {} {:?} {l:?} {:?}", s.rotation, s.bbox.map(r), e.click_action(i, s.id)));
             for t in s.text.iter().chain(s.cells.iter().map(|c| &c.text)) {
                 let mut fr = t.frame.clone();

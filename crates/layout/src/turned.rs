@@ -25,7 +25,7 @@ impl DrawList {
                 }
                 Command::Image { x, y, w, h, data, clip } => {
                     let corners = vec![(*x, *y), (*x + *w, *y), (*x + *w, *y + *h), (*x, *y + *h)];
-                    let fill = Paint::Image { data: data.clone(), clip: *clip, m: [*w, 0., 0., *h, *x, *y], alpha: 1. };
+                    let fill = Paint::Image { data: data.clone(), clip: *clip, m: [*w, 0., 0., *h, *x, *y], alpha: 1., look: Default::default() };
                     let mut f = Figure { contours: vec![(corners, true)], fill: Some(fill), stroke: None };
                     f.transform(&point);
                     *c = Command::Figure(f.into());
