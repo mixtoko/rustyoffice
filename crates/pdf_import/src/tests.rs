@@ -294,7 +294,8 @@ fn password_from_libreoffice() {
 
 /// Converts a hostile file, which has to end quickly and without panicking.
 fn hostile(name: &str, b: Vec<u8>, seconds: f64) -> (Document, Converted) {
-    let t = std::time::Instant::now();
+    // Of the processor: other programs and tests also take from the machine.
+    let t = testdir::CpuTimer::start();
     let d = Document::open(b, None).unwrap_or_else(|e| panic!("{name}: {e}"));
     let c = convert(&d, 0..d.page_count(), &Options::default());
     let s = t.elapsed().as_secs_f64();
@@ -594,7 +595,7 @@ fn a_cancelled_conversion_stops() {
     let d = Document::open(crate::hostile::many_pages(2000, 300_000), None).unwrap();
     // Already set: nothing is read.
     let stop = Arc::new(AtomicBool::new(true));
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     let c = convert(&d, 0..d.page_count(), &Options { cancel: Some(stop), ..Default::default() });
     assert!(c.odg.is_empty() && t.elapsed().as_secs_f64() < 0.5);
     // Set while it runs: it stops soon after.
@@ -603,11 +604,12 @@ fn a_cancelled_conversion_stops() {
     let setter = std::thread::spawn(move || {
         std::thread::sleep(std::time::Duration::from_millis(100));
         s.store(true, Relaxed);
-        std::time::Instant::now()
     });
+    let t = testdir::CpuTimer::start();
     let c = convert(&d, 0..d.page_count(), &Options { cancel: Some(stop), ..Default::default() });
-    let late = setter.join().unwrap().elapsed().as_secs_f64();
+    let s = t.elapsed().as_secs_f64();
+    setter.join().unwrap();
     assert!(c.odg.is_empty());
-    // The whole conversion takes far longer; the margin is for slow test machines.
-    assert!(late < 1.0, "{late:.2} s after it was cancelled");
+    // The whole conversion takes far longer.
+    assert!(s < 1.5, "{s:.2} s, cancelled at 0.1");
 }

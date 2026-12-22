@@ -8,14 +8,17 @@ pub enum TextField {
     Date,
     Time,
     Number,
+    /// How many slides there are.
+    Count,
 }
 impl TextField {
-    pub const ALL: [(&'static str, TextField); 3] = [("Fecha", TextField::Date), ("Hora", TextField::Time), ("Número de diapositiva", TextField::Number)];
+    pub const ALL: [(&'static str, TextField); 4] = [("Fecha", TextField::Date), ("Hora", TextField::Time), ("Número de diapositiva", TextField::Number), ("Número total de diapositivas", TextField::Count)];
     fn kind(self) -> (&'static str, &'static str) {
         match self {
             TextField::Date => ("datetime1", "{1D8BD707-D9CF-40AE-B4C6-C98DA3205C09}"),
             TextField::Time => ("datetime10", "{2A0A8A44-6E6B-4F7D-9C43-2B1E0E5E1A3B}"),
             TextField::Number => ("slidenum", "{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}"),
+            TextField::Count => ("slidecount", "{5D2C7A56-0C5B-4B0C-8E43-7B1C5E0F9D21}"),
         }
     }
 }
@@ -51,7 +54,9 @@ impl Editor {
     pub fn insert_field(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, field: TextField, format: &[TextFormat]) -> R<(u32, BodyPos)> {
         let (kind, id) = field.kind();
         let shown = match field {
-            TextField::Number => number_text(i),
+            TextField::Number if i >= MASTER => "‹#›".into(),
+            TextField::Number => (self.first_number() + i as i64).to_string(),
+            TextField::Count => self.num().to_string(),
             _ => date_field(kind).unwrap_or_default(),
         };
         self.text(i, shape, body, false, |a, t, p| {
@@ -188,10 +193,6 @@ impl Editor {
             Ok(first)
         })
     }
-}
-/// What a slide number shows; masters keep the sign that stands for it.
-fn number_text(i: usize) -> String {
-    if i >= MASTER { "‹#›".into() } else { (i + 1).to_string() }
 }
 
 #[cfg(test)]

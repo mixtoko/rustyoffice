@@ -21,6 +21,10 @@ pub(in crate::ui) struct ShowExtra {
     pub rehearsal: Option<Rehearsal>,
     /// The slide a jump left.
     pub last: Option<usize>,
+    /// What is drawn over the slides.
+    pub ink: ink::Ink,
+    /// A file that a link leads to: whether to open it.
+    pub question: Option<ask::Question>,
 }
 /// Time spent on each slide while rehearsing.
 pub(in crate::ui) struct Rehearsal {

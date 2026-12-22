@@ -934,3 +934,25 @@ La contraseña no se guarda. El PDF se firma al exportarlo.	A senha não é salv
 Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	São as assinaturas do arquivo PDF original: o que for alterado aqui é salvo como desenho, sem elas.
 Un PDF con contraseña no se puede firmar todavía	Um PDF com senha ainda não pode ser assinado
 Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	O arquivo PDF é assinado como está, com elementos que aqui não aparecem e em outros programas sim:
+OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	O OpenDocument não tem segmentações de dados: o filtro é salvo, os seus botões não
+Pon el cursor en una tabla o en una tabla dinámica	Coloque o cursor em uma tabela ou em uma tabela dinâmica
+Pantalla 16:10	Tela 16:10
+Pantalla 4:3	Tela 4:3
+Pantalla blanca (W)	Tela branca (W)
+Pantalla negra (B)	Tela preta (B)
+Un archivo	Um arquivo
+Eso no es un archivo	Isso não é um arquivo
+Elegir un archivo	Escolher um arquivo
+Ir a la diapositiva…	Ir para o slide…
+Ir a la diapositiva	Ir para o slide
+Ir a la diapositiva {}	Ir para o slide {}
+Propiedades de la diapositiva	Propriedades do slide
+Propiedades de la diapositiva…	Propriedades do slide…
+Número de la primera diapositiva	Número do primeiro slide
+Mostrar los objetos del patrón	Mostrar os objetos do slide mestre
+Has dibujado en una diapositiva durante la presentación.	Você desenhou em um slide durante a apresentação.
+Has dibujado en {} diapositivas durante la presentación.	Você desenhou em {} slides durante a apresentação.
+¿Conservar lo dibujado?	Manter o que você desenhou?
+Se pregunta siempre antes de abrirlo	Sempre se pergunta antes de abri-lo
+Hoja de derecha a izquierda	Planilha da direita para a esquerda
+Hoja de izquierda a derecha	Planilha da esquerda para a direita

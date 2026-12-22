@@ -122,6 +122,8 @@ impl App {
             "resumen" => OpO::Deck(DeckCmd::Summary),
             "campo" => OpO::Deck(DeckCmd::Field(n())),
             "formas" => OpO::Deck(DeckCmd::Shapes),
+            "propiedades" => OpO::Deck(DeckCmd::Properties),
+            "ir-a" => OpO::Deck(DeckCmd::GoTo),
             "patron-nuevo" => OpO::Deck(DeckCmd::NewMaster),
             "menu-patrones" => OpO::Deck(DeckCmd::MasterMenu),
             "rejilla" => OpO::Snap(SnapCmd::Grid),

@@ -666,7 +666,7 @@ fn spaced(s: &Shape, steps: &[f64], em: f64) -> Option<Shape> {
         glyphs.push(Glyph { x: from + g.x - cluster.1, advance, ..*g });
         natural += g.advance;
     }
-    Some(Shape { text: s.text.clone(), faces: s.faces.clone(), glyphs, width: at as f32 })
+    Some(Shape { text: s.text.clone(), faces: s.faces.clone(), glyphs, width: at as f32, rtl: s.rtl })
 }
 
 fn symbolic(f: &Font) -> bool {

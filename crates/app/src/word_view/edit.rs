@@ -25,12 +25,31 @@ pub(super) struct EditState {
 
 /// Distance from the start of the text to a byte.
 pub(super) fn x_of(t: &PageText, b: usize) -> f32 {
+    if t.shape.rtl {
+        // Right to left: from the right edge, what is before `b` takes its width.
+        return if b >= t.shape.text.len() { 0. } else { (t.length() - t.shape.advance_to(b) * t.size).max(0.) };
+    }
     if b == 0 {
         0.
     } else if b >= t.shape.text.len() {
         t.length().max(t.shape.width * t.size)
     } else {
         t.shape.x_of(b) * t.size
+    }
+}
+
+/// The byte of a right-to-left text closest to distance `d` from its left edge.
+pub(super) fn rtl_byte_at(t: &PageText, d: f32) -> usize {
+    let end = t.shape.text.len().max(t.source.fixed as usize);
+    if t.source.fixed {
+        return (d < t.length() / 2.) as usize * end;
+    }
+    if d >= t.length() {
+        0
+    } else if d <= 0. {
+        end
+    } else {
+        t.shape.byte_at(d / t.size.max(0.1))
     }
 }
 
@@ -364,12 +383,14 @@ impl WordView {
                 position: c.position,
                 color: c.color,
                 fill: c.background,
-                align: match p.prop.align {
-                    Align::Left => 0,
-                    Align::Center => 1,
-                    Align::Right => 2,
-                    Align::Justified => 3,
+                // As it is seen: the start of a right-to-left paragraph is on the right.
+                align: match (p.prop.align, p.prop.rtl) {
+                    (Align::Left, false) | (Align::Right, true) => 0,
+                    (Align::Center, _) => 1,
+                    (Align::Right, false) | (Align::Left, true) => 2,
+                    (Align::Justified, _) => 3,
                 },
+                rtl: (p.prop.rtl || p.chunks.iter().any(|t| matches!(&t.content, document::RunContent::Text(s) if render::bidi::has_rtl(s)))).then_some(p.prop.rtl),
                 list: p.mark.as_ref().filter(|_| p.prop.num.is_some()).map_or(0, |m| if m.text.chars().any(char::is_alphanumeric) { 2 } else { 1 }),
                 paragraph: Some(p.prop.style.clone()),
                 ..Default::default()
@@ -439,7 +460,9 @@ impl WordView {
         let mut new_col = None;
         let pos = match k {
             Key::Left | Key::Right => {
-                let d = if k == Key::Left { -1 } else { 1 };
+                // The arrows go the way they point: back in the text where it runs right to left.
+                let rtl = self.pages.get(b.page_idx).and_then(|g| g.texts.get(b.txt)).is_some_and(|t| t.shape.rtl);
+                let d = if (k == Key::Left) != rtl { -1 } else { 1 };
                 // With something selected, it goes to its edge.
                 let s = if sel.0 != sel.1 && !extend {
                     let o = e.ed.normalized(sel);

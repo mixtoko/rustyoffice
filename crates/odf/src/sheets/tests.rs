@@ -134,7 +134,7 @@ fn huge_repeats_are_cheap() {
       <table:table-row><table:table-cell office:value-type="float" office:value="1"/><table:table-cell table:style-name="Default" table:number-columns-repeated="16383"/></table:table-row>
       <table:table-row table:style-name="ro1" table:number-rows-repeated="1048575"><table:table-cell table:number-columns-repeated="16384"/></table:table-row></table:table>
       <table:table table:name="G"><table:table-row table:number-rows-repeated="1000000"><table:table-cell table:style-name="ce1" table:number-columns-repeated="16384"/></table:table-row><table:table-row><table:table-cell office:value-type="string"><text:p>fin</text:p></table:table-cell></table:table-row></table:table>"#;
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     let x = to_xlsx(&ods(auto, body, "", "")).unwrap();
     assert!(t.elapsed().as_secs_f64() < 2., "{:?}", t.elapsed());
     assert!(x.bytes.len() < 200_000, "{}", x.bytes.len());
@@ -916,4 +916,18 @@ fn automatic_row_heights() {
     let saved = from_xlsx(&x.bytes).unwrap().bytes;
     let c = String::from_utf8(Package::from_bytes(saved).unwrap().part("content.xml").unwrap()).unwrap();
     assert!(c.contains("use-optimal-row-height=\"true\"") && !c.contains("use-optimal-row-height=\"false\""), "{c}");
+}
+
+#[test]
+fn right_to_left_sheet_survives_ods() {
+    let mut q = Package::from_bytes(xlsx()).unwrap();
+    let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap().replace("<sheetView tabSelected=\"1\"", "<sheetView rightToLeft=\"1\" tabSelected=\"1\"");
+    q.set("xl/worksheets/sheet1.xml", s.into_bytes());
+    let b = q.write().unwrap();
+    assert!(workbook(&b).sheets[0].rtl);
+    let o = from_xlsx(&b).unwrap();
+    let content = String::from_utf8(Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    assert!(content.contains("style:writing-mode=\"rl-tb\""));
+    let back = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    assert!(back.sheets[0].rtl && !back.sheets[1].rtl);
 }

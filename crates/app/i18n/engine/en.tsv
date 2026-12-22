@@ -559,7 +559,6 @@ Un CSV no se puede proteger	A CSV cannot be protected
 La hoja ya está protegida	The sheet is already protected
 La estructura del libro ya está protegida	The workbook structure is already protected
 La estructura del libro está protegida	The workbook structure is protected
-hoja de derecha a izquierda mostrada al revés	right-to-left sheet shown reversed
 controles u objetos incrustados no visibles	embedded controls or objects not shown
 no se pudieron leer las imágenes y gráficos	the pictures and charts could not be read
 flechas y líneas no visibles	arrows and lines not shown
@@ -882,3 +881,21 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	A table cannot h
 Ya hay una tabla o un nombre que se llama así	There is already a table or a name with that name
 La tabla dinámica no tiene ningún valor que dibujar	The pivot table has no value to plot
 La tabla dinámica no tiene nombre	The pivot table has no name
+Ese gráfico ya no existe	That chart no longer exists
+Ese tipo de gráfico no vale para una tabla dinámica	That chart type cannot be used with a pivot table
+objeto no compatible no visible	unsupported object not shown
+Esa segmentación filtra algo que aquí no se conoce	That slicer filters something that is not known here
+Esa segmentación ya no existe	That slicer no longer exists
+Esa tabla dinámica ya no existe	That pivot table no longer exists
+Ese valor ya no está	That value is no longer there
+Hay demasiados valores distintos para elegir varios	There are too many different values to choose several
+La tabla de esa segmentación ya no existe	The table of that slicer no longer exists
+La tabla dinámica de esa segmentación ya no existe	The pivot table of that slicer no longer exists
+La tabla dinámica ya no tiene ese campo	The pivot table no longer has that field
+La tabla necesita su fila de encabezado para filtrarse	The table needs its header row to be filtered
+Un CSV no guarda segmentaciones: guárdalo como Excel	A CSV cannot hold slicers: save it as Excel
+La primera fila de la tabla tiene que seguir en su sitio	The first row of the table has to stay where it is
+La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	The table has a filter that cannot be moved here: remove it first
+el número va de 0 a 9999	the number goes from 0 to 9999
+Número total de diapositivas	Total number of slides
+eso no es un archivo	that is not a file

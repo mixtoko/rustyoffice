@@ -113,7 +113,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             dates.insert(n, (d.attr("presentation:source") != Some("current-date")).then(|| d.text()));
         }
     }
-    let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), ..Default::default() };
+    let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
     if let Some(m) = meta.and_then(|m| m.child("office:meta")) {
         p.title = m.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
         p.author = m.child("dc:creator").or(m.child("meta:initial-creator")).map(|t| t.text()).filter(|t| !t.is_empty());
@@ -1140,6 +1140,10 @@ impl<'a, 'b> Odp<'a, 'b> {
                         o.push(Run::Field(Field::Number, x.text(), con(letter)));
                         *space = false;
                     }
+                    "text:page-count" => {
+                        o.push(Run::Field(Field::Count, x.text(), con(letter)));
+                        *space = false;
+                    }
                     "text:date" | "presentation:date-time" => {
                         o.push(Run::Field(Field::Date, x.text(), con(letter)));
                         *space = false;
@@ -1456,18 +1460,24 @@ fn space(s: &str) -> Option<Space> {
 fn para_props(c: &[&El]) -> Paragraph {
     let t = "style:paragraph-properties";
     let a = |k: &str| prop(c, t, k);
+    let rtl = a("style:writing-mode").filter(|w| matches!(*w, "rl-tb" | "lr-tb" | "rl" | "lr")).map(|w| w.starts_with("rl"));
+    // The side that is seen: a right-to-left paragraph starts on the right.
+    let (start, end) = if rtl == Some(true) { (Align::Right, Align::Left) } else { (Align::Left, Align::Right) };
     Paragraph {
-        align: a("fo:text-align").map(|v| match v {
+        align: a("fo:text-align").or((rtl == Some(true)).then_some("start")).map(|v| match v {
             "center" => Align::Center,
-            "end" | "right" => Align::Right,
+            "end" => end,
+            "right" => Align::Right,
+            "left" => Align::Left,
             "justify" => Align::Just,
-            _ => Align::Left,
+            _ => start,
         }),
         margin_left: a("fo:margin-left").and_then(length),
         indent: a("fo:text-indent").and_then(length),
         line_spacing: a("fo:line-height").and_then(space).filter(|e| *e != Space::Pct(0.)).or_else(|| a("style:line-height-at-least").and_then(space)),
         before: a("fo:margin-top").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
         after: a("fo:margin-bottom").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
+        rtl,
         ..Default::default()
     }
 }
