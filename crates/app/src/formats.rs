@@ -394,7 +394,7 @@ mod tests {
     fn an_empty_file_opens_as_a_blank_document_of_its_kind() {
         let d = testdir::TempDir::new("formats-empty");
         std::fs::create_dir_all(&d).unwrap();
-        for (name, kind, part) in [
+        for (name, k, part) in [
             ("a.odt", odf::Kind::Text, "word/document.xml"),
             ("b.docx", odf::Kind::Text, "word/document.xml"),
             ("c.ods", odf::Kind::Sheet, "xl/workbook.xml"),
@@ -403,7 +403,7 @@ mod tests {
         ] {
             let p = d.join(name);
             std::fs::write(&p, b"").unwrap();
-            assert_eq!(kind(&p), Some(kind), "{name}");
+            assert_eq!(kind(&p), Some(k), "{name}");
             let (b, w) = read(&p).unwrap();
             assert!(w.is_empty() && Package::from_bytes(b.clone()).unwrap().exists(part), "{name}");
             // Saved in the format of its name.

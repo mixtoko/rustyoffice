@@ -632,13 +632,15 @@ impl App {
         let (class, font, notes, current, selected_doc, workbook) = match &mut p.view {
             // Slides being edited are drawn now (they are cached), with the notes being typed.
             View::Slides(v) => {
-                let notes = Arc::new((0..v.num()).map(|i| v.notes_of(i)).collect());
+                let shown = v.shown();
+                let notes = Arc::new(shown.iter().map(|&i| v.notes_of(i)).collect());
                 drawing = v.is_drawing();
                 let font = v.every(&mut self.fonts);
                 if !drawing {
                     topics = v.topics(&font);
                 }
-                (Class::Slides, Some(Arc::new(font)), notes, v.current, None, None)
+                let current = shown.iter().position(|&i| i >= v.current).unwrap_or(shown.len().saturating_sub(1));
+                (Class::Slides, Some(Arc::new(font)), notes, current, None, None)
             }
             View::Word(v) => {
                 let notes = Arc::<Vec<String>>::default();
