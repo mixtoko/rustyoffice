@@ -1005,11 +1005,18 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             if f.fill.is_none() {
                 g += " draw:fill=\"none\"";
             }
-            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
+            let length = super::extras::get(&f.extras, "measure").is_some();
+            let letters = if length {
+                // As it is drawn here: small letters, centimetres with two decimals.
+                g += " draw:unit=\"cm\" draw:show-unit=\"true\" draw:decimal-places=\"2\"";
+                "<style:text-properties fo:font-size=\"10pt\" style:font-size-asian=\"10pt\" style:font-size-complex=\"10pt\"/>"
+            } else {
+                ""
+            };
+            let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>{letters}"));
             let ((x1, y1), (x2, y2)) = f.bbox.ends();
             let p = |v: f64| cm(v.round() as Emu);
             let paste = f.link.is_some_and(|e| [e.begin, e.end].iter().flatten().any(|x| ctx.alive.contains(&x.0)));
-            let length = super::extras::get(&f.extras, "measure").is_some();
             let (tag, kind) = match prst.as_str() {
                 _ if length => ("draw:measure", ""),
                 "line" if !paste => ("draw:line", ""),
@@ -1032,6 +1039,11 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let _ = write!(o, "<{tag}{name} draw:style-name=\"{est}\"{layer}{kind}{refs} svg:x1=\"{}\" svg:y1=\"{}\" svg:x2=\"{}\" svg:y2=\"{}\">{listener}", p(x1), p(y1), p(x2), p(y2));
             match &f.text {
                 Some(t) if !length => paragraphs(o, &t.paragraphs, ctx, false, &[]),
+                // The length goes in fields: LibreOffice shows nothing without them.
+                _ if length => {
+                    let v = (x2 - x1).hypot(y2 - y1) / 360_000.;
+                    let _ = write!(o, "<text:p><text:measure text:kind=\"value\">{v:.2}</text:measure><text:measure text:kind=\"unit\">cm</text:measure></text:p>");
+                }
                 _ => o.push_str("<text:p/>"),
             }
             let _ = write!(o, "{description}</{tag}>");

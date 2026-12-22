@@ -60,7 +60,7 @@ impl SlidesView {
         // Not beyond the slide.
         let (x0, y0) = (x.max(0.), y.max(0.));
         let area = [x0, y0, (x + w).min(h.page.width) - x0, (y + hh).min(h.page.height) - y0];
-        (area[2] > 0. && area[3] > 0.).then_some(Picture { commands, area })
+        (area[2] > 0. && area[3] > 0.).then_some(Picture { commands, area, ppi: 72. })
     }
 }
 
@@ -89,7 +89,7 @@ impl App {
         commands.extend(p.commands.iter().cloned());
         // As slides for another window of ours, and the picture for everything else.
         let slides = self.slides_out();
-        let picture = Arc::new(Picture { commands, area }) as Arc<dyn Render>;
+        let picture = Arc::new(Picture { commands, area, ppi: 72. }) as Arc<dyn Render>;
         self.outgoing = Some(match slides {
             Some(b) => Arc::new(Both(Arc::new(Ready(clip::SHAPES, Arc::new(b))), picture)),
             None => picture,
