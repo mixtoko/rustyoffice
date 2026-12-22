@@ -96,6 +96,9 @@ fn name_box() {
     assert_eq!(selection(&b), Range::single(0, 0));
     bbox(&mut b, "zona");
     assert_eq!(selection(&b), Range::read("C3:D5").unwrap());
+    bbox(&mut b, "a1:a2; b4");
+    assert_eq!(b.app.ranges(), ["A1:A2", "B4"].map(|r| Range::read(r).unwrap()));
+    bbox(&mut b, "zona");
     // Something that is neither says so and changes nothing.
     bbox(&mut b, "1x");
     assert_eq!(selection(&b), Range::read("C3:D5").unwrap());
