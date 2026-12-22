@@ -1,7 +1,7 @@
 //! Exact column widths and row heights, sharing them out, and borders side by side.
 use super::dialog::{length, chosen_color, pick_color, Dialog, Target, Value};
 use super::*;
-use document::edit::{CellLine, LineKind, Sides};
+use document::edit::{CellLine, LineKind, Sides, TablePart};
 
 const NONE: Sides = Sides { top: false, bottom: false, left: false, right: false, rows: false, columns: false };
 const SIDES: [(&str, Sides); 9] = [
@@ -51,6 +51,7 @@ impl App {
                     ("Línea", Value::Choose(0, LINES.iter().map(|x| x.0.to_string()).collect())),
                     ("Grosor (puntos)", Value::Choose(1, THICKNESS.iter().map(|x| x.to_string()).collect())),
                     ("Color", pick_color(Some(0))),
+                    ("En toda la tabla", Value::Check(s.0 == s.1)),
                 ];
                 self.open_layout_dialog(Dialog::new("Bordes", Target::TableBorders, fields, tab));
             }
@@ -96,7 +97,12 @@ impl App {
         let kind = LINES[d.selected(1).min(LINES.len() - 1)].1;
         let width = number(THICKNESS[d.selected(2).min(THICKNESS.len() - 1)]).unwrap_or(0.5);
         let color = chosen_color(&d.fields[3].1, Some(0)).unwrap_or(0);
-        self.edit_word(|e, s| e.cell_borders(s, sides, kind.map(|kind| CellLine { kind, width, color })));
+        let all = d.is_checked(4);
+        self.edit_word(|e, s| {
+            let cells = if all { e.select_cells(s.1.p, TablePart::Table)? } else { s };
+            e.cell_borders(cells, sides, kind.map(|kind| CellLine { kind, width, color }))?;
+            Ok(s)
+        });
         Ok(())
     }
 }

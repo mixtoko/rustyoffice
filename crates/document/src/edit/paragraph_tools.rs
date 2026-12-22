@@ -252,7 +252,7 @@ mod tests {
     #[test]
     fn a_table_is_jumped_over_but_a_cell_is_not_left() {
         let mut e = with(&["uno", "dos"]);
-        let at = nth(&e, 0);
+        let at = TextPos { i: 3, ..nth(&e, 0) };
         let (cell, _) = e.insert_table((at, at), 1, 1).unwrap();
         assert_eq!(texts(&e), ["uno", "", "dos"]);
         e.move_paragraphs((cell, cell), true).unwrap();

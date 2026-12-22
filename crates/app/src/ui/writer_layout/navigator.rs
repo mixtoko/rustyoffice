@@ -183,7 +183,16 @@ impl App {
                 self.writer_layout.nav = Some(n);
                 let Some(t) = t else { return };
                 let d = if up { -1 } else { 1 };
+                let mark = |v: Option<&mut WordView>| v.and_then(|v| v.editor()).map_or(0, |e| e.step_mark());
+                let from = mark(self.vw_layout());
                 self.edit_word(|e, s| if a == Am::Chapter(up) { e.move_chapter(s, t.p, d) } else { e.shift_chapter(s, t.p, d) });
+                if mark(self.vw_layout()) != from {
+                    // «See clause 2» is no longer true; undoing takes both back.
+                    self.edit_with_pages(|e, s, page| e.update_references(s, page));
+                    if let Some(e) = self.vw_layout().and_then(|v| v.editor_mut()) {
+                        e.merge_since(from);
+                    }
+                }
                 // The cursor stays on the heading that moved.
                 if let Some(v) = self.vw_layout() {
                     v.go_to(t);

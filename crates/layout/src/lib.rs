@@ -179,6 +179,14 @@ pub struct PageTable {
     pub p: u32,
     /// The first column is on the right.
     pub rtl: bool,
+    pub cells: Vec<PageCell>,
+}
+/// A cell on a page: its box and which of its sides, top, right, bottom and left, no line is
+/// drawn on. A side shared by two cells counts in one of them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PageCell {
+    pub bbox: [f32; 4],
+    pub bare: [bool; 4],
 }
 /// Content with coordinates relative to its corner.
 #[derive(Clone, Debug, Default)]
@@ -236,9 +244,16 @@ impl DrawList {
         for mut t in d.tables {
             t.bbox[0] += dx;
             t.bbox[1] += dy;
+            t.cells.iter_mut().for_each(|c| {
+                c.bbox[0] += dx;
+                c.bbox[1] += dy;
+            });
             // The rows of one table, one after another, make one box.
             match self.tables.last_mut() {
-                Some(u) if u.p == t.p && (u.bbox[1] + u.bbox[3] - t.bbox[1]).abs() < 0.5 && u.borders == t.borders => u.bbox[3] += t.bbox[3],
+                Some(u) if u.p == t.p && (u.bbox[1] + u.bbox[3] - t.bbox[1]).abs() < 0.5 && u.borders == t.borders => {
+                    u.bbox[3] += t.bbox[3];
+                    u.cells.append(&mut t.cells);
+                }
                 _ => self.tables.push(t),
             }
         }

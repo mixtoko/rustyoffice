@@ -166,11 +166,16 @@ fn creates_and_changes() {
     for k in [FormKind::Text, FormKind::Check(true), list, FormKind::Date { picture: "dd/MM/yyyy".into(), language: "es-ES".into() }] {
         s = e.insert_form(s, "campo", &k).unwrap();
         let f = e.form_at(s.0).unwrap();
+        // The label of a checkbox is typed after it.
+        assert_eq!(s.0 == s.1, matches!(k, FormKind::Check(_)));
+        if s.0 == s.1 {
+            s = e.write(s, " Acepto ", &[]).unwrap();
+        }
         assert_eq!((f.name.as_str(), std::mem::discriminant(&f.kind)), ("campo", std::mem::discriminant(&k)));
         let end = TextPos { i: e.len(s.1.p), ..s.1 };
         s = (end, end);
     }
-    assert_eq!(text(&e), "Escribe ☒ Escribe Escribe ");
+    assert_eq!(text(&e), "Escribe ☒ Acepto Escribe Escribe ");
     let b = e.bytes().unwrap();
     let mut e = Editor::new(b).unwrap();
     let f = e.next_form((at(&e, 7), at(&e, 7)), false).unwrap();
