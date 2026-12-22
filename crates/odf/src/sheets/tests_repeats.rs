@@ -112,6 +112,20 @@ fn formulas_never_computed() {
     assert_eq!(texts(&l, &[0], 3), ["21|42|"]);
 }
 
+/// The errors that only the engine has are the same after saving.
+#[test]
+fn the_newer_errors_come_back() {
+    for e in ["#CALC!", "#SPILL!"] {
+        let mut q = Package::from_bytes(to_xlsx(&sheet(&row(1, &number(1)), "")).unwrap().bytes).unwrap();
+        let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+        let a = s[..s.find("<v>").unwrap()].rfind("<c").unwrap();
+        let b = a + s[a..].find("</c>").unwrap();
+        q.set("xl/worksheets/sheet1.xml", format!("{}<c r=\"A1\" t=\"e\"><v>{e}</v>{}", &s[..a], &s[b..]).into_bytes());
+        let x = to_xlsx(&from_xlsx(&q.write().unwrap()).unwrap().bytes).unwrap().bytes;
+        assert!(part(&x, "xl/worksheets/sheet1.xml").contains(&format!("<v>{e}</v>")), "{}", part(&x, "xl/worksheets/sheet1.xml"));
+    }
+}
+
 /// What says nothing to ODF and has no value is still what somebody wrote.
 #[test]
 fn a_formula_that_cannot_be_written_stays_as_text() {

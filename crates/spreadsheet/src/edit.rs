@@ -643,6 +643,9 @@ impl Editor {
         if t.starts_with('=') && t.len() > 1 {
             let x = functions::from_local_with(t, &|n| l.defined(n))?;
             let x = crate::tables_edit::qualify(l, i, (f, c), x);
+            if crate::tables_edit::no_table(l, &x) {
+                return Err("La fórmula lee una tabla que no existe".into());
+            }
             let suits = (fmt.is_general() && !crate::inherit::is_days(l, i, &x)).then(|| functions::returns_date(&x).map(Into::into).or_else(|| crate::inherit::code(l, i, &x).map(Into::into))).flatten();
             return Ok((Self::typed_formula(l, i, f, c, x), suits));
         }
@@ -915,7 +918,7 @@ impl Editor {
         let mut v = vec![];
         for (f, row) in rows.into_iter().enumerate() {
             for (c, t) in row.into_iter().enumerate() {
-                v.push((en.0.saturating_add(f as u32), en.1.saturating_add(c as u32), if t.starts_with('=') && functions::from_local_with(&t, &|n| l.defined(n)).is_err() { format!("'{t}") } else { t }));
+                v.push((en.0.saturating_add(f as u32), en.1.saturating_add(c as u32), if t.starts_with('=') && self.read(l, i, en.0.saturating_add(f as u32), en.1.saturating_add(c as u32), &t).is_err() { format!("'{t}") } else { t }));
             }
         }
         let r = bbox(v.iter().map(|x| (x.0, x.1))).unwrap_or(Range::single(en.0, en.1));

@@ -97,7 +97,9 @@ impl Typist {
         if let Some((i, (a, b))) = before.iter().zip(&after).enumerate().find(|(_, (a, b))| a != b) {
             panic!("line {i} was {a:?} and is read as {b:?}");
         }
-        assert_eq!(before.len(), after.len(), "lines saved, and read");
+        if before.len() != after.len() {
+            panic!("{} lines were saved and {} are read", before.len(), after.len());
+        }
         // And it can be gone on with.
         d.step("k:End", &path);
         d.step("t:x", &path);

@@ -468,6 +468,7 @@ Hay otra columna con un filtro especial (por color, por condición…) que aquí
 no existe la función {}	{} funtzioa ez da existitzen
 {} todavía no se puede escribir en RustyOffice	{} ezin da oraindik RustyOffice-n idatzi
 la fórmula no está bien escrita	formula ez dago ondo idatzita
+La fórmula lee una tabla que no existe	Formulak existitzen ez den taula bat irakurtzen du
 La celda de la fórmula tiene que tener una fórmula	Formularen gelaxkak formula bat izan behar du
 La celda variable tiene que tener un valor, no una fórmula	Gelaxka aldagarriak balio bat izan behar du, ez formula bat
 Escribe el valor buscado	Idatzi helburuko balioa
