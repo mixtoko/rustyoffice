@@ -1109,7 +1109,7 @@ impl App {
                     Err(e) => Some(trf!("Ver con LibreOffice: {}", e)),
                 };
             }
-            Event::Pdf(id, r, prints) => self.pdf_done(id, r, prints),
+            Event::Pdf(id, r, prints) => return self.pdf_done(id, r, prints),
             Event::Save(id, r) => {
                 return match r {
                     Some(r) => self.save_to(id, r),
@@ -2965,7 +2965,7 @@ mod tests {
 
     pub(super) struct Bench {
         pub app: App,
-        rx: Receiver<Event>,
+        pub rx: Receiver<Event>,
         px: Vec<u32>,
     }
     impl Bench {

@@ -82,6 +82,7 @@ impl Event {
         use Event::*;
         match self {
             Workbook(id, _) | Word(id, _) | Slides(id, _) | Ready(id, _) | RegexError(id, _) | Modify(id, _) | ModifyChecked(id, ..) | Converted(id, _) | Pdf(id, ..) | Save(id, _) | SaveFor(id, ..) | Image(id, _) | Media(id, _) | Files(id, ..) | WriterLayout(id) | Signatures(id, _) | PdfForm(id, _) | Pages(id, ..) => Some(*id),
+            Printer(print::Warning::Printed(id, _)) | Compare(compare::Message::Chosen(id, ..) | compare::Message::Done { tab: id, .. }) => Some(*id),
             _ => None,
         }
     }

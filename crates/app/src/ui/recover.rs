@@ -376,6 +376,8 @@ impl App {
     /// Opens the copy as a document with unsaved changes, pointing at its original file
     /// (or untitled, to save it elsewhere).
     fn recover(&mut self, h: &Orphan, elsewhere: bool, opened: Option<(crate::encrypted::Protection, Vec<u8>)>) -> Result<(), String> {
+        // Never twice the same file: open in another window, what is recovered is a new document.
+        let elsewhere = elsewhere || self.in_another_window(&h.info.path);
         let (protection, b) = match opened {
             Some((k, b)) => (Some(k), b),
             None => (None, Store::read(h)?),
@@ -687,6 +689,32 @@ mod tests {
         let v = Store::new(d.clone()).orphans();
         assert_eq!(v.len(), 1);
         assert!(v[0].copy.to_string_lossy().ends_with(&format!("-{two}.docx")), "{v:?}");
+        std::fs::remove_dir_all(&d).ok();
+    }
+    /// What is recovered of a file that is open in another window is a new document.
+    #[cfg(unix)]
+    #[test]
+    fn recovered_beside_its_file() {
+        let d = folder("al-lado");
+        let mut a = Bench::new();
+        a.app.start_recovery_with(Store::with_pid(d.clone(), dead(), 1));
+        dirty(&mut a, "uno");
+        let f = d.join("carta.docx");
+        a.app.save_to(a.app.tabs[0].id, f.clone());
+        a.app.key(Key::Char('h'), Mods::default(), Some(" dos"));
+        a.paint();
+        tic(&mut a);
+        std::mem::forget(a);
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        let mut c = b.beside();
+        c.app.open(f.clone());
+        c.wait();
+        c.app.publish();
+        b.app.answer_recovery(Op::RecoverAll);
+        b.wait();
+        assert!(b.app.tabs.len() == 1 && b.app.tabs[0].path.as_os_str().is_empty() && b.app.tabs[0].is_modified());
+        assert_eq!(c.app.tabs[0].path, f);
         std::fs::remove_dir_all(&d).ok();
     }
     /// A tab that goes to another window keeps its copy all the way, whether the program is

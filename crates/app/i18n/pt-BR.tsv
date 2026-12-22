@@ -1107,3 +1107,9 @@ El formulario no se ha guardado	O formulário não foi salvo
 No se ha guardado: ese archivo está abierto en otra ventana	Não salvo: esse arquivo está aberto em outra janela
 No se puede mover el documento mientras hay algo en marcha con él	Não é possível mover o documento enquanto houver uma operação em andamento
 No se ha movido: la otra ventana tiene un diálogo abierto	Não movido: a outra janela está com uma caixa de diálogo aberta
+El PDF de «{}» todavía se está haciendo	O PDF de “{}” ainda está sendo criado
+«{}» todavía se está combinando	A mala direta de “{}” ainda está em andamento
+«{}» se está firmando	“{}” está sendo assinado
+Si se cierra ahora, se queda sin firmar.	Se fechar agora, não será assinado.
+Se cerrará cuando esté terminado	Fechará quando estiver concluído
+Se cerrará cuando esté firmado	Fechará quando estiver assinado

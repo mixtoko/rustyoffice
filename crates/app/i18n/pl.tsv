@@ -3874,3 +3874,11 @@ Mover a otra ventana	Przenieś do innego okna
 Ventana nueva	Nowe okno
 No se puede mover el documento mientras hay algo en marcha con él	Nie można przenieść dokumentu, dopóki trwa na nim operacja
 No se ha movido: la otra ventana tiene un diálogo abierto	Nie przeniesiono: w drugim oknie jest otwarte okno dialogowe
+El PDF de «{}» todavía se está haciendo	Plik PDF dokumentu „{}” jest jeszcze tworzony
+«{}» todavía se está combinando	Korespondencja seryjna „{}” jest jeszcze w toku
+«{}» se está firmando	Trwa podpisywanie „{}”
+Si se cierra ahora, no se termina.	Jeśli zamkniesz teraz, nie zostanie dokończone.
+Si se cierra ahora, se queda sin firmar.	Jeśli zamkniesz teraz, nie zostanie podpisane.
+No terminarlo	Nie kończ
+Se cerrará cuando esté terminado	Zostanie zamknięte po zakończeniu
+Se cerrará cuando esté firmado	Zostanie zamknięte po podpisaniu

@@ -229,6 +229,12 @@ fn events_follow_the_tab() {
     deliver(&mut v, Event::Ready(id, vec!["aviso".into()]));
     assert_eq!(v[1].app.tabs[0].warnings, ["aviso"]);
     signed(&mut v, None);
+    // How a job ended, had it been under way.
+    deliver(&mut v, Event::Pdf(id, Err("disco lleno".into()), false));
+    assert_eq!(v[1].app.tabs[0].note.as_deref(), Some("PDF: disco lleno"));
+    assert!(v[0].app.tabs[0].note.is_none());
+    deliver(&mut v, Event::Printer(print::Warning::Printed(id, Err("sin papel".into()))));
+    assert_eq!(v[1].app.tabs[0].note.as_deref(), Some("No se ha impreso: sin papel"));
     // The answer to «Guardar como» asked in the first window.
     let d = testdir::TempDir::new("windows-events");
     let f = d.join("dos.docx");
@@ -264,4 +270,94 @@ fn where_it_can_go() {
         let rows: Vec<_> = (0..b.app.menus_count()).flat_map(|i| b.app.entries_of(Action::Menus(menus::Go::Top(i)))).filter_map(|c| c.order).collect();
         assert!(rows.contains(&Action::Windows(Win::MoveMenu)) && !rows.contains(&Action::Windows(Win::Move(None))));
     }
+}
+
+// ---------- Closing with something under way ----------
+
+fn note(b: &Bench) -> &str {
+    b.app.tabs[0].note.as_deref().unwrap_or_default()
+}
+/// A PDF being exported: the window closes when it is done, and not if it failed.
+#[test]
+fn closing_waits_for_an_export() {
+    let mut b = Bench::new();
+    b.app.new_document();
+    let id = b.app.tabs[0].id;
+    let stop = Arc::new(AtomicBool::new(false));
+    let start = |b: &mut Bench| (b.app.tabs[0].conversion, b.app.tabs[0].pdf) = (Some(stop.clone()), true);
+    start(&mut b);
+    assert_eq!(b.app.start_closing(), None);
+    assert_eq!(b.app.prompt.as_ref().unwrap().buttons.len(), 3);
+    // It fails while the question is there, or after answering: it stays, and says why.
+    assert_eq!(b.app.reply(Action::PrintEnd(After::Window, false)), None);
+    assert_eq!(b.app.handle_event(Event::Pdf(id, Err("disco lleno".into()), false)), None);
+    assert!(b.app.tabs.len() == 1 && note(&b) == "PDF: disco lleno");
+    // Without waiting for anything, nor does it close later.
+    start(&mut b);
+    assert_eq!(b.app.handle_event(Event::Pdf(id, Ok(("a.pdf".into(), false)), false)), None);
+    // Done: it closes.
+    start(&mut b);
+    b.app.start_closing();
+    b.app.reply(Action::PrintEnd(After::Window, false));
+    assert!(!stop.load(Relaxed));
+    assert_eq!(b.app.handle_event(Event::Pdf(id, Ok(("a.pdf".into(), false)), false)), Some(WindowCommand::CloseWindow));
+    // Told to stop.
+    start(&mut b);
+    b.app.start_closing();
+    b.app.reply(Action::PrintEnd(After::Window, true));
+    assert!(stop.load(Relaxed));
+    assert_eq!(b.app.handle_event(Event::Pdf(id, Err("cancelado".into()), false)), Some(WindowCommand::CloseWindow));
+}
+/// The same with a real one, from start to finish.
+#[test]
+fn the_pdf_is_there_when_the_window_closes() {
+    let d = testdir::TempDir::new("windows-pdf");
+    let mut b = Bench::new();
+    write(&mut b, "hola");
+    let id = b.app.tabs[0].id;
+    b.app.save_to(id, d.join("a.docx"));
+    let pdf = d.join("a.pdf");
+    b.app.export_pdf(pdf.clone());
+    assert_eq!(b.app.start_closing(), None, "it asks");
+    let mut o = b.app.reply(Action::PrintEnd(After::Window, false));
+    while o.is_none() {
+        let e = b.rx.recv_timeout(std::time::Duration::from_secs(60)).expect("the export ends");
+        o = b.app.handle_event(e);
+    }
+    assert_eq!(o, Some(WindowCommand::CloseWindow));
+    assert!(std::fs::read(&pdf).unwrap().starts_with(b"%PDF"));
+}
+/// A signature under way cannot be stopped, and one that fails is told.
+#[test]
+fn closing_waits_for_a_signature() {
+    let mut b = Bench::new();
+    b.app.new_document();
+    let id = b.app.tabs[0].id;
+    b.app.signing.signing = Some(id);
+    assert_eq!(b.app.start_closing(), None);
+    assert_eq!(b.app.prompt.as_ref().unwrap().buttons.len(), 2);
+    assert_eq!(b.app.reply(Action::PrintEnd(After::Window, false)), None);
+    let failed = Event::Signatures(id, signing::Message::Signed(Err("caducado".into()), String::new(), PathBuf::new()));
+    assert_eq!(b.app.handle_event(failed), None);
+    assert!(b.app.tabs.len() == 1 && note(&b) == "No se ha firmado: caducado");
+    assert_eq!(b.app.start_closing(), Some(WindowCommand::CloseWindow));
+}
+/// The same signature, whole: what is on the disk when the window closes is signed.
+#[test]
+fn it_is_signed_when_the_window_closes() {
+    let d = testdir::TempDir::new("windows-sign");
+    let mut b = Bench::new();
+    write(&mut b, "hola");
+    let id = b.app.tabs[0].id;
+    let f = d.join("a.docx");
+    b.app.save_to(id, f.clone());
+    b.app.signing.signing = Some(id);
+    b.app.start_closing();
+    b.app.reply(Action::PrintEnd(After::Window, false));
+    // What the thread sends is the file to write.
+    let signed = std::fs::read(&f).unwrap();
+    std::fs::write(&f, &signed).unwrap();
+    b.app.tabs[0].stamp = stamp(&f);
+    let o = b.app.handle_event(Event::Signatures(id, signing::Message::Signed(Ok(signed), "Ana".into(), PathBuf::new())));
+    assert_eq!(o, Some(WindowCommand::CloseWindow), "{}", note(&b));
 }

@@ -65,7 +65,7 @@ pub(super) struct State {
     /// Tab whose signatures may be removed now.
     agreed: Option<u64>,
     /// A signature is being made for that tab.
-    signing: Option<u64>,
+    pub(super) signing: Option<u64>,
     /// Tabs whose file is being read, whose signatures are still to be checked.
     pending: HashSet<u64>,
     /// The PDF of this tab is to be signed when it is exported.
@@ -84,6 +84,10 @@ pub(super) struct Carried {
     pending: bool,
 }
 impl State {
+    /// It is being signed, or the certificate for its PDF is being opened.
+    pub(super) fn under_way(&self, id: u64) -> bool {
+        self.signing == Some(id)
+    }
     /// It is being signed, or it was asked to be.
     pub(super) fn busy(&self, id: u64) -> bool {
         self.signing == Some(id) || self.export == Some(id) || self.exporting.contains(&id) || self.job.as_ref().is_some_and(|j| j.0 == id) || self.held.as_ref().is_some_and(|h| h.0 == id)
@@ -475,6 +479,7 @@ impl Content for Sign {
         };
         let comment = d.text(COMMENT).trim().to_string();
         if self.export {
+            app.signing.signing = Some(self.id);
             let (em, tab, certificate) = (app.sender.clone(), self.id, self.certificate.clone());
             std::thread::spawn(move || {
                 let (em2, certificate2) = (em.clone(), certificate.clone());
@@ -744,7 +749,14 @@ impl App {
                 self.signing.confirmed = Some(id);
                 return self.request_certificate();
             }
-            Message::Identity(key, certificate, comment) => self.export_signed(id, key, certificate, comment),
+            Message::Identity(key, certificate, comment) => {
+                self.signing.signing = None;
+                self.export_signed(id, key, certificate, comment);
+                // The PDF is under way now, unless it could not start.
+                if self.tabs.iter().any(|p| p.id == id && p.conversion.is_none()) {
+                    return self.print_ended(id, false);
+                }
+            }
             Message::Checked(r) if r.is_signed() => {
                 self.tabs[i].note = Some(summary(&r));
                 self.signing.reports.insert(id, r);
@@ -756,12 +768,15 @@ impl App {
             Message::WrongPassword(c) => {
                 self.signing.signing = None;
                 self.tabs[i].note = None;
+                // It is asked again: nothing closes meanwhile.
+                self.stay_open(id);
                 self.ask_password(i, c, true);
             }
             Message::Signed(Err(e), _, _) if self.signing.job.as_ref().is_some_and(|j| j.0 == id) => {
                 // The certificate of an export could not be used: nothing was exported.
-                self.signing.job = None;
+                (self.signing.job, self.signing.signing) = (None, None);
                 self.tabs[i].note = Some(trf!("No se ha exportado: {}", e));
+                return self.print_ended(id, false);
             }
             Message::Signed(r, signer, certificate) => {
                 self.signing.signing = None;
@@ -776,6 +791,7 @@ impl App {
                     }
                     ooxml::save_atomic(&p.path, &b).map_err(|e| e.to_string())
                 });
+                let done = written.is_ok();
                 match written {
                     Ok(()) => {
                         let current = self.current;
@@ -786,6 +802,9 @@ impl App {
                     }
                     Err(e) => self.tabs[i].note = Some(trf!("No se ha firmado: {}", e)),
                 }
+                let now = self.tabs[i].id;
+                self.waits_as(id, now);
+                return self.print_ended(now, done);
             }
         }
         None
@@ -839,7 +858,7 @@ impl App {
         let p = &self.tabs[i];
         let ext = |x: &Path| x.extension().map(|e| e.to_string_lossy().to_lowercase());
         // A PDF export or a file open in another tab go the usual way.
-        let busy = self.wants_pdf || self.tabs.iter().enumerate().any(|(j, q)| j != i && q.path == path);
+        let busy = self.wants_pdf || self.in_another_window(path) || self.tabs.iter().enumerate().any(|(j, q)| j != i && q.path == path);
         if busy || !self.signing.reports.get(&id).is_some_and(Report::is_signed) || p.is_modified() || p.password.is_some() || ext(path) != ext(&p.path) || stamp(&p.path) != p.stamp {
             return None;
         }

@@ -183,15 +183,16 @@ impl App {
     pub fn export_was_cut(&self) -> Option<&str> {
         self.tabs.first().and_then(|p| p.note.as_deref()).filter(|n| n.ends_with(crate::lang::tr(CUT)))
     }
-    pub(super) fn pdf_done(&mut self, id: u64, r: Result<(PathBuf, bool), String>, prints: bool) {
+    pub(super) fn pdf_done(&mut self, id: u64, r: Result<(PathBuf, bool), String>, prints: bool) -> Option<WindowCommand> {
         if let (true, Ok((f, _))) = (prints, &r) {
             if !self.password_printed(id, f) {
-                return;
+                return None;
             }
         }
         let signed = self.signing.exported(id);
         let redacted = self.redaction_done(id);
-        let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return };
+        let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return None };
+        let done = r.is_ok();
         p.conversion = None;
         p.note = Some(match r {
             Ok((f, cut)) => {
@@ -209,6 +210,7 @@ impl App {
             }
             Err(e) => format!("PDF: {e}"),
         });
+        self.print_ended(id, done)
     }
 }
 
