@@ -1,9 +1,10 @@
 //! Lossless XML tree, to edit one part and give back the rest exactly as it was.
+use crate::fast_hash::FastMap;
 use crate::light_sort::LightSort as _;
 use crate::xml::{unescape, local, Node, MAX_DEPTH};
 use crate::Error;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Elem {
     /// Unique within its tree and never zero.
     pub id: u32,
@@ -13,7 +14,7 @@ pub struct Elem {
     attrs: Box<str>,
     pub children: Vec<Child>,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Child {
     E(Elem),
     /// Escaped text, CDATA, comments and processing instructions.
@@ -165,6 +166,43 @@ impl Elem {
     pub fn list(&self) -> Vec<(&str, &str)> {
         self.pairs().collect()
     }
+    /// The prefixes used here and inside that nothing declares on the way.
+    pub fn undeclared(&self) -> Vec<&str> {
+        fn look<'a>(e: &'a Elem, bound: &mut FastMap<&'a str, u32>, o: &mut Vec<&'a str>, seen: &mut FastMap<&'a str, ()>) {
+            let own: Vec<&str> = e.pairs().filter_map(|a| a.0.strip_prefix("xmlns:")).collect();
+            own.iter().for_each(|p| *bound.entry(p).or_default() += 1);
+            let mut used = |p: &'a str| {
+                if p != "xml" && bound.get(p).is_none_or(|n| *n == 0) && seen.insert(p, ()).is_none() {
+                    o.push(p);
+                }
+            };
+            if let Some((p, _)) = e.name.split_once(':') {
+                used(p);
+            }
+            for (k, v) in e.pairs() {
+                let (p, n) = k.split_once(':').unwrap_or(("", k));
+                if !matches!(p, "" | "xmlns") {
+                    used(p);
+                }
+                // These say prefixes too.
+                if matches!(n, "Ignorable" | "MustUnderstand") && !p.is_empty() || k == "Requires" {
+                    v.split_whitespace().for_each(&mut used);
+                }
+            }
+            e.elems().for_each(|h| look(h, bound, o, seen));
+            own.iter().for_each(|p| *bound.entry(p).or_default() -= 1);
+        }
+        let mut o = vec![];
+        look(self, &mut FastMap::default(), &mut o, &mut FastMap::default());
+        o
+    }
+    /// Takes along what `root` declares and it uses, to go somewhere else; not the namespaces that
+    /// are there too (`common`).
+    pub fn declare_from(&mut self, root: &Elem, common: &[&str]) {
+        let of = |p: &str| root.pairs().find(|a| a.0.strip_prefix("xmlns:") == Some(p)).map(|a| a.1).filter(|v| !common.contains(v));
+        let own: Vec<(String, String)> = self.undeclared().iter().filter_map(|p| Some((format!("xmlns:{p}"), of(p)?.into()))).collect();
+        own.iter().for_each(|(k, v)| self.set_attr(k, &unescape(v.as_bytes())));
+    }
     /// Whether some attribute may have this prefix; quick, to look for them in a whole document.
     pub fn has_attrs_of(&self, prefix: &str) -> bool {
         self.attrs.match_indices(prefix).any(|(i, p)| self.attrs[..i].ends_with(|c: char| c.is_ascii_whitespace()) && self.attrs[i + p.len()..].starts_with(':'))
@@ -304,8 +342,13 @@ impl Elem {
     }
     /// The same tree in the form the readers use, with the identifiers.
     pub fn to_node(&self) -> Node {
-        let a = self.list().into_iter().map(|(k, v)| (k.into(), unescape(v.as_bytes()).into())).collect();
-        Node::from_parts(local(self.name.as_bytes()), a, self.elems().map(Elem::to_node).collect(), self.text(), self.id)
+        let list = self.list();
+        // Each list with the room it needs: a tree has thousands of them.
+        let mut a = Vec::with_capacity(list.len());
+        a.extend(list.into_iter().map(|(k, v)| (k.into(), unescape(v.as_bytes()).into())));
+        let mut children = Vec::with_capacity(self.elems().count());
+        children.extend(self.elems().map(Elem::to_node));
+        Node::from_parts(local(self.name.as_bytes()), a, children, self.text(), self.id)
     }
 }
 
@@ -373,7 +416,13 @@ impl Tree {
                 };
                 if let Some(e) = closed {
                     match stack.last_mut() {
-                        Some(p) => p.children.push(Child::E(e)),
+                        Some(p) => {
+                            // Most have only one, and a vector starts with room for four.
+                            if p.children.is_empty() {
+                                p.children.reserve_exact(1);
+                            }
+                            p.children.push(Child::E(e));
+                        }
                         None => return Ok(Tree { before: before.into(), root: e, next, scope: vec![] }),
                     }
                 }
@@ -393,9 +442,9 @@ impl Tree {
     pub fn is_well_formed(&self) -> bool {
         let mut good = true;
         self.root.walk(&mut |e| {
-            good = good && is_name(&e.name) && good_attributes(&e.attrs) && e.children.iter().all(|c| !matches!(c, Child::T(t) if has_control(t)));
+            good = good && is_name(&e.name) && good_attributes(&e.attrs) && e.children.iter().all(|c| !matches!(c, Child::T(t) if !good_text(t)));
         });
-        good
+        good && self.root.undeclared().is_empty()
     }
     pub fn new_id(&mut self) -> u32 {
         self.next += 1;
@@ -444,7 +493,27 @@ impl Tree {
 }
 
 fn has_control(s: &str) -> bool {
-    s.bytes().any(|b| b < 0x20 && !matches!(b, b'\t' | b'\n' | b'\r'))
+    s.bytes().any(|b| b < 0x20 && !matches!(b, b'\t' | b'\n' | b'\r')) || s.contains(['\u{fffe}', '\u{ffff}'])
+}
+/// Text between two elements; comments and such come whole.
+fn good_text(s: &str) -> bool {
+    !has_control(s)
+        && match s.strip_prefix("<!--") {
+            Some(c) => !c.trim_end_matches("-->").contains("--"),
+            None if s.starts_with('<') => !s.starts_with("<?xml"),
+            None => !s.contains("]]>") && good_amps(s),
+        }
+}
+/// Each `&` starts something every program knows.
+fn good_amps(s: &str) -> bool {
+    s.split('&').skip(1).all(|r| {
+        let Some((e, _)) = r.split_once(';') else { return false };
+        let number = |d: &str, base| d.bytes().all(|b| b.is_ascii_alphanumeric()) && u32::from_str_radix(d, base).ok().and_then(char::from_u32).is_some_and(|c| c >= ' ' && !matches!(c, '\u{fffe}' | '\u{ffff}') || matches!(c, '\t' | '\n' | '\r'));
+        match e.strip_prefix('#') {
+            Some(d) => d.strip_prefix('x').map_or_else(|| number(d, 10), |h| number(h, 16)),
+            None => matches!(e, "amp" | "lt" | "gt" | "quot" | "apos"),
+        }
+    })
 }
 fn is_name(s: &str) -> bool {
     let part = |s: &str| s.starts_with(|c: char| c.is_alphabetic() || c == '_') && s.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '.' | '\u{b7}'));
@@ -465,7 +534,7 @@ fn good_attributes(mut s: &str) -> bool {
         let (name, v) = (name.trim_ascii_end(), v.trim_ascii_start());
         let Some(q) = v.chars().next().filter(|q| matches!(q, '"' | '\'')) else { return false };
         let Some((value, rest)) = v[1..].split_once(q) else { return false };
-        if !is_name(name) || value.contains('<') || has_control(value) {
+        if !is_name(name) || value.contains('<') || has_control(value) || !good_amps(value) || name.starts_with("xmlns:") && value.is_empty() {
             return false;
         }
         names.push(name);
@@ -497,11 +566,22 @@ mod tests {
     #[test]
     fn what_others_would_not_read() {
         let good = |x: &str| Tree::read(x.as_bytes()).unwrap().is_well_formed();
-        assert!(good(X));
-        assert!(good("<a:b\n x = \"1\"\ty='\"' ñ:z_1.a-b=\"\"><_c/>\u{9}</a:b>"));
-        for x in ["<a\"b\"/>", "<a b=\"2m name=\"x\" c=\"/>", "<a b=\"1\"c=\"2\"/>", "<a b=\"1\" b=\"2\"/>", "<a b/>", "<a b=1/>", "<a 1b=\"\"/>", "<a:b:c/>", "<a>\u{1}</a>", "<a b=\"\u{2}\"/>", "<a b=\"<\"/>", "<a><:b/></a>"] {
+        assert!(!good(X) && good(&X.replacen("xmlns:w", "xmlns:r=\"v\" xmlns:w", 1)));
+        assert!(good("<a:b xmlns:a=\"u\" xmlns:ñ='v'\n x = \"1\"\ty='\"' ñ:z_1.a-b=\"&#x41;&#10;\"><_c/>\u{9}</a:b>"));
+        for x in ["<a\"b\"/>", "<a b=\"2m name=\"x\" c=\"/>", "<a b=\"1\"c=\"2\"/>", "<a b=\"1\" b=\"2\"/>", "<a b/>", "<a b=1/>", "<a 1b=\"\"/>", "<a:b:c/>", "<a>\u{1}</a>", "<a b=\"\u{2}\"/>", "<a b=\"<\"/>", "<a><:b/></a>", "<a>]]></a>", "<a><?xml version=\"1.0\"?></a>", "<a><!-- a -- b --></a>", "<a>\u{ffff}</a>", "<a>&b;</a>", "<a>& </a>", "<a>&#1;</a>", "<a>&#x+41;</a>", "<a b=\"&\"/>", "<a xmlns:b=\"\"/>"] {
             assert!(!good(x), "{x}");
         }
+    }
+    #[test]
+    fn prefixes_and_who_declares_them() {
+        let read = |x: &str| Tree::read(x.as_bytes()).unwrap().root;
+        let a = read("<a xmlns:p='P' xmlns:q='Q&amp;1'><p:b q:c='' xml:lang='es'><d xmlns:e='E'><e:f/></d><e:g/><m:h xmlns:m='M' m:Ignorable='q n' Requires='o'/></p:b></a>");
+        assert_eq!(a.undeclared(), ["e", "n", "o"]);
+        let mut b = a.child("b").unwrap().clone();
+        assert_eq!(b.undeclared(), ["p", "q", "e", "n", "o"]);
+        b.declare_from(&a, &["P"]);
+        assert_eq!((b.undeclared(), b.attr("xmlns:q").as_deref()), (vec!["p", "e", "n", "o"], Some("Q&1")));
+        assert!(!Tree::read(b"<a xmln-:c='C'><c:b/></a>").unwrap().is_well_formed());
     }
     #[test]
     fn editing() {

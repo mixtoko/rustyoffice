@@ -126,7 +126,7 @@ pub(super) fn set_xf(a: &mut Tree, s: &mut Elem, g: Xf, pa: &str) {
     }
 }
 /// `cNvPr id` of a shape.
-fn cnv(e: &Elem) -> Option<u32> {
+pub(super) fn cnv(e: &Elem) -> Option<u32> {
     e.elems().find(|h| h.local().starts_with("nv"))?.child("cNvPr")?.attr("id")?.parse().ok()
 }
 /// Absolute place of every shape with a `cNvPr id`, inside groups too (group rotation is not
@@ -158,9 +158,9 @@ fn boxes_by_cnv(t: &Elem) -> HashMap<u32, Xf> {
     m
 }
 /// Glued ends of a connector: (`stCxn`, `endCxn`) as (`cNvPr id`, site).
-fn joins_of(e: &Elem) -> [Option<(u32, u8)>; 2] {
+fn joins_of(e: &Elem, sites: &label::Sites) -> [Option<(u32, u8)>; 2] {
     let own = glue::joins_attr(e);
-    let [a, b] = label::glued(e);
+    let [a, b] = label::glued(e, sites);
     [a.map(|u| (u.0, u.1 + 4 * own[0])), b.map(|u| (u.0, u.1 + 4 * own[1]))]
 }
 /// Site of `g` closest to `p`.
@@ -181,9 +181,10 @@ pub(crate) fn reconnect(a: &mut Tree) {
     // Those out of the group being edited are still there.
     let bboxes = boxes_by_cnv(tree_of(&a.root).unwrap_or(t));
     let glue: HashMap<u32, Vec<(f32, f32)>> = t.elems().filter_map(|e| Some((cnv(e)?, glue::glue_of(e)))).filter(|g| !g.1.is_empty()).collect();
+    let own_sites = label::sites_of(&a.root);
     let mut changes = vec![];
     for c in t.elems().filter(|e| matches!(e.local(), "cxnSp" | "sp")) {
-        let u = joins_of(c);
+        let u = joins_of(c, &own_sites);
         if u.iter().all(Option::is_none) {
             continue;
         }
@@ -250,7 +251,7 @@ pub(crate) fn reconnect(a: &mut Tree) {
         if let Some(v) = bend {
             connector::set_bend(a, &mut f, v, &pa);
         }
-        label::glue_ends(a, &mut f, positions.map(|p| p.map(|(id, k)| (id, k % 4))), &pa, &pp);
+        label::glue_ends(a, &mut f, positions.map(|p| p.map(|(id, k)| (id, k % 4))), &own_sites, &pa, &pp);
         label::place(&mut f);
         glue::set_joins(a, &mut f, positions.map(|p| p.map_or(0, |p| p.1 / 4)), &pp);
         if let Some(d) = scoped_mut(a).and_then(|t| t.elems_mut().find(|e| e.id == id)) {
@@ -366,6 +367,7 @@ impl Editor {
         let mut k = cnvs.into_iter();
         let glue: Vec<Option<(u32, u8)>> = joins.iter().map(|u| u.and_then(|u| Some((k.next().flatten()?, u.position % 4)))).collect();
         let own = [0, 1].map(|k| joins[k].map_or(0, |u| u.position / 4));
+        let sites = label::sites_of(&self.xml(i)?.0.root);
         let connector = glue.iter().any(Option::is_some);
         let g = Xf::from_ends(a, b);
         let arrowheads = arrowheads.map(|p| ARROWHEADS.iter().find(|x| x.1 == p).map_or("none", |x| x.1));
@@ -375,6 +377,7 @@ impl Editor {
                 let mut c = String::new();
                 for (k, u) in ["stCxn", "endCxn"].iter().zip(&glue) {
                     if let Some((id, idx)) = u {
+                        let idx = sites.get(id).map_or(*idx as usize, |s| ooxml::shapes::site_of_side(s, *idx));
                         c += &format!("<{a}:{k} id=\"{id}\" idx=\"{idx}\"/>");
                     }
                 }
@@ -413,11 +416,12 @@ impl Editor {
             set_xf(&mut x.0, &mut f, Xf::from_ends(a, b), &pa);
             let pp = x.0.root.prefix().to_string();
             if label::is_connector(&f) {
+                let sites = label::sites_of(&x.0.root);
                 // Round the shapes no more, or now.
-                if let Some(p) = connector::preset_of(&f).filter(|_| label::glued(&f) != [glue[0], glue[1]]) {
+                if let Some(p) = connector::preset_of(&f).filter(|_| label::glued(&f, &sites) != [glue[0], glue[1]]) {
                     connector::set_preset(&mut f, &p);
                 }
-                label::glue_ends(&mut x.0, &mut f, [glue[0], glue[1]], &pa, &pp);
+                label::glue_ends(&mut x.0, &mut f, [glue[0], glue[1]], &sites, &pa, &pp);
             }
             glue::set_joins(&mut x.0, &mut f, joins.map(|u| u.map_or(0, |u| u.position / 4)), &pp);
             *Self::shape_mut(&mut x.0, id)? = f;
@@ -638,7 +642,7 @@ impl Editor {
         let Ok(x) = self.xml(i) else { return [None, None] };
         let Some(t) = scoped(&x.0) else { return [None, None] };
         let Some(c) = t.elems().find(|e| e.id == id) else { return [None, None] };
-        joins_of(c).map(|u| {
+        joins_of(c, &label::sites_of(&x.0.root)).map(|u| {
             let (cid, position) = u?;
             let shape = t.elems().find(|e| cnv(e) == Some(cid))?.id;
             Some(Union { shape, position })

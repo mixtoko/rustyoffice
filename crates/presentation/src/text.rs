@@ -68,6 +68,7 @@ struct Paragraph {
     /// The picture that takes the place of the bullet, with its width and height.
     picture: Option<(Arc<Vec<u8>>, f32, f32)>,
     left: f32,
+    right: f32,
     indent: f32,
     before: f32,
     after: f32,
@@ -195,7 +196,8 @@ impl Slide<'_, '_> {
         };
         let link = r.and_then(|r| r.child("hlinkClick")).and_then(|h| crate::link::target(h, &self.rels));
         let fill = |d: &&Node| {
-            let s = d.child("solidFill").or_else(|| d.child("gradFill").and_then(|g| g.path(&["gsLst", "gs"])))?;
+            // Of hollow letters, that of their outline.
+            let s = d.child("solidFill").or_else(|| d.path(&["gradFill", "gsLst", "gs"])).or_else(|| d.child("noFill").and(d.path(&["ln", "solidFill"])))?;
             self.theme.color_alpha(s, None).map(|(c, a)| if a < 1. { ooxml::theme::mix(self.background, c, a) } else { c })
         };
         let cut = if h.color.is_some() { lvl[..own_items].iter().filter(|n| n.child("defRPr").is_some()).count() + r.is_some() as usize } else { usize::MAX };
@@ -352,6 +354,7 @@ impl Slide<'_, '_> {
         }
         let final_ = self.letter(p.child("endParaRPr").filter(|_| letters.is_empty()), h, &lvl, own_items, scale.0);
         let (left, indent) = (length("marL"), length("indent"));
+        let right = length("marR").max(0.);
         // Bullet: the first layer that says something wins.
         let bullet = all_items.iter().find_map(|d| d.children.iter().find(|x| matches!(&*x.name, "buNone" | "buChar" | "buAutoNum" | "buBlip")));
         let bullet_node = bullet;
@@ -443,8 +446,8 @@ impl Slide<'_, '_> {
             ParaInfo { align, rtl, level: n, bullet: bullet_kind, letter: letters.first().unwrap_or(&final_).info(), line: space("lnSpc", 1.), before: space("spcBef", 0.), after: space("spcAft", 0.), left, indent, sign, start }
         });
         let bidi = rtl || pieces.iter().any(|p| matches!(p, Piece::Word { text, .. } if render::bidi::has_rtl(text)));
-        let mut q = Paragraph { letters, pieces, lines: vec![], bullet, picture, left, indent, before, after, align, inter, para: 0, logical, info, is_blank: None, rtl, bidi };
-        q.distribute(width, &tabs, tab);
+        let mut q = Paragraph { letters, pieces, lines: vec![], bullet, picture, left, right: if rtl { 0. } else { right }, indent, before, after, align, inter, para: 0, logical, info, is_blank: None, rtl, bidi };
+        q.distribute((width - q.right).max(1.), &tabs, tab);
         for l in &mut q.lines {
             let mut measure = |x: &Char| {
                 l.asc = l.asc.max((x.face.ascent + x.face.line_gap) * x.size + x.rise.max(0.));
@@ -717,6 +720,7 @@ impl Paragraph {
     fn paint(&self, l: &Line, (first_line, nl, edit): (bool, usize, bool), x: f32, w: f32, y: f32, al: f32, f: &mut Fonts, o: &mut Batch) {
         let base = y + al - l.desc * self.inter.map_or(1., |k| if k < 1. { k } else { 1. });
         let begin = l.pieces.first().map_or(0., |q| q.0);
+        let w = w - self.right;
         let excess = w - l.width;
         // `algn` says the side that is seen; here it counts from where the paragraph starts.
         let align = if self.rtl && self.align % 2 == 0 { 2 - self.align } else { self.align };

@@ -10,7 +10,7 @@ fn emu(pt: f64) -> super::model::Emu {
 /// `draw:enhanced-geometry` of an `spPr`. The size, in points.
 pub(crate) fn to_odf(sp: &Node, (w, h): (f64, f64), (fh, fv): (bool, bool)) -> String {
     let kind = match sp.children.iter().find(|h| h.is("prstGeom") || h.is("custGeom")) {
-        Some(g) if g.is("custGeom") => Kind::Custom(super::read_pptx::paths(g)),
+        Some(g) if g.is("custGeom") => Kind::Custom(super::read_pptx::paths(g, &render::geometry::sized_guides(g, emu(w) as f32, emu(h) as f32))),
         Some(g) => {
             let gd = g.child("avLst").into_iter().flat_map(|l| l.all_items("gd")).take(50);
             let aj = gd.filter_map(|d| Some((d.attr("name")?.to_string(), d.attr("fmla")?.strip_prefix("val ")?.trim().parse::<i64>().ok()?))).collect();

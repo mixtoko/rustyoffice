@@ -1302,6 +1302,48 @@ fn replies_follow_one_another() {
     assert!(e.doc.comments[1..].iter().all(|c| c.parent == Some(0)));
 }
 
+/// Typing in a paragraph with a comment, a field, a control or a picture reads only it (the debug
+/// build compares it with reading everything), and not when the rest depends on it.
+#[test]
+fn paragraphs_with_more_than_text_are_read_alone() {
+    let r = |t: &str| format!("<w:r><w:t xml:space=\"preserve\">{t}</w:t></w:r>");
+    let fc = |t: &str| format!("<w:r><w:fldChar w:fldCharType=\"{t}\"/></w:r>");
+    let field = |i: &str| format!("{}<w:r><w:instrText>{i}</w:instrText></w:r>{}{}{}", fc("begin"), fc("separate"), r("7"), fc("end"));
+    let start = "<w:commentRangeStart w:id=\"0\"/>";
+    let end = "<w:commentRangeEnd w:id=\"0\"/><w:r><w:commentReference w:id=\"0\"/></w:r>";
+    let shape = "<w:r><w:pict><v:rect xmlns:v=\"urn:schemas-microsoft-com:vml\" style=\"width:40pt;height:20pt\"/></w:pict></w:r>";
+    let sdt = format!("<w:sdt><w:sdtPr><w:tag w:val=\"a\"/></w:sdtPr><w:sdtContent>{}</w:sdtContent></w:sdt>", r("ctl"));
+    let simple = format!("<w:fldSimple w:instr=\" PAGE \">{}</w:fldSimple>", r("1"));
+    let equation = "<m:oMath xmlns:m=\"http://schemas.openxmlformats.org/officeDocument/2006/math\"><m:r><m:t>x</m:t></m:r></m:oMath>";
+    let table = |x: &str| format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr><w:tc><w:p>{x}</w:p></w:tc><w:tc>{}</w:tc></w:tr></w:tbl>", p("otra"));
+    let type_in = |body: &str, comment: bool| {
+        let mut e = editor_with(&[p("cero"), body.to_string(), p("fin")].concat());
+        if comment {
+            let s = (pos_at(&e, 1, 1), pos_at(&e, 1, 3));
+            e.set_comment(s, "Pregunta").unwrap();
+        }
+        e.take_change();
+        let mut alone = vec![];
+        for i in [0, 1, 2, 4] {
+            let at = pos_at(&e, 1, i);
+            e.write((at, at), "x", &[]).unwrap();
+            assert_eq!(e.take_change(), Change::Paragraph(0, 1), "{body}");
+            alone.push(e.reread_alone);
+        }
+        alone.iter().all(|a| *a)
+    };
+    for x in [field(" PAGE "), field(" REF a "), field(" DATE "), shape.into(), sdt, simple, equation.into(), field(" PAGE ") + shape] {
+        let x = format!("{}{x}{}", r("uno "), r(" dos"));
+        assert!(type_in(&format!("<w:p>{x}</w:p>"), false), "{x}");
+        assert!(type_in(&table(&x), false), "in a table: {x}");
+    }
+    assert!(type_in(&p("uno dos"), true), "a comment");
+    // One that goes on in the next paragraph, and one that comes from the one before.
+    let two = |a: &str, b: &str| format!("<w:p>{}{a}{}</w:p><w:p>{}{b}{}</w:p>", r("uno "), r("dos"), r("tres "), r("cuatro"));
+    assert!(!type_in(&two(&(fc("begin") + "<w:r><w:instrText> REF a </w:instrText></w:r>" + &fc("separate")), &fc("end")), false));
+    assert!(!type_in(&two(start, end), false));
+}
+
 /// Paragraphs and tables with notes are read alone too (the debug build compares it with reading
 /// everything): Enter and Backspace around a note do not move the others.
 #[test]

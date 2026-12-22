@@ -33,6 +33,7 @@ mod show;
 pub mod to_writer;
 mod notes_master;
 mod media;
+mod dates;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -41,6 +42,8 @@ mod objects_tests;
 mod designs_tests;
 #[cfg(test)]
 mod fidelity_tests;
+#[cfg(test)]
+mod round_trip_tests;
 #[cfg(test)]
 mod drawing_tests;
 #[cfg(test)]
@@ -127,7 +130,7 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
         return Err("El archivo es demasiado grande.".into());
     }
     let mut root = dom::read(odf)?;
-    if root.n != "office:document" {
+    if !root.is("office:document") {
         return Err("No es un dibujo ni una presentación de ODF.".into());
     }
     let mut images = vec![];
@@ -148,7 +151,7 @@ fn flat_to_pptx(odf: &[u8]) -> ConvResult {
 /// Replaces each `office:binary-data` with a separate image (`Pictures/planoN.ext`) pointed to by
 /// the `xlink:href` of its element, as in a packaged ODF.
 pub(crate) fn extract_binaries(e: &mut dom::El, outside: &mut Vec<(String, Vec<u8>)>, total: &mut usize) -> Result<(), String> {
-    if let Some(i) = e.h.iter().position(|h| matches!(h, dom::Node::E(x) if x.n == "office:binary-data")) {
+    if let Some(i) = e.h.iter().position(|h| matches!(h, dom::Node::E(x) if x.is("office:binary-data"))) {
         if let dom::Node::E(b) = e.h.remove(i) {
             if let Some(data) = crate::text::base64(&b.text()).filter(|d| !d.is_empty()) {
                 *total += data.len();
@@ -156,7 +159,7 @@ pub(crate) fn extract_binaries(e: &mut dom::El, outside: &mut Vec<(String, Vec<u
                     return Err("El archivo tiene demasiadas imágenes incrustadas.".into());
                 }
                 let n = format!("Pictures/plano{}.{}", outside.len() + 1, crate::text::extension(&data).unwrap_or("png"));
-                e.a.retain(|(k, _)| k != "xlink:href");
+                e.a.retain(|(k, _)| &**k != "xlink:href");
                 e.a.push(("xlink:href".into(), n.clone()));
                 outside.push((n, data));
             }

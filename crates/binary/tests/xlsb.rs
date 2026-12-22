@@ -103,6 +103,44 @@ fn broken_files() {
     assert!(t.elapsed().as_secs() < 60);
 }
 
+/// The links and drawings of a damaged file whose relationships are not there: Excel would not
+/// open what pointed to them.
+#[test]
+fn relationships_that_are_missing_are_not_written() {
+    testdir::package::check("whole", &binary::xlsb::to_xlsx(MIXED).unwrap().bytes);
+    let mut q = Package::from_bytes(MIXED.to_vec()).unwrap();
+    q.set("xl/worksheets/_rels/sheet1.bin.rels", b"<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"/>".to_vec());
+    let b = binary::xlsb::to_xlsx(&q.write().unwrap()).unwrap().bytes;
+    testdir::package::check("without relationships", &b);
+    let l = Workbook::from_package(&mut Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+    assert_eq!(l.sheets.len(), 3);
+}
+
+/// As many links as Excel allows in a sheet, each with a relationship of its own.
+#[test]
+fn a_sheet_full_of_links() {
+    const N: u32 = 65_530;
+    let mut q = Package::from_bytes(MIXED.to_vec()).unwrap();
+    let mut b = q.part("xl/worksheets/sheet1.bin").unwrap();
+    let mut rels = String::from("<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">");
+    for i in 0..N {
+        b.extend([0xEE, 3, 44]);
+        [i, i, 0, 0, 6].iter().for_each(|n| b.extend(n.to_le_bytes()));
+        format!("r{i:05}").encode_utf16().for_each(|u| b.extend(u.to_le_bytes()));
+        b.extend([0; 12]);
+        rels += &format!("<Relationship Id=\"r{i:05}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" Target=\"http://x/{i}\" TargetMode=\"External\"/>");
+    }
+    q.set("xl/worksheets/sheet1.bin", b);
+    q.set("xl/worksheets/_rels/sheet1.bin.rels", (rels + "</Relationships>").into_bytes());
+    let b = q.write().unwrap();
+    let t = testdir::CpuTimer::start();
+    let b = binary::xlsb::to_xlsx(&b).unwrap().bytes;
+    assert!(t.elapsed().as_secs() < 4, "{:?}", t.elapsed());
+    let x = String::from_utf8(Package::from_bytes(b).unwrap().part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+    assert_eq!(x.matches(" r:id=\"r0").count() + x.matches(" r:id=\"r1").count(), 20_000);
+    assert!(x.contains(&format!(" r:id=\"r{}\"", N - 1)));
+}
+
 /// A formula that cannot be translated keeps its value, and it is told.
 #[test]
 fn formulas_that_are_lost_are_told() {
