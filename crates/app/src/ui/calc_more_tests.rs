@@ -27,6 +27,10 @@ fn shown(b: &mut Bench, a: &str) -> String {
     let v = b.app.sheet_view().unwrap();
     v.workbook.visible(&v.workbook.sheets[v.idx], r(a).f0, r(a).c0)
 }
+fn run(b: &mut Bench, a: More) {
+    b.app.make(order(a));
+    b.paint();
+}
 fn dialog(b: &mut Bench, a: Act) {
     b.app.dialog_action(a);
     b.paint();
@@ -36,7 +40,7 @@ fn dialog(b: &mut Bench, a: Act) {
 fn what_the_view_shows() {
     let mut b = book(&[("A1", "0"), ("A2", "5")]);
     for w in [Shows::Gridlines, Shows::Headers, Shows::Zeros] {
-        b.action(order(More::Show(w)));
+        run(&mut b, More::Show(w));
         b.paint();
     }
     let h = sheet(&mut b);
@@ -44,7 +48,7 @@ fn what_the_view_shows() {
     let ticks = b.app.sheet_view_options().iter().filter(|c| c.text.starts_with('✓')).count();
     b.key(Key::Char('z'), true);
     assert_eq!((ticks, sheet(&mut b).zeros), (0, true));
-    b.key(Key::F(8), true);
+    b.key(Key::F8, true);
     assert!(b.app.sheet_view().unwrap().colors);
     b.paint();
 }
@@ -52,33 +56,32 @@ fn what_the_view_shows() {
 fn many_cells_at_once() {
     let mut b = book(&[("A1", "Mes"), ("B1", "Ventas"), ("A2", "enero"), ("B2", "10"), ("A3", "febrero"), ("B3", "=B2*2")]);
     b.app.sheet_view().unwrap().choose(r("A1:B3"));
-    b.action(order(More::CellsMenu));
+    run(&mut b, More::CellsMenu);
     assert!(b.app.menu.is_some());
     b.app.menu = None;
-    b.action(order(More::ToValues));
+    run(&mut b, More::ToValues);
     assert_eq!((sheet(&mut b).formula(2, 1), shown(&mut b, "B3")), (None, "20".into()));
-    b.action(order(More::Titles));
+    run(&mut b, More::Titles);
     dialog(&mut b, Act::Accept);
     assert!(b.app.sheet_view().unwrap().workbook.names.iter().any(|n| n.name == "Ventas"));
     b.app.sheet_view().unwrap().choose(r("A1:B3"));
-    b.action(order(More::Clear));
+    run(&mut b, More::Clear);
     // Only the numbers.
     dialog(&mut b, Act::Toggle(1));
     dialog(&mut b, Act::Accept);
     assert_eq!((shown(&mut b, "A2"), shown(&mut b, "B2")), ("enero".into(), String::new()));
     b.app.sheet_view().unwrap().choose(r("D1:D9"));
-    b.action(order(More::Random));
+    run(&mut b, More::Random);
     dialog(&mut b, Act::Accept);
-    let v = b.app.sheet_view().unwrap();
-    assert!((0..9).all(|f| v.workbook.number_at(0, f, 3).is_some_and(|x| (0. ..=100.).contains(&x) && x.fract() == 0.)));
+    assert!((1..10).all(|f| shown(&mut b, &format!("D{f}")).parse::<u32>().is_ok_and(|x| x <= 100)));
 }
 #[test]
 fn invalid_data_is_selected() {
     let mut b = book(&[("A1", "5"), ("A2", "50"), ("A3", "7"), ("A4", "x")]);
-    b.action(order(More::Invalid));
+    run(&mut b, More::Invalid);
     let rule = ::spreadsheet::validation::Validation { class: ::spreadsheet::validation::Class::Whole, operator: "between".into(), f1: "1".into(), f2: "10".into(), ranges: vec![r("A1:A9")], ..Default::default() };
     b.app.edit(|e, v| e.validate(&mut v.workbook, 0, r("A1:A9"), Some(rule))).unwrap();
-    b.action(order(More::Invalid));
+    run(&mut b, More::Invalid);
     let v: Vec<String> = b.app.sheet_view().unwrap().selections().iter().map(|r| r.a1()).collect();
     assert_eq!(v, ["A2", "A4"]);
 }
@@ -95,13 +98,13 @@ fn a_name_in_the_formula() {
     }
     b.key(Key::F3, false);
     assert!(b.app.menu.is_some());
-    b.action(order(More::Name(0)));
+    run(&mut b, More::Name(0));
     assert_eq!(b.app.tabs[b.app.current].cell.as_ref().unwrap().field.text, "=2*Ventas");
 }
 #[test]
 fn page_look_and_order() {
     let mut b = book(&[("A1", "1")]);
-    dialog(&mut b, Act::Open(Open::Print));
+    dialog(&mut b, Act::Open(Open::SheetPrint));
     for a in [Act::Toggle(7), Act::Toggle(8), Act::Toggle(9), Act::Choose(11, 1)] {
         dialog(&mut b, a);
     }
