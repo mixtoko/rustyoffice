@@ -221,6 +221,14 @@ impl Target {
                 "barWipe",
                 "topToBottom",
                 "slow",
+                "textArchUp",
+                "textCircle",
+                "textDeflateInflateDeflate",
+                "textNoShape",
+                "fontwork-arch-up-curve",
+                "fontwork-wave",
+                "val 99999999999",
+                "*/ 1 1 0",
             ],
             Target::Sheets => &[
                 "A1",
@@ -257,6 +265,16 @@ impl Target {
                 "table:style-name",
                 "Default",
                 "ce1",
+                "=Table1[@Luz]",
+                "Table1[[#This Row],[Mes]:[Luz]]",
+                "Table1[[#Totals],[Luz]]",
+                "Table1[#All]",
+                "Table1[[[[[",
+                "Table1['[']'#'@]",
+                "TableStyleMedium2",
+                "table:display-filter-buttons",
+                "table:contains-header",
+                "Datos.A1:Datos.XFD1048576",
             ],
             Target::Docx => &[
                 "PAGE \\* roman",
@@ -291,6 +309,9 @@ impl Target {
                 "decimal",
                 "around",
                 "notBeside",
+                "textCanUp",
+                "textButtonPour",
+                "val -99999999999",
             ],
             Target::Binary | Target::Metafile => &[],
             Target::Pdf => &[
@@ -691,6 +712,24 @@ fn sheets(b: &[u8]) -> bool {
     // Saving: styles and panes are written back from what was read.
     if let Ok(q) = Package::from_bytes(xlsx.clone()) {
         if let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) {
+            let _ = e.bytes(&l);
+        }
+    }
+    // The tables, as Table Design and their filter buttons change them.
+    if l.sheets.iter().any(|h| !h.tables.is_empty()) {
+        if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+            let mut l = l.clone();
+            for i in 0..l.sheets.len().min(MAX_EACH) {
+                let tables: Vec<_> = l.sheets[i].tables.iter().take(4).cloned().collect();
+                for (k, t) in tables.iter().enumerate() {
+                    let _ = l.table_filter_options(&l.sheets[i], k, t.range.c0);
+                    let s = spreadsheet::TableSettings::of(t);
+                    let _ = e.set_table(&mut l, i, k, &spreadsheet::TableSettings { totals: !s.totals, filter_buttons: !s.filter_buttons, ..s });
+                }
+                if !tables.is_empty() {
+                    let _ = e.table_to_range(&mut l, i, 0);
+                }
+            }
             let _ = e.bytes(&l);
         }
     }

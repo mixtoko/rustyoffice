@@ -216,6 +216,7 @@ pub fn slides() -> Vec<Vec<u8>> {
         }
         v.push(pptx);
     }
+    v.extend(fontwork_slides());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.odp").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.pptx").to_vec());
     v
@@ -270,6 +271,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     }
     v.push(xlsx);
     v.extend(arrays());
+    v.extend(tables());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
     v
 }
@@ -286,6 +288,82 @@ fn arrays() -> Vec<Vec<u8>> {
     let Ok(xlsx) = e.bytes(&l) else { return vec![] };
     let ods = odf::sheets::from_xlsx(&xlsx).map(|o| o.bytes);
     ods.into_iter().chain([xlsx]).collect()
+}
+
+/// Tables: styled, with a totals row and a filter, structured references of every form in their
+/// cells and outside, and names that need escaping.
+fn tables() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, Range, TableSettings, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let t = [["Mes", "Luz", "A [b] #c"], ["ene", "3", "1"], ["feb", "5", "2"], ["mar", "4", "6"]];
+    let cells = |at: u32| t.iter().enumerate().flat_map(move |(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32 + at, t.to_string()))).collect::<Vec<_>>();
+    let _ = e.write(&mut l, 0, cells(0));
+    let _ = e.write(&mut l, 0, cells(6));
+    for (c, style) in [(0, Some("TableStyleMedium2")), (6, Some("TableStyleDark5"))] {
+        let _ = e.create_table(&mut l, 0, Range { f0: 0, c0: c, f1: 3, c1: c + 2 }, true, style);
+    }
+    let names = l.table_names();
+    let Some(n) = names.first() else { return vec![] };
+    let formulas = [
+        (1, 3, "=[@Luz]*2".to_string()),
+        (10, 0, format!("=SUM({n}[Luz])")),
+        (11, 0, format!("=SUM({n}[[#Data],[Mes]:[Luz]])+COUNTA({n}[#Headers])")),
+        (12, 0, format!("=SUM({n}[#All])+SUM({n}[[#Totals],[Luz]])")),
+        (13, 0, format!("=SUM({n}[A '[b'] '#c])")),
+        (14, 0, format!("=SUBTOTAL(109,{n}[Luz])+ROWS({n})")),
+    ];
+    let _ = e.write(&mut l, 0, formulas.into_iter().collect());
+    if let Some(s) = l.sheets[0].tables.first().map(TableSettings::of) {
+        let _ = e.set_table(&mut l, 0, 0, &TableSettings { totals: true, banded_columns: true, first_column: true, ..s });
+    }
+    let _ = e.filter_table_values(&mut l, 0, 1, 7, Some(vec!["3".into(), "4".into()]));
+    let Ok(xlsx) = e.bytes(&l) else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).map(|o| o.bytes);
+    ods.into_iter().chain([xlsx]).collect()
+}
+
+/// A slide with Fontwork of several bends, one with its handles moved, as PPTX and ODP.
+fn fontwork_slides() -> Vec<Vec<u8>> {
+    use render::fontwork::{defaults, GALLERY};
+    let mut e = presentation::edit::Editor::blank();
+    for (k, s) in GALLERY.iter().enumerate() {
+        let at = [10. + (k % 5) as f32 * 140., 10. + (k / 5) as f32 * 120., 130., 100.];
+        let Ok(id) = e.insert_fontwork(0, s, if k % 2 == 0 { "Hola" } else { "Dos ñ" }, at) else { continue };
+        if k % 3 == 0 {
+            let adj: Vec<_> = defaults(s.preset).into_iter().map(|(n, v)| (n, v * 0.7)).collect();
+            let _ = e.set_warp(0, id, Some(s.preset), &adj);
+        }
+    }
+    let Ok(pptx) = e.bytes() else { return vec![] };
+    let odp = odf::slides::from_pptx(&pptx).map(|o| o.bytes);
+    odp.into_iter().chain([pptx]).collect()
+}
+
+/// A text with WordArt of several bends, as DOCX.
+fn fontwork_text() -> Option<Vec<u8>> {
+    let mut e = document::edit::Editor::blank();
+    for (k, s) in render::fontwork::GALLERY.iter().enumerate().step_by(4) {
+        let at = e.start();
+        let f = document::edit::NewFontwork { preset: s.preset.into(), text: "Hola ñ".into(), fill: s.fill, outline: s.outline, shadow: s.shadow, size: 36., width: 200., height: 80., x: (k % 8 == 0).then_some(60.), y: 90. * k as f32 / 4. };
+        e.insert_fontwork((at, at), &f).ok()?;
+    }
+    e.bytes().ok()
+}
+
+/// A pivot table and the chart that follows it.
+fn pivot_chart() -> Option<Vec<u8>> {
+    use spreadsheet::{edit::Editor, pivot::{Definition, Function}, Range, Target, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).ok()?;
+    let mut e = Editor::from_package(q).ok()?;
+    let rows = [["Zona", "Ventas"], ["Norte", "10"], ["Sur", "20"], ["Norte", "5"]];
+    e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).ok()?;
+    let d = Definition { rows: vec![0], values: vec![(1, Function::Sum)], ..Definition::fresh(0, Range { f0: 0, c0: 0, f1: 3, c1: 1 }) };
+    let (k, _) = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 4)).ok()?;
+    e.insert_pivot_chart(&mut l, 0, k, 0).ok()?;
+    e.bytes(&l).ok()
 }
 
 /// A sheet with a chart of each kind, and a text and a slide with one of them, in ODF and in Office.
@@ -319,6 +397,11 @@ pub fn charts() -> Vec<Vec<u8>> {
     }
     v.push(include_bytes!("../../odf/tests/fixtures/pivots.ods").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/pivots.xlsx").to_vec());
+    v.push(pivot_chart().expect("the seed of the pivot chart"));
+    let text = fontwork_text().expect("the seed of WordArt");
+    v.extend(odf::text::from_docx(&text).map(|c| c.bytes));
+    v.push(text);
+    v.extend(tables());
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.odt").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec());
     v.extend(sections().and_then(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
@@ -433,7 +516,7 @@ pub fn docx() -> Vec<Vec<u8>> {
         ("word/settings.xml", settings),
     ]);
     let sections = sections().expect("the seed of the named sections");
-    vec![sections, docx, include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+    vec![sections, docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
 }
 
 /// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and
@@ -558,7 +641,15 @@ pub fn signatures() -> Vec<Vec<u8>> {
         signature_data!("ec.p12").to_vec(),
     ];
     v.extend(broken);
+    v.push(declared_size(signature_data!("libreoffice-xmlsec1.odt").to_vec()));
     v
+}
+
+/// A package that declares 352 MB for its content, which is 4 KB.
+fn declared_size(mut b: Vec<u8>) -> Vec<u8> {
+    let entry = b.windows(4).enumerate().filter(|x| x.1 == b"PK\x01\x02" && b[x.0..].get(46..57) == Some(b"content.xml")).map(|x| x.0).next();
+    b[entry.expect("content.xml in the seed") + 27] = 0x16;
+    b
 }
 
 /// Signatures with what once made the reader panic: a non-ASCII encoding name, a certificate
@@ -593,4 +684,23 @@ fn broken_signatures(odt: &[u8]) -> Vec<Vec<u8>> {
     let original = with(&|x| x.to_string());
     assert!(v.iter().all(|b| *b != original), "every seed changes the signature");
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The writers give up quietly on what they cannot do: each seed has what it is for.
+    #[test]
+    fn seeds_have_what_they_are_for() {
+        let has = |b: &[u8], what: &str| crate::mutate::unzip(b).unwrap_or_default().iter().any(|(_, v)| v.windows(what.len()).any(|w| w == what.as_bytes()));
+        let t = tables();
+        assert_eq!(t.len(), 2);
+        assert!(has(&t[0], "database-range") && has(&t[1], "totalsRowCount=\"1\"") && has(&t[1], "[#Totals]") && has(&t[1], "<filterColumn"));
+        let f = fontwork_slides();
+        assert_eq!(f.len(), 2);
+        assert!(has(&f[0], "fontwork-") && has(&f[1], "prstTxWarp") && has(&f[1], "<a:gd"));
+        assert!(has(&fontwork_text().unwrap(), "prstTxWarp"));
+        assert!(has(&pivot_chart().unwrap(), "pivotSource"));
+    }
 }
