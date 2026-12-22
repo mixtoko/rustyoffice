@@ -138,6 +138,21 @@ fn many_sheets_with_the_same_name_are_cheap() {
     assert_eq!([0, 1, 2999].map(|i| l.sheets[i].name.as_str()), ["Hoja", "Hoja_2", "Hoja_3000"]);
 }
 
+/// The same sheet thousands of times in the list of an XLSX: 15 KB took more than 1 GB.
+#[test]
+fn a_sheet_listed_thousands_of_times() {
+    let mut q = spreadsheet::blank::template("H");
+    let x = String::from_utf8(q.part("xl/workbook.xml").unwrap()).unwrap();
+    let list: String = (0..1000).map(|i| format!("<sheet name=\"H{i}\" sheetId=\"{}\" r:id=\"rId1\"/>", i + 1)).collect();
+    let (a, b) = (x.find("<sheet ").unwrap(), x.find("</sheets>").unwrap());
+    q.set("xl/workbook.xml", format!("{}{list}{}", &x[..a], &x[b..]).into_bytes());
+    let b = q.write().unwrap();
+    let l = workbook(&b);
+    // They stay in the list, so that nothing changes its place, but only the first ones are read.
+    assert_eq!((l.sheets.len(), l.sheets.iter().filter(|h| !h.truncated).count()), (1000, 1 + ooxml::Repeats::MAX));
+    assert!(from_xlsx(&b).is_err());
+}
+
 /// Ranges with tables over whole rows with the same header, and one written backwards.
 #[test]
 fn wide_tables_are_cheap() {

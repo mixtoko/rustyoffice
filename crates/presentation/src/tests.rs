@@ -115,3 +115,18 @@ fn fontwork_is_drawn_bent_with_its_run_paint() {
     let p = make(&warp("textNoShape", "<a:rPr sz='3600'/>"), "");
     assert!(p.pages[0].commands.iter().any(|c| matches!(c, Command::Text { .. })));
 }
+
+/// Found by the fuzzer: every line of the list that went back to the same slide drew it again; 17 KB
+/// took 650 MB.
+#[test]
+fn a_slide_listed_thousands_of_times() {
+    let mut q = crate::template::fresh();
+    let x = String::from_utf8(q.part("ppt/presentation.xml").unwrap()).unwrap();
+    let one = "<p:sldId id=\"256\" r:id=\"rId2\"/>";
+    q.set("ppt/presentation.xml", x.replace(one, &one.repeat(1000)).into_bytes());
+    let r = read(&mut q, &mut Fonts::default(), &mut |_| {}).unwrap();
+    // They stay in their place, but only the first ones are drawn.
+    assert_eq!(r.pages.len(), 1000);
+    assert!(!r.warnings.iter().any(|w| w == "la diapositiva 21 está dañada"));
+    assert_eq!(r.warnings.iter().filter(|w| w.ends_with("está dañada")).count(), 1000 - 1 - ooxml::Repeats::MAX);
+}

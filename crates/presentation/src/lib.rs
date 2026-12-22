@@ -1148,10 +1148,12 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     let mut m = Engine::with_cache(q, fonts, &mut l.cache, false);
     let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], comments: vec![], warnings: vec![], transitions: vec![] };
     let ids: Vec<String> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| s.rel("id")).filter_map(|i| rels.get(i)).map(|r| r.target.clone()).take(5000).collect();
+    let mut repeats = ooxml::Repeats::default();
     for (i, d) in ids.iter().enumerate() {
         let mut page_idx = Page { width, height, ..Default::default() };
         page_idx.commands.push(Command::Rect { x: 0., y: 0., w: width, h: height, color: 0xFFFFFF });
-        let Some(p) = m.part(d, false) else {
+        let part = if repeats.too_many(d) { None } else { m.part(d, false) };
+        let Some(p) = part else {
             m.warnings.insert(format!("la diapositiva {} está dañada", i + 1));
             r.pages.push(page_idx);
             r.hidden_items.push(false);

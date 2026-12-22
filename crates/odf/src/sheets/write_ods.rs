@@ -409,12 +409,16 @@ impl Xlsx {
         }
         let rels_dir = |p: &str| p.rsplit_once('/').map_or(String::new(), |x| x.0.to_string());
         self.table_names = crate::names::Names::new(sheets.iter().map(|s| &s.0));
+        let mut repeats = ooxml::Repeats::default();
         for (i, (name, hidden, path)) in sheets.iter().enumerate() {
             let Some(path) = path else {
                 self.warning("Las hojas de gráfico y de macros no se guardan en ODS.");
                 continue;
             };
             let _ = rels_dir;
+            if repeats.too_many(path) {
+                return Err(ooxml::Error::Large);
+            }
             self.current = name.clone();
             let b = q.part(path)?;
             let rels_h = q.relationships(path);
