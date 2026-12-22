@@ -536,7 +536,7 @@ impl App {
         }
     }
     /// Numbers that no longer fit widen their column, if nobody gave it a width, in the chosen sheets.
-    fn grow_columns(&mut self, r: &[Range]) {
+    pub(super) fn grow_columns(&mut self, r: &[Range]) {
         let mut f = std::mem::take(&mut self.fonts);
         let v: Vec<_> = self.sheet_view().map(|v| v.chosen_sheets().into_iter().map(|i| (i, v.grow_columns(i, r, &mut f))).collect()).unwrap_or_default();
         self.fonts = f;
@@ -565,7 +565,7 @@ impl App {
         if a == Action::Image {
             return self.request_sheet_image();
         }
-        if matches!(a, Action::Merge | Action::MergeNow(_) | Action::Sort(_) | Action::SortNow(..) | Action::Chart(_)) && self.several() {
+        if matches!(a, Action::Merge | Action::MergeNow(_) | Action::Sort(_) | Action::SortNow(..)) && self.several() {
             return None;
         }
         let (sheet, r, (f, c)) = self.active()?;
@@ -677,10 +677,16 @@ impl App {
                 }
                 self.edit(|e, v| e.sort(&mut v.workbook, sheet, z, c, desc));
             }
+            // One of a pivot table goes with it, and leaves its totals out.
+            Action::Chart(kind) if ::spreadsheet::pivot_charts::suits(kind as usize) && self.on_pivot().is_some() => self.pivot_chart(kind, false),
             Action::Chart(kind) => {
                 // With a single cell, all the data around it.
-                let z = if (r.f0, r.c0) == (r.f1, r.c1) { whole_block(&h, f, c) } else { r };
-                let i = self.edit(|e, v| e.insert_chart(&mut v.workbook, sheet, z, kind as usize))?;
+                let z = match self.ranges() {
+                    v if v.len() > 1 => v,
+                    _ if (r.f0, r.c0) == (r.f1, r.c1) => vec![whole_block(&h, f, c)],
+                    _ => vec![r],
+                };
+                let i = self.edit(|e, v| e.insert_chart_of(&mut v.workbook, sheet, &z, kind as usize))?;
                 let v = self.sheet_view()?;
                 v.reveal_object(i);
                 v.selected = Some(i);

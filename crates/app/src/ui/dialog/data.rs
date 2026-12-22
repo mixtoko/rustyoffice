@@ -310,6 +310,7 @@ impl Content for FillSeries {
             }
         }
         let done = app.edit(|e, v| e.series(&mut v.workbook, sheet, r, side, kind, step, limit, start)).ok_or_else(|| conditional::note(app))?;
+        app.grow_columns(&[done]);
         if let Some(v) = app.sheet_view() {
             v.choose(done);
         }

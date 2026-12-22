@@ -43,6 +43,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Fills repeated over the background of a slide (textures and patterns) are drawn repeated.
 
 ### In every app
+- Autocorrect no longer puts a capital after an ellipsis, where the sentence may go on.
+- Emoji are drawn in colours, with their skin tones, if the system has a font for them: some came out as an odd black sign.
 - Closing while a PDF is being exported, a mail merge is under way or a document is being signed asks first, and can wait for it to finish; if it fails, the document stays open and says why.
 - Several windows of the same program (Window > New Window), without starting it again: the Window menu lists them and goes from one to another. A document can be moved to another window, or to a new one, from that menu or from its tab. A file is open in one window only; opening it again shows that window. Quitting asks about the changes of all of them first, and cancelling leaves every window as it was.
 - The fonts embedded in a presentation, drawing or PDF leave the memory when it is closed: they stayed in it for as long as the program was open.
@@ -80,6 +82,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyCalc
 - A picture in the header or footer of the pages (Header and Footer > Picture…), with its size: a logo, for instance. The ones of Excel files are seen and printed too. ODS keeps one in each header and footer.
 - Formulas can read other workbooks: `='[prices.xlsx]Sheet1'!B2`, or as LibreOffice writes them. A file shows the values it was saved with and never opens another one by itself; Edit > Links to Other Workbooks updates them, changes where they lead or turns them into values. Workbooks of the network are not read. Kept in XLSX and ODS.
+- Dates and amounts filled with Fill > Series, Ctrl+D, Ctrl+J or Ctrl and the handle widen their column, as those of the handle did, and do not come out as ####.
+- Charts of columns that are not together, chosen with Ctrl, as long as they have the same rows; the box with the name of the cell also takes several ranges («A1:A9;D1:D9»).
+- Insert > Chart on a pivot table makes a pivot chart, and those with several fields in columns name their series and leave out subtotals.
 - Find and replace can look in all the sheets of the workbook (Alt+S); what is replaced in them is undone in one step.
 - Importing a CSV: texts of fixed width, cut where you say, and a list of types for each column with "Number", that reads 007, 1.234,50- or (12,50). Dates may come without separators (20261231) or with a time.
 - Lists of your own for the fill handle and for sorting (Tools > Preferences > Fill lists).
@@ -135,6 +140,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
+- What is typed in a document that was just opened goes in where the text begins, and Ctrl+End to its end: it was lost without a click first.
+- What is written after a check box of a form keeps the font of the text.
 - User fields and properties of the document: a name with its value, shown wherever it is put, which changes everywhere at once (Insert > Fields > User Fields and Properties…). Those of DOCX (`DOCVARIABLE`, `DOCPROPERTY`) and of LibreOffice are read and written, instead of becoming plain text in ODT.
 - Conditional text in letters: one text or another depending on the data of each record (Insert > Fields > Conditional Text…). Word's `IF` fields, also one inside another, are now followed when merging; in ODT they are LibreOffice's conditional text. Conditions that Word does not have are kept as they are.
 - Deleting a field that has others in its instruction no longer leaves their text behind.
