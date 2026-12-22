@@ -758,7 +758,7 @@ impl Doc {
         if self.styles.iter().all(|s| s.list.is_none_or(|l| l.0 == NO_LIST)) {
             return HashSet::new();
         }
-        let by_id: HashMap<&str, &Style> = self.styles.iter().rev().map(|s| (s.id.as_str(), s)).collect();
+        let by_id = self.by_id();
         let gives = |s: &&&Style| {
             let mut at = Some(**s);
             for _ in 0..40 {
@@ -773,6 +773,27 @@ impl Doc {
     }
     pub fn style(&self, id: &str) -> Option<&Style> {
         self.styles.iter().find(|e| e.id == id)
+    }
+    fn by_id(&self) -> HashMap<&str, &Style> {
+        self.styles.iter().rev().map(|s| (s.id.as_str(), s)).collect()
+    }
+    /// The outline level that each style gives, its own or that of an ancestor.
+    pub fn outlines(&self) -> HashMap<String, u8> {
+        if self.styles.iter().all(|s| s.pp.outline.is_none()) {
+            return HashMap::new();
+        }
+        let by_id = self.by_id();
+        let level = |s: &Style| {
+            let mut at = Some(s);
+            for _ in 0..=32 {
+                match at {
+                    Some(x) if x.pp.outline.is_none() => at = x.parent.as_deref().and_then(|p| by_id.get(p)).copied(),
+                    _ => break,
+                }
+            }
+            at?.pp.outline
+        };
+        by_id.values().filter_map(|s| Some((s.id.clone(), level(s)?))).collect()
     }
     /// Text of all the body paragraphs, to check conversions.
     pub fn texts(&self) -> Vec<String> {

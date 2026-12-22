@@ -96,8 +96,9 @@ impl Pool {
 
 struct OdtWriter<'a> {
     d: &'a Doc,
-    /// The styles that give a list.
+    /// The styles that give a list, and the outline level of those that give one.
     in_lists: HashSet<String>,
+    outlines: HashMap<String, u8>,
     /// What each paragraph style numbers, apart from the outline.
     style_lists: HashMap<String, ListRef>,
     names: HashMap<String, String>,
@@ -175,6 +176,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
     let mut e = OdtWriter {
         d,
         in_lists: d.styles_in_lists(),
+        outlines: d.outlines(),
         style_lists: HashMap::new(),
         names: HashMap::new(),
         fonts: BTreeSet::new(),
@@ -439,10 +441,6 @@ impl OdtWriter<'_> {
     }
     fn pool(&mut self) -> &mut Pool {
         if self.in_styles { &mut self.autos_s } else { &mut self.autos_c }
-    }
-    fn outline_of(&self, style: Option<&str>, depth: usize) -> Option<u8> {
-        let s = self.d.style(style?)?;
-        s.pp.outline.or_else(|| if depth < 32 { self.outline_of(s.parent.as_deref(), depth + 1) } else { None })
     }
 
     // ---------- Properties ----------
@@ -1062,7 +1060,7 @@ impl OdtWriter<'_> {
             }
             self.pool().set("paragraph", "P", Some(&style), &mp, &c)
         };
-        let outline = pp.outline.or_else(|| self.outline_of(p.style.as_deref(), 0)).filter(|n| (1..=10).contains(n));
+        let outline = pp.outline.or_else(|| p.style.as_ref().and_then(|s| self.outlines.get(s)).copied()).filter(|n| (1..=10).contains(n));
         match outline {
             Some(n) => {
                 let _ = write!(o, "<text:h text:style-name=\"{}\" text:outline-level=\"{n}\"{}>", xml_escape(&name), if p.list.as_ref().is_some_and(|l| l.list == NO_LIST) { " text:is-list-header=\"true\"" } else { "" });
