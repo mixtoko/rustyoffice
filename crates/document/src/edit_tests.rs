@@ -1325,9 +1325,46 @@ fn paragraphs_with_notes_are_read_alone() {
     e.write((at, at), "x", &[]).unwrap();
     assert_eq!(e.take_change(), Change::Paragraph(0, 2));
     e.undo(false).unwrap();
+    // Enter and Backspace in a cell and in a note.
+    e.take_change();
+    let note = e.doc.notes[3].blocks.iter().map(|b| if let Block::Paragraph(p) = b { p.id } else { 0 }).next().unwrap();
+    for (s, block) in [(pos_at(&e, 2, 2), 2), (TextPos { p: note, i: 3 }, 2)] {
+        let s = e.split((s, s)).unwrap();
+        assert_eq!((e.take_change(), e.reread_alone), (Change::Block(0, block), true));
+        let s = e.write(s, "y", &[]).unwrap();
+        assert_eq!((e.take_change(), e.reread_alone), (Change::Paragraph(0, block), true));
+        let s = e.delete((TextPos { i: 0, ..s.1 }, s.1)).unwrap();
+        e.delete_forward(s.1, -1, false).unwrap();
+        e.take_change();
+        assert!(e.reread_alone);
+        (0..4).for_each(|_| assert!(e.undo(false).is_some()));
+        assert_eq!((marks(&e), xml(&mut e)), before);
+        e.take_change();
+    }
+    e.write((at, at), "x", &[]).unwrap();
+    e.undo(false).unwrap();
     assert_eq!((marks(&e), xml(&mut e)), before);
     // Without the note, those after it count one less.
     let (a, b) = (pos_at(&e, 1, 3), pos_at(&e, 1, 4));
     e.delete((a, b)).unwrap();
     assert_eq!(marks(&e), ["1", "i", "2", "3"]);
+}
+
+#[test]
+fn typing_after_hiding_the_selection() {
+    for (from, to, seen) in [((0, 4), (0, 7), "uno x tres"), ((0, 8), (0, 12), "uno dos x"), ((0, 0), (0, 12), "x"), ((0, 8), (1, 6), "uno dos x")] {
+        for backwards in [false, true] {
+            let mut e = editor_with(&[p("uno dos tres"), p("cuatro")].concat());
+            let (a, b) = (pos_at(&e, from.0, from.1), pos_at(&e, to.0, to.1));
+            let s = if backwards { (b, a) } else { (a, b) };
+            let s = e.format_value(s, &[CharFormat::Hidden(true)]).unwrap();
+            assert_eq!(s, (a, a));
+            e.write(s, "x", &[]).unwrap();
+            assert_eq!(texts(&e)[0], seen);
+            let x = xml(&mut e);
+            assert!(x.contains("vanish"), "{x}");
+            (0..2).for_each(|_| assert!(e.undo(false).is_some()));
+            assert_eq!(texts(&e), ["uno dos tres", "cuatro"]);
+        }
+    }
 }

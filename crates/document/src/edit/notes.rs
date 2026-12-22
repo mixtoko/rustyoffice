@@ -56,19 +56,27 @@ impl Editor {
     }
     /// Text paragraph a note leads to: that of its reference, to come back from the note.
     pub fn note_reference(&self, p: u32) -> Option<TextPos> {
-        let g = *self.groups.get(&p)?;
-        let n = self.doc.notes.get(g.checked_sub(1)? as usize)?;
+        let k = self.groups.get(&p)?.checked_sub(1)? as usize;
+        let n = self.doc.notes.get(k)?;
         let kind = if n.final_ { "endnoteReference" } else { "footnoteReference" };
+        let mut para = None;
+        for s in &self.doc.sections {
+            paragraphs(&s.blocks, &mut |x| if para.is_none() && x.id != 0 && x.chunks.iter().any(|c| matches!(c.content, RunContent::Note(i) if i == k)) { para = Some(x.id) });
+            if para.is_some() {
+                break;
+            }
+        }
+        let para = para?;
+        let whole = self.tree.root.at_path(&self.path(para)?).filter(|e| e.id == para)?;
         let mut r = None;
-        self.tree.root.walk(&mut |x| {
+        whole.walk(&mut |x| {
             if r.is_none() && x.is(kind) && x.attr("id").as_deref() == Some(n.id.as_str()) {
                 r = Some(x.id);
             }
         });
         let r = r?;
-        let para = self.ids.iter().find(|q| self.tree.root.find(**q).is_some_and(|e| e.find(r).is_some()))?;
-        let f = self.fonts(*para);
-        let i = runs(&f).find(|(_, x)| self.tree.root.find(*para).and_then(|e| e.find(r)).is_some_and(|y| y.find(x.id).is_some() || x.id == r)).map(|(a, x)| a + x.len);
-        Some(TextPos { p: *para, i: i.unwrap_or(0) })
+        let f = self.fonts(para);
+        let i = runs(&f).find(|(_, x)| whole.find(r).is_some_and(|y| y.find(x.id).is_some() || x.id == r)).map(|(a, x)| a + x.len);
+        Some(TextPos { p: para, i: i.unwrap_or(0) })
     }
 }

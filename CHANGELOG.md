@@ -81,8 +81,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Accepting the page format without changes no longer modifies the document.
 - Citations in a style that RustyWriter does not write (MLA, Chicago…) stay as they are when the document is updated with F9, and
   the style of the document is kept. They were rewritten in APA.
-- Typing in a paragraph with footnotes, in a table with them or in the text of a footnote takes ten times less in a document of
-  300 pages.
+- Typing in a paragraph with footnotes, in a table with them or in the text of a footnote takes about ten times less in a document
+  of 300 pages, and so does Enter in a cell or a footnote.
+- Typing just after hiding the selected letters no longer fails or replaces the ones that come next.
 - The edges of the cells that have no lines are hinted on screen (View > Table boundaries), a click in the empty part of a cell stays in
   it, and Borders can be given to the whole table without selecting it.
 - The caption of a table is proposed with its label and above it, and a picture no longer leaves its caption on the next page.

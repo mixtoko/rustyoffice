@@ -257,6 +257,8 @@ pub enum Change {
     Nothing,
     /// A single body paragraph, or text inside a single table of the body: section and block.
     Paragraph(usize, usize),
+    /// The same with a paragraph more or less in that table, or in the text of a footnote.
+    Block(usize, usize),
     /// A body paragraph (section and block) cut in two: it and the next block are new.
     Split(usize, usize),
     /// A body paragraph (section and block) and the next one became one, in the place of the first.
@@ -935,26 +937,33 @@ impl Editor {
     }
     /// Like `reread_paragraph` for a paragraph inside a table of the body: only that table is read
     /// again. Returns the section and block of the table.
-    fn reread_table(&mut self, old: &Elem, new: &Elem) -> Option<(usize, usize)> {
+    fn reread_table(&mut self, old: &[&Elem], new: &[&Elem]) -> Option<(usize, usize)> {
         let pp = |e: &Elem| e.child("pPr").map(|p| format!("{:?}", p.to_node()));
-        if self.groups.get(&new.id) != Some(&0) || pp(old) != pp(new) {
+        let first = new.first()?.id;
+        if self.groups.get(&first) != Some(&0) || pp(old.first()?) != pp(new[0]) {
             return None;
         }
         let body = self.tree.root.child("body")?;
-        let mut path = body.path(new.id)?;
+        let mut path = body.path(first)?;
         let top = body.at_path(&path[..1])?;
-        if path.len() < 2 || !top.is("tbl") || depends_but_notes(top) || depends_but_notes(old) {
+        if path.len() < 2 || !top.is("tbl") || depends_but_notes(top) || old.iter().any(|e| depends_but_notes(e)) {
             return None;
         }
         path.remove(0);
         let after = top.clone();
         let mut before = after.clone();
-        *before.at_path_mut(&path)? = old.clone();
+        let at = path.pop()?;
+        let cell = before.at_path_mut(&path)?;
+        let now = cell.children.get(at..at + new.len())?;
+        if !now.iter().zip(new).all(|(x, n)| matches!(x, Child::E(e) if e.id == n.id)) {
+            return None;
+        }
+        cell.children.splice(at..at + new.len(), old.iter().map(|e| Child::E((*e).clone())));
         let (s, b) = self.doc.sections.iter().enumerate().find_map(|(i, s)| {
             Some((i, s.blocks.iter().position(|b| {
                 let mut here = false;
                 if let Block::Table(_) = b {
-                    paragraphs(std::slice::from_ref(b), &mut |p| here |= p.id == new.id);
+                    paragraphs(std::slice::from_ref(b), &mut |p| here |= p.id == first);
                 }
                 here
             })?))
@@ -966,10 +975,18 @@ impl Editor {
         // List marks count from what comes before the table; typing does not change them.
         let mut marks = vec![];
         paragraphs(std::slice::from_ref(current), &mut |p| marks.push(p.mark.clone()));
-        for t in [&mut a, &mut n] {
-            let mut m = marks.iter();
-            cell_paragraphs(t, &mut |p| p.mark = m.next().cloned().flatten());
-            if m.next().is_some() {
+        if old.len() == new.len() {
+            for t in [&mut a, &mut n] {
+                let mut m = marks.iter();
+                cell_paragraphs(t, &mut |p| p.mark = m.next().cloned().flatten());
+                if m.next().is_some() {
+                    return None;
+                }
+            }
+        } else {
+            let mut listed = marks.iter().any(Option::is_some);
+            paragraphs(std::slice::from_ref(&n), &mut |p| listed |= p.mark.is_some());
+            if listed {
                 return None;
             }
         }
@@ -979,51 +996,81 @@ impl Editor {
         }
         *current = n;
         self.doc.has_changes |= changes;
+        self.renew_ids(old, new);
         Some((s, b))
+    }
+    /// The paragraphs of a cell or of a note that were some and now are others.
+    fn renew_ids(&mut self, old: &[&Elem], new: &[&Elem]) {
+        if old.len() == new.len() {
+            return;
+        }
+        let Some(&i) = old.first().and_then(|e| self.order.get(&e.id)) else { return };
+        let g = old.first().and_then(|e| self.groups.get(&e.id)).copied().unwrap_or(0);
+        for e in old {
+            self.order.remove(&e.id);
+            self.groups.remove(&e.id);
+        }
+        self.ids.splice(i..i + old.len(), new.iter().map(|e| e.id));
+        self.groups.extend(new.iter().map(|e| (e.id, g)));
+        for (j, p) in self.ids.iter().enumerate().skip(i) {
+            self.order.insert(*p, j);
+        }
     }
     /// Like `reread_paragraph` for a paragraph of a footnote: only that one is read again. Returns
     /// the section and block that refer to the note.
-    fn reread_note(&mut self, old: &Elem, new: &Elem) -> Option<(usize, usize)> {
+    fn reread_note(&mut self, old: &[&Elem], new: &[&Elem]) -> Option<(usize, usize)> {
         // Its number, which its text may show, does not change.
         let inside = |e: &Elem| {
             let mut e = e.clone();
             e.walk_mut(&mut |x| while x.remove("footnoteRef") {});
             depends(&e)
         };
-        if inside(old) || inside(new) {
+        if old.iter().chain(new).any(|e| inside(e)) {
             return None;
         }
-        let i = (*self.groups.get(&new.id)? as usize).checked_sub(1)?;
+        let first = new.first()?.id;
+        let i = (*self.groups.get(&first)? as usize).checked_sub(1)?;
         let note = self.doc.notes.get(i).filter(|n| !n.final_ && !n.mark.is_empty())?;
-        let k = note.blocks.iter().position(|b| matches!(b, Block::Paragraph(p) if p.id == new.id))?;
+        let k = note.blocks.iter().position(|b| matches!(b, Block::Paragraph(p) if p.id == first))?;
         let rules = &self.doc.note_rules[0];
         let earlier = self.doc.notes[..i].iter().filter(|n| !n.final_ && !n.mark.is_empty()).count();
         let (n, format) = (rules.start + earlier as i64, rules.format.clone());
         if number(n, &format) != note.mark {
             return None;
         }
-        let at = self.only_block(old, new, false)?;
+        let at = match (old, new) {
+            ([old], [new]) => self.only_block(old, new, false)?,
+            _ => self.block_of_note(i)?,
+        };
         // A body that only refers to it, and a note with the paragraph as it was and as it is.
         let w = |x: &str| format!("<w>{x}</w>");
         let body = format!("<p><r><footnoteReference id=\"1\"/></r></p><sectPr><footnotePr><numFmt val=\"{}\"/><numStart val=\"{n}\"/></footnotePr></sectPr>", ooxml::tree::escape(&format));
         let mut root = self.tree.root.childless().to_node();
         root.children = vec![ooxml::xml::Node::read(w(&format!("<body>{body}</body>")).as_bytes()).ok()?.children.into_iter().next()?];
         let mut notes = ooxml::xml::Node::read(w("<footnote id=\"1\"/>").as_bytes()).ok()?;
-        notes.children.first_mut()?.children = vec![old.to_node(), new.to_node()];
+        notes.children.first_mut()?.children = old.iter().chain(new).map(|e| e.to_node()).collect();
         let part = self.q.relationships(&self.part).into_values().find(|r| r.kind == "footnotes")?.target;
         let parts = [(part, notes)].into_iter().collect();
         let d = Document::read_with(&mut self.q, &self.part, &root, &mut self.images, &parts).ok()?;
-        let mut v = d.notes.into_iter().next()?.blocks.into_iter();
-        let (Some(Block::Paragraph(mut a)), Some(Block::Paragraph(mut n)), None) = (v.next(), v.next(), v.next()) else { return None };
-        let Block::Paragraph(current) = &mut self.doc.notes[i].blocks[k] else { return None };
-        a.mark = current.mark.clone();
-        // Only valid if reading it alone gives the same as reading it in place.
-        if current.fonts.is_empty() || format!("{a:?}") != format!("{current:?}") {
+        let mut a = d.notes.into_iter().next()?.blocks;
+        if a.len() != old.len() + new.len() {
             return None;
         }
-        n.mark = current.mark.take();
-        *current = n;
+        let mut n = a.split_off(old.len());
+        let current = self.doc.notes[i].blocks.get_mut(k..k + old.len())?;
+        let listed = |b: &[Block]| b.iter().any(|b| !matches!(b, Block::Paragraph(p) if p.mark.is_none() && p.prop.num.is_none()));
+        match (&mut a[..], &mut n[..], &*current) {
+            ([Block::Paragraph(a)], [Block::Paragraph(n)], [Block::Paragraph(c)]) => (a.mark, n.mark) = (c.mark.clone(), c.mark.clone()),
+            (_, n, c) if listed(n) || listed(c) => return None,
+            _ => {}
+        }
+        // Only valid if reading it alone gives the same as reading it in place.
+        if current.iter().any(|b| matches!(b, Block::Paragraph(p) if p.fonts.is_empty())) || format!("{a:?}") != format!("{current:?}") {
+            return None;
+        }
+        self.doc.notes[i].blocks.splice(k..k + old.len(), n);
         self.doc.has_changes |= d.has_changes;
+        self.renew_ids(old, new);
         Some(at)
     }
     /// Reads only the two halves of a paragraph cut by Enter, if nothing else depends on them.
@@ -1111,19 +1158,21 @@ impl Editor {
         if note.is_some_and(|i| self.doc.notes.get(i).is_none_or(|n| n.final_)) {
             return None;
         }
+        if let Some(i) = note {
+            return self.block_of_note(i);
+        }
         self.doc.sections.iter().enumerate().find_map(|(i, s)| {
             let k = s.blocks.iter().position(|b| {
                 let mut here = false;
-                paragraphs(std::slice::from_ref(b), &mut |p| {
-                    here |= match note {
-                        None => p.id == new.id,
-                        Some(n) => p.chunks.iter().any(|c| matches!(c.content, RunContent::Note(j) if j == n)),
-                    }
-                });
+                paragraphs(std::slice::from_ref(b), &mut |p| here |= p.id == new.id);
                 here
             })?;
             Some((i, k))
         })
+    }
+    /// Section and block of the body that refer to a note.
+    fn block_of_note(&self, i: usize) -> Option<(usize, usize)> {
+        self.doc.sections.iter().enumerate().find_map(|(s, x)| Some((s, x.blocks.iter().position(|b| notes_of(std::slice::from_ref(b)).contains(&i))?)))
     }
     /// Notes, comments, headers and footers, to edit them with the document.
     fn load_parts(&mut self) {
@@ -1197,6 +1246,24 @@ impl Editor {
         }
         m
     }
+    /// In the tests, the shortcuts must give the same as reading everything.
+    #[cfg(debug_assertions)]
+    fn check_reading(&mut self) -> R<()> {
+        let x = self.parsed_parts();
+        let d = Document::read_with(&mut self.q, &self.part, &self.tree.root.to_node(), &mut self.images, &x).map_err(err)?;
+        assert!(format!("{:?}", d.sections) == format!("{:?}", self.doc.sections), "lectura rápida distinta");
+        assert!(format!("{:?}", d.notes) == format!("{:?}", self.doc.notes), "nota distinta");
+        let (mut ids, mut groups) = (vec![], 0);
+        for (g, b) in d.sections.iter().map(|s| (0, &s.blocks)).chain(d.notes.iter().zip(1..).map(|(n, g)| (g, &n.blocks))) {
+            paragraphs(b, &mut |p| if p.id != 0 && !ids.contains(&p.id) {
+                ids.push(p.id);
+                groups += (self.groups.get(&p.id) != Some(&g)) as usize;
+            });
+        }
+        assert!(self.ids.starts_with(&ids) && groups == 0, "párrafos distintos");
+        assert!(self.order.len() == self.ids.len() && self.ids.iter().enumerate().all(|(i, p)| self.order.get(p) == Some(&i)), "orden distinto");
+        Ok(())
+    }
     fn reread(&mut self) -> R<()> {
         self.q.refresh();
         let p = std::mem::take(&mut self.pending);
@@ -1217,11 +1284,7 @@ impl Editor {
         if let (false, false, [], [(v, a, b)], []) = (p.all, p.comments, &p.paragraphs[..], &p.split[..], &p.join[..]) {
             if let Some((s, k)) = self.reread_split(v, a, b) {
                 #[cfg(debug_assertions)]
-                {
-                    let x = self.parsed_parts();
-                    let d = Document::read_with(&mut self.q, &self.part, &self.tree.root.to_node(), &mut self.images, &x).map_err(err)?;
-                    assert!(format!("{:?}", d.sections) == format!("{:?}", self.doc.sections), "lectura rápida distinta al partir");
-                }
+                self.check_reading()?;
                 self.change = if self.change == Change::Nothing { Change::Split(s, k) } else { Change::All };
                 return Ok(());
             }
@@ -1229,11 +1292,7 @@ impl Editor {
         if let (false, false, [], [], [(a, b, n)]) = (p.all, p.comments, &p.paragraphs[..], &p.split[..], &p.join[..]) {
             if let Some((s, k)) = self.reread_join(a, b, n) {
                 #[cfg(debug_assertions)]
-                {
-                    let x = self.parsed_parts();
-                    let d = Document::read_with(&mut self.q, &self.part, &self.tree.root.to_node(), &mut self.images, &x).map_err(err)?;
-                    assert!(format!("{:?}", d.sections) == format!("{:?}", self.doc.sections), "lectura rápida distinta al unir");
-                }
+                self.check_reading()?;
                 self.change = if self.change == Change::Nothing { Change::Join(s, k) } else { Change::All };
                 return Ok(());
             }
@@ -1242,19 +1301,25 @@ impl Editor {
         (self.reread_alone = true);
         let single = matches!((p.all, p.comments, &p.paragraphs[..], &p.split[..], &p.join[..]), (false, false, [_], [], []));
         if let (true, [(a, n)]) = (single, &p.paragraphs[..]) {
-            if let Some((s, b)) = self.reread_paragraph(a, n).or_else(|| self.reread_table(a, n)).or_else(|| self.reread_note(a, n)) {
-                // In the tests, the shortcut must give the same as reading everything.
+            if let Some((s, b)) = self.reread_paragraph(a, n).or_else(|| self.reread_table(&[a], &[n])).or_else(|| self.reread_note(&[a], &[n])) {
                 #[cfg(debug_assertions)]
-                {
-                    let x = self.parsed_parts();
-                    let d = Document::read_with(&mut self.q, &self.part, &self.tree.root.to_node(), &mut self.images, &x).map_err(err)?;
-                    assert!(format!("{:?}", d.sections) == format!("{:?}", self.doc.sections), "lectura rápida distinta");
-                    assert!(format!("{:?}", d.notes) == format!("{:?}", self.doc.notes), "nota distinta");
-                }
+                self.check_reading()?;
                 let c = Change::Paragraph(s, b);
                 self.change = if self.change == Change::Nothing || self.change == c { c } else { Change::All };
                 return Ok(());
             }
+        }
+        let (old, new) = match (p.all, p.comments, &p.paragraphs[..], &p.split[..], &p.join[..]) {
+            (false, false, [], [(v, a, b)], []) => (vec![v], vec![a, b]),
+            (false, false, [], [], [(a, b, n)]) => (vec![a, b], vec![n]),
+            _ => (vec![], vec![]),
+        };
+        if let Some((s, b)) = self.reread_table(&old, &new).or_else(|| self.reread_note(&old, &new)) {
+            #[cfg(debug_assertions)]
+            self.check_reading()?;
+            let c = Change::Block(s, b);
+            self.change = if self.change == Change::Nothing || self.change == c { c } else { Change::All };
+            return Ok(());
         }
         #[cfg(test)]
         (self.reread_alone = false);
@@ -2456,7 +2521,15 @@ impl Editor {
         })
     }
     pub fn format_value(&mut self, sel: Selection, v: &[CharFormat]) -> R<Selection> {
-        self.step(sel, false, |e| e.apply_format(sel, v).map(|_| sel))
+        // What is hidden is no longer in the text: the selection would be of what comes after it.
+        let after = if v.iter().any(|f| matches!(f, CharFormat::Hidden(true))) && sel.0 != sel.1 {
+            let all = self.ranges_of(sel).unwrap_or_default().into_iter().chain([sel]).map(|s| self.normalized(s).0);
+            let first = all.min_by_key(|s| (self.order.get(&s.p).copied(), s.i)).unwrap_or(sel.0);
+            (first, first)
+        } else {
+            sel
+        };
+        self.step(sel, false, |e| e.apply_format(sel, v).map(|_| after))
     }
     pub fn paragraphs_with(&mut self, sel: Selection, f: &ParaFormat) -> R<Selection> {
         let style = if let ParaFormat::Style(k) = f { Some(self.style_id(k)?) } else { None };
