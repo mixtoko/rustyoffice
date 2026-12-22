@@ -307,7 +307,6 @@ hoja dañada, se muestra lo que se pudo leer ({})	planilha danificada, é exibid
 {} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sem resultado salvo: a fórmula é exibida
 {} no visible	{} não exibido
 Esta hoja tiene notas que RustyOffice no sabe mover	Esta planilha tem notas que o RustyOffice não sabe mover
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	São grupos de linhas soltas demais: ordene antes por essa coluna ou remova o filtro
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	Em um CSV ainda não é possível inserir nem remover linhas: salve-o como Excel
 Son demasiadas de una vez	São demais de uma vez
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	A planilha está protegida: há células bloqueadas no que seria excluído

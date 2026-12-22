@@ -109,6 +109,7 @@ half | MIT OR Apache-2.0 | https://github.com/VoidStarKat/half-rs
 hashbrown | MIT OR Apache-2.0 | https://github.com/rust-lang/hashbrown
 hayro-ccitt | Apache-2.0 OR MIT | https://github.com/LaurenzV/hayro
 hayro-jbig2 | Apache-2.0 OR MIT | https://github.com/LaurenzV/hayro
+hayro-jpeg2000 | Apache-2.0 OR MIT | https://github.com/LaurenzV/hayro
 hex | MIT OR Apache-2.0 | https://github.com/KokaKiwi/rust-hex
 hmac | MIT OR Apache-2.0 | https://github.com/RustCrypto/MACs
 hybrid-array | MIT OR Apache-2.0 | https://github.com/RustCrypto/hybrid-array
@@ -2824,7 +2825,7 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
-MIT: hayro-ccitt, hayro-jbig2
+MIT: hayro-ccitt, hayro-jbig2, hayro-jpeg2000
 ================================================================================
 
 Copyright (c) The Hayro Authors

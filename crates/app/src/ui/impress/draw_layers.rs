@@ -111,7 +111,7 @@ impl Content for LayersDialog {
         let move_to = !self.ids.is_empty();
         let name = |s: String| Control::Column(170., vec![vec![Control::Label(s)]]);
         let mut v = vec![];
-        let mut row = vec![name(crate::lang::tr("Capa por defecto").to_string()), Control::Muted("Siempre visible".into())];
+        let mut row = vec![name(crate::lang::tr("Capa por defecto").to_string()), Control::Label("Siempre visible".into())];
         if move_to {
             row.insert(1, Control::Button { id: TO_DEFAULT, text: "Mover aquí".into() });
         }

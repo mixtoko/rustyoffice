@@ -120,9 +120,9 @@ impl Sheet {
     }
     pub(crate) fn cell_mut(&mut self, f: u32, c: u32) -> Option<&mut Cell> {
         let i = self.row_index(f)?;
-        let end = self.rows.get(i + 1).map_or(self.cells.len(), |x| x.begin as usize);
+        let k = self.row_range(i).binary_search_by_key(&c, |x| x.col as u32).ok()?;
+        self.own_row(i);
         let begin = self.rows[i].begin as usize;
-        let k = self.cells[begin..end].binary_search_by_key(&c, |x| x.col as u32).ok()?;
         Some(&mut self.cells[begin + k])
     }
     pub(crate) fn save_text(&mut self, t: &str) -> u64 {

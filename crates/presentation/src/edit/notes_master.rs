@@ -22,11 +22,11 @@ impl Editor {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
             (a, b) => a.is_none() && b.is_none(),
         }) {
-            return x.clone();
+            return NotesPage { first: self.first_number(), ..x.clone() };
         }
         let x = self.read_notes_page();
         self.notes_look = Some((self.state.notes_master.clone(), x.clone()));
-        x
+        NotesPage { first: self.first_number(), ..x }
     }
     fn read_notes_page(&mut self) -> NotesPage {
         let size = self.pres.root.child("notesSz").map(|s| s.to_node()).map(|s| (crate::emu(&s, "cx"), crate::emu(&s, "cy")));
@@ -172,6 +172,9 @@ mod tests {
         g.set_notes_page(&y).unwrap();
         let mut h = Editor::new(g.bytes().unwrap()).unwrap();
         same(&h.notes_page(), &y);
+        // The number is that of the slides.
+        h.set_first_number(5).unwrap();
+        assert_eq!((h.notes_page().first, notes_page::of_package(&mut Package::from_bytes(h.bytes().unwrap()).unwrap()).first), (5, 5));
         // The pages of a presentation without notes keep it too.
         assert!(e.undo(false) && e.undo(false));
         same(&e.notes_page(), &before);

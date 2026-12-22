@@ -38,6 +38,8 @@ mod csv_values;
 pub mod clip_table;
 pub mod pivot;
 pub mod outline;
+pub mod subtotals;
+pub mod merging;
 pub mod goal;
 mod pivot_edit;
 mod pivot_layout;
@@ -49,6 +51,8 @@ pub mod styles;
 pub mod eval;
 pub mod functions;
 mod reader;
+mod row;
+pub(crate) use row::Row;
 pub mod arrays;
 mod arrays_edit;
 mod metadata;
@@ -122,13 +126,6 @@ pub struct Cell {
     pub style: u16,
     pub kind: Kind,
     pub formula: bool,
-}
-
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Row {
-    pub num: u32,
-    pub begin: u32,
-    pub style: Option<u16>,
 }
 
 /// Range with both ends included.
@@ -483,10 +480,6 @@ impl Default for Sheet {
 }
 
 impl Sheet {
-    fn row_range(&self, i: usize) -> &[Cell] {
-        let end = self.rows.get(i + 1).map_or(self.cells.len(), |f| f.begin as usize);
-        &self.cells[self.rows[i].begin as usize..end]
-    }
     pub fn row(&self, f: u32) -> &[Cell] {
         self.row_index(f).map_or(&[], |i| self.row_range(i))
     }
@@ -523,7 +516,7 @@ impl Sheet {
             return x.style;
         }
         if let Some(i) = self.row_index(f) {
-            if let Some(e) = self.rows[i].style {
+            if let Some(e) = self.rows[i].style() {
                 return e;
             }
         }
@@ -547,8 +540,9 @@ impl Sheet {
     pub fn link(&self, f: u32, c: u32) -> Option<&str> {
         self.links.iter().find(|e| e.range.contains(f, c)).map(|e| e.target.as_str())
     }
+    /// Counting every row, also those that share their cells: it goes through the rows.
     pub fn num_cells(&self) -> usize {
-        self.cells.len()
+        self.rows.iter().map(|r| r.len()).sum()
     }
 }
 

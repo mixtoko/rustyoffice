@@ -91,7 +91,6 @@ impl SlidesView {
             if ty > y + h {
                 break;
             }
-            let num_y = ty + 12.;
             let [tx, ty, mw, mh] = page_sizes::within([x + 28., ty, mw, mh], self.size_of(i));
             let (wp, hp) = ((mw * e).round() as usize, (mh * e).round() as usize);
             let show = self.show(i);
@@ -114,7 +113,7 @@ impl SlidesView {
             }
             let num = f.shape_text(&face, &(i + 1).to_string());
             let color = if self.is_picked(i) { t.accent } else if hidden { t.muted } else { t.text };
-            o.push(Command::Text { x: x + 22. - num.width * 13., y: num_y, size: 13., color, shape: num, rotation: 0. });
+            o.push(Command::Text { x: x + 22. - num.width * 13., y: ty + 12., size: 13., color, shape: num, rotation: 0. });
         }
         if let Gesture::Mini { a, moved: true, .. } = self.gesture {
             let ty = y + 10. + a as f32 * s.step - self.scroll_off - 8.;

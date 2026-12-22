@@ -573,7 +573,6 @@ Grupo de formas	Grup de formes
 {} no visible	{} no es veu
 Rango no válido	Interval no vàlid
 Esta hoja tiene notas que RustyOffice no sabe mover	Aquest full té notes que RustyOffice no sap moure
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Són massa grups de files soltes: ordeneu abans per aquesta columna, o lleveu el filtre
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	En un CSV encara no es poden inserir ni llevar files: deseu-lo com a Excel
 Son demasiadas de una vez	Són massa d'una vegada
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	El full està protegit: hi ha cel·les bloquejades en el que s'eliminaria
@@ -847,7 +846,6 @@ no es un archivo PDF	no és un fitxer PDF
 una parte del contenido del PDF no se ha podido leer	una part del contingut del PDF no s’ha pogut llegir
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	una pàgina del PDF té massa objectes: se n’han deixat alguns fora
 algunas imágenes del PDF no se han podido leer	algunes imatges del PDF no s’han pogut llegir
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	les imatges JPEG 2000, JBIG2 i de fax del PDF no s’importen
 falta el catálogo del documento	falta el catàleg del document
 no tiene páginas	no té pàgines
 un cifrado distinto del estándar	un xifratge diferent de l’estàndard
@@ -977,4 +975,6 @@ Debajo de la lista hay otras cosas: no cabe otro registro	sota la llista hi ha a
 la fila ya no está	la fila ja no hi és
 El número de columnas va de 1 a 100	El nombre de columnes va d'1 a 100
 Ese alto no vale para los botones	Aquesta alçada no serveix per als botons
+La tabla no tiene subtotales	La taula no té subtotals
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Una taula no pot tenir subtotals: poseu-li una fila de totals o convertiu-la abans en interval
 ese título no puede cambiar más de nivel	aquest títol no pot canviar més de nivell

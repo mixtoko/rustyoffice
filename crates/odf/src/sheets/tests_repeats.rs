@@ -1,0 +1,113 @@
+//! Rows that repeat: kept once from the ODS to the engine, and back.
+use super::tests::{ods, workbook};
+use super::{from_xlsx, to_xlsx};
+use ooxml::Package;
+use spreadsheet::edit::Editor;
+use spreadsheet::{Range, Workbook};
+
+const AUTO: &str = r##"<style:style style:name="ce1" style:family="table-cell"><style:table-cell-properties fo:background-color="#ff0000"/></style:style><style:style style:name="ce2" style:family="table-cell"><style:table-cell-properties fo:background-color="#00ff00"/></style:style>"##;
+
+fn part(b: &[u8], n: &str) -> String {
+    String::from_utf8(Package::from_bytes(b.to_vec()).unwrap().part(n).unwrap()).unwrap()
+}
+fn sheet(rows: &str, after: &str) -> Vec<u8> {
+    ods(AUTO, &format!("<table:table table:name=\"H\">{rows}</table:table>{after}"), "", "")
+}
+fn row(n: u32, cells: &str) -> String {
+    format!("<table:table-row table:number-rows-repeated=\"{n}\">{cells}</table:table-row>")
+}
+fn number(n: u32) -> String {
+    format!("<table:table-cell office:value-type=\"float\" office:value=\"{n}\"/>")
+}
+const GAP: &str = "<table:table-cell table:number-columns-repeated=\"3\"/>";
+const TEXT: &str = "<table:table-cell office:value-type=\"string\"><text:p>a &lt;c&gt; &amp;</text:p></table:table-cell>";
+
+fn texts(l: &Workbook, rows: &[u32], cols: u32) -> Vec<String> {
+    rows.iter().map(|f| (0..cols).map(|c| l.visible(&l.sheets[0], *f, c)).collect::<Vec<_>>().join("|")).collect()
+}
+
+/// 500 bytes that ask for twelve million cells took 620 MB.
+#[test]
+fn a_million_equal_rows_are_kept_once() {
+    let rows = format!("{}{}{}", row(1, &number(1)), row(100_000, &format!("{}{GAP}{TEXT}{}", number(7), number(8))), row(1, &number(2)));
+    let o = sheet(&rows, "");
+    let x = to_xlsx(&o).unwrap();
+    assert!(x.warnings.is_empty(), "{:?}", x.warnings);
+    assert!(x.bytes.len() < 600_000, "{}", x.bytes.len());
+    let mut l = workbook(&x.bytes);
+    let all = ["1|||||", "7||||a <c> &|8", "7||||a <c> &|8", "7||||a <c> &|8", "2|||||"];
+    let rows = [0, 1, 50_000, 100_000, 100_001];
+    assert_eq!((texts(&l, &rows, 6), l.sheets[0].num_cells(), l.sheets[0].used), (all.map(String::from).to_vec(), 300_002, (100_002, 6)));
+
+    // Back to ODS it is as short as it was.
+    let content = part(&from_xlsx(&x.bytes).unwrap().bytes, "content.xml");
+    assert!(content.contains("table:number-rows-repeated=\"100000\"") && content.len() < 10_000, "{}", content.len());
+
+    // Changes in the middle: a value, one deleted before others, a new cell in a gap, a column more.
+    let mut e = Editor::new(x.bytes, false).unwrap();
+    e.write(&mut l, 0, vec![(50_000, 5, "9".into()), (50_000, 1, "x".into())]).unwrap();
+    e.delete(&mut l, 0, Range::read("A50002:E50002").unwrap()).unwrap();
+    let changed = ["7||||a <c> &|8", "7|x|||a <c> &|9", "|||||8", "7||||a <c> &|8", "2|||||"];
+    let rows = [49_999, 50_000, 50_001, 50_002, 100_001];
+    assert_eq!(texts(&l, &rows, 6), changed);
+    let saved = e.bytes(&l).unwrap();
+    assert_eq!(texts(&workbook(&saved), &rows, 6), changed);
+    let again = from_xlsx(&saved).unwrap().bytes;
+    assert!(part(&again, "content.xml").len() < 10_000);
+    assert_eq!(texts(&workbook(&to_xlsx(&again).unwrap().bytes), &rows, 6), changed);
+    e.undo(&mut l, false).unwrap();
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(texts(&l, &rows, 6), [all[1], all[1], all[1], all[1], all[4]]);
+    e.insert(&mut l, 0, spreadsheet::edit::Axis2::Columns, 4, 1).unwrap();
+    assert_eq!(texts(&workbook(&e.bytes(&l).unwrap()), &rows, 7)[1], "7|||||a <c> &|8");
+}
+
+/// What cannot be said without a place: arrays, and gaps in a column with a style of its own.
+#[test]
+fn rows_that_are_written_whole() {
+    let columns = "<table:table-column/><table:table-column table:default-cell-style-name=\"ce1\"/><table:table-column/>";
+    let rows = row(100, &format!("{}<table:table-cell/><table:table-cell table:style-name=\"ce2\" office:value-type=\"float\" office:value=\"5\"/>", number(3)));
+    let l = workbook(&to_xlsx(&sheet(&format!("{columns}{rows}"), "")).unwrap().bytes);
+    let h = &l.sheets[0];
+    assert_eq!(texts(&l, &[0, 99, 100], 3), ["3||5", "3||5", "||"]);
+    assert!(h.style(60, 1) != 0 && h.style(60, 1) == h.style(500, 1) && h.style(60, 2) != h.style(60, 1));
+    let array = row(40, "<table:table-cell/><table:table-cell table:number-matrix-columns-spanned=\"1\" table:number-matrix-rows-spanned=\"1\" table:formula=\"of:=SUM([.A1:.A3]*2)\" office:value-type=\"float\" office:value=\"0\"/>");
+    let x = to_xlsx(&sheet(&array, "")).unwrap().bytes;
+    assert!(part(&x, "xl/worksheets/sheet1.xml").contains("ref=\"B40:B40\""));
+    // Formulas are repeated as they are written, each one in its cell.
+    let l = workbook(&to_xlsx(&sheet(&row(40, &format!("{}<table:table-cell table:formula=\"of:=[.$A$1]+1\" office:value-type=\"float\" office:value=\"4\"/>", number(3))), "")).unwrap().bytes);
+    assert_eq!((l.sheets[0].formula(39, 1).as_deref(), l.sheets[0].formula(20, 1).as_deref()), (Some("$A$1+1"), Some("$A$1+1")));
+}
+
+/// The header of a table and the source of a pivot table in the middle of the copies.
+#[test]
+fn tables_over_the_copies() {
+    let table = "<table:database-ranges><table:database-range table:name=\"T\" table:target-range-address=\"H.A30:H.E90\" table:display-filter-buttons=\"true\"/></table:database-ranges>";
+    let x = to_xlsx(&sheet(&row(200, &format!("{TEXT}{GAP}{}", number(6))), table)).unwrap().bytes;
+    let t = part(&x, "xl/tables/table1.xml");
+    assert!(t.contains("name=\"a &lt;c&gt; &amp;\"") && t.contains("name=\"6\""), "{t}");
+}
+
+/// Equal rows are one in the ODS, except where something over them has its place.
+#[test]
+fn equal_rows_with_something_over_them() {
+    let x = to_xlsx(&sheet(&row(60, &format!("{}{}", number(1), number(2))), "")).unwrap().bytes;
+    let (mut l, mut e) = (workbook(&x), Editor::new(x, false).unwrap());
+    e.merge(&mut l, 0, Range::read("D10:E12").unwrap()).unwrap();
+    e.set_comment(&mut l, 0, (20, 0), Some("note".into())).unwrap();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap().bytes;
+    let back = workbook(&to_xlsx(&o).unwrap().bytes);
+    let h = &back.sheets[0];
+    assert_eq!((h.merged.clone(), h.comments.keys().copied().collect::<Vec<_>>(), h.used), (l.sheets[0].merged.clone(), vec![(20, 0)], (60, 2)));
+    let all: Vec<u32> = (0..61).collect();
+    assert_eq!(texts(&back, &all, 3), texts(&l, &all, 3));
+    assert!(part(&o, "content.xml").matches("<table:table-row").count() < 12);
+}
+
+/// Written by something that leaves the values to whoever opens it.
+#[test]
+fn formulas_never_computed() {
+    let rows = row(1, &format!("{}<table:table-cell table:formula=\"of:=[.A1]*2\"/><table:table-cell table:formula=\"of:=[.A1]*3\" office:value-type=\"string\" office:string-value=\"\"/>", number(21)));
+    let l = workbook(&to_xlsx(&sheet(&rows, "")).unwrap().bytes);
+    assert_eq!(texts(&l, &[0], 3), ["21|42|"]);
+}

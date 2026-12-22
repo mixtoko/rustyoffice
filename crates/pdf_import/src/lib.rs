@@ -15,6 +15,7 @@ mod file;
 mod filters;
 mod font;
 mod image;
+mod jpx;
 mod object;
 mod odg;
 mod rebuilt;

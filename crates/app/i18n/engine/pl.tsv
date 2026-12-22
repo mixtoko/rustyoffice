@@ -562,7 +562,6 @@ Grupo de formas	Grupa kształtów
 {} no visible	{}: niewidoczne
 Rango no válido	Nieprawidłowy zakres
 Esta hoja tiene notas que RustyOffice no sabe mover	Ten arkusz ma notatki, których RustyOffice nie potrafi przenieść
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Za dużo osobnych grup wierszy: najpierw posortuj według tej kolumny lub usuń filtr
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	W pliku CSV nie można jeszcze wstawiać ani usuwać wierszy: zapisz go jako Excel
 Son demasiadas de una vez	Za dużo naraz
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Arkusz jest chroniony: w usuwanym obszarze są zablokowane komórki
@@ -829,7 +828,6 @@ no es un archivo PDF	to nie jest plik PDF
 una parte del contenido del PDF no se ha podido leer	nie udało się odczytać części zawartości pliku PDF
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	strona pliku PDF ma za dużo obiektów: niektóre pominięto
 algunas imágenes del PDF no se han podido leer	nie udało się odczytać niektórych obrazów pliku PDF
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	obrazy JPEG 2000, JBIG2 i faksowe z pliku PDF nie są importowane
 falta el catálogo del documento	brakuje katalogu dokumentu
 no tiene páginas	brak stron
 un cifrado distinto del estándar	szyfrowanie inne niż standardowe
@@ -957,4 +955,6 @@ no hay nada marcado para censurar	nic nie oznaczono do ocenzurowania
 escribe el texto que hay que censurar	wpisz tekst do ocenzurowania
 El número de columnas va de 1 a 100	Liczba kolumn może wynosić od 1 do 100
 Ese alto no vale para los botones	Ta wysokość nie jest dozwolona dla przycisków
+La tabla no tiene subtotales	Tabela nie ma sum częściowych
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Tabela nie może mieć sum częściowych: dodaj wiersz sumy lub najpierw przekształć ją w zakres
 ese título no puede cambiar más de nivel	ten nagłówek nie może już zmienić poziomu

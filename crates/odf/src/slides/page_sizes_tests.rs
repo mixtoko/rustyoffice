@@ -88,3 +88,20 @@ fn bad_sizes_are_ignored_or_clamped() {
     assert_eq!(read("cx=\"-9\""), None);
     assert_eq!(read("cx=\"1\" cy=\"9000000000000000\""), Some(SIDES));
 }
+
+#[test]
+fn many_masters_of_the_same_name_get_titles_of_their_own_quickly() {
+    const N: usize = 100_000;
+    let master = |n: &str| Master { name: n.into(), ..Default::default() };
+    let mut masters = vec![master("Uno"); N];
+    // Already in use: it is skipped.
+    masters.push(master("Uno (3)"));
+    let slides = (0..N).flat_map(|m| [page(m, Some(A4)), page(m, None)]).collect();
+    let p = Pres { width: A3.0, height: A3.1, masters, slides, ..Default::default() };
+    let t = std::time::Instant::now();
+    let u = used(&p);
+    assert!(t.elapsed().as_secs() < 40, "{:?}", t.elapsed());
+    let copies: Vec<&str> = u.list.iter().filter(|u| u.repeats.is_some()).map(|u| u.shown.as_str()).collect();
+    assert_eq!((copies.len(), copies[0], copies[1]), (N, "Uno (2)", "Uno (4)"));
+    assert_eq!(copies.iter().collect::<std::collections::HashSet<_>>().len(), N);
+}

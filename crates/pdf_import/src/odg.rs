@@ -613,10 +613,7 @@ impl<'a> Writer<'a> {
         self.nodes += n;
         let sheet = self.sheet(size);
         let _ = write!(self.pages, "<draw:page draw:name=\"{}\" draw:master-page-name=\"{}\">{out}</draw:page>", self.npage, master(sheet));
-        warnings.into_iter().map(|w| match w {
-            "JPEG 2000, JBIG2 and fax images are not imported" => "las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan",
-            _ => "algunas imágenes del PDF no se han podido leer",
-        }).collect()
+        warnings.into_iter().map(|_| "algunas imágenes del PDF no se han podido leer").collect()
     }
 
     /// Place of the layout of pages of this size.

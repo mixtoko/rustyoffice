@@ -200,3 +200,73 @@ fn text_format_and_slide_level_changes_inside() {
     e.undo(false);
     assert_eq!(shapes(&mut e).len(), 1, "seen from out again");
 }
+
+#[test]
+fn every_shape_is_recorded_where_it_is_seen() {
+    for (rot, fh, fv) in [(0., false, false), (30., false, false), (0., true, false), (0., false, true), (75., true, false), (200., true, true)] {
+        let (mut e, g, ids) = grouped();
+        e.set_boxes(0, &[(g, [90., 120., 440., 85.])]).unwrap();
+        e.make(None, |e| {
+            let x = e.touch(0)?;
+            let mut f = Editor::shape_mut(&mut x.0, g)?.clone();
+            let xf = Xf { rot, fh, fv, ..xf_of(&f).unwrap() };
+            set_xf(&mut x.0, &mut f, xf, "a");
+            *Editor::shape_mut(&mut x.0, g)? = f;
+            Ok(())
+        })
+        .unwrap();
+        let (page, v) = e.draw_every(0, &mut Fonts::default()).unwrap();
+        assert_eq!(v.iter().map(|f| (f.id, f.within)).collect::<Vec<_>>(), [(ids[0], Some(g)), (ids[1], Some(g)), (g, None)]);
+        assert!(v[2].commands.0 <= v[0].commands.0 && v[0].commands.1 <= v[1].commands.0 && v[1].commands.1 <= v[2].commands.1 && v[2].commands.1 <= page.commands.len());
+        assert_eq!(shapes(&mut e).len(), 1, "only when asked");
+        // As they are when the group is entered.
+        e.enter_group(0, g).unwrap();
+        for (a, b) in v.iter().zip(shapes(&mut e)) {
+            assert!(close(a.bbox, b.bbox), "{rot} {fh} {fv}: {:?} {:?}", a.bbox, b.bbox);
+            let d = (a.rotation - b.rotation).rem_euclid(180.);
+            assert!(!(0.1..179.9).contains(&d), "{rot} {fh} {fv}: {} {}", a.rotation, b.rotation);
+        }
+    }
+}
+
+#[test]
+fn a_cropped_picture_in_a_turned_group_keeps_its_orders() {
+    let mut e = Editor::blank_drawing();
+    let png = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0, 1, 0, 0, 5, 0, 1, 0x0D, 0x0A, 0x2D, 0xB4, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82];
+    let p = e.insert_image(0, png, "png", 40, 30).unwrap();
+    let b = e.draw(0, &mut Fonts::default()).unwrap().1[0].bbox;
+    e.set_crop(0, p, [0.2, 0.2, 0.2, 0.2], b).unwrap();
+    let c = [260., 180., 60., 90.];
+    let s = e.insert_shape(0, 0, c).unwrap();
+    let g = e.group_shapes(0, &[(p, b), (s, c)]).unwrap();
+    let whole = shapes(&mut e)[0].bbox;
+    e.rotate_shapes(0, &[(g, whole, 40.)]).unwrap();
+    let (page, v) = e.draw_every(0, &mut Fonts::default()).unwrap();
+    let of = |id: u32| v.iter().find(|f| f.id == id).unwrap().commands;
+    assert!(page.commands[of(s).0..of(s).1].iter().all(|c| !matches!(c, Command::Image { .. })) && of(s).1 == of(g).1 && of(p).1 == of(s).0, "{:?} {:?} {:?}", of(p), of(s), of(g));
+}
+
+#[test]
+fn a_shape_of_a_group_is_animated_on_its_own() {
+    use crate::animation::Effect;
+    let (mut e, g, ids) = grouped();
+    e.set_effect(0, &[g], Some((Effect::Fade, false))).unwrap();
+    e.enter_group(0, g).unwrap();
+    e.set_effect(0, &[ids[1]], Some((Effect::Pulse, false))).unwrap();
+    e.set_effect(0, &[ids[0]], Some((Effect::Appear, true))).unwrap();
+    let of = |e: &mut Editor| e.animation_list(0).iter().map(|x| x.shape.unwrap()).collect::<Vec<_>>();
+    assert_eq!(of(&mut e), [g, ids[1], ids[0]]);
+    e.set_animation_trigger(0, 2, Some(ids[1])).unwrap();
+    assert_eq!(e.triggers(0)[0].0, ids[1]);
+    e.leave_groups();
+    let mut e = Editor::new(e.bytes().unwrap()).unwrap();
+    let v = of(&mut e);
+    assert!(v.len() == 3 && v[0] != v[1] && v[2] != v[1], "{v:?}");
+    // The effects of the group are its own.
+    e.set_effect(0, &[v[0]], None).unwrap();
+    assert_eq!(of(&mut e), v[1..]);
+    // And they all go with it.
+    e.undo(false);
+    e.delete_shapes(0, &[v[0]]).unwrap();
+    assert!(of(&mut e).is_empty() && !xml(&mut e).contains("spTgt"));
+}

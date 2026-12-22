@@ -573,7 +573,6 @@ Grupo de formas	Gruppo di forme
 {} no visible	{} non mostrato
 Rango no válido	Intervallo non valido
 Esta hoja tiene notas que RustyOffice no sabe mover	Questo foglio ha note che qui non possono essere spostate
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Troppi gruppi di righe separati: ordina prima per quella colonna o rimuovi il filtro
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	In un CSV non si possono ancora inserire né eliminare righe: salvalo come Excel
 Son demasiadas de una vez	Troppi in una volta
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Il foglio è protetto: ci sono celle bloccate in ciò che verrebbe eliminato
@@ -847,7 +846,6 @@ no es un archivo PDF	non è un file PDF
 una parte del contenido del PDF no se ha podido leer	una parte del contenuto del PDF non è stata letta
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	una pagina del PDF ha troppi oggetti: alcuni sono stati esclusi
 algunas imágenes del PDF no se han podido leer	alcune immagini del PDF non sono state lette
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	le immagini JPEG 2000, JBIG2 e fax del PDF non vengono importate
 falta el catálogo del documento	manca il catalogo del documento
 no tiene páginas	non ha pagine
 un cifrado distinto del estándar	una cifratura diversa da quella standard
@@ -977,4 +975,6 @@ Debajo de la lista hay otras cosas: no cabe otro registro	sotto l’elenco c’�
 la fila ya no está	la riga non c’è più
 El número de columnas va de 1 a 100	Il numero di colonne va da 1 a 100
 Ese alto no vale para los botones	Questa altezza non è valida per i pulsanti
+La tabla no tiene subtotales	La tabella non ha subtotali
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Una tabella non può avere subtotali: aggiungi una riga dei totali o convertila prima in intervallo
 ese título no puede cambiar más de nivel	quel titolo non può cambiare ulteriormente livello

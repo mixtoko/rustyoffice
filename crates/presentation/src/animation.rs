@@ -137,11 +137,41 @@ pub(crate) fn effect_of(c: &Elem) -> Option<(Effect, bool)> {
     Some((presets::in_out(id, num("presetSubtype")), output))
 }
 
-/// `cNvPr` ids inside each top-level shape, mapped to that shape's tree id.
+/// Every shape of a slide, those of a group after it.
+pub(crate) fn every_shape(root: &Elem) -> Vec<&Elem> {
+    let mut v = vec![];
+    fn within<'a>(t: &'a Elem, v: &mut Vec<&'a Elem>) {
+        for f in t.elems().filter(|e| !matches!(e.local(), "nvGrpSpPr" | "grpSpPr" | "extLst")) {
+            v.push(f);
+            if f.is("grpSp") {
+                within(f, v);
+            }
+        }
+    }
+    if let Some(t) = root.child("cSld").and_then(|c| c.child("spTree")) {
+        within(t, &mut v);
+    }
+    v
+}
+/// `cNvPr` id of a shape.
+pub(crate) fn own_id(f: &Elem) -> Option<String> {
+    f.elems().next()?.child("cNvPr")?.attr("id")
+}
+/// The same for some shapes by their tree ids.
+pub(crate) fn own_ids(root: &Elem, shapes: &[u32]) -> BTreeSet<String> {
+    every_shape(root).into_iter().filter(|f| shapes.contains(&f.id)).filter_map(own_id).collect()
+}
+/// `cNvPr` ids of the shapes, also inside groups, mapped to their tree ids. What is inside a shape
+/// of another kind is that shape.
 pub(crate) fn shapes(root: &Elem) -> BTreeMap<String, u32> {
     let mut m = BTreeMap::new();
-    let Some(t) = root.child("cSld").and_then(|c| c.child("spTree")) else { return m };
-    for f in t.elems().filter(|e| !e.is("nvGrpSpPr") && !e.is("grpSpPr")) {
+    for f in every_shape(root) {
+        if f.is("grpSp") {
+            if let Some(id) = own_id(f) {
+                m.entry(id).or_insert(f.id);
+            }
+            continue;
+        }
         f.walk(&mut |e| {
             if e.is("cNvPr") {
                 if let Some(id) = e.attr("id") {
@@ -291,8 +321,8 @@ pub(crate) struct Texts(BTreeMap<String, Vec<String>>);
 impl Texts {
     pub fn of(root: &Elem) -> Texts {
         let mut m = BTreeMap::new();
-        for f in root.child("cSld").and_then(|c| c.child("spTree")).into_iter().flat_map(|t| t.elems()) {
-            let Some(id) = f.elems().next().and_then(|nv| nv.child("cNvPr")).and_then(|c| c.attr("id")) else { continue };
+        for f in every_shape(root) {
+            let Some(id) = own_id(f) else { continue };
             let Some(b) = f.child("txBody") else { continue };
             let v = b.elems().filter(|p| p.is("p")).map(|p| {
                 let mut s = String::new();
@@ -402,16 +432,11 @@ pub(crate) fn first_free_id(root: &Elem) -> Result<u32, String> {
 /// Adds a click at the end of the main sequence that brings in (or takes out, or emphasises)
 /// these shapes, replacing the entrance (or exit) they already had.
 pub(crate) fn add(a: &mut Tree, shape_ids: &[u32], effect: Effect, output: bool) -> Result<(), String> {
-    if !a.scope.is_empty() {
-        return Err("las formas de un grupo no se animan por separado".into());
-    }
     let p = a.root.prefix().to_string();
-    let t = a.root.child("cSld").and_then(|c| c.child("spTree")).ok_or("diapositiva sin formas")?;
     // cNvPr id and whether it is a shape with text, for the build list.
     let mut ids = vec![];
-    for f in t.elems().filter(|f| shape_ids.contains(&f.id)) {
-        let c = f.elems().next().and_then(|nv| nv.child("cNvPr")).and_then(|c| c.attr("id"));
-        if let Some(c) = c {
+    for f in every_shape(&a.root).into_iter().filter(|f| shape_ids.contains(&f.id)) {
+        if let Some(c) = own_id(f) {
             ids.push((c, f.is("sp") && f.child("txBody").is_some()));
         }
     }
@@ -464,8 +489,7 @@ pub(crate) fn add(a: &mut Tree, shape_ids: &[u32], effect: Effect, output: bool)
 /// or after it. Joining the previous effect moves it to the end of that click.
 pub(crate) fn set_start(a: &mut Tree, shape: u32, start: Start) -> Result<(), String> {
     let p = a.root.prefix().to_string();
-    let t = a.root.child("cSld").and_then(|c| c.child("spTree")).ok_or("diapositiva sin formas")?;
-    let cid = ids_of(t, &[shape]);
+    let cid = own_ids(&a.root, &[shape]);
     a.root.child("timing").ok_or("esa forma no tiene animación")?;
     let mut n = first_free_id(&a.root)?;
     let texts = Texts::of(&a.root);
@@ -606,8 +630,7 @@ pub(crate) fn put_in_group(new: &mut Elem, ef: Elem) {
 }
 /// Removes every effect of these shapes (`ids` are tree ids).
 pub(crate) fn remove(a: &mut Tree, shape_ids: &[u32]) {
-    let Some(t) = a.root.child("cSld").and_then(|c| c.child("spTree")) else { return };
-    let q = ids_of(t, shape_ids);
+    let q = own_ids(&a.root, shape_ids);
     prune(&mut a.root, &q);
 }
 

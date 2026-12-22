@@ -574,7 +574,6 @@ Grupo de formas	Group of shapes
 {} no visible	{} not shown
 Rango no válido	Invalid range
 Esta hoja tiene notas que RustyOffice no sabe mover	This sheet has notes that RustyOffice cannot move
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Too many separate groups of rows: sort by that column first, or remove the filter
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	Rows cannot be inserted or deleted in a CSV yet: save it as Excel
 Son demasiadas de una vez	Too many at once
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	The sheet is protected: there are locked cells in what would be deleted
@@ -848,7 +847,6 @@ no es un archivo PDF	it is not a PDF file
 una parte del contenido del PDF no se ha podido leer	part of the content of the PDF could not be read
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	a page of the PDF has too many objects: some have been left out
 algunas imágenes del PDF no se han podido leer	some images of the PDF could not be read
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	JPEG 2000, JBIG2 and fax images of the PDF are not imported
 falta el catálogo del documento	the document catalogue is missing
 no tiene páginas	it has no pages
 un cifrado distinto del estándar	an encryption other than the standard one
@@ -978,4 +976,6 @@ Debajo de la lista hay otras cosas: no cabe otro registro	there is something bel
 la fila ya no está	the row is no longer there
 El número de columnas va de 1 a 100	The number of columns goes from 1 to 100
 Ese alto no vale para los botones	That height is not valid for the buttons
+La tabla no tiene subtotales	The table has no subtotals
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	A table cannot have subtotals: give it a totals row or convert it to a range first
 ese título no puede cambiar más de nivel	that heading cannot change level any further

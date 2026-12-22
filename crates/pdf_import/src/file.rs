@@ -73,6 +73,8 @@ pub struct File {
     /// Set by whoever asked for the conversion to stop it.
     pub cancel: RefCell<Option<std::sync::Arc<std::sync::atomic::AtomicBool>>>,
     max_samples: u64,
+    /// Time left for JPEG 2000 pictures.
+    pub jpx_time: Cell<std::time::Duration>,
     font_text: Cell<usize>,
     /// A budget ran out: part of the document was left out.
     pub exhausted: Cell<bool>,
@@ -143,6 +145,7 @@ impl File {
             samples: Cell::new(0),
             cancel: RefCell::new(None),
             max_samples,
+            jpx_time: Cell::new(crate::jpx::TIME),
             font_text: Cell::new(0),
             exhausted: Cell::new(false),
             lossy: Cell::new(false),

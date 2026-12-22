@@ -3,6 +3,8 @@
 //! Measurements in EMU (360000 per centimetre), angles in degrees clockwise and colours
 //! already resolved (no themes). `None` means "inherited" from its master or style.
 
+use super::language::Lang;
+
 pub type Emu = i64;
 pub const CM: f64 = 360_000.;
 pub const PT: f64 = 12_700.;
@@ -368,6 +370,8 @@ pub struct Char {
     /// Vertical offset in percent (positive, superscript).
     pub base: Option<i32>,
     pub link: Option<String>,
+    /// Only when it is not that of the presentation, once read.
+    pub lang: Option<Lang>,
 }
 impl Char {
     /// Fills in what is missing from `o`.
@@ -375,7 +379,7 @@ impl Char {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
         }
-        c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link);
+        c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang);
     }
     /// Only what each of these letters says too: the others would inherit the rest.
     pub fn shared(mut self, runs: &[Run]) -> Char {
@@ -384,7 +388,7 @@ impl Char {
             macro_rules! c {
                 ($($k:ident),*) => {$( if c.$k.is_none() { self.$k = None; } )*};
             }
-            c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link);
+            c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang);
         }
         self
     }
@@ -566,6 +570,8 @@ pub struct Pres {
     /// Fonts the file carries.
     pub fonts: Vec<super::embedded::Font>,
     pub notes_master: Option<super::notes_master::NotesMaster>,
+    /// That of nearly all the text.
+    pub lang: Option<Lang>,
 }
 
 /// A chart, already translated for the format it goes to.

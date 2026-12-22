@@ -31,6 +31,8 @@ mod tests_calc_tools;
 mod data_tools_tests;
 #[cfg(test)]
 mod tests_pivots;
+#[cfg(test)]
+mod tests_repeats;
 
 /// ODS, OTS or FODS (flat ODF) to XLSX, in memory.
 pub fn to_xlsx(odf: &[u8]) -> ConvResult {

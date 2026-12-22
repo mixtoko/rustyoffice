@@ -125,6 +125,8 @@ pub(crate) fn used(p: &Pres) -> AllUsed {
         }
     }
     let mut taken: std::collections::HashSet<String> = p.masters.iter().map(|m| m.name.clone()).collect();
+    // Last number given to each title: every one is tried once, however many masters share it.
+    let mut numbers: HashMap<&str, usize> = HashMap::new();
     let (mut list, mut sizes, mut index) = (vec![], vec![], HashMap::new());
     for (m, mut v) in sizes_of.into_iter().enumerate() {
         if v.is_empty() {
@@ -141,7 +143,14 @@ pub(crate) fn used(p: &Pres) -> AllUsed {
             let u = if k == 0 {
                 Used { master: m, name: base.clone(), shown: title.clone(), layout, repeats: None }
             } else {
-                let shown = (k + 1..).map(|n| format!("{title} ({n})")).find(|n| taken.insert(n.clone())).unwrap_or_default();
+                let last = numbers.entry(title).or_insert(1);
+                let shown = loop {
+                    *last += 1;
+                    let n = format!("{title} ({last})");
+                    if taken.insert(n.clone()) {
+                        break n;
+                    }
+                };
                 Used { master: m, name: format!("{base}_{}", k + 1), shown, layout, repeats: Some(base.clone()) }
             };
             list.push(u);

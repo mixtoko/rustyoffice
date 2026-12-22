@@ -7,8 +7,9 @@ use std::sync::Arc;
 fn sheet(v: &[Value]) -> Sheet {
     let mut h = Sheet::default();
     for (i, x) in v.iter().enumerate() {
-        h.rows.push(Row { num: i as u32, begin: h.cells.len() as u32, style: None });
+        h.rows.push(Row::new(i as u32, h.cells.len() as u32, None));
         h.cells.push(Cell { col: 0, style: 0, kind: Kind::Blank, datum: 0, formula: false });
+        h.end_row();
         if *x != Value::Empty {
             h.set_value(i as u32, 0, x.clone());
         }
@@ -76,8 +77,13 @@ use std::time::Instant;
 
 fn with_formulas(n: u32, f: impl Fn(u32) -> String) -> (Workbook, Vec<(usize, u32, u32)>) {
     let mut h = sheet(&vec![Value::Num(1.); n as usize]);
-    h.cells = (0..n).flat_map(|_| [Cell { col: 0, style: 0, kind: Kind::Num, datum: 1f64.to_bits(), formula: false }, Cell { col: 1, style: 0, kind: Kind::Blank, datum: 0, formula: true }]).collect();
-    h.rows.iter_mut().enumerate().for_each(|(i, x)| x.begin = i as u32 * 2);
+    let cells: Vec<Cell> = (0..n).flat_map(|_| [Cell { col: 0, style: 0, kind: Kind::Num, datum: 1f64.to_bits(), formula: false }, Cell { col: 1, style: 0, kind: Kind::Blank, datum: 0, formula: true }]).collect();
+    (h.rows, h.cells) = (vec![], vec![]);
+    for (i, r) in cells.chunks(2).enumerate() {
+        h.rows.push(Row::new(i as u32, i as u32 * 2, None));
+        h.cells.extend_from_slice(r);
+        h.end_row();
+    }
     h.formulas = (0..n).map(|i| (i, 1, crate::Formula::Own(f(i).into()))).collect();
     h.no_value = (0..n).map(|i| (i, 1)).collect();
     h.loaded = true;

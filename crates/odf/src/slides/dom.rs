@@ -237,10 +237,17 @@ pub fn xml_escape(s: &str) -> String {
     o
 }
 
-/// XML text being written.
+/// XML text being written, and the language of what is written in it (none, that of the program).
 #[derive(Default)]
-pub struct Xml(pub String);
+pub struct Xml(pub String, pub Option<super::language::Lang>);
 impl Xml {
+    /// The attribute of a run in that language, or in its own.
+    pub fn lang(&self, own: Option<super::language::Lang>) -> String {
+        match own.or(self.1) {
+            Some(l) => format!(" lang=\"{}\"", l.as_str()),
+            None => format!(" lang=\"{}\"", ooxml::text_language()),
+        }
+    }
     pub fn text(&mut self, t: &str) {
         self.0.push_str(&xml_escape(t));
     }

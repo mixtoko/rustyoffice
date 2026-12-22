@@ -2,6 +2,7 @@
 use super::*;
 use super::calc_cells::CellsOp;
 use ::spreadsheet::edit::{Editor, Axis2};
+use ::spreadsheet::merging::{at_stake, Keep};
 use ::spreadsheet::styles::{HAlign, VAlign};
 use ::spreadsheet::{letters, Restyle, Range, Kind, MAX_COLS, MAX_ROWS};
 
@@ -550,7 +551,7 @@ impl App {
         if a == Action::Image {
             return self.request_sheet_image();
         }
-        if matches!(a, Action::Merge | Action::Sort(_) | Action::SortNow(..) | Action::Chart(_)) && self.several() {
+        if matches!(a, Action::Merge | Action::MergeNow(_) | Action::Sort(_) | Action::SortNow(..) | Action::Chart(_)) && self.several() {
             return None;
         }
         let (sheet, r, (f, c)) = self.active()?;
@@ -601,7 +602,22 @@ impl App {
                 });
             }
             Action::Merge => {
-                self.edit_group(|e, l, i| e.merge(l, i, r));
+                let v = self.sheet_view()?;
+                let several = v.chosen_sheets().iter().any(|i| v.workbook.sheets.get(*i).is_some_and(|h| at_stake(h, r) > 0));
+                if several && self.can_edit() {
+                    self.prompt = Some(file::Prompt {
+                        de: Some(self.tabs[self.current].id),
+                        text: "Varias de esas celdas tienen datos".into(),
+                        detail: "Al combinarlas queda una sola celda.".into(),
+                        buttons: vec![("Dejar solo el primero", Action::MergeNow(false)), ("Juntar los textos", Action::MergeNow(true)), ("Cancelar", Action::Cancelled)],
+                    });
+                    return None;
+                }
+                let on = h.merged.iter().any(|m| ::spreadsheet::areas::inside(*m, r));
+                self.edit_group(|e, l, i| if on { e.merge(l, i, r) } else { e.merge_keeping(l, i, r, Keep::First) });
+            }
+            Action::MergeNow(all) => {
+                self.edit_group(|e, l, i| e.merge_keeping(l, i, r, if all { Keep::Joined } else { Keep::First }));
             }
             Action::Backspace => {
                 let ranges = self.ranges();
@@ -988,22 +1004,28 @@ impl App {
     fn autosum(&mut self, r: Range, (f, c): (u32, u32)) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
         let num = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| x.kind == Kind::Num);
-        if (r.f0, r.c0) != (r.f1, r.c1) && r.f1 < MAX_ROWS - 1 && r.c1 < MAX_COLS - 1 {
-            // A total below each selected column.
+        let single = (r.f0, r.c0) == (r.f1, r.c1) || h.merged_at(f, c) == Some(r);
+        if !single && r.f1 < MAX_ROWS - 1 && r.c1 < MAX_COLS - 1 {
             let sum = local_sum();
-            let v: Vec<_> = (r.c0..=r.c1).map(|c| (r.f1 + 1, c, format!("={sum}({})", Range { c0: c, c1: c, ..r }.a1()))).collect();
-            self.edit_group(|e, l, i| e.write(l, i, v.clone()));
+            let v: Vec<_> = totals(&h, r).into_iter().map(|(f, c, z)| (f, c, format!("={sum}({})", z.a1()))).collect();
+            if !v.is_empty() {
+                self.edit_group(|e, l, i| e.write(l, i, v.clone()));
+            }
             return;
         }
-        let mut a = f;
-        while a > 0 && num(a - 1, c) {
-            a -= 1;
-        }
-        let mut b = c;
-        while b > 0 && num(f, b - 1) {
-            b -= 1;
-        }
-        let t = if a < f { Range { f0: a, c0: c, f1: f - 1, c1: c }.a1() } else if b < c { Range { f0: f, c0: b, f1: f, c1: c - 1 }.a1() } else { String::new() };
+        let blank = |f: u32, c: u32| h.cell(f, c).is_none_or(|x| x.kind == Kind::Blank);
+        let t = above(&h, f, c).or_else(|| {
+            let mut e = c;
+            while e > 0 && blank(f, e - 1) {
+                e -= 1;
+            }
+            let mut b = e;
+            while b > 0 && num(f, b - 1) {
+                b -= 1;
+            }
+            (b < e).then(|| Range { f0: f, c0: b, f1: f, c1: c - 1 })
+        });
+        let t = t.map_or(String::new(), |t| t.a1());
         if self.start_cell(Some(&format!("={}({t})", local_sum()))) {
             if let Some(e) = self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut()) {
                 let n = e.field.text.len() - 1;
@@ -1011,6 +1033,34 @@ impl App {
             }
         }
     }
+}
+
+/// The numbers over a cell, down to it: blank cells between them and the cell are skipped.
+fn above(h: &::spreadsheet::Sheet, f: u32, c: u32) -> Option<Range> {
+    let kind = |f: u32| h.cell(f, c).map_or(Kind::Blank, |x| x.kind);
+    let mut e = f;
+    while e > 0 && kind(e - 1) == Kind::Blank {
+        e -= 1;
+    }
+    let mut a = e;
+    while a > 0 && kind(a - 1) == Kind::Num {
+        a -= 1;
+    }
+    (a < e).then(|| Range { f0: a, c0: c, f1: f - 1, c1: c })
+}
+/// Where the totals of a selection go and what each one adds: in the last row if it is blank,
+/// and otherwise in the first blank one below. Columns without numbers have none.
+fn totals(h: &::spreadsheet::Sheet, r: Range) -> Vec<(u32, u32, Range)> {
+    let blank = |f: u32| h.in_range(Range { f0: f, f1: f, ..r }).all(|x| x.1.kind == Kind::Blank);
+    if r.f0 == r.f1 && blank(r.f0) {
+        return (r.c0..=r.c1).filter_map(|c| Some((r.f0, c, above(h, r.f0, c)?))).collect();
+    }
+    let (end, at) = if r.f0 < r.f1 && blank(r.f1) { (r.f1 - 1, Some(r.f1)) } else { (r.f1, (r.f1 + 1..MAX_ROWS).find(|f| blank(*f))) };
+    let Some(at) = at else { return vec![] };
+    let mut with: Vec<u32> = h.in_range(Range { f1: end, ..r }).filter(|x| x.1.kind == Kind::Num).map(|x| x.1.col as u32).collect();
+    with.sort_unstable();
+    with.dedup();
+    with.into_iter().map(|c| (at, c, Range { f0: r.f0, c0: c, f1: end, c1: c })).collect()
 }
 
 pub(super) const SIZES: [f32; 18] = [6., 8., 9., 10., 11., 12., 14., 16., 18., 20., 22., 24., 28., 32., 36., 48., 60., 72.];
