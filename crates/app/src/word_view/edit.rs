@@ -21,6 +21,8 @@ pub(super) struct EditState {
     checkpoints: layout::Checkpoints,
     /// Layout in another thread and changes for the navigator.
     background: writer_layout::Background,
+    /// Page of the cursor, to start looking there for the text that has it now.
+    near: usize,
 }
 
 /// Distance from the start of the text to a byte.
@@ -49,7 +51,7 @@ impl WordView {
         }
         let styles = ed.styles();
         self.sel = sel;
-        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default() }));
+        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), near: 0 }));
     }
     pub fn is_editing(&self) -> bool {
         self.editing.is_some()
@@ -114,15 +116,37 @@ impl WordView {
             v.find(|x| x.0 >= (p.page_idx, p.txt)).map(|x| TextPos { p: x.1.source.p, i: x.1.source.begin })
         }
     }
+    /// Pages where a paragraph of the body or of a note may have text. Its lines go through pages
+    /// in a row: with one of them known the rest are next to it, and a long document does not have
+    /// to be gone through with every key.
+    fn pages_of(&self, p: u32) -> std::ops::Range<usize> {
+        /// Pages without text that a paragraph may have between two that do.
+        const GAP: usize = 8;
+        let n = self.pages.len();
+        let near = self.editing.as_ref().map_or(0, |e| e.near).min(n.saturating_sub(1));
+        let has = |i: &usize| self.pages[*i].texts.iter().any(|t| t.source.p == p);
+        let Some(one) = (0..n).flat_map(|d| [near.checked_sub(d), Some(near + d).filter(|i| d > 0 && *i < n)]).flatten().find(has) else { return 0..0 };
+        let (mut a, mut b) = (one, one);
+        while let Some(i) = (a.saturating_sub(GAP)..a).find(has) {
+            a = i;
+        }
+        while let Some(i) = (b + 1..(b + 1 + GAP).min(n)).rev().find(has) {
+            b = i;
+        }
+        a..b + 1
+    }
     fn pos_of(&self, s: TextPos) -> Option<Pos> {
-        let mut best: Option<(u32, Pos)> = None;
+        if !self.editing.as_ref().is_some_and(|e| e.ed.in_story(s.p)) {
+            return self.pos_in(s, self.pages_of(s.p));
+        }
         // A header appears on many pages: look first on the cursor's page.
         let n = self.pages.len();
-        let from = match &self.editing {
-            Some(e) if e.ed.in_story(s.p) => self.sel.map_or(0, |x| x.1.page_idx.min(n.saturating_sub(1))),
-            _ => 0,
-        };
-        for page_idx in (from..n).chain(0..from) {
+        let from = self.sel.map_or(0, |x| x.1.page_idx.min(n.saturating_sub(1)));
+        self.pos_in(s, (from..n).chain(0..from))
+    }
+    fn pos_in(&self, s: TextPos, pages: impl Iterator<Item = usize>) -> Option<Pos> {
+        let mut best: Option<(u32, Pos)> = None;
+        for page_idx in pages {
             let g = &self.pages[page_idx];
             for (txt, t) in g.texts.iter().enumerate().filter(|x| x.1.source.p == s.p) {
                 let (a, b) = (t.source.begin, t.until());
@@ -152,7 +176,11 @@ impl WordView {
         Ok((x, y))
     }
     pub(super) fn set_sel(&mut self, s: Selection) {
-        self.sel = self.pos_of(s.0).zip(self.pos_of(s.1));
+        let a = self.pos_of(s.0);
+        self.sel = a.zip(if s.0 == s.1 { a } else { self.pos_of(s.1) });
+        if let (Some(e), Some(s)) = (&mut self.editing, self.sel) {
+            e.near = s.1.page_idx;
+        }
         self.reveal_cursor();
     }
     /// Box of the cursor on the page.
@@ -196,6 +224,9 @@ impl WordView {
     }
     pub(super) fn redo(&mut self, f: &mut Fonts, s: Selection) {
         let Some(e) = &mut self.editing else { return };
+        if let Some(s) = self.sel {
+            e.near = s.1.page_idx;
+        }
         let mut p = std::mem::take(&mut self.pages);
         let c = e.ed.take_change();
         e.background.change(c);
@@ -500,5 +531,54 @@ impl WordView {
             (e.column, e.pending) = (None, vec![]);
             e.ed.close_group();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Looking only on the pages around the cursor gives the same as going through all of them.
+    #[test]
+    fn the_cursor_is_found_from_any_page() {
+        let mut t = String::from("# Title\n\n");
+        for i in 0..60 {
+            t += &format!("Paragraph {i} {}\n\n", "some words that fill lines ".repeat(if i % 20 == 7 { 700 } else { i % 9 }));
+            if i % 15 == 3 {
+                t += "| a | b |\n|---|---|\n";
+                (0..70).for_each(|k| t += &format!("| cell {k} | text |\n"));
+                t += "\n";
+            }
+        }
+        let (b, _) = document::plain::to_docx(t.as_bytes(), document::plain::Format::Markdown).unwrap();
+        let mut f = Fonts::default();
+        let mut v = WordView::fresh(vec![]);
+        v.area = [0., 0., 600., 400.];
+        v.set_editor(Editor::new(b).unwrap(), &mut f);
+        let n = v.pages.len();
+        assert!(n > 15, "{n}");
+        let mut all: Vec<u32> = v.pages.iter().flat_map(|g| g.texts.iter().map(|t| t.source.p)).filter(|p| *p != 0).collect();
+        all.sort_unstable();
+        all.dedup();
+        assert!(all.len() > 60);
+        for near in [0, n / 2, n - 1, n + 9] {
+            v.editing.as_mut().unwrap().near = near;
+            for p in &all {
+                let len = v.editing.as_ref().unwrap().ed.len(*p);
+                for i in (0..=len).step_by(1 + len as usize / 40).chain([len, len + 1]) {
+                    let s = TextPos { p: *p, i };
+                    assert!(v.pos_of(s) == v.pos_in(s, 0..n), "{s:?} from {near}");
+                }
+            }
+            assert!(v.pos_of(TextPos { p: u32::MAX, i: 0 }).is_none());
+        }
+        // Typing at the end and back at the start.
+        let end = v.editing.as_ref().unwrap().ed.final_();
+        v.set_sel((end, end));
+        v.write(&mut f, "x").unwrap();
+        assert_eq!(v.sel.unwrap().1.page_idx, v.pages.len() - 1);
+        v.to_start();
+        v.write(&mut f, "y").unwrap();
+        assert_eq!(v.sel.unwrap().1.page_idx, 0);
     }
 }
