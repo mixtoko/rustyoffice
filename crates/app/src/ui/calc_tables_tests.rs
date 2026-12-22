@@ -109,3 +109,33 @@ fn saved_as_ods_and_read_again() {
     // The style stays as formats of the cells.
     assert!(l.styles.style(h.style(0, 0)).fill.is_some());
 }
+
+#[test]
+fn pivot_chart_with_its_buttons_and_in_ods() {
+    let mut b = Bench::table();
+    let mut d = ::spreadsheet::pivot::Definition::fresh(0, Range::read("A1:B5").unwrap());
+    (d.rows, d.values) = (vec![0], vec![(1, ::spreadsheet::pivot::Function::Sum)]);
+    b.app.edit(|e, v| e.create_pivot(&mut v.workbook, &d, ::spreadsheet::Target::Cell(0, 0, 4))).unwrap();
+    b.app.sheet_view().unwrap().choose(Range::read("E2").unwrap());
+    b.app.make(Action::Data(data::DataAction::Tool(data_tools::Tool::Table(3))));
+    b.paint();
+    let buttons = b.app.areas.iter().filter(|z| z.1 == Action::Data(data::DataAction::Tool(data_tools::Tool::Table(4)))).count();
+    assert_eq!(buttons, 2, "value and axis fields");
+    let x = b.app.edit(|e, v| e.bytes(&v.workbook)).unwrap();
+    let (ods, _) = crate::formats::for_saving(std::path::Path::new("a.ods"), std::path::Path::new("a.xlsx"), x).unwrap();
+    let mut q = ooxml::Package::from_bytes(ods.clone()).unwrap();
+    let chart = q.names().find(|n| n.ends_with("/content.xml")).unwrap().to_string();
+    let c = String::from_utf8(q.part(&chart).unwrap()).unwrap();
+    assert!(c.contains("loext:data-pilot-source=\"TablaDinámica1\""), "{c}");
+    let p = testdir::shared_file("calc-tables-pivot-chart.ods");
+    std::fs::write(&p, &ods).unwrap();
+    let (back, _) = crate::formats::read(&p).unwrap();
+    std::fs::remove_file(p).unwrap();
+    let mut q = ooxml::Package::from_bytes(back).unwrap();
+    let l = ::spreadsheet::Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let pivot = l.sheets[0].objects.iter().find_map(|o| match &o.content {
+        ::spreadsheet::Content::Chart(g) => g.pivot.clone(),
+        _ => None,
+    });
+    assert_eq!(pivot.as_deref(), Some("TablaDinámica1"));
+}

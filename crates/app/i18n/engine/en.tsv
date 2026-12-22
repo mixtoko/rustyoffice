@@ -874,3 +874,5 @@ Una tabla no puede estar encima de una tabla dinámica	A table cannot be on top 
 Una tabla no puede tener celdas combinadas: sepáralas antes	A table cannot have merged cells: unmerge them first
 Una tabla no puede tener fórmulas matriciales de varias celdas	A table cannot have multi-cell array formulas
 Ya hay una tabla o un nombre que se llama así	There is already a table or a name with that name
+La tabla dinámica no tiene ningún valor que dibujar	The pivot table has no value to plot
+La tabla dinámica no tiene nombre	The pivot table has no name

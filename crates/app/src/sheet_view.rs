@@ -271,6 +271,10 @@ impl SheetView {
         }
         self.bboxes.iter().rev().find(|c| inside(c.0, x, y)).map(|c| (c.1, false))
     }
+    /// Where object `i` is on screen, if it is in view.
+    pub fn object_box(&self, i: usize) -> Option<Rect> {
+        self.bboxes.iter().find(|c| c.1 == i).map(|c| c.0)
+    }
     /// While dragging: where it would land, on screen and in sheet pixels.
     pub fn drag_object(&self, i: usize, size: bool, d: (f32, f32)) -> Option<(Rect, [f64; 4])> {
         let h = self.sheet()?;

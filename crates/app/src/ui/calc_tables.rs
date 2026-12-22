@@ -214,22 +214,77 @@ impl App {
     pub(super) fn table_entries(&mut self) -> Vec<bar::Choice> {
         let cmd = |k| Action::Data(data::DataAction::Tool(data_tools::Tool::Table(k)));
         let inside = self.active().zip(self.sheet_view()).is_some_and(|((i, _, (f, c)), v)| v.workbook.table_at(i, f, c).is_some());
-        if inside {
+        let mut v = if inside {
             vec![op("Diseño de tabla…", "Ctrl+T", cmd(1)), op("Convertir en rango", "", cmd(2))]
         } else {
             vec![op("Tabla…", "Ctrl+T", cmd(0))]
+        };
+        if self.pivot_here().is_some() {
+            v.push(op("Gráfico dinámico", "", cmd(3)));
         }
+        v
     }
     pub(super) fn table_tool(&mut self, k: u8) {
         match k {
             0 => self.open_new_table(),
             1 => self.open_table_design(),
+            3 => self.insert_pivot_chart(),
+            4 => self.pivot_chart_button(),
             _ => {
                 let Some((i, _, (f, c))) = self.active() else { return };
                 let Some(k) = self.sheet_view().and_then(|v| v.workbook.table_at(i, f, c).map(|x| x.0)) else { return };
                 self.edit(|e, v| e.table_to_range(&mut v.workbook, i, k));
             }
         }
+    }
+    /// A column chart of the pivot table under the cursor.
+    fn insert_pivot_chart(&mut self) {
+        let Some((i, k)) = self.pivot_here() else { return self.notify("Pon el cursor en una tabla dinámica") };
+        if let Some(o) = self.edit(|e, v| e.insert_pivot_chart(&mut v.workbook, i, k, 0)) {
+            if let Some(v) = self.sheet_view() {
+                v.selected = Some(o);
+            }
+        }
+    }
+    /// Field buttons over the pivot charts in view: the fields of values, of the axis and of
+    /// the legend of its table.
+    pub(super) fn paint_pivot_charts(&mut self, o: &mut Vec<Command>, t: &Theme) {
+        let Some(View::Sheet(v)) = self.view() else { return };
+        let Some(h) = v.sheet() else { return };
+        if !h.objects.iter().any(|x| matches!(&x.content, ::spreadsheet::Content::Chart(g) if g.pivot.is_some())) {
+            return;
+        }
+        let boxes: Vec<(Rect, Vec<String>)> = (0..h.objects.len()).filter_map(|n| Some((v.object_box(n)?, v.workbook.pivot_chart_fields(v.idx, n)?.1))).collect();
+        for (c, names) in boxes {
+            let (mut x, y) = (c[0] + 6., c[1] + 6.);
+            for s in names {
+                let w = (self.raw_width(&s, 12., false) + 22.).min(c[0] + c[2] - x - 6.);
+                if w < 30. {
+                    break;
+                }
+                let q = [x, y, w, 20.];
+                o.push(Command::Rect { x, y, w, h: 20., color: 0xF3F4F6 });
+                o.extend(render::frame(x, y, w, 20., 1., 0x9AA0A6));
+                self.raw_clipped(o, &s, x + 5., y + 10., w - 20., 12., t.text);
+                o.push(Command::Polygon { points: vec![(x + w - 12., y + 8.), (x + w - 5., y + 8.), (x + w - 8.5, y + 13.)], color: 0x4B5058 });
+                self.areas.push((q, Action::Data(data::DataAction::Tool(data_tools::Tool::Table(4)))));
+                x += w + 4.;
+            }
+        }
+    }
+    /// A field button of a pivot chart: its table, ready to change.
+    fn pivot_chart_button(&mut self) {
+        let (x, y) = self.mouse;
+        let Some(v) = self.sheet_view() else { return };
+        let Some((n, _)) = v.object_at(x, y) else { return };
+        let Some(((j, r), _)) = v.workbook.pivot_chart_fields(v.idx, n) else { return };
+        if j != v.idx {
+            v.go_to_sheet(j);
+        }
+        v.selected = None;
+        v.go_to_cell(r.f0, r.c0);
+        v.choose(Range::single(r.f0, r.c0));
+        self.make(Action::Data(data::DataAction::Pivot));
     }
     /// The look of a table style in a dialog.
     pub(in crate::ui) fn paint_table_style(&mut self, o: &mut Vec<Command>, k: u8, b: u8, c: Rect, t: &Theme) {

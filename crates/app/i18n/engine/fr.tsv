@@ -873,3 +873,5 @@ Una tabla no puede estar encima de una tabla dinámica	Un tableau ne peut pas re
 Una tabla no puede tener celdas combinadas: sepáralas antes	Un tableau ne peut pas contenir de cellules fusionnées : annulez la fusion d'abord
 Una tabla no puede tener fórmulas matriciales de varias celdas	Un tableau ne peut pas contenir de formules matricielles sur plusieurs cellules
 Ya hay una tabla o un nombre que se llama así	Il existe déjà un tableau ou un nom portant ce nom
+La tabla dinámica no tiene ningún valor que dibujar	Le tableau croisé dynamique n'a aucune valeur à représenter
+La tabla dinámica no tiene nombre	Le tableau croisé dynamique n'a pas de nom

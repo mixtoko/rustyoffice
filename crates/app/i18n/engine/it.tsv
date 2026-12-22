@@ -873,3 +873,5 @@ Una tabla no puede estar encima de una tabla dinámica	Una tabella non può star
 Una tabla no puede tener celdas combinadas: sepáralas antes	Una tabella non può avere celle unite: separale prima
 Una tabla no puede tener fórmulas matriciales de varias celdas	Una tabella non può avere formule matriciali su più celle
 Ya hay una tabla o un nombre que se llama así	C'è già una tabella o un nome che si chiama così
+La tabla dinámica no tiene ningún valor que dibujar	La tabella pivot non ha valori da rappresentare
+La tabla dinámica no tiene nombre	La tabella pivot non ha nome

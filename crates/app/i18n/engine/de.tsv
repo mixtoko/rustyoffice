@@ -873,3 +873,5 @@ Una tabla no puede estar encima de una tabla dinámica	Eine Tabelle kann nicht �
 Una tabla no puede tener celdas combinadas: sepáralas antes	Eine Tabelle kann keine verbundenen Zellen haben: Heben Sie die Verbindung zuerst auf
 Una tabla no puede tener fórmulas matriciales de varias celdas	Eine Tabelle kann keine Matrixformeln über mehrere Zellen haben
 Ya hay una tabla o un nombre que se llama así	Es gibt bereits eine Tabelle oder einen Namen mit diesem Namen
+La tabla dinámica no tiene ningún valor que dibujar	Die PivotTable hat keinen Wert zum Darstellen
+La tabla dinámica no tiene nombre	Die PivotTable hat keinen Namen
