@@ -30,6 +30,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   startup and speed: one JPEG decoder instead of three, the interface built for size in its own package
   (`crates/rustyoffice` links it; build the binary with `cargo build -p rustyoffice`), and identical
   functions folded.
+- Long sheets take a fraction of the memory to export or print (600,000 rows: 128 MB instead of 590): pages are drawn while the file is written.
+- Large documents answer sooner: running totals, `COUNTIFS`, `SUMIFS` and `COUNTIF` with `<` or `>` over whole columns, conditional formats that
+  count, typing at the end of a long text document, and the first change and every save of an ODF file.
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
 
 ### Fixed
