@@ -1104,7 +1104,7 @@ impl SheetView {
                 let k = (self.idx, i);
                 if self.charts.get(&k).is_none_or(|g| (g.0, g.1) != (w, h)) {
                     // With what the cells say: the copy in the file may be older.
-                    let v = render::charts::draw(&self.workbook.refreshed_chart(g, self.idx), 0., 0., w, h, f);
+                    let v = render::charts::draw(&self.workbook.drawn_chart(g, self.idx), 0., 0., w, h, f);
                     if self.charts.len() > 60 {
                         self.charts.clear();
                     }

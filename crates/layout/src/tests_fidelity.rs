@@ -423,3 +423,97 @@ fn a_line_to_write_on_touches_its_text() {
     };
     assert!(start('_').abs() < 0.01 && start('.') >= 0., "{} {}", start('_'), start('.'));
 }
+
+fn cell(blocks: Vec<Block>) -> Cell {
+    Cell { columns: 1, union: UnionV::No, blocks, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 }
+}
+fn table_of(cells: Vec<Cell>) -> Table {
+    let width = 340. / cells.len() as f32;
+    Table { grid: vec![width; cells.len()], rows: vec![Row { cells, ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] }
+}
+
+/// Lines of each page that have some of these words.
+fn lines(p: &[Page], mark: char) -> Vec<usize> {
+    p.iter()
+        .map(|p| {
+            let mut y: Vec<i32> = p.texts.iter().filter(|t| t.shape.text.starts_with(mark)).map(|t| (t.y * 10.) as i32).collect();
+            y.sort_unstable();
+            y.dedup();
+            y.len()
+        })
+        .collect()
+}
+
+#[test]
+fn a_split_row_does_not_leave_a_line_alone() {
+    let long = |widow_control| {
+        let mut q = para(&"xxxxxxxx ".repeat(16));
+        q.prop.widow_control = widow_control;
+        Block::Paragraph(q)
+    };
+    let mut seen = false;
+    for before in 14..26 {
+        let mut v: Vec<Block> = (0..before).map(|_| Block::Paragraph(para("a"))).collect();
+        let row = |w| Block::Table(table_of(vec![cell(vec![Block::Paragraph(para("b")), long(w)]), cell(vec![])]));
+        v.push(row(true));
+        let n = lines(&build(&doc(v.clone())), 'x');
+        assert!(n[0] != 1, "{n:?}");
+        v.pop();
+        v.push(row(false));
+        seen |= lines(&build(&doc(v)), 'x')[0] == 1;
+    }
+    assert!(seen);
+}
+
+#[test]
+fn rows_of_inner_tables_are_split_too() {
+    // One row inside another inside another, longer than two pages.
+    let text: String = (0..300).map(|i| format!("w{i} ")).collect();
+    let mut t = table_of(vec![cell(vec![Block::Paragraph(para(&text))]), cell(vec![Block::Paragraph(para("s"))])]);
+    for _ in 0..2 {
+        t = table_of(vec![cell(vec![Block::Paragraph(para("before")), Block::Table(t), Block::Paragraph(para("after"))])]);
+    }
+    let p = build(&doc(vec![Block::Paragraph(para("first")), Block::Table(t)]));
+    assert!(p.len() > 1);
+    // Everything is there, once, inside the page, and the first page is used up.
+    let mut n: Vec<u32> = p.iter().flat_map(|p| &p.texts).filter_map(|t| t.shape.text.strip_prefix('w')?.parse().ok()).collect();
+    n.sort_unstable();
+    assert_eq!(n, (0..300).collect::<Vec<_>>());
+    assert!(p.iter().flat_map(|p| &p.texts).all(|t| t.y + t.h <= 380.5));
+    assert!(p[0].texts.iter().any(|t| t.y > 340.));
+}
+
+#[test]
+fn a_box_grows_with_its_text() {
+    let boxed = |grows: bool| {
+        let bbox = Drawing::Rect { blocks: vec![Block::Paragraph(para(&"word ".repeat(40)))], background: Some(0xFF), border: None, margin: [2.; 4], vertical: Vertical::Top, ellipse: false };
+        let drawing = if grows { Drawing::Grows(Box::new(bbox)) } else { bbox };
+        let mut a = para("");
+        push_run(&mut a, RunContent::Object(Arc::new(Object { alt: String::new(), width: 100., height: 20., anchor: None, drawing })));
+        let p = build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("end"))]));
+        let last = p[0].texts.iter().filter(|t| t.shape.text.starts_with("word")).map(|t| t.y + t.h).fold(0f32, f32::max);
+        (word(&p[0], "end").y - last, p[0].objects[0].bbox[3])
+    };
+    let ((over, small), (under, tall)) = (boxed(false), boxed(true));
+    assert!(over < 0. && small == 20., "{over} {small}");
+    assert!(under >= 0. && tall > 60., "{under} {tall}");
+}
+
+/// A row of an inner table through many pages: nothing is drawn or copied again in each one.
+#[test]
+fn a_long_inner_row_takes_time_by_its_length() {
+    let time = |n: usize| {
+        let mut t = table_of(vec![cell((0..n).map(|_| Block::Paragraph(para("x"))).collect())]);
+        for _ in 0..6 {
+            t = table_of(vec![cell(vec![Block::Table(t)])]);
+        }
+        let d = doc(vec![Block::Table(t)]);
+        let at = std::time::Instant::now();
+        let p = build(&d);
+        assert_eq!(p.iter().map(|p| p.texts.iter().filter(|t| &*t.shape.text == "x").count()).sum::<usize>(), n);
+        at.elapsed()
+    };
+    time(100);
+    let (short, long) = (time(1500), time(12_000));
+    assert!(long < short * 32 + std::time::Duration::from_millis(200), "{short:?} {long:?}");
+}

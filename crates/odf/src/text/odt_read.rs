@@ -701,7 +701,7 @@ impl<'a> Reader<'a> {
                 if !p.col_widths.is_empty() {
                     p.columns = p.col_widths.len() as u32;
                 }
-                p.col_separator = c.child("style:column-sep").is_some_and(|l| l.attr("style:style") != Some("none") && l.attr("style:width").and_then(length).is_none_or(|w| w > 0.));
+                p.col_separator = has_separator(c);
             }
             p.page_num_format = match x.attr("style:num-format") {
                 Some("i") => Some("lowerRoman".into()),
@@ -844,6 +844,7 @@ impl<'a> Reader<'a> {
                     p.columns = n;
                     p.col_widths = super::typography::odt_columns(x, p.width - p.margin[1] - p.margin[3]);
                     p.column_gap = g.unwrap_or(p.column_gap);
+                    p.col_separator = has_separator(x);
                     self.cut(p, true);
                 }
                 let named = super::named_sections::from_odt(c, &mut self.doc);
@@ -1117,7 +1118,14 @@ impl<'a> Reader<'a> {
                     }
                     text(o, s, ctx);
                 }
-                H::E(x) => self.element(x, ctx, o, spacing),
+                H::E(x) => {
+                    let n = o.len();
+                    self.element(x, ctx, o, spacing);
+                    // The space after a field is one more, whatever there was before it.
+                    if o.len() > n && matches!(o.last(), Some(Ins::Field { .. })) {
+                        *spacing = false;
+                    }
+                }
             }
         }
     }
@@ -1283,7 +1291,10 @@ impl<'a> Reader<'a> {
             }
             "text:page-number" => field(o, Field::Page, x, ctx),
             "text:page-count" => field(o, Field::Pages, x, ctx),
-            "text:date" | "text:time" if x.attr("text:fixed") == Some("true") && !self.template => text(o, x.text(), ctx),
+            "text:date" | "text:time" if x.attr("text:fixed") == Some("true") && !self.template => {
+                text(o, x.text(), ctx);
+                *spacing = false;
+            }
             "text:date" | "text:time" => {
                 let picture = x.attr("style:data-style-name").and_then(|n| self.style_el("data", n)).and_then(date_picture);
                 field(o, if x.is("text:date") { Field::Date(picture) } else { Field::Hour(picture) }, x, ctx)
@@ -1511,7 +1522,7 @@ impl<'a> Reader<'a> {
             self.in_styles = en;
             let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { ga("draw:fill-color").and_then(hex) } else { None });
             let border = ga("fo:border").and_then(border);
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks })));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: t.attr("fo:min-height").is_some() })));
         }
         if let Some(i) = super::formulas::from_frame(f, self.q.as_mut()) {
             return Some(i);
@@ -1941,4 +1952,9 @@ fn clip_of(c: &str, (w, h): (f64, f64)) -> Option<[f64; 4]> {
     let part = |v: f64, all: f64| if all > 0. { (v / all).clamp(-1., 1.) } else { 0. };
     let v = [part(l, w), part(t, h), part(r, w), part(b, h)];
     v.iter().any(|x| x.abs() > 1e-3).then_some(v)
+}
+
+/// Whether some columns have a line between them.
+fn has_separator(c: &E) -> bool {
+    c.child("style:column-sep").is_some_and(|l| l.attr("style:style") != Some("none") && l.attr("style:width").and_then(length).is_none_or(|w| w > 0.))
 }

@@ -1086,7 +1086,7 @@ impl L<'_, '_> {
                     color: l.find("a:srgbClr").and_then(|c| c.attr("val")).unwrap_or("000000").to_ascii_uppercase(),
                     space: 0.,
                 });
-                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks })));
+                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some() })));
             }
             return self.figure(w, (width, height), anchor, name, description);
         }
@@ -1146,7 +1146,7 @@ impl L<'_, '_> {
             let fields = std::mem::take(&mut self.fields);
             let blocks = self.blocks(t);
             self.fields = fields;
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: None, background: None, border: None, blocks })));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: None, background: None, border: None, blocks, grows: false })));
         }
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
         let middle = self.middle(rid)?;

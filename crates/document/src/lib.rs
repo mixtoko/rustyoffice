@@ -532,6 +532,8 @@ pub enum Drawing {
     Washout(Box<Drawing>),
     /// Text of a shape turned a quarter, clockwise (1) or anticlockwise (-1), with the box it is in.
     Turned(Box<Drawing>, i8),
+    /// A box that is made taller if its text does not fit.
+    Grows(Box<Drawing>),
 }
 
 /// Text drawn as a shape: a watermark or WordArt.
@@ -791,7 +793,7 @@ pub fn paragraphs<'a>(b: &'a [Block], f: &mut dyn FnMut(&'a Paragraph)) {
             Drawing::Group(v) => v.iter().for_each(|x| drawing(&x.1, f)),
             Drawing::Figure { inside: Some(d), .. } => drawing(d, f),
             Drawing::Art(a) => a.inside.iter().for_each(|d| drawing(d, f)),
-            Drawing::Turned(d, _) => drawing(d, f),
+            Drawing::Turned(d, _) | Drawing::Grows(d) => drawing(d, f),
             _ => {}
         }
     }

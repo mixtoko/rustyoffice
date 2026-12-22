@@ -135,6 +135,7 @@ impl RtfWriter<'_> {
         if let Some(c) = &b.background {
             p += &property("fillColor", bgr(c));
         }
+        p += &property("fFitShapeToText", b.grows as i64);
         p += &property("fLine", b.border.is_some() as i64);
         if let Some(l) = &b.border {
             p += &property("lineColor", bgr(&l.color));
