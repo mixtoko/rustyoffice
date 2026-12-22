@@ -5,6 +5,9 @@ edition.workspace=true
 license.workspace=true
 repository.workspace=true
 autobins=false
+[features]
+# Typing without a window, for the fuzzer.
+typing=[]
 [dependencies]
 ooxml.workspace=true
 render.workspace=true

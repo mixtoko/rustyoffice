@@ -457,6 +457,58 @@ pub struct Table {
     /// Room above and below, which only the tables of ODF have.
     pub space: [f32; 2],
 }
+impl Table {
+    /// Width of each column of the grid where there is `disp` for the text.
+    pub fn column_widths(&self, disp: f32) -> Vec<f32> {
+        let n = self
+            .rows
+            .iter()
+            .map(|f| f.before + f.cells.iter().map(|c| c.columns).sum::<usize>())
+            .max()
+            .unwrap_or(1)
+            .clamp(1, 1000);
+        let mut v = self.grid.clone();
+        v.resize(n.max(v.len()), 0.);
+        v.truncate(n);
+        if v.iter().any(|w| *w < 1.) {
+            // No usable grid: the cell widths are used.
+            let mut p = vec![0f32; n];
+            for f in &self.rows {
+                let mut c = f.before;
+                for k in &f.cells {
+                    // Columns beyond the 1000 laid out have no width of their own.
+                    if let (1, Some(w), Some(x)) = (k.columns, k.width, p.get_mut(c)) {
+                        *x = x.max(w);
+                    }
+                    c += k.columns;
+                }
+            }
+            for (a, b) in v.iter_mut().zip(p) {
+                if *a < 1. {
+                    *a = b;
+                }
+            }
+            let in_use: f32 = v.iter().sum();
+            let missing = v.iter().filter(|w| **w < 1.).count();
+            if missing > 0 {
+                let w = ((disp - in_use) / missing as f32).max(20.);
+                v.iter_mut().filter(|w| **w < 1.).for_each(|x| *x = w);
+            }
+        }
+        let sum: f32 = v.iter().sum();
+        let wants = match self.width {
+            TableWidth::Auto => sum,
+            TableWidth::Points(p) if self.fixed_layout || (p - sum).abs() > sum * 0.02 => p,
+            TableWidth::Points(_) => sum,
+            TableWidth::Fraction(k) => disp * k,
+        };
+        // A table that goes far off the page is shrunk so it can be read whole.
+        let wants = if wants > disp * 1.35 { disp } else { wants };
+        let k = if sum > 0. { wants / sum } else { 1. };
+        v.iter_mut().for_each(|w| *w *= k);
+        v
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum RelativeTo {

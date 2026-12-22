@@ -1182,7 +1182,6 @@ El grosor va de 0,25 a 20 puntos	O grosor vai de 0,25 a 20 puntos
 Elipse	Elipse
 En línea con el texto (como carácter)	En liña co texto (como carácter)
 Ese tamaño no cabe en una página	Ese tamaño non cabe nunha páxina
-Ese tamaño no vale	Ese tamaño non vale
 Esta imagen no se puede girar	Esta imaxe non se pode xirar
 Estrecho	Estreito
 Flecha	Frecha
@@ -1819,7 +1818,6 @@ Página	Páxina
 Sin transparencia	Sen transparencia
 Transparencia del 50 %	Transparencia do 50 %
 Transparencia del 75 %	Transparencia do 75 %
-el ancho y el alto van en centímetros	a largura e a altura van en centímetros
 Estilo de relleno…	Estilo de recheo…
 Página…	Páxina…
 Líneas horizontales	Liñas horizontais
@@ -2111,7 +2109,6 @@ Separadores alfabéticos	Separadores alfabéticos
 Subentrada (opcional)	Subentrada (opcional)
 Índice alfabético	Índice alfabético
 Guiones seguidos como máximo (0: sin límite)	Guións seguidos como máximo (0: sen límite)
-La zona va de 0 a 5 cm	A zona vai de 0 a 5 cm
 Los guiones seguidos van de 0 a 99	Os guións seguidos van de 0 a 99
 No separar palabras en MAYÚSCULAS	Non separar palabras en MAIÚSCULAS
 Opciones de separación silábica	Opcións de guionización
@@ -2122,10 +2119,8 @@ Ancho (cm; vacío: automático)	Largura (cm; baleiro: automática)
 Autoformato de tabla	Formato automático de táboa
 Autoformato de tabla…	Formato automático de táboa…
 Dividir tabla	Dividir táboa
-El ancho va de 0,5 a 100 cm	A largura vai de 0,5 a 100 cm
 Formato del número	Formato numérico
 Fórmula…	Fórmula…
-La sangría va de -20 a 50 cm	O sangrado vai de -20 a 50 cm
 No hay fórmulas en las tablas	Non hai fórmulas nas táboas
 Permitir que las filas se partan entre páginas	Permitir que as filas se partan entre páxinas
 Pon el cursor en una celda de una tabla	Poña o cursor nunha cela dunha táboa
@@ -2142,7 +2137,6 @@ El objeto va en línea con el texto: elige antes otro ajuste	O obxecto vai en li
 El texto va	O texto vai
 En el lado más ancho	No lado máis ancho
 Horizontal: desde	Horizontal: desde
-La distancia va de -70 a 140 cm	A distancia vai de -70 a 140 cm
 Margen	Marxe
 Solo antes (a la izquierda)	Só antes (á esquerda)
 Solo después (a la derecha)	Só despois (á dereita)
@@ -2484,7 +2478,6 @@ Antes	Antes
 Capítulo	Capítulo
 Después	Despois
 Escribe la viñeta	Escriba a viñeta
-La sangría va de 0 a 50 cm	O sangrado vai de 0 a 50 cm
 Lista a medida	Lista á medida
 Lista a medida…	Lista á medida…
 Nivel {}	Nivel {}
@@ -3206,7 +3199,6 @@ Elige una forma	Escolla unha forma
 Escribe los anchos así: 5; 8,5	Escriba as larguras así: 5; 8,5
 Falta el ancho de alguna columna	Falta a largura dalgunha columna
 Insertar una forma	Inserir unha forma
-La separación va de 0 a 50 cm	A separación vai de 0 a 50 cm
 Las columnas van de 1 a {}	As columnas van de 1 a {}
 Las notas empiezan en un número de 1 a 9999	As notas comezan nun número de 1 a 9999
 Alto de la fila (cm; vacío: el del texto)	Altura da fila (cm; baleiro: a do texto)
@@ -3221,7 +3213,6 @@ Entre las filas	Entre as filas
 Grosor (puntos)	Grosor (puntos)
 Interiores	Interiores
 Lados	Lados
-Las medidas van de 0,1 a 50 cm	As medidas van de 0,1 a 50 cm
 Sin línea	Sen liña
 Bordes…	Bordos…
 Distribuir columnas	Distribuír columnas
@@ -3716,6 +3707,12 @@ Varias de esas celdas tienen datos	Varias desas celas teñen datos
 Al combinarlas queda una sola celda.	Ao combinalas queda unha soa cela.
 Dejar solo el primero	Deixar só o primeiro
 Juntar los textos	Xuntar os textos
+Guardar como CSV	Gardar como CSV
+Guardar como Excel…	Gardar como Excel…
+Guardar como ODS…	Gardar como ODS…
+Un CSV no guarda todo lo que tiene esta hoja	Un CSV non garda todo o que ten esta folla
+Milímetros	Milímetros
+Puntos (pt)	Puntos (pt)
 Pegar con el diseño de aquí	Pegar co deseño de aquí
 Claro 1	Claro 1
 Claro 2	Claro 2

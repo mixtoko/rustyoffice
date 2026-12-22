@@ -270,6 +270,24 @@ pub fn odt_paragraph(p: &E, r: &mut PropP) {
         }
     }
 }
+/// A background with padding but no border: in Word only a border keeps it away from the text, so
+/// it has one that is not seen.
+pub fn odt_padding(p: &E, background: Option<&str>, borders: Option<Borders>) -> Option<Borders> {
+    let Some(color) = background else { return borders };
+    let mut all = borders.unwrap_or_default();
+    for (b, k) in all.iter_mut().zip(["fo:padding-top", "fo:padding-bottom", "fo:padding-left", "fo:padding-right"]) {
+        let space = p.attr(k).or(p.attr("fo:padding")).and_then(length).unwrap_or(0.).clamp(0., 31.);
+        if space > 0. && !matches!(b, Some(Some(_))) {
+            *b = Some(Some(Border { width: UNSEEN, style: BorderStyle::Simple, color: color.into(), space }));
+        }
+    }
+    all.iter().any(Option::is_some).then_some(all)
+}
+const UNSEEN: f32 = 0.25;
+/// Whether a border is one of those.
+pub fn unseen(b: &Border, background: Option<&str>) -> bool {
+    b.width == UNSEEN && b.style == BorderStyle::Simple && background.is_some_and(|c| c.eq_ignore_ascii_case(&b.color))
+}
 /// `fo:hyphenate` is a text property in ODF.
 pub fn odt_hyphenate(t: Option<&E>) -> Option<bool> {
     t?.attr("fo:hyphenate").map(|v| v == "true")

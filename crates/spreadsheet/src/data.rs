@@ -182,6 +182,9 @@ impl Editor {
     }
     /// Puts in each row of `positions` the matching row `de`, within the columns of `r`.
     pub(crate) fn put_back(&mut self, l: &mut Workbook, i: usize, r: Range, positions: &[u32], de: &[u32]) -> R<()> {
+        if self.order_cells(l, i, r, positions, de)? {
+            return Ok(());
+        }
         let h = &l.sheets[i];
         let mut v = vec![];
         for (k, &f) in positions.iter().enumerate() {

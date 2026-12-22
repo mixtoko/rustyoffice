@@ -235,7 +235,7 @@ impl<'a> Reader<'a> {
         let (mut pp, mut pc) = (PropP::default(), PropC::default());
         for s in chain.iter().rev() {
             if let Some(p) = s.child("style:paragraph-properties") {
-                let p = self.para_props_of(p, 0.);
+                let p = self.para_props_of(p, None);
                 pp.align = p.align.or(pp.align);
                 pp.left = p.left.or(pp.left);
                 pp.right = p.right.or(pp.right);

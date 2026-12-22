@@ -577,11 +577,11 @@ impl Function {
     }
     /// Arguments separated by `;`, named in that language.
     pub fn syntax_in(&self, l: Language) -> &'static str {
-        if in_spanish(l) { self.syntax } else { crate::help::texts(self.id, l).0 }
+        if l == Language::Es { self.syntax } else { crate::help::texts(self.id, l).0 }
     }
     /// What it does, in that language.
     pub fn help_in(&self, l: Language) -> &'static str {
-        if in_spanish(l) { self.help } else { crate::help::texts(self.id, l).1 }
+        if l == Language::Es { self.help } else { crate::help::texts(self.id, l).1 }
     }
     /// Arguments in the language of the locale.
     pub fn local_syntax(&self) -> &'static str {
@@ -615,11 +615,6 @@ impl Function {
         }
         Some(p + (i - p) % (k - p))
     }
-}
-
-/// The languages whose help is the Spanish one: Galician and Basque have none of their own.
-fn in_spanish(l: Language) -> bool {
-    matches!(l, Language::Es | Language::Gl | Language::Eu)
 }
 
 struct Index {

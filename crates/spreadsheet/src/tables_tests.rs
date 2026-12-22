@@ -53,6 +53,20 @@ fn made_saved_and_read_again() {
     assert!(m.sheets[0].tables.is_empty());
 }
 
+/// Another program would say that the file is broken.
+#[test]
+fn a_table_that_is_not_there_is_not_read() {
+    let (mut l, mut e) = sales();
+    for f in ["=[@Uds]", "=[@]", "=Otra[Uds]", "=SUMA(Tabla1[Uds];Otra[#Todo])"] {
+        assert!(e.write(&mut l, 0, vec![(6, 0, f.into())]).is_err(), "{f}");
+    }
+    e.write(&mut l, 0, vec![(1, 3, "=[@Uds]*2".into()), (6, 0, "=SUMA(tabla1[Uds])".into())]).unwrap();
+    assert_eq!((shown(&l, "D2"), shown(&l, "A7")), ("4".into(), "6".into()));
+    // Pasted with others, it stays as text.
+    e.paste_text(&mut l, 0, (9, 0), "=Otra[Uds]\t=1+1").unwrap();
+    assert_eq!((shown(&l, "A10"), shown(&l, "B10")), ("=Otra[Uds]".into(), "2".into()));
+}
+
 #[test]
 fn without_header_a_row_of_names_goes_on_top() {
     let (mut l, mut e) = book(&[&["1", "2"], &["3", "4"]]);

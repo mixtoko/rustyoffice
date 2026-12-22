@@ -96,6 +96,7 @@ impl Editor {
         let mut titles: [Option<String>; 3] = Default::default();
         let mut lists: HashMap<_, Option<i64>> = HashMap::new();
         let mut last = None;
+        let mut room = None;
         let mut elems = vec![];
         for b in &v {
             match b {
@@ -133,7 +134,8 @@ impl Editor {
                 }
                 HtmlBlock::Table(rows) => {
                     let cols = rows.iter().map(|f| f.len()).max().unwrap_or(1).clamp(1, 64);
-                    let width = self.text_width(a.p).max(72.);
+                    // All go to the same place: it is measured once.
+                    let width = *room.get_or_insert_with(|| self.text_width(a.p).max(72.));
                     let w = (width * 20. / cols as f32) as i32;
                     let sides: String = ["top", "left", "bottom", "right", "insideH", "insideV"].iter().map(|l| format!("<w:{l} w:val=\"single\" w:sz=\"4\" w:space=\"0\" w:color=\"808080\"/>")).collect();
                     let mut t = self.xml(&format!(

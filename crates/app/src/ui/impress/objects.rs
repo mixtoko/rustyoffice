@@ -60,12 +60,9 @@ pub(super) fn help(o: OpO) -> &'static str {
         _ => "",
     }
 }
-/// Points in the unit in use (centimetres), as the dialogs show them.
+/// Points in the unit in use, as the dialogs show them.
 pub(super) fn cm(pt: f32) -> String {
-    trim(pt / super::units::unit().points())
-}
-pub(super) fn from_cm(v: f64) -> f32 {
-    v as f32 * super::units::unit().points()
+    super::super::measures::show(pt)
 }
 /// A number with two decimals at most.
 pub(super) fn trim(v: f32) -> String {
@@ -240,6 +237,5 @@ mod tests {
     #[test]
     fn numbers_of_the_dialogs() {
         assert_eq!((cm(72.), cm(28.3465), trim(-0.001)), ("2,54".into(), "1".into(), "0".to_string()));
-        assert!((from_cm(2.54) - 72.).abs() < 0.001);
     }
 }

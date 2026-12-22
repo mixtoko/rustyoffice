@@ -480,6 +480,7 @@ Hay otra columna con un filtro especial (por color, por condición…) que aquí
 no existe la función {}	there is no function called {}
 {} todavía no se puede escribir en RustyOffice	{} cannot be typed in RustyOffice yet
 la fórmula no está bien escrita	the formula is not written correctly
+La fórmula lee una tabla que no existe	The formula reads a table that does not exist
 La celda de la fórmula tiene que tener una fórmula	The formula cell must contain a formula
 La celda variable tiene que tener un valor, no una fórmula	The variable cell must contain a value, not a formula
 Escribe el valor buscado	Type the target value
@@ -979,3 +980,4 @@ Ese alto no vale para los botones	That height is not valid for the buttons
 La tabla no tiene subtotales	The table has no subtotals
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	A table cannot have subtotals: give it a totals row or convert it to a range first
 ese título no puede cambiar más de nivel	that heading cannot change level any further
+las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	merged cells, validation rules and conditional formats are not saved

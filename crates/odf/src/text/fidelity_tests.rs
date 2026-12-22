@@ -419,3 +419,15 @@ fn a_frame_says_whether_it_grows() {
     assert_eq!(frame("", r#" fo:min-height="2cm""#), (true, true, false));
     assert_eq!(frame(r#" svg:height="2cm""#, ""), (false, false, true));
 }
+
+#[test]
+fn padding_and_borders_of_paragraphs_keep_their_place() {
+    let auto = |x: &str| format!(r##"<style:style style:name="P" style:family="paragraph"><style:paragraph-properties fo:margin-left="20pt" fo:background-color="#7b2d26" fo:padding="6pt" {x}/></style:style>"##);
+    for (x, left) in [(r#"fo:border="none""#, 525), (r##"fo:border="1pt solid #00ff00""##, 540)] {
+        let d = to_docx(&odt("", &auto(x), r#"<text:p text:style-name="P">uno</text:p>"#, "")).unwrap().bytes;
+        let w = part(&d, "word/document.xml");
+        assert!(w.contains(r#"w:space="6""#) && w.contains(&format!("w:left=\"{left}\"")), "{w}");
+        let c = part(&from_docx(&d).unwrap().bytes, "content.xml");
+        assert!(c.contains(r#"fo:margin-left="20pt""#) && c.contains(r#"fo:padding-left="6pt""#) && c.contains("none") == (left == 525), "{c}");
+    }
+}
