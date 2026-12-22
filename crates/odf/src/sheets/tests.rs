@@ -127,6 +127,36 @@ fn full_ods_to_xlsx() {
     assert!(s.contains("<dataValidation type=\"list\" allowBlank=\"1\" showErrorMessage=\"1\" errorTitle=\"Mal\" error=\"Elige si o no\" sqref=\"D1 B4:B5\"><formula1>&quot;si,no&quot;</formula1>"), "{s}");
 }
 
+/// Found by the fuzzer: the name of each sheet was compared with all the others for every number
+/// tried; 2 KB with 20,000 sheets of the same name never ended.
+#[test]
+fn many_sheets_with_the_same_name_are_cheap() {
+    let t = testdir::CpuTimer::start();
+    let x = to_xlsx(&ods("", &"<table:table table:name=\"Hoja\"/>".repeat(3000), "", "")).unwrap();
+    assert!(t.elapsed().as_secs_f64() < 2., "{:?}", t.elapsed());
+    let l = workbook(&x.bytes);
+    assert_eq!([0, 1, 2999].map(|i| l.sheets[i].name.as_str()), ["Hoja", "Hoja_2", "Hoja_3000"]);
+}
+
+/// Ranges with tables over whole rows with the same header, and one written backwards.
+#[test]
+fn wide_tables_are_cheap() {
+    let row = r#"<table:table table:name="H"><table:table-row><table:table-cell office:value-type="string" table:number-columns-repeated="16384"><text:p>a</text:p></table:table-cell></table:table-row></table:table>"#;
+    let range = |i: usize, a: &str| format!("<table:database-range table:name=\"Tabla_{i}\" table:target-range-address=\"{a}\" table:display-filter-buttons=\"true\"/>");
+    let read = |r: String| to_xlsx(&ods("", &format!("{row}<table:database-ranges>{r}</table:database-ranges>"), "", "")).unwrap().bytes;
+    let t = testdir::CpuTimer::start();
+    let x = read((0..500).map(|i| range(i, "H.A1:H.XFD5")).collect());
+    assert!(t.elapsed().as_secs_f64() < 5., "{:?}", t.elapsed());
+    let mut q = Package::from_bytes(x).unwrap();
+    // As many as fit in the columns that all the tables may have.
+    let tables = q.names().filter(|n| n.starts_with("xl/tables/")).count();
+    assert_eq!(tables, 8);
+    let s = String::from_utf8(q.part("xl/tables/table1.xml").unwrap()).unwrap();
+    assert!(s.contains("name=\"a\"/>") && s.contains("name=\"a16384\"/>"));
+    let l = workbook(&read(range(1, "H.C5:H.A1")));
+    assert_eq!(l.sheets[0].tables[0].range, spreadsheet::Range::read("A1:C5").unwrap());
+}
+
 #[test]
 fn huge_repeats_are_cheap() {
     let auto = r##"<style:style style:name="co1" style:family="table-column"><style:table-column-properties style:column-width="2cm"/></style:style><style:style style:name="ce1" style:family="table-cell"><style:table-cell-properties fo:background-color="#ff0000"/></style:style><style:style style:name="ro1" style:family="table-row"><style:table-row-properties style:row-height="0.6cm" style:use-optimal-row-height="false"/></style:style>"##;
