@@ -491,6 +491,7 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
     batch.into_iter().for_each(|x| by.entry(x.p.0).or_default().push(x));
     for (i, batch) in by {
         let several = batch.len() > 1;
+        let books = &l.books;
         let h = Arc::make_mut(&mut l.sheets[i]);
         let mut items: Vec<(u32, u32, Option<Cell>, Option<Formula>)> = vec![];
         for Laid { p, size, values } in batch {
@@ -539,7 +540,7 @@ fn lay(l: &mut Workbook, batch: Vec<Laid>, run: &mut Run, deltas: &mut Vec<(usiz
                 items.push((f, c, (x.style != 0).then_some(Cell { kind: Kind::Blank, datum: 0, formula: false, ..x }), None));
             }
             if !computed {
-                run.photos.extend(no_result_in(h, p, a.range));
+                run.photos.extend(no_result_in(h, books, p, a.range));
                 continue;
             }
             let mut changed = false;
@@ -574,14 +575,14 @@ pub(crate) fn no_result(l: &mut Workbook, p: Pos) -> Vec<Snapshot> {
         return vec![];
     }
     let g = h.arrays.at(p.1, p.2).map_or(Range::single(p.1, p.2), |a| a.range);
-    no_result_in(Arc::make_mut(&mut l.sheets[p.0]), p, g)
+    no_result_in(Arc::make_mut(&mut l.sheets[p.0]), &l.books, p, g)
 }
-fn no_result_in(h: &mut Sheet, p: Pos, g: Range) -> Vec<Snapshot> {
+fn no_result_in(h: &mut Sheet, books: &crate::books::Books, p: Pos, g: Range) -> Vec<Snapshot> {
     if h.no_value.contains(&(p.1, p.2)) {
         return vec![];
     }
     let mut v = vec![h.snapshot(p)];
-    let t = format!("={}", h.formula(p.1, p.2).map(|t| crate::functions::to_spanish(&t)).unwrap_or_default());
+    let t = format!("={}", h.formula(p.1, p.2).map(|t| books.local(&t)).unwrap_or_default());
     let others: Vec<(u32, u32)> = if g.is_single() { vec![] } else { h.in_range(g).map(|(f, c)| (f, c.col as u32)).filter(|q| *q != (p.1, p.2)).collect() };
     v.extend(others.iter().map(|q| h.snapshot((p.0, q.0, q.1))));
     let d = h.save_text(&t);

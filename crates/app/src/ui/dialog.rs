@@ -30,6 +30,7 @@ pub(super) use lists::{BEFORE as LIST_BEFORE, ON as LIST_ON, START as LIST_START
 pub(super) use letters::{SPACING as LETTERS_SPACING, UNDERLINE as LETTERS_UNDERLINE};
 mod mailings;
 mod names;
+pub(super) mod books;
 mod pages;
 mod header_footer;
 mod story;
@@ -101,6 +102,8 @@ pub(super) enum Open {
     Unprotect(Option<u16>),
     /// Manage Names.
     Names,
+    /// Links to other workbooks.
+    Books,
     /// Standard filter on a column; `u16::MAX` is the cursor's.
     Standard(u16),
     /// Scale, fit to pages and print titles of the sheet.
@@ -487,6 +490,7 @@ impl App {
                 Open::Protect(i) => self.open_protect(i, true),
                 Open::Unprotect(i) => self.open_protect(i, false),
                 Open::Names => self.open_names(),
+                Open::Books => self.open_books(),
                 Open::Standard(c) => self.open_standard_filter(c),
                 Open::SheetPrint => self.open_sheet_print(),
                 Open::FunctionWizard => self.open_function_wizard(),

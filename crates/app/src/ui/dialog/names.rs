@@ -208,7 +208,7 @@ struct Manager {
 }
 impl Manager {
     fn reread(&mut self, l: &::spreadsheet::Workbook) {
-        self.list = names::visible(l).iter().map(|n| (n.name.clone(), n.sheet, format!("={}", ::spreadsheet::functions::to_spanish(&n.formula)))).collect();
+        self.list = names::visible(l).iter().map(|n| (n.name.clone(), n.sheet, format!("={}", l.books.local(&n.formula)))).collect();
     }
     fn scope(&self, h: Option<usize>) -> String {
         match h {

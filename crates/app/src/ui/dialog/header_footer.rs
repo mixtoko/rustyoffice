@@ -1,7 +1,9 @@
 //! Headers and footers of a printed sheet: three zones each, with fields, and different ones for
 //! the first page and for even pages.
 use super::*;
+use super::super::measures;
 use ::spreadsheet::header_footer::{from_text, join, to_text, zones, FIELDS};
+use ::spreadsheet::logos::{place, Logo};
 use std::cell::Cell;
 
 /// Zones: 1 to 3 are the header's, 4 to 6 the footer's.
@@ -9,8 +11,12 @@ const ZONES: std::ops::RangeInclusive<u8> = 1..=6;
 const FIRST: u8 = 7;
 const EVEN: u8 = 8;
 const PAGES: u8 = 9;
+/// Width and height of the pictures: two for each place.
+const WIDTH: u8 = 30;
+const HEIGHT: u8 = 31;
 /// Buttons that insert a field.
 const INSERT: u8 = 10;
+
 
 fn name(s: &str) -> String {
     crate::lang::tr(s).to_string()
@@ -28,6 +34,8 @@ struct HeaderFooter {
     kind: usize,
     /// The zone typed in last: a click on a button takes the focus away from it.
     zone: Cell<u8>,
+    /// The pictures, by place.
+    logos: Vec<(u8, Logo)>,
 }
 impl HeaderFooter {
     /// Kinds of page with their own texts, in the order of the tabs.
@@ -52,6 +60,29 @@ impl HeaderFooter {
             d.set(id, &self.texts[kind][id as usize - 1]);
         }
         d.focus = self.zone.get();
+    }
+    /// The place of the pictures that the zone in use has.
+    fn here(&self) -> u8 {
+        let z = self.zone.get() as usize - 1;
+        place(self.kind, z >= 3, z % 3)
+    }
+    fn logo(&self) -> Option<&Logo> {
+        let at = self.here();
+        self.logos.iter().find(|x| x.0 == at).map(|x| &x.1)
+    }
+    /// The sides of the pictures as they have been typed: the one that changes takes the other along.
+    fn resize(&mut self, d: &Dialog) {
+        for (p, x) in &mut self.logos {
+            let typed = |id: u8, now: f32| measures::kept(d.text(id), now).filter(|v| (1. ..=2_000.).contains(v) && *v != now);
+            if let Some(w) = typed(WIDTH + *p * 2, x.size.0) {
+                x.size = (w, w * x.size.1 / x.size.0);
+            } else if let Some(h) = typed(HEIGHT + *p * 2, x.size.1) {
+                x.size = (h * x.size.0 / x.size.1, h);
+            }
+        }
+    }
+    fn sizes(&self) -> Vec<(u8, String)> {
+        self.logos.iter().flat_map(|(p, x)| [(WIDTH + p * 2, measures::show(x.size.0)), (HEIGHT + p * 2, measures::show(x.size.1))]).collect()
     }
     /// Header and footer of a kind of page, as Excel writes them.
     fn pair(&self, kind: usize) -> (String, String) {
@@ -84,11 +115,15 @@ impl Content for HeaderFooter {
             v.push((0..3).map(|k| Control::Column(196., vec![vec![Control::Muted(name(["Izquierda", "Centro", "Derecha"][k as usize]))], vec![Control::Lines { id: id + k, width: 186., rows: 2 }]])).collect());
         }
         v.push(vec![Control::Label(name("Insertar"))]);
-        v.push(FIELDS.iter().enumerate().map(|(i, f)| Control::Button { id: INSERT + i as u8, text: name(f.1) }).collect());
+        v.push(FIELDS.iter().enumerate().map(|(i, f)| Control::Button { id: INSERT + i as u8, text: if f.0 == 'G' { name("Imagen…") } else { name(f.1) } }).collect());
+        if self.logo().is_some() && d.text(self.zone.get()).contains(&format!("[{}]", name("Imagen"))) {
+            v.push(vec![Control::Label(name("Tamaño de la imagen (mm)")), Control::TextField { id: WIDTH + self.here() * 2, width: 70. }, Control::Label("×".into()), Control::TextField { id: HEIGHT + self.here() * 2, width: 70. }]);
+        }
         v
     }
-    fn touch(&mut self, _: &mut App, d: &mut Dialog, a: Act) {
+    fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
         self.keep(d);
+        self.resize(d);
         match a {
             Act::Toggle(FIRST) => {
                 self.first = !self.first;
@@ -102,6 +137,7 @@ impl Content for HeaderFooter {
                 let k = self.kinds().get(i as usize).map_or(0, |k| k.0);
                 self.show(d, k);
             }
+            Act::Button(b) if b >= INSERT && FIELDS.get((b - INSERT) as usize).is_some_and(|f| f.0 == 'G') => app.dialog_picture = true,
             Act::Button(b) if b >= INSERT => {
                 let Some(f) = FIELDS.get((b - INSERT) as usize) else { return };
                 let z = self.zone.get();
@@ -111,12 +147,40 @@ impl Content for HeaderFooter {
             }
             _ => {}
         }
+        self.sizes().iter().for_each(|(id, t)| d.set(*id, t));
+    }
+    /// The picture chosen for the zone in use.
+    fn receive(&mut self, app: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
+        let Ok(path) = x.downcast::<std::path::PathBuf>() else { return };
+        let p = match super::super::pictures::from_file(&path, &mut app.fonts) {
+            Ok(p) => p,
+            Err(e) => {
+                d.note = Some(trf!("No se ha insertado: {}", e));
+                return;
+            }
+        };
+        // At its size, or as much as fits in a usual margin.
+        let (w, h) = (p.size.0.max(1) as f32 * 0.75, p.size.1.max(1) as f32 * 0.75);
+        let k = (54. / h).min(200. / w).min(1.);
+        let at = self.here();
+        self.logos.retain(|x| x.0 != at);
+        self.logos.push((at, Logo { data: std::sync::Arc::new(p.bytes), size: (w * k, h * k) }));
+        let z = self.zone.get();
+        let mark = format!("&[{}]", name("Imagen"));
+        if !d.text(z).contains(&mark) {
+            d.fields.entry(z).or_default().insert(&mark);
+        }
+        d.focus = z;
+        d.note = p.note;
+        self.keep(d);
+        self.sizes().iter().for_each(|(id, t)| d.set(*id, t));
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         self.keep(d);
+        self.resize(d);
         let (odd, even, first) = (self.pair(0), self.even.then(|| self.pair(1)), self.first.then(|| self.pair(2)));
-        let i = self.sheet;
-        app.edit(|e, v| e.headers_and_footers(&mut v.workbook, i, odd, even, first)).ok_or_else(|| conditional::note(app))
+        let (i, logos) = (self.sheet, self.logos.clone());
+        app.edit(|e, v| e.headers_with_logos(&mut v.workbook, i, odd, even, first, logos)).ok_or_else(|| conditional::note(app))
     }
 }
 
@@ -138,7 +202,8 @@ impl App {
         let texts = before.each_ref().map(|k| k.each_ref().map(|z| to_text(z, &name)));
         let focus = if footer { 5 } else { 2 };
         let fields = ZONES.map(|id| (id, texts[0][id as usize - 1].clone())).collect();
-        let d = HeaderFooter { sheet: i, before, texts, even: p.even.is_some(), first: p.first.is_some(), kind: 0, zone: Cell::new(focus) };
+        let d = HeaderFooter { sheet: i, before, texts, even: p.even.is_some(), first: p.first.is_some(), kind: 0, zone: Cell::new(focus), logos: p.logos.list.clone() };
+        let fields = [fields, d.sizes()].concat();
         self.open_dialog(Box::new(d), fields, focus);
     }
 }

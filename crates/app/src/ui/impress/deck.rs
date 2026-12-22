@@ -306,6 +306,9 @@ impl App {
         if what == FilesFor::Sheets {
             return files.first().map_or((), |f| self.open_sheets_of(f));
         }
+        if what == FilesFor::Link && self.sheet_view().is_some() {
+            return files.into_iter().next().map_or((), |f| self.give_dialog(id, Box::new(f)));
+        }
         if self.slides().is_none() || files.is_empty() {
             return;
         }

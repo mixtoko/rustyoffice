@@ -352,7 +352,10 @@ impl Styles {
                 "pageBreakBefore" => p.page_break_before = x.active(),
                 "widowControl" => p.widow_control = x.active(),
                 "outlineLvl" => p.outline = x.num::<u8>("val").filter(|n| *n < 9),
-                "framePr" => p.drop_cap = crate::typography::drop_cap(x),
+                "framePr" => {
+                    p.drop_cap = crate::typography::drop_cap(x);
+                    p.frame = crate::typography::frame(x).filter(|_| p.drop_cap.is_none()).map(Into::into);
+                }
                 "suppressAutoHyphens" => p.no_hyphenation = x.active(),
                 "suppressLineNumbers" => p.no_line_numbers = x.active(),
                 "bidi" => p.rtl = x.active(),

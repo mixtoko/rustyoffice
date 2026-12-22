@@ -1,7 +1,6 @@
 //! The options part of the Sort dialog: case sensitive, natural order, custom order (weekdays,
 //! months) and direction (rows, or columns left to right).
 use super::*;
-use ::spreadsheet::fill::LISTS;
 use ::spreadsheet::sort_options::SortOptions;
 
 const CASE: u8 = 20;
@@ -22,7 +21,7 @@ pub(super) fn row_names(l: &::spreadsheet::Workbook, h: &Sheet, r: Range, labels
 
 pub(super) fn option_rows(o: &SortOptions) -> Vec<Vec<Control>> {
     let mut lists = vec!["(ninguno)".to_string()];
-    lists.extend(LISTS.iter().map(|l| format!("{}, …", l[..3].join(", "))));
+    lists.extend(::spreadsheet::fill::names());
     vec![
         vec![Control::Checkbox { id: CASE, text: "Distinguir mayúsculas y minúsculas".into(), on: o.case_sensitive }],
         vec![Control::Checkbox { id: NATURAL, text: "Orden natural (2 antes que 10)".into(), on: o.natural }],
@@ -39,7 +38,7 @@ pub(super) fn touch(o: &mut SortOptions, a: Act) -> bool {
     match a {
         Act::Toggle(CASE) => o.case_sensitive = !o.case_sensitive,
         Act::Toggle(NATURAL) => o.natural = !o.natural,
-        Act::Choose(CUSTOM, i) => o.custom = (i > 0 && (i as usize) <= LISTS.len()).then(|| i as usize - 1),
+        Act::Choose(CUSTOM, i) => o.custom = (i as usize).checked_sub(1),
         Act::Choose(DIRECTION, i) => {
             let columns = i == 1;
             let changed = columns != o.columns;

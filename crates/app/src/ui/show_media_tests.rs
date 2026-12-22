@@ -207,7 +207,7 @@ fn hundreds_of_sounds_do_not_open_hundreds_of_programs() {
     let n = run(&mut b, Duration::from_millis(1500));
     let (started, opened) = (fake.started.load(Relaxed), n);
     assert!(opened <= 4 && started <= 32, "{opened} opened, {started} started");
-    assert!(opened > 0, "but some are");
+    assert!(opened > 0, "but some are: {started} started, {:?}", b.app.tabs[0].note);
     assert_eq!(b.app.tabs[0].note.as_deref(), Some(TOO_MANY));
     // Told once.
     b.app.tabs[0].note = None;

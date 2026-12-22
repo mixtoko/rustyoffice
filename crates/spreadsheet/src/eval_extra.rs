@@ -505,7 +505,7 @@ impl<'a> Ctx<'a> {
             "FORMULATEXT" => {
                 let (h, r) = self.range(&a[0]).ok_or(VALUE)??;
                 match h.formula(r.f0, r.c0) {
-                    Some(t) if h.cell(r.f0, r.c0).is_some_and(|c| c.formula) => self.text(format!("={}", crate::functions::to_spanish(&t))),
+                    Some(t) if h.cell(r.f0, r.c0).is_some_and(|c| c.formula) => self.text(format!("={}", self.workbook.books.local(&t))),
                     _ => return Err(ND),
                 }
             }

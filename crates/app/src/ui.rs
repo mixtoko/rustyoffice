@@ -107,6 +107,8 @@ pub enum Event {
     /// Files dropped on the window, and where, if the system says.
     Dropped(Vec<PathBuf>, Option<(f32, f32)>),
     Workbook(u64, Workbook),
+    /// A CSV read with the options that were chosen.
+    Imported(u64, Result<Box<(Workbook, ::spreadsheet::edit::Editor)>, String>),
     Word(u64, Vec<Page>),
     Slides(u64, presentation::Presentation),
     /// Reading finished, with its warnings.
@@ -129,7 +131,7 @@ pub enum Event {
     Media(u64, PathBuf),
     Files(u64, FilesFor, Vec<PathBuf>),
     /// Result of search number so-and-so.
-    Found(u64, Vec<(u32, u32)>),
+    Found(u64, Vec<(usize, u32, u32)>),
     Dark(bool),
     Dragging(bool),
     Merge(mail_merge::Message),
@@ -139,6 +141,8 @@ pub enum Event {
     Styles(writer_layout::load_styles::Loaded),
     /// How search number so-and-so of the solver goes, or its result.
     Solver(u64, dialog::solving::Message),
+    /// Other workbooks that the formulas of a sheet read.
+    Books(dialog::books::Message),
     /// Printers, print preview and print jobs.
     Printer(print::Warning),
     /// Which recent files are still in place, for the launcher.
@@ -585,6 +589,9 @@ pub struct App {
     merge: Option<Box<mail_merge::Panel>>,
     comparing: compare::Comparing,
     solving: dialog::solving::Solving,
+    books: dialog::books::Books,
+    /// The dialog that is open wants a picture from a file.
+    dialog_picture: bool,
     dialog: Option<dialog::Dialog>,
     data: data::Data,
     prompt: Option<file::Prompt>,
@@ -717,13 +724,17 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
     match class(path) {
         Class::Sheet => {
             let (mut q, conv) = crate::formats::package(path)?;
-            let l = Workbook::from_package(&mut q, &mut |l| {
+            let mut l = Workbook::from_package(&mut q, &mut |l| {
                 if !closed.load(Relaxed) {
                     sender(Event::Workbook(id, l.clone()))
                 }
             })
             .map_err(e)?;
+            l.set_folder(path);
             let mut warnings = conv;
+            if l.books.list.iter().any(|b| b.is_file) {
+                warnings.push("lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)".into());
+            }
             warnings.extend(l.warnings.iter().cloned());
             for h in &l.sheets {
                 warnings.extend(h.warnings.iter().map(|a| format!("{}: {a}", h.name)));
@@ -780,6 +791,11 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
     }
 }
 
+/// Too many cells to search them without freezing the window.
+fn many_cells(v: &SheetView, sheets: &[usize]) -> bool {
+    sheets.iter().filter_map(|i| v.workbook.sheets.get(*i)).map(|h| h.num_cells()).sum::<usize>() > 50_000
+}
+
 impl App {
     pub fn fresh(sender: EventSender, dark: bool) -> App {
         let spell = spelling::Spelling::fresh(sender.clone());
@@ -814,6 +830,8 @@ impl App {
             merge: None,
             comparing: Default::default(),
             solving: Default::default(),
+            books: Default::default(),
+            dialog_picture: false,
             dialog: None,
             data: Default::default(),
             calc: Default::default(),
@@ -1021,6 +1039,7 @@ impl App {
             c.store(true, Relaxed);
         }
         drop(p);
+        self.fonts.forget_closed();
         self.painter.clear_images();
         self.summary = None;
         crate::platform::release_memory();
@@ -1048,6 +1067,7 @@ impl App {
                 }
                 self.summary = None;
             }
+            Event::Imported(id, r) => self.imported(id, r),
             Event::Word(id, p) => {
                 let Some(i) = de(&mut self.tabs, id) else { return None };
                 self.tabs[i].reloading = false;
@@ -1153,6 +1173,7 @@ impl App {
             Event::Styles(l) => self.styles_read(l),
             Event::Printer(a) => return self.print_notice(a),
             Event::Solver(n, m) => self.solver_event(n, m),
+            Event::Books(m) => self.books_event(m),
             Event::Shared(m) => self.shared_event(m),
             Event::Fonts | Event::Exist(_) | Event::Activate(_) | Event::Access(_) | Event::Menu(_) | Event::Quit => {}
             #[cfg(all(unix, not(target_os = "macos")))]
@@ -1774,12 +1795,13 @@ impl App {
                 v.matches.clear();
                 return;
             };
-            if let Some(h) = v.sheet().filter(|h| !master.empty() && h.num_cells() > 50_000) {
+            let sheets = v.searched();
+            if !master.empty() && many_cells(v, &sheets) {
                 v.matches.clear();
                 let stop = Arc::new(AtomicBool::new(false));
                 let (l, em, n, p) = (v.workbook.clone(), self.sender.clone(), self.search_seq, stop.clone());
                 let thread = move || {
-                    let r = l.find_pattern(&h, &master, &p);
+                    let r = crate::sheet_view::found(&l, &sheets, &master, &p);
                     if !p.load(Relaxed) {
                         em(Event::Found(n, r));
                     }
@@ -1803,13 +1825,15 @@ impl App {
         self.cycle_options();
         let master = self.master_of(&s);
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
-            Some(View::Sheet(v)) => match v.sheet().filter(|h| h.num_cells() <= 50_000) {
-                Some(h) => {
-                    v.matches = master.map(|p| v.workbook.find_pattern(&h, &p, &Default::default())).unwrap_or_default();
+            Some(View::Sheet(v)) => {
+                let sheets = v.searched();
+                if many_cells(v, &sheets) {
+                    self.close_search();
+                } else {
+                    v.matches = master.map(|p| crate::sheet_view::found(&v.workbook, &sheets, &p, &Default::default())).unwrap_or_default();
                     v.which = v.which.min(v.matches.len().saturating_sub(1));
                 }
-                None => self.close_search(),
-            },
+            }
             Some(View::Word(v)) => v.find_again(&s),
             Some(View::Slides(_)) => self.find_again_slides(&s),
             _ => {}
@@ -1896,7 +1920,7 @@ impl App {
                     return Some(o);
                 }
                 self.dialog_action(d);
-                return self.run_chosen();
+                return self.books_file().or_else(|| self.run_chosen());
             }
             Action::Filter => self.toggle_filter(),
             Action::MailMerge(o) => return self.merge_cmd(o),
@@ -2183,6 +2207,7 @@ impl App {
                         Cursor::Cell
                     }
                 }
+                Some(View::Word(_)) if self.draws_shape() => Cursor::Crosshair,
                 Some(View::Word(v)) if v.column_border(x, y).is_some() => Cursor::ColResize,
                 Some(View::Word(v)) if v.link_at(x, y).is_some() => Cursor::Hand,
                 Some(View::Word(v)) if v.over_text(x, y) => Cursor::Text,
@@ -2949,6 +2974,8 @@ mod sheet_tests;
 mod data_tests;
 #[cfg(test)]
 mod data_tools_tests;
+#[cfg(test)]
+mod books_tests;
 #[cfg(test)]
 mod calc_tests;
 #[cfg(test)]

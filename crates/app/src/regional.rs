@@ -10,11 +10,16 @@ use ooxml::regional::{self, Language, Regional};
 
 /// Key of the preferences file; `system` (or nothing) is the default.
 pub const KEY: &str = "configuracion_regional";
+/// That of the lists of the user for the fill handle of the spreadsheets.
+pub const LISTS: &str = "listas";
 
 /// Decides and puts in force the engine's locale, and the language new text is marked with.
 pub fn apply() {
     let a = crate::settings::current();
     regional::set_global(decide(&a));
+    if let Some(v) = a.lines(LISTS) {
+        ::spreadsheet::fill::set_own(&v);
+    }
     ooxml::set_text_language(&a.lang());
 }
 

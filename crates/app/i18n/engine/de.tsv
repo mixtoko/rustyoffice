@@ -1015,6 +1015,20 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	sie enthält Gruppen, die nicht verständlich sind
 no se ha podido leer el diccionario personal	das persönliche Wörterbuch konnte nicht gelesen werden
 el diccionario personal está lleno	das persönliche Wörterbuch ist voll
+Ese libro no está en la lista	Diese Arbeitsmappe ist nicht in der Liste
+Ese nombre de hoja no puede ser	Dieser Blattname ist nicht möglich
+no se pudo leer entero	konnte nicht vollständig gelesen werden
+son demasiadas celdas	es sind zu viele Zellen
+Ese enlace ya no existe	Diese Verknüpfung gibt es nicht mehr
+Hay fórmulas de ese libro sin valor: actualízalas antes	Einige Formeln dieser Arbeitsmappe haben keinen Wert: Aktualisieren Sie sie zuerst
+Hay nombres definidos que leen ese libro: cámbialos o quítalos antes	Einige definierte Namen lesen diese Arbeitsmappe: Ändern oder entfernen Sie sie zuerst
+Ese no es el nombre de un libro	Das ist nicht der Name einer Arbeitsmappe
+Solo se leen libros de este equipo, no de la red	Es werden nur Arbeitsmappen dieses Rechners gelesen, nicht aus dem Netzwerk
+Escribe el enlace en una celda	Schreiben Sie die Verknüpfung in eine Zelle
+Este libro ya lee demasiados libros	Diese Arbeitsmappe liest bereits zu viele andere
+No existe ese libro	Diese Arbeitsmappe gibt es nicht
+Esta hoja tiene un dibujo de encabezado que RustyOffice no sabe cambiar	Dieses Blatt hat eine Kopfzeilenzeichnung, die RustyOffice nicht ändern kann
+Un ODS solo guarda una imagen en cada encabezado o pie de página.	Eine ODS-Datei speichert nur ein Bild je Kopf- oder Fußzeile.
 escribe el texto que tiene que salir	geben Sie den anzuzeigenden Text ein
 no hay nada con ese nombre	es gibt nichts mit diesem Namen
 no se pueden leer las propiedades	die Eigenschaften können nicht gelesen werden
@@ -1029,3 +1043,4 @@ tiene un valor de un campo que no existe	hat einen Wert aus einem Feld, das es n
 usa una función que no se conoce aquí	verwendet eine hier unbekannte Funktion
 Una tabla dinámica admite 256 valores como mucho	Eine Pivot-Tabelle nimmt höchstens 256 Werte auf
 tiene más de 256 valores	hat mehr als 256 Werte
+Alguna imagen de los encabezados no se ha guardado: entre todas ocupan demasiado.	Einige Bilder der Kopfzeilen wurden nicht gespeichert: Zusammen sind sie zu groß.

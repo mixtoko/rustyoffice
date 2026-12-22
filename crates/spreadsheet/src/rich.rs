@@ -584,6 +584,7 @@ impl Editor {
         if v.iter().all(|x| matches!(x.2, Typed::Plain(_))) {
             return self.write(l, i, plain);
         }
+        self.name_books(l, plain.iter().map(|x| &*x.2))?;
         if let Some(r) = self.write_in_tables(l, i, &plain) {
             return r;
         }

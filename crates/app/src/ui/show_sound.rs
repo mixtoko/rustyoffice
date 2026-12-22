@@ -168,6 +168,9 @@ impl Line {
         let mut played = false;
         loop {
             let begun_at = std::time::Instant::now();
+            // Counted by looks and not by the clock: a machine that stops for a while says nothing
+            // of the sound.
+            let mut looks = 0;
             let begun = {
                 let mut c = self.child.lock().unwrap_or_else(|e| e.into_inner());
                 if self.over.load(Ordering::Acquire) {
@@ -178,6 +181,7 @@ impl Line {
             };
             let good = begun && loop {
                 std::thread::sleep(LOOK);
+                looks += 1;
                 if self.over.load(Ordering::Acquire) {
                     return;
                 }
@@ -192,7 +196,7 @@ impl Line {
                 return;
             }
             // The show decides whether the desktop opens it: a file of others may ask for hundreds.
-            if !good && !played && begun_at.elapsed() < UNSURE {
+            if !good && !played && LOOK.saturating_mul(looks) < UNSURE {
                 self.refused.store(true, Ordering::Release);
             }
             played = true;
@@ -242,7 +246,7 @@ impl Player {
     }
     /// When to look again whether the sounds just started are known: for a moment only.
     pub fn next(&self) -> Option<std::time::Instant> {
-        let some = self.voices.iter().any(|v| v.line.refused.load(Ordering::Acquire) || !v.line.over.load(Ordering::Acquire) && v.begun.elapsed() < UNSURE);
+        let some = self.voices.iter().any(|v| v.line.refused.load(Ordering::Acquire) || !v.line.over.load(Ordering::Acquire) && v.begun.elapsed() < UNSURE * 2);
         some.then(|| std::time::Instant::now() + std::time::Duration::from_millis(200))
     }
     /// Plays a clip, from its beginning if it already was.

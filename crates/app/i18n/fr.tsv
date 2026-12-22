@@ -1111,7 +1111,6 @@ Las hojas se guardarán así como CSV	Les feuilles seront enregistrées en CSV a
 No hay nada que leer con estas opciones	Il n'y a rien à lire avec ces options
 Opciones al guardar como CSV	Options d'enregistrement CSV
 Otro	Autre
-Pulsa el título de una columna, o Espacio, para cambiar su tipo. ← → eligen columna.	Cliquez sur le titre d'une colonne, ou appuyez sur Espace, pour changer son type. ← → sélectionnent une colonne.
 Separador:	Séparateur :
 Simples '	Simples '
 Tabulador	Tabulation
@@ -3968,6 +3967,29 @@ El formulario de «{}» se está guardando	Le formulaire de « {} » est en cour
 Si se cierra ahora, se pierde lo que has rellenado.	Si vous fermez maintenant, ce que vous avez rempli sera perdu.
 Se cerrará cuando acabe de guardarse el formulario	Se fermera quand le formulaire sera enregistré
 El formulario no se ha guardado	Le formulaire n’a pas été enregistré
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	lit d’autres classeurs : les valeurs enregistrées sont affichées (Édition > Liens vers d’autres classeurs)
+1 libro actualizado	1 classeur mis à jour
+{} libros actualizados	{} classeurs mis à jour
+Actualizar todos	Tout mettre à jour
+Cambiar el origen…	Changer la source…
+El archivo es demasiado grande	Le fichier est trop volumineux
+El vínculo ha cambiado mientras se leía	Le lien a changé pendant la lecture
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Il est sur un autre ordinateur du réseau : il n’est pas lu. Ses valeurs sont conservées.
+Leyendo los otros libros…	Lecture des autres classeurs…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	Les autres classeurs ne sont lus qu’à la mise à jour. Faites-la si ce document est de confiance.
+Ninguna fórmula lee otro libro.	Aucune formule ne lit un autre classeur.
+No es una hoja de cálculo	Ce n’est pas une feuille de calcul
+No se ha podido leer «{}»: {}	Impossible de lire « {} » : {}
+Romper el vínculo	Rompre le lien
+Tiene contraseña: ábrelo antes en otra pestaña	Il a un mot de passe : ouvrez-le d’abord dans un autre onglet
+Vínculos con otros libros	Liens vers d’autres classeurs
+Vínculos con otros libros…	Liens vers d’autres classeurs…
+Ya se están leyendo otros libros	D’autres classeurs sont déjà en cours de lecture
+sin leer	non lu
+valores guardados	valeurs enregistrées
+{} fórmulas	{} formules
+«{}» ya no tiene la hoja «{}»	« {} » n’a plus la feuille « {} »
+Tamaño de la imagen (mm)	Taille de l’image (mm)
 Campos de usuario y propiedades…	Champs utilisateur et propriétés…
 Texto según una condición…	Texte conditionnel…
 Campos de usuario y propiedades	Champs utilisateur et propriétés
@@ -4054,7 +4076,24 @@ Todo el gráfico	Tout le graphique
 Título del eje horizontal	Titre de l’axe horizontal
 Título del eje secundario	Titre de l’axe secondaire
 Título del eje vertical	Titre de l’axe vertical
+1 fórmula	1 formule
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La présentation lance trop de vidéos ou de sons d'elle-même : cliquez sur ceux qui manquent
+Al arrastrar una celda con uno de ellos se escriben los siguientes.	Faire glisser une cellule contenant l'un d'eux écrit les suivants.
+Ancho fijo	Largeur fixe
+Buscar en todas las hojas (Alt+S)	Chercher dans toutes les feuilles (Alt+S)
+Columnas en las letras:	Colonnes aux lettres :
+Editar las listas…	Modifier les listes…
+Hojas	Feuilles
+Listas para rellenar	Listes de recopie
+Los días y los meses ya están. También sirven para ordenar.	Les jours et les mois y sont déjà. Elles servent aussi à trier.
+Pulsa el título de una columna para elegir su tipo. Con el teclado, ← → y Espacio.	Cliquez sur le titre d'une colonne pour choisir son type. Au clavier, ← → et Espace.
+Pulsa entre dos letras para poner o quitar una columna, y su título para elegir el tipo.	Cliquez entre deux lettres pour ajouter ou retirer une colonne, et sur son titre pour choisir le type.
+Una lista en cada línea, con sus textos separados por comas:	Une liste par ligne, avec ses textes séparés par des virgules :
+Una lista necesita al menos dos textos: {}	Une liste a besoin d'au moins deux textes : {}
+Estándar	Standard
+Fecha (AMD)	Date (AMJ)
+Fecha (DMA)	Date (JMA)
+Fecha (MDA)	Date (MJA)
 ese archivo está abierto en otra ventana	ce fichier est ouvert dans une autre fenêtre
 Láser	Laser
 ✓ Láser	✓ Laser
@@ -4085,3 +4124,5 @@ tecla::Inicio	Début
 tecla::Fin	Fin
 tecla::Retroceso	Retour arrière
 tecla::Espacio	Espace
+Arrastra en la página para dibujarla. Un clic la pone con el tamaño normal; Intro, con el que escribas; Esc lo deja.	Faites glisser sur la page pour la dessiner. Un clic la place à sa taille habituelle ; Entrée permet de saisir la taille ; Échap annule.
+Aquí no se puede dibujar: empieza dentro de la página	Impossible de dessiner ici : commencez dans la page

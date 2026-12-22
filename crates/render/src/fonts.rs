@@ -314,6 +314,8 @@ pub struct Fonts {
     /// Per face: the glyph of each character of `FAST_CHARS`, if they never affect each other.
     fast: HashMap<u64, Box<Fast>>,
     num_shapes: usize,
+    /// The fonts carried by documents that `shapes` keeps in memory.
+    own: Vec<Arc<Face>>,
     /// Requested fonts that are missing, with the one used in their place.
     pub substituted: BTreeSet<(String, String)>,
     pub(crate) charts: crate::charts::Cache,
@@ -333,6 +335,7 @@ impl Default for Fonts {
             shapes: HashMap::new(),
             fast: HashMap::new(),
             num_shapes: 0,
+            own: vec![],
             substituted: BTreeSet::new(),
             charts: Default::default(),
             fontwork: Default::default(),
@@ -346,6 +349,8 @@ fn fc() -> Option<&'static Fontconfig> {
     FC.get_or_init(Fontconfig::new).as_ref()
 }
 
+/// Marks the shapes that go right to left.
+const RTL: u64 = 1 << 63;
 /// Families drawn with the bundled fonts, whatever is installed.
 const BUNDLED_FAMILIES: [&str; 4] = ["Calibri", "Cambria", "Carlito", "Caladea"];
 /// More families than this are not listed.
@@ -598,14 +603,44 @@ impl Fonts {
         }
         let f = Arc::new(self.shape_text_uncached(face, text, kern));
         if text.len() <= 64 {
-            if self.num_shapes > 20_000 {
-                self.shapes.clear();
-                self.num_shapes = 0;
-            }
-            self.num_shapes += 1;
-            self.shapes.entry(key).or_default().insert(text.into(), f.clone());
+            self.keep_shape(key, face, text, &f);
         }
         f
+    }
+
+    fn keep_shape(&mut self, key: u64, face: &Arc<Face>, text: &str, f: &Arc<Shape>) {
+        if self.num_shapes > 20_000 {
+            self.shapes.clear();
+            self.own.clear();
+            self.num_shapes = 0;
+        }
+        if matches!(face.data, Data::Owned(_)) && !self.own.iter().any(|o| o.key == face.key) {
+            self.forget_closed();
+            self.own.push(face.clone());
+        }
+        self.num_shapes += 1;
+        self.shapes.entry(key).or_default().insert(text.into(), f.clone());
+    }
+    /// Lets go of the fonts of documents that are no longer open: those held only by the shapes
+    /// kept here (one reference each) and by `own`.
+    pub fn forget_closed(&mut self) {
+        let Fonts { own, shapes, fast, num_shapes, .. } = self;
+        own.retain(|c| {
+            let keys = [c.key, !c.key, c.key ^ RTL, !c.key ^ RTL];
+            let kept: usize = keys.iter().filter_map(|k| shapes.get(k)).map(HashMap::len).sum();
+            let open = Arc::strong_count(c) > kept + 1;
+            if !open {
+                keys.iter().for_each(|k| drop(shapes.remove(k)));
+                fast.remove(&c.key);
+                *num_shapes = num_shapes.saturating_sub(kept);
+            }
+            open
+        });
+    }
+
+    /// The fonts carried by documents that are kept here.
+    pub fn own(&self) -> &[Arc<Face>] {
+        &self.own
     }
 
     /// One run of `text` in `face`, as `shape_text_uncached` shapes it, without fallbacks.
@@ -674,7 +709,6 @@ impl Fonts {
         if !rtl {
             return self.shape_kern(face, text, kern);
         }
-        const RTL: u64 = 1 << 63;
         let key = if kern { face.key } else { !face.key } ^ RTL;
         if let Some(f) = self.shapes.get(&key).and_then(|m| m.get(text)) {
             return f.clone();
@@ -683,12 +717,7 @@ impl Fonts {
         let mirrored: String = text.chars().map(|c| crate::bidi::mirror(c).filter(|m| m.len_utf8() == c.len_utf8()).unwrap_or(c)).collect();
         let f = Arc::new(self.shape_runs(face, text, &mirrored, kern, true));
         if text.len() <= 64 {
-            if self.num_shapes > 20_000 {
-                self.shapes.clear();
-                self.num_shapes = 0;
-            }
-            self.num_shapes += 1;
-            self.shapes.entry(key).or_default().insert(text.into(), f.clone());
+            self.keep_shape(key, face, text, &f);
         }
         f
     }
@@ -907,6 +936,27 @@ mod tests {
         for t in ["", "\n", "日本", "שלום", "😀", "\u{301}", "\0"] {
             f.shape_text(&c, t);
         }
+    }
+    #[test]
+    fn fonts_of_closed_documents_are_let_go() {
+        let mut f = Fonts::default();
+        let own = || Fonts::embedded(include_bytes!("../fonts/Carlito-Regular.ttf").to_vec(), "Own", false, false, None).unwrap();
+        let open = own();
+        let kept = f.shape_text(&open, "still open");
+        let mut closed = vec![];
+        for _ in 0..5 {
+            let c = own();
+            closed.push(Arc::downgrade(&c));
+            for t in ["Some text", "12,5"] {
+                f.shape_text(&c, t);
+                f.shape_kern(&c, t, false);
+                f.shape_dir(&c, t, true, true);
+            }
+        }
+        // Only the last one, until another comes.
+        assert_eq!(closed.iter().filter(|c| c.strong_count() > 0).count(), 1);
+        assert_eq!((f.own.len(), f.fast.len(), f.num_shapes), (2, 1, 7));
+        assert!(Arc::ptr_eq(&kept, &f.shape_text(&open, "still open")));
     }
     #[test]
     fn included_symbols() {
