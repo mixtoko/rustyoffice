@@ -67,6 +67,8 @@ impl App {
         }
         let mut y = c[1] + 32.;
         self.button(o, "Nuevo desde la selección…", c[0] + 6., y, 26., Action::WriterLayout(Am::NewStyle), t);
+        y += 30.;
+        self.button(o, "Actualizar desde la selección", c[0] + 6., y, 26., Action::WriterLayout(Am::Tool(super::tools::Tool::UpdateStyle)), t);
         y += 32.;
         o.push(Command::Rect { x: c[0], y, w: c[2], h: 1. / self.e, color: t.line });
         let rows = Self::style_rows(&p);
@@ -162,6 +164,10 @@ impl App {
             }
             _ => {}
         }
+    }
+    /// The style of what has none, as the panel or the document say.
+    pub(super) fn default_style(&mut self) -> Option<String> {
+        self.vw_layout()?.with_editor_mut(|e| e.list_styles().into_iter().find(|s| s.default && !s.character).map(|s| s.id)).flatten()
     }
     fn style_dialog(&self, e: &StyleInfo) -> Dialog {
         let x = &e.data;

@@ -37,6 +37,13 @@ impl std::ops::SubAssign for Count {
         self.letters = self.letters.saturating_sub(o.letters);
     }
 }
+/// What the word count dialog shows: words, characters and characters without spaces.
+pub struct Statistics {
+    pub all: [u32; 3],
+    pub chosen: Option<[u32; 3]>,
+    pub pages: u32,
+    pub paragraphs: u32,
+}
 /// Words and characters of a text.
 pub fn tally(t: &str) -> Count {
     Count { words: t.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| w.chars().any(char::is_alphanumeric)).count() as u32, letters: t.chars().filter(|c| !c.is_control()).count() as u32 }
@@ -128,16 +135,16 @@ impl WordCounts {
         t
     }
 }
-fn thousands(n: u32) -> String {
+pub fn thousands(n: u32) -> String {
     let s = n.to_string();
     let mut o = String::new();
     // As the locale groups thousands: a dot in Spanish, a comma in English, a space in French.
-    let sep = ::ooxml::regional::current().thousands;
+    let cv = ::ooxml::regional::current();
     for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
-            o.push(sep);
-        }
         o.push(c);
+        if cv.separates(s.len() - 1 - i) {
+            o.push(cv.thousands);
+        }
     }
     o
 }
@@ -205,7 +212,16 @@ impl WordView {
 
     /// Words and characters of the document and of the selection, for the bottom bar.
     pub fn word_count(&mut self) -> Option<String> {
+        let (total, selected) = self.counts()?;
+        Some(match selected {
+            Some(c) => trf!("{} y {} caracteres elegidos, de {}", words(c.words), thousands(c.letters), words(total.words)),
+            None => trf!("{}, {} caracteres", words(total.words), thousands(total.letters)),
+        })
+    }
+    /// The same in numbers, of all of it and of what is chosen.
+    fn counts(&mut self) -> Option<(Count, Option<Count>)> {
         let sel = self.selection().ok();
+        let block = sel.filter(|s| s.0 != s.1).and_then(|s| self.count_cells(s));
         let e = self.editing.as_ref()?;
         let total = self.count.total(&e.ed.doc);
         let selected = match sel.filter(|s| s.0 != s.1) {
@@ -215,7 +231,8 @@ impl WordView {
                     Some((k, c)) if k == s => Some(c),
                     _ => {
                         let mut c = Count::default();
-                        let mut p = Some(s.0.p);
+                        let mut p = Some(s.0.p).filter(|_| block.is_none());
+                        block.iter().flatten().filter_map(|q| e.ed.paragraph(*q)).for_each(|q| c += count_paragraph(q));
                         let mut n = 0;
                         while let Some(q) = p {
                             if let Some(para) = e.ed.paragraph(q) {
@@ -235,17 +252,30 @@ impl WordView {
             }
             None => None,
         };
-        Some(match selected {
-            Some(c) => trf!("{} y {} caracteres elegidos, de {}", words(c.words), thousands(c.letters), words(total.words)),
-            None => trf!("{}, {} caracteres", words(total.words), thousands(total.letters)),
-        })
+        Some((total, selected))
+    }
+    /// Pages, words, characters with and without spaces, and paragraphs of the document, and the
+    /// words and characters of what is chosen.
+    pub fn statistics(&mut self) -> Option<Statistics> {
+        let (all, chosen) = self.counts()?;
+        let (mut spaces, mut paragraphs) = (0, 0);
+        for s in &self.editing.as_ref()?.ed.doc.sections {
+            document::paragraphs(&s.blocks, &mut |p| {
+                let t = live_text(p, 0, u32::MAX);
+                spaces += t.chars().filter(|c| c.is_whitespace() && !c.is_control()).count() as u32;
+                paragraphs += t.chars().any(|c| !c.is_whitespace()) as u32;
+            });
+        }
+        let chosen_spaces = self.copy().chars().filter(|c| c.is_whitespace() && !c.is_control()).count() as u32;
+        let row = |c: Count, spaces: u32| [c.words, c.letters, c.letters.saturating_sub(spaces)];
+        Some(Statistics { all: row(all, spaces), chosen: chosen.map(|c| row(c, chosen_spaces)), pages: self.pages.len() as u32, paragraphs })
     }
 
     // ---------- Comments in the margin ----------
 
     /// Comments column on the right, if any page has them.
     pub(super) fn measure_balloons(&mut self) {
-        self.extra = if self.columns() == 1 && self.pages.iter().any(|g| !g.balloons.is_empty()) { BALLOON_WIDTH } else { 0. };
+        self.extra = if !self.no_comments && self.columns() == 1 && self.pages.iter().any(|g| !g.balloons.is_empty()) { BALLOON_WIDTH } else { 0. };
     }
     /// Comments of the visible pages, with their anchor on the screen.
     pub fn balloons(&self) -> Vec<BalloonView> {
@@ -401,6 +431,7 @@ mod tests {
             assert_eq!(thousands(999), "999");
         });
         assert_eq!(with_regional(Regional::FrFr, || thousands(1695)), "1\u{a0}695");
+        assert_eq!(with_regional(Regional::EnIn, || (thousands(100), thousands(1234567))), ("100".into(), "12,34,567".into()));
         assert_eq!(thousands(1695), "1.695");
     }
 }

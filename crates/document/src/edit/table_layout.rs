@@ -237,10 +237,14 @@ impl Editor {
             Ok(sel)
         })
     }
-    /// Merges the chosen cells of one row or of one column.
+    /// Merges the chosen cells: those of a row, of a column or a block of them.
     pub fn merge_cells(&mut self, sel: Selection) -> R<Selection> {
         let (t, fs, c0, c1) = self.cell_range(sel)?;
-        if fs.len() > 1 && c0 != c1 || fs.len() == 1 && c0 == c1 {
+        let wide = |k: CellBlock| k.rows.iter().any(|f| f.len() > 1);
+        if fs.len() > 1 && (c0 != c1 || self.cell_block(sel.0.p, sel.1.p).is_some_and(wide)) {
+            return self.merge_block(sel);
+        }
+        if fs.len() == 1 && c0 == c1 {
             return Err("elige varias celdas de una misma fila o de una misma columna".into());
         }
         self.step(sel, false, |e| {

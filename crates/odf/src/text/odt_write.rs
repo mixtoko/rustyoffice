@@ -503,7 +503,7 @@ impl OdtWriter<'_> {
             let _ = write!(o, " style:text-scale=\"{v}%\"");
         }
         if let Some(l) = &c.lang {
-            let (a, b) = l.split_once('-').unwrap_or((l, ""));
+            let (a, b) = l.split_once('-').unwrap_or((l, if l == NOT_CHECKED { "none" } else { "" }));
             let _ = write!(o, " fo:language=\"{}\"", xml_escape(a));
             if !b.is_empty() {
                 let _ = write!(o, " fo:country=\"{}\"", xml_escape(b));
@@ -1181,7 +1181,8 @@ impl OdtWriter<'_> {
                     let (st, attrs) = self.frame(c.anchor.as_ref(), " draw:ole-draw-aspect=\"1\"");
                     let n = self.next_frame;
                     self.next_frame += 1;
-                    let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Gráfico{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{n}\">{}</draw:frame>", pt(c.width), pt(c.height), super::charts::object(k, &c.description));
+                    let z = self.z_index(c.anchor.as_ref(), n);
+                    let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Gráfico{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\">{}</draw:frame>", pt(c.width), pt(c.height), super::charts::object(k, &c.description));
                 }
                 Ins::Formula(f) => {
                     let st = self.autos_c.set("graphic", "fr", None, "", super::formulas::STYLE);
@@ -1276,6 +1277,10 @@ impl OdtWriter<'_> {
         let st = self.pool().set("graphic", "fr", None, "", &format!("<style:graphic-properties {props}{extra}/>"));
         (st, attrs)
     }
+    /// Place of a floating object among those that overlap it; `n` if nothing says it.
+    fn z_index(&self, a: Option<&Anchor>, n: u32) -> u32 {
+        a.and_then(|a| a.depth).map_or(n, |z| self.d.depths.range(..z).count() as u32)
+    }
     /// Properties and attributes that say where something goes.
     fn placement(anchor: Option<&Anchor>) -> (String, String) {
         match anchor {
@@ -1331,7 +1336,8 @@ impl OdtWriter<'_> {
         let (st, attrs) = self.frame(im.anchor.as_ref(), if im.washout { " draw:color-mode=\"watermark\"" } else { "" });
         let n = self.next_frame;
         self.next_frame += 1;
-        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Imagen{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{n}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
+        let z = self.z_index(im.anchor.as_ref(), n);
+        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Imagen{n}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\"><draw:image xlink:href=\"{}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"/>", pt(im.width), pt(im.height), xml_escape(&path));
         if !im.description.is_empty() {
             let _ = write!(o, "<svg:desc>{}</svg:desc>", xml_escape(&im.description));
         }
@@ -1358,7 +1364,8 @@ impl OdtWriter<'_> {
         let st = self.pool().set("graphic", "fr", Some("Frame"), "", &format!("<style:graphic-properties {props}{extra}/>"));
         let n = self.next_frame;
         self.next_frame += 1;
-        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Cuadro{n}\"{attrs} svg:width=\"{}\" draw:z-index=\"{n}\"><draw:text-box fo:min-height=\"{}\">", pt(c.width), pt(c.height));
+        let z = self.z_index(c.anchor.as_ref(), n);
+        let _ = write!(o, "<draw:frame draw:style-name=\"{st}\" draw:name=\"Cuadro{n}\"{attrs} svg:width=\"{}\" draw:z-index=\"{z}\"><draw:text-box fo:min-height=\"{}\">", pt(c.width), pt(c.height));
         let saved = (self.master_page.take(), self.brk.take());
         let mut b = String::new();
         self.blocks(&c.blocks, &mut b);
@@ -1387,6 +1394,7 @@ impl OdtWriter<'_> {
         let ps = self.pool().set("paragraph", "P", None, "", &format!("<style:text-properties{t} fo:font-size=\"1pt\"/>"));
         let n = self.next_frame;
         self.next_frame += 1;
+        let z = self.z_index(r.anchor.as_ref(), n);
         let name = if r.watermark { format!("PowerPlusWaterMarkObject{n}") } else { format!("Rotulo{n}") };
         if r.rotation.abs() > 0.01 {
             // Turned about its centre: the position goes in the transformation, from the text area.
@@ -1413,7 +1421,7 @@ impl OdtWriter<'_> {
         }
         let _ = write!(
             o,
-            "<draw:custom-shape draw:style-name=\"{st}\" draw:name=\"{name}\" draw:text-style-name=\"{ps}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{n}\"><text:p text:style-name=\"{ps}\">{}</text:p>",
+            "<draw:custom-shape draw:style-name=\"{st}\" draw:name=\"{name}\" draw:text-style-name=\"{ps}\"{attrs} svg:width=\"{}\" svg:height=\"{}\" draw:z-index=\"{z}\"><text:p text:style-name=\"{ps}\">{}</text:p>",
             pt(r.width),
             pt(r.height),
             xml_escape(&r.text)

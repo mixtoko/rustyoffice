@@ -1,0 +1,271 @@
+//! Whole cells, paragraphs, objects and the rest of the everyday tools, from the interface.
+use super::super::tests::Bench;
+use super::tools::Tool;
+use super::tools_tests::{accept, bench, set, texts, vw};
+use super::*;
+use document::edit::{Depth, TablePart};
+
+fn run(b: &mut Bench, t: Tool) {
+    b.app.writer_layout_cmd(Am::Tool(t));
+    b.paint();
+}
+fn write(b: &mut Bench, s: &str) {
+    for c in s.chars() {
+        let k = if c == '\n' { Key::Enter } else { Key::Char(c) };
+        b.app.key(k, Mods::default(), (c != '\n').then(|| c.to_string()).as_deref());
+    }
+    b.paint();
+}
+/// A 3 × 3 table with a letter in each cell, and the cursor in the last one.
+fn table() -> Bench {
+    let mut b = bench("");
+    b.app.make(Action::Table(3, 3));
+    for (i, c) in "abcdefghi".chars().enumerate() {
+        if i > 0 {
+            b.app.key(Key::Tab, Mods::default(), None);
+        }
+        write(&mut b, &c.to_string());
+    }
+    b
+}
+fn letters(b: &mut Bench) -> String {
+    texts(b).concat()
+}
+
+#[test]
+fn whole_cells() {
+    let mut b = table();
+    run(&mut b, Tool::Select(TablePart::Column));
+    assert_eq!(vw(&mut b).copy(), "c\nf\ni");
+    assert_eq!(vw(&mut b).word_count().as_deref(), Some("3 palabras y 3 caracteres elegidos, de 9 palabras"));
+    // Only what was chosen gets the format, and only that is erased.
+    b.app.make(Action::Bold);
+    let bold = |b: &mut Bench| {
+        let mut s = String::new();
+        document::paragraphs(&vw(b).document().unwrap().sections[0].blocks, &mut |p| p.chunks.iter().filter(|c| c.prop.bold).for_each(|_| s += &p.text()));
+        s
+    };
+    assert_eq!(bold(&mut b), "cfi");
+    b.app.key(Key::Delete, Mods::default(), None);
+    assert_eq!(letters(&mut b), "abdegh");
+    b.app.make(Action::Undo);
+    run(&mut b, Tool::Select(TablePart::Row));
+    assert_eq!(vw(&mut b).copy(), "g\th\ti");
+    run(&mut b, Tool::Select(TablePart::Table));
+    assert_eq!(vw(&mut b).copy(), "a\tb\tc\nd\te\tf\ng\th\ti");
+}
+
+#[test]
+fn a_drag_over_a_column_marks_it_alone() {
+    let mut b = table();
+    let at = |b: &mut Bench, c: &str| {
+        let v = vw(b);
+        let t = v.pages[0].texts.iter().find(|t| &*t.shape.text == c).unwrap();
+        let r = v.to_screen(0, [t.x, t.y, t.w, t.h]);
+        (r[0] + 1., r[1] + r[3] / 2.)
+    };
+    let (from, to, out) = (at(&mut b, "b"), at(&mut b, "h"), at(&mut b, "d"));
+    b.app.press(from.0, from.1, Mods::default(), 1);
+    b.app.move_to(to.0, to.1);
+    b.app.release(to.0, to.1);
+    let v = vw(&mut b);
+    assert_eq!(v.copy(), "b\ne\nh");
+    assert!(v.in_selection(from.0, from.1) && !v.in_selection(out.0, out.1));
+}
+
+#[test]
+fn rows_and_columns_at_once() {
+    let mut b = table();
+    run(&mut b, Tool::InsertMany);
+    set(&mut b, 1, "x");
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().unwrap().error.is_some());
+    set(&mut b, 1, "4");
+    accept(&mut b);
+    assert_eq!(texts(&mut b).len(), 7 * 3 + 1);
+    let widths = |b: &mut Bench| {
+        let p = vw(b).cursor_pos().unwrap().p;
+        vw(b).table_measures(p).unwrap().0
+    };
+    let before = widths(&mut b);
+    run(&mut b, Tool::FitColumns);
+    let after = widths(&mut b);
+    assert!(after.iter().zip(&before).all(|(a, b)| a < b), "{after:?} {before:?}");
+    // Its text still fits in one line.
+    let v = vw(&mut b);
+    assert_eq!(v.pages[0].texts.iter().filter(|t| "abcdefghi".contains(&*t.shape.text) && !t.shape.text.is_empty()).count(), 9);
+}
+
+#[test]
+fn paragraphs_moved_and_sorted() {
+    let mut b = bench("");
+    write(&mut b, "zeta\nalfa\nbeta");
+    let up = Mods { ctrl: true, alt: true, ..Default::default() };
+    b.app.key(Key::Up, up, None);
+    assert_eq!(texts(&mut b), ["zeta", "beta", "alfa"].map(|s| s.to_string()));
+    b.app.key(Key::Down, up, None);
+    b.app.make(Action::All);
+    run(&mut b, Tool::SortText);
+    accept(&mut b);
+    assert_eq!(texts(&mut b), ["alfa", "beta", "zeta"].map(|s| s.to_string()));
+    b.app.make(Action::Undo);
+    assert_eq!(texts(&mut b)[0], "zeta");
+    b.app.make(Action::All);
+    run(&mut b, Tool::Spacing(true));
+    let p = vw(&mut b).document().unwrap().sections[0].blocks.len();
+    assert_eq!(p, 3);
+}
+
+fn correcting() -> Bench {
+    let mut b = bench("");
+    b.app.spell.autocorrect = true;
+    b
+}
+#[test]
+fn lists_and_lines_while_typing() {
+    let mut b = correcting();
+    write(&mut b, "- pan");
+    assert_eq!(texts(&mut b), ["pan"]);
+    assert!(vw(&mut b).in_list());
+    // One step takes the list away and leaves what was typed.
+    b.app.make(Action::Undo);
+    b.app.make(Action::Undo);
+    assert_eq!(texts(&mut b), ["- "]);
+    let mut b = correcting();
+    write(&mut b, "1. uno\n");
+    assert!(vw(&mut b).in_list());
+    let mut b = correcting();
+    write(&mut b, "---\nhola");
+    assert_eq!(texts(&mut b), ["", "hola"]);
+    let mut b = correcting();
+    b.app.spell.auto.rules.lists = false;
+    write(&mut b, "- pan");
+    assert!(!vw(&mut b).in_list());
+}
+
+#[test]
+fn language_of_a_text() {
+    let mut b = bench("good morning");
+    let lang = |b: &mut Bench| vw(b).document().map(|d| match &d.sections[0].blocks[0] {
+        document::Block::Paragraph(p) => p.chunks[0].prop.lang,
+        _ => 0,
+    }).unwrap();
+    run(&mut b, Tool::Language(1));
+    assert_eq!(lang(&mut b), document::lang::NO_PROOFING);
+    run(&mut b, Tool::LanguageMenu);
+    let order = match &b.app.menu.as_ref().unwrap().what {
+        bar::List::Options(v) => v.iter().find(|o| o.text.contains("Reino Unido")).unwrap().order,
+        _ => None,
+    };
+    b.app.make(order.unwrap());
+    assert_eq!(document::lang::name(lang(&mut b)).as_deref(), Some("en-GB"));
+}
+
+#[test]
+fn page_and_words() {
+    let mut b = bench("uno dos");
+    b.app.make(Action::PageBreak);
+    write(&mut b, "tres");
+    run(&mut b, Tool::GoToPage);
+    set(&mut b, 0, "9");
+    b.app.writer_layout_cmd(Am::Accept);
+    assert!(b.app.writer_layout.dialog.as_ref().unwrap().error.is_some());
+    set(&mut b, 0, "1");
+    accept(&mut b);
+    assert_eq!(vw(&mut b).page_here(), 0);
+    let s = vw(&mut b).statistics().unwrap();
+    assert_eq!((s.all[0], s.all[2], s.pages, s.chosen), (3, 10, 2, None));
+    run(&mut b, Tool::WordCount);
+    assert!(b.app.dialog.is_some());
+}
+
+#[test]
+fn pictures_and_objects() {
+    let d = testdir::TempDir::new("everyday");
+    let file = |n: &str, w: u32, h: u32| {
+        let p = d.join(n);
+        let mut im = image::RgbImage::from_pixel(w, h, image::Rgb([0, 0, 255]));
+        im.put_pixel(0, 0, image::Rgb([255, 0, 0]));
+        im.save(&p).unwrap();
+        p
+    };
+    let (one, two) = (file("one.png", 40, 20), file("two.png", 20, 40));
+    let mut b = bench("");
+    let tab = b.app.tabs[0].id;
+    b.app.set_image(tab, one);
+    b.paint();
+    let pick = |b: &mut Bench| {
+        let r = vw(b).pages[0].objects[0].bbox;
+        let r = vw(b).to_screen(0, r);
+        assert!(b.app.object_menu(r[0] + r[2] / 2., r[1] + r[3] / 2.));
+        r
+    };
+    let r = pick(&mut b);
+    // The file chosen takes the place of the picture; the next one goes in as another.
+    assert_eq!(b.app.writer_layout_cmd(Am::Tool(Tool::ReplacePicture)), Some(WindowCommand::Image(tab)));
+    b.app.set_image(tab, two);
+    b.paint();
+    assert_eq!(vw(&mut b).pages[0].objects.len(), 1);
+    let n = pick(&mut b);
+    assert!((n[2] - r[2]).abs() < 1. && n[3] > r[3] * 3., "{r:?} {n:?}");
+    run(&mut b, Tool::Flip(false));
+    pick(&mut b);
+    let Some(WindowCommand::SaveAs { purpose, name, .. }) = b.app.writer_layout_cmd(Am::Tool(Tool::SavePicture)) else { panic!("no name is asked for") };
+    assert!(name.ends_with(".png"));
+    let out = d.join("out.png");
+    b.app.handle_event(purpose.answer(tab, Some(out.clone())));
+    let im = image::open(&out).unwrap().into_rgb8();
+    assert_eq!((im.dimensions(), im.get_pixel(19, 0).0, im.get_pixel(0, 0).0), ((20, 40), [255, 0, 0], [0, 0, 255]));
+    // In the line there is no order.
+    let has = |b: &Bench, a: Tool| matches!(&b.app.menu.as_ref().unwrap().what, bar::List::Options(v) if v.iter().any(|o| o.order == Some(Action::WriterLayout(Am::Tool(a)))));
+    pick(&mut b);
+    assert!(has(&b, Tool::Flip(true)) && !has(&b, Tool::OrderMenu));
+    b.app.writer_layout_cmd(Am::Wrap(1));
+    b.paint();
+    pick(&mut b);
+    assert!(has(&b, Tool::OrderMenu));
+    run(&mut b, Tool::Order(Depth::Front));
+}
+
+#[test]
+fn comments_and_changes() {
+    let mut b = bench("uno dos tres");
+    let s = vw(&mut b).editor().unwrap().start();
+    b.app.edit_word(|e, _| e.set_comment((s, document::edit::TextPos { i: 3, ..s }), "nota"));
+    b.paint();
+    assert_eq!(vw(&mut b).balloons().len(), 1);
+    run(&mut b, Tool::HideComments);
+    assert!(vw(&mut b).balloons().is_empty());
+    run(&mut b, Tool::HideComments);
+    assert_eq!(vw(&mut b).balloons().len(), 1);
+    run(&mut b, Tool::DeleteComments);
+    assert!(vw(&mut b).document().unwrap().comments.is_empty());
+    b.app.make(Action::Writer(crate::ui::writer::Extra::Track));
+    for at in [7, 3] {
+        b.app.edit_word(|e, _| e.write((document::edit::TextPos { i: at, ..s }, document::edit::TextPos { i: at, ..s }), "X", &[]));
+    }
+    vw(&mut b).go_to_pos((document::edit::TextPos { i: 4, ..s }, document::edit::TextPos { i: 4, ..s }));
+    run(&mut b, Tool::DecideNext(true));
+    let v = vw(&mut b);
+    assert!(v.cursor_pos().unwrap().i >= 8, "{:?}", v.cursor_pos());
+}
+
+#[test]
+fn style_from_the_selection() {
+    let mut b = bench("uno");
+    b.app.make(Action::Keys(crate::ui::keys::Do::Heading(1)));
+    b.app.make(Action::All);
+    b.app.make(Action::SetSize(400));
+    b.app.toggle_styles();
+    b.paint();
+    assert!(b.app.areas.iter().any(|z| z.1 == Action::WriterLayout(Am::Tool(Tool::UpdateStyle))));
+    run(&mut b, Tool::UpdateStyle);
+    let end = vw(&mut b).editor().unwrap().final_();
+    vw(&mut b).go_to_pos((end, end));
+    b.app.key(Key::Enter, Mods::default(), None);
+    write(&mut b, "dos");
+    b.app.make(Action::Keys(crate::ui::keys::Do::Heading(1)));
+    let mut sizes = vec![];
+    document::paragraphs(&vw(&mut b).document().unwrap().sections[0].blocks, &mut |p| sizes.extend(p.chunks.first().map(|c| c.prop.size)));
+    assert_eq!(sizes, [40., 40.]);
+}

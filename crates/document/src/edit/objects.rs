@@ -78,10 +78,10 @@ pub(super) fn frame_mut(d: &mut Elem) -> Option<&mut Elem> {
 pub(super) fn figure(m: &Elem) -> Option<&Elem> {
     m.child("graphic")?.child("graphicData")?.elems().next()
 }
-fn figure_mut(m: &mut Elem) -> Option<&mut Elem> {
+pub(super) fn figure_mut(m: &mut Elem) -> Option<&mut Elem> {
     m.child_mut("graphic")?.child_mut("graphicData")?.elems_mut().next()
 }
-fn sppr_mut(f: &mut Elem) -> Option<&mut Elem> {
+pub(super) fn sppr_mut(f: &mut Elem) -> Option<&mut Elem> {
     f.elems_mut().find(|x| x.is("spPr") || x.is("grpSpPr"))
 }
 fn wrapper_of(m: &Elem) -> Wrapper {
@@ -441,6 +441,13 @@ impl Editor {
             }
             let b = f.child_mut("blipFill").and_then(|b| b.child_mut("blip")).ok_or("imagen no válida")?;
             b.set_attr("r:embed", &rel);
+            // The drawing it came from is no longer what is shown.
+            if let Some(l) = b.child_mut("extLst") {
+                l.children.retain(|h| !matches!(h, Child::E(x) if x.child("svgBlip").is_some()));
+            }
+            if b.child("extLst").is_some_and(|l| l.elems().next().is_none()) {
+                b.remove("extLst");
+            }
             Ok(())
         })
     }

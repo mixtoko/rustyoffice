@@ -226,3 +226,67 @@ fn fontwork_goes_and_comes_back() {
     let w = odt_read::read(&odt("", autos, mark, "")).unwrap();
     assert!(figures(&w).is_empty());
 }
+
+/// Which object goes over which, and the text that is not checked, there and back.
+#[test]
+fn depth_and_unchecked_text() {
+    use document::edit::{CharFormat, Depth, Editor, NewShape, ShapeKind, TextPos};
+    let mut e = Editor::blank();
+    let s = e.start();
+    let (_, end) = e.write((s, s), "ls -la y texto", &[]).unwrap();
+    e.format_value((e.start(), TextPos { i: 6, ..end }), &[CharFormat::Language("zxx".into())]).unwrap();
+    for fill in 1..=3 {
+        let s = (e.start(), e.start());
+        e.insert_shape(s, &NewShape { kind: ShapeKind::Rectangle, fill: Some(fill), shape_outline: None, text: String::new(), width: 50., height: 50., x: Some(100.), y: 0. }).unwrap();
+    }
+    // Where the objects of a paragraph are, and how deep.
+    fn objects(p: &document::Paragraph) -> Vec<(TextPos, u32)> {
+        let (mut v, mut i) = (vec![], 0);
+        for c in &p.chunks {
+            if let document::RunContent::Object(o) = &c.content {
+                v.push((TextPos { p: p.id, i }, o.anchor.as_ref().unwrap().depth));
+            }
+            i += c.content.len() as u32;
+        }
+        v
+    }
+    // Colours from the one behind to the one in front.
+    fn order(e: &Editor) -> Vec<u32> {
+        let mut v = vec![];
+        document::paragraphs(&e.doc.sections[0].blocks, &mut |p| {
+            for (at, c) in objects(p) {
+                let id = e.object_at(at).unwrap();
+                v.push((c, e.object_info(id).unwrap().fill.unwrap()));
+            }
+        });
+        v.sort();
+        v.into_iter().map(|x| x.1).collect()
+    }
+    fn unchecked(e: &Editor) -> String {
+        let mut s = String::new();
+        document::paragraphs(&e.doc.sections[0].blocks, &mut |p| {
+            for c in p.chunks.iter().filter(|c| c.prop.lang == document::lang::NO_PROOFING) {
+                if let document::RunContent::Text(t) = &c.content {
+                    s += t;
+                }
+            }
+        });
+        s
+    }
+    let mut first = 0;
+    document::paragraphs(&e.doc.sections[0].blocks, &mut |p| {
+        for (at, _) in objects(p) {
+            let id = e.object_at(at).unwrap();
+            if e.object_info(id).unwrap().fill == Some(1) {
+                first = id;
+            }
+        }
+    });
+    let s = (e.start(), e.start());
+    e.object_depth(s, first, Depth::Front).unwrap();
+    assert_eq!((order(&e), unchecked(&e).as_str()), (vec![2, 3, 1], "ls -la"));
+    let o = from_docx(&e.bytes().unwrap()).unwrap().bytes;
+    well_formed(&o);
+    let back = Editor::new(to_docx(&o).unwrap().bytes).unwrap();
+    assert_eq!((order(&back), unchecked(&back).as_str()), (vec![2, 3, 1], "ls -la"));
+}
