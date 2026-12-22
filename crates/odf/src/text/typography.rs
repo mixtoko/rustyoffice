@@ -30,7 +30,7 @@ pub struct LineNumbering {
 fn tw(v: f32) -> i64 {
     (v * 20.).round() as i64
 }
-fn twips(s: &str) -> Option<f32> {
+pub(super) fn twips(s: &str) -> Option<f32> {
     s.parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| v / 20.)
 }
 fn on(x: &E) -> bool {
@@ -47,6 +47,7 @@ pub fn docx_paragraph(x: &E, r: &mut PropP) {
             let distance = x.attr("w:hSpace").and_then(twips).unwrap_or(0.).clamp(0., 200.);
             r.drop_cap = Some(DropCap { lines, letters: 0, distance });
         }
+        "w:framePr" => r.frame = super::frames::read(x).map(Box::new),
         "w:suppressAutoHyphens" => r.hyphenate = Some(!on(x)),
         "w:suppressLineNumbers" => r.line_numbers = Some(!on(x)),
         _ => {}

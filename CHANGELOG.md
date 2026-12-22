@@ -122,6 +122,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Conditional text in letters: one text or another depending on the data of each record (Insert > Fields > Conditional Text…). Word's `IF` fields, also one inside another, are now followed when merging; in ODT they are LibreOffice's conditional text. Conditions that Word does not have are kept as they are.
 - Deleting a field that has others in its instruction no longer leaves their text behind.
 - Citations and bibliography in ISO 690 (first element and date), MLA (9th edition), Chicago (author-date, 18th edition) and Harvard (Anglia), besides APA and IEEE. Documents of Word that use them are now updated instead of left as they were, and ODT keeps the style.
+- Frames of Word (`w:framePr`: the address of a letter or an envelope, the page number of a header) are drawn where they say, with the text around them, instead of among the paragraphs, and are saved in ODT as text boxes.
+- The page styles of an ODT keep their names when it is saved, instead of becoming «Standard».
 - Works of the same author and year are told apart with a letter (2021a, 2021b), also in APA.
 - The alternative text of a group of shapes is kept when an ODT is opened, and a heading of a list marked as having no number has none.
 - Saving a DOCX as ODT says when the data other programs keep in it (`customXml`) stays out.
@@ -154,7 +156,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - A column break leaves what follows in another paragraph, so a heading after it does not take the text before it too.
 - Pictures, tables and charts are inserted as wide as their column at most, and never taller than the page.
 - Accepting the page format without changes no longer modifies the document.
-- Citations in a style that RustyWriter does not write (MLA, Chicago…) stay as they are when the document is updated with F9, and
+- Citations in a style that RustyWriter does not write (GOST, Turabian…) stay as they are when the document is updated with F9, and
   the style of the document is kept. They were rewritten in APA.
 - Typing in a paragraph with footnotes, in a table with them or in the text of a footnote takes about ten times less in a document
   of 300 pages, and so does Enter in a cell or a footnote.
