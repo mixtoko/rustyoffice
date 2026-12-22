@@ -131,6 +131,8 @@ struct Xlsx {
     used_dxfs: Vec<usize>,
     /// How many shapes have been written.
     shapes: usize,
+    /// Sheets with controls.
+    controls: usize,
     diagrams: ooxml::smartart::Budget,
 }
 
@@ -1082,13 +1084,37 @@ impl Xlsx {
             cols.push((a - 1, z.min(MAX_COLS), width, c.attr("hidden").is_some_and(|h| h == "1" || h == "true"), c.num("style").unwrap_or(0)));
         }
         cols.light_sort_by_key(|c| c.0);
+        let mut shapes = String::new();
         if let Some(drawing) = w.child("drawing").and_then(|x| x.rel("id")).and_then(|i| rels.get(i)) {
             let path = drawing.target.clone();
             let heights = row_heights(&b[begin..end], default_height, default_hidden);
-            let shapes = self.drawing(q, &path, name, &mut d.frames, &cols, default_width_pt, &heights);
-            if !shapes.is_empty() {
-                t.push_str(&format!("<table:shapes>{shapes}</table:shapes>"));
+            shapes = self.drawing(q, &path, name, &mut d.frames, &cols, default_width_pt, &heights);
+        }
+        if let Some(r) = w.child("legacyDrawing").and_then(|x| x.rel("id")).and_then(|i| rels.get(i)).filter(|r| !r.external) {
+            let mut v = ooxml::form_controls::read(q, &r.target, &rels, w.child("controls")).unwrap_or_default();
+            if !v.is_empty() {
+                let heights = row_heights(&b[begin..end], default_height, default_hidden);
+                self.controls += 1;
+                let id = format!("control{}", self.controls);
+                t.push_str(&super::controls::forms(&mut v, name, &id));
+                for (i, c) in v.iter().enumerate() {
+                    let corner = |k: usize| {
+                        let (col, row) = (c.anchor[k].min(MAX_COLS - 1), c.anchor[k + 2].min(MAX_ROWS - 1));
+                        (row, col, c.anchor[k + 1].min(10_000) as f64 * 0.75, c.anchor[k + 3].min(10_000) as f64 * 0.75)
+                    };
+                    let (a, z) = (corner(0), corner(4));
+                    let place = |p: (u32, u32, f64, f64)| (column_left(&cols, default_width_pt, p.1) + p.2, heights.top(p.0) + p.3);
+                    let (p, u) = (place(a), place(z));
+                    d.frames.entry((a.0, a.1)).or_default().push_str(&format!(
+                        "<draw:control table:end-cell-address=\"{}\" table:end-x=\"{}\" table:end-y=\"{}\" draw:z-index=\"{}\" draw:name=\"{id}_{n}\" draw:control=\"{id}_{n}\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\"/>",
+                        escaped(&dir(name, z.0, z.1)), cm(z.2), cm(z.3), 10_000 + i, cm((u.0 - p.0).max(1.)), cm((u.1 - p.1).max(1.)), cm(a.2), cm(a.3),
+                        n = i + 1
+                    ));
+                }
             }
+        }
+        if !shapes.is_empty() {
+            t.push_str(&format!("<table:shapes>{shapes}</table:shapes>"));
         }
         let mut outline: Vec<super::outline::Stretch> = w
             .child("cols")
@@ -2044,20 +2070,7 @@ impl Xlsx {
     fn drawing(&mut self, q: &mut Package, path: &str, sheet: &str, frames: &mut BTreeMap<(u32, u32), String>, cols: &[(u32, u32, f64, bool, usize)], default_width_pt: f64, heights: &RowHeights) -> String {
         let Ok(n) = q.xml(path) else { return String::new() };
         let rels = q.relationships(path);
-        let x_col = |c: u32| -> f64 {
-            let mut x = 0.;
-            let mut done = 0;
-            for (a, z, w, o, _) in cols {
-                if *a >= c {
-                    break;
-                }
-                x += a.saturating_sub(done) as f64 * default_width_pt;
-                let end = (*z).min(c);
-                x += (end - a) as f64 * if *o { 0. } else { *w };
-                done = end;
-            }
-            x + (c.saturating_sub(done)) as f64 * default_width_pt
-        };
+        let x_col = |c: u32| column_left(cols, default_width_pt, c);
         let mut o = String::new();
         for a in &n.children {
             let emu = |n: Option<&Node>, k: &str| n.and_then(|n| n.child(k)).and_then(|x| x.text.trim().parse::<f64>().ok()).filter(|v| v.is_finite()).unwrap_or(0.) / 12700.;
@@ -2308,7 +2321,7 @@ impl Xlsx {
     }
 
     fn write(mut self) -> ConvResult {
-        const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:tableooo=\"http://openoffice.org/2009/table\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:ro=\"urn:rustyoffice:odf\"";
+        const NS: &str = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:style=\"urn:oasis:names:tc:opendocument:xmlns:style:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\" xmlns:draw=\"urn:oasis:names:tc:opendocument:xmlns:drawing:1.0\" xmlns:fo=\"urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:number=\"urn:oasis:names:tc:opendocument:xmlns:datastyle:1.0\" xmlns:svg=\"urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0\" xmlns:of=\"urn:oasis:names:tc:opendocument:xmlns:of:1.2\" xmlns:tableooo=\"http://openoffice.org/2009/table\" xmlns:calcext=\"urn:org:documentfoundation:names:experimental:calc:xmlns:calcext:1.0\" xmlns:loext=\"urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0\" xmlns:ro=\"urn:rustyoffice:odf\" xmlns:form=\"urn:oasis:names:tc:opendocument:xmlns:form:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\"";
         const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
         let cells = self.cell_styles_xml();
         let font0 = self.fonts.first().cloned().unwrap_or_default();
@@ -2486,6 +2499,20 @@ impl Xlsx {
 
 /// Two heights closer than this, in points, are the same.
 const SAME_HEIGHT: f64 = 0.05;
+/// Where a column begins, in points. `cols`: first, last (from 1), width, hidden and style.
+fn column_left(cols: &[(u32, u32, f64, bool, usize)], default: f64, c: u32) -> f64 {
+    let (mut x, mut done) = (0., 0);
+    for (a, z, w, o, _) in cols {
+        if *a >= c {
+            break;
+        }
+        x += a.saturating_sub(done) as f64 * default;
+        let end = (*z).min(c);
+        x += end.saturating_sub(*a) as f64 * if *o { 0. } else { *w };
+        done = end;
+    }
+    x + (c.saturating_sub(done)) as f64 * default
+}
 /// Rows with a height of their own, to know where what floats falls.
 struct RowHeights {
     /// (row, its top, its height), sorted.

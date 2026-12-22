@@ -230,3 +230,22 @@ fn other_workbooks() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[path = "../src/sheets/controls_sample_tests.rs"]
+mod sample;
+/// LibreOffice finds in our ODS the controls of the sheet, with their cells, and writes them again.
+#[test]
+#[ignore]
+fn form_controls() {
+    use spreadsheet::controls::{Kind, State};
+    let lo = Lo::new("controls");
+    let ods = odf::sheets::from_xlsx(&sample::controls_sample()).unwrap().bytes;
+    let l = book(&odf::sheets::to_xlsx(&lo.convert(&ods, "ods", "ods")).unwrap().bytes);
+    let v = &l.sheets[0].controls;
+    let kinds: Vec<Kind> = v.iter().map(|c| c.kind).collect();
+    assert_eq!(kinds, [Kind::Check, Kind::Check, Kind::Radio, Kind::Radio, Kind::Button, Kind::Label, Kind::Group, Kind::Drop, Kind::List, Kind::Spin, Kind::Scroll]);
+    assert_eq!((0..4).map(|k| l.control_state(0, k)).collect::<Vec<_>>(), [State::On, State::Off, State::Off, State::On]);
+    assert_eq!(l.control_choice(0, &v[7]), 3);
+    assert_eq!(l.control_items(0, &v[8], 0, 9), ["uno", "dos", "tres"]);
+    assert_eq!((v[0].text.as_str(), v[10].value), ("Pagado & más", [5, 1, 10]));
+}

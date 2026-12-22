@@ -2977,6 +2977,8 @@ mod data_tools_tests;
 #[cfg(test)]
 mod books_tests;
 #[cfg(test)]
+mod controls_tests;
+#[cfg(test)]
 mod calc_tests;
 #[cfg(test)]
 mod cells_tests;
