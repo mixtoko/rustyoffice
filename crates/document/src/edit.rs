@@ -548,8 +548,20 @@ fn format_at(p: &Elem, f: &[Font], i: u32) -> Option<Elem> {
         // Preferably the one on the left.
         if i > *a && i <= a + x.len { 0 } else if i <= *a { (a - i) * 2 + 1 } else { (i - a - x.len) * 2 }
     });
-    if let Some((_, x)) = near {
+    if let Some((a, x)) = near {
         let c = path(p, x.id)?;
+        // What goes after a note mark looks like the text before it, not like the mark.
+        if i > a && p.at_path(&c).is_some_and(|e| matches!(e.local(), "footnoteReference" | "endnoteReference")) {
+            if a > 0 {
+                return format_at(p, f, a);
+            }
+            return p.at_path(&c[..c.len() - 1])?.child("rPr").map(|r| {
+                let mut r = clean_rpr(r);
+                r.remove("vertAlign");
+                r.remove("rStyle");
+                r
+            });
+        }
         return p.at_path(&c[..c.len() - 1])?.child("rPr").map(clean_rpr);
     }
     p.child("pPr")?.child("rPr").map(clean_rpr)
@@ -1653,6 +1665,11 @@ impl Editor {
                 return self.paragraphs_with((s, s), &ParaFormat::List(None));
             }
             // Going back from the top of a page removes the break first.
+            let before = self.neighbor(s.p, -1).filter(|_| d < 0 && self.in_body(s.p));
+            if let Some(q) = before.filter(|q| self.logical(*q).ends_with('\u{c}')) {
+                let n = self.len(q);
+                return self.step((s, s), false, |e| e.delete_sel((TextPos { p: q, i: n - 1 }, TextPos { p: q, i: n })).map(|_| (s, s)));
+            }
             if d < 0 && self.place(s.p)?.2.child("pPr").and_then(|q| q.child("pageBreakBefore")).is_some_and(|x| !matches!(x.attr("val").as_deref(), Some("0" | "false" | "off"))) {
                 return self.step((s, s), false, |e| {
                     let (pp, i, mut x) = e.place(s.p)?;
@@ -1774,8 +1791,8 @@ impl Editor {
         }
         self.split_into(sel, false)
     }
-    /// Page break: what follows the cursor becomes a paragraph of its own at the top of the next page, so that its
-    /// style and format do not reach what stays before. Inside a table, a break in the text.
+    /// Page break: it ends its paragraph, and what follows the cursor is another at the top of the next page, so that
+    /// its style and format do not reach what stays before. Inside a table, a break in the text.
     pub fn page_break(&mut self, sel: Selection) -> R<Selection> {
         if !self.in_body(sel.1.p) || self.in_table(sel.0.p) || self.in_table(sel.1.p) || self.typing_form(sel.1, true).is_some() {
             return self.write(sel, "\u{c}", &[]);
@@ -1786,12 +1803,25 @@ impl Editor {
         self.step(sel, false, |e| {
             let a = e.delete_sel(sel)?;
             e.reread()?;
+            let mut at = a.i;
+            if page {
+                let f = e.fonts(a.p);
+                let (pp, i, mut x) = e.place(a.p)?;
+                e.insert_at(&mut x, &f, a.i, "\u{c}");
+                e.set_paragraph(pp, i, x);
+                e.reread()?;
+                at += 1;
+            }
             let f = e.fonts(a.p);
             let style = e.paragraph(a.p).map(|p| p.prop.style.clone()).unwrap_or_default();
             let (pp, i, mut x) = e.place(a.p)?;
-            let mut d = e.split_at_pos(&mut x, &f, a.i);
+            let mut d = e.split_at_pos(&mut x, &f, at);
+            // The break alone before a heading or a list is neither.
+            if page && a.i == 0 {
+                x.remove("pPr");
+            }
             // After a heading, normal text follows.
-            if a.i > 0 && a.i >= len(&f) {
+            if a.i > 0 && at >= len(&f) {
                 if let Some(next) = e.next_style(&style) {
                     let sect_pr = d.child("pPr").and_then(|p| p.child("sectPr")).cloned();
                     d.remove("pPr");
@@ -1800,16 +1830,6 @@ impl Editor {
                     q.children.push(Child::E(s));
                     q.children.extend(sect_pr.map(Child::E));
                     d.children.insert(0, Child::E(q));
-                }
-            }
-            if page {
-                if d.child("pPr").is_none() {
-                    let q = e.e("pPr", &[]);
-                    d.children.insert(0, Child::E(q));
-                }
-                let y = e.e("pageBreakBefore", &[]);
-                if let Some(q) = d.child_mut("pPr") {
-                    insert(q, y, PPR_ORDER);
                 }
             }
             let s = TextPos { p: d.id, i: 0 };

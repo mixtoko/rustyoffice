@@ -28,6 +28,12 @@ impl Editor {
                     f.push(x);
                 }
             }
+            if t.raised != 0 {
+                f.push(CharFormat::Position(t.raised));
+            }
+            if t.code {
+                f.push(CharFormat::Font("Courier New".into()));
+            }
             if t.link.is_some() {
                 f.extend([CharFormat::Color(Some(0x0563C1)), CharFormat::Underline(true)]);
             }
@@ -69,7 +75,7 @@ impl Editor {
             b
         });
         let mut titles: [Option<String>; 3] = Default::default();
-        let mut lists: [Option<i64>; 2] = [None, None];
+        let mut lists = HashMap::new();
         let mut elems = vec![];
         for b in &v {
             match b {
@@ -86,13 +92,14 @@ impl Editor {
                             q.children.push(Child::E(s));
                         }
                     }
-                    if let Some(num) = list {
-                        let k = *num as usize;
-                        if lists[k].is_none() {
-                            lists[k] = self.list(*num, None).ok();
+                    if let Some(l) = list {
+                        // Bullets are all one list; each numbered list starts again.
+                        let k = (l.numbered, if l.numbered { l.index } else { 0 });
+                        if !lists.contains_key(&k) {
+                            lists.insert(k, self.list(l.numbered, None).ok());
                         }
-                        if let Some(n) = lists[k] {
-                            let x = self.xml(&format!("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"{n}\"/></w:numPr>"));
+                        if let Some(Some(n)) = lists.get(&k) {
+                            let x = self.xml(&format!("<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"{n}\"/></w:numPr>", l.level));
                             insert(&mut q, x, PPR_ORDER);
                         }
                     }

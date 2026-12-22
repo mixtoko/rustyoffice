@@ -304,6 +304,19 @@ fn leaving_the_header_goes_back_to_the_text() {
     });
 }
 #[test]
+fn escape_goes_from_a_note_to_its_mark() {
+    let mut b = bench("cuerpo");
+    b.app.key(Key::End, Mods { ctrl: true, ..Default::default() }, None);
+    b.app.make(Action::Writer(super::super::writer::Extra::Note(false)));
+    write(&mut b, "Fuente");
+    b.app.key(Key::Esc, Mods::default(), None);
+    write(&mut b, " sigue");
+    let v = vw(&mut b);
+    let e = v.editor().unwrap();
+    let s = v.current_selection().unwrap().1;
+    assert!(e.in_body(s.p) && e.paragraph(s.p).unwrap().text().ends_with(" sigue"));
+}
+#[test]
 fn the_cursor_and_its_page_follow_a_page_break() {
     let mut b = bench("");
     write(&mut b, "Portada");
@@ -320,4 +333,11 @@ fn the_cursor_and_its_page_follow_a_page_break() {
         r
     };
     assert_eq!(styles, [("Portada".to_string(), None), ("Uno".to_string(), Some(0))]);
+}
+#[test]
+fn a_pasted_heading_shows_its_style_by_name() {
+    let mut b = bench("");
+    b.app.paste_with("x", Some("<h2>Tema</h2>".into()));
+    b.paint();
+    assert_eq!(vw(&mut b).appearance().paragraph.as_deref(), Some("Título 2"));
 }

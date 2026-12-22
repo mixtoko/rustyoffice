@@ -432,7 +432,9 @@ impl WordView {
         if let Some(e) = &self.editing {
             a.can = e.ed.can();
             let k = a.paragraph.take().unwrap_or_default();
-            let name = e.styles.iter().find(|x| x.0 == k).map(|x| x.1.clone());
+            // A style just created by a caption or a paste is still in the list under its key.
+            let fresh = |x: &str| x.strip_prefix('+').zip(k.strip_prefix("Of")).is_some_and(|(n, id)| n.replace(' ', "") == id);
+            let name = e.styles.iter().find(|x| x.0 == k || fresh(&x.0)).map(|x| x.1.clone());
             a.paragraph = Some(name.unwrap_or(if k.is_empty() { "Normal".into() } else { k }));
         }
         a

@@ -227,7 +227,14 @@ impl App {
             Key::Esc if v.editing_story() => {
                 self.writer_op(super::writer::Extra::ExitHeaderFooter);
             }
-            Key::Esc => return false,
+            Key::Esc => {
+                // From a note, back to its mark in the text.
+                let Some(s) = v.current_selection().and_then(|s| v.editor()?.note_reference(s.1.p)) else { return false };
+                if let Some(v) = self.text_view() {
+                    v.go_to_pos((s, s));
+                }
+                return true;
+            }
             Key::Backspace | Key::Delete => {
                 let d = if k == Key::Backspace { -1 } else { 1 };
                 self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, d, m.ctrl) } else { e.delete(s) });

@@ -692,6 +692,10 @@ fn paste_html_and_export() {
     assert_eq!(v[0], "Antes Tema");
     assert!(v.contains(&"Texto fuerte y web".to_string()) && v.contains(&"uno".to_string()) && v.contains(&"x".to_string()), "{v:?}");
     assert!(v.last().unwrap().ends_with("después"));
+    let mut two = editor_with(&p(""));
+    two.paste_html((two.start(), two.start()), "<ol><li>a<ol><li>b</li></ol></li></ol><ol><li>c</li></ol>").unwrap();
+    let nums: Vec<_> = two.ids.iter().filter_map(|i| two.paragraph(*i)?.prop.num).collect();
+    assert_eq!((nums[0].1, nums[1].1, nums[0].0 == nums[1].0, nums[0].0 == nums[2].0), (0, 1, true, false));
     let txt = crate::export::plain_text(&e.doc);
     assert!(txt.contains("x\ty\n") && txt.contains("Texto fuerte y web\n"), "{txt}");
     let html = crate::export::html(&e.doc, "Prueba <1>");
@@ -1065,20 +1069,36 @@ fn format_and_drop_cap_are_one_step() {
     assert_eq!(xml(&mut e), was);
 }
 #[test]
+fn text_after_a_note_mark_is_not_raised() {
+    let mut e = editor_with(&p("uno"));
+    let at = pos_at(&e, 0, 3);
+    let s = e.insert_note((at, at), false).unwrap();
+    let back = e.note_reference(s.1.p).unwrap();
+    e.write((back, back), " dos", &[]).unwrap();
+    let x = xml(&mut e);
+    assert!(x.contains("> dos</w:t>") && x.matches("superscript").count() == 1, "{x}");
+}
+#[test]
 fn a_page_break_starts_a_paragraph() {
     let mut e = editor_with(&p("unodos"));
     let was = xml(&mut e);
     let at = pos_at(&e, 0, 3);
     let s = e.page_break((at, at)).unwrap();
-    assert_eq!(xml(&mut e).matches("<w:pageBreakBefore/>").count(), 1);
+    assert_eq!(xml(&mut e).matches("<w:br w:type=\"page\"/>").count(), 1);
     assert!(e.paragraph(s.1.p).unwrap().text() == "dos" && s.1.i == 0);
     // Going back removes the break first and joins the paragraphs after.
     let s = e.delete_forward(s.1, -1, false).unwrap();
-    assert!(!xml(&mut e).contains("pageBreakBefore"));
+    assert!(!xml(&mut e).contains("w:br "));
     e.delete_forward(s.1, -1, false).unwrap();
     assert_eq!(e.paragraph(pos_at(&e, 0, 0).p).unwrap().text(), "unodos");
     for _ in 0..3 {
         e.undo(false).unwrap();
     }
     assert_eq!(xml(&mut e), was);
+    // A table put there stays on the new page, and the break before a heading is not a heading.
+    let mut e = editor_with("<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/></w:pPr><w:r><w:t>uno</w:t></w:r></w:p>");
+    let at = pos_at(&e, 0, 0);
+    e.page_break((at, at)).unwrap();
+    let x = xml(&mut e);
+    assert!(x.find("w:br ").unwrap() < x.find("Heading1").unwrap() && x.matches("Heading1").count() == 1, "{x}");
 }
