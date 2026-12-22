@@ -71,12 +71,12 @@ pub fn read(x: &E) -> Option<Frame> {
 }
 
 /// The size of the text of a paragraph, for the width of a box that does not say it.
-fn text_size(p: &Paragraph, styles: &[Style], usual: f32) -> f32 {
+fn text_size(p: &Paragraph, by_id: &HashMap<&str, &Style>, usual: f32) -> f32 {
     let own = p.ins.iter().find_map(|i| if let Ins::Text { pc, .. } | Ins::Field { pc, .. } = i { pc.size } else { None });
     let mut at = p.style.as_deref();
     let mut size = own;
     for _ in 0..10 {
-        let Some(s) = at.filter(|_| size.is_none()).and_then(|n| styles.iter().find(|s| s.id == n && s.kind == StyleKind::Paragraph)) else { break };
+        let Some(s) = at.filter(|_| size.is_none()).and_then(|n| by_id.get(n)) else { break };
         size = s.pc.size;
         at = s.parent.as_deref();
     }
@@ -86,9 +86,14 @@ fn text_size(p: &Paragraph, styles: &[Style], usual: f32) -> f32 {
 /// Takes the frames of the text to boxes. `width` is that of the text of the page.
 pub fn join(v: &mut Vec<Block>, styles: &[Style], usual: f32, width: f32) {
     // Envelopes have it in the style.
+    let styled = styles.iter().any(|s| s.pp.frame.is_some());
+    if !styled && !v.iter().any(|b| matches!(b, Block::P(p) if p.pp.frame.is_some())) {
+        return;
+    }
+    // The first one of each name, if there are several.
+    let by_id: HashMap<&str, &Style> = styles.iter().rev().filter(|s| s.kind == StyleKind::Paragraph).map(|s| (s.id.as_str(), s)).collect();
     let mut in_styles: HashMap<&str, &Frame> = HashMap::new();
-    if styles.iter().any(|s| s.pp.frame.is_some()) {
-        let by_id: HashMap<&str, &Style> = styles.iter().filter(|s| s.kind == StyleKind::Paragraph).map(|s| (s.id.as_str(), s)).collect();
+    if styled {
         for s in by_id.values() {
             let mut at = Some(*s);
             for _ in 0..10 {
@@ -142,7 +147,7 @@ pub fn join(v: &mut Vec<Block>, styles: &[Style], usual: f32, width: f32) {
             (p.pp.frame, p.pp.page_break_before) = (None, None);
             if f.width.is_none() {
                 let letters = super::user_fields::shown(&p.ins).chars().count().min(1000) as f32;
-                most = most.max(letters * text_size(p, styles, usual) * 0.6 + p.pp.left.unwrap_or(0.).max(0.) + p.pp.right.unwrap_or(0.).max(0.));
+                most = most.max(letters * text_size(p, &by_id, usual) * 0.6 + p.pp.left.unwrap_or(0.).max(0.) + p.pp.right.unwrap_or(0.).max(0.));
                 // The width is only near: the text stays at the side the box is at.
                 if p.pp.align.is_none() {
                     p.pp.align = f.anchor.h_align.map(|a| [Align::Left, Align::Center, Align::Right][a as usize]);
@@ -160,4 +165,28 @@ pub fn join(v: &mut Vec<Block>, styles: &[Style], usual: f32, width: f32) {
         }
     }
     *v = out;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The width of a frame that does not say it comes from the size of its style, which is not
+    /// looked for among all of them each time.
+    #[test]
+    fn many_frames_and_styles() {
+        let n = 8000;
+        let size = |i: usize| Some(if i == n - 1 { 20. } else { 5. });
+        let styles: Vec<Style> = (0..n).map(|i| Style { id: format!("S{i}"), kind: StyleKind::Paragraph, pc: PropC { size: size(i), ..Default::default() }, name: String::new(), parent: None, next: None, pp: PropP::default(), list: None }).collect();
+        let frame = |x: f32| read(&super::super::dom::read(format!("<w:framePr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" w:x=\"{x}\"/>").as_bytes()).unwrap()).unwrap();
+        let two = [frame(0.), frame(20.)];
+        let text = || vec![Ins::Text { t: "abcdefghij".into(), style: None, pc: PropC::default() }];
+        let mut v: Vec<Block> = (0..n * 10).map(|i| Block::P(Paragraph { style: Some(format!("S{}", n - 1 - i % 2)), pp: PropP { frame: Some(Box::new(two[i % 2].clone())), ..Default::default() }, ins: text(), ..Default::default() })).collect();
+        let t = testdir::CpuTimer::start();
+        join(&mut v, &styles, 10., 400.);
+        assert!(t.elapsed().as_secs_f32() < 2., "{:?}", t.elapsed());
+        let [Block::P(p)] = &v[..] else { panic!("{}", v.len()) };
+        let widths: Vec<f32> = p.ins.iter().take(2).map(|i| if let Ins::TextBox(c) = i { c.width } else { 0. }).collect();
+        assert!(p.ins.len() == n * 10 && (widths[0] - 125.66).abs() < 0.1 && (widths[1] - 35.66).abs() < 0.1, "{widths:?}");
+    }
 }
