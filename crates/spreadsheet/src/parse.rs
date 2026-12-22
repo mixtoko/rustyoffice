@@ -39,6 +39,12 @@ pub(crate) fn signature(n: &str) -> Option<(usize, usize, char)> {
     }
 }
 
+/// A number of a formula. One too big for a cell (`1E399`) is the error it would give.
+fn number(n: &str, negative: bool) -> Option<Value> {
+    let x: f64 = n.parse().ok()?;
+    Some(if x.is_finite() { Value::Num(if negative { -x } else { x }) } else { Value::Error(crate::eval::NUM) })
+}
+
 struct Parser<'a> {
     v: Vec<Token<'a>>,
     i: usize,
@@ -190,7 +196,7 @@ impl<'a> Parser<'a> {
     fn constant(&mut self) -> Option<Value> {
         let neg = self.takes("-").is_some();
         let v = match self.v.get(self.i)? {
-            Token::Num(n) => Value::Num(n.parse::<f64>().ok()? * if neg { -1. } else { 1. }),
+            Token::Num(n) => number(n, neg)?,
             _ if neg => return None,
             Token::Str(s) => string(s)?,
             Token::Error(e) => Value::Error(crate::ERRORS.iter().position(|x| x.0.eq_ignore_ascii_case(e))? as u8),
@@ -225,7 +231,7 @@ impl<'a> Parser<'a> {
         let f = *self.v.get(self.i)?;
         self.i += 1;
         Some(match f {
-            Token::Num(n) => Expr::V(Value::Num(n.parse().ok()?)),
+            Token::Num(n) => Expr::V(number(n, false)?),
             Token::Str(s) => Expr::V(string(s)?),
             Token::Error(e) => {
                 let e = e.to_ascii_uppercase();
