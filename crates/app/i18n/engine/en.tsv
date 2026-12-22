@@ -1049,3 +1049,5 @@ algunas transiciones se cambian por un fundido	some transitions are replaced wit
 algunos efectos se pierden (reflejos, relieves, sombras interiores o imágenes en dos tonos)	some effects are lost (reflections, bevels, inner shadows or two-tone pictures)
 las líneas diagonales de las celdas se pierden	the diagonal lines of cells are lost
 hay imágenes que no se muestran: entre todas ocupan demasiado	some pictures are not shown: together they take up too much
+las animaciones no se leen	animations are not read
+algunas acciones de los enlaces se pierden (al pasar el ratón, macros, programas o pases personalizados)	some link actions are lost (on mouse over, macros, programs or custom shows)

@@ -224,10 +224,9 @@ pub fn fill(p: &Props, rgb: &dyn Fn(u32) -> Option<u32>, default: u32) -> String
     o + "</a:gradFill>"
 }
 
-/// Dash and, if the line is `open`, arrowheads of a line, which go after its fill in `a:ln`.
-pub fn line_ends(p: &Props, open: bool) -> String {
-    let mut o = String::new();
-    let dash = match p.get(0x1CE).unwrap_or(0) {
+/// The dash of a line, as `a:prstDash`.
+pub fn dash(kind: u32) -> String {
+    let dash = match kind {
         1 => "sysDash",
         2 => "sysDot",
         3 => "sysDashDot",
@@ -240,9 +239,12 @@ pub fn line_ends(p: &Props, open: bool) -> String {
         10 => "lgDashDotDot",
         _ => "",
     };
-    if !dash.is_empty() {
-        let _ = write!(o, "<a:prstDash val=\"{dash}\"/>");
-    }
+    if dash.is_empty() { String::new() } else { format!("<a:prstDash val=\"{dash}\"/>") }
+}
+/// Dash and, if the line is `open`, arrowheads of a line, which go after its fill in `a:ln`.
+pub fn line_ends(p: &Props, open: bool) -> String {
+    let mut o = String::new();
+    o.push_str(&dash(p.get(0x1CE).unwrap_or(0)));
     if !open {
         return o;
     }
