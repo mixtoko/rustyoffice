@@ -3953,6 +3953,27 @@ El formulario de «{}» se está guardando	The form of “{}” is being saved
 Si se cierra ahora, se pierde lo que has rellenado.	If you close it now, what you filled in is lost.
 Se cerrará cuando acabe de guardarse el formulario	It will close when the form has been saved
 El formulario no se ha guardado	The form has not been saved
+Campos de usuario y propiedades…	User fields and properties…
+Texto según una condición…	Conditional text…
+Campos de usuario y propiedades	User fields and properties
+Texto según una condición	Conditional text
+Campo de usuario	User field
+Condición	Condition
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	First choose the data in “Mail Merge…”, or create a user field
+Escribe el texto que tiene que salir	Type the text to show
+Este texto lleva otros campos dentro: aquí no se puede cambiar	This text has other fields inside: it cannot be changed here
+No hay nada con ese nombre	There is nothing with that name
+Nuevo…	New…
+Ponerlo en el texto	Insert it in the text
+Propiedad	Property
+Propiedad del documento	Document property
+Se guarda como	Kept as
+Si el campo	If the field
+Solo cambiar su valor	Only change its value
+Texto si no	Otherwise, text
+Texto si se cumple	Text if so
+Valor (nada: vacío)	Value (nothing: empty)
+es distinto de	is not equal to
 Empieza	Starts
 Al acabar la presentación	When the slide show ends
 Al pasar de diapositiva	When the slide changes

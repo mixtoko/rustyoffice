@@ -32,7 +32,7 @@ pub use header_text::HeaderText;
 mod citations;
 pub use references::{RefKind, RefShow, RefTarget, Updated};
 pub use contents::TocOptions;
-pub use citations::{Citation, CitationStyle, Source};
+pub use citations::{CITATION_STYLES, Citation, CitationStyle, Source};
 mod formulas;
 mod notes;
 mod paragraph;
@@ -66,6 +66,7 @@ mod hyphen_options;
 mod cell_formulas;
 mod table_tools;
 mod cell_text;
+mod user_fields;
 mod frames;
 mod find_format;
 mod cell_block;
@@ -81,6 +82,7 @@ pub use cell_block::{CellBlock, TablePart};
 pub mod forms;
 pub use frames::FramePosition;
 pub use cell_text::{CellText, MAX_CELL_MARGIN};
+pub use user_fields::Named;
 pub use table_tools::{TableProps, TableStyle, TABLE_STYLES};
 pub use alpha_index::{index_lines, parse_xe, IndexLine};
 pub use typography_edit::{DropCapSettings, FieldKind};
@@ -412,6 +414,8 @@ fn fields(p: &Elem) -> Vec<Field> {
     struct Est {
         v: Vec<Field>,
         depth: u32,
+        /// In the result of the outer one, and not in its instruction.
+        result: bool,
         seen: HashSet<u32>,
     }
     fn inspect(e: &Elem, z: &mut Est) {
@@ -429,9 +433,11 @@ fn fields(p: &Elem) -> Vec<Field> {
                     Some("begin") => {
                         if z.depth == 0 {
                             z.v.push(Field { begin: Some(x.id), ..Default::default() });
+                            z.result = false;
                         }
                         z.depth += 1;
                     }
+                    Some("separate") if z.depth == 1 => z.result = true,
                     Some("end") => {
                         if z.depth == 0 {
                             // It started in another paragraph.
@@ -451,7 +457,8 @@ fn fields(p: &Elem) -> Vec<Field> {
             if z.depth > 0 {
                 if let Some(c) = z.v.last_mut() {
                     c.inside.insert(x.id);
-                    if matches!(x.local(), "fldChar" | "instrText" | "delInstrText") {
+                    // What a field shows inside the instruction of another is not seen: part of it.
+                    if matches!(x.local(), "fldChar" | "instrText" | "delInstrText") || !z.result && matches!(x.local(), "t" | "tab" | "br" | "fldSimple") {
                         c.marks.push(x.id);
                     }
                 }
@@ -459,7 +466,7 @@ fn fields(p: &Elem) -> Vec<Field> {
             inspect(x, z);
         }
     }
-    let mut z = Est { v: vec![], depth: 0, seen: HashSet::new() };
+    let mut z = Est { v: vec![], depth: 0, result: false, seen: HashSet::new() };
     inspect(p, &mut z);
     z.v
 }

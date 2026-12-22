@@ -1015,6 +1015,11 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	sie enthält Gruppen, die nicht verständlich sind
 no se ha podido leer el diccionario personal	das persönliche Wörterbuch konnte nicht gelesen werden
 el diccionario personal está lleno	das persönliche Wörterbuch ist voll
+escribe el texto que tiene que salir	geben Sie den anzuzeigenden Text ein
+no hay nada con ese nombre	es gibt nichts mit diesem Namen
+no se pueden leer las propiedades	die Eigenschaften können nicht gelesen werden
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Bedingte Texte, die andere Felder enthalten, werden in ODT zu einfachem Text.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Benutzerfelder mit Zahlen- oder Datumsformat werden in ODT zu Text.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	Die eigenen XML-Daten des Dokuments (customXml) werden in ODT nicht gespeichert.
 elige un vídeo o un sonido	wählen Sie ein Video oder einen Ton aus
 enseña los valores como diferencias, acumulados o porcentajes de otro elemento	zeigt ihre Werte als Differenzen, laufende Summen oder Prozentsätze eines anderen Elements

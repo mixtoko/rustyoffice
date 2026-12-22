@@ -295,6 +295,15 @@ pub enum Field {
     Merge(String),
     /// The next record of the mail merge: `NEXT`, `text:database-next`.
     Next,
+    /// A property the document makes up: `DOCPROPERTY`, `text:user-defined`. Like the next one, with
+    /// the format its value is shown in, as Excel's code.
+    Property(String, Option<String>),
+    /// A user field: `DOCVARIABLE`, `text:user-field-get`.
+    Variable(String, Option<String>),
+    /// Text that depends on a condition: `IF`, `text:conditional-text`.
+    If(Box<ooxml::condition::Condition>),
+    /// One of OpenDocument that `IF` does not have, with its two texts.
+    OdfCondition(Box<[String; 3]>),
     /// A table formula in Word's syntax, without `=` (`SUM(ABOVE) \# "0.00"`); in ODF it is
     /// the cell's `table:formula`.
     Formula(String),
@@ -726,13 +735,16 @@ pub struct Doc {
     pub line_numbering: Option<LineNumbering>,
     pub hyphen: HyphenSettings,
     pub merge_source: Option<MergeSource>,
+    /// The user fields, and the properties the document makes up.
+    pub variables: Vec<ooxml::custom::Variable>,
+    pub properties: Vec<ooxml::custom::Property>,
     /// Only its form fields can be changed.
     pub forms_only: bool,
     /// Of the footnotes and of the endnotes.
     pub note_numbers: [NoteNumbers; 2],
     /// Bibliographic sources, and whether they are cited by number.
     pub sources: Vec<ooxml::bibliography::Source>,
-    pub numbered_citations: bool,
+    pub citation_style: ooxml::bibliography::Style,
     /// Name and style sheet of a style of Word that is not written here.
     pub foreign_citations: Option<(String, String)>,
 }

@@ -1016,6 +1016,11 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	it has groups that cannot be understood
 no se ha podido leer el diccionario personal	the personal dictionary could not be read
 el diccionario personal está lleno	the personal dictionary is full
+escribe el texto que tiene que salir	type the text to show
+no hay nada con ese nombre	there is nothing with that name
+no se pueden leer las propiedades	the properties cannot be read
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Conditional texts with other fields inside become plain text in ODT.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	User fields with a number or date format become plain text in ODT.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	The document's own XML data (customXml) is not saved in ODT.
 elige un vídeo o un sonido	choose a video or a sound
 enseña los valores como diferencias, acumulados o porcentajes de otro elemento	shows its values as differences, running totals or percentages of another item
