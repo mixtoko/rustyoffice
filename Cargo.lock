@@ -2923,6 +2923,9 @@ dependencies = [
 [[package]]
 name = "testdir"
 version = "0.4.3"
+dependencies = [
+ "zip",
+]
 
 [[package]]
 name = "thiserror"
