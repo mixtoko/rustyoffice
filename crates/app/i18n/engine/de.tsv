@@ -849,7 +849,6 @@ no es un archivo PDF	es ist keine PDF-Datei
 una parte del contenido del PDF no se ha podido leer	ein Teil des PDF-Inhalts konnte nicht gelesen werden
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	eine Seite des PDF hat zu viele Objekte: Einige wurden weggelassen
 algunas imágenes del PDF no se han podido leer	einige Bilder des PDF konnten nicht gelesen werden
-las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	JPEG-2000-, JBIG2- und Faxbilder des PDF werden nicht importiert
 falta el catálogo del documento	der Dokumentkatalog fehlt
 no tiene páginas	es hat keine Seiten
 un cifrado distinto del estándar	eine andere als die Standardverschlüsselung

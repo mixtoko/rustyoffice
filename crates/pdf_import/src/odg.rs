@@ -605,10 +605,7 @@ impl<'a> Writer<'a> {
         }
         self.nodes += n;
         let _ = write!(self.pages, "<draw:page draw:name=\"{}\" draw:master-page-name=\"M\">{out}</draw:page>", self.npage);
-        warnings.into_iter().map(|w| match w {
-            "JPEG 2000, JBIG2 and fax images are not imported" => "las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan",
-            _ => "algunas imágenes del PDF no se han podido leer",
-        }).collect()
+        warnings.into_iter().map(|_| "algunas imágenes del PDF no se han podido leer").collect()
     }
 
     /// Elements and attributes written so far.

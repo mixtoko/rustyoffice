@@ -10,6 +10,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Formulas of an ODS that were written without a result are computed on opening.
 - Deleting a cell of an XLSX that does not say where its cells are no longer moves the ones after it.
 
+### RustyDraw
+- PDF import: JPEG 2000 pictures, also as soft masks.
+
 ## [0.4.0-alpha] - 2026-12-22
 
 ### In every app
