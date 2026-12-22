@@ -2491,7 +2491,7 @@ fn row_heights(data: &[u8], default: f64, hidden: bool) -> RowHeights {
         }
     }
 }
-pub(super) fn skip_ooxml(l: &mut Reader<&[u8]>) -> Result<(), ooxml::Error> {
+pub(super) fn skip_ooxml(l: &mut Reader) -> Result<(), ooxml::Error> {
     let mut p = 1;
     while p > 0 {
         match l.next()? {

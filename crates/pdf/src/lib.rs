@@ -198,7 +198,7 @@ struct State<'a> {
     /// Object and height of each page, reserved in advance for internal links.
     pages: Vec<(usize, f32)>,
     fonts: Vec<Font>,
-    by_key: HashMap<u64, usize>,
+    by_key: ooxml::fast_hash::FastMap<u64, usize>,
     /// By the address of its data, which is kept so that no other image can take it.
     images: HashMap<ImageKey, (Arc<Vec<u8>>, Option<(usize, bool)>)>,
     looks: Budget,
@@ -266,7 +266,7 @@ pub fn create_from(page_list: &dyn PageList, op: &Options, cancel: &AtomicBool) 
     let archive = op.archive && op.lock.is_none();
     let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![], grey: op.grey, lock: op.lock.clone(), failed: false };
     let tagger = op.tags.as_ref().map(|s| tags::Tagger::new((**s).clone(), page_list.len()));
-    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: HashMap::new(), images: HashMap::new(), looks: Default::default(), note_drawing: None, metafile_fonts: None, tagger, helv: None, fields: vec![] };
+    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: Default::default(), images: HashMap::new(), looks: Default::default(), note_drawing: None, metafile_fonts: None, tagger, helv: None, fields: vec![] };
     let catalog = e.w.reserve();
     let root = e.w.reserve();
     if archive {

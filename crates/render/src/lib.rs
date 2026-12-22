@@ -24,35 +24,10 @@ pub mod sprite;
 
 pub use figure::{Figure, Paint, Stroke};
 pub use fonts::{families, Face, Shape, Fonts};
-pub use canvas::{image_size, Canvas, Painter};
+pub use canvas::{image_size, Painter};
+pub use pixels::{Canvas, Dash};
 pub use ooxml::theme::Color;
 use std::sync::Arc;
-
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Dash {
-    Solid,
-    Points,
-    Dashed,
-    /// Any other: how long each dash and each gap are, in widths of the line.
-    Pattern(&'static [u8]),
-}
-impl Dash {
-    /// By its DrawingML name (`prstDash`).
-    pub fn preset(name: &str) -> Dash {
-        match name {
-            "solid" => Dash::Solid,
-            "dot" | "sysDot" => Dash::Points,
-            "lgDash" => Dash::Pattern(&[8, 3]),
-            "dashDot" => Dash::Pattern(&[4, 3, 1, 3]),
-            "lgDashDot" => Dash::Pattern(&[8, 3, 1, 3]),
-            "lgDashDotDot" => Dash::Pattern(&[8, 3, 1, 3, 1, 3]),
-            "sysDash" => Dash::Pattern(&[3, 1]),
-            "sysDashDot" => Dash::Pattern(&[3, 1, 1, 1]),
-            "sysDashDotDot" => Dash::Pattern(&[3, 1, 1, 1, 1, 1]),
-            _ => Dash::Dashed,
-        }
-    }
-}
 
 #[derive(Clone, Debug)]
 pub enum Command {

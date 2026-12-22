@@ -126,7 +126,7 @@ pub struct Embed {
     /// By the PostScript name and the units of the outlines.
     groups: HashMap<(String, u16), Vec<u16>>,
     programs: HashMap<usize, (Rc<Stream>, Option<Rc<Shared>>)>,
-    own: HashMap<usize, (Rc<Font>, Option<Rc<Own>>)>,
+    own: ooxml::fast_hash::FastMap<usize, (Rc<Font>, Option<Rc<Own>>)>,
     pub points: usize,
     blocks: usize,
     /// Segments of paths that came out of clips, for all the pages (`content::MAX_MADE`).

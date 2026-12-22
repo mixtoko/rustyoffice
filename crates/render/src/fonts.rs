@@ -3,6 +3,7 @@
 use crate::catalog::{Fontconfig, Pattern, UnicodeCoverage, FC_FAMILY, FC_SLANT, FC_WEIGHT};
 #[cfg(all(unix, not(target_os = "macos")))]
 use fontconfig::{Fontconfig, Pattern, UnicodeCoverage, FC_FAMILY, FC_SLANT, FC_WEIGHT};
+use ooxml::fast_hash::FastMap;
 use ooxml::light_sort::LightSort;
 use std::collections::{BTreeSet, HashMap};
 use std::ffi::CString;
@@ -301,7 +302,7 @@ pub fn no_fallback(c: char) -> bool {
 }
 
 pub struct Fonts {
-    faces: HashMap<FaceKey, Arc<Face>>,
+    faces: FastMap<FaceKey, Arc<Face>>,
     /// The last ones that `find` gave, by the name as it was asked for: a sheet or a slide asks
     /// for the same few again and again, once for each text.
     recent: [Option<(FaceKey, Arc<Face>)>; 4],
@@ -311,9 +312,9 @@ pub struct Fonts {
     /// The bundled symbol font, regular and bold, opened on first use.
     symbols: [Option<Arc<Face>>; 2],
     cx: ShapeContext,
-    shapes: HashMap<u64, HashMap<Box<str>, Arc<Shape>>>,
+    shapes: FastMap<u64, FastMap<Box<str>, Arc<Shape>>>,
     /// Per face: the glyph of each character of `FAST_CHARS`, if they never affect each other.
-    fast: HashMap<u64, Box<Fast>>,
+    fast: FastMap<u64, Box<Fast>>,
     num_shapes: usize,
     /// Requested fonts that are missing, with the one used in their place.
     pub substituted: BTreeSet<(String, String)>,
@@ -324,15 +325,15 @@ pub struct Fonts {
 impl Default for Fonts {
     fn default() -> Self {
         Fonts {
-            faces: HashMap::new(),
+            faces: Default::default(),
             recent: Default::default(),
             oldest: 0,
             reserved: HashMap::new(),
             near: HashMap::new(),
             symbols: [None, None],
             cx: ShapeContext::with_max_entries(16),
-            shapes: HashMap::new(),
-            fast: HashMap::new(),
+            shapes: Default::default(),
+            fast: Default::default(),
             num_shapes: 0,
             substituted: BTreeSet::new(),
             charts: Default::default(),

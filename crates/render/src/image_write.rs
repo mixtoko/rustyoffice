@@ -3,7 +3,7 @@
 //! is asked for one of them.
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::{CompressionType, FilterType, PngEncoder};
-use image::{imageops, DynamicImage, ExtendedColorType, ImageEncoder};
+use image::{DynamicImage, ExtendedColorType, ImageEncoder};
 
 /// PNG of these pixels.
 pub fn png(px: &[u8], w: u32, h: u32, kind: ExtendedColorType) -> Option<Vec<u8>> {
@@ -37,22 +37,12 @@ pub fn jpeg_of(im: DynamicImage, quality: u8) -> Option<Vec<u8>> {
     }
 }
 
-/// The picture as `w` by `h` pixels, of eight bits each channel.
-pub fn resized(im: DynamicImage, w: u32, h: u32) -> DynamicImage {
-    let smaller = w <= im.width() && h <= im.height();
-    match im {
-        DynamicImage::ImageRgb8(p) if smaller => imageops::thumbnail(&p, w, h).into(),
-        DynamicImage::ImageRgb8(p) => imageops::resize(&p, w, h, imageops::FilterType::Triangle).into(),
-        DynamicImage::ImageRgba8(p) if smaller => imageops::thumbnail(&p, w, h).into(),
-        DynamicImage::ImageRgba8(p) => imageops::resize(&p, w, h, imageops::FilterType::Triangle).into(),
-        im if im.color().has_alpha() => resized(im.into_rgba8().into(), w, h),
-        im => resized(im.into_rgb8().into(), w, h),
-    }
-}
+pub use pixels::resized;
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use image::imageops;
     #[test]
     fn every_kind_of_pixels_goes_and_comes_back() {
         let im = DynamicImage::ImageRgba8(image::RgbaImage::from_fn(20, 10, |x, y| image::Rgba([x as u8 * 12, y as u8 * 25, 90, 255 - x as u8])));

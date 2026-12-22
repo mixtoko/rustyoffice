@@ -7,7 +7,7 @@ use super::*;
 use presentation::anim::filter::Filter;
 use presentation::anim::options::TextBy;
 use presentation::anim::play::{self, Recolor, State, Timeline};
-use render::sprite::{bounds, recoloured, Placement, Role, Sprite};
+use render::sprite::{bounds, recoloured, Placement, sprite, Role, Sprite};
 
 /// Moments of an effect looked at to know how far it reaches.
 const SAMPLES: usize = 48;
@@ -204,7 +204,7 @@ impl Fit {
     fn sprite(&self, painter: &mut Painter, cmds: &[Command], z: f32) -> Option<Sprite> {
         let (w, h) = (self.screen.0 as f32 * z, self.screen.1 as f32 * z);
         let r = [-w, -h, 2. * w, 2. * h].map(|v| v as i32);
-        Sprite::of(painter, cmds, self.s * z, self.at.0 * z, self.at.1 * z, r)
+        sprite(painter, cmds, self.s * z, self.at.0 * z, self.at.1 * z, r)
     }
     fn place(&self, now: &State, rest: &State, z: f32) -> Placement {
         placement(now, rest, self.s, self.at, z, self.page)
