@@ -974,7 +974,8 @@ ese valor no es para ese campo	ese valor non é para ese campo
 no hay letras para escribir ese texto en el formulario	non hai letras para escribir ese texto no formulario
 quien firmó el PDF no permite cambiarlo	quen asinou o PDF non permite cambialo
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	un campo do formulario non se entende enteiro e non se pode cambiar sen perder algo
-un formulario cifrado no se puede rellenar todavía	un formulario cifrado aínda non se pode encher
+los permisos del PDF no dejan rellenar el formulario	os permisos do PDF non deixan encher o formulario
+el cifrado del PDF no se puede escribir	o cifrado do PDF non se pode escribir
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As escalas de tempo precisan un libro que conte as datas desde 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Unha escala de tempo precisa un campo que só teña datas
 Todos los periodos	Todos os períodos
@@ -994,5 +995,17 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	ten uns grupos que non se entenden
 no se ha podido leer el diccionario personal	non se puido ler o dicionario persoal
 el diccionario personal está lleno	o dicionario persoal está cheo
+escribe el texto que tiene que salir	escribe o texto que ten que saír
+no hay nada con ese nombre	non hai nada con ese nome
+no se pueden leer las propiedades	non se poden ler as propiedades
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Os textos segundo unha condición que levan outros campos dentro quedan como texto en ODT.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Os campos de usuario con formato de número ou de data quedan como texto en ODT.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	Os datos XML propios do documento (customXml) non se gardan en ODT.
 elige un vídeo o un sonido	escolle un vídeo ou un son
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	amosa os valores como diferenzas, acumulados ou porcentaxes doutro elemento
+se ordena por los valores de una sola columna	ordénase polos valores dunha soa columna
+se ordena por un valor que no tiene	ordénase por un valor que non ten
+tiene un valor de un campo que no existe	ten un valor dun campo que non existe
+usa una función que no se conoce aquí	usa unha función que aquí non se coñece
+Una tabla dinámica admite 256 valores como mucho	Unha táboa dinámica admite 256 valores como máximo
+tiene más de 256 valores	ten máis de 256 valores

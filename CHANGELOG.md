@@ -8,11 +8,14 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - The alternative text and the title of a group are kept between ODP and PPTX.
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
-- PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in a copy, or in the PDF itself if asked; either is still a form, and filling it in again starts from what was typed. Opening one tells it. Scripts of the PDF are not run.
+- PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in a copy, or in the PDF itself if asked; either is still a form, and filling it in again starts from what was typed. Opening one tells it. Encrypted PDFs too, if their permissions let it: what is added is encrypted as the rest. Scripts of the PDF are not run.
 - RustyDraw inserts pages of another drawing or of a PDF (Page > Insert Pages from File…), so PDFs can be joined. The fonts embedded in a PDF go with its pages, also when they are copied to another window, and away with them when it is undone.
 - Videos and sounds can start by themselves, on a click, with or after the effect before them, or from another shape; sounds loop, go on over the next slides and stop when told, and the clip can be hidden in the show (Audio or Video Playback… in its menu and in Format). Kept in PPTX and ODP.
-- PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in the PDF itself, which is still a form. Opening one tells it. Scripts of the PDF are not run.
-- RustyDraw inserts pages of another drawing or of a PDF (Page > Insert Pages from File…), so PDFs can be joined. The fonts embedded in a PDF go with its pages, also when they are copied to another window.
+- File > Send the Outline to RustyWriter makes a document of the titles and bullets, and File > Create a Presentation from the Outline in RustyWriter makes a slide of each Heading 1, with the headings under it and the lists as bullets.
+- The screen no longer goes off during a slide show.
+- On Windows, the sounds of effects, transitions and clips are heard in the slide show with no other window, and they loop and stop as on the other systems.
+- Presenter console: a click on the slide does the same as on the show (clips, buttons, next step), the laser pointer follows the pointer over it and has its own button, the slide number being typed is seen, and the notes of each slide begin at their first line, with a mark of how far they go.
+- Text written in the Outline view gets smaller when it does not fit its slide.
 - Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
@@ -43,8 +46,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without compressing it again (except progressive JPEG and a few odd sizes). The pictures of other people's documents are still drawn as Word and LibreOffice do.
 - Letters of charts: font, size, bold, italic and colour of the title, the legend, the axes, their titles and the data labels, each on its own or all at once, in the Font page of the chart dialog. Those of files are drawn as they say, and kept in DOCX, XLSX, PPTX and ODF.
 - The labels under a chart can be turned (Axes page of its dialog), and lean on their own when they do not fit instead of being skipped.
+- The numbers of the vertical axis of a low chart no longer overlap, and charts that do not say the size of their letters use 10 points, as in other programs.
 - The letters and line widths of the charts of a sheet follow the zoom.
 - A copied chart pastes as a chart, with its data, in RustyWriter, RustyCalc, RustyImpress and RustyDraw; other programs get a picture as before. In its own workbook it goes on reading the same cells; in another one its data goes to a new sheet.
+- Sheets saved as ODS keep the height of their rows, also when they come back to XLSX: they came out lower, and charts one under another overlapped. Sheets whose rows are hidden by default keep them hidden.
 - A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
 - In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
 - Buttons that only show a sign (close a tab, zoom, new sheet, tab stops of the ruler, name box) say what they do under the mouse.
@@ -79,6 +84,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pivot tables by dates and by intervals: Group Field, in the panel or over the table, puts dates by years, quarters, months, days
   or smaller, several at once, and numbers from, to and every so many. The groups that an Excel or LibreOffice file brings, also
   those made by hand, can be refreshed, changed and taken away.
+- Pivot tables show each value as a percentage of the total, the row or the column, with any of the eleven functions and a title of
+  its own; the items of a field are sorted by their name or by a value, and only the largest or the smallest ones can be left.
+  Tables that bring this from an XLSX or ODS file can be refreshed and changed.
+- The items a pivot table leaves out for not being among the largest ones are written in XLSX as Excel does, also from ODS.
 - What is hidden among the dates and numbers of a pivot table is kept hidden when LibreOffice refreshes it in an ODS file.
 - Slicers with a style of the workbook are drawn with it, and Slicer Settings makes new ones from a colour.
 - Bars and areas start where the axes cross when that is the end of the scale, as in Excel and LibreOffice.
@@ -103,6 +112,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
+- User fields and properties of the document: a name with its value, shown wherever it is put, which changes everywhere at once (Insert > Fields > User Fields and Properties…). Those of DOCX (`DOCVARIABLE`, `DOCPROPERTY`) and of LibreOffice are read and written, instead of becoming plain text in ODT.
+- Conditional text in letters: one text or another depending on the data of each record (Insert > Fields > Conditional Text…). Word's `IF` fields, also one inside another, are now followed when merging; in ODT they are LibreOffice's conditional text. Conditions that Word does not have are kept as they are.
+- Deleting a field that has others in its instruction no longer leaves their text behind.
+- Citations and bibliography in ISO 690 (first element and date), MLA (9th edition), Chicago (author-date, 18th edition) and Harvard (Anglia), besides APA and IEEE. Documents of Word that use them are now updated instead of left as they were, and ODT keeps the style.
+- Works of the same author and year are told apart with a letter (2021a, 2021b), also in APA.
 - The alternative text of a group of shapes is kept when an ODT is opened, and a heading of a list marked as having no number has none.
 - Saving a DOCX as ODT says when the data other programs keep in it (`customXml`) stays out.
 - Insert > Fields > Fixed Date or Another Format puts the date of today as it is written in the language of the text («22 de

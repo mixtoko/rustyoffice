@@ -549,7 +549,6 @@ impl Runner {
         self.metafile(b);
         let Ok(im) = odf::slides::svg_import::import(b) else { return false };
         // What Insert > Image does with it: the ODG as a presentation, its first page drawn.
-        whole("SVG to ODG", None, &im.odg);
         let Ok(pptx) = odf::slides::to_pptx(&im.odg) else { return false };
         whole("SVG to PPTX", None, &pptx.bytes);
         let Ok(mut e) = presentation::edit::Editor::new(pptx.bytes) else { return false };
@@ -560,20 +559,23 @@ impl Runner {
         // As the app opens it: with no password, then with the seed's; the pages as an ODG for the editor.
         let installed = |n: &str| n.starts_with("Liberation");
         let o = pdf_import::Options { installed: Some(&installed), ..Default::default() };
+        let mut password = None;
         let doc = match pdf_import::Document::open(b.to_vec(), None) {
             Ok(d) => d,
             Err(pdf_import::Error::Password { .. }) => match pdf_import::Document::open(b.to_vec(), Some(seeds::PDF_PASSWORD)) {
-                Ok(d) => d,
+                Ok(d) => {
+                    password = Some(seeds::PDF_PASSWORD);
+                    d
+                }
                 Err(_) => return false,
             },
             Err(_) => return false,
         };
         if doc.has_form() {
-            fill_form(b);
+            fill_form(b, password);
         }
         let n = doc.page_count().min(MAX_EACH);
         let c = pdf_import::convert(&doc, 0..n, &o);
-        whole("PDF to ODG", None, &c.odg);
         let Ok(pptx) = odf::slides::to_pptx(&c.odg) else { return false };
         whole("PDF to PPTX", None, &pptx.bytes);
         let Ok(mut e) = presentation::edit::Editor::new(pptx.bytes) else { return false };
@@ -629,7 +631,7 @@ impl Runner {
         }
         // Back to ODP: the animations and transitions written from what PPTX says.
         if let Ok(c) = odf::slides::from_pptx(&pptx) {
-            whole("PPTX to ODP", None, &c.bytes);
+            whole("PPTX to ODP", Some(&pptx), &c.bytes);
         }
         ok
     }
@@ -642,7 +644,7 @@ impl Runner {
         let _ = layout::layout(&d, &mut self.fonts);
         // What saving an edited copy does with it.
         if let Ok(c) = odf::text::from_docx(b) {
-            whole("DOCX to ODT", None, &c.bytes);
+            whole("DOCX to ODT", Some(b), &c.bytes);
         }
         if let Ok(r) = odf::text::to_rtf(b, &mut |_, _| None) {
             if let Ok(c) = binary::rtf::to_docx(&r.bytes) {
@@ -688,7 +690,7 @@ impl Runner {
         let _ = binary::kind(b);
         if b.starts_with(b"PK") {
             let Ok(c) = binary::xlsb::to_xlsx(b) else { return false };
-            whole("XLSB to XLSX", None, &c.bytes);
+            whole("XLSB to XLSX", Some(b), &c.bytes);
             if let Ok(mut q) = Package::from_bytes(c.bytes) {
                 let _ = spreadsheet::Workbook::from_package(&mut q, &mut |_| {});
             }
@@ -862,9 +864,9 @@ fn odf(b: &[u8]) -> bool {
         for k in 0..3 {
             if let Ok(c) = from(k, b) {
                 ok = true;
-                whole("OOXML to ODF", None, &c.bytes);
+                whole("OOXML to ODF", Some(b), &c.bytes);
                 if let Some((_, again)) = to(&c.bytes) {
-                    whole("ODF of an OOXML to OOXML", None, &again);
+                    whole("ODF of an OOXML to OOXML", Some(&c.bytes), &again);
                 }
             }
         }
@@ -882,7 +884,7 @@ fn odf(b: &[u8]) -> bool {
         }
     }
     if let Ok(c) = from(k, &office) {
-        whole("OOXML of an ODF to ODF", None, &c.bytes);
+        whole("OOXML of an ODF to ODF", Some(&office), &c.bytes);
     }
     true
 }
@@ -954,6 +956,14 @@ fn pivots(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook, good:
         for k in 0..l.sheets[i].pivots().len().min(3) {
             let Ok(d) = e.read_pivot(&l, i, k) else { continue };
             let _ = e.refresh_pivot(&mut l, i, k);
+            whole_book(e, &l, good);
+            let mut n = d.clone();
+            for field in d.rows.iter().chain(&d.columns).take(4) {
+                n.order.insert(*field, spreadsheet::pivot::Order { descending: field % 2 == 0, by: (field % 3 > 0).then_some(0) });
+                n.top.insert(*field, spreadsheet::pivot::Top { count: 2, smallest: field % 2 == 1, by: 0 });
+            }
+            n.values.iter_mut().zip([1, 2, 3, 0]).for_each(|(v, s)| v.show = spreadsheet::pivot::Show::ALL[s]);
+            let _ = e.change_pivot(&mut l, i, k, &n);
             whole_book(e, &l, good);
             for field in 0..spreadsheet::pivot::fields(&l, &d).len().min(6) {
                 let mut n = d.clone();
@@ -1036,7 +1046,7 @@ fn sheets(b: &[u8]) -> bool {
         }
     }
     if let Ok(c) = odf::sheets::from_xlsx(&xlsx) {
-        whole("XLSX to ODS", None, &c.bytes);
+        whole("XLSX to ODS", Some(&xlsx), &c.bytes);
     }
     true
 }
@@ -1060,24 +1070,25 @@ fn taken_to_another(from: &mut presentation::edit::Editor, good: bool) {
     }
 }
 
-fn fill_form(b: &[u8]) {
+fn fill_form(b: &[u8], password: Option<&str>) {
     use pdf_import::forms::{self, Kind, Value};
-    let Ok(form) = forms::read(b, None) else { return };
+    let Ok(form) = forms::read(b, password) else { return };
     let changes: Vec<(u32, Value)> = form.fields.iter().filter(|f| !f.read_only).take(MAX_EACH).map(|f| (f.id, match &f.kind {
         Kind::Text { most, .. } => Value::Text("Ada (ñ) Ω".chars().take(most.unwrap_or(9)).collect()),
         Kind::Check => Value::On(f.value != Value::On(true)),
         Kind::Radio { options, .. } | Kind::List { options, .. } => Value::Chosen(options.iter().enumerate().last().map(|x| x.0).into_iter().collect()),
     })).collect();
     let shapes = |s: &str, _: pdf_import::field_look::Face| Some((s.chars().count() as f64 / 2., "0 0 m 0.4 0 l 0.4 0.7 l h\n".to_string()));
-    if let Ok(out) = forms::fill(b, &changes, &shapes) {
+    if let Ok(out) = forms::fill(b, password, &changes, &shapes) {
         assert!(out.starts_with(b), "filling in a form changed the file it had");
+        assert!(!form.forbidden, "filling in a form that may not be");
         // Comparing is reading it all twice: only the small ones.
         if b.len() < 1 << 16 {
-            if let Err(e) = pdf_import::check_kept(b, &out) {
+            if let Err(e) = pdf_import::check_kept(b, &out, password) {
                 panic!("filling in a form: {e}");
             }
         }
         // What was filled in can be filled in again.
-        assert!(forms::fill(&out, &changes, &shapes).is_ok(), "a form that was filled in cannot be again");
+        assert!(forms::fill(&out, password, &changes, &shapes).is_ok(), "a form that was filled in cannot be again");
     }
 }

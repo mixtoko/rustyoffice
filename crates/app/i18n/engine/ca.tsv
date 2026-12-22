@@ -994,7 +994,8 @@ ese valor no es para ese campo	aquest valor no és per a aquest camp
 no hay letras para escribir ese texto en el formulario	no hi ha lletres per escriure aquest text al formulari
 quien firmó el PDF no permite cambiarlo	qui va signar el PDF no permet canviar-lo
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	un camp del formulari no s'entén del tot i no es pot canviar sense perdre alguna cosa
-un formulario cifrado no se puede rellenar todavía	un formulari xifrat encara no es pot emplenar
+los permisos del PDF no dejan rellenar el formulario	els permisos del PDF no deixen emplenar el formulari
+el cifrado del PDF no se puede escribir	el xifratge del PDF no es pot escriure
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Les escales de temps necessiten un llibre que compti les dates des del 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Una escala de temps necessita un camp que només tingui dates
 Todos los periodos	Tots els períodes
@@ -1014,5 +1015,17 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	té uns grups que no s’entenen
 no se ha podido leer el diccionario personal	no s'ha pogut llegir el diccionari personal
 el diccionario personal está lleno	el diccionari personal és ple
+escribe el texto que tiene que salir	escriu el text que ha de sortir
+no hay nada con ese nombre	no hi ha res amb aquest nom
+no se pueden leer las propiedades	no es poden llegir les propietats
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Els textos segons una condició que porten altres camps a dins queden com a text en ODT.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Els camps d’usuari amb format de nombre o de data es queden com a text en ODT.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	Les dades XML pròpies del document (customXml) no es desen en ODT.
 elige un vídeo o un sonido	tria un vídeo o un so
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	mostra els valors com a diferències, acumulats o percentatges d'un altre element
+se ordena por los valores de una sola columna	s'ordena pels valors d'una sola columna
+se ordena por un valor que no tiene	s'ordena per un valor que no té
+tiene un valor de un campo que no existe	té un valor d'un camp que no existeix
+usa una función que no se conoce aquí	fa servir una funció que aquí no es coneix
+Una tabla dinámica admite 256 valores como mucho	Una taula dinàmica admet 256 valors com a màxim
+tiene más de 256 valores	té més de 256 valors

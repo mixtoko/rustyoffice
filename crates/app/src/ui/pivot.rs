@@ -1,7 +1,7 @@
 //! Pivot table panel: fields to filters, columns, rows and values.
 use super::data::{DataAction, Panel, ROW_H};
 use super::*;
-use ::spreadsheet::pivot::{self as din, Definition, Function, Item};
+use ::spreadsheet::pivot::{self as din, Data as Value, Definition, Function, Item, Order, Show, Top};
 use super::dialog::form::{Form, Item as Row, Values};
 use ::spreadsheet::pivot::By;
 use ::spreadsheet::{Target, Range};
@@ -43,6 +43,19 @@ fn unit_label(u: Unit) -> &'static str {
         Unit::Seconds => tr("Segundos"),
     }
 }
+fn show_label(s: Show) -> &'static str {
+    use crate::lang::tr;
+    match s {
+        Show::Plain => tr("El valor"),
+        Show::OfTotal => tr("% del total"),
+        Show::OfRow => tr("% de la fila"),
+        Show::OfColumn => tr("% de la columna"),
+    }
+}
+fn value_label(names: &[String], v: &Value) -> String {
+    let s = v.name.clone().unwrap_or_else(|| trf!("{} de {}", crate::lang::tr(v.function.name().trim_end_matches('.')), names.get(v.field).map_or("", |n| n)));
+    if v.show == Show::Plain { s } else { format!("{s} ({})", show_label(v.show)) }
+}
 /// The fields there are, and whether the first value of each one is a number.
 fn names_of(l: &::spreadsheet::Workbook, def: &Definition) -> (Vec<String>, Vec<bool>) {
     let names = din::fields(l, def);
@@ -73,7 +86,7 @@ impl PivotPanel {
         let d = &mut self.def;
         if k == 3 {
             let f = if self.numbers.get(c) == Some(&true) { Function::Sum } else { Function::Count };
-            d.values.push((c, f));
+            d.values.push(Value::new(c, f));
             return;
         }
         d.rows.retain(|x| *x != c);
@@ -85,6 +98,10 @@ impl PivotPanel {
             _ => d.rows.push(c),
         }
     }
+    /// What the values are called while they are chosen.
+    fn value_label(&self, v: &Value) -> String {
+        value_label(&self.names, v)
+    }
     fn bbox(&self, k: u8) -> Vec<String> {
         let d = &self.def;
         let n = |c: &usize| self.names.get(*c).cloned().unwrap_or_default();
@@ -92,7 +109,7 @@ impl PivotPanel {
             0 => d.filters.iter().map(n).collect(),
             1 => d.columns.iter().map(n).collect(),
             2 => d.rows.iter().map(n).collect(),
-            _ => d.values.iter().map(|(c, f)| trf!("{} de {}", crate::lang::tr(f.name().trim_end_matches('.')), n(c))).collect(),
+            _ => d.values.iter().map(|v| self.value_label(v)).collect(),
         }
     }
     fn remove(&mut self, k: u8, i: usize) {
@@ -101,7 +118,7 @@ impl PivotPanel {
             0 if i < d.filters.len() => drop(d.filters.remove(i)),
             1 if i < d.columns.len() => drop(d.columns.remove(i)),
             2 if i < d.rows.len() => drop(d.rows.remove(i)),
-            3 if i < d.values.len() => drop(d.values.remove(i)),
+            3 => d.remove_value(i),
             _ => {}
         }
     }
@@ -203,9 +220,7 @@ impl App {
             }
             DataAction::DRemove(k, i) => p.remove(k, i as usize),
             DataAction::DFunction(i) => {
-                if let Some(v) = p.def.values.get_mut(i as usize) {
-                    v.1 = v.1.next();
-                }
+                return self.value_options(i as usize);
             }
             DataAction::DItem(i) => {
                 if let Some((_, v)) = &mut p.items {
@@ -337,6 +352,74 @@ impl App {
         }
         self.open_form(f, vec![(1, show(from)), (2, show(to)), (3, ooxml::format::general(every, 15))]);
     }
+    /// How a value of the panel is computed and shown.
+    fn value_options(&mut self, i: usize) {
+        use crate::lang::tr;
+        let Some(Panel::Pivot(p)) = &self.data.panel else { return };
+        let Some(v) = p.def.values.get(i) else { return };
+        let functions: Vec<Function> = Function::all().collect();
+        let title = v.name.clone().unwrap_or_default();
+        let items = vec![
+            Row::Choice(1, "Operación", functions.iter().map(|f| tr(f.name()).to_string()).collect(), functions.iter().position(|f| *f == v.function).unwrap_or(0)),
+            Row::Choice(2, "Mostrar como", Show::ALL.iter().map(|s| show_label(*s).to_string()).collect(), Show::ALL.iter().position(|s| *s == v.show).unwrap_or(0)),
+            Row::Text(3, "Título", 180., "Vacío: el de siempre"),
+        ];
+        let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
+            let Some(Panel::Pivot(p)) = &mut app.data.panel else { return Ok(()) };
+            let (name, show) = (v.text(3), Show::ALL[v.choice(2)]);
+            if p.names.iter().any(|n| n.eq_ignore_ascii_case(name)) && !name.is_empty() {
+                return Err("Un campo ya se llama así: elige otro título".into());
+            }
+            if let Some(x) = p.def.values.get_mut(i) {
+                if x.show != show {
+                    x.format = None;
+                }
+                let function = functions[v.choice(1)];
+                // A title that was there speaks of what was done before.
+                let stale = function != x.function && x.name.as_deref() == Some(name);
+                (x.function, x.show, x.name) = (function, show, (!name.is_empty() && !stale).then(|| name.to_string()));
+            }
+            Ok(())
+        };
+        let mut f = Form::new("Opciones del valor", items, Box::new(apply));
+        (f.width, f.labels) = (460., 130.);
+        self.open_form(f, vec![(3, title)]);
+    }
+    /// How the items of a field are sorted, and whether only the biggest ones stay.
+    pub(super) fn pivot_order(&mut self) {
+        use crate::lang::tr;
+        let Some((d, field)) = self.chosen_field() else { return };
+        if !d.rows.contains(&field) && !d.columns.contains(&field) {
+            return self.notify("Pon antes el campo en las filas o en las columnas");
+        }
+        let Some(v) = self.sheet_view() else { return };
+        let names = din::fields(&v.workbook, &d);
+        let values: Vec<String> = d.values.iter().map(|x| x.name.clone().unwrap_or_else(|| value_label(&names, x))).collect();
+        let (order, top) = (d.order.get(&field).copied().unwrap_or(Order { descending: false, by: None }), d.top.get(&field).copied());
+        let by = std::iter::once(tr("Su nombre").to_string()).chain(values.iter().cloned()).collect();
+        let mut items = vec![Row::Choice(1, "Ordenar por", by, order.by.map_or(0, |b| b + 1)), Row::Check(2, "De mayor a menor", order.descending)];
+        if !values.is_empty() {
+            let which = ["Todos", "Los mayores", "Los menores"].iter().map(|s| tr(s).to_string()).collect();
+            items.extend([Row::Choice(3, "Mostrar", which, top.map_or(0, |t| 1 + t.smallest as usize)), Row::Text(4, "Cuántos", 70., ""), Row::Choice(5, "Según", values, top.map_or(0, |t| t.by))]);
+        }
+        let apply = move |app: &mut App, v: &Values| -> Result<(), String> {
+            let mut d = d.clone();
+            d.order.insert(field, Order { descending: v.on(2), by: v.choice(1).checked_sub(1) });
+            d.top.remove(&field);
+            if v.choice(3) > 0 {
+                let count = v.number(4)?;
+                if !(1. ..=1e6).contains(&count) || count.fract() != 0. {
+                    return Err("Escribe cuántos elementos quieres, de 1 en adelante".into());
+                }
+                d.top.insert(field, Top { count: count as u32, smallest: v.choice(3) == 2, by: v.choice(5) });
+            }
+            app.set_pivot(d)
+        };
+        let mut f = Form::new("Ordenar un campo", items, Box::new(apply));
+        (f.width, f.labels) = (420., 130.);
+        f.visible = |v, id| !matches!(id, 4 | 5) || v.choice(3) > 0;
+        self.open_form(f, vec![(4, top.map_or(10, |t| t.count).to_string())]);
+    }
     pub(super) fn accept_pivot(&mut self) {
         let Some(Panel::Pivot(p)) = &mut self.data.panel else { return };
         if p.items.is_some() {
@@ -408,6 +491,7 @@ impl App {
                 p.set(e, c as u8 - b'1');
             }
             Key::Char('g') if p.items.is_none() => self.pivot_groups(true),
+            Key::Char('o') if p.items.is_none() => self.pivot_order(),
             Key::Char('e') if p.items.is_none() => {
                 let c = p.selected;
                 self.items_of(c);
@@ -463,7 +547,7 @@ impl App {
                     self.clipped(o, &it.text(), lx + 24., yy + 11., lw - 28., SIZE, t.text);
                 }
                 None => {
-                    let in_use = def.rows.contains(&i) || def.columns.contains(&i) || def.filters.contains(&i) || def.values.iter().any(|v| v.0 == i);
+                    let in_use = def.rows.contains(&i) || def.columns.contains(&i) || def.filters.contains(&i) || def.values.iter().any(|v| v.field == i);
                     let n = if names[i].is_empty() { "(sin título)" } else { &names[i] };
                     self.clipped(o, n, lx + 6., yy + 11., lw - 12., SIZE, if in_use && i != selected { t.accent } else { t.text });
                 }
@@ -493,9 +577,9 @@ impl App {
                     0 => def.filters.get(i),
                     1 => def.columns.get(i),
                     2 => def.rows.get(i),
-                    _ => def.values.get(i).map(|v| &v.0),
+                    _ => def.values.get(i).map(|v| &v.field),
                 };
-                let filtered = field.is_some_and(|c| def.hidden.contains_key(c)) && k < 3;
+                let filtered = field.is_some_and(|c| def.hidden.contains_key(c) || k != 0 && def.top.contains_key(c)) && k < 3;
                 let e = [bx + 2., yy, cw - 26., ROW_H];
                 if inside(e, self.mouse.0, self.mouse.1) {
                     o.push(Command::Rect { x: e[0], y: e[1], w: e[2], h: e[3], color: t.over });
@@ -537,9 +621,13 @@ impl App {
         }
         if items.is_none() {
             let can = def.in_groups(selected);
-            let gw = self.button(o, "Agrupar…", lx - 6., y0 + rows as f32 * ROW_H + 6., 26., Action::Data(DataAction::DGroups(true)), t);
+            let by = y0 + rows as f32 * ROW_H + 6.;
+            let gw = self.button(o, "Agrupar…", lx - 6., by, 26., Action::Data(DataAction::DGroups(true)), t);
             if can {
-                self.button(o, "Desagrupar", lx + gw, y0 + rows as f32 * ROW_H + 6., 26., Action::Data(DataAction::DGroups(false)), t);
+                self.button(o, "Desagrupar", lx + gw, by, 26., Action::Data(DataAction::DGroups(false)), t);
+            }
+            if def.rows.contains(&selected) || def.columns.contains(&selected) {
+                self.button(o, "Ordenar…", lx - 6., by + 28., 26., Action::Data(DataAction::DOrder), t);
             }
         }
         let w = self.button(o, "Aceptar", x + 8., y + height - 38., 30., Action::Data(DataAction::Accept), t);

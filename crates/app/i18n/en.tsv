@@ -3849,7 +3849,7 @@ Marcar	Select
 No se puede rellenar: {}	Cannot be filled in: {}
 Quien firmó el PDF no permite cambiarlo	Whoever signed the PDF does not allow changing it
 Rellenar «{}»	Fill In «{}»
-Un PDF con contraseña no se puede rellenar todavía	A password-protected PDF cannot be filled in yet
+Los permisos del PDF no dejan rellenar el formulario	The permissions of the PDF do not let the form be filled in
 el archivo ha cambiado mientras se rellenaba	the file has changed while it was being filled in
 «{}» admite {} caracteres como mucho	«{}» takes {} characters at most
 * Hay que rellenarlo	* Required
@@ -3953,6 +3953,27 @@ El formulario de «{}» se está guardando	The form of “{}” is being saved
 Si se cierra ahora, se pierde lo que has rellenado.	If you close it now, what you filled in is lost.
 Se cerrará cuando acabe de guardarse el formulario	It will close when the form has been saved
 El formulario no se ha guardado	The form has not been saved
+Campos de usuario y propiedades…	User fields and properties…
+Texto según una condición…	Conditional text…
+Campos de usuario y propiedades	User fields and properties
+Texto según una condición	Conditional text
+Campo de usuario	User field
+Condición	Condition
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	First choose the data in “Mail Merge…”, or create a user field
+Escribe el texto que tiene que salir	Type the text to show
+Este texto lleva otros campos dentro: aquí no se puede cambiar	This text has other fields inside: it cannot be changed here
+No hay nada con ese nombre	There is nothing with that name
+Nuevo…	New…
+Ponerlo en el texto	Insert it in the text
+Propiedad	Property
+Propiedad del documento	Document property
+Se guarda como	Kept as
+Si el campo	If the field
+Solo cambiar su valor	Only change its value
+Texto si no	Otherwise, text
+Texto si se cumple	Text if so
+Valor (nada: vacío)	Value (nothing: empty)
+es distinto de	is not equal to
 Empieza	Starts
 Al acabar la presentación	When the slide show ends
 Al pasar de diapositiva	When the slide changes
@@ -3972,6 +3993,30 @@ escribe cuántas diapositivas, con esta	type how many slides, this one included
 Parar	Stop
 Reproducir	Play
 Reproducir o parar	Play or stop
+Ordenar el campo…	Sort Field…
+% de la columna	% of column
+% de la fila	% of row
+% del total	% of total
+Cuántos	How many
+El valor	The value
+Escribe cuántos elementos quieres, de 1 en adelante	Type how many items you want, 1 or more
+Los mayores	The largest
+Los menores	The smallest
+Mostrar como	Show as
+Opciones del valor	Value Options
+Ordenar por	Sort by
+Ordenar un campo	Sort a Field
+Pon antes el campo en las filas o en las columnas	Put the field in the rows or the columns first
+Según	According to
+Su nombre	Its name
+Un campo ya se llama así: elige otro título	A field already has that name: choose another title
+Vacío: el de siempre	Empty: the usual one
+Crear una presentación con el esquema	Create a Presentation from the Outline
+Enviar el esquema a RustyWriter	Send the Outline to RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	The document has no headings: each Heading 1 makes a slide, and the headings under it and the lists, its bullets
+Solo se han pasado las primeras {} diapositivas	Only the first {} slides were made
+La presentación no tiene títulos ni viñetas que pasar	The presentation has no titles or bullets to send
+no hay dónde dejar el archivo	there is nowhere to put the file
 Eje vertical	Vertical axis
 Etiquetas de datos	Data labels
 Todo el gráfico	Whole chart
@@ -3979,3 +4024,5 @@ Título del eje horizontal	Horizontal axis title
 Título del eje secundario	Secondary axis title
 Título del eje vertical	Vertical axis title
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	The presentation starts too many videos or sounds by itself: click on the ones left out
+Láser	Laser
+✓ Láser	✓ Laser

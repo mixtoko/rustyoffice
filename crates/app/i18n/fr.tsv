@@ -3849,7 +3849,7 @@ Marcar	Sélectionner
 No se puede rellenar: {}	Impossible de remplir : {}
 Quien firmó el PDF no permite cambiarlo	Le signataire du PDF ne permet pas de le modifier
 Rellenar «{}»	Remplir « {} »
-Un PDF con contraseña no se puede rellenar todavía	Un PDF protégé par mot de passe ne peut pas encore être rempli
+Los permisos del PDF no dejan rellenar el formulario	Les autorisations du PDF ne permettent pas de remplir le formulaire
 el archivo ha cambiado mientras se rellenaba	le fichier a changé pendant le remplissage
 «{}» admite {} caracteres como mucho	« {} » accepte {} caractères au maximum
 * Hay que rellenarlo	* Obligatoire
@@ -3953,6 +3953,27 @@ El formulario de «{}» se está guardando	Le formulaire de « {} » est en cour
 Si se cierra ahora, se pierde lo que has rellenado.	Si vous fermez maintenant, ce que vous avez rempli sera perdu.
 Se cerrará cuando acabe de guardarse el formulario	Se fermera quand le formulaire sera enregistré
 El formulario no se ha guardado	Le formulaire n’a pas été enregistré
+Campos de usuario y propiedades…	Champs utilisateur et propriétés…
+Texto según una condición…	Texte conditionnel…
+Campos de usuario y propiedades	Champs utilisateur et propriétés
+Texto según una condición	Texte conditionnel
+Campo de usuario	Champ utilisateur
+Condición	Condition
+Elige antes los datos en «Combinar correspondencia…», o crea un campo de usuario	Choisissez d'abord les données dans « Publipostage… », ou créez un champ utilisateur
+Escribe el texto que tiene que salir	Saisissez le texte à afficher
+Este texto lleva otros campos dentro: aquí no se puede cambiar	Ce texte contient d'autres champs : impossible de le modifier ici
+No hay nada con ese nombre	Rien ne porte ce nom
+Nuevo…	Nouveau…
+Ponerlo en el texto	L'insérer dans le texte
+Propiedad	Propriété
+Propiedad del documento	Propriété du document
+Se guarda como	Enregistré comme
+Si el campo	Si le champ
+Solo cambiar su valor	Changer seulement sa valeur
+Texto si no	Texte sinon
+Texto si se cumple	Texte si c'est vrai
+Valor (nada: vacío)	Valeur (rien : vide)
+es distinto de	est différent de
 Empieza	Démarre
 Al acabar la presentación	À la fin du diaporama
 Al pasar de diapositiva	Au changement de diapositive
@@ -3972,6 +3993,30 @@ escribe cuántas diapositivas, con esta	saisissez le nombre de diapositives, cel
 Parar	Arrêter
 Reproducir	Lire
 Reproducir o parar	Lire ou arrêter
+Ordenar el campo…	Trier le champ…
+% de la columna	% de la colonne
+% de la fila	% de la ligne
+% del total	% du total
+Cuántos	Combien
+El valor	La valeur
+Escribe cuántos elementos quieres, de 1 en adelante	Saisissez le nombre d'éléments voulus, 1 ou plus
+Los mayores	Les plus grands
+Los menores	Les plus petits
+Mostrar como	Afficher comme
+Opciones del valor	Options de la valeur
+Ordenar por	Trier par
+Ordenar un campo	Trier un champ
+Pon antes el campo en las filas o en las columnas	Placez d'abord le champ dans les lignes ou les colonnes
+Según	Selon
+Su nombre	Son nom
+Un campo ya se llama así: elige otro título	Un champ porte déjà ce nom : choisissez un autre titre
+Vacío: el de siempre	Vide : l'habituel
+Crear una presentación con el esquema	Créer une présentation à partir du plan
+Enviar el esquema a RustyWriter	Envoyer le plan à RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Le document n'a pas de titres : chaque Titre 1 donne une diapositive, et les titres suivants et les listes, ses puces
+Solo se han pasado las primeras {} diapositivas	Seules les {} premières diapositives ont été créées
+La presentación no tiene títulos ni viñetas que pasar	La présentation n'a ni titres ni puces à envoyer
+no hay dónde dejar el archivo	il n'y a pas d'endroit où mettre le fichier
 Eje vertical	Axe vertical
 Etiquetas de datos	Étiquettes de données
 Todo el gráfico	Tout le graphique
@@ -3979,3 +4024,5 @@ Título del eje horizontal	Titre de l’axe horizontal
 Título del eje secundario	Titre de l’axe secondaire
 Título del eje vertical	Titre de l’axe vertical
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La présentation lance trop de vidéos ou de sons d'elle-même : cliquez sur ceux qui manquent
+Láser	Laser
+✓ Láser	✓ Laser

@@ -16,6 +16,8 @@ pub mod regional;
 pub mod xml;
 pub mod word_fields;
 pub mod bibliography;
+pub mod condition;
+pub mod custom;
 pub mod table_styles;
 mod pack;
 mod text_language;

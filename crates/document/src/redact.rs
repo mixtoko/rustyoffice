@@ -208,6 +208,20 @@ pub fn redact(d: &Document) -> Redacted {
             *s = BLOCK.into();
         }
     }
+    if f.custom.as_ref() != &Default::default() {
+        let c = std::sync::Arc::make_mut(&mut f.custom);
+        for p in &mut c.properties {
+            if w.secrets.touch(&p.value) {
+                // A block in place of a number is text.
+                (p.kind, p.value) = (Default::default(), BLOCK.into());
+            }
+        }
+        for v in &mut c.variables {
+            if w.secrets.touch(&v.value) {
+                (v.typed, v.value) = (None, BLOCK.into());
+            }
+        }
+    }
     f.path = f.path.take().map(|p| if w.secrets.touch(&p) { BLOCK.into() } else { p });
     Redacted { doc, covered: w.covered, secrets: w.secrets }
 }

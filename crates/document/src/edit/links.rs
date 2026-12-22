@@ -388,6 +388,10 @@ impl Editor {
     }
     /// A field in place of the selection, inside a step.
     pub(super) fn put_field(&mut self, sel: Selection, instr: &str, res: &str) -> R<Selection> {
+        self.put_field_runs(sel, res, |e, rpr| e.field(instr, res, rpr))
+    }
+    /// The same for one made of any runs, which shows `res`.
+    pub(super) fn put_field_runs(&mut self, sel: Selection, res: &str, runs: impl FnOnce(&mut Self, Option<&Elem>) -> Vec<Elem>) -> R<Selection> {
         let a = self.delete_sel(sel)?;
         self.reread()?;
         let a = self.outside_deletion(a);
@@ -397,7 +401,7 @@ impl Editor {
         let worked_out = |c: &&Field| !super::contents::first_word(&super::references::instruction(&x, c), "HYPERLINK");
         let a = fields(&x).iter().filter(worked_out).filter_map(|c| super::references::result_span(&f, c)).find(|(b, e)| *b < a.i && a.i < *e).map_or(a, |(_, e)| TextPos { p: a.p, i: e });
         let rpr = format_at(&x, &f, a.i);
-        let v = self.field(instr, res, rpr.as_ref());
+        let v = runs(self, rpr.as_ref());
         put_at(&mut self.tree, &mut x, &mut f, a.i, v);
         self.set_paragraph(pp, k, x);
         self.reread()?;

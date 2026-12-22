@@ -994,7 +994,8 @@ ese valor no es para ese campo	cette valeur ne convient pas à ce champ
 no hay letras para escribir ese texto en el formulario	aucune police ne permet d'écrire ce texte dans le formulaire
 quien firmó el PDF no permite cambiarlo	le signataire du PDF ne permet pas de le modifier
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	un champ du formulaire n'est pas entièrement compris et ne peut être modifié sans perte
-un formulario cifrado no se puede rellenar todavía	un formulaire chiffré ne peut pas encore être rempli
+los permisos del PDF no dejan rellenar el formulario	les autorisations du PDF ne permettent pas de remplir le formulaire
+el cifrado del PDF no se puede escribir	le chiffrement du PDF ne peut pas être écrit
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Les chronologies nécessitent un classeur qui compte les dates à partir de 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Une chronologie nécessite un champ ne contenant que des dates
 Todos los periodos	Toutes les périodes
@@ -1014,5 +1015,17 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	il contient des groupes incompréhensibles
 no se ha podido leer el diccionario personal	le dictionnaire personnel n'a pas pu être lu
 el diccionario personal está lleno	le dictionnaire personnel est plein
+escribe el texto que tiene que salir	saisissez le texte à afficher
+no hay nada con ese nombre	rien ne porte ce nom
+no se pueden leer las propiedades	impossible de lire les propriétés
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Les textes conditionnels contenant d'autres champs deviennent du texte simple en ODT.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Les champs utilisateur avec un format de nombre ou de date deviennent du texte en ODT.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	Les données XML propres au document (customXml) ne sont pas enregistrées en ODT.
 elige un vídeo o un sonido	choisissez une vidéo ou un son
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	affiche ses valeurs comme différences, cumuls ou pourcentages d'un autre élément
+se ordena por los valores de una sola columna	est trié par les valeurs d'une seule colonne
+se ordena por un valor que no tiene	est trié par une valeur absente
+tiene un valor de un campo que no existe	a une valeur d'un champ qui n'existe pas
+usa una función que no se conoce aquí	utilise une fonction inconnue ici
+Una tabla dinámica admite 256 valores como mucho	Un tableau croisé dynamique admet 256 valeurs au plus
+tiene más de 256 valores	a plus de 256 valeurs

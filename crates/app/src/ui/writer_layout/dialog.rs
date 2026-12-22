@@ -94,6 +94,10 @@ pub(super) enum Target {
     CellMargins,
     /// The language of the text, and the picture of each line.
     Date(String, Vec<String>),
+    /// What there is with a name, and the line whose values are shown.
+    Named(Vec<super::named_ui::Kept>, usize),
+    /// Where the condition being changed is, and what each field that can be looked at is.
+    Condition(Option<document::edit::Selection>, Vec<Vec<ooxml::condition::Part>>),
     /// The widths there were, and how they were written.
     Columns(Vec<f32>, String),
     /// Footnotes and endnotes as they were.
@@ -512,6 +516,8 @@ impl App {
             Target::TableBorders => self.accept_table_borders(&d),
             Target::CellMargins => self.accept_cell_margins(&d),
             Target::Date(..) => self.accept_date(&d),
+            Target::Named(..) => self.accept_named(&d),
+            Target::Condition(..) => self.accept_condition(&d),
             Target::TableAutoFormat => self.accept_autoformat(&d),
             Target::FramePosition(id) => self.accept_frame_position(&d, *id),
             Target::InsertMany | Target::SortText | Target::GoToPage => self.accept_tool(&d),

@@ -974,7 +974,8 @@ ese valor no es para ese campo	die waarde hoort niet bij dat veld
 no hay letras para escribir ese texto en el formulario	er zijn geen letters om die tekst in het formulier te schrijven
 quien firmó el PDF no permite cambiarlo	degene die de PDF heeft ondertekend, staat geen wijzigingen toe
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	een veld van het formulier wordt niet helemaal begrepen en kan niet worden gewijzigd zonder iets te verliezen
-un formulario cifrado no se puede rellenar todavía	een versleuteld formulier kan nog niet worden ingevuld
+los permisos del PDF no dejan rellenar el formulario	de machtigingen van de PDF staan het invullen van het formulier niet toe
+el cifrado del PDF no se puede escribir	de versleuteling van de PDF kan niet worden geschreven
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Tijdlijnen hebben een werkmap nodig die datums vanaf 1900 telt
 Una escala de tiempo necesita un campo que solo tenga fechas	Een tijdlijn heeft een veld met alleen datums nodig
 Todos los periodos	Alle perioden
@@ -994,5 +995,17 @@ Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelo
 tiene unos grupos que no se entienden	bevat groepen die onbegrijpelijk zijn
 no se ha podido leer el diccionario personal	het persoonlijke woordenboek kon niet worden gelezen
 el diccionario personal está lleno	het persoonlijke woordenboek is vol
+escribe el texto que tiene que salir	typ de tekst die moet verschijnen
+no hay nada con ese nombre	er is niets met die naam
+no se pueden leer las propiedades	de eigenschappen kunnen niet worden gelezen
+Los textos según una condición que llevan otros campos dentro se quedan como texto en ODT.	Voorwaardelijke teksten met andere velden erin worden gewone tekst in ODT.
+Los campos de usuario con formato de número o de fecha se quedan como texto en ODT.	Gebruikersvelden met een getal- of datumnotatie worden tekst in ODT.
 Los datos XML propios del documento (customXml) no se guardan en ODT.	De eigen XML-gegevens van het document (customXml) worden niet in ODT opgeslagen.
 elige un vídeo o un sonido	kies een video of een geluid
+enseña los valores como diferencias, acumulados o porcentajes de otro elemento	toont de waarden als verschillen, lopende totalen of percentages van een ander item
+se ordena por los valores de una sola columna	is gesorteerd op de waarden van één kolom
+se ordena por un valor que no tiene	is gesorteerd op een waarde die er niet is
+tiene un valor de un campo que no existe	heeft een waarde uit een veld dat niet bestaat
+usa una función que no se conoce aquí	gebruikt een functie die hier niet bekend is
+Una tabla dinámica admite 256 valores como mucho	Een draaitabel kan hoogstens 256 waarden bevatten
+tiene más de 256 valores	heeft meer dan 256 waarden

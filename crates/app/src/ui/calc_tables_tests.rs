@@ -150,7 +150,7 @@ fn saved_as_ods_and_read_again() {
 fn pivot_chart_with_its_buttons_and_in_ods() {
     let mut b = Bench::table();
     let mut d = ::spreadsheet::pivot::Definition::fresh(0, Range::read("A1:B5").unwrap());
-    (d.rows, d.values) = (vec![0], vec![(1, ::spreadsheet::pivot::Function::Sum)]);
+    (d.rows, d.values) = (vec![0], vec![::spreadsheet::pivot::Data::new(1, ::spreadsheet::pivot::Function::Sum)]);
     b.app.edit(|e, v| e.create_pivot(&mut v.workbook, &d, ::spreadsheet::Target::Cell(0, 0, 4))).unwrap();
     b.app.sheet_view().unwrap().choose(Range::read("E2").unwrap());
     let tool = |t| Action::Data(data::DataAction::Tool(t));

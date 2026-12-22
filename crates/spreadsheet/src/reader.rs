@@ -449,7 +449,7 @@ impl ReadState<'_> {
                         h.fixed_heights.push(n);
                     }
                     if valid {
-                        let t = if hidden { Some(0.) } else { ht.map(|x| (x * 96. / 72.).clamp(0., 546.)).or((auto > h.height.default as f32).then_some(auto)) };
+                        let t = if hidden { Some(0.) } else { ht.map(|x| (x * 96. / 72.).clamp(0., 546.)).or((auto > h.height.default.max(h.listed_height.unwrap_or(0.) as f64) as f32).then_some(auto)).or(h.listed_height) };
                         if let Some(x) = ht.filter(|_| hidden) {
                             h.previous_heights.insert(n, (x * 96. / 72.).clamp(1., 546.));
                         }
@@ -655,7 +655,8 @@ impl ReadState<'_> {
                                 if let Some(x) = n.num::<f64>("defaultRowHeight").filter(|x| *x > 0. && *x < 410.) {
                                     h.height = Axis::new(x * 96. / 72., vec![]);
                                 }
-                                if n.attr("zeroHeight") == Some("1") {
+                                if matches!(n.attr("zeroHeight"), Some("1" | "true")) {
+                                    h.listed_height = Some(h.height.default as f32);
                                     h.height = Axis::new(0., vec![]);
                                 }
                                 if let Some(x) = n.num::<f64>("defaultColWidth").filter(|x| *x >= 0. && *x < 256.) {
@@ -750,7 +751,7 @@ impl ReadState<'_> {
             let charts = p.names().any(|n| n.starts_with("xl/charts/"));
             // Always in the same order, that of their numbers.
             let mut tables: Vec<_> = self.rels.values().filter(|r| r.kind == "pivotTable").collect();
-            tables.sort_by_key(|r| (r.target.len(), r.target.as_str()));
+            tables.light_sort_by(|a, b| (a.target.len(), &a.target).cmp(&(b.target.len(), &b.target)));
             for r in tables {
                 // If it is not known where it is, the whole sheet is protected.
                 let table = p.xml(&r.target).ok();
@@ -1249,6 +1250,11 @@ mod tests {
         let f = |r, c| l.sheets[0].formula(r, c).unwrap();
         assert_eq!(f(0, 0), "IFERROR(1/0,\"_xlfn.SUM(\")&_xlfn.STDEV.S(1,2)");
         assert_eq!((f(0, 1), f(1, 1), f(0, 2)), ("SUMIFS(C1,D1,1)".into(), "SUMIFS(C2,D2,1)".into(), "_xlfn.FOO(1)".into()));
+        // Thousands of prefixes without a function.
+        let many = "_xlfn.".repeat(200_000);
+        let t = testdir::CpuTimer::start();
+        assert_eq!(crate::arrays::known_names(many.clone()), many);
+        assert!(t.elapsed().as_secs() < 2, "{:?}", t.elapsed());
     }
     #[test]
     fn formulas() {
