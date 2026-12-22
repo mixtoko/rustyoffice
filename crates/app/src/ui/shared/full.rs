@@ -16,7 +16,8 @@ impl App {
     }
     /// The way out for the mouse, in the corner.
     pub(in crate::ui) fn paint_full(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
-        let c = [aw - SCROLLBAR_WIDTH - 40., 8., 30., 30.];
+        // Under the ruler, if there is one.
+        let c = [aw - SCROLLBAR_WIDTH - 40., self.content[1] + 8., 30., 30.];
         let over = inside(c, self.mouse.0, self.mouse.1);
         o.push(Command::Rect { x: c[0], y: c[1], w: c[2], h: c[3], color: if over { t.over } else { t.bar } });
         o.extend(render::frame(c[0], c[1], c[2], c[3], 1., t.line));

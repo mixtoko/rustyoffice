@@ -20,8 +20,6 @@ pub(in crate::ui) enum OpP {
     /// The gallery of designs.
     Designs,
     Theme(u8),
-    /// The last `n` menus of the toolbar, which did not fit.
-    Extra(u8),
     /// Header and footer dialog.
     Footer,
     /// The slide goes on by itself after so many seconds (0: only on click).
@@ -42,7 +40,6 @@ pub(super) fn help(o: OpP) -> &'static str {
         OpP::BackgroundMenu => "Fondo de la diapositiva",
         OpP::Colors => "Colores y fuentes de toda la presentación",
         OpP::Designs => "Diseño de toda la presentación, con sus colores, fuentes y patrón",
-        OpP::Extra(_) => "Más menús",
         _ => "",
     }
 }
@@ -396,11 +393,6 @@ impl App {
                 let Some(id) = self.affected().first().copied() else { return None };
                 let start = [Start::Click, Start::WithPrevious, Start::AfterPrevious][k as usize % 3];
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_start(v.current, id, start));
-            }
-            OpP::Extra(n) => {
-                let drawing = self.is_current_drawing();
-                let v = if drawing { self.drawing_bar_rest(n as usize) } else { TAIL_MENUS[TAIL_MENUS.len().saturating_sub(n as usize)..].iter().map(|(s, o)| op(*s, "", Action::Impress(*o))).collect() };
-                self.menu_op(Op::Master(o), v);
             }
             OpP::Theme(k) => {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_theme(k as usize));

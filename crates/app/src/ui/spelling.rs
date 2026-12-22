@@ -629,9 +629,11 @@ impl App {
         let (selected, message) = (p.selected, p.message);
         let word = self.spell.word.as_ref().map(|p| (p.word.clone(), p.lang.clone(), p.sugg.clone()));
         let c = self.content;
+        // Under the find box.
+        let find = if self.query.is_none() { 0. } else if self.replacement.is_some() { 80. } else { 46. };
         let n = word.as_ref().and_then(|p| p.2.as_ref()).map_or(1, |s| s.len().max(1));
         let height = if word.is_some() { 170. + n as f32 * 24. } else { 96. };
-        let (x, y) = ((c[0] + c[2] - WIDTH - 12.).max(c[0] + 2.), c[1] + 10.);
+        let (x, y) = ((c[0] + c[2] - WIDTH - 12.).max(c[0] + 2.), c[1] + 10. + find);
         // What lands on the panel does not reach the document.
         self.areas.push(([x, y, WIDTH, height], Action::Spell(Oo::Nothing)));
         o.push(Command::Overlay { x: x + 2., y: y + 3., w: WIDTH, h: height, color: 0, alpha: 0.18 });
