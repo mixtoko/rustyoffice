@@ -77,7 +77,7 @@ fn quitting_with_work_under_way() {
         write(b, s);
     }
     v[0].app.tabs[0].printing = true;
-    v[1].app.tabs[0].filling = impress::pdf_form::Filling::Busy;
+    v[1].app.tabs[0].filling = impress::pdf_form::Filling::saving();
     assert_eq!(wants_to_quit(&mut v, 0), Some(0));
     assert_eq!(v[0].app.reply(Action::PrintEnd(After::Quit, false)), None, "it waits");
     v[0].app.tabs[0].printing = false;
@@ -118,6 +118,16 @@ fn a_file_in_one_window() {
     v[1].app.save_to(id, f.clone());
     assert_eq!(v[1].app.tabs[0].note.as_deref(), Some("No se ha guardado: ese archivo está abierto en otra ventana"));
     assert!(v[1].app.tabs[0].is_modified() && std::fs::read(&f).unwrap() == b"hola");
+    // Nor with a copy of it, or that of a form.
+    v[1].app.save_copy_to(id, f.clone());
+    assert_eq!(std::fs::read(&f).unwrap(), b"hola");
+    let pdf = d.join("a.pdf");
+    std::fs::write(&pdf, "").unwrap();
+    v[0].app.tabs[0].path = pdf.clone();
+    v[0].app.publish();
+    assert!(v[1].app.copy_target(id, pdf).is_err());
+    v[0].app.tabs[0].path = f.clone();
+    v[0].app.publish();
     // Closed there, it can be saved over.
     v[0].app.close(0);
     v[0].app.publish();
@@ -200,7 +210,7 @@ fn a_tab_that_cannot_move() {
     assert!(!move_to(&mut v, 0, 1));
     assert_eq!(v[0].app.tabs.len(), 2);
     v[0].app.tabs[1].printing = false;
-    v[0].app.tabs[1].filling = impress::pdf_form::Filling::Busy;
+    v[0].app.tabs[1].filling = impress::pdf_form::Filling::saving();
     assert!(!move_to(&mut v, 0, 1));
     v[0].app.tabs[1].filling = Default::default();
     // The other one asks something.

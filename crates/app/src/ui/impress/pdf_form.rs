@@ -53,6 +53,10 @@ enum Now {
     Back(Box<Draft>),
 }
 impl Filling {
+    #[cfg(test)]
+    pub(in crate::ui) fn saving() -> Filling {
+        Filling { now: Now::Busy, last: None }
+    }
     pub(in crate::ui) fn is_busy(&self) -> bool {
         matches!(self.now, Now::Busy | Now::Asking(..))
     }
@@ -601,7 +605,7 @@ impl App {
     }
 
     /// The file for a copy, as it was chosen: a PDF, and none that is open.
-    fn copy_target(&self, id: u64, to: PathBuf) -> Result<PathBuf, String> {
+    pub(in crate::ui) fn copy_target(&self, id: u64, to: PathBuf) -> Result<PathBuf, String> {
         let mut to = to;
         if !to.extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf")) {
             to.as_mut_os_string().push(".pdf");
@@ -614,6 +618,7 @@ impl App {
         match self.tabs.iter().find(|p| real(&p.path) == real(&to)) {
             Some(p) if p.id == id => Err(crate::lang::tr("una copia va en otro archivo").to_string()),
             Some(_) => Err(crate::lang::tr("ese archivo está abierto en otra pestaña").to_string()),
+            None if self.in_another_window(&to) => Err(crate::lang::tr("ese archivo está abierto en otra ventana").to_string()),
             None => Ok(to),
         }
     }
