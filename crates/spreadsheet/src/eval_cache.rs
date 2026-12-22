@@ -359,7 +359,7 @@ impl<'a> Ctx<'a> {
                 if v.iter().any(|x| x.is_nan()) {
                     return None;
                 }
-                v.sort_unstable_by(f64::total_cmp);
+                v.sort_by(f64::total_cmp);
                 let v = Arc::new(v);
                 c.sorted.borrow_mut().insert(k, v.clone());
                 v

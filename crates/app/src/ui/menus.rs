@@ -3,6 +3,7 @@
 //! done now, or a name that changes) comes from the menus that each part of the program already
 //! builds, asked for when a menu opens and not before. Whatever they offer that the table does
 //! not place is added where it says `Rest`, so nothing is lost by not being listed.
+use ooxml::light_sort::LightSort;
 use super::bar::{op, rule, Choice, List, Menu as Open, NO_MARK};
 use super::dialog::data::SheetOp;
 use super::*;
@@ -240,7 +241,7 @@ impl App {
             used += w;
             out.push((place, s, a));
         }
-        out.sort_unstable_by(|a, b| b.0.total_cmp(&a.0));
+        out.light_sort_by(|a, b| b.0.total_cmp(&a.0));
         for (_, s, a) in out {
             let w = self.width(s, SIZE, false) + 20.;
             end -= w;

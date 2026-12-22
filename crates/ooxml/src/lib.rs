@@ -114,6 +114,12 @@ pub type Relationships = HashMap<String, Relationship>;
 /// Where a package is read from: one kind for all, so that the code that reads them is there once.
 pub trait Font: Read + Seek + Send {}
 impl<T: Read + Seek + Send> Font for T {}
+/// A ZIP file read from anywhere.
+pub type Archive<'a> = zip::ZipArchive<Box<dyn Font + 'a>>;
+/// The ZIP file in `b`.
+pub fn archive(b: &[u8]) -> zip::result::ZipResult<Archive<'_>> {
+    zip::ZipArchive::new(Box::new(Cursor::new(b)))
+}
 
 /// Changed or new parts: name as written and content; with no content, deleted.
 pub type Changes = std::collections::BTreeMap<String, (String, Option<Arc<Vec<u8>>>)>;
@@ -139,7 +145,7 @@ impl Repeats {
 }
 
 pub struct Package {
-    zip: Option<zip::ZipArchive<Box<dyn Font>>>,
+    zip: Option<Archive<'static>>,
     index: HashMap<String, usize>,
     max_part: u64,
     remaining: u64,
@@ -232,7 +238,7 @@ impl Package {
         let put = |z: &mut zip::ZipWriter<Cursor<Vec<u8>>>, n: &str, b: &[u8], op| -> Result<(), zip::result::ZipError> {
             // Big parts are compressed by several threads and copied in.
             if let Some(a) = Some(b).filter(|b| b.len() >= pack::LARGE).and_then(|b| pack::single(n, b)) {
-                return z.raw_copy_file(zip::ZipArchive::new(Cursor::new(&a[..]))?.by_index_raw(0)?);
+                return z.raw_copy_file(archive(&a)?.by_index_raw(0)?);
             }
             z.start_file(n, op)?;
             Ok(z.write_all(b)?)

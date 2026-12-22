@@ -104,7 +104,7 @@ impl Anim {
         // Shapes before their paragraphs, and groups before their shapes, which take their orders
         // from them.
         let depth = |p: Part| std::iter::successors(self.holder(p), |q| self.holder(*q)).count();
-        parts.sort_by_cached_key(|p| (p.0 .1.is_some(), depth(*p.0), p.1, p.0 .0));
+        parts.light_sort_by_cached_key(|p| (p.0 .1.is_some(), depth(*p.0), p.1, p.0 .0));
         for (p, (i0, i1)) in parts {
             let look = (self.animated(*p) || moving.contains(p)).then(|| self.look(*p, click));
             if let Some(q) = self.holder(*p) {

@@ -1,3 +1,4 @@
+use ooxml::light_sort::LightSort;
 use crate::arrays::{Array, Fill, MAX_ARRAYS};
 use crate::styles::Styles;
 use crate::*;
@@ -790,7 +791,7 @@ impl ReadState<'_> {
             };
             h.used = (h.used.0.max(q.row + 1), h.used.1.max(q.col + 1));
         }
-        h.warnings.sort_unstable();
+        h.warnings.light_sort();
         h.warnings.dedup();
         Ok(())
     }

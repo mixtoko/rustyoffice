@@ -838,7 +838,7 @@ fn cut(t: &Table, en: u32, n: i64) -> Option<Cut> {
     let mut refilter = false;
     if let Some(g) = &mut x.filter {
         g.range = Range { c0: x.range.c0, c1: x.range.c1, ..g.range };
-        g.criteria = std::mem::take(&mut g.criteria)
+        g.criteria = ooxml::light_sort::small_map(std::mem::take(&mut g.criteria)
             .into_iter()
             .filter_map(|(c, y)| {
                 if n > 0 {
@@ -847,8 +847,7 @@ fn cut(t: &Table, en: u32, n: i64) -> Option<Cut> {
                 let gone = c >= en && c < en + k;
                 refilter |= gone;
                 (!gone).then_some((if c >= en { c - k } else { c }, y))
-            })
-            .collect();
+            }));
     }
     Some(Cut { table: x, new, refilter })
 }

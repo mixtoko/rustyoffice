@@ -7,6 +7,7 @@
 //! character goes to another font (`Garamond (PDF 2)`). Glyphs nobody named get a private
 //! character. Characters the subset lacks are drawn, when typed, with an installed font of the
 //! same name or kind (see `render::fonts`).
+use ooxml::light_sort::LightSort;
 use crate::file::File;
 use crate::font::{glyph_unicode, Font, Glyph};
 use crate::object::{Obj, Stream};
@@ -255,7 +256,7 @@ impl Embed {
     pub fn finish(mut self, f: &File) -> Vec<Made> {
         let mut own: Vec<Rc<Own>> = std::mem::take(&mut self.own).into_values().filter_map(|o| o.1).filter(|o| o.home.get() != NONE).collect();
         // Not in the order of the map: the same file gives the same drawing.
-        own.sort_by_key(|o| o.home.get());
+        own.light_sort_by_key(|o| o.home.get());
         for o in &own {
             for (code, cid, c) in o.font.letters(MAX_REST) {
                 let v = &self.variants[o.home.get() as usize];
@@ -273,7 +274,7 @@ impl Embed {
         let mut out = vec![];
         for v in self.variants {
             let mut n = NewFont { family: v.family.clone(), bold: v.bold, italic: v.italic, units: v.units, ascent: ASCENT, descent: DESCENT, gap: GAP, glyphs: v.glyphs, chars: v.chars, ligatures: v.ligatures.into_values().collect() };
-            n.ligatures.sort();
+            n.ligatures.light_sort();
             // The hyphens a keyboard or another program may give.
             for (c, like) in [(0x2010, 0x2D), (0x2011, 0x2D), (0x2D, 0x2010)] {
                 if let (Some(g), false) = (n.chars.get(&like).copied(), n.chars.contains_key(&c)) {

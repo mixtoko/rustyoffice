@@ -5,6 +5,7 @@
 //!
 //! No action is read here, and nothing is run or opened: the actions, sounds, films and files
 //! of an annotation are left out, with a warning.
+use ooxml::light_sort::LightSort;
 use crate::content::{bbox_of, mul, Interp, Item, Paint, M};
 use crate::file::{File, Res};
 use crate::object::{Dict, Obj};
@@ -452,7 +453,7 @@ pub fn draw(f: &File, it: &mut Interp, list: &Obj, m: &M, turn: i64) -> Vec<Note
     }
     if !markers.is_empty() {
         // All at once, each before its item, in the order they were drawn.
-        markers.sort_by_key(|x| x.0);
+        markers.light_sort_by_key(|x| x.0);
         let mut markers = markers.into_iter().peekable();
         let old = std::mem::take(&mut it.items);
         let mut v = Vec::with_capacity(old.len() + 16);

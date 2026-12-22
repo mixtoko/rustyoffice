@@ -180,14 +180,14 @@ fn capitalize(s: String) -> String {
 
 /// Source ZIP: reads parts with limits and copies entries without decompressing them.
 pub(crate) struct Zip<'b> {
-    z: zip::ZipArchive<Cursor<&'b [u8]>>,
+    z: ooxml::Archive<'b>,
     pub names: Vec<String>,
     remaining: u64,
 }
 
 impl<'b> Zip<'b> {
     pub(crate) fn from_bytes(b: &'b [u8]) -> Result<Zip<'b>, String> {
-        let z = zip::ZipArchive::new(Cursor::new(b)).map_err(|_| "El archivo está dañado o no es una presentación.".to_string())?;
+        let z = ooxml::archive(b).map_err(|_| "El archivo está dañado o no es una presentación.".to_string())?;
         let mut names = vec![];
         for i in 0..z.len().min(100_000) {
             if let Some(Ok(n)) = z.name_for_index(i) {

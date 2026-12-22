@@ -3,6 +3,7 @@
 use crate::catalog::{Fontconfig, Pattern, UnicodeCoverage, FC_FAMILY, FC_SLANT, FC_WEIGHT};
 #[cfg(all(unix, not(target_os = "macos")))]
 use fontconfig::{Fontconfig, Pattern, UnicodeCoverage, FC_FAMILY, FC_SLANT, FC_WEIGHT};
+use ooxml::light_sort::LightSort;
 use std::collections::{BTreeSet, HashMap};
 use std::ffi::CString;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -357,7 +358,7 @@ pub fn families() -> Vec<String> {
     let mut v = installed();
     v.extend(BUNDLED_FAMILIES.map(String::from));
     v.retain(|f| !f.trim().is_empty() && f.len() <= MAX_FONT_NAME && !f.starts_with('.') && !f.contains(char::is_control));
-    v.sort_by_cached_key(|f| f.to_lowercase());
+    v.light_sort_by_cached_key(|f| f.to_lowercase());
     v.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
     v.truncate(MAX_FAMILIES);
     v

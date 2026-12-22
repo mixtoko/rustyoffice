@@ -11,6 +11,8 @@ pub trait LightSort<T> {
     fn light_sort_by_key<K: Ord>(&mut self, mut key: impl FnMut(&T) -> K) {
         self.light_sort_by(|a, b| key(a).cmp(&key(b)));
     }
+    /// The keys are made only once.
+    fn light_sort_by_cached_key<K: Ord>(&mut self, key: impl FnMut(&T) -> K);
     fn light_sort(&mut self)
     where
         T: Ord,
@@ -21,30 +23,54 @@ pub trait LightSort<T> {
 
 impl<T> LightSort<T> for [T] {
     fn light_sort_by(&mut self, mut compare: impl FnMut(&T, &T) -> Ordering) {
-        let mut from = order(self.len(), &mut |a, b| compare(&self[a], &self[b]));
-        // Each place gets what goes there, and what was in it goes on to the place left empty.
-        for first in 0..from.len() {
-            let mut i = first;
-            while from[i] != first {
-                let next = from[i];
-                self.swap(i, next);
-                from[i] = i;
-                i = next;
-            }
+        let from = order(self.len(), &mut |a, b| compare(&self[a], &self[b]));
+        put(self, from);
+    }
+    fn light_sort_by_cached_key<K: Ord>(&mut self, key: impl FnMut(&T) -> K) {
+        let keys: Vec<K> = self.iter().map(key).collect();
+        let from = order(self.len(), &mut |a, b| keys[a].cmp(&keys[b]));
+        put(self, from);
+    }
+}
+
+/// Puts in each place what was in the position that `from` says.
+fn put<T>(v: &mut [T], mut from: Vec<usize>) {
+    // Each place gets what goes there, and what was in it goes on to the place left empty.
+    for first in 0..from.len() {
+        let mut i = first;
+        while from[i] != first {
+            let next = from[i];
+            v.swap(i, next);
             from[i] = i;
+            i = next;
         }
+        from[i] = i;
     }
 }
 
 /// The positions of `n` things, in order.
-#[inline(never)]
 fn order(n: usize, compare: &mut dyn FnMut(usize, usize) -> Ordering) -> Vec<usize> {
     if n < 2 {
         return vec![];
     }
     let mut v: Vec<usize> = (0..n).collect();
-    v.sort_by(|a, b| compare(*a, *b));
+    sort_positions(&mut v, compare);
     v
+}
+/// Sorts a list of positions. Fit for long ones too: only the comparison is not made to measure.
+#[inline(never)]
+pub fn sort_positions(v: &mut [usize], compare: &mut dyn FnMut(usize, usize) -> Ordering) {
+    v.sort_by(|a, b| compare(*a, *b));
+}
+
+/// A map with the pairs, the last one of each key. `collect` puts them in order first, with a
+/// sort of its own for each type.
+pub fn small_map<K: Ord, V>(pairs: impl IntoIterator<Item = (K, V)>) -> std::collections::BTreeMap<K, V> {
+    let mut m = std::collections::BTreeMap::new();
+    pairs.into_iter().for_each(|(k, v)| {
+        m.insert(k, v);
+    });
+    m
 }
 
 #[cfg(test)]
@@ -66,6 +92,10 @@ mod tests {
             a.sort_by(|x, y| y.cmp(x));
             b.light_sort_by(|x, y| y.cmp(x));
             assert_eq!(a, b);
+            b.light_sort_by_cached_key(|x| (x.0 / 2).to_string());
+            a.sort_by_cached_key(|x| (x.0 / 2).to_string());
+            assert_eq!(a, b);
+            assert_eq!(small_map(b.iter().copied()), b.iter().copied().collect());
             b.light_sort();
             assert!(b.is_sorted());
         }

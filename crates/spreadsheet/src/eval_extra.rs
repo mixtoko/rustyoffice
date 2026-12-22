@@ -1258,7 +1258,7 @@ impl<'a> Ctx<'a> {
                 }
                 let mut rows: Vec<usize> = (0..m.f).collect();
                 self.spend(m.v.len() as u64);
-                rows.sort_by(|x, y| {
+                ooxml::light_sort::sort_positions(&mut rows, &mut |x, y| {
                     for (k, down) in &keys {
                         let c = value_order(&m.v[x * m.c + k], &m.v[y * m.c + k]);
                         let c = if *down { c.reverse() } else { c };
@@ -1294,9 +1294,9 @@ impl<'a> Ctx<'a> {
                 }
                 let m = if rows_ { m } else { m.transposed() };
                 let mut order: Vec<usize> = (0..m.f).collect();
-                order.sort_by(|x, y| {
+                ooxml::light_sort::sort_positions(&mut order, &mut |x, y| {
                     for (b, down) in &by {
-                        let c = value_order(&b.v[*x], &b.v[*y]);
+                        let c = value_order(&b.v[x], &b.v[y]);
                         let c = if *down { c.reverse() } else { c };
                         if c != Ordering::Equal {
                             return c;
@@ -1415,7 +1415,7 @@ impl<'a> Ctx<'a> {
                 let data = self.nums(&a[..1])?;
                 let groups = self.nums(&a[1..2])?;
                 let mut order: Vec<usize> = (0..groups.len()).collect();
-                order.sort_by(|x, y| groups[*x].total_cmp(&groups[*y]));
+                ooxml::light_sort::sort_positions(&mut order, &mut |x, y| groups[x].total_cmp(&groups[y]));
                 let mut r = vec![0.; groups.len() + 1];
                 for x in data {
                     let i = order.partition_point(|k| groups[*k] < x);
