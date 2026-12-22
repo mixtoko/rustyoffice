@@ -335,7 +335,11 @@ impl Target {
                 "textButtonPour",
                 "val -99999999999",
             ],
-            Target::Binary | Target::Metafile | Target::Picture | Target::Clipboard => &[],
+            Target::Clipboard => &[
+                "c:pt", "c:ptCount", "c:numCache", "c:strCache", "c:f", "c:ser", "c:barChart", "c:pieChart", "c:scatterChart", "c:bubbleChart", "c:surfaceChart", "c:valAx", "c:crossAx", "c:externalData", "c:userShapes",
+                "c:pivotSource", "c:extLst", "mc:AlternateContent", "Sheet1!$A$1:$XFD$1048576", "[1]Hoja!$A$1", "NaN", "INF", "r:id", "r:embed", "rId1",
+            ],
+            Target::Binary | Target::Metafile | Target::Picture => &[],
             Target::Pdf => &[
                 " 0 R", " 99999 0 R", " obj ", "endobj", "stream\n", "\nendstream", "xref\n0 1\n0000000000 65535 f \n", "trailer", "startxref\n0\n", "/Prev 0",
                 "<<", ">>", "[", "]", "(", ")", "<", ">", "\\", "/Length 0", "/Length -1", "/Length 99999999", "/Filter/FlateDecode", "/Filter/LZWDecode",
@@ -398,6 +402,7 @@ impl Target {
                 let t = r.pick(self.dict()).as_bytes();
                 b.splice(at..cut, t.iter().copied());
             }
+            Target::Clipboard if b.starts_with(mutate::CLIPPED) => mutate::clipped(r, b, other, self.dict()),
             _ if zip => mutate::zip_package(r, b, other, self.dict()),
             _ if cfb => mutate::compound(r, b, other, self.dict()),
             _ => mutate::bytes(r, b, other),
