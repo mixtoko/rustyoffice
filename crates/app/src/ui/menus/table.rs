@@ -437,7 +437,7 @@ const FORMAT_IMPRESS: &[Row] = &[
     TEXT, ALIGN_TEXT, SLIDE_LISTS, Line,
     BRUSH, Line,
     LETTERS, Always("Párrafo…", "", obj(OpO::Paragraph)), Line,
-    PLACE, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, CLICK, Line,
+    PLACE, Always("Color de fondo", "", Action::MenuColor(true)), Always("Área…", "", dr(DrawCmd::AreaDialog)), Always("Color del contorno", "", im(Im::OutlineMenu)), Always("Línea…", "", dr(DrawCmd::LineDialog)), CROP, PICTURE, Always("Reproducción del audio o vídeo…", "", show(OpX::MediaOptions)), CLICK, Line,
     ORDER, ALIGN_SHAPES, TURN, GROUP, CURVES, Rest,
 ];
 const FORMAT_DRAW: &[Row] = &[

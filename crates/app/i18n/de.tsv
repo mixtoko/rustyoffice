@@ -3953,9 +3953,29 @@ El formulario de «{}» se está guardando	Das Formular von „{}“ wird gespei
 Si se cierra ahora, se pierde lo que has rellenado.	Wenn Sie jetzt schließen, gehen Ihre Eingaben verloren.
 Se cerrará cuando acabe de guardarse el formulario	Wird geschlossen, sobald das Formular gespeichert ist
 El formulario no se ha guardado	Das Formular wurde nicht gespeichert
+Empieza	Beginnt
+Al acabar la presentación	Am Ende der Präsentation
+Al pasar de diapositiva	Beim Folienwechsel
+Al pulsar sobre él	Beim Klicken darauf
+Elige antes un audio o un vídeo	Wählen Sie zuerst ein Audio oder Video aus
+Los vídeos se abren en el reproductor del sistema, que decide cuándo parar y si repite.	Videos öffnen sich im Player des Systems; dieser bestimmt, wann sie enden und ob sie sich wiederholen.
+Ocultarlo durante la presentación	Während der Präsentation ausblenden
+Repetir hasta que se pare	Bis zum Anhalten wiederholen
+Reproducción del audio	Audiowiedergabe
+Reproducción del vídeo	Videowiedergabe
+Reproducción del audio o vídeo…	Audio- oder Videowiedergabe…
+Se para	Endet
+Se verá mientras solo empiece al pulsar sobre él.	Es bleibt sichtbar, solange es nur beim Klicken darauf beginnt.
+Solo, al llegar a la diapositiva	Von selbst, wenn die Folie erscheint
+Tras varias diapositivas	Nach mehreren Folien
+escribe cuántas diapositivas, con esta	geben Sie die Anzahl der Folien ein, diese eingeschlossen
+Parar	Anhalten
+Reproducir	Abspielen
+Reproducir o parar	Abspielen oder anhalten
 Eje vertical	Vertikale Achse
 Etiquetas de datos	Datenbeschriftungen
 Todo el gráfico	Ganzes Diagramm
 Título del eje horizontal	Titel der horizontalen Achse
 Título del eje secundario	Titel der Sekundärachse
 Título del eje vertical	Titel der vertikalen Achse
+La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Die Präsentation startet von selbst zu viele Videos oder Klänge: Klicken Sie auf die fehlenden

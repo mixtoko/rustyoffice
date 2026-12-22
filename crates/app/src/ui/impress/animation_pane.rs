@@ -70,7 +70,7 @@ fn choice_of(e: Effect, output: bool) -> (usize, Option<usize>) {
 }
 fn effect_name(e: Effect, output: bool) -> String {
     let Some(n) = presets::name(e, output) else { return crate::lang::tr("Otro efecto").to_string() };
-    if n.starts_with("Trayectoria") {
+    if n.starts_with("Trayectoria") || matches!(e, Effect::Media(_)) {
         return crate::lang::tr(n).to_string();
     }
     format!("{}: {}", crate::lang::tr(CLASSES[choice_of(e, output).0]), crate::lang::tr(n))
@@ -218,6 +218,7 @@ impl Content for AnimationPane {
         v.push(b);
         let Some(x) = self.effects.get(self.sel) else { return v };
         match x.effect {
+            Some(e @ Effect::Media(_)) => v.push(vec![Control::Label("Efecto".into()), Control::Label(effect_name(e, false))]),
             Some(e) => {
                 let (class, k) = choice_of(e, x.output);
                 let mut names: Vec<String> = effects_of(class).iter().map(|c| crate::lang::tr(c.0).to_string()).collect();
@@ -249,7 +250,7 @@ impl Content for AnimationPane {
             None => v.push(vec![Control::Label("Efecto".into()), Control::Label("Otro efecto (se conserva tal cual)".into()), Control::Button { id: OPTIONS, text: "Repetición, texto y sonido…".into() }]),
         }
         let start = STARTS.iter().position(|s| s.1 == x.start).unwrap_or(0);
-        v.push(vec![Control::Label("Inicio".into()), Control::Dropdown { id: START, width: 260., options: STARTS.iter().map(|s| s.0.to_string()).collect(), selected: start }]);
+        v.push(vec![Control::Label("Empieza".into()), Control::Dropdown { id: START, width: 260., options: STARTS.iter().map(|s| s.0.to_string()).collect(), selected: start }]);
         if x.has_text && x.effect.is_some() {
             let k = BUILDS.iter().position(|b| b.1 == x.build_level.map(|l| l.min(3))).unwrap_or(0);
             v.push(vec![Control::Label("Texto".into()), Control::Dropdown { id: TEXT, width: 260., options: BUILDS.iter().map(|b| b.0.to_string()).collect(), selected: k }]);
@@ -277,7 +278,7 @@ impl Content for AnimationPane {
                 self.fields(d);
             }
             Act::Choose(CLASS, c) => {
-                let Some(x) = self.effects.get(k) else { return };
+                let Some(x) = self.effects.get(k).filter(|x| !matches!(x.effect, Some(Effect::Media(_)))) else { return };
                 let class = (c as usize).min(PATH);
                 let Some(now) = x.effect.filter(|e| choice_of(*e, x.output).0 != class) else { return };
                 // An entrance and its exit are the same effect.
