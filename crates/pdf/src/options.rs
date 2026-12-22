@@ -67,10 +67,14 @@ pub struct Options {
     pub archive: bool,
     /// Password and permissions.
     pub lock: Option<Arc<crate::lock::Keys>>,
+    /// Tagged PDF, with this structure (`tags::from_document` or `Structure::plain`).
+    pub tags: Option<Arc<crate::Structure>>,
+    /// Fillable fields (`forms::from_fields`); left out of an archive.
+    pub forms: Arc<Vec<crate::FormField>>,
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { title: String::new(), author: String::new(), subject: String::new(), bookmarks: vec![], links: true, targets: HashMap::new(), notes: vec![], images: Images::default(), keywords: String::new(), created: None, grey: false, archive: false, lock: None }
+        Options { title: String::new(), author: String::new(), subject: String::new(), bookmarks: vec![], links: true, targets: HashMap::new(), notes: vec![], images: Images::default(), keywords: String::new(), created: None, grey: false, archive: false, lock: None, tags: None, forms: Arc::default() }
     }
 }
 impl Options {

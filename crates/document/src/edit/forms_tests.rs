@@ -254,3 +254,14 @@ fn next_one_among_many_and_together() {
     // One by one it would take minutes.
     assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
 }
+
+#[test]
+fn every_field_for_a_pdf_form() {
+    let e = editor(&all_kinds(), None);
+    let mut v = e.all_forms();
+    v.sort_by_key(|f| f.0.start.i);
+    let kinds: Vec<(&str, &str)> = v.iter().map(|(f, t)| (f.name.as_str(), t.as_str())).collect();
+    assert_eq!(kinds, [("nombre", "aquí"), ("", "☐"), ("", "Uno"), ("", "1/1/2000")]);
+    assert!(v[0].0.hint && matches!(v[2].0.kind, FormKind::List { .. }));
+    assert!(editor("<w:p><w:r><w:t>nada</w:t></w:r></w:p>", None).all_forms().is_empty());
+}

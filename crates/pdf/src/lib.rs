@@ -2,6 +2,10 @@
 mod archive;
 mod options;
 mod fonts;
+pub mod tags;
+pub mod forms;
+pub use tags::{Structure, Role};
+pub use forms::{FormField, FieldKind};
 pub use encryption::pdf as lock;
 pub use options::{Quality, Images, Bookmark, Note, Options};
 use render::{Figure, Command, Dash, Paint};
@@ -199,6 +203,11 @@ struct State<'a> {
     metafile_fonts: Option<Box<render::Fonts>>,
     /// For an archive, how the notes look.
     note_drawing: Option<usize>,
+    /// Tagged PDF: the structure and what goes in it.
+    tagger: Option<tags::Tagger>,
+    /// Form fields: the font they are typed in, and their objects.
+    helv: Option<usize>,
+    fields: Vec<usize>,
 }
 
 fn rgb(c: u32) -> String {
@@ -247,7 +256,8 @@ pub fn create_with(page_list: &[Page], op: &Options, cancel: &AtomicBool) -> Opt
     // An encrypted file is never an archive one: the standard forbids it.
     let archive = op.archive && op.lock.is_none();
     let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![], grey: op.grey, lock: op.lock.clone(), failed: false };
-    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: HashMap::new(), images: HashMap::new(), note_drawing: None, metafile_fonts: None };
+    let tagger = op.tags.as_ref().map(|s| tags::Tagger::new((**s).clone(), page_list.len()));
+    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: HashMap::new(), images: HashMap::new(), note_drawing: None, metafile_fonts: None, tagger, helv: None, fields: vec![] };
     let catalog = e.w.reserve();
     let root = e.w.reserve();
     if archive {
@@ -260,7 +270,7 @@ pub fn create_with(page_list: &[Page], op: &Options, cancel: &AtomicBool) -> Opt
         }
         e.page(p, i, root);
     }
-    let State { mut w, mut fonts, pages, .. } = e;
+    let State { mut w, mut fonts, pages, mut tagger, helv, fields, .. } = e;
     fonts.iter_mut().for_each(|f| f.write(&mut w));
     let list: String = pages.iter().map(|h| format!("{} 0 R ", h.0)).collect();
     w.set(root, &format!("<</Type/Pages/Count {}/Kids[{list}]>>", pages.len()));
@@ -268,7 +278,25 @@ pub fn create_with(page_list: &[Page], op: &Options, cancel: &AtomicBool) -> Opt
         Some(i) => format!("/Outlines {i} 0 R/PageMode/UseOutlines"),
         None => String::new(),
     };
-    let mut more = if archive { archive::catalog(&mut w, op) } else { String::new() };
+    let tagged = tagger.is_some();
+    let mut lang = "es-ES".to_string();
+    let mut more = String::new();
+    if let Some(t) = &mut tagger {
+        let root = t.finish(&mut w, &pages);
+        let _ = write!(more, "/StructTreeRoot {root} 0 R/MarkInfo<</Marked true>>");
+        if !t.lang().is_empty() {
+            lang = t.lang().to_string();
+        }
+    }
+    // PDF/UA is only claimed when every figure says what it shows.
+    let ua = tagger.as_ref().is_some_and(|t| !t.missing_alt);
+    if archive || tagged {
+        more += &archive::catalog(&mut w, op, archive, ua);
+    }
+    if let Some(h) = helv.filter(|_| !fields.is_empty()) {
+        let list: String = fields.iter().map(|i| format!("{i} 0 R ")).collect();
+        let _ = write!(more, "/AcroForm<</Fields[{}]/DR<</Font<</Helv {h} 0 R>>>>/DA(/Helv 0 Tf 0 g)>>", list.trim_end());
+    }
     let mut trailer = String::new();
     if let Some(k) = &op.lock {
         // AES-256 with this kind of key came to PDF 1.7 as an extension.
@@ -281,7 +309,8 @@ pub fn create_with(page_list: &[Page], op: &Options, cancel: &AtomicBool) -> Opt
         let id = archive::identifier(&w.positions, op);
         let _ = write!(trailer, "/ID[<{id}><{id}>]");
     }
-    w.set(catalog, &format!("<</Type/Catalog/Pages {root} 0 R{index}{more}/Lang(es-ES)/ViewerPreferences<</DisplayDocTitle true>>>>"));
+    let lang: String = lang.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(35).collect();
+    w.set(catalog, &format!("<</Type/Catalog/Pages {root} 0 R{index}{more}/Lang({lang})/ViewerPreferences<</DisplayDocTitle true>>>>"));
     let info = w.object(&options::info(op));
     let end = w.o.len();
     let _ = write!(w.o, "xref\n0 {}\n0000000000 65535 f \n", w.positions.len() + 1);
@@ -318,7 +347,13 @@ impl State<'_> {
         };
         // Metafiles go as vectors.
         let expanded = render::metafile::expand(&p.commands, &mut self.metafile_fonts);
+        let mut tagger = self.tagger.take();
+        let mut marks = tagger.as_ref().map(|t| t.begin_page(p, num));
         for o in expanded.as_ref().unwrap_or(&p.commands) {
+            if let (Some(t), Some(m)) = (&mut tagger, &mut marks) {
+                let tag = t.tag_of(o, p, m, self.op.links);
+                t.switch(&mut self.w, m, tag, &mut s);
+            }
             match o {
                 Command::Rect { x, y, w, h: a, color } => {
                     fill(&mut s, &mut col, *color);
@@ -405,6 +440,9 @@ impl State<'_> {
                 }
             }
         }
+        if let (Some(t), Some(m)) = (&mut tagger, marks.take()) {
+            t.end_page(&mut self.w, m, &mut s);
+        }
         stack.iter().for_each(|_| s += "Q\n");
         let content = self.w.stream("", s.as_bytes());
         let mut links = String::new();
@@ -413,29 +451,71 @@ impl State<'_> {
             Some(i) => ("/F 4", Some(i)),
             None => ("", None),
         };
-        for l in p.links.iter().filter(|_| self.op.links) {
-            let [x, y, w, a] = l.bbox;
-            let action = if ooxml::is_safe_link(&l.target) {
+        let action = |l: &layout::PageLink| {
+            if ooxml::is_safe_link(&l.target) {
                 // The address only carries the characters it allows.
                 let d: String = l.target.bytes().map(|b| if b.is_ascii_graphic() && !b"()\\<>".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
-                format!("/A<</S/URI/URI({d})>>")
+                Some(format!("/A<</S/URI/URI({d})>>"))
             } else {
-                match self.op.targets.get(&*l.target).and_then(|d| options::target(&self.pages, d.0, d.1)) {
-                    Some(d) => format!("/Dest{d}"),
-                    None => continue,
+                self.op.targets.get(&*l.target).and_then(|d| options::target(&self.pages, d.0, d.1)).map(|d| format!("/Dest{d}"))
+            }
+        };
+        if let Some(t) = &mut tagger {
+            // Each annotation is an object of its own, which its element points to.
+            for (i, l) in p.links.iter().enumerate().filter(|_| self.op.links) {
+                let [x, y, w, a] = l.bbox;
+                let Some(action) = action(l) else { continue };
+                let node = t.link(num, i, 0);
+                let id = self.w.reserve();
+                let sp = t.annotation(&mut self.w, id, num, node);
+                let what: String = l.target.trim_start_matches('#').chars().take(500).collect();
+                self.w.set(id, &format!("<</Type/Annot/Subtype/Link/Border[0 0 0]{print}/Rect[{} {} {} {}]{action}/Contents {}/StructParent {sp}>>", n(x), n(h - y - a), n(x + w), n(h - y), string(&what)));
+                let _ = write!(links, "{id} 0 R ");
+            }
+            for c in self.op.notes.iter().filter(|c| c.page == num).take(500) {
+                let node = t.element(Role::Annot, 0);
+                let id = self.w.reserve();
+                let sp = t.annotation(&mut self.w, id, num, node);
+                let d = options::note(c.bbox, &c.text, h, drawn);
+                self.w.set(id, &format!("{}/StructParent {sp}>>", d.strip_suffix(">>").unwrap_or(&d)));
+                let _ = write!(links, "{id} 0 R ");
+            }
+        } else {
+            for l in p.links.iter().filter(|_| self.op.links) {
+                let [x, y, w, a] = l.bbox;
+                let Some(action) = action(l) else { continue };
+                let _ = write!(links, "<</Type/Annot/Subtype/Link/Border[0 0 0]{print}/Rect[{} {} {} {}]{action}>>", n(x), n(h - y - a), n(x + w), n(h - y));
+            }
+            for c in self.op.notes.iter().filter(|c| c.page == num).take(500) {
+                links += &options::note(c.bbox, &c.text, h, drawn);
+            }
+        }
+        // Form fields; not in an archive, whose fonts must all be embedded.
+        if self.note_drawing.is_none() {
+            for f in self.op.forms.iter().filter(|f| f.page == num) {
+                let helv = *self.helv.get_or_insert_with(|| forms::helvetica(&mut self.w));
+                let id = self.w.reserve();
+                let mut d = forms::widget(&mut self.w, f, h, self.pages[num].0, helv);
+                if let Some(t) = &mut tagger {
+                    let up = t.node_of_paragraph(f.paragraph).unwrap_or(0);
+                    let node = t.element(Role::Form, up);
+                    let sp = t.annotation(&mut self.w, id, num, node);
+                    let _ = write!(d, "/StructParent {sp}");
                 }
-            };
-            let _ = write!(links, "<</Type/Annot/Subtype/Link/Border[0 0 0]{print}/Rect[{} {} {} {}]{action}>>", n(x), n(h - y - a), n(x + w), n(h - y));
+                d.push_str(">>");
+                self.w.set(id, &d);
+                self.fields.push(id);
+                let _ = write!(links, "{id} 0 R ");
+            }
         }
-        for c in self.op.notes.iter().filter(|c| c.page == num).take(500) {
-            links += &options::note(c.bbox, &c.text, h, drawn);
-        }
+        let tags = if tagger.is_some() { format!("/StructParents {num}/Tabs/S") } else { String::new() };
+        self.tagger = tagger;
         let f: String = letters.iter().map(|(k, v)| format!("/{k} {v} 0 R")).collect();
         let g: String = overlays.iter().map(|(k, v)| format!("/V{k}<</ca {0}/CA {0}>>", n(*v))).collect();
         let sh: String = shadows.iter().map(|i| format!("/S{i} {i} 0 R")).collect();
         let i: String = drawings.keys().map(|i| format!("/I{i} {i} 0 R")).collect();
         self.w.set(self.pages[num].0, &format!(
-            "<</Type/Page/Parent {root} 0 R/MediaBox[0 0 {} {}]/Contents {content} 0 R/Resources<</Font<<{f}>>/ExtGState<<{g}>>/XObject<<{i}>>/Shading<<{sh}>>>>/Annots[{links}]>>",
+            "<</Type/Page/Parent {root} 0 R/MediaBox[0 0 {} {}]/Contents {content} 0 R/Resources<</Font<<{f}>>/ExtGState<<{g}>>/XObject<<{i}>>/Shading<<{sh}>>>>/Annots[{links}]{tags}>>",
             n(p.width), n(h)
         ));
     }
@@ -731,6 +811,8 @@ fn jpeg_components(d: &[u8]) -> Option<u8> {
 mod options_tests;
 #[cfg(test)]
 mod lock_tests;
+#[cfg(test)]
+mod tags_tests;
 #[cfg(test)]
 mod tests {
     #[test]
