@@ -791,20 +791,21 @@ impl State<'_> {
             return self.image(d, r, w, h, allowed);
         }
         // A JPEG that is not oversized is not recompressed: it would lose quality for nothing.
-        let fits = || render::canvas::image_dims(d).is_some_and(|(iw, ih)| iw as f32 * (1. - r[0] - r[2]) <= pw as f32 * 1.1 && ih as f32 * (1. - r[1] - r[3]) <= ph as f32 * 1.1);
+        let header = render::image_read::header(d);
+        let fits = || header.is_some_and(|(iw, ih, _)| iw as f32 * (1. - r[0] - r[2]) <= pw as f32 * 1.1 && ih as f32 * (1. - r[1] - r[3]) <= ph as f32 * 1.1);
         let direct = as_is || look.is_plain() && jpeg && fits();
-        let i = self.new_image(d, r, pw, ph, direct, look);
+        let i = header.and_then(|h| self.new_image(d, h, r, pw, ph, direct, look));
         self.images.insert(k, (d.clone(), i));
         i
     }
-    fn new_image(&mut self, d: &[u8], r: [f32; 4], pw: u32, ph: u32, direct: bool, look: Filter) -> Option<(usize, bool)> {
+    #[allow(clippy::too_many_arguments)]
+    fn new_image(&mut self, d: &[u8], (iw, ih, colors): (u32, u32, image::ExtendedColorType), r: [f32; 4], pw: u32, ph: u32, direct: bool, look: Filter) -> Option<(usize, bool)> {
         use image::{DynamicImage, ExtendedColorType as C};
-        let (iw, ih) = render::canvas::image_dims(d)?;
         if iw == 0 || ih == 0 || iw as u64 * ih as u64 > 100_000_000 {
             return None;
         }
         if direct {
-            let space = match render::image_read::color_type(d)? {
+            let space = match colors {
                 // A print JPEG (CMYK) is shown as RGB, but it is not RGB inside.
                 _ if !matches!(jpeg_components(d), Some(1 | 3)) => None,
                 C::Rgb8 if self.w.grey => None,
