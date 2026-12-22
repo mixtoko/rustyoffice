@@ -247,6 +247,21 @@ macro_rules! bundled {
     };
 }
 
+/// A bundled face that few documents use, deflated by `build.rs`: inflated the first time, in one
+/// or two milliseconds.
+macro_rules! rare {
+    ($f:literal) => {{
+        static FACE: OnceLock<Vec<u8>> = OnceLock::new();
+        &FACE.get_or_init(|| inflate(include_bytes!(concat!(env!("OUT_DIR"), "/", $f, ".z"))))[..]
+    }};
+}
+fn inflate(z: &[u8]) -> Vec<u8> {
+    let mut o = Vec::with_capacity(3 * z.len());
+    // It is in the program itself: it cannot be wrong.
+    let _ = std::io::Read::read_to_end(&mut flate2::read::DeflateDecoder::new(z), &mut o);
+    o
+}
+
 type FaceKey = (String, bool, bool);
 
 /// Characters of numbers, dates and times. Shaped once each per face: a sheet has thousands
@@ -408,16 +423,16 @@ impl Fonts {
                     (false, false) => bundled!("Carlito-Regular.ttf"),
                     (true, false) => bundled!("Carlito-Bold.ttf"),
                     (false, true) => bundled!("Carlito-Italic.ttf"),
-                    _ => bundled!("Carlito-BoldItalic.ttf"),
+                    _ => rare!("Carlito-BoldItalic"),
                 },
                 "Carlito",
             ),
             "caladea" | "cambria" => (
                 match (b, i) {
                     (false, false) => bundled!("Caladea-Regular.ttf"),
-                    (true, false) => bundled!("Caladea-Bold.ttf"),
-                    (false, true) => bundled!("Caladea-Italic.ttf"),
-                    _ => bundled!("Caladea-BoldItalic.ttf"),
+                    (true, false) => rare!("Caladea-Bold"),
+                    (false, true) => rare!("Caladea-Italic"),
+                    _ => rare!("Caladea-BoldItalic"),
                 },
                 "Caladea",
             ),
@@ -829,6 +844,18 @@ mod tests {
         assert!(v.windows(2).all(|w| w[0].to_lowercase() < w[1].to_lowercase()), "sorted and without repeats");
     }
     use super::*;
+    #[test]
+    fn rare_faces_are_whole() {
+        let mut f = Fonts::default();
+        for n in ["Calibri", "Cambria"] {
+            for (b, i) in [(true, false), (false, true), (true, true)] {
+                let c = f.find(n, b, i);
+                assert_eq!((c.fake_bold, c.fake_italic), (false, false), "{n}");
+                assert!(f.width(&c, "Hola") > 1., "{n}");
+            }
+        }
+        assert_eq!(rare!("Carlito-BoldItalic"), include_bytes!("../fonts/Carlito-BoldItalic.ttf"));
+    }
     #[test]
     fn calibri_is_carlito() {
         let mut f = Fonts::default();
