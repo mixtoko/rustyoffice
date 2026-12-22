@@ -111,7 +111,7 @@ fn percent(s: &str) -> Option<f32> {
     };
     v.is_finite().then(|| v.clamp(0., 20.))
 }
-fn numeral(n: i64, kind: &str) -> String {
+pub(crate) fn numeral(n: i64, kind: &str) -> String {
     let f = if kind.starts_with("alphaLc") {
         "lowerLetter"
     } else if kind.starts_with("alphaUc") {

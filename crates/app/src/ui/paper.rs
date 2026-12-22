@@ -42,7 +42,8 @@ pub(super) struct Job {
     pub odd: Option<bool>,
     pub content: Content,
     /// Notes of each slide.
-    pub notes: Arc<Vec<String>>,
+    pub notes: Arc<Vec<presentation::Notes>>,
+    pub notes_page: presentation::NotesPage,
     /// Text of each slide, for the outline.
     pub topics: Arc<Vec<Topic>>,
     pub marks: Marks,
@@ -86,8 +87,8 @@ impl App {
         let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0).to_string();
         let prints = !matches!(target, Target::File(_));
         let (origin, notes) = match &mut p.view {
-            View::Word(v) => (Origin::Pages(Arc::new(v.pages.clone()), vec![]), Arc::<Vec<String>>::default()),
-            View::Slides(v) => (Origin::Pages(Arc::new(v.every(&mut self.fonts)), vec![]), Arc::new(v.shown().into_iter().map(|i| v.notes_of(i)).collect())),
+            View::Word(v) => (Origin::Pages(Arc::new(v.pages.clone()), vec![]), Arc::default()),
+            View::Slides(v) => (Origin::Pages(Arc::new(v.every(&mut self.fonts)), vec![]), Arc::new(v.shown().into_iter().map(|i| v.rich_notes_of(i)).collect())),
             View::Sheet(v) => {
                 let visible = (0..v.workbook.sheets.len()).filter(|i| !v.workbook.sheets[*i].hidden).collect();
                 // When printing, only the sheet in view.
@@ -96,7 +97,7 @@ impl App {
             }
             _ => return None,
         };
-        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op: pdf::Options::with_title(&base), sheets: None, target, protected: p.password.is_some() })
+        Some(Job { origin, choice: Choice::All, odd: None, content: Content::Pages, notes, notes_page: Default::default(), topics: Arc::default(), marks: Marks::Nothing, comments: Comments::No, bookmarks: false, op: pdf::Options::with_title(&base), sheets: None, target, protected: p.password.is_some() })
     }
     /// Runs the job in another thread.
     pub(super) fn run_job(&mut self, t: Job) {
@@ -276,7 +277,7 @@ pub(super) fn compose(t: Job, file: &str, c: &AtomicBool) -> Result<Done, String
         })).collect();
     }
     let mut f = Fonts::default();
-    let source = Source::new(font.clone(), t.notes, &t.topics, selected, t.content, t.comments, &mut f);
+    let source = Source::new(font.clone(), t.notes, t.notes_page, &t.topics, selected, t.content, t.comments, &mut f);
     if source.count() == 0 && !c.load(Relaxed) {
         return Err(if t.comments == Comments::Only { "no hay comentarios en esas páginas".into() } else { "no hay nada que imprimir".into() });
     }

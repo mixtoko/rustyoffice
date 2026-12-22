@@ -50,7 +50,8 @@ impl App {
 /// What is printed of a presentation.
 pub(super) struct Slides {
     pub pages: Vec<Page>,
-    pub notes: Vec<String>,
+    pub notes: Vec<presentation::Notes>,
+    pub notes_page: presentation::NotesPage,
     pub topics: Vec<super::Topic>,
     /// Which of them is the slide in view.
     pub current: usize,
@@ -58,11 +59,12 @@ pub(super) struct Slides {
 /// The slides that are printed, with the hidden ones or without them.
 pub(super) fn slides(v: &mut crate::ui::impress::SlidesView, hidden: bool, f: &mut Fonts) -> Slides {
     let shown = if hidden { (0..v.num()).collect() } else { v.shown() };
-    let notes = shown.iter().map(|&i| v.notes_of(i)).collect();
+    let notes = shown.iter().map(|&i| v.rich_notes_of(i)).collect();
+    let notes_page = v.notes_page();
     let pages = v.pages_of(&shown, f);
     let topics = if v.is_drawing() { vec![] } else { v.topics(&pages, &shown) };
     let current = shown.iter().position(|&i| i >= v.current).unwrap_or(shown.len().saturating_sub(1));
-    Slides { pages, notes, topics, current }
+    Slides { pages, notes, notes_page, topics, current }
 }
 impl App {
     /// The hidden slides were asked for, or left out: what the dialog has, again.

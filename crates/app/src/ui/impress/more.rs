@@ -60,7 +60,7 @@ pub(in crate::ui) struct Extra {
     /// A plain click on one of several picked slides: if it is not dragged, only it stays.
     pub pick_one: bool,
     /// The speaker notes in view, wrapped.
-    pub notes_rows: super::wrap::Rows,
+    pub notes_rows: super::rich::Cache,
     /// The picture being cropped with the mouse.
     pub crop: Option<u32>,
     /// Shift, Alt and Ctrl during a drag.
@@ -301,6 +301,7 @@ impl App {
                     op(mark(Mode::Master, "Patrón de diapositivas"), "", Action::Impress(Op::Mode(2))),
                     op(mark(Mode::Outline, "Esquema"), "", Action::Impress(Op::Mode(3))),
                     op(mark(Mode::NotesPage, "Página de notas"), "", Action::Impress(Op::Mode(4))),
+                    op("Patrón de notas…", "", super::deck::deck(super::deck::DeckCmd::NotesMaster)),
                     rule(),
                     op("Rejilla y guías…", "", super::objects::obj(super::objects::OpO::Snap(super::stroke::draw_snap::SnapCmd::Menu))),
                     op("Acercar", "Ctrl++", Action::Zoom(1)),

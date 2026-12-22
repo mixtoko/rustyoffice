@@ -529,6 +529,7 @@ pub struct Pres {
     pub first: Option<i64>,
     /// Slide show settings and custom shows.
     pub show: super::show::Show,
+    pub notes_master: Option<super::notes_master::NotesMaster>,
 }
 
 /// A chart, already translated for the format it goes to.

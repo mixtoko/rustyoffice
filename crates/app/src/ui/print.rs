@@ -186,7 +186,8 @@ pub(super) struct Dialog {
     // Document data.
     font: Option<Arc<Vec<Page>>>,
     sheets: Vec<(String, usize)>,
-    notes: Arc<Vec<String>>,
+    notes: Arc<Vec<presentation::Notes>>,
+    notes_page: presentation::NotesPage,
     topics: Arc<Vec<Topic>>,
     current: usize,
     selected_doc: Option<(usize, usize)>,
@@ -562,7 +563,7 @@ impl Dialog {
         match self.selected() {
             Ok(_) if self.mode == Mode::Pdf => {}
             Ok(selected) => {
-                let source = Source::new(font, self.notes.clone(), &self.topics, selected, self.content, self.comments, &mut Fonts::default());
+                let source = Source::new(font, self.notes.clone(), self.notes_page.clone(), &self.topics, selected, self.content, self.comments, &mut Fonts::default());
                 let sheets = self.paper_layout();
                 let sides = sheets.sides(source.count());
                 self.plan = Some(Arc::new(Plan { generation: self.generation, source, sheets, sides, grey: self.grey }));
@@ -640,6 +641,7 @@ impl App {
         let kept = self.imp.remembered.get_or_insert_with(|| crate::settings::current().value(KEPT_KEY).map(Kept::read).unwrap_or_default()).clone();
         let Some(p) = self.tabs.get_mut(self.current) else { return };
         let (mut topics, mut drawing, mut author, mut has_hidden) = (vec![], false, String::new(), false);
+        let mut notes_page = presentation::NotesPage::default();
         let (class, font, notes, current, selected_doc, workbook) = match &mut p.view {
             // Slides being edited are drawn now (they are cached), with the notes being typed.
             View::Slides(v) => {
@@ -647,10 +649,11 @@ impl App {
                 has_hidden = v.shown().len() < v.num();
                 let s = extras::slides(v, mode == Mode::Pdf && kept.hidden, &mut self.fonts);
                 topics = s.topics;
+                notes_page = s.notes_page;
                 (Class::Slides, Some(Arc::new(s.pages)), Arc::new(s.notes), s.current, None, None)
             }
             View::Word(v) => {
-                let notes = Arc::<Vec<String>>::default();
+                let notes = Arc::default();
                 author = v.document().map(|d| d.field_data.author.clone()).unwrap_or_default();
                 (if v.slides.is_some() { Class::Slides } else { Class::Text }, Some(Arc::new(v.pages.clone())), notes, v.current_page(), v.selected_pages(), None)
             }
@@ -765,6 +768,7 @@ impl App {
             font,
             sheets: vec![],
             notes,
+            notes_page,
             topics: Arc::new(topics),
             current,
             selected_doc,
@@ -1143,7 +1147,7 @@ impl App {
         }
         op.grey = d.grey;
         let sheets = (!pdf_).then(|| d.paper_layout());
-        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some() })
+        Some(Job { origin, choice, odd: d.odd, content: d.content, notes: d.notes.clone(), notes_page: d.notes_page.clone(), topics: d.topics.clone(), marks, comments: d.comments, bookmarks: pdf_ && d.bookmarks, op, sheets, target, protected: p.password.is_some() })
     }
 
     pub(super) fn print_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {

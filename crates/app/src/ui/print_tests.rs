@@ -238,7 +238,7 @@ fn slides_with_notes_and_handouts() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: i });
         p
     };
-    let p = presentation::Presentation { pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}")).collect(), comments: vec![], warnings: vec![], transitions: vec![] };
+    let p = presentation::Presentation { pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("laminas-lp", "Laser\\n", "Laser");
@@ -277,7 +277,7 @@ fn hidden_slides_are_left_out_of_the_pdf() {
         p
     };
     let hidden = vec![false, true, false, false, true];
-    let p = presentation::Presentation { pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}")).collect(), comments: vec![], warnings: vec![], transitions: vec![] };
+    let p = presentation::Presentation { pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let out = d.join("a.pdf");
@@ -291,7 +291,7 @@ fn hidden_slides_are_left_out_of_the_pdf() {
     go_to(&mut b, Row::Hidden);
     let row = dialog(&b).rows.iter().position(|x| *x == Row::Hidden).unwrap() as u8;
     press(&mut b, Action::PrintDialog(Press::Toggle(row)));
-    assert_eq!((dialog(&b).font.as_ref().unwrap().len(), dialog(&b).notes[1].as_str()), (5, "Nota 1"));
+    assert_eq!((dialog(&b).font.as_ref().unwrap().len(), dialog(&b).notes[1].text.as_str()), (5, "Nota 1"));
     assert!(dialog(&b).kept() == Kept::read(&dialog(&b).kept().text()) && dialog(&b).kept().hidden);
     key(&mut b, Key::Esc, false, None);
     b.app.make(Action::ExportPdf);
@@ -321,7 +321,7 @@ fn the_paper_is_laid_out_here_and_the_preview_shows_it() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: 0xFF0000 + i });
         p
     };
-    let p = presentation::Presentation { pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![String::new(); 7], comments: vec![], warnings: vec![], transitions: vec![] };
+    let p = presentation::Presentation { pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![Default::default(); 7], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("folleto-lp", "Laser\\n", "Laser");
@@ -453,6 +453,7 @@ fn a_job_the_printer_refuses_is_left_for_the_viewer() {
             odd: None,
             content: Content::Pages,
             notes: Arc::default(),
+            notes_page: Default::default(),
             topics: Arc::default(),
             marks: Marks::Nothing,
             comments: Comments::No,

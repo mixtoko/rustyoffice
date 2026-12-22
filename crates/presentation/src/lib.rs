@@ -21,6 +21,10 @@ pub mod template;
 mod table;
 mod text;
 mod names;
+mod notes;
+mod notes_page;
+pub use notes_page::NotesPage;
+pub use notes::{NoteLine, NoteList, NoteLook, Notes};
 pub use names::TOKENS;
 pub mod transition;
 
@@ -47,7 +51,9 @@ pub struct Presentation {
     pub pages: Vec<Page>,
     /// Those that are not shown in the slideshow.
     pub hidden_items: Vec<bool>,
-    pub notes: Vec<String>,
+    pub notes: Vec<Notes>,
+    /// How the pages with notes are printed.
+    pub notes_page: NotesPage,
     pub comments: Vec<Arc<Vec<edit::Comment>>>,
     pub warnings: Vec<String>,
     /// How each slide comes in during the slideshow.
@@ -1180,7 +1186,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     let (width, height) = (l.width, l.height);
     let mut m = Engine::with_cache(q, fonts, &mut l.cache, false);
     m.total = x.child("sldIdLst").map_or(0, |l| l.all_items("sldId").count());
-    let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], comments: vec![], warnings: vec![], transitions: vec![] };
+    let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
     let ids: Vec<String> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| s.rel("id")).filter_map(|i| rels.get(i)).map(|r| r.target.clone()).take(5000).collect();
     for (i, d) in ids.iter().enumerate() {
         let mut page_idx = Page { width, height, ..Default::default() };
@@ -1189,7 +1195,7 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
             m.warnings.insert(format!("la diapositiva {} está dañada", i + 1));
             r.pages.push(page_idx);
             r.hidden_items.push(false);
-            r.notes.push(String::new());
+            r.notes.push(Notes::from(""));
             r.comments.push(Default::default());
             r.transitions.push(Default::default());
             continue;
@@ -1206,17 +1212,16 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
         }
     }
     r.warnings = m.save(&mut l.cache).into_iter().collect();
+    if r.notes.iter().any(|n| !n.text.is_empty()) {
+        r.notes_page = notes_page::of_package(q);
+    }
     Ok(r)
 }
 
-/// Text of the speaker notes of a notes part.
-pub(crate) fn notes_text(n: &Node) -> String {
-    n.path(&["cSld", "spTree"]).into_iter().flat_map(|t| t.all_items("sp")).filter(|s| placeholder(s).is_some_and(|m| m.0 == "body")).filter_map(|s| s.child("txBody")).map(ooxml::chart::dml_text).collect::<Vec<_>>().join("\n").trim().into()
-}
-fn notes(m: &mut Engine, p: &Part) -> String {
-    let Some(d) = p.rels.values().find(|r| r.kind == "notesSlide").map(|r| r.target.clone()) else { return String::new() };
-    let Ok(n) = m.q.xml(&d) else { return String::new() };
-    notes_text(&n)
+fn notes(m: &mut Engine, p: &Part) -> Notes {
+    let Some(d) = p.rels.values().find(|r| r.kind == "notesSlide").map(|r| r.target.clone()) else { return Notes::from("") };
+    let Ok(n) = m.q.xml(&d) else { return Notes::from("") };
+    notes::read(&n, &mut || notes::theme_of(m.q, &d))
 }
 
 /// Whether it is a master, its layout, its master, its theme, and the colours it is drawn with.

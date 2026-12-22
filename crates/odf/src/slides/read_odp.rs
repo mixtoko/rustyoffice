@@ -151,6 +151,14 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     if (width0, height0) != (p.width, p.height) {
         p.warnings.insert("el tamaño de la página no cabe en el motor y se ha ajustado".into());
     }
+    if let Some((m, n)) = master_pages.first().and_then(|m| Some((m, m.child("presentation:notes")?))) {
+        let layout = n.attr("style:page-layout-name").and_then(|n| styles.path(&["office:automatic-styles"])?.all_items("style:page-layout").find(|l| l.attr("style:name") == Some(n))).and_then(|l| l.child("style:page-layout-properties"));
+        let side = |k: &str| layout.and_then(|l| length(l.attr(k)?)).unwrap_or(0);
+        let shown = pres_el.child("draw:page").and_then(|p| p.child("presentation:notes")?.attr("draw:style-name")).and_then(|n| o.auto_c.get(&("drawing-page", n))).and_then(|e| e.child("style:drawing-page-properties"));
+        let text = m.attr("style:name").and_then(|n| o.common.get(&("presentation", format!("{n}-notes").as_str())).copied()).and_then(|e| e.child("style:text-properties"));
+        let font = text.and_then(|t| t.attr("fo:font-family")).map(|f| f.trim_matches(['\'', '"']).to_string()).filter(|f| !f.is_empty());
+        p.notes_master = Some(super::notes_master::from_odf(n, (side("fo:page-width"), side("fo:page-height")), shown, text, font));
+    }
     let master_names: Vec<&str> = master_pages.iter().map(|m| m.attr("style:name").unwrap_or("")).collect();
     for (i, pg) in pres_el.all_items("draw:page").enumerate() {
         if i >= 5000 {

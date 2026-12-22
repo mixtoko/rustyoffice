@@ -126,6 +126,9 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     let rids: Vec<String> = pres.node.child("sldIdLst").into_iter().flat_map(|x| x.all_items("sldId")).filter_map(|s| s.rel("id")).filter(|i| pres.rels.contains_key(*i)).map(String::from).take(5000).collect();
     let props = pres.rels.values().find(|r| r.kind == "presProps").map(|r| r.target.clone()).and_then(|d| l.part(&d));
     l.p.show = super::show::from_pptx(&pres.node, &rids, props.as_ref().map(|p| &p.node));
+    if let Some(m) = l.of_kind(&pres, "notesMaster") {
+        l.p.notes_master = Some(super::notes_master::from_pptx(&m.node, &pres.node));
+    }
     Ok(l.p)
 }
 

@@ -182,7 +182,7 @@ mod tests {
         };
         let mut f = Fonts::default();
         let font = Arc::new(vec![page(595., 842.), page(842., 595.), page(720., 405.)]);
-        let src = Source::new(font.clone(), Arc::default(), &[], vec![0, 1, 2], Content::Pages, Comments::No, &mut f);
+        let src = Source::new(font.clone(), Arc::default(), Default::default(), &[], vec![0, 1, 2], Content::Pages, Comments::No, &mut f);
         let s = Sheets::default();
         // Each page keeps its own orientation, and an A4 one is not touched.
         assert!(s.changes_nothing(&font[..2]) && !s.changes_nothing(&font));

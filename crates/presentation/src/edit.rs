@@ -18,6 +18,8 @@ mod access;
 mod page;
 mod master;
 mod show;
+mod notes;
+mod notes_master;
 pub use show::{MAX_PAUSE, CustomShow, ShowRange, ShowSettings};
 mod outline;
 mod media;
@@ -32,6 +34,8 @@ mod curves;
 mod designs;
 mod glue;
 mod insert;
+mod expand;
+use crate::NotesPage;
 pub(crate) use insert::date_field;
 pub use insert::{AlbumPicture, TextField};
 pub(crate) use glue::points as glue_points;
@@ -86,7 +90,7 @@ struct Slide {
     /// Tree and relationships; not read yet if it is as in the file.
     x: Option<Box<(Tree, Tree)>>,
     /// Notes written here, if they were changed.
-    notes: Option<String>,
+    notes: Option<Arc<Tree>>,
     /// Comments, if they were changed here.
     comments: Option<Arc<Vec<Comment>>>,
     fresh: bool,
@@ -109,6 +113,8 @@ struct State {
     doc: Option<Arc<page::Doc>>,
     /// Slide show settings, once changed.
     show: Option<Arc<show::Stored>>,
+    /// The notes master, once changed.
+    notes_master: Option<Arc<Tree>>,
 }
 struct Step {
     id: u64,
@@ -135,6 +141,8 @@ pub struct Clip {
 
 pub struct Editor {
     q: Package,
+    /// What the notes master says, and the one it was read from.
+    notes_look: Option<(Option<Arc<Tree>>, NotesPage)>,
     reader: Reader,
     /// Layer the new shapes of a drawing go to; `None` is the default one.
     pub active_layer: Option<String>,
@@ -266,14 +274,6 @@ fn text_of(e: &Elem, o: &mut String) {
     }
     e.elems().for_each(|x| text_of(x, o));
 }
-fn notes_xml(text: &str, pa: &str) -> String {
-    let xml_escape = ooxml::tree::escape;
-    text
-        .split('\n')
-        .map(|l| if l.is_empty() { format!("<{pa}:p><{pa}:endParaRPr lang=\"es-ES\"/></{pa}:p>") } else { format!("<{pa}:p><{pa}:r><{pa}:rPr lang=\"es-ES\" dirty=\"0\"/><{pa}:t>{}</{pa}:t></{pa}:r></{pa}:p>", xml_escape(l)) })
-        .collect()
-}
-
 impl Editor {
     pub fn new(b: Vec<u8>) -> R<Editor> {
         Self::from_package(Package::from_bytes(b).map_err(err)?)
@@ -316,6 +316,7 @@ impl Editor {
         let originals = slides.iter().map(|d| d.part.clone()).collect();
         let n = slides.len() as u64;
         let mut e = Editor {
+            notes_look: None,
             q,
             reader,
             active_layer: None,
@@ -485,17 +486,6 @@ impl Editor {
     }
     pub fn transition(&mut self, i: usize) -> Transition {
         self.xml(i).map(|x| transition::read(&x.0.root.to_node())).unwrap_or_default()
-    }
-    pub fn notes(&mut self, i: usize) -> String {
-        if i >= MASTER {
-            return String::new();
-        }
-        if let Some(n) = self.state.slides.get(i).and_then(|d| d.notes.clone()) {
-            return n;
-        }
-        let Some(p) = self.notes_part(i) else { return String::new() };
-        self.q.refresh();
-        self.q.xml(&p).map(|n| crate::notes_text(&n)).unwrap_or_default()
     }
     fn notes_part(&mut self, i: usize) -> Option<String> {
         let part = self.d(i)?.part.clone();
@@ -680,7 +670,7 @@ impl Editor {
             }
         }
     }
-    fn new_slide_xml(&mut self, xml: Tree, rels: Tree, notes: Option<String>) -> Slide {
+    fn new_slide_xml(&mut self, xml: Tree, rels: Tree, notes: Option<Arc<Tree>>) -> Slide {
         let part = self.free_part("ppt/slides", "slide", "xml");
         let rid = self.new_rid();
         let (sid, show) = (self.next_sid, self.next_version);
@@ -753,7 +743,7 @@ impl Editor {
     }
     pub fn duplicate(&mut self, i: usize) -> R<usize> {
         self.load(i)?;
-        let notes = Some(self.notes(i)).filter(|n| !n.is_empty());
+        let notes = self.notes_copy(i);
         // Those of newer programs are copied with their part.
         let comments: Vec<Comment> = self.comments(i).iter().filter(|c| !c.locked).map(|c| Comment { from: None, ..c.clone() }).collect();
         self.make(None, |e| {
@@ -835,16 +825,6 @@ impl Editor {
     pub fn set_transition(&mut self, i: usize, t: Transition) -> R<()> {
         self.make(None, |e| {
             transition::set(&mut e.touch(i)?.0, t);
-            Ok(())
-        })
-    }
-    pub fn set_notes(&mut self, i: usize, text: &str) -> R<()> {
-        if self.notes(i) == text {
-            return Ok(());
-        }
-        let t = text.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || *c == '\t' || !c.is_control()).take(100_000).collect::<String>();
-        self.make(None, |e| {
-            Arc::make_mut(&mut e.state.slides[i]).notes = Some(t);
             Ok(())
         })
     }
@@ -1284,7 +1264,7 @@ impl Editor {
             new_ct.push((d.part.clone(), CT_SLIDE.into()));
         }
         // Notes master, if new notes are needed and there is none.
-        let new_notes = self.state.slides.iter().any(|d| d.notes.is_some());
+        let new_notes = self.state.slides.iter().any(|d| d.notes.is_some()) || self.state.notes_master.is_some();
         let mut notes_master = rels_p.values().find(|r| r.kind == "notesMaster").map(|r| r.target.clone());
         if new_notes && notes_master.is_none() {
             let pn = self.free_part("ppt/notesMasters", "notesMaster", "xml");
@@ -1302,6 +1282,9 @@ impl Editor {
             insert(&mut pres.root, l, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz", "smartTags", "embeddedFontLst", "custShowLst", "photoAlbum", "custDataLst", "kinsoku", "defaultTextStyle", "modifyVerifier", "extLst"]);
             notes_master = Some(pn);
         }
+        if let (Some(t), Some(p)) = (&self.state.notes_master, &notes_master) {
+            put(&mut self.q, &mut written, p, t.write());
+        }
         // The list of slides, in order.
         let mut list = pres.new(&format!("{pp}:sldIdLst"));
         for d in self.state.slides.clone() {
@@ -1315,20 +1298,14 @@ impl Editor {
             if let Some(c) = &d.comments {
                 self.write_comments(&d.part, c, &mut rels, &mut authors, &mut pres_rels, &mut new_ct, &mut written, &mut deleted)?;
             }
-            if let Some(text) = &d.notes {
+            if let Some(tree) = &d.notes {
                 let dir = dir_of(&d.part).to_string();
                 let existing = list_rels(&rels, &dir).into_values().find(|r| r.kind == "notesSlide").map(|r| r.target).filter(|n| self.q.exists(n) && !deleted.contains(n));
                 match existing {
-                    Some(n) => {
-                        let mut a = Tree::read(&self.q.part(&n).map_err(err)?).map_err(err)?;
-                        set_notes_text(&mut a, text);
-                        put(&mut self.q, &mut written, &n, a.write());
-                    }
+                    Some(n) => put(&mut self.q, &mut written, &n, tree.write()),
                     None => {
                         let n = self.free_part("ppt/notesSlides", "notesSlide", "xml");
-                        let ps = format!("<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Imagen de diapositiva 1\"/><p:cNvSpPr><a:spLocks noGrp=\"1\" noRot=\"1\" noChangeAspect=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"sldImg\"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp><p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"Notas 2\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>{}</p:txBody></p:sp>", notes_xml(text, "a"));
-                        let x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<p:notes {NS}>{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>", template::tree("", &ps));
-                        put(&mut self.q, &mut written, &n, x.into_bytes());
+                        put(&mut self.q, &mut written, &n, tree.write());
                         let pn = notes_master.clone().ok_or("falta el patrón de notas")?;
                         let nd = dir_of(&n).to_string();
                         put(&mut self.q, &mut written, &rels_path(&n), template::rels(&[("rId1", "notesMaster", &relative(&nd, &pn)), ("rId2", "slide", &relative(&nd, &d.part))]).into_bytes());
@@ -1509,38 +1486,6 @@ fn set_xfrm(a: &mut Tree, s: &mut Elem, [x, y, w, h]: [f32; 4], pa: &str) {
     ext.set_attr("cx", &emu(w.max(0.)));
     ext.set_attr("cy", &emu(h.max(0.)));
 }
-/// Changes the text of the notes placeholder of a notes part.
-fn set_notes_text(a: &mut Tree, text: &str) {
-    let pa = a.root.namespace(A).unwrap_or("a".into());
-    let pp = a.root.prefix().to_string();
-    let body_id = tree_of(&a.root).and_then(|t| t.elems().find(|s| placeholder_of(s).is_some_and(|m| m.0 == "body")).map(|s| s.id));
-    let body = format!("<{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/>{}</{pp}:txBody>", notes_xml(text, &pa));
-    let new = a.from_text(&body);
-    match body_id.and_then(|id| a.root.find_mut(id)) {
-        Some(s) => {
-            let old = s.child("txBody").cloned();
-            let mut n = new;
-            // The text box properties are kept.
-            if let Some(v) = old {
-                for k in ["bodyPr", "lstStyle"] {
-                    if let (Some(x), Some(d)) = (v.child(k), n.child_mut(k)) {
-                        *d = x.clone();
-                    }
-                }
-            }
-            s.remove("txBody");
-            insert(s, n, SP_ORDER);
-        }
-        None => {
-            let next = next_cnv(&a.root);
-            let s = a.from_text(&format!("<{pp}:sp><{pp}:nvSpPr><{pp}:cNvPr id=\"{next}\" name=\"Notas\"/><{pp}:cNvSpPr/><{pp}:nvPr><{pp}:ph type=\"body\" idx=\"1\"/></{pp}:nvPr></{pp}:nvSpPr><{pp}:spPr/>{body}</{pp}:sp>"));
-            if let Some(t) = tree_mut(&mut a.root) {
-                t.children.push(Child::E(s));
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 #[path = "edit_tests.rs"]
 mod tests;

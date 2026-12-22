@@ -108,6 +108,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         let r = pres_rels.set("slideMaster", &format!("slideMasters/slideMaster{k}.xml"), false);
         let _ = write!(master_ids, "<p:sldMasterId id=\"{}\" r:id=\"{r}\"/>", 2_147_483_648u64 + i as u64 * 20);
     }
+    let (nw, nh) = p.notes_master.as_ref().map_or((6_858_000, 9_144_000), |m| m.size);
     let has_notes = p.slides.iter().any(|l| !l.notes.is_empty());
     let mut notes_ids = String::new();
     if has_notes {
@@ -164,7 +165,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         level_style(&mut default, "a:lvl1pPr", &master_def.other);
     }
     let x = format!(
-        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"6858000\" cy=\"9144000\"/>{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
+        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
         p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, super::guides::with_ext(super::extras::layers_ext(&p.layers), &p.guides)
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
@@ -450,16 +451,23 @@ fn notes_master(p: &Pres) -> String {
     let mut x = Xml(format!("{HEADER}<p:notesMaster {NS}><p:cSld>"));
     tree_start(&mut x);
     let mut ctx = Ctx::new(Rels::default(), &[]);
-    let (w, h) = (6_858_000, 9_144_000);
+    let nm = p.notes_master.as_ref();
+    let (w, h) = nm.map_or((6_858_000, 9_144_000), |m| m.size);
     let mini = |c: Class, bbox: Rect| {
         let mut f = new_placeholder(c, bbox);
         f.empty = true;
         f
     };
     let height = (w as f64 * 0.8 * p.height as f64 / p.width.max(1) as f64) as Emu;
-    shape(&mut x, &mini(Class::SlideImage, Rect { x: w / 10, y: h / 12, w: w * 8 / 10, h: height, ..Default::default() }), &mut ctx, Role::Master);
-    shape(&mut x, &mini(Class::Notes, Rect { x: w / 10, y: h / 2, w: w * 8 / 10, h: h * 4 / 10, ..Default::default() }), &mut ctx, Role::Master);
-    x.raw("</p:spTree></p:cSld><p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:notesStyle><a:lvl1pPr><a:defRPr sz=\"1200\"/></a:lvl1pPr></p:notesStyle></p:notesMaster>");
+    let (slide, body) = super::notes_master::boxes(p, Rect { x: w / 10, y: h / 12, w: w * 8 / 10, h: height, ..Default::default() }, Rect { x: w / 10, y: h / 2, w: w * 8 / 10, h: h * 4 / 10, ..Default::default() });
+    shape(&mut x, &mini(Class::SlideImage, slide), &mut ctx, Role::Master);
+    shape(&mut x, &mini(Class::Notes, body), &mut ctx, Role::Master);
+    let (shapes, hf) = nm.map(super::notes_master::to_pptx).unwrap_or_default();
+    x.raw(&shapes);
+    x.raw("</p:spTree></p:cSld><p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/>");
+    x.raw(&hf);
+    let font = nm.and_then(|m| m.font.as_ref()).map(|f| format!("<a:latin typeface=\"{}\"/>", super::dom::xml_escape(f))).unwrap_or_default();
+    x.raw(&format!("<p:notesStyle><a:lvl1pPr><a:defRPr sz=\"{}\">{font}</a:defRPr></a:lvl1pPr></p:notesStyle></p:notesMaster>", nm.map_or(1200, |m| m.letters)));
     x.0
 }
 

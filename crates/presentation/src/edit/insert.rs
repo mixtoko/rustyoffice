@@ -152,7 +152,7 @@ impl Editor {
         media
     }
     /// The layout with those placeholders, or the nearest one.
-    fn layout_with(&self, kinds: &[&str]) -> usize {
+    pub(super) fn layout_with(&self, kinds: &[&str]) -> usize {
         let has = |l: &Layout| kinds.iter().all(|k| l.bookmarks.iter().any(|m| m.0 == *k || (*k == "obj" && m.0 == "body")));
         (0..self.layouts.len()).filter(|k| has(&self.layouts[*k])).min_by_key(|k| self.layouts[*k].bookmarks.len()).unwrap_or(0)
     }
