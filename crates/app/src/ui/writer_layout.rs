@@ -21,6 +21,7 @@ mod table_tools;
 mod autotext;
 mod drag_text;
 mod table_size;
+mod cell_ui;
 mod sections_ui;
 mod frame_ui;
 mod groups_ui;
@@ -161,6 +162,10 @@ pub(super) enum Am {
     MoreShapes,
     AutoText,
     TableSize,
+    /// The room between the edges of the cells and their text.
+    CellMargins,
+    /// The date of today, in the form chosen.
+    Date,
     TableBorders,
     /// The same width for the columns (true), or the same height for the rows.
     Distribute(bool),
@@ -354,6 +359,8 @@ impl App {
             Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),
             Am::AutoText => self.autotext_cmd(),
+            Am::CellMargins => self.cell_margins_dialog(),
+            Am::Date => self.date_dialog(),
             Am::Direction(rtl) => self.paragraph_direction(rtl),
             Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
             Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),

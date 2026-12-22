@@ -177,6 +177,54 @@ mod tests {
     fn picture(b: &mut Bench) -> Picture {
         b.app.sheet_picture().expect("the picture is still chosen").2
     }
+    /// A sheet with a photo of that size in greys, or as it is.
+    fn with_photo(w: u32, h: u32, grey: bool) -> Bench {
+        let d = testdir::TempDir::new("sheet-photo");
+        let f = d.join("a.jpg");
+        ::image::RgbImage::from_fn(w, h, |x, y| ::image::Rgb([(x % 251) as u8, (y % 241) as u8, ((x ^ y) % 256) as u8])).save(&f).unwrap();
+        let mut b = Bench::new();
+        b.action(Action::New);
+        b.app.new_workbook();
+        let Some(WindowCommand::Image(id)) = b.app.make(Action::Image) else { panic!("asks for a file") };
+        b.app.handle_event(Event::Image(id, f));
+        if grey {
+            b.app.sheet_view().unwrap().selected = Some(0);
+            let (i, k, mut p) = b.app.sheet_picture().unwrap();
+            p.look.tone = Tone::Grey;
+            b.app.dialog_edit(|e, w| e.set_picture(&mut w.workbook, i, k, &p)).unwrap();
+        }
+        b
+    }
+    /// The file of the picture is the one that is painted: a copy made for each frame was read,
+    /// changed and written again every time.
+    #[test]
+    fn a_changed_picture_is_not_made_again() {
+        let mut b = with_photo(300, 200, true);
+        let p = b.app.sheet_view().map(|v| v.workbook.sheets[0].objects[0].content.clone());
+        let Some(Object::Image(p)) = p else { panic!() };
+        for _ in 0..2 {
+            let v = b.app.sheet_view().unwrap().commands_of_object(0);
+            let Some(render::Command::Figure(g)) = v.first() else { panic!("{v:?}") };
+            let Some(render::figure::Paint::Image { data, look, .. }) = &g.fill else { panic!("{g:?}") };
+            assert!(Arc::ptr_eq(data, &p.data) && look.look().tone == Tone::Grey && g.is_upright_picture());
+        }
+    }
+    /// A changed picture costs its first frame and no other.
+    #[test]
+    #[ignore = "measures"]
+    fn time_of_the_frames() {
+        for (w, h) in [(4000, 3000), (8000, 8000)] {
+            for grey in [false, true] {
+                let mut b = with_photo(w, h, grey);
+                let t: Vec<u128> = (0..4).map(|_| {
+                    let t = std::time::Instant::now();
+                    b.paint();
+                    t.elapsed().as_micros()
+                }).collect();
+                println!("{w}x{h} grey={grey}: {t:?} us");
+            }
+        }
+    }
     #[test]
     fn change_and_replace_a_picture() {
         let d = testdir::TempDir::new("sheet-picture");
@@ -263,7 +311,7 @@ mod tests {
         half_and_grey(&mut b);
         let Some(View::Word(v)) = b.app.tabs.get_mut(0).map(|p| &mut p.view) else { panic!() };
         assert_eq!(v.with_editor(|e| e.object_info(x)).flatten().map(|i| i.look), Some(want));
-        let seen = v.pages[0].commands.iter().any(|c| matches!(c, render::Command::Image { data, .. } if render::image_read::decode(data).is_some_and(|i| { let p = i.into_rgba8(); let p = p.get_pixel(0, 0).0; p[0] == p[1] && p[1] > 200 })));
+        let seen = v.pages[0].commands.iter().any(|c| matches!(c, render::Command::Figure(g) if matches!(&g.fill, Some(render::figure::Paint::Image { look, .. }) if look.look() == want)));
         assert!(seen, "what is drawn is lighter and grey");
     }
 }

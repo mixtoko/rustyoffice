@@ -357,9 +357,8 @@ pub(crate) fn dump(a: &mut Tree, pre: &str, e: &Outline, k: &Changes, order: &[&
         return;
     }
     // Columns: split the `col` entries at the edges of every stretch, then mark them.
-    for &(x, y, _) in e.columns.runs() {
-        crate::dump::columns(a, pre, x, y - 1, None, None);
-    }
+    let edges: Vec<_> = e.columns.runs().iter().map(|&(x, y, _)| (x, y - 1, None, None)).collect();
+    crate::dump::columns(a, pre, &edges);
     if let Some(cols) = a.root.child_mut("cols") {
         for c in cols.elems_mut() {
             let Some(x) = c.attr("min").and_then(|m| m.parse::<u32>().ok()).and_then(|m| m.checked_sub(1)) else { continue };

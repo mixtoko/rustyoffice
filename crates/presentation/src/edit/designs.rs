@@ -25,9 +25,9 @@ pub(super) struct Entry {
 }
 /// Parts being brought from another presentation, by where they were.
 #[derive(Default)]
-struct Carried {
-    map: std::collections::HashMap<String, String>,
-    bytes: usize,
+pub(super) struct Carried {
+    pub map: std::collections::HashMap<String, String>,
+    pub bytes: usize,
 }
 /// How the shapes of a page of another size are put in this one: scale and shift, in EMU.
 #[derive(Clone, Copy)]
@@ -87,7 +87,7 @@ impl Editor {
         self.layouts = self.read_layouts();
     }
     /// Copies a part of another presentation with everything it needs. Returns its place here.
-    fn carry(&mut self, from: &mut Editor, c: &mut Carried, part: &str, depth: usize) -> R<String> {
+    pub(super) fn carry(&mut self, from: &mut Editor, c: &mut Carried, part: &str, depth: usize) -> R<String> {
         if let Some(p) = c.map.get(&key(part)) {
             return Ok(p.clone());
         }
@@ -240,6 +240,7 @@ impl Editor {
         let mut c = Carried::default();
         let at = at.min(self.num());
         let new = at..at + picked.len();
+        let fonts = (self.pres.clone(), self.pres_rels.clone());
         let mut r = Ok(());
         let done = self.all_or_nothing(|e| {
             r = e.make(None, |e| e.import(from, &picked, at, design, fit, &mut c));
@@ -254,6 +255,8 @@ impl Editor {
         });
         if r.is_err() {
             self.drop_carried(&c);
+            (self.pres, self.pres_rels) = fonts;
+            self.reread_fonts();
         }
         self.designs_changed();
         done.map(|_| new.collect())
@@ -357,13 +360,17 @@ impl Editor {
         if !masters.is_empty() {
             self.add_masters(&masters)?;
         }
+        let fonts = self.carry_fonts(from, picked, c)?;
         // The slides get their names first: they may link to each other.
         let mut new = vec![];
         for i in picked {
             let notes = from.notes_copy(*i);
             let comments: Vec<Comment> = from.comments(*i).iter().filter(|c| !c.locked).map(|c| Comment { from: None, ..c.clone() }).collect();
             let part = from.d(*i).ok_or("no existe esa diapositiva")?.part.clone();
-            let (xml, rels) = from.xml(*i)?.clone();
+            let (mut xml, rels) = from.xml(*i)?.clone();
+            if !fonts.is_empty() {
+                carry_fonts::rename(&mut xml.root, &fonts);
+            }
             let mut s = self.new_slide_xml(xml, rels, notes);
             s.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
             c.map.insert(key(&part), s.part.clone());

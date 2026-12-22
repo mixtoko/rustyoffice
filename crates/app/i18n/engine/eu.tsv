@@ -217,6 +217,7 @@ El archivo no es una hoja de cálculo.	Fitxategia ez da kalkulu-orri bat.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Orri-izen batzuk laburtu egin dira edo Excel-ek onartzen ez dituen zeinuak galdu dituzte.
 Alguna hoja llega a la última fila.	Orriren bat azken errenkadara iristen da.
 Se omitió el formato de algunas celdas vacías.	Gelaxka huts batzuen formatua alde batera utzi da.
+La hoja es demasiado grande: faltan celdas.	Orria handiegia da: gelaxkak falta dira.
 La hoja es demasiado grande: faltan filas.	Orria handiegia da: errenkadak falta dira.
 No se conservan algunas filas ocultas vacías.	Ezkutuko errenkada huts batzuk ez dira gordetzen.
 Se omitió el formato de algunas filas vacías.	Errenkada huts batzuen formatua alde batera utzi da.
@@ -967,8 +968,29 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	PDFar
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	PDFak ohar gehiegi ditu: batzuk kanpoan utzi dira
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	PDFak XFA inprimaki bat du, eta ez da ulertzen: beste programentzat dakarrena ikusten da
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	PDFaren orriei erantsitako fitxategi, soinu, bideo eta 3D objektuak ez dira gordetzen
+los enlaces del PDF no se conservan	PDFaren estekak ez dira gordetzen
+el formulario no queda como se ha rellenado	inprimakia ez da geratzen bete den bezala
+ese valor no es para ese campo	balio hori ez da eremu horretarako
+no hay letras para escribir ese texto en el formulario	ez dago testu hori inprimakian idazteko letrarik
+quien firmó el PDF no permite cambiarlo	PDFa sinatu zuenak ez du aldatzen uzten
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	inprimakiaren eremu bat ez da osorik ulertzen eta ezin da aldatu zerbait galdu gabe
+un formulario cifrado no se puede rellenar todavía	zifratutako inprimaki bat ezin da oraindik bete
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Denbora-lerroek datak 1900etik zenbatzen dituen liburua behar dute
 Una escala de tiempo necesita un campo que solo tenga fechas	Denbora-lerro batek data soilik duen eremua behar du
 Todos los periodos	Aldi guztiak
+Los grupos de un campo no se entienden	Eremu baten taldeak ez dira ulertzen
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Segmentazio batek taula dinamiko hau eta beste batzuk iragazten ditu: kendu taldeak aldatu aurretik
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	Segmentazio batek jada egongo ez litzatekeen talde-eremu bat erabiltzen du: kendu lehenago
+Cada tramo tiene que ser mayor que cero	Tarte bakoitzak zero baino handiagoa izan behar du
+El final de los grupos va antes que el principio	Taldeen amaiera hasiera baino lehenago dago
+Elige al menos una forma de agrupar	Aukeratu gutxienez taldekatzeko modu bat
+Ese campo tiene grupos hechos a mano: quítalos antes	Eremu horrek eskuz egindako taldeak ditu: kendu lehenago
+Ese campo ya es un grupo: agrupa el de sus datos	Eremu hori taldea da jada: taldekatu bere datuena
+Esos grupos no se entienden	Talde horiek ez dira ulertzen
+Saldrían demasiados grupos: elige tramos más grandes	Talde gehiegi aterako lirateke: aukeratu tarte handiagoak
+Un campo agrupado no tiene ninguna fecha ni número	Taldekatutako eremu batek ez du datarik ez zenbakirik
+Un campo agrupado por fechas tiene números que no son fechas	Dataka taldekatutako eremu batek datak ez diren zenbakiak ditu
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Taldekatutako eremu batek testuak edo erroreak ditu bere data edo zenbakien artean: zuzendu edo banandu
+tiene unos grupos que no se entienden	ulertzen ez diren taldeak ditu
 no se ha podido leer el diccionario personal	ezin izan da hiztegi pertsonala irakurri
 el diccionario personal está lleno	hiztegi pertsonala beteta dago

@@ -11,7 +11,7 @@ use crate::object::{Dict, Obj};
 use std::fmt::Write;
 
 /// Most annotations looked at on one page.
-const MAX_ANNOTS: usize = 10_000;
+pub const MAX_ANNOTS: usize = 10_000;
 /// Work counted for each, besides what is drawn.
 const ANNOT_WORK: usize = 2048;
 /// Most comments on one page (what the drawing reads), and characters of each.
@@ -27,6 +27,7 @@ const MARKER: f32 = 0.4;
 pub const ATTACHED: &str = "los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan";
 pub const UNKNOWN: &str = "algunas anotaciones del PDF no se entienden y no se muestran";
 pub const VALUES: &str = "algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran";
+pub const LINKS: &str = "los enlaces del PDF no se conservan";
 pub const MANY: &str = "el PDF tiene demasiadas anotaciones: se han dejado algunas fuera";
 pub const XFA: &str = "el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas";
 
@@ -88,11 +89,11 @@ fn date(s: &str) -> String {
 pub fn get<'a>(f: &File, d: &'a Dict, k: &[u8]) -> Option<Res<'a>> {
     d.get(k).map(|o| f.resolve(o))
 }
-fn name<'a>(d: &'a Dict, k: &[u8]) -> Option<&'a [u8]> {
+pub fn name<'a>(d: &'a Dict, k: &[u8]) -> Option<&'a [u8]> {
     d.get(k)?.as_name()
 }
 /// Some numbers, all of them finite and not huge.
-fn numbers(f: &File, o: Option<&Obj>, most: usize) -> Option<Vec<f64>> {
+pub fn numbers(f: &File, o: Option<&Obj>, most: usize) -> Option<Vec<f64>> {
     let o = f.resolve(o?);
     let a = o.as_array()?;
     a.iter().take(most).map(|x| f.resolve(x).as_f64().filter(|v| v.abs() < 1e7)).collect()
@@ -340,6 +341,7 @@ pub fn draw(f: &File, it: &mut Interp, list: &Obj, m: &M, turn: i64) -> Vec<Note
     let mut markers: Vec<(usize, Vec<Item>)> = vec![];
     let mut boxes = vec![];
     let mut left = MAX_POINTS;
+    let mut fonts = crate::field_look::Fonts::default();
     let mut warn: Vec<&'static str> = vec![];
     if list.len() > MAX_ANNOTS {
         warn.push(MANY);
@@ -378,7 +380,8 @@ pub fn draw(f: &File, it: &mut Interp, list: &Obj, m: &M, turn: i64) -> Vec<Note
         it.items.push(Item::Break);
         let was = std::mem::take(&mut it.multiplied);
         let alpha = get(f, d, b"CA").and_then(|x| x.as_f64()).unwrap_or(1.).clamp(0., 1.) as f32;
-        let own = appearance(f, d);
+        // LibreOffice leaves that of a field with nothing inside, for the reader to make.
+        let own = appearance(f, d).filter(|o| kind != b"Widget" || !crate::field_look::blank(f, o));
         let mut marker = false;
         if let Some(form) = &own {
             if let Some(p) = placed(f, form, r) {
@@ -389,9 +392,13 @@ pub fn draw(f: &File, it: &mut Interp, list: &Obj, m: &M, turn: i64) -> Vec<Note
             marker = kind == b"Highlight";
             it.over_page(Ok(c.as_bytes()), &m, alpha);
         } else if kind == b"Widget" {
-            if get(f, d, b"V").is_some_and(|v| matches!(&*v, Obj::Str(s) if !s.is_empty())) {
-                warn.push(VALUES);
+            match crate::field_look::missing(f, d, r, &mut fonts) {
+                Ok(Some(s)) => it.over_page(Err(&Obj::Stream(std::rc::Rc::new(s))), &mul(&[1., 0., 0., 1., r[0], r[1]], &m), 1.),
+                Ok(None) => {}
+                Err(()) => warn.push(VALUES),
             }
+        } else if kind == b"Link" && (d.get(b"A").is_some() || d.get(b"Dest").is_some()) {
+            warn.push(LINKS);
         } else if !known || matches!(kind, b"FreeText" | b"Stamp") {
             warn.push(UNKNOWN);
         }

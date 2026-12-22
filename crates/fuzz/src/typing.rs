@@ -3,7 +3,14 @@
 //! symbols, emoji and right-to-left text, keys and everyday shortcuts.
 use crate::rng::Rng;
 
-const KINDS: &[&str] = &["docx {} docx", "docx {} docx", "docx {} odt", "xlsx {} xlsx", "xlsx {} ods", "pptx {} pptx", "pptx {} odp", "odg {} odg", "docx {} docx reader"];
+const KINDS: &[&str] = &["docx {} docx", "docx {} docx", "docx {} odt", "xlsx {} xlsx", "xlsx {} ods", "pptx {} pptx", "pptx {} odp", "odg {} odg", "docx {} docx reader",
+    "docx {} docx file", "docx {} odt file", "xlsx {} xlsx file", "xlsx {} ods file", "csv {} csv", "tsv {} tsv", "csv {} xlsx", "csv {} ods", "tsv {} xlsx", "pptx {} pptx file", "pptx {} odp file", "odg {} odg file"];
+/// Buttons of a sheet that change where its cells are, and of a document.
+const SHEET_ACTIONS: &[&str] = &[
+    "rows", "rows", "rows-below", "no-rows", "no-rows", "columns", "columns-right", "no-columns", "sort", "sort-down", "sort-table", "sort-selected", "merge", "merge-first", "merge-all", "subtotals", "subtotals", "sum", "sheet",
+];
+const TABLE_ACTIONS: &[&str] = &["table", "table-row", "table-column", "table-no-row", "table-no-column", "no-table"];
+const PASTED: &[&str] = &["a\tb|1\t2", "7", "x|y|z", "1\t2\t3", "Total\t=1+1|ñ\t", "\t\t|\t5", "\"a b\"\tc|d"];
 const LANGUAGES: &[&str] = &["es", "en", "es", "en", "fr", "de", "it", "pt", "ca", "gl", "eu", "pl"];
 
 const WORDS: &[&str] = &[
@@ -86,13 +93,41 @@ fn formula(r: &mut Rng) -> String {
     o
 }
 
-fn step(r: &mut Rng, sheet: bool, o: &mut String) {
+/// Clicks and drags over what has just been typed, which is before the cursor.
+fn mouse(r: &mut Rng) -> String {
+    let drag = if r.one_in(3) { r.below(240) as i32 - 160 } else { 0 };
+    let y = if r.one_in(5) { r.below(80) as i32 - 50 } else { 0 };
+    format!("m:{},{},{y},{drag}\n", 1 + r.below(3), 10 - r.below(150) as i32)
+}
+
+fn step(r: &mut Rng, kind: &str, o: &mut String) {
+    let sheet = matches!(kind, "xlsx" | "csv" | "tsv");
+    match r.below(24) {
+        0..=2 => return o.push_str(&mouse(r)),
+        3 => return o.push_str(&format!("a:zoom{}\n", r.pick(&["+", "-"]))),
+        4..=8 if sheet => {
+            // Somewhere else first, and undone or not.
+            (0..r.below(3)).for_each(|_| o.push_str(&format!("k:{}\n", r.pick(&["Up", "Down", "Left", "Right", "+Down", "+Right", "^Home", "^a"]))));
+            // A CSV has one sheet.
+            let a = *r.pick(SHEET_ACTIONS);
+            o.push_str(&if r.one_in(5) { format!("p:{}\n", r.pick(PASTED)) } else { format!("a:{}\n", if a == "sheet" && kind != "xlsx" { "sort" } else { a }) });
+            (0..r.below(3)).for_each(|_| o.push_str(&format!("k:{}\n", r.pick(&["^z", "^z", "^y"]))));
+            return;
+        }
+        4 if kind == "docx" => return o.push_str(&format!("a:{}\n", r.pick(TABLE_ACTIONS))),
+        _ => {}
+    }
     if sheet && r.one_in(4) {
         o.push_str(&format!("t:{}\nk:{}\n", formula(r), r.pick(&["Enter", "Tab", "Esc"])));
         return;
     }
     match r.below(40) {
-        0..=15 => o.push_str(&format!("t:{}\n", text(r))),
+        0..=15 => {
+            o.push_str(&format!("t:{}\n", text(r)));
+            if r.one_in(4) {
+                o.push_str(&mouse(r));
+            }
+        }
         16..=27 => (0..1 + r.below(4)).for_each(|_| o.push_str(&format!("k:{}\n", r.pick(KEYS)))),
         28..=36 => o.push_str(&format!("k:{}\n", r.pick(SHORTCUTS))),
         // Where the page is.
@@ -108,9 +143,9 @@ pub fn script(r: &mut Rng) -> Vec<u8> {
     if o.starts_with("odg") {
         o.push_str("b:\n");
     }
-    let sheet = o.starts_with("xlsx");
+    let kind = o.split(' ').next().unwrap_or_default().to_string();
     for _ in 0..5 + r.len(60) {
-        step(r, sheet, &mut o);
+        step(r, &kind, &mut o);
     }
     o.into_bytes()
 }
@@ -121,7 +156,7 @@ pub fn mutate(r: &mut Rng, b: &mut Vec<u8>) {
     let mut v: Vec<&str> = s.lines().collect();
     let i = 1 + r.below(v.len());
     let mut new = String::new();
-    step(r, s.starts_with("xlsx"), &mut new);
+    step(r, s.split(' ').next().unwrap_or_default(), &mut new);
     match r.below(4) {
         0 if i < v.len() => {
             v.remove(i);

@@ -83,7 +83,7 @@ pub(crate) fn iso_time(n: f64) -> String {
     format!("{}T{:02}:{:02}:{:02}", &t[..10], s / 3600, s / 60 % 60, s % 60)
 }
 /// Turns the numbers of the items of a field into dates, with what the list says of them.
-pub(crate) fn date_items(shared: &mut Elem, all: &[Item]) {
+pub(crate) fn date_items(shared: &mut Elem, all: &[Item], f1904: bool) {
     for e in shared.elems_mut().filter(|e| e.is("n")) {
         let Some(v) = e.attr("v").and_then(|v| v.parse::<f64>().ok()).filter(|v| *v >= 1. && *v < LAST as f64 + 1.) else { continue };
         let pre = match e.prefix() {
@@ -91,25 +91,28 @@ pub(crate) fn date_items(shared: &mut Elem, all: &[Item]) {
             p => format!("{p}:"),
         };
         e.name = format!("{pre}d").into();
-        e.set_attr("v", &iso_time(v));
+        e.set_attr("v", &iso_time(if f1904 { v + 1462. } else { v }));
     }
     for k in ["containsMixedTypes", "containsNumber", "containsInteger", "minValue", "maxValue", "containsSemiMixedTypes", "containsBlank", "containsNonDate", "containsDate", "containsString", "minDate", "maxDate"] {
         shared.remove_attr(k);
     }
+    for (k, v) in date_attrs(all, f1904) {
+        shared.set_attr(k, &v);
+    }
+}
+/// What a list of items that are dates says of them.
+pub(crate) fn date_attrs(all: &[Item], f1904: bool) -> Vec<(&'static str, String)> {
+    let moved = if f1904 { 1462. } else { 0. };
     let is_day = |n: f64| (1. ..LAST as f64 + 1.).contains(&n);
     let days = || all.iter().filter_map(|x| if let Item::Num(n) = x { Some(*n) } else { None }).filter(|n| is_day(*n));
-    let (Some(a), Some(b)) = (days().reduce(f64::min), days().reduce(f64::max)) else {
-        for (k, v) in crate::pivot_edit::shared_attrs(all) {
-            shared.set_attr(k, &v);
-        }
-        return;
-    };
+    let (Some(a), Some(b)) = (days().reduce(f64::min), days().reduce(f64::max)) else { return crate::pivot_edit::shared_attrs(all) };
     let blank = all.contains(&Item::Empty);
     let texts = all.iter().any(|x| matches!(x, Item::Txt(_) | Item::Log(_) | Item::Error(_)));
     let numbers = all.iter().any(|x| matches!(x, Item::Num(n) if !is_day(*n)));
-    let mut set = |on: bool, k: &str, v: &str| {
+    let mut o = vec![];
+    let mut set = |on: bool, k: &'static str, v: &str| {
         if on {
-            shared.set_attr(k, v);
+            o.push((k, v.to_string()));
         }
     };
     set(!blank && !texts, "containsSemiMixedTypes", "0");
@@ -119,8 +122,9 @@ pub(crate) fn date_items(shared: &mut Elem, all: &[Item]) {
     set(blank, "containsBlank", "1");
     set(numbers || texts, "containsMixedTypes", "1");
     set(numbers, "containsNumber", "1");
-    set(true, "minDate", &iso_time(a));
-    set(true, "maxDate", &iso(b.floor() as i64 + 1));
+    set(true, "minDate", &iso_time(a + moved));
+    set(true, "maxDate", &iso((b + moved).floor() as i64 + 1));
+    o
 }
 fn from_iso(s: &str) -> Option<i64> {
     crate::pivot_edit::date(s).map(|n| n.floor() as i64).filter(|n| (1..=LAST).contains(n))
@@ -205,6 +209,42 @@ pub(crate) fn filters(t: &Node) -> Vec<(usize, Span)> {
         })
         .collect()
 }
+impl Definition {
+    /// Leaves in only the days of a span of column `c`, or all of them.
+    pub(crate) fn set_span(&mut self, l: &Workbook, c: usize, span: Option<Span>) {
+        self.between.remove(&c);
+        let grouped = self.grouped.contains_key(&c);
+        if !grouped {
+            self.hidden.remove(&c);
+        }
+        let Some(span) = span else { return };
+        self.between.insert(c, span);
+        if !grouped {
+            let hidden = outside(&crate::pivot::raw_items(l, self, c, usize::MAX), span);
+            if !hidden.is_empty() {
+                self.hidden.insert(c, hidden);
+            }
+        }
+    }
+    /// Whether what is left in of column `c` is that span, or everything.
+    pub(crate) fn spans(&self, l: &Workbook, c: usize, span: Option<Span>) -> bool {
+        if self.grouped.contains_key(&c) {
+            return self.between.get(&c) == span.as_ref();
+        }
+        let wanted = span.map(|x| outside(&crate::pivot::raw_items(l, self, c, usize::MAX), x)).unwrap_or_default();
+        self.hidden.get(&c).map_or(wanted.is_empty(), |h| *h == wanted)
+    }
+    /// The days of column `c` with whether something is left of each one, and those left out.
+    pub(crate) fn days(&self, l: &Workbook, c: usize) -> (Vec<(Item, bool)>, BTreeSet<String>) {
+        let v = crate::pivot::dates_with_data(l, self, c);
+        let out = if self.grouped.contains_key(&c) {
+            self.between.get(&c).map(|x| outside(&v.iter().map(|x| x.0.clone()).collect::<Vec<_>>(), *x)).unwrap_or_default()
+        } else {
+            self.hidden.get(&c).cloned().unwrap_or_default()
+        };
+        (v, out)
+    }
+}
 /// The items a span leaves out.
 pub(crate) fn outside(items: &[Item], span: Span) -> BTreeSet<String> {
     items.iter().map(Item::key).filter(|k| !day_of(k).is_some_and(|d| d >= span.0 && d <= span.1)).collect()
@@ -224,7 +264,7 @@ impl Workbook {
             return vec![];
         }
         let Some(h) = self.sheets.get(d.sheet) else { return vec![] };
-        (0..crate::pivot::fields(self, d).len())
+        (0..d.width())
             .filter(|c| {
                 let col = d.origin.c0 + *c as u32;
                 let mut some = false;
@@ -272,13 +312,7 @@ impl Editor {
                 let Some((j, k)) = l.sheets.iter().enumerate().find_map(|(j, h)| Some((j, h.pivot_parts.iter().position(|p| p == part)?))) else { continue };
                 let mut d = e.read_pivot(l, j, k)?;
                 let c = crate::slicers_edit::place(l, &d, field).ok_or("La tabla dinámica ya no tiene ese campo")?;
-                d.hidden.remove(&c);
-                if let Some(span) = span {
-                    let hidden = outside(&crate::pivot::items(l, &d, c), span);
-                    if !hidden.is_empty() {
-                        d.hidden.insert(c, hidden);
-                    }
-                }
+                d.set_span(l, c, span);
                 e.unrecorded(|e| e.change_pivot(l, j, k, &d))?;
             }
             Ok(())
@@ -344,9 +378,7 @@ impl Editor {
                     continue;
                 }
                 let Some(c) = crate::slicers_edit::place(l, d, field) else { continue };
-                let wanted = t.span.map(|x| outside(&crate::pivot::items(l, d, c), x)).unwrap_or_default();
-                let is = d.hidden.get(&c).cloned().unwrap_or_default();
-                let span = t.span.filter(|_| wanted == is);
+                let span = t.span.filter(|x| d.spans(l, c, Some(*x)));
                 if span != t.span {
                     if let Content::Slicer(x) = &mut Arc::make_mut(&mut l.sheets[i]).objects[o].content {
                         if let Some(t) = &mut Arc::make_mut(x).time {
