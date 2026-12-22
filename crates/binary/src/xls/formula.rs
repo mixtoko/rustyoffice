@@ -119,7 +119,7 @@ pub fn translate(l: &Workbook, rgce: &[u8], extra: &[u8], base: (u16, u16), _is_
             0x23 => {
                 let i = r.u16()? as usize;
                 r.skip(if b8 { 2 } else { 12 })?;
-                p.push(function(&l.names.get(i.checked_sub(1)?)?.name));
+                p.push(name_in_xlsx(&l.names.get(i.checked_sub(1)?)?.name));
             }
             0x24 | 0x2C => {
                 let (f, c, rf, rc) = cell(&mut r, b8, k == 0x2C, base)?;
@@ -158,9 +158,9 @@ pub fn translate(l: &Workbook, rgce: &[u8], extra: &[u8], base: (u16, u16), _is_
                 let (workbook, _, _) = *l.externals.get(ixti)?;
                 let (own, addin, names) = l.workbooks.get(workbook as usize)?;
                 let n = if *addin {
-                    function(names.get(i.checked_sub(1)?)?)
+                    name_in_xlsx(names.get(i.checked_sub(1)?)?)
                 } else if *own {
-                    function(&l.names.get(i.checked_sub(1)?)?.name)
+                    name_in_xlsx(&l.names.get(i.checked_sub(1)?)?.name)
                 } else {
                     return None;
                 };
@@ -398,7 +398,7 @@ pub fn range_of(s: &str) -> Option<[u16; 4]> {
 
 /// The functions of Excel 2007 are new for an XLS, that names them with a prefix; in an XLSX they have
 /// none, and others do not know them with it.
-fn function(name: &str) -> String {
+fn name_in_xlsx(name: &str) -> String {
     const IN_2007: [&str; 12] = ["IFERROR", "COUNTIFS", "SUMIFS", "AVERAGEIF", "AVERAGEIFS", "CUBEKPIMEMBER", "CUBEMEMBER", "CUBEMEMBERPROPERTY", "CUBERANKEDMEMBER", "CUBESET", "CUBESETCOUNT", "CUBEVALUE"];
     name.strip_prefix("_xlfn.").filter(|n| IN_2007.contains(n)).unwrap_or(name).into()
 }
@@ -417,7 +417,7 @@ mod tests {
     }
     #[test]
     fn functions_of_2007_without_prefix() {
-        assert_eq!(["_xlfn.IFERROR", "_xlfn.STDEV.S", "Tasa"].map(function), ["IFERROR", "_xlfn.STDEV.S", "Tasa"]);
+        assert_eq!(["_xlfn.IFERROR", "_xlfn.STDEV.S", "Tasa"].map(name_in_xlsx), ["IFERROR", "_xlfn.STDEV.S", "Tasa"]);
     }
     #[test]
     fn basic_tokens() {
