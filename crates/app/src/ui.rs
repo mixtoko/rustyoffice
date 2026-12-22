@@ -518,6 +518,8 @@ enum Drag {
     Split { rows: bool },
     /// A page break line of a sheet.
     Break,
+    /// Steps of a timeline swept with the mouse, from one; the last one joins what was chosen.
+    Time { object: usize, from: usize, extend: bool },
 }
 
 pub struct App {
@@ -535,6 +537,8 @@ pub struct App {
     pressed: (f32, f32),
     /// With Ctrl: in spreadsheets, this is the only way to open a link.
     ctrl_pressed: bool,
+    /// A notice that does not fit in the bar (`note`).
+    note_over: Option<String>,
     query: Option<TextField>,
     /// Replacement text, if replacing.
     replacement: Option<TextField>,
@@ -712,6 +716,9 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             warnings.extend(d.warnings.iter().cloned());
             set_fonts(&mut warnings, &f);
             sender(Event::Word(id, p));
+            if !crate::formats::translated(path) && document::edit::damaged(&mut q) {
+                warnings.insert(0, document::edit::DAMAGED.into());
+            }
             Ok(Some(warnings))
         }
         Class::Presentations => {
@@ -754,6 +761,7 @@ impl App {
             dnd: Drag::No,
             pressed: (0., 0.),
             ctrl_pressed: false,
+            note_over: None,
             query: None,
             replacement: None,
             focus: None,
@@ -1222,6 +1230,7 @@ impl App {
         self.paint_pinned_comments(&mut o, t);
         self.paint_validation(&mut o, aw, ah, t);
         self.paint_comment(&mut o, aw, ah, t);
+        self.paint_note_over(&mut o, t);
         self.help_of_signs(ah);
         self.paint_help(&mut o, aw, t);
         self.paint_filter(&mut o, aw, ah, t);
@@ -2157,6 +2166,7 @@ impl App {
                 return (true, if rows { Cursor::RowResize } else { Cursor::ColResize });
             }
             Drag::Break => return self.break_drag(x, y),
+            Drag::Time { object, from, .. } => return self.time_drag(object, from, x, y),
             Drag::Impress => return self.slides_drag(x, y),
             Drag::No => {}
         }
@@ -2299,6 +2309,9 @@ impl App {
         if a == Some(Action::MenuOff) {
             return None;
         }
+        if self.prompt.is_none() && self.time_press(a, m.shift) {
+            return None;
+        }
         if let Some(a) = a {
             self.menu = None;
             if self.prompt.is_some() {
@@ -2397,6 +2410,7 @@ impl App {
             Drag::Border { rows, i } => self.release_border(rows, i, x, y),
             Drag::Split { rows } => self.release_split(rows, x, y),
             Drag::Break => self.release_break(x, y),
+            Drag::Time { object, from, extend } => self.time_release(object, from, extend),
             Drag::WriterLayout => self.layout_release(x, y),
             Drag::Text => {
                 if self.let_go_text(x, y) {

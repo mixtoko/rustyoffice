@@ -3589,7 +3589,6 @@ Trama	Hachures
 Invertir el orden	Inverser l'ordre
 Ver de cerca lo elegido	Zoomer sur la sélection
 Imagen JPG	Image JPG
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument n'a pas de segments : le filtre est enregistré, pas ses boutons
 Segmentación de datos…	Segment…
 Tipo de gráfico dinámico	Type de graphique croisé dynamique
 Ese tipo de gráfico no vale para una tabla dinámica	Ce type de graphique ne convient pas à une table dynamique
@@ -3802,6 +3801,18 @@ Banda	Bande
 Lateral	Latéral
 Esquina	Coin
 Noche	Nuit
+Escala de tiempo…	Chronologie…
+Ajustes de la escala de tiempo	Paramètres de la chronologie
+Campos con fechas para filtrar por periodos	Champs de dates pour filtrer par périodes
+Estilo nuevo con el color	Nouveau style avec la couleur
+Estilo propio	Style personnalisé
+Insertar escala de tiempo	Insérer une chronologie
+La tabla dinámica no tiene ningún campo que solo tenga fechas	Le tableau croisé dynamique n'a aucun champ ne contenant que des dates
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument n'a ni segments ni chronologies : le filtre est enregistré, pas ses boutons
+Trimestres	Trimestres
+Años	Années
+Meses	Mois
+Días	Jours
 Unidad de las cotas	Unité des lignes de cote
 la escala son dos números enteros, como 1 : 100	l'échelle est formée de deux nombres entiers, comme 1 : 100
 Anteriores	Précédents
@@ -3830,3 +3841,4 @@ el archivo ha cambiado mientras se rellenaba	le fichier a changé pendant le rem
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Ce formulaire calcule ou vérifie certains champs avec des scripts, que RustyOffice n'exécute pas : vérifiez vous-même ces valeurs.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Il a des champs qui ne peuvent pas être remplis ici : ils restent tels quels.
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Il a aussi un formulaire XFA, supprimé à l'enregistrement car il garderait les anciennes valeurs.
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	La formule dépend de sa propre cellule (référence circulaire) et ne peut pas être calculée

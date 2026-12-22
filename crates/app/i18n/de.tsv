@@ -3589,7 +3589,6 @@ Trama	Schraffur
 Invertir el orden	Reihenfolge umkehren
 Ver de cerca lo elegido	Auswahl heranzoomen
 Imagen JPG	JPG-Bild
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument kennt keine Datenschnitte: Der Filter wird gespeichert, seine Schaltflächen nicht
 Segmentación de datos…	Datenschnitt…
 Tipo de gráfico dinámico	PivotChart-Typ
 Ese tipo de gráfico no vale para una tabla dinámica	Dieser Diagrammtyp eignet sich nicht für eine Pivot-Tabelle
@@ -3802,6 +3801,18 @@ Banda	Band
 Lateral	Seitenleiste
 Esquina	Ecke
 Noche	Nacht
+Escala de tiempo…	Zeitachse…
+Ajustes de la escala de tiempo	Zeitachseneinstellungen
+Campos con fechas para filtrar por periodos	Datumsfelder zum Filtern nach Zeiträumen
+Estilo nuevo con el color	Neue Formatvorlage mit der Farbe
+Estilo propio	Eigene Formatvorlage
+Insertar escala de tiempo	Zeitachse einfügen
+La tabla dinámica no tiene ningún campo que solo tenga fechas	Die Pivot-Tabelle hat kein Feld, das nur Datumswerte enthält
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument kennt weder Datenschnitte noch Zeitachsen: Der Filter wird gespeichert, seine Schaltflächen nicht
+Trimestres	Quartale
+Años	Jahre
+Meses	Monate
+Días	Tage
 Unidad de las cotas	Einheit der Maßlinien
 la escala son dos números enteros, como 1 : 100	der Maßstab besteht aus zwei ganzen Zahlen, etwa 1 : 100
 Anteriores	Vorherige
@@ -3830,3 +3841,4 @@ el archivo ha cambiado mientras se rellenaba	die Datei hat sich beim Ausfüllen 
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Dieses Formular berechnet oder prüft einige Felder mit Skripten, die RustyOffice nicht ausführt: Prüfen Sie diese Werte selbst.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Es hat Felder, die hier nicht ausgefüllt werden können: Sie bleiben, wie sie sind.
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Es hat auch ein XFA-Formular, das beim Speichern entfernt wird, weil es die alten Werte behielte.
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Die Formel hängt von ihrer eigenen Zelle ab (Zirkelbezug) und kann nicht berechnet werden

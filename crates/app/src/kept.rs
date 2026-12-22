@@ -72,6 +72,12 @@ pub fn take(path: &Path) -> Option<Vec<u8>> {
 pub fn warnings(path: &Path) -> Option<Vec<String>> {
     all().iter().find(|k| k.path == path && Some(k.stamp) == stamp(path)).map(|k| k.warnings.clone())
 }
+/// Only what was said when a file of another format was read.
+pub fn said(path: &Path, before: Option<Stamp>, warnings: &[String]) {
+    if let Some(s) = before.filter(|_| !warnings.is_empty() && before == stamp(path)) {
+        put(path, s, warnings.to_vec());
+    }
+}
 /// The file has been written from here: nothing in it is unknown.
 pub fn written(path: &Path) {
     match stamp(path) {

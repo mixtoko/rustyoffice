@@ -960,6 +960,7 @@ La tabla no tiene subtotales	A táboa non ten subtotais
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Unha táboa non leva subtotais: póñalle unha fila de totais ou convértaa antes en intervalo
 ese título no puede cambiar más de nivel	ese título non pode cambiar máis de nivel
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	as celas combinadas, as regras de validación e os formatos condicionais non se gardan
+este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	este ficheiro escribiuno unha versión anterior e outros programas non o abren: gárdao para reparalo
 algunas anotaciones del PDF no se entienden y no se muestran	algunhas anotacións do PDF non se entenden e non se mostran
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	algúns campos cubertos do PDF non din como se debuxan e non se mostran
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	o PDF ten demasiadas anotacións: algunhas quedaron fóra
@@ -972,3 +973,6 @@ no hay letras para escribir ese texto en el formulario	non hai letras para escri
 quien firmó el PDF no permite cambiarlo	quen asinou o PDF non permite cambialo
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	un campo do formulario non se entende enteiro e non se pode cambiar sen perder algo
 un formulario cifrado no se puede rellenar todavía	un formulario cifrado aínda non se pode encher
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As escalas de tempo precisan un libro que conte as datas desde 1900
+Una escala de tiempo necesita un campo que solo tenga fechas	Unha escala de tempo precisa un campo que só teña datas
+Todos los periodos	Todos os períodos

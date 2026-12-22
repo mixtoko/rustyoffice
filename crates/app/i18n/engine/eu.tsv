@@ -960,6 +960,7 @@ La tabla no tiene subtotales	Taulak ez du subtotalik
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Taula batek ezin du subtotalik izan: jarri guztirakoen errenkada bat edo bihurtu lehenbizi barruti
 ese título no puede cambiar más de nivel	izenburu horrek ezin du maila gehiago aldatu
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	gelaxka konbinatuak, baliozkotze-arauak eta baldintzazko formatuak ez dira gordetzen
+este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	fitxategi hau aurreko bertsio batek idatzi zuen eta beste programek ez dute irekitzen: gorde ezazu konpontzeko
 algunas anotaciones del PDF no se entienden y no se muestran	PDFaren ohar batzuk ez dira ulertzen eta ez dira erakusten
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	PDFaren betetako eremu batzuek ez dute esaten nola marrazten diren eta ez dira erakusten
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	PDFak ohar gehiegi ditu: batzuk kanpoan utzi dira
@@ -972,3 +973,6 @@ no hay letras para escribir ese texto en el formulario	ez dago testu hori inprim
 quien firmó el PDF no permite cambiarlo	PDFa sinatu zuenak ez du aldatzen uzten
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	inprimakiaren eremu bat ez da osorik ulertzen eta ezin da aldatu zerbait galdu gabe
 un formulario cifrado no se puede rellenar todavía	zifratutako inprimaki bat ezin da oraindik bete
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Denbora-lerroek datak 1900etik zenbatzen dituen liburua behar dute
+Una escala de tiempo necesita un campo que solo tenga fechas	Denbora-lerro batek data soilik duen eremua behar du
+Todos los periodos	Aldi guztiak

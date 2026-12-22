@@ -960,6 +960,7 @@ La tabla no tiene subtotales	De tabel heeft geen subtotalen
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Een tabel kan geen subtotalen hebben: voeg een totaalrij toe of converteer hem eerst naar een bereik
 ese título no puede cambiar más de nivel	die kop kan niet verder van niveau veranderen
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	samengevoegde cellen, validatieregels en voorwaardelijke opmaak worden niet opgeslagen
+este archivo lo escribió una versión anterior y otros programas no lo abren: guárdalo para repararlo	dit bestand is door een eerdere versie geschreven en andere programma's openen het niet: sla het op om het te herstellen
 algunas anotaciones del PDF no se entienden y no se muestran	sommige aantekeningen van de PDF worden niet begrepen en niet getoond
 algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	sommige ingevulde velden van de PDF zeggen niet hoe ze getekend worden en worden niet getoond
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	de PDF heeft te veel aantekeningen: sommige zijn weggelaten
@@ -972,3 +973,6 @@ no hay letras para escribir ese texto en el formulario	er zijn geen letters om d
 quien firmó el PDF no permite cambiarlo	degene die de PDF heeft ondertekend, staat geen wijzigingen toe
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	een veld van het formulier wordt niet helemaal begrepen en kan niet worden gewijzigd zonder iets te verliezen
 un formulario cifrado no se puede rellenar todavía	een versleuteld formulier kan nog niet worden ingevuld
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Tijdlijnen hebben een werkmap nodig die datums vanaf 1900 telt
+Una escala de tiempo necesita un campo que solo tenga fechas	Een tijdlijn heeft een veld met alleen datums nodig
+Todos los periodos	Alle perioden

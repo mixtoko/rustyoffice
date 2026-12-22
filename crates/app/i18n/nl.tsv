@@ -3525,7 +3525,6 @@ Trama	Arcering
 Invertir el orden	Volgorde omkeren
 Ver de cerca lo elegido	Inzoomen op selectie
 Imagen JPG	JPG-afbeelding
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument heeft geen slicers: het filter wordt opgeslagen, de knoppen niet
 Segmentación de datos…	Slicer…
 Tipo de gráfico dinámico	Type draaidiagram
 Ese tipo de gráfico no vale para una tabla dinámica	Dat diagramtype is niet geschikt voor een draaitabel
@@ -3738,6 +3737,18 @@ Banda	Band
 Lateral	Zijkant
 Esquina	Hoek
 Noche	Nacht
+Escala de tiempo…	Tijdlijn…
+Ajustes de la escala de tiempo	Tijdlijninstellingen
+Campos con fechas para filtrar por periodos	Datumvelden om op periode te filteren
+Estilo nuevo con el color	Nieuwe stijl met de kleur
+Estilo propio	Eigen stijl
+Insertar escala de tiempo	Tijdlijn invoegen
+La tabla dinámica no tiene ningún campo que solo tenga fechas	De draaitabel heeft geen veld met alleen datums
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument heeft geen slicers of tijdlijnen: het filter wordt opgeslagen, de knoppen niet
+Trimestres	Kwartalen
+Años	Jaren
+Meses	Maanden
+Días	Dagen
 Unidad de las cotas	Eenheid van maatlijnen
 la escala son dos números enteros, como 1 : 100	de schaal bestaat uit twee gehele getallen, zoals 1 : 100
 Anteriores	Vorige
@@ -3766,3 +3777,4 @@ el archivo ha cambiado mientras se rellenaba	het bestand is gewijzigd tijdens he
 Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Dit formulier berekent of controleert sommige velden met scripts, die RustyOffice niet uitvoert: controleer die waarden zelf.
 Tiene campos que no se pueden rellenar aquí: se quedan como están.	Er zijn velden die hier niet kunnen worden ingevuld: die blijven zoals ze zijn.
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Er is ook een XFA-formulier, dat bij het opslaan wordt verwijderd omdat het de oude waarden zou houden.
+La fórmula depende de su propia celda (referencia circular) y no se puede calcular	De formule hangt af van haar eigen cel (kringverwijzing) en kan niet worden berekend
