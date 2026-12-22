@@ -160,35 +160,35 @@ impl Editor {
             return Ok(());
         }
         self.step(sel, false, |e| {
-                for p in v {
-                    let lang = e.language_at(TextPos { p, i: 0 }).unwrap_or_default();
-                    e.refresh_fields(p, &mut 0, &mut |_, i| if ours(i) { d.of(i, &lang) } else { None })?;
-                    let (pp, k, mut x) = e.place(p)?;
-                    let mut changed = false;
-                    for f in xml_fields(&x) {
-                        let (Some(mut c), Some(first)) = (f.field.condition, f.texts.first()) else { continue };
-                        let (mut data, mut depends) = (false, false);
-                        c.each_field(&mut |i| {
-                            data |= crate::merge::parse_field(i).is_some();
-                            depends |= ours(i);
-                        });
-                        if data || !depends {
-                            continue;
-                        }
-                        c.refresh(&|i| d.of(i, &lang));
-                        let t = c.evaluate(&|_| None);
-                        for id in &f.texts {
-                            if let Some(y) = x.find_mut(*id) {
-                                set_t(y, if id == first { &t } else { "" });
-                            }
-                        }
-                        changed = true;
+            for p in v {
+                let lang = e.language_at(TextPos { p, i: 0 }).unwrap_or_default();
+                e.refresh_fields(p, &mut 0, &mut |_, i| if ours(i) { d.of(i, &lang) } else { None })?;
+                let (pp, k, mut x) = e.place(p)?;
+                let mut changed = false;
+                for f in xml_fields(&x) {
+                    let (Some(mut c), Some(first)) = (f.field.condition, f.texts.first()) else { continue };
+                    let (mut data, mut depends) = (false, false);
+                    c.each_field(&mut |i| {
+                        data |= crate::merge::parse_field(i).is_some();
+                        depends |= ours(i);
+                    });
+                    if data || !depends {
+                        continue;
                     }
-                    if changed {
-                        e.set_paragraph(pp, k, x);
+                    c.refresh(&|i| d.of(i, &lang));
+                    let t = c.evaluate(&|_| None);
+                    for id in &f.texts {
+                        if let Some(y) = x.find_mut(*id) {
+                            set_t(y, if id == first { &t } else { "" });
+                        }
                     }
+                    changed = true;
                 }
-                Ok(sel)
+                if changed {
+                    e.set_paragraph(pp, k, x);
+                }
+            }
+            Ok(sel)
         })?;
         Ok(())
     }
