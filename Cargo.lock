@@ -214,6 +214,7 @@ dependencies = [
  "layout",
  "libc",
  "log",
+ "memchr",
  "odf",
  "ooxml",
  "pdf",
