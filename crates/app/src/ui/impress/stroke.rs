@@ -662,6 +662,8 @@ impl App {
     }
     /// Right-click menu of a drawing.
     pub(super) fn drawing_menu(&mut self, x: f32, y: f32) {
+        // A right click may be the first thing done to a file: its shapes are known once it is ready to edit.
+        let _ = self.prepare_slides();
         let f = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
         v.ensure(f);
@@ -950,7 +952,6 @@ pub(super) mod draw_style;
 #[path = "draw_cmds.rs"]
 mod draw_cmds;
 pub(in crate::ui) use draw_cmds::connector_distance;
-#[cfg(test)]
 pub(in crate::ui) use draw_cmds::DrawCmd;
 #[path = "draw_svg.rs"]
 mod draw_svg;
