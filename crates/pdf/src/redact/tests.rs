@@ -488,6 +488,19 @@ fn a_page_with_a_background_goes_as_text() {
     let said = read(&f).1.join("\n");
     assert!(said.contains("Tj") || said.contains("TJ"));
 }
+/// A big text at the side of two lines does not make one of them, with the marks of both.
+#[test]
+fn lines_next_to_a_big_text() {
+    let mut p = pen();
+    let Command::Text { size, color, shape, .. } = p.text(0., 0., "46%") else { unreachable!() };
+    let big = Command::Text { x: 300., y: 114., size: size * 3., color, shape, rotation: 0. };
+    let v = vec![p.text(20., 100., "farms on unused land around"), big, p.text(20., 115., "community"), p.text(180., 115., "average")];
+    let Command::Text { shape: before, .. } = &v[0] else { unreachable!() };
+    let before = before.width;
+    let (o, r, _) = done(v, &[[200., 88., 218., 104.], [100., 104., 118., 119.]], false);
+    let Command::Text { shape, .. } = o.commands.iter().find(|c| matches!(c, Command::Text { .. })).unwrap() else { unreachable!() };
+    assert!(r.doubtful.is_empty() && (shape.width - before).abs() < 0.01, "{} {before}", shape.width);
+}
 /// The highlight of a word that is only a box, and an underline that is an outline, in a line that
 /// goes up the page too.
 #[test]

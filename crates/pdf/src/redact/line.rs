@@ -135,9 +135,13 @@ fn lines(o: &[Command], areas: &[Area], cancel: &AtomicBool) -> Vec<Line> {
     v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)).then(a.3.cmp(&b.3)));
     let mut o: Vec<Line> = vec![];
     for (rotation, height, size, i) in v {
-        match o.last_mut() {
-            // Also what is raised or lowered on it.
-            Some(l) if l.rotation == rotation && height - l.height < 0.5 * size.max(l.size) => {
+        // Also what is raised or lowered on it; but a big text next to several lines is not of them all.
+        let on = |l: &&mut Line| {
+            let (big, small, apart) = (size.max(l.size), size.min(l.size), (height - l.height).abs());
+            l.rotation == rotation && apart < 0.5 * big && (big < 1.9 * small || apart < 0.5 * small)
+        };
+        match o.iter_mut().rev().take(4).find(on) {
+            Some(l) => {
                 if size > l.size {
                     (l.size, l.height) = (size, height);
                 }
