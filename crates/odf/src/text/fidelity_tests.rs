@@ -395,7 +395,7 @@ fn a_section_keeps_the_line_between_its_columns() {
         let b = odt("", &auto, r#"<text:section text:style-name="S" text:name="s"><text:p>uno</text:p></text:section><text:p>dos</text:p>"#, "");
         part(&to_docx(&b).unwrap().bytes, "word/document.xml").matches("w:sep=").count()
     };
-    assert_eq!((section(r#"<style:column-sep style:width="0.02cm" style:color="#808080"/>"#), section(""), section(r#"<style:column-sep style:style="none"/>"#)), (1, 0, 0));
+    assert_eq!((section(r##"<style:column-sep style:width="0.02cm" style:color="#808080"/>"##), section(""), section(r#"<style:column-sep style:style="none"/>"#)), (1, 0, 0));
 }
 
 #[test]
