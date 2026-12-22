@@ -208,6 +208,17 @@ mod tests {
         let e = Editor::from_package(q).unwrap();
         assert_eq!(slides_of(&e).0, lines(&[("One line", &[(0, "Inside"), (1, "a point"), (0, "Kept")]), ("Two", &[(0, "another")])]));
     }
+    /// `cargo test --release -p app time_large_outlines -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn time_large_outlines() {
+        for (slides, bullets) in [(100, 10), (1000, 10), (1, 1_000), (1, 5_000), (1, 20_000)] {
+            let v: Vec<Lines> = (0..slides).map(|k| (format!("Title {k}"), (0..bullets).map(|i| (0, format!("A point of the list with a few words, number {i}"))).collect())).collect();
+            let t = testdir::CpuTimer::start();
+            let b = presentation_of(&v, &mut Fonts::default()).unwrap();
+            println!("{slides} x {bullets}: {:?}, {} bytes", t.elapsed(), b.len());
+        }
+    }
     #[test]
     fn nothing_to_pass() {
         let mut b = Bench::new();

@@ -3972,12 +3972,6 @@ escribe cuántas diapositivas, con esta	scrivi quante diapositive, compresa ques
 Parar	Ferma
 Reproducir	Riproduci
 Reproducir o parar	Riproduci o ferma
-Crear una presentación con el esquema	Crea una presentazione dalla struttura
-Enviar el esquema a RustyWriter	Invia la struttura a RustyWriter
-El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Il documento non ha titoli: ogni Titolo 1 diventa una diapositiva, e i titoli sotto e gli elenchi, i suoi punti
-Solo se han pasado las primeras {} diapositivas	Sono state create solo le prime {} diapositive
-La presentación no tiene títulos ni viñetas que pasar	La presentazione non ha titoli né punti da inviare
-no hay dónde dejar el archivo	non c'è un posto dove mettere il file
 Ordenar el campo…	Ordina campo…
 % de la columna	% della colonna
 % de la fila	% della riga
@@ -3996,6 +3990,12 @@ Según	In base a
 Su nombre	Il suo nome
 Un campo ya se llama así: elige otro título	Un campo si chiama già così: scegli un altro titolo
 Vacío: el de siempre	Vuoto: il solito
+Crear una presentación con el esquema	Crea una presentazione dalla struttura
+Enviar el esquema a RustyWriter	Invia la struttura a RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Il documento non ha titoli: ogni Titolo 1 diventa una diapositiva, e i titoli sotto e gli elenchi, i suoi punti
+Solo se han pasado las primeras {} diapositivas	Sono state create solo le prime {} diapositive
+La presentación no tiene títulos ni viñetas que pasar	La presentazione non ha titoli né punti da inviare
+no hay dónde dejar el archivo	non c'è un posto dove mettere il file
 Eje vertical	Asse verticale
 Etiquetas de datos	Etichette dati
 Todo el gráfico	Tutto il grafico

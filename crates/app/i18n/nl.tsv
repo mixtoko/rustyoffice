@@ -3908,12 +3908,6 @@ escribe cuántas diapositivas, con esta	typ hoeveel dia's, deze meegerekend
 Parar	Stoppen
 Reproducir	Afspelen
 Reproducir o parar	Afspelen of stoppen
-Crear una presentación con el esquema	Presentatie maken van het overzicht
-Enviar el esquema a RustyWriter	Overzicht naar RustyWriter sturen
-El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Het document heeft geen koppen: elke Kop 1 wordt een dia, en de koppen eronder en de lijsten worden de opsommingstekens
-Solo se han pasado las primeras {} diapositivas	Alleen de eerste {} dia's zijn gemaakt
-La presentación no tiene títulos ni viñetas que pasar	De presentatie heeft geen titels of opsommingen om te sturen
-no hay dónde dejar el archivo	er is geen plek om het bestand neer te zetten
 Ordenar el campo…	Veld sorteren…
 % de la columna	% van de kolom
 % de la fila	% van de rij
@@ -3932,6 +3926,12 @@ Según	Volgens
 Su nombre	De naam
 Un campo ya se llama así: elige otro título	Een veld heet al zo: kies een andere titel
 Vacío: el de siempre	Leeg: de gewone
+Crear una presentación con el esquema	Presentatie maken van het overzicht
+Enviar el esquema a RustyWriter	Overzicht naar RustyWriter sturen
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Het document heeft geen koppen: elke Kop 1 wordt een dia, en de koppen eronder en de lijsten worden de opsommingstekens
+Solo se han pasado las primeras {} diapositivas	Alleen de eerste {} dia's zijn gemaakt
+La presentación no tiene títulos ni viñetas que pasar	De presentatie heeft geen titels of opsommingen om te sturen
+no hay dónde dejar el archivo	er is geen plek om het bestand neer te zetten
 Eje vertical	Verticale as
 Etiquetas de datos	Gegevenslabels
 Todo el gráfico	Hele diagram
