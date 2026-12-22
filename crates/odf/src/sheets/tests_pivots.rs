@@ -173,7 +173,7 @@ fn too_many_groups_in_an_ods() {
         q.write().unwrap()
     };
     let wide: String = (0..1000).map(|c| field(c, "")).collect();
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     let x = to_xlsx(&ods(&table(&wide))).unwrap();
     assert!(x.warnings.iter().any(|w| w.contains("grupos")), "{:?}", x.warnings);
     // Each table is not much, but all of them are.
@@ -183,7 +183,7 @@ fn too_many_groups_in_an_ods() {
     // Names to look for.
     let names: String = (0..100_000).map(|k| format!("<table:data-pilot-member table:name=\"nadie {k}\" table:display=\"false\"/>")).collect();
     let months = field(0, &format!("<table:data-pilot-members>{names}</table:data-pilot-members>")).replace(groups, "<table:data-pilot-groups table:grouped-by=\"months\" table:start=\"auto\" table:end=\"auto\" table:step=\"0\"/>");
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     let x = to_xlsx(&ods(&table(&months))).unwrap();
     assert!(x.warnings.is_empty(), "{:?}", x.warnings);
     println!("groups {took:?}, names {:?}", t.elapsed());
