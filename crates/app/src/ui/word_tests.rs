@@ -313,6 +313,7 @@ fn saving_mends_a_damaged_document_that_has_not_changed() {
     let damaged = std::fs::read(&path).unwrap();
     let mut b = Bench::new();
     b.opened(&path);
+    assert_eq!(b.app.tabs[0].warnings, [document::edit::DAMAGED]);
     // Not without the password, if it asks for one.
     b.app.tabs[0].modify.locked = true;
     b.app.make(Action::Save);
@@ -320,6 +321,7 @@ fn saving_mends_a_damaged_document_that_has_not_changed() {
     assert_eq!(std::fs::read(&path).unwrap(), damaged);
     b.app.tabs[0].modify.locked = false;
     b.app.make(Action::Save);
+    assert!(b.app.tabs[0].warnings.is_empty());
     let saved = std::fs::read(&path).unwrap();
     testdir::package::check("mended", &saved);
     assert_eq!(b.app.tabs[0].note.as_deref(), Some("Guardado"));

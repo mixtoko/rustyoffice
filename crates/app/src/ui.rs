@@ -712,6 +712,9 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
             warnings.extend(d.warnings.iter().cloned());
             set_fonts(&mut warnings, &f);
             sender(Event::Word(id, p));
+            if !crate::formats::translated(path) && document::edit::damaged(&mut q) {
+                warnings.insert(0, document::edit::DAMAGED.into());
+            }
             Ok(Some(warnings))
         }
         Class::Presentations => {

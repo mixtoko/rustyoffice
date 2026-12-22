@@ -524,7 +524,7 @@ impl Editor {
     /// Puts a drawing (`a:graphic`) in the line. Its pictures, each with its extension and type,
     /// are named in it with `names` and their number.
     pub fn insert_graphic(&mut self, sel: Selection, g: &NewGraphic) -> R<Selection> {
-        let part = self.part.clone();
+        let part = self.part_at(sel.1.p);
         let dir = part.rsplit_once('/').map_or("word", |d| d.0).to_string();
         self.q.refresh();
         let mut graphic = g.graphic.to_string();

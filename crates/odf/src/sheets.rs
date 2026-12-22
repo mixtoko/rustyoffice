@@ -8,6 +8,7 @@ use crate::ConvResult;
 
 pub(crate) mod formulas;
 mod arrays;
+mod outline;
 mod read_ods;
 mod write_ods;
 mod pivot;
