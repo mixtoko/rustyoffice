@@ -29,6 +29,8 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         l.page_zero = page_zero(&root);
         l.template = root.attr("office:mimetype").is_some_and(|m| m.ends_with("-template"));
         l.read_all(&root)?;
+        // LibreOffice opens flat files over a new document of its own, which kerns its letters.
+        l.doc.default_rp.kern.get_or_insert(true);
         return Ok(l.doc);
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;

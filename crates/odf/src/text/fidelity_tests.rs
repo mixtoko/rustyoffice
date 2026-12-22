@@ -354,3 +354,13 @@ fn the_room_around_a_table_survives() {
     let c = part(&from_docx(&b).unwrap().bytes, "content.xml");
     assert!(c.contains("fo:margin-top=\"6pt\" fo:margin-bottom=\"9pt\""), "{c}");
 }
+
+/// A flat file that says nothing of kerning has it, and one in a package does not.
+#[test]
+fn flat_documents_kern_their_letters() {
+    let ns = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0""#;
+    let flat = |more: &str| format!(r#"<office:document {ns} office:mimetype="application/vnd.oasis.opendocument.text"><office:styles><style:default-style style:family="paragraph"><style:text-properties fo:font-size="12pt"{more}/></style:default-style></office:styles><office:body><office:text><text:p>AVA</text:p></office:text></office:body></office:document>"#);
+    let kerned = |b: &[u8]| part(&from_docx(&to_docx(b).unwrap().bytes).unwrap().bytes, "styles.xml").contains("style:letter-kerning=\"true\"");
+    assert!(kerned(flat("").as_bytes()) && !kerned(flat(" style:letter-kerning=\"false\"").as_bytes()));
+    assert!(!kerned(&odt("", "", "<text:p>AVA</text:p>", "")));
+}
