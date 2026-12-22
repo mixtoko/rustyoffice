@@ -231,7 +231,7 @@ fn other_workbooks() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-#[path = "../src/sheets/controls_sample.rs"]
+#[path = "../src/sheets/controls_sample_tests.rs"]
 mod sample;
 /// LibreOffice finds in our ODS the controls of the sheet, with their cells, and writes them again.
 #[test]

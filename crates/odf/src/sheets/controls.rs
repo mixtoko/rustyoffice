@@ -193,7 +193,7 @@ pub fn forms(v: &mut [Control], sheet: &str, name: &str) -> String {
 }
 
 #[cfg(test)]
-#[path = "controls_sample.rs"]
+#[path = "controls_sample_tests.rs"]
 mod sample;
 #[cfg(test)]
 mod tests {
