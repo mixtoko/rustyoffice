@@ -40,6 +40,14 @@ pub fn local(n: &[u8]) -> &[u8] {
     }
 }
 
+thread_local! {
+    static LOOSE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// Whether this thread has read some `&` that starts nothing since the last time it was asked: other
+/// programs do not open that.
+pub fn loose_amps_seen() -> bool {
+    LOOSE.take()
+}
 pub fn unescape(b: &[u8]) -> Cow<'_, str> {
     let s = String::from_utf8_lossy(b);
     if memchr(b'&', b).is_none() {
@@ -72,6 +80,7 @@ pub fn unescape(b: &[u8]) -> Cow<'_, str> {
                 rest = &rest[f + 1..];
             }
             _ => {
+                LOOSE.set(true);
                 o.push('&');
                 rest = &rest[1..];
             }

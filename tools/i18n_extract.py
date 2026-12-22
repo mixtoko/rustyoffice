@@ -46,7 +46,7 @@ SI_UI = {'tr', 'trf'}
 # Warnings and errors the other crates write in Spanish: `lang::message` translates them.
 DIR_MOTORES = os.path.join(DIR_TABLAS, 'engine')
 # `signatures` only writes developer errors: the app says what failed in its own words.
-SIN_MENSAJES = ('app', 'fuzz', 'testdir', 'signatures')
+SIN_MENSAJES = ('app', 'fuzz', 'testdir', 'interop', 'signatures')
 FRASE = re.compile(r'[áéíóúñ¿¡«]|\b(el|la|los|las|un|una|no|de|del|se|es|hay|que|con|en|para)\b')
 
 # Key combinations: `lang::shortcut` translates them key by key (`tecla::Mayús`).

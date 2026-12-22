@@ -130,3 +130,25 @@ fn groups_of_other_programs() {
     let g = objects(&e)[0].0;
     assert!(e.ungroup_object((first(&e), first(&e)), g, (0., 0.), first(&e).p, 0.).is_err());
 }
+
+/// With other text wrap, the frame of a picture lost the prefixes it declared: Word and LibreOffice did not open the file.
+#[test]
+fn a_picture_keeps_its_prefixes_when_wrapped() {
+    let mut e = editor_with(&p("a"));
+    let s = first(&e);
+    e.insert_picture((s, s), PNG.to_vec(), None, "png", 10, 10).unwrap();
+    let id = objects(&e)[0].0;
+    for w in [Wrapper::Square, Wrapper::Inline, Wrapper::InFront, Wrapper::Inline] {
+        e.wrap((s, s), id, w).unwrap();
+        testdir::package::check(&format!("{w:?}"), &e.bytes().unwrap());
+    }
+}
+#[test]
+fn the_text_of_a_shape_is_escaped() {
+    let mut e = editor_with(&p("a"));
+    let id = shape(&mut e, "", 10., 10.);
+    let s = first(&e);
+    e.set_shape_text((s, s), id, "a & <b>").unwrap();
+    testdir::package::check("shape", &e.bytes().unwrap());
+    assert_eq!(e.shape_text(id).as_deref(), Some("a & <b>"));
+}
