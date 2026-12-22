@@ -17,6 +17,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### In every app
 - Everything the programs can put in a document, saved in each of their formats, is now checked as strictly as other programs read it, and opened with LibreOffice.
 - `--convert` says what the new format could not keep.
+- Without a window (`--screenshot`, `--convert`…) nothing outside the program is touched: no file dialogs, downloads, printing, mail or other programs.
 - SmartArt is drawn in RustyWriter and RustyCalc as in RustyImpress, also when the file does not carry its drawing, and is saved in ODT, ODP and ODS as shapes; groups of shapes are drawn in RustyCalc.
 - Closer to Office and LibreOffice when opening: lighter and darker faces of 3D-looking shapes, smooth lines and labels of charts, brackets of formulas in old documents, page borders, inline shapes and raised pictures of DOC, and conditional formats of XLS and ODS.
 - Large CSV files open in a third less time, and slides with many big shapes over each other are painted five times faster.
