@@ -816,7 +816,8 @@ impl Section {
             2 => &crate::regional::EN_US,
             _ => current(),
         };
-        let (months, days) = (&cv.months, &cv.days);
+        let days = &cv.days;
+        let with_day = self.p.iter().any(|p| matches!(p, P::Day(1 | 2)));
         for p in &self.p {
             match p {
                 P::Lit(l) => o.text.push_str(l),
@@ -825,8 +826,8 @@ impl Section {
                 P::Month(n) => match n {
                     1 | 2 => w(o, me as i64, *n),
                     3 => o.text.push_str(cv.months_short[me as usize - 1]),
-                    5 => o.text.push_str(&months[me as usize - 1][..1].to_uppercase()),
-                    _ => o.text.push_str(months[me as usize - 1]),
+                    5 => o.text.extend(cv.months[me as usize - 1].chars().take(1).flat_map(char::to_uppercase)),
+                    _ => o.text.push_str(cv.month_name(me as usize - 1, with_day)),
                 },
                 P::Day(n) => match n {
                     1 | 2 => w(o, d as i64, *n),

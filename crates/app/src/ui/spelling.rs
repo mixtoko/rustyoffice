@@ -131,6 +131,7 @@ pub(super) fn lang_name(c: &str) -> String {
         "gl" => "Gallego",
         "eu" => "Euskera",
         "nl" => "Neerlandés",
+        "pl" => "Polaco",
         "ast" => "Asturiano",
         "an" => "Aragonés",
         _ => return n,

@@ -17,7 +17,7 @@
 </p>
 
 <p align="center">
-  <a href="#descargar">Descargar</a> · <a href="#qué-hace">Qué hace</a> · <a href="#por-qué-rustyoffice">Medidas</a> · <a href="#compilar">Compilar</a> · <a href="README.md">Read in English</a>
+  <a href="#descargar">Descargar</a> · <a href="#qué-hace">Qué hace</a> · <a href="#idiomas">Idiomas</a> · <a href="#por-qué-rustyoffice">Medidas</a> · <a href="#compilar">Compilar</a> · <a href="README.md">Read in English</a>
 </p>
 
 ![RustyWriter, RustyCalc, RustyImpress y RustyDraw](docs/images/hero.png)
@@ -102,7 +102,7 @@ Páginas con encabezados, pies, notas al pie, tablas, imágenes, formas y column
 - Matrices dinámicas, `LAMBDA`, tablas con referencias estructuradas, segmentaciones y gráficos dinámicos.
 - Formato condicional, minigráficos, validación de datos, 11 tipos de gráfico, filtros y orden por varias columnas.
 - Buscar objetivo, solver, escenarios, subtotales, consolidar y estadística.
-- Nombres de función, separadores, fechas y moneda como se escriben en cada una de 13 configuraciones regionales; el archivo no cambia.
+- Nombres de función, separadores, fechas y moneda como se escriben en cada una de 17 configuraciones regionales; el archivo no cambia.
 
 [Todo lo que hace RustyCalc](docs/features.es.md#rustycalc)
 
@@ -143,7 +143,7 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 - **Copias de recuperación**, guardado automático, plantillas, y buscar y reemplazar con formatos y expresiones regulares.
 - **Texto de derecha a izquierda**, Fontwork, SVG, exportar a EPUB y RTF, códigos QR.
 - **Lectores de pantalla**, manejo con el teclado y temas de alto contraste.
-- **Interfaz en ocho idiomas**: español, inglés, francés, alemán, italiano, portugués (Portugal y Brasil) y catalán.
+- **[Interfaz en doce idiomas](#idiomas)**: español, inglés, francés, alemán, italiano, portugués (Portugal y Brasil), neerlandés, polaco, catalán, gallego y euskera.
 
 [Todo lo que comparten los programas](docs/features.es.md#en-todos-los-programas)
 
@@ -151,6 +151,25 @@ Diagramas y dibujos sobre el motor de RustyImpress, con conectores que siguen pe
 |---|---|
 | ![RustyWriter con el tema oscuro](docs/images/writer-dark.png) | ![RustyCalc con el tema oscuro](docs/images/calc-dark.png) |
 | ![RustyImpress con el tema oscuro](docs/images/impress-dark.png) | ![RustyDraw con el tema oscuro](docs/images/draw-dark.png) |
+
+## Idiomas
+La interfaz está en **doce idiomas**. RustyOffice arranca en el del sistema; se cambia en *Herramientas > Preferencias*, y el texto de tus documentos nunca se traduce.
+
+| Idioma | Interfaz | Nombres y ayuda de las funciones de RustyCalc | Diccionarios | Formatos de fechas, números y moneda |
+|---|:---:|:---:|---|---|
+| **Español** | ✓ | ✓ | ortografía, división de palabras y sinónimos | España, México |
+| **Inglés** | ✓ | ✓ | ortografía, división de palabras y sinónimos | Estados Unidos, Reino Unido, Australia, Canadá, India |
+| **Francés** | ✓ | ✓ | ortografía, división de palabras y sinónimos | Francia |
+| **Alemán** | ✓ | ✓ | ortografía, división de palabras y sinónimos | Alemania |
+| **Italiano** | ✓ | ✓ | ortografía, división de palabras y sinónimos | Italia |
+| **Portugués** | ✓ (Portugal y Brasil) | ✓ | ortografía, división de palabras y sinónimos | Portugal, Brasil |
+| **Neerlandés** | ✓ | en inglés | ortografía y división de palabras | Países Bajos |
+| **Polaco** | ✓ | en inglés | ortografía, división de palabras y sinónimos | Polonia |
+| **Catalán y valenciano** | ✓ | ✓ | ortografía, división de palabras y sinónimos | España |
+| **Gallego** | ✓ | en español | ortografía, división de palabras y sinónimos | España |
+| **Euskera** | ✓ | en español | el del sistema, si lo hay | España |
+
+También se pueden descargar, desde *Herramientas > Idiomas y diccionarios*, los diccionarios de aragonés, checo, croata, danés, eslovaco, esloveno, griego, húngaro, noruego, occitano, rumano, ruso, sueco y ucraniano. El árabe, el hebreo, el persa y el urdu se escriben de derecha a izquierda en todas las aplicaciones.
 
 ## Descargar
 Los paquetes preliminares están en la [página de versiones](https://github.com/mixtoko/rustyoffice/releases). `SHA256SUMS` lleva la suma de comprobación de cada archivo. Ningún paquete cambia tus programas predeterminados: los programas solo aparecen en "Abrir con".

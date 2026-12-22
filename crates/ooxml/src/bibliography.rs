@@ -293,6 +293,10 @@ fn words(lang: &str) -> [&'static str; 5] {
         "de" => ["und", "o. J.", "In", "Aufl.", "Nr."],
         "it" => ["e", "s.d.", "In", "ed.", "n."],
         "pt" => ["e", "s.d.", "Em", "ed.", "n.º"],
+        "gl" => ["e", "s.d.", "En", "ed.", "n.º"],
+        "eu" => ["eta", "d.g.", "In", "arg.", "zk."],
+        "nl" => ["en", "z.d.", "In", "dr.", "nr."],
+        "pl" => ["i", "b.d.", "W", "wyd.", "nr"],
         _ => ["&", "n.d.", "In", "ed.", "no."],
     }
 }

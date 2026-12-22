@@ -15,6 +15,10 @@ pub(super) fn format_letter(s: &'static str, a: Action) -> &'static str {
         Lang::It => ["G", "C", "S"],
         Lang::Pt | Lang::PtBr => ["N", "I", "S"],
         Lang::Ca => ["N", "C", "S"],
+        Lang::Gl => ["G", "C", "S"],
+        Lang::Eu => ["L", "E", "A"],
+        // As the other suites have them there.
+        Lang::Nl | Lang::Pl => ["B", "I", "U"],
     };
     match a {
         Action::Bold => b,
@@ -63,6 +67,9 @@ pub(super) fn format_label(i: usize) -> String {
 const DATES_DE: [&str; 10] = ["dd.mm.yyyy", "d.m.yy", "dd.mm.yy", "d. mmm yy", "d. mmm", "mmm yy", "d. mmmm yyyy", "dddd, d. mmmm yyyy", "yyyy-mm-dd", "dd.mm.yyyy hh:mm"];
 /// French and Italian: day first, no "de" between the parts.
 const DATES_FR: [&str; 10] = ["dd/mm/yyyy", "d/m/yy", "dd/mm/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "d mmmm yyyy", "dddd d mmmm yyyy", "yyyy-mm-dd", "dd/mm/yyyy hh:mm"];
+const DATES_PL: [&str; 10] = ["dd.mm.yyyy", "d.m.yy", "dd.mm.yy", "d mmm yy", "d mmm", "mmm yy", "d mmmm yyyy", "dddd, d mmmm yyyy", "yyyy-mm-dd", "dd.mm.yyyy hh:mm"];
+const DATES_NL: [&str; 10] = ["dd-mm-yyyy", "d-m-yy", "dd-mm-yy", "d-mmm-yy", "d-mmm", "mmm-yy", "d mmmm yyyy", "dddd d mmmm yyyy", "yyyy-mm-dd", "dd-mm-yyyy hh:mm"];
+const DATES_EU: [&str; 10] = ["yyyy/mm/dd", "yy/m/d", "yy/mm/dd", "d-mmm-yy", "d-mmm", "mmm-yy", "yyyy\"(e)ko \"mmmm\"ren \"d\"(a)\"", "dddd, yyyy\"(e)ko \"mmmm\"ren \"d\"(a)\"", "yyyy-mm-dd", "yyyy/mm/dd hh:mm"];
 const DATES_CA: [&str; 10] = ["yyyy-mm-dd", "m/d/yy", "mm/dd/yy", "d-mmm-yy", "d-mmm", "mmm-yy", "mmmm d, yyyy", "dddd, mmmm d, yyyy", "m/d/yyyy", "yyyy-mm-dd h:mm"];
 /// The Format Cells date list for the locale: Spanish (also pt, ca, es-MX: "d de mmmm de yyyy"),
 /// US or UK given by the dialog, the rest here.
@@ -74,7 +81,10 @@ pub(super) fn cell_dates(es: &'static [&'static str; 10], us: &'static [&'static
         EnCa => &DATES_CA,
         DeDe => &DATES_DE,
         FrFr | ItIt => &DATES_FR,
-        EsEs | EsMx | PtPt | PtBr | CaEs => es,
+        EsEs | EsMx | PtPt | PtBr | CaEs | GlEs => es,
+        EuEs => &DATES_EU,
+        NlNl => &DATES_NL,
+        PlPl => &DATES_PL,
     }
 }
 
