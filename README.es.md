@@ -41,7 +41,7 @@ Los archivos antiguos de Office (`.doc`, `.xls`, `.ppt` y sus plantillas) y los 
 
 ## Por qué RustyOffice
 - **Rápida.** Un documento sale en pantalla en decenas de milisegundos, y una hoja de 100.000 filas en unos 0,3 segundos. Solo se dibuja lo que se ve, y no se hace nada mientras no haces nada.
-- **Ligera.** Un solo programa de 33 MB para toda la suite, una descarga de 16 MB y unas decenas de megas de memoria con un documento abierto.
+- **Ligera.** Un solo programa de 29 MB para toda la suite, una descarga de 15 MB y unas decenas de megas de memoria con un documento abierto.
 - **Guardar sin perder nada.** Los cambios se aplican sobre el archivo original: lo que RustyOffice no entiende se copia byte a byte, el archivo nuevo se vuelve a leer para comprobarlo antes de sustituir al anterior, y el cambio es atómico. Si otro programa lo modificó mientras tanto, pregunta antes.
 - **Tus archivos, tal cual.** Los formatos de Word, Excel y PowerPoint son los propios, no una importación.
 
