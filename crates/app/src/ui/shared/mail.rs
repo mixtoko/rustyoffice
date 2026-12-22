@@ -84,7 +84,7 @@ mod tests {
         assert!(f.extension().is_some_and(|e| e == "docx") && document::Document::open(&f).is_ok());
         assert!(b.app.tabs[0].path.as_os_str().is_empty() && b.app.tabs[0].is_modified());
         b.app.make(Action::Shared(Cmd::Mail));
-        b.wait_event();
+        b.wait_for(|e| matches!(e, Event::Shared(Message::Mail(..))));
         assert!(b.app.tabs[0].note.as_ref().is_some_and(|n| n.starts_with("Correo preparado")));
         let t = testdir::TempDir::new("mail");
         let p = t.join("b.csv");

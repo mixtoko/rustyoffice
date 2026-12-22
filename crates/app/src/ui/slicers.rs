@@ -86,6 +86,7 @@ impl App {
     /// The wheel over a slicer moves its buttons.
     pub(super) fn slicer_wheel(&mut self, dy: f64) -> bool {
         let (x, y) = self.mouse;
+        let x = self.sheet_x(x, y);
         let Some(v) = self.sheet_view() else { return false };
         let Some(i) = v.slicer_under(x, y) else { return false };
         if dy != 0. {

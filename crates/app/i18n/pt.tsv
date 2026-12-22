@@ -794,7 +794,7 @@ CUPS no está instalado	O CUPS não está instalado
 Carta	Carta
 Oficio	Legal
 error desconocido	erro desconhecido
- (solo las primeras 3000 páginas)	 (apenas as primeiras 3000 páginas)
+ (solo las primeras 20000 páginas)	 (apenas as primeiras 20000 páginas)
  (predeterminada)	 (predefinida)
 1 hoja de papel	1 folha de papel
 {} hojas de papel	{} folhas de papel
@@ -3413,3 +3413,8 @@ Ese tipo de gráfico no vale para una tabla dinámica	Esse tipo de gráfico não
 Columnas para filtrar con botones	Colunas para filtrar com botões
 Insertar segmentación de datos	Inserir segmentação de dados
 Pon el cursor en una tabla o en una tabla dinámica	Coloque o cursor numa tabela ou numa tabela dinâmica
+De izquierda a derecha	Da esquerda para a direita
+De derecha a izquierda	Da direita para a esquerda
+Hoja de derecha a izquierda	Folha da direita para a esquerda
+Hoja de izquierda a derecha	Folha da esquerda para a direita
+Dirección del texto	Direção do texto

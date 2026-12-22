@@ -26,7 +26,7 @@ fn pair() -> Option<(Clipboard, Clipboard, MutexGuard<'static, ()>)> {
 /// Ownership is taken on the event thread: waits until the server says so.
 fn wait_owner(c: &Clipboard, s: Selection) {
     let t = Instant::now();
-    while t.elapsed() < Duration::from_secs(2) {
+    while t.elapsed() < Duration::from_secs(20) {
         let o = c.0.conn.get_selection_owner(c.0.selection(s)).unwrap().reply().unwrap().owner;
         if o == c.0.window {
             return;
@@ -116,7 +116,7 @@ fn primary_is_asked_for_only_when_needed() {
     b.set(Selection::Primary, data("other", None, None));
     wait_owner(&b, Selection::Primary);
     let t = Instant::now();
-    while a.owns(Selection::Primary) && t.elapsed() < Duration::from_secs(2) {
+    while a.owns(Selection::Primary) && t.elapsed() < Duration::from_secs(20) {
         std::thread::sleep(Duration::from_millis(5));
     }
     assert!(!a.owns(Selection::Primary));

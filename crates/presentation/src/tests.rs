@@ -115,3 +115,35 @@ fn fontwork_is_drawn_bent_with_its_run_paint() {
     let p = make(&warp("textNoShape", "<a:rPr sz='3600'/>"), "");
     assert!(p.pages[0].commands.iter().any(|c| matches!(c, Command::Text { .. })));
 }
+#[test]
+fn right_to_left_paragraphs_start_on_the_right() {
+    // The box goes from x = 100 to 300.
+    let p = make(&shape("", &xf(""), "<a:p><a:pPr algn='r' rtl='1'/><a:r><a:t>שלום עולם</a:t></a:r></a:p><a:p><a:r><a:t>abc שלום עולם</a:t></a:r></a:p>"), "");
+    let t = &p.pages[0].texts;
+    let x = |s: &str, from: usize| t[from..].iter().find(|x| x.shape.text.contains(s)).map(|x| (x.x, x.x + x.w)).unwrap();
+    // Right to left: the first word against the right edge, the second to its left.
+    let (a, b) = (x("שלום", 0), x("עולם", 0));
+    assert!(a.1 > 280. && b.1 <= a.0 + 0.5, "{a:?} {b:?}");
+    // Left to right with Hebrew inside: abc first, then the Hebrew words from right to left.
+    let k = t.iter().position(|x| x.shape.text.contains("abc")).unwrap();
+    let (c, d, e) = (x("abc", k), x("שלום", k), x("עולם", k));
+    assert!(c.0 < 120. && e.1 <= d.0 + 0.5 && c.1 <= e.0 + 0.5, "{c:?} {d:?} {e:?}");
+}
+
+#[test]
+fn right_to_left_brackets_in_runs_of_their_own_and_physical_sides() {
+    // As LibreOffice writes "(2026)" between Hebrew words.
+    let runs: String = ["שלום (", "2026", ") עולם"].iter().map(|t| format!("<a:r><a:t>{t}</a:t></a:r>")).collect();
+    let p = make(&shape("", &xf(""), &format!("<a:p><a:pPr algn='r' rtl='1'/>{runs}</a:p><a:p><a:pPr rtl='1'/><a:r><a:t>דהו</a:t></a:r></a:p>")), "");
+    let t = &p.pages[0].texts;
+    let at = |s: &str| t.iter().find(|x| x.shape.text.contains(s)).unwrap_or_else(|| panic!("{s}"));
+    let (open, n, close) = (at("("), at("2026"), at(")"));
+    assert!(open.x >= n.x + n.w - 0.5 && close.x + close.w <= n.x + 0.5, "{} {} {}", open.x, n.x, close.x);
+    // Seen as "(2026)": the opening bracket, on the right, has the glyph of the closing one.
+    let g = |t: &PageText, c: char| t.shape.glyphs.iter().find(|g| t.shape.text[g.byte as usize..].starts_with(c)).unwrap().id;
+    let mut f = render::Fonts::default();
+    let latin = f.shape_text(&open.shape.faces[0], "()");
+    assert_eq!((g(open, '('), g(close, ')')), (latin.glyphs[1].id, latin.glyphs[0].id));
+    // Without `algn`, on the left, as LibreOffice has it.
+    assert!(at("דהו").x < 120.);
+}

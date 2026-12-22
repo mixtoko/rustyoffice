@@ -794,7 +794,7 @@ CUPS no está instalado	CUPS non è installato
 Carta	Lettera
 Oficio	Legale
 error desconocido	errore sconosciuto
- (solo las primeras 3000 páginas)	 (solo le prime 3000 pagine)
+ (solo las primeras 20000 páginas)	 (solo le prime 20000 pagine)
  (predeterminada)	 (predefinita)
 1 hoja de papel	1 foglio di carta
 {} hojas de papel	{} fogli di carta
@@ -3413,3 +3413,8 @@ Ese tipo de gráfico no vale para una tabla dinámica	Questo tipo di grafico non
 Columnas para filtrar con botones	Colonne da filtrare con i pulsanti
 Insertar segmentación de datos	Inserisci filtro dei dati
 Pon el cursor en una tabla o en una tabla dinámica	Metti il cursore in una tabella o in una tabella pivot
+De izquierda a derecha	Da sinistra a destra
+De derecha a izquierda	Da destra a sinistra
+Hoja de derecha a izquierda	Foglio da destra a sinistra
+Hoja de izquierda a derecha	Foglio da sinistra a destra
+Dirección del texto	Direzione del testo

@@ -304,7 +304,7 @@ impl App {
         if !h.objects.iter().any(|x| matches!(&x.content, ::spreadsheet::Content::Chart(g) if g.pivot.is_some())) {
             return;
         }
-        let boxes: Vec<(usize, Rect, Vec<String>)> = (0..h.objects.len()).filter_map(|n| Some((n, v.object_box(n)?, v.workbook.pivot_chart_fields(v.idx, n)?.1))).collect();
+        let boxes: Vec<(usize, Rect, Vec<String>)> = (0..h.objects.len()).filter_map(|n| Some((n, v.seen(v.object_box(n)?), v.workbook.pivot_chart_fields(v.idx, n)?.1))).collect();
         for (n, c, names) in boxes {
             let (mut x, y) = (c[0] + 6., c[1] + 6.);
             for (b, s) in names.into_iter().enumerate() {

@@ -95,3 +95,21 @@ fn long_ones_scroll_and_odf_says_what_it_loses() {
     assert!(l.sheets[0].objects.is_empty() && l.names.is_empty());
     assert_eq!((1..5).filter(|f| l.sheets[0].filtered(*f)).collect::<Vec<_>>(), rows);
 }
+
+#[test]
+fn clicked_where_they_are_seen_in_a_right_to_left_sheet() {
+    let mut b = sliced();
+    b.app.edit(|e, v| e.move_object(&mut v.workbook, 0, 0, [10., 10., 180., 160.])).unwrap();
+    b.paint();
+    let place = |b: &Bench| b.app.areas.iter().find(|z| z.1 == tool(Tool::Slicer(0, 0))).unwrap().0;
+    let before = place(&b);
+    b.app.make(super::super::calc_cells::order(super::super::calc_cells::CellsOp::RightToLeft));
+    b.paint();
+    let v = b.app.sheet_view().unwrap();
+    let (c, seen) = (v.object_box(0).unwrap(), v.seen(v.object_box(0).unwrap()));
+    let after = place(&b);
+    assert!(after[0] > before[0] + 50. && c != seen, "{before:?} {after:?} {c:?} {seen:?}");
+    assert!(after[0] >= seen[0] && after[0] + after[2] <= seen[0] + seen[2], "{after:?} {seen:?}");
+    b.click(after[0] + after[2] / 2., after[1] + after[3] / 2.);
+    assert!(!hidden(&mut b).is_empty());
+}

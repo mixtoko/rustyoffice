@@ -66,7 +66,7 @@ package() {
   done
   install -Dm644 -t "\$pkgdir/usr/share/metainfo" share/metainfo/*.xml
   install -Dm644 -t "\$pkgdir/usr/share/doc/rustyoffice" share/doc/rustyoffice/README.md
-  install -Dm644 -t "\$pkgdir/usr/share/licenses/\$pkgname" share/doc/rustyoffice/LICENSE share/doc/rustyoffice/LICENSE-*
+  install -Dm644 -t "\$pkgdir/usr/share/licenses/\$pkgname" share/doc/rustyoffice/LICENSE share/doc/rustyoffice/LICENSE-* share/doc/rustyoffice/THIRD-PARTY-LICENSES.txt
 }
 PKG
 }

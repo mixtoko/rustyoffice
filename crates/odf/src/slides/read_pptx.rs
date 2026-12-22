@@ -906,6 +906,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             line_spacing: spacing("lnSpc"),
             before: spacing("spcBef"),
             after: spacing("spcAft"),
+            rtl: p.attr("rtl").map(|v| matches!(v, "1" | "true")),
             ..Default::default()
         }
     }

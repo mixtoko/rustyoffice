@@ -606,9 +606,7 @@ impl ReadState<'_> {
                                     }
                                 }
                                 h.division = v.child("pane").and_then(crate::split::read_pane).unwrap_or_default();
-                                if v.attr("rightToLeft") == Some("1") {
-                                    h.warnings.push("hoja de derecha a izquierda mostrada al revés".into());
-                                }
+                                h.rtl = matches!(v.attr("rightToLeft"), Some("1" | "true"));
                             }
                             b"sheetFormatPr" => {
                                 if let Some(x) = n.num::<f64>("defaultRowHeight").filter(|x| *x > 0. && *x < 410.) {

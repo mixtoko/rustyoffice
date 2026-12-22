@@ -794,7 +794,7 @@ CUPS no está instalado	CUPS no està instal·lat
 Carta	Carta
 Oficio	Legal
 error desconocido	error desconegut
- (solo las primeras 3000 páginas)	 (només les primeres 3000 pàgines)
+ (solo las primeras 20000 páginas)	 (només les primeres 20000 pàgines)
  (predeterminada)	 (predeterminada)
 1 hoja de papel	1 full de paper
 {} hojas de papel	{} fulls de paper
@@ -3413,3 +3413,8 @@ Ese tipo de gráfico no vale para una tabla dinámica	Aquest tipus de gràfic no
 Columnas para filtrar con botones	Columnes per filtrar amb botons
 Insertar segmentación de datos	Insereix una segmentació de dades
 Pon el cursor en una tabla o en una tabla dinámica	Poseu el cursor en una taula o en una taula dinàmica
+De izquierda a derecha	D'esquerra a dreta
+De derecha a izquierda	De dreta a esquerra
+Hoja de derecha a izquierda	Full de dreta a esquerra
+Hoja de izquierda a derecha	Full d'esquerra a dreta
+Dirección del texto	Direcció del text

@@ -155,7 +155,7 @@ impl SheetView {
         }
         o.push(Command::EndClip);
     }
-    /// The slicers in view and what can be clicked of each one.
+    /// The slicers in view and what can be clicked of each one, where it is seen.
     pub fn slicer_spots(&mut self) -> Vec<(usize, Spots)> {
         let Some(h) = self.sheet() else { return vec![] };
         let list: Vec<(usize, Arc<Slicer>, Rect)> = self.bboxes.iter().filter_map(|(b, i)| if let Content::Slicer(s) = &h.objects.get(*i)?.content { Some((*i, s.clone(), *b)) } else { None }).collect();
@@ -177,14 +177,15 @@ impl SheetView {
                     .take(2000)
                     .filter_map(|n| {
                         let c = l.place(n, p.first)?;
-                        Some((cut([b[0] + c[0] as f32 * z, b[1] + c[1] as f32 * z, c[2] as f32 * z, c[3] as f32 * z], seen)?, n))
+                        Some((cut([b[0] + c[0] as f32 * z, b[1] + c[1] as f32 * z, c[2] as f32 * z, c[3] as f32 * z], seen).map(|c| self.seen(c))?, n))
                     })
                     .collect();
                 let clear = (s.show_caption && p.entries.iter().any(|e| !e.selected)).then(|| Self::slicer_clear(b, z)).and_then(|c| cut(c, seen));
                 let bar = Self::slicer_bar(&p, b, z);
                 let up = bar.and_then(|(t, h)| cut([t[0], t[1], t[2], h[1] - t[1]], seen));
                 let down = bar.and_then(|(t, h)| cut([t[0], h[1] + h[3], t[2], t[1] + t[3] - h[1] - h[3]], seen));
-                Some((i, Spots { buttons, clear, up, down }))
+                let at = |c: Option<Rect>| c.map(|c| self.seen(c));
+                Some((i, Spots { buttons, clear: at(clear), up: at(up), down: at(down) }))
             })
             .collect()
     }

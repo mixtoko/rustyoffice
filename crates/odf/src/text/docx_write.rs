@@ -1012,6 +1012,9 @@ impl DocxWriter<'_> {
 
     fn table(&mut self, t: &Table, o: &mut String, rels: &mut Rels) {
         o.push_str("<w:tbl><w:tblPr>");
+        if t.rtl {
+            o.push_str("<w:bidiVisual/>");
+        }
         let total: f32 = t.columns.iter().sum();
         match t.width {
             Some(a) => {
@@ -1213,6 +1216,9 @@ impl DocxWriter<'_> {
         if p.header.first_line.is_some() || p.footer.first_line.is_some() {
             o.push_str("<w:titlePg/>");
         }
+        if p.rtl {
+            o.push_str("<w:bidi/>");
+        }
         o + "</w:sectPr>"
     }
 }
@@ -1279,9 +1285,9 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
         }
     };
     b(&mut o, "b", c.bold);
-    b(&mut o, "bCs", c.bold);
+    b(&mut o, "bCs", c.bold_complex.or(c.bold));
     b(&mut o, "i", c.italic);
-    b(&mut o, "iCs", c.italic);
+    b(&mut o, "iCs", c.italic_complex.or(c.italic));
     b(&mut o, "caps", c.caps);
     b(&mut o, "smallCaps", c.small_caps);
     match c.strike {
@@ -1308,9 +1314,12 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
     if let Some(x) = c.raise {
         let _ = write!(o, "<w:position w:val=\"{}\"/>", (x * 2.).round().clamp(-3276., 3276.));
     }
+    let half = |t: f32| ((t * 2.).round() as i64).clamp(2, 3276);
     if let Some(t) = c.size {
-        let h = ((t * 2.).round() as i64).clamp(2, 3276);
-        let _ = write!(o, "<w:sz w:val=\"{h}\"/><w:szCs w:val=\"{h}\"/>");
+        let _ = write!(o, "<w:sz w:val=\"{}\"/>", half(t));
+    }
+    if let Some(t) = c.size_complex.or(c.size) {
+        let _ = write!(o, "<w:szCs w:val=\"{}\"/>", half(t));
     }
     if let Some(r) = c.highlight.as_deref() {
         match HIGHLIGHTS.iter().find(|x| x.0 == r) {
@@ -1348,8 +1357,15 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
         };
         let _ = write!(o, "<w:vertAlign w:val=\"{v}\"/>");
     }
-    if let Some(l) = &c.lang {
-        let _ = write!(o, "<w:lang w:val=\"{}\"/>", xml_escape(l));
+    if c.lang.is_some() || c.lang_complex.is_some() {
+        o.push_str("<w:lang");
+        if let Some(l) = &c.lang {
+            let _ = write!(o, " w:val=\"{}\"", xml_escape(l));
+        }
+        if let Some(l) = &c.lang_complex {
+            let _ = write!(o, " w:bidi=\"{}\"", xml_escape(l));
+        }
+        o.push_str("/>");
     }
     o
 }

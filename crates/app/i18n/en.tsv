@@ -796,7 +796,7 @@ CUPS no está instalado	CUPS is not installed
 Carta	Letter
 Oficio	Legal
 error desconocido	unknown error
- (solo las primeras 3000 páginas)	 (only the first 3000 pages)
+ (solo las primeras 20000 páginas)	 (only the first 20000 pages)
  (predeterminada)	 (default)
 1 hoja de papel	1 sheet of paper
 {} hojas de papel	{} sheets of paper
@@ -3413,3 +3413,8 @@ Ese tipo de gráfico no vale para una tabla dinámica	That chart type cannot be 
 Columnas para filtrar con botones	Columns to filter with buttons
 Insertar segmentación de datos	Insert slicer
 Pon el cursor en una tabla o en una tabla dinámica	Put the cursor in a table or a pivot table
+De izquierda a derecha	Left-to-right
+De derecha a izquierda	Right-to-left
+Hoja de derecha a izquierda	Right-to-left sheet
+Hoja de izquierda a derecha	Left-to-right sheet
+Dirección del texto	Text direction

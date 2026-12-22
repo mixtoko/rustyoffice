@@ -794,7 +794,7 @@ CUPS no está instalado	CUPS ist nicht installiert
 Carta	Letter
 Oficio	Legal
 error desconocido	unbekannter Fehler
- (solo las primeras 3000 páginas)	 (nur die ersten 3000 Seiten)
+ (solo las primeras 20000 páginas)	 (nur die ersten 20000 Seiten)
  (predeterminada)	 (Standard)
 1 hoja de papel	1 Blatt Papier
 {} hojas de papel	{} Blatt Papier
@@ -3413,3 +3413,8 @@ Ese tipo de gráfico no vale para una tabla dinámica	Dieser Diagrammtyp eignet 
 Columnas para filtrar con botones	Spalten, die mit Schaltflächen gefiltert werden
 Insertar segmentación de datos	Datenschnitt einfügen
 Pon el cursor en una tabla o en una tabla dinámica	Setzen Sie den Cursor in eine Tabelle oder eine Pivot-Tabelle
+De izquierda a derecha	Von links nach rechts
+De derecha a izquierda	Von rechts nach links
+Hoja de derecha a izquierda	Tabelle von rechts nach links
+Hoja de izquierda a derecha	Tabelle von links nach rechts
+Dirección del texto	Textrichtung
