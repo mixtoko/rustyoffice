@@ -22,7 +22,7 @@
 
 ![RustyWriter, RustyCalc, RustyImpress and RustyDraw](docs/images/hero.png)
 
-> **Status: alpha.** v0.2.0-alpha is the latest release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
+> **Status: alpha.** v0.3.0-alpha is the latest release. RustyOffice handles everyday documents, but it is young and changing fast: keep backups of anything important, and please [report what breaks](https://github.com/mixtoko/rustyoffice/issues).
 
 ## The suite
 | App | For | Opens and saves |
@@ -39,7 +39,7 @@ Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.
 
 ## Why RustyOffice
 - **Fast.** A document is on screen in tens of milliseconds, and a 100,000-row spreadsheet in about 0.3 seconds. Only what is visible gets drawn, and nothing runs while you are not doing anything.
-- **Light.** One 26 MB program for the whole suite, a 12 MB download, and tens of megabytes of memory with a document open.
+- **Light.** One 33 MB program for the whole suite, a 16 MB download, and tens of megabytes of memory with a document open.
 - **Safe saving.** Edits are applied to the original file: parts RustyOffice does not understand are copied byte for byte, the new file is read back to check it before it replaces the old one, and the swap is atomic. If another program changed the file in the meantime, RustyOffice asks first.
 - **Your files, as they are.** Word, Excel and PowerPoint formats are the native ones, not an import.
 
@@ -50,25 +50,25 @@ Legacy Office files (`.doc`, `.xls`, `.ppt` and their templates), `.xlsb` and `.
 | File | | Window on screen | Document ready | Memory (PSS) | CPU while idle |
 |---|---|---:|---:|---:|---:|
 | Report, 2 pages (docx) | **RustyOffice** | **0.01 s** | **0.04 s** | **19 MB** | 0 |
-| | LibreOffice | 2.68 s | 2.89 s | 592 MB | 0 |
-| 300 pages (docx) | **RustyOffice** | **0.01 s** | **0.12 s** | **36 MB** | 0 |
-| | LibreOffice | 2.77 s | 4.63 s | 602 MB | 0 |
-| 100,000 rows (xlsx) | **RustyOffice** | **0.01 s** | **0.31 s** | **45 MB** | 0 |
-| | LibreOffice | 3.11 s | 3.41 s | 608 MB | 0 |
-| Pitch deck, 4 slides (pptx) | **RustyOffice** | **0.01 s** | **0.03 s** | **19 MB** | 0 |
-| | LibreOffice | 1.22 s | 1.42 s | 436 MB | 0 |
-| 50 slides with photos (pptx) | **RustyOffice** | **0.01 s** | **0.08 s** | **45 MB** | 0 |
-| | LibreOffice | 1.17 s | 1.39 s | 555 MB | 0 |
+| | LibreOffice | 2.24 s | 2.45 s | 589 MB | 0 |
+| 300 pages (docx) | **RustyOffice** | **0.01 s** | **0.08 s** | **37 MB** | 0 |
+| | LibreOffice | 2.20 s | 3.76 s | 600 MB | 0 |
+| 100,000 rows (xlsx) | **RustyOffice** | **0.01 s** | **0.27 s** | **47 MB** | 0 |
+| | LibreOffice | 2.09 s | 2.28 s | 608 MB | 0 |
+| Pitch deck, 4 slides (pptx) | **RustyOffice** | **0.01 s** | **0.03 s** | **20 MB** | 0 |
+| | LibreOffice | 1.04 s | 1.24 s | 507 MB | 0 |
+| 50 slides with photos (pptx) | **RustyOffice** | **0.01 s** | **0.07 s** | **45 MB** | 0 |
+| | LibreOffice | 1.08 s | 1.30 s | 554 MB | 1 |
 
-| Size | RustyOffice (21 December 2026) | LibreOffice 26.8.3 (Arch package) |
+| Size | RustyOffice (22 December 2026) | LibreOffice 26.8.3 (Arch package) |
 |---|---:|---:|
-| Download | 11.4 MiB (`.tar.gz`) | 148.6 MiB |
-| Installed | 24.4 MiB | 424.5 MiB, plus the system libraries it needs |
+| Download | 14.9 MiB (`.tar.gz`) | 148.6 MiB |
+| Installed | 31.4 MiB | 424.5 MiB, plus the system libraries it needs |
 
 <details>
 <summary>How this was measured</summary>
 
-On 21 December 2026, on an Intel Core i9-12900K (24 threads) with 94 GB of RAM and a SATA SSD, EndeavourOS with Linux 7.2.15; LibreOffice 26.8.3 from the Arch package and a release build of RustyOffice. The machine was otherwise in use (load average between 3 and 5), so treat the figures as a guide.
+On 22 December 2026, on an Intel Core i9-12900K (24 threads) with 94 GB of RAM and a SATA SSD, EndeavourOS with Linux 7.2.15; LibreOffice 26.8.3 from the Arch package and a release build of RustyOffice. The machine was otherwise idle (load average below 0.5). The RustyOffice binary is evicted from the page cache before measuring, so it is read in as an installed one is.
 
 [`tools/compare_libreoffice.py`](tools/compare_libreoffice.py) runs both apps the same way: each file opens in an invisible Weston compositor (headless, 1600×1000) on a private D-Bus session with empty XDG folders, LibreOffice with a fresh throwaway profile (`-env:UserInstallation`) and its GTK 3 window. One warm-up run, then the median of 7 runs. *Window on screen* is the first frame of the window whose title holds the file name, read from Weston's protocol log. Both apps show that window before the document is ready, so *Document ready* runs until the app's process stops using the CPU (no more than one 10 ms tick in 300 ms); for RustyOffice it is the later of that and its own "document drawn" mark. *Memory* is the proportional set size (PSS) of `soffice.bin` or `rustyoffice` 3 s later; *CPU while idle* is the CPU time used in the next 2 s, in 10 ms ticks. The two large files are the ones `tools/bench.sh` generates; the others come from `tools/samples.py`.
 </details>

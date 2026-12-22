@@ -11,7 +11,8 @@ name. Both apps show that window before the document is ready, so "Ready" runs u
 the window, the app's process uses no CPU (at most one 10 ms tick) for 300 ms: the file is
 loaded and drawn. For RustyOffice its own "completo" mark (RUSTYOFFICE_MEASURE=1) is printed too,
 as a check. Three seconds after that, the PSS of the app (soffice.bin for LibreOffice) is
-read from /proc/PID/smaps_rollup, and the CPU it uses over the next two seconds.
+read from /proc/PID/smaps_rollup, and the CPU it uses over the next two seconds. The RustyOffice
+binary is evicted from the page cache first, so it is paged in the way an installed one is.
 
 Nothing of the user's is touched: both apps run on a private D-Bus session that cannot start
 any service (LibreOffice's GTK window does not appear without a bus), with throwaway XDG
@@ -143,6 +144,22 @@ def tics(pid):
         return 0
 
 
+def out_of_page_cache(path):
+    """Evicts a binary from the page cache, as tools/bench.py does: a freshly built or copied
+    binary sits there in large folios that are mapped whole on a fault, and showed up to 5 MB
+    more PSS than the same bytes paged in by the program's own faults (LibreOffice's
+    installed files always come in the second way)."""
+    try:
+        fd = os.open(path, os.O_RDONLY)
+        try:
+            os.fsync(fd)  # Dirty pages (a binary just linked) are not dropped.
+            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+        finally:
+            os.close(fd)
+    except (OSError, AttributeError) as e:
+        print(f"warning: could not drop {path} from the page cache: {e}", file=sys.stderr)
+
+
 def medir(cmd, env, archivo, registro, es_lo, tope=120):
     """One run: (seconds to first frame, to ready, to RustyOffice's own mark or None, PSS MB, CPU ticks in 2 s)."""
     t0 = time.time()
@@ -249,6 +266,7 @@ def main():
     if len(a) < 2:
         sys.exit(__doc__)
     binario, archivos = os.path.realpath(a[0]), [os.path.realpath(x) for x in a[1:]]
+    out_of_page_cache(binario)
     soffice = shutil.which("soffice")
     tmp = tempfile.mkdtemp(prefix="comparar-", dir=os.environ.get("TMPDIR"))
     os.chmod(tmp, 0o700)
