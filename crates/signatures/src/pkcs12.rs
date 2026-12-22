@@ -17,8 +17,26 @@ use zeroize::Zeroizing;
 
 /// Largest file accepted.
 pub const MAX_FILE: usize = 1 << 20;
-/// Most iterations of a key derivation: beyond this, a file would hang the program.
-pub const MAX_ITERATIONS: u64 = 10_000_000;
+/// Most iterations of a key derivation (programs export with 2000 to 600 000), and of all those
+/// of a file together: beyond them a file would keep the program busy for seconds.
+pub const MAX_ITERATIONS: u64 = 1_000_000;
+pub const MAX_TOTAL_ITERATIONS: u64 = 4_000_000;
+
+thread_local! {
+    /// Iterations still allowed while a file is opened.
+    static BUDGET: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// Takes `n` iterations from what the file being opened may still use.
+fn spend(n: u64) -> Result<(), Error> {
+    BUDGET.with(|b| match b.get().checked_sub(n) {
+        Some(left) if n > 0 && n <= MAX_ITERATIONS => {
+            b.set(left);
+            Ok(())
+        }
+        _ => Err(Error::Unsupported("number of iterations".into())),
+    })
+}
 /// Most bags read.
 const MAX_BAGS: usize = 256;
 
@@ -53,9 +71,7 @@ fn bmp(password: &str) -> Zeroizing<Vec<u8>> {
 
 /// The key derivation of RFC 7292, appendix B. `id`: 1 key, 2 IV, 3 MAC key.
 fn kdf(h: Hash, password: &[u8], salt: &[u8], id: u8, iterations: u64, n: usize) -> Result<Zeroizing<Vec<u8>>, Error> {
-    if iterations == 0 || iterations > MAX_ITERATIONS {
-        return Err(Error::Unsupported("number of iterations".into()));
-    }
+    spend(iterations)?;
     let u = h.len();
     let v = if matches!(h, Hash::Sha384 | Hash::Sha512) { 128 } else { 64 };
     let fill = |x: &[u8]| -> Zeroizing<Vec<u8>> {
@@ -112,9 +128,10 @@ fn hmac(h: Hash, key: &[u8], data: &[u8]) -> Vec<u8> {
 }
 
 fn pbkdf2(h: Hash, password: &[u8], salt: &[u8], iterations: u64, n: usize) -> Result<Zeroizing<Vec<u8>>, Error> {
-    if iterations == 0 || iterations > MAX_ITERATIONS || n > 64 {
+    if n > 64 {
         return Err(Error::Unsupported("key derivation".into()));
     }
+    spend(iterations)?;
     let mut k = Zeroizing::new(vec![0; n]);
     let r = iterations as u32;
     match h {
@@ -368,6 +385,13 @@ fn bags(b: &[u8], password: &str, found: &mut Found, depth: usize) -> Result<(),
 
 /// Opens a .p12 file with its password.
 pub fn open(b: &[u8], password: &str) -> Result<Identity, Error> {
+    BUDGET.with(|x| x.set(MAX_TOTAL_ITERATIONS));
+    let r = open_inner(b, password);
+    BUDGET.with(|x| x.set(0));
+    r
+}
+
+fn open_inner(b: &[u8], password: &str) -> Result<Identity, Error> {
     if b.len() > MAX_FILE {
         return Err(bad("too large"));
     }
@@ -485,10 +509,23 @@ mod tests {
     fn kdf_vectors() {
         // From the test vectors of OpenSSL / BouncyCastle for PKCS#12 (password "smeg").
         let salt = [0x0a, 0x58, 0xCF, 0x64, 0x53, 0x0D, 0x82, 0x3F];
+        BUDGET.with(|x| x.set(2));
         let k = kdf(Hash::Sha1, &bmp("smeg"), &salt, 1, 1, 24).unwrap();
         assert_eq!(k[..], [0x8A, 0xAA, 0xE6, 0x29, 0x7B, 0x6C, 0xB0, 0x46, 0x42, 0xAB, 0x5B, 0x07, 0x78, 0x51, 0x28, 0x4E, 0xB7, 0x12, 0x8F, 0x1A, 0x2A, 0x7F, 0xBC, 0xA3]);
         let iv = kdf(Hash::Sha1, &bmp("smeg"), &salt, 2, 1, 8).unwrap();
         assert_eq!(iv[..], [0x79, 0x99, 0x3D, 0xFE, 0x04, 0x8D, 0x3B, 0x76]);
+    }
+
+    #[test]
+    fn a_file_has_a_ceiling_of_work() {
+        BUDGET.with(|x| x.set(MAX_TOTAL_ITERATIONS));
+        assert!(spend(MAX_ITERATIONS + 1).is_err() && spend(0).is_err());
+        for _ in 0..4 {
+            spend(MAX_ITERATIONS).unwrap();
+        }
+        assert!(spend(1).is_err());
+        // And each open starts again.
+        assert!(open(&data("user-aes.p12"), "prueba").is_ok());
     }
 
     #[test]

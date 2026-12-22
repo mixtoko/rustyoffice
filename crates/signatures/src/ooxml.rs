@@ -151,6 +151,7 @@ struct Parts<'p, 'a> {
     types: &'p Types,
     /// The relationships of signed parts, as `part#Id`, and whether a reference selects them.
     rels: Vec<(String, bool)>,
+    digests: &'p mut package::Digests,
 }
 
 impl Resolver for Parts<'_, '_> {
@@ -166,9 +167,12 @@ impl Resolver for Parts<'_, '_> {
                 return Err(Problem::Changed);
             }
         }
-        let b = self.pkg.read(&n, package::MAX_PART)?;
         match r.transforms.as_slice() {
             [Transform::Relationships(sel), rest @ ..] => {
+                // Small parts, read for each signature: which relationships it leaves out
+                // is what matters.
+                self.digests.charge()?;
+                let b = self.pkg.read(&n, package::MAX_SIGNATURE_PART)?;
                 let (t, seen) = relationship_transform(&b, sel)?;
                 self.rels.extend(seen.into_iter().take(4096).map(|(id, on)| (format!("{n}#{id}"), on)));
                 let r2 = Reference { transforms: rest.to_vec(), ..r.clone() };
@@ -179,7 +183,13 @@ impl Resolver for Parts<'_, '_> {
                 }
                 package::digest_part(&r2, &t)
             }
-            _ => package::digest_part(r, &b),
+            _ => {
+                let pkg = &mut *self.pkg;
+                self.digests.get(&n, r, |limit| {
+                    let b = pkg.read(&n, limit)?;
+                    Ok((package::digest_part(r, &b)?, b.len() as u64))
+                })
+            }
         }
     }
 }
@@ -230,7 +240,7 @@ fn signature_layout(pkg: &mut Package) -> Result<Layout, Error> {
 pub fn verify(b: &[u8], store: Option<&Store>, now: i64) -> Report {
     match verify_inner(b, store, now) {
         Ok(r) => r,
-        Err(e) => Report { signatures: vec![], problem: Some(e.to_string()) },
+        Err(e) => Report { problem: Some(e.to_string()), ..Default::default() },
     }
 }
 
@@ -246,10 +256,12 @@ fn verify_inner(b: &[u8], store: Option<&Store>, now: i64) -> Result<Report, Err
         return Err(Error::Malformed("signature parts that the package does not list".into()));
     }
     let mut report = Report::default();
+    let mut digests = package::Digests::default();
+    report.skipped = parts.len().saturating_sub(MAX_SIGNATURES);
     for p in parts.iter().take(MAX_SIGNATURES) {
         let x = pkg.read(p, package::MAX_SIGNATURE_PART).map_err(|_| Error::Malformed("signature part".into()))?;
         let doc = Document::parse(&x, Limits::SIGNATURE)?;
-        let mut res = Parts { pkg: &mut pkg, types: &types, rels: vec![] };
+        let mut res = Parts { pkg: &mut pkg, types: &types, rels: vec![], digests: &mut digests };
         let mut c = dsig::check(&doc.root, &doc.root, &mut res);
         // The parts are listed in a Manifest inside a checked Object.
         let ids = dsig::identifiers(&doc.root);
@@ -277,6 +289,7 @@ fn verify_inner(b: &[u8], store: Option<&Store>, now: i64) -> Result<Report, Err
                                 Ok(_) => Err(Problem::Changed),
                                 Err(p) => Err(p),
                             };
+                            c.weak |= r.hash == Hash::Sha1;
                             c.references.push((r, ok));
                         }
                         Ok(Err((uri, p))) => c.references.push((Reference { uri, kind: None, transforms: vec![], hash: Hash::Sha256, digest: vec![] }, Err(p))),

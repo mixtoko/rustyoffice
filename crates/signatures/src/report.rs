@@ -27,6 +27,8 @@ pub struct Signature {
     /// The time had no zone (LibreOffice writes the signer's local clock): show it as it is.
     pub time_local: bool,
     pub status: Status,
+    /// Made or certified with SHA-1 or an RSA key under 2048 bits.
+    pub weak: bool,
     pub trust: Trust,
     /// The parts of the package no checked reference covers.
     pub uncovered: Vec<String>,
@@ -67,6 +69,7 @@ impl Signature {
             time: c.time,
             time_local: c.time_local,
             status,
+            weak: c.weak || c.certs.iter().filter(|x| !x.self_issued()).any(Certificate::weak),
             trust,
             uncovered,
             description: c.description.clone(),
@@ -86,6 +89,8 @@ pub struct Report {
     pub signatures: Vec<Signature>,
     /// The signatures could not be read at all.
     pub problem: Option<String>,
+    /// Signatures beyond those checked (a document has at most 16).
+    pub skipped: usize,
 }
 
 impl Report {
@@ -97,6 +102,26 @@ impl Report {
         if self.problem.is_some() {
             return Some(Status::Invalid);
         }
-        self.signatures.iter().map(|s| s.status).max()
+        let skipped = (self.skipped > 0).then_some(Status::Unsupported);
+        self.signatures.iter().map(|s| s.status).chain(skipped).max()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// SHA-1 or a short RSA key anywhere is weak, in the signature or in the chain.
+    #[test]
+    fn weak_algorithms_are_noticed() {
+        let all = Certificate::from_pem(&std::fs::read_to_string(format!("{}/tests/data/trust-cases.pem", env!("CARGO_MANIFEST_DIR"))).unwrap());
+        let weak = all.iter().find(|c| c.subject.get("CN") == Some("weak")).unwrap().clone();
+        let mail = all.iter().find(|c| c.subject.get("CN") == Some("mail")).unwrap().clone();
+        let c = Checked { certs: vec![mail.clone()], value_ok: true, signer: Some(mail.clone()), ..Default::default() };
+        assert!(!Signature::from_checked(&c, vec![], None, 0).weak);
+        let c = Checked { certs: vec![mail.clone(), weak], value_ok: true, signer: Some(mail.clone()), ..Default::default() };
+        assert!(Signature::from_checked(&c, vec![], None, 0).weak);
+        let c = Checked { certs: vec![mail.clone()], value_ok: true, signer: Some(mail), weak: true, ..Default::default() };
+        assert!(Signature::from_checked(&c, vec![], None, 0).weak);
     }
 }

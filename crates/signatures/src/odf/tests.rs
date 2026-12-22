@@ -22,7 +22,7 @@ fn signs_and_verifies() {
     assert_eq!(s.issuer, "RustyOffice Test Intermediate");
     assert_eq!(s.trust, Trust::Trusted { root: "RustyOffice Test Root".into() });
     assert!(s.uncovered.is_empty(), "{:?}", s.uncovered);
-    assert!(s.xades);
+    assert!(s.xades && !s.weak);
     assert!((s.time.unwrap() - now()).abs() < 60);
     assert_eq!(s.description.as_deref(), Some("Conforme & <bien>"));
     // Without the root, and without any store.

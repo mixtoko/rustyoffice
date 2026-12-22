@@ -87,6 +87,8 @@ pub struct Checked {
     pub time: Option<i64>,
     /// That time had no zone: it is the clock of whoever signed, not UTC.
     pub time_local: bool,
+    /// SHA-1 in the signature or in a reference, or an RSA key under 2048 bits.
+    pub weak: bool,
     /// The comment written when signing, from a checked element.
     pub description: Option<String>,
     /// Something wrong with the signature as a whole (structure, certificate substitution).
@@ -221,12 +223,6 @@ fn same_document(r: &Reference, target: &Element) -> Result<Vec<u8>, Problem> {
     Ok(r.hash.digest(&c14n::element(target, m, &prefixes, comments)))
 }
 
-/// Whether `inner` is `outer` or below it.
-fn contains(outer: &Element, inner: &Element) -> bool {
-    let mut found = false;
-    outer.walk(&mut |e| found |= std::ptr::eq(e, inner));
-    found
-}
 
 /// Checks one `Signature` element of the document whose root is `root`.
 pub fn check(root: &Element, sig: &Element, resolver: &mut dyn Resolver) -> Checked {
@@ -311,8 +307,20 @@ fn check_into(root: &Element, sig: &Element, resolver: &mut dyn Resolver, out: &
     let digest = scheme.hash().digest(&canonical);
     out.signer = out.certs.iter().find(|c| c.key.verify(scheme, &digest, &sv, false)).cloned();
     out.value_ok = out.signer.is_some();
+    out.weak = scheme.hash() == Hash::Sha1 || out.signer.as_ref().is_some_and(|c| crate::x509::weak_key(&c.key));
     // References.
-    let ids = identifiers(root);
+    // Each identifier with its elements, and the elements inside the Objects of this signature:
+    // found once, not for every reference.
+    let mut by_id: std::collections::HashMap<&str, Vec<&Element>> = std::collections::HashMap::new();
+    for (id, e) in identifiers(root) {
+        by_id.entry(id).or_default().push(e);
+    }
+    let mut inside = std::collections::HashSet::new();
+    for o in &objects {
+        o.walk(&mut |e| {
+            inside.insert(e as *const Element);
+        });
+    }
     let mut checked_elements: Vec<&Element> = vec![];
     for r in refs {
         let r = match reference(r)? {
@@ -323,9 +331,8 @@ fn check_into(root: &Element, sig: &Element, resolver: &mut dyn Resolver, out: &
             }
         };
         let result = if let Some((id, _)) = fragment(&r.uri) {
-            let found: Vec<&Element> = ids.iter().filter(|x| x.0 == id).map(|x| x.1).collect();
-            match found.as_slice() {
-                [t] if objects.iter().any(|o| contains(o, t)) => match same_document(&r, t) {
+            match by_id.get(id).map(Vec::as_slice).unwrap_or_default() {
+                [t] if inside.contains(&(*t as *const Element)) => match same_document(&r, t) {
                     Ok(d) if d == r.digest => {
                         checked_elements.push(t);
                         out.checked_ids.push(id.to_string());
@@ -345,6 +352,7 @@ fn check_into(root: &Element, sig: &Element, resolver: &mut dyn Resolver, out: &
                 Err(p) => Err(p),
             }
         };
+        out.weak |= r.hash == Hash::Sha1;
         out.references.push((r, result));
     }
     // What the checked elements say.

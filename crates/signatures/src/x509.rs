@@ -62,7 +62,25 @@ pub struct Certificate {
     pub key_usage: Option<u16>,
     /// It has a critical extension this code does not know.
     pub unknown_critical: bool,
+    /// Extended key usage, the identifiers as DER content, if present.
+    pub eku: Option<Vec<Vec<u8>>>,
+    /// It has name constraints (which are not checked here).
+    pub name_constraints: bool,
 }
+
+/// Extended key usages that allow signing documents: anyExtendedKeyUsage, emailProtection,
+/// documentSigning (RFC 9336), Microsoft document signing and Adobe Authentic Documents.
+const DOCUMENT_EKUS: &[&[u8]] = &[
+    &[0x55, 0x1D, 0x25, 0x00],
+    &[0x2B, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x04],
+    &[0x2B, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x24],
+    &[0x2B, 0x06, 0x01, 0x04, 0x01, 0x82, 0x37, 0x0A, 0x03, 0x0C],
+    &[0x2A, 0x86, 0x48, 0x86, 0xF7, 0x2F, 0x01, 0x01, 0x05],
+];
+const EXT_KEY_USAGE: &[u8] = &[0x55, 0x1D, 0x25];
+const NAME_CONSTRAINTS: &[u8] = &[0x55, 0x1D, 0x1E];
+/// Key usage bit of certificate signing.
+pub const KEY_CERT_SIGN: u16 = 1 << 5;
 
 impl PartialEq for Certificate {
     fn eq(&self, o: &Certificate) -> bool {
@@ -122,6 +140,8 @@ impl Certificate {
             path_len: None,
             key_usage: None,
             unknown_critical: false,
+            eku: None,
+            name_constraints: false,
         };
         if let Some(x) = t.optional(der::ctx(3))? {
             let list = x.reader()?.expect(der::SEQUENCE)?;
@@ -147,6 +167,19 @@ impl Certificate {
                         }
                     }
                     oid::KEY_USAGE => cert.key_usage = Some(Reader::new(value).read()?.flags()?),
+                    EXT_KEY_USAGE => {
+                        let s = Reader::new(value).expect(der::SEQUENCE)?;
+                        let mut s = s.reader()?;
+                        let mut v = vec![];
+                        while !s.is_empty() {
+                            let o = s.expect(der::OID)?.oid()?;
+                            if v.len() < 32 {
+                                v.push(o.to_vec());
+                            }
+                        }
+                        cert.eku = Some(v);
+                    }
+                    NAME_CONSTRAINTS => cert.name_constraints = true,
                     // Policies, names, key identifiers, distribution points, OCSP and the like:
                     // not needed to tell who signed.
                     _ if !critical => {}
@@ -192,7 +225,16 @@ impl Certificate {
     /// Whether it may sign documents: key usage absent, or with digitalSignature or
     /// nonRepudiation.
     pub fn signs_documents(&self) -> bool {
-        self.key_usage.is_none_or(|k| k & 0b11 != 0)
+        self.key_usage.is_none_or(|k| k & 0b11 != 0) && self.eku_allows_documents()
+    }
+    /// Extended key usage absent, or with one that allows signing documents (a TLS server
+    /// certificate does not).
+    pub fn eku_allows_documents(&self) -> bool {
+        self.eku.as_ref().is_none_or(|v| v.iter().any(|o| DOCUMENT_EKUS.contains(&o.as_slice())))
+    }
+    /// Signed with SHA-1, or an RSA key under 2048 bits.
+    pub fn weak(&self) -> bool {
+        self.scheme.hash() == crate::crypto::Hash::Sha1 || weak_key(&self.key)
     }
     pub fn fingerprint(&self, h: crate::crypto::Hash) -> Vec<u8> {
         h.digest(&self.der)
@@ -318,6 +360,11 @@ fn name(t: &Tlv) -> Result<Name, Error> {
         }
     }
     Ok(Name { der: t.raw.to_vec(), parts })
+}
+
+/// An RSA key under 2048 bits.
+pub fn weak_key(k: &crate::crypto::PublicKey) -> bool {
+    matches!(k, crate::crypto::PublicKey::Rsa(_)) && k.bits() < 2048
 }
 
 /// UTCTime or GeneralizedTime, in seconds since 1970.

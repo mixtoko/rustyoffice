@@ -111,3 +111,18 @@ fn new_parts_beside_the_signatures_are_not_covered() {
         assert_eq!((s.status, s.uncovered.clone()), (Status::Valid, vec![p.to_string()]), "{p}");
     }
 }
+
+/// Past 16 signatures the rest are not checked, and the report says so.
+#[test]
+fn signatures_beyond_the_limit_are_said() {
+    let id = identity("ec.p12");
+    let o = crate::odf::Options { now: now(), ..Default::default() };
+    let mut b = docx();
+    for _ in 0..MAX_SIGNATURES + 1 {
+        b = sign(&b, &id, &o).unwrap();
+    }
+    let r = verify(&b, None, now());
+    assert_eq!((r.signatures.len(), r.skipped), (MAX_SIGNATURES, 1));
+    assert!(r.signatures.iter().all(|s| s.status == Status::Valid));
+    assert_eq!(r.worst(), Some(Status::Unsupported));
+}

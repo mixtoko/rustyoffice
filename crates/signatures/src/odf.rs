@@ -32,7 +32,7 @@ pub fn is_signed<'a>(mut names: impl Iterator<Item = &'a str>) -> bool {
     names.any(|n| n == SIGNATURES)
 }
 
-struct Parts<'p, 'a>(&'p mut Package<'a>);
+struct Parts<'p, 'a>(&'p mut Package<'a>, &'p mut package::Digests);
 
 impl Resolver for Parts<'_, '_> {
     fn digest(&mut self, r: &Reference) -> Result<Vec<u8>, Problem> {
@@ -40,8 +40,11 @@ impl Resolver for Parts<'_, '_> {
         if is_signature(&n) {
             return Err(Problem::Missing);
         }
-        let b = self.0.read(&n, package::MAX_PART)?;
-        package::digest_part(r, &b)
+        let pkg = &mut *self.0;
+        self.1.get(&n, r, |limit| {
+            let b = pkg.read(&n, limit)?;
+            Ok((package::digest_part(r, &b)?, b.len() as u64))
+        })
     }
 }
 
@@ -49,7 +52,7 @@ impl Resolver for Parts<'_, '_> {
 pub fn verify(b: &[u8], store: Option<&Store>, now: i64) -> Report {
     match verify_inner(b, store, now) {
         Ok(r) => r,
-        Err(e) => Report { signatures: vec![], problem: Some(e.to_string()) },
+        Err(e) => Report { problem: Some(e.to_string()), ..Default::default() },
     }
 }
 
@@ -68,8 +71,9 @@ fn verify_inner(b: &[u8], store: Option<&Store>, now: i64) -> Result<Report, Err
         return Err(Error::Malformed("strange content in the list of signatures".into()));
     }
     let mut report = Report::default();
+    let mut digests = package::Digests::default();
     for s in sigs {
-        let c = dsig::check(&doc.root, s, &mut Parts(&mut pkg));
+        let c = dsig::check(&doc.root, s, &mut Parts(&mut pkg, &mut digests));
         let covered = c.covered();
         let uncovered = pkg.names.iter().filter(|n| !unsigned(n) && !covered.iter().any(|c| package::part_name(c, false).as_deref() == Some(n.as_str()))).cloned().collect();
         report.signatures.push(Signature::from_checked(&c, uncovered, store, now));

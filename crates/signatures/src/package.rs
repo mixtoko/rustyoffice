@@ -11,6 +11,53 @@ pub const MAX_SIGNATURE_PART: u64 = 4 << 20;
 /// Most entries in a package.
 pub const MAX_ENTRIES: usize = 100_000;
 
+/// Parts hashed for all the signatures of a document, at most (repeated references are hashed
+/// once), and bytes read for them.
+pub const MAX_DIGESTS: usize = 4096;
+pub const MAX_BYTES: u64 = 2 << 30;
+
+/// The digests of the parts of one document, shared by all its signatures: a reference that
+/// repeats a part, its transforms and hash costs nothing, and the work has a ceiling.
+pub struct Digests {
+    cache: std::collections::HashMap<String, Result<Vec<u8>, Problem>>,
+    left: usize,
+    bytes: u64,
+}
+
+impl Default for Digests {
+    fn default() -> Self {
+        Digests { cache: Default::default(), left: MAX_DIGESTS, bytes: MAX_BYTES }
+    }
+}
+
+impl Digests {
+    /// Counts a digest that is not kept (its work has side effects for each signature).
+    pub fn charge(&mut self) -> Result<(), Problem> {
+        if self.left == 0 {
+            return Err(Problem::Unsupported("too many references".into()));
+        }
+        self.left -= 1;
+        Ok(())
+    }
+    /// The digest of part `n` for reference `r`, worked out by `f` with what may still be read.
+    pub fn get(&mut self, n: &str, r: &Reference, f: impl FnOnce(u64) -> Result<(Vec<u8>, u64), Problem>) -> Result<Vec<u8>, Problem> {
+        let key = format!("{n}\0{:?}\0{:?}", r.transforms, r.hash);
+        if let Some(d) = self.cache.get(&key) {
+            return d.clone();
+        }
+        if self.left == 0 {
+            return Err(Problem::Unsupported("too many references".into()));
+        }
+        self.left -= 1;
+        let d = f(self.bytes.min(MAX_PART)).map(|(d, read)| {
+            self.bytes = self.bytes.saturating_sub(read);
+            d
+        });
+        self.cache.insert(key, d.clone());
+        d
+    }
+}
+
 pub struct Package<'a> {
     zip: zip::ZipArchive<Cursor<&'a [u8]>>,
     /// The names of the entries that are files, as they are in the ZIP.

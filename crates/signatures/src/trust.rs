@@ -4,7 +4,7 @@
 //! systems; it holds the national CAs, such as the FNMT). On Windows there is no such file:
 //! certificates are then «not checked», never «trusted». Revocation is not known: nothing is
 //! asked over the network.
-use crate::x509::Certificate;
+use crate::x509::{Certificate, KEY_CERT_SIGN};
 use std::sync::OnceLock;
 
 /// The deepest chain followed.
@@ -72,7 +72,7 @@ pub enum Reason {
     NotCa,
     /// A critical extension this code does not know.
     UnknownExtension,
-    /// The certificate may not sign documents (key usage).
+    /// The certificate may not sign documents (key usage or extended key usage).
     WrongUsage,
 }
 
@@ -91,14 +91,24 @@ pub fn check(leaf: &Certificate, extra: &[Certificate], store: Option<&Store>, a
         if !current.valid_at(at) {
             return Trust::Untrusted(Reason::Expired);
         }
-        if depth > 0 && !current.ca {
-            return Trust::Untrusted(Reason::NotCa);
+        if depth > 0 {
+            // A CA: it may sign certificates, with this many CAs below it, and for documents.
+            let below = depth as u64 - 1;
+            if !current.ca || current.key_usage.is_some_and(|k| k & KEY_CERT_SIGN == 0) || current.path_len.is_some_and(|n| below > n) {
+                return Trust::Untrusted(Reason::NotCa);
+            }
+            if !current.eku_allows_documents() {
+                return Trust::Untrusted(Reason::WrongUsage);
+            }
+        }
+        if current.name_constraints {
+            return Trust::Untrusted(Reason::UnknownExtension);
         }
         // The root itself, or one issued by a root.
         if let Some(r) = store.roots.iter().find(|r| *r == current) {
             return Trust::Trusted { root: r.subject.display() };
         }
-        let by_root = store.roots.iter().find(|r| r.subject.der == current.issuer.der && r.ca && r.valid_at(at) && current.signed_by(r));
+        let by_root = store.roots.iter().find(|r| r.subject.der == current.issuer.der && r.ca && r.valid_at(at) && r.path_len.is_none_or(|n| depth as u64 <= n) && current.signed_by(r));
         if let Some(r) = by_root {
             return Trust::Trusted { root: r.subject.display() };
         }
@@ -117,6 +127,33 @@ mod tests {
 
     fn cert(n: &str) -> Certificate {
         Certificate::from_pem(&std::fs::read_to_string(format!("{}/tests/data/{n}", env!("CARGO_MANIFEST_DIR"))).unwrap()).remove(0)
+    }
+
+    /// The certificates of `trust-cases.pem`, by common name.
+    fn case(n: &str) -> Certificate {
+        let all = Certificate::from_pem(&std::fs::read_to_string(format!("{}/tests/data/trust-cases.pem", env!("CARGO_MANIFEST_DIR"))).unwrap());
+        all.into_iter().find(|c| c.subject.get("CN") == Some(n)).unwrap_or_else(|| panic!("{n}"))
+    }
+
+    #[test]
+    fn usages_and_constraints_of_the_chain() {
+        let store = Store { roots: vec![case("Trust Cases Root")], source: String::new() };
+        let now = crate::date::now();
+        let t = |leaf: &str, extra: &[&str]| check(&case(leaf), &extra.iter().map(|n| case(n)).collect::<Vec<_>>(), Some(&store), now);
+        let trusted = Trust::Trusted { root: "Trust Cases Root".into() };
+        // A TLS server certificate does not sign documents; one for mail does.
+        assert_eq!(t("tls", &[]), Trust::Untrusted(Reason::WrongUsage));
+        assert_eq!(t("mail", &[]), trusted);
+        // Nor does what a CA for TLS servers issues.
+        assert_eq!(t("under-tls", &["ca-tls"]), Trust::Untrusted(Reason::WrongUsage));
+        // A CA whose key usage does not allow signing certificates.
+        assert_eq!(t("under-nosign", &["ca-nosign"]), Trust::Untrusted(Reason::NotCa));
+        // A CA below one with path length 0.
+        assert_eq!(t("under-len", &["ca-len1", "ca-len0"]), Trust::Untrusted(Reason::NotCa));
+        assert_eq!(t("ca-len1", &["ca-len0"]), Trust::Untrusted(Reason::WrongUsage), "a CA does not sign documents");
+        // Name constraints are not checked here, so the chain is not trusted.
+        assert_eq!(t("under-nc", &["ca-nc"]), Trust::Untrusted(Reason::UnknownExtension));
+        assert!(case("weak").weak() && !case("mail").weak());
     }
 
     #[test]
