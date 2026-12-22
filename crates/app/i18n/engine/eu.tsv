@@ -217,6 +217,7 @@ El archivo no es una hoja de cálculo.	Fitxategia ez da kalkulu-orri bat.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Orri-izen batzuk laburtu egin dira edo Excel-ek onartzen ez dituen zeinuak galdu dituzte.
 Alguna hoja llega a la última fila.	Orriren bat azken errenkadara iristen da.
 Se omitió el formato de algunas celdas vacías.	Gelaxka huts batzuen formatua alde batera utzi da.
+La hoja es demasiado grande: faltan celdas.	Orria handiegia da: gelaxkak falta dira.
 La hoja es demasiado grande: faltan filas.	Orria handiegia da: errenkadak falta dira.
 No se conservan algunas filas ocultas vacías.	Ezkutuko errenkada huts batzuk ez dira gordetzen.
 Se omitió el formato de algunas filas vacías.	Errenkada huts batzuen formatua alde batera utzi da.

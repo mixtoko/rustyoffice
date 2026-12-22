@@ -25,6 +25,11 @@ const MAX_CELLS: u64 = 40_000_000;
 /// A few bytes ask for them, and with some more the sheet is too large for the engine to read it.
 /// Fewer in debug builds and in the fuzzer, where a million cells take seconds.
 const MAX_REPEATED_CELLS: u64 = if cfg!(debug_assertions) { 1_500_000 } else { 12_000_000 };
+/// Copies along its row that each cell of the file may ask for, on average, and those that do not
+/// count: with whole rows of them a file of 4 kB took half a gigabyte, and what came out was
+/// too large for the engine to read it.
+const COPIES_PER_CELL: u64 = 1000;
+const FREE_COPIES: u64 = 1_000_000;
 /// Empty formatted rows that are written one by one before we stop doing so.
 const MAX_FORMATTED_ROWS: u64 = 200_000;
 /// How each row starts.
@@ -151,6 +156,9 @@ struct Ods {
     cells: u64,
     /// Those made by repeating a row.
     repeated: u64,
+    /// Cells with something that the file has, and copies along their rows.
+    read: u64,
+    copies: u64,
     formatted_rows: u64,
     warnings: Vec<String>,
     /// Package images that must be copied: path in the ODS → name in the XLSX.
@@ -1444,9 +1452,15 @@ impl Ods {
                     st.attr.read(l);
                     st.content.clear();
                     self.content(l, &mut st.content)?;
+                    // What a merged range covers may still say something: it is seen again when the
+                    // range is split.
+                    let hidden = covered && (!st.attr.formula.is_empty() || !st.attr.kind.is_empty() || !st.content.text.is_empty());
+                    if hidden {
+                        (st.attr.cspan, st.attr.rspan) = (1, 1);
+                    }
                     let a = &st.attr;
                     let n = a.rep.min(MAX_COLS.saturating_sub(col));
-                    if n == 0 || covered {
+                    if n == 0 || covered && !hidden {
                         if covered {
                             for m in std::mem::take(&mut st.content.frames) {
                                 self.frame(h, &m, Some((st.row, col)));
@@ -1517,6 +1531,13 @@ impl Ods {
                             }
                         }
                         cell.s = xf;
+                        self.read += 1;
+                        let fit = 1 + (FREE_COPIES + COPIES_PER_CELL * self.read).min(MAX_REPEATED_CELLS).saturating_sub(self.copies);
+                        if (n as u64) > fit {
+                            self.warning("La hoja es demasiado grande: faltan celdas.");
+                        }
+                        let n = n.min(fit as u32);
+                        self.copies += n as u64 - 1;
                         for j in 0..n {
                             let mut c = CellX { col: col + j, s: xf, kind: cell.kind, matrix: cell.matrix, dynamic: cell.dynamic, ..Default::default() };
                             c.v.push_str(&cell.v);

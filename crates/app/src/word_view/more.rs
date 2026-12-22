@@ -376,7 +376,8 @@ impl WordView {
         let page_idx = self.sel.map_or(self.current_page(), |s| s.1.page_idx);
         let Some(e) = &self.editing else { return };
         let first = || self.pages.get(page_idx)?.texts.iter().find(|t| t.source.p != 0 && e.ed.in_body(t.source.p)).map(|t| document::edit::TextPos { p: t.source.p, i: t.source.begin });
-        let s = self.before_story.filter(|s| e.ed.in_body(s.p) && self.pos_of(*s).is_some()).or_else(first).unwrap_or_else(|| e.ed.start());
+        // The body may have changed since: undone, or replaced.
+        let s = self.before_story.map(|s| e.ed.whole_letters(s)).filter(|s| e.ed.in_body(s.p) && self.pos_of(*s).is_some()).or_else(first).unwrap_or_else(|| e.ed.start());
         self.go_to_pos((s, s));
     }
     pub fn enter_story(&mut self) {
