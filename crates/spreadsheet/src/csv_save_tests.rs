@@ -147,3 +147,21 @@ fn a_plus_before_an_amount() {
     let v = |t: &str| crate::csv_values::value(t, b',').map(|x| x.0);
     assert_eq!((v("+1.250,50"), v("+3,20 €"), v("+34600111222"), v("+5"), v("+1/2/2026")), (Some(1250.5), Some(3.2), None, None, None));
 }
+
+/// Small amounts have the format of the large ones of the file, and keep their letters.
+#[test]
+fn small_amounts_group_as_the_large_ones() {
+    let shows = |b: &str| {
+        let (mut l, mut e) = open(b.as_bytes());
+        assert_eq!(text(&l, &e), b);
+        e.insert(&mut l, 0, Axis2::Rows, 0, 1).unwrap();
+        let blank = b.lines().next().unwrap().replace(|c| c != ';', "");
+        assert_eq!(text(&l, &e), format!("{blank}\n{b}"));
+        e.write(&mut l, 0, vec![(1, 2, "=A2*10".into())]).unwrap();
+        l.visible(&l.sheets[0], 1, 2)
+    };
+    assert_eq!(shows("+581,87 €;a\n1.250,50 €;b\n"), "5.818,70 €");
+    // Nothing is grouped in this one, or not always.
+    assert_eq!(shows("+581,87 €;a\n1250,50 €;b\n"), "5818,70 €");
+    assert_eq!(shows("581,87 €;a\n1250,50 €;b\n1.250,50 €;c\n"), "5818,70 €");
+}

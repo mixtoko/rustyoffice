@@ -987,3 +987,6 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	some 
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	the PDF has too many annotations: some have been left out
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	the PDF has an XFA form, which is not understood: what it carries for other programs is shown
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	files, sounds, videos and 3D objects attached to the pages of the PDF are not kept
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Timelines need a workbook that counts dates from 1900
+Una escala de tiempo necesita un campo que solo tenga fechas	A timeline needs a field with only dates
+Todos los periodos	All Periods

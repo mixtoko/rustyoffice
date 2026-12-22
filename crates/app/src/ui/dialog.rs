@@ -146,7 +146,7 @@ pub(super) enum Control {
     Design(u8),
     /// A table style, and what the table shows of it (`calc_tables`).
     TableStyle(u8, u8),
-    /// A slicer style, by its name, and its columns of buttons.
+    /// A slicer style, by its name, and its columns of buttons; of a timeline if there are none.
     SlicerStyle(Option<String>, u32),
     /// Sample of some letters with all their format.
     Sample(Box<super::letters::Letters>),
@@ -1099,8 +1099,9 @@ impl App {
                 268.
             }
             Control::SlicerStyle(style, columns) => {
-                if let Some(theme) = self.sheet_view().map(|v| v.workbook.styles.theme.clone()) {
-                    o.extend(crate::sheet_view::slicers::sample(style.as_deref(), &theme, columns as usize, [xx, yy, 190., 9. * 22. + 4.]));
+                if let Some(s) = self.sheet_view().map(|v| v.workbook.styles.clone()) {
+                    let c = [xx, yy, 190., 9. * 22. + 4.];
+                    o.extend(if columns == 0 { crate::sheet_view::timelines::sample(style.as_deref(), &s, [c[0], c[1], c[2], 126.]) } else { crate::sheet_view::slicers::sample(style.as_deref(), &s, columns as usize, c) });
                 }
                 198.
             }

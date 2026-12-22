@@ -986,3 +986,6 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	algun
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	o PDF tem demasiadas anotações: algumas ficaram de fora
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	o PDF tem um formulário XFA, que não é compreendido: vê-se o que traz para os outros programas
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	os ficheiros, sons, vídeos e objetos 3D anexados às páginas do PDF não são conservados
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As linhas cronológicas precisam de um livro que conte as datas desde 1900
+Una escala de tiempo necesita un campo que solo tenga fechas	Uma linha cronológica precisa de um campo que só tenha datas
+Todos los periodos	Todos os períodos

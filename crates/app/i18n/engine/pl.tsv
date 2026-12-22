@@ -966,3 +966,6 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	niekt
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	plik PDF ma zbyt wiele adnotacji: niektóre pominięto
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	plik PDF ma formularz XFA, który nie jest rozumiany: widać to, co zawiera dla innych programów
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	pliki, dźwięki, filmy i obiekty 3D dołączone do stron pliku PDF nie są zachowywane
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Osie czasu wymagają skoroszytu, który liczy daty od 1900 roku
+Una escala de tiempo necesita un campo que solo tenga fechas	Oś czasu wymaga pola zawierającego tylko daty
+Todos los periodos	Wszystkie okresy
