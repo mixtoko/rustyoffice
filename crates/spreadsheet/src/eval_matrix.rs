@@ -208,7 +208,7 @@ impl<'a> Ctx<'a> {
         if Self::omitted(a, i) {
             return Ok(d);
         }
-        Ok(self.number(&self.eval(&a[i]))? != 0.)
+        truth(&self.eval(&a[i]))
     }
     fn count_of(&self, a: &[Expr], i: usize) -> Result<Option<f64>, u8> {
         if Self::omitted(a, i) { Ok(None) } else { self.number(&self.eval(&a[i])).map(|x| Some(x.trunc())) }

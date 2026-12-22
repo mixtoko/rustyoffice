@@ -137,8 +137,8 @@ def li(t, num, lvl=0, pr=""):
     return p(t, f'{s("ListParagraph")}<w:numPr><w:ilvl w:val="{lvl}"/><w:numId w:val="{num}"/></w:numPr>{pr}')
 
 
-def docx(path, body, sty=None, parts=None, notes=None, endnotes=None, settings="", comments=None):
-    """parts: {"header1": xml, "footer1": xml...}, reachable as rId_header1."""
+def docx(path, body, sty=None, parts=None, notes=None, endnotes=None, settings="", comments=None, charts=(), background="", num=None):
+    """parts: {"header1": xml, "footer1": xml...}, reachable as rId_header1; charts: their parts, as rIdC1, rIdC2..."""
     parts = parts or {}
     rel = [("rIdS", "styles", "styles.xml"), ("rIdN", "numbering", "numbering.xml"), ("rIdSet", "settings", "settings.xml"), ("rIdP", "image", "media/image1.png")]
     ct = [("word/document.xml", WML + ".document.main+xml"), ("word/styles.xml", WML + ".styles+xml"), ("word/numbering.xml", WML + ".numbering+xml"),
@@ -161,12 +161,16 @@ def docx(path, body, sty=None, parts=None, notes=None, endnotes=None, settings="
         rel.append(("rIdC", "comments", "comments.xml"))
         ct.append(("word/comments.xml", WML + ".comments+xml"))
         z.append(("word/comments.xml", f'{CAB}<w:comments {NS_W}>' + "".join(f'<w:comment w:id="{i}" w:author="Ana Roy" w:initials="AR" w:date="2026-12-01T09:00:00Z">{p(t)}</w:comment>' for i, t in enumerate(comments)) + "</w:comments>"))
+    for i, x in enumerate(charts, 1):
+        rel.append((f"rIdC{i}", "chart", f"charts/chart{i}.xml"))
+        ct.append((f"word/charts/chart{i}.xml", OFF + ".drawingml.chart+xml"))
+        z.append((f"word/charts/chart{i}.xml", x))
     escribir_zip(path, [
         ("[Content_Types].xml", tipos([("png", "image/png")], ct)),
         ("_rels/.rels", rels([("rId1", "officeDocument", "word/document.xml")]).replace(
             "</Relationships>", f'<Relationship Id="rId2" Type="{PKG}/metadata/core-properties" Target="docProps/core.xml"/></Relationships>')),
-        ("word/document.xml", f"{CAB}<w:document {NS_W}><w:body>{body}</w:body></w:document>"),
-        ("word/_rels/document.xml.rels", rels(rel)), ("word/styles.xml", sty or styles()), ("word/numbering.xml", numbering()),
+        ("word/document.xml", f"{CAB}<w:document {NS_W}>{background}<w:body>{body}</w:body></w:document>"),
+        ("word/_rels/document.xml.rels", rels(rel)), ("word/styles.xml", sty or styles()), ("word/numbering.xml", num or numbering()),
         ("word/settings.xml", f'{CAB}<w:settings {NS_W}>{settings}<w:defaultTabStop w:val="708"/><w:compat><w:compatSetting w:name="compatibilityMode" '
                               'w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>'),
         ("word/media/image1.png", IMAGE), ("docProps/core.xml", nucleo("Sample")), *z])

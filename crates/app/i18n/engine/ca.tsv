@@ -277,7 +277,6 @@ El archivo no es una presentación de PowerPoint.	El fitxer no és una presentac
 alguna diapositiva está dañada y sale vacía	alguna diapositiva està malmesa i ix buida
 las tramas de relleno se ven como color liso	els farciments de trama es veuen com a color pla
 hay demasiadas formas	hi ha massa formes
-los grupos girados salen sin girar	els grups girats ixen sense girar
 la tinta dibujada a mano no se convierte	la tinta dibuixada a mà no es converteix
 alguna imagen enlazada o dañada no se convierte	alguna imatge enllaçada o malmesa no es converteix
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	els vídeos i sons enllaçats fora del fitxer es queden en la seua imatge fixa
@@ -876,6 +875,36 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	Una taula no pot
 Ya hay una tabla o un nombre que se llama así	Ja hi ha una taula o un nom que es diu així
 La tabla dinámica no tiene ningún valor que dibujar	La taula dinàmica no té cap valor per dibuixar
 La tabla dinámica no tiene nombre	La taula dinàmica no té nom
+El factor va de 0 a 1	El factor va de 0 a 1
+El periodo va de 1 a la cantidad de filas	El període va d’1 a la quantitat de files
+Estadístico z	Estadístic z
+Ji cuadrado crítico al 5 %	Khi quadrat crític al 5 %
+La muestra tiene que ser más pequeña que los datos	La mostra ha de ser més petita que les dades
+Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	Els recomptes no poden ser negatius, i cada fila i columna en necessita algun
+Prueba ji cuadrado de independencia	Prova khi quadrat d’independència
+Prueba z de dos medias	Prova z de dues mitjanes
+z crítico de dos colas al 5 %	z crític de dues cues al 5 %
+z crítico de una cola al 5 %	z crític d’una cua al 5 %
+El número de la primera página va de 1 a 9999	El número de la primera pàgina va d’1 a 9999
+Hay celdas con letras de varios formatos: no se cambian aquí	Hi ha cel·les amb lletres de diversos formats: aquí no es canvien
+Hay fórmulas que no se han podido calcular	Hi ha fórmules que no s’han pogut calcular
+La hoja no tiene comentarios	El full no té comentaris
+No hay títulos que sirvan de nombre	No hi ha títols que serveixin de nom
+Selecciona los datos junto con sus títulos	Selecciona les dades juntament amb els seus títols
+Son demasiados comentarios de una vez	Són massa comentaris de cop
+Son demasiados nombres de una vez	Són massa noms de cop
+Esa hoja no se ha podido leer entera	Aquest full no s’ha pogut llegir sencer
+Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	Els dos llibres compten les dates des de dies diferents: no es poden ajuntar
+La hoja tiene una tabla dinámica: no se puede duplicar	El full té una taula dinàmica: no es pot duplicar
+las celdas elegidas no forman un rectángulo	les cel·les seleccionades no formen un rectangle
+lo copiado tiene más columnas de las que quedan en la tabla	el que s’ha copiat té més columnes de les que queden a la taula
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	un objecte en línia amb el text no en tapa d’altres: canvia’n abans l’ajust
+ahí cambia la sección: no se puede mover al otro lado	aquí canvia la secció: no es pot moure a l’altra banda
+elige los párrafos que quieres ordenar	selecciona els paràgrafs que vols ordenar
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	selecciona paràgrafs seguits, dins d’una mateixa cel·la o quadre de text
+elige solo párrafos, sin tablas	selecciona només paràgrafs, sense taules
+tras una tabla tiene que quedar un párrafo	després d’una taula hi ha d’haver un paràgraf
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Comença una llista amb «- » o «1. », i traça una línia amb «---»
 esta forma no tiene puntos de ajuste	aquesta forma no té punts d'ajust
 Ese gráfico ya no existe	Aquest gràfic ja no existeix
 Ese tipo de gráfico no vale para una tabla dinámica	Aquest tipus de gràfic no serveix per a una taula dinàmica
@@ -895,3 +924,8 @@ La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	La taula té
 el número va de 0 a 9999	el número va de 0 a 9999
 Número total de diapositivas	Nombre total de diapositives
 eso no es un archivo	això no és un fitxer
+las formas de un grupo no se animan por separado	les formes d'un grup no s'animen per separat
+la forma tiene texto: quítalo antes de dividirla	la forma té text: traieu-lo abans de dividir-la
+no hay nada que dividir: elige una línea o una forma con varios lados	no hi ha res per dividir: trieu una línia o una forma amb diversos costats
+elige dos líneas abiertas o más	trieu dues línies obertes o més
+elige otro objeto	trieu un altre objecte

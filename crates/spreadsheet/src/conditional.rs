@@ -1,7 +1,7 @@
 //! Conditional formatting.
 use crate::styles::Dxf;
 use crate::parse::Expr;
-use crate::eval::{compare, compile, today, cell_value, Ctx, Value};
+use crate::eval::{compare, compile, today, cell_value, Cache, Ctx, Value};
 use crate::rules::Definition;
 use crate::{Sheet, Workbook, Range, Kind};
 use ooxml::theme::{mix, Color};
@@ -73,6 +73,8 @@ pub struct BarDrawn {
 #[derive(Debug, Default)]
 struct Summary {
     sorted: Vec<f64>,
+    /// Sum of all of them.
+    sum: f64,
     repeated: HashMap<String, u32>,
 }
 #[derive(Clone, Debug)]
@@ -306,6 +308,7 @@ impl CfRule {
                 }
             }
             r.sorted.sort_by(f64::total_cmp);
+            r.sum = r.sorted.iter().sum();
             r
         })
     }
@@ -332,6 +335,11 @@ impl CfRule {
 
 /// Combined effect of all the rules on a cell.
 pub fn effect(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<Effect> {
+    effect_with(l, h, f, c, None)
+}
+/// The same for many cells: what their formulas look up is indexed in `cache`, which is good for
+/// as long as the workbook does not change.
+pub fn effect_with(l: &Workbook, h: &Sheet, f: u32, c: u32, cache: Option<&Cache>) -> Option<Effect> {
     let mut out: Option<Effect> = None;
     for r in &h.conditional {
         let Some(class) = &r.class else { continue };
@@ -342,7 +350,8 @@ pub fn effect(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<Effect> {
             r.ranges.iter().map(|g| g.f0).min().unwrap_or(0),
             r.ranges.iter().map(|g| g.c0).min().unwrap_or(0),
         );
-        let x = Ctx::new(l, h, (f, c), base);
+        let mut x = Ctx::new(l, h, (f, c), base);
+        x.cache = cache;
         let v = cell_value(l, h, f, c);
         let num = if let Value::Num(n) = v { Some(n) } else { None };
         let matches = match class {
@@ -396,8 +405,8 @@ pub fn effect(l: &Workbook, h: &Sheet, f: u32, c: u32) -> Option<Effect> {
                 k > 0 && if *bottom { y <= o[k - 1] } else { y >= o[o.len() - k] }
             }),
             Class::Media { over, same } => num.is_some_and(|y| {
-                let o = &r.summary(l, h).sorted;
-                let m = o.iter().sum::<f64>() / o.len() as f64;
+                let s = r.summary(l, h);
+                let m = s.sum / s.sorted.len() as f64;
                 *same && y == m || if *over { y > m } else { y < m }
             }),
             Class::TimePeriod(p) => num.is_some_and(|y| {

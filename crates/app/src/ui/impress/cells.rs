@@ -239,7 +239,7 @@ impl App {
 }
 
 fn tag(s: &str) -> Control {
-    Control::Column(150., vec![vec![Control::Label(s.into())]])
+    Control::Column(150., vec![vec![Control::Label(units::label(s))]])
 }
 impl Content for TableFormat {
     fn title(&self) -> String {

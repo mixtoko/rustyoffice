@@ -1,0 +1,372 @@
+//! The pages of a workbook, worked out all at once but drawn when they are asked for: a sheet of
+//! 100,000 rows has thousands of them, and drawn they take some 80 KB each.
+use super::paper::MAX_PAGES;
+use super::*;
+use layout::{Page, PageList};
+use std::borrow::Cow;
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
+use std::sync::mpsc::{sync_channel, Receiver};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+/// Pages drawn at a time by the thread that goes ahead, and how many of those wait to be read.
+const BATCH: usize = 16;
+const BATCHES: usize = 4;
+/// Cells looked at to tell that a page is not blank before drawing it to find out.
+const GLANCE: usize = 64;
+
+/// Where a page comes from.
+struct Planned {
+    sheet: usize,
+    range: Range,
+    /// Title rows and columns repeated on it.
+    titles: (Option<(u32, u32)>, Option<(u32, u32)>),
+    /// Points per sheet pixel.
+    z: f32,
+    /// The number printed on it, and whether it is the first of its sheet.
+    number: usize,
+    first: bool,
+    /// The only page of a workbook with nothing in it: just its header and footer.
+    blank: bool,
+}
+/// What draws, one page at a time.
+struct Artist {
+    view: SheetView,
+    fonts: Fonts,
+}
+struct Inner {
+    plan: Vec<Planned>,
+    workbook: Workbook,
+    file: String,
+    /// When it is printed, the same on every page.
+    date: String,
+    time: String,
+    artist: Mutex<Artist>,
+}
+/// Pages that a thread draws before they are asked for, in that order.
+struct Ahead {
+    order: VecDeque<usize>,
+    ready: VecDeque<Page>,
+    batches: Receiver<Vec<Page>>,
+}
+pub struct SheetPages {
+    inner: Arc<Inner>,
+    ahead: Mutex<Option<Ahead>>,
+    /// Sheets with their first page.
+    pub first: Vec<(usize, usize)>,
+    /// There were more than are made.
+    pub cut: bool,
+}
+
+/// What a panic left half done is only caches: the next page starts from scratch.
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl SheetPages {
+    /// Pages of the requested sheets. `only` replaces the print area of the first one (printing
+    /// the selection).
+    pub fn new(workbook: Workbook, edited: bool, sheets: &[usize], file: &str, cancel: &AtomicBool, mut only: Option<Range>) -> SheetPages {
+        let mut view = SheetView::fresh(workbook.clone());
+        (view.paper, view.edited) = (true, edited);
+        // Thin line of three quarters of a point.
+        view.e = 96. / 72.;
+        let mut artist = Artist { view, fonts: Fonts::default() };
+        let (mut plan, mut first) = (vec![], vec![]);
+        let selection = only.is_some();
+        for i in sheets {
+            if cancel.load(Relaxed) || plan.len() >= MAX_PAGES {
+                break;
+            }
+            artist.view.go_to_sheet(*i);
+            first.push((*i, plan.len()));
+            artist.plan(*i, &mut plan, cancel, only.take());
+        }
+        // A workbook with nothing in it still prints one page, with the header of its first sheet.
+        if let (true, false, Some((sheet, _))) = (plan.is_empty(), selection || cancel.load(Relaxed), first.first().copied()) {
+            plan.push(Planned { sheet, range: Range { f0: 0, c0: 0, f1: 0, c1: 0 }, titles: (None, None), z: 0.75, number: 0, first: false, blank: true });
+            first.iter_mut().skip(1).for_each(|x| x.1 = 1);
+        }
+        // Numbered one sheet after another.
+        let mut number = 0;
+        for (n, (sheet, from)) in first.iter().enumerate() {
+            let Some(h) = workbook.sheets.get(*sheet) else { continue };
+            let to = first.get(n + 1).map_or(plan.len(), |x| x.1);
+            if let Some(k) = h.print.first_page {
+                number = k as usize - 1;
+            }
+            for (i, p) in plan[*from..to].iter_mut().enumerate() {
+                number += 1;
+                (p.number, p.first) = (number, i == 0);
+            }
+        }
+        let cut = plan.len() >= MAX_PAGES;
+        let (now, local) = (spreadsheet::eval::now(false), |v: f64, id: u32| ooxml::format::Format::builtin(id).number(v, false).text);
+        let inner = Inner { plan, workbook, file: file.to_string(), date: local(now, 14), time: local(now, 20), artist: Mutex::new(artist) };
+        SheetPages { inner: Arc::new(inner), ahead: Mutex::new(None), first, cut }
+    }
+    /// Asking for them in another order is slower and nothing else.
+    fn draw_ahead(&self, order: Vec<usize>) {
+        let (tx, batches) = sync_channel(BATCHES);
+        let (inner, list) = (self.inner.clone(), order.clone());
+        let draw = move || {
+            for c in list.chunks(BATCH) {
+                let v = {
+                    let mut a = lock(&inner.artist);
+                    c.iter().map(|i| inner.draw(&mut a, *i).unwrap_or_default()).collect()
+                };
+                // Nobody waits for them any more.
+                if tx.send(v).is_err() {
+                    return;
+                }
+            }
+        };
+        // Without a thread the pages are drawn as they are asked for.
+        if order.len() > 1 && std::thread::Builder::new().name("pages".into()).stack_size(16 << 20).spawn(draw).is_ok() {
+            *lock(&self.ahead) = Some(Ahead { order: order.into(), ready: VecDeque::new(), batches });
+        }
+    }
+    fn from_ahead(&self, i: usize) -> Option<Page> {
+        let mut g = lock(&self.ahead);
+        let a = g.as_mut().filter(|a| a.order.front() == Some(&i))?;
+        if a.ready.is_empty() {
+            match a.batches.recv() {
+                Ok(v) => a.ready = v.into(),
+                // The thread found something it could not draw: found out again here, where it is reported.
+                Err(_) => {
+                    *g = None;
+                    return None;
+                }
+            }
+        }
+        a.order.pop_front();
+        a.ready.pop_front()
+    }
+}
+impl PageList for SheetPages {
+    fn len(&self) -> usize {
+        self.inner.plan.len()
+    }
+    fn size(&self, i: usize) -> Option<(f32, f32)> {
+        let p = self.inner.plan.get(i)?;
+        self.inner.workbook.sheets.get(p.sheet).map(|h| h.print.paper)
+    }
+    fn page(&self, i: usize) -> Option<Cow<'_, Page>> {
+        self.from_ahead(i).or_else(|| self.inner.draw(&mut lock(&self.inner.artist), i)).map(Cow::Owned)
+    }
+    fn go_ahead(&self, order: Vec<usize>) {
+        self.draw_ahead(order);
+    }
+}
+
+impl Inner {
+    fn draw(&self, a: &mut Artist, i: usize) -> Option<Page> {
+        let p = self.plan.get(i)?;
+        if a.view.idx != p.sheet {
+            a.view.go_to_sheet(p.sheet);
+        }
+        let h = a.view.sheet()?;
+        let mut page = if p.blank {
+            Page { width: h.print.paper.0, height: h.print.paper.1, ..Default::default() }
+        } else {
+            a.view.on_paper(&h, p.range, p.titles, p.z, &mut a.fonts)
+        };
+        // Only title rows and columns are looked at again on other pages.
+        if a.view.effects.len() > 20_000 {
+            a.view.effects.clear();
+        }
+        self.header_footer(p, &h, &mut page, &mut a.fonts);
+        Some(page)
+    }
+    fn header_footer(&self, p: &Planned, h: &Sheet, page: &mut Page, f: &mut Fonts) {
+        let im = &h.print;
+        let fields = spreadsheet::header_footer::Fields { page: p.number, pages: self.plan.len(), date: &self.date, time: &self.time, file: &self.file, sheet: &h.name };
+        // The first one is that of each sheet; even or odd, by its number.
+        let (header, footer) = im.header_footer(p.first, p.number);
+        let usual = self.workbook.styles.font(self.workbook.styles.style(0)).name.to_string();
+        for (s, foot) in [(header, false), (footer, true)] {
+            for (k, runs) in spreadsheet::header_footer::printed_runs(s, &fields).into_iter().enumerate() {
+                if runs.iter().all(|r| r.text.trim().is_empty()) {
+                    continue;
+                }
+                // Shaped and by lines: height, width and pieces of each one.
+                let mut lines: Vec<(f32, f32, Vec<_>)> = vec![];
+                for r in &runs {
+                    let size = r.size.unwrap_or(10.);
+                    let face = f.find(r.font.as_deref().unwrap_or(&usual), r.bold, r.italic);
+                    for (j, l) in r.text.split('\n').enumerate() {
+                        if j > 0 || lines.is_empty() {
+                            lines.push((size, 0., vec![]));
+                        }
+                        let shape = f.shape_text(&face, l.trim_end_matches('\r'));
+                        let line = lines.last_mut().expect("just added");
+                        let x = line.1;
+                        line.0 = line.0.max(size);
+                        line.1 += shape.width * size;
+                        line.2.push((x, size, r, shape));
+                    }
+                }
+                lines.truncate(6);
+                // The header hangs from its margin and the footer stands on its own.
+                let mut y = if foot { im.paper.1 - im.margin[5] - lines.iter().map(|l| l.0 * 1.2).sum::<f32>() } else { im.margin[4] - lines[0].0 * 0.4 };
+                for (height, wide, pieces) in lines {
+                    y += height * 1.2;
+                    let x0 = match k {
+                        0 => im.margin[0],
+                        1 => (im.paper.0 - wide) / 2.,
+                        _ => im.paper.0 - im.margin[1] - wide,
+                    };
+                    for (x, size, r, shape) in pieces {
+                        let (color, x, w) = (r.color.unwrap_or(0), x0 + x, shape.width * size);
+                        page.commands.push(Command::Text { x, y, size, color, shape, rotation: 0. });
+                        if r.underline {
+                            page.commands.push(Command::Rect { x, y: y + size * 0.1, w, h: size * 0.06, color });
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl Artist {
+    /// The pages of the sheet in view.
+    fn plan(&mut self, sheet: usize, plan: &mut Vec<Planned>, cancel: &AtomicBool, only: Option<Range>) {
+        let Some(h) = self.view.sheet() else { return };
+        let titles = self.view.workbook.print_area(sheet).1;
+        let title_cols = self.view.workbook.repeated_columns(sheet);
+        let Some(overlay::PageLayout { areas, scale: k }) = self.view.page_layout(&h, only, &mut self.fonts) else { return };
+        let z = k * 0.75;
+        for (_, rows, cols) in &areas {
+            let (outer, inner) = if h.print.across { (rows, cols) } else { (cols, rows) };
+            for a in outer {
+                for b in inner {
+                    let ((f0, f1), (c0, c1)) = if h.print.across { (a, b) } else { (b, a) };
+                    if plan.len() >= MAX_PAGES || cancel.load(Relaxed) {
+                        return;
+                    }
+                    let range = Range { f0: *f0, c0: *c0, f1: *f1, c1: *c1 };
+                    let titles = (titles.filter(|t| t.1 < *f0), title_cols.filter(|t| t.1 < *c0));
+                    // Pages that would be blank are not used.
+                    if shows_something(&self.view.workbook, &h, range, &self.view.lookups) || {
+                        let p = self.view.on_paper(&h, range, titles, z, &mut self.fonts);
+                        p.commands.iter().any(|o| !matches!(o, Command::Clip { .. } | Command::EndClip))
+                    } {
+                        plan.push(Planned { sheet, range, titles, z, number: 0, first: false, blank: false });
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Whether one of the first cells is sure to be drawn. `false` when it is not known.
+fn shows_something(l: &Workbook, h: &Sheet, r: Range, lookups: &spreadsheet::eval::Cache) -> bool {
+    // A sheet that hides its zeros has cells with a value that are not seen.
+    h.zeros && h.in_range(r).take(GLANCE).any(|(row, c)| {
+        let e = l.styles.style(c.style);
+        // Room for the margins of the cell, so that the text starts inside the page.
+        let seen = h.height.size(row) > 0. && h.width.size(c.col as u32) > 8.;
+        let plain = e.rotation == 0 && e.indent == 0 && e.h != HAlign::CenterContinuous;
+        seen && plain && c.kind != Kind::Blank && h.merged_at(row, c.col as u32).is_none() && !l.text(h, c).formatted.text.trim().is_empty()
+            && (h.conditional.is_empty() || !spreadsheet::conditional::effect_with(l, h, row, c.col as u32, Some(lookups)).is_some_and(|e| e.no_value))
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn workbook(cells: Vec<(u32, u32, String)>) -> (Workbook, spreadsheet::edit::Editor) {
+        let mut q = spreadsheet::blank::template("H");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+        e.write(&mut l, 0, cells).unwrap();
+        (l, e)
+    }
+    fn pages(l: &Workbook, sheets: &[usize]) -> SheetPages {
+        SheetPages::new(l.clone(), true, sheets, "x", &AtomicBool::new(false), None)
+    }
+    fn draw(p: &SheetPages, i: usize) -> String {
+        format!("{:?}", p.page(i).unwrap().commands)
+    }
+
+    /// In order with the thread, out of order, and again: always the same page.
+    #[test]
+    fn the_same_in_any_order() {
+        let (l, _) = workbook((0..2000).flat_map(|r| [(r, 0, format!("fila {r}")), (r, 1, r.to_string()), (r, 9, format!("=B{}*2", r + 1))]).collect());
+        let p = pages(&l, &[0]);
+        let n = p.len();
+        assert!(n > 40, "{n}");
+        let alone: Vec<String> = (0..n).rev().map(|i| draw(&p, i)).rev().collect();
+        p.go_ahead((0..n).collect());
+        // One asked for out of turn does not disturb the ones that follow.
+        assert_eq!(draw(&p, 5), alone[5]);
+        for (i, a) in alone.iter().enumerate() {
+            assert_eq!(draw(&p, i), *a, "{i}");
+        }
+        assert_eq!(draw(&p, 0), alone[0]);
+        // Left halfway, the thread ends and lets go of the workbook.
+        p.go_ahead((0..n).collect());
+        draw(&p, 0);
+        let inner = Arc::downgrade(&p.inner);
+        drop(p);
+        let start = std::time::Instant::now();
+        while inner.strong_count() > 0 {
+            assert!(start.elapsed().as_secs() < 60);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    /// Across and then down if the sheet says so, and no page for zeros that are not seen.
+    #[test]
+    fn page_order_and_hidden_zeros() {
+        let (mut l, _) = workbook((0..100).flat_map(|r| [(r, 0, "0".to_string()), (r, 12, "7".to_string())]).collect());
+        let order = |l: &Workbook| pages(l, &[0]).inner.plan.iter().map(|p| (p.range.f0 > 0, p.range.c0 > 0)).take(2).collect::<Vec<_>>();
+        assert_eq!(order(&l), [(false, false), (true, false)]);
+        Arc::make_mut(&mut l.sheets[0]).print.across = true;
+        assert_eq!(order(&l), [(false, false), (false, true)]);
+        Arc::make_mut(&mut l.sheets[0]).zeros = false;
+        assert_eq!(order(&l), [(false, true), (true, true)]);
+    }
+
+    /// A page is only taken as good without drawing it when drawing it would say the same.
+    #[test]
+    fn a_glance_agrees_with_drawing() {
+        let texts = ["", " ", "x", "12", "=1/0", "=\"\"", "-3.5", "una frase bastante larga para una celda", "TRUE", "a\nb"];
+        let (mut l, mut e) = workbook((0..texts.len() as u32).map(|i| (i * 100, i % 3, texts[i as usize].to_string())).collect());
+        let mut q = 1u32;
+        let mut next = |n: u32| {
+            q = q.wrapping_mul(1664525).wrapping_add(1013904223);
+            (q >> 16) % n
+        };
+        let (mut seen, mut blank) = (0, 0);
+        for round in 0..200 {
+            let w = [0., 3., 9., 60., 200.][next(5) as usize];
+            e.width(&mut l, 0, 0, 2, w).unwrap();
+            use spreadsheet::Restyle;
+            let h = [HAlign::General, HAlign::Left, HAlign::Center, HAlign::Right, HAlign::Justify, HAlign::CenterContinuous][next(6) as usize];
+            let look = vec![
+                Restyle::HAlign(h),
+                Restyle::Fit(next(2) == 0),
+                Restyle::Shrink(next(4) == 0),
+                Restyle::Indent(if next(3) == 0 { 40 } else { 0 }),
+                Restyle::Rotation([0, 0, 0, 45, 90, 255][next(6) as usize]),
+            ];
+            e.style(&mut l, 0, Range { f0: 0, c0: 0, f1: 1000, c1: 2 }, &|_, _| look.clone()).unwrap();
+            let mut v = SheetView::fresh(l.clone());
+            v.paper = true;
+            let h = v.sheet().unwrap();
+            let row = next(texts.len() as u32) * 100;
+            let r = Range { f0: row, c0: next(3), f1: row + 5, c1: 2 };
+            let drawn = v.on_paper(&h, r, (None, None), 0.75, &mut Fonts::default()).commands.iter().any(|o| !matches!(o, Command::Clip { .. } | Command::EndClip));
+            if shows_something(&l, &h, r, &Default::default()) {
+                assert!(drawn, "round {round}, row {row}");
+                seen += 1;
+            } else if !drawn {
+                blank += 1;
+            }
+        }
+        assert!(seen > 10 && blank > 20, "{seen} {blank}");
+    }
+}

@@ -15,6 +15,7 @@ mod geometry;
 pub(crate) mod fontwork;
 mod embedded;
 mod glue;
+mod groups;
 mod guides;
 mod hatch;
 mod links;

@@ -18,6 +18,8 @@ pub(crate) struct Piece {
     pub notes: Vec<usize>,
     /// A floating object: in the body it does not take height.
     floating: bool,
+    /// What its last line does not need at the end of a page.
+    lead: f32,
 }
 #[derive(Clone, Copy)]
 struct Excluded {
@@ -33,6 +35,8 @@ struct PageState {
     body: DrawList,
     behind: DrawList,
     in_front: DrawList,
+    /// The floating objects in those two, to order them by depth.
+    layers: Vec<crate::depth::Layer>,
     notes: Vec<Piece>,
     notes_height: f32,
     exclusions: Vec<Excluded>,
@@ -45,6 +49,33 @@ struct PageState {
     refs: Vec<usize>,
     /// Where the text placed so far ends.
     bottom: f32,
+    /// If some field shows them, the headings that begin on the page, and the last ones before it.
+    headings: Vec<Heading>,
+    earlier: Arc<Vec<Heading>>,
+}
+/// Style, outline level and text of a paragraph.
+type Heading = (String, Option<u8>, String);
+
+impl PageState {
+    /// The heading a field shows.
+    fn heading(&self, r: &document::fields::StyleRef) -> Option<&str> {
+        let is = |h: &&Heading| r.is(&h.0, h.1);
+        let here = if r.last { self.headings.iter().rev().find(is) } else { self.headings.iter().find(is) };
+        here.or_else(|| self.earlier.iter().find(is)).map(|h| h.2.as_str())
+    }
+    /// The last ones there are at its end, one of each style.
+    fn last_headings(&self) -> Arc<Vec<Heading>> {
+        if self.headings.is_empty() {
+            return self.earlier.clone();
+        }
+        let mut v: Vec<Heading> = vec![];
+        for h in self.headings.iter().rev().chain(self.earlier.iter()) {
+            if !v.iter().any(|x| x.0 == h.0 && x.1 == h.1) {
+                v.push(h.clone());
+            }
+        }
+        Arc::new(v)
+    }
 }
 
 impl PageState {
@@ -83,7 +114,7 @@ impl Checkpoint {
         let a = |h: &Checkpoint| (h.sec, h.block, h.page_list, h.y.to_bits(), h.y_max.to_bits(), h.ceiling.to_bits(), h.floor.to_bits(), h.col, h.is_blank);
         let p = |h: &Checkpoint| (h.page_idx.sec, h.page_idx.num, h.page_idx.first_line, h.page_idx.body.cmds.len(), h.page_idx.body.texts.len());
         let t = |(x, y): (&crate::PageText, &crate::PageText)| (x.x.to_bits(), x.y.to_bits(), x.source) == (y.x.to_bits(), y.y.to_bits(), y.source) && x.shape.text == y.shape.text;
-        a(self) == a(o) && p(self) == p(o) && self.page_idx.body.texts.iter().zip(&o.page_idx.body.texts).all(t)
+        a(self) == a(o) && p(self) == p(o) && self.page_idx.earlier == o.page_idx.earlier && self.page_idx.body.texts.iter().zip(&o.page_idx.body.texts).all(t)
     }
 }
 /// Following blocks that a heading looks at so it is not left alone.
@@ -140,6 +171,8 @@ pub(crate) struct Engine<'a> {
     pub marks: Option<Vec<String>>,
     /// The note whose first paragraph comes next: its text starts with its mark.
     pub(crate) note_now: Option<usize>,
+    /// The headings of the page whose header and footer are being drawn.
+    closing: Option<(Vec<Heading>, Arc<Vec<Heading>>)>,
     /// Levels of the bidirectional algorithm of the paragraph whose atoms are being made.
     pub(crate) bidi: Option<crate::bidi_line::ParaBidi>,
 }
@@ -207,6 +240,7 @@ impl<'a> Engine<'a> {
             room: f32::INFINITY,
             marks: None,
             note_now: None,
+            closing: None,
             bidi: None,
         }
     }
@@ -281,7 +315,8 @@ impl<'a> Engine<'a> {
             Some(p) => (p.num + 1, false),
         };
         let first_number = self.first_line_number();
-        self.page_list.push(PageState { sec: self.sec, num, first_line, first_number, ..Default::default() });
+        let earlier = self.page_list.last().map(|p| p.last_headings()).unwrap_or_default();
+        self.page_list.push(PageState { sec: self.sec, num, first_line, first_number, earlier, ..Default::default() });
         self.page_num = number(num, &self.s().page_num_format);
         let en = std::mem::replace(&mut self.in_body, false);
         let (hc, hp) = (self.story_height(false), self.story_height(true));
@@ -426,7 +461,7 @@ impl<'a> Engine<'a> {
         let (before, after) = (before + room.0, after + room.1);
         for (k, l) in ls.into_iter().enumerate() {
             let (a, d) = (if k == 0 { before } else { 0. }, if k + 1 == n { after } else { 0. });
-            let mut z = Piece { height: a + l.height + d, notes: l.notes, ..Default::default() };
+            let mut z = Piece { height: a + l.height + d, lead: l.lead, notes: l.notes, ..Default::default() };
             decorations(p, &mut z.d.cmds, 0., a, w, l.height, k == 0 && su, k + 1 == n && sd);
             z.d.put(l.d, 0., a);
             for o in &l.floats {
@@ -658,6 +693,8 @@ impl<'a> Engine<'a> {
             }
             let d = self.object(&o.drawing, o.width, o.height);
             let g = self.page_idx();
+            let cmds = if an.behind { &g.behind } else { &g.in_front }.cmds.len();
+            g.layers.push(crate::depth::Layer { behind: an.behind, depth: an.depth, cmds, objects: g.in_front.objects.len() });
             if an.behind { &mut g.behind } else { &mut g.in_front }.put(d, x, y);
             g.in_front.objects.push(crate::PageObject { bbox: [x, y, o.width, o.height], source: a.source, floating: true });
             if an.fitting != Wrap::Nothing {
@@ -669,6 +706,32 @@ impl<'a> Engine<'a> {
                 });
             }
         }
+    }
+
+    /// What a field about the headings of the page shows.
+    pub(crate) fn heading_shown(&self, f: &document::fields::Field, r: &document::fields::StyleRef) -> String {
+        let found = match &self.closing {
+            Some((headings, earlier)) => PageState { headings: headings.clone(), earlier: earlier.clone(), ..Default::default() }.heading(r).map(String::from),
+            None => self.page_list.last().and_then(|p| p.heading(r)).map(String::from),
+        };
+        found.map_or_else(|| f.cached.clone(), |t| f.of_heading(&t))
+    }
+
+    /// How far down the objects anchored at the start of a paragraph push its text, when they
+    /// leave no room beside them and would fit in a page of their own with it.
+    fn under_objects(&self, at: &[Atom]) -> f32 {
+        let s = self.s();
+        let m = Frame { page: [0., 0., s.width, s.height], margin: [0., 0., s.width, s.height], column: (0., self.col_width()), paragraph: 0. };
+        let mut h = 0f32;
+        for a in at {
+            let Kind::Object(o) = &a.kind else { continue };
+            let Some(an) = o.anchor.as_ref().filter(|an| an.fitting == Wrap::TopAndBottom && an.v.0 == RelativeTo::Text) else { continue };
+            let y = locate(o, an, &m).1;
+            if (-0.5..1.).contains(&y) {
+                h = h.max(y + o.height + an.distance[2]);
+            }
+        }
+        if h < (self.floor - self.ceiling) * 0.8 { h } else { 0. }
     }
 
     fn paragraph(&mut self, p: &'a Paragraph, ant: Option<&'a Paragraph>, rest: &'a [Block]) {
@@ -700,7 +763,7 @@ impl<'a> Engine<'a> {
         let has_floating = at.iter().any(|a| matches!(&a.kind, Kind::Object(o) if o.anchor.is_some()));
         if has_floating {
             // If the paragraph does not fit here, its objects go with it.
-            if !self.is_blank && self.y + before + self.empty_height(p) > self.background() {
+            if !self.is_blank && self.y + before + self.under_objects(&at) + self.empty_height(p) > self.background() {
                 self.next_column();
                 before = room.0;
             }
@@ -784,7 +847,7 @@ impl<'a> Engine<'a> {
                 }
                 // A huge note may continue on the next page.
                 let count = h.min((self.floor - self.ceiling) * 0.5);
-                if yy + l.height > self.background() - notes_height - count + 0.1 {
+                if yy + l.height - l.lead > self.background() - notes_height - count + 0.1 {
                     break;
                 }
                 notes_height += count;
@@ -810,6 +873,12 @@ impl<'a> Engine<'a> {
             }
             let para_end = full && n == total && ls.last().is_some_and(|l| l.2 >= at.len());
             if n > 0 {
+                if self.doc.shows_headings && beginning && !(p.prop.style.is_empty() && p.prop.outline.is_none()) {
+                    let t = p.text();
+                    if !t.trim().is_empty() {
+                        self.page_idx().headings.push((p.prop.style.clone(), p.prop.outline, t.trim().replace(['\t', '\n'], " ")));
+                    }
+                }
                 let (y0, y1) = (ls[0].1, ls[..n].iter().fold(0f32, |m, l| m.max(l.1 + l.0.height)));
                 let x = self.x_col();
                 let mut cmds = vec![];
@@ -892,7 +961,12 @@ impl<'a> Engine<'a> {
             self.stack_paragraph(current, ant, None, w, f32::INFINITY, &mut v);
             v.retain(|z| !z.floating);
             if k > 0 && !current.prop.keep_next {
-                return h + v.iter().take(2).map(|z| z.height).sum::<f32>();
+                // Of three lines, two do not stay without the third; and the space under the last
+                // one is not needed.
+                let all = v.len() < 3 || v.len() == 3 && current.prop.widow_control;
+                let under = if all { spaces(current, ant, None, self.doc.add_spacing).1 } else { 0. };
+                let n = if all { 3 } else { 2 }.min(v.len());
+                return h + v[..n].iter().map(|z| z.height).sum::<f32>() - under - v[n - 1].lead;
             }
             h += v.iter().map(|z| z.height).sum::<f32>();
         }
@@ -1042,7 +1116,17 @@ impl<'a> Engine<'a> {
                     ant = Some(p);
                 }
                 Block::Table(t) => {
+                    // Like the space of two paragraphs, it is added or only the larger one stays.
+                    let [mut above, mut below] = t.space;
+                    if !self.doc.add_spacing {
+                        above = (above - ant.map_or(0., |p| p.prop.after)).max(0.);
+                        below = (below - if let Some(Block::Paragraph(q)) = b.get(i + 1) { q.prop.before } else { 0. }).max(0.);
+                    }
+                    if !self.is_blank {
+                        self.y += above;
+                    }
                     self.table(t);
+                    self.y += below;
                     ant = None;
                 }
             }
@@ -1273,10 +1357,11 @@ impl<'a> Engine<'a> {
     }
 
     /// Joins the layers of a page and adds header, footer and notes.
-    fn close(&mut self, p: PageState, provisional: bool) -> Page {
+    fn close(&mut self, mut p: PageState, provisional: bool) -> Page {
         self.in_body = false;
         let s = &self.doc.sections[p.sec];
         self.page_num = number(p.num, &s.page_num_format);
+        self.closing = self.doc.shows_headings.then(|| (p.headings.clone(), p.earlier.clone()));
         let w = s.width - s.margin[1] - s.margin[3];
         let mut d = DrawList::default();
         if let Some(color) = self.doc.background.filter(|c| *c != 0xFFFFFF) {
@@ -1296,6 +1381,7 @@ impl<'a> Engine<'a> {
             texts.put(layer, s.margin[3], y);
         }
         d.put(texts, 0., 0.);
+        crate::depth::sort(&p.layers, &mut p.behind, &mut p.in_front);
         d.put(p.behind, 0., 0.);
         // Vertical margin of the section: only for single pages, such as covers.
         let mut down = 0.;

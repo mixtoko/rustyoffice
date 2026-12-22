@@ -44,7 +44,7 @@ impl Editor {
     /// Dashes and heads of the line of a shape, as its file says them (`DASHES`, `ARROWHEADS`).
     pub fn line_marks(&mut self, i: usize, id: u32) -> Option<(&'static str, [&'static str; 2])> {
         let x = self.xml(i).ok()?;
-        let mut f = tree_of(&x.0.root)?.elems().find(|e| e.id == id)?.clone();
+        let mut f = scoped(&x.0)?.elems().find(|e| e.id == id)?.clone();
         let s = sites_mut(&mut f).into_iter().next()?;
         let ln = s.child("spPr").and_then(|p| p.child("ln"));
         let known = |t: &[(&'static str, &'static str)], v: Option<String>| t.iter().find(|x| Some(x.1) == v.as_deref()).map(|x| x.1);

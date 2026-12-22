@@ -64,7 +64,7 @@ impl Editor {
         }
         self.make(None, |e| {
             let x = e.touch(i)?;
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let at: Vec<usize> = t.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(f) if ids.contains(&f.id))).map(|x| x.0).collect();
             for k in 0..at.len() / 2 {
                 t.children.swap(at[k], at[at.len() - 1 - k]);
@@ -75,7 +75,7 @@ impl Editor {
     /// Name, title and description of a shape.
     pub fn labels(&mut self, i: usize, id: u32) -> Option<[String; 3]> {
         let x = self.xml(i).ok()?;
-        let f = tree_of(&x.0.root)?.elems().find(|e| e.id == id)?;
+        let f = scoped(&x.0)?.elems().find(|e| e.id == id)?;
         let c = f.elems().find(|e| e.local().starts_with("nv"))?.child("cNvPr")?;
         Some(["name", "title", "descr"].map(|k| c.attr(k).unwrap_or_default()))
     }

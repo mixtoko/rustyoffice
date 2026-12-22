@@ -30,6 +30,8 @@ pub(super) enum Cmd {
     Form(forms::Op),
     Mail,
     FindFormat,
+    /// The look that replaced text gets.
+    NewFormat,
     Qr,
     Fontwork,
 }
@@ -46,6 +48,8 @@ pub(super) struct State {
     pub zoom: zoom::State,
     /// What the find bar looks for has to look like this.
     pub format: search::Format,
+    /// What is replaced in a text ends up looking like this.
+    pub new_format: search::Format,
     slide_looks: find_format::SlideLooks,
     /// Editing without bars, on the whole screen.
     pub full: bool,
@@ -84,6 +88,7 @@ impl App {
             Cmd::Form(o) => self.form_op(o),
             Cmd::Mail => self.send_by_mail(),
             Cmd::FindFormat => self.ask_find_format(),
+            Cmd::NewFormat => self.ask_new_format(),
             Cmd::Qr => self.ask_qr(),
             Cmd::Fontwork => self.ask_fontwork(),
         }
@@ -104,7 +109,8 @@ impl App {
     fn shared_view_menu(&mut self) {
         let own = self.areas.iter().find(|z| z.1 == Action::Shared(Cmd::ViewMenu)).map(|z| z.0);
         let (x, y) = own.map_or(self.menu_pos, |c| (c[0], c[1] + c[3] + 1.));
-        let v = self.view_options();
+        let mut v = self.sheet_view_options();
+        v.extend(self.view_options());
         self.open_menu(x, y, v);
     }
     pub(super) fn shared_event(&mut self, m: Message) {

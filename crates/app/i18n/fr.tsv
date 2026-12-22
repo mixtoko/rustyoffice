@@ -362,7 +362,6 @@ Hoja desprotegida	Feuille non protégée
 Hoja protegida: las celdas bloqueadas no se pueden cambiar	Feuille protégée : les cellules verrouillées ne peuvent pas être modifiées
 Incremento  	Incrément  
 Juntar los separadores seguidos	Fusionner les séparateurs
-La copia no lleva gráficos, imágenes, comentarios ni tablas	La copie n'inclut ni diagrammes, ni images, ni commentaires, ni tableaux
 La primera fila es el encabezado	La plage contient des étiquettes de colonne
 Lineal	Linéaire
 Lo de la derecha de la columna se sobrescribe.	Ce qui se trouve à droite de la colonne est écrasé.
@@ -1427,7 +1426,7 @@ Opciones	Options
 Idioma	Langue
 Añadir o cambiar	Ajouter ou modifier
 Restaurar la tabla	Restaurer le tableau
-Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Liens et complétion : RustyWriter uniquement. Gras et souligné : Writer et Impress.
+Las direcciones, el completado y las listas son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Liens, complétion et listes : RustyWriter uniquement. Gras et souligné : Writer et Impress.
 Poner en mayúscula la primera letra de cada frase	Mettre une majuscule en début de phrase
 Corregir DOs MAyúsculas iniciales	COrriger la 2e majuscule en DÉbut de mot
 Usar la tabla de reemplazo	Utiliser la table de remplacement
@@ -3406,6 +3405,116 @@ Pon el cursor dentro de una tabla	Placez le curseur dans un tableau
 Rango	Plage
 Total de «{}»	Total de « {} »
 Gráfico dinámico	Graphique croisé dynamique
+Más órdenes de celdas	Autres commandes de cellules
+1 celda no cumple su validación: está seleccionada	1 cellule ne respecte pas sa validation : elle est sélectionnée
+1 fórmula convertida en valor	1 formule convertie en valeur
+Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Certains éléments ne sont pas venus avec les feuilles : graphiques, images, tableaux ou formules utilisant d’autres feuilles de ce classeur (leur résultat est venu)
+Borrar parte del contenido…	Effacer une partie du contenu…
+Con decimales	Avec décimales
+Con la columna de la derecha	Avec la colonne de droite
+Con la columna de la izquierda	Avec la colonne de gauche
+Con la fila de abajo	Avec la ligne du bas
+Con la fila de arriba	Avec la ligne du haut
+Con sus fórmulas y formatos, detrás de la hoja actual.	Avec leurs formules et formats, après la feuille active.
+Convertir fórmulas en valores	Convertir les formules en valeurs
+Crear nombres con los títulos	Créer des noms à partir des titres
+Crear nombres con los títulos…	Créer des noms à partir des titres…
+Desordenar las filas	Mélanger les lignes
+Destacar valores	Mise en évidence des valeurs
+Distribución normal	Loi normale
+Eliminar todos los comentarios	Supprimer tous les commentaires
+Encabezados de filas y columnas	En-têtes de lignes et de colonnes
+Enteros	Entiers
+Fechas y horas	Dates et heures
+Formatos	Formats
+Fórmulas	Formules
+La hoja no tiene validación de datos	La feuille n’a pas de validation des données
+Las primeras {} celdas que no cumplen su validación están seleccionadas	Les {} premières cellules qui ne respectent pas leur validation sont sélectionnées
+Líneas de la cuadrícula	Grille
+Mostrar todos los comentarios	Afficher tous les commentaires
+No hay fórmulas en la selección	Il n’y a pas de formules dans la sélection
+Nombres creados: {}	Noms créés : {}
+Números al azar	Nombres aléatoires
+Números al azar…	Nombres aléatoires…
+Ocultar todos los comentarios	Masquer tous les commentaires
+Se escriben como valores: no cambian al recalcular.	Ils sont écrits comme valeurs : ils ne changent pas au recalcul.
+Selecciona varias filas con datos	Sélectionnez plusieurs lignes avec des données
+Seleccionar los datos no válidos	Sélectionner les données non valides
+Son demasiadas celdas: no se han podido mirar todas	Il y a trop de cellules : toutes n’ont pas pu être vérifiées
+Todas las hojas	Toutes les feuilles
+Todos los datos cumplen su validación	Toutes les données respectent leur validation
+Vacío: todos	Vide : toutes
+Valores cero	Valeurs zéro
+{} celdas no cumplen su validación: están seleccionadas	{} cellules ne respectent pas leur validation : elles sont sélectionnées
+{} fórmulas convertidas en valores	{} formules converties en valeurs
+Cuántas	Combien
+De 0 a 1	De 0 à 1
+Factor de suavizado	Facteur de lissage
+Muestra de las filas	Échantillon des lignes
+Prueba ji cuadrado de independencia	Test du khi-deux d’indépendance
+Prueba z de dos medias	Test z de deux moyennes
+Se toma	On prend
+Suavizado exponencial	Lissage exponentiel
+Una cantidad al azar	Un nombre au hasard
+Una de cada tantas	Une ligne sur tant
+Vacío: la de los datos	Vide : celle des données
+Varianza de la primera	Variance de la première
+Varianza de la segunda	Variance de la seconde
+Insertar hojas de un archivo…	Insérer des feuilles d’un fichier…
+La copia no lleva las tablas, las segmentaciones ni los controles	La copie n’inclut pas les tableaux, les segments ni les contrôles
+Centrar en la página a lo alto	Centrer verticalement sur la page
+Centrar en la página a lo ancho	Centrer horizontalement sur la page
+Hacia abajo y luego a la derecha	Vers le bas, puis à droite
+Hacia la derecha y luego abajo	Vers la droite, puis en bas
+Imprimir los encabezados de filas y columnas	Imprimer les en-têtes de lignes et de colonnes
+Número de la primera página	Numéro de la première page
+Orden de las páginas	Ordre des pages
+vacío: la que siga	vide : celle qui suit
+Insertar hojas de un archivo	Insérer des feuilles d’un fichier
+Insertar un nombre…	Insérer un nom…
+El libro no tiene nombres	Le classeur n’a pas de noms
+Bajar el párrafo	Déplacer le paragraphe vers le bas
+Ir a la página	Aller à la page
+Subir el párrafo	Déplacer le paragraphe vers le haut
+Formato del texto reemplazado	Format du texte remplacé
+Actualizar desde la selección	Actualiser d’après la sélection
+Aceptar y pasar al siguiente	Accepter et passer au suivant
+Rechazar y pasar al siguiente	Rejeter et passer au suivant
+Ancho óptimo de las columnas	Largeur optimale des colonnes
+Caracteres	Caractères
+Caracteres sin espacios	Caractères, espaces non compris
+Contar palabras	Statistiques
+Contar palabras…	Statistiques…
+Distinguir mayúsculas	Respecter la casse
+Dónde	Où
+El del documento	Celle du document
+Escribe un número de 1 a {}	Saisissez un nombre de 1 à {}
+Esta imagen no se puede guardar	Cette image ne peut pas être enregistrée
+Esta imagen no se puede voltear	Cette image ne peut pas être retournée
+Fila	Ligne
+Guardado en {}	Enregistré dans {}
+Guardar imagen…	Enregistrer l’image…
+Idioma del texto elegido…	Langue du texte sélectionné…
+Insertar filas o columnas	Insérer des lignes ou des colonnes
+Insertar varias filas o columnas…	Insérer plusieurs lignes ou colonnes…
+Ir a la página (de 1 a {})	Aller à la page (de 1 à {})
+Ir a la página…	Aller à la page…
+Línea horizontal	Ligne horizontale
+Menos espacio entre párrafos	Diminuer l’espacement entre paragraphes
+Más espacio entre párrafos	Augmenter l’espacement entre paragraphes
+Ninguno (no revisar)	Aucune (ne pas vérifier)
+Orden ▸	Disposition ▸
+Ordenar párrafos	Trier les paragraphes
+Ordenar párrafos…	Trier les paragraphes…
+Palabras	Mots
+Por los números del principio	Selon les nombres en début de ligne
+Párrafos	Paragraphes
+Reemplazar imagen…	Remplacer l’image…
+Seleccionar ▸	Sélectionner ▸
+Ver los comentarios	Afficher les commentaires
+imagen	image
+tecla::Arriba	Haut
+tecla::Abajo	Bas
 Línea…	Ligne…
 Calidad (1 a 100)	Qualité (1 à 100)
 Esta página	Cette page
@@ -3495,3 +3604,14 @@ De derecha a izquierda	De droite à gauche
 Hoja de derecha a izquierda	Feuille de droite à gauche
 Hoja de izquierda a derecha	Feuille de gauche à droite
 Dirección del texto	Orientation du texte
+Entrar en el grupo	Entrer dans le groupe
+Salir del grupo	Quitter le groupe
+Delante de un objeto…	Devant un objet…
+Detrás de un objeto…	Derrière un objet…
+Pulsa el otro objeto; Esc para dejarlo	Cliquez sur l'autre objet ; Échap pour annuler
+Distancia de la rejilla…	Espacement de la grille…
+Rejilla	Grille
+Distancia entre puntos (cm)	Distance entre les points (cm)
+Dividir en líneas	Diviser en lignes
+Conectar líneas	Relier les lignes
+Imagen	Image

@@ -277,7 +277,6 @@ El archivo no es una presentación de PowerPoint.	Il file non è una presentazio
 alguna diapositiva está dañada y sale vacía	una diapositiva è danneggiata e risulta vuota
 las tramas de relleno se ven como color liso	i riempimenti a trama vengono mostrati come colore pieno
 hay demasiadas formas	ci sono troppe forme
-los grupos girados salen sin girar	i gruppi ruotati risultano non ruotati
 la tinta dibujada a mano no se convierte	l'inchiostro disegnato a mano non viene convertito
 alguna imagen enlazada o dañada no se convierte	un'immagine collegata o danneggiata non viene convertita
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	i video e i suoni collegati fuori dal file restano un'immagine fissa
@@ -876,6 +875,36 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	Una tabella non 
 Ya hay una tabla o un nombre que se llama así	C'è già una tabella o un nome che si chiama così
 La tabla dinámica no tiene ningún valor que dibujar	La tabella pivot non ha valori da rappresentare
 La tabla dinámica no tiene nombre	La tabella pivot non ha nome
+El factor va de 0 a 1	Il fattore va da 0 a 1
+El periodo va de 1 a la cantidad de filas	Il periodo va da 1 al numero di righe
+Estadístico z	Statistica z
+Ji cuadrado crítico al 5 %	Chi quadrato critico al 5 %
+La muestra tiene que ser más pequeña que los datos	Il campione deve essere più piccolo dei dati
+Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	I conteggi non possono essere negativi, e ogni riga e colonna deve averne
+Prueba ji cuadrado de independencia	Test chi quadrato di indipendenza
+Prueba z de dos medias	Test z di due medie
+z crítico de dos colas al 5 %	z critico a due code al 5 %
+z crítico de una cola al 5 %	z critico a una coda al 5 %
+El número de la primera página va de 1 a 9999	Il numero della prima pagina va da 1 a 9999
+Hay celdas con letras de varios formatos: no se cambian aquí	Ci sono celle con lettere in più formati: qui non si modificano
+Hay fórmulas que no se han podido calcular	Alcune formule non si sono potute calcolare
+La hoja no tiene comentarios	Il foglio non ha commenti
+No hay títulos que sirvan de nombre	Non ci sono titoli utilizzabili come nomi
+Selecciona los datos junto con sus títulos	Seleziona i dati insieme ai loro titoli
+Son demasiados comentarios de una vez	I commenti sono troppi in una volta
+Son demasiados nombres de una vez	I nomi sono troppi in una volta
+Esa hoja no se ha podido leer entera	Non è stato possibile leggere tutto quel foglio
+Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	Le due cartelle contano le date da giorni diversi: non si possono unire
+La hoja tiene una tabla dinámica: no se puede duplicar	Il foglio ha una tabella pivot: non si può duplicare
+las celdas elegidas no forman un rectángulo	le celle selezionate non formano un rettangolo
+lo copiado tiene más columnas de las que quedan en la tabla	il contenuto copiato ha più colonne di quelle rimaste nella tabella
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	un oggetto in linea con il testo non copre gli altri: cambia prima la disposizione del testo
+ahí cambia la sección: no se puede mover al otro lado	lì cambia la sezione: non si può spostare oltre
+elige los párrafos que quieres ordenar	seleziona i paragrafi da ordinare
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	seleziona paragrafi consecutivi, nella stessa cella o casella di testo
+elige solo párrafos, sin tablas	seleziona solo paragrafi, senza tabelle
+tras una tabla tiene que quedar un párrafo	dopo una tabella deve esserci un paragrafo
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Inizia un elenco con “- ” o “1. ” e traccia una linea con “---”
 esta forma no tiene puntos de ajuste	questa forma non ha punti di regolazione
 Ese gráfico ya no existe	Questo grafico non esiste più
 Ese tipo de gráfico no vale para una tabla dinámica	Questo tipo di grafico non è adatto a una tabella pivot
@@ -895,3 +924,8 @@ La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	La tabella h
 el número va de 0 a 9999	il numero va da 0 a 9999
 Número total de diapositivas	Numero totale di diapositive
 eso no es un archivo	quello non è un file
+las formas de un grupo no se animan por separado	le forme di un gruppo non si animano separatamente
+la forma tiene texto: quítalo antes de dividirla	la forma contiene testo: rimuovilo prima di dividerla
+no hay nada que dividir: elige una línea o una forma con varios lados	niente da dividere: scegli una linea o una forma con più lati
+elige dos líneas abiertas o más	scegli due o più linee aperte
+elige otro objeto	scegli un altro oggetto

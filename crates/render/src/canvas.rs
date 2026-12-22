@@ -124,7 +124,7 @@ impl<'a> Canvas<'a> {
         let chunk = match p {
             Dash::Solid => 0.,
             Dash::Points => g.max(1.),
-            Dash::Dashed => g * 3.,
+            Dash::Dashed | Dash::Pattern(_) => g * 3.,
         };
         if dx == 0. || dy == 0. {
             // Lines aligned with the pixels: sharp.
@@ -401,13 +401,20 @@ pub fn recolor(b: &[u8], table: &[Color; 256]) -> Option<Vec<u8>> {
 
 /// Image turned a quarter of a turn, as JPEG if it was one (photos) and PNG otherwise.
 pub fn rotate_image(b: &[u8], right_side: bool) -> Option<(Vec<u8>, &'static str)> {
+    turned(b, |im| if right_side { im.rotate90() } else { im.rotate270() })
+}
+/// Image turned over, from left to right or upside down.
+pub fn flip_image(b: &[u8], upside_down: bool) -> Option<(Vec<u8>, &'static str)> {
+    turned(b, |im| if upside_down { im.flipv() } else { im.fliph() })
+}
+fn turned(b: &[u8], how: impl FnOnce(image::DynamicImage) -> image::DynamicImage) -> Option<(Vec<u8>, &'static str)> {
     let (w, h) = image_dims(b)?;
     if w as u64 * h as u64 > MAX_PIXELS {
         return None;
     }
     let jpeg = crate::image_read::format(b) == Some(image::ImageFormat::Jpeg);
     let im = crate::image_read::decode(b)?;
-    let im = if right_side { im.rotate90() } else { im.rotate270() };
+    let im = how(im);
     let mut o = vec![];
     if jpeg {
         let im = image::DynamicImage::ImageRgb8(im.into_rgb8());
@@ -512,6 +519,7 @@ impl Painter {
                     self.image(l, data, x0, y0, w, h, *clip);
                 }
                 Command::Clip { x, y, w, h } => l.push_clip(x * e + dx, y * e + dy, w * e, h * e),
+                Command::ScreenOnly(_) => {}
                 Command::EndClip => {
                     if l.stack.len() > base {
                         l.pop_clip()

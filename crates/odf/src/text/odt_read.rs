@@ -29,6 +29,8 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         l.page_zero = page_zero(&root);
         l.template = root.attr("office:mimetype").is_some_and(|m| m.ends_with("-template"));
         l.read_all(&root)?;
+        // LibreOffice opens flat files over a new document of its own, which kerns its letters.
+        l.doc.default_rp.kern.get_or_insert(true);
         return Ok(l.doc);
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
@@ -368,6 +370,9 @@ impl<'a> Reader<'a> {
                 _ => continue,
             };
             let id = e.attr("style:name").unwrap_or("").to_string();
+            if id.starts_with(super::odt_write::LABEL) {
+                continue;
+            }
             let size = self.size_of_run(&id, 0);
             let base = e.attr("style:parent-style-name").map_or(self.doc.default_rp.size.unwrap_or(12.), |p| self.size_of_run(p, 0));
             let mut pc = e.child("style:text-properties").map(|t| self.rp_of(t, base)).unwrap_or_default();
@@ -382,7 +387,10 @@ impl<'a> Reader<'a> {
                 pp.outline = Some(n.min(9));
             }
             let list = match (e.attr("style:list-style-name").filter(|s| !s.is_empty()), level, self.outline) {
-                (Some(l), _, _) => self.list_idx(l).map(|i| (i, 0)),
+                (Some(l), _, _) => {
+                    let own = e.attr("style:list-level").and_then(|n| n.parse::<u8>().ok()).or(level);
+                    self.list_idx(l).map(|i| (i, own.unwrap_or(1).clamp(1, 9) - 1))
+                }
                 (None, Some(n), Some(o)) => Some((o, n.min(9) - 1)),
                 _ => None,
             };
@@ -488,7 +496,10 @@ impl<'a> Reader<'a> {
         c.kern = a("style:letter-kerning").map(|v| v == "true");
         c.char_spacing = a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s) });
         c.scale = a("style:text-scale").and_then(|s| s.trim_end_matches('%').parse().ok());
-        if let Some(l) = a("fo:language").filter(|l| *l != "zxx" && *l != "none") {
+        if a("fo:language") == Some(NOT_CHECKED) {
+            c.lang = Some(NOT_CHECKED.into());
+        }
+        if let Some(l) = a("fo:language").filter(|l| *l != NOT_CHECKED && *l != "none") {
             c.lang = Some(match a("fo:country").filter(|p| *p != "none") {
                 Some(p) => format!("{l}-{p}"),
                 None => l.to_string(),
@@ -627,7 +638,9 @@ impl<'a> Reader<'a> {
                 }
                 _ => continue,
             }
-            if let Some(t) = x.child("style:text-properties") {
+            // The style of the number, and what the level itself says.
+            let named = x.attr("text:style-name").and_then(|n| self.style_el("text", n)).and_then(|s| s.child("style:text-properties"));
+            if let Some(t) = x.child("style:text-properties").or(named) {
                 v.pc = self.rp_of(t, 12.);
             }
             if let Some(p) = x.child("style:list-level-properties") {
@@ -1144,6 +1157,12 @@ impl<'a> Reader<'a> {
                 }
                 None => self.inline(x, ctx, o, spacing),
             },
+            "text:placeholder" => {
+                o.push(Ins::FormStart(Box::new(super::forms::placeholder(x))));
+                text(o, x.text(), ctx);
+                o.push(Ins::FormEnd);
+                *spacing = false;
+            }
             "field:fieldmark" => {
                 if let Some(f) = super::forms::from_mark(x) {
                     o.extend([Ins::FormStart(Box::new(f)), Ins::FormEnd]);
@@ -1269,6 +1288,10 @@ impl<'a> Reader<'a> {
             // The sender's details come from the user's settings, which are not the ones of
             // whoever wrote the file; LibreOffice without them shows nothing.
             n if n.starts_with("text:sender-") && x.attr("text:fixed") != Some("true") => {}
+            "text:chapter" if x.attr("text:display") == Some("name") => {
+                let level = x.attr("text:outline-level").and_then(|n| n.parse().ok()).filter(|n| (1..=9).contains(n)).unwrap_or(1);
+                field(o, Field::Chapter(level), x, ctx)
+            }
             "text:title" => field(o, Field::Title, x, ctx),
             "text:subject" => field(o, Field::Subject, x, ctx),
             "text:initial-creator" | "text:author-name" | "text:creator" => field(o, Field::Author, x, ctx),
@@ -1421,7 +1444,7 @@ impl<'a> Reader<'a> {
                 _ => WrapSide::Both,
             };
             let margin = ["fo:margin-top", "fo:margin-bottom", "fo:margin-left", "fo:margin-right"].map(|k| ga(k).or(ga("fo:margin")).and_then(length).unwrap_or(0.).max(0.));
-            Some(Anchor { x: f.attr("svg:x").and_then(length).unwrap_or(0.), y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin })
+            Some(Anchor { x: f.attr("svg:x").and_then(length).unwrap_or(0.), y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin, depth: f.attr("draw:z-index").and_then(|v| v.parse().ok()) })
         }
     }
 
@@ -1548,13 +1571,16 @@ impl<'a> Reader<'a> {
             };
             r.indent = p.attr("fo:margin-left").and_then(length).filter(|m| *m != 0.);
             r.background = p.attr("fo:background-color").and_then(hex);
+            r.space = ["fo:margin-top", "fo:margin-bottom"].map(|k| p.attr(k).or(p.attr("fo:margin")).and_then(length).unwrap_or(0.).clamp(0., 1000.));
             r.rtl = p.attr("style:writing-mode").is_some_and(|w| w.starts_with("rl"));
         }
         let break_before = ts.and_then(|p| p.attr("fo:break-before")) == Some("page");
         let mut cols: Vec<(Option<f32>, Option<f32>)> = vec![];
         let mut rows: Vec<(&'a E, bool)> = vec![];
         self.collect(t, &mut cols, &mut rows, false);
-        let total = r.width.unwrap_or(0.);
+        // A width in percent leaves the columns with only their share of it.
+        let share = ts.and_then(|p| p.attr("style:rel-width")).and_then(|w| w.trim_end_matches('%').parse::<f32>().ok()).filter(|w| *w > 0. && *w <= 100.).unwrap_or(100.);
+        let total = r.width.unwrap_or((self.page.width - self.page.margin[1] - self.page.margin[3]) * share / 100.);
         let rel_sum: f32 = cols.iter().filter_map(|c| c.1).sum();
         r.columns = cols
             .iter()

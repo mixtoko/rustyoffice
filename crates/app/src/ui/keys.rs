@@ -6,7 +6,7 @@
 use super::*;
 use super::dialog::{Act, Content, Control, Dialog, Open};
 use super::writer::Extra;
-use super::writer_layout::Am;
+use super::writer_layout::{tools::Tool, Am};
 use super::calc_cells::CellsOp;
 use ::spreadsheet::cells::Side;
 use crate::lang::Lang;
@@ -187,6 +187,9 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+Alt+F", Action::Writer(Extra::Note(false)), "Nota al pie"),
     Entry(Writer, "Ctrl+Alt+D", Action::Writer(Extra::Note(true)), "Nota al final"),
     Entry(Writer, "Ctrl+Mayús+C", Action::Writer(Extra::Track), "Control de cambios"),
+    Entry(Writer, "Ctrl+Alt+Arriba", Action::WriterLayout(Am::Tool(Tool::Move(true))), "Subir el párrafo"),
+    Entry(Writer, "Ctrl+Alt+Abajo", Action::WriterLayout(Am::Tool(Tool::Move(false))), "Bajar el párrafo"),
+    Entry(Writer, "Ctrl+G", Action::WriterLayout(Am::Tool(Tool::GoToPage)), "Ir a la página"),
     Entry(Writer, "Mayús+Intro", ELSEWHERE, "Salto de línea"),
     Entry(Writer, "Ctrl+Intro", Action::PageBreak, "Salto de página"),
     Entry(Writer, "Ctrl+Mayús+Intro", Action::Writer(Extra::ColumnBreak), "Salto de columna"),
@@ -209,6 +212,7 @@ const COMMON: &[Entry] = &[
     Entry(Sheet, "Mayús+Espacio", ELSEWHERE, "Seleccionar la fila"),
     Entry(Sheet, "Ctrl+*", ELSEWHERE, "Seleccionar los datos de alrededor"),
     Entry(Sheet, "Ctrl+`", calc_cells::order(CellsOp::Formulas), "Mostrar las fórmulas"),
+    Entry(Sheet, "Ctrl+F8", ELSEWHERE, "Destacar valores"),
     Entry(Sheet, "F9", ELSEWHERE, "Volver a calcular"),
     Entry(Sheet, "Mayús+F9", ELSEWHERE, "Rastrear precedentes"),
     Entry(Sheet, "Mayús+F5", ELSEWHERE, "Rastrear dependientes"),
@@ -227,6 +231,8 @@ const COMMON: &[Entry] = &[
     Entry(Slides, "Ctrl+D", ELSEWHERE, "Duplicar"),
     Entry(Slides, "F4", ELSEWHERE, "Posición y tamaño"),
     Entry(Slides, "F8", ELSEWHERE, "Editar puntos"),
+    Entry(Slides, "F3", ELSEWHERE, "Entrar en el grupo"),
+    Entry(Slides, "Ctrl+F3", ELSEWHERE, "Salir del grupo"),
     Entry(Slides, "Ctrl+Mayús+RePág", ELSEWHERE, "Adelante un puesto"),
     Entry(Slides, "Ctrl+Mayús+AvPág", ELSEWHERE, "Atrás un puesto"),
     Entry(Slides, "Ctrl+Alt+C", ELSEWHERE, "Comentario"),
@@ -279,6 +285,8 @@ fn is(s: &str, k: Key, m: Mods) -> bool {
         Key::Esc => key == "Esc",
         Key::PageDown => key == "AvPág",
         Key::PageUp => key == "RePág",
+        Key::Up => key == "Arriba",
+        Key::Down => key == "Abajo",
         Key::F2 => key == "F2",
         Key::F3 => key == "F3",
         Key::F4 => key == "F4",

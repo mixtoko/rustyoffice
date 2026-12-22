@@ -52,6 +52,9 @@ pub(crate) struct Line {
     pub floats: Vec<Arc<Object>>,
     /// Baseline, from the top of the line.
     pub base: f32,
+    /// What a line spacing of more than one adds under the text: the last line of a page does not
+    /// need it.
+    pub lead: f32,
 }
 
 pub fn letter_space(f: &Arc<Shape>, e: f32) -> Arc<Shape> {
@@ -338,7 +341,7 @@ impl Engine<'_> {
                     v.push(crate::formula::atom(self, e, &t.prop, c));
                 }
                 RunContent::Field(c) => {
-                    let s = c.value(&self.doc.field_data, &crate::hyphenation::language(t.prop.lang));
+                    let s = if let document::fields::LiveField::StyleRef(r) = &c.kind { self.heading_shown(c, r) } else { c.value(&self.doc.field_data, &crate::hyphenation::language(t.prop.lang)) };
                     self.text(&s, &t.prop, source, &mut v)
                 }
             }
@@ -600,7 +603,8 @@ impl Engine<'_> {
             }
             _ => line_height(&pr.line_spacing, asc, desc),
         };
-        let mut l = Line { height, brk, base, ..Default::default() };
+        let lead = if matches!(pr.line_spacing, LineRule::Multiple(m) if m > 1.) { (height - asc - desc).max(0.) } else { 0. };
+        let mut l = Line { height, brk, base, lead, ..Default::default() };
         let mut shift = moves;
         let mut changed = false;
         let nothing = {
@@ -640,6 +644,7 @@ impl Engine<'_> {
         });
         for (k, a) in at.iter().enumerate() {
             let (x, w) = visual.as_ref().map_or_else(|| place(k), |v| (v.0[k], v.1[k]));
+            let first = l.d.cmds.len();
             l.notes.extend(a.note);
             if let Some(c) = a.prop.background.filter(|_| w > 0. && k < useful.max(1)) {
                 l.d.cmds.push(Command::Rect { x, y: base - asc, w, h: asc + desc, color: c });
@@ -752,6 +757,10 @@ impl Engine<'_> {
                     }
                 }
             }
+            if a.prop.screen_only && l.d.cmds.len() > first {
+                l.d.cmds.insert(first, Command::ScreenOnly(true));
+                l.d.cmds.push(Command::ScreenOnly(false));
+            }
         }
         for (a, b, c, k) in leaders {
             let at = &v[k];
@@ -761,7 +770,7 @@ impl Engine<'_> {
                 continue;
             }
             // Aligned across lines: positions that are multiples of the step.
-            let (ia, ib) = ((a / step).ceil() as i32 + 1, (b / step).floor() as i32 - 1);
+            let (ia, ib) = ((a / step).ceil() as i32, (b / step).floor() as i32);
             let n = (ib - ia).clamp(0, 600) as usize;
             if n > 0 {
                 let f = self.f.shape_text(&at.face, &c.to_string().repeat(n));
@@ -876,7 +885,8 @@ fn line_height(i: &LineRule, asc: f32, desc: f32) -> (f32, f32) {
     let n = asc + desc;
     match i {
         LineRule::Multiple(m) => {
-            let h = n * m;
+            // In whole twips, as LibreOffice: a page of lines would add up to more than a point.
+            let h = ((n * 20.).round() * m + 0.01).floor() / 20.;
             // What is added goes under the text; what is taken off, from above.
             (h, if *m >= 1. { asc } else { h - desc * m })
         }

@@ -530,7 +530,14 @@ impl Editor {
                     }
                     Ok(r)
                 },
-                |f, pre| if touches_rows { fix_rows(f, pre, l, j, custom, &name, op) } else { Ok(f.to_string()) },
+                |f, pre, o| {
+                    if touches_rows {
+                        o.push_str(&fix_rows(f, pre, l, j, custom, &name, op)?);
+                    } else {
+                        o.push_str(f);
+                    }
+                    Ok(())
+                },
             )
             .map_err(err)?;
             r?;
@@ -590,7 +597,10 @@ impl Editor {
                     this_one = show(a) != before;
                     Ok(r)
                 },
-                |f, _| Ok(f.to_string()),
+                |f, _, o| {
+                    o.push_str(f);
+                    Ok(())
+                },
             )
             .map_err(err)?;
             r?;

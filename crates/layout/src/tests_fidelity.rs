@@ -58,7 +58,7 @@ fn justified_line_with_a_line_break_reaches_the_margin() {
 fn text_goes_round_both_sides_of_a_centred_object() {
     let text = "palabra ".repeat(120);
     let mut a = para(&text);
-    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
     a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 60., anchor: Some(anchor) })) });
     let p = build(&doc(vec![Block::Paragraph(a)]));
     let first: Vec<_> = p[0].texts.iter().filter(|t| &*t.shape.text == "palabra" && (t.y - 20.).abs() < 0.1).collect();
@@ -123,7 +123,7 @@ fn a_heading_does_not_count_the_height_of_floating_objects() {
     let mut h = para("título");
     h.prop.keep_next = true;
     v.push(Block::Paragraph(h));
-    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
     let mut a = para("texto");
     a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 100., anchor: Some(anchor) })) });
     v.push(Block::Paragraph(a));
@@ -201,7 +201,7 @@ fn table_rules_take_height() {
     let table = |b: Option<Side>| {
         let cell = |t: &str| Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(para(t))], background: None, borders: [b; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
         let rows = ["a", "b"].map(|t| Row { cells: vec![cell(t)], ..Default::default() }).to_vec();
-        let p = build(&doc(vec![Block::Table(Table { grid: vec![100.], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false }), Block::Paragraph(para("fin"))]));
+        let p = build(&doc(vec![Block::Table(Table { grid: vec![100.], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] }), Block::Paragraph(para("fin"))]));
         ["a", "b", "fin"].map(|t| word(&p[0], t).y)
     };
     let (none, thick) = (table(None), table(side(2.)));
@@ -236,7 +236,7 @@ fn turned_text_reads_along_its_box() {
     let cell = |d: &str, t: &str| Cell { turn: if d == "up" { -1 } else { (d == "down") as i8 }, blocks: vec![Block::Paragraph(para(t))], columns: 1, union: UnionV::No, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
     let build_row = |height: f32| {
         let rows = vec![Row { height, cells: vec![cell("up", "going up"), cell("down", "going down"), cell("", "as always")], ..Default::default() }];
-        build(&doc(vec![Block::Table(Table { grid: vec![60.; 3], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false }), Block::Paragraph(para("end"))]))
+        build(&doc(vec![Block::Table(Table { grid: vec![60.; 3], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] }), Block::Paragraph(para("end"))]))
     };
     let p = build_row(100.);
     let (up, up2, down, down2) = (word(&p[0], "going"), word(&p[0], "up"), p[0].texts.iter().filter(|t| &*t.shape.text == "going").nth(1).unwrap(), word(&p[0], "down"));
@@ -264,7 +264,7 @@ fn turned_cells_inside_others_take_no_longer() {
     let mut inner = vec![Block::Paragraph(para("deep"))];
     for _ in 0..24 {
         let cell = Cell { turn: 1, blocks: inner, columns: 1, union: UnionV::No, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None };
-        inner = vec![Block::Table(Table { grid: vec![60.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false }), Block::Paragraph(para("x"))];
+        inner = vec![Block::Table(Table { grid: vec![60.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] }), Block::Paragraph(para("x"))];
     }
     let time = testdir::CpuTimer::start();
     build(&doc(inner));
@@ -278,8 +278,133 @@ fn a_page_break_in_the_first_cell_goes_before_the_table() {
     first.prop.page_break_before = true;
     let cell = Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(first)], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
     let row = Row { cells: vec![cell], ..Default::default() };
-    let t = Table { grid: vec![200.], rows: vec![row], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false };
+    let t = Table { grid: vec![200.], rows: vec![row], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] };
     let p = build(&doc(vec![Block::Paragraph(para("antes")), Block::Table(t)]));
     assert_eq!(p.len(), 2);
     assert!(p[1].texts.iter().any(|x| &*x.shape.text == "celda"));
+}
+
+/// Text for the screen only is laid out like the rest, between marks that the paper leaves out.
+#[test]
+fn text_for_the_screen_keeps_its_gap_on_paper() {
+    let mut a = para("before ");
+    let hint = Arc::new(PropC { screen_only: true, ..(*a.end).clone() });
+    a.chunks.push(Run { prop: hint, content: RunContent::Text("hint".into()) });
+    push_run(&mut a, RunContent::Text(" after".into()));
+    let mut p = build(&doc(vec![Block::Paragraph(a)])).remove(0);
+    assert!(word(&p, "after").x > word(&p, "hint").x + word(&p, "hint").w);
+    let texts = |p: &Page| p.commands.iter().filter_map(|c| if let render::Command::Text { shape, .. } = c { Some(shape.text.to_string()) } else { None }).collect::<Vec<_>>();
+    assert_eq!(texts(&p), ["before", "hint", "after"]);
+    render::for_paper(&mut p.commands);
+    assert_eq!(texts(&p), ["before", "after"]);
+}
+
+/// An object with nothing beside it does not stay in a page where its paragraph does not fit.
+#[test]
+fn an_object_on_its_own_goes_with_the_text_under_it() {
+    let mut v: Vec<Block> = (0..18).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Text, Place::Offset(0.)), fitting: Wrap::TopAndBottom, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
+    let mut a = para("texto");
+    a.chunks.insert(0, Run { prop: a.end.clone(), content: RunContent::Object(Arc::new(Object { alt: String::new(), drawing: Drawing::Stub("x".into()), width: 100., height: 150., anchor: Some(anchor) })) });
+    v.push(Block::Paragraph(a));
+    let p = build(&doc(v));
+    assert_eq!(p.len(), 2);
+    assert!(p[0].objects.is_empty() && p[1].objects.len() == 1 && word(&p[1], "texto").y > 150.);
+}
+
+/// A running header shows the first heading of its page, or the last one before it.
+#[test]
+fn a_running_header_shows_the_heading_of_its_page() {
+    let heading = |t: &str| {
+        let mut p = para(t);
+        (p.prop.outline, p.prop.style) = (Some(0), "Heading1".into());
+        Block::Paragraph(p)
+    };
+    let filler = |n: usize| (0..n).map(|_| Block::Paragraph(para("x")));
+    let mut v = vec![heading("Uno")];
+    v.extend(filler(60));
+    v.extend([heading("Dos"), heading("Tres")]);
+    let mut d = doc(v);
+    d.shows_headings = true;
+    let mut h = para("");
+    let kind = document::fields::parse("STYLEREF \"Heading 1\"").unwrap();
+    h.chunks = vec![Run { prop: h.end.clone(), content: RunContent::Field(Arc::new(document::fields::Field { kind, cached: "old".into(), case: None })) }];
+    d.sections[0].headers[0] = Some(Arc::new(vec![Block::Paragraph(h)]));
+    d.sections[0].header_dist = 2.;
+    let p = build(&d);
+    assert!(p.len() > 2);
+    let top = |p: &Page| p.texts.iter().min_by(|a, b| a.y.total_cmp(&b.y)).unwrap().shape.text.to_string();
+    assert_eq!((top(&p[0]), top(&p[1])), ("Uno".into(), "Uno".into()));
+    assert_eq!(top(p.last().unwrap()), "Dos");
+    assert!(document::fields::parse("STYLEREF 1 \\n").is_none());
+}
+
+/// The space under what a heading keeps with it does not count, but the third of three lines does.
+#[test]
+fn a_heading_needs_the_lines_that_go_with_it_and_no_more() {
+    let build_with = |n: usize, text: &str, after: f32| {
+        let mut v: Vec<Block> = (0..n).map(|i| Block::Paragraph(para(&format!("l{i}")))).collect();
+        let mut h = para("título");
+        h.prop.keep_next = true;
+        let mut t = para(text);
+        (t.prop.after, t.prop.widow_control) = (after, true);
+        v.extend([Block::Paragraph(h), Block::Paragraph(t)]);
+        build(&doc(v))
+    };
+    // How many lines fit on a page, less the heading and one more.
+    let n = (1..200).take_while(|n| build_with(*n, "texto", 0.).len() == 1).count();
+    assert_eq!(build_with(n, "texto", 40.).len(), 1);
+    let three = "palabra ".repeat(100);
+    let p = build(&doc(vec![Block::Paragraph(para(&three))]));
+    let per_line = p[0].texts.iter().filter(|t| t.y == p[0].texts[0].y && &*t.shape.text == "palabra").count();
+    let p = build_with(n - 1, &"palabra ".repeat(per_line * 2 + 2), 0.);
+    assert!(p.len() == 2 && p[1].texts.iter().any(|t| &*t.shape.text == "título"), "the heading goes with its text");
+}
+
+/// The room around a table is added to that of the paragraphs, or only the larger one stays.
+#[test]
+fn a_table_keeps_the_room_around_it() {
+    let at = |space: [f32; 2], add: bool| {
+        let cell = Cell { columns: 1, union: UnionV::No, blocks: vec![Block::Paragraph(para("a"))], background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, width: None, turn: 0 };
+        let t = Table { grid: vec![100.], rows: vec![Row { cells: vec![cell], ..Default::default() }], align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space };
+        let (mut first, mut last) = (para("up"), para("fin"));
+        first.prop.after = 5.;
+        last.prop.before = 5.;
+        let mut d = doc(vec![Block::Paragraph(first), Block::Table(t), Block::Paragraph(last)]);
+        d.add_spacing = add;
+        let p = build(&d);
+        [word(&p[0], "a").y, word(&p[0], "fin").y]
+    };
+    let none = at([0.; 2], true);
+    let moved = |space, add| {
+        let v = at(space, add);
+        [0, 1].map(|k| (v[k] - none[k]).round())
+    };
+    assert_eq!((moved([6., 9.], true), moved([6., 9.], false), moved([3., 4.], false)), ([6., 15.], [1., 5.], [0., 0.]));
+}
+
+/// What a line spacing of more than one adds goes under the text: the last line of a page does
+/// not need it.
+#[test]
+fn the_last_line_of_a_page_does_not_need_its_spacing() {
+    let lines = |n: usize| {
+        let mut v = vec![];
+        for _ in 0..n {
+            let mut a = para("x");
+            a.prop.line_spacing = LineRule::Multiple(2.);
+            v.push(Block::Paragraph(a));
+        }
+        doc(v)
+    };
+    let mut d = lines(4);
+    let p = build(&d);
+    let y: Vec<f32> = p[0].texts.iter().map(|t| t.y).collect();
+    let step = y[1] - y[0];
+    assert!(((step * 20.) - (step * 20.).round()).abs() < 0.01, "whole twips: {step}");
+    // Room for three lines and the text of the fourth.
+    let s = &mut d.sections[0];
+    s.height = s.margin[0] + s.margin[2] + step * 3.6;
+    assert_eq!(build(&d).len(), 1);
+    d.sections[0].height -= step * 0.2;
+    assert_eq!(build(&d).len(), 2);
 }

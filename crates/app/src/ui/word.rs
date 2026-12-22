@@ -56,7 +56,7 @@ impl App {
         }
         let protected = "Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente";
         let before = stamp(&p.path);
-        let b = crate::formats::read(&p.path).map(|x| x.0);
+        let b = crate::formats::read_again(&p.path);
         if before.is_none() || before != p.stamp || before != stamp(&p.path) {
             self.reload();
             return Err("El archivo ha cambiado: se vuelve a leer".into());
@@ -121,6 +121,7 @@ impl App {
         }
         if a == Action::Image {
             self.prepare_word().map_err(|e| self.notify(e)).ok()?;
+            self.forget_replacing();
             return Some(WindowCommand::Image(self.tabs[self.current].id));
         }
         // Needed to know the state of the selection.
@@ -187,8 +188,12 @@ impl App {
     pub(super) fn set_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
+        let replaces = self.picture_to_replace(id);
         match super::pictures::from_file(&path, &mut self.fonts) {
             Ok(p) => {
+                if let Some(old) = replaces {
+                    return self.replace_picture(old, p);
+                }
                 self.edit_word(|e, s| e.insert_picture(s, p.bytes, p.svg, p.ext, p.size.0, p.size.1));
                 if let Some(n) = p.note {
                     self.notify(n);
@@ -227,7 +232,7 @@ impl App {
             Key::Enter if m.ctrl => self.edit_word(|e, s| e.write(s, "\u{c}", &[])),
             Key::Enter if m.shift => self.edit_word(|e, s| e.write(s, "\n", &[])),
             Key::Enter => {
-                if !self.accept_completion() {
+                if !self.accept_completion() && !self.auto_line() {
                     self.autocorrect_word("", true);
                     self.edit_word(|e, s| e.split(s));
                 }
@@ -244,7 +249,9 @@ impl App {
                 }
                 self.note_typing(&s);
                 self.in_word(|v, f| v.write(f, &s));
-                self.autocorrect(&s);
+                if !self.auto_list(&s) {
+                    self.autocorrect(&s);
+                }
                 self.note_typed();
             }
             _ => return false,
@@ -265,7 +272,11 @@ impl App {
     }
     pub(super) fn word_replace(&mut self, a: &str, all: bool) {
         let Some(de) = self.query.as_ref().map(|b| b.text.clone()) else { return };
-        let Some(n) = self.in_word(|v, f| v.replace(f, &de, a, all)) else { return };
+        let look = self.shared.new_format.clone();
+        if de.is_empty() && (self.shared.format.empty() || a.is_empty() && look.empty()) {
+            return;
+        }
+        let Some(n) = self.in_word(|v, f| v.replace(f, &de, a, &look, all)) else { return };
         if all {
             self.notify(if n == 1 { "1 cambio".into() } else { trf!("{} cambios", n) });
         } else if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {

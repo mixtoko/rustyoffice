@@ -1,5 +1,6 @@
 //! Splits a Word document into pages. Measurements in points.
 mod art;
+mod depth;
 mod bidi_line;
 mod formula;
 mod hyphenation;
@@ -114,6 +115,52 @@ impl Page {
             }
         }
         s
+    }
+}
+
+/// The pages of a document in order, laid out already or made when they are asked for: a long
+/// one never needs all of them at once.
+pub trait PageList {
+    fn len(&self) -> usize;
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+    /// Width and height, known without making the page.
+    fn size(&self, i: usize) -> Option<(f32, f32)>;
+    fn page(&self, i: usize) -> Option<std::borrow::Cow<'_, Page>>;
+    /// All of them, if they are laid out already.
+    fn ready(&self) -> Option<&[Page]> {
+        None
+    }
+    /// Pages about to be asked for, in that order: they may be made meanwhile.
+    fn go_ahead(&self, _order: Vec<usize>) {}
+}
+impl PageList for &[Page] {
+    fn len(&self) -> usize {
+        <[Page]>::len(self)
+    }
+    fn size(&self, i: usize) -> Option<(f32, f32)> {
+        self.get(i).map(|p| (p.width, p.height))
+    }
+    fn page(&self, i: usize) -> Option<std::borrow::Cow<'_, Page>> {
+        self.get(i).map(std::borrow::Cow::Borrowed)
+    }
+    fn ready(&self) -> Option<&[Page]> {
+        Some(self)
+    }
+}
+impl PageList for Vec<Page> {
+    fn len(&self) -> usize {
+        self.as_slice().len()
+    }
+    fn size(&self, i: usize) -> Option<(f32, f32)> {
+        self.get(i).map(|p| (p.width, p.height))
+    }
+    fn page(&self, i: usize) -> Option<std::borrow::Cow<'_, Page>> {
+        self.get(i).map(std::borrow::Cow::Borrowed)
+    }
+    fn ready(&self) -> Option<&[Page]> {
+        Some(self)
     }
 }
 

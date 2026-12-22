@@ -278,9 +278,11 @@ impl App {
                     rule(),
                     op("Nuevo comentario…", "Ctrl+Alt+C", f(Extra::Comment)),
                 ];
+                v.splice(5..5, Self::next_change_options());
                 if let Some(i) = self.current_comment() {
                     v.extend([op("Responder al comentario…", "", f(Extra::Reply(i))), op("Editar el comentario…", "", f(Extra::EditComment(i))), op("Resolver o reabrir", "", f(Extra::Resolve(i))), op("Eliminar el comentario", "", f(Extra::DeleteComment(i)))]);
                 }
+                v.extend(self.comment_options());
                 v
             }
             Extra::FieldsMenu => {

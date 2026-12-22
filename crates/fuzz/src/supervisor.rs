@@ -24,8 +24,8 @@ static PEAK: AtomicUsize = AtomicUsize::new(0);
 /// Bytes the heap may hold; 0 is no limit.
 static LIMIT: AtomicUsize = AtomicUsize::new(0);
 static OVER: AtomicBool = AtomicBool::new(false);
-/// An input whose heap goes beyond this is reported (and kept) as heavy.
-const HEAVY: usize = 256 << 20;
+/// MB of heap from which an input is reported (and kept) as heavy, unless `--heavy-mb` says.
+const HEAVY_MB: usize = 256;
 
 extern "C" {
     fn write(fd: i32, buf: *const std::ffi::c_void, count: usize) -> isize;
@@ -114,17 +114,18 @@ struct Options {
     work: PathBuf,
     hang: u64,
     mem_mb: usize,
+    heavy_mb: usize,
     child: bool,
     replay: Vec<PathBuf>,
     check_seeds: bool,
 }
 
-const USAGE: &str = "usage: fuzz TARGET [--seconds N] [--seed S] [--iterations N] [--work DIR] [--hang SECONDS (5; 30 for encryption and signatures)] [--mem-mb MB]\n       fuzz TARGET --replay FILE...\n       fuzz TARGET --check-seeds\ntargets: svg encryption slides sheets docx binary plain metafile odf pdf signatures";
+const USAGE: &str = "usage: fuzz TARGET [--seconds N] [--seed S] [--iterations N] [--work DIR] [--hang SECONDS (5; 30 for encryption and signatures)] [--mem-mb MB] [--heavy-mb MB]\n       fuzz TARGET --replay FILE...\n       fuzz TARGET --check-seeds\ntargets: svg encryption slides sheets docx binary plain metafile odf pdf signatures";
 
 fn options() -> Result<Options, String> {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let target = a.first().and_then(|t| Target::from_name(t)).ok_or(USAGE)?;
-    let mut o = Options { target, seconds: 60, seed: None, iterations: None, work: PathBuf::from("target/fuzz"), hang: target.hang_secs(), mem_mb: 2048, child: false, replay: vec![], check_seeds: false };
+    let mut o = Options { target, seconds: 60, seed: None, iterations: None, work: PathBuf::from("target/fuzz"), hang: target.hang_secs(), mem_mb: 2048, heavy_mb: HEAVY_MB, child: false, replay: vec![], check_seeds: false };
     let mut i = 1;
     let num = |i: usize| a.get(i).and_then(|v| v.parse::<u64>().ok()).ok_or(format!("{} needs a number\n{USAGE}", a[i - 1]));
     while i < a.len() {
@@ -134,6 +135,7 @@ fn options() -> Result<Options, String> {
             "--iterations" => o.iterations = Some(num(i + 1)?),
             "--hang" => o.hang = num(i + 1)?.max(1),
             "--mem-mb" => o.mem_mb = num(i + 1)? as usize,
+            "--heavy-mb" => o.heavy_mb = num(i + 1)? as usize,
             "--work" => o.work = a.get(i + 1).map(PathBuf::from).ok_or(USAGE)?,
             "--child" => {
                 o.child = true;
@@ -331,7 +333,7 @@ fn child(o: &Options) -> ExitCode {
     let deadline = start + Duration::from_secs(o.seconds);
     let (mut accepted, mut panics) = (0u64, 0u64);
     // Heap of the heaviest input so far, and of the whole run.
-    let (mut heaviest, mut peak) = (HEAVY, 0usize);
+    let (mut heaviest, mut peak) = (o.heavy_mb << 20, 0usize);
     let mut last = Instant::now();
     let mut it = 0u64;
     let write_stats = |it: u64, accepted: u64, panics: u64, secs: f64| {
@@ -423,7 +425,7 @@ fn supervise(o: &Options) -> ExitCode {
         let _ = std::fs::remove_file(&stats);
         let mut c = Command::new(&exe);
         c.arg(name).args(["--child", "--seed", &seed.to_string(), "--seconds", &left.max(1).to_string(), "--work"]).arg(&o.work);
-        c.args(["--hang", &o.hang.to_string(), "--mem-mb", &o.mem_mb.to_string()]);
+        c.args(["--hang", &o.hang.to_string(), "--mem-mb", &o.mem_mb.to_string(), "--heavy-mb", &o.heavy_mb.to_string()]);
         if let Some(n) = o.iterations {
             c.args(["--iterations", &n.to_string()]);
         }

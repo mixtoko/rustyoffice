@@ -172,11 +172,6 @@ impl<'a> Ctx<'a> {
     }
     fn if_elements(&self, a: &[Expr]) -> Result<Mat, u8> {
         let test = self.matrix(&a[0])?;
-        let truth = |v: &Value| match v {
-            Error(e) => Err(*e),
-            Txt(_) => Err(VALUE),
-            v => Ok(v.as_bool()),
-        };
         // A single condition only computes its branch, as in a cell.
         if test.v.len() == 1 {
             return match (truth(&test.v[0])?, a.get(2)) {
@@ -197,11 +192,7 @@ impl<'a> Ctx<'a> {
     }
     /// CHOOSE, SWITCH and IFS with a single choice: the whole of what they choose.
     fn branch(&self, n: &str, a: &[Expr]) -> Result<Mat, u8> {
-        let truth = |e: &Expr| match self.eval(e) {
-            Error(e) => Err(e),
-            Txt(_) => Err(VALUE),
-            v => Ok(v.as_bool()),
-        };
+        let truth = |e: &Expr| truth(&self.eval(e));
         match n {
             "CHOOSE" => {
                 let i = self.number(&self.eval(&a[0]))?.trunc();

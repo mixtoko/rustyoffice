@@ -362,7 +362,6 @@ Hoja desprotegida	Full desprotegit
 Hoja protegida: las celdas bloqueadas no se pueden cambiar	Full protegit: les cel·les blocades no es poden canviar
 Incremento  	Increment  
 Juntar los separadores seguidos	Fusiona els delimitadors
-La copia no lleva gráficos, imágenes, comentarios ni tablas	La còpia no inclou diagrames, imatges, comentaris ni taules
 La primera fila es el encabezado	L'interval conté etiquetes de columna
 Lineal	Lineal
 Lo de la derecha de la columna se sobrescribe.	El que hi hagi a la dreta de la columna se sobreescriu.
@@ -1427,7 +1426,7 @@ Opciones	Opcions
 Idioma	Llengua
 Añadir o cambiar	Afegeix o canvia
 Restaurar la tabla	Restaura la taula
-Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Enllaços i compleció: només RustyWriter. Negreta i subratllat: Writer i Impress.
+Las direcciones, el completado y las listas son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Enllaços, compleció i llistes: només RustyWriter. Negreta i subratllat: Writer i Impress.
 Poner en mayúscula la primera letra de cada frase	Posa en majúscula la primera lletra de cada frase
 Corregir DOs MAyúsculas iniciales	Corregeix DUes MAjúscules inicials
 Usar la tabla de reemplazo	Utilitza la taula de reemplaçament
@@ -3406,6 +3405,116 @@ Pon el cursor dentro de una tabla	Posa el cursor dins d'una taula
 Rango	Interval
 Total de «{}»	Total de «{}»
 Gráfico dinámico	Gràfic dinàmic
+Más órdenes de celdas	Més ordres de cel·les
+1 celda no cumple su validación: está seleccionada	1 cel·la no compleix la seva validació: està seleccionada
+1 fórmula convertida en valor	1 fórmula convertida en valor
+Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Alguna cosa no ha vingut amb els fulls: gràfics, imatges, taules o fórmules que fan servir altres fulls d’aquell llibre (en ve el resultat)
+Borrar parte del contenido…	Esborra part del contingut…
+Con decimales	Amb decimals
+Con la columna de la derecha	Amb la columna de la dreta
+Con la columna de la izquierda	Amb la columna de l’esquerra
+Con la fila de abajo	Amb la fila de sota
+Con la fila de arriba	Amb la fila de dalt
+Con sus fórmulas y formatos, detrás de la hoja actual.	Amb les seves fórmules i formats, darrere del full actual.
+Convertir fórmulas en valores	Converteix les fórmules en valors
+Crear nombres con los títulos	Crea noms amb els títols
+Crear nombres con los títulos…	Crea noms amb els títols…
+Desordenar las filas	Desordena les files
+Destacar valores	Destaca els valors
+Distribución normal	Distribució normal
+Eliminar todos los comentarios	Suprimeix tots els comentaris
+Encabezados de filas y columnas	Capçaleres de files i columnes
+Enteros	Enters
+Fechas y horas	Dates i hores
+Formatos	Formats
+Fórmulas	Fórmules
+La hoja no tiene validación de datos	El full no té validació de dades
+Las primeras {} celdas que no cumplen su validación están seleccionadas	Les primeres {} cel·les que no compleixen la seva validació estan seleccionades
+Líneas de la cuadrícula	Línies de la graella
+Mostrar todos los comentarios	Mostra tots els comentaris
+No hay fórmulas en la selección	No hi ha fórmules a la selecció
+Nombres creados: {}	Noms creats: {}
+Números al azar	Nombres a l’atzar
+Números al azar…	Nombres a l’atzar…
+Ocultar todos los comentarios	Amaga tots els comentaris
+Se escriben como valores: no cambian al recalcular.	S’escriuen com a valors: no canvien en recalcular.
+Selecciona varias filas con datos	Selecciona diverses files amb dades
+Seleccionar los datos no válidos	Selecciona les dades no vàlides
+Son demasiadas celdas: no se han podido mirar todas	Són massa cel·les: no s’han pogut mirar totes
+Todas las hojas	Tots els fulls
+Todos los datos cumplen su validación	Totes les dades compleixen la seva validació
+Vacío: todos	Buit: tots
+Valores cero	Valors zero
+{} celdas no cumplen su validación: están seleccionadas	{} cel·les no compleixen la seva validació: estan seleccionades
+{} fórmulas convertidas en valores	{} fórmules convertides en valors
+Cuántas	Quantes
+De 0 a 1	De 0 a 1
+Factor de suavizado	Factor de suavització
+Muestra de las filas	Mostra de les files
+Prueba ji cuadrado de independencia	Prova khi quadrat d’independència
+Prueba z de dos medias	Prova z de dues mitjanes
+Se toma	Es pren
+Suavizado exponencial	Suavitzat exponencial
+Una cantidad al azar	Una quantitat a l’atzar
+Una de cada tantas	Una de cada tantes
+Vacío: la de los datos	Buit: la de les dades
+Varianza de la primera	Variància de la primera
+Varianza de la segunda	Variància de la segona
+Insertar hojas de un archivo…	Insereix fulls d’un fitxer…
+La copia no lleva las tablas, las segmentaciones ni los controles	La còpia no inclou les taules, les segmentacions ni els controls
+Centrar en la página a lo alto	Centra verticalment a la pàgina
+Centrar en la página a lo ancho	Centra horitzontalment a la pàgina
+Hacia abajo y luego a la derecha	Cap avall i després a la dreta
+Hacia la derecha y luego abajo	Cap a la dreta i després avall
+Imprimir los encabezados de filas y columnas	Imprimeix les capçaleres de files i columnes
+Número de la primera página	Número de la primera pàgina
+Orden de las páginas	Ordre de les pàgines
+vacío: la que siga	buit: la que segueixi
+Insertar hojas de un archivo	Insereix fulls d’un fitxer
+Insertar un nombre…	Insereix un nom…
+El libro no tiene nombres	El llibre no té noms
+Bajar el párrafo	Baixa el paràgraf
+Ir a la página	Vés a la pàgina
+Subir el párrafo	Puja el paràgraf
+Formato del texto reemplazado	Format del text reemplaçat
+Actualizar desde la selección	Actualitza a partir de la selecció
+Aceptar y pasar al siguiente	Accepta i vés al següent
+Rechazar y pasar al siguiente	Rebutja i vés al següent
+Ancho óptimo de las columnas	Amplada òptima de les columnes
+Caracteres	Caràcters
+Caracteres sin espacios	Caràcters sense espais
+Contar palabras	Recompte de paraules
+Contar palabras…	Recompte de paraules…
+Distinguir mayúsculas	Distingeix les majúscules
+Dónde	On
+El del documento	El del document
+Escribe un número de 1 a {}	Escriu un nombre de l’1 al {}
+Esta imagen no se puede guardar	Aquesta imatge no es pot desar
+Esta imagen no se puede voltear	Aquesta imatge no es pot capgirar
+Fila	Fila
+Guardado en {}	Desat a {}
+Guardar imagen…	Desa la imatge…
+Idioma del texto elegido…	Llengua del text seleccionat…
+Insertar filas o columnas	Insereix files o columnes
+Insertar varias filas o columnas…	Insereix diverses files o columnes…
+Ir a la página (de 1 a {})	Vés a la pàgina (de l’1 al {})
+Ir a la página…	Vés a la pàgina…
+Línea horizontal	Línia horitzontal
+Menos espacio entre párrafos	Redueix l’espai entre paràgrafs
+Más espacio entre párrafos	Augmenta l’espai entre paràgrafs
+Ninguno (no revisar)	Cap (no revisis)
+Orden ▸	Ordena ▸
+Ordenar párrafos	Ordena els paràgrafs
+Ordenar párrafos…	Ordena els paràgrafs…
+Palabras	Paraules
+Por los números del principio	Pels nombres inicials
+Párrafos	Paràgrafs
+Reemplazar imagen…	Reemplaça la imatge…
+Seleccionar ▸	Selecciona ▸
+Ver los comentarios	Mostra els comentaris
+imagen	imatge
+tecla::Arriba	Amunt
+tecla::Abajo	Avall
 Línea…	Línia…
 Calidad (1 a 100)	Qualitat (1 a 100)
 Esta página	Aquesta pàgina
@@ -3495,3 +3604,14 @@ De derecha a izquierda	De dreta a esquerra
 Hoja de derecha a izquierda	Full de dreta a esquerra
 Hoja de izquierda a derecha	Full d'esquerra a dreta
 Dirección del texto	Direcció del text
+Entrar en el grupo	Entra al grup
+Salir del grupo	Surt del grup
+Delante de un objeto…	Davant d'un objecte…
+Detrás de un objeto…	Darrere d'un objecte…
+Pulsa el otro objeto; Esc para dejarlo	Feu clic a l'altre objecte; Esc per deixar-ho
+Distancia de la rejilla…	Distància de la graella…
+Rejilla	Graella
+Distancia entre puntos (cm)	Distància entre punts (cm)
+Dividir en líneas	Divideix en línies
+Conectar líneas	Connecta les línies
+Imagen	Imatge

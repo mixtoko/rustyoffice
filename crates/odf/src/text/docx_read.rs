@@ -358,8 +358,11 @@ impl L<'_> {
                 "w:spacing" => c.char_spacing = x.attr("w:val").and_then(tw),
                 "w:kern" => c.kern = x.attr("w:val").and_then(|v| v.parse::<u32>().ok()).map(|v| v > 0),
                 "w:w" => c.scale = x.attr("w:val").and_then(|v| v.parse::<u16>().ok()).map(|v| v.clamp(1, 600)),
+                "w:noProof" if !matches!(x.attr("w:val"), Some("0" | "false" | "off")) => c.lang = Some(NOT_CHECKED.into()),
                 "w:lang" => {
-                    c.lang = x.attr("w:val").map(String::from);
+                    if c.lang.as_deref() != Some(NOT_CHECKED) {
+                        c.lang = x.attr("w:val").map(String::from);
+                    }
                     c.lang_complex = x.attr("w:bidi").map(String::from);
                 }
                 _ => {}
@@ -869,6 +872,8 @@ impl L<'_> {
                                 let rest: Vec<Ins> = v.iter().filter(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. })).cloned().collect();
                                 o.push(Ins::Field { field: t, text: texts(&v), pc });
                                 o.extend(rest);
+                            } else if let Some(t) = ooxml::word_fields::button_text(&c.instr).filter(|_| !c.result) {
+                                set_text(o, t, style.clone(), pc.clone());
                             }
                         }
                     }
@@ -1021,13 +1026,15 @@ impl L<'_> {
                 Wrap::InFront
             };
             let margin = ["distT", "distB", "distL", "distR"].map(|k| frame.attr(k).and_then(emu).unwrap_or(0.).max(0.));
+            let depth = frame.attr("relativeHeight").and_then(|v| v.parse().ok());
+            self.doc.depths.extend(depth);
             let side = ["wp:wrapSquare", "wp:wrapTight", "wp:wrapThrough"].iter().find_map(|k| frame.child(k)).and_then(|w| w.attr("wrapText")).map_or(WrapSide::Both, |v| match v {
                 "left" => WrapSide::Left,
                 "right" => WrapSide::Right,
                 "largest" => WrapSide::Largest,
                 _ => WrapSide::Both,
             });
-            Some(Anchor { x, y, rel_h, rel_v, h_align, v_align, fitting, side, margin })
+            Some(Anchor { x, y, rel_h, rel_v, h_align, v_align, fitting, side, margin, depth })
         } else {
             None
         };
@@ -1135,6 +1142,7 @@ impl L<'_> {
                 "right" | "end" => Align::Right,
                 _ => Align::Left,
             });
+            r.space = ["ro:above", "ro:below"].map(|k| pr.attr(k).and_then(tw).unwrap_or(0.).clamp(0., 1000.));
             r.indent = pr.child("w:tblInd").and_then(|i| i.attr("w:w")).and_then(tw).filter(|v| *v != 0.);
             r.background = pr.child("w:shd").and_then(|s| s.attr("w:fill")).filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
             r.rtl = pr.child("w:bidiVisual").is_some_and(active);
@@ -1279,6 +1287,7 @@ fn vml_label(shape: &E, t: &E, style: &str, width: f32, height: f32) -> Label {
             fitting: if datum("z-index").is_some_and(|z| z.starts_with('-')) { Wrap::Behind } else { Wrap::InFront },
             side: WrapSide::Both,
             margin: [0.; 4],
+            depth: None,
         }
     });
     let watermark = shape.attr("id").is_some_and(|i| i.starts_with("PowerPlusWaterMarkObject"));
@@ -1363,6 +1372,15 @@ fn field_kind(instr: &str) -> Option<Field> {
             if p == "DATE" { Field::Date(picture) } else { Field::Hour(picture) }
         }
         "TITLE" => Field::Title,
+        // Only the ones ODF has: the text of a heading, named by its level.
+        "STYLEREF" => {
+            let w = ooxml::word_fields::words(instr);
+            let level = w.get(1)?.parse().ok().filter(|n| (1..=9).contains(n))?;
+            if w.iter().skip(2).any(|x| x.starts_with('\\') && x != "\\*") {
+                return None;
+            }
+            Field::Chapter(level)
+        }
         "SUBJECT" => Field::Subject,
         "AUTHOR" | "LASTSAVEDBY" => Field::Author,
         "FILENAME" => Field::File,

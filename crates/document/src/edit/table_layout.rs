@@ -61,7 +61,7 @@ impl Editor {
     pub(super) fn in_table_of(&self, p: u32) -> R<InTable> {
         let outside = "el cursor no está en una tabla";
         let r = self.root(p);
-        let c = r.path(p).ok_or(outside)?;
+        let c = self.path(p).ok_or(outside)?;
         let rise = |n: &str, c: &[usize]| (0..c.len()).rev().find(|k| r.at_path(&c[..*k]).is_some_and(|x| x.is(n)));
         let kf = rise("tr", &c).ok_or(outside)?;
         let kc = rise("tc", &c).ok_or(outside)?;
@@ -237,10 +237,14 @@ impl Editor {
             Ok(sel)
         })
     }
-    /// Merges the chosen cells of one row or of one column.
+    /// Merges the chosen cells: those of a row, of a column or a block of them.
     pub fn merge_cells(&mut self, sel: Selection) -> R<Selection> {
         let (t, fs, c0, c1) = self.cell_range(sel)?;
-        if fs.len() > 1 && c0 != c1 || fs.len() == 1 && c0 == c1 {
+        let wide = |k: CellBlock| k.rows.iter().any(|f| f.len() > 1);
+        if fs.len() > 1 && (c0 != c1 || self.cell_block(sel.0.p, sel.1.p).is_some_and(wide)) {
+            return self.merge_block(sel);
+        }
+        if fs.len() == 1 && c0 == c1 {
             return Err("elige varias celdas de una misma fila o de una misma columna".into());
         }
         self.step(sel, false, |e| {

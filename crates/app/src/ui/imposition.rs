@@ -1,8 +1,11 @@
 //! Which pages come out and how: ranges, notes pages, slide handouts, outlines and comments.
 //! How they go on the paper is in `sheets`.
 use render::{Fonts, Command};
-use layout::{PageLink, Page};
+use layout::{Page, PageLink, PageList};
 use std::sync::Arc;
+
+/// Pages shared between threads; those of a workbook are drawn as they are asked for.
+pub type Pages = Arc<dyn PageList + Send + Sync>;
 
 /// A4 portrait, in points.
 pub const A4: (f32, f32) = (595.3, 841.9);
@@ -95,17 +98,19 @@ pub fn scale_cmd(o: &mut Command, k: f32, dx: f32, dy: f32) {
             p(x, y);
             *size *= k;
         }
-        Command::EndClip => {}
+        Command::EndClip | Command::ScreenOnly(_) => {}
     }
 }
 
 /// Puts a whole page, scaled, inside another.
 pub fn put(target: &mut Page, p: &Page, k: f32, dx: f32, dy: f32) {
     target.commands.push(Command::Clip { x: dx, y: dy, w: p.width * k, h: p.height * k });
-    target.commands.extend(p.commands.iter().cloned().map(|mut o| {
+    let mut moved: Vec<Command> = p.commands.iter().cloned().map(|mut o| {
         scale_cmd(&mut o, k, dx, dy);
         o
-    }));
+    }).collect();
+    render::for_paper(&mut moved);
+    target.commands.append(&mut moved);
     target.commands.push(Command::EndClip);
     let move_to = |e: &PageLink| PageLink { bbox: [e.bbox[0] * k + dx, e.bbox[1] * k + dy, e.bbox[2] * k, e.bbox[3] * k], target: e.target.clone() };
     target.links.extend(p.links.iter().map(move_to));
@@ -119,21 +124,23 @@ pub fn fit(p: (f32, f32), c: [f32; 4]) -> (f32, f32, f32) {
 }
 
 /// Output page `i` for the `selected` slides.
-pub fn output(font: &[Page], notes: &[String], selected: &[usize], c: Content, i: usize, f: &mut Fonts) -> Option<Page> {
+pub fn output(font: &dyn PageList, notes: &[String], selected: &[usize], c: Content, i: usize, f: &mut Fonts) -> Option<Page> {
     let n = c.per_page();
-    let chunk: Vec<&Page> = selected.iter().skip(i * n).take(n).filter_map(|j| font.get(*j)).collect();
+    let mut chunk: Vec<_> = selected.iter().skip(i * n).take(n).filter_map(|j| font.page(*j)).collect();
     if chunk.is_empty() {
         return None;
     }
     if c == Content::Pages {
-        return Some(chunk[0].clone());
+        let mut p = chunk.swap_remove(0).into_owned();
+        render::for_paper(&mut p.commands);
+        return Some(p);
     }
     let (w, h) = A4;
     let mut p = Page { width: w, height: h, ..Default::default() };
     let frame = |p: &mut Page, k: f32, x: f32, y: f32, d: &Page| p.commands.extend(render::frame(x, y, d.width * k, d.height * k, 0.5, 0x808080));
     match c {
         Content::Notes => {
-            let d = chunk[0];
+            let d = &*chunk[0];
             let (k, x, _) = fit((d.width, d.height), [54., 54., w - 108., h * 0.42]);
             put(&mut p, d, k, x, 54.);
             frame(&mut p, k, x, 54., d);
@@ -211,9 +218,8 @@ pub fn parity(v: Vec<usize>, odd: Option<bool>) -> Vec<usize> {
 pub type Topic = (String, Vec<(u8, String)>);
 
 /// The pages that come out, before they go on the paper.
-#[derive(Default)]
 pub struct Source {
-    pub font: Arc<Vec<Page>>,
+    pub font: Pages,
     pub notes: Arc<Vec<String>>,
     pub selected: Vec<usize>,
     pub content: Content,
@@ -222,10 +228,10 @@ pub struct Source {
     extra: Vec<Page>,
 }
 impl Source {
-    pub fn new(font: Arc<Vec<Page>>, notes: Arc<Vec<String>>, topics: &[Topic], selected: Vec<usize>, content: Content, comments: Comments, f: &mut Fonts) -> Source {
+    pub fn new(font: Pages, notes: Arc<Vec<String>>, topics: &[Topic], selected: Vec<usize>, content: Content, comments: Comments, f: &mut Fonts) -> Source {
         let extra = match (content, comments) {
             (Content::Outline, _) => outline(topics, &selected, f),
-            (_, Comments::End | Comments::Only) => comment_pages(&font, &selected, f),
+            (_, Comments::End | Comments::Only) => comment_pages(font.ready().unwrap_or(&[]), &selected, f),
             _ => vec![],
         };
         Source { font, notes, selected, content, comments, extra }
@@ -240,12 +246,28 @@ impl Source {
     pub fn as_is(&self) -> bool {
         self.content == Content::Pages && matches!(self.comments, Comments::No | Comments::Notes) && self.selected.len() == self.font.len() && self.selected.iter().enumerate().all(|(k, i)| k == *i)
     }
+    /// Size of a page that comes out, without making it.
+    pub fn size(&self, i: usize) -> Option<(f32, f32)> {
+        let n = self.own();
+        if i >= n {
+            return self.extra.get(i - n).map(|p| (p.width, p.height));
+        }
+        match self.content {
+            Content::Pages => self.font.size(*self.selected.get(i)?),
+            _ => Some(A4),
+        }
+    }
+    /// Pages of the document that go on that one.
+    pub fn used_by(&self, i: usize) -> &[usize] {
+        let n = self.content.per_page();
+        if i >= self.own() { &[] } else { &self.selected[(i * n).min(self.selected.len())..((i + 1) * n).min(self.selected.len())] }
+    }
     pub fn page(&self, i: usize, f: &mut Fonts) -> Option<Page> {
         let n = self.own();
         if i >= n {
             return self.extra.get(i - n).cloned();
         }
-        let p = output(&self.font, &self.notes, &self.selected, self.content, i, f)?;
+        let p = output(&*self.font, &self.notes, &self.selected, self.content, i, f)?;
         Some(if self.comments == Comments::Margin && self.content == Content::Pages { beside(&p, f) } else { p })
     }
 }

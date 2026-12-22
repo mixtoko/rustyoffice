@@ -5,6 +5,8 @@
 //! Tab positions count from the page margin, as in Word.
 pub use super::typography::{DropCap, LineNumbering};
 
+/// Language of a text that is not checked, in an ODT (`w:noProof` in a DOCX).
+pub const NOT_CHECKED: &str = "zxx";
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sub {
     No,
@@ -245,6 +247,8 @@ pub enum Field {
     Date(Option<String>),
     Hour(Option<String>),
     Title,
+    /// The heading of this level the page is in: `STYLEREF 1`, `text:chapter`.
+    Chapter(u8),
     Subject,
     Author,
     File,
@@ -313,6 +317,8 @@ pub struct Anchor {
     pub side: WrapSide,
     /// Spacing from the surrounding text: top, bottom, left, right.
     pub margin: [f32; 4],
+    /// The higher, the closer: Word's `relativeHeight`, LibreOffice's `draw:z-index`.
+    pub depth: Option<u32>,
 }
 /// Word's `wrapText`, LibreOffice's `style:wrap` `parallel`, `left`, `right` and `dynamic`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -544,6 +550,8 @@ pub struct Table {
     pub columns: Vec<f32>,
     pub rows: Vec<Row>,
     pub background: Option<String>,
+    /// Room above and below, which Word's do not have.
+    pub space: [f32; 2],
     /// The first column on the right (`w:bidiVisual`, ODF `style:writing-mode="rl-tb"`).
     pub rtl: bool,
 }
@@ -679,6 +687,8 @@ pub struct Doc {
     /// Those of `RULES` that an ODT says, with their value.
     pub rules: Vec<(&'static str, bool)>,
     pub hyphenation: bool,
+    /// Every depth of a floating object, in order: an ODT says which goes before, not how much.
+    pub depths: std::collections::BTreeSet<u32>,
     pub line_numbering: Option<LineNumbering>,
     pub hyphen: HyphenSettings,
     pub merge_source: Option<MergeSource>,

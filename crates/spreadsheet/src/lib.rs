@@ -6,11 +6,15 @@ pub mod names;
 pub mod pages;
 pub mod header_footer;
 pub mod catalog;
+mod help;
 pub mod wizard;
 pub mod autoinput;
 pub mod split;
 pub mod fill;
 pub mod sort_options;
+mod sheet_copy;
+mod sheet_import;
+pub mod sheet_extras;
 pub mod conditional;
 pub mod rules;
 pub mod labels;
@@ -255,7 +259,7 @@ impl Axis {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Formula {
     Own(Box<str>),
     Shared(u32),
@@ -369,6 +373,10 @@ pub struct Sheet {
     pub division: (f32, f32),
     pub origin: (u32, u32),
     pub gridlines: bool,
+    /// The view shows the letters and numbers of columns and rows.
+    pub headers: bool,
+    /// The view shows the zeros.
+    pub zeros: bool,
     /// Cells show their formulas instead of the results.
     pub show_formulas: bool,
     /// Column A on the right (`sheetView rightToLeft`).
@@ -434,6 +442,8 @@ impl Default for Sheet {
             division: (0., 0.),
             origin: (0, 0),
             gridlines: true,
+            headers: true,
+            zeros: true,
             show_formulas: false,
             rtl: false,
             zoom: 1.,
@@ -463,13 +473,22 @@ impl Sheet {
         &self.cells[self.rows[i].begin as usize..end]
     }
     pub fn row(&self, f: u32) -> &[Cell] {
-        match self.rows.binary_search_by_key(&f, |x| x.num) {
-            Ok(i) => self.row_range(i),
-            Err(_) => &[],
+        self.row_index(f).map_or(&[], |i| self.row_range(i))
+    }
+    /// Where that row is kept. Nearly always there are no gaps above it and it is found at once.
+    pub(crate) fn row_index(&self, f: u32) -> Option<usize> {
+        let i = f.checked_sub(self.rows.first()?.num)? as usize;
+        if self.rows.get(i).is_some_and(|x| x.num == f) {
+            return Some(i);
         }
+        // With gaps it can only be before.
+        self.rows[..i.min(self.rows.len())].binary_search_by_key(&f, |x| x.num).ok()
     }
     pub fn cell(&self, f: u32, c: u32) -> Option<&Cell> {
         let v = self.row(f);
+        if let Some(x) = v.first().and_then(|x| v.get(c.checked_sub(x.col as u32)? as usize)).filter(|x| x.col as u32 == c) {
+            return Some(x);
+        }
         v.binary_search_by_key(&c, |x| x.col as u32).ok().map(|i| &v[i])
     }
     /// All the cells inside the range, in order.
@@ -488,7 +507,7 @@ impl Sheet {
         if let Some(x) = self.cell(f, c) {
             return x.style;
         }
-        if let Ok(i) = self.rows.binary_search_by_key(&f, |x| x.num) {
+        if let Some(i) = self.row_index(f) {
             if let Some(e) = self.rows[i].style {
                 return e;
             }
@@ -555,6 +574,10 @@ pub struct Print {
     /// Pages wide and tall it has to fit in; zero is no limit.
     pub fit: Option<(u32, u32)>,
     pub gridlines: bool,
+    /// The letters and numbers of columns and rows.
+    pub headings: bool,
+    /// Pages go to the right first, and then down.
+    pub across: bool,
     pub centered: (bool, bool),
     /// Header and footer text, with Excel's codes.
     pub header: String,
@@ -596,7 +619,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, first_page: None, breaks: (vec![], vec![]) }
+        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, first_page: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {

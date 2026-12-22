@@ -62,6 +62,7 @@ mod compare_tests;
 mod tools;
 mod calc_tools;
 mod calc_cells;
+mod calc_more;
 mod calc_tables;
 pub(crate) mod access;
 mod locale_ui;
@@ -925,6 +926,7 @@ impl App {
         let p = self.tabs.remove(i);
         self.password_closed(&p);
         crate::pdf_open::forget(&p.path);
+        crate::kept::forget(&p.path);
         self.forget_copy(p.id);
         p.closed.store(true, Relaxed);
         if let Some(c) = &p.conversion {
@@ -1503,7 +1505,7 @@ impl App {
         let word = match self.view() {
             Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.current_page() + 1, v.pages.len()) } + &count),
             Some(View::Slides(v)) if v.in_master() => v.master_status(),
-            Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) }),
+            Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) } + &v.place_status()),
             _ => None,
         };
         if let Some(s) = word {
@@ -1643,7 +1645,8 @@ impl App {
         }
         if changes.is_some() {
             let a = self.button(o, "Reemplazar", bx + 4., y + 39., 28., Action::Replace(false), t);
-            self.button(o, "Todo", bx + 8. + a, y + 39., 28., Action::Replace(true), t);
+            let b = self.button(o, "Todo", bx + 8. + a, y + 39., 28., Action::Replace(true), t);
+            self.new_format_button(o, bx + 12. + a + b, y + 39., t);
         }
         self.paint_results(o, x, y + h + 4., w, t);
     }
@@ -1762,6 +1765,7 @@ impl App {
     fn close_search(&mut self) {
         (self.query, self.replacement, self.focus) = (None, None, None);
         self.shared.format = Default::default();
+        self.shared.new_format = Default::default();
         self.herr.list = None;
         self.find_again();
         for p in &mut self.tabs {
@@ -1835,6 +1839,9 @@ impl App {
         match a {
             Action::Writer(m) => return self.writer_op(m),
             Action::Dialog(d) => {
+                if let Some(o) = self.sheets_file(d) {
+                    return Some(o);
+                }
                 self.dialog_action(d);
                 return self.run_chosen();
             }
@@ -2830,6 +2837,8 @@ mod data_tools_tests;
 mod calc_tests;
 #[cfg(test)]
 mod cells_tests;
+#[cfg(test)]
+mod calc_more_tests;
 #[cfg(test)]
 mod word_tests;
 #[cfg(test)]
