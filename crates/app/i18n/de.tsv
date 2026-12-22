@@ -3816,3 +3816,6 @@ Días	Tage
 Unidad de las cotas	Einheit der Maßlinien
 la escala son dos números enteros, como 1 : 100	der Maßstab besteht aus zwei ganzen Zahlen, etwa 1 : 100
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Die Formel hängt von ihrer eigenen Zelle ab (Zirkelbezug) und kann nicht berechnet werden
+Datos del gráfico	Diagrammdaten
+Los datos del gráfico están en la hoja «{}»	Die Daten des Diagramms stehen im Blatt „{}“
+el gráfico copiado no se entiende	das kopierte Diagramm ist nicht lesbar

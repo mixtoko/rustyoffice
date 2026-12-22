@@ -3752,3 +3752,6 @@ Días	Egunak
 Unidad de las cotas	Kota-lerroen unitatea
 la escala son dos números enteros, como 1 : 100	eskala bi zenbaki oso dira, 1 : 100 adibidez
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	Formula bere gelaxkaren mende dago (erreferentzia zirkularra) eta ezin da kalkulatu
+Datos del gráfico	Grafikoaren datuak
+Los datos del gráfico están en la hoja «{}»	Grafikoaren datuak «{}» orrian daude
+el gráfico copiado no se entiende	kopiatutako grafikoa ezin da irakurri

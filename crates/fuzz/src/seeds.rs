@@ -55,6 +55,26 @@ pub fn pictures() -> Vec<Vec<u8>> {
     v
 }
 
+/// Copied shapes: some with a picture, and charts with their workbooks.
+pub fn clipboard() -> Vec<Vec<u8>> {
+    use ooxml::chart::{carry, preset};
+    use presentation::edit::{ClippedChart, Editor};
+    let mut v = vec![];
+    for k in 0..preset::COUNT {
+        let g = preset::sample(k, &["A", "B", "C"], &["a", "b", "c", "d"], &Default::default());
+        if let Ok((xml, book)) = carry::detached(None, &g, &Default::default()) {
+            v.push(ClippedChart { xml, book, size: (300., 200.), description: Some("x".into()) }.bytes());
+        }
+    }
+    let mut e = Editor::blank();
+    let picture = pictures().swap_remove(0);
+    if let (Ok(a), Ok(b)) = (e.insert_shape(0, 0, [10., 10., 90., 50.]), e.insert_image(0, picture, "jpg", 40, 24)) {
+        let c = e.copy(0, &[(a, [10., 10., 90., 50.]), (b, [0., 0., 40., 24.])]).and_then(|c| e.clip_bytes(0, &c));
+        v.extend(c);
+    }
+    v
+}
+
 /// Metafiles: one with EMF+ records, and an EMF and a WMF with a record of every kind.
 pub fn metafiles() -> Vec<Vec<u8>> {
     // Small numbers mean something wherever they fall: coordinates, counts, objects, places of

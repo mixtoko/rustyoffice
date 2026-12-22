@@ -3816,3 +3816,6 @@ Días	Dias
 Unidad de las cotas	Unidade das cotas
 la escala son dos números enteros, como 1 : 100	a escala são dois números inteiros, como 1 : 100
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	A fórmula depende da própria célula (referência circular) e não pode ser calculada
+Datos del gráfico	Dados do gráfico
+Los datos del gráfico están en la hoja «{}»	Os dados do gráfico estão na folha «{}»
+el gráfico copiado no se entiende	não é possível ler o gráfico copiado

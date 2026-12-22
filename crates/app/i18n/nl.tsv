@@ -3752,3 +3752,6 @@ Días	Dagen
 Unidad de las cotas	Eenheid van maatlijnen
 la escala son dos números enteros, como 1 : 100	de schaal bestaat uit twee gehele getallen, zoals 1 : 100
 La fórmula depende de su propia celda (referencia circular) y no se puede calcular	De formule hangt af van haar eigen cel (kringverwijzing) en kan niet worden berekend
+Datos del gráfico	Grafiekgegevens
+Los datos del gráfico están en la hoja «{}»	De gegevens van de grafiek staan op het blad ‘{}’
+el gráfico copiado no se entiende	de gekopieerde grafiek kan niet worden gelezen
