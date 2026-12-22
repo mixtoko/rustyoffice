@@ -9,6 +9,7 @@ use crate::{ConvResult, ENCRYPTED_MSG};
 use std::collections::HashMap;
 
 mod output;
+mod extras;
 mod table;
 
 const MAX_SLIDES: usize = 5000;
@@ -176,6 +177,8 @@ pub(crate) struct Cf {
     /// Colour in OfficeArtCOLORREF form (bit 0x08 of the high byte: from the scheme).
     pub color: Option<u32>,
     pub pos: Option<i16>,
+    /// Which of the entries of the text's `StyleTextProp9Atom` this span has.
+    pub extra: Option<u8>,
 }
 
 macro_rules! over {
@@ -188,7 +191,7 @@ impl Pf {
 }
 impl Cf {
     fn overlay(&mut self, o: &Cf) {
-        over!(self, o, bold, italic, underline, font, size, color, pos);
+        over!(self, o, bold, italic, underline, font, size, color, pos, extra);
     }
 }
 
@@ -287,6 +290,7 @@ impl Reader<'_> {
             f.bold = on(1, 1);
             f.italic = on(2, 2);
             f.underline = on(4, 4);
+            f.extra = (m & 0x3C00 != 0).then_some((v >> 10 & 0xF) as u8);
         }
         if m & 0x1_0000 != 0 {
             f.font = Some(self.u16());
@@ -342,6 +346,10 @@ pub(crate) struct Text {
     pub cf: Vec<(u32, Cf)>,
     /// Fields (slide number, date) by position.
     pub fields: Vec<(u32, &'static str)>,
+    /// Margin and indent of each level in this text.
+    pub ruler: [(Option<i16>, Option<i16>); 5],
+    /// Numbering of its paragraphs: from which character, scheme and first number.
+    pub numbers: Vec<(u32, Option<(u16, u16)>)>,
 }
 
 /// Text of a sequence of records (text box or text list of the outline).
@@ -360,9 +368,20 @@ fn texts<'a>(regs: impl Iterator<Item = (u16, u16, &'a [u8])>) -> Vec<Text> {
                     text_style(x, d);
                 }
             }
-            0x0FF8 | 0x0FF7 | 0x0FF9 => {
+            0x0FA6 => {
                 if let Some(x) = v.last_mut() {
-                    x.fields.push((u32_(d, 0), if t == 0x0FF8 { "slidenum" } else { "datetime" }));
+                    x.ruler = extras::ruler(d);
+                }
+            }
+            0x0FD8 | 0x0FF7..=0x0FFA => {
+                if let Some(x) = v.last_mut() {
+                    x.fields.push((u32_(d, if t == 0x0FF7 { 4 } else { 0 }), match t {
+                        0x0FD8 => "slidenum",
+                        0x0FF7 => "datetime",
+                        0x0FF8 => extras::DATE,
+                        0x0FF9 => extras::HEADER,
+                        _ => extras::FOOTER,
+                    }));
                 }
             }
             _ => {}
@@ -475,6 +494,8 @@ impl Props {
 
 pub(crate) struct Master<'a> {
     pub id: u32,
+    /// That of the title slides.
+    pub title: bool,
     pub styles: Styles,
     pub outline: [u32; 8],
     pub shapes: Vec<Shape<'a>>,
@@ -485,6 +506,8 @@ pub(crate) struct Slide<'a> {
     pub master: usize,
     pub outline: [u32; 8],
     pub shapes: Vec<Shape<'a>>,
+    /// Date, footer and slide number: they are in the master and the slide says which ones it has.
+    pub footers: Vec<Shape<'a>>,
     pub background: Option<Fill<'a>>,
     pub hidden: bool,
     pub show_master: bool,
@@ -611,6 +634,9 @@ fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a
             l.push((u32_(a, 0), u32_(a, 12), texts(own_items.into_iter())));
         }
     }
+    extras::number_outline(document_atom, &mut lists[0]);
+    let no_title = child(document_atom, 0x03E9).and_then(|a| a.get(37)).is_some_and(|b| *b != 0);
+    let general = children(document_atom).find(|r| r.0 == 3 && r.1 == 0x0FD9).map(|r| r.2);
     let mut ctx = Context { default, warnings: vec![], shapes: 0 };
     for (obj_id, id, _) in &lists[1] {
         let Some((_, t, c)) = obj(*obj_id) else { continue };
@@ -623,7 +649,7 @@ fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a
                 read_style(&mut styles, i, x);
             }
         }
-        let mut p = Master { id: *id, styles, outline: outline(c).unwrap_or(SCHEME), shapes: vec![], background: Fill::Color(0xFFFFFF) };
+        let mut p = Master { id: *id, title: t == 0x03EE, styles, outline: outline(c).unwrap_or(SCHEME), shapes: vec![], background: Fill::Color(0xFFFFFF) };
         let (shapes, background) = ctx.drawing(c, &[], true);
         p.shapes = shapes;
         if let Some(f) = background {
@@ -632,7 +658,7 @@ fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a
         d.masters.push(p);
     }
     if d.masters.is_empty() {
-        d.masters.push(Master { id: 0, styles: base, outline: SCHEME, shapes: vec![], background: Fill::Color(0xFFFFFF) });
+        d.masters.push(Master { id: 0, title: false, styles: base, outline: SCHEME, shapes: vec![], background: Fill::Color(0xFFFFFF) });
     }
     // Notes by the identifier of their slide.
     let mut notes: HashMap<u32, String> = HashMap::new();
@@ -655,12 +681,16 @@ fn read<'a>(w: &'a [u8], user: Option<&[u8]>, photos: &'a [u8]) -> Result<Doc<'a
         let master = d.masters.iter().position(|p| p.id == u32_(atom, 12)).unwrap_or(0);
         let scheme = if flags & 2 != 0 { None } else { outline(c) }.unwrap_or(d.masters[master].outline);
         let (shapes, background) = ctx.drawing(c, txt, true);
+        let title = d.masters[master].title;
+        let said = child(c, 0x0FD9).or(general.filter(|_| !title || !no_title));
+        let footers = said.map_or(vec![], |h| extras::footers(h, &d.masters[master].shapes, &shapes));
         let show = child(c, 0x03F9).unwrap_or(&[]);
         let hidden = show.get(10).is_some_and(|b| b & 4 != 0);
         d.slides.push(Slide {
             master,
             outline: scheme,
             shapes,
+            footers,
             background: if flags & 4 != 0 { None } else { background },
             hidden,
             show_master: flags & 1 != 0 || atom.is_empty(),
@@ -780,6 +810,7 @@ impl Context {
         // What the shape itself says, apart from what it inherits from the drawing.
         let mut own = Props::default();
         let mut anchor_atom = None;
+        let mut numbers = None;
         for (i, t, d) in children(x) {
             match t {
                 0xF00A => {
@@ -792,6 +823,7 @@ impl Context {
                     f.art.read(i, d);
                 }
                 0xF011 => {
+                    numbers = extras::entries(d).or(numbers);
                     if let Some(a) = child(d, 0x0BC3) {
                         f.placeholder = a.get(4).copied();
                     }
@@ -809,6 +841,9 @@ impl Context {
                 0xF121 => f.art.read(i, d),
                 _ => {}
             }
+        }
+        if let (Some(e), Some(t)) = (numbers, &mut f.text) {
+            t.number(&e);
         }
         if flags & 0x400 != 0 {
             return (false, true);
@@ -895,7 +930,7 @@ fn letters(f: &mut Shape) {
     let n = chars.len() as u32 + 1;
     let cf = Cf { size: Some(size.clamp(1., 4000.) as _), color, ..Default::default() };
     let pf = Pf { align: Some(1), bullet: Some(false), ..Default::default() };
-    f.text = Some(Text { kind: 4, chars, pf: vec![(n, 0, pf)], cf: vec![(n, cf)], fields: vec![] });
+    f.text = Some(Text { kind: 4, chars, pf: vec![(n, 0, pf)], cf: vec![(n, cf)], ..Default::default() });
     (f.kind, f.fill, f.line) = (1, Fill::Nothing, None);
     (f.anchor, f.no_wrap) = (1, true);
 }

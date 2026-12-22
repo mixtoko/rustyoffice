@@ -156,13 +156,12 @@ pub fn same_glyph(n: u16, size: u16, whole: bool) -> Vec<u8> {
     font_of(n, glyf, cmap)
 }
 
-/// A font with 64 character maps that lead nowhere, each as large as it can be.
-pub fn zero_maps() -> Vec<u8> {
+/// A font with 64 character maps of `long` parts that lead nowhere (the most, 1 << 17).
+pub fn zero_maps(long: usize) -> Vec<u8> {
     let mut cmap = [&[0u8, 0][..], &64u16.to_be_bytes()].concat();
     for _ in 0..64 {
         cmap.extend([0, 3, 0, 1, 0, 0, 2, 4]);
     }
-    let long: usize = 1 << 17;
     for v in [12 << 16, 16 + 12 * long as u32, 0, long as u32] {
         cmap.extend(v.to_be_bytes());
     }

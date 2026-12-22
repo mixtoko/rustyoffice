@@ -104,10 +104,9 @@ fn write_shape(x: &mut Xml, f: &Shape, h: &mut dyn Host, top: bool) {
 /// Fill and line of a shape.
 fn looks(x: &mut Xml, f: &Shape, h: &mut dyn Host) {
     match &f.fill {
-        Some(Fill::Image { middle, tile }) => {
+        Some(Fill::Image { middle, tile, alpha }) => {
             if let Some(r) = h.image(*middle) {
-                let how = if *tile { "<a:tile tx=\"0\" ty=\"0\" sx=\"100000\" sy=\"100000\" flip=\"none\" algn=\"tl\"/>" } else { "<a:stretch><a:fillRect/></a:stretch>" };
-                let _ = write!(x.0, "<a:blipFill rotWithShape=\"1\"><a:blip r:embed=\"{r}\"/>{how}</a:blipFill>");
+                x.raw(&super::blip_fill(&r, tile.as_ref(), *alpha, Some([f.bbox.w, f.bbox.h])));
             }
         }
         Some(r) => fill(x, r, &mut Ctx::new(Rels::default(), &[])),

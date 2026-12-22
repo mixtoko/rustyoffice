@@ -43,7 +43,7 @@ no es un documento RTF	not an RTF document
 parte del texto usa una codificación asiática antigua que no se lee	some text uses an old East Asian encoding that is not read
 el documento es demasiado grande: solo se lee una parte	the document is too large: only part of it is read
 los objetos incrustados se ven como imagen	embedded objects are shown as pictures
-los comentarios no se leen	comments are not read
+los comentarios de las notas y los cuadros de texto no se leen	comments in notes and text boxes are not read
 No es una hoja de Excel: le falta el libro.	Not an Excel file: its workbook is missing.
 {} fórmulas no se pudieron traducir y se quedan como valor	{} formulas could not be converted and are kept as values
 El archivo es demasiado grande para abrirlo con seguridad.	The file is too large to open safely.
@@ -841,7 +841,8 @@ el PDF estaba dañado y se ha leído como se ha podido	the PDF was damaged and h
 el PDF está dañado: {}	the PDF is damaged: {}
 el PDF está protegido con contraseña	the PDF is protected with a password
 el PDF usa algo que no se puede leer: {}	the PDF uses something that cannot be read: {}
-las páginas del PDF de otro tamaño toman el de la primera	PDF pages of another size take the size of the first one
+las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	the pages of the PDF are of different sizes and have all been given the largest one
+alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	some page of the PDF is larger than a drawing can be and does not fit whole
 algunas letras del PDF se ven con una fuente instalada en lugar de la suya	some letters of the PDF are shown with an installed font instead of their own
 algunos degradados y tramas del PDF se convierten en colores lisos	some gradients and patterns of the PDF become plain colours
 algunos recortes del PDF son aproximados	some clipping of the PDF is approximate
@@ -944,6 +945,24 @@ aquí no hay ningún enlace	there is no link here
 escribe el texto del enlace	type the link text
 este aviso no se arregla solo	this warning cannot be fixed automatically
 ese idioma no vale	that language is not valid
+La alineación vertical de la página no se guarda en RTF.	Vertical page alignment is not saved in RTF.
+Las formas de dibujo no se guardan en RTF.	Drawing shapes are not saved in RTF.
+Algún gráfico no se pudo guardar en RTF.	A chart could not be saved in RTF.
+Los diagramas SmartArt no se guardan en RTF.	SmartArt diagrams are not saved in RTF.
+El formato de los campos de combinación no se guarda en RTF.	The format of merge fields is not saved in RTF.
+Alguna forma de dibujo no se guarda en RTF.	Some drawing shape is not saved in RTF.
+Alguna forma de un grupo no se guarda en RTF.	Some shape of a group is not saved in RTF.
+Los gráficos se guardan en RTF como imagen.	Charts are saved in RTF as pictures.
+Las secciones ocultas se guardan en RTF como texto oculto.	Hidden sections are saved in RTF as hidden text.
+Las secciones con nombre no se guardan en RTF, solo su contenido.	Named sections are not saved in RTF, only their contents.
+Los controles de contenido se guardan en RTF como campos de formulario.	Content controls are saved in RTF as form fields.
+El origen de datos de la combinación de correspondencia no se guarda en RTF.	The mail merge data source is not saved in RTF.
+Las fuentes bibliográficas no se guardan en RTF, solo sus citas.	Bibliographic sources are not saved in RTF, only their citations.
+El texto curvado se guarda en RTF como texto corriente.	Curved text is saved in RTF as plain text.
+Algún objeto de un grupo no se guarda en RTF.	Some object of a group is not saved in RTF.
+Algún degradado se simplifica en RTF.	Some gradient is simplified in RTF.
+Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Picture and pattern fills of shapes are not saved in RTF.
+Alguna imagen no se pudo guardar en RTF.	A picture could not be saved in RTF.
 ese archivo no tiene estilos	that file has no styles
 ese archivo usa una variante de formato que aquí no se lee	that file uses a format variant that is not read here
 esos estilos ya están en el documento	those styles are already in the document

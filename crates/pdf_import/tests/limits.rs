@@ -58,7 +58,7 @@ fn small_files_ask_for_little() {
         ("many small cuts", small_cuts(1000), true),
         ("empty cells", empty_tiles(100_000), false),
     ];
-    cases.extend(drawings().into_iter().map(|(n, b)| (n, b, false)));
+    cases.extend(drawings(1).into_iter().map(|(n, b)| (n, b, false)));
     // The installed fonts are not of the file.
     let mut fonts = render::Fonts::default();
     open(through_a_zigzag(3, 1, "BT ET"), &mut fonts);

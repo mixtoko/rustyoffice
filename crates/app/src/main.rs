@@ -29,6 +29,7 @@ mod platform;
 mod recent;
 mod recovery;
 mod regional;
+mod rtf;
 mod dispatch;
 #[cfg(test)]
 mod ui_symbols;

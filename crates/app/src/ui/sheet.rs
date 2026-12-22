@@ -18,6 +18,8 @@ pub(super) struct CellEdit {
     pub arrowhead: Option<((usize, usize), (u32, u32), (u32, u32))>,
     /// List of functions and syntax while typing a formula.
     pub help: super::formulas::Help,
+    /// Its letters, when they have several formats.
+    pub rich: Option<Box<super::rich_text::Editing>>,
 }
 
 pub(super) const FORMATS: [(&str, &str); 10] = [
@@ -132,7 +134,10 @@ impl App {
         }
         let p = &mut self.tabs[self.current];
         p.note = None;
-        p.cell = Some(CellEdit { field: TextField::new(text.unwrap_or(&previous)), sheet, pos, over, direct: text.is_some(), arrowhead: None, help: Default::default() });
+        p.cell = Some(CellEdit { field: TextField::new(text.unwrap_or(&previous)), sheet, pos, over, direct: text.is_some(), arrowhead: None, help: Default::default(), rich: None });
+        if text.is_none() {
+            self.start_letters();
+        }
         self.internal = None;
         self.mark();
         true
@@ -154,14 +159,18 @@ impl App {
         let Some(c) = self.tabs.get_mut(self.current).and_then(|p| p.cell.take()) else { return true };
         let (f, col) = c.pos;
         let text = c.field.text.clone();
+        let letters = super::rich_text::typed(&c);
         if let Some(v) = self.sheet_view() {
             if v.idx != c.sheet {
                 v.go_to_sheet(c.sheet);
             }
             v.go_to_cell(f, col);
-            let same = v.sheet().is_some_and(|h| super::arrays::edited(&v.workbook, &h, f, col) == text);
+            let same = v.sheet().is_some_and(|h| super::arrays::edited(&v.workbook, &h, f, col) == text && letters.is_none());
             self.note_cell(&text);
-            if !same && (self.edit(|e, v| e.write(&mut v.workbook, c.sheet, vec![(f, col, text)])).is_none() || !self.validate_typed(c.sheet, f, col)) {
+            if !same && (self.edit(|e, v| match letters {
+                Some(r) => e.write_rich(&mut v.workbook, c.sheet, vec![(f, col, r)]),
+                None => e.write(&mut v.workbook, c.sheet, vec![(f, col, text)]),
+            }).is_none() || !self.validate_typed(c.sheet, f, col)) {
                 // Stays open so it can be fixed.
                 if let Some(p) = self.tabs.get_mut(self.current) {
                     p.cell = Some(CellEdit { arrowhead: None, direct: false, ..c });
@@ -208,6 +217,9 @@ impl App {
     }
     pub(super) fn cell_key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         if self.help_key(k, m) {
+            return None;
+        }
+        if self.letters_key(k, m) {
             return None;
         }
         let señala = self.señalando();
@@ -487,7 +499,7 @@ impl App {
     }
     /// Commands from the format bar and the context menu.
     pub(super) fn sheet_cmd(&mut self, a: Action) -> Option<WindowCommand> {
-        if !self.confirm_cell(0, 0) {
+        if self.letters_cmd(a) || !self.confirm_cell(0, 0) {
             return None;
         }
         if a == Action::Image {
@@ -709,6 +721,7 @@ impl App {
             c.field.insert(s);
             c.arrowhead = None;
         }
+        self.follow_letters();
         self.mark();
     }
     /// The cell being typed, on top of the sheet, and the functions that could be completed.
@@ -721,6 +734,10 @@ impl App {
         let z = v.body();
         if b[0] >= z[0] + z[2] || b[1] >= z[1] + z[3] || b[0] + b[2] <= z[0] || b[1] + b[3] <= z[1] {
             return self.paint_formula_help(o, t, None);
+        }
+        if c.rich.is_some() {
+            let zoom = v.zoom();
+            return self.paint_rich_cell(o, b, z, zoom, t);
         }
         let fu = v.workbook.styles.font(v.workbook.styles.style(h.style(f, col))).clone();
         let (size, field) = ((fu.size * 96. / 72. * v.zoom()).clamp(6., 200.), c.field.clone());
@@ -768,13 +785,13 @@ impl App {
         } else {
             "Número"
         };
-        Some(bar::Appearance {
+        let mut a = bar::Appearance {
             font: fu.name.clone(),
             size: fu.size,
             bold: fu.bold,
             italic: fu.italic,
             strike: fu.strike,
-            position: 0,
+            position: fu.position,
             underline: fu.underline,
             color: fu.color,
             fill: e.fill,
@@ -791,7 +808,9 @@ impl App {
             list: 0,
             can,
             rtl: None,
-        })
+        };
+        self.show_letters(&mut a);
+        Some(a)
     }
     pub(super) fn content_menu(&mut self, x: f32, y: f32) {
         if self.is_presentation() {
@@ -893,12 +912,14 @@ impl App {
                 let t = v.workbook.edit_text(&h, f, c);
                 // With nothing written to look for, all of the cell.
                 let (n, k) = if master.no_text() { (a.clone(), 1) } else { master.replace(&t, &a) };
-                (n != t || k > 0 && !look.empty()).then(|| (f, c, (n != t).then_some(n)))
+                // In a text with several formats, only its pieces change.
+                let pieces = h.cell(f, c).filter(|_| !master.no_text()).and_then(|x| v.workbook.rich_runs(x)).map(|_| (master.replacements(&t, &a), t.clone()));
+                (n != t || k > 0 && !look.empty()).then(|| (f, c, (n != t).then_some((n, pieces))))
             })
             .collect();
         let n = new_items.len();
         let place = v.matches.get(v.which).copied();
-        if n > 0 && self.edit(|e, v| e.replace_cells(&mut v.workbook, sheet, new_items, &look)).is_none() {
+        if n > 0 && self.edit(|e, v| super::rich_text::replaced(e, v, sheet, new_items, &look)).is_none() {
             return;
         }
         if n < total {

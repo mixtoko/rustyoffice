@@ -101,7 +101,7 @@ impl Editor {
         }
         for (_, _, style, x, value) in &mut what.cells {
             *style = styles.get(style).copied().unwrap_or(0);
-            x.shared = None;
+            x.shared = x.shared.and_then(|d| l.bring_rich(from, d));
             let Some(f) = &x.formula else { continue };
             if x.covered {
                 continue;

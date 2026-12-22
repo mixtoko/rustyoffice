@@ -135,6 +135,9 @@ struct Ods {
     x: XlsxStyles,
     xf_cache: Map<u32>,
     dxf_cache: HashMap<String, u32>,
+    /// Format of the cell being read, and the letters of each part seen: style of the part and of its cell.
+    cell_xf: u32,
+    rpr_cache: HashMap<(String, u32), Option<String>>,
     /// (name, local sheet, Excel formula)
     names: Vec<(String, Option<usize>, String)>,
     cells: u64,
@@ -650,7 +653,7 @@ const KEYS: &[(&str, &[&str])] = &[
     ("paragraph-properties", &["text-align", "margin-left"]),
     (
         "text-properties",
-        &["font-name", "font-family", "font-size", "font-weight", "font-style", "color", "text-underline-style", "text-underline-type", "text-line-through-style", "text-position"],
+        &["font-name", "font-family", "font-size", "font-weight", "font-style", "color", "text-underline-style", "text-underline-type", "text-line-through-style", "text-position", "text-outline", "text-shadow"],
     ),
 ];
 
@@ -943,6 +946,12 @@ impl Ods {
         if p.get("text-line-through-style").is_some_and(|s| s != "none") {
             o.push_str("<strike/>");
         }
+        if p.get("text-outline") == Some("true") {
+            o.push_str("<outline/>");
+        }
+        if p.get("text-shadow").is_some_and(|s| s != "none") {
+            o.push_str("<shadow/>");
+        }
         if p.get("text-underline-style").is_some_and(|s| s != "none") {
             o.push_str(if p.get("text-underline-type") == Some("double") { "<u val=\"double\"/>" } else { "<u/>" });
         }
@@ -1146,23 +1155,33 @@ impl Ods {
         i
     }
 
-    /// Font formatting of a text run (`text:span`) as `rPr`.
-    fn rpr(&self, style: &str) -> Option<String> {
+    /// Font formatting of a text run (`text:span`) as `rPr`: what it does not say, it has from its cell.
+    fn rpr(&mut self, style: &str) -> Option<String> {
+        let key = (style.to_string(), self.cell_xf);
+        if let Some(r) = self.rpr_cache.get(&key) {
+            return r.clone();
+        }
+        let r = self.new_rpr(style);
+        if self.rpr_cache.len() < 100_000 {
+            self.rpr_cache.insert(key, r.clone());
+        }
+        r
+    }
+    fn new_rpr(&self, style: &str) -> Option<String> {
         let n = self.style("text", style)?;
-        let mut p = Props::default();
-        p.apply(n);
-        if p.p.is_empty() {
+        let mut own = Props::default();
+        own.apply(n);
+        if own.p.is_empty() {
             return None;
         }
-        let f = self.font_xml(&p, true);
-        let mut o = f.replace("<font>", "<rPr>").replace("</font>", "</rPr>");
-        if let Some(s) = p.get("font-size").and_then(points) {
-            o = o.replace("</rPr>", &format!("<sz val=\"{}\"/></rPr>", short(s)));
+        let cell = self.xf_cache.iter().find(|x| *x.1 == self.cell_xf).map_or("Default", |x| x.0.as_str());
+        let mut p = self.props(cell, true);
+        if own.get("font-name").is_some() || own.get("font-family").is_some() {
+            p.p.remove("font-name");
+            p.p.remove("font-family");
         }
-        if let Some(n) = p.get("font-name").map(|n| self.fonts.get(n).cloned().unwrap_or_else(|| n.to_string())) {
-            o = o.replace("</rPr>", &format!("<rFont val=\"{}\"/></rPr>", escaped(&n)));
-        }
-        Some(o)
+        p.apply(n);
+        Some(self.font_xml(&p, false).replace("<font>", "<rPr>").replace("</font>", "</rPr>").replace("<name ", "<rFont "))
     }
 
     // ---------- Sheets ----------
@@ -1384,6 +1403,9 @@ impl Ods {
                     let mut cell = CellX::default();
                     if st.attr.formula.len() > 20 && h.multiple.take(&st.attr.formula, (row, col), &h.name) {
                         st.attr.formula.clear();
+                    }
+                    if !st.content.runs.is_empty() {
+                        self.cell_xf = own_xf.unwrap_or_else(|| Self::column_xf(h, col));
                     }
                     let any = self.value(&st.attr, &st.content, &mut cell, row, col);
                     let a = &st.attr;
