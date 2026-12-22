@@ -96,6 +96,26 @@ impl<T: Read + Seek + Send> Font for T {}
 /// Changed or new parts: name as written and content; with no content, deleted.
 pub type Changes = std::collections::BTreeMap<String, (String, Option<Arc<Vec<u8>>>)>;
 
+/// Counts the times that a list (of sheets, of slides) goes back to a part that it already had. Only
+/// damaged files do, and each time takes the memory of a whole sheet or slide: a few KB of list
+/// must not take gigabytes.
+#[derive(Debug, Default)]
+pub struct Repeats {
+    seen: std::collections::HashSet<String>,
+    times: usize,
+}
+impl Repeats {
+    /// How many are read all the same.
+    pub const MAX: usize = 20;
+
+    /// Whether `part`, the next one of the list, is one repetition too many.
+    pub fn too_many(&mut self, part: &str) -> bool {
+        let repeated = !self.seen.insert(normal(part));
+        self.times += usize::from(repeated);
+        repeated && self.times > Self::MAX
+    }
+}
+
 pub struct Package {
     zip: Option<zip::ZipArchive<Box<dyn Font>>>,
     index: HashMap<String, usize>,
