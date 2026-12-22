@@ -59,6 +59,7 @@ fn small_files_ask_for_little() {
         ("characters that are not there", missing_cids(2000), false),
         ("many small cuts", small_cuts(1000), true),
         ("annotations that lead to themselves", tangled_annotations(120, 300), true),
+        ("fields with long lists and texts", heavy_fields(20_000, 5000, 190_000), false),
         ("empty cells", empty_tiles(100_000), false),
     ];
     cases.extend(jpx_large().into_iter().map(|(n, b)| (n, b, true)));
@@ -75,9 +76,11 @@ fn small_files_ask_for_little() {
         let base = LIVE.load(Relaxed);
         PEAK.store(base, Relaxed);
         let t = testdir::CpuTimer::start();
+        // Its form is read apart, when somebody fills it in.
+        let form = b.starts_with(b"%PDF").then(|| pdf_import::forms::read(&b, None).unwrap());
         let w = open(b, &mut fonts);
         let (t, mb) = (t.elapsed().as_secs_f64(), (PEAK.load(Relaxed) - base) >> 20);
-        println!("{name}: {size} bytes, {t:.2} s, {mb} MB, {w:?}");
+        println!("{name}: {size} bytes, {t:.2} s, {mb} MB, {w:?}, {} fields", form.map_or(0, |f| f.fields.len()));
         if t > most || mb > 300 || (warned && w.is_empty()) {
             bad.push(format!("{name}: {t:.2} s, {mb} MB, {w:?}"));
         }

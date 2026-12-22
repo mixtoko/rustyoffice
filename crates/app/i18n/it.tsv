@@ -3820,6 +3820,32 @@ Meses	Mesi
 Días	Giorni
 Unidad de las cotas	Unità delle linee di quotatura
 la escala son dos números enteros, como 1 : 100	la scala è fatta di due numeri interi, come 1 : 100
+Anteriores	Precedenti
+Siguientes	Successivi
+Campo sin nombre	Campo senza nome
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Annulla le modifiche prima di compilare il modulo: viene salvato nel PDF così com'è
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	Il PDF è firmato e le firme potrebbero non essere più valide. Salva di nuovo per modificarlo comunque.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	Il PDF è firmato: modificandolo, le firme potrebbero non essere più valide.
+El PDF no tiene campos que rellenar	Il PDF non ha campi da compilare
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	Il file è cambiato: riaprilo prima di compilarlo
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	Il modulo del PDF è XFA, che RustyOffice non sa compilare
+El formulario tiene algo que RustyOffice no sabe leer	Il modulo contiene qualcosa che RustyOffice non sa leggere
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Questo PDF è un modulo: si compila con File > Compila il modulo del PDF…
+Rellenar el formulario del PDF…	Compila il modulo del PDF…
+Formulario guardado en el PDF	Modulo salvato nel PDF
+Guardando el formulario…	Salvataggio del modulo…
+Guardar en el PDF	Salva nel PDF
+Marcar	Seleziona
+No se puede rellenar: {}	Impossibile compilare: {}
+Quien firmó el PDF no permite cambiarlo	Chi ha firmato il PDF non permette di modificarlo
+Rellenar «{}»	Compila «{}»
+Un PDF con contraseña no se puede rellenar todavía	Un PDF protetto da password non può ancora essere compilato
+el archivo ha cambiado mientras se rellenaba	il file è cambiato durante la compilazione
+«{}» admite {} caracteres como mucho	«{}» accetta al massimo {} caratteri
+* Hay que rellenarlo	* Obbligatorio
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Questo modulo calcola o controlla alcuni campi con script, che RustyOffice non esegue: controlla tu quei valori.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Ha campi che non si possono compilare qui: restano come sono.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Ha anche un modulo XFA, che viene rimosso al salvataggio perché manterrebbe i valori di prima.
 menú::Hoja	Foglio
 menú::Columnas	Colonne
 menú::Conector	Connettore
@@ -3867,3 +3893,33 @@ Se dan por buenas en todos los idiomas	Accettate in tutte le lingue
 Datos del gráfico	Dati del grafico
 Los datos del gráfico están en la hoja «{}»	I dati del grafico sono nel foglio «{}»
 el gráfico copiado no se entiende	il grafico copiato non è leggibile
+Agrupar el campo…	Raggruppa il campo…
+Desagrupar el campo	Separa il campo
+Agrupar un campo	Raggruppa un campo
+Agrupar…	Raggruppa…
+Cada	Ogni
+Cada cuántos días	Giorni per gruppo
+Desde	Da
+Hasta	A
+Escribe una fecha	Scrivi una data
+Ese campo no está agrupado	Quel campo non è raggruppato
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Metti il cursore su un campo delle righe, delle colonne o dei filtri
+Solo se agrupan los campos que tienen únicamente fechas o números	Si raggruppano solo i campi che contengono unicamente date o numeri
+Vacío: el primero	Vuoto: il primo
+Vacío: el último	Vuoto: l’ultimo
+Horas	Ore
+Minutos	Minuti
+Segundos	Secondi
+Insertar páginas de un archivo…	Inserisci pagine da file…
+Insertar páginas de un archivo	Inserisci pagine da file
+Insertar páginas	Inserisci pagine
+Dibujos y PDF	Disegni e PDF
+Ese archivo no tiene páginas	Questo file non ha pagine
+Elige alguna página	Scegli una pagina
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	Il file è stato letto, ma è aperto qualcos’altro: richiedi di nuovo le sue pagine
+Leyendo el archivo…	Lettura del file…
+Espera a que acabe de guardarse el formulario	Attendi che il modulo sia salvato
+El formulario de «{}» se está guardando	Il modulo di «{}» è in fase di salvataggio
+Si se cierra ahora, se pierde lo que has rellenado.	Se chiudi ora, perdi ciò che hai compilato.
+Se cerrará cuando acabe de guardarse el formulario	Si chiuderà quando il modulo sarà salvato
+El formulario no se ha guardado	Il modulo non è stato salvato

@@ -989,8 +989,29 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	some 
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	the PDF has too many annotations: some have been left out
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	the PDF has an XFA form, which is not understood: what it carries for other programs is shown
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	files, sounds, videos and 3D objects attached to the pages of the PDF are not kept
+los enlaces del PDF no se conservan	the links of the PDF are not kept
+el formulario no queda como se ha rellenado	the form does not end up as it was filled in
+ese valor no es para ese campo	that value is not for that field
+no hay letras para escribir ese texto en el formulario	there are no letters to write that text in the form
+quien firmó el PDF no permite cambiarlo	whoever signed the PDF does not allow changing it
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	a field of the form is not fully understood and cannot be changed without losing something
+un formulario cifrado no se puede rellenar todavía	an encrypted form cannot be filled in yet
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Timelines need a workbook that counts dates from 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	A timeline needs a field with only dates
 Todos los periodos	All Periods
+Los grupos de un campo no se entienden	The groups of a field cannot be understood
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	A slicer filters this pivot table and others at once: remove it before changing the groups
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	A slicer uses a field of groups that would no longer be there: remove it first
+Cada tramo tiene que ser mayor que cero	Each interval has to be greater than zero
+El final de los grupos va antes que el principio	The end of the groups comes before the start
+Elige al menos una forma de agrupar	Choose at least one way to group
+Ese campo tiene grupos hechos a mano: quítalos antes	That field has groups made by hand: remove them first
+Ese campo ya es un grupo: agrupa el de sus datos	That field is already a group: group the one with its data
+Esos grupos no se entienden	Those groups cannot be understood
+Saldrían demasiados grupos: elige tramos más grandes	There would be too many groups: choose bigger intervals
+Un campo agrupado no tiene ninguna fecha ni número	A grouped field has no dates or numbers
+Un campo agrupado por fechas tiene números que no son fechas	A field grouped by dates has numbers that are not dates
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	A grouped field has texts or errors among its dates or numbers: correct them or ungroup it
+tiene unos grupos que no se entienden	it has groups that cannot be understood
 no se ha podido leer el diccionario personal	the personal dictionary could not be read
 el diccionario personal está lleno	the personal dictionary is full

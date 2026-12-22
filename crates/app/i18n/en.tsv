@@ -3820,6 +3820,32 @@ Meses	Months
 Días	Days
 Unidad de las cotas	Unit of Dimension Lines
 la escala son dos números enteros, como 1 : 100	the scale is two whole numbers, such as 1 : 100
+Anteriores	Previous
+Siguientes	Next
+Campo sin nombre	Unnamed field
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Undo the changes before filling in the form: it is saved in the PDF as it is
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	The PDF is signed and the signatures may no longer be valid. Save again to change it anyway.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	The PDF is signed: changing it may make the signatures invalid.
+El PDF no tiene campos que rellenar	The PDF has no fields to fill in
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	The file has changed: open it again before filling it in
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	The form of the PDF is XFA, which RustyOffice cannot fill in
+El formulario tiene algo que RustyOffice no sabe leer	The form has something RustyOffice cannot read
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	This PDF is a form: fill it in with File > Fill In the PDF Form…
+Rellenar el formulario del PDF…	Fill In the PDF Form…
+Formulario guardado en el PDF	Form saved in the PDF
+Guardando el formulario…	Saving the form…
+Guardar en el PDF	Save in the PDF
+Marcar	Select
+No se puede rellenar: {}	Cannot be filled in: {}
+Quien firmó el PDF no permite cambiarlo	Whoever signed the PDF does not allow changing it
+Rellenar «{}»	Fill In «{}»
+Un PDF con contraseña no se puede rellenar todavía	A password-protected PDF cannot be filled in yet
+el archivo ha cambiado mientras se rellenaba	the file has changed while it was being filled in
+«{}» admite {} caracteres como mucho	«{}» takes {} characters at most
+* Hay que rellenarlo	* Required
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	This form calculates or checks some fields with scripts, which RustyOffice does not run: check those values yourself.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	It has fields that cannot be filled in here: they stay as they are.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	It also has an XFA form, which is removed on saving because it would keep the old values.
 menú::Hoja	Sheet
 menú::Columnas	Columns
 menú::Conector	Connector
@@ -3867,3 +3893,33 @@ Se dan por buenas en todos los idiomas	Accepted in every language
 Datos del gráfico	Chart data
 Los datos del gráfico están en la hoja «{}»	The data of the chart is in the sheet “{}”
 el gráfico copiado no se entiende	the copied chart cannot be read
+Agrupar el campo…	Group Field…
+Desagrupar el campo	Ungroup Field
+Agrupar un campo	Group a Field
+Agrupar…	Group…
+Cada	Every
+Cada cuántos días	Days in each group
+Desde	From
+Hasta	To
+Escribe una fecha	Type a date
+Ese campo no está agrupado	That field is not grouped
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Put the cursor on a field of the rows, the columns or the filters
+Solo se agrupan los campos que tienen únicamente fechas o números	Only fields with nothing but dates or numbers can be grouped
+Vacío: el primero	Empty: the first one
+Vacío: el último	Empty: the last one
+Horas	Hours
+Minutos	Minutes
+Segundos	Seconds
+Insertar páginas de un archivo…	Insert Pages from File…
+Insertar páginas de un archivo	Insert Pages from File
+Insertar páginas	Insert Pages
+Dibujos y PDF	Drawings and PDF
+Ese archivo no tiene páginas	That file has no pages
+Elige alguna página	Choose a page
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	The file has been read, but something else is open: ask for its pages again
+Leyendo el archivo…	Reading the file…
+Espera a que acabe de guardarse el formulario	Wait until the form has been saved
+El formulario de «{}» se está guardando	The form of “{}” is being saved
+Si se cierra ahora, se pierde lo que has rellenado.	If you close it now, what you filled in is lost.
+Se cerrará cuando acabe de guardarse el formulario	It will close when the form has been saved
+El formulario no se ha guardado	The form has not been saved

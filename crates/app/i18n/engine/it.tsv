@@ -988,8 +988,29 @@ algunos campos rellenos del PDF no dicen cómo se dibujan y no se muestran	alcun
 el PDF tiene demasiadas anotaciones: se han dejado algunas fuera	il PDF ha troppe annotazioni: alcune sono state escluse
 el PDF tiene un formulario XFA, que no se entiende: se ve lo que trae para los demás programas	il PDF ha un modulo XFA, che non è compreso: si vede ciò che contiene per gli altri programmi
 los archivos, sonidos, vídeos y objetos 3D adjuntos a las páginas del PDF no se conservan	i file, i suoni, i video e gli oggetti 3D allegati alle pagine del PDF non vengono conservati
+los enlaces del PDF no se conservan	i collegamenti del PDF non vengono conservati
+el formulario no queda como se ha rellenado	il modulo non risulta come è stato compilato
+ese valor no es para ese campo	quel valore non è adatto a quel campo
+no hay letras para escribir ese texto en el formulario	non ci sono caratteri per scrivere quel testo nel modulo
+quien firmó el PDF no permite cambiarlo	chi ha firmato il PDF non permette di modificarlo
+un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	un campo del modulo non è compreso del tutto e non si può modificare senza perdere qualcosa
+un formulario cifrado no se puede rellenar todavía	un modulo cifrato non può ancora essere compilato
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Le sequenze temporali richiedono una cartella che conti le date dal 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Una sequenza temporale richiede un campo che contenga solo date
 Todos los periodos	Tutti i periodi
+Los grupos de un campo no se entienden	I gruppi di un campo non si capiscono
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Un filtro dei dati agisce su questa tabella pivot e su altre: rimuovilo prima di cambiare i gruppi
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	Un filtro dei dati usa un campo di gruppi che non ci sarebbe più: rimuovilo prima
+Cada tramo tiene que ser mayor que cero	Ogni intervallo deve essere maggiore di zero
+El final de los grupos va antes que el principio	La fine dei gruppi viene prima dell’inizio
+Elige al menos una forma de agrupar	Scegli almeno un modo di raggruppare
+Ese campo tiene grupos hechos a mano: quítalos antes	Quel campo ha gruppi fatti a mano: rimuovili prima
+Ese campo ya es un grupo: agrupa el de sus datos	Quel campo è già un gruppo: raggruppa quello dei suoi dati
+Esos grupos no se entienden	Quei gruppi non si capiscono
+Saldrían demasiados grupos: elige tramos más grandes	Verrebbero troppi gruppi: scegli intervalli più grandi
+Un campo agrupado no tiene ninguna fecha ni número	Un campo raggruppato non ha date né numeri
+Un campo agrupado por fechas tiene números que no son fechas	Un campo raggruppato per date ha numeri che non sono date
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Un campo raggruppato ha testi o errori tra le sue date o i suoi numeri: correggili o separalo
+tiene unos grupos que no se entienden	ha dei gruppi che non si capiscono
 no se ha podido leer el diccionario personal	non è stato possibile leggere il dizionario personale
 el diccionario personal está lleno	il dizionario personale è pieno

@@ -7,6 +7,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyImpress and RustyDraw
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
+- PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in the PDF itself, which is still a form. Opening one tells it. Scripts of the PDF are not run.
+- RustyDraw inserts pages of another drawing or of a PDF (Page > Insert Pages from File…), so PDFs can be joined. The fonts embedded in a PDF go with its pages, also when they are copied to another window.
 - Comments carry the local time, as in PowerPoint.
 - Eight designs to start a presentation from or to give one that exists (Design > Slide Designs), for all the slides or the chosen ones; the design can also be taken from another presentation or from a template of yours.
 - Design > Colours and Fonts shows the twelve colours and the two letters of the theme, to change any of them.
@@ -63,6 +65,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Amounts with a plus in a CSV (`+1.250,00`), as many banks write them, are numbers.
 - Timelines of pivot tables (Data > Timeline): years, quarters, months or days, chosen with a click, by dragging or with
   Shift. They are read from and saved to XLSX; an ODS file keeps the filter, not its buttons.
+- Pivot tables by dates and by intervals: Group Field, in the panel or over the table, puts dates by years, quarters, months, days
+  or smaller, several at once, and numbers from, to and every so many. The groups that an Excel or LibreOffice file brings, also
+  those made by hand, can be refreshed, changed and taken away.
+- What is hidden among the dates and numbers of a pivot table is kept hidden when LibreOffice refreshes it in an ODS file.
 - Slicers with a style of the workbook are drawn with it, and Slicer Settings makes new ones from a colour.
 - Bars and areas start where the axes cross when that is the end of the scale, as in Excel and LibreOffice.
 - Hours worked out with `MOD(end-start,1)` are shown as hours, and their total counts past 24 (`37:00`).

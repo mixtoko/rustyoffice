@@ -607,7 +607,7 @@ fn error_code(t: &str) -> Option<&'static str> {
 }
 
 /// Excel serial number of an ISO date (`2024-03-15` or `2024-03-15T10:30:00`).
-fn date_serial(s: &str, f1904: bool) -> Option<f64> {
+pub(super) fn date_serial(s: &str, f1904: bool) -> Option<f64> {
     let s = s.trim();
     let (d, t) = s.split_once('T').unwrap_or((s, ""));
     let neg = d.starts_with('-');

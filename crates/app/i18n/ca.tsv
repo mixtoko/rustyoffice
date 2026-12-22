@@ -3820,6 +3820,32 @@ Meses	Mesos
 Días	Dies
 Unidad de las cotas	Unitat de les cotes
 la escala son dos números enteros, como 1 : 100	l'escala són dos nombres enters, com 1 : 100
+Anteriores	Anteriors
+Siguientes	Següents
+Campo sin nombre	Camp sense nom
+Deshaz los cambios antes de rellenar el formulario: se guarda en el PDF tal como está	Desfeu els canvis abans d'emplenar el formulari: es desa al PDF tal com està
+El PDF está firmado y las firmas pueden dejar de valer. Guarda otra vez para cambiarlo de todos modos.	El PDF està signat i les signatures poden deixar de ser vàlides. Deseu-lo un altre cop per canviar-lo igualment.
+El PDF está firmado: al cambiarlo, las firmas pueden dejar de valer.	El PDF està signat: en canviar-lo, les signatures poden deixar de ser vàlides.
+El PDF no tiene campos que rellenar	El PDF no té camps per emplenar
+El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	El fitxer ha canviat: torneu a obrir-lo abans d'emplenar-lo
+El formulario del PDF es XFA, que RustyOffice no sabe rellenar	El formulari del PDF és XFA, que RustyOffice no sap emplenar
+El formulario tiene algo que RustyOffice no sabe leer	El formulari té alguna cosa que RustyOffice no sap llegir
+Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Aquest PDF és un formulari: s'emplena a Fitxer > Emplena el formulari del PDF…
+Rellenar el formulario del PDF…	Emplena el formulari del PDF…
+Formulario guardado en el PDF	Formulari desat al PDF
+Guardando el formulario…	S'està desant el formulari…
+Guardar en el PDF	Desa al PDF
+Marcar	Marca
+No se puede rellenar: {}	No es pot emplenar: {}
+Quien firmó el PDF no permite cambiarlo	Qui va signar el PDF no permet canviar-lo
+Rellenar «{}»	Emplena «{}»
+Un PDF con contraseña no se puede rellenar todavía	Un PDF amb contrasenya encara no es pot emplenar
+el archivo ha cambiado mientras se rellenaba	el fitxer ha canviat mentre s'emplenava
+«{}» admite {} caracteres como mucho	«{}» admet {} caràcters com a màxim
+* Hay que rellenarlo	* Obligatori
+Este formulario calcula o revisa algunos campos con programas, que RustyOffice no ejecuta: comprueba tú esos valores.	Aquest formulari calcula o revisa alguns camps amb scripts, que RustyOffice no executa: comproveu aquests valors.
+Tiene campos que no se pueden rellenar aquí: se quedan como están.	Té camps que no es poden emplenar aquí: es queden com estan.
+Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	També té un formulari XFA, que es treu en desar perquè es quedaria amb els valors d'abans.
 menú::Hoja	Full
 menú::Columnas	Columnes
 menú::Conector	Connector
@@ -3867,3 +3893,33 @@ Se dan por buenas en todos los idiomas	Es donen per bones en tots els idiomes
 Datos del gráfico	Dades del gràfic
 Los datos del gráfico están en la hoja «{}»	Les dades del gràfic són al full «{}»
 el gráfico copiado no se entiende	el gràfic copiat no es pot llegir
+Agrupar el campo…	Agrupa el camp…
+Desagrupar el campo	Desagrupa el camp
+Agrupar un campo	Agrupa un camp
+Agrupar…	Agrupa…
+Cada	Cada
+Cada cuántos días	Dies per grup
+Desde	Des de
+Hasta	Fins a
+Escribe una fecha	Escriu una data
+Ese campo no está agrupado	Aquest camp no està agrupat
+Pon el cursor en un campo de las filas, de las columnas o de los filtros	Posa el cursor en un camp de les files, de les columnes o dels filtres
+Solo se agrupan los campos que tienen únicamente fechas o números	Només s’agrupen els camps que tenen únicament dates o nombres
+Vacío: el primero	Buit: el primer
+Vacío: el último	Buit: l’últim
+Horas	Hores
+Minutos	Minuts
+Segundos	Segons
+Insertar páginas de un archivo…	Insereix pàgines d’un fitxer…
+Insertar páginas de un archivo	Insereix pàgines d’un fitxer
+Insertar páginas	Insereix pàgines
+Dibujos y PDF	Dibuixos i PDF
+Ese archivo no tiene páginas	Aquest fitxer no té pàgines
+Elige alguna página	Trieu alguna pàgina
+El archivo ya está leído, pero hay otra cosa abierta: vuelve a pedir sus páginas	El fitxer ja s’ha llegit, però hi ha una altra cosa oberta: torneu a demanar-ne les pàgines
+Leyendo el archivo…	S’està llegint el fitxer…
+Espera a que acabe de guardarse el formulario	Espereu que s’acabi de desar el formulari
+El formulario de «{}» se está guardando	S’està desant el formulari de «{}»
+Si se cierra ahora, se pierde lo que has rellenado.	Si es tanca ara, es perd el que heu emplenat.
+Se cerrará cuando acabe de guardarse el formulario	Es tancarà quan s’acabi de desar el formulari
+El formulario no se ha guardado	El formulari no s’ha desat
