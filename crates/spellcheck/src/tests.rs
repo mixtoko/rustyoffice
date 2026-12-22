@@ -119,3 +119,13 @@ fn personal_dictionary() {
     assert_eq!(std::fs::read_dir(r.parent().unwrap()).unwrap().count(), 1);
     let _ = std::fs::remove_dir_all(&d);
 }
+
+#[test]
+fn what_sounds_the_same_is_suggested_first() {
+    let aff = "SET UTF-8\nTRY aeiorsntlbv\n";
+    let d = Dictionary::from_strs(aff, "6\nbetas\nbeatas\nrentas\nventas\nlentas\nmentas\n").unwrap();
+    assert_eq!(d.suggestions("bentas", 2)[0], "ventas");
+    let d = Dictionary::from_strs(aff, "3\nala\nola\nhola\n").unwrap();
+    assert_eq!(d.suggestions("jola", 2)[0], "hola", "the key beside");
+    assert_eq!((sounds("zapallo"), sounds("Gente")), ("sapayo".into(), "jente".into()));
+}
