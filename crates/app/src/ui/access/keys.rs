@@ -25,7 +25,6 @@ impl App {
             || self.common.dialog.is_some()
             || self.writer.dialog.is_some()
             || self.equation.is_some()
-            || self.header_footer_panel.is_some()
             || self.data.opened()
             || self.herr.special_chars.is_some()
             || self.filter.is_some()

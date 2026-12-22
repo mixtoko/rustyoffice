@@ -20,9 +20,9 @@ La lista completa, programa por programa. El [README](../README.es.md) tiene la 
 - Encabezados y pies distintos en pares e impares, «Página X de Y» de una vez, bordes de página, línea entre columnas y marca de agua de texto (guardada como lo hacen Word y LibreOffice).
 - Interlineado (múltiple, exacto, mínimo), no dividir el párrafo y salto de página antes, diálogo de Tabulaciones con relleno, y reiniciar, seguir o empezar la numeración en N.
 - Leyendas (Ilustración, Tabla, Ecuación, Dibujo) numeradas con campos SEQ e índice de ilustraciones con números de página y enlaces.
-- Un navegador (Ctrl+F5) con títulos, tablas, imágenes, comentarios, marcadores y secciones con nombre, que también mueve capítulos enteros.
+- Un navegador (F5) con títulos, tablas, imágenes, comentarios, marcadores y secciones con nombre, que también mueve capítulos enteros y les cambia el nivel.
 - Gráficos (Insertar > Gráfico) con una cuadrícula pequeña para escribir o pegar los datos, que luego se editan con doble clic; los datos viajan en un libro dentro del DOCX, como hace Word.
-- Encabezados y pies editados en su sitio (doble clic) con número de página, total de páginas y fecha.
+- Encabezados y pies editados en su sitio (doble clic) o en un diálogo con tres zonas de varias líneas, con número de página, total de páginas, fecha, hora y nombre del archivo.
 - Control de cambios (se ve como en LibreOffice, se graba con Ctrl+Mayús+C, se acepta o rechaza uno, uno pasando al siguiente, o todos, y una lista de ellos en un panel, filtrada por autor o tipo), comparar dos versiones de un documento, combinar copias revisadas y comentarios en el margen (añadir, responder, editar, resolver, ocultar, borrar uno o todos).
 - Comprobación de accesibilidad: textos alternativos que faltan, encabezados de tabla y celdas combinadas, saltos en los niveles de título, poco contraste, enlaces que solo muestran la dirección, e idioma o título sin poner, para ir a cada aviso y arreglarlo; se ofrece también antes de exportar a PDF/UA.
 - Cargar estilos de otro documento (DOCX, ODT…), eligiendo cuáles y si sustituyen a los que ya están, con los estilos y las listas que necesitan.

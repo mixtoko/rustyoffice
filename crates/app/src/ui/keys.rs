@@ -179,7 +179,7 @@ const COMMON: &[Entry] = &[
     // Text documents.
     Entry(Writer, "Ctrl+F10", Action::WriterLayout(Am::Marks), "Marcas de formato"),
     Entry(Writer, "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers), "Reglas"),
-    Entry(Writer, "Ctrl+F5", Action::WriterLayout(Am::Navigator), "Navegador"),
+    Entry(Writer, "F5", Action::WriterLayout(Am::Navigator), "Navegador"),
     Entry(Writer, "F11", Action::WriterLayout(Am::Styles), "Estilos"),
     Entry(Writer, "F9", Action::WriterLayout(Am::UpdateAll), "Actualizar índices y referencias"),
     Entry(Writer, "Ctrl+F3", Action::WriterLayout(Am::AutoText), "Texto automático"),

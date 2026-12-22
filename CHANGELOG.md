@@ -4,6 +4,15 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### RustyWriter
+- F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
+- The header and footer dialogs have three zones of several lines, with fields, and keep the letters there were.
+- Indexes and references write page numbers as their section does (i, ii, iii…).
+- Text pasted from a web page keeps merged cells, paragraphs inside cells and line breaks.
+- An index takes the place of the empty paragraph it is asked for in.
+- After a page break at the end of a paragraph, the cursor is shown on the page where typing goes.
+- The handles of a selected object are no longer drawn over dialogs.
+
 ## [0.4.0-alpha] - 2026-12-22
 
 ### In every app

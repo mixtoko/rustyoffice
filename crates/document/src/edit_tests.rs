@@ -297,23 +297,27 @@ fn paper_per_section() {
     }
     assert_eq!(m(&e, 0), (612., 792., 72.));
 }
+/// A header with this on the left and on the right.
+fn header(left: &str, right: &str) -> HeaderText {
+    HeaderText { zones: [left.into(), String::new(), right.into()], more: false }
+}
 #[test]
 fn new_header_and_footer() {
     let mut e = editor_with("<w:p><w:r><w:t>uno</w:t></w:r></w:p>");
     let i = e.start();
-    assert_eq!(e.area(i.p, true), (String::new(), false, false));
-    e.set_header_footer((i, i), false, "Informe <2026> & más", false).unwrap();
-    e.set_header_footer((i, i), true, "Pie", true).unwrap();
+    assert_eq!(e.header_text(i.p, true), Default::default());
+    e.set_header_text((i, i), false, &header("Informe <2026> & más", "")).unwrap();
+    e.set_header_text((i, i), true, &header("Pie", "\u{E000}")).unwrap();
     let other = Editor::new(e.bytes().unwrap()).unwrap();
     for e in [&e, &other] {
         let p = e.start().p;
-        assert_eq!(e.area(p, false), ("Informe <2026> & más".into(), false, false));
-        assert_eq!(e.area(p, true), ("Pie".into(), true, false));
+        assert_eq!(e.header_text(p, false), header("Informe <2026> & más", ""));
+        assert_eq!(e.header_text(p, true), header("Pie", "\u{E000}"));
     }
-    e.set_header_footer((i, i), true, "", false).unwrap();
-    assert_eq!(e.area(i.p, true), (String::new(), false, false));
+    e.set_header_text((i, i), true, &header("", "")).unwrap();
+    assert_eq!(e.header_text(i.p, true), Default::default());
     e.undo(false).unwrap();
-    assert_eq!(e.area(i.p, true).0, "Pie");
+    assert_eq!(e.header_text(i.p, true).zones[0], "Pie");
     e.bytes().unwrap();
 }
 #[test]
@@ -641,6 +645,34 @@ fn links_bookmarks_and_references() {
 }
 
 #[test]
+fn an_index_takes_the_empty_paragraph_it_was_asked_for_in() {
+    let t = |s: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"0\"/></w:pPr>{s}</w:p>");
+    let mut e = editor_with(&format!("{}{}{}", p("Portada"), t(""), t("<w:r><w:t>Uno</w:t></w:r>")));
+    let at = pos_at(&e, 1, 0);
+    let s = e.insert_toc((at, at), &|_| Some(2)).unwrap();
+    assert_eq!(texts(&e).iter().filter(|x| x.is_empty()).count(), 0, "{:?}", texts(&e));
+    assert_eq!(e.logical(s.1.p), "Uno");
+    e.undo(false).unwrap();
+    assert_eq!(texts(&e), ["Portada", "", "Uno"]);
+    // At the end there would be nowhere to write.
+    let mut e = editor_with(&format!("{}{}", t("<w:r><w:t>Uno</w:t></w:r>"), t("")));
+    let at = pos_at(&e, 1, 0);
+    e.insert_toc((at, at), &|_| Some(2)).unwrap();
+    assert_eq!(texts(&e).last().map(String::as_str), Some(""));
+}
+#[test]
+fn merged_cells_and_breaks_from_a_web_page() {
+    let mut e = editor_with(&p("x"));
+    let s = (e.start(), e.start());
+    e.paste_html(s, "<p>a<br>b</p><table><tr><td rowspan=2>1</td><td colspan=2>2</td></tr><tr><td><p>4</p><p>5</p></td><td>6</td></tr></table>").unwrap();
+    let v = texts(&e);
+    assert!(v.contains(&"a\nb".to_string()) && ["4", "5", "6"].iter().all(|x| v.contains(&x.to_string())), "{v:?}");
+    let x = xml(&mut e);
+    assert!(x.contains("w:gridSpan w:val=\"2\"") && x.matches("<w:tc>").count() == 5, "{x}");
+    let Some(Block::Table(t)) = e.doc.sections[0].blocks.iter().find(|b| matches!(b, Block::Table(_))) else { panic!() };
+    assert_eq!(t.rows.len(), 2);
+}
+#[test]
 fn toc_with_headings() {
     let t = |n: u8, s: &str| format!("<w:p><w:pPr><w:outlineLvl w:val=\"{n}\"/></w:pPr><w:r><w:t>{s}</w:t></w:r></w:p>");
     let mut e = editor_with(&format!("{}{}{}{}", p("Portada"), t(0, "Uno"), p("texto"), t(1, "Uno y medio")));
@@ -815,7 +847,7 @@ fn note_after_comment_without_comment() {
 fn from_the_header() {
     let mut e = editor_with(&p("Cuerpo"));
     let s = (e.start(), e.start());
-    e.set_header_footer(s, false, "Arriba", false).unwrap();
+    e.set_header_text(s, false, &header("Arriba", "")).unwrap();
     let z = e.doc.sections[0].headers[0].clone().unwrap();
     let mut id = 0;
     paragraphs(&z, &mut |p| id = p.id);

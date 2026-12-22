@@ -376,7 +376,7 @@ impl Editor {
     pub fn insert_reference(&mut self, sel: Selection, name: &str, page: Option<usize>) -> R<Selection> {
         let s = self.go_to_bookmark(name).ok_or("ese marcador ya no está")?;
         match page {
-            Some(n) => self.insert_field_xml(sel, &format!("PAGEREF {name} \\h"), &n.to_string()),
+            Some(n) => self.insert_field_xml(sel, &format!("PAGEREF {name} \\h"), &self.page_label(n)),
             None => {
                 let t: String = self.paragraph(s.p).map(|p| p.text()).unwrap_or_default().trim().chars().take(200).collect();
                 let t = if t.is_empty() { name.to_string() } else { t };
