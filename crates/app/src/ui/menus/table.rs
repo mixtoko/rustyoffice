@@ -484,7 +484,7 @@ const TABLE_WRITER: &[Row] = &[
     Sub("Tamaño", &[Do("Ancho de columna y alto de fila…", wl(Am::TableSize)), Do("Ancho óptimo de las columnas", wt(Wt::FitColumns)), Do("Distribuir columnas", wl(Am::Distribute(true))), Do("Distribuir filas", wl(Am::Distribute(false)))], TABLES), Line,
     Do("Convertir texto en tabla", wl(Am::TextToTable)), Do("Convertir tabla en texto", wl(Am::TableToText)), Line,
     Do("Fórmula…", wl(Am::TableFormula)), Do("Actualizar fórmulas", wl(Am::UpdateFormulas)), Do("Ordenar filas…", wl(Am::Sort)), Line,
-    Do("Autoformato de tabla…", wl(Am::TableAutoFormat)), Do("Bordes…", wl(Am::TableBorders)), Do("Márgenes de las celdas…", wl(Am::CellMargins)), Do("Propiedades de celda", wl(Am::CellsMenu)), Do("Propiedades de la tabla…", wl(Am::TableProps)),
+    Do("Estilo de tabla…", wl(Am::TableAutoFormat)), Do("Bordes…", wl(Am::TableBorders)), Do("Márgenes de las celdas…", wl(Am::CellMargins)), Do("Propiedades de celda", wl(Am::CellsMenu)), Do("Propiedades de la tabla…", wl(Am::TableProps)),
 ];
 const TABLES: &[Source] = &[Source::Table];
 const SHEET_CALC: &[Row] = &[
@@ -535,6 +535,7 @@ const AUTOCORRECT_OPTIONS: Row = Do("Opciones de autocorrección…", spell(Oo::
 const DOCUMENT_LANGUAGE: Row = Do("Idioma del documento…", spell(Oo::LangMenu));
 const DICTIONARIES: Row = Do("Idiomas y diccionarios…", spell(Oo::Dictionaries));
 const OWN_WORDS: Row = Do("Palabras añadidas…", spell(Oo::OwnWords));
+const KEYS: Row = Always("Cambiar los atajos de teclado…", "", Action::Keys(Do::Change));
 const PREFERENCES: Row = Always("Preferencias…", "", Action::Common(Common::Preferences));
 
 const TOOLS_WRITER: &[Row] = &[
@@ -544,21 +545,21 @@ const TOOLS_WRITER: &[Row] = &[
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Always("Texto automático…", "Ctrl+F3", wl(Am::AutoText)), Line,
     Always("Numerar los títulos…", "", Action::Lists(Li::Chapters)), Do("Numeración de líneas…", wl(Am::LineNumbering)), Always("Numeración de las notas…", "", wl(Am::NotesDialog)), Always("Actualizar índices y referencias", "F9", wl(Am::UpdateAll)), Do("Ordenar párrafos…", wt(Wt::SortText)), Line,
     Do("Combinar correspondencia…", Action::MailMerge(mail_merge::Oc::Open)), Always("Censurar…", "", wl(Am::Redact(RedactOp::Menu))), Rest, Line,
-    PREFERENCES,
+    KEYS, PREFERENCES,
 ];
 const TOOLS_CALC: &[Row] = &[
     SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Do("Entrada automática", Action::Dialog(Act::Calc(calc_tools::CalcAct::ToggleAutoInput))), Line,
     Do("Rastrear fórmulas", dt(Dt::Menu(Group::Trace))), Do("Buscar objetivo…", data(Da::GoalSeek)), Do("Calcular y analizar", dt(Dt::Menu(Group::Compute))), Do("Estadísticas descriptivas", data(Da::Statistics)), Line,
     Own("Proteger hoja…", opens(Open::Protect(Some(0)))), Own("Desproteger hoja…", opens(Open::Unprotect(Some(0)))), Own("Proteger la estructura del libro…", opens(Open::Protect(None))), Own("Desproteger la estructura del libro…", opens(Open::Unprotect(None))), Rest, Line,
-    PREFERENCES,
+    KEYS, PREFERENCES,
 ];
 const TOOLS_SLIDES: &[Row] = &[
     SPELLING, WHILE_TYPING, Sub("Idioma", &[DOCUMENT_LANGUAGE, DICTIONARIES, OWN_WORDS], &[Menu(spell(Oo::Tools))]), Line,
     AUTOCORRECT, AUTOCORRECT_OPTIONS, Rest, Line,
-    PREFERENCES,
+    KEYS, PREFERENCES,
 ];
-const TOOLS_EMPTY: &[Row] = &[Rest, Line, PREFERENCES];
+const TOOLS_EMPTY: &[Row] = &[Rest, Line, KEYS, PREFERENCES];
 const HELP_ROWS: &[Row] = &[
     Always("Buscar una orden…", "Mayús+Esc", Action::Shared(Cmd::Palette)), Do("Atajos de teclado…", Action::Keys(Do::Help)), Rest, Line,
     Own("", Action::Help(help::Ay::Donate)), Line,

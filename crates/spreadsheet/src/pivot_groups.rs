@@ -1,5 +1,6 @@
 //! Fields of a pivot table shown in groups: dates by years, quarters, months or days, numbers by
 //! intervals, and the groups made by hand that a file brings.
+use ooxml::light_sort::small_map;
 use super::{Definition, Item, MAX_FIELDS};
 use crate::Workbook;
 use ooxml::groups::{Steps, Unit};
@@ -220,10 +221,10 @@ impl Definition {
             *v = v.iter().filter_map(|f| to(*f)).collect();
         }
         for m in [&mut self.hidden, &mut self.collapsed] {
-            *m = std::mem::take(m).into_iter().filter_map(|(f, s)| Some((to(f)?, s))).collect();
+            *m = small_map(std::mem::take(m).into_iter().filter_map(|(f, s)| Some((to(f)?, s))));
         }
-        self.order = std::mem::take(&mut self.order).into_iter().filter_map(|(f, s)| Some((to(f)?, s))).collect();
-        self.top = std::mem::take(&mut self.top).into_iter().filter_map(|(f, s)| Some((to(f)?, s))).collect();
+        self.order = small_map(std::mem::take(&mut self.order).into_iter().filter_map(|(f, s)| Some((to(f)?, s))));
+        self.top = small_map(std::mem::take(&mut self.top).into_iter().filter_map(|(f, s)| Some((to(f)?, s))));
         let mut f = w;
         self.extra.retain(|_| {
             f += 1;
@@ -265,11 +266,11 @@ fn steps(by: &By, raw: &[Item], f1904: bool) -> Result<Steps, String> {
 /// groups that can still be made.
 pub(super) fn arrange(d: &Definition, field: usize, raw: &[Item], f1904: bool, room: &mut usize) -> Result<(Vec<Item>, Vec<u32>), String> {
     let sorted = |v: &[Item]| {
-        let mut idx: Vec<u32> = (0..v.len() as u32).collect();
-        idx.sort_by(|a, b| v[*a as usize].compare(&v[*b as usize]));
+        let mut idx: Vec<usize> = (0..v.len()).collect();
+        ooxml::light_sort::sort_positions(&mut idx, &mut |a, b| v[a].compare(&v[b]));
         let mut rank = vec![0; v.len()];
-        idx.iter().enumerate().for_each(|(p, i)| rank[*i as usize] = p as u32);
-        (idx.iter().map(|i| v[*i as usize].clone()).collect::<Vec<_>>(), rank)
+        idx.iter().enumerate().for_each(|(p, i)| rank[*i] = p as u32);
+        (idx.iter().map(|i| v[*i].clone()).collect::<Vec<_>>(), rank)
     };
     match d.by(field) {
         None => Ok(sorted(raw)),

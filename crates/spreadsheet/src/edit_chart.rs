@@ -1,7 +1,7 @@
 //! Charts whose data is in the sheets: making them from a range, and changing them.
 use crate::edit::{err, Editor, R};
 use crate::objects::anchor;
-use crate::{letters, Content, Kind as Cell, Range, Sheet, Workbook};
+use crate::{areas, letters, Content, Kind as Cell, Range, Sheet, Workbook};
 use ooxml::chart::{edit::update, preset, Axis, Chart, Group, Pos, Series};
 use ooxml::tree::Tree;
 use ooxml::xml::Node;
@@ -45,9 +45,14 @@ struct Cells<'a> {
     r: Range,
     /// Each row is a series.
     sideways: bool,
+    /// Rows or columns of the series, if not all of the range.
+    only: &'a [u32],
 }
 impl Cells<'_> {
     fn at(&self, s: u32, p: u32) -> (u32, u32) {
+        if let Some(&n) = self.only.get(s as usize) {
+            return if self.sideways { (n, self.r.c0 + p) } else { (self.r.f0 + p, n) };
+        }
         if self.sideways { (self.r.f0 + s, self.r.c0 + p) } else { (self.r.f0 + p, self.r.c0 + s) }
     }
     fn is_text(&self, s: u32, p: u32) -> bool {
@@ -81,11 +86,37 @@ pub fn by_rows(r: Range, kind: usize) -> bool {
 
 /// The chart of a range. `kind` is one of `objects::CHARTS`.
 pub fn chart(l: &Workbook, h: &Sheet, r: Range, kind: usize, rows: Option<bool>) -> R<Chart> {
+    chart_of(l, h, r, &[], kind, rows, false)
+}
+/// That of a pivot table: these columns of the range, the first one with the names of the points
+/// and the first row with those of the series, though they may be numbers.
+pub(crate) fn chart_of_pivot(l: &Workbook, h: &Sheet, r: Range, columns: &[u32], kind: usize) -> R<Chart> {
+    chart_of(l, h, r, columns, kind, Some(false), true)
+}
+/// The chart of columns that are not together, but have the same rows, or the other way round.
+pub(crate) fn chart_of_many(l: &Workbook, h: &Sheet, v: &[Range], kind: usize) -> R<Chart> {
+    let (rows, columns) = (areas::spans(v, true), areas::spans(v, false));
+    let count = |s: &[(u32, u32)]| s.iter().map(|x| (x.1 - x.0 + 1) as u64).sum::<u64>();
+    let cells: u64 = areas::disjoint(v).iter().map(|r| (r.f1 - r.f0 + 1) as u64 * (r.c1 - r.c0 + 1) as u64).sum();
+    let r = Range { f0: rows[0].0, f1: rows[rows.len() - 1].1, c0: columns[0].0, c1: columns[columns.len() - 1].1 };
+    if cells != count(&rows) * count(&columns) || rows.len() > 1 && columns.len() > 1 {
+        return Err("Para un gráfico, elige columnas con las mismas filas, o filas con las mismas columnas".into());
+    }
+    let sideways = rows.len() > 1;
+    let apart = if sideways { &rows } else { &columns };
+    if apart.len() == 1 {
+        return chart(l, h, r, kind, None);
+    }
+    let only: Vec<u32> = apart.iter().flat_map(|x| x.0..=x.1).take(MAX_SERIES as usize + 2).collect();
+    chart_of(l, h, r, &only, kind, Some(sideways), false)
+}
+fn chart_of(l: &Workbook, h: &Sheet, r: Range, only: &[u32], kind: usize, rows: Option<bool>, named: bool) -> R<Chart> {
     let sideways = rows.unwrap_or_else(|| by_rows(r, kind));
-    let v = Cells { l, h, r, sideways };
+    let v = Cells { l, h, r, sideways, only };
     let xy = matches!(kind, preset::SCATTER | preset::BUBBLES);
     // Everything in terms of series (s) and points (p).
     let (ns, np) = if sideways { (r.f1 - r.f0 + 1, r.c1 - r.c0 + 1) } else { (r.c1 - r.c0 + 1, r.f1 - r.f0 + 1) };
+    let ns = if only.is_empty() { ns } else { only.len() as u32 };
     if xy && ns < 2 {
         return Err("Para un gráfico de dispersión hacen falta dos columnas: X e Y".into());
     }
@@ -94,12 +125,12 @@ pub fn chart(l: &Workbook, h: &Sheet, r: Range, kind: usize, rows: Option<bool>)
     }
     // The first series is the categories if it holds texts, dates or an empty corner.
     let corner = h.cell(r.f0, r.c0).is_none_or(|x| x.kind == Cell::Blank);
-    let header = np > 1 && (0..ns).any(|s| v.is_text(s, 0)) && (0..ns).all(|s| v.is_text(s, 0) || s == 0);
+    let header = named || np > 1 && (0..ns).any(|s| v.is_text(s, 0)) && (0..ns).all(|s| v.is_text(s, 0) || s == 0);
     let p0 = header as u32;
     let first = |s: u32| (p0..np).take(200).any(|p| v.is_text(s, p) || v.is_date(s, p));
     // Names before X and Y, as a table of places would have.
     let skip = (kind == preset::BUBBLES && ns > 3 && first(0)) as u32;
-    let cat = ns > 1 && (xy || header && corner || first(0));
+    let cat = ns > 1 && (named || xy || header && corner || first(0));
     let s0 = skip + cat as u32;
     let numbers = (s0..ns).any(|s| (p0..np).any(|p| v.number(s, p).is_some()));
     if !numbers {
@@ -165,7 +196,10 @@ fn shape_is_round(kind: usize) -> bool {
 pub fn with_data(l: &Workbook, g: &Chart, sheet: usize, r: Range, rows: Option<bool>) -> R<Chart> {
     let h = l.sheets.get(sheet).ok_or("No hay esa hoja")?;
     let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..r };
-    let new = chart(l, h, r, preset::kind_of(g), rows)?;
+    Ok(with_series(g, chart(l, h, r, preset::kind_of(g), rows)?))
+}
+/// The chart with the data of another one.
+pub(crate) fn with_series(g: &Chart, new: Chart) -> Chart {
     let mut o = g.clone();
     let mut fresh: Vec<Series> = new.groups.into_iter().flat_map(|q| q.series).collect();
     let total = fresh.len();
@@ -193,7 +227,7 @@ pub fn with_data(l: &Workbook, g: &Chart, sheet: usize, r: Range, rows: Option<b
         (o.title, o.title_ref) = (new.title, new.title_ref);
         o.no_title = o.title.is_none();
     }
-    Ok(o)
+    o
 }
 
 impl Editor {
@@ -276,6 +310,23 @@ mod tests {
         assert_eq!(of(&l, k), before);
         e.undo(&mut l, true).unwrap();
         assert_eq!(of(&l, k).title.as_deref(), Some("Resumen"));
+    }
+    #[test]
+    fn columns_that_are_not_together() {
+        let (mut l, mut e) = book();
+        let r = |s: &str| Range::read(s).unwrap();
+        let k = e.insert_chart_of(&mut l, 0, &[r("D1:D5"), r("A1:A1"), r("A2:A5")], preset::PIE).unwrap();
+        let g = of(&l, k);
+        let s = g.series().next().unwrap();
+        assert_eq!((s.name.as_str(), &s.categories[..2], &s.values[..2]), ("Otros", &["M1".to_string(), "M2".into()][..], &[Some(3.), Some(5.)][..]));
+        assert_eq!(s.refs[2].as_deref(), Some("'Datos'!$D$2:$D$5"));
+        // Rows, and in ranges that do not match.
+        let k = e.insert_chart_of(&mut l, 0, &[r("A1:C1"), r("A3:C3")], preset::COLUMNS).unwrap();
+        assert_eq!(of(&l, k).series().map(|s| s.name.clone()).collect::<Vec<_>>(), ["M2"]);
+        assert!(e.insert_chart_of(&mut l, 0, &[r("A1:A5"), r("C2:C5")], preset::PIE).is_err());
+        assert!(e.insert_chart_of(&mut l, 0, &[], preset::PIE).is_err());
+        let m = saved(&l, &mut e);
+        assert_eq!(of(&m, 0).series().next().unwrap().values, of(&l, 0).series().next().unwrap().values);
     }
     #[test]
     fn other_data_and_other_way_round() {

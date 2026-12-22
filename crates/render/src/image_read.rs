@@ -13,6 +13,7 @@ use zune_core::options::DecoderOptions;
 /// The most a decoded picture may take, as `image::Limits::default()`.
 const MAX_ALLOC: u64 = 512 << 20;
 
+// With the bytes in a `Vec`, as TIFF uses it: with a slice there would be another copy of all its code.
 type Jpeg = zune_jpeg::JpegDecoder<ZCursor<Vec<u8>>>;
 
 fn jpeg_options() -> DecoderOptions {
@@ -62,6 +63,14 @@ fn other<'a>(f: ImageFormat, b: &'a [u8]) -> Option<Box<dyn ImageDecoder + 'a>> 
 /// The format, by its first bytes.
 pub fn format(b: &[u8]) -> Option<ImageFormat> {
     image::guess_format(b).ok()
+}
+
+/// Width, height and the colours as `color_type` gives them, reading only what is needed.
+pub fn header(b: &[u8]) -> Option<(u32, u32, ExtendedColorType)> {
+    match format(b)? {
+        ImageFormat::Jpeg => jpeg(b).map(|(_, w, h, c)| (w, h, jpeg_color(c))),
+        f => other(f, b).map(|d| (d.dimensions().0, d.dimensions().1, d.original_color_type())),
+    }
 }
 
 /// Width and height, reading only what is needed for them.

@@ -77,6 +77,10 @@ impl Editor {
     }
     /// Plots the data of the range in a new chart, beside it. Returns its number.
     pub fn insert_chart(&mut self, l: &mut Workbook, i: usize, r: Range, kind: usize) -> R<usize> {
+        self.insert_chart_of(l, i, &[r], kind)
+    }
+    /// The same from several ranges: columns that are not together, or rows.
+    pub fn insert_chart_of(&mut self, l: &mut Workbook, i: usize, v: &[Range], kind: usize) -> R<usize> {
         if self.is_csv() {
             return Err("Un CSV no guarda gráficos: guárdalo como Excel para crearlos".into());
         }
@@ -84,8 +88,15 @@ impl Editor {
         if h.protected {
             return Err("La hoja está protegida".into());
         }
-        let r = Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..r };
-        let xml = ooxml::chart::write::write(&crate::edit_chart::chart(l, &h, r, kind, None)?, None);
+        let v: Vec<Range> = v.iter().map(|r| Range { f1: r.f1.min(h.used.0.max(1) - 1).max(r.f0), c1: r.c1.min(h.used.1.max(1) - 1).max(r.c0), ..*r }).collect();
+        let r = v.iter().copied().reduce(|a, b| Range { f0: a.f0.min(b.f0), c0: a.c0.min(b.c0), f1: a.f1.max(b.f1), c1: a.c1.max(b.c1) }).ok_or("No hay números que dibujar en lo seleccionado")?;
+        let g = if let [r] = v[..] { crate::edit_chart::chart(l, &h, r, kind, None) } else { crate::edit_chart::chart_of_many(l, &h, &v, kind) }?;
+        self.add_chart(l, i, r, &g)
+    }
+    /// Puts a chart beside the data it is of.
+    pub(crate) fn add_chart(&mut self, l: &mut Workbook, i: usize, r: Range, g: &ooxml::chart::Chart) -> R<usize> {
+        let h = l.sheets[i].clone();
+        let xml = ooxml::chart::write::write(g, None);
         // To the right of the data, and of the columns that go on from them, without covering another one.
         let used = |c: u32| h.in_range(Range { f0: r.f0, f1: r.f0 + 14, c0: c, c1: c }).any(|x| x.1.kind != crate::Kind::Blank);
         let c = (r.c1 + 1..r.c1 + 9).find(|c| !used(*c)).unwrap_or(r.c1 + 1);
@@ -140,7 +151,7 @@ impl Editor {
         let all: Vec<(usize, usize)> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.objects.iter().enumerate().filter(|o| matches!(o.1.content, Content::Chart(_))).map(move |(k, _)| (i, k))).collect();
         all.into_iter().find(|(i, k)| self.chart_part(l, *i, *k).is_ok_and(|p| p == part))
     }
-    fn takes_charts(&self, l: &Workbook, i: usize) -> R<()> {
+    pub(crate) fn takes_charts(&self, l: &Workbook, i: usize) -> R<()> {
         if self.is_csv() {
             return Err("Un CSV no guarda gráficos: guárdalo como Excel para crearlos".into());
         }

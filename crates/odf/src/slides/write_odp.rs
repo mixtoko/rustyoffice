@@ -719,6 +719,21 @@ fn para_attrs(p: &Paragraph, with_margin: bool) -> String {
     s
 }
 
+/// Those of ODF are measured from the left margin of the paragraph, not from the edge.
+fn tab_stops(tabs: &[(Emu, TabKind)], left: Emu) -> String {
+    let mut s = String::from("<style:tab-stops>");
+    for (at, kind) in tabs {
+        let kind = match kind {
+            TabKind::Left => "",
+            TabKind::Center => " style:type=\"center\"",
+            TabKind::Right => " style:type=\"right\"",
+            TabKind::Decimal => " style:type=\"char\" style:char=\",\"",
+        };
+        let _ = write!(s, "<style:tab-stop style:position=\"{}\"{kind}/>", cm(at.saturating_sub(left)));
+    }
+    s + "</style:tab-stops>"
+}
+
 fn font_attrs(l: &Char, ctx: &mut Ctx) -> String {
     let mut s = String::new();
     if let Some(f) = &l.font {
@@ -836,7 +851,6 @@ pub(super) fn numbering(t: &str) -> (&'static str, &'static str, &'static str) {
     (f, pre, suf)
 }
 
-/// Box with rotation: `svg:x`... or `draw:transform`.
 /// How a picture is flipped.
 fn mirror(b: &Rect) -> String {
     let v = match (b.fh, b.fv) {
@@ -846,6 +860,7 @@ fn mirror(b: &Rect) -> String {
     };
     format!(" style:mirror=\"{v}\"")
 }
+/// Box with rotation: `svg:x`... or `draw:transform`.
 fn position(c: &Rect) -> String {
     let mut s = format!(" svg:width=\"{}\" svg:height=\"{}\"", cm(c.w.max(0)), cm(c.h.max(0)));
     if c.rot.abs() < 0.01 || (c.rot - 360.).abs() < 0.01 {
@@ -916,12 +931,13 @@ fn shape(o: &mut String, f: &Shape, ctx: &mut Ctx) {
         o.push_str("</draw:a>");
     }
 }
-/// The date and the footer of a master are the places for what each slide declares, which is not
-/// seen without these fields. `from` is where the paragraphs of the frame start.
+/// The date, the footer and the number of a master are the places for what each slide declares or
+/// has, which is not seen without these fields. `from` is where the paragraphs of the frame start.
 fn declared(o: &mut String, from: usize, class: Class) {
     let field = match class {
         Class::Date => "<presentation:date-time/>",
         Class::Footer => "<presentation:footer/>",
+        Class::Number => "<text:page-number>&lt;number&gt;</text:page-number>",
         _ => return,
     };
     if let (Class::Date, Some(a)) = (class, o[from..].find("<text:date>")) {
@@ -945,13 +961,36 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
     if let Some(l) = &f.line {
         g += &line_attrs(l, ctx);
     }
+    // Of a picture, also of one in a placeholder: what is cropped of it and how it is mirrored.
+    let mut bbox = f.bbox;
+    if let Kind::Image { middle, clip } = &f.kind {
+        if clip.iter().any(|v| *v != 0.) {
+            if let Some((w, h)) = ctx.sizes.get(middle) {
+                let v = |i: usize, d: Emu| cm((clip[i] * d as f64).round() as Emu);
+                let _ = write!(g, " fo:clip=\"rect({}, {}, {}, {})\"", v(1, *h), v(2, *w), v(3, *h), v(0, *w));
+            }
+        }
+        // LibreOffice does not see "vertical": upside down is half a turn more, and the other side.
+        if bbox.fv {
+            bbox = Rect { fh: !bbox.fh, fv: false, rot: (bbox.rot + 180.).rem_euclid(360.), ..bbox };
+        }
+        if bbox.fh {
+            g += " style:mirror=\"horizontal\"";
+        }
+    }
     if let Some(m) = f.placeholder {
+        // LibreOffice does not take these from their style: it would paint them its blue.
+        if matches!(m.class, Class::Date | Class::Footer | Class::Number | Class::Header) {
+            for (none, attribute) in [(f.fill.is_none(), " draw:fill=\"none\""), (f.line.is_none(), " draw:stroke=\"none\"")] {
+                g += if none { attribute } else { "" };
+            }
+        }
         let pres = pres_style(m.class, ctx);
         let t = f.text.clone().unwrap_or_default();
         g += &body_attrs(&Body { fitting: t.fitting, ..t.clone() }, true);
         let est = if g.is_empty() { pres } else { ctx.auto.set("presentation", "pr", format!(" style:parent-style-name=\"{pres}\">{}", super::look::graphic_properties(&g, Some(&t)))) };
         let marc = if f.empty { " presentation:placeholder=\"true\"" } else { "" };
-        let _ = write!(o, "<draw:frame{name} presentation:style-name=\"{est}\"{layer}{} presentation:class=\"{}\"{marc} presentation:user-transformed=\"true\">", position(&f.bbox), odf_class(m.class));
+        let _ = write!(o, "<draw:frame{name} presentation:style-name=\"{est}\"{layer}{} presentation:class=\"{}\"{marc} presentation:user-transformed=\"true\">", position(&bbox), odf_class(m.class));
         // Images and tables inside a placeholder.
         match &f.kind {
             Kind::Image { middle, .. } => {
@@ -993,16 +1032,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             }
             o.push_str("</draw:g>");
         }
-        Kind::Image { middle, clip } => {
-            if clip.iter().any(|v| *v != 0.) {
-                if let Some((w, h)) = ctx.sizes.get(middle) {
-                    let v = |i: usize, d: Emu| cm((clip[i] * d as f64).round() as Emu);
-                    let _ = write!(g, " fo:clip=\"rect({}, {}, {}, {})\"", v(1, *h), v(2, *w), v(3, *h), v(0, *w));
-                }
-            }
-            if f.bbox.fh || f.bbox.fv {
-                g += &mirror(&f.bbox);
-            }
+        Kind::Image { middle, .. } => {
             if f.fill.is_none() {
                 g += " draw:fill=\"none\"";
             }
@@ -1012,7 +1042,7 @@ fn shape_element(o: &mut String, f: &Shape, ctx: &mut Ctx, (layer, name, listene
             let est = ctx.auto.set("graphic", "gr", format!(" style:parent-style-name=\"standard\"><style:graphic-properties{g}/>"));
             let h = ctx.media.get(*middle).cloned().unwrap_or_default();
             let plugin = f.clip.and_then(|c| Some(super::media::odp_plugin(ctx.media.get(c.middle)?, &c.play))).unwrap_or_default();
-            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{listener}{description}</draw:frame>", position(&f.bbox));
+            let _ = write!(o, "<draw:frame{name} draw:style-name=\"{est}\"{layer}{}>{plugin}<draw:image xlink:href=\"{h}\" xlink:type=\"simple\" xlink:show=\"embed\" xlink:actuate=\"onLoad\"><text:p/></draw:image>{listener}{description}</draw:frame>", position(&bbox));
         }
         Kind::Table(t) => {
             let est = ctx.auto.set("graphic", "gr", " style:parent-style-name=\"standard\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/>".into());
@@ -1347,8 +1377,10 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
         // Raised letters are said by each run: from here, those on the line would inherit it.
         let tp = font_attrs(&Char { base: p.end.base.filter(|_| p.runs.is_empty()), ..p.end.clone().shared(&p.runs) }, ctx);
         let mut body_style = String::new();
-        if !pp.is_empty() {
-            let _ = write!(body_style, "<style:paragraph-properties{pp}/>");
+        let left = p.margin_left.or(base.as_ref().and_then(|b| b.margin_left)).unwrap_or(0);
+        let stops = p.tabs.as_ref().map(|t| tab_stops(t, left)).unwrap_or_default();
+        if !pp.is_empty() || !stops.is_empty() {
+            let _ = write!(body_style, "<style:paragraph-properties{pp}>{stops}</style:paragraph-properties>");
         }
         if !tp.is_empty() {
             let _ = write!(body_style, "<style:text-properties{tp}/>");

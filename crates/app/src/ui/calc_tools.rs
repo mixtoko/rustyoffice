@@ -93,6 +93,7 @@ impl App {
     pub(super) fn fill_copy(&mut self, from: Range, to: Range) {
         let Some((sheet, ..)) = self.active() else { return };
         if from != to && self.edit(|e, v| e.fill_copy(&mut v.workbook, sheet, from, to)).is_some() {
+            self.grow_columns(&[to]);
             if let Some(v) = self.sheet_view() {
                 v.choose(to);
             }

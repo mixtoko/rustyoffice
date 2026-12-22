@@ -214,6 +214,7 @@ dependencies = [
  "layout",
  "libc",
  "log",
+ "memchr",
  "odf",
  "ooxml",
  "pdf",
@@ -2014,6 +2015,7 @@ dependencies = [
  "libc",
  "memchr",
  "testdir",
+ "xml",
  "zip",
 ]
 
@@ -2222,6 +2224,13 @@ dependencies = [
  "atomic-waker",
  "fastrand",
  "futures-io",
+]
+
+[[package]]
+name = "pixels"
+version = "0.4.4"
+dependencies = [
+ "image",
 ]
 
 [[package]]
@@ -2450,6 +2459,7 @@ dependencies = [
  "image",
  "memmap2",
  "ooxml",
+ "pixels",
  "swash",
  "testdir",
  "zune-core",
@@ -2845,6 +2855,7 @@ dependencies = [
 name = "spellcheck"
 version = "0.4.4"
 dependencies = [
+ "ooxml",
  "sha2",
  "spellbook",
  "testdir",
@@ -3689,6 +3700,13 @@ name = "xkeysym"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b9cc00251562a284751c9973bace760d86c0276c471b4be569fe6b068ee97a56"
+
+[[package]]
+name = "xml"
+version = "0.4.4"
+dependencies = [
+ "memchr",
+]
 
 [[package]]
 name = "yazi"

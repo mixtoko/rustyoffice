@@ -262,6 +262,7 @@ impl Content for Comments {
             v.exit_master();
             v.extra.mode = Mode::Normal;
         }
+        v.extra.picked.clear();
         v.go_to(i)?;
         let list = v.comments_of(i);
         let Some(c) = list.get(k).cloned() else { return Ok(()) };

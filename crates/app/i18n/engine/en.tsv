@@ -1051,3 +1051,4 @@ Los cambios de formato registrados se guardan ya aceptados.	Tracked formatting c
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Fields that the format does not have are saved as the text they show.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formulas that are not alone in a cell are saved in ODT as their result.
 El espacio entre las celdas de una tabla no se guarda en RTF.	The space between the cells of a table is not saved in RTF.
+hay imágenes que no se muestran: entre todas ocupan demasiado	some pictures are not shown: together they take up too much

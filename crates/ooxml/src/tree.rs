@@ -28,23 +28,7 @@ pub struct Tree {
     pub scope: Vec<u32>,
 }
 
-pub fn escape(s: &str) -> String {
-    let mut o = String::with_capacity(s.len() + 8);
-    for c in s.chars() {
-        match c {
-            '&' => o.push_str("&amp;"),
-            '<' => o.push_str("&lt;"),
-            '>' => o.push_str("&gt;"),
-            '"' => o.push_str("&quot;"),
-            '\t' | '\n' => o.push(c),
-            '\r' => o.push_str("&#13;"),
-            // XML 1.0 does not allow the other control characters.
-            c if (c as u32) < 32 || matches!(c as u32, 0xFFFE | 0xFFFF) => {}
-            c => o.push(c),
-        }
-    }
-    o
-}
+pub use xml::escape;
 
 /// Inserts a child where it belongs according to `order`.
 pub fn insert(parent: &mut Elem, e: Elem, order: &[&str]) {

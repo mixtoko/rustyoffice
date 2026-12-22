@@ -275,3 +275,23 @@ fn a_copy_elsewhere() {
     }
     assert_eq!(target(e.bytes(&l).unwrap()), is("y.xlsx"));
 }
+/// Two at a time are one step, and a formula written while they were read is not taken as empty.
+#[test]
+fn several_in_one_step() {
+    with_regional(Regional::EnUs, || {
+        let (a, _) = book(&[("A1", "1"), ("B1", "9")]);
+        let (b, _) = book(&[("A1", "2")]);
+        let (mut l, mut e) = book(&[("A1", "=[a.xlsx]Hoja1!A1"), ("A2", "=[b.xlsx]Hoja1!A1"), ("A3", "=A1+A2")]);
+        let v = vec![(0, None, l.asked_of(0).take(&a).unwrap()), (1, None, l.asked_of(1).take(&b).unwrap())];
+        put(&mut l, &mut e, &[("A4", "=[a.xlsx]Hoja1!B1")]);
+        e.update_books(&mut l, v).unwrap();
+        let all = |l: &Workbook| ["A1", "A2", "A3", "A4"].map(|c| see(l, c)).join("/");
+        assert_eq!((all(&l), l.far_waiting()), ("1/2/3/=[a.xlsx]Hoja1!B1".into(), vec![0]));
+        update(&mut l, &mut e, 0, &a);
+        assert_eq!((all(&l), l.far_waiting()), ("1/2/3/9".into(), vec![]));
+        e.undo(&mut l, false).unwrap();
+        e.undo(&mut l, false).unwrap();
+        assert_eq!(l.far_waiting(), [0, 1]);
+        assert!(see(&l, "A1").starts_with('=') && see(&l, "A2").starts_with('='));
+    });
+}

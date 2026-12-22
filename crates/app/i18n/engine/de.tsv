@@ -1050,3 +1050,4 @@ Los cambios de formato registrados se guardan ya aceptados.	Aufgezeichnete Forma
 Los campos que el formato no tiene se guardan como el texto que enseñan.	Felder, die das Format nicht kennt, werden als der angezeigte Text gespeichert.
 Las fórmulas que no están solas en una celda se guardan en ODT como su resultado.	Formeln, die nicht allein in einer Zelle stehen, werden in ODT als ihr Ergebnis gespeichert.
 El espacio entre las celdas de una tabla no se guarda en RTF.	Der Abstand zwischen den Zellen einer Tabelle wird in RTF nicht gespeichert.
+hay imágenes que no se muestran: entre todas ocupan demasiado	einige Bilder werden nicht gezeigt: zusammen sind sie zu groß

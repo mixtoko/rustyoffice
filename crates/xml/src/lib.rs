@@ -1,7 +1,9 @@
-//! Small streaming XML reader with limits, and a light tree for small parts.
-use crate::Error;
-use memchr::{memchr, memchr2, memmem};
+//! Small streaming XML reader with limits, and a light tree for small parts. In a crate of its own
+//! because it is what takes most of the time of opening a file: it is built for speed while the
+//! crates that use it are built for size, and it has no generic code, so it is there only once.
+use memchr::{memchr, memmem};
 use std::borrow::Cow;
+use std::fmt;
 use std::io::Read;
 use std::ops::Range;
 
@@ -19,9 +21,45 @@ pub enum Ev {
     End,
 }
 
+#[derive(Debug, Clone)]
+pub enum Error {
+    Corrupt(String),
+    Protected,
+    Large,
+    Io(String),
+}
+
+impl Error {
+    pub fn from_io(e: std::io::Error) -> Error {
+        if e.to_string() == TOO_LARGE_MARK {
+            Error::Large
+        } else {
+            Error::Corrupt(format!("no se pudo descomprimir ({e})"))
+        }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            Error::Corrupt(d) => write!(f, "El archivo está dañado o no es válido: {d}."),
+            Error::Protected => write!(
+                f,
+                "El archivo tiene contraseña o usa un formato antiguo con otra extensión."
+            ),
+            Error::Large => write!(f, "El archivo es demasiado grande para abrirlo con seguridad."),
+            Error::Io(e) => write!(f, "No se pudo leer el archivo: {e}."),
+        }
+    }
+}
+impl std::error::Error for Error {}
+
+/// The message of the read error that means that a part goes over its limit.
+pub const TOO_LARGE_MARK: &str = "oficina: parte demasiado grande";
+
 /// Each `next` invalidates the data of the previous event.
-pub struct Reader<R> {
-    r: R,
+pub struct Reader<'a> {
+    r: Box<dyn Read + 'a>,
     buf: Vec<u8>,
     pos: usize,
     eof: bool,
@@ -33,6 +71,10 @@ pub struct Reader<R> {
     nodes: usize,
 }
 
+/// The number that an attribute says.
+pub fn number<T: std::str::FromStr>(v: &[u8]) -> Option<T> {
+    std::str::from_utf8(v).ok()?.trim().parse().ok()
+}
 pub fn local(n: &[u8]) -> &[u8] {
     match memchr(b':', n) {
         Some(i) => &n[i + 1..],
@@ -90,13 +132,23 @@ pub fn unescape(b: &[u8]) -> Cow<'_, str> {
     Cow::Owned(o)
 }
 
-impl<R: Read> Reader<R> {
-    pub fn new(r: R) -> Result<Self, Error> {
+impl<'a> Reader<'a> {
+    pub fn new(r: impl Read + 'a) -> Result<Reader<'a>, Error> {
+        Reader::with(Box::new(r), Vec::new(), false)
+    }
+    /// Of something that is in memory. A short one is there from the beginning.
+    pub fn of(b: &'a [u8]) -> Result<Reader<'a>, Error> {
+        if b.len() > BLOCK {
+            return Reader::new(b);
+        }
+        Reader::with(Box::new(std::io::empty()), b.to_vec(), true)
+    }
+    fn with(r: Box<dyn Read + 'a>, buf: Vec<u8>, eof: bool) -> Result<Reader<'a>, Error> {
         let mut l = Reader {
             r,
-            buf: Vec::new(),
+            buf,
             pos: 0,
-            eof: false,
+            eof,
             name: 0..0,
             data: 0..0,
             cdata: false,
@@ -104,7 +156,9 @@ impl<R: Read> Reader<R> {
             depth: 0,
             nodes: 0,
         };
-        l.read_more()?;
+        if !eof {
+            l.read_more()?;
+        }
         match l.buf.get(..2) {
             Some([0xFF, 0xFE]) => l.from_utf16(u16::from_le_bytes)?,
             Some([0xFE, 0xFF]) => l.from_utf16(u16::from_be_bytes)?,
@@ -356,12 +410,27 @@ impl<R: Read> Reader<R> {
         self.attributes().find(|(k, _)| *k == n).map(|(_, v)| v)
     }
 
+    /// The same of several, going over the element once.
+    #[inline]
+    pub fn attrs<const N: usize>(&self, names: [&[u8]; N]) -> [Option<&[u8]>; N] {
+        let mut o = [None; N];
+        self.fill_attrs(&names, &mut o);
+        o
+    }
+    fn fill_attrs<'b>(&'b self, names: &[&[u8]], o: &mut [Option<&'b [u8]>]) {
+        for (k, v) in self.attributes() {
+            if let Some(i) = names.iter().position(|n| *n == k) {
+                o[i].get_or_insert(v);
+            }
+        }
+    }
+
     pub fn attr(&self, n: &str) -> Option<Cow<'_, str>> {
         self.attr_bool(n.as_bytes()).map(unescape)
     }
 
     pub fn attr_num<T: std::str::FromStr>(&self, n: &str) -> Option<T> {
-        std::str::from_utf8(self.attr_bool(n.as_bytes())?).ok()?.trim().parse().ok()
+        number(self.attr_bool(n.as_bytes())?)
     }
 
     /// After an `Open`, gathers the text up to its end tag.
@@ -406,6 +475,32 @@ impl<R: Read> Reader<R> {
     }
 }
 
+pub fn escape(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut o = String::with_capacity(s.len() + 8);
+    // What needs nothing is copied at once.
+    let mut from = 0;
+    for (i, c) in b.iter().enumerate() {
+        let (new, len) = match c {
+            b'&' => ("&amp;", 1),
+            b'<' => ("&lt;", 1),
+            b'>' => ("&gt;", 1),
+            b'"' => ("&quot;", 1),
+            b'\r' => ("&#13;", 1),
+            b'\t' | b'\n' => continue,
+            // XML 1.0 does not allow the other control characters, nor U+FFFE and U+FFFF.
+            0..32 => ("", 1),
+            0xEF if matches!(b[i..], [_, 0xBF, 0xBE | 0xBF, ..]) => ("", 3),
+            _ => continue,
+        };
+        o.push_str(&s[from..i]);
+        o.push_str(new);
+        from = i + len;
+    }
+    o.push_str(&s[from..]);
+    o
+}
+
 pub struct Attrs<'a>(&'a [u8]);
 
 impl<'a> Iterator for Attrs<'a> {
@@ -414,9 +509,17 @@ impl<'a> Iterator for Attrs<'a> {
         let b = self.0;
         let begin = b.iter().position(|c| !c.is_ascii_whitespace())?;
         let b = &b[begin..];
-        let ig = memchr(b'=', b)?;
-        let q = ig + 1 + memchr2(b'"', b'\'', &b[ig + 1..])?;
-        let end = q + 1 + memchr(b[q], &b[q + 1..])?;
+        // Names and most values are a few bytes long: looking at them one by one is faster than
+        // the searches made for long texts.
+        let ig = b.iter().position(|c| *c == b'=')?;
+        let q = ig + 1 + b[ig + 1..].iter().position(|c| matches!(c, b'"' | b'\''))?;
+        let quote = b[q];
+        let value = &b[q + 1..];
+        let near = value.len().min(24);
+        let end = q + 1 + match value[..near].iter().position(|c| *c == quote) {
+            Some(i) => i,
+            None => near + memchr(quote, &value[near..])?,
+        };
         self.0 = &b[end + 1..];
         Some((b[..ig].trim_ascii(), &b[q + 1..end]))
     }
@@ -433,11 +536,11 @@ pub struct Node {
 }
 
 impl Node {
-    pub(crate) fn from_parts(name: &[u8], attributes: Vec<(Box<str>, Box<str>)>, children: Vec<Node>, text: String, id: u32) -> Node {
+    pub fn from_parts(name: &[u8], attributes: Vec<(Box<str>, Box<str>)>, children: Vec<Node>, text: String, id: u32) -> Node {
         Node { name: String::from_utf8_lossy(name).into(), attributes, children, text, id }
     }
     pub fn read(b: &[u8]) -> Result<Node, Error> {
-        let mut l = Reader::new(b)?;
+        let mut l = Reader::of(b)?;
         loop {
             match l.next()? {
                 Ev::Open => return l.node(),
@@ -504,14 +607,14 @@ impl Node {
         for (k, v) in self.attributes.iter().filter(|a| !a.0.starts_with("xmlns")) {
             let name = local(k.as_bytes());
             let of_rel = k.contains(':') && matches!(name, b"embed" | b"link" | b"id");
-            let _ = write!(o, " {}{}=\"{}\"", if of_rel { "r:" } else { "" }, String::from_utf8_lossy(name), crate::tree::escape(v));
+            let _ = write!(o, " {}{}=\"{}\"", if of_rel { "r:" } else { "" }, String::from_utf8_lossy(name), escape(v));
         }
         if self.children.is_empty() && self.text.is_empty() {
             *o += "/>";
             return;
         }
         *o += ">";
-        *o += &crate::tree::escape(&self.text);
+        *o += &escape(&self.text);
         self.children.iter().for_each(|c| c.write_as("a", o));
         let _ = write!(o, "</{own}:{}>", self.name);
     }
@@ -542,6 +645,20 @@ mod tests {
         assert!(Node::read(b"<a><b>").is_err());
         assert!(Node::read(b"<a b='").is_err());
         assert!(Node::read(b"").is_err());
+    }
+    #[test]
+    fn escaped_text() {
+        assert_eq!(escape("a<b>&\"ñ\"\r\n\t\u{1}\u{FFFE}é\u{FFFF}\u{FFFD}\u{F000}\0"), "a&lt;b&gt;&amp;&quot;ñ&quot;&#13;\n\té\u{FFFD}\u{F000}");
+        assert_eq!((escape(""), escape("solo")), (String::new(), "solo".into()));
+    }
+    #[test]
+    fn several_attributes_at_once() {
+        let mut l = Reader::of(b"<c s='7' r = \"A1\" s='8' t=''/>").unwrap();
+        assert_eq!(l.next().unwrap(), Ev::Open);
+        let v = l.attrs([b"r", b"s", b"t", b"cm"]);
+        assert_eq!(v, [Some(&b"A1"[..]), Some(b"7"), Some(b""), None]);
+        assert_eq!(v, [b"r", b"s", b"t", b"cm".as_slice()].map(|n| l.attr_bool(n)));
+        assert_eq!((number::<u32>(b" 12 "), number::<u32>(b"x")), (Some(12), None));
     }
     #[test]
     fn utf16() {

@@ -20,7 +20,7 @@ pub fn with_png(odf: Vec<u8>) -> Vec<u8> {
     add(&odf).unwrap_or(odf)
 }
 fn add(odf: &[u8]) -> Option<Vec<u8>> {
-    let mut z = zip::ZipArchive::new(Cursor::new(odf)).ok()?;
+    let mut z = ooxml::archive(odf).ok()?;
     let names: Vec<String> = (0..z.len()).filter_map(|i| Some(z.name_for_index(i)?.ok()?.to_string())).filter(|n| n.starts_with("Pictures/") && is_svg_name(n)).take(MAX).collect();
     if names.is_empty() {
         return None;
