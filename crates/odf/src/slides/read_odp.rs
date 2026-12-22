@@ -141,8 +141,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     o.author = meta.and_then(|m| m.child("office:meta")).and_then(|m| m.child("dc:creator").or(m.child("meta:initial-creator"))).map(|t| t.text());
     let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
     if let Some(m) = meta.and_then(|m| m.child("office:meta")) {
-        p.title = m.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
-        p.author = m.child("dc:creator").or(m.child("meta:initial-creator")).map(|t| t.text()).filter(|t| !t.is_empty());
+        super::properties::from_odf(m, &mut p);
     }
     for root in [content, styles] {
         for part in ["office:styles", "office:automatic-styles"] {
@@ -941,6 +940,14 @@ impl<'a, 'b> Odp<'a, 'b> {
                 if let Some(r) = e.attr("draw:corner-radius").and_then(length).filter(|r| *r > 0) {
                     let ss = f.bbox.w.min(f.bbox.h).max(1);
                     f.kind = Kind::Geom { prst: "roundRect".into(), aj: vec![("adj".into(), (r * 100_000 / ss).clamp(0, 50_000))] };
+                }
+                let tip = |k: &str, side: Emu| Some((e.attr(k).and_then(length)? as f64 / side.max(1) as f64).clamp(-20., 20.));
+                if let (true, Some(x), Some(y)) = (e.is("draw:caption"), tip("draw:caption-point-x", f.bbox.w), tip("draw:caption-point-y", f.bbox.h)) {
+                    // The line leaves the middle of the side that is nearest to where it points.
+                    let (dx, dy) = ((x - 0.5) * f.bbox.w as f64, (y - 0.5) * f.bbox.h as f64);
+                    let from = if dx.abs() > dy.abs() { (if dx > 0. { 1. } else { 0. }, 0.5) } else { (0.5, if dy > 0. { 1. } else { 0. }) };
+                    let aj = [from.1, from.0, y, x].iter().enumerate().map(|(i, v)| (format!("adj{}", i + 1), (v * 100_000.).round() as i64)).collect();
+                    f.kind = Kind::Geom { prst: "borderCallout1".into(), aj };
                 }
             }
             "draw:ellipse" | "draw:circle" => {

@@ -260,3 +260,25 @@ fn an_axial_gradient_starts_in_the_middle() {
     let stops: Vec<&str> = p.split("<a:gs pos=\"").skip(1).map(|t| &t[..t.find("\"/>").unwrap()]).collect();
     assert_eq!(stops, ["10000\"><a:srgbClr val=\"0000AA", "50000\"><a:srgbClr val=\"AA0000", "50000\"><a:srgbClr val=\"AA0000", "90000\"><a:srgbClr val=\"0000AA"]);
 }
+
+#[test]
+fn a_caption_keeps_what_it_points_at() {
+    let o = super::from_pptx(&deck(&shape("", RECT, "", ""))).unwrap().bytes;
+    let caption = r#"<draw:caption svg:x="5cm" svg:y="5cm" svg:width="4cm" svg:height="2cm" draw:caption-point-x="-2cm" draw:caption-point-y="1cm"><text:p>Here</text:p></draw:caption></draw:page>"#;
+    let o = relayout(&o, &|n, x| if n == "content.xml" { x.replacen("</draw:page>", caption, 1) } else { x });
+    let p = part(&super::to_pptx(&o).unwrap().bytes, "ppt/slides/slide1.xml");
+    assert!(p.contains(r#"<a:prstGeom prst="borderCallout1"><a:avLst><a:gd name="adj1" fmla="val 50000"/><a:gd name="adj2" fmla="val 0"/><a:gd name="adj3" fmla="val 50000"/><a:gd name="adj4" fmla="val -50000"/>"#), "{p}");
+}
+
+/// What a link does that no other format has is said, and playing a video is not lost.
+#[test]
+fn actions_that_are_lost_are_said() {
+    let lost = |cnv: &str| {
+        let s = shape("", RECT, "", "").replace("name=\"S\"/>", &format!("name=\"S\">{cnv}</p:cNvPr>"));
+        super::from_pptx(&deck(&s)).unwrap().warnings.iter().any(|w| w.contains("acciones de los enlaces"))
+    };
+    assert!(lost(r#"<a:hlinkClick r:id="" action="ppaction://macro?name=Go"/>"#));
+    assert!(lost(r#"<a:hlinkHover r:id="" action="ppaction://hlinkshowjump?jump=nextslide"/>"#));
+    assert!(!lost(r#"<a:hlinkClick r:id="" action="ppaction://hlinkshowjump?jump=nextslide"/>"#));
+    assert!(!lost(r#"<a:hlinkClick r:id="" action="ppaction://media"/>"#));
+}

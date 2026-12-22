@@ -291,9 +291,8 @@ impl Used {
     }
 }
 /// `meta:user-defined` of the properties.
-pub(super) fn odf_properties(d: &Doc) -> String {
-    d.properties
-        .iter()
+pub(crate) fn odf_properties(v: &[Property]) -> String {
+    v.iter()
         .map(|p| {
             let kind = match p.kind {
                 Kind::Text => "",

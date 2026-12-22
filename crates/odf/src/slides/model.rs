@@ -666,6 +666,10 @@ pub struct Pres {
     pub charts: Vec<ChartPart>,
     pub title: Option<String>,
     pub author: Option<String>,
+    /// The other properties; its title and its author are the two above.
+    pub about: ooxml::properties::Properties,
+    /// Those of its own.
+    pub own: Vec<ooxml::custom::Property>,
     pub warnings: std::collections::BTreeSet<String>,
     /// Layers of a drawing that are not the standard ones with their usual settings.
     pub layers: Vec<Layer>,

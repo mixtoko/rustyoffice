@@ -193,12 +193,7 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
     w.write_all(styles.as_bytes()).map_err(|e| e.to_string())?;
     // With its version: `read_odp` has to know the files from before 0.5.
     let mut meta = format!("{HEADER}<office:document-meta {NS}><office:meta><meta:generator>RustyOffice/{}</meta:generator>", env!("CARGO_PKG_VERSION"));
-    if let Some(t) = &p.title {
-        let _ = write!(meta, "<dc:title>{}</dc:title>", xml_escape(t));
-    }
-    if let Some(a) = &p.author {
-        let _ = write!(meta, "<dc:creator>{}</dc:creator>", xml_escape(a));
-    }
+    meta += &super::properties::to_odf(p);
     meta += "</office:meta></office:document-meta>";
     w.start_file("meta.xml", op).map_err(bad)?;
     w.write_all(meta.as_bytes()).map_err(|e| e.to_string())?;

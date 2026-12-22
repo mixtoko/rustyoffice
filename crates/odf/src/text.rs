@@ -16,7 +16,7 @@ mod references;
 mod rtf_write;
 mod odt_read;
 mod typography;
-mod user_fields;
+pub(crate) mod user_fields;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]

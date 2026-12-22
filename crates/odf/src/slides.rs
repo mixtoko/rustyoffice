@@ -34,6 +34,7 @@ pub mod to_writer;
 mod notes_master;
 mod media;
 mod dates;
+mod properties;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
