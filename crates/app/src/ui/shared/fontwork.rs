@@ -9,7 +9,7 @@ const TEXT: u8 = 2;
 
 /// Names of the styles of `GALLERY`, in its order.
 const NAMES: [&str; GALLERY.len()] = [
-    "Sencillo",
+    "Plano",
     "Arco",
     "Sonrisa",
     "Círculo",

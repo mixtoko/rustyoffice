@@ -832,3 +832,5 @@ La contraseña de las secciones protegidas no se conserva.	The password of prote
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Sections linked to another file are saved with their contents, without the link.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Sections hidden by a condition stay as they are now.
 Las notas que se numeran por capítulo se cuentan por sección.	Notes numbered by chapter are counted by section.
+no es un estilo de Fontwork	it is not a Fontwork style
+esta forma no tiene texto	this shape has no text
