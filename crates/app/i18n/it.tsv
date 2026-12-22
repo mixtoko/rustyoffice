@@ -3588,7 +3588,6 @@ Trama	Tratteggio
 Invertir el orden	Inverti l'ordine
 Ver de cerca lo elegido	Ingrandisci la selezione
 Imagen JPG	Immagine JPG
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument non ha filtri dei dati: il filtro viene salvato, i suoi pulsanti no
 Segmentación de datos…	Filtro dei dati…
 Tipo de gráfico dinámico	Tipo di grafico pivot
 Ese tipo de gráfico no vale para una tabla dinámica	Questo tipo di grafico non è adatto a una tabella pivot
@@ -3801,3 +3800,15 @@ Banda	Banda
 Lateral	Laterale
 Esquina	Angolo
 Noche	Notte
+Escala de tiempo…	Sequenza temporale…
+Ajustes de la escala de tiempo	Impostazioni della sequenza temporale
+Campos con fechas para filtrar por periodos	Campi con date per filtrare per periodi
+Estilo nuevo con el color	Nuovo stile con il colore
+Estilo propio	Stile personalizzato
+Insertar escala de tiempo	Inserisci sequenza temporale
+La tabla dinámica no tiene ningún campo que solo tenga fechas	La tabella pivot non ha campi che contengano solo date
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument non ha filtri dei dati né sequenze temporali: il filtro viene salvato, i suoi pulsanti no
+Trimestres	Trimestri
+Años	Anni
+Meses	Mesi
+Días	Giorni

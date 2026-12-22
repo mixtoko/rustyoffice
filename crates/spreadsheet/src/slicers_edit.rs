@@ -48,7 +48,7 @@ pub enum Of {
 }
 
 /// Adds `inner` to the `list` of the extension `uri` of the part, making what is missing.
-fn add_extension(a: &mut Tree, uri: &str, ns: (&str, &str), list: &str, inner: &str) {
+pub(crate) fn add_extension(a: &mut Tree, uri: &str, ns: (&str, &str), list: &str, inner: &str) {
     let pre = match a.root.prefix() {
         "" => String::new(),
         p => format!("{p}:"),
@@ -122,6 +122,9 @@ impl Editor {
     }
     /// Shows everything again.
     pub fn clear_slicer(&mut self, l: &mut Workbook, i: usize, o: usize) -> R<()> {
+        if l.slicer(i, o).is_some_and(|s| s.time.is_some()) {
+            return self.choose_span(l, i, o, None, false);
+        }
         let s = l.slicer(i, o).cloned().ok_or("Esa segmentación ya no existe")?;
         self.set_slicer(l, i, &s, None)
     }

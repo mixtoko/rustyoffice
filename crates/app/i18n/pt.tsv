@@ -3588,7 +3588,6 @@ Trama	Tracejado
 Invertir el orden	Inverter a ordem
 Ver de cerca lo elegido	Ampliar a seleção
 Imagen JPG	Imagem JPG
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	O OpenDocument não tem segmentações de dados: o filtro é guardado, os seus botões não
 Segmentación de datos…	Segmentação de dados…
 Tipo de gráfico dinámico	Tipo de gráfico dinâmico
 Ese tipo de gráfico no vale para una tabla dinámica	Esse tipo de gráfico não serve para uma tabela dinâmica
@@ -3801,3 +3800,15 @@ Banda	Banda
 Lateral	Lateral
 Esquina	Canto
 Noche	Noite
+Escala de tiempo…	Linha cronológica…
+Ajustes de la escala de tiempo	Definições da linha cronológica
+Campos con fechas para filtrar por periodos	Campos com datas para filtrar por períodos
+Estilo nuevo con el color	Estilo novo com a cor
+Estilo propio	Estilo próprio
+Insertar escala de tiempo	Inserir linha cronológica
+La tabla dinámica no tiene ningún campo que solo tenga fechas	A tabela dinâmica não tem nenhum campo que só tenha datas
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	O OpenDocument não tem segmentações de dados nem linhas cronológicas: o filtro é guardado, os botões não
+Trimestres	Trimestres
+Años	Anos
+Meses	Meses
+Días	Dias

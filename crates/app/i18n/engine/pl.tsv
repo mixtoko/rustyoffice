@@ -959,3 +959,6 @@ La tabla no tiene subtotales	Tabela nie ma sum częściowych
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	Tabela nie może mieć sum częściowych: dodaj wiersz sumy lub najpierw przekształć ją w zakres
 ese título no puede cambiar más de nivel	ten nagłówek nie może już zmienić poziomu
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	scalone komórki, reguły poprawności i formaty warunkowe nie są zapisywane
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Osie czasu wymagają skoroszytu, który liczy daty od 1900 roku
+Una escala de tiempo necesita un campo que solo tenga fechas	Oś czasu wymaga pola zawierającego tylko daty
+Todos los periodos	Wszystkie okresy

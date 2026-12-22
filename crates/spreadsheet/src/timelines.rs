@@ -111,6 +111,12 @@ fn from_iso(s: &str) -> Option<i64> {
     crate::pivot_edit::date(s).map(|n| n.floor() as i64).filter(|n| (1..=LAST).contains(n))
 }
 
+/// The style of a timeline that names none, and the names of the built-in ones, with their kind (light, dark) and number.
+pub const DEFAULT_STYLE: &str = "TimeSlicerStyleLight1";
+pub fn styles() -> impl Iterator<Item = (String, usize, usize)> {
+    ["Light", "Dark"].into_iter().enumerate().flat_map(|(k, n)| (1..=6).map(move |i| (format!("TimeSlicerStyle{n}{i}"), k, i)))
+}
+
 impl Slicer {
     /// The steps of a timeline, from the first year with dates to the last one, and whether some
     /// are missing for being too many.

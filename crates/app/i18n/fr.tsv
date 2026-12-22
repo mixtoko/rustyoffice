@@ -3588,7 +3588,6 @@ Trama	Hachures
 Invertir el orden	Inverser l'ordre
 Ver de cerca lo elegido	Zoomer sur la sélection
 Imagen JPG	Image JPG
-OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument n'a pas de segments : le filtre est enregistré, pas ses boutons
 Segmentación de datos…	Segment…
 Tipo de gráfico dinámico	Type de graphique croisé dynamique
 Ese tipo de gráfico no vale para una tabla dinámica	Ce type de graphique ne convient pas à une table dynamique
@@ -3801,3 +3800,15 @@ Banda	Bande
 Lateral	Latéral
 Esquina	Coin
 Noche	Nuit
+Escala de tiempo…	Chronologie…
+Ajustes de la escala de tiempo	Paramètres de la chronologie
+Campos con fechas para filtrar por periodos	Champs de dates pour filtrer par périodes
+Estilo nuevo con el color	Nouveau style avec la couleur
+Estilo propio	Style personnalisé
+Insertar escala de tiempo	Insérer une chronologie
+La tabla dinámica no tiene ningún campo que solo tenga fechas	Le tableau croisé dynamique n'a aucun champ ne contenant que des dates
+OpenDocument no tiene segmentaciones de datos ni escalas de tiempo: el filtro se guarda, sus botones no	OpenDocument n'a ni segments ni chronologies : le filtre est enregistré, pas ses boutons
+Trimestres	Trimestres
+Años	Années
+Meses	Mois
+Días	Jours

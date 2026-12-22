@@ -980,3 +980,6 @@ La tabla no tiene subtotales	The table has no subtotals
 Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	A table cannot have subtotals: give it a totals row or convert it to a range first
 ese título no puede cambiar más de nivel	that heading cannot change level any further
 las celdas combinadas, las reglas de validación y los formatos condicionales no se guardan	merged cells, validation rules and conditional formats are not saved
+Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Timelines need a workbook that counts dates from 1900
+Una escala de tiempo necesita un campo que solo tenga fechas	A timeline needs a field with only dates
+Todos los periodos	All Periods

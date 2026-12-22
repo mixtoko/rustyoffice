@@ -758,6 +758,13 @@ fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
             let _ = e.choose_slicer(&mut l, i, *o, 0, false);
             let _ = e.choose_slicer(&mut l, i, *o, 1, true);
             let _ = e.clear_slicer(&mut l, i, *o);
+            for level in spreadsheet::timelines::LEVELS {
+                let _ = e.time_level(&mut l, i, *o, level);
+                let steps = l.slicer(i, *o).map(|s| s.periods().0).unwrap_or_default();
+                if let Some(p) = steps.get(steps.len() / 2) {
+                    let _ = e.choose_span(&mut l, i, *o, Some(p.span), level == spreadsheet::timelines::Level::Days);
+                }
+            }
         }
         let _ = e.insert(&mut l, i, spreadsheet::edit::Axis2::Columns, 1, -1);
         let _ = e.bytes(&l);

@@ -138,3 +138,89 @@ fn settings_from_its_menu() {
     assert_eq!((s.columns, s.style.as_deref(), s.descending, s.show_caption), (2, Some("SlicerStyleDark3"), true, false));
     assert!((s.row - 241_300. / 9525.).abs() < 1e-9, "not touched");
 }
+
+/// A pivot table of sums by zone with the timeline of its dates.
+fn timed() -> Bench {
+    let mut b = Bench::table();
+    let rows = ["Fecha;Zona;Importe", "05/11/2025;Norte;10", "20/12/2025;Sur;20", "03/01/2026;Norte;30", "31/03/2026;Sur;40", "01/04/2026;Norte;50"];
+    b.app.edit(|e, v| {
+        let l = &mut v.workbook;
+        e.write(l, 0, rows.iter().enumerate().flat_map(|(f, t)| t.split(';').enumerate().map(move |(c, x)| (f as u32, 10 + c as u32, x.to_string()))).collect())?;
+        let mut d = ::spreadsheet::pivot::Definition::fresh(0, Range::read("K1:M6").unwrap());
+        d.rows = vec![1];
+        d.values = vec![(2, ::spreadsheet::pivot::Function::Sum)];
+        e.create_pivot(l, &d, ::spreadsheet::Target::Cell(0, 8, 0))?;
+        v.go_to_cell(9, 0);
+        Ok(())
+    })
+    .unwrap();
+    b.paint();
+    b.app.make(tool(Tool::Timelines));
+    b.paint();
+    // The only field of dates is already ticked.
+    act(&mut b, Act::Accept);
+    assert!(b.app.dialog.is_none());
+    b
+}
+fn total(b: &mut Bench) -> String {
+    let v = b.app.sheet_view().unwrap();
+    let h = v.sheet().unwrap();
+    (9..14).map(|f| v.workbook.visible(&h, f, 1)).take_while(|t| !t.is_empty()).last().unwrap_or_default()
+}
+
+#[test]
+fn a_timeline_swept_with_the_mouse() {
+    let mut b = timed();
+    assert_eq!(total(&mut b), "150");
+    let place = |b: &Bench, n: u16| b.app.areas.iter().find(|z| z.1 == tool(Tool::Period(0, n))).map(|z| z.0);
+    // It opens where the dates begin: November 2025 is the eleventh month.
+    let (a, z) = (place(&b, 11).unwrap(), place(&b, 12).unwrap());
+    b.app.press(a[0] + 5., a[1] + 25., Mods::default(), 1);
+    b.app.move_to(z[0] + 5., z[1] + 25.);
+    b.app.release(z[0] + 5., z[1] + 25.);
+    b.paint();
+    assert_eq!(total(&mut b), "50");
+    // One more with Shift, and all of them again.
+    let c = place(&b, 15).unwrap();
+    b.app.press(c[0] + 5., c[1] + 25., Mods { shift: true, ..Mods::default() }, 1);
+    b.app.release(c[0] + 5., c[1] + 25.);
+    b.paint();
+    assert_eq!(total(&mut b), "140");
+    b.action(tool(Tool::ClearSlicer(0)));
+    assert_eq!(total(&mut b), "150");
+    // By years, from its list.
+    b.action(tool(Tool::TimeLevels(0)));
+    assert!(b.app.menu.is_some());
+    b.app.menu = None;
+    b.app.make(tool(Tool::TimeLevel(0, 0)));
+    b.paint();
+    b.action(tool(Tool::Period(0, 1)));
+    assert_eq!(total(&mut b), "120");
+    // A style of its own is for slicers; a timeline has the built-in ones.
+    b.app.sheet_view().unwrap().selected = Some(0);
+    b.app.make(tool(Tool::SlicerSettings));
+    b.paint();
+    act(&mut b, Act::Choose(STYLE, 7));
+    act(&mut b, Act::Accept);
+    let v = b.app.sheet_view().unwrap();
+    assert_eq!(v.workbook.slicer(0, 0).unwrap().style.as_deref(), Some("TimeSlicerStyleDark2"));
+}
+
+#[test]
+fn a_new_style_from_a_colour() {
+    let mut b = sliced();
+    b.app.sheet_view().unwrap().selected = Some(0);
+    b.app.make(tool(Tool::SlicerSettings));
+    b.paint();
+    act(&mut b, Act::Color(COLOR, Some(0x7030A0)));
+    act(&mut b, Act::Accept);
+    let own = b.app.sheet_view().unwrap().workbook.slicer(0, 0).unwrap().style.clone().unwrap();
+    assert!(own.ends_with(" 1"), "{own}");
+    // It is the first of the list from then on.
+    b.app.make(tool(Tool::SlicerSettings));
+    b.paint();
+    act(&mut b, Act::Choose(STYLE, 1));
+    act(&mut b, Act::Choose(STYLE, 0));
+    act(&mut b, Act::Accept);
+    assert_eq!(b.app.sheet_view().unwrap().workbook.slicer(0, 0).unwrap().style, Some(own));
+}

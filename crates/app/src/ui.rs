@@ -507,6 +507,8 @@ enum Drag {
     Split { rows: bool },
     /// A page break line of a sheet.
     Break,
+    /// Steps of a timeline swept with the mouse, from one; the last one joins what was chosen.
+    Time { object: usize, from: usize, extend: bool },
 }
 
 pub struct App {
@@ -2119,6 +2121,7 @@ impl App {
                 return (true, if rows { Cursor::RowResize } else { Cursor::ColResize });
             }
             Drag::Break => return self.break_drag(x, y),
+            Drag::Time { object, from, .. } => return self.time_drag(object, from, x, y),
             Drag::Impress => return self.slides_drag(x, y),
             Drag::No => {}
         }
@@ -2261,6 +2264,9 @@ impl App {
         if a == Some(Action::MenuOff) {
             return None;
         }
+        if self.prompt.is_none() && self.time_press(a, m.shift) {
+            return None;
+        }
         if let Some(a) = a {
             self.menu = None;
             if self.prompt.is_some() {
@@ -2359,6 +2365,7 @@ impl App {
             Drag::Border { rows, i } => self.release_border(rows, i, x, y),
             Drag::Split { rows } => self.release_split(rows, x, y),
             Drag::Break => self.release_break(x, y),
+            Drag::Time { object, from, extend } => self.time_release(object, from, extend),
             Drag::WriterLayout => self.layout_release(x, y),
             Drag::Text => {
                 if self.let_go_text(x, y) {

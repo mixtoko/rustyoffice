@@ -113,3 +113,58 @@ fn a_timeline_and_its_pivot_table() {
         assert!(!q.names().any(|n| n.contains("timeline")), "{:?}", q.names().collect::<Vec<_>>());
     }
 }
+
+/// A style made from a colour, on a slicer of a table: read again as it was written.
+#[test]
+fn a_slicer_style_of_its_own() {
+    let (mut l, mut e) = workbook(&["Zona;Importe", "Norte;1", "Sur;2"]);
+    e.create_table(&mut l, 0, Range::read("A1:B3").unwrap(), true, None).unwrap();
+    e.insert_slicers(&mut l, &crate::Of::Table { sheet: 0, table: 0, columns: vec![0, 1] }).unwrap();
+    for (o, color) in [(0, 0x7030A0), (1, 0xFFE699)] {
+        let s = Settings { columns: 2, ..Settings::of(l.slicer(0, o).unwrap()) };
+        e.paint_slicer(&mut l, 0, o, &s, "Mi estilo", color).unwrap();
+    }
+    let (mut m, mut f, _) = reread(&l, &mut e);
+    for l in [&l, &m] {
+        assert_eq!((l.slicer(0, 0).unwrap().style.as_deref(), l.slicer(0, 1).unwrap().style.as_deref(), l.slicer(0, 0).unwrap().columns), (Some("Mi estilo 1"), Some("Mi estilo 2"), 2));
+        let v = &l.styles.slicer_styles;
+        assert_eq!(v.len(), 2);
+        let on = |k: usize| v[k].on.as_ref().map(|d| (d.fill, d.color)).unwrap();
+        assert_eq!((on(0), on(1)), ((Some(0x7030A0), Some(0xFFFFFF)), (Some(0xFFE699), Some(0x202020))));
+        assert!(v[1].header.as_ref().unwrap().bold == Some(true) && v[1].off.as_ref().unwrap().fill == Some(0xFFFFFF) && v[1].whole.as_ref().unwrap().border.is_some());
+    }
+    e.undo(&mut l, false).unwrap();
+    assert_eq!((l.styles.slicer_styles.len(), l.slicer(0, 1).unwrap().style.clone()), (1, None));
+    // Other changes of format leave them alone.
+    f.filter_table_color(&mut m, 0, 0, 0, true, Some(0xFF0000)).unwrap();
+    assert_eq!(reread(&m, &mut f).0.styles.slicer_styles.len(), 2);
+}
+
+/// Subtotals, merged cells, an axis with everything, slicers and a timeline, to open in other programs:
+/// `SAMPLE=file.xlsx cargo test -p spreadsheet sample_for_other_apps -- --ignored`.
+#[test]
+#[ignore = "it writes a file to look at"]
+fn sample_for_other_apps() {
+    let (mut l, mut e) = bank();
+    let s = l.slicer(0, 0).unwrap().periods().0[12].span;
+    e.choose_span(&mut l, 0, 0, Some((s.0, s.1 + 60)), false).unwrap();
+    e.write(&mut l, 0, ["Zona;Importe", "Norte;1", "Sur;2", "Este;3", "Sur;4"].iter().enumerate().flat_map(|(f, t)| t.split(';').enumerate().map(move |(c, x)| (20 + f as u32, c as u32, x.to_string()))).collect()).unwrap();
+    e.create_table(&mut l, 0, Range::read("A21:B25").unwrap(), true, None).unwrap();
+    let (_, v) = e.insert_slicers(&mut l, &crate::Of::Table { sheet: 0, table: 0, columns: vec![0, 1] }).unwrap();
+    let now = Settings::of(l.slicer(0, v[0]).unwrap());
+    e.paint_slicer(&mut l, 0, v[0], &now, "Mi estilo", 0x7030A0).unwrap();
+    e.choose_slicer(&mut l, 0, v[0], 2, false).unwrap();
+    // The list with subtotals, on a sheet of its own.
+    let i = e.add_sheet(&mut l, 0).unwrap();
+    e.write(&mut l, i, ["Zona;Mes;Ventas", "Sur;1;100", "Norte;1;20", "Sur;2;3000", "Norte;2;45"].iter().enumerate().flat_map(|(f, t)| t.split(';').enumerate().map(move |(c, x)| (f as u32, c as u32, x.to_string()))).collect()).unwrap();
+    e.subtotals(&mut l, i, &crate::subtotals::Subtotals { range: Range::read("A1:C5").unwrap(), by: 0, function: 9, columns: vec![2], sort: true }).unwrap();
+    e.write(&mut l, i, vec![(0, 5, "Junto".into()), (0, 6, "separado".into()), (1, 5, "abajo".into())]).unwrap();
+    e.merge_keeping(&mut l, i, Range::read("F1:G2").unwrap(), crate::merging::Keep::Joined).unwrap();
+    let k = e.insert_chart(&mut l, i, Range::read("B1:C3").unwrap(), 0).unwrap();
+    let Content::Chart(g) = l.sheets[i].objects[k].content.clone() else { panic!() };
+    let mut g = (*g).clone();
+    g.y = ooxml::chart::Axis { title: Some("Euros".into()), min: Some(1.), max: Some(10_000.), log: Some(10.), reversed: true, minor_grid: true, grid: true, ..g.y };
+    g.x = ooxml::chart::Axis { title: Some("Meses".into()), at_end: true, ..g.x };
+    e.set_chart(&mut l, i, k, &g).unwrap();
+    std::fs::write(std::env::var("SAMPLE").unwrap(), e.bytes(&l).unwrap()).unwrap();
+}
