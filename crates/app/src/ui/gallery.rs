@@ -703,13 +703,13 @@ mod tests {
         b.paint();
         b.app.common.recovery.activity = None;
         b.app.recovery_tick();
-        b.app.common.recovery.storage.as_mut().unwrap().wait(std::time::Duration::from_secs(5));
+        b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(std::time::Duration::from_secs(5));
         let id = b.app.tabs[0].id;
         assert!(d.join(format!("{}-{id}.pptx", std::process::id())).exists());
         // Saving asks where, as a .pptx.
         let o = b.app.save(After::Nothing);
         assert!(matches!(&o, Some(WindowCommand::SaveAs { name, .. }) if name == "Presentación oscura 1.pptx"), "{o:?}");
-        b.app.finish_recovery();
+        b.app.finish_recovery(true);
         std::fs::remove_dir_all(&d).ok();
     }
 

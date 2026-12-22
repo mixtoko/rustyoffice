@@ -305,7 +305,7 @@ impl App {
             }
         }))
         .unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe leer".into()))?;
-        let id = self.next;
+        let id = self.numbers.get();
         self.add_tab(title, r.0);
         if let Some(p) = self.tabs.last_mut() {
             p.editor = r.1;
