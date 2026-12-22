@@ -13,6 +13,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as
   shapes, images, encrypted PDFs with their password; saved as ODG, never over the PDF.
 
+### Fixed
+- Closer to LibreOffice when opening and saving: date formats and today's date in templates, page breaks before tables, endnotes on their own page, hidden slides left out of the PDF, old presentation backgrounds, empty files, printed sheet columns, and grouped shapes from DOC files; `tools/fidelity.py --import` measures PDF import.
+
 ## [0.3.0-alpha] - 2026-12-22
 
 ### Highlights
