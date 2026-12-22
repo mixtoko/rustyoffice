@@ -133,6 +133,39 @@ fn picture_watermark_through_odt() {
     assert!(washed && behind && w > 300., "{found:?}");
 }
 
+/// Brightness and colours of a picture, whole and cropped, through ODT.
+#[test]
+fn picture_look_through_odt() {
+    use ooxml::picture::{Look, Tone};
+    let png = crate::text::base64("iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFElEQVR4nGP8z8Dwn4GBgYGJAQoAHgQCAbyTTGkAAAAASUVORK5CYII=").unwrap();
+    let id = |d: &Document| {
+        let mut v = vec![];
+        document::paragraphs(&d.sections[0].blocks, &mut |p| {
+            v.extend(p.chunks.iter().filter_map(|c| match &c.content {
+                RunContent::Object(o) => Some(o.drawing.clone()),
+                _ => None,
+            }));
+        });
+        v
+    };
+    let want = Look { bright: 0.2, contrast: -0.1, tone: Tone::Grey, alpha: 0.6 };
+    for crop in [[0.; 4], [0.25, 0., 0., 0.5]] {
+        let mut e = Editor::blank();
+        let s = (e.start(), e.start());
+        let s = e.insert_image(s, png.clone(), "png", 100, 50).unwrap();
+        let x = e.object_at(e.start()).expect("the picture");
+        let s = e.set_picture_look(s, x, want).unwrap();
+        e.crop_object(s, x, crop).unwrap();
+        assert_eq!(e.object_info(x).unwrap().look, want);
+        let o = from_docx(&e.bytes().unwrap()).unwrap();
+        well_formed(&o.bytes);
+        let d = open(&to_docx(&o.bytes).unwrap().bytes);
+        let v = id(&d);
+        let [document::Drawing::Image { clip, look, .. }] = &v[..] else { panic!("{v:?}") };
+        assert!((look.bright - want.bright).abs() < 0.003 && Look { bright: want.bright, ..*look } == want, "{look:?}");
+        assert!(clip.iter().zip(crop).all(|(a, b)| (a - b).abs() < 0.01), "{clip:?}");
+    }
+}
 #[test]
 fn margins_of_cells_turned_text_and_forms_of_a_date() {
     let mut e = Editor::blank();

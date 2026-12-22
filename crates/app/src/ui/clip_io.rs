@@ -290,7 +290,7 @@ impl App {
         let h = v.sheet()?;
         let o = h.objects.get(i)?;
         let r: Arc<dyn Render> = match &o.content {
-            ::spreadsheet::Content::Image(d) => Arc::new(Image(d.clone())),
+            ::spreadsheet::Content::Image(d) => Arc::new(Image(d.data.clone())),
             _ => return Some(None),
         };
         self.outgoing = Some(r);

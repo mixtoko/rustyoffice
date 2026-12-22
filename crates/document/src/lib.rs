@@ -591,7 +591,8 @@ pub struct Object {
 }
 #[derive(Clone, Debug)]
 pub enum Drawing {
-    Image { data: Arc<Vec<u8>>, clip: [f32; 4] },
+    /// Its bytes, the part hidden on each side, and its brightness and colours.
+    Image { data: Arc<Vec<u8>>, clip: [f32; 4], look: ooxml::picture::Look },
     Chart(Box<Chart>),
     Rect { blocks: Vec<Block>, background: Option<Color>, border: Option<(f32, Color)>, margin: [f32; 4], vertical: Vertical, ellipse: bool },
     Line { thickness: f32, color: Color, rise: bool },

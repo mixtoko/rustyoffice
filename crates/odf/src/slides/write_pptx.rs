@@ -726,10 +726,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
         Kind::Image { middle, clip } => {
             let r = ctx.image(*middle);
             let _ = write!(x.0, "<p:pic><p:nvPicPr>{cnv}<p:cNvPicPr><a:picLocks noChangeAspect=\"{}\"/></p:cNvPicPr>{nvpr}</p:nvPicPr><p:blipFill>", (f.look.ratio != Some(false)) as u8);
-            let _ = match f.look.alpha {
-                Some(a) => write!(x.0, "<a:blip r:embed=\"{r}\"><a:alphaModFix amt=\"{}\"/></a:blip>", (a * 100_000.).round() as i64),
-                None => write!(x.0, "<a:blip r:embed=\"{r}\"/>"),
-            };
+            let _ = write!(x.0, "<a:blip r:embed=\"{r}\">{}</a:blip>", f.look.seen.xml());
             if clip.iter().any(|v| *v != 0.) {
                 let v = |i: usize| (clip[i] * 100_000.).round() as i64;
                 let _ = write!(x.0, "<a:srcRect l=\"{}\" t=\"{}\" r=\"{}\" b=\"{}\"/>", v(0), v(1), v(2), v(3));

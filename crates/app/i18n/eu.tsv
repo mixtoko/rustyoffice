@@ -3829,6 +3829,19 @@ Se dan por buenas en todos los idiomas	Hizkuntza guztietan ontzat ematen dira
 Datos del gráfico	Grafikoaren datuak
 Los datos del gráfico están en la hoja «{}»	Grafikoaren datuak «{}» orrian daude
 el gráfico copiado no se entiende	kopiatutako grafikoa ezin da irakurri
+Blanco y negro	Zuri-beltza
+Brillo (%)	Distira (%)
+Colores	Koloreak
+Contraste (%)	Kontrastea (%)
+Esa imagen ya no está	Irudi hori ez dago jada
+Escribe un número de {0} a {1}	Idatzi {0} eta {1} arteko zenbaki bat
+Formato de imagen	Irudiaren formatua
+Formato de imagen…	Irudiaren formatua…
+Los de la imagen	Irudiarenak
+Parte que se oculta por cada lado, en % de la imagen:	Alde bakoitzean ezkutatzen den zatia, irudiaren %-tan:
+de -100 a 100	-100 eta 100 artean
+eso no es una imagen	hori ez da irudi bat
+no puede quedar sin nada que ver	zatiren batek ikusgai geratu behar du
 Agrupar el campo…	Taldekatu eremua…
 Desagrupar el campo	Banandu eremua
 Agrupar un campo	Taldekatu eremu bat
@@ -3866,3 +3879,9 @@ El formulario de «{}» se está guardando	«{}»(r)en formularioa gordetzen ari
 Si se cierra ahora, se pierde lo que has rellenado.	Orain ixten bada, betetakoa galduko da.
 Se cerrará cuando acabe de guardarse el formulario	Formularioa gordetzean itxiko da
 El formulario no se ha guardado	Formularioa ez da gorde
+Eje vertical	Ardatz bertikala
+Etiquetas de datos	Datuen etiketak
+Todo el gráfico	Diagrama osoa
+Título del eje horizontal	Ardatz horizontalaren titulua
+Título del eje secundario	Bigarren mailako ardatzaren titulua
+Título del eje vertical	Ardatz bertikalaren titulua

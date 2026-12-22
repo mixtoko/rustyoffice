@@ -910,7 +910,14 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
                     b
                 }),
             };
-            d.map_or(Content::Other("Imagen dañada".into()), Content::Image)
+            let Some(data) = d else { return Content::Other("Imagen dañada".into()) };
+            let fill = x.child("blipFill");
+            Content::Image(crate::Picture {
+                data,
+                crop: fill.map(ooxml::picture::crop_of).unwrap_or_default(),
+                look: fill.and_then(|f| f.child("blip")).map(ooxml::picture::Look::of).unwrap_or_default(),
+                description: x.find("cNvPr").and_then(|c| c.attr("descr")).unwrap_or_default().chars().take(4_000).collect(),
+            })
         }
         _ => Content::Other("Imagen externa".into()),
     }

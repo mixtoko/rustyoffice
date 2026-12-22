@@ -532,7 +532,7 @@ impl<'f> Player<'f> {
             self.out.push(Command::Image { x: m[4], y: m[5], w: m[0], h: m[3], data, clip });
         } else {
             let contours = vec![([b[0], b[1], b[3], b[2]].map(|p| (f(p.0), f(p.1))).to_vec(), true)];
-            self.out.push(Command::Figure(Box::new(Figure { contours, fill: Some(Paint::Image { data, clip, m, alpha }), stroke: None })));
+            self.out.push(Command::Figure(Box::new(Figure { contours, fill: Some(Paint::Image { data, clip, m, alpha, look: Default::default() }), stroke: None })));
         }
     }
 

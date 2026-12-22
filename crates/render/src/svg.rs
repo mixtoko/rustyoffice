@@ -925,7 +925,7 @@ pub(crate) fn play(b: &[u8], f: &mut Fonts, w: f64, h: f64) -> Option<Vec<Comman
                 let c = [(0., 0.), (1., 0.), (1., 1.), (0., 1.)].map(|p| ap(&m, p)).map(|p| (p.0 as f32, p.1 as f32));
                 cover += 1.;
                 if c.iter().all(|p| p.0.is_finite() && p.1.is_finite()) {
-                    o.push(Command::Figure(Box::new(Figure { contours: vec![(c.to_vec(), true)], fill: Some(Paint::Image { data: data.clone(), clip: [0.; 4], m: m.map(|x| x as f32), alpha: *alpha }), stroke: None })));
+                    o.push(Command::Figure(Box::new(Figure { contours: vec![(c.to_vec(), true)], fill: Some(Paint::Image { data: data.clone(), clip: [0.; 4], m: m.map(|x| x as f32), alpha: *alpha, look: Default::default() }), stroke: None })));
                 }
             }
             Item::Text { text, m, style } => {
