@@ -510,17 +510,6 @@ pub(crate) fn resolve(t: &Table, v: &[Part], at: (u32, u32)) -> Option<Range> {
     (f0 <= f1 && f1 < MAX_ROWS).then_some(Range { f0, c0, f1, c1 })
 }
 
-/// Whether some reference of the formula is to whole columns (not only to its own row): those
-/// change when the table grows.
-pub(crate) fn whole_columns(formula: &str) -> bool {
-    let mut any = false;
-    rewrite(formula, &mut |_, v| {
-        any |= !v.contains(&Part::Special(THIS_ROW));
-        None
-    });
-    any
-}
-
 /// A name for a new table or column: `base` with the first number that is free.
 pub(crate) fn free_name(base: &str, taken: &dyn Fn(&str) -> bool) -> String {
     (1..).map(|i| format!("{base}{i}")).find(|n| !taken(n)).unwrap_or_default()
@@ -619,7 +608,6 @@ mod tests {
         assert_eq!(a("Ventas[#Totals]", (0, 0)), "$B$10:$D$10");
         assert_eq!(a("Ventas[[#Headers],[Producto]:[Uds]]", (0, 0)), "$B$2:$D$2");
         assert_eq!(to_a1("Ventas[Uds]", &t, Some("Mi hoja"), (0, 0), false).unwrap(), "'Mi hoja'!$D$3:$D$9");
-        assert!(whole_columns("SUM(T[Uds])") && !whole_columns("T[[#This Row],[Uds]]*2") && !whole_columns("A1"));
     }
 
     #[test]

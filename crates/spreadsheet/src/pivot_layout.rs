@@ -48,12 +48,9 @@ fn item(n: &Node) -> Value {
     }
 }
 
-/// Only for compact tables; the others are understood by their cells.
-pub(crate) fn read(p: &mut Package, part: &str, t: &Node, range: Range) -> Option<Layout> {
-    let no = |n: &Node, a: &str| matches!(n.attr(a), Some("0" | "false"));
-    if no(t, "compact") && no(t, "compactData") {
-        return None;
-    }
+/// Only for compact tables; the others are understood by their cells. `fields` gets the
+/// names of the fields of its cache.
+pub(crate) fn read(p: &mut Package, part: &str, t: &Node, range: Range, fields_out: &mut Vec<String>) -> Option<Layout> {
     let target = p.relationships(part).values().find(|r| r.kind == "pivotCacheDefinition")?.target.clone();
     // A cut one is not complete XML.
     let cache = p
@@ -70,6 +67,11 @@ pub(crate) fn read(p: &mut Package, part: &str, t: &Node, range: Range) -> Optio
         .ok()?;
     let fields: Vec<&Node> = cache.child("cacheFields")?.all_items("cacheField").collect();
     let names: Vec<String> = fields.iter().map(|f| f.attr("name").unwrap_or("").to_string()).collect();
+    fields_out.clone_from(&names);
+    let no = |n: &Node, a: &str| matches!(n.attr(a), Some("0" | "false"));
+    if no(t, "compact") && no(t, "compactData") {
+        return None;
+    }
     let table: Vec<&Node> = t.child("pivotFields")?.all_items("pivotField").collect();
     let axis = |which: &str, lines: &str| -> Option<Axis> {
         let mut a = Axis::default();

@@ -67,6 +67,7 @@ pub mod autoformat;
 pub mod table_styles;
 pub mod tables;
 mod tables_edit;
+mod pivot_charts;
 pub use tables_edit::{for_ods, Settings as TableSettings};
 pub mod trace;
 pub mod areas;
@@ -386,6 +387,8 @@ pub struct Sheet {
     pub(crate) pivot_parts: Vec<String>,
     /// What the lines of the compact ones are of.
     pub(crate) pivot_layouts: Vec<Arc<pivot_layout::Layout>>,
+    /// Part, name and field buttons of each pivot table, for its charts.
+    pub(crate) pivot_buttons: Vec<(String, String, Vec<String>)>,
     /// Grouped rows and columns.
     pub outline: outline::Outline,
     pub warnings: Vec<String>,
@@ -438,6 +441,7 @@ impl Default for Sheet {
             pivots: vec![],
             pivot_parts: vec![],
             pivot_layouts: vec![],
+            pivot_buttons: vec![],
             outline: Default::default(),
             warnings: vec![],
         }

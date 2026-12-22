@@ -198,7 +198,7 @@ pub fn with_data(l: &Workbook, g: &Chart, sheet: usize, r: Range, rows: Option<b
 
 impl Editor {
     /// Chart part that is object `k` of the sheet.
-    fn chart_part(&mut self, l: &Workbook, i: usize, k: usize) -> R<String> {
+    pub(crate) fn chart_part(&mut self, l: &Workbook, i: usize, k: usize) -> R<String> {
         let n = l.sheets[i].objects.get(k).filter(|o| matches!(o.content, Content::Chart(_))).ok_or("Eso no es un gráfico")?.n;
         let d = self.drawing(i).ok_or("no se encuentra el dibujo")?;
         let mut a = Tree::read(&self.package.part(&d).map_err(err)?).map_err(err)?;

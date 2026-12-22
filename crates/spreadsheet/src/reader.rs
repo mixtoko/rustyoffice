@@ -705,8 +705,12 @@ impl ReadState<'_> {
                 // If it is not known where it is, the whole sheet is protected.
                 let table = p.xml(&r.target).ok();
                 let g = table.as_ref().and_then(|n| Range::read(n.child("location")?.attr("ref")?));
+                let mut fields = vec![];
                 if let (Some(t), Some(g)) = (&table, g) {
-                    h.pivot_layouts.extend(crate::pivot_layout::read(p, &r.target, t, g).map(Arc::new));
+                    h.pivot_layouts.extend(crate::pivot_layout::read(p, &r.target, t, g, &mut fields).map(Arc::new));
+                }
+                if let Some(t) = &table {
+                    h.pivot_buttons.push(crate::pivot_charts::buttons(&r.target, t, &fields));
                 }
                 h.pivots.push(g.unwrap_or(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }));
                 h.pivot_parts.push(r.target.clone());

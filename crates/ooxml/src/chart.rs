@@ -289,6 +289,8 @@ pub struct Chart {
     pub text: Option<Color>,
     /// Text size, in points.
     pub size: Option<f32>,
+    /// Pivot table it shows, as `pivotSource` names it (`[Book]Sheet!Name`).
+    pub pivot: Option<String>,
 }
 impl Chart {
     pub fn series(&self) -> impl Iterator<Item = &Series> {
@@ -556,6 +558,7 @@ fn axes_of<'a>(area: &'a Node, group: &Node, xy: bool) -> (Option<&'a Node>, Opt
 pub fn read(n: &Node, theme: &Theme) -> Chart {
     let mut g = Chart { colors: theme.colors[4..10].to_vec(), ..Default::default() };
     g.transparent = n.child("spPr").is_some_and(|s| s.child("noFill").is_some());
+    g.pivot = n.path(&["pivotSource", "name"]).map(|x| x.text.trim().to_string()).filter(|x| !x.is_empty());
     if let Some(r) = n.child("txPr").and_then(|t| t.find("defRPr")) {
         g.text = r.child("solidFill").and_then(|f| theme.color_dml(f));
         g.size = r.num::<f32>("sz").filter(|s| s.is_finite()).map(|s| (s / 100.).clamp(4., 60.));
