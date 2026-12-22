@@ -65,7 +65,7 @@ pub fn file_is_signed(path: &std::path::Path) -> bool {
     if f.read_exact(&mut magic).is_err() || &magic != b"PK\x03\x04" {
         return false;
     }
-    let Ok(z) = zip::ZipArchive::new(std::io::BufReader::new(f)) else { return false };
+    let Ok(z) = zip::ZipArchive::new(Box::new(std::io::BufReader::new(f)) as Box<dyn ::ooxml::Font>) else { return false };
     if z.len() > package::MAX_ENTRIES {
         return false;
     }

@@ -612,7 +612,7 @@ impl<'a> Engine<'a> {
                 let shapes: Vec<render::Figure> = v
                     .into_iter()
                     .map(|t| render::Figure {
-                        fill: background.filter(|_| t.fill).map(|c| render::Paint::Solid(c, 1.)),
+                        fill: background.filter(|_| t.fill).map(|c| render::Paint::Solid(t.tint(c), 1.)),
                         stroke: border.filter(|_| t.line).map(|(g, c)| render::Stroke { thickness: g, color: c, alpha: 1., dash: Dash::Solid }),
                         contours: t.contours,
                     })

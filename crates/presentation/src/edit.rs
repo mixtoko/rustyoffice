@@ -601,10 +601,19 @@ impl Editor {
     }
     /// Makes a whole change; if it fails, everything stays as it was.
     fn make<T>(&mut self, opened: Option<(usize, u32)>, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
+        let mut out = None;
+        self.make_boxed(opened, Box::new(|e| {
+            out = Some(f(e)?);
+            Ok(())
+        }))?;
+        out.ok_or_else(Default::default)
+    }
+    /// One copy of the code for the many changes there are.
+    fn make_boxed(&mut self, opened: Option<(usize, u32)>, f: Box<dyn FnOnce(&mut Self) -> R<()> + '_>) -> R<()> {
         let before = self.state.clone();
         let next_version = self.next_version;
         match f(self) {
-            Ok(x) => {
+            Ok(()) => {
                 let mut before = before;
                 if self.inside.is_some() {
                     let raw = self.raw_state();
@@ -614,7 +623,7 @@ impl Editor {
                 let e = std::mem::replace(&mut self.state, before);
                 self.step(opened);
                 self.state = e;
-                Ok(x)
+                Ok(())
             }
             Err(e) => {
                 (self.state, self.next_version) = (before, next_version.max(self.next_version));

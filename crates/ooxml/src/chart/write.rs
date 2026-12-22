@@ -66,7 +66,7 @@ pub fn fill_colors(g: &mut Chart) {
                         s.point_colors.push((k, base.palette(k)));
                     }
                 }
-                s.point_colors.sort_by_key(|p| p.0);
+                s.point_colors.light_sort_by_key(|p| p.0);
             } else if s.color.is_none() {
                 s.color = Some(base.palette(i));
             }
@@ -247,7 +247,7 @@ pub(super) fn labels(s: &Series, kind: Kind, grouping: Grouping, looks: &str) ->
     }
     let mut o = String::from("<c:dLbls>");
     let mut points: Vec<_> = s.point_labels.iter().collect();
-    points.sort_by_key(|p| p.0);
+    points.light_sort_by_key(|p| p.0);
     for (i, l) in points {
         let body = l.as_ref().map_or("<c:delete val=\"1\"/>".into(), |l| label_body(l, kind, grouping, looks));
         let _ = write!(o, "<c:dLbl><c:idx val=\"{i}\"/>{body}</c:dLbl>");
@@ -346,7 +346,7 @@ pub(super) fn point(i: usize, s: &Series, kind: Kind) -> String {
 /// Numbers of those points, in order.
 pub(super) fn own_points(s: &Series) -> Vec<usize> {
     let mut v: Vec<usize> = s.point_colors.iter().map(|p| p.0).chain(s.point_explosion.iter().map(|p| p.0)).collect();
-    v.sort_unstable();
+    v.light_sort();
     v.dedup();
     v
 }

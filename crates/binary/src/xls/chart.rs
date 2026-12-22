@@ -1,5 +1,6 @@
 //! Charts of BIFF: the substream after the object, a tree of records between BEGIN and END,
 //! translated to a DrawingML chart part.
+use ooxml::light_sort::LightSort as _;
 use super::{formula, Records, Value, Workbook};
 use crate::reading::{u16_, u32_, L};
 use crate::write::{num, xml_escape};
@@ -263,7 +264,7 @@ pub(crate) fn read(l: &Workbook, it: &mut Records) -> Option<Chart> {
         }
     }
     for s in &mut r.series {
-        s.points.sort_by_key(|p| p.0);
+        s.points.light_sort_by_key(|p| p.0);
     }
     if r.groups.is_empty() {
         r.groups.push(Group { kind: 0x1017, b: 150, ..Default::default() });

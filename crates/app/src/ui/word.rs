@@ -111,7 +111,10 @@ impl App {
         }
     }
     pub(super) fn edit_word(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) {
-        self.in_word(|v, f| v.edit(f, op));
+        self.edit_word_boxed(Box::new(op));
+    }
+    fn edit_word_boxed(&mut self, op: crate::word_view::Operation) {
+        self.in_word(|v, f| v.edit_boxed(f, op));
     }
     pub(super) fn word_cmd(&mut self, a: Action) -> Option<WindowCommand> {
         if matches!(a, Action::Copy | Action::Cut) {

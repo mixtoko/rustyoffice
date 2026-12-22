@@ -13,6 +13,25 @@ pub enum Paint {
     /// The matrix takes the unit square to its place: x = m0·u + m2·v + m4, y = m1·u + m3·v + m5.
     Image { data: Arc<Vec<u8>>, clip: [f32; 4], m: [f32; 6], alpha: f32 },
 }
+impl Paint {
+    /// Lighter (`k` above 0) or darker (below). A picture stays as it is.
+    pub fn shaded(mut self, k: f32) -> Paint {
+        match &mut self {
+            Paint::Solid(c, _) => *c = shaded(*c, k),
+            Paint::Linear { stops, .. } | Paint::Radial { stops, .. } => stops.iter_mut().for_each(|s| s.1 = shaded(s.1, k)),
+            Paint::Image { .. } => {}
+        }
+        self
+    }
+}
+/// The colour mixed with white (`k` above 0) or black (below).
+pub fn shaded(c: Color, k: f32) -> Color {
+    let end = if k > 0. { 255. } else { 0. };
+    [16, 8, 0].iter().fold(0, |o, b| {
+        let v = (c >> b & 255) as f32;
+        o | ((v + (end - v) * k.abs().min(1.)).round() as Color) << b
+    })
+}
 #[derive(Clone, Copy, Debug)]
 pub struct Stroke {
     pub thickness: f32,

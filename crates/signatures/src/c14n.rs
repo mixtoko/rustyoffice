@@ -4,6 +4,7 @@
 //! Two inputs: a whole document, canonicalized while it is read and written straight into the
 //! hash (the parts of a package can be large), and an element of a parsed tree with everything
 //! below it, which is what a same-document reference (`#id`) selects.
+use ooxml::light_sort::LightSort as _;
 use crate::xml::{Attr, Element, Event, Limits, Node, Ns, Parser, Start, XML_NS};
 use crate::Error;
 use std::io::Write;
@@ -141,7 +142,7 @@ impl<'p> Writer<'p> {
                 None => e.decls.iter().for_each(|(p, u)| consider(p, u, &mut ns)),
             }
         }
-        ns.sort();
+        ns.light_sort();
         self.marks.push(self.rendered.len());
         self.rendered.extend(ns.iter().cloned());
         out.push(b'<');
@@ -165,7 +166,7 @@ impl<'p> Writer<'p> {
                 }
             }
         }
-        attrs.sort_by(|a, b| (a.ns.as_str(), a.local()).cmp(&(b.ns.as_str(), b.local())));
+        attrs.light_sort_by(|a, b| (a.ns.as_str(), a.local()).cmp(&(b.ns.as_str(), b.local())));
         for a in attrs {
             out.push(b' ');
             out.extend_from_slice(a.name.as_bytes());

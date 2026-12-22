@@ -1,6 +1,7 @@
 //! Pictures of a redacted PDF: a PDF keeps the whole picture and clips it, so what was cropped, or stays
 //! out of its shape or of the page, is taken out of its pixels. Vector pictures go as pixels, without their
 //! text or anything else they carry, and are covered if they say what must not be read.
+use ooxml::light_sort::LightSort as _;
 use document::redact::{clean_jpeg, Secrets};
 use image::{DynamicImage, ImageFormat};
 use layout::Page;
@@ -117,13 +118,8 @@ fn black() -> Bytes {
     BLACK.get_or_init(|| written(DynamicImage::new_rgb8(1, 1), false).unwrap_or_default()).clone()
 }
 fn written(im: DynamicImage, jpeg: bool) -> Option<Bytes> {
-    let mut o = vec![];
-    if jpeg && !im.color().has_alpha() {
-        im.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut o, JPEG_QUALITY)).ok()?;
-    } else {
-        im.write_to(&mut std::io::Cursor::new(&mut o), ImageFormat::Png).ok()?;
-    }
-    Some(Arc::new(o))
+    let o = if jpeg && !im.color().has_alpha() { render::image_write::jpeg_of(im, JPEG_QUALITY) } else { render::image_write::png_of(&im) };
+    o.map(Arc::new)
 }
 
 /// Points of the page as fractions of the picture that `m` places.
@@ -169,7 +165,7 @@ fn masked(im: DynamicImage, masks: &[Mask]) -> DynamicImage {
                         }
                     }
                 }
-                x.sort_by(f32::total_cmp);
+                x.light_sort_by(f32::total_cmp);
                 for p in x.chunks_exact(2) {
                     let (a, b) = ((p[0] - 1.).floor().clamp(0., w as f32) as usize, (p[1] + 1.).ceil().clamp(0., w as f32) as usize);
                     here[a..b.max(a)].fill(true);

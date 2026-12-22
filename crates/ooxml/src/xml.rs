@@ -465,6 +465,10 @@ impl Node {
             .or_else(|| self.attributes.iter().find(|(k, _)| local(k.as_bytes()) == n.as_bytes()))
             .map(|(_, v)| &**v)
     }
+    pub fn set_attr(&mut self, n: &str, v: &str) {
+        self.attributes.retain(|a| &*a.0 != n);
+        self.attributes.push((n.into(), v.into()));
+    }
     /// Attribute written exactly so, without prefix (`Id` does not find `x:Id`).
     pub fn plain_attr(&self, n: &str) -> Option<&str> {
         self.attributes.iter().find(|(k, _)| &**k == n).map(|(_, v)| &**v)
@@ -478,6 +482,25 @@ impl Node {
     }
     pub fn num<T: std::str::FromStr>(&self, n: &str) -> Option<T> {
         self.attr(n)?.trim().parse().ok()
+    }
+    /// Writes it again, with the prefix `own` for its name and `a:` for those inside, which are
+    /// taken as DrawingML.
+    pub fn write_as(&self, own: &str, o: &mut String) {
+        use std::fmt::Write;
+        let _ = write!(o, "<{own}:{}", self.name);
+        for (k, v) in self.attributes.iter().filter(|a| !a.0.starts_with("xmlns")) {
+            let name = local(k.as_bytes());
+            let of_rel = k.contains(':') && matches!(name, b"embed" | b"link" | b"id");
+            let _ = write!(o, " {}{}=\"{}\"", if of_rel { "r:" } else { "" }, String::from_utf8_lossy(name), crate::tree::escape(v));
+        }
+        if self.children.is_empty() && self.text.is_empty() {
+            *o += "/>";
+            return;
+        }
+        *o += ">";
+        *o += &crate::tree::escape(&self.text);
+        self.children.iter().for_each(|c| c.write_as("a", o));
+        let _ = write!(o, "</{own}:{}>", self.name);
     }
     /// OOXML-style boolean: an element present without `val` is true.
     pub fn active(&self) -> bool {

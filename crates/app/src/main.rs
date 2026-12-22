@@ -501,7 +501,10 @@ fn wait_signatures(app: &mut App, rx: &std::sync::mpsc::Receiver<ui::Event>) {
 
 fn save_png(px: &[u32], w: usize, h: usize, output: &str) -> Result<(), String> {
     let b = render::canvas::rgb8(px);
-    image::save_buffer(output, &b, w as u32, h as u32, image::ExtendedColorType::Rgb8).map_err(|e| e.to_string())
+    let kind = image::ExtendedColorType::Rgb8;
+    let jpeg = [".jpg", ".jpeg"].iter().any(|e| output.to_ascii_lowercase().ends_with(e));
+    let b = if jpeg { render::image_write::jpeg(&b, w as u32, h as u32, kind, 75) } else { render::image_write::png(&b, w as u32, h as u32, kind) };
+    std::fs::write(output, b.unwrap_or_default()).map_err(|e| e.to_string())
 }
 
 fn screenshot(a: &[String]) -> Result<(), String> {

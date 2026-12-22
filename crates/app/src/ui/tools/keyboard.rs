@@ -3,6 +3,7 @@
 //! Alt+V Ver, Alt+D Datos, Alt+U Ayuda), Left and Right go to the neighbouring menu, and a
 //! letter inside a menu goes to the next entry that starts with it (straight to it when only
 //! one does).
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::ui::bar::List;
 
@@ -27,7 +28,7 @@ impl App {
     /// The menus of the top bar as painted last, from left to right.
     fn bar_menus(&self) -> Vec<(Rect, Action)> {
         let mut v: Vec<(Rect, Action)> = self.areas.iter().filter(|z| bar_shortcut(z.1).is_some() && z.0[1] < TAB_HEIGHT + BAR_HEIGHT).copied().collect();
-        v.sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+        v.light_sort_by(|a, b| a.0[0].total_cmp(&b.0[0]));
         v.dedup_by(|a, b| a.1 == b.1);
         v
     }

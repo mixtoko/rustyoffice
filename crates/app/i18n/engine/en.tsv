@@ -282,7 +282,7 @@ alguna imagen enlazada o dañada no se convierte	some linked or damaged picture 
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	videos and sounds linked outside the file become a still picture
 los objetos incrustados se convierten en imágenes	embedded objects are converted to pictures
 algún gráfico no se puede convertir	a chart cannot be converted
-los diagramas SmartArt no se convierten	SmartArt diagrams are not converted
+los diagramas SmartArt se convierten en grupos de formas	SmartArt diagrams are converted to groups of shapes
 algún objeto incrustado no se convierte	some embedded object is not converted
 los estilos de tabla se aproximan	table styles are approximated
 el SVG define entidades propias	the SVG defines its own entities
@@ -302,7 +302,7 @@ Hay contenido incrustado de otro formato que no se ve.	There is embedded content
 Las ecuaciones se convierten en texto sencillo.	Equations are converted to plain text.
 Las formas de dibujo no se guardan en ODT.	Drawing shapes are not saved in ODT.
 Algún gráfico no se pudo guardar en ODT.	A chart could not be saved in ODT.
-Los diagramas SmartArt no se guardan en ODT.	SmartArt diagrams are not saved in ODT.
+Los diagramas SmartArt se guardan como grupos de formas.	SmartArt diagrams are saved as groups of shapes.
 El documento está anidado demasiado hondo.	The document is nested too deep.
 El documento es demasiado grande.	The document is too large.
 No es un documento de texto ODF.	Not an ODF text document.
@@ -380,7 +380,7 @@ las formas copiadas usan algo que no se puede pegar aquí	the copied shapes use 
 formas demasiado anidadas, no visibles	shapes nested too deep, not shown
 hay demasiadas formas: no se ven todas	there are too many shapes: not all are shown
 trazos a mano, no visibles	hand-drawn strokes, not shown
-SmartArt: se ven sus textos, no su forma	SmartArt: its text is shown, not its shape
+algún diagrama SmartArt no se puede convertir	some SmartArt diagram cannot be converted
 objeto incrustado, no visible	embedded object, not shown
 la forma {} se ve como un rectángulo	the shape {} is shown as a rectangle
 # Spelling and dictionaries
@@ -574,7 +574,6 @@ Grupo de formas	Group of shapes
 {} no visible	{} not shown
 Rango no válido	Invalid range
 Esta hoja tiene notas que RustyOffice no sabe mover	This sheet has notes that RustyOffice cannot move
-Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Too many separate groups of rows: sort by that column first, or remove the filter
 En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	Rows cannot be inserted or deleted in a CSV yet: save it as Excel
 Son demasiadas de una vez	Too many at once
 La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	The sheet is protected: there are locked cells in what would be deleted
@@ -744,7 +743,7 @@ El documento tiene demasiadas formas: algunas no se ven.	The document has too ma
 # Calc: data tools
 Algún dibujo de LibreOffice no se ve.	Some LibreOffice drawing is not shown.
 Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Some multiple operations cannot be translated: their last value stays.
-Los grupos de formas de Excel no se guardan en ODS.	Groups of Excel shapes are not saved in ODS.
+Los grupos de formas se guardan en ODS como formas sueltas.	Groups of shapes are saved in ODS as separate shapes.
 El número de intervalos va de 1 a 1000	The number of intervals goes from 1 to 1000
 El periodo va de 2 a la cantidad de números	The period goes from 2 to the count of numbers
 Hacen falta al menos dos columnas con varios números	At least two columns with several numbers are needed
@@ -948,7 +947,7 @@ ese idioma no vale	that language is not valid
 La alineación vertical de la página no se guarda en RTF.	Vertical page alignment is not saved in RTF.
 Las formas de dibujo no se guardan en RTF.	Drawing shapes are not saved in RTF.
 Algún gráfico no se pudo guardar en RTF.	A chart could not be saved in RTF.
-Los diagramas SmartArt no se guardan en RTF.	SmartArt diagrams are not saved in RTF.
+Algún diagrama SmartArt no se pudo guardar.	Some SmartArt diagram could not be saved.
 El formato de los campos de combinación no se guarda en RTF.	The format of merge fields is not saved in RTF.
 Alguna forma de dibujo no se guarda en RTF.	Some drawing shape is not saved in RTF.
 Alguna forma de un grupo no se guarda en RTF.	Some shape of a group is not saved in RTF.
@@ -977,4 +976,6 @@ Debajo de la lista hay otras cosas: no cabe otro registro	there is something bel
 la fila ya no está	the row is no longer there
 El número de columnas va de 1 a 100	The number of columns goes from 1 to 100
 Ese alto no vale para los botones	That height is not valid for the buttons
+La tabla no tiene subtotales	The table has no subtotals
+Una tabla no lleva subtotales: ponle una fila de totales o conviértela antes en rango	A table cannot have subtotals: give it a totals row or convert it to a range first
 ese título no puede cambiar más de nivel	that heading cannot change level any further

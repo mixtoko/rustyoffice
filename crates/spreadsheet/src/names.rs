@@ -1,4 +1,5 @@
 //! Defined names: create, change and delete them, with workbook or sheet scope.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{Editor, R};
 use crate::functions::{quote_sheet, tokens, Token};
 use crate::recalc::{Graph, Pos};
@@ -220,7 +221,7 @@ impl Editor {
         let g = Graph::new(l);
         let mut what = g.affected(l, &users);
         what.extend(users);
-        what.sort_unstable();
+        what.light_sort();
         what.dedup();
         self.graph = Some(g);
         self.recompute(l, &what, &mut vec![]);

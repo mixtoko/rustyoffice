@@ -309,7 +309,9 @@ pub fn odt_columns(c: &E, width: f32) -> Vec<(f32, f32)> {
         })
         .collect();
     let total: f32 = cols.iter().map(|c| c.0).sum();
-    if cols.len() < 2 || total <= 0. {
+    // With a gap of their own, columns of the same share are all as wide.
+    let even = c.attr("fo:column-gap").is_some() && cols.iter().all(|x| (x.0 - cols[0].0).abs() < total * 1e-4);
+    if cols.len() < 2 || total <= 0. || even {
         return vec![];
     }
     let v: Vec<(f32, f32)> = cols

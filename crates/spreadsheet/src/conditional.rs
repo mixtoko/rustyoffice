@@ -1,4 +1,5 @@
 //! Conditional formatting.
+use ooxml::light_sort::LightSort as _;
 use crate::styles::Dxf;
 use crate::parse::Expr;
 use crate::eval::{compare, compile, today, cell_value, Cache, Ctx, Value};
@@ -284,7 +285,7 @@ pub fn read(n: &Node, color: &dyn Fn(&Node) -> Option<Color>, warnings: &mut Vec
 }
 
 pub fn sort(v: &mut [CfRule]) {
-    v.sort_by_key(|r| r.priority);
+    v.light_sort_by_key(|r| r.priority);
 }
 
 impl CfRule {

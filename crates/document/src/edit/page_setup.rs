@@ -377,7 +377,7 @@ impl Editor {
                 }
             }
         });
-        names.sort_unstable();
+        names.light_sort();
         names.dedup();
         names.iter().filter_map(|n| self.load_part(n)).collect()
     }

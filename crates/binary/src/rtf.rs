@@ -283,13 +283,15 @@ struct Section {
     lines: more::Lines,
     /// Top, left, bottom, right.
     borders: [Option<Border>; 4],
+    /// They are measured from the edge of the paper and not from the text.
+    from_page: bool,
     rtl: bool,
     /// Header (all, even, first) and footer.
     areas: [Option<String>; 6],
 }
 impl Default for Section {
     fn default() -> Self {
-        Section { width: 12240, height: 15840, margins: [1440, 1800, 1440, 1800], header: 720, footer: 720, columns: 1, gap: 720, line: false, start: "nextPage", title: false, landscape: false, first_page: None, format: "", widths: vec![], column: 0, lines: Default::default(), borders: [None; 4], rtl: false, areas: Default::default() }
+        Section { width: 12240, height: 15840, margins: [1440, 1800, 1440, 1800], header: 720, footer: 720, columns: 1, gap: 720, line: false, start: "nextPage", title: false, landscape: false, first_page: None, format: "", widths: vec![], column: 0, lines: Default::default(), borders: [None; 4], from_page: false, rtl: false, areas: Default::default() }
     }
 }
 

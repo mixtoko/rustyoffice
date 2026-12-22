@@ -91,7 +91,7 @@ impl Slide<'_, '_> {
         // Shadows first, all of them under every letter.
         for (k, look) in looks.iter().enumerate() {
             let Some(s) = look.shadow else { continue };
-            let v: Vec<GeomPath> = bent.letters.iter().filter(|l| l.0 as usize == k).map(|l| GeomPath { contours: moved(&l.1), fill: true, line: true, curves: vec![] }).collect();
+            let v: Vec<GeomPath> = bent.letters.iter().filter(|l| l.0 as usize == k).map(|l| GeomPath { contours: moved(&l.1), fill: true, line: true, curves: vec![], shade: 0. }).collect();
             if !v.is_empty() {
                 s.draw(&v, look.fill.is_some(), look.stroke, 0., &mut o.cmds);
             }

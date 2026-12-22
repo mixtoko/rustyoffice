@@ -332,18 +332,25 @@ impl SheetView {
     pub fn autofit_width(&self, c: u32, f: &mut Fonts) -> f32 {
         let Some(h) = self.sheet() else { return 64. };
         let (mut w, l) = (0f32, &self.workbook);
-        let titles: Vec<u32> = filters(&h).filter(|(_, g)| c >= g.range.c0 && c <= g.range.c1).map(|x| x.1.range.f0).collect();
-        for (fi, x) in h.in_range(Range { f0: 0, c0: c, f1: MAX_ROWS - 1, c1: c }).filter(|x| x.1.kind != Kind::Blank).take(20_000) {
-            if h.merged_at(fi, c).is_some_and(|m| m.c1 > m.c0) {
-                continue;
-            }
+        let mut measure = |x: &::spreadsheet::Cell| {
             let e = l.styles.style(x.style);
             let fu = l.styles.font(e);
             let face = f.find(&fu.name, fu.bold, fu.italic);
             let t = l.text(&h, x).formatted.text;
             let a = t.lines().take(50).map(|s| f.width(&face, s)).fold(0f32, f32::max);
-            let button = if titles.contains(&fi) { FILTER_ROOM } else { 0. };
-            w = w.max(a * fu.size * 96. / 72. + 7. + e.indent as f32 * 9. + button);
+            a * fu.size * 96. / 72. + 7. + e.indent as f32 * 9.
+        };
+        for (fi, x) in h.in_range(Range { f0: 0, c0: c, f1: MAX_ROWS - 1, c1: c }).filter(|x| x.1.kind != Kind::Blank).take(20_000) {
+            if h.merged_at(fi, c).is_some_and(|m| m.c1 > m.c0) {
+                continue;
+            }
+            w = w.max(measure(x));
+        }
+        // The titles of a filter, with room for their button.
+        for (_, g) in filters(&h).filter(|(_, g)| c >= g.range.c0 && c <= g.range.c1) {
+            if let Some(x) = h.cell(g.range.f0, c).filter(|x| x.kind != Kind::Blank) {
+                w = w.max(measure(x) + FILTER_ROOM);
+            }
         }
         if w == 0. { 64. } else { w.ceil().clamp(16., 1000.) }
     }
@@ -1138,6 +1145,7 @@ impl SheetView {
                 }
             }
             Content::Shape(s) => shapes::draw(s, b, z, f, o),
+            Content::Group(v) => v.iter().for_each(|(p, c)| self.object(i, c, [x + p[0] * w, y + p[1] * h, p[2] * w, p[3] * h], z, f, o)),
             Content::Slicer(s) => self.draw_slicer(i, s, b, z, f, o),
             Content::Other(n) => render::stub(o, f, x, y, w, h, n),
         }

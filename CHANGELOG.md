@@ -17,6 +17,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### In every app
 - Everything the programs can put in a document, saved in each of their formats, is now checked as strictly as other programs read it, and opened with LibreOffice.
 - `--convert` says what the new format could not keep.
+- SmartArt is drawn in RustyWriter and RustyCalc as in RustyImpress, also when the file does not carry its drawing, and is saved in ODT, ODP and ODS as shapes; groups of shapes are drawn in RustyCalc.
+- Closer to Office and LibreOffice when opening: lighter and darker faces of 3D-looking shapes, smooth lines and labels of charts, brackets of formulas in old documents, page borders, inline shapes and raised pictures of DOC, and conditional formats of XLS and ODS.
+- Large CSV files open in a third less time, and slides with many big shapes over each other are painted five times faster.
+- The program is 3 MB smaller and its windows take less memory.
 - The start window cuts long file names in the middle, so that their ends can be told apart, and writes dates in German and Basque as those languages do.
 
 ### RustyCalc
@@ -29,7 +33,11 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Slicer settings (Data > Slicer Settings, or a double click): title, columns, button height, order, values without data and 14 styles.
 - Filter buttons no longer cover the titles of their columns, undo also takes back the column that widened by itself, and
   both axes of scatter and bubble charts write their numbers with the format of the cells.
-
+- Subtotals sort the table first when it needs it, replace the ones there are, can be taken out, and look like their data;
+  any number of filtered rows can be deleted at once, and the columns of a pivot table fit their totals.
+- The print and PDF dialogs fit a sheet to the width of a page or to one page, and turning the paper shares the cells out again.
+- Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
+  columns at once and never writes over something.
 ### RustyWriter
 - A DOCX where an inserted picture had text around it, or a shape with `&` or `<` in its text, did not open in other programs. Neither did an EPUB with text in another font.
 - Small capitals of an ODT are seen in LibreOffice.

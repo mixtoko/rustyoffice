@@ -1,5 +1,6 @@
 //! Comments of the slides, in their classic form (a list of authors for the presentation and a
 //! list of notes for each slide). PowerPoint's newer conversations are read, but not changed.
+use ooxml::light_sort::LightSort as _;
 use super::footer::civil;
 use super::*;
 
@@ -44,7 +45,7 @@ fn classic_part(rels: &Tree, dir: &str) -> Option<String> {
 /// The comments of a slide with these relationships, both kinds.
 pub(crate) fn read(q: &mut Package, rels: &Relationships, pres_rels: &Relationships) -> Vec<Comment> {
     let mut parts: Vec<&str> = rels.values().filter(|r| r.kind == "comments" && !r.external).map(|r| r.target.as_str()).collect();
-    parts.sort_unstable();
+    parts.light_sort();
     let authors = |q: &mut Package, kind: &str| -> Vec<(String, String, String)> {
         let Some(n) = pres_rels.values().find(|r| r.kind == kind && !r.external).and_then(|r| q.xml(&r.target).ok()) else { return vec![] };
         n.children.iter().take(10_000).filter_map(|a| Some((a.attr("id")?.to_string(), a.attr("name").unwrap_or_default().to_string(), a.attr("initials").unwrap_or_default().to_string()))).collect()

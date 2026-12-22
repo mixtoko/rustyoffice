@@ -237,6 +237,9 @@ impl WordView {
     /// Like `edit` for a change that may touch the whole document: it does not need a cursor, and
     /// what is on the screen stays there.
     pub fn edit_background(&mut self, f: &mut Fonts, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> Result<(), String> {
+        self.edit_background_boxed(f, Box::new(op))
+    }
+    fn edit_background_boxed(&mut self, f: &mut Fonts, op: Operation) -> Result<(), String> {
         let s = match self.selection() {
             Ok(s) => s,
             Err(_) => {

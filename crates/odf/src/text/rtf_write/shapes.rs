@@ -56,7 +56,9 @@ impl RtfWriter<'_> {
     /// Place and wrapping. Without an anchor, where the letter is.
     fn placed(&mut self, a: Option<&Anchor>, (w, h): (f32, f32), turned: bool, name: &str, alt: &str, more: &str) -> String {
         self.shapes += 1;
-        let inline = Anchor { x: 0., y: 0., rel_h: RelH::Character, rel_v: RelV::Line, h_align: None, v_align: None, fitting: Wrap::Square, side: WrapSide::Both, margin: [0.; 4], depth: None };
+        // A tall one leaves nothing at its sides, as in a line of its own.
+        let fitting = if h > 40. { Wrap::TopAndBottom } else { Wrap::Square };
+        let inline = Anchor { x: 0., y: 0., rel_h: RelH::Character, rel_v: RelV::Line, h_align: None, v_align: None, fitting, side: WrapSide::Both, margin: [0.; 4], depth: None };
         let a = a.unwrap_or(&inline);
         // One on its side says the place it takes, around the same centre.
         let (x, y) = if turned { (a.x + (w - h) / 2., a.y + (h - w) / 2.) } else { (a.x, a.y) };
@@ -408,7 +410,7 @@ fn curves(p: &render::geometry::GeomPath, w: f64, h: f64) -> Path {
             cmds.push(Cmd::Z);
         }
     }
-    Path { w, h, cmds, fill: p.fill, line: p.line }
+    Path { w, h, cmds, fill: p.fill, line: p.line, shade: p.shade }
 }
 
 /// `pVertices` and `pSegmentInfo` of some paths, each one stretched to the whole box.

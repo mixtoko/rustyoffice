@@ -39,6 +39,8 @@ enum Row {
     Sides,
     Orientation,
     Paper,
+    /// Spreadsheets: at their size or fitted to pages.
+    Fit,
     Tray,
     PerSheet,
     Images,
@@ -324,7 +326,7 @@ impl Dialog {
     }
     /// These have too many options, or too long, to be all in sight.
     fn drops(f: Row) -> bool {
-        matches!(f, Row::Content | Row::Sides | Row::Tray | Row::Comments | Row::Images)
+        matches!(f, Row::Content | Row::Sides | Row::Fit | Row::Tray | Row::Comments | Row::Images)
     }
     fn field(&mut self, k: u8) -> Option<&mut TextField> {
         match k {
@@ -412,6 +414,21 @@ impl Dialog {
             ),
             Row::Orientation => (v(&[crate::lang::trc("papel", "Vertical"), crate::lang::trc("papel", "Horizontal")]), self.landscape as usize),
             Row::Paper => (Paper::ALL.iter().map(|p| p.name().to_string()).collect(), Paper::ALL.iter().position(|p| *p == self.paper).unwrap_or(0)),
+            Row::Fit => {
+                let p = self.workbook.as_ref().and_then(|w| w.0.sheets.get(if self.what == 2 { 0 } else { w.2 }).map(|h| (h.print.fit, h.print.scale)));
+                let mut v = v(&["Tamaño real", "Ajustar las columnas a una página", "Ajustar la hoja a una página"]);
+                let now = match p {
+                    Some((Some((1, 0)), _)) => 1,
+                    Some((Some((1, 1)), _)) => 2,
+                    Some((None, 1.)) | None => 0,
+                    // Something else that the sheet has: it is seen, and stays until another is chosen.
+                    Some((fit, scale)) => {
+                        v.push(if fit.is_some() { crate::lang::tr("Ajustar a páginas").into() } else { format!("{} %", (scale * 100.).round()) });
+                        3
+                    }
+                };
+                (v, now)
+            }
             Row::Tray => (std::iter::once(crate::lang::tr("Automática").to_string()).chain(self.trays.iter().map(|t| t.name.clone())).collect(), self.tray),
             Row::PerSheet => {
                 let mut v: Vec<String> = PER_SHEET.iter().map(u8::to_string).collect();
@@ -444,6 +461,7 @@ impl Dialog {
             Row::MayPrint => self.may_print = i as u8,
             Row::Orientation => self.landscape = i == 1,
             Row::Paper => self.paper = Paper::ALL[i],
+            Row::Fit => {}
             Row::Tray => self.tray = i,
             Row::PerSheet => {
                 let was = self.brochure;
@@ -460,7 +478,25 @@ impl Dialog {
             Row::Resolution => self.dpi = RESOLUTIONS[i],
             _ => {}
         }
+        if matches!(f, Row::Orientation | Row::Paper | Row::Fit) {
+            self.lay_out(f, i);
+        }
         !matches!(f, Row::Images | Row::Resolution | Row::MayPrint | Row::Tray)
+    }
+    /// The cells of a workbook are shared out again for the paper chosen here: only for this
+    /// time, the sheets of the document stay as they were.
+    fn lay_out(&mut self, f: Row, i: usize) {
+        let (landscape, paper) = (self.landscape, self.paper.sizes());
+        let Some((w, ..)) = self.workbook.as_mut() else { return };
+        for h in &mut w.sheets {
+            let p = &mut Arc::make_mut(h).print;
+            match f {
+                Row::Fit if i < 3 => (p.fit, p.scale) = ([None, Some((1, 0)), Some((1, 1))][i], 1.),
+                Row::Fit => {}
+                Row::Paper => p.paper = if p.paper.0 > p.paper.1 { (paper.1, paper.0) } else { paper },
+                _ => p.paper = if landscape == (p.paper.0 > p.paper.1) { p.paper } else { (p.paper.1, p.paper.0) },
+            }
+        }
     }
     /// The row of the trays is only there when there is something to choose.
     fn set_trays(&mut self, v: Vec<Tray>) {
@@ -612,10 +648,7 @@ fn thumbnail(p: &Plan, sheet: usize, (w, h): (u32, u32), painter: &mut Painter, 
         render::canvas::greyscale(&mut px);
     }
     let rgb = render::canvas::rgb8(&px);
-    let mut b = vec![];
-    let e = image::codecs::png::PngEncoder::new_with_quality(&mut b, image::codecs::png::CompressionType::Fast, image::codecs::png::FilterType::NoFilter);
-    image::ImageEncoder::write_image(e, &rgb, w, h, image::ExtendedColorType::Rgb8).ok()?;
-    Some(b)
+    render::image_write::png_with(&rgb, w, h, image::ExtendedColorType::Rgb8, image::codecs::png::CompressionType::Fast, image::codecs::png::FilterType::NoFilter)
 }
 
 /// Thread that paints the requested thumbnails, skipping those no longer shown.
@@ -699,9 +732,16 @@ impl App {
             if class == Class::Text {
                 rows.push(Row::Comments);
             }
-            rows.extend([Row::Sides, Row::Orientation, Row::Paper, Row::PerSheet, Row::Grey, Row::Reverse]);
+            rows.extend([Row::Sides, Row::Orientation, Row::Paper]);
+            if class == Class::Sheet {
+                rows.push(Row::Fit);
+            }
+            rows.extend([Row::PerSheet, Row::Grey, Row::Reverse]);
             vec![("", rows)]
         } else {
+            if class == Class::Sheet {
+                rows.push(Row::Fit);
+            }
             rows.extend([Row::Images, Row::Resolution]);
             if class != Class::Slides {
                 rows.push(Row::Comments);
@@ -992,7 +1032,7 @@ impl App {
                 }
                 let before = d.what;
                 if d.set(row, i as usize) {
-                    if row == Row::What && d.what != before {
+                    if d.class == Class::Sheet && (row == Row::What && d.what != before || matches!(row, Row::Orientation | Row::Paper | Row::Fit)) {
                         self.recalc_workbook();
                     }
                     if let Some(d) = self.imp.dialog.as_mut() {
@@ -1338,6 +1378,7 @@ impl App {
                 Row::Sides => "Caras",
                 Row::Orientation => "Orientación",
                 Row::Paper => "Papel",
+                Row::Fit => "Escala",
                 Row::Tray => "Bandeja",
                 Row::PerSheet => "Por hoja",
                 Row::Images => "Imágenes",

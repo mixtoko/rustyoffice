@@ -2,6 +2,7 @@
 //!
 //! `content.xml` is read as a stream and each sheet is written directly as `sheetData`; only the small
 //! parts (styles, settings, validations, comments) are read as a tree.
+use ooxml::light_sort::LightSort as _;
 use super::{cell, col_letters, color_hex, short, days, xml_escape, escaped, formulas, numbers, push_num, points};
 use crate::{Converted, ConvResult};
 use ooxml::xml::{unescape, local, Ev, Reader, Node};
@@ -2318,7 +2319,7 @@ impl Ods {
                 }
                 floating.push(m);
             }
-            floating.sort_by_key(|m| m.z);
+            floating.light_sort_by_key(|m| m.z);
             if !floating.is_empty() {
                 drawings += 1;
                 nrel += 1;
@@ -2812,15 +2813,21 @@ impl Ods {
             }
             let first_line = sqref[0].split(':').next().unwrap_or("A1").to_string();
             let mut rules = String::new();
-            for c in &f.children {
+            let conditions = |n: &Node| matches!(&*n.name, "condition" | "date-is");
+            // From there on there are only conditions.
+            let only = f.children.iter().rposition(|n| !conditions(n)).unwrap_or(0);
+            for (k, c) in f.children.iter().enumerate() {
                 let mut r = String::new();
+                // Of the conditions of a format only the first that is met counts; its scales, bars
+                // and icons are drawn all the same.
+                let stop = if k >= only && k + 1 < f.children.len() { " stopIfTrue=\"1\"" } else { "" };
                 match &*c.name {
                     "condition" => {
                         let Some(v) = c.attr("value") else { continue };
                         let dxf = c.attr("apply-style-name").map(|s| self.dxf(s));
                         let dxf = dxf.map(|d| format!(" dxfId=\"{d}\"")).unwrap_or_default();
                         match condition_xml(v, &first_line) {
-                            Some((attr, inside)) => r = format!("<cfRule{attr}{dxf} priority=\"{priority}\">{inside}</cfRule>"),
+                            Some((attr, inside)) => r = format!("<cfRule{attr}{stop}{dxf} priority=\"{priority}\">{inside}</cfRule>"),
                             None => self.warning("Algún formato condicional no se pudo traducir."),
                         }
                     }
@@ -2842,7 +2849,7 @@ impl Ods {
                                 continue;
                             }
                         };
-                        r = format!("<cfRule type=\"timePeriod\"{dxf} priority=\"{priority}\" timePeriod=\"{p}\"/>");
+                        r = format!("<cfRule type=\"timePeriod\"{stop}{dxf} priority=\"{priority}\" timePeriod=\"{p}\"/>");
                     }
                     "color-scale" => {
                         let (mut cfvo, mut colors) = (String::new(), String::new());
@@ -3101,7 +3108,7 @@ fn filter_xml(f: &Node, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
     let key = |c: &Node| ["operator", "value", "data-type"].iter().map(|k| c.attr(k).unwrap_or("")).collect::<Vec<_>>().join("\u{1}") + &c.all_items("filter-set-item").filter_map(|i| i.attr("value")).collect::<Vec<_>>().join("\u{1}");
     // What each branch has of each column, and the different ones per column.
     let mut cols: Vec<u32> = branches.iter().flatten().filter_map(|c| c.num::<u32>("field-number")).collect();
-    cols.sort_unstable();
+    cols.light_sort();
     cols.dedup();
     let parts: Vec<Vec<(Vec<String>, Vec<&Node>)>> = cols
         .iter()
@@ -3110,7 +3117,7 @@ fn filter_xml(f: &Node, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
             for r in &branches {
                 let cs: Vec<&Node> = r.iter().copied().filter(|c| c.num::<u32>("field-number") == Some(*k)).collect();
                 let mut ks: Vec<String> = cs.iter().map(|c| key(c)).collect();
-                ks.sort_unstable();
+                ks.light_sort();
                 if !v.iter().any(|x| x.0 == ks) {
                     v.push((ks, cs));
                 }

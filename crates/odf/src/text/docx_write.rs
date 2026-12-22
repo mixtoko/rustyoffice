@@ -1201,11 +1201,20 @@ impl DocxWriter<'_> {
         let m = p.margin;
         let _ = write!(o, "<w:pgMar w:top=\"{}\" w:right=\"{}\" w:bottom=\"{}\" w:left=\"{}\" w:header=\"{}\" w:footer=\"{}\" w:gutter=\"0\"/>", tw(m[0]), tw(m[1]), tw(m[2]), tw(m[3]), tw(p.header_dist), tw(p.footer_dist));
         if p.borders.iter().any(Option::is_some) {
-            // ODF measures the gap from the text, as `offsetFrom="text"` does.
-            o.push_str("<w:pgBorders w:offsetFrom=\"text\">");
+            // ODF measures the gap from the text, as `offsetFrom="text"` does; but Word does not
+            // go beyond 31 points, and then it is said from the edge of the paper.
+            let far = p.borders.iter().flatten().any(|b| b.space > 31.);
+            let _ = write!(o, "<w:pgBorders w:offsetFrom=\"{}\">", if far { "page" } else { "text" });
             for (k, n) in [(0, "top"), (2, "left"), (1, "bottom"), (3, "right")] {
                 if let Some(b) = &p.borders[k] {
-                    o.push_str(&border(n, Some(b)));
+                    // Around the header and the footer too, where there are.
+                    let margin = match k {
+                        0 if p.header.normal.is_some() => m[0].min(p.header_dist),
+                        1 if p.footer.normal.is_some() => m[2].min(p.footer_dist),
+                        _ => m[[0, 2, 3, 1][k]],
+                    };
+                    let b = Border { space: if far { margin - b.space - b.whole() } else { b.space }, ..b.clone() };
+                    o.push_str(&border(n, Some(&b)));
                 }
             }
             o.push_str("</w:pgBorders>");

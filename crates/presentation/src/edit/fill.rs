@@ -1,5 +1,6 @@
 //! Fill styles of RustyDraw (and of slide shapes): transparency, gradients and hatches, built
 //! from the shape's current fill colour so the colour scheme carries over.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -101,7 +102,7 @@ impl Editor {
                             let (p0, p1) = if k == 3 { ("100000", "0") } else { ("0", "100000") };
                             l.children.push(Child::E(pos(&mut x.0, p0, a0)));
                             l.children.push(Child::E(pos(&mut x.0, p1, a1)));
-                            l.children.sort_by_key(|h| if let Child::E(e) = h { e.attr("pos").and_then(|p| p.parse::<u32>().ok()).unwrap_or(0) } else { 0 });
+                            l.children.light_sort_by_key(|h| if let Child::E(e) = h { e.attr("pos").and_then(|p| p.parse::<u32>().ok()).unwrap_or(0) } else { 0 });
                             let mut g = txt(&mut x.0, "gradFill");
                             g.set_attr("rotWithShape", "1");
                             g.children.push(Child::E(l));

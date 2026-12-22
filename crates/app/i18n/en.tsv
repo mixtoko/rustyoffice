@@ -3773,3 +3773,9 @@ Elige antes una segmentación pulsando en su título	First choose a slicer by cl
 El número de columnas va de 1 a 100	The number of columns goes from 1 to 100
 en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás	in PPTX all slides have the same size: other programs will show the ones that had another with that of the rest
 Aplicar a	Apply to
+Ordenar antes por esa columna	Sort by that column first
+Quitar los subtotales	Remove subtotals
+Varias de esas celdas tienen datos	Several of those cells contain data
+Al combinarlas queda una sola celda.	Merging them leaves a single cell.
+Dejar solo el primero	Keep only the first
+Juntar los textos	Join the texts

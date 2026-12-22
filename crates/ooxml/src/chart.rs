@@ -1,4 +1,5 @@
 //! Reading DrawingML charts from the data stored in the file.
+use crate::light_sort::LightSort as _;
 use crate::format::Format;
 use crate::theme::{tint, Color, Theme};
 use crate::xml::Node;
@@ -563,6 +564,9 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
         g.text = r.child("solidFill").and_then(|f| theme.color_dml(f));
         g.size = r.num::<f32>("sz").filter(|s| s.is_finite()).map(|s| (s / 100.).clamp(4., 60.));
     }
+    // Lines that do not say it are smooth, except in the files of Office 2007 and those that
+    // imitate them, which do not talk about the corners of the frame either.
+    let curved = n.child("roundedCorners").is_some();
     let Some(c) = n.child("chart") else {
         g.warnings.push("gráfico de un tipo no compatible".into());
         return g;
@@ -686,7 +690,7 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
                 line: ln.is_none_or(|l| l.child("noFill").is_none()),
                 width: ln.and_then(|l| l.num::<f32>("w")).filter(|w| *w > 0. && *w < 2e7).map(|w| w / 12_700.),
                 dashed: ln.and_then(|l| crate::chart::val(l, "prstDash")).is_some_and(|d| d != "solid"),
-                smooth: on(s, "smooth"),
+                smooth: s.child("smooth").map_or(curved, Node::active) && matches!(kind, Kind::Lines | Kind::Dispersion),
                 // Without a colour: that of the series.
                 marker: s.child("marker").map(|m| marker(m, theme)).map(|m| Marker { color: m.color.filter(|c| color != Some(*c)), ..m }),
                 explosion: num(s, "explosion").map_or(0, |v| v.clamp(0., 400.) as u32),
@@ -709,7 +713,7 @@ pub fn read(n: &Node, theme: &Theme) -> Chart {
         }
         g.groups.push(q);
     }
-    g.warnings.sort_unstable();
+    g.warnings.light_sort();
     g.warnings.dedup();
     g
 }

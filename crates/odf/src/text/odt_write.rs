@@ -1,4 +1,5 @@
 //! Neutral model to ODT.
+use ooxml::light_sort::LightSort as _;
 use super::docx_write::KNOWN;
 use super::dom::xml_escape;
 use super::model::*;
@@ -303,7 +304,7 @@ pub fn write(d: &Doc) -> Result<Vec<u8>, String> {
         let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{n}\" manifest:media-type=\"text/xml\"/>");
     }
     let mut media: Vec<(&usize, &String)> = e.media.iter().collect();
-    media.sort_unstable();
+    media.light_sort();
     for (i, path) in media {
         let kind = match path.rsplit_once('.').map(|x| x.1) {
             Some("jpeg" | "jpg") => "image/jpeg",
@@ -785,7 +786,7 @@ impl OdtWriter<'_> {
         let top = if header { p.header_dist.min(m[0]) } else { m[0] };
         let bottom = if footer { p.footer_dist.min(m[2]) } else { m[2] };
         // A border sits between the margin and the text: ODF's margin ends where it starts.
-        let stub = |k: usize| p.borders[k].as_ref().map_or(0., |b| b.space + b.width);
+        let stub = |k: usize| p.borders[k].as_ref().map_or(0., |b| b.space + b.whole());
         let mg = [(top - stub(0)).max(0.), (bottom - stub(1)).max(0.), (m[3] - stub(2)).max(0.), (m[1] - stub(3)).max(0.)];
         let _ = write!(pages, "<style:page-layout style:name=\"pm{i}\"><style:page-layout-properties fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"{}\" fo:margin-top=\"{}\" fo:margin-bottom=\"{}\" fo:margin-left=\"{}\" fo:margin-right=\"{}\"", pt(p.width), pt(p.height), if p.horizontal { "landscape" } else { "portrait" }, pt(mg[0]), pt(mg[1]), pt(mg[2]), pt(mg[3]));
         if let Some(f) = &p.background {

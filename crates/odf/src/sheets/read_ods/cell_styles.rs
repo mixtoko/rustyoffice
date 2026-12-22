@@ -1,5 +1,6 @@
 //! Common ODF `table-cell` styles ("Good", "Heading 1"…) as named cell styles of the XLSX:
 //! `cellStyleXfs`, `cellStyles` and the `xfId` of the cell styles based on them.
+use ooxml::light_sort::LightSort as _;
 use super::{escaped, Ods};
 
 /// No workbook needs more; the rest are read as plain formatting.
@@ -71,7 +72,7 @@ impl Ods {
     /// Also the named styles no cell uses, so that they are not lost.
     pub(super) fn import_named_styles(&mut self) {
         let mut v: Vec<String> = self.common.keys().filter_map(|k| k.strip_prefix("table-cell/").map(String::from)).collect();
-        v.sort_unstable();
+        v.light_sort();
         for n in v.into_iter().filter(|n| n != "Default" && !n.starts_with("Excel_Condicional_")) {
             self.style_id(&n);
         }

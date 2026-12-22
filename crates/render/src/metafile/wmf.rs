@@ -260,6 +260,7 @@ fn run(b: &[u8], fonts: &mut Fonts, w: f64, h: f64, place: [f64; 4]) -> Vec<Comm
                     Object::Font(Font {
                         name: decode(name, 0),
                         height: i16_(d, 0),
+                        width: i16_(d, 2).abs(),
                         angle: i16_(d, 4),
                         bold: u16_(d, 8) >= 600,
                         italic: flag(10),

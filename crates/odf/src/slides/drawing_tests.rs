@@ -441,3 +441,17 @@ fn hostile_inputs_do_not_crash() {
     }
     assert!(from_pptx_drawing(b"").is_err() && from_pptx_drawing(b"no es un zip").is_err());
 }
+
+/// The lighter faces of a shape go to ODP and come back.
+#[test]
+fn shades_of_paths_survive() {
+    let p = "M 0 0 L 100 0 100 50 0 50 Z N K M 0 50 L 100 50 100 100 0 100 Z N";
+    let x = format!(r#"<office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:mimetype="application/vnd.oasis.opendocument.presentation"><office:body><office:presentation><draw:page draw:name="a"><draw:custom-shape svg:x="1cm" svg:y="1cm" svg:width="4cm" svg:height="4cm"><draw:enhanced-geometry svg:viewBox="0 0 100 100" draw:type="non-primitive" draw:enhanced-path="{p}"/></draw:custom-shape></draw:page></office:presentation></office:body></office:document>"#);
+    let c = to_pptx(x.as_bytes()).unwrap();
+    let mut q = ooxml::Package::from_bytes(c.bytes.clone()).unwrap();
+    let slide = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+    assert_eq!(slide.matches("fill=\"lightenLess\"").count(), 1, "{slide}");
+    let mut q = ooxml::Package::from_bytes(from_pptx(&c.bytes).unwrap().bytes).unwrap();
+    let back = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    assert!(back.contains("Z K N") && back.matches("K N").count() == 1, "{back}");
+}

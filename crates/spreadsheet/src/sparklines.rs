@@ -1,4 +1,5 @@
 //! Excel 2010 sparklines: they live in the sheet's extension list.
+use ooxml::light_sort::LightSort as _;
 use crate::{cell_ref, Workbook, Range, Kind};
 use ooxml::theme::Color;
 use ooxml::xml::Node;
@@ -83,7 +84,7 @@ pub fn read(n: &Node, color: &dyn Fn(&Node) -> Option<Color>) -> Vec<Sparkline> 
             v.push(Sparkline { cell, sheet, data, group: group.clone() });
         }
     });
-    v.sort_by_key(|m| m.cell);
+    v.light_sort_by_key(|m| m.cell);
     v
 }
 

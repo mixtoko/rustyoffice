@@ -1,4 +1,5 @@
 //! ODT (and OTT, and the flat ODT `.fodt`) to the neutral model.
+use ooxml::light_sort::LightSort as _;
 use super::dom::{self, E, H};
 use super::model::*;
 use std::collections::HashMap;
@@ -365,7 +366,7 @@ impl<'a> Reader<'a> {
             }
         }
         let mut v: Vec<&'a E> = self.common.values().copied().collect();
-        v.sort_by_key(|e| e.attr("style:name").unwrap_or(""));
+        v.light_sort_by_key(|e| e.attr("style:name").unwrap_or(""));
         for e in v {
             let kind = match e.attr("style:family") {
                 Some("paragraph") => StyleKind::Paragraph,
@@ -714,7 +715,7 @@ impl<'a> Reader<'a> {
             if let Some(b) = borders_of(x) {
                 for (k, i) in [(0, 0), (1, 2), (2, 3), (3, 1)] {
                     if let Some(Some(l)) = &b[k] {
-                        mg[i] += l.space + l.width;
+                        mg[i] += l.space + l.whole();
                         p.borders[k] = Some(l.clone());
                     }
                 }
@@ -1955,6 +1956,8 @@ fn clip_of(c: &str, (w, h): (f64, f64)) -> Option<[f64; 4]> {
 }
 
 /// Whether some columns have a line between them.
+/// The line between columns. LibreOffice draws it also when its style is `none` if it has a
+/// width, as it writes for the documents of Word.
 fn has_separator(c: &E) -> bool {
-    c.child("style:column-sep").is_some_and(|l| l.attr("style:style") != Some("none") && l.attr("style:width").and_then(length).is_none_or(|w| w > 0.))
+    c.child("style:column-sep").is_some_and(|l| l.attr("style:width").and_then(length).map_or(l.attr("style:style") != Some("none"), |w| w > 0.))
 }

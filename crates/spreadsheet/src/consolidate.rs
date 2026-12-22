@@ -1,4 +1,5 @@
 //! Consolidating: one table out of several, by position or by the titles of rows and columns.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{Content, Editor, R};
 use crate::eval::Value;
 use crate::functions::quote_sheet;
@@ -147,7 +148,7 @@ impl Editor {
             v.extend(rows.list.iter().enumerate().map(|(k, t)| (f + dy + k as u32, c, txt(t), None)));
         }
         let mut keys: Vec<_> = cells.keys().copied().collect();
-        keys.sort_unstable();
+        keys.light_sort();
         for k in keys {
             let list = &cells[&k];
             let content = if x.links {

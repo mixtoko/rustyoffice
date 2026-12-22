@@ -1,0 +1,94 @@
+use super::*;
+use crate::cell_ref;
+use crate::pivot::tests::workbook;
+
+fn column(l: &Workbook, c: u32) -> Vec<String> {
+    (0..l.sheets[0].used.0).map(|f| l.visible(&l.sheets[0], f, c)).collect()
+}
+fn sums(range: &str, by: u32) -> Subtotals {
+    Subtotals { range: Range::read(range).unwrap(), by, function: 9, columns: vec![2], sort: true }
+}
+
+#[test]
+fn sorted_first_only_when_needed() {
+    let (mut l, mut e) = workbook(&["Zona;Tipo;Ventas", "Sur;a;1", "Norte;b;2", "sur;b;4"]);
+    let r = e.subtotals(&mut l, 0, &sums("A1:C4", 0)).unwrap();
+    assert_eq!(r.a1(), "A1:C7");
+    assert_eq!(column(&l, 0), ["Zona", "Norte", "Total Norte", "Sur", "sur", "Total Sur", "Total general"]);
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(column(&l, 0), ["Zona", "Sur", "Norte", "sur"], "one step");
+    // Each value already together: the order stays.
+    let (mut l, mut e) = workbook(&["Mes;Tipo;Ventas", "marzo;a;1", "abril;b;2", "abril;b;4"]);
+    e.subtotals(&mut l, 0, &sums("A1:C4", 0)).unwrap();
+    assert_eq!(column(&l, 0), ["Mes", "marzo", "Total marzo", "abril", "abril", "Total abril", "Total general"]);
+}
+
+#[test]
+fn replaced_and_taken_out() {
+    let (mut l, mut e) = workbook(&["Zona;Tipo;Ventas", "Norte;a;1", "Norte;b;2", "Sur;a;4", "Sur;b;8"]);
+    let r = e.subtotals(&mut l, 0, &sums("A1:C5", 0)).unwrap();
+    e.outline_level(&mut l, 0, true, 2).unwrap();
+    // Grouped by another column: the ones there were go away, and what was folded is seen.
+    let r = e.subtotals(&mut l, 0, &Subtotals { range: r, function: 1, ..sums("A1:A1", 1) }).unwrap();
+    assert_eq!(column(&l, 1), ["Tipo", "a", "a", "Promedio a", "b", "b", "Promedio b", "Total general (Promedio)"]);
+    assert_eq!(column(&l, 2), ["Ventas", "1", "4", "2,5", "2", "8", "5", "3,75"]);
+    assert!((0..8).all(|f| l.sheets[0].height.size(f) > 0.));
+    assert_eq!(l.sheets[0].outline.rows.maximum(), 2);
+    let left = e.remove_subtotals(&mut l, 0, r).unwrap();
+    assert_eq!((left.a1().as_str(), column(&l, 2).len()), ("A1:C5", 5));
+    assert!(l.sheets[0].outline.rows.empty());
+    assert!(e.remove_subtotals(&mut l, 0, left).is_err());
+    e.undo(&mut l, false).unwrap();
+    assert_eq!(column(&l, 2).len(), 8);
+    let b = e.bytes(&l).unwrap();
+    let l2 = Workbook::from_package(&mut ooxml::Package::from_bytes(b).unwrap(), &mut |_| {}).unwrap();
+    assert_eq!((column(&l2, 1), &l2.sheets[0].outline.rows), (column(&l, 1), &l.sheets[0].outline.rows));
+}
+
+#[test]
+fn totals_look_like_their_data() {
+    let (mut l, mut e) = workbook(&["Zona;Tipo;Ventas", "Norte;a;1000", "Norte;b;2", "Sur;a;4"]);
+    e.style(&mut l, 0, Range::read("C2:C4").unwrap(), &|_, _| vec![Restyle::Format("#,##0.00".into())]).unwrap();
+    e.subtotals(&mut l, 0, &sums("A1:C4", 0)).unwrap();
+    let at = |l: &Workbook, a: &str| cell_ref(a).map(|p| l.visible(&l.sheets[0], p.0, p.1)).unwrap();
+    assert_eq!((at(&l, "C4"), at(&l, "C7")), ("1.002,00".into(), "1.006,00".into()));
+    assert!(l.styles.font(l.styles.style(l.sheets[0].style(3, 2))).bold);
+    e.subtotals(&mut l, 0, &Subtotals { function: 3, ..sums("A1:C7", 0) }).unwrap();
+    assert_eq!((at(&l, "A4"), at(&l, "C4")), ("Cuenta Norte".into(), "2".into()));
+}
+
+/// cargo test --release -p spreadsheet time_replacing -- --ignored --nocapture
+#[test]
+#[ignore]
+fn time_replacing() {
+    let rows: Vec<String> = std::iter::once("Grupo;x;Valor".to_string()).chain((0..20_000).map(|i| format!("g{:04};{};{i}", i / 20, i % 7))).collect();
+    let (mut l, mut e) = workbook(&rows.iter().map(String::as_str).collect::<Vec<_>>());
+    let r = e.subtotals(&mut l, 0, &sums("A1:C20001", 0)).unwrap();
+    let t = std::time::Instant::now();
+    e.remove_subtotals(&mut l, 0, r).unwrap();
+    eprintln!("1000 groups out of 20,000 rows: {:?}", t.elapsed());
+}
+
+#[test]
+fn scattered_rows_go_in_one_step() {
+    let rows: Vec<String> = std::iter::once("n;f".to_string()).chain((1..=200).map(|i| format!("{i};=A{}*2", i + 1))).collect();
+    let make = || {
+        let (mut l, mut e) = workbook(&rows.iter().map(String::as_str).collect::<Vec<_>>());
+        e.change(&mut l, 0, vec![(0, 3, Some(crate::edit::Content { formula: Some("SUM(A2:A201)".into()), ..crate::edit::Content::empty() }), None)], Range::single(0, 3)).unwrap();
+        e.merge(&mut l, 0, Range::read("F3:F8").unwrap()).unwrap();
+        (l, e)
+    };
+    let gone: Vec<u32> = (1..=200).filter(|f| f % 3 != 0).collect();
+    let (mut l, mut e) = make();
+    e.remove_rows_at(&mut l, 0, gone.clone()).unwrap();
+    let (mut l2, mut e2) = make();
+    for f in gone.iter().rev() {
+        e2.remove_rows(&mut l2, 0, *f, 1).unwrap();
+    }
+    for c in [0, 1, 3] {
+        assert_eq!(column(&l, c), column(&l2, c));
+    }
+    assert_eq!((column(&l, 3)[0].as_str(), column(&l, 0).len(), &l.sheets[0].merged), ("6633", 67, &l2.sheets[0].merged));
+    e.undo(&mut l, false).unwrap();
+    assert_eq!((column(&l, 0).len(), column(&l, 3)[0].as_str()), (201, "20100"));
+}
