@@ -3991,6 +3991,22 @@ Texto si no	Text andernfalls
 Texto si se cumple	Text, wenn erfüllt
 Valor (nada: vacío)	Wert (nichts: leer)
 es distinto de	ist nicht gleich
+Nueva ventana	Neues Fenster
+Cerrar la ventana	Fenster schließen
+No se ha guardado: ese archivo está abierto en otra ventana	Nicht gespeichert: Diese Datei ist in einem anderen Fenster geöffnet
+Mover el documento a otra ventana	Dokument in ein anderes Fenster verschieben
+Mover a otra ventana	In ein anderes Fenster verschieben
+Ventana nueva	Neues Fenster
+No se puede mover el documento mientras hay algo en marcha con él	Das Dokument kann nicht verschoben werden, solange noch ein Vorgang läuft
+No se ha movido: la otra ventana tiene un diálogo abierto	Nicht verschoben: Im anderen Fenster ist ein Dialog geöffnet
+El PDF de «{}» todavía se está haciendo	Das PDF von „{}“ wird noch erstellt
+«{}» todavía se está combinando	Der Seriendruck von „{}“ läuft noch
+«{}» se está firmando	„{}“ wird signiert
+Si se cierra ahora, no se termina.	Wenn Sie jetzt schließen, wird es nicht fertig.
+Si se cierra ahora, se queda sin firmar.	Wenn Sie jetzt schließen, wird es nicht signiert.
+No terminarlo	Nicht fertigstellen
+Se cerrará cuando esté terminado	Wird geschlossen, sobald es fertig ist
+Se cerrará cuando esté firmado	Wird geschlossen, sobald es signiert ist
 Empieza	Beginnt
 Al acabar la presentación	Am Ende der Präsentation
 Al pasar de diapositiva	Beim Folienwechsel
@@ -4041,5 +4057,6 @@ Título del eje horizontal	Titel der horizontalen Achse
 Título del eje secundario	Titel der Sekundärachse
 Título del eje vertical	Titel der vertikalen Achse
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Die Präsentation startet von selbst zu viele Videos oder Klänge: Klicken Sie auf die fehlenden
+ese archivo está abierto en otra ventana	diese Datei ist in einem anderen Fenster geöffnet
 Láser	Laser
 ✓ Láser	✓ Laser

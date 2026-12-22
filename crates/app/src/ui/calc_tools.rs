@@ -42,6 +42,12 @@ pub(super) struct CalcState {
     pub drop_place: bool,
 }
 
+impl CalcState {
+    pub(super) fn forget_settings(&mut self) {
+        self.autoinput = None;
+    }
+}
+
 /// Where the text of the formula bar starts: after the Name Box and the fx button.
 pub(super) const FORMULA_X: f32 = 160.;
 

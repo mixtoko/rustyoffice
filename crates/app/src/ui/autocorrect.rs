@@ -24,6 +24,13 @@ pub(super) struct Auto {
     pub suggested: Option<(u64, String)>,
 }
 
+impl Auto {
+    /// The replacement tables are read again when next needed.
+    pub fn forget_tables(&mut self) {
+        self.tables.clear();
+    }
+}
+
 /// `$XDG_CONFIG_HOME/rustyoffice/autocorreccion-es.txt`. None in tests.
 fn table_path(language: &str) -> Option<PathBuf> {
     if cfg!(test) || !language.chars().all(|c| c.is_ascii_lowercase()) || language.is_empty() || language.len() > 3 {

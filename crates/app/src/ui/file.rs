@@ -7,7 +7,10 @@ use ::spreadsheet::edit::Editor;
 pub enum After {
     Nothing,
     Close,
+    /// Quit, once every window has been asked.
     Quit,
+    /// Close this window.
+    Window,
     /// Go on with the other tabs that have changes: save them, or close them.
     SaveAll,
     CloseAll,
@@ -55,7 +58,7 @@ impl App {
         }
     }
     pub(super) fn add_tab(&mut self, title: String, view: View) {
-        let id = self.number();
+        let id = self.program.number();
         self.tabs.push(Tab {
             id,
             title,
@@ -250,6 +253,11 @@ impl App {
             self.following = After::Nothing;
             return None;
         }
+        if self.in_another_window(&path) {
+            self.notify("No se ha guardado: ese archivo está abierto en otra ventana");
+            self.following = After::Nothing;
+            return None;
+        }
         self.write_to(path)
     }
     /// Save As for the command line: the open document to `path`, in the format of its extension.
@@ -416,7 +424,7 @@ impl App {
                 }
                 None
             }
-            After::Quit => self.quit(),
+            t @ (After::Quit | After::Window) => self.leave(t),
             After::SaveAll => self.save_all(),
             After::CloseAll => self.close_all(),
         }
@@ -449,30 +457,16 @@ impl App {
     pub fn unsaved(&self) -> bool {
         self.any_printing() || self.tabs.iter().any(|p| p.cell.is_some() || p.is_modified())
     }
-    /// Quits if nothing is left unsaved or half printed; if something is, shows it and asks.
+    /// Quits if nothing is left unsaved or half printed here; if something is, shows it and asks.
     pub fn quit(&mut self) -> Option<WindowCommand> {
-        while let Some(i) = self.tabs.iter().position(|p| p.cell.is_some()) {
-            self.choose(i);
-            if !self.confirm_cell(0, 0) {
-                return None;
-            }
-        }
-        if self.ask_printing(None, After::Quit) {
-            return None;
-        }
-        match self.tabs.iter().position(|p| p.is_modified()) {
-            None => Some(WindowCommand::Quit),
-            Some(i) => {
-                self.choose(i);
-                self.ask_save(Action::DontSave(After::Quit), Action::SaveThen(After::Quit));
-                None
-            }
-        }
+        self.leave(After::Quit)
     }
     pub(super) fn dont_save(&mut self, t: After) -> Option<WindowCommand> {
+        if matches!(t, After::Quit | After::Window) {
+            return self.give_up(t);
+        }
         self.close(self.current);
         match t {
-            After::Quit => self.quit(),
             After::CloseAll => self.close_all(),
             _ => None,
         }
