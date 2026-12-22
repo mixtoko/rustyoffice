@@ -80,6 +80,7 @@ impl Editor {
     pub fn merge_template(&mut self) -> R<Template> {
         self.q.refresh();
         self.q.set(&self.part, self.tree.write());
+        self.parsed_parts();
         let b = self.q.write().map_err(err)?;
         Template::fresh(b, &self.part, &self.tree)
     }

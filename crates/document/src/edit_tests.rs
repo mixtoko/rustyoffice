@@ -1280,3 +1280,54 @@ fn replies_follow_one_another() {
     }
     assert!(e.doc.comments[1..].iter().all(|c| c.parent == Some(0)));
 }
+
+/// Paragraphs and tables with notes are read alone too (the debug build compares it with reading
+/// everything): Enter and Backspace around a note do not move the others.
+#[test]
+fn paragraphs_with_notes_are_read_alone() {
+    let cell = |t: &str| format!("<w:tc><w:tcPr><w:tcW w:w=\"2000\" w:type=\"dxa\"/></w:tcPr>{}</w:tc>", p(t));
+    let tbl = format!("<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"2000\"/></w:tblGrid><w:tr>{}</w:tr></w:tbl>", cell("celda"));
+    let mut e = editor_with(&[p("cero"), p("uno dos"), tbl, p("tres")].concat());
+    for (n, i, end) in [(3, 4, false), (2, 5, false), (1, 7, true), (1, 3, false), (0, 4, false)] {
+        let at = pos_at(&e, n, i);
+        let s = e.insert_note((at, at), end).unwrap();
+        e.write(s, &format!("nota {n}"), &[]).unwrap();
+    }
+    e.take_change();
+    let marks = |e: &Editor| e.doc.notes.iter().map(|n| n.mark.clone()).collect::<Vec<_>>();
+    let before = (marks(&e), xml(&mut e));
+    assert_eq!(before.0, ["1", "2", "i", "3", "4"]);
+    for i in [0, 2, 3, 4, 6, 8] {
+        let at = pos_at(&e, 1, i);
+        let s = e.write((at, at), "x", &[]).unwrap();
+        assert_eq!(e.take_change(), Change::Paragraph(0, 1));
+        let s = e.split(s).unwrap();
+        assert_eq!(e.take_change(), Change::Split(0, 1), "{i}");
+        e.delete_forward(s.1, -1, false).unwrap();
+        assert_eq!(e.take_change(), Change::Join(0, 1), "{i}");
+        assert_eq!(marks(&e), before.0);
+        (0..3).for_each(|_| assert!(e.undo(false).is_some()));
+        e.take_change();
+    }
+    // In the text of a note, which is saved.
+    for (i, block) in [(1, 1), (4, 3)] {
+        let id = e.doc.notes[i].blocks[0..1].iter().map(|b| if let Block::Paragraph(p) = b { p.id } else { 0 }).next().unwrap();
+        let at = TextPos { p: id, i: e.len(id) };
+        e.write((at, at), " más", &[]).unwrap();
+        assert_eq!(e.take_change(), Change::Paragraph(0, block));
+        assert!(e.reread_alone, "{i}");
+        let o = Editor::new(e.bytes().unwrap()).unwrap();
+        assert!(matches!(&o.doc.notes[i].blocks[0], Block::Paragraph(p) if p.text().ends_with(" más")));
+        e.undo(false).unwrap();
+        e.take_change();
+    }
+    let at = pos_at(&e, 2, 2);
+    e.write((at, at), "x", &[]).unwrap();
+    assert_eq!(e.take_change(), Change::Paragraph(0, 2));
+    e.undo(false).unwrap();
+    assert_eq!((marks(&e), xml(&mut e)), before);
+    // Without the note, those after it count one less.
+    let (a, b) = (pos_at(&e, 1, 3), pos_at(&e, 1, 4));
+    e.delete((a, b)).unwrap();
+    assert_eq!(marks(&e), ["1", "i", "2", "3"]);
+}
