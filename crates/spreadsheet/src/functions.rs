@@ -439,8 +439,13 @@ fn let_params(v: &[Token]) -> (Vec<String>, Vec<usize>) {
 /// Excel considers a file with an impossible number of arguments damaged.
 fn arguments(e: &crate::parse::Expr, cv: &Conventions) -> Result<(), String> {
     use crate::parse::Expr::*;
+    let wrong = || Err(message(cv, "la fórmula no está bien escrita".into(), "the formula is not well formed".into()));
     match e {
         Neg(a) | Pct(a) => arguments(a, cv),
+        // `T[a]1`: something stuck to a table reference.
+        Name(n) if n.contains('[') && !n.ends_with(']') => wrong(),
+        // `TRUE#`: only a cell spills.
+        F(n, a) if n == "ANCHORARRAY" && matches!(a[..], [V(_)]) => wrong(),
         Bin(_, a, b) => arguments(a, cv).and(arguments(b, cv)),
         F(n, a) => {
             if let Some((min, max, _)) = crate::parse::signature(n) {
@@ -564,8 +569,11 @@ mod tests {
     }
     #[test]
     fn brackets_are_closed() {
-        for f in ["=[", "=T[a", "=SUM(T[[a])", "=[*\"x\"", "=T['[a"] {
+        for f in ["=[", "=T[a", "=SUM(T[[a])", "=[*\"x\"", "=T['[a", "=T[a]1", "=[]1#", "=SUM([]9)", "=TRUE#"] {
             assert!(from_local(f).is_err(), "{f}");
+        }
+        for f in ["=A1#", "=x#", "=T[a]*2", "=SUM(T[[a]:[b]])"] {
+            assert!(from_local(f).is_ok(), "{f}");
         }
         assert_eq!(from_local("=T['[a']]").as_deref(), Ok("T['[a']]"));
     }
