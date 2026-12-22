@@ -14,6 +14,9 @@ pub fn resized(im: DynamicImage, w: u32, h: u32) -> DynamicImage {
     }
 }
 
+/// The most pixels of a row that are added up for one.
+const MOST: u32 = u32::MAX / 255;
+
 /// Each pixel is the mean of those it takes the place of, as in `image::imageops::thumbnail`, which
 /// goes over the picture by columns: here each row of the picture is added up at once.
 fn shrunk<P: Pixel<Subpixel = u8>, const N: usize>(im: &ImageBuffer<P, Vec<u8>>, w: u32, h: u32) -> ImageBuffer<P, Vec<u8>> {
@@ -22,14 +25,14 @@ fn shrunk<P: Pixel<Subpixel = u8>, const N: usize>(im: &ImageBuffer<P, Vec<u8>>,
     if [w, h, iw, ih].contains(&0) {
         return o;
     }
-    // The pixels that go into each one, at least one.
+    // The pixels that go into each one, at least one, and no more than can be added up in 32 bits.
     let parts = |n: u32, of: u32| -> Vec<(usize, usize)> {
         let k = of as f32 / n as f32;
         (0..n)
             .map(|i| {
                 let from = i as f32 * k;
                 let a = (from.ceil() as u32).min(of - 1);
-                (a as usize, ((from + k).ceil() as u32).clamp(a + 1, of) as usize)
+                (a as usize, ((from + k).ceil() as u32).clamp(a + 1, of).min(a + MOST) as usize)
             })
             .collect()
     };
@@ -65,6 +68,11 @@ fn shrunk<P: Pixel<Subpixel = u8>, const N: usize>(im: &ImageBuffer<P, Vec<u8>>,
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_very_wide_one() {
+        let p = image::RgbImage::from_pixel(MOST + 5000, 1, image::Rgb([255, 9, 0]));
+        assert_eq!(resized(p.into(), 1, 1).into_rgb8().as_raw(), &[255, 9, 0]);
+    }
     #[test]
     fn shrinks_as_the_library() {
         let p = image::RgbaImage::from_fn(97, 61, |x, y| image::Rgba([(x * 37 + y * 11) as u8, (x * y) as u8, ((x ^ y) * 3) as u8, 255 - x as u8]));

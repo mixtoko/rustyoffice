@@ -643,7 +643,7 @@ mod tests {
         let mut failures = vec![];
         for l in Lang::ALL.into_iter().filter(|l| !matches!(l, Lang::Es | Lang::En)) {
             let text = std::fs::read_to_string(format!("{dir}/{}.tsv", l.code())).unwrap();
-                let mut seen = HashMap::new();
+            let mut seen = HashMap::new();
             for (es, tr, n) in entries(&text) {
                 let at = format!("{}.tsv line {n}", l.code());
                 if !keys.contains(&es) {
