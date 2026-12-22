@@ -764,6 +764,9 @@ impl App {
         if let Some(View::Word(v)) = self.view() {
             return Some(v.appearance());
         }
+        if let Some(View::Slides(v)) = self.view() {
+            return Some(v.appearance());
+        }
         let p = self.tabs.get(self.current)?;
         let can = p.editor.as_ref().map_or((false, false), |e| e.can());
         let (_, _, (f, c)) = self.active()?;

@@ -100,6 +100,10 @@ fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 
 
 /// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
 pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
+    let mut fonts = super::embedded::Fonts::default();
+    for root in [content, styles] {
+        super::embedded::from_odf(root, z, &mut fonts);
+    }
     let mut o = open(content, styles, z);
     // A drawing (ODG) is the same without placeholders, notes or transitions.
     let pres_el = content.path(&["office:body", "office:presentation"]).or_else(|| content.path(&["office:body", "office:drawing"])).ok_or("no es una presentación ni un dibujo")?;
@@ -117,7 +121,7 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
         }
     }
     o.author = meta.and_then(|m| m.child("office:meta")).and_then(|m| m.child("dc:creator").or(m.child("meta:initial-creator"))).map(|t| t.text());
-    let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
+    let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
     if let Some(m) = meta.and_then(|m| m.child("office:meta")) {
         p.title = m.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
         p.author = m.child("dc:creator").or(m.child("meta:initial-creator")).map(|t| t.text()).filter(|t| !t.is_empty());
@@ -1653,14 +1657,15 @@ fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
         "axial" => {
             let mut v: Vec<(f32, Color)> = stops.iter().map(|(p, c)| (p / 2., *c)).collect();
             v.extend(stops.iter().rev().map(|(p, c)| (1. - p / 2., *c)));
-            Gradient { stops: v, angle: angle as f32, radial: false }
+            Gradient { stops: v, angle: angle as f32, radial: false, center: (0.5, 0.5) }
         }
         "radial" | "ellipsoid" | "square" | "rectangular" => {
             // In ODF the start colour is on the outside; in OOXML the first stop is the centre.
             let v = stops.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
-            Gradient { stops: v, angle: 0., radial: true }
+            let at = |k: &str| g.attr(k).and_then(pct).map_or(0.5, |p| (p / 100.).clamp(0., 1.));
+            Gradient { stops: v, angle: 0., radial: true, center: (at("draw:cx"), at("draw:cy")) }
         }
-        _ => Gradient { stops, angle: angle as f32, radial: false },
+        _ => Gradient { stops, angle: angle as f32, radial: false, center: (0.5, 0.5) },
     }
 }
 

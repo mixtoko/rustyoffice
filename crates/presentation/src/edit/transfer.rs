@@ -244,6 +244,20 @@ mod tests {
     }
 
     #[test]
+    fn what_is_pasted_over_itself_goes_aside() {
+        let mut e = Editor::blank();
+        let r = e.insert_shape(0, 0, [100., 100., 200., 100.]).unwrap();
+        let clip = e.copy(0, &[(r, [100., 100., 200., 100.])]).unwrap();
+        let ids: Vec<u32> = (0..2).map(|_| e.paste(0, &clip).unwrap()[0]).collect();
+        let place = |e: &mut Editor, i: usize, id: u32| e.draw(i, &mut Fonts::default()).unwrap().1.iter().find(|f| f.id == id).unwrap().bbox;
+        assert_eq!(place(&mut e, 0, ids[0]), [112., 112., 200., 100.]);
+        assert_eq!(place(&mut e, 0, ids[1]), [124., 124., 200., 100.]);
+        // Where there is nothing under it, in the same place.
+        e.delete_shapes(0, &[r]).unwrap();
+        let id = e.paste(0, &clip).unwrap()[0];
+        assert_eq!(place(&mut e, 0, id), [100., 100., 200., 100.]);
+    }
+    #[test]
     fn shapes_and_their_pictures_travel_to_another_presentation() {
         let mut a = Editor::blank();
         let png = vec![0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0, 0, 0, 0x0D, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1F, 0x15, 0xC4, 0x89, 0, 0, 0, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0, 1, 0, 0, 5, 0, 1, 0x0D, 0x0A, 0x2D, 0xB4, 0, 0, 0, 0, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82];

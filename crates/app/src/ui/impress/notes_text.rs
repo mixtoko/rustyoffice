@@ -84,9 +84,9 @@ impl SlidesView {
         r
     }
     /// The notes in view in rows `w` points wide.
-    pub(super) fn notes_laid_out(&mut self, w: f32, size: f32, f: &mut Fonts) -> Arc<Rich> {
+    pub(super) fn notes_laid_out(&mut self, w: f32, font: &str, size: f32, f: &mut Fonts) -> Arc<Rich> {
         let n = self.rich_notes_of(self.current);
-        self.extra.notes_rows.of(f, &n, "Carlito", w, size)
+        self.extra.notes_rows.of(f, &n, font, w, size)
     }
     /// What the format bar shows while the notes are typed.
     pub(super) fn notes_appearance(&self, c: &TextField, mut a: bar::Appearance) -> bar::Appearance {

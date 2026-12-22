@@ -205,7 +205,7 @@ impl Slide<'_, '_> {
             bold,
             italic,
             scale,
-            face: self.m.fonts.find(&family, bold, italic),
+            face: self.m.face(&family, bold, italic),
             color: color.unwrap_or_else(|| self.theme.colors[0]),
             rise: rise * size,
             base: rise,
@@ -392,7 +392,7 @@ impl Slide<'_, '_> {
             }
             // The bullet of an ordinary font is drawn with it: Carlito's is huge.
             if let Some(n) = child("buFont").and_then(|f| f.attr("typeface")).filter(|n| !n.starts_with('+') && !n.contains("dings") && *n != "Symbol") {
-                l.face = self.m.fonts.find(n, false, false);
+                l.face = self.m.face(n, false, false);
             }
             let f = self.m.fonts.shape_text(&l.face, &t);
             (l, f)

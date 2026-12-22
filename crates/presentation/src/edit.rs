@@ -34,6 +34,8 @@ mod curves;
 mod designs;
 mod glue;
 mod insert;
+mod new_table;
+pub use new_table::{NewCell, MAX_TABLE, ROW_HEIGHT};
 mod expand;
 use crate::NotesPage;
 pub(crate) use insert::date_field;
@@ -285,6 +287,7 @@ fn text_of(e: &Elem, o: &mut String) {
     }
     e.elems().for_each(|x| text_of(x, o));
 }
+
 impl Editor {
     pub fn new(b: Vec<u8>) -> R<Editor> {
         Self::from_package(Package::from_bytes(b).map_err(err)?)
@@ -1047,6 +1050,7 @@ impl Editor {
                 let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
                 t.children.insert(k, Child::E(c));
             }
+            arrange::step_aside(&mut x.0, &new_ones);
             // Connectors copied with what they join, join the copies.
             for id in &new_ones {
                 Self::shape_mut(&mut x.0, *id)?.walk_mut(&mut |el| {
@@ -1125,27 +1129,6 @@ impl Editor {
             })
         })
     }
-    pub fn insert_table(&mut self, i: usize, rows: usize, cols: usize) -> R<u32> {
-        let (rows, cols) = (rows.clamp(1, 50), cols.clamp(1, 30));
-        let (sw, sh) = self.sizes();
-        let w = sw * 0.8;
-        let row_height = 26.;
-        let c = [(sw - w) / 2., (sh - row_height * rows as f32).max(0.) / 2., w, row_height * rows as f32];
-        let col_width = emu(w / cols as f32);
-        self.put(i, |p, a, _, n| {
-            let cell = format!("<{a}:tc><{a}:txBody><{a}:bodyPr/><{a}:lstStyle/><{a}:p><{a}:endParaRPr lang=\"es-ES\" dirty=\"0\"/></{a}:p></{a}:txBody><{a}:tcPr/></{a}:tc>");
-            let row = format!("<{a}:tr h=\"{}\">{}</{a}:tr>", emu(row_height), cell.repeat(cols));
-            let grid = format!("<{a}:gridCol w=\"{col_width}\"/>").repeat(cols);
-            format!(
-                "<{p}:graphicFrame><{p}:nvGraphicFramePr><{p}:cNvPr id=\"{n}\" name=\"Tabla {n}\"/><{p}:cNvGraphicFramePr><{a}:graphicFrameLocks noGrp=\"1\"/></{p}:cNvGraphicFramePr><{p}:nvPr/></{p}:nvGraphicFramePr><{p}:xfrm><{a}:off x=\"{}\" y=\"{}\"/><{a}:ext cx=\"{}\" cy=\"{}\"/></{p}:xfrm><{a}:graphic><{a}:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><{a}:tbl><{a}:tblPr firstRow=\"1\" bandRow=\"1\"><{a}:tableStyleId>{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}</{a}:tableStyleId></{a}:tblPr><{a}:tblGrid>{grid}</{a}:tblGrid>{}</{a}:tbl></{a}:graphicData></{a}:graphic></{p}:graphicFrame>",
-                emu(c[0]),
-                emu(c[1]),
-                emu(c[2]),
-                emu(c[3]),
-                row.repeat(rows)
-            )
-        })
-    }
 
     // ---------- Text ----------
 
@@ -1184,8 +1167,11 @@ impl Editor {
     pub fn write(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, s: &str, format: &[TextFormat]) -> R<(u32, BodyPos)> {
         let typed = from == until && !s.contains('\n') && s.chars().count() <= 2;
         self.text(i, shape, body, typed, |a, t, p| {
-            let d = if from != until { text_edit::delete(a, t, from, until, p) } else { from };
-            text_edit::write(a, t, d, s, format, p)
+            if from != until {
+                text_edit::replace(a, t, from, until, s, format, p)
+            } else {
+                text_edit::write(a, t, from, s, format, p)
+            }
         })
     }
     pub fn delete_text(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos) -> R<(u32, BodyPos)> {
@@ -1195,6 +1181,13 @@ impl Editor {
         self.text(i, shape, body, false, |a, t, p| {
             let d = text_edit::delete(a, t, from, until, p);
             text_edit::split(a, t, d, p)
+        })
+    }
+    /// A line break without a new paragraph.
+    pub fn line_break(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos) -> R<(u32, BodyPos)> {
+        self.text(i, shape, body, false, |a, t, p| {
+            let d = text_edit::delete(a, t, from, until, p);
+            text_edit::line_break(a, t, d, p)
         })
     }
     pub fn format_value(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, f: &TextFormat) -> R<u32> {
@@ -1215,6 +1208,11 @@ impl Editor {
     /// Text between two positions of a body.
     pub fn text_between(&mut self, i: usize, body: u32, from: BodyPos, until: BodyPos) -> String {
         self.xml(i).ok().and_then(|x| x.0.root.find(body)).map_or(String::new(), |t| text_edit::text_between(t, from, until))
+    }
+    /// Text of each paragraph of a body, if it is still there.
+    pub fn lines_of(&mut self, i: usize, body: u32) -> Option<Vec<String>> {
+        let x = self.xml(i).ok()?;
+        Some(x.0.root.find(body)?.elems().filter(|e| e.is("p")).map(text_edit::logical).collect())
     }
     /// Paragraphs and the length of each.
     pub fn long(&mut self, i: usize, body: u32) -> Vec<usize> {

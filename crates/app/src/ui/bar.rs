@@ -363,7 +363,7 @@ impl App {
                     v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs)]);
                 }
                 self.file_options(&mut v);
-                if matches!(self.view(), Some(View::Sheet(_) | View::Word(_))) {
+                if matches!(self.view(), Some(View::Sheet(_) | View::Word(_) | View::Slides(_))) && !self.is_current_drawing() {
                     v.push(op("Guardar como plantilla…", "", Action::Common(super::common::Op::SaveTemplate)));
                 }
                 if matches!(self.view(), Some(View::Sheet(_) | View::Word(_))) {
@@ -547,6 +547,8 @@ impl App {
         match k {
             Key::Down => m.which = step(m.which.map_or(-1, |c| c as i32), 1),
             Key::Up => m.which = step(m.which.map_or(n, |c| c as i32), -1),
+            Key::Home => m.which = step(-1, 1),
+            Key::End => m.which = step(n, -1),
             Key::Enter => {
                 let a = m.which.and_then(|i| v[i].order);
                 self.menu = None;

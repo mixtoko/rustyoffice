@@ -98,13 +98,10 @@ impl SlidesView {
                     self.thumbnails.insert(show, Map::from_page(&p, wp, hp, 0xFFFFFF, painter));
                 }
             }
-            if i == self.current {
-                l.rect((tx - 3.) * e, (ty - 3.) * e, (mw + 6.) * e, (mh + 6.) * e, t.accent);
-            } else if self.is_picked(i) {
-                l.rect((tx - 2.) * e, (ty - 2.) * e, (mw + 4.) * e, (mh + 4.) * e, t.accent);
-            } else {
-                l.rect((tx - 1.) * e, (ty - 1.) * e, (mw + 2.) * e, (mh + 2.) * e, t.line);
-            }
+            // Round it from the pixels of the picture: placed by itself, it is covered here and there.
+            let (b, color) = if i == self.current { (3., t.accent) } else if self.is_picked(i) { (2., t.accent) } else { (1., t.line) };
+            let b = (b * e).round().max(1.);
+            l.rect((tx * e).round() - b, (ty * e).round() - b, wp as f32 + 2. * b, hp as f32 + 2. * b, color);
             if let Some(m) = self.thumbnails.get(&show) {
                 l.dump((tx * e).round() as i32, (ty * e).round() as i32, m.w, m.h, &m.px);
             }
@@ -313,7 +310,10 @@ impl SlidesView {
         if self.editor.is_none() {
             return;
         }
-        let effects = self.visible_effects().to_vec();
+        let mut effects = self.visible_effects().to_vec();
+        // Read left to right; the paragraphs that come in with the same click share the number.
+        effects.dedup();
+        effects.reverse();
         if effects.is_empty() {
             return;
         }
@@ -359,14 +359,15 @@ pub(in crate::ui) fn cursor_pos(tv: &presentation::TextView, pos: BodyPos) -> Op
     Some((x, h.y, h.h))
 }
 /// Where the notes' text goes, the same typing in them or not.
-fn notes_box(n: Rect, face: &Arc<render::Face>) -> Rect {
-    let step = face.height() * NOTES_SIZE;
+fn notes_box(n: Rect, face: &Arc<render::Face>, size: f32) -> Rect {
+    let step = face.height() * size;
     [n[0] + 12., n[1] + 8., (n[2] - 24.).max(step), (n[3] - 14.).max(step)]
 }
 pub(super) fn notes_byte_at(v: &mut SlidesView, n: Rect, x: f32, y: f32, f: &mut Fonts) -> usize {
-    let face = f.find("Carlito", false, false);
-    let c = notes_box(n, &face);
-    let r = v.notes_laid_out(c[2], NOTES_SIZE, f);
+    let (font, size) = v.notes_type(NOTES_SIZE);
+    let face = f.find(&font, false, false);
+    let c = notes_box(n, &face, size);
+    let r = v.notes_laid_out(c[2], &font, size, f);
     r.byte_at(x - c[0], y - c[1] - 1.)
 }
 
@@ -387,26 +388,28 @@ impl App {
         let text = v.notes_of(i);
         o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: n[3], color: t.field });
         o.push(Command::Rect { x: n[0], y: n[1], w: n[2], h: 1., color: t.line });
-        let face = self.fonts.find("Carlito", false, false);
-        let c = notes_box(n, &face);
+        let (font, size) = v.notes_type(NOTES_SIZE);
+        let face = self.fonts.find(&font, false, false);
+        let c = notes_box(n, &face, size);
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
-        let rich = v.notes_laid_out(c[2], NOTES_SIZE, &mut self.fonts);
+        o.extend(v.notes_page_edges(&mut self.fonts, t));
+        let rich = v.notes_laid_out(c[2], &font, size, &mut self.fonts);
         match field {
             Some(k) => {
                 o.extend(render::frame(n[0] + 2., n[1] + 2., n[2] - 4., n[3] - 4., 1.5, t.accent));
-                let e = self.paint_rich_field(o, &k, c, &rich, NOTES_SIZE, t.text, t);
+                let e = self.paint_rich_field(o, &k, c, &rich, size, t.text, t);
                 self.underline_field(o, &k.text, &e, Some(k.cur), Some(i));
                 self.drawn_fields.push((FieldId::Notes, e));
                 self.areas.push((n, Action::TextField(FieldId::Notes)));
             }
             None => {
                 if text.is_empty() {
-                    self.label(o, "Haga clic para añadir notas", c[0], c[1] + c[3].min(face.height() * NOTES_SIZE) / 2., NOTES_SIZE, t.muted, false);
+                    self.label(o, "Haga clic para añadir notas", c[0], c[1] + c[3].min(face.height() * size) / 2., size, t.muted, false);
                 } else {
                     let (step, y0) = (rich.step, c[1] + 1.);
                     o.push(Command::Clip { x: n[0], y: n[1] + 1., w: n[2], h: n[3] - 1. });
                     rich.paint(o, c[0], y0, t.text, 0..((n[3] / step).ceil() as usize + 1).min(rich.len()));
-                    let e = bar::DrawnField { bbox: [c[0], n[1] + 1., n[2], n[3] - 1.], dx: 0., y0, step, size: NOTES_SIZE, face: face.clone(), wrap: rich.starts(), rich: Some(rich) };
+                    let e = bar::DrawnField { bbox: [c[0], n[1] + 1., n[2], n[3] - 1.], dx: 0., y0, step, size: size, face: face.clone(), wrap: rich.starts(), rich: Some(rich) };
                     self.underline_field(o, &text, &e, None, Some(i));
                     o.push(Command::EndClip);
                 }

@@ -1512,6 +1512,7 @@ Patrón: {}	Master: {}
 Diseño: {}	Layout: {}
 Patrón	Master
 Este fondo en todas las diapositivas	This Background on All Slides
+Este fondo en todas las páginas	This Background on All Pages
 Sin fondo propio	No Background of Its Own
 Esto se hace en las diapositivas: cierra antes la vista de patrón	This is done on the slides: close the master view first
 No se ha puesto el fondo: {}	The background was not set: {}
@@ -3009,6 +3010,7 @@ la contraseña es demasiado larga o tiene caracteres que no valen	the password i
 las contraseñas no coinciden	the passwords do not match
 no hay páginas impares entre las elegidas	there are no odd pages among the chosen ones
 no hay páginas pares entre las elegidas	there are no even pages among the chosen ones
+las diapositivas elegidas están ocultas	the chosen slides are hidden
 un archivo PDF/A no puede llevar contraseña	a PDF/A file cannot have a password
 {} ppp	{} DPI
 Abrir reciente	Open Recent
