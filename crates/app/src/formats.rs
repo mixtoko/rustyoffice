@@ -313,9 +313,18 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
             Ok((odf::vector::with_png(c.bytes), warnings))
         }
         // What was translated on opening is stored uncompressed, to open fast; on disk, compressed.
-        None if translated(own) => Ok((recompress(&ooxml)?, vec![])),
+        None if translated(own) => {
+            let warnings = if own_page_sizes(&ooxml) { vec!["en PPTX todas las diapositivas son del mismo tamaño: otros programas verán las que tenían otro con el de las demás".into()] } else { vec![] };
+            Ok((recompress(&ooxml)?, warnings))
+        }
         None => Ok((ooxml, vec![])),
     }
+}
+
+/// Whether some slides have a size of their own, that only this program reads in a PPTX.
+fn own_page_sizes(b: &[u8]) -> bool {
+    let part = Package::from_bytes(b.to_vec()).ok().and_then(|mut q| q.part("ppt/presentation.xml").ok().map(|p| p.to_vec()));
+    part.is_some_and(|p| String::from_utf8_lossy(&p).contains("<ro:page "))
 }
 
 fn recompress(b: &[u8]) -> Result<Vec<u8>, String> {
@@ -374,6 +383,22 @@ mod tests {
         let s = e.start();
         e.write((s, s), "Hola desde ODT", &[]).unwrap();
         odf::text::from_docx(&e.bytes().unwrap()).unwrap().bytes
+    }
+
+    #[test]
+    fn slides_of_different_sizes_are_said_in_a_pptx() {
+        let d = testdir::TempDir::new("mixed-sizes");
+        let mut e = presentation::edit::Editor::blank();
+        e.new_slide(Some(0), 0).unwrap();
+        let odp = d.join("a.odp");
+        let save = |e: &mut presentation::edit::Editor| {
+            std::fs::write(&odp, odf::slides::from_pptx(&e.bytes().unwrap()).unwrap().bytes).unwrap();
+            for_saving(&d.join("b.pptx"), &odp, read(&odp).unwrap().0).unwrap().1
+        };
+        assert!(save(&mut e).is_empty());
+        e.set_page_size(&[1], 540., 960.).unwrap();
+        let said = save(&mut e);
+        assert!(said.len() == 1 && said[0].contains("mismo tamaño"), "{said:?}");
     }
 
     #[test]

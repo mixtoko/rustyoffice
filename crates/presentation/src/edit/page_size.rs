@@ -6,7 +6,10 @@ use super::*;
 impl Editor {
     /// Size of a page, in points; of a master or layout, that of the document.
     pub fn size_of(&self, i: usize) -> (f32, f32) {
-        self.d(i).filter(|_| i < MASTER).and_then(|d| d.size).unwrap_or_else(|| self.sizes())
+        match self.state.slides.get(i) {
+            Some(d) => d.size.unwrap_or((self.reader.width, self.reader.height)),
+            None => self.sizes(),
+        }
     }
     /// Size of the document: that of all its pages or, if they differ, the one it had.
     pub fn sizes(&self) -> (f32, f32) {

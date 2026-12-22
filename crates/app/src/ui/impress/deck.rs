@@ -344,7 +344,7 @@ impl App {
         let b = b.strip_prefix(MAGIC)?;
         let r = self.with_slides(|v, _| {
             let at = if v.in_master() { v.num() } else { v.current + 1 };
-            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            let e = v.editor_for_import().ok_or("no se puede editar")?;
             let made = catch_unwind(AssertUnwindSafe(|| {
                 let mut from = Editor::new(b.to_vec())?;
                 let all: Vec<usize> = (0..from.num()).collect();
@@ -420,7 +420,7 @@ impl Content for Import {
         let (at, design) = (self.at, self.design);
         let from = &mut self.from;
         app.with_slides(|v, _| {
-            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            let e = v.editor_for_import().ok_or("no se puede editar")?;
             let made = catch_unwind(AssertUnwindSafe(|| e.import_slides(from, &p, at, design))).unwrap_or_else(|_| Err("no se ha podido hacer".into()))?;
             v.show_new(made);
             Ok(())
