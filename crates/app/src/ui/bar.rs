@@ -339,6 +339,10 @@ impl App {
         }
         let w = self.raw_width(&s, 13., false) + 14.;
         let x = x.min(aw - w - 4.).max(2.);
+        #[cfg(test)]
+        {
+            self.help_box = Some([x, y + 8., w, 22.]);
+        }
         o.push(Command::Rect { x, y: y + 8., w, h: 22., color: t.text });
         self.raw_label(o, &s, x + 7., y + 19., 13., t.bar, false);
     }
