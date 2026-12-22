@@ -197,6 +197,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   the style of the document is kept. They were rewritten in APA.
 - Typing in a paragraph with footnotes, in a table with them or in the text of a footnote takes about ten times less in a document
   of 300 pages, and so does Enter in a cell or a footnote.
+- Typing next to a comment, a field or a picture takes about a third of the work in a document of thousands of paragraphs.
 - Typing just after hiding the selected letters no longer fails or replaces the ones that come next.
 - The edges of the cells that have no lines are hinted on screen (View > Table boundaries), a click in the empty part of a cell stays in
   it, and Borders can be given to the whole table without selecting it.

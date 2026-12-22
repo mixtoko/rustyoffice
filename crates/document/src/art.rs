@@ -46,12 +46,21 @@ pub struct Shadow {
     pub color: Color,
     pub alpha: f32,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone)]
 pub enum Fill {
     Solid(Color, f32),
     /// Position, colour and opacity; degrees as in DrawingML (0 to the right, 90 downwards).
     Gradient { stops: Vec<(f32, Color, f32)>, angle: f32, radial: bool },
     Picture(Arc<Vec<u8>>),
+}
+impl std::fmt::Debug for Fill {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        match self {
+            Fill::Solid(c, a) => write!(f, "Solid({c:?}, {a:?})"),
+            Fill::Gradient { stops, angle, radial } => write!(f, "Gradient({stops:?}, {angle:?}, {radial})"),
+            Fill::Picture(b) => write!(f, "Picture({:?})", crate::Bytes(b)),
+        }
+    }
 }
 #[derive(Clone, Debug)]
 pub struct Line {
