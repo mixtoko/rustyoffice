@@ -1220,7 +1220,6 @@ fn row_heights_go_both_ways() {
             let mut v: Vec<_> = s.objects.iter().map(|o| match o.anchor {
                 spreadsheet::Anchor::TwoCell(a, b) => (a.row, a.col, b.row, b.col, 0.),
                 spreadsheet::Anchor::OneCell(a, w, h) => (a.row, a.col, 0, 0, (w + h).round()),
-                _ => (0, 0, 0, 0, 0.),
             }).collect();
             v.sort_by_key(|p| p.0);
             v

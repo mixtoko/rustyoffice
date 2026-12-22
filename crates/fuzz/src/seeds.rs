@@ -344,6 +344,7 @@ pub fn sheets() -> Vec<Vec<u8>> {
     v.extend(repeated_rows());
     v.extend(slicers());
     v.extend(timeline());
+    v.extend(links());
     v.extend(pivot_groups());
     v.extend(pivot_values());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
@@ -635,6 +636,31 @@ fn timeline() -> Vec<Vec<u8>> {
         let _ = e.paint_slicer(&mut l, 0, 1, &s, "Estilo", 0x7030A0);
     }
     e.bytes(&l).into_iter().collect()
+}
+
+/// Formulas that read other workbooks, with what is kept of them, and pictures in the headers:
+/// XLSX and ODS.
+pub fn links() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, Workbook};
+    let mut q = spreadsheet::blank::template("Hoja1");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let mut other = l.clone();
+    let write = |e: &mut Editor, l: &mut Workbook, v: &[&str]| e.write(l, 0, v.iter().enumerate().map(|(f, t)| (f as u32, 0, t.to_string())).collect());
+    if let Ok(mut e) = Editor::from_package(spreadsheet::blank::template("Hoja1")) {
+        let _ = write(&mut e, &mut other, &["5", "dos  &", "=1/0", "TRUE"]);
+    }
+    let _ = write(&mut e, &mut l, &["='/d/[o t.xlsx]Hoja1'!A1*2", "=COUNTA('/d/[o t.xlsx]Hoja1'!A1:C9)", "=[b.ods]H!B2", "='/d/[o t.xlsx]Hoja1'!A3", "='/d/[o t.xlsx]Hoja1'!A2"]);
+    if let Ok(t) = l.asked_of(0).take(&other) {
+        let _ = e.update_books(&mut l, vec![(0, None, t)]);
+    }
+    if let Some(b) = render::image_write::png(&[90; 4 * 2 * 3], 4, 2, image::ExtendedColorType::Rgb8) {
+        let logo = |w| spreadsheet::logos::Logo { data: b.clone().into(), size: (w, w / 2.) };
+        let _ = e.headers_with_logos(&mut l, 0, ("&L&G Casa".into(), "&P&R&G".into()), None, None, vec![(0, logo(40.)), (5, logo(20.))]);
+    }
+    let Ok(xlsx) = e.bytes(&l) else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).ok().map(|c| c.bytes);
+    ods.into_iter().chain([xlsx]).collect()
 }
 
 /// A sheet with a chart of each kind, and a text and a slide with one of them, in ODF and in Office.

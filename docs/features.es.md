@@ -51,6 +51,8 @@ La lista completa, programa por programa. El [README](../README.es.md) tiene la 
 - Formato de celdas: números, alineación, fuente, bordes, relleno, protección.
 - Varios formatos en el texto de una celda: al editar, en la celda o en la línea de entrada, se elige una parte y se le da negrita, cursiva, subrayado, tachado, color, letra, tamaño, superíndice o subíndice. Se conservan al copiar, al reemplazar y al guardar en XLSX y ODS.
 - Formulario de datos (Datos > Formulario): una lista registro a registro, para recorrerla, cambiarla, añadir registros con las fórmulas y los formatos del último, y eliminarlos.
+- Imágenes en los encabezados y pies de página, como un logotipo, en cada zona y con su tamaño: se ven, se imprimen y se guardan en XLSX; en ODS, una en cada encabezado o pie.
+- Fórmulas que leen otros libros (`='[precios.xlsx]Hoja1'!B2`, de XLSX, ODS, XLS o CSV), guardadas en XLSX y ODS con sus últimos valores. Abrir un archivo nunca lee otro: Editar > Vínculos con otros libros las actualiza, cambia su origen o rompe el vínculo. Solo archivos de este equipo, no de la red.
 - Cálculo automático o manual (Celdas > Opciones de cálculo): a mano, F9 calcula lo pendiente, que se avisa en la barra de estado, y Ctrl+Mayús+F9 todo; las referencias circulares se pueden repetir, con un número de repeticiones y un cambio mínimo. Se guarda en XLSX y ODS.
 - Varias hojas a la vez: con Ctrl o Mayús en sus pestañas (o Ctrl+Mayús+RePág/AvPág), lo que se escribe, se borra, se le da formato, se pega, se inserta o se quita va a todas y se deshace en un solo paso; se pueden imprimir o exportar solo ellas.
 - Formato condicional con escalas de color, conjuntos de iconos y barras de datos (con eje y valores negativos).

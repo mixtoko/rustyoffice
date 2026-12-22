@@ -69,6 +69,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- A picture in the header or footer of the pages (Header and Footer > Picture…), with its size: a logo, for instance. The ones of Excel files are seen and printed too. ODS keeps one in each header and footer.
+- Formulas can read other workbooks: `='[prices.xlsx]Sheet1'!B2`, or as LibreOffice writes them. A file shows the values it was saved with and never opens another one by itself; Edit > Links to Other Workbooks updates them, changes where they lead or turns them into values. Workbooks of the network are not read. Kept in XLSX and ODS.
 - Find and replace can look in all the sheets of the workbook (Alt+S); what is replaced in them is undone in one step.
 - Importing a CSV: texts of fixed width, cut where you say, and a list of types for each column with "Number", that reads 007, 1.234,50- or (12,50). Dates may come without separators (20261231) or with a time.
 - Lists of your own for the fill handle and for sorting (Tools > Preferences > Fill lists).

@@ -3969,6 +3969,29 @@ El formulario de «{}» se está guardando	O formulário de «{}» está a ser g
 Si se cierra ahora, se pierde lo que has rellenado.	Se fechar agora, perde o que preencheu.
 Se cerrará cuando acabe de guardarse el formulario	Será fechado quando o formulário for guardado
 El formulario no se ha guardado	O formulário não foi guardado
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	lê outros livros: veem-se os valores guardados (Editar > Ligações a outros livros)
+1 libro actualizado	1 livro atualizado
+{} libros actualizados	{} livros atualizados
+Actualizar todos	Atualizar todos
+Cambiar el origen…	Alterar a origem…
+El archivo es demasiado grande	O ficheiro é demasiado grande
+El vínculo ha cambiado mientras se leía	A ligação mudou enquanto era lida
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Está noutro computador da rede: não é lido. Os seus valores são mantidos.
+Leyendo los otros libros…	A ler os outros livros…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	Os outros livros só são lidos ao atualizar. Faça-o se confiar neste documento.
+Ninguna fórmula lee otro libro.	Nenhuma fórmula lê outro livro.
+No es una hoja de cálculo	Não é uma folha de cálculo
+No se ha podido leer «{}»: {}	Não foi possível ler «{}»: {}
+Romper el vínculo	Quebrar a ligação
+Tiene contraseña: ábrelo antes en otra pestaña	Tem palavra-passe: abra-o antes noutro separador
+Vínculos con otros libros	Ligações a outros livros
+Vínculos con otros libros…	Ligações a outros livros…
+Ya se están leyendo otros libros	Já estão a ser lidos outros livros
+sin leer	por ler
+valores guardados	valores guardados
+{} fórmulas	{} fórmulas
+«{}» ya no tiene la hoja «{}»	«{}» já não tem a folha «{}»
+Tamaño de la imagen (mm)	Tamanho da imagem (mm)
 Campos de usuario y propiedades…	Campos de utilizador e propriedades…
 Texto según una condición…	Texto condicional…
 Campos de usuario y propiedades	Campos de utilizador e propriedades
@@ -4055,6 +4078,7 @@ Todo el gráfico	Todo o gráfico
 Título del eje horizontal	Título do eixo horizontal
 Título del eje secundario	Título do eixo secundário
 Título del eje vertical	Título do eixo vertical
+1 fórmula	1 fórmula
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A apresentação inicia sozinha demasiados vídeos ou sons: clique nos que faltarem
 Al arrastrar una celda con uno de ellos se escriben los siguientes.	Ao arrastar uma célula com um deles escrevem-se os seguintes.
 Ancho fijo	Largura fixa

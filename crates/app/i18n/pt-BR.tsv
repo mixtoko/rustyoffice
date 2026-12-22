@@ -1139,6 +1139,25 @@ El formulario de «{}» se está guardando	O formulário de “{}” está sendo
 Si se cierra ahora, se pierde lo que has rellenado.	Se fechar agora, você perde o que preencheu.
 Se cerrará cuando acabe de guardarse el formulario	Será fechado quando o formulário for salvo
 El formulario no se ha guardado	O formulário não foi salvo
+lee otros libros: se ven los valores guardados (Editar > Vínculos con otros libros)	lê outras pastas de trabalho: são mostrados os valores salvos (Editar > Vínculos com outras pastas)
+1 libro actualizado	1 pasta de trabalho atualizada
+{} libros actualizados	{} pastas de trabalho atualizadas
+El archivo es demasiado grande	O arquivo é grande demais
+El vínculo ha cambiado mientras se leía	O vínculo mudou enquanto era lido
+Está en otro equipo de la red: no se lee. Se conservan sus valores.	Está em outro computador da rede: não é lido. Seus valores são mantidos.
+Leyendo los otros libros…	Lendo as outras pastas de trabalho…
+Los otros libros solo se leen al actualizar. Hazlo si te fías de este documento.	As outras pastas só são lidas ao atualizar. Faça isso se confiar neste documento.
+Ninguna fórmula lee otro libro.	Nenhuma fórmula lê outra pasta de trabalho.
+No es una hoja de cálculo	Não é uma planilha
+No se ha podido leer «{}»: {}	Não foi possível ler “{}”: {}
+Romper el vínculo	Quebrar o vínculo
+Tiene contraseña: ábrelo antes en otra pestaña	Tem senha: abra-o antes em outra aba
+Vínculos con otros libros	Vínculos com outras pastas
+Vínculos con otros libros…	Vínculos com outras pastas…
+Ya se están leyendo otros libros	Outras pastas já estão sendo lidas
+sin leer	não lido
+valores guardados	valores salvos
+«{}» ya no tiene la hoja «{}»	“{}” não tem mais a planilha “{}”
 No se ha guardado: ese archivo está abierto en otra ventana	Não salvo: esse arquivo está aberto em outra janela
 No se puede mover el documento mientras hay algo en marcha con él	Não é possível mover o documento enquanto houver uma operação em andamento
 No se ha movido: la otra ventana tiene un diálogo abierto	Não movido: a outra janela está com uma caixa de diálogo aberta
