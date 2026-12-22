@@ -151,6 +151,19 @@ impl App {
         c.field.anchor = typed;
         c.field.cur = c.field.text.len();
     }
+    /// An accepted proposal is the text of the column, with its capitals.
+    pub(super) fn accept_autoinput(&mut self) {
+        let (Some(x), Some(c)) = (&self.calc.index, self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut())) else { return };
+        let t = &c.field;
+        if t.anchor == 0 || t.anchor >= t.cur || t.cur != t.text.len() {
+            return;
+        }
+        let typed = &t.text[..t.anchor];
+        if let Some(m) = x.1.complete(typed).filter(|m| autoinput::extend(typed, m).as_ref() == Some(&t.text)).map(str::to_string) {
+            c.field.text = m;
+            (c.field.anchor, c.field.cur) = (c.field.text.len(), c.field.text.len());
+        }
+    }
     /// Named orders of these tools for `--guion` (`o:split`, `o:function-wizard`, `o:sort`).
     pub(super) fn calc_order(&mut self, s: &str) -> Option<WindowCommand> {
         match s.trim() {
@@ -295,7 +308,7 @@ mod tests {
         type_text(&mut b, "z");
         assert_eq!(edit(&b), Some(("manzana".into(), "ana".into())));
         b.key(Key::Enter, false);
-        assert_eq!(shown(&b, 3, 0), "manzana");
+        assert_eq!(shown(&b, 3, 0), "Manzana");
         // Formulas and numbers are never completed; switched off, nothing is proposed.
         go(&mut b, 4, 0);
         type_text(&mut b, "=p");

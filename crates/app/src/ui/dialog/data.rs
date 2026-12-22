@@ -102,6 +102,7 @@ impl App {
         let opener = |a: Open| Action::Dialog(Act::Open(a));
         let cmd = |a: SheetOp| Action::Dialog(Act::DoSheet(a));
         let area = self.sheet_view().is_some_and(|v| !v.workbook.print_area(v.idx).0.is_empty());
+        let filtered = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| h.filter.is_some());
         v.extend([
             rule(),
             op("Ordenar…", "", opener(Open::Sort)),
@@ -109,6 +110,7 @@ impl App {
             op("Formulario…", "", opener(Open::DataForm)),
             op("Quitar duplicados…", "", opener(Open::Duplicates)),
             op("Texto en columnas…", "", opener(Open::Columns)),
+            op(if filtered { "Quitar el filtro" } else { "Filtrar" }, "Ctrl+Mayús+L", Action::Filter),
             op("Filtro estándar…", "", opener(Open::Standard(u16::MAX))),
             op("Gestionar nombres…", "Ctrl+F3", opener(Open::Names)),
             op("Insertar imagen…", "", Action::Image),

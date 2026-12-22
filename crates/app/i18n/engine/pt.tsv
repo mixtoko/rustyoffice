@@ -940,6 +940,9 @@ no hay nada que dividir: elige una línea o una forma con varios lados	nada para
 elige dos líneas abiertas o más	escolha duas ou mais linhas abertas
 elige otro objeto	escolha outro objeto
 ese cambio ya no está	essa alteração já não existe
+las fórmulas se guardan como valores	as fórmulas são guardadas como valores
+los formatos y los gráficos no se guardan	os formatos e os gráficos não são guardados
+un CSV solo guarda una hoja	um CSV só guarda uma folha
 aquí no hay ningún enlace	não há nenhuma ligação aqui
 escribe el texto del enlace	escreva o texto da ligação
 este aviso no se arregla solo	este aviso não se corrige sozinho
@@ -965,6 +968,7 @@ Alguna imagen no se pudo guardar en RTF.	Uma imagem não pôde ser guardada em R
 ese archivo no tiene estilos	esse ficheiro não tem estilos
 ese archivo usa una variante de formato que aquí no se lee	esse ficheiro usa uma variante de formato que aqui não é lida
 esos estilos ya están en el documento	esses estilos já estão no documento
+no hay nada que borrar	não há nada para eliminar
 la tabla no cabe en una diapositiva	a tabela não cabe num diapositivo
 un CSV solo guarda valores: guárdalo como libro (.xlsx)	um CSV só guarda valores: guarde-o como livro (.xlsx)
 Debajo de la lista hay otras cosas: no cabe otro registro	há outras coisas por baixo da lista: não cabe outro registo

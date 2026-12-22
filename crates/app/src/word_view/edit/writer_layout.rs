@@ -244,11 +244,19 @@ impl WordView {
                 (i, i)
             }
         };
+        let mut more = self.more_texts();
         let e = self.editing.as_mut().ok_or("sin editor")?;
         (e.column, e.pending) = (None, vec![]);
-        let r = op(&mut e.ed, s)?;
+        e.ed.lend_ranges(s, &more);
+        let r = op(&mut e.ed, s);
+        e.ed.drop_ranges();
+        let r = r?;
+        if r != s {
+            more.clear();
+        }
         if e.ed.pending_change() != Change::All || !self.may_wait() {
             self.redo(f, r);
+            self.keep_ranges(more);
             return Ok(());
         }
         let e = self.editing.as_mut().ok_or("sin editor")?;
@@ -258,6 +266,7 @@ impl WordView {
         self.look(f, from, self.pages_seen());
         self.rest_in_background();
         self.sel = self.pos_of(r.0).zip(self.pos_of(r.1));
+        self.keep_ranges(more);
         Ok(())
     }
     /// The document is long enough for its layout to be noticed, and someone is told when it is ready.
@@ -336,6 +345,7 @@ impl WordView {
     }
     fn put_rest(&mut self, r: Option<layout::Rest>) {
         let s = self.selection().ok();
+        let more = self.more_texts();
         let mut p = std::mem::take(&mut self.pages);
         let Some(e) = &mut self.editing else { return };
         e.background.job = None;
@@ -348,6 +358,7 @@ impl WordView {
         if let Some(s) = s {
             self.sel = self.pos_of(s.0).zip(self.pos_of(s.1));
         }
+        self.keep_ranges(more);
         self.scroll_to(true, y);
         self.shift(0., 0.);
     }

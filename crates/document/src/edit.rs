@@ -40,6 +40,7 @@ pub use changes::now;
 pub use change_list::{ChangeKind, ListedChange, MAX_LISTED};
 mod outline;
 mod doc_styles;
+mod ranges;
 mod import_styles;
 pub use import_styles::{ForeignStyle, ForeignStyles};
 mod doc_language;
@@ -212,6 +213,8 @@ pub struct Editor {
     pending: Pending,
     /// What changed since the last time it was asked.
     change: Change,
+    /// Several selections at once.
+    ranges: ranges::Ranges,
     /// Where the last paragraph asked for was, that is nearly always the next one too.
     last: std::sync::Mutex<Place>,
 }
@@ -292,6 +295,14 @@ const STYLES: [(&str, &str, &str, &str); 11] = [
     ("quote", "Cita", "<w:spacing w:before=\"160\" w:after=\"160\"/><w:ind w:left=\"567\" w:right=\"567\"/>", "<w:i/><w:iCs/><w:color w:val=\"404040\"/>"),
 ];
 const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+
+/// Whether a style identifier is the one given to the built-in style of this key of `Editor::styles`.
+pub fn made_from(key: &str, id: &str) -> bool {
+    key.strip_prefix('+').is_some_and(|n| own_id(n) == id)
+}
+fn own_id(name: &str) -> String {
+    format!("Of{}", name.replace(' ', ""))
+}
 
 // ---------- On a single paragraph ----------
 
@@ -551,8 +562,20 @@ fn format_at(p: &Elem, f: &[Font], i: u32) -> Option<Elem> {
         // Preferably the one on the left.
         if i > *a && i <= a + x.len { 0 } else if i <= *a { (a - i) * 2 + 1 } else { (i - a - x.len) * 2 }
     });
-    if let Some((_, x)) = near {
+    if let Some((a, x)) = near {
         let c = path(p, x.id)?;
+        // What goes after a note mark looks like the text before it, not like the mark.
+        if i > a && p.at_path(&c).is_some_and(|e| matches!(e.local(), "footnoteReference" | "endnoteReference")) {
+            if a > 0 {
+                return format_at(p, f, a);
+            }
+            return p.at_path(&c[..c.len() - 1])?.child("rPr").map(|r| {
+                let mut r = clean_rpr(r);
+                r.remove("vertAlign");
+                r.remove("rStyle");
+                r
+            });
+        }
         return p.at_path(&c[..c.len() - 1])?.child("rPr").map(clean_rpr);
     }
     p.child("pPr")?.child("rPr").map(clean_rpr)
@@ -753,6 +776,7 @@ impl Editor {
             charts: vec![],
             pending: Pending { all: true, ..Default::default() },
             change: Change::All,
+            ranges: Default::default(),
             last: Default::default(),
         };
         e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
@@ -1645,6 +1669,9 @@ impl Editor {
         if let Some(r) = self.type_in_form(s, "") {
             return r;
         }
+        if let Some(s) = self.emptied(s)? {
+            return Ok(s);
+        }
         self.step(s, false, |e| e.delete_sel(s).map(|x| (x, x)))
     }
     /// Deletes a character or a word backwards (-1) or forwards (1).
@@ -1654,6 +1681,22 @@ impl Editor {
         if d < 0 && i == 0 || d > 0 && i >= t.len() {
             if d < 0 && self.paragraph(s.p).is_some_and(|p| p.prop.num.is_some()) {
                 return self.paragraphs_with((s, s), &ParaFormat::List(None));
+            }
+            // Going back from the top of a page removes the break first.
+            let before = self.neighbor(s.p, -1).filter(|_| d < 0 && self.in_body(s.p));
+            if let Some(q) = before.filter(|q| self.logical(*q).ends_with('\u{c}')) {
+                let n = self.len(q);
+                return self.step((s, s), false, |e| e.delete_sel((TextPos { p: q, i: n - 1 }, TextPos { p: q, i: n })).map(|_| (s, s)));
+            }
+            if d < 0 && self.place(s.p)?.2.child("pPr").and_then(|q| q.child("pageBreakBefore")).is_some_and(|x| !matches!(x.attr("val").as_deref(), Some("0" | "false" | "off"))) {
+                return self.step((s, s), false, |e| {
+                    let (pp, i, mut x) = e.place(s.p)?;
+                    if let Some(q) = x.child_mut("pPr") {
+                        q.remove("pageBreakBefore");
+                    }
+                    e.set_paragraph(pp, i, x);
+                    Ok((s, s))
+                });
             }
             let Some(other) = self.neighbor(s.p, d) else { return Ok((s, s)) };
             let (a, b) = if d < 0 { (other, s.p) } else { (s.p, other) };
@@ -1691,6 +1734,9 @@ impl Editor {
         if let Some(r) = self.type_in_form(sel, s) {
             return r;
         }
+        if self.ranges_of(sel).is_some() {
+            return self.as_one(|e| e.emptied(sel)?.map_or(Ok(sel), |d| e.write(d, s, format)));
+        }
         let typed = sel.0 == sel.1 && format.is_empty();
         self.step(sel, typed, |e| {
             let (a, b) = e.reach(sel);
@@ -1720,6 +1766,9 @@ impl Editor {
         let s: String = s.replace("\r\n", "\n").replace('\r', "\n").chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).collect();
         if !s.contains('\n') {
             return self.write(sel, &s, &[]);
+        }
+        if self.ranges_of(sel).is_some() {
+            return self.as_one(|e| e.emptied(sel)?.map_or(Ok(sel), |d| e.paste_text(d, &s)));
         }
         self.step(sel, false, |e| {
             let a = e.delete_sel(sel)?;
@@ -1764,15 +1813,39 @@ impl Editor {
         if sel.0 == sel.1 && self.len(sel.0.p) == 0 && self.paragraph(sel.0.p).is_some_and(|p| p.prop.num.is_some()) {
             return self.paragraphs_with(sel, &ParaFormat::List(None));
         }
+        self.split_into(sel, false)
+    }
+    /// Page break: it ends its paragraph, and what follows the cursor is another at the top of the next page, so that
+    /// its style and format do not reach what stays before. Inside a table, a break in the text.
+    pub fn page_break(&mut self, sel: Selection) -> R<Selection> {
+        if !self.in_body(sel.1.p) || self.in_table(sel.0.p) || self.in_table(sel.1.p) || self.typing_form(sel.1, true).is_some() {
+            return self.write(sel, "\u{c}", &[]);
+        }
+        self.split_into(sel, true)
+    }
+    fn split_into(&mut self, sel: Selection, page: bool) -> R<Selection> {
         self.step(sel, false, |e| {
             let a = e.delete_sel(sel)?;
             e.reread()?;
+            let mut at = a.i;
+            if page {
+                let f = e.fonts(a.p);
+                let (pp, i, mut x) = e.place(a.p)?;
+                e.insert_at(&mut x, &f, a.i, "\u{c}");
+                e.set_paragraph(pp, i, x);
+                e.reread()?;
+                at += 1;
+            }
             let f = e.fonts(a.p);
             let style = e.paragraph(a.p).map(|p| p.prop.style.clone()).unwrap_or_default();
             let (pp, i, mut x) = e.place(a.p)?;
-            let mut d = e.split_at_pos(&mut x, &f, a.i);
+            let mut d = e.split_at_pos(&mut x, &f, at);
+            // The break alone before a heading or a list is neither.
+            if page && a.i == 0 {
+                x.remove("pPr");
+            }
             // After a heading, normal text follows.
-            if a.i > 0 && a.i >= len(&f) {
+            if a.i > 0 && at >= len(&f) {
                 if let Some(next) = e.next_style(&style) {
                     let sect_pr = d.child("pPr").and_then(|p| p.child("sectPr")).cloned();
                     d.remove("pPr");
@@ -1822,6 +1895,9 @@ impl Editor {
         Some(Clip(v))
     }
     pub fn paste(&mut self, sel: Selection, r: &Clip) -> R<Selection> {
+        if self.ranges_of(sel).is_some() {
+            return self.as_one(|e| e.emptied(sel)?.map_or(Ok(sel), |d| e.paste(d, r)));
+        }
         if let [t] = &r.0[..] {
             if t.is("tbl") {
                 return self.paste_cells(sel, t);
@@ -2033,17 +2109,17 @@ impl Editor {
     }
     /// Goes over the character properties (`rPr`) of a selection, creating those missing.
     fn each_format(&mut self, s: Selection, change: &mut dyn FnMut(&mut Self, &mut Elem)) -> R<()> {
-        let (a, b) = self.reach(s);
-        for p in self.spans((a, b)) {
+        for (p, parts) in self.pieces(s) {
             let mut f = self.fonts(p);
-            let n = len(&f);
-            let (d, h) = (if p == a.p { a.i } else { 0 }, if p == b.p { b.i } else { n });
             let (pp, i, mut e) = self.place(p)?;
-            isolate(&mut self.tree, &mut e, &mut f, d);
-            isolate(&mut self.tree, &mut e, &mut f, h);
+            let n = len(&f);
+            for (d, h, _) in &parts {
+                isolate(&mut self.tree, &mut e, &mut f, *d);
+                isolate(&mut self.tree, &mut e, &mut f, n.min(*h));
+            }
             let mut finished = HashSet::new();
             for (begin, x) in runs(&f) {
-                if x.id == 0 || begin < d || begin + x.len > h {
+                if x.id == 0 || !parts.iter().any(|(d, h, _)| begin >= *d && begin + x.len <= *h) {
                     continue;
                 }
                 let Some(c) = path(&e, x.id) else { continue };
@@ -2054,7 +2130,7 @@ impl Editor {
                 }
             }
             // The paragraph mark, if the whole paragraph is selected.
-            if d == 0 && h == n && (p != b.p || n == 0 || a.p != b.p) {
+            if parts.iter().any(|x| x.2) {
                 if e.child("pPr").is_none() {
                     let q = self.e("pPr", &[]);
                     e.children.insert(0, Child::E(q));
@@ -2216,7 +2292,7 @@ impl Editor {
     }
     pub fn paragraphs_with(&mut self, sel: Selection, f: &ParaFormat) -> R<Selection> {
         let style = if let ParaFormat::Style(k) = f { Some(self.style_id(k)?) } else { None };
-        let v = self.spans(self.normalized(sel));
+        let v = self.selected_paragraphs(sel);
         let num = match f {
             ParaFormat::List(Some(n)) => Some(self.list(*n, v.first().copied())?),
             _ => None,
@@ -2348,7 +2424,7 @@ impl Editor {
         let base = a.root.elems().find(|s| s.is("style") && s.attr("type").as_deref() == Some("paragraph") && s.attr("default").is_some_and(|d| d == "1" || d == "true")).and_then(|s| s.attr("styleId"));
         let base = base.map_or(String::new(), |b| format!("<w:basedOn w:val=\"{0}\"/><w:next w:val=\"{0}\"/>", ooxml::tree::escape(&b)));
         let in_use = |a: &Tree, id: &str| a.root.elems().any(|s| s.attr("styleId").is_some_and(|x| x.eq_ignore_ascii_case(id)));
-        let mut id = format!("Of{}", n.replace(' ', ""));
+        let mut id = own_id(n);
         while in_use(a, &id) {
             id.push('x');
         }

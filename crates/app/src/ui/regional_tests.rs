@@ -108,7 +108,7 @@ fn preferences_change_settings() {
     b.action(Action::Common(Op::Regional(1)));
     b.action(Action::Common(Op::PrefsAccept));
     assert_eq!(::ooxml::regional::selected(), Regional::EsEs);
-    assert_eq!((value(&b, "A1"), value(&b, "A2")), ("1.234,50".into(), "1236".into()));
+    assert_eq!((value(&b, "A1"), value(&b, "A2")), ("1.234,50".into(), "1.236,00".into()));
     go_to(&mut b, "A2");
     let Some(View::Sheet(v)) = b.app.view() else { panic!() };
     assert_eq!(v.workbook.editable(&v.sheet().unwrap(), 1, 0), "=SUMA(A1;1,5)");
