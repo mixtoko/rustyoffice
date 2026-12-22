@@ -346,8 +346,8 @@ impl Walk {
     fn new() -> Walk {
         Walk { seen: HashSet::new(), missing: HashSet::new() }
     }
-    /// `skip`: objects whose own references are not followed.
-    fn run(&mut self, f: &File, starts: Vec<u32>, skip: &dyn Fn(u32, &Obj) -> bool, on: &mut dyn FnMut(u32, &Obj)) -> bool {
+    /// `next` pushes the objects to follow from each one.
+    fn run(&mut self, f: &File, starts: Vec<u32>, next: &mut dyn FnMut(u32, &Obj, &mut Vec<u32>)) -> bool {
         let mut stack = starts;
         while let Some(n) = stack.pop() {
             if !self.seen.insert(n) {
@@ -360,12 +360,30 @@ impl Walk {
                 self.missing.insert(n);
                 continue;
             };
-            on(n, &o);
-            if !skip(n, &o) {
-                refs_of(&o, &mut stack);
-            }
+            next(n, &o, &mut stack);
         }
         true
+    }
+}
+
+/// What `o` draws or needs to be drawn. Only one thing is left out: the object a signature
+/// says it is about (`/Data` of its `/Reference`, which for a certified document is the
+/// catalog). It is told by its shape, an array of dictionaries, which is nothing a page can
+/// draw whatever else the object claims to be.
+fn drawn_refs(o: &Obj, out: &mut Vec<u32>) {
+    let Some(d) = plain_dict(o).filter(|d| matches!(name_of(d, b"Type"), Some(b"Sig" | b"DocTimeStamp"))) else { return refs_of(o, out) };
+    for (k, v) in &d.0 {
+        match v {
+            Obj::Array(a) if k == b"Reference" => {
+                for x in a {
+                    match x {
+                        Obj::Dict(r) if r.get(b"TransformMethod").is_some() => r.0.iter().filter(|(k, _)| k != b"Data").for_each(|(_, v)| refs_of(v, out)),
+                        x => refs_of(x, out),
+                    }
+                }
+            }
+            v => refs_of(v, out),
+        }
     }
 }
 
@@ -381,6 +399,13 @@ fn plain_dict(o: &Obj) -> Option<&Dict> {
     }
 }
 
+/// An annotation that is neither shown nor printed: hidden, or not viewed as long as it is not
+/// for printing nor turned on by the pointer.
+fn hidden(d: &Dict) -> bool {
+    let f = d.get(b"F").and_then(Obj::as_i64).unwrap_or(0);
+    f & 2 != 0 || (f & 32 != 0 && f & (4 | 256) == 0)
+}
+
 /// A rectangle with no area.
 fn zero_area(r: Option<&Obj>) -> bool {
     let Some(v) = r.and_then(Obj::as_array) else { return false };
@@ -393,8 +418,15 @@ fn zero_area(r: Option<&Obj>) -> bool {
 struct Judge<'a> {
     old: &'a File,
     new: &'a File,
-    /// Everything the pages draw or show: their content, resources, annotations, layers.
-    reach: HashSet<u32>,
+    /// Everything the pages draw or show: their content, resources, appearances, layers.
+    drawn: HashSet<u32>,
+    /// The pages, by the page tree.
+    pages: HashSet<u32>,
+    /// The annotations of the pages, and the fields they belong to.
+    shown: HashSet<u32>,
+    /// How many times the document points at each object: one with a role that may change
+    /// must have no other.
+    uses: std::collections::HashMap<u32, u32>,
     /// The section (index in the chain of the file) that defines each changed object.
     section: std::collections::HashMap<u32, usize>,
     old_xrefs: HashSet<usize>,
@@ -414,6 +446,17 @@ struct Judge<'a> {
 }
 
 impl Judge<'_> {
+    /// `n` has a role, and nothing but the `times` references that give it that role.
+    fn only(&self, role: Option<u32>, n: u32, times: u32) -> bool {
+        role == Some(n) && self.uses.get(&n).copied().unwrap_or(0) <= times
+    }
+    fn reached(&self, n: u32) -> bool {
+        self.drawn.contains(&n) || self.shown.contains(&n) || self.annots.contains(&n) || self.pages.contains(&n)
+    }
+    /// A cross-reference stream of the signed revision that nothing else uses.
+    fn old_xref(&self, n: u32) -> bool {
+        self.old.offset(n).is_some_and(|x| self.old_xrefs.contains(&x)) && !self.reached(n) && self.uses.get(&n).is_none()
+    }
     fn is_new(&self, n: u32) -> bool {
         self.old.get(n).is_none() && self.new.get(n).is_some()
     }
@@ -437,8 +480,7 @@ impl Judge<'_> {
         }
         let Some(o) = self.new.get(*k) else { return no() };
         let Some(d) = plain_dict(&o) else { return no() };
-        let hidden = d.get(b"F").and_then(Obj::as_i64).is_some_and(|f| f & (2 | 32) != 0);
-        if name_of(d, b"Subtype") != Some(b"Widget") || !signature_field(self.new, d) || !(hidden || zero_area(d.get(b"Rect"))) {
+        if name_of(d, b"Subtype") != Some(b"Widget") || !signature_field(self.new, d) || !(hidden(d) || zero_area(d.get(b"Rect"))) || self.acts(d) {
             return no();
         }
         let v = match d.get(b"V") {
@@ -457,6 +499,21 @@ impl Judge<'_> {
             _ => no(),
         }
     }
+    /// It runs something (`/A`, `/AA`), itself or a field above it.
+    fn acts(&self, d: &Dict) -> bool {
+        let mut d = d.clone();
+        for _ in 0..MAX_DEPTH {
+            if d.get(b"A").is_some() || d.get(b"AA").is_some() {
+                return true;
+            }
+            match d.get(b"Parent").map(|p| self.new.resolve(p).clone()) {
+                None => return false,
+                Some(Obj::Dict(p)) => d = p,
+                Some(_) => return true,
+            }
+        }
+        true
+    }
     /// A field added to the form: a new signature field, with its widget or widgets.
     fn field(&self, x: &Obj) -> After {
         let no = || changed("a field was added to the form that is not a signature");
@@ -470,7 +527,7 @@ impl Judge<'_> {
             return self.widget(x);
         }
         match d.get(b"Kids").map(|k| self.new.resolve(k).clone()) {
-            Some(Obj::Array(kids)) if !kids.is_empty() && kids.len() <= MAX_FIELDS && signature_field(self.new, d) => {
+            Some(Obj::Array(kids)) if !kids.is_empty() && kids.len() <= MAX_FIELDS && signature_field(self.new, d) && !self.acts(d) => {
                 let mut r = After::Nothing;
                 for k in &kids {
                     r.join(self.widget(k));
@@ -513,7 +570,7 @@ impl Judge<'_> {
                 resolve(self.old, od)
             }
             None => {
-                if wd.0.iter().any(|(k, _)| !matches!(k.as_slice(), b"Fields" | b"SigFlags" | b"DA" | b"DR")) {
+                if wd.0.iter().any(|(k, _)| !matches!(k.as_slice(), b"Fields" | b"SigFlags")) {
                     return changed("a form was added that is not only for signatures");
                 }
                 Some(vec![])
@@ -543,7 +600,7 @@ impl Judge<'_> {
             });
         }
         let outside = |x: Option<&Obj>, ok: &dyn Fn(&Obj) -> bool| match x {
-            Some(Obj::Ref(m, _)) if !self.reach.contains(m) => self.new.get(*m).is_some_and(|o| ok(&o)),
+            Some(Obj::Ref(m, _)) if !self.reached(*m) => self.new.get(*m).is_some_and(|o| ok(&o)),
             _ => false,
         };
         if od.get(b"DSS") != wd.get(b"DSS") && !outside(wd.get(b"DSS"), &|o| plain_dict(o).is_some()) {
@@ -557,7 +614,7 @@ impl Judge<'_> {
     /// A page: only its annotations may grow, by signatures, and its tab order change.
     fn page(&self, od: &Dict, w: &Obj) -> After {
         let Some(wd) = plain_dict(w) else { return changed("a page was replaced") };
-        if name_of(wd, b"Type") != Some(b"Page") || !same_except(od, wd, &[b"Annots", b"Tabs"]) || wd.get(b"Tabs").is_some_and(|t| t.as_name().is_none()) {
+        if name_of(wd, b"Type") != Some(b"Page") || !same_except(od, wd, &[b"Annots", b"Tabs"]) || wd.get(b"Tabs").is_some_and(|t| !matches!(t.as_name(), Some(b"R" | b"C" | b"S" | b"A" | b"W"))) {
             return changed("a page was changed");
         }
         let (a, b) = (od.get(b"Annots"), wd.get(b"Annots"));
@@ -578,15 +635,14 @@ impl Judge<'_> {
     }
     /// A signature field of the form that is signed now: only its value (and the appearance,
     /// if it has no area) may change.
-    fn signed_field(&self, od: &Dict, w: &Obj) -> After {
+    fn signed_field(&self, n: u32, od: &Dict, w: &Obj) -> After {
         let Some(wd) = plain_dict(w) else { return changed("a signature field was replaced") };
         let keys: &[&[u8]] = if zero_area(od.get(b"Rect")) { &[b"V", b"AP"] } else { &[b"V"] };
         if !same_except(od, wd, keys) {
             return changed("a signature field was changed");
         }
         match wd.get(b"V") {
-            Some(Obj::Ref(s, _)) if self.is_new(*s) && self.new.get(*s).as_deref().and_then(plain_dict).is_some_and(|d| name_of(d, b"Type") == Some(b"Sig")) => After::Signatures,
-            None => After::Nothing,
+            Some(Obj::Ref(s, _)) if self.is_new(*s) && self.section.get(s) == self.section.get(&n) && self.new.get(*s).as_deref().and_then(plain_dict).is_some_and(|d| name_of(d, b"Type") == Some(b"Sig")) => After::Signatures,
             _ => changed("a signature field was changed"),
         }
     }
@@ -595,23 +651,23 @@ impl Judge<'_> {
         if o == w {
             return After::Nothing;
         }
-        if self.old.offset(n).is_some_and(|x| self.old_xrefs.contains(&x)) {
+        if self.old_xref(n) {
             // A cross-reference stream of the signed revision: read, never shown.
             return After::Nothing;
         }
         let od = plain_dict(o);
-        if let Some(od) = od.filter(|_| self.unsigned.contains(&n)) {
-            return self.signed_field(od, w);
+        if let Some(od) = od.filter(|_| self.unsigned.contains(&n) && !self.drawn.contains(&n)) {
+            return self.signed_field(n, od, w);
         }
-        if self.annots.contains(&n) {
+        if self.only(Some(n), n, 1) && self.annots.contains(&n) && !self.drawn.contains(&n) {
             return match (o, w) {
                 (Obj::Array(a), Obj::Array(b)) if b.len() <= a.len() + MAX_FIELDS => self.grown(a, b, &|j, x| j.widget(x), "the annotations of a page"),
                 _ => changed("the annotations of a page were replaced"),
             };
         }
-        if self.reach.contains(&n) {
+        if self.reached(n) {
             return match od {
-                Some(od) if name_of(od, b"Type") == Some(b"Page") => self.page(od, w),
+                Some(od) if self.pages.contains(&n) && name_of(od, b"Type") == Some(b"Page") => self.page(od, w),
                 _ => changed(format!("object {n}, which the pages show, was changed")),
             };
         }
@@ -619,9 +675,9 @@ impl Judge<'_> {
         let wd = plain_dict(w);
         match (od, wd) {
             (Some(od), Some(wd)) if is(self.root) => self.catalog(od, wd),
-            (Some(od), Some(wd)) if is(self.form) => self.form(Some(od), wd),
-            (Some(_), Some(_)) if is(self.info) => After::Other,
-            (Some(_), Some(_)) if is(self.dss) => After::Nothing,
+            (Some(od), Some(wd)) if self.only(self.form, n, 1) => self.form(Some(od), wd),
+            (Some(_), Some(_)) if self.only(self.info, n, 0) => After::Other,
+            (Some(_), Some(_)) if self.only(self.dss, n, 1) => After::Nothing,
             (Some(od), Some(wd)) if is(self.struct_root) => {
                 if !same_except(od, wd, &[b"ParentTreeNextKey", b"K"]) || wd.get(b"ParentTreeNextKey").is_some_and(|k| k.as_i64().is_none()) {
                     return changed("the structure was changed");
@@ -656,8 +712,8 @@ impl Judge<'_> {
                 }
                 _ => changed("the structure was changed"),
             },
-            _ if is(self.metadata) && w.as_stream().is_some() && is_type(w, b"Metadata") => After::Other,
-            (_, _) if is(self.fields) => match (o, w) {
+            _ if self.only(self.metadata, n, 1) && w.as_stream().is_some() && is_type(w, b"Metadata") => After::Other,
+            (_, _) if self.only(self.fields, n, 1) => match (o, w) {
                 (Obj::Array(a), Obj::Array(b)) => self.grown(a, b, &|j, x| j.field(x), "the form"),
                 _ => changed("the form was changed"),
             },
@@ -691,7 +747,7 @@ pub fn after(b: &[u8], end: usize) -> After {
         return changed("the cross-reference of the file is broken");
     }
     let Some(&last) = old.chain.first() else { return changed("the signed revision lacks a cross-reference") };
-    let Some(k) = new.chain.iter().position(|x| *x == last) else { return changed("what follows the signature is not an incremental update") };
+    let Some(k) = new.chain.iter().position(|x| *x == last).filter(|k| new.chain[*k..] == old.chain[..]) else { return changed("what follows the signature is not an incremental update") };
     if new.trailer.get(b"Root") != old.trailer.get(b"Root") || new.trailer.get(b"Encrypt") != old.trailer.get(b"Encrypt") {
         return changed("the document catalog was replaced");
     }
@@ -717,34 +773,81 @@ pub fn after(b: &[u8], end: usize) -> After {
     numbers.dedup();
     let size = old.trailer.get(b"Size").and_then(Obj::as_i64).unwrap_or(0).clamp(0, u32::MAX as i64) as u32;
     let cat = old.catalog();
-    // What the pages show. Signature dictionaries are not followed: they are not drawn, and
-    // they must not change anyway.
+    const MANY: &str = "the signed revision has too many objects to compare";
+    // The pages, their annotations and the fields above these.
+    let (mut pages, mut nodes, mut annots, mut shown) = (HashSet::new(), HashSet::new(), HashSet::new(), HashSet::new());
     let mut starts = vec![];
     for k in [&b"Pages"[..], b"OCProperties"] {
         if let Some(x) = cat.get(k) {
             refs_of(x, &mut starts);
         }
     }
-    let mut annots = HashSet::new();
-    let mut seen = Walk::new();
-    let skip = |_: u32, o: &Obj| matches!(o.as_dict().and_then(|d| name_of(d, b"Type")), Some(b"Sig" | b"DocTimeStamp"));
-    if !seen.run(&old, starts, &skip, &mut |_, o| {
-        if let Some(Obj::Ref(a, _)) = o.as_dict().filter(|d| name_of(d, b"Type") == Some(b"Page")).and_then(|d| d.get(b"Annots")) {
+    let mut stack: Vec<u32> = ref_num(cat.get(b"Pages")).into_iter().collect();
+    while let Some(n) = stack.pop() {
+        if !nodes.insert(n) {
+            continue;
+        }
+        if nodes.len() > MAX_COMPARED {
+            return changed(MANY);
+        }
+        let Some(o) = old.get(n) else { continue };
+        let Some(d) = plain_dict(&o) else { continue };
+        if let Some(k) = d.get(b"Kids") {
+            refs_of(&old.resolve(k), &mut stack);
+            continue;
+        }
+        pages.insert(n);
+        let Some(list) = d.get(b"Annots") else { continue };
+        if let Obj::Ref(a, _) = list {
             annots.insert(*a);
         }
-    }) {
-        return changed("the signed revision has too many objects to compare");
+        for x in old.resolve(list).as_array().unwrap_or_default() {
+            if let Obj::Ref(a, _) = x {
+                shown.insert(*a);
+            }
+            if shown.len() > MAX_COMPARED {
+                return changed(MANY);
+            }
+            // What the annotation draws, but for the field above it, which leads back here.
+            let mut d = old.resolve(x).as_dict().cloned().unwrap_or_default();
+            for _ in 0..=MAX_DEPTH {
+                d.0.iter().filter(|(k, _)| !matches!(k.as_slice(), b"Parent" | b"P" | b"Kids")).for_each(|(_, v)| refs_of(v, &mut starts));
+                let Some(Obj::Ref(p, _)) = d.get(b"Parent") else { break };
+                shown.insert(*p);
+                d = old.resolve(&Obj::Ref(*p, 0)).as_dict().cloned().unwrap_or_default();
+            }
+        }
     }
-    // Everything the signed revision points to, to find what it pointed at before it existed.
+    let mut seen = Walk::new();
+    let ok = seen.run(&old, starts, &mut |n, o, out| match plain_dict(o) {
+        // The annotations of a page are those above.
+        Some(d) if pages.contains(&n) => d.0.iter().filter(|(k, _)| k != b"Annots").for_each(|(_, v)| refs_of(v, out)),
+        _ => drawn_refs(o, out),
+    });
+    // The pages are there by the page tree, and judged as pages; being also something they
+    // draw does not matter, since what may change in them is nothing that can be drawn.
+    if !ok {
+        return changed(MANY);
+    }
+    // Everything the signed revision points to: how many times, and what it pointed at before
+    // it existed.
     let mut all = Walk::new();
+    let mut uses = std::collections::HashMap::new();
     let mut starts = vec![];
     for k in [&b"Root"[..], b"Info"] {
         if let Some(x) = old.trailer.get(k) {
             refs_of(x, &mut starts);
         }
     }
-    if !all.run(&old, starts, &|_, _| false, &mut |_, _| {}) {
-        return changed("the signed revision has too many objects to compare");
+    let ok = all.run(&old, starts, &mut |_, o, out| {
+        let from = out.len();
+        refs_of(o, out);
+        for n in &out[from..] {
+            *uses.entry(*n).or_insert(0) += 1;
+        }
+    });
+    if !ok {
+        return changed(MANY);
     }
     // The signature fields not signed yet.
     let mut unsigned = HashSet::new();
@@ -775,7 +878,10 @@ pub fn after(b: &[u8], end: usize) -> After {
     let j = Judge {
         old: &old,
         new: &new,
-        reach: seen.seen,
+        drawn: seen.seen,
+        pages,
+        shown,
+        uses,
         section,
         old_xrefs: old.chain.iter().copied().collect(),
         root: ref_num(old.trailer.get(b"Root")),
@@ -790,6 +896,7 @@ pub fn after(b: &[u8], end: usize) -> After {
         annots,
         unsigned,
     };
+    // Whatever the update has, there is one: it cannot end up as nothing.
     let mut r = After::Nothing;
     if new.trailer.get(b"Info") != old.trailer.get(b"Info") {
         r = After::Other;
@@ -803,7 +910,10 @@ pub fn after(b: &[u8], end: usize) -> After {
     for n in numbers {
         let (o, w) = (old.get(n), new.get(n));
         let v = match (o, w) {
-            (None, None) => After::Nothing,
+            (None, None) if new.offset(n).is_none() && !new.compressed(n) => After::Nothing,
+            // Not read here, but perhaps by others.
+            (None, None) if all.missing.contains(&n) => changed(format!("object {n}, which the signed revision pointed at, is defined now")),
+            (None, None) => After::Other,
             (None, Some(_)) if n < size && n > 0 => changed(format!("object {n} was free and is used now")),
             (None, Some(_)) if all.missing.contains(&n) => changed(format!("object {n}, which the signed revision pointed at, is defined now")),
             (None, Some(w)) => {
@@ -813,7 +923,7 @@ pub fn after(b: &[u8], end: usize) -> After {
                 }
                 After::Nothing
             }
-            (Some(_), None) if old.offset(n).is_some_and(|x| j.old_xrefs.contains(&x)) => After::Nothing,
+            (Some(_), None) if j.old_xref(n) => After::Nothing,
             (Some(_), None) => changed(format!("object {n} was removed")),
             (Some(o), Some(w)) => {
                 if o != w {
@@ -831,11 +941,18 @@ pub fn after(b: &[u8], end: usize) -> After {
     if !added.is_empty() {
         let mut used = Walk::new();
         let starts: Vec<u32> = starts.into_iter().filter(|n| j.is_new(*n)).collect();
-        let ok = used.run(&new, starts, &|n, _| !j.is_new(n), &mut |_, _| {});
+        let ok = used.run(&new, starts, &mut |n, o, out| {
+            if j.is_new(n) {
+                refs_of(o, out);
+            }
+        });
         // Only new objects are followed: what they point to in the signed revision is as it was.
         if !ok || added.iter().any(|n| !used.seen.contains(n)) {
             r.join(After::Other);
         }
+    }
+    if r == After::Nothing {
+        r = After::Other;
     }
     r
 }
@@ -862,7 +979,8 @@ pub fn unseen(b: &[u8]) -> Vec<Unseen> {
     if cat.get(b"OCProperties").is_some() {
         found.insert(Unseen::Layers);
     }
-    if cat.get(b"OpenAction").is_some() || cat.get(b"AA").is_some() {
+    let names = cat.get(b"Names").map(|x| f.resolve(x).clone());
+    if cat.get(b"OpenAction").is_some() || cat.get(b"AA").is_some() || names.as_ref().and_then(Obj::as_dict).is_some_and(|d| d.get(b"JavaScript").is_some()) {
         found.insert(Unseen::Actions);
     }
     if cat.get(b"AcroForm").map(|x| f.resolve(x).clone()).as_ref().and_then(Obj::as_dict).is_some_and(|d| d.get(b"XFA").is_some()) {
@@ -871,7 +989,7 @@ pub fn unseen(b: &[u8]) -> Vec<Unseen> {
     let mut stack: Vec<Obj> = cat.get(b"Pages").cloned().into_iter().collect();
     let mut seen = HashSet::new();
     while let Some(x) = stack.pop() {
-        if seen.len() > MAX_VISITS {
+        if seen.len() > MAX_COMPARED {
             break;
         }
         if let Obj::Ref(n, _) = x {
@@ -889,12 +1007,17 @@ pub fn unseen(b: &[u8]) -> Vec<Unseen> {
             found.insert(Unseen::Actions);
         }
         let Some(Obj::Array(annots)) = d.get(b"Annots").map(|a| f.resolve(a).clone()) else { continue };
-        for a in annots.iter().take(MAX_VISITS) {
+        for a in annots.iter().take(MAX_COMPARED) {
             let a = f.resolve(a).clone();
             let Some(a) = a.as_dict() else { continue };
-            let hidden = a.get(b"F").and_then(Obj::as_i64).is_some_and(|f| f & (2 | 32) != 0);
-            if a.get(b"AP").is_some() && !hidden && !zero_area(a.get(b"Rect")) {
+            // Some readers draw their own when there is no /AP: only links and the windows of
+            // comments have nothing to show.
+            let plain = a.get(b"AP").is_none() && matches!(name_of(a, b"Subtype"), Some(b"Link" | b"Popup"));
+            if !plain && !hidden(a) && !zero_area(a.get(b"Rect")) {
                 found.insert(Unseen::Annotations);
+            }
+            if a.get(b"AA").is_some() {
+                found.insert(Unseen::Actions);
             }
         }
     }

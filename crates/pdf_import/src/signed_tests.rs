@@ -439,3 +439,67 @@ fn what_is_not_drawn_here_is_told_before_signing() {
     assert_eq!(unseen(&b), [Unseen::Annotations, Unseen::Layers, Unseen::Xfa, Unseen::Actions]);
     assert!(unseen(b"%PDF-1.7 junk").is_empty());
 }
+
+#[test]
+fn an_object_with_two_roles_gets_no_exemption() {
+    let c = content("", PAY);
+    let mut bad = vec![];
+    let mut check = |what: &'static str, a: After| {
+        if !is_changed(a.clone()) {
+            bad.push((what, a));
+        }
+    };
+    let courier = "<</Type/Font/Subtype/Type1/BaseFont/Courier>>";
+    // The resources say they are a signature, and their font is the information dictionary.
+    check("signature resources", tampered(&[CATALOG, PAGES, PAGE, &c, "<<>>", "<</Type/Sig/Font<</F1 7 0 R>>>>", FONT], "/Root 1 0 R/Info 7 0 R", &|_, _| vec![(7, courier.into())]));
+    check("signature reference", tampered(&[CATALOG, PAGES, PAGE, &c, "<<>>", "<</Type/Sig/Font 8 0 R>>", FONT, "<</Type/Sig/Reference 7 0 R>>"], "/Root 1 0 R/Info 7 0 R", &|_, _| vec![(7, courier.into())]));
+    // An unsigned signature field that is also the list of images of the page.
+    let field = "<</FT/Sig/T(a)/Rect[0 0 0 0]>>";
+    check("field as images", tampered(&["<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[8 0 R]>>>>", PAGES, PAGE, &c, "<<>>", "<</Font<</F1 7 0 R>>/XObject 8 0 R>>", FONT, field], "/Root 1 0 R", &|_, s| {
+        vec![
+            (8, format!("<</FT/Sig/T(a)/Rect[0 0 0 0]/V {s} 0 R/AP {} 0 R>>", s + 1)),
+            (s, "<</Type/Sig/Contents<00>/ByteRange[0 0 0 0]>>".into()),
+            (s + 1, content("/Type/XObject/Subtype/Form/BBox[0 0 240 30]", "(Pago: 900 EUR)")),
+        ]
+    }));
+    // The tab order of a page that is also its list of colour spaces.
+    let page = "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Tabs/DeviceGray>>";
+    check("tabs as colour", tampered(&[CATALOG, PAGES, page, &c, "<<>>", "<</Font<</F1 7 0 R>>/ColorSpace 3 0 R>>", FONT], "/Root 1 0 R", &|b, _| vec![(3, page_with(b, &[], true).replace("DeviceGray", "DeviceRGB"))]));
+    // The action run on opening is also the security store, or the information.
+    let js = "<</S/JavaScript/JS(app.alert\\(1\\))>>";
+    check("action as store", tampered(&["<</Type/Catalog/Pages 2 0 R/OpenAction 8 0 R/DSS 8 0 R>>", PAGES, PAGE, &c, "<<>>", RESOURCES, FONT, "<<>>"], "/Root 1 0 R", &|_, _| vec![(8, js.into())]));
+    check("names as information", tampered(&["<</Type/Catalog/Pages 2 0 R/Names 8 0 R>>", PAGES, PAGE, &c, "<<>>", RESOURCES, FONT, "<<>>"], "/Root 1 0 R/Info 8 0 R", &|_, _| vec![(8, format!("<</JavaScript<</Names[(a){js}]>>>>"))]));
+    // Widgets that are not seen on the screen but are printed, or that run something.
+    let sig = "<</Type/Sig/Contents<00>/ByteRange[0 0 0 0]>>";
+    for (what, more) in [("printed", "/Rect[60 690 300 720]/F 36"), ("toggled", "/Rect[60 690 300 720]/F 288"), ("with actions", "/Rect[0 0 0 0]/F 132/AA<</PO<</S/JavaScript/JS(1)>>>>")] {
+        check(what, tampered(&[CATALOG, PAGES, PAGE, &c, "<<>>", RESOURCES, FONT], "/Root 1 0 R", &|b, s| {
+            vec![(3, page_with(b, &[s.to_string()], true)), (s, format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(x){more}/V {} 0 R>>", s + 1)), (s + 1, sig.into())]
+        }));
+    }
+    assert!(bad.is_empty(), "{bad:?}");
+}
+
+#[test]
+fn certified_documents_and_security_stores_are_not_changes() {
+    // A certifying signature refers to the catalog: another signature is still one more.
+    let c = content("", PAY);
+    let certified = "<</Type/Sig/Contents<00>/ByteRange[0 0 0 0]/Reference[<</Type/SigRef/TransformMethod/DocMDP/Data 1 0 R>>]>>";
+    let widget = "<</Type/Annot/Subtype/Widget/FT/Sig/T(c)/Rect[0 0 0 0]/F 132/P 3 0 R/V 9 0 R>>";
+    let objs = ["<</Type/Catalog/Pages 2 0 R/Perms<</DocMDP 9 0 R>>/AcroForm<</Fields[8 0 R]/SigFlags 3>>>>", PAGES, "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots[8 0 R]>>", &c, "<<>>", RESOURCES, FONT, widget, certified];
+    let base = assemble(&objs.iter().map(|o| o.as_bytes().to_vec()).collect::<Vec<_>>(), "/Root 1 0 R");
+    let b = sign(&base);
+    assert_eq!(after(&b, base.len()), After::Signatures);
+    // The certificates and revocation lists other programs add: nothing shown, but added.
+    let cat = File::open(b.clone(), None).unwrap().catalog();
+    let mut cat = cat.clone();
+    let size = File::open(b.clone(), None).unwrap().trailer.get(b"Size").and_then(Obj::as_i64).unwrap() as u32;
+    cat.insert(b"DSS", Obj::Ref(size, 0));
+    let mut v = vec![];
+    write(&Obj::Dict(cat), &mut v).unwrap();
+    let x = update(&b, &[(1, std::str::from_utf8(&v).unwrap()), (size, "<</Certs[]>>")]);
+    assert_eq!(after(&x, b.len()), After::Other);
+    // An empty field that was there gets its signature.
+    let objs = ["<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[8 0 R]/SigFlags 1>>>>", PAGES, "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots[8 0 R]>>", &c, "<<>>", RESOURCES, FONT, "<</Type/Annot/Subtype/Widget/FT/Sig/T(c)/Rect[60 600 300 700]/P 3 0 R>>"];
+    let sig = |s: u32| vec![(8, format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(c)/Rect[60 600 300 700]/P 3 0 R/V {s} 0 R>>")), (s, "<</Type/Sig/Contents<00>/ByteRange[0 0 0 0]>>".to_string())];
+    assert_eq!(tampered(&objs, "/Root 1 0 R", &|_, s| sig(s)), After::Signatures);
+}
