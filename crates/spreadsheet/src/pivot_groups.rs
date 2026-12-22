@@ -3,6 +3,7 @@
 use super::{Definition, Item, MAX_FIELDS};
 use crate::Workbook;
 use ooxml::groups::{Steps, Unit};
+pub(crate) use ooxml::groups::MAX_IN_ALL;
 use ooxml::tree::escape;
 use ooxml::xml::Node;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -24,6 +25,14 @@ pub struct Extra {
     /// The field they are over: a column, or another one of these before it.
     pub base: usize,
     pub by: By,
+}
+/// Groups over other groups, as deep as this.
+const MAX_LEVELS: usize = 16;
+const TOO_MANY: &str = "Saldrían demasiados grupos: elige tramos más grandes";
+/// Takes `n` groups from those that can still be made.
+fn take(room: &mut usize, n: usize) -> Result<(), String> {
+    *room = room.checked_sub(n).ok_or(TOO_MANY)?;
+    Ok(())
 }
 /// Names of the fields of dates.
 const UNIT_NAMES: [(Unit, &str); 7] = [
@@ -55,19 +64,20 @@ impl Definition {
             None => self.grouped.get(&field),
         }
     }
-    /// The column a field takes its items from; none of them if it is wrong.
+    /// The column a field takes its items from; none of them if it is wrong, or too deep.
     pub fn column(&self, mut field: usize) -> usize {
-        while let Some(k) = field.checked_sub(self.width()) {
+        for _ in 0..=MAX_LEVELS {
+            let Some(k) = field.checked_sub(self.width()) else { return field };
             match self.extra.get(k) {
                 Some(x) if x.base < field => field = x.base,
                 _ => return usize::MAX,
             }
         }
-        field
+        usize::MAX
     }
     /// Its groups can be computed.
     pub(crate) fn sound(&self) -> bool {
-        self.grouped.iter().all(|(c, by)| *c < self.width() && matches!(by, By::Steps { .. })) && (self.width()..self.len()).all(|f| self.column(f) < self.width())
+        (self.extra.is_empty() || self.len() <= MAX_FIELDS as usize) && self.grouped.iter().all(|(c, by)| *c < self.width() && matches!(by, By::Steps { .. })) && (self.width()..self.len()).all(|f| self.column(f) < self.width())
     }
     /// The units a column of dates is grouped by.
     pub fn units(&self, column: usize) -> BTreeSet<Unit> {
@@ -246,11 +256,12 @@ fn steps(by: &By, raw: &[Item], f1904: bool) -> Result<Steps, String> {
     if unit.is_some() && (min < 0. || max >= 2_958_466.) {
         return Err("Un campo agrupado por fechas tiene números que no son fechas".into());
     }
-    Steps::new(*unit, a, b, end.is_none(), *step, whole, f1904).ok_or_else(|| "Saldrían demasiados grupos: elige tramos más grandes".into())
+    Steps::new(*unit, a, b, end.is_none(), *step, whole, f1904).ok_or_else(|| TOO_MANY.into())
 }
 
-/// The items of a field, sorted, and which one of them each item of its column is.
-pub(super) fn arrange(d: &Definition, field: usize, raw: &[Item], f1904: bool) -> Result<(Vec<Item>, Vec<u32>), String> {
+/// The items of a field, sorted, and which one of them each item of its column is. `room` are the
+/// groups that can still be made.
+pub(super) fn arrange(d: &Definition, field: usize, raw: &[Item], f1904: bool, room: &mut usize) -> Result<(Vec<Item>, Vec<u32>), String> {
     let sorted = |v: &[Item]| {
         let mut idx: Vec<u32> = (0..v.len() as u32).collect();
         idx.sort_by(|a, b| v[*a as usize].compare(&v[*b as usize]));
@@ -262,6 +273,7 @@ pub(super) fn arrange(d: &Definition, field: usize, raw: &[Item], f1904: bool) -
         None => Ok(sorted(raw)),
         Some(by @ By::Steps { start, .. }) => {
             let s = steps(by, raw, f1904)?;
+            take(room, s.len())?;
             let mut items: Vec<Item> = s.names().into_iter().enumerate().map(|(i, t)| Item::Group(i as u32, t)).collect();
             // Nothing is before a start that is where the data starts: the place is of the blanks.
             if start.is_none() && raw.contains(&Item::Empty) {
@@ -271,7 +283,8 @@ pub(super) fn arrange(d: &Definition, field: usize, raw: &[Item], f1904: bool) -
         }
         Some(By::Names(of)) => {
             let base = d.extra.get(field - d.width()).map_or(usize::MAX, |x| x.base);
-            let (list, first) = arrange(d, base, raw, f1904)?;
+            take(room, raw.len())?;
+            let (list, first) = arrange(d, base, raw, f1904, room)?;
             // The different ones, as they come.
             let mut seen: HashMap<String, u32> = HashMap::new();
             let mut names = vec![];
@@ -350,6 +363,9 @@ pub(crate) fn group_xml(d: &Definition, field: usize, shared: &[Item], calc: &su
 pub(crate) fn read_groups(d: &mut Definition, fields: &[&Node], mut shared: Vec<Vec<Item>>, f1904: bool) -> Result<Vec<Vec<Item>>, &'static str> {
     const ODD: &str = "tiene unos grupos que no se entienden";
     let w = d.width();
+    if fields.len() > w && fields.len() > MAX_FIELDS as usize {
+        return Err(ODD);
+    }
     for (f, node) in fields.iter().enumerate() {
         let of = node.child("fieldGroup").filter(|g| g.child("groupItems").is_some());
         let Some(g) = of else {
@@ -380,7 +396,7 @@ pub(crate) fn read_groups(d: &mut Definition, fields: &[&Node], mut shared: Vec<
             let raw = shared.get(base).ok_or(ODD)?;
             let whole = !raw.iter().any(|x| matches!(x, Item::Num(v) if v.fract() != 0.));
             // Their names here, by their place there: the file may be in another language.
-            let known = start.zip(end).and_then(|(a, b)| Steps::new(unit, a, b, auto("autoEnd"), step, whole, f1904)).map(|s| s.names()).filter(|n| n.len() == nodes.len() && unit != Some(Unit::Years));
+            let known = start.zip(end).and_then(|(a, b)| Steps::new(unit, a, b, auto("autoEnd"), step, whole, f1904)).filter(|s| s.len() == nodes.len() && unit != Some(Unit::Years)).map(|s| s.names());
             let named = |(i, x): (usize, Item)| {
                 let text = known.as_ref().map_or_else(|| x.text(), |k| k[i].clone());
                 let blank = i == 0 && auto("autoStart") && !x.text().starts_with('<');
@@ -391,7 +407,7 @@ pub(crate) fn read_groups(d: &mut Definition, fields: &[&Node], mut shared: Vec<
         } else {
             let x = g.child("discretePr").ok_or(ODD)?;
             // Only over a field before it.
-            if f < w || base >= f {
+            if f < w || base >= f || base >= w && d.column(base) >= w {
                 return Err(ODD);
             }
             let items: Vec<Item> = texts().collect();
@@ -414,6 +430,9 @@ pub(crate) fn read_groups(d: &mut Definition, fields: &[&Node], mut shared: Vec<
             shared[f] = items;
         } else {
             d.extra.push(Extra { name: node.attr("name").unwrap_or("").trim().to_string(), base, by });
+            if d.column(f) >= w {
+                return Err(ODD);
+            }
             shared.push(items);
         }
     }

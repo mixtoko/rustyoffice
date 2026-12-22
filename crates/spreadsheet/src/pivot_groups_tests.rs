@@ -313,3 +313,84 @@ fn groups_for_other_apps() {
     make("span_page", &|_, d| (d.rows, d.filters) = (vec![1], vec![0]), true);
     make("span_groups", &|l, d| d.group_dates(l, 0, &units(&all), None, None, 1.).unwrap(), true);
 }
+
+/// The cache of a table by years, with those fields after its own.
+fn with_fields(b: &[u8], more: &str) -> Package {
+    let mut q = Package::from_bytes(b.to_vec()).unwrap();
+    let t = part(&mut q, CACHE).replace("</cacheFields>", &format!("{more}</cacheFields>"));
+    q.set(CACHE, t.into_bytes());
+    q
+}
+fn chain(from: usize, n: usize) -> String {
+    let one = |f: usize| format!("<cacheField name=\"g{f}\" numFmtId=\"0\" databaseField=\"0\"><fieldGroup base=\"{}\"><discretePr count=\"1\"><x v=\"0\"/></discretePr><groupItems count=\"1\"><s v=\"a\"/></groupItems></fieldGroup></cacheField>", f - 1);
+    (from..from + n).map(one).collect()
+}
+
+/// Groups over groups over groups, as deep as a file likes.
+#[test]
+fn long_chains_of_groups() {
+    let (mut l, mut e) = workbook(&["Zona;N;C", "a;1;a"]);
+    let mut d = def("A1:C2");
+    d.values[0].0 = 1;
+    e.create_pivot(&mut l, &d, Target::Cell(0, 0, 5)).unwrap();
+    // With a slicer the table is read on opening the file.
+    e.insert_slicers(&mut l, &Of::Pivot { sheet: 0, pivot: 0, fields: vec![0] }).unwrap();
+    let b = e.bytes(&l).unwrap();
+    for (n, fine) in [(15usize, true), (17, false), (2_000, false), (50_000, false)] {
+        // The first one is over the zones.
+        let first = chain(1, 1).replace("g1", "g3");
+        let t = std::time::Instant::now();
+        let mut q = with_fields(&b, &(first + &chain(4, n - 1)));
+        let mut m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut f = Editor::from_package(q).unwrap();
+        let r = f.read_pivot(&m, 0, 0);
+        assert_eq!(r.is_ok(), fine, "{n}: {:?}", r.err());
+        assert_eq!(f.refresh_pivot(&mut m, 0, 0).is_ok(), fine);
+        assert!(t.elapsed().as_secs() < 10, "{n}: {:?}", t.elapsed());
+    }
+    // The same without a file.
+    for k in 0..50_000 {
+        d.extra.push(Extra { name: format!("g{k}"), base: if k == 0 { 0 } else { d.width() + k - 1 }, by: By::Names(BTreeMap::new()) });
+    }
+    d.rows = vec![d.width() + 49_999];
+    let t = std::time::Instant::now();
+    assert!(compute(&l, &d).is_err() && e.change_pivot(&mut l, 0, 0, &d).is_err());
+    assert!(!d.in_groups(1) && d.units(0).is_empty() && d.column(d.width() + 49_999) == usize::MAX);
+    assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+}
+
+/// A thousand columns, each of them in a hundred thousand groups.
+#[test]
+fn too_many_groups_in_all() {
+    let wide = |f: usize| (0..1000).map(|c| if f == 0 { format!("c{c}") } else { (f * 40_000).to_string() }).collect::<Vec<_>>().join(";");
+    let rows: Vec<String> = (0..3).map(wide).collect();
+    let (mut l, mut e) = workbook(&rows.iter().map(|s| s.as_str()).collect::<Vec<_>>());
+    let d = def("A1:ALL3");
+    e.create_pivot(&mut l, &d, Target::NewSheet).unwrap();
+    let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+    let shared = "<sharedItems containsSemiMixedTypes=\"0\" containsString=\"0\" containsNumber=\"1\" containsInteger=\"1\" minValue=\"40000\" maxValue=\"80000\" count=\"2\"><n v=\"40000\"/><n v=\"80000\"/></sharedItems>";
+    let mut k = 0;
+    let mut t = String::new();
+    for x in part(&mut q, CACHE).split_inclusive("<sharedItems/>") {
+        t += &x.replace("<sharedItems/>", &format!("{shared}<fieldGroup base=\"{}\"><rangePr autoStart=\"0\" autoEnd=\"0\" startNum=\"1\" endNum=\"99999\" groupInterval=\"1\"/><groupItems count=\"1\"><s v=\"x\"/></groupItems></fieldGroup>", k + 1));
+        k += 1;
+    }
+    assert!(k > 990, "{k}");
+    q.set(CACHE, t.into_bytes());
+    let mut m = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut f = Editor::from_package(q).unwrap();
+    let t = std::time::Instant::now();
+    let d = f.read_pivot(&m, 1, 0).unwrap();
+    assert!(d.grouped.len() > 990);
+    assert!(compute(&m, &d).unwrap_err().contains("demasiados grupos"));
+    assert!(f.refresh_pivot(&mut m, 1, 0).unwrap_err().contains("demasiados grupos"));
+    // By hand, over a column of many items.
+    let rows: Vec<String> = std::iter::once("a;b".to_string()).chain((0..20_000).map(|k| format!("t{k};1"))).collect();
+    let (l, _) = workbook(&rows.iter().map(|s| s.as_str()).collect::<Vec<_>>());
+    let mut d = def("A1:B20001");
+    d.values[0].0 = 1;
+    d.extra = (0..900).map(|k| Extra { name: format!("g{k}"), base: 0, by: By::Names(BTreeMap::new()) }).collect();
+    assert!(compute(&l, &d).unwrap_err().contains("demasiados grupos"));
+    println!("{:?}", t.elapsed());
+    assert!(t.elapsed().as_secs() < 10, "{:?}", t.elapsed());
+}

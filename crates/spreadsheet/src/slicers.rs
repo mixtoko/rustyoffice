@@ -297,6 +297,8 @@ pub(crate) fn resolve(q: &mut Package, workbook: &str, l: &mut Workbook, parts: 
         }
     }
     // Numbers of the fields of pivot tables, as their column shows them.
+    // Each slicer of a field in groups has all of them: not without end.
+    let mut room = crate::pivot::MAX_IN_ALL;
     let mut known: HashMap<String, Option<(crate::pivot::Definition, String)>> = HashMap::new();
     for i in 0..l.sheets.len() {
         for o in 0..l.sheets[i].objects.len() {
@@ -322,9 +324,10 @@ pub(crate) fn resolve(q: &mut Package, workbook: &str, l: &mut Workbook, parts: 
                     }
                 }
             }
-            if s.time.is_none() && d.by(c).is_some() {
+            if s.time.is_none() && d.by(c).is_some() && room > 0 {
                 // In the order of the groups and by their names here.
                 items = s.of_items(&crate::pivot::items_with_data(l, d, c).into_iter().map(|x| (x.0, x.1 == Some(true))).collect::<Vec<_>>(), d.hidden.get(&c));
+                room = room.saturating_sub(items.len());
             }
             l.name_items(d, c, &list, &mut items);
             if let Content::Slicer(x) = &mut Arc::make_mut(&mut l.sheets[i]).objects[o].content {
