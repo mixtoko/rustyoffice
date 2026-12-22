@@ -18,6 +18,8 @@ pub(crate) struct Piece {
     pub notes: Vec<usize>,
     /// A floating object: in the body it does not take height.
     floating: bool,
+    /// What its last line does not need at the end of a page.
+    lead: f32,
 }
 #[derive(Clone, Copy)]
 struct Excluded {
@@ -454,7 +456,7 @@ impl<'a> Engine<'a> {
         let (before, after) = (before + room.0, after + room.1);
         for (k, l) in ls.into_iter().enumerate() {
             let (a, d) = (if k == 0 { before } else { 0. }, if k + 1 == n { after } else { 0. });
-            let mut z = Piece { height: a + l.height + d, notes: l.notes, ..Default::default() };
+            let mut z = Piece { height: a + l.height + d, lead: l.lead, notes: l.notes, ..Default::default() };
             decorations(p, &mut z.d.cmds, 0., a, w, l.height, k == 0 && su, k + 1 == n && sd);
             z.d.put(l.d, 0., a);
             for o in &l.floats {
@@ -837,7 +839,7 @@ impl<'a> Engine<'a> {
                 }
                 // A huge note may continue on the next page.
                 let count = h.min((self.floor - self.ceiling) * 0.5);
-                if yy + l.height > self.background() - notes_height - count + 0.1 {
+                if yy + l.height - l.lead > self.background() - notes_height - count + 0.1 {
                     break;
                 }
                 notes_height += count;
@@ -955,7 +957,8 @@ impl<'a> Engine<'a> {
                 // one is not needed.
                 let all = v.len() < 3 || v.len() == 3 && current.prop.widow_control;
                 let under = if all { spaces(current, ant, None, self.doc.add_spacing).1 } else { 0. };
-                return h + v.iter().take(if all { 3 } else { 2 }).map(|z| z.height).sum::<f32>() - under;
+                let n = if all { 3 } else { 2 }.min(v.len());
+                return h + v[..n].iter().map(|z| z.height).sum::<f32>() - under - v[n - 1].lead;
             }
             h += v.iter().map(|z| z.height).sum::<f32>();
         }

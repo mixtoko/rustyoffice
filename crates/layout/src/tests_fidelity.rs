@@ -382,3 +382,29 @@ fn a_table_keeps_the_room_around_it() {
     };
     assert_eq!((moved([6., 9.], true), moved([6., 9.], false), moved([3., 4.], false)), ([6., 15.], [1., 5.], [0., 0.]));
 }
+
+/// What a line spacing of more than one adds goes under the text: the last line of a page does
+/// not need it.
+#[test]
+fn the_last_line_of_a_page_does_not_need_its_spacing() {
+    let lines = |n: usize| {
+        let mut v = vec![];
+        for _ in 0..n {
+            let mut a = para("x");
+            a.prop.line_spacing = LineRule::Multiple(2.);
+            v.push(Block::Paragraph(a));
+        }
+        doc(v)
+    };
+    let mut d = lines(4);
+    let p = build(&d);
+    let y: Vec<f32> = p[0].texts.iter().map(|t| t.y).collect();
+    let step = y[1] - y[0];
+    assert!(((step * 20.) - (step * 20.).round()).abs() < 0.01, "whole twips: {step}");
+    // Room for three lines and the text of the fourth.
+    let s = &mut d.sections[0];
+    s.height = s.margin[0] + s.margin[2] + step * 3.6;
+    assert_eq!(build(&d).len(), 1);
+    d.sections[0].height -= step * 0.2;
+    assert_eq!(build(&d).len(), 2);
+}

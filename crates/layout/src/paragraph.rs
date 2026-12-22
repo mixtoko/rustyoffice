@@ -50,6 +50,9 @@ pub(crate) struct Line {
     pub floats: Vec<Arc<Object>>,
     /// Baseline, from the top of the line.
     pub base: f32,
+    /// What a line spacing of more than one adds under the text: the last line of a page does not
+    /// need it.
+    pub lead: f32,
 }
 
 pub fn letter_space(f: &Arc<Shape>, e: f32) -> Arc<Shape> {
@@ -573,7 +576,8 @@ impl Engine<'_> {
             }
             _ => line_height(&pr.line_spacing, asc, desc),
         };
-        let mut l = Line { height, brk, base, ..Default::default() };
+        let lead = if matches!(pr.line_spacing, LineRule::Multiple(m) if m > 1.) { (height - asc - desc).max(0.) } else { 0. };
+        let mut l = Line { height, brk, base, lead, ..Default::default() };
         let mut shift = moves;
         let mut changed = false;
         let nothing = {
@@ -835,7 +839,8 @@ fn line_height(i: &LineRule, asc: f32, desc: f32) -> (f32, f32) {
     let n = asc + desc;
     match i {
         LineRule::Multiple(m) => {
-            let h = n * m;
+            // In whole twips, as LibreOffice: a page of lines would add up to more than a point.
+            let h = ((n * 20.).round() * m + 0.01).floor() / 20.;
             // What is added goes under the text; what is taken off, from above.
             (h, if *m >= 1. { asc } else { h - desc * m })
         }
