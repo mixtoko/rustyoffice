@@ -196,6 +196,10 @@ fn the_chart_of_a_sheet() {
     no_note(&b);
     assert_eq!(drawings(&mut b)[0].series().count(), 2, "nothing until it is accepted");
     act(&mut b, Act::Choose(TAB, 3));
+    write(&mut b, A_TURN, "91");
+    act(&mut b, Act::Choose(AXIS, 1));
+    assert!(dialog(&b).note.is_some());
+    write(&mut b, A_TURN, "-45");
     act(&mut b, Act::Choose(AXIS, 1));
     write(&mut b, A_MAX, "10");
     write(&mut b, A_MIN, "20");
@@ -212,6 +216,7 @@ fn the_chart_of_a_sheet() {
     let g = drawings(&mut b).remove(0);
     let s: Vec<&Series> = g.series().collect();
     assert_eq!((s.len(), s[0].name.as_str(), g.y.max, g.y.min), (3, "ene", Some(10.), Some(-1.5)));
+    assert_eq!((g.x.turn, g.y.turn), (Some(-45.), None));
     assert!(s[0].trends[0].equation && s[0].errors[0].size == ErrorSize::Percent(10.));
     // Its cells still move it, and one step undoes everything.
     act(&mut b, Act::Open(Open::Chart));

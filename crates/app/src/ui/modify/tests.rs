@@ -452,7 +452,7 @@ fn excel_default_password_opens_without_asking() {
 }
 
 fn wait_disk(b: &mut Bench) {
-    b.app.common.recovery.storage.as_mut().unwrap().wait(std::time::Duration::from_secs(20));
+    b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(std::time::Duration::from_secs(20));
 }
 fn tick(b: &mut Bench) {
     b.app.common.recovery.activity = None;

@@ -3834,7 +3834,17 @@ Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PD
 Rellenar el formulario del PDF…	Emplena el formulari del PDF…
 Formulario guardado en el PDF	Formulari desat al PDF
 Guardando el formulario…	S'està desant el formulari…
-Guardar en el PDF	Desa al PDF
+Guardar en este PDF	Desa en aquest PDF
+Copia guardada en «{}»	Còpia desada a «{}»
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Aquest PDF és només de lectura o és en una carpeta on no podeu escriure: es desa en una còpia.
+Está en {}	És a {}
+El PDF abierto sigue como estaba.	El PDF obert continua com estava.
+No hay nada que guardar: los campos están como en el PDF	No hi ha res per desar: els camps són com al PDF
+Se ha guardado «{}»	S'ha desat «{}»
+ese archivo está abierto en otra pestaña	aquest fitxer és obert en una altra pestanya
+una copia va en otro archivo	una còpia va en un altre fitxer
+ya existe {}	{} ja existeix
+{} relleno	{} emplenat
 Marcar	Marca
 No se puede rellenar: {}	No es pot emplenar: {}
 Quien firmó el PDF no permite cambiarlo	Qui va signar el PDF no permet canviar-lo

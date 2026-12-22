@@ -228,6 +228,8 @@ pub(super) struct State {
     pub pending: Option<(u64, Job)>,
     /// What waits for a print job to end.
     pub waiting: Option<super::printing::Waiting>,
+    /// The copy of a form that was just saved, to open it.
+    pub form_copy: Option<PathBuf>,
     next: u64,
     remembered: Option<Kept>,
     /// The last printer used.

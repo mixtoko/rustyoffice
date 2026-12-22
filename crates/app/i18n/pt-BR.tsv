@@ -1054,7 +1054,13 @@ El archivo ha cambiado: vuelve a abrirlo antes de rellenarlo	O arquivo mudou: ab
 Este PDF es un formulario: se rellena en Archivo > Rellenar el formulario del PDF…	Este PDF é um formulário: preencha-o em Arquivo > Preencher o formulário do PDF…
 Formulario guardado en el PDF	Formulário salvo no PDF
 Guardando el formulario…	Salvando o formulário…
-Guardar en el PDF	Salvar no PDF
+Guardar en este PDF	Salvar neste PDF
+Copia guardada en «{}»	Cópia salva em “{}”
+Este PDF es de solo lectura o está en una carpeta donde no puedes escribir: se guarda en una copia.	Este PDF é somente leitura ou está em uma pasta onde você não pode escrever: ele é salvo em uma cópia.
+No hay nada que guardar: los campos están como en el PDF	Não há nada para salvar: os campos estão como no PDF
+Se ha guardado «{}»	“{}” foi salvo
+ese archivo está abierto en otra pestaña	esse arquivo está aberto em outra guia
+una copia va en otro archivo	uma cópia vai para outro arquivo
 Un PDF con contraseña no se puede rellenar todavía	Um PDF com senha ainda não pode ser preenchido
 el archivo ha cambiado mientras se rellenaba	o arquivo mudou enquanto era preenchido
 Tiene también un formulario XFA, que se quita al guardar porque se quedaría con los valores de antes.	Tem também um formulário XFA, que é removido ao salvar porque ficaria com os valores anteriores.

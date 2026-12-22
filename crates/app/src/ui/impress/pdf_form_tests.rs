@@ -37,7 +37,7 @@ fn a_form_is_offered_and_filled_in_with_the_keyboard() {
     b.app.make(Action::Dialog(Act::Choose(FIRST + 2, 0)));
     b.app.make(Action::Dialog(Act::Choose(FIRST + 3, 3)));
     b.paint();
-    b.app.make(Action::Dialog(Act::Accept));
+    b.app.make(Action::Dialog(Act::Button(HERE)));
     assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
     b.wait_for(|e| matches!(e, Event::PdfForm(..)));
     assert_eq!(b.app.tabs[0].note.as_deref(), Some("Formulario guardado en el PDF"));
@@ -63,11 +63,11 @@ fn what_cannot_be_saved_comes_back() {
     ask(&mut b);
     // Longer than the field takes.
     typed(&mut b, &"x".repeat(60));
-    b.app.make(Action::Dialog(Act::Accept));
+    b.app.make(Action::Dialog(Act::Button(HERE)));
     let note = b.app.dialog.as_ref().and_then(|d| d.note.clone());
     assert!(note.as_deref().is_some_and(|n| n.contains("40")), "{note:?}");
     b.app.dialog.as_mut().unwrap().set(FIRST, "Grace");
-    b.app.make(Action::Dialog(Act::Accept));
+    b.app.make(Action::Dialog(Act::Button(HERE)));
     assert!(b.app.dialog.is_none());
     // Another program writes the file before it is saved.
     std::fs::write(&p, b"%PDF-other").unwrap();
@@ -110,7 +110,7 @@ fn many_fields_go_by_pages() {
     let d = b.app.dialog.as_ref().unwrap();
     assert_eq!((d.text(FIRST), d.text(FIRST + 1)), ("one", "a b a b a b a b a b a b a b a b a b a b "));
     // This one has no table of its objects: it is not written.
-    b.app.make(Action::Dialog(Act::Accept));
+    b.app.make(Action::Dialog(Act::Button(HERE)));
     b.wait_for(|e| matches!(e, Event::PdfForm(..)));
     assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.is_some() && d.text(FIRST) == "one"));
 }
@@ -120,7 +120,7 @@ fn saving(name: &str) -> (testdir::TempDir, PathBuf, Bench) {
     let (d, p, mut b) = opened(name);
     ask(&mut b);
     b.app.dialog.as_mut().unwrap().set(FIRST, "Grace");
-    b.app.make(Action::Dialog(Act::Accept));
+    b.app.make(Action::Dialog(Act::Button(HERE)));
     assert!(b.app.dialog.is_none() && b.app.unsaved());
     (d, p, b)
 }
@@ -186,4 +186,181 @@ fn a_form_that_fails_while_closing_is_not_lost() {
     b.app.key(Key::Esc, Mods::default(), None);
     assert!(b.app.dialog.is_none() && !b.app.unsaved());
     assert_eq!(b.app.quit(), Some(WindowCommand::Quit));
+}
+
+/// Accepts the form: the name proposed for the copy, and its folder.
+fn asked(b: &mut Bench) -> (u64, PathBuf, String) {
+    b.app.key(Key::Enter, Mods::default(), None);
+    assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().and_then(|d| d.note.clone()));
+    let Some(WindowCommand::SaveAs { id, name, folder, purpose: SavePurpose::FormCopy, .. }) = b.app.show_command() else { panic!("asks where") };
+    // Only once.
+    assert!(b.app.show_command().is_none() && b.app.unsaved());
+    (id, folder.unwrap_or_default(), name)
+}
+fn answer(b: &mut Bench, id: u64, to: Option<PathBuf>) -> Option<WindowCommand> {
+    b.app.handle_event(SavePurpose::FormCopy.answer(id, to))
+}
+fn files(d: &Path) -> Vec<String> {
+    let mut v: Vec<_> = std::fs::read_dir(d).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn a_copy_is_the_first_choice_and_leaves_the_pdf_alone() {
+    let (d, p, mut b) = opened("pdf-form-copia");
+    let before = std::fs::read(&p).unwrap();
+    std::fs::write(d.path().join("form relleno.pdf"), b"another").unwrap();
+    ask(&mut b);
+    b.app.dialog.as_mut().unwrap().set(FIRST, "Grace");
+    b.app.make(Action::Dialog(Act::Toggle(FIRST + 1)));
+    let (id, folder, name) = asked(&mut b);
+    assert_eq!((folder.as_path(), name.as_str()), (p.parent().unwrap(), "form relleno (2).pdf"));
+    let to = folder.join(&name);
+    assert!(answer(&mut b, id, Some(to.clone())).is_none() && b.app.tabs[0].filling.is_busy());
+    assert!(saved(&mut b).is_none());
+    // The tab is still that of the original, that has not changed.
+    assert_eq!(std::fs::read(&p).unwrap(), before);
+    assert!(b.app.tabs.len() == 1 && b.app.tabs[0].path == p && b.app.tabs[0].id == id && !b.app.unsaved());
+    assert_eq!(name_in(&to), Value::Text("Grace".into()));
+    assert_eq!(files(d.path()), ["form relleno (2).pdf", "form relleno.pdf", "form.pdf"]);
+    // Filling in again starts where it was left.
+    let q = b.app.prompt.as_ref().expect("it says where it is");
+    assert!(q.text.contains(&name) && q.detail.contains(&*folder.to_string_lossy()) && q.buttons[0].0 == "Abrir");
+    b.paint();
+    b.app.reply(Action::Cancelled);
+    ask(&mut b);
+    let q = b.app.dialog.as_mut().unwrap();
+    assert_eq!(q.text(FIRST), "Grace");
+    q.set(FIRST, "Grace H.");
+    let (id, folder, name) = asked(&mut b);
+    // Without the extension, it gets it.
+    assert_eq!(name, "form relleno (3).pdf");
+    answer(&mut b, id, Some(folder.join("other")));
+    saved(&mut b);
+    let v: Vec<_> = read(&folder.join("other.pdf")).unwrap().fields.into_iter().take(2).map(|f| f.value).collect();
+    assert_eq!(v, [Value::Text("Grace H.".into()), Value::On(false)]);
+    b.app.reply(Action::PdfCopy);
+    b.wait();
+    assert!(b.app.tabs.len() == 2 && b.app.tabs[1].path == folder.join("other.pdf") && b.app.current == 1);
+    // What was typed for a PDF does not go in another one with its name.
+    b.app.choose(0);
+    std::fs::copy(folder.join("form relleno (2).pdf"), &p).unwrap();
+    b.app.reload();
+    b.wait();
+    ask(&mut b);
+    assert_eq!(b.app.dialog.as_ref().unwrap().text(FIRST), "Grace");
+}
+
+#[test]
+fn a_copy_that_is_not_saved_loses_nothing() {
+    use super::super::super::file::After;
+    let (d, p, mut b) = opened("pdf-form-copia-mal");
+    let before = std::fs::read(&p).unwrap();
+    std::fs::write(d.path().join("a.pdf"), b"another").unwrap();
+    ask(&mut b);
+    b.app.dialog.as_mut().unwrap().set(FIRST, "Grace");
+    let typed_again = |b: &mut Bench, why: &str| {
+        let d = b.app.dialog.as_ref().unwrap_or_else(|| panic!("{why}: it is shown again"));
+        assert!(d.text(FIRST) == "Grace" && d.note.as_ref().is_some_and(|n| n.contains(why)), "{why}: {:?}", d.note);
+        assert!(b.app.prompt.is_none());
+    };
+    // Without choosing a file; the PDF itself; one that is there, and nobody said to write over it.
+    for (to, why) in [(None, "no se ha guardado"), (Some("form.pdf"), "otro archivo"), (Some("a"), "ya existe")] {
+        let (id, folder, _) = asked(&mut b);
+        // Meanwhile nothing else is done with it, and closing waits.
+        b.app.make(Action::PdfForm);
+        b.app.reload();
+        assert!(b.app.quit().is_none() && b.app.prompt.is_some());
+        b.app.reply(Action::PrintEnd(After::Quit, false));
+        assert!(answer(&mut b, id, to.map(|f| folder.join(f))).is_none());
+        typed_again(&mut b, why);
+    }
+    // In a folder that is not there.
+    let (id, folder, _) = asked(&mut b);
+    answer(&mut b, id, Some(folder.join("no/x.pdf")));
+    assert!(b.app.quit().is_none());
+    b.app.reply(Action::PrintEnd(After::Quit, false));
+    assert!(saved(&mut b).is_none());
+    typed_again(&mut b, "No se ha guardado");
+    // The PDF changes before the copy is made: it would not be the one that was seen.
+    let (id, folder, _) = asked(&mut b);
+    std::fs::write(&p, b"%PDF-other").unwrap();
+    answer(&mut b, id, Some(folder.join("x.pdf")));
+    saved(&mut b);
+    typed_again(&mut b, "ha cambiado");
+    assert_eq!(files(d.path()), ["a.pdf", "form.pdf"]);
+    std::fs::write(&p, before).unwrap();
+    // A late answer for a tab that is not waiting does nothing.
+    answer(&mut b, id, Some(folder.join("x.pdf")));
+    assert_eq!(files(d.path()), ["a.pdf", "form.pdf"]);
+}
+
+#[test]
+fn quitting_waits_for_the_copy() {
+    use super::super::super::file::After;
+    let (d, _, mut b) = opened("pdf-form-copia-salir");
+    ask(&mut b);
+    b.app.dialog.as_mut().unwrap().set(FIRST, "Grace");
+    let (id, ..) = asked(&mut b);
+    assert!(b.app.quit().is_none());
+    b.app.reply(Action::PrintEnd(After::Quit, false));
+    let to = d.path().join("x.pdf");
+    assert!(answer(&mut b, id, Some(to.clone())).is_none());
+    assert_eq!(saved(&mut b), Some(WindowCommand::Quit));
+    assert_eq!(name_in(&to), Value::Text("Grace".into()));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_pdf_that_cannot_be_written_only_gives_copies() {
+    use std::os::unix::fs::PermissionsExt;
+    let mode = |p: &Path, m: u32| std::fs::set_permissions(p, std::fs::Permissions::from_mode(m)).unwrap();
+    let (d, p, mut b) = opened("pdf-form-lectura");
+    // Whoever may write everywhere sees no difference.
+    mode(d.path(), 0o555);
+    let all = can_write(d.path());
+    mode(d.path(), 0o755);
+    if all {
+        return;
+    }
+    for (folder, file) in [(0o755, 0o444), (0o555, 0o644)] {
+        mode(&p, file);
+        mode(d.path(), folder);
+        ask(&mut b);
+        b.paint();
+        let q = b.app.dialog.as_mut().unwrap();
+        assert!(q.content().second_button().is_none());
+        q.set(FIRST, "Grace");
+        b.app.make(Action::Dialog(Act::Button(HERE)));
+        assert!(b.app.dialog.is_some() && !b.app.tabs[0].filling.is_busy());
+        let (id, at, _) = asked(&mut b);
+        // A folder where nothing can be written is not proposed, and choosing it leaves nothing.
+        assert_eq!(at.as_os_str().is_empty(), folder == 0o555);
+        answer(&mut b, id, Some(d.path().join("x.pdf")));
+        saved(&mut b);
+        mode(d.path(), 0o755);
+        if folder == 0o555 {
+            assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.as_ref().is_some_and(|n| n.contains("permiso"))));
+            assert_eq!(files(d.path()), ["form.pdf"]);
+        } else {
+            assert_eq!(name_in(&d.path().join("x.pdf")), Value::Text("Grace".into()));
+            std::fs::remove_file(d.path().join("x.pdf")).unwrap();
+            b.app.reply(Action::Cancelled);
+        }
+    }
+}
+
+#[test]
+fn the_keyboard_gets_to_the_second_button() {
+    let (_d, p, mut b) = opened("pdf-form-tecla");
+    ask(&mut b);
+    b.app.dialog.as_mut().unwrap().set(FIRST, "Grace");
+    b.app.key(Key::Tab, Mods { shift: true, ..Default::default() }, None);
+    b.paint();
+    assert_eq!(b.app.dialog.as_ref().unwrap().focus, HERE);
+    b.app.key(Key::Char(' '), Mods::default(), Some(" "));
+    assert!(b.app.dialog.is_none());
+    saved(&mut b);
+    assert_eq!(name_in(&p), Value::Text("Grace".into()));
 }
