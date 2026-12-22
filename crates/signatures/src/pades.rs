@@ -12,7 +12,7 @@ use crate::pkcs12::Identity;
 use crate::report::{Added, Report, Signature, Status};
 use crate::trust::Store;
 use crate::{cms, odf, Error};
-use pdf_import::signed::{self, After, Field};
+use pdf_import::signed::{self, After, Field, Revisions};
 
 /// Signatures of one file checked, at most.
 pub const MAX_SIGNATURES: usize = 16;
@@ -76,7 +76,7 @@ fn covered(b: &[u8], h: Hash, a: usize, z: usize, end: usize) -> Vec<u8> {
 }
 
 /// What one field's signature is worth.
-fn check(b: &[u8], f: &Field, store: Option<&Store>, now: i64) -> Signature {
+fn check(b: &[u8], later: &Revisions, f: &Field, store: Option<&Store>, now: i64) -> Signature {
     let mut c = Checked { time: f.time.as_deref().and_then(parse_date), ..Default::default() };
     c.description = match (&f.reason, &f.location) {
         (Some(r), Some(l)) if !l.trim().is_empty() => Some(format!("{r} ({l})")),
@@ -165,8 +165,12 @@ fn check(b: &[u8], f: &Field, store: Option<&Store>, now: i64) -> Signature {
     }));
     let mut s = done(c, f);
     if s.status == Status::Valid {
-        match signed::after(b, end) {
+        match later.after(end) {
             After::Nothing => {}
+            _ if f.locks => {
+                s.status = Status::Changed;
+                s.detail = Some("the signature allows nothing to be added after it".into());
+            }
             After::Signatures => s.added = Added::Signatures,
             After::Other => s.added = Added::Other,
             After::Changed(why) => {
@@ -176,6 +180,28 @@ fn check(b: &[u8], f: &Field, store: Option<&Store>, now: i64) -> Signature {
         }
     }
     s
+}
+
+/// Whether there is a signature dictionary in a PDF without signature fields: a `/ByteRange`
+/// that leaves out exactly the hex string of a `/Contents`. The same words in the text of the
+/// document, or a signed PDF attached to it, do not have their numbers in place.
+fn lost(b: &[u8]) -> bool {
+    memchr::memmem::find_iter(b, MARK).any(|i| {
+        let digits = |s: &[u8]| std::str::from_utf8(s).ok().and_then(|s| s.parse::<usize>().ok());
+        // Room for four numbers and more spaces than are left for them.
+        let rest = &b[i + MARK.len()..b.len().min(i + MARK.len() + 256)];
+        let Some(list) = rest.trim_ascii_start().strip_prefix(b"[") else { return false };
+        let Some(n) = list.iter().position(|c| *c == b']') else { return false };
+        let v: Vec<Option<usize>> = list[..n].split(u8::is_ascii_whitespace).filter(|x| !x.is_empty()).map(digits).collect();
+        let [Some(0), Some(a), Some(z), Some(rest)] = v[..] else { return false };
+        // The numbers count from the start of the file or, with something before it, from its header.
+        let header = b[..b.len().min(1024)].windows(5).position(|w| w == b"%PDF-").unwrap_or(0);
+        [0, header].iter().any(|h| {
+            let Some(hex) = b.get(a.saturating_add(*h)..z.saturating_add(*h)) else { return false };
+            let before = b[(a + h).saturating_sub(64)..a + h].trim_ascii_end();
+            hex.len() > 2 && hex[0] == b'<' && hex[hex.len() - 1] == b'>' && hex[1..hex.len() - 1].iter().take(64).all(u8::is_ascii_hexdigit) && before.ends_with(b"/Contents") && z.checked_add(rest).is_some_and(|e| e <= b.len())
+        })
+    })
 }
 
 /// Checks the signatures of a PDF. `store`: the roots to trust (`trust::system()`).
@@ -195,7 +221,9 @@ pub fn verify(b: &[u8], store: Option<&Store>, now: i64) -> Report {
         r.skipped = fields.len() - MAX_SIGNATURES;
         fields.truncate(MAX_SIGNATURES);
     }
-    r.signatures = fields.iter().map(|f| check(b, f, store, now)).collect();
+    let later = Revisions::new(b);
+    r.signatures = fields.iter().map(|f| check(b, &later, f, store, now)).collect();
+    r.removed = fields.is_empty() && lost(b);
     r
 }
 

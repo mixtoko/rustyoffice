@@ -23,7 +23,7 @@ pub enum Added {
     Nothing,
     /// Other signatures.
     Signatures,
-    /// Annotations, metadata or data no reader shows.
+    /// Metadata or data no reader shows.
     Other,
 }
 
@@ -105,13 +105,15 @@ pub struct Report {
     pub problem: Option<String>,
     /// Signatures beyond those checked (a document has at most 16).
     pub skipped: usize,
+    /// A PDF has a signature that is no longer one of the document: an update left it out.
+    pub removed: bool,
     /// The signatures of a PDF file (shown in RustyDraw as a drawing converted from it).
     pub pdf: bool,
 }
 
 impl Report {
     pub fn is_signed(&self) -> bool {
-        !self.signatures.is_empty() || self.problem.is_some()
+        !self.signatures.is_empty() || self.problem.is_some() || self.removed
     }
     /// The worst status of all.
     pub fn worst(&self) -> Option<Status> {

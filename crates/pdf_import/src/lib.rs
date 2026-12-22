@@ -17,6 +17,7 @@ mod odg;
 pub mod signed;
 mod tables;
 mod text;
+mod update;
 
 use content::{Interp, Item, M};
 use object::{Dict, Obj};

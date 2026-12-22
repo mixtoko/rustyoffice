@@ -248,7 +248,13 @@ pub(super) fn summary(r: &Report) -> String {
     s
 }
 
+/// A signature that an update took out of the document: it is told, not taken as unsigned.
+const REMOVED: &str = "El PDF tiene restos de una firma que ya no está en el documento";
+
 fn verdict(r: &Report) -> String {
+    if r.removed {
+        return REMOVED.into();
+    }
     if r.problem.is_some() && r.signatures.is_empty() {
         return "Las firmas digitales del documento no se pueden leer".into();
     }
@@ -334,6 +340,9 @@ impl Content for Signatures {
         }
         if r.problem.is_some() && r.signatures.is_empty() {
             v.push(vec![Control::Label("Las firmas digitales del documento no se pueden leer".into())]);
+        }
+        if r.removed {
+            v.push(vec![Control::Label(REMOVED.into())]);
         }
         let now = ::signatures::date::now();
         for s in r.signatures.iter().take(MAX_SHOWN) {
@@ -1084,6 +1093,33 @@ mod tests {
         assert_eq!(b.app.tabs[0].note.as_deref(), Some(format!("Firmado por {SIGNER}: el documento se modificó después de firmarlo").as_str()));
         // Editing the drawing and saving it does not ask about the signatures: the PDF keeps them.
         assert!(!b.app.signing_holds(&d.path().join("x.odg")));
+    }
+
+    #[test]
+    fn a_signature_taken_out_of_a_pdf_is_told() {
+        let d = testdir::TempDir::new("pdf-sin-firma");
+        let p = d.path().join("manipulado.pdf");
+        // The catalog as it was before signing: without the form.
+        let mut x = signed_pdf();
+        let object = |b: &[u8]| {
+            let s = String::from_utf8_lossy(b).into_owned();
+            let i = s.rfind("\n41 0 obj").unwrap();
+            s[i + 1..i + s[i..].find("endobj").unwrap() + 7].to_string()
+        };
+        assert!(object(&x).contains("/AcroForm") && !object(PDF).contains("/AcroForm"));
+        let prev = String::from_utf8_lossy(&x).rsplit("startxref").next().unwrap().split_whitespace().next().unwrap().to_string();
+        let at = x.len();
+        x.extend_from_slice(object(PDF).as_bytes());
+        let xref = x.len();
+        x.extend_from_slice(format!("xref\n41 1\n{at:010} 00000 n \ntrailer\n<</Size 60/Root 41 0 R/Prev {prev}>>\nstartxref\n{xref}\n%%EOF\n").as_bytes());
+        std::fs::write(&p, x).unwrap();
+        let mut b = Bench::new();
+        open(&mut b, &p);
+        assert_eq!(b.app.tabs[0].note.as_deref(), Some(REMOVED));
+        assert_eq!(b.app.signatures_summary().as_deref(), Some(REMOVED));
+        b.app.make(Action::Signing(Op::Show));
+        b.paint();
+        assert!(b.app.dialog.is_some());
     }
 
     #[test]

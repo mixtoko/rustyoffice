@@ -127,6 +127,85 @@ fn signed_by_other_programs() {
     }
 }
 
+/// An update of the file with these objects, by a trailer with this root.
+fn update(b: &[u8], objs: &[(u32, &str)]) -> Vec<u8> {
+    update_with(b, &objs.iter().map(|(n, o)| (*n, o.as_bytes().to_vec())).collect::<Vec<_>>())
+}
+fn update_with(b: &[u8], objs: &[(u32, Vec<u8>)]) -> Vec<u8> {
+    let s = String::from_utf8_lossy(b).into_owned();
+    let last = |k: &str| s.rsplit(k).next().unwrap().trim_start().split(|c: char| !c.is_ascii_digit()).next().unwrap().to_string();
+    let (prev, size) = (last("startxref"), last("/Size "));
+    let (mut x, mut rows) = (b.to_vec(), String::new());
+    for (n, o) in objs {
+        rows.push_str(&format!("{n} 1\n{:010} 00000 n \n", x.len()));
+        x.extend_from_slice(&[format!("{n} 0 obj\n").as_bytes(), o, b"\nendobj\n"].concat());
+    }
+    let at = x.len();
+    x.extend_from_slice(format!("xref\n{rows}trailer\n<</Size {size}/Root {}/Prev {prev}>>\nstartxref\n{at}\n%%EOF\n", root(b)).as_bytes());
+    x
+}
+
+#[test]
+fn a_signature_taken_out_of_the_document_is_told() {
+    let b = data("openssl-detached.pdf");
+    assert!(!verify(&b, None, now()).removed);
+    // The form without the field, and another amount.
+    let x = update(&b, &[(1, "<</Type/Catalog/Pages 2 0 R>>"), (5, "<</Length 8>>\nstream\n0 0 m S \nendstream")]);
+    let r = verify(&x, None, now());
+    assert!(r.removed && r.signatures.is_empty() && r.is_signed(), "{r:?}");
+    // The same with something before the PDF.
+    let r = verify(&[b"junk\n", &x[..]].concat(), None, now());
+    assert!(r.removed, "{r:?}");
+    // Not by the words in the text of a document, nor by a signed PDF inside another.
+    for inside in [&b"BT (/ByteRange [0 10 20 30] /Contents <00>) Tj ET"[..], &b] {
+        let o = [format!("<</Length {}>>\nstream\n", inside.len()).as_bytes(), inside, b"\nendstream"].concat();
+        let y = update_with(LIBREOFFICE, &[(5, o)]);
+        assert!(has_mark(&y));
+        let r = verify(&y, None, now());
+        assert!(!r.is_signed(), "{r:?}");
+    }
+}
+
+/// A signature by `id` that allows what permission `p` says.
+fn certify(b: &[u8], p: u8) -> Vec<u8> {
+    let id = identity("ec.p12");
+    let n = signed::New { sub_filter: "ETSI.CAdES.detached".into(), time: date(now(), 0), reason: Some("x".repeat(200)), signer: None, reserve: reserve(&id) };
+    let mut q = signed::prepare(b, &n).unwrap();
+    let from = format!("/Reason({})", "x".repeat(200));
+    let to = format!("/Reference[<</Type/SigRef/TransformMethod/DocMDP/TransformParams<</Type/TransformParams/P {p}/V/1.2>>>>]");
+    let to = format!("{to:<w$}", w = from.len());
+    let i = q.bytes.windows(from.len()).position(|w| w == from.as_bytes()).unwrap();
+    q.bytes[i..i + from.len()].copy_from_slice(to.as_bytes());
+    let mut h = id.key.scheme().hash().hasher();
+    q.ranges().iter().for_each(|r| h.update(r));
+    let s = cms::sign(&h.finish(), &id, now()).unwrap();
+    q.finish(&s).unwrap()
+}
+
+#[test]
+fn a_certification_says_what_may_come_later() {
+    let id = identity("user-aes.p12");
+    let b = certify(LIBREOFFICE, 2);
+    let r = verify(&sign(&b, &id, &options()).unwrap(), None, now());
+    assert_eq!(r.signatures.iter().map(|s| s.status).collect::<Vec<_>>(), [Status::Valid; 2]);
+    let b = certify(LIBREOFFICE, 1);
+    assert_eq!(verify(&b, None, now()).worst(), Some(Status::Valid));
+    assert!(matches!(sign(&b, &id, &options()), Err(Error::Unsupported(_))));
+    // An object nothing shows, which others may have after them.
+    let x = update(&b, &[(1, &String::from_utf8_lossy(&object(&b, 1)))]);
+    assert_eq!(verify(&x, None, now()).worst(), Some(Status::Changed));
+    let free = certify(LIBREOFFICE, 2);
+    assert_eq!(verify(&update(&free, &[(1, &String::from_utf8_lossy(&object(&free, 1)))]), None, now()).signatures[0].added, Added::Other);
+}
+
+/// The last object `n` in the file, without its header.
+fn object(b: &[u8], n: u32) -> Vec<u8> {
+    let head = format!("\n{n} 0 obj");
+    let i = b.windows(head.len()).rposition(|w| w == head.as_bytes()).unwrap() + head.len();
+    let e = b[i..].windows(6).position(|w| w == b"endobj").unwrap();
+    b[i..i + e].to_vec()
+}
+
 #[test]
 fn hostile_pdfs_never_panic() {
     let b = sign(LIBREOFFICE, &identity("ec.p12"), &options()).unwrap();
@@ -185,11 +264,27 @@ fn poppler_checks_our_signatures() {
     let p12 = d.path().join("user.p12");
     std::fs::write(&p12, data("user-aes.p12")).unwrap();
     assert!(run(&["pk12util", "-i", p12.to_str().unwrap(), "-d", &db, "-W", "prueba"]).status.success());
-    let on_top = d.path().join("on-top.pdf");
-    let out = run(&["pdfsig", "-nssdir", &db, "-add-signature", "-nick", "Prueba", "-etsi-cades-b", p.to_str().unwrap(), on_top.to_str().unwrap()]);
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
-    let r = verify(&std::fs::read(&on_top).unwrap(), Some(&store()), crate::date::now());
+    let sign_with_poppler = |b: &[u8]| {
+        let (from, to) = (d.path().join("from.pdf"), d.path().join("to.pdf"));
+        std::fs::write(&from, b).unwrap();
+        let out = run(&["pdfsig", "-nssdir", &db, "-add-signature", "-nick", "Prueba", "-etsi-cades-b", from.to_str().unwrap(), to.to_str().unwrap()]);
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        std::fs::read(&to).unwrap()
+    };
+    let r = verify(&sign_with_poppler(&twice), Some(&store()), crate::date::now());
     assert_eq!(r.signatures.len(), 3);
     assert!(r.signatures.iter().all(|s| s.status == Status::Valid), "{:?}", r.signatures.iter().map(|s| (s.status, s.detail.clone())).collect::<Vec<_>>());
     assert_eq!(r.signatures.iter().map(|s| s.added.clone()).collect::<Vec<_>>(), [Added::Signatures, Added::Signatures, Added::Nothing]);
+    // Whoever signs after whoever, all hold.
+    let ours = |b: &[u8]| sign(b, &identity("ec.p12"), &options()).unwrap();
+    let theirs = |b: &[u8]| sign_with_poppler(b);
+    type Signer<'a> = &'a dyn Fn(&[u8]) -> Vec<u8>;
+    for base in [LIBREOFFICE.to_vec(), data("openssl-detached.pdf"), data("poppler-cades.pdf")] {
+        for order in [[&theirs as Signer, &theirs, &ours], [&ours, &theirs, &ours], [&theirs, &ours, &theirs]] {
+            let b = order.iter().fold(base.clone(), |b, s| s(&b));
+            let r = verify(&b, Some(&store()), crate::date::now());
+            assert!(r.signatures.len() >= 3);
+            assert!(r.signatures.iter().all(|s| s.status == Status::Valid && s.added != Added::Other), "{:?}", r.signatures.iter().map(|s| (s.status, s.added, s.detail.clone())).collect::<Vec<_>>());
+        }
+    }
 }

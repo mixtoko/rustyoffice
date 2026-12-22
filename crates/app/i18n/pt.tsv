@@ -3415,6 +3415,7 @@ Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros
 Un formulario XFA, que algunos programas muestran en lugar de las páginas	Um formulário XFA, que alguns programas mostram em vez das páginas
 Una firma anterior que no es válida	Uma assinatura anterior que não é válida
 {}; después se añadió algo al PDF	{}; depois foi adicionado algo ao PDF
+El PDF tiene restos de una firma que ya no está en el documento	O PDF tem restos de uma assinatura que já não está no documento
 # Calc tables
 Botón de filtro	Botão de filtro
 Convertir en rango	Converter em intervalo

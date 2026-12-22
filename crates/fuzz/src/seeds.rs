@@ -687,7 +687,64 @@ fn tampered_pdfs(id: &signatures::pkcs12::Identity, o: &signatures::odf::Options
     v.push(updated(&b, &[(7, "<</Type/Font/Subtype/Type1/BaseFont/Courier/FT/Sig>>".into())]));
     let b = doc("<</Type/Catalog/Pages 2 0 R/OpenAction 5 0 R/DSS 5 0 R>>", page, "", "/Root 1 0 R");
     v.push(updated(&b, &[(5, "<</S/JavaScript/JS(1)>>".into())]));
+    v.extend(ambiguous_pdfs(&doc(cat, page, "", "/Root 1 0 R"), &content("/Type/XObject/Subtype/Form/BBox[0 0 400 60]", "900"), &page_with("8 0 R 9 0 R 50 0 R")));
+    v.extend(heavy_pdfs(id, o));
     v
+}
+
+/// Updates of a signed PDF that two readers may take for different things: numbers that are
+/// almost the same, keys, numbers and cross-references that are there twice, another
+/// generation, a widget without area with something to draw, a signature that is taken out.
+fn ambiguous_pdfs(b: &[u8], drawn: &str, page: &str) -> Vec<Vec<u8>> {
+    let sig = "<</Type/Sig/Filter/Adobe.PPKLite/Contents<00>/ByteRange[0 0 0 0]>>";
+    let widget = |more: &str| updated(b, &[(3, page.into()), (50, format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(x){more}/V 51 0 R/AP<</N 52 0 R>>>>")), (51, sig.into()), (52, drawn.into())]);
+    let change = |x: Vec<u8>, from: &str, to: &str| -> Vec<u8> {
+        let at = x.windows(from.len()).rposition(|w| w == from.as_bytes()).expect("seed");
+        [&x[..at], to.as_bytes(), &x[at + from.len()..]].concat()
+    };
+    let same = updated(b, &[(5, "<</Title(t)>>".into())]);
+    vec![
+        widget("/Rect[60 690 60 690]/F 132"),
+        widget("/Rect[60 690 300 720]/F 32"),
+        widget("/Rect[60 690 300 720]/Rect[0 0 0 0]/F 4/F 132"),
+        updated(b, &[(3, page.replacen("/Contents", "/MediaBox[0 0 612.00000001 792]/Annots[]/Contents", 1))]),
+        updated(b, &[(1, "<</Type/Catalog/Pages 2 0 R>>".into()), (4, drawn.into())]),
+        change(same.clone(), "5 0 obj", "5 1 obj"),
+        change(same.clone(), "00000 n", "00001 n"),
+        change(same.clone(), "/Root 1 0 R", "/Root 9 0 R/Root 1 0 R"),
+        change(same.clone(), "/Prev", "/XRefStm 99/Prev"),
+        change(same.clone(), "/Size 1", "/Size  "),
+        change(same, "xref\n5 1\n", "xref\n5 0\n5 1\n"),
+        updated(b, &[(5, "<</Title(t)>>".into()), (5, "<</Title(u)>>".into())]),
+        updated(b, &[(5, "<</Title(t)".into())]),
+    ]
+}
+
+/// Signed PDFs small in bytes with much to follow: an annotation many times below a chain of
+/// large fields, many fields below them, and one list for many pages and fields.
+fn heavy_pdfs(id: &signatures::pkcs12::Identity, o: &signatures::odf::Options) -> Vec<Vec<u8>> {
+    let doc = |form: &str, annots: &str, more: Vec<String>| {
+        let mut objs = vec![
+            format!("<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[{form}]>>>>"),
+            "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_string(),
+            format!("<</Type/Page/Parent 2 0 R/Contents 4 0 R/Annots {annots}>>"),
+            "<</Length 0>>\nstream\n\nendstream".into(),
+            "<</Title(t)>>".into(),
+        ];
+        objs.extend(more);
+        let b = signatures::sign(&assembled(&objs, "/Root 1 0 R/Info 5 0 R"), id, o).expect("sign");
+        updated(&b, &[(5, "<</Title(u)>>".into())])
+    };
+    let numbers = |from: usize, n: usize| (0..n).map(|i| format!("{} 0 R ", from + i)).collect::<String>();
+    let chain: Vec<String> = (0..17).map(|i| format!("<</T(a)/X[{}]/Parent {} 0 R>>", "5 0 R ".repeat(500), 7 + i)).collect();
+    let fields: Vec<String> = (0..1000).map(|_| "<</Parent 6 0 R>>".to_string()).collect();
+    let list = format!("[{}]", "5 0 R ".repeat(8000));
+    let nodes: Vec<String> = (0..1000).map(|_| "<</FT/Sig/T(aaaaaaaa)/Kids 6 0 R>>".to_string()).collect();
+    vec![
+        doc("", &format!("[{}]", "6 0 R ".repeat(8000)), chain.clone()),
+        doc(&numbers(23, 1000), "[]", [chain, fields].concat()),
+        doc(&numbers(7, 1000), "6 0 R", [vec![list], nodes].concat()),
+    ]
 }
 
 /// Signatures with what once made the reader panic: a non-ASCII encoding name, a certificate

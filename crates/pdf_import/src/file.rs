@@ -35,7 +35,8 @@ const SAMPLES_PER_BYTE: u64 = 256;
 const MAX_FONT_TEXT: usize = 128 << 20;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Entry {
+pub(crate) enum Entry {
+    /// At this offset, or free (`usize::MAX`).
     At(usize),
     /// In object stream `.0`, at index `.1`.
     In(u32, u32),
@@ -75,6 +76,9 @@ pub struct File {
     font_text: Cell<usize>,
     /// A budget ran out: part of the document was left out.
     pub exhausted: Cell<bool>,
+    /// Something in the objects read was dropped or guessed.
+    pub lossy: Cell<bool>,
+    max_inflated: Cell<usize>,
     /// Fonts read, by object number, shared by all the pages.
     pub fonts: RefCell<HashMap<crate::content::FontKey, (Option<Rc<Dict>>, Rc<crate::font::Font>)>>,
     /// Objects being read: a reference to one of them is a loop.
@@ -141,6 +145,8 @@ impl File {
             max_samples,
             font_text: Cell::new(0),
             exhausted: Cell::new(false),
+            lossy: Cell::new(false),
+            max_inflated: Cell::new(MAX_INFLATED),
             fonts: Default::default(),
             reading: Default::default(),
             crypt: None,
@@ -213,13 +219,16 @@ fn trailer_part(d: Dict) -> Dict {
 }
 
 /// The trailer of the section at `off`, read again (cheap: only its dictionary).
-    fn trailer_of(&self, off: i64) -> Dict {
+    pub(crate) fn trailer_of(&self, off: i64) -> Dict {
         let b = &self.data;
         let off = off as usize;
         if b.get(off..off + 4) == Some(b"xref") {
             if let Some(t) = b.get(off..).and_then(|s| s.windows(7).position(|w| w == b"trailer")) {
                 let mut l = Lexer::new(b, off + t + 7);
                 if let Some(Obj::Dict(d)) = l.object(0) {
+                    if l.lossy {
+                        self.lossy.set(true);
+                    }
                     return d;
                 }
             }
@@ -235,6 +244,18 @@ fn trailer_part(d: Dict) -> Dict {
     /// Reads one cross-reference section into `xref` (entries already there win: they are
     /// newer) and gives its trailer.
     fn section(&mut self, off: usize) -> Option<Dict> {
+        let mut xref = std::mem::take(&mut self.xref);
+        let room = MAX_OBJECTS - xref.len().min(MAX_OBJECTS);
+        let t = self.rows(off, room, &mut |n, _, e| {
+            // Free in a newer section: older ones must not bring it back.
+            xref.entry(n).or_insert(e);
+        });
+        self.xref = xref;
+        t
+    }
+    /// The entries of one cross-reference section (number, generation and place), at most
+    /// `room`, and its trailer.
+    pub(crate) fn rows(&self, off: usize, mut room: usize, row: &mut dyn FnMut(u32, u32, Entry)) -> Option<Dict> {
         let b = &self.data;
         let mut l = Lexer::new(b, off);
         l.skip_white();
@@ -244,20 +265,22 @@ fn trailer_part(d: Dict) -> Dict {
                 let save = l.pos;
                 match (l.token(), l.token()) {
                     (Some(Tok::Obj(Obj::Int(s))), Some(Tok::Obj(Obj::Int(n)))) if s >= 0 && n >= 0 => {
-                        if n as u64 > (MAX_OBJECTS - self.xref.len().min(MAX_OBJECTS)) as u64 {
+                        if n as u64 > room as u64 {
                             return None;
                         }
+                        room -= n as usize;
                         l.skip_white();
                         for k in 0..n {
                             // `oooooooooo ggggg n` with any line ending; read by tokens.
-                            let (o, _g, t) = (l.token(), l.token(), l.token());
+                            let (o, g, t) = (l.token(), l.token(), l.token());
                             let (Some(Tok::Obj(Obj::Int(o))), Some(Tok::Keyword(t))) = (o, t) else { break };
                             let Some(num) = s.checked_add(k) else { break };
-                            if t == b"n" && o > 0 && num <= u32::MAX as i64 {
-                                self.xref.entry(num as u32).or_insert(Entry::At(o as usize));
-                            } else if num <= u32::MAX as i64 {
-                                // Free in a newer section: older ones must not bring it back.
-                                self.xref.entry(num as u32).or_insert(Entry::At(usize::MAX));
+                            let g = match g {
+                                Some(Tok::Obj(Obj::Int(g))) => g.clamp(0, u32::MAX as i64) as u32,
+                                _ => u32::MAX,
+                            };
+                            if num <= u32::MAX as i64 {
+                                row(num as u32, g, Entry::At(if t == b"n" && o > 0 { o as usize } else { usize::MAX }));
                             }
                         }
                     }
@@ -296,12 +319,12 @@ fn trailer_part(d: Dict) -> Dict {
             Some(a) => a.iter().filter_map(|x| x.as_i64()).collect(),
             None => vec![0, size],
         };
-        let row = w[0] + w[1] + w[2];
-        if row == 0 {
+        let len = w[0] + w[1] + w[2];
+        if len == 0 {
             return None;
         }
         let field = |r: &[u8], from: usize, n: usize| r[from..from + n].iter().fold(0u64, |a, b| a << 8 | *b as u64);
-        let mut rows = data.chunks_exact(row);
+        let mut rows = data.chunks_exact(len);
         for pair in index.chunks_exact(2) {
             let (start, n) = (pair[0].max(0), pair[1].clamp(0, MAX_OBJECTS as i64));
             for k in 0..n {
@@ -309,16 +332,17 @@ fn trailer_part(d: Dict) -> Dict {
                 let t = if w[0] == 0 { 1 } else { field(r, 0, w[0]) };
                 let (a, c) = (field(r, w[0], w[1]), field(r, w[0] + w[1], w[2]));
                 let num = start.saturating_add(k);
-                if num > u32::MAX as i64 || self.xref.len() >= MAX_OBJECTS {
+                if num > u32::MAX as i64 || room == 0 {
                     continue;
                 }
-                let e = match t {
-                    0 => Entry::At(usize::MAX),
-                    1 => Entry::At(a as usize),
-                    2 if a <= u32::MAX as u64 && c <= u32::MAX as u64 => Entry::In(a as u32, c as u32),
+                let (g, e) = match t {
+                    0 => (c, Entry::At(usize::MAX)),
+                    1 => (c, Entry::At(a as usize)),
+                    2 if a <= u32::MAX as u64 && c <= u32::MAX as u64 => (0, Entry::In(a as u32, c as u32)),
                     _ => continue,
                 };
-                self.xref.entry(num as u32).or_insert(e);
+                room -= 1;
+                row(num as u32, g.min(u32::MAX as u64) as u32, e);
             }
         }
         Some(s.dict.clone())
@@ -489,15 +513,17 @@ fn trailer_part(d: Dict) -> Dict {
     pub fn compressed(&self, n: u32) -> bool {
         matches!(self.xref.get(&n), Some(Entry::In(..)))
     }
-    /// The numbers of the objects one cross-reference section (at `off`) defines or frees.
-    pub fn section_numbers(&mut self, off: usize) -> Option<Vec<u32>> {
-        let all = std::mem::take(&mut self.xref);
-        let r = self.section(off);
-        let mut v: Vec<u32> = self.xref.keys().copied().collect();
-        self.xref = all;
-        r?;
-        v.sort_unstable();
-        Some(v)
+    /// The entries of the cross-reference, all sections together.
+    pub(crate) fn entries(&self) -> &HashMap<u32, Entry> {
+        &self.xref
+    }
+    /// Object `n` is said to be in the file, whether it can be read or not.
+    pub fn listed(&self, n: u32) -> bool {
+        self.offset(n).is_some() || self.compressed(n)
+    }
+    /// Lowers the bytes that may be decompressed in all.
+    pub fn limit_inflated(&self, n: usize) {
+        self.max_inflated.set(n.min(MAX_INFLATED));
     }
 
     /// Whether the file is encrypted (and opened).
@@ -535,7 +561,7 @@ fn trailer_part(d: Dict) -> Dict {
     }
 
     /// `N G obj …` at `off`, checking it is object `n`.
-    fn object_at(&self, off: usize, n: u32, decrypt: bool) -> Option<Obj> {
+    pub(crate) fn object_at(&self, off: usize, n: u32, decrypt: bool) -> Option<Obj> {
         let b = &self.data;
         if off >= b.len() {
             return None;
@@ -549,6 +575,9 @@ fn trailer_part(d: Dict) -> Dict {
         let o = l.object(0)?;
         if l.cut {
             self.exhausted.set(true);
+        }
+        if l.lossy {
+            self.lossy.set(true);
         }
         let o = match (o, l.token()) {
             (Obj::Dict(d), Some(Tok::Keyword(k))) if k == b"stream" => {
@@ -678,6 +707,9 @@ fn trailer_part(d: Dict) -> Dict {
         let o = l.object(0);
         if l.cut {
             self.exhausted.set(true);
+        }
+        if l.lossy || l.odd {
+            self.lossy.set(true);
         }
         o
     }
@@ -836,7 +868,7 @@ fn trailer_part(d: Dict) -> Dict {
         r
     }
     pub fn decode(&self, s: &Stream) -> Option<(Vec<u8>, filters::Codec)> {
-        let left = MAX_INFLATED.saturating_sub(self.inflated.get());
+        let left = self.max_inflated.get().saturating_sub(self.inflated.get());
         if left == 0 {
             self.exhausted.set(true);
             return None;

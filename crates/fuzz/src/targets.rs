@@ -557,7 +557,12 @@ fn signatures(b: &[u8]) -> bool {
         return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
     }
     if signatures::pades::is_pdf(b) {
+        let start = std::time::Instant::now();
         let r = signatures::verify(b, Some(&seeds::signature_roots()), now);
+        // What is asked before signing it, and the update that is to be signed.
+        let _ = pdf_import::signed::unseen(b);
+        let _ = pdf_import::signed::prepare(b, &pdf_import::signed::New { reserve: 64, ..Default::default() });
+        assert!(start.elapsed().as_secs() < 10, "the signatures of a PDF take too long");
         return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
     }
     match signatures::pkcs12::open(b, seeds::P12_PASSWORD) {

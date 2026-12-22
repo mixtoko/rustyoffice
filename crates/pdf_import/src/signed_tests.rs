@@ -119,10 +119,10 @@ fn changes_after_signing_are_told_apart() {
     let at = x.len();
     x.extend_from_slice(format!("xref\n4 1\n0000000000 00001 f \ntrailer\n<</Size {size}/Root 1 0 R/Prev {}>>\nstartxref\n{at}\n%%EOF\n", f.chain[0]).as_bytes());
     assert!(matches!(after(&x, e), After::Changed(_)));
-    // Junk after the signature that is not an update: added, and with a wrong end, changed.
+    // Junk after the signature that is not an update: some readers look for objects in it.
     let mut x = b.clone();
     x.extend_from_slice(b"4 0 obj\n<</Length 8>>\nstream\n9 9 m S \nendstream\nendobj\n");
-    assert_eq!(after(&x, e), After::Other);
+    assert!(is_changed(after(&x, e)));
     x.extend_from_slice(b"startxref\n99999999\n%%EOF\n");
     assert!(matches!(after(&x, e), After::Changed(_)));
     // White space after it is nothing.
@@ -471,7 +471,7 @@ fn an_object_with_two_roles_gets_no_exemption() {
     check("names as information", tampered(&["<</Type/Catalog/Pages 2 0 R/Names 8 0 R>>", PAGES, PAGE, &c, "<<>>", RESOURCES, FONT, "<<>>"], "/Root 1 0 R/Info 8 0 R", &|_, _| vec![(8, format!("<</JavaScript<</Names[(a){js}]>>>>"))]));
     // Widgets that are not seen on the screen but are printed, or that run something.
     let sig = "<</Type/Sig/Contents<00>/ByteRange[0 0 0 0]>>";
-    for (what, more) in [("printed", "/Rect[60 690 300 720]/F 36"), ("toggled", "/Rect[60 690 300 720]/F 288"), ("with actions", "/Rect[0 0 0 0]/F 132/AA<</PO<</S/JavaScript/JS(1)>>>>")] {
+    for (what, more) in [("printed", "/Rect[60 690 300 720]/F 36"), ("toggled", "/Rect[60 690 300 720]/F 288"), ("not viewed", "/Rect[60 690 300 720]/F 32"), ("with actions", "/Rect[0 0 0 0]/F 132/AA<</PO<</S/JavaScript/JS(1)>>>>")] {
         check(what, tampered(&[CATALOG, PAGES, PAGE, &c, "<<>>", RESOURCES, FONT], "/Root 1 0 R", &|b, s| {
             vec![(3, page_with(b, &[s.to_string()], true)), (s, format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(x){more}/V {} 0 R>>", s + 1)), (s + 1, sig.into())]
         }));
@@ -502,4 +502,366 @@ fn certified_documents_and_security_stores_are_not_changes() {
     let objs = ["<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[8 0 R]/SigFlags 1>>>>", PAGES, "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots[8 0 R]>>", &c, "<<>>", RESOURCES, FONT, "<</Type/Annot/Subtype/Widget/FT/Sig/T(c)/Rect[60 600 300 700]/P 3 0 R>>"];
     let sig = |s: u32| vec![(8, format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(c)/Rect[60 600 300 700]/P 3 0 R/V {s} 0 R>>")), (s, "<</Type/Sig/Contents<00>/ByteRange[0 0 0 0]>>".to_string())];
     assert_eq!(tampered(&objs, "/Root 1 0 R", &|_, s| sig(s)), After::Signatures);
+}
+
+/// An update written by hand: objects with the generation of their header and that of the
+/// cross-reference, more entries for it, and the trailer (given the size and the offset of the
+/// cross-reference before).
+fn by_hand(b: &[u8], objs: &[(u32, u32, u32, String)], more: &str, trailer: &dyn Fn(u32, usize) -> String) -> Vec<u8> {
+    let f = File::open(b.to_vec(), None).unwrap();
+    let size = f.trailer.get(b"Size").and_then(Obj::as_i64).unwrap() as u32;
+    let size = objs.iter().map(|o| o.0 + 1).max().unwrap_or(0).max(size);
+    let mut out = b.to_vec();
+    let mut rows = String::new();
+    for (n, g, x, s) in objs {
+        rows.push_str(&format!("{n} 1\n{:010} {x:05} n \n", out.len()));
+        out.extend_from_slice(format!("{n} {g} obj\n{s}\nendobj\n").as_bytes());
+    }
+    let x = out.len();
+    out.extend_from_slice(format!("xref\n{rows}{more}trailer\n{}\nstartxref\n{x}\n%%EOF\n", trailer(size, f.chain[0])).as_bytes());
+    out
+}
+fn plain_trailer(size: u32, prev: usize) -> String {
+    format!("<</Size {size}/Root 1 0 R/Info 5 0 R/Prev {prev}>>")
+}
+/// The objects of an innocent document, and it signed.
+fn innocent() -> Vec<u8> {
+    let c = content("", PAY);
+    let objs = [CATALOG, PAGES, PAGE, &c, "<<>>", RESOURCES, FONT];
+    sign(&assemble(&objs.iter().map(|o| o.as_bytes().to_vec()).collect::<Vec<_>>(), "/Root 1 0 R/Info 5 0 R"))
+}
+/// Object `n` as it is now.
+fn now(b: &[u8], n: u32) -> String {
+    let mut v = vec![];
+    write(&File::open(b.to_vec(), None).unwrap().get(n).unwrap(), &mut v).unwrap();
+    String::from_utf8(v).unwrap()
+}
+
+#[test]
+fn numbers_are_compared_as_they_are() {
+    // A glyph drawn by the font with its matrix made so small that it is not seen.
+    let page = "<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.275590551181 842]/Contents 4 0 R/Resources<</Font<</F1<</Type/Font/Subtype/Type3/FontMatrix[0.0001 0 0 0.0001 0 0]>>>>>>>>";
+    let c = content("", PAY);
+    let objs = [CATALOG, PAGES, page, &c, "<<>>", RESOURCES, FONT];
+    let with = |from: &'static str, to: &'static str| tampered(&objs, "/Root 1 0 R", &move |b, _| {
+        let p = now(b, 3);
+        assert!(p.contains(from), "{p}");
+        vec![(3, p.replacen(from, to, 1))]
+    });
+    assert!(is_changed(with("0.0001", "0.00000001")));
+    assert!(is_changed(with("0.0001", "0.00010000001")));
+    // The same number written otherwise, and the ten digits some writers keep of a page box.
+    assert_eq!(with("842", "842.0"), After::Other);
+    assert_eq!(with("595.275590551181", "595.2755906"), After::Other);
+    assert!(is_changed(with("595.275590551181", "595.27559")));
+}
+
+#[test]
+fn repeated_keys_are_changes() {
+    let b = innocent();
+    let widget = |more: &str| format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(x){more}/V 51 0 R>>");
+    let sig = "<</Type/Sig/Filter/Adobe.PPKLite/Contents<00>/ByteRange[0 0 0 0]>>".to_string();
+    let page = page_with(&b, &["50".into()], true);
+    let try_it = |page: &str, w: String, sig: &str, trailer: &dyn Fn(u32, usize) -> String| after(&by_hand(&b, &[(3, 0, 0, page.into()), (50, 0, 0, w), (51, 0, 0, sig.into())], "", trailer), b.len());
+    let fine = widget("/Rect[0 0 0 0]/F 132");
+    assert_eq!(try_it(&page, fine.clone(), &sig, &plain_trailer), After::Signatures);
+    let twice = page.replacen("/Type", "/Annots[]/Type", 1);
+    assert!(is_changed(try_it(&twice, fine.clone(), &sig, &plain_trailer)));
+    for w in ["/Rect[60 690 300 720]/Rect[0 0 0 0]/F 132", "/Rect[60 690 300 720]/F 4/F 2", "/Rect[0 0 0 0]/F 132/MK<</R 0/R 90>>", "/Rect[0 0 0 0]/F 132/#52ect[0 0 9 9]"] {
+        assert!(is_changed(try_it(&page, widget(w), &sig, &plain_trailer)), "{w}");
+    }
+    assert!(is_changed(try_it(&page, fine.clone(), &sig.replace("<</Type", "<</M(a)/M(b)/Type"), &plain_trailer)));
+    // With more keys than are searched one by one.
+    let many: String = (0..40).map(|i| format!("/K{i} {i}")).collect();
+    assert_eq!(try_it(&page, fine.clone(), &sig.replace(">>", &format!("{many}>>")), &plain_trailer), After::Signatures);
+    assert!(is_changed(try_it(&page, fine.clone(), &sig.replace(">>", &format!("{many}/K7 8>>")), &plain_trailer)));
+    // Two catalogs in the trailer, also among many keys.
+    for more in ["", &many] {
+        assert!(is_changed(try_it(&page, fine.clone(), &sig, &|s, p| plain_trailer(s, p).replacen("<<", &format!("<<{more}/Root 50 0 R"), 1))));
+    }
+    // The trailer that was signed had another catalog, for others.
+    let c = content("", PAY);
+    let objs = [CATALOG, PAGES, PAGE, &c, "<<>>", RESOURCES, FONT];
+    let two = assemble(&objs.iter().map(|o| o.as_bytes().to_vec()).collect::<Vec<_>>(), "/Root 5 0 R/Info 5 0 R/Root 1 0 R");
+    assert!(is_changed(after(&update(&two, &[(5, "<</Title(a)>>")]), two.len())));
+    // A page that already had a key twice: this reader and others saw different things.
+    let c = content("", PAY);
+    let two = "<</Type/Page/Parent 2 0 R/Contents 5 0 R/Contents 4 0 R/Resources 6 0 R>>";
+    let a = tampered(&[CATALOG, PAGES, two, &c, "<<>>", RESOURCES, FONT], "/Root 1 0 R", &|b, _| vec![(3, page_with(b, &[], true))]);
+    assert!(is_changed(a.clone()), "{a:?}");
+}
+
+#[test]
+fn a_widget_without_area_draws_nothing_either() {
+    let b = innocent();
+    let page = page_with(&b, &["50".into()], true);
+    let empty = "<</Type/XObject/Subtype/Form/BBox[0 0 0 0]/Length 0>>\nstream\n\nendstream";
+    let full = content("/Type/XObject/Subtype/Form/BBox[0 0 400 60]", "(Pago: 900 EUR)");
+    let resources = empty.replace("/BBox", "/Resources 6 0 R/BBox");
+    let external = empty.replace("/BBox", "/F(a.txt)/BBox");
+    let go = |rect: &str, f: u32, ap: &str, n: &str| {
+        let w = format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(x)/Rect[{rect}]/F {f}/V 51 0 R{ap}>>");
+        after(&update(&b, &[(3, &page), (50, &w), (51, "<</Type/Sig/Contents<00>/ByteRange[0 0 0 0]>>"), (52, n)]), b.len())
+    };
+    assert_eq!(go("60 690 60 690", 132, "/AP<</N 52 0 R>>", empty), After::Signatures);
+    // Nothing points at the last object.
+    assert_eq!(go("60 690 60 690", 132, "", "<<>>"), After::Other);
+    assert_eq!(go("60 690 90 720", 2, "/AP<</N 52 0 R>>", &full), After::Signatures);
+    for (rect, f, ap, n) in [
+        ("60 690 60 690", 132, "/AP<</N 52 0 R>>", full.as_str()),
+        ("60 690 60 690", 132, "/AP<</N 52 0 R>>", &resources),
+        ("60 690 60 690", 132, "/AP<</N 52 0 R>>", &external),
+        ("60 690 60 690", 132, "/AP<</N<</On 52 0 R>>>>/AS/On", empty),
+        ("60 690 60 690", 132, "/AP<</N 52 0 R/D 4 0 R>>", empty),
+        ("60 690 60.0000001 690.0000001", 132, "/AP<</N 52 0 R>>", empty),
+        // Not viewed: some readers do.
+        ("60 690 90 720", 32, "/AP<</N 52 0 R>>", empty),
+    ] {
+        assert!(is_changed(go(rect, f, ap, n)), "{rect} {f} {ap} {n}");
+    }
+    // A border is drawn around it by some.
+    for more in ["/BS<</W 200>>/MK<</BC[1 0 0]>>", "/MK<</CA(900)>>", "/C[1 0 0]"] {
+        assert!(is_changed(go("100 400 500 400", 132, more, "<<>>")), "{more}");
+    }
+    // The same for a field that was there.
+    let c = content("", PAY);
+    let objs = ["<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[8 0 R]/SigFlags 1>>>>", PAGES, "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots[8 0 R]>>", &c, "<<>>", RESOURCES, FONT, "<</Type/Annot/Subtype/Widget/FT/Sig/T(c)/Rect[60 690 60 690]/P 3 0 R>>"];
+    for (n, ok) in [(empty, true), (full.as_str(), false)] {
+        let a = tampered(&objs, "/Root 1 0 R", &|_, s| vec![(8, format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(c)/Rect[60 690 60 690]/P 3 0 R/V {s} 0 R/AP<</N {} 0 R>>>>", s + 1)), (s, "<</Type/Sig/Contents<00>/ByteRange[0 0 0 0]>>".into()), (s + 1, n.into())]);
+        assert_eq!(a == After::Signatures, ok, "{a:?}");
+        assert_eq!(is_changed(a), !ok);
+    }
+}
+
+#[test]
+fn another_generation_is_another_object() {
+    let b = innocent();
+    let same = "<<>>".to_string();
+    let go = |n: u32, g: u32, x: u32| after(&by_hand(&b, &[(n, g, x, same.clone())], "", &plain_trailer), b.len());
+    assert_eq!(go(5, 0, 0), After::Other);
+    assert_eq!(go(50, 0, 0), After::Other);
+    for (n, g, x) in [(5, 1, 0), (5, 0, 1), (5, 1, 1), (50, 1, 1), (50, 0, 1), (50, 1, 0)] {
+        assert!(is_changed(go(n, g, x)), "{n} {g} {x}");
+    }
+}
+
+#[test]
+fn updates_with_two_readings_are_changes() {
+    let b = innocent();
+    let info = [(5, 0, 0, "<</Title(a)>>".to_string())];
+    let go = |more: &str, t: &dyn Fn(u32, usize) -> String| after(&by_hand(&b, &info, more, t), b.len());
+    assert_eq!(go("", &plain_trailer), After::Other);
+    // Two cross-references in one update, even when they say the same.
+    let old = File::open(b.clone(), None).unwrap().chain[0];
+    assert!(is_changed(go("", &|s, p| plain_trailer(s, p).replace(">>", &format!("/XRefStm {old}>>")))));
+    // The same number twice in a section.
+    let at = b.len();
+    assert!(is_changed(go(&format!("5 1\n{at:010} 00000 n \n"), &plain_trailer)));
+    assert!(is_changed(go("5 1\n0000000000 00000 f \n", &plain_trailer)));
+    // Fewer objects than there were, or an object out of the size.
+    assert!(is_changed(go("", &|s, p| plain_trailer(s - 1, p))));
+    assert!(is_changed(after(&by_hand(&b, &[(50, 0, 0, "<<>>".into())], "", &|_, p| plain_trailer(50, p)), b.len())));
+    // Another catalog, or another table before.
+    assert!(is_changed(go("", &|s, p| plain_trailer(s, p).replace("/Root 1 0", "/Root 1 1"))));
+    assert!(is_changed(go("", &|s, p| plain_trailer(s, p - 1))));
+    // An object no cross-reference points at, or one that is not there.
+    let mut x = b.clone();
+    x.extend_from_slice(content("", "(Pago: 900 EUR)").replacen("<<", "4 0 obj\n<<", 1).as_bytes());
+    x.extend_from_slice(b"\nendobj\n");
+    let f = File::open(b.clone(), None).unwrap();
+    let hidden = |x: &[u8]| {
+        let mut x = x.to_vec();
+        let at = x.len();
+        x.extend_from_slice(b"5 0 obj\n<<>>\nendobj\n");
+        let t = x.len();
+        let size = f.trailer.get(b"Size").and_then(Obj::as_i64).unwrap() as u32;
+        x.extend_from_slice(format!("xref\n5 1\n{at:010} 00000 n \ntrailer\n{}\nstartxref\n{t}\n%%EOF\n", plain_trailer(size, f.chain[0])).as_bytes());
+        after(&x, b.len())
+    };
+    assert_eq!(hidden(&b), After::Other);
+    assert!(is_changed(hidden(&x)));
+    assert!(is_changed(hidden(&[&b[..], b"% 4 0 obj\n"].concat())));
+    assert_eq!(hidden(&[&b[..], b"% a comment\n"].concat()), After::Other);
+    assert!(is_changed(go(&format!("60 1\n{:010} 00000 n \n", at + 1), &|_, p| plain_trailer(61, p))));
+}
+
+#[test]
+fn an_object_that_cannot_be_read_is_a_change() {
+    let b = innocent();
+    for s in ["<</Title(a)", "<</Title>>", "<</Title(a)/N 1-2>>", "<</Title<4x>>>", "<</Length 90>>\nstream\n\nendstream", "", "[1 2"] {
+        assert!(is_changed(after(&update(&b, &[(5, s)]), b.len())), "{s}");
+        assert!(is_changed(after(&update(&b, &[(50, s)]), b.len())), "new {s}");
+    }
+    // One of the signed revision that is lost here, but perhaps not in other readers.
+    let c = content("", PAY);
+    let page = "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Metadata 8 0 R>>";
+    let a = tampered(&[CATALOG, PAGES, page, &c, "<<>>", RESOURCES, FONT, "endobj"], "/Root 1 0 R/Info 5 0 R", &|_, _| vec![(5, "<</Title(a)>>".into())]);
+    assert!(is_changed(a), "unreadable");
+}
+
+#[test]
+fn the_objects_the_file_is_read_with_do_not_change() {
+    // The information of the document is what an object stream is decompressed with, and the
+    // metadata is the object stream the font is in.
+    let font = format!("7 0 {FONT}");
+    for stream in [format!("<</Type/ObjStm/N 1/First 4/DecodeParms 5 0 R/Length {}>>\nstream\n{font}\nendstream", font.len()), format!("<</Type/Metadata/N 1/First 4/Length {}>>\nstream\n{font}\nendstream", font.len())] {
+        let c = content("", PAY);
+        let objs = ["<</Type/Catalog/Pages 2 0 R/Metadata 8 0 R>>", PAGES, PAGE, &c, "<<>>", RESOURCES];
+        let mut b = b"%PDF-1.7\n".to_vec();
+        let mut rows: Vec<[u8; 6]> = vec![[0; 6]];
+        let put = |b: &mut Vec<u8>, rows: &mut Vec<[u8; 6]>, n: usize, o: &str| {
+            rows.resize(rows.len().max(n + 1), [0; 6]);
+            let [a, x, y, z] = (b.len() as u32).to_be_bytes();
+            rows[n] = [1, a, x, y, z, 0];
+            b.extend_from_slice(format!("{n} 0 obj\n{o}\nendobj\n").as_bytes());
+        };
+        for (i, o) in objs.iter().enumerate() {
+            put(&mut b, &mut rows, i + 1, o);
+        }
+        put(&mut b, &mut rows, 8, &stream);
+        rows[7] = [2, 0, 0, 0, 8, 0];
+        let x = b.len();
+        let [a0, a1, a2, a3] = (x as u32).to_be_bytes();
+        rows.push([1, a0, a1, a2, a3, 0]);
+        b.extend_from_slice(format!("9 0 obj\n<</Type/XRef/Size 10/W[1 4 1]/Root 1 0 R/Info 5 0 R/Length {}>>\nstream\n", rows.len() * 6).as_bytes());
+        b.extend_from_slice(&rows.concat());
+        b.extend_from_slice(format!("\nendstream\nendobj\nstartxref\n{x}\n%%EOF\n").as_bytes());
+        let b = sign(&b);
+        assert!(File::open(b.clone(), None).unwrap().get(7).is_some());
+        let go = |n: u32, o: &str| after(&by_hand(&b, &[(n, 0, 0, o.into())], "", &plain_trailer), b.len());
+        assert!(is_changed(go(5, "<</Predictor 12>>")) == stream.contains("Decode"));
+        let courier = "7 0 <</Type/Font/Subtype/Type1/BaseFont/Courier>>";
+        assert!(is_changed(go(8, &format!("<</Type/Metadata/N 1/First 4/Length {}>>\nstream\n{courier}\nendstream", courier.len()))));
+        // Signing it again is still one more signature.
+        assert_eq!(after(&sign(&b), b.len()), After::Signatures);
+    }
+}
+
+#[test]
+fn the_structure_is_part_of_what_was_signed() {
+    let b = sign(&suite_pdf(false, true));
+    let f = File::open(b.clone(), None).unwrap();
+    let Some(Obj::Ref(n, _)) = f.catalog().get(b"StructTreeRoot").cloned() else { panic!() };
+    let size = f.trailer.get(b"Size").and_then(Obj::as_i64).unwrap() as u32;
+    let mut d = f.get(n).unwrap().as_dict().unwrap().clone();
+    let next = d.get(b"ParentTreeNextKey").and_then(Obj::as_i64).unwrap();
+    d.insert(b"ParentTreeNextKey", Obj::Int(next + 1));
+    let mut v = vec![];
+    write(&Obj::Dict(d), &mut v).unwrap();
+    let Some(Obj::Ref(root, _)) = f.trailer.get(b"Root") else { panic!() };
+    let info = match f.trailer.get(b"Info") {
+        Some(Obj::Ref(i, _)) => format!("/Info {i} 0 R"),
+        _ => String::new(),
+    };
+    let x = by_hand(&b, &[(n, 0, 0, String::from_utf8(v).unwrap())], "", &|s, p| format!("<</Size {}/Root {root} 0 R{info}/Prev {p}>>", s.max(size)));
+    assert!(is_changed(after(&x, b.len())));
+    // The second widget leaves the structure and the page order alone.
+    let t = sign(&b);
+    let g = File::open(t, None).unwrap();
+    assert_eq!(g.get(n), f.get(n));
+}
+
+#[test]
+fn a_signature_may_forbid_whatever_comes_later() {
+    let c = content("", PAY);
+    let widget = "<</Type/Annot/Subtype/Widget/FT/Sig/T(c)/Rect[0 0 0 0]/F 132/P 3 0 R/V 9 0 R>>";
+    let go = |more: &str, lock: &str| {
+        let sig = format!("<</Type/Sig/Contents<00>/ByteRange[0 0 0 0]{more}>>");
+        let w = widget.replace("/T(c)", &format!("/T(c){lock}"));
+        let objs = ["<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[8 0 R]/SigFlags 3>>>>", PAGES, "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots[8 0 R]>>", &c, "<<>>", RESOURCES, FONT, &w, &sig];
+        let b = assemble(&objs.iter().map(|o| o.as_bytes().to_vec()).collect::<Vec<_>>(), "/Root 1 0 R");
+        let locks = fields(&b).unwrap().fields[0].locks;
+        assert_eq!(prepare(&b, &new()).is_err(), locks);
+        locks
+    };
+    let reference = |method: &str, p: &str| format!("/Reference[<</Type/SigRef/TransformMethod/{method}/TransformParams<</Type/TransformParams{p}/V/1.2>>>>]");
+    for (m, p, locks) in [("DocMDP", "/P 1", true), ("DocMDP", "/P 2", false), ("DocMDP", "/P 3", false), ("DocMDP", "", false), ("DocMDP", "/P(1)", true), ("FieldMDP", "/P 1/Action/All", true), ("FieldMDP", "/Action/All", false), ("UR3", "/P 1", false)] {
+        assert_eq!(go(&reference(m, p), ""), locks, "{m} {p}");
+    }
+    assert!(go("", "/Lock<</Type/SigFieldLock/Action/All/P 1>>"));
+    assert!(!go("", "/Lock<</Type/SigFieldLock/Action/All>>"));
+}
+
+/// A document of these objects, its page and more, and what comes after it.
+fn bomb(page: &str, form: &str, more: &[String]) -> Vec<u8> {
+    let c = content("", PAY);
+    let cat = format!("<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[{form}]>>>>");
+    let mut objs: Vec<Vec<u8>> = [&cat, PAGES, page, &c, "<<>>", RESOURCES, FONT].iter().map(|o| o.as_bytes().to_vec()).collect();
+    objs.extend(more.iter().map(|o| o.as_bytes().to_vec()));
+    assemble(&objs, "/Root 1 0 R/Info 5 0 R")
+}
+
+#[test]
+fn small_files_do_not_take_long() {
+    let page = |a: &str| format!("<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots {a}>>");
+    let time = |what: &str, b: Vec<u8>| {
+        let t = std::time::Instant::now();
+        let _ = fields(&b);
+        let _ = unseen(&b);
+        if let Ok(p) = prepare(&b, &new()) {
+            let once = p.finish(&[0x30]).unwrap();
+            let x = update(&once, &[(5, "<</Title(a)>>")]);
+            let r = Revisions::new(&x);
+            for _ in 0..16 {
+                let _ = r.after(once.len());
+            }
+            let _ = prepare(&once, &new());
+        }
+        let t = t.elapsed();
+        println!("{what}: {t:?}, {} bytes", b.len());
+        assert!(t.as_secs_f32() < 10., "{what}: {t:?}, {} bytes", b.len());
+    };
+    // The same annotation many times, below a chain of large fields.
+    let filler = "/T(a)/X[".to_string() + &"6 0 R ".repeat(1000) + "]";
+    let chain: Vec<String> = (0..17).map(|i| format!("<<{filler}/Parent {} 0 R>>", 9 + i)).collect();
+    time("annotations", bomb(&page(&format!("[{}]", "8 0 R ".repeat(80_000))), "8 0 R", &chain));
+    // Many fields below them.
+    let kids: Vec<String> = (0..4000).map(|_| "<</Parent 8 0 R>>".to_string()).collect();
+    let list: String = (0..4000).map(|i| format!("{} 0 R ", 25 + i)).collect();
+    time("fields", bomb(&page("[]"), &list, &[chain, kids].concat()));
+    // One list for many pages, and for many fields.
+    let list = format!("[{}]", "5 0 R ".repeat(60_000));
+    let nodes: Vec<String> = (0..3000).map(|_| "<</FT/Sig/Kids 8 0 R/T(aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa)>>".into()).collect();
+    let refs: String = (0..3000).map(|i| format!("{} 0 R ", 9 + i)).collect();
+    time("lists", bomb(&page("8 0 R"), &refs, &[vec![list.clone()], nodes].concat()));
+    let pages: Vec<String> = (0..3000).map(|_| page("8 0 R")).collect();
+    let b = bomb(&page("8 0 R"), "", &[vec![list], pages].concat());
+    let b = String::from_utf8_lossy(&b).replace("/Kids[3 0 R]/Count 1", &format!("/Kids[3 0 R]/Count 1/Nope[{}]", &refs[..60])).into_bytes();
+    let _ = after(&b, b.len() / 2);
+    let more: Vec<String> = (0..3000).map(|_| page("8 0 R")).collect();
+    let mut objs: Vec<Vec<u8>> = vec![CATALOG.into(), format!("<</Type/Pages/Kids[3 0 R {refs}]/Count 3001/MediaBox[0 0 612 792]>>").into(), page("8 0 R").into(), content("", PAY).into(), "<<>>".into(), RESOURCES.into(), FONT.into(), format!("[{}]", "5 0 R ".repeat(60_000)).into()];
+    objs.extend(more.iter().map(|o| o.as_bytes().to_vec()));
+    time("pages", assemble(&objs, "/Root 1 0 R/Info 5 0 R"));
+}
+
+#[test]
+fn past_the_work_allowed_it_is_a_change() {
+    let b = innocent();
+    let x = update(&b, &[(5, "<</Title(a)>>")]);
+    let r = Revisions { b: &x, file: OnceCell::new(), budget: Budget::new(50) };
+    assert!(is_changed(r.after(b.len())));
+    // And it is shared by all the signatures of the file.
+    let r = Revisions::new(&x);
+    assert_eq!(r.after(b.len()), After::Other);
+    let once = MAX_COMPARISON - r.budget.left();
+    assert_eq!(r.after(b.len()), After::Other);
+    assert!(MAX_COMPARISON - r.budget.left() > once);
+}
+
+#[test]
+fn a_large_document_with_all_its_signatures_is_within_the_work_allowed() {
+    let links: Vec<String> = (0..6000).map(|i| format!("<</Type/Annot/Subtype/Link/Rect[0 0 {i} 10]/Border[0 0 0]/P 3 0 R/A<</S/URI/URI(http://example.org/{i})>>>>")).collect();
+    let refs: String = (0..links.len()).map(|i| format!("{} 0 R ", 8 + i)).collect();
+    let mut b = bomb(&format!("<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots[{refs}]>>"), "", &links);
+    let ends: Vec<usize> = (0..16)
+        .map(|_| {
+            b = sign(&b);
+            b.len()
+        })
+        .collect();
+    let r = Revisions::new(&b);
+    let t = std::time::Instant::now();
+    assert!(ends[..15].iter().all(|e| r.after(*e) == After::Signatures));
+    println!("16 signatures, {} bytes: {:?}, {} of the work left", b.len(), t.elapsed(), r.budget.left() as f64 / MAX_COMPARISON as f64);
+    assert!(r.budget.left() > MAX_COMPARISON / 4 * 3);
 }
