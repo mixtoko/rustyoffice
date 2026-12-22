@@ -231,7 +231,9 @@ impl App {
         }
         v.extend([Separator, I(Icon::Left, e.align == 0, Action::HAlign(0)), I(Icon::Center, e.align == 1, Action::HAlign(1)), I(Icon::Right, e.align == 2, Action::HAlign(2))]);
         if e.paragraph.is_some() {
-            v.extend([I(Icon::Justify, e.align == 3, Action::HAlign(3)), Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), More(Action::Lists(lists::Op::Menu)), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu), Separator, L("Insertar".into(), 78., Action::InsertMenu), L("Revisar".into(), 78., Action::Writer(super::writer::Extra::ReviewMenu))]);
+            v.push(I(Icon::Justify, e.align == 3, Action::HAlign(3)));
+            v.extend(super::writer_layout::direction::buttons(e.rtl).map(|(s, on, a)| T(s, on, a)));
+            v.extend([Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), More(Action::Lists(lists::Op::Menu)), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu), Separator, L("Insertar".into(), 78., Action::InsertMenu), L("Revisar".into(), 78., Action::Writer(super::writer::Extra::ReviewMenu))]);
         } else {
             v.extend([
                 I(Icon::Fit, e.wrap_text, Action::WrapText),
@@ -676,11 +678,15 @@ pub(crate) struct Appearance {
     pub paragraph: Option<String>,
     pub list: u8,
     pub can: (bool, bool),
+    /// Direction of the paragraph, where right-to-left text is about (it shows its buttons).
+    pub rtl: Option<bool>,
 }
 
 pub(super) fn help(a: Action) -> &'static str {
     match a {
         Action::WriterLayout(super::writer_layout::Am::RulerTab) => "Tipo de tabulación que pone la regla",
+        Action::WriterLayout(super::writer_layout::Am::Direction(false)) => "De izquierda a derecha",
+        Action::WriterLayout(super::writer_layout::Am::Direction(true)) => "De derecha a izquierda",
         Action::Undo => "Deshacer",
         Action::Redo => "Rehacer",
         Action::Bold => "Negrita",

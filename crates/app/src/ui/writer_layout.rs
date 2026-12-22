@@ -26,6 +26,7 @@ mod groups_ui;
 pub(super) mod tools;
 #[cfg(test)]
 mod everyday_tests;
+pub(super) mod direction;
 pub(super) use typography_ui::MORE_FIELDS;
 #[cfg(test)]
 mod tests;
@@ -153,6 +154,8 @@ pub(super) enum Am {
     JoinTables,
     FramePosition,
     Tool(tools::Tool),
+    /// The selected paragraphs right to left (`true`) or left to right.
+    Direction(bool),
     // Dialog.
     Focus(u8),
     Change(u8, i8),
@@ -295,6 +298,7 @@ impl App {
             Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),
             Am::AutoText => self.autotext_cmd(),
+            Am::Direction(rtl) => self.paragraph_direction(rtl),
             Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
             Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
             Am::DropCap | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),

@@ -573,7 +573,7 @@ impl SlidesView {
             }
         }
         if let Some(q) = tv.paragraphs.get(p) {
-            (a.align, a.list) = (q.align, q.bullet);
+            (a.align, a.list, a.rtl) = (q.align, q.bullet, Some(q.rtl));
         }
         a
     }
@@ -780,7 +780,7 @@ impl App {
             Ok(())
         });
     }
-    fn paragraph_format(&mut self, x: impl Fn(&[(usize, u8)]) -> ParaFormat) {
+    pub(super) fn paragraph_format(&mut self, x: impl Fn(&[(usize, u8)]) -> ParaFormat) {
         self.paragraph_formats(|act| vec![x(act)]);
     }
     /// Several changes of the same paragraphs, as one step to undo.

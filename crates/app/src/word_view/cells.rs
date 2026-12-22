@@ -41,7 +41,9 @@ impl WordView {
     /// The chosen cells of a page, over it.
     pub(super) fn paint_cells(&self, c: &HashSet<u32>, g: &Page, color: u32, o: &mut Vec<Command>) {
         for t in g.texts.iter().filter(|t| c.contains(&t.source.p)) {
-            let [x, y, w, h] = t.part(0., edit::x_of(t, usize::MAX).max(4.));
+            let (a, b) = (edit::x_of(t, 0), edit::x_of(t, usize::MAX));
+            // An empty one shows too.
+            let [x, y, w, h] = t.part(a.min(b), a.max(b).max(a.min(b) + 4.));
             o.push(Command::Overlay { x, y, w, h, color, alpha: 0.3 });
         }
     }

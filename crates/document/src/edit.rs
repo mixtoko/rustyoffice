@@ -1965,13 +1965,24 @@ impl Editor {
                 }
                 CharFormat::Language(l) => {
                     r.remove("noProof");
-                    r.remove("lang");
                     if l == "zxx" {
                         let e = self.e("noProof", &[]);
                         insert(r, e, R_ORDER);
                     } else if !l.is_empty() {
-                        let e = self.e("lang", &[("val", l)]);
-                        insert(r, e, R_ORDER);
+                        // Those of Asian and right-to-left letters stay.
+                        let pre = self.pre.clone();
+                        match r.child_mut("lang") {
+                            Some(e) => e.set_attr(&format!("{pre}:val"), l),
+                            None => {
+                                let e = self.e("lang", &[("val", l)]);
+                                insert(r, e, R_ORDER);
+                            }
+                        }
+                    } else if let Some(e) = r.child_mut("lang") {
+                        e.remove_attr("val");
+                        if e.attributes().is_empty() {
+                            r.remove("lang");
+                        }
                     }
                 }
                 CharFormat::Clear => r.children.retain(|h| matches!(h, Child::E(e) if matches!(e.local(), "lang" | "rtl" | "cs"))),

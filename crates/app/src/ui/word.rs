@@ -149,7 +149,8 @@ impl App {
             return None;
         }
         let paragraph = match a {
-            Action::HAlign(i) => Some(ParaFormat::Align([Align::Left, Align::Center, Align::Right, Align::Justified][i as usize % 4])),
+            // Left and right as they are seen: in a right-to-left paragraph they are the end and the start.
+            Action::HAlign(i) => Some(ParaFormat::Align([Align::Left, Align::Center, Align::Right, Align::Justified][if x.rtl == Some(true) && i % 2 == 0 { 2 - i } else { i } as usize % 4])),
             Action::Style(i) => v.style(i as usize).map(ParaFormat::Style),
             Action::ListText(n) => Some(ParaFormat::List((x.list != 1 + n as u8).then_some(n))),
             Action::Indent(d) => Some(ParaFormat::Level(d as i32)),

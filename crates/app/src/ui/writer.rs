@@ -335,6 +335,8 @@ impl App {
             rule(),
             op("Carácter…", "", Action::Letters(letters::Op::Dialog)),
             op("Párrafo…", "", f(Extra::Paragraph)),
+            op("De izquierda a derecha", "Ctrl+Mayús+A", Action::WriterLayout(super::writer_layout::Am::Direction(false))),
+            op("De derecha a izquierda", "Ctrl+Mayús+D", Action::WriterLayout(super::writer_layout::Am::Direction(true))),
             op("Numerar los títulos…", "", Action::Lists(lists::Op::Chapters)),
             op("Tabulaciones…", "", Action::WriterLayout(super::writer_layout::Am::TabStops)),
             op("Letra capital…", "", Action::WriterLayout(super::writer_layout::Am::DropCap)),
