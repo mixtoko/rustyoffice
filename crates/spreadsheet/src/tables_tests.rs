@@ -218,3 +218,31 @@ fn filtered_by_its_buttons() {
     e.undo(&mut l, false);
     assert!(l.sheets[0].height.size(3) > 0. && l.sheets[0].tables[0].filter.as_ref().unwrap().criteria.is_empty());
 }
+
+/// Typing right below a table of 100.000 rows does not go through the whole table.
+#[test]
+#[ignore]
+fn typing_below_a_big_table() {
+    let n = 100_000u32;
+    let (mut l, mut e) = book(&[&["Id", "Uds", "Precio", "Importe"]]);
+    let mut v = vec![];
+    for f in 1..=n {
+        v.extend([(f, 0, f.to_string()), (f, 1, (f % 13).to_string()), (f, 2, (f % 7).to_string())]);
+    }
+    e.write(&mut l, 0, v).unwrap();
+    e.create_table(&mut l, 0, Range { f0: 0, c0: 0, f1: n, c1: 3 }, true, None).unwrap();
+    e.write(&mut l, 0, (1..=n).map(|f| (f, 3, "=[@Uds]*[@Precio]".to_string())).collect()).unwrap();
+    let mut t = l.sheets[0].tables.clone();
+    t[0].calculated[3] = Some("Tabla1[[#This Row],[Uds]]*Tabla1[[#This Row],[Precio]]".into());
+    e.unrecorded(|e| e.swap_tables(&mut l, 0, t));
+    e.write(&mut l, 0, vec![(n + 3, 5, "=SUMA(Tabla1[Uds])".into())]).unwrap();
+    let mut worst = std::time::Duration::ZERO;
+    for k in 0..20 {
+        let s = std::time::Instant::now();
+        e.write(&mut l, 0, vec![(n + 1 + k, 1, "3".into())]).unwrap();
+        worst = worst.max(s.elapsed());
+    }
+    eprintln!("worst keystroke below the table: {worst:?}");
+    assert_eq!(l.sheets[0].tables[0].range.f1, n + 20);
+    assert_eq!(l.sheets[0].formula(n + 5, 3).as_deref(), Some("Tabla1[[#This Row],[Uds]]*Tabla1[[#This Row],[Precio]]"));
+}

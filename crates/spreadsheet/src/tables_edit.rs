@@ -6,7 +6,7 @@ use crate::filter::{Criterion, Filter};
 use crate::labels::label;
 use crate::recalc::Pos;
 use crate::tables::{self, Total};
-use crate::{areas, Formula, Kind, Name, Range, Sheet, Table, Workbook, MAX_COLS, MAX_ROWS};
+use crate::{areas, Kind, Name, Range, Sheet, Table, Workbook, MAX_COLS, MAX_ROWS};
 use ooxml::tree::{Child, Tree};
 use ooxml::xml::Node;
 use std::collections::BTreeSet;
@@ -81,26 +81,6 @@ fn free_part(q: &ooxml::Package, base: &str) -> String {
     (1..).map(|i| format!("{base}{i}.xml")).find(|p| !q.exists(p)).unwrap_or_default()
 }
 
-/// Formulas that read whole columns of a table: they change when it grows or shrinks.
-fn readers(l: &Workbook) -> Vec<Pos> {
-    let mut v = vec![];
-    for (i, h) in l.sheets.iter().enumerate() {
-        for (f, c, x) in &h.formulas {
-            let t = match x {
-                Formula::Own(t) => t,
-                Formula::Shared(k) => match h.bases.get(k) {
-                    Some(b) => &b.2,
-                    None => continue,
-                },
-            };
-            if t.contains('[') && tables::whole_columns(t) {
-                v.push((i, *f, *c as u32));
-            }
-        }
-    }
-    v
-}
-
 /// Nothing else is in the way of a table taking `r`: another table, a pivot table, merged cells.
 fn free_for(h: &Sheet, r: Range, own: Option<usize>) -> bool {
     let hit = |x: &Range| areas::intersect(*x, r).is_some();
@@ -142,12 +122,22 @@ impl Editor {
     pub(crate) fn swap_tables(&mut self, l: &mut Workbook, i: usize, t: Vec<Table>) -> Vec<Table> {
         let old = std::mem::replace(&mut Arc::make_mut(&mut l.sheets[i]).tables, t);
         self.tables_dirty = true;
-        if self.graph.is_some() {
-            let v = readers(l);
-            if let Some(g) = self.graph.as_mut() {
-                v.into_iter().for_each(|p| g.change(l, p));
+        let Some(g) = self.graph.as_mut() else { return old };
+        // Whatever reads whole columns, the totals or the whole table reads its last rows: only
+        // those formulas are read again, not every formula of the book.
+        let mut v: Vec<Pos> = vec![];
+        for (a, b) in old.iter().zip(&l.sheets[i].tables) {
+            if (a.range, a.totals, a.header) == (b.range, b.totals, b.header) {
+                continue;
+            }
+            let r = a.range;
+            for f in [r.f1, r.f1.saturating_sub(1).max(r.f0)] {
+                v.extend((r.c0..=r.c1).flat_map(|c| g.readers(&(i, f, c))));
             }
         }
+        v.sort_unstable();
+        v.dedup();
+        v.into_iter().for_each(|p| g.change(l, p));
         old
     }
     /// Writes contents without the checks that protect the headers of tables.
