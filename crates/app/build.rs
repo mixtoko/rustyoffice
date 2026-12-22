@@ -28,6 +28,23 @@ fn startup_order() {
     if script.exists() {
         println!("cargo:rustc-link-arg-bin=rustyoffice=-Wl,-T,{}", script.display());
     }
+    identical_code_folding();
+}
+
+/// Functions that compile to the same bytes (drop glue, sorts and formatting of types with the
+/// same layout, and so on) kept once. Only where rustc links with its own lld by default
+/// (x86_64 Linux): GNU ld does not know the option. Rust makes no promise that two functions
+/// have different addresses, so folding them all is safe.
+fn identical_code_folding() {
+    println!("cargo:rerun-if-env-changed=RUSTYOFFICE_NO_ICF");
+    let target = std::env::var("TARGET").unwrap_or_default();
+    let flags = std::env::var("CARGO_ENCODED_RUSTFLAGS").unwrap_or_default();
+    println!("cargo:rerun-if-env-changed=CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER");
+    let other_linker = ["linker", "link-self-contained", "fuse-ld"].iter().any(|f| flags.contains(f))
+        || std::env::var_os("CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_LINKER").is_some();
+    if target == "x86_64-unknown-linux-gnu" && !other_linker && std::env::var_os("RUSTYOFFICE_NO_ICF").is_none() {
+        println!("cargo:rustc-link-arg-bin=rustyoffice=-Wl,--icf=all");
+    }
 }
 
 /// The first thread has 1 MB of stack on Windows and 8 MB elsewhere: the same everywhere, for the
