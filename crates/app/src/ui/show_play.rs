@@ -1,6 +1,7 @@
 //! What moves on a slide of the show. A click's effects become a scene: one image with what stays
 //! still and, over it, a sprite for each shape (or word, or letter) that moves. Each frame only
 //! places those sprites where their timelines say, so its cost does not depend on what is drawn.
+use ooxml::light_sort::LightSort as _;
 use super::effects::{split, transform};
 use super::*;
 use presentation::anim::filter::Filter;
@@ -96,7 +97,7 @@ impl Anim {
         let mut v = vec![Group { part: None, look: None, cmds: vec![] }];
         let mut parts: Vec<(&Part, (usize, usize))> = self.ranges.iter().map(|(p, r)| (p, r.0)).collect();
         // Shapes before their paragraphs, which take their orders from them.
-        parts.sort_by_key(|p| (p.0 .1.is_some(), p.1, p.0 .0));
+        parts.light_sort_by_key(|p| (p.0 .1.is_some(), p.1, p.0 .0));
         for (p, (i0, i1)) in parts {
             let look = (self.animated(*p) || moving.contains(p)).then(|| self.look(*p, click));
             if p.1.is_some() {
@@ -282,7 +283,7 @@ impl Scene {
         }
         let fit = Fit::of(&a.page, w, h);
         let mut moving: Vec<Part> = plays.iter().map(|p| (p.a.id, p.a.para)).collect();
-        moving.sort_unstable();
+        moving.light_sort();
         moving.dedup();
         // Where something passes, in pixels: what is over it there cannot be in the base.
         let mut reach: Vec<[f32; 4]> = vec![];
@@ -342,7 +343,7 @@ impl Scene {
             layers.push(Layer::Moving(actor));
         }
         let mut sounds: Vec<(f32, String)> = plays.iter().filter(|p| p.begun.is_none()).filter_map(|p| Some((p.since, p.tl.sound.clone()?))).collect();
-        sounds.sort_by(|a, b| a.0.total_cmp(&b.0));
+        sounds.light_sort_by(|a, b| a.0.total_cmp(&b.0));
         length = length.max(sounds.last().map_or(0., |s| s.0));
         Scene { base: Map { w, h, px }, fit, layers, plays, length, endless, began: Instant::now(), sounds }
     }

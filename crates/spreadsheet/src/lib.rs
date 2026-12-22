@@ -1,5 +1,6 @@
 //! Compact model of an Excel workbook, read-only.
 pub mod parse;
+use ooxml::light_sort::LightSort as _;
 pub use ooxml::key;
 pub mod protection;
 pub mod names;
@@ -204,7 +205,7 @@ pub struct Axis {
 }
 impl Axis {
     pub fn new(default: f64, mut t: Vec<(u32, u32, f32)>) -> Axis {
-        t.sort_by_key(|x| x.0);
+        t.light_sort_by_key(|x| x.0);
         let mut e = Axis { default, runs: Vec::with_capacity(t.len()) };
         for (a, b, s) in t {
             let a = a.max(e.runs.last().map_or(0, |x| x.1));

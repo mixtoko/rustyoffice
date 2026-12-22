@@ -667,6 +667,16 @@ impl App {
     }
     /// Changes the current presentation and shows the failure, if any.
     pub(super) fn with_slides<T>(&mut self, f: impl FnOnce(&mut SlidesView, &mut Fonts) -> Result<T, String>) -> Option<T> {
+        let mut out = None;
+        self.with_slides_boxed(Box::new(|v, fonts| {
+            out = Some(f(v, fonts)?);
+            Ok(())
+        }));
+        out
+    }
+    /// One copy of the code for the many changes there are.
+    #[allow(clippy::type_complexity)]
+    fn with_slides_boxed(&mut self, f: Box<dyn FnOnce(&mut SlidesView, &mut Fonts) -> Result<(), String> + '_>) -> Option<()> {
         if let Err(e) = self.prepare_slides() {
             self.notify(e);
             return None;

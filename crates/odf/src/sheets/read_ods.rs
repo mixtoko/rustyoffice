@@ -2,6 +2,7 @@
 //!
 //! `content.xml` is read as a stream and each sheet is written directly as `sheetData`; only the small
 //! parts (styles, settings, validations, comments) are read as a tree.
+use ooxml::light_sort::LightSort as _;
 use super::{cell, col_letters, color_hex, short, days, xml_escape, escaped, formulas, numbers, push_num, points};
 use crate::{Converted, ConvResult};
 use ooxml::xml::{unescape, local, Ev, Reader, Node};
@@ -2223,7 +2224,7 @@ impl Ods {
                 }
                 floating.push(m);
             }
-            floating.sort_by_key(|m| m.z);
+            floating.light_sort_by_key(|m| m.z);
             if !floating.is_empty() {
                 drawings += 1;
                 nrel += 1;
@@ -3000,7 +3001,7 @@ fn filter_xml(f: &Node, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
     let key = |c: &Node| ["operator", "value", "data-type"].iter().map(|k| c.attr(k).unwrap_or("")).collect::<Vec<_>>().join("\u{1}") + &c.all_items("filter-set-item").filter_map(|i| i.attr("value")).collect::<Vec<_>>().join("\u{1}");
     // What each branch has of each column, and the different ones per column.
     let mut cols: Vec<u32> = branches.iter().flatten().filter_map(|c| c.num::<u32>("field-number")).collect();
-    cols.sort_unstable();
+    cols.light_sort();
     cols.dedup();
     let parts: Vec<Vec<(Vec<String>, Vec<&Node>)>> = cols
         .iter()
@@ -3009,7 +3010,7 @@ fn filter_xml(f: &Node, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
             for r in &branches {
                 let cs: Vec<&Node> = r.iter().copied().filter(|c| c.num::<u32>("field-number") == Some(*k)).collect();
                 let mut ks: Vec<String> = cs.iter().map(|c| key(c)).collect();
-                ks.sort_unstable();
+                ks.light_sort();
                 if !v.iter().any(|x| x.0 == ks) {
                     v.push((ks, cs));
                 }

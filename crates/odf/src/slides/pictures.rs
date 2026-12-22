@@ -1,4 +1,5 @@
 //! Pictures that fill a shape again and again, and those used as bullets.
+use ooxml::light_sort::LightSort as _;
 use super::dom::{xml_escape, El};
 use super::model::{Bullet, Emu, Kind, Paragraph, Pres, Run, Shape, Tile};
 use ooxml::xml::Node;
@@ -150,7 +151,7 @@ pub(super) fn bullets(p: &Pres) -> Vec<usize> {
         of(&m.body, &mut o);
         of(&[m.title.clone(), m.subtitle.clone(), m.other.clone()], &mut o);
     }
-    o.sort_unstable();
+    o.light_sort();
     o.dedup();
     o
 }

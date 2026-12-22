@@ -1,4 +1,5 @@
 //! Slide sorter changes on several slides at once, each undone in one step.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 
 impl Editor {
@@ -6,7 +7,7 @@ impl Editor {
     /// end), keeping their order. Returns where the first of them ends up.
     pub fn move_slides(&mut self, picked: &[usize], gap: usize) -> R<usize> {
         let mut p: Vec<usize> = picked.iter().copied().filter(|i| *i < self.num()).collect();
-        p.sort_unstable();
+        p.light_sort();
         p.dedup();
         if p.is_empty() {
             return Ok(gap.min(self.num()));
@@ -28,7 +29,7 @@ impl Editor {
     /// Copies of the slides in `picked`, each after its slide. Returns where the copies are.
     pub fn duplicate_slides(&mut self, picked: &[usize]) -> R<Vec<usize>> {
         let mut p: Vec<usize> = picked.iter().copied().filter(|i| *i < self.num()).collect();
-        p.sort_unstable();
+        p.light_sort();
         p.dedup();
         self.group(|e| {
             // From the end, so the earlier positions stay put.
@@ -41,7 +42,7 @@ impl Editor {
     /// Deletes the slides in `picked`; at least one slide always stays.
     pub fn delete_slides(&mut self, picked: &[usize]) -> R<()> {
         let mut p: Vec<usize> = picked.iter().copied().filter(|i| *i < self.num()).collect();
-        p.sort_unstable();
+        p.light_sort();
         p.dedup();
         if p.len() >= self.num() {
             return Err("una presentación necesita al menos una diapositiva".into());

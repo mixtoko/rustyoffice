@@ -1,4 +1,5 @@
 //! Scenarios: in ODS each one is a table after its sheet, in XLSX a list in the sheet.
+use ooxml::light_sort::LightSort as _;
 use super::col_letters;
 use super::write_ods::range;
 use super::formulas::{addresses, read_ref_odf};
@@ -16,7 +17,7 @@ pub(super) fn odf(n: &Node, sheet: &str, taken: &mut crate::names::Names) -> Str
         if cells.is_empty() {
             continue;
         }
-        cells.sort_by_key(|c| (c.0, c.1));
+        cells.light_sort_by_key(|c| (c.0, c.1));
         cells.dedup_by_key(|c| (c.0, c.1));
         let base: String = s.attr("name").unwrap_or("").chars().filter(|c| !"[]*?:/\\".contains(*c)).collect();
         let base = if base.trim().is_empty() { "Escenario".to_string() } else { base };
@@ -24,7 +25,7 @@ pub(super) fn odf(n: &Node, sheet: &str, taken: &mut crate::names::Names) -> Str
         // Each run of cells of a column is a range.
         let mut ranges: Vec<(u32, u32, u32)> = vec![];
         let mut by_column = cells.clone();
-        by_column.sort_by_key(|c| (c.1, c.0));
+        by_column.light_sort_by_key(|c| (c.1, c.0));
         for (f, c, _) in by_column {
             match ranges.last_mut() {
                 Some(r) if r.0 == c && r.2 + 1 == f => r.2 = f,

@@ -1,4 +1,5 @@
 //! The ZIP container of ODF and OOXML, as the signature checks read it.
+use ooxml::light_sort::LightSort as _;
 use crate::c14n;
 use crate::dsig::{Problem, Reference, Transform};
 use crate::Error;
@@ -89,7 +90,7 @@ impl<'a> Package<'a> {
                 names.push(n.to_string());
             }
         }
-        names.sort();
+        names.light_sort();
         Ok(Package { zip, names })
     }
     pub fn has(&self, n: &str) -> bool {

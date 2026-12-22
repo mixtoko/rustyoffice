@@ -1,5 +1,6 @@
 //! Operations on pieces of a sheet: insert and remove cells moving the rest, several ranges at
 //! once, sizes of rows and columns, and filling by copying.
+use ooxml::light_sort::LightSort as _;
 use crate::areas::{bounds, inside, intersect};
 use crate::edit::{err, Axis2, Clipboard, Content, Editor, MAX_CELLS, R};
 use crate::functions;
@@ -142,7 +143,7 @@ impl Editor {
             x.formula = x.formula.map(|t| fix(&t, true, &name, &op).unwrap_or(t));
             moved.push((nf, nc, Some(x), Some(h.style(f, c))));
         }
-        moved.sort_by_key(|x| (x.0, x.1));
+        moved.light_sort_by_key(|x| (x.0, x.1));
         let gone: Vec<Change> = h
             .in_range(zone)
             .map(|(f, c)| (f, c.col as u32))
@@ -315,7 +316,7 @@ impl Editor {
         let mut what = g.affected(l, &start);
         self.graph = Some(g);
         what.extend(start);
-        what.sort_unstable();
+        what.light_sort();
         what.dedup();
         let asked = std::mem::replace(&mut self.computing, true);
         self.recompute(l, &what, &mut vec![]);
@@ -483,7 +484,7 @@ impl Editor {
             h.fixed_heights.retain(|f| !touched.contains(f));
             if own {
                 h.fixed_heights.extend(&touched);
-                h.fixed_heights.sort_unstable();
+                h.fixed_heights.light_sort();
             }
             for (f, t) in &heights {
                 h.previous_heights.remove(f);

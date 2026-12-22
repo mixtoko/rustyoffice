@@ -106,7 +106,7 @@ impl Editor {
             });
         }
         v.retain(|c| self.order.contains_key(&c.paragraph()));
-        v.sort_by_key(|c| self.order.get(&c.paragraph()).copied());
+        v.light_sort_by_key(|c| self.order.get(&c.paragraph()).copied());
         v
     }
     /// The paragraphs of a block of the body and their changes, after changing it.

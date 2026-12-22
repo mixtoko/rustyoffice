@@ -2,6 +2,7 @@
 //! first slide, custom shows, timings), previewing a slide's effects from the animation pane,
 //! rehearsing timings, and window orders decided away from an input (entering or leaving full
 //! screen when a preview or a show started from a dialog begins or ends).
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use presentation::edit::ShowRange;
 
@@ -143,7 +144,7 @@ impl App {
         let View::Slides(v) = &mut x.view else { return };
         let Some(e) = v.editor.as_mut() else { return };
         let mut list: Vec<(usize, u64)> = times.into_iter().collect();
-        list.sort_unstable();
+        list.light_sort();
         // Whole seconds, at least one.
         let r = e.group(|e| {
             for (k, ms) in &list {

@@ -1,4 +1,5 @@
 //! PPTX to the model.
+use ooxml::light_sort::LightSort as _;
 use super::model::*;
 use super::Zip;
 use ooxml::theme::Theme;
@@ -93,7 +94,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
         let c = l.layers(Some(s.clone()), &layout);
         let mut lam = l.slide(&c, master);
         let mut parts: Vec<String> = s.rels.values().filter(|r| r.kind == "comments" && !r.external).map(|r| r.target.clone()).collect();
-        parts.sort_unstable();
+        parts.light_sort();
         for d in parts {
             let who: Vec<_> = ["commentAuthors", "authors"].into_iter().filter_map(|k| l.of_kind(&pres, k)).flat_map(|a| super::comments::authors(&a.node)).collect();
             if let Some(c) = l.part(&d) {
@@ -266,7 +267,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             "solidFill" => Fill::Solid(color(&c.theme, f, ph)?),
             "gradFill" => {
                 let mut stops: Vec<(f32, Color)> = f.child("gsLst").into_iter().flat_map(|l| l.all_items("gs")).take(50).filter_map(|g| Some(((g.num::<f32>("pos").unwrap_or(0.) / 100_000.).clamp(0., 1.), color(&c.theme, g, ph)?))).collect();
-                stops.sort_by(|a, b| a.0.total_cmp(&b.0));
+                stops.light_sort_by(|a, b| a.0.total_cmp(&b.0));
                 if stops.is_empty() {
                     return None;
                 }

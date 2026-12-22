@@ -1,6 +1,7 @@
 //! Hatch fills drawn as hatches: the lines of an OOXML `pattFill` preset (or the exact ODF hatch a
 //! RustyDraw shape carries) clipped to the shape's contours, as plain line orders so the screen,
 //! PDF and SVG all show them.
+use ooxml::light_sort::LightSort as _;
 use render::{Color, Command, Dash};
 use ooxml::xml::Node;
 
@@ -92,7 +93,7 @@ pub(crate) fn lines(contours: &[(Vec<(f32, f32)>, bool)], h: &Hatch, o: &mut Vec
                     }
                 }
             }
-            ts.sort_by(f32::total_cmp);
+            ts.light_sort_by(f32::total_cmp);
             for w in ts.chunks_exact(2) {
                 let at = |t: f32| (u.0 * t + v.0 * d, u.1 * t + v.1 * d);
                 let (a, b) = (at(w[0]), at(w[1]));

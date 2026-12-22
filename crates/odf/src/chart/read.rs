@@ -1,4 +1,5 @@
 //! ODF chart to DrawingML chart part.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::sheets::formulas::{addresses, read_ref_odf, Ref};
 use crate::sheets::{color_hex, escaped, numbers, points};
@@ -233,7 +234,7 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
         done.push((base, false));
     }
     // The first group sets the main axes.
-    done.sort_by_key(|k| k.1);
+    done.light_sort_by_key(|k| k.1);
     let axes: Vec<&Node> = area.all_items("axis").take(8).collect();
     let categories = axes.iter().find_map(|a| a.child("categories")).and_then(|c| c.attr("cell-range-address"));
     let common = area.all_items("series").find_map(|s| s.child("domain")).and_then(|d| d.attr("cell-range-address"));

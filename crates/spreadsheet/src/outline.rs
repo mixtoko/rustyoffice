@@ -1,5 +1,6 @@
 //! Outline: grouped rows and columns (`outlineLevel`), folding them, and Data > Subtotals.
 //! Levels are kept as runs, so nothing here walks every row of the sheet.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::{Editor, R};
 use crate::dump::{insert, Changes};
 use crate::{Workbook, Range, MAX_COLS, MAX_ROWS};
@@ -43,7 +44,7 @@ impl Levels {
     /// Raises or lowers by `d` the level of `a..=b`.
     pub(crate) fn change(&mut self, a: u32, b: u32, d: i8) {
         let mut points: Vec<u32> = self.0.iter().flat_map(|t| [t.0, t.1]).chain([a, b + 1]).collect();
-        points.sort_unstable();
+        points.light_sort();
         points.dedup();
         let mut new = Levels::default();
         for w in points.windows(2) {

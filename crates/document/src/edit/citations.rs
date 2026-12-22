@@ -16,7 +16,7 @@ impl Editor {
             return Some(i);
         }
         let mut v: Vec<String> = self.q.relationships(&self.part).into_values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target).collect();
-        v.sort_unstable();
+        v.light_sort();
         let name = v.into_iter().take(200).find(|n| self.q.xml(n).is_ok_and(|x| x.is("Sources")))?;
         self.load_part(&name)
     }

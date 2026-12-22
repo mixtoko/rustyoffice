@@ -612,10 +612,7 @@ fn thumbnail(p: &Plan, sheet: usize, (w, h): (u32, u32), painter: &mut Painter, 
         render::canvas::greyscale(&mut px);
     }
     let rgb = render::canvas::rgb8(&px);
-    let mut b = vec![];
-    let e = image::codecs::png::PngEncoder::new_with_quality(&mut b, image::codecs::png::CompressionType::Fast, image::codecs::png::FilterType::NoFilter);
-    image::ImageEncoder::write_image(e, &rgb, w, h, image::ExtendedColorType::Rgb8).ok()?;
-    Some(b)
+    render::image_write::png_with(&rgb, w, h, image::ExtendedColorType::Rgb8, image::codecs::png::CompressionType::Fast, image::codecs::png::FilterType::NoFilter)
 }
 
 /// Thread that paints the requested thumbnails, skipping those no longer shown.

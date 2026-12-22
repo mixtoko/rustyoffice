@@ -1,4 +1,5 @@
 //! Sequence alignment with a bounded cost: patience on what is unique, LCS in what is small.
+use ooxml::light_sort::LightSort as _;
 use std::collections::HashMap;
 
 /// Largest LCS table, in cells.
@@ -83,7 +84,7 @@ fn anchors(a: &[u64], b: &[u64]) -> Vec<(usize, usize)> {
             .filter(|(x, y)| x.len() == y.len() && (x.len() == 1 || !unique))
             .flat_map(|(x, y)| x.iter().zip(y).map(|(i, j)| (*i as usize, *j as usize)))
             .collect();
-        v.sort_unstable();
+        v.light_sort();
         increasing(&v)
     };
     let v = of(true);

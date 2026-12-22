@@ -1,4 +1,5 @@
 //! Who a formula reads and who reads it, and the errors of a sheet with where they come from.
+use ooxml::light_sort::LightSort as _;
 use crate::edit::Editor;
 use crate::parse::{bbox, deps, Deps};
 use crate::recalc::Pos;
@@ -66,7 +67,7 @@ impl Editor {
         let g = self.take_graph(l);
         let mut v = g.readers(&(i, f, c));
         self.leave_graph(g);
-        v.sort_unstable();
+        v.light_sort();
         v.dedup();
         v
     }

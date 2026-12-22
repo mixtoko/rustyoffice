@@ -1,4 +1,5 @@
 //! Brings the changes recorded in a copy of the document: both share the text there was before them.
+use ooxml::light_sort::LightSort as _;
 use super::atoms::{Atom, What};
 use super::resolve::{deletes, has_changes, is_wrapper, mark_change};
 use super::side::{Hash, Look, Side};
@@ -148,7 +149,7 @@ impl<'a> Engine<'a> {
                 None => ops.push(Op { parent: ca.id, i, n: 0, new }),
             }
         }
-        ops.sort_by_key(|o| (o.i, o.n > 0));
+        ops.light_sort_by_key(|o| (o.i, o.n > 0));
         ops
     }
 

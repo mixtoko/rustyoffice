@@ -2,6 +2,7 @@
 //!
 //! ODF only lists the items of a field that have something special, but OOXML needs them all, in
 //! order: they are read again from the cells of the source.
+use ooxml::light_sort::LightSort as _;
 use super::super::civil;
 use super::super::pivot::*;
 use super::{date_serial, formulas, Ods, Sheet, MAX_COLS, MAX_ROWS};
@@ -466,7 +467,7 @@ impl Ods {
                 continue;
             }
             let mut v: Vec<Val> = s.into_values().collect();
-            v.sort_by(Val::compare);
+            v.light_sort_by(Val::compare);
             if filled[i] < sr.2 - sr.0 {
                 v.push(Val::Empty);
             }
@@ -707,7 +708,7 @@ impl Ods {
         }
         let mut order: Vec<usize> = (0..f.count()).collect();
         if sort_mode == "manual" {
-            order.sort_by_key(|i| state.get(i).map_or(usize::MAX, |s| s.1));
+            order.light_sort_by_key(|i| state.get(i).map_or(usize::MAX, |s| s.1));
         }
         if let Some(p) = node.attr("selected-page").filter(|p| !p.is_empty() && axis == Some("axisPage") && !yes(node, "ignore-selected-page")) {
             if let Some(k) = f.position(p, f1904).and_then(|x| order.iter().position(|y| *y == x)) {

@@ -3,6 +3,7 @@
 //! lately on top), any size, and any colour as `#RRGGBB`, `r, g, b` or from the spectrum.
 //!
 //! The installed fonts are read in another thread the first time a list of fonts opens.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use crate::settings;
 use std::collections::HashMap;
@@ -202,7 +203,7 @@ impl Picker {
                         Row::Font(f, _) => rank(&f.to_lowercase(), &typed).map(|k| (k, r)),
                         _ => None,
                     }).collect();
-                    v.sort_by_key(|x| x.0);
+                    v.light_sort_by_key(|x| x.0);
                     self.rows.extend(v.into_iter().map(|x| x.1));
                 } else {
                     let installed = |f: &str| all.iter().any(|r| matches!(r, Row::Font(x, true) if x.eq_ignore_ascii_case(f)));

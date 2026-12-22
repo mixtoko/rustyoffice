@@ -1,5 +1,6 @@
 //! Writes the document read from Word 97 as DOCX: body, styles, lists, notes,
 //! headers and footers, and inline images. What floats around the text is in `drawing`.
+use ooxml::light_sort::LightSort as _;
 use super::{drawing, image};
 use super::prop::{Border, CharProps, Toggle, Row, ParaProps, Sec, ITALIC, DOUBLE, CAPS, BOLD, HIDDEN, STRIKE, SMALL_CAPS};
 use super::Doc;
@@ -826,7 +827,7 @@ impl Writer<'_, '_> {
         }
         // Grid: all the cell borders of all the rows.
         let mut grid: Vec<i32> = t.rows.iter().flat_map(|f| f.1.cell_borders.iter().map(|&x| x as i32)).collect();
-        grid.sort_unstable();
+        grid.light_sort();
         grid.dedup();
         let first_line = &t.rows[0].1;
         o.push_str("<w:tbl><w:tblPr><w:tblW w:w=\"0\" w:type=\"auto\"/>");

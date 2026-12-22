@@ -1,6 +1,7 @@
 //! The rulers of RustyWriter: the margins of the page, and the indents and tab stops of the
 //! paragraph with the cursor, to see them and to move them with the mouse. What is dragged is
 //! only drawn; the document changes once, on release. Hidden, they do nothing at all.
+use ooxml::light_sort::LightSort as _;
 use super::super::dialog::paragraph::measure;
 use super::*;
 use crate::settings::Units;
@@ -183,7 +184,7 @@ impl Dragging {
                 stop.pos = snap(was + dx).clamp(0., (self.page.width - sides.0).max(0.));
                 v.retain(|t| (t.pos - stop.pos).abs() >= 0.5);
                 v.push(stop);
-                v.sort_by(|a, b| a.pos.total_cmp(&b.pos));
+                v.light_sort_by(|a, b| a.pos.total_cmp(&b.pos));
                 Moved::Tabs(v, Some(stop.pos))
             }
             Grab::Margin(_) => Moved::Nothing,

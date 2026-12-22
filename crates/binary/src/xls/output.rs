@@ -1,4 +1,5 @@
 //! Writes the workbook read from BIFF as a minimal XLSX that `spreadsheet` understands.
+use ooxml::light_sort::LightSort as _;
 use super::formula::error;
 use super::objects::{drawing, Media};
 use super::{Cell, Str, Formula, Sheet, Workbook, Value, Xf};
@@ -509,7 +510,7 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String,
     if !h.columns.is_empty() {
         o.push_str("<cols>");
         let mut cs = h.columns.clone();
-        cs.sort_by_key(|c| c.de);
+        cs.light_sort_by_key(|c| c.de);
         let mut until = 0u32;
         for c in cs {
             // Overlapping or reversed ranges are not valid in XLSX.
@@ -539,7 +540,7 @@ fn sheet(l: &Workbook, h: &Sheet, n: usize, active: bool, art: bool) -> (String,
         .filter(|(_, x)| x.hidden || x.xf.is_some() || x.level > 0 || x.own || (x.height - height).abs() > 0.05)
         .map(|(f, _)| *f)
         .collect();
-    rows.sort_unstable();
+    rows.light_sort();
     let mut fs = rows.iter().peekable();
     let mut cs = h.cells.iter().peekable();
     let mut buf = String::new();

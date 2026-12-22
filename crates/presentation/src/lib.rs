@@ -13,6 +13,7 @@ pub mod fontwork;
 mod layers;
 mod measure;
 mod link;
+use ooxml::light_sort::LightSort as _;
 pub use link::{ClickAction, JUMPS};
 mod look;
 pub use look::{FillLook, LineLook};
@@ -533,7 +534,7 @@ impl Slide<'_, '_> {
                     let (c, a) = self.theme.color_alpha(g, ph)?;
                     Some((g.num::<f32>("pos").unwrap_or(0.).clamp(0., 100_000.) / 100_000., c, a as f32))
                 }).collect();
-                v.sort_by(|a, b| a.0.total_cmp(&b.0));
+                v.light_sort_by(|a, b| a.0.total_cmp(&b.0));
                 if v.is_empty() {
                     return Some(None);
                 }

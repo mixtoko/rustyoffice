@@ -1,6 +1,7 @@
 //! Curves with the mouse: drawing them (curve, polygon, polyline), changing their points, and
 //! making one shape of several. While dragging, only the outline over the page changes; the
 //! shape is written once, when the button is released.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use presentation::boolean::BoolOp;
 use presentation::curve::{Contour, Curve, Node, NodeKind, Pt, MAX_NODES};
@@ -382,7 +383,7 @@ impl App {
             CurveCmd::Open => self.change_points(|p| {
                 // From the last one, so that the rest keep their number.
                 let mut v = p.sel.clone();
-                v.sort_unstable();
+                v.light_sort();
                 for n in v.into_iter().rev() {
                     p.curve.open_at(n);
                 }

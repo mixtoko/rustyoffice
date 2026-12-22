@@ -1,4 +1,5 @@
 //! Several sheets chosen at once: what is done in the one in view is done in all of them.
+use ooxml::light_sort::LightSort as _;
 use super::SheetView;
 
 impl SheetView {
@@ -17,7 +18,7 @@ impl SheetView {
     pub(super) fn leave_group(&mut self, i: usize) {
         if let Some(k) = self.group.iter().position(|x| *x == i) {
             self.group[k] = self.idx;
-            self.group.sort_unstable();
+            self.group.light_sort();
         } else if i != self.idx {
             self.group.clear();
         }
@@ -36,7 +37,7 @@ impl SheetView {
             self.group.remove(k);
         } else {
             self.group.push(i);
-            self.group.sort_unstable();
+            self.group.light_sort();
         }
     }
     /// Shift and a click: from the one in view up to that one.
@@ -50,7 +51,7 @@ impl SheetView {
         let next = if d > 0 { self.visible_sheets().find(|k| *k > far) } else { self.visible_sheets().filter(|k| *k < far).last() };
         if let Some(k) = next.filter(|k| !self.group.contains(k)) {
             self.group.push(k);
-            self.group.sort_unstable();
+            self.group.light_sort();
         }
     }
     pub fn choose_sheets(&mut self, all: bool) {
@@ -59,7 +60,7 @@ impl SheetView {
     /// Those of an edit that started before going to look at another sheet.
     pub fn restore_group(&mut self, v: &[usize]) {
         self.group = v.iter().copied().filter(|k| *k != self.idx && *k < self.workbook.sheets.len()).collect();
-        self.group.sort_unstable();
+        self.group.light_sort();
     }
     fn visible_sheets(&self) -> impl Iterator<Item = usize> + '_ {
         self.workbook.sheets.iter().enumerate().filter(|h| !h.1.hidden).map(|h| h.0)

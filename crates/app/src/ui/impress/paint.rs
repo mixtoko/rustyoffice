@@ -1,4 +1,5 @@
 //! Drawing of the editing view: thumbnails, slide, selection marks, notes and bar.
+use ooxml::light_sort::LightSort as _;
 use super::*;
 use render::Dash;
 
@@ -151,7 +152,7 @@ impl SlidesView {
             _ => (0., 0.),
         };
         let mut moved: Vec<(usize, usize)> = if d != (0., 0.) { self.shapes().iter().filter(|f| self.sel.contains(&f.id)).map(|f| f.commands).collect() } else { vec![] };
-        moved.sort_unstable();
+        moved.light_sort();
         let cmds = &page_idx.commands;
         let group = self.group_range().filter(|g| g.0 <= g.1 && g.1 <= cmds.len());
         if !self.paint_dragging(l, painter, &page_idx, &moved, d, (ke, x0, y0), group) {
