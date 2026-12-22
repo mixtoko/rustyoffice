@@ -49,6 +49,8 @@ pub enum SavePurpose {
     Unrestrict,
     /// Save a copy: the tab goes on with its own file.
     Copy,
+    /// The same, with lighter pictures.
+    Lighter,
     /// Export to a PDF that is then signed.
     SignedPdf,
     /// Write a picture of the document to its own file.
@@ -377,6 +379,7 @@ impl App {
     pub(super) fn password_answer(&mut self, id: u64, purpose: SavePurpose, file: Option<PathBuf>) -> Option<WindowCommand> {
         let Some(path) = file else {
             self.following = After::Nothing;
+            self.forget_lighter();
             return None;
         };
         match purpose {
@@ -385,6 +388,7 @@ impl App {
             SavePurpose::RemovePassword => self.save_unprotected(id, path),
             SavePurpose::Unrestrict => self.save_unrestricted(id, path),
             SavePurpose::Copy => self.save_copy_to(id, path),
+            SavePurpose::Lighter => self.save_lighter_to(id, path),
             SavePurpose::SignedPdf => self.signing_event(id, super::signing::Message::Target(Some(path))),
             SavePurpose::FormCopy => self.pdf_form_event(id, super::impress::pdf_form::Message::Target(Some(path))),
             SavePurpose::Picture => {

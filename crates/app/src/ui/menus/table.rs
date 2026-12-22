@@ -171,6 +171,11 @@ const EMPTY: &[Top] = &[
 // ---------- Archivo ----------
 
 const NEW: Row = Own("Nuevo", Action::NewCustom);
+/// Only in RustyOffice, which makes all of them: each program has its own in `NEW`.
+const NEW_BOOK: Row = Own("", Action::New);
+const NEW_TEXT: Row = Own("", Action::NewDocument);
+const NEW_SLIDES: Row = Own("", im(Im::NewPresentation));
+const NEW_DRAWING: Row = Own("", od(OpD::New));
 const TEMPLATES: Row = Do("Nuevo desde plantilla…", Action::Common(Common::Templates));
 const OPEN: Row = Do("Abrir…", Action::Open);
 const RECENT: Row = Always("Recientes…", "", Action::RecentMenu(false));
@@ -179,6 +184,7 @@ const CLOSE_ALL: Row = Own("Cerrar todo", file(Fi::CloseAll));
 const SAVE: Row = Do("Guardar", Action::Save);
 const SAVE_AS: Row = Do("Guardar como…", Action::SaveAs);
 const SAVE_COPY: Row = Do("Guardar una copia…", file(Fi::SaveCopy));
+const LIGHTER: Row = Do("Guardar una copia más ligera…", file(Fi::Lighter));
 const SAVE_ALL: Row = Own("Guardar todo", file(Fi::SaveAll));
 const RELOAD: Row = Own("Recargar", file(Fi::Reload));
 const SAVE_TEMPLATE: Row = Do("Guardar como plantilla…", Action::Common(Common::SaveTemplate));
@@ -192,31 +198,31 @@ const LIBREOFFICE: Row = Do("Ver con LibreOffice", Action::Libreoffice);
 const QUIT: Row = Always("Salir", "Ctrl+Q", Action::Menus(Go::Quit));
 
 const FILE_WRITER: &[Row] = &[
-    NEW, TEMPLATES, Do("Nuevas etiquetas…", opens(Open::Labels)), Do("Nuevas tarjetas de visita…", opens(Open::Cards)), OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
-    SAVE, SAVE_AS, SAVE_COPY, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
+    NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, Do("Nuevas etiquetas…", opens(Open::Labels)), Do("Nuevas tarjetas de visita…", opens(Open::Cards)), OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
+    SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
     PDF, SIGNED_PDF, Do("Exportar a EPUB…", file(Fi::ExportEpub)), MAIL, Do("Crear una presentación con el esquema", file(Fi::OutlineToSlides)), Line,
     Always("Comparar documento…", "", wr(Wr::Compare(Task::Compare))), Always("Combinar documento…", "", wr(Wr::Compare(Task::Combine))), Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
 ];
 const FILE_CALC: &[Row] = &[
-    NEW, TEMPLATES, OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
-    SAVE, SAVE_AS, SAVE_COPY, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
+    NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
+    SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
     Always("Importar CSV…", "", data(Da::ImportCsv)), Always("Opciones al guardar como CSV…", "", data(Da::CsvOutput)), Line,
     PDF, SIGNED_PDF, MAIL, Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
 ];
 const FILE_IMPRESS: &[Row] = &[
-    NEW, TEMPLATES, OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
-    SAVE, SAVE_AS, SAVE_COPY, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
+    NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
+    SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
     PDF, SIGNED_PDF, Do("Exportar diapositiva como PNG…", im(Im::ExportPng)), Do("Exportar diapositiva como SVG…", od(OpD::Export(true))), Do("Exportar todas como PNG…", master(OpP::PngAll)), MAIL, Do("Enviar el esquema a RustyWriter", file(Fi::OutlineToText)), Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
 ];
 const FILE_DRAW: &[Row] = &[
-    NEW, TEMPLATES, OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
-    SAVE, SAVE_AS, SAVE_COPY, SAVE_ALL, PASSWORD, RELOAD, Line,
+    NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
+    SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, PASSWORD, RELOAD, Line,
     PDF, SIGNED_PDF, Own("Rellenar el formulario del PDF…", Action::PdfForm),
     Sub("Exportar como imagen", &[
         Do("Exportar como imagen…", dr(DrawCmd::ImageDialog)), Line,
@@ -228,7 +234,7 @@ const FILE_DRAW: &[Row] = &[
     LIBREOFFICE, Line, QUIT,
 ];
 const FILE_EMPTY: &[Row] = &[
-    NEW, Own("", Action::New), Own("", Action::NewDocument), Own("", im(Im::NewPresentation)), Own("", od(OpD::New)), TEMPLATES, Own("", opens(Open::Labels)), Own("", opens(Open::Cards)), OPEN, Always("Recientes…", "", Action::RecentMenu(false)), Own("", Action::CloseCurrent), CLOSE_ALL, Line,
+    NEW, NEW_BOOK, NEW_TEXT, NEW_SLIDES, NEW_DRAWING, TEMPLATES, Own("", opens(Open::Labels)), Own("", opens(Open::Cards)), OPEN, Always("Recientes…", "", Action::RecentMenu(false)), Own("", Action::CloseCurrent), CLOSE_ALL, Line,
     Rest, Line,
     Own("", Action::Libreoffice), Line, QUIT,
 ];

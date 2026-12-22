@@ -78,14 +78,13 @@ mod tests {
     fn a_word_added_by_mistake_is_taken_out() {
         let mut b = Bench::new();
         b.app.make(Action::NewDocument);
-        // Other tests share the file: a word that is only of this one, first in the list.
-        let w = "!palabramala";
+        let w = "palabramala";
         b.app.rev().add(w).unwrap();
         b.app.spell_cmd(Oo::OwnWords);
         b.paint();
-        assert_eq!(own_words(&b.app)[0], w);
+        assert_eq!(own_words(&b.app), [w]);
         b.app.dialog_action(Act::Button(REMOVE));
-        assert!(!own_words(&b.app).iter().any(|x| x == w));
+        assert!(own_words(&b.app).is_empty());
         assert!(b.app.dialog.as_ref().unwrap().note.as_deref().is_some_and(|n| n.contains(w)));
         b.paint();
     }
