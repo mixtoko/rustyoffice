@@ -975,28 +975,39 @@ impl App {
         let only_look = a.is_empty() && !look.empty();
         let Some(master) = self.master() else { return };
         let Some(v) = self.sheet_view() else { return };
-        let Some(h) = v.sheet() else { return };
-        let sheet = v.idx;
+        // One in another sheet is seen before it is changed.
+        if !all && !v.matches.is_empty() && !v.is_here() {
+            v.next(1);
+            return;
+        }
         let positions: Vec<_> = if all { v.matches.clone() } else { v.matches.get(v.which).copied().into_iter().collect() };
         let total = positions.len();
-        let new_items: Vec<_> = positions
-            .into_iter()
-            .filter(|(f, c)| only_look || !super::arrays::filled(&h, *f, *c))
-            .filter_map(|(f, c)| {
-                if only_look {
-                    return Some((f, c, None));
-                }
-                let t = v.workbook.edit_text(&h, f, c);
-                // With nothing written to look for, all of the cell.
-                let (n, k) = if master.no_text() { (a.clone(), 1) } else { master.replace(&t, &a) };
-                // In a text with several formats, only its pieces change.
-                let pieces = h.cell(f, c).filter(|_| !master.no_text()).and_then(|x| v.workbook.rich_runs(x)).map(|_| (master.replacements(&t, &a), t.clone()));
-                (n != t || k > 0 && !look.empty()).then(|| (f, c, (n != t).then_some((n, pieces))))
-            })
-            .collect();
-        let n = new_items.len();
+        let item = |i: usize, f: u32, c: u32| -> Option<super::rich_text::Replaced> {
+            let h = v.workbook.sheets.get(i)?;
+            if only_look {
+                return Some((f, c, None));
+            }
+            if super::arrays::filled(h, f, c) {
+                return None;
+            }
+            let t = v.workbook.edit_text(h, f, c);
+            // With nothing written to look for, all of the cell.
+            let (n, k) = if master.no_text() { (a.clone(), 1) } else { master.replace(&t, &a) };
+            // In a text with several formats, only its pieces change.
+            let pieces = h.cell(f, c).filter(|_| !master.no_text()).and_then(|x| v.workbook.rich_runs(x)).map(|_| (master.replacements(&t, &a), t.clone()));
+            (n != t || k > 0 && !look.empty()).then(|| (f, c, (n != t).then_some((n, pieces))))
+        };
+        // All the sheets change in one step.
+        let mut new_items: std::collections::BTreeMap<usize, Vec<_>> = Default::default();
+        for (i, f, c) in positions {
+            if let Some(x) = item(i, f, c) {
+                new_items.entry(i).or_default().push(x);
+            }
+        }
+        let sheets: Vec<usize> = new_items.keys().copied().collect();
+        let n = new_items.values().map(Vec::len).sum::<usize>();
         let place = v.matches.get(v.which).copied();
-        if n > 0 && self.edit(|e, v| super::rich_text::replaced(e, v, sheet, new_items, &look)).is_none() {
+        if n > 0 && self.edit(|e, v| e.on_sheets(&mut v.workbook, &sheets, &|e, l, i| super::rich_text::replaced(e, l, i, new_items.get(&i).cloned().unwrap_or_default(), &look))).is_none() {
             return;
         }
         if n < total {

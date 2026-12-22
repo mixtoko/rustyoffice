@@ -4,7 +4,7 @@ use super::tests::Bench;
 use super::*;
 
 impl Bench {
-    fn type_chars(&mut self, s: &str) {
+    pub(super) fn type_chars(&mut self, s: &str) {
         for c in s.chars() {
             let t = c.to_string();
             self.app.key(Key::Char(c.to_lowercase().next().unwrap()), Mods::default(), Some(&t));
@@ -20,7 +20,7 @@ impl Bench {
         let v = self.data_workbook();
         v.workbook.visible(&v.sheet().unwrap(), f, c)
     }
-    fn a(&mut self, a1: &str) {
+    pub(super) fn a(&mut self, a1: &str) {
         let c = self.data_workbook().bbox(::spreadsheet::Range::read(a1).unwrap());
         self.click(c[0] + c[2] / 2., c[1] + c[3] / 2.);
     }
@@ -243,15 +243,52 @@ fn import_ambiguous_csv() {
     b.action(Action::Data(DataAction::Focus(1)));
     b.app.key(Key::Char('2'), Mods::default(), Some("2"));
     b.action(Action::Data(DataAction::CsvOption(2)));
-    for _ in 0..3 {
-        b.action(Action::Data(DataAction::CsvKind(0)));
-    }
+    // Its title opens the list of types.
+    b.paint();
+    b.action(Action::Data(DataAction::CsvKind(0)));
+    assert!(b.app.menu.is_some());
+    b.action(Action::Data(DataAction::CsvKindIs(0, 4)));
     b.action(Action::Data(DataAction::Accept));
     assert!(b.app.data.panel.is_none());
     assert_eq!((b.cell("A1"), b.cell("A2"), b.cell("B2")), ("fecha".into(), "04/03/2024".into(), "1,5".into()));
     // An ordinary CSV opens as always.
     b.open("bien.csv", b"a;b\n1;2\n");
     assert!(b.app.data.panel.is_none());
+}
+
+#[test]
+fn import_with_fixed_width() {
+    let mut b = Bench::new();
+    b.app.data.import = true;
+    b.open("ancho.csv", b"0001 ana 20261231 5-\n0002 eva 20260105 7\n");
+    b.action(Action::Data(DataAction::CsvSep(8)));
+    b.paint();
+    let cuts = |b: &Bench| match &b.app.data.panel {
+        Some(Panel::Csv(p)) => p.cuts_now(),
+        _ => panic!("no dialog"),
+    };
+    assert_eq!(cuts(&b), [5, 9, 18]);
+    let kind = |b: &mut Bench, c: u16, k: u8| {
+        b.action(Action::Data(DataAction::CsvKind(c)));
+        b.action(Action::Data(DataAction::CsvKindIs(c, k)));
+        assert!(b.app.menu.is_none());
+    };
+    kind(&mut b, 1, 1);
+    // A column less and back: its type goes on with it, and those behind keep theirs.
+    kind(&mut b, 2, 5);
+    kind(&mut b, 3, 2);
+    b.action(Action::Data(DataAction::CsvCut(5)));
+    b.action(Action::Data(DataAction::CsvCut(5)));
+    b.paint();
+    // Typed in the field.
+    b.action(Action::Data(DataAction::Focus(2)));
+    for c in "18 9, 5 0".chars() {
+        b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
+    }
+    assert_eq!(cuts(&b), [5, 9, 18]);
+    b.action(Action::Data(DataAction::Accept));
+    assert!(b.app.data.panel.is_none());
+    assert_eq!([b.cell("A1"), b.cell("B1"), b.cell("C1"), b.cell("D1"), b.cell("D2")], ["1", "ana", "31/12/2026", "-5", "7"]);
 }
 
 #[test]

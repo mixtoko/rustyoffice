@@ -479,6 +479,22 @@ fn pasted(html: &str) {
 }
 /// The same bytes as a CSV: opened as a workbook, and written again.
 fn table(b: &[u8]) {
+    // Imported with options: the types of the columns and the cuts come from the file itself.
+    {
+        use spreadsheet::csv::{self, ColumnKind};
+        let (mut o, _) = csv::detect(b);
+        let at = |i: usize| b.get(i).copied().unwrap_or(0) as usize;
+        o.kinds = (0..6).map(|i| ColumnKind::ALL[at(i) % ColumnKind::ALL.len()]).collect();
+        (o.point, o.join) = (at(6) % 2 == 1, at(7) % 2 == 1);
+        let sample = csv::decode_with(&b[..b.len().min(64 << 10)], o.code);
+        let cuts = csv::suggest_cuts(&sample, 0);
+        for cuts in [None, Some(cuts), Some((0..9).map(|i| at(i) as u32).collect())] {
+            o.cuts = cuts;
+            if let Ok((l, mut e)) = csv::import(b, &o, "t") {
+                assert!(e.bytes(&l).is_ok(), "an imported CSV is not saved");
+            }
+        }
+    }
     let text = spreadsheet::csv::decode(b.to_vec());
     let mut l = spreadsheet::csv::read(text, "t".into());
     let mut e = spreadsheet::edit::Editor::from_csv(b.to_vec(), false);
