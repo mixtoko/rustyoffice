@@ -51,7 +51,7 @@ pub struct Keys {
 
 /// Password as the format wants it. Of SASLprep, the part that does not need Unicode tables:
 /// odd spaces become plain ones, what is invisible goes away and control characters are refused.
-fn prepare(p: &str) -> Result<Secret> {
+pub(crate) fn prepare(p: &str) -> Result<Secret> {
     let mut o = Zeroizing::new(Vec::with_capacity(p.len()));
     for c in p.chars() {
         let c = match c {
@@ -69,7 +69,7 @@ fn prepare(p: &str) -> Result<Secret> {
 }
 
 /// Algorithm 2.B: the hash of a password, a salt and, for the owner, the user entry.
-fn hash(password: &[u8], salt: &[u8], user: &[u8]) -> Result<Secret> {
+pub(crate) fn hash(password: &[u8], salt: &[u8], user: &[u8]) -> Result<Secret> {
     let mut k = Hash::Sha256.digest(&[password, salt, user]);
     let mut round = 0usize;
     loop {
