@@ -2176,6 +2176,8 @@ dependencies = [
  "ooxml",
  "swash",
  "testdir",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]

@@ -182,11 +182,7 @@ pub fn to_png(b: &[u8]) -> Option<Vec<u8>> {
     if w as u64 * h as u64 > 64 << 20 {
         return None;
     }
-    let mut l = image::ImageReader::new(std::io::Cursor::new(b)).with_guessed_format().ok()?;
-    let mut lim = image::Limits::default();
-    lim.max_alloc = Some(512 << 20);
-    l.limits(lim);
-    encode_png(&l.decode().ok()?.into_rgba8())
+    encode_png(&render::image_read::decode(b)?.into_rgba8())
 }
 pub fn encode_png(im: &image::RgbaImage) -> Option<Vec<u8>> {
     let mut o = vec![];
@@ -346,7 +342,7 @@ pub fn image_to_dib(b: &[u8]) -> Option<Vec<u8>> {
     if w == 0 || h == 0 || w as u64 * h as u64 > 64 << 20 {
         return None;
     }
-    let im = image::load_from_memory(b).ok()?.into_rgba8();
+    let im = render::image_read::decode(b)?.into_rgba8();
     let mut o = Vec::with_capacity(40 + 4 * w as usize * h as usize);
     for v in [40u32, w, h] {
         o.extend(v.to_le_bytes());

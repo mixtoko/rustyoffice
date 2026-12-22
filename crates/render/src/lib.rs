@@ -11,6 +11,7 @@ pub mod metafile;
 pub mod svg;
 pub mod charts;
 pub mod canvas;
+pub mod image_read;
 pub mod sprite;
 
 pub use figure::{Figure, Paint, Stroke};

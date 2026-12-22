@@ -373,7 +373,7 @@ pub fn image_size(b: &[u8]) -> Option<(u32, u32, &'static str)> {
         Bmp => "bmp",
         _ => return None,
     };
-    let (w, h) = image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?.into_dimensions().ok()?;
+    let (w, h) = crate::image_read::dimensions(b)?;
     Some((w, h, e))
 }
 
@@ -383,11 +383,7 @@ pub fn recolor(b: &[u8], table: &[Color; 256]) -> Option<Vec<u8>> {
     if w as u64 * h as u64 > MAX_PIXELS {
         return None;
     }
-    let mut l = image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?;
-    let mut lim = image::Limits::default();
-    lim.max_alloc = Some(512 << 20);
-    l.limits(lim);
-    let mut im = l.decode().ok()?;
+    let mut im = crate::image_read::decode(b)?;
     // It is for backgrounds and decorations: more detail is not noticeable and costs memory.
     if w > 1920 || h > 1920 {
         im = im.thumbnail(1920, 1920);
@@ -409,12 +405,8 @@ pub fn rotate_image(b: &[u8], right_side: bool) -> Option<(Vec<u8>, &'static str
     if w as u64 * h as u64 > MAX_PIXELS {
         return None;
     }
-    let mut l = image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?;
-    let jpeg = l.format() == Some(image::ImageFormat::Jpeg);
-    let mut lim = image::Limits::default();
-    lim.max_alloc = Some(512 << 20);
-    l.limits(lim);
-    let im = l.decode().ok()?;
+    let jpeg = crate::image_read::format(b) == Some(image::ImageFormat::Jpeg);
+    let im = crate::image_read::decode(b)?;
     let im = if right_side { im.rotate90() } else { im.rotate270() };
     let mut o = vec![];
     if jpeg {
@@ -428,7 +420,7 @@ pub fn rotate_image(b: &[u8], right_side: bool) -> Option<(Vec<u8>, &'static str
 }
 
 pub fn image_dims(b: &[u8]) -> Option<(u32, u32)> {
-    image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?.into_dimensions().ok()
+    crate::image_read::dimensions(b)
 }
 
 fn scale_cmd(b: &[u8], w: i32, h: i32, r: [f32; 4]) -> Option<Scaled> {
@@ -436,11 +428,7 @@ fn scale_cmd(b: &[u8], w: i32, h: i32, r: [f32; 4]) -> Option<Scaled> {
     if iw as u64 * ih as u64 > MAX_PIXELS || iw == 0 || ih == 0 {
         return None;
     }
-    let mut l = image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?;
-    let mut lim = image::Limits::default();
-    lim.max_alloc = Some(512 << 20);
-    l.limits(lim);
-    let im = l.decode().ok()?;
+    let im = crate::image_read::decode(b)?;
     let k = |v: f32, n: u32| (v.clamp(0., 0.99) * n as f32) as u32;
     let (x, y) = (k(r[0], iw), k(r[1], ih));
     let (cw, ch) = ((iw - x).saturating_sub(k(r[2], iw)).max(1), (ih - y).saturating_sub(k(r[3], ih)).max(1));

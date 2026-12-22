@@ -579,7 +579,7 @@ fn read_brush(d: &[u8]) -> Option<Brush> {
         2 => {
             let i = if u32_(d, 8) & 2 != 0 { 40 } else { 16 };
             let (b, _) = read_image(from(d, i))?;
-            let c = image::load_from_memory(&b).ok()?.thumbnail(1, 1).into_rgb8();
+            let c = crate::image_read::decode(&b)?.thumbnail(1, 1).into_rgb8();
             let q = c.pixels().next()?;
             Some(Brush::Solid(u32::from_be_bytes([0, q[0], q[1], q[2]]), 1.))
         }
@@ -732,7 +732,7 @@ fn read_image(d: &[u8]) -> Option<(Vec<u8>, Option<P>)> {
     let (w, h, stride, format) = (u32_(d, 8) as usize, u32_(d, 12) as usize, i32_(d, 16).abs() as usize, u32_(d, 20));
     let b = from(d, 28);
     if u32_(d, 24) == 1 {
-        let s = image::ImageReader::new(std::io::Cursor::new(b)).with_guessed_format().ok()?.into_dimensions().ok()?;
+        let s = crate::image_read::dimensions(b)?;
         return Some((b.to_vec(), Some((s.0 as f64, s.1 as f64))));
     }
     let each = (format >> 8 & 0xFF) as usize / 8;

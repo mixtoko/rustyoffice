@@ -12,7 +12,9 @@ use render::{Figure, Command, Dash, Paint};
 use layout::Page;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
-use std::io::{Cursor, Write as _};
+use std::io::Write as _;
+#[cfg(test)]
+use std::io::Cursor;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 use fonts::Font;
@@ -742,15 +744,13 @@ impl State<'_> {
         i
     }
     fn new_image(&mut self, d: &[u8], r: [f32; 4], pw: u32, ph: u32, direct: bool) -> Option<(usize, bool)> {
-        use image::{DynamicImage, ExtendedColorType as C, ImageDecoder};
+        use image::{DynamicImage, ExtendedColorType as C};
         let (iw, ih) = render::canvas::image_dims(d)?;
         if iw == 0 || ih == 0 || iw as u64 * ih as u64 > 100_000_000 {
             return None;
         }
-        let reader = || image::ImageReader::new(Cursor::new(d)).with_guessed_format().ok();
         if direct {
-            let dec = reader()?.into_decoder().ok()?;
-            let space = match dec.original_color_type() {
+            let space = match render::image_read::color_type(d)? {
                 // A print JPEG (CMYK) is shown as RGB, but it is not RGB inside.
                 _ if !matches!(jpeg_components(d), Some(1 | 3)) => None,
                 C::Rgb8 if self.w.grey => None,
@@ -762,11 +762,7 @@ impl State<'_> {
                 return Some((self.w.finish_stream(&format!("/Type/XObject/Subtype/Image/Width {iw}/Height {ih}/BitsPerComponent 8/ColorSpace/{e}/Filter/DCTDecode"), d), true));
             }
         }
-        let mut l = reader()?;
-        let mut lim = image::Limits::default();
-        lim.max_alloc = Some(512 << 20);
-        l.limits(lim);
-        let im = l.decode().ok()?;
+        let im = render::image_read::decode(d)?;
         let quality = match self.op.images.quality {
             Quality::Jpeg(q) => Some(q),
             // A photo that has to be made grey would be huge without loss.
