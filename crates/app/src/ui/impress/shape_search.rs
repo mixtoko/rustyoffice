@@ -99,7 +99,7 @@ impl Content for Shapes {
         let v = found(d.text(SEARCH));
         let k = if self.searched == d.text(SEARCH) { self.chosen } else { 0 };
         let (g, k) = *v.get(k).ok_or("No hay ninguna forma con ese nombre")?;
-        app.insert_library_shape(g, k);
+        app.start_placing(place_shape::Shape::Library(g, k));
         Ok(())
     }
 }
@@ -132,6 +132,8 @@ mod tests {
         b.paint();
         b.app.dialog_action(Act::Accept);
         assert!(b.app.dialog.is_none());
+        // Then it is drawn where it goes, or Enter puts it in the middle.
+        b.key(Key::Enter, false);
         b.paint();
         let v = b.app.slides().unwrap();
         let id = v.sel[0];

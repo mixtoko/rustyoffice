@@ -8,7 +8,8 @@ use swash::zeno::{Angle, Format, Transform, Vector};
 
 const MAX_GLYPHS: usize = 8 << 20;
 const MAX_IMAGES: usize = 48 << 20;
-pub(crate) const MAX_PIXELS: u64 = 64_000_000;
+/// Pictures with more pixels than this are not drawn.
+pub const MAX_PIXELS: u64 = 64_000_000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Rect {
