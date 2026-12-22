@@ -380,12 +380,13 @@ mod tests {
                     let same = drag(n, &[], w, h, k, *p);
                     let q = handles(n, &same, w, h)[k];
                     assert!((q.0 - p.0).hypot(q.1 - p.1) < 1., "{n} {k}: {p:?} {q:?}");
-                    // One of the four ways has to change it, with the handle as near as before or more.
+                    // One of the four ways has to change it, with the handle following along that way (some
+                    // slide across it too, as the corner of a half frame does).
                     let changed = [(9., 0.), (-9., 0.), (0., 9.), (0., -9.)].iter().any(|d| {
                         let to = (p.0 + d.0, p.1 + d.1);
                         let v = drag(n, &same, w, h, k, to);
                         let q = handles(n, &v, w, h)[k];
-                        (n == &"halfFrame" || (q.0 - to.0).hypot(q.1 - to.1) < 8.9) && drawn(n, &v, w, h) != drawn(n, &same, w, h)
+                        (if d.1 == 0. { q.0 - to.0 } else { q.1 - to.1 }).abs() < 8.9 && drawn(n, &v, w, h) != drawn(n, &same, w, h)
                     });
                     assert!(changed, "{n} {k}");
                 }
