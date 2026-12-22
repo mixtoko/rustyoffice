@@ -7,7 +7,7 @@
 B=$(realpath "$1"); shift
 C=()
 case "${1:-}" in --component | --componente) C=(--componente "$2"); shift 2 ;; esac
-RT=$(mktemp -d); trap 'kill $P $W 2>/dev/null; rm -rf "$RT"' EXIT
+RT=$(mktemp -d); trap 'kill $P $(child) $W 2>/dev/null; rm -rf "$RT"' EXIT
 export XDG_RUNTIME_DIR=$RT; chmod 700 "$RT"
 # Recent files from the measurement do not go into the user's.
 export XDG_STATE_HOME=$RT/state
@@ -42,6 +42,8 @@ for f in "$@"; do
       sleep .1
     done
     sleep 1
+    # A launcher that had already handed the file over by the time the reading finished.
+    kill -0 $P 2>/dev/null || { q=$(child) && P=$q; }
     if ! kill -0 $P 2>/dev/null; then echo "#$n CLOSED: $(tail -2 "$RT/t")"; continue; fi
     pss=$(awk '/^Pss:/{print int($2/1024)}' /proc/$P/smaps_rollup); anon=$(awk '/^Pss_Anon:/{print int($2/1024)}' /proc/$P/smaps_rollup)
     a=$(awk '{print $14+$15}' /proc/$P/stat); sleep 2; b=$(awk '{print $14+$15}' /proc/$P/stat)
