@@ -131,6 +131,7 @@ pub(super) fn lang_name(c: &str) -> String {
         "gl" => "Gallego",
         "eu" => "Euskera",
         "nl" => "Neerlandés",
+        "pl" => "Polaco",
         "ast" => "Asturiano",
         "an" => "Aragonés",
         _ => return n,
@@ -151,8 +152,9 @@ pub(super) fn lang_name(c: &str) -> String {
         Some("CH") => "Suiza",
         Some("AU") => "Australia",
         Some("CA") => "Canadá",
+        // Written alike wherever it is spoken.
+        None | Some("NL" | "PL") => return crate::lang::tr(language).into(),
         Some(o) => return format!("{} ({o})", crate::lang::tr(language)),
-        None => return crate::lang::tr(language).into(),
     };
     format!("{} ({})", crate::lang::tr(language), crate::lang::tr(country))
 }

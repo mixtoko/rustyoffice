@@ -14,6 +14,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Fontwork (WordArt) in RustyWriter, RustyImpress and RustyDraw: a gallery of styles, text bent along the 40 OOXML text warps with fill, outline, shadow and adjust handles, kept in PPTX, DOCX, ODP, ODG and ODT and exported to PDF as vectors.
 - Tables in RustyCalc (Data > Table): Excel table styles, totals row, filter buttons, structured references and
   automatic growth, kept as tables in XLSX and database ranges in ODS; pivot charts that follow their pivot table.
+- Interface in Dutch, Polish, Galician and Basque, with their locales in RustyCalc (dates, currency, separators, month names).
+  Date fields in RustyWriter write months and days in the language of the text.
 - The help and the argument names of every RustyCalc function in French, German, Italian, Portuguese (with its Brazilian
   variants) and Catalan, unpacked only when shown.
 - Indian digit grouping (`12,34,567`): in the en-IN locale, and in any other with the formats `#,##,##0` and `[$-4009]`,
