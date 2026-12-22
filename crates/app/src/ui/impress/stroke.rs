@@ -61,6 +61,26 @@ pub(in crate::ui) enum OpD {
     /// Commands of `draw_cmds`.
     Tool(draw_cmds::DrawCmd),
 }
+/// The end of the bar of drawings, which goes into "»" when it does not fit. Its last seven are buttons of text format.
+const TAIL: [Action; 17] = [
+    Action::Impress(Op::ArrangeMenu),
+    Action::Impress(Op::Drawing(OpD::AlignMenu)),
+    Action::Impress(Op::Drawing(OpD::Grid)),
+    Action::Bold,
+    Action::Italic,
+    Action::Underline,
+    Action::MenuColor(false),
+    Action::FontsMenu,
+    Action::MenuSize,
+    Action::Impress(Op::Drawing(OpD::ArrowheadsMenu)),
+    Action::Letters(letters::Op::Menu),
+    Action::HAlign(0),
+    Action::HAlign(1),
+    Action::HAlign(2),
+    Action::HAlign(3),
+    Action::ListText(false),
+    Action::ListText(true),
+];
 pub(super) fn help(d: OpD) -> &'static str {
     match d {
         OpD::Herr(k) => match TOOLS.get(k as usize) {
@@ -97,6 +117,8 @@ pub(in crate::ui) struct Drawing {
     pub grupo_formas: u8,
     /// The line tool draws dimension lines.
     pub measure: bool,
+    /// The tool was taken with a double click: it serves for more than one shape.
+    pub locked: bool,
     /// Shapes waiting for the save dialog to be exported as an image.
     pub export_sel: Vec<u32>,
     pub hide_rulers: bool,
@@ -110,18 +132,20 @@ pub(in crate::ui) fn drawing_file_menu() -> Vec<bar::Choice> {
         op("Guardar", "Ctrl+S", Action::Save),
         op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs),
         op("Exportar a PDF…", "", Action::ExportPdf),
+        draw_image::entry(),
         op("Exportar la página como PNG…", "", od(OpD::Export(false))),
         op("Exportar la página como SVG…", "", od(OpD::Export(true))),
         op("Exportar la selección como PNG…", "", od(OpD::Tool(draw_cmds::DrawCmd::ExportSelection(false)))),
         op("Exportar la selección como SVG…", "", od(OpD::Tool(draw_cmds::DrawCmd::ExportSelection(true)))),
         op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))),
+        op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu))),
         op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog))),
         op("Imprimir…", "Ctrl+P", Action::Print),
     ]
 }
 /// Whether a file is an OpenDocument drawing (by its content, or a flat one by its root).
 pub(super) fn is_drawing(path: &Path) -> bool {
-    !path.as_os_str().is_empty() && crate::formats::odf(path) == Some(odf::Kind::Drawing)
+    !path.as_os_str().is_empty() && (crate::formats::odf(path) == Some(odf::Kind::Drawing) || crate::formats::pdf(path))
 }
 
 /// A connection site of a shape as drawn: 0 top, 1 left, 2 bottom, 3 right.
@@ -213,7 +237,8 @@ pub(in crate::ui) fn distribute(bboxes: &[(u32, [f32; 4])], horizontal: bool) ->
     v
 }
 pub(super) fn round(v: f32) -> f32 {
-    (v / GRID).round() * GRID
+    let g = units::grid_step();
+    (v / g).round() * g
 }
 
 impl SlidesView {
@@ -227,7 +252,7 @@ impl SlidesView {
     /// The drawing tool in use, if it is not the selection one.
     pub(super) fn tool(&self) -> Option<Herr> {
         // A motion path is drawn like any freehand line.
-        self.extra.path.map(|_| Herr::Freehand).or(self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose))
+        self.extra.path.map(|_| Herr::Freehand).or(self.extra.place.map(|s| s.tool())).or(self.drawing.as_ref().map(|d| d.herr).filter(|h| *h != Herr::Choose))
     }
     pub(super) fn grid(&self) -> bool {
         self.extra.snaps.grid
@@ -287,7 +312,7 @@ impl SlidesView {
             q.0 >= x - tol && q.0 <= x + w + tol && q.1 >= y - tol && q.1 <= y + h + tol
         })
     }
-    fn union_at(&self, p: (f32, f32), except: Option<u32>) -> Option<(Union, (f32, f32))> {
+    pub(super) fn union_at(&self, p: (f32, f32), except: Option<u32>) -> Option<(Union, (f32, f32))> {
         let f = self.shape_to_connect(p, except)?;
         let k = nearest_site(f, p);
         Some((Union { shape: f.id, position: k }, shape_pos(f, k)))
@@ -296,7 +321,7 @@ impl SlidesView {
     pub(super) fn drawing_layer(&self, o: &mut Vec<Command>, t: &Theme) {
         self.path_layer(o, t);
         self.grid_layer(o);
-        let Some(d) = &self.drawing else { return };
+        let Some(herr) = self.extra.place.map(|s| s.tool()).or(self.drawing.as_ref().map(|d| d.herr)) else { return };
         let s = self.position;
         let p = |q: (f32, f32)| (s.ox + q.0 * s.k, s.oy + q.1 * s.k);
         let line = |o: &mut Vec<Command>, a: (f32, f32), b: (f32, f32), dash| o.push(Command::Line { x0: a.0, y0: a.1, x1: b.0, y1: b.1, thickness: 1.2, color: t.accent, dash });
@@ -311,7 +336,7 @@ impl SlidesView {
             }
         };
         // The own points of the shape chosen, or of all with the connector tool.
-        for f in self.shapes().iter().filter(|f| !f.glue.is_empty() && (self.sel == [f.id] || d.herr == Herr::Connector)) {
+        for f in self.shapes().iter().filter(|f| !f.glue.is_empty() && (self.sel == [f.id] || herr == Herr::Connector)) {
             for (x, y) in sites(f).skip(4).map(|k| p(shape_pos(f, k))) {
                 line(o, (x - 3.5, y - 3.5), (x + 3.5, y + 3.5), Dash::Solid);
                 line(o, (x - 3.5, y + 3.5), (x + 3.5, y - 3.5), Dash::Solid);
@@ -319,10 +344,11 @@ impl SlidesView {
         }
         match &self.gesture {
             Gesture::Create { from, until } => {
+                let (from, until) = &self.created(*from, *until);
                 let (a, b) = (p(*from), p(*until));
-                match d.herr {
+                match herr {
                     Herr::Line | Herr::Arrow | Herr::Connector => {
-                        if d.herr == Herr::Connector {
+                        if herr == Herr::Connector {
                             for q in [*from, *until] {
                                 if let Some(f) = self.shape_to_connect(q, None) {
                                     positions(o, f);
@@ -341,7 +367,7 @@ impl SlidesView {
                     _ => {
                         let (x, y, w, h) = (a.0.min(b.0), a.1.min(b.1), (a.0 - b.0).abs(), (a.1 - b.1).abs());
                         o.push(Command::Overlay { x, y, w, h, color: t.accent, alpha: 0.08 });
-                        let dash = if d.herr == Herr::Text { Dash::Dashed } else { Dash::Solid };
+                        let dash = if herr == Herr::Text { Dash::Dashed } else { Dash::Solid };
                         for (u, v) in [((x, y), (x + w, y)), ((x + w, y), (x + w, y + h)), ((x + w, y + h), (x, y + h)), ((x, y + h), (x, y))] {
                             line(o, u, v, dash);
                         }
@@ -413,6 +439,7 @@ impl App {
                 let drawing = v.drawing.as_mut()?;
                 drawing.herr = TOOLS.get(k as usize).copied().unwrap_or_default();
                 drawing.measure = false;
+                drawing.locked = false;
                 v.extra.curves = Default::default();
             }
             OpD::ShapesMenu => {
@@ -420,7 +447,8 @@ impl App {
                 self.open_shape_gallery(group);
             }
             OpD::WidthMenu => {
-                let v = list(WIDTHS.iter().enumerate().map(|(k, g)| (format!("{} pt", g.to_string().replace('.', ",")), od(OpD::Width(k as u8)))).collect());
+                let mut v = list(WIDTHS.iter().enumerate().map(|(k, g)| (format!("{} pt", g.to_string().replace('.', ",")), od(OpD::Width(k as u8)))).collect());
+                v.extend([rule(), op("Línea…", "", od(OpD::Tool(draw_cmds::DrawCmd::LineDialog)))]);
                 self.menu_op(Op::Drawing(d), v);
             }
             OpD::Width(k) => {
@@ -428,7 +456,8 @@ impl App {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_line(v.current, &ids, Some(g), None));
             }
             OpD::DashMenu => {
-                let v = list(DASHES.iter().enumerate().map(|(k, g)| (g.0.to_string(), od(OpD::DashStyle(k as u8)))).collect());
+                let mut v = list(DASHES.iter().enumerate().map(|(k, g)| (g.0.to_string(), od(OpD::DashStyle(k as u8)))).collect());
+                v.extend([rule(), op("Línea…", "", od(OpD::Tool(draw_cmds::DrawCmd::LineDialog)))]);
                 self.menu_op(Op::Drawing(d), v);
             }
             OpD::DashStyle(k) => {
@@ -436,7 +465,8 @@ impl App {
                 self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_line(v.current, &ids, None, Some(g)));
             }
             OpD::ArrowheadsMenu => {
-                let v = list(ENDS.iter().enumerate().map(|(k, g)| (g.0.to_string(), od(OpD::Arrowheads(k as u8)))).collect());
+                let mut v = list(ENDS.iter().enumerate().map(|(k, g)| (g.0.to_string(), od(OpD::Arrowheads(k as u8)))).collect());
+                v.extend([rule(), op("Línea…", "", od(OpD::Tool(draw_cmds::DrawCmd::LineDialog)))]);
                 self.menu_op(Op::Drawing(d), v);
             }
             OpD::Arrowheads(k) => {
@@ -486,6 +516,9 @@ impl App {
     }
     /// Esc drops the drawing tool. Says whether the key was used.
     pub(in crate::ui) fn drawing_key(&mut self, k: Key) -> bool {
+        if self.placing_key(k) {
+            return true;
+        }
         let Some(v) = self.slides() else { return false };
         if k != Key::Esc || v.tool().is_none() {
             return false;
@@ -493,9 +526,19 @@ impl App {
         if v.extra.path.take().is_none() {
             if let Some(d) = v.drawing.as_mut() {
                 d.herr = Herr::Choose;
+                d.locked = false;
             }
         }
         v.gesture = Gesture::Nothing;
+        true
+    }
+    /// Double click on a tool of the bar: it stays for several shapes. `false` if it was not one.
+    pub(in crate::ui) fn lock_tool(&mut self, a: Action) -> bool {
+        if !matches!(a, Action::Impress(Op::Drawing(OpD::Herr(1..) | OpD::Tool(draw_cmds::DrawCmd::MeasureTool)))) {
+            return false;
+        }
+        let Some(d) = self.slides().and_then(|v| v.drawing.as_mut()).filter(|d| d.herr != Herr::Choose) else { return false };
+        d.locked = true;
         true
     }
     /// Press with a drawing tool.
@@ -515,15 +558,16 @@ impl App {
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return Cursor::Arrow };
         let k = v.position.k.max(0.01);
         let p = v.snap((sx, sy));
+        let (shift, linear) = (v.extra.mods.shift && v.tool() != Some(Herr::Connector), matches!(v.tool(), Some(Herr::Line | Herr::Arrow)));
         match &mut v.gesture {
-            Gesture::Create { until, .. } => *until = p,
+            Gesture::Create { from, until } => *until = if shift { transform::straight(*from, p, linear) } else { p },
             Gesture::Freehand { points } => {
                 let u = points.last().copied().unwrap_or((sx, sy));
                 if (u.0 - sx).hypot(u.1 - sy) * k >= 2. && points.len() < 20_000 {
                     points.push((sx, sy));
                 }
             }
-            Gesture::Endpoint { point, .. } => *point = p,
+            Gesture::Endpoint { point, other, .. } => *point = if shift { transform::straight(*other, p, true) } else { p },
             _ => {}
         }
         Cursor::Crosshair
@@ -531,6 +575,11 @@ impl App {
     /// Release of the drawing gestures.
     pub(super) fn drawing_release(&mut self, g: Gesture) {
         let Some(v) = self.slides() else { return };
+        if let Gesture::Create { from, until } = &g {
+            if let Some(k) = v.extra.place.take() {
+                return self.place_shape(k, *from, *until);
+            }
+        }
         let k = v.position.k.max(0.01);
         let herr = v.tool().unwrap_or_default();
         let forma_lib = v.drawing.as_ref().and_then(|d| d.forma_lib);
@@ -550,6 +599,7 @@ impl App {
                 } else {
                     (from.0 + 100., from.1 + 70.)
                 };
+                let (from, until) = if short { (from, until) } else { v.created(from, until) };
                 let bbox = [from.0.min(until.0), from.1.min(until.1), (until.0 - from.0).abs().max(1.), (until.1 - from.1).abs().max(1.)];
                 let mut joins = [None, None];
                 let (mut a, mut b) = (from, until);
@@ -588,7 +638,8 @@ impl App {
                 let fonts = &mut self.fonts;
                 if let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                     // Like Draw: one shape per tool pick.
-                    if let Some(d) = v.drawing.as_mut() {
+                    // A tool taken with a double click stays until Esc.
+                    if let Some(d) = v.drawing.as_mut().filter(|d| !d.locked) {
                         d.herr = Herr::Choose;
                         d.measure = false;
                     }
@@ -617,7 +668,7 @@ impl App {
                     v.sel = vec![id];
                     Ok(())
                 });
-                if let Some(d) = self.slides().and_then(|v| v.drawing.as_mut()) {
+                if let Some(d) = self.slides().and_then(|v| v.drawing.as_mut()).filter(|d| !d.locked) {
                     d.herr = Herr::Choose;
                 }
             }
@@ -641,6 +692,8 @@ impl App {
     }
     /// Right-click menu of a drawing.
     pub(super) fn drawing_menu(&mut self, x: f32, y: f32) {
+        // A right click may be the first thing done to a file: its shapes are known once it is ready to edit.
+        let _ = self.prepare_slides();
         let f = &mut self.fonts;
         let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
         v.ensure(f);
@@ -651,7 +704,7 @@ impl App {
             if let Some(i) = v.thumb_at(x, y) {
                 let _ = v.go_to(i);
                 v.panel_focus = true;
-                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide)), rule(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog)))]);
+                o.extend([op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Duplicar página", "Ctrl+D", Action::Impress(Op::Duplicate)), op("Eliminar página", "Supr", Action::Impress(Op::DeleteSlide)), rule(), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu)))]);
             }
         } else {
             v.panel_focus = false;
@@ -670,13 +723,18 @@ impl App {
                     o.push(if multiline { op("Agrupar", "", Action::Impress(Op::Group)) } else { op("Desagrupar", "", Action::Impress(Op::Ungroup)) });
                     o.extend([op("Girar 90° a la derecha", "", Action::Impress(Op::Rotate(90))), op("Voltear horizontalmente", "", od(OpD::Flip(true))), op("Alinear…", "", od(OpD::AlignMenu)), rule()]);
                     o.extend(self.shape_options(id));
-                    o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Adelante un puesto", "Ctrl+Mayús+RePág", objects::obj(objects::OpO::Step(true))), op("Atrás un puesto", "Ctrl+Mayús+AvPág", objects::obj(objects::OpO::Step(false))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
+                    if multiline {
+                        o.push(op("Invertir el orden", "", od(OpD::Tool(draw_cmds::DrawCmd::Reverse))));
+                    }
+                    o.push(op("Ver de cerca lo elegido", "", od(OpD::Tool(draw_cmds::DrawCmd::ZoomSelection))));
+                    o.extend([op("Traer al frente", "", Action::Impress(Op::ToFront(true))), op("Adelante un puesto", "Ctrl+Mayús+RePág", objects::obj(objects::OpO::Step(true))), op("Atrás un puesto", "Ctrl+Mayús+AvPág", objects::obj(objects::OpO::Step(false))), op("Enviar al fondo", "", Action::Impress(Op::ToFront(false))), op("Delante de un objeto…", "", objects::obj(objects::OpO::Beside(true))), op("Detrás de un objeto…", "", objects::obj(objects::OpO::Beside(false))), op("Eliminar", "Supr", Action::Impress(Op::DeleteShapes))]);
                 }
                 None => {
                     v.leave_text();
                     v.sel.clear();
-                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Ver la página entera", "Ctrl+0", Action::Zoom(0)), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog)))]);
+                    o.extend([op("Pegar", "Ctrl+V", Action::Paste), op("Seleccionar todo", "Ctrl+A", Action::All), rule(), op("Página nueva", "Ctrl+M", od(OpD::NewPage)), op("Ver la página entera", "Ctrl+0", Action::Zoom(0)), op("Página…", "", od(OpD::Tool(draw_cmds::DrawCmd::PageDialog))), op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu))), op("Capas…", "", od(OpD::Tool(draw_cmds::DrawCmd::LayersDialog)))]);
                     o.splice(4..4, draw_cmds::view_items(v));
+                    o.splice(0..0, group_edit::menu(v));
                 }
             }
         }
@@ -684,6 +742,17 @@ impl App {
             self.menu_pos = (x, y);
             self.open_menu(x, y, o);
         }
+    }
+    /// The entries of the bar that do not fit, the last `n`, for its "»" menu.
+    pub(super) fn drawing_bar_rest(&self, n: usize) -> Vec<bar::Choice> {
+        let name = |a: Action| match a {
+            Action::Impress(Op::ArrangeMenu) => "Organizar",
+            Action::Impress(Op::Drawing(OpD::AlignMenu)) => "Alinear",
+            Action::Impress(Op::Drawing(OpD::ArrowheadsMenu)) => "Puntas",
+            Action::Impress(Op::Drawing(_)) => "Ajustar a la rejilla",
+            _ => crate::ui::bar::help(a),
+        };
+        TAIL[TAIL.len().saturating_sub(n)..].iter().map(|a| op(name(*a), "", *a)).collect()
     }
     /// Toolbar of the drawings.
     pub(in crate::ui) fn drawing_bar(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
@@ -701,6 +770,7 @@ impl App {
         let m = y + height / 2.;
         enum B {
             I(Icon, Action),
+            A(Icon, bool, Action),
             H(Herr),
             D(&'static str, bool, Action),
             L(String, f32, Action),
@@ -726,7 +796,6 @@ impl App {
             D("color", false, Action::Impress(Op::OutlineMenu)),
             L("Grosor".into(), 70., od(OpD::WidthMenu)),
             L("Trazo".into(), 62., od(OpD::DashMenu)),
-            L("Puntas".into(), 68., od(OpD::ArrowheadsMenu)),
             I(Icon::Brush, Action::Letters(letters::Op::Brush)),
             Separator,
             L("Organizar".into(), 88., Action::Impress(Op::ArrangeMenu)),
@@ -738,11 +807,39 @@ impl App {
             D("K", e.italic, Action::Italic),
             D("S", e.underline, Action::Underline),
             I(Icon::Char(e.color), Action::MenuColor(false)),
-            L(e.font.clone(), 104., Action::FontsMenu),
-            D("x²", e.position != 0, Action::Letters(letters::Op::Menu)),
+            L(e.font.clone(), 96., Action::FontsMenu),
+            L(if e.size > 0. { format!("{}", (e.size * 10.).round() / 10.).replace('.', ",") } else { String::new() }, 44., Action::MenuSize),
+            L("Puntas".into(), 68., od(OpD::ArrowheadsMenu)),
         ]);
+        v.extend(TAIL[10..].iter().map(|a| match a {
+            Action::HAlign(k) => A([Icon::Left, Icon::Center, Icon::Right, Icon::Justify][*k as usize % 4], e.align == *k as _, *a),
+            Action::ListText(n) => A(if *n { Icon::Numbers } else { Icon::Bullets }, e.list == if *n { 2 } else { 1 }, *a),
+            _ => D("x²", e.position != 0, *a),
+        }));
+        let widths: Vec<f32> = v
+            .iter()
+            .map(|b| match b {
+                Separator => 7.,
+                I(..) | A(..) | H(_) => 29.,
+                D("N" | "K" | "S", ..) => 27.,
+                D("v", ..) => 13.,
+                D(..) => 29.,
+                L(_, w, _) => w + 2.,
+            })
+            .collect();
+        let rest: Vec<usize> = (0..v.len()).map(|k| v[k..].iter().filter(|b| !matches!(b, Separator)).count()).collect();
         let mut x = 6.;
-        for b in v {
+        for (k, b) in v.into_iter().enumerate() {
+            // What does not fit goes into a "»" menu.
+            if rest[k] <= TAIL.len() && !matches!(b, Separator) && x + widths[k..].iter().sum::<f32>() > aw - 6. && x + widths[k] + 31. > aw - 4. {
+                let a = Action::Impress(Op::Master(super::OpP::Extra(rest[k] as u8)));
+                let c = self.checkbox(o, x, 28., false, a, t);
+                self.label(o, "»", c[0] + 14., m, 16., t.text, true);
+                if inside(c, self.mouse.0, self.mouse.1) {
+                    self.help = Some(("Más menús", c[0], c[1] + c[3]));
+                }
+                break;
+            }
             if x > aw - 30. {
                 break;
             }
@@ -756,6 +853,12 @@ impl App {
                     let c = self.checkbox(o, x, 28., false, a, t);
                     let gray = a == Action::Undo && !e.can.0 || a == Action::Redo && !e.can.1;
                     self.icon(o, i, c[0] + 14., m, if gray { t.line } else { t.text }, t);
+                    x += 29.;
+                    (c, a)
+                }
+                A(i, active, a) => {
+                    let c = self.checkbox(o, x, 28., active, a, t);
+                    self.icon(o, i, c[0] + 14., m, t.text, t);
                     x += 29.;
                     (c, a)
                 }
@@ -916,10 +1019,15 @@ mod draw_export;
 mod draw_layers;
 #[path = "draw_page.rs"]
 mod draw_page;
+#[path = "draw_image.rs"]
+pub(super) mod draw_image;
+#[path = "draw_names.rs"]
+pub(super) mod draw_names;
+#[path = "draw_style.rs"]
+pub(super) mod draw_style;
 #[path = "draw_cmds.rs"]
 mod draw_cmds;
 pub(in crate::ui) use draw_cmds::connector_distance;
-#[cfg(test)]
 pub(in crate::ui) use draw_cmds::DrawCmd;
 #[path = "draw_svg.rs"]
 mod draw_svg;
@@ -932,6 +1040,39 @@ pub(in crate::ui) use draw_shapes::LIBRARY;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn letters_have_a_size_in_the_bar_and_the_rest_a_menu() {
+        let mut b = crate::ui::tests::Bench::new();
+        // Without documents there is nothing to make bold.
+        b.app.suite.component = crate::component::Component::Draw;
+        b.app.key(Key::Char('n'), Mods { ctrl: true, ..Default::default() }, None);
+        assert!(b.app.is_current_drawing());
+        b.paint();
+        let has = |b: &crate::ui::tests::Bench, a: Action| b.app.areas.iter().any(|x| x.1 == a);
+        let rest = b.app.areas.iter().find_map(|x| match x.1 {
+            Action::Impress(Op::Master(super::super::OpP::Extra(n))) => Some(n),
+            _ => None,
+        });
+        match rest {
+            Some(n) => {
+                let v = b.app.drawing_bar_rest(n as usize);
+                assert!(v.len() == n as usize && v.iter().all(|c| !c.text.is_empty()));
+                assert_eq!(v.last().unwrap().order, Some(Action::ListText(true)));
+                assert!(has(&b, Action::MenuSize) || v.iter().any(|c| c.order == Some(Action::MenuSize)));
+            }
+            None => assert!(has(&b, Action::ListText(true))),
+        }
+        // The lists of a dialog are walked from what they have chosen.
+        b.app.make(Action::Impress(Op::Drawing(OpD::Tool(draw_cmds::DrawCmd::PageDialog))));
+        b.paint();
+        let open = b.app.areas.iter().filter(|x| matches!(x.1, Action::Dialog(crate::ui::dialog::Act::DropDown(_)))).map(|x| x.1).nth(1).unwrap();
+        b.app.make(open);
+        assert_eq!(b.app.menu.as_ref().unwrap().which, Some(1), "horizontal");
+        b.app.key(Key::Home, Mods::default(), None);
+        assert_eq!(b.app.menu.as_ref().unwrap().which, Some(0));
+        b.app.key(Key::End, Mods::default(), None);
+        assert_eq!(b.app.menu.as_ref().unwrap().which, Some(1));
+    }
     #[test]
     fn align_and_distribute() {
         let c = [(1, [10., 10., 20., 20.]), (2, [50., 30., 10., 40.]), (3, [100., 0., 30., 10.])];

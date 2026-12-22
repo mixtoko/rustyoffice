@@ -14,6 +14,25 @@ use swash::{CacheKey, FontRef};
 enum Data {
     Fixed(&'static [u8]),
     Map(memmap2::Mmap),
+    Owned(Vec<u8>),
+}
+impl Data {
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Data::Fixed(b) => b,
+            Data::Map(m) => m,
+            Data::Owned(v) => v,
+        }
+    }
+}
+/// An installed font looked for only if a character needs it.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+struct StandIn {
+    family: String,
+    /// If that one is not installed: `serif`, `monospace`.
+    generic: Option<&'static str>,
+    bold: bool,
+    italic: bool,
 }
 pub struct Face {
     data: Data,
@@ -30,6 +49,8 @@ pub struct Face {
     pub descent: f32,
     pub line_gap: f32,
     pub x_height: f32,
+    /// For a font carried by a document: what draws the characters it lacks.
+    stand_in: Option<StandIn>,
 }
 impl std::fmt::Debug for Face {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
@@ -39,11 +60,7 @@ impl std::fmt::Debug for Face {
 impl Face {
     fn fresh(data: Data, index: usize, family: String, bold: bool, italic: bool) -> Option<Face> {
         static KEY: AtomicU64 = AtomicU64::new(1);
-        let b: &[u8] = match &data {
-            Data::Fixed(b) => b,
-            Data::Map(m) => m,
-        };
-        let f = FontRef::from_index(b, index)?;
+        let f = FontRef::from_index(data.bytes(), index)?;
         let m = f.metrics(&[]);
         let em = m.units_per_em as f32;
         if em <= 0. {
@@ -65,15 +82,12 @@ impl Face {
             descent: m.descent / em,
             line_gap: m.leading / em,
             x_height: if m.x_height > 0. { m.x_height / em } else { 0.5 },
+            stand_in: None,
             data,
         })
     }
     pub fn font(&self) -> FontRef<'_> {
-        let data: &[u8] = match &self.data {
-            Data::Fixed(b) => b,
-            Data::Map(m) => m,
-        };
-        FontRef { data, offset: self.offset, key: self.cache }
+        FontRef { data: self.data.bytes(), offset: self.offset, key: self.cache }
     }
     fn has(&self, c: char) -> bool {
         self.font().charmap().map(c) != 0
@@ -113,32 +127,109 @@ fn font_name(n: &str) -> &str {
     &n[..i]
 }
 
+/// The name of a font without the mark of the fonts taken from a PDF: `Garamond (PDF 2)` is
+/// `Garamond` where the document that carries it is not at hand.
+pub fn without_mark(n: &str) -> &str {
+    let Some((base, mark)) = n.trim_end().rsplit_once(" (PDF") else { return n };
+    let own = mark.strip_suffix(')').is_some_and(|m| m.is_empty() || m.strip_prefix(' ').is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit())));
+    if own && !base.is_empty() { base } else { n }
+}
+
 #[derive(Debug)]
 pub struct Shape {
     pub text: Box<str>,
     pub faces: Vec<Arc<Face>>,
     pub glyphs: Vec<Glyph>,
     pub width: f32,
+    /// Right to left: the glyphs are in visual order, and the text starts on the right.
+    pub rtl: bool,
 }
 impl Shape {
-    /// Distance from the start to byte `b`, in ems.
+    /// Distance from the left to the place before byte `b` (after the end for `b` past it), in ems.
     pub fn x_of(&self, b: usize) -> f32 {
+        if self.rtl {
+            return self.caret(b);
+        }
         self.glyphs.iter().filter(|g| (g.byte as usize) < b).map(|g| g.advance).sum()
+    }
+    /// Width of the text before byte `b`, in whatever direction it runs, in ems.
+    pub fn advance_to(&self, b: usize) -> f32 {
+        self.glyphs.iter().filter(|g| (g.byte as usize) < b).map(|g| g.advance).sum()
+    }
+    /// Whether the glyph at `k` runs right to left, judged by its neighbours (shapes of a
+    /// mixed line hold runs of both directions).
+    fn glyph_rtl(&self, k: usize) -> bool {
+        let b = self.glyphs[k].byte;
+        if let Some(p) = self.glyphs[..k].iter().rev().find(|g| g.byte != b) {
+            return p.byte > b;
+        }
+        if let Some(n) = self.glyphs[k + 1..].iter().find(|g| g.byte != b) {
+            return n.byte < b;
+        }
+        self.rtl
+    }
+    /// The caret before byte `b` of a shape in visual order: by the character that starts
+    /// there (its start edge), or after the end, by the last one before it (its end edge).
+    fn caret(&self, b: usize) -> f32 {
+        // (byte, left, right, glyph) of the closest character at or after `b`, and before it.
+        let mut next: Option<(u32, f32, f32, usize)> = None;
+        let mut prev: Option<(u32, f32, f32, usize)> = None;
+        let mut x = 0.;
+        for (k, g) in self.glyphs.iter().enumerate() {
+            let (l, r) = (x, x + g.advance);
+            x = r;
+            let slot = if g.byte as usize >= b { &mut next } else { &mut prev };
+            let better = |s: &Option<(u32, f32, f32, usize)>| s.is_none_or(|s| if g.byte as usize >= b { g.byte < s.0 } else { g.byte > s.0 });
+            match slot {
+                Some(s) if s.0 == g.byte => {
+                    s.1 = s.1.min(l);
+                    s.2 = s.2.max(r);
+                }
+                _ if better(slot) => *slot = Some((g.byte, l, r, k)),
+                _ => {}
+            }
+        }
+        match (next, prev) {
+            (Some((_, l, r, k)), _) => if self.glyph_rtl(k) { r } else { l },
+            (None, Some((_, l, r, k))) => if self.glyph_rtl(k) { l } else { r },
+            _ => if self.rtl { self.width } else { 0. },
+        }
     }
     /// The part from byte `b` on, taken from these glyphs without shaping again. Only for text
     /// in order (left to right) cut where a glyph begins; `None` otherwise.
     pub fn tail(&self, b: usize) -> Option<Shape> {
         let k = self.glyphs.partition_point(|g| (g.byte as usize) < b);
         let at_glyph = self.glyphs.get(k).is_some_and(|g| g.byte as usize == b);
-        if !at_glyph || !self.text.is_char_boundary(b) || self.glyphs.windows(2).any(|w| w[0].byte > w[1].byte) {
+        if self.rtl || !at_glyph || !self.text.is_char_boundary(b) || self.glyphs.windows(2).any(|w| w[0].byte > w[1].byte) {
             return None;
         }
         let x0: f32 = self.glyphs[..k].iter().map(|g| g.advance).sum();
         let glyphs = self.glyphs[k..].iter().map(|g| Glyph { x: g.x - x0, byte: g.byte - b as u32, ..*g }).collect();
-        Some(Shape { text: self.text[b..].into(), faces: self.faces.clone(), glyphs, width: self.width - x0 })
+        Some(Shape { text: self.text[b..].into(), faces: self.faces.clone(), glyphs, width: self.width - x0, rtl: false })
     }
     /// Byte closest to distance `x`, in ems.
     pub fn byte_at(&self, x: f32) -> usize {
+        if self.rtl {
+            // Each glyph offers the caret on both of its edges: before its character on its
+            // start edge, and before the next character on the other.
+            let mut bytes: Vec<u32> = self.glyphs.iter().map(|g| g.byte).collect();
+            bytes.sort_unstable();
+            bytes.dedup();
+            let after = |b: u32| bytes.get(bytes.partition_point(|x| *x <= b)).map_or(self.text.len(), |x| *x as usize);
+            let (mut best, mut dist) = (0, f32::INFINITY);
+            let mut a = 0.;
+            for (k, g) in self.glyphs.iter().enumerate() {
+                let rtl = self.glyph_rtl(k);
+                let (start, end) = if rtl { (a + g.advance, a) } else { (a, a + g.advance) };
+                for (edge, byte) in [(start, g.byte as usize), (end, after(g.byte))] {
+                    if (edge - x).abs() < dist {
+                        (best, dist) = (byte, (edge - x).abs());
+                    }
+                }
+                a += g.advance;
+            }
+            return best;
+        }
         let mut a = 0.;
         for g in &self.glyphs {
             if a + g.advance / 2. > x {
@@ -190,7 +281,12 @@ pub fn no_fallback(c: char) -> bool {
 
 pub struct Fonts {
     faces: HashMap<FaceKey, Arc<Face>>,
+    /// The last ones that `find` gave, by the name as it was asked for: a sheet or a slide asks
+    /// for the same few again and again, once for each text.
+    recent: [Option<(FaceKey, Arc<Face>)>; 4],
+    oldest: usize,
     reserved: HashMap<(u32, bool), Option<Arc<Face>>>,
+    near: HashMap<StandIn, Arc<Face>>,
     /// The bundled symbol font, regular and bold, opened on first use.
     symbols: [Option<Arc<Face>>; 2],
     cx: ShapeContext,
@@ -201,13 +297,17 @@ pub struct Fonts {
     /// Requested fonts that are missing, with the one used in their place.
     pub substituted: BTreeSet<(String, String)>,
     pub(crate) charts: crate::charts::Cache,
+    pub(crate) fontwork: crate::fontwork::Cache,
 }
 
 impl Default for Fonts {
     fn default() -> Self {
         Fonts {
             faces: HashMap::new(),
+            recent: Default::default(),
+            oldest: 0,
             reserved: HashMap::new(),
+            near: HashMap::new(),
             symbols: [None, None],
             cx: ShapeContext::with_max_entries(16),
             shapes: HashMap::new(),
@@ -215,6 +315,7 @@ impl Default for Fonts {
             num_shapes: 0,
             substituted: BTreeSet::new(),
             charts: Default::default(),
+            fontwork: Default::default(),
         }
     }
 }
@@ -339,7 +440,16 @@ impl Fonts {
 
     /// The requested font or the best substitute.
     pub fn find(&mut self, name: &str, bold: bool, italic: bool) -> Arc<Face> {
-        let name = font_name(name);
+        if let Some((_, f)) = self.recent.iter().flatten().find(|(k, _)| k.0 == name && k.1 == bold && k.2 == italic) {
+            return f.clone();
+        }
+        let f = self.find_by_name(name, bold, italic);
+        self.recent[self.oldest] = Some(((name.to_string(), bold, italic), f.clone()));
+        self.oldest = (self.oldest + 1) % self.recent.len();
+        f
+    }
+    fn find_by_name(&mut self, name: &str, bold: bool, italic: bool) -> Arc<Face> {
+        let name = without_mark(font_name(name));
         let k = (name.to_lowercase(), bold, italic);
         if let Some(c) = self.faces.get(&k) {
             return c.clone();
@@ -374,6 +484,30 @@ impl Fonts {
         let face = face.or_else(|| fixed_layout("carlito")).expect("la fuente incluida es válida");
         self.faces.insert(k, face.clone());
         face
+    }
+
+    /// A font carried by a document. The characters it lacks are drawn with the installed one of
+    /// the same name, or with one like `generic` (a name fontconfig knows) if there is none.
+    /// The bytes are given to the font engine as they are: they must come from
+    /// `fontfile::rebuild` or `fontfile::NewFont`, not from the file.
+    pub fn embedded(data: Vec<u8>, family: &str, bold: bool, italic: bool, generic: Option<&'static str>) -> Option<Arc<Face>> {
+        let mut f = Face::fresh(Data::Owned(data), 0, family.into(), bold, italic)?;
+        f.stand_in = Some(StandIn { family: without_mark(family).into(), generic, bold, italic });
+        Some(Arc::new(f))
+    }
+    fn near(&mut self, s: &StandIn) -> Arc<Face> {
+        if let Some(f) = self.near.get(s) {
+            return f.clone();
+        }
+        // The document has its font: nothing is reported as missing.
+        let before = self.substituted.clone();
+        let mut f = self.find(&s.family, s.bold, s.italic);
+        if let Some(g) = s.generic.filter(|_| self.substituted.iter().any(|x| x.0 == font_name(&s.family))) {
+            f = self.find(g, s.bold, s.italic);
+        }
+        self.substituted = before;
+        self.near.insert(s.clone(), f.clone());
+        f
     }
 
     /// A system font only if it is installed under that name. Does not record substitutions.
@@ -508,9 +642,79 @@ impl Fonts {
     fn shape_text_uncached(&mut self, face: &Arc<Face>, text: &str, kern: bool) -> Shape {
         if !text.is_empty() && text.len() <= 64 && text.bytes().all(|b| FAST_CHARS.contains(&b)) {
             if let Some((glyphs, x)) = self.fast(face, text, kern) {
-                return Shape { text: text.into(), faces: vec![face.clone()], glyphs, width: x };
+                return Shape { text: text.into(), faces: vec![face.clone()], glyphs, width: x, rtl: false };
             }
         }
+        self.shape_runs(face, text, text, kern, false)
+    }
+
+    /// `text` at an odd embedding level: right to left as a whole, mirrored brackets, glyphs in
+    /// visual order. Cached like `shape_kern`.
+    pub fn shape_dir(&mut self, face: &Arc<Face>, text: &str, kern: bool, rtl: bool) -> Arc<Shape> {
+        if !rtl {
+            return self.shape_kern(face, text, kern);
+        }
+        const RTL: u64 = 1 << 63;
+        let key = if kern { face.key } else { !face.key } ^ RTL;
+        if let Some(f) = self.shapes.get(&key).and_then(|m| m.get(text)) {
+            return f.clone();
+        }
+        // Mirrored characters (rule L4); a pair whose halves differ in length is left alone.
+        let mirrored: String = text.chars().map(|c| crate::bidi::mirror(c).filter(|m| m.len_utf8() == c.len_utf8()).unwrap_or(c)).collect();
+        let f = Arc::new(self.shape_runs(face, text, &mirrored, kern, true));
+        if text.len() <= 64 {
+            if self.num_shapes > 20_000 {
+                self.shapes.clear();
+                self.num_shapes = 0;
+            }
+            self.num_shapes += 1;
+            self.shapes.entry(key).or_default().insert(text.into(), f.clone());
+        }
+        f
+    }
+
+    /// A whole line of mixed directions in visual order (Unicode's bidirectional algorithm, rules
+    /// L1 and L2): for single-line texts such as cells and labels. `rtl`: the direction of the
+    /// paragraph, or `None` to take it from the text. Text with nothing right to left is shaped
+    /// as always.
+    pub fn shape_line(&mut self, face: &Arc<Face>, text: &str, rtl: Option<bool>) -> Arc<Shape> {
+        if rtl != Some(true) && !crate::bidi::has_rtl(text) {
+            return self.shape_text(face, text);
+        }
+        let (base, mut levels) = crate::bidi::levels(text, rtl);
+        crate::bidi::reset_trailing(text, &mut levels, base);
+        // Runs of one level, in logical order.
+        let runs = crate::bidi::runs(text, &levels);
+        let order = crate::bidi::visual(&runs.iter().map(|r| r.2).collect::<Vec<_>>());
+        let mut faces: Vec<Arc<Face>> = vec![face.clone()];
+        let mut glyphs = Vec::with_capacity(text.len());
+        let mut x = 0.;
+        for k in order {
+            let (a, b, l) = runs[k];
+            let f = self.shape_dir(face, &text[a..b], true, l % 2 == 1);
+            let map: Vec<u8> = f
+                .faces
+                .iter()
+                .map(|c| {
+                    let i = faces.iter().position(|o| Arc::ptr_eq(o, c)).unwrap_or_else(|| {
+                        faces.push(c.clone());
+                        faces.len() - 1
+                    });
+                    i.min(255) as u8
+                })
+                .collect();
+            for g in &f.glyphs {
+                glyphs.push(Glyph { x: g.x + x, byte: g.byte + a as u32, face: map.get(g.face as usize).copied().unwrap_or(0), ..*g });
+            }
+            x += f.width;
+        }
+        Arc::new(Shape { text: text.into(), faces, glyphs, width: x, rtl: base == 1 })
+    }
+
+    /// Shapes `text` by runs of one font and script. `shaped` is the text given to the shaper
+    /// (the same, or with mirrored brackets): same length, character by character. With
+    /// `rtl`, every run goes right to left and the glyphs end in visual order.
+    fn shape_runs(&mut self, face: &Arc<Face>, text: &str, shaped: &str, kern: bool, rtl_all: bool) -> Shape {
         let mut faces = vec![face.clone()];
         // Runs with the same font and script.
         let mut runs: Vec<(usize, usize, usize, Script)> = vec![];
@@ -533,7 +737,8 @@ impl Fonts {
             } else if let Some(k) = faces.iter().position(|x| x.has(c)) {
                 k
             } else {
-                match self.reserved(c, face.fake_bold || face.weight == Some(700.)) {
+                let near = face.stand_in.as_ref().map(|s| self.near(s)).filter(|f| f.has(c));
+                match near.or_else(|| self.reserved(c, face.fake_bold || face.weight == Some(700.))) {
                     Some(r) if faces.len() < 255 => {
                         faces.push(r);
                         faces.len() - 1
@@ -547,7 +752,7 @@ impl Fonts {
         let mut x = 0.;
         for (a, b, k, s) in runs {
             let f = faces[k].clone();
-            let rtl = matches!(s, Script::Arabic | Script::Hebrew | Script::Syriac | Script::Thaana);
+            let rtl = rtl_all || matches!(s, Script::Arabic | Script::Hebrew | Script::Syriac | Script::Thaana);
             let mut sh = self
                 .cx
                 .builder(f.font())
@@ -557,7 +762,7 @@ impl Fonts {
                 .variations(f.variations())
                 .features((!kern).then_some(("kern", 0)))
                 .build();
-            sh.add_str(&text[a..b]);
+            sh.add_str(shaped.get(a..b).unwrap_or(&text[a..b]));
             let begin = glyphs.len();
             sh.shape_with(|g| {
                 for q in g.glyphs {
@@ -571,19 +776,45 @@ impl Fonts {
                     });
                 }
             });
+            if rtl_all {
+                continue;
+            }
             if rtl {
-                glyphs[begin..].reverse();
+                reverse_clusters(&mut glyphs[begin..]);
             }
             for g in &mut glyphs[begin..] {
                 g.x += x;
                 x += g.advance;
             }
         }
-        Shape { text: text.into(), faces, glyphs, width: x }
+        if rtl_all {
+            // Every run in logical order, each glyph too: all of it is turned at once.
+            reverse_clusters(&mut glyphs);
+            for g in &mut glyphs {
+                g.x += x;
+                x += g.advance;
+            }
+        }
+        Shape { text: text.into(), faces, glyphs, width: x, rtl: rtl_all }
     }
 
     pub fn width(&mut self, face: &Arc<Face>, text: &str) -> f32 {
         self.shape_text(face, text).width
+    }
+}
+
+/// Right-to-left order of glyphs shaped in logical order: the clusters are turned round, but
+/// the glyphs of each one (a letter and its marks) stay in order, so marks find their base.
+fn reverse_clusters(v: &mut [Glyph]) {
+    v.reverse();
+    let mut i = 0;
+    while i < v.len() {
+        let mut j = i + 1;
+        while j < v.len() && v[j].byte == v[i].byte {
+            j += 1;
+        }
+        v[i..j].reverse();
+        i = j;
     }
 }
 
@@ -614,7 +845,7 @@ mod tests {
     fn huge_font_name_is_cut() {
         let mut f = Fonts::default();
         let n = "ñ".repeat(500_000);
-        let t = std::time::Instant::now();
+        let t = testdir::CpuTimer::start();
         for (b, i) in [(false, false), (true, false), (false, true), (true, true)] {
             f.find(&n, b, i);
         }
@@ -681,6 +912,21 @@ mod tests {
         let mut f = Fonts::default();
         f.find("Fuente Que No Existe", false, true);
         assert_eq!(f.substituted.len(), 1);
+    }
+    #[test]
+    fn recent_fonts_are_the_same() {
+        let mut f = Fonts::default();
+        let names = ["Carlito", "carlito", "Caladea", "Liberation Sans", "Carlito (PDF)", "Nothing Like It"];
+        let first: Vec<_> = names.iter().flat_map(|n| [(false, false), (true, false), (false, true)].map(|(b, i)| (*n, b, i, f.find(n, b, i)))).collect();
+        for (n, b, i, c) in first.iter().chain(first.iter().rev()).chain(first.iter().step_by(2)) {
+            assert!(Arc::ptr_eq(c, &f.find(n, *b, *i)), "{n} {b} {i}");
+        }
+    }
+    #[test]
+    fn names_of_fonts_from_a_pdf() {
+        for (n, base) in [("Lato (PDF)", "Lato"), ("Lato (PDF 12)", "Lato"), ("Lato (PDF x)", "Lato (PDF x)"), (" (PDF)", " (PDF)"), ("Lato", "Lato")] {
+            assert_eq!(super::without_mark(n), base);
+        }
     }
     /// fontconfig 0.11 inverts `UnicodeCoverage` (see `candidates`): the "NoTrim" list must be
     /// the shorter one. If this fails, a fixed fontconfig is in use and `CROP` must be `Trim`.

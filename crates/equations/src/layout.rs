@@ -106,7 +106,7 @@ fn move_to(o: &mut Command, dx: f32, dy: f32) {
             p.1 += dy;
         }),
         Command::Figure(g) => g.transform(&|p| (p.0 + dx, p.1 + dy)),
-        Command::EndClip => {}
+        Command::EndClip | Command::ScreenOnly(_) => {}
     }
 }
 
@@ -205,6 +205,7 @@ impl M<'_> {
             faces: vec![self.m.face.clone()],
             glyphs: vec![Glyph { id: g, x: 0., y: 0., advance: av / self.m.upem, byte: 0, face: 0 }],
             width: av / self.m.upem,
+            rtl: false,
         });
         Rect {
             w: av * s,

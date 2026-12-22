@@ -8,7 +8,8 @@ use swash::zeno::{Angle, Format, Transform, Vector};
 
 const MAX_GLYPHS: usize = 8 << 20;
 const MAX_IMAGES: usize = 48 << 20;
-pub(crate) const MAX_PIXELS: u64 = 64_000_000;
+/// Pictures with more pixels than this are not drawn.
+pub const MAX_PIXELS: u64 = 64_000_000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Rect {
@@ -124,7 +125,7 @@ impl<'a> Canvas<'a> {
         let chunk = match p {
             Dash::Solid => 0.,
             Dash::Points => g.max(1.),
-            Dash::Dashed => g * 3.,
+            Dash::Dashed | Dash::Pattern(_) => g * 3.,
         };
         if dx == 0. || dy == 0. {
             // Lines aligned with the pixels: sharp.
@@ -373,7 +374,7 @@ pub fn image_size(b: &[u8]) -> Option<(u32, u32, &'static str)> {
         Bmp => "bmp",
         _ => return None,
     };
-    let (w, h) = image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?.into_dimensions().ok()?;
+    let (w, h) = crate::image_read::dimensions(b)?;
     Some((w, h, e))
 }
 
@@ -383,11 +384,7 @@ pub fn recolor(b: &[u8], table: &[Color; 256]) -> Option<Vec<u8>> {
     if w as u64 * h as u64 > MAX_PIXELS {
         return None;
     }
-    let mut l = image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?;
-    let mut lim = image::Limits::default();
-    lim.max_alloc = Some(512 << 20);
-    l.limits(lim);
-    let mut im = l.decode().ok()?;
+    let mut im = crate::image_read::decode(b)?;
     // It is for backgrounds and decorations: more detail is not noticeable and costs memory.
     if w > 1920 || h > 1920 {
         im = im.thumbnail(1920, 1920);
@@ -405,17 +402,20 @@ pub fn recolor(b: &[u8], table: &[Color; 256]) -> Option<Vec<u8>> {
 
 /// Image turned a quarter of a turn, as JPEG if it was one (photos) and PNG otherwise.
 pub fn rotate_image(b: &[u8], right_side: bool) -> Option<(Vec<u8>, &'static str)> {
+    turned(b, |im| if right_side { im.rotate90() } else { im.rotate270() })
+}
+/// Image turned over, from left to right or upside down.
+pub fn flip_image(b: &[u8], upside_down: bool) -> Option<(Vec<u8>, &'static str)> {
+    turned(b, |im| if upside_down { im.flipv() } else { im.fliph() })
+}
+fn turned(b: &[u8], how: impl FnOnce(image::DynamicImage) -> image::DynamicImage) -> Option<(Vec<u8>, &'static str)> {
     let (w, h) = image_dims(b)?;
     if w as u64 * h as u64 > MAX_PIXELS {
         return None;
     }
-    let mut l = image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?;
-    let jpeg = l.format() == Some(image::ImageFormat::Jpeg);
-    let mut lim = image::Limits::default();
-    lim.max_alloc = Some(512 << 20);
-    l.limits(lim);
-    let im = l.decode().ok()?;
-    let im = if right_side { im.rotate90() } else { im.rotate270() };
+    let jpeg = crate::image_read::format(b) == Some(image::ImageFormat::Jpeg);
+    let im = crate::image_read::decode(b)?;
+    let im = how(im);
     let mut o = vec![];
     if jpeg {
         let im = image::DynamicImage::ImageRgb8(im.into_rgb8());
@@ -427,8 +427,25 @@ pub fn rotate_image(b: &[u8], right_side: bool) -> Option<(Vec<u8>, &'static str
     }
 }
 
+/// The pixels (0xRRGGBB) as RGB bytes, to encode them. Here and not inlined where it is used:
+/// the interface is built for size, and this loop wants vector instructions.
+#[inline(never)]
+pub fn rgb8(px: &[u32]) -> Vec<u8> {
+    let mut o = vec![0u8; px.len() * 3];
+    for (d, p) in o.chunks_exact_mut(3).zip(px) {
+        d.copy_from_slice(&[(p >> 16) as u8, (p >> 8) as u8, *p as u8]);
+    }
+    o
+}
+
+/// The pixels in shades of grey, with the weights of the eye.
+#[inline(never)]
+pub fn greyscale(px: &mut [u32]) {
+    px.iter_mut().for_each(|c| *c = ((*c >> 16 & 255) * 299 + (*c >> 8 & 255) * 587 + (*c & 255) * 114) / 1000 * 0x010101);
+}
+
 pub fn image_dims(b: &[u8]) -> Option<(u32, u32)> {
-    image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?.into_dimensions().ok()
+    crate::image_read::dimensions(b)
 }
 
 fn scale_cmd(b: &[u8], w: i32, h: i32, r: [f32; 4]) -> Option<Scaled> {
@@ -436,11 +453,7 @@ fn scale_cmd(b: &[u8], w: i32, h: i32, r: [f32; 4]) -> Option<Scaled> {
     if iw as u64 * ih as u64 > MAX_PIXELS || iw == 0 || ih == 0 {
         return None;
     }
-    let mut l = image::ImageReader::new(Cursor::new(b)).with_guessed_format().ok()?;
-    let mut lim = image::Limits::default();
-    lim.max_alloc = Some(512 << 20);
-    l.limits(lim);
-    let im = l.decode().ok()?;
+    let im = crate::image_read::decode(b)?;
     let k = |v: f32, n: u32| (v.clamp(0., 0.99) * n as f32) as u32;
     let (x, y) = (k(r[0], iw), k(r[1], ih));
     let (cw, ch) = ((iw - x).saturating_sub(k(r[2], iw)).max(1), (ih - y).saturating_sub(k(r[3], ih)).max(1));
@@ -507,6 +520,7 @@ impl Painter {
                     self.image(l, data, x0, y0, w, h, *clip);
                 }
                 Command::Clip { x, y, w, h } => l.push_clip(x * e + dx, y * e + dy, w * e, h * e),
+                Command::ScreenOnly(_) => {}
                 Command::EndClip => {
                     if l.stack.len() > base {
                         l.pop_clip()
@@ -715,6 +729,13 @@ impl Painter {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn rgb_bytes_and_grey() {
+        assert_eq!(rgb8(&[0x112233, 0xFFA0B0C0]), [0x11, 0x22, 0x33, 0xA0, 0xB0, 0xC0]);
+        let mut p = [0xFF0000, 0xFFFFFF, 0];
+        greyscale(&mut p);
+        assert_eq!(p, [76 * 0x010101, 0xFFFFFF, 0]);
+    }
     #[test]
     fn clip_respected() {
         let mut px = vec![0u32; 100];

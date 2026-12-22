@@ -62,19 +62,21 @@ pub(crate) struct Picture {
     pub commands: Vec<Command>,
     /// What to paint, in the units of the commands.
     pub area: [f32; 4],
+    /// How many of those units go in an inch.
+    pub ppi: f32,
 }
 impl Render for Picture {
     fn formats(&self) -> Vec<&'static str> {
         vec![clip::PNG]
     }
     fn render(&self, mime: &str) -> Option<Vec<u8>> {
-        (mime == clip::PNG).then(|| paint_png(&self.commands, self.area)).flatten()
+        (mime == clip::PNG).then(|| paint_png(&self.commands, self.area, self.ppi)).flatten()
     }
 }
 
 /// Paints commands at twice their size (sharp on today's screens, 4096 pixels at most a side)
 /// with their transparency.
-pub(crate) fn paint_png(commands: &[Command], area: [f32; 4]) -> Option<Vec<u8>> {
+pub(crate) fn paint_png(commands: &[Command], area: [f32; 4], ppi: f32) -> Option<Vec<u8>> {
     let [x, y, w, h] = area;
     if !(w > 0. && h > 0. && w.is_finite() && h.is_finite()) {
         return None;
@@ -89,7 +91,7 @@ pub(crate) fn paint_png(commands: &[Command], area: [f32; 4]) -> Option<Vec<u8>>
         px
     };
     let (black, white) = (paint(0), paint(0xFFFFFF));
-    clip::png_from_two_backgrounds(&black, &white, pw, ph)
+    clip::png_from_two_backgrounds(&black, &white, pw, ph).map(|b| clip::with_resolution(b, ppi * k))
 }
 
 /// The text looks like an address or a file, as programs that copy an image often add.
@@ -131,6 +133,9 @@ impl App {
                 return;
             }
         }
+        if self.paste_letters(text.as_deref(), c) {
+            return;
+        }
         match text {
             Some(s) => {
                 let h = if self.wants_html() { c.html().or_else(|| c.rtf_as_html()) } else { None };
@@ -145,7 +150,9 @@ impl App {
     }
     /// An image where the text is only its address, or no text at all.
     fn paste_picture_from(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
-        if !text.is_none_or(just_a_link) {
+        // Shapes of ours go as they look, not as the text in them (which "without format" gives).
+        let shapes = !self.values_only && c.has(clip::SHAPES);
+        if !shapes && !text.is_none_or(just_a_link) {
             return false;
         }
         match c.image() {
@@ -175,9 +182,8 @@ impl App {
         if !self.can_edit() {
             return true;
         }
-        let Some((sheet, _, a)) = self.active() else { return true };
-        let csv = self.sheet_view().is_some_and(|v| v.workbook.csv);
-        let done = self.edit(|e, v| e.paste_table(&mut v.workbook, sheet, a, &t, !values && !csv));
+        let Some((_, _, a)) = self.active() else { return true };
+        let done = self.edit_group(|e, l, i| e.paste_table(l, i, a, &t, !values));
         if let (Some(r), Some(v)) = (done, self.sheet_view()) {
             v.choose(r);
         }
@@ -204,7 +210,44 @@ impl App {
                 }
             }
         }
-        self.paste_picture_from(text, c)
+        self.paste_table_on_slide(text, c) || self.paste_picture_from(text, c)
+    }
+    /// Cells copied from a spreadsheet are a table on the slide, not lines with tabs. When there
+    /// is more than the table (a piece of a web page) nothing is left out: it goes as text.
+    fn paste_table_on_slide(&mut self, text: Option<&str>, c: &mut dyn Source) -> bool {
+        use presentation::edit::{NewCell, MAX_TABLE, ROW_HEIGHT};
+        let Some(text) = text.filter(|t| t.contains('\t')) else { return false };
+        if !c.has(clip::HTML) || !self.can_edit() {
+            return false;
+        }
+        let Some(t) = c.html().and_then(|h| clip::guarded(|| ::spreadsheet::clip_table::read_html(&h))) else { return false };
+        let cells: Vec<Vec<NewCell>> = t
+            .rows
+            .into_iter()
+            .map(|r| {
+                r.into_iter()
+                    .map(|c| {
+                        let Some(c) = c else { return NewCell::default() };
+                        use ::spreadsheet::styles::HAlign::{Center, Left, Right};
+                        let align = match c.look.align {
+                            Some(Left) => "l",
+                            Some(Center) => "ctr",
+                            Some(Right) => "r",
+                            _ if c.number.is_some() => "r",
+                            _ => "l",
+                        };
+                        NewCell { text: c.text, bold: c.look.bold, italic: c.look.italic, color: c.look.color, fill: c.look.fill, align }
+                    })
+                    .collect()
+            })
+            .collect();
+        let bare = |s: &str| s.chars().filter(|c| !c.is_whitespace()).collect::<String>();
+        let all: String = cells.iter().flatten().map(|c| bare(&c.text)).collect();
+        if cells.len() > MAX_TABLE.0 || cells.iter().any(|r| r.len() > MAX_TABLE.1) || all != bare(text) {
+            return false;
+        }
+        let high = ROW_HEIGHT * cells.len() as f32;
+        self.with_slides(|v, l| v.insert_object(l, super::impress::placing::Fit::Width(high), |e, i, _| e.insert_cells(i, &cells))).is_some()
     }
 
     /// Ctrl+C on a chart or picture of a sheet: the picture as it is, or the chart drawn.
@@ -219,8 +262,8 @@ impl App {
             ::spreadsheet::Content::Image(d) => Arc::new(Image(d.clone())),
             ::spreadsheet::Content::Chart(g) => {
                 let (w, hh) = (w as f32, hh as f32);
-                let commands = render::charts::draw(&v.workbook.refreshed_chart(g, v.idx), 0., 0., w, hh, fonts);
-                Arc::new(Picture { commands, area: [0., 0., w, hh] })
+                let commands = render::charts::draw(&v.workbook.drawn_chart(g, v.idx), 0., 0., w, hh, fonts);
+                Arc::new(Picture { commands, area: [0., 0., w, hh], ppi: 96. })
             }
             _ => return Some(None),
         };
@@ -280,6 +323,24 @@ mod tests {
         clip::encode_png(&image::RgbaImage::from_pixel(4, 3, image::Rgba([1, 2, 3, 255]))).unwrap()
     }
 
+    #[test]
+    fn cells_are_a_table_on_a_slide() {
+        let mut b = sheet();
+        type_in(&mut b, "Zona\t2,5\n");
+        b.app.key(Key::Home, Mods::default(), None);
+        type_in(&mut b, "Norte\t3\n");
+        b.app.make(Action::All);
+        let o = copy(&mut b);
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        b.paint();
+        b.app.paste_from(&mut Memory(Some(o)));
+        b.paint();
+        let Some(View::Slides(v)) = b.app.view() else { panic!() };
+        let t = v.shapes().iter().find(|f| !f.cells.is_empty()).expect("a table");
+        assert_eq!(t.cells.len(), 4);
+        assert!(v.text.is_none());
+    }
     #[test]
     fn cells_go_out_as_text_and_an_html_table() {
         let mut b = sheet();
@@ -448,12 +509,12 @@ mod tests {
     #[test]
     fn pictures_keep_their_transparency() {
         let c = vec![Command::Rect { x: 1., y: 1., w: 2., h: 2., color: 0xFF0000 }];
-        let p = paint_png(&c, [0., 0., 4., 4.]).unwrap();
+        let p = paint_png(&c, [0., 0., 4., 4.], 96.).unwrap();
         let im = image::load_from_memory(&p).unwrap().into_rgba8();
         assert_eq!(im.dimensions(), (8, 8));
         assert_eq!(im.get_pixel(0, 0).0[3], 0, "around the shape there is nothing");
         assert_eq!(im.get_pixel(4, 4).0, [255, 0, 0, 255]);
-        assert!(paint_png(&c, [0., 0., 0., 4.]).is_none());
+        assert!(paint_png(&c, [0., 0., 0., 4.], 96.).is_none());
         assert!(just_a_link("https://a.es/x.png") && !just_a_link("dos palabras"));
     }
 }

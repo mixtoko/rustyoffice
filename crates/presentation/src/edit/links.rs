@@ -17,7 +17,10 @@ impl Editor {
         if let Some(j) = link::jump(target) {
             return Some(ClickAction::Jump(j));
         }
-        ooxml::is_safe_link(target).then(|| ClickAction::Web(target.into()))
+        if ooxml::is_safe_link(target) {
+            return Some(ClickAction::Web(target.into()));
+        }
+        (!target.starts_with('#') && ooxml::is_file_link(target)).then(|| ClickAction::File(target.into()))
     }
     fn target_of(&self, part: &str, rels: &Tree, h: &Elem) -> Option<ClickAction> {
         let r = list_rels(rels, dir_of(part));
@@ -29,7 +32,7 @@ impl Editor {
         let part = self.d(i)?.part.clone();
         self.load(i).ok()?;
         let x = self.d(i)?.x.as_deref()?;
-        let mut s = tree_of(&x.0.root)?.elems().find(|e| e.id == id)?.clone();
+        let mut s = scoped(&x.0)?.elems().find(|e| e.id == id)?.clone();
         let h = cnvpr(sites_mut(&mut s).into_iter().next()?)?.child("hlinkClick")?.clone();
         self.target_of(&part, &x.1, &h)
     }
@@ -44,6 +47,12 @@ impl Editor {
                     return Err("solo se admiten direcciones web y de correo".into());
                 }
                 ("hyperlink", u.clone(), true, "")
+            }
+            ClickAction::File(u) => {
+                if !ooxml::is_file_link(u) {
+                    return Err("eso no es un archivo".into());
+                }
+                ("hyperlink", u.trim().to_string(), true, "ppaction://hlinkfile")
             }
         };
         let id = add_rel(&mut self.touch(i)?.1, dir_of(&part), kind, &target, external);

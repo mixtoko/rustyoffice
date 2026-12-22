@@ -30,7 +30,7 @@ fn cell(b: Vec<Block>) -> Cell {
     Cell { columns: 1, union: UnionV::No, blocks: b, background: None, borders: [None; 4], margin: [0.; 4], vertical: Vertical::Top, turn: 0, width: None }
 }
 fn table(rows: Vec<Row>) -> Table {
-    Table { grid: vec![], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false }
+    Table { grid: vec![], rows, align: Align::Left, indent: 0., width: TableWidth::Auto, fixed_layout: false, space: [0.; 2] }
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn megabyte_word_in_a_narrow_column() {
     let t: String = (0..60_000).map(|i| char::from(b'a' + (i % 26) as u8)).collect();
     let mut d = doc(vec![Block::Paragraph(para(&t))]);
     d.sections[0].margin = [20., 20., 20., 240.];
-    let time = std::time::Instant::now();
+    let time = testdir::CpuTimer::start();
     let p = build(&d);
     let took = time.elapsed();
     assert_eq!(p.iter().map(|p| p.text()).collect::<String>().split_whitespace().collect::<String>(), t);
@@ -157,13 +157,13 @@ fn row_taller_than_page() {
 #[test]
 fn huge_and_floating_object() {
     let o = |anchor| {
-        RunContent::Object(Arc::new(Object { width: 100., height: 900., anchor, drawing: Drawing::Stub("x".into()) }))
+        RunContent::Object(Arc::new(Object { alt: String::new(), width: 100., height: 900., anchor, drawing: Drawing::Stub("x".into()) }))
     };
     let mut a = para("");
     push_run(&mut a, o(None));
     assert!(build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("b"))])).len() == 2);
     for fitting in [Wrap::Square, Wrap::TopAndBottom, Wrap::Nothing] {
-        let an = Anchor { h: (RelativeTo::Text, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, distance: [0.; 4] };
+        let an = Anchor { h: (RelativeTo::Text, Place::Aligned(1.)), v: (RelativeTo::Text, Place::Offset(0.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
         let mut a = para(&"texto alrededor ".repeat(30));
         push_run(&mut a, o(Some(an)));
         let p = build(&doc(vec![Block::Paragraph(a), Block::Paragraph(para("fin"))]));
@@ -193,9 +193,9 @@ fn vertical_merge_across_pages() {
 #[test]
 fn floating_does_not_cover_footer() {
     let bbox = |fitting| {
-        let an = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(100.)), fitting, side: WrapSide::Both, behind: false, distance: [0.; 4] };
+        let an = Anchor { h: (RelativeTo::Text, Place::Offset(0.)), v: (RelativeTo::Text, Place::Offset(100.)), fitting, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
         let mut a = para("a");
-        push_run(&mut a, RunContent::Object(Arc::new(Object { width: 50., height: 100., anchor: Some(an), drawing: Drawing::Stub("IMG".into()) })));
+        push_run(&mut a, RunContent::Object(Arc::new(Object { alt: String::new(), width: 50., height: 100., anchor: Some(an), drawing: Drawing::Stub("IMG".into()) })));
         let d = doc(vec![Block::Paragraph(a)]);
         let s = &d.sections[0];
         let floor = s.height - s.margin[2];

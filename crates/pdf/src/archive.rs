@@ -4,9 +4,13 @@ use crate::options::date;
 use crate::{Options, Writer};
 use std::fmt::Write;
 
-/// Writes the metadata and the profile, and returns their entries for the catalog.
-pub(crate) fn catalog(w: &mut Writer, op: &Options) -> String {
-    let xmp = w.finish_stream("/Type/Metadata/Subtype/XML", metadata(op).as_bytes());
+/// Writes the metadata and, for an archive, the profile; returns their entries for the
+/// catalog. `ua`: the file says it follows PDF/UA-1.
+pub(crate) fn catalog(w: &mut Writer, op: &Options, archive: bool, ua: bool) -> String {
+    let xmp = w.finish_stream("/Type/Metadata/Subtype/XML", metadata(op, archive, ua).as_bytes());
+    if !archive {
+        return format!("/Metadata {xmp} 0 R");
+    }
     let icc = w.stream("/N 3/Alternate/DeviceRGB", &srgb());
     let intent = w.object(&format!("<</Type/OutputIntent/S/GTS_PDFA1/OutputConditionIdentifier(sRGB IEC61966-2.1)/Info(sRGB IEC61966-2.1)/RegistryName(http://www.color.org)/DestOutputProfile {icc} 0 R>>"));
     format!("/Metadata {xmp} 0 R/OutputIntents[{intent} 0 R]")
@@ -42,8 +46,20 @@ fn xml(s: &str) -> String {
     o
 }
 /// The same as the information dictionary, which must agree with it.
-fn metadata(op: &Options) -> String {
-    let mut s = String::from("<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n<rdf:Description rdf:about=\"\" xmlns:pdfaid=\"http://www.aiim.org/pdfa/ns/id/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:pdf=\"http://ns.adobe.com/pdf/1.3/\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\">\n<pdfaid:part>2</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance>\n<dc:format>application/pdf</dc:format>\n");
+fn metadata(op: &Options, archive: bool, ua: bool) -> String {
+    let mut s = String::from("<?xpacket begin=\"\u{feff}\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?>\n<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n");
+    if archive && ua {
+        // PDF/A only allows the properties it knows, or those described like this.
+        s += "<rdf:Description rdf:about=\"\" xmlns:pdfaExtension=\"http://www.aiim.org/pdfa/ns/extension/\" xmlns:pdfaSchema=\"http://www.aiim.org/pdfa/ns/schema#\" xmlns:pdfaProperty=\"http://www.aiim.org/pdfa/ns/property#\">\n<pdfaExtension:schemas><rdf:Bag><rdf:li rdf:parseType=\"Resource\"><pdfaSchema:schema>PDF/UA identification schema</pdfaSchema:schema><pdfaSchema:namespaceURI>http://www.aiim.org/pdfua/ns/id/</pdfaSchema:namespaceURI><pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix><pdfaSchema:property><rdf:Seq><rdf:li rdf:parseType=\"Resource\"><pdfaProperty:name>part</pdfaProperty:name><pdfaProperty:valueType>Integer</pdfaProperty:valueType><pdfaProperty:category>internal</pdfaProperty:category><pdfaProperty:description>Part of PDF/UA standard</pdfaProperty:description></rdf:li></rdf:Seq></pdfaSchema:property></rdf:li></rdf:Bag></pdfaExtension:schemas>\n</rdf:Description>\n";
+    }
+    s += "<rdf:Description rdf:about=\"\" xmlns:pdfaid=\"http://www.aiim.org/pdfa/ns/id/\" xmlns:pdfuaid=\"http://www.aiim.org/pdfua/ns/id/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" xmlns:pdf=\"http://ns.adobe.com/pdf/1.3/\" xmlns:xmp=\"http://ns.adobe.com/xap/1.0/\">\n";
+    if archive {
+        s += "<pdfaid:part>2</pdfaid:part><pdfaid:conformance>B</pdfaid:conformance>\n";
+    }
+    if ua {
+        s += "<pdfuaid:part>1</pdfuaid:part>\n";
+    }
+    s += "<dc:format>application/pdf</dc:format>\n";
     let alt = |k: &str, v: &str| format!("<dc:{k}><rdf:Alt><rdf:li xml:lang=\"x-default\">{}</rdf:li></rdf:Alt></dc:{k}>\n", xml(v));
     s += &alt("title", &op.title);
     if !op.author.trim().is_empty() {
@@ -144,7 +160,11 @@ mod tests {
     }
     #[test]
     fn metadata_is_escaped() {
-        let m = metadata(&Options { title: "A & <B>\u{1}".into(), created: Some(1_000_000_000), ..Default::default() });
+        let m = metadata(&Options { title: "A & <B>\u{1}".into(), created: Some(1_000_000_000), ..Default::default() }, true, false);
+        assert!(m.contains("<pdfaid:part>2") && !m.contains("<pdfuaid:part>"));
+        let ua = metadata(&Options::default(), false, true);
+        assert!(ua.contains("<pdfuaid:part>1") && !ua.contains("<pdfaid:part>") && !ua.contains("pdfaExtension"));
+        assert!(metadata(&Options::default(), true, true).contains("<pdfaSchema:prefix>pdfuaid"));
         assert!(m.contains("A &amp; &lt;B&gt; <") && m.contains("2001-09-09T01:46:40Z"), "{m}");
         assert_eq!(date(1_709_164_800), [2024, 2, 29, 0, 0, 0]);
     }

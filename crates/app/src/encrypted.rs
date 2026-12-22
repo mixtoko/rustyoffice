@@ -201,7 +201,7 @@ pub fn can_encrypt(path: &Path) -> bool {
 /// Formats that are saved in the clear: what a protected document must not go to silently.
 pub fn is_plain_format(path: &Path) -> bool {
     let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-    matches!(ext.as_str(), "txt" | "text" | "log" | "csv" | "tsv" | "tab" | "html" | "htm" | "xhtml" | "rtf" | "md" | "markdown" | "mkd" | "pdf" | "png" | "svg")
+    matches!(ext.as_str(), "txt" | "text" | "log" | "csv" | "tsv" | "tab" | "html" | "htm" | "xhtml" | "rtf" | "md" | "markdown" | "mkd" | "pdf" | "png" | "jpg" | "jpeg" | "svg" | "epub")
 }
 
 /// The protection a save writes with: the password just chosen (keeping the tab's scheme),
@@ -286,6 +286,28 @@ pub fn open_odf(path: &Path, b: Vec<u8>) -> Result<Vec<u8>, String> {
         x.props = props;
     }
     Ok(d.bytes)
+}
+
+/// A PDF, opened with the password of the key ring if it needs one (an empty user password
+/// needs none).
+pub fn open_pdf(path: &Path, b: Vec<u8>) -> Result<pdf_import::Document, String> {
+    let known = lookup(path);
+    match pdf_import::Document::open(b, known.as_ref().map(|k| k.password.as_str())) {
+        Ok(d) => {
+            if !d.encrypted() {
+                forget(path);
+            }
+            Ok(d)
+        }
+        Err(pdf_import::Error::Password { wrong: false }) => Err(format!("{NEEDS}{NEEDS_TEXT}")),
+        Err(pdf_import::Error::Password { wrong: true }) => {
+            if let Some(k) = &known {
+                forget_if(path, k);
+            }
+            Err(format!("{WRONG}{WRONG_TEXT}"))
+        }
+        Err(e) => Err(format!("{}{e}", crate::formats::FOREIGN)),
+    }
 }
 
 /// What goes to disk: `b` encrypted with `protection`, or as it is without one. A protected

@@ -15,22 +15,60 @@ pub(super) struct Gallery {
     /// Scrolled, in pixels, and the most it can scroll.
     from: f32,
     max: f32,
+    /// Card chosen with the keyboard; none while the arrows go along the tabs.
+    chosen: Option<usize>,
+    /// What each card opens, how many go in a row and the height there is, as last painted.
+    cards: Vec<Op>,
+    cols: usize,
+    height: f32,
 }
 impl Gallery {
     pub fn shift(&mut self, dy: f32) {
         self.from = (self.from + dy).clamp(0., self.max.max(0.));
     }
+    /// With the arrows: from the tabs down to the cards and among them.
     pub fn key(&mut self, k: Key) {
+        let (n, cols) = (self.cards.len(), self.cols.max(1));
+        if let (Some(i), false) = (self.chosen, n == 0) {
+            let to = match k {
+                Key::Left => i.checked_sub(1),
+                Key::Right => (i + 1 < n).then_some(i + 1),
+                Key::Up if i < cols => {
+                    if self.tabs {
+                        self.chosen = None;
+                        self.from = 0.;
+                    }
+                    return;
+                }
+                Key::Up => Some(i - cols),
+                // Not past the last row, though it is shorter.
+                Key::Down => (i / cols < (n - 1) / cols).then_some((i + cols).min(n - 1)),
+                Key::Home => Some(0),
+                Key::End => Some(n - 1),
+                _ => Some(i),
+            };
+            if let Some(to) = to {
+                self.chosen = Some(to);
+                // In sight, whole.
+                let y = (to / cols) as f32 * (CARD.1 + FIGURE_SPACE);
+                self.from = self.from.min(y).max(y + CARD.1 + FIGURE_SPACE - self.height);
+            }
+        }
         match k {
-            Key::Down | Key::PageDown => self.shift(if k == Key::Down { 60. } else { 300. }),
-            Key::Up | Key::PageUp => self.shift(if k == Key::Up { -60. } else { -300. }),
-            Key::Left | Key::Right if self.tabs => {
+            Key::PageDown => self.shift(300.),
+            Key::PageUp => self.shift(-300.),
+            Key::Down if self.chosen.is_none() && n > 0 => self.chosen = Some(0),
+            Key::Left | Key::Right if self.tabs && self.chosen.is_none() => {
                 let i = Kind::ALL.iter().position(|t| *t == self.group).unwrap_or(0) as i32 + if k == Key::Right { 1 } else { -1 };
                 self.group = Kind::ALL[i.rem_euclid(3) as usize];
                 self.from = 0.;
             }
             _ => {}
         }
+    }
+    /// What Enter opens.
+    pub fn accept(&self) -> Option<Op> {
+        self.cards.get(self.chosen?).copied()
     }
 }
 
@@ -54,7 +92,7 @@ impl App {
         let group = own.or(kind).unwrap_or(current);
         // The user's folder is only read now, never at startup.
         let own_templates = templates::user_templates();
-        self.common.dialog = Some(Dialog::Templates(Gallery { group, tabs: own.is_none(), own_templates, from: 0., max: 0. }));
+        self.common.dialog = Some(Dialog::Templates(Gallery { group, tabs: own.is_none(), own_templates, from: 0., max: 0., chosen: own.map(|_| 0), cards: vec![], cols: 1, height: 0. }));
     }
     /// The gallery with every component's templates (asked for by the launcher). One of another
     /// component goes to its own window.
@@ -62,6 +100,7 @@ impl App {
         self.open_templates(None);
         if let Some(Dialog::Templates(g)) = &mut self.common.dialog {
             g.tabs = true;
+            g.chosen = None;
         }
     }
     /// Whether a template of this kind is created in another component's window.
@@ -81,6 +120,7 @@ impl App {
             Op::Group(i) => {
                 g.group = Kind::ALL[i as usize % 3];
                 g.from = 0.;
+                g.chosen = None;
                 return None;
             }
             Op::Builtin(i) => {
@@ -185,9 +225,6 @@ impl App {
                 if !self.load_editing() {
                     return Err(self.tabs[i].note.clone().unwrap_or_else(|| "no se puede leer entero".into()));
                 }
-                if self.tabs[i].editor.as_ref().is_some_and(|e| e.is_csv()) {
-                    return Err("un CSV no puede ser plantilla: guárdalo antes como libro de Excel".into());
-                }
                 (self.tabs[i].bytes()?, if matches!(custom.as_str(), "xlsm" | "xltm") { "xlsm" } else { "xlsx" })
             }
             _ => return Err("este documento no se puede guardar como plantilla".into()),
@@ -221,7 +258,7 @@ impl App {
     }
     pub(super) fn paint_templates(&mut self, o: &mut Vec<Command>, aw: f32, ah: f32, t: &Theme) {
         let Some(Dialog::Templates(g)) = &self.common.dialog else { return };
-        let (group, tabs, from) = (g.group, g.tabs, g.from);
+        let (group, tabs, from, chosen) = (g.group, g.tabs, g.from, g.chosen);
         // Built-in first, then the user's.
         let cards: Vec<(String, Option<Sketch>, Op)> = BUILTIN
             .iter()
@@ -261,6 +298,8 @@ impl App {
         if let Some(Dialog::Templates(g)) = &mut self.common.dialog {
             g.max = total - area[3];
             g.from = g.from.min(g.max.max(0.));
+            g.cards = cards.iter().map(|c| c.2).collect();
+            (g.cols, g.height) = (cols, area[3]);
         }
         o.push(Command::Clip { x: area[0], y: area[1], w: area[2], h: area[3] });
         for (k, (name, sketch, op)) in cards.iter().enumerate() {
@@ -274,6 +313,13 @@ impl App {
             let over = inside(bbox, self.mouse.0, self.mouse.1) && inside(area, self.mouse.0, self.mouse.1);
             if over {
                 o.push(Command::Rect { x: cx - 4., y: cy - 4., w: CARD.0 + 8., h: CARD.1 + 8., color: t.over });
+            }
+            if chosen == Some(k) {
+                let (x, y, w, h) = (cx - 4., cy - 4., CARD.0 + 8., CARD.1 + 8.);
+                o.push(Command::Rect { x, y, w, h, color: t.active_header });
+                for [x, y, w, h] in [[x, y, w, 2.], [x, y + h - 2., w, 2.], [x, y, 2., h], [x + w - 2., y, 2., h]] {
+                    o.push(Command::Rect { x, y, w, h, color: t.accent });
+                }
             }
             let thumbnail = [cx, cy, CARD.0, 156.];
             match sketch {
@@ -519,6 +565,28 @@ mod tests {
         assert!(b.app.common.dialog.is_none());
     }
 
+    #[test]
+    fn a_template_is_chosen_with_the_keyboard() {
+        let mut b = Bench::new();
+        b.app.open_all_templates();
+        b.paint();
+        // Along the tabs, down to the cards and among them.
+        for k in [Key::Right, Key::Down, Key::Right, Key::Right, Key::Left] {
+            b.key(k, false);
+            b.paint();
+        }
+        b.key(Key::Enter, false);
+        assert_eq!(b.app.tabs.len(), 1);
+        assert!(matches!(b.app.tabs[0].view, View::Sheet(_)));
+        // Up from the first row, the tabs again.
+        b.app.open_all_templates();
+        b.paint();
+        for k in [Key::Down, Key::Up] {
+            b.key(k, false);
+        }
+        b.key(Key::Enter, false);
+        assert_eq!(b.app.tabs.len(), 1, "nothing chosen, nothing opened");
+    }
     #[test]
     fn from_launcher_each_to_its_window() {
         let mut b = Bench::new();

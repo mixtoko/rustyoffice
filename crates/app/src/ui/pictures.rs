@@ -51,11 +51,125 @@ fn from_svg(b: Vec<u8>, f: &mut Fonts) -> Result<Picture, String> {
     Ok(Picture { bytes, svg: Some(b), ext: "png", size: (side(w), side(h)), note })
 }
 
+/// The page for a picture of that many pixels, in points, and where the picture goes: all the
+/// page, unless it is so long and narrow that the page has to be wider than it.
+fn page_for((w, h): (f32, f32)) -> ([f32; 2], [f32; 4]) {
+    // At 96 ppi; no side under an inch, which is the least a page takes, nor over that of an A4.
+    let k = 0.75f32.max(72. / w.min(h)).min(841.89 / w.max(h));
+    let (iw, ih) = (w * k, h * k);
+    let (pw, ph) = (iw.max(72.), ih.max(72.));
+    ([pw, ph], [(pw - iw) / 2., (ph - ih) / 2., iw, ih])
+}
+/// By its name: what `open_picture` takes.
+pub(crate) fn is_picture(path: &Path) -> bool {
+    path.extension().is_some_and(|e| IMAGE_EXTENSIONS.iter().any(|x| e.eq_ignore_ascii_case(x)))
+}
+
+impl App {
+    /// A picture file opens as a new drawing with it on a page of its proportions, A4 at most
+    /// in the long side. The file itself is never written over. `false` if it is not a picture.
+    pub(super) fn open_picture(&mut self, path: &Path) -> bool {
+        if !is_picture(path) || !path.is_file() {
+            return false;
+        }
+        let svg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
+        let p = from_file(path, &mut self.fonts).and_then(|p| if !svg && p.size.0 as u64 * p.size.1 as u64 > render::canvas::MAX_PIXELS { Err("la imagen es demasiado grande".into()) } else { Ok(p) });
+        let p = match p {
+            Ok(p) => p,
+            Err(e) => {
+                if self.tabs.is_empty() {
+                    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                    self.add_tab(name, View::Error(e));
+                } else {
+                    self.notify(trf!("No se ha abierto: {}", crate::lang::tr(&e)));
+                }
+                return true;
+            }
+        };
+        let ([w, h], bbox) = page_for((p.size.0.max(1) as f32, p.size.1.max(1) as f32));
+        self.new_drawing();
+        // Saving offers its name, as ODG.
+        if let (Some(t), Some(n)) = (self.tabs.last_mut(), path.file_stem()) {
+            t.title = n.to_string_lossy().into_owned();
+        }
+        self.with_slides(|v, _| {
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            e.set_slide_size(w, h, false)?;
+            if svg {
+                return Ok(());
+            }
+            let id = e.insert_image(0, p.bytes, p.ext, p.size.0, p.size.1)?;
+            e.set_boxes(0, &[(id, bbox)])
+        });
+        // Its shapes, each one on its own.
+        if svg {
+            self.import_svg(path);
+        } else if let Some(n) = p.note {
+            self.notify(n);
+        }
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::tests::Bench;
     use super::*;
 
+    #[test]
+    fn a_picture_file_opens_as_a_drawing_of_its_proportions() {
+        let dir = std::env::temp_dir().join(format!("picture-open-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (good, bad) = (dir.join("plano.png"), dir.join("rota.png"));
+        std::fs::write(&good, crate::clip::encode_png(&image::RgbaImage::from_pixel(40, 20, image::Rgba([10, 80, 160, 255]))).unwrap()).unwrap();
+        std::fs::write(&bad, b"\x89PNG\r\n\x1a\n rota").unwrap();
+        let mut b = Bench::new();
+        b.app.open(good.clone());
+        b.paint();
+        let v = b.app.slides().unwrap();
+        let (w, h) = v.sizes();
+        assert!(v.is_drawing() && (w - 2. * h).abs() < 0.1, "{w} {h}");
+        assert_eq!(v.shapes().len(), 1);
+        let c = v.shapes()[0].bbox;
+        assert!(c[0].abs() < 0.1 && (c[2] - w).abs() < 0.1 && (c[3] - h).abs() < 0.1, "{c:?}");
+        // It is a new drawing: saving asks for a name.
+        assert!(b.app.tabs[0].path.as_os_str().is_empty());
+        assert_eq!(b.app.tabs[0].title, "plano");
+        b.app.open(bad);
+        assert_eq!(b.app.tabs.len(), 1);
+        assert!(b.app.tabs[0].note.as_ref().unwrap().contains("No se ha abierto"));
+        // The size is in the header: one that could not be drawn is refused, and said.
+        let mut b2 = Bench::new();
+        let huge = dir.join("enorme.png");
+        std::fs::write(&huge, HUGE).unwrap();
+        b2.app.open(huge);
+        assert!(matches!(&b2.app.tabs[0].view, View::Error(e) if e.contains("demasiado grande")));
+        // An SVG comes as its shapes, not as one picture.
+        let svg = dir.join("mapa.SVG");
+        std::fs::write(&svg, SVG).unwrap();
+        b.app.open(svg);
+        b.paint();
+        let v = b.app.slides().unwrap();
+        let (w, h) = v.sizes();
+        assert!(v.is_drawing() && (w - 2. * h).abs() < 0.1, "{w} {h}");
+        let s = &v.shapes()[0].bbox;
+        assert!(v.shapes().len() == 1 && s[2] < w * 0.95, "{s:?} {w}");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_picture_is_never_stretched_on_its_page() {
+        for (w, h) in [(4000., 3000.), (16., 16.), (30_000., 1.), (1., 500.), (800., 20.)] {
+            let ([pw, ph], [x, y, iw, ih]) = page_for((w, h));
+            assert!((iw * h - ih * w).abs() <= 0.001 * iw * h, "{w} {h}: {iw} {ih}");
+            assert!(pw.min(ph) >= 72. && pw.max(ph) < 842.);
+            assert!(x >= 0. && y >= 0. && x + iw <= pw + 0.01 && y + ih <= ph + 0.01);
+        }
+        assert_eq!(page_for((4000., 2000.)).1[..2], [0., 0.]);
+    }
+
+    /// A PNG that says it has 60000 × 60000 pixels.
+    const HUGE: &[u8] = b"\x89\x50\x4e\x47\x0d\x0a\x1a\x0a\x00\x00\x00\x0d\x49\x48\x44\x52\x00\x00\xea\x60\x00\x00\xea\x60\x08\x02\x00\x00\x00\x0f\xb0\xe2\x15\x00\x00\x00\x0c\x49\x44\x41\x54\x78\x9c\x63\x60\xa0\x3d\x00\x00\x00\x64\x00\x01\x86\x64\x3c\x35\x00\x00\x00\x00\x49\x45\x4e\x44\xae\x42\x60\x82";
     const SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40" viewBox="0 0 40 20"><rect x="10" y="5" width="20" height="10" fill="#ff0000"/><unknown/></svg>"##;
 
     #[test]

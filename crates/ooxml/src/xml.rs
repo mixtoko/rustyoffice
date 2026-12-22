@@ -424,6 +424,10 @@ impl Node {
             .or_else(|| self.attributes.iter().find(|(k, _)| local(k.as_bytes()) == n.as_bytes()))
             .map(|(_, v)| &**v)
     }
+    /// Attribute written exactly so, without prefix (`Id` does not find `x:Id`).
+    pub fn plain_attr(&self, n: &str) -> Option<&str> {
+        self.attributes.iter().find(|(k, _)| &**k == n).map(|(_, v)| &**v)
+    }
     /// Relationship id: only prefixed attributes (`r:id`, not `id`).
     pub fn rel(&self, n: &str) -> Option<&str> {
         self.attributes

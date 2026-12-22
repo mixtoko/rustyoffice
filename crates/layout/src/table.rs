@@ -2,12 +2,14 @@
 use crate::pages::{Engine, Piece};
 use crate::DrawList;
 use render::{Command, Dash};
+use std::collections::VecDeque;
 use document::*;
 
+#[derive(Clone, Debug)]
 pub(crate) struct LaidCell {
     x: f32,
     w: f32,
-    pieces: Vec<Piece>,
+    pieces: VecDeque<Piece>,
     height: f32,
     background: Option<Color>,
     borders: Borders,
@@ -17,19 +19,25 @@ pub(crate) struct LaidCell {
     /// Rows it spans if it starts a vertical merge.
     spans: usize,
 }
+#[derive(Clone, Debug)]
 pub(crate) struct LaidRow {
     pub height: f32,
     exact: bool,
     pub header: bool,
     pub cant_split: bool,
+    /// The last one of the table: the rule below takes its place inside.
+    last: bool,
     cells: Vec<LaidCell>,
 }
+#[derive(Clone, Debug)]
 pub(crate) struct LaidTable {
     pub x: f32,
     pub rows: Vec<LaidRow>,
     /// Column edges from `x`, to change their widths, and the first paragraph of the table.
     pub borders: Vec<f32>,
     pub p: u32,
+    /// Its first column is on the right: the edges count from there.
+    pub rtl: bool,
 }
 
 /// Longest line of the text of a turned cell that decides the height of its row.
@@ -82,6 +90,45 @@ pub(crate) fn side(o: &mut Vec<Command>, l: &Option<Side>, x0: f32, y0: f32, x1:
 fn border_width(l: &Option<Side>) -> f32 {
     l.map_or(0., |l| if l.style == BorderStyle::Double { 3. * l.thickness } else { l.thickness })
 }
+
+impl LaidTable {
+    /// Row `i` in a table of its own, if it can be split when it is inside a cell.
+    pub(crate) fn alone(&mut self, i: usize) -> Option<LaidTable> {
+        let f = self.rows.get_mut(i)?;
+        if f.exact || f.cant_split || f.cells.iter().any(|c| c.union != UnionV::No) || f.cells.iter().all(|c| c.pieces.len() < 2 && c.pieces.iter().all(|p| p.row.is_none())) {
+            return None;
+        }
+        let row = LaidRow { height: f.height, exact: false, header: false, cant_split: false, last: f.last, cells: std::mem::take(&mut f.cells) };
+        Some(LaidTable { x: self.x, rows: vec![row], borders: vec![], p: 0, rtl: self.rtl })
+    }
+}
+
+/// A row of an inner table that waits to be drawn until its page is known, so that it can be split.
+pub(crate) fn waiting(t: LaidTable) -> Piece {
+    let mut z = Piece::default();
+    z.height = t.rows[0].height;
+    z.row = Some(Box::new(t));
+    z
+}
+/// The piece as it is seen: a row that was waiting is drawn.
+pub(crate) fn drawn(mut z: Piece) -> Piece {
+    if let Some(mut t) = z.row.take() {
+        let mut borders = vec![];
+        Engine::paint_row(&mut t, 0, &mut z.d, &mut borders, &mut z.notes, 0., false);
+        z.d.cmds.append(&mut borders);
+    }
+    z
+}
+
+/// What of each cell of a row fits in a page: whole pieces and their height with the margins,
+/// and what fits of the next one if it is a row of an inner table.
+struct Fit {
+    cells: Vec<(usize, f32, Option<Fit>)>,
+    height: f32,
+}
+/// Pieces whose heights are added up again after a split, so that the sum does not drift;
+/// with more, only what leaves is taken away: a row through many pages is not walked in each one.
+const ADDED: usize = 256;
 
 impl Engine<'_> {
     fn widths(&mut self, t: &Table, disp: f32) -> Vec<f32> {
@@ -142,6 +189,9 @@ impl Engine<'_> {
             Align::Right => disp - total,
             _ => t.indent,
         };
+        // Right to left (`w:bidiVisual`): the first column on the right, and the start is the right.
+        let rtl = t.rows.first().is_some_and(|f| f.rtl);
+        let x = if rtl { disp - total - x } else { x };
         let mut rows: Vec<LaidRow> = vec![];
         // The rules between rows take their place: the widest above each row, and the last one below.
         let shown: Vec<&Row> = t.rows.iter().filter(|f| self.doc.show_changes || !f.deleted).collect();
@@ -151,15 +201,15 @@ impl Engine<'_> {
             let below = if r + 1 == shown.len() { rule(Some(f), 2) } else { 0. };
             let mut c = f.before;
             let mut cx: f32 = an.iter().take(c).sum();
-            let mut m = LaidRow { height: f.height, exact: f.exact && f.height > 0., header: f.header, cant_split: f.cant_split, cells: vec![] };
+            let mut m = LaidRow { height: f.height, exact: f.exact && f.height > 0., header: f.header, cant_split: f.cant_split, last: r + 1 == shown.len(), cells: vec![] };
             for k in &f.cells {
                 let margin = [k.margin[0] + above, k.margin[1], k.margin[2] + below, k.margin[3]];
                 let w: f32 = an.iter().skip(c).take(k.columns).sum();
                 let pieces = if k.union == UnionV::Continue || k.turn != 0 {
-                    vec![]
+                    VecDeque::new()
                 } else {
                     self.in_cell = true;
-                    self.stack_up(&k.blocks, (w - k.margin[1] - k.margin[3]).max(4.))
+                    self.stack_waiting(&k.blocks, (w - k.margin[1] - k.margin[3]).max(4.)).into()
                 };
                 let height = pieces.iter().map(|p| p.height).sum::<f32>() + margin[0] + margin[2];
                 if !m.exact && k.union == UnionV::No {
@@ -189,13 +239,20 @@ impl Engine<'_> {
                 let across = (c.w - k.margin[1] - k.margin[3]).max(4.);
                 let p = self.turned_cell(k, room, (f.height + below > 0., f.height > 0. && f.exact), across);
                 c.height = p.height + c.margin[0] + c.margin[2];
-                (c.pieces, c.vertical) = (vec![p], Vertical::Top);
+                (c.pieces, c.vertical) = (VecDeque::from([p]), Vertical::Top);
                 if !m.exact && k.union == UnionV::No {
                     m.height = m.height.max(c.height);
                 }
             }
             if !m.exact {
                 m.height = m.height.max(2.);
+            }
+            if f.rtl {
+                for c in &mut m.cells {
+                    c.x = total - c.x - c.w;
+                    c.borders.swap(1, 3);
+                    c.margin.swap(1, 3);
+                }
             }
             rows.push(m);
         }
@@ -238,7 +295,7 @@ impl Engine<'_> {
             Some(*a)
         })).collect();
         let p = t.rows.first().and_then(|f| f.cells.first()).and_then(|c| c.blocks.first()).map_or(0, |b| if let Block::Paragraph(p) = b { p.id } else { 0 });
-        LaidTable { x, rows, borders, p }
+        LaidTable { x, rows, borders, p, rtl: t.rows.first().is_some_and(|f| f.rtl) }
     }
 
     /// The text of a cell turned a quarter, `across` wide and at least `room` high, which the
@@ -306,6 +363,11 @@ impl Engine<'_> {
                 in_use += c.pieces[fit].height;
                 fit += 1;
             }
+            // Nor here is a first line left alone, if something else stays.
+            if let Some(k) = (0..fit).rev().find(|k| !c.pieces[*k].tied).filter(|_| fit < c.pieces.len()) {
+                in_use -= c.pieces.range(k + 1..fit).map(|p| p.height).sum::<f32>();
+                fit = k + 1;
+            }
             let queue = c.pieces.split_off(fit);
             (c.height, c.vertical) = (in_use, Vertical::Top);
             let margin = c.margin;
@@ -334,7 +396,7 @@ impl Engine<'_> {
     }
 
     /// Draws row `i`. Borders go separately so they end up above the shading.
-    pub(crate) fn paint_row(&mut self, t: &mut LaidTable, i: usize, d: &mut DrawList, borders: &mut Vec<Command>, notes: &mut Vec<usize>, y: f32, repeat: bool) {
+    pub(crate) fn paint_row(t: &mut LaidTable, i: usize, d: &mut DrawList, borders: &mut Vec<Command>, notes: &mut Vec<usize>, y: f32, repeat: bool) {
         let heights: Vec<f32> = t.rows[i..].iter().take(1000).map(|f| f.height).collect();
         let f = &mut t.rows[i];
         let h = f.height;
@@ -345,8 +407,12 @@ impl Engine<'_> {
                 let h = if c.spans > 1 { heights.iter().take(c.spans).sum() } else { h };
                 d.cmds.push(Command::Rect { x, y, w: c.w, h, color });
             }
-            side(borders, &c.borders[0], x, y, x + c.w, y);
-            side(borders, &c.borders[2], x, y + h, x + c.w, y + h);
+            // The rules take the place that the rows leave for them: under the edge, but the last one.
+            let top = y + border_width(&c.borders[0]) / 2.;
+            let below = border_width(&c.borders[2]) / 2.;
+            let bottom = y + h + if f.last { -below } else { below };
+            side(borders, &c.borders[0], x, top, x + c.w, top);
+            side(borders, &c.borders[2], x, bottom, x + c.w, bottom);
             side(borders, &c.borders[3], x, y, x, y + h);
             side(borders, &c.borders[1], x + c.w, y, x + c.w, y + h);
             let total: f32 = heights.iter().take(c.spans).sum();
@@ -361,7 +427,7 @@ impl Engine<'_> {
                 d.cmds.push(Command::Clip { x, y, w: c.w, h });
             }
             let pieces = if repeat { c.pieces.clone() } else { std::mem::take(&mut c.pieces) };
-            for p in pieces {
+            for p in pieces.into_iter().map(drawn) {
                 notes.extend(&p.notes);
                 let a = p.height;
                 d.put(p.d, x + c.margin[3], cy);
@@ -375,36 +441,67 @@ impl Engine<'_> {
 
     /// Separates what fits in `stub`. The original row keeps the rest. `None` if nothing fits.
     pub(crate) fn split_row(f: &mut LaidRow, stub: f32, forced: bool) -> Option<LaidRow> {
+        let fit = Self::fitting(f, stub, forced)?;
+        Some(Self::take(f, fit))
+    }
+
+    /// It only looks at the pieces that fit, and at the next one.
+    fn fitting(f: &LaidRow, stub: f32, forced: bool) -> Option<Fit> {
         // With a merge that continues further down, it is only split if there is no other way.
         let joins = f.cells.iter().any(|c| c.spans > 1 && !c.pieces.is_empty());
         if f.exact || (f.cant_split || joins) && !forced {
             return None;
         }
-        let mut fits = vec![];
+        let mut cells = vec![];
         for c in &f.cells {
             let mut h = c.margin[0] + c.margin[2];
             let mut n = 0;
+            let mut part = None;
             for p in &c.pieces {
-                if h + p.height > stub && !(forced && n == 0) {
-                    break;
+                if h + p.height > stub {
+                    part = p.row.as_ref().and_then(|t| Self::fitting(&t.rows[0], stub - h, forced && n == 0));
+                    if part.is_some() || !(forced && n == 0) {
+                        break;
+                    }
                 }
                 h += p.height;
                 n += 1;
             }
-            if n == 0 && !c.pieces.is_empty() {
+            // A first line is not left alone, unless the row is already at the top of the page.
+            if n < c.pieces.len() && part.is_none() && !forced {
+                let k = (0..n).rev().find(|k| !c.pieces[*k].tied).map_or(0, |k| k + 1);
+                h -= c.pieces.range(k..n).map(|p| p.height).sum::<f32>();
+                n = k;
+            }
+            if n == 0 && part.is_none() && !c.pieces.is_empty() {
                 return None;
             }
-            fits.push((n, h));
+            h += part.as_ref().map_or(0., |p| p.height);
+            cells.push((n, h, part));
         }
-        if fits.iter().zip(&f.cells).all(|(k, c)| k.0 == c.pieces.len()) {
+        if cells.iter().zip(&f.cells).all(|(k, c)| k.0 == c.pieces.len()) {
             return None;
         }
-        let height = fits.iter().map(|k| k.1).fold(0f32, f32::max).min(stub.max(1.));
-        let mut part = LaidRow { height, exact: false, header: false, cant_split: false, cells: vec![] };
+        let height = cells.iter().map(|k| k.1).fold(0f32, f32::max).min(stub.max(1.));
+        Some(Fit { cells, height })
+    }
+
+    /// Takes out of the row what fits, without copying what stays.
+    fn take(f: &mut LaidRow, fit: Fit) -> LaidRow {
+        let mut part = LaidRow { height: fit.height, exact: false, header: false, cant_split: false, last: false, cells: vec![] };
         let mut rest = 0f32;
-        for (c, (n, _)) in f.cells.iter_mut().zip(fits) {
-            let queue = c.pieces.split_off(n);
-            let pieces = std::mem::replace(&mut c.pieces, queue);
+        for (c, (n, _, inner)) in f.cells.iter_mut().zip(fit.cells) {
+            let mut pieces: VecDeque<Piece> = c.pieces.drain(..n).collect();
+            let mut taken: f32 = pieces.iter().map(|p| p.height).sum();
+            if let (Some(inner), Some(p)) = (inner, c.pieces.front_mut()) {
+                if let Some(t) = &mut p.row {
+                    let first = Self::take(&mut t.rows[0], inner);
+                    let height = t.rows[0].height;
+                    pieces.push_back(waiting(LaidTable { x: t.x, rows: vec![first], borders: vec![], p: 0, rtl: t.rtl }));
+                    taken += p.height - height;
+                    p.height = height;
+                }
+            }
             let m = c.margin[0] + c.margin[2];
             part.cells.push(LaidCell {
                 x: c.x,
@@ -418,7 +515,7 @@ impl Engine<'_> {
                 union: c.union,
                 spans: 1,
             });
-            c.height = c.pieces.iter().map(|p| p.height).sum::<f32>() + m;
+            c.height = if c.pieces.len() <= ADDED { c.pieces.iter().map(|p| p.height).sum::<f32>() + m } else { (c.height - taken).max(m) };
             c.vertical = Vertical::Top;
             c.borders[0] = c.borders[0].or(c.borders[2]);
             // What remains of a merge also gets the following rows.
@@ -427,6 +524,6 @@ impl Engine<'_> {
             }
         }
         f.height = rest.max(2.);
-        Some(part)
+        part
     }
 }

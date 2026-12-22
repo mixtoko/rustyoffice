@@ -10,7 +10,7 @@ fn para(t: &str, id: u32) -> Paragraph {
 }
 fn object(p: &mut Paragraph, anchor: Option<Anchor>, drawing: Drawing) {
     let prop = p.end.clone();
-    p.chunks.push(Run { prop, content: RunContent::Object(Arc::new(Object { width: 40., height: 30., anchor, drawing })) });
+    p.chunks.push(Run { prop, content: RunContent::Object(Arc::new(Object { alt: String::new(), width: 40., height: 30., anchor, drawing })) });
 }
 
 #[test]
@@ -18,7 +18,7 @@ fn objects_with_their_position() {
     let mut a = para("antes ", 7);
     object(&mut a, None, Drawing::Stub("x".into()));
     let mut b = para("flotante", 9);
-    let an = Anchor { h: (RelativeTo::Page, Place::Offset(100.)), v: (RelativeTo::Text, Place::Offset(5.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, distance: [0.; 4] };
+    let an = Anchor { h: (RelativeTo::Page, Place::Offset(100.)), v: (RelativeTo::Text, Place::Offset(5.)), fitting: Wrap::Square, side: WrapSide::Both, behind: false, depth: 0, distance: [0.; 4] };
     let fig = Drawing::Figure { geometry: "rightArrow".into(), background: Some(0xFF0000), border: Some((1., 0)), inside: None };
     object(&mut b, Some(an), fig);
     let d = Document { sections: vec![Section { width: 300., height: 300., margin: [20.; 4], blocks: vec![Block::Paragraph(a), Block::Paragraph(b)], ..Default::default() }], default_tab: 36., ..Default::default() };
@@ -56,9 +56,9 @@ fn page_borders_watermark_and_column_line() {
     let mut f = Fonts::default();
     let side = Side { thickness: 2., color: 0xFF0000, style: BorderStyle::Simple, space: 10. };
     let r = Label { text: "BORRADOR".into(), font: "Carlito".into(), color: 0, opacity: 0.5, rotation: 45., watermark: true };
-    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Margin, Place::Aligned(0.5)), fitting: Wrap::Nothing, side: WrapSide::Both, behind: true, distance: [0.; 4] };
+    let anchor = Anchor { h: (RelativeTo::Margin, Place::Aligned(0.5)), v: (RelativeTo::Margin, Place::Aligned(0.5)), fitting: Wrap::Nothing, side: WrapSide::Both, behind: true, depth: 0, distance: [0.; 4] };
     let mut c = Paragraph::default();
-    c.chunks.push(Run { prop: Default::default(), content: RunContent::Object(Arc::new(Object { width: 200., height: 50., anchor: Some(anchor), drawing: Drawing::Label(Arc::new(r)) })) });
+    c.chunks.push(Run { prop: Default::default(), content: RunContent::Object(Arc::new(Object { alt: String::new(), width: 200., height: 50., anchor: Some(anchor), drawing: Drawing::Label(Arc::new(r)) })) });
     let text: Vec<Block> = (0..40).map(|i| Block::Paragraph(Paragraph { chunks: vec![Run { prop: Default::default(), content: RunContent::Text(format!("línea {i}")) }], ..Default::default() })).collect();
     let s = Section { width: 300., height: 300., margin: [20.; 4], borders: [Some(side); 4], text_borders: true, columns: 2, column_line: true, headers: [Some(Arc::new(vec![Block::Paragraph(c)])), None, None], blocks: text, ..Default::default() };
     let d = Document { sections: vec![s], default_tab: 36., ..Default::default() };

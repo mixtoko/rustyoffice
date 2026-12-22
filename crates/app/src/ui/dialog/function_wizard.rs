@@ -75,8 +75,8 @@ impl FunctionWizard {
         let search = d.text(SEARCH);
         match self.category {
             RECENT if search.trim().is_empty() => recent().into_iter().filter_map(::spreadsheet::catalog::by_en_name).collect(),
-            RECENT | ALL => wizard::list(None, search),
-            k => wizard::list(CATEGORIES.get(k - 2).map(|c| c.0), search),
+            RECENT | ALL => wizard::list(None, search, crate::lang::engine_language()),
+            k => wizard::list(CATEGORIES.get(k - 2).map(|c| c.0), search, crate::lang::engine_language()),
         }
     }
     /// The chosen function if the list shows it, otherwise the first of the list.
@@ -158,16 +158,16 @@ impl Content for FunctionWizard {
         let mut right: Vec<Vec<Control>> = vec![];
         let mut bottom: Vec<Vec<Control>> = vec![];
         if let Some(f) = f {
-            let english = crate::lang::english();
+            let language = crate::lang::engine_language();
             let args = self.args(d, f);
-            let syntax: Vec<String> = (0..wizard::slots(f, args.len(), MAX_ARGS).max(f.arguments().len().min(2))).map(|i| wizard::arg_label(f, i, english)).collect();
+            let syntax: Vec<String> = (0..wizard::slots(f, args.len(), MAX_ARGS).max(f.arguments().len().min(2))).map(|i| wizard::arg_label(f, i, language)).collect();
             let sep = format!("{} ", ::ooxml::regional::current().separator);
             let mut s = format!("{}({})", f.name(), syntax.join(&sep));
             if s.chars().count() > 70 {
                 s = s.chars().take(69).collect::<String>() + "…";
             }
             right.push(vec![Control::Muted(s)]);
-            for l in wrap(if english { f.help_at } else { f.help }, 72, 3) {
+            for l in wrap(f.help_in(language), 72, 3) {
                 right.push(vec![Control::Muted(l)]);
             }
             // The window of argument rows follows the focus, with the next one always visible.
@@ -183,7 +183,7 @@ impl Content for FunctionWizard {
                         Err(_) => "?".into(),
                     }
                 };
-                let label = wizard::arg_label(f, i, english);
+                let label = wizard::arg_label(f, i, language);
                 right.push(vec![Control::Column(150., vec![vec![Control::Muted(label)]]), Control::TextField { id: ARG + i as u8, width: 200. }, Control::Muted(value)]);
             }
             for _ in args.len().min(ROWS)..ROWS {

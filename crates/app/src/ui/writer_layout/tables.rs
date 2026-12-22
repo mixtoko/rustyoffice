@@ -38,13 +38,16 @@ impl App {
             rule(),
             op("Insertar fila encima", "", Action::WriterLayout(Am::TableBefore(false))),
             op("Insertar columna a la izquierda", "", Action::WriterLayout(Am::TableBefore(true))),
+        ]
+        .into_iter()
+        .chain(Self::select_options())
+        .chain([
             op("Combinar celdas", "", Action::WriterLayout(Am::Merge)),
             op("Dividir celda", "", Action::WriterLayout(Am::Divide)),
             op("Propiedades de celda ▸", "", Action::WriterLayout(Am::CellsMenu)),
             op("Ordenar filas…", "", Action::WriterLayout(Am::Sort)),
             op("Convertir tabla en texto", "", Action::WriterLayout(Am::TableToText)),
-        ]
-        .into_iter()
+        ])
         .chain(Self::table_tool_options())
         .collect()
     }
@@ -143,8 +146,7 @@ impl App {
         if c.tab != self.layout_tab() {
             return true;
         }
-        let x0 = c.b.bbox[0] + c.b.borders[c.b.k] * c.b.scale;
-        let dx = (x - x0) / c.b.scale;
+        let dx = c.b.moved(x);
         if dx.abs() * c.b.scale < 2. {
             return true;
         }
@@ -159,9 +161,8 @@ impl App {
     pub(super) fn paint_column(&self, o: &mut Vec<Command>, t: &Theme) {
         let Some(c) = &self.writer_layout.column else { return };
         let b = &c.b;
-        let x0 = b.bbox[0] + b.borders[b.k] * b.scale;
-        let w = new_widths(&b.borders, b.k, (c.x - x0) / b.scale);
-        let x = b.bbox[0] + w[..b.k].iter().sum::<f32>() * b.scale;
+        let w = new_widths(&b.borders, b.k, b.moved(c.x));
+        let x = b.place(w[..b.k].iter().sum());
         let (y0, y1) = (b.bbox[1].max(self.content[1]), (b.bbox[1] + b.bbox[3]).min(self.content[1] + self.content[3]));
         if y1 > y0 {
             o.push(Command::Line { x0: x, y0, x1: x, y1, thickness: 1., color: t.accent, dash: render::Dash::Dashed });

@@ -45,10 +45,16 @@ pub(super) fn folded(s: &str) -> String {
 fn plain(s: &str) -> String {
     s.replace(['✓', '▾', '▸', '›'], "").trim().trim_end_matches('…').trim().to_string()
 }
+/// The start of a long word, which those of its family share.
+fn stem(w: &str) -> &str {
+    let n = w.chars().count();
+    if n < 7 { w } else { w.char_indices().nth((n - 4).max(5)).map_or(w, |(i, _)| &w[..i]) }
+}
 /// How well a name fits; less is better.
 fn rank(i: &Item, words: &[String]) -> Option<usize> {
     if !words.iter().all(|w| i.all.contains(w.as_str())) {
-        return None;
+        // Another word of the same family: «numbering» for «number the headings».
+        return words.iter().all(|w| i.all.split(' ').any(|p| p.starts_with(stem(w)))).then_some(5);
     }
     let first = words.first()?;
     let whole = words.join(" ");
@@ -74,7 +80,7 @@ impl Palette {
             true => (0..self.items.len()).map(|i| (0, i)).collect(),
             false => self.items.iter().enumerate().filter_map(|(i, x)| Some((rank(x, &words)?, i))).collect(),
         };
-        v.sort();
+        v.sort_unstable();
         *self.found.borrow_mut() = v.into_iter().map(|x| x.1).collect();
         *self.text.borrow_mut() = Some(text.into());
         self.at.set(0);
@@ -241,6 +247,8 @@ impl App {
     pub(in crate::ui) fn run_chosen(&mut self) -> Option<WindowCommand> {
         let a = self.shared.chosen.take()?;
         self.shared.palette = None;
+        // A menu opens where the palette was.
+        self.menu_pos = ((self.content[0] + (self.content[2] - 620.) / 2.).max(0.), self.content[1] + 8.);
         self.make(a)
     }
 }
@@ -296,6 +304,14 @@ mod tests {
         b.paint();
     }
     #[test]
+    fn a_word_of_the_same_family_finds_it() {
+        let item = |s: &str| Item { text: s.into(), all: folded(s), name: folded(s), order: Action::Save };
+        let words = |s: &str| s.split(' ').map(folded).collect::<Vec<_>>();
+        assert_eq!(rank(&item("Numerar los títulos"), &words("numeración títulos")), Some(5));
+        assert_eq!(rank(&item("Numerar los títulos"), &words("numerar")), Some(1));
+        assert_eq!(rank(&item("Nueva hoja"), &words("numeración")), None);
+    }
+    #[test]
     fn finds_and_runs() {
         let mut b = Bench::new();
         b.app.make(Action::NewDocument);
@@ -309,6 +325,12 @@ mod tests {
         assert!(b.app.dialog.is_none());
         let Some(View::Word(v)) = b.app.view() else { panic!() };
         assert_eq!(v.pages.len(), 2);
+        // A menu opens in view, below the bars.
+        b.app.key(Key::Esc, SHIFT, None);
+        b.paint();
+        write(&mut b, "configurar pagina");
+        b.key(Key::Enter, false);
+        assert!(b.app.menu.take().is_some_and(|m| m.y > b.app.content[1]));
         // One that needs the window, with the mouse.
         b.app.key(Key::Esc, SHIFT, None);
         b.paint();

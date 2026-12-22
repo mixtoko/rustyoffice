@@ -42,7 +42,7 @@ no es un documento RTF	não é um documento RTF
 parte del texto usa una codificación asiática antigua que no se lee	parte do texto usa uma codificação antiga do Leste Asiático que não é lida
 el documento es demasiado grande: solo se lee una parte	o documento é demasiado grande: só é lida uma parte
 los objetos incrustados se ven como imagen	os objetos incorporados são mostrados como imagens
-los comentarios no se leen	os comentários não são lidos
+los comentarios de las notas y los cuadros de texto no se leen	os comentários das notas e das caixas de texto não são lidos
 No es una hoja de Excel: le falta el libro.	Não é uma folha do Excel: falta o livro.
 {} fórmulas no se pudieron traducir y se quedan como valor	{} fórmulas não puderam ser convertidas e ficam como valores
 El archivo es demasiado grande para abrirlo con seguridad.	O ficheiro é demasiado grande para ser aberto em segurança.
@@ -277,7 +277,6 @@ El archivo no es una presentación de PowerPoint.	O ficheiro não é uma apresen
 alguna diapositiva está dañada y sale vacía	algum diapositivo está danificado e fica vazio
 las tramas de relleno se ven como color liso	os preenchimentos de padrão são mostrados como cor lisa
 hay demasiadas formas	há demasiadas formas
-los grupos girados salen sin girar	os grupos rodados ficam sem rodar
 la tinta dibujada a mano no se convierte	a tinta desenhada à mão não é convertida
 alguna imagen enlazada o dañada no se convierte	alguma imagem ligada ou danificada não é convertida
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	os vídeos e sons ligados fora do ficheiro ficam como imagem fixa
@@ -345,6 +344,9 @@ en esta forma no se puede escribir	nesta forma não se pode escrever
 no existe esa diapositiva	esse diapositivo não existe
 la forma ya no está	a forma já não existe
 la presentación no tiene diseños	a apresentação não tem esquemas
+esta diapositiva no tiene un texto que repartir	este diapositivo não tem texto para repartir
+las notas están dañadas	as notas estão danificadas
+el patrón de notas está dañado	o modelo de notas está danificado
 falta el patrón de notas	falta o modelo de notas
 diapositiva dañada	diapositivo danificado
 el título ya no está	o título já não existe
@@ -558,7 +560,6 @@ Un CSV no se puede proteger	Um CSV não pode ser protegido
 La hoja ya está protegida	A folha já está protegida
 La estructura del libro ya está protegida	A estrutura do livro já está protegida
 La estructura del libro está protegida	A estrutura do livro está protegida
-hoja de derecha a izquierda mostrada al revés	folha da direita para a esquerda mostrada ao contrário
 controles u objetos incrustados no visibles	controlos ou objetos incorporados não mostrados
 no se pudieron leer las imágenes y gráficos	não foi possível ler as imagens e os gráficos
 flechas y líneas no visibles	setas e linhas não mostradas
@@ -831,3 +832,148 @@ La contraseña de las secciones protegidas no se conserva.	A palavra-passe das s
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	As secções ligadas a outro ficheiro são guardadas com o seu conteúdo, sem a ligação.
 Las secciones que se ocultan con una condición se quedan como están ahora.	As secções que se ocultam com uma condição ficam como estão agora.
 Las notas que se numeran por capítulo se cuentan por sección.	As notas numeradas por capítulo contam-se por secção.
+no es un estilo de Fontwork	não é um estilo de Fontwork
+esta forma no tiene texto	esta forma não tem texto
+# PDF import
+el PDF es demasiado grande	o PDF é demasiado grande
+el PDF estaba dañado y se ha leído como se ha podido	o PDF estava danificado e foi lido como foi possível
+el PDF está dañado: {}	o PDF está danificado: {}
+el PDF está protegido con contraseña	o PDF está protegido com palavra-passe
+el PDF usa algo que no se puede leer: {}	o PDF usa algo que não se consegue ler: {}
+las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	as páginas do PDF são de tamanhos diferentes e ficaram todas com o maior
+alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	alguma página do PDF é maior do que um desenho permite e não cabe inteira
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	algumas letras do PDF são mostradas com um tipo de letra instalado em vez do seu
+algunos degradados y tramas del PDF se convierten en colores lisos	alguns gradientes e padrões do PDF passam a cores lisas
+algunos recortes del PDF son aproximados	alguns recortes do PDF são aproximados
+no es un archivo PDF	não é um ficheiro PDF
+una parte del contenido del PDF no se ha podido leer	uma parte do conteúdo do PDF não foi possível ler
+una página del PDF tiene demasiados objetos: se han dejado algunos fuera	uma página do PDF tem demasiados objetos: alguns foram deixados de fora
+algunas imágenes del PDF no se han podido leer	algumas imagens do PDF não foi possível ler
+las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	as imagens JPEG 2000, JBIG2 e de fax do PDF não são importadas
+falta el catálogo del documento	falta o catálogo do documento
+no tiene páginas	não tem páginas
+un cifrado distinto del estándar	uma cifra diferente da padrão
+el PDF es demasiado grande o complejo: se ha dejado fuera una parte	o PDF é demasiado grande ou complexo: uma parte foi deixada de fora
+algunas imágenes del PDF se han guardado con menos resolución para que quepan	algumas imagens do PDF foram guardadas com menor resolução para caberem
+# PDF signatures
+hay datos antes del principio del PDF	há dados antes do início do PDF
+la tabla de referencias cruzadas está rota	a tabela de referências cruzadas está danificada
+no hay tabla de referencias cruzadas	não há tabela de referências cruzadas
+un PDF cifrado no se puede firmar todavía	um PDF cifrado ainda não pode ser assinado
+firmarlo cambiaría lo que cubren las firmas anteriores	assiná-lo alteraria o que as assinaturas anteriores cobrem
+# Calc tables
+Es la cabecera de una tabla: escribe un nombre de columna	É o cabeçalho de uma tabela: escreva um nome de coluna
+El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	O nome de uma tabela começa por uma letra ou «_» e só tem letras, números, «_» e pontos
+El nuevo rango tiene que tocar la tabla	O novo intervalo tem de tocar na tabela
+En ese rango hay otra tabla, una tabla dinámica o celdas combinadas	Nesse intervalo há outra tabela, uma tabela dinâmica ou células unidas
+Esa columna está fuera de la tabla	Essa coluna está fora da tabela
+Esa columna no es de la tabla	Essa coluna não é da tabela
+Esa tabla ya no existe	Essa tabela já não existe
+Esas celdas ya son parte de una tabla	Essas células já fazem parte de uma tabela
+Ese estilo de tabla no existe	Esse estilo de tabela não existe
+Ese filtro no se sabe aplicar a una tabla	Esse filtro não se sabe aplicar a uma tabela
+Hay otra columna con un filtro especial que aquí no se sabe aplicar	Há outra coluna com um filtro especial que aqui não se sabe aplicar
+La fila de títulos de la tabla tiene que seguir en su sitio	A linha de cabeçalho da tabela tem de ficar no seu lugar
+La tabla necesita su fila de títulos y al menos una de datos	A tabela precisa da linha de cabeçalho e de pelo menos uma de dados
+La tabla no cabe en la hoja	A tabela não cabe na folha
+La tabla no tiene botones de filtro	A tabela não tem botões de filtro
+No cabe una fila más en la hoja	Não cabe mais uma linha na folha
+Un CSV no guarda tablas: guárdalo como Excel u ODS	Um CSV não guarda tabelas: guarde-o como Excel ou ODS
+Una tabla no puede estar encima de una tabla dinámica	Uma tabela não pode estar em cima de uma tabela dinâmica
+Una tabla no puede tener celdas combinadas: sepáralas antes	Uma tabela não pode ter células unidas: separe-as antes
+Una tabla no puede tener fórmulas matriciales de varias celdas	Uma tabela não pode ter fórmulas matriciais de várias células
+Ya hay una tabla o un nombre que se llama así	Já há uma tabela ou um nome com esse nome
+La tabla dinámica no tiene ningún valor que dibujar	A tabela dinâmica não tem nenhum valor para representar
+La tabla dinámica no tiene nombre	A tabela dinâmica não tem nome
+El factor va de 0 a 1	O fator vai de 0 a 1
+El periodo va de 1 a la cantidad de filas	O período vai de 1 ao número de linhas
+Estadístico z	Estatística z
+Ji cuadrado crítico al 5 %	Qui-quadrado crítico a 5 %
+La muestra tiene que ser más pequeña que los datos	A amostra tem de ser menor do que os dados
+Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	As contagens não podem ser negativas, e cada linha e coluna precisa de alguma
+Prueba ji cuadrado de independencia	Teste qui-quadrado de independência
+Prueba z de dos medias	Teste z de duas médias
+z crítico de dos colas al 5 %	z crítico bilateral a 5 %
+z crítico de una cola al 5 %	z crítico unilateral a 5 %
+El número de la primera página va de 1 a 9999	O número da primeira página vai de 1 a 9999
+Hay celdas con letras de varios formatos: no se cambian aquí	Há células com letras de vários formatos: não são alteradas aqui
+Hay fórmulas que no se han podido calcular	Há fórmulas que não foi possível calcular
+La hoja no tiene comentarios	A folha não tem comentários
+No hay títulos que sirvan de nombre	Não há títulos que sirvam de nome
+Selecciona los datos junto con sus títulos	Selecione os dados juntamente com os seus títulos
+Son demasiados comentarios de una vez	São demasiados comentários de uma vez
+Son demasiados nombres de una vez	São demasiados nomes de uma vez
+Esa hoja no se ha podido leer entera	Não foi possível ler essa folha por completo
+Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	Os dois livros contam as datas a partir de dias diferentes: não se podem juntar
+La hoja tiene una tabla dinámica: no se puede duplicar	A folha tem uma tabela dinâmica: não se pode duplicar
+las celdas elegidas no forman un rectángulo	as células selecionadas não formam um retângulo
+lo copiado tiene más columnas de las que quedan en la tabla	o conteúdo copiado tem mais colunas do que as que restam na tabela
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	um objeto alinhado com o texto não cobre outros: altere primeiro a moldagem
+ahí cambia la sección: no se puede mover al otro lado	a secção muda aí: não é possível mover para o outro lado
+elige los párrafos que quieres ordenar	selecione os parágrafos que quer ordenar
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	selecione parágrafos seguidos, dentro da mesma célula ou caixa de texto
+elige solo párrafos, sin tablas	selecione apenas parágrafos, sem tabelas
+tras una tabla tiene que quedar un párrafo	depois de uma tabela tem de haver um parágrafo
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Iniciar uma lista com «- » ou «1. » e traçar uma linha com «---»
+esta forma no tiene puntos de ajuste	esta forma não tem pontos de ajuste
+Ese gráfico ya no existe	Esse gráfico já não existe
+Ese tipo de gráfico no vale para una tabla dinámica	Esse tipo de gráfico não serve para uma tabela dinâmica
+objeto no compatible no visible	objeto não suportado não visível
+Esa segmentación filtra algo que aquí no se conoce	Essa segmentação filtra algo que aqui não se conhece
+Esa segmentación ya no existe	Essa segmentação já não existe
+Esa tabla dinámica ya no existe	Essa tabela dinâmica já não existe
+Ese valor ya no está	Esse valor já não está aí
+Hay demasiados valores distintos para elegir varios	Há demasiados valores diferentes para escolher vários
+La tabla de esa segmentación ya no existe	A tabela dessa segmentação já não existe
+La tabla dinámica de esa segmentación ya no existe	A tabela dinâmica dessa segmentação já não existe
+La tabla dinámica ya no tiene ese campo	A tabela dinâmica já não tem esse campo
+La tabla necesita su fila de encabezado para filtrarse	A tabela precisa da sua linha de cabeçalho para ser filtrada
+Un CSV no guarda segmentaciones: guárdalo como Excel	Um CSV não guarda segmentações: guarde-o como Excel
+La primera fila de la tabla tiene que seguir en su sitio	A primeira linha da tabela tem de ficar no seu lugar
+La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	A tabela tem um filtro que aqui não se sabe mover: remova-o antes
+el número va de 0 a 9999	o número vai de 0 a 9999
+Número total de diapositivas	Número total de diapositivos
+eso no es un archivo	isso não é um ficheiro
+las formas de un grupo no se animan por separado	as formas de um grupo não se animam em separado
+la forma tiene texto: quítalo antes de dividirla	a forma tem texto: remova-o antes de a dividir
+no hay nada que dividir: elige una línea o una forma con varios lados	nada para dividir: escolha uma linha ou uma forma com vários lados
+elige dos líneas abiertas o más	escolha duas ou mais linhas abertas
+elige otro objeto	escolha outro objeto
+ese cambio ya no está	essa alteração já não existe
+las fórmulas se guardan como valores	as fórmulas são guardadas como valores
+los formatos y los gráficos no se guardan	os formatos e os gráficos não são guardados
+un CSV solo guarda una hoja	um CSV só guarda uma folha
+aquí no hay ningún enlace	não há nenhuma ligação aqui
+escribe el texto del enlace	escreva o texto da ligação
+este aviso no se arregla solo	este aviso não se corrige sozinho
+ese idioma no vale	esse idioma não é válido
+La alineación vertical de la página no se guarda en RTF.	O alinhamento vertical da página não é guardado em RTF.
+Las formas de dibujo no se guardan en RTF.	As formas de desenho não são guardadas em RTF.
+Algún gráfico no se pudo guardar en RTF.	Um gráfico não pôde ser guardado em RTF.
+Los diagramas SmartArt no se guardan en RTF.	Os diagramas SmartArt não são guardados em RTF.
+El formato de los campos de combinación no se guarda en RTF.	O formato dos campos de impressão em série não é guardado em RTF.
+Alguna forma de dibujo no se guarda en RTF.	Alguma forma de desenho não é guardada em RTF.
+Alguna forma de un grupo no se guarda en RTF.	Alguma forma de um grupo não é guardada em RTF.
+Los gráficos se guardan en RTF como imagen.	Os gráficos são guardados em RTF como imagens.
+Las secciones ocultas se guardan en RTF como texto oculto.	As secções ocultas são guardadas em RTF como texto oculto.
+Las secciones con nombre no se guardan en RTF, solo su contenido.	As secções com nome não são guardadas em RTF, só o seu conteúdo.
+Los controles de contenido se guardan en RTF como campos de formulario.	Os controlos de conteúdo são guardados em RTF como campos de formulário.
+El origen de datos de la combinación de correspondencia no se guarda en RTF.	A origem de dados da impressão em série não é guardada em RTF.
+Las fuentes bibliográficas no se guardan en RTF, solo sus citas.	As fontes bibliográficas não são guardadas em RTF, só as suas citações.
+El texto curvado se guarda en RTF como texto corriente.	O texto curvado é guardado em RTF como texto normal.
+Algún objeto de un grupo no se guarda en RTF.	Algum objeto de um grupo não é guardado em RTF.
+Algún degradado se simplifica en RTF.	Algum gradiente é simplificado em RTF.
+Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Os preenchimentos com imagens ou padrões das formas não são guardados em RTF.
+Alguna imagen no se pudo guardar en RTF.	Uma imagem não pôde ser guardada em RTF.
+ese archivo no tiene estilos	esse ficheiro não tem estilos
+ese archivo usa una variante de formato que aquí no se lee	esse ficheiro usa uma variante de formato que aqui não é lida
+esos estilos ya están en el documento	esses estilos já estão no documento
+no hay nada que borrar	não há nada para eliminar
+escribe el texto que hay que censurar	escreva o texto a ocultar
+selecciona lo que hay que censurar	selecione o que deve ser ocultado
+no hay nada marcado para censurar	não há nada marcado para ocultar
+ese texto no está en el documento	esse texto não está no documento
+la tabla no cabe en una diapositiva	a tabela não cabe num diapositivo
+un CSV solo guarda valores: guárdalo como libro (.xlsx)	um CSV só guarda valores: guarde-o como livro (.xlsx)
+Debajo de la lista hay otras cosas: no cabe otro registro	há outras coisas por baixo da lista: não cabe outro registo
+la fila ya no está	a linha já não existe

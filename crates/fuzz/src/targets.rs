@@ -26,9 +26,13 @@ pub enum Target {
     Odf,
     /// Plain text, Markdown and web pages, read as documents and written back.
     Plain,
+    /// PDF import of RustyDraw: the file, its pages as an ODG, and that ODG as the editor reads it.
+    Pdf,
+    /// Signed ODF and OOXML packages (XML-DSig, XAdES, certificates) and .p12 files.
+    Signatures,
 }
 
-pub const ALL: [Target; 9] = [Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf];
+pub const ALL: [Target; 11] = [Target::Plain, Target::Svg, Target::Encryption, Target::Slides, Target::Sheets, Target::Docx, Target::Binary, Target::Metafile, Target::Odf, Target::Pdf, Target::Signatures];
 
 impl Target {
     pub fn name(self) -> &'static str {
@@ -42,6 +46,8 @@ impl Target {
             Target::Metafile => "metafile",
             Target::Odf => "odf",
             Target::Plain => "plain",
+            Target::Pdf => "pdf",
+            Target::Signatures => "signatures",
         }
     }
     pub fn from_name(n: &str) -> Option<Target> {
@@ -52,7 +58,8 @@ impl Target {
     /// the ODF reader), which takes several seconds: only well beyond that is it a hang.
     pub fn hang_secs(self) -> u64 {
         match self {
-            Target::Encryption => 30,
+            // A .p12 file may ask for as many rounds of key derivation.
+            Target::Encryption | Target::Signatures => 30,
             _ => 5,
         }
     }
@@ -67,6 +74,8 @@ impl Target {
             Target::Metafile => seeds::metafiles(),
             Target::Odf => seeds::charts(),
             Target::Plain => seeds::plain(),
+            Target::Pdf => seeds::pdf(),
+            Target::Signatures => seeds::signatures(),
         }
     }
     /// Values the format gives meaning to, for the XML mutator.
@@ -102,6 +111,32 @@ impl Target {
                 "-5pt",
                 "fill:red;stroke-width:1e308",
                 ";;::;",
+            ],
+            Target::Signatures => &[
+                "#idSignedProperties",
+                "#idPackageObject",
+                "#",
+                "",
+                "content.xml",
+                "../content.xml",
+                "/word/document.xml?ContentType=x",
+                "http://www.w3.org/TR/2001/REC-xml-c14n-20010315",
+                "http://www.w3.org/TR/2001/REC-xml-c14n-20010315#WithComments",
+                "http://www.w3.org/2001/10/xml-exc-c14n#",
+                "http://www.w3.org/2000/09/xmldsig#enveloped-signature",
+                "http://schemas.openxmlformats.org/package/2006/RelationshipTransform",
+                "http://www.w3.org/2001/04/xmldsig-more#rsa-sha256",
+                "http://www.w3.org/2007/05/xmldsig-more#sha256-rsa-MGF1",
+                "http://www.w3.org/2001/04/xmldsig-more#ecdsa-sha384",
+                "http://www.w3.org/2000/09/xmldsig#sha1",
+                "http://www.w3.org/2001/04/xmlenc#sha512",
+                "http://uri.etsi.org/01903#SignedProperties",
+                "AAAA",
+                "====",
+                "2026-12-22T10:00:00Z",
+                "9999-99-99T99:99:99",
+                "99999999999999999999999999999999999999",
+                "rId1",
             ],
             Target::Encryption => &[
                 "SHA1",
@@ -186,6 +221,19 @@ impl Target {
                 "barWipe",
                 "topToBottom",
                 "slow",
+                "<p:grpSp>",
+                "<a:chOff x=\"0\" y=\"0\"/>",
+                "<a:chExt cx=\"0\" cy=\"0\"/>",
+                "rot=\"5400000\"",
+                "flipH=\"1\"",
+                "textArchUp",
+                "textCircle",
+                "textDeflateInflateDeflate",
+                "textNoShape",
+                "fontwork-arch-up-curve",
+                "fontwork-wave",
+                "val 99999999999",
+                "*/ 1 1 0",
             ],
             Target::Sheets => &[
                 "A1",
@@ -222,6 +270,16 @@ impl Target {
                 "table:style-name",
                 "Default",
                 "ce1",
+                "=Table1[@Luz]",
+                "Table1[[#This Row],[Mes]:[Luz]]",
+                "Table1[[#Totals],[Luz]]",
+                "Table1[#All]",
+                "Table1[[[[[",
+                "Table1['[']'#'@]",
+                "TableStyleMedium2",
+                "table:display-filter-buttons",
+                "table:contains-header",
+                "Datos.A1:Datos.XFD1048576",
             ],
             Target::Docx => &[
                 "PAGE \\* roman",
@@ -256,8 +314,22 @@ impl Target {
                 "decimal",
                 "around",
                 "notBeside",
+                "textCanUp",
+                "textButtonPour",
+                "val -99999999999",
             ],
             Target::Binary | Target::Metafile => &[],
+            Target::Pdf => &[
+                " 0 R", " 99999 0 R", " obj ", "endobj", "stream\n", "\nendstream", "xref\n0 1\n0000000000 65535 f \n", "trailer", "startxref\n0\n", "/Prev 0",
+                "<<", ">>", "[", "]", "(", ")", "<", ">", "\\", "/Length 0", "/Length -1", "/Length 99999999", "/Filter/FlateDecode", "/Filter/LZWDecode",
+                "/Filter[/ASCIIHexDecode/ASCII85Decode/RunLengthDecode]", "/DecodeParms<</Predictor 15/Columns 99999/Colors 4>>", "/Type/ObjStm/N 99999/First 0",
+                "/Kids[1 0 R 1 0 R]", "/Count 99999", "/MediaBox[0 0 0 0]", "/MediaBox[0 0 1e308 -1e308]", "/Rotate 91", "/Resources 1 0 R", "/Parent 1 0 R",
+                "/Encrypt<</Filter/Standard/V 2/R 3/Length 128/O<00>/U<00>/P -1>>", "/Width 99999/Height 99999", "/BitsPerComponent 16", "/ColorSpace[/Indexed/DeviceRGB 255<00>]",
+                "/Subtype/Form/BBox[0 0 1 1]", "/XObject<</X 1 0 R>>", "/Font<</F 1 0 R>>", "/Encoding<</Differences[0/a/b]>>", "/ToUnicode 1 0 R", "/Subtype/Type0/Encoding/Identity-H",
+                "/Subtype/Type3/CharProcs<</a 1 0 R>>/FontMatrix[1 0 0 1 0 0]", "q ", " Q", "1e308 0 0 1e308 0 0 cm ", "BT ", " ET", "/F 1e9 Tf ", "(abc) Tj ", "[(a) -99999 (b)] TJ ", "/X Do ",
+                "0 0 m 1 1 l S ", "0 0 1 1 re f ", "0 0 1 1 2 2 c h B* ", "W n ", "/P sh ", "[1 0] 0 d ", "BI /W 1 /H 1 /BPC 8 /CS /G ID a EI ", "1 0 0 rg ", "/P scn ", "%%EOF",
+                "begincodespacerange <00><FF> endcodespacerange", "1 beginbfrange <00><FF><0041> endbfrange", "1 beginbfchar <01><D83DDE00> endbfchar",
+            ],
             Target::Plain => &["**", "***", "_", "~~", "`", "```", "<b>", "</b>", "[", "](", ")", "![", "> ", "- ", "1. ", "| a |", "|-|", "\n\n", "    ", "&#x0;", "<table>", "<td>", "</td>", "<pre>", "<ul><li>", "rowspan=1000 ", "colspan=1000 ", "<!--", "$$"],
             Target::Odf => &[
                 "chart:bar",
@@ -298,6 +370,13 @@ impl Target {
         match self {
             Target::Svg => mutate::xml(r, b, self.dict()),
             Target::Plain if k < 5 => mutate::xml(r, b, self.dict()),
+            Target::Pdf if k < 4 => {
+                // A token of the format somewhere, in place of a few bytes or between them.
+                let at = r.below(b.len() + 1);
+                let cut = (at + r.below(8)).min(b.len());
+                let t = r.pick(self.dict()).as_bytes();
+                b.splice(at..cut, t.iter().copied());
+            }
             _ if zip => mutate::zip_package(r, b, other, self.dict()),
             _ if cfb => mutate::compound(r, b, other, self.dict()),
             _ => mutate::bytes(r, b, other),
@@ -330,7 +409,25 @@ fn plain(b: &[u8]) -> bool {
         let _ = from_document(&d, f, Some(b), "t");
         ok &= !d.sections.is_empty();
     }
+    pasted(&String::from_utf8_lossy(b));
+    table(b);
     ok
+}
+/// A web page pasted in a document.
+fn pasted(html: &str) {
+    let mut e = document::edit::Editor::blank();
+    let s = e.start();
+    let _ = e.paste_html((s, s), html);
+}
+/// The same bytes as a CSV: opened as a workbook, and written again.
+fn table(b: &[u8]) {
+    let text = spreadsheet::csv::decode(b.to_vec());
+    let mut l = spreadsheet::csv::read(text, "t".into());
+    let mut e = spreadsheet::edit::Editor::from_csv(b.to_vec(), false);
+    if e.to_excel(&mut l).is_ok() {
+        let _ = e.csv_losses(&l);
+        assert!(e.csv_bytes(&l).is_some(), "the CSV is not written");
+    }
 }
 
 impl Runner {
@@ -347,6 +444,8 @@ impl Runner {
             Target::Metafile => self.metafile(b),
             Target::Odf => odf(b),
             Target::Plain => plain(b),
+            Target::Pdf => self.pdf(b),
+            Target::Signatures => signatures(b),
         }
     }
 
@@ -356,6 +455,25 @@ impl Runner {
         let Ok(im) = odf::slides::svg_import::import(b) else { return false };
         // What Insert > Image does with it: the ODG as a presentation, its first page drawn.
         let Ok(pptx) = odf::slides::to_pptx(&im.odg) else { return false };
+        let Ok(mut e) = presentation::edit::Editor::new(pptx.bytes) else { return false };
+        e.draw(0, &mut self.fonts).is_ok()
+    }
+
+    fn pdf(&mut self, b: &[u8]) -> bool {
+        // As the app opens it: with no password, then with the seed's; the pages as an ODG for the editor.
+        let installed = |n: &str| n.starts_with("Liberation");
+        let o = pdf_import::Options { installed: Some(&installed), ..Default::default() };
+        let doc = match pdf_import::Document::open(b.to_vec(), None) {
+            Ok(d) => d,
+            Err(pdf_import::Error::Password { .. }) => match pdf_import::Document::open(b.to_vec(), Some(seeds::PDF_PASSWORD)) {
+                Ok(d) => d,
+                Err(_) => return false,
+            },
+            Err(_) => return false,
+        };
+        let n = doc.page_count().min(MAX_EACH);
+        let c = pdf_import::convert(&doc, 0..n, &o);
+        let Ok(pptx) = odf::slides::to_pptx(&c.odg) else { return false };
         let Ok(mut e) = presentation::edit::Editor::new(pptx.bytes) else { return false };
         e.draw(0, &mut self.fonts).is_ok()
     }
@@ -381,6 +499,22 @@ impl Runner {
                     let _ = e.move_animation(i, 0, list.len() - 1);
                     let _ = e.delete_animation(i, 0);
                 }
+                // Groups edited from inside, as deep as they go.
+                for _ in 0..4 {
+                    let Ok((_, v)) = e.draw(i, &mut self.fonts) else { break };
+                    let Some(g) = v.iter().find(|f| f.group) else { break };
+                    if e.enter_group(i, g.id).is_err() {
+                        break;
+                    }
+                }
+                if e.inside_of().is_some() {
+                    if let Some(f) = e.draw(i, &mut self.fonts).ok().and_then(|(_, v)| v.into_iter().next()) {
+                        let _ = e.split_lines(i, &[f.id]);
+                        let _ = e.delete_shapes(i, &[f.id]);
+                    }
+                    e.leave_groups();
+                    e.undo(false);
+                }
             }
             let _ = e.bytes();
         }
@@ -397,6 +531,9 @@ impl Runner {
         let _ = layout::layout(&d, &mut self.fonts);
         // What saving an edited copy does with it.
         let _ = odf::text::from_docx(b);
+        if let Ok(r) = odf::text::to_rtf(b, &mut |_, _| None) {
+            let _ = binary::rtf::to_docx(&r.bytes);
+        }
         if !d.named_sections.is_empty() {
             if let Ok(mut e) = document::edit::Editor::new(b.to_vec()) {
                 // Shown, each one can be taken away, and what is left is still read.
@@ -466,6 +603,42 @@ impl Runner {
             }
         }
         ok
+    }
+}
+
+/// Checks the signatures of a package as the app does when it opens one, and removes them as
+/// saving does; or opens a .p12 file and signs with it.
+fn signatures(b: &[u8]) -> bool {
+    let now = signatures::date::now();
+    if b.starts_with(b"PK") {
+        let store = seeds::signature_roots();
+        let signed = signatures::is_signed(b);
+        let r = signatures::verify(b, Some(&store), now);
+        if signed {
+            let _ = signatures::strip(b.to_vec());
+        }
+        return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
+    }
+    if signatures::pades::is_pdf(b) {
+        let start = std::time::Instant::now();
+        let r = signatures::verify(b, Some(&seeds::signature_roots()), now);
+        // What is asked before signing it, and the update that is to be signed.
+        let _ = pdf_import::signed::unseen(b);
+        let _ = pdf_import::signed::prepare(b, &pdf_import::signed::New { reserve: 64, ..Default::default() });
+        assert!(start.elapsed().as_secs() < 10, "the signatures of a PDF take too long");
+        return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
+    }
+    match signatures::pkcs12::open(b, seeds::P12_PASSWORD) {
+        Ok(id) => {
+            let o = signatures::odf::Options { now, ..Default::default() };
+            let signed = signatures::sign(&seeds::signature_document(), &id, &o).expect("a document signed with a key that opened");
+            assert!(signatures::verify(&signed, None, now).worst() == Some(signatures::Status::Valid), "what is signed must verify");
+            true
+        }
+        Err(_) => {
+            let _ = signatures::pkcs12::open(b, "");
+            false
+        }
     }
 }
 
@@ -570,6 +743,31 @@ fn chart(x: &ooxml::xml::Node, part: &[u8]) {
     }
 }
 
+/// Clicks on the slicers, changes what they filter and removes them.
+fn slicers(e: &mut spreadsheet::edit::Editor, mut l: spreadsheet::Workbook) {
+    for i in 0..l.sheets.len().min(3) {
+        let list: Vec<usize> = (0..l.sheets[i].objects.len()).filter(|o| l.slicer(i, *o).is_some()).take(6).collect();
+        if list.is_empty() {
+            continue;
+        }
+        for o in &list {
+            if let Some(s) = l.slicer(i, *o).cloned() {
+                let n = l.slicer_entries(&s).0.len();
+                let _ = s.layout(150., 200., n).at(20., 60., s.first, n);
+            }
+            let _ = e.choose_slicer(&mut l, i, *o, 0, false);
+            let _ = e.choose_slicer(&mut l, i, *o, 1, true);
+            let _ = e.clear_slicer(&mut l, i, *o);
+        }
+        let _ = e.insert(&mut l, i, spreadsheet::edit::Axis2::Columns, 1, -1);
+        let _ = e.bytes(&l);
+        for o in list.iter().rev() {
+            let _ = e.remove_object(&mut l, i, *o);
+        }
+        let _ = e.bytes(&l);
+    }
+}
+
 fn sheets(b: &[u8]) -> bool {
     let xlsx = match odf::kind(b) {
         Some(odf::Kind::Sheet) => match odf::sheets::to_xlsx(b) {
@@ -590,6 +788,25 @@ fn sheets(b: &[u8]) -> bool {
     // Saving: styles and panes are written back from what was read.
     if let Ok(q) = Package::from_bytes(xlsx.clone()) {
         if let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) {
+            let _ = e.bytes(&l);
+            slicers(&mut e, l.clone());
+        }
+    }
+    // The tables, as Table Design and their filter buttons change them.
+    if l.sheets.iter().any(|h| !h.tables.is_empty()) {
+        if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+            let mut l = l.clone();
+            for i in 0..l.sheets.len().min(MAX_EACH) {
+                let tables: Vec<_> = l.sheets[i].tables.iter().take(4).cloned().collect();
+                for (k, t) in tables.iter().enumerate() {
+                    let _ = l.table_filter_options(&l.sheets[i], k, t.range.c0);
+                    let s = spreadsheet::TableSettings::of(t);
+                    let _ = e.set_table(&mut l, i, k, &spreadsheet::TableSettings { totals: !s.totals, filter_buttons: !s.filter_buttons, ..s });
+                }
+                if !tables.is_empty() {
+                    let _ = e.table_to_range(&mut l, i, 0);
+                }
+            }
             let _ = e.bytes(&l);
         }
     }

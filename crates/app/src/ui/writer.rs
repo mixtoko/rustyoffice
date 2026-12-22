@@ -93,7 +93,7 @@ pub(super) const SPECIAL_CHARS: &[(char, &str)] = &[
 ];
 
 /// A comment's date, in short form.
-fn short_date(f: &str) -> String {
+pub(super) fn short_date(f: &str) -> String {
     let d = f.get(..10).unwrap_or("");
     let v: Vec<&str> = d.split('-').collect();
     match v[..] {
@@ -103,7 +103,7 @@ fn short_date(f: &str) -> String {
 }
 
 impl App {
-    fn text_view(&mut self) -> Option<&mut WordView> {
+    pub(super) fn text_view(&mut self) -> Option<&mut WordView> {
         match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
             Some(View::Word(v)) if v.slides.is_none() => Some(v),
             _ => None,
@@ -278,9 +278,13 @@ impl App {
                     rule(),
                     op("Nuevo comentario…", "Ctrl+Alt+C", f(Extra::Comment)),
                 ];
+                v.splice(9..9, [self.change_list_option()]);
+                v.splice(5..5, Self::next_change_options());
                 if let Some(i) = self.current_comment() {
                     v.extend([op("Responder al comentario…", "", f(Extra::Reply(i))), op("Editar el comentario…", "", f(Extra::EditComment(i))), op("Resolver o reabrir", "", f(Extra::Resolve(i))), op("Eliminar el comentario", "", f(Extra::DeleteComment(i)))]);
                 }
+                v.extend(self.comment_options());
+                v.extend([rule(), self.check_option(), self.redact_option()]);
                 v
             }
             Extra::FieldsMenu => {
@@ -317,6 +321,7 @@ impl App {
             op("Columnas…", "", f(Extra::ColumnsMenu)),
             op("Secciones con nombre…", "", Action::WriterLayout(super::writer_layout::Am::NamedSections)),
             op("Documento…", "", Action::WriterLayout(super::writer_layout::Am::InsertDocument)),
+            op("Fontwork…", "", Action::Shared(super::shared::Cmd::Fontwork)),
             rule(),
             op("Comentario…", "Ctrl+Alt+C", f(Extra::Comment)),
             op("Nota al pie", "Ctrl+Alt+F", f(Extra::Note(false))),
@@ -332,6 +337,8 @@ impl App {
             rule(),
             op("Carácter…", "", Action::Letters(letters::Op::Dialog)),
             op("Párrafo…", "", f(Extra::Paragraph)),
+            op("De izquierda a derecha", "Ctrl+Mayús+A", Action::WriterLayout(super::writer_layout::Am::Direction(false))),
+            op("De derecha a izquierda", "Ctrl+Mayús+D", Action::WriterLayout(super::writer_layout::Am::Direction(true))),
             op("Numerar los títulos…", "", Action::Lists(lists::Op::Chapters)),
             op("Tabulaciones…", "", Action::WriterLayout(super::writer_layout::Am::TabStops)),
             op("Letra capital…", "", Action::WriterLayout(super::writer_layout::Am::DropCap)),

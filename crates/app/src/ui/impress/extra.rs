@@ -20,6 +20,8 @@ pub(in crate::ui) enum OpX {
     Rehearse,
     /// Insert > Audio or Video…
     InsertMedia,
+    /// Draws a shape of `SHAPES`, or a text box, with the mouse.
+    Place(u8),
     /// Orders on objects (`objects`).
     Obj(super::objects::OpO),
 }
@@ -61,6 +63,18 @@ impl App {
                 self.slides_media(id, PathBuf::from(a));
                 return Some(None);
             }
+            // The dialogs of a shape, and the picture that fills it.
+            "linea" | "area" | "nombres" => {
+                self.slides()?;
+                use stroke::DrawCmd as D;
+                let c = if k == "linea" { D::LineDialog } else if k == "area" { D::AreaDialog } else { D::NamesDialog };
+                return Some(self.impress_op(Op::Drawing(OpD::Tool(c))));
+            }
+            "rellenar-imagen" => {
+                self.ask_picture_fill()?;
+                self.picture_fill_from(Path::new(a));
+                return Some(None);
+            }
             _ => OpX::Obj(self.object_order(k, a)?),
         };
         self.slides()?;
@@ -78,6 +92,7 @@ impl App {
             OpX::PresentCustom(k) => return self.present_custom(k as usize),
             OpX::Rehearse => return self.start_rehearsal(),
             OpX::Obj(o) => return self.object_op(o),
+            OpX::Place(k) => return self.start_placing(place_shape::Shape::Basic(k)),
             OpX::InsertMedia => {
                 self.slides()?.extra.sound = None;
                 if let Err(e) = self.prepare_slides() {

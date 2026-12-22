@@ -25,6 +25,8 @@ pub(super) enum CalcAct {
     DeleteStyle,
     /// Ranges, sizes and filling: see `calc_cells`.
     Cells(super::calc_cells::CellsOp),
+    /// Many cells at once, and what the view shows: see `calc_more`.
+    More(super::calc_more::More),
 }
 
 /// State of these tools that lives with the window.
@@ -64,6 +66,7 @@ impl App {
             CalcAct::ToggleAutoInput => self.toggle_autoinput(),
             CalcAct::Split => self.split_window(),
             CalcAct::Cells(a) => self.cells_op(a),
+            CalcAct::More(a) => self.more_cells(a),
             CalcAct::ApplyStyle(_) | CalcAct::UpdateStyle | CalcAct::DeleteStyle => self.cell_style_act(a),
         }
     }
@@ -148,16 +151,32 @@ impl App {
         c.field.anchor = typed;
         c.field.cur = c.field.text.len();
     }
+    /// An accepted proposal is the text of the column, with its capitals.
+    pub(super) fn accept_autoinput(&mut self) {
+        let (Some(x), Some(c)) = (&self.calc.index, self.tabs.get_mut(self.current).and_then(|p| p.cell.as_mut())) else { return };
+        let t = &c.field;
+        if t.anchor == 0 || t.anchor >= t.cur || t.cur != t.text.len() {
+            return;
+        }
+        let typed = &t.text[..t.anchor];
+        if let Some(m) = x.1.complete(typed).filter(|m| autoinput::extend(typed, m).as_ref() == Some(&t.text)).map(str::to_string) {
+            c.field.text = m;
+            (c.field.anchor, c.field.cur) = (c.field.text.len(), c.field.text.len());
+        }
+    }
     /// Named orders of these tools for `--guion` (`o:split`, `o:function-wizard`, `o:sort`).
     pub(super) fn calc_order(&mut self, s: &str) -> Option<WindowCommand> {
         match s.trim() {
             "split" => self.calc_act(CalcAct::Split),
             "function-wizard" => self.open_function_wizard(),
             "sort" => self.dialog_action(Act::Open(Open::Sort)),
+            "more-cells" => self.more_cells(super::calc_more::More::CellsMenu),
             "cells" => self.cells_op(super::calc_cells::CellsOp::Menu),
             "insert-cells" => self.cells_op(super::calc_cells::CellsOp::Insert),
             "row-height" => self.cells_op(super::calc_cells::CellsOp::Size(true)),
+            "form" => self.dialog_action(Act::Open(Open::DataForm)),
             "series" => self.dialog_action(Act::Open(Open::Series)),
+            "calculation" => self.cells_op(super::calc_cells::CellsOp::Calculation),
             "formulas" => self.cells_op(super::calc_cells::CellsOp::Formulas),
             s => self.data_order(s),
         }
@@ -171,8 +190,10 @@ impl App {
         }
         match k {
             Key::F2 if m.ctrl && !m.alt => self.open_function_wizard(),
+            Key::F3 if self.is_editing() && !m.shift && !m.ctrl && !m.alt => self.more_cells(super::calc_more::More::Names),
             Key::F9 if m.shift && !m.ctrl && !m.alt => self.trace(true),
             Key::F5 if m.shift && !m.ctrl && !m.alt => self.trace(false),
+            Key::F9 if m.ctrl && m.shift => self.compute_all(),
             Key::F9 => self.cells_op(super::calc_cells::CellsOp::Recalculate),
             _ if self.format_key(k, m) => {}
             _ => return false,
@@ -287,7 +308,7 @@ mod tests {
         type_text(&mut b, "z");
         assert_eq!(edit(&b), Some(("manzana".into(), "ana".into())));
         b.key(Key::Enter, false);
-        assert_eq!(shown(&b, 3, 0), "manzana");
+        assert_eq!(shown(&b, 3, 0), "Manzana");
         // Formulas and numbers are never completed; switched off, nothing is proposed.
         go(&mut b, 4, 0);
         type_text(&mut b, "=p");

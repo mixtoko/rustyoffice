@@ -121,6 +121,7 @@ impl App {
         let Some((w, h, ext)) = render::image_size(&b) else {
             return self.notify(trf!("No se ha insertado: {}", crate::lang::tr("ese archivo no es una imagen PNG, JPEG, GIF o BMP")));
         };
+        let (w, h) = crate::clip::pasted_size(&b, (w, h));
         match self.view() {
             Some(View::Word(v)) if v.slides.is_none() => {
                 if let Err(e) = self.prepare_word() {
@@ -136,12 +137,7 @@ impl App {
                 self.edit(|e, v| e.insert_image(&mut v.workbook, sheet, cell, b, ext, (w, h)));
             }
             Some(View::Slides(_)) => {
-                self.with_slides(|v, _| {
-                    v.leave_text();
-                    let n = v.editor.as_mut().ok_or("no se puede editar")?.insert_image(v.current, b, ext, w, h)?;
-                    v.sel = vec![n];
-                    Ok(())
-                });
+                self.with_slides(|v, f| v.insert_object(f, impress::placing::Fit::pixels(w, h), |e, i, _| e.insert_image(i, b, ext, w, h)));
             }
             _ => {}
         }

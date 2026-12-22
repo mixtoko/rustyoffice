@@ -185,7 +185,7 @@ impl Component {
             Class::Sheet | Class::Csv => return Some(Component::Calc),
             Class::Word => return Some(Component::Writer),
             // ODG is read with the presentation engine, but it is a drawing.
-            Class::Presentations if crate::formats::odf(p) == Some(odf::Kind::Drawing) => return Some(Component::Draw),
+            Class::Presentations if crate::formats::odf(p) == Some(odf::Kind::Drawing) || crate::formats::pdf(p) => return Some(Component::Draw),
             Class::Presentations => return Some(Component::Impress),
             _ => {}
         }
@@ -233,6 +233,14 @@ pub fn renamed(dir: &Path, old: &str, new: &str) -> PathBuf {
 /// Extensions of all components.
 pub fn all_extensions() -> Vec<&'static str> {
     EDITORS.iter().flat_map(|c| c.token().extensions.iter().copied()).chain(crate::formats::PLAIN_TEXT_EXTS.iter().copied()).collect()
+}
+
+/// What File > Open offers: the components' own files, and PDF and pictures for RustyDraw.
+pub fn open_extensions() -> Vec<&'static str> {
+    let mut v = all_extensions();
+    v.push("pdf");
+    v.extend(crate::ui::pictures::IMAGE_EXTENSIONS);
+    v
 }
 
 /// Quotes a path for `Exec=`, as the `.desktop` specification requires.
@@ -406,6 +414,8 @@ mod tests {
         assert!(l.contains("Actions=new-rustywriter;new-rustycalc;new-rustyimpress;new-rustydraw;\n"));
         let d = desktop_entry(Component::Draw, "/o/rustydraw");
         assert!(d.contains("\nStartupWMClass=rustydraw\n") && d.contains("MimeType=application/vnd.oasis.opendocument.graphics;"));
+        // PDF opens in RustyDraw, but the desktop file does not claim it: it must never become the default.
+        assert!(!d.contains("pdf"));
         assert!(d.contains("[Desktop Action new-rustydraw]\nName=New Drawing\nName[es]=Nuevo dibujo\n"));
         assert!(desktop_entry(Component::Impress, "/p").contains("Actions=new-rustyimpress;\n"));
         assert_eq!(quotes("a\"$`\\b"), "\"a\\\\\"\\\\$\\\\`\\\\\\\\b\"");

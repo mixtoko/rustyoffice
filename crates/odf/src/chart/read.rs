@@ -207,8 +207,10 @@ pub(crate) fn to_ooxml(doc: &Node, data: Data) -> Option<Part> {
             }
         }
     }
+    // A pivot chart, as LibreOffice marks it: the name of its pivot table.
+    let pivot = ch.attr("data-pilot-source").filter(|n| !n.is_empty()).map(|n| format!("<c:pivotSource><c:name>{}</c:name><c:fmtId val=\"0\"/></c:pivotSource>", n.replace('&', "&amp;").replace('<', "&lt;"))).unwrap_or_default();
     let mut x = format!(
-        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<c:chartSpace xmlns:c=\"{NAMESPACE}\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><c:roundedCorners val=\"0\"/><c:chart>"
+        "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<c:chartSpace xmlns:c=\"{NAMESPACE}\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><c:roundedCorners val=\"0\"/>{pivot}<c:chart>"
     );
     // The subtitle goes with the title: Office has a single one.
     let titles: Vec<&Node> = ["title", "subtitle"].iter().filter_map(|k| ch.child(k)).collect();
@@ -360,8 +362,12 @@ impl<'a> R<'a> {
 
     /// `a:rPr`-like attributes and children of a text style, and the rotation of the text.
     fn run(&self, n: &Node, tag: &str) -> String {
-        let t = self.props(n, "text-properties");
-        let a = |k: &str| t.and_then(|t| t.attr(k));
+        self.run_of(&[n], tag)
+    }
+    /// That of the last of some nodes, one inside the other, that says each property.
+    fn run_of(&self, v: &[&Node], tag: &str) -> String {
+        let v: Vec<&Node> = v.iter().rev().filter_map(|n| self.props(n, "text-properties")).collect();
+        let a = |k: &str| v.iter().find_map(|t| t.attr(k));
         let mut o = format!("<a:{tag}");
         if let Some(s) = a("fo:font-size").or(a("font-size")).filter(|s| !s.ends_with('%')).and_then(points).filter(|s| (1. ..=400.).contains(s)) {
             let _ = write!(o, " sz=\"{}\"", (s * 100.).round() as i64);
@@ -401,8 +407,14 @@ impl<'a> R<'a> {
     fn title(&self, v: &[&Node]) -> String {
         let mut p = String::new();
         for t in v {
-            for l in t.all_items("p").map(text).flat_map(|s| s.lines().map(String::from).collect::<Vec<_>>()).filter(|l| !l.trim().is_empty()).take(20) {
-                let _ = write!(p, "<a:p><a:pPr>{}</a:pPr><a:r>{}<a:t>{}</a:t></a:r></a:p>", self.run(t, "defRPr"), self.run(t, "rPr"), escaped(&l));
+            let mut left = 20;
+            for q in t.all_items("p") {
+                // The format of its first piece, which says more than the one of the title.
+                let own: Vec<&Node> = [*t].into_iter().chain(q.child("span")).collect();
+                for l in text(q).lines().filter(|l| !l.trim().is_empty()).take(left) {
+                    left -= 1;
+                    let _ = write!(p, "<a:p><a:pPr>{}</a:pPr><a:r>{}<a:t>{}</a:t></a:r></a:p>", self.run_of(&own, "defRPr"), self.run_of(&own, "rPr"), escaped(l));
+                }
             }
         }
         let Some(first) = v.first().filter(|_| !p.is_empty()) else { return String::new() };
@@ -844,12 +856,21 @@ impl<'a> R<'a> {
         } else {
             "catAx"
         };
-        self.axis(x, tag, (ix, iy), places.0, find("x"), base, secondary);
-        self.axis(x, "valAx", (iy, ix), places.1, find("y"), base, secondary);
+        // Lines and areas of LibreOffice begin on the axis unless it says that its marks go between
+        // the categories.
+        let origin = axes.iter().find(|a| a.attr("dimension") == Some("x")).and_then(|a| self.props(a, "chart-properties")).and_then(|p| finite(p.attr("major-origin")));
+        let between = match base {
+            _ if base.is_xy() => false,
+            Kind::Area => origin == Some(0.5),
+            Kind::Line => origin.map_or(secondary, |o| o == 0.5),
+            _ => true,
+        };
+        self.axis(x, tag, (ix, iy), places.0, find("x"), base, secondary, between);
+        self.axis(x, "valAx", (iy, ix), places.1, find("y"), base, secondary, between);
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn axis(&self, x: &mut String, tag: &str, (id, other): (u32, u32), place: &str, n: Option<&'a Node>, base: Kind, secondary: bool) {
+    fn axis(&self, x: &mut String, tag: &str, (id, other): (u32, u32), place: &str, n: Option<&'a Node>, base: Kind, secondary: bool, between: bool) {
         let p = n.and_then(|n| self.props(n, "chart-properties"));
         let a = |k: &str| p.and_then(|p| p.attr(k));
         let num = |k: &str| finite(a(k));
@@ -881,7 +902,7 @@ impl<'a> R<'a> {
             *x += &self.title(&[t]);
         }
         let code = n.map_or("General".into(), |n| self.format(n));
-        let _ = write!(x, "<c:numFmt formatCode=\"{}\" sourceLinked=\"{}\"/>", escaped(&code), (a("link-data-style-to-source") == Some("true")) as u8);
+        let _ = write!(x, "<c:numFmt formatCode=\"{}\" sourceLinked=\"{}\"/>", escaped(&code), a("link-data-style-to-source").map_or(code == "General", |l| l == "true") as u8);
         for (e, inner, outer, usual) in [("majorTickMark", "tick-marks-major-inner", "tick-marks-major-outer", "out"), ("minorTickMark", "tick-marks-minor-inner", "tick-marks-minor-outer", "none")] {
             let v = match (a(inner), a(outer)) {
                 (None, None) => usual,
@@ -921,7 +942,7 @@ impl<'a> R<'a> {
             },
         }
         if values {
-            let _ = write!(x, "<c:crossBetween val=\"{}\"/>", if base.is_xy() || base == Kind::Area { "midCat" } else { "between" });
+            let _ = write!(x, "<c:crossBetween val=\"{}\"/>", if between { "between" } else { "midCat" });
             if let Some(step) = num("interval-major").filter(|v| *v > 0.) {
                 let _ = write!(x, "<c:majorUnit val=\"{}\"/>", number(step));
                 if let Some(d) = num("interval-minor-divisor").filter(|d| *d >= 1.) {

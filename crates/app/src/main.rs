@@ -1,6 +1,5 @@
 //! RustyOffice: a fast document suite. A single program for RustyWriter, RustyCalc, RustyImpress and the launcher.
-// On Windows it is a window program: no console opens with it.
-#![cfg_attr(all(windows, not(test)), windows_subsystem = "windows")]
+//! Built as a library (optimised for size) that crates/rustyoffice links into the program.
 #[macro_use]
 mod lang;
 mod activation;
@@ -18,16 +17,19 @@ mod encrypted;
 mod file_link;
 mod formats;
 mod instance;
+mod kept;
 mod ui;
 mod launcher;
 mod libreoffice;
 mod modify;
 mod package;
+mod pdf_open;
 mod templates;
 mod platform;
 mod recent;
 mod recovery;
 mod regional;
+mod rtf;
 mod dispatch;
 #[cfg(test)]
 mod ui_symbols;
@@ -265,42 +267,79 @@ fn help() -> &'static str {
 /// `t:text`, `k:Key` or `k:^z` (`+` is Shift; key names in English, the old Spanish ones also work), `w:ms` (wait for background work), separated by `|`; `s:x,y` is a Shift click, `+:x,y` a Ctrl click
 /// and `a:x,y,x2,y2` drags (`A:` with Shift). `o:templates`, `o:preferences` or
 /// `o:save-plantilla` open the common dialogs; `o:compare=FILE` and `o:combine=FILE` do it with a file.
-fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)) {
-    use ui::{Mods, Key};
+/// `n:NAME` clicks what a screen reader calls so (`N:`, the last one);
+/// `f:FILE` answers the file dialog that the last step asked for (or opens the file, with none), `P:FILE`
+/// saves the window as it is now, and `V:FILE` the slide show's own window, as with a second screen.
+fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P, Option<(&str, bool)>)) {
+    use ui::{Mods, Key, WindowCommand};
     let n = Mods::default();
-    // A fake clipboard, to test copy and paste.
-    let mut pp = String::new();
+    // `n:` needs what a screen reader sees.
+    a11y::set_on(g.contains("n:") || g.contains("N:"));
+    // A fake clipboard with every format, to test copy and paste.
+    let mut clipboard = clip::Memory::default();
+    // The file dialog somebody is waiting for.
+    let mut dialog = None::<WindowCommand>;
     // Latency of each step until it is drawn, for the bench (tools/bench.sh).
     let mut lat: Vec<std::time::Duration> = vec![];
     let mut t = None::<std::time::Instant>;
     for p in g.split('|') {
         let Some((k, v)) = p.split_once(':') else { continue };
         let xy = v.split_once(',').and_then(|(a, b)| Some((a.trim().parse::<f32>().ok()?, b.trim().parse::<f32>().ok()?)));
-        paint(app);
+        paint(app, None);
         lat.extend(t.map(|t| t.elapsed()));
         t = Some(std::time::Instant::now());
-        match (k.trim(), xy) {
+        let o = match (k.trim(), xy) {
             ("c" | "d", Some((x, y))) => {
                 app.move_to(x, y);
                 let o = app.press(x, y, n, if k.trim() == "d" { 2 } else { 1 });
-                app.release(x, y);
-                if o == Some(ui::WindowCommand::ActivationToken) {
-                    app.with_token();
+                o.or(app.release(x, y))
+            }
+            ("r", Some((x, y))) => {
+                app.right_click(x, y);
+                None
+            }
+            ("o", _) => app.order(v),
+            ("n" | "N", _) => {
+                // By the name a screen reader says; `N` is the last one with it.
+                let t = app.access_tree();
+                let named = |n: &&(accesskit::NodeId, accesskit::Node)| n.1.label().or(n.1.value()).is_some_and(|l| l.trim_start_matches(['✓', ' ']) == v || l.rsplit_once(": ").is_some_and(|x| x.1 == v));
+                let mut found = t.nodes.iter().filter(named).filter_map(|n| n.1.bounds());
+                match if k.trim() == "N" { found.last() } else { found.next() } {
+                    Some(r) => {
+                        let (x, y) = (((r.x0 + r.x1) / 2.) as f32, ((r.y0 + r.y1) / 2.) as f32);
+                        app.move_to(x, y);
+                        let o = app.press(x, y, n, 1);
+                        o.or(app.release(x, y))
+                    }
+                    None => {
+                        say!("nothing is called {v:?}: {:?}", t.nodes.iter().filter_map(|n| n.1.label()).collect::<Vec<_>>());
+                        None
+                    }
                 }
             }
-            ("r", Some((x, y))) => app.right_click(x, y),
-            ("o", _) => {
-                app.order(v);
+            ("f", _) => {
+                let f = std::path::PathBuf::from(v);
+                app.handle_event(match dialog.take() {
+                    Some(WindowCommand::SaveAs { id, purpose, .. }) => purpose.answer(id, Some(f)),
+                    Some(WindowCommand::Image(id)) => ui::Event::Image(id, f),
+                    Some(WindowCommand::Media(id) | WindowCommand::Sound(id)) => ui::Event::Media(id, f),
+                    Some(WindowCommand::Files(id, what)) => ui::Event::Files(id, what, vec![f]),
+                    _ => ui::Event::Open(vec![f]),
+                })
+            }
+            ("P" | "V", _) => {
+                paint(app, Some((v, k.trim() == "V")));
+                None
             }
             ("s", Some((x, y))) => {
                 app.move_to(x, y);
-                app.press(x, y, Mods { shift: true, ..n }, 1);
-                app.release(x, y);
+                let o = app.press(x, y, Mods { shift: true, ..n }, 1);
+                o.or(app.release(x, y))
             }
             ("+", Some((x, y))) => {
                 app.move_to(x, y);
-                app.press(x, y, Mods { ctrl: true, ..n }, 1);
-                app.release(x, y);
+                let o = app.press(x, y, Mods { ctrl: true, ..n }, 1);
+                o.or(app.release(x, y))
             }
             ("a" | "A", _) => {
                 let v: Vec<f32> = v.split(',').filter_map(|s| s.trim().parse().ok()).collect();
@@ -311,16 +350,20 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
                         let t = i as f32 / 8.;
                         app.move_to(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
                     }
-                    app.release(x1, y1);
+                    app.release(x1, y1)
+                } else {
+                    None
                 }
             }
             ("m", Some((x, y))) => {
                 app.move_to(x, y);
+                None
             }
-            ("w", _) => std::thread::sleep(std::time::Duration::from_millis(v.trim().parse().unwrap_or(200).min(10_000))),
-            ("t", _) => v.chars().for_each(|c| {
-                app.key(Key::Char(c.to_lowercase().next().unwrap_or(c)), n, Some(&c.to_string()));
-            }),
+            ("w", _) => {
+                std::thread::sleep(std::time::Duration::from_millis(v.trim().parse().unwrap_or(200).min(10_000)));
+                None
+            }
+            ("t", _) => v.chars().fold(None, |o, c| app.key(Key::Char(c.to_lowercase().next().unwrap_or(c)), n, Some(&c.to_string())).or(o)),
             ("k", _) => {
                 let (ctrl, shift) = (v.contains('^'), v.contains('+'));
                 // `!` before the key: with Alt.
@@ -353,20 +396,30 @@ fn script<P: window::Screen>(app: &mut P, g: &str, paint: &mut dyn FnMut(&mut P)
                     "PageUp" | "RePag" => Key::PageUp,
                     o => Key::Char(o.chars().next().unwrap_or(' ')),
                 };
-                match app.key(t, Mods { ctrl, shift, alt }, None) {
-                    Some(ui::WindowCommand::Copy(s)) => pp = s,
-                    Some(ui::WindowCommand::Paste) => app.paste(&pp),
-                    Some(ui::WindowCommand::ActivationToken) => {
-                        app.with_token();
-                    }
-                    _ => {}
+                app.key(t, Mods { ctrl, shift, alt }, None)
+            }
+            _ => None,
+        };
+        match o {
+            Some(WindowCommand::Copy(s)) => {
+                let extra = app.take_extra();
+                if !s.is_empty() || extra.is_some() {
+                    clipboard = clip::Memory(Some(clip::Offer::new(s, extra)));
                 }
             }
-            _ => {}
+            Some(WindowCommand::Paste) => app.paste_from(&mut clipboard),
+            Some(WindowCommand::ActivationToken) => {
+                app.with_token();
+            }
+            Some(o) => {
+                say!("asks for {o:?}");
+                dialog = Some(o);
+            }
+            None => {}
         }
     }
     if let Some(t) = t {
-        paint(app);
+        paint(app, None);
         lat.push(t.elapsed());
         let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
         let max = lat.iter().copied().max().unwrap_or_default();
@@ -404,17 +457,39 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
             ui::View::Foreign(e) => return Err(e.clone()),
             _ => {}
         }
+        wait_signatures(&mut app, &rx);
+        if let Some(s) = app.signatures_summary() {
+            eprintln!("{s}");
+        }
         if !pdf {
             return app.convert_to(&output);
+        }
+        if app.has_redaction_marks() {
+            eprintln!("{}", lang::tr("Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa"));
         }
         app.export(output.clone());
         requested = true;
     }
+    if let Some(n) = app.export_was_cut() {
+        eprintln!("{n}");
+    }
     app.result()
 }
 
+/// Waits, a minute at most, for the check of the signatures of the files just read.
+fn wait_signatures(app: &mut App, rx: &std::sync::mpsc::Receiver<ui::Event>) {
+    while app.signatures_pending() {
+        match rx.recv_timeout(std::time::Duration::from_secs(60)) {
+            Ok(e) => {
+                let _ = app.handle_event(e);
+            }
+            Err(_) => break,
+        }
+    }
+}
+
 fn save_png(px: &[u32], w: usize, h: usize, output: &str) -> Result<(), String> {
-    let b: Vec<u8> = px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
+    let b = render::canvas::rgb8(px);
     image::save_buffer(output, &b, w as u32, h as u32, image::ExtendedColorType::Rgb8).map_err(|e| e.to_string())
 }
 
@@ -452,7 +527,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
         l.paint(&mut px, w, h, e);
         say!("lanzador listo en {:.1?}", t.elapsed());
         if let Some(g) = op("--script") {
-            script(&mut l, g, &mut |l| l.paint(&mut px, w, h, e));
+            script(&mut l, g, &mut |l, _| l.paint(&mut px, w, h, e));
         }
         l.paint(&mut px, w, h, e);
         return save_png(&px, w, h, output);
@@ -482,6 +557,8 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     while app.is_loading() {
         let _ = app.handle_event(rx.recv().map_err(|e| e.to_string())?);
     }
+    // What the signatures of the file are worth comes after it is shown, in the bar.
+    wait_signatures(&mut app, &rx);
     // Spelling dictionaries are loaded in another thread while drawing.
     let wait = |app: &mut App, px: &mut Vec<u32>| -> Result<(), String> {
         app.paint(px, w, h, e);
@@ -494,7 +571,7 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     wait(&mut app, &mut px)?;
     if let Some(g) = op("--script") {
         // Background results (previews, printers) arrive between steps.
-        script(&mut app, g, &mut |a| {
+        script(&mut app, g, &mut |a, shot| {
             while let Ok(ev) = rx.try_recv() {
                 a.handle_event(ev);
             }
@@ -503,7 +580,15 @@ fn screenshot(a: &[String]) -> Result<(), String> {
                 let Ok(x) = rx.recv() else { break };
                 a.handle_event(x);
             }
-            a.paint(&mut px, w, h, e)
+            if matches!(shot, Some((_, true))) {
+                a.separate_show(true);
+                a.paint_separate(&mut px, w, h, e);
+            } else {
+                a.paint(&mut px, w, h, e);
+            }
+            if let Some(e) = shot.and_then(|(f, _)| save_png(&px, w, h, f).err()) {
+                say!("{e}");
+            }
         });
         wait(&mut app, &mut px)?;
         while let Ok(ev) = rx.try_recv() {
@@ -606,7 +691,7 @@ fn listen(p: instance::Paper, em: EventSender) {
     }
 }
 
-fn main() {
+pub fn main() {
     let start = std::time::Instant::now();
     platform::at_start();
     let _ = presentation::TRANSLATE.set(lang::tr);

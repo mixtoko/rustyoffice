@@ -6,6 +6,7 @@ use ooxml::{Package, Relationships};
 use std::collections::HashMap;
 
 mod shapes;
+mod table_styles;
 
 fn tw(s: &str) -> Option<f32> {
     s.trim().parse::<f32>().ok().filter(|v| v.is_finite()).map(|v| (v / 20.).clamp(-1e5, 1e5))
@@ -29,14 +30,17 @@ struct OpenField {
     form: Option<super::model::Form>,
 }
 
-struct L<'b> {
+struct L<'b, 'p> {
     /// The whole file, for the reader of shapes.
     bytes: &'b [u8],
     shapes: Option<crate::slides::read_pptx::in_text::Shapes<'b>>,
     doc: Doc,
     q: Package,
     rels: Relationships,
-    table_styles: HashMap<String, [Option<Option<Border>>; 6]>,
+    table_styles: HashMap<String, table_styles::TableStyle>,
+    default_table: Option<String>,
+    /// What each style says, for the text of the tables with one.
+    said: HashMap<String, std::rc::Rc<(PropP, PropC)>>,
     /// Before Word 2013 the indent of a table is that of its text, not of its edge.
     indent_of_text: bool,
     tables: usize,
@@ -70,9 +74,14 @@ struct L<'b> {
     index: Option<Index>,
     /// An index closed in the paragraph being read.
     closed_index: Option<Index>,
+    /// For the formats without charts: they come as pictures.
+    paint: Option<super::PaintChart<'p>>,
 }
 
 pub fn read(b: &[u8]) -> Result<Doc, String> {
+    read_painting(b, None)
+}
+pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, String> {
     let mut q = Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
     let part = q.primary().map_err(|e| e.to_string())?;
     let root = dom::read(&q.part(&part).map_err(|e| e.to_string())?)?;
@@ -85,6 +94,8 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         q,
         rels,
         table_styles: HashMap::new(),
+        default_table: None,
+        said: HashMap::new(),
         indent_of_text: true,
         tables: 0,
         abstract_nums: HashMap::new(),
@@ -113,6 +124,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         even_pages: false,
         index: None,
         closed_index: None,
+        paint,
     };
     l.prepare();
     if let Some(s) = body.child("w:sectPr") {
@@ -140,7 +152,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     Ok(l.doc)
 }
 
-impl L<'_> {
+impl L<'_, '_> {
     fn xml(&mut self, n: &str) -> Option<E> {
         let b = self.q.part(n).ok()?;
         dom::read(&b).ok()
@@ -175,12 +187,13 @@ impl L<'_> {
             self.indent_of_text = setting("compatibilityMode").is_none_or(|m| m < 15);
             self.doc.no_shrink = setting("compatibilityMode").is_none_or(|m| m < 15) || setting("shrinkJustifiedSpaces") == Some(0);
             self.doc.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(r.0)? != 0))).collect();
+            self.doc.endnotes_apart = setting("endnotesApart") == Some(1);
             super::references::docx_note_numbers(&s, &mut self.doc);
             self.merge_source(&s);
             self.doc.forms_only = s.child("w:documentProtection").is_some_and(|p| p.attr("w:edit") == Some("forms") && matches!(p.attr("w:enforcement"), Some("1" | "true" | "on")));
         }
         let mut custom: Vec<String> = self.rels.values().filter(|r| r.kind == "customXml" && !r.external).map(|r| r.target.clone()).collect();
-        custom.sort();
+        custom.sort_unstable();
         for p in custom.iter().take(200) {
             if let Some(x) = self.q.xml(p).ok().filter(|x| x.is("Sources")) {
                 self.doc.sources = ooxml::bibliography::read(&x);
@@ -264,9 +277,7 @@ impl L<'_> {
                 Some("paragraph") => StyleKind::Paragraph,
                 Some("character") => StyleKind::Character,
                 Some("table") => {
-                    if let Some(b) = e.path(&["w:tblPr", "w:tblBorders"]) {
-                        self.table_styles.insert(id.to_string(), table_borders(b));
-                    }
+                    self.table_style(id, e);
                     continue;
                 }
                 _ => continue,
@@ -313,6 +324,9 @@ impl L<'_> {
                 }
                 "w:b" => c.bold = Some(active(x)),
                 "w:i" => c.italic = Some(active(x)),
+                "w:bCs" => c.bold_complex = Some(active(x)),
+                "w:iCs" => c.italic_complex = Some(active(x)),
+                "w:szCs" => c.size_complex = x.attr("w:val").and_then(|v| v.parse::<f32>().ok()).map(|v| (v / 2.).clamp(1., 1638.)),
                 "w:caps" => c.caps = Some(active(x)),
                 "w:smallCaps" => c.small_caps = Some(active(x)),
                 "w:strike" => c.strike = Some(active(x) as u8),
@@ -354,7 +368,13 @@ impl L<'_> {
                 "w:spacing" => c.char_spacing = x.attr("w:val").and_then(tw),
                 "w:kern" => c.kern = x.attr("w:val").and_then(|v| v.parse::<u32>().ok()).map(|v| v > 0),
                 "w:w" => c.scale = x.attr("w:val").and_then(|v| v.parse::<u16>().ok()).map(|v| v.clamp(1, 600)),
-                "w:lang" => c.lang = x.attr("w:val").map(String::from),
+                "w:noProof" if !matches!(x.attr("w:val"), Some("0" | "false" | "off")) => c.lang = Some(NOT_CHECKED.into()),
+                "w:lang" => {
+                    if c.lang.as_deref() != Some(NOT_CHECKED) {
+                        c.lang = x.attr("w:val").map(String::from);
+                    }
+                    c.lang_complex = x.attr("w:bidi").map(String::from);
+                }
                 _ => {}
             }
         }
@@ -384,7 +404,10 @@ impl L<'_> {
                     };
                     v.text = val(lv, "w:lvlText").unwrap_or("").to_string();
                     if v.format == NumFormat::Bullet {
-                        v.text = bullet(&v.text);
+                        // The circle of Word is an o of Courier New: RTF keeps it as it is.
+                        if self.paint.is_none() || v.text != "o" {
+                            v.text = bullet(&v.text);
+                        }
                     }
                     v.continues = match val(lv, "w:suff") {
                         Some("space") => Continue::Space,
@@ -404,7 +427,7 @@ impl L<'_> {
                     }
                     if let Some(r) = lv.child("w:rPr") {
                         v.pc = self.rp_of(r).1;
-                        if v.format == NumFormat::Bullet {
+                        if v.format == NumFormat::Bullet && v.text != "o" {
                             v.pc.font = None;
                         }
                     }
@@ -467,6 +490,7 @@ impl L<'_> {
             p.column_gap = c.attr("w:space").and_then(tw).unwrap_or(36.);
             p.col_separator = matches!(c.attr("w:sep"), Some("1" | "true" | "on"));
         }
+        p.rtl = s.child("w:bidi").is_some_and(active);
         p.page_num_start = s.child("w:pgNumType").and_then(|n| n.attr("w:start")).and_then(|v| v.parse().ok());
         p.page_num_format = s.child("w:pgNumType").and_then(|n| n.attr("w:fmt")).filter(|f| super::odt_write::odf_format(f).is_some() && *f != "decimal").map(String::from);
         if let Some(b) = s.child("w:pgBorders") {
@@ -861,6 +885,8 @@ impl L<'_> {
                                 let rest: Vec<Ins> = v.iter().filter(|i| !matches!(i, Ins::Text { .. } | Ins::Tab { .. })).cloned().collect();
                                 o.push(Ins::Field { field: t, text: texts(&v), pc });
                                 o.extend(rest);
+                            } else if let Some(t) = ooxml::word_fields::button_text(&c.instr).filter(|_| !c.result) {
+                                set_text(o, t, style.clone(), pc.clone());
                             }
                         }
                     }
@@ -1013,13 +1039,15 @@ impl L<'_> {
                 Wrap::InFront
             };
             let margin = ["distT", "distB", "distL", "distR"].map(|k| frame.attr(k).and_then(emu).unwrap_or(0.).max(0.));
+            let depth = frame.attr("relativeHeight").and_then(|v| v.parse().ok());
+            self.doc.depths.extend(depth);
             let side = ["wp:wrapSquare", "wp:wrapTight", "wp:wrapThrough"].iter().find_map(|k| frame.child(k)).and_then(|w| w.attr("wrapText")).map_or(WrapSide::Both, |v| match v {
                 "left" => WrapSide::Left,
                 "right" => WrapSide::Right,
                 "largest" => WrapSide::Largest,
                 _ => WrapSide::Both,
             });
-            Some(Anchor { x, y, rel_h, rel_v, h_align, v_align, fitting, side, margin })
+            Some(Anchor { x, y, rel_h, rel_v, h_align, v_align, fitting, side, margin, depth })
         } else {
             None
         };
@@ -1031,6 +1059,18 @@ impl L<'_> {
                 None => self.middle(b.attr("r:embed")?)?,
             };
             let washout = super::typography::dml_washout(b);
+            // Cropped, turned or with a border, it is more than a picture.
+            let pic = gd.child("pic:pic")?;
+            let cut = pic.path(&["pic:blipFill", "a:srcRect"]).is_some_and(|r| r.a.iter().any(|a| a.1.trim_end_matches('%').parse::<f64>().is_ok_and(|v| v != 0.)));
+            let props = pic.child("pic:spPr");
+            let turned = props.and_then(|p| p.child("a:xfrm")).is_some_and(|x| ["rot", "flipH", "flipV"].iter().any(|k| x.attr(k).is_some_and(|v| !matches!(v, "0" | "false"))));
+            let bordered = props.and_then(|p| p.child("a:ln")).is_some_and(|l| l.child("a:solidFill").is_some());
+            if (cut || turned || bordered) && !washout {
+                let name = frame.child("wp:docPr").and_then(|d| d.attr("name")).unwrap_or("").to_string();
+                if let Some(f) = self.figure(pic, (width, height), anchor.clone(), &name, description.clone()) {
+                    return Some(f);
+                }
+            }
             return Some(Ins::Image(Image { middle, width, height, anchor, description, washout }));
         }
         if let Some(w) = gd.child("wps:wsp") {
@@ -1046,7 +1086,7 @@ impl L<'_> {
                     color: l.find("a:srgbClr").and_then(|c| c.attr("val")).unwrap_or("000000").to_ascii_uppercase(),
                     space: 0.,
                 });
-                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks })));
+                return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: w.path(&["wps:bodyPr", "a:spAutoFit"]).is_some() })));
             }
             return self.figure(w, (width, height), anchor, name, description);
         }
@@ -1054,6 +1094,11 @@ impl L<'_> {
             return self.figure(g, (width, height), anchor, name, description);
         }
         if gd.find("c:chart").is_some() || gd.attr("uri").is_some_and(|u| u.contains("chart")) {
+            if self.paint.is_some() {
+                let middle = self.painted_chart(gd, (width, height));
+                self.doc.warn(if middle.is_some() { "Los gráficos se guardan en RTF como imagen." } else { "Algún gráfico no se pudo guardar en RTF." });
+                return Some(Ins::Image(Image { middle: middle?, width, height, anchor, description, washout: false }));
+            }
             if let Some(c) = self.chart(gd, (width, height)) {
                 return Some(c.placed(width, height, anchor, description));
             }
@@ -1066,14 +1111,25 @@ impl L<'_> {
         None
     }
 
+    fn painted_chart(&mut self, gd: &E, size: (f32, f32)) -> Option<usize> {
+        let path = self.rels.get(gd.find("c:chart")?.attr("r:id")?).filter(|r| !r.external)?.target.clone();
+        self.read_theme();
+        let c = ooxml::chart::parts::chart_of(&mut self.q, &path, self.theme.as_ref()?)?;
+        let png = self.paint.as_mut()?(&c, size)?;
+        self.doc.media.push((format!("imagen{}.png", self.doc.media.len() + 1), png));
+        Some(self.doc.media.len() - 1)
+    }
     fn chart(&mut self, gd: &E, size: (f32, f32)) -> Option<Chart> {
         let r = self.rels.get(gd.find("c:chart")?.attr("r:id")?).filter(|r| !r.external)?;
         let path = r.target.clone();
+        self.read_theme();
+        super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size)
+    }
+    fn read_theme(&mut self) {
         if self.theme.is_none() {
             let t = self.theme_path.clone().and_then(|p| self.q.xml(&p).ok());
             self.theme = Some(t.map(|t| ooxml::theme::Theme::read(&t)).unwrap_or_default());
         }
-        super::charts::from_part(&mut self.q, &path, self.theme.as_ref()?, &mut self.charts, size)
     }
 
     fn vml(&mut self, p: &E) -> Option<Ins> {
@@ -1090,7 +1146,7 @@ impl L<'_> {
             let fields = std::mem::take(&mut self.fields);
             let blocks = self.blocks(t);
             self.fields = fields;
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: None, background: None, border: None, blocks })));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor: None, background: None, border: None, blocks, grows: false })));
         }
         let rid = shape.find("v:imagedata").and_then(|i| i.attr("r:id"))?;
         let middle = self.middle(rid)?;
@@ -1103,11 +1159,27 @@ impl L<'_> {
         let mut r = Table::default();
         let pr = t.child("w:tblPr");
         let mut bt: [Option<Option<Border>>; 6] = Default::default();
-        let mut fill = None;
-        if let Some(pr) = pr {
-            if let Some(b) = val(pr, "w:tblStyle").and_then(|s| self.table_styles.get(s)) {
-                bt = b.clone();
+        let chain = self.table_chain(pr.and_then(|p| val(p, "w:tblStyle")));
+        let look = table_styles::Look::read(pr.and_then(|p| p.child("w:tblLook")));
+        let mut margins = [None; 4];
+        for s in &chain {
+            for (a, b) in bt.iter_mut().zip(&s.borders) {
+                if b.is_some() {
+                    *a = b.clone();
+                }
             }
+            for (a, b) in margins.iter_mut().zip(s.margins) {
+                *a = b.or(*a);
+            }
+        }
+        if let Some(m) = pr.and_then(|p| p.child("w:tblCellMar")).map(table_styles::margins) {
+            for (a, b) in margins.iter_mut().zip(m) {
+                *a = b.or(*a);
+            }
+        }
+        let usual = [0., 0., 5.4, 5.4];
+        let fill = margins.iter().any(Option::is_some).then(|| [0, 1, 2, 3].map(|k| margins[k].unwrap_or(usual[k])));
+        if let Some(pr) = pr {
             if let Some(b) = pr.child("w:tblBorders") {
                 for (i, x) in table_borders(b).into_iter().enumerate() {
                     if x.is_some() {
@@ -1127,13 +1199,12 @@ impl L<'_> {
                 "right" | "end" => Align::Right,
                 _ => Align::Left,
             });
+            r.space = ["ro:above", "ro:below"].map(|k| pr.attr(k).and_then(tw).unwrap_or(0.).clamp(0., 1000.));
             r.indent = pr.child("w:tblInd").and_then(|i| i.attr("w:w")).and_then(tw).filter(|v| *v != 0.);
             r.background = pr.child("w:shd").and_then(|s| s.attr("w:fill")).filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
-            if let Some(m) = pr.child("w:tblCellMar") {
-                let v = |k: &str, k2: &str| m.child(k).or(m.child(k2)).and_then(|x| x.attr("w:w")).and_then(tw);
-                fill = Some([v("w:top", "w:top").unwrap_or(0.), v("w:bottom", "w:bottom").unwrap_or(0.), v("w:left", "w:start").unwrap_or(5.4), v("w:right", "w:end").unwrap_or(5.4)]);
-            }
-            if self.indent_of_text && self.tables == 1 && (pr.child("w:tblInd").is_some() || pr.child("w:tblStyle").is_some()) {
+            r.rtl = pr.child("w:bidiVisual").is_some_and(active);
+            let styled = pr.child("w:tblStyle").is_some() && chain.iter().any(|s| s.indented);
+            if self.indent_of_text && self.tables == 1 && (pr.child("w:tblInd").is_some() || styled) {
                 r.indent = Some(r.indent.unwrap_or(0.) - fill.map_or(5.4, |m| m[2])).filter(|v| v.abs() > 0.05);
             }
         }
@@ -1163,23 +1234,20 @@ impl L<'_> {
             let mut col = before as usize;
             for (j, c) in cells.into_iter().enumerate() {
                 let mut cell = Cell { fill, ..Default::default() };
+                let at = table_styles::Place { row: i, rows: n, cell: j, cells: m, column: col };
                 let pr = c.child("w:tcPr");
                 if let Some(pr) = pr {
                     cell.span = val(pr, "w:gridSpan").and_then(|v| v.parse().ok()).unwrap_or(1).clamp(1, 63);
                     if let Some(v) = pr.child("w:vMerge") {
                         cell.vmerge = if v.attr("w:val") == Some("restart") { VMerge::Start } else { VMerge::Continue };
                     }
-                    cell.background = pr.child("w:shd").and_then(|s| s.attr("w:fill")).filter(|f| f.len() == 6).map(|f| f.to_ascii_uppercase());
+                    cell.background = pr.child("w:shd").and_then(table_styles::shade);
                     cell.turn = match val(pr, "w:textDirection") {
                         Some("btLr" | "lr") => -1,
                         Some("tbRl" | "tbRlV" | "rl" | "rlV" | "tbLrV" | "lrV") => 1,
                         _ => 0,
                     };
-                    cell.valign = val(pr, "w:vAlign").map(|v| match v {
-                        "center" => CellVAlign::Center,
-                        "bottom" => CellVAlign::Bottom,
-                        _ => CellVAlign::Top,
-                    });
+                    cell.valign = val(pr, "w:vAlign").map(table_styles::vertical);
                     if let Some(m) = pr.child("w:tcMar") {
                         let b = fill.unwrap_or([0., 0., 5.4, 5.4]);
                         let v = |k: &str, k2: &str, d: f32| m.child(k).or(m.child(k2)).and_then(|x| x.attr("w:w")).and_then(tw).unwrap_or(d);
@@ -1194,8 +1262,9 @@ impl L<'_> {
                     if col == 0 { bt[2].clone() } else { bt[5].clone() },
                     if end { bt[3].clone() } else { bt[5].clone() },
                 ];
-                if let Some(tb) = pr.and_then(|p| p.child("w:tcBorders")) {
-                    let x = table_borders(tb);
+                let layer = self.cell_layer(&chain, look, at);
+                let own = pr.and_then(|p| p.child("w:tcBorders")).map(table_borders).unwrap_or_default();
+                for x in [&layer.borders, &own] {
                     for k in 0..4 {
                         if x[k].is_some() {
                             b[k] = x[k].clone();
@@ -1204,6 +1273,7 @@ impl L<'_> {
                 }
                 cell.borders = b;
                 cell.blocks = self.blocks(c);
+                self.dress(layer, &mut cell, pr.is_some_and(|p| p.child("w:shd").is_some()));
                 if cell.blocks.is_empty() {
                     cell.blocks.push(Block::P(Paragraph::default()));
                 }
@@ -1270,6 +1340,7 @@ fn vml_label(shape: &E, t: &E, style: &str, width: f32, height: f32) -> Label {
             fitting: if datum("z-index").is_some_and(|z| z.starts_with('-')) { Wrap::Behind } else { Wrap::InFront },
             side: WrapSide::Both,
             margin: [0.; 4],
+            depth: None,
         }
     });
     let watermark = shape.attr("id").is_some_and(|i| i.starts_with("PowerPlusWaterMarkObject"));
@@ -1348,9 +1419,21 @@ fn field_kind(instr: &str) -> Option<Field> {
     Some(match p.as_str() {
         "PAGE" => Field::Page,
         "NUMPAGES" | "SECTIONPAGES" => Field::Pages,
-        "DATE" => Field::Date,
-        "TIME" => Field::Hour,
+        "DATE" | "TIME" => {
+            let w = ooxml::word_fields::words(instr);
+            let picture = w.iter().position(|x| x == "\\@").and_then(|i| w.get(i + 1)).filter(|p| !p.is_empty()).cloned();
+            if p == "DATE" { Field::Date(picture) } else { Field::Hour(picture) }
+        }
         "TITLE" => Field::Title,
+        // Only the ones ODF has: the text of a heading, named by its level.
+        "STYLEREF" => {
+            let w = ooxml::word_fields::words(instr);
+            let level = w.get(1)?.parse().ok().filter(|n| (1..=9).contains(n))?;
+            if w.iter().skip(2).any(|x| x.starts_with('\\') && x != "\\*") {
+                return None;
+            }
+            Field::Chapter(level)
+        }
         "SUBJECT" => Field::Subject,
         "AUTHOR" | "LASTSAVEDBY" => Field::Author,
         "FILENAME" => Field::File,

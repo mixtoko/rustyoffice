@@ -9,6 +9,10 @@ const MAX_DEPTH: usize = 30;
 
 /// A text box as such: a rectangle without anything that a frame of ODF cannot have.
 pub(super) fn is_text_box(w: &E) -> bool {
+    // WordArt: the text is the drawing.
+    if w.path(&["wps:bodyPr", "a:prstTxWarp"]).is_some_and(|t| t.attr("prst").is_some_and(render::fontwork::is_warp)) {
+        return false;
+    }
     let Some(sp) = w.child("wps:spPr") else { return true };
     let plain_fill = sp.elems().all(|x| !matches!(x.n.as_str(), "a:gradFill" | "a:blipFill" | "a:pattFill" | "a:custGeom"));
     let rect = sp.child("a:prstGeom").is_none_or(|g| g.attr("prst") == Some("rect"));
@@ -64,7 +68,11 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<&'e E>, n: &mut u32, lost: &mut bool, dep
             if text.is_some() {
                 let mut body = e.child("wps:bodyPr").cloned().unwrap_or_default();
                 body.n = "a:bodyPr".into();
-                let sign = new("a:p", vec![H::E(new("a:r", vec![H::E(new("a:t", vec![H::T("x".into())]))]))]);
+                // A WordArt is painted as its letters are: the first that say how.
+                let warp = body.child("a:prstTxWarp").is_some();
+                let rpr = text.into_iter().flat_map(|t| t.children("w:p")).flat_map(|p| p.children("w:r")).filter_map(|r| r.child("w:rPr")).find(|r| r.child("w14:textFill").is_some() || r.child("w:color").is_some());
+                let paint = rpr.filter(|_| warp).map(crate::slides::fontwork::dml_of_word).unwrap_or_default();
+                let sign = new("a:p", vec![H::E(new("a:r", vec![H::E(new("a:rPr", paint)), H::E(new("a:t", vec![H::T("x".into())]))]))]);
                 r.h.push(H::E(new("p:txBody", vec![H::E(body), H::E(sign)])));
             }
             Some(r)
@@ -90,7 +98,7 @@ fn slide<'e>(e: &'e E, texts: &mut Vec<&'e E>, n: &mut u32, lost: &mut bool, dep
     }
 }
 
-impl L<'_> {
+impl L<'_, '_> {
     /// A shape or group: `e` is `wps:wsp` or `wpg:wgp`.
     pub(super) fn figure(&mut self, e: &E, size: (f32, f32), anchor: Option<Anchor>, name: &str, description: String) -> Option<Ins> {
         let (mut texts, mut n, mut lost) = (vec![], 0, false);

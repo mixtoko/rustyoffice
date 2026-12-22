@@ -19,6 +19,7 @@ cp "$ICONOS"/*.ico "$S/icons/"
 # Windows users open .txt files: same texts, with CRLF so Notepad shows them right.
 for f in LICENSE README.md; do sed 's/$/\r/' "$f" > "$S/${f%.md}.txt"; done
 cp crates/render/fonts/LICENSE-* "$S/licenses/"
+sed "s/\$/\\r/" THIRD-PARTY-LICENSES.txt > "$S/licenses/THIRD-PARTY-LICENSES.txt"
 (cd "$T" && 7z a -tzip -mx=9 -bso0 "$OUT/$P.zip" "$P")
 "$HOST" --package inno > tools/packaging/registry.iss
 ISCC=${ISCC:-"/c/Program Files (x86)/Inno Setup 6/ISCC.exe"}

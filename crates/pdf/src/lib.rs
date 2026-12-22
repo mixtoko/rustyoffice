@@ -2,13 +2,19 @@
 mod archive;
 mod options;
 mod fonts;
+pub mod tags;
+pub mod forms;
+pub use tags::{Structure, Role};
+pub use forms::{FormField, FieldKind};
 pub use encryption::pdf as lock;
 pub use options::{Quality, Images, Bookmark, Note, Options};
 use render::{Figure, Command, Dash, Paint};
-use layout::Page;
+use layout::{Page, PageList};
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::Write;
-use std::io::{Cursor, Write as _};
+use std::io::Write as _;
+#[cfg(test)]
+use std::io::Cursor;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 use fonts::Font;
@@ -194,11 +200,17 @@ struct State<'a> {
     pages: Vec<(usize, f32)>,
     fonts: Vec<Font>,
     by_key: HashMap<u64, usize>,
-    images: HashMap<ImageKey, Option<(usize, bool)>>,
+    /// By the address of its data, which is kept so that no other image can take it.
+    images: HashMap<ImageKey, (Arc<Vec<u8>>, Option<(usize, bool)>)>,
     /// Fonts of the metafiles, if there are any.
     metafile_fonts: Option<Box<render::Fonts>>,
     /// For an archive, how the notes look.
     note_drawing: Option<usize>,
+    /// Tagged PDF: the structure and what goes in it.
+    tagger: Option<tags::Tagger>,
+    /// Form fields: the font they are typed in, and their objects.
+    helv: Option<usize>,
+    fields: Vec<usize>,
 }
 
 fn rgb(c: u32) -> String {
@@ -244,23 +256,31 @@ pub fn create(page_list: &[Page], title: &str, cancel: &AtomicBool) -> Option<Ve
 
 /// Like `create`, with bookmarks, metadata and whatever else is chosen.
 pub fn create_with(page_list: &[Page], op: &Options, cancel: &AtomicBool) -> Option<Vec<u8>> {
+    create_from(&page_list, op, cancel)
+}
+
+/// Like `create_with`, with pages that may be made as they are asked for: each one is asked for
+/// once, in order, and dropped when it is written.
+pub fn create_from(page_list: &dyn PageList, op: &Options, cancel: &AtomicBool) -> Option<Vec<u8>> {
     // An encrypted file is never an archive one: the standard forbids it.
     let archive = op.archive && op.lock.is_none();
     let w = Writer { o: b"%PDF-1.7\n%\xE2\xE3\xCF\xD3\n".to_vec(), positions: vec![], grey: op.grey, lock: op.lock.clone(), failed: false };
-    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: HashMap::new(), images: HashMap::new(), note_drawing: None, metafile_fonts: None };
+    let tagger = op.tags.as_ref().map(|s| tags::Tagger::new((**s).clone(), page_list.len()));
+    let mut e = State { w, op, pages: vec![], fonts: vec![], by_key: HashMap::new(), images: HashMap::new(), note_drawing: None, metafile_fonts: None, tagger, helv: None, fields: vec![] };
     let catalog = e.w.reserve();
     let root = e.w.reserve();
     if archive {
         e.note_drawing = Some(archive::note_drawing(&mut e.w));
     }
-    e.pages = page_list.iter().map(|p| (e.w.reserve(), p.height)).collect();
-    for (i, p) in page_list.iter().enumerate() {
+    e.pages = (0..page_list.len()).map(|i| (e.w.reserve(), page_list.size(i).map_or(0., |s| s.1))).collect();
+    for i in 0..page_list.len() {
         if cancel.load(Relaxed) {
             return None;
         }
-        e.page(p, i, root);
+        let p = page_list.page(i).unwrap_or_default();
+        e.page(&p, i, root);
     }
-    let State { mut w, mut fonts, pages, .. } = e;
+    let State { mut w, mut fonts, pages, mut tagger, helv, fields, .. } = e;
     fonts.iter_mut().for_each(|f| f.write(&mut w));
     let list: String = pages.iter().map(|h| format!("{} 0 R ", h.0)).collect();
     w.set(root, &format!("<</Type/Pages/Count {}/Kids[{list}]>>", pages.len()));
@@ -268,7 +288,25 @@ pub fn create_with(page_list: &[Page], op: &Options, cancel: &AtomicBool) -> Opt
         Some(i) => format!("/Outlines {i} 0 R/PageMode/UseOutlines"),
         None => String::new(),
     };
-    let mut more = if archive { archive::catalog(&mut w, op) } else { String::new() };
+    let tagged = tagger.is_some();
+    let mut lang = "es-ES".to_string();
+    let mut more = String::new();
+    if let Some(t) = &mut tagger {
+        let root = t.finish(&mut w, &pages);
+        let _ = write!(more, "/StructTreeRoot {root} 0 R/MarkInfo<</Marked true>>");
+        if !t.lang().is_empty() {
+            lang = t.lang().to_string();
+        }
+    }
+    // PDF/UA is only claimed when every figure says what it shows.
+    let ua = tagger.as_ref().is_some_and(|t| !t.missing_alt);
+    if archive || tagged {
+        more += &archive::catalog(&mut w, op, archive, ua);
+    }
+    if let Some(h) = helv.filter(|_| !fields.is_empty()) {
+        let list: String = fields.iter().map(|i| format!("{i} 0 R ")).collect();
+        let _ = write!(more, "/AcroForm<</Fields[{}]/DR<</Font<</Helv {h} 0 R>>>>/DA(/Helv 0 Tf 0 g)>>", list.trim_end());
+    }
     let mut trailer = String::new();
     if let Some(k) = &op.lock {
         // AES-256 with this kind of key came to PDF 1.7 as an extension.
@@ -281,7 +319,8 @@ pub fn create_with(page_list: &[Page], op: &Options, cancel: &AtomicBool) -> Opt
         let id = archive::identifier(&w.positions, op);
         let _ = write!(trailer, "/ID[<{id}><{id}>]");
     }
-    w.set(catalog, &format!("<</Type/Catalog/Pages {root} 0 R{index}{more}/Lang(es-ES)/ViewerPreferences<</DisplayDocTitle true>>>>"));
+    let lang: String = lang.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').take(35).collect();
+    w.set(catalog, &format!("<</Type/Catalog/Pages {root} 0 R{index}{more}/Lang({lang})/ViewerPreferences<</DisplayDocTitle true>>>>"));
     let info = w.object(&options::info(op));
     let end = w.o.len();
     let _ = write!(w.o, "xref\n0 {}\n0000000000 65535 f \n", w.positions.len() + 1);
@@ -318,7 +357,20 @@ impl State<'_> {
         };
         // Metafiles go as vectors.
         let expanded = render::metafile::expand(&p.commands, &mut self.metafile_fonts);
+        let mut tagger = self.tagger.take();
+        let mut marks = tagger.as_ref().map(|t| t.begin_page(p, num));
+        let mut only_screen = false;
         for o in expanded.as_ref().unwrap_or(&p.commands) {
+            if let Command::ScreenOnly(on) = o {
+                only_screen = *on;
+            }
+            if only_screen {
+                continue;
+            }
+            if let (Some(t), Some(m)) = (&mut tagger, &mut marks) {
+                let tag = t.tag_of(o, p, m, self.op.links);
+                t.switch(&mut self.w, m, tag, &mut s);
+            }
             match o {
                 Command::Rect { x, y, w, h: a, color } => {
                     fill(&mut s, &mut col, *color);
@@ -340,7 +392,7 @@ impl State<'_> {
                     let rule = match dash {
                         Dash::Solid => None,
                         Dash::Points => Some(g.max(1.)),
-                        Dash::Dashed => Some(g * 3.),
+                        Dash::Dashed | Dash::Pattern(_) => Some(g * 3.),
                     };
                     if let Some(r) = rule {
                         s.push('[');
@@ -397,6 +449,7 @@ impl State<'_> {
                     digits(&mut s, &[*x, h - y - a, w.max(0.), a.max(0.)]);
                     s.push_str("re W n\n");
                 }
+                Command::ScreenOnly(_) => {}
                 Command::EndClip => {
                     if let Some(c) = stack.pop() {
                         col = c;
@@ -404,6 +457,9 @@ impl State<'_> {
                     }
                 }
             }
+        }
+        if let (Some(t), Some(m)) = (&mut tagger, marks.take()) {
+            t.end_page(&mut self.w, m, &mut s);
         }
         stack.iter().for_each(|_| s += "Q\n");
         let content = self.w.stream("", s.as_bytes());
@@ -413,29 +469,71 @@ impl State<'_> {
             Some(i) => ("/F 4", Some(i)),
             None => ("", None),
         };
-        for l in p.links.iter().filter(|_| self.op.links) {
-            let [x, y, w, a] = l.bbox;
-            let action = if ooxml::is_safe_link(&l.target) {
+        let action = |l: &layout::PageLink| {
+            if ooxml::is_safe_link(&l.target) {
                 // The address only carries the characters it allows.
                 let d: String = l.target.bytes().map(|b| if b.is_ascii_graphic() && !b"()\\<>".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect();
-                format!("/A<</S/URI/URI({d})>>")
+                Some(format!("/A<</S/URI/URI({d})>>"))
             } else {
-                match self.op.targets.get(&*l.target).and_then(|d| options::target(&self.pages, d.0, d.1)) {
-                    Some(d) => format!("/Dest{d}"),
-                    None => continue,
+                self.op.targets.get(&*l.target).and_then(|d| options::target(&self.pages, d.0, d.1)).map(|d| format!("/Dest{d}"))
+            }
+        };
+        if let Some(t) = &mut tagger {
+            // Each annotation is an object of its own, which its element points to.
+            for (i, l) in p.links.iter().enumerate().filter(|_| self.op.links) {
+                let [x, y, w, a] = l.bbox;
+                let Some(action) = action(l) else { continue };
+                let node = t.link(num, i, 0);
+                let id = self.w.reserve();
+                let sp = t.annotation(&mut self.w, id, num, node);
+                let what: String = l.target.trim_start_matches('#').chars().take(500).collect();
+                self.w.set(id, &format!("<</Type/Annot/Subtype/Link/Border[0 0 0]{print}/Rect[{} {} {} {}]{action}/Contents {}/StructParent {sp}>>", n(x), n(h - y - a), n(x + w), n(h - y), string(&what)));
+                let _ = write!(links, "{id} 0 R ");
+            }
+            for c in self.op.notes.iter().filter(|c| c.page == num).take(500) {
+                let node = t.element(Role::Annot, 0);
+                let id = self.w.reserve();
+                let sp = t.annotation(&mut self.w, id, num, node);
+                let d = options::note(c.bbox, &c.text, h, drawn);
+                self.w.set(id, &format!("{}/StructParent {sp}>>", d.strip_suffix(">>").unwrap_or(&d)));
+                let _ = write!(links, "{id} 0 R ");
+            }
+        } else {
+            for l in p.links.iter().filter(|_| self.op.links) {
+                let [x, y, w, a] = l.bbox;
+                let Some(action) = action(l) else { continue };
+                let _ = write!(links, "<</Type/Annot/Subtype/Link/Border[0 0 0]{print}/Rect[{} {} {} {}]{action}>>", n(x), n(h - y - a), n(x + w), n(h - y));
+            }
+            for c in self.op.notes.iter().filter(|c| c.page == num).take(500) {
+                links += &options::note(c.bbox, &c.text, h, drawn);
+            }
+        }
+        // Form fields; not in an archive, whose fonts must all be embedded.
+        if self.note_drawing.is_none() {
+            for f in self.op.forms.iter().filter(|f| f.page == num) {
+                let helv = *self.helv.get_or_insert_with(|| forms::helvetica(&mut self.w));
+                let id = self.w.reserve();
+                let mut d = forms::widget(&mut self.w, f, h, self.pages[num].0, helv);
+                if let Some(t) = &mut tagger {
+                    let up = t.node_of_paragraph(f.paragraph).unwrap_or(0);
+                    let node = t.element(Role::Form, up);
+                    let sp = t.annotation(&mut self.w, id, num, node);
+                    let _ = write!(d, "/StructParent {sp}");
                 }
-            };
-            let _ = write!(links, "<</Type/Annot/Subtype/Link/Border[0 0 0]{print}/Rect[{} {} {} {}]{action}>>", n(x), n(h - y - a), n(x + w), n(h - y));
+                d.push_str(">>");
+                self.w.set(id, &d);
+                self.fields.push(id);
+                let _ = write!(links, "{id} 0 R ");
+            }
         }
-        for c in self.op.notes.iter().filter(|c| c.page == num).take(500) {
-            links += &options::note(c.bbox, &c.text, h, drawn);
-        }
+        let tags = if tagger.is_some() { format!("/StructParents {num}/Tabs/S") } else { String::new() };
+        self.tagger = tagger;
         let f: String = letters.iter().map(|(k, v)| format!("/{k} {v} 0 R")).collect();
         let g: String = overlays.iter().map(|(k, v)| format!("/V{k}<</ca {0}/CA {0}>>", n(*v))).collect();
         let sh: String = shadows.iter().map(|i| format!("/S{i} {i} 0 R")).collect();
         let i: String = drawings.keys().map(|i| format!("/I{i} {i} 0 R")).collect();
         self.w.set(self.pages[num].0, &format!(
-            "<</Type/Page/Parent {root} 0 R/MediaBox[0 0 {} {}]/Contents {content} 0 R/Resources<</Font<<{f}>>/ExtGState<<{g}>>/XObject<<{i}>>/Shading<<{sh}>>>>/Annots[{links}]>>",
+            "<</Type/Page/Parent {root} 0 R/MediaBox[0 0 {} {}]/Contents {content} 0 R/Resources<</Font<<{f}>>/ExtGState<<{g}>>/XObject<<{i}>>/Shading<<{sh}>>>>/Annots[{links}]{tags}>>",
             n(p.width), n(h)
         ));
     }
@@ -529,6 +627,7 @@ impl State<'_> {
                 Dash::Solid => String::new(),
                 Dash::Points => format!("[{}] 0 d ", n(g2)),
                 Dash::Dashed => format!("[{} {}] 0 d ", n(g2 * 4.), n(g2 * 3.)),
+                Dash::Pattern(v) => format!("[{}] 0 d ", v.iter().map(|k| n(g2 * *k as f32)).collect::<Vec<_>>().join(" ")),
             };
             paint_at(s, t.color, true, self.w.grey);
             let _ = write!(s, " {} w {rule}", n(g2));
@@ -566,6 +665,11 @@ impl State<'_> {
             return;
         }
         let (sn, cs) = rotation.to_radians().sin_cos();
+        // Right-to-left glyphs go in visual order, which readers put back. But letters share
+        // glyphs (Arabic dots are often one of their own): those that would be read as another
+        // letter say theirs.
+        let rtl = render::bidi::has_rtl(&shape.text);
+        let mut span = false;
         s.push_str("BT ");
         // Font, group, height and expected advance of the open run.
         let mut open_call: Option<(usize, usize, f32, f32)> = None;
@@ -588,12 +692,40 @@ impl State<'_> {
             };
             // What it spans up to the next glyph of another character.
             let a = g.byte as usize;
-            let repeated = i > 0 && shape.glyphs[i - 1].byte == g.byte;
+            let repeated = if rtl {
+                // The letter is its widest glyph, and what goes with it (dots, points) says
+                // nothing: readers measure the letter by the glyph that says it.
+                let from = shape.glyphs[..i].iter().rposition(|q| q.byte != g.byte).map_or(0, |k| k + 1);
+                let mut base = from;
+                for (k, q) in shape.glyphs.iter().enumerate().skip(from).take_while(|(_, q)| q.byte == g.byte) {
+                    if q.advance > shape.glyphs[base].advance {
+                        base = k;
+                    }
+                }
+                base != i
+            } else {
+                i > 0 && shape.glyphs[i - 1].byte == g.byte
+            };
             let b = starts.get(starts.partition_point(|o| *o <= g.byte)).map_or(shape.text.len(), |o| *o as usize);
             let t = if repeated { "" } else { shape.text.get(a..b).unwrap_or("") };
             let fu = &mut self.fonts[k];
             let (group, code) = fu.use_glyphs(g.id, t, &mut self.w);
             let width = fu.width(g.id);
+            if rtl {
+                let own = fu.says(g.id) != t || t.is_empty();
+                if own || span {
+                    if open_call.take().is_some() {
+                        s.push_str(">]TJ ");
+                    }
+                    if span {
+                        s.push_str("EMC ");
+                    }
+                    if own {
+                        let _ = write!(s, "/Span<</ActualText {}>>BDC ", string(t));
+                    }
+                    span = own;
+                }
+            }
             match &mut open_call {
                 Some((f, q, height, end)) if (*f, *q) == (k, group) && *height == g.y => {
                     let d = ((*end - g.x) * 1000.).round();
@@ -642,7 +774,7 @@ impl State<'_> {
                 }
             }
         }
-        s.push_str(">]TJ ET\n");
+        s.push_str(if span { ">]TJ EMC ET\n" } else { ">]TJ ET\n" });
     }
     /// Object of the image, and whether it is embedded whole.
     fn image(&mut self, d: &Arc<Vec<u8>>, r: [f32; 4], w: f32, h: f32) -> Option<(usize, bool)> {
@@ -652,25 +784,23 @@ impl State<'_> {
         let as_is = jpeg && self.op.images.quality == Quality::Lossless && !self.w.grey;
         let k = if as_is { (Arc::as_ptr(d) as usize, [0; 4], 0, 0) } else { (Arc::as_ptr(d) as usize, r.map(f32::to_bits), pw, ph) };
         if let Some(i) = self.images.get(&k) {
-            return *i;
+            return i.1;
         }
         // A JPEG that is not oversized is not recompressed: it would lose quality for nothing.
         let fits = || render::canvas::image_dims(d).is_some_and(|(iw, ih)| iw as f32 * (1. - r[0] - r[2]) <= pw as f32 * 1.1 && ih as f32 * (1. - r[1] - r[3]) <= ph as f32 * 1.1);
         let direct = as_is || jpeg && fits();
         let i = self.new_image(d, r, pw, ph, direct);
-        self.images.insert(k, i);
+        self.images.insert(k, (d.clone(), i));
         i
     }
     fn new_image(&mut self, d: &[u8], r: [f32; 4], pw: u32, ph: u32, direct: bool) -> Option<(usize, bool)> {
-        use image::{DynamicImage, ExtendedColorType as C, ImageDecoder};
+        use image::{DynamicImage, ExtendedColorType as C};
         let (iw, ih) = render::canvas::image_dims(d)?;
         if iw == 0 || ih == 0 || iw as u64 * ih as u64 > 100_000_000 {
             return None;
         }
-        let reader = || image::ImageReader::new(Cursor::new(d)).with_guessed_format().ok();
         if direct {
-            let dec = reader()?.into_decoder().ok()?;
-            let space = match dec.original_color_type() {
+            let space = match render::image_read::color_type(d)? {
                 // A print JPEG (CMYK) is shown as RGB, but it is not RGB inside.
                 _ if !matches!(jpeg_components(d), Some(1 | 3)) => None,
                 C::Rgb8 if self.w.grey => None,
@@ -682,11 +812,7 @@ impl State<'_> {
                 return Some((self.w.finish_stream(&format!("/Type/XObject/Subtype/Image/Width {iw}/Height {ih}/BitsPerComponent 8/ColorSpace/{e}/Filter/DCTDecode"), d), true));
             }
         }
-        let mut l = reader()?;
-        let mut lim = image::Limits::default();
-        lim.max_alloc = Some(512 << 20);
-        l.limits(lim);
-        let im = l.decode().ok()?;
+        let im = render::image_read::decode(d)?;
         let quality = match self.op.images.quality {
             Quality::Jpeg(q) => Some(q),
             // A photo that has to be made grey would be huge without loss.
@@ -731,6 +857,8 @@ fn jpeg_components(d: &[u8]) -> Option<u8> {
 mod options_tests;
 #[cfg(test)]
 mod lock_tests;
+#[cfg(test)]
+mod tags_tests;
 #[cfg(test)]
 mod tests {
     #[test]

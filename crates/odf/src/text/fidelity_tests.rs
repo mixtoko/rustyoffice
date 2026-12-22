@@ -167,3 +167,245 @@ fn turned_text_goes_and_comes_back() {
         assert_eq!(x.matches(k).count(), 1, "{k} {x}");
     }
 }
+
+/// What a letter template shows when LibreOffice opens it: the sender comes from the user's
+/// settings, and the fixed date of the template is the date it is opened.
+#[test]
+fn templates_show_todays_date_and_no_stale_sender() {
+    let body = r#"<text:p><text:sender-firstname>Someone</text:sender-firstname>, <text:sender-city text:fixed="true">Kept</text:sender-city></text:p><text:p><text:date text:fixed="true">1/1/2000</text:date></text:p>"#;
+    let b = odt("", "", body, "");
+    let p = |b: &[u8]| {
+        let d = open(&to_docx(b).unwrap().bytes);
+        let v: Vec<_> = d.sections.iter().flat_map(|s| s.blocks.iter()).filter_map(|x| if let document::Block::Paragraph(p) = x { Some(p.clone()) } else { None }).collect();
+        (v[0].text(), v[1].chunks.iter().any(|t| matches!(t.content, RunContent::Field(_))), v[1].text())
+    };
+    let (sender, live, date) = p(&b);
+    assert_eq!(sender, ", Kept");
+    // In a document the fixed date stays.
+    assert!(!live && date.contains("1/1/2000"));
+    let mut q = ooxml::Package::from_bytes(b).unwrap();
+    q.set("mimetype", b"application/vnd.oasis.opendocument.text-template".to_vec());
+    let (_, live, _) = p(&q.write().unwrap());
+    assert!(live);
+}
+
+/// A page break before a table, which Word keeps in the first paragraph of the table.
+#[test]
+fn a_page_break_before_a_table_survives_both_ways() {
+    let autos = r#"<style:style style:name="Tb" style:family="table"><style:table-properties style:width="10cm" fo:break-before="page"/></style:style>"#;
+    let body = r#"<text:p>Antes</text:p><table:table table:style-name="Tb"><table:table-column/><table:table-row><table:table-cell><text:p>Celda</text:p></table:table-cell></table:table-row></table:table>"#;
+    let x = to_docx(&odt("", autos, body, "")).unwrap().bytes;
+    let d = open(&x);
+    let Some(document::Block::Table(t)) = d.sections[0].blocks.get(1) else { panic!() };
+    let Some(document::Block::Paragraph(p)) = t.rows[0].cells[0].blocks.first() else { panic!() };
+    assert!(p.prop.page_break_before);
+    // And back to ODT, on the table, where LibreOffice looks for it.
+    let o = from_docx(&x).unwrap().bytes;
+    assert!(part(&o, "content.xml").contains("fo:break-before=\"page\""));
+}
+
+/// A date field keeps the format of its ODF style, in Word's picture and back.
+#[test]
+fn date_fields_keep_their_format() {
+    let autos = r#"<number:date-style style:name="N9"><number:month number:textual="true" number:style="long"/><number:text/><number:day/><number:text>, </number:text><number:year number:style="long"/></number:date-style>"#;
+    let body = r#"<text:p><text:date style:data-style-name="N9">December 22, 2026</text:date></text:p>"#;
+    let x = to_docx(&odt("", autos, body, "")).unwrap().bytes;
+    assert!(part(&x, "word/document.xml").contains(r#"DATE \@ &quot;MMMM d, yyyy&quot;"#), "{}", part(&x, "word/document.xml"));
+    let d = open(&x);
+    let f = d.sections[0].blocks.iter().find_map(|b| match b {
+        document::Block::Paragraph(p) => p.chunks.iter().find_map(|t| if let RunContent::Field(f) = &t.content { Some(f.kind.clone()) } else { None }),
+        _ => None,
+    });
+    assert_eq!(f, Some(document::fields::LiveField::Date { picture: Some("MMMM d, yyyy".into()), time: false }));
+    let o = part(&from_docx(&x).unwrap().bytes, "content.xml");
+    assert!(o.contains(r#"<number:month number:textual="true" number:style="long"/><number:text> </number:text><number:day/><number:text>, </number:text><number:year number:style="long"/>"#), "{o}");
+}
+
+/// LibreOffice puts the endnotes of its own texts on a page of their own, unless the text says
+/// `ContinuousEndnotes` (as those from Word do).
+#[test]
+fn endnotes_apart_unless_continuous() {
+    let body = r#"<text:p>a<text:note text:id="n" text:note-class="endnote"><text:note-citation>i</text:note-citation><text:note-body><text:p>nota</text:p></text:note-body></text:note></text:p>"#;
+    for (continuous, apart) in [(None, true), (Some(true), false), (Some(false), true)] {
+        let mut q = ooxml::Package::from_bytes(odt("", "", body, "")).unwrap();
+        if let Some(c) = continuous {
+            q.set("settings.xml", format!(r#"<office:document-settings xmlns:office="o" xmlns:config="c"><config:config-item config:name="ContinuousEndnotes" config:type="boolean">{c}</config:config-item></office:document-settings>"#).into_bytes());
+        }
+        let x = to_docx(&q.write().unwrap()).unwrap().bytes;
+        assert_eq!(open(&x).endnotes_apart, apart, "{continuous:?}");
+        // And so it is saved again in ODT.
+        let s = part(&from_docx(&x).unwrap().bytes, "settings.xml");
+        assert_eq!(s.contains(r#""ContinuousEndnotes" config:type="boolean">true<"#), !apart, "{continuous:?}");
+    }
+}
+
+/// Two frames on the page, one after the other: the second does not take in the first.
+#[test]
+fn frames_on_the_page_stay_apart() {
+    let frame = |name: &str, y: &str, text: &str| format!(r#"<draw:frame draw:name="{name}" text:anchor-type="page" text:anchor-page-number="1" svg:x="2cm" svg:y="{y}" svg:width="10cm"><draw:text-box fo:min-height="1cm"><text:p>{text}</text:p></draw:text-box></draw:frame>"#);
+    let body = format!("{}{}<text:p>Cuerpo</text:p>", frame("A", "2cm", "Primero"), frame("B", "5cm", "Segundo"));
+    let x = to_docx(&odt("", "", &body, "")).unwrap().bytes;
+    let all: String = ooxml::Package::from_bytes(x.clone()).unwrap().names().filter(|n| n.starts_with("word/") && n.ends_with(".xml")).map(String::from).collect::<Vec<_>>().iter().map(|n| part(&x, n)).collect();
+    let boxes: Vec<&str> = all.split("<w:txbxContent>").skip(1).collect();
+    assert_eq!(boxes.len(), 2, "{all}");
+    // Neither box holds the other.
+    assert!(boxes.iter().all(|b| b[..b.find("</w:txbxContent>").unwrap()].matches("Primero").count() + b[..b.find("</w:txbxContent>").unwrap()].matches("Segundo").count() == 1));
+}
+
+/// LibreOffice shows the text of a placeholder on screen and leaves its gap when it prints.
+#[test]
+fn placeholders_are_for_the_screen_and_survive() {
+    let b = odt("", "", r#"<text:p>Dear <text:placeholder text:placeholder-type="text" text:description="Who &amp; co">&lt;name&gt;</text:placeholder>, hello</text:p>"#, "");
+    let docx = to_docx(&b).unwrap().bytes;
+    let d = open(&docx);
+    let mut v = vec![];
+    document::paragraphs(&d.sections[0].blocks, &mut |p| v.extend(p.chunks.iter().map(|c| (c.prop.screen_only, format!("{:?}", c.content)))));
+    assert_eq!(v.iter().filter(|c| c.0).count(), 1, "{v:?}");
+    assert!(v.iter().any(|c| c.0 && c.1.contains("<name>")), "{v:?}");
+    let back = part(&from_docx(&docx).unwrap().bytes, "content.xml");
+    assert!(back.contains(r#"<text:placeholder text:placeholder-type="text" text:description="Who &amp; co">&lt;name&gt;</text:placeholder>"#), "{back}");
+}
+
+/// The "click here" of Word's templates has its text in the instruction, without a result.
+#[test]
+fn macro_buttons_show_their_text() {
+    let mut q = ooxml::Package::from_bytes(to_docx(&odt("", "", "<text:p>x</text:p>", "")).unwrap().bytes).unwrap();
+    let x = part(&q.write().unwrap(), "word/document.xml");
+    let i = x.find("<w:p>").or_else(|| x.find("<w:p ")).unwrap();
+    let extra = r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> MACROBUTTON NoMacro [Click here] </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#;
+    q.set("word/document.xml", format!("{}{extra}{}", &x[..i], &x[i..]).into_bytes());
+    let b = q.write().unwrap();
+    let mut s = String::new();
+    document::paragraphs(&open(&b).sections[0].blocks, &mut |p| s += &p.text());
+    assert!(s.starts_with("[Click here]"), "{s}");
+    assert!(part(&from_docx(&b).unwrap().bytes, "content.xml").contains("[Click here]"));
+}
+
+/// Three equal columns were written adding up to 65536, which closes LibreOffice.
+#[test]
+fn relative_column_widths_add_up_to_what_libreoffice_can_hold() {
+    for n in 2..9usize {
+        for w in [100f32, 163.4, 241.93, 77.7] {
+            let p = super::model::Page { col_widths: (0..n).map(|i| (w, if i + 1 == n { 0. } else { 22.7 })).collect(), ..Default::default() };
+            let x = typography::odt_columns_xml(&p);
+            let v: Vec<u32> = x.split("rel-width=\"").skip(1).map(|r| r.split('*').next().unwrap().parse().unwrap()).collect();
+            assert!(v.len() == n && v.iter().sum::<u32>() == 65535 && v.iter().all(|r| *r > 0), "{v:?}");
+        }
+    }
+}
+
+/// A table as wide as a share of the text, whose columns only say their proportion.
+#[test]
+fn columns_with_only_a_proportion_keep_it() {
+    let auto = r#"<style:style style:name="T" style:family="table"><style:table-properties style:rel-width="50%"/></style:style><style:style style:name="T.A" style:family="table-column"><style:table-column-properties style:rel-column-width="100*"/></style:style><style:style style:name="T.B" style:family="table-column"><style:table-column-properties style:rel-column-width="300*"/></style:style>"#;
+    let body = r#"<table:table table:style-name="T"><table:table-column table:style-name="T.A"/><table:table-column table:style-name="T.B"/><table:table-row><table:table-cell><text:p>a</text:p></table:table-cell><table:table-cell><text:p>b</text:p></table:table-cell></table:table-row></table:table>"#;
+    let d = open(&to_docx(&odt(auto, "", body, "")).unwrap().bytes);
+    let s = &d.sections[0];
+    let t = s.blocks.iter().find_map(|b| if let document::Block::Table(t) = b { Some(t) } else { None }).unwrap();
+    let text = s.width - s.margin[1] - s.margin[3];
+    assert!((t.grid[1] / t.grid[0] - 3.).abs() < 0.02 && (t.grid.iter().sum::<f32>() - text / 2.).abs() < 2., "{:?} {text}", t.grid);
+}
+
+/// The heading of the page in a header, there and back.
+#[test]
+fn chapter_fields_survive() {
+    let p = r#"<text:p>x<text:chapter text:display="name" text:outline-level="1">One</text:chapter></text:p>"#;
+    let x = to_docx(&odt("", "", p, "")).unwrap().bytes;
+    let d = open(&x);
+    assert!(d.shows_headings);
+    let back = from_docx(&x).unwrap().bytes;
+    let mut q = ooxml::Package::from_bytes(back).unwrap();
+    let c = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+    assert!(c.contains(r#"<text:chapter text:display="name" text:outline-level="1">One</text:chapter>"#), "{c}");
+}
+
+/// A contract: the clauses under each heading are in the list of the headings, whose numbers have
+/// their own format. The list was written only as the numbering of the outline, so the clauses
+/// were left with bullets, and the numbers with the format of the text.
+#[test]
+fn clauses_numbered_with_their_headings_stay_so() {
+    let label = r#"<style:style style:name="L" style:family="text"><style:text-properties fo:font-weight="bold" fo:text-transform="uppercase"/></style:style>"#;
+    let levels = r#"<text:list-level-style-number text:level="1" text:style-name="L" style:num-prefix="Clause " style:num-suffix="." style:num-format="1"/><text:list-level-style-number text:level="2" style:num-format="1" text:display-levels="2"/>"#;
+    let styles = format!(r#"{label}<text:list-style style:name="N">{levels}</text:list-style><style:style style:name="H1" style:family="paragraph" style:default-outline-level="1" style:list-style-name="N"/><style:style style:name="C2" style:family="paragraph" style:parent-style-name="Standard" style:list-style-name="N" style:list-level="2"/>"#);
+    let body = r#"<text:list text:style-name="N"><text:list-item><text:h text:style-name="H1" text:outline-level="1">One</text:h><text:list><text:list-item><text:p text:style-name="C2">a</text:p></text:list-item></text:list></text:list-item></text:list>"#;
+    let mut b = to_docx(&odt(&styles, "", body, "")).unwrap().bytes;
+    for _ in 0..2 {
+        let d = open(&b);
+        let v: Vec<_> = d.sections[0].blocks.iter().filter_map(|b| if let document::Block::Paragraph(p) = b { p.mark.as_ref() } else { None }).collect();
+        assert_eq!(v.iter().map(|m| (m.text.as_str(), m.prop.bold, m.prop.caps)).collect::<Vec<_>>(), [("Clause 1.", true, true), ("1.1", false, false)]);
+        let o = from_docx(&b).unwrap().bytes;
+        let s = part(&o, "styles.xml");
+        let c = part(&o, "content.xml");
+        let list = c.split("<text:list ").nth(1).unwrap().split("text:style-name=\"").nth(1).unwrap().split('"').next().unwrap();
+        assert!(s.contains(&format!("<text:list-style style:name=\"{list}\">")) && s.contains("style:list-level=\"2\""), "{s}");
+        assert_eq!(s.matches("style:name=\"Number_5f_label_5f_").count(), 1, "{s}");
+        b = to_docx(&o).unwrap().bytes;
+    }
+}
+
+/// The room above and below a table, there and back.
+#[test]
+fn the_room_around_a_table_survives() {
+    let auto = r#"<style:style style:name="T" style:family="table"><style:table-properties style:width="8cm" table:align="center" fo:margin-top="6pt" fo:margin-bottom="9pt"/></style:style>"#;
+    let body = r#"<text:p>x</text:p><table:table table:style-name="T"><table:table-column/><table:table-row><table:table-cell><text:p>a</text:p></table:table-cell></table:table-row></table:table>"#;
+    let b = to_docx(&odt("", auto, body, "")).unwrap().bytes;
+    let space = open(&b).sections[0].blocks.iter().find_map(|b| if let document::Block::Table(t) = b { Some(t.space) } else { None });
+    assert_eq!(space, Some([6., 9.]));
+    let c = part(&from_docx(&b).unwrap().bytes, "content.xml");
+    assert!(c.contains("fo:margin-top=\"6pt\" fo:margin-bottom=\"9pt\""), "{c}");
+}
+
+/// A flat file that says nothing of kerning has it, and one in a package does not.
+#[test]
+fn flat_documents_kern_their_letters() {
+    let ns = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0""#;
+    let flat = |more: &str| format!(r#"<office:document {ns} office:mimetype="application/vnd.oasis.opendocument.text"><office:styles><style:default-style style:family="paragraph"><style:text-properties fo:font-size="12pt"{more}/></style:default-style></office:styles><office:body><office:text><text:p>AVA</text:p></office:text></office:body></office:document>"#);
+    let kerned = |b: &[u8]| part(&from_docx(&to_docx(b).unwrap().bytes).unwrap().bytes, "styles.xml").contains("style:letter-kerning=\"true\"");
+    assert!(kerned(flat("").as_bytes()) && !kerned(flat(" style:letter-kerning=\"false\"").as_bytes()));
+    assert!(!kerned(&odt("", "", "<text:p>AVA</text:p>", "")));
+}
+
+/// A table with a width of its own and a share of the text: the share wins, as in LibreOffice.
+#[test]
+fn the_share_of_the_text_goes_before_the_width() {
+    let auto = r#"<style:style style:name="T" style:family="table"><style:table-properties style:width="40cm" style:rel-width="50%" table:align="right"/></style:style><style:style style:name="T.A" style:family="table-column"><style:table-column-properties style:column-width="10cm"/></style:style><style:style style:name="T.B" style:family="table-column"><style:table-column-properties style:column-width="30cm"/></style:style>"#;
+    let cells = r#"<table:table-row><table:table-cell><text:p>a</text:p></table:table-cell><table:table-cell><text:p>b</text:p></table:table-cell></table:table-row>"#;
+    let body = format!(r#"<table:table table:style-name="T"><table:table-column table:style-name="T.A"/><table:table-column table:style-name="T.B"/>{cells}</table:table>"#);
+    let d = open(&to_docx(&odt("", auto, &body, "")).unwrap().bytes);
+    let s = &d.sections[0];
+    let t = s.blocks.iter().find_map(|b| if let document::Block::Table(t) = b { Some(t) } else { None }).unwrap();
+    let text = s.width - s.margin[1] - s.margin[3];
+    assert!((t.grid[1] / t.grid[0] - 3.).abs() < 0.02 && (t.grid.iter().sum::<f32>() - text / 2.).abs() < 2., "{:?} {text}", t.grid);
+}
+
+/// A space after a field stays, also when there is another one before the field.
+#[test]
+fn spaces_around_a_field_stay() {
+    let b = odt("", "", r#"<text:p>Page <text:page-number>1</text:page-number> of <text:page-count>5</text:page-count> on <text:date text:fixed="true">today</text:date> here</text:p>"#, "");
+    let x = part(&to_docx(&b).unwrap().bytes, "word/document.xml");
+    for t in ["> of <", "> on ", " here<"] {
+        assert!(x.contains(t), "{t}: {x}");
+    }
+}
+
+#[test]
+fn a_section_keeps_the_line_between_its_columns() {
+    let section = |sep: &str| {
+        let auto = format!(r#"<style:style style:name="S" style:family="section"><style:section-properties><style:columns fo:column-count="2" fo:column-gap="1cm">{sep}</style:columns></style:section-properties></style:style>"#);
+        let b = odt("", &auto, r#"<text:section text:style-name="S" text:name="s"><text:p>uno</text:p></text:section><text:p>dos</text:p>"#, "");
+        part(&to_docx(&b).unwrap().bytes, "word/document.xml").matches("w:sep=").count()
+    };
+    assert_eq!((section(r##"<style:column-sep style:width="0.02cm" style:color="#808080"/>"##), section(""), section(r#"<style:column-sep style:style="none"/>"#)), (1, 0, 0));
+}
+
+#[test]
+fn a_frame_says_whether_it_grows() {
+    let frame = |on: &str, inside: &str| {
+        let b = odt("", "", &format!(r#"<text:p><draw:frame text:anchor-type="as-char" svg:width="5cm"{on}><draw:text-box{inside}><text:p>uno</text:p></draw:text-box></draw:frame></text:p>"#), "");
+        let d = to_docx(&b).unwrap().bytes;
+        let back = part(&from_docx(&d).unwrap().bytes, "content.xml");
+        (part(&d, "word/document.xml").contains("<a:spAutoFit/>"), back.contains("fo:min-height="), back.contains("svg:height="))
+    };
+    assert_eq!(frame("", r#" fo:min-height="2cm""#), (true, true, false));
+    assert_eq!(frame(r#" svg:height="2cm""#, ""), (false, false, true));
+}

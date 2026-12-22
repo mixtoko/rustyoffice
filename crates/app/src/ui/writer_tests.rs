@@ -72,6 +72,8 @@ fn comment_reply_and_delete_with_dialog() {
     let Some(View::Word(v)) = b.app.view() else { panic!() };
     assert_eq!(v.balloons().len(), 1);
     let z = b.app.areas.iter().find(|z| z.1 == Action::Writer(Extra::Balloon(0))).map(|z| z.0).expect("comentario en el margen");
+    b.app.right_click(z[0] + 5., z[1] + 5.);
+    assert!(b.app.menu.take().is_some());
     b.app.press(z[0] + 5., z[1] + 5., Mods::default(), 1);
     assert!(b.app.menu.is_some());
     b.app.make(Action::Writer(Extra::Reply(0)));
@@ -216,4 +218,32 @@ fn the_line_of_a_comment_goes_below_floating_objects() {
     };
     assert!(!seen(x + 2., x + 98.), "over the box");
     assert!(seen(x + 104., x + 200.), "beside it");
+}
+
+#[test]
+fn right_to_left_paragraph_and_arrows_that_go_where_they_point() {
+    let mut b = doc("שלום עולם");
+    let x = |b: &Bench| {
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        v.cursor_screen().unwrap().0
+    };
+    b.app.make(Action::WriterLayout(super::writer_layout::Am::Direction(true)));
+    b.paint();
+    let mut p = vec![];
+    document::paragraphs(&ed(&b).doc.sections[0].blocks, &mut |q| p.push(q.prop.rtl));
+    assert_eq!(p, [true]);
+    // At the end of the text, which is its left edge.
+    let end = x(&b);
+    key(&mut b, Key::Right, false, false);
+    let back = x(&b);
+    assert!(back > end, "{back} {end}");
+    key(&mut b, Key::Left, false, false);
+    assert!((x(&b) - end).abs() < 0.5);
+    key(&mut b, Key::Home, false, false);
+    assert!(x(&b) > back, "the start is on the right");
+    // Ctrl+Shift+A puts it back.
+    key(&mut b, Key::Char('a'), true, true);
+    let mut p = vec![];
+    document::paragraphs(&ed(&b).doc.sections[0].blocks, &mut |q| p.push(q.prop.rtl));
+    assert_eq!(p, [false]);
 }

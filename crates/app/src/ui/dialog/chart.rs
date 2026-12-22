@@ -314,7 +314,11 @@ impl App {
     pub(in super::super) fn object_options(&mut self, i: usize) -> Vec<bar::Choice> {
         let chart = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| h.objects.get(i).is_some_and(|o| matches!(o.content, Object::Chart(_))));
         if chart {
-            vec![edit_chart()]
+            let mut v = vec![edit_chart()];
+            if self.chosen_pivot_chart().is_some() {
+                v.push(op(format!("{} ▸", crate::lang::tr("Tipo de gráfico dinámico")), "", Action::Data(super::super::data::DataAction::Tool(data_tools::Tool::Table(4)))));
+            }
+            v
         } else {
             vec![]
         }
@@ -617,7 +621,7 @@ impl ChartDialog {
                         Some(p) => {
                             s.point_explosion.retain(|x| x.0 != p);
                             s.point_explosion.push((p, v));
-                            s.point_explosion.sort();
+                            s.point_explosion.sort_unstable();
                         }
                         None => {
                             s.explosion = v;
@@ -789,6 +793,9 @@ impl ChartDialog {
         match a {
             Act::Choose(TAB, i) => self.tab = i as usize % TABS.len(),
             Act::Choose(KIND, i) => {
+                if self.g.pivot.is_some() && !::spreadsheet::pivot_charts::suits(i as usize) {
+                    return Err("Ese tipo de gráfico no vale para una tabla dinámica".into());
+                }
                 let kind = i as usize % CHARTS.len();
                 // A new one that is as it came shows the best example for each kind.
                 if self.is_new() && self.g == self.was {
@@ -943,7 +950,7 @@ impl ChartDialog {
                         Some(p) => {
                             s.point_colors.retain(|x| x.0 != p);
                             s.point_colors.extend(c.map(|c| (p, c)));
-                            s.point_colors.sort();
+                            s.point_colors.sort_unstable();
                         }
                         None => s.color = c,
                     }
@@ -1311,15 +1318,9 @@ impl Content for ChartDialog {
                 .is_some(),
             Place::Slide(i, shape) => app
                 .with_slides(|v, f| {
-                    let e = v.editor.as_mut().ok_or("no existe esa diapositiva")?;
                     match shape {
-                        Some(id) => e.set_chart(i, id, g, book, f),
-                        None => {
-                            let id = e.insert_chart(i, g, book.unwrap_or_default(), f)?;
-                            v.leave_text();
-                            v.sel = vec![id];
-                            Ok(())
-                        }
+                        Some(id) => v.editor.as_mut().ok_or("no existe esa diapositiva")?.set_chart(i, id, g, book, f),
+                        None => v.insert_object(f, crate::ui::impress::placing::Fit::Fill, |e, i, f| e.insert_chart(i, g, book.unwrap_or_default(), f)).map(drop),
                     }
                 })
                 .is_some(),

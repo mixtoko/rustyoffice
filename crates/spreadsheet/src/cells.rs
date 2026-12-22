@@ -227,7 +227,8 @@ impl Editor {
                 };
                 let Some(a) = read(e, "from") else { continue };
                 let b = read(e, "to").unwrap_or(a);
-                let r = Range { f0: a.0.min(MAX_ROWS - 1), c0: a.1.min(MAX_COLS - 1), f1: b.0.clamp(a.0, MAX_ROWS - 1), c1: b.1.clamp(a.1, MAX_COLS - 1) };
+                let a = (a.0.min(MAX_ROWS - 1), a.1.min(MAX_COLS - 1));
+                let r = Range { f0: a.0, c0: a.1, f1: b.0.clamp(a.0, MAX_ROWS - 1), c1: b.1.clamp(a.1, MAX_COLS - 1) };
                 // One whose cells go away stays where they were.
                 let to = match op {
                     Op::Move { de, .. } if !inside(r, *de) => continue,
@@ -297,11 +298,12 @@ impl Editor {
     pub fn recalculate(&mut self, l: &mut Workbook) -> R<()> {
         const ALIVE: [&str; 8] = ["NOW", "TODAY", "RAND", "OFFSET", "INDIRECT", "INFO", "CELL", "SUBTOTAL"];
         self.wait_graph(l);
-        let mut start = vec![];
+        let (mut start, all) = self.take_late();
+        start.retain(|p| l.sheets.get(p.0).is_some_and(|h| h.formula_at(p.1, p.2).is_some()));
         for (i, h) in l.sheets.iter().enumerate() {
             for (f, c, _) in &h.formulas {
                 let (f, c) = (*f, *c as u32);
-                if h.no_value.contains(&(f, c)) || h.formula(f, c).is_some_and(|t| ALIVE.iter().any(|x| t.to_uppercase().contains(x))) {
+                if all || h.no_value.contains(&(f, c)) || h.formula(f, c).is_some_and(|t| ALIVE.iter().any(|x| t.to_uppercase().contains(x))) {
                     start.push((i, f, c));
                 }
             }
@@ -315,7 +317,9 @@ impl Editor {
         what.extend(start);
         what.sort_unstable();
         what.dedup();
+        let asked = std::mem::replace(&mut self.computing, true);
         self.recompute(l, &what, &mut vec![]);
+        self.computing = asked;
         Ok(())
     }
 
@@ -349,7 +353,10 @@ impl Editor {
                 drop(h);
                 let Some(focus) = bounds(v) else { return Ok(()) };
                 let rows = o.keys().map(|p| p.0).collect::<std::collections::BTreeSet<u32>>().into_iter().take(5000).collect();
-                self.change(l, i, o.into_iter().map(|(p, e)| (p.0, p.1, None, Some(e))).collect(), focus)?;
+                self.restyle_runs(l, i, v, what);
+                let done = self.change(l, i, o.into_iter().map(|(p, e)| (p.0, p.1, None, Some(e))).collect(), focus);
+                self.restyled.clear();
+                done?;
                 self.heights(l, i, rows);
                 Ok(())
             }
@@ -363,8 +370,10 @@ impl Editor {
         }
         let (al, an) = block.size;
         let r = if (r.f0, r.c0) == (r.f1, r.c1) { Range { f1: (r.f0 + al - 1).min(MAX_ROWS - 1), c1: (r.c0 + an - 1).min(MAX_COLS - 1), ..r } } else { r };
-        self.style_with(l, i, r, &mut |_, _, _, f, c| Ok(block.styles[(((f - r.f0) % al) * an + (c - r.c0) % an) as usize]))?;
-        Ok(r)
+        self.restyle_runs(l, i, &[r], &|_, _, _| vec![Restyle::Clear]);
+        let done = self.style_with(l, i, r, &mut |_, _, _, f, c| Ok(block.styles[(((f - r.f0) % al) * an + (c - r.c0) % an) as usize]));
+        self.restyled.clear();
+        done.map(|_| r)
     }
     pub fn paint_formats(&mut self, l: &mut Workbook, i: usize, v: &[Range], block: &Look) -> R<()> {
         self.many(l, i, v, |s, l, k| s.paint_format(l, i, v[k], block).map(drop))
@@ -525,6 +534,19 @@ impl Editor {
             Ok(())
         })
     }
+    /// Widths that follow from the last change: undone with it or left as they are, without a step of their own.
+    pub fn grow_widths(&mut self, l: &mut Workbook, i: usize, v: &[(u32, u32, f32)]) -> R<()> {
+        crate::protection::allowed(&l.sheets[i], crate::protection::Permission::FormatColumns)?;
+        let csv = self.is_csv();
+        for (a, b, w) in v {
+            let w = w.clamp(0., 1790.);
+            Arc::make_mut(&mut l.sheets[i]).width.set(*a, *b, w);
+            if !csv {
+                self.k[i].cols.push((*a, *b, Some(w), None));
+            }
+        }
+        Ok(())
+    }
     /// Hides several spans of rows or columns, or brings back the hidden ones with their size.
     pub fn show_rows(&mut self, l: &mut Workbook, i: usize, rows: bool, v: &[(u32, u32)], show: bool) -> R<()> {
         let (Some(first), Some(end)) = (v.first(), v.last()) else { return Ok(()) };
@@ -575,6 +597,19 @@ impl Editor {
         self.whole(l, (i, Range::single(0, 0)), |s, l| {
             Arc::make_mut(&mut l.sheets[i]).show_formulas = on;
             s.k[i].show_formulas = true;
+            Ok(())
+        })
+    }
+
+    /// Column A on the right, and the sheet read from right to left.
+    pub fn right_to_left(&mut self, l: &mut Workbook, i: usize, on: bool) -> R<()> {
+        if self.is_csv() {
+            Arc::make_mut(&mut l.sheets[i]).rtl = on;
+            return Ok(());
+        }
+        self.whole(l, (i, Range::single(0, 0)), |s, l| {
+            Arc::make_mut(&mut l.sheets[i]).rtl = on;
+            s.k[i].rtl = true;
             Ok(())
         })
     }
@@ -658,6 +693,7 @@ type Change = (u32, u32, Option<Content>, Option<u16>);
 mod tests {
     use super::*;
     use crate::validation::{Class, Validation};
+    use ooxml::Package;
 
     fn r(s: &str) -> Range {
         Range::read(s).unwrap()
@@ -813,6 +849,35 @@ mod tests {
         assert_eq!(show(&l, "C5"), "x");
     }
 
+    /// Letters taller than the tallest row, turned, stopped the program; and an object anchored
+    /// below the last row, when cells were inserted.
+    #[test]
+    fn beyond_the_tallest_row_and_the_last_one() {
+        let b = crate::blank::template("H").write().unwrap();
+        let mut q = Package::from_bytes(b).unwrap();
+        let text = |q: &mut Package, n: &str| String::from_utf8(q.part(n).unwrap()).unwrap();
+        let s = text(&mut q, "xl/styles.xml").replace("<sz val=\"11\"/>", "<sz val=\"409\"/>");
+        let xf = "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\"/>";
+        q.set("xl/styles.xml", s.replace(xf, &xf.replace("/>", "><alignment textRotation=\"90\"/></xf>")).into_bytes());
+        let h = text(&mut q, "xl/worksheets/sheet1.xml").replace("<sheetData/>", "<sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>alto</t></is></c><c r=\"B1\"><v>1</v></c></row></sheetData>");
+        q.set("xl/worksheets/sheet1.xml", h.into_bytes());
+        let b = q.write().unwrap();
+        let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        assert!(l.sheets[0].height.size(0) >= 546.);
+        let mut e = Editor::new(b, false).unwrap();
+        e.insert_chart(&mut l, 0, r("A1:B1"), 0).unwrap();
+        let mut q = Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let d = q.names().find(|n| n.contains("drawings/drawing") && !n.contains("_rels")).unwrap().to_string();
+        let x = text(&mut q, &d);
+        let (i, j) = (x.find("<xdr:row>").unwrap() + 9, x.find("</xdr:row>").unwrap());
+        q.set(&d, format!("{}4000000{}", &x[..i], &x[j..]).into_bytes());
+        let b = q.write().unwrap();
+        let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+        let mut e = Editor::new(b, false).unwrap();
+        e.insert_cells(&mut l, 0, r("A1"), Axis2::Rows).unwrap();
+        assert_eq!(show(&l, "A2"), "alto");
+    }
+
     #[test]
     fn sizes_hide_and_show() {
         let (mut l, mut e) = workbook(&[("A1", "a"), ("A2", "b"), ("A3", "c")], "");
@@ -851,6 +916,12 @@ mod tests {
         assert!(reread(&mut e, &l).sheets[0].show_formulas);
         e.undo(&mut l, false).unwrap();
         assert!(!l.sheets[0].show_formulas && !reread(&mut e, &l).sheets[0].show_formulas);
+        e.right_to_left(&mut l, 0, true).unwrap();
+        assert!(reread(&mut e, &l).sheets[0].rtl);
+        e.right_to_left(&mut l, 0, false).unwrap();
+        assert!(!reread(&mut e, &l).sheets[0].rtl);
+        e.undo(&mut l, false).unwrap();
+        assert!(l.sheets[0].rtl && reread(&mut e, &l).sheets[0].rtl);
     }
 
     #[test]

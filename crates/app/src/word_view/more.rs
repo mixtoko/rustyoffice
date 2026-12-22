@@ -37,6 +37,13 @@ impl std::ops::SubAssign for Count {
         self.letters = self.letters.saturating_sub(o.letters);
     }
 }
+/// What the word count dialog shows: words, characters and characters without spaces.
+pub struct Statistics {
+    pub all: [u32; 3],
+    pub chosen: Option<[u32; 3]>,
+    pub pages: u32,
+    pub paragraphs: u32,
+}
 /// Words and characters of a text.
 pub fn tally(t: &str) -> Count {
     Count { words: t.split(|c: char| c.is_whitespace() || c.is_control()).filter(|w| w.chars().any(char::is_alphanumeric)).count() as u32, letters: t.chars().filter(|c| !c.is_control()).count() as u32 }
@@ -128,21 +135,23 @@ impl WordCounts {
         t
     }
 }
-fn thousands(n: u32) -> String {
+pub fn thousands(n: u32) -> String {
     let s = n.to_string();
     let mut o = String::new();
     // As the locale groups thousands: a dot in Spanish, a comma in English, a space in French.
-    let sep = ::ooxml::regional::current().thousands;
+    let cv = ::ooxml::regional::current();
     for (i, c) in s.chars().enumerate() {
-        if i > 0 && (s.len() - i) % 3 == 0 {
-            o.push(sep);
-        }
         o.push(c);
+        if cv.separates(s.len() - 1 - i) {
+            o.push(cv.thousands);
+        }
     }
     o
 }
 fn words(n: u32) -> String {
-    format!("{} {}", thousands(n), crate::lang::tr(if n == 1 { "palabra" } else { "palabras" }))
+    // Polish has a form of its own for 2 to 4, 22 to 24...
+    let few = crate::lang::lang() == crate::lang::Lang::Pl && matches!(n % 10, 2..=4) && !matches!(n % 100, 12..=14);
+    format!("{} {}", thousands(n), if few { "słowa" } else { crate::lang::tr(if n == 1 { "palabra" } else { "palabras" }) })
 }
 
 impl WordView {
@@ -182,19 +191,22 @@ impl WordView {
     /// The selection as blocks, to give it as HTML when another program asks for it.
     pub fn selection_excerpt(&self) -> Option<document::edit::Excerpt> {
         let s = self.selection().ok().filter(|s| s.0 != s.1)?;
+        if self.has_ranges() {
+            return Some(self.editor()?.excerpt_ranges(&[self.more_texts(), vec![s]].concat()));
+        }
         Some(self.editor()?.excerpt(s))
     }
-    /// The document as text (`txt`), as a web page (`html`) or in RTF; `None` for any other extension.
+    /// The document as text (`txt`) or as a web page (`html`); `None` for any other extension.
     pub fn export(&self, ext: &str, title: &str) -> Option<Result<Vec<u8>, String>> {
-        if !matches!(ext, "txt" | "html" | "htm" | "md" | "rtf") {
+        if !matches!(ext, "txt" | "html" | "htm" | "md" | "epub") {
             return None;
         }
         let Some(e) = self.editor() else { return Some(Err("el documento no se puede leer para exportarlo".into())) };
         let t = title.rsplit_once('.').map_or(title, |x| x.0);
         Some(Ok(match ext {
             "txt" => document::export::plain_text(&e.doc),
-            "rtf" => document::rtf::rtf(&e.doc),
             "md" => return Some(Ok(document::plain::from_document(&e.doc, document::plain::Format::Markdown, None, t).0)),
+            "epub" => return Some(document::epub::write(&e.doc, &epub_options(&e.doc, t))),
             _ => document::export::html(&e.doc, t),
         }
         .into_bytes()))
@@ -204,7 +216,16 @@ impl WordView {
 
     /// Words and characters of the document and of the selection, for the bottom bar.
     pub fn word_count(&mut self) -> Option<String> {
+        let (total, selected) = self.counts()?;
+        Some(match selected {
+            Some(c) => trf!("{} y {} caracteres elegidos, de {}", words(c.words), thousands(c.letters), words(total.words)),
+            None => trf!("{}, {} caracteres", words(total.words), thousands(total.letters)),
+        })
+    }
+    /// The same in numbers, of all of it and of what is chosen.
+    fn counts(&mut self) -> Option<(Count, Option<Count>)> {
         let sel = self.selection().ok();
+        let block = sel.filter(|s| s.0 != s.1).and_then(|s| self.count_cells(s));
         let e = self.editing.as_ref()?;
         let total = self.count.total(&e.ed.doc);
         let selected = match sel.filter(|s| s.0 != s.1) {
@@ -214,7 +235,8 @@ impl WordView {
                     Some((k, c)) if k == s => Some(c),
                     _ => {
                         let mut c = Count::default();
-                        let mut p = Some(s.0.p);
+                        let mut p = Some(s.0.p).filter(|_| block.is_none());
+                        block.iter().flatten().filter_map(|q| e.ed.paragraph(*q)).for_each(|q| c += count_paragraph(q));
                         let mut n = 0;
                         while let Some(q) = p {
                             if let Some(para) = e.ed.paragraph(q) {
@@ -234,17 +256,35 @@ impl WordView {
             }
             None => None,
         };
-        Some(match selected {
-            Some(c) => trf!("{} y {} caracteres elegidos, de {}", words(c.words), thousands(c.letters), words(total.words)),
-            None => trf!("{}, {} caracteres", words(total.words), thousands(total.letters)),
-        })
+        let more = self.count_ranges();
+        let selected = selected.map(|mut c| {
+            c += more;
+            c
+        });
+        Some((total, selected))
+    }
+    /// Pages, words, characters with and without spaces, and paragraphs of the document, and the
+    /// words and characters of what is chosen.
+    pub fn statistics(&mut self) -> Option<Statistics> {
+        let (all, chosen) = self.counts()?;
+        let (mut spaces, mut paragraphs) = (0, 0);
+        for s in &self.editing.as_ref()?.ed.doc.sections {
+            document::paragraphs(&s.blocks, &mut |p| {
+                let t = live_text(p, 0, u32::MAX);
+                spaces += t.chars().filter(|c| c.is_whitespace() && !c.is_control()).count() as u32;
+                paragraphs += t.chars().any(|c| !c.is_whitespace()) as u32;
+            });
+        }
+        let chosen_spaces = self.copy().chars().filter(|c| c.is_whitespace() && !c.is_control()).count() as u32;
+        let row = |c: Count, spaces: u32| [c.words, c.letters, c.letters.saturating_sub(spaces)];
+        Some(Statistics { all: row(all, spaces), chosen: chosen.map(|c| row(c, chosen_spaces)), pages: self.pages.len() as u32, paragraphs })
     }
 
     // ---------- Comments in the margin ----------
 
     /// Comments column on the right, if any page has them.
     pub(super) fn measure_balloons(&mut self) {
-        self.extra = if self.columns() == 1 && self.pages.iter().any(|g| !g.balloons.is_empty()) { BALLOON_WIDTH } else { 0. };
+        self.extra = if !self.no_comments && self.columns() == 1 && self.pages.iter().any(|g| !g.balloons.is_empty()) { BALLOON_WIDTH } else { 0. };
     }
     /// Comments of the visible pages, with their anchor on the screen.
     pub fn balloons(&self) -> Vec<BalloonView> {
@@ -294,10 +334,17 @@ impl WordView {
         let area = e.ed.in_story(t.source.p);
         let inside = far(py, t.y, t.h) < 4.;
         if area && times >= 2 && inside {
-            self.in_story = true;
-        } else if !area && self.in_story && inside {
+            self.enter_story();
+        } else if self.in_story && !area && inside || self.in_story && !self.beside_story(page_idx, py) {
             self.in_story = false;
         }
+    }
+    /// Whether a height of the page is that of its header or its footer, or beyond them.
+    fn beside_story(&self, page_idx: usize, py: f32) -> bool {
+        let Some(e) = &self.editing else { return false };
+        let g = &self.pages[page_idx];
+        let middle = g.height / 2.;
+        g.texts.iter().filter(|t| t.source.p != 0 && e.ed.in_story(t.source.p)).any(|t| if t.y > middle { py > t.y - 4. } else { py < t.y + t.h + 4. })
     }
     /// Double click in the gap above or below a page: header (`false`) or footer (`true`).
     pub fn story_gap(&self, x: f32, y: f32) -> Option<bool> {
@@ -321,10 +368,21 @@ impl WordView {
     pub fn editing_story(&self) -> bool {
         self.in_story
     }
+    /// Back to the body, with the cursor where it was before or in the first text of the page.
     pub fn leave_story(&mut self) {
-        self.in_story = false;
+        if !std::mem::take(&mut self.in_story) {
+            return;
+        }
+        let page_idx = self.sel.map_or(self.current_page(), |s| s.1.page_idx);
+        let Some(e) = &self.editing else { return };
+        let first = || self.pages.get(page_idx)?.texts.iter().find(|t| t.source.p != 0 && e.ed.in_body(t.source.p)).map(|t| document::edit::TextPos { p: t.source.p, i: t.source.begin });
+        let s = self.before_story.filter(|s| e.ed.in_body(s.p) && self.pos_of(*s).is_some()).or_else(first).unwrap_or_else(|| e.ed.start());
+        self.go_to_pos((s, s));
     }
     pub fn enter_story(&mut self) {
+        if !self.in_story {
+            self.before_story = self.selection().ok().map(|s| s.1).filter(|s| self.editing.as_ref().is_some_and(|e| e.ed.in_body(s.p)));
+        }
         self.in_story = true;
     }
     /// On-screen box of the headers and footers of the visible pages, to outline them.
@@ -354,17 +412,24 @@ impl WordView {
         }
         v
     }
-    /// Page of each body paragraph (the first one it appears on), counting from 1.
+    /// Number of the page of each body paragraph (the first one it appears on), as its field shows it.
     pub fn paragraph_pages(&self) -> HashMap<u32, usize> {
         let mut m = HashMap::new();
-        for (i, g) in self.pages.iter().enumerate() {
+        for g in self.pages.iter() {
             for t in &g.texts {
                 if t.source.p != 0 {
-                    m.entry(t.source.p).or_insert(i + 1);
+                    m.entry(t.source.p).or_insert(g.number as usize);
                 }
             }
         }
         m
+    }
+    /// Page for the status bar: that of the cursor while it is in sight, otherwise the one on top.
+    pub fn shown_page(&self) -> usize {
+        let Some((page_idx, at)) = self.cursor() else { return self.current_page() };
+        let k = self.k();
+        let y = self.origin(page_idx).1 + at[1] * k;
+        if y + at[3] * k > self.area[1] && y < self.area[1] + self.area[3] { page_idx } else { self.current_page() }
     }
     /// Page of the cursor, counting from 1.
     pub fn cursor_page(&self) -> usize {
@@ -400,6 +465,15 @@ mod tests {
             assert_eq!(thousands(999), "999");
         });
         assert_eq!(with_regional(Regional::FrFr, || thousands(1695)), "1\u{a0}695");
+        assert_eq!(with_regional(Regional::EnIn, || (thousands(100), thousands(1234567))), ("100".into(), "12,34,567".into()));
         assert_eq!(thousands(1695), "1.695");
     }
+}
+
+/// The book's data: the document's own title and author, else the file name; the language of
+/// the interface when the text does not say one; the first image as the cover.
+fn epub_options(d: &document::Document, file: &str) -> document::epub::EpubOptions {
+    let title = if d.field_data.title.trim().is_empty() { file.to_string() } else { d.field_data.title.clone() };
+    let modified = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| t.as_secs());
+    document::epub::EpubOptions { title, author: d.field_data.author.clone(), lang: crate::lang::lang().code().into(), cover: true, modified }
 }

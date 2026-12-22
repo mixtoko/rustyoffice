@@ -1,0 +1,9 @@
+[package]
+name="rustyoffice"
+version.workspace=true
+edition.workspace=true
+license.workspace=true
+repository.workspace=true
+# The program; the code is in crates/app (see build.rs).
+[dependencies]
+app={path="../app"}

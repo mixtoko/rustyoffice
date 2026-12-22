@@ -20,9 +20,15 @@ pub(in super::super) enum CellsOp {
     Fill(Side),
     Series,
     Formulas,
+    /// Column A on the right, or back on the left.
+    RightToLeft,
     /// Freezes the first row (`true`) or the first column.
     FreezeFirst(bool),
     Recalculate,
+    /// How the workbook is computed: the dialog, or by hand and by itself.
+    Calculation,
+    /// All the sheets are chosen at once, or only the one in view.
+    Group(bool),
 }
 /// The entry of a menu that runs one of these.
 pub(super) fn entry(text: &'static str, keys: &'static str, a: CellsOp) -> bar::Choice {
@@ -84,6 +90,12 @@ impl App {
         if a == CellsOp::Menu {
             return self.cells_menu();
         }
+        if let CellsOp::Group(all) = a {
+            return self.group_sheets(all);
+        }
+        if a == CellsOp::Calculation {
+            return self.open_calculation();
+        }
         if a == CellsOp::Recalculate {
             self.confirm_cell(0, 0);
             self.edit(|e, v| e.recalculate(&mut v.workbook));
@@ -94,7 +106,7 @@ impl App {
         }
         let Some((sheet, r, _)) = self.active() else { return };
         match a {
-            CellsOp::Menu | CellsOp::Recalculate => {}
+            CellsOp::Menu | CellsOp::Recalculate | CellsOp::Calculation | CellsOp::Group(_) => {}
             CellsOp::Insert | CellsOp::Delete => {
                 let insert = a == CellsOp::Insert;
                 let Some((_, r, _)) = self.only_range() else { return };
@@ -113,22 +125,26 @@ impl App {
             }
             CellsOp::Optimal(true) => {
                 let v = self.spans(true);
-                self.edit(|e, w| e.heights_of(&mut w.workbook, sheet, &v, Size::Optimal));
+                self.edit_group(|e, l, i| e.heights_of(l, i, &v, Size::Optimal));
             }
             CellsOp::Optimal(false) => {
                 let v = self.spans(false);
-                self.optimal_widths(sheet, &v);
+                self.optimal_widths(&v);
             }
             CellsOp::Shift { insert, axis } => {
                 let Some((_, r, _)) = self.only_range() else { return };
                 self.internal = None;
-                self.edit(|e, v| if insert { e.insert_cells(&mut v.workbook, sheet, r, axis) } else { e.remove_cells(&mut v.workbook, sheet, r, axis) });
+                self.edit_group(|e, l, i| if insert { e.insert_cells(l, i, r, axis) } else { e.remove_cells(l, i, r, axis) });
             }
-            CellsOp::Fill(side) => self.fill_side(sheet, side),
+            CellsOp::Fill(side) => self.fill_side(side),
             CellsOp::Series => self.dialog_action(Act::Open(dialog::Open::Series)),
             CellsOp::Formulas => {
                 let on = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| !h.show_formulas);
                 self.edit(|e, v| e.show_formulas(&mut v.workbook, sheet, on));
+            }
+            CellsOp::RightToLeft => {
+                let on = self.sheet_view().is_some_and(|v| !v.rtl());
+                self.edit(|e, v| e.right_to_left(&mut v.workbook, sheet, on));
             }
             CellsOp::FreezeFirst(row) => {
                 self.edit(|e, v| {
@@ -142,7 +158,7 @@ impl App {
         }
         let _ = r;
     }
-    fn fill_side(&mut self, sheet: usize, side: Side) {
+    fn fill_side(&mut self, side: Side) {
         let mut v = self.ranges();
         // A single row (or column) takes what is before it.
         for r in &mut v {
@@ -154,9 +170,9 @@ impl App {
                 _ => {}
             }
         }
-        self.edit(|e, w| e.fill_sides(&mut w.workbook, sheet, &v, side));
+        self.edit_group(|e, l, i| e.fill_sides(l, i, &v, side));
     }
-    pub(super) fn optimal_widths(&mut self, sheet: usize, v: &[(u32, u32)]) {
+    pub(super) fn optimal_widths(&mut self, v: &[(u32, u32)]) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
         let mut f = std::mem::take(&mut self.fonts);
         // Those after the last one in use have nothing to measure.
@@ -167,11 +183,11 @@ impl App {
             .unwrap_or_default();
         self.fonts = f;
         if !w.is_empty() {
-            self.edit(|e, s| e.widths_of(&mut s.workbook, sheet, &w));
+            self.edit_group(|e, l, i| e.widths_of(l, i, &w));
         }
     }
     /// Hides rows or columns, or shows the hidden ones in the selection.
-    pub(super) fn hide_spans(&mut self, sheet: usize, rows: bool, hidden: bool) {
+    pub(super) fn hide_spans(&mut self, rows: bool, hidden: bool) {
         let mut v = self.spans(rows);
         if !hidden {
             // With a single one, the hidden ones next to it.
@@ -189,13 +205,13 @@ impl App {
                 }
             }
         }
-        self.edit(|e, w| e.show_rows(&mut w.workbook, sheet, rows, &v, !hidden));
+        self.edit_group(|e, l, i| e.show_rows(l, i, rows, &v, !hidden));
     }
     /// Deletes the selected rows or columns, together or not.
-    pub(super) fn remove_selected(&mut self, sheet: usize, rows: bool) {
+    pub(super) fn remove_selected(&mut self, rows: bool) {
         let v = self.spans(rows);
         self.internal = None;
-        if self.edit(|e, w| e.remove_spans(&mut w.workbook, sheet, if rows { Axis2::Rows } else { Axis2::Columns }, &v)).is_some() && v.len() > 1 {
+        if self.edit_group(|e, l, i| e.remove_spans(l, i, if rows { Axis2::Rows } else { Axis2::Columns }, &v)).is_some() && v.len() > 1 {
             if let Some((r, w)) = v.first().map(|x| if rows { Range { f0: x.0, f1: x.0, c0: 0, c1: MAX_COLS - 1 } } else { Range { f0: 0, f1: MAX_ROWS - 1, c0: x.0, c1: x.0 } }).zip(self.sheet_view()) {
                 w.choose(r);
             }
@@ -287,6 +303,9 @@ impl App {
         if matches!(self.dnd, Drag::Fill(_) | Drag::Cells { .. }) {
             self.calc.press_ctrl = m.ctrl;
         }
+        if self.dnd == Drag::Impress {
+            self.slides_modifiers(m);
+        }
     }
 
     // ---------- Menu and keys ----------
@@ -316,9 +335,34 @@ impl App {
             entry(if frozen == (1, 0) { "Movilizar la primera fila" } else { "Inmovilizar la primera fila" }, "", CellsOp::FreezeFirst(true)),
             entry(if frozen == (0, 1) { "Movilizar la primera columna" } else { "Inmovilizar la primera columna" }, "", CellsOp::FreezeFirst(false)),
             entry(if formulas { "Mostrar los resultados" } else { "Mostrar las fórmulas" }, "Ctrl+`", CellsOp::Formulas),
+            rtl_entry(self.sheet_view().is_some_and(|v| v.rtl())),
             entry("Volver a calcular", "F9", CellsOp::Recalculate),
+            entry("Opciones de cálculo…", "", CellsOp::Calculation),
+            op(format!("{} ▸", crate::lang::tr("Más órdenes de celdas")), "", calc_more::order(calc_more::More::CellsMenu)),
         ];
         self.open_menu(c[0], c[1] + c[3] + 1., v);
+    }
+    /// The sheet in view runs from right to left.
+    pub(super) fn sheet_rtl(&self) -> bool {
+        matches!(self.view(), Some(View::Sheet(v)) if v.rtl())
+    }
+    /// The arrows go where they point: on a right-to-left sheet the next column is on the left.
+    pub(super) fn sheet_arrow(&self, k: Key) -> Key {
+        match k {
+            Key::Left if self.sheet_rtl() => Key::Right,
+            Key::Right if self.sheet_rtl() => Key::Left,
+            k => k,
+        }
+    }
+    /// Where the mouse is on the sheet as it is laid out: mirrored on a right-to-left sheet,
+    /// inside its view or while something of the sheet is being dragged.
+    pub(super) fn sheet_x(&self, x: f32, y: f32) -> f32 {
+        let Some(View::Sheet(v)) = self.view() else { return x };
+        if matches!(self.dnd, Drag::Bar { .. } | Drag::TextField(_) | Drag::WriterLayout | Drag::Text | Drag::Impress) {
+            return x;
+        }
+        let dragging = matches!(self.dnd, Drag::Selection | Drag::Border { .. } | Drag::Fill(_) | Drag::Cells { .. } | Drag::Object { .. } | Drag::ArrowHead | Drag::Split { .. } | Drag::Break);
+        if v.rtl() && (dragging || inside(v.body(), x, y) || inside(v.view_area(), x, y)) { v.mirror_x(x) } else { x }
     }
     /// Sizes and hiding, for the right button on the headers.
     pub(super) fn size_entries(rows: bool) -> Vec<bar::Choice> {
@@ -327,11 +371,12 @@ impl App {
     }
     /// Shortcuts of sheets that the table of the program does not have. Returns whether it was one.
     pub(super) fn cells_key(&mut self, k: Key, m: Mods) -> bool {
-        let Some((sheet, r, (f, c))) = self.active() else { return false };
+        let Some((_, r, (f, c))) = self.active() else { return false };
         match k {
             Key::Char('d') if m.ctrl && !m.alt => self.cells_op(CellsOp::Fill(Side::Down)),
             Key::Char('j') if m.ctrl && !m.alt => self.cells_op(CellsOp::Fill(Side::Right)),
             Key::Char('`' | 'º') if m.ctrl => self.cells_op(CellsOp::Formulas),
+            Key::F8 if m.ctrl => self.more_cells(calc_more::More::Colors),
             Key::Char(' ') if m.ctrl || m.shift => {
                 // Ctrl: the columns of the selection; Shift: its rows; both: everything.
                 let Some(v) = self.sheet_view() else { return true };
@@ -356,7 +401,7 @@ impl App {
                 // The time now, as a value that does not change.
                 let now = ::spreadsheet::eval::now(false).fract();
                 let t = ooxml::format::format_value(now, "h:mm:ss", false).text;
-                self.edit(|e, v| e.write(&mut v.workbook, sheet, vec![(f, c, t)]));
+                self.edit_group(|e, l, i| e.write(l, i, vec![(f, c, t.clone())]));
             }
             _ => return false,
         }
@@ -412,4 +457,9 @@ impl App {
             }
         }
     }
+}
+
+/// The entry that turns the sheet round.
+pub(super) fn rtl_entry(rtl: bool) -> bar::Choice {
+    entry(if rtl { "Hoja de izquierda a derecha" } else { "Hoja de derecha a izquierda" }, "", CellsOp::RightToLeft)
 }

@@ -44,11 +44,16 @@ pub(crate) fn tree(name: &str, shapes: &str) -> String {
     let n = if name.is_empty() { String::new() } else { format!(" name=\"{name}\"") };
     format!("<p:cSld{n}><p:spTree><p:nvGrpSpPr><p:cNvPr id=\"1\" name=\"\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"0\" cy=\"0\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"0\" cy=\"0\"/></a:xfrm></p:grpSpPr>{shapes}</p:spTree></p:cSld>")
 }
+/// Date, footer and number: small and grey, at the left, centred and at the right.
 fn footers() -> String {
     let y = HEIGHT - 365_125 - 270_000;
-    ph(4, "Fecha", "dt", Some(10), Some((838_200, y, 2_743_200, 365_125)), "", "")
-        + &ph(5, "Pie de página", "ftr", Some(11), Some((4_038_600, y, 4_114_800, 365_125)), "", "")
-        + &ph(6, "Número de diapositiva", "sldNum", Some(12), Some((8_610_600, y, 2_743_200, 365_125)), "", "")
+    let foot = |id, name, kind, idx, x, w, align| {
+        let style = format!("<a:lstStyle><a:lvl1pPr algn=\"{align}\"><a:defRPr sz=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"><a:lumMod val=\"65000\"/><a:lumOff val=\"35000\"/></a:schemeClr></a:solidFill><a:latin typeface=\"+mn-lt\"/><a:ea typeface=\"+mn-ea\"/><a:cs typeface=\"+mn-cs\"/></a:defRPr></a:lvl1pPr></a:lstStyle>");
+        let shape = ph(id, name, kind, Some(idx), Some((x, y, w, 365_125)), " anchor=\"ctr\"", "").replace("<a:lstStyle/>", &style);
+        // LibreOffice shows the number of the master, not that of the slide: it has to have one.
+        if kind == "sldNum" { shape.replace("<a:p>", "<a:p><a:fld id=\"{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}\" type=\"slidenum\"><a:rPr lang=\"es-ES\"/><a:t>‹#›</a:t></a:fld>") } else { shape }
+    };
+    foot(4, "Fecha", "dt", 10, 838_200, 2_743_200, "l") + &foot(5, "Pie de página", "ftr", 11, 4_038_600, 4_114_800, "ctr") + &foot(6, "Número de diapositiva", "sldNum", 12, 8_610_600, 2_743_200, "r")
 }
 
 fn master(drawing: bool) -> String {
@@ -100,7 +105,7 @@ pub(crate) fn notes_master() -> String {
     let shapes = ph(2, "Imagen de la diapositiva", "sldImg", Some(2), Some((685_800, 1_143_000, 5_486_400, 3_086_100)), "", "").replace("<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody>", "")
         + &ph(3, "Notas", "body", Some(3), Some((685_800, 4_400_550, 5_486_400, 3_600_450)), "", "");
     let level = "<a:lvl1pPr marL=\"0\" algn=\"l\" defTabSz=\"914400\"><a:defRPr sz=\"1200\" kern=\"1200\"><a:solidFill><a:schemeClr val=\"tx1\"/></a:solidFill><a:latin typeface=\"+mn-lt\"/></a:defRPr></a:lvl1pPr>";
-    format!("{HEADER}<p:notesMaster {NS}>{}<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:notesStyle>{level}</p:notesStyle></p:notesMaster>", tree("", &shapes))
+    crate::in_text_language(format!("{HEADER}<p:notesMaster {NS}>{}<p:clrMap bg1=\"lt1\" tx1=\"dk1\" bg2=\"lt2\" tx2=\"dk2\" accent1=\"accent1\" accent2=\"accent2\" accent3=\"accent3\" accent4=\"accent4\" accent5=\"accent5\" accent6=\"accent6\" hlink=\"hlink\" folHlink=\"folHlink\"/><p:notesStyle>{level}</p:notesStyle></p:notesMaster>", tree("", &shapes)))
 }
 pub(crate) fn notes_theme() -> String {
     theme("Notas")
@@ -122,7 +127,7 @@ pub(crate) fn slide(bookmarks: &[(String, Option<String>)]) -> String {
         let body = if matches!(t.as_str(), "pic" | "chart" | "tbl" | "dgm" | "media" | "clipArt") { String::new() } else { "<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang=\"es-ES\"/></a:p></p:txBody>".into() };
         shapes += &format!("<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"{name} {}\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph{kind}{idx}/></p:nvPr></p:nvSpPr><p:spPr/>{body}</p:sp>", id - 1);
     }
-    format!("{HEADER}<p:sld {NS}>{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>", tree("", &shapes))
+    crate::in_text_language(format!("{HEADER}<p:sld {NS}>{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>", tree("", &shapes)))
 }
 
 /// Package of a new presentation with a title slide.
@@ -171,9 +176,9 @@ fn build(width: i64, height: i64, drawing: bool) -> Package {
         ("_rels/.rels".into(), rels(&[("rId1", "officeDocument", "ppt/presentation.xml"), ("rId2", "extended-properties", "docProps/app.xml")]).replace("</Relationships>", "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" Target=\"docProps/core.xml\"/></Relationships>")),
         ("docProps/app.xml".into(), app),
         ("docProps/core.xml".into(), core),
-        ("ppt/presentation.xml".into(), pres),
+        ("ppt/presentation.xml".into(), crate::in_text_language(pres)),
         ("ppt/_rels/presentation.xml.rels".into(), pres_rels),
-        ("ppt/slideMasters/slideMaster1.xml".into(), master(drawing)),
+        ("ppt/slideMasters/slideMaster1.xml".into(), crate::in_text_language(master(drawing))),
         ("ppt/slideMasters/_rels/slideMaster1.xml.rels".into(), master_rels),
         ("ppt/slides/slide1.xml".into(), first_line),
         ("ppt/slides/_rels/slide1.xml.rels".into(), rels(&[("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml")])),
@@ -186,9 +191,24 @@ fn build(width: i64, height: i64, drawing: bool) -> Package {
         ("ppt/tableStyles.xml".into(), format!("{HEADER}<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}\"/>")),
     ];
     for (i, k) in layouts.iter().enumerate() {
-        v.push((format!("ppt/slideLayouts/slideLayout{}.xml", i + 1), layout(*k, drawing)));
+        v.push((format!("ppt/slideLayouts/slideLayout{}.xml", i + 1), crate::in_text_language(layout(*k, drawing))));
         v.push((format!("ppt/slideLayouts/_rels/slideLayout{}.xml.rels", i + 1), layout_rels.clone()));
     }
     let r: Vec<(&str, &str)> = v.iter().map(|(a, b)| (a.as_str(), b.as_str())).collect();
     Package::new(&r)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_slide_number_is_at_the_right_edge() {
+        let mut e = crate::edit::Editor::blank();
+        let f = crate::edit::Footer { number: true, ..Default::default() };
+        e.set_footer(&[0], &f, false).unwrap();
+        let (_, v) = e.draw(0, &mut render::Fonts::default()).unwrap();
+        let n = v.last().unwrap();
+        let (b, h) = (n.bbox, n.text.as_ref().unwrap().checkpoints.first().unwrap_or_else(|| panic!("{n:?}")));
+        assert_eq!(super::footers().matches("type=\"slidenum\"").count(), 1);
+        assert!(h.size == 12. && h.x > b[0] + b[2] * 0.9, "{b:?} {}", h.x);
+    }
 }

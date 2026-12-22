@@ -44,6 +44,8 @@ struct Font {
     strike: bool,
     color: Option<Color>,
     position: Option<&'static str>,
+    outline: bool,
+    shadow: bool,
 }
 
 /// What is needed from each `xf`.
@@ -68,6 +70,9 @@ struct Xlsx {
     theme: Theme,
     palette: Vec<Color>,
     f1904: bool,
+    /// Computed by hand; and `table:iteration`, if it is not the usual one.
+    manual: bool,
+    iteration: String,
     formats: HashMap<u32, String>,
     fonts: Vec<Font>,
     fills: Vec<Option<Color>>,
@@ -95,7 +100,7 @@ struct Xlsx {
     pages: Vec<(String, String)>,
     tables: String,
     /// To give other names to the scenarios.
-    table_names: Vec<String>,
+    table_names: crate::names::Names,
     validations: String,
     nval: usize,
     names: String,
@@ -325,6 +330,15 @@ impl Xlsx {
         self.theme = q.theme(&rels);
         self.palette = PALETTE.to_vec();
         self.f1904 = w.child("workbookPr").is_some_and(|p| matches!(p.attr("date1904"), Some("1" | "true")));
+        if let Some(c) = w.child("calcPr") {
+            self.manual = c.attr("calcMode") == Some("manual");
+            let on = matches!(c.attr("iterate"), Some("1" | "true"));
+            let count = c.num::<u32>("iterateCount").unwrap_or(100).clamp(1, 32_767);
+            let delta = c.num::<f64>("iterateDelta").filter(|d| d.is_finite() && *d >= 0.).unwrap_or(0.001);
+            if (on, count, delta) != (false, 100, 0.001) {
+                self.iteration = format!("<table:iteration table:status=\"{}\" table:steps=\"{count}\" table:maximum-difference=\"{delta}\"/>", if on { "enable" } else { "disable" });
+            }
+        }
         if let Some(p) = w.child("workbookProtection").filter(|p| matches!(p.attr("lockStructure"), Some("1" | "true"))) {
             let (k, lost) = super::protection::odf_keys(p, true);
             if lost {
@@ -365,6 +379,8 @@ impl Xlsx {
         let mut areas: HashMap<usize, String> = HashMap::new();
         let mut titles: HashMap<usize, String> = HashMap::new();
         let mut locals: HashMap<usize, String> = HashMap::new();
+        // Each slicer has a name that only Excel wants.
+        let slicers = w.child("extLst").is_some_and(|x| x.find("slicerCaches").is_some());
         for d in w.child("definedNames").iter().flat_map(|d| d.all_items("definedName")) {
             let (Some(n), f) = (d.attr("name"), d.text.trim()) else { continue };
             let local = d.num::<usize>("localSheetId").filter(|i| *i < self.sheets.len());
@@ -381,6 +397,7 @@ impl Xlsx {
                     }
                     continue;
                 }
+                _ if slicers && f == "#N/A" => continue,
                 _ if n.starts_with("_xlnm.") || n.starts_with("_xlfn.") => continue,
                 _ => {}
             }
@@ -408,13 +425,17 @@ impl Xlsx {
             }
         }
         let rels_dir = |p: &str| p.rsplit_once('/').map_or(String::new(), |x| x.0.to_string());
-        self.table_names = sheets.iter().map(|s| s.0.clone()).collect();
+        self.table_names = crate::names::Names::new(sheets.iter().map(|s| &s.0));
+        let mut repeats = ooxml::Repeats::default();
         for (i, (name, hidden, path)) in sheets.iter().enumerate() {
             let Some(path) = path else {
                 self.warning("Las hojas de gráfico y de macros no se guardan en ODS.");
                 continue;
             };
             let _ = rels_dir;
+            if repeats.too_many(path) {
+                return Err(ooxml::Error::Large);
+            }
             self.current = name.clone();
             let b = q.part(path)?;
             let rels_h = q.relationships(path);
@@ -481,6 +502,8 @@ impl Xlsx {
                 "subscript" => Some("sub 58%"),
                 _ => None,
             }),
+            outline: on("outline"),
+            shadow: on("shadow"),
         }
     }
 
@@ -524,6 +547,14 @@ impl Xlsx {
         }
         if let Some(p) = f.position {
             o.push_str(&format!(" style:text-position=\"{p}\""));
+        } else if base.is_some_and(|b| b.position.is_some()) {
+            o.push_str(" style:text-position=\"0% 100%\"");
+        }
+        if distinct(f.outline, base.map(|b| b.outline)) && (f.outline || base.is_some()) {
+            o.push_str(&format!(" style:text-outline=\"{}\"", f.outline));
+        }
+        if distinct(f.shadow, base.map(|b| b.shadow)) && (f.shadow || base.is_some()) {
+            o.push_str(if f.shadow { " fo:text-shadow=\"1pt 1pt\"" } else { " fo:text-shadow=\"none\"" });
         }
         o
     }
@@ -896,7 +927,34 @@ impl Xlsx {
         }
         let filter = w.child("autoFilter").and_then(|a| Some((a, a.attr("ref").and_then(range)?)));
         if let Some((a, r)) = &filter {
-            self.bases.push_str(&database(index, name, *r, a, &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
+            let base = format!("__Anonymous_Sheet_DB__{index}");
+            self.bases.push_str(&database(&base, "", name, *r, a, &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
+        }
+        // Excel tables: named database ranges, as LibreOffice writes them.
+        for t in w.child("tableParts").iter().flat_map(|p| p.all_items("tablePart")).take(1000) {
+            let Some(p) = t.rel("id").and_then(|i| rels.get(i)).filter(|r| r.kind == "table").map(|r| r.target.clone()) else { continue };
+            let Ok(b) = q.part(&p) else { continue };
+            if b.len() > 1 << 20 {
+                continue;
+            }
+            let Ok(t) = Node::read(&b) else { continue };
+            let (Some(n), Some(r)) = (t.attr("displayName").or(t.attr("name")), t.attr("ref").and_then(range)) else { continue };
+            let mut extra = String::new();
+            if t.attr("headerRowCount") == Some("0") {
+                extra.push_str(" table:contains-header=\"false\"");
+            }
+            if t.num::<u32>("totalsRowCount").is_some_and(|k| k > 0) {
+                extra.push_str(" calcext:contains-footer=\"true\"");
+            }
+            let none = Node::default();
+            let (a, buttons) = match t.child("autoFilter") {
+                Some(a) => (a, true),
+                None => (&none, false),
+            };
+            if !buttons {
+                extra.push_str(" table:display-filter-buttons=\"false\"");
+            }
+            self.bases.push_str(&database(n, &extra, name, r, a, &|i| super::color_filter::color(&self.dxfs, i, &|n| self.color(n))));
         }
 
         // Table header: style, print range, columns.
@@ -992,7 +1050,7 @@ impl Xlsx {
             for p in pieces {
                 let mut cuts = vec![p.0, p.1];
                 cuts.extend(points.iter().copied().filter(|k| *k > p.0 && *k < p.1));
-                cuts.sort();
+                cuts.sort_unstable();
                 cuts.dedup();
                 for w in cuts.windows(2) {
                     v.push((w[0], w[1], p.2, p.3, p.4));
@@ -1138,6 +1196,9 @@ impl Xlsx {
         item(&mut o, "ZoomValue", "int", &zoom.to_string());
         item(&mut o, "PageViewZoomValue", "int", "60");
         item(&mut o, "ShowGrid", "boolean", if grid { "true" } else { "false" });
+        let shown = |k: &str| if v.is_some_and(|v| matches!(v.attr(k), Some("0" | "false"))) { "false" } else { "true" };
+        item(&mut o, "ShowZeroValues", "boolean", shown("showZeros"));
+        item(&mut o, "HasColumnRowHeaders", "boolean", shown("showRowColHeaders"));
         // Of our own: the format has no word for it, and others skip it.
         if formulas {
             item(&mut o, "ShowFormulas", "boolean", "true");
@@ -2042,7 +2103,7 @@ impl Xlsx {
         let cells = self.cell_styles_xml();
         let font0 = self.fonts.first().cloned().unwrap_or_default();
         let mut fonts: Vec<String> = self.fonts.iter().filter_map(|f| f.name.clone()).collect();
-        fonts.sort();
+        fonts.sort_unstable();
         fonts.dedup();
         let decl: String = fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", escaped(f), escaped(&format!("'{f}'")))).collect();
         let mut content = String::with_capacity(self.tables.len() + self.auto.len() + 4096);
@@ -2062,6 +2123,7 @@ impl Xlsx {
         if self.f1904 {
             content.push_str("<table:null-date table:date-value=\"1904-01-01\"/>");
         }
+        content.push_str(&self.iteration);
         content.push_str("</table:calculation-settings>");
         if !self.validations.is_empty() {
             content.push_str(&format!("<table:content-validations>{}</table:content-validations>", self.validations));
@@ -2155,9 +2217,10 @@ impl Xlsx {
             if p0.is_empty() { String::new() } else { format!("<style:paragraph-properties{p0}/>") },
         );
         let settings = format!(
-            "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:view-settings\"><config:config-item-map-indexed config:name=\"Views\"><config:config-item-map-entry><config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item><config:config-item-map-named config:name=\"Tables\">{}</config:config-item-map-named><config:config-item config:name=\"ActiveTable\" config:type=\"string\">{}</config:config-item><config:config-item config:name=\"ShowGrid\" config:type=\"boolean\">true</config:config-item></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set></office:settings></office:document-settings>",
+            "{X}<office:document-settings xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:ooo=\"http://openoffice.org/2004/office\" xmlns:config=\"urn:oasis:names:tc:opendocument:xmlns:config:1.0\" office:version=\"1.3\"><office:settings><config:config-item-set config:name=\"ooo:view-settings\"><config:config-item-map-indexed config:name=\"Views\"><config:config-item-map-entry><config:config-item config:name=\"ViewId\" config:type=\"string\">view1</config:config-item><config:config-item-map-named config:name=\"Tables\">{}</config:config-item-map-named><config:config-item config:name=\"ActiveTable\" config:type=\"string\">{}</config:config-item><config:config-item config:name=\"ShowGrid\" config:type=\"boolean\">true</config:config-item></config:config-item-map-entry></config:config-item-map-indexed></config:config-item-set>{}</office:settings></office:document-settings>",
             self.views,
-            escaped(&self.active)
+            escaped(&self.active),
+            if self.manual { "<config:config-item-set config:name=\"ooo:configuration-settings\"><config:config-item config:name=\"AutoCalculate\" config:type=\"boolean\">false</config:config-item></config:config-item-set>" } else { "" }
         );
         let mut manifest = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<manifest:manifest xmlns:manifest=\"urn:oasis:names:tc:opendocument:xmlns:manifest:1.0\" manifest:version=\"1.3\"><manifest:file-entry manifest:full-path=\"/\" manifest:version=\"1.3\" manifest:media-type=\"application/vnd.oasis.opendocument.spreadsheet\"/><manifest:file-entry manifest:full-path=\"content.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"styles.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"settings.xml\" manifest:media-type=\"text/xml\"/><manifest:file-entry manifest:full-path=\"meta.xml\" manifest:media-type=\"text/xml\"/>");
         for (n, _) in &self.images {
@@ -2305,11 +2368,9 @@ fn threshold(v: &Node) -> (String, &'static str) {
     (val, t)
 }
 
-fn database(i: usize, sheet: &str, r: (u32, u32, u32, u32), a: &Node, dxf: &dyn Fn(usize) -> Option<Color>) -> String {
-    let mut o = format!(
-        "<table:database-range table:name=\"__Anonymous_Sheet_DB__{i}\" table:target-range-address=\"{}\" table:display-filter-buttons=\"true\"",
-        escaped(&range_address(sheet, &r))
-    );
+fn database(base: &str, extra: &str, sheet: &str, r: (u32, u32, u32, u32), a: &Node, dxf: &dyn Fn(usize) -> Option<Color>) -> String {
+    let buttons = if extra.contains("display-filter-buttons") { "" } else { " table:display-filter-buttons=\"true\"" };
+    let mut o = format!("<table:database-range table:name=\"{}\" table:target-range-address=\"{}\"{buttons}{extra}", escaped(base), escaped(&range_address(sheet, &r)));
     // Each column is a list of alternatives (OR), each a list of conditions (AND).
     let mut columns: Vec<Vec<Vec<String>>> = vec![];
     let cond = |k: u32, op: &str, v: &str, extra: &str| {

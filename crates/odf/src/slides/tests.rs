@@ -388,3 +388,33 @@ fn charts_round_trip() {
     assert!(odp.warnings.is_empty(), "{:?}", odp.warnings);
     check(&odp.bytes);
 }
+
+#[test]
+fn fontwork_round_trip() {
+    let odp = native_odp();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&odp)).unwrap();
+    let mut content = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("content.xml").unwrap(), &mut content).unwrap();
+    let fontwork = r#"<draw:custom-shape draw:style-name="gr1" svg:x="19cm" svg:y="3cm" svg:width="6cm" svg:height="3cm"><text:p>Arco</text:p><draw:enhanced-geometry svg:viewBox="0 0 21600 21600" draw:text-path="true" draw:text-path-mode="shape" draw:text-path-scale="shape" draw:type="fontwork-arch-up-curve" draw:modifiers="200"/></draw:custom-shape>"#;
+    let at = content.find("<draw:custom-shape").unwrap();
+    let end = content[at..].find("</draw:custom-shape>").unwrap() + at + "</draw:custom-shape>".len();
+    content.replace_range(at..end, fontwork);
+    let odp = relayout(&odp, &|n, x| if n == "content.xml" { content.clone() } else { x });
+    // To PPTX: the warp in the body, the red fill and black line on the letters.
+    let c = to_pptx(&odp).unwrap();
+    let m = pptx_model(&c.bytes);
+    let f = m.slides[1].shapes.iter().find(|s| s.text.as_ref().is_some_and(|t| t.warp.is_some())).expect("fontwork");
+    let w = f.text.as_ref().unwrap().warp.as_ref().unwrap();
+    assert_eq!((w.preset.as_str(), &w.adj[..]), ("textArchUp", &[("adj".to_string(), 12_000_000)][..]));
+    assert_eq!(f.fill, Some(Fill::Solid(Color::from_rgb(0xff0000))));
+    assert_eq!(f.line.as_ref().and_then(|l| l.color), Some(Color::from_rgb(0)));
+    let p = open(&c.bytes, "fontwork.pptx");
+    assert!(p.pages[1].text().contains("Arco"));
+    // And back: fontwork again, with LibreOffice's type and units.
+    let back = from_pptx(&c.bytes).unwrap();
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(&back.bytes)).unwrap();
+    let mut x = String::new();
+    std::io::Read::read_to_string(&mut z.by_name("content.xml").unwrap(), &mut x).unwrap();
+    assert!(x.contains("draw:text-path=\"true\"") && x.contains("draw:type=\"fontwork-arch-up-curve\"") && x.contains("draw:modifiers=\"200\""), "{x}");
+    assert!(!x.contains("<draw:text-box><text:p>Arco"));
+}

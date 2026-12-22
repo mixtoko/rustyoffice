@@ -91,3 +91,75 @@ fn a_free_form_of_four_points_is_not_its_box() {
     });
     assert_eq!(red.unwrap()[0], (140., 100.));
 }
+
+#[test]
+fn fontwork_is_drawn_bent_with_its_run_paint() {
+    let warp = |prst: &str, rpr: &str| format!("<p:sp><p:nvSpPr><p:cNvPr id='2' name='x'/><p:cNvSpPr txBox='1'/><p:nvPr/></p:nvSpPr><p:spPr>{}<a:prstGeom prst='rect'/><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap='none'><a:prstTxWarp prst='{prst}'><a:avLst/></a:prstTxWarp></a:bodyPr><a:p><a:r>{rpr}<a:t>Hola</a:t></a:r></a:p></p:txBody></p:sp>", xf(""));
+    let rpr = "<a:rPr sz='3600'><a:ln w='12700'><a:solidFill><a:srgbClr val='FF0000'/></a:solidFill></a:ln><a:gradFill><a:gsLst><a:gs pos='0'><a:srgbClr val='0000FF'/></a:gs><a:gs pos='100000'><a:srgbClr val='00FF00'/></a:gs></a:gsLst><a:lin ang='5400000'/></a:gradFill><a:effectLst><a:outerShdw dist='38100' dir='2700000'><a:srgbClr val='000000'><a:alpha val='50000'/></a:srgbClr></a:outerShdw></a:effectLst></a:rPr>";
+    let p = make(&warp("textWave1", rpr), "");
+    let g = &p.pages[0];
+    let figures: Vec<&Figure> = g.commands.iter().filter_map(|c| if let Command::Figure(f) = c { Some(&**f) } else { None }).collect();
+    // A shadow under the letters, then four letters with their gradient and outline.
+    let letters: Vec<&&Figure> = figures.iter().filter(|f| matches!(f.fill, Some(Paint::Linear { .. }))).collect();
+    assert_eq!(letters.len(), 4);
+    assert!(letters.iter().all(|f| f.stroke.is_some_and(|s| s.color == 0xFF0000)));
+    assert!(figures.iter().any(|f| matches!(f.fill, Some(Paint::Solid(0, _)))));
+    assert!(!g.commands.iter().any(|c| matches!(c, Command::Text { .. })));
+    // Searchable, though not spell checked.
+    assert_eq!(g.text(), "Hola\n");
+    assert_eq!(g.texts[0].source.lang, document::lang::NO_PROOFING);
+    // The letters fill the box (100 to 300 by 100 to 200 points).
+    let (x0, x1) = letters.iter().flat_map(|f| &f.contours).flat_map(|c| &c.0).fold((f32::MAX, f32::MIN), |a, p| (a.0.min(p.0), a.1.max(p.0)));
+    assert!(x0 < 110. && x1 > 290., "{x0} {x1}");
+    // Without a warp, or with `textNoShape`, it is ordinary text.
+    let p = make(&warp("textNoShape", "<a:rPr sz='3600'/>"), "");
+    assert!(p.pages[0].commands.iter().any(|c| matches!(c, Command::Text { .. })));
+}
+
+/// Found by the fuzzer: every line of the list that went back to the same slide drew it again; 17 KB
+/// took 650 MB.
+#[test]
+fn a_slide_listed_thousands_of_times() {
+    let mut q = crate::template::fresh();
+    let x = String::from_utf8(q.part("ppt/presentation.xml").unwrap()).unwrap();
+    let one = "<p:sldId id=\"256\" r:id=\"rId2\"/>";
+    q.set("ppt/presentation.xml", x.replace(one, &one.repeat(1000)).into_bytes());
+    let r = read(&mut q, &mut Fonts::default(), &mut |_| {}).unwrap();
+    // They stay in their place, but only the first ones are drawn.
+    assert_eq!(r.pages.len(), 1000);
+    assert!(!r.warnings.iter().any(|w| w == "la diapositiva 21 está dañada"));
+    assert_eq!(r.warnings.iter().filter(|w| w.ends_with("está dañada")).count(), 1000 - 1 - ooxml::Repeats::MAX);
+}
+
+#[test]
+fn right_to_left_paragraphs_start_on_the_right() {
+    // The box goes from x = 100 to 300.
+    let p = make(&shape("", &xf(""), "<a:p><a:pPr algn='r' rtl='1'/><a:r><a:t>שלום עולם</a:t></a:r></a:p><a:p><a:r><a:t>abc שלום עולם</a:t></a:r></a:p>"), "");
+    let t = &p.pages[0].texts;
+    let x = |s: &str, from: usize| t[from..].iter().find(|x| x.shape.text.contains(s)).map(|x| (x.x, x.x + x.w)).unwrap();
+    // Right to left: the first word against the right edge, the second to its left.
+    let (a, b) = (x("שלום", 0), x("עולם", 0));
+    assert!(a.1 > 280. && b.1 <= a.0 + 0.5, "{a:?} {b:?}");
+    // Left to right with Hebrew inside: abc first, then the Hebrew words from right to left.
+    let k = t.iter().position(|x| x.shape.text.contains("abc")).unwrap();
+    let (c, d, e) = (x("abc", k), x("שלום", k), x("עולם", k));
+    assert!(c.0 < 120. && e.1 <= d.0 + 0.5 && c.1 <= e.0 + 0.5, "{c:?} {d:?} {e:?}");
+}
+
+#[test]
+fn right_to_left_brackets_in_runs_of_their_own_and_physical_sides() {
+    // As LibreOffice writes "(2026)" between Hebrew words.
+    let runs: String = ["שלום (", "2026", ") עולם"].iter().map(|t| format!("<a:r><a:t>{t}</a:t></a:r>")).collect();
+    let p = make(&shape("", &xf(""), &format!("<a:p><a:pPr algn='r' rtl='1'/>{runs}</a:p><a:p><a:pPr rtl='1'/><a:r><a:t>דהו</a:t></a:r></a:p>")), "");
+    let t = &p.pages[0].texts;
+    let at = |s: &str| t.iter().find(|x| x.shape.text.contains(s)).unwrap_or_else(|| panic!("{s}"));
+    let (open, n, close) = (at("("), at("2026"), at(")"));
+    assert!(open.x >= n.x + n.w - 0.5 && close.x + close.w <= n.x + 0.5, "{} {} {}", open.x, n.x, close.x);
+    // Seen as "(2026)": the opening bracket, on the right, has the glyph of the closing one.
+    let g = |t: &PageText, c: char| t.shape.glyphs.iter().find(|g| t.shape.text[g.byte as usize..].starts_with(c)).unwrap().id;
+    let mut f = render::Fonts::default();
+    let latin = f.shape_text(&open.shape.faces[0], "()");
+    assert_eq!((g(open, '('), g(close, ')')), (latin.glyphs[1].id, latin.glyphs[0].id));
+    // Without `algn`, on the left, as LibreOffice has it.
+    assert!(at("דהו").x < 120.);
+}

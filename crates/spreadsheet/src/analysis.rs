@@ -5,6 +5,9 @@ use crate::eval::Value;
 use crate::labels::label;
 use crate::{letters, Range, Workbook};
 
+#[path = "analysis_more.rs"]
+mod more;
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Tails {
     Paired,
@@ -26,6 +29,12 @@ pub enum Analysis {
     MovingAverage(usize),
     /// How many intervals, or the best number for the data.
     Histogram(Option<usize>),
+    /// Whole rows: one of every so many, or a number of them at random.
+    Sample { every: Option<usize>, count: usize, seed: u64 },
+    Smoothing(f64),
+    /// With the variances of the two groups, if known.
+    ZTest { difference: f64, variances: [Option<f64>; 2] },
+    Independence,
 }
 /// Cells read at most.
 const MAX: u64 = 10_000_000;
@@ -433,11 +442,20 @@ impl Editor {
         }
         let need = |k: u32| if wide == k { Ok(()) } else { Err(format!("Elige {k} columnas")) };
         let two = match what {
-            Analysis::TTest { .. } | Analysis::FTest => need(2),
-            Analysis::Correlation | Analysis::Covariance | Analysis::Regression { .. } | Analysis::Anova | Analysis::AnovaTwo if wide < 2 => Err("Elige al menos dos columnas".into()),
+            Analysis::TTest { .. } | Analysis::FTest | Analysis::ZTest { .. } => need(2),
+            Analysis::Correlation | Analysis::Covariance | Analysis::Regression { .. } | Analysis::Anova | Analysis::AnovaTwo | Analysis::Independence if wide < 2 => Err("Elige al menos dos columnas".into()),
             _ => Ok(()),
         };
         two?;
+        if let Analysis::Sample { every, count, seed } = *what {
+            let picked = more::sample((r.f1 - top + 1) as usize, every, count, seed)?;
+            let header = titles.then_some(r.f0);
+            let rows = header.into_iter().chain(picked.into_iter().map(|f| top + f as u32));
+            let v = rows.enumerate().flat_map(|(f, from)| (r.c0..=r.c1).map(move |c| (f, from, c)));
+            let v = v.map(|(f, from, c)| (f as u32, c - r.c0, crate::eval::cell_value(l, &h, from, c), h.style(from, c)));
+            let v = v.filter(|x| x.2 != Value::Empty).map(|(f, c, x, s)| (f, c, Some(Content::from_value(x)), Some(s))).collect();
+            return self.report(l, sheet, label("Muestra"), v, &[]);
+        }
         let mut names: Vec<String> = (r.c0..=r.c1)
             .map(|c| {
                 let t = if titles { l.visible(&h, r.f0, c) } else { String::new() };
@@ -446,7 +464,7 @@ impl Editor {
             .collect();
         // What is not a number is missing.
         let mut cols: Vec<Vec<f64>> = (r.c0..=r.c1).map(|c| (top..=r.f1).map(|f| l.number_at(sheet, f, c).unwrap_or(f64::NAN)).collect()).collect();
-        let whole_rows = matches!(what, Analysis::Regression { .. } | Analysis::AnovaTwo | Analysis::TTest { kind: Tails::Paired, .. });
+        let whole_rows = matches!(what, Analysis::Regression { .. } | Analysis::AnovaTwo | Analysis::Independence | Analysis::TTest { kind: Tails::Paired, .. });
         if whole_rows {
             let good: Vec<bool> = (0..cols[0].len()).map(|f| cols.iter().all(|c| c[f].is_finite())).collect();
             cols.iter_mut().for_each(|c| {
@@ -481,6 +499,10 @@ impl Editor {
                 o.0.extend((0..longest).map(|f| averages.iter().map(|c| c.get(f).map_or(Value::Empty, |x| n(*x))).collect()));
                 ("Media móvil", o)
             }
+            Analysis::Smoothing(alpha) => ("Suavizado", more::smoothing(&names, &cols, *alpha)?),
+            Analysis::ZTest { difference, variances } => ("Prueba z", more::z_test(&names, &cols[0], &cols[1], *difference, *variances)?),
+            Analysis::Independence => ("Ji cuadrado", more::independence(&names, &cols)?),
+            Analysis::Sample { .. } => return Err("No existe esa hoja".into()),
             Analysis::Histogram(bins) => {
                 if bins.is_some_and(|k| !(1..=1000).contains(&k)) {
                     return Err("El número de intervalos va de 1 a 1000".into());

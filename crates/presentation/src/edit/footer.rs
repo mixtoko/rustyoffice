@@ -15,6 +15,7 @@ pub enum FooterDate {
 pub struct Footer {
     pub date: Option<FooterDate>,
     pub number: bool,
+    /// With its fields as `&[title]`, `&[file]` and `&[author]`.
     pub text: Option<String>,
 }
 
@@ -33,7 +34,7 @@ impl Editor {
         for f in tree_of(&x.0.root).into_iter().flat_map(|t| t.elems()) {
             match ph_type(f).as_deref() {
                 Some("sldNum") => p.number = true,
-                Some("ftr") => p.text = Some(text_of(f)),
+                Some("ftr") => p.text = Some(with_tokens(f)),
                 Some("dt") => {
                     let mut auto = false;
                     f.walk(&mut |e| auto |= e.is("fld") && e.attr("type").is_some_and(|t| t.starts_with("datetime")));
@@ -44,6 +45,33 @@ impl Editor {
         }
         p
     }
+    /// The footer a slide put after another one should have: that of the slide before or, if that
+    /// is the title slide, of the one that comes next.
+    pub(super) fn footer_around(&mut self, before: Option<usize>) -> Footer {
+        let at = before.map_or(0, |b| b);
+        for i in [Some(at), before.map(|b| b + 1)].into_iter().flatten().filter(|i| *i < self.num()).collect::<Vec<_>>() {
+            let f = self.footer(i);
+            if f != Footer::default() {
+                return f;
+            }
+            if !self.is_title_slide(i) {
+                break;
+            }
+        }
+        Footer::default()
+    }
+    /// Puts it on the new slide `i`, as far as its layout has places for it.
+    pub(super) fn follow_footer(&mut self, i: usize, mut f: Footer) -> R<()> {
+        if f == Footer::default() || self.is_title_slide(i) {
+            return Ok(());
+        }
+        let has = self.footer_idx(i);
+        let place = |k: &str| has.iter().any(|x| x.0 == k);
+        f.number &= place("sldNum");
+        f.date = f.date.filter(|_| place("dt"));
+        f.text = f.text.filter(|_| place("ftr"));
+        if f == Footer::default() { Ok(()) } else { self.set_footer(&[i], &f, true) }
+    }
     /// Whether slide `i` is a title slide (its layout is, or it has a centred title).
     pub fn is_title_slide(&mut self, i: usize) -> bool {
         let has = self.xml(i).is_ok_and(|x| tree_of(&x.0.root).is_some_and(|t| t.elems().any(|f| ph_type(f).as_deref() == Some("ctrTitle"))));
@@ -52,6 +80,7 @@ impl Editor {
     /// Puts the footer on the slides listed (all in one undo step). With `skip_title_slide`, title
     /// slides get none.
     pub fn set_footer(&mut self, slides: &[usize], p: &Footer, skip_title_slide: bool) -> R<()> {
+        let lang = crate::text_language();
         if self.state.generation > 0 {
             self.synchronize();
         }
@@ -60,6 +89,7 @@ impl Editor {
         let slides: Vec<usize> = slides.iter().copied().filter(|i| *i < n).collect();
         self.group(|e| {
             for i in slides {
+                let shown = crate::TOKENS.map(|(_, kind)| if p.text.is_some() { e.name_shown(i, kind) } else { String::new() });
                 let footer = if skip_title_slide && e.is_title_slide(i) { Footer::default() } else { p.clone() };
                 let idx = e.footer_idx(i);
                 e.make(None, |e| {
@@ -75,21 +105,25 @@ impl Editor {
                         let size = if kind == "ftr" { "quarter" } else { "half" };
                         format!("<{pp}:sp><{pp}:nvSpPr><{pp}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{pp}:cNvSpPr><{pa}:spLocks noGrp=\"1\"/></{pp}:cNvSpPr><{pp}:nvPr><{pp}:ph type=\"{kind}\" sz=\"{size}\"{idx}/></{pp}:nvPr></{pp}:nvSpPr><{pp}:spPr/><{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/><{pa}:p>{body}</{pa}:p></{pp}:txBody></{pp}:sp>")
                     };
-                    let r = |s: &str| format!("<{pa}:r><{pa}:rPr lang=\"es-ES\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::tree::escape(s));
+                    let r = |s: &str| format!("<{pa}:r><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:r>", ooxml::tree::escape(s));
                     if let Some(f) = &footer.date {
                         let c = match f {
-                            FooterDate::Auto => format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2C}}\" type=\"datetime1\"><{pa}:rPr lang=\"es-ES\"/><{pa}:t>{today}</{pa}:t></{pa}:fld>"),
+                            FooterDate::Auto => format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2C}}\" type=\"datetime1\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{today}</{pa}:t></{pa}:fld>"),
                             FooterDate::Fixed(s) => r(s),
                         };
                         new_items.push(ph("dt", "Fecha", n, c));
                         n += 1;
                     }
                     if let Some(s) = footer.text.as_deref().filter(|s| !s.is_empty()) {
-                        new_items.push(ph("ftr", "Pie de página", n, r(s)));
+                        let body: String = pieces(s).iter().map(|x| match x {
+                            Ok(t) => r(t),
+                            Err(k) => format!("<{pa}:fld id=\"{}\" type=\"{}\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>{}</{pa}:t></{pa}:fld>", IDS[*k], crate::TOKENS[*k].1, ooxml::tree::escape(&shown[*k])),
+                        }).collect();
+                        new_items.push(ph("ftr", "Pie de página", n, body));
                         n += 1;
                     }
                     if footer.number {
-                        new_items.push(ph("sldNum", "Número de diapositiva", n, format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}\" type=\"slidenum\"><{pa}:rPr lang=\"es-ES\"/><{pa}:t>‹#›</{pa}:t></{pa}:fld>")));
+                        new_items.push(ph("sldNum", "Número de diapositiva", n, format!("<{pa}:fld id=\"{{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}}\" type=\"slidenum\"><{pa}:rPr lang=\"{lang}\"/><{pa}:t>‹#›</{pa}:t></{pa}:fld>")));
                     }
                     for s in new_items {
                         let f = x.0.from_text(&s);
@@ -119,6 +153,46 @@ impl Editor {
         }
         v
     }
+}
+
+/// Identifiers of the fields of `TOKENS`.
+const IDS: [&str; 3] = ["{3B360DDE-403A-4F61-87CB-A24DFB672976}", "{6F7A00F0-ECDB-4B11-B633-F725D1D13621}", "{25C4D441-E854-42F5-BAD9-8E8D633D9C50}"];
+
+/// A footer's text in stretches of plain text and fields (their place in `TOKENS`).
+fn pieces(s: &str) -> Vec<Result<&str, usize>> {
+    let mut v = vec![];
+    let (mut from, mut at) = (0, 0);
+    while let Some(k) = s[at..].find("&[").map(|k| at + k) {
+        at = k + 2;
+        let Some(f) = crate::TOKENS.iter().position(|t| s[at..].strip_prefix(t.0).is_some_and(|r| r.starts_with(']'))) else { continue };
+        if from < k {
+            v.push(Ok(&s[from..k]));
+        }
+        at += crate::TOKENS[f].0.len() + 1;
+        from = at;
+        v.push(Err(f));
+    }
+    if from < s.len() {
+        v.push(Ok(&s[from..]));
+    }
+    v
+}
+
+/// The text of a footer, with its fields as tokens.
+fn with_tokens(f: &Elem) -> String {
+    let mut s = String::new();
+    f.walk(&mut |e| {
+        if e.is("r") {
+            s += &e.child("t").map(|t| t.text()).unwrap_or_default();
+        } else if e.is("fld") {
+            let kind = e.attr("type").unwrap_or_default();
+            match crate::TOKENS.iter().find(|t| t.1 == kind) {
+                Some(t) => s += &format!("&[{}]", t.0),
+                None => s += &e.child("t").map(|t| t.text()).unwrap_or_default(),
+            }
+        }
+    });
+    s
 }
 
 fn text_of(f: &Elem) -> String {

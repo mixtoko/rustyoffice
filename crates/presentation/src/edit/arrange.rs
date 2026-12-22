@@ -65,12 +65,54 @@ fn paint_letters(a: &mut Tree, r: &mut Elem, l: &Look, pre: &str) {
     }
 }
 
+/// How far a pasted shape goes from an identical one, in EMU: 12 pt.
+const ASIDE: i64 = 152_400;
+
+/// What is pasted exactly over the same shapes goes a little aside, so that it can be seen.
+pub(super) fn step_aside(x: &mut Tree, new: &[u32]) {
+    let place = |s: &Elem| {
+        let f = xfrm_of(s)?;
+        let n = |e: &str, a: &str| f.child(e)?.attr(a)?.parse::<i64>().ok();
+        Some((s.local().to_string(), [n("off", "x")?, n("off", "y")?, n("ext", "cx")?, n("ext", "cy")?]))
+    };
+    let Some(t) = scoped(x) else { return };
+    let (pasted, there): (Vec<&Elem>, Vec<&Elem>) = t.elems().filter(|e| xfrm_of(e).is_some()).partition(|e| new.contains(&e.id));
+    let there: std::collections::HashSet<_> = there.into_iter().filter_map(place).collect();
+    let pasted: Vec<_> = pasted.into_iter().filter_map(place).collect();
+    if pasted.is_empty() {
+        return;
+    }
+    let taken = |d: i64| pasted.iter().all(|(k, [a, b, w, h])| there.contains(&(k.clone(), [a.saturating_add(d), b.saturating_add(d), *w, *h])));
+    let d = (0..200).map(|k| k * ASIDE).find(|d| !taken(*d)).unwrap_or(0);
+    if d == 0 {
+        return;
+    }
+    for id in new {
+        let Ok(s) = Editor::shape_mut(x, *id) else { continue };
+        let kind = match s.local() {
+            "graphicFrame" => None,
+            "grpSp" => Some("grpSpPr"),
+            _ => Some("spPr"),
+        };
+        let own = match kind {
+            Some(k) => s.child_mut(k),
+            None => Some(s),
+        };
+        let Some(off) = own.and_then(|p| p.child_mut("xfrm")).and_then(|f| f.child_mut("off")) else { continue };
+        for a in ["x", "y"] {
+            if let Some(v) = off.attr(a).and_then(|v| v.parse::<i64>().ok()) {
+                off.set_attr(a, &v.saturating_add(d).to_string());
+            }
+        }
+    }
+}
+
 impl Editor {
     /// One place up or down in the stack, past the next thing that is not chosen.
     pub fn z_step(&mut self, i: usize, ids: &[u32], up: bool) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let at: Vec<usize> = t.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(f) if !matches!(f.local(), "nvGrpSpPr" | "grpSpPr" | "extLst"))).map(|x| x.0).collect();
             let chosen = |c: &Child| matches!(c, Child::E(f) if ids.contains(&f.id));
             let pairs: Vec<(usize, usize)> = at.windows(2).map(|w| (w[0], w[1])).collect();
@@ -92,7 +134,7 @@ impl Editor {
         let clip = self.copy(i, &boxes)?;
         // As pasted: those that are still there, in the same order.
         let found: Vec<&(u32, [f32; 4], f32)> = {
-            let t = tree_of(&self.xml(i)?.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped(&self.xml(i)?.0).ok_or("diapositiva sin formas")?;
             shapes.iter().filter(|s| t.elems().any(|e| e.id == s.0)).collect()
         };
         self.group(|e| {

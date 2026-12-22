@@ -27,6 +27,9 @@ pub struct Changes {
     /// Height of the rows that say nothing.
     pub default_height: bool,
     pub show_formulas: bool,
+    /// What the view shows: grid lines, headers and zeros.
+    pub view: bool,
+    pub rtl: bool,
     /// What marks a formula as a dynamic array in this file (`cm`).
     pub dynamic: u32,
     /// Relationship to its drawing, if it is new.
@@ -34,7 +37,7 @@ pub struct Changes {
 }
 impl Changes {
     pub fn empty(&self) -> bool {
-        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.show_formulas && self.drawing.is_none()
+        self.cells.is_empty() && self.rows.is_empty() && self.cols.is_empty() && !self.merged && !self.frozen && !self.filter && !self.print && !self.outline && !self.default_height && !self.show_formulas && !self.view && !self.rtl && self.drawing.is_none()
     }
 }
 
@@ -97,6 +100,11 @@ fn cell(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, (f, c): (u32, u32), 
         Kind::Error if x.datum == crate::eval::SPILL as u64 || x.datum == crate::eval::CALC as u64 && array.is_some() => ("e", v("#VALUE!")),
         Kind::Error => ("e", v(ERRORS.get(x.datum as usize).map_or("#VALUE!", |e| e.0))),
         _ if x.formula => ("str", v(&cell_text(l.raw(h, x)))),
+        Kind::SharedStr if l.texts.is_new(x.datum) => {
+            let mut s = format!("<{pre}is>");
+            crate::rich::write(&mut s, pre, l.raw(h, x), l.rich_runs(x).unwrap_or(&[]), cell_text);
+            ("inlineStr", s + &format!("</{pre}is>"))
+        }
         Kind::SharedStr => ("s", v(&x.datum.to_string())),
         Kind::Inline => ("inlineStr", format!("<{pre}is><{pre}t xml:space=\"preserve\">{}</{pre}t></{pre}is>", cell_text(l.raw(h, x)))),
     };
@@ -183,10 +191,74 @@ fn row(o: &mut String, l: &Workbook, h: &Sheet, pre: &str, f: u32, k: &Changes, 
 }
 
 /// The rows of the sheet with the changes applied.
-fn rows(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes) -> Result<String, Error> {
-    let mut o = String::with_capacity(s.len() + 4096);
+/// From this number of changed rows they are written by several threads.
+const MANY: usize = 2_000;
+
+fn rows(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, o: &mut String) -> Result<(), Error> {
     let touched: BTreeSet<u32> = k.cells.keys().map(|x| x.0).chain(k.rows.keys().copied()).collect();
-    let mut touched = touched.into_iter().peekable();
+    let touched: Vec<u32> = touched.into_iter().collect();
+    if touched.len() >= MANY {
+        let threads = std::thread::available_parallelism().map_or(1, |n| n.get()).clamp(1, 4);
+        if rows_in_threads(s, l, h, pre, k, &touched, threads, o).is_some() {
+            return Ok(());
+        }
+    }
+    let begin = o.len();
+    if !some_rows(s, l, h, pre, k, &touched, None, o)? {
+        o.truncate(begin);
+        every(l, h, pre, k.dynamic, o)?;
+    }
+    Ok(())
+}
+#[allow(clippy::too_many_arguments)]
+/// The same with the rows shared out. `None` if they have anything out of the ordinary.
+fn rows_in_threads(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, touched: &[u32], threads: usize, o: &mut String) -> Option<()> {
+    if threads < 2 || s.contains("<![CDATA[") || s.contains("<!--") {
+        return None;
+    }
+    let opener = format!("<{pre}row ");
+    // Where each part starts, and its first row.
+    let mut starts = vec![(0, 0)];
+    for i in 1..threads {
+        let near = s.len() / threads * i;
+        let near = (near..s.len()).find(|i| s.is_char_boundary(*i))?;
+        let Some(at) = s[near..].find(&opener).map(|x| x + near) else { break };
+        let end = at + s[at..].find('>')?;
+        let f = crate::chunks::attributes(&s[at + opener.len()..end]).find(|a| a.0 == "r")?.1.trim().parse::<u32>().ok()?.checked_sub(1)?;
+        if at > starts.last()?.0 {
+            if f <= starts.last()?.1 {
+                return None;
+            }
+            starts.push((at, f));
+        }
+    }
+    let parts: Vec<Option<String>> = std::thread::scope(|scope| {
+        let hs: Vec<_> = (0..starts.len())
+            .map(|i| {
+                let next = starts.get(i + 1);
+                let part = &s[starts[i].0..next.map_or(s.len(), |x| x.0)];
+                let (a, b) = (touched.partition_point(|f| *f < starts[i].1), next.map_or(touched.len(), |x| touched.partition_point(|f| *f < x.1)));
+                let touched = &touched[a..b];
+                scope.spawn(move || {
+                    // With room to spare: growing would take twice as much for a moment.
+                    let mut o = String::with_capacity(part.len() + part.len() / 8 + 4096);
+                    some_rows(part, l, h, pre, k, touched, Some(next.map_or(u32::MAX, |x| x.1)), &mut o).ok()?.then_some(o)
+                })
+            })
+            .collect();
+        hs.into_iter().map(|h| h.join().ok().flatten()).collect()
+    });
+    let parts: Vec<String> = parts.into_iter().collect::<Option<_>>()?;
+    o.reserve_exact(parts.iter().map(|x| x.len()).sum());
+    parts.into_iter().for_each(|x| o.push_str(&x));
+    Some(())
+}
+#[allow(clippy::too_many_arguments)]
+/// Writes again the rows of `s` that have been touched. False if they are not in order; with
+/// `below` all of them are looked at, and have to be before that one; otherwise only as far as the
+/// last one touched.
+fn some_rows(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes, touched: &[u32], below: Option<u32>, o: &mut String) -> Result<bool, Error> {
+    let mut touched = touched.iter().copied().peekable();
     let closing = format!("</{pre}row>");
     let opener = format!("<{pre}row");
     let fast = !s.contains("<![CDATA[") && !s.contains("<!--");
@@ -210,32 +282,32 @@ fn rows(s: &str, l: &Workbook, h: &Sheet, pre: &str, k: &Changes) -> Result<Stri
         };
         i = t.end;
         let f = t.attr("r").and_then(|r| r.trim().parse::<u32>().ok()).map_or(n.map_or(0, |n| n + 1), |r| r.saturating_sub(1));
-        if n.is_some_and(|n| f <= n) {
-            return every(l, h, pre, k.dynamic);
+        if n.is_some_and(|n| f <= n) || below.is_some_and(|b| f >= b) {
+            return Ok(false);
         }
         n = Some(f);
         while let Some(x) = touched.next_if(|x| *x < f) {
             o.push_str(&s[clipboard..t.begin]);
             clipboard = t.begin;
-            row(&mut o, l, h, pre, x, k, None)?;
+            row(o, l, h, pre, x, k, None)?;
         }
         if touched.next_if_eq(&f).is_some() {
             o.push_str(&s[clipboard..t.begin]);
-            row(&mut o, l, h, pre, f, k, Some(&t))?;
+            row(o, l, h, pre, f, k, Some(&t))?;
             clipboard = t.end;
         }
-        if touched.peek().is_none() {
+        if below.is_none() && touched.peek().is_none() {
             break;
         }
     }
     o.push_str(&s[clipboard..]);
     for x in touched {
-        row(&mut o, l, h, pre, x, k, None)?;
+        row(o, l, h, pre, x, k, None)?;
     }
-    Ok(o)
+    Ok(true)
 }
 /// For sheets with rows out of order: all of them are written again.
-fn every(l: &Workbook, h: &Sheet, pre: &str, dynamic: u32) -> Result<String, Error> {
+fn every(l: &Workbook, h: &Sheet, pre: &str, dynamic: u32, o: &mut String) -> Result<(), Error> {
     let mut k = Changes { dynamic, ..Default::default() };
     for (i, f) in h.rows.iter().enumerate() {
         k.rows.insert(f.num, (Some((h.height.size(f.num) as f32, false)), f.style.is_some()));
@@ -243,11 +315,10 @@ fn every(l: &Workbook, h: &Sheet, pre: &str, dynamic: u32) -> Result<String, Err
             k.cells.insert((f.num, c.col as u32), CONTENT);
         }
     }
-    let mut o = String::new();
     for f in k.rows.keys() {
-        row(&mut o, l, h, pre, *f, &k, None)?;
+        row(o, l, h, pre, *f, &k, None)?;
     }
-    Ok(o)
+    Ok(())
 }
 
 /// Applies width or style to a span of columns, splitting those that cross it.
@@ -326,16 +397,17 @@ pub(crate) fn columns(a: &mut Tree, pre: &str, c0: u32, c1: u32, width: Option<f
 }
 
 /// Head and tail of the sheet as a tree, with a gap where the cells go.
-pub fn around<T>(s: &str, f: impl FnOnce(&mut Tree, &str) -> Result<T, Error>, cells: impl FnOnce(&str, &str) -> Result<String, Error>) -> Result<(String, T), Error> {
+pub fn around<T>(s: &str, f: impl FnOnce(&mut Tree, &str) -> Result<T, Error>, cells: impl FnOnce(&str, &str, &mut String) -> Result<(), Error>) -> Result<(String, T), Error> {
     let p = split(s)?;
     let stub = format!("<{}sheetData/>", p.pre);
     let mut a = Tree::read(format!("{}{stub}{}", p.before, p.after).as_bytes())?;
     let r = f(&mut a, p.pre)?;
     let t = String::from_utf8(a.write()).map_err(|_| Error::Corrupt("hoja no válida".into()))?;
     let (x, y) = t.split_once(&stub).ok_or_else(|| Error::Corrupt("hoja no válida".into()))?;
-    let d = cells(p.rows, p.pre)?;
-    let mut o = String::with_capacity(x.len() + d.len() + y.len() + 64);
-    let _ = write!(o, "{x}<{0}sheetData{1}>{d}</{0}sheetData>{y}", p.pre, p.attrs);
+    let mut o = String::with_capacity(x.len() + p.rows.len() + y.len() + 4096);
+    let _ = write!(o, "{x}<{}sheetData{}>", p.pre, p.attrs);
+    cells(p.rows, p.pre, &mut o)?;
+    let _ = write!(o, "</{}sheetData>{y}", p.pre);
     Ok((o, r))
 }
 
@@ -399,13 +471,23 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
                     e.set_attr("customHeight", "1");
                 }
             }
-            if k.show_formulas {
+            if k.show_formulas || k.view || k.rtl {
                 if a.root.child("sheetViews").is_none() {
                     let e = a.from_text(&format!("<{pre}sheetViews><{pre}sheetView workbookViewId=\"0\"/></{pre}sheetViews>"));
                     insert(&mut a.root, e, ORDER);
                 }
                 if let Some(v) = a.root.child_mut("sheetViews").and_then(|v| v.child_mut("sheetView")) {
-                    if h.show_formulas { v.set_attr("showFormulas", "1") } else { v.remove_attr("showFormulas") }
+                    if k.show_formulas {
+                        if h.show_formulas { v.set_attr("showFormulas", "1") } else { v.remove_attr("showFormulas") }
+                    }
+                    if k.view {
+                        for (n, on) in [("showGridLines", h.gridlines), ("showRowColHeaders", h.headers), ("showZeros", h.zeros)] {
+                            if on { v.remove_attr(n) } else { v.set_attr(n, "0") }
+                        }
+                    }
+                    if k.rtl {
+                        if h.rtl { v.set_attr("rightToLeft", "1") } else { v.remove_attr("rightToLeft") }
+                    }
                 }
             }
             if k.print {
@@ -414,7 +496,13 @@ pub fn sheet(s: &str, l: &Workbook, h: &Sheet, k: &Changes) -> Result<String, Er
             crate::outline::dump(a, pre, &h.outline, &k, ORDER);
             Ok(())
         },
-        |f, pre| if k.cells.is_empty() && k.rows.is_empty() { Ok(f.to_string()) } else { rows(f, l, h, pre, &k) },
+        |f, pre, o| {
+            if k.cells.is_empty() && k.rows.is_empty() {
+                o.push_str(f);
+                return Ok(());
+            }
+            rows(f, l, h, pre, &k, o)
+        },
     )?;
     Ok(r.0)
 }
@@ -440,9 +528,8 @@ fn paper(a: &mut Tree, pre: &str, p: &crate::Print) {
         }
     }
     if let Some(e) = a.root.child_mut("printOptions") {
-        e.remove_attr("gridLines");
-        if p.gridlines {
-            e.set_attr("gridLines", "1");
+        for (k, on) in [("gridLines", p.gridlines), ("headings", p.headings), ("horizontalCentered", p.centered.0), ("verticalCentered", p.centered.1)] {
+            if on { e.set_attr(k, "1") } else { e.remove_attr(k) }
         }
     }
     if let Some(e) = a.root.child_mut("pageMargins") {
@@ -457,6 +544,14 @@ fn paper(a: &mut Tree, pre: &str, p: &crate::Print) {
         // A paper that is not in the list stays as it came.
         if let Some(n) = ooxml::paper::paper(p.paper.0, p.paper.1) {
             e.set_attr("paperSize", &ooxml::paper::PAPERS[n as usize].3.to_string());
+        }
+        if p.across { e.set_attr("pageOrder", "overThenDown") } else { e.remove_attr("pageOrder") }
+        match p.first_page {
+            Some(n) => {
+                e.set_attr("firstPageNumber", &n.to_string());
+                e.set_attr("useFirstPageNumber", "1");
+            }
+            None => ["firstPageNumber", "useFirstPageNumber"].iter().for_each(|k| e.remove_attr(k)),
         }
         e.set_attr("orientation", if p.paper.0 > p.paper.1 { "landscape" } else { "portrait" });
         match p.fit {
@@ -498,5 +593,51 @@ fn set_global(a: &mut Tree, pre: &str, (f, c): (u32, u32)) {
     if f > 0 || c > 0 {
         v.children.insert(0, Child::E(sel));
         v.children.insert(0, Child::E(pane));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rows_in_threads_are_the_same() {
+        let mut q = crate::blank::template("Datos");
+        let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+        let mut e = crate::edit::Editor::from_package(q).unwrap();
+        // With gaps, and some rows that the file does not have yet.
+        let v = (0..3000u32).filter(|f| f % 7 != 3).flat_map(|f| [(f, 0, format!("{f}")), (f, 2, format!("año {}", f % 13)), (f, 3, format!("=A{}+1", f + 1))]).collect();
+        e.write(&mut l, 0, v).unwrap();
+        let mut q = ooxml::Package::from_bytes(e.bytes(&l).unwrap()).unwrap();
+        let x = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap();
+        let s = &x[x.find("<sheetData>").unwrap() + 11..x.find("</sheetData>").unwrap()];
+        e.write(&mut l, 0, (0..3100).filter(|f| f % 3 == 0 || f % 7 == 3).map(|f| (f, f % 5, format!("n{f}"))).collect()).unwrap();
+        let mut k = Changes::default();
+        for f in (0..3100).filter(|f| f % 3 == 0 || f % 7 == 3) {
+            k.cells.insert((f, f % 5), CONTENT);
+        }
+        k.rows.insert(1500, (Some((40., true)), false));
+        let touched: Vec<u32> = k.cells.keys().map(|x| x.0).chain([1500]).collect::<BTreeSet<_>>().into_iter().collect();
+        let h = &l.sheets[0];
+        let alone = |s: &str, touched: &[u32]| {
+            let mut o = String::new();
+            some_rows(s, &l, h, "", &k, touched, None, &mut o).unwrap().then_some(o)
+        };
+        let shared = |s: &str, touched: &[u32], threads: usize| {
+            let mut o = String::new();
+            rows_in_threads(s, &l, h, "", &k, touched, threads, &mut o).map(|_| o)
+        };
+        let one = alone(s, &touched).unwrap();
+        for threads in 2..6 {
+            assert!(shared(s, &touched, threads).unwrap() == one, "{threads}");
+        }
+        assert!(one.contains("n3099") && one.contains("n3<"));
+        // Only the rows of one part touched, and rows out of order in another.
+        let few = [10, 11];
+        assert_eq!(shared(s, &few, 4), alone(s, &few));
+        let i = s.find("<row r=\"902\"").unwrap();
+        let odd = format!("{}{}", &s[i..], &s[..i]);
+        assert!(shared(&odd, &touched, 4).is_none());
+        assert!(alone(&odd, &touched).is_none());
     }
 }

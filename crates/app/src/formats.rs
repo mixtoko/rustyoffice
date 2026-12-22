@@ -31,7 +31,14 @@ fn is_rtf(p: &Path) -> bool {
 }
 /// Formats the app opens but does not save its edits to.
 pub fn read_only(p: &Path) -> bool {
-    legacy(p) || extension(p) == "rtf"
+    legacy(p) || matches!(extension(p).as_str(), "rtf" | "pdf") || pdf(p)
+}
+
+/// A PDF, by content: opened in RustyDraw as a drawing, never written over.
+/// The header must be at the start, unless the name says `.pdf` (then junk may come before it).
+pub fn pdf(p: &Path) -> bool {
+    let mut begin = vec![];
+    std::fs::File::open(p).and_then(|f| f.take(1024).read_to_end(&mut begin)).is_ok() && pdf_import::is_pdf(&begin, extension(p) == "pdf")
 }
 
 /// Plain text, Markdown or a web page: by extension, unless the content is of another format.
@@ -44,6 +51,32 @@ pub fn plain(p: &Path) -> Option<document::plain::Format> {
     }
     let other = [&b"PK\x03\x04"[..], &binary::CFB_MAGIC, b"{\\rtf", b"%PDF-"].iter().any(|m| begin.starts_with(m));
     (!other).then_some(f)
+}
+
+/// An empty file with the extension of a document, as a file manager's "New document" leaves
+/// it: it opens as a blank document of that kind, as in LibreOffice.
+fn empty(p: &Path) -> Option<odf::Kind> {
+    if !std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() == 0) {
+        return None;
+    }
+    match extension(p).as_str() {
+        "odt" | "ott" | "docx" | "docm" | "dotx" | "dotm" => Some(odf::Kind::Text),
+        "ods" | "ots" | "xlsx" | "xlsm" | "xltx" | "xltm" => Some(odf::Kind::Sheet),
+        "odp" | "otp" | "pptx" | "pptm" | "potx" | "potm" => Some(odf::Kind::Presentation),
+        "odg" | "otg" => Some(odf::Kind::Drawing),
+        _ => None,
+    }
+}
+
+/// The OOXML of a blank document of a kind.
+fn blank(k: odf::Kind) -> Result<Vec<u8>, String> {
+    let mut q = match k {
+        odf::Kind::Text => crate::templates::blank_document(&crate::settings::current()),
+        odf::Kind::Sheet => crate::templates::blank_workbook(&crate::settings::current()),
+        odf::Kind::Presentation => presentation::template::fresh(),
+        odf::Kind::Drawing => presentation::template::drawing(),
+    };
+    q.write().map_err(|e| e.to_string())
 }
 
 fn extension(p: &Path) -> String {
@@ -93,6 +126,9 @@ fn is_compound_file(p: &Path) -> bool {
 /// binary. An encrypted OOXML file goes by its extension, so that it opens in the right place and
 /// says it has a password.
 pub fn kind(p: &Path) -> Option<odf::Kind> {
+    if let Some(k) = empty(p) {
+        return Some(k);
+    }
     if is_compound_file(p) {
         let b = std::fs::read(p).ok().filter(|b| b.len() <= binary::MAX_FILE)?;
         let t = binary::kind(&b)?;
@@ -110,6 +146,9 @@ pub fn kind(p: &Path) -> Option<odf::Kind> {
     }
     if is_rtf(p) {
         return Some(odf::Kind::Text);
+    }
+    if pdf(p) {
+        return Some(odf::Kind::Drawing);
     }
     if extension(p) == "xlsb" {
         return Some(odf::Kind::Sheet);
@@ -130,6 +169,11 @@ fn xlsb(p: &Path, b: Vec<u8>, mut warnings: Vec<String>) -> Result<(Vec<u8>, Vec
 /// Reads a file as OOXML: the file itself, or its translation if it is OpenDocument; with its warnings.
 pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
     let b = std::fs::read(p).map_err(|e| e.to_string())?;
+    if b.is_empty() {
+        if let Some(k) = empty(p) {
+            return Ok((blank(k)?, vec![]));
+        }
+    }
     if b.starts_with(&binary::CFB_MAGIC) {
         let mut kind = binary::kind(&b);
         let mut b = b;
@@ -155,6 +199,9 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
         let c = binary::rtf::to_docx(&b).map_err(|e| format!("{FOREIGN}{e}"))?;
         return Ok((c.bytes, c.warnings));
     }
+    if pdf_import::is_pdf(&b, extension(p) == "pdf") {
+        return crate::pdf_open::read(p, b);
+    }
     match odf(p) {
         None => match plain(p) {
             Some(f) => document::plain::to_docx(&b, f),
@@ -177,26 +224,38 @@ pub fn read(p: &Path) -> Result<(Vec<u8>, Vec<String>), String> {
 /// OOXML package for the readers: the file as is, or its in-memory translation.
 pub fn package(p: &Path) -> Result<(Package, Vec<String>), String> {
     if !translated(p) {
-        return Package::open(p).map(|q| (noted(q), vec![])).map_err(|e| e.to_string());
+        return Package::open(p).map(|q| (noted(q, p), vec![])).map_err(|e| e.to_string());
     }
+    let (before, start) = (crate::kept::stamp(p), std::time::Instant::now());
     let (b, warnings) = read(p)?;
-    Package::from_bytes(b).map(|q| (noted(q), warnings)).map_err(|e| e.to_string())
+    let b = std::sync::Arc::new(b);
+    // One with a password is not left around.
+    if odf(p).is_some() && !crate::encrypted::is_known(p) {
+        crate::kept::read(p, before, &warnings, &b, start.elapsed());
+    }
+    Package::from_shared(b).map(|q| (noted(q, p), warnings)).map_err(|e| e.to_string())
 }
 
-/// A package about to be read by a tab: what it says about changing it is noted.
-fn noted(mut q: Package) -> Package {
+/// The OOXML of a file that is already open, to start editing it.
+pub fn read_again(p: &Path) -> Result<Vec<u8>, String> {
+    crate::kept::take(p).map_or_else(|| read(p).map(|x| x.0), Ok)
+}
+
+/// A package about to be read by a tab: what it says about changing it is noted, and where it is.
+fn noted(mut q: Package, p: &Path) -> Package {
+    q.path = Some(p.to_string_lossy().into());
     crate::modify::note(|| encryption::modify::read(&mut q));
     q
 }
 
 /// Whether what the tab holds is a translation and not the file itself.
 fn translated(p: &Path) -> bool {
-    extension(p) == "xlsb" || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some()
+    extension(p) == "xlsb" || empty(p).is_some() || is_compound_file(p) || is_rtf(p) || odf(p).is_some() || plain(p).is_some() || pdf(p)
 }
 
 /// Whether writing to `target` means writing OpenDocument: by the extension or, if it is the tab's
 /// own file, by what it was.
-fn target_kind(target: &Path, own: &Path) -> Option<odf::Kind> {
+pub fn target_kind(target: &Path, own: &Path) -> Option<odf::Kind> {
     match extension(target).as_str() {
         "odt" | "ott" => Some(odf::Kind::Text),
         "ods" | "ots" => Some(odf::Kind::Sheet),
@@ -233,14 +292,20 @@ pub fn for_saving(target: &Path, own: &Path, ooxml: Vec<u8>) -> Result<(Vec<u8>,
         Some(t) => {
             let c = match t {
                 odf::Kind::Text => odf::text::from_docx(&ooxml),
-                odf::Kind::Sheet => odf::sheets::from_xlsx(&ooxml),
+                odf::Kind::Sheet => match spreadsheet::for_ods(&ooxml)? {
+                    Some(b) => odf::sheets::from_xlsx(&b),
+                    None => odf::sheets::from_xlsx(&ooxml),
+                },
                 odf::Kind::Presentation => odf::slides::from_pptx(&ooxml),
                 odf::Kind::Drawing => odf::slides::from_pptx_drawing(&ooxml),
             }?;
             let mut warnings = c.warnings;
+            if t == odf::Kind::Sheet && spreadsheet::slicers::any(&ooxml) {
+                warnings.push("OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no".into());
+            }
             // Whatever was not translated on opening does not reach the new file either.
             if odf(own).is_some() {
-                if let Ok((_, mut before)) = read(own) {
+                if let Some(mut before) = crate::kept::warnings(own).or_else(|| read(own).ok().map(|x| x.1)) {
                     before.retain(|a| !warnings.contains(a));
                     warnings.splice(0..0, before);
                 }
@@ -291,7 +356,7 @@ pub fn warn_once(target: &Path, warnings: &[String]) -> Option<String> {
 }
 
 /// Formats each kind of tab can be saved in with Save As.
-pub const TEXT_EXTS: &[&str] = &["docx", "odt", "txt", "html", "htm", "md", "rtf"];
+pub const TEXT_EXTS: &[&str] = &["docx", "odt", "txt", "html", "htm", "md", "rtf", "epub"];
 pub const SHEET_EXTS: &[&str] = &["xlsx", "ods", "csv", "tsv", "tab"];
 /// What each component also opens. The packages offer it in "Open with", never as the default;
 /// on Linux web pages are left out, where the first program found can end up being the default.
@@ -340,6 +405,33 @@ mod tests {
         assert_eq!(to_ooxml("a.b.ODT"), "a.b.docx");
         assert_eq!(warn_once(&odt, &["x".into()]), Some("x".into()));
         assert_eq!(warn_once(&odt, &["x".into()]), None);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn an_empty_file_opens_as_a_blank_document_of_its_kind() {
+        let d = testdir::TempDir::new("formats-empty");
+        std::fs::create_dir_all(&d).unwrap();
+        for (name, k, part) in [
+            ("a.odt", odf::Kind::Text, "word/document.xml"),
+            ("b.docx", odf::Kind::Text, "word/document.xml"),
+            ("c.ods", odf::Kind::Sheet, "xl/workbook.xml"),
+            ("d.odp", odf::Kind::Presentation, "ppt/presentation.xml"),
+            ("e.odg", odf::Kind::Drawing, "ppt/presentation.xml"),
+        ] {
+            let p = d.join(name);
+            std::fs::write(&p, b"").unwrap();
+            assert_eq!(kind(&p), Some(k), "{name}");
+            let (b, w) = read(&p).unwrap();
+            assert!(w.is_empty() && Package::from_bytes(b.clone()).unwrap().exists(part), "{name}");
+            // Saved in the format of its name.
+            let (out, _) = for_saving(&p, &p, b).unwrap();
+            assert!(Package::from_bytes(out).is_ok(), "{name}");
+        }
+        // Any other empty file is not a document.
+        let t = d.join("f.bin");
+        std::fs::write(&t, b"").unwrap();
+        assert_eq!(kind(&t), None);
         std::fs::remove_dir_all(&d).unwrap();
     }
 }

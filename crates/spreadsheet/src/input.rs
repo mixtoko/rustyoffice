@@ -19,6 +19,12 @@ pub enum Class {
     DateTime,
 }
 
+/// Groups of a number written as in India: `12,34,567`.
+fn lakhs(g: &[&str]) -> bool {
+    let n = g.len() - 1;
+    g[0].len() <= 2 && g[n].len() == 3 && g[1..n].iter().all(|x| x.len() == 2)
+}
+
 fn decimal(t: &str, cv: &Conventions) -> Option<(f64, bool, u8)> {
     let (neg, t) = match t.strip_prefix(['-', '+']) {
         Some(r) => (t.starts_with('-'), r.trim_start()),
@@ -43,7 +49,7 @@ fn decimal(t: &str, cv: &Conventions) -> Option<(f64, bool, u8)> {
     let thousands = int_part.contains(cv.thousands);
     let int_part = if thousands {
         let g: Vec<&str> = int_part.split(cv.thousands).collect();
-        if g[0].is_empty() || g[0].len() > 3 || g[1..].iter().any(|x| x.len() != 3) {
+        if g[0].is_empty() || g[0].len() > 3 || !(g[1..].iter().all(|x| x.len() == 3) || cv.indian && lakhs(&g)) {
             return None;
         }
         g.concat()
@@ -78,6 +84,7 @@ fn month(t: &str, cv: &Conventions) -> Option<u32> {
         .zip(cv.months_short)
         .map(|(m, c)| (m.to_lowercase(), c.trim_end_matches('.').to_lowercase()))
         .position(|(m, c)| m == t || c == t || (3..=4).contains(&n) && m.starts_with(&t))
+        .or_else(|| cv.months_after_day?.iter().position(|m| *m == t))
         .map(|i| i as u32 + 1)
 }
 fn year(t: &str) -> Option<i64> {
@@ -100,7 +107,7 @@ fn date(t: &str, today: f64, f1904: bool, cv: &Conventions) -> Option<(f64, Clas
     // With numbers only the locale says which is the day; a month name says it itself.
     let day_first = |a: &str, b: &str| if month(a, cv).is_some() { false } else if month(b, cv).is_some() { true } else { cv.day_first };
     match p[..] {
-        [y, b, c] if y.len() == 4 && sep == '-' => Some((series(year(y)?, num(b)?, num(c)?, f1904)?, Class::Date)),
+        [y, b, c] if y.len() == 4 && (sep == '-' || sep == '/' && cv.short_date.starts_with('y')) => Some((series(year(y)?, num(b)?, num(c)?, f1904)?, Class::Date)),
         [d, b, y] if day_first(d, b) => Some((series(year(y)?, m(b)?, num(d)?, f1904)?, Class::Date)),
         [b, d, y] => Some((series(year(y)?, m(b)?, num(d)?, f1904)?, Class::Date)),
         // «3/4» is a date; «3 4» is not.
@@ -198,6 +205,19 @@ pub fn number_with(t: &str, today: f64, f1904: bool, cv: &Conventions) -> Option
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn lakhs_and_crores() {
+        use ooxml::regional::{with_regional, Regional};
+        let n = |t: &str| number(t, 46000., false);
+        with_regional(Regional::EnIn, || {
+            assert_eq!(n("12,34,567.50"), Some((1234567.5, Class::Thousands(2))));
+            assert_eq!((n("1,00,000"), n("1,234,567")), (Some((100000., Class::Thousands(0))), Some((1234567., Class::Thousands(0)))));
+            for t in ["123,45,678", "12,34,56", "1,2,345", ",12,345"] {
+                assert_eq!(n(t), None, "{t}");
+            }
+        });
+        with_regional(Regional::EnUs, || assert_eq!(n("12,34,567"), None));
+    }
     #[test]
     fn lee() {
         use Class::*;

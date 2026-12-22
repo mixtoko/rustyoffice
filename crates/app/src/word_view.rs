@@ -2,8 +2,10 @@
 mod edit;
 pub mod access;
 pub mod more;
+mod cells;
 mod drop;
 mod marks;
+mod multi;
 mod paper;
 mod ruler;
 pub mod spelling;
@@ -21,7 +23,7 @@ const FIGURE_SPACE: f32 = 14.;
 /// Pixels per point at 100 %.
 const PX_PER_PT: f32 = 96. / 72.;
 
-#[derive(Clone, Copy, Debug, PartialEq, PartialOrd, Default)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 struct Pos {
     page_idx: usize,
     txt: usize,
@@ -59,6 +61,8 @@ pub struct WordView {
     extra: f32,
     /// The headers and footers are being edited, not the body.
     in_story: bool,
+    /// Where the cursor was in the body before that.
+    before_story: Option<document::edit::TextPos>,
     count: more::WordCounts,
     /// Unknown words on each page.
     pub misspellings: spelling::Misspellings,
@@ -70,6 +74,10 @@ pub struct WordView {
     shades: forms::Shades,
     fit: Option<Fit>,
     cols: u8,
+    cells: cells::Cells,
+    no_comments: bool,
+    /// Other selections besides `sel`.
+    multi: multi::Multi,
 }
 
 impl WordView {
@@ -202,6 +210,7 @@ impl WordView {
         let k = self.k();
         let mut i = self.page_at(self.y);
         let cursor = self.cursor();
+        let cells = self.chosen_cells();
         while i < self.pages.len() {
             let (x, y) = self.origin(i);
             if y > ay + ah {
@@ -223,7 +232,7 @@ impl WordView {
                 p.paint(l, &lines, k * e, dx, dy);
                 p.paint(l, above, k * e, dx, dy);
             }
-            let mut overlays: Vec<Command> = g.comments.iter().map(|c| Command::Overlay { x: c.bbox[0], y: c.bbox[1], w: c.bbox[2], h: c.bbox[3], color: 0xFFC400, alpha: 0.25 }).collect();
+            let mut overlays: Vec<Command> = g.comments.iter().filter(|_| !self.no_comments).map(|c| Command::Overlay { x: c.bbox[0], y: c.bbox[1], w: c.bbox[2], h: c.bbox[3], color: 0xFFC400, alpha: 0.25 }).collect();
             spelling::paint(&mut self.misspellings, i, g, self.sel.filter(|s| s.0 == s.1 && self.editing.is_some()).map(|s| s.1), k, &mut overlays);
             self.paint_forms(g, &mut overlays);
             if self.marks {
@@ -240,7 +249,7 @@ impl WordView {
                     mark(&g.texts[*q], *a, *b, if n + j == self.which { 0xFF8C00 } else { 0xFFE000 }, 0.45);
                 }
             }
-            if let Some((a, b)) = self.ordered_sel() {
+            for (a, b) in self.ordered_sel().filter(|_| cells.is_none()).into_iter().chain(self.more().iter().copied()) {
                 if a.page_idx <= i && b.page_idx >= i {
                     let q0 = if a.page_idx == i { a.txt } else { 0 };
                     let q1 = if b.page_idx == i { b.txt + 1 } else { g.texts.len() };
@@ -251,6 +260,9 @@ impl WordView {
                         mark(t2, begin, end, t.accent, 0.3);
                     }
                 }
+            }
+            if let Some(c) = &cells {
+                self.paint_cells(c, g, t.accent, &mut overlays);
             }
             if let Some((_, c)) = cursor.filter(|c| c.0 == i) {
                 let g = (1.5 / k).max(1. / (k * e));
@@ -284,6 +296,9 @@ impl WordView {
     }
     fn byte_at(&self, t: &PageText, x: f32, y: f32) -> usize {
         let d = t.along(x, y);
+        if t.shape.rtl {
+            return crate::word_view::edit::rtl_byte_at(t, d);
+        }
         if t.source.fixed {
             return (d > t.length() / 2.) as usize * t.shape.text.len().max(1);
         }
@@ -351,8 +366,16 @@ impl WordView {
         } else if y > a[1] + a[3] {
             self.shift(0., (y - a[1] - a[3]) as f64 * 0.6);
         }
-        if let (Some(p), Some(s)) = (self.page_pos_at(x, y), &mut self.sel) {
+        let several = self.multi.is_of(self.sel);
+        let mut to = self.page_pos_at(x, y);
+        if to.is_some_and(|p| self.is_stale(p.page_idx)) && self.finish_layout() {
+            to = self.page_pos_at(x, y);
+        }
+        if let (Some(p), Some(s)) = (to, &mut self.sel) {
             s.1 = p;
+        }
+        if several {
+            self.drag_ranges(x, y);
         }
     }
     pub fn with_cursor(&self) -> bool {
@@ -360,7 +383,10 @@ impl WordView {
     }
     /// Whether the point falls inside what is already selected.
     pub fn in_selection(&self, x: f32, y: f32) -> bool {
-        self.ordered_sel().zip(self.page_pos_at(x, y)).is_some_and(|((a, b), p)| a <= p && p <= b)
+        if let Some(c) = self.chosen_cells() {
+            return self.page_pos_at(x, y).is_some_and(|p| c.contains(&self.pages[p.page_idx].texts[p.txt].source.p));
+        }
+        self.ordered_sel().zip(self.page_pos_at(x, y)).is_some_and(|((a, b), p)| a <= p && p <= b || self.in_more(p))
     }
     pub fn has_selection(&self) -> bool {
         self.ordered_sel().is_some()
@@ -371,7 +397,16 @@ impl WordView {
         self.sel = Some((Pos::default(), end));
     }
     pub fn copy(&self) -> String {
+        if self.has_ranges() {
+            return self.ranges_text();
+        }
         let Some((a, b)) = self.ordered_sel() else { return String::new() };
+        if let Some(s) = self.copied_cells() {
+            return s;
+        }
+        self.text_of(a, b)
+    }
+    fn text_of(&self, a: Pos, b: Pos) -> String {
         let mut s = String::new();
         for i in a.page_idx..=b.page_idx {
             for (q, t) in self.pages[i].texts.iter().enumerate() {

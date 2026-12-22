@@ -112,3 +112,91 @@ fn a_box_is_made_to_fit_as_its_master_says() {
     assert!(fit(shrinks, "") && fit(shrinks, not));
     assert!(!fit(not, "") && !fit(shrinks, r#"draw:fit-to-size="false""#));
 }
+
+/// The old background of a master, in its "-background" style, even if the page says none.
+#[test]
+fn the_old_master_background_wins_over_no_fill() {
+    let d = String::from_utf8(deck("", "", "", "")).unwrap();
+    let d = d.replacen("<office:automatic-styles>", r##"<office:styles><style:style style:name="M-background" style:family="presentation"><style:graphic-properties draw:fill="solid" draw:fill-color="#666666"/></style:style></office:styles><office:automatic-styles><style:style style:name="Mdp" style:family="drawing-page"><style:drawing-page-properties draw:fill="none"/></style:style>"##, 1);
+    let d = d.replacen(r#"style:page-layout-name="PM1">"#, r#"style:page-layout-name="PM1" draw:style-name="Mdp">"#, 1);
+    let p = super::to_pptx(d.as_bytes()).unwrap().bytes;
+    let m = part(&p, "ppt/slideMasters/slideMaster1.xml");
+    assert!(m.contains("666666"), "{m}");
+}
+
+/// The declarations of the slides are only seen where the master has their fields.
+#[test]
+fn a_fixed_date_and_a_footer_are_still_seen() {
+    let d = String::from_utf8(deck("<presentation:date-time/>", r#"<presentation:footer-decl presentation:name="f1">Helios</presentation:footer-decl><presentation:date-time-decl presentation:name="d1" presentation:source="fixed">Mayo</presentation:date-time-decl>"#, r#" presentation:use-date-time-name="d1" presentation:use-footer-name="f1""#, "")).unwrap();
+    let footer = r#"<draw:frame svg:x="9cm" svg:y="14cm" svg:width="6cm" svg:height="1cm" presentation:class="footer"><draw:text-box><text:p><presentation:footer/></text:p></draw:text-box></draw:frame></style:master-page>"#;
+    let d = d.replace("</style:master-page>", footer).replace("presentation:display-date-time=", "presentation:display-footer=\"true\" presentation:display-date-time=");
+    let o = super::from_pptx(&super::to_pptx(d.as_bytes()).unwrap().bytes).unwrap().bytes;
+    let (c, m) = (part(&o, "content.xml"), part(&o, "styles.xml"));
+    assert!(c.contains(">Helios</presentation:footer-decl>") && c.contains(">Mayo</presentation:date-time-decl>"), "{c}");
+    assert!(m.contains("<presentation:date-time/>") && m.contains("<presentation:footer/>") && !m.contains("<text:date"), "{m}");
+}
+
+#[test]
+fn right_to_left_paragraphs_both_ways() {
+    let deck = format!(
+        r#"<office:document {NS} office:mimetype="application/vnd.oasis.opendocument.presentation"><office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:page-width="28cm" fo:page-height="15.75cm"/></style:page-layout><style:style style:name="P1" style:family="paragraph"><style:paragraph-properties style:writing-mode="rl-tb" fo:text-align="start"/></style:style></office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="PM1"/></office:master-styles><office:body><office:presentation><draw:page draw:name="p" draw:master-page-name="M"><draw:frame svg:x="1cm" svg:y="1cm" svg:width="10cm" svg:height="3cm"><draw:text-box><text:p text:style-name="P1">שלום עולם</text:p><text:p>abc</text:p></draw:text-box></draw:frame></draw:page></office:presentation></office:body></office:document>"#
+    );
+    let p = super::to_pptx(deck.as_bytes()).unwrap().bytes;
+    let x = part(&p, "ppt/slides/slide1.xml");
+    assert_eq!(x.matches("rtl=\"1\"").count(), 1, "{x}");
+    // In DrawingML the side is the one seen.
+    assert_eq!(x.matches("algn=\"r\"").count(), 1, "{x}");
+    let o = super::from_pptx(&p).unwrap().bytes;
+    let c = part(&o, "content.xml");
+    assert!(c.contains("fo:text-align=\"start\" style:writing-mode=\"rl-tb\""), "{c}");
+}
+
+/// An ODP whose page has these styles and shapes, and a picture of 80 x 40.
+fn with_picture(styles: &str, shapes: &str) -> Vec<u8> {
+    use std::io::Write;
+    // A PNG as far as its size.
+    let mut png = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x50\0\0\0\x28\x08\x02\0\0\0".to_vec();
+    png.resize(80, 0);
+    let mut z = zip::ZipWriter::new(std::io::Cursor::new(vec![]));
+    let o = zip::write::SimpleFileOptions::default();
+    let content = format!("<office:document-content {NS}><office:automatic-styles>{styles}</office:automatic-styles><office:body><office:presentation><draw:page draw:master-page-name=\"M\">{shapes}</draw:page></office:presentation></office:body></office:document-content>");
+    let common = format!("<office:document-styles {NS}><office:styles><draw:fill-image draw:name=\"Pic\" xlink:href=\"Pictures/a.png\"/></office:styles><office:automatic-styles><style:page-layout style:name=\"PM\"><style:page-layout-properties fo:page-width=\"28cm\" fo:page-height=\"20cm\"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name=\"M\" style:page-layout-name=\"PM\"/></office:master-styles></office:document-styles>");
+    for (n, b) in [("mimetype", &b"application/vnd.oasis.opendocument.presentation"[..]), ("content.xml", content.as_bytes()), ("styles.xml", common.as_bytes()), ("Pictures/a.png", &png[..])] {
+        z.start_file(n, o).unwrap();
+        z.write_all(b).unwrap();
+    }
+    z.finish().unwrap().into_inner()
+}
+
+#[test]
+fn pictures_that_fill_a_shape_both_ways() {
+    let says = [
+        ("style:repeat=\"repeat\"", "<a:tile tx=\"0\" ty=\"0\" sx=\"100000\" sy=\"100000\" flip=\"none\" algn=\"ctr\"/>"),
+        ("style:repeat=\"repeat\" draw:fill-image-width=\"1cm\" draw:fill-image-height=\"0.5cm\" draw:fill-image-ref-point=\"top-left\" draw:fill-image-ref-point-x=\"50%\"", "<a:tile tx=\"180000\" ty=\"0\" sx=\"47244\" sy=\"47244\" flip=\"none\" algn=\"tl\"/>"),
+        ("style:repeat=\"stretch\" draw:opacity=\"40%\"", "<a:alphaModFix amt=\"40000\"/></a:blip><a:stretch><a:fillRect/></a:stretch>"),
+        ("style:repeat=\"no-repeat\" draw:fill-image-width=\"3cm\" draw:fill-image-height=\"1cm\" draw:fill-image-ref-point=\"top-right\"", "<a:fillRect l=\"50000\" t=\"0\" r=\"0\" b=\"75000\"/>"),
+    ];
+    let styles: String = says.iter().enumerate().map(|(k, s)| format!("<style:style style:name=\"g{k}\" style:family=\"graphic\"><style:graphic-properties draw:fill=\"bitmap\" draw:fill-image-name=\"Pic\" {}/></style:style>", s.0)).collect();
+    let shapes: String = (0..says.len()).map(|k| format!("<draw:rect draw:style-name=\"g{k}\" svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"6cm\" svg:height=\"4cm\"/>")).collect();
+    let pptx = super::to_pptx(&with_picture(&styles, &shapes)).unwrap().bytes;
+    let x = part(&pptx, "ppt/slides/slide1.xml");
+    says.iter().for_each(|s| assert!(x.contains(s.1), "{}\n{x}", s.1));
+    // And back.
+    let x = part(&super::from_pptx(&pptx).unwrap().bytes, "content.xml");
+    for t in ["draw:fill-image-ref-point=\"center\"", "draw:fill-image-width=\"1.000cm\" draw:fill-image-height=\"0.500cm\" draw:fill-image-ref-point-x=\"50%\"", "draw:opacity=\"40%\"", "style:repeat=\"no-repeat\" draw:fill-image-ref-point=\"top-right\" draw:fill-image-width=\"3.000cm\""] {
+        assert!(x.contains(t), "{t}\n{x}");
+    }
+}
+
+#[test]
+fn picture_bullets_both_ways() {
+    let styles = "<text:list-style style:name=\"L\"><text:list-level-style-image text:level=\"1\" xlink:href=\"Pictures/a.png\"><style:list-level-properties text:min-label-width=\"1cm\" fo:width=\"0.988cm\" fo:height=\"0.494cm\"/></text:list-level-style-image><text:list-level-style-image text:level=\"2\" xlink:href=\"Pictures/no.png\"/></text:list-style><style:style style:name=\"T\" style:family=\"paragraph\"><style:text-properties fo:font-size=\"20pt\"/></style:style>";
+    let shapes = "<draw:frame svg:x=\"1cm\" svg:y=\"1cm\" svg:width=\"6cm\" svg:height=\"4cm\"><draw:text-box><text:list text:style-name=\"L\"><text:list-item><text:p text:style-name=\"T\">one</text:p><text:list><text:list-item><text:p>two</text:p></text:list-item></text:list></text:list-item></text:list></draw:text-box></draw:frame>";
+    let pptx = super::to_pptx(&with_picture(styles, shapes)).unwrap().bytes;
+    let x = part(&pptx, "ppt/slides/slide1.xml");
+    let k = x.find("<a:buBlip><a:blip r:embed=\"").unwrap_or_else(|| panic!("{x}"));
+    let size: i64 = x[..k].rsplit("<a:buSzPct val=\"").next().unwrap().split('"').next().unwrap().parse().unwrap();
+    assert!((99_000..=101_000).contains(&size) && x.contains("<a:buChar char=\"•\"/>"), "{x}");
+    let x = part(&super::from_pptx(&pptx).unwrap().bytes, "content.xml");
+    assert!(x.contains("<text:list-level-style-image text:level=\"1\" xlink:href=\"Pictures/") && x.contains("fo:width=\"0.98") && x.contains("fo:height=\"0.49"), "{x}");
+}

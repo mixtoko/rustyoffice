@@ -24,8 +24,23 @@ pub enum Fill {
     Nothing,
     Solid(Color),
     Gradient(Gradient),
-    Image { middle: usize, tile: bool },
+    /// Stretched, or as `tile` says; `alpha` is how much of it is seen.
+    Image { middle: usize, tile: Option<Tile>, alpha: f32 },
     Trama(Hatch),
+}
+
+/// How a picture is repeated inside a shape.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tile {
+    /// Of each one, if it is known.
+    pub size: Option<[Emu; 2]>,
+    /// That of the picture itself.
+    pub own: Option<[Emu; 2]>,
+    /// The place it starts from, by rows: 0 top left, 4 the centre, 8 bottom right.
+    pub corner: u8,
+    pub offset: [Emu; 2],
+    /// Only one, without repeating it.
+    pub once: bool,
 }
 
 /// Lines of `color` over `background` (none: see-through), `angle` degrees counterclockwise from
@@ -46,6 +61,8 @@ pub struct Gradient {
     /// Direction it advances, as in OOXML: 0 from left to right, 90 from top to bottom.
     pub angle: f32,
     pub radial: bool,
+    /// Centre of a radial one, in fractions of the shape.
+    pub center: (f32, f32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -256,6 +273,23 @@ pub struct Body {
     pub upwards: bool,
     /// How many columns it is in, and the gap between them.
     pub columns: Option<(u32, Emu)>,
+    /// The text is bent (fontwork, WordArt); then the shape's fill and line are the letters'.
+    pub warp: Option<TextWarp>,
+}
+
+/// Text bent along an OOXML text warp preset.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TextWarp {
+    /// `textArchUp`, `textWave1`...
+    pub preset: String,
+    /// Adjust values in OOXML units, by name.
+    pub adj: Vec<(String, i64)>,
+    /// The ODF type, when it has no preset of its own (LibreOffice's arch left), kept as it was.
+    pub odf_type: Option<String>,
+    /// ODF `draw:text-path-mode` and `draw:text-path-scale`, as they were.
+    pub mode: Option<String>,
+    pub scale: Option<String>,
+    pub same_heights: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -276,6 +310,8 @@ pub enum Space {
 pub enum Bullet {
     Nothing,
     CharProps { c: String, font: Option<String>, color: Option<Color>, size: Option<f32> },
+    /// A picture, `height` tall or `size` times its usual size next to the letters.
+    Image { middle: usize, height: Option<Emu>, size: Option<f32> },
     /// OOXML `buAutoNum` type (`arabicPeriod`, `alphaLcParenR`...).
     Num { kind: String, start: u32 },
 }
@@ -339,14 +375,34 @@ impl Char {
         }
         c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link);
     }
+    /// Only what each of these letters says too: the others would inherit the rest.
+    pub fn shared(mut self, runs: &[Run]) -> Char {
+        for r in runs {
+            let (Run::Text(_, c) | Run::Field(_, _, c) | Run::Break(c)) = r;
+            macro_rules! c {
+                ($($k:ident),*) => {$( if c.$k.is_none() { self.$k = None; } )*};
+            }
+            c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link);
+        }
+        self
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Field {
     Number,
+    /// How many slides there are.
+    Count,
     Date,
     Hour,
+    /// The name of the slide.
+    PageName,
+    /// The name of the file: which part of it, in `FILE_PARTS`.
+    File(usize),
+    Author,
 }
+/// Kinds of file name: the type of the field in PPTX (LibreOffice's) and `text:display` in ODF.
+pub const FILE_PARTS: [(&str, &str); 4] = [("file", "full"), ("file1", "path"), ("file2", "name"), ("file3", "name-and-extension")];
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Run {
@@ -367,6 +423,8 @@ pub struct Paragraph {
     pub line_spacing: Option<Space>,
     pub before: Option<Space>,
     pub after: Option<Space>,
+    /// Right to left (`rtl="1"`, ODF `style:writing-mode="rl-tb"`).
+    pub rtl: Option<bool>,
     pub runs: Vec<Run>,
     /// Font at the end of the paragraph (gives empty paragraphs their height).
     pub end: Char,
@@ -386,7 +444,7 @@ impl Paragraph {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
         }
-        c!(align, bullet, margin_left, indent, line_spacing, before, after);
+        c!(align, bullet, margin_left, indent, line_spacing, before, after, rtl);
         self.end.overlay(&o.end);
     }
 }
@@ -497,8 +555,13 @@ pub struct Pres {
     /// Layers of a drawing that are not the standard ones with their usual settings.
     pub layers: Vec<Layer>,
     pub guides: Vec<Guide>,
+    /// Number of the first slide, when it is not 1.
+    pub first: Option<i64>,
     /// Slide show settings and custom shows.
     pub show: super::show::Show,
+    /// Fonts the file carries.
+    pub fonts: Vec<super::embedded::Font>,
+    pub notes_master: Option<super::notes_master::NotesMaster>,
 }
 
 /// A chart, already translated for the format it goes to.

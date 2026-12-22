@@ -1,6 +1,7 @@
 //! How a sheet is printed: scale or fit to pages, rows and columns repeated on every page,
 //! and manual page breaks.
 use super::*;
+use ::spreadsheet::pages::{PageLook, PageSize};
 
 const MODE: u8 = 1;
 const SCALE: u8 = 2;
@@ -8,6 +9,12 @@ const WIDTH: u8 = 3;
 const HEIGHT: u8 = 4;
 const ROWS: u8 = 5;
 const COLUMNS: u8 = 6;
+const GRID: u8 = 7;
+const HEADINGS: u8 = 8;
+const ACROSS_CENTER: u8 = 9;
+const DOWN_CENTER: u8 = 10;
+const ORDER: u8 = 11;
+const FIRST: u8 = 12;
 
 /// `1:2`, `$3` or empty: rows, from 0.
 fn read_rows(s: &str) -> Result<Option<(u32, u32)>, String> {
@@ -41,6 +48,7 @@ struct Print {
     name: String,
     /// Actual size, a scale, or fit to pages.
     mode: usize,
+    look: PageLook,
 }
 impl Content for Print {
     fn title(&self) -> String {
@@ -70,11 +78,33 @@ impl Content for Print {
             vec![Control::TextField { id: ROWS, width: 120. }, Control::Muted("por ejemplo, 1:2".into())],
             vec![Control::TextField { id: COLUMNS, width: 120. }, Control::Muted("por ejemplo, A:B".into())],
         ]);
-        vec![vec![Control::Column(180., left), Control::Column(290., right)]]
+        left.extend([rot("Orden de las páginas"), rot("Número de la primera página")]);
+        right.extend([
+            vec![Control::Dropdown { id: ORDER, width: 220., options: vec![tr("Hacia abajo y luego a la derecha"), tr("Hacia la derecha y luego abajo")], selected: self.look.across as usize }],
+            vec![Control::TextField { id: FIRST, width: 80. }, Control::Muted("vacío: la que siga".into())],
+        ]);
+        let k = &self.look;
+        let check = |id: u8, s: &str, on: bool| vec![Control::Checkbox { id, text: s.into(), on }];
+        vec![
+            vec![Control::Column(180., left), Control::Column(290., right)],
+            check(GRID, "Imprimir las líneas de la cuadrícula", k.gridlines),
+            check(HEADINGS, "Imprimir los encabezados de filas y columnas", k.headings),
+            check(ACROSS_CENTER, "Centrar en la página a lo ancho", k.centered.0),
+            check(DOWN_CENTER, "Centrar en la página a lo alto", k.centered.1),
+        ]
     }
     fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
         if let Act::Choose(MODE, i) = a {
             self.mode = (i as usize).min(2);
+        }
+        let k = &mut self.look;
+        match a {
+            Act::Toggle(GRID) => k.gridlines = !k.gridlines,
+            Act::Toggle(HEADINGS) => k.headings = !k.headings,
+            Act::Toggle(ACROSS_CENTER) => k.centered.0 = !k.centered.0,
+            Act::Toggle(DOWN_CENTER) => k.centered.1 = !k.centered.1,
+            Act::Choose(ORDER, i) => k.across = i == 1,
+            _ => {}
         }
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
@@ -95,10 +125,8 @@ impl Content for Print {
         };
         let (rows, cols) = (read_rows(d.text(ROWS))?, read_columns(d.text(COLUMNS))?);
         let i = self.sheet;
-        app.edit(|e, v| {
-            e.fit_to_pages(&mut v.workbook, i, fit, scale)?;
-            e.print_titles(&mut v.workbook, i, rows, cols)
-        })
+        let look = PageLook { first_page: num(FIRST)?.map(|n| n.round().max(0.) as u32), ..self.look };
+        app.edit(|e, v| e.set_pages(&mut v.workbook, i, PageSize { fit, scale, rows, cols }, look))
         .ok_or_else(|| conditional::note(app))?;
         Ok(())
     }
@@ -117,8 +145,10 @@ impl App {
         let rows = v.workbook.print_area(i).1.map_or(String::new(), |(a, b)| format!("{}:{}", a + 1, b + 1));
         let cols = v.workbook.repeated_columns(i).map_or(String::new(), |(a, b)| format!("{}:{}", ::spreadsheet::letters(a), ::spreadsheet::letters(b)));
         let scale = format!("{}", (im.scale * 100.).round());
-        let d = Print { sheet: i, name: h.name.clone(), mode };
-        self.open_dialog(Box::new(d), vec![(SCALE, scale), (WIDTH, an), (HEIGHT, al), (ROWS, rows), (COLUMNS, cols)], ROWS);
+        let look = PageLook { gridlines: im.gridlines, headings: im.headings, centered: im.centered, across: im.across, first_page: im.first_page };
+        let first = im.first_page.map_or(String::new(), |n| n.to_string());
+        let d = Print { sheet: i, name: h.name.clone(), mode, look };
+        self.open_dialog(Box::new(d), vec![(SCALE, scale), (WIDTH, an), (HEIGHT, al), (ROWS, rows), (COLUMNS, cols), (FIRST, first)], ROWS);
     }
     /// Data menu entries for the page breaks at the cursor.
     pub(in super::super) fn break_options(&mut self) -> Vec<bar::Choice> {

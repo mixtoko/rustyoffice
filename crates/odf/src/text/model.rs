@@ -5,6 +5,8 @@
 //! Tab positions count from the page margin, as in Word.
 pub use super::typography::{DropCap, LineNumbering};
 
+/// Language of a text that is not checked, in an ODT (`w:noProof` in a DOCX).
+pub const NOT_CHECKED: &str = "zxx";
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Sub {
     No,
@@ -55,12 +57,22 @@ pub struct PropC {
     pub lang: Option<String>,
     pub shape_outline: Option<bool>,
     pub shadow: Option<bool>,
+    /// Complex scripts (Arabic, Hebrew...): size, bold, italic and language of their own.
+    pub size_complex: Option<f32>,
+    pub bold_complex: Option<bool>,
+    pub italic_complex: Option<bool>,
+    pub lang_complex: Option<String>,
 }
 impl PropC {
     /// Overlays what `o` defines.
     pub fn over(&mut self, o: &PropC) {
         macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
-        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow);
+        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex);
+    }
+    /// Takes from `o` what neither this nor any of `said` defines.
+    pub fn under(&mut self, o: &PropC, said: &[&PropC]) {
+        macro_rules! m { ($($c:ident),*) => { $( if self.$c.is_none() && said.iter().all(|s| s.$c.is_none()) { self.$c = o.$c.clone(); } )* } }
+        m!(font, font_east_asia, font_complex, size, bold, italic, underline, underline_color, strike, vertical, raise, color, highlight, small_caps, caps, hidden, char_spacing, kern, scale, lang, shape_outline, shadow, size_complex, bold_complex, italic_complex, lang_complex);
     }
     pub fn empty(&self) -> bool {
         *self == PropC::default()
@@ -137,6 +149,18 @@ pub struct PropP {
     pub drop_cap: Option<DropCap>,
     pub hyphenate: Option<bool>,
     pub line_numbers: Option<bool>,
+}
+impl PropP {
+    /// Overlays what `o` defines.
+    pub fn over(&mut self, o: &PropP) {
+        macro_rules! m { ($($c:ident),*) => { $( if o.$c.is_some() { self.$c = o.$c.clone(); } )* } }
+        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, page_break_before, background, borders, outline, rtl, drop_cap, hyphenate, line_numbers);
+    }
+    /// Takes from `o` what neither this nor any of `said` defines.
+    pub fn under(&mut self, o: &PropP, said: &[&PropP]) {
+        macro_rules! m { ($($c:ident),*) => { $( if self.$c.is_none() && said.iter().all(|s| s.$c.is_none()) { self.$c = o.$c.clone(); } )* } }
+        m!(align, left, right, first_line, before, after, line_spacing, tabs, keep_next, keep_lines, widow_control, contextual, page_break_before, background, borders, outline, rtl, drop_cap, hyphenate, line_numbers);
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -236,9 +260,12 @@ pub enum RefShow {
 pub enum Field {
     Page,
     Pages,
-    Date,
-    Hour,
+    /// With Word's picture (`\@ "dd/MM/yyyy"`), if it has one.
+    Date(Option<String>),
+    Hour(Option<String>),
     Title,
+    /// The heading of this level the page is in: `STYLEREF 1`, `text:chapter`.
+    Chapter(u8),
     Subject,
     Author,
     File,
@@ -307,6 +334,8 @@ pub struct Anchor {
     pub side: WrapSide,
     /// Spacing from the surrounding text: top, bottom, left, right.
     pub margin: [f32; 4],
+    /// The higher, the closer: Word's `relativeHeight`, LibreOffice's `draw:z-index`.
+    pub depth: Option<u32>,
 }
 /// Word's `wrapText`, LibreOffice's `style:wrap` `parallel`, `left`, `right` and `dynamic`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -349,6 +378,8 @@ pub struct TextBox {
     pub background: Option<String>,
     pub border: Option<Border>,
     pub blocks: Vec<Block>,
+    /// Its height is only the least one.
+    pub grows: bool,
 }
 /// A drawing shape or a group of them, as in a presentation. In `shape`, `id` numbers the shapes
 /// that have text, which is in `texts` with the formatting of the document, and pictures point into
@@ -538,6 +569,10 @@ pub struct Table {
     pub columns: Vec<f32>,
     pub rows: Vec<Row>,
     pub background: Option<String>,
+    /// Room above and below, which Word's do not have.
+    pub space: [f32; 2],
+    /// The first column on the right (`w:bidiVisual`, ODF `style:writing-mode="rl-tb"`).
+    pub rtl: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -594,6 +629,8 @@ pub struct Page {
     pub column_gap: f32,
     /// A line between the columns.
     pub col_separator: bool,
+    /// Its columns go from right to left (`w:bidi`, `style:writing-mode="rl-tb"`).
+    pub rtl: bool,
     pub background: Option<String>,
     /// Page number format as Word names it (`lowerRoman`…); `None` is 1, 2, 3.
     pub page_num_format: Option<String>,
@@ -618,6 +655,7 @@ impl Default for Page {
             columns: 1,
             column_gap: 36.,
             col_separator: false,
+            rtl: false,
             background: None,
             page_num_format: None,
             borders: Default::default(),
@@ -659,6 +697,8 @@ pub struct Doc {
     pub add_spacing: bool,
     /// Justified lines that end in a line break are not stretched.
     pub no_expand_break: bool,
+    /// The endnotes start a page of their own (LibreOffice's `ContinuousEndnotes` off).
+    pub endnotes_apart: bool,
     /// Room for the line above the footnotes, with its spaces.
     pub note_gap: Option<f32>,
     /// The spaces of a justified line are never made narrower to fit one more word.
@@ -666,6 +706,8 @@ pub struct Doc {
     /// Those of `RULES` that an ODT says, with their value.
     pub rules: Vec<(&'static str, bool)>,
     pub hyphenation: bool,
+    /// Every depth of a floating object, in order: an ODT says which goes before, not how much.
+    pub depths: std::collections::BTreeSet<u32>,
     pub line_numbering: Option<LineNumbering>,
     pub hyphen: HyphenSettings,
     pub merge_source: Option<MergeSource>,
@@ -741,7 +783,7 @@ impl Doc {
         let (mut n, mut v) = (0, vec![]);
         self.sections.iter().for_each(|s| walk(&s.blocks, &mut n, &mut v));
         v.retain(|t| !t.is_empty());
-        v.sort();
+        v.sort_unstable();
         (n, v)
     }
 }

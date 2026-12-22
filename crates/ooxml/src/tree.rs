@@ -23,6 +23,8 @@ pub struct Tree {
     before: Box<str>,
     pub root: Elem,
     next: u32,
+    /// Groups being edited from inside, the outer one first. Never written: it is only for the editor.
+    pub scope: Vec<u32>,
 }
 
 pub fn escape(s: &str) -> String {
@@ -55,6 +57,10 @@ impl Elem {
     /// Empty element. The caller answers for the identifier not being repeated.
     pub fn new(id: u32, name: &str) -> Elem {
         Elem { id, name: name.into(), attrs: "".into(), children: vec![] }
+    }
+    /// Its attributes, with their prefix.
+    pub fn attributes(&self) -> Vec<(String, String)> {
+        self.list().iter().map(|a| (a.0.to_string(), unescape(a.1.as_bytes()).into_owned())).collect()
     }
     /// The same element without content.
     pub fn childless(&self) -> Elem {
@@ -109,6 +115,10 @@ impl Elem {
         let l = self.list();
         let v = l.iter().find(|a| a.0 == n).or_else(|| l.iter().find(|a| local(a.0.as_bytes()) == n.as_bytes()))?.1;
         Some(unescape(v.as_bytes()).into_owned())
+    }
+    /// Attribute written exactly so, without prefix (`Id` does not find `x:Id`).
+    pub fn plain_attr(&self, n: &str) -> Option<String> {
+        self.list().into_iter().find(|a| a.0 == n).map(|a| unescape(a.1.as_bytes()).into_owned())
     }
     /// Changes the attribute if it exists, keeping whatever prefix it has; otherwise adds it as `n`.
     pub fn set_attr(&mut self, n: &str, v: &str) {
@@ -293,7 +303,7 @@ impl Tree {
                 if let Some(e) = closed {
                     match stack.last_mut() {
                         Some(p) => p.children.push(Child::E(e)),
-                        None => return Ok(Tree { before: before.into(), root: e, next }),
+                        None => return Ok(Tree { before: before.into(), root: e, next, scope: vec![] }),
                     }
                 }
                 continue;

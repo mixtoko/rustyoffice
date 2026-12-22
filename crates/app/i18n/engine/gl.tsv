@@ -1,0 +1,959 @@
+El archivo está dañado ({}).	O ficheiro está danado ({}).
+El archivo está dañado o no es válido: {}.	O ficheiro está danado ou non é válido: {}.
+El archivo tiene contraseña o usa un formato antiguo con otra extensión.	O ficheiro ten contrasinal ou usa un formato antigo con outra extensión.
+El archivo tiene contraseña.	O ficheiro ten contrasinal.
+No se pudo leer el archivo: {}.	Non se puido ler o ficheiro: {}.
+no existe	non existe
+no tienes permiso	non ten permiso
+no es un documento de Office	non é un documento de Office
+falta el documento principal	falta o documento principal
+no tienes permiso para escribir en esa carpeta	non ten permiso para escribir nese cartafol
+no queda espacio en el disco	non queda espazo no disco
+el archivo es de solo lectura	o ficheiro é de só lectura
+no se pudo descomprimir ({})	non se puido descomprimir ({})
+docProps/core.xml no es texto	docProps/core.xml non é texto
+meta.xml no es texto	meta.xml non é texto
+meta.xml dañado	meta.xml danado
+falta el elemento	falta o elemento
+no es un contenedor de Office	non é un contedor de Office
+tamaño de sector	tamaño de sector
+cadena DIFAT en bucle	cadea DIFAT en bucle
+sin raíz	sen raíz
+No es un documento de Word: le falta el texto.	Non é un documento de Word: fáltalle o texto.
+El documento de Word está dañado: le falta la tabla.	O documento de Word está danado: fáltalle a táboa.
+El documento de Word está dañado: no se encuentra su texto.	O documento de Word está danado: non se atopa o seu texto.
+No es un documento de Word válido.	Non é un documento de Word válido.
+Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	É un documento de Word 95 ou anterior: só se abren os de Word 97 en diante.
+El documento de Word es demasiado grande para abrirlo con seguridad.	O documento de Word é grande de máis para abrilo con seguranza.
+una imagen está dañada	unha imaxe está danada
+una imagen no se encontró	unha imaxe non se atopou
+una imagen tiene un formato desconocido	unha imaxe ten un formato descoñecido
+las imágenes PICT no se ven	as imaxes PICT non se ven
+No es una presentación de PowerPoint.	Non é unha presentación de PowerPoint.
+La presentación está dañada: no se encuentra su índice.	A presentación está danada: non se atopa o seu índice.
+La presentación está dañada o es de una versión anterior a PowerPoint 97.	A presentación está danada ou é dunha versión anterior a PowerPoint 97.
+alguna diapositiva está dañada	algunha diapositiva está danada
+la presentación tiene demasiadas formas: no se ven todas	a presentación ten demasiadas formas: non se ven todas
+los objetos incrustados (OLE) no se ven	os obxectos incorporados (OLE) non se ven
+no es un documento RTF	non é un documento RTF
+parte del texto usa una codificación asiática antigua que no se lee	parte do texto usa unha codificación asiática antiga que non se le
+el documento es demasiado grande: solo se lee una parte	o documento é grande de máis: só se le unha parte
+los objetos incrustados se ven como imagen	os obxectos incorporados vense como imaxe
+los comentarios de las notas y los cuadros de texto no se leen	os comentarios das notas e as caixas de texto non se len
+No es una hoja de Excel: le falta el libro.	Non é unha folla de Excel: fáltalle o libro.
+{} fórmulas no se pudieron traducir y se quedan como valor	{} fórmulas non se puideron traducir e quedan como valor
+El archivo es demasiado grande para abrirlo con seguridad.	O ficheiro é grande de máis para abrilo con seguranza.
+El libro de Excel está vacío.	O libro de Excel está baleiro.
+Es una hoja de Excel anterior a Excel 95: RustyOffice no sabe abrirla.	É unha folla de Excel anterior a Excel 95: RustyOffice non sabe abrila.
+algunos caracteres pueden salir mal (página de códigos antigua)	algúns caracteres poden saír mal (páxina de códigos antiga)
+El libro de Excel no tiene hojas.	O libro de Excel non ten follas.
+las hojas de gráfico no se traducen	as follas de gráfica non se traducen
+las macros no se ejecutan ni se conservan	as macros non se executan nin se conservan
+las hojas de macros antiguas no se traducen	as follas de macros antigas non se traducen
+las hojas de gráfico o de macros no se traducen	as follas de gráfica ou de macros non se traducen
+una hoja no se pudo leer	unha folla non se puido ler
+los gráficos no se traducen	as gráficas non se traducen
+las imágenes no se traducen	as imaxes non se traducen
+las formas y controles no se traducen	as formas e controis non se traducen
+el formato condicional no se traduce	o formato condicional non se traduce
+la validación de datos no se traduce	a validación de datos non se traduce
+la protección de la hoja no se conserva	a protección da folla non se conserva
+El libro de Excel no tiene hojas de cálculo que se puedan abrir.	O libro de Excel non ten follas de cálculo que se poidan abrir.
+algunos nombres definidos no se pudieron traducir	algúns nomes definidos non se puideron traducir
+este documento usa una variante de formato que aquí solo se puede ver	este documento usa unha variante de formato que aquí só se pode ver
+el documento está protegido contra cambios	o documento está protexido contra cambios
+no hay texto que editar	non hai texto que editar
+el cursor no está en un texto que se pueda editar	o cursor non está nun texto que se poida editar
+ese campo no se puede borrar aquí	ese campo non se pode eliminar aquí
+los saltos de página y de columna van en el texto del documento	as quebras de páxina e de columna van no texto do documento
+eso es solo para hojas de cálculo	iso é só para follas de cálculo
+el documento usa una variante de formato que no se puede ampliar	o documento usa unha variante de formato que non se pode ampliar
+la tabla tiene celdas combinadas: sus columnas no se cambian aquí	a táboa ten celas combinadas: as súas columnas non se cambian aquí
+el documento se quedaría sin texto	o documento quedaría sen texto
+al comprobar el archivo no salía lo mismo; no se ha tocado el original	ao comprobar o ficheiro non saía o mesmo; non se tocou o orixinal
+lectura rápida distinta al partir	lectura rápida distinta ao partir
+lectura rápida distinta	lectura rápida distinta
+no se encuentra el párrafo	non se atopa o parágrafo
+la expresión regular no es válida	a expresión regular non é válida
+sección no válida	sección non válida
+el documento no tiene cuerpo	o documento non ten corpo
+lista no válida	lista non válida
+el cursor no está en una tabla	o cursor non está nunha táboa
+no se puede poner la imagen aquí	non se pode poñer a imaxe aquí
+No hay entradas de índice: márcalas con Insertar > Entrada de índice.	Non hai entradas de índice: márqueas con Inserir > Entrada de índice.
+escribe el texto de la entrada	escriba o texto da entrada
+el índice va fuera de tablas y cuadros	o índice vai fóra de táboas e marcos
+pon el cursor en una celda de una tabla	poña o cursor nunha cela dunha táboa
+no se encuentra la tabla	non se atopa a táboa
+no hay cambios registrados	non hai cambios rexistrados
+no hay nada que pegar	non hai nada que pegar
+no se puede leer una parte del documento	non se pode ler unha parte do documento
+no se puede leer una parte nueva	non se pode ler unha parte nova
+ese comentario ya no está	ese comentario xa non está
+no hay comentarios	non hai comentarios
+el documento tiene una parte suelta con ese nombre	o documento ten unha parte solta con ese nome
+elige el texto que quieres comentar	seleccione o texto que quere comentar
+no se pueden leer los estilos	non se poden ler os estilos
+no existe ese estilo	non existe ese estilo
+Elige primero el texto	Seleccione primeiro o texto
+Un estilo no puede basarse en sí mismo	Un estilo non pode basearse en si mesmo
+Solo se borran los estilos creados a mano	Só se eliminan os estilos creados a man
+no se puede poner la ecuación aquí	non se pode poñer a ecuación aquí
+no se encuentra la ecuación	non se atopa a ecuación
+dibujo no válido	debuxo non válido
+el objeto está en línea con el texto: elige antes otro ajuste	o obxecto está en liña co texto: escolla antes outro axuste
+el cursor no está en el documento	o cursor non está no documento
+No hay leyendas de este tipo.	Non hai lendas deste tipo.
+esa dirección no vale: pon una web (https://…), un correo o un marcador	ese enderezo non vale: poña unha web (https://…), un correo ou un marcador
+no se encuentra el enlace	non se atopa a ligazón
+ese marcador ya no está	ese marcador xa non está
+ya hay un marcador «{}»	xa hai un marcador «{}»
+el enlace tiene que estar dentro de un párrafo	a ligazón ten que estar dentro dun parágrafo
+ahí no hay ningún enlace	aí non hai ningunha ligazón
+el campo no tiene nombre	o campo non ten nome
+no se puede poner un campo aquí	non se pode poñer un campo aquí
+las notas solo se ponen en el texto del documento	as notas só se poñen no texto do documento
+no se encuentra el objeto	non se atopa o obxecto
+no se encuentra el párrafo del objeto	non se atopa o parágrafo do obxecto
+este objeto no tiene borde	este obxecto non ten bordo
+solo las formas tienen relleno	só as formas teñen recheo
+forma no válida	forma non válida
+imagen no válida	imaxe non válida
+no se puede poner aquí	non se pode poñer aquí
+solo las formas llevan texto	só as formas levan texto
+ese objeto no se puede cambiar aquí	ese obxecto non se pode cambiar aquí
+los objetos en línea se mueven con el texto	os obxectos en liña móvense co texto
+no puede quedar sin nada que ver	non pode quedar sen nada que ver
+solo se recortan las imágenes	só se recortan as imaxes
+eso no es una imagen	iso non é unha imaxe
+ese objeto no se puede borrar aquí	ese obxecto non se pode eliminar aquí
+solo se llevan así los objetos en línea	só se levan así os obxectos en liña
+solo se mueven los títulos del cuerpo	só se moven os títulos do corpo
+eso no es un título	iso non é un título
+no hay otro capítulo encima	non hai outro capítulo enriba
+no hay otro capítulo debajo	non hai outro capítulo debaixo
+el capítulo cruza un cambio de sección	o capítulo cruza un cambio de sección
+no se pueden leer los ajustes	non se poden ler os axustes
+la lista no está en el documento	a lista non está no documento
+el párrafo no está en el documento	o parágrafo non está no documento
+no hay una lista anterior que seguir	non hai unha lista anterior que seguir
+ese tamaño de papel no es válido	ese tamaño de papel non é válido
+los márgenes no dejan sitio para el texto	as marxes non deixan sitio para o texto
+pon el cursor en un párrafo	poña o cursor nun parágrafo
+el párrafo no está en una lista	o parágrafo non está nunha lista
+escribe el texto de la marca de agua	escriba o texto da marca de auga
+no se puede partir aquí	non se pode partir aquí
+no hay sección	non hai sección
+el salto de sección va en el texto, fuera de tablas	a quebra de sección vai no texto, fóra de táboas
+esta tabla tiene una estructura que no se puede cambiar aquí	esta táboa ten unha estrutura que non se pode cambiar aquí
+elige celdas de una misma tabla	seleccione celas dunha mesma táboa
+elige varias celdas de una misma fila o de una misma columna	seleccione varias celas dunha mesma fila ou dunha mesma columna
+fila no válida	fila non válida
+celda no válida	cela non válida
+las filas no tienen esa celda	as filas non teñen esa cela
+esa celda no está combinada	esa cela non está combinada
+anchos no válidos	larguras non válidas
+la tabla tiene celdas combinadas en vertical: no se puede ordenar	a táboa ten celas combinadas en vertical: non se pode ordenar
+solo se convierten párrafos del cuerpo, fuera de las tablas	só se converten parágrafos do corpo, fóra das táboas
+en lo elegido hay algo que no es un párrafo de texto	no seleccionado hai algo que non é un parágrafo de texto
+estilo de tabla desconocido	estilo de táboa descoñecido
+el cursor no está en una fila	o cursor non está nunha fila
+el cursor está en la primera fila: no hay nada que dividir	o cursor está na primeira fila: non hai nada que dividir
+no hay otra tabla justo después	non hai outra táboa xusto despois
+la letra capital no tiene párrafo	a letra capital non ten parágrafo
+la letra capital va en un párrafo del texto, fuera de tablas	a letra capital vai nun parágrafo do texto, fóra de táboas
+desactiva el control de cambios para poner o quitar la letra capital	desactive o control de cambios para poñer ou retirar a letra capital
+el párrafo no empieza por texto	o parágrafo non comeza por texto
+este documento usa una variante de formato que aquí no se puede combinar	este documento usa unha variante de formato que aquí non se pode combinar
+el documento tiene caracteres de uso privado que no se pueden combinar	o documento ten caracteres de uso privado que non se poden combinar
+no hay registros elegidos	non hai rexistros seleccionados
+el resultado sería demasiado grande: elige menos registros	o resultado sería grande de máis: escolla menos rexistros
+Imagen no encontrada	Imaxe non atopada
+Imagen {} no compatible	Imaxe {} non compatible
+imagen {} no compatible	imaxe {} non compatible
+Objeto no compatible	Obxecto non compatible
+{}: no visible	{}: non visible
+no es un documento de Word	non é un documento de Word
+contenido demasiado anidado, no visible	contido aniñado de máis, non visible
+contenido incrustado no visible	contido incorporado non visible
+campo sin cerrar: puede faltar o sobrar texto	campo sen pechar: pode faltar ou sobrar texto
+imagen externa no descargada	imaxe externa non descargada
+objeto incrustado no visible	obxecto incorporado non visible
+forma antigua no visible	forma antiga non visible
+control de cambios mostrado como aceptado	control de cambios mostrado como aceptado
+tabla flotante colocada en el texto	táboa flotante colocada no texto
+no se pudo leer una cabecera o un pie	non se puido ler unha cabeceira ou un rodapé
+las macros no se ejecutan	as macros non se executan
+número no válido: {}	número non válido: {}
+celda no válida: {}	cela non válida: {}
+{} necesita un valor	{} precisa un valor
+carácter no válido en la fórmula: {}	carácter non válido na fórmula: {}
+función desconocida: {}	función descoñecida: {}
+fórmula demasiado larga	fórmula longa de máis
+fórmula demasiado anidada	fórmula aniñada de máis
+división entre cero	división entre cero
+falta un paréntesis	falta unha paréntese
+fórmula incompleta	fórmula incompleta
+no hay números que promediar	non hai números dos que facer a media
+la fórmula está vacía	a fórmula está baleira
+sobra algo al final de la fórmula	sobra algo ao final da fórmula
+el resultado no es un número	o resultado non é un número
+referencias a otros archivos	referencias a outros ficheiros
+referencia rara	referencia rara
+falta cerrar un corchete	falta pechar un corchete
+operaciones múltiples de LibreOffice	operacións múltiplas de LibreOffice
+referencias a otros libros	referencias a outros libros
+referencias a tablas de Excel	referencias a táboas de Excel
+faltan comillas	faltan comiñas
+nombres de una hoja concreta	nomes dunha folla concreta
+fórmula sin signo igual	fórmula sen signo igual
+la función {} solo existe en LibreOffice	a función {} só existe en LibreOffice
+XML vacío	XML baleiro
+No se pudo crear el libro: {}	Non se puido crear o libro: {}
+No se pudieron leer los ajustes de la vista.	Non se puideron ler os axustes da vista.
+Los estilos estaban dañados: se usan los de por defecto.	Os estilos estaban danados: úsanse os predeterminados.
+No es una hoja de cálculo de OpenDocument.	Non é unha folla de cálculo de OpenDocument.
+El archivo no es una hoja de cálculo.	O ficheiro non é unha folla de cálculo.
+Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Algúns nomes de folla acurtáronse ou perderon signos que Excel non admite.
+Alguna hoja llega a la última fila.	Algunha folla chega á última fila.
+Se omitió el formato de algunas celdas vacías.	Omitiuse o formato dalgunhas celas baleiras.
+La hoja es demasiado grande: faltan filas.	A folla é grande de máis: faltan filas.
+No se conservan algunas filas ocultas vacías.	Non se conservan algunhas filas agochadas baleiras.
+Se omitió el formato de algunas filas vacías.	Omitiuse o formato dalgunhas filas baleiras.
+Las formas y dibujos de LibreOffice no se ven.	As formas e debuxos de LibreOffice non se ven.
+Algún gráfico es de un tipo que no se puede mostrar.	Algunha gráfica é dun tipo que non se pode mostrar.
+Hay demasiados gráficos: faltan algunos.	Hai demasiadas gráficas: faltan algunhas.
+Las imágenes incrustadas en un ODS plano no se ven.	As imaxes incorporadas nun ODS plano non se ven.
+Algún rango con nombre no se pudo traducir.	Algún intervalo con nome non se puido traducir.
+Falta alguna imagen dentro del archivo.	Falta algunha imaxe dentro do ficheiro.
+La hoja de cálculo no tiene ninguna hoja.	A folla de cálculo non ten ningunha folla.
+Alguna validación de datos no se pudo traducir.	Algunha validación de datos non se puido traducir.
+Algún formato condicional no se pudo traducir.	Algún formato condicional non se puido traducir.
+Algún formato condicional por fechas no se pudo traducir.	Algún formato condicional por datas non se puido traducir.
+Hay fórmulas que no se pueden traducir ({}): se queda su último valor.	Hai fórmulas que non se poden traducir ({}): queda o seu último valor.
+no es un libro de Excel	non é un libro de Excel
+el libro no tiene hojas	o libro non ten follas
+No se pudo crear el ODS: {}	Non se puido crear o ODS: {}
+Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	Hai fórmulas que non se poden gardar en ODS ({}): gárdase o seu valor.
+Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Un contrasinal de protección de Excel non se pode gardar en ODS: a estrutura do libro queda protexida sen contrasinal.
+Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Un contrasinal de protección de Excel non se pode gardar en ODS: a folla queda protexida sen contrasinal.
+Algún nombre definido no se pudo traducir.	Algún nome definido non se puido traducir.
+Las hojas de gráfico y de macros no se guardan en ODS.	As follas de gráfica e de macros non se gardan en ODS.
+Los hilos de comentarios se guardan como notas simples.	Os fíos de comentarios gárdanse como notas simples.
+Las tablas de Excel se guardan como rangos normales.	As táboas de Excel gárdanse como intervalos normais.
+Las tablas de datos de Excel se guardan como valores.	As táboas de datos de Excel gárdanse como valores.
+Algún formato condicional no se pudo guardar en ODS.	Algún formato condicional non se puido gardar en ODS.
+Las formas de Excel no se guardan en ODS.	As formas de Excel non se gardan en ODS.
+Algún gráfico no se pudo guardar en ODS.	Algunha gráfica non se puido gardar en ODS.
+un dibujo no tiene páginas ocultas: se ven todas	un debuxo non ten páxinas agochadas: vense todas
+las transiciones no se guardan en un dibujo	as transicións non se gardan nun debuxo
+las notas del orador no se guardan en un dibujo	as notas do orador non se gardan nun debuxo
+los pies, fechas y números de página no se guardan en un dibujo	os rodapés, datas e números de páxina non se gardan nun debuxo
+El archivo es demasiado grande.	O ficheiro é grande de máis.
+No es un dibujo ni una presentación de ODF.	Non é un debuxo nin unha presentación de ODF.
+El archivo tiene demasiadas imágenes incrustadas.	O ficheiro ten demasiadas imaxes incorporadas.
+El archivo está dañado o no es una presentación.	O ficheiro está danado ou non é unha presentación.
+XML dañado	XML danado
+XML con DOCTYPE	XML con DOCTYPE
+XML demasiado grande o profundo	XML grande de máis ou profundo de máis
+no es una presentación ni un dibujo	non é unha presentación nin un debuxo
+la forma «{}» se ve como un rectángulo	a forma «{}» vese como un rectángulo
+el tamaño de la página no cabe en el motor y se ha ajustado	o tamaño da páxina non cabe no motor e axustouse
+solo se convierten las primeras 5000 diapositivas	só se converten as primeiras 5000 diapositivas
+las páginas con otro tamaño usan el de la primera	as páxinas con outro tamaño usan o da primeira
+algunas animaciones se cambian por la más parecida	algunhas animacións cámbianse pola máis parecida
+hay demasiadas formas en una diapositiva	hai demasiadas formas nunha diapositiva
+los objetos 3D no se convierten	os obxectos 3D non se converten
+los controles no se convierten	os controis non se converten
+las imágenes enlazadas fuera del archivo no se convierten	as imaxes ligadas fóra do ficheiro non se converten
+los objetos y vídeos sin imagen de muestra no se convierten	os obxectos e vídeos sen imaxe de mostra non se converten
+El archivo no es una presentación de PowerPoint.	O ficheiro non é unha presentación de PowerPoint.
+alguna diapositiva está dañada y sale vacía	algunha diapositiva está danada e sae baleira
+las tramas de relleno se ven como color liso	as tramas de recheo vense como cor lisa
+hay demasiadas formas	hai demasiadas formas
+la tinta dibujada a mano no se convierte	a tinta debuxada a man non se converte
+alguna imagen enlazada o dañada no se convierte	algunha imaxe ligada ou danada non se converte
+los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	os vídeos e sons ligados fóra do ficheiro quedan na súa imaxe fixa
+los objetos incrustados se convierten en imágenes	os obxectos incorporados convértense en imaxes
+algún gráfico no se puede convertir	algunha gráfica non se pode converter
+los diagramas SmartArt no se convierten	os diagramas SmartArt non se converten
+algún objeto incrustado no se convierte	algún obxecto incorporado non se converte
+los estilos de tabla se aproximan	os estilos de táboa aproxímanse
+el SVG define entidades propias	o SVG define entidades propias
+no es un archivo SVG	non é un ficheiro SVG
+el SVG está dañado	o SVG está danado
+el SVG no tiene formas que se puedan importar	o SVG non ten formas que se poidan importar
+El ODT escrito no se puede releer: {}	O ODT escrito non se pode volver ler: {}
+La conversión a ODT perdería texto: no se ha guardado.	A conversión a ODT perdería texto: non se gardou.
+No se pudo empaquetar: {}	Non se puido empaquetar: {}
+No es un documento de Word.	Non é un documento de Word.
+XML dañado: {}	XML danado: {}
+instrucción sin cerrar	instrución sen pechar
+cierre de más	peche de máis
+La alineación vertical de la página no se guarda en ODT.	O aliñamento vertical da páxina non se garda en ODT.
+Hay contenido incrustado de otro formato que no se ve.	Hai contido incorporado doutro formato que non se ve.
+Las ecuaciones se convierten en texto sencillo.	As ecuacións convértense en texto simple.
+Las formas de dibujo no se guardan en ODT.	As formas de debuxo non se gardan en ODT.
+Algún gráfico no se pudo guardar en ODT.	Algunha gráfica non se puido gardar en ODT.
+Los diagramas SmartArt no se guardan en ODT.	Os diagramas SmartArt non se gardan en ODT.
+El documento está anidado demasiado hondo.	O documento está aniñado fondo de máis.
+El documento es demasiado grande.	O documento é grande de máis.
+No es un documento de texto ODF.	Non é un documento de texto ODF.
+Las macros no se ejecutan ni se conservan al guardar.	As macros non se executan nin se conservan ao gardar.
+Los índices se ven como texto: no se actualizan.	Os índices vense como texto: non se actualizan.
+Las formas de dibujo no se ven.	As formas de debuxo non se ven.
+Los objetos incrustados se ven como imagen fija.	Os obxectos incorporados vense como imaxe fixa.
+Algunos objetos incrustados no se ven.	Algúns obxectos incorporados non se ven.
+Las imágenes enlazadas fuera del documento no se ven.	As imaxes ligadas fóra do documento non se ven.
+Una tabla tiene demasiadas filas: se ha cortado.	Unha táboa ten demasiadas filas: cortouse.
+gráfico de un tipo no compatible	gráfica dun tipo non compatible
+Gráfico no compatible	Gráfica non compatible
+eje secundario de gráfico no visible	eixe secundario de gráfica non visible
+gráfico 3D mostrado en plano	gráfica 3D mostrada en plano
+gráfico mostrado con un tipo parecido	gráfica mostrada cun tipo parecido
+línea de tendencia no visible	liña de tendencia non visible
+gráfico sin datos guardados	gráfica sen datos gardados
+no se puede	non se pode
+esa forma no tiene animación	esa forma non ten animación
+ese efecto no anima ninguna forma	ese efecto non anima ningunha forma
+esa forma no se puede usar	esa forma non se pode usar
+las animaciones de esta diapositiva tienen identificadores dañados	as animacións desta diapositiva teñen identificadores danados
+elige una forma para animarla	escolla unha forma para animala
+es el primer efecto: no hay otro antes	é o primeiro efecto: non hai outro antes
+no hay ese efecto	non hai ese efecto
+esa forma no tiene texto	esa forma non ten texto
+esta diapositiva no tiene animaciones	esta diapositiva non ten animacións
+esta presentación usa una variante de formato que aquí solo se puede ver	esta presentación usa unha variante de formato que aquí só se pode ver
+la lista de diapositivas está dañada	a lista de diapositivas está danada
+falta una diapositiva	falta unha diapositiva
+tiene demasiadas diapositivas para editarla	ten demasiadas diapositivas para editala
+la diapositiva está dañada	a diapositiva está danada
+la diapositiva {} está dañada	a diapositiva {} está danada
+una presentación necesita al menos una diapositiva	unha presentación precisa polo menos unha diapositiva
+no hay nada que copiar	non hai nada que copiar
+en esta forma no se puede escribir	nesta forma non se pode escribir
+no existe esa diapositiva	non existe esa diapositiva
+la forma ya no está	a forma xa non está
+la presentación no tiene diseños	a presentación non ten disposicións
+esta diapositiva no tiene un texto que repartir	esta diapositiva non ten un texto que repartir
+las notas están dañadas	as notas están danadas
+el patrón de notas está dañado	a principal de notas está danada
+falta el patrón de notas	falta a principal de notas
+diapositiva dañada	diapositiva danada
+el título ya no está	o título xa non está
+la página está dañada	a páxina está danada
+la forma está dañada	a forma está danada
+no es un grupo	non é un grupo
+no se entienden las formas copiadas	non se entenden as formas copiadas
+esta tabla tiene celdas combinadas y aún no se pueden añadir ni quitar filas o columnas	esta táboa ten celas combinadas e aínda non se poden engadir nin retirar filas ou columnas
+ese giro no vale	ese xiro non vale
+esta forma no se puede girar	esta forma non se pode xirar
+no es una tabla	non é unha táboa
+no existe esa fila	non existe esa fila
+una tabla necesita al menos una fila	unha táboa precisa polo menos unha fila
+no existe esa columna	non existe esa columna
+una tabla necesita al menos una columna	unha táboa precisa polo menos unha columna
+Imagen no compatible	Imaxe non compatible
+elige antes un conector	escolla antes un conector
+elige antes una forma con relleno	escolla antes unha forma con recheo
+ese tamaño de página no vale	ese tamaño de páxina non vale
+ya hay otra página con ese nombre	xa hai outra páxina con ese nome
+elige antes una forma	escolla antes unha forma
+cada presentación personalizada necesita un nombre	cada presentación personalizada precisa un nome
+ese sitio no vale	ese sitio non vale
+no es una línea	non é unha liña
+hacen falta al menos dos puntos	cómpren polo menos dous puntos
+esa forma no vale	esa forma non vale
+para agrupar hacen falta dos formas o más	para agrupar cómpren dúas formas ou máis
+los marcadores de posición no se pueden agrupar	os marcadores de posición non se poden agrupar
+son demasiados datos para copiar	son demasiados datos para copiar
+las formas copiadas usan algo que no se puede pegar aquí	as formas copiadas usan algo que non se pode pegar aquí
+formas demasiado anidadas, no visibles	formas aniñadas de máis, non visibles
+hay demasiadas formas: no se ven todas	hai demasiadas formas: non se ven todas
+trazos a mano, no visibles	trazos a man, non visibles
+SmartArt: se ven sus textos, no su forma	SmartArt: vense os seus textos, non a súa forma
+objeto incrustado, no visible	obxecto incorporado, non visible
+la forma {} se ve como un rectángulo	a forma {} vese como un rectángulo
+lo que se escribe debe ser una sola palabra, sin espacios	o que se escribe debe ser unha soa palabra, sen espazos
+ese reemplazo no vale	esa substitución non vale
+no hay patrones de separación	non hai patróns de guionización
+catálogo sin versión	catálogo sen versión
+catálogo: línea {} no válida	catálogo: liña {} non válida
+paquete no válido	paquete non válido
+el archivo es demasiado grande	o ficheiro é grande de máis
+la extensión tiene demasiados archivos	a extensión ten demasiados ficheiros
+la extensión es demasiado grande	a extensión é grande de máis
+la extensión no contiene diccionarios	a extensión non contén dicionarios
+no es una extensión de LibreOffice (.oxt) válida	non é unha extensión de LibreOffice (.oxt) válida
+código de idioma no válido	código de idioma non válido
+no es una carpeta de diccionarios	non é un cartafol de dicionarios
+dirección no válida	enderezo non válido
+la descarga es más grande de lo esperado	a descarga é máis grande do esperado
+sin conexión: no se puede llegar al servidor de diccionarios	sen conexión: non se pode chegar ao servidor de dicionarios
+la descarga tardó demasiado o se quedó parada	a descarga tardou demasiado ou quedou parada
+conexión segura rechazada (certificado)	conexión segura rexeitada (certificado)
+no se encuentra el programa curl para descargar	non se atopa o programa curl para descargar
+{} no coincide con el catálogo: descarga dañada o cambiada	{} non coincide co catálogo: descarga danada ou cambiada
+{} es demasiado grande	{} é grande de máis
+{} está dañado	{} está danado
+{} no es un archivo de diccionario válido	{} non é un ficheiro de dicionario válido
+el servidor no tiene ese archivo ({})	o servidor non ten ese ficheiro ({})
+no se pudo descargar: {}	non se puido descargar: {}
+diccionario demasiado grande	dicionario grande de máis
+diccionario dañado: {}	dicionario danado: {}
+no hay diccionario para {}	non hai dicionario para {}
+codificación {} no admitida	codificación {} non admitida
+esa palabra no se puede añadir	esa palabra non se pode engadir
+no se ha podido guardar el diccionario personal: {}	non se puido gardar o dicionario persoal: {}
+no hay corrector del sistema	non hai corrector do sistema
+corrector del sistema desactivado	corrector do sistema desactivado
+el corrector del sistema falló	o corrector do sistema fallou
+el corrector del sistema no responde	o corrector do sistema non responde
+Windows no tiene corrector para {}	Windows non ten corrector para {}
+Windows no tiene corrector ortográfico	Windows non ten corrector ortográfico
+el diccionario de sinónimos está vacío	o dicionario de sinónimos está baleiro
+el diccionario de sinónimos no dice su codificación	o dicionario de sinónimos non di a súa codificación
+entrada vacía	entrada baleira
+entrada no válida	entrada non válida
+la hoja no tiene celdas	a folla non ten celas
+codificación no compatible para editar	codificación non compatible para editar
+hoja no válida	folla non válida
+regla de formato condicional no compatible	regra de formato condicional non compatible
+el CSV supera el tamaño de una hoja y se muestra cortado	o CSV supera o tamaño dunha folla e móstrase cortado
+El archivo es demasiado grande	O ficheiro é grande de máis
+El incremento no vale	O incremento non vale
+Son demasiadas celdas: elige hasta dónde o pon un límite	Son demasiadas celas: escolla ata onde ou poña un límite
+Son demasiadas celdas de una vez	Son demasiadas celas dunha vez
+La primera celda tiene que ser un número o una fecha	A primeira cela ten que ser un número ou unha data
+No se puede ordenar con celdas combinadas	Non se pode ordenar con celas combinadas
+Elige al menos una columna	Escolla polo menos unha columna
+Quita antes el filtro	Retire antes o filtro
+Elige una sola columna	Escolla unha soa columna
+No hay nada que separar con eso	Non hai nada que separar con iso
+La hoja está protegida: estas celdas no se pueden cambiar	A folla está protexida: estas celas non se poden cambiar
+Esta celda es parte de una fórmula matricial y no se puede cambiar aquí	Esta cela é parte dunha fórmula matricial e non se pode cambiar aquí
+Las fórmulas matriciales de varias celdas no pueden ir en una tabla	As fórmulas matriciais de varias celas non poden ir nunha táboa
+Las fórmulas matriciales no pueden ocupar celdas combinadas	As fórmulas matriciais non poden ocupar celas combinadas
+Un CSV no guarda fórmulas: guárdalo como Excel para usarlas	Un CSV non garda fórmulas: gárdeo como Excel para usalas
+No se puede ordenar con fórmulas matriciales que ocupan varias filas	Non se pode ordenar con fórmulas matriciais que ocupan varias filas
+las fórmulas matriciales de «{}»	as fórmulas matriciais de «{}»
+metadatos no válidos	metadatos non válidos
+Las tablas dinámicas no se pueden cambiar aquí	As táboas dinámicas non se poden cambiar aquí
+Es la cabecera de una tabla: para cambiarla usa «Ver con LibreOffice» o Excel	É a cabeceira dunha táboa: para cambiala use «Ver con LibreOffice» ou Excel
+Una celda admite como mucho 32.767 caracteres	Unha cela admite como moito 32.767 caracteres
+Hay fórmulas que usan estas celdas: no se pueden mover a otra hoja	Hai fórmulas que usan estas celas: non se poden mover a outra folla
+Estas fórmulas usan celdas de su hoja: cópialas en vez de moverlas	Estas fórmulas usan celas da súa folla: cópieas en vez de movelas
+Hay nombres, gráficos o reglas que usan estas celdas: no se pueden mover a otra hoja	Hai nomes, gráficas ou regras que usan estas celas: non se poden mover a outra folla
+Un CSV no guarda formatos: guárdalo como Excel para dárselos	Un CSV non garda formatos: gárdeo como Excel para darllos
+Selecciona varias celdas para combinarlas	Seleccione varias celas para combinalas
+Las celdas de una tabla no se pueden combinar	As celas dunha táboa non se poden combinar
+Al combinar solo quedaría el primer dato: vacía antes las demás celdas	Ao combinar só quedaría o primeiro dato: baleire antes as demais celas
+La selección corta otras celdas combinadas	A selección corta outras celas combinadas
+Excel no admite más de 255 caracteres ahí	Excel non admite máis de 255 caracteres aí
+Es demasiado para inmovilizarlo	É demasiado para conxelalo
+La comprobación ha fallado en {} y no se ha guardado nada	A comprobación fallou en {} e non se gardou nada
+el número de hojas	o número de follas
+Eso no es un gráfico	Iso non é unha gráfica
+este gráfico no se puede cambiar	esta gráfica non se pode cambiar
+no se encuentra el gráfico	non se atopa a gráfica
+No se sabe de dónde salen los datos de este gráfico: elige el rango	Non se sabe de onde saen os datos desta gráfica: escolla o intervalo
+No hay una hoja «{}»	Non hai unha folla «{}»
+Son de 1 a 500 elementos	Son de 1 a 500 elementos
+No hay ningún filtro	Non hai ningún filtro
+El filtro de una tabla todavía no se puede cambiar aquí	O filtro dunha táboa aínda non se pode cambiar aquí
+Un filtro lleva una o dos condiciones	Un filtro leva unha ou dúas condicións
+El porcentaje va de 1 a 100	A porcentaxe vai de 1 a 100
+Ese filtro no se sabe aplicar	Ese filtro non se sabe aplicar
+Esa columna está fuera del filtro	Esa columna está fóra do filtro
+Hay otra columna con un filtro especial (por color, por condición…) que aquí no se sabe aplicar	Hai outra columna cun filtro especial (por cor, por condición…) que aquí non se sabe aplicar
+no existe la función {}	non existe a función {}
+{} todavía no se puede escribir en RustyOffice	{} aínda non se pode escribir en RustyOffice
+la fórmula no está bien escrita	a fórmula non está ben escrita
+La celda de la fórmula tiene que tener una fórmula	A cela da fórmula ten que ter unha fórmula
+La celda variable tiene que tener un valor, no una fórmula	A cela variable ten que ter un valor, non unha fórmula
+Escribe el valor buscado	Escriba o valor buscado
+Elige los datos, con o sin títulos	Escolla os datos, con ou sen títulos
+Son demasiadas columnas: elige como mucho 200	Son demasiadas columnas: escolla como moito 200
+La fórmula no cambia con esa celda	A fórmula non cambia con esa cela
+La fórmula da error cerca de la solución	A fórmula dá erro preto da solución
+No se ha llegado a una solución tras muchos intentos	Non se chegou a unha solución tras moitos intentos
+No se ha encontrado ningún valor que dé ese resultado	Non se atopou ningún valor que dea ese resultado
+Escribe a dónde lleva el enlace	Escriba a onde leva a ligazón
+Escribe la celda o el nombre al que lleva	Escriba a cela ou o nome ao que leva
+Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Só se admiten ligazóns web (http, https), de correo (mailto) ou a un sitio do libro (#Folla!A1)
+Un CSV no guarda enlaces: guárdalo como Excel	Un CSV non garda ligazóns: gárdeo como Excel
+Escribe un nombre	Escriba un nome
+Un nombre admite como mucho 255 caracteres	Un nome admite como moito 255 caracteres
+Un nombre empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Un nome comeza por unha letra ou «_» e só leva letras, números, «_» e puntos
+Ese nombre se confunde con una celda o un valor	Ese nome confúndese cunha cela ou un valor
+Ese nombre está reservado	Ese nome está reservado
+Un CSV no guarda nombres: guárdalo como Excel	Un CSV non garda nomes: gárdeo como Excel
+No existe esa hoja	Non existe esa folla
+Escribe a qué se refiere el nombre	Escriba a que se refire o nome
+Ya hay un nombre así en ese ámbito	Xa hai un nome así nese ámbito
+Ese nombre ya no existe	Ese nome xa non existe
+Esa celda no tiene comentario	Esa cela non ten comentario
+Un CSV no guarda comentarios: guárdalo como Excel	Un CSV non garda comentarios: gárdeo como Excel
+Es un comentario con respuestas: cámbialo en Excel	É un comentario con respostas: cámbieo en Excel
+Esta hoja tiene un dibujo de notas que RustyOffice no sabe cambiar	Esta folla ten un debuxo de notas que RustyOffice non sabe cambiar
+Un CSV no guarda grupos: guárdalo antes como Excel	Un CSV non garda grupos: gárdeo antes como Excel
+Como mucho se agrupan 7 niveles	Como moito agrúpanse 7 niveis
+Son demasiadas filas de una vez	Son demasiadas filas dunha vez
+Esas filas no están agrupadas	Esas filas non están agrupadas
+Esas columnas no están agrupadas	Esas columnas non están agrupadas
+Aquí no hay ningún grupo	Aquí non hai ningún grupo
+No hay grupos que quitar	Non hai grupos que retirar
+Elige una tabla con títulos y al menos una fila de datos	Escolla unha táboa con títulos e polo menos unha fila de datos
+Elige al menos una columna que totalizar	Escolla polo menos unha columna que totalizar
+Las columnas tienen que ser de la tabla	As columnas teñen que ser da táboa
+Salen más de {} grupos: ordena antes la tabla por esa columna	Saen máis de {} grupos: ordene antes a táboa por esa columna
+Escribe de 1 a 999 páginas de ancho o de alto	Escriba de 1 a 999 páxinas de ancho ou de alto
+La escala va del 10 % al 400 %	A escala vai do 10 % ao 400 %
+Un CSV no guarda cómo se imprime: guárdalo como Excel	Un CSV non garda como se imprime: gárdeo como Excel
+Esas filas o columnas no existen	Esas filas ou columnas non existen
+Ahí no puede empezar una página	Aí non pode comezar unha páxina
+Son demasiados saltos de página	Son demasiadas quebras de páxina
+No hay hojas	Non hai follas
+La tabla dinámica usa un campo que ya no está en el origen	A táboa dinámica usa un campo que xa non está na orixe
+La tabla dinámica saldría demasiado grande: pon menos campos en filas o columnas	A táboa dinámica sairía grande de máis: poña menos campos en filas ou columnas
+No se encuentra la tabla dinámica	Non se atopa a táboa dinámica
+La tabla dinámica no tiene caché	A táboa dinámica non ten caché
+La tabla dinámica no dice dónde está	A táboa dinámica non di onde está
+Ahí no hay ninguna tabla dinámica	Aí non hai ningunha táboa dinámica
+Elige un elemento de las filas o de las columnas	Escolla un elemento das filas ou das columnas
+La tabla dinámica no cabe ahí	A táboa dinámica non cabe aí
+La tabla dinámica no puede pisar sus datos de origen	A táboa dinámica non pode pisar os seus datos de orixe
+Ahí ya hay otra tabla dinámica	Aí xa hai outra táboa dinámica
+Ahí hay una tabla o celdas combinadas: elige otro sitio	Aí hai unha táboa ou celas combinadas: escolla outro sitio
+El sitio de la tabla dinámica no está vacío: elige otra celda	O sitio da táboa dinámica non está baleiro: escolla outra cela
+Guarda antes el CSV como Excel para hacer tablas dinámicas	Garde antes o CSV como Excel para facer táboas dinámicas
+Ese elemento no tiene más detalle	Ese elemento non ten máis detalle
+La hoja de origen ya no existe	A folla de orixe xa non existe
+El origen de la tabla dinámica ya no existe	A orixe da táboa dinámica xa non existe
+El origen de la tabla dinámica no es un rango	A orixe da táboa dinámica non é un intervalo
+El origen necesita una fila de títulos y al menos una de datos	A orixe precisa unha fila de títulos e polo menos unha de datos
+El origen tiene demasiadas columnas	A orixe ten demasiadas columnas
+Cada columna del origen necesita un título distinto en su primera fila	Cada columna da orixe precisa un título distinto na súa primeira fila
+Pon al menos un campo en filas, columnas o valores	Poña polo menos un campo en filas, columnas ou valores
+La tabla dinámica no dice de dónde salen sus datos	A táboa dinámica non di de onde saen os seus datos
+Un valor de la tabla dinámica usa un campo que no existe	Un valor da táboa dinámica usa un campo que non existe
+Esta tabla dinámica usa una función que no se conoce aquí	Esta táboa dinámica usa unha función que non se coñece aquí
+Esta tabla dinámica {}: no se puede rehacer aquí	Esta táboa dinámica {}: non se pode refacer aquí
+toma sus datos de fuera del libro	toma os seus datos de fóra do libro
+no coincide con los títulos de su origen	non coincide cos títulos da súa orixe
+enseña los valores como porcentajes o diferencias	mostra os valores como porcentaxes ou diferenzas
+está vacía	está baleira
+La contraseña no es correcta	O contrasinal non é correcto
+Esta protección usa un cifrado que RustyOffice no conoce: quítala en Excel o Calc	Esta protección usa un cifrado que RustyOffice non coñece: retírea en Excel ou Calc
+Un CSV no se puede proteger	Un CSV non se pode protexer
+La hoja ya está protegida	A folla xa está protexida
+La estructura del libro ya está protegida	A estrutura do libro xa está protexida
+La estructura del libro está protegida	A estrutura do libro está protexida
+controles u objetos incrustados no visibles	controis ou obxectos incorporados non visibles
+no se pudieron leer las imágenes y gráficos	non se puideron ler as imaxes e gráficas
+flechas y líneas no visibles	frechas e liñas non visibles
+formato de número no reconocido	formato numérico non recoñecido
+no se pudieron leer todos los textos	non se puideron ler todos os textos
+hoja demasiado grande: se muestra incompleta	folla grande de máis: móstrase incompleta
+hoja dañada, se muestra lo que se pudo leer ({})	folla danada, móstrase o que se puido ler ({})
+{} fórmulas sin resultado guardado, calculadas al abrir	{} fórmulas sen resultado gardado, calculadas ao abrir
+{} fórmulas sin resultado guardado: se muestra la fórmula	{} fórmulas sen resultado gardado: móstrase a fórmula
+Imagen dañada	Imaxe danada
+Grupo de formas	Grupo de formas
+{} no visible	{} non visible
+Rango no válido	Intervalo non válido
+Esta hoja tiene notas que RustyOffice no sabe mover	Esta folla ten notas que RustyOffice non sabe mover
+Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Son demasiados grupos de filas soltas: ordene antes por esa columna, ou retire o filtro
+En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	Nun CSV aínda non se poden inserir nin retirar filas: gárdeo como Excel
+Son demasiadas de una vez	Son demasiadas dunha vez
+La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	A folla está protexida: hai celas bloqueadas no que se eliminaría
+No cabe en la hoja	Non cabe na folla
+Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Retire antes o filtro: con columnas filtradas non se poden inserir nin eliminar columnas dentro
+El nombre de la hoja debe tener entre 1 y 31 caracteres	O nome da folla debe ter entre 1 e 31 caracteres
+El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	O nome da folla non pode levar [ ] : * ? / \\ nin apóstrofos nos extremos
+Ya hay una hoja con ese nombre	Xa hai unha folla con ese nome
+Un CSV solo tiene una hoja, sin nombre propio	Un CSV só ten unha folla, sen nome propio
+Un CSV solo tiene una hoja: guárdalo como Excel para añadir más	Un CSV só ten unha folla: gárdeo como Excel para engadir máis
+Un CSV solo tiene una hoja	Un CSV só ten unha folla
+El libro necesita al menos una hoja a la vista	O libro precisa polo menos unha folla á vista
+El libro tiene tablas dinámicas: esta operación no se puede hacer aquí	O libro ten táboas dinámicas: esta operación non se pode facer aquí
+{}: esta operación no se puede hacer aquí	{}: esta operación non se pode facer aquí
+Movería una tabla dinámica	Movería unha táboa dinámica
+Cortaría una fórmula matricial	Cortaría unha fórmula matricial
+Rompería una tabla	Rompería unha táboa
+estilos dañados	estilos danados
+El libro ya tiene demasiados formatos distintos	O libro xa ten demasiados formatos distintos
+No hay ningún estilo «{}»	Non hai ningún estilo «{}»
+Un CSV no guarda colores	Un CSV non garda cores
+Esta hoja tiene contraseña	Esta folla ten contrasinal
+Un CSV no guarda el área de impresión	Un CSV non garda o intervalo de impresión
+Son demasiados trozos de validación	Son demasiados anacos de validación
+la hoja «{}»	a folla «{}»
+no se pudieron leer {}	non se puideron ler {}
+los estilos	os estilos
+las listas	as listas
+los ajustes	os axustes
+las notas	as notas
+Conector con flecha	Conector con frecha
+Sin transición	Sen transición
+la celda {}{} de «{}»	a cela {}{} de «{}»
+no se encuentra la fila	non se atopa a fila
+El formato de los campos de combinación no se guarda en ODT.	O formato dos campos de combinación non se garda en ODT.
+los sonidos que están fuera del archivo no se convierten	os sons que están fóra do ficheiro non se converten
+ese efecto no es una trayectoria	ese efecto non é unha traxectoria
+Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	Cortaría celas combinadas: sepáreas antes ou escolla toda a súa largura
+La primera celda está vacía: no hay nada que continuar	A primeira cela está baleira: non hai nada que continuar
+Movería una fórmula matricial	Movería unha fórmula matricial
+No hay nada que copiar	Non hai nada que copiar
+No se pueden copiar a la vez rangos que no comparten filas ni columnas	Non se poden copiar á vez intervalos que non comparten filas nin columnas
+Quita antes el filtro: con filas filtradas no se pueden mover celdas	Retire antes o filtro: con filas filtradas non se poden mover celas
+Son demasiados grupos de filas o columnas sueltas de una vez	Son demasiados grupos de filas ou columnas soltas dunha vez
+Son demasiados rangos sueltos de una vez	Son demasiados intervalos soltos dunha vez
+Un CSV no guarda formatos: guárdalo como Excel	Un CSV non garda formatos: gárdeo como Excel
+Rompería una tabla: esta operación no se puede hacer aquí	Rompería unha táboa: esta operación non se pode facer aquí
+Lo copiado no tiene comentarios	O copiado non ten comentarios
+Lo copiado no tiene validación	O copiado non ten validación
+Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o los valores	Son demasiados comentarios ou validacións dunha vez: pegue só as fórmulas ou os valores
+elige antes varias celdas de la tabla	seleccione antes varias celas da táboa
+esta tabla no tiene celdas	esta táboa non ten celas
+la tabla sería demasiado grande	a táboa sería grande de máis
+no existe esa celda	non existe esa cela
+la diapositiva ya tiene demasiados comentarios	a diapositiva xa ten demasiados comentarios
+los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	os comentarios desta diapositiva son conversas de PowerPoint: aquí só se poden ler
+ese recorte no vale	ese recorte non vale
+esto no se puede cambiar en lo elegido	isto non se pode cambiar no seleccionado
+elige antes una forma con texto	escolla antes unha forma con texto
+el vídeo y el sonido ya usan el clic para reproducirse	o vídeo e o son xa usan o clic para reproducirse
+no existe esa acción	non existe esa acción
+solo se admiten direcciones web y de correo	só se admiten enderezos web e de correo
+no es un gráfico	non é unha gráfica
+No hay esa hoja	Non hai esa folla
+Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Para unha gráfica de cotizacións cómpren tres columnas (máximo, mínimo e peche) ou catro (apertura, máximo, mínimo e peche)
+Columnas y líneas	Columnas e liñas
+Escribe aquí	Escriba aquí
+aquí no cabe un campo	aquí non cabe un campo
+aquí no se puede escribir	aquí non se pode escribir
+el documento está protegido: solo se pueden rellenar sus campos	o documento está protexido: só se poden encher os seus campos
+elige un valor de la lista	escolla un valor da lista
+en una casilla no se escribe: púlsala	nunha caixa de selección non se escribe: prémaa
+esa opción no está en la lista	esa opción non está na lista
+ese campo es de otro tipo	ese campo é doutro tipo
+ese campo está bloqueado	ese campo está bloqueado
+ese campo no se puede cambiar aquí	ese campo non se pode cambiar aquí
+los campos antiguos se rellenan, pero no se cambian aquí	os campos antigos énchense, pero non se cambian aquí
+no se encuentra el campo	non se atopa o campo
+ya hay un campo aquí	xa hai un campo aquí
+ese documento está vacío	ese documento está baleiro
+No hay fuentes en el documento.	Non hai fontes no documento.
+elige una fuente	escolla unha fonte
+esa fuente ya no está	esa fonte xa non está
+la fuente necesita un nombre corto	a fonte precisa un nome curto
+no hay fuentes	non hai fontes
+No hay títulos: usa los estilos Título 1, 2 o 3.	Non hai títulos: use os estilos Título 1, 2 ou 3.
+ahí no se puede soltar	aí non se pode soltar
+esa selección no se puede arrastrar: córtala y pégala	esa selección non se pode arrastrar: córtea e péguea
+esa leyenda no tiene texto	esa lenda non ten texto
+ese párrafo está vacío	ese parágrafo está baleiro
+ese párrafo no tiene número	ese parágrafo non ten número
+eso a lo que apunta la referencia ya no está	iso ao que apunta a referencia xa non está
+el documento ha cambiado mientras se leía el otro: repítelo	o documento cambiou mentres se lía o outro: repítao
+esas columnas no caben en la página	esas columnas non caben na páxina
+esto va en el texto del documento	isto vai no texto do documento
+la selección pasa de una sección a otra	a selección pasa dunha sección a outra
+la tabla ya tiene todas las columnas que caben	a táboa xa ten todas as columnas que caben
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	As fontes bibliográficas que non se citan non se gardan en ODT.
+una forma no se encontró	unha forma non se atopou
+el documento tiene demasiadas formas: no se ven todas	o documento ten demasiadas formas: non se ven todas
+El libro de Excel está dañado.	O libro de Excel está danado.
+No es un libro binario de Excel.	Non é un libro binario de Excel.
+las tablas con formato quedan como celdas normales	as táboas con formato quedan como celas normais
+las tablas dinámicas quedan como celdas normales	as táboas dinámicas quedan como celas normais
+esa curva no vale	esa curva non vale
+esa forma no se puede convertir en curva	esa forma non se pode converter en curva
+hacen falta dos formas o más	cómpren dúas formas ou máis
+la forma no tiene contorno	a forma non ten contorno
+no queda nada: las formas tienen que ser cerradas y tocarse	non queda nada: as formas teñen que ser pechadas e tocarse
+solo se pueden combinar formas, no imágenes, tablas ni grupos	só se poden combinar formas, non imaxes, táboas nin grupos
+esas formas tienen demasiados puntos	esas formas teñen demasiados puntos
+el patrón está dañado	a diapositiva principal está danada
+es demasiado para traerlo aquí	é demasiado para traelo aquí
+hace falta un nombre	cómpre un nome
+hay diapositivas que lo usan: dales antes otro diseño	hai diapositivas que a usan: déalles antes outra disposición
+no existe ese patrón	non existe esa diapositiva principal
+no hay diapositivas que traer	non hai diapositivas que traer
+tendría demasiadas diapositivas para editarla	tería demasiadas diapositivas para editala
+tiene que quedar al menos uno	ten que quedar polo menos unha
+esa forma no puede tener puntos de adhesión	esa forma non pode ter puntos de adhesión
+esa forma ya tiene demasiados puntos de adhesión	esa forma xa ten demasiados puntos de adhesión
+no caben más guías	non caben máis guías
+esas diapositivas no tienen título	esas diapositivas non teñen título
+la diapositiva es demasiado pequeña	a diapositiva é pequena de máis
+no hay imágenes	non hai imaxes
+alguna hoja de gráfico no se pudo leer	algunha folla de gráfica non se puido ler
+alguna validación de datos no se traduce	algunha validación de datos non se traduce
+algún formato condicional no se traduce	algún formato condicional non se traduce
+algún gráfico no se pudo leer	algunha gráfica non se puido ler
+algunas barras de error de los gráficos no se traducen	algunhas barras de erro das gráficas non se traducen
+hay demasiadas imágenes: algunas no se ven	hai demasiadas imaxes: algunhas non se ven
+los controles no se traducen	os controis non se traducen
+El archivo de texto es demasiado grande para abrirlo aquí.	O ficheiro de texto é grande de máis para abrilo aquí.
+la numeración de las listas pasa a ser de números	a numeración das listas pasa a ser de números
+las celdas combinadas y las tablas dentro de otras quedan separadas	as celas combinadas e as táboas dentro doutras quedan separadas
+las imágenes, los dibujos y las ecuaciones no se guardan en este formato	as imaxes, os debuxos e as ecuacións non se gardan neste formato
+las notas quedan como texto al final y los comentarios no se guardan	as notas quedan como texto ao final e os comentarios non se gardan
+los colores y otros formatos del texto no se guardan	as cores e outros formatos do texto non se gardan
+los encabezados, los pies y los saltos de página no se guardan	as cabeceiras, os rodapés e as quebras de páxina non se gardan
+tiene caracteres que no existen en la codificación que tenía: se guarda en UTF-8	ten caracteres que non existen na codificación que tiña: gárdase en UTF-8
+un archivo de texto solo guarda el texto, sin formato ni tablas	un ficheiro de texto só garda o texto, sen formato nin táboas
+Al guardar esta página web, las listas y los títulos de dentro de las tablas quedan como texto.	Ao gardar esta páxina web, as listas e os títulos de dentro das táboas quedan como texto.
+Al guardar esta página web, sus elementos pierden las clases, los identificadores y los estilos propios.	Ao gardar esta páxina web, os seus elementos perden as clases, os identificadores e os estilos propios.
+El filtro que una tabla dinámica pone a su origen no se conserva al guardar.	O filtro que unha táboa dinámica pon á súa orixe non se conserva ao gardar.
+El origen de una tabla dinámica ya no existe: se ve como datos normales y no se conserva al guardar.	A orixe dunha táboa dinámica xa non existe: vese como datos normais e non se conserva ao gardar.
+Hay demasiadas tablas dinámicas: algunas se ven como datos normales y no se conservan al guardar.	Hai demasiadas táboas dinámicas: algunhas vense como datos normais e non se conservan ao gardar.
+Los grupos de una tabla dinámica no se entienden: se ve como datos normales y no se conserva al guardar.	Os grupos dunha táboa dinámica non se entenden: vese como datos normais e non se conserva ao gardar.
+Una tabla dinámica no se entiende: se ve como datos normales y no se conserva al guardar.	Unha táboa dinámica non se entende: vese como datos normais e non se conserva ao gardar.
+Una tabla dinámica toma sus datos de fuera del libro: se ve como datos normales y no se conserva al guardar.	Unha táboa dinámica toma os seus datos de fóra do libro: vese como datos normais e non se conserva ao gardar.
+Una tabla dinámica usa un campo que ya no está en su origen: se ve como datos normales y no se conserva al guardar.	Unha táboa dinámica usa un campo que xa non está na súa orixe: vese como datos normais e non se conserva ao gardar.
+Una tabla dinámica usa una función que Excel no tiene (como la mediana): al guardar queda como suma.	Unha táboa dinámica usa unha función que Excel non ten (como a mediana): ao gardar queda como suma.
+El origen de una tabla dinámica ya no existe: en ODS se guarda como datos normales.	A orixe dunha táboa dinámica xa non existe: en ODS gárdase como datos normais.
+Los campos calculados de una tabla dinámica no se guardan en ODS.	Os campos calculados dunha táboa dinámica non se gardan en ODS.
+Los filtros por etiqueta o por valor de una tabla dinámica no se guardan en ODS.	Os filtros por etiqueta ou por valor dunha táboa dinámica non se gardan en ODS.
+Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guardan tal cual.	Unha táboa dinámica mostra os seus valores dunha forma que ODS non ten: gárdanse tal cal.
+Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Unha táboa dinámica está danada: en ODS gárdase como datos normais.
+Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Unha táboa dinámica toma os seus datos de fóra do libro: en ODS gárdase como datos normais.
+Alguna forma de dibujo no se guarda en ODT.	Algunha forma de debuxo non se garda en ODT.
+Alguna forma de un grupo no se guarda en ODT.	Algunha forma dun grupo non se garda en ODT.
+Alguna forma de dibujo no se ve.	Algunha forma de debuxo non se ve.
+El documento tiene demasiadas formas: algunas no se ven.	O documento ten demasiadas formas: algunhas non se ven.
+Algún dibujo de LibreOffice no se ve.	Algún debuxo de LibreOffice non se ve.
+Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Hai operacións múltiplas que non se poden traducir: queda o seu último valor.
+Los grupos de formas de Excel no se guardan en ODS.	Os grupos de formas de Excel non se gardan en ODS.
+El número de intervalos va de 1 a 1000	O número de intervalos vai de 1 a 1000
+El periodo va de 2 a la cantidad de números	O período vai de 2 á cantidade de números
+Hacen falta al menos dos columnas con varios números	Cómpren polo menos dúas columnas con varios números
+Hacen falta al menos dos filas y dos columnas con números	Cómpren polo menos dúas filas e dúas columnas con números
+Hacen falta al menos dos números en cada columna	Cómpren polo menos dous números en cada columna
+Hacen falta más filas con datos que variables	Cómpren máis filas con datos que variables
+Los datos no varían: no hay nada que comparar	Os datos non varían: non hai nada que comparar
+No hay números en esas celdas	Non hai números nesas celas
+Un CSV solo tiene una hoja: guárdalo como Excel u ODS	Un CSV só ten unha folla: gárdeo como Excel ou ODS
+«{}» no varía o depende de las otras variables	«{}» non varía ou depende das outras variables
+Añade al menos un rango de datos	Engada polo menos un intervalo de datos
+Desviación estándar de la población	Desviación estándar da poboación
+El resultado no cabe en la hoja	O resultado non cabe na folla
+El resultado taparía los datos: elige otro sitio	O resultado taparía os datos: escolla outro sitio
+En {} solo hay títulos	En {} só hai títulos
+Hay demasiadas celdas con el mismo título para enlazarlas	Hai demasiadas celas co mesmo título para ligalas
+No hay datos que consolidar	Non hai datos que consolidar
+Son demasiadas celdas para consolidar	Son demasiadas celas para consolidar
+Varianza de la población	Varianza da poboación
+Ahí ya hay una fórmula matricial u otras operaciones múltiples	Aí xa hai unha fórmula matricial ou outras operacións múltiplas
+Elige también la fila y la columna con los valores y las fórmulas	Seleccione tamén a fila e a columna cos valores e as fórmulas
+Indica al menos una celda de entrada	Indique polo menos unha cela de entrada
+La fórmula tiene que estar en la esquina de arriba a la izquierda	A fórmula ten que estar na esquina de arriba á esquerda
+Las celdas de entrada tienen que estar fuera de la tabla	As celas de entrada teñen que estar fóra da táboa
+Las celdas de entrada tienen que tener valores, no fórmulas	As celas de entrada teñen que ter valores, non fórmulas
+Las dos celdas de entrada no pueden ser la misma	As dúas celas de entrada non poden ser a mesma
+Las fórmulas tienen que estar en la primera columna	As fórmulas teñen que estar na primeira columna
+Las fórmulas tienen que estar en la primera fila	As fórmulas teñen que estar na primeira fila
+No hay operaciones múltiples en esas celdas	Non hai operacións múltiplas nesas celas
+Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	Un CSV non garda operacións múltiplas: gárdeo como Excel ou ODS
+Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Hai outra columna cun filtro especial (por data, por enriba da media…) que aquí non se sabe aplicar
+Debajo de los títulos de los criterios tiene que haber condiciones	Debaixo dos títulos dos criterios ten que haber condicións
+La copia no puede caer encima de los datos	A copia non pode caer enriba dos datos
+Los títulos de los criterios tienen que ser los de los datos	Os títulos dos criterios teñen que ser os dos datos
+No cabe en la hoja a partir de esa celda	Non cabe na folla a partir desa cela
+El escenario está vacío	O escenario está baleiro
+Escribe un nombre para el escenario	Escriba un nome para o escenario
+La hoja no tiene escenarios	A folla non ten escenarios
+Ya hay demasiados escenarios	Xa hai demasiados escenarios
+Un escenario guarda entre 1 y {} celdas	Un escenario garda entre 1 e {} celas
+{} tiene una fórmula: un escenario guarda valores	{} ten unha fórmula: un escenario garda valores
+Eso no es una forma	Iso non é unha forma
+Un CSV no guarda formas: guárdalo como Excel u ODS	Un CSV non garda formas: gárdeo como Excel ou ODS
+Ya hay demasiados objetos en la hoja	Xa hai demasiados obxectos na folla
+Con los valores de ahora la fórmula da error: empieza con otros	Cos valores de agora a fórmula dá erro: comece con outros
+Con números enteros el modelo tiene que ser lineal	Con números enteiros o modelo ten que ser linear
+El modelo no es lineal: elige el método no lineal	O modelo non é linear: escolla o método non linear
+Indica las celdas que pueden cambiar	Indique as celas que poden cambiar
+La celda objetivo tiene que tener una fórmula	A cela obxectivo ten que ter unha fórmula
+La solución está vacía	A solución está baleira
+Las celdas que cambian tienen que tener valores, no fórmulas	As celas que cambian teñen que ter valores, non fórmulas
+Los dos lados de una condición tienen que tener las mismas celdas	Os dous lados dunha condición teñen que ter as mesmas celas
+No hay límite: el resultado puede ser tan grande como se quiera	Non hai límite: o resultado pode ser tan grande como se queira
+No hay ningún valor que cumpla todas las condiciones	Non hai ningún valor que cumpra todas as condicións
+No se han encontrado valores que cumplan todas las condiciones	Non se atoparon valores que cumpran todas as condicións
+Se tarda demasiado en encontrar la solución	Tárdase demasiado en atopar a solución
+Solo pueden ser enteras o binarias las celdas que cambian	Só poden ser enteiras ou binarias as celas que cambian
+Hay {} celdas para {} filas y {} columnas de datos	Hai {} celas para {} filas e {} columnas de datos
+Los minigráficos van en una fila o en una columna de celdas	Os minigráficos van nunha fila ou nunha columna de celas
+No hay minigráficos en esas celdas	Non hai minigráficos nesas celas
+Para una sola celda, los datos tienen que ser una fila o una columna	Para unha soa cela, os datos teñen que ser unha fila ou unha columna
+Son demasiados minigráficos	Son demasiados minigráficos
+no se puede escribir	non se pode escribir
+Un CSV solo guarda valores: guárdalo como Excel u ODS	Un CSV só garda valores: gárdeo como Excel ou ODS
+las formas libres se ven como rectángulos	as formas libres vense como rectángulos
+el grupo está girado: no se puede desagrupar	o grupo está xirado: non se pode desagrupar
+el grupo está vacío	o grupo está baleiro
+el grupo tiene dentro algo que no se puede sacar	o grupo ten dentro algo que non se pode sacar
+elige varios objetos con Mayús y un clic en cada uno	escolla varios obxectos con Maiús e un clic en cada un
+eso no es un grupo	iso non é un grupo
+los objetos en línea con el texto no se agrupan: elige antes otro ajuste	os obxectos en liña co texto non se agrupan: escolla antes outro axuste
+los objetos tienen que estar en el mismo texto	os obxectos teñen que estar no mesmo texto
+solo se agrupan formas e imágenes	só se agrupan formas e imaxes
+ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	aí hai unha sección agochada ou protexida: amósea ou desprotéxaa antes
+aquí no se puede poner una sección	aquí non se pode poñer unha sección
+el texto está en una sección protegida	o texto está nunha sección protexida
+esa sección ya no está	esa sección xa non está
+la sección necesita un nombre	a sección precisa un nome
+la selección corta un índice o un campo: cógelo entero	a selección corta un índice ou un campo: cóllao enteiro
+la selección no está en un solo texto	a selección non está nun só texto
+ya hay una sección con ese nombre	xa hai unha sección con ese nome
+dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	dentro dunha sección con nome non cabe unha quebra de sección: póñaa antes ou despois
+lo que hay en las secciones ocultas no se guarda	o que hai nas seccións agochadas non se garda
+La contraseña de las secciones protegidas no se conserva.	O contrasinal das seccións protexidas non se conserva.
+Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	As seccións ligadas a outro ficheiro gárdanse co seu contido, sen a ligazón.
+Las secciones que se ocultan con una condición se quedan como están ahora.	As seccións que se agochan cunha condición quedan como están agora.
+Las notas que se numeran por capítulo se cuentan por sección.	As notas que se numeran por capítulo cóntanse por sección.
+no es un estilo de Fontwork	non é un estilo de Fontwork
+esta forma no tiene texto	esta forma non ten texto
+el PDF es demasiado grande	o PDF é grande de máis
+el PDF estaba dañado y se ha leído como se ha podido	o PDF estaba danado e leuse como se puido
+el PDF está dañado: {}	o PDF está danado: {}
+el PDF está protegido con contraseña	o PDF está protexido con contrasinal
+el PDF usa algo que no se puede leer: {}	o PDF usa algo que non se pode ler: {}
+las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	as páxinas do PDF son de distinto tamaño e puxéronse todas no maior
+alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	algunha páxina do PDF é máis grande do que admite un debuxo e non cabe enteira
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	algunhas letras do PDF vense cun tipo de letra instalado en lugar do seu
+algunos degradados y tramas del PDF se convierten en colores lisos	algunhas gradacións e tramas do PDF convértense en cores lisas
+algunos recortes del PDF son aproximados	algúns recortes do PDF son aproximados
+no es un archivo PDF	non é un ficheiro PDF
+una parte del contenido del PDF no se ha podido leer	unha parte do contido do PDF non se puido ler
+una página del PDF tiene demasiados objetos: se han dejado algunos fuera	unha páxina do PDF ten demasiados obxectos: deixáronse algúns fóra
+algunas imágenes del PDF no se han podido leer	algunhas imaxes do PDF non se puideron ler
+las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	as imaxes JPEG 2000, JBIG2 e de fax do PDF non se importan
+falta el catálogo del documento	falta o catálogo do documento
+no tiene páginas	non ten páxinas
+un cifrado distinto del estándar	un cifrado distinto do estándar
+el PDF es demasiado grande o complejo: se ha dejado fuera una parte	o PDF é grande ou complexo de máis: deixouse fóra unha parte
+algunas imágenes del PDF se han guardado con menos resolución para que quepan	algunhas imaxes do PDF gardáronse con menos resolución para que caiban
+hay datos antes del principio del PDF	hai datos antes do principio do PDF
+la tabla de referencias cruzadas está rota	a táboa de referencias cruzadas está rota
+no hay tabla de referencias cruzadas	non hai táboa de referencias cruzadas
+un PDF cifrado no se puede firmar todavía	un PDF cifrado aínda non se pode asinar
+firmarlo cambiaría lo que cubren las firmas anteriores	asinalo cambiaría o que cobren as sinaturas anteriores
+Es la cabecera de una tabla: escribe un nombre de columna	É a cabeceira dunha táboa: escriba un nome de columna
+El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	O nome dunha táboa comeza por unha letra ou «_» e só leva letras, números, «_» e puntos
+El nuevo rango tiene que tocar la tabla	O novo intervalo ten que tocar a táboa
+En ese rango hay otra tabla, una tabla dinámica o celdas combinadas	Nese intervalo hai outra táboa, unha táboa dinámica ou celas combinadas
+Esa columna está fuera de la tabla	Esa columna está fóra da táboa
+Esa columna no es de la tabla	Esa columna non é da táboa
+Esa tabla ya no existe	Esa táboa xa non existe
+Esas celdas ya son parte de una tabla	Esas celas xa son parte dunha táboa
+Ese estilo de tabla no existe	Ese estilo de táboa non existe
+Ese filtro no se sabe aplicar a una tabla	Ese filtro non se sabe aplicar a unha táboa
+Hay otra columna con un filtro especial que aquí no se sabe aplicar	Hai outra columna cun filtro especial que aquí non se sabe aplicar
+La fila de títulos de la tabla tiene que seguir en su sitio	A fila de títulos da táboa ten que seguir no seu sitio
+La tabla necesita su fila de títulos y al menos una de datos	A táboa precisa a súa fila de títulos e polo menos unha de datos
+La tabla no cabe en la hoja	A táboa non cabe na folla
+La tabla no tiene botones de filtro	A táboa non ten botóns de filtro
+No cabe una fila más en la hoja	Non cabe unha fila máis na folla
+Un CSV no guarda tablas: guárdalo como Excel u ODS	Un CSV non garda táboas: gárdeo como Excel ou ODS
+Una tabla no puede estar encima de una tabla dinámica	Unha táboa non pode estar enriba dunha táboa dinámica
+Una tabla no puede tener celdas combinadas: sepáralas antes	Unha táboa non pode ter celas combinadas: sepáreas antes
+Una tabla no puede tener fórmulas matriciales de varias celdas	Unha táboa non pode ter fórmulas matriciais de varias celas
+Ya hay una tabla o un nombre que se llama así	Xa hai unha táboa ou un nome que se chama así
+La tabla dinámica no tiene ningún valor que dibujar	A táboa dinámica non ten ningún valor que debuxar
+La tabla dinámica no tiene nombre	A táboa dinámica non ten nome
+El factor va de 0 a 1	O factor vai de 0 a 1
+El periodo va de 1 a la cantidad de filas	O período vai de 1 á cantidade de filas
+Estadístico z	Estatístico z
+Ji cuadrado crítico al 5 %	Khi cadrado crítico ao 5 %
+La muestra tiene que ser más pequeña que los datos	A mostra ten que ser máis pequena que os datos
+Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	Os recontos non poden ser negativos, e cada fila e columna precisa algún
+Prueba ji cuadrado de independencia	Proba khi cadrado de independencia
+Prueba z de dos medias	Proba z de dúas medias
+z crítico de dos colas al 5 %	z crítico de dúas colas ao 5 %
+z crítico de una cola al 5 %	z crítico dunha cola ao 5 %
+El número de la primera página va de 1 a 9999	O número da primeira páxina vai de 1 a 9999
+Hay celdas con letras de varios formatos: no se cambian aquí	Hai celas con letras de varios formatos: non se cambian aquí
+Hay fórmulas que no se han podido calcular	Hai fórmulas que non se puideron calcular
+La hoja no tiene comentarios	A folla non ten comentarios
+No hay títulos que sirvan de nombre	Non hai títulos que sirvan de nome
+Selecciona los datos junto con sus títulos	Seleccione os datos xunto cos seus títulos
+Son demasiados comentarios de una vez	Son demasiados comentarios dunha vez
+Son demasiados nombres de una vez	Son demasiados nomes dunha vez
+Esa hoja no se ha podido leer entera	Esa folla non se puido ler enteira
+Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	Os dous libros contan as datas desde días distintos: non se poden xuntar
+La hoja tiene una tabla dinámica: no se puede duplicar	A folla ten unha táboa dinámica: non se pode duplicar
+las celdas elegidas no forman un rectángulo	as celas seleccionadas non forman un rectángulo
+lo copiado tiene más columnas de las que quedan en la tabla	o copiado ten máis columnas das que quedan na táboa
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	un obxecto na liña do texto non tapa outros: cambie antes o seu axuste
+ahí cambia la sección: no se puede mover al otro lado	aí cambia a sección: non se pode mover ao outro lado
+elige los párrafos que quieres ordenar	seleccione os parágrafos que quere ordenar
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	seleccione parágrafos seguidos, sen saír dunha cela nin dunha caixa
+elige solo párrafos, sin tablas	seleccione só parágrafos, sen táboas
+tras una tabla tiene que quedar un párrafo	tras unha táboa ten que quedar un parágrafo
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Comezar unha lista con «- » ou «1. », e trazar unha liña con «---»
+esta forma no tiene puntos de ajuste	esta forma non ten puntos de axuste
+Ese gráfico ya no existe	Esa gráfica xa non existe
+Ese tipo de gráfico no vale para una tabla dinámica	Ese tipo de gráfica non vale para unha táboa dinámica
+objeto no compatible no visible	obxecto non compatible non visible
+Esa segmentación filtra algo que aquí no se conoce	Esa segmentación filtra algo que aquí non se coñece
+Esa segmentación ya no existe	Esa segmentación xa non existe
+Esa tabla dinámica ya no existe	Esa táboa dinámica xa non existe
+Ese valor ya no está	Ese valor xa non está
+Hay demasiados valores distintos para elegir varios	Hai demasiados valores distintos para escoller varios
+La tabla de esa segmentación ya no existe	A táboa desa segmentación xa non existe
+La tabla dinámica de esa segmentación ya no existe	A táboa dinámica desa segmentación xa non existe
+La tabla dinámica ya no tiene ese campo	A táboa dinámica xa non ten ese campo
+La tabla necesita su fila de encabezado para filtrarse	A táboa precisa a súa fila de cabeceira para filtrarse
+Un CSV no guarda segmentaciones: guárdalo como Excel	Un CSV non garda segmentacións: gárdeo como Excel
+La primera fila de la tabla tiene que seguir en su sitio	A primeira fila da táboa ten que seguir no seu sitio
+La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	A táboa ten un filtro que aquí non se sabe mover: retíreo antes
+el número va de 0 a 9999	o número vai de 0 a 9999
+Número total de diapositivas	Número total de diapositivas
+eso no es un archivo	iso non é un ficheiro
+las formas de un grupo no se animan por separado	as formas dun grupo non se animan por separado
+la forma tiene texto: quítalo antes de dividirla	a forma ten texto: retíreo antes de dividila
+no hay nada que dividir: elige una línea o una forma con varios lados	non hai nada que dividir: escolla unha liña ou unha forma con varios lados
+elige dos líneas abiertas o más	escolla dúas liñas abertas ou máis
+elige otro objeto	escolla outro obxecto
+ese cambio ya no está	ese cambio xa non está
+aquí no hay ningún enlace	aquí non hai ningunha ligazón
+escribe el texto del enlace	escriba o texto da ligazón
+este aviso no se arregla solo	este aviso non se arranxa só
+ese idioma no vale	ese idioma non vale
+La alineación vertical de la página no se guarda en RTF.	O aliñamento vertical da páxina non se garda en RTF.
+Las formas de dibujo no se guardan en RTF.	As formas de debuxo non se gardan en RTF.
+Algún gráfico no se pudo guardar en RTF.	Algunha gráfica non se puido gardar en RTF.
+Los diagramas SmartArt no se guardan en RTF.	Os diagramas SmartArt non se gardan en RTF.
+El formato de los campos de combinación no se guarda en RTF.	O formato dos campos de combinación non se garda en RTF.
+Alguna forma de dibujo no se guarda en RTF.	Algunha forma de debuxo non se garda en RTF.
+Alguna forma de un grupo no se guarda en RTF.	Algunha forma dun grupo non se garda en RTF.
+Los gráficos se guardan en RTF como imagen.	As gráficas gárdanse en RTF como imaxe.
+Las secciones ocultas se guardan en RTF como texto oculto.	As seccións agochadas gárdanse en RTF como texto agochado.
+Las secciones con nombre no se guardan en RTF, solo su contenido.	As seccións con nome non se gardan en RTF, só o seu contido.
+Los controles de contenido se guardan en RTF como campos de formulario.	Os controis de contido gárdanse en RTF como campos de formulario.
+El origen de datos de la combinación de correspondencia no se guarda en RTF.	A orixe de datos da combinación de correspondencia non se garda en RTF.
+Las fuentes bibliográficas no se guardan en RTF, solo sus citas.	As fontes bibliográficas non se gardan en RTF, só as súas citas.
+El texto curvado se guarda en RTF como texto corriente.	O texto curvado gárdase en RTF como texto corrente.
+Algún objeto de un grupo no se guarda en RTF.	Algún obxecto dun grupo non se garda en RTF.
+Algún degradado se simplifica en RTF.	Algunha gradación simplifícase en RTF.
+Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Os recheos con imaxes ou tramas das formas non se gardan en RTF.
+Alguna imagen no se pudo guardar en RTF.	Algunha imaxe non se puido gardar en RTF.
+ese archivo no tiene estilos	ese ficheiro non ten estilos
+ese archivo usa una variante de formato que aquí no se lee	ese ficheiro usa unha variante de formato que aquí non se le
+esos estilos ya están en el documento	eses estilos xa están no documento
+la tabla no cabe en una diapositiva	a táboa non cabe nunha diapositiva
+las fórmulas se guardan como valores	as fórmulas gárdanse como valores
+los formatos y los gráficos no se guardan	os formatos e as gráficas non se gardan
+un CSV solo guarda una hoja	un CSV só garda unha folla
+no hay nada que borrar	non hai nada que borrar
+un CSV solo guarda valores: guárdalo como libro (.xlsx)	un CSV só garda valores: gárdeo como libro (.xlsx)
+Debajo de la lista hay otras cosas: no cabe otro registro	Debaixo da lista hai outras cousas: non cabe outro rexistro
+la fila ya no está	a fila xa non está
+ese texto no está en el documento	ese texto non está no documento
+selecciona lo que hay que censurar	seleccione o que hai que censurar
+no hay nada marcado para censurar	non hai nada marcado para censurar
+escribe el texto que hay que censurar	escriba o texto que hai que censurar

@@ -2,14 +2,15 @@
 mod file;
 mod help;
 mod bar;
+mod note;
 mod picker;
 mod keys;
 mod letters;
 mod lists;
 mod brush;
 mod clipboard;
-mod clip_io;
-mod pictures;
+pub(crate) mod clip_io;
+pub(crate) mod pictures;
 mod common;
 mod gallery;
 mod preferences;
@@ -38,6 +39,9 @@ mod area;
 mod arrays;
 mod equation;
 mod sheet;
+mod rich_text;
+mod sheet_group;
+mod slicers;
 mod console;
 mod slides;
 pub(crate) use slides::sound::allow as allow_show_sounds;
@@ -48,6 +52,7 @@ mod spelling;
 mod paper;
 mod modify;
 mod password;
+pub(crate) mod signing;
 pub use password::SavePurpose;
 mod impress;
 pub(crate) mod suite;
@@ -60,6 +65,8 @@ mod compare_tests;
 mod tools;
 mod calc_tools;
 mod calc_cells;
+mod calc_more;
+mod calc_tables;
 pub(crate) mod access;
 mod locale_ui;
 pub(crate) use tools::contrast::theme as theme_for;
@@ -114,6 +121,8 @@ pub enum Event {
     Merge(mail_merge::Message),
     /// Other version of a document chosen, or already compared.
     Compare(compare::Message),
+    /// The styles of another document.
+    Styles(writer_layout::load_styles::Loaded),
     /// How search number so-and-so of the solver goes, or its result.
     Solver(u64, dialog::solving::Message),
     /// Printers, print preview and print jobs.
@@ -143,6 +152,8 @@ pub enum Event {
     Quit,
     /// A screen reader asks for the window or acts on it (`crate::a11y`).
     Access(crate::a11y::Request),
+    /// Digital signatures checked, a certificate chosen or a document signed (`ui::signing`).
+    Signatures(u64, signing::Message),
 }
 pub type EventSender = Arc<dyn Fn(Event) + Send + Sync>;
 
@@ -174,6 +185,8 @@ pub enum WindowCommand {
     Quit,
     /// Ask for an activation token for the window that is about to open.
     ActivationToken,
+    /// Choose a .p12 certificate to sign the tab; it comes back as `Event::Signatures`.
+    Certificate { id: u64, folder: Option<PathBuf> },
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Key {
@@ -234,6 +247,17 @@ pub enum View {
     Word(Box<WordView>),
     Slides(Box<impress::SlidesView>),
 }
+
+// A tab let go (closed, or its window) stops what is still being read for it.
+impl Drop for Tab {
+    fn drop(&mut self) {
+        self.closed.store(true, Relaxed);
+        if let Some(c) = &self.conversion {
+            c.store(true, Relaxed);
+        }
+    }
+}
+
 pub struct Tab {
     id: u64,
     pub path: PathBuf,
@@ -420,6 +444,7 @@ enum Action {
     Common(common::Op),
     /// Passwords of protected files.
     Password(password::Op),
+    Signing(signing::Op),
     WriterLayout(writer_layout::Am),
     Help(help::Ay),
     /// RustyCalc's Data menu and its panels.
@@ -553,6 +578,7 @@ pub struct App {
     common: common::Common,
     writer_layout: writer_layout::WriterLayout,
     shared: shared::State,
+    signing: signing::State,
     herr: tools::Tools,
     password: password::State,
     calc: calc_tools::CalcState,
@@ -622,7 +648,9 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
     }
     let e = |e: ooxml::Error| e.to_string();
     let set_fonts = |warnings: &mut Vec<String>, f: &Fonts| {
-        warnings.extend(f.substituted.iter().map(|(a, b)| trf!("la fuente {} no está instalada: se usa {}", a, b)));
+        // LibreOffice names its own symbol fonts for every bullet: another one draws them the same.
+        let bullets = |n: &str| ["starsymbol", "starbats", "opensymbol"].iter().any(|s| n.eq_ignore_ascii_case(s));
+        warnings.extend(f.substituted.iter().filter(|(a, _)| !bullets(a)).map(|(a, b)| trf!("la fuente {} no está instalada: se usa {}", a, b)));
     };
     match class(path) {
         Class::Sheet => {
@@ -666,8 +694,12 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
         }
         Class::Presentations => {
             let mut f = Fonts::default();
+            // A PDF: its first page is on screen while the rest is converted.
+            if let Some(p) = crate::pdf_open::first_page(path).and_then(|mut q| presentation::read(&mut q, &mut f, &mut |_| {}).ok()) {
+                sender(Event::Slides(id, p));
+            }
             let (mut q, conv) = crate::formats::package(path)?;
-            let first_line = |p: Vec<Page>| presentation::Presentation { hidden_items: vec![false; p.len()], notes: vec![String::new(); p.len()], comments: vec![], transitions: vec![Default::default(); p.len()], pages: p, warnings: vec![] };
+            let first_line = |p: Vec<Page>| presentation::Presentation { hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], pages: p, warnings: vec![] };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
             if p.pages.is_empty() {
                 return Err("La presentación no tiene diapositivas.".into());
@@ -749,6 +781,7 @@ impl App {
             common: Default::default(),
             writer_layout: Default::default(),
             shared: Default::default(),
+            signing: Default::default(),
             herr: Default::default(),
             password: Default::default(),
             access: Default::default(),
@@ -770,7 +803,7 @@ impl App {
     }
 
     pub fn open(&mut self, path: PathBuf) {
-        if self.redirect(&path) || self.open_csv(&path) {
+        if self.redirect(&path) || self.open_csv(&path) || self.open_picture(&path) {
             return;
         }
         if crate::templates::is_template(&path) {
@@ -857,10 +890,11 @@ impl App {
         self.launch(id, path, closed);
     }
     fn launch(&mut self, id: u64, path: PathBuf, closed: Arc<AtomicBool>) {
+        self.signing.expect(id);
         let em = self.sender.clone();
         let thread = move || {
             // A strange file must never bring the application down.
-            let (r, m) = crate::modify::watch(|| catch_unwind(AssertUnwindSafe(|| read(id, &path, &em, &closed))));
+            let (r, m) = crate::modify::watch(|| catch_unwind(AssertUnwindSafe(|| crate::pdf_open::stopped_by(closed.clone(), || read(id, &path, &em, &closed)))));
             if matches!(r, Ok(Ok(Some(_)))) {
                 em(Event::Modify(id, m));
             }
@@ -870,6 +904,7 @@ impl App {
                 Ok(Err(e)) => Event::RegexError(id, e),
                 Err(_) => Event::RegexError(id, "El archivo tiene algo que RustyOffice no sabe leer.".into()),
             });
+            signing::probe(id, &path, &em, &closed);
             // Gives back to the system the memory used only while reading.
             crate::platform::release_memory();
         };
@@ -898,6 +933,8 @@ impl App {
         }
         let p = self.tabs.remove(i);
         self.password_closed(&p);
+        crate::pdf_open::forget(&p.path);
+        crate::kept::forget(&p.path);
         self.forget_copy(p.id);
         p.closed.store(true, Relaxed);
         if let Some(c) = &p.conversion {
@@ -1006,6 +1043,7 @@ impl App {
                     None => {
                         self.following = After::Nothing;
                         self.wants_pdf = false;
+                        self.forget_export();
                         None
                     }
                 }
@@ -1016,6 +1054,7 @@ impl App {
             Event::Image(id, r) => self.set_image(id, r),
             Event::Media(id, r) => self.slides_media(id, r),
             Event::Files(id, w, r) => self.slides_files(id, w, r),
+            Event::Signatures(id, m) => return self.signing_event(id, m),
             Event::Found(n, r) => {
                 if n == self.search_seq && self.searching.take().is_some() {
                     if let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -1027,6 +1066,7 @@ impl App {
             Event::Dragging(b) => self.dropping = b,
             Event::Merge(m) => return self.merge_event(m),
             Event::Compare(m) => self.compare_event(m),
+            Event::Styles(l) => self.styles_read(l),
             Event::Printer(a) => return self.print_notice(a),
             Event::Solver(n, m) => self.solver_event(n, m),
             Event::Shared(m) => self.shared_event(m),
@@ -1100,6 +1140,8 @@ impl App {
         self.filter_buttons();
         self.outline_buttons();
         self.paint_over_sheet(&mut o, t);
+        self.paint_pivot_charts(&mut o, t);
+        self.slicer_areas();
         self.paint_over_slides(&mut o, t);
         self.center(&mut o, t);
         self.paint_notes(&mut o, t);
@@ -1129,7 +1171,7 @@ impl App {
         }
         self.paint_merge(&mut o, aw, ah, t);
         if self.query.is_some() {
-            self.find_box(&mut o, aw, y, t);
+            self.find_box(&mut o, aw, self.content[1], t);
         }
         if self.show_warnings {
             self.warnings_list(&mut o, aw, ah, t);
@@ -1307,7 +1349,7 @@ impl App {
             } else {
                 x += self.button(o, "Ver con LibreOffice", x, y, h, Action::Libreoffice, t) + 8.;
                 if let Some(s) = note {
-                    self.clipped(o, &crate::lang::message(&s), x, y + h / 2., (end - x - 130.).max(0.), SIZE, t.muted);
+                    self.paint_note(o, &crate::lang::message(&s), [x, y, (end - x - 130.).max(0.), h], t);
                 }
             }
         }
@@ -1345,6 +1387,7 @@ impl App {
         let c = [fx, y + 1., (aw - fx - 10.).max(10.), FORMULA_HEIGHT - 3.];
         self.areas.push(([fx - 6., y, aw - fx + 6., FORMULA_HEIGHT], Action::TextField(FieldId::Formula)));
         match self.tabs[self.current].cell.as_ref().map(|c| c.field.clone()) {
+            Some(_) if self.paint_rich_line(o, c, t) => {}
             Some(k) => {
                 let face = self.fonts.find("Carlito", false, false);
                 let e = self.paint_field(o, &k, c, &face, SIZE, t.text, t);
@@ -1406,7 +1449,8 @@ impl App {
         let c = if vertical { [x + w, y, SCROLLBAR_WIDTH, h] } else { [x, y + h, w, SCROLLBAR_WIDTH] };
         let len = if vertical { h } else { w };
         let g = ((v / t) as f32 * len).max(28.).min(len);
-        Some((c, (p / (t - v)) as f32 * (len - g), g))
+        let p = (p / (t - v)) as f32 * (len - g);
+        Some((c, if !vertical && self.sheet_rtl() { len - g - p } else { p }, g))
     }
     fn bars(&mut self, o: &mut Vec<Command>, t: &Theme) {
         let [x, y, w, h] = self.content;
@@ -1470,9 +1514,9 @@ impl App {
         right -= 10.;
         let count = self.writer_count().map(|c| format!("     {c}")).unwrap_or_default();
         let word = match self.view() {
-            Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.current_page() + 1, v.pages.len()) } + &count),
+            Some(View::Word(v)) => Some(if v.slides.is_some() { trf!("Diapositiva {} de {}", v.current_page() + 1, v.pages.len()) } else { trf!("Página {} de {}", v.shown_page() + 1, v.pages.len()) } + &count),
             Some(View::Slides(v)) if v.in_master() => v.master_status(),
-            Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) }),
+            Some(View::Slides(v)) => Some(if v.is_drawing() { trf!("Página {} de {}", v.current + 1, v.num()) } else { trf!("Diapositiva {} de {}", v.current + 1, v.num()) } + &v.place_status()),
             _ => None,
         };
         if let Some(s) = word {
@@ -1496,8 +1540,10 @@ impl App {
             }
         }
         // Sheet tabs.
+        right -= self.paint_group(o, right, y, t);
         let Some(View::Sheet(v)) = self.view() else { return };
         let idx = v.idx;
+        let group: Vec<usize> = if v.grouped() > 0 { v.chosen_sheets() } else { vec![] };
         let sheets: Vec<(usize, String, Option<u32>)> =
             v.workbook.sheets.iter().enumerate().filter(|h| !h.1.hidden).map(|(i, h)| (i, h.name.clone(), h.tab_color)).collect();
         let widths: Vec<f32> = sheets.iter().map(|h| (self.raw_width(&h.1, SIZE, false) + 20.).min(260.)).collect();
@@ -1525,10 +1571,11 @@ impl App {
             }
             let bbox = [x, y + 1., w.min((right - x).max(20.)), FOOTER_HEIGHT - 2.];
             let over = inside(bbox, self.mouse.0, self.mouse.1);
-            if *i == idx || over {
-                o.push(Command::Rect { x, y: bbox[1], w: bbox[2], h: bbox[3], color: if *i == idx { t.field } else { t.over } });
+            let chosen = *i == idx || group.contains(i);
+            if chosen || over {
+                o.push(Command::Rect { x, y: bbox[1], w: bbox[2], h: bbox[3], color: if chosen { t.field } else { t.over } });
             }
-            if let Some(c) = c.or((*i == idx).then_some(t.accent)) {
+            if let Some(c) = c.filter(|_| group.is_empty() || !chosen).or(chosen.then_some(t.accent)) {
                 o.push(Command::Rect { x, y: y + FOOTER_HEIGHT - 3., w: bbox[2], h: 3., color: c });
             }
             match self.sheet_name.as_ref().filter(|n| n.0 == *i).map(|n| n.1.clone()) {
@@ -1612,7 +1659,8 @@ impl App {
         }
         if changes.is_some() {
             let a = self.button(o, "Reemplazar", bx + 4., y + 39., 28., Action::Replace(false), t);
-            self.button(o, "Todo", bx + 8. + a, y + 39., 28., Action::Replace(true), t);
+            let b = self.button(o, "Todo", bx + 8. + a, y + 39., 28., Action::Replace(true), t);
+            self.new_format_button(o, bx + 12. + a + b, y + 39., t);
         }
         self.paint_results(o, x, y + h + 4., w, t);
     }
@@ -1731,6 +1779,7 @@ impl App {
     fn close_search(&mut self) {
         (self.query, self.replacement, self.focus) = (None, None, None);
         self.shared.format = Default::default();
+        self.shared.new_format = Default::default();
         self.herr.list = None;
         self.find_again();
         for p in &mut self.tabs {
@@ -1804,6 +1853,9 @@ impl App {
         match a {
             Action::Writer(m) => return self.writer_op(m),
             Action::Dialog(d) => {
+                if let Some(o) = self.sheets_file(d) {
+                    return Some(o);
+                }
                 self.dialog_action(d);
                 return self.run_chosen();
             }
@@ -1874,6 +1926,7 @@ impl App {
             Action::Spell(o) => return self.spell_cmd(o),
             Action::Common(o) => return self.common_op(o),
             Action::Password(o) => return self.password_action(o),
+            Action::Signing(o) => return self.signing_action(o),
             Action::WriterLayout(m) => return self.writer_layout_cmd(m),
             Action::Help(a) => return self.help_cmd(a),
             Action::Complete(i) => {
@@ -1893,7 +1946,10 @@ impl App {
             Action::PrintEnd(t, stop) => return self.print_end(t, stop),
             Action::DontSave(t) => return self.dont_save(t),
             Action::Overwrite => return self.overwrite(),
-            Action::Cancelled => self.following = After::Nothing,
+            Action::Cancelled => {
+                self.following = After::Nothing;
+                self.forget_export();
+            }
             Action::ExportPdf => return self.request_pdf(),
             Action::Print => self.print(),
             Action::Present => return self.present(false),
@@ -1977,7 +2033,7 @@ impl App {
     fn record(&mut self, which: FieldId, x: f32, y: f32, extend: bool) {
         let Some(e) = self.drawn_fields.iter().find(|e| e.0 == which).map(|e| e.1.clone()) else { return };
         let Some(c) = self.field(which).map(|c| c.clone()) else { return };
-        let i = self.byte_at(&c, &e, x, y);
+        let i = self.rich_byte_at(which, x, y).unwrap_or_else(|| self.byte_at(&c, &e, x, y));
         if let Some(c) = self.field(which) {
             c.set(i, extend);
         }
@@ -1994,6 +2050,7 @@ impl App {
         let before = self.area(self.mouse.0, self.mouse.1);
         self.mouse = (x, y);
         let now = self.area(x, y);
+        let x = if now.is_none() || self.dnd != Drag::No { self.sheet_x(x, y) } else { x };
         match self.dnd {
             Drag::WriterLayout => {
                 self.layout_drag(x, y);
@@ -2098,7 +2155,7 @@ impl App {
         self.target = target;
         // It stays where it appeared as long as it is the same one.
         if note != self.comment.as_ref().map(|c| c.0.clone()) {
-            self.comment = note.map(|n| (n, x, y));
+            self.comment = note.map(|n| (n, self.mouse.0, y));
         }
         let pen = self.pen_moves(x, y);
         (before != now || changes || pen, c)
@@ -2114,6 +2171,7 @@ impl App {
         let (Some((c, _, g)), Some((_, v, t))) = (self.handle(vertical), self.bar(vertical)) else { return };
         let (p, begin, len) = if vertical { (self.mouse.1, c[1], c[3]) } else { (self.mouse.0, c[0], c[2]) };
         let k = ((p - grab_offset - begin) / (len - g).max(1.)).clamp(0., 1.) as f64;
+        let k = if !vertical && self.sheet_rtl() { 1. - k } else { k };
         self.scroll_to(vertical, k * (t - v));
     }
     fn scroll_to(&mut self, vertical: bool, p: f64) {
@@ -2128,6 +2186,7 @@ impl App {
         if self.show.is_some() {
             return self.show_window_click(x, y);
         }
+        self.layout_before(false);
         self.mouse = (x, y);
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
@@ -2175,6 +2234,11 @@ impl App {
             self.dnd = Drag::TextField(c);
             return None;
         }
+        if let Some(Action::Sheet(i)) = a {
+            if self.press_tab(i, m) {
+                return None;
+            }
+        }
         if let Some((i, _)) = self.sheet_name {
             if a != Some(Action::RenameSheet(i)) {
                 self.confirm_name();
@@ -2193,9 +2257,14 @@ impl App {
                     self.lock_brush();
                     return None;
                 }
+                if self.lock_tool(a) {
+                    return None;
+                }
             }
             return self.make(a);
         }
+        let x = self.sheet_x(x, y);
+        self.pressed.0 = x;
         if inside(self.content, x, y) {
             self.focus = None;
             if times == 2 && self.double_click_chart(x, y) {
@@ -2229,13 +2298,15 @@ impl App {
             if self.press_layout(x, y, times, m.shift) {
                 return None;
             }
-            if times == 1 && !m.shift && self.hold_text(x, y) {
+            if times == 1 && !m.shift && !m.alt && self.hold_text(x, y) {
                 self.writer.ctrl = m.ctrl;
                 self.dnd = Drag::Text;
                 return None;
             }
             match self.tabs.get_mut(self.current).map(|p| &mut p.view) {
                 Some(View::Sheet(v)) => v.press(x, y, m.shift),
+                Some(View::Word(v)) if m.alt && !m.shift && v.slides.is_none() => v.press_block(x, y),
+                Some(View::Word(v)) if m.ctrl && !m.shift && v.slides.is_none() => v.press_more(x, y, times),
                 Some(View::Word(v)) => v.press(x, y, m.shift, times),
                 _ => return None,
             }
@@ -2254,9 +2325,13 @@ impl App {
         None
     }
     pub fn release(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
+        if self.ink_release() {
+            return None;
+        }
         if self.data_release(x, y) {
             return None;
         }
+        let x = self.sheet_x(x, y);
         let mut a = std::mem::replace(&mut self.dnd, Drag::No);
         match a {
             Drag::Impress => {
@@ -2299,6 +2374,9 @@ impl App {
                 }
             }
             _ => {}
+        }
+        if let (Drag::Selection, Some(View::Word(v))) = (&a, self.tabs.get_mut(self.current).map(|p| &mut p.view)) {
+            v.settle_ranges();
         }
         if a != Drag::No && self.use_brush() {
             return None;
@@ -2357,6 +2435,9 @@ impl App {
         if self.prompt.is_none() && self.dialog.is_none() && self.field_word_menu(x, y) {
             return;
         }
+        if self.prompt.is_none() && self.dialog.is_none() && self.letters_context(x, y) {
+            return;
+        }
         if self.prompt.is_some() || self.dialog.is_some() || !self.confirm_cell(0, 0) {
             return;
         }
@@ -2373,6 +2454,10 @@ impl App {
                 self.sheet_options(i, &mut v);
                 v.extend([rule(), op("Eliminar hoja", "", Action::RemoveSheet(i))]);
                 self.open_menu(x, y, v);
+            }
+            // A comment in the margin has the same menu with either button.
+            Some(a @ Action::Writer(writer::Extra::Balloon(_))) => {
+                self.make(a);
             }
             None if inside(self.content, x, y) => {
                 if !self.object_menu(x, y) && !self.word_menu(x, y) {
@@ -2418,7 +2503,10 @@ impl App {
             }
             return;
         }
-        let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (dx, dy) };
+        if self.slicer_wheel(dy) {
+            return;
+        }
+        let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (if self.sheet_rtl() { -dx } else { dx }, dy) };
         if self.mouse.1 < TAB_HEIGHT && self.tabs.len() > 1 {
             return;
         }
@@ -2475,13 +2563,14 @@ impl App {
     }
     /// In a spreadsheet, the numeric keypad's comma is the decimal separator.
     pub fn decimal_comma(&self) -> bool {
-        self.focus.is_none() && matches!(self.view(), Some(View::Sheet(v)) if !v.workbook.csv)
+        self.focus.is_none() && matches!(self.view(), Some(View::Sheet(_)))
     }
 
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         if self.show.is_some() {
-            return self.show_key(k);
+            return self.show_key(k, m);
         }
+        self.layout_before(self.is_typing(k, m));
         if let Some(r) = self.shared_panel_key(k, m, text) {
             return r;
         }
@@ -2557,6 +2646,10 @@ impl App {
         if let Some(r) = self.layout_key(k, m, text) {
             return r;
         }
+        // With nothing to make bold, Ctrl+N is a new document as in every other program.
+        if k == Key::Char('n') && m.ctrl && !m.alt && self.tabs.is_empty() {
+            return self.make(Action::NewCustom);
+        }
         // What always applies.
         let bound = self.key_always(k, m);
         if let Ok(Some(a)) = bound {
@@ -2593,7 +2686,9 @@ impl App {
             return self.merge_key(k, m, text);
         }
         if self.is_editing() {
-            return self.cell_key(k, m, text);
+            let r = self.cell_key(k, m, text);
+            self.follow_letters();
+            return r;
         }
         if k == Key::F5 && self.is_presentation() {
             return self.present(m.shift);
@@ -2689,6 +2784,7 @@ impl App {
                 return self.make(a);
             }
         }
+        let k = self.sheet_arrow(k);
         let custom = match self.view() {
             Some(View::Sheet(_)) => self.sheet_key(k, m, text),
             Some(View::Word(_)) => self.word_key(k, m, text),
@@ -2708,10 +2804,10 @@ impl App {
                 Key::Right => v.move_to(0, 1, m.shift, m.ctrl),
                 Key::Up => v.move_to(-1, 0, m.shift, m.ctrl),
                 Key::Down => v.move_to(1, 0, m.shift, m.ctrl),
-                Key::Enter => v.move_to(if m.shift { -1 } else { 1 }, 0, false, false),
-                Key::Tab => v.move_to(0, if m.shift { -1 } else { 1 }, false, false),
+                Key::Enter | Key::Tab => v.advance(k == Key::Enter, m.shift),
                 Key::PageUp | Key::PageDown if m.ctrl => {
-                    v.adjacent_sheet(if k == Key::PageDown { 1 } else { -1 });
+                    let d = if k == Key::PageDown { 1 } else { -1 };
+                    if m.shift { v.more_sheets(d) } else { v.adjacent_sheet(d) }
                     v.marks.clear();
                     other_sheet = true;
                 }
@@ -2784,6 +2880,8 @@ mod calc_tests;
 #[cfg(test)]
 mod cells_tests;
 #[cfg(test)]
+mod calc_more_tests;
+#[cfg(test)]
 mod word_tests;
 #[cfg(test)]
 mod equation_tests;
@@ -2836,8 +2934,23 @@ mod tests {
             let e = self.rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
             self.app.handle_event(e);
         }
+        /// Handles events until one that `f` picks has been handled: other threads (layout,
+        /// spelling) may send theirs first.
+        pub fn wait_for(&mut self, f: impl Fn(&Event) -> bool) {
+            loop {
+                let e = self.rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
+                let done = f(&e);
+                self.app.handle_event(e);
+                if done {
+                    return;
+                }
+            }
+        }
         pub fn paint(&mut self) {
             self.app.paint(&mut self.px, 900, 600, 1.);
+        }
+        pub fn pixel(&self, x: usize, y: usize) -> u32 {
+            self.px[y * 900 + x]
         }
         pub fn click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
             self.paint();

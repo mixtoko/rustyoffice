@@ -23,7 +23,10 @@ struct Odp<'a, 'b> {
     /// `draw:gradient`, `draw:fill-image`, `draw:marker`, `draw:stroke-dash` by name.
     objects: HashMap<(&'a str, &'a str), &'a El>,
     fonts: HashMap<&'a str, String>,
-    footers: HashMap<&'a str, String>,
+    /// Text of each footer and its fields, if it has any.
+    footers: HashMap<&'a str, (String, Option<String>)>,
+    /// The document's author.
+    author: Option<String>,
     zip: RefCell<&'a mut Zip<'b>>,
     charts: RefCell<crate::chart::Budget>,
     /// ODF `draw:id` or `xml:id` to a number, so connectors can name their shapes.
@@ -31,6 +34,8 @@ struct Odp<'a, 'b> {
     /// Paragraph `xml:id` (or `text:id`) to its shape's number and its position, for effects
     /// that build a text paragraph by paragraph; one page at a time.
     paras: RefCell<HashMap<String, (u32, u32)>>,
+    /// Media of the pictures used as bullets, by the address the file gives them.
+    bullets: HashMap<&'a str, usize>,
     /// The name of each page, for the links to them.
     pages: Vec<String>,
 }
@@ -59,7 +64,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
 
 /// The styles and definitions that the shapes use.
 fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), pages: vec![] };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![] };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -97,13 +102,17 @@ fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 
 
 /// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
 pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
+    let mut fonts = super::embedded::Fonts::default();
+    for root in [content, styles] {
+        super::embedded::from_odf(root, z, &mut fonts);
+    }
     let mut o = open(content, styles, z);
     // A drawing (ODG) is the same without placeholders, notes or transitions.
     let pres_el = content.path(&["office:body", "office:presentation"]).or_else(|| content.path(&["office:body", "office:drawing"])).ok_or("no es una presentación ni un dibujo")?;
     o.pages = pres_el.all_items("draw:page").take(5000).map(|pg| pg.attr("draw:name").unwrap_or_default().to_string()).collect();
     for d in pres_el.all_items("presentation:footer-decl") {
         if let Some(n) = d.attr("presentation:name") {
-            o.footers.insert(n, d.text());
+            o.footers.insert(n, (d.text(), d.attr("ro:fields").map(String::from)));
         }
     }
     // Fixed dates; `None` is the current one, the master's field.
@@ -113,10 +122,16 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             dates.insert(n, (d.attr("presentation:source") != Some("current-date")).then(|| d.text()));
         }
     }
-    let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), ..Default::default() };
+    o.author = meta.and_then(|m| m.child("office:meta")).and_then(|m| m.child("dc:creator").or(m.child("meta:initial-creator"))).map(|t| t.text());
+    let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
     if let Some(m) = meta.and_then(|m| m.child("office:meta")) {
         p.title = m.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
         p.author = m.child("dc:creator").or(m.child("meta:initial-creator")).map(|t| t.text()).filter(|t| !t.is_empty());
+    }
+    for root in [content, styles] {
+        for part in ["office:styles", "office:automatic-styles"] {
+            root.all_items(part).for_each(|s| o.bullet_pictures(s, 0, &mut p));
+        }
     }
     // Masters.
     let master_pages: Vec<&El> = styles.path(&["office:master-styles"]).into_iter().flat_map(|m| m.all_items("style:master-page")).collect();
@@ -146,6 +161,14 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     (p.width, p.height) = (p.width.clamp(914_400, 51_206_400), p.height.clamp(914_400, 51_206_400));
     if (width0, height0) != (p.width, p.height) {
         p.warnings.insert("el tamaño de la página no cabe en el motor y se ha ajustado".into());
+    }
+    if let Some((m, n)) = master_pages.first().and_then(|m| Some((m, m.child("presentation:notes")?))) {
+        let layout = n.attr("style:page-layout-name").and_then(|n| styles.path(&["office:automatic-styles"])?.all_items("style:page-layout").find(|l| l.attr("style:name") == Some(n))).and_then(|l| l.child("style:page-layout-properties"));
+        let side = |k: &str| layout.and_then(|l| length(l.attr(k)?)).unwrap_or(0);
+        let shown = pres_el.child("draw:page").and_then(|p| p.child("presentation:notes")?.attr("draw:style-name")).and_then(|n| o.auto_c.get(&("drawing-page", n))).and_then(|e| e.child("style:drawing-page-properties"));
+        let text = m.attr("style:name").and_then(|n| o.common.get(&("presentation", format!("{n}-notes").as_str())).copied()).and_then(|e| e.child("style:text-properties"));
+        let font = text.and_then(|t| t.attr("fo:font-family")).map(|f| f.trim_matches(['\'', '"']).to_string()).filter(|f| !f.is_empty());
+        p.notes_master = Some(super::notes_master::from_odf(n, (side("fo:page-width"), side("fo:page-height")), shown, text, font));
     }
     let master_names: Vec<&str> = master_pages.iter().map(|m| m.attr("style:name").unwrap_or("")).collect();
     for (i, pg) in pres_el.all_items("draw:page").enumerate() {
@@ -195,13 +218,19 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 if let Some(mut f) = master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == class)).cloned() {
                     if class == Class::Footer {
                         let t = pg.attr("presentation:use-footer-name").and_then(|n| o.footers.get(n)).cloned().unwrap_or_default();
+                        let (t, fields) = t;
                         // The master's frame may hold its own text instead of the field.
                         let own = f.text.as_ref().is_some_and(|c| c.paragraphs.iter().any(|p| !p.text().trim().is_empty()));
                         if t.is_empty() && !own {
                             continue;
                         }
                         if !t.is_empty() {
-                            f.text = Some(with_run(f.text, |c| Run::Text(t, c)));
+                            f.text = Some(with_run(f.text, |c| Run::Text(t.clone(), c)));
+                            if let (Some(s), Some(p)) = (fields, f.text.as_mut().and_then(|b| b.paragraphs.first_mut())) {
+                                if let Some(Run::Text(_, c)) = p.runs.first().cloned() {
+                                    p.runs = super::fields::read(&s, &t, &c);
+                                }
+                            }
                         }
                     }
                     if class == Class::Date {
@@ -296,7 +325,10 @@ fn resolve_links(shapes: &mut [Shape]) {
             if let Kind::Group(h) = &mut f.kind {
                 continues(h, m);
             }
-            let Some(en) = f.link else { continue };
+            let Some(en) = f.link else {
+                super::connectors::bend(f);
+                continue;
+            };
             let (a, b) = f.bbox.ends();
             let fix_end = |l: Option<(u32, u32)>, p: (f64, f64)| -> Option<(u32, u32)> {
                 let (id, idx) = l?;
@@ -313,9 +345,10 @@ fn resolve_links(shapes: &mut [Shape]) {
             let new = Link { begin: fix_end(en.begin, a), end: fix_end(en.end, b) };
             f.link = (new.begin.is_some() || new.end.is_some()).then_some(new);
             super::connectors::orient(f);
+            super::connectors::bend(f);
         }
     }
-    if !shapes.iter().any(|f| f.link.is_some() || matches!(f.kind, Kind::Group(_))) {
+    if !shapes.iter().any(|f| f.link.is_some() || !f.extras.is_empty() || matches!(f.kind, Kind::Group(_))) {
         return;
     }
     let mut m = HashMap::new();
@@ -475,6 +508,16 @@ impl<'a, 'b> Odp<'a, 'b> {
         self.lists.get(&(a, n)).or_else(|| self.lists.get(&(2, n))).copied()
     }
 
+    fn bullet_pictures(&mut self, e: &'a El, depth: usize, p: &mut Pres) {
+        if e.is("text:list-level-style-image") {
+            if let Some((h, part)) = e.attr("xlink:href").and_then(|h| Some((h, internal_part(h, &self.zip.borrow().names)?))) {
+                self.bullets.insert(h, p.middle(&part));
+            }
+        } else if depth < 8 {
+            e.elems().for_each(|h| self.bullet_pictures(h, depth + 1, p));
+        }
+    }
+
     fn fill(&self, c: &[&El], kind: &str, p: &mut Pres) -> Option<Fill> {
         let alpha = prop(c, kind, "draw:opacity").and_then(pct).map_or(1., |v| (v / 100.).clamp(0., 1.));
         let veil = prop(c, kind, "draw:opacity-name").and_then(|n| self.objects.get(&("draw:opacity", n)));
@@ -505,7 +548,10 @@ impl<'a, 'b> Odp<'a, 'b> {
             "bitmap" => {
                 let img = prop(c, kind, "draw:fill-image-name").and_then(|n| self.objects.get(&("draw:fill-image", n))).and_then(|i| i.attr("xlink:href"));
                 match img.and_then(|h| internal_part(h, &self.zip.borrow().names)) {
-                    Some(h) => Fill::Image { middle: p.middle(&h), tile: !matches!(prop(c, kind, "style:repeat"), Some("stretch" | "no-repeat")) },
+                    Some(h) => {
+                        let own = self.zip.borrow_mut().natural_size(&h);
+                        Fill::Image { middle: p.middle(&h), tile: super::pictures::from_odf(&|k| prop(c, kind, k).map(String::from), own), alpha }
+                    }
                     None => Fill::Nothing,
                 }
             }
@@ -577,10 +623,13 @@ impl<'a, 'b> Odp<'a, 'b> {
         if let Some(e) = m.attr("draw:style-name").and_then(|n| self.style("drawing-page", n, Scope::Styles)) {
             master_def.background = self.fill(&[e], "style:drawing-page-properties", p);
         }
-        // Old-style background, in the "-background" presentation style.
-        if master_def.background.is_none() {
+        // Old-style background, in the "-background" presentation style: LibreOffice shows it
+        // also when the page says it has none.
+        if matches!(master_def.background, None | Some(Fill::Nothing)) {
             let c = self.string("presentation", Some(&format!("{name}-background")), Scope::Styles, true);
-            master_def.background = self.fill(&c, "style:graphic-properties", p);
+            if let Some(f) = self.fill(&c, "style:graphic-properties", p) {
+                master_def.background = Some(f);
+            }
         }
         let level = |suffix: &str| -> Level {
             let c = self.string("presentation", Some(&format!("{name}-{suffix}")), Scope::Styles, true);
@@ -737,7 +786,11 @@ impl<'a, 'b> Odp<'a, 'b> {
         f.glue = super::glue::read(e);
         self.paragraph_ids(e, &mut f);
         f.placeholder = placeholder;
-        f.description = e.child("svg:desc").or(e.child("svg:title")).map(|d| d.text()).filter(|d| !d.is_empty());
+        let label = |k: &str| e.child(k).map(|d| d.text()).filter(|d| !d.is_empty());
+        f.description = label("svg:desc");
+        if let Some(t) = label("svg:title") {
+            f.extras.push(("title".into(), t));
+        }
         f.fill = self.fill(&custom, "style:graphic-properties", p);
         if let Some(Fill::Trama(h)) = &f.fill {
             f.extras.push(("hatch".into(), super::hatch::spec(h)));
@@ -812,9 +865,16 @@ impl<'a, 'b> Odp<'a, 'b> {
                 with_text(&mut f, e);
                 let g = e.child("draw:enhanced-geometry");
                 f.kind = g.map(|g| self.geometry(g, &f.bbox, p)).unwrap_or(Kind::Geom { prst: "rect".into(), aj: vec![] });
+                // Fontwork: the text is the drawing, along the paths of its type.
+                if let Some(w) = g.and_then(super::fontwork::read) {
+                    f.kind = Kind::Geom { prst: "rect".into(), aj: vec![] };
+                    f.text.get_or_insert_with(Default::default).warp = Some(w);
+                }
                 if let Some(g) = g {
-                    f.bbox.fh ^= g.attr("draw:mirror-horizontal") == Some("true");
-                    f.bbox.fv ^= g.attr("draw:mirror-vertical") == Some("true");
+                    let [h, v] = ["draw:mirror-horizontal", "draw:mirror-vertical"].map(|k| g.attr(k) == Some("true"));
+                    f.bbox.fh ^= h;
+                    f.bbox.fv ^= v;
+                    f.bbox.rot = super::groups::mirrored_turn(f.bbox.rot, h != v);
                 }
             }
             "draw:rect" | "draw:caption" => {
@@ -855,6 +915,9 @@ impl<'a, 'b> Odp<'a, 'b> {
                 f.kind = Kind::Connector(prst.into());
                 f.fill = None;
                 if e.is("draw:connector") {
+                    if let Some(k) = e.attr("draw:line-skew").and_then(|v| length(v.split_whitespace().next()?)) {
+                        f.extras.push(("skew".into(), k.to_string()));
+                    }
                     // ODF connection point (0 top, 1 right, 2 bottom, 3 left) to the OOXML one
                     // (0 top, 1 left, 2 bottom, 3 right). Without a point of its own, the nearest
                     // side is chosen later (`NO_POINT`).
@@ -1132,12 +1195,36 @@ impl<'a, 'b> Odp<'a, 'b> {
                         o.push(Run::Field(Field::Number, x.text(), con(letter)));
                         *space = false;
                     }
+                    "text:page-count" => {
+                        o.push(Run::Field(Field::Count, x.text(), con(letter)));
+                        *space = false;
+                    }
                     "text:date" | "presentation:date-time" => {
                         o.push(Run::Field(Field::Date, x.text(), con(letter)));
                         *space = false;
                     }
                     "text:time" => {
                         o.push(Run::Field(Field::Hour, x.text(), con(letter)));
+                        *space = false;
+                    }
+                    "text:page-name" | "loext:page-name" => {
+                        o.push(Run::Field(Field::PageName, x.text(), con(letter)));
+                        *space = false;
+                    }
+                    "text:file-name" => {
+                        let part = FILE_PARTS.iter().position(|p| Some(p.1) == x.attr("text:display")).unwrap_or(0);
+                        o.push(Run::Field(Field::File(part), x.text(), con(letter)));
+                        *space = false;
+                    }
+                    "text:author-name" => {
+                        // A fixed one names whoever it says, who may not be the document's author.
+                        let t = x.text();
+                        let other = x.attr("text:fixed") == Some("true") && !t.trim().is_empty() && self.author.as_deref().is_some_and(|a| a.trim() != t.trim());
+                        if other {
+                            set(o, t, con(letter));
+                        } else {
+                            o.push(Run::Field(Field::Author, t, con(letter)));
+                        }
                         *space = false;
                     }
                     "text:note" | "office:annotation" | "office:annotation-end" | "text:bookmark" | "text:bookmark-start" | "text:bookmark-end" | "text:soft-page-break" => {}
@@ -1448,18 +1535,24 @@ fn space(s: &str) -> Option<Space> {
 fn para_props(c: &[&El]) -> Paragraph {
     let t = "style:paragraph-properties";
     let a = |k: &str| prop(c, t, k);
+    let rtl = a("style:writing-mode").filter(|w| matches!(*w, "rl-tb" | "lr-tb" | "rl" | "lr")).map(|w| w.starts_with("rl"));
+    // The side that is seen: a right-to-left paragraph starts on the right.
+    let (start, end) = if rtl == Some(true) { (Align::Right, Align::Left) } else { (Align::Left, Align::Right) };
     Paragraph {
-        align: a("fo:text-align").map(|v| match v {
+        align: a("fo:text-align").or((rtl == Some(true)).then_some("start")).map(|v| match v {
             "center" => Align::Center,
-            "end" | "right" => Align::Right,
+            "end" => end,
+            "right" => Align::Right,
+            "left" => Align::Left,
             "justify" => Align::Just,
-            _ => Align::Left,
+            _ => start,
         }),
         margin_left: a("fo:margin-left").and_then(length),
         indent: a("fo:text-indent").and_then(length),
         line_spacing: a("fo:line-height").and_then(space).filter(|e| *e != Space::Pct(0.)).or_else(|| a("style:line-height-at-least").and_then(space)),
         before: a("fo:margin-top").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
         after: a("fo:margin-bottom").and_then(|s| length(s).map(|m| Space::Pt(m as f32 / PT as f32))),
+        rtl,
         ..Default::default()
     }
 }
@@ -1513,7 +1606,10 @@ fn bullet(l: &El, level: usize, o: &Odp<'_, '_>) -> (Option<Bullet>, Option<Emu>
                 Bullet::Num { kind: format!("{base}{end}"), start: x.attr("text:start-value").and_then(|v| v.parse().ok()).unwrap_or(1) }
             }
         }
-        "text:list-level-style-image" => Bullet::CharProps { c: "•".into(), font: None, color: col, size },
+        "text:list-level-style-image" => match x.attr("xlink:href").and_then(|h| o.bullets.get(h)) {
+            Some(m) => Bullet::Image { middle: *m, height: super::pictures::bullet_height(x), size: None },
+            None => Bullet::CharProps { c: "•".into(), font: None, color: col, size },
+        },
         _ => return (None, margin, sang),
     };
     (Some(v), margin, sang)
@@ -1584,14 +1680,15 @@ fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
         "axial" => {
             let mut v: Vec<(f32, Color)> = stops.iter().map(|(p, c)| (p / 2., *c)).collect();
             v.extend(stops.iter().rev().map(|(p, c)| (1. - p / 2., *c)));
-            Gradient { stops: v, angle: angle as f32, radial: false }
+            Gradient { stops: v, angle: angle as f32, radial: false, center: (0.5, 0.5) }
         }
         "radial" | "ellipsoid" | "square" | "rectangular" => {
             // In ODF the start colour is on the outside; in OOXML the first stop is the centre.
             let v = stops.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
-            Gradient { stops: v, angle: 0., radial: true }
+            let at = |k: &str| g.attr(k).and_then(pct).map_or(0.5, |p| (p / 100.).clamp(0., 1.));
+            Gradient { stops: v, angle: 0., radial: true, center: (at("draw:cx"), at("draw:cy")) }
         }
-        _ => Gradient { stops, angle: angle as f32, radial: false },
+        _ => Gradient { stops, angle: angle as f32, radial: false, center: (0.5, 0.5) },
     }
 }
 

@@ -6,11 +6,15 @@ pub mod names;
 pub mod pages;
 pub mod header_footer;
 pub mod catalog;
+mod help;
 pub mod wizard;
 pub mod autoinput;
 pub mod split;
 pub mod fill;
 pub mod sort_options;
+mod sheet_copy;
+mod sheet_import;
+pub mod sheet_extras;
 pub mod conditional;
 pub mod rules;
 pub mod labels;
@@ -18,12 +22,19 @@ mod report_labels;
 pub mod sparklines;
 pub mod validation;
 pub mod edit_chart;
+pub mod rich;
+pub mod records;
+pub mod calculation;
+#[cfg(test)]
+mod sheet_group_tests;
+pub use rich::Run;
 pub mod notes;
 pub mod links;
 pub mod paste;
 pub mod tabs;
 pub mod data;
 pub mod csv;
+mod csv_values;
 pub mod clip_table;
 pub mod pivot;
 pub mod outline;
@@ -32,6 +43,7 @@ mod pivot_edit;
 mod pivot_layout;
 mod places;
 pub use pivot_edit::Target;
+mod inherit;
 pub mod input;
 pub mod styles;
 pub mod eval;
@@ -64,6 +76,14 @@ pub mod consolidate;
 pub mod solver;
 pub mod analysis;
 pub mod autoformat;
+pub mod table_styles;
+pub mod tables;
+mod tables_edit;
+pub mod pivot_charts;
+pub mod slicers;
+mod slicers_edit;
+pub use tables_edit::{for_ods, Settings as TableSettings};
+pub use slicers_edit::Of;
 pub mod trace;
 pub mod areas;
 pub mod blank;
@@ -73,7 +93,7 @@ pub use stylize::{Restyle, BorderSide};
 pub use stylize::cell_styles;
 pub mod dump;
 
-use styles::{HAlign, Styles, Font};
+use styles::{HAlign, Styles};
 use ooxml::format::{general, Formatted, Format};
 use ooxml::chart::Chart;
 use ooxml::theme::Color;
@@ -247,7 +267,7 @@ impl Axis {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Formula {
     Own(Box<str>),
     Shared(u32),
@@ -264,6 +284,7 @@ pub enum Content {
     Image(Arc<Vec<u8>>),
     Chart(Arc<Chart>),
     Shape(Box<shapes::Shape>),
+    Slicer(Arc<slicers::Slicer>),
     Other(String),
 }
 /// Position in cells plus offset in pixels.
@@ -287,15 +308,31 @@ pub struct Object {
     pub(crate) n: usize,
 }
 
-#[derive(Clone, Debug)]
+/// An Excel table (ListObject): a range with a name, named columns and a style.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Table {
     pub name: String,
+    pub id: u32,
     pub columns: Vec<String>,
+    /// Id of each column in the file: it stays when others are inserted or removed.
+    pub(crate) column_ids: Vec<u32>,
+    /// What the totals row shows under each column, in the order of `columns`.
+    pub totals_row: Vec<tables::Total>,
+    /// Formula of each column that is computed for every row, if it is one.
+    pub calculated: Vec<Option<String>>,
     pub range: Range,
     pub header: bool,
     pub totals: bool,
     pub banded_rows: bool,
-    pub style: Option<(TableStyleIntensity, Color)>,
+    pub banded_columns: bool,
+    pub first_column: bool,
+    pub last_column: bool,
+    /// Name of its style (`TableStyleMedium2`); none, plain.
+    pub style: Option<String>,
+    /// Its own autofilter: the buttons in its header and what they hide.
+    pub filter: Option<filter::Filter>,
+    /// Its part in the package.
+    pub(crate) part: String,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TableStyleIntensity {
@@ -344,8 +381,14 @@ pub struct Sheet {
     pub division: (f32, f32),
     pub origin: (u32, u32),
     pub gridlines: bool,
+    /// The view shows the letters and numbers of columns and rows.
+    pub headers: bool,
+    /// The view shows the zeros.
+    pub zeros: bool,
     /// Cells show their formulas instead of the results.
     pub show_formulas: bool,
+    /// Column A on the right (`sheetView rightToLeft`).
+    pub rtl: bool,
     pub zoom: f32,
     pub tab_color: Option<Color>,
     pub filter: Option<filter::Filter>,
@@ -368,6 +411,8 @@ pub struct Sheet {
     pub(crate) pivot_parts: Vec<String>,
     /// What the lines of the compact ones are of.
     pub(crate) pivot_layouts: Vec<Arc<pivot_layout::Layout>>,
+    /// Part, name and field buttons of each pivot table, for its charts.
+    pub(crate) pivot_buttons: Vec<(String, String, Vec<String>)>,
     /// Grouped rows and columns.
     pub outline: outline::Outline,
     pub warnings: Vec<String>,
@@ -405,7 +450,10 @@ impl Default for Sheet {
             division: (0., 0.),
             origin: (0, 0),
             gridlines: true,
+            headers: true,
+            zeros: true,
             show_formulas: false,
+            rtl: false,
             zoom: 1.,
             tab_color: None,
             filter: None,
@@ -420,6 +468,7 @@ impl Default for Sheet {
             pivots: vec![],
             pivot_parts: vec![],
             pivot_layouts: vec![],
+            pivot_buttons: vec![],
             outline: Default::default(),
             warnings: vec![],
         }
@@ -432,13 +481,22 @@ impl Sheet {
         &self.cells[self.rows[i].begin as usize..end]
     }
     pub fn row(&self, f: u32) -> &[Cell] {
-        match self.rows.binary_search_by_key(&f, |x| x.num) {
-            Ok(i) => self.row_range(i),
-            Err(_) => &[],
+        self.row_index(f).map_or(&[], |i| self.row_range(i))
+    }
+    /// Where that row is kept. Nearly always there are no gaps above it and it is found at once.
+    pub(crate) fn row_index(&self, f: u32) -> Option<usize> {
+        let i = f.checked_sub(self.rows.first()?.num)? as usize;
+        if self.rows.get(i).is_some_and(|x| x.num == f) {
+            return Some(i);
         }
+        // With gaps it can only be before.
+        self.rows[..i.min(self.rows.len())].binary_search_by_key(&f, |x| x.num).ok()
     }
     pub fn cell(&self, f: u32, c: u32) -> Option<&Cell> {
         let v = self.row(f);
+        if let Some(x) = v.first().and_then(|x| v.get(c.checked_sub(x.col as u32)? as usize)).filter(|x| x.col as u32 == c) {
+            return Some(x);
+        }
         v.binary_search_by_key(&c, |x| x.col as u32).ok().map(|i| &v[i])
     }
     /// All the cells inside the range, in order.
@@ -457,7 +515,7 @@ impl Sheet {
         if let Some(x) = self.cell(f, c) {
             return x.style;
         }
-        if let Ok(i) = self.rows.binary_search_by_key(&f, |x| x.num) {
+        if let Some(i) = self.row_index(f) {
             if let Some(e) = self.rows[i].style {
                 return e;
             }
@@ -492,11 +550,8 @@ pub struct SharedStrings {
     pub(crate) arena: String,
     pub(crate) end: Vec<u32>,
     pub(crate) rich_runs: std::collections::HashMap<u32, Vec<Run>>,
-}
-#[derive(Clone, Debug)]
-pub struct Run {
-    pub begin: usize,
-    pub font: Font,
+    /// How many are in the file; those after them were added here.
+    pub(crate) file: u32,
 }
 impl SharedStrings {
     pub fn get(&self, i: usize) -> &str {
@@ -524,6 +579,10 @@ pub struct Print {
     /// Pages wide and tall it has to fit in; zero is no limit.
     pub fit: Option<(u32, u32)>,
     pub gridlines: bool,
+    /// The letters and numbers of columns and rows.
+    pub headings: bool,
+    /// Pages go to the right first, and then down.
+    pub across: bool,
     pub centered: (bool, bool),
     /// Header and footer text, with Excel's codes.
     pub header: String,
@@ -565,7 +624,7 @@ impl Print {
 }
 impl Default for Print {
     fn default() -> Self {
-        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, first_page: None, breaks: (vec![], vec![]) }
+        Print { paper: (595.3, 841.9), margin: [50.4, 50.4, 54., 54., 21.6, 21.6], scale: 1., fit: None, gridlines: false, headings: false, across: false, centered: (false, false), header: String::new(), footer: String::new(), even: None, first: None, first_page: None, breaks: (vec![], vec![]) }
     }
 }
 impl Workbook {
@@ -606,6 +665,7 @@ pub struct Workbook {
     pub structure: bool,
     pub workbook_keys: key::Keys,
     pub warnings: Vec<String>,
+    pub calculation: calculation::Calculation,
 }
 
 #[derive(Clone, Debug)]
@@ -681,6 +741,27 @@ impl Workbook {
         }
         g
     }
+    /// The chart as it is drawn: the axes that say nothing write their numbers as their cells do.
+    pub fn drawn_chart(&self, g: &Chart, sheet: usize) -> Chart {
+        let mut g = self.refreshed_chart(g, sheet);
+        for second in [false, true] {
+            let axis = if second { &g.y2 } else { &g.y };
+            if axis.format.as_deref().is_some_and(|f| f != "General") {
+                continue;
+            }
+            let of = g.groups.iter().filter(|q| q.secondary == second && q.grouping != ooxml::chart::Grouping::Pct);
+            let code = of.flat_map(|q| &q.series).find_map(|s| {
+                let r = s.refs[2].as_deref()?;
+                let h = r.rsplit_once('!').map_or(Some(sheet), |(n, _)| self.sheet_index(&parse::sheet_name(&format!("{n}!"))))?;
+                let r = Range::read(r)?;
+                self.sheets[h].cell(r.f0, r.c0).map(|c| self.styles.format(c.style).code().to_string())
+            });
+            if let Some(code) = code.filter(|c| c != "General" && c != "@") {
+                (if second { &mut g.y2 } else { &mut g.y }).format = Some(code);
+            }
+        }
+        g
+    }
     pub fn sheet_index(&self, n: &str) -> Option<usize> {
         self.sheets.iter().position(|h| h.name == n).or_else(|| {
             let n = n.to_lowercase();
@@ -702,60 +783,22 @@ impl Workbook {
     }
     /// `Table1[Column]`, `Table1[[#This Row],[Column]]` and similar.
     pub(crate) fn table_ref(&self, t: &str, sheet: usize, cell: (u32, u32)) -> Option<(usize, Range)> {
-        let (n, rest) = t.split_once('[').map_or((t, ""), |(a, b)| (a, b));
+        let (n, body) = tables::split_ref(t).unwrap_or((t, ""));
+        if n.is_empty() && body.is_empty() || self.sheets.iter().all(|h| h.tables.is_empty()) {
+            return None;
+        }
         let inside = |h: usize, x: &Table| if n.is_empty() { h == sheet && x.range.contains(cell.0, cell.1) } else { x.name.eq_ignore_ascii_case(n) };
         let (h, x) = self.sheets.iter().enumerate().find_map(|(i, h)| h.tables.iter().find(|x| inside(i, x)).map(|x| (i, x)))?;
-        let body = rest.strip_suffix(']').unwrap_or(rest);
-        let mut parts = vec![];
-        if body.starts_with('[') {
-            let mut a = String::new();
-            let (mut p, mut xml_escape) = (0, false);
-            for c in body.chars() {
-                match c {
-                    _ if xml_escape => {
-                        a.push(c);
-                        xml_escape = false;
-                    }
-                    '\'' if p > 0 => xml_escape = true,
-                    '[' => p += 1,
-                    ']' => {
-                        p -= 1;
-                        parts.push(std::mem::take(&mut a));
-                    }
-                    ':' if p == 0 => parts.push(":".into()),
-                    ',' | ' ' if p == 0 => {}
-                    c => a.push(c),
-                }
-            }
-        } else if !body.is_empty() {
-            parts.push(body.replace('\'', ""));
-        }
-        let mut r = x.range;
-        let (header, tot) = (x.header as u32, x.totals as u32);
-        let (data0, data1) = (r.f0 + header, (r.f1 + 1).checked_sub(tot + 1)?);
-        let mut rows: Option<(u32, u32)> = None;
-        let mut cols: Option<(u32, u32)> = None;
-        for p in &parts {
-            let f = match p.to_lowercase().as_str() {
-                ":" => continue,
-                "#this row" => (data0..=data1).contains(&cell.0).then_some((cell.0, cell.0))?,
-                "#all" => (r.f0, r.f1),
-                "#data" => (data0, data1),
-                "#headers" => (header > 0).then_some((r.f0, r.f0))?,
-                "#totals" => (tot > 0).then_some((r.f1, r.f1))?,
-                _ => {
-                    let c = r.c0 + x.columns.iter().position(|y| y.to_lowercase() == p.to_lowercase())? as u32;
-                    cols = Some(cols.map_or((c, c), |k| (k.0.min(c), k.1.max(c))));
-                    continue;
-                }
-            };
-            rows = Some(rows.map_or(f, |k| (k.0.min(f.0), k.1.max(f.1))));
-        }
-        (r.f0, r.f1) = rows.unwrap_or((data0, data1));
-        if let Some(c) = cols {
-            (r.c0, r.c1) = c;
-        }
-        (r.f0 <= r.f1).then_some((h, r))
+        let parts = tables::parse_body(body, ooxml::regional::Language::En)?;
+        tables::resolve(x, &parts, cell).map(|r| (h, r))
+    }
+    /// Error of a reference to part of a table that is not there, like the header of one without
+    /// it. `None` if it names no table.
+    pub(crate) fn table_ref_error(&self, t: &str) -> Option<u8> {
+        let (n, body) = tables::split_ref(t)?;
+        self.table_named(n)?;
+        let parts = tables::parse_body(body, ooxml::regional::Language::En)?;
+        Some(if parts.contains(&tables::Part::Special(tables::THIS_ROW)) { eval::VALUE } else { eval::REF })
     }
     pub fn raw<'a>(&'a self, h: &'a Sheet, c: &Cell) -> &'a str {
         match c.kind {

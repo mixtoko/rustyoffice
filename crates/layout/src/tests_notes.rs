@@ -66,3 +66,17 @@ fn right_below_the_text_or_at_the_end() {
     assert_eq!((all[0], all.iter().sum::<usize>()), (0, 20));
     assert_eq!(marks(&end).concat().last().unwrap(), "20");
 }
+
+/// Endnotes after the text, or on a page of their own as LibreOffice lays out its own texts.
+#[test]
+fn endnotes_apart_start_a_page() {
+    for apart in [false, true] {
+        let d = doc(1, |d| {
+            d.notes[0].final_ = true;
+            d.endnotes_apart = apart;
+        });
+        let p = layout(&d, &mut Fonts::default());
+        assert_eq!(p.len(), 1 + apart as usize, "{apart}");
+        assert!(p.last().unwrap().text().contains(") nota 0"));
+    }
+}

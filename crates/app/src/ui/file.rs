@@ -150,6 +150,9 @@ impl App {
         if let Some(o) = self.password_plain_copy(id, &path) {
             return o;
         }
+        if let Some(o) = self.signing_copy(id, &path) {
+            return o;
+        }
         let i = self.tabs.iter().position(|p| p.id == id)?;
         if i != self.current {
             self.choose(i);
@@ -170,7 +173,7 @@ impl App {
         if ext == "pdf" {
             return self.export_pdf(path);
         }
-        if matches!(p.view, View::Slides(_)) && (ext == "png" || ext == "svg") {
+        if matches!(p.view, View::Slides(_)) && matches!(ext.as_str(), "png" | "svg" | "jpg" | "jpeg") {
             return self.export_image(path);
         }
         let (custom, valid) = own_formats(p);
@@ -200,7 +203,7 @@ impl App {
         let Some(p) = self.tabs.first() else { return Err(String::new()) };
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
         let (custom, valid) = own_formats(p);
-        let image = matches!(p.view, View::Slides(_)) && matches!(ext.as_str(), "png" | "svg");
+        let image = matches!(p.view, View::Slides(_)) && matches!(ext.as_str(), "png" | "svg" | "jpg" | "jpeg");
         if !image && !valid.contains(&ext.as_str()) && (ext != custom || crate::formats::legacy(path)) {
             let v: Vec<String> = valid.iter().map(|e| format!(".{e}")).collect();
             return Err(trf!("Este documento no se puede guardar como .{}. Formatos: {}", ext, if v.is_empty() { format!(".{custom}") } else { v.join(", ") }));
@@ -215,6 +218,9 @@ impl App {
     }
     pub(super) fn write_to(&mut self, path: PathBuf) -> Option<WindowCommand> {
         let ext = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        if self.signing_holds(&path) {
+            return None;
+        }
         let following = std::mem::replace(&mut self.following, After::Nothing);
         if self.lock_refuses(&path) || !self.load_editing() {
             return None;
@@ -227,27 +233,45 @@ impl App {
         let key = crate::encrypted::for_save(key, p.password.as_ref(), &path).map_err(|e| p.note = Some(trf!("No se ha guardado: {}", e))).ok()?;
         let mut lost = vec![];
         let r = (|| -> Result<bool, String> {
+            // Already in the format of the file, if there was something to do while it was checked.
+            let mut done = None;
             let ooxml = match &mut p.view {
                 View::Sheet(v) => {
                     let e = p.editor.as_mut().ok_or("no hay nada que guardar")?;
                     let tabs = matches!(ext.as_str(), "tsv" | "tab");
                     let own_tabs = p.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("tsv") || e.eq_ignore_ascii_case("tab"));
-                    if ext == "csv" && (!e.is_csv() || own_tabs) || tabs && !(e.is_csv() && own_tabs) {
+                    let own_csv = p.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv"));
+                    if tabs && own_tabs || ext == "csv" && own_csv {
+                        // A recovered copy: what has not changed is still in the file.
+                        if !e.was_csv() {
+                            e.set_csv(std::fs::read(&p.path).unwrap_or_default(), own_tabs);
+                        }
+                        let b = e.csv_bytes(&v.workbook).ok_or("no hay nada que guardar")?;
+                        lost = e.csv_losses(&v.workbook).iter().map(|t| crate::lang::tr(t).to_string()).collect();
+                        ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
+                        return Ok(true);
+                    }
+                    if tabs || ext == "csv" {
                         // A copy: the open workbook stays the one it was.
                         let output = if tabs { ::spreadsheet::csv::Output { sep: b'\t', ..output.clone() } } else { output.clone() };
                         let b = super::import::export(&v.workbook, v.idx, &output);
                         ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
                         return Ok(false);
                     }
-                    if ext != "csv" && !tabs && e.is_csv() {
-                        let before = v.names();
-                        e.to_excel(&mut v.workbook)?;
-                        v.after_edit(&before);
-                    }
-                    e.bytes(&v.workbook)?
+                    let (own, props) = (&p.path, p.props.as_ref().map(|x| &x.0));
+                    let other = crate::formats::target_kind(&path, own).is_some();
+                    let (b, r) = e.bytes_and(&v.workbook, |b| other.then(|| super::tools::properties::for_saving(&path, own, props, b.to_vec())))?;
+                    done = r;
+                    b
                 }
                 View::Word(v) => {
                     // Text or web page: a copy, and the document stays the one it was.
+                    if ext == "rtf" {
+                        let r = crate::rtf::from_docx(&v.bytes()?)?;
+                        ooxml::save_atomic(&path, &r.bytes).map_err(|e| e.to_string())?;
+                        lost = r.warnings;
+                        return Ok(false);
+                    }
                     let own = crate::formats::plain(&p.path);
                     let same = own.is_some() && own == document::plain::Format::from_extension(&ext);
                     if let Some(b) = (!same).then(|| v.export(&ext, &p.title)).flatten() {
@@ -260,8 +284,12 @@ impl App {
                 _ => return Err("no hay nada que guardar".into()),
             };
             let b;
-            (b, lost) = super::tools::properties::for_saving(&path, &p.path, p.props.as_ref().map(|x| &x.0), ooxml)?;
+            (b, lost) = match done {
+                Some(r) => r?,
+                None => super::tools::properties::for_saving(&path, &p.path, p.props.as_ref().map(|x| &x.0), ooxml)?,
+            };
             let b = super::modify::write(b, &mut wanted, &mut lost)?;
+            let b = super::signing::strip(b)?;
             let b = crate::encrypted::seal(key.as_ref(), b)?;
             ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
             Ok(true)
@@ -276,6 +304,7 @@ impl App {
             Ok(true) => {
                 crate::recent::record(&path);
                 p.stamp = stamp(&path);
+                crate::kept::written(&path);
                 crate::encrypted::saved(&p.path, &path, key.as_ref());
                 p.password = key;
                 p.modify.saved(wanted);
@@ -285,6 +314,7 @@ impl App {
                 });
                 p.path = path;
                 p.title = name;
+                super::impress::names::tell(p);
                 p.mark_saved();
                 let id = p.id;
                 self.forget_copy(id);
@@ -295,8 +325,11 @@ impl App {
             Ok(false) => {
                 let what = if matches!(p.view, View::Word(_)) { "del documento" } else { "de esta hoja" };
                 let mut note = trf!("Copia {} guardada en {}", crate::lang::tr(what), name);
-                if matches!(&p.view, View::Word(v) if v.document().is_some_and(|d| d.has_hidden_sections())) {
+                if matches!(&p.view, View::Word(v) if ext != "rtf" && v.document().is_some_and(|d| d.has_hidden_sections())) {
                     note = format!("{note}. {}", crate::lang::tr("Lo que hay en las secciones ocultas no va en ella"));
+                }
+                if let Some(a) = crate::formats::warn_once(&path, &lost) {
+                    note = format!("{note}. {}", trf!("Puede faltar algo: {}", a));
                 }
                 p.note = Some(note);
                 p.leave_editing();
@@ -413,7 +446,7 @@ impl App {
                 }
                 // What was read and what is going to be edited must be the same thing.
                 let before = stamp(&p.path);
-                let b = crate::formats::read(&p.path).map(|x| x.0);
+                let b = crate::formats::read_again(&p.path);
                 if before.is_none() || before != p.stamp || before != stamp(&p.path) {
                     self.notify("El archivo ha cambiado: se vuelve a leer");
                     self.reload();
@@ -423,6 +456,15 @@ impl App {
                 match b.map_err(|e| e.to_string()).and_then(|b| if csv { Ok(Editor::from_csv(b, ::spreadsheet::csv::prefers_tabs(&p.path))) } else { Editor::new(b, false) }.map_err(|e| e.to_string())) {
                     Ok(mut e) => {
                         if let View::Sheet(v) = &mut p.view {
+                            // It is edited as any other workbook; saving writes the CSV again.
+                            let before = v.names();
+                            if let Err(e) = e.to_excel(&mut v.workbook) {
+                                p.note = Some(trf!("No se puede editar: {}", e));
+                                return false;
+                            }
+                            if csv {
+                                v.after_edit(&before);
+                            }
                             e.receive_graph(v.graph.take());
                         }
                         p.editor = Some(e)

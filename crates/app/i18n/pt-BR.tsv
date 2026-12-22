@@ -219,7 +219,7 @@ Si ordenas solo la selección, sus filas dejarán de casar con el resto.	Se voc�
 Solo la selección	Somente a seleção atual
 Tachado	Tachado
 Oficio	Ofício
- (solo las primeras 3000 páginas)	 (somente as primeiras 3000 páginas)
+ (solo las primeras 20000 páginas)	 (somente as primeiras 20000 páginas)
  (predeterminada)	 (padrão)
 Buscando impresoras…	Procurando impressoras…
 Caras	Lados
@@ -280,7 +280,6 @@ Tu nombre	Seu nome
 Guardar como plantilla…	Salvar como modelo…
 La plantilla es demasiado grande.	O modelo é grande demais.
 Guardar como plantilla	Salvar como modelo
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	um arquivo CSV não pode ser modelo: salve-o primeiro como pasta de trabalho do Excel
 ya hay demasiadas con ese nombre	já existem muitos com esse nome
 el archivo está dañado	o arquivo está danificado
 este documento no se puede guardar como plantilla	este documento não pode ser salvo como modelo
@@ -415,7 +414,7 @@ Ajustar a la rejilla	Encaixar na grade
 Ajustar a la rejilla (y los giros, de 15 en 15 grados)	Encaixar na grade (e a rotação, em passos de 15 graus)
 Opciones de autocorrección	Opções da autocorreção
 Opciones de autocorrección…	Opções da autocorreção…
-Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Links e conclusão: somente no RustyWriter. Negrito e sublinhado: Writer e Impress.
+Las direcciones, el completado y las listas son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Links, conclusão e listas: somente no RustyWriter. Negrito e sublinhado: Writer e Impress.
 Completar palabras	Completar palavras
 no se ha podido guardar la tabla de reemplazo: {}	não foi possível salvar a tabela de substituição: {}
 El predeterminado ({})	O padrão ({})
@@ -451,6 +450,7 @@ Patrón: {}	Mestre: {}
 Diseño: {}	Leiaute: {}
 Patrón	Mestre
 Este fondo en todas las diapositivas	Este plano de fundo em todos os slides
+Este fondo en todas las páginas	Este plano de fundo em todas as páginas
 Sin fondo propio	Sem plano de fundo próprio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto é feito nos slides: feche primeiro a exibição mestre
 No se ha puesto el fondo: {}	O plano de fundo não foi definido: {}
@@ -771,7 +771,6 @@ Volver a la versión guardada…	Voltar à versão salva…
 ¿Volver a la versión guardada de «{}»?	Voltar à versão salva de “{}”?
 Se pierden los cambios que no has guardado.	As alterações não salvas serão perdidas.
 Una copia va en otro archivo: para este, usa Guardar	Uma cópia vai em outro arquivo: para este, use Salvar
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	A cópia de um CSV é outro CSV: para convertê-lo em pasta de trabalho, use Salvar como
 Guarda antes el documento: el enlace depende de su carpeta	Salve antes o documento: o link depende da pasta dele
 Este enlace no se abre por seguridad: el archivo es un programa	Este link não é aberto por segurança: o arquivo é um programa
 Este enlace no se abre por seguridad: la ruta no es normal	Este link não é aberto por segurança: o caminho não é normal
@@ -908,3 +907,114 @@ Sección con nombre	Seção com nome
 Sección nueva…	Nova seção…
 Ya hay una sección con ese nombre	Já existe uma seção com esse nome
 Este documento no se puede guardar como .{}. Formatos: {}	Este documento não pode ser salvo como .{}. Formatos: {}
+Libro electrónico EPUB	Livro eletrônico EPUB
+el PDF tiene {} páginas: solo se abren las {} primeras	o PDF tem {} páginas: só as {} primeiras são abertas
+# Digital signatures
+En otro formato las firmas ya no valdrían. Podrás volver a firmarlo.	Em outro formato as assinaturas deixariam de ser válidas. Você poderá assiná-lo novamente.
+Firmando el documento…	Assinando o documento…
+Al guardarlo se quitan las firmas digitales	Ao salvá-lo, as assinaturas digitais são removidas
+Certificado no comprobado: su autoridad no está entre las de confianza del sistema	Certificado não verificado: sua autoridade não está entre as confiáveis do sistema
+Certificado no válido: caducado o aún no válido, él o su autoridad	Certificado não válido: ele ou sua autoridade expirou ou ainda não é válido
+El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	O arquivo foi alterado: abra-o novamente antes de assiná-lo
+El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	O documento foi alterado desde que foi assinado e as assinaturas deixariam de ser válidas. Você poderá assiná-lo novamente.
+Ese archivo no es un certificado	Esse arquivo não é um certificado
+Guarda los cambios antes de firmar el documento	Salve as alterações antes de assinar o documento
+Guardar sin las firmas	Salvar sem as assinaturas
+La contraseña no es correcta	A senha não está correta
+La contraseña no se guarda. El documento se guarda firmado en su sitio.	A senha não é guardada. O documento é salvo assinado no seu lugar.
+La pestaña ya no está abierta	A aba não está mais aberta
+No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta a la red para ello.	Não se verifica se algum certificado foi revogado: o RustyOffice não se conecta à rede para isso.
+Para firmarlo: Archivo > Firmar digitalmente…	Para assiná-lo: Arquivo > Assinar digitalmente…
+Un documento con contraseña no se puede firmar todavía	Um documento com senha ainda não pode ser assinado
+Ya se está firmando un documento	Um documento já está sendo assinado
+# PDF signatures
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Desfaça as alterações antes de assinar o PDF: o arquivo é assinado como está
+La contraseña no se guarda. El PDF se firma al exportarlo.	A senha não é salva. O PDF é assinado ao exportá-lo.
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	São as assinaturas do arquivo PDF original: o que for alterado aqui é salvo como desenho, sem elas.
+Un PDF con contraseña no se puede firmar todavía	Um PDF com senha ainda não pode ser assinado
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	O arquivo PDF é assinado como está, com elementos que aqui não aparecem e em outros programas sim:
+1 celda no cumple su validación: está seleccionada	1 célula não atende à sua validação: está selecionada
+Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Algo não veio com as planilhas: gráficos, imagens, tabelas ou fórmulas que usam outras planilhas dessa pasta (vem o resultado)
+Con sus fórmulas y formatos, detrás de la hoja actual.	Com suas fórmulas e formatos, depois da planilha atual.
+Desordenar las filas	Embaralhar as linhas
+Destacar valores	Realçar valores
+Eliminar todos los comentarios	Excluir todos os comentários
+La hoja no tiene validación de datos	A planilha não tem validação de dados
+Las primeras {} celdas que no cumplen su validación están seleccionadas	As primeiras {} células que não atendem à sua validação estão selecionadas
+Líneas de la cuadrícula	Linhas de grade
+Son demasiadas celdas: no se han podido mirar todas	São células demais: não foi possível verificar todas
+Todas las hojas	Todas as planilhas
+Todos los datos cumplen su validación	Todos os dados atendem à sua validação
+{} celdas no cumplen su validación: están seleccionadas	{} células não atendem à sua validação: estão selecionadas
+Insertar hojas de un archivo…	Inserir planilhas de um arquivo…
+La copia no lleva las tablas, las segmentaciones ni los controles	A cópia não inclui as tabelas, as segmentações nem os controles
+Insertar hojas de un archivo	Inserir planilhas de um arquivo
+El libro no tiene nombres	A pasta não tem nomes
+Escribe un número de 1 a {}	Digite um número de 1 a {}
+Esta imagen no se puede guardar	Não é possível salvar esta imagem
+Guardado en {}	Salvo em {}
+Guardar imagen…	Salvar imagem…
+Cambiar nombre	Renomear
+La descripción es lo que oye quien usa un lector de pantalla	A descrição é o que ouve quem usa um leitor de tela
+Las formas de una capa eliminada pasan a la capa por defecto	As formas de uma camada excluída passam para a camada padrão
+Por el alto (píxeles)	Pela altura (pixels)
+Por el ancho (píxeles)	Pela largura (pixels)
+{} × {} píxeles	{} × {} pixels
+Color del borde	Cor da borda
+Trama	Hachura
+OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	O OpenDocument não tem segmentações de dados: o filtro é salvo, os seus botões não
+Pon el cursor en una tabla o en una tabla dinámica	Coloque o cursor em uma tabela ou em uma tabela dinâmica
+Pantalla 16:10	Tela 16:10
+Pantalla 4:3	Tela 4:3
+Pantalla blanca (W)	Tela branca (W)
+Pantalla negra (B)	Tela preta (B)
+Un archivo	Um arquivo
+Eso no es un archivo	Isso não é um arquivo
+Elegir un archivo	Escolher um arquivo
+Ir a la diapositiva…	Ir para o slide…
+Ir a la diapositiva	Ir para o slide
+Ir a la diapositiva {}	Ir para o slide {}
+Propiedades de la diapositiva	Propriedades do slide
+Propiedades de la diapositiva…	Propriedades do slide…
+Número de la primera diapositiva	Número do primeiro slide
+Mostrar los objetos del patrón	Mostrar os objetos do slide mestre
+Has dibujado en una diapositiva durante la presentación.	Você desenhou em um slide durante a apresentação.
+Has dibujado en {} diapositivas durante la presentación.	Você desenhou em {} slides durante a apresentação.
+¿Conservar lo dibujado?	Manter o que você desenhou?
+Se pregunta siempre antes de abrirlo	Sempre se pergunta antes de abri-lo
+Hoja de derecha a izquierda	Planilha da direita para a esquerda
+Hoja de izquierda a derecha	Planilha da esquerda para a direita
+Diapositivas ocultas	Slides ocultos
+Título de la diapositiva	Título do slide
+Pausa: la presentación vuelve a empezar enseguida	Pausa: a apresentação recomeça em instantes
+Expandir la diapositiva	Expandir slide
+Patrón de notas…	Mestre de anotações…
+Patrón de notas	Mestre de anotações
+A todo el ancho	Largura total
+escribe un tamaño entre 4 y 96	digite um tamanho entre 4 e 96
+Distancia de la rejilla…	Espaçamento da grade…
+Rejilla	Grade
+Cambios registrados	Alterações registradas
+Eliminado	Excluído
+Enlaces que solo muestran la dirección	Links que só mostram o endereço
+Ese objeto ya no está	Esse objeto não está mais lá
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Quem ler o PDF com um leitor de tela pode ter problemas.
+Tablas con celdas combinadas	Tabelas com células mescladas
+Texto del enlace	Texto do link
+escribe el texto del enlace	escreva o texto do link
+Cargar de un archivo…	Carregar de um arquivo…
+Cargar estilos de un archivo	Carregar estilos de um arquivo
+Censurar un texto	Ocultar um texto
+En un PDF normal se ve y se puede copiar.	Em um PDF normal ele aparece e pode ser copiado.
+Ir a la marca siguiente	Ir para a próxima marca
+Hojas elegidas	Planilhas selecionadas
+Elegir todas las hojas	Selecionar todas as planilhas
+Dejar de elegir varias hojas	Desmarcar as planilhas
+{} hojas a la vez  ×	{} planilhas ao mesmo tempo  ×
+las diapositivas elegidas están ocultas	os slides escolhidos estão ocultos
+Neerlandés (Países Bajos)	Holandês (Países Baixos)
+Polaco (Polonia)	Polonês (Polônia)
+Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el centro	Arraste no slide para desenhá-la, ou pressione Enter para colocá-la no centro
+No se ha abierto: {}	Não foi aberto: {}
+Registro nuevo	Novo registro
+Registro {} de {}	Registro {} de {}

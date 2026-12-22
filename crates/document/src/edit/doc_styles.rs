@@ -137,7 +137,7 @@ impl Editor {
         Ok(i)
     }
     /// XML with the `w` prefix written as in the styles part.
-    fn styles_xml(&mut self, i: usize, s: &str) -> Elem {
+    pub(super) fn styles_xml(&mut self, i: usize, s: &str) -> Elem {
         let pre = self.others[i].tree.root.prefix().to_string();
         let s = if pre == "w" { s.to_string() } else { s.replace("<w:", &format!("<{pre}:")).replace("</w:", &format!("</{pre}:")).replace(" w:", &format!(" {pre}:")) };
         self.tree.from_text(&s)
@@ -154,18 +154,18 @@ impl Editor {
         Ok(())
     }
     /// The element of a style and its place among the children of the root.
-    fn style_elem(&mut self, id: &str) -> R<(usize, u32, usize, Elem)> {
+    pub(super) fn style_elem(&mut self, id: &str) -> R<(usize, u32, usize, Elem)> {
         let i = self.styles_part()?;
         let r = &self.others[i].tree.root;
         let k = r.children.iter().position(|h| matches!(h, Child::E(e) if e.is("style") && e.attr("styleId").as_deref() == Some(id))).ok_or("no existe ese estilo")?;
         let Child::E(e) = &r.children[k] else { return Err("no existe ese estilo".into()) };
         Ok((i, r.id, k, e.clone()))
     }
-    fn in_use(&self, i: usize, id: &str) -> bool {
+    pub(super) fn in_use(&self, i: usize, id: &str) -> bool {
         self.others[i].tree.root.elems().any(|s| s.attr("styleId").is_some_and(|x| x.eq_ignore_ascii_case(id)))
     }
     /// Free identifier from a name.
-    fn free_id(&self, i: usize, name: &str) -> String {
+    pub(super) fn free_id(&self, i: usize, name: &str) -> String {
         let base: String = name.chars().filter(|c| c.is_ascii_alphanumeric()).take(30).collect();
         let mut id = if base.is_empty() { "Estilo".to_string() } else { base };
         let mut n = 1;
@@ -265,17 +265,17 @@ impl Editor {
     }
     /// Applies something to the properties of each run of the selection, splitting them at its edges.
     pub(super) fn in_runs(&mut self, s: Selection, f: &mut dyn FnMut(&mut Editor, &mut Elem)) -> R<()> {
-        let (a, b) = self.normalized(s);
-        for p in self.spans((a, b)) {
+        for (p, parts) in self.pieces(s) {
             let mut fu = self.fonts(p);
-            let n = len(&fu);
-            let (d, h) = (if p == a.p { a.i } else { 0 }, if p == b.p { b.i } else { n });
             let (pp, i, mut e) = self.place(p)?;
-            isolate(&mut self.tree, &mut e, &mut fu, d);
-            isolate(&mut self.tree, &mut e, &mut fu, h);
+            let n = len(&fu);
+            for (d, h, _) in &parts {
+                isolate(&mut self.tree, &mut e, &mut fu, *d);
+                isolate(&mut self.tree, &mut e, &mut fu, n.min(*h));
+            }
             let mut finished = HashSet::new();
             for (begin, x) in runs(&fu) {
-                if x.id == 0 || begin < d || begin + x.len > h {
+                if x.id == 0 || !parts.iter().any(|(d, h, _)| begin >= *d && begin + x.len <= *h) {
                     continue;
                 }
                 let Some(c) = path(&e, x.id) else { continue };
@@ -600,7 +600,7 @@ impl Editor {
 }
 
 /// Content of an element written with the `w` prefix.
-fn interior_w(e: &Elem) -> String {
+pub(super) fn interior_w(e: &Elem) -> String {
     let pre = e.prefix().to_string();
     let mut o = String::new();
     e.elems().for_each(|y| y.write(&mut o));

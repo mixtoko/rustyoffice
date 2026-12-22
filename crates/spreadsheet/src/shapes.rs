@@ -256,7 +256,12 @@ impl Editor {
             }
             let letters = |s: &Shape| (s.text.clone(), s.color, s.size, s.bold, s.italic, s.across, s.down);
             if letters(&old) != letters(new) && !new.line {
-                let body = a.from_text(&new.body());
+                let mut body = a.from_text(&new.body());
+                // WordArt stays bent.
+                let warp = x.child("txBody").and_then(|t| t.child("bodyPr")).and_then(|b| b.child("prstTxWarp")).cloned();
+                if let (Some(w), Some(b)) = (warp, body.child_mut("bodyPr")) {
+                    b.children.insert(0, Child::E(w));
+                }
                 x.children.retain(|c| !matches!(c, Child::E(e) if e.is("txBody")));
                 insert(&mut x, body, &["nvSpPr", "spPr", "style", "txBody", "extLst"]);
             }
@@ -318,5 +323,27 @@ mod tests {
         e.undo(&mut l, false);
         e.undo(&mut l, false);
         assert!(l.sheets[0].objects.is_empty() && reread(&mut e, &l).sheets[0].objects.is_empty());
+    }
+
+    /// WordArt of Excel keeps its text warp when its text changes.
+    #[test]
+    fn wordart_keeps_its_warp() {
+        let (mut l, mut e) = workbook(&["1"]);
+        let mut s = Shape::new("rect");
+        s.text = "Arco".into();
+        e.insert_shape(&mut l, 0, [10., 10., 200., 80.], &s).unwrap();
+        e.touch_object(&mut l, 0, 0, |a, n, _| {
+            let w = a.from_text("<a:prstTxWarp prst=\"textArchUp\"><a:avLst/></a:prstTxWarp>");
+            let sp = anchor(a, n)?.elems_mut().find(|e| e.is("sp"))?;
+            sp.child_mut("txBody")?.child_mut("bodyPr")?.children.insert(0, Child::E(w));
+            Some(())
+        })
+        .unwrap();
+        s.text = "Otro arco".into();
+        e.change_shape(&mut l, 0, 0, &s).unwrap();
+        let b = e.bytes(&l).unwrap();
+        let mut q = ooxml::Package::from_bytes(b).unwrap();
+        let x = String::from_utf8(q.part("xl/drawings/drawing1.xml").unwrap()).unwrap();
+        assert!(x.contains("prstTxWarp prst=\"textArchUp\"") && x.contains("Otro arco"), "{x}");
     }
 }

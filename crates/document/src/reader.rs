@@ -101,8 +101,12 @@ struct DocReader<'a> {
     fonts: Vec<Font>,
     /// Content control being read, if it can be filled in.
     form: u32,
+    /// Inside a placeholder that is not filled in.
+    placeholder: bool,
     forms: bool,
     sections: Vec<SectionPart>,
+    /// Sections of pages that end after so many blocks of the body, with their properties.
+    section_ends: Vec<(usize, Node)>,
     /// Before Word 2013 the indent of a table is that of its text, not of its edge.
     indent_of_text: bool,
 }
@@ -131,6 +135,10 @@ fn named_section(x: &Node) -> Option<NamedSection> {
     let p = x.child("sdtPr")?;
     let val = |k: &str| p.child(k).and_then(|x| x.attr("val"));
     NamedSection::read(val("tag"), val("alias"), val("lock"))
+}
+/// If a content control holds the text of a placeholder, still not filled in.
+fn placeholder(x: &Node) -> bool {
+    x.child("sdtPr").is_some_and(|p| p.child("showingPlcHdr").is_some() && p.child("tag").and_then(|t| t.attr("val")) == Some(ooxml::word_fields::PLACEHOLDER_TAG))
 }
 /// If a content control is one to fill in, and not a picture or a table of contents.
 pub(crate) fn fillable(x: &Node) -> bool {
@@ -170,6 +178,9 @@ impl DocReader<'_> {
             "p" => {
                 let p = self.paragraph(x, est);
                 v.push(Block::Paragraph(p));
+                if let Some(s) = x.path(&["pPr", "sectPr"]).filter(|_| self.depth == 0) {
+                    self.section_ends.push((v.len(), s.clone()));
+                }
             }
             "tbl" => {
                 if let Some(t) = self.table(x) {
@@ -353,10 +364,11 @@ impl DocReader<'_> {
                 }
                 "sdt" => {
                     if let Some(c) = x.child("sdtContent") {
-                        let outer = self.form;
+                        let outer = (self.form, self.placeholder);
                         self.enter_form(x);
+                        self.placeholder |= placeholder(x);
                         self.content(c, base, link, v);
-                        self.form = outer;
+                        (self.form, self.placeholder) = outer;
                     }
                 }
                 "smartTag" | "customXml" | "dir" | "bdo" => self.content(x, base, link, v),
@@ -387,6 +399,7 @@ impl DocReader<'_> {
 
     fn run(&mut self, n: &Node, base: &PropC, link: Option<&Arc<str>>, v: &mut Vec<Run>) {
         let mut c = base.clone();
+        c.screen_only = self.placeholder;
         if let Some(r) = n.child("rPr") {
             if let Some(s) = r.child("rStyle").and_then(|s| s.attr("val")) {
                 self.e.character(&mut c, s);
@@ -433,6 +446,8 @@ impl DocReader<'_> {
                                         let outer = std::mem::replace(&mut self.form, k.form);
                                         self.put(v, c, RunContent::Text(t), 0, false);
                                         self.form = outer;
+                                    } else if let Some(t) = ooxml::word_fields::button_text(&k.instr).filter(|_| !k.result) {
+                                        self.put(v, c, RunContent::Text(t), 0, false);
                                     }
                                 }
                                 _ => {}
@@ -660,6 +675,15 @@ impl DocReader<'_> {
             }
             None => vec![],
         };
+        // WordArt: the letters, bent, are the drawing.
+        if let (Some(sp), false) = (sp, is_line) {
+            if let Some((w, fill, line)) = crate::art::warp(body, &blocks, n.path(&["txbx", "txbxContent"]), &t) {
+                let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
+                let mut a = crate::art::art(sp, fill, line, Some(Box::new(bbox)));
+                a.warp = Some(Arc::new(w));
+                return Drawing::Art(Box::new(a));
+            }
+        }
         if let Some(sp) = art {
             let fill = if is_line { None } else {
                 crate::art::fill(sp, &t, background, |id| match self.image(id) {
@@ -677,14 +701,16 @@ impl DocReader<'_> {
             let bbox = Drawing::Rect { blocks, background: None, border: None, margin, vertical: box_vertical(body), ellipse: false };
             return Drawing::Figure { geometry: geo.into(), background, border: color.map(|c| (thickness, c)), inside: Some(Box::new(turned(bbox))) };
         }
-        turned(Drawing::Rect {
+        let grows = turn == 0 && geo != "ellipse" && !blocks.is_empty() && body.is_some_and(|b| b.child("spAutoFit").is_some());
+        let bbox = turned(Drawing::Rect {
             blocks,
             background,
             border: color.map(|c| (thickness, c)),
             margin,
             vertical: box_vertical(body),
             ellipse: geo == "ellipse",
-        })
+        });
+        if grows { Drawing::Grows(Box::new(bbox)) } else { bbox }
     }
 
     fn group(&mut self, n: &Node, w: f32, h: f32) -> Drawing {
@@ -792,10 +818,13 @@ impl DocReader<'_> {
                 fitting: aj,
                 side: ["wrapSquare", "wrapTight", "wrapThrough"].iter().find_map(|k| a.child(k)).map_or(WrapSide::Both, |w| crate::wrap_side(w.attr("wrapText"))),
                 behind: matches!(a.attr("behindDoc"), Some("1" | "true")),
+                depth: a.num("relativeHeight").unwrap_or(0),
                 distance: [d("distT"), d("distR"), d("distB"), d("distL")],
             }
         });
-        Some(Object { width: w, height: h, anchor, drawing })
+        let pr = a.child("docPr");
+        let alt = pr.and_then(|p| p.attr("descr").filter(|s| !s.trim().is_empty()).or_else(|| p.attr("title"))).map(alt_text).unwrap_or_default();
+        Some(Object { width: w, height: h, anchor, drawing, alt })
     }
 
     /// Old drawings (VML).
@@ -815,7 +844,7 @@ impl DocReader<'_> {
             return None;
         }
         if s.attr("hr").is_some() {
-            return Some(Object { width: 450., height: 2., anchor: None, drawing: Drawing::Line { thickness: 1., color: 0xA0A0A0, rise: false } });
+            return Some(Object { width: 450., height: 2., anchor: None, drawing: Drawing::Line { thickness: 1., color: 0xA0A0A0, rise: false }, alt: String::new() });
         }
         let (w, h) = (style.length("width").unwrap_or(0.).max(0.), style.length("height").unwrap_or(0.).max(0.));
         let drawing = if s.is("group") { self.vml_group(s, w, h) } else { self.vml_shape(s, n.is("object"))? };
@@ -847,10 +876,12 @@ impl DocReader<'_> {
                 },
                 side: crate::wrap_side(s.child("wrap").and_then(|w| w.attr("side"))),
                 behind: style.0.get("z-index").is_some_and(|z| z.starts_with('-')),
+                depth: style.0.get("z-index").and_then(|z| z.trim().parse::<i32>().ok()).map_or(0, |z| z as u32 & 0x7FFF_FFFF),
                 distance: [0., 9., 0., 9.],
             }
         });
-        Some(Object { width: w, height: h, anchor, drawing })
+        let alt = s.attr("alt").map(alt_text).unwrap_or_default();
+        Some(Object { width: w, height: h, anchor, drawing, alt })
     }
 
     /// Content of a VML shape, without its size.
@@ -1011,6 +1042,7 @@ impl DocReader<'_> {
                 cant_split: trp.child("cantSplit").is_some_and(|x| x.active()),
                 deleted: trp.child("del").is_some(),
                 cells: vec![],
+                rtl: tp.child("bidiVisual").is_some_and(|b| b.active()),
             };
             let mut tcs = vec![];
             join(tr, "tc", row_form, &mut tcs);
@@ -1139,6 +1171,7 @@ impl DocReader<'_> {
             indent,
             width,
             fixed_layout: tp.child("tblLayout").and_then(|l| l.attr("type")) == Some("fixed"),
+            space: ["above", "below"].map(|k| twips(tp, k).unwrap_or(0.).clamp(0., 1000.)),
         })
     }
 
@@ -1176,6 +1209,7 @@ impl DocReader<'_> {
             s.margin[0] = 10f32.min(s.height / 10.);
             s.margin[2] = s.margin[0];
         }
+        s.rtl = n.child("bidi").is_some_and(|b| b.active());
         if let Some(c) = n.child("cols") {
             s.columns = c.num::<usize>("num").unwrap_or(1).clamp(1, 12);
             s.column_gap = twips(c, "space").unwrap_or(36.).clamp(0., 200.);
@@ -1490,8 +1524,10 @@ impl Document {
             deleted: false,
             fonts: vec![],
             form: 0,
+            placeholder: false,
             forms: false,
             sections: vec![],
+            section_ends: vec![],
             indent_of_text: false,
         };
         let compat = |k: &str| aj.as_ref().and_then(|a| a.child("compat")).and_then(|c| c.child(k)).is_some_and(|x| x.active());
@@ -1504,6 +1540,7 @@ impl Document {
         let shrink_spaces = setting("compatibilityMode").is_some_and(|m| m >= 15) && setting("shrinkJustifiedSpaces") != Some(0);
         let mut d = Document {
             shrink_spaces,
+            endnotes_apart: setting("endnotesApart") == Some(1),
             note_gap,
             note_rules,
             note_place,
@@ -1539,13 +1576,17 @@ impl Document {
                 continue;
             }
             l.block(x, &[], &mut blocks);
-            if let Some(sp) = x.child("pPr").and_then(|p| p.child("sectPr")).filter(|_| x.is("p")) {
-                let mut s = l.section(sp, d.sections.last(), &mut areas);
+            // Also inside a control: LibreOffice leaves them at the end of the one of an index.
+            let mut done = 0;
+            for (end, sp) in std::mem::take(&mut l.section_ends) {
+                let rest = blocks.split_off(end - done);
+                done = end;
+                let mut s = l.section(&sp, d.sections.last(), &mut areas);
                 // All of it is hidden: the empty paragraph that ends it is not seen either.
                 if s.start == Start::Continuous && matches!(&blocks[..], [Block::Paragraph(p)] if p.chunks.is_empty()) && previous == Some(true) {
                     blocks.clear();
                 }
-                s.blocks = std::mem::take(&mut blocks);
+                s.blocks = std::mem::replace(&mut blocks, rest);
                 d.sections.push(s);
                 l.restart_notes(&d.note_rules);
             }
@@ -1561,8 +1602,14 @@ impl Document {
         d.forms = l.forms;
         d.named_sections = std::mem::take(&mut l.sections);
         // Title, subject and author only matter to the fields that show them.
-        let mut alive = false;
-        all_paragraphs(&d, &mut |p| alive |= p.chunks.iter().any(|t| matches!(t.content, RunContent::Field(_))));
+        let (mut alive, mut of_headings) = (false, false);
+        all_paragraphs(&d, &mut |p| p.chunks.iter().for_each(|t| {
+            if let RunContent::Field(f) = &t.content {
+                alive = true;
+                of_headings |= matches!(f.kind, crate::fields::LiveField::StyleRef(_));
+            }
+        }));
+        d.shows_headings = of_headings;
         if alive {
             let p = ooxml::properties::read(l.q);
             d.field_data = crate::fields::FieldData { title: p.title, subject: p.subject, author: p.author, path: None };
@@ -1735,6 +1782,16 @@ mod tests {
         let RunContent::Object(o) = &para(&d, 0).chunks[0].content else { panic!() };
         assert_eq!((o.width, o.height, o.anchor.is_some()), (100., 50., true));
     }
+    /// LibreOffice ends the section of the preliminaries inside the control of the index.
+    #[test]
+    fn a_section_can_end_inside_a_control() {
+        let end = "<w:p><w:pPr><w:sectPr><w:pgSz w:w='10000' w:h='8000'/></w:sectPr></w:pPr></w:p>";
+        let d = doc(&format!("<w:p><w:r><w:t>a</w:t></w:r></w:p><w:sdt><w:sdtContent><w:p><w:r><w:t>b</w:t></w:r></w:p>{end}<w:p><w:r><w:t>c</w:t></w:r></w:p>{end}<w:p/></w:sdtContent></w:sdt><w:p><w:r><w:t>d</w:t></w:r></w:p><w:sectPr/>"), &[]);
+        let n: Vec<_> = d.sections.iter().map(|s| (s.blocks.len(), s.width)).collect();
+        assert_eq!(n[..2], [(3, 500.), (2, 500.)]);
+        assert_eq!((n.len(), n[2].0), (3, 2));
+    }
+
     #[test]
     fn notes_sections_tables() {
         let d = doc(
@@ -1752,4 +1809,9 @@ mod tests {
         assert_eq!((c[0].union, c[0].background, c[0].borders[0].unwrap().thickness), (UnionV::Start, Some(0xFF0000), 1.));
         assert!(c[0].borders[1].is_some() && c[1].borders[1].is_none());
     }
+}
+
+/// Alternative text of an object, on one line and of a reasonable length.
+fn alt_text(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(2000).collect()
 }

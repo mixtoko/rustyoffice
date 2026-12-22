@@ -1,4 +1,5 @@
-//! Temporary directories for tests that clean up after themselves.
+//! Temporary directories for tests that clean up after themselves, and a clock for the tests
+//! that check that something is quick ([`CpuTimer`]).
 //!
 //! [`TempDir`] is a fresh directory removed when it is dropped. [`shared`] is one directory per
 //! test process for helpers that return a path outliving their scope; it is removed at exit.
@@ -7,6 +8,7 @@ use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::OnceLock;
+use std::time::Duration;
 
 static COUNTER: AtomicUsize = AtomicUsize::new(0);
 
@@ -84,9 +86,66 @@ pub fn shared_file(name: &str) -> PathBuf {
     shared().join(format!("{}-{name}", next()))
 }
 
+/// Measures the processor time this thread uses, for tests that check that something is not
+/// slow: what other programs and tests take from the machine does not count. Only for work done
+/// in the calling thread. Where there is no such clock (Windows), the time that passes.
+#[derive(Clone, Copy, Debug)]
+pub struct CpuTimer(Duration);
+
+impl CpuTimer {
+    pub fn start() -> CpuTimer {
+        CpuTimer(thread_time())
+    }
+    pub fn elapsed(&self) -> Duration {
+        thread_time().saturating_sub(self.0)
+    }
+}
+
+#[cfg(all(any(target_os = "linux", target_os = "macos"), target_pointer_width = "64"))]
+fn thread_time() -> Duration {
+    #[repr(C)]
+    struct Timespec {
+        s: i64,
+        ns: i64,
+    }
+    extern "C" {
+        fn clock_gettime(clock: i32, t: *mut Timespec) -> i32;
+    }
+    // CLOCK_THREAD_CPUTIME_ID.
+    const CLOCK: i32 = if cfg!(target_os = "macos") { 16 } else { 3 };
+    let mut t = Timespec { s: 0, ns: 0 };
+    // SAFETY: a valid pointer to what the call fills in; `timespec` is two 64-bit integers here.
+    let r = unsafe { clock_gettime(CLOCK, &mut t) };
+    assert_eq!(r, 0, "the clock of the thread");
+    Duration::new(t.s as u64, t.ns as u32)
+}
+#[cfg(not(all(any(target_os = "linux", target_os = "macos"), target_pointer_width = "64")))]
+fn thread_time() -> Duration {
+    static START: OnceLock<std::time::Instant> = OnceLock::new();
+    START.get_or_init(std::time::Instant::now).elapsed()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn timer_counts_work() {
+        let t = CpuTimer::start();
+        let mut x = 1u64;
+        while t.elapsed() < Duration::from_millis(5) {
+            x = std::hint::black_box(x.wrapping_mul(3));
+        }
+        assert!(t.elapsed() >= Duration::from_millis(5));
+    }
+
+    #[cfg(all(any(target_os = "linux", target_os = "macos"), target_pointer_width = "64"))]
+    #[test]
+    fn timer_does_not_count_waiting() {
+        let t = CpuTimer::start();
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(t.elapsed() < Duration::from_millis(200), "{:?}", t.elapsed());
+    }
 
     #[test]
     fn drop_removes_the_directory() {

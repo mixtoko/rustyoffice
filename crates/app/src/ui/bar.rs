@@ -226,12 +226,17 @@ impl App {
         if self.has_letters_menu() {
             v.push(T("x²", e.position != 0, Action::Letters(letters::Op::Menu)));
         }
-        if e.paragraph.is_none() {
+        if self.editing_letters() {
+            // In the place of the borders, which are of the whole cell.
+            v.push(T("x²", e.position != 0, Action::Letters(letters::Op::Menu)));
+        } else if e.paragraph.is_none() {
             v.push(I(Icon::Borders, false, Action::BordersMenu));
         }
         v.extend([Separator, I(Icon::Left, e.align == 0, Action::HAlign(0)), I(Icon::Center, e.align == 1, Action::HAlign(1)), I(Icon::Right, e.align == 2, Action::HAlign(2))]);
         if e.paragraph.is_some() {
-            v.extend([I(Icon::Justify, e.align == 3, Action::HAlign(3)), Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), More(Action::Lists(lists::Op::Menu)), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu), Separator, L("Insertar".into(), 78., Action::InsertMenu), L("Revisar".into(), 78., Action::Writer(super::writer::Extra::ReviewMenu))]);
+            v.push(I(Icon::Justify, e.align == 3, Action::HAlign(3)));
+            v.extend(super::writer_layout::direction::buttons(e.rtl).map(|(s, on, a)| T(s, on, a)));
+            v.extend([Separator, I(Icon::Bullets, e.list == 1, Action::ListText(false)), I(Icon::Numbers, e.list == 2, Action::ListText(true)), More(Action::Lists(lists::Op::Menu)), I(Icon::Indent(false), false, Action::Indent(-1)), I(Icon::Indent(true), false, Action::Indent(1)), I(Icon::LineRule, false, Action::LineSpacingMenu), Separator, L("Insertar".into(), 78., Action::InsertMenu), L("Revisar".into(), 78., Action::Writer(super::writer::Extra::ReviewMenu))]);
         } else {
             v.extend([
                 I(Icon::Fit, e.wrap_text, Action::WrapText),
@@ -342,7 +347,9 @@ impl App {
         // These come out of another menu, in the same place.
         let continues = matches!(a, Action::TableMenu | Action::PageMenu | Action::ChartMenu);
         let Some(c) = self.areas.iter().find(|z| z.1 == a).map(|z| z.0).or(continues.then_some([0.; 4])) else { return };
-        let (x, y) = if continues { self.menu_pos } else { (c[0], c[1] + c[3] + 1.) };
+        // The chart button of the toolbar has its own place.
+        let button = c[3] > 0. && a == Action::ChartMenu && c[1] < TAB_HEIGHT + BAR_HEIGHT + FORMAT_BAR_HEIGHT && (inside(c, self.mouse.0, self.mouse.1) || self.menu_pos == (0., 0.));
+        let (x, y) = if continues && !button { self.menu_pos } else { (c[0], c[1] + c[3] + 1.) };
         self.menu_pos = (x, y);
         let any = matches!(self.view(), Some(View::Sheet(_) | View::Word(_)));
         let v = match a {
@@ -358,7 +365,7 @@ impl App {
                     v.extend([rule(), op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs)]);
                 }
                 self.file_options(&mut v);
-                if matches!(self.view(), Some(View::Sheet(_) | View::Word(_))) {
+                if matches!(self.view(), Some(View::Sheet(_) | View::Word(_) | View::Slides(_))) && !self.is_current_drawing() {
                     v.push(op("Guardar como plantilla…", "", Action::Common(super::common::Op::SaveTemplate)));
                 }
                 if matches!(self.view(), Some(View::Sheet(_) | View::Word(_))) {
@@ -366,6 +373,7 @@ impl App {
                 }
                 v.extend(self.tools_file_menu());
                 v.extend(self.password_menu());
+                v.extend(self.signing_menu());
                 if !self.tabs.is_empty() {
                     v.extend([rule(), op("Ver con LibreOffice", "", Action::Libreoffice), op("Cerrar", "Ctrl+W", Action::CloseCurrent)]);
                     v.extend(self.close_options());
@@ -381,12 +389,13 @@ impl App {
                 Some(View::Sheet(_)) => self.cell_style_menu(),
                 _ => return,
             },
-            Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(format!("{f}").replace('.', ","), "", Action::LineRule(i as u8))).collect(),
+            Action::LineSpacingMenu => super::word::LINE_SPACINGS.iter().enumerate().map(|(i, f)| op(format!("{f}").replace('.', ","), "", Action::LineRule(i as u8))).chain(self.spacing_options()).collect(),
             Action::InsertMenu => {
                 let mut v = vec![op("Tabla…", "", Action::TableMenu), op("Imagen…", "", Action::Image), op("Código QR…", "", Action::Shared(super::shared::Cmd::Qr)), op("Ecuación…", "", Action::Equation), op("Salto de página", "Ctrl+Intro", Action::PageBreak)];
                 v.extend(self.writer_insert_menu());
                 if matches!(self.view(), Some(View::Word(_))) {
                     v.insert(2, super::dialog::new_chart());
+                    v.insert(6, Self::line_option());
                     v.extend(self.layout_insert_options());
                     v.push(self.envelope_option());
                 }
@@ -540,6 +549,8 @@ impl App {
         match k {
             Key::Down => m.which = step(m.which.map_or(-1, |c| c as i32), 1),
             Key::Up => m.which = step(m.which.map_or(n, |c| c as i32), -1),
+            Key::Home => m.which = step(-1, 1),
+            Key::End => m.which = step(n, -1),
             Key::Enter => {
                 let a = m.which.and_then(|i| v[i].order);
                 self.menu = None;
@@ -619,7 +630,7 @@ impl App {
         o.push(Command::EndClip);
         self.compose.field = Some([(x + xc - dx).clamp(x, x + w), y0 + lc as f32 * step, 1.3, step]);
         super::access::field(bbox, &c.text);
-        DrawnField { bbox, dx, y0, step, size, face: face.clone(), wrap: vec![] }
+        DrawnField { bbox, dx, y0, step, size, face: face.clone(), wrap: vec![], rich: None }
     }
     /// Position in the text under the mouse.
     pub(super) fn byte_at(&mut self, c: &TextField, e: &DrawnField, x: f32, y: f32) -> usize {
@@ -650,6 +661,8 @@ pub(super) struct DrawnField {
     pub face: Arc<Face>,
     /// Where its rows start when wrapped; empty, one row per line.
     pub wrap: Vec<usize>,
+    /// The same rows when their letters do not all look the same.
+    pub rich: Option<Arc<super::impress::rich::Rich>>,
 }
 
 /// Format of the selection, for the bar.
@@ -674,11 +687,15 @@ pub(crate) struct Appearance {
     pub paragraph: Option<String>,
     pub list: u8,
     pub can: (bool, bool),
+    /// Direction of the paragraph, where right-to-left text is about (it shows its buttons).
+    pub rtl: Option<bool>,
 }
 
 pub(super) fn help(a: Action) -> &'static str {
     match a {
         Action::WriterLayout(super::writer_layout::Am::RulerTab) => "Tipo de tabulación que pone la regla",
+        Action::WriterLayout(super::writer_layout::Am::Direction(false)) => "De izquierda a derecha",
+        Action::WriterLayout(super::writer_layout::Am::Direction(true)) => "De derecha a izquierda",
         Action::Undo => "Deshacer",
         Action::Redo => "Rehacer",
         Action::Bold => "Negrita",

@@ -32,6 +32,9 @@ pub(crate) fn signature(n: &str) -> Option<(usize, usize, char)> {
     match n {
         // The operators `@` and `#`, which the file writes as functions.
         "SINGLE" | "ANCHORARRAY" => Some((1, 1, 'r')),
+        // The operators between references: a range, what two share, and several areas.
+        ":" | " " => Some((2, 2, 'r')),
+        "," => Some((2, 255, 'r')),
         _ => crate::catalog::by_en_name(n).map(|f| (f.min, f.max, f.kind)),
     }
 }
@@ -95,7 +98,7 @@ pub(crate) fn read_ref(v: &[Token], i: usize) -> Option<(Corner, Corner, usize)>
     Some(((0, true, p.0, p.1), (MAX_COLS - 1, true, q.0, q.1), 3))
 }
 
-fn unprefixed(n: &str) -> String {
+pub(crate) fn unprefixed(n: &str) -> String {
     crate::functions::strip_prefixes(n).to_ascii_uppercase()
 }
 
@@ -141,7 +144,7 @@ impl<'a> Parser<'a> {
         } else if self.takes("+").is_some() {
             self.unary()?
         } else {
-            let mut a = self.atom()?;
+            let mut a = self.reference()?;
             // A function just written, called at once: LAMBDA(x;x+1)(5).
             while matches!(a, Expr::F(..)) && self.takes("(").is_some() {
                 let mut v = vec![a];
@@ -159,6 +162,30 @@ impl<'a> Parser<'a> {
         };
         self.depth -= 1;
         Some(r)
+    }
+    /// An atom with the operators between references, which bind tighter than any other:
+    /// `A1:INDEX(…)` and, without anything in between, what both share.
+    fn reference(&mut self) -> Option<Expr> {
+        let is_ref = |e: &Expr| matches!(e, Expr::R(_) | Expr::Name(_)) || da_ref(e);
+        let mut a = self.corner()?;
+        while is_ref(&a) && matches!(self.v.get(self.i), Some(Token::Ident(_))) {
+            a = Expr::F(" ".into(), vec![a, self.corner().filter(is_ref)?]);
+            self.chained()?;
+        }
+        Some(a)
+    }
+    fn corner(&mut self) -> Option<Expr> {
+        let is_ref = |e: &Expr| matches!(e, Expr::R(_) | Expr::Name(_)) || da_ref(e);
+        let mut a = self.atom()?;
+        while is_ref(&a) && self.takes(":").is_some() {
+            a = Expr::F(":".into(), vec![a, self.atom().filter(is_ref)?]);
+            self.chained()?;
+        }
+        Some(a)
+    }
+    fn chained(&mut self) -> Option<()> {
+        self.ops += 1;
+        (self.ops <= 1000).then_some(())
     }
     fn constant(&mut self) -> Option<Value> {
         let neg = self.takes("-").is_some();
@@ -205,7 +232,18 @@ impl<'a> Parser<'a> {
                 Expr::V(Value::Error(crate::ERRORS.iter().position(|x| x.0 == e)? as u8))
             }
             Token::Op(o) if o == "(" => {
-                let e = self.level(0)?;
+                let mut e = self.level(0)?;
+                if self.op() == Some(",") {
+                    // Several areas in one argument.
+                    let mut areas = vec![e];
+                    while self.takes(",").is_some() {
+                        areas.push(self.level(0)?);
+                    }
+                    if !areas.iter().all(|e| matches!(e, Expr::R(_) | Expr::Name(_)) || da_ref(e)) {
+                        return None;
+                    }
+                    e = Expr::F(",".into(), areas);
+                }
                 self.takes(")")?;
                 e
             }
@@ -293,7 +331,7 @@ fn parse_with(f: &str, places: Option<Vec<(usize, usize)>>) -> Option<Parsed<'_>
 
 /// Functions that return a reference.
 pub(crate) fn da_ref(e: &Expr) -> bool {
-    matches!(e, Expr::F(n, _) if matches!(n.as_str(), "INDEX" | "OFFSET" | "INDIRECT" | "ANCHORARRAY"))
+    matches!(e, Expr::F(n, _) if matches!(n.as_str(), "INDEX" | "OFFSET" | "INDIRECT" | "ANCHORARRAY" | ":" | " "))
 }
 /// A range where a single value goes is an array formula: it cannot be computed.
 fn valid(e: &Expr, matrix: bool) -> bool {
@@ -426,6 +464,10 @@ fn simple_deps(sheet: usize, f: &str, names: bool, d: &mut Deps) -> Option<()> {
                 continue;
             }
         }
+        if v[i] == Piece::Op(b':') {
+            // Between something other than two cells.
+            return None;
+        }
         let Some(a) = text(v.get(i)) else {
             i += 1;
             continue;
@@ -486,6 +528,8 @@ fn all_deps(l: &Workbook, sheet: usize, cell: (u32, u32), f: &str, depth: usize,
                 continue;
             }
         }
+        // A range that a function or a name ends or begins reaches cells nobody names.
+        d.always |= v[i] == Token::Op(":");
         if let Some((a, b, n)) = read_ref(&v, i) {
             if let Some(h) = en {
                 d.ranges.push((h, a, b));
@@ -515,9 +559,9 @@ mod dependency_tests {
     fn simple_match_full() {
         let l = Workbook::default();
         let cases = [
-            "A1*2+1", "SUM(A1:B5)", "$A$1+B$2*$C3", "SUM(A:A)", "SUM($B:C)", "SUM(1:3)", "SUM($2:$2)", "A1:B2:C3", "1.5E+3+A1", ".5*B2",
+            "A1*2+1", "SUM(A1:B5)", "$A$1+B$2*$C3", "SUM(A:A)", "SUM($B:C)", "SUM(1:3)", "SUM($2:$2)", "1.5E+3+A1", ".5*B2",
             "ROUND(A1, 2)", "IF(A1<=3,B1,C1)", "A1 : B2", "_xlfn.STDEV.S(A1:A9)", "LOG10(A1)", "-A1%", "MAX( A1 , B2 )", "A1^2&B1", "IV1+XFD3",
-            "SUM(A1:A3)+1:2", "A1:", ":A1", "",
+            "SUM(A1:A3)+1:2", "",
         ];
         for f in cases {
             let (mut a, mut b) = (Deps::default(), Deps::default());
@@ -525,7 +569,7 @@ mod dependency_tests {
             all_deps(&l, 0, (0, 0), f, 0, &mut b);
             assert_eq!((a.ranges, a.row, a.always), (b.ranges, b.row, b.always), "{f}");
         }
-        for f in ["Hoja2!A1", "'Mi hoja'!A1", "\"a\"&A1", "Tabla1[Col]", "OFFSET(A1,1,1)", "INDIRECT(\"A1\")", "TRUE", "precio*2", "#REF!+1", "{1,2}", "Ñ1", "A1:precio", "ZZZZ1", "A0", "A"] {
+        for f in ["Hoja2!A1", "'Mi hoja'!A1", "\"a\"&A1", "Tabla1[Col]", "OFFSET(A1,1,1)", "INDIRECT(\"A1\")", "TRUE", "precio*2", "#REF!+1", "{1,2}", "Ñ1", "A1:precio", "A1:B2:C3", "A1:INDEX(B1:B9,2)", "A1:", ":A1", "ZZZZ1", "A0", "A"] {
             assert!(simple_deps(0, f, false, &mut Deps::default()).is_none(), "{f}");
         }
     }

@@ -1,0 +1,286 @@
+//! Pictures of a redacted PDF: a PDF keeps the whole picture and clips it, so what was cropped, or stays
+//! out of its shape or of the page, is taken out of its pixels. Vector pictures go as pixels, without their
+//! text or anything else they carry, and are covered if they say what must not be read.
+use document::redact::{clean_jpeg, Secrets};
+use image::{DynamicImage, ImageFormat};
+use layout::Page;
+use render::{image_read, metafile, Command, Fonts};
+use render::figure::{Figure, Paint};
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+type Bytes = Arc<Vec<u8>>;
+/// Outlines, in fractions of the picture: only what is inside is seen.
+type Mask = Vec<Vec<(f32, f32)>>;
+/// Pixels per point of a vector picture.
+const DETAIL: f32 = 3.;
+const JPEG_QUALITY: u8 = 92;
+
+pub(super) struct Pictures<'a> {
+    secrets: &'a Secrets,
+    pub fonts: Option<Box<Fonts>>,
+    /// What each one became, with the original, so that its address stays taken.
+    #[allow(clippy::type_complexity)]
+    done: HashMap<(usize, Vec<u32>), (Bytes, Option<Bytes>)>,
+    /// Those that are still seen.
+    seen: HashSet<usize>,
+    /// How many were covered.
+    pub covered: usize,
+}
+
+impl<'a> Pictures<'a> {
+    pub fn new(secrets: &'a Secrets) -> Pictures<'a> {
+        Pictures { secrets, fonts: None, done: HashMap::new(), seen: HashSet::new(), covered: 0 }
+    }
+    pub fn seen(&self) -> usize {
+        self.seen.len()
+    }
+    pub fn clean(&mut self, p: &mut Page) {
+        let mut clips = vec![[0., 0., p.width, p.height]];
+        for c in &mut p.commands {
+            let clip = clips[clips.len() - 1];
+            match c {
+                Command::Clip { x, y, w, h } => clips.push([clip[0].max(*x), clip[1].max(*y), clip[2].min(*x + *w), clip[3].min(*y + *h)]),
+                Command::EndClip if clips.len() > 1 => _ = clips.pop(),
+                Command::Image { x, y, w, h, data, clip: crop } => {
+                    let m = [*w, 0., 0., *h, *x, *y];
+                    self.picture(data, crop, m, bounded(m, clip));
+                }
+                Command::Figure(g) => {
+                    let Figure { contours, fill, .. } = &mut **g;
+                    if let Some(Paint::Image { data, clip: crop, m, .. }) = fill {
+                        let mut masks = bounded(*m, clip);
+                        masks.push(contours.iter().map(|c| within(*m, &c.0)).collect());
+                        self.picture(data, crop, *m, masks);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    fn picture(&mut self, data: &mut Bytes, crop: &mut [f32; 4], m: [f32; 6], mut masks: Vec<Mask>) {
+        masks.retain(|k| !is_all(k));
+        let size = [m[0].hypot(m[1]), m[2].hypot(m[3])];
+        let points = masks.iter().flat_map(|k| k.iter().flat_map(|c| c.iter().flat_map(|p| [p.0, p.1]).chain([f32::NAN])).chain([f32::NAN]));
+        let key = (Arc::as_ptr(data) as usize, crop.iter().copied().chain(size).chain(points).map(f32::to_bits).collect());
+        if !self.done.contains_key(&key) {
+            let r = self.safe(data, *crop, size, &masks);
+            self.done.insert(key.clone(), (data.clone(), r));
+        }
+        *crop = [0.; 4];
+        match &self.done[&key].1 {
+            Some(b) => {
+                self.seen.insert(key.0);
+                *data = b.clone();
+            }
+            None => {
+                self.covered += 1;
+                *data = black();
+            }
+        }
+    }
+    /// The picture with only what is seen of it; nothing if it cannot be known or says what it must not.
+    fn safe(&mut self, data: &Bytes, crop: [f32; 4], [w, h]: [f32; 2], masks: &[Mask]) -> Option<Bytes> {
+        let crop = crop.map(|v| if v.is_finite() { v.clamp(0., 0.99) } else { 0. });
+        if metafile::is_metafile(data) {
+            let f = &mut **self.fonts.get_or_insert_with(Default::default);
+            // All of it, also what is cropped or below something else.
+            if self.secrets.within(&said(&metafile::read(data, f, w.max(1.), h.max(1.))?)) {
+                return None;
+            }
+            let side = |v: f32| (v * DETAIL).clamp(1., 3000.) as u32;
+            let png = metafile::png(data, f, side(w), side(h), crop)?;
+            if masks.is_empty() {
+                return Some(Arc::new(png));
+            }
+            return written(masked(image_read::decode(&png)?, masks), false);
+        }
+        let jpeg = image_read::format(data)? == ImageFormat::Jpeg;
+        let (iw, ih) = image_read::dimensions(data)?;
+        if crop == [0.; 4] && masks.is_empty() {
+            // Any other format goes as pixels, not as it is.
+            return Some(if jpeg { Arc::new(clean_jpeg(data)?) } else { data.clone() });
+        }
+        let im = image_read::decode(data)?;
+        let from = |v: f32, n: u32| ((v * n as f32).ceil() as u32).min(n.saturating_sub(1));
+        let (x, y) = (from(crop[0], iw), from(crop[1], ih));
+        let (cw, ch) = (iw.saturating_sub(x + from(crop[2], iw)).max(1), ih.saturating_sub(y + from(crop[3], ih)).max(1));
+        written(masked(im.crop_imm(x, y, cw, ch), masks), jpeg)
+    }
+}
+/// The text of some commands, together: a vector picture may place each letter on its own.
+pub(super) fn said(v: &[Command]) -> String {
+    v.iter().filter_map(|c| if let Command::Text { shape, .. } = c { Some(&*shape.text) } else { None }).collect()
+}
+fn black() -> Bytes {
+    static BLACK: std::sync::OnceLock<Bytes> = std::sync::OnceLock::new();
+    BLACK.get_or_init(|| written(DynamicImage::new_rgb8(1, 1), false).unwrap_or_default()).clone()
+}
+fn written(im: DynamicImage, jpeg: bool) -> Option<Bytes> {
+    let mut o = vec![];
+    if jpeg && !im.color().has_alpha() {
+        im.write_with_encoder(image::codecs::jpeg::JpegEncoder::new_with_quality(&mut o, JPEG_QUALITY)).ok()?;
+    } else {
+        im.write_to(&mut std::io::Cursor::new(&mut o), ImageFormat::Png).ok()?;
+    }
+    Some(Arc::new(o))
+}
+
+/// Points of the page as fractions of the picture that `m` places.
+fn within(m: [f32; 6], v: &[(f32, f32)]) -> Vec<(f32, f32)> {
+    let d = m[0] * m[3] - m[1] * m[2];
+    v.iter().map(|p| (p.0 - m[4], p.1 - m[5])).map(|(x, y)| ((x * m[3] - y * m[2]) / d, (y * m[0] - x * m[1]) / d)).filter(|p| p.0.is_finite() && p.1.is_finite()).collect()
+}
+/// What is seen through a rectangle of the page, if it is not all of it.
+fn bounded(m: [f32; 6], [x0, y0, x1, y1]: [f32; 4]) -> Vec<Mask> {
+    let inside = |u: f32, v: f32| {
+        let (x, y) = (m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]);
+        x >= x0 - 0.5 && x <= x1 + 0.5 && y >= y0 - 0.5 && y <= y1 + 0.5
+    };
+    if inside(0., 0.) && inside(1., 0.) && inside(0., 1.) && inside(1., 1.) {
+        return vec![];
+    }
+    let (x1, y1) = (x1.max(x0), y1.max(y0));
+    vec![vec![within(m, &[(x0, y0), (x1, y0), (x1, y1), (x0, y1)])]]
+}
+/// A single outline that goes around everything.
+fn is_all(k: &Mask) -> bool {
+    let near = |p: &(f32, f32), c: (f32, f32)| (p.0 - c.0).abs() < 0.002 && (p.1 - c.1).abs() < 0.002;
+    matches!(&k[..], [c] if (4..=5).contains(&c.len()) && [(0., 0.), (1., 0.), (0., 1.), (1., 1.)].iter().all(|q| c.iter().any(|p| near(p, *q))) && c.iter().all(|p| [(0., 0.), (1., 0.), (0., 1.), (1., 1.)].iter().any(|q| near(p, *q))))
+}
+/// Only the pixels inside every mask, and one more around so that its edge looks the same.
+fn masked(im: DynamicImage, masks: &[Mask]) -> DynamicImage {
+    if masks.is_empty() {
+        return im;
+    }
+    let (w, h) = (im.width() as usize, im.height() as usize);
+    let keep = |y: usize| {
+        let mut row = vec![true; w];
+        for k in masks {
+            let mut here = vec![false; w];
+            for d in [-1., 0., 1.] {
+                let v = (y as f32 + 0.5 + d) / h as f32;
+                let mut x: Vec<f32> = vec![];
+                for c in k {
+                    for (i, a) in c.iter().enumerate() {
+                        let b = c[(i + 1) % c.len()];
+                        if (a.1 <= v) != (b.1 <= v) {
+                            x.push((a.0 + (v - a.1) / (b.1 - a.1) * (b.0 - a.0)) * w as f32);
+                        }
+                    }
+                }
+                x.sort_by(f32::total_cmp);
+                for p in x.chunks_exact(2) {
+                    let (a, b) = ((p[0] - 1.).floor().clamp(0., w as f32) as usize, (p[1] + 1.).ceil().clamp(0., w as f32) as usize);
+                    here[a..b.max(a)].fill(true);
+                }
+            }
+            row.iter_mut().zip(here).for_each(|(a, b)| *a &= b);
+        }
+        row
+    };
+    if im.color().has_alpha() {
+        let mut im = im.into_rgba8();
+        for (y, r) in im.chunks_exact_mut(w * 4).enumerate() {
+            r.chunks_exact_mut(4).zip(keep(y)).filter(|x| !x.1).for_each(|x| x.0.fill(0));
+        }
+        return im.into();
+    }
+    let mut im = im.into_rgb8();
+    for (y, r) in im.chunks_exact_mut(w * 3).enumerate() {
+        r.chunks_exact_mut(3).zip(keep(y)).filter(|x| !x.1).for_each(|x| x.0.fill(255));
+    }
+    im.into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Red on the left half and blue on the right.
+    fn halves(f: ImageFormat) -> Bytes {
+        let mut o = vec![];
+        image::RgbImage::from_fn(64, 32, |x, _| image::Rgb(if x < 32 { [250, 0, 0] } else { [0, 0, 250] })).write_to(&mut std::io::Cursor::new(&mut o), f).unwrap();
+        Arc::new(o)
+    }
+    fn count(b: &[u8], what: fn(&image::Rgb<u8>) -> bool) -> usize {
+        image_read::decode(b).unwrap().into_rgb8().pixels().filter(|p| what(p)).count()
+    }
+    const RED: fn(&image::Rgb<u8>) -> bool = |p| p[0] > 100 && p[1] < 100 && p[2] < 100;
+    const SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="50"><title>NAME</title><text x="5" y="20">Zo</text><text x="25" y="20">raida</text><rect width="200" height="50" fill="#333"/></svg>"##;
+
+    #[test]
+    fn cropped_for_good() {
+        let s = Secrets::new(["zoraida"]);
+        let mut k = Pictures::new(&s);
+        for f in [ImageFormat::Jpeg, ImageFormat::Png] {
+            let d = halves(f);
+            assert!(count(&d, RED) > 900);
+            // Cropped, half out of the page, and inside a shape that only shows the right side.
+            let cropped = Command::Image { x: 10., y: 10., w: 50., h: 50., data: d.clone(), clip: [0.6, 0., 0., 0.] };
+            let out = Command::Image { x: -60., y: 10., w: 100., h: 50., data: d.clone(), clip: [0.; 4] };
+            let m = [100., 0., 0., 50., 20., 20.];
+            let shape = Command::Figure(Box::new(Figure { contours: vec![(vec![(80., 20.), (120., 45.), (80., 70.)], true)], fill: Some(Paint::Image { data: d.clone(), clip: [0.; 4], m, alpha: 1. }), stroke: None }));
+            let whole = Command::Image { x: 10., y: 10., w: 50., h: 50., data: d.clone(), clip: [0.; 4] };
+            let mut p = Page { width: 300., height: 300., commands: vec![cropped, out, shape, whole], ..Default::default() };
+            k.clean(&mut p);
+            let of = |i: usize| match &p.commands[i] {
+                Command::Image { data, clip, .. } => (data.clone(), *clip),
+                Command::Figure(g) => match &g.fill {
+                    Some(Paint::Image { data, clip, .. }) => (data.clone(), *clip),
+                    _ => panic!(),
+                },
+                _ => panic!(),
+            };
+            for i in 0..3 {
+                let (d, clip) = of(i);
+                assert_eq!(clip, [0.; 4]);
+                assert_eq!(count(&d, RED), 0, "{f:?} {i}");
+                assert!(count(&d, |p| p[2] > 200 && p[0] < 60) > 100, "{f:?} {i}");
+            }
+            assert!(count(&of(3).0, RED) > 900);
+        }
+        assert_eq!((k.seen(), k.covered), (2, 0));
+    }
+    /// An EMF that writes each piece in its own record.
+    fn emf(pieces: &[&str]) -> Vec<u8> {
+        let words = |v: &[i32]| v.iter().flat_map(|n| n.to_le_bytes()).collect::<Vec<u8>>();
+        let mut o = words(&[1, 108, 0, 0, 100, 100, 0, 0, 2646, 2646]);
+        o.extend(b" EMF");
+        o.extend(words(&[0x10000, 0, 0, 1, 0, 0, 0, 960, 960, 254, 254, 0, 0, 0, 0, 0]));
+        for (i, s) in pieces.iter().enumerate() {
+            let mut t = words(&[0, 0, 0, 0, 1, 0, 0, 10 + 20 * i as i32, 50, s.len() as i32, 76, 0, 0, 0, 0, 0, 0]);
+            t.extend(s.encode_utf16().flat_map(u16::to_le_bytes));
+            t.resize(t.len().next_multiple_of(4), 0);
+            o.extend(words(&[84, 8 + t.len() as i32]));
+            o.extend(t);
+        }
+        o.extend(words(&[14, 20, 0, 16, 20]));
+        o
+    }
+    #[test]
+    fn metafiles_that_say_it() {
+        let s = Secrets::new(["zoraida"]);
+        let mut k = Pictures::new(&s);
+        let image = |t: &[&str]| Command::Image { x: 10., y: 10., w: 100., h: 100., data: Arc::new(emf(t)), clip: [0.; 4] };
+        let v = vec![image(&["Zo", "raida"]), image(&["Lo", "raida"])];
+        // It is written in the PDF as text: it would be there.
+        assert!(said(&metafile::expand(&v, &mut None).unwrap()).contains("Zoraida"));
+        let mut p = Page { width: 300., height: 300., commands: v, ..Default::default() };
+        k.clean(&mut p);
+        assert_eq!((k.covered, k.seen()), (1, 1));
+        assert!(metafile::expand(&p.commands, &mut None).is_none());
+    }
+    #[test]
+    fn vector_pictures_go_as_pixels() {
+        let s = Secrets::new(["zoraida"]);
+        let mut k = Pictures::new(&s);
+        let image = |t: String| Command::Image { x: 10., y: 10., w: 100., h: 25., data: Arc::new(t.into_bytes()), clip: [0.; 4] };
+        // It says it below a rectangle; the second one only in what nobody sees; the third is broken.
+        let mut p = Page { width: 300., height: 300., commands: vec![image(SVG.into()), image(SVG.replace("Zo<", "Lo<")), image("\u{1}\u{2}".into())], ..Default::default() };
+        k.clean(&mut p);
+        let d: Vec<Bytes> = p.commands.iter().map(|c| if let Command::Image { data, .. } = c { data.clone() } else { panic!() }).collect();
+        assert!(d[0] == black() && d[2] == black() && d[1].starts_with(b"\x89PNG") && image_read::dimensions(&d[1]) == Some((300, 75)));
+        assert_eq!((k.covered, k.seen()), (2, 1));
+    }
+}

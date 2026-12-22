@@ -1,5 +1,6 @@
 //! Pivot tables: computed from their source, in tabular form, like Excel's.
 use crate::eval::Value;
+use crate::filter::Memo;
 use crate::{Sheet, Workbook, Range, Kind};
 use ooxml::format::general;
 use std::cmp::Ordering;
@@ -293,21 +294,75 @@ fn data_rows(h: &Sheet, o: Range) -> (u32, u32) {
     (o.f0 + 1, o.f1.min(h.used.0.saturating_sub(1)))
 }
 
+/// The different items of a column, numbered as they appear.
+#[derive(Default)]
+struct Codes<'a> {
+    /// Texts are looked at once.
+    memo: Memo<'a, u32>,
+    keys: HashMap<K, u32>,
+    items: Vec<Item>,
+}
+impl<'a> Codes<'a> {
+    fn of(&mut self, l: &'a Workbook, h: &'a Sheet, c: Option<&crate::Cell>) -> u32 {
+        let (keys, items) = (&mut self.keys, &mut self.items);
+        let mut look = || {
+            let (k, i) = item(l, h, c);
+            let next = items.len() as u32;
+            *keys.entry(k).or_insert_with(|| {
+                items.push(i);
+                next
+            })
+        };
+        match c.map(|c| c.kind) {
+            Some(Kind::SharedStr | Kind::Inline) => self.memo.get(l, h, c, false, look),
+            _ => look(),
+        }
+    }
+}
 /// Distinct items of a field, sorted. To choose what is shown.
 pub fn items(l: &Workbook, d: &Definition, field: usize) -> Vec<Item> {
     let h = &l.sheets[d.sheet];
     let c = d.origin.c0 + field as u32;
     let (a, b) = data_rows(h, d.origin);
-    let mut seen: HashMap<K, Item> = HashMap::new();
+    let mut seen = Codes::default();
     for f in a..=b {
-        let (k, i) = item(l, h, h.cell(f, c));
-        seen.entry(k).or_insert(i);
-        if seen.len() >= 10_000 {
+        seen.of(l, h, h.cell(f, c));
+        if seen.items.len() >= 10_000 {
             break;
         }
     }
-    let mut v: Vec<Item> = seen.into_values().collect();
+    let mut v = seen.items;
     v.sort_by(Item::compare);
+    v
+}
+
+/// The same with whether something is left of each item after what other fields hide.
+pub(crate) fn items_with_data(l: &Workbook, d: &Definition, field: usize) -> Vec<(Item, bool)> {
+    let h = &l.sheets[d.sheet];
+    let (a, b) = data_rows(h, d.origin);
+    let mut others: Vec<(u32, &BTreeSet<String>, Codes, Vec<bool>)> = d.hidden.iter().filter(|x| *x.0 != field && !x.1.is_empty()).map(|x| (d.origin.c0 + *x.0 as u32, x.1, Codes::default(), vec![])).collect();
+    let mut seen = Codes::default();
+    let mut data: Vec<bool> = vec![];
+    for f in a..=b {
+        let k = seen.of(l, h, h.cell(f, d.origin.c0 + field as u32)) as usize;
+        if k >= crate::slicers::MAX_ITEMS {
+            continue;
+        }
+        if k == data.len() {
+            data.push(false);
+        }
+        if !data[k] {
+            data[k] = others.iter_mut().all(|(c, hidden, codes, out)| {
+                let k = codes.of(l, h, h.cell(f, *c)) as usize;
+                if k == out.len() {
+                    out.push(hidden.contains(&codes.items[k].key()));
+                }
+                !out[k]
+            });
+        }
+    }
+    let mut v: Vec<(Item, bool)> = seen.items.into_iter().zip(data).collect();
+    v.sort_by(|a, b| a.0.compare(&b.0));
     v
 }
 
@@ -330,8 +385,7 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     let total = (fb + 1).saturating_sub(fa) as usize;
     let mu = used.len();
     let mut codes: Vec<u32> = Vec::with_capacity(total * mu);
-    let mut internal: Vec<HashMap<K, u32>> = vec![HashMap::new(); mu];
-    let mut list: Vec<Vec<Item>> = vec![vec![]; mu];
+    let mut internal: Vec<Codes> = (0..mu).map(|_| Codes::default()).collect();
     let mut nums: Vec<f64> = Vec::with_capacity(total * kn);
     let mut full: Vec<bool> = Vec::with_capacity(total * kn);
     let mut cols: Vec<(u32, usize, bool)> = used.iter().enumerate().map(|(j, c)| (o.c0 + *c as u32, j, false)).chain(d.values.iter().enumerate().map(|(k, v)| (o.c0 + v.0 as u32, k, true))).collect();
@@ -349,13 +403,7 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
                     None => (f64::NAN, false),
                 };
             } else {
-                let (k, i) = item(l, h, x);
-                let m = &mut internal[*j];
-                let next = m.len() as u32;
-                row_u[*j] = *m.entry(k).or_insert_with(|| {
-                    list[*j].push(i);
-                    next
-                });
+                row_u[*j] = internal[*j].of(l, h, x);
             }
         }
         codes.extend_from_slice(&row_u);
@@ -364,6 +412,7 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
             full.push(*b);
         }
     }
+    let list: Vec<Vec<Item>> = internal.into_iter().map(|c| c.items).collect();
     // Order of each item within its field.
     let mut range: Vec<Vec<u32>> = Vec::with_capacity(mu);
     let mut items: BTreeMap<usize, Vec<Item>> = BTreeMap::new();
@@ -425,7 +474,7 @@ pub fn compute(l: &Workbook, d: &Definition) -> Result<Calc, String> {
     // The leaves, in order.
     let sort = |m: HashMap<Box<[u32]>, u32>| {
         let mut v: Vec<(Box<[u32]>, u32)> = m.into_iter().collect();
-        v.sort();
+        v.sort_unstable();
         let mut new = vec![0u32; v.len()];
         for (p, x) in v.iter().enumerate() {
             new[x.1 as usize] = p as u32;

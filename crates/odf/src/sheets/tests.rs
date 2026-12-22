@@ -127,6 +127,66 @@ fn full_ods_to_xlsx() {
     assert!(s.contains("<dataValidation type=\"list\" allowBlank=\"1\" showErrorMessage=\"1\" errorTitle=\"Mal\" error=\"Elige si o no\" sqref=\"D1 B4:B5\"><formula1>&quot;si,no&quot;</formula1>"), "{s}");
 }
 
+/// Found by the fuzzer: the name of each sheet was compared with all the others for every number
+/// tried; 2 KB with 20,000 sheets of the same name never ended.
+#[test]
+fn many_sheets_with_the_same_name_are_cheap() {
+    let t = testdir::CpuTimer::start();
+    let x = to_xlsx(&ods("", &"<table:table table:name=\"Hoja\"/>".repeat(3000), "", "")).unwrap();
+    assert!(t.elapsed().as_secs_f64() < 2., "{:?}", t.elapsed());
+    let l = workbook(&x.bytes);
+    assert_eq!([0, 1, 2999].map(|i| l.sheets[i].name.as_str()), ["Hoja", "Hoja_2", "Hoja_3000"]);
+}
+
+/// Found by the fuzzer: 700 bytes with a filled row repeated a million times took 2 GB, and then
+/// the sheet was too large to be read.
+#[test]
+fn a_full_row_repeated_to_the_end() {
+    let row = |n: u32| format!("<table:table-row table:number-rows-repeated=\"{n}\"><table:table-cell office:value-type=\"float\" office:value=\"7\" table:number-columns-repeated=\"16384\"/></table:table-row>");
+    let x = to_xlsx(&ods("", &format!("<table:table table:name=\"H\">{}</table:table>", row(1_048_576)), "", "")).unwrap();
+    assert!(x.warnings.iter().any(|w| w.contains("faltan filas")), "{:?}", x.warnings);
+    let mut q = Package::from_bytes(x.bytes).unwrap();
+    assert!(q.part("xl/worksheets/sheet1.xml").unwrap().len() < 100 << 20);
+    // A whole column filled is not cut.
+    let one = row(1_048_576).replace("16384", "1");
+    let x = to_xlsx(&ods("", &format!("<table:table table:name=\"H\">{one}</table:table>"), "", "")).unwrap();
+    assert!(!x.warnings.iter().any(|w| w.contains("faltan filas")), "{:?}", x.warnings);
+}
+
+/// The same sheet thousands of times in the list of an XLSX: 15 KB took more than 1 GB.
+#[test]
+fn a_sheet_listed_thousands_of_times() {
+    let mut q = spreadsheet::blank::template("H");
+    let x = String::from_utf8(q.part("xl/workbook.xml").unwrap()).unwrap();
+    let list: String = (0..1000).map(|i| format!("<sheet name=\"H{i}\" sheetId=\"{}\" r:id=\"rId1\"/>", i + 1)).collect();
+    let (a, b) = (x.find("<sheet ").unwrap(), x.find("</sheets>").unwrap());
+    q.set("xl/workbook.xml", format!("{}{list}{}", &x[..a], &x[b..]).into_bytes());
+    let b = q.write().unwrap();
+    let l = workbook(&b);
+    // They stay in the list, so that nothing changes its place, but only the first ones are read.
+    assert_eq!((l.sheets.len(), l.sheets.iter().filter(|h| !h.truncated).count()), (1000, 1 + ooxml::Repeats::MAX));
+    assert!(from_xlsx(&b).is_err());
+}
+
+/// Ranges with tables over whole rows with the same header, and one written backwards.
+#[test]
+fn wide_tables_are_cheap() {
+    let row = r#"<table:table table:name="H"><table:table-row><table:table-cell office:value-type="string" table:number-columns-repeated="16384"><text:p>a</text:p></table:table-cell></table:table-row></table:table>"#;
+    let range = |i: usize, a: &str| format!("<table:database-range table:name=\"Tabla_{i}\" table:target-range-address=\"{a}\" table:display-filter-buttons=\"true\"/>");
+    let read = |r: String| to_xlsx(&ods("", &format!("{row}<table:database-ranges>{r}</table:database-ranges>"), "", "")).unwrap().bytes;
+    let t = testdir::CpuTimer::start();
+    let x = read((0..500).map(|i| range(i, "H.A1:H.XFD5")).collect());
+    assert!(t.elapsed().as_secs_f64() < 5., "{:?}", t.elapsed());
+    let mut q = Package::from_bytes(x).unwrap();
+    // As many as fit in the columns that all the tables may have.
+    let tables = q.names().filter(|n| n.starts_with("xl/tables/")).count();
+    assert_eq!(tables, 8);
+    let s = String::from_utf8(q.part("xl/tables/table1.xml").unwrap()).unwrap();
+    assert!(s.contains("name=\"a\"/>") && s.contains("name=\"a16384\"/>"));
+    let l = workbook(&read(range(1, "H.C5:H.A1")));
+    assert_eq!(l.sheets[0].tables[0].range, spreadsheet::Range::read("A1:C5").unwrap());
+}
+
 #[test]
 fn huge_repeats_are_cheap() {
     let auto = r##"<style:style style:name="co1" style:family="table-column"><style:table-column-properties style:column-width="2cm"/></style:style><style:style style:name="ce1" style:family="table-cell"><style:table-cell-properties fo:background-color="#ff0000"/></style:style><style:style style:name="ro1" style:family="table-row"><style:table-row-properties style:row-height="0.6cm" style:use-optimal-row-height="false"/></style:style>"##;
@@ -134,7 +194,7 @@ fn huge_repeats_are_cheap() {
       <table:table-row><table:table-cell office:value-type="float" office:value="1"/><table:table-cell table:style-name="Default" table:number-columns-repeated="16383"/></table:table-row>
       <table:table-row table:style-name="ro1" table:number-rows-repeated="1048575"><table:table-cell table:number-columns-repeated="16384"/></table:table-row></table:table>
       <table:table table:name="G"><table:table-row table:number-rows-repeated="1000000"><table:table-cell table:style-name="ce1" table:number-columns-repeated="16384"/></table:table-row><table:table-row><table:table-cell office:value-type="string"><text:p>fin</text:p></table:table-cell></table:table-row></table:table>"#;
-    let t = std::time::Instant::now();
+    let t = testdir::CpuTimer::start();
     let x = to_xlsx(&ods(auto, body, "", "")).unwrap();
     assert!(t.elapsed().as_secs_f64() < 2., "{:?}", t.elapsed());
     assert!(x.bytes.len() < 200_000, "{}", x.bytes.len());
@@ -916,4 +976,119 @@ fn automatic_row_heights() {
     let saved = from_xlsx(&x.bytes).unwrap().bytes;
     let c = String::from_utf8(Package::from_bytes(saved).unwrap().part("content.xml").unwrap()).unwrap();
     assert!(c.contains("use-optimal-row-height=\"true\"") && !c.contains("use-optimal-row-height=\"false\""), "{c}");
+}
+
+#[test]
+fn what_the_view_shows() {
+    use spreadsheet::sheet_extras::Shows;
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::from_package(q).unwrap();
+    let round = |e: &mut spreadsheet::edit::Editor, l: &Workbook| {
+        let o = from_xlsx(&e.bytes(l).unwrap()).unwrap();
+        let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+        let h = &m.sheets[0];
+        (h.gridlines, h.headers, h.zeros)
+    };
+    assert_eq!(round(&mut e, &l), (true, true, true));
+    e.show_in_view(&mut l, 0, Shows::Headers, false).unwrap();
+    assert_eq!(round(&mut e, &l), (true, false, true));
+    e.show_in_view(&mut l, 0, Shows::Zeros, false).unwrap();
+    e.show_in_view(&mut l, 0, Shows::Gridlines, false).unwrap();
+    assert_eq!(round(&mut e, &l), (false, false, false));
+}
+/// The border of a merged range goes all around it, although only its first cell has it.
+#[test]
+fn merged_ranges_keep_their_border() {
+    use spreadsheet::{edit::Editor, BorderSide, Range, Restyle, styles::Stroke};
+    let mut q = spreadsheet::blank::template("H");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).unwrap();
+    let mut e = Editor::from_package(q).unwrap();
+    let r = Range::read("B2:D3").unwrap();
+    e.write(&mut l, 0, vec![(1, 1, "x".into())]).unwrap();
+    e.merge(&mut l, 0, r).unwrap();
+    e.style(&mut l, 0, r, &|_, _| [BorderSide::Left, BorderSide::Right, BorderSide::Up, BorderSide::Down].map(|s| Restyle::Border(s, Some((Stroke::Thin, 0)))).to_vec()).unwrap();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let m = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    let h = &m.sheets[0];
+    for (f, c) in (r.f0..=r.f1).flat_map(|f| (r.c0..=r.c1).map(move |c| (f, c))) {
+        assert!(h.style(f, c) != 0 && m.styles.style(h.style(f, c)).border == m.styles.style(h.style(1, 1)).border, "{f} {c}");
+    }
+}
+#[test]
+fn right_to_left_sheet_survives_ods() {
+    let mut q = Package::from_bytes(xlsx()).unwrap();
+    let s = String::from_utf8(q.part("xl/worksheets/sheet1.xml").unwrap()).unwrap().replace("<sheetView tabSelected=\"1\"", "<sheetView rightToLeft=\"1\" tabSelected=\"1\"");
+    q.set("xl/worksheets/sheet1.xml", s.into_bytes());
+    let b = q.write().unwrap();
+    assert!(workbook(&b).sheets[0].rtl);
+    let o = from_xlsx(&b).unwrap();
+    let content = String::from_utf8(Package::from_bytes(o.bytes.clone()).unwrap().part("content.xml").unwrap()).unwrap();
+    assert!(content.contains("style:writing-mode=\"rl-tb\""));
+    let back = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    assert!(back.sheets[0].rtl && !back.sheets[1].rtl);
+}
+
+#[test]
+fn letters_of_a_part_survive_ods() {
+    use spreadsheet::rich::{Rich, Typed};
+    use spreadsheet::Restyle as Rs;
+    let b = spreadsheet::blank::template("Hoja1").write().unwrap();
+    let mut l = Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::new(b, false).unwrap();
+    e.style(&mut l, 0, spreadsheet::Range::single(0, 0), &|_, _| vec![Rs::Bold(true), Rs::Font("Arial".into()), Rs::Size(12.)]).unwrap();
+    let base = e.cell_letters(&l, 0, 0, 0).unwrap();
+    let mut r = Rich::new("H2O  <a> & ñ\nm2", base);
+    r.format(1, 2, &[Rs::Position(-1)]);
+    r.format(5, 8, &[Rs::Bold(false), Rs::Italic(true), Rs::Color(Some(0x00AA00)), Rs::Size(18.), Rs::Font("Times New Roman".into())]);
+    r.format(11, 13, &[Rs::Underline(true), Rs::Strike(true)]);
+    r.format(15, 16, &[Rs::Position(1)]);
+    e.write_rich(&mut l, 0, vec![(0, 0, Typed::Rich(r))]).unwrap();
+    let seen = |l: &Workbook| -> Vec<(String, String, f32, [bool; 4], Option<u32>, i8)> {
+        let x = l.sheets[0].cell(0, 0).unwrap();
+        let (t, r) = (l.raw(&l.sheets[0], x), l.rich_runs(x).unwrap());
+        r.iter()
+            .enumerate()
+            .map(|(i, k)| {
+                // Without its own letters, those of the cell.
+                let f = if k.font.is_own() { l.styles.font(l.styles.style(x.style)) } else { &k.font };
+                let s = &t[k.begin..r.get(i + 1).map_or(t.len(), |x| x.begin)];
+                (s.to_string(), f.name.clone(), f.size, [f.bold, f.italic, f.underline, f.strike], f.color, f.position)
+            })
+            .collect()
+    };
+    let want = seen(&l);
+    assert_eq!(want.len(), 8, "{want:?}");
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let back = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    assert_eq!(seen(&back), want);
+}
+
+#[test]
+fn many_styles_of_cells_and_of_parts_are_cheap() {
+    let n = 40_000u32;
+    let color = |i: u32| format!("#{:06x}", i * 97 + 1);
+    let (mut auto, mut rows) = (String::new(), String::new());
+    for i in 0..n {
+        auto.push_str(&format!("<style:style style:name=\"c{i}\" style:family=\"table-cell\"><style:table-cell-properties fo:background-color=\"{0}\"/></style:style><style:style style:name=\"t{i}\" style:family=\"text\"><style:text-properties fo:color=\"{0}\"/></style:style>", color(i)));
+        rows.push_str(&format!("<table:table-row><table:table-cell table:style-name=\"c{i}\" office:value-type=\"string\"><text:p>a<text:span text:style-name=\"t{i}\">b</text:span></text:p></table:table-cell></table:table-row>"));
+    }
+    let b = ods(&auto, &format!("<table:table table:name=\"H\">{rows}</table:table>"), "", "");
+    let t = testdir::CpuTimer::start();
+    let l = workbook(&to_xlsx(&b).unwrap().bytes);
+    assert!(t.elapsed().as_secs() < 40, "{:?}", t.elapsed());
+    let x = l.sheets[0].cell(n - 1, 0).unwrap();
+    assert_eq!(l.rich_runs(x).unwrap()[1].font.color, Some((n - 1) * 97 + 1));
+}
+
+#[test]
+fn how_it_is_computed_survives_ods() {
+    let c = spreadsheet::calculation::Calculation { manual: true, iterate: true, count: 40, delta: 0.01 };
+    let b = spreadsheet::blank::template("Hoja1").write().unwrap();
+    let mut l = spreadsheet::Workbook::from_package(&mut Package::from_bytes(b.clone()).unwrap(), &mut |_| {}).unwrap();
+    let mut e = spreadsheet::edit::Editor::new(b, false).unwrap();
+    e.set_calculation(&mut l, c.clone()).unwrap();
+    let o = from_xlsx(&e.bytes(&l).unwrap()).unwrap();
+    let l = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
+    assert_eq!(l.calculation, c);
 }

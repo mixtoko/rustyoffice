@@ -1,5 +1,6 @@
 //! Fields whose value is worked out when the document is shown or printed, not taken from what
 //! was saved: date, time, author, title, subject and file name.
+use ooxml::regional::{Conventions, Regional};
 use std::sync::Arc;
 
 /// A field that is updated by itself.
@@ -12,6 +13,43 @@ pub enum LiveField {
     Subject,
     /// `FILENAME`; with `\p`, the whole path.
     FileName { path: bool },
+    /// `STYLEREF`: the text of the heading of the page, or of the last one before it.
+    StyleRef(StyleRef),
+}
+
+/// The paragraphs a `STYLEREF` looks for.
+#[derive(Clone, Debug, PartialEq)]
+pub struct StyleRef {
+    /// Heading level, from 1; 0 if it is another style.
+    pub level: u8,
+    /// Its name, without spaces and in lower case.
+    style: String,
+    /// The last one of the page instead of the first one (`\l`).
+    pub last: bool,
+}
+impl StyleRef {
+    fn parse(t: &str) -> Option<StyleRef> {
+        let t = t.get("STYLEREF".len()..)?.trim_start();
+        let (name, rest) = match t.strip_prefix('"') {
+            Some(q) => q.split_once('"')?,
+            None => t.split_once(char::is_whitespace).unwrap_or((t, "")),
+        };
+        // The number of the paragraph, or where it is, instead of its text.
+        if name.is_empty() || name.starts_with('\\') || rest.split_whitespace().any(|s| matches!(s.to_ascii_lowercase().as_str(), "\\n" | "\\p" | "\\r" | "\\s" | "\\t" | "\\w")) {
+            return None;
+        }
+        let style = plain_name(name);
+        // Word writes the name of the style in its own language.
+        let level = ["", "heading", "título", "titulo", "titre", "überschrift", "titolo", "kop", "rubrik"].iter().find_map(|p| style.strip_prefix(p)?.parse::<u8>().ok());
+        Some(StyleRef { level: level.filter(|n| (1..=9).contains(n)).unwrap_or(0), style, last: rest.split_whitespace().any(|s| s.eq_ignore_ascii_case("\\l")) })
+    }
+    /// Whether a paragraph with this style and outline level, from 0, is one of them.
+    pub fn is(&self, style: &str, outline: Option<u8>) -> bool {
+        self.level > 0 && outline == Some(self.level - 1) || plain_name(style) == self.style
+    }
+}
+fn plain_name(s: &str) -> String {
+    s.chars().filter(|c| !c.is_whitespace()).flat_map(char::to_lowercase).take(200).collect()
 }
 
 /// What a live field shows, with the text the file had saved for it (shown when the value is
@@ -50,6 +88,7 @@ pub fn parse(instr: &str) -> Option<LiveField> {
         "AUTHOR" => LiveField::Author,
         "TITLE" => LiveField::Title,
         "SUBJECT" => LiveField::Subject,
+        "STYLEREF" => LiveField::StyleRef(StyleRef::parse(t)?),
         "FILENAME" => LiveField::FileName { path: t.split_whitespace().any(|s| s.eq_ignore_ascii_case("\\p")) },
         _ => return None,
     })
@@ -73,13 +112,17 @@ pub fn case_of(instr: &str) -> Option<char> {
 }
 
 impl Field {
+    /// What it shows when it is about the headings of the page, which are known on laying it out.
+    pub fn of_heading(&self, text: &str) -> String {
+        self.with_case(text.to_string())
+    }
     /// What it shows now, in a language (`es-ES`) for the names of months and days.
     pub fn value(&self, d: &FieldData, language: &str) -> String {
         let or_cached = |s: &str| if s.trim().is_empty() { self.cached.clone() } else { s.to_string() };
         let s = match &self.kind {
             LiveField::Date { picture, time } => {
                 let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |x| x.as_secs()) as i64;
-                let p = picture.clone().unwrap_or_else(|| default_picture(language, *time).to_string());
+                let p = picture.clone().unwrap_or_else(|| default_picture(language, *time));
                 format_date(secs + ooxml::local_utc_offset(secs), &p, language)
             }
             LiveField::Author => or_cached(&d.author),
@@ -90,7 +133,11 @@ impl Field {
                 Some(p) => p.rsplit(['/', '\\']).next().unwrap_or(p).to_string(),
                 None => self.cached.clone(),
             },
+            LiveField::StyleRef(_) => return self.cached.clone(),
         };
+        self.with_case(s)
+    }
+    fn with_case(&self, s: String) -> String {
         match self.case {
             Some('U') => s.to_uppercase(),
             Some('L') => s.to_lowercase(),
@@ -107,21 +154,20 @@ impl Field {
     }
 }
 
-fn english(language: &str) -> bool {
-    !language.to_ascii_lowercase().starts_with("es")
+/// The names of months and days in a language, English where there are none.
+fn names(language: &str) -> &'static Conventions {
+    Regional::from_code(language).unwrap_or(Regional::EnUs).conventions()
 }
-fn default_picture(language: &str, time: bool) -> &'static str {
-    match (language.to_ascii_lowercase().replace('_', "-").as_str(), time) {
-        ("en-us", false) => "M/d/yyyy",
-        ("en-us", true) => "h:mm am/pm",
-        (_, false) => "dd/MM/yyyy",
-        (_, true) => "H:mm",
+fn default_picture(language: &str, time: bool) -> String {
+    let l = language.to_ascii_lowercase().replace('_', "-");
+    match (Regional::from_code(&l), time) {
+        (_, true) if l == "en-us" => "h:mm am/pm".into(),
+        (_, true) => "H:mm".into(),
+        (_, false) if l == "en-us" => "M/d/yyyy".into(),
+        (None | Some(Regional::EnUs), false) => "dd/MM/yyyy".into(),
+        (Some(r), false) => r.conventions().short_date.replace('m', "M"),
     }
 }
-const MONTHS_ES: [&str; 12] = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
-const MONTHS_EN: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const DAYS_ES: [&str; 7] = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"];
-const DAYS_EN: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /// Local seconds since 1970 as Word's date picture says: `d dd ddd dddd M MM MMM MMMM yy yyyy
 /// h hh H HH m mm s ss am/pm AM/PM` and literal text between quotes.
@@ -130,9 +176,9 @@ pub fn format_date(local: i64, picture: &str, language: &str) -> String {
     let (year, month, day) = civil(days);
     let weekday = (days + 3).rem_euclid(7) as usize; // 1970-01-01 was a Thursday.
     let (hour, minute, second) = (r / 3600, r % 3600 / 60, r % 60);
-    let en = english(language);
-    let month_name = if en { MONTHS_EN } else { MONTHS_ES }[(month - 1) as usize];
-    let day_name = if en { DAYS_EN } else { DAYS_ES }[weekday];
+    let cv = names(language);
+    let month_name = |c: &[char], i: usize| cv.month_name((month - 1) as usize, has_day_number(c, i));
+    let from_sunday = (weekday + 1) % 7;
     let ampm = picture.to_ascii_lowercase().contains("am/pm");
     let mut out = String::new();
     let c: Vec<char> = picture.chars().collect();
@@ -153,14 +199,14 @@ pub fn format_date(local: i64, picture: &str, language: &str) -> String {
             'd' | 'D' => out.push_str(&match n {
                 1 => day.to_string(),
                 2 => format!("{day:02}"),
-                3 => day_name.chars().take(3).collect(),
-                _ => day_name.to_string(),
+                3 => cv.days_short[from_sunday].to_string(),
+                _ => cv.days[from_sunday].to_string(),
             }),
             'M' => out.push_str(&match n {
                 1 => month.to_string(),
                 2 => format!("{month:02}"),
-                3 => month_name.chars().take(3).collect(),
-                _ => month_name.to_string(),
+                3 => cv.months_short[(month - 1) as usize].to_string(),
+                _ => month_name(&c, i).to_string(),
             }),
             'y' | 'Y' => out.push_str(&if n <= 2 { format!("{:02}", year.rem_euclid(100)) } else { format!("{year:04}") }),
             'h' | 'H' => {
@@ -181,6 +227,25 @@ pub fn format_date(local: i64, picture: &str, language: &str) -> String {
         i += n;
     }
     out
+}
+
+/// Whether a picture has a day in numbers before `end` (`d` or `dd`, not a day's name).
+fn has_day_number(c: &[char], end: usize) -> bool {
+    let mut quoted = false;
+    let mut run = 0;
+    for x in c[..end].iter().chain(&[' ']) {
+        if *x == '\'' {
+            quoted = !quoted;
+        }
+        if !quoted && matches!(x, 'd' | 'D') {
+            run += 1;
+        } else if matches!(run, 1 | 2) {
+            return true;
+        } else {
+            run = 0;
+        }
+    }
+    false
 }
 
 /// Year, month and day to days since 1970, if there is such a day.
@@ -229,6 +294,12 @@ mod tests {
         assert_eq!(format_date(t, "dddd, d 'de' MMMM 'de' yyyy", "es-ES"), "viernes, 18 de diciembre de 2026");
         assert_eq!(format_date(t, "MMM d, yy", "en-US"), "Dec 18, 26");
         assert_eq!(format_date(t, "HH:mm:ss", "es"), "14:05:09");
+        // Every language of the interface has its own names; in Polish they change after a day.
+        assert_eq!(format_date(t, "dddd d MMMM yyyy", "fr-FR"), "vendredi 18 décembre 2026");
+        assert_eq!(format_date(t, "dddd d MMMM", "nl-NL"), "vrijdag 18 december");
+        assert_eq!((format_date(t, "d MMMM", "pl-PL"), format_date(t, "dddd, MMMM", "pl-PL")), ("18 grudnia".into(), "piątek, grudzień".into()));
+        assert_eq!(format_date(t, "MMMM", "ja-JP"), "December");
+        assert_eq!((default_picture("de-DE", false), default_picture("en-US", false), default_picture("ja", false)), ("dd.MM.yyyy".into(), "M/d/yyyy".into(), "dd/MM/yyyy".into()));
         assert_eq!(format_date(t, "h:mm AM/PM", "en-US"), "2:05 PM");
     }
     #[test]

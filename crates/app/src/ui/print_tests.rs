@@ -238,7 +238,7 @@ fn slides_with_notes_and_handouts() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: i });
         p
     };
-    let p = presentation::Presentation { pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}")).collect(), comments: vec![], warnings: vec![], transitions: vec![] };
+    let p = presentation::Presentation { pages: (0..7).map(page_idx).collect(), hidden_items: vec![false; 7], notes: (0..7).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("laminas-lp", "Laser\\n", "Laser");
@@ -264,6 +264,56 @@ fn slides_with_notes_and_handouts() {
     let _ = std::fs::remove_dir_all(cups);
 }
 
+/// Hidden slides are not exported nor printed, as in LibreOffice; their notes neither.
+#[test]
+fn hidden_slides_are_left_out_of_the_pdf() {
+    let d = dir("hidden-slides");
+    let mut b = Bench::new();
+    b.app.make(Action::NewDocument);
+    let id = b.app.tabs[0].id;
+    let page = |i: u32| {
+        let mut p = Page { width: 720., height: 405., ..Default::default() };
+        p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: i });
+        p
+    };
+    let hidden = vec![false, true, false, false, true];
+    let p = presentation::Presentation { pages: (0..5).map(page).collect(), hidden_items: hidden, notes: (0..5).map(|i| format!("Nota {i}").as_str().into()).collect(), notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
+    b.app.handle_event(Event::Slides(id, p));
+    b.paint();
+    let out = d.join("a.pdf");
+    b.app.export(out.clone());
+    until(&mut b, |a| a.tabs[0].conversion.is_none());
+    assert_eq!(pdf_pages(&std::fs::read(&out).unwrap()), 3);
+    let Some(t) = b.app.basic_job(Target::File(out)) else { panic!() };
+    assert_eq!(*t.notes, ["Nota 0", "Nota 2", "Nota 3"]);
+    // Asked for, they go too; printing always starts without them.
+    b.app.make(Action::ExportPdf);
+    go_to(&mut b, Row::Hidden);
+    let row = dialog(&b).rows.iter().position(|x| *x == Row::Hidden).unwrap() as u8;
+    press(&mut b, Action::PrintDialog(Press::Toggle(row)));
+    assert_eq!((dialog(&b).font.as_ref().unwrap().len(), dialog(&b).notes[1].text.as_str()), (5, "Nota 1"));
+    assert!(dialog(&b).kept() == Kept::read(&dialog(&b).kept().text()) && dialog(&b).kept().hidden);
+    key(&mut b, Key::Esc, false, None);
+    b.app.make(Action::ExportPdf);
+    assert!(dialog(&b).hidden, "remembered");
+    key(&mut b, Key::Esc, false, None);
+    b.app.make(Action::Print);
+    assert_eq!((dialog(&b).hidden, dialog(&b).font.as_ref().unwrap().len()), (false, 3));
+    // The range has the numbers the slides show.
+    let d2 = b.app.imp.dialog.as_mut().unwrap();
+    d2.scope = Scope::PageRange;
+    d2.page_range = TextField::new("2-4");
+    assert_eq!(d2.chosen().unwrap(), [1, 2]);
+    d2.page_range = TextField::new("2");
+    assert!(d2.chosen().is_err());
+    d2.scope = Scope::All;
+    let row = dialog(&b).rows.iter().position(|x| *x == Row::Hidden).unwrap() as u8;
+    press(&mut b, Action::PrintDialog(Press::Toggle(row)));
+    assert_eq!(dialog(&b).paper_sheets(), 5);
+    key(&mut b, Key::Esc, false, None);
+    let _ = std::fs::remove_dir_all(d);
+}
+
 /// Presses the area of an action, as with the mouse.
 fn press(b: &mut Bench, a: Action) {
     b.app.make(a);
@@ -279,7 +329,7 @@ fn the_paper_is_laid_out_here_and_the_preview_shows_it() {
         p.commands.push(Command::Rect { x: 0., y: 0., w: 720., h: 405., color: 0xFF0000 + i });
         p
     };
-    let p = presentation::Presentation { pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![String::new(); 7], comments: vec![], warnings: vec![], transitions: vec![] };
+    let p = presentation::Presentation { pages: (0..7).map(page).collect(), hidden_items: vec![false; 7], notes: vec![Default::default(); 7], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
     b.app.handle_event(Event::Slides(id, p));
     b.paint();
     let (cups, prog) = fake_programs("folleto-lp", "Laser\\n", "Laser");
@@ -363,7 +413,7 @@ fn passwords_and_archive() {
 }
 #[test]
 fn what_is_remembered_survives_anything() {
-    let k = Kept { quality: 1, dpi: 75, bookmarks: false, links: false, comments: Comments::Margin, archive: true, may: [1, 0, 1, 0] };
+    let k = Kept { quality: 1, dpi: 75, bookmarks: false, links: false, comments: Comments::Margin, archive: true, may: [1, 0, 1, 0], tagged: true, hidden: true };
     assert_eq!(Kept::read(&k.text()), k);
     for s in ["", "9 9 9 9 9 9 9 9 9 9 9", "x -1 99999999999999", "é"] {
         assert_eq!(Kept::read(s), Kept::default(), "{s}");
@@ -411,6 +461,7 @@ fn a_job_the_printer_refuses_is_left_for_the_viewer() {
             odd: None,
             content: Content::Pages,
             notes: Arc::default(),
+            notes_page: Default::default(),
             topics: Arc::default(),
             marks: Marks::Nothing,
             comments: Comments::No,
@@ -419,6 +470,7 @@ fn a_job_the_printer_refuses_is_left_for_the_viewer() {
             sheets: None,
             target: Target::Printer(e, prog.clone()),
             protected,
+            redacted: None, sign: None,
         };
         super::super::paper::compose(job, "x.docx", &AtomicBool::new(false))
     };
@@ -511,9 +563,10 @@ fn measure_export() {
     let Some(r) = std::env::var_os("RUSTYOFFICE_MEASURE").map(PathBuf::from) else { return };
     let mut b = Bench::new();
     open(&mut b, &r);
-    for options in [false, true] {
+    for (options, tagged) in [(false, false), (true, false), (false, true)] {
         let t = Instant::now();
         b.app.make(Action::ExportPdf);
+        b.app.imp.dialog.as_mut().unwrap().tagged = tagged;
         if options {
             until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.outline.is_some()));
             go_to(&mut b, Row::Author);
@@ -533,9 +586,75 @@ fn measure_export() {
         b.app.handle_event(Event::Save(id, Some(output.clone())));
         until(&mut b, |a| a.tabs[0].conversion.is_none());
         let n = std::fs::metadata(&output).map(|m| m.len()).unwrap_or(0);
-        eprintln!("opciones={options}: esquema {outline:?}, exportar {:?}, {n} bytes, marcadores {}", t.elapsed(), String::from_utf8_lossy(&std::fs::read(&output).unwrap()).matches("/Title").count());
+        eprintln!("opciones={options} etiquetas={tagged}: esquema {outline:?}, exportar {:?}, {n} bytes, marcadores {}", t.elapsed(), String::from_utf8_lossy(&std::fs::read(&output).unwrap()).matches("/Title").count());
         let _ = std::fs::remove_file(output);
         // The next pass starts from the default options.
         b.app.imp.remembered = None;
     }
+}
+
+/// A text document with a text field, a check box and a list.
+fn form_docx() -> Vec<u8> {
+    let ns = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\"";
+    let sdt = |pr: &str, t: &str| format!("<w:sdt><w:sdtPr>{pr}</w:sdtPr><w:sdtContent><w:r><w:t>{t}</w:t></w:r></w:sdtContent></w:sdt>");
+    let body = format!(
+        "<w:p><w:pPr><w:pStyle w:val=\"Heading1\"/><w:outlineLvl w:val=\"0\"/></w:pPr><w:r><w:t>Solicitud</w:t></w:r></w:p><w:p><w:r><w:t>Nombre: </w:t></w:r>{}</w:p><w:p><w:r><w:t>Acepto </w:t></w:r>{}</w:p><w:p>{}</w:p>",
+        sdt("<w:alias w:val=\"nombre\"/><w:text/>", "Ana"),
+        sdt("<w14:checkbox><w14:checked w14:val=\"0\"/></w14:checkbox>", "☐"),
+        sdt("<w:alias w:val=\"color\"/><w:dropDownList><w:listItem w:displayText=\"Rojo\" w:value=\"1\"/><w:listItem w:displayText=\"Azul\" w:value=\"2\"/></w:dropDownList>", "Rojo"),
+    );
+    let mut q = document::blank::template();
+    q.set("word/document.xml", format!("<w:document {ns}><w:body>{body}<w:sectPr/></w:body></w:document>").into_bytes());
+    q.write().unwrap()
+}
+
+#[test]
+fn form_fields_and_tags() {
+    let d = dir("formulario");
+    let r = d.join("f.docx");
+    std::fs::write(&r, form_docx()).unwrap();
+    let mut b = Bench::new();
+    open(&mut b, &r);
+    b.app.make(Action::ExportPdf);
+    // The fields are found by reading the file, and the option comes on by itself.
+    until(&mut b, |a| a.imp.dialog.as_ref().is_some_and(|d| d.panes[0].1.contains(&Row::Forms)));
+    assert!(dialog(&b).forms && !dialog(&b).tagged);
+    go_to(&mut b, Row::Tagged);
+    key(&mut b, Key::Char(' '), false, Some(" "));
+    assert!(dialog(&b).tagged);
+    let output = d.join("f.pdf");
+    // It has no title: that is asked about before making it for everybody.
+    assert!(key(&mut b, Key::Enter, false, None).is_none());
+    let anyway = b.app.prompt.take().expect("warns").buttons[1].1.clone();
+    let Some(WindowCommand::SaveAs { id, .. }) = b.app.make(anyway) else { panic!("pide el archivo") };
+    b.app.handle_event(Event::Save(id, Some(output.clone())));
+    until(&mut b, |a| a.tabs[0].conversion.is_none());
+    let t = String::from_utf8_lossy(&std::fs::read(&output).unwrap()).into_owned();
+    assert!(t.contains("/AcroForm") && t.contains("/FT/Tx") && t.contains("/FT/Btn") && t.contains("/FT/Ch"), "campos");
+    assert!(t.contains("/StructTreeRoot") && t.contains("/S/H1") && t.matches("/S/Form").count() == 3, "etiquetas");
+    // Remembered: tags yes; the form option is the document's.
+    b.app.make(Action::ExportPdf);
+    assert!(dialog(&b).tagged);
+    key(&mut b, Key::Esc, false, None);
+    let _ = std::fs::remove_dir_all(d);
+}
+
+#[test]
+fn text_document_as_epub() {
+    let d = dir("epub");
+    let r = d.join("f.docx");
+    std::fs::write(&r, form_docx()).unwrap();
+    let mut b = Bench::new();
+    open(&mut b, &r);
+    let out = d.join("f.epub");
+    b.app.convert_to(&out).unwrap();
+    let bytes = std::fs::read(&out).unwrap();
+    assert_eq!(&bytes[30..58], b"mimetypeapplication/epub+zip");
+    let mut q = ooxml::Package::open(&out).unwrap();
+    let c = String::from_utf8(q.part("EPUB/chapter0001.xhtml").unwrap()).unwrap();
+    assert!(c.contains("<h1") && c.contains("Solicitud") && c.contains("Ana"), "{c}");
+    assert!(q.part("EPUB/nav.xhtml").is_ok() && q.part("EPUB/package.opf").is_ok());
+    // The document stays the one it was.
+    assert_eq!(b.app.tabs[0].path, r);
+    let _ = std::fs::remove_dir_all(d);
 }

@@ -18,7 +18,9 @@ mod access;
 mod page;
 mod master;
 mod show;
-pub use show::{CustomShow, ShowRange, ShowSettings};
+mod notes;
+mod notes_master;
+pub use show::{MAX_PAUSE, CustomShow, ShowRange, ShowSettings};
 mod outline;
 mod media;
 mod charts;
@@ -32,15 +34,29 @@ mod curves;
 mod designs;
 mod glue;
 mod insert;
+mod new_table;
+pub use new_table::{NewCell, MAX_TABLE, ROW_HEIGHT};
+mod expand;
+use crate::NotesPage;
 pub(crate) use insert::date_field;
 pub use insert::{AlbumPicture, TextField};
 pub(crate) use glue::points as glue_points;
 pub use glue::{glue_site, Guide};
 mod transfer;
+mod ink;
+mod resize;
+pub use ink::InkStroke;
 mod frame;
+mod fontwork;
 pub use frame::{FrameChange, MAX_SIDE};
 mod effects;
 pub use effects::{fit_crop, MAX_CROP};
+pub(crate) mod adjust;
+pub(crate) mod layers;
+mod inside;
+mod lines;
+mod paint;
+pub use paint::LineChange;
 mod arrange;
 pub use arrange::Look;
 mod links;
@@ -78,7 +94,7 @@ struct Slide {
     /// Tree and relationships; not read yet if it is as in the file.
     x: Option<Box<(Tree, Tree)>>,
     /// Notes written here, if they were changed.
-    notes: Option<String>,
+    notes: Option<Arc<Tree>>,
     /// Comments, if they were changed here.
     comments: Option<Arc<Vec<Comment>>>,
     fresh: bool,
@@ -101,6 +117,8 @@ struct State {
     doc: Option<Arc<page::Doc>>,
     /// Slide show settings, once changed.
     show: Option<Arc<show::Stored>>,
+    /// The notes master, once changed.
+    notes_master: Option<Arc<Tree>>,
 }
 struct Step {
     id: u64,
@@ -127,7 +145,13 @@ pub struct Clip {
 
 pub struct Editor {
     q: Package,
+    /// What the notes master says, and the one it was read from.
+    notes_look: Option<(Option<Arc<Tree>>, NotesPage)>,
     reader: Reader,
+    /// Layer the new shapes of a drawing go to; `None` is the default one.
+    pub active_layer: Option<String>,
+    /// The group being edited from inside.
+    inside: Option<inside::Inside>,
     pres_part: String,
     pres: Tree,
     pres_rels: Tree,
@@ -137,6 +161,8 @@ pub struct Editor {
     undone: Vec<Step>,
     next: u64,
     base: u64,
+    /// Goes up with the file name or the author.
+    names_version: u64,
     saved: u64,
     next_version: u64,
     next_sid: u32,
@@ -229,6 +255,13 @@ fn tree_of(spt: &Elem) -> Option<&Elem> {
 fn tree_mut(root: &mut Elem) -> Option<&mut Elem> {
     root.child_mut("cSld")?.child_mut("spTree")
 }
+/// Where the shapes being edited are: the slide, or the group that was entered (`inside`).
+fn scoped(x: &Tree) -> Option<&Elem> {
+    x.scope.iter().try_fold(tree_of(&x.root)?, |e, id| e.elems().find(|f| f.id == *id))
+}
+fn scoped_mut(x: &mut Tree) -> Option<&mut Elem> {
+    x.scope.iter().try_fold(tree_mut(&mut x.root)?, |e, id| e.elems_mut().find(|f| f.id == *id))
+}
 /// Prefix of a namespace on the root; if it is missing, it is declared.
 fn prefix(root: &mut Elem, uri: &str, proposed: &str) -> String {
     if let Some(p) = root.namespace(uri) {
@@ -253,13 +286,6 @@ fn text_of(e: &Elem, o: &mut String) {
         o.push('\n');
     }
     e.elems().for_each(|x| text_of(x, o));
-}
-fn notes_xml(text: &str, pa: &str) -> String {
-    let xml_escape = ooxml::tree::escape;
-    text
-        .split('\n')
-        .map(|l| if l.is_empty() { format!("<{pa}:p><{pa}:endParaRPr lang=\"es-ES\"/></{pa}:p>") } else { format!("<{pa}:p><{pa}:r><{pa}:rPr lang=\"es-ES\" dirty=\"0\"/><{pa}:t>{}</{pa}:t></{pa}:r></{pa}:p>", xml_escape(l)) })
-        .collect()
 }
 
 impl Editor {
@@ -304,8 +330,11 @@ impl Editor {
         let originals = slides.iter().map(|d| d.part.clone()).collect();
         let n = slides.len() as u64;
         let mut e = Editor {
+            notes_look: None,
             q,
             reader,
+            active_layer: None,
+            inside: None,
             pres_part,
             pres,
             pres_rels,
@@ -315,6 +344,7 @@ impl Editor {
             undone: vec![],
             next: 1,
             base: 0,
+            names_version: 0,
             saved: 0,
             next_version: n + 1,
             next_sid: next_sid + 1,
@@ -368,7 +398,14 @@ impl Editor {
         self.state.slides.len()
     }
     pub fn version(&self, i: usize) -> u64 {
-        self.d(i).map_or(0, |d| d.show + (self.state.generation << 32))
+        self.d(i).map_or(0, |d| self.version_of(d))
+    }
+    fn version_of(&self, d: &Slide) -> u64 {
+        // Adding a slide changes those that say how many there are.
+        let total = if self.reader.counts() { (self.num() as u64) << 50 } else { 0 };
+        // And another file name or author, those that say it.
+        let names = if self.reader.names() { self.names_version << 44 } else { 0 };
+        (d.show + (self.state.generation << 32) + total).wrapping_add(names)
     }
     /// End of the text of a body.
     pub fn text_end(&mut self, i: usize, body: u32) -> BodyPos {
@@ -376,7 +413,7 @@ impl Editor {
         BodyPos { p: l.len().saturating_sub(1), i: l.last().copied().unwrap_or(0) }
     }
     pub fn versions(&self) -> Vec<u64> {
-        self.state.slides.iter().chain(&self.state.masters).map(|d| d.show + (self.state.generation << 32)).collect()
+        self.state.slides.iter().chain(&self.state.masters).map(|d| self.version_of(d)).collect()
     }
     pub fn layouts(&self) -> Vec<String> {
         let several = self.layouts.windows(2).any(|p| p[0].master != p[1].master);
@@ -465,17 +502,6 @@ impl Editor {
     pub fn transition(&mut self, i: usize) -> Transition {
         self.xml(i).map(|x| transition::read(&x.0.root.to_node())).unwrap_or_default()
     }
-    pub fn notes(&mut self, i: usize) -> String {
-        if i >= MASTER {
-            return String::new();
-        }
-        if let Some(n) = self.state.slides.get(i).and_then(|d| d.notes.clone()) {
-            return n;
-        }
-        let Some(p) = self.notes_part(i) else { return String::new() };
-        self.q.refresh();
-        self.q.xml(&p).map(|n| crate::notes_text(&n)).unwrap_or_default()
-    }
     fn notes_part(&mut self, i: usize) -> Option<String> {
         let part = self.d(i)?.part.clone();
         let x = self.xml(i).ok()?;
@@ -512,6 +538,7 @@ impl Editor {
         self.synchronize();
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.root.to_node();
+        self.reader.scope = self.xml(i)?.0.scope.clone();
         let (p, v, _) = self.reader.draw(&mut self.q, f, &n, rels, number(i), true, None);
         Ok((p, v))
     }
@@ -524,6 +551,7 @@ impl Editor {
         self.synchronize();
         let rels = self.rels(i)?;
         let n = self.xml(i)?.0.root.to_node();
+        self.reader.scope = self.xml(i)?.0.scope.clone();
         let (p, v, _) = self.reader.draw(&mut self.q, f, &n, rels, number(i), true, Some(id));
         let mut fv = v.into_iter().next().ok_or("la forma ya no está")?;
         let o = p.commands.get(fv.commands.0..fv.commands.1).map(|s| s.to_vec()).unwrap_or_default();
@@ -563,6 +591,12 @@ impl Editor {
         let next_version = self.next_version;
         match f(self) {
             Ok(x) => {
+                let mut before = before;
+                if self.inside.is_some() {
+                    let raw = self.raw_state();
+                    self.fit_groups(&before);
+                    before = raw.unwrap_or(before);
+                }
                 let e = std::mem::replace(&mut self.state, before);
                 self.step(opened);
                 self.state = e;
@@ -587,6 +621,17 @@ impl Editor {
         self.close_group();
         r
     }
+    /// A group that leaves nothing done if it fails.
+    pub fn all_or_nothing(&mut self, f: impl FnOnce(&mut Self) -> R<()>) -> R<()> {
+        let n = self.done.len();
+        let last = self.done.last().map(|p| p.id);
+        let r = self.group(f);
+        if r.is_err() && (self.done.len() > n || self.done.last().map(|p| p.id) != last) {
+            self.undo(false);
+            self.undone.pop();
+        }
+        r
+    }
     pub fn close_group(&mut self) {
         if let Some(p) = self.done.last_mut() {
             p.opened = None;
@@ -594,8 +639,11 @@ impl Editor {
     }
     pub fn undo(&mut self, redo: bool) -> bool {
         let Some(p) = (if redo { self.undone.pop() } else { self.done.pop() }) else { return false };
-        let other = Step { id: p.id, before: std::mem::replace(&mut self.state, p.before), opened: None };
+        let now = self.raw_state();
+        let state = std::mem::replace(&mut self.state, p.before);
+        let other = Step { id: p.id, before: now.unwrap_or(state), opened: None };
         self.sync_doc();
+        self.sync_scope();
         // A step from before the masters were listed has none: they were as in the file.
         self.complete_masters();
         if !Arc::ptr_eq(&other.before.infos, &self.state.infos) {
@@ -648,7 +696,7 @@ impl Editor {
             }
         }
     }
-    fn new_slide_xml(&mut self, xml: Tree, rels: Tree, notes: Option<String>) -> Slide {
+    fn new_slide_xml(&mut self, xml: Tree, rels: Tree, notes: Option<Arc<Tree>>) -> Slide {
         let part = self.free_part("ppt/slides", "slide", "xml");
         let rid = self.new_rid();
         let (sid, show) = (self.next_sid, self.next_version);
@@ -658,6 +706,14 @@ impl Editor {
     }
     /// Empty slide with a layout, after `following` (or at the beginning). Returns its position.
     pub fn new_slide(&mut self, following: Option<usize>, layout: usize) -> R<usize> {
+        let footer = self.footer_around(following);
+        self.group(|e| {
+            let i = e.bare_slide(following, layout)?;
+            e.follow_footer(i, footer)?;
+            Ok(i)
+        })
+    }
+    fn bare_slide(&mut self, following: Option<usize>, layout: usize) -> R<usize> {
         // Edited layouts may have other placeholders now.
         if self.state.generation > 0 {
             self.synchronize();
@@ -721,12 +777,13 @@ impl Editor {
     }
     pub fn duplicate(&mut self, i: usize) -> R<usize> {
         self.load(i)?;
-        let notes = Some(self.notes(i)).filter(|n| !n.is_empty());
+        let notes = self.notes_copy(i);
         // Those of newer programs are copied with their part.
         let comments: Vec<Comment> = self.comments(i).iter().filter(|c| !c.locked).map(|c| Comment { from: None, ..c.clone() }).collect();
         self.make(None, |e| {
             let d = e.state.slides[i].clone();
-            let (xml, rels) = d.x.as_deref().cloned().ok_or("sin leer")?;
+            let (mut xml, rels) = d.x.as_deref().cloned().ok_or("sin leer")?;
+            xml.scope.clear();
             let mut fresh = e.new_slide_xml(xml, empty_rels(), notes);
             fresh.comments = Some(comments).filter(|c| !c.is_empty()).map(Arc::new);
             let r = e.rels_for_copy(&rels, dir_of(&d.part))?;
@@ -753,6 +810,21 @@ impl Editor {
                 x.0.root.set_attr("show", "0");
             } else {
                 x.0.root.remove_attr("show");
+            }
+            Ok(())
+        })
+    }
+    /// Whether what its master and layout have is seen on the slide.
+    pub fn shows_master(&mut self, i: usize) -> bool {
+        self.xml(i).is_ok_and(|x| !matches!(x.0.root.attr("showMasterSp").as_deref(), Some("0" | "false")))
+    }
+    pub fn show_master(&mut self, i: usize, on: bool) -> R<()> {
+        self.make(None, |e| {
+            let x = e.touch(i)?;
+            if on {
+                x.0.root.remove_attr("showMasterSp");
+            } else {
+                x.0.root.set_attr("showMasterSp", "0");
             }
             Ok(())
         })
@@ -791,21 +863,14 @@ impl Editor {
             Ok(())
         })
     }
-    pub fn set_notes(&mut self, i: usize, text: &str) -> R<()> {
-        if self.notes(i) == text {
-            return Ok(());
-        }
-        let t = text.replace("\r\n", "\n").chars().filter(|c| *c == '\n' || *c == '\t' || !c.is_control()).take(100_000).collect::<String>();
-        self.make(None, |e| {
-            Arc::make_mut(&mut e.state.slides[i]).notes = Some(t);
-            Ok(())
-        })
-    }
 
     // ---------- Shapes ----------
 
     fn shape_mut(x: &mut Tree, id: u32) -> R<&mut Elem> {
-        tree_mut(&mut x.root).and_then(|t| t.elems_mut().find(|e| e.id == id)).ok_or_else(|| "la forma ya no está".into())
+        // What is changed for the whole slide, such as its layout, is out of the group entered.
+        let within = scoped(x).is_some_and(|t| t.elems().any(|e| e.id == id));
+        let t = if within { scoped_mut(x) } else { tree_mut(&mut x.root) };
+        t.and_then(|t| t.elems_mut().find(|e| e.id == id)).ok_or_else(|| "la forma ya no está".into())
     }
     /// Sets the place of each shape, in points. Works for moving and for resizing.
     pub fn set_boxes(&mut self, i: usize, bboxes: &[(u32, [f32; 4])]) -> R<()> {
@@ -828,7 +893,7 @@ impl Editor {
     pub fn delete_shapes(&mut self, i: usize, ids: &[u32]) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let removed = crate::animation::ids_of(t, ids);
             t.children.retain(|h| !matches!(h, Child::E(f) if ids.contains(&f.id)));
             crate::animation::prune(&mut x.0.root, &removed);
@@ -840,7 +905,7 @@ impl Editor {
     pub fn z_order(&mut self, i: usize, ids: &[u32], front: bool) -> R<()> {
         self.make(None, |e| {
             let x = e.touch(i)?;
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let mut v = vec![];
             t.children.retain(|h| match h {
                 Child::E(f) if ids.contains(&f.id) => {
@@ -910,7 +975,7 @@ impl Editor {
     pub fn copy(&mut self, i: usize, shapes: &[(u32, [f32; 4])]) -> R<Clip> {
         let rels = self.rels(i)?;
         let x = &self.xml(i)?.0;
-        let t = tree_of(&x.root).ok_or("diapositiva sin formas")?;
+        let t = scoped(x).ok_or("diapositiva sin formas")?;
         let mut v = vec![];
         let mut text = String::new();
         let mut a = x.clone();
@@ -989,10 +1054,11 @@ impl Editor {
                     });
                 }
                 new_ones.push(c.id);
-                let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+                let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
                 let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
                 t.children.insert(k, Child::E(c));
             }
+            arrange::step_aside(&mut x.0, &new_ones);
             // Connectors copied with what they join, join the copies.
             for id in &new_ones {
                 Self::shape_mut(&mut x.0, *id)?.walk_mut(&mut |el| {
@@ -1008,6 +1074,7 @@ impl Editor {
     }
     /// Inserts a shape made from its own XML in front. Returns its identifier.
     fn put(&mut self, i: usize, make: impl FnOnce(&str, &str, &str, u32) -> String) -> R<u32> {
+        let active = self.drawn_on();
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pp = x.0.root.prefix().to_string();
@@ -1015,22 +1082,25 @@ impl Editor {
             let rp = prefix(&mut x.0.root, RNS, "r");
             let n = next_cnv(&x.0.root);
             let s = make(&pp, &pa, &rp, n);
-            let f = x.0.from_text(&s);
+            let mut f = x.0.from_text(&s);
+            layers::assign(&mut x.0, &mut f, &pp, active.as_deref());
             let id = f.id;
-            let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
+            let t = scoped_mut(&mut x.0).ok_or("diapositiva sin formas")?;
             let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
             t.children.insert(k, Child::E(f));
             Ok(id)
         })
     }
     pub fn insert_text_box(&mut self, i: usize, c: [f32; 4]) -> R<u32> {
+        let lang = crate::text_language();
         let xf = xfrm_xml(c);
         self.put(i, |p, a, _, n| {
-            format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"CuadroTexto {n}\"/><{p}:cNvSpPr txBox=\"1\"/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"rect\"><{a}:avLst/></{a}:prstGeom><{a}:noFill/></{p}:spPr><{p}:txBody><{a}:bodyPr wrap=\"square\" rtlCol=\"0\"><{a}:spAutoFit/></{a}:bodyPr><{a}:lstStyle/><{a}:p><{a}:endParaRPr lang=\"es-ES\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", xf.replace("<a:", &format!("<{a}:")).replace("</a:", &format!("</{a}:")))
+            format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"CuadroTexto {n}\"/><{p}:cNvSpPr txBox=\"1\"/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{}<{a}:prstGeom prst=\"rect\"><{a}:avLst/></{a}:prstGeom><{a}:noFill/></{p}:spPr><{p}:txBody><{a}:bodyPr wrap=\"square\" rtlCol=\"0\"><{a}:spAutoFit/></{a}:bodyPr><{a}:lstStyle/><{a}:p><{a}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", xf.replace("<a:", &format!("<{a}:")).replace("</a:", &format!("</{a}:")))
         })
     }
     /// `k` is the position in `SHAPES`.
     pub fn insert_shape(&mut self, i: usize, k: usize, c: [f32; 4]) -> R<u32> {
+        let lang = crate::text_language();
         let (name, geo) = SHAPES[k.min(SHAPES.len() - 1)];
         let line = matches!(geo, "line" | "straightConnector1");
         let c = if line { [c[0], c[1] + c[3] / 2., c[2], 0.] } else { c };
@@ -1042,7 +1112,7 @@ impl Editor {
                 let arrowhead = if geo == "straightConnector1" { format!("<{a}:ln w=\"19050\"><{a}:tailEnd type=\"triangle\"/></{a}:ln>") } else { format!("<{a}:ln w=\"19050\"/>") };
                 format!("<{p}:cxnSp><{p}:nvCxnSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvCxnSpPr/><{p}:nvPr/></{p}:nvCxnSpPr><{p}:spPr>{xf}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom>{arrowhead}</{p}:spPr>{}</{p}:cxnSp>", style(1, 0, "tx1"))
             } else {
-                format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{xf}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom></{p}:spPr>{}<{p}:txBody><{a}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{a}:lstStyle/><{a}:p><{a}:pPr algn=\"ctr\"/><{a}:endParaRPr lang=\"es-ES\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", style(2, 1, "lt1"))
+                format!("<{p}:sp><{p}:nvSpPr><{p}:cNvPr id=\"{n}\" name=\"{name} {n}\"/><{p}:cNvSpPr/><{p}:nvPr/></{p}:nvSpPr><{p}:spPr>{xf}<{a}:prstGeom prst=\"{geo}\"><{a}:avLst/></{a}:prstGeom></{p}:spPr>{}<{p}:txBody><{a}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{a}:lstStyle/><{a}:p><{a}:pPr algn=\"ctr\"/><{a}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{a}:p></{p}:txBody></{p}:sp>", style(2, 1, "lt1"))
             }
         })
     }
@@ -1069,32 +1139,12 @@ impl Editor {
             })
         })
     }
-    pub fn insert_table(&mut self, i: usize, rows: usize, cols: usize) -> R<u32> {
-        let (rows, cols) = (rows.clamp(1, 50), cols.clamp(1, 30));
-        let (sw, sh) = self.sizes();
-        let w = sw * 0.8;
-        let row_height = 26.;
-        let c = [(sw - w) / 2., (sh - row_height * rows as f32).max(0.) / 2., w, row_height * rows as f32];
-        let col_width = emu(w / cols as f32);
-        self.put(i, |p, a, _, n| {
-            let cell = format!("<{a}:tc><{a}:txBody><{a}:bodyPr/><{a}:lstStyle/><{a}:p><{a}:endParaRPr lang=\"es-ES\" dirty=\"0\"/></{a}:p></{a}:txBody><{a}:tcPr/></{a}:tc>");
-            let row = format!("<{a}:tr h=\"{}\">{}</{a}:tr>", emu(row_height), cell.repeat(cols));
-            let grid = format!("<{a}:gridCol w=\"{col_width}\"/>").repeat(cols);
-            format!(
-                "<{p}:graphicFrame><{p}:nvGraphicFramePr><{p}:cNvPr id=\"{n}\" name=\"Tabla {n}\"/><{p}:cNvGraphicFramePr><{a}:graphicFrameLocks noGrp=\"1\"/></{p}:cNvGraphicFramePr><{p}:nvPr/></{p}:nvGraphicFramePr><{p}:xfrm><{a}:off x=\"{}\" y=\"{}\"/><{a}:ext cx=\"{}\" cy=\"{}\"/></{p}:xfrm><{a}:graphic><{a}:graphicData uri=\"http://schemas.openxmlformats.org/drawingml/2006/table\"><{a}:tbl><{a}:tblPr firstRow=\"1\" bandRow=\"1\"><{a}:tableStyleId>{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}</{a}:tableStyleId></{a}:tblPr><{a}:tblGrid>{grid}</{a}:tblGrid>{}</{a}:tbl></{a}:graphicData></{a}:graphic></{p}:graphicFrame>",
-                emu(c[0]),
-                emu(c[1]),
-                emu(c[2]),
-                emu(c[3]),
-                row.repeat(rows)
-            )
-        })
-    }
 
     // ---------- Text ----------
 
     /// Text body of a shape; created if it has none.
     fn body(x: &mut Tree, shape: u32, body: u32) -> R<u32> {
+        let lang = crate::text_language();
         if body != 0 && x.root.find(body).is_some_and(|c| c.is("txBody")) {
             return Ok(body);
         }
@@ -1107,7 +1157,7 @@ impl Editor {
             return Ok(t.id);
         }
         let pre = f.prefix().to_string();
-        let s = format!("<{pre}:txBody><{pa}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{pa}:lstStyle/><{pa}:p><{pa}:pPr algn=\"ctr\"/><{pa}:endParaRPr lang=\"es-ES\" dirty=\"0\"/></{pa}:p></{pre}:txBody>");
+        let s = format!("<{pre}:txBody><{pa}:bodyPr rtlCol=\"0\" anchor=\"ctr\"/><{pa}:lstStyle/><{pa}:p><{pa}:pPr algn=\"ctr\"/><{pa}:endParaRPr lang=\"{lang}\" dirty=\"0\"/></{pa}:p></{pre}:txBody>");
         let t = x.from_text(&s);
         let id = t.id;
         let f = Self::shape_mut(x, shape)?;
@@ -1128,8 +1178,11 @@ impl Editor {
     pub fn write(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, s: &str, format: &[TextFormat]) -> R<(u32, BodyPos)> {
         let typed = from == until && !s.contains('\n') && s.chars().count() <= 2;
         self.text(i, shape, body, typed, |a, t, p| {
-            let d = if from != until { text_edit::delete(a, t, from, until, p) } else { from };
-            text_edit::write(a, t, d, s, format, p)
+            if from != until {
+                text_edit::replace(a, t, from, until, s, format, p)
+            } else {
+                text_edit::write(a, t, from, s, format, p)
+            }
         })
     }
     pub fn delete_text(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos) -> R<(u32, BodyPos)> {
@@ -1139,6 +1192,13 @@ impl Editor {
         self.text(i, shape, body, false, |a, t, p| {
             let d = text_edit::delete(a, t, from, until, p);
             text_edit::split(a, t, d, p)
+        })
+    }
+    /// A line break without a new paragraph.
+    pub fn line_break(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos) -> R<(u32, BodyPos)> {
+        self.text(i, shape, body, false, |a, t, p| {
+            let d = text_edit::delete(a, t, from, until, p);
+            text_edit::line_break(a, t, d, p)
         })
     }
     pub fn format_value(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, f: &TextFormat) -> R<u32> {
@@ -1159,6 +1219,11 @@ impl Editor {
     /// Text between two positions of a body.
     pub fn text_between(&mut self, i: usize, body: u32, from: BodyPos, until: BodyPos) -> String {
         self.xml(i).ok().and_then(|x| x.0.root.find(body)).map_or(String::new(), |t| text_edit::text_between(t, from, until))
+    }
+    /// Text of each paragraph of a body, if it is still there.
+    pub fn lines_of(&mut self, i: usize, body: u32) -> Option<Vec<String>> {
+        let x = self.xml(i).ok()?;
+        Some(x.0.root.find(body)?.elems().filter(|e| e.is("p")).map(text_edit::logical).collect())
     }
     /// Paragraphs and the length of each.
     pub fn long(&mut self, i: usize, body: u32) -> Vec<usize> {
@@ -1235,7 +1300,7 @@ impl Editor {
             new_ct.push((d.part.clone(), CT_SLIDE.into()));
         }
         // Notes master, if new notes are needed and there is none.
-        let new_notes = self.state.slides.iter().any(|d| d.notes.is_some());
+        let new_notes = self.state.slides.iter().any(|d| d.notes.is_some()) || self.state.notes_master.is_some();
         let mut notes_master = rels_p.values().find(|r| r.kind == "notesMaster").map(|r| r.target.clone());
         if new_notes && notes_master.is_none() {
             let pn = self.free_part("ppt/notesMasters", "notesMaster", "xml");
@@ -1253,6 +1318,9 @@ impl Editor {
             insert(&mut pres.root, l, &["sldMasterIdLst", "notesMasterIdLst", "handoutMasterIdLst", "sldIdLst", "sldSz", "notesSz", "smartTags", "embeddedFontLst", "custShowLst", "photoAlbum", "custDataLst", "kinsoku", "defaultTextStyle", "modifyVerifier", "extLst"]);
             notes_master = Some(pn);
         }
+        if let (Some(t), Some(p)) = (&self.state.notes_master, &notes_master) {
+            put(&mut self.q, &mut written, p, t.write());
+        }
         // The list of slides, in order.
         let mut list = pres.new(&format!("{pp}:sldIdLst"));
         for d in self.state.slides.clone() {
@@ -1266,20 +1334,14 @@ impl Editor {
             if let Some(c) = &d.comments {
                 self.write_comments(&d.part, c, &mut rels, &mut authors, &mut pres_rels, &mut new_ct, &mut written, &mut deleted)?;
             }
-            if let Some(text) = &d.notes {
+            if let Some(tree) = &d.notes {
                 let dir = dir_of(&d.part).to_string();
                 let existing = list_rels(&rels, &dir).into_values().find(|r| r.kind == "notesSlide").map(|r| r.target).filter(|n| self.q.exists(n) && !deleted.contains(n));
                 match existing {
-                    Some(n) => {
-                        let mut a = Tree::read(&self.q.part(&n).map_err(err)?).map_err(err)?;
-                        set_notes_text(&mut a, text);
-                        put(&mut self.q, &mut written, &n, a.write());
-                    }
+                    Some(n) => put(&mut self.q, &mut written, &n, tree.write()),
                     None => {
                         let n = self.free_part("ppt/notesSlides", "notesSlide", "xml");
-                        let ps = format!("<p:sp><p:nvSpPr><p:cNvPr id=\"2\" name=\"Imagen de diapositiva 1\"/><p:cNvSpPr><a:spLocks noGrp=\"1\" noRot=\"1\" noChangeAspect=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"sldImg\"/></p:nvPr></p:nvSpPr><p:spPr/></p:sp><p:sp><p:nvSpPr><p:cNvPr id=\"3\" name=\"Notas 2\"/><p:cNvSpPr><a:spLocks noGrp=\"1\"/></p:cNvSpPr><p:nvPr><p:ph type=\"body\" idx=\"1\"/></p:nvPr></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr/><a:lstStyle/>{}</p:txBody></p:sp>", notes_xml(text, "a"));
-                        let x = format!("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<p:notes {NS}>{}<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>", template::tree("", &ps));
-                        put(&mut self.q, &mut written, &n, x.into_bytes());
+                        put(&mut self.q, &mut written, &n, tree.write());
                         let pn = notes_master.clone().ok_or("falta el patrón de notas")?;
                         let nd = dir_of(&n).to_string();
                         put(&mut self.q, &mut written, &rels_path(&n), template::rels(&[("rId1", "notesMaster", &relative(&nd, &pn)), ("rId2", "slide", &relative(&nd, &d.part))]).into_bytes());
@@ -1342,14 +1404,14 @@ impl Editor {
         }
         self.clean_up();
         self.restore_charts(had);
-        let b = b?;
+        let b = Arc::new(b?);
         self.check(&b)?;
-        Ok(b)
+        Ok(Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
     }
     /// Reads back what was written: the slide list must come out the same and each slide must read.
-    fn check(&self, b: &[u8]) -> R<()> {
+    fn check(&self, b: &Arc<Vec<u8>>) -> R<()> {
         let bad = || "al comprobar el archivo no salía lo mismo; no se ha tocado el original".to_string();
-        let mut q = Package::from_bytes(b.to_vec()).map_err(err)?;
+        let mut q = Package::from_shared(b.clone()).map_err(err)?;
         let p = q.primary().map_err(err)?;
         let x = q.xml(&p).map_err(err)?;
         let rels = q.relationships(&p);
@@ -1460,38 +1522,6 @@ fn set_xfrm(a: &mut Tree, s: &mut Elem, [x, y, w, h]: [f32; 4], pa: &str) {
     ext.set_attr("cx", &emu(w.max(0.)));
     ext.set_attr("cy", &emu(h.max(0.)));
 }
-/// Changes the text of the notes placeholder of a notes part.
-fn set_notes_text(a: &mut Tree, text: &str) {
-    let pa = a.root.namespace(A).unwrap_or("a".into());
-    let pp = a.root.prefix().to_string();
-    let body_id = tree_of(&a.root).and_then(|t| t.elems().find(|s| placeholder_of(s).is_some_and(|m| m.0 == "body")).map(|s| s.id));
-    let body = format!("<{pp}:txBody><{pa}:bodyPr/><{pa}:lstStyle/>{}</{pp}:txBody>", notes_xml(text, &pa));
-    let new = a.from_text(&body);
-    match body_id.and_then(|id| a.root.find_mut(id)) {
-        Some(s) => {
-            let old = s.child("txBody").cloned();
-            let mut n = new;
-            // The text box properties are kept.
-            if let Some(v) = old {
-                for k in ["bodyPr", "lstStyle"] {
-                    if let (Some(x), Some(d)) = (v.child(k), n.child_mut(k)) {
-                        *d = x.clone();
-                    }
-                }
-            }
-            s.remove("txBody");
-            insert(s, n, SP_ORDER);
-        }
-        None => {
-            let next = next_cnv(&a.root);
-            let s = a.from_text(&format!("<{pp}:sp><{pp}:nvSpPr><{pp}:cNvPr id=\"{next}\" name=\"Notas\"/><{pp}:cNvSpPr/><{pp}:nvPr><{pp}:ph type=\"body\" idx=\"1\"/></{pp}:nvPr></{pp}:nvSpPr><{pp}:spPr/>{body}</{pp}:sp>"));
-            if let Some(t) = tree_mut(&mut a.root) {
-                t.children.push(Child::E(s));
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 #[path = "edit_tests.rs"]
 mod tests;

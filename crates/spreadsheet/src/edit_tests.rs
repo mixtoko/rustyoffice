@@ -235,6 +235,72 @@ fn csv() {
     assert_eq!(all(&saved(&mut e, &l)), all(&l));
 }
 
+/// A CSV is a normal workbook while it is edited, and saving it only touches what changed.
+#[test]
+fn csv_as_workbook() {
+    let b = b"fecha;concepto;importe;parte;tel\n05/01/2026;Luz;1.234,50;12,5%;0034\n3/2/2026;Agua;20,00 \xe2\x82\xac;5%;912\n2026-03-01T08:05;=SUM(A1);-7;1e5;1.2.3\n";
+    let mut l = crate::csv::read(crate::csv::decode(b.to_vec()), "a".into());
+    let shown: String = (1..4).flat_map(|f| (0..5).map(move |c| (f, c))).map(|(f, c)| l.visible(&l.sheets[0], f, c) + "|").collect();
+    assert_eq!(shown, "05/01/2026|Luz|1.234,50|12,5%|0034|3/2/2026|Agua|20,00 \u{20ac}|5%|912|2026-03-01T08:05|=SUM(A1)|-7|1e5|1.2.3|");
+    let mut e = Editor::new(b.to_vec(), true).unwrap();
+    e.to_excel(&mut l).unwrap();
+    assert!(!e.is_modified() && e.csv_losses(&l).is_empty());
+    assert_eq!(e.csv_bytes(&l).unwrap(), b);
+    assert_eq!((cell_value(&l, &l.sheets[0], 1, 0), cell_value(&l, &l.sheets[0], 1, 3), ve(&l, 0, "B4")), (Value::Num(46027.), Value::Num(0.125), "=SUM(A1)".into()));
+    // Values, formulas and formats, as in any workbook; the XLSX has them all.
+    e.write(&mut l, 0, vec![(4, 0, "4/3/2026".into()), (4, 2, "=SUMA(C2:C4)".into())]).unwrap();
+    assert_eq!(e.csv_losses(&l).len(), 1);
+    e.style(&mut l, 0, r("A1"), &|_, _| vec![Restyle::Bold(true)]).unwrap();
+    assert_eq!((ve(&l, 0, "C5"), e.csv_losses(&l).len()), ("1.247,50".into(), 2));
+    assert_eq!(all(&saved(&mut e, &l)), all(&l));
+    let text = String::from_utf8(e.csv_bytes(&l).unwrap()).unwrap();
+    assert!(text.starts_with(std::str::from_utf8(b).unwrap()), "{text}");
+    assert!(text.ends_with("\n04/03/2026;;1.247,50\n"), "{text}");
+    while e.undo(&mut l, false).is_some() {}
+    assert_eq!(e.csv_bytes(&l).unwrap(), b);
+    // With points in the file, what is new is written with points; deleted columns go away.
+    let mut l = crate::csv::read("a,b,c\n1.5,2.25,x\n".into(), "a".into());
+    let mut e = Editor::new(b"a,b,c\n1.5,2.25,x\n".to_vec(), true).unwrap();
+    e.to_excel(&mut l).unwrap();
+    e.write(&mut l, 0, vec![(1, 0, "3,75".into())]).unwrap();
+    assert_eq!(e.csv_bytes(&l).unwrap(), b"a,b,c\n3.75,2.25,x\n");
+    e.style(&mut l, 0, r("A2"), &|_, _| vec![Restyle::Format("0.0".into())]).unwrap();
+    assert_eq!((ve(&l, 0, "A2"), e.csv_bytes(&l).unwrap()), ("3,8".into(), b"a,b,c\n3.75,2.25,x\n".to_vec()));
+    e.write(&mut l, 0, vec![(0, 2, String::new()), (1, 2, String::new())]).unwrap();
+    assert_eq!(e.csv_bytes(&l).unwrap(), b"a,b\n3.75,2.25\n");
+}
+
+/// A formula in a cell without a format takes the one of what it adds up.
+#[test]
+fn formulas_take_the_format_of_their_cells() {
+    let (mut l, mut e) = empty();
+    let mut put = |a: &str, t: &str| {
+        let p = crate::cell_ref(a).unwrap();
+        e.write(&mut l, 0, vec![(p.0, p.1, t.into())]).unwrap();
+        ve(&l, 0, a)
+    };
+    for (a, t) in [("A1", "importe"), ("A2", "10,50 €"), ("A3", "2 €"), ("B2", "01/02/2026"), ("B3", "15/02/2026"), ("C2", "21%"), ("D2", "3"), ("E2", "8:15"), ("E3", "10:30")] {
+        put(a, t);
+    }
+    let v = ["=SUMA(A1:A3)", "=A2*C2", "=A2+A2*C2", "=A2/D2", "=A2/A3", "=B2+30", "=B3-B2", "=D2*2", "=BUSCARV(\"x\";A1:B3;2;0)", "=SI(D2>1;A2;0)", "=100+C2", "=C2+C2", "=FECHA(2026;2;20)-B3", "=B3-FECHA(2026;2;10)", "=(B3-B2)/7", "=E3-E2", "=A2/A9", "=A3"];
+    let got: Vec<String> = v.iter().map(|t| put("F1", "") + &put(&format!("G{}", v.iter().position(|x| x == t).unwrap() + 1), t)).collect();
+    assert_eq!(got, ["12,50 €", "2,21 €", "12,71 €", "3,50 €", "5,25", "03/03/2026", "14", "6", "#N/D", "10,50 €", "100,21", "42%", "5", "5", "2", "2:15", "#¡DIV/0!", "2,00 €"]);
+    // A cell with its own format keeps it.
+    e.style(&mut l, 0, r("H1"), &|_, _| vec![Restyle::Format("0.000".into())]).unwrap();
+    e.write(&mut l, 0, vec![(0, 7, "=A2".into())]).unwrap();
+    assert_eq!(ve(&l, 0, "H1"), "10,500");
+}
+
+/// A chart of some columns does not cover the ones beside them.
+#[test]
+fn a_new_chart_goes_past_the_data() {
+    let (mut l, mut e) = empty();
+    e.write(&mut l, 0, (0..8).map(|i| (i / 4, i % 4, format!("{i}"))).collect()).unwrap();
+    let n = e.insert_chart(&mut l, 0, r("A1:B2"), 0).unwrap();
+    let crate::Anchor::OneCell(p, ..) = &l.sheets[0].objects[n].anchor else { panic!() };
+    assert_eq!(p.col, 4);
+}
+
 /// Many random changes: what is saved is always what is visible, and undo goes back to the start.
 #[test]
 fn random_edits() {
@@ -509,4 +575,23 @@ fn long_chains_recompute_whole() {
     put(&mut e, &mut l, &[("A4000", "=1/0")]);
     assert_eq!((ve(&l, 0, "B3999"), ve(&l, 0, "C4001")), ("4009".into(), "5100".into()));
     assert!(ve(&l, 0, "B9000").starts_with('#') && ve(&l, 0, "C1").starts_with('#'));
+}
+
+/// A big file is checked on another thread while something else is done with it.
+#[test]
+fn nothing_comes_out_of_a_wrong_file() {
+    let (mut l, mut e) = empty();
+    let mut x = 7u64;
+    let v = (0..40_000u32).map(|i| {
+        x = x.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        (i / 8, i % 8, (x >> 20).to_string())
+    });
+    e.write(&mut l, 0, v.collect()).unwrap();
+    let (b, seen) = e.bytes_and(&l, |b| b.to_vec()).unwrap();
+    assert!(b.len() > 256 << 10 && b == seen);
+    assert_eq!(b, e.bytes(&l).unwrap());
+    // On screen there is something that has not been written.
+    let mut other = l.clone();
+    std::sync::Arc::make_mut(&mut other.sheets[0]).set_value(3, 3, Value::Num(1.5));
+    assert!(e.bytes_and(&other, |_| ()).unwrap_err().contains("D4"));
 }

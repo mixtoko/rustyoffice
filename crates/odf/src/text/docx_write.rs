@@ -8,8 +8,10 @@ mod shapes;
 
 const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const T: &str = "application/vnd.openxmlformats-officedocument.wordprocessingml";
+/// Where Word starts to count what goes over what.
+const BASE_DEPTH: u32 = 251_658_240;
 const X: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n";
-const NAMESPACES: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" mc:Ignorable=\"w14\"";
+const NAMESPACES: &str = "xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" xmlns:wpg=\"http://schemas.microsoft.com/office/word/2010/wordprocessingGroup\" xmlns:mc=\"http://schemas.openxmlformats.org/markup-compatibility/2006\" xmlns:v=\"urn:schemas-microsoft-com:vml\" xmlns:o=\"urn:schemas-microsoft-com:office:office\" xmlns:w14=\"http://schemas.microsoft.com/office/word/2010/wordml\" xmlns:ro=\"urn:rustyoffice:odf\" mc:Ignorable=\"w14 ro\"";
 
 /// Known style names: ODF, Word identifier and Word name.
 pub const KNOWN: &[(&str, &str, &str)] = &[
@@ -390,6 +392,9 @@ impl DocxWriter<'_> {
         if self.d.no_shrink {
             o.push_str("<w:compatSetting w:name=\"shrinkJustifiedSpaces\" w:uri=\"urn:rustyoffice\" w:val=\"0\"/>");
         }
+        if self.d.endnotes_apart {
+            o.push_str("<w:compatSetting w:name=\"endnotesApart\" w:uri=\"urn:rustyoffice\" w:val=\"1\"/>");
+        }
         // To be there if it is saved as an ODT again.
         for (k, v) in &self.d.rules {
             let _ = write!(o, "<w:compatSetting w:name=\"{k}\" w:uri=\"urn:rustyoffice\" w:val=\"{}\"/>", *v as u8);
@@ -732,9 +737,18 @@ impl DocxWriter<'_> {
                         Field::Next => " NEXT ",
                         Field::Page => " PAGE ",
                         Field::Pages => " NUMPAGES ",
-                        Field::Date => " DATE ",
-                        Field::Hour => " TIME ",
+                        Field::Date(None) => " DATE ",
+                        Field::Hour(None) => " TIME ",
+                        Field::Date(Some(p)) | Field::Hour(Some(p)) => {
+                            let name = if matches!(field, Field::Date(_)) { "DATE" } else { "TIME" };
+                            seq = xml_escape(&format!(" {name} \\@ \"{}\" ", p.replace('"', "")));
+                            seq.as_str()
+                        }
                         Field::Title => " TITLE ",
+                        Field::Chapter(n) => {
+                            seq = format!(" STYLEREF {n} \\* MERGEFORMAT ");
+                            seq.as_str()
+                        }
                         Field::Subject => " SUBJECT ",
                         Field::Author => " AUTHOR ",
                         Field::File => " FILENAME ",
@@ -896,7 +910,8 @@ impl DocxWriter<'_> {
         }
         let fill = c.background.as_ref().map_or("<a:noFill/>".to_string(), |f| format!("<a:solidFill><a:srgbClr val=\"{f}\"/></a:solidFill>"));
         let line = c.border.as_ref().map_or("<a:ln><a:noFill/></a:ln>".to_string(), |x| format!("<a:ln w=\"{}\"><a:solidFill><a:srgbClr val=\"{}\"/></a:solidFill></a:ln>", emu(x.width), x.color));
-        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr><wps:txbx><w:txbxContent>{b}</w:txbxContent></wps:txbx><wps:bodyPr lIns=\"36000\" tIns=\"36000\" rIns=\"36000\" bIns=\"36000\"/></wps:wsp></a:graphicData></a:graphic>");
+        let fit = if c.grows { "<a:spAutoFit/>" } else { "<a:noAutofit/>" };
+        let g = format!("<a:graphic><a:graphicData uri=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\"><wps:wsp><wps:cNvSpPr txBox=\"1\"/><wps:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"{cx}\" cy=\"{cy}\"/></a:xfrm><a:prstGeom prst=\"rect\"><a:avLst/></a:prstGeom>{fill}{line}</wps:spPr><wps:txbx><w:txbxContent>{b}</w:txbxContent></wps:txbx><wps:bodyPr lIns=\"36000\" tIns=\"36000\" rIns=\"36000\" bIns=\"36000\">{fit}</wps:bodyPr></wps:wsp></a:graphicData></a:graphic>");
         let n = self.docpr;
         let d = self.drawing(cx, cy, c.anchor.as_ref(), &format!("Cuadro {n}"), "", &g);
         format!("<mc:AlternateContent><mc:Choice Requires=\"wps\">{d}</mc:Choice></mc:AlternateContent>")
@@ -999,11 +1014,20 @@ impl DocxWriter<'_> {
             },
             Wrap::TopAndBottom => "<wp:wrapTopAndBottom/>",
         };
-        format!("<w:drawing><wp:anchor distT=\"{above}\" distB=\"{below}\" distL=\"{left}\" distR=\"{right}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH><wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}<wp:cNvGraphicFramePr/>{g}</wp:anchor></w:drawing>", 251658240 + n, behind as u8)
+        format!("<w:drawing><wp:anchor distT=\"{above}\" distB=\"{below}\" distL=\"{left}\" distR=\"{right}\" simplePos=\"0\" relativeHeight=\"{}\" behindDoc=\"{}\" locked=\"0\" layoutInCell=\"1\" allowOverlap=\"1\"><wp:simplePos x=\"0\" y=\"0\"/><wp:positionH relativeFrom=\"{rh}\">{ph}</wp:positionH><wp:positionV relativeFrom=\"{rv}\">{pv}</wp:positionV><wp:extent cx=\"{cx}\" cy=\"{cy}\"/><wp:effectExtent l=\"0\" t=\"0\" r=\"0\" b=\"0\"/>{fitting}{pr}<wp:cNvGraphicFramePr/>{g}</wp:anchor></w:drawing>", BASE_DEPTH + a.depth.filter(|z| *z < BASE_DEPTH).unwrap_or(n), behind as u8)
     }
 
     fn table(&mut self, t: &Table, o: &mut String, rels: &mut Rels) {
-        o.push_str("<w:tbl><w:tblPr>");
+        o.push_str("<w:tbl><w:tblPr");
+        for (k, v) in ["above", "below"].iter().zip(t.space) {
+            if v > 0. {
+                let _ = write!(o, " ro:{k}=\"{}\"", tw(v));
+            }
+        }
+        o.push('>');
+        if t.rtl {
+            o.push_str("<w:bidiVisual/>");
+        }
         let total: f32 = t.columns.iter().sum();
         match t.width {
             Some(a) => {
@@ -1205,6 +1229,9 @@ impl DocxWriter<'_> {
         if p.header.first_line.is_some() || p.footer.first_line.is_some() {
             o.push_str("<w:titlePg/>");
         }
+        if p.rtl {
+            o.push_str("<w:bidi/>");
+        }
         o + "</w:sectPr>"
     }
 }
@@ -1271,9 +1298,9 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
         }
     };
     b(&mut o, "b", c.bold);
-    b(&mut o, "bCs", c.bold);
+    b(&mut o, "bCs", c.bold_complex.or(c.bold));
     b(&mut o, "i", c.italic);
-    b(&mut o, "iCs", c.italic);
+    b(&mut o, "iCs", c.italic_complex.or(c.italic));
     b(&mut o, "caps", c.caps);
     b(&mut o, "smallCaps", c.small_caps);
     match c.strike {
@@ -1284,6 +1311,9 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
     }
     b(&mut o, "outline", c.shape_outline);
     b(&mut o, "shadow", c.shadow);
+    if c.lang.as_deref() == Some(NOT_CHECKED) {
+        o.push_str("<w:noProof/>");
+    }
     b(&mut o, "vanish", c.hidden);
     if let Some(x) = &c.color {
         let _ = write!(o, "<w:color w:val=\"{x}\"/>");
@@ -1300,9 +1330,12 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
     if let Some(x) = c.raise {
         let _ = write!(o, "<w:position w:val=\"{}\"/>", (x * 2.).round().clamp(-3276., 3276.));
     }
+    let half = |t: f32| ((t * 2.).round() as i64).clamp(2, 3276);
     if let Some(t) = c.size {
-        let h = ((t * 2.).round() as i64).clamp(2, 3276);
-        let _ = write!(o, "<w:sz w:val=\"{h}\"/><w:szCs w:val=\"{h}\"/>");
+        let _ = write!(o, "<w:sz w:val=\"{}\"/>", half(t));
+    }
+    if let Some(t) = c.size_complex.or(c.size) {
+        let _ = write!(o, "<w:szCs w:val=\"{}\"/>", half(t));
     }
     if let Some(r) = c.highlight.as_deref() {
         match HIGHLIGHTS.iter().find(|x| x.0 == r) {
@@ -1340,8 +1373,16 @@ fn rpr(c: &PropC, style: Option<&str>) -> String {
         };
         let _ = write!(o, "<w:vertAlign w:val=\"{v}\"/>");
     }
-    if let Some(l) = &c.lang {
-        let _ = write!(o, "<w:lang w:val=\"{}\"/>", xml_escape(l));
+    let lang = c.lang.as_ref().filter(|l| *l != NOT_CHECKED);
+    if lang.is_some() || c.lang_complex.is_some() {
+        o.push_str("<w:lang");
+        if let Some(l) = lang {
+            let _ = write!(o, " w:val=\"{}\"", xml_escape(l));
+        }
+        if let Some(l) = &c.lang_complex {
+            let _ = write!(o, " w:bidi=\"{}\"", xml_escape(l));
+        }
+        o.push_str("/>");
     }
     o
 }

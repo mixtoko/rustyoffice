@@ -42,32 +42,30 @@ fn escapes(s: &mut String) {
 }
 
 /// Text of `on` or `is`, with its runs if it has its own formatting. Ignores the phonetic guide.
-fn read_si<R: std::io::Read>(l: &mut Reader<R>, e: &Styles) -> Result<(String, Vec<Run>), Error> {
+fn read_si<R: std::io::Read>(l: &mut Reader<R>, e: &Styles, fonts: &mut crate::rich::Fonts) -> Result<(String, Vec<Run>), Error> {
     let (mut t, mut v) = (String::new(), vec![]);
-    let mut font = None;
     loop {
         match l.next()? {
             Ev::Open => match l.name() {
                 b"t" => {
-                    let x = l.text_until_end()?;
-                    if let Some(f) = font.take() {
-                        v.push(Run { begin: t.len(), font: f });
-                    }
+                    let mut x = l.text_until_end()?;
+                    escapes(&mut x);
                     t.push_str(&x);
                 }
                 b"r" => {
                     let n = l.node()?;
-                    let f = n.child("rPr").map(|r| e.read_font(r));
-                    if f.is_some() || !v.is_empty() {
-                        // Without its own formatting the cell's one is used: marked with size 0.
-                        let f = f.unwrap_or(Font { size: 0., ..Default::default() });
+                    let p = n.child("rPr");
+                    if p.is_some() || !v.is_empty() {
+                        // Without its own formatting the cell's one is used.
                         if v.is_empty() && !t.is_empty() {
-                            v.push(Run { begin: 0, font: Font { size: 0., ..Default::default() } });
+                            v.push(Run { begin: 0, font: fonts.read(None, e) });
                         }
-                        v.push(Run { begin: t.len(), font: f });
+                        v.push(Run { begin: t.len(), font: fonts.read(p, e) });
                     }
                     if let Some(x) = n.child("t") {
-                        t.push_str(&x.text);
+                        let mut x = x.text.clone();
+                        escapes(&mut x);
+                        t.push_str(&x);
                     }
                 }
                 _ => {
@@ -79,9 +77,6 @@ fn read_si<R: std::io::Read>(l: &mut Reader<R>, e: &Styles) -> Result<(String, V
             Ev::Text => {}
         }
     }
-    if v.is_empty() {
-        escapes(&mut t);
-    }
     Ok((t, v))
 }
 
@@ -89,10 +84,11 @@ fn read_shared_strings(p: &mut Package, part: &str, e: &Styles) -> Result<Shared
     p.with_part(part, |r| {
         let mut l = Reader::new(r)?;
         let mut t = SharedStrings::default();
+        let mut fonts = Default::default();
         loop {
             match l.next()? {
                 Ev::Open if l.name() == b"si" => {
-                    let (s, v) = read_si(&mut l, e)?;
+                    let (s, v) = read_si(&mut l, e, &mut fonts)?;
                     if t.arena.len() + s.len() > MAX_TEXTS {
                         return Err(large_range());
                     }
@@ -108,6 +104,7 @@ fn read_shared_strings(p: &mut Package, part: &str, e: &Styles) -> Result<Shared
         }
         t.arena.shrink_to_fit();
         t.end.shrink_to_fit();
+        t.file = t.end.len() as u32;
         Ok(t)
     })
 }
@@ -151,6 +148,10 @@ struct ReadState<'a> {
     dynamic: &'a [bool],
     /// Dynamic arrays with an error: with this program they may have a result.
     retry: std::cell::RefCell<Vec<(u32, u32)>>,
+    /// Texts with several formats written in their own cells.
+    #[allow(clippy::type_complexity)]
+    rich: std::cell::RefCell<Vec<(u32, u32, String, Vec<Run>)>>,
+    fonts: std::cell::RefCell<crate::rich::Fonts>,
 }
 
 impl ReadState<'_> {
@@ -308,7 +309,13 @@ impl ReadState<'_> {
                                                     None => Some(Formula::Own(x.into())),
                                                 };
                                             }
-                                            b"is" => own = Some(read_si(l, self.e)?.0),
+                                            b"is" => {
+                                                let (x, runs) = read_si(l, self.e, &mut self.fonts.borrow_mut())?;
+                                                if !runs.is_empty() {
+                                                    self.rich.borrow_mut().push((n, c, x.clone(), runs));
+                                                }
+                                                own = Some(x);
+                                            }
                                             _ => {
                                                 l.text_until_end()?;
                                             }
@@ -559,6 +566,7 @@ impl ReadState<'_> {
                             b"printOptions" => {
                                 let on = |k: &str| matches!(n.attr(k), Some("1" | "true"));
                                 h.print.gridlines = on("gridLines");
+                                h.print.headings = on("headings");
                                 h.print.centered = (on("horizontalCentered"), on("verticalCentered"));
                             }
                             b"pageSetup" => {
@@ -571,6 +579,7 @@ impl ReadState<'_> {
                                     _ => (595.3, 841.9),
                                 };
                                 h.print.paper = if n.attr("orientation") == Some("landscape") { (b, a) } else { (a, b) };
+                                h.print.across = n.attr("pageOrder") == Some("overThenDown");
                                 h.print.first_page = n.num::<u32>("firstPageNumber").filter(|k| *k > 0 && matches!(n.attr("useFirstPageNumber"), Some("1" | "true")));
                                 h.print.scale = n.num::<f32>("scale").unwrap_or(100.).clamp(10., 400.) / 100.;
                                 if let Some(x) = &mut h.print.fit {
@@ -592,7 +601,10 @@ impl ReadState<'_> {
                             }
                             b"sheetViews" => {
                                 let Some(v) = n.child("sheetView") else { continue };
-                                h.gridlines = v.attr("showGridLines") != Some("0");
+                                let shown = |k: &str| !matches!(v.attr(k), Some("0" | "false"));
+                                h.gridlines = shown("showGridLines");
+                                h.headers = shown("showRowColHeaders");
+                                h.zeros = shown("showZeros");
                                 h.show_formulas = matches!(v.attr("showFormulas"), Some("1" | "true"));
                                 h.zoom = v.num::<f32>("zoomScale").unwrap_or(100.).clamp(10., 400.) / 100.;
                                 if let Some(o) = v.attr("topLeftCell").and_then(cell_ref) {
@@ -606,9 +618,7 @@ impl ReadState<'_> {
                                     }
                                 }
                                 h.division = v.child("pane").and_then(crate::split::read_pane).unwrap_or_default();
-                                if v.attr("rightToLeft") == Some("1") {
-                                    h.warnings.push("hoja de derecha a izquierda mostrada al revés".into());
-                                }
+                                h.rtl = matches!(v.attr("rightToLeft"), Some("1" | "true"));
                             }
                             b"sheetFormatPr" => {
                                 if let Some(x) = n.num::<f64>("defaultRowHeight").filter(|x| *x > 0. && *x < 410.) {
@@ -701,12 +711,18 @@ impl ReadState<'_> {
         conditional::sort(&mut h.conditional);
         self.comments(p, h);
         if self.rels.values().any(|r| r.kind == "pivotTable") {
+            // The buttons of pivot charts need the names of the fields: only if there are charts.
+            let charts = p.names().any(|n| n.starts_with("xl/charts/"));
             for r in self.rels.values().filter(|r| r.kind == "pivotTable") {
                 // If it is not known where it is, the whole sheet is protected.
                 let table = p.xml(&r.target).ok();
                 let g = table.as_ref().and_then(|n| Range::read(n.child("location")?.attr("ref")?));
+                let mut fields = vec![];
                 if let (Some(t), Some(g)) = (&table, g) {
-                    h.pivot_layouts.extend(crate::pivot_layout::read(p, &r.target, t, g).map(Arc::new));
+                    h.pivot_layouts.extend(crate::pivot_layout::read(p, &r.target, t, g, charts.then_some(&mut fields)).map(Arc::new));
+                }
+                if let Some(t) = table.as_ref().filter(|_| charts) {
+                    h.pivot_buttons.push(crate::pivot_charts::buttons(&r.target, t, &fields));
                 }
                 h.pivots.push(g.unwrap_or(Range { f0: 0, c0: 0, f1: MAX_ROWS - 1, c1: MAX_COLS - 1 }));
                 h.pivot_parts.push(r.target.clone());
@@ -714,7 +730,8 @@ impl ReadState<'_> {
         }
         for t in tables {
             let Some(r) = self.rels.get(&t) else { continue };
-            if let Some(t) = p.xml(&r.target).ok().and_then(|n| table(&n, &self.e.theme)) {
+            let n = p.part(&r.target).ok().filter(|b| b.len() <= crate::tables::MAX_PART).and_then(|b| Node::read(&b).ok());
+            if let Some(t) = n.and_then(|n| crate::tables::read(&n, &r.target, &self.e.dxf)) {
                 h.tables.push(t);
             }
         }
@@ -734,7 +751,7 @@ impl ReadState<'_> {
             };
             h.used = (h.used.0.max(q.row + 1), h.used.1.max(q.col + 1));
         }
-        h.warnings.sort();
+        h.warnings.sort_unstable();
         h.warnings.dedup();
         Ok(())
     }
@@ -744,7 +761,11 @@ impl ReadState<'_> {
 pub(crate) fn auto_height(styles: &Styles, texts: &SharedStrings, h: &Sheet, c: &Cell, width: f64) -> f32 {
     let e = styles.style(c.style);
     let font = styles.font(e);
-    let t = font.size;
+    let t = match texts.rich_runs.get(&(c.datum as u32)).filter(|_| c.kind == Kind::SharedStr) {
+        // The tallest of its letters.
+        Some(v) => v.iter().map(|r| r.font.size).fold(font.size, f32::max),
+        None => font.size,
+    };
     let px = t * 96. / 72.;
     let line = px * 1.25 + 1.7;
     let (a, n) = ((c.datum >> 24) as usize, (c.datum & 0xFF_FFFF) as usize);
@@ -767,7 +788,9 @@ pub(crate) fn auto_height(styles: &Styles, texts: &SharedStrings, h: &Sheet, c: 
                 long * sin.abs() + n * pitch * cos + 4.
             }
         }
-        .clamp(line, 546.);
+        // The tallest row there is, also for letters that do not fit in one.
+        .max(line)
+        .min(546.);
     }
     let room = ((width as f32 - 4.) / em).max(0.5);
     let lines: u32 = s.lines().take(100).map(|l| wrapped(l, room)).sum();
@@ -841,32 +864,6 @@ fn reorder(h: &mut Sheet) {
     h.formulas.sort_by_key(|x| (x.0, x.1));
 }
 
-fn table(n: &Node, t: &ooxml::theme::Theme) -> Option<Table> {
-    let style = n.child("tableStyleInfo");
-    let color = style.and_then(|e| e.attr("name")).and_then(|s| {
-        let s = s.strip_prefix("TableStyle")?;
-        let (i, k) = if let Some(k) = s.strip_prefix("Light") {
-            (TableStyleIntensity::Light, k)
-        } else if let Some(k) = s.strip_prefix("Medium") {
-            (TableStyleIntensity::Media, k)
-        } else {
-            (TableStyleIntensity::Dark, s.strip_prefix("Dark")?)
-        };
-        let k: usize = k.parse().ok()?;
-        let a = k.checked_sub(1)? % 7;
-        Some((i, if a == 0 { t.colors[0] } else { t.colors[3 + a] }))
-    });
-    Some(Table {
-        name: n.attr("displayName").or(n.attr("name")).unwrap_or("").into(),
-        columns: n.child("tableColumns").map(|c| c.all_items("tableColumn").map(|c| c.attr("name").unwrap_or("").replace("_x000a_", "\n")).collect()).unwrap_or_default(),
-        range: Range::read(n.attr("ref")?)?,
-        header: n.attr("headerRowCount") != Some("0"),
-        totals: n.num::<u32>("totalsRowCount").unwrap_or(0) > 0,
-        banded_rows: style.is_some_and(|e| e.attr("showRowStripes") == Some("1")),
-        style: color,
-    })
-}
-
 fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sheet) -> Result<(), Error> {
     let n = p.xml(part)?;
     let rels = p.relationships(part);
@@ -896,6 +893,15 @@ fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sh
             "absoluteAnchor" => Anchor::OneCell(crate::objects::point(h, length("pos", "x"), length("pos", "y")), length("ext", "cx"), length("ext", "cy")),
             _ => continue,
         };
+        // A slicer; its parts say the rest.
+        let slicer = a.child("AlternateContent").or(a.child("graphicFrame")).and_then(|x| x.find("slicer")).and_then(|x| x.attr("name"));
+        if let Some(name) = slicer {
+            let content = Content::Slicer(Arc::new(crate::slicers::Slicer::named(name)));
+            // It keeps its size when the rows behind it are hidden.
+            let [x, y, w, al] = crate::objects::bbox(h, &anchor);
+            h.objects.push(Object { anchor: Anchor::OneCell(crate::objects::point(h, x, y), w, al), content, n: i });
+            continue;
+        }
         let content = if let Some(x) = a.child("pic") {
             // Without its PNG, the SVG it was made from.
             match x.find("blip").and_then(|b| b.rel("embed").or(ooxml::parts::svg_blip(b))).and_then(|i| rels.get(i)) {
@@ -953,6 +959,7 @@ impl Workbook {
         let de = |t: &str| rels.values().find(|r| r.kind == t).map(|r| r.target.clone());
         let mut l = Workbook {
             f1904: n.child("workbookPr").is_some_and(|w| matches!(w.attr("date1904"), Some("1" | "true"))),
+            calculation: crate::calculation::Calculation::read(&n),
             ..Default::default()
         };
         let e = match de("styles").map(|s| q.xml(&s)) {
@@ -1006,12 +1013,13 @@ impl Workbook {
         let mut retry: Vec<(usize, u32, u32)> = vec![];
         let mut order: Vec<usize> = (0..parts.len()).collect();
         order.swap(0, l.active);
+        let mut repeats = ooxml::Repeats::default();
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default() };
-            let r = rd.sheet(q, part, &mut h);
+            let rd = ReadState { e: &l.styles, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default() };
+            let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h) };
             h.truncated = r.is_err();
             match r {
                 Ok(()) => {}
@@ -1019,12 +1027,24 @@ impl Workbook {
                 Err(e) => h.warnings.push(format!("hoja dañada, se muestra lo que se pudo leer ({e})")),
             }
             h.loaded = true;
+            let rich = rd.rich.take();
             retry.extend(rd.retry.into_inner().into_iter().filter(|p| h.formula(p.0, p.1).is_some()).map(|p| (i, p.0, p.1)));
+            if !rich.is_empty() {
+                // Written whole in their cells: they are kept with the shared ones.
+                let texts = Arc::make_mut(&mut l.texts);
+                for (f, c, t, runs) in rich {
+                    let Some(x) = h.cell_mut(f, c).filter(|x| x.kind == Kind::Inline && !x.formula) else { continue };
+                    if let Some(d) = texts.add(&t, runs) {
+                        (x.kind, x.datum) = (Kind::SharedStr, d);
+                    }
+                }
+            }
             l.sheets[i] = Arc::new(h);
             if k == 0 && parts.len() > 1 {
                 advance(&l);
             }
         }
+        crate::slicers::resolve(q, &part, &mut l, &parts);
         let mut sin: Vec<_> = l.sheets.iter().enumerate().flat_map(|(i, h)| h.no_value.iter().map(move |p| (i, p.0, p.1))).collect();
         if !retry.is_empty() {
             sin.extend(recalc::Graph::new(&l).affected(&l, &retry));

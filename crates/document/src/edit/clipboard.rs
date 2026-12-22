@@ -2,9 +2,12 @@
 use super::*;
 use crate::html::{HtmlBlock, HtmlRun};
 
+/// Numbered lists of a pasted page that start again at one.
+const MAX_LISTS: usize = 500;
+
 impl Editor {
     /// Heading style of the document for a level (0 is Heading 1), creating it if there is none.
-    fn heading_style(&mut self, n: u8) -> Option<String> {
+    pub(crate) fn heading_style(&mut self, n: u8) -> Option<String> {
         let name = format!("heading {}", n + 1);
         let styles = self.part_of("styles").and_then(|p| self.q.xml(&p).ok());
         if let Some(e) = &styles {
@@ -27,6 +30,12 @@ impl Editor {
                 if on {
                     f.push(x);
                 }
+            }
+            if t.raised != 0 {
+                f.push(CharFormat::Position(t.raised));
+            }
+            if t.code {
+                f.push(CharFormat::Font("Courier New".into()));
             }
             if t.link.is_some() {
                 f.extend([CharFormat::Color(Some(0x0563C1)), CharFormat::Underline(true)]);
@@ -69,7 +78,8 @@ impl Editor {
             b
         });
         let mut titles: [Option<String>; 3] = Default::default();
-        let mut lists: [Option<i64>; 2] = [None, None];
+        let mut lists: HashMap<_, Option<i64>> = HashMap::new();
+        let mut last = None;
         let mut elems = vec![];
         for b in &v {
             match b {
@@ -86,13 +96,17 @@ impl Editor {
                             q.children.push(Child::E(s));
                         }
                     }
-                    if let Some(num) = list {
-                        let k = *num as usize;
-                        if lists[k].is_none() {
-                            lists[k] = self.list(*num, None).ok();
+                    if let Some(l) = list {
+                        // Bullets are all one list; each numbered list starts again.
+                        let k = (l.numbered, if l.numbered { l.index } else { 0 });
+                        if !lists.contains_key(&k) {
+                            // Each one is a definition of the document: past many, the last one goes on.
+                            let n = if l.numbered && lists.len() >= MAX_LISTS { last } else { self.list(l.numbered, None).ok() };
+                            last = if l.numbered { n } else { last };
+                            lists.insert(k, n);
                         }
-                        if let Some(n) = lists[k] {
-                            let x = self.xml(&format!("<w:numPr><w:ilvl w:val=\"0\"/><w:numId w:val=\"{n}\"/></w:numPr>"));
+                        if let Some(Some(n)) = lists.get(&k) {
+                            let x = self.xml(&format!("<w:numPr><w:ilvl w:val=\"{}\"/><w:numId w:val=\"{n}\"/></w:numPr>", l.level));
                             insert(&mut q, x, PPR_ORDER);
                         }
                     }

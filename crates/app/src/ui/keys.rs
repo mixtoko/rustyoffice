@@ -6,7 +6,7 @@
 use super::*;
 use super::dialog::{Act, Content, Control, Dialog, Open};
 use super::writer::Extra;
-use super::writer_layout::Am;
+use super::writer_layout::{tools::Tool, Am};
 use super::calc_cells::CellsOp;
 use ::spreadsheet::cells::Side;
 use crate::lang::Lang;
@@ -51,6 +51,11 @@ const SMALL_CAPS: Action = Action::Letters(letters::Op::SmallCaps);
 const fn heading(n: u8) -> Action {
     Action::Keys(Do::Heading(n))
 }
+
+/// Excel's, in sheets: each only where the language leaves its key free, so that none takes
+/// a key from LibreOffice's.
+pub(super) const TABLE: Action = Action::Data(data::DataAction::Tool(data_tools::Tool::Table(0)));
+const TABLES: &[Entry] = &[Entry(Sheet, "Ctrl+T", TABLE, "Tabla"), Entry(Sheet, "Ctrl+L", TABLE, "Tabla"), Entry(Sheet, "Ctrl+Alt+T", TABLE, "Tabla")];
 
 /// Spanish as this program has always had it, plus what was missing.
 const SPANISH: &[Entry] = &[
@@ -123,6 +128,8 @@ const LIBREOFFICE: &[Entry] = &[
     Entry(Writer, "Ctrl+5", heading(5), "Título 5"),
 ];
 const COMMON: &[Entry] = &[
+    Entry(Writer, "Ctrl+Mayús+A", Action::WriterLayout(Am::Direction(false)), "De izquierda a derecha"),
+    Entry(Writer, "Ctrl+Mayús+D", Action::WriterLayout(Am::Direction(true)), "De derecha a izquierda"),
     Entry(All, "Ctrl+Mayús+N", Action::NewCustom, "Nuevo"),
     Entry(All, "Ctrl+O", Action::Open, "Abrir"),
     Entry(All, "Ctrl+Mayús+S", Action::SaveAs, "Guardar como"),
@@ -154,6 +161,8 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+D", DOUBLE, "Subrayado doble"),
     Entry(Letters, "Ctrl+Mayús+P", SUPER, "Superíndice"),
     Entry(Letters, "Ctrl+Mayús+B", SUB, "Subíndice"),
+    Entry(Sheet, "Ctrl+Mayús+P", SUPER, "Superíndice"),
+    Entry(Sheet, "Ctrl+Mayús+B", SUB, "Subíndice"),
     Entry(Letters, "Ctrl+Mayús+K", SMALL_CAPS, "Versalitas"),
     Entry(Letters, "Mayús+F3", Action::Letters(letters::Op::Case(None)), "Cambiar mayúsculas y minúsculas"),
     Entry(All, "Ctrl+[", Action::Size(-1), "Letra más pequeña"),
@@ -180,6 +189,9 @@ const COMMON: &[Entry] = &[
     Entry(Writer, "Ctrl+Alt+F", Action::Writer(Extra::Note(false)), "Nota al pie"),
     Entry(Writer, "Ctrl+Alt+D", Action::Writer(Extra::Note(true)), "Nota al final"),
     Entry(Writer, "Ctrl+Mayús+C", Action::Writer(Extra::Track), "Control de cambios"),
+    Entry(Writer, "Ctrl+Alt+Arriba", Action::WriterLayout(Am::Tool(Tool::Move(true))), "Subir el párrafo"),
+    Entry(Writer, "Ctrl+Alt+Abajo", Action::WriterLayout(Am::Tool(Tool::Move(false))), "Bajar el párrafo"),
+    Entry(Writer, "Ctrl+G", Action::WriterLayout(Am::Tool(Tool::GoToPage)), "Ir a la página"),
     Entry(Writer, "Mayús+Intro", ELSEWHERE, "Salto de línea"),
     Entry(Writer, "Ctrl+Intro", Action::PageBreak, "Salto de página"),
     Entry(Writer, "Ctrl+Mayús+Intro", Action::Writer(Extra::ColumnBreak), "Salto de columna"),
@@ -202,6 +214,7 @@ const COMMON: &[Entry] = &[
     Entry(Sheet, "Mayús+Espacio", ELSEWHERE, "Seleccionar la fila"),
     Entry(Sheet, "Ctrl+*", ELSEWHERE, "Seleccionar los datos de alrededor"),
     Entry(Sheet, "Ctrl+`", calc_cells::order(CellsOp::Formulas), "Mostrar las fórmulas"),
+    Entry(Sheet, "Ctrl+F8", ELSEWHERE, "Destacar valores"),
     Entry(Sheet, "F9", ELSEWHERE, "Volver a calcular"),
     Entry(Sheet, "Mayús+F9", ELSEWHERE, "Rastrear precedentes"),
     Entry(Sheet, "Mayús+F5", ELSEWHERE, "Rastrear dependientes"),
@@ -220,6 +233,8 @@ const COMMON: &[Entry] = &[
     Entry(Slides, "Ctrl+D", ELSEWHERE, "Duplicar"),
     Entry(Slides, "F4", ELSEWHERE, "Posición y tamaño"),
     Entry(Slides, "F8", ELSEWHERE, "Editar puntos"),
+    Entry(Slides, "F3", ELSEWHERE, "Entrar en el grupo"),
+    Entry(Slides, "Ctrl+F3", ELSEWHERE, "Salir del grupo"),
     Entry(Slides, "Ctrl+Mayús+RePág", ELSEWHERE, "Adelante un puesto"),
     Entry(Slides, "Ctrl+Mayús+AvPág", ELSEWHERE, "Atrás un puesto"),
     Entry(Slides, "Ctrl+Alt+C", ELSEWHERE, "Comentario"),
@@ -229,6 +244,21 @@ const COMMON: &[Entry] = &[
 ];
 
 /// If a combination, as the table writes it, is this one.
+/// The tables of a language, first the one that wins.
+fn lists(l: Lang, libreoffice: bool) -> [&'static [Entry]; 4] {
+    match l {
+        Lang::Es if libreoffice => [SPANISH_LIBREOFFICE, LIBREOFFICE, &[], COMMON],
+        Lang::Es => [SPANISH, &[], &[], COMMON],
+        Lang::Fr => [FRENCH, ENGLISH, LIBREOFFICE, COMMON],
+        Lang::De => [GERMAN, ENGLISH, LIBREOFFICE, COMMON],
+        _ => [ENGLISH, LIBREOFFICE, &[], COMMON],
+    }
+}
+/// Those of a language and, after them, the ones of tables whose keys it does not use anywhere.
+fn with_tables(v: [&'static [Entry]; 4]) -> impl Iterator<Item = &'static Entry> {
+    let free = move |e: &&Entry| !v.iter().any(|t| t.iter().any(|x| x.1 == e.1));
+    v.into_iter().flatten().chain(TABLES.iter().filter(free))
+}
 fn is(s: &str, k: Key, m: Mods) -> bool {
     let (mut ctrl, mut shift, mut alt, mut key) = (false, false, false, "");
     // The last one can be `+` itself.
@@ -257,6 +287,8 @@ fn is(s: &str, k: Key, m: Mods) -> bool {
         Key::Esc => key == "Esc",
         Key::PageDown => key == "AvPág",
         Key::PageUp => key == "RePág",
+        Key::Up => key == "Arriba",
+        Key::Down => key == "Abajo",
         Key::F2 => key == "F2",
         Key::F3 => key == "F3",
         Key::F4 => key == "F4",
@@ -293,14 +325,13 @@ impl App {
     }
     /// The shortcuts that work now; if two share a combination, the first one has it.
     fn shortcuts(&self) -> impl Iterator<Item = &'static Entry> + '_ {
-        let v: [&'static [Entry]; 4] = match crate::lang::lang() {
-            Lang::Es if self.libreoffice_keys() => [SPANISH_LIBREOFFICE, LIBREOFFICE, &[], COMMON],
-            Lang::Es => [SPANISH, &[], &[], COMMON],
-            Lang::Fr => [FRENCH, ENGLISH, LIBREOFFICE, COMMON],
-            Lang::De => [GERMAN, ENGLISH, LIBREOFFICE, COMMON],
-            _ => [ENGLISH, LIBREOFFICE, &[], COMMON],
-        };
-        v.into_iter().flatten().filter(|e| self.here(e.0))
+        let (l, libre) = (crate::lang::lang(), self.libreoffice_keys());
+        // Which keys of tables are free is worked out once per language.
+        static FREE: std::sync::OnceLock<Vec<Vec<&'static Entry>>> = std::sync::OnceLock::new();
+        let free = FREE.get_or_init(|| Lang::ALL.iter().flat_map(|l| [false, true].map(|b| with_tables(lists(*l, b)).filter(|e| e.2 == TABLE).collect())).collect());
+        let k = Lang::ALL.iter().position(|x| *x == l).unwrap_or(0) * 2 + libre as usize;
+        let tables = free.get(k).map_or(&[][..], |v| &v[..]);
+        lists(l, libre).into_iter().flatten().chain(tables.iter().copied()).filter(|e| self.here(e.0))
     }
     /// What a combination does, if the table sees to it.
     fn bound(&self, k: Key, m: Mods) -> Option<Action> {
@@ -468,11 +499,34 @@ mod tests {
         assert!(is("Ctrl++", Key::Char('+'), CTRL) && is("Ctrl+-", Key::Char('-'), CTRL));
         assert!(is("Mayús+F3", Key::F3, Mods { shift: true, ..Mods::default() }) && !is("F3", Key::F2, Mods::default()));
         // They can all be understood, and in each place each is there once.
-        for v in [SPANISH, SPANISH_LIBREOFFICE, FRENCH, GERMAN, ENGLISH, LIBREOFFICE, COMMON] {
+        for v in [TABLES, SPANISH, SPANISH_LIBREOFFICE, FRENCH, GERMAN, ENGLISH, LIBREOFFICE, COMMON] {
             for (i, e) in v.iter().enumerate() {
                 assert!(!v[..i].iter().any(|x| x.1 == e.1 && (x.0 == e.0 || x.0 == All || e.0 == All) && x.2 != ELSEWHERE && e.2 != ELSEWHERE && (x.0, e.0) != (All, Sheet)), "{} twice", e.1);
             }
         }
+    }
+
+    #[test]
+    fn tables_take_no_key_from_libreoffice() {
+        for l in Lang::ALL {
+            for libre in [false, true] {
+                let before: Vec<&Entry> = lists(l, libre).into_iter().flatten().collect();
+                let after: Vec<&Entry> = with_tables(lists(l, libre)).collect();
+                // Every combination still does what it did, wherever it works.
+                for e in &before {
+                    let first = |v: &[&Entry]| v.iter().find(|x| x.1 == e.1 && (x.0 == e.0 || x.0 == All)).map(|x| (x.2, x.0 as u8));
+                    assert_eq!(first(&after), first(&before), "{l:?} {libre} {}", e.1);
+                }
+                // And tables have a key in every language.
+                assert!(after.iter().any(|x| x.2 == TABLE), "{l:?}");
+            }
+        }
+        let keys = |l: Lang, libre: bool| with_tables(lists(l, libre)).filter(|x| x.2 == TABLE).map(|x| x.1).collect::<Vec<_>>();
+        assert_eq!(keys(Lang::Es, false), ["Ctrl+Alt+T"]);
+        assert_eq!(keys(Lang::Es, true), ["Ctrl+Alt+T"]);
+        assert_eq!(keys(Lang::De, false), ["Ctrl+Alt+T"]);
+        assert_eq!(keys(Lang::En, false), ["Ctrl+T", "Ctrl+Alt+T"]);
+        assert_eq!(keys(Lang::Fr, false), ["Ctrl+T", "Ctrl+Alt+T"]);
     }
 
     #[test]

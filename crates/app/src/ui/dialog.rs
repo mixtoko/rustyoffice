@@ -10,6 +10,8 @@ mod cell;
 mod cells;
 mod conditional;
 mod data;
+mod data_form;
+pub(super) use data::block_of;
 mod format;
 mod function_wizard;
 mod cell_styles;
@@ -87,6 +89,8 @@ pub(super) enum Open {
     Series,
     Sort,
     Duplicates,
+    /// A list, one record at a time.
+    DataForm,
     Columns,
     MoveSheet(u16),
     SheetColor(u16),
@@ -135,6 +139,10 @@ pub(super) enum Control {
     Preview(Box<Preview>),
     /// A shape of the library, in a square of that side.
     Figure { prst: &'static str, side: f32 },
+    /// A style of the Fontwork gallery.
+    Fontwork(u8),
+    /// A table style, and what the table shows of it (`calc_tables`).
+    TableStyle(u8, u8),
     /// Sample of some letters with all their format.
     Sample(Box<super::letters::Letters>),
     /// Marks of the levels of a list: where each starts and its text does, and if it is the one chosen.
@@ -461,14 +469,18 @@ impl App {
                 d.focus = i;
                 let rows = d.what.rows(&d);
                 let ops = rows.iter().flatten().find_map(|c| match c {
-                    Control::Dropdown { id, options, .. } if *id == i => Some(options.clone()),
+                    Control::Dropdown { id, options, selected, .. } if *id == i => Some((options.clone(), *selected)),
                     _ => None,
                 });
-                if let (Some(v), Some(c)) = (ops, d.bboxes.get(&i).copied()) {
+                if let (Some((v, now)), Some(c)) = (ops, d.bboxes.get(&i).copied()) {
                     let v = v.into_iter().enumerate().map(|(k, s)| op(s, "", Action::Dialog(Act::Choose(i, k as u16)))).collect();
                     self.dialog = Some(d);
                     let (x, y) = (c[0], c[1] + c[3] + 1.);
                     self.open_menu(x, y, v);
+                    // The keyboard starts on what is chosen now.
+                    if let Some(m) = &mut self.menu {
+                        m.which = Some(now);
+                    }
                     return;
                 }
             }
@@ -598,6 +610,7 @@ impl App {
             Control::List { rows, .. } => *rows as f32 * 22. + 4.,
             Control::Preview(m) => m.height,
             Control::Figure { side, .. } => *side,
+            Control::Fontwork(_) | Control::TableStyle(..) => 9. * 22. + 4.,
             Control::Sample(_) => 64.,
             Control::Marks(v) => v.len() as f32 * 16. + 8.,
             Control::Lines { rows, .. } => *rows as f32 * LINE + 8.,
@@ -879,6 +892,14 @@ impl App {
             Control::Figure { prst, side } => {
                 super::impress::preview_shape(o, prst, [xx + 20., yy + side * 0.2, side - 40., side * 0.6], 0xBFD5EE, t.text);
                 side + 8.
+            }
+            Control::Fontwork(k) => {
+                self.paint_fontwork_sample(o, k, [xx, yy, 300., 9. * 22. + 4.], t);
+                308.
+            }
+            Control::TableStyle(k, b) => {
+                self.paint_table_style(o, k, b, [xx, yy, 260., 9. * 22. + 4.], t);
+                268.
             }
             Control::Preview(m) => {
                 self.paint_preview(o, [xx, yy, m.width, m.height], &m, t);

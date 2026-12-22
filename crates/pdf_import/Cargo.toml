@@ -1,0 +1,30 @@
+[package]
+name="pdf_import"
+version.workspace=true
+edition.workspace=true
+license.workspace=true
+repository.workspace=true
+description="PDF reader for RustyDraw: pages to an editable ODG drawing"
+# Everything here is written for the suite: the only dependencies are the ones it already has.
+[dependencies]
+memchr="2"
+encryption.workspace=true
+fontfile.workspace=true
+# Its operations with shapes, for the clipping paths.
+presentation.workspace=true
+# JPEG pictures that have to be cut or have a mask.
+render.workspace=true
+# Fax and JBIG2 pictures of scanned documents: small, no unsafe code, with limits.
+hayro-ccitt={version="0.6",default-features=false}
+hayro-jbig2={version="0.5",default-features=false}
+image={version="0.25",default-features=false}
+zip.workspace=true
+flate2={version="1",default-features=false,features=["zlib-rs"]}
+[dev-dependencies]
+swash="0.2.11"
+testdir.workspace=true
+pdf.workspace=true
+odf.workspace=true
+document.workspace=true
+layout.workspace=true
+ooxml.workspace=true

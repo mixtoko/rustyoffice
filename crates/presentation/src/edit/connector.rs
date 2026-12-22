@@ -86,7 +86,7 @@ impl Editor {
     /// Kind of a connector or line shape, if it is one.
     pub fn tipo_conector(&mut self, i: usize, id: u32) -> Option<ConnectorKind> {
         let x = self.xml(i).ok()?;
-        let e = tree_of(&x.0.root)?.elems().find(|e| e.id == id)?;
+        let e = scoped(&x.0)?.elems().find(|e| e.id == id)?;
         if !e.is("cxnSp") {
             return None;
         }
@@ -135,7 +135,7 @@ mod tests {
     }
     fn preset(e: &mut Editor, id: u32) -> String {
         let x = e.xml(0).unwrap();
-        preset_of(tree_of(&x.0.root).unwrap().elems().find(|f| f.id == id).unwrap()).unwrap()
+        preset_of(scoped(&x.0).unwrap().elems().find(|f| f.id == id).unwrap()).unwrap()
     }
 
     #[test]

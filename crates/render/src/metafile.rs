@@ -10,6 +10,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 mod bitmap;
+pub use bitmap::png as png_of;
 mod emf;
 mod play;
 mod plus;
@@ -161,6 +162,16 @@ pub fn fallback(b: &[u8], f: &mut Fonts) -> Option<Vec<u8>> {
     png(b, f, (w * k).ceil().max(1.) as u32, (h * k).ceil().max(1.) as u32, [0.; 4])
 }
 
+/// Any picture that can be shown, as a PNG.
+pub fn any_as_png(b: &[u8]) -> Option<Vec<u8>> {
+    if is_metafile(b) || crate::svg::readable(b) {
+        return fallback(b, &mut Fonts::default());
+    }
+    let im = crate::image_read::decode(b)?.into_rgba8();
+    let (w, h) = im.dimensions();
+    bitmap::png(w, h, im.into_raw(), true)
+}
+
 /// The metafile a command paints.
 fn metafile_of(c: &Command) -> Option<&Arc<Vec<u8>>> {
     let d = match c {
@@ -256,7 +267,7 @@ fn nest(v: Vec<Command>, dx: f32, dy: f32, f: &mut Fonts, o: &mut Vec<Command>) 
                     bitmap(data, clip, m[0].hypot(m[1]), m[2].hypot(m[3]), f);
                 }
             }
-            Command::EndClip => {}
+            Command::EndClip | Command::ScreenOnly(_) => {}
         }
         o.push(c);
     }

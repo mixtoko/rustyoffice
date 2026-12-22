@@ -60,7 +60,7 @@ impl SlidesView {
         // Not beyond the slide.
         let (x0, y0) = (x.max(0.), y.max(0.));
         let area = [x0, y0, (x + w).min(h.page.width) - x0, (y + hh).min(h.page.height) - y0];
-        (area[2] > 0. && area[3] > 0.).then_some(Picture { commands, area })
+        (area[2] > 0. && area[3] > 0.).then_some(Picture { commands, area, ppi: 72. })
     }
 }
 
@@ -89,7 +89,7 @@ impl App {
         commands.extend(p.commands.iter().cloned());
         // As slides for another window of ours, and the picture for everything else.
         let slides = self.slides_out();
-        let picture = Arc::new(Picture { commands, area }) as Arc<dyn Render>;
+        let picture = Arc::new(Picture { commands, area, ppi: 72. }) as Arc<dyn Render>;
         self.outgoing = Some(match slides {
             Some(b) => Arc::new(Both(Arc::new(Ready(clip::SHAPES, Arc::new(b))), picture)),
             None => picture,
@@ -165,6 +165,40 @@ mod tests {
         a.app.paste_from(&mut Memory(Some(o)));
         a.paint();
         assert_eq!(shapes(&mut a), before + 1);
+    }
+
+    #[test]
+    fn shapes_with_text_go_into_a_document_as_a_picture() {
+        let mut a = deck();
+        a.app.impress_op(Op::Shape(0));
+        a.paint();
+        let mut o = copy(&mut a);
+        // As when there is something written in it.
+        Arc::get_mut(&mut o).unwrap().text = "Sales".into();
+        let mut b = Bench::new();
+        b.app.make(Action::NewDocument);
+        b.paint();
+        b.app.paste_from(&mut Memory(Some(o)));
+        b.paint();
+        let bytes = b.app.tabs[b.app.current].bytes().unwrap();
+        assert!(String::from_utf8_lossy(&bytes).contains("media/"));
+    }
+
+    #[test]
+    fn everything_is_chosen_in_a_file_just_opened() {
+        let mut a = deck();
+        a.app.impress_op(Op::Shape(0));
+        a.paint();
+        let n = shapes(&mut a);
+        let bytes = a.app.tabs[a.app.current].bytes().unwrap();
+        let t = testdir::TempDir::new("choose-all");
+        std::fs::write(t.join("a.pptx"), bytes).unwrap();
+        let mut b = Bench::new();
+        b.app.open(t.join("a.pptx"));
+        b.wait();
+        b.paint();
+        b.app.make(Action::All);
+        assert_eq!(b.app.slides().unwrap().sel.len(), n);
     }
 
     #[test]

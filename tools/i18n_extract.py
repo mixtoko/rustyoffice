@@ -8,7 +8,9 @@ Then checks every other language table (crates/app/i18n/<lang>.tsv, same
 format, translating the Spanish keys of en.tsv): missing and extra keys,
 placeholders and spaces that differ. A table named like `pt-BR.tsv` is a
 regional overlay of `pt.tsv`: it only holds the lines that differ, so it is
-never short of keys.
+never short of keys. The help of the spreadsheet functions
+(crates/spreadsheet/src/help/<lang>.txt) is checked against the catalogue too:
+functions without help or with other arguments.
 
 Usage:
   tools/i18n_extract.py            missing entries, ready to paste into en.tsv,
@@ -43,7 +45,8 @@ NO_UI = {'println', 'eprintln', 'print', 'eprint', 'panic', 'assert', 'assert_eq
 SI_UI = {'tr', 'trf'}
 # Warnings and errors the other crates write in Spanish: `lang::message` translates them.
 DIR_MOTORES = os.path.join(DIR_TABLAS, 'engine')
-SIN_MENSAJES = ('app', 'fuzz', 'testdir')
+# `signatures` only writes developer errors: the app says what failed in its own words.
+SIN_MENSAJES = ('app', 'fuzz', 'testdir', 'signatures')
 FRASE = re.compile(r'[áéíóúñ¿¡«]|\b(el|la|los|las|un|una|no|de|del|se|es|hay|que|con|en|para)\b')
 
 # Key combinations: `lang::shortcut` translates them key by key (`tecla::Mayús`).
@@ -300,6 +303,47 @@ def revisar_idioma(codigo, ruta, claves_en):
     return mal
 
 
+# Help of the RustyCalc functions: `ENGLISH|arguments|help`, one line per function in the order of en.txt.
+DIR_AYUDA = os.path.join(RAIZ, 'crates/spreadsheet/src/help')
+
+
+def forma(argumentos):
+    """Shape of an argument list: optional or not, where it repeats and the number each one ends in."""
+    return [(a.startswith('['), a == '…', re.search(r'\d*$', a.strip('[]')).group()) for a in argumentos.split(';')] if argumentos else []
+
+
+def revisar_ayuda():
+    """Problems of the function help tables: list of (language, function, problem)."""
+    mal = []
+
+    def lee(codigo):
+        r = {}
+        for l in open(os.path.join(DIR_AYUDA, codigo + '.txt'), encoding='utf-8'):
+            l = l.rstrip('\n')
+            if not l or l.startswith('#'):
+                continue
+            c = l.split('|')
+            if len(c) != 3 or not c[2].strip():
+                mal.append((codigo, c[0], 'needs arguments and help'))
+            elif c[0] in r:
+                mal.append((codigo, c[0], 'duplicate'))
+            else:
+                r[c[0]] = (c[1], c[2])
+        return r
+    en = lee('en')
+    # The catalogue has the Spanish texts and says which functions there are.
+    fuente = open(os.path.join(RAIZ, 'crates/spreadsheet/src/catalog.rs'), encoding='utf-8').read()
+    lineas = fuente.split('const TABLE: &str = "\\\n', 1)[1].split('";\n', 1)[0].split('\n')
+    es = {c[0]: (c[7], c[8]) for c in (l.split('|') for l in lineas)}
+    tablas = {f[:-4]: lee(f[:-4]) for f in sorted(os.listdir(DIR_AYUDA)) if f.endswith('.txt') and f != 'en.txt'}
+    for codigo, t in [('en', en), *tablas.items()]:
+        mal.extend((codigo, n, 'extra (not in the catalogue)') for n in t if n not in es)
+        if '-' not in codigo:
+            mal.extend((codigo, n, 'missing') for n in es if n not in t)
+        mal.extend((codigo, n, 'arguments differ') for n, (a, _) in t.items() if n in es and forma(a) != forma(es[n][0]))
+    return mal, len(es), 1 + len(tablas)
+
+
 def leer_ignorar():
     if not os.path.exists(IGNORAR):
         return set()
@@ -348,6 +392,10 @@ def main():
             for es, problema in mal:
                 print(f'engine/{f[:-4]}\t{es}\t# {problema}')
             print(f'# engine/{f[:-4]}: {len(mal)} problems', file=sys.stderr)
+    mal, funciones, tablas = revisar_ayuda()
+    for codigo, funcion, problema in mal:
+        print(f'help/{codigo}\t{funcion}\t# {problema}')
+    print(f'# function help: {len(mal)} problems; {funciones} functions, {tablas} tables', file=sys.stderr)
     claves_en = {es for es, _, _ in lineas_tabla(TABLA)}
     for codigo, ruta in otros_idiomas():
         mal = revisar_idioma(codigo, ruta, claves_en)

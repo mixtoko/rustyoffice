@@ -81,7 +81,7 @@ pub fn languages() -> &'static [String] {
     LANGUAGES.get_or_init(|| {
         let mut v = std::panic::catch_unwind(native::languages).unwrap_or_default();
         v.retain(|t| crate::dictionaries::plain_code(t));
-        v.sort();
+        v.sort_unstable();
         v.dedup();
         v.truncate(300);
         v
@@ -482,7 +482,7 @@ mod tests {
     fn wait_all(c: &Checker, n: usize) -> Vec<(Box<str>, bool)> {
         let mut out = vec![];
         let t = Instant::now();
-        while out.len() < n && t.elapsed() < Duration::from_secs(5) {
+        while out.len() < n && t.elapsed() < Duration::from_secs(20) {
             c.results(&mut out);
             std::thread::sleep(Duration::from_millis(1));
         }

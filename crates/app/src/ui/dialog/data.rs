@@ -52,6 +52,11 @@ fn has_header(h: &Sheet, r: Range) -> bool {
     let text = |f: u32, c: u32| h.cell(f, c).is_some_and(|x| matches!(x.kind, CellKind::SharedStr | CellKind::Inline));
     r.f1 > r.f0 && (r.c0..=r.c1).all(|c| text(r.f0, c)) && (r.c0..=r.c1).any(|c| !text(r.f0 + 1, c))
 }
+/// The data a command works on, and whether its first row has titles.
+pub(in super::super) fn block_of(h: &Sheet, r: Range, a: (u32, u32)) -> (Range, bool) {
+    let r = data_range(h, r, a);
+    (r, has_header(h, r))
+}
 fn column_names(l: &::spreadsheet::Workbook, h: &Sheet, r: Range, header: bool) -> Vec<String> {
     (r.c0..=r.c1)
         .take(MAX_COLUMNS)
@@ -82,10 +87,14 @@ impl App {
         let i16 = i.min(u16::MAX as usize) as u16;
         let opener = |a: Open| Action::Dialog(Act::Open(a));
         let cmd = |a: SheetOp| Action::Dialog(Act::DoSheet(a));
+        v.extend(super::super::sheet_group::options(vh.workbook.sheets.iter().filter(|h| !h.hidden).count(), vh.grouped()));
+        v.push(op("Insertar hojas de un archivo…", "", super::super::calc_more::order(super::super::calc_more::More::FromFile)));
         v.extend([op("Mover o copiar…", "", opener(Open::MoveSheet(i16))), op("Color de pestaña…", "", opener(Open::SheetColor(i16))), op("Ocultar hoja", "", cmd(SheetOp::Hide(i16)))]);
         if hidden_items {
             v.push(op("Mostrar hojas ocultas…", "", opener(Open::ShowSheets)));
         }
+        let rtl = self.sheet_view().is_some_and(|v| v.rtl());
+        v.push(super::super::calc_cells::rtl_entry(rtl));
         v.extend(self.protect_option(Some(i)));
     }
     /// Entries of the «Datos» menu that belong to this module.
@@ -93,12 +102,15 @@ impl App {
         let opener = |a: Open| Action::Dialog(Act::Open(a));
         let cmd = |a: SheetOp| Action::Dialog(Act::DoSheet(a));
         let area = self.sheet_view().is_some_and(|v| !v.workbook.print_area(v.idx).0.is_empty());
+        let filtered = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| h.filter.is_some());
         v.extend([
             rule(),
             op("Ordenar…", "", opener(Open::Sort)),
             op("Rellenar serie…", "", opener(Open::Series)),
+            op("Formulario…", "", opener(Open::DataForm)),
             op("Quitar duplicados…", "", opener(Open::Duplicates)),
             op("Texto en columnas…", "", opener(Open::Columns)),
+            op(if filtered { "Quitar el filtro" } else { "Filtrar" }, "Ctrl+Mayús+L", Action::Filter),
             op("Filtro estándar…", "", opener(Open::Standard(u16::MAX))),
             op("Gestionar nombres…", "Ctrl+F3", opener(Open::Names)),
             op("Insertar imagen…", "", Action::Image),
@@ -166,6 +178,15 @@ impl App {
                 let rows = [sort_dialog::row_names(l, &h, r, false), sort_dialog::row_names(l, &h, r, true)];
                 let d = Sort { sheet, range: r, header, names: [column_names(l, &h, r, false), column_names(l, &h, r, true)], keys: [(col + 1, false), (0, false), (0, false)], options: Default::default(), rows };
                 (Box::new(d), vec![], 10)
+            }
+            Open::DataForm => {
+                let r = data_range(&h, r, cell);
+                if (r.c0..=r.c1).all(|c| h.cell(r.f0, c).is_none_or(|x| x.kind == CellKind::Blank)) {
+                    return self.warn("Ponte en una lista con títulos en la primera fila");
+                }
+                let d = super::data_form::DataForm::new(l, &h, sheet, r, cell.0);
+                let (fields, first) = (d.fields(), d.first());
+                (Box::new(d), fields, first)
             }
             Open::Duplicates => {
                 let r = data_range(&h, r, cell);
@@ -518,7 +539,7 @@ impl Content for MoveSheet {
                 app.edit(|e, v| e.move_sheet(&mut v.workbook, k, a)).ok_or_else(|| conditional::note(app))?;
             }
             if lost {
-                app.notify("La copia no lleva gráficos, imágenes, comentarios ni tablas");
+                app.notify("La copia no lleva las tablas, las segmentaciones ni los controles");
             }
             a
         } else {

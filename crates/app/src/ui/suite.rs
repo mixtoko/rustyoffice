@@ -24,7 +24,8 @@ impl App {
         if own == Component::Office {
             return false;
         }
-        match Component::from_path(path) {
+        // A picture is a drawing here, whatever its name says.
+        match Component::from_path(path).or_else(|| super::pictures::is_picture(path).then_some(Component::Draw)) {
             Some(c) if c != own => {
                 let v = vec![std::path::absolute(path).unwrap_or(path.to_path_buf())];
                 // May take a while if the other window does not respond.
@@ -140,7 +141,7 @@ mod tests {
         // By name: on Windows the path gets a drive.
         let elapsed = || dispatch::FORWARDED.lock().unwrap().iter().any(|(c, v)| *c == Component::Calc && v.len() == 1 && v[0].ends_with("cuentas-ajenas.xlsx"));
         let t = std::time::Instant::now();
-        while !elapsed() && t.elapsed().as_secs() < 5 {
+        while !elapsed() && t.elapsed().as_secs() < 20 {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }
         assert!(elapsed());

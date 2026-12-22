@@ -1,0 +1,227 @@
+//! Pictures, charts, tables and media put on a slide take the place of an empty content
+//! placeholder, instead of covering the title and leaving its hint underneath.
+use super::*;
+
+/// How what is inserted fits in the placeholder.
+#[derive(Clone, Copy)]
+pub(in crate::ui) enum Fit {
+    /// Whole and in proportion, no larger than its own size in points.
+    Natural(f32, f32),
+    /// As wide as it and this tall, from the top.
+    Width(f32),
+    /// All of it.
+    Fill,
+}
+impl Fit {
+    /// A picture of this size in pixels.
+    pub fn pixels(w: u32, h: u32) -> Fit {
+        Fit::Natural(w.max(1) as f32 * 0.75, h.max(1) as f32 * 0.75)
+    }
+}
+
+/// A placeholder that shows its hint.
+fn is_empty(f: &ShapeView) -> bool {
+    f.placeholder.is_some() && !f.track.is_empty()
+}
+/// Those of the date, the footer and the slide number are not filled in by hand.
+fn is_text(f: &ShapeView) -> bool {
+    f.text.is_some() && f.placeholder.as_deref().is_some_and(|k| !matches!(k, "dt" | "ftr" | "sldNum" | "hdr"))
+}
+
+impl SlidesView {
+    /// The empty placeholder that takes an object: the one selected or the first one.
+    fn object_place(&self) -> Option<(u32, [f32; 4])> {
+        if self.in_master() || self.in_group() {
+            return None;
+        }
+        let takes = |f: &&ShapeView| {
+            let kind = f.placeholder.as_deref().unwrap_or_default();
+            // A `body` can be a line under a picture: only when it is large.
+            is_empty(f) && f.rotation == 0. && (matches!(kind, "obj" | "pic" | "tbl" | "chart" | "media" | "clipArt" | "dgm") || kind == "body" && f.bbox[3] > 150.)
+        };
+        let v = self.shapes();
+        v.iter().filter(takes).find(|f| self.sel.contains(&f.id)).or_else(|| v.iter().find(takes)).map(|f| (f.id, f.bbox))
+    }
+    /// Inserts what `put` makes, in an empty placeholder if there is one, as one step to undo, and selects it.
+    pub(in crate::ui) fn insert_object(&mut self, f: &mut Fonts, fit: Fit, put: impl FnOnce(&mut Editor, usize, &mut Fonts) -> Result<u32, String>) -> Result<u32, String> {
+        self.leave_text();
+        self.ensure(f);
+        let (place, i) = (self.object_place(), self.current);
+        let e = self.editor.as_mut().ok_or("no se puede editar")?;
+        let id = e.group(|e| {
+            let id = put(e, i, f)?;
+            let Some((old, [x, y, w, h])) = place else { return Ok(id) };
+            let c = match fit {
+                Fit::Natural(a, b) => {
+                    let k = (w / a).min(h / b).min(1.);
+                    [x + (w - a * k) / 2., y + (h - b * k) / 2., a * k, b * k]
+                }
+                Fit::Width(h) => [x, y, w, h],
+                Fit::Fill => [x, y, w, h],
+            };
+            e.set_boxes(i, &[(id, c)])?;
+            e.delete_shapes(i, &[old])?;
+            Ok(id)
+        })?;
+        self.sel = vec![id];
+        Ok(id)
+    }
+}
+
+impl App {
+    /// Ctrl+Enter, as in Impress: the next text of the slide or, after the last one, a new slide.
+    pub(super) fn next_text(&mut self) {
+        if self.prepare_slides().is_err() {
+            return;
+        }
+        let f = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        v.ensure(f);
+        let texts: Vec<u32> = v.shapes().iter().filter(|f| is_text(f)).map(|f| f.id).collect();
+        let now = v.text.as_ref().map(|t| t.shape).or(v.sel.last().copied());
+        let next = match now {
+            Some(id) => texts.iter().position(|t| *t == id).and_then(|k| texts.get(k + 1)),
+            None => texts.first(),
+        };
+        match next.copied() {
+            Some(id) => self.type_in(id),
+            None if v.in_master() => {}
+            None => {
+                let d = self.next_layout();
+                self.impress_op(Op::New(d));
+            }
+        }
+    }
+    /// Starts typing at the end of a shape, or in the first cell of a table.
+    pub(super) fn type_in(&mut self, id: u32) {
+        let f = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        v.ensure(f);
+        v.leave_text();
+        let i = v.current;
+        let Some(tv) = v.shape(id).and_then(|f| f.text.clone().or_else(|| f.cells.first().map(|c| c.text.clone()))) else { return };
+        let end = v.editor.as_mut().map(|e| e.text_end(i, tv.body)).unwrap_or_default();
+        v.write_to(id, None, end);
+    }
+    /// Typing with nothing selected goes to the first empty text of the slide, if there is one.
+    pub(super) fn type_in_empty(&mut self) -> bool {
+        if self.prepare_slides().is_err() {
+            return false;
+        }
+        let f = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
+        v.ensure(f);
+        let Some(id) = v.shapes().iter().find(|f| is_empty(f) && is_text(f)).map(|f| f.id).filter(|_| !v.in_master()) else { return false };
+        self.type_in(id);
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ui::tests::Bench;
+
+    fn deck() -> Bench {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.app.prepare_slides().unwrap();
+        b.app.impress_op(Op::New(1));
+        b.paint();
+        b
+    }
+    fn key(b: &mut Bench, k: Key, ctrl: bool, shift: bool) {
+        b.app.key(k, Mods { ctrl, shift, alt: false }, None);
+        b.paint();
+    }
+    fn write(b: &mut Bench, s: &str) {
+        s.chars().for_each(|c| drop(b.app.key(Key::Char(c.to_ascii_lowercase()), Mods::default(), Some(&c.to_string()))));
+        b.paint();
+    }
+    fn v(b: &mut Bench) -> &mut SlidesView {
+        b.app.slides().unwrap()
+    }
+    fn said(b: &mut Bench) -> Vec<String> {
+        v(b).shapes().iter().map(|f| f.text.iter().chain(f.cells.iter().map(|c| &c.text)).flat_map(|t| &t.checkpoints).map(|h| h.log.to_string()).collect::<Vec<_>>().join("|")).collect()
+    }
+
+    #[test]
+    fn objects_take_the_empty_placeholder() {
+        let mut b = deck();
+        let place = v(&mut b).shapes()[1].bbox;
+        b.app.make(Action::Table(3, 2));
+        b.paint();
+        let f = v(&mut b).shapes().last().unwrap().clone();
+        assert_eq!(v(&mut b).shapes().len(), 2, "the title and the table");
+        assert!((f.bbox[0] - place[0]).abs() < 0.1 && (f.bbox[2] - place[2]).abs() < 0.1 && (f.bbox[1] - place[1]).abs() < 0.1, "{:?} {place:?}", f.bbox);
+        // What is typed goes to its first cell.
+        write(&mut b, "Zona");
+        key(&mut b, Key::Tab, false, false);
+        write(&mut b, "Total");
+        let s = said(&mut b);
+        assert!(s[1].contains("Zona") && s[1].contains("Total"), "{s:?}");
+        // A word of a cell is found again from where it is drawn, as spelling needs.
+        let f = &mut b.app.fonts;
+        let Some(View::Slides(w)) = b.app.tabs.get_mut(b.app.current).map(|p| &mut p.view) else { panic!() };
+        let page = w.edited_page(f).unwrap();
+        let q = page.texts.iter().position(|t| t.shape.text.contains("Total")).unwrap();
+        let word = crate::word_view::spelling::Misspelling { a: (q, 0), b: (q, 5), word: "Total".into(), lang: "es-ES".into() };
+        let (id, body, from, to) = w.locate(&word, f).expect("in the cell");
+        let cell = &w.shape(id).unwrap().cells[1];
+        assert_eq!((cell.text.body, from.i, to.i), (body, 0, 5));
+        // Without an empty one, in the middle as always.
+        key(&mut b, Key::Esc, false, false);
+        b.app.with_slides(|v, f| v.insert_object(f, Fit::Fill, |e, i, _| e.insert_shape(i, 0, [10., 20., 30., 40.]))).unwrap();
+        b.paint();
+        assert_eq!(v(&mut b).shapes().last().unwrap().bbox, [10., 20., 30., 40.]);
+        // One step to undo.
+        let mut b = deck();
+        b.app.with_slides(|v, f| v.insert_object(f, Fit::Natural(400., 10.), |e, i, _| e.insert_shape(i, 0, [0., 0., 30., 40.]))).unwrap();
+        b.paint();
+        let c = v(&mut b).shapes()[1].bbox;
+        assert_eq!([c[2], c[3]], [400., 10.]);
+        key(&mut b, Key::Char('z'), true, false);
+        assert_eq!(v(&mut b).shapes()[1].bbox, place);
+        assert_eq!(v(&mut b).shapes().len(), 2);
+    }
+    #[test]
+    fn the_lists_of_fonts_sizes_and_colours_open() {
+        let mut b = deck();
+        let id = v(&mut b).shapes()[0].id;
+        b.app.type_in(id);
+        write(&mut b, "Metas");
+        key(&mut b, Key::Esc, false, false);
+        for a in [Action::FontsMenu, Action::MenuColor(false), Action::MenuColor(true), Action::MenuSize] {
+            b.app.make(a);
+            assert!(b.app.picker.open.is_some(), "{a:?}");
+            if a != Action::MenuSize {
+                b.app.key(Key::Esc, Mods::default(), None);
+            }
+        }
+        write(&mut b, "72");
+        key(&mut b, Key::Enter, false, false);
+        assert_eq!(v(&mut b).appearance().size, 72.);
+    }
+    #[test]
+    fn a_slide_is_written_from_the_keyboard() {
+        let mut b = deck();
+        v(&mut b).sel.clear();
+        write(&mut b, "Metas");
+        key(&mut b, Key::Enter, true, false);
+        write(&mut b, "uno");
+        key(&mut b, Key::Enter, false, true);
+        write(&mut b, "dos");
+        let s = said(&mut b);
+        assert!(s[0].contains("Metas") && s[1].contains("uno") && s[1].contains("dos"), "{s:?}");
+        let paragraphs = v(&mut b).shapes()[1].text.as_ref().unwrap().paragraphs.len();
+        assert_eq!(paragraphs, 1, "Shift+Enter only breaks the line");
+        // After the last text, a slide more; and the pages turn even while writing.
+        let n = v(&mut b).num();
+        key(&mut b, Key::Enter, true, false);
+        assert_eq!((v(&mut b).num(), v(&mut b).current), (n + 1, 2));
+        write(&mut b, "x");
+        key(&mut b, Key::PageUp, false, false);
+        assert_eq!(v(&mut b).current, 1);
+        assert!(v(&mut b).text.is_none() && v(&mut b).sel.is_empty());
+    }
+}

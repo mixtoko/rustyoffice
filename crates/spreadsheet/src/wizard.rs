@@ -4,14 +4,15 @@
 use crate::catalog::{self, strip_accents, Function};
 use crate::eval::{Ctx, Value};
 use crate::{functions, Workbook, Range};
-use ooxml::regional::current;
+use ooxml::regional::{current, Language};
 
 /// Longest text the wizard computes: anything bigger is not a hand-typed argument.
 const MAX_FORMULA: usize = 8_192;
 
 /// Functions of a category (`None`: all) whose name contains `search`, or whose help does,
 /// sorted by name as the locale writes it. Names that match come before help that matches.
-pub fn list(category: Option<char>, search: &str) -> Vec<&'static Function> {
+/// The help is searched in the language it is shown in, `l`.
+pub fn list(category: Option<char>, search: &str, l: Language) -> Vec<&'static Function> {
     let q = strip_accents(search.trim());
     // Rank: name starts with it, name contains it, help contains it.
     let mut v: Vec<(u8, String, &'static Function)> = vec![];
@@ -21,7 +22,7 @@ pub fn list(category: Option<char>, search: &str) -> Vec<&'static Function> {
             0
         } else if name.contains(&q) {
             1
-        } else if q.chars().count() >= 3 && strip_accents(f.local_help()).contains(&q) {
+        } else if q.chars().count() >= 3 && strip_accents(f.help_in(l)).contains(&q) {
             2
         } else {
             continue;
@@ -101,10 +102,10 @@ pub fn slots(f: &Function, filled: usize, cap: usize) -> usize {
     n.min(f.max).min(cap)
 }
 
-/// Label of argument `i` (from zero), repeating ones numbered on: `number3`; in English
-/// or in Spanish.
-pub fn arg_label(f: &Function, i: usize, english: bool) -> String {
-    let syntax = if english { f.syntax_at } else { f.syntax };
+/// Label of argument `i` (from zero), repeating ones numbered on: `number3`; named
+/// in the language `l`.
+pub fn arg_label(f: &Function, i: usize, l: Language) -> String {
+    let syntax = f.syntax_in(l);
     let a: Vec<&str> = if syntax.is_empty() { vec![] } else { syntax.split(';').collect() };
     let named: Vec<&str> = a.iter().copied().filter(|x| *x != "…").collect();
     if let Some(x) = named.get(i) {
@@ -184,17 +185,23 @@ mod tests {
     #[test]
     fn lists_by_category_and_search() {
         with_regional(Regional::EsEs, || {
-            let v = list(Some('M'), "");
+            let v = list(Some('M'), "", Language::Es);
             assert!(v.iter().all(|f| f.category == 'M'));
             assert!(v.windows(2).all(|w| strip_accents(w[0].name()) <= strip_accents(w[1].name())));
-            let s = list(None, "suma");
+            let s = list(None, "suma", Language::Es);
             assert_eq!(s.first().map(|f| f.english), Some("SUM"));
             // Accents do not matter, and help text is searched too.
-            assert!(list(None, "busqueda").is_empty() || list(None, "busqueda").iter().all(|f| f.calculable()));
-            assert!(list(None, "año").iter().any(|f| f.english == "YEAR"));
+            assert!(list(None, "busqueda", Language::Es).is_empty() || list(None, "busqueda", Language::Es).iter().all(|f| f.calculable()));
+            assert!(list(None, "año", Language::Es).iter().any(|f| f.english == "YEAR"));
         });
         with_regional(Regional::EnUs, || {
-            assert_eq!(list(None, "vlook").first().map(|f| f.name()), Some("VLOOKUP"));
+            assert_eq!(list(None, "vlook", Language::En).first().map(|f| f.name()), Some("VLOOKUP"));
+        });
+        // Names follow the locale; the help, the language asked for.
+        with_regional(Regional::FrFr, || {
+            assert!(list(None, "ecart type", Language::Fr).iter().any(|f| f.english == "STDEV"));
+            assert!(list(None, "standard deviation", Language::Fr).is_empty());
+            assert!(list(None, "standard deviation", Language::En).iter().any(|f| f.english == "STDEV"));
         });
     }
 
@@ -222,14 +229,15 @@ mod tests {
             let sum = catalog::by_en_name("SUM").unwrap();
             assert_eq!(slots(sum, 0, 30), 2);
             assert_eq!(slots(sum, 4, 30), 5);
-            assert_eq!(arg_label(sum, 0, false), "número1");
-            assert_eq!(arg_label(sum, 3, false), "[número4]");
+            assert_eq!(arg_label(sum, 0, Language::Es), "número1");
+            assert_eq!(arg_label(sum, 3, Language::Es), "[número4]");
             let sumifs = catalog::by_en_name("SUMIFS").unwrap();
-            assert_eq!(arg_label(sumifs, 3, false), "[rango_criterios2]");
-            assert_eq!(arg_label(sumifs, 4, false), "[criterio2]");
+            assert_eq!(arg_label(sumifs, 3, Language::Es), "[rango_criterios2]");
+            assert_eq!(arg_label(sumifs, 4, Language::Es), "[criterio2]");
             let round = catalog::by_en_name("ROUND").unwrap();
             assert_eq!(slots(round, 0, 30), 2);
-            assert_eq!(arg_label(sum, 2, true), "[number3]");
+            assert_eq!(arg_label(sum, 2, Language::En), "[number3]");
+            assert_eq!((arg_label(sum, 0, Language::Fr), arg_label(sumifs, 4, Language::De)), ("nombre1".into(), "[Kriterium2]".into()));
         });
     }
 

@@ -37,7 +37,9 @@ pub fn valid(n: &str) -> R<()> {
 
 /// Names a person defined, for the manager: not Excel's own nor hidden ones.
 pub fn visible(l: &Workbook) -> Vec<&Name> {
-    let mut v: Vec<&Name> = l.names.iter().filter(|n| !n.name.starts_with(OWN) && !n.name.starts_with("_xlfn.")).collect();
+    // Each slicer has a name of its own that says nothing.
+    let slicers: Vec<&str> = l.sheets.iter().flat_map(|h| &h.objects).filter_map(|o| if let crate::Content::Slicer(s) = &o.content { Some(&*s.cache) } else { None }).collect();
+    let mut v: Vec<&Name> = l.names.iter().filter(|n| !(n.formula == "#N/A" && slicers.iter().any(|s| s.eq_ignore_ascii_case(&n.name)))).filter(|n| !n.name.starts_with(OWN) && !n.name.starts_with("_xlfn.")).collect();
     v.sort_by_cached_key(|n| (n.name.to_lowercase(), n.sheet));
     v
 }
@@ -54,8 +56,15 @@ pub fn range_of(l: &Workbook, text: &str, sheet: usize) -> Option<(usize, Range)
     let t = text.trim().trim_start_matches('=');
     match l.name(t, sheet) {
         Some(n) => range_of_ref(l, &n.formula, sheet),
-        None => range_of_ref(l, t, sheet),
+        None => table_range(l, t).or_else(|| range_of_ref(l, t, sheet)),
     }
+}
+/// The data of a table, by its name.
+fn table_range(l: &Workbook, t: &str) -> Option<(usize, Range)> {
+    let (i, k) = l.table_named(t)?;
+    let x = &l.sheets[i].tables[k];
+    let (f0, f1) = x.data()?;
+    Some((i, Range { f0, f1, ..x.range }))
 }
 
 /// Like [`range_of`], for a reference only: names are not looked up.

@@ -6,6 +6,7 @@ use presentation::{ClickAction, JUMPS};
 
 const KIND: u8 = 40;
 const SLIDE: u8 = 41;
+const CHOOSE: u8 = 42;
 pub(in crate::ui) const ADDRESS: u8 = 2;
 /// With more slides than these, their titles are not read to list them.
 const TITLES: usize = 300;
@@ -30,6 +31,7 @@ pub(in crate::ui) fn address(s: &str) -> String {
 enum Kind {
     Nothing,
     Web,
+    File,
     Slide,
     Jump(usize),
 }
@@ -39,22 +41,36 @@ pub(in crate::ui) struct Target {
     kind: usize,
     slide: usize,
     slides: Vec<String>,
+    /// Folder of the document: files are named from it when they can.
+    folder: Option<PathBuf>,
 }
 impl Target {
     /// `nothing`: whether «no action» can be chosen. Returns the address to edit too.
     pub fn new(v: &mut SlidesView, now: Option<&ClickAction>, nothing: bool) -> (Target, String) {
         let mut kinds = if nothing { vec![Kind::Nothing] } else { vec![] };
-        kinds.extend([Kind::Web, Kind::Slide]);
+        kinds.extend([Kind::Web, Kind::File, Kind::Slide]);
         kinds.extend((0..JUMPS.len()).map(Kind::Jump));
         let (kind, slide, address) = match now {
             Some(ClickAction::Web(u)) => (Kind::Web, 0, u.clone()),
+            Some(ClickAction::File(u)) => (Kind::File, 0, u.clone()),
             Some(ClickAction::Slide(k)) => (Kind::Slide, *k, String::new()),
             Some(ClickAction::Jump(k)) => (Kind::Jump(*k), 0, String::new()),
             None => (if nothing { Kind::Nothing } else { Kind::Web }, 0, String::new()),
         };
         let n = v.num();
         let slides = (0..n).map(|i| if n <= TITLES { format!("{}. {}", i + 1, v.title(i)) } else { (i + 1).to_string() }).collect();
-        (Target { kind: kinds.iter().position(|k| *k == kind).unwrap_or(0), kinds, slide, slides }, address)
+        (Target { kind: kinds.iter().position(|k| *k == kind).unwrap_or(0), kinds, slide, slides, folder: None }, address)
+    }
+    /// With the folder of the document in this tab.
+    pub fn beside(mut self, t: Option<&Tab>) -> Target {
+        self.folder = t.filter(|t| !t.path.as_os_str().is_empty()).and_then(|t| std::path::absolute(&t.path).ok()).and_then(|p| p.parent().map(Path::to_path_buf));
+        self
+    }
+    /// The file that was chosen, as the address.
+    pub fn receive(&self, d: &mut Dialog, x: Box<dyn std::any::Any>) {
+        if let Ok(p) = x.downcast::<PathBuf>() {
+            d.set(ADDRESS, &file_address(&p, self.folder.as_deref()));
+        }
     }
     pub fn is_web(&self) -> bool {
         self.kinds[self.kind] == Kind::Web
@@ -64,19 +80,29 @@ impl Target {
         let name = |k: &Kind| match k {
             Kind::Nothing => "Nada",
             Kind::Web => "Página web o correo",
+            Kind::File => "Un archivo",
             Kind::Slide => "Una diapositiva",
             Kind::Jump(j) => JUMPS[*j].1,
         };
         let mut v = vec![vec![tag("Lleva a"), Control::Dropdown { id: KIND, width: 350., options: self.kinds.iter().map(|k| crate::lang::tr(name(k)).to_string()).collect(), selected: self.kind }]];
         match self.kinds[self.kind] {
             Kind::Web => v.push(vec![tag("Dirección"), Control::TextField { id: ADDRESS, width: 350. }]),
+            Kind::File => {
+                v.push(vec![tag("Archivo"), Control::TextField { id: ADDRESS, width: 260. }, Control::Button { id: CHOOSE, text: "Elegir…".into() }]);
+                v.push(vec![Control::Muted("Se pregunta siempre antes de abrirlo".into())]);
+            }
             Kind::Slide => v.push(vec![Control::List { id: SLIDE, width: 440., rows: 8, options: self.slides.clone(), selected: self.slide }]),
             _ => {}
         }
         v
     }
-    pub fn touch(&mut self, a: Act) {
+    pub fn touch(&mut self, app: &mut App, a: Act) {
         match a {
+            Act::Button(CHOOSE) => {
+                if let Some(v) = app.slides() {
+                    v.extra.link_file = true;
+                }
+            }
             Act::Choose(KIND, k) => self.kind = (k as usize).min(self.kinds.len() - 1),
             Act::Choose(SLIDE, k) => self.slide = k as usize,
             _ => {}
@@ -88,6 +114,16 @@ impl Target {
             Kind::Nothing => None,
             Kind::Slide => Some(ClickAction::Slide(self.slide)),
             Kind::Jump(k) => Some(ClickAction::Jump(k)),
+            Kind::File => {
+                let u = d.text(ADDRESS).trim();
+                if u.is_empty() {
+                    return Ok(None);
+                }
+                if !ooxml::is_file_link(u) {
+                    return Err(crate::lang::tr("Eso no es un archivo").to_string());
+                }
+                Some(ClickAction::File(u.to_string()))
+            }
             Kind::Web => {
                 let u = address(d.text(ADDRESS));
                 if u.is_empty() {
@@ -100,6 +136,16 @@ impl Target {
             }
         })
     }
+}
+
+/// The address of a file: from the folder of the document if it is in it, or whole.
+fn file_address(p: &Path, folder: Option<&Path>) -> String {
+    let encode = |s: String| s.replace('%', "%25").replace(' ', "%20").replace('#', "%23").replace('?', "%3F");
+    if let Some(r) = folder.and_then(|f| p.strip_prefix(f).ok()) {
+        return encode(r.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"));
+    }
+    let s = encode(p.to_string_lossy().replace('\\', "/"));
+    format!("file://{}{s}", if s.starts_with('/') { "" } else { "/" })
 }
 
 struct ClickDialog {
@@ -117,6 +163,7 @@ impl App {
         let i = v.current;
         let now = v.editor.as_mut().and_then(|e| e.click_action(i, first));
         let (target, address) = Target::new(v, now.as_ref(), true);
+        let target = target.beside(self.tabs.get(self.current));
         self.open_dialog(Box::new(ClickDialog { ids, target }), vec![(ADDRESS, address)], KIND);
     }
 }
@@ -129,8 +176,11 @@ impl Content for ClickDialog {
         v.push(vec![Control::Muted("Se hace al pulsar el objeto mientras se presenta".into())]);
         v
     }
-    fn touch(&mut self, _: &mut App, _: &mut Dialog, a: Act) {
-        self.target.touch(a);
+    fn touch(&mut self, app: &mut App, _: &mut Dialog, a: Act) {
+        self.target.touch(app, a);
+    }
+    fn receive(&mut self, _: &mut App, d: &mut Dialog, x: Box<dyn std::any::Any>) {
+        self.target.receive(d, x);
     }
     fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
         let c = self.target.value(d)?;
@@ -163,7 +213,7 @@ mod tests {
         b.paint();
         b.app.make(obj(OpO::ClickAction));
         b.paint();
-        b.app.dialog_action(Act::Choose(KIND, 2));
+        b.app.dialog_action(Act::Choose(KIND, 3));
         b.app.dialog_action(Act::Choose(SLIDE, 2));
         b.app.dialog_action(Act::Accept);
         assert!(b.app.dialog.is_none());
@@ -194,5 +244,48 @@ mod tests {
         b.paint();
         assert_eq!(b.app.show_click(200., 300.), Some(WindowCommand::OpenExternal("https://example.org".into())));
         assert_eq!(place(&b), Some(0));
+    }
+    #[test]
+    fn files_are_chosen_and_asked_about() {
+        let t = testdir::TempDir::new("slide-file-link");
+        let mut e = presentation::edit::Editor::blank();
+        let (w, h) = e.sizes();
+        e.insert_shape(0, 0, [0., 0., w, h]).unwrap();
+        std::fs::write(t.join("a.pptx"), e.bytes().unwrap()).unwrap();
+        std::fs::write(t.join("b c.pdf"), b"%PDF").unwrap();
+        let mut b = Bench::new();
+        b.app.open(t.join("a.pptx"));
+        b.wait();
+        b.app.prepare_slides().unwrap();
+        let v = b.app.slides().unwrap();
+        let id = v.editor.as_mut().unwrap().draw(0, &mut Fonts::default()).unwrap().1.last().unwrap().id;
+        v.sel = vec![id];
+        b.app.make(obj(OpO::ClickAction));
+        b.paint();
+        b.app.dialog_action(Act::Choose(KIND, 2));
+        b.app.dialog_action(Act::Button(CHOOSE));
+        let Some(WindowCommand::Files(tab, what @ FilesFor::Link)) = b.app.show_command() else { panic!("asks for a file") };
+        b.app.slides_files(tab, what, vec![t.join("b c.pdf")]);
+        assert_eq!(b.app.dialog.as_ref().unwrap().text(ADDRESS), "b%20c.pdf");
+        b.app.dialog_action(Act::Accept);
+        assert!(b.app.dialog.is_none(), "{:?}", b.app.dialog.as_ref().unwrap().note);
+        assert_eq!(b.app.slides().unwrap().editor.as_mut().unwrap().click_action(0, id), Some(ClickAction::File("b%20c.pdf".into())));
+        // In the show it is asked about too, and saying no leaves everything as it was.
+        for yes in [false, true] {
+            b.app.make(Action::Present);
+            b.paint();
+            b.paint();
+            assert_eq!(b.app.show_click(200., 300.), None);
+            assert!(b.app.show.is_some() && b.app.shared.opened_outside.is_none());
+            b.paint();
+            b.key(if yes { Key::Enter } else { Key::Esc }, false);
+            assert_eq!((b.app.show.is_some(), b.app.shared.opened_outside.is_some()), (true, yes));
+            b.app.end_show();
+        }
+    }
+    #[test]
+    fn addresses_of_files() {
+        let f = |p: &str| file_address(Path::new(p), Some(Path::new("/a/b")));
+        assert_eq!((f("/a/b/c d/x#1.pdf").as_str(), f("/a/x.pdf").as_str()), ("c%20d/x%231.pdf", "file:///a/x.pdf"));
     }
 }

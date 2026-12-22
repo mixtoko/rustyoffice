@@ -4,13 +4,17 @@
 mod catalog;
 #[cfg(any(windows, clip_check))]
 mod font_registry;
+pub mod adjust;
+pub mod bidi;
 pub mod figure;
 pub mod fonts;
+pub mod fontwork;
 pub mod geometry;
 pub mod metafile;
 pub mod svg;
 pub mod charts;
 pub mod canvas;
+pub mod image_read;
 pub mod sprite;
 
 pub use figure::{Figure, Paint, Stroke};
@@ -24,6 +28,25 @@ pub enum Dash {
     Solid,
     Points,
     Dashed,
+    /// Any other: how long each dash and each gap are, in widths of the line.
+    Pattern(&'static [u8]),
+}
+impl Dash {
+    /// By its DrawingML name (`prstDash`).
+    pub fn preset(name: &str) -> Dash {
+        match name {
+            "solid" => Dash::Solid,
+            "dot" | "sysDot" => Dash::Points,
+            "lgDash" => Dash::Pattern(&[8, 3]),
+            "dashDot" => Dash::Pattern(&[4, 3, 1, 3]),
+            "lgDashDot" => Dash::Pattern(&[8, 3, 1, 3]),
+            "lgDashDotDot" => Dash::Pattern(&[8, 3, 1, 3, 1, 3]),
+            "sysDash" => Dash::Pattern(&[3, 1]),
+            "sysDashDot" => Dash::Pattern(&[3, 1, 1, 1]),
+            "sysDashDotDot" => Dash::Pattern(&[3, 1, 1, 1, 1, 1]),
+            _ => Dash::Dashed,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -40,6 +63,20 @@ pub enum Command {
     Image { x: f32, y: f32, w: f32, h: f32, data: Arc<Vec<u8>>, clip: [f32; 4] },
     Clip { x: f32, y: f32, w: f32, h: f32 },
     EndClip,
+    /// Start (true) and end (false) of what is seen on screen but not on paper: see `for_paper`.
+    ScreenOnly(bool),
+}
+
+/// What of some commands goes on paper: without what is only for the screen.
+pub fn for_paper(cmds: &mut Vec<Command>) {
+    let mut hidden = false;
+    cmds.retain(|c| match c {
+        Command::ScreenOnly(on) => {
+            hidden = *on;
+            false
+        }
+        _ => !hidden,
+    });
 }
 
 pub fn frame(x: f32, y: f32, w: f32, h: f32, thickness: f32, color: Color) -> [Command; 4] {
@@ -69,7 +106,7 @@ pub fn translate(o: &mut Command, dx: f32, dy: f32) {
             p.1 += dy;
         }),
         Command::Figure(g) => g.transform(&|p| (p.0 + dx, p.1 + dy)),
-        Command::EndClip => {}
+        Command::EndClip | Command::ScreenOnly(_) => {}
     }
 }
 

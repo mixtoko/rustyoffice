@@ -22,7 +22,7 @@ fi
 apk add --no-cache -q build-base pkgconf fontconfig-dev wayland-dev libxkbcommon-dev abuild
 cd /src
 # Linked to the system's musl: a static program could not load the window libraries.
-RUSTYOFFICE_VERSION=$V CARGO_TARGET_DIR=/target RUSTFLAGS="-C target-feature=-crt-static" cargo build --release --locked -p app
+RUSTYOFFICE_VERSION=$V CARGO_TARGET_DIR=/target RUSTFLAGS="-C target-feature=-crt-static" cargo build --release --locked -p rustyoffice
 BIN=/target/release/rustyoffice; T=$(mktemp -d)
 . tools/packaging/tree.sh
 layout_tree "$T/tree" /usr /usr/bin/

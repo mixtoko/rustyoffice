@@ -90,6 +90,7 @@ Presentar	Démarrer le diaporama
 Reemplazar	Remplacer
 Reemplazar por	Remplacer par
 RustyOffice todavía no tiene vista propia para este formato.	RustyOffice ne sait pas encore afficher ce format par lui-même.
+Se ha cancelado la conversión	La conversion a été annulée
 Se ha cancelado la conversión para volver a leer el archivo	La conversion a été annulée pour recharger le fichier
 Sin resultados	Aucun résultat
 Sin vista propia	Pas de visionneuse intégrée
@@ -115,6 +116,7 @@ El archivo ya no está en su sitio	Le fichier n'est plus à sa place
 Espera a que termine de leerse para editar	Attendez la fin du chargement pour modifier
 Guardado	Enregistré
 Guardado, aunque puede faltar algo: {}	Enregistré, mais il peut manquer quelque chose : {}
+Puede faltar algo: {}	Il peut manquer quelque chose : {}
 Libro {}	Classeur {}
 No guardar	Ne pas enregistrer
 No hay cambios que guardar	Aucune modification à enregistrer
@@ -361,7 +363,6 @@ Hoja desprotegida	Feuille non protégée
 Hoja protegida: las celdas bloqueadas no se pueden cambiar	Feuille protégée : les cellules verrouillées ne peuvent pas être modifiées
 Incremento  	Incrément  
 Juntar los separadores seguidos	Fusionner les séparateurs
-La copia no lleva gráficos, imágenes, comentarios ni tablas	La copie n'inclut ni diagrammes, ni images, ni commentaires, ni tableaux
 La primera fila es el encabezado	La plage contient des étiquettes de colonne
 Lineal	Linéaire
 Lo de la derecha de la columna se sobrescribe.	Ce qui se trouve à droite de la colonne est écrasé.
@@ -793,7 +794,7 @@ CUPS no está instalado	CUPS n'est pas installé
 Carta	Lettre
 Oficio	Légal
 error desconocido	erreur inconnue
- (solo las primeras 3000 páginas)	 (seulement les 3000 premières pages)
+ (solo las primeras 20000 páginas)	 (seulement les 20000 premières pages)
  (predeterminada)	 (par défaut)
 1 hoja de papel	1 feuille de papier
 {} hojas de papel	{} feuilles de papier
@@ -1021,7 +1022,6 @@ el documento se ha cerrado	le document a été fermé
 falta el nombre	le nom est manquant
 no hay carpeta de plantillas	il n'y a pas de dossier de modèles
 no se puede leer entero	il ne peut pas être lu entièrement
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	un fichier CSV ne peut pas être un modèle : enregistrez-le d'abord comme classeur Excel
 ya hay demasiadas con ese nombre	il y en a déjà trop avec ce nom
 Plantillas	Modèles
 Carta formal	Lettre formelle
@@ -1426,7 +1426,7 @@ Opciones	Options
 Idioma	Langue
 Añadir o cambiar	Ajouter ou modifier
 Restaurar la tabla	Restaurer le tableau
-Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Liens et complétion : RustyWriter uniquement. Gras et souligné : Writer et Impress.
+Las direcciones, el completado y las listas son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Liens, complétion et listes : RustyWriter uniquement. Gras et souligné : Writer et Impress.
 Poner en mayúscula la primera letra de cada frase	Mettre une majuscule en début de phrase
 Corregir DOs MAyúsculas iniciales	COrriger la 2e majuscule en DÉbut de mot
 Usar la tabla de reemplazo	Utiliser la table de remplacement
@@ -1510,6 +1510,7 @@ Patrón: {}	Masque : {}
 Diseño: {}	Mise en page : {}
 Patrón	Masque
 Este fondo en todas las diapositivas	Cet arrière-plan sur toutes les diapos
+Este fondo en todas las páginas	Cet arrière-plan sur toutes les pages
 Sin fondo propio	Pas d'arrière-plan propre
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Cela se fait sur les diapos : fermez d'abord le mode masque
 No se ha puesto el fondo: {}	L'arrière-plan n'a pas été défini : {}
@@ -2063,6 +2064,10 @@ Italiano (Italia)	Italien (Italie)
 Portugués (Portugal)	Portugais (Portugal)
 Portugués (Brasil)	Portugais (Brésil)
 Catalán (España)	Catalan (Espagne)
+Gallego (España)	Galicien (Espagne)
+Euskera (España)	Basque (Espagne)
+Neerlandés (Países Bajos)	Néerlandais (Pays-Bas)
+Polaco (Polonia)	Polonais (Pologne)
 Español (México)	Espagnol (Mexique)
 Inglés (Australia)	Anglais (Australie)
 Inglés (Canadá)	Anglais (Canada)
@@ -2594,6 +2599,7 @@ tecla::Mayús	Maj
 tecla::Intro	Entrée
 tecla::Supr	Suppr
 tecla::AvPág	Pg. suiv
+tecla::RePág	Pg. préc
 # Charts
 Actualizar	Actualiser
 Agujero (%)	Trou (%)
@@ -2719,7 +2725,6 @@ Cerrar todo	Tout fermer
 Enviar por correo…	Envoyer par courriel…
 Guardar todo	Tout enregistrer
 Guardar una copia…	Enregistrer une copie…
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	La copie d’un CSV est un autre CSV : pour en faire un classeur, utilisez Enregistrer sous
 Recargar	Recharger
 Se pierden los cambios que no has guardado.	Les modifications non enregistrées sont perdues.
 Todo guardado	Tout est enregistré
@@ -2817,6 +2822,15 @@ Cambiar el nombre	Renommer
 Cambiar el nombre…	Renommer…
 Conservar su diseño	Conserver leur mise en forme
 Diapositiva resumen	Diapositive de résumé
+Expandir la diapositiva	Développer la diapositive
+Patrón de notas…	Masque des notes…
+Patrón de notas	Masque des notes
+Como está	Inchangée
+Pequeña	Petite
+Mediana	Moyenne
+Grande	Grande
+A todo el ancho	Pleine largeur
+escribe un tamaño entre 4 y 96	saisissez une taille entre 4 et 96
 Duplicar este diseño	Dupliquer cette disposition
 Duplicar este patrón	Dupliquer ce masque
 Elige alguna diapositiva	Choisissez au moins une diapositive
@@ -3000,6 +3014,7 @@ la contraseña es demasiado larga o tiene caracteres que no valen	le mot de pass
 las contraseñas no coinciden	les mots de passe ne correspondent pas
 no hay páginas impares entre las elegidas	il n’y a pas de pages impaires parmi celles choisies
 no hay páginas pares entre las elegidas	il n’y a pas de pages paires parmi celles choisies
+las diapositivas elegidas están ocultas	les diapositives choisies sont masquées
 un archivo PDF/A no puede llevar contraseña	un fichier PDF/A ne peut pas avoir de mot de passe
 {} ppp	{} PPP
 Abrir reciente	Ouvrir un élément récent
@@ -3304,3 +3319,445 @@ Sección nueva…	Nouvelle section…
 Seguida en todo el documento	Continue dans tout le document
 Ya hay una sección con ese nombre	Une section porte déjà ce nom
 Este documento no se puede guardar como .{}. Formatos: {}	Ce document ne peut pas être enregistré en .{}. Formats : {}
+Accesibilidad universal (PDF/UA)	Accessibilité universelle (PDF/UA)
+Crear formulario PDF	Créer un formulaire PDF
+Exportar a EPUB…	Exporter en EPUB…
+Libro electrónico EPUB	Livre numérique EPUB
+Fontwork…	Fontwork…
+Fontwork	Fontwork
+Aquí no se puede insertar Fontwork	Impossible d’insérer un Fontwork ici
+Galería de Fontwork	Galerie Fontwork
+Elige un estilo	Choisissez un style
+Plano	Simple
+Arco relleno	Arc plein
+Botón	Bouton
+Cascada	Cascade
+Curva hacia arriba	Courbe vers le haut
+Desinflado	Dégonflé
+Desinflado e inflado	Dégonflé puis gonflé
+Doble onda	Double ondulation
+Fuga a la derecha	Fuite à droite
+Galón	Chevron
+Inclinado hacia arriba	Incliné vers le haut
+Inflado	Gonflé
+Lata	Canette
+Octógono	Octogone
+Onda inversa	Ondulation inversée
+Sonrisa	Sourire
+el PDF tiene {} páginas: solo se abren las {} primeras	le PDF a {} pages : seules les {} premières sont ouvertes
+# Digital signatures
+En otro formato las firmas ya no valdrían. Podrás volver a firmarlo.	Dans un autre format, les signatures ne seraient plus valables. Vous pourrez le signer à nouveau.
+Firma válida, con un algoritmo débil (SHA-1 o RSA de menos de 2048 bits)	Signature valable, avec un algorithme faible (SHA-1 ou RSA de moins de 2048 bits)
+Firmado por {}: firma válida, certificado no válido	Signé par {} : signature valable, certificat non valable
+Firmado por {}: firma válida, con un algoritmo débil	Signé par {} : signature valable, avec un algorithme faible
+Firmando el documento…	Signature du document…
+Y {} firmas más que no se comprueban	Et {} signatures de plus qui ne sont pas vérifiées
+el certificado ha caducado o aún no es válido	le certificat a expiré ou n'est pas encore valable
+Al guardarlo se quitan las firmas digitales	L'enregistrer supprime les signatures numériques
+Certificado de confianza: lo emite «{}», del sistema	Certificat de confiance : émis sous « {} », du système
+Certificado no comprobado	Certificat non vérifié
+Certificado no comprobado: su autoridad no está entre las de confianza del sistema	Certificat non vérifié : son autorité ne fait pas partie de celles de confiance du système
+Certificado no válido para firmar documentos	Certificat non valable pour signer des documents
+Certificado no válido: caducado o aún no válido, él o su autoridad	Certificat non valable : lui ou son autorité a expiré ou n'est pas encore valable
+Certificado válido del {} al {}	Certificat valable du {} au {}
+Certificado: {}	Certificat : {}
+Comentario: {}	Commentaire : {}
+El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	Le fichier a changé : rouvrez-le avant de le signer
+El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	Le document a changé depuis sa signature et les signatures ne seraient plus valables. Vous pourrez le signer à nouveau.
+El documento se modificó después de firmarlo	Le document a été modifié après sa signature
+Emitido por {}	Émis par {}
+Ese archivo no es un certificado	Ce fichier n'est pas un certificat
+Este documento no tiene firmas digitales	Ce document n'a pas de signatures numériques
+Firma no válida	Signature non valable
+Firma que RustyOffice no sabe comprobar	Signature que RustyOffice ne sait pas vérifier
+Firma válida	Signature valable
+Firma válida, pero no cubre todo el documento	Signature valable, mais elle ne couvre pas tout le document
+Firmado el {}	Signé le {}
+Firmado por {}	Signé par {}
+Firmado por {}: el documento se modificó después de firmarlo	Signé par {} : le document a été modifié après sa signature
+Firmado por {}: firma no válida	Signé par {} : signature non valable
+Firmado por {}: firma válida	Signé par {} : signature valable
+Firmado por {}: firma válida, certificado no comprobado	Signé par {} : signature valable, certificat non vérifié
+Firmado por {}: firma válida, pero parte del documento no está firmada	Signé par {} : signature valable, mais une partie du document n'est pas signée
+Firmado por {}: la firma no se puede comprobar	Signé par {} : la signature ne peut pas être vérifiée
+Firmar	Signer
+Firmar digitalmente	Signer numériquement
+Firmar digitalmente…	Signer numériquement…
+Firmas digitales de «{}»	Signatures numériques de « {} »
+Firmas digitales…	Signatures numériques…
+Guarda los cambios antes de firmar el documento	Enregistrez les modifications avant de signer le document
+Guardar sin las firmas	Enregistrer sans les signatures
+La contraseña no es correcta	Le mot de passe n'est pas correct
+La contraseña no se guarda. El documento se guarda firmado en su sitio.	Le mot de passe n'est pas conservé. Le document est enregistré signé à sa place.
+La pestaña ya no está abierta	L'onglet n'est plus ouvert
+Las firmas digitales del documento no se pueden leer	Les signatures numériques du document ne peuvent pas être lues
+No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta a la red para ello.	La révocation des certificats n'est pas vérifiée : RustyOffice ne se connecte pas au réseau pour cela.
+No se ha firmado: {}	Non signé : {}
+Para firmarlo: Archivo > Firmar digitalmente…	Pour le signer : Fichier > Signer numériquement…
+RustyOffice no sabe leer ese certificado	RustyOffice ne sait pas lire ce certificat
+RustyOffice no sabe firmar este documento	RustyOffice ne sait pas signer ce document
+Sin firmar: {}	Non signé : {}
+Un documento con contraseña no se puede firmar todavía	Un document protégé par mot de passe ne peut pas encore être signé
+Y {} firmas más	Et {} signatures de plus
+Ya se está firmando un documento	Un document est déjà en cours de signature
+alguien sin nombre	quelqu'un sans nom
+caducado	expiré
+el documento está dañado	le document est endommagé
+el documento ha cambiado mientras se firmaba	le document a changé pendant sa signature
+no se pueden quitar las firmas digitales	les signatures numériques ne peuvent pas être supprimées
+Certificados PKCS #12	Certificats PKCS #12
+Elegir el certificado	Choisir le certificat
+# PDF signatures
+Exportado y firmado en {}{}	Exporté et signé dans {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Annulez les modifications avant de signer le PDF : le fichier est signé tel quel
+Después se añadieron otras firmas	D'autres signatures ont été ajoutées ensuite
+Este PDF no tiene firmas digitales	Ce PDF n'a pas de signature numérique
+Exportar como PDF firmado	Exporter en PDF signé
+Exportar como PDF firmado…	Exporter en PDF signé…
+Firmar PDF existente…	Signer le PDF existant…
+La contraseña no se guarda. El PDF se firma al exportarlo.	Le mot de passe n'est pas enregistré. Le PDF est signé lors de l'export.
+Para firmarlo tal como está: Firmar PDF existente…	Pour le signer tel quel : Signer le PDF existant…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Ce sont les signatures du fichier PDF d'origine : ce qui est modifié ici est enregistré comme dessin, sans elles.
+Un PDF con contraseña no se puede firmar todavía	Un PDF protégé par mot de passe ne peut pas encore être signé
+Acciones o JavaScript que se ejecutan al abrirlo	Des actions ou du JavaScript exécutés à l'ouverture
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Des objets cachés, que d'autres programmes afficheraient si l'index du fichier était endommagé
+Anotaciones que otros programas dibujan sobre las páginas	Des annotations que d'autres programmes dessinent sur les pages
+Antes de firmar el PDF	Avant de signer le PDF
+Capas que otros programas pueden mostrar u ocultar	Des calques que d'autres programmes peuvent afficher ou masquer
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Signature valable ; après la signature, les métadonnées du PDF ont été modifiées ou des données non affichées y ont été ajoutées
+Firmar de todas formas	Signer quand même
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	Le fichier PDF est signé tel quel, avec des éléments qui ne se voient pas ici mais bien dans d'autres programmes :
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	Un formulaire XFA, que certains programmes affichent à la place des pages
+Una firma anterior que no es válida	Une signature antérieure qui n'est pas valable
+{}; después se añadió algo al PDF	{} ; quelque chose a été ajouté au PDF ensuite
+El PDF tiene restos de una firma que ya no está en el documento	Le PDF contient les restes d'une signature qui n'est plus dans le document
+# Calc tables
+Botón de filtro	Bouton de filtre
+Convertir en rango	Convertir en plage
+Crear tabla	Créer un tableau
+Datos de la tabla	Données du tableau
+Diseño de tabla	Création de tableau
+Diseño de tabla…	Création de tableau…
+La tabla no puede pasar a otra hoja	Le tableau ne peut pas passer sur une autre feuille
+La tabla tiene encabezados	Mon tableau comporte des en-têtes
+Pon el cursor dentro de una tabla	Placez le curseur dans un tableau
+Rango	Plage
+Total de «{}»	Total de « {} »
+Gráfico dinámico	Graphique croisé dynamique
+Más órdenes de celdas	Autres commandes de cellules
+1 celda no cumple su validación: está seleccionada	1 cellule ne respecte pas sa validation : elle est sélectionnée
+1 fórmula convertida en valor	1 formule convertie en valeur
+Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Certains éléments ne sont pas venus avec les feuilles : graphiques, images, tableaux ou formules utilisant d’autres feuilles de ce classeur (leur résultat est venu)
+Borrar parte del contenido…	Effacer une partie du contenu…
+Con decimales	Avec décimales
+Con la columna de la derecha	Avec la colonne de droite
+Con la columna de la izquierda	Avec la colonne de gauche
+Con la fila de abajo	Avec la ligne du bas
+Con la fila de arriba	Avec la ligne du haut
+Con sus fórmulas y formatos, detrás de la hoja actual.	Avec leurs formules et formats, après la feuille active.
+Convertir fórmulas en valores	Convertir les formules en valeurs
+Crear nombres con los títulos	Créer des noms à partir des titres
+Crear nombres con los títulos…	Créer des noms à partir des titres…
+Desordenar las filas	Mélanger les lignes
+Destacar valores	Mise en évidence des valeurs
+Distribución normal	Loi normale
+Eliminar todos los comentarios	Supprimer tous les commentaires
+Encabezados de filas y columnas	En-têtes de lignes et de colonnes
+Enteros	Entiers
+Fechas y horas	Dates et heures
+Formatos	Formats
+Fórmulas	Formules
+La hoja no tiene validación de datos	La feuille n’a pas de validation des données
+Las primeras {} celdas que no cumplen su validación están seleccionadas	Les {} premières cellules qui ne respectent pas leur validation sont sélectionnées
+Líneas de la cuadrícula	Grille
+Mostrar todos los comentarios	Afficher tous les commentaires
+No hay fórmulas en la selección	Il n’y a pas de formules dans la sélection
+Nombres creados: {}	Noms créés : {}
+Números al azar	Nombres aléatoires
+Números al azar…	Nombres aléatoires…
+Ocultar todos los comentarios	Masquer tous les commentaires
+Se escriben como valores: no cambian al recalcular.	Ils sont écrits comme valeurs : ils ne changent pas au recalcul.
+Selecciona varias filas con datos	Sélectionnez plusieurs lignes avec des données
+Seleccionar los datos no válidos	Sélectionner les données non valides
+Son demasiadas celdas: no se han podido mirar todas	Il y a trop de cellules : toutes n’ont pas pu être vérifiées
+Todas las hojas	Toutes les feuilles
+Todos los datos cumplen su validación	Toutes les données respectent leur validation
+Vacío: todos	Vide : toutes
+Valores cero	Valeurs zéro
+{} celdas no cumplen su validación: están seleccionadas	{} cellules ne respectent pas leur validation : elles sont sélectionnées
+{} fórmulas convertidas en valores	{} formules converties en valeurs
+Cuántas	Combien
+De 0 a 1	De 0 à 1
+Factor de suavizado	Facteur de lissage
+Muestra de las filas	Échantillon des lignes
+Prueba ji cuadrado de independencia	Test du khi-deux d’indépendance
+Prueba z de dos medias	Test z de deux moyennes
+Se toma	On prend
+Suavizado exponencial	Lissage exponentiel
+Una cantidad al azar	Un nombre au hasard
+Una de cada tantas	Une ligne sur tant
+Vacío: la de los datos	Vide : celle des données
+Varianza de la primera	Variance de la première
+Varianza de la segunda	Variance de la seconde
+Insertar hojas de un archivo…	Insérer des feuilles d’un fichier…
+La copia no lleva las tablas, las segmentaciones ni los controles	La copie n’inclut pas les tableaux, les segments ni les contrôles
+Centrar en la página a lo alto	Centrer verticalement sur la page
+Centrar en la página a lo ancho	Centrer horizontalement sur la page
+Hacia abajo y luego a la derecha	Vers le bas, puis à droite
+Hacia la derecha y luego abajo	Vers la droite, puis en bas
+Imprimir los encabezados de filas y columnas	Imprimer les en-têtes de lignes et de colonnes
+Número de la primera página	Numéro de la première page
+Orden de las páginas	Ordre des pages
+vacío: la que siga	vide : celle qui suit
+Insertar hojas de un archivo	Insérer des feuilles d’un fichier
+Insertar un nombre…	Insérer un nom…
+El libro no tiene nombres	Le classeur n’a pas de noms
+Bajar el párrafo	Déplacer le paragraphe vers le bas
+Ir a la página	Aller à la page
+Subir el párrafo	Déplacer le paragraphe vers le haut
+Formato del texto reemplazado	Format du texte remplacé
+Actualizar desde la selección	Actualiser d’après la sélection
+Aceptar y pasar al siguiente	Accepter et passer au suivant
+Rechazar y pasar al siguiente	Rejeter et passer au suivant
+Ancho óptimo de las columnas	Largeur optimale des colonnes
+Caracteres	Caractères
+Caracteres sin espacios	Caractères, espaces non compris
+Contar palabras	Statistiques
+Contar palabras…	Statistiques…
+Distinguir mayúsculas	Respecter la casse
+Dónde	Où
+El del documento	Celle du document
+Escribe un número de 1 a {}	Saisissez un nombre de 1 à {}
+Esta imagen no se puede guardar	Cette image ne peut pas être enregistrée
+Esta imagen no se puede voltear	Cette image ne peut pas être retournée
+Fila	Ligne
+Guardado en {}	Enregistré dans {}
+Guardar imagen…	Enregistrer l’image…
+Idioma del texto elegido…	Langue du texte sélectionné…
+Insertar filas o columnas	Insérer des lignes ou des colonnes
+Insertar varias filas o columnas…	Insérer plusieurs lignes ou colonnes…
+Ir a la página (de 1 a {})	Aller à la page (de 1 à {})
+Ir a la página…	Aller à la page…
+Línea horizontal	Ligne horizontale
+Menos espacio entre párrafos	Diminuer l’espacement entre paragraphes
+Más espacio entre párrafos	Augmenter l’espacement entre paragraphes
+Ninguno (no revisar)	Aucune (ne pas vérifier)
+Orden ▸	Disposition ▸
+Ordenar párrafos	Trier les paragraphes
+Ordenar párrafos…	Trier les paragraphes…
+Palabras	Mots
+Por los números del principio	Selon les nombres en début de ligne
+Párrafos	Paragraphes
+Reemplazar imagen…	Remplacer l’image…
+Seleccionar ▸	Sélectionner ▸
+Ver los comentarios	Afficher les commentaires
+imagen	image
+tecla::Arriba	Haut
+tecla::Abajo	Bas
+Línea…	Ligne…
+Calidad (1 a 100)	Qualité (1 à 100)
+Esta página	Cette page
+Exportada la imagen {}	Image {} exportée
+Exportadas {} páginas junto a {}	{} pages exportées à côté de {}
+Exportar como imagen	Exporter comme image
+Exportar como imagen…	Exporter comme image…
+Fondo transparente	Arrière-plan transparent
+JPG, para fotos	JPG, pour les photos
+PNG, sin pérdidas	PNG, sans perte
+Por el alto (píxeles)	Par la hauteur (pixels)
+Por el ancho (píxeles)	Par la largeur (pixels)
+Por la resolución (ppp)	Par la résolution (ppp)
+Qué	Quoi
+SVG, vectorial	SVG, vectoriel
+no se puede exportar	l'export est impossible
+{} × {} píxeles	{} × {} pixels
+Cambiar nombre	Renommer
+Las formas de una capa eliminada pasan a la capa por defecto	Les formes d'un calque supprimé passent au calque par défaut
+Las formas nuevas van a	Les nouvelles formes vont dans
+La descripción es lo que oye quien usa un lector de pantalla	La description est ce qu'entendent les utilisateurs de lecteurs d'écran
+Nombre y descripción	Nom et description
+Nombre y descripción…	Nom et description…
+Rellenar con una imagen…	Remplir avec une image…
+Área…	Remplissage…
+Color de las líneas	Couleur des lignes
+Color del borde	Couleur du bord
+Color del centro	Couleur du centre
+Con línea	Avec ligne
+Degradado	Dégradé
+Elige antes una forma con relleno	Choisissez d'abord une forme avec un remplissage
+Esta forma no tiene una línea propia	Cette forme n'a pas de ligne propre
+Final	Fin
+Líneas cruzadas	Lignes croisées
+No se ha puesto la imagen: {}	L'image n'a pas été placée : {}
+Primer color	Première couleur
+Principio	Début
+Segundo color	Deuxième couleur
+Trama	Hachures
+Área	Remplissage
+Invertir el orden	Inverser l'ordre
+Ver de cerca lo elegido	Zoomer sur la sélection
+Imagen JPG	Image JPG
+OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument n'a pas de segments : le filtre est enregistré, pas ses boutons
+Segmentación de datos…	Segment…
+Tipo de gráfico dinámico	Type de graphique croisé dynamique
+Ese tipo de gráfico no vale para una tabla dinámica	Ce type de graphique ne convient pas à une table dynamique
+Columnas para filtrar con botones	Colonnes à filtrer avec des boutons
+Insertar segmentación de datos	Insérer un segment
+Pon el cursor en una tabla o en una tabla dinámica	Placez le curseur dans un tableau ou une table dynamique
+Pluma	Stylo
+✓ Pluma	✓ Stylo
+Ir a la diapositiva…	Aller à la diapositive…
+Mover al final	Déplacer à la fin
+Mover al principio	Déplacer au début
+Propiedades de la diapositiva…	Propriétés de la diapositive…
+Eso no es un archivo	Ce n'est pas un fichier
+Se pregunta siempre antes de abrirlo	Une confirmation est toujours demandée avant de l'ouvrir
+Un archivo	Un fichier
+Ajustar el contenido al tamaño nuevo	Ajuster le contenu à la nouvelle taille
+El tamaño y la numeración son de toda la presentación.	La taille et la numérotation valent pour toute la présentation.
+Ir a la diapositiva	Aller à la diapositive
+Mostrar los objetos del patrón	Afficher les objets du masque
+Número de la primera diapositiva	Numéro de la première diapositive
+Número o nombre	Numéro ou nom
+Pantalla 16:10	Écran 16:10
+Pantalla 4:3	Écran 4:3
+Propiedades de la diapositiva	Propriétés de la diapositive
+el número va de 0 a 9999	le numéro va de 0 à 9999
+Borrar los trazos (E)	Effacer les traits (E)
+Conservar	Conserver
+Has dibujado en una diapositiva durante la presentación.	Vous avez dessiné sur une diapositive pendant la présentation.
+Has dibujado en {} diapositivas durante la presentación.	Vous avez dessiné sur {} diapositives pendant la présentation.
+Los trazos se quedan como líneas que se pueden cambiar.	Les traits restent sous forme de lignes modifiables.
+Marcador (Ctrl+I)	Surligneur (Ctrl+I)
+Pluma (Ctrl+P)	Stylo (Ctrl+P)
+Quitar el último trazo (Ctrl+Z)	Retirer le dernier trait (Ctrl+Z)
+¿Conservar lo dibujado?	Conserver les dessins ?
+Dibujar ›	Dessiner ›
+Ir a la diapositiva {}	Aller à la diapositive {}
+Pantalla blanca (W)	Écran blanc (W)
+Pantalla negra (B)	Écran noir (B)
+Puntero láser (L)	Pointeur laser (L)
+Elegir un archivo	Choisir un fichier
+De izquierda a derecha	De gauche à droite
+De derecha a izquierda	De droite à gauche
+Hoja de derecha a izquierda	Feuille de droite à gauche
+Hoja de izquierda a derecha	Feuille de gauche à droite
+Dirección del texto	Orientation du texte
+Diapositivas ocultas	Diapositives masquées
+Título de la diapositiva	Titre de la diapositive
+Pausa: la presentación vuelve a empezar enseguida	Pause : le diaporama recommence dans un instant
+Pausa entre repeticiones (s)	Pause entre les répétitions (s)
+escribe una pausa entre 0 y {} segundos	saisissez une pause entre 0 et {} secondes
+Entrar en el grupo	Entrer dans le groupe
+Salir del grupo	Quitter le groupe
+Delante de un objeto…	Devant un objet…
+Detrás de un objeto…	Derrière un objet…
+Pulsa el otro objeto; Esc para dejarlo	Cliquez sur l'autre objet ; Échap pour annuler
+Distancia de la rejilla…	Espacement de la grille…
+Rejilla	Grille
+Distancia entre puntos (cm)	Distance entre les points (cm)
+Dividir en líneas	Diviser en lignes
+Conectar líneas	Relier les lignes
+Imagen	Image
+# List of tracked changes
+Aceptar {}	Accepter {}
+Autor: todos ▾	Auteur : tous ▾
+Autor: {} ▾	Auteur : {} ▾
+Cambios registrados	Modifications suivies
+Eliminado	Supprimé
+Insertado	Inséré
+Lista de cambios	Liste des modifications
+Movido	Déplacé
+Ningún cambio es de esos	Aucune modification ne correspond
+Rechazar {}	Rejeter {}
+Sin autor	Sans auteur
+Tipo: todos ▾	Type : tous ▾
+Tipo: {} ▾	Type : {} ▾
+Todos los autores	Tous les auteurs
+Todos los tipos	Tous les types
+{} (fila): {}	{} (ligne) : {}
+{} de {} cambios	{} modifications sur {}
+# Accessibility check
+1 aviso	1 avertissement
+Accesibilidad	Accessibilité
+Arreglar	Corriger
+Comprobar de nuevo	Vérifier à nouveau
+Comprobar la accesibilidad	Vérifier l’accessibilité
+Del nivel {} al {}: {}	Du niveau {} au {} : {}
+El documento ha cambiado desde entonces	Le document a changé depuis
+Enlaces que solo muestran la dirección	Liens qui n’affichent que l’adresse
+Ese objeto ya no está	Cet objet n’est plus là
+Exportar igualmente	Exporter quand même
+Falta el idioma del documento	La langue du document manque
+Falta el título del documento	Le titre du document manque
+Hay 1 aviso de accesibilidad	Il y a 1 avertissement d’accessibilité
+Hay {} avisos de accesibilidad	Il y a {} avertissements d’accessibilité
+Idioma del documento	Langue du document
+Imagen u objeto {}	Image ou objet {}
+Imágenes y objetos sin texto alternativo	Images et objets sans texte de remplacement
+Más de {} avisos	Plus de {} avertissements
+No se ha encontrado ningún problema	Aucun problème trouvé
+Poco contraste	Contraste faible
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Les personnes qui lisent le PDF avec un lecteur d’écran peuvent avoir des difficultés.
+Saltos en los niveles de título	Niveaux de titre sautés
+Tablas con celdas combinadas	Tableaux avec cellules fusionnées
+Tablas sin fila de encabezado	Tableaux sans ligne d’en-tête
+Texto del enlace	Texte du lien
+Ver los avisos	Voir les avertissements
+escribe el texto del enlace	saisissez le texte du lien
+{} avisos	{} avertissements
+# Styles of another document
+Cargar	Charger
+Cargar de un archivo…	Charger depuis un fichier…
+Cargar estilos de un archivo	Charger les styles d’un fichier
+Elige algún estilo	Choisissez au moins un style
+Estilos cargados: {}	Styles chargés : {}
+Los que usa	Ceux qu’il utilise
+Sustituir los que ya están	Remplacer ceux déjà présents
+ya está aquí	déjà présent
+Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el centro	Faites glisser sur la diapositive pour la dessiner, ou appuyez sur Entrée pour la placer au centre
+No se ha abierto: {}	Non ouvert : {}
+# Redaction
+Censurar un texto	Caviarder un texte
+Censurar…	Caviarder…
+En un PDF normal se ve y se puede copiar.	Dans un PDF normal, il se voit et peut être copié.
+Exportar censurado	Exporter caviardé
+Exportar un PDF censurado…	Exporter un PDF caviardé…
+Hay texto marcado para censurar	Du texte est marqué pour être caviardé
+Ir a la marca siguiente	Aller à la marque suivante
+Marcados: {}	Marqués : {}
+Marcar o desmarcar la selección	Marquer ou démarquer la sélection
+Marcar un texto en todo el documento…	Marquer un texte dans tout le document…
+No hay nada marcado para censurar	Rien n’est marqué pour être caviardé
+No se ha exportado: queda texto censurado que no se ha podido tapar	Non exporté : du texte à caviarder n’a pas pu être couvert
+Quitar todas las marcas	Supprimer toutes les marques
+Documento censurado	Document caviardé
+censurado	caviardé
+escribe el texto que hay que censurar	saisissez le texte à caviarder
+no hay nada que exportar	il n’y a rien à exporter
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Attention : le document contient du texte marqué pour être caviardé, et il n’est pas couvert dans ce PDF
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Images non marquées : {} ; personne n’a vérifié ce qu’elles montrent
+Marcados: {}; puede quedar alguno más sin marcar	Marqués : {} ; il peut en rester d’autres non marqués
+Sitios tapados: {}	Endroits couverts : {}
+Hojas elegidas	Feuilles sélectionnées
+Elegir todas las hojas	Sélectionner toutes les feuilles
+Dejar de elegir varias hojas	Désélectionner les feuilles
+{} hojas a la vez  ×	{} feuilles à la fois  ×
+Opciones de cálculo…	Options de calcul…
+Opciones de cálculo	Options de calcul
+Cambio mínimo	Changement minimal
+Cálculos pendientes (F9)	Calculs en attente (F9)
+El cambio mínimo no puede ser negativo	Le changement minimal ne peut pas être négatif
+Las repeticiones van de 1 a {}	Les itérations vont de 1 à {}
+Manual (con F9)	Manuel (avec F9)
+Repeticiones	Itérations
+Repetir las referencias circulares	Itérer les références circulaires
+como mucho	au plus
+para seguir repitiendo	pour continuer à itérer
+Formulario…	Formulaire…
+Formulario de datos	Formulaire de données
+Ponte en una lista con títulos en la primera fila	Placez-vous dans une liste avec des titres sur la première ligne
+Campos {} a {} de {}	Champs {} à {} sur {}
+Registro nuevo	Nouvel enregistrement
+Registro {} de {}	Enregistrement {} sur {}
+Restaurar	Restaurer

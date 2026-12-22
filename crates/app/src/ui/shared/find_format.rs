@@ -20,6 +20,8 @@ struct Ask {
     format: Format,
     /// Id or name in the document, and how it is shown.
     styles: Vec<(String, String)>,
+    /// Not what to look for, but what replaced text gets.
+    new: bool,
 }
 fn marks(f: &mut Format) -> [(&'static str, &mut Option<bool>); 4] {
     [("Negrita", &mut f.bold), ("Cursiva", &mut f.italic), ("Subrayado", &mut f.underline), ("Tachado", &mut f.strike)]
@@ -35,30 +37,31 @@ impl Ask {
 }
 impl Content for Ask {
     fn title(&self) -> String {
-        "Buscar por formato".into()
+        if self.new { "Formato del texto reemplazado" } else { "Buscar por formato" }.into()
     }
     fn width(&self) -> f32 {
         440.
     }
     fn button(&self) -> Option<&'static str> {
-        Some("Buscar")
+        Some(if self.new { "Aceptar" } else { "Buscar" })
     }
     fn rows(&self, _: &Dialog) -> Vec<Vec<Control>> {
         let label = |s: &str| Control::Column(100., vec![vec![Control::Label(s.into())]]);
+        let any = if self.new { "Sin cambios" } else { "Indiferente" };
         let mut f = self.format.clone();
         let mut v = vec![vec![label("Letra"), Control::Combo { id: FONT, width: 190., kind: picker::Kind::Font }, Control::Combo { id: SIZE_FIELD, width: 70., kind: picker::Kind::Size }]];
         let m = marks(&mut f).map(|(n, x)| (n, x.map_or(0, |b| if b { 1 } else { 2 })));
         for (i, (n, selected)) in m.into_iter().enumerate() {
-            v.push(vec![label(n), Control::Dropdown { id: MARKS + i as u8, width: 190., options: ["Indiferente", "Sí", "No"].map(String::from).to_vec(), selected }]);
+            v.push(vec![label(n), Control::Dropdown { id: MARKS + i as u8, width: 190., options: [any, "Sí", "No"].map(String::from).to_vec(), selected }]);
         }
         v.push(vec![label("Color"), Control::Color { id: COLOR, color: self.format.color }]);
         if !self.styles.is_empty() {
-            let mut options = vec!["Indiferente".to_string()];
+            let mut options = vec![any.to_string()];
             options.extend(self.styles.iter().map(|s| s.1.clone()));
             let selected = self.format.style.as_ref().and_then(|s| self.styles.iter().position(|x| x.0 == *s)).map_or(0, |i| i + 1);
             v.push(vec![label("Estilo"), Control::Dropdown { id: STYLE, width: 260., options, selected }]);
         }
-        v.push(vec![Control::Button { id: FROM_CURSOR, text: "Como en el cursor".into() }, Control::Button { id: NOTHING, text: "Cualquier formato".into() }]);
+        v.push(vec![Control::Button { id: FROM_CURSOR, text: "Como en el cursor".into() }, Control::Button { id: NOTHING, text: if self.new { "Sin cambios" } else { "Cualquier formato" }.into() }]);
         v
     }
     fn touch(&mut self, app: &mut App, d: &mut Dialog, a: Act) {
@@ -85,8 +88,12 @@ impl Content for Ask {
         f.font = Some(d.text(FONT).trim().to_string()).filter(|s| !s.is_empty());
         let s = d.text(SIZE_FIELD).trim().replace(',', ".");
         f.size = if s.is_empty() { None } else { Some(s.parse().ok().filter(|x| (1. ..=1000.).contains(x)).ok_or("El tamaño no es un número")?) };
-        app.shared.format = f;
-        app.find_again();
+        if self.new {
+            app.shared.new_format = f;
+        } else {
+            app.shared.format = f;
+            app.find_again();
+        }
         Ok(())
     }
 }
@@ -101,6 +108,35 @@ impl App {
         paragraph.cloned()
     }
     pub(super) fn ask_find_format(&mut self) {
+        self.ask_format(false);
+    }
+    /// What replaced text looks like.
+    pub(super) fn ask_new_format(&mut self) {
+        if matches!(self.view(), Some(View::Word(_) | View::Sheet(_) | View::Slides(_))) {
+            if self.replacement.is_none() {
+                self.make(Action::ReplaceField);
+            }
+            self.ask_format(true);
+        }
+    }
+    /// The button for it, next to those that replace.
+    pub(in crate::ui) fn new_format_button(&mut self, o: &mut Vec<Command>, x: f32, y: f32, t: &Theme) {
+        let w = self.raw_width("A¶", 13., false) + 16.;
+        let c = [x, y, w, 28.];
+        let (on, over) = (!self.shared.new_format.empty(), inside(c, self.mouse.0, self.mouse.1));
+        if on || over {
+            o.push(Command::Rect { x, y, w, h: 28., color: t.over });
+        }
+        if on {
+            o.extend(render::frame(x, y, w, 28., 1., t.accent));
+        }
+        if over {
+            self.help = Some(("Formato del texto reemplazado", self.mouse.0, self.mouse.1));
+        }
+        self.raw_label(o, "A¶", x + 8., y + 14., 13., t.text, false);
+        self.areas.push((c, Action::Shared(Cmd::NewFormat)));
+    }
+    fn ask_format(&mut self, new: bool) {
         if self.query.is_none() {
             self.make(Action::Find);
         }
@@ -115,7 +151,7 @@ impl App {
             Some(View::Sheet(v)) => v.workbook.styles.style_names().into_iter().map(|n| (n.clone(), crate::ui::dialog::style_label(&n))).collect(),
             _ => vec![],
         };
-        let f = Ask { format: self.shared.format.clone(), styles };
+        let f = Ask { format: if new { self.shared.new_format.clone() } else { self.shared.format.clone() }, styles, new };
         let fields = vec![(FONT, f.format.font.clone().unwrap_or_default()), (SIZE_FIELD, size_text(f.format.size))];
         self.open_dialog(Box::new(f), fields, FONT);
     }
@@ -237,18 +273,50 @@ mod tests {
         let Some(View::Word(v)) = b.app.view() else { panic!() };
         let e = v.editor().unwrap();
         assert_eq!(e.logical(e.start().p), "uno x dos tres uno");
+        // Only the look, one by one, with nothing written in either field.
+        find(&mut b, "", bold());
+        b.app.replacement.as_mut().unwrap().text.clear();
+        b.app.shared_cmd(Cmd::NewFormat);
+        b.paint();
+        let Some(d) = b.app.dialog.as_mut() else { panic!() };
+        d.set(SIZE_FIELD, "20");
+        b.key(Key::Enter, false);
+        assert_eq!(b.app.shared.new_format.size, Some(20.));
+        b.paint();
+        b.app.make(Action::Replace(false));
+        let Some(View::Word(v)) = b.app.view() else { panic!() };
+        let e = v.editor().unwrap();
+        assert_eq!(e.logical(e.start().p), "uno x dos tres uno");
+        assert_eq!(e.format_ranges(&Format { size: Some(20.), ..Default::default() })[&e.start().p], [(4, 9)]);
         // Closed, the next search is of any format.
         b.app.make(Action::CloseSearch);
-        assert!(b.app.shared.format.empty());
+        assert!(b.app.shared.format.empty() && b.app.shared.new_format.empty());
     }
     #[test]
     fn in_a_sheet() {
         let mut b = Bench::new();
         b.app.make(Action::New);
         b.app.make(Action::Bold);
-        write(&mut b, "Uno\n");
-        write(&mut b, "Uno\n");
-        assert_eq!((find(&mut b, "uno", bold()), find(&mut b, "", bold()), find(&mut b, "", Format { style: Some("Good".into()), ..Default::default() })), (1, 1, 0));
+        for _ in 0..2 {
+            write(&mut b, "Uno");
+            b.key(Key::Enter, false);
+        }
+        let slanted = Format { italic: Some(true), ..Default::default() };
+        assert_eq!((find(&mut b, "uno", bold()), find(&mut b, "", bold()), find(&mut b, "", slanted.clone())), (1, 1, 0));
+        // The look of both, one at a time; then a text for those that have it, with nothing to look for.
+        find(&mut b, "uno", Format::default());
+        b.app.shared_cmd(Cmd::NewFormat);
+        b.paint();
+        b.key(Key::Esc, false);
+        b.app.shared.new_format = slanted.clone();
+        b.app.make(Action::Replace(false));
+        assert_eq!(b.app.match_count(), (2, 1));
+        b.app.make(Action::Replace(false));
+        assert_eq!((find(&mut b, "", slanted.clone()), find(&mut b, "uno", slanted.clone())), (2, 2));
+        find(&mut b, "", bold());
+        b.app.replacement.as_mut().unwrap().insert("Dos");
+        b.app.make(Action::Replace(true));
+        assert_eq!((find(&mut b, "dos", slanted), find(&mut b, "uno", Format::default())), (1, 1));
     }
     #[test]
     fn in_slides_and_the_dialog() {
@@ -262,5 +330,25 @@ mod tests {
         assert!(b.app.dialog.is_some());
         b.key(Key::Enter, false);
         assert!(b.app.dialog.is_none());
+        // What is replaced takes a look, and undoing brings back both.
+        let Some(View::Slides(v)) = b.app.view() else { panic!() };
+        let e = v.editor.as_ref().unwrap();
+        assert_eq!(e.num(), 1);
+        let strike = Format { strike: Some(true), ..Default::default() };
+        b.app.with_slides(|v, f| {
+            let e = v.editor.as_mut().unwrap();
+            let s = e.draw(0, f)?.1.remove(0);
+            e.write(0, s.id, s.text.unwrap().body, BodyPos::default(), BodyPos::default(), "uno dos uno", &[])
+        });
+        assert_eq!(find(&mut b, "uno", Format::default()), 2);
+        b.app.ask_new_format();
+        b.paint();
+        b.key(Key::Esc, false);
+        b.app.shared.new_format = strike.clone();
+        b.app.make(Action::Replace(false));
+        assert_eq!(b.app.match_count(), (2, 1));
+        assert_eq!(find(&mut b, "", strike.clone()), 1);
+        b.app.make(Action::Undo);
+        assert_eq!(find(&mut b, "", strike), 0);
     }
 }

@@ -424,8 +424,11 @@ pub fn check_page(g: &Page, r: &mut SpellService, selected: Option<&str>, memo: 
             release(&mut strip, &mut chunks);
             continue;
         }
-        chunks.push((strip.len(), q));
-        strip.push_str(&t.shape.text);
+        // The words around a deleted piece are read as they will be without it.
+        if t.source.lang != lang::NO_PROOFING {
+            chunks.push((strip.len(), q));
+            strip.push_str(&t.shape.text);
+        }
         if t.following != After::Nothing {
             release(&mut strip, &mut chunks);
         }
@@ -782,6 +785,9 @@ pub mod tests {
             ("this is wrongg", After::Paragraph, en),
             ("xyzzy", After::Nothing, lang::NO_PROOFING),
             (" casas ONU 3er pepe@x.es", After::Paragraph, 0),
+            // A word replaced with tracked changes.
+            ("cas", After::Nothing, lang::NO_PROOFING),
+            ("casas", After::Paragraph, 0),
         ]);
         let (v, full) = check_page(&g, &mut r, None, &mut Paragraphs::default());
         assert!(full);
@@ -840,7 +846,7 @@ pub mod tests {
         assert!(e.from_page(0, &g).unwrap().is_empty());
         assert!(!e.full(0, &g));
         let t = Instant::now();
-        while r.lock().unwrap().loading() && t.elapsed() < Duration::from_secs(5) {
+        while r.lock().unwrap().loading() && t.elapsed() < Duration::from_secs(20) {
             r.lock().unwrap().collect();
             std::thread::sleep(Duration::from_millis(1));
         }

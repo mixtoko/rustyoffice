@@ -8,5 +8,8 @@ repository.workspace=true
 ooxml.workspace=true
 search.workspace=true
 render.workspace=true
+fontfile.workspace=true
 document.workspace=true
 layout.workspace=true
+[dev-dependencies]
+testdir.workspace=true

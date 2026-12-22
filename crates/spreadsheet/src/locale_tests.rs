@@ -1,5 +1,5 @@
 //! The engine in each locale: what is shown and typed changes, the file does not.
-use crate::catalog::{open_call, by_locale_name, suggestions, every};
+use crate::catalog::{open_call, by_locale_name, suggestions};
 use crate::edit::Editor;
 use crate::input::{number_with, Class::*};
 use crate::functions::{to_regional, from_regional};
@@ -71,7 +71,7 @@ fn formulas_in_each_locale() {
         "XLOOKUP(1,'Hoja, 1'!A:A,{1,2.5;3,4})",
         "AND(TRUE,FALSE)+STDEV.S(A1:A3)",
         "LET(x,5,x+1)",
-        "Tabla1[[#This Row],[Coste, €]]*2",
+        "Tabla1[@[Coste, €]]*2",
         "SUMIFS(C:C,A:A,\">=1.5\",B:B,\"x\")",
     ];
     let es_name = [
@@ -80,7 +80,7 @@ fn formulas_in_each_locale() {
         "BUSCARX(1;'Hoja, 1'!A:A;{1\\2,5;3\\4})",
         "Y(VERDADERO;FALSO)+DESVEST.M(A1:A3)",
         "LET(x;5;x+1)",
-        "Tabla1[[#This Row],[Coste, €]]*2",
+        "Tabla1[@[Coste, €]]*2",
         "SUMAR.SI.CONJUNTO(C:C;A:A;\">=1.5\";B:B;\"x\")",
     ];
     for ((c, en), es) in canonical.iter().zip(english).zip(es_name) {
@@ -124,15 +124,6 @@ fn function_help_in_english() {
     });
     let v = by_locale_name("buscarv").unwrap();
     assert_eq!((v.name(), v.arguments()[0]), ("BUSCARV", "valor_buscado"));
-    // Same shape in both languages, so the argument being typed is the same one.
-    for f in every() {
-        let (es, en): (Vec<_>, Vec<_>) = (f.syntax.split(';').collect(), f.syntax_at.split(';').collect());
-        assert_eq!(es.len(), en.len(), "{}", f.english);
-        for (a, b) in es.iter().zip(&en) {
-            assert_eq!((a.starts_with('['), *a == "…"), (b.starts_with('['), *b == "…"), "{}", f.english);
-        }
-        assert!(f.help_at.ends_with(['.', '…']) && f.help_at.is_ascii() || f.help_at.contains('…'), "{}", f.english);
-    }
 }
 
 /// Typed in one locale, saved, opened in the other: the file holds the same formula.

@@ -1,0 +1,88 @@
+//! The patterns of a `pattFill` that are not made of lines (`hatch`): eight by eight points
+//! of the colour in front over the one behind, repeated.
+use render::Color;
+use std::sync::Arc;
+
+/// Points of a pattern, a row in each number, the left one in the highest bit.
+fn points(prst: &str) -> Option<[u8; 8]> {
+    if let Some(p) = prst.strip_prefix("pct") {
+        let share = p.parse::<u32>().ok().filter(|p| (1..=99).contains(p))?;
+        return Some(shaded((share * 64).div_ceil(100)));
+    }
+    Some(match prst {
+        "smCheck" => [0x99, 0x66, 0x66, 0x99, 0x99, 0x66, 0x66, 0x99],
+        "lgCheck" => [0xF0, 0xF0, 0xF0, 0xF0, 0x0F, 0x0F, 0x0F, 0x0F],
+        "dotGrid" => [0xAA, 0x00, 0x80, 0x00, 0x80, 0x00, 0x80, 0x00],
+        "dotDmnd" => [0x80, 0x00, 0x22, 0x00, 0x08, 0x00, 0x22, 0x00],
+        "openDmnd" => [0x82, 0x44, 0x28, 0x10, 0x28, 0x44, 0x82, 0x01],
+        "solidDmnd" => [0x10, 0x38, 0x7C, 0xFE, 0x7C, 0x38, 0x10, 0x00],
+        "smConfetti" => [0x80, 0x08, 0x40, 0x02, 0x10, 0x01, 0x20, 0x04],
+        "lgConfetti" => [0xB1, 0x30, 0x03, 0x1B, 0xD8, 0xC0, 0x0C, 0x8D],
+        "horzBrick" => [0xFF, 0x80, 0x80, 0x80, 0xFF, 0x08, 0x08, 0x08],
+        "diagBrick" => [0x01, 0x02, 0x04, 0x08, 0x18, 0x24, 0x42, 0x81],
+        "plaid" => [0xAA, 0x55, 0xAA, 0x55, 0xF0, 0xF0, 0xF0, 0xF0],
+        "sphere" => [0x77, 0x89, 0x8F, 0x8F, 0x77, 0x98, 0xF8, 0xF8],
+        "weave" => [0x88, 0x54, 0x22, 0x45, 0x88, 0x15, 0x22, 0x51],
+        "divot" => [0x00, 0x10, 0x08, 0x10, 0x00, 0x80, 0x01, 0x80],
+        "shingle" => [0x03, 0x84, 0x48, 0x30, 0x0C, 0x02, 0x01, 0x01],
+        "wave" => [0x00, 0x18, 0x25, 0xC0, 0x00, 0x18, 0x25, 0xC0],
+        "trellis" => [0xFF, 0x66, 0xFF, 0x99, 0xFF, 0x66, 0xFF, 0x99],
+        "zigZag" => [0x81, 0x42, 0x24, 0x18, 0x81, 0x42, 0x24, 0x18],
+        _ => return None,
+    })
+}
+
+/// `n` of the 64 points, as far as they can be from each other.
+fn shaded(n: u32) -> [u8; 8] {
+    std::array::from_fn(|y| {
+        (0..8usize).fold(0, |row, x| {
+            // The order of a point: the bits of its place, interleaved from the lowest one.
+            let order = (0..3).fold(0, |o, k| o << 2 | (((x ^ y) >> k & 1) << 1 | (y >> k & 1)) as u32);
+            row << 1 | (order < n) as u8
+        })
+    })
+}
+
+/// Repetitions of the pattern in the picture, and pixels of each point, so that it stays sharp.
+const TIMES: u32 = 8;
+const SCALE: u32 = 2;
+
+/// How the picture is repeated: each point is a pixel of 96 per inch.
+pub(crate) const TILE: &str = "<tile sx='50000' sy='50000' algn='tl'/>";
+
+/// The pattern as a picture; `None` if it is not one of these.
+pub(crate) fn picture(prst: &str, front: Color, behind: Option<Color>) -> Option<Arc<Vec<u8>>> {
+    let rows = points(prst)?;
+    let side = 8 * TIMES * SCALE;
+    let color = |c: Color| [(c >> 16) as u8, (c >> 8) as u8, c as u8, 255];
+    let (on, off) = (color(front), behind.map_or([0; 4], color));
+    let px = (0..side * side).flat_map(|i| {
+        let (x, y) = (i % side / SCALE % 8, i / side / SCALE % 8);
+        if rows[y as usize] >> (7 - x) & 1 == 1 { on } else { off }
+    });
+    render::metafile::png_of(side, side, px.collect(), behind.is_none()).map(Arc::new)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shades_have_as_many_points_as_they_say() {
+        for (p, n) in [("pct5", 4), ("pct25", 16), ("pct50", 32), ("pct90", 58)] {
+            assert_eq!(points(p).unwrap().iter().map(|r| r.count_ones()).sum::<u32>(), n, "{p}");
+        }
+        // Half of them is a chessboard.
+        assert_eq!(points("pct50").unwrap()[..2].iter().map(|r| r ^ (r << 1 | r >> 7)).collect::<Vec<_>>(), [0xFF, 0xFF]);
+        for p in ["pct", "pct0", "pct900", "horz", "", "pct-5"] {
+            assert!(points(p).is_none(), "{p}");
+        }
+    }
+
+    #[test]
+    fn a_pattern_is_a_picture_with_both_colours() {
+        let b = picture("lgCheck", 0xFF0000, Some(0x0000FF)).unwrap();
+        assert_eq!(render::canvas::image_size(&b).map(|s| (s.0, s.1)), Some((128, 128)));
+        assert!(picture("lgCheck", 0, None).is_some() && picture("none", 0, None).is_none());
+    }
+}

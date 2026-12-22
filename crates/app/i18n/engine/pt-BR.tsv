@@ -4,6 +4,7 @@ El archivo está dañado o no es válido: {}.	O arquivo está danificado ou não
 El archivo tiene contraseña o usa un formato antiguo con otra extensión.	O arquivo tem senha ou usa um formato antigo com outra extensão.
 El archivo tiene contraseña.	O arquivo tem senha.
 No se pudo leer el archivo: {}.	Não foi possível ler o arquivo: {}.
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	algumas letras do PDF aparecem com uma fonte instalada em vez da sua
 no tienes permiso	você não tem permissão
 no tienes permiso para escribir en esa carpeta	você não tem permissão para gravar nessa pasta
 el archivo es de solo lectura	o arquivo é somente leitura
@@ -139,7 +140,6 @@ El archivo no es una presentación de PowerPoint.	O arquivo não é uma apresent
 alguna diapositiva está dañada y sale vacía	algum slide está danificado e fica vazio
 las tramas de relleno se ven como color liso	os preenchimentos de padrão são exibidos como cor sólida
 hay demasiadas formas	há formas demais
-los grupos girados salen sin girar	os grupos girados ficam sem girar
 alguna imagen enlazada o dañada no se convierte	alguma imagem vinculada ou danificada não é convertida
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	os vídeos e sons vinculados fora do arquivo ficam como imagem estática
 no es un archivo SVG	não é um arquivo SVG
@@ -179,6 +179,9 @@ en esta forma no se puede escribir	nesta forma não é possível escrever
 no existe esa diapositiva	esse slide não existe
 la forma ya no está	a forma não existe mais
 la presentación no tiene diseños	a apresentação não tem layouts
+esta diapositiva no tiene un texto que repartir	este slide não tem texto para dividir
+las notas están dañadas	as anotações estão danificadas
+el patrón de notas está dañado	o mestre de anotações está danificado
 falta el patrón de notas	falta o slide mestre de notas
 diapositiva dañada	slide danificado
 el título ya no está	o título não existe mais
@@ -296,7 +299,6 @@ Esta protección usa un cifrado que RustyOffice no conoce: quítala en Excel o C
 La hoja ya está protegida	A planilha já está protegida
 La estructura del libro ya está protegida	A estrutura da pasta de trabalho já está protegida
 La estructura del libro está protegida	A estrutura da pasta de trabalho está protegida
-hoja de derecha a izquierda mostrada al revés	planilha da direita para a esquerda exibida invertida
 controles u objetos incrustados no visibles	controles ou objetos incorporados não exibidos
 flechas y líneas no visibles	setas e linhas não exibidas
 hoja demasiado grande: se muestra incompleta	planilha grande demais: exibida incompleta
@@ -438,3 +440,36 @@ La contraseña de las secciones protegidas no se conserva.	A senha das seções 
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	As seções vinculadas a outro arquivo são salvas com o seu conteúdo, sem o vínculo.
 Las secciones que se ocultan con una condición se quedan como están ahora.	As seções que são ocultadas por uma condição ficam como estão agora.
 Las notas que se numeran por capítulo se cuentan por sección.	As notas numeradas por capítulo são contadas por seção.
+# PDF import
+el PDF es demasiado grande	o PDF é grande demais
+el PDF está protegido con contraseña	o PDF está protegido por senha
+el PDF usa algo que no se puede leer: {}	o PDF usa algo que não pode ser lido: {}
+no es un archivo PDF	não é um arquivo PDF
+una parte del contenido del PDF no se ha podido leer	não foi possível ler uma parte do conteúdo do PDF
+una página del PDF tiene demasiados objetos: se han dejado algunos fuera	uma página do PDF tem objetos demais: alguns foram deixados de fora
+algunas imágenes del PDF no se han podido leer	não foi possível ler algumas imagens do PDF
+el PDF es demasiado grande o complejo: se ha dejado fuera una parte	o PDF é grande ou complexo demais: uma parte foi deixada de fora
+algunas imágenes del PDF se han guardado con menos resolución para que quepan	algumas imagens do PDF foram salvas com resolução menor para caber
+La muestra tiene que ser más pequeña que los datos	A amostra tem que ser menor que os dados
+La hoja no tiene comentarios	A planilha não tem comentários
+Selecciona los datos junto con sus títulos	Selecione os dados junto com seus títulos
+Son demasiados comentarios de una vez	São comentários demais de uma vez
+Son demasiados nombres de una vez	São nomes demais de uma vez
+Esa hoja no se ha podido leer entera	Não foi possível ler essa planilha por completo
+Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	As duas pastas contam as datas a partir de dias diferentes: não podem ser unidas
+La hoja tiene una tabla dinámica: no se puede duplicar	A planilha tem uma tabela dinâmica: não pode ser duplicada
+ahí cambia la sección: no se puede mover al otro lado	a seção muda aí: não é possível mover para o outro lado
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	um objeto alinhado ao texto não cobre outros: altere primeiro a disposição do texto
+Un CSV no guarda segmentaciones: guárdalo como Excel	Um CSV não salva segmentações: salve-o como Excel
+La primera fila de la tabla tiene que seguir en su sitio	A primeira linha da tabela tem que ficar no seu lugar
+eso no es un archivo	isso não é um arquivo
+Número total de diapositivas	Número total de slides
+las fórmulas se guardan como valores	as fórmulas são salvas como valores
+los formatos y los gráficos no se guardan	os formatos e os gráficos não são salvos
+un CSV solo guarda una hoja	um CSV só guarda uma planilha
+aquí no hay ningún enlace	não há nenhum link aqui
+escribe el texto del enlace	escreva o texto do link
+ese archivo no tiene estilos	esse arquivo não tem estilos
+ese archivo usa una variante de formato que aquí no se lee	esse arquivo usa uma variante de formato que não é lida aqui
+no hay nada que borrar	não há nada para excluir
+la tabla no cabe en una diapositiva	a tabela não cabe em um slide

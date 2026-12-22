@@ -1,22 +1,34 @@
 //! PowerPoint presentations: each slide is drawn as a page.
+pub(crate) use ooxml::{in_text_language, text_language};
 pub mod anim;
 pub mod animation;
 pub mod animation_pane;
 pub mod boolean;
 pub mod curve;
 pub mod edit;
+mod embedded;
 mod text_edit;
 mod hatch;
+pub mod fontwork;
 mod layers;
 mod measure;
 mod link;
 pub use link::{ClickAction, JUMPS};
+mod look;
+pub use look::{FillLook, LineLook};
 mod shadow;
 pub use shadow::{Look, Shadow};
 pub use layers::LayerState;
 pub mod template;
 mod table;
 mod text;
+mod names;
+mod pattern;
+mod notes;
+mod notes_page;
+pub use notes_page::NotesPage;
+pub use notes::{NoteLine, NoteList, NoteLook, Notes};
+pub use names::TOKENS;
 pub mod transition;
 
 use render::figure::GradientStop;
@@ -42,7 +54,9 @@ pub struct Presentation {
     pub pages: Vec<Page>,
     /// Those that are not shown in the slideshow.
     pub hidden_items: Vec<bool>,
-    pub notes: Vec<String>,
+    pub notes: Vec<Notes>,
+    /// How the pages with notes are printed.
+    pub notes_page: NotesPage,
     pub comments: Vec<Arc<Vec<edit::Comment>>>,
     pub warnings: Vec<String>,
     /// How each slide comes in during the slideshow.
@@ -62,6 +76,7 @@ pub struct ShapeView {
     pub placeholder: Option<String>,
     /// Line or connector: grabbed by its ends.
     pub line: bool,
+    pub group: bool,
     /// Flipped horizontally and vertically: for a line, which corner is its start.
     pub flip: (bool, bool),
     pub text: Option<TextView>,
@@ -78,6 +93,10 @@ pub struct ShapeView {
     pub look: Look,
     /// Its own glue points, from 0 to 1 of its box without flips.
     pub glue: Vec<(f32, f32)>,
+    /// Its text is bent (fontwork): preset and adjust values.
+    pub fontwork: Option<fontwork::Warp>,
+    /// Its outline is a preset with adjust handles: preset and the values the file says.
+    pub adjust: Option<Box<fontwork::Warp>>,
 }
 impl ShapeView {
     /// How much its text is turned, about the centre of its box.
@@ -186,6 +205,8 @@ impl Default for TextFrame {
 pub struct ParaInfo {
     /// 0 left, 1 centre, 2 right, 3 justified.
     pub align: u8,
+    /// Right to left: `align` 0 is then the right.
+    pub rtl: bool,
     pub level: usize,
     /// 0 no bullet, 1 bullet, 2 number.
     pub bullet: u8,
@@ -280,7 +301,7 @@ impl Batch {
                     g.transform(&f);
                     *o = Command::Figure(Box::new(g));
                 }
-                Command::Clip { .. } | Command::EndClip => {}
+                Command::Clip { .. } | Command::EndClip | Command::ScreenOnly(_) => {}
             }
         }
         // Search marks the place, though not the slant.
@@ -308,16 +329,25 @@ pub struct Cache {
     charts: Charts,
     default: Option<Node>,
     tables: Option<Node>,
+    own_fonts: embedded::Table,
+    /// Some slide drawn says how many there are.
+    counted: bool,
+    /// Some slide says the name of the file or its author.
+    named: bool,
 }
 /// Charts already read, by their part, with the colours of the theme they were read with.
 type Charts = HashMap<String, ([Color; 12], Arc<ooxml::chart::Chart>)>;
 const MAX_CHARTS: usize = 24;
+/// Patterns of different colours made in each slide; the others are a plain colour.
+const MAX_PATTERNS: usize = 200;
 pub(crate) struct Engine<'a> {
     q: &'a mut Package,
     pub fonts: &'a mut Fonts,
     parts: HashMap<String, Option<Arc<Part>>>,
     images: HashMap<String, Option<Arc<Vec<u8>>>>,
     charts: Charts,
+    /// Patterns that can still be made into a picture.
+    patterns: usize,
     remaining: usize,
     shapes: usize,
     pub letters: usize,
@@ -326,19 +356,32 @@ pub(crate) struct Engine<'a> {
     warnings: BTreeSet<String>,
     default: Option<Node>,
     tables: Option<Node>,
+    /// Slides there are, and whether some text said it.
+    pub total: usize,
+    pub counted: bool,
+    named: bool,
+    /// The slide being drawn, for the field with its title.
+    slide: Option<Arc<Part>>,
     /// Records where each shape and each run of text ends up.
     pub edit: bool,
     /// When typing: only that shape of the slide.
     only: Option<u32>,
+    /// Fontwork whose text is being edited: drawn flat.
+    flat: Option<u32>,
     layers: LayerState,
+    own_fonts: embedded::Table,
+    /// Groups being edited from inside, the outer one first: the shapes recorded are the last one's.
+    scope: Vec<u32>,
 }
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), edit, only: None, layers: LayerState::default() }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![] }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
-        (c.parts, c.images, c.charts) = (self.parts, self.images, self.charts);
+        (c.parts, c.images, c.charts, c.own_fonts) = (self.parts, self.images, self.charts, self.own_fonts);
+        c.counted |= self.counted;
+        c.named |= self.named;
         self.warnings
     }
 }
@@ -347,7 +390,13 @@ impl Engine<'_> {
         if let Some(p) = self.parts.get(n) {
             return p.clone();
         }
-        let p = self.q.xml(n).ok().map(|node| Arc::new(Part { node, rels: Arc::new(self.q.relationships(n)) }));
+        let p = self.q.xml(n).ok().map(|mut node| {
+            let rels = self.q.relationships(n);
+            if save {
+                name_bullets(&mut node, &rels);
+            }
+            Arc::new(Part { node, rels: Arc::new(rels) })
+        });
         if save {
             self.parts.insert(n.into(), p.clone());
         }
@@ -363,16 +412,29 @@ impl Engine<'_> {
             self.warnings.insert("imagen externa no descargada".into());
             return None;
         }
-        if !self.images.contains_key(&r.target) {
-            let b = self.q.part(&r.target).ok().filter(|b| render::canvas::is_supported_image(b) && b.len() <= self.remaining).map(Arc::new);
+        self.image_part(&r.target)
+    }
+    fn image_part(&mut self, target: &str) -> Option<Arc<Vec<u8>>> {
+        if !self.images.contains_key(target) {
+            let b = self.q.part(target).ok().filter(|b| render::canvas::is_supported_image(b) && b.len() <= self.remaining).map(Arc::new);
             self.remaining -= b.as_ref().map_or(0, |b| b.len());
             if b.is_none() {
-                let ext = r.target.rsplit('.').next().unwrap_or("").to_uppercase();
+                let ext = target.rsplit('.').next().unwrap_or("").to_uppercase();
                 self.warnings.insert(format!("imagen {ext} no compatible"));
             }
-            self.images.insert(r.target.clone(), b);
+            self.images.insert(target.into(), b);
         }
-        self.images[&r.target].clone()
+        self.images[target].clone()
+    }
+}
+
+/// Leaves in the picture bullets of a layout or a master the part of their picture: the slide
+/// that inherits them has other relationships.
+fn name_bullets(n: &mut Node, rels: &Relationships) {
+    if n.is("buBlip") {
+        n.text = n.child("blip").and_then(|b| b.rel("embed")).and_then(|i| rels.get(i)).filter(|r| !r.external).map(|r| r.target.clone()).unwrap_or_default();
+    } else {
+        n.children.iter_mut().for_each(|h| name_bullets(h, rels));
     }
 }
 
@@ -551,11 +613,7 @@ impl Slide<'_, '_> {
         let (color, alpha) = layers.iter().find_map(|n| paints(n, None)).or_else(|| base.and_then(|(n, c)| paints(n, c)))??;
         let all_items = || layers.iter().copied().chain(base.map(|b| b.0));
         let thickness = all_items().find_map(|n| n.attr("w").map(|_| emu(n, "w"))).unwrap_or(0.75).clamp(0.1, 500.);
-        let dash = match all_items().find_map(|n| n.child("prstDash")).and_then(|d| d.attr("val")) {
-            Some("dot" | "sysDot") => Dash::Points,
-            Some(d) if d != "solid" => Dash::Dashed,
-            _ => Dash::Solid,
-        };
+        let dash = all_items().find_map(|n| n.child("prstDash")).and_then(|d| d.attr("val")).map_or(Dash::Solid, Dash::preset);
         Some(Stroke { thickness, color, alpha: alpha as f32, dash })
     }
 
@@ -564,6 +622,9 @@ impl Slide<'_, '_> {
             self.m.warnings.insert("formas demasiado anidadas, no visibles".into());
             return;
         }
+        // Whether these are the shapes being edited: the slide's, or those of the group entered.
+        let level = self.m.scope.len();
+        let own = bookmarks && depth == level && (level == 0 || self.m.scope[level - 1] == n.id);
         for s in &n.children {
             if self.m.shapes == 0 {
                 self.m.warnings.insert("hay demasiadas formas: no se ven todas".into());
@@ -573,7 +634,7 @@ impl Slide<'_, '_> {
             if !bookmarks && placeholder(s).is_some() {
                 continue;
             }
-            if bookmarks && depth == 0 && self.m.only.is_some_and(|i| i != s.id) {
+            if bookmarks && self.m.only.is_some_and(|i| if own { i != s.id } else { depth < level && self.m.scope[depth] != s.id }) {
                 continue;
             }
             let hidden = s.children.first().and_then(|n| n.child("cNvPr")).is_some_and(|c| is_true(c.attr("hidden")));
@@ -582,7 +643,7 @@ impl Slide<'_, '_> {
                 continue;
             }
             self.m.shapes -= 1;
-            let points = self.m.edit && bookmarks && depth == 0 && editable;
+            let points = self.m.edit && own && editable;
             let (o0, h0, p0, m0) = (o.cmds.len(), o.checkpoints.len(), o.pars.len(), o.para_marks.len());
             self.last = None;
             self.look = Look::default();
@@ -618,7 +679,7 @@ impl Slide<'_, '_> {
         o.checkpoints.truncate(h0);
         o.pars.truncate(p0);
         let cells = if s.is("graphicFrame") { std::mem::take(&mut self.cells) } else { vec![] };
-        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points) });
+        self.shapes.push(ShapeView { id: s.id, bbox: [g.x, g.y, g.w, g.h], rotation: g.rotation, commands: (o0, o.cmds.len()), placeholder: placeholder(s).map(|m| m.0.to_string()), line, group: s.is("grpSp"), flip: (g.fh, g.fv), text, track, cells, connector_preset: (geo.starts_with("bent") || geo.starts_with("curved")).then(|| geo.to_string()), paragraphs: vec![], look: if s.is("grpSp") { Look::default() } else { self.look }, glue: layers::odf_ext(s).and_then(|e| e.attr("glue")).map_or(vec![], edit::glue_points), fontwork: fontwork::of_shape(s), adjust: edit::adjust::of_shape(s) });
     }
     fn one_shape(&mut self, s: &Node, rels: &Arc<Relationships>, step: Step, bookmarks: bool, depth: usize, o: &mut Batch) {
         {
@@ -637,12 +698,19 @@ impl Slide<'_, '_> {
                     let p = Step { ox, oy, ex: if cw > 0. { (g.w / cw).min(1e4) } else { 1. }, ey: if ch > 0. { (g.h / ch).min(1e4) } else { 1. }, x: g.x, y: g.y };
                     // A group's fill is given to its shapes with `grpFill`; it is rare and let through.
                     let mut d = Batch::default();
+                    let recorded = self.shapes.len();
                     self.tree(s, rels, p, bookmarks, depth + 1, &mut d);
                     if g.fh || g.fv {
                         mirror(&mut d, g);
                     }
                     if g.rotation != 0. {
                         d.rotate(g.x + g.w / 2., g.y + g.h / 2., g.rotation);
+                    }
+                    // Shapes recorded inside a group being edited: their orders go after these.
+                    let base = o.cmds.len();
+                    for f in self.shapes.iter_mut().skip(recorded) {
+                        f.commands = (f.commands.0 + base, f.commands.1 + base);
+                        f.paragraphs.iter_mut().for_each(|p| p.1 = (p.1 .0 + base, p.1 .1 + base));
                     }
                     o.put(d);
                 }
@@ -737,6 +805,7 @@ impl Slide<'_, '_> {
         if let Some(q) = shadow.filter(|_| fill.is_some() || stroke.is_some()) {
             q.draw(&v, fill.is_some(), stroke, g.rotation, &mut d.cmds);
         }
+        let pattern = sp.first().and_then(|p| p.child("pattFill")).and_then(|f| hatch::of_pattern(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, s));
         if self.m.edit {
             let picture = s.child("blipFill").or_else(|| sp.first()?.child("blipFill"));
             self.look = Look {
@@ -747,11 +816,24 @@ impl Slide<'_, '_> {
                     Paint::Linear { stops, .. } | Paint::Radial { stops, .. } => stops.first().map_or(1., |s| s.2),
                 }),
                 crop: picture.map(shadow::crop),
+                line: look::line(stroke),
+                fill: look::fill(fill.as_ref(), sp.first().copied(), pattern.as_ref()),
                 keep_ratio: s.children.first().is_some_and(|n| n.children.iter().flat_map(|c| &c.children).any(|l| is_true(l.attr("noChangeAspect")))),
             };
         }
         let tiled = fill.as_ref().and_then(|f| tiles(sp.iter().find_map(|p| p.path(&["blipFill", "tile"]))?, f, [g.x, g.y, g.w, g.h]));
-        let pattern = sp.first().and_then(|p| p.child("pattFill")).and_then(|f| hatch::of_pattern(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, s));
+        let tiled = tiled.or_else(|| {
+            let f = sp.iter().find_map(|p| p.children.iter().find(|c| matches!(&*c.name, "noFill" | "solidFill" | "gradFill" | "blipFill" | "pattFill" | "grpFill"))).filter(|f| f.is("pattFill"))?;
+            let of = |k: &str| f.child(k).and_then(|c| self.theme.color_dml(c));
+            let (prst, front, behind) = (f.attr("prst")?, of("fgClr").unwrap_or(0), of("bgClr"));
+            let left = &mut self.m.patterns;
+            let made = self.m.images.entry(format!("{prst} {front:06x} {behind:?}")).or_insert_with(|| {
+                *left = left.checked_sub(1)?;
+                pattern::picture(prst, front, behind)
+            }).clone()?;
+            let fill = Paint::Image { data: made, clip: [0.; 4], m: [1., 0., 0., 1., 0., 0.], alpha: 1. };
+            tiles(&Node::read(pattern::TILE.as_bytes()).ok()?, &fill, [g.x, g.y, g.w, g.h])
+        });
         for t in v {
             let lines = pattern.as_ref().filter(|_| t.fill).map(|h| (h, t.contours.clone()));
             let straight = t.contours.len() == 1 && t.contours[0].0.len() == 4 && geo.is_none_or(|g| g.attr("prst") == Some("rect"));
@@ -847,7 +929,19 @@ impl Slide<'_, '_> {
             let rotation = if upright { 0. } else { g.rotation };
             let before = std::mem::replace(&mut self.rels, rels.clone());
             let begin = d.cmds.len();
-            let height = self.text(tx, &h, bbox, &mut d, true);
+            let warp = fontwork::of_bodies(&h.bodies).filter(|_| self.m.flat != Some(s.id));
+            let height = match &warp {
+                Some(w) => {
+                    // Its text is laid out flat as well, for the cursor, but not drawn.
+                    let mut flat = Batch::default();
+                    let height = self.text(tx, &h, bbox, &mut flat, true);
+                    (d.checkpoints, d.pars) = (std::mem::take(&mut flat.checkpoints), std::mem::take(&mut flat.pars));
+                    let own = shadow.filter(|_| fill.is_none() && stroke.is_none());
+                    self.fontwork(tx, &h, w, [g.x, g.y, g.w, g.h], own, &mut d);
+                    height
+                }
+                None => self.text(tx, &h, bbox, &mut d, true),
+            };
             // Without fill or line, the letters are what casts it.
             if let Some(q) = shadow.filter(|_| fill.is_none() && stroke.is_none()) {
                 q.of_text(begin, self.background, rotation, &mut d);
@@ -1020,7 +1114,7 @@ fn mirror(d: &mut Batch, g: TextPos) {
                 let p = f((*x + a / 2., *y));
                 (*x, *y) = (p.0 - a / 2., p.1);
             }
-            Command::EndClip => {}
+            Command::EndClip | Command::ScreenOnly(_) => {}
         }
     }
     for t in &mut d.texts {
@@ -1075,8 +1169,22 @@ pub struct Reader {
     pub first: i64,
     /// Hidden and locked layers of a drawing.
     pub layers: LayerState,
+    /// A fontwork shape whose text is being edited, drawn flat.
+    pub flat: Option<u32>,
+    /// Groups being edited from inside, for the next drawing.
+    pub(crate) scope: Vec<u32>,
+    /// How many slides there are.
+    pub total: usize,
 }
 impl Reader {
+    /// Whether some slide drawn says how many there are.
+    pub(crate) fn counts(&self) -> bool {
+        self.cache.counted
+    }
+    /// Whether some slide drawn says the name of the file or its author.
+    pub(crate) fn names(&self) -> bool {
+        self.cache.named
+    }
     /// Forgets a master, layout or theme read before, because it was edited.
     pub(crate) fn forget(&mut self, part: &str) {
         let k = part.trim_start_matches('/').to_ascii_lowercase();
@@ -1086,8 +1194,8 @@ impl Reader {
     pub fn new(q: &mut Package, x: &Node, rels: &Relationships) -> Reader {
         let mid = |k: &str, d: f32| x.child("sldSz").map(|s| emu(s, k)).filter(|v| *v > 1.).unwrap_or(d).min(5000.);
         let tables = rels.values().find(|r| r.kind == "tableStyles").and_then(|r| q.xml(&r.target).ok());
-        let cache = Cache { default: x.child("defaultTextStyle").cloned(), tables, ..Default::default() };
-        Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x) }
+        let cache = Cache { default: x.child("defaultTextStyle").cloned(), tables, own_fonts: embedded::Table::new(x, rels), ..Default::default() };
+        Reader { cache, width: mid("cx", 960.), height: mid("cy", 540.), first: x.num::<i64>("firstSlideNum").unwrap_or(1), layers: LayerState::of_presentation(x), flat: None, scope: vec![], total: 0 }
     }
     /// The colours of a slide, as it names them.
     pub(crate) fn theme(&mut self, q: &mut Package, f: &mut Fonts, x: &Node, rels: Relationships) -> Theme {
@@ -1103,7 +1211,12 @@ impl Reader {
         q.refresh();
         let mut m = Engine::with_cache(q, f, &mut self.cache, edit);
         m.only = only;
+        m.flat = self.flat;
+        m.total = self.total;
         m.layers = self.layers.clone();
+        if edit {
+            m.scope = std::mem::take(&mut self.scope);
+        }
         let mut page_idx = Page { width: self.width, height: self.height, ..Default::default() };
         page_idx.commands.push(Command::Rect { x: 0., y: 0., w: self.width, h: self.height, color: 0xFFFFFF });
         let p = Arc::new(Part { node: x.clone(), rels: Arc::new(rels) });
@@ -1126,16 +1239,19 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
     let mut l = Reader::new(q, &x, &rels);
     let (width, height) = (l.width, l.height);
     let mut m = Engine::with_cache(q, fonts, &mut l.cache, false);
-    let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], comments: vec![], warnings: vec![], transitions: vec![] };
+    m.total = x.child("sldIdLst").map_or(0, |l| l.all_items("sldId").count());
+    let mut r = Presentation { pages: vec![], hidden_items: vec![], notes: vec![], notes_page: Default::default(), comments: vec![], warnings: vec![], transitions: vec![] };
     let ids: Vec<String> = x.child("sldIdLst").into_iter().flat_map(|l| l.all_items("sldId")).filter_map(|s| s.rel("id")).filter_map(|i| rels.get(i)).map(|r| r.target.clone()).take(5000).collect();
+    let mut repeats = ooxml::Repeats::default();
     for (i, d) in ids.iter().enumerate() {
         let mut page_idx = Page { width, height, ..Default::default() };
         page_idx.commands.push(Command::Rect { x: 0., y: 0., w: width, h: height, color: 0xFFFFFF });
-        let Some(p) = m.part(d, false) else {
+        let part = if repeats.too_many(d) { None } else { m.part(d, false) };
+        let Some(p) = part else {
             m.warnings.insert(format!("la diapositiva {} está dañada", i + 1));
             r.pages.push(page_idx);
             r.hidden_items.push(false);
-            r.notes.push(String::new());
+            r.notes.push(Notes::from(""));
             r.comments.push(Default::default());
             r.transitions.push(Default::default());
             continue;
@@ -1152,17 +1268,16 @@ pub fn read(q: &mut Package, fonts: &mut Fonts, advance: &mut dyn FnMut(Vec<Page
         }
     }
     r.warnings = m.save(&mut l.cache).into_iter().collect();
+    if r.notes.iter().any(|n| !n.text.is_empty()) {
+        r.notes_page = notes_page::of_package(q);
+    }
     Ok(r)
 }
 
-/// Text of the speaker notes of a notes part.
-pub(crate) fn notes_text(n: &Node) -> String {
-    n.path(&["cSld", "spTree"]).into_iter().flat_map(|t| t.all_items("sp")).filter(|s| placeholder(s).is_some_and(|m| m.0 == "body")).filter_map(|s| s.child("txBody")).map(ooxml::chart::dml_text).collect::<Vec<_>>().join("\n").trim().into()
-}
-fn notes(m: &mut Engine, p: &Part) -> String {
-    let Some(d) = p.rels.values().find(|r| r.kind == "notesSlide").map(|r| r.target.clone()) else { return String::new() };
-    let Ok(n) = m.q.xml(&d) else { return String::new() };
-    notes_text(&n)
+fn notes(m: &mut Engine, p: &Part) -> Notes {
+    let Some(d) = p.rels.values().find(|r| r.kind == "notesSlide").map(|r| r.target.clone()) else { return Notes::from("") };
+    let Ok(n) = m.q.xml(&d) else { return Notes::from("") };
+    notes::read(&n, &mut || notes::theme_of(m.q, &d))
 }
 
 /// Whether it is a master, its layout, its master, its theme, and the colours it is drawn with.
@@ -1188,6 +1303,7 @@ fn surroundings(m: &mut Engine, p: &Arc<Part>) -> (bool, Option<Arc<Part>>, Opti
 fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Vec<ShapeView> {
     let (is_master, layout, master, theme, theme_color) = surroundings(m, p);
     let blank = theme_color.colors[1];
+    m.slide = Some(p.clone());
     let mut l = Slide { m, theme: theme_color, styles: theme, master: master.clone(), layout: layout.clone(), rels: p.rels.clone(), number, background: blank, shapes: vec![], last: None, look: Look::default(), cells: vec![] };
     let mut o = Batch::default();
     let bbox = [0., 0., page_idx.width, page_idx.height];
@@ -1259,7 +1375,7 @@ fn tiles(tile: &Node, fill: &Paint, [x, y, w, h]: [f32; 4]) -> Option<Vec<Paint>
     if tw < 1. || th < 1. || (w / tw + 2.) * (h / th + 2.) > MAX_TILES {
         return None;
     }
-    let corner = tile.attr("algn").unwrap_or("tl");
+    let corner = tile.attr("algn").map_or("tl", |c| if c == "ctr" { "" } else { c });
     let at = |start: char, end: char, room: f32| if corner.contains(end) { room } else if corner.contains(start) { 0. } else { room / 2. };
     let (ox, oy) = (at('l', 'r', w - tw) + n("tx", 0.) / 12700., at('t', 'b', h - th) + n("ty", 0.) / 12700.);
     let (ox, oy) = (x + ox - (ox / tw).ceil() * tw, y + oy - (oy / th).ceil() * th);
@@ -1288,6 +1404,9 @@ mod tile_tests {
         // From the other corner, the ones cut are on the left.
         let v = places("<tile sx='100000' sy='100000' algn='br'/>", [0., 0., 40., 15.]).unwrap();
         assert_eq!(v, [[-20., 0., 30., 15.], [10., 0., 30., 15.]]);
+        // From the centre, half of what is left at each side.
+        let v = places("<tile sx='100000' sy='100000' algn='ctr'/>", [0., 0., 40., 15.]).unwrap();
+        assert_eq!(v, [[-25., 0., 30., 15.], [5., 0., 30., 15.], [35., 0., 30., 15.]]);
         // Too many.
         assert!(places("<tile sx='1000' sy='1000'/>", [0., 0., 500., 500.]).is_none());
     }

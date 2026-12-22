@@ -391,3 +391,151 @@ fn help_while_typing_formulas() {
     b.key(Key::Enter, false);
     assert_eq!(b.value("C1"), "40");
 }
+
+#[test]
+fn right_to_left_sheet_puts_column_a_on_the_right() {
+    let mut b = Bench::with_data();
+    let body = b.sheet().body();
+    let (x, y) = b.center("A1");
+    assert!(x < body[0] + body[2] / 2.);
+    b.app.make(super::calc_cells::order(super::calc_cells::CellsOp::RightToLeft));
+    b.paint();
+    assert!(b.sheet().rtl());
+    // A1 is now seen on the right: a click there chooses it, and one on the left does not.
+    let seen = b.sheet().seen(b.sheet().bbox(::spreadsheet::Range::read("A1").unwrap()));
+    assert!(seen[0] > body[0] + body[2] / 2., "{seen:?} {body:?}");
+    b.click(seen[0] + seen[2] / 2., y);
+    assert_eq!(b.sheet().selection().unwrap().0, ::spreadsheet::Range::read("A1").unwrap());
+    b.click(x, y);
+    assert_ne!(b.sheet().selection().unwrap().0, ::spreadsheet::Range::read("A1").unwrap());
+    // And back.
+    b.app.make(super::calc_cells::order(super::calc_cells::CellsOp::RightToLeft));
+    assert!(!b.sheet().rtl());
+}
+
+#[test]
+fn right_to_left_sheet_arrows_menu_and_paper() {
+    let mut b = Bench::with_data();
+    b.app.make(super::calc_cells::order(super::calc_cells::CellsOp::RightToLeft));
+    b.paint();
+    let at = |b: &Bench, a1: &str| {
+        let r = b.sheet().seen(b.sheet().bbox(::spreadsheet::Range::read(a1).unwrap()));
+        (r[0] + r[2] / 2., r[1] + r[3] / 2.)
+    };
+    let cell = |b: &Bench| b.sheet().selection().unwrap().0;
+    let (x, y) = at(&b, "B2");
+    b.click(x, y);
+    // The arrows go where they point: the next column is on the left.
+    b.key(Key::Left, false);
+    assert_eq!(cell(&b), ::spreadsheet::Range::read("C2").unwrap());
+    b.key(Key::Right, false);
+    b.key(Key::Right, false);
+    assert_eq!(cell(&b), ::spreadsheet::Range::read("A2").unwrap());
+    // The right button chooses the cell that is seen there.
+    let (x, y) = at(&b, "C3");
+    b.app.right_click(x, y);
+    assert_eq!(cell(&b), ::spreadsheet::Range::read("C3").unwrap());
+    b.app.menu = None;
+    // On paper, column A is against the right margin.
+    let book = b.sheet().workbook.clone();
+    let m = book.sheets[0].print.margin;
+    let (pages, ..) = SheetView::pages_with(book, false, &[0], "", &mut b.app.fonts, &Default::default(), None);
+    let x = pages[0].commands.iter().find_map(|c| if let Command::Text { x, .. } = c { Some(*x) } else { None }).unwrap();
+    let right = pages[0].width - m[1];
+    assert!(x < right && x > right - 60., "{x} {right}");
+}
+
+/// A CSV with amounts and dates is a list like any other: totals, sorting with its titles, formulas and formats.
+#[test]
+fn csv_is_edited_as_a_workbook() {
+    let dir = testdir::TempDir::new("sheet-csv-list");
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("v.csv");
+    let text = "fecha;unidades\n05/11/2026;10\n12/01/2026;9\n03/02/2026;1\n";
+    std::fs::write(&path, text).unwrap();
+    let mut b = Bench::new();
+    b.app.open(path.clone());
+    b.wait();
+    b.go_to("C2");
+    b.enter("=SUMA(B2:B4)");
+    assert_eq!(b.value("C2"), "20");
+    b.go_to("A3");
+    b.action(Action::Bold);
+    assert_eq!(b.note(), "");
+    b.key(Key::Char('z'), true);
+    b.key(Key::Char('z'), true);
+    assert!(!b.app.title().starts_with('\u{2022}'));
+    b.go_to("B3");
+    b.app.make(Action::Sort(false));
+    let column = |b: &Bench, c: &str| (1..5).map(|f| b.value(&format!("{c}{f}"))).collect::<Vec<_>>().join(" ");
+    assert_eq!(column(&b, "B"), "unidades 1 9 10");
+    b.go_to("A3");
+    b.app.make(Action::Sort(false));
+    assert_eq!(column(&b, "A"), "fecha 12/01/2026 03/02/2026 05/11/2026");
+    b.key(Key::Char('s'), true);
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), "fecha;unidades\n12/01/2026;9\n03/02/2026;1\n05/11/2026;10\n");
+    assert_eq!(b.note(), "Guardado");
+    // What a CSV does not keep is said when saving.
+    b.go_to("C2");
+    b.enter("=SUMA(B2:B4)");
+    b.key(Key::Char('s'), true);
+    assert!(b.note().contains("valores"), "{}", b.note());
+    assert!(std::fs::read_to_string(&path).unwrap().contains("12/01/2026;9;20\n"));
+}
+#[test]
+fn enter_goes_back_to_where_the_row_began() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.go_to("B2");
+    for s in ["Luz", "60"] {
+        b.write(s);
+        b.key(Key::Tab, false);
+    }
+    b.enter("x");
+    b.write("Agua");
+    b.key(Key::Enter, false);
+    assert_eq!((b.value("D2"), b.value("B3")), ("x".into(), "Agua".into()));
+    // Inside a chosen range, Enter goes round it.
+    let (from, to) = (b.center("F1"), b.center("G2"));
+    b.drag(from, to);
+    for s in ["1", "2", "3", "4", "5"] {
+        b.enter(s);
+    }
+    assert_eq!(["F1", "F2", "G1", "G2"].map(|a| b.value(a)), ["5", "2", "3", "4"]);
+}
+#[test]
+fn tab_and_enter_go_around_the_unlocked_cells() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    for a in ["B2", "D2", "B5"] {
+        b.go_to(a);
+        b.app.stylize(&|_, _, _| vec![::spreadsheet::Restyle::Locked(false)]);
+    }
+    let v = b.app.sheet_view().unwrap();
+    std::sync::Arc::make_mut(&mut v.workbook.sheets[0]).protected = true;
+    b.go_to("B2");
+    let keys = [(Key::Tab, false, (1, 3)), (Key::Tab, false, (4, 1)), (Key::Tab, false, (1, 1)), (Key::Tab, true, (4, 1)), (Key::Enter, false, (1, 3)), (Key::Enter, true, (4, 1))];
+    for (i, (k, shift, to)) in keys.into_iter().enumerate() {
+        b.write("7");
+        b.app.key(k, Mods { shift, ..Default::default() }, None);
+        assert_eq!(b.sheet().selection().unwrap().1, to, "{i}");
+    }
+}
+#[test]
+fn a_format_that_does_not_fit_widens_its_column() {
+    let mut b = Bench::new();
+    b.action(Action::New);
+    b.enter("123456789");
+    b.go_to("A1");
+    b.action(Action::Format(3));
+    let v = b.sheet();
+    let h = v.sheet().unwrap();
+    assert!(h.width.size(0) > h.width.size(1), "{}", b.value("A1"));
+}
+#[test]
+fn filter_is_in_the_data_menu() {
+    let mut b = Bench::with_data();
+    let mut v = vec![];
+    b.app.data_options(&mut v);
+    assert!(v.iter().any(|c| c.order == Some(Action::Filter)));
+}

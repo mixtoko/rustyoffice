@@ -362,3 +362,27 @@ Suma de cuadrados
 t crítico de dos colas al 5 %
 t crítico de una cola al 5 %
 Resumen de escenarios
+ca-ES
+de-DE
+en-GB
+eu-ES
+fr-FR
+gl-ES
+it-IT
+nl-NL
+pt-PT
+(vacío)
+Dark
+Other
+Galego
+Euskara
+Nederlands
+Polski
+pl-PL
+d mmm
+d mmm yy
+dd-mm-yyyy hh:mm
+yyyy/mm/dd hh:mm
+yyyy"(e)ko "mmmm"ren "d"(a)"
+dddd, yyyy"(e)ko "mmmm"ren "d"(a)"
+słowa

@@ -50,6 +50,9 @@ pub enum ParaFormat {
     Spacing { line: Option<Spacing>, before: Option<Spacing>, after: Option<Spacing> },
     /// Left margin and what the first line adds to it, in points.
     Indent { left: Option<f32>, first: Option<f32> },
+    /// Right to left (`rtl="1"`), or left to right.
+    /// With the side it is aligned to from then on (0 left, 2 right; others stay as they are).
+    Direction(bool, u8),
 }
 /// Bullet signs offered.
 pub const SIGNS: [char; 8] = ['•', '–', '○', '▪', '►', '✓', '★', '◆'];
@@ -180,7 +183,7 @@ fn end_rpr_of(a: &mut Tree, p: &Elem, pre: &str) -> Elem {
         }
         None => {
             let mut c = a.new(&name(pre, "rPr"));
-            c.set_attr("lang", "es-ES");
+            c.set_attr("lang", &crate::text_language());
             c
         }
     }
@@ -313,8 +316,9 @@ fn delete_in(ar: &mut Tree, p: &mut Elem, a: usize, b: usize, pre: &str) {
     for k in remove.into_iter().rev() {
         p.children.remove(k);
     }
-    if !p.elems().any(is_run) && p.child("endParaRPr").is_none() {
+    if !p.elems().any(is_run) {
         if let Some(r) = last {
+            p.remove("endParaRPr");
             let mut c = ar.copy(&r);
             c.name = name(pre, "endParaRPr").into();
             let k = p.children.iter().position(|h| matches!(h, Child::E(e) if e.is("extLst"))).unwrap_or(p.children.len());
@@ -426,6 +430,25 @@ pub(crate) fn write(a: &mut Tree, tx: &mut Elem, pos: BodyPos, s: &str, format: 
     pos
 }
 
+/// Writes over a range: the new text looks like the first letter it replaces.
+pub(crate) fn replace(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, s: &str, format: &[TextFormat], pre: &str) -> BodyPos {
+    let (from, until) = if from <= until { (from, until) } else { (until, from) };
+    let look = para(tx, from.p).and_then(|p| {
+        let k = runs(p).into_iter().find(|(_, a, b)| *a <= from.i && from.i < *b)?.0;
+        elem(p, k)?.child("rPr").cloned()
+    });
+    let at = delete(a, tx, from, until, pre);
+    let end = write(a, tx, at, s, format, pre);
+    if let Some(look) = look {
+        format_with(a, tx, at, end, pre, &mut |a, r| {
+            let n = std::mem::take(&mut r.name);
+            *r = a.copy(&look);
+            r.name = n;
+            format.iter().for_each(|f| apply(a, r, f, pre));
+        });
+    }
+    end
+}
 pub(crate) fn delete(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: BodyPos, pre: &str) -> BodyPos {
     let (from, until) = if from <= until { (from, until) } else { (until, from) };
     if from.p == until.p {
@@ -460,6 +483,21 @@ fn child_len_total(p: &Elem) -> usize {
     p.elems().map(child_len).sum()
 }
 
+/// A line break within the paragraph. Returns the position after it.
+pub(crate) fn line_break(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
+    let Some(p) = para_mut(tx, pos.p) else { return pos };
+    let i = pos.i.min(p.elems().map(child_len).sum());
+    let before = runs(p).iter().rev().find(|(k, a0, _)| *a0 < i && elem(p, *k).is_some_and(|x| x.is("r"))).and_then(|(k, ..)| elem(p, *k)?.child("rPr").cloned());
+    let mut b = a.new(&name(pre, "br"));
+    let rpr = match before {
+        Some(r) => a.copy(&r),
+        None => end_rpr_of(a, p, pre),
+    };
+    b.children.push(Child::E(rpr));
+    let k = isolate(a, p, i);
+    p.children.insert(k, Child::E(b));
+    BodyPos { p: pos.p, i: i + 1 }
+}
 pub(crate) fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
     let idx = paragraphs(tx);
     let Some(&k) = idx.get(pos.p) else { return pos };
@@ -563,7 +601,7 @@ pub(crate) fn format_with(a: &mut Tree, tx: &mut Elem, from: BodyPos, until: Bod
         if i1 == n && (i0 < i1 || n == 0) {
             if p2.child("endParaRPr").is_none() {
                 let mut e = a.new(&name(pre, "endParaRPr"));
-                e.set_attr("lang", "es-ES");
+                e.set_attr("lang", &crate::text_language());
                 let k = end_of(&p2);
                 p2.children.insert(k, Child::E(e));
             }
@@ -589,6 +627,14 @@ pub(crate) fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: u
         let (level, has_bullet) = current.get(pi - from.min(until)).copied().unwrap_or((0, 0));
         match f {
             ParaFormat::Align(k) => ppr.set_attr("algn", ["l", "ctr", "r", "just"][k as usize % 4]),
+            ParaFormat::Direction(rtl, side) => {
+                ppr.set_attr("rtl", if rtl { "1" } else { "0" });
+                match side {
+                    0 => ppr.set_attr("algn", "l"),
+                    2 => ppr.set_attr("algn", "r"),
+                    _ => {}
+                }
+            }
             ParaFormat::Level(d) => {
                 let n = (level as i32 + d).clamp(0, 8);
                 if n == 0 {
@@ -711,6 +757,23 @@ mod tests {
     const P: &str = "<a:p><a:r><a:rPr lang='es-ES' b='1'/><a:t>Hola </a:t></a:r><a:r><a:rPr lang='es-ES'/><a:t>mundo</a:t></a:r><a:endParaRPr lang='es-ES'/></a:p>";
 
     #[test]
+    fn what_replaces_a_text_looks_like_it() {
+        let whole = "<a:p><a:r><a:rPr lang='es-ES' b='1' sz='2400'/><a:t>Hola</a:t></a:r><a:endParaRPr lang='es-ES'/></a:p>";
+        let mut a = body(whole);
+        with_body_of(&mut a, |a, t, p| replace(a, t, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 4 }, "Adiós\nmundo", &[], p));
+        assert!(!xml(&a).contains("<a:rPr lang='es-ES'/>") && xml(&a).matches("<a:rPr lang='es-ES' b='1' sz='2400'/>").count() == 2, "{}", xml(&a));
+        // The first word in bold, written again: the one after it does not count.
+        let mut a = body(P);
+        with_body_of(&mut a, |a, t, p| replace(a, t, BodyPos { p: 0, i: 5 }, BodyPos { p: 0, i: 0 }, "Eh ", &[TextFormat::Italic(true)], p));
+        let x = xml(&a).replace('"', "'");
+        assert!(x.contains("b='1' i='1'/><a:t>Eh </a:t>"), "{x}");
+        // Deleted first and then written.
+        let mut a = body(whole);
+        with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 0 }, BodyPos { p: 0, i: 4 }, p));
+        with_body_of(&mut a, |a, t, p| write(a, t, BodyPos::default(), "Ya", &[], p));
+        assert!(xml(&a).replace('"', "'").contains("sz='2400'/><a:t>Ya</a:t>"), "{}", xml(&a));
+    }
+    #[test]
     fn types_and_deletes() {
         let mut a = body(P);
         let r = with_body_of(&mut a, |a, t, p| write(a, t, BodyPos { p: 0, i: 5 }, "gran ", &[], p));
@@ -772,7 +835,12 @@ mod tests {
         assert_eq!(text(&a.root), "uno\nn.º 7");
         with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 2 }, BodyPos { p: 0, i: 5 }, p));
         assert_eq!(text(&a.root), "un.º 7");
+        let p = with_body_of(&mut a, |a, t, p| line_break(a, t, BodyPos { p: 0, i: 2 }, p));
+        assert_eq!((text(&a.root).as_str(), p), ("un\n.º 7", BodyPos { p: 0, i: 3 }));
+        with_body_of(&mut a, |a, t, p| write(a, t, BodyPos { p: 0, i: 3 }, "n", &[], p));
+        assert_eq!(text(&a.root), "un\nn.º 7");
         // Garbage: out-of-place positions break nothing.
+        with_body_of(&mut a, |a, t, p| line_break(a, t, BodyPos { p: 9, i: 99 }, p));
         with_body_of(&mut a, |a, t, p| write(a, t, BodyPos { p: 9, i: 99 }, "x", &[], p));
         with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 99 }, BodyPos { p: 5, i: 0 }, p));
         with_body_of(&mut a, |a, t, p| split(a, t, BodyPos { p: 0, i: 999 }, p));

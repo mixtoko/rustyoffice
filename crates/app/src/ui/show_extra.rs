@@ -16,11 +16,17 @@ pub(in crate::ui) struct ShowExtra {
     pub pending: Option<bool>,
     /// After the last slide, the first one again (until Esc).
     pub looping: bool,
+    /// Black screen before that.
+    pub pause: Duration,
     /// Slides do not go on by their timings.
     pub manual: bool,
     pub rehearsal: Option<Rehearsal>,
     /// The slide a jump left.
     pub last: Option<usize>,
+    /// What is drawn over the slides.
+    pub ink: ink::Ink,
+    /// A file that a link leads to: whether to open it.
+    pub question: Option<ask::Question>,
 }
 /// Time spent on each slide while rehearsing.
 pub(in crate::ui) struct Rehearsal {
@@ -57,7 +63,7 @@ impl App {
         let Some(s) = v.editor.as_mut().map(|e| e.show_settings()) else { return };
         let hidden_items: Vec<bool> = (0..n).map(|i| v.hidden(i)).collect();
         let Some(p) = self.show.as_mut() else { return };
-        (p.extra.looping, p.extra.manual) = (s.looping, !s.use_timings);
+        (p.extra.looping, p.extra.manual, p.extra.pause) = (s.looping, !s.use_timings, Duration::from_secs(s.pause.into()));
         if from_here {
             return;
         }
@@ -137,7 +143,7 @@ impl App {
         let View::Slides(v) = &mut x.view else { return };
         let Some(e) = v.editor.as_mut() else { return };
         let mut list: Vec<(usize, u64)> = times.into_iter().collect();
-        list.sort();
+        list.sort_unstable();
         // Whole seconds, at least one.
         let r = e.group(|e| {
             for (k, ms) in &list {
@@ -206,7 +212,7 @@ impl App {
     }
     /// A window order the show decided while painting or from a dialog.
     pub fn show_command(&mut self) -> Option<WindowCommand> {
-        if let Some(o) = self.ask_sound() {
+        if let Some(o) = self.ask_sound().or_else(|| self.ask_image()) {
             return Some(o);
         }
         match self.show.as_mut()?.extra.pending.take()? {

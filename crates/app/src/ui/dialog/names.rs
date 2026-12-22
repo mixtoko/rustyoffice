@@ -26,6 +26,14 @@ const ADD: u8 = 20;
 const CHANGE: u8 = 21;
 const REMOVE: u8 = 22;
 
+/// What the list of the Name Box offers: the names of ranges and the tables.
+fn box_names(l: &::spreadsheet::Workbook, here: usize) -> Vec<String> {
+    let mut v: Vec<String> = names::visible(l).iter().filter(|n| names::range_of(l, &n.formula, n.sheet.unwrap_or(here)).is_some()).map(|n| n.name.clone()).collect();
+    v.extend(l.table_names());
+    v.truncate(60);
+    v
+}
+
 impl App {
     pub(in super::super) fn name_op(&mut self, a: Cmd) {
         match a {
@@ -41,7 +49,7 @@ impl App {
             }
             Cmd::Menu => {
                 let Some(v) = self.sheet_view() else { return };
-                let list: Vec<String> = names::visible(&v.workbook).iter().filter(|n| names::range_of(&v.workbook, &n.formula, n.sheet.unwrap_or(v.idx)).is_some()).map(|n| n.name.clone()).take(60).collect();
+                let list = box_names(&v.workbook, v.idx);
                 let mut o: Vec<bar::Choice> = list.into_iter().enumerate().map(|(i, n)| op(n, "", Action::Dialog(Act::Name(Cmd::GoTo(i as u16))))).collect();
                 if o.is_empty() {
                     o.push(op("(no hay nombres)", "", Action::Cancelled));
@@ -52,7 +60,7 @@ impl App {
             }
             Cmd::GoTo(i) => {
                 let Some(v) = self.sheet_view() else { return };
-                let n = names::visible(&v.workbook).iter().filter(|n| names::range_of(&v.workbook, &n.formula, n.sheet.unwrap_or(v.idx)).is_some()).nth(i as usize).map(|n| n.name.clone());
+                let n = box_names(&v.workbook, v.idx).into_iter().nth(i as usize);
                 if let Some(n) = n {
                     let r = self.go_or_define(&n);
                     self.notify(r.unwrap_or_else(|e| e));
@@ -70,6 +78,10 @@ impl App {
             let own = |n: &&::spreadsheet::Name| !n.name.starts_with('_') && n.sheet.is_none_or(|h| h == v.idx);
             if let Some(n) = l.names.iter().filter(own).find(|n| names::range_of_ref(l, &n.formula, v.idx) == Some((v.idx, r))) {
                 return Some(n.name.clone());
+            }
+            let data = |t: &&::spreadsheet::Table| t.data().is_some_and(|(f0, f1)| ::spreadsheet::Range { f0, f1, ..t.range } == r);
+            if let Some(t) = l.sheets.get(v.idx).and_then(|h| h.tables.iter().find(data)) {
+                return Some(t.name.clone());
             }
         }
         None

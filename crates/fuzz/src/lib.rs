@@ -120,4 +120,12 @@ mod tests {
     fn metafile() {
         quick(Target::Metafile, 300);
     }
+    #[test]
+    fn pdf() {
+        quick(Target::Pdf, 300);
+    }
+    #[test]
+    fn signatures() {
+        quick(Target::Signatures, 150);
+    }
 }

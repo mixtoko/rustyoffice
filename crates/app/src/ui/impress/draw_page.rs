@@ -34,7 +34,9 @@ fn cmd(c: DrawCmd) -> Action {
 
 impl App {
     pub(super) fn fill_menu(&mut self) {
-        let v = FILLS.iter().enumerate().map(|(k, e)| e.map_or_else(rule, |(n, _)| op(n, "", cmd(DrawCmd::Fill(k as u8))))).collect();
+        let v: Vec<bar::Choice> = FILLS.iter().enumerate().map(|(k, e)| e.map_or_else(rule, |(n, _)| op(n, "", cmd(DrawCmd::Fill(k as u8)))))
+            .chain([rule(), op("Área…", "", cmd(DrawCmd::AreaDialog)), op("Rellenar con una imagen…", "", cmd(DrawCmd::PictureFill))])
+            .collect();
         self.menu_op(Op::Drawing(OpD::Tool(DrawCmd::FillMenu)), v);
     }
     pub(super) fn set_fill(&mut self, k: u8, ids: Vec<u32>) {
@@ -103,7 +105,7 @@ impl Content for PageDialog {
         if self.size < SIZES.len() {
             v.push(vec![Control::Label("Orientación".into()), Control::Dropdown { id: ORIENTATION, width: 180., options: vec!["Vertical".into(), "Horizontal".into()], selected: self.landscape as usize }]);
         } else {
-            v.push(vec![Control::Label("Ancho (cm)".into()), Control::TextField { id: WIDTH, width: 80. }, Control::Label("Alto (cm)".into()), Control::TextField { id: HEIGHT, width: 80. }]);
+            v.push(vec![Control::Label(units::label("Ancho (cm)")), Control::TextField { id: WIDTH, width: 80. }, Control::Label(units::label("Alto (cm)")), Control::TextField { id: HEIGHT, width: 80. }]);
         }
         v.push(vec![Control::Muted("Las formas se quedan donde están".into())]);
         v

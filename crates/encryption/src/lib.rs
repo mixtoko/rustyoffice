@@ -11,6 +11,7 @@ pub mod modify;
 pub mod odf;
 pub mod office;
 pub mod pdf;
+pub mod pdf_read;
 mod primitives;
 mod xml;
 

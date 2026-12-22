@@ -41,6 +41,14 @@ impl App {
     }
     /// The same for what only reads: also in a document opened read-only.
     pub(super) fn load_word(&mut self) -> Result<(), String> {
+        self.load_word_for(false)
+    }
+    /// To put the cursor where the text was clicked: that needs only the pages that can be seen.
+    pub(super) fn click_word(&mut self) -> Result<(), String> {
+        self.check_lock()?;
+        self.load_word_for(true)
+    }
+    fn load_word_for(&mut self, click: bool) -> Result<(), String> {
         let p = self.tabs.get_mut(self.current).ok_or("no hay nada abierto")?;
         let View::Word(v) = &mut p.view else { return Err("no es un documento".into()) };
         // Edits apply to the real document, not to the mail merge preview.
@@ -56,18 +64,23 @@ impl App {
         }
         let protected = "Formulario protegido: pulsa en un campo, o Tabulador para ir al siguiente";
         let before = stamp(&p.path);
-        let b = crate::formats::read(&p.path).map(|x| x.0);
+        let b = crate::formats::read_again(&p.path);
         if before.is_none() || before != p.stamp || before != stamp(&p.path) {
             self.reload();
             return Err("El archivo ha cambiado: se vuelve a leer".into());
         }
         // An odd document must not bring the application down.
         let fonts = &mut self.fonts;
+        let (em, id) = (self.sender.clone(), p.id);
         let path: std::sync::Arc<str> = p.path.to_string_lossy().into();
         let r = b.map_err(|e| e.to_string()).and_then(|b| {
             catch_unwind(AssertUnwindSafe(|| Editor::new(b).map(|mut e| {
                 e.doc.field_data.path = Some(path);
-                v.set_editor(e, fonts)
+                if click {
+                    v.set_editor_here(e, fonts, move || em(Event::WriterLayout(id)))
+                } else {
+                    v.set_editor(e, fonts)
+                }
             }))).unwrap_or_else(|_| Err("tiene algo que RustyOffice no sabe cambiar".into()))
         });
         if r.is_ok() && matches!(&p.view, View::Word(v) if v.editor().is_some_and(|e| e.forms_only())) {
@@ -121,6 +134,7 @@ impl App {
         }
         if a == Action::Image {
             self.prepare_word().map_err(|e| self.notify(e)).ok()?;
+            self.forget_replacing();
             return Some(WindowCommand::Image(self.tabs[self.current].id));
         }
         // Needed to know the state of the selection.
@@ -148,7 +162,8 @@ impl App {
             return None;
         }
         let paragraph = match a {
-            Action::HAlign(i) => Some(ParaFormat::Align([Align::Left, Align::Center, Align::Right, Align::Justified][i as usize % 4])),
+            // Left and right as they are seen: in a right-to-left paragraph they are the end and the start.
+            Action::HAlign(i) => Some(ParaFormat::Align([Align::Left, Align::Center, Align::Right, Align::Justified][if x.rtl == Some(true) && i % 2 == 0 { 2 - i } else { i } as usize % 4])),
             Action::Style(i) => v.style(i as usize).map(ParaFormat::Style),
             Action::ListText(n) => Some(ParaFormat::List((x.list != 1 + n as u8).then_some(n))),
             Action::Indent(d) => Some(ParaFormat::Level(d as i32)),
@@ -175,7 +190,7 @@ impl App {
             }
             Action::Backspace => self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, 1, false) } else { e.delete(s) }),
             Action::Page(q) => self.edit_word(|e, s| e.page(s, q)),
-            Action::PageBreak => self.edit_word(|e, s| e.write(s, "\u{c}", &[])),
+            Action::PageBreak => self.edit_word(|e, s| e.page_break(s)),
             Action::Table(f, c) => self.edit_word(|e, s| e.insert_table(s, f as usize, c as usize)),
             Action::TableCells(column, removes) => self.edit_word(|e, s| e.table(s.1, column, removes)),
             Action::RemoveTable => self.edit_word(|e, s| e.remove_table(s.1)),
@@ -186,8 +201,12 @@ impl App {
     pub(super) fn set_image(&mut self, id: u64, path: PathBuf) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
+        let replaces = self.picture_to_replace(id);
         match super::pictures::from_file(&path, &mut self.fonts) {
             Ok(p) => {
+                if let Some(old) = replaces {
+                    return self.replace_picture(old, p);
+                }
                 self.edit_word(|e, s| e.insert_picture(s, p.bytes, p.svg, p.ext, p.size.0, p.size.1));
                 if let Some(n) = p.note {
                     self.notify(n);
@@ -218,15 +237,25 @@ impl App {
         }
         let (in_table, in_list, at_line_start) = (v.in_table(), v.in_list(), v.at_line_start());
         match k {
-            Key::Esc => return false,
+            Key::Esc if v.editing_story() => {
+                self.writer_op(super::writer::Extra::ExitHeaderFooter);
+            }
+            Key::Esc => {
+                // From a note, back to its mark in the text.
+                let Some(s) = v.current_selection().and_then(|s| v.editor()?.note_reference(s.1.p)) else { return false };
+                if let Some(v) = self.text_view() {
+                    v.go_to_pos((s, s));
+                }
+                return true;
+            }
             Key::Backspace | Key::Delete => {
                 let d = if k == Key::Backspace { -1 } else { 1 };
                 self.edit_word(|e, s| if s.0 == s.1 { e.delete_forward(s.1, d, m.ctrl) } else { e.delete(s) });
             }
-            Key::Enter if m.ctrl => self.edit_word(|e, s| e.write(s, "\u{c}", &[])),
+            Key::Enter if m.ctrl => self.edit_word(|e, s| e.page_break(s)),
             Key::Enter if m.shift => self.edit_word(|e, s| e.write(s, "\n", &[])),
             Key::Enter => {
-                if !self.accept_completion() {
+                if !self.accept_completion() && !self.auto_line() {
                     self.autocorrect_word("", true);
                     self.edit_word(|e, s| e.split(s));
                 }
@@ -243,7 +272,9 @@ impl App {
                 }
                 self.note_typing(&s);
                 self.in_word(|v, f| v.write(f, &s));
-                self.autocorrect(&s);
+                if !self.auto_list(&s) {
+                    self.autocorrect(&s);
+                }
                 self.note_typed();
             }
             _ => return false,
@@ -264,7 +295,11 @@ impl App {
     }
     pub(super) fn word_replace(&mut self, a: &str, all: bool) {
         let Some(de) = self.query.as_ref().map(|b| b.text.clone()) else { return };
-        let Some(n) = self.in_word(|v, f| v.replace(f, &de, a, all)) else { return };
+        let look = self.shared.new_format.clone();
+        if de.is_empty() && (self.shared.format.empty() || a.is_empty() && look.empty()) {
+            return;
+        }
+        let Some(n) = self.in_word(|v, f| v.replace(f, &de, a, &look, all)) else { return };
         if all {
             self.notify(if n == 1 { "1 cambio".into() } else { trf!("{} cambios", n) });
         } else if let Some(View::Word(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {

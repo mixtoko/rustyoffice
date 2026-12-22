@@ -27,12 +27,16 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
         l.absolute_tabs = absolute_tabs(b);
         compatibility(&mut l.doc, b);
         l.page_zero = page_zero(&root);
+        l.template = root.attr("office:mimetype").is_some_and(|m| m.ends_with("-template"));
         l.read_all(&root)?;
+        // LibreOffice opens flat files over a new document of its own, which kerns its letters.
+        l.doc.default_rp.kern.get_or_insert(true);
         return Ok(l.doc);
     }
     let mut q = ooxml::Package::from_bytes(b.to_vec()).map_err(|e| e.to_string())?;
     // The package gives names in lower case.
     let macros = q.names().any(|n| n.starts_with("basic/") || n.starts_with("scripts/"));
+    let template = q.exists("mimetype") && q.part("mimetype").is_ok_and(|m| m.trim_ascii().ends_with(b"-template"));
     let part = |q: &mut ooxml::Package, n: &str| if q.exists(n) { q.part(n).ok() } else { None };
     let (bs, bm) = (part(&mut q, "styles.xml"), part(&mut q, "meta.xml"));
     // A template with only styles is a blank document.
@@ -55,6 +59,7 @@ pub fn read(b: &[u8]) -> Result<Doc, String> {
     l.absolute_tabs = absolute_tabs(&settings);
     compatibility(&mut l.doc, &settings);
     l.page_zero = page_zero(&content);
+    l.template = template;
     l.doc.forms_only = setting(&settings, "ProtectForm") == Some(true);
     l.read_all(&styles)?;
     if macros {
@@ -82,6 +87,8 @@ fn compatibility(d: &mut Doc, settings: &[u8]) {
     d.note_gap = Some(6.2);
     d.rules = super::model::RULES.iter().filter_map(|r| Some((r.0, setting(settings, r.0)?))).collect();
     d.no_expand_break = setting(settings, "DoNotJustifyLinesWithManualBreak").unwrap_or(false);
+    // Not said: as in LibreOffice's own texts, unless it is one from Word.
+    d.endnotes_apart = setting(settings, "ContinuousEndnotes").map_or(d.add_spacing, |c| !c);
 }
 
 #[derive(Clone, Default)]
@@ -96,6 +103,9 @@ struct Reader<'a> {
     absolute_tabs: bool,
     /// `style:page-number="0"` is page 0: before ODF 1.3 it meant that there was no number.
     page_zero: bool,
+    /// A template opens as a new document: LibreOffice gives its fixed dates and times the
+    /// current ones.
+    template: bool,
     doc: Doc,
     q: Option<ooxml::Package>,
     /// The package, as the reader of shapes wants it; `None` in a flat ODT.
@@ -128,6 +138,8 @@ struct Reader<'a> {
     page: Page,
     size_cache: HashMap<String, f32>,
     cells: usize,
+    /// Tables inside cells: their widths in percent are not of the page.
+    in_cell: usize,
     /// Where to look for list and page styles: automatic and common ones of styles.xml.
     roots_s: Vec<&'a E>,
     auto_c: Option<&'a E>,
@@ -139,7 +151,50 @@ struct Reader<'a> {
 }
 
 fn family_and_name(e: &E) -> Option<(&str, &str)> {
-    Some((e.attr("style:family")?, e.attr("style:name")?))
+    // Date and time styles have no family: they go under their own.
+    let family = if matches!(e.n.as_str(), "number:date-style" | "number:time-style") { Some("data") } else { e.attr("style:family") };
+    Some((family?, e.attr("style:name")?))
+}
+
+/// Word's date picture of an ODF date or time style: `December 22, 2026` is `MMMM d, yyyy`.
+fn date_picture(e: &E) -> Option<String> {
+    let mut o = String::new();
+    for x in e.elems() {
+        let long = x.attr("number:style") == Some("long");
+        match x.n.as_str() {
+            "number:day" => o.push_str(if long { "dd" } else { "d" }),
+            "number:month" if x.attr("number:textual") == Some("true") => o.push_str(if long { "MMMM" } else { "MMM" }),
+            "number:month" => o.push_str(if long { "MM" } else { "M" }),
+            "number:year" => o.push_str(if long { "yyyy" } else { "yy" }),
+            "number:day-of-week" => o.push_str(if long { "dddd" } else { "ddd" }),
+            "number:hours" if e.children("number:am-pm").next().is_some() => o.push_str(if long { "hh" } else { "h" }),
+            "number:hours" => o.push_str(if long { "HH" } else { "H" }),
+            "number:minutes" => o.push_str(if long { "mm" } else { "m" }),
+            "number:seconds" => o.push_str(if long { "ss" } else { "s" }),
+            "number:am-pm" => o.push_str("AM/PM"),
+            "number:text" => {
+                // Empty between two parts, LibreOffice shows them apart.
+                let t = Some(x.text()).filter(|t| !t.is_empty()).unwrap_or_else(|| " ".into());
+                // Letters would be read as parts of the date.
+                if t.chars().any(|c| c.is_alphabetic() || c == '\'') {
+                    o.push('\'');
+                    o.push_str(&t.replace('\'', ""));
+                    o.push('\'');
+                } else {
+                    o.push_str(&t);
+                }
+            }
+            _ => {}
+        }
+        if o.len() > 200 {
+            return None;
+        }
+    }
+    (!o.is_empty()).then_some(o)
+}
+
+fn right_to_left(x: &E) -> bool {
+    x.attr("style:writing-mode").is_some_and(|w| w.starts_with("rl"))
 }
 
 impl<'a> Reader<'a> {
@@ -147,6 +202,7 @@ impl<'a> Reader<'a> {
         let mut l = Reader {
             absolute_tabs: false,
             page_zero: false,
+            template: false,
             open_marks: vec![],
             doc: Doc::default(),
             q,
@@ -176,6 +232,7 @@ impl<'a> Reader<'a> {
             page: Page::default(),
             size_cache: HashMap::new(),
             cells: 0,
+            in_cell: 0,
             roots_s: [styles.child("office:automatic-styles"), styles.child("office:styles")].into_iter().flatten().collect(),
             auto_c: content.child("office:automatic-styles"),
             open: vec![],
@@ -198,6 +255,11 @@ impl<'a> Reader<'a> {
             for x in s.elems() {
                 match x.n.as_str() {
                     "style:style" => {
+                        if let Some(k) = family_and_name(x) {
+                            l.common.insert(k, x);
+                        }
+                    }
+                    "number:date-style" | "number:time-style" => {
                         if let Some(k) = family_and_name(x) {
                             l.common.insert(k, x);
                         }
@@ -281,6 +343,13 @@ impl<'a> Reader<'a> {
                 self.doc.default_pp = self.para_props_of(p, 0.);
                 self.doc.default_tab = p.attr("style:tab-stop-distance").and_then(length);
             }
+        }
+        // Without a direction of its own, a paragraph has that of the page.
+        let page = self.master_page("Standard").or(self.master_pages.first().copied()).and_then(|m| m.attr("style:page-layout-name")).and_then(|l| self.layout(l));
+        if self.doc.default_pp.rtl.is_none() && page.and_then(|l| l.child("style:page-layout-properties")).is_some_and(right_to_left) {
+            self.doc.default_pp.rtl = Some(true);
+        }
+        if let Some(d) = self.default_style_el {
             self.doc.hyphenation = super::typography::odt_hyphenate(d.child("style:text-properties")) == Some(true);
             self.doc.hyphen = super::typography::odt_hyphen_settings(d.child("style:paragraph-properties"), d.child("style:text-properties"));
         }
@@ -304,6 +373,9 @@ impl<'a> Reader<'a> {
                 _ => continue,
             };
             let id = e.attr("style:name").unwrap_or("").to_string();
+            if id.starts_with(super::odt_write::LABEL) {
+                continue;
+            }
             let size = self.size_of_run(&id, 0);
             let base = e.attr("style:parent-style-name").map_or(self.doc.default_rp.size.unwrap_or(12.), |p| self.size_of_run(p, 0));
             let mut pc = e.child("style:text-properties").map(|t| self.rp_of(t, base)).unwrap_or_default();
@@ -318,7 +390,10 @@ impl<'a> Reader<'a> {
                 pp.outline = Some(n.min(9));
             }
             let list = match (e.attr("style:list-style-name").filter(|s| !s.is_empty()), level, self.outline) {
-                (Some(l), _, _) => self.list_idx(l).map(|i| (i, 0)),
+                (Some(l), _, _) => {
+                    let own = e.attr("style:list-level").and_then(|n| n.parse::<u8>().ok()).or(level);
+                    self.list_idx(l).map(|i| (i, own.unwrap_or(1).clamp(1, 9) - 1))
+                }
                 (None, Some(n), Some(o)) => Some((o, n.min(9) - 1)),
                 _ => None,
             };
@@ -424,7 +499,10 @@ impl<'a> Reader<'a> {
         c.kern = a("style:letter-kerning").map(|v| v == "true");
         c.char_spacing = a("fo:letter-spacing").and_then(|s| if s == "normal" { Some(0.) } else { length(s) });
         c.scale = a("style:text-scale").and_then(|s| s.trim_end_matches('%').parse().ok());
-        if let Some(l) = a("fo:language").filter(|l| *l != "zxx" && *l != "none") {
+        if a("fo:language") == Some(NOT_CHECKED) {
+            c.lang = Some(NOT_CHECKED.into());
+        }
+        if let Some(l) = a("fo:language").filter(|l| *l != NOT_CHECKED && *l != "none") {
             c.lang = Some(match a("fo:country").filter(|p| *p != "none") {
                 Some(p) => format!("{l}-{p}"),
                 None => l.to_string(),
@@ -432,6 +510,15 @@ impl<'a> Reader<'a> {
         }
         c.shape_outline = a("style:text-outline").map(|v| v == "true");
         c.shadow = a("fo:text-shadow").map(|v| v != "none");
+        c.size_complex = a("style:font-size-complex").and_then(|s| size(s, base));
+        c.bold_complex = a("style:font-weight-complex").map(|w| w == "bold" || w.parse::<u32>().is_ok_and(|n| n >= 600));
+        c.italic_complex = a("style:font-style-complex").map(|s| s == "italic" || s == "oblique");
+        if let Some(l) = a("style:language-complex").filter(|l| *l != "zxx" && *l != "none") {
+            c.lang_complex = Some(match a("style:country-complex").filter(|p| *p != "none") {
+                Some(p) => format!("{l}-{p}"),
+                None => l.to_string(),
+            });
+        }
         c
     }
 
@@ -494,7 +581,7 @@ impl<'a> Reader<'a> {
         r.page_break_before = a("fo:break-before").map(|v| v == "page");
         r.background = a("fo:background-color").and_then(hex);
         r.borders = borders_of(p);
-        r.rtl = a("style:writing-mode").map(|w| w.starts_with("rl"));
+        r.rtl = a("style:writing-mode").filter(|w| *w != "page").map(|w| w.starts_with("rl"));
         super::typography::odt_paragraph(p, &mut r);
         r
     }
@@ -554,7 +641,9 @@ impl<'a> Reader<'a> {
                 }
                 _ => continue,
             }
-            if let Some(t) = x.child("style:text-properties") {
+            // The style of the number, and what the level itself says.
+            let named = x.attr("text:style-name").and_then(|n| self.style_el("text", n)).and_then(|s| s.child("style:text-properties"));
+            if let Some(t) = x.child("style:text-properties").or(named) {
                 v.pc = self.rp_of(t, 12.);
             }
             if let Some(p) = x.child("style:list-level-properties") {
@@ -604,6 +693,7 @@ impl<'a> Reader<'a> {
             for (i, k) in ["fo:margin-top", "fo:margin-right", "fo:margin-bottom", "fo:margin-left"].iter().enumerate() {
                 mg[i] = x.attr(k).or(x.attr("fo:margin")).and_then(length).unwrap_or(mg[i]).max(0.);
             }
+            p.rtl = right_to_left(x);
             if let Some(c) = x.child("style:columns") {
                 p.columns = c.attr("fo:column-count").and_then(|n| n.parse().ok()).unwrap_or(1).clamp(1, 16);
                 p.column_gap = c.attr("fo:column-gap").and_then(length).unwrap_or(p.column_gap);
@@ -611,7 +701,7 @@ impl<'a> Reader<'a> {
                 if !p.col_widths.is_empty() {
                     p.columns = p.col_widths.len() as u32;
                 }
-                p.col_separator = c.child("style:column-sep").is_some_and(|l| l.attr("style:style") != Some("none") && l.attr("style:width").and_then(length).is_none_or(|w| w > 0.));
+                p.col_separator = has_separator(c);
             }
             p.page_num_format = match x.attr("style:num-format") {
                 Some("i") => Some("lowerRoman".into()),
@@ -754,6 +844,7 @@ impl<'a> Reader<'a> {
                     p.columns = n;
                     p.col_widths = super::typography::odt_columns(x, p.width - p.margin[1] - p.margin[3]);
                     p.column_gap = g.unwrap_or(p.column_gap);
+                    p.col_separator = has_separator(x);
                     self.cut(p, true);
                 }
                 let named = super::named_sections::from_odt(c, &mut self.doc);
@@ -869,7 +960,7 @@ impl<'a> Reader<'a> {
                 self.loose.extend(v);
                 vec![]
             }
-            "draw:custom-shape" if is_fontwork(c) => {
+            "draw:custom-shape" if is_watermark(c) => {
                 let r = self.label(c);
                 self.loose.push(Ins::Label(Box::new(r)));
                 vec![]
@@ -1027,7 +1118,14 @@ impl<'a> Reader<'a> {
                     }
                     text(o, s, ctx);
                 }
-                H::E(x) => self.element(x, ctx, o, spacing),
+                H::E(x) => {
+                    let n = o.len();
+                    self.element(x, ctx, o, spacing);
+                    // The space after a field is one more, whatever there was before it.
+                    if o.len() > n && matches!(o.last(), Some(Ins::Field { .. })) {
+                        *spacing = false;
+                    }
+                }
             }
         }
     }
@@ -1070,6 +1168,12 @@ impl<'a> Reader<'a> {
                 }
                 None => self.inline(x, ctx, o, spacing),
             },
+            "text:placeholder" => {
+                o.push(Ins::FormStart(Box::new(super::forms::placeholder(x))));
+                text(o, x.text(), ctx);
+                o.push(Ins::FormEnd);
+                *spacing = false;
+            }
             "field:fieldmark" => {
                 if let Some(f) = super::forms::from_mark(x) {
                     o.extend([Ins::FormStart(Box::new(f)), Ins::FormEnd]);
@@ -1115,7 +1219,7 @@ impl<'a> Reader<'a> {
                     self.element(y, ctx, o, spacing);
                 }
             }
-            "draw:custom-shape" if is_fontwork(x) => o.push(Ins::Label(Box::new(self.label(x)))),
+            "draw:custom-shape" if is_watermark(x) => o.push(Ins::Label(Box::new(self.label(x)))),
             n if is_shape(n) => {
                 let f = self.figure(x);
                 o.extend(f);
@@ -1187,9 +1291,21 @@ impl<'a> Reader<'a> {
             }
             "text:page-number" => field(o, Field::Page, x, ctx),
             "text:page-count" => field(o, Field::Pages, x, ctx),
-            "text:date" | "text:time" if x.attr("text:fixed") == Some("true") => text(o, x.text(), ctx),
-            "text:date" => field(o, Field::Date, x, ctx),
-            "text:time" => field(o, Field::Hour, x, ctx),
+            "text:date" | "text:time" if x.attr("text:fixed") == Some("true") && !self.template => {
+                text(o, x.text(), ctx);
+                *spacing = false;
+            }
+            "text:date" | "text:time" => {
+                let picture = x.attr("style:data-style-name").and_then(|n| self.style_el("data", n)).and_then(date_picture);
+                field(o, if x.is("text:date") { Field::Date(picture) } else { Field::Hour(picture) }, x, ctx)
+            }
+            // The sender's details come from the user's settings, which are not the ones of
+            // whoever wrote the file; LibreOffice without them shows nothing.
+            n if n.starts_with("text:sender-") && x.attr("text:fixed") != Some("true") => {}
+            "text:chapter" if x.attr("text:display") == Some("name") => {
+                let level = x.attr("text:outline-level").and_then(|n| n.parse().ok()).filter(|n| (1..=9).contains(n)).unwrap_or(1);
+                field(o, Field::Chapter(level), x, ctx)
+            }
             "text:title" => field(o, Field::Title, x, ctx),
             "text:subject" => field(o, Field::Subject, x, ctx),
             "text:initial-creator" | "text:author-name" | "text:creator" => field(o, Field::Author, x, ctx),
@@ -1342,7 +1458,7 @@ impl<'a> Reader<'a> {
                 _ => WrapSide::Both,
             };
             let margin = ["fo:margin-top", "fo:margin-bottom", "fo:margin-left", "fo:margin-right"].map(|k| ga(k).or(ga("fo:margin")).and_then(length).unwrap_or(0.).max(0.));
-            Some(Anchor { x: f.attr("svg:x").and_then(length).unwrap_or(0.), y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin })
+            Some(Anchor { x: f.attr("svg:x").and_then(length).unwrap_or(0.), y: f.attr("svg:y").and_then(length).unwrap_or(0.), rel_h, rel_v, h_align, v_align, fitting, side, margin, depth: f.attr("draw:z-index").and_then(|v| v.parse().ok()) })
         }
     }
 
@@ -1399,11 +1515,14 @@ impl<'a> Reader<'a> {
         let description = f.child("svg:desc").or(f.child("svg:title")).map(|d| d.text()).unwrap_or_default();
         if let Some(t) = tb {
             let en = self.in_styles;
+            // Frames waiting for a paragraph of the text do not go inside this one.
+            let outside = std::mem::take(&mut self.loose);
             let blocks = self.blocks(t);
+            self.loose = outside;
             self.in_styles = en;
             let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { ga("draw:fill-color").and_then(hex) } else { None });
             let border = ga("fo:border").and_then(border);
-            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks })));
+            return Some(Ins::TextBox(Box::new(TextBox { width, height, anchor, background, border, blocks, grows: t.attr("fo:min-height").is_some() })));
         }
         if let Some(i) = super::formulas::from_frame(f, self.q.as_mut()) {
             return Some(i);
@@ -1423,6 +1542,15 @@ impl<'a> Reader<'a> {
         let img = img?;
         let middle = self.middle(img)?;
         let washout = ga("draw:color-mode") == Some("watermark");
+        let natural = |m: &(String, Vec<u8>)| crate::slides::dimensions(&m.1).map(|(w, h, x, y)| (w as f64 / x * 72., h as f64 / y * 72.));
+        let clip = ga("fo:clip").filter(|_| !washout).and_then(|c| clip_of(c, self.doc.media.get(middle).and_then(natural)?));
+        if let Some(clip) = clip {
+            use crate::slides::model::{Kind, Rect, Shape};
+            let emu = |v: f32| (v as f64 * 12_700.) as i64;
+            let bbox = Rect { w: emu(width), h: emu(height), ..Default::default() };
+            let shape = Shape { bbox, description: Some(description).filter(|d| !d.is_empty()), ..Shape::fresh(Kind::Image { middle, clip }) };
+            return Some(Ins::Figure(Box::new(Figure { shape, texts: vec![], anchor })));
+        }
         Some(Ins::Image(Image { middle, width, height, anchor, description, washout }))
     }
 
@@ -1466,11 +1594,27 @@ impl<'a> Reader<'a> {
             };
             r.indent = p.attr("fo:margin-left").and_then(length).filter(|m| *m != 0.);
             r.background = p.attr("fo:background-color").and_then(hex);
+            r.space = ["fo:margin-top", "fo:margin-bottom"].map(|k| p.attr(k).or(p.attr("fo:margin")).and_then(length).unwrap_or(0.).clamp(0., 1000.));
+            r.rtl = p.attr("style:writing-mode").is_some_and(|w| w.starts_with("rl"));
         }
+        let break_before = ts.and_then(|p| p.attr("fo:break-before")) == Some("page");
         let mut cols: Vec<(Option<f32>, Option<f32>)> = vec![];
         let mut rows: Vec<(&'a E, bool)> = vec![];
         self.collect(t, &mut cols, &mut rows, false);
-        let total = r.width.unwrap_or(0.);
+        // A width in percent leaves the columns with only their share of it.
+        let share = ts.and_then(|p| p.attr("style:rel-width")).and_then(|w| w.trim_end_matches('%').parse::<f32>().ok()).filter(|w| *w > 0. && *w <= 100.).unwrap_or(100.);
+        let percent = ts.is_some_and(|p| p.attr("style:rel-width").is_some_and(|w| w.ends_with('%')));
+        // The share of the text goes before a width that says something else, as when the page of a
+        // template has changed.
+        if percent && r.width.is_some() && self.in_cell == 0 && !self.in_styles && self.page.columns <= 1 {
+            let wide = (self.page.width - self.page.margin[1] - self.page.margin[3]) * share / 100.;
+            let told: f32 = cols.iter().filter_map(|c| c.0).sum();
+            if wide > 0. && told > 0. {
+                r.width = Some(wide);
+                cols.iter_mut().for_each(|c| c.0 = c.0.map(|w| w * wide / told));
+            }
+        }
+        let total = r.width.unwrap_or((self.page.width - self.page.margin[1] - self.page.margin[3]) * share / 100.);
         let rel_sum: f32 = cols.iter().filter_map(|c| c.1).sum();
         r.columns = cols
             .iter()
@@ -1505,6 +1649,12 @@ impl<'a> Reader<'a> {
             let missing = r.columns.iter().filter(|c| **c <= 0.).count() as f32;
             let rest = (r.width.unwrap_or(useful) - given).max(missing * 20.) / missing.max(1.);
             r.columns.iter_mut().filter(|c| **c <= 0.).for_each(|c| *c = rest);
+        }
+        // Word has no break before a table: it goes in the first paragraph of the table.
+        if break_before {
+            if let Some(Block::P(p)) = r.rows.first_mut().and_then(|f| f.cells.first_mut()).and_then(|c| c.blocks.first_mut()) {
+                p.pp.page_break_before = Some(true);
+            }
         }
         r
     }
@@ -1570,7 +1720,9 @@ impl<'a> Reader<'a> {
                     cell.vmerge = VMerge::Start;
                     pending[col] = (rs - 1, cs);
                 }
+                self.in_cell += 1;
                 cell.blocks = self.blocks(c);
+                self.in_cell -= 1;
                 if cell.blocks.is_empty() {
                     cell.blocks.push(Block::P(Paragraph::default()));
                 }
@@ -1786,7 +1938,23 @@ pub fn base64(s: &str) -> Option<Vec<u8>> {
     Some(o)
 }
 
-/// A custom shape that is fontwork text (watermarks).
-fn is_fontwork(e: &E) -> bool {
-    e.child("draw:enhanced-geometry").is_some_and(|g| g.attr("draw:type").is_some_and(|t| t.starts_with("fontwork")) || g.attr("draw:text-path") == Some("true"))
+/// A custom shape that is fontwork text drawn flat across the page: the watermarks of Word and
+/// LibreOffice. Other fontwork is a shape with its text bent.
+pub(super) fn is_watermark(e: &E) -> bool {
+    let fontwork = e.child("draw:enhanced-geometry").is_some_and(|g| g.attr("draw:type").is_some_and(|t| t.starts_with("fontwork")) || g.attr("draw:text-path") == Some("true"));
+    fontwork && e.attr("draw:name").is_some_and(|n| n.starts_with("PowerPlusWaterMarkObject"))
+}
+
+/// `fo:clip` as parts of the picture, which measures that much in points: left, top, right, bottom.
+fn clip_of(c: &str, (w, h): (f64, f64)) -> Option<[f64; 4]> {
+    let v: Vec<f64> = c.trim().strip_prefix("rect(")?.strip_suffix(')')?.split([',', ' ']).filter(|x| !x.trim().is_empty()).map(|x| length(x.trim()).unwrap_or(0.) as f64).collect();
+    let [t, r, b, l] = v[..] else { return None };
+    let part = |v: f64, all: f64| if all > 0. { (v / all).clamp(-1., 1.) } else { 0. };
+    let v = [part(l, w), part(t, h), part(r, w), part(b, h)];
+    v.iter().any(|x| x.abs() > 1e-3).then_some(v)
+}
+
+/// Whether some columns have a line between them.
+fn has_separator(c: &E) -> bool {
+    c.child("style:column-sep").is_some_and(|l| l.attr("style:style") != Some("none") && l.attr("style:width").and_then(length).is_none_or(|w| w > 0.))
 }

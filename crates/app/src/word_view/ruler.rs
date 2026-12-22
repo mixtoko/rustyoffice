@@ -35,7 +35,7 @@ impl WordView {
     /// Sides, in points of the page, of what the indents of the paragraph with the cursor count
     /// from: a cell of a table or a column of the text (`n`, their gap and their widths).
     /// Inside a shape there is no ruler.
-    pub fn ruled_box(&self, r: &RuledPage, n: usize, gap: f32, widths: &[(f32, f32)]) -> Option<(f32, f32)> {
+    pub fn ruled_box(&self, r: &RuledPage, n: usize, gap: f32, widths: &[(f32, f32)], rtl: bool) -> Option<(f32, f32)> {
         let (_, x, y) = r.cursor?;
         let g = self.pages.get(r.page_idx)?;
         let within = |b: &[f32; 4]| x >= b[0] - 1. && x <= b[0] + b[2] + 1. && y >= b[1] - 1. && y <= b[1] + b[3] + 1.;
@@ -44,14 +44,20 @@ impl WordView {
         if let Some(t) = table {
             /// Margin of the cells, both in Word and here.
             const CELL: f32 = 5.4;
-            let i = t.borders.iter().skip(1).position(|b| x <= t.bbox[0] + b)?;
-            return Some((t.bbox[0] + t.borders[i] + CELL, t.bbox[0] + t.borders[i + 1] - CELL));
+            let from = if t.rtl { t.bbox[0] + t.bbox[2] - x } else { x - t.bbox[0] };
+            let i = t.borders.iter().skip(1).position(|b| from <= *b)?;
+            let (a, b) = (t.borders[i] + CELL, t.borders[i + 1] - CELL);
+            return Some(if t.rtl { (t.bbox[0] + t.bbox[2] - b, t.bbox[0] + t.bbox[2] - a) } else { (t.bbox[0] + a, t.bbox[0] + b) });
         }
         if g.objects.iter().any(|o| within(&o.bbox)) {
             return None;
         }
         let w = r.width - r.margin[1] - r.margin[3];
-        let boxes = (0..n.max(1)).map(|i| document::typography::column_box(widths, n.max(1), gap, w, i));
+        let boxes = (0..n.max(1)).map(|i| {
+            let i = if rtl { n.max(1) - 1 - i } else { i };
+            let (a, c) = document::typography::column_box(widths, n.max(1), gap, w, i);
+            (if rtl { w - a - c } else { a }, c)
+        });
         let (a, w) = boxes.take_while(|c| r.margin[3] + c.0 <= x + 1.).last().or((n <= 1).then_some((0., w)))?;
         Some((r.margin[3] + a, r.margin[3] + a + w))
     }

@@ -92,6 +92,7 @@ Presentar	Start Slide Show
 Reemplazar	Replace
 Reemplazar por	Replace with
 RustyOffice todavía no tiene vista propia para este formato.	RustyOffice cannot display this format by itself yet.
+Se ha cancelado la conversión	The conversion was cancelled
 Se ha cancelado la conversión para volver a leer el archivo	The conversion was cancelled to reload the file
 Sin resultados	No results
 Sin vista propia	No built-in viewer
@@ -117,6 +118,7 @@ El archivo ya no está en su sitio	The file is no longer there
 Espera a que termine de leerse para editar	Wait until it finishes loading to edit
 Guardado	Saved
 Guardado, aunque puede faltar algo: {}	Saved, although something may be missing: {}
+Puede faltar algo: {}	Something may be missing: {}
 Libro {}	Spreadsheet {}
 No guardar	Don't Save
 No hay cambios que guardar	There are no changes to save
@@ -363,7 +365,6 @@ Hoja desprotegida	Sheet unprotected
 Hoja protegida: las celdas bloqueadas no se pueden cambiar	Sheet protected: locked cells cannot be changed
 Incremento  	Increment  
 Juntar los separadores seguidos	Merge delimiters
-La copia no lleva gráficos, imágenes, comentarios ni tablas	The copy does not include charts, images, comments or tables
 La primera fila es el encabezado	Range contains column labels
 Lineal	Linear
 Lo de la derecha de la columna se sobrescribe.	Whatever is to the right of the column is overwritten.
@@ -795,7 +796,7 @@ CUPS no está instalado	CUPS is not installed
 Carta	Letter
 Oficio	Legal
 error desconocido	unknown error
- (solo las primeras 3000 páginas)	 (only the first 3000 pages)
+ (solo las primeras 20000 páginas)	 (only the first 20000 pages)
  (predeterminada)	 (default)
 1 hoja de papel	1 sheet of paper
 {} hojas de papel	{} sheets of paper
@@ -1023,7 +1024,6 @@ el documento se ha cerrado	the document has been closed
 falta el nombre	the name is missing
 no hay carpeta de plantillas	there is no templates folder
 no se puede leer entero	it cannot be read completely
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	a CSV file cannot be a template: save it as an Excel workbook first
 ya hay demasiadas con ese nombre	there are already too many with that name
 Plantillas	Templates
 Carta formal	Formal Letter
@@ -1428,7 +1428,7 @@ Opciones	Options
 Idioma	Language
 Añadir o cambiar	Add or change
 Restaurar la tabla	Restore the table
-Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Links and completion: RustyWriter only. Bold and underline: Writer and Impress.
+Las direcciones, el completado y las listas son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Links, completion and lists: RustyWriter only. Bold and underline: Writer and Impress.
 Poner en mayúscula la primera letra de cada frase	Capitalize the first letter of every sentence
 Corregir DOs MAyúsculas iniciales	Correct TWo INitial CApitals
 Usar la tabla de reemplazo	Use the replacement table
@@ -1512,6 +1512,7 @@ Patrón: {}	Master: {}
 Diseño: {}	Layout: {}
 Patrón	Master
 Este fondo en todas las diapositivas	This Background on All Slides
+Este fondo en todas las páginas	This Background on All Pages
 Sin fondo propio	No Background of Its Own
 Esto se hace en las diapositivas: cierra antes la vista de patrón	This is done on the slides: close the master view first
 No se ha puesto el fondo: {}	The background was not set: {}
@@ -2085,6 +2086,10 @@ Italiano (Italia)	Italian (Italy)
 Portugués (Portugal)	Portuguese (Portugal)
 Portugués (Brasil)	Portuguese (Brazil)
 Catalán (España)	Catalan (Spain)
+Gallego (España)	Galician (Spain)
+Euskera (España)	Basque (Spain)
+Neerlandés (Países Bajos)	Dutch (Netherlands)
+Polaco (Polonia)	Polish (Poland)
 Español (México)	Spanish (Mexico)
 Inglés (Australia)	English (Australia)
 Inglés (Canadá)	English (Canada)
@@ -2593,6 +2598,7 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Del
 tecla::AvPág	PgDn
+tecla::RePág	PgUp
 # Charts
 Actualizar	Update
 Agujero (%)	Hole (%)
@@ -2718,7 +2724,6 @@ Cerrar todo	Close all
 Enviar por correo…	Send by email…
 Guardar todo	Save all
 Guardar una copia…	Save a copy…
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	The copy of a CSV is another CSV: to turn it into a workbook, use Save as
 Recargar	Reload
 Se pierden los cambios que no has guardado.	The changes you have not saved are lost.
 Todo guardado	Everything saved
@@ -2816,6 +2821,15 @@ Cambiar el nombre	Rename
 Cambiar el nombre…	Rename…
 Conservar su diseño	Keep their design
 Diapositiva resumen	Summary slide
+Expandir la diapositiva	Expand slide
+Patrón de notas…	Notes master…
+Patrón de notas	Notes master
+Como está	As it is
+Pequeña	Small
+Mediana	Medium
+Grande	Large
+A todo el ancho	Full width
+escribe un tamaño entre 4 y 96	type a size between 4 and 96
 Duplicar este diseño	Duplicate this layout
 Duplicar este patrón	Duplicate this master
 Elige alguna diapositiva	Choose at least one slide
@@ -2999,6 +3013,7 @@ la contraseña es demasiado larga o tiene caracteres que no valen	the password i
 las contraseñas no coinciden	the passwords do not match
 no hay páginas impares entre las elegidas	there are no odd pages among the chosen ones
 no hay páginas pares entre las elegidas	there are no even pages among the chosen ones
+las diapositivas elegidas están ocultas	the chosen slides are hidden
 un archivo PDF/A no puede llevar contraseña	a PDF/A file cannot have a password
 {} ppp	{} DPI
 Abrir reciente	Open Recent
@@ -3304,3 +3319,445 @@ Sección nueva…	New section…
 Seguida en todo el documento	Continuous through the document
 Ya hay una sección con ese nombre	There is already a section with that name
 Este documento no se puede guardar como .{}. Formatos: {}	This document cannot be saved as .{}. Formats: {}
+Accesibilidad universal (PDF/UA)	Universal accessibility (PDF/UA)
+Crear formulario PDF	Create PDF form
+Exportar a EPUB…	Export as EPUB…
+Libro electrónico EPUB	EPUB e-book
+Fontwork…	Fontwork…
+Fontwork	Fontwork
+Aquí no se puede insertar Fontwork	Fontwork cannot be inserted here
+Galería de Fontwork	Fontwork Gallery
+Elige un estilo	Choose a style
+Plano	Plain
+Arco relleno	Filled arch
+Botón	Button
+Cascada	Cascade
+Curva hacia arriba	Curve up
+Desinflado	Deflate
+Desinflado e inflado	Deflate and inflate
+Doble onda	Double wave
+Fuga a la derecha	Fade right
+Galón	Chevron
+Inclinado hacia arriba	Slant up
+Inflado	Inflate
+Lata	Can
+Octógono	Octagon
+Onda inversa	Reverse wave
+Sonrisa	Smile
+el PDF tiene {} páginas: solo se abren las {} primeras	the PDF has {} pages: only the first {} are opened
+# Digital signatures
+En otro formato las firmas ya no valdrían. Podrás volver a firmarlo.	In another format the signatures would no longer be valid. You can sign it again.
+Firma válida, con un algoritmo débil (SHA-1 o RSA de menos de 2048 bits)	Valid signature, with a weak algorithm (SHA-1 or RSA under 2048 bits)
+Firmado por {}: firma válida, certificado no válido	Signed by {}: valid signature, certificate not valid
+Firmado por {}: firma válida, con un algoritmo débil	Signed by {}: valid signature, with a weak algorithm
+Firmando el documento…	Signing the document…
+Y {} firmas más que no se comprueban	And {} more signatures that are not checked
+el certificado ha caducado o aún no es válido	the certificate has expired or is not valid yet
+Al guardarlo se quitan las firmas digitales	Saving it removes the digital signatures
+Certificado de confianza: lo emite «{}», del sistema	Trusted certificate: issued under «{}», from the system
+Certificado no comprobado	Certificate not verified
+Certificado no comprobado: su autoridad no está entre las de confianza del sistema	Certificate not verified: its authority is not among the system's trusted ones
+Certificado no válido para firmar documentos	Certificate not valid for signing documents
+Certificado no válido: caducado o aún no válido, él o su autoridad	Certificate not valid: it or its authority has expired or is not yet valid
+Certificado válido del {} al {}	Certificate valid from {} to {}
+Certificado: {}	Certificate: {}
+Comentario: {}	Comment: {}
+El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	The file has changed: open it again before signing it
+El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	The document has changed since it was signed and the signatures would no longer be valid. You can sign it again.
+El documento se modificó después de firmarlo	The document was modified after it was signed
+Emitido por {}	Issued by {}
+Ese archivo no es un certificado	That file is not a certificate
+Este documento no tiene firmas digitales	This document has no digital signatures
+Firma no válida	Invalid signature
+Firma que RustyOffice no sabe comprobar	A signature RustyOffice cannot verify
+Firma válida	Valid signature
+Firma válida, pero no cubre todo el documento	Valid signature, but it does not cover the whole document
+Firmado el {}	Signed on {}
+Firmado por {}	Signed by {}
+Firmado por {}: el documento se modificó después de firmarlo	Signed by {}: the document was modified after it was signed
+Firmado por {}: firma no válida	Signed by {}: invalid signature
+Firmado por {}: firma válida	Signed by {}: valid signature
+Firmado por {}: firma válida, certificado no comprobado	Signed by {}: valid signature, certificate not verified
+Firmado por {}: firma válida, pero parte del documento no está firmada	Signed by {}: valid signature, but part of the document is not signed
+Firmado por {}: la firma no se puede comprobar	Signed by {}: the signature cannot be verified
+Firmar	Sign
+Firmar digitalmente	Sign Digitally
+Firmar digitalmente…	Sign Digitally…
+Firmas digitales de «{}»	Digital Signatures of «{}»
+Firmas digitales…	Digital Signatures…
+Guarda los cambios antes de firmar el documento	Save the changes before signing the document
+Guardar sin las firmas	Save Without the Signatures
+La contraseña no es correcta	The password is not correct
+La contraseña no se guarda. El documento se guarda firmado en su sitio.	The password is not kept. The document is saved signed in its place.
+La pestaña ya no está abierta	The tab is no longer open
+Las firmas digitales del documento no se pueden leer	The digital signatures of the document cannot be read
+No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta a la red para ello.	Whether a certificate has been revoked is not checked: RustyOffice does not connect to the network for that.
+No se ha firmado: {}	Not signed: {}
+Para firmarlo: Archivo > Firmar digitalmente…	To sign it: File > Sign Digitally…
+RustyOffice no sabe leer ese certificado	RustyOffice cannot read that certificate
+RustyOffice no sabe firmar este documento	RustyOffice cannot sign this document
+Sin firmar: {}	Not signed: {}
+Un documento con contraseña no se puede firmar todavía	A password-protected document cannot be signed yet
+Y {} firmas más	And {} more signatures
+Ya se está firmando un documento	A document is already being signed
+alguien sin nombre	someone without a name
+caducado	expired
+el documento está dañado	the document is damaged
+el documento ha cambiado mientras se firmaba	the document changed while it was being signed
+no se pueden quitar las firmas digitales	the digital signatures cannot be removed
+Certificados PKCS #12	PKCS #12 Certificates
+Elegir el certificado	Choose the Certificate
+# PDF signatures
+Exportado y firmado en {}{}	Exported and signed to {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Undo the changes before signing the PDF: the file is signed as it is
+Después se añadieron otras firmas	Other signatures were added afterwards
+Este PDF no tiene firmas digitales	This PDF has no digital signatures
+Exportar como PDF firmado	Export as Signed PDF
+Exportar como PDF firmado…	Export as Signed PDF…
+Firmar PDF existente…	Sign Existing PDF…
+La contraseña no se guarda. El PDF se firma al exportarlo.	The password is not saved. The PDF is signed when it is exported.
+Para firmarlo tal como está: Firmar PDF existente…	To sign it as it is: Sign Existing PDF…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	These are the signatures of the original PDF file: whatever is changed here is saved as a drawing, without them.
+Un PDF con contraseña no se puede firmar todavía	A password-protected PDF cannot be signed yet
+Acciones o JavaScript que se ejecutan al abrirlo	Actions or JavaScript run when it opens
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Hidden objects, which other programs would show if the index of the file were damaged
+Anotaciones que otros programas dibujan sobre las páginas	Annotations other programs draw over the pages
+Antes de firmar el PDF	Before Signing the PDF
+Capas que otros programas pueden mostrar u ocultar	Layers other programs can show or hide
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Valid signature; after signing, the metadata of the PDF was changed or data that is not shown was added to it
+Firmar de todas formas	Sign Anyway
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	The PDF file is signed as it is, with things that are not seen here but are in other programs:
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	An XFA form, which some programs show instead of the pages
+Una firma anterior que no es válida	An earlier signature that is not valid
+{}; después se añadió algo al PDF	{}; something was added to the PDF afterwards
+El PDF tiene restos de una firma que ya no está en el documento	The PDF has remains of a signature that is no longer in the document
+# Calc tables
+Botón de filtro	Filter button
+Convertir en rango	Convert to range
+Crear tabla	Create table
+Datos de la tabla	Table data
+Diseño de tabla	Table design
+Diseño de tabla…	Table design…
+La tabla no puede pasar a otra hoja	The table cannot move to another sheet
+La tabla tiene encabezados	My table has headers
+Pon el cursor dentro de una tabla	Put the cursor inside a table
+Rango	Range
+Total de «{}»	Total of “{}”
+Gráfico dinámico	Pivot chart
+Más órdenes de celdas	More Cell Commands
+1 celda no cumple su validación: está seleccionada	1 cell does not meet its validation: it is selected
+1 fórmula convertida en valor	1 formula converted to a value
+Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Something did not come with the sheets: charts, images, tables or formulas that use other sheets of that workbook (their result comes)
+Borrar parte del contenido…	Clear Part of the Contents…
+Con decimales	With decimals
+Con la columna de la derecha	From the right column
+Con la columna de la izquierda	From the left column
+Con la fila de abajo	From the bottom row
+Con la fila de arriba	From the top row
+Con sus fórmulas y formatos, detrás de la hoja actual.	With their formulas and formats, after the current sheet.
+Convertir fórmulas en valores	Convert Formulas to Values
+Crear nombres con los títulos	Create Names from Titles
+Crear nombres con los títulos…	Create Names from Titles…
+Desordenar las filas	Shuffle Rows
+Destacar valores	Value Highlighting
+Distribución normal	Normal distribution
+Eliminar todos los comentarios	Delete All Comments
+Encabezados de filas y columnas	Row and Column Headers
+Enteros	Whole numbers
+Fechas y horas	Dates and times
+Formatos	Formats
+Fórmulas	Formulas
+La hoja no tiene validación de datos	The sheet has no data validation
+Las primeras {} celdas que no cumplen su validación están seleccionadas	The first {} cells that do not meet their validation are selected
+Líneas de la cuadrícula	Grid Lines
+Mostrar todos los comentarios	Show All Comments
+No hay fórmulas en la selección	There are no formulas in the selection
+Nombres creados: {}	Names created: {}
+Números al azar	Random Numbers
+Números al azar…	Random Numbers…
+Ocultar todos los comentarios	Hide All Comments
+Se escriben como valores: no cambian al recalcular.	They are written as values: they do not change when recalculating.
+Selecciona varias filas con datos	Select several rows with data
+Seleccionar los datos no válidos	Select Invalid Data
+Son demasiadas celdas: no se han podido mirar todas	There are too many cells: not all of them could be checked
+Todas las hojas	All sheets
+Todos los datos cumplen su validación	All the data meet their validation
+Vacío: todos	Empty: all
+Valores cero	Zero Values
+{} celdas no cumplen su validación: están seleccionadas	{} cells do not meet their validation: they are selected
+{} fórmulas convertidas en valores	{} formulas converted to values
+Cuántas	How many
+De 0 a 1	From 0 to 1
+Factor de suavizado	Smoothing factor
+Muestra de las filas	Sample of the rows
+Prueba ji cuadrado de independencia	Chi-square test of independence
+Prueba z de dos medias	z-test of two means
+Se toma	Take
+Suavizado exponencial	Exponential smoothing
+Una cantidad al azar	A number at random
+Una de cada tantas	One of every so many
+Vacío: la de los datos	Empty: that of the data
+Varianza de la primera	Variance of the first
+Varianza de la segunda	Variance of the second
+Insertar hojas de un archivo…	Insert Sheets from File…
+La copia no lleva las tablas, las segmentaciones ni los controles	The copy does not include the tables, slicers or controls
+Centrar en la página a lo alto	Center on the page vertically
+Centrar en la página a lo ancho	Center on the page horizontally
+Hacia abajo y luego a la derecha	Down, then right
+Hacia la derecha y luego abajo	Right, then down
+Imprimir los encabezados de filas y columnas	Print Row and Column Headers
+Número de la primera página	First page number
+Orden de las páginas	Page order
+vacío: la que siga	empty: whichever follows
+Insertar hojas de un archivo	Insert Sheets from File
+Insertar un nombre…	Insert a Name…
+El libro no tiene nombres	The workbook has no names
+Bajar el párrafo	Move Paragraph Down
+Ir a la página	Go to Page
+Subir el párrafo	Move Paragraph Up
+Formato del texto reemplazado	Format of the replaced text
+Actualizar desde la selección	Update from Selection
+Aceptar y pasar al siguiente	Accept and Move to Next
+Rechazar y pasar al siguiente	Reject and Move to Next
+Ancho óptimo de las columnas	Optimal Column Width
+Caracteres	Characters
+Caracteres sin espacios	Characters excluding spaces
+Contar palabras	Word Count
+Contar palabras…	Word Count…
+Distinguir mayúsculas	Match case
+Dónde	Where
+El del documento	The document’s
+Escribe un número de 1 a {}	Enter a number from 1 to {}
+Esta imagen no se puede guardar	This image cannot be saved
+Esta imagen no se puede voltear	This image cannot be flipped
+Fila	Row
+Guardado en {}	Saved to {}
+Guardar imagen…	Save Image…
+Idioma del texto elegido…	Language of Selected Text…
+Insertar filas o columnas	Insert Rows or Columns
+Insertar varias filas o columnas…	Insert Several Rows or Columns…
+Ir a la página (de 1 a {})	Go to page (1 to {})
+Ir a la página…	Go to Page…
+Línea horizontal	Horizontal Line
+Menos espacio entre párrafos	Decrease Paragraph Spacing
+Más espacio entre párrafos	Increase Paragraph Spacing
+Ninguno (no revisar)	None (do not check)
+Orden ▸	Arrange ▸
+Ordenar párrafos	Sort Paragraphs
+Ordenar párrafos…	Sort Paragraphs…
+Palabras	Words
+Por los números del principio	By leading numbers
+Párrafos	Paragraphs
+Reemplazar imagen…	Replace Image…
+Seleccionar ▸	Select ▸
+Ver los comentarios	Show Comments
+imagen	image
+tecla::Arriba	Up
+tecla::Abajo	Down
+Línea…	Line…
+Calidad (1 a 100)	Quality (1 to 100)
+Esta página	This page
+Exportada la imagen {}	Image {} exported
+Exportadas {} páginas junto a {}	{} pages exported next to {}
+Exportar como imagen	Export as Image
+Exportar como imagen…	Export as Image…
+Fondo transparente	Transparent background
+JPG, para fotos	JPG, for photos
+PNG, sin pérdidas	PNG, lossless
+Por el alto (píxeles)	By height (pixels)
+Por el ancho (píxeles)	By width (pixels)
+Por la resolución (ppp)	By resolution (dpi)
+Qué	What
+SVG, vectorial	SVG, vector
+no se puede exportar	it cannot be exported
+{} × {} píxeles	{} × {} pixels
+Cambiar nombre	Rename
+Las formas de una capa eliminada pasan a la capa por defecto	The shapes of a deleted layer go to the default layer
+Las formas nuevas van a	New shapes go to
+La descripción es lo que oye quien usa un lector de pantalla	The description is what people using a screen reader hear
+Nombre y descripción	Name and Description
+Nombre y descripción…	Name and Description…
+Rellenar con una imagen…	Fill with an Image…
+Área…	Area…
+Color de las líneas	Line color
+Color del borde	Edge color
+Color del centro	Center color
+Con línea	With line
+Degradado	Gradient
+Elige antes una forma con relleno	First choose a shape with a fill
+Esta forma no tiene una línea propia	This shape has no line of its own
+Final	End
+Líneas cruzadas	Crossed lines
+No se ha puesto la imagen: {}	The image was not placed: {}
+Primer color	First color
+Principio	Start
+Segundo color	Second color
+Trama	Hatching
+Área	Area
+Invertir el orden	Reverse Order
+Ver de cerca lo elegido	Zoom to Selection
+Imagen JPG	JPG image
+OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument has no slicers: the filter is saved, its buttons are not
+Segmentación de datos…	Slicer…
+Tipo de gráfico dinámico	Pivot chart type
+Ese tipo de gráfico no vale para una tabla dinámica	That chart type cannot be used with a pivot table
+Columnas para filtrar con botones	Columns to filter with buttons
+Insertar segmentación de datos	Insert slicer
+Pon el cursor en una tabla o en una tabla dinámica	Put the cursor in a table or a pivot table
+Pluma	Pen
+✓ Pluma	✓ Pen
+Ir a la diapositiva…	Go to Slide…
+Mover al final	Move to End
+Mover al principio	Move to Start
+Propiedades de la diapositiva…	Slide Properties…
+Eso no es un archivo	That is not a file
+Se pregunta siempre antes de abrirlo	You are always asked before it is opened
+Un archivo	A file
+Ajustar el contenido al tamaño nuevo	Fit the contents to the new size
+El tamaño y la numeración son de toda la presentación.	The size and the numbering are those of the whole presentation.
+Ir a la diapositiva	Go to Slide
+Mostrar los objetos del patrón	Show the objects of the master
+Número de la primera diapositiva	Number of the first slide
+Número o nombre	Number or name
+Pantalla 16:10	Screen 16:10
+Pantalla 4:3	Screen 4:3
+Propiedades de la diapositiva	Slide Properties
+el número va de 0 a 9999	the number goes from 0 to 9999
+Borrar los trazos (E)	Erase the Strokes (E)
+Conservar	Keep
+Has dibujado en una diapositiva durante la presentación.	You drew on one slide during the show.
+Has dibujado en {} diapositivas durante la presentación.	You drew on {} slides during the show.
+Los trazos se quedan como líneas que se pueden cambiar.	The strokes stay as lines that can be changed.
+Marcador (Ctrl+I)	Highlighter (Ctrl+I)
+Pluma (Ctrl+P)	Pen (Ctrl+P)
+Quitar el último trazo (Ctrl+Z)	Remove the Last Stroke (Ctrl+Z)
+¿Conservar lo dibujado?	Keep the Drawing?
+Dibujar ›	Draw ›
+Ir a la diapositiva {}	Go to slide {}
+Pantalla blanca (W)	White Screen (W)
+Pantalla negra (B)	Black Screen (B)
+Puntero láser (L)	Laser Pointer (L)
+Elegir un archivo	Choose a File
+De izquierda a derecha	Left-to-right
+De derecha a izquierda	Right-to-left
+Hoja de derecha a izquierda	Right-to-left sheet
+Hoja de izquierda a derecha	Left-to-right sheet
+Dirección del texto	Text direction
+Diapositivas ocultas	Hidden slides
+Título de la diapositiva	Slide title
+Pausa: la presentación vuelve a empezar enseguida	Pause: the show starts again shortly
+Pausa entre repeticiones (s)	Pause between repetitions (s)
+escribe una pausa entre 0 y {} segundos	type a pause between 0 and {} seconds
+Entrar en el grupo	Enter group
+Salir del grupo	Leave group
+Delante de un objeto…	In front of object…
+Detrás de un objeto…	Behind object…
+Pulsa el otro objeto; Esc para dejarlo	Click the other object; Esc to cancel
+Distancia de la rejilla…	Grid spacing…
+Rejilla	Grid
+Distancia entre puntos (cm)	Distance between dots (cm)
+Dividir en líneas	Split into lines
+Conectar líneas	Connect lines
+Imagen	Picture
+# List of tracked changes
+Aceptar {}	Accept {}
+Autor: todos ▾	Author: all ▾
+Autor: {} ▾	Author: {} ▾
+Cambios registrados	Tracked changes
+Eliminado	Deleted
+Insertado	Inserted
+Lista de cambios	List of changes
+Movido	Moved
+Ningún cambio es de esos	No change matches
+Rechazar {}	Reject {}
+Sin autor	No author
+Tipo: todos ▾	Kind: all ▾
+Tipo: {} ▾	Kind: {} ▾
+Todos los autores	All authors
+Todos los tipos	All kinds
+{} (fila): {}	{} (row): {}
+{} de {} cambios	{} of {} changes
+# Accessibility check
+1 aviso	1 warning
+Accesibilidad	Accessibility
+Arreglar	Fix
+Comprobar de nuevo	Check again
+Comprobar la accesibilidad	Check accessibility
+Del nivel {} al {}: {}	From level {} to {}: {}
+El documento ha cambiado desde entonces	The document has changed since then
+Enlaces que solo muestran la dirección	Links that only show the address
+Ese objeto ya no está	That object is no longer there
+Exportar igualmente	Export anyway
+Falta el idioma del documento	The document language is missing
+Falta el título del documento	The document title is missing
+Hay 1 aviso de accesibilidad	There is 1 accessibility warning
+Hay {} avisos de accesibilidad	There are {} accessibility warnings
+Idioma del documento	Document language
+Imagen u objeto {}	Picture or object {}
+Imágenes y objetos sin texto alternativo	Pictures and objects without alternative text
+Más de {} avisos	More than {} warnings
+No se ha encontrado ningún problema	No problems found
+Poco contraste	Low contrast
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Anyone reading the PDF with a screen reader may have problems.
+Saltos en los niveles de título	Skipped heading levels
+Tablas con celdas combinadas	Tables with merged cells
+Tablas sin fila de encabezado	Tables without a header row
+Texto del enlace	Link text
+Ver los avisos	See the warnings
+escribe el texto del enlace	type the link text
+{} avisos	{} warnings
+# Styles of another document
+Cargar	Load
+Cargar de un archivo…	Load from a file…
+Cargar estilos de un archivo	Load styles from a file
+Elige algún estilo	Choose at least one style
+Estilos cargados: {}	Styles loaded: {}
+Los que usa	The ones it uses
+Sustituir los que ya están	Replace the ones already here
+ya está aquí	already here
+Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el centro	Drag on the slide to draw it, or press Enter to place it in the center
+No se ha abierto: {}	Not opened: {}
+# Redaction
+Censurar un texto	Redact a text
+Censurar…	Redact…
+En un PDF normal se ve y se puede copiar.	In an ordinary PDF it can be seen and copied.
+Exportar censurado	Export redacted
+Exportar un PDF censurado…	Export a redacted PDF…
+Hay texto marcado para censurar	There is text marked for redaction
+Ir a la marca siguiente	Go to the next mark
+Marcados: {}	Marked: {}
+Marcar o desmarcar la selección	Mark or unmark the selection
+Marcar un texto en todo el documento…	Mark a text in the whole document…
+No hay nada marcado para censurar	There is nothing marked for redaction
+No se ha exportado: queda texto censurado que no se ha podido tapar	Not exported: some redacted text could not be covered
+Quitar todas las marcas	Remove all the marks
+Documento censurado	Redacted document
+censurado	redacted
+escribe el texto que hay que censurar	type the text to redact
+no hay nada que exportar	there is nothing to export
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Warning: the document has text marked for redaction, and it is not covered in this PDF
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Pictures not marked: {}; nobody has looked at what they show
+Marcados: {}; puede quedar alguno más sin marcar	Marked: {}; there may be more left unmarked
+Sitios tapados: {}	Places covered: {}
+Hojas elegidas	Selected sheets
+Elegir todas las hojas	Select All Sheets
+Dejar de elegir varias hojas	Deselect Sheets
+{} hojas a la vez  ×	{} sheets at once  ×
+Opciones de cálculo…	Calculation Options…
+Opciones de cálculo	Calculation Options
+Cambio mínimo	Minimum change
+Cálculos pendientes (F9)	Calculations pending (F9)
+El cambio mínimo no puede ser negativo	The minimum change cannot be negative
+Las repeticiones van de 1 a {}	The steps go from 1 to {}
+Manual (con F9)	Manual (with F9)
+Repeticiones	Steps
+Repetir las referencias circulares	Iterate circular references
+como mucho	at most
+para seguir repitiendo	to keep iterating
+Formulario…	Form…
+Formulario de datos	Data Form
+Ponte en una lista con títulos en la primera fila	Go to a list with titles in its first row
+Campos {} a {} de {}	Fields {} to {} of {}
+Registro nuevo	New record
+Registro {} de {}	Record {} of {}
+Restaurar	Restore

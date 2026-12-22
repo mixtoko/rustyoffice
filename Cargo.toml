@@ -2,17 +2,19 @@
 members=["crates/*"]
 resolver="2"
 [workspace.package]
-version="0.3.0"
+version="0.4.0"
 edition="2021"
 license="MPL-2.0"
 repository="https://github.com/mixtoko/rustyoffice"
 [workspace.dependencies]
+accessibility={path="crates/accessibility"}
 ooxml={path="crates/ooxml"}
 spreadsheet={path="crates/spreadsheet"}
 render={path="crates/render"}
 document={path="crates/document"}
 layout={path="crates/layout"}
 pdf={path="crates/pdf"}
+pdf_import={path="crates/pdf_import"}
 presentation={path="crates/presentation"}
 odf={path="crates/odf"}
 binary={path="crates/binary"}
@@ -20,6 +22,8 @@ equations={path="crates/equations"}
 spellcheck={path="crates/spellcheck"}
 search={path="crates/search"}
 encryption={path="crates/encryption"}
+fontfile={path="crates/fontfile"}
+signatures={path="crates/signatures"}
 testdir={path="crates/testdir"}
 zip={version="9",default-features=false,features=["deflate-flate2-zlib-rs"]}
 [profile.release]
@@ -29,9 +33,14 @@ panic="unwind"
 strip=true
 # Compiled for size: code that runs once per file or per event, where the loops that take time
 # are in other crates. About 3 MB less, with the same startup, memory and typing times.
-# `app` must stay at 3: with fat LTO its level is the one the whole program is optimised with,
-# and at "s" nothing uses vector instructions (painting got 20 to 40 % slower).
+# With fat LTO the level of the `rustyoffice` package (the program) is the one the whole program
+# is optimised with: it must stay at 3. At "s" nothing uses vector instructions (painting got 20
+# to 40 % slower); at 2 it is 0.5 MB smaller, but inflating and encoding got 10 to 15 % slower.
 # Measure with tools/binary_size.py and tools/bench.py --against.
+# The interface (see crates/rustyoffice/build.rs): it runs once per event, and the program, which
+# sets the level of the whole link, stays at 3. About 1.5 MB less with the same times.
+[profile.release.package."app"]
+opt-level="s"
 [profile.release.package."binary"]
 opt-level="s"
 [profile.release.package."document"]
@@ -89,6 +98,8 @@ opt-level="s"
 opt-level="s"
 [profile.release.package."gif"]
 opt-level="s"
+[profile.release.package."image-webp"]
+opt-level="s"
 [profile.release.package."libloading"]
 opt-level="s"
 [profile.release.package."polling"]
@@ -130,6 +141,9 @@ opt-level="s"
 [profile.release.package."xcursor"]
 opt-level="s"
 [profile.release.package."xkbcommon-dl"]
+opt-level="s"
+# Reading and writing the archive structure; inflating and checksums are in other crates.
+[profile.release.package."zip"]
 opt-level="s"
 [profile.release.package."zbus"]
 opt-level="s"

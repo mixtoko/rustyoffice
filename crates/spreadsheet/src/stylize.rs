@@ -5,6 +5,7 @@ use ooxml::tree::{Tree, Elem, Child};
 use ooxml::{Error, Package};
 
 pub mod cell_styles;
+mod look;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Restyle {
@@ -108,6 +109,19 @@ impl Sheets {
     fn elem(&self, list: &str, i: usize) -> Option<Elem> {
         self.tree.root.child(list)?.elems().nth(i).cloned()
     }
+    /// The items of the font of a style, as they are written in a run of text.
+    pub fn font_items(&self, style: u16) -> Vec<(Box<str>, Box<str>)> {
+        let x = self.elem("cellXfs", style as usize).or_else(|| self.elem("cellXfs", 0));
+        let id = x.and_then(|x| x.attr("fontId")).and_then(|v| v.parse::<usize>().ok()).unwrap_or(0);
+        let Some(f) = self.elem("fonts", id).or_else(|| self.elem("fonts", 0)) else { return vec![] };
+        f.elems()
+            .filter(|e| matches!(e.local(), "b" | "i" | "strike" | "condense" | "extend" | "outline" | "shadow" | "u" | "vertAlign" | "sz" | "color" | "name" | "family" | "charset" | "scheme"))
+            .map(|e| {
+                let a: String = e.attributes().iter().filter(|a| !a.0.contains(':')).map(|a| format!(" {}=\"{}\"", a.0, ooxml::tree::escape(&a.1))).collect();
+                (if e.local() == "name" { "rFont" } else { e.local() }.into(), a.into())
+            })
+            .collect()
+    }
     /// Adds the element if there is no equal one. Returns its position.
     fn put(&mut self, list: &str, e: Elem) -> Result<usize, String> {
         let t = |e: &Elem| {
@@ -203,6 +217,31 @@ impl Sheets {
         e.set_attr("formatCode", c);
         self.put("numFmts", e)?;
         Ok(n)
+    }
+    /// Style `s` of another workbook, in this one. `ours` makes an element of its file be of this one.
+    pub fn adopt(&mut self, from: &Sheets, s: u16, ours: impl Fn(&mut Elem, &str, &str)) -> Result<u16, String> {
+        let pre = (from.pre(), self.pre());
+        let mut x = from.elem("cellXfs", s as usize).ok_or("estilos dañados")?;
+        ours(&mut x, &pre.0, &pre.1);
+        let num = |x: &Elem, k: &str| x.attr(k).and_then(|v| v.parse::<u32>().ok()).unwrap_or(0);
+        for (list, k) in [("fonts", "fontId"), ("fills", "fillId"), ("borders", "borderId")] {
+            let mut e = from.elem(list, num(&x, k) as usize).or_else(|| from.elem(list, 0)).ok_or("estilos dañados")?;
+            ours(&mut e, &pre.0, &pre.1);
+            let e = self.tree.copy(&e);
+            let n = self.put(list, e)?;
+            x.set_attr(k, &n.to_string());
+        }
+        let id = num(&x, "numFmtId");
+        // The built-in ones are the same everywhere.
+        let id = if id < 164 && ooxml::format::builtin(id).is_some() { id } else { self.format_id(&from.code(id))? };
+        x.set_attr("numFmtId", &id.to_string());
+        // What it had from its named style, it has by itself.
+        x.set_attr("xfId", "0");
+        for k in ["applyNumberFormat", "applyFont", "applyFill", "applyBorder", "applyAlignment", "applyProtection"] {
+            x.set_attr(k, "1");
+        }
+        let x = self.tree.copy(&x);
+        self.put("cellXfs", x).map(|i| i as u16)
     }
     /// Style like `base` but with that change.
     pub fn derive(&mut self, base: u16, what: &Restyle) -> Result<u16, String> {

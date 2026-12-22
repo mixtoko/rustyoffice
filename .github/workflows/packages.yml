@@ -89,7 +89,7 @@ jobs:
         with:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo build --release --locked -p app
+      - run: cargo build --release --locked -p rustyoffice
       - name: glibc baseline and shared libraries
         run: tools/packaging/elf-check.sh target/release/rustyoffice 2.35
       - run: tools/packaging/linux.sh "${{ needs.version.outputs.version }}" ${{ matrix.arch }} target/release/rustyoffice dist
@@ -155,10 +155,10 @@ jobs:
         with:
           name: icons
           path: icons
-      - run: cargo build --release --locked -p app --target ${{ matrix.target }}
+      - run: cargo build --release --locked -p rustyoffice --target ${{ matrix.target }}
       # The registry entries are written by a binary that runs on this machine.
       - if: matrix.arch != 'x64'
-        run: cargo build --release --locked -p app --target x86_64-pc-windows-msvc
+        run: cargo build --release --locked -p rustyoffice --target x86_64-pc-windows-msvc
       - name: Inno Setup
         run: |
           if [ ! -x "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" ]; then choco install innosetup -y --no-progress; fi
@@ -192,7 +192,8 @@ jobs:
     needs: [version, icons]
     env:
       RUSTYOFFICE_VERSION: ${{ needs.version.outputs.version }}
-    runs-on: macos-latest
+    # Builds for both architectures; there is often no arm64 machine free.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -207,8 +208,8 @@ jobs:
           name: icons
           path: icons
       - run: |
-          cargo build --release --locked -p app --target aarch64-apple-darwin
-          cargo build --release --locked -p app --target x86_64-apple-darwin
+          cargo build --release --locked -p rustyoffice --target aarch64-apple-darwin
+          cargo build --release --locked -p rustyoffice --target x86_64-apple-darwin
           mkdir -p target/universal
           lipo -create -output target/universal/rustyoffice target/aarch64-apple-darwin/release/rustyoffice target/x86_64-apple-darwin/release/rustyoffice
           lipo -info target/universal/rustyoffice
@@ -411,6 +412,8 @@ jobs:
             os: windows-latest
           - arch: arm64
             os: windows-11-arm
+    # It takes 6 minutes; a machine that stops answering must not hold the release.
+    timeout-minutes: 20
     runs-on: ${{ matrix.os }}
     defaults:
       run:

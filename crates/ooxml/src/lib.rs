@@ -15,6 +15,8 @@ pub mod word_fields;
 pub mod bibliography;
 pub mod table_styles;
 mod pack;
+mod text_language;
+pub use text_language::{in_text_language, set_text_language, text_language};
 
 use std::collections::HashMap;
 use std::fmt;
@@ -96,12 +98,36 @@ impl<T: Read + Seek + Send> Font for T {}
 /// Changed or new parts: name as written and content; with no content, deleted.
 pub type Changes = std::collections::BTreeMap<String, (String, Option<Arc<Vec<u8>>>)>;
 
+/// Counts the times that a list (of sheets, of slides) goes back to a part that it already had. Only
+/// damaged files do, and each time takes the memory of a whole sheet or slide: a few KB of list
+/// must not take gigabytes.
+#[derive(Debug, Default)]
+pub struct Repeats {
+    seen: std::collections::HashSet<String>,
+    times: usize,
+}
+impl Repeats {
+    /// How many are read all the same.
+    pub const MAX: usize = 20;
+
+    /// Whether `part`, the next one of the list, is one repetition too many.
+    pub fn too_many(&mut self, part: &str) -> bool {
+        let repeated = !self.seen.insert(normal(part));
+        self.times += usize::from(repeated);
+        repeated && self.times > Self::MAX
+    }
+}
+
 pub struct Package {
     zip: Option<zip::ZipArchive<Box<dyn Font>>>,
     index: HashMap<String, usize>,
     max_part: u64,
     remaining: u64,
     pub changes: Changes,
+    /// Where the document is and who wrote it, for the fields that say it. The author is read
+    /// from the properties the first time it is needed.
+    pub path: Option<Arc<str>>,
+    pub author: Option<String>,
 }
 
 impl Package {
@@ -130,7 +156,7 @@ impl Package {
     }
     /// New document, made only of in-memory parts.
     pub fn new(parts: &[(&str, &str)]) -> Package {
-        let mut q = Package { zip: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default() };
+        let mut q = Package { zip: None, index: HashMap::new(), max_part: MAX_PART, remaining: u64::MAX, changes: Default::default(), path: None, author: None };
         parts.iter().for_each(|(n, b)| q.set(n, b.as_bytes().to_vec()));
         q
     }
@@ -159,7 +185,7 @@ impl Package {
             return Err(Error::Large);
         }
         // Each part may be read once, or a few times more: many sheets pointing at the same part do not get through.
-        Ok(Package { zip: Some(zip), index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default() })
+        Ok(Package { zip: Some(zip), index, max_part: MAX_PART, remaining: total * 2 + (16 << 20), changes: Default::default(), path: None, author: None })
     }
 
     pub fn exists(&self, n: &str) -> bool {
@@ -235,7 +261,7 @@ impl Package {
         f: impl FnOnce(&mut dyn Read) -> Result<T, Error>,
     ) -> Result<T, Error> {
         if let Some((_, b)) = self.changes.get(&normal(n)) {
-            let b = b.clone().ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
+            let b = b.as_ref().ok_or_else(|| Error::Corrupt(format!("falta {n}")))?;
             return f(&mut &b[..]);
         }
         let i = *self
@@ -293,20 +319,24 @@ impl Package {
         let (dir, base) = part.rsplit_once('/').unwrap_or(("", part));
         let r = if dir.is_empty() { format!("_rels/{base}.rels") } else { format!("{dir}/_rels/{base}.rels") };
         let Ok(n) = self.xml(&r) else { return HashMap::new() };
-        n.all_items("Relationship")
-            .filter_map(|x| {
-                let external = x.attr("TargetMode") == Some("External");
-                let d = x.attr("Target")?;
-                Some((
-                    x.attr("Id")?.to_string(),
-                    Relationship {
-                        kind: x.attr("Type")?.rsplit('/').next()?.to_string(),
-                        target: if external { d.into() } else { resolve(dir, d) },
-                        external,
-                    },
-                ))
-            })
-            .collect()
+        // Only the attributes as the format writes them, and the first relationship of each Id:
+        // what a signature of the package covers (see crate `signatures`).
+        let mut m = HashMap::new();
+        for (id, r) in n.all_items("Relationship").filter_map(|x| {
+            let external = x.plain_attr("TargetMode") == Some("External");
+            let d = x.plain_attr("Target")?;
+            Some((
+                x.plain_attr("Id")?.to_string(),
+                Relationship {
+                    kind: x.plain_attr("Type")?.rsplit('/').next()?.to_string(),
+                    target: if external { d.into() } else { resolve(dir, d) },
+                    external,
+                },
+            ))
+        }) {
+            m.entry(id).or_insert(r);
+        }
+        m
     }
 
     /// Main part (`officeDocument`).
@@ -443,11 +473,35 @@ pub fn is_safe_link(u: &str) -> bool {
     ["http://", "https://", "mailto:"].iter().any(|p| l.starts_with(p))
         && !u.chars().any(|c| c.is_control())
 }
+/// The target of a link that names a file, with or without its folder. It is only kept: whoever
+/// opens it checks where it leads.
+pub fn is_file_link(u: &str) -> bool {
+    let u = u.trim();
+    if u.is_empty() || u.len() > 4096 || u.starts_with(['#', '?']) || u.chars().any(|c| c.is_control()) {
+        return false;
+    }
+    if u.get(..5).is_some_and(|s| s.eq_ignore_ascii_case("file:")) {
+        return u.len() > 5;
+    }
+    // Any other scheme is not a file, but a drive (`C:`) is.
+    match u.split(['/', '\\', '#', '?']).next().unwrap_or("").split_once(':') {
+        Some((drive, rest)) => drive.len() == 1 && drive.as_bytes()[0].is_ascii_alphabetic() && rest.is_empty() && u.len() > 3,
+        None => true,
+    }
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::io::Write;
+    #[test]
+    fn relationships_are_read_as_written() {
+        let rels = r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="t/hyperlink" Target="https://good.example/" TargetMode="External"/><x:Relationship xmlns:x="urn:x" Id="rId1" Type="t/hyperlink" Target="https://evil.example/" TargetMode="External"/><Relationship xmlns:x="urn:x" x:Id="rId2" x:Type="t/hyperlink" x:Target="https://evil.example/"/></Relationships>"#;
+        let mut p = Package::new(&[("[Content_Types].xml", "<T/>"), ("word/_rels/document.xml.rels", rels)]);
+        let r = p.relationships("word/document.xml");
+        assert_eq!(r.len(), 1);
+        assert_eq!(r["rId1"].target, "https://good.example/");
+    }
     #[test]
     fn days_of_a_date() {
         assert_eq!(days_since_1970(1970, 1, 1), 0);
@@ -520,6 +574,12 @@ mod tests {
     #[test]
     fn links() {
         assert!(is_safe_link("https://a.es") && is_safe_link("mailto:a@b.es"));
+        for t in ["a.pdf", "../x/a b.odt", "file:///home/a.pdf", "C:\\x\\a.docx", "/home/a.pdf", "a.pdf#page=2"] {
+            assert!(is_file_link(t), "{t}");
+        }
+        for t in ["", " ", "#x", "file:", "https://a.es", "mailto:a@b.es", "javascript:x", "smb://a/b", "C:x", "a\nb.pdf"] {
+            assert!(!is_file_link(t), "{t:?}");
+        }
         assert!(!is_safe_link("file:///etc/passwd") && !is_safe_link("javascript:x") && !is_safe_link("-x"));
     }
 }

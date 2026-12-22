@@ -23,6 +23,21 @@ mod table_size;
 mod sections_ui;
 mod frame_ui;
 mod groups_ui;
+pub(super) mod changes_ui;
+pub(super) mod check_ui;
+mod redact_pictures;
+pub(super) mod redact_ui;
+pub(super) mod load_styles;
+#[cfg(test)]
+mod changes_tests;
+#[cfg(test)]
+mod multi_tests;
+#[cfg(test)]
+mod redact_tests;
+pub(super) mod tools;
+#[cfg(test)]
+mod everyday_tests;
+pub(super) mod direction;
 pub(super) use typography_ui::MORE_FIELDS;
 #[cfg(test)]
 mod tests;
@@ -149,6 +164,15 @@ pub(super) enum Am {
     SplitTable,
     JoinTables,
     FramePosition,
+    Tool(tools::Tool),
+    /// The list of tracked changes.
+    Changes(changes_ui::ChangeOp),
+    /// The accessibility check.
+    Check(check_ui::CheckOp),
+    /// Redaction.
+    Redact(redact_ui::RedactOp),
+    /// The selected paragraphs right to left (`true`) or left to right.
+    Direction(bool),
     // Dialog.
     Focus(u8),
     Change(u8, i8),
@@ -165,6 +189,9 @@ pub(super) enum Am {
 pub(super) struct WriterLayout {
     styles: Option<styles::Panel>,
     nav: Option<navigator::Nav>,
+    changes: Option<changes_ui::Panel>,
+    check: Option<check_ui::Panel>,
+    redaction: redact_ui::State,
     dialog: Option<dialog::Dialog>,
     object: Option<objects::Selected>,
     drag_obj: Option<objects::ObjectDrag>,
@@ -172,12 +199,26 @@ pub(super) struct WriterLayout {
     column: Option<tables::Column>,
     /// Formatting marks are shown; `None` until a document is seen.
     marks: Option<bool>,
+    /// Tab and picture that a file being asked for will replace, or be written to.
+    replacing: Option<(u64, u32)>,
+    saving: Option<(u64, u32)>,
     pub(super) ruler: ruler::Ruler,
 }
 const MARKS_KEY: &str = "marcas_de_formato";
 impl WriterLayout {
     pub(super) fn marks(&mut self) -> bool {
         *self.marks.get_or_insert_with(|| crate::settings::current().value(MARKS_KEY) == Some("si"))
+    }
+    /// One of the panels on the right is open; there is only room for one.
+    fn right_panel(&self) -> bool {
+        self.styles.is_some() || self.changes.is_some() || self.check.is_some()
+    }
+    fn close_right_panel(&mut self) {
+        (self.styles, self.changes, self.check) = (None, None, None);
+    }
+    /// First row shown of the panel on the right.
+    fn right_from(&mut self) -> Option<&mut usize> {
+        self.styles.as_mut().map(|p| &mut p.from).or(self.changes.as_mut().map(|p| &mut p.from)).or(self.check.as_mut().map(|p| &mut p.from))
     }
     fn toggle_marks(&mut self) {
         let on = !self.marks();
@@ -211,7 +252,7 @@ impl App {
             c[0] += PANEL_WIDTH;
             c[2] -= PANEL_WIDTH;
         }
-        if self.writer_layout.styles.is_some() && c[2] > PANEL_WIDTH + 200. {
+        if self.writer_layout.right_panel() && c[2] > PANEL_WIDTH + 200. {
             c[2] -= PANEL_WIDTH;
         }
         self.reserve_ruler();
@@ -233,8 +274,15 @@ impl App {
         if self.writer_layout.nav.is_some() && self.content[0] >= PANEL_WIDTH {
             self.paint_nav(o, self.panel_box(false, ah), t);
         }
-        if self.writer_layout.styles.is_some() && self.content[0] + self.content[2] + SCROLLBAR_WIDTH < aw - 1. {
-            self.paint_styles(o, self.panel_box(true, ah), t);
+        if self.writer_layout.right_panel() && self.content[0] + self.content[2] + SCROLLBAR_WIDTH < aw - 1. {
+            let c = self.panel_box(true, ah);
+            if self.writer_layout.changes.is_some() {
+                self.paint_changes(o, c, t);
+            } else if self.writer_layout.check.is_some() {
+                self.paint_accessibility(o, c, t);
+            } else {
+                self.paint_styles(o, c, t);
+            }
         }
         self.paint_layout_dialog(o, aw, ah, t);
     }
@@ -261,6 +309,7 @@ impl App {
                 self.menu_pos = (c[0], c[1] + c[3] + 1.);
                 let mark = |on: bool, s: &str| format!("{}{s}", if on { "✓ " } else { "     " });
                 let mut v = vec![op(mark(self.writer_layout.nav.is_some(), "Navegador"), "Ctrl+F5", Action::WriterLayout(Am::Navigator)), op(mark(self.writer_layout.styles.is_some(), "Estilos"), "F11", Action::WriterLayout(Am::Styles)), op(mark(self.writer_layout.marks(), "Marcas de formato"), "Ctrl+F10", Action::WriterLayout(Am::Marks)), op(mark(self.writer_layout.ruler.on(), "Reglas"), "Ctrl+Mayús+R", Action::WriterLayout(Am::Rulers))];
+                v.extend(self.view_tools());
                 v.push(rule());
                 v.extend(self.view_options());
                 self.open_menu(self.menu_pos.0, self.menu_pos.1, v);
@@ -282,10 +331,15 @@ impl App {
             Am::IndexEntry | Am::AlphabeticalIndex => self.index_dialog(a == Am::AlphabeticalIndex),
             Am::ReferencesMenu | Am::Reference | Am::Contents | Am::Citation | Am::Sources | Am::Bibliography | Am::UpdateAll => self.reference_cmd(a),
             Am::HyphenOptions => self.hyphen_options_dialog(),
+            Am::Tool(t) => return self.tool_cmd(t),
+            Am::Changes(c) => self.changes_cmd(c),
+            Am::Check(c) => return self.check_cmd(c),
+            Am::Redact(r) => return self.redact_cmd(r),
             Am::FramePosition => self.frame_position_dialog(),
             Am::InsertDocument | Am::TurnPage | Am::ColumnsDialog | Am::NotesDialog | Am::NamedSections | Am::MoreShapes => return self.sections_cmd(a),
             Am::Group | Am::Ungroup => self.group_cmd(a == Am::Group),
             Am::AutoText => self.autotext_cmd(),
+            Am::Direction(rtl) => self.paragraph_direction(rtl),
             Am::TableSize | Am::TableBorders | Am::Distribute(_) => self.table_size_cmd(a),
             Am::TableFormula | Am::UpdateFormulas | Am::TableProps | Am::TableAutoFormat | Am::SplitTable | Am::JoinTables => self.table_tool_cmd(a),
             Am::DropCap | Am::Hyphenation | Am::ParagraphHyphenation | Am::LineNumbering | Am::ParagraphLineNumbers | Am::Thesaurus | Am::PictureWatermark => self.typography_order(a),
@@ -339,9 +393,9 @@ impl App {
             }
             return true;
         }
-        if self.writer_layout.styles.is_some() && inside(self.panel_box(true, height), x, y) {
-            if let Some(p) = &mut self.writer_layout.styles {
-                p.from = (p.from as i32 + n).max(0) as usize;
+        if self.writer_layout.right_panel() && inside(self.panel_box(true, height), x, y) {
+            if let Some(from) = self.writer_layout.right_from() {
+                *from = (*from as i32 + n).max(0) as usize;
             }
             return true;
         }
@@ -355,10 +409,38 @@ impl App {
     /// The whole layout made in another thread is ready.
     pub(super) fn layout_ready(&mut self, id: u64) {
         if let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) {
-            if let View::Word(v) = &mut p.view {
-                v.receive_background();
+            let View::Word(v) = &mut p.view else { return };
+            if v.receive_background() {
+                // Those from before have just been freed: tens of MB in a long document.
+                crate::platform::release_memory();
+                if self.query.is_some() && self.tabs.get(self.current).is_some_and(|p| p.id == id) {
+                    self.find_again_here();
+                }
             }
         }
+    }
+    /// Before any input. In a long document, what is typed only lays out what can be seen and the
+    /// rest comes from another thread; whatever is not `typing` may need all the pages.
+    pub(super) fn layout_before(&mut self, typing: bool) {
+        let em = &self.sender;
+        let Some(p) = self.tabs.get_mut(self.current) else { return };
+        let View::Word(v) = &mut p.view else { return };
+        let id = p.id;
+        v.wake_with(|| {
+            let em = em.clone();
+            move || em(Event::WriterLayout(id))
+        });
+        if !typing && v.finish_layout() {
+            crate::platform::release_memory();
+            if self.query.is_some() {
+                self.find_again_here();
+            }
+        }
+    }
+    /// The keys used while typing, that never wait for the whole document.
+    pub(super) fn is_typing(&self, k: Key, m: Mods) -> bool {
+        let plain = matches!(k, Key::Enter | Key::Backspace | Key::Delete | Key::Tab | Key::Left | Key::Right | Key::Up | Key::Down) || matches!(k, Key::Char(_)) && !m.ctrl;
+        self.focus.is_none() && !m.alt && (plain || m.ctrl && matches!(k, Key::Char('z' | 'y' | 's' | 'b' | 'i' | 'u')))
     }
     /// A change that may touch the whole document: the visible pages at once, the rest after.
     fn edit_in_background(&mut self, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> bool {
@@ -366,11 +448,9 @@ impl App {
             self.notify(e);
             return false;
         }
-        let em = self.sender.clone();
         let Some(p) = self.tabs.get_mut(self.current) else { return false };
-        let id = p.id;
         let View::Word(v) = &mut p.view else { return false };
-        match v.edit_background(&mut self.fonts, op, move || em(Event::WriterLayout(id))) {
+        match v.edit_background(&mut self.fonts, op) {
             Ok(()) => {
                 v.refresh_styles();
                 p.note = None;

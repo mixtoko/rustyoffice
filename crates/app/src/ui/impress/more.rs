@@ -45,6 +45,8 @@ pub(in crate::ui) struct Extra {
     pub background_image: bool,
     /// A sound was asked for by a dialog: the chooser still has to open (`true`) or already has.
     pub sound: Option<bool>,
+    /// A dialog asked for a file to link to, and its chooser still has to open.
+    pub link_file: bool,
     /// The motion path being drawn is for this shape, and for this effect if it already has one.
     pub path: Option<(u32, Option<usize>)>,
     /// The next PNG export writes every slide.
@@ -58,9 +60,21 @@ pub(in crate::ui) struct Extra {
     /// A plain click on one of several picked slides: if it is not dragged, only it stays.
     pub pick_one: bool,
     /// The speaker notes in view, wrapped.
-    pub notes_rows: super::wrap::Rows,
+    pub notes_rows: super::rich::Cache,
+    /// The shape the next drag draws (`place_shape`).
+    pub place: Option<place_shape::Shape>,
+    /// Format for the letters typed next in the notes, and where: slide, start and end so far.
+    pub notes_pending: ((usize, usize, usize), Vec<TextFormat>),
     /// The picture being cropped with the mouse.
     pub crop: Option<u32>,
+    /// Shift, Alt and Ctrl during a drag.
+    pub mods: Mods,
+    /// A picture to export, chosen in its dialog.
+    pub export: Option<super::stroke::draw_image::Job>,
+    /// Shapes the next picture chosen will fill.
+    pub fill_picture: Vec<u32>,
+    /// The shapes that go in front of, or behind, the next one clicked.
+    pub beside: Option<(Vec<u32>, bool)>,
     pub last_copy: Option<super::arrange::LastCopy>,
     /// Cells of a table chosen by dragging.
     pub cells: Option<super::cells::ChosenCells>,
@@ -97,6 +111,17 @@ impl SlidesView {
         if self.extra.fitting > 0. && sw > 0. {
             self.set_zoom((self.position.canvas[2] - 40.) / (sw * self.extra.fitting));
         }
+    }
+    /// The zoom and the scroll that show that part of the page, whole and centred.
+    pub(super) fn zoom_to(&mut self, [x0, y0, x1, y1]: [f32; 4]) {
+        let (kfit, l) = (self.extra.fitting, self.position.canvas);
+        if kfit <= 0. {
+            return;
+        }
+        self.set_zoom(((l[2] - 60.) / (x1 - x0).max(1.)).min((l[3] - 60.) / (y1 - y0).max(1.)) / kfit);
+        let k = kfit * self.zoom();
+        self.extra.scroll_off = (20. + (x0 + x1) / 2. * k - l[2] / 2., 18. + (y0 + y1) / 2. * k - l[3] / 2.);
+        self.place(kfit);
     }
     /// Zoom that keeps the point under the mouse (if it is over the slide) where it is.
     pub(in crate::ui) fn set_zoom_at(&mut self, z: f32, mouse: (f32, f32)) {
@@ -261,6 +286,7 @@ impl App {
                     rule(),
                     op("Fondo…", "", Action::Impress(Op::Master(super::OpP::BackgroundMenu))),
                     op("Colores y fuentes…", "", Action::Impress(Op::Master(super::OpP::ThemeMenu))),
+                    op("Propiedades de la diapositiva…", "", super::deck::deck(super::deck::DeckCmd::Properties)),
                     op("Editar el patrón", "", Action::Impress(Op::Mode(2))),
                 ]);
                 self.menu_op(o, o2);
@@ -281,6 +307,7 @@ impl App {
                     op(mark(Mode::Master, "Patrón de diapositivas"), "", Action::Impress(Op::Mode(2))),
                     op(mark(Mode::Outline, "Esquema"), "", Action::Impress(Op::Mode(3))),
                     op(mark(Mode::NotesPage, "Página de notas"), "", Action::Impress(Op::Mode(4))),
+                    op("Patrón de notas…", "", super::deck::deck(super::deck::DeckCmd::NotesMaster)),
                     rule(),
                     op("Rejilla y guías…", "", super::objects::obj(super::objects::OpO::Snap(super::stroke::draw_snap::SnapCmd::Menu))),
                     op("Acercar", "Ctrl++", Action::Zoom(1)),
@@ -478,7 +505,7 @@ impl App {
             t.anchor = h.from;
         }
     }
-    pub(in crate::ui) fn slides_replace(&mut self, by: &str, all: bool) {
+    pub(in crate::ui) fn slides_replace(&mut self, by: &str, look: &search::Format, all: bool) {
         let s = self.query.as_ref().map(|b| b.text.clone()).unwrap_or_default();
         self.find_again_slides(&s);
         let Some(v) = self.slides() else { return };
@@ -489,15 +516,19 @@ impl App {
         let Some(master) = self.master_of(&s) else { return };
         let Some(n) = self.with_slides(|v, _| {
             v.leave_text();
-            v.editor.as_mut().ok_or("no se puede editar")?.replace_pattern(&h, &master, by)
+            v.editor.as_mut().ok_or("no se puede editar")?.replace_look(&h, &master, by, look)
         }) else {
             return;
         };
         let s = self.query.as_ref().map(|b| b.text.clone()).unwrap_or_default();
         self.find_again_slides(&s);
         if all {
-            self.notify(if n == 1 { "1 cambio".into() } else { format!("{n} cambios") });
+            self.notify(if n == 1 { "1 cambio".into() } else { trf!("{} cambios", n) });
         } else {
+            // One that only took a look is still a result: on to the next.
+            if let Some(x) = self.slides().map(|v| &mut v.extra).filter(|x| x.matches.get(x.which) == h.first()) {
+                x.which = (x.which + 1) % x.matches.len();
+            }
             self.show_match();
         }
     }
@@ -515,7 +546,7 @@ impl App {
     /// Draws the slide or page in view and writes it as PNG, or as SVG if the name says so.
     /// A copy: the document stays as it was.
     pub(in crate::ui) fn export_image(&mut self, path: PathBuf) -> Option<WindowCommand> {
-        if self.export_all(&path) || self.export_selection(&path) {
+        if self.export_job(&path) || self.export_all(&path) || self.export_selection(&path) {
             return None;
         }
         let svg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("svg"));
@@ -543,13 +574,5 @@ impl App {
 pub(super) const REMOVE: u8 = 255;
 
 pub(super) fn save_png(m: &Map, path: &Path) -> Result<(), String> {
-    let b: Vec<u8> = m.px.iter().flat_map(|p| [(p >> 16) as u8, (p >> 8) as u8, *p as u8]).collect();
-    let mut tmp = path.as_os_str().to_owned();
-    tmp.push(".tmp");
-    let tmp = PathBuf::from(tmp);
-    image::save_buffer_with_format(&tmp, &b, m.w as u32, m.h as u32, image::ExtendedColorType::Rgb8, image::ImageFormat::Png).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, path).map_err(|e| {
-        let _ = std::fs::remove_file(&tmp);
-        e.to_string()
-    })
+    super::stroke::draw_image::save(m, path, 90)
 }

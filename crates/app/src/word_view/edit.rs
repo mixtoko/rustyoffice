@@ -1,6 +1,7 @@
 //! Cursor, movements and changes on the open document.
 use super::*;
 use crate::ui::{Appearance, Key};
+use layout::Relaid;
 use render::Fonts;
 use document::edit::{Change, Editor, CharFormat, Clip, Selection, TextPos};
 use document::{Align, RunContent, PropC};
@@ -21,10 +22,16 @@ pub(super) struct EditState {
     checkpoints: layout::Checkpoints,
     /// Layout in another thread and changes for the navigator.
     background: writer_layout::Background,
+    /// Page of the cursor, to start looking there for the text that has it now.
+    near: usize,
 }
 
 /// Distance from the start of the text to a byte.
 pub(super) fn x_of(t: &PageText, b: usize) -> f32 {
+    if t.shape.rtl {
+        // Right to left: from the right edge, what is before `b` takes its width.
+        return if b >= t.shape.text.len() { 0. } else { (t.length() - t.shape.advance_to(b) * t.size).max(0.) };
+    }
     if b == 0 {
         0.
     } else if b >= t.shape.text.len() {
@@ -34,10 +41,48 @@ pub(super) fn x_of(t: &PageText, b: usize) -> f32 {
     }
 }
 
+/// The byte of a right-to-left text closest to distance `d` from its left edge.
+pub(super) fn rtl_byte_at(t: &PageText, d: f32) -> usize {
+    let end = t.shape.text.len().max(t.source.fixed as usize);
+    if t.source.fixed {
+        return (d < t.length() / 2.) as usize * end;
+    }
+    if d >= t.length() {
+        0
+    } else if d <= 0. {
+        end
+    } else {
+        t.shape.byte_at(d / t.size.max(0.1))
+    }
+}
+
 impl WordView {
     /// It can be edited. The pages are the same, and now each text knows where it comes from.
-    pub fn set_editor(&mut self, mut ed: Editor, f: &mut Fonts) {
+    pub fn set_editor(&mut self, ed: Editor, f: &mut Fonts) {
         let (p, checkpoints) = layout::layout_editable(&ed.doc, f);
+        self.put_editor(ed, p, checkpoints);
+    }
+    /// The same after a click on the text: in a long document only the pages up to those that can
+    /// be seen are laid out now, if they are among the first, and the rest in another thread.
+    pub fn set_editor_here<F: Fn() + Send + Sync + 'static>(&mut self, ed: Editor, f: &mut Fonts, wake: F) {
+        /// Going through more would take as long as all of it seems to.
+        const NEAR: usize = 24;
+        let n = self.page_at(self.y) + self.pages_seen() + 1;
+        let mut p = std::mem::take(&mut self.pages);
+        let first = if n <= NEAR && p.len() >= writer_layout::BACKGROUND_LAYOUT_FROM { layout::layout_first(&ed.doc, f, n, &mut p) } else { None };
+        self.pages = p;
+        match first {
+            Some(checkpoints) => {
+                let (p, sel) = (std::mem::take(&mut self.pages), self.sel);
+                self.put_editor(ed, p, checkpoints);
+                self.sel = sel.filter(|s| [s.0, s.1].iter().all(|q| q.page_idx < n && self.pages.get(q.page_idx).is_some_and(|g| q.txt < g.texts.len())));
+                self.wake_with(|| wake);
+                self.rest_in_background();
+            }
+            None => self.set_editor(ed, f),
+        }
+    }
+    fn put_editor(&mut self, mut ed: Editor, p: Vec<Page>, checkpoints: layout::Checkpoints) {
         ed.take_change();
         ed.form_hint = crate::lang::tr("Escribe aquí").into();
         let equal = p.len() == self.pages.len() && p.iter().zip(&self.pages).all(|(a, b)| a.texts.len() == b.texts.len());
@@ -49,7 +94,7 @@ impl WordView {
         }
         let styles = ed.styles();
         self.sel = sel;
-        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default() }));
+        self.editing = Some(Box::new(EditState { ed, styles, pending: vec![], column: None, checkpoints, background: Default::default(), near: 0 }));
     }
     pub fn is_editing(&self) -> bool {
         self.editing.is_some()
@@ -103,7 +148,7 @@ impl WordView {
         v[p.txt..].iter().take_while(|x| (x.y - t.y).abs() < 1.).find(|x| x.source.p != 0).map(|x| TextPos { p: x.source.p, i: x.source.begin })
     }
     /// The nearest editable text forwards or backwards.
-    fn pos_near(&self, p: Pos, back: bool) -> Option<TextPos> {
+    pub(super) fn pos_near(&self, p: Pos, back: bool) -> Option<TextPos> {
         if let Some(s) = self.position(p) {
             return Some(s);
         }
@@ -114,15 +159,37 @@ impl WordView {
             v.find(|x| x.0 >= (p.page_idx, p.txt)).map(|x| TextPos { p: x.1.source.p, i: x.1.source.begin })
         }
     }
-    fn pos_of(&self, s: TextPos) -> Option<Pos> {
-        let mut best: Option<(u32, Pos)> = None;
+    /// Pages where a paragraph of the body or of a note may have text. Its lines go through pages
+    /// in a row: with one of them known the rest are next to it, and a long document does not have
+    /// to be gone through with every key.
+    fn pages_of(&self, p: u32) -> std::ops::Range<usize> {
+        /// Pages without text that a paragraph may have between two that do.
+        const GAP: usize = 8;
+        let n = self.pages.len();
+        let near = self.editing.as_ref().map_or(0, |e| e.near).min(n.saturating_sub(1));
+        let has = |i: &usize| self.pages[*i].texts.iter().any(|t| t.source.p == p);
+        let Some(one) = (0..n).flat_map(|d| [near.checked_sub(d), Some(near + d).filter(|i| d > 0 && *i < n)]).flatten().find(has) else { return 0..0 };
+        let (mut a, mut b) = (one, one);
+        while let Some(i) = (a.saturating_sub(GAP)..a).find(has) {
+            a = i;
+        }
+        while let Some(i) = (b + 1..(b + 1 + GAP).min(n)).rev().find(has) {
+            b = i;
+        }
+        a..b + 1
+    }
+    pub(super) fn pos_of(&self, s: TextPos) -> Option<Pos> {
+        if !self.editing.as_ref().is_some_and(|e| e.ed.in_story(s.p)) {
+            return self.pos_in(s, self.pages_of(s.p));
+        }
         // A header appears on many pages: look first on the cursor's page.
         let n = self.pages.len();
-        let from = match &self.editing {
-            Some(e) if e.ed.in_story(s.p) => self.sel.map_or(0, |x| x.1.page_idx.min(n.saturating_sub(1))),
-            _ => 0,
-        };
-        for page_idx in (from..n).chain(0..from) {
+        let from = self.sel.map_or(0, |x| x.1.page_idx.min(n.saturating_sub(1)));
+        self.pos_in(s, (from..n).chain(0..from))
+    }
+    fn pos_in(&self, s: TextPos, pages: impl Iterator<Item = usize>) -> Option<Pos> {
+        let mut best: Option<(u32, Pos)> = None;
+        for page_idx in pages {
             let g = &self.pages[page_idx];
             for (txt, t) in g.texts.iter().enumerate().filter(|x| x.1.source.p == s.p) {
                 let (a, b) = (t.source.begin, t.until());
@@ -152,7 +219,11 @@ impl WordView {
         Ok((x, y))
     }
     pub(super) fn set_sel(&mut self, s: Selection) {
-        self.sel = self.pos_of(s.0).zip(self.pos_of(s.1));
+        let a = self.pos_of(s.0);
+        self.sel = a.zip(if s.0 == s.1 { a } else { self.pos_of(s.1) });
+        if let (Some(e), Some(s)) = (&mut self.editing, self.sel) {
+            e.near = s.1.page_idx;
+        }
         self.reveal_cursor();
     }
     /// Box of the cursor on the page.
@@ -188,34 +259,68 @@ impl WordView {
     /// Makes a change and lays out the pages again.
     pub fn edit(&mut self, f: &mut Fonts, op: impl FnOnce(&mut Editor, Selection) -> Result<Selection, String>) -> Result<(), String> {
         let s = self.selection()?;
+        let more = self.more_texts();
         let e = self.editing.as_mut().ok_or("sin editor")?;
         (e.column, e.pending) = (None, vec![]);
-        let r = op(&mut e.ed, s)?;
+        e.ed.lend_ranges(s, &more);
+        let r = op(&mut e.ed, s);
+        e.ed.drop_ranges();
+        let r = r?;
         self.redo(f, r);
+        if r == s {
+            self.keep_ranges(more);
+        }
         Ok(())
     }
     pub(super) fn redo(&mut self, f: &mut Fonts, s: Selection) {
+        let Some(e) = &mut self.editing else { return };
+        if let Some(s) = self.sel {
+            e.near = s.1.page_idx;
+        }
+        // In a long document, what can be seen is laid out here and the rest in another thread.
+        let more = self.may_wait().then(|| self.pages_seen() + 1);
         let Some(e) = &mut self.editing else { return };
         let mut p = std::mem::take(&mut self.pages);
         let c = e.ed.take_change();
         e.background.change(c);
         self.count.change(c, &e.ed.doc);
+        let mut change = |at, blocks| layout::relayout_upto(&e.ed.doc, f, at, blocks, more, &mut p, &mut e.checkpoints);
         let done = match c {
-            Change::Nothing => true,
-            Change::Paragraph(i, b) => layout::relayout(&e.ed.doc, f, i, b, &mut p, &mut e.checkpoints),
-            Change::Split(i, b) => layout::relayout_split(&e.ed.doc, f, i, b, &mut p, &mut e.checkpoints),
-            Change::Join(i, b) => layout::relayout_join(&e.ed.doc, f, i, b, &mut p, &mut e.checkpoints),
-            Change::Comments => {
-                layout::refresh_balloons(&e.ed.doc, &mut p);
-                true
+            Change::Paragraph(i, b) => change((i, b), 0),
+            Change::Split(i, b) => change((i, b), 1),
+            Change::Join(i, b) => change((i, b), -1),
+            Change::Nothing | Change::Comments => {
+                if c == Change::Comments {
+                    layout::refresh_balloons(&e.ed.doc, &mut p);
+                }
+                // The pages that were on their way still are.
+                if e.checkpoints.stale().is_some() { Relaid::Cut } else { Relaid::Whole }
             }
-            Change::All => false,
+            Change::All => Relaid::No,
         };
-        if !done {
+        if done == Relaid::No && more.is_none() {
             (p, e.checkpoints) = layout::layout_editable(&e.ed.doc, f);
         }
         self.set_pages(p);
+        if done == Relaid::No && more.is_some() {
+            // Around the cursor, wherever it is now on the screen.
+            let near = self.editing.as_ref().map_or(0, |e| e.near);
+            let (from, n) = (near.saturating_sub(self.pages_seen()), 2 * self.pages_seen() + 1);
+            self.look(f, from, n);
+            // It has gone elsewhere (undoing something far away).
+            if self.pos_of(s.0).zip(self.pos_of(s.1)).is_none_or(|(a, b)| !(from..from + n).contains(&a.page_idx) || !(from..from + n).contains(&b.page_idx)) {
+                let Some(e) = &mut self.editing else { return };
+                let (p, h) = layout::layout_editable(&e.ed.doc, f);
+                e.checkpoints = h;
+                self.set_pages(p);
+            }
+        }
+        self.after_change(c);
         self.set_sel(s);
+        // Not on the pages laid out until now.
+        if self.sel.is_none() && self.finish_layout() {
+            self.set_sel(s);
+        }
     }
     pub fn write(&mut self, f: &mut Fonts, s: &str) -> Result<(), String> {
         let v = self.editing.as_mut().map(|e| std::mem::take(&mut e.pending)).unwrap_or_default();
@@ -251,10 +356,14 @@ impl WordView {
         }
     }
     pub fn crop(&self) -> Option<Clip> {
-        self.editing.as_ref()?.ed.copy(self.selection().ok()?)
+        let (e, s) = (self.editing.as_ref()?, self.selection().ok()?);
+        if self.has_ranges() {
+            return e.ed.copy_ranges(&[self.more_texts(), vec![s]].concat());
+        }
+        e.ed.copy(s)
     }
     /// Replaces the current match or all of them. Returns how many.
-    pub fn replace(&mut self, f: &mut Fonts, de: &str, a: &str, all: bool) -> Result<usize, String> {
+    pub fn replace(&mut self, f: &mut Fonts, de: &str, a: &str, look: &search::Format, all: bool) -> Result<usize, String> {
         let only = if all {
             None
         } else {
@@ -265,6 +374,7 @@ impl WordView {
         let e = self.editing.as_mut().ok_or("sin editor")?;
         e.ed.search = self.search;
         e.ed.format = self.format.clone();
+        e.ed.new_format = look.clone();
         let s = only.unwrap_or(e.ed.start());
         let (n, s) = e.ed.replace(de, a, only, (s, s))?;
         let (x, y, sel) = (self.x, self.y, self.sel);
@@ -346,7 +456,7 @@ impl WordView {
                 CharFormat::Font(s) => c.font = s.as_str().into(),
                 CharFormat::Color(k) => c.color = *k,
                 CharFormat::Background(k) => c.background = *k,
-                CharFormat::Clear => {}
+                CharFormat::Clear | CharFormat::Language(_) => {}
             }
         }
         Some(c)
@@ -364,12 +474,14 @@ impl WordView {
                 position: c.position,
                 color: c.color,
                 fill: c.background,
-                align: match p.prop.align {
-                    Align::Left => 0,
-                    Align::Center => 1,
-                    Align::Right => 2,
-                    Align::Justified => 3,
+                // As it is seen: the start of a right-to-left paragraph is on the right.
+                align: match (p.prop.align, p.prop.rtl) {
+                    (Align::Left, false) | (Align::Right, true) => 0,
+                    (Align::Center, _) => 1,
+                    (Align::Right, false) | (Align::Left, true) => 2,
+                    (Align::Justified, _) => 3,
                 },
+                rtl: (p.prop.rtl || p.chunks.iter().any(|t| matches!(&t.content, document::RunContent::Text(s) if render::bidi::has_rtl(s)))).then_some(p.prop.rtl),
                 list: p.mark.as_ref().filter(|_| p.prop.num.is_some()).map_or(0, |m| if m.text.chars().any(char::is_alphanumeric) { 2 } else { 1 }),
                 paragraph: Some(p.prop.style.clone()),
                 ..Default::default()
@@ -379,7 +491,8 @@ impl WordView {
         if let Some(e) = &self.editing {
             a.can = e.ed.can();
             let k = a.paragraph.take().unwrap_or_default();
-            let name = e.styles.iter().find(|x| x.0 == k).map(|x| x.1.clone());
+            // A style just created by a caption or a paste is still in the list under its key.
+            let name = e.styles.iter().find(|x| x.0 == k || document::edit::made_from(&x.0, &k)).map(|x| x.1.clone());
             a.paragraph = Some(name.unwrap_or(if k.is_empty() { "Normal".into() } else { k }));
         }
         a
@@ -439,7 +552,9 @@ impl WordView {
         let mut new_col = None;
         let pos = match k {
             Key::Left | Key::Right => {
-                let d = if k == Key::Left { -1 } else { 1 };
+                // The arrows go the way they point: back in the text where it runs right to left.
+                let rtl = self.pages.get(b.page_idx).and_then(|g| g.texts.get(b.txt)).is_some_and(|t| t.shape.rtl);
+                let d = if (k == Key::Left) != rtl { -1 } else { 1 };
                 // With something selected, it goes to its edge.
                 let s = if sel.0 != sel.1 && !extend {
                     let o = e.ed.normalized(sel);
@@ -500,5 +615,56 @@ impl WordView {
             (e.column, e.pending) = (None, vec![]);
             e.ed.close_group();
         }
+    }
+}
+
+#[cfg(test)]
+mod pending_tests;
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Looking only on the pages around the cursor gives the same as going through all of them.
+    #[test]
+    fn the_cursor_is_found_from_any_page() {
+        let mut t = String::from("# Title\n\n");
+        for i in 0..60 {
+            t += &format!("Paragraph {i} {}\n\n", "some words that fill lines ".repeat(if i % 20 == 7 { 700 } else { i % 9 }));
+            if i % 15 == 3 {
+                t += "| a | b |\n|---|---|\n";
+                (0..70).for_each(|k| t += &format!("| cell {k} | text |\n"));
+                t += "\n";
+            }
+        }
+        let (b, _) = document::plain::to_docx(t.as_bytes(), document::plain::Format::Markdown).unwrap();
+        let mut f = Fonts::default();
+        let mut v = WordView::fresh(vec![]);
+        v.area = [0., 0., 600., 400.];
+        v.set_editor(Editor::new(b).unwrap(), &mut f);
+        let n = v.pages.len();
+        assert!(n > 15, "{n}");
+        let mut all: Vec<u32> = v.pages.iter().flat_map(|g| g.texts.iter().map(|t| t.source.p)).filter(|p| *p != 0).collect();
+        all.sort_unstable();
+        all.dedup();
+        assert!(all.len() > 60);
+        for near in [0, n / 2, n - 1, n + 9] {
+            v.editing.as_mut().unwrap().near = near;
+            for p in &all {
+                let len = v.editing.as_ref().unwrap().ed.len(*p);
+                for i in (0..=len).step_by(1 + len as usize / 40).chain([len, len + 1]) {
+                    let s = TextPos { p: *p, i };
+                    assert!(v.pos_of(s) == v.pos_in(s, 0..n), "{s:?} from {near}");
+                }
+            }
+            assert!(v.pos_of(TextPos { p: u32::MAX, i: 0 }).is_none());
+        }
+        // Typing at the end and back at the start.
+        let end = v.editing.as_ref().unwrap().ed.final_();
+        v.set_sel((end, end));
+        v.write(&mut f, "x").unwrap();
+        assert_eq!(v.sel.unwrap().1.page_idx, v.pages.len() - 1);
+        v.to_start();
+        v.write(&mut f, "y").unwrap();
+        assert_eq!(v.sel.unwrap().1.page_idx, 0);
     }
 }

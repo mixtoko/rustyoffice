@@ -15,8 +15,14 @@ mod pivots;
 
 const MAX_COLS: u32 = 16_384;
 const MAX_ROWS: u32 = 1_048_576;
+/// Columns of all the tables of a workbook: a database range takes a line, its table one per column.
+const MAX_TABLE_COLUMNS: u32 = 1 << 17;
 /// Cells written in the whole workbook: a small file cannot ask for a billion.
 const MAX_CELLS: u64 = 40_000_000;
+/// Of them, those that only a repeated row asks for: eleven whole columns filled down to the end.
+/// A few bytes ask for them, and with some more the sheet is too large for the engine to read it.
+/// Fewer in debug builds and in the fuzzer, where a million cells take seconds.
+const MAX_REPEATED_CELLS: u64 = if cfg!(debug_assertions) { 1_500_000 } else { 12_000_000 };
 /// Empty formatted rows that are written one by one before we stop doing so.
 const MAX_FORMATTED_ROWS: u64 = 200_000;
 const MAX_WARNINGS: usize = 40;
@@ -89,6 +95,8 @@ struct View {
     cursor: (u32, u32),
     zoom: Option<u32>,
     gridlines: Option<bool>,
+    zeros: Option<bool>,
+    headers: Option<bool>,
     formulas: bool,
 }
 
@@ -108,7 +116,11 @@ struct Ods {
     views: HashMap<String, View>,
     active: Option<String>,
     gridlines: Option<bool>,
+    zeros: Option<bool>,
+    headers: Option<bool>,
     date1904: bool,
+    /// Attributes of `calcPr`: computed by hand, and circular references.
+    calculation: String,
     /// Some array takes the cells it needs.
     dynamic: bool,
     validations: HashMap<String, Node>,
@@ -120,13 +132,21 @@ struct Ods {
     structure: Option<String>,
 
     sheets: Vec<Sheet>,
+    sheet_names: crate::names::Names,
     sst: Sst,
     x: XlsxStyles,
     xf_cache: Map<u32>,
+    /// A cell style that has each format.
+    xf_names: HashMap<u32, String>,
     dxf_cache: HashMap<String, u32>,
+    /// Format of the cell being read, and the letters of each part seen: style of the part and of its cell.
+    cell_xf: u32,
+    rpr_cache: HashMap<(String, u32), Option<String>>,
     /// (name, local sheet, Excel formula)
     names: Vec<(String, Option<usize>, String)>,
     cells: u64,
+    /// Those made by repeating a row.
+    repeated: u64,
     formatted_rows: u64,
     warnings: Vec<String>,
     /// Package images that must be copied: path in the ODS → name in the XLSX.
@@ -218,8 +238,8 @@ impl XlsxStyles {
             b'b' => &mut self.borders,
             _ => &mut self.xfs,
         };
-        // The default fills and borders are already there.
-        if let Some(i) = v.iter().position(|x| *x == s) {
+        // The default ones are already there, the first; the rest are in `idx`.
+        if let Some(i) = v.iter().take(8).position(|x| *x == s) {
             self.idx.insert(k, i as u32);
             return i as u32;
         }
@@ -280,6 +300,8 @@ struct Sheet {
     default_height: Option<f64>,
     filter: Option<(u32, u32, u32, u32, String)>,
     filtered: bool,
+    /// Named database ranges, which are Excel tables: their `table` part without its id.
+    tables: Vec<String>,
     /// First row of each run of equal rows, its top and the height of each one (in points), to
     /// anchor what floats.
     heights: Vec<(u32, f64, f64)>,
@@ -437,6 +459,8 @@ struct ReadState {
     n: usize,
     /// Empty formatted cells waiting to know whether something comes after them.
     gaps: Vec<(u32, u32, u32)>,
+    /// Merged ranges that reach the current row, with the style of their first cell.
+    spans: Vec<((u32, u32, u32, u32), u32)>,
     /// Empty formatted rows waiting.
     pending_items: Vec<(u32, u32, RowFormat)>,
     /// Validation per cell already written: (name, row, c0, c1).
@@ -635,7 +659,7 @@ const KEYS: &[(&str, &[&str])] = &[
     ("paragraph-properties", &["text-align", "margin-left"]),
     (
         "text-properties",
-        &["font-name", "font-family", "font-size", "font-weight", "font-style", "color", "text-underline-style", "text-underline-type", "text-line-through-style", "text-position"],
+        &["font-name", "font-family", "font-size", "font-weight", "font-style", "color", "text-underline-style", "text-underline-type", "text-line-through-style", "text-position", "text-outline", "text-shadow"],
     ),
 ];
 
@@ -794,11 +818,17 @@ impl Ods {
     }
 
     fn settings(&mut self, t: &Node) {
+        let auto = t.all_items("config-item-set").find(|s| s.attr("name") == Some("ooo:configuration-settings")).and_then(|s| s.all_items("config-item").find(|i| i.attr("name") == Some("AutoCalculate")));
+        if auto.is_some_and(|i| i.text.trim() == "false") {
+            self.calculation.push_str(" calcMode=\"manual\"");
+        }
         let Some(v) = t.all_items("config-item-set").find(|s| s.attr("name") == Some("ooo:view-settings")) else { return };
         let Some(view) = v.children.iter().find(|h| h.attr("name") == Some("Views")).and_then(|v| v.children.first()) else { return };
         let item = |n: &Node, k: &str| n.all_items("config-item").find(|i| i.attr("name") == Some(k)).map(|i| i.text.trim().to_string());
         self.active = item(view, "ActiveTable");
         self.gridlines = item(view, "ShowGrid").map(|s| s == "true");
+        self.zeros = item(view, "ShowZeroValues").map(|s| s == "true");
+        self.headers = item(view, "HasColumnRowHeaders").map(|s| s == "true");
         let Some(tables) = view.children.iter().find(|h| h.attr("name") == Some("Tables")) else { return };
         for e in &tables.children {
             let Some(name) = e.attr("name") else { continue };
@@ -816,6 +846,8 @@ impl Ods {
             x.zoom = item(e, "ZoomValue").and_then(|s| s.parse().ok()).filter(|z| (10..=400).contains(z));
             x.formulas = item(e, "ShowFormulas").is_some_and(|s| s == "true");
             x.gridlines = item(e, "ShowGrid").map(|s| s == "true");
+            x.zeros = item(e, "ShowZeroValues").map(|s| s == "true");
+            x.headers = item(e, "HasColumnRowHeaders").map(|s| s == "true");
             self.views.insert(name.into(), x);
         }
     }
@@ -870,6 +902,17 @@ impl Ods {
                         if let Some(d) = t.child("null-date").and_then(|n| n.attr("date-value")) {
                             self.date1904 = d.starts_with("1904");
                         }
+                        if let Some(n) = t.child("iteration") {
+                            if n.attr("status") == Some("enable") {
+                                self.calculation.push_str(" iterate=\"1\"");
+                            }
+                            if let Some(k) = n.num::<u32>("steps").filter(|k| (1..=32_767).contains(k)) {
+                                self.calculation.push_str(&format!(" iterateCount=\"{k}\""));
+                            }
+                            if let Some(d) = n.num::<f64>("maximum-difference").filter(|d| d.is_finite() && *d >= 0.) {
+                                self.calculation.push_str(&format!(" iterateDelta=\"{d}\""));
+                            }
+                        }
                     }
                     b"data-pilot-tables" => {
                         let t = l.node()?;
@@ -923,6 +966,12 @@ impl Ods {
         }
         if p.get("text-line-through-style").is_some_and(|s| s != "none") {
             o.push_str("<strike/>");
+        }
+        if p.get("text-outline") == Some("true") {
+            o.push_str("<outline/>");
+        }
+        if p.get("text-shadow").is_some_and(|s| s != "none") {
+            o.push_str("<shadow/>");
         }
         if p.get("text-underline-style").is_some_and(|s| s != "none") {
             o.push_str(if p.get("text-underline-type") == Some("double") { "<u val=\"double\"/>" } else { "<u/>" });
@@ -1095,6 +1144,7 @@ impl Ods {
             xf.push_str("</xf>");
         }
         let i = self.x.intern(b'x', xf);
+        self.xf_names.entry(i).or_insert_with(|| name.to_string());
         self.xf_cache.insert(name.to_string(), i);
         i
     }
@@ -1127,23 +1177,33 @@ impl Ods {
         i
     }
 
-    /// Font formatting of a text run (`text:span`) as `rPr`.
-    fn rpr(&self, style: &str) -> Option<String> {
+    /// Font formatting of a text run (`text:span`) as `rPr`: what it does not say, it has from its cell.
+    fn rpr(&mut self, style: &str) -> Option<String> {
+        let key = (style.to_string(), self.cell_xf);
+        if let Some(r) = self.rpr_cache.get(&key) {
+            return r.clone();
+        }
+        let r = self.new_rpr(style);
+        if self.rpr_cache.len() < 100_000 {
+            self.rpr_cache.insert(key, r.clone());
+        }
+        r
+    }
+    fn new_rpr(&self, style: &str) -> Option<String> {
         let n = self.style("text", style)?;
-        let mut p = Props::default();
-        p.apply(n);
-        if p.p.is_empty() {
+        let mut own = Props::default();
+        own.apply(n);
+        if own.p.is_empty() {
             return None;
         }
-        let f = self.font_xml(&p, true);
-        let mut o = f.replace("<font>", "<rPr>").replace("</font>", "</rPr>");
-        if let Some(s) = p.get("font-size").and_then(points) {
-            o = o.replace("</rPr>", &format!("<sz val=\"{}\"/></rPr>", short(s)));
+        let cell = self.xf_names.get(&self.cell_xf).map_or("Default", |x| x.as_str());
+        let mut p = self.props(cell, true);
+        if own.get("font-name").is_some() || own.get("font-family").is_some() {
+            p.p.remove("font-name");
+            p.p.remove("font-family");
         }
-        if let Some(n) = p.get("font-name").map(|n| self.fonts.get(n).cloned().unwrap_or_else(|| n.to_string())) {
-            o = o.replace("</rPr>", &format!("<rFont val=\"{}\"/></rPr>", escaped(&n)));
-        }
-        Some(o)
+        p.apply(n);
+        Some(self.font_xml(&p, false).replace("<font>", "<rPr>").replace("</font>", "</rPr>").replace("<name ", "<rFont "))
     }
 
     // ---------- Sheets ----------
@@ -1159,12 +1219,8 @@ impl Ods {
             self.warning("Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.");
             h.name = clean;
         }
-        let mut k = 2;
-        let base = h.name.clone();
-        while self.sheets.iter().any(|x| x.name.eq_ignore_ascii_case(&h.name)) {
-            h.name = format!("{}_{k}", base.chars().take(28).collect::<String>());
-            k += 1;
-        }
+        let base: String = h.name.chars().take(28).collect();
+        h.name = self.sheet_names.free(h.name, |k| format!("{base}_{k}"));
         h.protected = l.attr("table:protected").as_deref() == Some("true");
         if h.protected {
             let k = |n: &str| l.attr(n).map(|x| x.into_owned());
@@ -1332,6 +1388,7 @@ impl Ods {
         fmt.xf = row_xf.filter(|x| *x != 0);
         st.n = 0;
         st.gaps.clear();
+        st.spans.retain(|x| x.0.2 >= st.row);
         let mut col = 0u32;
         let mut max_col = 0u32;
         let mut row_validations: Vec<(String, u32, u32)> = vec![];
@@ -1353,6 +1410,10 @@ impl Ods {
                             for m in std::mem::take(&mut st.content.frames) {
                                 self.frame(h, &m, Some((st.row, col)));
                             }
+                            // The border of a merged range is that of its first cell, all around.
+                            if let Some(x) = st.spans.iter().find(|x| st.row <= x.0.2 && (x.0.1..=x.0.3).contains(&col)).map(|x| x.1) {
+                                st.gaps.push((col, n, x));
+                            }
                         }
                         let a = &st.attr;
                         col = col.saturating_add(a.rep).min(MAX_COLS);
@@ -1369,6 +1430,9 @@ impl Ods {
                     let mut cell = CellX::default();
                     if st.attr.formula.len() > 20 && h.multiple.take(&st.attr.formula, (row, col), &h.name) {
                         st.attr.formula.clear();
+                    }
+                    if !st.content.runs.is_empty() {
+                        self.cell_xf = own_xf.unwrap_or_else(|| Self::column_xf(h, col));
                     }
                     let any = self.value(&st.attr, &st.content, &mut cell, row, col);
                     let a = &st.attr;
@@ -1401,6 +1465,9 @@ impl Ods {
                     let merged_at = a.cspan > 1 || a.rspan > 1;
                     let highlighted = any || merged_at || !a.validation.is_empty();
                     let xf = own_xf.unwrap_or_else(|| Self::column_xf(h, col));
+                    if merged_at && xf != 0 && a.rspan <= 1000 && a.cspan <= 256 && st.spans.len() < 1000 {
+                        st.spans.push(((row, col, row.saturating_add(a.rspan - 1), col.saturating_add(a.cspan - 1)), xf));
+                    }
                     if highlighted {
                         // The earlier empty formatted cells now have something after them: they are written.
                         for (c0, k, x) in std::mem::take(&mut st.gaps) {
@@ -1462,7 +1529,10 @@ impl Ods {
             self.flush_pending(h, st, false);
             for k in 0..rep {
                 self.cells += st.n as u64;
-                if self.cells > MAX_CELLS {
+                if k > 0 {
+                    self.repeated += st.n as u64;
+                }
+                if self.cells > MAX_CELLS || self.repeated > MAX_REPEATED_CELLS {
                     self.warning("La hoja es demasiado grande: faltan filas.");
                     break;
                 }
@@ -2017,22 +2087,46 @@ impl Ods {
             self.xf("Default");
         }
         // Autofilters of the database ranges.
+        let mut columns_left = MAX_TABLE_COLUMNS;
+        let shared = super::tables::by_number(&self.sst.mapping);
+        let mut starts = std::collections::HashMap::new();
         for b in std::mem::take(&mut self.bases) {
             let Some(r) = b.attr("target-range-address").and_then(|d| formulas::read_ref_odf(d).ok()) else { continue };
             let buttons = b.attr("display-filter-buttons") == Some("true");
-            if !buttons {
+            let footer = b.attr("contains-footer") == Some("true");
+            let named = b.attr("name").is_some_and(|n| super::tables::valid_name(n) && !n.starts_with("__Anonymous") && !n.starts_with("Excel_BuiltIn"));
+            if !buttons && !(named && footer) {
                 continue;
             }
             let Some(h) = r.sheet.as_ref().and_then(|n| self.sheets.iter().position(|h| &h.name == n)) else { continue };
             let (Some((c0, _)), Some((f0, _))) = (r.a.col, r.a.row) else { continue };
             let p = r.b.unwrap_or(r.a);
             let (Some((c1, _)), Some((f1, _))) = (p.col, p.row) else { continue };
+            let (f0, f1, c0, c1) = (f0.min(f1), f0.max(f1), c0.min(c1), c0.max(c1));
+            let fits = (c1 - c0) < columns_left;
+            if named && fits && self.sheets[h].tables.len() < 1000 {
+                columns_left -= c1 - c0 + 1;
+                let criteria = b.child("filter").map(|f| filter_xml(f, &mut |c| self.x.filter_dxf(c))).unwrap_or_default();
+                let header = b.attr("contains-header") != Some("false");
+                let names = if header {
+                    let d = &self.sheets[h].data;
+                    // A few tables look for their row; many, in a list made once.
+                    let at = if self.sheets[h].tables.len() < 8 { super::tables::row_start(d, f0) } else { starts.entry(h).or_insert_with(|| super::tables::row_starts(d)).get(&f0).copied() };
+                    super::tables::row_texts(d, at, c0, c1, &shared)
+                } else {
+                    vec![]
+                };
+                let t = super::tables::part(b.attr("name").unwrap_or_default(), (f0, c0, f1, c1), header, footer, buttons.then_some(criteria.as_str()), &names);
+                self.sheets[h].tables.push(t);
+                continue;
+            }
             if self.sheets[h].filter.is_some() {
                 continue;
             }
             let criteria = b.child("filter").map(|f| filter_xml(f, &mut |c| self.x.filter_dxf(c))).unwrap_or_default();
             self.sheets[h].filter = Some((f0, c0, f1, c1, criteria));
         }
+        drop(shared);
         let active = self.active.as_ref().and_then(|a| self.sheets.iter().position(|h| &h.name == a)).unwrap_or(0);
         let active = if self.sheets[active].hidden { self.sheets.iter().position(|h| !h.hidden).unwrap_or(0) } else { active };
         if self.sheets.iter().all(|h| h.hidden) {
@@ -2058,6 +2152,7 @@ impl Ods {
         let mut names_xml = String::new();
         let pivots = self.pivot_parts();
         let mut drawings = 0;
+        let mut tables = 0;
         let mut notes = 0;
         let mut charts = 0;
         let sheets = std::mem::take(&mut self.sheets);
@@ -2178,6 +2273,18 @@ impl Ods {
                 set(&mut z, &format!("xl/pivotTables/pivotTable{n}.xml"), table.as_bytes(), true)?;
                 set(&mut z, &format!("xl/pivotTables/_rels/pivotTable{n}.xml.rels"), format!("{X}<Relationships xmlns=\"{P}\"><Relationship Id=\"rId1\" Type=\"{R}/pivotCacheDefinition\" Target=\"../pivotCache/pivotCacheDefinition{}.xml\"/></Relationships>", cache + 1).as_bytes(), true)?;
             }
+            if !h.tables.is_empty() {
+                extra.push_str(&format!("<tableParts count=\"{}\">", h.tables.len()));
+                for t in std::mem::take(&mut h.tables) {
+                    tables += 1;
+                    nrel += 1;
+                    rels.push_str(&format!("<Relationship Id=\"rId{nrel}\" Type=\"{R}/table\" Target=\"../tables/table{tables}.xml\"/>"));
+                    kinds.push_str(&format!("<Override PartName=\"/xl/tables/table{tables}.xml\" ContentType=\"{T}.spreadsheetml.table+xml\"/>"));
+                    set(&mut z, &format!("xl/tables/table{tables}.xml"), format!("{X}<table xmlns=\"{M}\" id=\"{tables}\"{t}").as_bytes(), true)?;
+                    extra.push_str(&format!("<tablePart xmlns:r=\"{R}\" r:id=\"rId{nrel}\"/>"));
+                }
+                extra.push_str("</tableParts>");
+            }
             // `sheetData` in the middle, without copying it.
             xml.push_str("<sheetData>");
             z.start_file(format!("xl/worksheets/sheet{k}.xml"), fast).map_err(|e| bad(&e))?;
@@ -2214,11 +2321,12 @@ impl Ods {
         let _ = n;
         kinds.push_str("</Types>");
         let workbook = format!(
-            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{}<calcPr calcId=\"191029\"/>{}</workbook>",
+            "{X}<workbook xmlns=\"{M}\" xmlns:r=\"{R}\"{}><workbookPr{}/>{}<bookViews><workbookView xWindow=\"0\" yWindow=\"0\" windowWidth=\"24000\" windowHeight=\"12000\" activeTab=\"{active}\"/></bookViews><sheets>{sheets_xml}</sheets>{}<calcPr calcId=\"191029\"{}/>{}</workbook>",
             super::protection::NS_XLSX,
             if self.date1904 { " date1904=\"1\"" } else { "" },
             self.structure.as_deref().unwrap_or(""),
             if names_xml.is_empty() { String::new() } else { format!("<definedNames>{names_xml}</definedNames>") },
+            self.calculation,
             if caches_xml.is_empty() { String::new() } else { format!("<pivotCaches>{caches_xml}</pivotCaches>") }
         );
         set(&mut z, "[Content_Types].xml", kinds.as_bytes(), true)?;
@@ -2276,6 +2384,12 @@ impl Ods {
         }
         if v.gridlines.or(self.gridlines) == Some(false) {
             o.push_str(" showGridLines=\"0\"");
+        }
+        if v.headers.or(self.headers) == Some(false) {
+            o.push_str(" showRowColHeaders=\"0\"");
+        }
+        if v.zeros.or(self.zeros) == Some(false) {
+            o.push_str(" showZeros=\"0\"");
         }
         if v.formulas {
             o.push_str(" showFormulas=\"1\"");
@@ -2895,7 +3009,7 @@ fn filter_xml(f: &Node, dxf: &mut dyn FnMut(Option<&str>) -> u32) -> String {
             for r in &branches {
                 let cs: Vec<&Node> = r.iter().copied().filter(|c| c.num::<u32>("field-number") == Some(*k)).collect();
                 let mut ks: Vec<String> = cs.iter().map(|c| key(c)).collect();
-                ks.sort();
+                ks.sort_unstable();
                 if !v.iter().any(|x| x.0 == ks) {
                     v.push((ks, cs));
                 }

@@ -131,6 +131,7 @@ pub(super) fn lang_name(c: &str) -> String {
         "gl" => "Gallego",
         "eu" => "Euskera",
         "nl" => "Neerlandés",
+        "pl" => "Polaco",
         "ast" => "Asturiano",
         "an" => "Aragonés",
         _ => return n,
@@ -151,8 +152,9 @@ pub(super) fn lang_name(c: &str) -> String {
         Some("CH") => "Suiza",
         Some("AU") => "Australia",
         Some("CA") => "Canadá",
+        // Written alike wherever it is spoken.
+        None | Some("NL" | "PL") => return crate::lang::tr(language).into(),
         Some(o) => return format!("{} ({o})", crate::lang::tr(language)),
-        None => return crate::lang::tr(language).into(),
     };
     format!("{} ({})", crate::lang::tr(language), crate::lang::tr(country))
 }
@@ -242,7 +244,7 @@ impl App {
         let id = self.tabs.get(self.current).map_or(0, |p| p.id);
         let found = match self.view() {
             Some(View::Word(_)) => self.word_doc_word_at(x, y),
-            Some(View::Sheet(_) | View::Slides(_)) => self.other_word_at(x, y),
+            Some(View::Sheet(_) | View::Slides(_)) => self.other_word_at(self.sheet_x(x, y), y),
             _ => None,
         };
         let Some((place, word, lang)) = found else { return false };

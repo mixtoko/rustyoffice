@@ -115,7 +115,7 @@ impl App {
                 return true;
             }
         }
-        let _ = self.prepare_word();
+        let _ = self.click_word();
         let id = self.layout_tab();
         let Some(v) = self.vw_layout() else { return false };
         let Some(ov) = v.object_at_point(x, y) else {
@@ -253,6 +253,7 @@ impl App {
         if i.image {
             m.extend([op("Girar 90° a la derecha", "", Action::WriterLayout(Am::Rotate(true))), op("Girar 90° a la izquierda", "", Action::WriterLayout(Am::Rotate(false)))]);
         }
+        m.extend(Self::object_tools(i.image, i.shape, i.wrapper));
         m.extend([rule(), op("Tamaño…", "", Action::WriterLayout(Am::Size))]);
         if i.wrapper != Wrapper::Inline {
             m.push(op("Posición…", "", Action::WriterLayout(Am::FramePosition)));

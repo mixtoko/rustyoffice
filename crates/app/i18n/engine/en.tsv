@@ -43,7 +43,7 @@ no es un documento RTF	not an RTF document
 parte del texto usa una codificación asiática antigua que no se lee	some text uses an old East Asian encoding that is not read
 el documento es demasiado grande: solo se lee una parte	the document is too large: only part of it is read
 los objetos incrustados se ven como imagen	embedded objects are shown as pictures
-los comentarios no se leen	comments are not read
+los comentarios de las notas y los cuadros de texto no se leen	comments in notes and text boxes are not read
 No es una hoja de Excel: le falta el libro.	Not an Excel file: its workbook is missing.
 {} fórmulas no se pudieron traducir y se quedan como valor	{} formulas could not be converted and are kept as values
 El archivo es demasiado grande para abrirlo con seguridad.	The file is too large to open safely.
@@ -278,7 +278,6 @@ El archivo no es una presentación de PowerPoint.	The file is not a PowerPoint p
 alguna diapositiva está dañada y sale vacía	some slide is damaged and comes out empty
 las tramas de relleno se ven como color liso	pattern fills are shown as a solid colour
 hay demasiadas formas	there are too many shapes
-los grupos girados salen sin girar	rotated groups come out unrotated
 la tinta dibujada a mano no se convierte	hand-drawn ink is not converted
 alguna imagen enlazada o dañada no se convierte	some linked or damaged picture is not converted
 los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	videos and sounds linked outside the file become a still picture
@@ -346,6 +345,9 @@ en esta forma no se puede escribir	you cannot type in this shape
 no existe esa diapositiva	that slide does not exist
 la forma ya no está	the shape is no longer there
 la presentación no tiene diseños	the presentation has no layouts
+esta diapositiva no tiene un texto que repartir	this slide has no text to split
+las notas están dañadas	the notes are damaged
+el patrón de notas está dañado	the notes master is damaged
 falta el patrón de notas	the notes master is missing
 diapositiva dañada	damaged slide
 el título ya no está	the title is no longer there
@@ -559,7 +561,6 @@ Un CSV no se puede proteger	A CSV cannot be protected
 La hoja ya está protegida	The sheet is already protected
 La estructura del libro ya está protegida	The workbook structure is already protected
 La estructura del libro está protegida	The workbook structure is protected
-hoja de derecha a izquierda mostrada al revés	right-to-left sheet shown reversed
 controles u objetos incrustados no visibles	embedded controls or objects not shown
 no se pudieron leer las imágenes y gráficos	the pictures and charts could not be read
 flechas y líneas no visibles	arrows and lines not shown
@@ -832,3 +833,148 @@ La contraseña de las secciones protegidas no se conserva.	The password of prote
 Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Sections linked to another file are saved with their contents, without the link.
 Las secciones que se ocultan con una condición se quedan como están ahora.	Sections hidden by a condition stay as they are now.
 Las notas que se numeran por capítulo se cuentan por sección.	Notes numbered by chapter are counted by section.
+no es un estilo de Fontwork	it is not a Fontwork style
+esta forma no tiene texto	this shape has no text
+# PDF import
+el PDF es demasiado grande	the PDF is too large
+el PDF estaba dañado y se ha leído como se ha podido	the PDF was damaged and has been read as well as possible
+el PDF está dañado: {}	the PDF is damaged: {}
+el PDF está protegido con contraseña	the PDF is protected with a password
+el PDF usa algo que no se puede leer: {}	the PDF uses something that cannot be read: {}
+las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	the pages of the PDF are of different sizes and have all been given the largest one
+alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	some page of the PDF is larger than a drawing can be and does not fit whole
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	some letters of the PDF are shown with an installed font instead of their own
+algunos degradados y tramas del PDF se convierten en colores lisos	some gradients and patterns of the PDF become plain colours
+algunos recortes del PDF son aproximados	some clipping of the PDF is approximate
+no es un archivo PDF	it is not a PDF file
+una parte del contenido del PDF no se ha podido leer	part of the content of the PDF could not be read
+una página del PDF tiene demasiados objetos: se han dejado algunos fuera	a page of the PDF has too many objects: some have been left out
+algunas imágenes del PDF no se han podido leer	some images of the PDF could not be read
+las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	JPEG 2000, JBIG2 and fax images of the PDF are not imported
+falta el catálogo del documento	the document catalogue is missing
+no tiene páginas	it has no pages
+un cifrado distinto del estándar	an encryption other than the standard one
+el PDF es demasiado grande o complejo: se ha dejado fuera una parte	the PDF is too large or complex: part of it has been left out
+algunas imágenes del PDF se han guardado con menos resolución para que quepan	some images of the PDF have been saved at a lower resolution to fit
+# PDF signatures
+hay datos antes del principio del PDF	there is data before the start of the PDF
+la tabla de referencias cruzadas está rota	the cross-reference table is broken
+no hay tabla de referencias cruzadas	there is no cross-reference table
+un PDF cifrado no se puede firmar todavía	an encrypted PDF cannot be signed yet
+firmarlo cambiaría lo que cubren las firmas anteriores	signing it would change what the earlier signatures cover
+# Calc tables
+Es la cabecera de una tabla: escribe un nombre de columna	It is the header of a table: type a column name
+El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	A table name starts with a letter or “_” and only has letters, numbers, “_” and dots
+El nuevo rango tiene que tocar la tabla	The new range has to overlap the table
+En ese rango hay otra tabla, una tabla dinámica o celdas combinadas	That range has another table, a pivot table or merged cells
+Esa columna está fuera de la tabla	That column is outside the table
+Esa columna no es de la tabla	That column is not in the table
+Esa tabla ya no existe	That table no longer exists
+Esas celdas ya son parte de una tabla	Those cells are already part of a table
+Ese estilo de tabla no existe	That table style does not exist
+Ese filtro no se sabe aplicar a una tabla	That filter cannot be applied to a table
+Hay otra columna con un filtro especial que aquí no se sabe aplicar	Another column has a special filter that cannot be applied here
+La fila de títulos de la tabla tiene que seguir en su sitio	The header row of the table has to stay where it is
+La tabla necesita su fila de títulos y al menos una de datos	The table needs its header row and at least one data row
+La tabla no cabe en la hoja	The table does not fit in the sheet
+La tabla no tiene botones de filtro	The table has no filter buttons
+No cabe una fila más en la hoja	There is no room for another row in the sheet
+Un CSV no guarda tablas: guárdalo como Excel u ODS	A CSV file does not keep tables: save it as Excel or ODS
+Una tabla no puede estar encima de una tabla dinámica	A table cannot be on top of a pivot table
+Una tabla no puede tener celdas combinadas: sepáralas antes	A table cannot have merged cells: unmerge them first
+Una tabla no puede tener fórmulas matriciales de varias celdas	A table cannot have multi-cell array formulas
+Ya hay una tabla o un nombre que se llama así	There is already a table or a name with that name
+La tabla dinámica no tiene ningún valor que dibujar	The pivot table has no value to plot
+La tabla dinámica no tiene nombre	The pivot table has no name
+El factor va de 0 a 1	The factor goes from 0 to 1
+El periodo va de 1 a la cantidad de filas	The period goes from 1 to the number of rows
+Estadístico z	z statistic
+Ji cuadrado crítico al 5 %	Critical chi-square at 5%
+La muestra tiene que ser más pequeña que los datos	The sample has to be smaller than the data
+Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	The counts cannot be negative, and every row and column needs some
+Prueba ji cuadrado de independencia	Chi-square test of independence
+Prueba z de dos medias	z-test of two means
+z crítico de dos colas al 5 %	Two-tailed critical z at 5%
+z crítico de una cola al 5 %	One-tailed critical z at 5%
+El número de la primera página va de 1 a 9999	The number of the first page goes from 1 to 9999
+Hay celdas con letras de varios formatos: no se cambian aquí	There are cells with letters in several formats: they are not changed here
+Hay fórmulas que no se han podido calcular	Some formulas could not be calculated
+La hoja no tiene comentarios	The sheet has no comments
+No hay títulos que sirvan de nombre	There are no titles that can be used as names
+Selecciona los datos junto con sus títulos	Select the data together with their titles
+Son demasiados comentarios de una vez	There are too many comments at once
+Son demasiados nombres de una vez	There are too many names at once
+Esa hoja no se ha podido leer entera	That sheet could not be read entirely
+Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	The two workbooks count dates from different days: they cannot be joined
+La hoja tiene una tabla dinámica: no se puede duplicar	The sheet has a pivot table: it cannot be duplicated
+las celdas elegidas no forman un rectángulo	the selected cells do not form a rectangle
+lo copiado tiene más columnas de las que quedan en la tabla	what was copied has more columns than are left in the table
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	an object in line with the text does not cover others: change its wrapping first
+ahí cambia la sección: no se puede mover al otro lado	the section changes there: it cannot be moved across
+elige los párrafos que quieres ordenar	select the paragraphs you want to sort
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	select consecutive paragraphs, within one cell or text box
+elige solo párrafos, sin tablas	select only paragraphs, without tables
+tras una tabla tiene que quedar un párrafo	a paragraph has to follow a table
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Start a list with “- ” or “1. ”, and draw a line with “---”
+esta forma no tiene puntos de ajuste	this shape has no adjustment points
+Ese gráfico ya no existe	That chart no longer exists
+Ese tipo de gráfico no vale para una tabla dinámica	That chart type cannot be used with a pivot table
+objeto no compatible no visible	unsupported object not shown
+Esa segmentación filtra algo que aquí no se conoce	That slicer filters something that is not known here
+Esa segmentación ya no existe	That slicer no longer exists
+Esa tabla dinámica ya no existe	That pivot table no longer exists
+Ese valor ya no está	That value is no longer there
+Hay demasiados valores distintos para elegir varios	There are too many different values to choose several
+La tabla de esa segmentación ya no existe	The table of that slicer no longer exists
+La tabla dinámica de esa segmentación ya no existe	The pivot table of that slicer no longer exists
+La tabla dinámica ya no tiene ese campo	The pivot table no longer has that field
+La tabla necesita su fila de encabezado para filtrarse	The table needs its header row to be filtered
+Un CSV no guarda segmentaciones: guárdalo como Excel	A CSV cannot hold slicers: save it as Excel
+La primera fila de la tabla tiene que seguir en su sitio	The first row of the table has to stay where it is
+La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	The table has a filter that cannot be moved here: remove it first
+el número va de 0 a 9999	the number goes from 0 to 9999
+Número total de diapositivas	Total number of slides
+eso no es un archivo	that is not a file
+las formas de un grupo no se animan por separado	the shapes of a group cannot be animated separately
+la forma tiene texto: quítalo antes de dividirla	the shape has text: remove it before splitting it
+no hay nada que dividir: elige una línea o una forma con varios lados	nothing to split: choose a line or a shape with several sides
+elige dos líneas abiertas o más	choose two or more open lines
+elige otro objeto	choose another object
+ese cambio ya no está	that change is no longer there
+las fórmulas se guardan como valores	formulas are saved as values
+los formatos y los gráficos no se guardan	formats and charts are not saved
+un CSV solo guarda una hoja	a CSV keeps only one sheet
+aquí no hay ningún enlace	there is no link here
+escribe el texto del enlace	type the link text
+este aviso no se arregla solo	this warning cannot be fixed automatically
+ese idioma no vale	that language is not valid
+La alineación vertical de la página no se guarda en RTF.	Vertical page alignment is not saved in RTF.
+Las formas de dibujo no se guardan en RTF.	Drawing shapes are not saved in RTF.
+Algún gráfico no se pudo guardar en RTF.	A chart could not be saved in RTF.
+Los diagramas SmartArt no se guardan en RTF.	SmartArt diagrams are not saved in RTF.
+El formato de los campos de combinación no se guarda en RTF.	The format of merge fields is not saved in RTF.
+Alguna forma de dibujo no se guarda en RTF.	Some drawing shape is not saved in RTF.
+Alguna forma de un grupo no se guarda en RTF.	Some shape of a group is not saved in RTF.
+Los gráficos se guardan en RTF como imagen.	Charts are saved in RTF as pictures.
+Las secciones ocultas se guardan en RTF como texto oculto.	Hidden sections are saved in RTF as hidden text.
+Las secciones con nombre no se guardan en RTF, solo su contenido.	Named sections are not saved in RTF, only their contents.
+Los controles de contenido se guardan en RTF como campos de formulario.	Content controls are saved in RTF as form fields.
+El origen de datos de la combinación de correspondencia no se guarda en RTF.	The mail merge data source is not saved in RTF.
+Las fuentes bibliográficas no se guardan en RTF, solo sus citas.	Bibliographic sources are not saved in RTF, only their citations.
+El texto curvado se guarda en RTF como texto corriente.	Curved text is saved in RTF as plain text.
+Algún objeto de un grupo no se guarda en RTF.	Some object of a group is not saved in RTF.
+Algún degradado se simplifica en RTF.	Some gradient is simplified in RTF.
+Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Picture and pattern fills of shapes are not saved in RTF.
+Alguna imagen no se pudo guardar en RTF.	A picture could not be saved in RTF.
+ese archivo no tiene estilos	that file has no styles
+ese archivo usa una variante de formato que aquí no se lee	that file uses a format variant that is not read here
+esos estilos ya están en el documento	those styles are already in the document
+no hay nada que borrar	there is nothing to delete
+escribe el texto que hay que censurar	type the text to redact
+selecciona lo que hay que censurar	select what has to be redacted
+no hay nada marcado para censurar	there is nothing marked for redaction
+ese texto no está en el documento	that text is not in the document
+la tabla no cabe en una diapositiva	the table does not fit on a slide
+un CSV solo guarda valores: guárdalo como libro (.xlsx)	a CSV file only keeps values: save it as a workbook (.xlsx)
+Debajo de la lista hay otras cosas: no cabe otro registro	there is something below the list: no room for another record
+la fila ya no está	the row is no longer there

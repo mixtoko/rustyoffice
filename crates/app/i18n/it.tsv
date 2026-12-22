@@ -90,6 +90,7 @@ Presentar	Avvia presentazione
 Reemplazar	Sostituisci
 Reemplazar por	Sostituisci con
 RustyOffice todavía no tiene vista propia para este formato.	RustyOffice non sa ancora visualizzare questo formato da solo.
+Se ha cancelado la conversión	La conversione è stata annullata
 Se ha cancelado la conversión para volver a leer el archivo	La conversione è stata annullata per ricaricare il file
 Sin resultados	Nessun risultato
 Sin vista propia	Nessun visualizzatore integrato
@@ -115,6 +116,7 @@ El archivo ya no está en su sitio	Il file non è più al suo posto
 Espera a que termine de leerse para editar	Attendi la fine del caricamento per modificare
 Guardado	Salvato
 Guardado, aunque puede faltar algo: {}	Salvato, anche se potrebbe mancare qualcosa: {}
+Puede faltar algo: {}	Potrebbe mancare qualcosa: {}
 Libro {}	Foglio elettronico {}
 No guardar	Non salvare
 No hay cambios que guardar	Non ci sono modifiche da salvare
@@ -361,7 +363,6 @@ Hoja desprotegida	Foglio non protetto
 Hoja protegida: las celdas bloqueadas no se pueden cambiar	Foglio protetto: le celle bloccate non si possono modificare
 Incremento  	Incremento  
 Juntar los separadores seguidos	Raggruppa i separatori
-La copia no lleva gráficos, imágenes, comentarios ni tablas	La copia non include grafici, immagini, commenti né tabelle
 La primera fila es el encabezado	L'area contiene intestazioni di colonna
 Lineal	Lineare
 Lo de la derecha de la columna se sobrescribe.	Quello che si trova a destra della colonna viene sovrascritto.
@@ -793,7 +794,7 @@ CUPS no está instalado	CUPS non è installato
 Carta	Lettera
 Oficio	Legale
 error desconocido	errore sconosciuto
- (solo las primeras 3000 páginas)	 (solo le prime 3000 pagine)
+ (solo las primeras 20000 páginas)	 (solo le prime 20000 pagine)
  (predeterminada)	 (predefinita)
 1 hoja de papel	1 foglio di carta
 {} hojas de papel	{} fogli di carta
@@ -1021,7 +1022,6 @@ el documento se ha cerrado	il documento è stato chiuso
 falta el nombre	manca il nome
 no hay carpeta de plantillas	non c'è una cartella dei modelli
 no se puede leer entero	non si può leggere per intero
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	un file CSV non può essere un modello: salvalo prima come cartella di lavoro Excel
 ya hay demasiadas con ese nombre	ce ne sono già troppi con quel nome
 Plantillas	Modelli
 Carta formal	Lettera formale
@@ -1426,7 +1426,7 @@ Opciones	Opzioni
 Idioma	Lingua
 Añadir o cambiar	Aggiungi o modifica
 Restaurar la tabla	Ripristina la tabella
-Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Collegamenti e completamento: solo RustyWriter. Grassetto e sottolineato: Writer e Impress.
+Las direcciones, el completado y las listas son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Collegamenti, completamento ed elenchi: solo RustyWriter. Grassetto e sottolineato: Writer e Impress.
 Poner en mayúscula la primera letra de cada frase	Usa la maiuscola all'inizio di ogni frase
 Corregir DOs MAyúsculas iniciales	COrreggi la doppia MAiuscola a inizio PArola
 Usar la tabla de reemplazo	Usa la tabella delle sostituzioni
@@ -1510,6 +1510,7 @@ Patrón: {}	Schema: {}
 Diseño: {}	Layout: {}
 Patrón	Schema
 Este fondo en todas las diapositivas	Questo sfondo su tutte le diapositive
+Este fondo en todas las páginas	Questo sfondo su tutte le pagine
 Sin fondo propio	Nessuno sfondo proprio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Questo si fa nelle diapositive: chiudi prima la vista schema
 No se ha puesto el fondo: {}	Lo sfondo non è stato impostato: {}
@@ -2063,6 +2064,10 @@ Italiano (Italia)	Italiano (Italia)
 Portugués (Portugal)	Portoghese (Portogallo)
 Portugués (Brasil)	Portoghese (Brasile)
 Catalán (España)	Catalano (Spagna)
+Gallego (España)	Galiziano (Spagna)
+Euskera (España)	Basco (Spagna)
+Neerlandés (Países Bajos)	Olandese (Paesi Bassi)
+Polaco (Polonia)	Polacco (Polonia)
 Español (México)	Spagnolo (Messico)
 Inglés (Australia)	Inglese (Australia)
 Inglés (Canadá)	Inglese (Canada)
@@ -2594,6 +2599,7 @@ tecla::Mayús	Maiusc
 tecla::Intro	Invio
 tecla::Supr	Canc
 tecla::AvPág	Pag giù
+tecla::RePág	Pag su
 # Charts
 Actualizar	Aggiorna
 Agujero (%)	Foro (%)
@@ -2719,7 +2725,6 @@ Cerrar todo	Chiudi tutto
 Enviar por correo…	Invia per email…
 Guardar todo	Salva tutto
 Guardar una copia…	Salva una copia…
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	La copia di un CSV è un altro CSV: per farne una cartella, usa Salva con nome
 Recargar	Ricarica
 Se pierden los cambios que no has guardado.	Le modifiche non salvate vanno perse.
 Todo guardado	Tutto salvato
@@ -2817,6 +2822,15 @@ Cambiar el nombre	Rinomina
 Cambiar el nombre…	Rinomina…
 Conservar su diseño	Mantieni il loro design
 Diapositiva resumen	Diapositiva di riepilogo
+Expandir la diapositiva	Espandi diapositiva
+Patrón de notas…	Schema note…
+Patrón de notas	Schema note
+Como está	Così com’è
+Pequeña	Piccola
+Mediana	Media
+Grande	Grande
+A todo el ancho	A tutta larghezza
+escribe un tamaño entre 4 y 96	scrivi una dimensione tra 4 e 96
 Duplicar este diseño	Duplica questo layout
 Duplicar este patrón	Duplica questo schema
 Elige alguna diapositiva	Scegli almeno una diapositiva
@@ -3000,6 +3014,7 @@ la contraseña es demasiado larga o tiene caracteres que no valen	la password è
 las contraseñas no coinciden	le password non coincidono
 no hay páginas impares entre las elegidas	non ci sono pagine dispari tra quelle scelte
 no hay páginas pares entre las elegidas	non ci sono pagine pari tra quelle scelte
+las diapositivas elegidas están ocultas	le diapositive scelte sono nascoste
 un archivo PDF/A no puede llevar contraseña	un file PDF/A non può avere una password
 {} ppp	{} DPI
 Abrir reciente	Apri recenti
@@ -3304,3 +3319,445 @@ Sección nueva…	Nuova sezione…
 Seguida en todo el documento	Continua in tutto il documento
 Ya hay una sección con ese nombre	Esiste già una sezione con quel nome
 Este documento no se puede guardar como .{}. Formatos: {}	Questo documento non può essere salvato come .{}. Formati: {}
+Accesibilidad universal (PDF/UA)	Accessibilità universale (PDF/UA)
+Crear formulario PDF	Crea modulo PDF
+Exportar a EPUB…	Esporta in EPUB…
+Libro electrónico EPUB	Libro elettronico EPUB
+Fontwork…	Fontwork…
+Fontwork	Fontwork
+Aquí no se puede insertar Fontwork	Qui non è possibile inserire un Fontwork
+Galería de Fontwork	Galleria Fontwork
+Elige un estilo	Scegli uno stile
+Plano	Semplice
+Arco relleno	Arco pieno
+Botón	Pulsante
+Cascada	Cascata
+Curva hacia arriba	Curva verso l'alto
+Desinflado	Sgonfio
+Desinflado e inflado	Sgonfio e gonfio
+Doble onda	Doppia onda
+Fuga a la derecha	Fuga a destra
+Galón	Gallone
+Inclinado hacia arriba	Inclinato verso l'alto
+Inflado	Gonfio
+Lata	Lattina
+Octógono	Ottagono
+Onda inversa	Onda inversa
+Sonrisa	Sorriso
+el PDF tiene {} páginas: solo se abren las {} primeras	il PDF ha {} pagine: si aprono solo le prime {}
+# Digital signatures
+En otro formato las firmas ya no valdrían. Podrás volver a firmarlo.	In un altro formato le firme non sarebbero più valide. Potrai firmarlo di nuovo.
+Firma válida, con un algoritmo débil (SHA-1 o RSA de menos de 2048 bits)	Firma valida, con un algoritmo debole (SHA-1 o RSA sotto i 2048 bit)
+Firmado por {}: firma válida, certificado no válido	Firmato da {}: firma valida, certificato non valido
+Firmado por {}: firma válida, con un algoritmo débil	Firmato da {}: firma valida, con un algoritmo debole
+Firmando el documento…	Firma del documento in corso…
+Y {} firmas más que no se comprueban	E altre {} firme che non vengono verificate
+el certificado ha caducado o aún no es válido	il certificato è scaduto o non è ancora valido
+Al guardarlo se quitan las firmas digitales	Salvandolo si rimuovono le firme digitali
+Certificado de confianza: lo emite «{}», del sistema	Certificato attendibile: emesso sotto «{}», del sistema
+Certificado no comprobado	Certificato non verificato
+Certificado no comprobado: su autoridad no está entre las de confianza del sistema	Certificato non verificato: la sua autorità non è tra quelle attendibili del sistema
+Certificado no válido para firmar documentos	Certificato non valido per firmare documenti
+Certificado no válido: caducado o aún no válido, él o su autoridad	Certificato non valido: esso o la sua autorità è scaduto o non ancora valido
+Certificado válido del {} al {}	Certificato valido dal {} al {}
+Certificado: {}	Certificato: {}
+Comentario: {}	Commento: {}
+El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	Il file è cambiato: riaprilo prima di firmarlo
+El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	Il documento è cambiato da quando è stato firmato e le firme non sarebbero più valide. Potrai firmarlo di nuovo.
+El documento se modificó después de firmarlo	Il documento è stato modificato dopo la firma
+Emitido por {}	Emesso da {}
+Ese archivo no es un certificado	Quel file non è un certificato
+Este documento no tiene firmas digitales	Questo documento non ha firme digitali
+Firma no válida	Firma non valida
+Firma que RustyOffice no sabe comprobar	Firma che RustyOffice non sa verificare
+Firma válida	Firma valida
+Firma válida, pero no cubre todo el documento	Firma valida, ma non copre tutto il documento
+Firmado el {}	Firmato il {}
+Firmado por {}	Firmato da {}
+Firmado por {}: el documento se modificó después de firmarlo	Firmato da {}: il documento è stato modificato dopo la firma
+Firmado por {}: firma no válida	Firmato da {}: firma non valida
+Firmado por {}: firma válida	Firmato da {}: firma valida
+Firmado por {}: firma válida, certificado no comprobado	Firmato da {}: firma valida, certificato non verificato
+Firmado por {}: firma válida, pero parte del documento no está firmada	Firmato da {}: firma valida, ma parte del documento non è firmata
+Firmado por {}: la firma no se puede comprobar	Firmato da {}: la firma non può essere verificata
+Firmar	Firma
+Firmar digitalmente	Firma digitalmente
+Firmar digitalmente…	Firma digitalmente…
+Firmas digitales de «{}»	Firme digitali di «{}»
+Firmas digitales…	Firme digitali…
+Guarda los cambios antes de firmar el documento	Salva le modifiche prima di firmare il documento
+Guardar sin las firmas	Salva senza le firme
+La contraseña no es correcta	La password non è corretta
+La contraseña no se guarda. El documento se guarda firmado en su sitio.	La password non viene conservata. Il documento viene salvato firmato al suo posto.
+La pestaña ya no está abierta	La scheda non è più aperta
+Las firmas digitales del documento no se pueden leer	Le firme digitali del documento non possono essere lette
+No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta a la red para ello.	Non si verifica se un certificato è stato revocato: RustyOffice non si connette alla rete per farlo.
+No se ha firmado: {}	Non firmato: {}
+Para firmarlo: Archivo > Firmar digitalmente…	Per firmarlo: File > Firma digitalmente…
+RustyOffice no sabe leer ese certificado	RustyOffice non sa leggere quel certificato
+RustyOffice no sabe firmar este documento	RustyOffice non sa firmare questo documento
+Sin firmar: {}	Non firmato: {}
+Un documento con contraseña no se puede firmar todavía	Un documento protetto da password non può ancora essere firmato
+Y {} firmas más	E altre {} firme
+Ya se está firmando un documento	Un documento è già in corso di firma
+alguien sin nombre	qualcuno senza nome
+caducado	scaduto
+el documento está dañado	il documento è danneggiato
+el documento ha cambiado mientras se firmaba	il documento è cambiato mentre veniva firmato
+no se pueden quitar las firmas digitales	le firme digitali non possono essere rimosse
+Certificados PKCS #12	Certificati PKCS #12
+Elegir el certificado	Scegli il certificato
+# PDF signatures
+Exportado y firmado en {}{}	Esportato e firmato in {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Annulla le modifiche prima di firmare il PDF: il file viene firmato così com'è
+Después se añadieron otras firmas	In seguito sono state aggiunte altre firme
+Este PDF no tiene firmas digitales	Questo PDF non ha firme digitali
+Exportar como PDF firmado	Esporta come PDF firmato
+Exportar como PDF firmado…	Esporta come PDF firmato…
+Firmar PDF existente…	Firma PDF esistente…
+La contraseña no se guarda. El PDF se firma al exportarlo.	La password non viene salvata. Il PDF viene firmato durante l'esportazione.
+Para firmarlo tal como está: Firmar PDF existente…	Per firmarlo così com'è: Firma PDF esistente…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Sono le firme del file PDF originale: ciò che si modifica qui viene salvato come disegno, senza di esse.
+Un PDF con contraseña no se puede firmar todavía	Un PDF protetto da password non può ancora essere firmato
+Acciones o JavaScript que se ejecutan al abrirlo	Azioni o JavaScript eseguiti all'apertura
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Oggetti nascosti, che altri programmi mostrerebbero se l'indice del file si danneggiasse
+Anotaciones que otros programas dibujan sobre las páginas	Annotazioni che altri programmi disegnano sulle pagine
+Antes de firmar el PDF	Prima di firmare il PDF
+Capas que otros programas pueden mostrar u ocultar	Livelli che altri programmi possono mostrare o nascondere
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Firma valida; dopo la firma sono stati modificati i metadati del PDF o vi sono stati aggiunti dati che non si vedono
+Firmar de todas formas	Firma comunque
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	Il file PDF viene firmato così com'è, con elementi che qui non si vedono ma in altri programmi sì:
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	Un modulo XFA, che alcuni programmi mostrano al posto delle pagine
+Una firma anterior que no es válida	Una firma precedente che non è valida
+{}; después se añadió algo al PDF	{}; in seguito è stato aggiunto qualcosa al PDF
+El PDF tiene restos de una firma que ya no está en el documento	Il PDF contiene i resti di una firma che non è più nel documento
+# Calc tables
+Botón de filtro	Pulsante filtro
+Convertir en rango	Converti in intervallo
+Crear tabla	Crea tabella
+Datos de la tabla	Dati della tabella
+Diseño de tabla	Progettazione tabella
+Diseño de tabla…	Progettazione tabella…
+La tabla no puede pasar a otra hoja	La tabella non può passare a un altro foglio
+La tabla tiene encabezados	La tabella ha intestazioni
+Pon el cursor dentro de una tabla	Metti il cursore dentro una tabella
+Rango	Intervallo
+Total de «{}»	Totale di «{}»
+Gráfico dinámico	Grafico pivot
+Más órdenes de celdas	Altri comandi per le celle
+1 celda no cumple su validación: está seleccionada	1 cella non rispetta la sua validità: è selezionata
+1 fórmula convertida en valor	1 formula convertita in valore
+Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Qualcosa non è arrivato con i fogli: grafici, immagini, tabelle o formule che usano altri fogli di quella cartella (arriva il loro risultato)
+Borrar parte del contenido…	Elimina parte del contenuto…
+Con decimales	Con decimali
+Con la columna de la derecha	Con la colonna di destra
+Con la columna de la izquierda	Con la colonna di sinistra
+Con la fila de abajo	Con la riga in basso
+Con la fila de arriba	Con la riga in alto
+Con sus fórmulas y formatos, detrás de la hoja actual.	Con le loro formule e formati, dopo il foglio corrente.
+Convertir fórmulas en valores	Converti formule in valori
+Crear nombres con los títulos	Crea nomi dai titoli
+Crear nombres con los títulos…	Crea nomi dai titoli…
+Desordenar las filas	Mescola le righe
+Destacar valores	Evidenzia valori
+Distribución normal	Distribuzione normale
+Eliminar todos los comentarios	Elimina tutti i commenti
+Encabezados de filas y columnas	Intestazioni di righe e colonne
+Enteros	Interi
+Fechas y horas	Date e ore
+Formatos	Formati
+Fórmulas	Formule
+La hoja no tiene validación de datos	Il foglio non ha convalida dei dati
+Las primeras {} celdas que no cumplen su validación están seleccionadas	Le prime {} celle che non rispettano la loro validità sono selezionate
+Líneas de la cuadrícula	Linee della griglia
+Mostrar todos los comentarios	Mostra tutti i commenti
+No hay fórmulas en la selección	Non ci sono formule nella selezione
+Nombres creados: {}	Nomi creati: {}
+Números al azar	Numeri casuali
+Números al azar…	Numeri casuali…
+Ocultar todos los comentarios	Nascondi tutti i commenti
+Se escriben como valores: no cambian al recalcular.	Vengono scritti come valori: non cambiano al ricalcolo.
+Selecciona varias filas con datos	Seleziona più righe con dati
+Seleccionar los datos no válidos	Seleziona i dati non validi
+Son demasiadas celdas: no se han podido mirar todas	Le celle sono troppe: non è stato possibile controllarle tutte
+Todas las hojas	Tutti i fogli
+Todos los datos cumplen su validación	Tutti i dati rispettano la loro validità
+Vacío: todos	Vuoto: tutti
+Valores cero	Valori zero
+{} celdas no cumplen su validación: están seleccionadas	{} celle non rispettano la loro validità: sono selezionate
+{} fórmulas convertidas en valores	{} formule convertite in valori
+Cuántas	Quante
+De 0 a 1	Da 0 a 1
+Factor de suavizado	Fattore di livellamento
+Muestra de las filas	Campione delle righe
+Prueba ji cuadrado de independencia	Test chi quadrato di indipendenza
+Prueba z de dos medias	Test z di due medie
+Se toma	Si prende
+Suavizado exponencial	Livellamento esponenziale
+Una cantidad al azar	Una quantità a caso
+Una de cada tantas	Una ogni tante
+Vacío: la de los datos	Vuoto: quella dei dati
+Varianza de la primera	Varianza della prima
+Varianza de la segunda	Varianza della seconda
+Insertar hojas de un archivo…	Inserisci fogli da file…
+La copia no lleva las tablas, las segmentaciones ni los controles	La copia non include le tabelle, i filtri dei dati né i controlli
+Centrar en la página a lo alto	Centra verticalmente nella pagina
+Centrar en la página a lo ancho	Centra orizzontalmente nella pagina
+Hacia abajo y luego a la derecha	In basso, poi a destra
+Hacia la derecha y luego abajo	A destra, poi in basso
+Imprimir los encabezados de filas y columnas	Stampa le intestazioni di righe e colonne
+Número de la primera página	Numero della prima pagina
+Orden de las páginas	Ordine delle pagine
+vacío: la que siga	vuoto: quella che segue
+Insertar hojas de un archivo	Inserisci fogli da file
+Insertar un nombre…	Inserisci un nome…
+El libro no tiene nombres	La cartella non ha nomi
+Bajar el párrafo	Sposta paragrafo in basso
+Ir a la página	Vai alla pagina
+Subir el párrafo	Sposta paragrafo in alto
+Formato del texto reemplazado	Formato del testo sostituito
+Actualizar desde la selección	Aggiorna dalla selezione
+Aceptar y pasar al siguiente	Accetta e passa al successivo
+Rechazar y pasar al siguiente	Rifiuta e passa al successivo
+Ancho óptimo de las columnas	Larghezza ottimale delle colonne
+Caracteres	Caratteri
+Caracteres sin espacios	Caratteri spazi esclusi
+Contar palabras	Conteggio parole
+Contar palabras…	Conteggio parole…
+Distinguir mayúsculas	Maiuscole/minuscole
+Dónde	Dove
+El del documento	Quella del documento
+Escribe un número de 1 a {}	Inserisci un numero da 1 a {}
+Esta imagen no se puede guardar	Questa immagine non si può salvare
+Esta imagen no se puede voltear	Questa immagine non si può capovolgere
+Fila	Riga
+Guardado en {}	Salvato in {}
+Guardar imagen…	Salva immagine…
+Idioma del texto elegido…	Lingua del testo selezionato…
+Insertar filas o columnas	Inserisci righe o colonne
+Insertar varias filas o columnas…	Inserisci più righe o colonne…
+Ir a la página (de 1 a {})	Vai alla pagina (da 1 a {})
+Ir a la página…	Vai alla pagina…
+Línea horizontal	Linea orizzontale
+Menos espacio entre párrafos	Riduci spaziatura tra paragrafi
+Más espacio entre párrafos	Aumenta spaziatura tra paragrafi
+Ninguno (no revisar)	Nessuna (non controllare)
+Orden ▸	Disponi ▸
+Ordenar párrafos	Ordina paragrafi
+Ordenar párrafos…	Ordina paragrafi…
+Palabras	Parole
+Por los números del principio	Secondo i numeri iniziali
+Párrafos	Paragrafi
+Reemplazar imagen…	Sostituisci immagine…
+Seleccionar ▸	Seleziona ▸
+Ver los comentarios	Mostra commenti
+imagen	immagine
+tecla::Arriba	Su
+tecla::Abajo	Giù
+Línea…	Linea…
+Calidad (1 a 100)	Qualità (da 1 a 100)
+Esta página	Questa pagina
+Exportada la imagen {}	Immagine {} esportata
+Exportadas {} páginas junto a {}	{} pagine esportate accanto a {}
+Exportar como imagen	Esporta come immagine
+Exportar como imagen…	Esporta come immagine…
+Fondo transparente	Sfondo trasparente
+JPG, para fotos	JPG, per le foto
+PNG, sin pérdidas	PNG, senza perdita
+Por el alto (píxeles)	Per altezza (pixel)
+Por el ancho (píxeles)	Per larghezza (pixel)
+Por la resolución (ppp)	Per risoluzione (dpi)
+Qué	Cosa
+SVG, vectorial	SVG, vettoriale
+no se puede exportar	impossibile esportare
+{} × {} píxeles	{} × {} pixel
+Cambiar nombre	Rinomina
+Las formas de una capa eliminada pasan a la capa por defecto	Le forme di un livello eliminato passano al livello predefinito
+Las formas nuevas van a	Le nuove forme vanno in
+La descripción es lo que oye quien usa un lector de pantalla	La descrizione è ciò che sente chi usa un lettore di schermo
+Nombre y descripción	Nome e descrizione
+Nombre y descripción…	Nome e descrizione…
+Rellenar con una imagen…	Riempi con un'immagine…
+Área…	Area…
+Color de las líneas	Colore delle linee
+Color del borde	Colore del bordo
+Color del centro	Colore del centro
+Con línea	Con linea
+Degradado	Sfumatura
+Elige antes una forma con relleno	Scegli prima una forma con riempimento
+Esta forma no tiene una línea propia	Questa forma non ha una linea propria
+Final	Fine
+Líneas cruzadas	Linee incrociate
+No se ha puesto la imagen: {}	L'immagine non è stata inserita: {}
+Primer color	Primo colore
+Principio	Inizio
+Segundo color	Secondo colore
+Trama	Tratteggio
+Área	Area
+Invertir el orden	Inverti l'ordine
+Ver de cerca lo elegido	Ingrandisci la selezione
+Imagen JPG	Immagine JPG
+OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument non ha filtri dei dati: il filtro viene salvato, i suoi pulsanti no
+Segmentación de datos…	Filtro dei dati…
+Tipo de gráfico dinámico	Tipo di grafico pivot
+Ese tipo de gráfico no vale para una tabla dinámica	Questo tipo di grafico non è adatto a una tabella pivot
+Columnas para filtrar con botones	Colonne da filtrare con i pulsanti
+Insertar segmentación de datos	Inserisci filtro dei dati
+Pon el cursor en una tabla o en una tabla dinámica	Metti il cursore in una tabella o in una tabella pivot
+Pluma	Penna
+✓ Pluma	✓ Penna
+Ir a la diapositiva…	Vai alla diapositiva…
+Mover al final	Sposta alla fine
+Mover al principio	Sposta all'inizio
+Propiedades de la diapositiva…	Proprietà della diapositiva…
+Eso no es un archivo	Quello non è un file
+Se pregunta siempre antes de abrirlo	Viene sempre chiesta conferma prima di aprirlo
+Un archivo	Un file
+Ajustar el contenido al tamaño nuevo	Adatta il contenuto alla nuova dimensione
+El tamaño y la numeración son de toda la presentación.	La dimensione e la numerazione valgono per tutta la presentazione.
+Ir a la diapositiva	Vai alla diapositiva
+Mostrar los objetos del patrón	Mostra gli oggetti dello schema
+Número de la primera diapositiva	Numero della prima diapositiva
+Número o nombre	Numero o nome
+Pantalla 16:10	Schermo 16:10
+Pantalla 4:3	Schermo 4:3
+Propiedades de la diapositiva	Proprietà della diapositiva
+el número va de 0 a 9999	il numero va da 0 a 9999
+Borrar los trazos (E)	Cancella i tratti (E)
+Conservar	Conserva
+Has dibujado en una diapositiva durante la presentación.	Hai disegnato su una diapositiva durante la presentazione.
+Has dibujado en {} diapositivas durante la presentación.	Hai disegnato su {} diapositive durante la presentazione.
+Los trazos se quedan como líneas que se pueden cambiar.	I tratti restano come linee modificabili.
+Marcador (Ctrl+I)	Evidenziatore (Ctrl+I)
+Pluma (Ctrl+P)	Penna (Ctrl+P)
+Quitar el último trazo (Ctrl+Z)	Rimuovi l'ultimo tratto (Ctrl+Z)
+¿Conservar lo dibujado?	Conservare i disegni?
+Dibujar ›	Disegna ›
+Ir a la diapositiva {}	Vai alla diapositiva {}
+Pantalla blanca (W)	Schermo bianco (W)
+Pantalla negra (B)	Schermo nero (B)
+Puntero láser (L)	Puntatore laser (L)
+Elegir un archivo	Scegli un file
+De izquierda a derecha	Da sinistra a destra
+De derecha a izquierda	Da destra a sinistra
+Hoja de derecha a izquierda	Foglio da destra a sinistra
+Hoja de izquierda a derecha	Foglio da sinistra a destra
+Dirección del texto	Direzione del testo
+Diapositivas ocultas	Diapositive nascoste
+Título de la diapositiva	Titolo della diapositiva
+Pausa: la presentación vuelve a empezar enseguida	Pausa: la presentazione ricomincia tra poco
+Pausa entre repeticiones (s)	Pausa tra le ripetizioni (s)
+escribe una pausa entre 0 y {} segundos	scrivi una pausa tra 0 e {} secondi
+Entrar en el grupo	Entra nel gruppo
+Salir del grupo	Esci dal gruppo
+Delante de un objeto…	Davanti a un oggetto…
+Detrás de un objeto…	Dietro un oggetto…
+Pulsa el otro objeto; Esc para dejarlo	Fai clic sull'altro oggetto; Esc per annullare
+Distancia de la rejilla…	Passo della griglia…
+Rejilla	Griglia
+Distancia entre puntos (cm)	Distanza tra i punti (cm)
+Dividir en líneas	Dividi in linee
+Conectar líneas	Collega linee
+Imagen	Immagine
+# List of tracked changes
+Aceptar {}	Accetta {}
+Autor: todos ▾	Autore: tutti ▾
+Autor: {} ▾	Autore: {} ▾
+Cambios registrados	Modifiche registrate
+Eliminado	Eliminato
+Insertado	Inserito
+Lista de cambios	Elenco delle modifiche
+Movido	Spostato
+Ningún cambio es de esos	Nessuna modifica corrisponde
+Rechazar {}	Rifiuta {}
+Sin autor	Senza autore
+Tipo: todos ▾	Tipo: tutti ▾
+Tipo: {} ▾	Tipo: {} ▾
+Todos los autores	Tutti gli autori
+Todos los tipos	Tutti i tipi
+{} (fila): {}	{} (riga): {}
+{} de {} cambios	{} modifiche su {}
+# Accessibility check
+1 aviso	1 avviso
+Accesibilidad	Accessibilità
+Arreglar	Correggi
+Comprobar de nuevo	Controlla di nuovo
+Comprobar la accesibilidad	Controlla l’accessibilità
+Del nivel {} al {}: {}	Dal livello {} al {}: {}
+El documento ha cambiado desde entonces	Il documento è cambiato da allora
+Enlaces que solo muestran la dirección	Collegamenti che mostrano solo l’indirizzo
+Ese objeto ya no está	Quell’oggetto non c’è più
+Exportar igualmente	Esporta comunque
+Falta el idioma del documento	Manca la lingua del documento
+Falta el título del documento	Manca il titolo del documento
+Hay 1 aviso de accesibilidad	C’è 1 avviso di accessibilità
+Hay {} avisos de accesibilidad	Ci sono {} avvisi di accessibilità
+Idioma del documento	Lingua del documento
+Imagen u objeto {}	Immagine o oggetto {}
+Imágenes y objetos sin texto alternativo	Immagini e oggetti senza testo alternativo
+Más de {} avisos	Più di {} avvisi
+No se ha encontrado ningún problema	Nessun problema trovato
+Poco contraste	Contrasto basso
+Quien lea el PDF con un lector de pantalla puede tener problemas.	Chi legge il PDF con uno screen reader può avere problemi.
+Saltos en los niveles de título	Livelli di titolo saltati
+Tablas con celdas combinadas	Tabelle con celle unite
+Tablas sin fila de encabezado	Tabelle senza riga di intestazione
+Texto del enlace	Testo del collegamento
+Ver los avisos	Vedi gli avvisi
+escribe el texto del enlace	scrivi il testo del collegamento
+{} avisos	{} avvisi
+# Styles of another document
+Cargar	Carica
+Cargar de un archivo…	Carica da un file…
+Cargar estilos de un archivo	Carica stili da un file
+Elige algún estilo	Scegli almeno uno stile
+Estilos cargados: {}	Stili caricati: {}
+Los que usa	Quelli usati
+Sustituir los que ya están	Sostituisci quelli già presenti
+ya está aquí	già presente
+Arrastra en la diapositiva para dibujarla, o pulsa Intro para ponerla en el centro	Trascina sulla diapositiva per disegnarla, o premi Invio per metterla al centro
+No se ha abierto: {}	Non aperto: {}
+# Redaction
+Censurar un texto	Oscura un testo
+Censurar…	Oscura…
+En un PDF normal se ve y se puede copiar.	In un PDF normale si vede e si può copiare.
+Exportar censurado	Esporta oscurato
+Exportar un PDF censurado…	Esporta un PDF oscurato…
+Hay texto marcado para censurar	C’è testo contrassegnato da oscurare
+Ir a la marca siguiente	Vai al contrassegno successivo
+Marcados: {}	Contrassegnati: {}
+Marcar o desmarcar la selección	Contrassegna o rimuovi dalla selezione
+Marcar un texto en todo el documento…	Contrassegna un testo in tutto il documento…
+No hay nada marcado para censurar	Non c’è nulla contrassegnato da oscurare
+No se ha exportado: queda texto censurado que no se ha podido tapar	Non esportato: parte del testo da oscurare non è stata coperta
+Quitar todas las marcas	Rimuovi tutti i contrassegni
+Documento censurado	Documento oscurato
+censurado	oscurato
+escribe el texto que hay que censurar	scrivi il testo da oscurare
+no hay nada que exportar	non c’è nulla da esportare
+Aviso: el documento tiene texto marcado para censurar, y en este PDF no se tapa	Avviso: il documento ha testo contrassegnato da oscurare, e in questo PDF non viene coperto
+Imágenes sin marcar: {}; nadie ha mirado lo que se ve en ellas	Immagini non contrassegnate: {}; nessuno ha controllato cosa mostrano
+Marcados: {}; puede quedar alguno más sin marcar	Contrassegnati: {}; potrebbero essercene altri non contrassegnati
+Sitios tapados: {}	Punti coperti: {}
+Hojas elegidas	Fogli selezionati
+Elegir todas las hojas	Seleziona tutti i fogli
+Dejar de elegir varias hojas	Deseleziona i fogli
+{} hojas a la vez  ×	{} fogli insieme  ×
+Opciones de cálculo…	Opzioni di calcolo…
+Opciones de cálculo	Opzioni di calcolo
+Cambio mínimo	Variazione minima
+Cálculos pendientes (F9)	Calcoli in sospeso (F9)
+El cambio mínimo no puede ser negativo	La variazione minima non può essere negativa
+Las repeticiones van de 1 a {}	Le iterazioni vanno da 1 a {}
+Manual (con F9)	Manuale (con F9)
+Repeticiones	Iterazioni
+Repetir las referencias circulares	Itera i riferimenti circolari
+como mucho	al massimo
+para seguir repitiendo	per continuare a iterare
+Formulario…	Formulario…
+Formulario de datos	Formulario dati
+Ponte en una lista con títulos en la primera fila	Posizionarsi in un elenco con i titoli nella prima riga
+Campos {} a {} de {}	Campi da {} a {} di {}
+Registro nuevo	Nuovo record
+Registro {} de {}	Record {} di {}
+Restaurar	Ripristina

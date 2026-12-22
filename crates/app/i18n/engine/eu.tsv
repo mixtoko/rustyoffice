@@ -1,0 +1,959 @@
+El archivo está dañado ({}).	Fitxategia hondatuta dago ({}).
+El archivo está dañado o no es válido: {}.	Fitxategia hondatuta dago edo ez da baliozkoa: {}.
+El archivo tiene contraseña o usa un formato antiguo con otra extensión.	Fitxategiak pasahitza du edo beste luzapen bat duen formatu zahar bat erabiltzen du.
+El archivo tiene contraseña.	Fitxategiak pasahitza du.
+No se pudo leer el archivo: {}.	Ezin izan da fitxategia irakurri: {}.
+no existe	ez da existitzen
+no tienes permiso	ez duzu baimenik
+no es un documento de Office	ez da Office dokumentu bat
+falta el documento principal	dokumentu nagusia falta da
+no tienes permiso para escribir en esa carpeta	ez duzu karpeta horretan idazteko baimenik
+no queda espacio en el disco	ez da lekurik geratzen diskoan
+el archivo es de solo lectura	fitxategia irakurtzeko soilik da
+no se pudo descomprimir ({})	ezin izan da deskonprimitu ({})
+docProps/core.xml no es texto	docProps/core.xml ez da testua
+meta.xml no es texto	meta.xml ez da testua
+meta.xml dañado	meta.xml hondatuta dago
+falta el elemento	elementua falta da
+no es un contenedor de Office	ez da Office edukiontzi bat
+tamaño de sector	sektorearen tamaina
+cadena DIFAT en bucle	DIFAT katea begiztan
+sin raíz	erro-karpetarik gabe
+No es un documento de Word: le falta el texto.	Ez da Word dokumentu bat: testua falta zaio.
+El documento de Word está dañado: le falta la tabla.	Word dokumentua hondatuta dago: taula falta zaio.
+El documento de Word está dañado: no se encuentra su texto.	Word dokumentua hondatuta dago: ez da haren testua aurkitzen.
+No es un documento de Word válido.	Ez da baliozko Word dokumentu bat.
+Es un documento de Word 95 o anterior: solo se abren los de Word 97 en adelante.	Word 95 edo lehenagoko dokumentu bat da: Word 97tik aurrerakoak soilik irekitzen dira.
+El documento de Word es demasiado grande para abrirlo con seguridad.	Word dokumentua handiegia da segurtasunez irekitzeko.
+una imagen está dañada	irudi bat hondatuta dago
+una imagen no se encontró	irudi bat ez da aurkitu
+una imagen tiene un formato desconocido	irudi batek formatu ezezaguna du
+las imágenes PICT no se ven	PICT irudiak ez dira ikusten
+No es una presentación de PowerPoint.	Ez da PowerPoint aurkezpen bat.
+La presentación está dañada: no se encuentra su índice.	Aurkezpena hondatuta dago: ez da haren aurkibidea aurkitzen.
+La presentación está dañada o es de una versión anterior a PowerPoint 97.	Aurkezpena hondatuta dago edo PowerPoint 97 baino lehenagokoa da.
+alguna diapositiva está dañada	diapositibaren bat hondatuta dago
+la presentación tiene demasiadas formas: no se ven todas	aurkezpenak forma gehiegi ditu: ez dira guztiak ikusten
+los objetos incrustados (OLE) no se ven	objektu kapsulatuak (OLE) ez dira ikusten
+no es un documento RTF	ez da RTF dokumentu bat
+parte del texto usa una codificación asiática antigua que no se lee	testuaren zati batek irakurtzen ez den Asiako kodeketa zahar bat erabiltzen du
+el documento es demasiado grande: solo se lee una parte	dokumentua handiegia da: zati bat soilik irakurtzen da
+los objetos incrustados se ven como imagen	objektu kapsulatuak irudi gisa ikusten dira
+los comentarios de las notas y los cuadros de texto no se leen	oharretako eta testu-koadroetako iruzkinak ez dira irakurtzen
+No es una hoja de Excel: le falta el libro.	Ez da Excel fitxategi bat: lan-liburua falta zaio.
+{} fórmulas no se pudieron traducir y se quedan como valor	{} formula ezin izan dira bihurtu eta balio gisa geratzen dira
+El archivo es demasiado grande para abrirlo con seguridad.	Fitxategia handiegia da segurtasunez irekitzeko.
+El libro de Excel está vacío.	Excel lan-liburua hutsik dago.
+Es una hoja de Excel anterior a Excel 95: RustyOffice no sabe abrirla.	Excel 95 baino lehenagoko fitxategi bat da: RustyOffice-k ez daki irekitzen.
+algunos caracteres pueden salir mal (página de códigos antigua)	karaktere batzuk gaizki ager daitezke (kode-orri zaharra)
+El libro de Excel no tiene hojas.	Excel lan-liburuak ez du orririk.
+las hojas de gráfico no se traducen	diagrama-orriak ez dira bihurtzen
+las macros no se ejecutan ni se conservan	makroak ez dira exekutatzen eta ez dira gordetzen
+las hojas de macros antiguas no se traducen	makro-orri zaharrak ez dira bihurtzen
+las hojas de gráfico o de macros no se traducen	diagrama- edo makro-orriak ez dira bihurtzen
+una hoja no se pudo leer	orri bat ezin izan da irakurri
+los gráficos no se traducen	diagramak ez dira bihurtzen
+las imágenes no se traducen	irudiak ez dira bihurtzen
+las formas y controles no se traducen	formak eta kontrolak ez dira bihurtzen
+el formato condicional no se traduce	baldintzapeko formatua ez da bihurtzen
+la validación de datos no se traduce	datuen baliozkotasuna ez da bihurtzen
+la protección de la hoja no se conserva	orriaren babesa ez da mantentzen
+El libro de Excel no tiene hojas de cálculo que se puedan abrir.	Excel lan-liburuak ez du ireki daitekeen kalkulu-orririk.
+algunos nombres definidos no se pudieron traducir	definitutako izen batzuk ezin izan dira bihurtu
+este documento usa una variante de formato que aquí solo se puede ver	dokumentu honek hemen ikusi soilik egin daitekeen formatu-aldaera bat erabiltzen du
+el documento está protegido contra cambios	dokumentua aldaketen aurka babestuta dago
+no hay texto que editar	ez dago editatzeko testurik
+el cursor no está en un texto que se pueda editar	kurtsorea ez dago edita daitekeen testu batean
+ese campo no se puede borrar aquí	eremu hori ezin da hemen ezabatu
+los saltos de página y de columna van en el texto del documento	orri- eta zutabe-jauziak dokumentuaren testuan doaz
+eso es solo para hojas de cálculo	hori kalkulu-orrietarako soilik da
+el documento usa una variante de formato que no se puede ampliar	dokumentuak zabaldu ezin den formatu-aldaera bat erabiltzen du
+la tabla tiene celdas combinadas: sus columnas no se cambian aquí	taulak gelaxka batuak ditu: haren zutabeak ez dira hemen aldatzen
+el documento se quedaría sin texto	dokumentua testurik gabe geratuko litzateke
+al comprobar el archivo no salía lo mismo; no se ha tocado el original	fitxategia egiaztatzean ez zen gauza bera ateratzen; jatorrizkoa ez da ukitu
+lectura rápida distinta al partir	irakurketa azkarra desberdina zatitzean
+lectura rápida distinta	irakurketa azkarra desberdina
+no se encuentra el párrafo	ez da paragrafoa aurkitzen
+la expresión regular no es válida	adierazpen erregularra ez da baliozkoa
+sección no válida	sekzio baliogabea
+el documento no tiene cuerpo	dokumentuak ez du gorputzik
+lista no válida	zerrenda baliogabea
+el cursor no está en una tabla	kurtsorea ez dago taula batean
+no se puede poner la imagen aquí	ezin da irudia hemen jarri
+No hay entradas de índice: márcalas con Insertar > Entrada de índice.	Ez dago aurkibideko sarrerarik: markatu Txertatu > Aurkibideko sarrera erabiliz.
+escribe el texto de la entrada	idatzi sarreraren testua
+el índice va fuera de tablas y cuadros	aurkibidea taula eta koadroetatik kanpo doa
+pon el cursor en una celda de una tabla	jarri kurtsorea taula bateko gelaxka batean
+no se encuentra la tabla	ez da taula aurkitzen
+no hay cambios registrados	ez dago erregistratutako aldaketarik
+no hay nada que pegar	ez dago ezer itsasteko
+no se puede leer una parte del documento	ezin da dokumentuaren zati bat irakurri
+no se puede leer una parte nueva	ezin da zati berri bat irakurri
+ese comentario ya no está	iruzkin hori jada ez dago
+no hay comentarios	ez dago iruzkinik
+el documento tiene una parte suelta con ese nombre	dokumentuak izen hori duen zati solte bat du
+elige el texto que quieres comentar	hautatu iruzkindu nahi duzun testua
+no se pueden leer los estilos	ezin dira estiloak irakurri
+no existe ese estilo	estilo hori ez da existitzen
+Elige primero el texto	Hautatu lehenik testua
+Un estilo no puede basarse en sí mismo	Estilo bat ezin da bere buruan oinarritu
+Solo se borran los estilos creados a mano	Eskuz sortutako estiloak soilik ezaba daitezke
+no se puede poner la ecuación aquí	ezin da ekuazioa hemen jarri
+no se encuentra la ecuación	ez da ekuazioa aurkitzen
+dibujo no válido	marrazki baliogabea
+el objeto está en línea con el texto: elige antes otro ajuste	objektua testuarekin lerroan dago: aukeratu lehenik beste doikuntza bat
+el cursor no está en el documento	kurtsorea ez dago dokumentuan
+No hay leyendas de este tipo.	Ez dago mota honetako epigraferik.
+esa dirección no vale: pon una web (https://…), un correo o un marcador	helbide horrek ez du balio: jarri webgune bat (https://…), posta-helbide bat edo laster-marka bat
+no se encuentra el enlace	ez da esteka aurkitzen
+ese marcador ya no está	laster-marka hori jada ez dago
+ya hay un marcador «{}»	badago lehendik “{}” laster-marka
+el enlace tiene que estar dentro de un párrafo	estekak paragrafo baten barruan egon behar du
+ahí no hay ningún enlace	hor ez dago estekarik
+el campo no tiene nombre	eremuak ez du izenik
+no se puede poner un campo aquí	ezin da hemen eremurik jarri
+las notas solo se ponen en el texto del documento	oharrak dokumentuaren testuan soilik jartzen dira
+no se encuentra el objeto	ez da objektua aurkitzen
+no se encuentra el párrafo del objeto	ez da objektuaren paragrafoa aurkitzen
+este objeto no tiene borde	objektu honek ez du ertzik
+solo las formas tienen relleno	formek soilik dute betegarria
+forma no válida	forma baliogabea
+imagen no válida	irudi baliogabea
+no se puede poner aquí	ezin da hemen jarri
+solo las formas llevan texto	formek soilik daramate testua
+ese objeto no se puede cambiar aquí	objektu hori ezin da hemen aldatu
+los objetos en línea se mueven con el texto	lerroko objektuak testuarekin mugitzen dira
+no puede quedar sin nada que ver	zerbait geratu behar da ikusgai
+solo se recortan las imágenes	irudiak soilik mozten dira
+eso no es una imagen	hori ez da irudi bat
+ese objeto no se puede borrar aquí	objektu hori ezin da hemen ezabatu
+solo se llevan así los objetos en línea	lerroko objektuak soilik eraman daitezke horrela
+solo se mueven los títulos del cuerpo	gorputzeko izenburuak soilik mugi daitezke
+eso no es un título	hori ez da izenburu bat
+no hay otro capítulo encima	ez dago beste kapitulurik gainean
+no hay otro capítulo debajo	ez dago beste kapitulurik azpian
+el capítulo cruza un cambio de sección	kapituluak sekzio-aldaketa bat zeharkatzen du
+no se pueden leer los ajustes	ezin dira ezarpenak irakurri
+la lista no está en el documento	zerrenda ez dago dokumentuan
+el párrafo no está en el documento	paragrafoa ez dago dokumentuan
+no hay una lista anterior que seguir	ez dago aurreko zerrendarik jarraitzeko
+ese tamaño de papel no es válido	paper-tamaina hori ez da baliozkoa
+los márgenes no dejan sitio para el texto	marjinek ez dute testuarentzako lekurik uzten
+pon el cursor en un párrafo	jarri kurtsorea paragrafo batean
+el párrafo no está en una lista	paragrafoa ez dago zerrenda batean
+escribe el texto de la marca de agua	idatzi ur-markaren testua
+no se puede partir aquí	ezin da hemen zatitu
+no hay sección	ez dago sekziorik
+el salto de sección va en el texto, fuera de tablas	sekzio-jauzia testuan doa, tauletatik kanpo
+esta tabla tiene una estructura que no se puede cambiar aquí	taula honek hemen aldatu ezin den egitura bat du
+elige celdas de una misma tabla	hautatu taula bereko gelaxkak
+elige varias celdas de una misma fila o de una misma columna	hautatu errenkada edo zutabe bereko hainbat gelaxka
+fila no válida	errenkada baliogabea
+celda no válida	gelaxka baliogabea
+las filas no tienen esa celda	errenkadek ez dute gelaxka hori
+esa celda no está combinada	gelaxka hori ez dago batuta
+anchos no válidos	zabalera baliogabeak
+la tabla tiene celdas combinadas en vertical: no se puede ordenar	taulak bertikalean batutako gelaxkak ditu: ezin da ordenatu
+solo se convierten párrafos del cuerpo, fuera de las tablas	gorputzeko paragrafoak soilik bihurtzen dira, tauletatik kanpokoak
+en lo elegido hay algo que no es un párrafo de texto	hautapenean testu-paragrafoa ez den zerbait dago
+estilo de tabla desconocido	taula-estilo ezezaguna
+el cursor no está en una fila	kurtsorea ez dago errenkada batean
+el cursor está en la primera fila: no hay nada que dividir	kurtsorea lehen errenkadan dago: ez dago ezer zatitzeko
+no hay otra tabla justo después	ez dago beste taularik jarraian
+la letra capital no tiene párrafo	letra kapitalak ez du paragraforik
+la letra capital va en un párrafo del texto, fuera de tablas	letra kapitala testuko paragrafo batean doa, tauletatik kanpo
+desactiva el control de cambios para poner o quitar la letra capital	desaktibatu aldaketen jarraipena letra kapitala jartzeko edo kentzeko
+el párrafo no empieza por texto	paragrafoa ez da testuarekin hasten
+este documento usa una variante de formato que aquí no se puede combinar	dokumentu honek hemen konbinatu ezin den formatu-aldaera bat erabiltzen du
+el documento tiene caracteres de uso privado que no se pueden combinar	dokumentuak konbinatu ezin diren erabilera pribatuko karaktereak ditu
+no hay registros elegidos	ez dago erregistrorik hautatuta
+el resultado sería demasiado grande: elige menos registros	emaitza handiegia litzateke: hautatu erregistro gutxiago
+Imagen no encontrada	Irudia ez da aurkitu
+Imagen {} no compatible	{} irudi bateraezina
+imagen {} no compatible	{} irudi bateraezina
+Objeto no compatible	Objektu bateraezina
+{}: no visible	{}: ez da ikusten
+no es un documento de Word	ez da Word dokumentu bat
+contenido demasiado anidado, no visible	eduki habiaratuegia, ez da ikusten
+contenido incrustado no visible	eduki kapsulatua ez da ikusten
+campo sin cerrar: puede faltar o sobrar texto	itxi gabeko eremua: testua falta edo sobera egon daiteke
+imagen externa no descargada	kanpoko irudia ez da deskargatu
+objeto incrustado no visible	objektu kapsulatua ez da ikusten
+forma antigua no visible	forma zaharra ez da ikusten
+control de cambios mostrado como aceptado	aldaketen jarraipena onartuta bezala erakusten da
+tabla flotante colocada en el texto	taula flotatzailea testuan kokatu da
+no se pudo leer una cabecera o un pie	ezin izan da goiburu edo oin bat irakurri
+las macros no se ejecutan	makroak ez dira exekutatzen
+número no válido: {}	zenbaki baliogabea: {}
+celda no válida: {}	gelaxka baliogabea: {}
+{} necesita un valor	{}: balio bat behar du
+carácter no válido en la fórmula: {}	karaktere baliogabea formulan: {}
+función desconocida: {}	funtzio ezezaguna: {}
+fórmula demasiado larga	formula luzeegia
+fórmula demasiado anidada	formula habiaratuegia
+división entre cero	zeroz zatitzea
+falta un paréntesis	parentesi bat falta da
+fórmula incompleta	formula osatugabea
+no hay números que promediar	ez dago batez bestekoa egiteko zenbakirik
+la fórmula está vacía	formula hutsik dago
+sobra algo al final de la fórmula	zerbait sobera dago formularen amaieran
+el resultado no es un número	emaitza ez da zenbaki bat
+referencias a otros archivos	beste fitxategi batzuetarako erreferentziak
+referencia rara	erreferentzia arraroa
+falta cerrar un corchete	kortxete bat ixtea falta da
+operaciones múltiples de LibreOffice	LibreOffice-ren eragiketa anizkoitzak
+referencias a otros libros	beste lan-liburu batzuetarako erreferentziak
+referencias a tablas de Excel	Excel tauletarako erreferentziak
+faltan comillas	komatxoak falta dira
+nombres de una hoja concreta	orri jakin bateko izenak
+fórmula sin signo igual	berdin zeinurik gabeko formula
+la función {} solo existe en LibreOffice	{} funtzioa LibreOffice-n soilik existitzen da
+XML vacío	XML hutsa
+No se pudo crear el libro: {}	Ezin izan da lan-liburua sortu: {}
+No se pudieron leer los ajustes de la vista.	Ezin izan dira ikuspegiaren ezarpenak irakurri.
+Los estilos estaban dañados: se usan los de por defecto.	Estiloak hondatuta zeuden: lehenetsiak erabiltzen dira.
+No es una hoja de cálculo de OpenDocument.	Ez da OpenDocument kalkulu-orri bat.
+El archivo no es una hoja de cálculo.	Fitxategia ez da kalkulu-orri bat.
+Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Orri-izen batzuk laburtu egin dira edo Excel-ek onartzen ez dituen zeinuak galdu dituzte.
+Alguna hoja llega a la última fila.	Orriren bat azken errenkadara iristen da.
+Se omitió el formato de algunas celdas vacías.	Gelaxka huts batzuen formatua alde batera utzi da.
+La hoja es demasiado grande: faltan filas.	Orria handiegia da: errenkadak falta dira.
+No se conservan algunas filas ocultas vacías.	Ezkutuko errenkada huts batzuk ez dira gordetzen.
+Se omitió el formato de algunas filas vacías.	Errenkada huts batzuen formatua alde batera utzi da.
+Las formas y dibujos de LibreOffice no se ven.	LibreOffice-ren formak eta marrazkiak ez dira ikusten.
+Algún gráfico es de un tipo que no se puede mostrar.	Diagramaren bat erakutsi ezin den mota batekoa da.
+Hay demasiados gráficos: faltan algunos.	Diagrama gehiegi daude: batzuk falta dira.
+Las imágenes incrustadas en un ODS plano no se ven.	ODS lau batean kapsulatutako irudiak ez dira ikusten.
+Algún rango con nombre no se pudo traducir.	Izendun barrutiren bat ezin izan da bihurtu.
+Falta alguna imagen dentro del archivo.	Irudiren bat falta da fitxategiaren barruan.
+La hoja de cálculo no tiene ninguna hoja.	Kalkulu-orriak ez du orririk.
+Alguna validación de datos no se pudo traducir.	Datuen baliozkotasunen bat ezin izan da bihurtu.
+Algún formato condicional no se pudo traducir.	Baldintzapeko formaturen bat ezin izan da bihurtu.
+Algún formato condicional por fechas no se pudo traducir.	Dataren araberako baldintzapeko formaturen bat ezin izan da bihurtu.
+Hay fórmulas que no se pueden traducir ({}): se queda su último valor.	Bihurtu ezin diren formulak daude ({}): haien azken balioa geratzen da.
+no es un libro de Excel	ez da Excel lan-liburu bat
+el libro no tiene hojas	lan-liburuak ez du orririk
+No se pudo crear el ODS: {}	Ezin izan da ODSa sortu: {}
+Hay fórmulas que no se pueden guardar en ODS ({}): se guarda su valor.	ODS gisa gorde ezin diren formulak daude ({}): haien balioa gordetzen da.
+Una contraseña de protección de Excel no se puede guardar en ODS: la estructura del libro queda protegida sin contraseña.	Excel-en babes-pasahitz bat ezin da ODSn gorde: lan-liburuaren egitura pasahitzik gabe babestuta geratzen da.
+Una contraseña de protección de Excel no se puede guardar en ODS: la hoja queda protegida sin contraseña.	Excel-en babes-pasahitz bat ezin da ODSn gorde: orria pasahitzik gabe babestuta geratzen da.
+Algún nombre definido no se pudo traducir.	Definitutako izenen bat ezin izan da bihurtu.
+Las hojas de gráfico y de macros no se guardan en ODS.	Diagrama- eta makro-orriak ez dira ODSn gordetzen.
+Los hilos de comentarios se guardan como notas simples.	Iruzkin-hariak ohar soil gisa gordetzen dira.
+Las tablas de Excel se guardan como rangos normales.	Excel-en taulak barruti normal gisa gordetzen dira.
+Las tablas de datos de Excel se guardan como valores.	Excel-en datu-taulak balio gisa gordetzen dira.
+Algún formato condicional no se pudo guardar en ODS.	Baldintzapeko formaturen bat ezin izan da ODSn gorde.
+Las formas de Excel no se guardan en ODS.	Excel-en formak ez dira ODSn gordetzen.
+Algún gráfico no se pudo guardar en ODS.	Diagramaren bat ezin izan da ODSn gorde.
+un dibujo no tiene páginas ocultas: se ven todas	marrazki batek ez du ezkutuko orririk: guztiak ikusten dira
+las transiciones no se guardan en un dibujo	trantsizioak ez dira marrazki batean gordetzen
+las notas del orador no se guardan en un dibujo	hizlariaren oharrak ez dira marrazki batean gordetzen
+los pies, fechas y números de página no se guardan en un dibujo	oinak, datak eta orrialde-zenbakiak ez dira marrazki batean gordetzen
+El archivo es demasiado grande.	Fitxategia handiegia da.
+No es un dibujo ni una presentación de ODF.	Ez da ODF marrazki edo aurkezpen bat.
+El archivo tiene demasiadas imágenes incrustadas.	Fitxategiak irudi kapsulatu gehiegi ditu.
+El archivo está dañado o no es una presentación.	Fitxategia hondatuta dago edo ez da aurkezpen bat.
+XML dañado	XML hondatua
+XML con DOCTYPE	DOCTYPE duen XMLa
+XML demasiado grande o profundo	XML handiegia edo sakonegia
+no es una presentación ni un dibujo	ez da aurkezpen edo marrazki bat
+la forma «{}» se ve como un rectángulo	“{}” forma laukizuzen gisa ikusten da
+el tamaño de la página no cabe en el motor y se ha ajustado	orriaren tamaina ez da motorrean sartzen eta doitu egin da
+solo se convierten las primeras 5000 diapositivas	lehen 5000 diapositibak soilik bihurtzen dira
+las páginas con otro tamaño usan el de la primera	beste tamaina bateko orriek lehenengoarena erabiltzen dute
+algunas animaciones se cambian por la más parecida	animazio batzuen ordez antzekoena erabiltzen da
+hay demasiadas formas en una diapositiva	forma gehiegi daude diapositiba batean
+los objetos 3D no se convierten	3D objektuak ez dira bihurtzen
+los controles no se convierten	kontrolak ez dira bihurtzen
+las imágenes enlazadas fuera del archivo no se convierten	fitxategitik kanpo estekatutako irudiak ez dira bihurtzen
+los objetos y vídeos sin imagen de muestra no se convierten	aurrebista-irudirik gabeko objektuak eta bideoak ez dira bihurtzen
+El archivo no es una presentación de PowerPoint.	Fitxategia ez da PowerPoint aurkezpen bat.
+alguna diapositiva está dañada y sale vacía	diapositibaren bat hondatuta dago eta hutsik ateratzen da
+las tramas de relleno se ven como color liso	betegarri-ereduak kolore lau gisa ikusten dira
+hay demasiadas formas	forma gehiegi daude
+la tinta dibujada a mano no se convierte	eskuz marraztutako tinta ez da bihurtzen
+alguna imagen enlazada o dañada no se convierte	estekatutako edo hondatutako irudiren bat ez da bihurtzen
+los vídeos y sonidos enlazados fuera del archivo se quedan en su imagen fija	fitxategitik kanpo estekatutako bideoak eta soinuak beren irudi finkoan geratzen dira
+los objetos incrustados se convierten en imágenes	objektu kapsulatuak irudi bihurtzen dira
+algún gráfico no se puede convertir	diagramaren bat ezin da bihurtu
+los diagramas SmartArt no se convierten	SmartArt diagramak ez dira bihurtzen
+algún objeto incrustado no se convierte	objektu kapsulaturen bat ez da bihurtzen
+los estilos de tabla se aproximan	taula-estiloak gutxi gorabeherakoak dira
+el SVG define entidades propias	SVGak entitate propioak definitzen ditu
+no es un archivo SVG	ez da SVG fitxategi bat
+el SVG está dañado	SVGa hondatuta dago
+el SVG no tiene formas que se puedan importar	SVGak ez du inporta daitekeen formarik
+El ODT escrito no se puede releer: {}	Idatzitako ODTa ezin da berriro irakurri: {}
+La conversión a ODT perdería texto: no se ha guardado.	ODTra bihurtzean testua galduko litzateke: ez da gorde.
+No se pudo empaquetar: {}	Ezin izan da paketatu: {}
+No es un documento de Word.	Ez da Word dokumentu bat.
+XML dañado: {}	XML hondatua: {}
+instrucción sin cerrar	itxi gabeko agindua
+cierre de más	soberako itxiera
+La alineación vertical de la página no se guarda en ODT.	Orriaren lerrokatze bertikala ez da ODTn gordetzen.
+Hay contenido incrustado de otro formato que no se ve.	Ikusten ez den beste formatu bateko eduki kapsulatua dago.
+Las ecuaciones se convierten en texto sencillo.	Ekuazioak testu soil bihurtzen dira.
+Las formas de dibujo no se guardan en ODT.	Marrazki-formak ez dira ODTn gordetzen.
+Algún gráfico no se pudo guardar en ODT.	Diagramaren bat ezin izan da ODTn gorde.
+Los diagramas SmartArt no se guardan en ODT.	SmartArt diagramak ez dira ODTn gordetzen.
+El documento está anidado demasiado hondo.	Dokumentua sakonegi habiaratuta dago.
+El documento es demasiado grande.	Dokumentua handiegia da.
+No es un documento de texto ODF.	Ez da ODF testu-dokumentu bat.
+Las macros no se ejecutan ni se conservan al guardar.	Makroak ez dira exekutatzen eta ez dira mantentzen gordetzean.
+Los índices se ven como texto: no se actualizan.	Aurkibideak testu gisa ikusten dira: ez dira eguneratzen.
+Las formas de dibujo no se ven.	Marrazki-formak ez dira ikusten.
+Los objetos incrustados se ven como imagen fija.	Objektu kapsulatuak irudi finko gisa ikusten dira.
+Algunos objetos incrustados no se ven.	Objektu kapsulatu batzuk ez dira ikusten.
+Las imágenes enlazadas fuera del documento no se ven.	Dokumentutik kanpo estekatutako irudiak ez dira ikusten.
+Una tabla tiene demasiadas filas: se ha cortado.	Taula batek errenkada gehiegi ditu: moztu egin da.
+gráfico de un tipo no compatible	mota bateraezineko diagrama
+Gráfico no compatible	Diagrama bateraezina
+eje secundario de gráfico no visible	diagramaren bigarren mailako ardatza ez da ikusten
+gráfico 3D mostrado en plano	3D diagrama lauan erakusten da
+gráfico mostrado con un tipo parecido	diagrama antzeko mota batekin erakusten da
+línea de tendencia no visible	joera-marra ez da ikusten
+gráfico sin datos guardados	gordetako daturik gabeko diagrama
+no se puede	ezin da
+esa forma no tiene animación	forma horrek ez du animaziorik
+ese efecto no anima ninguna forma	efektu horrek ez du formarik animatzen
+esa forma no se puede usar	forma hori ezin da erabili
+las animaciones de esta diapositiva tienen identificadores dañados	diapositiba honetako animazioek identifikatzaile hondatuak dituzte
+elige una forma para animarla	hautatu forma bat animatzeko
+es el primer efecto: no hay otro antes	lehen efektua da: ez dago besterik aurretik
+no hay ese efecto	ez dago efektu hori
+esa forma no tiene texto	forma horrek ez du testurik
+esta diapositiva no tiene animaciones	diapositiba honek ez du animaziorik
+esta presentación usa una variante de formato que aquí solo se puede ver	aurkezpen honek hemen ikusi soilik egin daitekeen formatu-aldaera bat erabiltzen du
+la lista de diapositivas está dañada	diapositiben zerrenda hondatuta dago
+falta una diapositiva	diapositiba bat falta da
+tiene demasiadas diapositivas para editarla	diapositiba gehiegi ditu editatzeko
+la diapositiva está dañada	diapositiba hondatuta dago
+la diapositiva {} está dañada	{}. diapositiba hondatuta dago
+una presentación necesita al menos una diapositiva	aurkezpen batek gutxienez diapositiba bat behar du
+no hay nada que copiar	ez dago ezer kopiatzeko
+en esta forma no se puede escribir	forma honetan ezin da idatzi
+no existe esa diapositiva	diapositiba hori ez da existitzen
+la forma ya no está	forma jada ez dago
+la presentación no tiene diseños	aurkezpenak ez du diseinurik
+esta diapositiva no tiene un texto que repartir	diapositiba honek ez du banatzeko testurik
+las notas están dañadas	oharrak hondatuta daude
+el patrón de notas está dañado	ohar-maisua hondatuta dago
+falta el patrón de notas	ohar-maisua falta da
+diapositiva dañada	diapositiba hondatua
+el título ya no está	titulua jada ez dago
+la página está dañada	orria hondatuta dago
+la forma está dañada	forma hondatuta dago
+no es un grupo	ez da talde bat
+no se entienden las formas copiadas	ez dira kopiatutako formak ulertzen
+esta tabla tiene celdas combinadas y aún no se pueden añadir ni quitar filas o columnas	taula honek gelaxka batuak ditu eta oraindik ezin da errenkadarik edo zutaberik gehitu edo kendu
+ese giro no vale	biraketa horrek ez du balio
+esta forma no se puede girar	forma hau ezin da biratu
+no es una tabla	ez da taula bat
+no existe esa fila	errenkada hori ez da existitzen
+una tabla necesita al menos una fila	taula batek gutxienez errenkada bat behar du
+no existe esa columna	zutabe hori ez da existitzen
+una tabla necesita al menos una columna	taula batek gutxienez zutabe bat behar du
+Imagen no compatible	Irudi bateraezina
+elige antes un conector	hautatu lehenik konektore bat
+elige antes una forma con relleno	hautatu lehenik betegarria duen forma bat
+ese tamaño de página no vale	orri-tamaina horrek ez du balio
+ya hay otra página con ese nombre	badago lehendik izen hori duen beste orri bat
+elige antes una forma	hautatu lehenik forma bat
+cada presentación personalizada necesita un nombre	aurkezpen pertsonalizatu bakoitzak izen bat behar du
+ese sitio no vale	leku horrek ez du balio
+no es una línea	ez da marra bat
+hacen falta al menos dos puntos	gutxienez bi puntu behar dira
+esa forma no vale	forma horrek ez du balio
+para agrupar hacen falta dos formas o más	elkartzeko bi forma edo gehiago behar dira
+los marcadores de posición no se pueden agrupar	leku-markak ezin dira elkartu
+son demasiados datos para copiar	datu gehiegi dira kopiatzeko
+las formas copiadas usan algo que no se puede pegar aquí	kopiatutako formek hemen itsatsi ezin den zerbait erabiltzen dute
+formas demasiado anidadas, no visibles	forma habiaratuegiak, ez dira ikusten
+hay demasiadas formas: no se ven todas	forma gehiegi daude: ez dira guztiak ikusten
+trazos a mano, no visibles	eskuz egindako trazuak, ez dira ikusten
+SmartArt: se ven sus textos, no su forma	SmartArt: haren testuak ikusten dira, ez forma
+objeto incrustado, no visible	objektu kapsulatua, ez da ikusten
+la forma {} se ve como un rectángulo	{} forma laukizuzen gisa ikusten da
+lo que se escribe debe ser una sola palabra, sin espacios	idazten denak hitz bakarra izan behar du, zuriunerik gabe
+ese reemplazo no vale	ordezkapen horrek ez du balio
+no hay patrones de separación	ez dago hitz-zatiketarako eredurik
+catálogo sin versión	bertsiorik gabeko katalogoa
+catálogo: línea {} no válida	katalogoa: {}. lerroa baliogabea da
+paquete no válido	pakete baliogabea
+el archivo es demasiado grande	fitxategia handiegia da
+la extensión tiene demasiados archivos	hedapenak fitxategi gehiegi ditu
+la extensión es demasiado grande	hedapena handiegia da
+la extensión no contiene diccionarios	hedapenak ez du hiztegirik
+no es una extensión de LibreOffice (.oxt) válida	ez da baliozko LibreOffice hedapen bat (.oxt)
+código de idioma no válido	hizkuntza-kode baliogabea
+no es una carpeta de diccionarios	ez da hiztegi-karpeta bat
+dirección no válida	helbide baliogabea
+la descarga es más grande de lo esperado	deskarga espero baino handiagoa da
+sin conexión: no se puede llegar al servidor de diccionarios	konexiorik gabe: ezin da hiztegien zerbitzarira iritsi
+la descarga tardó demasiado o se quedó parada	deskargak denbora gehiegi behar izan du edo geldirik geratu da
+conexión segura rechazada (certificado)	konexio segurua baztertu da (ziurtagiria)
+no se encuentra el programa curl para descargar	ez da deskargatzeko curl programa aurkitzen
+{} no coincide con el catálogo: descarga dañada o cambiada	{} ez dator bat katalogoarekin: deskarga hondatuta edo aldatuta dago
+{} es demasiado grande	{} handiegia da
+{} está dañado	{} hondatuta dago
+{} no es un archivo de diccionario válido	{} ez da baliozko hiztegi-fitxategi bat
+el servidor no tiene ese archivo ({})	zerbitzariak ez du fitxategi hori ({})
+no se pudo descargar: {}	ezin izan da deskargatu: {}
+diccionario demasiado grande	hiztegi handiegia
+diccionario dañado: {}	hiztegi hondatua: {}
+no hay diccionario para {}	ez dago hiztegirik honetarako: {}
+codificación {} no admitida	{} kodeketa ez da onartzen
+esa palabra no se puede añadir	hitz hori ezin da gehitu
+no se ha podido guardar el diccionario personal: {}	ezin izan da hiztegi pertsonala gorde: {}
+no hay corrector del sistema	ez dago sistemaren zuzentzailerik
+corrector del sistema desactivado	sistemaren zuzentzailea desaktibatuta dago
+el corrector del sistema falló	sistemaren zuzentzaileak huts egin du
+el corrector del sistema no responde	sistemaren zuzentzaileak ez du erantzuten
+Windows no tiene corrector para {}	Windows-ek ez du zuzentzailerik honetarako: {}
+Windows no tiene corrector ortográfico	Windows-ek ez du zuzentzaile ortografikorik
+el diccionario de sinónimos está vacío	sinonimoen hiztegia hutsik dago
+el diccionario de sinónimos no dice su codificación	sinonimoen hiztegiak ez du bere kodeketa adierazten
+entrada vacía	sarrera hutsa
+entrada no válida	sarrera baliogabea
+la hoja no tiene celdas	orriak ez du gelaxkarik
+codificación no compatible para editar	editatzeko kodeketa bateraezina
+hoja no válida	orri baliogabea
+regla de formato condicional no compatible	baldintzapeko formatuaren arau bateraezina
+el CSV supera el tamaño de una hoja y se muestra cortado	CSVak orri baten tamaina gainditzen du eta moztuta erakusten da
+El archivo es demasiado grande	Fitxategia handiegia da
+El incremento no vale	Gehikuntzak ez du balio
+Son demasiadas celdas: elige hasta dónde o pon un límite	Gelaxka gehiegi dira: aukeratu noraino edo jarri muga bat
+Son demasiadas celdas de una vez	Gelaxka gehiegi dira aldi berean
+La primera celda tiene que ser un número o una fecha	Lehen gelaxkak zenbaki bat edo data bat izan behar du
+No se puede ordenar con celdas combinadas	Ezin da gelaxka batuekin ordenatu
+Elige al menos una columna	Hautatu gutxienez zutabe bat
+Quita antes el filtro	Kendu lehenik iragazkia
+Elige una sola columna	Hautatu zutabe bakar bat
+No hay nada que separar con eso	Ez dago ezer bereizteko horrekin
+La hoja está protegida: estas celdas no se pueden cambiar	Orria babestuta dago: gelaxka hauek ezin dira aldatu
+Esta celda es parte de una fórmula matricial y no se puede cambiar aquí	Gelaxka hau matrize-formula baten zatia da eta ezin da hemen aldatu
+Las fórmulas matriciales de varias celdas no pueden ir en una tabla	Hainbat gelaxkatako matrize-formulak ezin dira taula batean egon
+Las fórmulas matriciales no pueden ocupar celdas combinadas	Matrize-formulek ezin dituzte gelaxka batuak hartu
+Un CSV no guarda fórmulas: guárdalo como Excel para usarlas	CSV batek ez du formularik gordetzen: gorde Excel gisa erabiltzeko
+No se puede ordenar con fórmulas matriciales que ocupan varias filas	Ezin da ordenatu hainbat errenkada hartzen dituzten matrize-formulekin
+las fórmulas matriciales de «{}»	“{}” orriko matrize-formulak
+metadatos no válidos	metadatu baliogabeak
+Las tablas dinámicas no se pueden cambiar aquí	Taula dinamikoak ezin dira hemen aldatu
+Es la cabecera de una tabla: para cambiarla usa «Ver con LibreOffice» o Excel	Taula baten goiburua da: aldatzeko erabili “Ikusi LibreOffice-rekin” edo Excel
+Una celda admite como mucho 32.767 caracteres	Gelaxka batek 32.767 karaktere onartzen ditu gehienez
+Hay fórmulas que usan estas celdas: no se pueden mover a otra hoja	Gelaxka hauek erabiltzen dituzten formulak daude: ezin dira beste orri batera eraman
+Estas fórmulas usan celdas de su hoja: cópialas en vez de moverlas	Formula hauek beren orriko gelaxkak erabiltzen dituzte: kopiatu, eraman ordez
+Hay nombres, gráficos o reglas que usan estas celdas: no se pueden mover a otra hoja	Gelaxka hauek erabiltzen dituzten izenak, diagramak edo arauak daude: ezin dira beste orri batera eraman
+Un CSV no guarda formatos: guárdalo como Excel para dárselos	CSV batek ez du formaturik gordetzen: gorde Excel gisa formatua emateko
+Selecciona varias celdas para combinarlas	Hautatu hainbat gelaxka batzeko
+Las celdas de una tabla no se pueden combinar	Taula bateko gelaxkak ezin dira batu
+Al combinar solo quedaría el primer dato: vacía antes las demás celdas	Batzean lehen datua soilik geratuko litzateke: hustu lehenik beste gelaxkak
+La selección corta otras celdas combinadas	Hautapenak beste gelaxka batu batzuk mozten ditu
+Excel no admite más de 255 caracteres ahí	Excel-ek ez ditu 255 karaktere baino gehiago onartzen hor
+Es demasiado para inmovilizarlo	Gehiegi da izozteko
+La comprobación ha fallado en {} y no se ha guardado nada	Egiaztapenak huts egin du ({}) eta ez da ezer gorde
+el número de hojas	orri kopurua
+Eso no es un gráfico	Hori ez da diagrama bat
+este gráfico no se puede cambiar	diagrama hau ezin da aldatu
+no se encuentra el gráfico	ez da diagrama aurkitzen
+No se sabe de dónde salen los datos de este gráfico: elige el rango	Ez dakigu nondik datozen diagrama honen datuak: hautatu barrutia
+No hay una hoja «{}»	Ez dago “{}” orririk
+Son de 1 a 500 elementos	1etik 500era elementu izan daitezke
+No hay ningún filtro	Ez dago iragazkirik
+El filtro de una tabla todavía no se puede cambiar aquí	Taula baten iragazkia ezin da oraindik hemen aldatu
+Un filtro lleva una o dos condiciones	Iragazki batek baldintza bat edo bi ditu
+El porcentaje va de 1 a 100	Ehunekoa 1 eta 100 artekoa da
+Ese filtro no se sabe aplicar	Ez dakigu iragazki hori aplikatzen
+Esa columna está fuera del filtro	Zutabe hori iragazkitik kanpo dago
+Hay otra columna con un filtro especial (por color, por condición…) que aquí no se sabe aplicar	Badago hemen aplikatzen ez dakigun iragazki berezi bat (kolorearen, baldintzaren arabera…) duen beste zutabe bat
+no existe la función {}	{} funtzioa ez da existitzen
+{} todavía no se puede escribir en RustyOffice	{} ezin da oraindik RustyOffice-n idatzi
+la fórmula no está bien escrita	formula ez dago ondo idatzita
+La celda de la fórmula tiene que tener una fórmula	Formularen gelaxkak formula bat izan behar du
+La celda variable tiene que tener un valor, no una fórmula	Gelaxka aldagarriak balio bat izan behar du, ez formula bat
+Escribe el valor buscado	Idatzi helburuko balioa
+Elige los datos, con o sin títulos	Hautatu datuak, izenburuekin edo gabe
+Son demasiadas columnas: elige como mucho 200	Zutabe gehiegi dira: hautatu 200 gehienez
+La fórmula no cambia con esa celda	Formula ez da aldatzen gelaxka horrekin
+La fórmula da error cerca de la solución	Formulak errorea ematen du soluziotik gertu
+No se ha llegado a una solución tras muchos intentos	Ez da soluziorik lortu saiakera askoren ondoren
+No se ha encontrado ningún valor que dé ese resultado	Ez da emaitza hori ematen duen baliorik aurkitu
+Escribe a dónde lleva el enlace	Idatzi nora daraman estekak
+Escribe la celda o el nombre al que lleva	Idatzi zein gelaxka edo izenetara daraman
+Solo se admiten enlaces web (http, https), de correo (mailto) o a un sitio del libro (#Hoja!A1)	Web-estekak (http, https), posta-estekak (mailto) edo lan-liburuko leku baterakoak (#Orria!A1) soilik onartzen dira
+Un CSV no guarda enlaces: guárdalo como Excel	CSV batek ez du estekarik gordetzen: gorde Excel gisa
+Escribe un nombre	Idatzi izen bat
+Un nombre admite como mucho 255 caracteres	Izen batek 255 karaktere onartzen ditu gehienez
+Un nombre empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Izen bat letra batekin edo “_” ikurrarekin hasten da, eta letrak, zenbakiak, “_” eta puntuak soilik ditu
+Ese nombre se confunde con una celda o un valor	Izen hori gelaxka edo balio batekin nahasten da
+Ese nombre está reservado	Izen hori erreserbatuta dago
+Un CSV no guarda nombres: guárdalo como Excel	CSV batek ez du izenik gordetzen: gorde Excel gisa
+No existe esa hoja	Orri hori ez da existitzen
+Escribe a qué se refiere el nombre	Idatzi izenak zeri egiten dion erreferentzia
+Ya hay un nombre así en ese ámbito	Badago lehendik horrelako izen bat esparru horretan
+Ese nombre ya no existe	Izen hori jada ez da existitzen
+Esa celda no tiene comentario	Gelaxka horrek ez du iruzkinik
+Un CSV no guarda comentarios: guárdalo como Excel	CSV batek ez du iruzkinik gordetzen: gorde Excel gisa
+Es un comentario con respuestas: cámbialo en Excel	Erantzunak dituen iruzkin bat da: aldatu Excel-en
+Esta hoja tiene un dibujo de notas que RustyOffice no sabe cambiar	Orri honek RustyOffice-k aldatzen ez dakien ohar-marrazki bat du
+Un CSV no guarda grupos: guárdalo antes como Excel	CSV batek ez du talderik gordetzen: gorde lehenik Excel gisa
+Como mucho se agrupan 7 niveles	Gehienez 7 maila elkartzen dira
+Son demasiadas filas de una vez	Errenkada gehiegi dira aldi berean
+Esas filas no están agrupadas	Errenkada horiek ez daude elkartuta
+Esas columnas no están agrupadas	Zutabe horiek ez daude elkartuta
+Aquí no hay ningún grupo	Hemen ez dago talderik
+No hay grupos que quitar	Ez dago kentzeko talderik
+Elige una tabla con títulos y al menos una fila de datos	Hautatu izenburuak eta gutxienez datu-errenkada bat dituen taula bat
+Elige al menos una columna que totalizar	Hautatu gutxienez zutabe bat guztizkoa kalkulatzeko
+Las columnas tienen que ser de la tabla	Zutabeek taulakoak izan behar dute
+Salen más de {} grupos: ordena antes la tabla por esa columna	{} talde baino gehiago ateratzen dira: ordenatu lehenik taula zutabe horren arabera
+Escribe de 1 a 999 páginas de ancho o de alto	Idatzi 1etik 999ra orri zabaleran edo altueran
+La escala va del 10 % al 400 %	Eskala % 10 eta % 400 artekoa da
+Un CSV no guarda cómo se imprime: guárdalo como Excel	CSV batek ez du inprimatzeko modua gordetzen: gorde Excel gisa
+Esas filas o columnas no existen	Errenkada edo zutabe horiek ez dira existitzen
+Ahí no puede empezar una página	Hor ezin da orri bat hasi
+Son demasiados saltos de página	Orri-jauzi gehiegi dira
+No hay hojas	Ez dago orririk
+La tabla dinámica usa un campo que ya no está en el origen	Taula dinamikoak iturburuan jada ez dagoen eremu bat erabiltzen du
+La tabla dinámica saldría demasiado grande: pon menos campos en filas o columnas	Taula dinamikoa handiegia izango litzateke: jarri eremu gutxiago errenkadetan edo zutabeetan
+No se encuentra la tabla dinámica	Ez da taula dinamikoa aurkitzen
+La tabla dinámica no tiene caché	Taula dinamikoak ez du cacherik
+La tabla dinámica no dice dónde está	Taula dinamikoak ez du adierazten non dagoen
+Ahí no hay ninguna tabla dinámica	Hor ez dago taula dinamikorik
+Elige un elemento de las filas o de las columnas	Hautatu errenkadetako edo zutabeetako elementu bat
+La tabla dinámica no cabe ahí	Taula dinamikoa ez da hor sartzen
+La tabla dinámica no puede pisar sus datos de origen	Taula dinamikoak ezin ditu bere iturburuko datuak gainidatzi
+Ahí ya hay otra tabla dinámica	Hor badago lehendik beste taula dinamiko bat
+Ahí hay una tabla o celdas combinadas: elige otro sitio	Hor taula bat edo gelaxka batuak daude: aukeratu beste leku bat
+El sitio de la tabla dinámica no está vacío: elige otra celda	Taula dinamikoaren lekua ez dago hutsik: hautatu beste gelaxka bat
+Guarda antes el CSV como Excel para hacer tablas dinámicas	Gorde lehenik CSVa Excel gisa taula dinamikoak egiteko
+Ese elemento no tiene más detalle	Elementu horrek ez du xehetasun gehiagorik
+La hoja de origen ya no existe	Iturburuko orria jada ez da existitzen
+El origen de la tabla dinámica ya no existe	Taula dinamikoaren iturburua jada ez da existitzen
+El origen de la tabla dinámica no es un rango	Taula dinamikoaren iturburua ez da barruti bat
+El origen necesita una fila de títulos y al menos una de datos	Iturburuak izenburuen errenkada bat eta gutxienez datu-errenkada bat behar ditu
+El origen tiene demasiadas columnas	Iturburuak zutabe gehiegi ditu
+Cada columna del origen necesita un título distinto en su primera fila	Iturburuko zutabe bakoitzak izenburu desberdin bat behar du lehen errenkadan
+Pon al menos un campo en filas, columnas o valores	Jarri gutxienez eremu bat errenkadetan, zutabeetan edo balioetan
+La tabla dinámica no dice de dónde salen sus datos	Taula dinamikoak ez du adierazten nondik datozen datuak
+Un valor de la tabla dinámica usa un campo que no existe	Taula dinamikoaren balio batek existitzen ez den eremu bat erabiltzen du
+Esta tabla dinámica usa una función que no se conoce aquí	Taula dinamiko honek hemen ezagutzen ez den funtzio bat erabiltzen du
+Esta tabla dinámica {}: no se puede rehacer aquí	Taula dinamiko honek arazo hau du: {}. Ezin da hemen berregin
+toma sus datos de fuera del libro	datuak lan-liburutik kanpotik hartzen ditu
+no coincide con los títulos de su origen	ez dator bat bere iturburuko izenburuekin
+enseña los valores como porcentajes o diferencias	balioak ehuneko edo diferentzia gisa erakusten ditu
+está vacía	hutsik dago
+La contraseña no es correcta	Pasahitza ez da zuzena
+Esta protección usa un cifrado que RustyOffice no conoce: quítala en Excel o Calc	Babes honek RustyOffice-k ezagutzen ez duen zifratze bat erabiltzen du: kendu Excel-en edo Calc-en
+Un CSV no se puede proteger	CSV bat ezin da babestu
+La hoja ya está protegida	Orria lehendik dago babestuta
+La estructura del libro ya está protegida	Lan-liburuaren egitura lehendik dago babestuta
+La estructura del libro está protegida	Lan-liburuaren egitura babestuta dago
+controles u objetos incrustados no visibles	kapsulatutako kontrolak edo objektuak ez dira ikusten
+no se pudieron leer las imágenes y gráficos	ezin izan dira irudiak eta diagramak irakurri
+flechas y líneas no visibles	geziak eta marrak ez dira ikusten
+formato de número no reconocido	zenbaki-formatu ezezaguna
+no se pudieron leer todos los textos	ezin izan dira testu guztiak irakurri
+hoja demasiado grande: se muestra incompleta	orri handiegia: osatu gabe erakusten da
+hoja dañada, se muestra lo que se pudo leer ({})	orri hondatua, irakurri ahal izan dena erakusten da ({})
+{} fórmulas sin resultado guardado, calculadas al abrir	gordetako emaitzarik gabeko {} formula, irekitzean kalkulatuak
+{} fórmulas sin resultado guardado: se muestra la fórmula	gordetako emaitzarik gabeko {} formula: formula erakusten da
+Imagen dañada	Irudi hondatua
+Grupo de formas	Formen taldea
+{} no visible	{}: ez da ikusten
+Rango no válido	Barruti baliogabea
+Esta hoja tiene notas que RustyOffice no sabe mover	Orri honek RustyOffice-k mugitzen ez dakien oharrak ditu
+Son demasiados grupos de filas sueltas: ordena antes por esa columna, o quita el filtro	Errenkada solteen talde gehiegi dira: ordenatu lehenik zutabe horren arabera, edo kendu iragazkia
+En un CSV todavía no se pueden insertar ni quitar filas: guárdalo como Excel	CSV batean oraindik ezin da errenkadarik txertatu edo kendu: gorde Excel gisa
+Son demasiadas de una vez	Gehiegi dira aldi berean
+La hoja está protegida: hay celdas bloqueadas en lo que se eliminaría	Orria babestuta dago: blokeatutako gelaxkak daude ezabatuko litzatekeenean
+No cabe en la hoja	Ez da orrian sartzen
+Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro	Kendu lehenik iragazkia: iragazitako zutabeekin ezin da barruan zutaberik txertatu edo ezabatu
+El nombre de la hoja debe tener entre 1 y 31 caracteres	Orriaren izenak 1 eta 31 karaktere artean izan behar ditu
+El nombre de la hoja no puede llevar [ ] : * ? / \\ ni apóstrofos en los extremos	Orriaren izenak ezin du [ ] : * ? / \\ izan, ezta apostroforik muturretan ere
+Ya hay una hoja con ese nombre	Badago lehendik izen hori duen orri bat
+Un CSV solo tiene una hoja, sin nombre propio	CSV batek orri bakarra du, izen propiorik gabe
+Un CSV solo tiene una hoja: guárdalo como Excel para añadir más	CSV batek orri bakarra du: gorde Excel gisa gehiago gehitzeko
+Un CSV solo tiene una hoja	CSV batek orri bakarra du
+El libro necesita al menos una hoja a la vista	Lan-liburuak gutxienez orri bat behar du ikusgai
+El libro tiene tablas dinámicas: esta operación no se puede hacer aquí	Lan-liburuak taula dinamikoak ditu: eragiketa hau ezin da hemen egin
+{}: esta operación no se puede hacer aquí	{}: eragiketa hau ezin da hemen egin
+Movería una tabla dinámica	Taula dinamiko bat mugituko luke
+Cortaría una fórmula matricial	Matrize-formula bat moztuko luke
+Rompería una tabla	Taula bat hautsiko luke
+estilos dañados	estilo hondatuak
+El libro ya tiene demasiados formatos distintos	Lan-liburuak formatu desberdin gehiegi ditu dagoeneko
+No hay ningún estilo «{}»	Ez dago “{}” estilorik
+Un CSV no guarda colores	CSV batek ez du kolorerik gordetzen
+Esta hoja tiene contraseña	Orri honek pasahitza du
+Un CSV no guarda el área de impresión	CSV batek ez du inprimatze-area gordetzen
+Son demasiados trozos de validación	Baliozkotasun-zati gehiegi dira
+la hoja «{}»	“{}” orria
+no se pudieron leer {}	ezin izan dira hauek irakurri: {}
+los estilos	estiloak
+las listas	zerrendak
+los ajustes	ezarpenak
+las notas	oharrak
+Conector con flecha	Konektorea geziarekin
+Sin transición	Trantsiziorik ez
+la celda {}{} de «{}»	{}{} gelaxka (“{}”)
+no se encuentra la fila	ez da errenkada aurkitzen
+El formato de los campos de combinación no se guarda en ODT.	Konbinazio-eremuen formatua ez da ODTn gordetzen.
+los sonidos que están fuera del archivo no se convierten	fitxategitik kanpo dauden soinuak ez dira bihurtzen
+ese efecto no es una trayectoria	efektu hori ez da ibilbide bat
+Cortaría celdas combinadas: sepáralas antes o elige todo su ancho	Gelaxka batuak moztuko lituzke: zatitu lehenik edo hautatu haien zabalera osoa
+La primera celda está vacía: no hay nada que continuar	Lehen gelaxka hutsik dago: ez dago ezer jarraitzeko
+Movería una fórmula matricial	Matrize-formula bat mugituko luke
+No hay nada que copiar	Ez dago ezer kopiatzeko
+No se pueden copiar a la vez rangos que no comparten filas ni columnas	Errenkadarik edo zutaberik partekatzen ez duten barrutiak ezin dira batera kopiatu
+Quita antes el filtro: con filas filtradas no se pueden mover celdas	Kendu lehenik iragazkia: iragazitako errenkadekin ezin da gelaxkarik mugitu
+Son demasiados grupos de filas o columnas sueltas de una vez	Errenkada edo zutabe solteen talde gehiegi dira aldi berean
+Son demasiados rangos sueltos de una vez	Barruti solte gehiegi dira aldi berean
+Un CSV no guarda formatos: guárdalo como Excel	CSV batek ez du formaturik gordetzen: gorde Excel gisa
+Rompería una tabla: esta operación no se puede hacer aquí	Taula bat hautsiko luke: eragiketa hau ezin da hemen egin
+Lo copiado no tiene comentarios	Kopiatutakoak ez du iruzkinik
+Lo copiado no tiene validación	Kopiatutakoak ez du baliozkotasunik
+Son demasiados comentarios o validaciones de una vez: pega solo las fórmulas o los valores	Iruzkin edo baliozkotasun gehiegi dira aldi berean: itsatsi formulak edo balioak soilik
+elige antes varias celdas de la tabla	hautatu lehenik taulako hainbat gelaxka
+esta tabla no tiene celdas	taula honek ez du gelaxkarik
+la tabla sería demasiado grande	taula handiegia litzateke
+no existe esa celda	gelaxka hori ez da existitzen
+la diapositiva ya tiene demasiados comentarios	diapositibak iruzkin gehiegi ditu dagoeneko
+los comentarios de esta diapositiva son conversaciones de PowerPoint: aquí solo se pueden leer	diapositiba honetako iruzkinak PowerPoint-eko elkarrizketak dira: hemen irakurri soilik egin daitezke
+ese recorte no vale	mozketa horrek ez du balio
+esto no se puede cambiar en lo elegido	hau ezin da aldatu hautatutakoan
+elige antes una forma con texto	hautatu lehenik testua duen forma bat
+el vídeo y el sonido ya usan el clic para reproducirse	bideoak eta soinuak lehendik erabiltzen dute klika erreproduzitzeko
+no existe esa acción	ekintza hori ez da existitzen
+solo se admiten direcciones web y de correo	web- eta posta-helbideak soilik onartzen dira
+no es un gráfico	ez da diagrama bat
+No hay esa hoja	Ez dago halako orririk
+Para un gráfico de cotización hacen falta tres columnas (máximo, mínimo y cierre) o cuatro (apertura, máximo, mínimo y cierre)	Kotizazio-diagrama baterako hiru zutabe behar dira (maximoa, minimoa eta itxiera) edo lau (irekiera, maximoa, minimoa eta itxiera)
+Columnas y líneas	Zutabeak eta marrak
+Escribe aquí	Idatzi hemen
+aquí no cabe un campo	hemen ez da eremurik sartzen
+aquí no se puede escribir	hemen ezin da idatzi
+el documento está protegido: solo se pueden rellenar sus campos	dokumentua babestuta dago: haren eremuak soilik bete daitezke
+elige un valor de la lista	hautatu zerrendako balio bat
+en una casilla no se escribe: púlsala	kontrol-lauki batean ez da idazten: egin klik gainean
+esa opción no está en la lista	aukera hori ez dago zerrendan
+ese campo es de otro tipo	eremu hori beste mota batekoa da
+ese campo está bloqueado	eremu hori blokeatuta dago
+ese campo no se puede cambiar aquí	eremu hori ezin da hemen aldatu
+los campos antiguos se rellenan, pero no se cambian aquí	eremu zaharrak bete daitezke, baina ez dira hemen aldatzen
+no se encuentra el campo	ez da eremua aurkitzen
+ya hay un campo aquí	hemen badago lehendik eremu bat
+ese documento está vacío	dokumentu hori hutsik dago
+No hay fuentes en el documento.	Ez dago iturririk dokumentuan.
+elige una fuente	hautatu iturri bat
+esa fuente ya no está	iturri hori jada ez dago
+la fuente necesita un nombre corto	iturriak izen labur bat behar du
+no hay fuentes	ez dago iturririk
+No hay títulos: usa los estilos Título 1, 2 o 3.	Ez dago izenbururik: erabili 1., 2. edo 3. izenburua estiloak.
+ahí no se puede soltar	ezin da hor jaregin
+esa selección no se puede arrastrar: córtala y pégala	hautapen hori ezin da arrastatu: ebaki eta itsatsi
+esa leyenda no tiene texto	epigrafe horrek ez du testurik
+ese párrafo está vacío	paragrafo hori hutsik dago
+ese párrafo no tiene número	paragrafo horrek ez du zenbakirik
+eso a lo que apunta la referencia ya no está	erreferentziak adierazten duena jada ez dago
+el documento ha cambiado mientras se leía el otro: repítelo	dokumentua aldatu egin da bestea irakurri bitartean: errepikatu
+esas columnas no caben en la página	zutabe horiek ez dira orrian sartzen
+esto va en el texto del documento	hau dokumentuaren testuan doa
+la selección pasa de una sección a otra	hautapena sekzio batetik bestera pasatzen da
+la tabla ya tiene todas las columnas que caben	taulak baditu dagoeneko sartzen diren zutabe guztiak
+Las fuentes bibliográficas que no se citan no se guardan en ODT.	Aipatzen ez diren iturri bibliografikoak ez dira ODTn gordetzen.
+una forma no se encontró	forma bat ez da aurkitu
+el documento tiene demasiadas formas: no se ven todas	dokumentuak forma gehiegi ditu: ez dira guztiak ikusten
+El libro de Excel está dañado.	Excel lan-liburua hondatuta dago.
+No es un libro binario de Excel.	Ez da Excel lan-liburu bitar bat.
+las tablas con formato quedan como celdas normales	formatua duten taulak gelaxka normal gisa geratzen dira
+las tablas dinámicas quedan como celdas normales	taula dinamikoak gelaxka normal gisa geratzen dira
+esa curva no vale	kurba horrek ez du balio
+esa forma no se puede convertir en curva	forma hori ezin da kurba bihurtu
+hacen falta dos formas o más	bi forma edo gehiago behar dira
+la forma no tiene contorno	formak ez du ingeradarik
+no queda nada: las formas tienen que ser cerradas y tocarse	ez da ezer geratzen: formek itxiak izan behar dute eta elkar ukitu behar dute
+solo se pueden combinar formas, no imágenes, tablas ni grupos	formak soilik konbina daitezke, ez irudiak, taulak edo taldeak
+esas formas tienen demasiados puntos	forma horiek puntu gehiegi dituzte
+el patrón está dañado	maisua hondatuta dago
+es demasiado para traerlo aquí	gehiegi da hona ekartzeko
+hace falta un nombre	izen bat behar da
+hay diapositivas que lo usan: dales antes otro diseño	diapositiba batzuek erabiltzen dute: eman iezaiezu lehenik beste diseinu bat
+no existe ese patrón	maisu hori ez da existitzen
+no hay diapositivas que traer	ez dago ekartzeko diapositibarik
+tendría demasiadas diapositivas para editarla	diapositiba gehiegi izango lituzke editatzeko
+tiene que quedar al menos uno	gutxienez bat geratu behar da
+esa forma no puede tener puntos de adhesión	forma horrek ezin du itsaste-punturik izan
+esa forma ya tiene demasiados puntos de adhesión	forma horrek itsaste-puntu gehiegi ditu dagoeneko
+no caben más guías	ez da gida gehiago sartzen
+esas diapositivas no tienen título	diapositiba horiek ez dute titulurik
+la diapositiva es demasiado pequeña	diapositiba txikiegia da
+no hay imágenes	ez dago irudirik
+alguna hoja de gráfico no se pudo leer	diagrama-orriren bat ezin izan da irakurri
+alguna validación de datos no se traduce	datuen baliozkotasunen bat ez da bihurtzen
+algún formato condicional no se traduce	baldintzapeko formaturen bat ez da bihurtzen
+algún gráfico no se pudo leer	diagramaren bat ezin izan da irakurri
+algunas barras de error de los gráficos no se traducen	diagrametako errore-barra batzuk ez dira bihurtzen
+hay demasiadas imágenes: algunas no se ven	irudi gehiegi daude: batzuk ez dira ikusten
+los controles no se traducen	kontrolak ez dira bihurtzen
+El archivo de texto es demasiado grande para abrirlo aquí.	Testu-fitxategia handiegia da hemen irekitzeko.
+la numeración de las listas pasa a ser de números	zerrenden zenbakitzea zenbaki soil bihurtzen da
+las celdas combinadas y las tablas dentro de otras quedan separadas	gelaxka batuak eta beste taula batzuen barruko taulak bereizita geratzen dira
+las imágenes, los dibujos y las ecuaciones no se guardan en este formato	irudiak, marrazkiak eta ekuazioak ez dira formatu honetan gordetzen
+las notas quedan como texto al final y los comentarios no se guardan	oharrak testu gisa geratzen dira amaieran eta iruzkinak ez dira gordetzen
+los colores y otros formatos del texto no se guardan	testuaren koloreak eta beste formatu batzuk ez dira gordetzen
+los encabezados, los pies y los saltos de página no se guardan	goiburuak, oinak eta orri-jauziak ez dira gordetzen
+tiene caracteres que no existen en la codificación que tenía: se guarda en UTF-8	lehengo kodeketan existitzen ez diren karaktereak ditu: UTF-8 gisa gordetzen da
+un archivo de texto solo guarda el texto, sin formato ni tablas	testu-fitxategi batek testua soilik gordetzen du, formaturik eta taularik gabe
+Al guardar esta página web, las listas y los títulos de dentro de las tablas quedan como texto.	Web orri hau gordetzean, taulen barruko zerrendak eta izenburuak testu gisa geratzen dira.
+Al guardar esta página web, sus elementos pierden las clases, los identificadores y los estilos propios.	Web orri hau gordetzean, haren elementuek klaseak, identifikatzaileak eta estilo propioak galtzen dituzte.
+El filtro que una tabla dinámica pone a su origen no se conserva al guardar.	Taula dinamiko batek bere iturburuari jartzen dion iragazkia ez da mantentzen gordetzean.
+El origen de una tabla dinámica ya no existe: se ve como datos normales y no se conserva al guardar.	Taula dinamiko baten iturburua jada ez da existitzen: datu normal gisa ikusten da eta ez da mantentzen gordetzean.
+Hay demasiadas tablas dinámicas: algunas se ven como datos normales y no se conservan al guardar.	Taula dinamiko gehiegi daude: batzuk datu normal gisa ikusten dira eta ez dira mantentzen gordetzean.
+Los grupos de una tabla dinámica no se entienden: se ve como datos normales y no se conserva al guardar.	Ez dira taula dinamiko baten taldeak ulertzen: datu normal gisa ikusten da eta ez da mantentzen gordetzean.
+Una tabla dinámica no se entiende: se ve como datos normales y no se conserva al guardar.	Ez da taula dinamiko bat ulertzen: datu normal gisa ikusten da eta ez da mantentzen gordetzean.
+Una tabla dinámica toma sus datos de fuera del libro: se ve como datos normales y no se conserva al guardar.	Taula dinamiko batek datuak lan-liburutik kanpotik hartzen ditu: datu normal gisa ikusten da eta ez da mantentzen gordetzean.
+Una tabla dinámica usa un campo que ya no está en su origen: se ve como datos normales y no se conserva al guardar.	Taula dinamiko batek iturburuan jada ez dagoen eremu bat erabiltzen du: datu normal gisa ikusten da eta ez da mantentzen gordetzean.
+Una tabla dinámica usa una función que Excel no tiene (como la mediana): al guardar queda como suma.	Taula dinamiko batek Excel-ek ez duen funtzio bat erabiltzen du (mediana, adibidez): gordetzean batura gisa geratzen da.
+El origen de una tabla dinámica ya no existe: en ODS se guarda como datos normales.	Taula dinamiko baten iturburua jada ez da existitzen: ODSn datu normal gisa gordetzen da.
+Los campos calculados de una tabla dinámica no se guardan en ODS.	Taula dinamiko baten eremu kalkulatuak ez dira ODSn gordetzen.
+Los filtros por etiqueta o por valor de una tabla dinámica no se guardan en ODS.	Taula dinamiko baten etiketa- edo balio-iragazkiak ez dira ODSn gordetzen.
+Una tabla dinámica enseña sus valores de una forma que ODS no tiene: se guardan tal cual.	Taula dinamiko batek ODSk ez duen modu batean erakusten ditu balioak: dauden bezala gordetzen dira.
+Una tabla dinámica está dañada: en ODS se guarda como datos normales.	Taula dinamiko bat hondatuta dago: ODSn datu normal gisa gordetzen da.
+Una tabla dinámica toma sus datos de fuera del libro: en ODS se guarda como datos normales.	Taula dinamiko batek datuak lan-liburutik kanpotik hartzen ditu: ODSn datu normal gisa gordetzen da.
+Alguna forma de dibujo no se guarda en ODT.	Marrazki-formaren bat ez da ODTn gordetzen.
+Alguna forma de un grupo no se guarda en ODT.	Talde bateko formaren bat ez da ODTn gordetzen.
+Alguna forma de dibujo no se ve.	Marrazki-formaren bat ez da ikusten.
+El documento tiene demasiadas formas: algunas no se ven.	Dokumentuak forma gehiegi ditu: batzuk ez dira ikusten.
+Algún dibujo de LibreOffice no se ve.	LibreOffice-ren marrazkiren bat ez da ikusten.
+Hay operaciones múltiples que no se pueden traducir: se queda su último valor.	Bihurtu ezin diren eragiketa anizkoitzak daude: haien azken balioa geratzen da.
+Los grupos de formas de Excel no se guardan en ODS.	Excel-en forma-taldeak ez dira ODSn gordetzen.
+El número de intervalos va de 1 a 1000	Tarte kopurua 1 eta 1000 artekoa da
+El periodo va de 2 a la cantidad de números	Periodoa 2 eta zenbaki kopuruaren artekoa da
+Hacen falta al menos dos columnas con varios números	Gutxienez hainbat zenbaki dituzten bi zutabe behar dira
+Hacen falta al menos dos filas y dos columnas con números	Gutxienez zenbakiak dituzten bi errenkada eta bi zutabe behar dira
+Hacen falta al menos dos números en cada columna	Gutxienez bi zenbaki behar dira zutabe bakoitzean
+Hacen falta más filas con datos que variables	Aldagaiak baino datu-errenkada gehiago behar dira
+Los datos no varían: no hay nada que comparar	Datuak ez dira aldatzen: ez dago ezer alderatzeko
+No hay números en esas celdas	Ez dago zenbakirik gelaxka horietan
+Un CSV solo tiene una hoja: guárdalo como Excel u ODS	CSV batek orri bakarra du: gorde Excel edo ODS gisa
+«{}» no varía o depende de las otras variables	“{}” ez da aldatzen edo beste aldagaien mende dago
+Añade al menos un rango de datos	Gehitu gutxienez datu-barruti bat
+Desviación estándar de la población	Populazioaren desbideratze estandarra
+El resultado no cabe en la hoja	Emaitza ez da orrian sartzen
+El resultado taparía los datos: elige otro sitio	Emaitzak datuak estaliko lituzke: aukeratu beste leku bat
+En {} solo hay títulos	Hemen izenburuak soilik daude: {}
+Hay demasiadas celdas con el mismo título para enlazarlas	Izenburu bera duten gelaxka gehiegi daude estekatzeko
+No hay datos que consolidar	Ez dago kontsolidatzeko daturik
+Son demasiadas celdas para consolidar	Gelaxka gehiegi dira kontsolidatzeko
+Varianza de la población	Populazioaren bariantza
+Ahí ya hay una fórmula matricial u otras operaciones múltiples	Hor badago lehendik matrize-formula bat edo beste eragiketa anizkoitz batzuk
+Elige también la fila y la columna con los valores y las fórmulas	Hautatu balioak eta formulak dituzten errenkada eta zutabea ere
+Indica al menos una celda de entrada	Adierazi gutxienez sarrerako gelaxka bat
+La fórmula tiene que estar en la esquina de arriba a la izquierda	Formulak goiko ezkerreko izkinan egon behar du
+Las celdas de entrada tienen que estar fuera de la tabla	Sarrerako gelaxkek taulatik kanpo egon behar dute
+Las celdas de entrada tienen que tener valores, no fórmulas	Sarrerako gelaxkek balioak izan behar dituzte, ez formulak
+Las dos celdas de entrada no pueden ser la misma	Sarrerako bi gelaxkak ezin dira gelaxka bera izan
+Las fórmulas tienen que estar en la primera columna	Formulek lehen zutabean egon behar dute
+Las fórmulas tienen que estar en la primera fila	Formulek lehen errenkadan egon behar dute
+No hay operaciones múltiples en esas celdas	Ez dago eragiketa anizkoitzik gelaxka horietan
+Un CSV no guarda operaciones múltiples: guárdalo como Excel u ODS	CSV batek ez du eragiketa anizkoitzik gordetzen: gorde Excel edo ODS gisa
+Hay otra columna con un filtro especial (por fecha, por encima de la media…) que aquí no se sabe aplicar	Badago hemen aplikatzen ez dakigun iragazki berezi bat (dataren arabera, batez bestekoaren gainetik…) duen beste zutabe bat
+Debajo de los títulos de los criterios tiene que haber condiciones	Irizpideen izenburuen azpian baldintzak egon behar dira
+La copia no puede caer encima de los datos	Kopia ezin da datuen gainean jarri
+Los títulos de los criterios tienen que ser los de los datos	Irizpideen izenburuek datuenak izan behar dute
+No cabe en la hoja a partir de esa celda	Ez da orrian sartzen gelaxka horretatik aurrera
+El escenario está vacío	Agertokia hutsik dago
+Escribe un nombre para el escenario	Idatzi agertokiarentzako izen bat
+La hoja no tiene escenarios	Orriak ez du agertokirik
+Ya hay demasiados escenarios	Agertoki gehiegi daude dagoeneko
+Un escenario guarda entre 1 y {} celdas	Agertoki batek 1 eta {} gelaxka artean gordetzen ditu
+{} tiene una fórmula: un escenario guarda valores	{} gelaxkak formula bat du: agertoki batek balioak gordetzen ditu
+Eso no es una forma	Hori ez da forma bat
+Un CSV no guarda formas: guárdalo como Excel u ODS	CSV batek ez du formarik gordetzen: gorde Excel edo ODS gisa
+Ya hay demasiados objetos en la hoja	Objektu gehiegi daude dagoeneko orrian
+Con los valores de ahora la fórmula da error: empieza con otros	Uneko balioekin formulak errorea ematen du: hasi beste batzuekin
+Con números enteros el modelo tiene que ser lineal	Zenbaki osoekin ereduak lineala izan behar du
+El modelo no es lineal: elige el método no lineal	Eredua ez da lineala: aukeratu metodo ez-lineala
+Indica las celdas que pueden cambiar	Adierazi alda daitezkeen gelaxkak
+La celda objetivo tiene que tener una fórmula	Helburuko gelaxkak formula bat izan behar du
+La solución está vacía	Soluzioa hutsik dago
+Las celdas que cambian tienen que tener valores, no fórmulas	Aldatzen diren gelaxkek balioak izan behar dituzte, ez formulak
+Los dos lados de una condición tienen que tener las mismas celdas	Baldintza baten bi aldeek gelaxka kopuru bera izan behar dute
+No hay límite: el resultado puede ser tan grande como se quiera	Ez dago mugarik: emaitza nahi bezain handia izan daiteke
+No hay ningún valor que cumpla todas las condiciones	Ez dago baldintza guztiak betetzen dituen baliorik
+No se han encontrado valores que cumplan todas las condiciones	Ez da baldintza guztiak betetzen dituen baliorik aurkitu
+Se tarda demasiado en encontrar la solución	Denbora gehiegi behar da soluzioa aurkitzeko
+Solo pueden ser enteras o binarias las celdas que cambian	Aldatzen diren gelaxkak soilik izan daitezke osoak edo bitarrak
+Hay {} celdas para {} filas y {} columnas de datos	{} gelaxka daude {} datu-errenkadarako eta {} datu-zutaberako
+Los minigráficos van en una fila o en una columna de celdas	Minidiagramak gelaxka-errenkada edo gelaxka-zutabe batean doaz
+No hay minigráficos en esas celdas	Ez dago minidiagramarik gelaxka horietan
+Para una sola celda, los datos tienen que ser una fila o una columna	Gelaxka bakar baterako, datuek errenkada bat edo zutabe bat izan behar dute
+Son demasiados minigráficos	Minidiagrama gehiegi dira
+no se puede escribir	ezin da idatzi
+Un CSV solo guarda valores: guárdalo como Excel u ODS	CSV batek balioak soilik gordetzen ditu: gorde Excel edo ODS gisa
+las formas libres se ven como rectángulos	forma libreak laukizuzen gisa ikusten dira
+el grupo está girado: no se puede desagrupar	taldea biratuta dago: ezin da banandu
+el grupo está vacío	taldea hutsik dago
+el grupo tiene dentro algo que no se puede sacar	taldeak barruan atera ezin den zerbait du
+elige varios objetos con Mayús y un clic en cada uno	hautatu hainbat objektu Maius sakatuta eta bakoitzean klik eginda
+eso no es un grupo	hori ez da talde bat
+los objetos en línea con el texto no se agrupan: elige antes otro ajuste	testuarekin lerroan dauden objektuak ez dira elkartzen: aukeratu lehenik beste doikuntza bat
+los objetos tienen que estar en el mismo texto	objektuek testu berean egon behar dute
+solo se agrupan formas e imágenes	formak eta irudiak soilik elkartzen dira
+ahí hay una sección oculta o protegida: muéstrala o desprotégela antes	hor ezkutuko edo babestutako sekzio bat dago: erakutsi edo kendu babesa lehenik
+aquí no se puede poner una sección	hemen ezin da sekziorik jarri
+el texto está en una sección protegida	testua babestutako sekzio batean dago
+esa sección ya no está	sekzio hori jada ez dago
+la sección necesita un nombre	sekzioak izen bat behar du
+la selección corta un índice o un campo: cógelo entero	hautapenak aurkibide edo eremu bat mozten du: hartu osorik
+la selección no está en un solo texto	hautapena ez dago testu bakar batean
+ya hay una sección con ese nombre	badago lehendik izen hori duen sekzio bat
+dentro de una sección con nombre no cabe un salto de sección: ponlo antes o después	izendun sekzio baten barruan ez da sekzio-jauzirik sartzen: jarri aurretik edo ondoren
+lo que hay en las secciones ocultas no se guarda	ezkutuko sekzioetan dagoena ez da gordetzen
+La contraseña de las secciones protegidas no se conserva.	Babestutako sekzioen pasahitza ez da mantentzen.
+Las secciones enlazadas a otro archivo se guardan con su contenido, sin el enlace.	Beste fitxategi bati estekatutako sekzioak beren edukiarekin gordetzen dira, estekarik gabe.
+Las secciones que se ocultan con una condición se quedan como están ahora.	Baldintza batekin ezkutatzen diren sekzioak orain dauden bezala geratzen dira.
+Las notas que se numeran por capítulo se cuentan por sección.	Kapituluka zenbakitzen diren oharrak sekzioka zenbatzen dira.
+no es un estilo de Fontwork	ez da Fontwork estilo bat
+esta forma no tiene texto	forma honek ez du testurik
+el PDF es demasiado grande	PDFa handiegia da
+el PDF estaba dañado y se ha leído como se ha podido	PDFa hondatuta zegoen eta ahal bezala irakurri da
+el PDF está dañado: {}	PDFa hondatuta dago: {}
+el PDF está protegido con contraseña	PDFa pasahitz bidez babestuta dago
+el PDF usa algo que no se puede leer: {}	PDFak irakurri ezin den zerbait erabiltzen du: {}
+las páginas del PDF son de distinto tamaño y se han puesto todas en el mayor	PDFaren orriak tamaina desberdinekoak dira eta guztiak handienean jarri dira
+alguna página del PDF es más grande de lo que admite un dibujo y no cabe entera	PDFaren orriren bat marrazki batek onartzen duena baino handiagoa da eta ez da osorik sartzen
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	PDFaren letra batzuk instalatutako letra-tipo batekin ikusten dira, beren letra-tipoaren ordez
+algunos degradados y tramas del PDF se convierten en colores lisos	PDFaren gradiente eta eredu batzuk kolore lau bihurtzen dira
+algunos recortes del PDF son aproximados	PDFaren mozketa batzuk gutxi gorabeherakoak dira
+no es un archivo PDF	ez da PDF fitxategi bat
+una parte del contenido del PDF no se ha podido leer	PDFaren edukiaren zati bat ezin izan da irakurri
+una página del PDF tiene demasiados objetos: se han dejado algunos fuera	PDFaren orri batek objektu gehiegi ditu: batzuk kanpoan utzi dira
+algunas imágenes del PDF no se han podido leer	PDFaren irudi batzuk ezin izan dira irakurri
+las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan	PDFaren JPEG 2000, JBIG2 eta fax-irudiak ez dira inportatzen
+falta el catálogo del documento	dokumentuaren katalogoa falta da
+no tiene páginas	ez du orririk
+un cifrado distinto del estándar	estandarra ez den zifratze bat
+el PDF es demasiado grande o complejo: se ha dejado fuera una parte	PDFa handiegia edo konplexuegia da: zati bat kanpoan utzi da
+algunas imágenes del PDF se han guardado con menos resolución para que quepan	PDFaren irudi batzuk bereizmen txikiagoarekin gorde dira, sar daitezen
+hay datos antes del principio del PDF	datuak daude PDFaren hasieraren aurretik
+la tabla de referencias cruzadas está rota	erreferentzia gurutzatuen taula hautsita dago
+no hay tabla de referencias cruzadas	ez dago erreferentzia gurutzatuen taularik
+un PDF cifrado no se puede firmar todavía	PDF zifratu bat ezin da oraindik sinatu
+firmarlo cambiaría lo que cubren las firmas anteriores	sinatzeak aurreko sinadurek hartzen dutena aldatuko luke
+Es la cabecera de una tabla: escribe un nombre de columna	Taula baten goiburua da: idatzi zutabe-izen bat
+El nombre de una tabla empieza por una letra o «_» y solo lleva letras, números, «_» y puntos	Taula baten izena letra batekin edo “_” ikurrarekin hasten da, eta letrak, zenbakiak, “_” eta puntuak soilik ditu
+El nuevo rango tiene que tocar la tabla	Barruti berriak taula ukitu behar du
+En ese rango hay otra tabla, una tabla dinámica o celdas combinadas	Barruti horretan beste taula bat, taula dinamiko bat edo gelaxka batuak daude
+Esa columna está fuera de la tabla	Zutabe hori taulatik kanpo dago
+Esa columna no es de la tabla	Zutabe hori ez da taulakoa
+Esa tabla ya no existe	Taula hori jada ez da existitzen
+Esas celdas ya son parte de una tabla	Gelaxka horiek taula baten zati dira dagoeneko
+Ese estilo de tabla no existe	Taula-estilo hori ez da existitzen
+Ese filtro no se sabe aplicar a una tabla	Ez dakigu iragazki hori taula bati aplikatzen
+Hay otra columna con un filtro especial que aquí no se sabe aplicar	Badago hemen aplikatzen ez dakigun iragazki berezi bat duen beste zutabe bat
+La fila de títulos de la tabla tiene que seguir en su sitio	Taularen izenburuen errenkadak bere lekuan jarraitu behar du
+La tabla necesita su fila de títulos y al menos una de datos	Taulak izenburuen errenkada eta gutxienez datu-errenkada bat behar ditu
+La tabla no cabe en la hoja	Taula ez da orrian sartzen
+La tabla no tiene botones de filtro	Taulak ez du iragazki-botoirik
+No cabe una fila más en la hoja	Ez da beste errenkadarik sartzen orrian
+Un CSV no guarda tablas: guárdalo como Excel u ODS	CSV batek ez du taularik gordetzen: gorde Excel edo ODS gisa
+Una tabla no puede estar encima de una tabla dinámica	Taula bat ezin da taula dinamiko baten gainean egon
+Una tabla no puede tener celdas combinadas: sepáralas antes	Taula batek ezin du gelaxka baturik izan: zatitu lehenik
+Una tabla no puede tener fórmulas matriciales de varias celdas	Taula batek ezin du hainbat gelaxkatako matrize-formularik izan
+Ya hay una tabla o un nombre que se llama así	Badago lehendik izen hori duen taula edo izen bat
+La tabla dinámica no tiene ningún valor que dibujar	Taula dinamikoak ez du marrazteko baliorik
+La tabla dinámica no tiene nombre	Taula dinamikoak ez du izenik
+El factor va de 0 a 1	Faktorea 0 eta 1 artekoa da
+El periodo va de 1 a la cantidad de filas	Periodoa 1 eta errenkada kopuruaren artekoa da
+Estadístico z	z estatistikoa
+Ji cuadrado crítico al 5 %	Khi karratu kritikoa % 5ean
+La muestra tiene que ser más pequeña que los datos	Laginak datuak baino txikiagoa izan behar du
+Los recuentos no pueden ser negativos, y cada fila y columna necesita alguno	Zenbaketak ezin dira negatiboak izan, eta errenkada eta zutabe bakoitzak baten bat behar du
+Prueba ji cuadrado de independencia	Khi karratuaren independentzia-proba
+Prueba z de dos medias	Bi batez bestekoren z proba
+z crítico de dos colas al 5 %	Bi buztaneko z kritikoa % 5ean
+z crítico de una cola al 5 %	Buztan bakarreko z kritikoa % 5ean
+El número de la primera página va de 1 a 9999	Lehen orriaren zenbakia 1 eta 9999 artekoa da
+Hay celdas con letras de varios formatos: no se cambian aquí	Hainbat formatutako letrak dituzten gelaxkak daude: ez dira hemen aldatzen
+Hay fórmulas que no se han podido calcular	Kalkulatu ezin izan diren formulak daude
+La hoja no tiene comentarios	Orriak ez du iruzkinik
+No hay títulos que sirvan de nombre	Ez dago izen gisa balio duen izenbururik
+Selecciona los datos junto con sus títulos	Hautatu datuak beren izenburuekin batera
+Son demasiados comentarios de una vez	Iruzkin gehiegi dira aldi berean
+Son demasiados nombres de una vez	Izen gehiegi dira aldi berean
+Esa hoja no se ha podido leer entera	Orri hori ezin izan da osorik irakurri
+Los dos libros cuentan las fechas desde días distintos: no se pueden juntar	Bi lan-liburuek egun desberdinetatik zenbatzen dituzte datak: ezin dira elkartu
+La hoja tiene una tabla dinámica: no se puede duplicar	Orriak taula dinamiko bat du: ezin da bikoiztu
+las celdas elegidas no forman un rectángulo	hautatutako gelaxkek ez dute laukizuzen bat osatzen
+lo copiado tiene más columnas de las que quedan en la tabla	kopiatutakoak taulan geratzen direnak baino zutabe gehiago ditu
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	testu-lerroan dagoen objektu batek ez ditu besteak estaltzen: aldatu lehenik haren doikuntza
+ahí cambia la sección: no se puede mover al otro lado	hor sekzioa aldatzen da: ezin da beste aldera eraman
+elige los párrafos que quieres ordenar	hautatu ordenatu nahi dituzun paragrafoak
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	hautatu jarraian dauden paragrafoak, gelaxka edo koadro batetik irten gabe
+elige solo párrafos, sin tablas	hautatu paragrafoak soilik, taularik gabe
+tras una tabla tiene que quedar un párrafo	taula baten ondoren paragrafo bat geratu behar da
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Hasi zerrenda bat “- ” edo “1. ” idatzita, eta marraztu marra bat “---” idatzita
+esta forma no tiene puntos de ajuste	forma honek ez du doikuntza-punturik
+Ese gráfico ya no existe	Diagrama hori jada ez da existitzen
+Ese tipo de gráfico no vale para una tabla dinámica	Diagrama mota horrek ez du balio taula dinamiko baterako
+objeto no compatible no visible	objektu bateraezina ez da ikusten
+Esa segmentación filtra algo que aquí no se conoce	Datu-zatitzaile horrek hemen ezagutzen ez den zerbait iragazten du
+Esa segmentación ya no existe	Datu-zatitzaile hori jada ez da existitzen
+Esa tabla dinámica ya no existe	Taula dinamiko hori jada ez da existitzen
+Ese valor ya no está	Balio hori jada ez dago
+Hay demasiados valores distintos para elegir varios	Balio desberdin gehiegi daude hainbat hautatzeko
+La tabla de esa segmentación ya no existe	Datu-zatitzaile horren taula jada ez da existitzen
+La tabla dinámica de esa segmentación ya no existe	Datu-zatitzaile horren taula dinamikoa jada ez da existitzen
+La tabla dinámica ya no tiene ese campo	Taula dinamikoak jada ez du eremu hori
+La tabla necesita su fila de encabezado para filtrarse	Taulak goiburu-errenkada behar du iragazteko
+Un CSV no guarda segmentaciones: guárdalo como Excel	CSV batek ez du datu-zatitzailerik gordetzen: gorde Excel gisa
+La primera fila de la tabla tiene que seguir en su sitio	Taularen lehen errenkadak bere lekuan jarraitu behar du
+La tabla tiene un filtro que aquí no se sabe mover: quítalo antes	Taulak hemen mugitzen ez dakigun iragazki bat du: kendu lehenik
+el número va de 0 a 9999	zenbakia 0 eta 9999 artekoa da
+Número total de diapositivas	Diapositiba kopurua guztira
+eso no es un archivo	hori ez da fitxategi bat
+las formas de un grupo no se animan por separado	talde bateko formak ez dira bereiz animatzen
+la forma tiene texto: quítalo antes de dividirla	formak testua du: kendu zatitu aurretik
+no hay nada que dividir: elige una línea o una forma con varios lados	ez dago ezer zatitzeko: hautatu marra bat edo hainbat alde dituen forma bat
+elige dos líneas abiertas o más	hautatu bi marra ireki edo gehiago
+elige otro objeto	hautatu beste objektu bat
+ese cambio ya no está	aldaketa hori jada ez dago
+aquí no hay ningún enlace	hemen ez dago estekarik
+escribe el texto del enlace	idatzi estekaren testua
+este aviso no se arregla solo	abisu hau ez da automatikoki konpontzen
+ese idioma no vale	hizkuntza horrek ez du balio
+La alineación vertical de la página no se guarda en RTF.	Orriaren lerrokatze bertikala ez da RTFn gordetzen.
+Las formas de dibujo no se guardan en RTF.	Marrazki-formak ez dira RTFn gordetzen.
+Algún gráfico no se pudo guardar en RTF.	Diagramaren bat ezin izan da RTFn gorde.
+Los diagramas SmartArt no se guardan en RTF.	SmartArt diagramak ez dira RTFn gordetzen.
+El formato de los campos de combinación no se guarda en RTF.	Konbinazio-eremuen formatua ez da RTFn gordetzen.
+Alguna forma de dibujo no se guarda en RTF.	Marrazki-formaren bat ez da RTFn gordetzen.
+Alguna forma de un grupo no se guarda en RTF.	Talde bateko formaren bat ez da RTFn gordetzen.
+Los gráficos se guardan en RTF como imagen.	Diagramak irudi gisa gordetzen dira RTFn.
+Las secciones ocultas se guardan en RTF como texto oculto.	Ezkutuko sekzioak ezkutuko testu gisa gordetzen dira RTFn.
+Las secciones con nombre no se guardan en RTF, solo su contenido.	Izendun sekzioak ez dira RTFn gordetzen, haien edukia soilik.
+Los controles de contenido se guardan en RTF como campos de formulario.	Eduki-kontrolak formulario-eremu gisa gordetzen dira RTFn.
+El origen de datos de la combinación de correspondencia no se guarda en RTF.	Postaren konbinazioaren datu-iturburua ez da RTFn gordetzen.
+Las fuentes bibliográficas no se guardan en RTF, solo sus citas.	Iturri bibliografikoak ez dira RTFn gordetzen, haien aipamenak soilik.
+El texto curvado se guarda en RTF como texto corriente.	Testu kurbatua testu arrunt gisa gordetzen da RTFn.
+Algún objeto de un grupo no se guarda en RTF.	Talde bateko objekturen bat ez da RTFn gordetzen.
+Algún degradado se simplifica en RTF.	Gradienteren bat sinplifikatu egiten da RTFn.
+Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Formen irudi- edo eredu-betegarriak ez dira RTFn gordetzen.
+Alguna imagen no se pudo guardar en RTF.	Irudiren bat ezin izan da RTFn gorde.
+ese archivo no tiene estilos	fitxategi horrek ez du estilorik
+ese archivo usa una variante de formato que aquí no se lee	fitxategi horrek hemen irakurtzen ez den formatu-aldaera bat erabiltzen du
+esos estilos ya están en el documento	estilo horiek dokumentuan daude dagoeneko
+la tabla no cabe en una diapositiva	taula ez da diapositiba batean sartzen
+las fórmulas se guardan como valores	formulak balio gisa gordetzen dira
+los formatos y los gráficos no se guardan	formatuak eta diagramak ez dira gordetzen
+un CSV solo guarda una hoja	CSV batek orri bakarra gordetzen du
+no hay nada que borrar	ez dago ezer ezabatzeko
+un CSV solo guarda valores: guárdalo como libro (.xlsx)	CSV batek balioak soilik gordetzen ditu: gorde kalkulu-liburu gisa (.xlsx)
+Debajo de la lista hay otras cosas: no cabe otro registro	Zerrendaren azpian beste gauza batzuk daude: ez da beste erregistrorik sartzen
+la fila ya no está	errenkada ez dago jada
+ese texto no está en el documento	testu hori ez dago dokumentuan
+selecciona lo que hay que censurar	hautatu zentsuratu beharrekoa
+no hay nada marcado para censurar	ez dago ezer zentsuratzeko markatuta
+escribe el texto que hay que censurar	idatzi zentsuratu beharreko testua

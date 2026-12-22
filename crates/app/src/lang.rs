@@ -8,7 +8,7 @@
 //! names and what the user types are drawn with the `raw_` helpers instead.
 //! Strings built with `format!` use `trf!`, which looks up the template.
 //!
-//! Choice, first match wins: `RUSTYOFFICE_LANG=es|en|fr|de|it|pt|pt-BR|ca`, the
+//! Choice, first match wins: `RUSTYOFFICE_LANG=es|en|fr|de|it|pt|pt-BR|ca|gl|eu|nl|pl`, the
 //! `idioma_interfaz` key of the preferences file (`$XDG_CONFIG_HOME/rustyoffice/ajustes`),
 //! the first system language RustyOffice has (LANGUAGE, LC_ALL, LC_MESSAGES, LANG on Unix;
 //! the user's interface languages on Windows; AppleLanguages on macOS), English otherwise.
@@ -29,9 +29,13 @@ pub enum Lang {
     Pt,
     PtBr,
     Ca,
+    Gl,
+    Eu,
+    Nl,
+    Pl,
 }
 impl Lang {
-    pub const ALL: [Lang; 8] = [Lang::Es, Lang::En, Lang::Fr, Lang::De, Lang::It, Lang::Pt, Lang::PtBr, Lang::Ca];
+    pub const ALL: [Lang; 12] = [Lang::Es, Lang::En, Lang::Fr, Lang::De, Lang::It, Lang::Pt, Lang::PtBr, Lang::Ca, Lang::Gl, Lang::Eu, Lang::Nl, Lang::Pl];
     /// As the preferences file and `RUSTYOFFICE_LANG` write it; also the table's file name.
     pub fn code(self) -> &'static str {
         match self {
@@ -43,6 +47,10 @@ impl Lang {
             Lang::Pt => "pt",
             Lang::PtBr => "pt-BR",
             Lang::Ca => "ca",
+            Lang::Gl => "gl",
+            Lang::Eu => "eu",
+            Lang::Nl => "nl",
+            Lang::Pl => "pl",
         }
     }
     /// Its own name, as language lists show it whatever the interface language.
@@ -56,6 +64,10 @@ impl Lang {
             Lang::Pt => "Português (Portugal)",
             Lang::PtBr => "Português (Brasil)",
             Lang::Ca => "Català",
+            Lang::Gl => "Galego",
+            Lang::Eu => "Euskara",
+            Lang::Nl => "Nederlands",
+            Lang::Pl => "Polski",
         }
     }
     fn byte(self) -> u8 {
@@ -99,6 +111,24 @@ pub fn english() -> bool {
     lang() != Lang::Es
 }
 
+/// The interface language as the spreadsheet engine names it: for the function help.
+pub fn engine_language() -> ooxml::regional::Language {
+    use ooxml::regional::Language;
+    match lang() {
+        Lang::Es => Language::Es,
+        Lang::En => Language::En,
+        Lang::Fr => Language::Fr,
+        Lang::De => Language::De,
+        Lang::It => Language::It,
+        Lang::Pt => Language::Pt,
+        Lang::PtBr => Language::PtBr,
+        Lang::Ca => Language::Ca,
+        // No function help of their own: the one their locale's formulas use.
+        Lang::Gl | Lang::Eu => Language::Es,
+        Lang::Nl | Lang::Pl => Language::En,
+    }
+}
+
 /// Forces a language (the settings choice, or a test on its own thread).
 #[allow(dead_code)]
 pub fn set_global(i: Lang) {
@@ -134,6 +164,10 @@ fn supported(s: &str) -> Option<Lang> {
         "pt" | "por" => Lang::Pt,
         // Valencian (`ca-ES-valencia`, `va`) reads the Catalan interface.
         "ca" | "cat" | "va" => Lang::Ca,
+        "gl" | "glg" => Lang::Gl,
+        "eu" | "eus" | "baq" => Lang::Eu,
+        "nl" | "nld" | "dut" => Lang::Nl,
+        "pl" | "pol" => Lang::Pl,
         _ => return None,
     })
 }
@@ -575,8 +609,8 @@ mod tests {
         assert_eq!(code("pt-BR"), Some(Lang::PtBr));
         assert_eq!(code("ca_ES@valencia"), Some(Lang::Ca));
         assert_eq!(code("ca-ES-valencia"), Some(Lang::Ca));
-        assert_eq!(code("gl_ES"), Some(Lang::En));
-        assert_eq!((supported("gl_ES"), supported("ja")), (None, None));
+        assert_eq!((code("gl_ES"), code("eu_ES.UTF-8"), code("nl_BE"), code("pl")), (Some(Lang::Gl), Some(Lang::Eu), Some(Lang::Nl), Some(Lang::Pl)));
+        assert_eq!((code("ast_ES"), supported("ast_ES"), supported("ja")), (Some(Lang::En), None, None));
         assert_eq!(code(""), None);
         for l in Lang::ALL {
             assert_eq!(code(l.code()), Some(l));
@@ -609,6 +643,10 @@ mod tests {
         case(Lang::PtBr, "Archivo ▾", "Arquivo ▾");
         case(Lang::PtBr, "Datos ▾", "Dados ▾");
         case(Lang::Ca, "Ayuda ▾", "Ajuda ▾");
+        case(Lang::Gl, "Archivo ▾", "Ficheiro ▾");
+        case(Lang::Eu, "Archivo ▾", "Fitxategia ▾");
+        case(Lang::Nl, "Archivo ▾", "Bestand ▾");
+        case(Lang::Pl, "Archivo ▾", "Plik ▾");
         set_global(Lang::De);
         assert_eq!((shortcut("Ctrl+O"), shortcut("Ctrl+Mayús+S")), ("Strg+O".into(), "Strg+Umschalt+S".into()));
         set_global(Lang::Fr);
@@ -668,7 +706,7 @@ mod tests {
     /// The first table costs one inflate and one parse: well under a millisecond in release.
     #[test]
     fn table_load_cost() {
-        let t = std::time::Instant::now();
+        let t = testdir::CpuTimer::start();
         let n = table(Lang::De).len();
         let took = t.elapsed();
         eprintln!("German table: {n} entries in {took:?}");

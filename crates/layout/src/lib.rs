@@ -1,5 +1,7 @@
 //! Splits a Word document into pages. Measurements in points.
 mod art;
+mod depth;
+mod bidi_line;
 mod formula;
 mod hyphenation;
 mod pages;
@@ -10,6 +12,7 @@ mod turned;
 
 use render::{Shape, Fonts, Command};
 use document::Document;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::Arc;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -100,6 +103,8 @@ pub struct Page {
     pub tables: Vec<PageTable>,
     /// Notes referred to on the page (positions in `Document::notes`), when they are numbered by page.
     pub notes: Vec<usize>,
+    /// The number the page has, which may not be its place in the document.
+    pub number: u32,
 }
 impl Page {
     pub fn text(&self) -> String {
@@ -116,13 +121,62 @@ impl Page {
     }
 }
 
+/// The pages of a document in order, laid out already or made when they are asked for: a long
+/// one never needs all of them at once.
+pub trait PageList {
+    fn len(&self) -> usize;
+    fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+    /// Width and height, known without making the page.
+    fn size(&self, i: usize) -> Option<(f32, f32)>;
+    fn page(&self, i: usize) -> Option<std::borrow::Cow<'_, Page>>;
+    /// All of them, if they are laid out already.
+    fn ready(&self) -> Option<&[Page]> {
+        None
+    }
+    /// Pages about to be asked for, in that order: they may be made meanwhile.
+    fn go_ahead(&self, _order: Vec<usize>) {}
+}
+impl PageList for &[Page] {
+    fn len(&self) -> usize {
+        <[Page]>::len(self)
+    }
+    fn size(&self, i: usize) -> Option<(f32, f32)> {
+        self.get(i).map(|p| (p.width, p.height))
+    }
+    fn page(&self, i: usize) -> Option<std::borrow::Cow<'_, Page>> {
+        self.get(i).map(std::borrow::Cow::Borrowed)
+    }
+    fn ready(&self) -> Option<&[Page]> {
+        Some(self)
+    }
+}
+impl PageList for Vec<Page> {
+    fn len(&self) -> usize {
+        self.as_slice().len()
+    }
+    fn size(&self, i: usize) -> Option<(f32, f32)> {
+        self.get(i).map(|p| (p.width, p.height))
+    }
+    fn page(&self, i: usize) -> Option<std::borrow::Cow<'_, Page>> {
+        self.get(i).map(std::borrow::Cow::Borrowed)
+    }
+    fn ready(&self) -> Option<&[Page]> {
+        Some(self)
+    }
+}
+
 /// A table of the body on a page: its box, its column edges from the left of the box and its
 /// first paragraph, to change the widths by dragging.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PageTable {
     pub bbox: [f32; 4],
+    /// Column edges, from the side of the first column.
     pub borders: Vec<f32>,
     pub p: u32,
+    /// The first column is on the right.
+    pub rtl: bool,
 }
 /// Content with coordinates relative to its corner.
 #[derive(Clone, Debug, Default)]
@@ -209,25 +263,131 @@ pub fn layout(d: &Document, f: &mut Fonts) -> Vec<Page> {
 
 /// `advance` receives the first pages as soon as they are ready, without headers, to show something early.
 pub fn layout_with(d: &Document, f: &mut Fonts, advance: &mut dyn FnMut(Vec<Page>)) -> Vec<Page> {
-    settle(d, f, false, advance).0
+    settle(d, f, false, advance, None).0
 }
 
 /// Places from which layout can resume without starting from the beginning.
 #[derive(Default)]
 pub struct Checkpoints {
     points: Vec<pages::Checkpoint>,
+    /// The first ones, up to which the pages are laid out. The others belong to pages from before
+    /// some change.
+    fresh: usize,
+    /// Pages that are right: the later ones are from before some change.
+    valid: usize,
+    /// The furthest block changed since all of them were right.
+    touched: Option<(usize, usize)>,
     /// Marks of the notes, if they are numbered by page.
     marks: Option<Vec<String>>,
+    /// Pages of the last whole layout, and whether they say how many there are.
+    count: usize,
+    shows_total: bool,
+    /// The last change did not reach the pages that are not right, nor what `pending` gave for them.
+    apart: bool,
+}
+impl Checkpoints {
+    /// What is being made with the `Pending` from before the last change is still good, unless it
+    /// ends up being the whole document.
+    pub fn apart(&self) -> bool {
+        self.apart
+    }
+    /// The first page that is still the one from before a change, if there is one.
+    pub fn stale(&self) -> Option<usize> {
+        (self.valid != usize::MAX).then_some(self.valid)
+    }
+    /// The document has changed in a way that nothing laid out can be trusted: what there is only
+    /// serves for `preview`.
+    pub fn distrust(&mut self) {
+        (self.fresh, self.valid) = (0, 0);
+    }
+    /// What another thread needs to lay out the pages that are not right.
+    pub fn pending(&self) -> Pending {
+        Pending { from: self.fresh.checked_sub(1).map(|i| self.points[i].clone()), marks: self.marks.clone(), count: self.count, shows_total: self.shows_total }
+    }
+    /// Puts in its place what `Pending::layout` made. Nothing that matters can have changed since.
+    pub fn complete(&mut self, pages: &mut Vec<Page>, r: Rest) {
+        let Rest { from, pages: new, points: h } = r;
+        let at = from.and_then(|n| self.points[..self.fresh].iter().position(|h| h.page_list == n).zip(Some(n)));
+        let Some((i, n)) = at else {
+            (*pages, *self) = (new, h);
+            return;
+        };
+        pages.truncate(n - 1);
+        pages.extend(new);
+        self.points.truncate(i);
+        self.points.extend(h.points);
+        (self.fresh, self.valid, self.touched, self.count, self.shows_total) = (self.points.len(), usize::MAX, None, pages.len(), h.shows_total);
+    }
+}
+/// The part of a document that is still to be laid out.
+pub struct Pending {
+    from: Option<pages::Checkpoint>,
+    marks: Option<Vec<String>>,
+    count: usize,
+    shows_total: bool,
+}
+/// Pages for `Checkpoints::complete`.
+pub struct Rest {
+    /// The number of the first one; without it they are all of them.
+    from: Option<usize>,
+    pages: Vec<Page>,
+    points: Checkpoints,
+}
+impl Rest {
+    /// They are all the pages.
+    pub fn whole(&self) -> bool {
+        self.from.is_none()
+    }
+}
+impl Pending {
+    /// Nothing if `stop` was set meanwhile.
+    pub fn layout(self, d: &Document, f: &mut Fonts, stop: &AtomicBool) -> Option<Rest> {
+        if let Some(h) = self.from.filter(|_| !d.notes_by_page() || self.marks.as_ref().is_some_and(|m| m.len() == d.notes.len())) {
+            let n = h.page_list;
+            let mut m = pages::Engine::new(d, f, None);
+            (m.marks, m.stop) = (self.marks, Some(stop));
+            if let Some((pages, points, shows_total)) = m.rest(h, self.count, self.shows_total) {
+                return Some(Rest { from: Some(n), pages, points: Checkpoints { points, shows_total, ..Default::default() } });
+            }
+        }
+        let (pages, points) = settle(d, f, true, &mut |_| {}, Some(stop));
+        (!stop.load(Relaxed)).then_some(Rest { from: None, pages, points })
+    }
+}
+/// How far `relayout_upto` got.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Relaid {
+    /// All the pages are right.
+    Whole,
+    /// Only those before `Checkpoints::stale`.
+    Cut,
+    /// Everything has to be laid out again; the pages stay as they were.
+    No,
 }
 
 /// Like `layout`, but prepares what `relayout` needs.
 pub fn layout_editable(d: &Document, f: &mut Fonts) -> (Vec<Page>, Checkpoints) {
-    settle(d, f, true, &mut |_| {})
+    settle(d, f, true, &mut |_| {}, None)
+}
+/// Like `layout_editable`, only for the first `n` pages: the others stay as they were laid out
+/// without preparing anything, and `Checkpoints::pending` gives them. Nothing if it cannot be done.
+pub fn layout_first(d: &Document, f: &mut Fonts, n: usize, pages: &mut [Page]) -> Option<Checkpoints> {
+    let count = pages.len();
+    if d.notes_by_page() || n >= count {
+        return None;
+    }
+    let (v, points, shows_total) = pages::Engine::new(d, f, None).first(n, count)?;
+    let valid = v.len();
+    if valid == 0 || points.is_empty() {
+        return None;
+    }
+    pages.iter_mut().zip(v).for_each(|(p, x)| *p = x);
+    Some(Checkpoints { fresh: points.len(), points, valid, count, shows_total, ..Default::default() })
 }
 /// The most times a document is laid out for its notes numbered by page to settle: a longer mark
 /// may move a line, and with it a note, to another page.
 const ROUNDS: usize = 4;
-fn settle(d: &Document, f: &mut Fonts, editable: bool, advance: &mut dyn FnMut(Vec<Page>)) -> (Vec<Page>, Checkpoints) {
+fn settle(d: &Document, f: &mut Fonts, editable: bool, advance: &mut dyn FnMut(Vec<Page>), stop: Option<&AtomicBool>) -> (Vec<Page>, Checkpoints) {
     // The first guess is that each page has one.
     let first = |_: &document::Note| document::number(d.note_rules[0].start, &d.note_rules[0].format);
     let mut marks: Option<Vec<String>> = d.notes_by_page().then(|| d.notes.iter().map(first).collect());
@@ -236,15 +396,21 @@ fn settle(d: &Document, f: &mut Fonts, editable: bool, advance: &mut dyn FnMut(V
     loop {
         let mut m = pages::Engine::new(d, f, total);
         m.marks = marks.clone();
-        if editable && total.is_none() {
+        m.stop = stop;
+        if editable {
             m.checkpoints = Some(vec![]);
         }
-        let (p, uses_total, points) = if round == 0 { m.all_with(advance) } else { m.all_with(&mut |_| {}) };
+        let (p, uses_total, shows_total, mut points) = if round == 0 { m.all_with(advance) } else { m.all_with(&mut |_| {}) };
         round += 1;
         let next = marks.as_ref().map(|_| d.marks_by_page(p.iter().map(|p| &p.notes[..])));
         let settled = next == marks || round >= ROUNDS;
-        if settled && (!uses_total || total.is_some()) {
-            return (p, Checkpoints { points, marks });
+        if settled && (!uses_total || total.is_some()) || stop.is_some_and(|s| s.load(Relaxed)) {
+            let count = p.len();
+            // The text says another number of pages: it cannot be continued.
+            if uses_total && total != Some(count) {
+                points.clear();
+            }
+            return (p, Checkpoints { fresh: points.len(), points, valid: usize::MAX, marks, count, shows_total, ..Default::default() });
         }
         if uses_total {
             total = Some(p.len());
@@ -254,49 +420,60 @@ fn settle(d: &Document, f: &mut Fonts, editable: bool, advance: &mut dyn FnMut(V
 }
 /// Updates the pages after changing a single body paragraph. If everything has to be laid out
 /// again it returns `false`, and the pages stay as they were.
-pub fn relayout(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: &mut [Page], h: &mut Checkpoints) -> bool {
-    resume(d, f, sec, block, p, h)
+pub fn relayout(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: &mut Vec<Page>, h: &mut Checkpoints) -> bool {
+    relayout_upto(d, f, (sec, block), 0, None, p, h) == Relaid::Whole
 }
-
-fn resume(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: &mut [Page], h: &mut Checkpoints) -> bool {
+/// Like `relayout`, after the paragraph at `block` was cut in two (Enter).
+pub fn relayout_split(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: &mut Vec<Page>, h: &mut Checkpoints) -> bool {
+    relayout_upto(d, f, (sec, block), 1, None, p, h) == Relaid::Whole
+}
+/// Like `relayout`, after the paragraph after `block` was joined to it (Backspace).
+pub fn relayout_join(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: &mut Vec<Page>, h: &mut Checkpoints) -> bool {
+    relayout_upto(d, f, (sec, block), -1, None, p, h) == Relaid::Whole
+}
+/// Updates the pages after a change in the block at `at` (section and block): only that one, cut
+/// in two (`blocks` 1) or joined to the next (-1). With `more`, at most that many pages are laid
+/// out after the one where the change ends, so that it takes the same however long the document
+/// is; the rest are done with `Checkpoints::pending` or by the next changes.
+pub fn relayout_upto(d: &Document, f: &mut Fonts, at: (usize, usize), blocks: isize, more: Option<usize>, p: &mut Vec<Page>, h: &mut Checkpoints) -> Relaid {
+    let (sec, mut block) = at;
+    h.apart = false;
+    if blocks < 0 {
+        // The milestone of a page that began with the paragraph that is gone is of no use.
+        h.fresh -= h.points[..h.fresh].iter().filter(|x| x.at(sec, block + 1)).count();
+        h.points.retain(|x| !x.at(sec, block + 1));
+    }
+    if blocks != 0 {
+        // The blocks after it moved one place, so the milestones after it are moved too before
+        // looking for one that did not change.
+        h.points.iter_mut().for_each(|x| x.translate(sec, block, blocks));
+        if let Some(t) = h.touched.as_mut().filter(|t| t.0 == sec && t.1 > block) {
+            t.1 = t.1.saturating_add_signed(blocks);
+        }
+    }
+    block += (blocks > 0) as usize;
     if d.notes_by_page() && h.marks.as_ref().is_none_or(|m| m.len() != d.notes.len()) {
-        return false;
+        return Relaid::No;
     }
     let mut m = pages::Engine::new(d, f, None);
     m.marks = h.marks.clone();
-    m.relayout(sec, block, p, &mut h.points)
-}
-
-/// Like `relayout`, after the paragraph at `block` was cut in two (Enter): the blocks after it
-/// moved one place, so the milestones after it are moved too before looking for one that
-/// did not change.
-pub fn relayout_split(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: &mut [Page], h: &mut Checkpoints) -> bool {
-    for x in &mut h.points {
-        x.translate(sec, block, 1);
-    }
-    resume(d, f, sec, block + 1, p, h)
-}
-
-/// Like `relayout`, after the paragraph after `block` was joined to it (Backspace).
-pub fn relayout_join(d: &Document, f: &mut Fonts, sec: usize, block: usize, p: &mut [Page], h: &mut Checkpoints) -> bool {
-    // The milestone of a page that began with the paragraph that is gone is of no use.
-    h.points.retain(|x| !x.at(sec, block + 1));
-    for x in &mut h.points {
-        x.translate(sec, block, -1);
-    }
-    resume(d, f, sec, block, p, h)
+    let r = m.relayout(sec, block, more, p, h);
+    h.apart &= blocks == 0;
+    r
 }
 
 /// The pages from `from` (at most `n`) laid out at once from the closest milestone, as an
 /// approximation while the whole document is laid out again in another thread.
 pub fn preview(d: &Document, f: &mut Fonts, from: usize, n: usize, h: &Checkpoints) -> Option<(usize, Vec<Page>)> {
     let mut m = pages::Engine::new(d, f, None);
-    m.marks = h.marks.clone();
+    (m.marks, m.total) = (h.marks.clone(), h.count.max(1));
     m.preview(from, n, &h.points)
 }
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_relayout;
 #[cfg(test)]
 mod layout_object_tests;
 #[cfg(test)]
@@ -307,3 +484,5 @@ mod tests_tools;
 mod tests_fidelity;
 #[cfg(test)]
 mod tests_notes;
+#[cfg(test)]
+mod tests_rtl;

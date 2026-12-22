@@ -319,34 +319,49 @@ impl Editor {
         all_items.extend((0..self.doc.comments.len()).filter(|i| self.doc.comments[*i].parent == Some(idx)));
         let v: Vec<(String, u32)> = all_items.iter().filter_map(|i| self.comment_elem(*i).ok()).map(|x| (x.0, x.1)).collect();
         self.step(sel, false, |e| {
-            for (cid, elem) in v {
-                let para = e.root(elem).find(elem).and_then(|c| c.elems().filter(|x| x.is("p")).last().and_then(|p| p.attr("paraId")));
-                for (m, what) in e.comment_marks(&cid) {
-                    // The reference takes its run along if the run holds nothing else.
-                    let r = e.root(m);
-                    let removes = match r.path(m) {
-                        Some(c) if what == "ref" && c.len() > 1 => r.at_path(&c[..c.len() - 1]).filter(|t| t.is("r") && t.elems().all(|x| matches!(x.local(), "rPr" | "commentReference"))).map_or(m, |t| t.id),
-                        _ => m,
-                    };
-                    e.change_elem(removes, None);
-                }
-                e.change_elem(elem, None);
-                if let Some(p) = para {
-                    let mut ex = None;
-                    for o in &e.others {
-                        o.tree.root.walk(&mut |x| {
-                            if x.is("commentEx") && x.attr("paraId").as_deref() == Some(p.as_str()) {
-                                ex = Some(x.id);
-                            }
-                        });
-                    }
-                    if let Some(x) = ex {
-                        e.change_elem(x, None);
-                    }
-                }
-            }
+            e.erase_comments(v);
             Ok(sel)
         })
+    }
+    /// Removes every comment of the document.
+    pub fn delete_all_comments(&mut self, sel: Selection) -> R<Selection> {
+        let v: Vec<(String, u32)> = (0..self.doc.comments.len()).filter_map(|i| self.comment_elem(i).ok()).map(|x| (x.0, x.1)).collect();
+        if v.is_empty() {
+            return Err("no hay comentarios".into());
+        }
+        self.step(sel, false, |e| {
+            e.erase_comments(v);
+            Ok(sel)
+        })
+    }
+    fn erase_comments(&mut self, v: Vec<(String, u32)>) {
+        let e = self;
+        for (cid, elem) in v {
+            let para = e.root(elem).find(elem).and_then(|c| c.elems().filter(|x| x.is("p")).last().and_then(|p| p.attr("paraId")));
+            for (m, what) in e.comment_marks(&cid) {
+                // The reference takes its run along if the run holds nothing else.
+                let r = e.root(m);
+                let removes = match r.path(m) {
+                    Some(c) if what == "ref" && c.len() > 1 => r.at_path(&c[..c.len() - 1]).filter(|t| t.is("r") && t.elems().all(|x| matches!(x.local(), "rPr" | "commentReference"))).map_or(m, |t| t.id),
+                    _ => m,
+                };
+                e.change_elem(removes, None);
+            }
+            e.change_elem(elem, None);
+            if let Some(p) = para {
+                let mut ex = None;
+                for o in &e.others {
+                    o.tree.root.walk(&mut |x| {
+                        if x.is("commentEx") && x.attr("paraId").as_deref() == Some(p.as_str()) {
+                            ex = Some(x.id);
+                        }
+                    });
+                }
+                if let Some(x) = ex {
+                    e.change_elem(x, None);
+                }
+            }
+        }
     }
     /// Comment that spans a position.
     pub fn comment_at(&self, s: TextPos) -> Option<usize> {

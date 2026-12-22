@@ -3,6 +3,10 @@ on:
   push:
     branches: [main, develop, 'feature/**', 'release/**', 'hotfix/**']
   pull_request:
+# The run in progress ends, and of those waiting only the newest stays.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
 env:
@@ -18,8 +22,9 @@ jobs:
             os: ubuntu-latest
           - name: Windows
             os: windows-latest
+          # Intel: there is often no arm64 machine free. packages.yml runs the program on both.
           - name: macOS
-            os: macos-latest
+            os: macos-15-intel
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,7 +38,7 @@ jobs:
           toolchain: stable
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test --workspace --locked
-      - run: cargo build --release --locked -p app
+      - run: cargo build --release --locked -p rustyoffice
       - name: Smoke test (help, drawing without a window, PDF)
         shell: bash
         run: |

@@ -1,4 +1,6 @@
 //! Model of a Word document with all properties already resolved. Measurements in points.
+pub mod accessibility;
+pub mod redact;
 pub mod art;
 mod styles;
 mod formulas;
@@ -11,6 +13,7 @@ pub mod compare;
 mod numbering;
 pub mod blank;
 pub mod export;
+pub mod epub;
 pub mod plain;
 pub mod rtf;
 pub mod html;
@@ -20,6 +23,8 @@ pub mod typography;
 pub mod table_formula;
 #[cfg(test)]
 mod edit_tests;
+#[cfg(test)]
+mod rtl_tests;
 #[cfg(test)]
 mod layout_tests;
 #[cfg(test)]
@@ -108,6 +113,37 @@ pub struct PropC {
     pub change: Option<Arc<Revision>>,
     /// Language for spell checking: see `lang`.
     pub lang: u16,
+    /// Seen on screen and not on paper, where it leaves its gap: the text of a placeholder.
+    pub screen_only: bool,
+    /// `w:rtl`: the run is right to left, and it takes the complex-script formatting.
+    pub rtl: bool,
+    /// Formatting of complex scripts (Arabic, Hebrew...): `w:rFonts w:cs`, `w:szCs`, `w:bCs`
+    /// and `w:iCs`. Without one, the ordinary one.
+    pub cs_font: Option<Arc<str>>,
+    pub cs_size: Option<f32>,
+    pub cs_bold: Option<bool>,
+    pub cs_italic: Option<bool>,
+}
+impl PropC {
+    /// The properties of complex-script text: those of this run with its `cs` font, size,
+    /// bold and italic, if it has any that differ.
+    pub fn complex(&self) -> Option<PropC> {
+        let font = self.cs_font.clone().filter(|f| !f.is_empty() && **f != *self.font);
+        let size = self.cs_size.filter(|t| *t != self.size);
+        let bold = self.cs_bold.filter(|b| *b != self.bold);
+        let italic = self.cs_italic.filter(|b| *b != self.italic);
+        if font.is_none() && size.is_none() && bold.is_none() && italic.is_none() {
+            return None;
+        }
+        let mut c = self.clone();
+        if let Some(f) = font {
+            c.font = f;
+        }
+        c.size = size.unwrap_or(c.size);
+        c.bold = bold.unwrap_or(c.bold);
+        c.italic = italic.unwrap_or(c.italic);
+        Some(c)
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RevisionKind {
@@ -158,6 +194,12 @@ impl Default for PropC {
             comment: None,
             change: None,
             lang: lang::UNSPECIFIED,
+            screen_only: false,
+            rtl: false,
+            cs_font: None,
+            cs_size: None,
+            cs_bold: None,
+            cs_italic: None,
         }
     }
 }
@@ -229,6 +271,9 @@ pub struct PropP {
     pub no_hyphenation: bool,
     /// `w:suppressLineNumbers`: its lines are not numbered.
     pub no_line_numbers: bool,
+    /// `w:bidi`: a right-to-left paragraph. Its indents and alignment stay logical: `left` is
+    /// the start (the right side) and `Align::Left` aligns to the start.
+    pub rtl: bool,
 }
 impl Default for PropP {
     fn default() -> Self {
@@ -254,6 +299,7 @@ impl Default for PropP {
             drop_cap: None,
             no_hyphenation: false,
             no_line_numbers: false,
+            rtl: false,
         }
     }
 }
@@ -390,6 +436,8 @@ pub struct Row {
     pub cant_split: bool,
     /// Tracked change: it goes away when it is accepted.
     pub deleted: bool,
+    /// `w:bidiVisual` of its table: the first column is on the right.
+    pub rtl: bool,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum TableWidth {
@@ -405,6 +453,8 @@ pub struct Table {
     pub indent: f32,
     pub width: TableWidth,
     pub fixed_layout: bool,
+    /// Room above and below, which only the tables of ODF have.
+    pub space: [f32; 2],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -448,6 +498,8 @@ pub struct Anchor {
     /// For `Square`: where the text goes.
     pub side: WrapSide,
     pub behind: bool,
+    /// The higher, the closer: it is drawn over those with less.
+    pub depth: u32,
     /// Top, right, bottom, left.
     pub distance: [f32; 4],
 }
@@ -458,6 +510,8 @@ pub struct Object {
     /// `None` if it goes in the line of text.
     pub anchor: Option<Anchor>,
     pub drawing: Drawing,
+    /// Alternative text, for readers that cannot see it.
+    pub alt: String,
 }
 #[derive(Clone, Debug)]
 pub enum Drawing {
@@ -478,6 +532,8 @@ pub enum Drawing {
     Washout(Box<Drawing>),
     /// Text of a shape turned a quarter, clockwise (1) or anticlockwise (-1), with the box it is in.
     Turned(Box<Drawing>, i8),
+    /// A box that is made taller if its text does not fit.
+    Grows(Box<Drawing>),
 }
 
 /// Text drawn as a shape: a watermark or WordArt.
@@ -534,10 +590,20 @@ pub struct Section {
     pub text_borders: bool,
     /// A line between the columns.
     pub column_line: bool,
+    /// Its columns go from right to left (`w:bidi`).
+    pub rtl: bool,
     /// Widths and gaps of unequal columns; empty if they are equal.
     pub column_widths: Vec<(f32, f32)>,
     pub line_numbers: Option<typography::LineNumbers>,
     pub blocks: Vec<Block>,
+}
+impl Section {
+    /// Place and width of a column inside the margins, wherever the section starts from.
+    pub fn column(&self, i: usize) -> (f32, f32) {
+        let room = self.width - self.margin[1] - self.margin[3];
+        let (x, w) = typography::column_box(&self.column_widths, self.columns, self.column_gap, room, i);
+        (if self.rtl { room - x - w } else { x }, w)
+    }
 }
 impl Default for Section {
     fn default() -> Self {
@@ -559,6 +625,7 @@ impl Default for Section {
             borders: [None; 4],
             text_borders: false,
             column_line: false,
+            rtl: false,
             column_widths: vec![],
             line_numbers: None,
             blocks: vec![],
@@ -592,6 +659,9 @@ pub struct Document {
     pub shrink_spaces: bool,
     /// Height of the line that separates the footnotes, if the document gives it an exact one.
     pub note_gap: Option<f32>,
+    /// The endnotes start a page of their own, as LibreOffice lays out its own texts (and RTF);
+    /// Word puts them right after the text.
+    pub endnotes_apart: bool,
     /// Named sections, in the order they open. Those of a header are also here.
     pub named_sections: Vec<SectionPart>,
     /// Of the footnotes and of the endnotes.
@@ -602,6 +672,8 @@ pub struct Document {
     pub hyphen_options: typography::HyphenOptions,
     /// Title, author… and file name, for the fields that show them.
     pub field_data: fields::FieldData,
+    /// Some field shows a heading of its page.
+    pub shows_headings: bool,
     /// Definitions of the lists, to write them as such in other formats.
     pub lists: Arc<Numbering>,
 }
@@ -721,7 +793,7 @@ pub fn paragraphs<'a>(b: &'a [Block], f: &mut dyn FnMut(&'a Paragraph)) {
             Drawing::Group(v) => v.iter().for_each(|x| drawing(&x.1, f)),
             Drawing::Figure { inside: Some(d), .. } => drawing(d, f),
             Drawing::Art(a) => a.inside.iter().for_each(|d| drawing(d, f)),
-            Drawing::Turned(d, _) => drawing(d, f),
+            Drawing::Turned(d, _) | Drawing::Grows(d) => drawing(d, f),
             _ => {}
         }
     }

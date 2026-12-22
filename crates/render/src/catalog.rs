@@ -54,7 +54,7 @@ impl Fontconfig {
         for d in c {
             walk(d, 0, &mut files);
         }
-        files.sort();
+        files.sort_unstable();
         files.dedup();
         for a in files {
             read(&a, &mut list);

@@ -30,7 +30,7 @@ impl DrawList {
                     f.transform(&point);
                     *c = Command::Figure(f.into());
                 }
-                Command::EndClip => {}
+                Command::EndClip | Command::ScreenOnly(_) => {}
             }
         }
         for t in &mut self.texts {
@@ -60,7 +60,8 @@ impl PageText {
     }
     /// The box of the part between two distances along its line.
     pub fn part(&self, a: f32, b: f32) -> [f32; 4] {
-        let d = (b - a).max(0.);
+        // Right to left, the start of the part is on the right.
+        let (a, d) = (a.min(b), (b - a).abs());
         match self.turn {
             0 => [self.x + a, self.y, d, self.h],
             t if t < 0 => [self.x, self.y + self.h - a - d, self.w, d],

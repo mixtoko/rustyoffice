@@ -55,7 +55,7 @@ impl Personal {
         let Some(path) = self.path.clone() else { return Ok(()) };
         // In case another window added something in the meantime.
         let mut every: Vec<String> = read(&path).into_iter().chain(self.words.iter().cloned()).collect();
-        every.sort();
+        every.sort_unstable();
         every.dedup();
         let mut text = every.join("\n");
         text.push('\n');

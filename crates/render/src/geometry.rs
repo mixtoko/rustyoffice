@@ -784,6 +784,15 @@ pub fn custom_curves(g: &Node, w: f32, h: f32) -> Vec<GeomPath> {
     custom_with(g, w, h, true)
 }
 fn custom_with(g: &Node, w: f32, h: f32, exact: bool) -> Vec<GeomPath> {
+    let v = guides(g, w, h, &|_| None);
+    paths(g, &v, w, h, exact)
+}
+/// Value of a guide or a number written in a formula.
+pub(crate) fn guide_value(v: &HashMap<String, f64>, t: &str) -> f64 {
+    t.parse::<f64>().ok().or_else(|| v.get(t).copied()).filter(|x| x.is_finite()).unwrap_or(0.)
+}
+/// Every guide of a geometry, its adjust values replaced by those `aj` gives.
+pub(crate) fn guides(g: &Node, w: f32, h: f32, aj: &dyn Fn(&str) -> Option<f64>) -> HashMap<String, f64> {
     let mut v: HashMap<String, f64> = HashMap::new();
     let (wd, hd) = (w as f64, h as f64);
     let s = wd.min(hd);
@@ -798,10 +807,16 @@ fn custom_with(g: &Node, w: f32, h: f32, exact: bool) -> Vec<GeomPath> {
         v.insert(format!("hd{n}"), hd / n as f64);
         v.insert(format!("ssd{n}"), s / n as f64);
     }
-    let val = |v: &HashMap<String, f64>, t: &str| t.parse::<f64>().ok().or_else(|| v.get(t).copied()).filter(|x| x.is_finite()).unwrap_or(0.);
+    let val = guide_value;
     for list in ["avLst", "gdLst"] {
         for d in g.child(list).into_iter().flat_map(|l| l.all_items("gd")).take(2000) {
             let (Some(n), Some(f)) = (d.attr("name"), d.attr("fmla")) else { continue };
+            if list == "avLst" {
+                if let Some(x) = aj(n).filter(|x| x.is_finite()) {
+                    v.insert(n.into(), x);
+                    continue;
+                }
+            }
             let mut t = f.split_whitespace();
             let op = t.next().unwrap_or("");
             let a: Vec<f64> = t.map(|x| val(&v, x)).collect();
@@ -829,13 +844,19 @@ fn custom_with(g: &Node, w: f32, h: f32, exact: bool) -> Vec<GeomPath> {
             v.insert(n.into(), if r.is_finite() { r } else { 0. });
         }
     }
+    v
+}
+/// The paths of a geometry with its guides already worked out.
+pub(crate) fn paths(g: &Node, v: &HashMap<String, f64>, w: f32, h: f32, exact: bool) -> Vec<GeomPath> {
+    let (wd, hd) = (w as f64, h as f64);
+    let val = guide_value;
     let mut o = vec![];
     for c in g.child("pathLst").into_iter().flat_map(|l| l.all_items("path")).take(500) {
         let dim = |k: &str, d: f64| c.num::<f64>(k).filter(|x| *x > 0.).map_or(1., |x| d / x);
         let (ex, ey) = (dim("w", wd), dim("h", hd));
         let mut p = Pen::new(exact);
         for m in &c.children {
-            let q: Vec<Point> = m.all_items("pt").map(|t| ((val(&v, t.attr("x").unwrap_or("0")) * ex) as f32, (val(&v, t.attr("y").unwrap_or("0")) * ey) as f32)).collect();
+            let q: Vec<Point> = m.all_items("pt").map(|t| ((val(v, t.attr("x").unwrap_or("0")) * ex) as f32, (val(v, t.attr("y").unwrap_or("0")) * ey) as f32)).collect();
             match (&*m.name, &q[..]) {
                 ("moveTo", [a]) => p.move_to(a.0, a.1),
                 ("lnTo", [a]) => p.line(a.0, a.1),
@@ -846,7 +867,7 @@ fn custom_with(g: &Node, w: f32, h: f32, exact: bool) -> Vec<GeomPath> {
                     p.cubic(t(o, *a), t(*b, *a), *b);
                 }
                 ("arcTo", _) => {
-                    let n = |k: &str| val(&v, m.attr(k).unwrap_or("0"));
+                    let n = |k: &str| val(v, m.attr(k).unwrap_or("0"));
                     let r = |k: &str| (n(k) / 60_000.).to_radians() as f32;
                     p.arc((n("wR") * ex) as f32, (n("hR") * ey) as f32, r("stAng"), r("swAng").clamp(-TAU, TAU));
                 }
