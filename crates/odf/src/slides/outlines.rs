@@ -36,6 +36,15 @@ pub(crate) fn from_odf(g: &Node, (w, h): (f64, f64)) -> (String, (bool, bool)) {
     let on = |k: &str| g.attr(k) == Some("true");
     (dml(&kind), (on("mirror-horizontal"), on("mirror-vertical")))
 }
+const SHADES: [(&str, f32); 4] = [("lighten", 0.4), ("lightenLess", 0.2), ("darkenLess", -0.2), ("darken", -0.4)];
+/// How much lighter or darker the `fill` of a path says it is.
+pub(super) fn shade_of(fill: &str) -> f32 {
+    SHADES.iter().find(|s| s.0 == fill).map_or(0., |s| s.1)
+}
+/// The attribute for a path with a fill of the shade `k`.
+pub(super) fn fill_of(k: f32) -> String {
+    SHADES.iter().find(|s| (s.1 - k).abs() < 0.05).map_or(String::new(), |s| format!(" fill=\"{}\"", s.0))
+}
 /// `a:custGeom` of the points of a polygon.
 pub(crate) fn from_points(points: &str, view: &str, closed: bool) -> Option<String> {
     let v: Vec<f64> = view.split_whitespace().filter_map(|x| x.parse().ok()).collect();
@@ -49,5 +58,5 @@ pub(crate) fn from_points(points: &str, view: &str, closed: bool) -> Option<Stri
     if closed {
         cmds.push(Cmd::Z);
     }
-    (cmds.len() > 1).then(|| dml(&Kind::Custom(vec![Path { w: w.max(1.), h: h.max(1.), cmds, fill: closed, line: true }])))
+    (cmds.len() > 1).then(|| dml(&Kind::Custom(vec![Path { w: w.max(1.), h: h.max(1.), cmds, fill: closed, line: true, shade: 0. }])))
 }

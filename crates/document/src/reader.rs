@@ -94,6 +94,7 @@ struct DocReader<'a> {
     images: Images,
     warnings: BTreeSet<String>,
     depth: usize,
+    diagrams: ooxml::smartart::Budget,
     in_note: bool,
     /// Inside deleted text: only field boundaries count.
     deleted: bool,
@@ -739,7 +740,7 @@ impl DocReader<'_> {
                 let d = match &*s.name {
                     "wsp" | "sp" => self.shape(s),
                     "pic" => self.pic(s),
-                    "graphicFrame" => self.chart(s),
+                    "graphicFrame" => self.chart(s, (bbox[2], bbox[3])),
                     _ => self.group(s, bbox[2], bbox[3]),
                 };
                 v.push((bbox, d));
@@ -749,7 +750,24 @@ impl DocReader<'_> {
         Drawing::Group(v)
     }
 
-    fn chart(&mut self, n: &Node) -> Drawing {
+    fn smartart(&mut self, ids: &Node, (w, h): (f32, f32)) -> Option<Drawing> {
+        let rels = &self.rels;
+        let q = &mut self.q;
+        let a = ooxml::smartart::read(ids, &mut self.diagrams, &mut |p| q.part(p).ok(), &|i| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone()), (w, h))?;
+        let group = Node::read(ooxml::smartart::to_word(&a.tree, &self.e.theme, (w, h)).as_bytes()).ok()?;
+        // Its pictures are those of its own part.
+        let own = a.part.map(|p| self.q.relationships(&p));
+        let before = own.map(|r| std::mem::replace(&mut self.rels, r));
+        let d = self.group(&group, w, h);
+        if let Some(r) = before {
+            self.rels = r;
+        }
+        Some(d)
+    }
+    fn chart(&mut self, n: &Node, size: (f32, f32)) -> Drawing {
+        if let Some(d) = n.find("relIds").and_then(|r| self.smartart(r, size)) {
+            return d;
+        }
         let r = n.find("chart").and_then(|c| c.rel("id")).and_then(|i| self.rels.get(i)).map(|r| r.target.clone());
         match r.and_then(|r| self.q.xml(&r).ok()) {
             Some(x) => {
@@ -781,7 +799,7 @@ impl DocReader<'_> {
         } else if let Some(s) = g.child("wgp") {
             self.group(s, w, h)
         } else {
-            self.chart(g)
+            self.chart(g, (w, h))
         };
         let anchor = anchored.then(|| {
             let pos = |k: &str, d: RelativeTo| {
@@ -1520,6 +1538,7 @@ impl Document {
             images: std::mem::take(images),
             warnings,
             depth: 0,
+            diagrams: Default::default(),
             in_note: false,
             deleted: false,
             fonts: vec![],

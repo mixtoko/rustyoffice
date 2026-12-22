@@ -247,3 +247,11 @@ fn lists_of_libreoffice_keep_their_size_and_indent() {
     let v: Vec<_> = v.iter().map(|x| (x.0.as_str(), x.1, x.2)).collect();
     assert_eq!(v[..5], [("ab", 35., 10.), ("c", 15., 10.), ("d", 71., 10.), ("e", 0., 12.), ("f", 0., 15.)]);
 }
+
+#[test]
+fn page_borders_from_the_text_or_the_paper() {
+    for (option, from) in [("", "text"), ("\\pgbrdropt32", "page")] {
+        let x = xml(&format!(r"{{\rtf1\sectd{option}\pgbrdrt\brdrs\brdrw20\brsp480 a\par}}"));
+        assert!(x.contains(&format!("<w:pgBorders w:offsetFrom=\"{from}\"><w:top w:val=\"single\"")), "{x}");
+    }
+}

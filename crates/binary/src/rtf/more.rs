@@ -178,6 +178,7 @@ impl Reader<'_> {
             "linerestart" => self.section.lines.restart = 1,
             "lineppage" => self.section.lines.restart = 0,
             "linecont" => self.section.lines.restart = 2,
+            "pgbrdropt" => self.section.from_page = v >> 5 & 7 == 1,
             "pgbrdrt" => self.edge = Edge::Page(0),
             "pgbrdrl" => self.edge = Edge::Page(1),
             "pgbrdrb" => self.edge = Edge::Page(2),
@@ -398,7 +399,7 @@ impl Reader<'_> {
     }
     pub(super) fn section_more(&self, o: &mut String, s: &Section) {
         if s.borders.iter().any(Option::is_some) {
-            o.push_str("<w:pgBorders w:offsetFrom=\"text\">");
+            let _ = write!(o, "<w:pgBorders w:offsetFrom=\"{}\">", if s.from_page { "page" } else { "text" });
             for (b, tag) in s.borders.iter().zip(["top", "left", "bottom", "right"]) {
                 if let Some(b) = b {
                     output::border(o, &self.colors, tag, b);

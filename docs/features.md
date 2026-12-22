@@ -54,7 +54,7 @@ The complete list, app by app. The [README](../README.md) has the short version,
 - Automatic or manual calculation (Cells > Calculation Options): by hand, F9 computes what is pending, which the status bar shows, and Ctrl+Shift+F9 everything; circular references can be iterated, with a number of steps and a minimum change. Kept in XLSX and ODS.
 - Several sheets at once: Ctrl or Shift on their tabs (or Ctrl+Shift+Page Up/Down) and what is typed, deleted, formatted, pasted, inserted or removed goes to all of them, undone in one step; they can be printed or exported on their own.
 - Conditional formatting with colour scales, icon sets and data bars (with axis and negative values).
-- Sparklines (line, column, win or loss) and shapes with text, arrows and callouts: insert, move and edit; kept in XLSX and ODS.
+- Sparklines (line, column, win or loss) and shapes with text, arrows and callouts: insert, move and edit; kept in XLSX and ODS. Groups of shapes and SmartArt are shown.
 - Data validation with drop-down lists.
 - Charts: columns, bars, lines, areas, pies, rings, scatter, bubbles, nets, stock and combined, stacked or 100%. One dialog with a live preview changes the data (by columns or rows, or series by series), titles, legend, data labels, axes (limits, logarithmic, reversed, grid lines, second axis), colours by series or point, markers, trend lines with their equation and error bars. Kept as real charts in XLSX and ODS, undone in one step.
 - Comments, hyperlinks and paste special (add, subtract, multiply, divide, transpose, skip empty cells, link, shift cells; only formulas, values, formats, comments or validation).
@@ -79,7 +79,7 @@ The complete list, app by app. The [README](../README.md) has the short version,
 
 ## RustyImpress
 
-- Slides with shapes, tables, charts, SmartArt, gradients and images. Charts are inserted and edited with the same dialog as in RustyWriter and RustyCalc, with their data in a workbook inside the PPTX.
+- Slides with shapes, tables, charts, SmartArt (saved in ODP as groups of shapes), gradients and images. Charts are inserted and edited with the same dialog as in RustyWriter and RustyCalc, with their data in a workbook inside the PPTX.
 - A thumbnail panel: new slide from a master layout, change a slide's layout, duplicate, delete, hide, reorder by dragging. A slide sorter (grid of thumbnails, drag to reorder); Ctrl and Shift pick several slides to drag, duplicate, delete or hide together, and hidden slides are greyed and skipped in the show.
 - View > Master edits masters and layouts on the canvas, with undo. Design > Background (colour, picture or none, for one slide or all) and Design > Colours and Fonts (eight built-in designs written to the theme).
 - Several masters: add, duplicate, rename and delete masters and layouts (right click on the master panel).

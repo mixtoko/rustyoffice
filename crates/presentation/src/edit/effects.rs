@@ -195,10 +195,10 @@ mod tests {
         assert_eq!(v.look.shadow, Some(want));
         assert!((v.look.corner.unwrap() - 25.).abs() < 0.01 && (v.look.transparency.unwrap() - 0.3).abs() < 0.01);
         assert_eq!(v.commands.1 - v.commands.0, n + 6);
-        // It falls down, and fades out around where the shape would be.
+        // It falls down, and fades out around where the shape and its border would be.
         let Command::Figure(g) = &p.commands[v.commands.0] else { panic!() };
         let y = g.contours[0].0.iter().map(|p| p.1).fold(f32::MAX, f32::min);
-        assert!((y - 107.).abs() < 0.1, "{y}");
+        assert!((y - 106.5).abs() < 0.1, "{y}");
         // Turning the shape does not turn where the light comes from.
         e.rotate_shapes(0, &[(id, v.bbox, 90.)]).unwrap();
         assert_eq!(view(&mut e, id).1.look.shadow, Some(want));

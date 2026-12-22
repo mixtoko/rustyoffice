@@ -310,3 +310,12 @@ fn from_any_kind_to_any_other() {
     preset::set_secondary(&mut g, 2, false);
     assert_eq!(names(&g), [(false, "CAB".into())]);
 }
+
+/// Office 2007 and the programs that imitate it write neither `smooth` nor `roundedCorners`.
+#[test]
+fn lines_that_do_not_say_it_are_smooth() {
+    for (rounded, smooth, expected) in [("<c:roundedCorners val=\"0\"/>", "", true), ("", "", false), ("<c:roundedCorners val=\"0\"/>", "<c:smooth val=\"0\"/>", false), ("", "<c:smooth val=\"1\"/>", true)] {
+        let x = format!("<c:chartSpace>{rounded}<c:chart><c:plotArea><c:lineChart><c:ser><c:val><c:numLit><c:pt idx=\"0\"><c:v>1</c:v></c:pt></c:numLit></c:val>{smooth}</c:ser></c:lineChart></c:plotArea></c:chart></c:chartSpace>");
+        assert_eq!(parsed(x.as_bytes()).groups[0].series[0].smooth, expected, "{rounded} {smooth}");
+    }
+}

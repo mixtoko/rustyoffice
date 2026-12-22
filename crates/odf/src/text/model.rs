@@ -122,6 +122,12 @@ pub struct Border {
     /// Spacing from the text.
     pub space: f32,
 }
+impl Border {
+    /// What it takes: a double one is two lines and the space between them.
+    pub fn whole(&self) -> f32 {
+        if self.style == BorderStyle::Double { 3. * self.width } else { self.width }
+    }
+}
 /// Top, bottom, left, right. `Some(None)` is an explicit "no border".
 pub type Borders = [Option<Option<Border>>; 4];
 

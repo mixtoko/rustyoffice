@@ -170,6 +170,7 @@ fn frame(x: f32, y: f32, cat: u8, aw: f32, ah: f32) -> Rect {
 pub(in crate::ui) fn preview(o: &mut Vec<Command>, prst: &str, c: Rect, fill: u32, line: u32) {
     let Some(v) = render::geometry::preset(prst, &|_| None, c[2], c[3]) else { return };
     for t in v {
+        let fill = t.tint(fill);
         let contours = t.contours.into_iter().map(|(p, closed)| (p.into_iter().map(|q| (c[0] + q.0, c[1] + q.1)).collect(), closed)).collect();
         let fill = t.fill.then_some(Paint::Solid(fill, 1.));
         let stroke = t.line.then_some(Stroke { thickness: 1., color: line, alpha: 1., dash: Dash::Solid });
