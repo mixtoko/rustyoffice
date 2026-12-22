@@ -47,7 +47,7 @@ pub(super) fn places(f: &Elem) -> Vec<(usize, usize)> {
         })
         .collect()
 }
-fn cell_indexes(f: &Elem) -> Vec<usize> {
+pub(super) fn cell_indexes(f: &Elem) -> Vec<usize> {
     f.children.iter().enumerate().filter(|(_, h)| matches!(h, Child::E(x) if x.is("tc"))).map(|x| x.0).collect()
 }
 fn grid(t: &Elem) -> Vec<f32> {
@@ -55,16 +55,16 @@ fn grid(t: &Elem) -> Vec<f32> {
 }
 
 /// The chosen cells: their rows (children of the table) and their columns of the grid.
-struct Chosen {
-    t: InTable,
-    rows: Vec<usize>,
-    from: usize,
-    to: usize,
+pub(super) struct Chosen {
+    pub t: InTable,
+    pub rows: Vec<usize>,
+    pub from: usize,
+    pub to: usize,
 }
 
 impl Editor {
     /// Cells between two places of a table. A merged cell brings the rows it goes down.
-    fn chosen(&self, sel: Selection) -> R<Chosen> {
+    pub(super) fn chosen(&self, sel: Selection) -> R<Chosen> {
         let (a, b) = self.normalized(sel);
         let (ta, tb) = (self.in_table_of(a.p)?, self.in_table_of(b.p)?);
         if ta.table.id != tb.table.id {
@@ -252,7 +252,7 @@ impl Editor {
             pr.remove("gridSpan");
         }
     }
-    fn trpr_of<'a>(&mut self, f: &'a mut Elem) -> &'a mut Elem {
+    pub(super) fn trpr_of<'a>(&mut self, f: &'a mut Elem) -> &'a mut Elem {
         if f.child("trPr").is_none() {
             let x = self.e("trPr", &[]);
             let j = f.children.iter().position(|h| matches!(h, Child::E(x) if !x.is("tblPrEx"))).unwrap_or(f.children.len());

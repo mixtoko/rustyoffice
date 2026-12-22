@@ -1420,8 +1420,11 @@ fn odf_text(s: &str, start: &mut bool) -> String {
         // A single space is kept as is except at the start; the rest, with `text:s`.
         if *start {
             let _ = write!(o, "<text:s{}/>", if *n > 1 { format!(" text:c=\"{n}\"") } else { String::new() });
+            *start = false;
         } else {
             o.push(' ');
+            // One that follows, in the next run, would be taken as part of this one.
+            *start = *n == 1;
             if *n > 1 {
                 let _ = write!(o, "<text:s{}/>", if *n > 2 { format!(" text:c=\"{}\"", *n - 1) } else { String::new() });
             }
@@ -1454,4 +1457,20 @@ fn odf_text(s: &str, start: &mut bool) -> String {
 /// Text that reads down or, as LibreOffice writes it, up.
 fn vertical_text(upwards: bool) -> &'static str {
     if upwards { "<style:paragraph-properties loext:writing-mode=\"bt-lr\"/>" } else { "<style:paragraph-properties style:writing-mode=\"tb-rl\"/>" }
+}
+
+#[cfg(test)]
+mod space_tests {
+    use super::odf_text;
+
+    #[test]
+    fn spaces_between_runs() {
+        // Each piece is a run of the same paragraph.
+        let write = |v: &[&str]| {
+            let mut start = true;
+            v.iter().map(|s| odf_text(s, &mut start)).collect::<Vec<_>>().join("|")
+        };
+        assert_eq!(write(&[" a ", " b  ", "c "]), "<text:s/>a |<text:s/>b <text:s/>|c ");
+        assert_eq!(write(&["a\t ", "b"]), "a<text:tab/> |b");
+    }
 }

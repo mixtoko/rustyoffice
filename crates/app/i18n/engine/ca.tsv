@@ -222,6 +222,7 @@ El archivo no es una hoja de cálculo.	El fitxer no és un full de càlcul.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Alguns noms de full s'han abreujat o han perdut signes que Excel no admet.
 Alguna hoja llega a la última fila.	Algun full arriba a l'última fila.
 Se omitió el formato de algunas celdas vacías.	S'ha omès la formatació d'algunes cel·les buides.
+La hoja es demasiado grande: faltan celdas.	El full és massa gran: falten cel·les.
 La hoja es demasiado grande: faltan filas.	El full és massa gran: falten files.
 No se conservan algunas filas ocultas vacías.	No es conserven algunes files ocultes buides.
 Se omitió el formato de algunas filas vacías.	S'ha omès la formatació d'algunes files buides.
@@ -997,6 +998,20 @@ un formulario cifrado no se puede rellenar todavía	un formulari xifrat encara n
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Les escales de temps necessiten un llibre que compti les dates des del 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Una escala de temps necessita un camp que només tingui dates
 Todos los periodos	Tots els períodes
+Los grupos de un campo no se entienden	No s’entenen els grups d’un camp
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Una segmentació filtra aquesta taula dinàmica i d’altres alhora: treu-la abans de canviar els grups
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	Una segmentació usa un camp de grups que ja no hi seria: treu-la abans
+Cada tramo tiene que ser mayor que cero	Cada tram ha de ser més gran que zero
+El final de los grupos va antes que el principio	El final dels grups va abans que el principi
+Elige al menos una forma de agrupar	Tria almenys una manera d’agrupar
+Ese campo tiene grupos hechos a mano: quítalos antes	Aquest camp té grups fets a mà: treu-los abans
+Ese campo ya es un grupo: agrupa el de sus datos	Aquest camp ja és un grup: agrupa el de les seves dades
+Esos grupos no se entienden	Aquests grups no s’entenen
+Saldrían demasiados grupos: elige tramos más grandes	Sortirien massa grups: tria trams més grans
+Un campo agrupado no tiene ninguna fecha ni número	Un camp agrupat no té cap data ni nombre
+Un campo agrupado por fechas tiene números que no son fechas	Un camp agrupat per dates té nombres que no són dates
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Un camp agrupat té textos o errors entre les seves dates o nombres: corregeix-los o desagrupa’l
+tiene unos grupos que no se entienden	té uns grups que no s’entenen
 no se ha podido leer el diccionario personal	no s'ha pogut llegir el diccionari personal
 el diccionario personal está lleno	el diccionari personal és ple
 elige un vídeo o un sonido	tria un vídeo o un so

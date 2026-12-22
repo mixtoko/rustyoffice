@@ -217,6 +217,7 @@ El archivo no es una hoja de cálculo.	O ficheiro non é unha folla de cálculo.
 Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.	Algúns nomes de folla acurtáronse ou perderon signos que Excel non admite.
 Alguna hoja llega a la última fila.	Algunha folla chega á última fila.
 Se omitió el formato de algunas celdas vacías.	Omitiuse o formato dalgunhas celas baleiras.
+La hoja es demasiado grande: faltan celdas.	A folla é grande de máis: faltan celas.
 La hoja es demasiado grande: faltan filas.	A folla é grande de máis: faltan filas.
 No se conservan algunas filas ocultas vacías.	Non se conservan algunhas filas agochadas baleiras.
 Se omitió el formato de algunas filas vacías.	Omitiuse o formato dalgunhas filas baleiras.
@@ -977,6 +978,20 @@ un formulario cifrado no se puede rellenar todavía	un formulario cifrado aínda
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	As escalas de tempo precisan un libro que conte as datas desde 1900
 Una escala de tiempo necesita un campo que solo tenga fechas	Unha escala de tempo precisa un campo que só teña datas
 Todos los periodos	Todos os períodos
+Los grupos de un campo no se entienden	Non se entenden os grupos dun campo
+Una segmentación filtra esta tabla dinámica y otras a la vez: quítala antes de cambiar los grupos	Unha segmentación filtra esta táboa dinámica e outras á vez: quítaa antes de cambiar os grupos
+Una segmentación usa un campo de grupos que ya no estaría: quítala antes	Unha segmentación usa un campo de grupos que xa non estaría: quítaa antes
+Cada tramo tiene que ser mayor que cero	Cada tramo ten que ser maior ca cero
+El final de los grupos va antes que el principio	O final dos grupos vai antes ca o principio
+Elige al menos una forma de agrupar	Escolle polo menos unha forma de agrupar
+Ese campo tiene grupos hechos a mano: quítalos antes	Ese campo ten grupos feitos á man: quítaos antes
+Ese campo ya es un grupo: agrupa el de sus datos	Ese campo xa é un grupo: agrupa o dos seus datos
+Esos grupos no se entienden	Eses grupos non se entenden
+Saldrían demasiados grupos: elige tramos más grandes	Sairían demasiados grupos: escolle tramos máis grandes
+Un campo agrupado no tiene ninguna fecha ni número	Un campo agrupado non ten ningunha data nin número
+Un campo agrupado por fechas tiene números que no son fechas	Un campo agrupado por datas ten números que non son datas
+Un campo agrupado tiene textos o errores entre sus fechas o números: corrígelos o desagrúpalo	Un campo agrupado ten textos ou erros entre as súas datas ou números: corríxeos ou desagrúpao
+tiene unos grupos que no se entienden	ten uns grupos que non se entenden
 no se ha podido leer el diccionario personal	non se puido ler o dicionario persoal
 el diccionario personal está lleno	o dicionario persoal está cheo
 elige un vídeo o un sonido	escolle un vídeo ou un son
