@@ -3927,6 +3927,22 @@ Texto si no	Texto se non
 Texto si se cumple	Texto se se cumpre
 Valor (nada: vacío)	Valor (nada: baleiro)
 es distinto de	é distinto de
+Nueva ventana	Nova xanela
+Cerrar la ventana	Pechar a xanela
+No se ha guardado: ese archivo está abierto en otra ventana	Non se gardou: ese ficheiro está aberto noutra xanela
+Mover el documento a otra ventana	Mover o documento a outra xanela
+Mover a otra ventana	Mover a outra xanela
+Ventana nueva	Nova xanela
+No se puede mover el documento mientras hay algo en marcha con él	Non se pode mover o documento mentres hai unha operación en curso
+No se ha movido: la otra ventana tiene un diálogo abierto	Non se moveu: a outra xanela ten un diálogo aberto
+El PDF de «{}» todavía se está haciendo	O PDF de «{}» aínda se está facendo
+«{}» todavía se está combinando	«{}» aínda se está combinando
+«{}» se está firmando	«{}» estase asinando
+Si se cierra ahora, no se termina.	Se se pecha agora, non se remata.
+Si se cierra ahora, se queda sin firmar.	Se se pecha agora, queda sen asinar.
+No terminarlo	Non rematalo
+Se cerrará cuando esté terminado	Pecharase cando estea rematado
+Se cerrará cuando esté firmado	Pecharase cando estea asinado
 Empieza	Comeza
 Al acabar la presentación	Ao rematar a presentación
 Al pasar de diapositiva	Ao pasar de diapositiva
@@ -3977,5 +3993,6 @@ Título del eje horizontal	Título do eixe horizontal
 Título del eje secundario	Título do eixe secundario
 Título del eje vertical	Título do eixe vertical
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A presentación pon en marcha demasiados vídeos ou sons pola súa conta: preme nos que falten
+ese archivo está abierto en otra ventana	ese ficheiro está aberto noutra xanela
 Láser	Láser
 ✓ Láser	✓ Láser

@@ -41,7 +41,26 @@ pub(crate) struct Recovery {
     pub last: Option<Duration>,
 }
 
-fn version(p: &Tab) -> Option<u64> {
+/// What is known here of the copy of a tab that goes to another window. The copy stays where it is.
+pub(super) struct Carried {
+    copied: Option<u64>,
+    derived: bool,
+    before: Vec<(u64, u64)>,
+}
+impl Recovery {
+    pub(super) fn take(&mut self, id: u64) -> Carried {
+        let (before, rest) = std::mem::take(&mut self.before).into_iter().partition(|x| x.0 == id);
+        self.before = rest;
+        Carried { copied: self.copied.remove(&id), derived: self.derived.remove(&id), before }
+    }
+    pub(super) fn put(&mut self, id: u64, c: Carried) {
+        self.copied.extend(c.copied.map(|v| (id, v)));
+        self.derived.extend(c.derived.then_some(id));
+        self.before.extend(c.before);
+    }
+}
+
+pub(super) fn version(p: &Tab) -> Option<u64> {
     match &p.view {
         View::Word(v) => v.version(),
         View::Sheet(_) => p.editor.as_ref().map(|e| e.version()),
@@ -357,6 +376,8 @@ impl App {
     /// Opens the copy as a document with unsaved changes, pointing at its original file
     /// (or untitled, to save it elsewhere).
     fn recover(&mut self, h: &Orphan, elsewhere: bool, opened: Option<(crate::encrypted::Protection, Vec<u8>)>) -> Result<(), String> {
+        // Never twice the same file: open in another window, what is recovered is a new document.
+        let elsewhere = elsewhere || self.in_another_window(&h.info.path);
         let (protection, b) = match opened {
             Some((k, b)) => (Some(k), b),
             None => (None, Store::read(h)?),
@@ -656,9 +677,12 @@ mod tests {
         crate::window::Screen::finish(&mut other.app, true);
         assert_eq!(copies(&d).len(), 5, "{:?}", copies(&d));
         // The first one closes without saving; whatever it still had goes, and nothing else.
-        a.app.make(Action::DontSave(After::Quit));
-        crate::window::Screen::finish(&mut a.app, false);
+        assert_eq!(a.app.start_closing(), None);
+        assert_eq!(a.app.reply(Action::DontSave(After::Window)), Some(WindowCommand::CloseWindow));
+        crate::window::Screen::close_down(&mut a.app);
         drop(a);
+        // The copies are removed in their own thread.
+        b.app.common.recovery.storage.as_ref().unwrap().borrow_mut().wait(Duration::from_secs(3));
         assert_eq!(copies(&d).len(), 3, "{:?}", copies(&d));
         // Killed: nobody tidies up.
         std::mem::forget(b);
@@ -666,6 +690,74 @@ mod tests {
         assert_eq!(v.len(), 1);
         assert!(v[0].copy.to_string_lossy().ends_with(&format!("-{two}.docx")), "{v:?}");
         std::fs::remove_dir_all(&d).ok();
+    }
+    /// What is recovered of a file that is open in another window is a new document.
+    #[cfg(unix)]
+    #[test]
+    fn recovered_beside_its_file() {
+        let d = folder("al-lado");
+        let mut a = Bench::new();
+        a.app.start_recovery_with(Store::with_pid(d.clone(), dead(), 1));
+        dirty(&mut a, "uno");
+        let f = d.join("carta.docx");
+        a.app.save_to(a.app.tabs[0].id, f.clone());
+        a.app.key(Key::Char('h'), Mods::default(), Some(" dos"));
+        a.paint();
+        tic(&mut a);
+        std::mem::forget(a);
+        let mut b = Bench::new();
+        b.app.start_recovery_with(Store::new(d.clone()));
+        let mut c = b.beside();
+        c.app.open(f.clone());
+        c.wait();
+        c.app.publish();
+        b.app.answer_recovery(Op::RecoverAll);
+        b.wait();
+        assert!(b.app.tabs.len() == 1 && b.app.tabs[0].path.as_os_str().is_empty() && b.app.tabs[0].is_modified());
+        assert_eq!(c.app.tabs[0].path, f);
+        std::fs::remove_dir_all(&d).ok();
+    }
+    /// A tab that goes to another window keeps its copy all the way, whether the program is
+    /// killed halfway or after closing the window it was in.
+    #[cfg(unix)]
+    #[test]
+    fn killed_while_a_tab_moves() {
+        for arrives in [false, true] {
+            let d = folder(if arrives { "movida" } else { "a-medias" });
+            let mut a = Bench::new();
+            a.app.start_recovery_with(Store::with_pid(d.clone(), dead(), 1));
+            let mut b = a.beside();
+            let (one, two) = (dirty(&mut a, "uno"), dirty(&mut b, "dos"));
+            let m = a.app.take_tab().expect("nothing is under way");
+            if arrives {
+                assert!(b.app.receive_tab(m).is_ok());
+                crate::window::Screen::close_down(&mut a.app);
+                // What is typed next is copied from there, over the same copy.
+                b.paint();
+                b.app.key(Key::Char('h'), Mods::default(), Some(" y más"));
+                tic(&mut b);
+            } else {
+                std::mem::forget(m);
+            }
+            std::mem::forget((a, b));
+            let v = Store::new(d.clone()).orphans();
+            let mut got: Vec<String> = v.iter().map(|h| h.copy.file_name().unwrap().to_string_lossy().into_owned()).collect();
+            got.sort();
+            assert!(got.len() == 2 && got[0].ends_with(&format!("-{one}.docx")) && got[1].ends_with(&format!("-{two}.docx")), "{got:?}");
+            if arrives {
+                let mut c = Bench::new();
+                c.app.start_recovery_with(Store::new(d.clone()));
+                c.app.common.dialog = None;
+                let h = v.into_iter().find(|h| h.copy.to_string_lossy().ends_with(&format!("-{one}.docx"))).unwrap();
+                c.app.recover(&h, false, None).unwrap();
+                c.wait();
+                let f = d.join("vuelta.docx");
+                c.app.save_to(c.app.tabs[0].id, f.clone());
+                let t = String::from_utf8(ooxml::Package::open(&f).unwrap().part("word/document.xml").unwrap()).unwrap();
+                assert!(t.contains("uno y más"), "{t}");
+            }
+            std::fs::remove_dir_all(&d).ok();
+        }
     }
     /// The end of the program: with something unsaved somewhere (a Mac that shuts down), that is
     /// kept; with nothing, everything goes.
@@ -680,10 +772,10 @@ mod tests {
         let f = d.join("uno.docx");
         a.app.save_to(a.app.tabs[0].id, f.clone());
         assert!(!a.app.unsaved() && b.app.unsaved());
-        crate::window::end([&mut a.app, &mut b.app].into_iter());
+        crate::window::end([&mut a.app, &mut b.app].into_iter(), false);
         let pid = std::process::id();
         assert_eq!(copies(&d), [format!("{pid}-{two}.docx"), format!("{pid}-{two}.info"), format!("sesion-{pid}"), "uno.docx".into()]);
-        crate::window::end([&mut a.app, &mut b.app].into_iter());
+        crate::window::end([&mut a.app, &mut b.app].into_iter(), false);
         assert_eq!(copies(&d), ["uno.docx"]);
         std::fs::remove_dir_all(&d).ok();
     }
