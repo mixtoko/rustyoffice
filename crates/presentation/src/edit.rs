@@ -783,6 +783,10 @@ impl Editor {
             self.q.set(&rels_path(&n), r);
         }
         self.q.set(&n, b);
+        // It shares its workbook: when it is on no slide any more it has to go too.
+        if kind.ends_with("drawingml.chart+xml") {
+            self.charts.push(n.clone());
+        }
         self.added.push((n.clone(), kind));
         Ok(n)
     }

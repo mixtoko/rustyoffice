@@ -114,6 +114,31 @@ fn slides_of_powerpoint_copied() {
     assert!(count(&b, "ppt/diagrams/") >= 8 && count(&b, "ppt/charts/") >= 3, "{:?}", parts(&b).unwrap().iter().map(|p| &p.0).collect::<Vec<_>>());
 }
 
+/// The copy stayed in the file without the workbook it shared with the first one.
+#[test]
+fn a_chart_and_its_copy_deleted() {
+    let mut e = Editor::blank();
+    let mut f = Fonts::default();
+    let (g, book) = chart();
+    let id = e.insert_chart(0, &g, book, &mut f).unwrap();
+    let c = e.copy(0, &[(id, [0., 0., 300., 200.])]).unwrap();
+    let copy = e.paste(0, &c).unwrap()[0];
+    let charts = |b: &[u8]| (count(b, "ppt/charts/chart"), count(b, "ppt/embeddings/"));
+    assert_eq!(charts(&e.bytes().unwrap()), (2, 1));
+    e.delete_shapes(0, &[id]).unwrap();
+    let one = e.bytes().unwrap();
+    check("the first one deleted", &one);
+    assert_eq!(charts(&one), (1, 1));
+    e.delete_shapes(0, &[copy]).unwrap();
+    let none = e.bytes().unwrap();
+    check("both deleted", &none);
+    assert_eq!(charts(&none), (0, 0));
+    e.undo(false);
+    let back = e.bytes().unwrap();
+    check("and back", &back);
+    assert_eq!(charts(&back), (1, 1));
+}
+
 /// A shape and a chart with their slide duplicated, and a master copied twice, saved by 0.4.4:
 /// the copies had no content type.
 #[test]
