@@ -1,9 +1,10 @@
 //! Connects the application with the window, the keyboard and the clipboard.
 use crate::ui::{App, Cursor, EventSender, Event, Mods, WindowCommand, Key};
+use crate::ui::moving::Moved;
 use crate::ui::windows::{Ask, Program};
 use crate::launcher::Launcher;
 use std::num::NonZeroU32;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -21,7 +22,7 @@ mod drops;
 mod shell;
 pub use shell::{component, launcher};
 #[cfg(test)]
-pub(crate) use shell::{end, who_asks};
+pub(crate) use shell::{end, place, who_asks};
 
 /// What the window shows: a component with its tabs, or the launcher.
 pub trait Screen {
@@ -71,6 +72,18 @@ pub trait Screen {
     }
     /// Tells the others what it has open.
     fn publish(&self) {}
+    /// A tab that comes from another window. It is given back if this one cannot have it now.
+    fn receive(&mut self, m: Box<Moved>) -> Result<(), Box<Moved>> {
+        Err(m)
+    }
+    /// The same tab, that could not go after all.
+    fn tab_back(&mut self, _: Box<Moved>) {}
+    /// Another window changed the preferences.
+    fn settings_changed(&mut self) {}
+    /// It has no document open.
+    fn empty(&self) -> bool {
+        false
+    }
     /// The program ends, and `all` says that no window has anything unsaved: what was kept in
     /// case it ended badly goes.
     fn finish(&mut self, _all: bool) {}
@@ -269,6 +282,18 @@ impl Screen for App {
     fn publish(&self) {
         App::publish(self)
     }
+    fn receive(&mut self, m: Box<Moved>) -> Result<(), Box<Moved>> {
+        self.receive_tab(m)
+    }
+    fn tab_back(&mut self, m: Box<Moved>) {
+        App::tab_back(self, m)
+    }
+    fn settings_changed(&mut self) {
+        App::settings_changed(self)
+    }
+    fn empty(&self) -> bool {
+        self.tabs.is_empty()
+    }
     fn finish(&mut self, all: bool) {
         self.finish_recovery(all)
     }
@@ -390,6 +415,10 @@ struct Frame<P: Screen> {
     leaving: Option<WindowCommand>,
     /// The higher, the later it was used.
     used: u64,
+    /// The window whose selection is PRIMARY, for all of them, and its text when a middle click
+    /// here is about to paste it.
+    primary: Rc<Cell<u64>>,
+    primary_there: Option<String>,
 }
 
 impl<P: Screen> Frame<P> {

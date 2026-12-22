@@ -179,7 +179,7 @@ const EMPTY: &[Top] = &[
 // ---------- Ventana ----------
 
 /// The open windows come after the orders.
-const WINDOW_ROWS: &[Row] = &[Always("Nueva ventana", "", Action::Windows(Win::New)), Always("Cerrar la ventana", "", Action::Windows(Win::Close)), Line, Rest];
+const WINDOW_ROWS: &[Row] = &[Always("Nueva ventana", "", Action::Windows(Win::New)), Own("Mover el documento a otra ventana", Action::Windows(Win::MoveMenu)), Own("", Action::Windows(Win::Move(None))), Always("Cerrar la ventana", "", Action::Windows(Win::Close)), Line, Rest];
 
 // ---------- Archivo ----------
 

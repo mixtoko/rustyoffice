@@ -33,6 +33,8 @@ struct Shell<P: Screen> {
     /// Every window agreed to quit, or there is none left.
     agreed: bool,
     clipboard: Rc<RefCell<crate::platform::Clipboard>>,
+    /// The window whose selection is PRIMARY.
+    primary: Rc<Cell<u64>>,
     /// Something listens to the clipboard and to drops.
     connected: bool,
     proxy: EventLoopProxy<Sent>,
@@ -93,7 +95,8 @@ fn run<P: Screen>(create: impl FnOnce(EventSender, bool) -> P, dark: Option<bool
     let program = app.program();
     let mut f = Frame::new(1, app, em, Rc::clone(&clipboard), start);
     f.measure = std::env::var_os("RUSTYOFFICE_MEASURE").or_else(|| std::env::var_os("OFICINA_MEDIR")).map(|_| start);
-    let mut s = Shell { frames: vec![f], next: 2, turn: 1, program, fronting: None, agreed: false, clipboard, connected: false, proxy, socket };
+    let primary = f.primary.clone();
+    let mut s = Shell { frames: vec![f], next: 2, turn: 1, program, fronting: None, agreed: false, clipboard, primary, connected: false, proxy, socket };
     event_loop.run_app(&mut s).map_err(|e| e.to_string())
 }
 
@@ -122,6 +125,8 @@ impl<P: Screen> Frame<P> {
             tick: None,
             leaving: None,
             used: 0,
+            primary: Default::default(),
+            primary_there: None,
         }
     }
 }
@@ -176,7 +181,21 @@ impl<P: Screen> Shell<P> {
             }
             for a in asks {
                 match a {
-                    Ask::New => self.open(e),
+                    Ask::New => {
+                        self.open(e);
+                    }
+                    Ask::Place(to, m) => {
+                        let from = m.from;
+                        let to = to.filter(|n| self.frames.iter().any(|f| f.number == *n)).or_else(|| self.open(e));
+                        if place(&mut self.frames, |f| (f.number, &mut f.app), to, m) {
+                            // Its last one: a window without documents is of no use beside the others.
+                            if let Some(f) = self.find(To::Window(from)).filter(|f| f.app.empty()) {
+                                f.leaving = Some(WindowCommand::CloseWindow);
+                            }
+                            to.into_iter().for_each(|n| self.front(n));
+                        }
+                        self.frames.iter().for_each(Frame::redraw);
+                    }
                     Ask::Show(n) => self.front(n),
                     Ask::Tell(n, ev) => {
                         if let Some(f) = self.find(To::Window(n)) {
@@ -185,6 +204,10 @@ impl<P: Screen> Shell<P> {
                         }
                         self.front(n);
                     }
+                    Ask::Settings(from) => self.frames.iter_mut().filter(|f| f.number != from).for_each(|f| {
+                        f.app.settings_changed();
+                        f.redraw();
+                    }),
                     Ask::Dark(on) => self.frames.iter_mut().for_each(|f| {
                         f.app.handle_event(Event::Dark(on));
                         f.redraw();
@@ -194,19 +217,21 @@ impl<P: Screen> Shell<P> {
         }
     }
     /// Another window. If there cannot be one, the others go on.
-    fn open(&mut self, e: &ActiveEventLoop) {
+    fn open(&mut self, e: &ActiveEventLoop) -> Option<u64> {
         let number = self.next;
         let em = sender(&self.proxy, To::Window(number));
-        let Some(app) = self.find(To::Last).and_then(|f| f.app.another(number, em.clone())) else { return };
+        let app = self.find(To::Last).and_then(|f| f.app.another(number, em.clone()))?;
         let mut f = Frame::new(number, app, em, self.clipboard.clone(), Instant::now());
         if let Err(m) = f.open_window(e) {
             eprintln!("{}: no se puede crear la ventana: {m}", f.app.id());
-            return;
+            return None;
         }
         self.next += 1;
         self.turn += 1;
         f.used = self.turn;
+        f.primary = self.primary.clone();
         self.frames.push(f);
+        Some(number)
     }
     /// Closes a window that has nothing left to ask; with the last one, the program.
     fn close(&mut self, e: &ActiveEventLoop, n: u64) {
@@ -282,6 +307,9 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
             // What had been asked in a window that has closed since: files to open, and files made
             // that have to be removed.
             Event::Open(_) | Event::Pdf(..) if self.find(to).is_none() => To::Last,
+            // Whoever selected it answers.
+            #[cfg(all(unix, not(target_os = "macos")))]
+            Event::PrimaryRequested if self.primary.get() != 0 => To::Window(self.primary.get()),
             _ => to,
         };
         if let Some(f) = self.find(to) {
@@ -295,10 +323,16 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
                 return;
             }
         }
+        let middle = matches!(ev, WindowEvent::MouseInput { button: MouseButton::Middle, state: ElementState::Pressed, .. });
+        let owner = self.primary.get();
+        let there = if middle && self.clipboard.borrow().owns_primary() { self.frames.iter_mut().find(|f| f.number == owner && !f.has_window(id)).and_then(|f| f.app.primary_text()) } else { None };
         let Some(f) = self.frames.iter_mut().find(|f| f.has_window(id)) else { return };
+        f.primary_there = there;
         if let WindowEvent::Focused(true) = ev {
             self.turn += 1;
             f.used = self.turn;
+            // On a Mac the menu bar is that of the window in use.
+            f.native.forget_menu();
         }
         f.window_event(e, id, ev);
         self.attend(e);
@@ -307,6 +341,9 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
         // Idle means no timer at all; the presenter console asks for one tick a second.
         let next = self.frames.iter_mut().filter_map(|f| f.settle(e)).min();
         self.attend(e);
+        if crate::platform::THROUGH_WINDOW {
+            crate::platform::set_unsaved(self.frames.iter().any(|f| f.app.unsaved()));
+        }
         e.set_control_flow(next.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
     }
     fn new_events(&mut self, _: &ActiveEventLoop, c: StartCause) {
@@ -330,6 +367,19 @@ impl<P: Screen> ApplicationHandler<Sent> for Shell<P> {
 pub(crate) fn who_asks<T, P: Screen>(v: &mut [T], i: usize, app: impl Fn(&mut T) -> &mut P) -> Option<usize> {
     let n = v.len();
     (0..n).map(|k| (i + k) % n).find(|k| app(&mut v[*k]).quit() != Some(WindowCommand::Quit))
+}
+/// A tab goes to a window, or back to the one it was in. Returns whether it went.
+pub(crate) fn place<T, P: Screen>(v: &mut [T], app: impl Fn(&mut T) -> (u64, &mut P), to: Option<u64>, m: Box<Moved>) -> bool {
+    let from = m.from;
+    let m = match v.iter_mut().map(&app).find(|a| Some(a.0) == to) {
+        Some(a) => a.1.receive(m),
+        None => Err(m),
+    };
+    let Err(m) = m else { return true };
+    if let Some(a) = v.iter_mut().map(app).find(|a| a.0 == from) {
+        a.1.tab_back(m)
+    }
+    false
 }
 /// The program ends with these windows. The recovery copies only go if everything was asked
 /// (`agreed`) or none has anything unsaved: the Dock of a Mac quits without asking.

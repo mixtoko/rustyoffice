@@ -3933,3 +3933,8 @@ El formulario no se ha guardado	The form has not been saved
 Nueva ventana	New Window
 Cerrar la ventana	Close Window
 No se ha guardado: ese archivo está abierto en otra ventana	Not saved: that file is open in another window
+Mover el documento a otra ventana	Move Document to Another Window
+Mover a otra ventana	Move to Another Window
+Ventana nueva	New Window
+No se puede mover el documento mientras hay algo en marcha con él	The document cannot be moved while something is in progress with it
+No se ha movido: la otra ventana tiene un diálogo abierto	Not moved: the other window has a dialog open

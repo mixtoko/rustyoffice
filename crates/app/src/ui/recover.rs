@@ -41,6 +41,25 @@ pub(crate) struct Recovery {
     pub last: Option<Duration>,
 }
 
+/// What is known here of the copy of a tab that goes to another window. The copy stays where it is.
+pub(super) struct Carried {
+    copied: Option<u64>,
+    derived: bool,
+    before: Vec<(u64, u64)>,
+}
+impl Recovery {
+    pub(super) fn take(&mut self, id: u64) -> Carried {
+        let (before, rest) = std::mem::take(&mut self.before).into_iter().partition(|x| x.0 == id);
+        self.before = rest;
+        Carried { copied: self.copied.remove(&id), derived: self.derived.remove(&id), before }
+    }
+    pub(super) fn put(&mut self, id: u64, c: Carried) {
+        self.copied.extend(c.copied.map(|v| (id, v)));
+        self.derived.extend(c.derived.then_some(id));
+        self.before.extend(c.before);
+    }
+}
+
 pub(super) fn version(p: &Tab) -> Option<u64> {
     match &p.view {
         View::Word(v) => v.version(),
@@ -669,6 +688,48 @@ mod tests {
         assert_eq!(v.len(), 1);
         assert!(v[0].copy.to_string_lossy().ends_with(&format!("-{two}.docx")), "{v:?}");
         std::fs::remove_dir_all(&d).ok();
+    }
+    /// A tab that goes to another window keeps its copy all the way, whether the program is
+    /// killed halfway or after closing the window it was in.
+    #[cfg(unix)]
+    #[test]
+    fn killed_while_a_tab_moves() {
+        for arrives in [false, true] {
+            let d = folder(if arrives { "movida" } else { "a-medias" });
+            let mut a = Bench::new();
+            a.app.start_recovery_with(Store::with_pid(d.clone(), dead(), 1));
+            let mut b = a.beside();
+            let (one, two) = (dirty(&mut a, "uno"), dirty(&mut b, "dos"));
+            let m = a.app.take_tab().expect("nothing is under way");
+            if arrives {
+                assert!(b.app.receive_tab(m).is_ok());
+                crate::window::Screen::close_down(&mut a.app);
+                // What is typed next is copied from there, over the same copy.
+                b.paint();
+                b.app.key(Key::Char('h'), Mods::default(), Some(" y más"));
+                tic(&mut b);
+            } else {
+                std::mem::forget(m);
+            }
+            std::mem::forget((a, b));
+            let v = Store::new(d.clone()).orphans();
+            let mut got: Vec<String> = v.iter().map(|h| h.copy.file_name().unwrap().to_string_lossy().into_owned()).collect();
+            got.sort();
+            assert!(got.len() == 2 && got[0].ends_with(&format!("-{one}.docx")) && got[1].ends_with(&format!("-{two}.docx")), "{got:?}");
+            if arrives {
+                let mut c = Bench::new();
+                c.app.start_recovery_with(Store::new(d.clone()));
+                c.app.common.dialog = None;
+                let h = v.into_iter().find(|h| h.copy.to_string_lossy().ends_with(&format!("-{one}.docx"))).unwrap();
+                c.app.recover(&h, false, None).unwrap();
+                c.wait();
+                let f = d.join("vuelta.docx");
+                c.app.save_to(c.app.tabs[0].id, f.clone());
+                let t = String::from_utf8(ooxml::Package::open(&f).unwrap().part("word/document.xml").unwrap()).unwrap();
+                assert!(t.contains("uno y más"), "{t}");
+            }
+            std::fs::remove_dir_all(&d).ok();
+        }
     }
     /// The end of the program: with something unsaved somewhere (a Mac that shuts down), that is
     /// kept; with nothing, everything goes.

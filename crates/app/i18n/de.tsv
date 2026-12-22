@@ -3933,3 +3933,8 @@ El formulario no se ha guardado	Das Formular wurde nicht gespeichert
 Nueva ventana	Neues Fenster
 Cerrar la ventana	Fenster schließen
 No se ha guardado: ese archivo está abierto en otra ventana	Nicht gespeichert: Diese Datei ist in einem anderen Fenster geöffnet
+Mover el documento a otra ventana	Dokument in ein anderes Fenster verschieben
+Mover a otra ventana	In ein anderes Fenster verschieben
+Ventana nueva	Neues Fenster
+No se puede mover el documento mientras hay algo en marcha con él	Das Dokument kann nicht verschoben werden, solange noch ein Vorgang läuft
+No se ha movido: la otra ventana tiene un diálogo abierto	Nicht verschoben: Im anderen Fenster ist ein Dialog geöffnet

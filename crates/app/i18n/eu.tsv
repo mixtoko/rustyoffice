@@ -3869,3 +3869,8 @@ El formulario no se ha guardado	Formularioa ez da gorde
 Nueva ventana	Leiho berria
 Cerrar la ventana	Itxi leihoa
 No se ha guardado: ese archivo está abierto en otra ventana	Ez da gorde: fitxategi hori beste leiho batean irekita dago
+Mover el documento a otra ventana	Eraman dokumentua beste leiho batera
+Mover a otra ventana	Eraman beste leiho batera
+Ventana nueva	Leiho berria
+No se puede mover el documento mientras hay algo en marcha con él	Ezin da dokumentua mugitu harekin zerbait abian dagoen bitartean
+No se ha movido: la otra ventana tiene un diálogo abierto	Ez da mugitu: beste leihoak elkarrizketa-koadro bat dauka irekita

@@ -70,6 +70,7 @@ mod compare;
 mod compare_tests;
 /// Find options and results, and the other tools every app shares.
 mod tabs;
+pub mod moving;
 pub mod windows;
 mod tools;
 mod calc_tools;
@@ -2496,7 +2497,7 @@ impl App {
         match self.area(x, y) {
             Some(Action::Tab(i) | Action::Close(i)) => {
                 self.choose(i);
-                self.open_menu(x, y, vec![op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Cerrar", "Ctrl+W", Action::Close(i))]);
+                self.open_menu(x, y, vec![op("Guardar", "Ctrl+S", Action::Save), op("Guardar como…", "Ctrl+Mayús+S", Action::SaveAs), op("Cerrar", "Ctrl+W", Action::Close(i)), rule(), self.move_choice("Mover a otra ventana")]);
             }
             Some(Action::Sheet(i)) => {
                 self.make(Action::Sheet(i));

@@ -71,6 +71,27 @@ pub(super) struct Pending {
     modify: Option<super::modify::Chosen>,
 }
 
+/// What is kept here of a tab that goes to another window.
+pub(super) struct Carried {
+    pending: Vec<(u64, Pending)>,
+    printed: Vec<(PathBuf, PathBuf)>,
+}
+impl State {
+    /// What was confirmed does not go: it is asked again.
+    pub(super) fn take(&mut self, id: u64, path: &Path) -> Carried {
+        self.confirmed.take_if(|t| *t == id);
+        self.merge_confirmed.take_if(|t| *t == id);
+        let (pending, rest) = std::mem::take(&mut self.pending).into_iter().partition(|x| x.0 == id);
+        self.pending = rest;
+        let (printed, rest) = std::mem::take(&mut self.printed).into_iter().partition(|x| x.0 == path);
+        self.printed = rest;
+        Carried { pending, printed }
+    }
+    pub(super) fn put(&mut self, c: Carried) {
+        self.pending.extend(c.pending);
+        self.printed.extend(c.printed);
+    }
+}
 /// Passwords waiting for a save, and what protected documents leave behind.
 #[derive(Default)]
 pub(super) struct State {

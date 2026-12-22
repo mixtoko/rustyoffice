@@ -224,6 +224,10 @@ impl WriterLayout {
     pub(super) fn cell_edges(&mut self) -> bool {
         *self.cell_edges.get_or_insert_with(|| crate::settings::current().value(EDGES_KEY) != Some("no"))
     }
+    /// What the files being chosen for a picture are for.
+    pub(super) fn files_asked(&mut self) -> (&mut Option<(u64, u32)>, &mut Option<(u64, u32)>) {
+        (&mut self.replacing, &mut self.saving)
+    }
     fn toggle_cell_edges(&mut self) {
         let on = !self.cell_edges();
         self.cell_edges = Some(on);

@@ -2,7 +2,7 @@
 //! event loop (`window::shell`) keeps up to date: which tabs each one has, so that a file is
 //! never open in two of them and what arrives for a tab finds it. What one asks of the others,
 //! or of the loop, is left there too. And closing: a window with its tabs, or all of them.
-use super::bar::{op, Choice, NO_MARK};
+use super::bar::{op, rule, Choice, NO_MARK};
 use super::file::After;
 use super::*;
 use std::cell::{Cell, RefCell};
@@ -33,6 +33,10 @@ pub enum Ask {
     Show(u64),
     /// An event for another, which comes forward.
     Tell(u64, Event),
+    /// A tab for another window, or for a new one.
+    Place(Option<u64>, Box<moving::Moved>),
+    /// The preferences changed: the windows, other than this one, read them again.
+    Settings(u64),
     /// The theme changed, for all.
     Dark(bool),
 }
@@ -88,6 +92,10 @@ pub(super) enum Win {
     New,
     Close,
     Show(u64),
+    /// The document in view goes to another window, or to a new one.
+    Move(Option<u64>),
+    /// The windows it can go to.
+    MoveMenu,
 }
 
 impl App {
@@ -134,21 +142,63 @@ impl App {
         true
     }
 
+    /// Another window changed the preferences: what is kept of them here is read again.
+    pub fn settings_changed(&mut self) {
+        self.reread_spell_settings();
+        self.libre_keys.set(None);
+        self.calc.forget_settings();
+        let name = crate::settings::user_name();
+        for t in &mut self.tabs {
+            match &mut t.view {
+                View::Word(v) => {
+                    v.sign_as(&name);
+                    v.misspellings.forget();
+                }
+                View::Sheet(v) => v.spell.forget(),
+                View::Slides(v) => v.misspellings.forget(),
+                _ => {}
+            }
+        }
+    }
+
     // ---------- The menu ----------
 
     pub(super) fn windows_options(&self) -> Vec<Choice> {
-        let v = self.program.list.borrow();
-        let named = |n: u64, title: &str| {
-            let t = if title.is_empty() { self.suite.component.name() } else { title };
-            op(format!("{}{t}", if n == self.window { "✓ " } else { NO_MARK }), "", Action::Windows(Win::Show(n)))
-        };
-        v.iter().map(|w| named(w.window, &w.title)).collect()
+        let shown = self.program.list.borrow().iter().map(|w| op(format!("{}{}", if w.window == self.window { "✓ " } else { NO_MARK }, self.window_name(w)), "", Action::Windows(Win::Show(w.window)))).collect::<Vec<_>>();
+        let mut v = vec![self.move_choice("Mover el documento a otra ventana")];
+        v.extend(shown);
+        v
+    }
+    fn window_name<'a>(&self, w: &'a Listed) -> &'a str {
+        if w.title.is_empty() { self.suite.component.name() } else { &w.title }
+    }
+    /// With other windows it opens the list of them; otherwise it goes to a new one, unless it
+    /// is all there is in this one.
+    pub(super) fn move_choice(&self, text: &'static str) -> Choice {
+        if self.program.list.borrow().len() > 1 {
+            Choice { shortcut: "›", ..op(text, "", Action::Windows(Win::MoveMenu)) }.only_if(!self.tabs.is_empty())
+        } else {
+            op(text, "", Action::Windows(Win::Move(None))).only_if(self.tabs.len() > 1)
+        }
+    }
+    fn move_options(&self) -> Vec<Choice> {
+        let mut v: Vec<Choice> = self.program.list.borrow().iter().filter(|w| w.window != self.window).map(|w| op(self.window_name(w), "", Action::Windows(Win::Move(Some(w.window)))).only_if(!self.tabs.is_empty())).collect();
+        v.extend([rule(), op("Ventana nueva", "", Action::Windows(Win::Move(None))).only_if(self.tabs.len() > 1)]);
+        v
     }
     pub(super) fn windows_cmd(&mut self, w: Win) -> Option<WindowCommand> {
         match w {
             Win::New => self.program.ask(Ask::New),
             Win::Show(n) => self.program.ask(Ask::Show(n)),
             Win::Close => return self.start_closing(),
+            Win::MoveMenu => self.open_menu(self.menu_pos.0, self.menu_pos.1, self.move_options()),
+            // The only one, to a new window: it would be the same.
+            Win::Move(None) if self.tabs.len() < 2 => {}
+            Win::Move(to) => {
+                if let Some(m) = self.take_tab() {
+                    self.program.ask(Ask::Place(to, m));
+                }
+            }
         }
         None
     }

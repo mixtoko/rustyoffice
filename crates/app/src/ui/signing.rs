@@ -78,7 +78,26 @@ pub(super) struct State {
     confirmed: Option<u64>,
 }
 
+/// What is known of the signatures of a tab that goes to another window.
+pub(super) struct Carried {
+    report: Option<Report>,
+    pending: bool,
+}
 impl State {
+    /// It is being signed, or it was asked to be.
+    pub(super) fn busy(&self, id: u64) -> bool {
+        self.signing == Some(id) || self.export == Some(id) || self.exporting.contains(&id) || self.job.as_ref().is_some_and(|j| j.0 == id) || self.held.as_ref().is_some_and(|h| h.0 == id)
+    }
+    /// What was confirmed does not go: it is asked again.
+    pub(super) fn take(&mut self, id: u64) -> Carried {
+        self.agreed.take_if(|t| *t == id);
+        self.confirmed.take_if(|t| *t == id);
+        Carried { report: self.reports.remove(&id), pending: self.pending.remove(&id) }
+    }
+    pub(super) fn put(&mut self, id: u64, c: Carried) {
+        self.reports.extend(c.report.map(|r| (id, r)));
+        self.pending.extend(c.pending.then_some(id));
+    }
     /// The reader of this tab will tell what its signatures are.
     pub(super) fn expect(&mut self, id: u64) {
         self.pending.insert(id);

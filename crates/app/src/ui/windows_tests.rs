@@ -130,7 +130,8 @@ fn a_file_in_one_window() {
 fn the_menu() {
     let mut v = windows(2);
     write(&mut v[1], "x");
-    let o = v[1].app.windows_options();
+    let mut o = v[1].app.windows_options();
+    o.retain(|c| matches!(c.order, Some(Action::Windows(Win::Show(_)))));
     assert_eq!(o.len(), 2);
     assert!(!o[0].text.starts_with('✓') && o[1].text.starts_with('✓') && o[1].text.contains(&v[1].app.tabs[0].title), "{} {}", o[0].text, o[1].text);
     assert_eq!(v[0].app.windows_cmd(Win::New), None);
@@ -139,7 +140,128 @@ fn the_menu() {
     assert_eq!(v[0].app.program.home(id), Some(v[1].app.window));
     Screen::close_down(&mut v[1].app);
     assert_eq!(v[0].app.program.home(id), None);
-    assert_eq!(v[0].app.windows_options().len(), 1);
+    assert_eq!(v[0].app.windows_options().len(), 2, "to move the document, and itself");
     // What is ignored in one window is so in the others: the dictionaries are the same.
     assert!(Arc::ptr_eq(&v[0].app.spell.rev, &v[1].app.spell.rev));
+}
+
+// ---------- Moving a tab ----------
+
+/// What the loop does with what the windows ask: only the tabs that move.
+fn attend(v: &mut [Bench]) -> Vec<bool> {
+    v.iter().for_each(|b| b.app.publish());
+    let mut went = vec![];
+    for a in v[0].app.program.asked() {
+        if let Ask::Place(to, m) = a {
+            went.push(crate::window::place(v, |b| (b.app.window, &mut b.app), to, m));
+        }
+    }
+    v.iter().for_each(|b| b.app.publish());
+    went
+}
+/// An event reaches the window that has its tab, as in the loop.
+fn deliver(v: &mut [Bench], e: Event) {
+    let home = e.tab().and_then(|t| v[0].app.program.home(t)).expect("a window has it");
+    v.iter_mut().find(|b| b.app.window == home).unwrap().app.handle_event(e);
+}
+fn move_to(v: &mut [Bench], from: usize, to: usize) -> bool {
+    let n = v[to].app.window;
+    v[from].app.windows_cmd(Win::Move(Some(n)));
+    attend(v).first() == Some(&true)
+}
+
+/// The document goes whole: what was typed, what can be undone, and its password.
+#[test]
+fn a_tab_moves() {
+    let mut v = windows(2);
+    write(&mut v[0], "uno");
+    write(&mut v[0], "dos");
+    let (id, title) = (v[0].app.tabs[1].id, v[0].app.tabs[1].title.clone());
+    v[0].app.tabs[1].password = Some(crate::encrypted::Protection::new(encryption::Password::take(&mut "clave".to_string()), false));
+    assert!(move_to(&mut v, 0, 1));
+    assert!(v[0].app.tabs.len() == 1 && v[0].app.current == 0);
+    let p = &v[1].app.tabs[0];
+    assert!(p.id == id && p.title == title && p.is_modified() && p.password.is_some());
+    assert_eq!(v[0].app.program.home(id), Some(v[1].app.window));
+    v[1].paint();
+    v[1].app.key(Key::Char('z'), Mods { ctrl: true, ..Default::default() }, None);
+    assert!(!v[1].app.tabs[0].is_modified(), "it is undone there");
+    // The last one goes too, and leaves its window empty: the loop closes it.
+    assert!(move_to(&mut v, 0, 1));
+    assert!(Screen::empty(&v[0].app) && v[1].app.tabs.len() == 2 && v[1].app.current == 1);
+}
+/// Nothing leaves halfway through something, and nothing gets under a dialog.
+#[test]
+fn a_tab_that_cannot_move() {
+    let mut v = windows(2);
+    write(&mut v[0], "uno");
+    write(&mut v[0], "dos");
+    v[0].app.tabs[1].printing = true;
+    assert!(!move_to(&mut v, 0, 1));
+    assert_eq!(v[0].app.tabs.len(), 2);
+    v[0].app.tabs[1].printing = false;
+    v[0].app.tabs[1].filling = impress::pdf_form::Filling::Busy;
+    assert!(!move_to(&mut v, 0, 1));
+    v[0].app.tabs[1].filling = Default::default();
+    // The other one asks something.
+    write(&mut v[1], "tres");
+    v[1].app.start_closing();
+    assert!(v[1].app.prompt.is_some());
+    assert!(!move_to(&mut v, 0, 1));
+    assert!(v[0].app.tabs.len() == 2 && v[1].app.tabs.len() == 1);
+    assert!(v[0].app.tabs.iter().all(|p| p.is_modified()));
+    // To one that has closed since, neither.
+    v[0].app.windows_cmd(Win::Move(Some(9999)));
+    assert_eq!(attend(&mut v), [false]);
+    assert_eq!(v[0].app.tabs.len(), 2);
+}
+/// What was on its way for the tab reaches it where it is now.
+#[test]
+fn events_follow_the_tab() {
+    let mut v = windows(2);
+    write(&mut v[0], "uno");
+    write(&mut v[0], "dos");
+    let id = v[0].app.tabs[1].id;
+    assert!(move_to(&mut v, 0, 1));
+    let signed = |e: &mut [Bench], problem: Option<&str>| deliver(e, Event::Signatures(id, signing::Message::Checked(::signatures::report::Report { problem: problem.map(String::from), ..Default::default() })));
+    signed(&mut v, Some("a"));
+    assert!(v[1].app.tabs[0].note.is_some() && v[0].app.tabs[0].note.is_none());
+    deliver(&mut v, Event::Ready(id, vec!["aviso".into()]));
+    assert_eq!(v[1].app.tabs[0].warnings, ["aviso"]);
+    signed(&mut v, None);
+    // The answer to «Guardar como» asked in the first window.
+    let d = testdir::TempDir::new("windows-events");
+    let f = d.join("dos.docx");
+    deliver(&mut v, Event::Save(id, Some(f.clone())));
+    assert!(f.exists() && !v[1].app.tabs[0].is_modified() && v[0].app.tabs[0].is_modified());
+    // And back.
+    write(&mut v[1], "tres");
+    v[1].app.choose(0);
+    assert!(move_to(&mut v, 1, 0));
+    deliver(&mut v, Event::Ready(id, vec![]));
+    assert!(v[0].app.tabs[1].warnings.is_empty());
+}
+/// The menu greys out what makes no sense: the only document of a window, to a new one.
+#[test]
+fn where_it_can_go() {
+    let mut a = Bench::new();
+    write(&mut a, "uno");
+    assert!(a.app.move_choice("x").off);
+    a.app.windows_cmd(Win::Move(None));
+    assert!(a.app.program.asked().is_empty() && a.app.tabs.len() == 1);
+    write(&mut a, "dos");
+    let c = a.app.move_choice("x");
+    assert!(!c.off && c.order == Some(Action::Windows(Win::Move(None))));
+    let mut v = vec![a.beside()];
+    write(&mut v[0], "tres");
+    a.app.publish();
+    assert_eq!(v[0].app.move_choice("x").order, Some(Action::Windows(Win::MoveMenu)));
+    let o = v[0].app.move_options();
+    assert!(o.len() == 3 && o[0].text == a.app.tabs[1].title && !o[0].off && o[2].off);
+    // Both menus have it.
+    for b in [&mut a, &mut v[0]] {
+        b.paint();
+        let rows: Vec<_> = (0..b.app.menus_count()).flat_map(|i| b.app.entries_of(Action::Menus(menus::Go::Top(i)))).filter_map(|c| c.order).collect();
+        assert!(rows.contains(&Action::Windows(Win::MoveMenu)) && !rows.contains(&Action::Windows(Win::Move(None))));
+    }
 }
