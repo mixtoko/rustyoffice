@@ -1457,7 +1457,10 @@ impl<'a> Reader<'a> {
         let description = f.child("svg:desc").or(f.child("svg:title")).map(|d| d.text()).unwrap_or_default();
         if let Some(t) = tb {
             let en = self.in_styles;
+            // Frames waiting for a paragraph of the text do not go inside this one.
+            let outside = std::mem::take(&mut self.loose);
             let blocks = self.blocks(t);
+            self.loose = outside;
             self.in_styles = en;
             let background = ga("fo:background-color").and_then(hex).or_else(|| if ga("draw:fill") == Some("solid") { ga("draw:fill-color").and_then(hex) } else { None });
             let border = ga("fo:border").and_then(border);

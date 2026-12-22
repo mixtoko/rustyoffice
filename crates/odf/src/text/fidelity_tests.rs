@@ -238,3 +238,16 @@ fn endnotes_apart_unless_continuous() {
         assert_eq!(s.contains(r#""ContinuousEndnotes" config:type="boolean">true<"#), !apart, "{continuous:?}");
     }
 }
+
+/// Two frames on the page, one after the other: the second does not take in the first.
+#[test]
+fn frames_on_the_page_stay_apart() {
+    let frame = |name: &str, y: &str, text: &str| format!(r#"<draw:frame draw:name="{name}" text:anchor-type="page" text:anchor-page-number="1" svg:x="2cm" svg:y="{y}" svg:width="10cm"><draw:text-box fo:min-height="1cm"><text:p>{text}</text:p></draw:text-box></draw:frame>"#);
+    let body = format!("{}{}<text:p>Cuerpo</text:p>", frame("A", "2cm", "Primero"), frame("B", "5cm", "Segundo"));
+    let x = to_docx(&odt("", "", &body, "")).unwrap().bytes;
+    let all: String = ooxml::Package::from_bytes(x.clone()).unwrap().names().filter(|n| n.starts_with("word/") && n.ends_with(".xml")).map(String::from).collect::<Vec<_>>().iter().map(|n| part(&x, n)).collect();
+    let boxes: Vec<&str> = all.split("<w:txbxContent>").skip(1).collect();
+    assert_eq!(boxes.len(), 2, "{all}");
+    // Neither box holds the other.
+    assert!(boxes.iter().all(|b| b[..b.find("</w:txbxContent>").unwrap()].matches("Primero").count() + b[..b.find("</w:txbxContent>").unwrap()].matches("Segundo").count() == 1));
+}
