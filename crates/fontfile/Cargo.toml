@@ -1,0 +1,9 @@
+[package]
+name="fontfile"
+version.workspace=true
+edition.workspace=true
+license.workspace=true
+repository.workspace=true
+description="Font programs found inside files: read with limits and written again as plain TrueType"
+[dev-dependencies]
+swash="0.2.11"

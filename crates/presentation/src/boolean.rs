@@ -65,6 +65,12 @@ fn xor(a: Set, b: Set) -> Set {
 /// The operation on some shapes, each in the coordinates of the page and from the back one to
 /// the front one.
 pub fn combine(shapes: &[Curve], op: BoolOp) -> Result<Curve, BoolError> {
+    combine_within(shapes, op, MAX_EDGES)
+}
+
+/// The same with at most `most` straight pieces, and a few times more once they are split.
+pub fn combine_within(shapes: &[Curve], op: BoolOp, most: usize) -> Result<Curve, BoolError> {
+    let most = most.min(MAX_EDGES);
     if shapes.len() > MAX_SHAPES || !shapes.iter().all(|c| c.is_valid()) {
         return Err(BoolError::TooComplex);
     }
@@ -76,14 +82,14 @@ pub fn combine(shapes: &[Curve], op: BoolOp) -> Result<Curve, BoolError> {
         match filled[..] {
             [] => return Err(BoolError::Empty),
             [p] => whole.push(part(p)),
-            _ => whole.push(run(&filled.iter().take(MAX_SHAPES).map(|p| part(*p)).collect::<Vec<_>>(), BoolOp::Merge)?),
+            _ => whole.push(run(&filled.iter().take(MAX_SHAPES).map(|p| part(*p)).collect::<Vec<_>>(), BoolOp::Merge, most)?),
         }
     }
-    let contours = run(&whole, op)?;
+    let contours = run(&whole, op, most)?;
     Ok(Curve { contours, parts: vec![(true, true)] })
 }
 
-fn run(shapes: &[Vec<Contour>], op: BoolOp) -> Result<Vec<Contour>, BoolError> {
+fn run(shapes: &[Vec<Contour>], op: BoolOp, most: usize) -> Result<Vec<Contour>, BoolError> {
     let mut segs: Vec<([Pt; 4], bool)> = vec![];
     let mut v: Vec<Edge> = vec![];
     for (s, contours) in shapes.iter().enumerate() {
@@ -104,12 +110,12 @@ fn run(shapes: &[Vec<Contour>], op: BoolOp) -> Result<Vec<Contour>, BoolError> {
                 }
                 segs.push((q, straight));
             }
-            if v.len() > MAX_EDGES {
+            if v.len() > most {
                 return Err(BoolError::TooComplex);
             }
         }
     }
-    split_all(&mut v)?;
+    split_all(&mut v, most * (MAX_SPLIT / MAX_EDGES))?;
     // The same piece twice in a shape is not there; of several shapes, it belongs to all.
     let mut seen: HashMap<(Grid, Grid), usize> = HashMap::with_capacity(v.len());
     let mut e: Vec<Edge> = Vec::with_capacity(v.len());
@@ -160,7 +166,7 @@ fn run(shapes: &[Vec<Contour>], op: BoolOp) -> Result<Vec<Contour>, BoolError> {
 }
 
 /// Splits the pieces where they cross or touch, until they only meet at their ends.
-fn split_all(v: &mut Vec<Edge>) -> Result<(), BoolError> {
+fn split_all(v: &mut Vec<Edge>, most: usize) -> Result<(), BoolError> {
     // Rounding a crossing may move a piece over another one, so it is looked at again; it
     // settles in two or three turns.
     for _ in 0..40 {
@@ -180,7 +186,7 @@ fn split_all(v: &mut Vec<Edge>) -> Result<(), BoolError> {
                     crossing(i as u32, &e, *j, f, &mut cuts);
                 }
             }
-            if cuts.len() > MAX_SPLIT {
+            if cuts.len() > most {
                 return Err(BoolError::TooComplex);
             }
             active.push(i as u32);
@@ -191,7 +197,7 @@ fn split_all(v: &mut Vec<Edge>) -> Result<(), BoolError> {
         }
         cuts.sort_unstable();
         cuts.dedup();
-        if v.len() + cuts.len() > MAX_SPLIT {
+        if v.len() + cuts.len() > most {
             return Err(BoolError::TooComplex);
         }
         let mut k = 0;

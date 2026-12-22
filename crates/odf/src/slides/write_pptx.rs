@@ -164,8 +164,12 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     if let Some(master_def) = p.masters.first() {
         level_style(&mut default, "a:lvl1pPr", &master_def.other);
     }
+    for (i, f) in p.fonts.iter().enumerate() {
+        s.binary(&format!("ppt/fonts/font{}.fntdata", i + 1), &fontfile::to_eot(&f.data, &f.family, f.bold, f.italic))?;
+    }
+    let fonts = super::embedded::to_pptx(&p.fonts, |i| pres_rels.set("font", &format!("fonts/font{}.fntdata", i + 1), false));
     let x = format!(
-        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
+        "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{fonts}{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
         p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, super::guides::with_ext(super::extras::layers_ext(&p.layers), &p.guides)
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
@@ -184,6 +188,9 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let mut ct = format!("{HEADER}<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>");
     if p.charts.iter().any(|c| c.book.is_some()) {
         ct += crate::chart::BOOK_TYPE;
+    }
+    if !p.fonts.is_empty() {
+        ct += "<Default Extension=\"fntdata\" ContentType=\"application/x-fontdata\"/>";
     }
     for e in &exts {
         let _ = write!(ct, "<Default Extension=\"{e}\" ContentType=\"{}\"/>", image_kind(e));
@@ -556,7 +563,8 @@ fn fill(x: &mut Xml, f: &Fill, ctx: &mut Ctx) {
             }
             x.raw("</a:gsLst>");
             if g.radial {
-                x.raw("<a:path path=\"circle\"><a:fillToRect l=\"50000\" t=\"50000\" r=\"50000\" b=\"50000\"/></a:path>");
+                let (l, t) = ((g.center.0.clamp(0., 1.) * 100_000.).round() as i64, (g.center.1.clamp(0., 1.) * 100_000.).round() as i64);
+                let _ = write!(x.0, "<a:path path=\"circle\"><a:fillToRect l=\"{l}\" t=\"{t}\" r=\"{}\" b=\"{}\"/></a:path>", 100_000 - l, 100_000 - t);
             } else {
                 let _ = write!(x.0, "<a:lin ang=\"{}\" scaled=\"0\"/>", ((g.angle as f64 % 360. + 360.) % 360. * 60_000.).round() as i64);
             }

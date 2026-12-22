@@ -47,6 +47,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyDraw
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as
   shapes, images, encrypted PDFs with their password; saved as ODG, never over the PDF.
+- Imported PDFs look like the original: text drawn with the fonts embedded in the file (kept in the drawing), clipping paths,
+  gradients, patterns, and scanned pages in fax (CCITT) and JBIG2.
 - Yellow handles on preset shapes, several shapes resized and rotated together, Shift, Alt and Ctrl while drawing and
   dragging, Area and Line dialogs, pictures as fill, and shape names and descriptions (also in RustyImpress).
 - Export as Image: PNG, JPG or SVG at any resolution, with a transparent background, one page or all; layers can be
@@ -70,6 +72,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - `tools/measure.sh` follows the window the launcher opens when it is given a file without `--component`.
 
 ### Fixed
+- RustyImpress and RustyDraw: the lists of fonts, sizes and colours open; the drawing toolbar has the letter size and a » menu; pictures, tables and charts
+  take the empty placeholder; Ctrl+Enter, Shift+Enter and Page Up/Down work as in LibreOffice; a shape pasted over itself goes a little aside; spelling is
+  right inside tables; what is typed over a text keeps its look; drawings have page backgrounds. The launcher is fully usable from the keyboard.
 - RustyCalc functions compared with LibreOffice over tens of thousands of formulas: range operators between functions, lookups in unsorted or computed
   lists, empty cells given as arguments, limits of statistical functions, dates before March 1900 and many error codes.
 - Number formats with text among the digits (telephone numbers, `##\,##\,##0`) keep it when saving as ODS.
