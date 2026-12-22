@@ -58,12 +58,20 @@ fn slides_of(e: &::document::edit::Editor) -> (Vec<Lines>, bool) {
     (v, false)
 }
 /// A presentation with those slides, as the bytes of a PPTX.
-fn presentation_of(v: &[Lines]) -> Result<Vec<u8>, String> {
+fn presentation_of(v: &[Lines], f: &mut Fonts) -> Result<Vec<u8>, String> {
     let mut e = ::presentation::edit::Editor::blank();
     for (k, (title, lines)) in v.iter().enumerate() {
-        // Title and content, or only the title when there is nothing under it.
-        let i = e.new_slide(Some(k), if lines.is_empty() { 4 } else { 1 })?;
+        // Title and content, or only the title when there is nothing under it: a cover, if it is the first.
+        let i = e.new_slide(Some(k), match lines.is_empty() {
+            false => 1,
+            true if k == 0 => 0,
+            true => 4,
+        })?;
         e.set_outline(i, &OutlineSlide { title: Some(title.clone()), body: (!lines.is_empty()).then(|| lines.clone()) }, false)?;
+        // Letters as small as it takes for them all to fit.
+        if let (false, Some(b)) = (lines.is_empty(), e.outline_shapes(i).1) {
+            e.refit(i, b, f)?;
+        }
     }
     // The one it came with.
     e.delete_slide(0)?;
@@ -106,7 +114,7 @@ impl App {
         if slides.is_empty() {
             return self.notify("El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas");
         }
-        let r = presentation_of(&slides);
+        let r = presentation_of(&slides, &mut self.fonts);
         self.send_new(r, "pptx");
         if cut {
             self.notify(trf!("Solo se han pasado las primeras {} diapositivas", MAX_SLIDES));
@@ -159,13 +167,19 @@ mod tests {
 
     #[test]
     fn a_document_as_slides_and_back() {
-        let v = lines(&[("La célula", &[]), ("Partes & <funciones>", &[(0, "Membrana"), (1, "Lípidos"), (8, "Muy dentro"), (0, "Núcleo")]), ("Fin", &[(0, "Preguntas")])]);
+        let many = [(0, "Una frase larga de las que no caben enteras en una sola línea de la diapositiva"); 14];
+        let v = lines(&[("La célula", &[]), ("Mucho", &many), ("Partes & <funciones>", &[(0, "Membrana"), (1, "Lípidos"), (8, "Muy dentro"), (0, "Núcleo")]), ("Fin", &[(0, "Preguntas")])]);
         let mut b = bench(&v);
         b.app.outline_to_slides();
         assert_eq!(b.app.tabs.len(), 2);
         assert_eq!(b.app.tabs[1].title, "La célula  partes 1");
         assert!(b.app.tabs[1].path.as_os_str().is_empty(), "it is a new one");
         assert_eq!(deck(&mut b), v);
+        // All of it fits in the slide.
+        let e = b.app.slides().unwrap().editor.as_mut().unwrap();
+        let body = e.outline_shapes(1).1.unwrap();
+        let t = e.draw_shape(1, body, &mut Fonts::default()).unwrap().1.text.unwrap();
+        assert!(t.scale < 1. && t.height <= t.bbox[3] + 0.5, "{} {}", t.height, t.bbox[3]);
         b.app.outline_to_text();
         assert_eq!(b.app.tabs.len(), 3);
         let Some(View::Word(w)) = b.app.view() else { panic!() };
