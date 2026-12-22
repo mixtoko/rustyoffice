@@ -463,6 +463,21 @@ fn child_len_total(p: &Elem) -> usize {
     p.elems().map(child_len).sum()
 }
 
+/// A line break within the paragraph. Returns the position after it.
+pub(crate) fn line_break(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
+    let Some(p) = para_mut(tx, pos.p) else { return pos };
+    let i = pos.i.min(p.elems().map(child_len).sum());
+    let before = runs(p).iter().rev().find(|(k, a0, _)| *a0 < i && elem(p, *k).is_some_and(|x| x.is("r"))).and_then(|(k, ..)| elem(p, *k)?.child("rPr").cloned());
+    let mut b = a.new(&name(pre, "br"));
+    let rpr = match before {
+        Some(r) => a.copy(&r),
+        None => end_rpr_of(a, p, pre),
+    };
+    b.children.push(Child::E(rpr));
+    let k = isolate(a, p, i);
+    p.children.insert(k, Child::E(b));
+    BodyPos { p: pos.p, i: i + 1 }
+}
 pub(crate) fn split(a: &mut Tree, tx: &mut Elem, pos: BodyPos, pre: &str) -> BodyPos {
     let idx = paragraphs(tx);
     let Some(&k) = idx.get(pos.p) else { return pos };
@@ -783,7 +798,12 @@ mod tests {
         assert_eq!(text(&a.root), "uno\nn.º 7");
         with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 2 }, BodyPos { p: 0, i: 5 }, p));
         assert_eq!(text(&a.root), "un.º 7");
+        let p = with_body_of(&mut a, |a, t, p| line_break(a, t, BodyPos { p: 0, i: 2 }, p));
+        assert_eq!((text(&a.root).as_str(), p), ("un\n.º 7", BodyPos { p: 0, i: 3 }));
+        with_body_of(&mut a, |a, t, p| write(a, t, BodyPos { p: 0, i: 3 }, "n", &[], p));
+        assert_eq!(text(&a.root), "un\nn.º 7");
         // Garbage: out-of-place positions break nothing.
+        with_body_of(&mut a, |a, t, p| line_break(a, t, BodyPos { p: 9, i: 99 }, p));
         with_body_of(&mut a, |a, t, p| write(a, t, BodyPos { p: 9, i: 99 }, "x", &[], p));
         with_body_of(&mut a, |a, t, p| delete(a, t, BodyPos { p: 0, i: 99 }, BodyPos { p: 5, i: 0 }, p));
         with_body_of(&mut a, |a, t, p| split(a, t, BodyPos { p: 0, i: 999 }, p));

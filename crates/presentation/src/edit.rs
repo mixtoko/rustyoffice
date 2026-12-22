@@ -283,6 +283,10 @@ fn notes_xml(text: &str, pa: &str) -> String {
         .collect()
 }
 
+/// Row of a new table: what a line of 18 pt takes with the margins of the cell, so that the frame
+/// is as tall as what is drawn.
+pub const ROW_HEIGHT: f32 = 29.2;
+
 impl Editor {
     pub fn new(b: Vec<u8>) -> R<Editor> {
         Self::from_package(Package::from_bytes(b).map_err(err)?)
@@ -1062,6 +1066,7 @@ impl Editor {
                 let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());
                 t.children.insert(k, Child::E(c));
             }
+            arrange::step_aside(&mut x.0, &new_ones);
             // Connectors copied with what they join, join the copies.
             for id in &new_ones {
                 Self::shape_mut(&mut x.0, *id)?.walk_mut(&mut |el| {
@@ -1144,7 +1149,7 @@ impl Editor {
         let (rows, cols) = (rows.clamp(1, 50), cols.clamp(1, 30));
         let (sw, sh) = self.sizes();
         let w = sw * 0.8;
-        let row_height = 26.;
+        let row_height = ROW_HEIGHT;
         let c = [(sw - w) / 2., (sh - row_height * rows as f32).max(0.) / 2., w, row_height * rows as f32];
         let col_width = emu(w / cols as f32);
         self.put(i, |p, a, _, n| {
@@ -1210,6 +1215,13 @@ impl Editor {
         self.text(i, shape, body, false, |a, t, p| {
             let d = text_edit::delete(a, t, from, until, p);
             text_edit::split(a, t, d, p)
+        })
+    }
+    /// A line break without a new paragraph.
+    pub fn line_break(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos) -> R<(u32, BodyPos)> {
+        self.text(i, shape, body, false, |a, t, p| {
+            let d = text_edit::delete(a, t, from, until, p);
+            text_edit::line_break(a, t, d, p)
         })
     }
     pub fn format_value(&mut self, i: usize, shape: u32, body: u32, from: BodyPos, until: BodyPos, f: &TextFormat) -> R<u32> {
