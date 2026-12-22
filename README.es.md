@@ -299,7 +299,7 @@ En Windows y macOS, `cargo build --release -p app` deja el programa en `target/r
 ## Estado y planes
 RustyOffice es una alfa: se usa a diario con documentos reales, pero aún tiene asperezas. Lo que todavía no funciona:
 - Las macros se conservan al guardar, pero nunca se ejecutan. La «contraseña para modificar» no se respeta.
-- Firmas digitales: no se comprueba la revocación (ni OCSP ni CRL: nada sale a la red), las firmas no llevan sello de tiempo (XAdES-T), los PDF ni se firman ni se comprueban, las firmas de macros no se leen y los documentos con contraseña aún no se pueden firmar. En Windows los certificados salen como no comprobados, porque no se leen las raíces del sistema.
+- Firmas digitales: no se comprueba la revocación (ni OCSP ni CRL: nada sale a la red), las firmas no llevan sello de tiempo (XAdES-T), los PDF ni se firman ni se comprueban, las firmas de macros no se leen y los documentos con contraseña aún no se pueden firmar. Las firmas con SHA-1 o claves RSA de menos de 2048 bits salen como válidas con un algoritmo débil, y los certificados que no son para firmar documentos (como los de servidores web) como no válidos. En Windows los certificados salen como no comprobados, porque no se leen las raíces del sistema.
 - OpenDocument es más reciente que los formatos de Office y está menos probado: guarda una copia de los `.odt`, `.ods` y `.odp` importantes.
 - La ayuda y los nombres de los argumentos de las funciones de RustyCalc solo existen en español e inglés; los demás idiomas ven la ayuda en inglés. No se agrupan los millares a la india (lakhs).
 - Las versiones de Windows y macOS son nuevas y están menos probadas que la de Linux.
