@@ -3,8 +3,8 @@
 //! The process supervises a child that does the work, so that what cannot be caught (a stack
 //! overflow, an abort on a failed allocation) still leaves the input saved and the run going
 //! on with another seed. In the child, each input runs under `catch_unwind`; a watchdog thread
-//! reports an input that takes longer than `--hang` seconds (with the stack, if `eu-stack` is
-//! there); allocations beyond `--mem-mb` fail, which aborts with the input saved.
+//! reports an input that takes longer than `--hang` seconds of processor, or six times that on
+//! the clock (with the stack, if `eu-stack` is there); allocations beyond `--mem-mb` fail, which aborts with the input saved.
 //!
 //! `fuzz TARGET --replay FILE...` feeds saved inputs to the target once.
 use fuzz::targets::Target;
@@ -31,6 +31,7 @@ extern "C" {
     fn write(fd: i32, buf: *const std::ffi::c_void, count: usize) -> isize;
     fn setrlimit(resource: i32, rlim: *const RLimit) -> i32;
     fn prctl(option: i32, ...) -> i32;
+    fn clock() -> std::ffi::c_long;
 }
 #[repr(C)]
 struct RLimit {
@@ -262,6 +263,19 @@ static STARTED: OnceLock<Instant> = OnceLock::new();
 /// Nanoseconds since `STARTED` when the current input began; 0 between inputs.
 static BEGAN: AtomicU64 = AtomicU64::new(0);
 static ITER: AtomicU64 = AtomicU64::new(0);
+/// Processor time spent when the current input began, in nanoseconds.
+static BEGAN_CPU: AtomicU64 = AtomicU64::new(0);
+
+/// Processor time this process has spent, in nanoseconds.
+fn cpu() -> u64 {
+    // SAFETY: no arguments. In microseconds, whatever the system (POSIX).
+    unsafe { clock() }.max(0) as u64 * 1000
+}
+/// Whether an input is stuck: on the clock alone, a busy machine makes slow what is not. What
+/// waits for something that never comes spends no processor, hence the second limit.
+fn stuck(hang: u64, clock: u64, cpu: u64) -> bool {
+    clock >= hang && cpu >= hang || clock >= hang * 6
+}
 
 fn files(o: &Options) -> (PathBuf, PathBuf) {
     let t = o.target.name();
@@ -298,7 +312,7 @@ fn watchdog(o: &Options, seed: u64) {
         std::thread::sleep(Duration::from_millis(50));
         let b = BEGAN.load(Relaxed);
         let now = STARTED.get().map_or(0, |s| s.elapsed().as_nanos() as u64);
-        if b == 0 || now.saturating_sub(b) < hang.as_nanos() as u64 {
+        if b == 0 || !stuck(hang.as_nanos() as u64, now.saturating_sub(b), cpu().saturating_sub(BEGAN_CPU.load(Relaxed))) {
             continue;
         }
         let it = ITER.load(Relaxed);
@@ -352,6 +366,7 @@ fn child(o: &Options) -> ExitCode {
         // The limit counts what this input allocates, on top of what is already held.
         LIMIT.store(base + (o.mem_mb << 20), Relaxed);
         PEAK.store(base, Relaxed);
+        BEGAN_CPU.store(cpu(), Relaxed);
         BEGAN.store(STARTED.get().map_or(1, |s| s.elapsed().as_nanos() as u64).max(1), Relaxed);
         let runner = &mut f.runner;
         let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| runner.run(o.target, &input)));
@@ -477,4 +492,16 @@ fn exit_reason(status: &std::process::ExitStatus) -> String {
         }
     }
     format!("exit code {:?}", status.code())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_busy_machine_is_not_a_hang() {
+        let s = |clock, cpu| super::stuck(5, clock, cpu);
+        assert!(!s(4, 4) && !s(12, 2) && !s(4, 20), "slow, or with several threads");
+        assert!(s(5, 5) && s(30, 0), "a loop, and a wait for ever");
+        let a = super::cpu();
+        while super::cpu() < a + 2_000_000 {}
+    }
 }

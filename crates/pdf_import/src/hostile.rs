@@ -484,13 +484,13 @@ pub fn drawing(font: &[u8], families: usize) -> Vec<u8> {
     z.finish().map(|c| c.into_inner()).unwrap_or_default()
 }
 
-/// Drawings whose fonts ask for much more than they are.
-pub fn drawings() -> Vec<(&'static str, Vec<u8>)> {
+/// Drawings whose fonts ask for much more than they are: `part` is by how much to divide it.
+pub fn drawings(part: u16) -> Vec<(&'static str, Vec<u8>)> {
     use fontfile::samples::{same_glyph, zero_maps};
     vec![
-        ("contours without end", drawing(&same_glyph(40_000, 32_000, false), 40)),
-        ("maps of nothing", drawing(&zero_maps(), 500)),
-        ("one glyph many times", drawing(&same_glyph(65_000, 600, true), 8)),
+        ("contours without end", drawing(&same_glyph(40_000 / part, 32_000 / part, false), (40 / part as usize).max(2))),
+        ("maps of nothing", drawing(&zero_maps((1 << 17) / part as usize), 500 / part as usize)),
+        ("one glyph many times", drawing(&same_glyph(65_000 / part, 600, true), (8 / part as usize).max(2))),
     ]
 }
 
