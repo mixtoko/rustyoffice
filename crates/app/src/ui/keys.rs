@@ -207,6 +207,7 @@ const COMMON: &[Entry] = &[
     Entry(Sheet, "Mayús+Espacio", ELSEWHERE, "Seleccionar la fila"),
     Entry(Sheet, "Ctrl+*", ELSEWHERE, "Seleccionar los datos de alrededor"),
     Entry(Sheet, "Ctrl+`", calc_cells::order(CellsOp::Formulas), "Mostrar las fórmulas"),
+    Entry(Sheet, "Ctrl+F8", ELSEWHERE, "Destacar valores"),
     Entry(Sheet, "F9", ELSEWHERE, "Volver a calcular"),
     Entry(Sheet, "Mayús+F9", ELSEWHERE, "Rastrear precedentes"),
     Entry(Sheet, "Mayús+F5", ELSEWHERE, "Rastrear dependientes"),

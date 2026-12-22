@@ -4,6 +4,8 @@ use layout::{PageLink, Page};
 
 /// More makes no sense on paper, and this avoids filling up memory.
 const MAX_PAGES: usize = 20_000;
+/// Room for the numbers of the rows and the letters of the columns, in sheet pixels.
+const HEADINGS: (f64, f64) = (42., 20.);
 
 /// Cuts an axis into pieces that fit, respecting manual page breaks.
 fn cuts(e: &Axis, a: u32, b: u32, fits: f64, breaks: &[u32]) -> Vec<(u32, u32)> {
@@ -62,10 +64,11 @@ impl SheetView {
         // Height of the title rows, in sheet pixels.
         let title_height = |r: &Range| titles.filter(|t| t.0 < r.f1).map_or(0., |t| h.height.pos(t.1 + 1) - h.height.pos(t.0));
         let title_width = |r: &Range| title_cols.filter(|t| t.0 < r.c1).map_or(0., |t| h.width.pos(t.1 + 1) - h.width.pos(t.0));
+        let room = if im.headings { HEADINGS } else { (0., 0.) };
         let dispatch = |r: &Range, k: f32| {
             let z = k as f64 * 0.75;
-            let cols = cuts(&h.width, r.c0, r.c1, (useful.0 as f64 / z - title_width(r)).max(20.), &im.breaks.1);
-            let rows = cuts(&h.height, r.f0, r.f1, (useful.1 as f64 / z - title_height(r)).max(20.), &im.breaks.0);
+            let cols = cuts(&h.width, r.c0, r.c1, (useful.0 as f64 / z - title_width(r) - room.0).max(20.), &im.breaks.1);
+            let rows = cuts(&h.height, r.f0, r.f1, (useful.1 as f64 / z - title_height(r) - room.1).max(20.), &im.breaks.0);
             (rows, cols)
         };
         let mut k = im.scale;
@@ -92,8 +95,10 @@ impl SheetView {
         let title_cols = self.workbook.repeated_columns(self.idx);
         let Some(overlay::PageLayout { areas, scale: k }) = self.page_layout(&h, only, f) else { return };
         for (_, rows, cols) in &areas {
-            for (c0, c1) in cols {
-                for (f0, f1) in rows {
+            let (outer, inner) = if h.print.across { (rows, cols) } else { (cols, rows) };
+            for a in outer {
+                for b in inner {
+                    let ((f0, f1), (c0, c1)) = if h.print.across { (a, b) } else { (b, a) };
                     if every.len() >= MAX_PAGES || cancel.load(std::sync::atomic::Ordering::Relaxed) {
                         return;
                     }
@@ -179,6 +184,41 @@ impl SheetView {
         }
         Some(Range { f0: 0, c0: 0, f1: fi?, c1: co? })
     }
+    /// Letters above the columns and numbers beside the rows of a page. Each stretch says its
+    /// first and last one and where it starts.
+    #[allow(clippy::too_many_arguments)]
+    fn paper_headings(&self, h: &Sheet, columns: &[(u32, u32, f64)], rows: &[(u32, u32, f64)], (left, top, hw, hh): (f64, f64, f64, f64), z: f64, f: &mut Fonts, o: &mut Vec<Command>) {
+        let face = f.find("Carlito", false, false);
+        let size = (13. * z) as f32;
+        let mut put = |b: [f64; 4], t: String, f: &mut Fonts| {
+            let b = b.map(|x| x as f32);
+            let px = 1. / self.e;
+            o.push(Command::Rect { x: b[0], y: b[1], w: b[2], h: b[3], color: 0xF0F0F0 });
+            o.push(Command::Rect { x: b[0] + b[2] - px, y: b[1], w: px, h: b[3], color: 0xA0A0A0 });
+            o.push(Command::Rect { x: b[0], y: b[1] + b[3] - px, w: b[2], h: px, color: 0xA0A0A0 });
+            let shape = f.shape_text(&face, &t);
+            let w = shape.width * size;
+            if w <= b[2] + 1. && b[3] > size * 0.6 {
+                o.push(Command::Text { x: b[0] + (b[2] - w) / 2., y: b[1] + b[3] / 2. + face.x_height * size * 0.65, size, color: 0, shape, rotation: 0. });
+            }
+        };
+        for (c0, c1, x) in columns {
+            for c in *c0..=*c1 {
+                let w = h.width.size(c) as f64 * z;
+                if w > 0. {
+                    put([x + (h.width.pos(c) - h.width.pos(*c0)) * z, top, w, hh], letters(c), f);
+                }
+            }
+        }
+        for (f0, f1, y) in rows {
+            for n in *f0..=*f1 {
+                let a = h.height.size(n) as f64 * z;
+                if a > 0. {
+                    put([left, y + (h.height.pos(n) - h.height.pos(*f0)) * z, hw, a], (n + 1).to_string(), f);
+                }
+            }
+        }
+    }
     /// One page: the range `r`, with the title rows above it and the title columns at its left.
     fn on_paper(&mut self, h: &Arc<Sheet>, r: Range, (titles, title_cols): (Option<(u32, u32)>, Option<(u32, u32)>), z: f32, f: &mut Fonts) -> Page {
         let im = &h.print;
@@ -188,9 +228,10 @@ impl SheetView {
         let (w, a) = ((h.width.pos(r.c1 + 1) - px) * zd, (h.height.pos(r.f1 + 1) - py) * zd);
         let at = titles.map_or(0., |t| (h.height.pos(t.1 + 1) - h.height.pos(t.0)) * zd);
         let wt = title_cols.map_or(0., |t| (h.width.pos(t.1 + 1) - h.width.pos(t.0)) * zd);
+        let (hw, hh) = if im.headings { (HEADINGS.0 * zd, HEADINGS.1 * zd) } else { (0., 0.) };
         let free = |paper: f32, m: f32, n: f32, uses: f64, centers: bool| m as f64 + if centers { ((paper - m - n) as f64 - uses).max(0.) / 2. } else { 0. };
-        let x0 = free(im.paper.0, im.margin[0], im.margin[1], w + wt, im.centered.0);
-        let y0 = free(im.paper.1, im.margin[2], im.margin[3], a + at, im.centered.1);
+        let x0 = free(im.paper.0, im.margin[0], im.margin[1], w + wt + hw, im.centered.0) + hw;
+        let y0 = free(im.paper.1, im.margin[2], im.margin[3], a + at + hh, im.centered.1) + hh;
         let columns: Vec<(u32, f64, f64, Vec<_>)> = title_cols
             .map(|t| (t.0, t.1, x0))
             .into_iter()
@@ -229,6 +270,10 @@ impl SheetView {
                     row = u.0.max(row) + 1;
                 }
             }
+        }
+        if im.headings {
+            let rows: Vec<(u32, u32, f64)> = titles.map(|t| (t.0, t.1, y0)).into_iter().chain([(r.f0, r.f1, y0 + at)]).collect();
+            self.paper_headings(h, &columns.iter().map(|c| (c.0, c.3.last().map_or(c.0, |u| u.0), c.2)).collect::<Vec<_>>(), &rows, (x0 - hw, y0 - hh, hw, hh), zd, f, &mut p.commands);
         }
         let x0 = x0 + wt;
         for e in &h.links {

@@ -103,7 +103,8 @@ impl App {
     fn shared_view_menu(&mut self) {
         let own = self.areas.iter().find(|z| z.1 == Action::Shared(Cmd::ViewMenu)).map(|z| z.0);
         let (x, y) = own.map_or(self.menu_pos, |c| (c[0], c[1] + c[3] + 1.));
-        let v = self.view_options();
+        let mut v = self.sheet_view_options();
+        v.extend(self.view_options());
         self.open_menu(x, y, v);
     }
     pub(super) fn shared_event(&mut self, m: Message) {

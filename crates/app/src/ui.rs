@@ -61,6 +61,7 @@ mod compare_tests;
 mod tools;
 mod calc_tools;
 mod calc_cells;
+mod calc_more;
 mod calc_tables;
 pub(crate) mod access;
 mod locale_ui;

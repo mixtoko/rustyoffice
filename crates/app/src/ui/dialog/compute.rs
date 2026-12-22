@@ -43,7 +43,7 @@ fn limits(app: &mut App, t: &str) -> Result<Vec<Limit>, String> {
     Ok(v)
 }
 
-const ANALYSES: [&str; 11] = [
+const ANALYSES: [&str; 15] = [
     "Correlación",
     "Covarianza",
     "Regresión lineal",
@@ -55,6 +55,10 @@ const ANALYSES: [&str; 11] = [
     "Prueba F de las varianzas",
     "Media móvil",
     "Histograma",
+    "Prueba z de dos medias",
+    "Prueba ji cuadrado de independencia",
+    "Suavizado exponencial",
+    "Muestra de las filas",
 ];
 
 impl App {
@@ -264,6 +268,11 @@ impl App {
             Item::Text(6, "Diferencia supuesta", 100., ""),
             Item::Text(7, "Cuántos valores cada vez", 100., ""),
             Item::Text(8, "Intervalos", 100., "Vacío: los que convengan"),
+            Item::Text(9, "Varianza de la primera", 100., "Vacío: la de los datos"),
+            Item::Text(10, "Varianza de la segunda", 100., "Vacío: la de los datos"),
+            Item::Text(11, "Factor de suavizado", 100., "De 0 a 1"),
+            Item::Choice(12, "Se toma", options(&["Una cantidad al azar", "Una de cada tantas"]), 0),
+            Item::Text(13, "Cuántas", 100., ""),
             Item::Note("El resultado va a una hoja nueva, como valores."),
         ];
         let apply = |app: &mut App, v: &Values| -> Result<(), String> {
@@ -281,6 +290,13 @@ impl App {
                 7 => t(Tails::OtherVariance)?,
                 8 => Analysis::FTest,
                 9 => Analysis::MovingAverage(whole(7)?),
+                11 => {
+                    let variance = |id: u8| if v.text(id).is_empty() { Ok(None) } else { v.number(id).map(Some) };
+                    Analysis::ZTest { difference: if v.text(6).is_empty() { 0. } else { v.number(6)? }, variances: [variance(9)?, variance(10)?] }
+                }
+                12 => Analysis::Independence,
+                13 => Analysis::Smoothing(v.number(11)?),
+                14 => Analysis::Sample { every: if v.choice(12) == 1 { Some(whole(13)?) } else { None }, count: whole(13)?, seed: super::super::calc_more::seed() },
                 _ => Analysis::Histogram(if v.text(8).is_empty() { None } else { Some(whole(8)?) }),
             };
             let titles = v.on(3);
@@ -292,12 +308,15 @@ impl App {
         f.labels = 180.;
         f.visible = |v, id| match id {
             4 | 5 => v.choice(1) == 2,
-            6 => (5..=7).contains(&v.choice(1)),
+            6 => (5..=7).contains(&v.choice(1)) || v.choice(1) == 11,
             7 => v.choice(1) == 9,
             8 => v.choice(1) == 10,
+            9 | 10 => v.choice(1) == 11,
+            11 => v.choice(1) == 13,
+            12 | 13 => v.choice(1) == 14,
             _ => true,
         };
-        self.open_form(f, vec![(2, r.a1()), (6, String::new()), (7, "3".into()), (8, String::new())]);
+        self.open_form(f, vec![(2, r.a1()), (6, String::new()), (7, "3".into()), (8, String::new()), (9, String::new()), (10, String::new()), (11, ::spreadsheet::functions::to_local("0.3")), (13, "10".into())]);
     }
 
     pub(in super::super) fn open_autoformat(&mut self) {

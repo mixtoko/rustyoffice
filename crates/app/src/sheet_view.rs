@@ -35,6 +35,8 @@ pub struct SheetView {
     pub idx: usize,
     est: Vec<State>,
     pub matches: Vec<(u32, u32)>,
+    /// Texts, numbers and formulas each in a colour of its own.
+    pub colors: bool,
     pub which: usize,
     area: Rect,
     e: f32,
@@ -136,7 +138,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, est, matches: vec![], which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), effects: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, est, matches: vec![], colors: false, which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), effects: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -362,7 +364,10 @@ impl SheetView {
         let z = self.zoom();
         let digits = (h.height.index(self.est[self.idx].y + self.area[3] as f64 / z as f64 + h.height.pos(h.frozen.0), MAX_ROWS) + 1).to_string().len().max(3);
         let margin = outline::margin(h, z);
-        let header = ((digits as f32 * 7.5 + 12.) * z.max(0.7) + margin.0, 20. * z.max(0.7) + margin.1);
+        let mut header = ((digits as f32 * 7.5 + 12.) * z.max(0.7) + margin.0, 20. * z.max(0.7) + margin.1);
+        if !h.headers {
+            header = margin;
+        }
         let mut frozen = h.frozen;
         let mut fixed = ((h.width.pos(frozen.1) * z as f64) as f32, (h.height.pos(frozen.0) * z as f64) as f32);
         // Frozen panes that fill the window would make the rest impossible to see.
@@ -475,7 +480,9 @@ impl SheetView {
             let y = oy + g.fixed.1;
             o.push(Command::Rect { x: ax, y: y - 1. / e, w: aw, h: 1. / e, color: 0x9AA0A6 });
         }
-        self.headers(&g, &s, [&ff, &mf], [&fc, &mc], &x_of, &y_of, f, &mut o, t);
+        if h.headers {
+            self.headers(&g, &s, [&ff, &mf], [&fc, &mc], &x_of, &y_of, f, &mut o, t);
+        }
         self.paint_outline(&h, &g, [&ff, &mf], [&fc, &mc], &x_of, &y_of, f, &mut o, t);
         o.push(Command::EndClip);
         self.partial |= self.spell.is_missing();
@@ -797,7 +804,7 @@ impl SheetView {
             tc = spreadsheet::CellText { formatted: ooxml::format::Formatted { text: l.edit_text(h, fi, c.col as u32), ..Default::default() }, align: HAlign::Left, number: None };
         }
         let mut text = tc.formatted.text;
-        if text.is_empty() {
+        if text.is_empty() || !h.zeros && tc.number == Some(0.) {
             return;
         }
         if ef.as_ref().is_some_and(|e| e.no_value) {
@@ -806,6 +813,13 @@ impl SheetView {
         let dxf = ef.map(|e| e.dxf);
         let tab = table(l, h, fi, c.col as u32);
         let color = tc.formatted.color.or(dxf.as_ref().and_then(|d| d.color)).or(fu.color.filter(|c| *c != 0 || tab.is_none())).or(tab.as_ref().and_then(|t| t.color)).unwrap_or(0);
+        // As LibreOffice does: formulas in green, numbers in blue and the rest in black.
+        let color = match () {
+            _ if !self.colors || self.paper => color,
+            _ if c.formula => 0x006400,
+            _ if tc.number.is_some() => 0x0000FF,
+            _ => 0,
+        };
         let pt = |p: f32| p * 96. / 72. * z;
         let bold = dxf.as_ref().and_then(|d| d.bold).unwrap_or(fu.bold || tab.is_some_and(|t| t.bold));
         let italic = dxf.as_ref().and_then(|d| d.italic).unwrap_or(fu.italic);
