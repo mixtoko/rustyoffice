@@ -143,6 +143,21 @@ fn objects(b: &[Block]) -> Vec<document::Object> {
     v
 }
 
+/// The shapes of a group use the prefix of the shapes, declared on the group: without it
+/// LibreOffice refuses the whole file.
+#[test]
+fn shapes_in_a_group_have_their_namespace() {
+    let b = binary::doc::to_docx(FLOATING).unwrap().bytes;
+    let x = String::from_utf8(part(&b, "word/document.xml")).unwrap();
+    let root = &x[..x.find("<w:body").unwrap()];
+    for (i, _) in x.match_indices("<wps:wsp") {
+        // Declared on the shape, on the group that holds it or on the root.
+        let group = x[..i].rfind("<wpg:wgp").filter(|&g| !x[g..i].contains("</wpg:wgp>"));
+        let here = &x[i..i + x[i..].find('>').unwrap()];
+        assert!(here.contains("xmlns:wps") || group.is_some_and(|g| x[g..g + x[g..].find('>').unwrap()].contains("xmlns:wps")) || root.contains("xmlns:wps"), "{here}");
+    }
+}
+
 #[test]
 fn comments_with_their_range() {
     let (d, warnings) = open(FLOATING);
