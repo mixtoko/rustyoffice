@@ -2227,6 +2227,9 @@ impl App {
                     self.lock_brush();
                     return None;
                 }
+                if self.lock_tool(a) {
+                    return None;
+                }
             }
             return self.make(a);
         }

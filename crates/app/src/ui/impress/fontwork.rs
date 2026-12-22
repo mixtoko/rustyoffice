@@ -1,10 +1,17 @@
 //! Fontwork shapes while editing: plain text while typing in them, and the yellow handles that
-//! change how their text is bent.
+//! change how their text is bent. Preset shapes with adjust values have the same handles.
 use super::*;
-use render::fontwork;
+use render::{adjust, fontwork};
 
 /// Colour of the adjust handles, as in LibreOffice.
 const YELLOW: u32 = 0xFFD320;
+
+/// A point of the box of a shape, with its flips, in slide points; also the way back, but for the
+/// corner of the box.
+fn flipped(f: &ShapeView, p: (f32, f32)) -> (f32, f32) {
+    let [x, y, w, h] = f.bbox;
+    (x + if f.flip.0 { w - p.0 } else { p.0 }, y + if f.flip.1 { h - p.1 } else { p.1 })
+}
 
 impl SlidesView {
     /// The fontwork shape being typed in is drawn as plain text; the rest stay bent. Only the
@@ -33,9 +40,17 @@ impl SlidesView {
             return None;
         }
         let f = self.shape(self.sel[0])?;
-        let (p, adj) = f.fontwork.as_ref()?;
-        let [x, y, w, h] = f.bbox;
-        Some((f, fontwork::handles(p, adj, w, h).into_iter().map(|d| (x + d.pos.0, y + d.pos.1)).collect()))
+        if self.editing_points() || self.extra.crop == Some(f.id) {
+            return None;
+        }
+        Some((f, match (&f.fontwork, &f.adjust) {
+            (Some((p, adj)), _) => {
+                let [x, y, w, h] = f.bbox;
+                fontwork::handles(p, adj, w, h).into_iter().map(|d| (x + d.pos.0, y + d.pos.1)).collect()
+            }
+            (None, Some(a)) => adjust::handles(&a.0, &a.1, f.bbox[2], f.bbox[3]).into_iter().map(|p| flipped(f, p)).collect(),
+            _ => return None,
+        }))
     }
     /// Taking an adjust handle of a fontwork shape, at a point of the screen.
     pub(super) fn warp_grip(&self, x: f32, y: f32) -> Option<Gesture> {
@@ -55,8 +70,12 @@ impl SlidesView {
     /// The warp a handle dragged to `to` gives.
     fn warp_dragged(&self, id: u32, k: u8, to: (f32, f32)) -> Option<(String, Vec<(String, f64)>)> {
         let f = self.shape(id)?;
-        let (p, adj) = f.fontwork.as_ref()?;
         let [x, y, w, h] = f.bbox;
+        let Some((p, adj)) = f.fontwork.as_ref() else {
+            let (p, adj) = &**f.adjust.as_ref()?;
+            let (ox, oy) = flipped(f, (to.0 - x, to.1 - y));
+            return Some((p.clone(), adjust::drag(p, adj, w, h, k as usize, (ox - x, oy - y))));
+        };
         let mut now = adj.clone();
         for (n, v) in fontwork::drag(p, adj, w, h, k as usize, (to.0 - x, to.1 - y)) {
             match now.iter_mut().find(|a| a.0 == n) {
@@ -75,6 +94,22 @@ impl SlidesView {
         if let Gesture::Warp { id, k, to } = self.gesture {
             let (Some(f), Some((p, adj))) = (self.shape(id), self.warp_dragged(id, k, to)) else { return };
             let [x, y, w, h] = f.bbox;
+            if f.fontwork.is_none() {
+                let value = |n: &str| adj.iter().find(|a| a.0 == n).map(|a| a.1 as f32);
+                for (c, closed) in render::geometry::preset(&p, &value, w, h).unwrap_or_default().iter().flat_map(|g| &g.contours) {
+                    let mut s: Vec<(f32, f32)> = c.iter().map(|q| self.to_screen(Some(f), flipped(f, *q))).collect();
+                    if *closed {
+                        s.extend(s.first().copied());
+                    }
+                    for l in s.windows(2) {
+                        o.push(Command::Line { x0: l[0].0, y0: l[0].1, x1: l[1].0, y1: l[1].1, thickness: 1.2, color: 0x2A6099, dash: render::Dash::Solid });
+                    }
+                }
+                if let Some(d) = adjust::handles(&p, &adj, w, h).get(k as usize) {
+                    diamond(o, self.to_screen(Some(f), flipped(f, *d)));
+                }
+                return;
+            }
             for path in fontwork::guide_paths(&p, &adj, w, h).unwrap_or_default() {
                 let s: Vec<(f32, f32)> = path.iter().map(|q| self.to_screen(Some(f), (x + q.0, y + q.1))).collect();
                 for l in s.windows(2) {
@@ -100,7 +135,16 @@ impl App {
     pub(super) fn warp_release(&mut self, id: u32, k: u8, to: (f32, f32)) {
         let Some(v) = self.slides() else { return };
         let Some((p, adj)) = v.warp_dragged(id, k, to) else { return };
-        if v.shape(id).and_then(|f| f.fontwork.as_ref()).is_some_and(|w| w.1 == adj) {
+        let Some(f) = v.shape(id) else { return };
+        if f.fontwork.is_none() {
+            // Taken and left where it was: nothing to undo.
+            if f.adjust.as_ref().is_some_and(|a| adjust::complete(&a.0, &a.1) == adj) {
+                return;
+            }
+            self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_adjust(v.current, id, &adj));
+            return;
+        }
+        if f.fontwork.as_ref().is_some_and(|w| w.1 == adj) {
             return;
         }
         self.with_slides(|v, _| v.editor.as_mut().ok_or("no se puede editar")?.set_warp(v.current, id, Some(&p), &adj));

@@ -150,9 +150,13 @@ impl App {
             o.push(op("Párrafo…", "", obj(OpO::Paragraph)));
         }
         o.push(op("Posición, tamaño y efectos…", "F4", obj(OpO::Format(PLACE))));
+        o.push(super::stroke::draw_names::entry());
         // The menu of a table is long enough.
         if !f.cells.is_empty() {
             return o;
+        }
+        if f.look.crop.is_none() {
+            o.extend(super::stroke::draw_style::items(f.line));
         }
         if v.sel.len() > 1 {
             o.push(op("Combinar formas…", "", super::curve_edit::curve(CurveCmd::CombineMenu)));
