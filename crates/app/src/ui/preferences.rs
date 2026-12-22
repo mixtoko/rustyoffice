@@ -30,6 +30,8 @@ pub(super) struct Pref {
     /// `None`: the system's.
     ui_lang: Option<crate::lang::Lang>,
     ui_lang_before: Option<crate::lang::Lang>,
+    /// How far down it is, when it does not fit in the window.
+    pub scroll: f32,
 }
 /// Text of the interface language choice: each language by its own name.
 fn ui_lang_text(l: Option<crate::lang::Lang>) -> String {
@@ -97,6 +99,7 @@ impl App {
             regional: crate::regional::saved(&a),
             ui_lang: crate::lang::from_settings(&a),
             ui_lang_before: crate::lang::from_settings(&a),
+            scroll: 0.,
         };
         self.common.dialog = Some(Dialog::Preferences(Box::new(p)));
         self.focus = Some(FieldId::Common);
@@ -270,10 +273,23 @@ impl App {
         let col = tags.iter().map(|s| self.width(s, SIZE, false)).fold(176f32, f32::max) + 12.;
         // The other languages only have those of LibreOffice.
         let choose_keys = ui_lang.unwrap_or_else(crate::lang::system_default) == crate::lang::Lang::Es;
-        let (w, h) = (412. + col, 56. + if choose_keys { 13. } else { 12. } * ROW_H + 66.);
+        // And the right one the longest check box.
+        let checks = ["Guardar automáticamente los que ya tienen nombre", "Revisar la ortografía al escribir", "Autocorrección al escribir", "Los atajos de teclado de LibreOffice"];
+        let right = checks.iter().map(|s| self.width(s, SIZE, false) + 68.).fold(412f32, f32::max);
+        let (w, h) = (right + col, 56. + if choose_keys { 13. } else { 12. } * ROW_H + 66.);
         let (x, y) = self.dialog_frame(o, aw, ah, w, h, "Preferencias", t);
         let (xl, xc) = (x + 22., x + 22. + col);
-        let row = |i: f32| y + 56. + i * ROW_H;
+        // In a low window the rows scroll, between the title and the buttons.
+        let shown = h.min((ah - 8.).max(10.));
+        let (view, most) = ([x, y + 46., w, shown - 46. - 56.], h - shown);
+        let Some(Dialog::Preferences(p)) = &mut self.common.dialog else { return };
+        p.scroll = p.scroll.clamp(0., most);
+        let scroll = p.scroll;
+        let from = self.areas.len();
+        if most > 0. {
+            o.push(Command::Clip { x: view[0], y: view[1], w: view[2], h: view[3] });
+        }
+        let row = |i: f32| y + 56. + i * ROW_H - scroll;
         let tag = |a: &mut App, o: &mut Vec<Command>, s: &str, i: f32| {
             a.label(o, s, xl, row(i) + 13., SIZE, t.text, false);
         };
@@ -312,7 +328,13 @@ impl App {
         if choose_keys {
             self.dialog_check(o, "Los atajos de teclado de LibreOffice", xc, row(12.), libre_keys, Action::Common(Op::PrefsKeys), t);
         }
-        let yb = y + h - 46.;
+        if most > 0. {
+            o.push(Command::EndClip);
+            self.keep_in_sight(from, view);
+            let g = (view[3] * view[3] / (view[3] + most)).max(16.);
+            o.push(Command::Rect { x: x + w - 7., y: view[1] + (view[3] - g) * scroll / most, w: 4., h: g, color: t.muted });
+        }
+        let yb = y + shown - 46.;
         let mut bx = x + w - 20.;
         for (s, a, primary) in [("Cancelar", Op::Close, false), ("Aceptar", Op::PrefsAccept, true)] {
             bx -= self.width(s, SIZE, false) + 28.;

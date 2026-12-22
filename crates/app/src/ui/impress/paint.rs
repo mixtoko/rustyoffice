@@ -482,24 +482,34 @@ impl App {
             L("Presentación".into(), 108., p(Op::Extra(super::OpX::MenuShow))),
             L(trf!("Ver {}%", (v.zoom() * 100.).round()), 86., p(Op::ViewMenu)),
         ]);
-        let v = b;
-        // The menus at the end that do not fit go into a "»" menu.
-        let end = v.len() - super::master::TAIL_MENUS.len();
-        let widths: Vec<f32> = v[end..].iter().map(|b| if let L(_, w, _) = b { *w + 2. } else { 0. }).collect();
-        let mut x = 6.;
-        for (k, b) in v.into_iter().enumerate() {
-            if k >= end {
-                let remaining: f32 = widths[k - end..].iter().sum();
-                if x + remaining > aw - 6. && x + widths[k - end] + 34. > aw - 6. {
-                    let a = p(Op::Master(super::OpP::Extra((widths.len() - (k - end)) as u8)));
-                    let c = self.checkbox(o, x, 30., false, a, t);
-                    self.label(o, "»", c[0] + 15., m, 16., t.text, true);
-                    break;
+        for b in &mut b {
+            if let L(s, w, a) = b {
+                if !bar::is_document_cmd(Some(*a)) {
+                    *w = w.max(self.width(s, SIZE, false) + 26.);
                 }
             }
-            if x > aw - 30. {
-                break;
-            }
+        }
+        let v = b;
+        let widths: Vec<f32> = v
+            .iter()
+            .map(|b| match b {
+                I(..) => 29.,
+                T(s, _, a) => (self.width(super::super::bar::format_letter(s, *a), SIZE, false) + 14.).max(26.) + 1.,
+                L(_, w, _) => w + 2.,
+                Separator => 7.,
+            })
+            .collect();
+        let what: Vec<Option<(Action, bool)>> = v
+            .iter()
+            .map(|b| match b {
+                I(_, on, a) | T(_, on, a) => Some((*a, *on)),
+                L(_, _, a) => Some((*a, false)),
+                Separator => None,
+            })
+            .collect();
+        let out = self.fit_bar(&widths, &what, aw, |a| a == p(Op::InsertMenu));
+        let mut x = 6.;
+        for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
             let (c, a) = match b {
                 Separator => {
                     o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: height - 16., color: t.line });
@@ -552,5 +562,6 @@ impl App {
                 }
             }
         }
+        self.more_buttons(o, x, m, t);
     }
 }

@@ -142,6 +142,11 @@ impl App {
                 g.shift(dy as f32);
                 true
             }
+            Some(Dialog::Preferences(p)) => {
+                // Painting keeps it within what there is.
+                p.scroll += dy.signum() as f32 * 60.;
+                true
+            }
             Some(_) => true,
             None => false,
         }

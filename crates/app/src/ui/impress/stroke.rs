@@ -62,26 +62,17 @@ pub(in crate::ui) enum OpD {
     /// Commands of `draw_cmds`.
     Tool(draw_cmds::DrawCmd),
 }
-/// The end of the bar of drawings, which goes into "»" when it does not fit. Its last seven are buttons of text format.
-const TAIL: [Action; 17] = [
-    Action::Impress(Op::ArrangeMenu),
-    Action::Impress(Op::Drawing(OpD::AlignMenu)),
-    Action::Impress(Op::Drawing(OpD::Grid)),
-    Action::Bold,
-    Action::Italic,
-    Action::Underline,
-    Action::MenuColor(false),
-    Action::FontsMenu,
-    Action::MenuSize,
-    Action::Impress(Op::Drawing(OpD::ArrowheadsMenu)),
-    Action::Letters(letters::Op::Menu),
-    Action::HAlign(0),
-    Action::HAlign(1),
-    Action::HAlign(2),
-    Action::HAlign(3),
-    Action::ListText(false),
-    Action::ListText(true),
-];
+/// The end of the bar of drawings: format of the text.
+const TAIL: [Action; 7] = [Action::Letters(letters::Op::Menu), Action::HAlign(0), Action::HAlign(1), Action::HAlign(2), Action::HAlign(3), Action::ListText(false), Action::ListText(true)];
+/// Name in the "»" menu of the buttons whose help says more than that.
+pub(super) fn hidden_name(d: OpD) -> Option<&'static str> {
+    Some(match d {
+        OpD::AlignMenu => "Alinear",
+        OpD::ArrowheadsMenu => "Puntas",
+        OpD::Grid => "Ajustar a la rejilla",
+        _ => return None,
+    })
+}
 pub(super) fn help(d: OpD) -> &'static str {
     match d {
         OpD::Herr(k) => match TOOLS.get(k as usize) {
@@ -744,17 +735,6 @@ impl App {
             self.open_menu(x, y, o);
         }
     }
-    /// The entries of the bar that do not fit, the last `n`, for its "»" menu.
-    pub(super) fn drawing_bar_rest(&self, n: usize) -> Vec<bar::Choice> {
-        let name = |a: Action| match a {
-            Action::Impress(Op::ArrangeMenu) => "Organizar",
-            Action::Impress(Op::Drawing(OpD::AlignMenu)) => "Alinear",
-            Action::Impress(Op::Drawing(OpD::ArrowheadsMenu)) => "Puntas",
-            Action::Impress(Op::Drawing(_)) => "Ajustar a la rejilla",
-            _ => crate::ui::bar::help(a),
-        };
-        TAIL[TAIL.len().saturating_sub(n)..].iter().map(|a| op(name(*a), "", *a)).collect()
-    }
     /// Toolbar of the drawings.
     pub(in crate::ui) fn drawing_bar(&mut self, o: &mut Vec<Command>, aw: f32, t: &Theme) {
         use bar::Icon;
@@ -812,11 +792,18 @@ impl App {
             L(if e.size > 0. { format!("{}", (e.size * 10.).round() / 10.).replace('.', ",") } else { String::new() }, 44., Action::MenuSize),
             L("Puntas".into(), 68., od(OpD::ArrowheadsMenu)),
         ]);
-        v.extend(TAIL[10..].iter().map(|a| match a {
+        v.extend(TAIL.iter().map(|a| match a {
             Action::HAlign(k) => A([Icon::Left, Icon::Center, Icon::Right, Icon::Justify][*k as usize % 4], e.align == *k as _, *a),
             Action::ListText(n) => A(if *n { Icon::Numbers } else { Icon::Bullets }, e.list == if *n { 2 } else { 1 }, *a),
             _ => D("x²", e.position != 0, *a),
         }));
+        for b in &mut v {
+            if let L(s, w, a) = b {
+                if !bar::is_document_cmd(Some(*a)) {
+                    *w = w.max(self.width(s, SIZE, false) + 26.);
+                }
+            }
+        }
         let widths: Vec<f32> = v
             .iter()
             .map(|b| match b {
@@ -828,22 +815,18 @@ impl App {
                 L(_, w, _) => w + 2.,
             })
             .collect();
-        let rest: Vec<usize> = (0..v.len()).map(|k| v[k..].iter().filter(|b| !matches!(b, Separator)).count()).collect();
+        let what: Vec<Option<(Action, bool)>> = v
+            .iter()
+            .map(|b| match b {
+                I(_, a) | L(_, _, a) => Some((*a, false)),
+                A(_, on, a) | D(_, on, a) => Some((*a, *on)),
+                H(h) => Some((od(OpD::Herr(TOOLS.iter().position(|x| x == h).unwrap_or(0) as u8)), herr == *h)),
+                Separator => None,
+            })
+            .collect();
+        let out = self.fit_bar(&widths, &what, aw, |_| false);
         let mut x = 6.;
-        for (k, b) in v.into_iter().enumerate() {
-            // What does not fit goes into a "»" menu.
-            if rest[k] <= TAIL.len() && !matches!(b, Separator) && x + widths[k..].iter().sum::<f32>() > aw - 6. && x + widths[k] + 31. > aw - 4. {
-                let a = Action::Impress(Op::Master(super::OpP::Extra(rest[k] as u8)));
-                let c = self.checkbox(o, x, 28., false, a, t);
-                self.label(o, "»", c[0] + 14., m, 16., t.text, true);
-                if inside(c, self.mouse.0, self.mouse.1) {
-                    self.help = Some(("Más menús", c[0], c[1] + c[3]));
-                }
-                break;
-            }
-            if x > aw - 30. {
-                break;
-            }
+        for (b, _) in v.into_iter().zip(out).filter(|x| !x.1) {
             let (c, a) = match b {
                 Separator => {
                     o.push(Command::Rect { x: x + 3., y: y + 8., w: 1. / self.e, h: height - 16., color: t.line });
@@ -941,6 +924,7 @@ impl App {
                 }
             }
         }
+        self.more_buttons(o, x, m, t);
     }
 }
 
@@ -1050,18 +1034,12 @@ mod tests {
         assert!(b.app.is_current_drawing());
         b.paint();
         let has = |b: &crate::ui::tests::Bench, a: Action| b.app.areas.iter().any(|x| x.1 == a);
-        let rest = b.app.areas.iter().find_map(|x| match x.1 {
-            Action::Impress(Op::Master(super::super::OpP::Extra(n))) => Some(n),
-            _ => None,
-        });
-        match rest {
-            Some(n) => {
-                let v = b.app.drawing_bar_rest(n as usize);
-                assert!(v.len() == n as usize && v.iter().all(|c| !c.text.is_empty()));
-                assert_eq!(v.last().unwrap().order, Some(Action::ListText(true)));
-                assert!(has(&b, Action::MenuSize) || v.iter().any(|c| c.order == Some(Action::MenuSize)));
-            }
-            None => assert!(has(&b, Action::ListText(true))),
+        // Every button is in the bar or in the "»" menu, with a name.
+        b.app.menu = None;
+        let hidden = b.app.hidden.clone();
+        assert_eq!(has(&b, Action::HiddenButtons), !hidden.is_empty());
+        for a in [Action::MenuSize, Action::ListText(true)] {
+            assert!(has(&b, a) != hidden.iter().any(|h| h.0 == a), "{a:?}");
         }
         // The lists of a dialog are walked from what they have chosen.
         b.app.make(Action::Impress(Op::Drawing(OpD::Tool(draw_cmds::DrawCmd::PageDialog))));
