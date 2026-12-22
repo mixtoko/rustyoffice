@@ -1,0 +1,291 @@
+//! Export as a picture, chosen in a dialog: this page, all of them or what is chosen; PNG, JPG or
+//! SVG; how large, how compressed and with the paper or without it.
+use super::super::dialog::{number, Act, Content, Control, Dialog};
+use super::draw_cmds::DrawCmd;
+use super::objects::trim;
+use super::*;
+
+const WHAT: u8 = 10;
+const FORMAT: u8 = 11;
+const BY: u8 = 12;
+const SIZE: u8 = 13;
+const QUALITY: u8 = 14;
+const CLEAR: u8 = 15;
+/// Most pixels on a side (as `Map::from_page`) and in all.
+const MAX_SIDE: f32 = 8000.;
+const MAX_PIXELS: f32 = 40e6;
+const FORMATS: [&str; 3] = ["png", "jpg", "svg"];
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum What {
+    Page,
+    All,
+    Selection,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Measure {
+    /// Pixels per inch.
+    Resolution(f32),
+    Width(f32),
+    Height(f32),
+}
+/// An export already chosen, waiting for the name of the file.
+#[derive(Clone, Debug)]
+pub(in crate::ui) struct Job {
+    what: What,
+    ids: Vec<u32>,
+    format: usize,
+    measure: Measure,
+    quality: u8,
+    clear: bool,
+    /// The file chooser still has to open.
+    ask: bool,
+}
+
+struct ImageDialog {
+    whats: Vec<What>,
+    what: usize,
+    ids: Vec<u32>,
+    format: usize,
+    by: usize,
+    clear: bool,
+    page: (f32, f32),
+    selection: (f32, f32),
+}
+
+/// Pixels of a page of that many points.
+fn pixels((w, h): (f32, f32), m: Measure) -> (usize, usize) {
+    let (w, h) = (w.max(1.), h.max(1.));
+    let k = match m {
+        Measure::Resolution(r) => r / 72.,
+        Measure::Width(x) => x / w,
+        Measure::Height(x) => x / h,
+    };
+    let k = k.min(MAX_SIDE / w.max(h)).min((MAX_PIXELS / (w * h)).sqrt()).max(1e-4);
+    (((w * k).round() as usize).max(1), ((h * k).round() as usize).max(1))
+}
+
+impl ImageDialog {
+    fn measure(&self, d: &Dialog) -> Option<Measure> {
+        let n = number(d.text(SIZE)).filter(|n| (1. ..=8000.).contains(n))? as f32;
+        Some(match self.by {
+            0 => Measure::Resolution(n),
+            1 => Measure::Width(n),
+            _ => Measure::Height(n),
+        })
+    }
+    fn points(&self) -> (f32, f32) {
+        if self.whats[self.what] == What::Selection { self.selection } else { self.page }
+    }
+}
+
+impl App {
+    pub(super) fn open_image_dialog(&mut self) {
+        if let Err(e) = self.prepare_slides() {
+            return self.notify(e);
+        }
+        let ids = self.affected();
+        let fonts = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return };
+        let i = v.current;
+        let page = v.sizes();
+        let selection = v.editor.as_mut().filter(|_| !ids.is_empty()).and_then(|e| e.draw(i, fonts).ok()).and_then(|(p, s)| draw_export::crop(&p, &s, &ids)).map(|p| (p.width, p.height));
+        let mut whats = vec![What::Page];
+        if v.num() > 1 {
+            whats.push(What::All);
+        }
+        if selection.is_some() {
+            whats.push(What::Selection);
+        }
+        let d = ImageDialog { whats, what: 0, ids, format: 0, by: 0, clear: false, page, selection: selection.unwrap_or(page) };
+        self.open_dialog(Box::new(d), vec![(SIZE, "150".into()), (QUALITY, "90".into())], WHAT);
+    }
+    /// The file chooser of an export chosen in the dialog, once.
+    pub(in crate::ui) fn ask_image(&mut self) -> Option<WindowCommand> {
+        let v = self.slides()?;
+        let i = v.current;
+        let j = v.extra.export.as_mut().filter(|j| j.ask)?;
+        j.ask = false;
+        let (what, ext) = (j.what, FORMATS[j.format]);
+        let p = self.tabs.get(self.current)?;
+        let base = p.title.rsplit_once('.').map_or(p.title.as_str(), |x| x.0);
+        let folder = p.path.parent().filter(|d| d.is_absolute()).map(Path::to_path_buf);
+        let name = match what {
+            What::Page => format!("{base}-{}.{ext}", i + 1),
+            What::All => format!("{base}.{ext}"),
+            What::Selection => format!("{base}-{}.{ext}", crate::lang::tr("seleccion")),
+        };
+        Some(WindowCommand::SaveAs { id: p.id, name, folder, pdf: false, purpose: SavePurpose::Plain })
+    }
+    /// Writes the export chosen in the dialog, if there is one. Says whether it did.
+    pub(in crate::ui) fn export_job(&mut self, path: &Path) -> bool {
+        let fonts = &mut self.fonts;
+        let Some(View::Slides(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) else { return false };
+        let Some(j) = v.extra.export.take().filter(|j| !j.ask) else { return false };
+        // The extension written rules: it may have been changed in the file chooser.
+        let written = path.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let ext = if written == "jpeg" { "jpg".to_string() } else { written };
+        let mut one = |p: &Page, to: &Path| -> Result<(), String> {
+            if ext == "svg" {
+                return ooxml::save_atomic(to, super::svg::from_page(p).as_bytes()).map_err(|e| e.to_string());
+            }
+            let (w, h) = pixels((p.width, p.height), j.measure);
+            let m = Map::from_page(p, w, h, 0xFFFFFF, &mut self.painter);
+            if j.clear && ext == "png" {
+                let dark = Map::from_page(p, w, h, 0, &mut self.painter);
+                return write(to, &clear(&m.px, &dark.px), w, h, image::ExtendedColorType::Rgba8, 100);
+            }
+            save(&m, to, j.quality)
+        };
+        let r: Result<usize, String> = match j.what {
+            What::Page => match v.page(v.current, fonts) {
+                Some(p) => one(&p, path).map(|_| 1),
+                None => return true,
+            },
+            What::Selection => {
+                let i = v.current;
+                match v.editor.as_mut().map(|e| e.draw(i, fonts)) {
+                    Some(Ok((p, s))) => draw_export::crop(&p, &s, &j.ids).ok_or_else(|| "las formas ya no están".to_string()).and_then(|p| one(&p, path)).map(|_| 1),
+                    Some(Err(e)) => Err(e),
+                    None => return true,
+                }
+            }
+            What::All => {
+                let stem = path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+                (0..v.num()).try_fold(0, |n, i| {
+                    let Some(p) = v.page(i, fonts) else { return Ok(n) };
+                    one(&p, &path.with_file_name(format!("{stem}-{}.{}", i + 1, ext))).map(|_| n + 1)
+                })
+            }
+        };
+        let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
+        match r {
+            Ok(n) if j.what == What::All => self.notify(trf!("Exportadas {} páginas junto a {}", n, name)),
+            Ok(_) => self.notify(trf!("Exportada la imagen {}", name)),
+            Err(e) => self.notify(trf!("No se ha exportado: {}", e)),
+        }
+        true
+    }
+}
+
+/// Colour and opacity of each pixel, from the same drawing over white and over black.
+fn clear(white: &[u32], black: &[u32]) -> Vec<u8> {
+    let mut o = vec![0; white.len() * 4];
+    for ((d, w), b) in o.chunks_exact_mut(4).zip(white).zip(black) {
+        let c = |v: u32, s: u32| (v >> s & 0xFF) as i32;
+        // The channel that changes least says it best.
+        let see = [16, 8, 0].map(|s| c(*w, s) - c(*b, s)).into_iter().min().unwrap_or(0).clamp(0, 255);
+        let a = 255 - see;
+        if a > 0 {
+            for (k, s) in [16, 8, 0].into_iter().enumerate() {
+                d[k] = (c(*b, s) * 255 / a).clamp(0, 255) as u8;
+            }
+            d[3] = a as u8;
+        }
+    }
+    o
+}
+/// Writes a drawing as PNG or, if the name says so, as JPG of that quality.
+pub(in crate::ui) fn save(m: &Map, path: &Path, quality: u8) -> Result<(), String> {
+    write(path, &render::canvas::rgb8(&m.px), m.w, m.h, image::ExtendedColorType::Rgb8, quality)
+}
+fn write(path: &Path, px: &[u8], w: usize, h: usize, kind: image::ExtendedColorType, quality: u8) -> Result<(), String> {
+    use image::ImageEncoder;
+    let jpg = path.extension().is_some_and(|e| e.eq_ignore_ascii_case("jpg") || e.eq_ignore_ascii_case("jpeg"));
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
+    let r = std::fs::File::create(&tmp).map_err(|e| e.to_string()).and_then(|f| {
+        let mut f = std::io::BufWriter::new(f);
+        let r = if jpg { image::codecs::jpeg::JpegEncoder::new_with_quality(&mut f, quality.clamp(1, 100)).write_image(px, w as u32, h as u32, kind) } else { image::codecs::png::PngEncoder::new(&mut f).write_image(px, w as u32, h as u32, kind) };
+        r.map_err(|e| e.to_string())?;
+        std::io::Write::flush(&mut f).map_err(|e| e.to_string())
+    });
+    r.and_then(|_| std::fs::rename(&tmp, path).map_err(|e| e.to_string())).inspect_err(|_| {
+        let _ = std::fs::remove_file(&tmp);
+    })
+}
+
+impl Content for ImageDialog {
+    fn title(&self) -> String {
+        "Exportar como imagen".into()
+    }
+    fn width(&self) -> f32 {
+        440.
+    }
+    fn button(&self) -> Option<&'static str> {
+        Some("Exportar…")
+    }
+    fn rows(&self, d: &Dialog) -> Vec<Vec<Control>> {
+        let tag = |s: &str| Control::Column(170., vec![vec![Control::Label(s.into())]]);
+        let list = |s: &[&str]| s.iter().map(|s| crate::lang::tr(s).to_string()).collect::<Vec<_>>();
+        let whats: Vec<&str> = self.whats.iter().map(|w| match w {
+            What::Page => "Esta página",
+            What::All => "Todas las páginas",
+            What::Selection => "Lo elegido",
+        }).collect();
+        let mut v = vec![
+            vec![tag("Qué"), Control::Dropdown { id: WHAT, width: 210., options: list(&whats), selected: self.what }],
+            vec![tag("Formato"), Control::Dropdown { id: FORMAT, width: 210., options: list(&["PNG, sin pérdidas", "JPG, para fotos", "SVG, vectorial"]), selected: self.format }],
+        ];
+        if self.format < 2 {
+            v.push(vec![tag("Tamaño"), Control::Dropdown { id: BY, width: 210., options: list(&["Por la resolución (ppp)", "Por el ancho (píxeles)", "Por el alto (píxeles)"]), selected: self.by }]);
+            let size = self.measure(d).map(|m| pixels(self.points(), m));
+            v.push(vec![tag(""), Control::TextField { id: SIZE, width: 70. }, Control::Muted(size.map_or(String::new(), |(w, h)| trf!("{} × {} píxeles", w, h)))]);
+        }
+        match self.format {
+            0 => v.push(vec![tag(""), Control::Checkbox { id: CLEAR, text: "Fondo transparente".into(), on: self.clear }]),
+            1 => v.push(vec![tag("Calidad (1 a 100)"), Control::TextField { id: QUALITY, width: 70. }]),
+            _ => {}
+        }
+        v
+    }
+    fn touch(&mut self, _app: &mut App, d: &mut Dialog, a: Act) {
+        match a {
+            Act::Choose(WHAT, k) => self.what = k as usize % self.whats.len(),
+            Act::Choose(FORMAT, k) => self.format = k as usize % FORMATS.len(),
+            Act::Choose(BY, k) => {
+                // The same size, said the other way.
+                if let Some((w, h)) = self.measure(d).map(|m| pixels(self.points(), m)) {
+                    d.set(SIZE, &match k {
+                        0 => trim((h as f32 / self.points().1.max(1.) * 72.).round()),
+                        1 => w.to_string(),
+                        _ => h.to_string(),
+                    });
+                }
+                self.by = k as usize % 3;
+            }
+            Act::Toggle(CLEAR) => self.clear = !self.clear,
+            _ => {}
+        }
+    }
+    fn accept(&mut self, app: &mut App, d: &mut Dialog) -> Result<(), String> {
+        let no = |id: u8, lo: u32, hi: u32| trf!("«{}» no es un valor posible: va de {} a {}", d.text(id).trim(), lo, hi);
+        let measure = if self.format < 2 { self.measure(d).ok_or_else(|| no(SIZE, 1, 8000))? } else { Measure::Resolution(72.) };
+        let quality = if self.format == 1 { number(d.text(QUALITY)).filter(|q| (1. ..=100.).contains(q)).ok_or_else(|| no(QUALITY, 1, 100))? as u8 } else { 90 };
+        let v = app.slides().ok_or("no se puede exportar")?;
+        v.extra.export = Some(Job { what: self.whats[self.what], ids: self.ids.clone(), format: self.format, measure, quality, clear: self.clear, ask: true });
+        Ok(())
+    }
+}
+/// The entry of the File menu that opens the dialog.
+pub(super) fn entry() -> bar::Choice {
+    op("Exportar como imagen…", "", Action::Impress(Op::Drawing(OpD::Tool(DrawCmd::ImageDialog))))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sizes_and_transparency() {
+        assert_eq!(pixels((720., 360.), Measure::Resolution(144.)), (1440, 720));
+        assert_eq!(pixels((720., 360.), Measure::Width(100.)), (100, 50));
+        assert_eq!(pixels((720., 360.), Measure::Height(100.)), (200, 100));
+        assert_eq!(pixels((720., 10.), Measure::Resolution(8000.)).0, 8000);
+        let (w, h) = pixels((842., 595.), Measure::Resolution(1200.));
+        assert!(w * h <= 40_100_000);
+        // Nothing, opaque red, and half a black.
+        assert_eq!(clear(&[0xFFFFFF, 0xFF0000, 0x808080], &[0, 0xFF0000, 0x000000]), [0, 0, 0, 0, 255, 0, 0, 255, 0, 0, 0, 127]);
+    }
+}

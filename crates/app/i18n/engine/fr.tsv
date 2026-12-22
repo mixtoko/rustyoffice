@@ -883,6 +883,7 @@ elige párrafos seguidos, sin salir de una celda ni de un cuadro	sélectionnez d
 elige solo párrafos, sin tablas	sélectionnez uniquement des paragraphes, sans tableaux
 tras una tabla tiene que quedar un párrafo	un paragraphe doit suivre un tableau
 Empezar una lista con «- » o «1. », y trazar una línea con «---»	Commencer une liste avec « - » ou « 1. », et tracer une ligne avec « --- »
+esta forma no tiene puntos de ajuste	cette forme n'a pas de points d'ajustement
 Ese gráfico ya no existe	Ce graphique n'existe plus
 Ese tipo de gráfico no vale para una tabla dinámica	Ce type de graphique ne convient pas à un tableau croisé dynamique
 objeto no compatible no visible	objet non pris en charge non affiché

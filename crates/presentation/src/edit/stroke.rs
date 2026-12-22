@@ -281,13 +281,15 @@ impl Editor {
     }
     /// Inserts XML of a new shape in front, as one change together with `after`.
     pub(super) fn insert_with(&mut self, i: usize, make: impl FnOnce(&str, &str, u32) -> R<String>, after: impl FnOnce(&mut Tree)) -> R<u32> {
+        let active = self.drawn_on();
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pp = x.0.root.prefix().to_string();
             let pa = prefix(&mut x.0.root, A, "a");
             let n = next_cnv(&x.0.root);
             let s = make(&pp, &pa, n)?;
-            let f = x.0.from_text(&s);
+            let mut f = x.0.from_text(&s);
+            layers::assign(&mut x.0, &mut f, &pp, active.as_deref());
             let id = f.id;
             let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
             let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());

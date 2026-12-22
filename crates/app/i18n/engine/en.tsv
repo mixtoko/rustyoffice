@@ -884,6 +884,7 @@ elige párrafos seguidos, sin salir de una celda ni de un cuadro	select consecut
 elige solo párrafos, sin tablas	select only paragraphs, without tables
 tras una tabla tiene que quedar un párrafo	a paragraph has to follow a table
 Empezar una lista con «- » o «1. », y trazar una línea con «---»	Start a list with “- ” or “1. ”, and draw a line with “---”
+esta forma no tiene puntos de ajuste	this shape has no adjustment points
 Ese gráfico ya no existe	That chart no longer exists
 Ese tipo de gráfico no vale para una tabla dinámica	That chart type cannot be used with a pivot table
 objeto no compatible no visible	unsupported object not shown

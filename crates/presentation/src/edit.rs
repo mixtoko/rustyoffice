@@ -45,6 +45,10 @@ mod fontwork;
 pub use frame::{FrameChange, MAX_SIDE};
 mod effects;
 pub use effects::{fit_crop, MAX_CROP};
+pub(crate) mod adjust;
+pub(crate) mod layers;
+mod paint;
+pub use paint::LineChange;
 mod arrange;
 pub use arrange::Look;
 mod links;
@@ -132,6 +136,8 @@ pub struct Clip {
 pub struct Editor {
     q: Package,
     reader: Reader,
+    /// Layer the new shapes of a drawing go to; `None` is the default one.
+    pub active_layer: Option<String>,
     pres_part: String,
     pres: Tree,
     pres_rels: Tree,
@@ -310,6 +316,7 @@ impl Editor {
         let mut e = Editor {
             q,
             reader,
+            active_layer: None,
             pres_part,
             pres,
             pres_rels,
@@ -1043,6 +1050,7 @@ impl Editor {
     }
     /// Inserts a shape made from its own XML in front. Returns its identifier.
     fn put(&mut self, i: usize, make: impl FnOnce(&str, &str, &str, u32) -> String) -> R<u32> {
+        let active = self.drawn_on();
         self.make(None, |e| {
             let x = e.touch(i)?;
             let pp = x.0.root.prefix().to_string();
@@ -1050,7 +1058,8 @@ impl Editor {
             let rp = prefix(&mut x.0.root, RNS, "r");
             let n = next_cnv(&x.0.root);
             let s = make(&pp, &pa, &rp, n);
-            let f = x.0.from_text(&s);
+            let mut f = x.0.from_text(&s);
+            layers::assign(&mut x.0, &mut f, &pp, active.as_deref());
             let id = f.id;
             let t = tree_mut(&mut x.0.root).ok_or("diapositiva sin formas")?;
             let k = t.children.iter().position(|h| matches!(h, Child::E(f) if f.is("extLst"))).unwrap_or(t.children.len());

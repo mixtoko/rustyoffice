@@ -3449,6 +3449,49 @@ Ver los comentarios	Mostra commenti
 imagen	immagine
 tecla::Arriba	Su
 tecla::Abajo	Giù
+Línea…	Linea…
+Calidad (1 a 100)	Qualità (da 1 a 100)
+Esta página	Questa pagina
+Exportada la imagen {}	Immagine {} esportata
+Exportadas {} páginas junto a {}	{} pagine esportate accanto a {}
+Exportar como imagen	Esporta come immagine
+Exportar como imagen…	Esporta come immagine…
+Fondo transparente	Sfondo trasparente
+JPG, para fotos	JPG, per le foto
+PNG, sin pérdidas	PNG, senza perdita
+Por el alto (píxeles)	Per altezza (pixel)
+Por el ancho (píxeles)	Per larghezza (pixel)
+Por la resolución (ppp)	Per risoluzione (dpi)
+Qué	Cosa
+SVG, vectorial	SVG, vettoriale
+no se puede exportar	impossibile esportare
+{} × {} píxeles	{} × {} pixel
+Cambiar nombre	Rinomina
+Las formas de una capa eliminada pasan a la capa por defecto	Le forme di un livello eliminato passano al livello predefinito
+Las formas nuevas van a	Le nuove forme vanno in
+La descripción es lo que oye quien usa un lector de pantalla	La descrizione è ciò che sente chi usa un lettore di schermo
+Nombre y descripción	Nome e descrizione
+Nombre y descripción…	Nome e descrizione…
+Rellenar con una imagen…	Riempi con un'immagine…
+Área…	Area…
+Color de las líneas	Colore delle linee
+Color del borde	Colore del bordo
+Color del centro	Colore del centro
+Con línea	Con linea
+Degradado	Sfumatura
+Elige antes una forma con relleno	Scegli prima una forma con riempimento
+Esta forma no tiene una línea propia	Questa forma non ha una linea propria
+Final	Fine
+Líneas cruzadas	Linee incrociate
+No se ha puesto la imagen: {}	L'immagine non è stata inserita: {}
+Primer color	Primo colore
+Principio	Inizio
+Segundo color	Secondo colore
+Trama	Tratteggio
+Área	Area
+Invertir el orden	Inverti l'ordine
+Ver de cerca lo elegido	Ingrandisci la selezione
+Imagen JPG	Immagine JPG
 OpenDocument no tiene segmentaciones de datos: el filtro se guarda, sus botones no	OpenDocument non ha filtri dei dati: il filtro viene salvato, i suoi pulsanti no
 Segmentación de datos…	Filtro dei dati…
 Tipo de gráfico dinámico	Tipo di grafico pivot

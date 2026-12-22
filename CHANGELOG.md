@@ -29,6 +29,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyDraw
 - Opens PDF files to edit them: text in editable boxes joined by paragraph, vector paths as
   shapes, images, encrypted PDFs with their password; saved as ODG, never over the PDF.
+- Yellow handles on preset shapes, several shapes resized and rotated together, Shift, Alt and Ctrl while drawing and
+  dragging, Area and Line dialogs, pictures as fill, and shape names and descriptions (also in RustyImpress).
+- Export as Image: PNG, JPG or SVG at any resolution, with a transparent background, one page or all; layers can be
+  renamed, deleted, drawn on and left out of print; moved connector bends are kept in ODG.
 
 ### Performance
 - The program is 11 % smaller (33.0 to 29.3 MB) and its windows take 1 to 2 MB less memory, with the same
