@@ -94,6 +94,7 @@ struct DocReader<'a> {
     images: Images,
     warnings: BTreeSet<String>,
     depth: usize,
+    diagrams: ooxml::smartart::Budget,
     in_note: bool,
     /// Inside deleted text: only field boundaries count.
     deleted: bool,
@@ -752,7 +753,7 @@ impl DocReader<'_> {
     fn smartart(&mut self, ids: &Node, (w, h): (f32, f32)) -> Option<Drawing> {
         let rels = &self.rels;
         let q = &mut self.q;
-        let a = ooxml::smartart::read(ids, &mut |p| q.xml(p).ok(), &|i| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone()), (w, h))?;
+        let a = ooxml::smartart::read(ids, &mut self.diagrams, &mut |p| q.part(p).ok(), &|i| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone()), (w, h))?;
         let group = Node::read(ooxml::smartart::to_word(&a.tree, &self.e.theme, (w, h)).as_bytes()).ok()?;
         // Its pictures are those of its own part.
         let own = a.part.map(|p| self.q.relationships(&p));
@@ -1537,6 +1538,7 @@ impl Document {
             images: std::mem::take(images),
             warnings,
             depth: 0,
+            diagrams: Default::default(),
             in_note: false,
             deleted: false,
             fonts: vec![],

@@ -117,6 +117,7 @@ struct Xlsx {
     used_dxfs: Vec<usize>,
     /// How many shapes have been written.
     shapes: usize,
+    diagrams: ooxml::smartart::Budget,
 }
 
 fn color_of(n: &Node, theme: &Theme, palette: &[Color]) -> Option<Color> {
@@ -1957,7 +1958,7 @@ impl Xlsx {
             let several = if let Some(g) = a.child("grpSp") {
                 Some(ooxml::smartart::members(g))
             } else if let Some(r) = a.child("graphicFrame").and_then(|g| g.find("relIds")) {
-                let Some((v, part)) = ooxml::smartart::shapes(r, q, &rels, (w as f32, h as f32)) else {
+                let Some((v, part)) = ooxml::smartart::shapes(r, &mut self.diagrams, q, &rels, (w as f32, h as f32)) else {
                     self.warning("Algún diagrama SmartArt no se pudo guardar.");
                     continue;
                 };

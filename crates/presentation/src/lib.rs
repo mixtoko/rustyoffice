@@ -349,6 +349,7 @@ pub(crate) struct Engine<'a> {
     /// Patterns that can still be made into a picture.
     patterns: usize,
     remaining: usize,
+    diagrams: ooxml::smartart::Budget,
     shapes: usize,
     pub letters: usize,
     /// Size of the last text drawn, against the one it asks for.
@@ -376,7 +377,7 @@ pub(crate) struct Engine<'a> {
 impl<'a> Engine<'a> {
     fn with_cache(q: &'a mut Package, fonts: &'a mut Fonts, c: &mut Cache, edit: bool) -> Engine<'a> {
         let (parts, images) = (std::mem::take(&mut c.parts), std::mem::take(&mut c.images));
-        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![] }
+        Engine { q, fonts, parts, images, charts: std::mem::take(&mut c.charts), patterns: MAX_PATTERNS, remaining: MAX_IMAGES, diagrams: Default::default(), shapes: MAX_SHAPES, letters: MAX_CHARS, text_scale: 1., warnings: BTreeSet::new(), default: c.default.clone(), tables: c.tables.clone(), total: 0, counted: false, named: false, slide: None, edit, only: None, flat: None, layers: LayerState::default(), own_fonts: std::mem::take(&mut c.own_fonts), scope: vec![] }
     }
     fn save(self, c: &mut Cache) -> BTreeSet<String> {
         (c.parts, c.images, c.charts, c.own_fonts) = (self.parts, self.images, self.charts, self.own_fonts);
@@ -1020,7 +1021,7 @@ impl Slide<'_, '_> {
         // SmartArt: PowerPoint saves the finished drawing alongside.
         if let Some(r) = d.child("relIds") {
             let of = |i: &str| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone());
-            if let Some(a) = ooxml::smartart::read(r, &mut |p| self.m.q.xml(p).ok(), &of, (g.w, g.h)) {
+            if let Some(a) = ooxml::smartart::read(r, &mut self.m.diagrams, &mut |p| self.m.q.part(p).ok(), &of, (g.w, g.h)) {
                 let own = a.part.map_or(rels.clone(), |p| Arc::new(self.m.q.relationships(&p)));
                 return self.tree(&a.tree, &own, Step { x: g.x, y: g.y, ..Step::IDENTITY }, true, depth + 1, o);
             }

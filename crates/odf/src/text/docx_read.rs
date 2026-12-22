@@ -60,6 +60,7 @@ struct L<'b, 'p> {
     marks: HashMap<String, String>,
     media: HashMap<String, usize>,
     charts: crate::chart::Budget,
+    diagrams: ooxml::smartart::Budget,
     /// Where the theme is, and its colours, read with the first chart.
     theme_path: Option<String>,
     theme: Option<ooxml::theme::Theme>,
@@ -113,6 +114,7 @@ pub fn read_painting(b: &[u8], paint: Option<super::PaintChart>) -> Result<Doc, 
         marks: HashMap::new(),
         media: HashMap::new(),
         charts: Default::default(),
+        diagrams: Default::default(),
         theme_path: None,
         theme: None,
         theme_fonts: (None, None),
@@ -1118,7 +1120,7 @@ impl L<'_, '_> {
     fn smartart(&mut self, gd: &E, size: (f32, f32), anchor: Option<Anchor>, name: &str, description: String) -> Option<Ins> {
         let ids = super::formulas::node(gd)?;
         let (rels, q) = (&self.rels, &mut self.q);
-        let a = ooxml::smartart::read(ids.find("relIds")?, &mut |p| q.xml(p).ok(), &|i| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone()), size)?;
+        let a = ooxml::smartart::read(ids.find("relIds")?, &mut self.diagrams, &mut |p| q.part(p).ok(), &|i| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone()), size)?;
         self.read_theme();
         let group = dom::read(ooxml::smartart::to_word(&a.tree, self.theme.as_ref()?, size).as_bytes()).ok()?;
         // Its pictures are those of its own part.

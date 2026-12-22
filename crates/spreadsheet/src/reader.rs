@@ -152,6 +152,8 @@ struct ReadState<'a> {
     #[allow(clippy::type_complexity)]
     rich: std::cell::RefCell<Vec<(u32, u32, String, Vec<Run>)>>,
     fonts: std::cell::RefCell<crate::rich::Fonts>,
+    /// What is left of the diagrams of the file, for all its sheets.
+    diagrams: &'a std::cell::RefCell<ooxml::smartart::Budget>,
 }
 
 impl ReadState<'_> {
@@ -736,7 +738,7 @@ impl ReadState<'_> {
             }
         }
         if let Some(r) = drawing.and_then(|d| self.rels.get(&d)) {
-            if drawings(p, &r.target, &self.e.theme, h).is_err() {
+            if drawings(p, &r.target, &self.e.theme, &mut self.diagrams.borrow_mut(), h).is_err() {
                 h.warnings.push("no se pudieron leer las imágenes y gráficos".into());
             }
         }
@@ -886,7 +888,7 @@ fn picture(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, c
 fn member(x: &ooxml::xml::Node, p: &mut Package, rels: &ooxml::Relationships, cache: &mut Pictures, theme: &ooxml::theme::Theme) -> Content {
     if x.is("pic") { picture(x, p, rels, cache) } else { Content::Shape(crate::shapes::Shape::read(x, theme).into()) }
 }
-fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sheet) -> Result<(), Error> {
+fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, diagrams: &mut ooxml::smartart::Budget, h: &mut Sheet) -> Result<(), Error> {
     let n = p.xml(part)?;
     let rels = p.relationships(part);
     let mut cache = Pictures::default();
@@ -936,7 +938,7 @@ fn drawings(p: &mut Package, part: &str, theme: &ooxml::theme::Theme, h: &mut Sh
                 }
                 None => {
                     let [_, _, w, al] = crate::objects::bbox(h, &anchor);
-                    let art = x.find("relIds").filter(|_| w >= 1. && al >= 1.).and_then(|r| ooxml::smartart::shapes(r, p, &rels, (w as f32 * 0.75, al as f32 * 0.75)));
+                    let art = x.find("relIds").filter(|_| w >= 1. && al >= 1.).and_then(|r| ooxml::smartart::shapes(r, diagrams, p, &rels, (w as f32 * 0.75, al as f32 * 0.75)));
                     match art {
                         Some((v, part)) => {
                             let own = part.map(|d| p.relationships(&d)).unwrap_or_default();
@@ -1032,11 +1034,12 @@ impl Workbook {
         let mut order: Vec<usize> = (0..parts.len()).collect();
         order.swap(0, l.active);
         let mut repeats = ooxml::Repeats::default();
+        let diagrams = Default::default();
         for (k, i) in order.into_iter().enumerate() {
             let part = &parts[i];
             let mut h = (*l.sheets[i]).clone();
             q.refresh();
-            let rd = ReadState { e: &l.styles, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default() };
+            let rd = ReadState { e: &l.styles, f1904: l.f1904, texts: l.texts.clone(), rels: q.relationships(part), dynamic: &dynamic, retry: Default::default(), fonts: Default::default(), rich: Default::default(), diagrams: &diagrams };
             let r = if repeats.too_many(part) { Err(Error::Large) } else { rd.sheet(q, part, &mut h) };
             h.truncated = r.is_err();
             match r {

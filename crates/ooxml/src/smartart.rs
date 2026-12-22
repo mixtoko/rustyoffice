@@ -7,6 +7,11 @@ use std::fmt::Write;
 
 const EMU: f32 = 12_700.;
 const MAX_POINTS: usize = 200;
+/// What can be read of the diagrams of a file, in bytes, and what each one counts for at least.
+const MAX_BYTES: usize = 64 << 20;
+const MIN_BYTES: usize = 64 << 10;
+/// Farther than this, in EMU, there is no paper.
+const FAR: f32 = 1e12;
 const NS: &str = "xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"";
 
 pub struct SmartArt {
@@ -16,14 +21,47 @@ pub struct SmartArt {
     pub part: Option<String>,
 }
 
-/// The drawing of a `dgm:relIds`. `xml` reads a part and `target` finds the one of a relationship;
+/// What is left to read of the diagrams of a file: many frames can ask for the same big part.
+pub struct Budget(usize);
+impl Default for Budget {
+    fn default() -> Self {
+        Budget(MAX_BYTES)
+    }
+}
+impl Budget {
+    fn spend(&mut self, n: usize) -> bool {
+        let some = self.0 > 0;
+        self.0 = self.0.saturating_sub(n);
+        some
+    }
+}
+
+/// Leaves in a drawing only what it can have: a frame inside could be the diagram itself.
+fn only_shapes(n: &mut Node) {
+    n.children.retain(|c| matches!(&*c.name, "nvGrpSpPr" | "grpSpPr" | "sp" | "cxnSp" | "pic" | "grpSp"));
+    n.children.iter_mut().filter(|c| c.is("grpSp")).for_each(only_shapes);
+}
+
+/// The drawing of a `dgm:relIds`. `part` reads a part and `target` finds the one of a relationship;
 /// `size` is that of the box, in points.
-pub fn read(rel_ids: &Node, xml: &mut dyn FnMut(&str) -> Option<Node>, target: &dyn Fn(&str) -> Option<String>, size: (f32, f32)) -> Option<SmartArt> {
+pub fn read(rel_ids: &Node, left: &mut Budget, part: &mut dyn FnMut(&str) -> Option<Vec<u8>>, target: &dyn Fn(&str) -> Option<String>, size: (f32, f32)) -> Option<SmartArt> {
+    if !left.spend(MIN_BYTES) {
+        return None;
+    }
+    let mut xml = |p: &str| {
+        let b = part(p)?;
+        left.spend(b.len()).then(|| Node::read(&b).ok())?
+    };
     let data = xml(&target(rel_ids.rel("dm")?)?)?;
     let saved = data.find("dataModelExt").and_then(|e| e.attr("relId")).and_then(target);
     if let Some(p) = saved {
-        if let Some(tree) = xml(&p).and_then(|mut n| Some(n.children.swap_remove(n.children.iter().position(|c| c.is("spTree"))?))) {
+        if let Some(mut tree) = xml(&p).and_then(|mut n| Some(n.children.swap_remove(n.children.iter().position(|c| c.is("spTree"))?))) {
             if tree.child("sp").is_some() {
+                only_shapes(&mut tree);
+                // The caller reads its relationships.
+                let (dir, base) = p.rsplit_once('/').unwrap_or(("", &p));
+                let rels = part(&format!("{dir}/_rels/{base}.rels")).map_or(0, |b| b.len());
+                left.spend(rels);
                 return Some(SmartArt { tree, part: Some(p) });
             }
         }
@@ -249,9 +287,18 @@ pub fn settle(tree: &mut Node) {
 /// The shapes and pictures of a group (`xdr:grpSp`), also those of the groups inside it, each with
 /// its box as parts of the whole.
 pub fn members(group: &Node) -> Vec<([f32; 4], Node)> {
+    let mut v = placed(group);
+    v.retain(near);
+    v
+}
+/// Not so far from the group, or so big, that it cannot be meant.
+fn near(m: &([f32; 4], Node)) -> bool {
+    m.0.iter().all(|v| v.abs() <= 1000.)
+}
+fn placed(group: &Node) -> Vec<([f32; 4], Node)> {
     let pair = |n: Option<&Node>, k: &str, a: &str, b: &str| {
         let q = n.and_then(|n| n.child(k));
-        let v = |k: &str| q.and_then(|q| q.num::<f32>(k)).filter(|v| v.is_finite());
+        let v = |k: &str| q.and_then(|q| q.num::<f32>(k)).filter(|v| v.abs() <= FAR);
         (v(a).unwrap_or(0.), v(b).unwrap_or(0.))
     };
     fn walk(g: &Node, inside: [f32; 4], to: [f32; 4], pair: &dyn Fn(Option<&Node>, &str, &str, &str) -> (f32, f32), o: &mut Vec<([f32; 4], Node)>, depth: usize) {
@@ -263,7 +310,7 @@ pub fn members(group: &Node) -> Vec<([f32; 4], Node)> {
             }
             let f = s.child(if group { "grpSpPr" } else { "spPr" }).and_then(|p| p.child("xfrm"));
             let ((x, y), (w, h)) = (pair(f, "off", "x", "y"), pair(f, "ext", "cx", "cy"));
-            let at = [to[0] + (x - inside[0]) * scale.0, to[1] + (y - inside[1]) * scale.1, w * scale.0, h * scale.1];
+            let at = [to[0] + (x - inside[0]) * scale.0, to[1] + (y - inside[1]) * scale.1, w * scale.0, h * scale.1].map(|v| v.clamp(-FAR, FAR));
             if !group {
                 o.push((at, s.clone()));
             } else if depth < 20 {
@@ -279,15 +326,16 @@ pub fn members(group: &Node) -> Vec<([f32; 4], Node)> {
     o
 }
 /// The shapes of a SmartArt of that size, in points, as [`members`], and the part they are in.
-pub fn shapes(ids: &Node, q: &mut crate::Package, rels: &crate::Relationships, (w, h): (f32, f32)) -> Option<(Vec<([f32; 4], Node)>, Option<String>)> {
-    let mut a = read(ids, &mut |p| q.xml(p).ok(), &|i| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone()), (w, h))?;
+pub fn shapes(ids: &Node, left: &mut Budget, q: &mut crate::Package, rels: &crate::Relationships, (w, h): (f32, f32)) -> Option<(Vec<([f32; 4], Node)>, Option<String>)> {
+    let mut a = read(ids, left, &mut |p| q.part(p).ok(), &|i| rels.get(i).filter(|r| !r.external).map(|r| r.target.clone()), (w, h))?;
     settle(&mut a.tree);
-    let mut v = members(&a.tree);
+    let mut v = placed(&a.tree);
     // A tree without a box of its own is measured in EMU. It was drawn for a box as big as this
     // one, unless the cells below have changed: then it shrinks with them.
     let end = |k: usize| v.iter().map(|m| m.0[k] + m.0[k + 2]).fold(0f32, f32::max);
-    let (w, h) = ((w * EMU).max(end(0)), (h * EMU).max(end(1)));
+    let (w, h) = ((w * EMU).max(end(0)).max(1.), (h * EMU).max(end(1)).max(1.));
     v.iter_mut().for_each(|m| m.0 = [m.0[0] / w, m.0[1] / h, m.0[2] / w, m.0[3] / h]);
+    v.retain(near);
     Some((v, a.part))
 }
 
@@ -395,7 +443,7 @@ mod tests {
     fn made(layout: &str, items: &[(&str, Option<usize>)]) -> Option<Node> {
         let d = data(layout, items);
         let ids = Node::read(b"<dgm:relIds xmlns:r=\"r\" r:dm=\"x\"/>").unwrap();
-        read(&ids, &mut |_| Node::read(d.as_bytes()).ok(), &|_| Some("data".into()), (400., 200.)).map(|a| a.tree)
+        read(&ids, &mut Budget::default(), &mut |_| Some(d.clone().into_bytes()), &|_| Some("data".into()), (400., 200.)).map(|a| a.tree)
     }
     fn texts(n: &Node) -> Vec<String> {
         n.all_items("sp").map(crate::chart::dml_text).filter(|t| !t.is_empty()).collect()
@@ -427,5 +475,27 @@ mod tests {
             assert!(w.contains(k), "{k} in {w}");
         }
         assert!(Node::read(w.as_bytes()).is_ok());
+    }
+    #[test]
+    fn a_big_part_is_not_read_for_ever() {
+        let big = (data("list", &[("A", None)]) + &" ".repeat(8 << 20)).into_bytes();
+        let ids = Node::read(b"<dgm:relIds xmlns:r=\"r\" r:dm=\"x\"/>").unwrap();
+        let (mut left, mut times, mut made) = (Budget::default(), 0, 0);
+        for _ in 0..200 {
+            made += read(&ids, &mut left, &mut |_| { times += 1; Some(big.clone()) }, &|_| Some("data".into()), (400., 200.)).is_some() as usize;
+        }
+        assert_eq!((times, made), (8, 8));
+    }
+    #[test]
+    fn huge_places_leave_no_infinite_boxes() {
+        let at = |x: &str, w: &str| format!("<a:xfrm><a:off x='{x}' y='{x}'/><a:ext cx='{w}' cy='{w}'/><a:chOff x='-{x}' y='-{x}'/><a:chExt cx='1' cy='1'/></a:xfrm>");
+        for (x, w) in [("0", "0"), ("3e38", "3e38"), ("-3e38", "3e38"), ("1e30", "1e-30"), ("1e999", "1e999"), ("NaN", "inf")] {
+            let mut g = format!("<sp><spPr>{}</spPr></sp>", at(x, w));
+            for _ in 0..10 {
+                g = format!("<grpSp><grpSpPr>{}</grpSpPr>{g}</grpSp>", at(x, w));
+            }
+            let g = Node::read(g.replace("<grpSp>", "<grpSp xmlns:a='a'>").as_bytes()).unwrap();
+            assert!(members(&g).iter().all(|m| m.0.iter().all(|v| v.abs() <= 1000.)), "{x} {w}");
+        }
     }
 }
