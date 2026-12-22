@@ -3331,3 +3331,65 @@ Octógono	Octógono
 Onda inversa	Onda inversa
 Sonrisa	Sorriso
 el PDF tiene {} páginas: solo se abren las {} primeras	o PDF tem {} páginas: só se abrem as {} primeiras
+# Digital signatures
+En otro formato las firmas ya no valdrían. Podrás volver a firmarlo.	Noutro formato as assinaturas deixariam de ser válidas. Poderá assiná-lo novamente.
+Firma válida, con un algoritmo débil (SHA-1 o RSA de menos de 2048 bits)	Assinatura válida, com um algoritmo fraco (SHA-1 ou RSA com menos de 2048 bits)
+Firmado por {}: firma válida, certificado no válido	Assinado por {}: assinatura válida, certificado não válido
+Firmado por {}: firma válida, con un algoritmo débil	Assinado por {}: assinatura válida, com um algoritmo fraco
+Firmando el documento…	A assinar o documento…
+Y {} firmas más que no se comprueban	E mais {} assinaturas que não são verificadas
+el certificado ha caducado o aún no es válido	o certificado expirou ou ainda não é válido
+Al guardarlo se quitan las firmas digitales	Ao guardá-lo, as assinaturas digitais são removidas
+Certificado de confianza: lo emite «{}», del sistema	Certificado de confiança: emitido sob «{}», do sistema
+Certificado no comprobado	Certificado não verificado
+Certificado no comprobado: su autoridad no está entre las de confianza del sistema	Certificado não verificado: a sua autoridade não está entre as de confiança do sistema
+Certificado no válido para firmar documentos	Certificado não válido para assinar documentos
+Certificado no válido: caducado o aún no válido, él o su autoridad	Certificado não válido: ele ou a sua autoridade expirou ou ainda não é válido
+Certificado válido del {} al {}	Certificado válido de {} a {}
+Certificado: {}	Certificado: {}
+Comentario: {}	Comentário: {}
+El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	O ficheiro foi alterado: abra-o novamente antes de o assinar
+El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	O documento foi alterado desde que foi assinado e as assinaturas deixariam de ser válidas. Poderá assiná-lo novamente.
+El documento se modificó después de firmarlo	O documento foi modificado depois de ser assinado
+Emitido por {}	Emitido por {}
+Ese archivo no es un certificado	Esse ficheiro não é um certificado
+Este documento no tiene firmas digitales	Este documento não tem assinaturas digitais
+Firma no válida	Assinatura não válida
+Firma que RustyOffice no sabe comprobar	Assinatura que o RustyOffice não sabe verificar
+Firma válida	Assinatura válida
+Firma válida, pero no cubre todo el documento	Assinatura válida, mas não cobre todo o documento
+Firmado el {}	Assinado em {}
+Firmado por {}	Assinado por {}
+Firmado por {}: el documento se modificó después de firmarlo	Assinado por {}: o documento foi modificado depois de ser assinado
+Firmado por {}: firma no válida	Assinado por {}: assinatura não válida
+Firmado por {}: firma válida	Assinado por {}: assinatura válida
+Firmado por {}: firma válida, certificado no comprobado	Assinado por {}: assinatura válida, certificado não verificado
+Firmado por {}: firma válida, pero parte del documento no está firmada	Assinado por {}: assinatura válida, mas parte do documento não está assinada
+Firmado por {}: la firma no se puede comprobar	Assinado por {}: a assinatura não pode ser verificada
+Firmar	Assinar
+Firmar digitalmente	Assinar digitalmente
+Firmar digitalmente…	Assinar digitalmente…
+Firmas digitales de «{}»	Assinaturas digitais de «{}»
+Firmas digitales…	Assinaturas digitais…
+Guarda los cambios antes de firmar el documento	Guarde as alterações antes de assinar o documento
+Guardar sin las firmas	Guardar sem as assinaturas
+La contraseña no es correcta	A palavra-passe não está correta
+La contraseña no se guarda. El documento se guarda firmado en su sitio.	A palavra-passe não é guardada. O documento é guardado assinado no seu lugar.
+La pestaña ya no está abierta	O separador já não está aberto
+Las firmas digitales del documento no se pueden leer	As assinaturas digitais do documento não podem ser lidas
+No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta a la red para ello.	Não se verifica se algum certificado foi revogado: o RustyOffice não se liga à rede para isso.
+No se ha firmado: {}	Não assinado: {}
+Para firmarlo: Archivo > Firmar digitalmente…	Para o assinar: Ficheiro > Assinar digitalmente…
+RustyOffice no sabe leer ese certificado	O RustyOffice não sabe ler esse certificado
+RustyOffice no sabe firmar este documento	O RustyOffice não sabe assinar este documento
+Sin firmar: {}	Não assinado: {}
+Un documento con contraseña no se puede firmar todavía	Um documento com palavra-passe ainda não pode ser assinado
+Y {} firmas más	E mais {} assinaturas
+Ya se está firmando un documento	Já se está a assinar um documento
+alguien sin nombre	alguém sem nome
+caducado	expirado
+el documento está dañado	o documento está danificado
+el documento ha cambiado mientras se firmaba	o documento foi alterado enquanto era assinado
+no se pueden quitar las firmas digitales	as assinaturas digitais não podem ser removidas
+Certificados PKCS #12	Certificados PKCS #12
+Elegir el certificado	Escolher o certificado

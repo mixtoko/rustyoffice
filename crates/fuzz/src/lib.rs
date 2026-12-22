@@ -124,4 +124,8 @@ mod tests {
     fn pdf() {
         quick(Target::Pdf, 300);
     }
+    #[test]
+    fn signatures() {
+        quick(Target::Signatures, 150);
+    }
 }

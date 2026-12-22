@@ -48,6 +48,7 @@ mod spelling;
 mod paper;
 mod modify;
 mod password;
+pub(crate) mod signing;
 pub use password::SavePurpose;
 mod impress;
 pub(crate) mod suite;
@@ -143,6 +144,8 @@ pub enum Event {
     Quit,
     /// A screen reader asks for the window or acts on it (`crate::a11y`).
     Access(crate::a11y::Request),
+    /// Digital signatures checked, a certificate chosen or a document signed (`ui::signing`).
+    Signatures(u64, signing::Message),
 }
 pub type EventSender = Arc<dyn Fn(Event) + Send + Sync>;
 
@@ -174,6 +177,8 @@ pub enum WindowCommand {
     Quit,
     /// Ask for an activation token for the window that is about to open.
     ActivationToken,
+    /// Choose a .p12 certificate to sign the tab; it comes back as `Event::Signatures`.
+    Certificate { id: u64, folder: Option<PathBuf> },
 }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum Key {
@@ -431,6 +436,7 @@ enum Action {
     Common(common::Op),
     /// Passwords of protected files.
     Password(password::Op),
+    Signing(signing::Op),
     WriterLayout(writer_layout::Am),
     Help(help::Ay),
     /// RustyCalc's Data menu and its panels.
@@ -564,6 +570,7 @@ pub struct App {
     common: common::Common,
     writer_layout: writer_layout::WriterLayout,
     shared: shared::State,
+    signing: signing::State,
     herr: tools::Tools,
     password: password::State,
     calc: calc_tools::CalcState,
@@ -764,6 +771,7 @@ impl App {
             common: Default::default(),
             writer_layout: Default::default(),
             shared: Default::default(),
+            signing: Default::default(),
             herr: Default::default(),
             password: Default::default(),
             access: Default::default(),
@@ -885,6 +893,7 @@ impl App {
                 Ok(Err(e)) => Event::RegexError(id, e),
                 Err(_) => Event::RegexError(id, "El archivo tiene algo que RustyOffice no sabe leer.".into()),
             });
+            signing::probe(id, &path, &em, &closed);
             // Gives back to the system the memory used only while reading.
             crate::platform::release_memory();
         };
@@ -1032,6 +1041,7 @@ impl App {
             Event::Image(id, r) => self.set_image(id, r),
             Event::Media(id, r) => self.slides_media(id, r),
             Event::Files(id, w, r) => self.slides_files(id, w, r),
+            Event::Signatures(id, m) => return self.signing_event(id, m),
             Event::Found(n, r) => {
                 if n == self.search_seq && self.searching.take().is_some() {
                     if let Some(View::Sheet(v)) = self.tabs.get_mut(self.current).map(|p| &mut p.view) {
@@ -1890,6 +1900,7 @@ impl App {
             Action::Spell(o) => return self.spell_cmd(o),
             Action::Common(o) => return self.common_op(o),
             Action::Password(o) => return self.password_action(o),
+            Action::Signing(o) => return self.signing_action(o),
             Action::WriterLayout(m) => return self.writer_layout_cmd(m),
             Action::Help(a) => return self.help_cmd(a),
             Action::Complete(i) => {

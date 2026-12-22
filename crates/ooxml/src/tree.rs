@@ -110,6 +110,10 @@ impl Elem {
         let v = l.iter().find(|a| a.0 == n).or_else(|| l.iter().find(|a| local(a.0.as_bytes()) == n.as_bytes()))?.1;
         Some(unescape(v.as_bytes()).into_owned())
     }
+    /// Attribute written exactly so, without prefix (`Id` does not find `x:Id`).
+    pub fn plain_attr(&self, n: &str) -> Option<String> {
+        self.list().into_iter().find(|a| a.0 == n).map(|a| unescape(a.1.as_bytes()).into_owned())
+    }
     /// Changes the attribute if it exists, keeping whatever prefix it has; otherwise adds it as `n`.
     pub fn set_attr(&mut self, n: &str, v: &str) {
         let mut o = String::with_capacity(self.attrs.len() + n.len() + v.len() + 4);
