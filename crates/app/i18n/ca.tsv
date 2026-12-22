@@ -3330,6 +3330,13 @@ Octógono	Octàgon
 Onda inversa	Ona inversa
 Sonrisa	Somriure
 # Digital signatures
+En otro formato las firmas ya no valdrían. Podrás volver a firmarlo.	En un altre format les signatures ja no serien vàlides. El podràs tornar a signar.
+Firma válida, con un algoritmo débil (SHA-1 o RSA de menos de 2048 bits)	Signatura vàlida, amb un algorisme feble (SHA-1 o RSA de menys de 2048 bits)
+Firmado por {}: firma válida, certificado no válido	Signat per {}: signatura vàlida, certificat no vàlid
+Firmado por {}: firma válida, con un algoritmo débil	Signat per {}: signatura vàlida, amb un algorisme feble
+Firmando el documento…	S'està signant el document…
+Y {} firmas más que no se comprueban	I {} signatures més que no es comproven
+el certificado ha caducado o aún no es válido	el certificat ha caducat o encara no és vàlid
 Al guardarlo se quitan las firmas digitales	En desar-lo es treuen les signatures digitals
 Certificado de confianza: lo emite «{}», del sistema	Certificat de confiança: l'emet «{}», del sistema
 Certificado no comprobado	Certificat no comprovat
@@ -3340,7 +3347,6 @@ Certificado válido del {} al {}	Certificat vàlid del {} al {}
 Certificado: {}	Certificat: {}
 Comentario: {}	Comentari: {}
 El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	El fitxer ha canviat: torna'l a obrir abans de signar-lo
-El certificado ha caducado o aún no es válido	El certificat ha caducat o encara no és vàlid
 El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	El document ha canviat des que es va signar i les signatures ja no serien vàlides. El podràs tornar a signar.
 El documento se modificó después de firmarlo	El document es va modificar després de signar-lo
 Emitido por {}	Emès per {}

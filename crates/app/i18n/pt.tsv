@@ -3330,6 +3330,13 @@ Octógono	Octógono
 Onda inversa	Onda inversa
 Sonrisa	Sorriso
 # Digital signatures
+En otro formato las firmas ya no valdrían. Podrás volver a firmarlo.	Noutro formato as assinaturas deixariam de ser válidas. Poderá assiná-lo novamente.
+Firma válida, con un algoritmo débil (SHA-1 o RSA de menos de 2048 bits)	Assinatura válida, com um algoritmo fraco (SHA-1 ou RSA com menos de 2048 bits)
+Firmado por {}: firma válida, certificado no válido	Assinado por {}: assinatura válida, certificado não válido
+Firmado por {}: firma válida, con un algoritmo débil	Assinado por {}: assinatura válida, com um algoritmo fraco
+Firmando el documento…	A assinar o documento…
+Y {} firmas más que no se comprueban	E mais {} assinaturas que não são verificadas
+el certificado ha caducado o aún no es válido	o certificado expirou ou ainda não é válido
 Al guardarlo se quitan las firmas digitales	Ao guardá-lo, as assinaturas digitais são removidas
 Certificado de confianza: lo emite «{}», del sistema	Certificado de confiança: emitido sob «{}», do sistema
 Certificado no comprobado	Certificado não verificado
@@ -3340,7 +3347,6 @@ Certificado válido del {} al {}	Certificado válido de {} a {}
 Certificado: {}	Certificado: {}
 Comentario: {}	Comentário: {}
 El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	O ficheiro foi alterado: abra-o novamente antes de o assinar
-El certificado ha caducado o aún no es válido	O certificado expirou ou ainda não é válido
 El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	O documento foi alterado desde que foi assinado e as assinaturas deixariam de ser válidas. Poderá assiná-lo novamente.
 El documento se modificó después de firmarlo	O documento foi modificado depois de ser assinado
 Emitido por {}	Emitido por {}

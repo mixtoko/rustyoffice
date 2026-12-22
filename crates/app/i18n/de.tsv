@@ -3330,6 +3330,13 @@ Octógono	Achteck
 Onda inversa	Umgekehrte Welle
 Sonrisa	Lächeln
 # Digital signatures
+En otro formato las firmas ya no valdrían. Podrás volver a firmarlo.	In einem anderen Format wären die Signaturen nicht mehr gültig. Sie können es erneut signieren.
+Firma válida, con un algoritmo débil (SHA-1 o RSA de menos de 2048 bits)	Gültige Signatur mit einem schwachen Algorithmus (SHA-1 oder RSA unter 2048 Bit)
+Firmado por {}: firma válida, certificado no válido	Signiert von {}: gültige Signatur, Zertifikat ungültig
+Firmado por {}: firma válida, con un algoritmo débil	Signiert von {}: gültige Signatur mit einem schwachen Algorithmus
+Firmando el documento…	Dokument wird signiert…
+Y {} firmas más que no se comprueban	Und {} weitere Signaturen, die nicht geprüft werden
+el certificado ha caducado o aún no es válido	das Zertifikat ist abgelaufen oder noch nicht gültig
 Al guardarlo se quitan las firmas digitales	Beim Speichern werden die digitalen Signaturen entfernt
 Certificado de confianza: lo emite «{}», del sistema	Vertrauenswürdiges Zertifikat: ausgestellt unter „{}“ aus dem System
 Certificado no comprobado	Zertifikat nicht geprüft
@@ -3340,7 +3347,6 @@ Certificado válido del {} al {}	Zertifikat gültig vom {} bis {}
 Certificado: {}	Zertifikat: {}
 Comentario: {}	Kommentar: {}
 El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	Die Datei hat sich geändert: Öffnen Sie sie erneut, bevor Sie sie signieren
-El certificado ha caducado o aún no es válido	Das Zertifikat ist abgelaufen oder noch nicht gültig
 El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	Das Dokument wurde seit dem Signieren geändert, die Signaturen wären nicht mehr gültig. Sie können es erneut signieren.
 El documento se modificó después de firmarlo	Das Dokument wurde nach dem Signieren geändert
 Emitido por {}	Ausgestellt von {}

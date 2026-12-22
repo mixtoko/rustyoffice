@@ -3330,6 +3330,13 @@ Octógono	Octagon
 Onda inversa	Reverse wave
 Sonrisa	Smile
 # Digital signatures
+En otro formato las firmas ya no valdrían. Podrás volver a firmarlo.	In another format the signatures would no longer be valid. You can sign it again.
+Firma válida, con un algoritmo débil (SHA-1 o RSA de menos de 2048 bits)	Valid signature, with a weak algorithm (SHA-1 or RSA under 2048 bits)
+Firmado por {}: firma válida, certificado no válido	Signed by {}: valid signature, certificate not valid
+Firmado por {}: firma válida, con un algoritmo débil	Signed by {}: valid signature, with a weak algorithm
+Firmando el documento…	Signing the document…
+Y {} firmas más que no se comprueban	And {} more signatures that are not checked
+el certificado ha caducado o aún no es válido	the certificate has expired or is not valid yet
 Al guardarlo se quitan las firmas digitales	Saving it removes the digital signatures
 Certificado de confianza: lo emite «{}», del sistema	Trusted certificate: issued under «{}», from the system
 Certificado no comprobado	Certificate not verified
@@ -3340,7 +3347,6 @@ Certificado válido del {} al {}	Certificate valid from {} to {}
 Certificado: {}	Certificate: {}
 Comentario: {}	Comment: {}
 El archivo ha cambiado: vuelve a abrirlo antes de firmarlo	The file has changed: open it again before signing it
-El certificado ha caducado o aún no es válido	The certificate has expired or is not valid yet
 El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.	The document has changed since it was signed and the signatures would no longer be valid. You can sign it again.
 El documento se modificó después de firmarlo	The document was modified after it was signed
 Emitido por {}	Issued by {}

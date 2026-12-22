@@ -910,6 +910,8 @@ Ya hay una sección con ese nombre	Já existe uma seção com esse nome
 Este documento no se puede guardar como .{}. Formatos: {}	Este documento não pode ser salvo como .{}. Formatos: {}
 Libro electrónico EPUB	Livro eletrônico EPUB
 # Digital signatures
+En otro formato las firmas ya no valdrían. Podrás volver a firmarlo.	Em outro formato as assinaturas deixariam de ser válidas. Você poderá assiná-lo novamente.
+Firmando el documento…	Assinando o documento…
 Al guardarlo se quitan las firmas digitales	Ao salvá-lo, as assinaturas digitais são removidas
 Certificado no comprobado: su autoridad no está entre las de confianza del sistema	Certificado não verificado: sua autoridade não está entre as confiáveis do sistema
 Certificado no válido: caducado o aún no válido, él o su autoridad	Certificado não válido: ele ou sua autoridade expirou ou ainda não é válido

@@ -38,8 +38,10 @@ pub enum Message {
     Checked(Report),
     /// The certificate to sign with.
     Certificate(PathBuf),
-    /// The signed document, to be written in place of the file, and who signed it.
-    Signed(Result<Vec<u8>, String>, String),
+    /// The signed document, to be written in place of the file, who signed it, and with what.
+    Signed(Result<Vec<u8>, String>, String, PathBuf),
+    /// The password of that certificate is not the right one.
+    WrongPassword(PathBuf),
 }
 
 #[derive(Default)]
@@ -59,10 +61,16 @@ pub(super) fn probe(id: u64, path: &Path, em: &EventSender, closed: &AtomicBool)
     if closed.load(Relaxed) || !signable(path) || !is_package(path) {
         return;
     }
-    let r = if ::signatures::file_is_signed(path) { verify_file(path) } else { Report::default() };
+    let r = guarded(|| if ::signatures::file_is_signed(path) { verify_file(path) } else { Report::default() });
     if !closed.load(Relaxed) {
         em(Event::Signatures(id, Message::Checked(r)));
     }
+}
+
+/// The check, and if it ever failed in a way not foreseen, a report that says the signatures
+/// could not be read (never one that says "not signed").
+fn guarded(f: impl FnOnce() -> Report) -> Report {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)).unwrap_or_else(|_| Report { problem: Some(String::new()), ..Default::default() })
 }
 
 fn is_package(path: &Path) -> bool {
@@ -83,11 +91,11 @@ fn signable(p: &Path) -> bool {
 fn verify_file(path: &Path) -> Report {
     match std::fs::metadata(path) {
         Ok(m) if m.len() <= MAX_DOCUMENT => {}
-        _ => return Report { signatures: vec![], problem: Some(String::new()) },
+        _ => return Report { problem: Some(String::new()), ..Default::default() },
     }
     match std::fs::read(path) {
         Ok(b) => ::signatures::verify(&b, ::signatures::trust::system(), ::signatures::date::now()),
-        Err(e) => Report { signatures: vec![], problem: Some(e.to_string()) },
+        Err(e) => Report { problem: Some(e.to_string()), ..Default::default() },
     }
 }
 
@@ -146,7 +154,9 @@ pub(super) fn summary(r: &Report) -> String {
         Some(Status::Changed) => trf!("Firmado por {}: el documento se modificó después de firmarlo", who),
         Some(Status::Unsupported) => trf!("Firmado por {}: la firma no se puede comprobar", who),
         _ if r.signatures.iter().any(|s| !s.uncovered.is_empty()) => trf!("Firmado por {}: firma válida, pero parte del documento no está firmada", who),
+        _ if r.signatures.iter().any(|s| s.weak) => trf!("Firmado por {}: firma válida, con un algoritmo débil", who),
         _ if r.signatures.iter().all(trusted) => trf!("Firmado por {}: firma válida", who),
+        _ if r.signatures.iter().any(|s| matches!(s.trust, Trust::Untrusted(x) if x != ::signatures::trust::Reason::UnknownRoot)) => trf!("Firmado por {}: firma válida, certificado no válido", who),
         _ => trf!("Firmado por {}: firma válida, certificado no comprobado", who),
     }
 }
@@ -154,6 +164,7 @@ pub(super) fn summary(r: &Report) -> String {
 fn status(s: &Signature) -> &'static str {
     match s.status {
         Status::Valid if !s.uncovered.is_empty() => "Firma válida, pero no cubre todo el documento",
+        Status::Valid if s.weak => "Firma válida, con un algoritmo débil (SHA-1 o RSA de menos de 2048 bits)",
         Status::Valid => "Firma válida",
         Status::Changed => "El documento se modificó después de firmarlo",
         Status::Unsupported => "Firma que RustyOffice no sabe comprobar",
@@ -240,6 +251,9 @@ impl Content for Signatures {
         if r.signatures.len() > MAX_SHOWN {
             v.push(vec![Control::Muted(trf!("Y {} firmas más", r.signatures.len() - MAX_SHOWN))]);
         }
+        if r.skipped > 0 {
+            v.push(vec![Control::Muted(trf!("Y {} firmas más que no se comprueban", r.skipped))]);
+        }
         v.push(vec![Control::Muted("No se comprueba si algún certificado se ha revocado: RustyOffice no se conecta a la red para ello.".into())]);
         v
     }
@@ -279,28 +293,32 @@ impl Content for Sign {
             Ok(_) => return Err("Ese archivo no es un certificado".into()),
             Err(e) => return Err(e.to_string()),
         };
-        let id = match ::signatures::pkcs12::open(&b, pw.as_str()) {
-            Ok(id) => id,
-            Err(::signatures::Error::WrongPassword) => return Err("La contraseña no es correcta".into()),
-            Err(_) => return Err("RustyOffice no sabe leer ese certificado".into()),
-        };
-        drop(pw);
-        let now = ::signatures::date::now();
-        if !id.cert.valid_at(now) {
-            return Err("El certificado ha caducado o aún no es válido".into());
-        }
         let comment = d.text(COMMENT).trim().to_string();
         let path = app.tabs.iter().find(|p| p.id == self.id).map(|p| p.path.clone()).ok_or("La pestaña ya no está abierta")?;
-        let _ = crate::settings::change(|s| s.set(CERTIFICATE_KEY, self.certificate.to_string_lossy()));
         app.signing.signing = Some(self.id);
-        let (em, tab) = (app.sender.clone(), self.id);
-        let o = ::signatures::odf::Options { description: (!comment.is_empty()).then_some(comment), now, utc_offset: ooxml::local_utc_offset(now) };
-        let signer = id.cert.subject.display();
+        if let Some(p) = app.tabs.iter_mut().find(|p| p.id == self.id) {
+            p.note = Some("Firmando el documento…".into());
+        }
+        let (em, tab, certificate) = (app.sender.clone(), self.id, self.certificate.clone());
+        // Opening the certificate may take a second or two (its key derivation): not here.
         std::thread::spawn(move || {
-            let r = std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| ::signatures::sign(&b, &id, &o).map_err(failed));
+            let id = match ::signatures::pkcs12::open(&b, pw.as_str()) {
+                Ok(id) => id,
+                Err(::signatures::Error::WrongPassword) => return em(Event::Signatures(tab, Message::WrongPassword(certificate))),
+                Err(_) => return em(Event::Signatures(tab, Message::Signed(Err(crate::lang::tr("RustyOffice no sabe leer ese certificado").to_string()), String::new(), certificate))),
+            };
+            drop(pw);
+            let now = ::signatures::date::now();
+            let signer = id.cert.subject.display();
+            let r = if id.cert.valid_at(now) {
+                let o = ::signatures::odf::Options { description: (!comment.is_empty()).then_some(comment), now, utc_offset: ooxml::local_utc_offset(now) };
+                std::fs::read(&path).map_err(|e| e.to_string()).and_then(|b| ::signatures::sign(&b, &id, &o).map_err(failed))
+            } else {
+                Err(crate::lang::tr("el certificado ha caducado o aún no es válido").to_string())
+            };
             // The key goes as soon as it is not needed.
             drop(id);
-            em(Event::Signatures(tab, Message::Signed(r, signer)));
+            em(Event::Signatures(tab, Message::Signed(r, signer, certificate)));
         });
         Ok(())
     }
@@ -379,15 +397,17 @@ impl App {
             Message::Checked(_) => {
                 self.signing.reports.remove(&id);
             }
-            Message::Certificate(c) => {
-                self.choose(i);
-                self.open_dialog(Box::new(Sign { id, certificate: c }), vec![(PASSWORD, String::new()), (COMMENT, String::new())], PASSWORD);
-                if let Some(d) = self.dialog.as_mut() {
-                    super::password::reserve(d);
-                }
-            }
-            Message::Signed(r, signer) => {
+            Message::Certificate(c) => self.ask_password(i, c, false),
+            Message::WrongPassword(c) => {
                 self.signing.signing = None;
+                self.tabs[i].note = None;
+                self.ask_password(i, c, true);
+            }
+            Message::Signed(r, signer, certificate) => {
+                self.signing.signing = None;
+                if r.is_ok() {
+                    let _ = crate::settings::change(|s| s.set(CERTIFICATE_KEY, certificate.to_string_lossy()));
+                }
                 let p = &mut self.tabs[i];
                 let written = r.and_then(|b| {
                     // Written only over the very file that was signed, and only if nothing changed meanwhile.
@@ -411,19 +431,40 @@ impl App {
         None
     }
 
+    fn ask_password(&mut self, i: usize, certificate: PathBuf, wrong: bool) {
+        let id = self.tabs[i].id;
+        self.choose(i);
+        self.open_dialog(Box::new(Sign { id, certificate }), vec![(PASSWORD, String::new()), (COMMENT, String::new())], PASSWORD);
+        if let Some(d) = self.dialog.as_mut() {
+            super::password::reserve(d);
+            if wrong {
+                d.note = Some("La contraseña no es correcta".into());
+            }
+        }
+    }
+
     /// Before writing a changed signed document as a package: asks first, since saving removes
     /// the signatures. `true`: asked, nothing to do yet.
     pub(super) fn signing_holds(&mut self, path: &Path) -> bool {
         let Some(p) = self.tabs.get(self.current) else { return false };
         let signed = self.signing.reports.get(&p.id).is_some_and(Report::is_signed);
-        if !signed || !p.is_modified() || self.signing.agreed == Some(p.id) || self.shared.files.copying || !signable(path) {
+        let ext = |x: &Path| x.extension().map(|e| e.to_string_lossy().to_lowercase());
+        // Unchanged in its own format the file is copied as it is (`signing_copy`); in another
+        // format the signatures cannot go along either.
+        let other_format = ext(path) != ext(&p.path);
+        if !signed || !(p.is_modified() || other_format) || self.signing.agreed == Some(p.id) || self.shared.files.copying || !signable(path) {
             return false;
         }
+        let detail = if p.is_modified() {
+            "El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo."
+        } else {
+            "En otro formato las firmas ya no valdrían. Podrás volver a firmarlo."
+        };
         self.signing.held = Some((p.id, path.to_path_buf()));
         self.prompt = Some(Prompt {
             de: Some(p.id),
             text: "Al guardarlo se quitan las firmas digitales".into(),
-            detail: "El documento ha cambiado desde que se firmó y las firmas ya no valdrían. Podrás volver a firmarlo.".into(),
+            detail: detail.into(),
             buttons: vec![("Guardar sin las firmas", Action::Signing(Op::SaveAnyway)), ("Cancelar", Action::Cancelled)],
         });
         true
@@ -436,9 +477,14 @@ impl App {
         let p = &self.tabs[i];
         let ext = |x: &Path| x.extension().map(|e| e.to_string_lossy().to_lowercase());
         // A PDF export or a file open in another tab go the usual way.
-        let busy = self.wants_pdf || self.tabs.iter().any(|q| q.path == path);
+        let busy = self.wants_pdf || self.tabs.iter().enumerate().any(|(j, q)| j != i && q.path == path);
         if busy || !self.signing.reports.get(&id).is_some_and(Report::is_signed) || p.is_modified() || p.password.is_some() || ext(path) != ext(&p.path) || stamp(&p.path) != p.stamp {
             return None;
+        }
+        if path == p.path {
+            // Over itself: it already is that file.
+            self.tabs[i].note = Some("Guardado".into());
+            return Some(None);
         }
         let copying = self.shared.files.copying;
         let name = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
@@ -536,7 +582,10 @@ mod tests {
             b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
         }
         b.app.make(Action::Dialog(Act::Accept));
+        assert!(b.app.dialog.is_none(), "the certificate is opened in another thread");
+        b.wait_event();
         assert!(b.app.dialog.as_ref().is_some_and(|d| d.note.as_deref() == Some("La contraseña no es correcta")));
+        b.paint();
         for c in "prueba".chars() {
             b.app.key(Key::Char(c), Mods::default(), Some(&c.to_string()));
         }
@@ -620,8 +669,45 @@ mod tests {
     }
 
     #[test]
+    fn saving_as_itself_or_in_another_format_keeps_or_asks() {
+        let d = testdir::TempDir::new("guardar-como-firmado");
+        let p = d.path().join("firmado.odt");
+        std::fs::write(&p, SIGNED).unwrap();
+        let mut b = Bench::new();
+        open(&mut b, &p);
+        let id = b.app.tabs[0].id;
+        // Over itself, unchanged: the file stays as it is.
+        b.app.handle_event(Event::Save(id, Some(p.clone())));
+        assert_eq!(std::fs::read(&p).unwrap(), SIGNED);
+        // In another format, unchanged: asked first.
+        let docx = d.path().join("firmado.docx");
+        b.app.handle_event(Event::Save(id, Some(docx.clone())));
+        assert!(b.app.prompt.take().is_some() && !docx.exists());
+        b.app.make(Action::Signing(Op::SaveAnyway));
+        assert!(docx.exists() && !::signatures::is_signed(&std::fs::read(&docx).unwrap()));
+    }
+
+    #[test]
+    fn a_check_that_fails_says_the_signatures_cannot_be_read() {
+        let r = guarded(|| panic!("a strange file"));
+        assert_eq!(summary(&r), "Las firmas digitales del documento no se pueden leer");
+    }
+
+    #[test]
+    fn weak_and_invalid_certificates_are_said() {
+        let r = ::signatures::verify(SIGNED, None, ::signatures::date::now());
+        let mut w = r.clone();
+        w.signatures[0].weak = true;
+        assert_eq!(summary(&w), format!("Firmado por {SIGNER}: firma válida, con un algoritmo débil"));
+        let mut u = r.clone();
+        u.signatures[0].trust = Trust::Untrusted(::signatures::trust::Reason::WrongUsage);
+        assert_eq!(summary(&u), format!("Firmado por {SIGNER}: firma válida, certificado no válido"));
+        assert_eq!(summary(&r), format!("Firmado por {SIGNER}: firma válida, certificado no comprobado"));
+    }
+
+    #[test]
     fn summaries() {
-        let r = Report { signatures: vec![], problem: Some("x".into()) };
+        let r = Report { problem: Some("x".into()), ..Default::default() };
         assert_eq!(summary(&r), "Las firmas digitales del documento no se pueden leer");
         assert_eq!(short(&"a".repeat(500)).chars().count(), MAX_NAME + 1);
         assert_eq!(when(0, true), "1970-01-01 00:00");
