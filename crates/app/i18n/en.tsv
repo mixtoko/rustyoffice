@@ -3393,3 +3393,8 @@ el documento ha cambiado mientras se firmaba	the document changed while it was b
 no se pueden quitar las firmas digitales	the digital signatures cannot be removed
 Certificados PKCS #12	PKCS #12 Certificates
 Elegir el certificado	Choose the Certificate
+De izquierda a derecha	Left-to-right
+De derecha a izquierda	Right-to-left
+Hoja de derecha a izquierda	Right-to-left sheet
+Hoja de izquierda a derecha	Left-to-right sheet
+Dirección del texto	Text direction
