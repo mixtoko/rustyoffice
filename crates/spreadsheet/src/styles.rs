@@ -148,6 +148,14 @@ impl Styles {
     pub fn add(&mut self, e: Style) {
         self.styles.push(e);
     }
+    pub(crate) fn count(&self) -> usize {
+        self.styles.len()
+    }
+    /// A format, for a style made here.
+    pub(crate) fn add_format(&mut self, code: &str) -> u32 {
+        self.formats.push(Format::parse(code));
+        self.formats.len() as u32 - 1
+    }
     pub fn color(&self, n: &Node) -> Option<Color> {
         let t = n.num::<f64>("tint").unwrap_or(0.);
         if let Some(h) = n.attr("rgb").and_then(hex) {

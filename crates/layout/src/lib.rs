@@ -103,6 +103,8 @@ pub struct Page {
     pub tables: Vec<PageTable>,
     /// Notes referred to on the page (positions in `Document::notes`), when they are numbered by page.
     pub notes: Vec<usize>,
+    /// The number the page has, which may not be its place in the document.
+    pub number: u32,
 }
 impl Page {
     pub fn text(&self) -> String {

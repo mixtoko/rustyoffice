@@ -1022,7 +1022,6 @@ el documento se ha cerrado	das Dokument wurde geschlossen
 falta el nombre	der Name fehlt
 no hay carpeta de plantillas	es gibt keinen Ordner für Dokumentvorlagen
 no se puede leer entero	es kann nicht vollständig gelesen werden
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	eine CSV-Datei kann keine Dokumentvorlage sein: Speichern Sie sie zuerst als Excel-Arbeitsmappe
 ya hay demasiadas con ese nombre	es gibt bereits zu viele mit diesem Namen
 Plantillas	Dokumentvorlagen
 Carta formal	Förmlicher Brief
@@ -2726,7 +2725,6 @@ Cerrar todo	Alle schließen
 Enviar por correo…	Per E-Mail senden…
 Guardar todo	Alle speichern
 Guardar una copia…	Kopie speichern…
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	Die Kopie einer CSV ist wieder eine CSV: Für eine Arbeitsmappe verwenden Sie Speichern unter
 Recargar	Neu laden
 Se pierden los cambios que no has guardado.	Nicht gespeicherte Änderungen gehen verloren.
 Todo guardado	Alles gespeichert

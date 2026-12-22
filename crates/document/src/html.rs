@@ -4,6 +4,8 @@
 
 const MAX: usize = 4 << 20;
 const MAX_BLOCKS: usize = 20_000;
+/// Cells of all the tables together, with the empty ones that even up their rows.
+const MAX_CELLS: usize = 100_000;
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HtmlRun {
@@ -13,14 +15,25 @@ pub struct HtmlRun {
     pub underline: bool,
     pub strike: bool,
     pub link: Option<String>,
+    /// Superscript (1) or subscript (-1).
+    pub raised: i8,
+    /// Program text, in a fixed-width font.
+    pub code: bool,
+}
+/// The list an item belongs to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct HtmlList {
+    pub numbered: bool,
+    pub level: u8,
+    /// Which list of the page, counting only the outermost ones: each has its own numbers.
+    pub index: u16,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum HtmlBlock {
     Paragraph {
         /// Heading level: 0 is `h1`.
         title: Option<u8>,
-        /// Numbered or bulleted.
-        list: Option<bool>,
+        list: Option<HtmlList>,
         chunks: Vec<HtmlRun>,
     },
     /// Rows of cells, each with its text.
@@ -34,6 +47,8 @@ struct Style {
     underline: bool,
     strike: bool,
     link: Option<String>,
+    raised: i8,
+    code: bool,
 }
 
 pub(crate) fn entity(s: &str) -> Option<char> {
@@ -123,7 +138,7 @@ pub fn read(html: &str) -> Vec<HtmlBlock> {
         (Some(a), Some(b)) if a < b => &html[a + 20..b],
         _ => html,
     };
-    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], table: None, cell: None, skip: 0 };
+    let mut l = Reader { v: vec![], current: vec![], stack: vec![Style::default()], title: None, lists: vec![], count: 0, table: None, wide: 1, cells: MAX_CELLS, down: vec![], span: (1, 1), cell: None, pre: false, hidden: None };
     let mut r = html;
     while !r.is_empty() && l.v.len() < MAX_BLOCKS {
         if let Some(c) = r.strip_prefix("<!--") {
@@ -165,11 +180,42 @@ struct Reader {
     lists: Vec<bool>,
     table: Option<Vec<Vec<Vec<HtmlRun>>>>,
     cell: Option<Vec<HtmlRun>>,
-    skip: usize,
+    /// Columns of the widest row of the table.
+    wide: usize,
+    /// Cells that the tables from here on may have.
+    cells: usize,
+    /// Outermost lists so far.
+    count: u16,
+    /// Rows each column of the table is still taken by a cell from above.
+    down: Vec<u16>,
+    /// Columns and rows of the open cell.
+    span: (u16, u16),
+    /// Inside `pre`: spaces and lines as they are.
+    pre: bool,
+    /// Inside something not shown: its tag and how many of them are open.
+    hidden: Option<(String, u32)>,
 }
 impl Reader {
     fn text(&mut self, s: &str) {
-        if s.is_empty() || self.skip > 0 {
+        if s.is_empty() || self.hidden.is_some() {
+            return;
+        }
+        if self.pre && self.cell.is_none() {
+            for (i, l) in unescape(s).lines().enumerate() {
+                if self.v.len() >= MAX_BLOCKS {
+                    return;
+                }
+                if i > 0 {
+                    self.close_paragraph();
+                }
+                if !l.is_empty() {
+                    let e = self.stack.last().cloned().unwrap_or_default();
+                    self.current.push(HtmlRun { text: l.into(), bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, link: e.link, raised: e.raised, code: true });
+                }
+            }
+            if s.ends_with('\n') {
+                self.close_paragraph();
+            }
             return;
         }
         // HTML whitespace counts as one space.
@@ -193,7 +239,7 @@ impl Reader {
             return;
         }
         let e = self.stack.last().cloned().unwrap_or_default();
-        let new = HtmlRun { text: x, bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, link: e.link };
+        let new = HtmlRun { text: x, bold: e.bold, italic: e.italic, underline: e.underline, strike: e.strike, link: e.link, raised: e.raised, code: e.code };
         match d.last_mut() {
             Some(u) if HtmlRun { text: String::new(), ..u.clone() } == HtmlRun { text: String::new(), ..new.clone() } => u.text.push_str(&new.text),
             _ => d.push(new),
@@ -209,9 +255,45 @@ impl Reader {
             return;
         }
         let chunks = std::mem::take(&mut self.current);
-        self.v.push(HtmlBlock::Paragraph { title: self.title, list: self.lists.last().copied().filter(|_| self.title.is_none()), chunks });
+        let list = self.lists.last().filter(|_| self.title.is_none()).map(|n| HtmlList { numbered: *n, level: (self.lists.len() - 1).min(8) as u8, index: self.count });
+        self.v.push(HtmlBlock::Paragraph { title: self.title, list, chunks });
+    }
+    /// Whether the table may have a row of that width, or one row more.
+    fn fits(&self, width: usize, more: bool) -> bool {
+        let rows = self.table.as_ref().map_or(0, |t| t.len()) + more as usize;
+        rows * self.wide.max(width) <= self.cells
+    }
+    /// Leaves empty the columns the cells from above still take.
+    fn taken(&mut self, whole_row: bool) {
+        while let Some(k) = self.table.as_ref().and_then(|t| t.last()).map(|f| f.len()) {
+            if !self.fits(k + 1, false) {
+                return;
+            }
+            match self.down.get_mut(k) {
+                Some(d) if *d > 0 => *d -= 1,
+                Some(_) if whole_row => {}
+                _ => return,
+            }
+            self.wide = self.wide.max(k + 1);
+            if let Some(f) = self.table.as_mut().and_then(|t| t.last_mut()) {
+                f.push(vec![]);
+            }
+        }
     }
     fn on_tag(&mut self, n: &str, tag: &str, closes: bool) {
+        if let Some((name, open)) = &mut self.hidden {
+            if name == n {
+                *open = if closes { *open - 1 } else { *open + 1 };
+                if *open == 0 {
+                    self.hidden = None;
+                }
+            }
+            return;
+        }
+        if !closes && !matches!(n, "br" | "img" | "hr" | "meta" | "link" | "input" | "col" | "wbr" | "li" | "td" | "th" | "tr") && attribute(tag, "style").is_some_and(|s| s.to_lowercase().replace(' ', "").contains("display:none")) {
+            self.hidden = Some((n.into(), 1));
+            return;
+        }
         let block = matches!(n, "p" | "div" | "li" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "blockquote" | "pre" | "section" | "article" | "header" | "footer" | "ul" | "ol" | "table" | "tr");
         if block && self.cell.is_none() {
             self.close_paragraph();
@@ -229,7 +311,14 @@ impl Reader {
                 self.title = (!closes).then(|| n[1..].parse::<u8>().unwrap_or(1).saturating_sub(1).min(2));
                 return;
             }
+            "pre" => {
+                self.pre = !closes;
+                return;
+            }
             "ul" | "ol" => {
+                if !closes && self.lists.is_empty() {
+                    self.count = self.count.saturating_add(1);
+                }
                 if closes {
                     self.lists.pop();
                 } else if self.lists.len() < 10 {
@@ -240,17 +329,24 @@ impl Reader {
             "table" => {
                 if closes {
                     if let Some(t) = self.table.take().filter(|t| !t.is_empty()) {
+                        self.cells = self.cells.saturating_sub(t.len() * self.wide);
                         self.v.push(HtmlBlock::Table(t));
                     }
                 } else if self.table.is_none() {
                     self.table = Some(vec![]);
+                    self.wide = 1;
+                    self.down.clear();
                 } else {
                     // Tables inside tables: their text goes to the cell.
                 }
                 return;
             }
             "tr" => {
-                if let (false, Some(t)) = (closes, self.table.as_mut()) {
+                if !closes && self.table.as_ref().is_some_and(|t| !t.is_empty()) {
+                    self.taken(true);
+                }
+                let fits = self.fits(1, true);
+                if let (true, false, Some(t)) = (fits, closes, self.table.as_mut()) {
                     if t.len() < 1000 {
                         t.push(vec![]);
                     }
@@ -260,15 +356,28 @@ impl Reader {
             "td" | "th" => {
                 if closes {
                     let c = self.cell.take().unwrap_or_default();
-                    if let Some(f) = self.table.as_mut().and_then(|t| t.last_mut()).filter(|f| f.len() < 64) {
+                    self.taken(false);
+                    let (cols, rows) = std::mem::replace(&mut self.span, (1, 1));
+                    let k = self.table.as_ref().and_then(|t| t.last()).map_or(64, |f| f.len());
+                    let end = (k + cols as usize).min(64);
+                    let fits = k < 64 && self.fits(end, false);
+                    if let Some(f) = self.table.as_mut().and_then(|t| t.last_mut()).filter(|_| fits) {
+                        self.wide = self.wide.max(end);
                         f.push(c);
+                        f.resize(end, vec![]);
+                        if self.down.len() < end {
+                            self.down.resize(end, 0);
+                        }
+                        self.down[k..end].fill(rows - 1);
                     }
                     self.stack.truncate(1);
                 } else if self.table.is_some() {
-                    if self.table.as_ref().is_some_and(|t| t.is_empty()) {
+                    if self.table.as_ref().is_some_and(|t| t.is_empty()) && self.fits(1, true) {
                         self.table.as_mut().map(|t| t.push(vec![]));
                     }
                     self.cell = Some(vec![]);
+                    let n_of = |a: &str| attribute(tag, a).and_then(|v| v.trim().parse::<u16>().ok()).unwrap_or(1).clamp(1, 1000);
+                    self.span = (n_of("colspan"), n_of("rowspan"));
                     if n == "th" {
                         let mut e = self.stack.last().cloned().unwrap_or_default();
                         e.bold = true;
@@ -296,6 +405,9 @@ impl Reader {
             "i" | "em" | "cite" | "var" => e.italic = true,
             "u" | "ins" => e.underline = true,
             "s" | "strike" | "del" => e.strike = true,
+            "sup" => e.raised = 1,
+            "sub" => e.raised = -1,
+            "code" | "kbd" | "samp" | "tt" => e.code = true,
             "a" => e.link = attribute(tag, "href").filter(|h| crate::edit::is_valid_target(h).is_some()),
             _ => {}
         }
@@ -337,8 +449,8 @@ mod tests {
         let HtmlBlock::Paragraph { chunks, .. } = &v[1] else { panic!() };
         let t: Vec<(&str, bool, bool, Option<&str>)> = chunks.iter().map(|t| (t.text.as_str(), t.bold, t.italic, t.link.as_deref())).collect();
         assert_eq!(t, [("Hola ", false, false, None), ("negrita", true, false, None), (" y ", false, false, None), ("cursiva", false, true, None), (" & ", false, false, None), ("enlace", false, false, Some("https://x.es")), ("malo", false, false, None)]);
-        assert!(matches!(&v[2], HtmlBlock::Paragraph { list: Some(false), .. }));
-        assert!(matches!(&v[4], HtmlBlock::Paragraph { list: Some(true), .. }));
+        assert!(matches!(&v[2], HtmlBlock::Paragraph { list: Some(HtmlList { numbered: false, .. }), .. }));
+        assert!(matches!(&v[4], HtmlBlock::Paragraph { list: Some(HtmlList { numbered: true, .. }), .. }));
         let HtmlBlock::Table(t) = &v[5] else { panic!() };
         assert_eq!(t.len(), 2);
         assert!(t[0][0][0].bold && t[1][1][0].text == "D <");
@@ -346,8 +458,33 @@ mod tests {
         assert!(matches!(&v[7], HtmlBlock::Paragraph { chunks, .. } if chunks[0].text == "línea"));
     }
     #[test]
+    fn reads_nested_lists_code_spans_and_hidden_parts() {
+        let h = "<ul><li>a<ul><li>b</li></ul></li><li>c</li></ul><ol><li>d</li></ol><ol><li>e</li></ol>\
+                 <pre>x {\n  y\n}</pre><p>m<sup>2</sup></p><div style='display: none'><div>no</div>no</div>\
+                 <table><tr><td rowspan=2>1</td><td colspan=2>2</td><td>3</td></tr><tr><td>4</td><td>5</td><td>6</td></tr></table>";
+        let v = read(h);
+        let lists: Vec<_> = v.iter().filter_map(|b| if let HtmlBlock::Paragraph { list: Some(l), .. } = b { Some((l.numbered, l.level, l.index)) } else { None }).collect();
+        assert_eq!(lists, [(false, 0, 1), (false, 1, 1), (false, 0, 1), (true, 0, 2), (true, 0, 3)]);
+        let text = |b: &HtmlBlock| if let HtmlBlock::Paragraph { chunks, .. } = b { chunks.iter().map(|c| c.text.as_str()).collect() } else { String::new() };
+        assert_eq!(v[5..9].iter().map(text).collect::<Vec<_>>(), ["x {", "  y", "}", "m2"]);
+        assert!(matches!(&v[8], HtmlBlock::Paragraph { chunks, .. } if chunks[1].raised == 1));
+        let HtmlBlock::Table(t) = &v[9] else { panic!("{v:?}") };
+        let rows: Vec<String> = t.iter().map(|f| f.iter().map(|c| c.first().map_or("-", |r| r.text.as_str())).collect()).collect();
+        assert_eq!(rows, ["12-3", "-456"]);
+    }
+    #[test]
+    fn tables_do_not_grow_without_limit() {
+        let big = format!("<table><tr><td colspan=64 rowspan=1000>x</td></tr>{}</table>", "<tr>".repeat(1000));
+        let uneven = format!("<table>{}<tr><td colspan=64>x</td></tr></table>", "<tr>".repeat(999));
+        for h in [big.repeat(50), uneven.repeat(50), "<table><tr><td>x</td></tr></table>".repeat(200), "<table><tr></table>".repeat(200_000)] {
+            let v = read(&h);
+            let cells: usize = v.iter().map(|b| if let HtmlBlock::Table(t) = b { t.len() * t.iter().map(|f| f.len()).max().unwrap_or(0).max(1) } else { 0 }).sum();
+            assert!(!v.is_empty() && cells <= MAX_CELLS, "{cells}");
+        }
+    }
+    #[test]
     fn broken_input_does_not_fail() {
-        for h in ["<", "<b", "&#xFFFFFFFF;", "&#0;<p>a", "<table><td>x", "</b></b></i><p>", &"<b>".repeat(10_000), "<a href=>x</a>", "<p style=>x", "ñ<p>á&"] {
+        for h in ["<", "<b", "&#xFFFFFFFF;", "&#0;<p>a", "<table><td>x", "</b></b></i><p>", &"<b>".repeat(10_000), "<a href=>x</a>", "<p style=>x", "ñ<p>á&", "<table><tr><td colspan=9999 rowspan=9999>x</td></tr><tr></tr></table>", "<p style=display:none>x"] {
             let _ = read(h);
         }
     }

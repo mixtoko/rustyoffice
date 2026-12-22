@@ -280,7 +280,6 @@ Tu nombre	Seu nome
 Guardar como plantilla…	Salvar como modelo…
 La plantilla es demasiado grande.	O modelo é grande demais.
 Guardar como plantilla	Salvar como modelo
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	um arquivo CSV não pode ser modelo: salve-o primeiro como pasta de trabalho do Excel
 ya hay demasiadas con ese nombre	já existem muitos com esse nome
 el archivo está dañado	o arquivo está danificado
 este documento no se puede guardar como plantilla	este documento não pode ser salvo como modelo
@@ -772,7 +771,6 @@ Volver a la versión guardada…	Voltar à versão salva…
 ¿Volver a la versión guardada de «{}»?	Voltar à versão salva de “{}”?
 Se pierden los cambios que no has guardado.	As alterações não salvas serão perdidas.
 Una copia va en otro archivo: para este, usa Guardar	Uma cópia vai em outro arquivo: para este, use Salvar
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	A cópia de um CSV é outro CSV: para convertê-lo em pasta de trabalho, use Salvar como
 Guarda antes el documento: el enlace depende de su carpeta	Salve antes o documento: o link depende da pasta dele
 Este enlace no se abre por seguridad: el archivo es un programa	Este link não é aberto por segurança: o arquivo é um programa
 Este enlace no se abre por seguridad: la ruta no es normal	Este link não é aberto por segurança: o caminho não é normal

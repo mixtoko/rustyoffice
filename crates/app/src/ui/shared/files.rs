@@ -79,13 +79,6 @@ impl App {
             p.note = Some("Una copia va en otro archivo: para este, usa Guardar".into());
             return None;
         }
-        let ext = |p: &Path| p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-        // Turning a CSV into a workbook changes the open document, not only the copy.
-        let csv = matches!(ext(&p.path).as_str(), "csv" | "tsv");
-        if csv && matches!(p.view, View::Sheet(_)) && !matches!(ext(&path).as_str(), "csv" | "tsv" | "pdf") {
-            p.note = Some("La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como".into());
-            return None;
-        }
         self.shared.files.copying = true;
         let r = self.save_not_export(id, path);
         self.shared.files.copying = false;

@@ -225,9 +225,6 @@ impl App {
                 if !self.load_editing() {
                     return Err(self.tabs[i].note.clone().unwrap_or_else(|| "no se puede leer entero".into()));
                 }
-                if self.tabs[i].editor.as_ref().is_some_and(|e| e.is_csv()) {
-                    return Err("un CSV no puede ser plantilla: guárdalo antes como libro de Excel".into());
-                }
                 (self.tabs[i].bytes()?, if matches!(custom.as_str(), "xlsm" | "xltm") { "xlsm" } else { "xlsx" })
             }
             _ => return Err("este documento no se puede guardar como plantilla".into()),

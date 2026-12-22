@@ -240,17 +240,23 @@ impl App {
                     let e = p.editor.as_mut().ok_or("no hay nada que guardar")?;
                     let tabs = matches!(ext.as_str(), "tsv" | "tab");
                     let own_tabs = p.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("tsv") || e.eq_ignore_ascii_case("tab"));
-                    if ext == "csv" && (!e.is_csv() || own_tabs) || tabs && !(e.is_csv() && own_tabs) {
+                    let own_csv = p.path.extension().is_some_and(|e| e.eq_ignore_ascii_case("csv"));
+                    if tabs && own_tabs || ext == "csv" && own_csv {
+                        // A recovered copy: what has not changed is still in the file.
+                        if !e.was_csv() {
+                            e.set_csv(std::fs::read(&p.path).unwrap_or_default(), own_tabs);
+                        }
+                        let b = e.csv_bytes(&v.workbook).ok_or("no hay nada que guardar")?;
+                        lost = e.csv_losses(&v.workbook).iter().map(|t| crate::lang::tr(t).to_string()).collect();
+                        ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
+                        return Ok(true);
+                    }
+                    if tabs || ext == "csv" {
                         // A copy: the open workbook stays the one it was.
                         let output = if tabs { ::spreadsheet::csv::Output { sep: b'\t', ..output.clone() } } else { output.clone() };
                         let b = super::import::export(&v.workbook, v.idx, &output);
                         ooxml::save_atomic(&path, &b).map_err(|e| e.to_string())?;
                         return Ok(false);
-                    }
-                    if ext != "csv" && !tabs && e.is_csv() {
-                        let before = v.names();
-                        e.to_excel(&mut v.workbook)?;
-                        v.after_edit(&before);
                     }
                     let (own, props) = (&p.path, p.props.as_ref().map(|x| &x.0));
                     let other = crate::formats::target_kind(&path, own).is_some();
@@ -450,6 +456,15 @@ impl App {
                 match b.map_err(|e| e.to_string()).and_then(|b| if csv { Ok(Editor::from_csv(b, ::spreadsheet::csv::prefers_tabs(&p.path))) } else { Editor::new(b, false) }.map_err(|e| e.to_string())) {
                     Ok(mut e) => {
                         if let View::Sheet(v) = &mut p.view {
+                            // It is edited as any other workbook; saving writes the CSV again.
+                            let before = v.names();
+                            if let Err(e) = e.to_excel(&mut v.workbook) {
+                                p.note = Some(trf!("No se puede editar: {}", e));
+                                return false;
+                            }
+                            if csv {
+                                v.after_edit(&before);
+                            }
                             e.receive_graph(v.graph.take());
                         }
                         p.editor = Some(e)

@@ -105,6 +105,14 @@ fn contents_with_options_and_f9() {
     assert!(texts(&mut b).iter().any(|t| t == "UnoXX\t1"));
     b.app.make(Action::Undo);
     assert_eq!(texts(&mut b), before);
+    // The number each page has, not its place.
+    b.app.edit_word(|e, s| {
+        let mut p = document::edit::PageSetup::from_section(&e.doc.sections[0]);
+        p.page_num_start = Some(7);
+        e.page_format(s, &p)
+    });
+    key(&mut b, Key::F9);
+    assert!(texts(&mut b).iter().any(|t| t == "Dos\t7"));
 }
 #[test]
 fn cite_with_a_new_source() {

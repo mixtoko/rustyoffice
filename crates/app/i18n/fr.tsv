@@ -1022,7 +1022,6 @@ el documento se ha cerrado	le document a été fermé
 falta el nombre	le nom est manquant
 no hay carpeta de plantillas	il n'y a pas de dossier de modèles
 no se puede leer entero	il ne peut pas être lu entièrement
-un CSV no puede ser plantilla: guárdalo antes como libro de Excel	un fichier CSV ne peut pas être un modèle : enregistrez-le d'abord comme classeur Excel
 ya hay demasiadas con ese nombre	il y en a déjà trop avec ce nom
 Plantillas	Modèles
 Carta formal	Lettre formelle
@@ -2726,7 +2725,6 @@ Cerrar todo	Tout fermer
 Enviar por correo…	Envoyer par courriel…
 Guardar todo	Tout enregistrer
 Guardar una copia…	Enregistrer une copie…
-La copia de un CSV es otro CSV: para pasarlo a un libro, usa Guardar como	La copie d’un CSV est un autre CSV : pour en faire un classeur, utilisez Enregistrer sous
 Recargar	Recharger
 Se pierden los cambios que no has guardado.	Les modifications non enregistrées sont perdues.
 Todo guardado	Tout est enregistré
