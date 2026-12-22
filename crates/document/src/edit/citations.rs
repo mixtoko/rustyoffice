@@ -107,6 +107,9 @@ impl Editor {
         }
         let instr = bib::citation_instruction(c);
         self.as_one(|e| {
+            // Apart from the word it goes after.
+            let glued = sel.0 == sel.1 && e.logical(sel.1.p).get(..sel.1.i as usize).and_then(|t| t.chars().last()).is_some_and(|c| c.is_alphanumeric() || ".,;:!?…)]»”’%".contains(c));
+            let sel = if glued { e.write(sel, " ", &[])? } else { sel };
             // Its text comes with the rest: the numbers of the others may move.
             let s = e.insert_field_xml(sel, &instr, "?")?;
             let before = e.len(s.1.p);
@@ -221,6 +224,10 @@ impl Editor {
             return Ok(self.update_citations(sel)?.0);
         }
         let (body, i) = self.index_place(sel)?;
+        // A heading right above it is its title.
+        let above = self.tree.root.find(body).and_then(|b| b.children[..i.min(b.children.len())].iter().rev().find_map(|h| if let Child::E(x) = h { Some(x.id) } else { None }));
+        let titled = above.and_then(|p| self.paragraph(p)).is_some_and(|p| !p.text().trim().is_empty() && (p.prop.outline.is_some_and(|n| n < 9) || p.text().trim().to_lowercase() == title.trim().to_lowercase()));
+        let title = if titled { "" } else { title };
         let title: String = title.chars().filter(|c| !c.is_control()).take(200).collect();
         self.as_one(|e| {
             let s = e.step(sel, false, |e| {

@@ -9,9 +9,10 @@ pub(super) fn rev_of(p: &Elem, id: u32) -> Option<&Elem> {
     (1..c.len()).rev().filter_map(|k| p.at_path(&c[..k])).find(|e| is_rev(e))
 }
 
-/// Current date and time in UTC, as Word stores them.
+/// Current date and time as Word stores and shows them: local time, although it ends in Z.
 pub fn now() -> String {
     let s = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
+    let s = s + ooxml::local_utc_offset(s);
     let (d, r) = (s.div_euclid(86400), s.rem_euclid(86400));
     // From days since 1970 to a date (Howard Hinnant's algorithm).
     let z = d + 719_468;
