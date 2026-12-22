@@ -7,6 +7,8 @@ use crate::{Error, Package, Relationships};
 /// Controls of a sheet that are read, and letters of each one.
 pub const MAX: usize = 2_000;
 const MAX_TEXT: usize = 2_000;
+/// Letters of a formula or a name that say something.
+const MAX_FORMULA: usize = 1_000;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -114,10 +116,21 @@ fn words(n: &Node, o: &mut String) {
 }
 const BREAK: char = '\u{2028}';
 
+/// Whether a drawing has something that is not a note: most have only notes, and are not read
+/// for this.
+fn any(b: &[u8]) -> bool {
+    const KEY: &[u8] = b"ObjectType=";
+    b.windows(KEY.len()).enumerate().filter(|x| x.1 == KEY).any(|(i, _)| b.get(i + KEY.len() + 1..).is_some_and(|t| !t.starts_with(b"Note")))
+}
+
 /// Reads the controls of the drawing `part` of a sheet. `own` are the relationships of the sheet
 /// and `list` its `controls`, if it has them.
 pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node>) -> Result<Vec<Control>, Error> {
-    let mut b = well_formed(q.part(part)?);
+    let b = q.part(part)?;
+    if !any(&b) {
+        return Ok(vec![]);
+    }
+    let mut b = well_formed(b);
     if let Some(s) = std::str::from_utf8(&b).ok().filter(|s| s.contains("<br/>")) {
         b = s.replace("<br/>", &BREAK.to_string()).into_bytes();
     }
@@ -129,7 +142,7 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
         if v.len() >= MAX || e.attr("style").is_some_and(|s| s.replace(' ', "").contains("visibility:hidden")) {
             continue;
         }
-        let text = |k: &str| d.child(k).map(|x| x.text.trim().to_string()).unwrap_or_default();
+        let text = |k: &str| d.child(k).map(|x| x.text.trim()).filter(|t| t.len() <= MAX_FORMULA).unwrap_or_default().to_string();
         let number = |k: &str| text(k).parse::<i32>().unwrap_or(0);
         let mut anchor = [0; 8];
         let a: Vec<u32> = text("Anchor").split(',').filter_map(|x| x.trim().parse::<i64>().ok()).map(|x| x.clamp(0, 1 << 20) as u32).collect();
@@ -155,7 +168,7 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
             printed: !text("PrintObject").eq_ignore_ascii_case("false"),
             group: 0,
             order: 0,
-            id: e.attr("id").unwrap_or_default().to_string(),
+            id: e.attr("id").filter(|i| i.len() <= MAX_FORMULA).unwrap_or_default().to_string(),
             part: None,
         });
     }
@@ -172,7 +185,7 @@ pub fn read(q: &mut Package, part: &str, own: &Relationships, list: Option<&Node
     for c in &mut v {
         let Some(p) = parts.get(&c.id).filter(|p| q.exists(p)) else { continue };
         let Ok(n) = q.xml(p) else { continue };
-        let text = |k: &str| n.attr(k).unwrap_or_default().trim_start_matches('=').to_string();
+        let text = |k: &str| n.attr(k).filter(|t| t.len() <= MAX_FORMULA).unwrap_or_default().trim_start_matches('=').to_string();
         c.part = Some(p.to_string());
         c.state = State::read(&text("checked"));
         (c.link, c.source) = (text("fmlaLink"), text("fmlaRange"));

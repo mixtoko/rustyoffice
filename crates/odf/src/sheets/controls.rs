@@ -40,7 +40,7 @@ pub fn read(forms: &Node) -> Forms {
             _ if yes(n, "current-selected") => State::On,
             _ => State::Off,
         };
-        let chosen = n.all_items("option").position(|o| yes(o, "current-selected")).map_or(0, |i| i as u32 + 1);
+        let chosen = n.all_items("option").position(|o| yes(o, "current-selected")).map(|i| i as u32 + 1).or_else(|| n.num("chosen")).unwrap_or(0);
         let control = Control {
             kind,
             anchor: [0; 8],
@@ -49,7 +49,7 @@ pub fn read(forms: &Node) -> Forms {
             link: address("linked-cell"),
             source: address("source-cell-range"),
             chosen,
-            value: [number("value"), number("min-value"), number("max-value")],
+            value: [number(if n.attr("current-value").is_some() { "current-value" } else { "value" }), number("min-value"), number("max-value")],
             printed: true,
             group: 0,
             order: 0,
@@ -108,14 +108,20 @@ pub fn vml(v: &[Control], first: usize) -> String {
     o
 }
 
-/// The forms of an ODS sheet with those controls, whose names begin with `name`.
+/// The forms of an ODS sheet with those controls, whose names begin with `name`. LibreOffice
+/// only makes them if the `ooo` of their implementation is a namespace of the file.
 pub fn forms(v: &mut [Control], sheet: &str, name: &str) -> String {
     group(v);
     let mut o = String::from("<office:forms form:automatic-focus=\"false\" form:apply-design-mode=\"false\"><form:form form:name=\"Form\" form:command-type=\"table\" form:control-implementation=\"ooo:com.sun.star.form.component.Form\">");
     let quoted = format!("'{}'", sheet.replace('\'', "''"));
     let address = |f: &str| {
         let f = if f.is_empty() || f.contains('!') { f.to_string() } else { format!("{quoted}!{f}") };
-        formulas::address_to_odf(&f).map(|a| a.replace('$', ""))
+        let a = formulas::address_to_odf(&f)?.replace('$', "");
+        // The other corner of a range says its sheet too.
+        Some(match a.split_once(":.") {
+            Some((first, last)) => format!("{first}:{}.{last}", first.rsplit_once('.')?.0),
+            None => a,
+        })
     };
     for (i, c) in v.iter().enumerate() {
         let (tag, what) = match c.kind {
@@ -132,6 +138,8 @@ pub fn forms(v: &mut [Control], sheet: &str, name: &str) -> String {
         // The option buttons of a group are the ones with the same name.
         let own = if c.kind == Kind::Radio { format!("{name}_g{}", c.group) } else { format!("{name}_{}", i + 1) };
         let _ = write!(o, "<form:{tag} form:name=\"{own}\" form:control-implementation=\"ooo:com.sun.star.form.component.{what}\" xml:id=\"{name}_{0}\" form:id=\"{name}_{0}\"", i + 1);
+        // LibreOffice does not keep the one chosen in a list without a cell: only this program.
+        let mut chosen = String::new();
         let mut put = |k: &str, t: &str| {
             let _ = write!(o, " form:{k}=\"{}\"", escaped(t));
         };
@@ -158,6 +166,9 @@ pub fn forms(v: &mut [Control], sheet: &str, name: &str) -> String {
                 // The standard says `indices`; LibreOffice only knows this.
                 put("list-linkage-type", "selection-indexes");
                 put("bound-column", "1");
+                if c.chosen > 0 {
+                    chosen = format!(" ro:chosen=\"{}\"", c.chosen);
+                }
                 if let Some(a) = address(&c.source) {
                     put("source-cell-range", &a);
                 }
@@ -166,6 +177,7 @@ pub fn forms(v: &mut [Control], sheet: &str, name: &str) -> String {
                 for (k, n) in ["value", "min-value", "max-value"].iter().zip(c.value) {
                     put(k, &n.to_string());
                 }
+                put("current-value", &c.value[0].to_string());
                 let a = c.anchor;
                 put("orientation", if c.kind == Kind::Spin || a[4].saturating_sub(a[0]) <= 1 { "vertical" } else { "horizontal" });
             }
@@ -174,7 +186,52 @@ pub fn forms(v: &mut [Control], sheet: &str, name: &str) -> String {
         if let Some(a) = address(&c.link) {
             put("linked-cell", &a);
         }
+        o.push_str(&chosen);
         o.push_str("/>");
     }
     o + "</form:form></office:forms>"
+}
+
+#[cfg(test)]
+#[path = "controls_sample.rs"]
+mod sample;
+#[cfg(test)]
+mod tests {
+    use super::super::tests::workbook;
+    use super::super::{from_xlsx, to_xlsx};
+    use super::*;
+
+    #[test]
+    fn there_and_back() {
+        let b = sample::controls_sample();
+        let o = from_xlsx(&b).unwrap();
+        assert!(o.warnings.is_empty(), "{:?}", o.warnings);
+        let x = to_xlsx(&o.bytes).unwrap();
+        assert!(x.warnings.is_empty(), "{:?}", x.warnings);
+        let (one, two) = (workbook(&b), workbook(&x.bytes));
+        let (one, two) = (&one.sheets[0].controls, &two.sheets[0].controls);
+        assert_eq!((one.len(), two.len()), (11, 11));
+        for (a, b) in one.iter().zip(two.iter()) {
+            let plain = |f: &str| f.replace(['$', '\''], "").trim_start_matches("Hoja1!").replace(":Hoja1!", ":");
+            assert_eq!((a.kind, &a.text, a.state, a.chosen, a.value, a.group, a.order), (b.kind, &b.text, b.state, b.chosen, b.value, b.group, b.order));
+            assert_eq!((plain(&a.link), plain(&a.source)), (plain(&b.link), plain(&b.source)));
+            assert!(a.anchor.iter().zip(b.anchor).all(|(a, b)| a.abs_diff(b) <= 1), "{:?} {:?}", a.anchor, b.anchor);
+        }
+    }
+    #[test]
+    fn hostile() {
+        let b = sample::controls_sample();
+        let o = from_xlsx(&b).unwrap().bytes;
+        let mut q = ooxml::Package::from_bytes(o).unwrap();
+        let s = String::from_utf8(q.part("content.xml").unwrap()).unwrap();
+        let one = s.find("<form:checkbox").map(|i| &s[i..i + s[i..].find("/>").unwrap() + 2]).unwrap().to_string();
+        let deep = "<form:form>".repeat(5_000) + &"</form:form>".repeat(5_000);
+        for (a, b) in [(one.as_str(), one.repeat(10_000)), (one.as_str(), deep), ("form:linked-cell=\"Hoja1.F1\"", format!("form:linked-cell=\"{}\"", "A".repeat(100_000))), ("form:linked-cell=\"Hoja1.F1\"", "form:linked-cell=\"$'\"".into()), ("form:max-value=\"9\"", "form:max-value=\"1e99\"".into()), ("svg:width=\"", "svg:width=\"-1e300".into()), ("draw:control=\"control1_1\"", "draw:control=\"no\"".into())] {
+            assert!(s.contains(a), "{a}");
+            q.set("content.xml", s.replace(a, &b).into_bytes());
+            if let Ok(x) = to_xlsx(&q.write().unwrap()) {
+                assert!(workbook(&x.bytes).sheets[0].controls.len() <= MAX);
+            }
+        }
+    }
 }

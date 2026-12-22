@@ -299,7 +299,6 @@ impl App {
         let Some(level) = ::spreadsheet::timelines::LEVELS.get(k as usize) else { return };
         self.edit(|e, v| e.time_level(&mut v.workbook, v.idx, i, *level));
     }
-    /// A button of a slicer: only it or, with Ctrl, it as well.
     /// A click on a control of the sheet.
     pub(super) fn press_control(&mut self, k: usize) {
         let Some(v) = self.sheet_view() else { return };
@@ -308,6 +307,7 @@ impl App {
         }
         self.edit(|e, v| e.press_control(&mut v.workbook, v.idx, k));
     }
+    /// A button of a slicer: only it or, with Ctrl, it as well.
     pub(super) fn slicer_click(&mut self, i: usize, n: usize) {
         let toggle = self.ctrl_pressed;
         self.edit(|e, v| e.choose_slicer(&mut v.workbook, v.idx, i, n, toggle));
