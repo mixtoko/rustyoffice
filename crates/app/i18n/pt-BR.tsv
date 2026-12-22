@@ -451,6 +451,7 @@ Patrón: {}	Mestre: {}
 Diseño: {}	Leiaute: {}
 Patrón	Mestre
 Este fondo en todas las diapositivas	Este plano de fundo em todos os slides
+Este fondo en todas las páginas	Este plano de fundo em todas as páginas
 Sin fondo propio	Sem plano de fundo próprio
 Esto se hace en las diapositivas: cierra antes la vista de patrón	Isto é feito nos slides: feche primeiro a exibição mestre
 No se ha puesto el fondo: {}	O plano de fundo não foi definido: {}
@@ -985,6 +986,14 @@ Has dibujado en {} diapositivas durante la presentación.	Você desenhou em {} s
 Se pregunta siempre antes de abrirlo	Sempre se pergunta antes de abri-lo
 Hoja de derecha a izquierda	Planilha da direita para a esquerda
 Hoja de izquierda a derecha	Planilha da esquerda para a direita
+Diapositivas ocultas	Slides ocultos
+Título de la diapositiva	Título do slide
+Pausa: la presentación vuelve a empezar enseguida	Pausa: a apresentação recomeça em instantes
+Expandir la diapositiva	Expandir slide
+Patrón de notas…	Mestre de anotações…
+Patrón de notas	Mestre de anotações
+A todo el ancho	Largura total
+escribe un tamaño entre 4 y 96	digite um tamanho entre 4 e 96
 Distancia de la rejilla…	Espaçamento da grade…
 Rejilla	Grade
 Cambios registrados	Alterações registradas
@@ -995,3 +1004,6 @@ Quien lea el PDF con un lector de pantalla puede tener problemas.	Quem ler o PDF
 Tablas con celdas combinadas	Tabelas com células mescladas
 Texto del enlace	Texto do link
 escribe el texto del enlace	escreva o texto do link
+Cargar de un archivo…	Carregar de um arquivo…
+Cargar estilos de un archivo	Carregar estilos de um arquivo
+las diapositivas elegidas están ocultas	os slides escolhidos estão ocultos

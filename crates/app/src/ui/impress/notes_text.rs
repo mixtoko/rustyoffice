@@ -1,0 +1,207 @@
+//! The speaker notes as they are typed and formatted. The field holds only the text; its format
+//! lives in the presentation, which gets what is typed as soon as it is drawn.
+use super::rich::Rich;
+use super::*;
+use presentation::{NoteList, Notes};
+
+/// The word around byte `i`, or nothing.
+fn word(s: &str, i: usize) -> (usize, usize) {
+    let part = |c: char| c.is_alphanumeric() || matches!(c, '\'' | '’');
+    let a = s[..i].rfind(|c| !part(c)).map_or(0, |k| k + s[k..].chars().next().map_or(1, char::len_utf8));
+    let b = s[i..].find(|c| !part(c)).map_or(s.len(), |k| i + k);
+    (a, b)
+}
+
+impl SlidesView {
+    /// Notes of a slide, including whatever is being typed.
+    pub fn notes_of(&mut self, i: usize) -> String {
+        if let Some(c) = self.notes_field.as_ref().filter(|_| i == self.current) {
+            return c.text.clone();
+        }
+        self.rich_notes_of(i).text
+    }
+    /// The same, with their format.
+    pub fn rich_notes_of(&mut self, i: usize) -> Notes {
+        if i == self.current && self.shown_notes.as_ref().is_none_or(|n| n.0 != i) {
+            let n = self.read_notes(i);
+            self.shown_notes = Some((i, n));
+        }
+        match &self.shown_notes {
+            Some((_, n)) if i == self.current => match &self.notes_field {
+                Some(c) => n.follow(&c.text),
+                None => n.clone(),
+            },
+            _ => self.read_notes(i),
+        }
+    }
+    fn read_notes(&mut self, i: usize) -> Notes {
+        match &mut self.editor {
+            Some(e) => e.rich_notes(i),
+            None => self.notes.get(i).cloned().unwrap_or_else(|| Notes::from("")),
+        }
+    }
+    /// What the notes master says of the pages with notes.
+    pub fn notes_page(&mut self) -> presentation::NotesPage {
+        match &mut self.editor {
+            Some(e) => e.notes_page(),
+            None => self.read_notes_page.clone(),
+        }
+    }
+    /// Hands what was typed since the last time to the editor, so that each change is a single
+    /// place of the text.
+    pub(super) fn sync_notes(&mut self) {
+        let i = self.current;
+        let Some(text) = self.notes_field.as_ref().map(|c| c.text.clone()) else { return };
+        let before = self.rich_notes_base(i);
+        if before == text.as_str() {
+            return;
+        }
+        let Some(e) = self.editor.as_mut() else { return };
+        if e.type_notes(i, &text).is_ok() {
+            // Spaces at the end are not notes, but they are still being typed.
+            self.shown_notes = Some((i, before.follow(&text)));
+        }
+    }
+    fn rich_notes_base(&mut self, i: usize) -> Notes {
+        match &self.shown_notes {
+            Some((j, n)) if *j == i => n.clone(),
+            _ => self.read_notes(i),
+        }
+    }
+    /// Closes the notes being typed.
+    pub(in crate::ui) fn leave_notes(&mut self) -> Result<(), String> {
+        let Some(c) = &self.notes_field else { return Ok(()) };
+        let (i, text) = (self.current, c.text.clone());
+        let r = match self.shown_notes.as_ref().is_some_and(|n| n.0 == i && n.1 == text.as_str()) {
+            true => Ok(()),
+            false => self.editor.as_mut().ok_or("no se puede editar")?.type_notes(i, &text),
+        };
+        self.notes_field = None;
+        self.shown_notes = None;
+        if let Some(e) = &mut self.editor {
+            e.close_group();
+        }
+        r
+    }
+    /// The notes in view in rows `w` points wide.
+    pub(super) fn notes_laid_out(&mut self, w: f32, font: &str, size: f32, f: &mut Fonts) -> Arc<Rich> {
+        let n = self.rich_notes_of(self.current);
+        self.extra.notes_rows.of(f, &n, font, w, size)
+    }
+    /// What the format bar shows while the notes are typed.
+    pub(super) fn notes_appearance(&self, c: &TextField, mut a: bar::Appearance) -> bar::Appearance {
+        a.size = 12.;
+        let Some((_, n)) = &self.shown_notes else { return a };
+        let (from, until) = c.range();
+        let l = n.look_at(if from < until { from + 1 } else { from });
+        (a.bold, a.italic, a.underline, a.strike, a.color) = (l.bold, l.italic, l.underline, l.strike, l.color);
+        let k = c.text[..from].matches('\n').count();
+        a.list = match n.lines.get(k).map(|l| &l.list) {
+            Some(NoteList::Bullet(_)) => 1,
+            Some(NoteList::Number(..)) => 2,
+            _ => 0,
+        };
+        a
+    }
+}
+
+impl App {
+    /// Format of the notes being typed: that of what is chosen, or of the word at the cursor.
+    /// Whether the action was one of those.
+    pub(super) fn format_notes(&mut self, a: Action) -> bool {
+        let Some(v) = self.slides() else { return false };
+        v.sync_notes();
+        let look = v.appearance();
+        let Some(c) = &v.notes_field else { return false };
+        let (i, (mut from, mut until)) = (v.current, c.range());
+        enum F {
+            Letters(TextFormat),
+            Lines(ParaFormat),
+        }
+        let f = match a {
+            Action::Bold => F::Letters(TextFormat::Bold(!look.bold)),
+            Action::Italic => F::Letters(TextFormat::Italic(!look.italic)),
+            Action::Underline => F::Letters(TextFormat::Underline(!look.underline)),
+            Action::Strike => F::Letters(TextFormat::Strike(!look.strike)),
+            Action::Color(false, c) => F::Letters(TextFormat::Color(c)),
+            Action::ClearFormat => F::Letters(TextFormat::Clear),
+            Action::Indent(d) => F::Lines(ParaFormat::Level(d as i32)),
+            Action::ListText(n) => F::Lines(ParaFormat::Bullet(if look.list == 1 + n as u8 { 0 } else { 1 + n as u8 })),
+            _ => return false,
+        };
+        if from == until && matches!(f, F::Letters(_)) {
+            (from, until) = word(&c.text, from);
+            if from == until {
+                return true;
+            }
+        }
+        self.with_slides(|v, _| {
+            let e = v.editor.as_mut().ok_or("no se puede editar")?;
+            e.close_group();
+            match &f {
+                F::Letters(f) => e.format_notes(i, from..until, f)?,
+                F::Lines(f) => e.format_note_lines(i, from..until, *f)?,
+            }
+            v.shown_notes = None;
+            v.rich_notes_of(i);
+            Ok(())
+        });
+        true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::super::tests::Bench;
+    use super::*;
+
+    fn write(b: &mut Bench, s: &str) {
+        for c in s.chars() {
+            if c == '\n' {
+                b.app.key(Key::Enter, Mods::default(), None);
+            } else {
+                b.app.key(Key::Char(c.to_ascii_lowercase()), Mods::default(), Some(&c.to_string()));
+            }
+            b.paint();
+        }
+    }
+
+    #[test]
+    fn words() {
+        assert_eq!((word("uno dós, tres", 7), word("uno dós, tres", 0), word("a  b", 2), word("", 0)), ((4, 8), (0, 3), (2, 2), (0, 0)));
+    }
+
+    #[test]
+    fn bold_color_and_lists_while_typing() {
+        let mut b = Bench::new();
+        b.app.new_presentation();
+        b.paint();
+        let n = b.app.slides().unwrap().position.notes;
+        b.app.move_to(n[0] + 40., n[1] + 20.);
+        b.app.press(n[0] + 40., n[1] + 20., Mods::default(), 1);
+        b.app.release(n[0] + 40., n[1] + 20.);
+        write(&mut b, "one two");
+        b.app.make(Action::Bold);
+        assert!(b.app.slides().unwrap().appearance().bold);
+        // What is typed after it is bold too; at the start, not.
+        write(&mut b, "s\npoint\nother");
+        b.app.make(Action::ListText(false));
+        b.app.slides().unwrap().notes_field.as_mut().unwrap().set(0, false);
+        write(&mut b, "x");
+        b.app.make(Action::All);
+        b.app.make(Action::Color(false, Some(0x00AA00)));
+        b.app.key(Key::Esc, Mods::default(), None);
+        b.paint();
+        let v = b.app.slides().unwrap();
+        assert!(v.notes_field.is_none());
+        let n = v.rich_notes_of(0);
+        assert_eq!(n, "xone twos\npoint\nother");
+        assert!(!n.look_at(2).bold && n.look_at(8).bold && n.look_at(8).color == Some(0x00AA00), "{n:?}");
+        assert_eq!(n.marks(), ["", "", "•"]);
+        // One step each: the colour, and what was typed before.
+        b.app.make(Action::Undo);
+        assert_eq!(b.app.slides().unwrap().rich_notes_of(0).look_at(8).color, None);
+        b.app.make(Action::Undo);
+        assert_eq!(b.app.slides().unwrap().rich_notes_of(0), "one twos\npoint\nother");
+    }
+}

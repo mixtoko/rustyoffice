@@ -23,7 +23,10 @@ struct Odp<'a, 'b> {
     /// `draw:gradient`, `draw:fill-image`, `draw:marker`, `draw:stroke-dash` by name.
     objects: HashMap<(&'a str, &'a str), &'a El>,
     fonts: HashMap<&'a str, String>,
-    footers: HashMap<&'a str, String>,
+    /// Text of each footer and its fields, if it has any.
+    footers: HashMap<&'a str, (String, Option<String>)>,
+    /// The document's author.
+    author: Option<String>,
     zip: RefCell<&'a mut Zip<'b>>,
     charts: RefCell<crate::chart::Budget>,
     /// ODF `draw:id` or `xml:id` to a number, so connectors can name their shapes.
@@ -61,7 +64,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
 
 /// The styles and definitions that the shapes use.
 fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 'b> {
-    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![] };
+    let mut o = Odp { auto_c: HashMap::new(), auto_e: HashMap::new(), common: HashMap::new(), default: HashMap::new(), lists: HashMap::new(), objects: HashMap::new(), fonts: HashMap::new(), footers: HashMap::new(), author: None, zip: RefCell::new(z), charts: Default::default(), ids: RefCell::new(HashMap::new()), paras: RefCell::new(HashMap::new()), bullets: HashMap::new(), pages: vec![] };
     for (root, style_scope) in [(styles, 1u8), (content, 0u8)] {
         for f in root.all_items("office:font-face-decls").flat_map(|d| d.all_items("style:font-face")) {
             if let (Some(n), Some(family)) = (f.attr("style:name"), f.attr("svg:font-family")) {
@@ -99,13 +102,17 @@ fn open<'a, 'b>(content: &'a El, styles: &'a El, z: &'a mut Zip<'b>) -> Odp<'a, 
 
 /// The same, from the trees already read. In a flat ODF they are all the same one (`office:document`).
 pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> Result<Pres, String> {
+    let mut fonts = super::embedded::Fonts::default();
+    for root in [content, styles] {
+        super::embedded::from_odf(root, z, &mut fonts);
+    }
     let mut o = open(content, styles, z);
     // A drawing (ODG) is the same without placeholders, notes or transitions.
     let pres_el = content.path(&["office:body", "office:presentation"]).or_else(|| content.path(&["office:body", "office:drawing"])).ok_or("no es una presentación ni un dibujo")?;
     o.pages = pres_el.all_items("draw:page").take(5000).map(|pg| pg.attr("draw:name").unwrap_or_default().to_string()).collect();
     for d in pres_el.all_items("presentation:footer-decl") {
         if let Some(n) = d.attr("presentation:name") {
-            o.footers.insert(n, d.text());
+            o.footers.insert(n, (d.text(), d.attr("ro:fields").map(String::from)));
         }
     }
     // Fixed dates; `None` is the current one, the master's field.
@@ -115,7 +122,8 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
             dates.insert(n, (d.attr("presentation:source") != Some("current-date")).then(|| d.text()));
         }
     }
-    let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
+    o.author = meta.and_then(|m| m.child("office:meta")).and_then(|m| m.child("dc:creator").or(m.child("meta:initial-creator"))).map(|t| t.text());
+    let mut p = Pres { layers: super::extras::read_layer_set(styles), guides: super::guides::from_odf(content), fonts: fonts.list, first: pres_el.attr("ro:first-number").and_then(|n| n.parse().ok()).filter(|n| *n != 1 && (0..=9999).contains(n)), ..Default::default() };
     if let Some(m) = meta.and_then(|m| m.child("office:meta")) {
         p.title = m.child("dc:title").map(|t| t.text()).filter(|t| !t.is_empty());
         p.author = m.child("dc:creator").or(m.child("meta:initial-creator")).map(|t| t.text()).filter(|t| !t.is_empty());
@@ -153,6 +161,14 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
     (p.width, p.height) = (p.width.clamp(914_400, 51_206_400), p.height.clamp(914_400, 51_206_400));
     if (width0, height0) != (p.width, p.height) {
         p.warnings.insert("el tamaño de la página no cabe en el motor y se ha ajustado".into());
+    }
+    if let Some((m, n)) = master_pages.first().and_then(|m| Some((m, m.child("presentation:notes")?))) {
+        let layout = n.attr("style:page-layout-name").and_then(|n| styles.path(&["office:automatic-styles"])?.all_items("style:page-layout").find(|l| l.attr("style:name") == Some(n))).and_then(|l| l.child("style:page-layout-properties"));
+        let side = |k: &str| layout.and_then(|l| length(l.attr(k)?)).unwrap_or(0);
+        let shown = pres_el.child("draw:page").and_then(|p| p.child("presentation:notes")?.attr("draw:style-name")).and_then(|n| o.auto_c.get(&("drawing-page", n))).and_then(|e| e.child("style:drawing-page-properties"));
+        let text = m.attr("style:name").and_then(|n| o.common.get(&("presentation", format!("{n}-notes").as_str())).copied()).and_then(|e| e.child("style:text-properties"));
+        let font = text.and_then(|t| t.attr("fo:font-family")).map(|f| f.trim_matches(['\'', '"']).to_string()).filter(|f| !f.is_empty());
+        p.notes_master = Some(super::notes_master::from_odf(n, (side("fo:page-width"), side("fo:page-height")), shown, text, font));
     }
     let master_names: Vec<&str> = master_pages.iter().map(|m| m.attr("style:name").unwrap_or("")).collect();
     for (i, pg) in pres_el.all_items("draw:page").enumerate() {
@@ -202,13 +218,19 @@ pub fn read_trees(content: &El, styles: &El, meta: Option<&El>, z: &mut Zip) -> 
                 if let Some(mut f) = master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == class)).cloned() {
                     if class == Class::Footer {
                         let t = pg.attr("presentation:use-footer-name").and_then(|n| o.footers.get(n)).cloned().unwrap_or_default();
+                        let (t, fields) = t;
                         // The master's frame may hold its own text instead of the field.
                         let own = f.text.as_ref().is_some_and(|c| c.paragraphs.iter().any(|p| !p.text().trim().is_empty()));
                         if t.is_empty() && !own {
                             continue;
                         }
                         if !t.is_empty() {
-                            f.text = Some(with_run(f.text, |c| Run::Text(t, c)));
+                            f.text = Some(with_run(f.text, |c| Run::Text(t.clone(), c)));
+                            if let (Some(s), Some(p)) = (fields, f.text.as_mut().and_then(|b| b.paragraphs.first_mut())) {
+                                if let Some(Run::Text(_, c)) = p.runs.first().cloned() {
+                                    p.runs = super::fields::read(&s, &t, &c);
+                                }
+                            }
                         }
                     }
                     if class == Class::Date {
@@ -1185,6 +1207,26 @@ impl<'a, 'b> Odp<'a, 'b> {
                         o.push(Run::Field(Field::Hour, x.text(), con(letter)));
                         *space = false;
                     }
+                    "text:page-name" | "loext:page-name" => {
+                        o.push(Run::Field(Field::PageName, x.text(), con(letter)));
+                        *space = false;
+                    }
+                    "text:file-name" => {
+                        let part = FILE_PARTS.iter().position(|p| Some(p.1) == x.attr("text:display")).unwrap_or(0);
+                        o.push(Run::Field(Field::File(part), x.text(), con(letter)));
+                        *space = false;
+                    }
+                    "text:author-name" => {
+                        // A fixed one names whoever it says, who may not be the document's author.
+                        let t = x.text();
+                        let other = x.attr("text:fixed") == Some("true") && !t.trim().is_empty() && self.author.as_deref().is_some_and(|a| a.trim() != t.trim());
+                        if other {
+                            set(o, t, con(letter));
+                        } else {
+                            o.push(Run::Field(Field::Author, t, con(letter)));
+                        }
+                        *space = false;
+                    }
                     "text:note" | "office:annotation" | "office:annotation-end" | "text:bookmark" | "text:bookmark-start" | "text:bookmark-end" | "text:soft-page-break" => {}
                     _ => self.runs(x, letter, link, o, space, depth + 1, style_scope),
                 },
@@ -1638,14 +1680,15 @@ fn blend(g: &El, mut stops: Vec<(f32, Color)>) -> Gradient {
         "axial" => {
             let mut v: Vec<(f32, Color)> = stops.iter().map(|(p, c)| (p / 2., *c)).collect();
             v.extend(stops.iter().rev().map(|(p, c)| (1. - p / 2., *c)));
-            Gradient { stops: v, angle: angle as f32, radial: false }
+            Gradient { stops: v, angle: angle as f32, radial: false, center: (0.5, 0.5) }
         }
         "radial" | "ellipsoid" | "square" | "rectangular" => {
             // In ODF the start colour is on the outside; in OOXML the first stop is the centre.
             let v = stops.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
-            Gradient { stops: v, angle: 0., radial: true }
+            let at = |k: &str| g.attr(k).and_then(pct).map_or(0.5, |p| (p / 100.).clamp(0., 1.));
+            Gradient { stops: v, angle: 0., radial: true, center: (at("draw:cx"), at("draw:cy")) }
         }
-        _ => Gradient { stops, angle: angle as f32, radial: false },
+        _ => Gradient { stops, angle: angle as f32, radial: false, center: (0.5, 0.5) },
     }
 }
 

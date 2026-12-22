@@ -118,6 +118,8 @@ pub enum Event {
     Merge(mail_merge::Message),
     /// Other version of a document chosen, or already compared.
     Compare(compare::Message),
+    /// The styles of another document.
+    Styles(writer_layout::load_styles::Loaded),
     /// How search number so-and-so of the solver goes, or its result.
     Solver(u64, dialog::solving::Message),
     /// Printers, print preview and print jobs.
@@ -643,7 +645,9 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
     }
     let e = |e: ooxml::Error| e.to_string();
     let set_fonts = |warnings: &mut Vec<String>, f: &Fonts| {
-        warnings.extend(f.substituted.iter().map(|(a, b)| trf!("la fuente {} no está instalada: se usa {}", a, b)));
+        // LibreOffice names its own symbol fonts for every bullet: another one draws them the same.
+        let bullets = |n: &str| ["starsymbol", "starbats", "opensymbol"].iter().any(|s| n.eq_ignore_ascii_case(s));
+        warnings.extend(f.substituted.iter().filter(|(a, _)| !bullets(a)).map(|(a, b)| trf!("la fuente {} no está instalada: se usa {}", a, b)));
     };
     match class(path) {
         Class::Sheet => {
@@ -692,7 +696,7 @@ fn read(id: u64, path: &Path, sender: &EventSender, closed: &AtomicBool) -> Resu
                 sender(Event::Slides(id, p));
             }
             let (mut q, conv) = crate::formats::package(path)?;
-            let first_line = |p: Vec<Page>| presentation::Presentation { hidden_items: vec![false; p.len()], notes: vec![String::new(); p.len()], comments: vec![], transitions: vec![Default::default(); p.len()], pages: p, warnings: vec![] };
+            let first_line = |p: Vec<Page>| presentation::Presentation { hidden_items: vec![false; p.len()], notes: vec![Default::default(); p.len()], notes_page: Default::default(), comments: vec![], transitions: vec![Default::default(); p.len()], pages: p, warnings: vec![] };
             let mut p = presentation::read(&mut q, &mut f, &mut |p| sender(Event::Slides(id, first_line(p)))).map_err(e)?;
             if p.pages.is_empty() {
                 return Err("La presentación no tiene diapositivas.".into());
@@ -1058,6 +1062,7 @@ impl App {
             Event::Dragging(b) => self.dropping = b,
             Event::Merge(m) => return self.merge_event(m),
             Event::Compare(m) => self.compare_event(m),
+            Event::Styles(l) => self.styles_read(l),
             Event::Printer(a) => return self.print_notice(a),
             Event::Solver(n, m) => self.solver_event(n, m),
             Event::Shared(m) => self.shared_event(m),
@@ -2170,6 +2175,7 @@ impl App {
         if self.show.is_some() {
             return self.show_window_click(x, y);
         }
+        self.layout_before(false);
         self.mouse = (x, y);
         self.pressed = (x, y);
         self.ctrl_pressed = m.ctrl;
@@ -2536,6 +2542,7 @@ impl App {
         if self.show.is_some() {
             return self.show_key(k, m);
         }
+        self.layout_before(self.is_typing(k, m));
         if let Some(r) = self.shared_panel_key(k, m, text) {
             return r;
         }
@@ -2610,6 +2617,10 @@ impl App {
         }
         if let Some(r) = self.layout_key(k, m, text) {
             return r;
+        }
+        // With nothing to make bold, Ctrl+N is a new document as in every other program.
+        if k == Key::Char('n') && m.ctrl && !m.alt && self.tabs.is_empty() {
+            return self.make(Action::NewCustom);
         }
         // What always applies.
         let bound = self.key_always(k, m);

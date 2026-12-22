@@ -1513,6 +1513,7 @@ Patrón: {}	Master: {}
 Diseño: {}	Layout: {}
 Patrón	Master
 Este fondo en todas las diapositivas	This Background on All Slides
+Este fondo en todas las páginas	This Background on All Pages
 Sin fondo propio	No Background of Its Own
 Esto se hace en las diapositivas: cierra antes la vista de patrón	This is done on the slides: close the master view first
 No se ha puesto el fondo: {}	The background was not set: {}
@@ -2818,6 +2819,15 @@ Cambiar el nombre	Rename
 Cambiar el nombre…	Rename…
 Conservar su diseño	Keep their design
 Diapositiva resumen	Summary slide
+Expandir la diapositiva	Expand slide
+Patrón de notas…	Notes master…
+Patrón de notas	Notes master
+Como está	As it is
+Pequeña	Small
+Mediana	Medium
+Grande	Large
+A todo el ancho	Full width
+escribe un tamaño entre 4 y 96	type a size between 4 and 96
 Duplicar este diseño	Duplicate this layout
 Duplicar este patrón	Duplicate this master
 Elige alguna diapositiva	Choose at least one slide
@@ -3001,6 +3011,7 @@ la contraseña es demasiado larga o tiene caracteres que no valen	the password i
 las contraseñas no coinciden	the passwords do not match
 no hay páginas impares entre las elegidas	there are no odd pages among the chosen ones
 no hay páginas pares entre las elegidas	there are no even pages among the chosen ones
+las diapositivas elegidas están ocultas	the chosen slides are hidden
 un archivo PDF/A no puede llevar contraseña	a PDF/A file cannot have a password
 {} ppp	{} DPI
 Abrir reciente	Open Recent
@@ -3630,6 +3641,11 @@ De derecha a izquierda	Right-to-left
 Hoja de derecha a izquierda	Right-to-left sheet
 Hoja de izquierda a derecha	Left-to-right sheet
 Dirección del texto	Text direction
+Diapositivas ocultas	Hidden slides
+Título de la diapositiva	Slide title
+Pausa: la presentación vuelve a empezar enseguida	Pause: the show starts again shortly
+Pausa entre repeticiones (s)	Pause between repetitions (s)
+escribe una pausa entre 0 y {} segundos	type a pause between 0 and {} seconds
 Entrar en el grupo	Enter group
 Salir del grupo	Leave group
 Delante de un objeto…	In front of object…
@@ -3688,3 +3704,12 @@ Texto del enlace	Link text
 Ver los avisos	See the warnings
 escribe el texto del enlace	type the link text
 {} avisos	{} warnings
+# Styles of another document
+Cargar	Load
+Cargar de un archivo…	Load from a file…
+Cargar estilos de un archivo	Load styles from a file
+Elige algún estilo	Choose at least one style
+Estilos cargados: {}	Styles loaded: {}
+Los que usa	The ones it uses
+Sustituir los que ya están	Replace the ones already here
+ya está aquí	already here

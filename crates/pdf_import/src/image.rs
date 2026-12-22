@@ -135,9 +135,11 @@ fn alpha(f: &File, s: &Stream, w: usize, h: usize, stencil: bool) -> Option<Vec<
     }
     let bpc = if stencil { 1 } else { get(d, b"BitsPerComponent", f).unwrap_or(8).clamp(1, 16) as usize };
     let (data, codec) = f.decode_image(s, data_cap(mw, mh, 1, bpc))?;
-    if codec != Codec::None {
-        return None;
-    }
+    let (data, bpc) = match codec {
+        Codec::None => (data, bpc),
+        Codec::Ccitt | Codec::Jbig2 => (crate::bilevel::decode(f, s, &data, codec, mw, mh)?, 1),
+        _ => return None,
+    };
     let mut m = unpack(&data, mw, mh, 1, bpc, false)?;
     let decode = d.get(b"Decode").and_then(|x| x.as_array()).and_then(|a| a.first()).and_then(|x| x.as_f64()).unwrap_or(0.);
     // A stencil /Mask hides where it is 1; a soft mask is the alpha itself.
@@ -191,13 +193,14 @@ fn resample(m: &[u8], mw: usize, mh: usize, w: usize, h: usize) -> Vec<u8> {
 }
 
 /// The image read, flipped (`flip`: horizontally, vertically) and cut to `crop` (fractions of
-/// the image: left, top, right, bottom). An error if it cannot be shown.
-pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bool, bool), crop: [f64; 4]) -> Result<Decoded, &'static str> {
+/// the image: left, top, right, bottom). JPEG data is given as it is, not cut, unless it has a
+/// mask, is flipped or `cut` asks for it. An error if it cannot be shown.
+pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bool, bool), crop: [f64; 4], cut: bool) -> Result<Decoded, &'static str> {
     let d = &s.dict;
     let stencil = d.get(b"ImageMask").is_some_and(|x| *f.resolve(x) == Obj::Bool(true));
     let w = get(d, b"Width", f).unwrap_or(0).clamp(0, 1 << 20) as usize;
     let h = get(d, b"Height", f).unwrap_or(0).clamp(0, 1 << 20) as usize;
-    let bpc = if stencil { 1 } else { get(d, b"BitsPerComponent", f).unwrap_or(8).clamp(1, 16) as usize };
+    let mut bpc = if stencil { 1 } else { get(d, b"BitsPerComponent", f).unwrap_or(8).clamp(1, 16) as usize };
     let space = if stencil { Space::Gray } else { d.get(b"ColorSpace").map(|c| Space::load(f, c, res, 0)).unwrap_or(Space::Gray) };
     let comps = space.components();
     // What could not be decoded is not inflated (JPEG data is kept whatever its size).
@@ -210,11 +213,30 @@ pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bo
     if !jpeg && (px == 0 || px > MAX_PIXELS || px.saturating_mul(comps) > MAX_SAMPLES) {
         return Err("an image is too large");
     }
-    let (data, codec) = f.decode_image(s, data_cap(w.max(1), h.max(1), comps, bpc)).ok_or("an image could not be read")?;
+    let masked = [&b"SMask"[..], b"Mask"].iter().any(|k| d.get(k).is_some_and(|x| f.resolve(x).as_stream().is_some()));
+    let (mut data, codec) = f.decode_image(s, data_cap(w.max(1), h.max(1), comps, bpc)).ok_or("an image could not be read")?;
     match codec {
-        Codec::Dct => return Ok(Decoded::Jpeg(data)),
+        Codec::Dct => {
+            if cut || flip.1 || masked {
+                if let Some(mut px) = jpeg_pixels(f, &data) {
+                    if let Some(m) = mask(f, d, px.w, px.h) {
+                        px = with_alpha(px, m);
+                    }
+                    return Ok(Decoded::Pixels(transform(px, flip, crop)));
+                }
+            }
+            return Ok(Decoded::Jpeg(data));
+        }
         Codec::None => {}
-        _ => return Err("JPEG 2000, JBIG2 and fax images are not imported"),
+        Codec::Jpx => return Err("JPEG 2000 images are not imported"),
+        // One bit per pixel, whatever it says.
+        Codec::Ccitt | Codec::Jbig2 => {
+            if comps != 1 || !affordable(f, w, h, 1) {
+                return Err("an image could not be read");
+            }
+            bpc = 1;
+            data = crate::bilevel::decode(f, s, &data, codec, w, h).ok_or("an image could not be read")?;
+        }
     }
     // Counted before it is decoded: the bytes written for each pixel, and what turning its
     // components to RGB costs beyond that.
@@ -223,7 +245,9 @@ pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bo
         Space::Gray => 1,
         _ => 3 + comps * (space.cost() - 1),
     };
-    if w == 0 || h == 0 || !affordable_at(f, w, h, if stencil { 1 } else { comps }, weight) {
+    // (Those of fax and JBIG2 have been, to decode them.)
+    let counted = matches!(codec, Codec::Ccitt | Codec::Jbig2) && weight == 1;
+    if w == 0 || h == 0 || !counted && !affordable_at(f, w, h, if stencil { 1 } else { comps }, weight) {
         return Err("an image is too large");
     }
     let mut px = if stencil {
@@ -238,10 +262,9 @@ pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bo
     };
     if !stencil {
         let (w, h) = (px.w, px.h);
-        let mask = match d.get(b"SMask").map(|x| f.resolve(x)) {
-            Some(m) if m.as_stream().is_some() => alpha(f, m.as_stream().expect("checked"), w, h, false),
-            _ => match d.get(b"Mask").map(|x| f.resolve(x)).as_deref() {
-                Some(Obj::Stream(m)) => alpha(f, m, w, h, true),
+        let mask = match mask(f, d, w, h) {
+            Some(m) => Some(m),
+            None => match d.get(b"Mask").map(|x| f.resolve(x)).as_deref() {
                 Some(Obj::Array(a)) => {
                     // Colour-key masking, on the samples before decoding.
                     let ranges: Vec<i64> = a.iter().filter_map(|x| x.as_i64()).collect();
@@ -258,16 +281,75 @@ pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bo
             },
         };
         if let Some(m) = mask {
-            let n = px.n;
-            let mut v = Vec::with_capacity(px.w * px.h * (n + 1));
-            for (p, a) in px.v.chunks_exact(n).zip(m) {
-                v.extend_from_slice(p);
-                v.push(a);
-            }
-            px = Pixels { w: px.w, h: px.h, n: n + 1, v };
+            px = with_alpha(px, m);
         }
     }
     Ok(Decoded::Pixels(transform(px, flip, crop)))
+}
+
+/// The soft mask or the stencil of an image, as its alpha.
+fn mask(f: &File, d: &Dict, w: usize, h: usize) -> Option<Vec<u8>> {
+    let get = |k: &[u8]| d.get(k).map(|x| f.resolve(x)).and_then(|m| m.as_stream().cloned());
+    match get(b"SMask") {
+        Some(m) => alpha(f, &m, w, h, false),
+        None => alpha(f, &*get(b"Mask")?, w, h, true),
+    }
+}
+
+fn with_alpha(px: Pixels, m: Vec<u8>) -> Pixels {
+    let n = px.n;
+    let mut v = Vec::with_capacity(px.w * px.h * (n + 1));
+    for (p, a) in px.v.chunks_exact(n).zip(m) {
+        v.extend_from_slice(p);
+        v.push(a);
+    }
+    Pixels { w: px.w, h: px.h, n: n + 1, v }
+}
+
+/// JPEG data to pixels, for what cannot be done with it as it is.
+fn jpeg_pixels(f: &File, b: &[u8]) -> Option<Pixels> {
+    let (w, h) = render::image_read::dimensions(b)?;
+    let (w, h) = (w as usize, h as usize);
+    // It is decoded and written again.
+    if w == 0 || h == 0 || !affordable_at(f, w, h, 3, 8) {
+        return None;
+    }
+    let i = render::image_read::decode(b)?;
+    let (w, h) = (i.width() as usize, i.height() as usize);
+    Some(match i {
+        image::DynamicImage::ImageLuma8(p) => Pixels { w, h, n: 1, v: p.into_raw() },
+        i => Pixels { w, h, n: 3, v: i.into_rgb8().into_raw() },
+    })
+}
+
+/// Size of a JPEG at its own resolution, in points: what the cuts of a picture are given in.
+pub fn jpeg_size(b: &[u8]) -> Option<(f64, f64)> {
+    let be = |i: usize| b.get(i..i + 2).map(|x| u16::from_be_bytes([x[0], x[1]]) as usize);
+    let (mut dx, mut dy) = (96., 96.);
+    let mut i = 2;
+    while i + 9 < b.len() {
+        if b[i] != 0xFF {
+            i += 1;
+            continue;
+        }
+        let (m, len) = (b[i + 1], be(i + 2)?);
+        if m == 0xE0 && b.get(i + 4..i + 9) == Some(b"JFIF\0") {
+            let (x, y) = (be(i + 12)? as f64, be(i + 14)? as f64);
+            let k = match b[i + 11] {
+                1 => 1.,
+                2 => 2.54,
+                _ => 0.,
+            };
+            if x > 1. && y > 1. && k > 0. {
+                (dx, dy) = (x * k, y * k);
+            }
+        }
+        if matches!(m, 0xC0..=0xCF) && !matches!(m, 0xC4 | 0xC8 | 0xCC) {
+            return Some((be(i + 7)? as f64 / dx * 72., be(i + 5)? as f64 / dy * 72.));
+        }
+        i += 2 + len;
+    }
+    None
 }
 
 fn transform(p: Pixels, flip: (bool, bool), crop: [f64; 4]) -> Pixels {

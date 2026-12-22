@@ -146,11 +146,9 @@ pub trait Source {
     }
 }
 
-/// A clipboard in memory, for tests.
-#[cfg(test)]
+/// A clipboard in memory, for tests and screenshots.
 #[derive(Default)]
 pub struct Memory(pub Option<Arc<Offer>>);
-#[cfg(test)]
 impl Source for Memory {
     fn text(&mut self) -> Option<String> {
         self.0.as_ref().filter(|o| o.has_text()).map(|o| o.text.clone())

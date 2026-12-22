@@ -21,6 +21,10 @@ const NS: &str = concat!(
 );
 const HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 
+/// Where the slide and its notes go in LibreOffice's notes pages.
+const NOTES_SLIDE: Rect = Rect { x: 1_107_000, y: 812_520, w: 5_345_280, h: 3_006_000, rot: 0., fh: false, fv: false };
+const NOTES_BODY: Rect = Rect { x: 756_000, y: 5_078_520, w: 6_047_640, h: 4_811_040, rot: 0., fh: false, fv: false };
+
 fn cm(v: Emu) -> String {
     let s = format!("{:.4}", v as f64 / CM);
     let s = s.trim_end_matches('0').trim_end_matches('.');
@@ -137,6 +141,12 @@ pub fn write(p: &Pres, z: &mut Zip, drawing: bool) -> Result<Vec<u8>, String> {
         w.start_file(format!("{folder}/content.xml"), op).map_err(bad)?;
         w.write_all(c.xml.as_bytes()).map_err(|e| e.to_string())?;
         manifest += &crate::chart::manifest(&folder);
+    }
+    for (i, f) in p.fonts.iter().enumerate() {
+        let n = super::embedded::path(i);
+        w.start_file(n.as_str(), op).map_err(bad)?;
+        w.write_all(&f.data).map_err(|e| e.to_string())?;
+        let _ = write!(manifest, "<manifest:file-entry manifest:full-path=\"{n}\" manifest:media-type=\"application/x-font-ttf\"/>");
     }
     let mut com = CommonStyles::default();
     let content = content(p, &mut com, &media, &sizes, drawing);
@@ -265,7 +275,7 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             let s = s.join(" ");
             if !s.trim().is_empty() {
                 let n = format!("pie{}", i + 1);
-                let _ = write!(footers, "<presentation:footer-decl presentation:name=\"{n}\">{}</presentation:footer-decl>", xml_escape(&s));
+                let _ = write!(footers, "<presentation:footer-decl presentation:name=\"{n}\"{}>{}</presentation:footer-decl>", super::fields::attr(t), xml_escape(&s));
                 footer = format!(" presentation:use-footer-name=\"{n}\"");
             }
         }
@@ -312,17 +322,20 @@ fn content(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<u
             continue;
         }
         // Speaker notes.
-        let notes_dp = ctx.auto.set("drawing-page", "dp", "><style:drawing-page-properties presentation:display-header=\"false\" presentation:display-footer=\"false\" presentation:display-page-number=\"false\" presentation:display-date-time=\"false\"/>".into());
-        let _ = write!(body, "<presentation:notes draw:style-name=\"{notes_dp}\"><draw:page-thumbnail draw:layer=\"layout\" svg:width=\"14.848cm\" svg:height=\"{}\" svg:x=\"3.075cm\" svg:y=\"2.257cm\" draw:page-number=\"{}\" presentation:class=\"page\"/>", cm((14.848 * CM * p.height as f64 / p.width.max(1) as f64) as Emu), i + 1);
+        let nm = p.notes_master.as_ref();
+        let usual = Rect { h: (NOTES_SLIDE.w as f64 * p.height as f64 / p.width.max(1) as f64) as Emu, ..NOTES_SLIDE };
+        let (np, nb) = super::notes_master::boxes(p, usual, NOTES_BODY);
+        let notes_dp = ctx.auto.set("drawing-page", "dp", format!("><style:drawing-page-properties presentation:display-header=\"false\" presentation:display-footer=\"false\" presentation:display-page-number=\"{}\" presentation:display-date-time=\"{}\"/>", nm.is_some_and(|m| m.number), nm.is_some_and(|m| m.date)));
+        let _ = write!(body, "<presentation:notes draw:style-name=\"{notes_dp}\"><draw:page-thumbnail draw:layer=\"layout\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\" draw:page-number=\"{}\" presentation:class=\"page\"/>", cm(np.w), cm(np.h), cm(np.x), cm(np.y), i + 1);
         let mut n = Shape::fresh(Kind::Geom { prst: "rect".into(), aj: vec![] });
         n.placeholder = Some(Bookmark { class: Class::Notes, idx: None });
-        n.bbox = Rect { x: (2.1 * CM) as Emu, y: (14.107 * CM) as Emu, w: (16.799 * CM) as Emu, h: (13.364 * CM) as Emu, ..Default::default() };
+        n.bbox = nb;
         n.text = Some(Body { paragraphs: l.notes.clone(), ..Default::default() });
         n.empty = l.notes.is_empty();
         shape(&mut body, &n, &mut ctx);
         body += "</presentation:notes></draw:page>";
     }
-    let fonts: String = ctx.com.fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", xml_escape(f), xml_escape(&quotes(f)))).collect();
+    let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, true);
     format!(
         "{HEADER}<office:document-content {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:automatic-styles>{}</office:automatic-styles><office:body>{}</office:body></office:document-content>",
         ctx.auto.xml(),
@@ -358,7 +371,7 @@ fn odf_point(idx: u32) -> Option<u32> {
     [0, 3, 2, 1].get(idx as usize).copied()
 }
 
-fn quotes(f: &str) -> String {
+pub(super) fn quotes(f: &str) -> String {
     if f.contains(' ') {
         format!("'{f}'")
     } else {
@@ -413,7 +426,9 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
             master_pages += "</style:master-page>";
             continue;
         }
-        let _ = write!(master_pages, "<presentation:notes style:page-layout-name=\"PM0\"><draw:page-thumbnail presentation:style-name=\"{n}-title\" draw:layer=\"backgroundobjects\" svg:width=\"14.848cm\" svg:height=\"8.35cm\" svg:x=\"3.075cm\" svg:y=\"2.257cm\" presentation:class=\"page\"/><draw:frame presentation:style-name=\"{n}-notes\" draw:layer=\"backgroundobjects\" svg:width=\"16.799cm\" svg:height=\"13.364cm\" svg:x=\"2.1cm\" svg:y=\"14.107cm\" presentation:class=\"notes\" presentation:placeholder=\"true\"><draw:text-box/></draw:frame></presentation:notes></style:master-page>");
+        let (np, nb) = super::notes_master::boxes(p, NOTES_SLIDE, NOTES_BODY);
+        let extra = p.notes_master.as_ref().map(|m| super::notes_master::to_odf(m, &format!("{n}-notes"), cm)).unwrap_or_default();
+        let _ = write!(master_pages, "<presentation:notes style:page-layout-name=\"PM0\"><draw:page-thumbnail presentation:style-name=\"{n}-title\" draw:layer=\"backgroundobjects\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\" presentation:class=\"page\"/><draw:frame presentation:style-name=\"{n}-notes\" draw:layer=\"backgroundobjects\" svg:width=\"{}\" svg:height=\"{}\" svg:x=\"{}\" svg:y=\"{}\" presentation:class=\"notes\" presentation:placeholder=\"true\"><draw:text-box/></draw:frame>{extra}</presentation:notes></style:master-page>", cm(np.w), cm(np.h), cm(np.x), cm(np.y), cm(nb.w), cm(nb.h), cm(nb.x), cm(nb.y));
         // Presentation styles of the master.
         let anchor = |c: Class| master_def.shapes.iter().find(|f| f.placeholder.is_some_and(|m| m.class == c)).and_then(|f| f.text.as_ref()).and_then(|t| t.anchor);
         let allowed = |a: Option<TextAnchor>, d: &str| match a {
@@ -434,17 +449,18 @@ fn styles(p: &Pres, com: &mut CommonStyles, media: &[String], sizes: &HashMap<us
             let without_margin = Level { margin_left: None, indent: None, bullet: None, ..nv.clone() };
             let _ = write!(common, "<style:style style:name=\"{n}-outline{0}\" style:display-name=\"{shown}-outline{0}\" style:family=\"presentation\"{parent}>{graphic}{1}</style:style>", k + 1, level_props(&without_margin, &mut ctx, true));
         }
-        let _ = write!(common, "<style:style style:name=\"{n}-notes\" style:display-name=\"{shown}-notes\" style:family=\"presentation\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/><style:paragraph-properties fo:margin-left=\"0cm\" fo:text-indent=\"0cm\"/><style:text-properties fo:font-size=\"12pt\"/></style:style>");
+        let _ = write!(common, "<style:style style:name=\"{n}-notes\" style:display-name=\"{shown}-notes\" style:family=\"presentation\"><style:graphic-properties draw:fill=\"none\" draw:stroke=\"none\"/><style:paragraph-properties fo:margin-left=\"0cm\" fo:text-indent=\"0cm\"/><style:text-properties fo:font-size=\"{}pt\"{}/></style:style>", p.notes_master.as_ref().map_or(12., |m| m.letters as f32 / 100.), p.notes_master.as_ref().and_then(|m| m.font.as_ref()).map(|f| format!(" fo:font-family=\"{}\"", xml_escape(&quotes(f)))).unwrap_or_default());
         let _ = write!(common, "<style:style style:name=\"{n}-background\" style:family=\"presentation\"><style:graphic-properties draw:stroke=\"none\" draw:fill=\"none\"/></style:style><style:style style:name=\"{n}-backgroundobjects\" style:family=\"presentation\"/>");
     }
     let other = p.masters.first().map(|x| x.other.clone()).unwrap_or_default();
     let standard = level_props(&Level { bullet: None, margin_left: None, indent: None, ..other }, &mut ctx, true);
     let objects = definitions(ctx.com);
-    let fonts: String = ctx.com.fonts.iter().map(|f| format!("<style:font-face style:name=\"{0}\" svg:font-family=\"{1}\"/>", xml_escape(f), xml_escape(&quotes(f)))).collect();
+    let fonts: String = super::embedded::declarations(&ctx.com.fonts, &p.fonts, false);
     let (pw, ph) = (cm(p.width), cm(p.height));
     let orient = if p.width >= p.height { "landscape" } else { "portrait" };
     // The notes page is only needed in a presentation.
-    let pm0 = if drawing { "" } else { "<style:page-layout style:name=\"PM0\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"21cm\" fo:page-height=\"29.7cm\" style:print-orientation=\"portrait\"/></style:page-layout>" };
+    let (nw, nh) = p.notes_master.as_ref().map_or((7_560_000, 10_692_000), |m| m.size);
+    let pm0 = if drawing { String::new() } else { format!("<style:page-layout style:name=\"PM0\"><style:page-layout-properties fo:margin-top=\"0cm\" fo:margin-bottom=\"0cm\" fo:margin-left=\"0cm\" fo:margin-right=\"0cm\" fo:page-width=\"{}\" fo:page-height=\"{}\" style:print-orientation=\"portrait\"/></style:page-layout>", cm(nw), cm(nh)) };
     format!(
         "{HEADER}<office:document-styles {NS}><office:font-face-decls>{fonts}</office:font-face-decls><office:styles>{objects}\
 <style:default-style style:family=\"graphic\"><style:graphic-properties svg:stroke-color=\"#3465a4\" draw:fill-color=\"#729fcf\" fo:wrap-option=\"wrap\"/><style:paragraph-properties style:writing-mode=\"lr-tb\"/><style:text-properties fo:font-size=\"18pt\"/></style:default-style>\
@@ -531,9 +547,10 @@ fn fill_attrs(f: &Fill, ctx: &mut Ctx) -> String {
                 stops = stops.iter().rev().map(|(p, c)| (1. - p, *c)).collect();
             }
             let (begin, end) = (stops[0].1, stops[stops.len() - 1].1);
-            let style = if g.radial { "radial\" draw:cx=\"50%\" draw:cy=\"50%" } else { "linear" };
+            let at = |v: f32| (v.clamp(0., 1.) * 1000.).round() / 10.;
+            let style = if g.radial { format!("radial\" draw:cx=\"{}%\" draw:cy=\"{}%", at(g.center.0), at(g.center.1)) } else { "linear".into() };
             let angle = if g.radial { 0. } else { ((90. - g.angle as f64) % 360. + 360.) % 360. };
-            let mut d = format!("draw:style=\"{style}\" draw:start-color=\"{}\" draw:end-color=\"{}\" draw:start-intensity=\"100%\" draw:end-intensity=\"100%\" draw:angle=\"{}deg\" draw:border=\"0%\">", hex(begin.rgb), hex(end.rgb), angle.round());
+            let mut d = format!("draw:style=\"{style}\" draw:start-color=\"{}\" draw:end-color=\"{}\" draw:start-intensity=\"100%\" draw:end-intensity=\"100%\" draw:angle=\"{}deg\" draw:border=\"0%\">", hex(begin.rgb), hex(end.rgb), (angle * 10.).round() / 10.);
             for (p, c) in &stops {
                 let _ = write!(d, "<loext:gradient-stop svg:offset=\"{}\" loext:color-type=\"rgb\" loext:color-value=\"{}\"/>", p.clamp(0., 1.), hex(c.rgb));
             }
@@ -1295,7 +1312,7 @@ fn paragraphs(o: &mut String, v: &[Paragraph], ctx: &mut Ctx, body: bool, levels
         };
         let pp = para_attrs(p, !in_list);
         // Raised letters are said by each run: from here, those on the line would inherit it.
-        let tp = font_attrs(&Char { base: p.end.base.filter(|_| p.runs.is_empty()), ..p.end.clone() }, ctx);
+        let tp = font_attrs(&Char { base: p.end.base.filter(|_| p.runs.is_empty()), ..p.end.clone().shared(&p.runs) }, ctx);
         let mut body_style = String::new();
         if !pp.is_empty() {
             let _ = write!(body_style, "<style:paragraph-properties{pp}/>");
@@ -1343,6 +1360,10 @@ fn runs(o: &mut String, v: &[Run], ctx: &mut Ctx) {
                     Field::Count => format!("<text:page-count>{}</text:page-count>", xml_escape(s)),
                     Field::Date => format!("<text:date>{}</text:date>", xml_escape(s)),
                     Field::Hour => format!("<text:time>{}</text:time>", xml_escape(s)),
+                    Field::PageName => format!("<loext:page-name>{}</loext:page-name>", xml_escape(s)),
+                    Field::File(k) => format!("<text:file-name text:display=\"{}\">{}</text:file-name>", FILE_PARTS[*k].1, xml_escape(s)),
+                    // LibreOffice shows its own user in one that is not fixed.
+                    Field::Author => format!("<text:author-name text:fixed=\"true\">{}</text:author-name>", xml_escape(s)),
                 };
                 (l, x)
             }

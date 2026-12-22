@@ -2,7 +2,7 @@
 //! custom shows (named lists of slides, typed as "1, 3, 5-7").
 use super::super::dialog::{number, Act, Content, Control, Dialog};
 use super::*;
-use presentation::edit::{CustomShow, ShowRange, ShowSettings};
+use presentation::edit::{CustomShow, ShowRange, ShowSettings, MAX_PAUSE};
 
 const RANGE: u8 = 10;
 const FROM: u8 = 11;
@@ -10,6 +10,7 @@ const LOOP: u8 = 12;
 const TIMINGS: u8 = 13;
 const CUSTOM: u8 = 14;
 const REHEARSE: u8 = 15;
+const PAUSE: u8 = 16;
 
 const LIST: u8 = 20;
 const NAME: u8 = 21;
@@ -97,7 +98,8 @@ impl App {
             ShowRange::From(k) => k + 1,
             _ => 1,
         };
-        self.open_dialog(Box::new(SettingsDialog { s, n }), vec![(FROM, from.to_string())], RANGE);
+        let pause = s.pause;
+        self.open_dialog(Box::new(SettingsDialog { s, n }), vec![(FROM, from.to_string()), (PAUSE, pause.to_string())], RANGE);
     }
     pub(super) fn open_custom_shows(&mut self) {
         let Some((s, n)) = self.show_settings_now() else { return };
@@ -136,9 +138,13 @@ impl Content for SettingsDialog {
         if matches!(self.s.range, ShowRange::From(_)) {
             row.push(Control::TextField { id: FROM, width: 60. });
         }
+        let mut looping = vec![Control::Checkbox { id: LOOP, text: "Repetir hasta pulsar Esc".into(), on: self.s.looping }];
+        if self.s.looping {
+            looping.extend([Control::Label("Pausa entre repeticiones (s)".into()), Control::TextField { id: PAUSE, width: 60. }]);
+        }
         vec![
             row,
-            vec![Control::Checkbox { id: LOOP, text: "Repetir hasta pulsar Esc".into(), on: self.s.looping }],
+            looping,
             vec![Control::Checkbox { id: TIMINGS, text: "Pasar las diapositivas con sus tiempos".into(), on: self.s.use_timings }],
             vec![Control::Button { id: CUSTOM, text: "Presentaciones personalizadas…".into() }, Control::Button { id: REHEARSE, text: "Ensayar los tiempos".into() }],
         ]
@@ -172,6 +178,11 @@ impl Content for SettingsDialog {
         if let ShowRange::From(_) = self.s.range {
             let k = number(d.text(FROM)).filter(|x| *x >= 1. && *x <= self.n as f64).ok_or_else(|| trf!("escribe un número de diapositiva entre 1 y {}", self.n))?;
             self.s.range = ShowRange::From(k as usize - 1);
+        }
+        if self.s.looping {
+            let t = d.text(PAUSE).trim();
+            let k = if t.is_empty() { Some(0.) } else { number(t) };
+            self.s.pause = k.filter(|x| (0. ..=MAX_PAUSE as f64).contains(x)).ok_or_else(|| trf!("escribe una pausa entre 0 y {} segundos", MAX_PAUSE))?.round() as u32;
         }
         app.save_show_settings(&self.s)
     }

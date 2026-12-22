@@ -345,6 +345,9 @@ en esta forma no se puede escribir	you cannot type in this shape
 no existe esa diapositiva	that slide does not exist
 la forma ya no está	the shape is no longer there
 la presentación no tiene diseños	the presentation has no layouts
+esta diapositiva no tiene un texto que repartir	this slide has no text to split
+las notas están dañadas	the notes are damaged
+el patrón de notas está dañado	the notes master is damaged
 falta el patrón de notas	the notes master is missing
 diapositiva dañada	damaged slide
 el título ya no está	the title is no longer there
@@ -839,7 +842,9 @@ el PDF está dañado: {}	the PDF is damaged: {}
 el PDF está protegido con contraseña	the PDF is protected with a password
 el PDF usa algo que no se puede leer: {}	the PDF uses something that cannot be read: {}
 las páginas del PDF de otro tamaño toman el de la primera	PDF pages of another size take the size of the first one
-los degradados y tramas del PDF se convierten en colores lisos	gradients and patterns of the PDF become plain colours
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	some letters of the PDF are shown with an installed font instead of their own
+algunos degradados y tramas del PDF se convierten en colores lisos	some gradients and patterns of the PDF become plain colours
+algunos recortes del PDF son aproximados	some clipping of the PDF is approximate
 no es un archivo PDF	it is not a PDF file
 una parte del contenido del PDF no se ha podido leer	part of the content of the PDF could not be read
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	a page of the PDF has too many objects: some have been left out
@@ -957,3 +962,7 @@ Algún objeto de un grupo no se guarda en RTF.	Some object of a group is not sav
 Algún degradado se simplifica en RTF.	Some gradient is simplified in RTF.
 Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Picture and pattern fills of shapes are not saved in RTF.
 Alguna imagen no se pudo guardar en RTF.	A picture could not be saved in RTF.
+ese archivo no tiene estilos	that file has no styles
+ese archivo usa una variante de formato que aquí no se lee	that file uses a format variant that is not read here
+esos estilos ya están en el documento	those styles are already in the document
+la tabla no cabe en una diapositiva	the table does not fit on a slide

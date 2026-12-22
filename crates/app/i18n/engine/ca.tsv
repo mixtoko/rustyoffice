@@ -344,6 +344,9 @@ en esta forma no se puede escribir	en aquesta forma no es pot escriure
 no existe esa diapositiva	no existeix aquesta diapositiva
 la forma ya no está	la forma ja no hi és
 la presentación no tiene diseños	la presentació no té dissenys
+esta diapositiva no tiene un texto que repartir	aquesta diapositiva no té cap text per repartir
+las notas están dañadas	les notes estan malmeses
+el patrón de notas está dañado	el patró de notes està malmès
 falta el patrón de notas	falta el patró de notes
 diapositiva dañada	diapositiva malmesa
 el título ya no está	el títol ja no hi és
@@ -838,7 +841,9 @@ el PDF está dañado: {}	el PDF està malmès: {}
 el PDF está protegido con contraseña	el PDF està protegit amb contrasenya
 el PDF usa algo que no se puede leer: {}	el PDF fa servir una cosa que no es pot llegir: {}
 las páginas del PDF de otro tamaño toman el de la primera	les pàgines del PDF d’una altra mida prenen la de la primera
-los degradados y tramas del PDF se convierten en colores lisos	els degradats i les trames del PDF es converteixen en colors llisos
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	algunes lletres del PDF es veuen amb un tipus de lletra instal·lat en lloc del seu
+algunos degradados y tramas del PDF se convierten en colores lisos	alguns degradats i trames del PDF es converteixen en colors llisos
+algunos recortes del PDF son aproximados	alguns retalls del PDF són aproximats
 no es un archivo PDF	no és un fitxer PDF
 una parte del contenido del PDF no se ha podido leer	una part del contingut del PDF no s’ha pogut llegir
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	una pàgina del PDF té massa objectes: se n’han deixat alguns fora
@@ -956,3 +961,7 @@ Algún objeto de un grupo no se guarda en RTF.	Algun objecte d'un grup no es des
 Algún degradado se simplifica en RTF.	Algun degradat se simplifica en RTF.
 Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Els emplenaments amb imatges o trames de les formes no es desen en RTF.
 Alguna imagen no se pudo guardar en RTF.	Alguna imatge no s'ha pogut desar en RTF.
+ese archivo no tiene estilos	aquest fitxer no té estils
+ese archivo usa una variante de formato que aquí no se lee	aquest fitxer usa una variant de format que ací no es llig
+esos estilos ya están en el documento	aquests estils ja són al document
+la tabla no cabe en una diapositiva	la taula no cap en una diapositiva

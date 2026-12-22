@@ -13,7 +13,9 @@ pub(crate) mod write_odp;
 pub(crate) mod write_pptx;
 mod geometry;
 pub(crate) mod fontwork;
+mod embedded;
 mod glue;
+mod fields;
 mod groups;
 mod guides;
 mod hatch;
@@ -26,6 +28,7 @@ pub(crate) mod read_odp;
 pub(crate) mod read_pptx;
 pub(crate) mod model;
 mod show;
+mod notes_master;
 mod media;
 #[cfg(test)]
 mod tests;
@@ -39,6 +42,8 @@ mod fidelity_tests;
 mod drawing_tests;
 #[cfg(test)]
 mod draw_tests;
+#[cfg(test)]
+mod embedded_tests;
 
 use crate::{Converted, ConvResult};
 use model::Transition;

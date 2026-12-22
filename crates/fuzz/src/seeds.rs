@@ -229,6 +229,15 @@ pub fn slides() -> Vec<Vec<u8>> {
         }
         v.push(pptx);
     }
+    // A drawing with a font inside, as ODG and as PPTX.
+    use pdf_import::hostile::{embedded_font, squares, EMBEDDED};
+    if let Ok(c) = pdf_import::to_odg(embedded_font(&squares(12), "FontFile2", "", EMBEDDED), None, &Default::default()) {
+        if let Ok(p) = odf::slides::to_pptx(&c.odg) {
+            v.push(p.bytes);
+        }
+        v.push(c.odg);
+    }
+    v.extend(pdf_import::hostile::drawings().into_iter().map(|d| d.1));
     v.extend(fontwork_slides());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.odp").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.pptx").to_vec());

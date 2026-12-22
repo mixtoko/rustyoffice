@@ -1,0 +1,180 @@
+//! What makes a page look like the original: its fonts, clipping paths, gradients, patterns and
+//! pictures of every kind.
+use crate::hostile::{self, embedded_font, squares, EMBEDDED};
+use crate::tests::{assemble, part, sample_objects, simple_pdf, stream};
+use crate::{to_odg, Converted, Options};
+use std::io::Read;
+
+fn read(pdf: Vec<u8>) -> (Converted, String, String) {
+    let c = to_odg(pdf, None, &Options::default()).unwrap();
+    let (x, s) = (part(&c.odg, "content.xml"), part(&c.odg, "styles.xml"));
+    let p = odf::slides::to_pptx(&c.odg).unwrap();
+    assert!(p.warnings.is_empty(), "{:?}", p.warnings);
+    (c, x, s)
+}
+fn bytes(odg: &[u8], name: &str) -> Vec<u8> {
+    let mut a = zip::ZipArchive::new(std::io::Cursor::new(odg)).unwrap();
+    let mut v = vec![];
+    a.by_name(name).unwrap().read_to_end(&mut v).unwrap();
+    v
+}
+
+#[test]
+fn text_with_the_fonts_of_the_file() {
+    let (c, x, _) = read(embedded_font(&squares(30), "FontFile2", "", EMBEDDED));
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    assert!(x.contains("Squares (PDF)") && x.contains(">abc abc<"), "{x}");
+    // The two subsets are one font, with the letters of both.
+    let f = bytes(&c.odg, "Fonts/1.ttf");
+    let f = swash::FontRef::from_index(&f, 0).unwrap();
+    let side = |ch: char| {
+        let mut cx = swash::scale::ScaleContext::new();
+        let mut s = cx.builder(f).size(1000.).build();
+        s.scale_outline(f.charmap().map(ch)).unwrap().bounds().max.x
+    };
+    assert_eq!((side('a'), side('c'), side('A')), (201., 203., 201.));
+    // The third letter means nothing: it is still drawn, with a character of its own.
+    let own = x.chars().find(|c| ('\u{E000}'..'\u{F8FF}').contains(c)).unwrap();
+    assert_eq!(side(own), 229.);
+}
+
+#[test]
+fn postscript_fonts_in_a_pdf() {
+    let two = b"BT /F 20 Tf 72 700 Td (A) Tj ET";
+    for (font, key, kind) in [(fontfile::samples::cff(), "FontFile3", "/Subtype/Type1C"), (fontfile::samples::type1(true), "FontFile", "")] {
+        let (c, x, _) = read(embedded_font(&font, key, kind, two));
+        assert!(x.contains("Squares (PDF)") && x.contains(">A<"), "{key}: {x}");
+        let f = bytes(&c.odg, "Fonts/1.ttf");
+        assert_ne!(swash::FontRef::from_index(&f, 0).unwrap().charmap().map('A'), 0, "{key}");
+    }
+}
+
+#[test]
+fn a_damaged_font_leaves_the_installed_one() {
+    let mut f = squares(30);
+    f.truncate(200);
+    for f in [f, vec![0; 50], b"%!PS-AdobeFont-1.0: X\neexec".to_vec()] {
+        let (_, x, _) = read(embedded_font(&f, "FontFile2", "", EMBEDDED));
+        assert!(!x.contains("(PDF)") && x.contains(">abc abc<"), "{x}");
+    }
+}
+
+#[test]
+fn clipping_paths_cut() {
+    // A triangle through which a square shows, a line across it, and what is all outside.
+    let (_, x, _) = read(simple_pdf("q 100 100 m 300 100 l 200 300 l h W n 1 0 0 rg 0 0 400 200 re f 0 150 m 400 150 l S 500 500 50 50 re f Q 0 0 1 rg 10 10 20 20 re f"));
+    assert_eq!(x.matches("draw:fill-color=\"#ff0000\"").count(), 1, "{x}");
+    assert_eq!(x.matches("<draw:path ").count() + x.matches("<draw:polygon ").count(), 1, "{x}");
+    assert!(x.contains("svg:x=\"100pt\" svg:y=\"592pt\" svg:width=\"200pt\" svg:height=\"100pt\""), "{x}");
+    // The line from side to side of the triangle at that height.
+    assert!(x.contains("svg:x1=\"125pt\"") && x.contains("svg:x2=\"275pt\""), "{x}");
+    // A clip of its own path: painted whole, then cut.
+    let (_, x, _) = read(simple_pdf("100 100 m 300 100 l 200 300 l h W f 0 0 400 200 re f"));
+    assert!(x.contains("svg:height=\"200pt\"") && x.contains("svg:height=\"100pt\""), "{x}");
+}
+
+#[test]
+fn gradients_stay_gradients() {
+    let f = "/Function<</FunctionType 2/Domain[0 1]/C0[1 0 0]/C1[0 0 1]/N 1>>";
+    let mut o = sample_objects();
+    o[2] = format!("<</Type/Page/Parent 2 0 R/Resources<</Shading<</S<</ShadingType 2/ColorSpace/DeviceRGB/Coords[100 0 300 0]/Extend[true true]{f}>>/T<</ShadingType 1/ColorSpace/DeviceRGB/Function<</FunctionType 4>>>>>>/Pattern<</P<</PatternType 2/Shading<</ShadingType 3/ColorSpace/DeviceRGB/Coords[200 500 0 200 500 50]/Extend[true true]{f}>>>>>>>>/Contents 4 0 R>>").into_bytes();
+    o[3] = stream("", b"q 100 100 200 50 re W n /S sh Q /Pattern cs /P scn 150 450 100 100 re f 0 g 5 5 5 5 re f");
+    let (c, x, s) = read(assemble(&o, "/Root 1 0 R"));
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    assert_eq!(x.matches("draw:fill=\"gradient\"").count(), 2, "{x}");
+    assert!(s.contains("draw:style=\"linear\"") && s.contains("draw:cx=\"50.0%\" draw:cy=\"50.0%\""), "{s}");
+    // What cannot be one is a plain colour, and it is said.
+    o[3] = stream("", b"q 100 100 200 50 re W n /T sh Q");
+    let (c, _, _) = read(assemble(&o, "/Root 1 0 R"));
+    assert_eq!(c.warnings.len(), 1);
+}
+
+#[test]
+fn patterns_are_repeated() {
+    let mut o = sample_objects();
+    o[2] = b"<</Type/Page/Parent 2 0 R/Resources<</Pattern<</P 5 0 R/Q 6 0 R>>>>/Contents 4 0 R>>".to_vec();
+    o[3] = stream("", b"/Pattern cs /P scn 100 100 60 40 re f 0 g 300 300 20 20 re f");
+    o[4] = stream("/PatternType 1/PaintType 1/BBox[0 0 20 20]/XStep 20/YStep 20/Resources<<>>", b"1 0 0 rg 5 5 10 10 re f");
+    o[5] = stream("/PatternType 1/PaintType 1/BBox[0 0 1 1]/XStep 1/YStep 1/Resources<<>>", b"1 0 0 rg 0 0 .5 .5 re f");
+    let (c, x, _) = read(assemble(&o, "/Root 1 0 R"));
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    assert_eq!(x.matches("svg:width=\"10pt\" svg:height=\"10pt\"").count(), 6, "{x}");
+    // Too many of them: a colour.
+    o[3] = stream("", b"/Pattern cs /Q scn 100 100 60 40 re f");
+    let (c, x, _) = read(assemble(&o, "/Root 1 0 R"));
+    assert_eq!((c.warnings.len(), x.matches("<draw:rect ").count()), (1, 1));
+}
+
+#[test]
+fn pictures_are_cut() {
+    // The JPEG (Im2) through a rectangle, kept as it is, and through a circle; the other one
+    // through a triangle.
+    let (c, x, s) = read(simple_pdf("q 100 100 50 100 re W n 100 0 0 100 100 100 cm /Im2 Do Q q 300 100 m 400 100 l 350 200 l h W n 100 0 0 100 300 100 cm /Im2 Do /Im1 Do Q"));
+    assert!(c.warnings.is_empty(), "{:?}", c.warnings);
+    assert!(x.contains("fo:clip=\"rect(0pt, "), "{x}");
+    assert!(x.contains("svg:width=\"50pt\" svg:height=\"100pt\""), "{x}");
+    assert_eq!(x.matches("draw:fill=\"bitmap\"").count(), 2, "{x}");
+    assert_eq!(s.matches("<draw:fill-image ").count(), 2, "{s}");
+    // One with a soft mask is written with it.
+    let mut o = sample_objects();
+    o[8] = stream("/Type/XObject/Subtype/Image/Width 8/Height 8/BitsPerComponent 8/ColorSpace/DeviceRGB/SMask 8 0 R/Filter/DCTDecode", include_bytes!("../tests/fixtures/tiny.jpg"));
+    o[3] = stream("", b"q 100 0 0 100 300 100 cm /Im2 Do Q");
+    let (c, x, _) = read(assemble(&o, "/Root 1 0 R"));
+    assert!(x.contains(".png\"") && !x.contains(".jpg\""), "{x}");
+    // Colour type 6: with alpha.
+    assert_eq!(bytes(&c.odg, "Pictures/1.png")[25], 6);
+}
+
+#[test]
+fn hostile_looks_are_bounded() {
+    for (name, b, seconds) in [
+        ("fonts", hostile::many_fonts(400), 5.),
+        ("clips", hostile::clips(400, 401), 8.),
+        ("patterns", hostile::patterns(), 8.),
+        ("a pattern in itself", hostile::pattern_in_itself(), 2.),
+        ("scans", hostile::scans(8, 3000), 5.),
+    ] {
+        let t = testdir::CpuTimer::start();
+        let c = to_odg(b, None, &Options::default()).unwrap();
+        let t = t.elapsed().as_secs_f64();
+        println!("{name}: {t:.2} s, {} bytes, {:?}", c.odg.len(), c.warnings);
+        assert!(t < seconds * 3., "{name}: {t:.2} s");
+    }
+}
+
+#[test]
+fn large_clips_do_not_show_more() {
+    // A comb of 3000 teeth: nothing may be seen above them but for the size of a box.
+    let mut c = String::from("q 0 0 m ");
+    for i in 0..=6000 {
+        c.push_str(&format!("{:.3} {} l ", 100. + i as f64 * 0.05, if i % 2 == 0 { 300 } else { 290 }));
+    }
+    // By a box, it is cut as it is: the other half does not show, and nothing is lost.
+    let (o, x, _) = read(simple_pdf(&format!("q 0 0 250 792 re W n {} 400 0 l h f Q", &c[2..])));
+    assert!(o.warnings.is_empty() && x.contains("svg:width=\"250pt\""), "{:?}", o.warnings);
+    c.push_str("400 0 l h W n 1 0 0 rg 150 -50 100 600 re f 0 1 0 rg 0 0 612 792 re f 0 0 1 RG 120 -10 m 120 700 l S Q");
+    let (o, x, _) = read(simple_pdf(&c));
+    assert_eq!(o.warnings, ["algunos recortes del PDF son aproximados"]);
+    // The part is cut on its four sides (the page is 792 high), and the whole is all of it.
+    let red = x.split("<draw:path ").nth(1).unwrap();
+    let at = |k: &str| red.split(&format!("svg:{k}=\"")).nth(1).unwrap().split("pt").next().unwrap().parse::<f64>().unwrap();
+    assert!((at("x") - 150.).abs() < 0.5 && (at("width") - 100.).abs() < 1., "{} {}", at("x"), at("width"));
+    assert!(at("y") > 491. && at("y") < 503. && (at("y") + at("height") - 792.).abs() < 0.5, "{} {}", at("y"), at("height"));
+    assert!(x.contains("svg:x1=\"120pt\"") || x.contains("svg:x=\"120pt\""), "the line is there");
+}
+
+#[test]
+fn letters_without_room_use_an_installed_font() {
+    let mut e = crate::embed::Embed::default();
+    e.points = crate::embed::MAX_POINTS;
+    assert!(!e.full);
+    let f = crate::file::File::open(embedded_font(&squares(30), "FontFile2", "", EMBEDDED), None).unwrap();
+    let font = std::rc::Rc::new(crate::font::Font::load(&f, f.resolve(&crate::object::Obj::Ref(8, 0)).as_dict().unwrap()));
+    let own = e.own(&f, &font).unwrap();
+    let e = std::cell::RefCell::new(e);
+    let mut g = vec![];
+    font.glyphs(&[0, 1, 0, 2], Some((&own, &f, &e)), &mut g);
+    // The characters the PDF says, not private ones.
+    assert_eq!(g.iter().map(|g| (&*g.text, g.variant)).collect::<Vec<_>>(), [("A", crate::embed::NONE), ("fi", crate::embed::NONE)]);
+    assert!(e.borrow().full);
+}

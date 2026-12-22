@@ -344,6 +344,9 @@ en esta forma no se puede escribir	nesta forma não se pode escrever
 no existe esa diapositiva	esse diapositivo não existe
 la forma ya no está	a forma já não existe
 la presentación no tiene diseños	a apresentação não tem esquemas
+esta diapositiva no tiene un texto que repartir	este diapositivo não tem texto para repartir
+las notas están dañadas	as notas estão danificadas
+el patrón de notas está dañado	o modelo de notas está danificado
 falta el patrón de notas	falta o modelo de notas
 diapositiva dañada	diapositivo danificado
 el título ya no está	o título já não existe
@@ -838,7 +841,9 @@ el PDF está dañado: {}	o PDF está danificado: {}
 el PDF está protegido con contraseña	o PDF está protegido com palavra-passe
 el PDF usa algo que no se puede leer: {}	o PDF usa algo que não se consegue ler: {}
 las páginas del PDF de otro tamaño toman el de la primera	as páginas do PDF de outro tamanho ficam com o da primeira
-los degradados y tramas del PDF se convierten en colores lisos	os gradientes e padrões do PDF passam a cores lisas
+algunas letras del PDF se ven con una fuente instalada en lugar de la suya	algumas letras do PDF são mostradas com um tipo de letra instalado em vez do seu
+algunos degradados y tramas del PDF se convierten en colores lisos	alguns gradientes e padrões do PDF passam a cores lisas
+algunos recortes del PDF son aproximados	alguns recortes do PDF são aproximados
 no es un archivo PDF	não é um ficheiro PDF
 una parte del contenido del PDF no se ha podido leer	uma parte do conteúdo do PDF não foi possível ler
 una página del PDF tiene demasiados objetos: se han dejado algunos fuera	uma página do PDF tem demasiados objetos: alguns foram deixados de fora
@@ -956,3 +961,7 @@ Algún objeto de un grupo no se guarda en RTF.	Algum objeto de um grupo não é 
 Algún degradado se simplifica en RTF.	Algum gradiente é simplificado em RTF.
 Los rellenos con imágenes o tramas de las formas no se guardan en RTF.	Os preenchimentos com imagens ou padrões das formas não são guardados em RTF.
 Alguna imagen no se pudo guardar en RTF.	Uma imagem não pôde ser guardada em RTF.
+ese archivo no tiene estilos	esse ficheiro não tem estilos
+ese archivo usa una variante de formato que aquí no se lee	esse ficheiro usa uma variante de formato que aqui não é lida
+esos estilos ya están en el documento	esses estilos já estão no documento
+la tabla no cabe en una diapositiva	a tabela não cabe num diapositivo
