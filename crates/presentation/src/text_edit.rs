@@ -51,7 +51,8 @@ pub enum ParaFormat {
     /// Left margin and what the first line adds to it, in points.
     Indent { left: Option<f32>, first: Option<f32> },
     /// Right to left (`rtl="1"`), or left to right.
-    Direction(bool),
+    /// With the side it is aligned to from then on (0 left, 2 right; others stay as they are).
+    Direction(bool, u8),
 }
 /// Bullet signs offered.
 pub const SIGNS: [char; 8] = ['•', '–', '○', '▪', '►', '✓', '★', '◆'];
@@ -591,8 +592,14 @@ pub(crate) fn paragraphs_with(a: &mut Tree, tx: &mut Elem, from: usize, until: u
         let (level, has_bullet) = current.get(pi - from.min(until)).copied().unwrap_or((0, 0));
         match f {
             ParaFormat::Align(k) => ppr.set_attr("algn", ["l", "ctr", "r", "just"][k as usize % 4]),
-            ParaFormat::Direction(true) => ppr.set_attr("rtl", "1"),
-            ParaFormat::Direction(false) => ppr.set_attr("rtl", "0"),
+            ParaFormat::Direction(rtl, side) => {
+                ppr.set_attr("rtl", if rtl { "1" } else { "0" });
+                match side {
+                    0 => ppr.set_attr("algn", "l"),
+                    2 => ppr.set_attr("algn", "r"),
+                    _ => {}
+                }
+            }
             ParaFormat::Level(d) => {
                 let n = (level as i32 + d).clamp(0, 8);
                 if n == 0 {

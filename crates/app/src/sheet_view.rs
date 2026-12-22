@@ -833,11 +833,15 @@ impl SheetView {
         let pad = 2.5 * z;
         let indent = est.indent as f32 * 9. * z;
         let width = (b[2] - 2. * pad - indent).max(1.);
+        // As it is seen: numbers on the right, and text on the side where it begins.
         let align = match est.h {
             HAlign::General if est.rotation != 0 && tc.number.is_none() => HAlign::Left,
-            HAlign::General if tc.number.is_none() && !h.rtl && render::bidi::starts_rtl(&text) => HAlign::Right,
+            HAlign::General if tc.number.is_none() && render::bidi::starts_rtl(&text) => HAlign::Right,
             HAlign::General => tc.align,
-            // Said by hand they are the ones seen, also in a mirrored sheet.
+            a => a,
+        };
+        // A right-to-left sheet is mirrored afterwards.
+        let align = match align {
             HAlign::Left if h.rtl => HAlign::Right,
             HAlign::Right if h.rtl => HAlign::Left,
             a => a,

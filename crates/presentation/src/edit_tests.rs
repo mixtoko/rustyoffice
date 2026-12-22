@@ -149,7 +149,7 @@ fn text_with_format_and_bullets() {
     e.paragraphs(0, f, c, 0, 1, ParaFormat::Align(2), &[(0, 0), (0, 0)]).unwrap();
     e.paragraphs(0, f, c, 1, 1, ParaFormat::Bullet(1), &[(0, 0)]).unwrap();
     e.paragraphs(0, f, c, 1, 1, ParaFormat::Level(1), &[(0, 1)]).unwrap();
-    e.paragraphs(0, f, c, 0, 0, ParaFormat::Direction(true), &[(0, 0)]).unwrap();
+    e.paragraphs(0, f, c, 0, 0, ParaFormat::Direction(true, 2), &[(0, 0)]).unwrap();
     assert_eq!(e.long(0, c), [10, 7]);
     let b = e.bytes().unwrap();
     let s = part(&b, "ppt/slides/slide1.xml");

@@ -621,14 +621,7 @@ impl Fonts {
         let (base, mut levels) = crate::bidi::levels(text, rtl);
         crate::bidi::reset_trailing(text, &mut levels, base);
         // Runs of one level, in logical order.
-        let mut runs: Vec<(usize, usize, u8)> = vec![];
-        for (i, c) in text.char_indices() {
-            let l = levels[i];
-            match runs.last_mut() {
-                Some(r) if r.2 == l => r.1 = i + c.len_utf8(),
-                _ => runs.push((i, i + c.len_utf8(), l)),
-            }
-        }
+        let runs = crate::bidi::runs(text, &levels);
         let order = crate::bidi::visual(&runs.iter().map(|r| r.2).collect::<Vec<_>>());
         let mut faces: Vec<Arc<Face>> = vec![face.clone()];
         let mut glyphs = Vec::with_capacity(text.len());

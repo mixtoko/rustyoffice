@@ -5,7 +5,10 @@ use document::edit::{ParaChange, ParaFormat};
 impl App {
     pub(in super::super) fn paragraph_direction(&mut self, rtl: bool) {
         if self.is_presentation() {
-            return self.paragraph_format(|_| presentation::edit::ParaFormat::Direction(rtl));
+            // The side goes with the direction: what was at the start stays at the start.
+            let now = self.slides().map(|v| v.appearance()).unwrap_or_default();
+            let side = if now.rtl.unwrap_or(false) != rtl && now.align % 2 == 0 && now.align < 3 { 2 - now.align } else { now.align };
+            return self.paragraph_format(|_| presentation::edit::ParaFormat::Direction(rtl, side));
         }
         let change = ParaFormat::Change(Box::new(ParaChange { rtl: Some(rtl), ..Default::default() }));
         self.in_word(|v, f| v.edit(f, |e, s| e.paragraphs_with(s, &change)));

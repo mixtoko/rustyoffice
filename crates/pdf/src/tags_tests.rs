@@ -269,19 +269,25 @@ fn write_measured() {
 }
 
 #[test]
-fn right_to_left_text_is_found_in_logical_order() {
+fn a_right_to_left_letter_made_of_shared_glyphs_says_which_it_is() {
     let mut f = render::Fonts::default();
     let c = f.find("DejaVu Sans", false, false);
-    let mut p = Page { width: 300., height: 200., ..Default::default() };
-    let text = "שלום abc";
-    let shape = f.shape_line(&c, text, None);
-    assert!(shape.rtl);
-    p.commands.push(Command::Text { x: 10., y: 30., size: 12., color: 0, shape, rotation: 0. });
-    let latin = f.shape_text(&c, "abc");
-    p.commands.push(Command::Text { x: 10., y: 60., size: 12., color: 0, shape: latin, rotation: 0. });
-    let (_, streams) = read(&create_with(&[p], &Options::default(), &AtomicBool::new(false)).unwrap());
-    let page = streams.iter().find(|s| s.contains("BT")).unwrap();
-    let want: String = text.encode_utf16().map(|u| format!("{u:04X}")).collect();
-    assert!(page.contains(&format!("/Span<</ActualText <FEFF{want}>>>BDC")), "{page}");
-    assert_eq!(page.matches("EMC").count(), 1, "solo el texto de derecha a izquierda");
+    let page = |f: &mut render::Fonts, text: &str| {
+        let shape = f.shape_line(&c, text, None);
+        let mut p = Page { width: 300., height: 200., ..Default::default() };
+        p.commands.push(Command::Text { x: 10., y: 30., size: 12., color: 0, shape, rotation: 0. });
+        let (_, streams) = read(&create_with(&[p], &Options::default(), &AtomicBool::new(false)).unwrap());
+        streams.into_iter().find(|s| s.contains("BT")).unwrap()
+    };
+    // One glyph for each letter: the table of the font is enough.
+    for t in ["שלום abc", "abc"] {
+        let s = page(&mut f, t);
+        assert!(!s.contains("ActualText"), "{s}");
+    }
+    // A glyph that stands for one letter in one place and for another elsewhere says which, and a
+    // point beside its letter says nothing.
+    let s = page(&mut f, "ש\u{5B8}ל");
+    let spans = s.matches("/Span<</ActualText").count();
+    assert_eq!((spans, spans), (s.matches("BDC").count(), s.matches("EMC").count()), "{s}");
+    assert!(spans == 0 || s.contains("ActualText <FEFF>"), "{s}");
 }

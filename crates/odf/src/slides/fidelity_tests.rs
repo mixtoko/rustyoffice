@@ -132,7 +132,9 @@ fn right_to_left_paragraphs_both_ways() {
     let p = super::to_pptx(deck.as_bytes()).unwrap().bytes;
     let x = part(&p, "ppt/slides/slide1.xml");
     assert_eq!(x.matches("rtl=\"1\"").count(), 1, "{x}");
+    // In DrawingML the side is the one seen.
+    assert_eq!(x.matches("algn=\"r\"").count(), 1, "{x}");
     let o = super::from_pptx(&p).unwrap().bytes;
     let c = part(&o, "content.xml");
-    assert!(c.contains("style:writing-mode=\"rl-tb\""), "{c}");
+    assert!(c.contains("fo:text-align=\"start\" style:writing-mode=\"rl-tb\""), "{c}");
 }

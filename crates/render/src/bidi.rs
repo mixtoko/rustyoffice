@@ -89,6 +89,19 @@ pub fn reset_trailing(text: &str, levels: &mut [u8], base: u8) {
     }
 }
 
+/// Stretches of `text` of one level, in logical order: start, end and level.
+pub fn runs(text: &str, levels: &[u8]) -> Vec<(usize, usize, u8)> {
+    let mut v: Vec<(usize, usize, u8)> = vec![];
+    for (i, c) in text.char_indices() {
+        let l = levels[i];
+        match v.last_mut() {
+            Some(r) if r.2 == l => r.1 = i + c.len_utf8(),
+            _ => v.push((i, i + c.len_utf8(), l)),
+        }
+    }
+    v
+}
+
 /// Visual order of items with these levels (rule L2): the positions, from left to right.
 pub fn visual(levels: &[u8]) -> Vec<usize> {
     let mut order: Vec<usize> = (0..levels.len()).collect();

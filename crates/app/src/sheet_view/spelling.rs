@@ -168,7 +168,7 @@ pub fn underline_misspelled(er: &SheetMisspellings, m: &Marks, ls: &[Line], runs
     }
     let mut van: Vec<usize> = vec![0; runs.len()];
     for (l, &(x, base)) in ls.iter().zip(positions) {
-        for (k, px0, shape) in l.chunks() {
+        for (k, px0, shape) in l.logical() {
             let Some(t) = runs.get(k) else { continue };
             let s: &str = &shape.text;
             // Line breaks are not drawn: skip them to find the piece in its run.
