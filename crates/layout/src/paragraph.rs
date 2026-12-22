@@ -770,11 +770,17 @@ impl Engine<'_> {
                 continue;
             }
             // Aligned across lines: positions that are multiples of the step.
-            let (ia, ib) = ((a / step).ceil() as i32, (b / step).floor() as i32);
-            let n = (ib - ia).clamp(0, 600) as usize;
+            // A line to write on has no gap after the text.
+            let (from, n) = if c == '_' {
+                (a, ((b - a) / step + 0.01).floor())
+            } else {
+                let first = (a / step).ceil();
+                (first * step, (b / step).floor() - first)
+            };
+            let n = (n as i32).clamp(0, 600) as usize;
             if n > 0 {
                 let f = self.f.shape_text(&at.face, &c.to_string().repeat(n));
-                let x = ia as f32 * step + moves;
+                let x = from + moves;
                 l.d.cmds.push(Command::Text {
                     x: if pr.rtl { col_width - x - n as f32 * step } else { x },
                     y: base,

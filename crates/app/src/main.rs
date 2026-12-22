@@ -405,6 +405,10 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
             ui::View::Foreign(e) => return Err(e.clone()),
             _ => {}
         }
+        wait_signatures(&mut app, &rx);
+        if let Some(s) = app.signatures_summary() {
+            eprintln!("{s}");
+        }
         if !pdf {
             return app.convert_to(&output);
         }
@@ -415,6 +419,18 @@ fn to_file(a: &[String], pdf: bool) -> Result<(), String> {
         eprintln!("{n}");
     }
     app.result()
+}
+
+/// Waits, a minute at most, for the check of the signatures of the files just read.
+fn wait_signatures(app: &mut App, rx: &std::sync::mpsc::Receiver<ui::Event>) {
+    while app.signatures_pending() {
+        match rx.recv_timeout(std::time::Duration::from_secs(60)) {
+            Ok(e) => {
+                let _ = app.handle_event(e);
+            }
+            Err(_) => break,
+        }
+    }
 }
 
 fn save_png(px: &[u32], w: usize, h: usize, output: &str) -> Result<(), String> {
@@ -486,6 +502,8 @@ fn screenshot(a: &[String]) -> Result<(), String> {
     while app.is_loading() {
         let _ = app.handle_event(rx.recv().map_err(|e| e.to_string())?);
     }
+    // What the signatures of the file are worth comes after it is shown, in the bar.
+    wait_signatures(&mut app, &rx);
     // Spelling dictionaries are loaded in another thread while drawing.
     let wait = |app: &mut App, px: &mut Vec<u32>| -> Result<(), String> {
         app.paint(px, w, h, e);
