@@ -362,7 +362,6 @@ Hoja desprotegida	Feuille non protégée
 Hoja protegida: las celdas bloqueadas no se pueden cambiar	Feuille protégée : les cellules verrouillées ne peuvent pas être modifiées
 Incremento  	Incrément  
 Juntar los separadores seguidos	Fusionner les séparateurs
-La copia no lleva gráficos, imágenes, comentarios ni tablas	La copie n'inclut ni diagrammes, ni images, ni commentaires, ni tableaux
 La primera fila es el encabezado	La plage contient des étiquettes de colonne
 Lineal	Linéaire
 Lo de la derecha de la columna se sobrescribe.	Ce qui se trouve à droite de la colonne est écrasé.
@@ -2595,6 +2594,7 @@ tecla::Mayús	Maj
 tecla::Intro	Entrée
 tecla::Supr	Suppr
 tecla::AvPág	Pg. suiv
+tecla::RePág	Pg. préc
 # Charts
 Actualizar	Actualiser
 Agujero (%)	Trou (%)
@@ -3393,6 +3393,30 @@ el documento ha cambiado mientras se firmaba	le document a changé pendant sa si
 no se pueden quitar las firmas digitales	les signatures numériques ne peuvent pas être supprimées
 Certificados PKCS #12	Certificats PKCS #12
 Elegir el certificado	Choisir le certificat
+# PDF signatures
+Exportado y firmado en {}{}	Exporté et signé dans {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Annulez les modifications avant de signer le PDF : le fichier est signé tel quel
+Después se añadieron otras firmas	D'autres signatures ont été ajoutées ensuite
+Este PDF no tiene firmas digitales	Ce PDF n'a pas de signature numérique
+Exportar como PDF firmado	Exporter en PDF signé
+Exportar como PDF firmado…	Exporter en PDF signé…
+Firmar PDF existente…	Signer le PDF existant…
+La contraseña no se guarda. El PDF se firma al exportarlo.	Le mot de passe n'est pas enregistré. Le PDF est signé lors de l'export.
+Para firmarlo tal como está: Firmar PDF existente…	Pour le signer tel quel : Signer le PDF existant…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	Ce sont les signatures du fichier PDF d'origine : ce qui est modifié ici est enregistré comme dessin, sans elles.
+Un PDF con contraseña no se puede firmar todavía	Un PDF protégé par mot de passe ne peut pas encore être signé
+Acciones o JavaScript que se ejecutan al abrirlo	Des actions ou du JavaScript exécutés à l'ouverture
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Des objets cachés, que d'autres programmes afficheraient si l'index du fichier était endommagé
+Anotaciones que otros programas dibujan sobre las páginas	Des annotations que d'autres programmes dessinent sur les pages
+Antes de firmar el PDF	Avant de signer le PDF
+Capas que otros programas pueden mostrar u ocultar	Des calques que d'autres programmes peuvent afficher ou masquer
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Signature valable ; après la signature, les métadonnées du PDF ont été modifiées ou des données non affichées y ont été ajoutées
+Firmar de todas formas	Signer quand même
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	Le fichier PDF est signé tel quel, avec des éléments qui ne se voient pas ici mais bien dans d'autres programmes :
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	Un formulaire XFA, que certains programmes affichent à la place des pages
+Una firma anterior que no es válida	Une signature antérieure qui n'est pas valable
+{}; después se añadió algo al PDF	{} ; quelque chose a été ajouté au PDF ensuite
+El PDF tiene restos de una firma que ya no está en el documento	Le PDF contient les restes d'une signature qui n'est plus dans le document
 # Calc tables
 Botón de filtro	Bouton de filtre
 Convertir en rango	Convertir en plage
@@ -3406,6 +3430,74 @@ Pon el cursor dentro de una tabla	Placez le curseur dans un tableau
 Rango	Plage
 Total de «{}»	Total de « {} »
 Gráfico dinámico	Graphique croisé dynamique
+Más órdenes de celdas	Autres commandes de cellules
+1 celda no cumple su validación: está seleccionada	1 cellule ne respecte pas sa validation : elle est sélectionnée
+1 fórmula convertida en valor	1 formule convertie en valeur
+Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Certains éléments ne sont pas venus avec les feuilles : graphiques, images, tableaux ou formules utilisant d’autres feuilles de ce classeur (leur résultat est venu)
+Borrar parte del contenido…	Effacer une partie du contenu…
+Con decimales	Avec décimales
+Con la columna de la derecha	Avec la colonne de droite
+Con la columna de la izquierda	Avec la colonne de gauche
+Con la fila de abajo	Avec la ligne du bas
+Con la fila de arriba	Avec la ligne du haut
+Con sus fórmulas y formatos, detrás de la hoja actual.	Avec leurs formules et formats, après la feuille active.
+Convertir fórmulas en valores	Convertir les formules en valeurs
+Crear nombres con los títulos	Créer des noms à partir des titres
+Crear nombres con los títulos…	Créer des noms à partir des titres…
+Desordenar las filas	Mélanger les lignes
+Destacar valores	Mise en évidence des valeurs
+Distribución normal	Loi normale
+Eliminar todos los comentarios	Supprimer tous les commentaires
+Encabezados de filas y columnas	En-têtes de lignes et de colonnes
+Enteros	Entiers
+Fechas y horas	Dates et heures
+Formatos	Formats
+Fórmulas	Formules
+La hoja no tiene validación de datos	La feuille n’a pas de validation des données
+Las primeras {} celdas que no cumplen su validación están seleccionadas	Les {} premières cellules qui ne respectent pas leur validation sont sélectionnées
+Líneas de la cuadrícula	Grille
+Mostrar todos los comentarios	Afficher tous les commentaires
+No hay fórmulas en la selección	Il n’y a pas de formules dans la sélection
+Nombres creados: {}	Noms créés : {}
+Números al azar	Nombres aléatoires
+Números al azar…	Nombres aléatoires…
+Ocultar todos los comentarios	Masquer tous les commentaires
+Se escriben como valores: no cambian al recalcular.	Ils sont écrits comme valeurs : ils ne changent pas au recalcul.
+Selecciona varias filas con datos	Sélectionnez plusieurs lignes avec des données
+Seleccionar los datos no válidos	Sélectionner les données non valides
+Son demasiadas celdas: no se han podido mirar todas	Il y a trop de cellules : toutes n’ont pas pu être vérifiées
+Todas las hojas	Toutes les feuilles
+Todos los datos cumplen su validación	Toutes les données respectent leur validation
+Vacío: todos	Vide : toutes
+Valores cero	Valeurs zéro
+{} celdas no cumplen su validación: están seleccionadas	{} cellules ne respectent pas leur validation : elles sont sélectionnées
+{} fórmulas convertidas en valores	{} formules converties en valeurs
+Cuántas	Combien
+De 0 a 1	De 0 à 1
+Factor de suavizado	Facteur de lissage
+Muestra de las filas	Échantillon des lignes
+Prueba ji cuadrado de independencia	Test du khi-deux d’indépendance
+Prueba z de dos medias	Test z de deux moyennes
+Se toma	On prend
+Suavizado exponencial	Lissage exponentiel
+Una cantidad al azar	Un nombre au hasard
+Una de cada tantas	Une ligne sur tant
+Vacío: la de los datos	Vide : celle des données
+Varianza de la primera	Variance de la première
+Varianza de la segunda	Variance de la seconde
+Insertar hojas de un archivo…	Insérer des feuilles d’un fichier…
+La copia no lleva las tablas, las segmentaciones ni los controles	La copie n’inclut pas les tableaux, les segments ni les contrôles
+Centrar en la página a lo alto	Centrer verticalement sur la page
+Centrar en la página a lo ancho	Centrer horizontalement sur la page
+Hacia abajo y luego a la derecha	Vers le bas, puis à droite
+Hacia la derecha y luego abajo	Vers la droite, puis en bas
+Imprimir los encabezados de filas y columnas	Imprimer les en-têtes de lignes et de colonnes
+Número de la primera página	Numéro de la première page
+Orden de las páginas	Ordre des pages
+vacío: la que siga	vide : celle qui suit
+Insertar hojas de un archivo	Insérer des feuilles d’un fichier
+Insertar un nombre…	Insérer un nom…
+El libro no tiene nombres	Le classeur n’a pas de noms
 Bajar el párrafo	Déplacer le paragraphe vers le bas
 Ir a la página	Aller à la page
 Subir el párrafo	Déplacer le paragraphe vers le haut
@@ -3421,7 +3513,6 @@ Contar palabras…	Statistiques…
 Distinguir mayúsculas	Respecter la casse
 Dónde	Où
 El del documento	Celle du document
-Eliminar todos los comentarios	Supprimer tous les commentaires
 Escribe un número de 1 a {}	Saisissez un nombre de 1 à {}
 Esta imagen no se puede guardar	Cette image ne peut pas être enregistrée
 Esta imagen no se puede voltear	Cette image ne peut pas être retournée
@@ -3538,3 +3629,32 @@ De derecha a izquierda	De droite à gauche
 Hoja de derecha a izquierda	Feuille de droite à gauche
 Hoja de izquierda a derecha	Feuille de gauche à droite
 Dirección del texto	Orientation du texte
+Entrar en el grupo	Entrer dans le groupe
+Salir del grupo	Quitter le groupe
+Delante de un objeto…	Devant un objet…
+Detrás de un objeto…	Derrière un objet…
+Pulsa el otro objeto; Esc para dejarlo	Cliquez sur l'autre objet ; Échap pour annuler
+Distancia de la rejilla…	Espacement de la grille…
+Rejilla	Grille
+Distancia entre puntos (cm)	Distance entre les points (cm)
+Dividir en líneas	Diviser en lignes
+Conectar líneas	Relier les lignes
+Imagen	Image
+# List of tracked changes
+Aceptar {}	Accepter {}
+Autor: todos ▾	Auteur : tous ▾
+Autor: {} ▾	Auteur : {} ▾
+Cambios registrados	Modifications suivies
+Eliminado	Supprimé
+Insertado	Inséré
+Lista de cambios	Liste des modifications
+Movido	Déplacé
+Ningún cambio es de esos	Aucune modification ne correspond
+Rechazar {}	Rejeter {}
+Sin autor	Sans auteur
+Tipo: todos ▾	Type : tous ▾
+Tipo: {} ▾	Type : {} ▾
+Todos los autores	Tous les auteurs
+Todos los tipos	Tous les types
+{} (fila): {}	{} (ligne) : {}
+{} de {} cambios	{} modifications sur {}

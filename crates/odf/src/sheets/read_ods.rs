@@ -15,8 +15,14 @@ mod pivots;
 
 const MAX_COLS: u32 = 16_384;
 const MAX_ROWS: u32 = 1_048_576;
+/// Columns of all the tables of a workbook: a database range takes a line, its table one per column.
+const MAX_TABLE_COLUMNS: u32 = 1 << 17;
 /// Cells written in the whole workbook: a small file cannot ask for a billion.
 const MAX_CELLS: u64 = 40_000_000;
+/// Of them, those that only a repeated row asks for: eleven whole columns filled down to the end.
+/// A few bytes ask for them, and with some more the sheet is too large for the engine to read it.
+/// Fewer in debug builds and in the fuzzer, where a million cells take seconds.
+const MAX_REPEATED_CELLS: u64 = if cfg!(debug_assertions) { 1_500_000 } else { 12_000_000 };
 /// Empty formatted rows that are written one by one before we stop doing so.
 const MAX_FORMATTED_ROWS: u64 = 200_000;
 const MAX_WARNINGS: usize = 40;
@@ -89,6 +95,8 @@ struct View {
     cursor: (u32, u32),
     zoom: Option<u32>,
     gridlines: Option<bool>,
+    zeros: Option<bool>,
+    headers: Option<bool>,
     formulas: bool,
 }
 
@@ -108,6 +116,8 @@ struct Ods {
     views: HashMap<String, View>,
     active: Option<String>,
     gridlines: Option<bool>,
+    zeros: Option<bool>,
+    headers: Option<bool>,
     date1904: bool,
     /// Some array takes the cells it needs.
     dynamic: bool,
@@ -120,6 +130,7 @@ struct Ods {
     structure: Option<String>,
 
     sheets: Vec<Sheet>,
+    sheet_names: crate::names::Names,
     sst: Sst,
     x: XlsxStyles,
     xf_cache: Map<u32>,
@@ -127,6 +138,8 @@ struct Ods {
     /// (name, local sheet, Excel formula)
     names: Vec<(String, Option<usize>, String)>,
     cells: u64,
+    /// Those made by repeating a row.
+    repeated: u64,
     formatted_rows: u64,
     warnings: Vec<String>,
     /// Package images that must be copied: path in the ODS → name in the XLSX.
@@ -801,6 +814,8 @@ impl Ods {
         let item = |n: &Node, k: &str| n.all_items("config-item").find(|i| i.attr("name") == Some(k)).map(|i| i.text.trim().to_string());
         self.active = item(view, "ActiveTable");
         self.gridlines = item(view, "ShowGrid").map(|s| s == "true");
+        self.zeros = item(view, "ShowZeroValues").map(|s| s == "true");
+        self.headers = item(view, "HasColumnRowHeaders").map(|s| s == "true");
         let Some(tables) = view.children.iter().find(|h| h.attr("name") == Some("Tables")) else { return };
         for e in &tables.children {
             let Some(name) = e.attr("name") else { continue };
@@ -818,6 +833,8 @@ impl Ods {
             x.zoom = item(e, "ZoomValue").and_then(|s| s.parse().ok()).filter(|z| (10..=400).contains(z));
             x.formulas = item(e, "ShowFormulas").is_some_and(|s| s == "true");
             x.gridlines = item(e, "ShowGrid").map(|s| s == "true");
+            x.zeros = item(e, "ShowZeroValues").map(|s| s == "true");
+            x.headers = item(e, "HasColumnRowHeaders").map(|s| s == "true");
             self.views.insert(name.into(), x);
         }
     }
@@ -1161,12 +1178,8 @@ impl Ods {
             self.warning("Algunos nombres de hoja se acortaron o perdieron signos que Excel no admite.");
             h.name = clean;
         }
-        let mut k = 2;
-        let base = h.name.clone();
-        while self.sheets.iter().any(|x| x.name.eq_ignore_ascii_case(&h.name)) {
-            h.name = format!("{}_{k}", base.chars().take(28).collect::<String>());
-            k += 1;
-        }
+        let base: String = h.name.chars().take(28).collect();
+        h.name = self.sheet_names.free(h.name, |k| format!("{base}_{k}"));
         h.protected = l.attr("table:protected").as_deref() == Some("true");
         if h.protected {
             let k = |n: &str| l.attr(n).map(|x| x.into_owned());
@@ -1464,7 +1477,10 @@ impl Ods {
             self.flush_pending(h, st, false);
             for k in 0..rep {
                 self.cells += st.n as u64;
-                if self.cells > MAX_CELLS {
+                if k > 0 {
+                    self.repeated += st.n as u64;
+                }
+                if self.cells > MAX_CELLS || self.repeated > MAX_REPEATED_CELLS {
                     self.warning("La hoja es demasiado grande: faltan filas.");
                     break;
                 }
@@ -2010,11 +2026,6 @@ impl Ods {
 
 // Images already read go separately so the earlier fields are not touched.
 impl Ods {
-    /// Texts of a row of a sheet already read, for the names of the columns of a table.
-    fn header_texts(&self, h: usize, f: u32, c0: u32, c1: u32) -> Vec<String> {
-        let shared = |i: u32| self.sst.mapping.iter().find(|x| *x.1 == i).map(|x| x.0.clone()).filter(|k| !k.starts_with('\0'));
-        super::tables::row_texts(&self.sheets[h].data, f, c0, c1.min(c0 + 16_383), &shared)
-    }
     #[allow(clippy::too_many_lines)]
     fn finalize(mut self) -> ConvResult {
         if self.sheets.is_empty() {
@@ -2024,6 +2035,9 @@ impl Ods {
             self.xf("Default");
         }
         // Autofilters of the database ranges.
+        let mut columns_left = MAX_TABLE_COLUMNS;
+        let shared = super::tables::by_number(&self.sst.mapping);
+        let mut starts = std::collections::HashMap::new();
         for b in std::mem::take(&mut self.bases) {
             let Some(r) = b.attr("target-range-address").and_then(|d| formulas::read_ref_odf(d).ok()) else { continue };
             let buttons = b.attr("display-filter-buttons") == Some("true");
@@ -2036,10 +2050,20 @@ impl Ods {
             let (Some((c0, _)), Some((f0, _))) = (r.a.col, r.a.row) else { continue };
             let p = r.b.unwrap_or(r.a);
             let (Some((c1, _)), Some((f1, _))) = (p.col, p.row) else { continue };
-            if named && self.sheets[h].tables.len() < 1000 {
+            let (f0, f1, c0, c1) = (f0.min(f1), f0.max(f1), c0.min(c1), c0.max(c1));
+            let fits = (c1 - c0) < columns_left;
+            if named && fits && self.sheets[h].tables.len() < 1000 {
+                columns_left -= c1 - c0 + 1;
                 let criteria = b.child("filter").map(|f| filter_xml(f, &mut |c| self.x.filter_dxf(c))).unwrap_or_default();
                 let header = b.attr("contains-header") != Some("false");
-                let names = if header { self.header_texts(h, f0, c0, c1) } else { vec![] };
+                let names = if header {
+                    let d = &self.sheets[h].data;
+                    // A few tables look for their row; many, in a list made once.
+                    let at = if self.sheets[h].tables.len() < 8 { super::tables::row_start(d, f0) } else { starts.entry(h).or_insert_with(|| super::tables::row_starts(d)).get(&f0).copied() };
+                    super::tables::row_texts(d, at, c0, c1, &shared)
+                } else {
+                    vec![]
+                };
                 let t = super::tables::part(b.attr("name").unwrap_or_default(), (f0, c0, f1, c1), header, footer, buttons.then_some(criteria.as_str()), &names);
                 self.sheets[h].tables.push(t);
                 continue;
@@ -2050,6 +2074,7 @@ impl Ods {
             let criteria = b.child("filter").map(|f| filter_xml(f, &mut |c| self.x.filter_dxf(c))).unwrap_or_default();
             self.sheets[h].filter = Some((f0, c0, f1, c1, criteria));
         }
+        drop(shared);
         let active = self.active.as_ref().and_then(|a| self.sheets.iter().position(|h| &h.name == a)).unwrap_or(0);
         let active = if self.sheets[active].hidden { self.sheets.iter().position(|h| !h.hidden).unwrap_or(0) } else { active };
         if self.sheets.iter().all(|h| h.hidden) {
@@ -2306,6 +2331,12 @@ impl Ods {
         }
         if v.gridlines.or(self.gridlines) == Some(false) {
             o.push_str(" showGridLines=\"0\"");
+        }
+        if v.headers.or(self.headers) == Some(false) {
+            o.push_str(" showRowColHeaders=\"0\"");
+        }
+        if v.zeros.or(self.zeros) == Some(false) {
+            o.push_str(" showZeros=\"0\"");
         }
         if v.formulas {
             o.push_str(" showFormulas=\"1\"");

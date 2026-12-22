@@ -362,7 +362,6 @@ Hoja desprotegida	Folha desprotegida
 Hoja protegida: las celdas bloqueadas no se pueden cambiar	Folha protegida: as células bloqueadas não podem ser alteradas
 Incremento  	Incremento  
 Juntar los separadores seguidos	Unir delimitadores
-La copia no lleva gráficos, imágenes, comentarios ni tablas	A cópia não inclui gráficos, imagens, comentários nem tabelas
 La primera fila es el encabezado	O intervalo contém etiquetas de colunas
 Lineal	Linear
 Lo de la derecha de la columna se sobrescribe.	O que estiver à direita da coluna é substituído.
@@ -2595,6 +2594,7 @@ tecla::Mayús	Shift
 tecla::Intro	Enter
 tecla::Supr	Delete
 tecla::AvPág	PgDn
+tecla::RePág	PgUp
 # Charts
 Actualizar	Atualizar
 Agujero (%)	Orifício (%)
@@ -3393,6 +3393,30 @@ el documento ha cambiado mientras se firmaba	o documento foi alterado enquanto e
 no se pueden quitar las firmas digitales	as assinaturas digitais não podem ser removidas
 Certificados PKCS #12	Certificados PKCS #12
 Elegir el certificado	Escolher o certificado
+# PDF signatures
+Exportado y firmado en {}{}	Exportado e assinado em {}{}
+Deshaz los cambios antes de firmar el PDF: se firma el archivo tal como está	Anule as alterações antes de assinar o PDF: o ficheiro é assinado tal como está
+Después se añadieron otras firmas	Depois foram adicionadas outras assinaturas
+Este PDF no tiene firmas digitales	Este PDF não tem assinaturas digitais
+Exportar como PDF firmado	Exportar como PDF assinado
+Exportar como PDF firmado…	Exportar como PDF assinado…
+Firmar PDF existente…	Assinar PDF existente…
+La contraseña no se guarda. El PDF se firma al exportarlo.	A palavra-passe não é guardada. O PDF é assinado ao exportá-lo.
+Para firmarlo tal como está: Firmar PDF existente…	Para o assinar tal como está: Assinar PDF existente…
+Son las firmas del archivo PDF original: lo que se cambie aquí se guarda como dibujo, sin ellas.	São as assinaturas do ficheiro PDF original: o que for alterado aqui é guardado como desenho, sem elas.
+Un PDF con contraseña no se puede firmar todavía	Um PDF com palavra-passe ainda não pode ser assinado
+Acciones o JavaScript que se ejecutan al abrirlo	Ações ou JavaScript executados ao abri-lo
+Objetos ocultos, que otros programas mostrarían si el índice del archivo se dañara	Objetos ocultos, que outros programas mostrariam se o índice do ficheiro se danificasse
+Anotaciones que otros programas dibujan sobre las páginas	Anotações que outros programas desenham sobre as páginas
+Antes de firmar el PDF	Antes de assinar o PDF
+Capas que otros programas pueden mostrar u ocultar	Camadas que outros programas podem mostrar ou ocultar
+Firma válida; después de firmar se cambiaron los metadatos del PDF o se le añadieron datos que no se muestran	Assinatura válida; depois da assinatura foram alterados os metadados do PDF ou adicionados dados que não se mostram
+Firmar de todas formas	Assinar mesmo assim
+Se firma el archivo PDF tal como está, con cosas que aquí no se ven y en otros programas sí:	O ficheiro PDF é assinado tal como está, com elementos que aqui não se veem e noutros programas sim:
+Un formulario XFA, que algunos programas muestran en lugar de las páginas	Um formulário XFA, que alguns programas mostram em vez das páginas
+Una firma anterior que no es válida	Uma assinatura anterior que não é válida
+{}; después se añadió algo al PDF	{}; depois foi adicionado algo ao PDF
+El PDF tiene restos de una firma que ya no está en el documento	O PDF tem restos de uma assinatura que já não está no documento
 # Calc tables
 Botón de filtro	Botão de filtro
 Convertir en rango	Converter em intervalo
@@ -3406,6 +3430,74 @@ Pon el cursor dentro de una tabla	Coloque o cursor dentro de uma tabela
 Rango	Intervalo
 Total de «{}»	Total de «{}»
 Gráfico dinámico	Gráfico dinâmico
+Más órdenes de celdas	Mais comandos de células
+1 celda no cumple su validación: está seleccionada	1 célula não cumpre a sua validação: está selecionada
+1 fórmula convertida en valor	1 fórmula convertida em valor
+Algo no ha venido con las hojas: gráficos, imágenes, tablas o fórmulas que usan otras hojas de ese libro (viene su resultado)	Algo não veio com as folhas: gráficos, imagens, tabelas ou fórmulas que usam outras folhas desse livro (vem o resultado)
+Borrar parte del contenido…	Apagar parte do conteúdo…
+Con decimales	Com decimais
+Con la columna de la derecha	Com a coluna da direita
+Con la columna de la izquierda	Com a coluna da esquerda
+Con la fila de abajo	Com a linha de baixo
+Con la fila de arriba	Com a linha de cima
+Con sus fórmulas y formatos, detrás de la hoja actual.	Com as suas fórmulas e formatos, depois da folha atual.
+Convertir fórmulas en valores	Converter fórmulas em valores
+Crear nombres con los títulos	Criar nomes a partir dos títulos
+Crear nombres con los títulos…	Criar nomes a partir dos títulos…
+Desordenar las filas	Baralhar as linhas
+Destacar valores	Destacar valores
+Distribución normal	Distribuição normal
+Eliminar todos los comentarios	Eliminar todos os comentários
+Encabezados de filas y columnas	Cabeçalhos de linhas e colunas
+Enteros	Inteiros
+Fechas y horas	Datas e horas
+Formatos	Formatos
+Fórmulas	Fórmulas
+La hoja no tiene validación de datos	A folha não tem validação de dados
+Las primeras {} celdas que no cumplen su validación están seleccionadas	As primeiras {} células que não cumprem a sua validação estão selecionadas
+Líneas de la cuadrícula	Linhas da grelha
+Mostrar todos los comentarios	Mostrar todos os comentários
+No hay fórmulas en la selección	Não há fórmulas na seleção
+Nombres creados: {}	Nomes criados: {}
+Números al azar	Números aleatórios
+Números al azar…	Números aleatórios…
+Ocultar todos los comentarios	Ocultar todos os comentários
+Se escriben como valores: no cambian al recalcular.	São escritos como valores: não mudam ao recalcular.
+Selecciona varias filas con datos	Selecione várias linhas com dados
+Seleccionar los datos no válidos	Selecionar os dados inválidos
+Son demasiadas celdas: no se han podido mirar todas	São demasiadas células: não foi possível verificar todas
+Todas las hojas	Todas as folhas
+Todos los datos cumplen su validación	Todos os dados cumprem a sua validação
+Vacío: todos	Vazio: todos
+Valores cero	Valores zero
+{} celdas no cumplen su validación: están seleccionadas	{} células não cumprem a sua validação: estão selecionadas
+{} fórmulas convertidas en valores	{} fórmulas convertidas em valores
+Cuántas	Quantas
+De 0 a 1	De 0 a 1
+Factor de suavizado	Fator de suavização
+Muestra de las filas	Amostra das linhas
+Prueba ji cuadrado de independencia	Teste qui-quadrado de independência
+Prueba z de dos medias	Teste z de duas médias
+Se toma	Toma-se
+Suavizado exponencial	Suavização exponencial
+Una cantidad al azar	Uma quantidade ao acaso
+Una de cada tantas	Uma em cada tantas
+Vacío: la de los datos	Vazio: a dos dados
+Varianza de la primera	Variância da primeira
+Varianza de la segunda	Variância da segunda
+Insertar hojas de un archivo…	Inserir folhas de um ficheiro…
+La copia no lleva las tablas, las segmentaciones ni los controles	A cópia não inclui as tabelas, as segmentações nem os controlos
+Centrar en la página a lo alto	Centrar verticalmente na página
+Centrar en la página a lo ancho	Centrar horizontalmente na página
+Hacia abajo y luego a la derecha	Para baixo e depois para a direita
+Hacia la derecha y luego abajo	Para a direita e depois para baixo
+Imprimir los encabezados de filas y columnas	Imprimir os cabeçalhos de linhas e colunas
+Número de la primera página	Número da primeira página
+Orden de las páginas	Ordem das páginas
+vacío: la que siga	vazio: a que se seguir
+Insertar hojas de un archivo	Inserir folhas de um ficheiro
+Insertar un nombre…	Inserir um nome…
+El libro no tiene nombres	O livro não tem nomes
 Bajar el párrafo	Mover parágrafo para baixo
 Ir a la página	Ir para a página
 Subir el párrafo	Mover parágrafo para cima
@@ -3421,7 +3513,6 @@ Contar palabras…	Contagem de palavras…
 Distinguir mayúsculas	Diferenciar maiúsculas
 Dónde	Onde
 El del documento	O do documento
-Eliminar todos los comentarios	Eliminar todos os comentários
 Escribe un número de 1 a {}	Introduza um número de 1 a {}
 Esta imagen no se puede guardar	Não é possível guardar esta imagem
 Esta imagen no se puede voltear	Não é possível inverter esta imagem
@@ -3538,3 +3629,32 @@ De derecha a izquierda	Da direita para a esquerda
 Hoja de derecha a izquierda	Folha da direita para a esquerda
 Hoja de izquierda a derecha	Folha da esquerda para a direita
 Dirección del texto	Direção do texto
+Entrar en el grupo	Entrar no grupo
+Salir del grupo	Sair do grupo
+Delante de un objeto…	À frente de um objeto…
+Detrás de un objeto…	Atrás de um objeto…
+Pulsa el otro objeto; Esc para dejarlo	Clique no outro objeto; Esc para cancelar
+Distancia de la rejilla…	Espaçamento da grelha…
+Rejilla	Grelha
+Distancia entre puntos (cm)	Distância entre os pontos (cm)
+Dividir en líneas	Dividir em linhas
+Conectar líneas	Ligar linhas
+Imagen	Imagem
+# List of tracked changes
+Aceptar {}	Aceitar {}
+Autor: todos ▾	Autor: todos ▾
+Autor: {} ▾	Autor: {} ▾
+Cambios registrados	Alterações registadas
+Eliminado	Eliminado
+Insertado	Inserido
+Lista de cambios	Lista de alterações
+Movido	Movido
+Ningún cambio es de esos	Nenhuma alteração corresponde
+Rechazar {}	Rejeitar {}
+Sin autor	Sem autor
+Tipo: todos ▾	Tipo: todos ▾
+Tipo: {} ▾	Tipo: {} ▾
+Todos los autores	Todos os autores
+Todos los tipos	Todos os tipos
+{} (fila): {}	{} (linha): {}
+{} de {} cambios	{} de {} alterações

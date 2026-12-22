@@ -7,6 +7,7 @@ mod merge;
 mod mailings;
 
 mod changes;
+mod change_list;
 mod letter_case;
 pub use letter_case::LetterCase;
 mod brush;
@@ -36,6 +37,7 @@ mod clipboard;
 mod excerpt;
 pub use excerpt::Excerpt;
 pub use changes::now;
+pub use change_list::{ChangeKind, ListedChange, MAX_LISTED};
 mod outline;
 mod doc_styles;
 mod objects;
@@ -207,6 +209,15 @@ pub struct Editor {
     pending: Pending,
     /// What changed since the last time it was asked.
     change: Change,
+    /// Where the last paragraph asked for was, that is nearly always the next one too.
+    last: std::sync::Mutex<Place>,
+}
+/// A paragraph: where it is in the tree of its part, and its section and block in the document.
+#[derive(Default)]
+struct Place {
+    id: u32,
+    path: Vec<usize>,
+    block: (usize, usize),
 }
 /// Paragraphs replaced (before and after) since the last read, if there are no other changes.
 #[derive(Default)]
@@ -739,6 +750,7 @@ impl Editor {
             charts: vec![],
             pending: Pending { all: true, ..Default::default() },
             change: Change::All,
+            last: Default::default(),
         };
         e.tree.root.walk(&mut |x| e.linked |= x.is("sdtPr") && loose(x));
         e.load_parts();
@@ -982,6 +994,16 @@ impl Editor {
             None => &self.tree.root,
         }
     }
+    /// Child positions from the root of its part down to an element.
+    pub(crate) fn path(&self, id: u32) -> Option<Vec<usize>> {
+        let r = self.root(id);
+        let Ok(mut last) = self.last.lock() else { return r.path(id) };
+        if last.id != id || r.at_path(&last.path).is_none_or(|e| e.id != id) {
+            let path = r.path(id)?;
+            (last.id, last.path) = (id, path);
+        }
+        Some(last.path.clone())
+    }
     fn elem_mut(&mut self, id: u32) -> Option<&mut Elem> {
         match self.part_of_id(id) {
             Some(i) => {
@@ -1111,6 +1133,20 @@ impl Editor {
         Ok(())
     }
     pub fn paragraph(&self, id: u32) -> Option<&Paragraph> {
+        let is = |b: &Block| matches!(b, Block::Paragraph(p) if p.id == id && id != 0);
+        // The one of the last time, and if not those of the body, without looking inside the rest.
+        if let Ok(mut last) = self.last.lock() {
+            let (s, b) = last.block;
+            let found = self.doc.sections.get(s).and_then(|x| x.blocks.get(b)).filter(|b| is(b));
+            let found = found.or_else(|| {
+                let (s, b, x) = self.doc.sections.iter().enumerate().find_map(|(s, x)| x.blocks.iter().position(is).map(|b| (s, b, &x.blocks[b])))?;
+                last.block = (s, b);
+                Some(x)
+            });
+            if let Some(Block::Paragraph(p)) = found {
+                return Some(p);
+            }
+        }
         let mut r = None;
         all_paragraphs(&self.doc, &mut |p| {
             if p.id == id && r.is_none() {
@@ -1336,7 +1372,7 @@ impl Editor {
     fn place(&self, p: u32) -> R<(u32, usize, Elem)> {
         let r = || -> Option<_> {
             let r = self.root(p);
-            let c = r.path(p)?;
+            let c = self.path(p)?;
             let (i, rest) = c.split_last()?;
             Some((r.at_path(rest)?.id, *i, r.at_path(&c)?.clone()))
         };
@@ -2541,7 +2577,7 @@ impl Editor {
     }
     pub fn in_table(&self, p: u32) -> bool {
         let r = self.root(p);
-        r.path(p).is_some_and(|c| (0..c.len()).any(|k| r.at_path(&c[..k]).is_some_and(|x| x.is("tbl"))))
+        self.path(p).is_some_and(|c| (0..c.len()).any(|k| r.at_path(&c[..k]).is_some_and(|x| x.is("tbl"))))
     }
     /// Inserts an image in the line. Size in pixels.
     pub fn insert_image(&mut self, sel: Selection, b: Vec<u8>, ext: &str, w: u32, h: u32) -> R<Selection> {
@@ -2608,9 +2644,9 @@ impl Editor {
         if let Some(c) = had {
             self.q.changes = c;
         }
-        let b = b?;
+        let b = std::sync::Arc::new(b?);
         let read = (|| {
-            let mut q = Package::from_bytes(b.clone())?;
+            let mut q = Package::from_shared(b.clone())?;
             let part = q.primary()?;
             let a = Tree::read(&q.part(&part)?)?;
             Document::read(&mut q, &part, &a.root.to_node(), &mut Default::default())
@@ -2625,7 +2661,7 @@ impl Editor {
         if texts(&read) != texts(&self.doc) {
             return Err("al comprobar el archivo no salía lo mismo; no se ha tocado el original".into());
         }
-        Ok(b)
+        Ok(std::sync::Arc::try_unwrap(b).unwrap_or_else(|b| b.to_vec()))
     }
 }
 

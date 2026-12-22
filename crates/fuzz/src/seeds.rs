@@ -210,12 +210,26 @@ pub fn slides() -> Vec<Vec<u8>> {
             let _ = e.set_effect(i, &[id], Some((Effect::FlyIn(Direction::Down), false)));
         }
     }
+    // A group in a group, turned and flipped.
+    if let Ok(i) = e.new_slide(Some(0), 1) {
+        let boxes = [[100., 100., 80., 40.], [260., 180., 60., 90.], [400., 90., 50., 50.]];
+        let ids: Vec<u32> = boxes.iter().filter_map(|b| e.insert_shape(i, 0, *b).ok()).collect();
+        if let [a, b, c] = ids[..] {
+            if let Ok(g) = e.group_shapes(i, &[(a, boxes[0]), (b, boxes[1])]) {
+                let _ = e.rotate_shapes(i, &[(g, [100., 100., 220., 170.], 30.)]);
+                if let Ok(g) = e.group_shapes(i, &[(g, [100., 100., 220., 170.]), (c, boxes[2])]) {
+                    let _ = e.flip_shapes(i, &[g], true);
+                }
+            }
+        }
+    }
     if let Ok(pptx) = e.bytes() {
         if let Ok(odp) = odf::slides::from_pptx(&pptx) {
             v.push(odp.bytes);
         }
         v.push(pptx);
     }
+    v.extend(fontwork_slides());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.odp").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/slides.pptx").to_vec());
     v
@@ -270,6 +284,8 @@ pub fn sheets() -> Vec<Vec<u8>> {
     }
     v.push(xlsx);
     v.extend(arrays());
+    v.extend(tables());
+    v.extend(odd_workbooks());
     v.extend(slicers());
     v.push(include_bytes!("../../binary/tests/fixtures/mixed.xlsx").to_vec());
     v
@@ -287,6 +303,107 @@ fn arrays() -> Vec<Vec<u8>> {
     let Ok(xlsx) = e.bytes(&l) else { return vec![] };
     let ods = odf::sheets::from_xlsx(&xlsx).map(|o| o.bytes);
     ods.into_iter().chain([xlsx]).collect()
+}
+
+/// Tables: styled, with a totals row and a filter, structured references of every form in their
+/// cells and outside, and names that need escaping.
+fn tables() -> Vec<Vec<u8>> {
+    use spreadsheet::{edit::Editor, Range, TableSettings, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let Ok(mut l) = Workbook::from_package(&mut q, &mut |_| {}) else { return vec![] };
+    let Ok(mut e) = Editor::from_package(q) else { return vec![] };
+    let t = [["Mes", "Luz", "A [b] #c"], ["ene", "3", "1"], ["feb", "5", "2"], ["mar", "4", "6"]];
+    let cells = |at: u32| t.iter().enumerate().flat_map(move |(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32 + at, t.to_string()))).collect::<Vec<_>>();
+    let _ = e.write(&mut l, 0, cells(0));
+    let _ = e.write(&mut l, 0, cells(6));
+    for (c, style) in [(0, Some("TableStyleMedium2")), (6, Some("TableStyleDark5"))] {
+        let _ = e.create_table(&mut l, 0, Range { f0: 0, c0: c, f1: 3, c1: c + 2 }, true, style);
+    }
+    let names = l.table_names();
+    let Some(n) = names.first() else { return vec![] };
+    let formulas = [
+        (1, 3, "=[@Luz]*2".to_string()),
+        (10, 0, format!("=SUM({n}[Luz])")),
+        (11, 0, format!("=SUM({n}[[#Data],[Mes]:[Luz]])+COUNTA({n}[#Headers])")),
+        (12, 0, format!("=SUM({n}[#All])+SUM({n}[[#Totals],[Luz]])")),
+        (13, 0, format!("=SUM({n}[A '[b'] '#c])")),
+        (14, 0, format!("=SUBTOTAL(109,{n}[Luz])+ROWS({n})")),
+    ];
+    let _ = e.write(&mut l, 0, formulas.into_iter().collect());
+    if let Some(s) = l.sheets[0].tables.first().map(TableSettings::of) {
+        let _ = e.set_table(&mut l, 0, 0, &TableSettings { totals: true, banded_columns: true, first_column: true, ..s });
+    }
+    let _ = e.filter_table_values(&mut l, 0, 1, 7, Some(vec!["3".into(), "4".into()]));
+    let Ok(xlsx) = e.bytes(&l) else { return vec![] };
+    let ods = odf::sheets::from_xlsx(&xlsx).map(|o| o.bytes);
+    ods.into_iter().chain([xlsx]).collect()
+}
+
+/// Workbooks that once hung or stopped the program: an ODS with sheets, columns of a table and
+/// ranges that repeat their name, one of these written backwards; and an XLSX with the same sheet
+/// twice in the list and turned letters taller than a row.
+fn odd_workbooks() -> Vec<Vec<u8>> {
+    let o = "xmlns:office=\"urn:oasis:names:tc:opendocument:xmlns:office:1.0\" xmlns:text=\"urn:oasis:names:tc:opendocument:xmlns:text:1.0\" xmlns:table=\"urn:oasis:names:tc:opendocument:xmlns:table:1.0\"";
+    let cell = "<table:table-cell office:value-type=\"string\" table:number-columns-repeated=\"40\"><text:p>a</text:p></table:table-cell>";
+    let sheet = format!("<table:table table:name=\"H\"><table:table-row table:number-rows-repeated=\"3\">{cell}</table:table-row></table:table>");
+    let ranges: String = ["H.A1:H.AN3", "H.C3:H.A1", "H_2.A1:H_2.B2"].iter().map(|a| format!("<table:database-range table:name=\"Tabla_x\" table:target-range-address=\"{a}\" table:display-filter-buttons=\"true\"/>")).collect();
+    let ods = z(&[
+        ("mimetype", "application/vnd.oasis.opendocument.spreadsheet".into()),
+        ("content.xml", format!("{X}<office:document-content {o} office:version=\"1.3\"><office:body><office:spreadsheet>{}<table:database-ranges>{ranges}</table:database-ranges></office:spreadsheet></office:body></office:document-content>", sheet.repeat(3))),
+    ]);
+    let mut q = spreadsheet::blank::template("Uno");
+    for (part, from, to) in [
+        ("xl/styles.xml", "<sz val=\"11\"/>", "<sz val=\"409\"/>"),
+        ("xl/styles.xml", "borderId=\"0\" xfId=\"0\"/>", "borderId=\"0\" xfId=\"0\"><alignment textRotation=\"90\"/></xf>"),
+        ("xl/worksheets/sheet1.xml", "<sheetData/>", "<sheetData><row r=\"1\"><c r=\"A1\" t=\"inlineStr\"><is><t>alto</t></is></c></row></sheetData>"),
+        ("xl/workbook.xml", "</sheets>", "<sheet name=\"Dos\" sheetId=\"2\" r:id=\"rId1\"/></sheets>"),
+    ] {
+        let Ok(s) = q.part(part) else { return vec![] };
+        q.set(part, String::from_utf8_lossy(&s).replace(from, to).into_bytes());
+    }
+    std::iter::once(ods).chain(q.write().ok()).collect()
+}
+
+/// A slide with Fontwork of several bends, one with its handles moved, as PPTX and ODP.
+fn fontwork_slides() -> Vec<Vec<u8>> {
+    use render::fontwork::{defaults, GALLERY};
+    let mut e = presentation::edit::Editor::blank();
+    for (k, s) in GALLERY.iter().enumerate() {
+        let at = [10. + (k % 5) as f32 * 140., 10. + (k / 5) as f32 * 120., 130., 100.];
+        let Ok(id) = e.insert_fontwork(0, s, if k % 2 == 0 { "Hola" } else { "Dos ñ" }, at) else { continue };
+        if k % 3 == 0 {
+            let adj: Vec<_> = defaults(s.preset).into_iter().map(|(n, v)| (n, v * 0.7)).collect();
+            let _ = e.set_warp(0, id, Some(s.preset), &adj);
+        }
+    }
+    let Ok(pptx) = e.bytes() else { return vec![] };
+    let odp = odf::slides::from_pptx(&pptx).map(|o| o.bytes);
+    odp.into_iter().chain([pptx]).collect()
+}
+
+/// A text with WordArt of several bends, as DOCX.
+fn fontwork_text() -> Option<Vec<u8>> {
+    let mut e = document::edit::Editor::blank();
+    for (k, s) in render::fontwork::GALLERY.iter().enumerate().step_by(4) {
+        let at = e.start();
+        let f = document::edit::NewFontwork { preset: s.preset.into(), text: "Hola ñ".into(), fill: s.fill, outline: s.outline, shadow: s.shadow, size: 36., width: 200., height: 80., x: (k % 8 == 0).then_some(60.), y: 90. * k as f32 / 4. };
+        e.insert_fontwork((at, at), &f).ok()?;
+    }
+    e.bytes().ok()
+}
+
+/// A pivot table and the chart that follows it.
+fn pivot_chart() -> Option<Vec<u8>> {
+    use spreadsheet::{edit::Editor, pivot::{Definition, Function}, Range, Target, Workbook};
+    let mut q = spreadsheet::blank::template("Datos");
+    let mut l = Workbook::from_package(&mut q, &mut |_| {}).ok()?;
+    let mut e = Editor::from_package(q).ok()?;
+    let rows = [["Zona", "Ventas"], ["Norte", "10"], ["Sur", "20"], ["Norte", "5"]];
+    e.write(&mut l, 0, rows.iter().enumerate().flat_map(|(f, v)| v.iter().enumerate().map(move |(c, t)| (f as u32, c as u32, t.to_string()))).collect()).ok()?;
+    let d = Definition { rows: vec![0], values: vec![(1, Function::Sum)], ..Definition::fresh(0, Range { f0: 0, c0: 0, f1: 3, c1: 1 }) };
+    let (k, _) = e.create_pivot(&mut l, &d, Target::Cell(0, 0, 4)).ok()?;
+    e.insert_pivot_chart(&mut l, 0, k, 0).ok()?;
+    e.bytes(&l).ok()
 }
 
 /// A table and a pivot table of it, with a chart, a filter and slicers of both.
@@ -342,6 +459,11 @@ pub fn charts() -> Vec<Vec<u8>> {
     }
     v.push(include_bytes!("../../odf/tests/fixtures/pivots.ods").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/pivots.xlsx").to_vec());
+    v.push(pivot_chart().expect("the seed of the pivot chart"));
+    let text = fontwork_text().expect("the seed of WordArt");
+    v.extend(odf::text::from_docx(&text).map(|c| c.bytes));
+    v.push(text);
+    v.extend(tables());
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.odt").to_vec());
     v.push(include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec());
     v.extend(sections().and_then(|b| odf::text::from_docx(&b).ok()).map(|c| c.bytes));
@@ -456,7 +578,7 @@ pub fn docx() -> Vec<Vec<u8>> {
         ("word/settings.xml", settings),
     ]);
     let sections = sections().expect("the seed of the named sections");
-    vec![sections, docx, include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
+    vec![sections, docx, fontwork_text().expect("the seed of WordArt"), include_bytes!("../../binary/tests/fixtures/mixed.docx").to_vec(), include_bytes!("../../odf/tests/fixtures/shapes.docx").to_vec()]
 }
 
 /// The legacy test files of `binary` (made with LibreOffice from hand-written documents), and
@@ -579,9 +701,215 @@ pub fn signatures() -> Vec<Vec<u8>> {
         signature_data!("user-3des-rc2.p12").to_vec(),
         signature_data!("user-pbmac1.p12").to_vec(),
         signature_data!("ec.p12").to_vec(),
+        signature_data!("openssl-detached.pdf").to_vec(),
+        signature_data!("openssl-ec.pdf").to_vec(),
+        signature_data!("openssl-sha1.pdf").to_vec(),
+        signature_data!("poppler-cades.pdf").to_vec(),
+        signature_data!("poppler-pkcs7.pdf").to_vec(),
     ];
     v.extend(broken);
+    v.push(declared_size(signature_data!("libreoffice-xmlsec1.odt").to_vec()));
+    v.extend(signed_pdfs(&id, &ec, &o));
     v
+}
+
+/// PDFs signed here, once and twice, and with what an attacker would change: the byte range, a
+/// signature cut short, an update after it.
+fn signed_pdfs(id: &signatures::pkcs12::Identity, ec: &signatures::pkcs12::Identity, o: &signatures::odf::Options) -> Vec<Vec<u8>> {
+    let once = signatures::sign(signature_data!("poppler-libreoffice.pdf"), id, o).expect("sign");
+    let twice = signatures::sign(&once, ec, o).expect("sign");
+    let replace = |b: &[u8], from: &[u8], to: &[u8]| -> Vec<u8> {
+        let at = b.windows(from.len()).rposition(|w| w == from).expect("seed");
+        [&b[..at], to, &b[at + from.len()..]].concat()
+    };
+    let range = replace(&once, b"/ByteRange[0 ", b"/ByteRange[1 ");
+    let short = replace(&once, b"/Contents<30", b"/Contents<3)");
+    let mut after = twice.clone();
+    after.extend_from_slice(b"1 0 obj\n<< >>\nendobj\n");
+    let mut v = vec![once, twice, range, short, after];
+    v.extend(tampered_pdfs(id, o));
+    v
+}
+
+/// A PDF of these objects, numbered from 1.
+fn assembled(objs: &[String], trailer: &str) -> Vec<u8> {
+    let mut b = b"%PDF-1.7\n".to_vec();
+    let mut offs = vec![];
+    for (i, o) in objs.iter().enumerate() {
+        offs.push(b.len());
+        b.extend_from_slice(format!("{} 0 obj\n{o}\nendobj\n", i + 1).as_bytes());
+    }
+    let x = b.len();
+    b.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", objs.len() + 1).as_bytes());
+    for o in offs {
+        b.extend_from_slice(format!("{o:010} 00000 n \n").as_bytes());
+    }
+    b.extend_from_slice(format!("trailer\n<</Size {}{trailer}>>\nstartxref\n{x}\n%%EOF\n", objs.len() + 1).as_bytes());
+    b
+}
+
+/// `b` with an incremental update of these objects (classic cross-reference).
+fn updated(b: &[u8], objs: &[(u32, String)]) -> Vec<u8> {
+    let number = |key: &[u8]| -> u32 {
+        let at = b.windows(key.len()).rposition(|w| w == key).expect("seed") + key.len();
+        b[at..].iter().skip_while(|c| c.is_ascii_whitespace()).take_while(|c| c.is_ascii_digit()).fold(0, |n, c| n * 10 + (c - b'0') as u32)
+    };
+    let (size, prev) = (number(b"/Size"), number(b"startxref"));
+    let size = objs.iter().map(|o| o.0 + 1).max().unwrap_or(0).max(size);
+    let mut out = b.to_vec();
+    let mut offs = vec![];
+    for (n, s) in objs {
+        offs.push((*n, out.len()));
+        out.extend_from_slice(format!("{n} 0 obj\n{s}\nendobj\n").as_bytes());
+    }
+    let x = out.len();
+    out.extend_from_slice(b"xref\n");
+    for (n, o) in offs {
+        out.extend_from_slice(format!("{n} 1\n{o:010} 00000 n \n").as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<</Size {size}/Root 1 0 R/Prev {prev}>>\nstartxref\n{x}\n%%EOF\n").as_bytes());
+    out
+}
+
+/// Signed PDFs changed afterwards in ways dressed as harmless: content that says it is a
+/// cross-reference stream, the security store or the metadata; the information dictionary
+/// pointing at the content; a reference that pointed nowhere; annotations added or removed.
+fn tampered_pdfs(id: &signatures::pkcs12::Identity, o: &signatures::odf::Options) -> Vec<Vec<u8>> {
+    let content = |dict: &str, amount: &str| {
+        let data = format!("BT /F1 12 Tf 72 700 Td (Pago: {amount} EUR) Tj ET");
+        format!("<<{dict}/Length {}>>\nstream\n{data}\nendstream", data.len())
+    };
+    let doc = |catalog: &str, page: &str, dict: &str, trailer: &str| {
+        let objs = [
+            catalog.to_string(),
+            "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".into(),
+            page.to_string(),
+            content(dict, "100"),
+            "<</Title(t)>>".into(),
+            "<</Font<</F1 7 0 R>>>>".into(),
+            "<</Type/Font/Subtype/Type1/BaseFont/Helvetica>>".into(),
+            "<</Type/Annot/Subtype/Stamp/Rect[300 600 500 650]/Contents(ANULADO)>>".into(),
+        ];
+        signatures::sign(&assembled(&objs, trailer), id, o).expect("sign")
+    };
+    let (cat, page) = ("<</Type/Catalog/Pages 2 0 R>>", "<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots[8 0 R]>>");
+    let mut v = vec![];
+    for (catalog, dict, trailer) in [
+        (cat, "/Type/XRef", "/Root 1 0 R"),
+        (cat, "/Type/DSS", "/Root 1 0 R"),
+        ("<</Type/Catalog/Pages 2 0 R/DSS 4 0 R>>", "", "/Root 1 0 R"),
+        (cat, "", "/Root 1 0 R/Info 4 0 R"),
+        ("<</Type/Catalog/Pages 2 0 R/Metadata 4 0 R>>", "/Type/Metadata/Subtype/XML", "/Root 1 0 R"),
+    ] {
+        let b = doc(catalog, page, dict, trailer);
+        v.push(updated(&b, &[(4, content(dict, "900"))]));
+    }
+    // A content stream that pointed nowhere, defined after signing.
+    let b = doc(cat, "<</Type/Page/Parent 2 0 R/Contents[4 0 R 99 0 R]/Resources 6 0 R>>", "", "/Root 1 0 R");
+    v.push(updated(&b, &[(99, content("", "900"))]));
+    // Another content that no cross-reference lists, for readers that look for it.
+    let hidden = [assembled(&["<</Type/Catalog/Pages 2 0 R>>".into(), "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".into(), "<</Type/Page/Parent 2 0 R/Contents 4 0 R>>".into(), content("", "100")], "/Root 1 0 R"), format!("4 0 obj\n{}\nendobj\n", content("", "900")).into_bytes()].concat();
+    let hidden = updated(&hidden, &[(5, "<</Title(t)>>".into())]);
+    let hidden = signatures::sign(&hidden, id, o).expect("sign");
+    v.push([&hidden[..], &[b' '; 5000]].concat());
+    v.push([&hidden[..], b"\n"].concat());
+    v.push(updated(&hidden, &[(5, "<</Title(u)>>".into())]));
+    // A FreeText added over the amount, the stamp removed, a visible signature widget, an
+    // invisible one, and an object nothing points to.
+    let b = doc(cat, page, "", "/Root 1 0 R");
+    let free = "<</Type/Annot/Subtype/FreeText/Rect[60 690 300 720]/DA(/Helv 12 Tf 0 g)/Contents(Pago: 900 EUR)>>";
+    let page_with = |annots: &str| format!("<</Type/Page/Parent 2 0 R/Contents 4 0 R/Resources 6 0 R/Annots[{annots}]>>");
+    v.push(updated(&b, &[(3, page_with("8 0 R 9 0 R 50 0 R")), (50, free.into())]));
+    v.push(updated(&b, &[(3, page_with("9 0 R"))]));
+    for (rect, f) in [("60 690 300 720", 4), ("0 0 0 0", 132)] {
+        v.push(updated(&b, &[
+            (3, page_with("8 0 R 9 0 R 50 0 R")),
+            (50, format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(x)/Rect[{rect}]/F {f}/V 51 0 R/AP<</N 52 0 R>>>>")),
+            (51, "<</Type/Sig/Filter/Adobe.PPKLite/Contents<00>/ByteRange[0 0 0 0]>>".into()),
+            (52, content("/Type/XObject/Subtype/Form/BBox[0 0 240 30]", "900")),
+        ]));
+    }
+    v.push(updated(&b, &[(50, content("", "900"))]));
+    // Objects with a second role that is drawn or run, and the one that may change.
+    let courier = "<</Type/Font/Subtype/Type1/BaseFont/Courier>>";
+    let b = doc(cat, page, "", "/Root 1 0 R/Info 7 0 R");
+    v.push(updated(&b, &[(7, courier.into())]));
+    let b = doc("<</Type/Catalog/Pages 2 0 R/AcroForm 6 0 R>>", page, "", "/Root 1 0 R");
+    v.push(updated(&b, &[(6, "<</Font<</F1 50 0 R>>/Fields[9 0 R]/SigFlags 3>>".into()), (50, courier.into())]));
+    let b = doc("<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[7 0 R]>>>>", page, "", "/Root 1 0 R");
+    v.push(updated(&b, &[(7, "<</Type/Font/Subtype/Type1/BaseFont/Courier/FT/Sig>>".into())]));
+    let b = doc("<</Type/Catalog/Pages 2 0 R/OpenAction 5 0 R/DSS 5 0 R>>", page, "", "/Root 1 0 R");
+    v.push(updated(&b, &[(5, "<</S/JavaScript/JS(1)>>".into())]));
+    v.extend(ambiguous_pdfs(&doc(cat, page, "", "/Root 1 0 R"), &content("/Type/XObject/Subtype/Form/BBox[0 0 400 60]", "900"), &page_with("8 0 R 9 0 R 50 0 R")));
+    v.extend(heavy_pdfs(id, o));
+    v
+}
+
+/// Updates of a signed PDF that two readers may take for different things: numbers that are
+/// almost the same, keys, numbers and cross-references that are there twice, another
+/// generation, a widget without area with something to draw, a signature that is taken out.
+fn ambiguous_pdfs(b: &[u8], drawn: &str, page: &str) -> Vec<Vec<u8>> {
+    let sig = "<</Type/Sig/Filter/Adobe.PPKLite/Contents<00>/ByteRange[0 0 0 0]>>";
+    let widget = |more: &str| updated(b, &[(3, page.into()), (50, format!("<</Type/Annot/Subtype/Widget/FT/Sig/T(x){more}/V 51 0 R/AP<</N 52 0 R>>>>")), (51, sig.into()), (52, drawn.into())]);
+    let change = |x: Vec<u8>, from: &str, to: &str| -> Vec<u8> {
+        let at = x.windows(from.len()).rposition(|w| w == from.as_bytes()).expect("seed");
+        [&x[..at], to.as_bytes(), &x[at + from.len()..]].concat()
+    };
+    let same = updated(b, &[(5, "<</Title(t)>>".into())]);
+    vec![
+        widget("/Rect[60 690 60 690]/F 132"),
+        widget("/Rect[60 690 300 720]/F 32"),
+        widget("/Rect[60 690 300 720]/F 4294967298"),
+        widget("/Rect[60 690 300 720]/Rect[0 0 0 0]/F 4/F 132"),
+        updated(b, &[(3, page.replacen("/Contents", "/MediaBox[0 0 612.00000001 792]/Annots[]/Contents", 1))]),
+        updated(b, &[(1, "<</Type/Catalog/Pages 2 0 R>>".into()), (4, drawn.into())]),
+        change(same.clone(), "5 0 obj", "5 1 obj"),
+        change(same.clone(), "00000 n", "00001 n"),
+        change(same.clone(), "/Root 1 0 R", "/Root 9 0 R/Root 1 0 R"),
+        change(same.clone(), "/Prev", "/XRefStm 99/Prev"),
+        change(same.clone(), "/Size 1", "/Size  "),
+        change(same.clone(), "xref\n5 1\n", "xref\n5 0\n5 1\n"),
+        updated(b, &[(5, "<</Title(t)>>".into()), (5, "<</Title(u)>>".into())]),
+        updated(b, &[(5, "<</Title(t)".into())]),
+        change(same.clone(), "startxref\n", "startxref %a\n"),
+        change(same.clone(), "/Size 1", "/Size 200000000"),
+        [b, &[b' '; 5000][..]].concat(),
+        same,
+    ]
+}
+
+/// Signed PDFs small in bytes with much to follow: an annotation many times below a chain of
+/// large fields, many fields below them, and one list for many pages and fields.
+fn heavy_pdfs(id: &signatures::pkcs12::Identity, o: &signatures::odf::Options) -> Vec<Vec<u8>> {
+    let doc = |form: &str, annots: &str, more: Vec<String>| {
+        let mut objs = vec![
+            format!("<</Type/Catalog/Pages 2 0 R/AcroForm<</Fields[{form}]>>>>"),
+            "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 612 792]>>".to_string(),
+            format!("<</Type/Page/Parent 2 0 R/Contents 4 0 R/Annots {annots}>>"),
+            "<</Length 0>>\nstream\n\nendstream".into(),
+            "<</Title(t)>>".into(),
+        ];
+        objs.extend(more);
+        let b = signatures::sign(&assembled(&objs, "/Root 1 0 R/Info 5 0 R"), id, o).expect("sign");
+        updated(&b, &[(5, "<</Title(u)>>".into())])
+    };
+    let numbers = |from: usize, n: usize| (0..n).map(|i| format!("{} 0 R ", from + i)).collect::<String>();
+    let chain: Vec<String> = (0..17).map(|i| format!("<</T(a)/X[{}]/Parent {} 0 R>>", "5 0 R ".repeat(500), 7 + i)).collect();
+    let fields: Vec<String> = (0..1000).map(|_| "<</Parent 6 0 R>>".to_string()).collect();
+    let list = format!("[{}]", "5 0 R ".repeat(8000));
+    let nodes: Vec<String> = (0..1000).map(|_| "<</FT/Sig/T(aaaaaaaa)/Kids 6 0 R>>".to_string()).collect();
+    vec![
+        doc("", &format!("[{}]", "6 0 R ".repeat(8000)), chain.clone()),
+        doc(&numbers(23, 1000), "[]", [chain, fields].concat()),
+        doc(&numbers(7, 1000), "6 0 R", [vec![list], nodes].concat()),
+    ]
+}
+
+/// A package that declares 352 MB for its content, which is 4 KB.
+fn declared_size(mut b: Vec<u8>) -> Vec<u8> {
+    let entry = b.windows(4).enumerate().filter(|x| x.1 == b"PK\x01\x02" && b[x.0..].get(46..57) == Some(b"content.xml")).map(|x| x.0).next();
+    b[entry.expect("content.xml in the seed") + 27] = 0x16;
+    b
 }
 
 /// Signatures with what once made the reader panic: a non-ASCII encoding name, a certificate
@@ -616,4 +944,26 @@ fn broken_signatures(odt: &[u8]) -> Vec<Vec<u8>> {
     let original = with(&|x| x.to_string());
     assert!(v.iter().all(|b| *b != original), "every seed changes the signature");
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The writers give up quietly on what they cannot do: each seed has what it is for.
+    #[test]
+    fn seeds_have_what_they_are_for() {
+        let has = |b: &[u8], what: &str| crate::mutate::unzip(b).unwrap_or_default().iter().any(|(_, v)| v.windows(what.len()).any(|w| w == what.as_bytes()));
+        let t = tables();
+        assert_eq!(t.len(), 2);
+        assert!(has(&t[0], "database-range") && has(&t[1], "totalsRowCount=\"1\"") && has(&t[1], "[#Totals]") && has(&t[1], "<filterColumn"));
+        let f = fontwork_slides();
+        assert_eq!(f.len(), 2);
+        assert!(has(&f[0], "fontwork-") && has(&f[1], "prstTxWarp") && has(&f[1], "<a:gd"));
+        assert!(has(&fontwork_text().unwrap(), "prstTxWarp"));
+        let o = odd_workbooks();
+        assert_eq!(o.len(), 2);
+        assert!(has(&o[1], "409") && has(&o[1], "textRotation") && has(&o[1], "Dos"));
+        assert!(has(&pivot_chart().unwrap(), "pivotSource"));
+    }
 }

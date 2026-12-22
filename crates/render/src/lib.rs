@@ -28,6 +28,25 @@ pub enum Dash {
     Solid,
     Points,
     Dashed,
+    /// Any other: how long each dash and each gap are, in widths of the line.
+    Pattern(&'static [u8]),
+}
+impl Dash {
+    /// By its DrawingML name (`prstDash`).
+    pub fn preset(name: &str) -> Dash {
+        match name {
+            "solid" => Dash::Solid,
+            "dot" | "sysDot" => Dash::Points,
+            "lgDash" => Dash::Pattern(&[8, 3]),
+            "dashDot" => Dash::Pattern(&[4, 3, 1, 3]),
+            "lgDashDot" => Dash::Pattern(&[8, 3, 1, 3]),
+            "lgDashDotDot" => Dash::Pattern(&[8, 3, 1, 3, 1, 3]),
+            "sysDash" => Dash::Pattern(&[3, 1]),
+            "sysDashDot" => Dash::Pattern(&[3, 1, 1, 1]),
+            "sysDashDotDot" => Dash::Pattern(&[3, 1, 1, 1, 1, 1]),
+            _ => Dash::Dashed,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

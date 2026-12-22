@@ -95,7 +95,7 @@ struct Xlsx {
     pages: Vec<(String, String)>,
     tables: String,
     /// To give other names to the scenarios.
-    table_names: Vec<String>,
+    table_names: crate::names::Names,
     validations: String,
     nval: usize,
     names: String,
@@ -411,13 +411,17 @@ impl Xlsx {
             }
         }
         let rels_dir = |p: &str| p.rsplit_once('/').map_or(String::new(), |x| x.0.to_string());
-        self.table_names = sheets.iter().map(|s| s.0.clone()).collect();
+        self.table_names = crate::names::Names::new(sheets.iter().map(|s| &s.0));
+        let mut repeats = ooxml::Repeats::default();
         for (i, (name, hidden, path)) in sheets.iter().enumerate() {
             let Some(path) = path else {
                 self.warning("Las hojas de gráfico y de macros no se guardan en ODS.");
                 continue;
             };
             let _ = rels_dir;
+            if repeats.too_many(path) {
+                return Err(ooxml::Error::Large);
+            }
             self.current = name.clone();
             let b = q.part(path)?;
             let rels_h = q.relationships(path);
@@ -1168,6 +1172,9 @@ impl Xlsx {
         item(&mut o, "ZoomValue", "int", &zoom.to_string());
         item(&mut o, "PageViewZoomValue", "int", "60");
         item(&mut o, "ShowGrid", "boolean", if grid { "true" } else { "false" });
+        let shown = |k: &str| if v.is_some_and(|v| matches!(v.attr(k), Some("0" | "false"))) { "false" } else { "true" };
+        item(&mut o, "ShowZeroValues", "boolean", shown("showZeros"));
+        item(&mut o, "HasColumnRowHeaders", "boolean", shown("showRowColHeaders"));
         // Of our own: the format has no word for it, and others skip it.
         if formulas {
             item(&mut o, "ShowFormulas", "boolean", "true");

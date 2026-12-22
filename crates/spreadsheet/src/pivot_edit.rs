@@ -920,6 +920,23 @@ mod tests {
         assert!(l3.sheets[1].pivots.is_empty());
     }
     #[test]
+    fn sheets_move_and_copy_around_a_pivot() {
+        let (mut l, mut e) = workbook(SALES);
+        let (_, r) = e.create_pivot(&mut l, &def(), Target::NewSheet).unwrap();
+        e.move_sheet(&mut l, 1, 0).unwrap();
+        assert_eq!(l.sheets[0].pivots, vec![r]);
+        assert!(e.copy_sheet(&mut l, 0).is_err());
+        assert_eq!(e.copy_sheet(&mut l, 1).unwrap().0, 2);
+        let (mut l, mut e) = reread(&mut e, &l);
+        assert_eq!((l.sheets.len(), l.sheets[0].pivots.len(), l.sheets[2].pivots.len()), (3, 1, 0));
+        assert_eq!(e.read_pivot(&l, 0, 0).unwrap().values, def().values);
+        // It keeps reading the original, not the copy.
+        e.write(&mut l, 2, vec![(1, 2, "900".into())]).unwrap();
+        e.write(&mut l, 1, vec![(1, 2, "100".into())]).unwrap();
+        e.refresh_pivot(&mut l, 0, 0).unwrap();
+        assert_eq!(ve(&l, 0, "B3"), "106");
+    }
+    #[test]
     fn in_one_cell_and_collapse() {
         let (mut l, mut e) = workbook(SALES);
         let mut d = def();

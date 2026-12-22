@@ -191,6 +191,7 @@ impl App {
                 a.remove(keys::KEY);
             }
         });
+        impress::units::forget();
         self.libre_keys.set(Some(p.libre_keys));
         super::tools::contrast::set(p.contrast);
         // The interface speaks the new language from the next frame (RUSTYOFFICE_LANG still wins).

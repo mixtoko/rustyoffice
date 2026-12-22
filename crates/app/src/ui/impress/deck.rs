@@ -57,6 +57,8 @@ pub(super) fn slide_menu() -> [bar::Choice; 4] {
 pub enum FilesFor {
     Slides,
     Album,
+    /// Sheets of another workbook.
+    Sheets,
     /// A file a link leads to.
     Link,
 }
@@ -261,10 +263,14 @@ impl App {
     pub(in crate::ui) fn slides_files(&mut self, id: u64, what: FilesFor, files: Vec<PathBuf>) {
         let Some(i) = self.tabs.iter().position(|p| p.id == id) else { return };
         self.choose(i);
+        if what == FilesFor::Sheets {
+            return files.first().map_or((), |f| self.open_sheets_of(f));
+        }
         if self.slides().is_none() || files.is_empty() {
             return;
         }
         match what {
+            FilesFor::Sheets => {}
             FilesFor::Link => self.give_dialog(id, Box::new(files[0].clone())),
             FilesFor::Slides => self.open_import(&files[0]),
             FilesFor::Album => {

@@ -27,6 +27,7 @@ impl App {
         if let Err(e) = self.prepare_word() {
             return self.notify(e);
         }
+        self.writer_layout.close_right_panel();
         self.writer_layout.styles = Some(Panel { from: 0, list: vec![], other_ones: false, tab: 0 });
         self.refresh_styles_panel();
     }

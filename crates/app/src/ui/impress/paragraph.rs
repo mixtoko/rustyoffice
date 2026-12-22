@@ -88,7 +88,7 @@ impl App {
 }
 
 fn tag(s: &str) -> Control {
-    Control::Column(150., vec![vec![Control::Label(s.into())]])
+    Control::Column(150., vec![vec![Control::Label(units::label(s))]])
 }
 impl Content for Paragraph {
     fn title(&self) -> String {
@@ -105,7 +105,7 @@ impl Content for Paragraph {
         if self.line >= LINES.len() {
             a.push(Control::TextField { id: LINE_VALUE, width: 70. });
         }
-        let mut c = vec![tag("Primera línea"), Control::Dropdown { id: FIRST, width: 200., options: vec![tr("Como las demás"), tr("Hacia dentro (cm)"), tr("Hacia fuera (cm)")], selected: self.first }];
+        let mut c = vec![tag("Primera línea"), Control::Dropdown { id: FIRST, width: 200., options: vec![tr("Como las demás"), tr(&units::label("Hacia dentro (cm)")), tr(&units::label("Hacia fuera (cm)"))], selected: self.first }];
         if self.first > 0 {
             c.push(Control::TextField { id: FIRST_VALUE, width: 70. });
         }

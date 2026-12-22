@@ -221,6 +221,19 @@ impl Target {
                 "barWipe",
                 "topToBottom",
                 "slow",
+                "<p:grpSp>",
+                "<a:chOff x=\"0\" y=\"0\"/>",
+                "<a:chExt cx=\"0\" cy=\"0\"/>",
+                "rot=\"5400000\"",
+                "flipH=\"1\"",
+                "textArchUp",
+                "textCircle",
+                "textDeflateInflateDeflate",
+                "textNoShape",
+                "fontwork-arch-up-curve",
+                "fontwork-wave",
+                "val 99999999999",
+                "*/ 1 1 0",
             ],
             Target::Sheets => &[
                 "A1",
@@ -257,6 +270,16 @@ impl Target {
                 "table:style-name",
                 "Default",
                 "ce1",
+                "=Table1[@Luz]",
+                "Table1[[#This Row],[Mes]:[Luz]]",
+                "Table1[[#Totals],[Luz]]",
+                "Table1[#All]",
+                "Table1[[[[[",
+                "Table1['[']'#'@]",
+                "TableStyleMedium2",
+                "table:display-filter-buttons",
+                "table:contains-header",
+                "Datos.A1:Datos.XFD1048576",
             ],
             Target::Docx => &[
                 "PAGE \\* roman",
@@ -291,6 +314,9 @@ impl Target {
                 "decimal",
                 "around",
                 "notBeside",
+                "textCanUp",
+                "textButtonPour",
+                "val -99999999999",
             ],
             Target::Binary | Target::Metafile => &[],
             Target::Pdf => &[
@@ -455,6 +481,22 @@ impl Runner {
                     let _ = e.move_animation(i, 0, list.len() - 1);
                     let _ = e.delete_animation(i, 0);
                 }
+                // Groups edited from inside, as deep as they go.
+                for _ in 0..4 {
+                    let Ok((_, v)) = e.draw(i, &mut self.fonts) else { break };
+                    let Some(g) = v.iter().find(|f| f.group) else { break };
+                    if e.enter_group(i, g.id).is_err() {
+                        break;
+                    }
+                }
+                if e.inside_of().is_some() {
+                    if let Some(f) = e.draw(i, &mut self.fonts).ok().and_then(|(_, v)| v.into_iter().next()) {
+                        let _ = e.split_lines(i, &[f.id]);
+                        let _ = e.delete_shapes(i, &[f.id]);
+                    }
+                    e.leave_groups();
+                    e.undo(false);
+                }
             }
             let _ = e.bytes();
         }
@@ -554,6 +596,15 @@ fn signatures(b: &[u8]) -> bool {
         if signed {
             let _ = signatures::strip(b.to_vec());
         }
+        return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
+    }
+    if signatures::pades::is_pdf(b) {
+        let start = std::time::Instant::now();
+        let r = signatures::verify(b, Some(&seeds::signature_roots()), now);
+        // What is asked before signing it, and the update that is to be signed.
+        let _ = pdf_import::signed::unseen(b);
+        let _ = pdf_import::signed::prepare(b, &pdf_import::signed::New { reserve: 64, ..Default::default() });
+        assert!(start.elapsed().as_secs() < 10, "the signatures of a PDF take too long");
         return r.signatures.iter().any(|s| s.status == signatures::Status::Valid);
     }
     match signatures::pkcs12::open(b, seeds::P12_PASSWORD) {
@@ -717,7 +768,25 @@ fn sheets(b: &[u8]) -> bool {
     if let Ok(q) = Package::from_bytes(xlsx.clone()) {
         if let Ok(mut e) = spreadsheet::edit::Editor::from_package(q) {
             let _ = e.bytes(&l);
-            slicers(&mut e, l);
+            slicers(&mut e, l.clone());
+        }
+    }
+    // The tables, as Table Design and their filter buttons change them.
+    if l.sheets.iter().any(|h| !h.tables.is_empty()) {
+        if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+            let mut l = l.clone();
+            for i in 0..l.sheets.len().min(MAX_EACH) {
+                let tables: Vec<_> = l.sheets[i].tables.iter().take(4).cloned().collect();
+                for (k, t) in tables.iter().enumerate() {
+                    let _ = l.table_filter_options(&l.sheets[i], k, t.range.c0);
+                    let s = spreadsheet::TableSettings::of(t);
+                    let _ = e.set_table(&mut l, i, k, &spreadsheet::TableSettings { totals: !s.totals, filter_buttons: !s.filter_buttons, ..s });
+                }
+                if !tables.is_empty() {
+                    let _ = e.table_to_range(&mut l, i, 0);
+                }
+            }
+            let _ = e.bytes(&l);
         }
     }
     let _ = odf::sheets::from_xlsx(&xlsx);

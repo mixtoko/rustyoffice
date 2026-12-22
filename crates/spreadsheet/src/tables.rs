@@ -73,7 +73,8 @@ pub(crate) fn read(n: &Node, part: &str, dxfs: &[crate::styles::Dxf]) -> Option<
     let style = n.child("tableStyleInfo");
     let flag = |k: &str| style.is_some_and(|e| matches!(e.attr(k), Some("1" | "true")));
     let header = n.attr("headerRowCount") != Some("0");
-    let totals = n.num::<u32>("totalsRowCount").unwrap_or(0) > 0;
+    // In a table of one row there is no room for totals: taking them away would leave no rows.
+    let totals = n.num::<u32>("totalsRowCount").unwrap_or(0) > 0 && range.f1 > range.f0;
     if range.f1 < range.f0 + header as u32 + totals as u32 && range.f1 != range.f0 {
         return None;
     }
@@ -711,5 +712,13 @@ mod tests {
         write(&mut a, &t);
         let y = String::from_utf8(a.write()).unwrap();
         assert!(y.contains("xr3:uid=\"{U}\"") && y.ends_with("<extLst><ext uri=\"{X}\"/></extLst></table>") && y.contains("displayName=\"Otra\""), "{y}");
+    }
+
+    /// Found by the fuzzer: hiding the totals of a table of one row left it ending above its start.
+    #[test]
+    fn a_table_of_one_row_has_no_totals() {
+        let t = |r: &str| read(&Node::read(format!("<table ref=\"{r}\" displayName=\"T\" totalsRowCount=\"1\"><tableColumns>{}</tableColumns></table>", "<tableColumn id=\"1\" name=\"a\"/>".repeat(4)).as_bytes()).unwrap(), "", &[]).unwrap();
+        assert!(!t("A5:D5").totals);
+        assert!(t("A5:D7").totals);
     }
 }

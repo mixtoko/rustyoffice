@@ -25,6 +25,8 @@ pub(super) enum CalcAct {
     DeleteStyle,
     /// Ranges, sizes and filling: see `calc_cells`.
     Cells(super::calc_cells::CellsOp),
+    /// Many cells at once, and what the view shows: see `calc_more`.
+    More(super::calc_more::More),
 }
 
 /// State of these tools that lives with the window.
@@ -64,6 +66,7 @@ impl App {
             CalcAct::ToggleAutoInput => self.toggle_autoinput(),
             CalcAct::Split => self.split_window(),
             CalcAct::Cells(a) => self.cells_op(a),
+            CalcAct::More(a) => self.more_cells(a),
             CalcAct::ApplyStyle(_) | CalcAct::UpdateStyle | CalcAct::DeleteStyle => self.cell_style_act(a),
         }
     }
@@ -154,6 +157,7 @@ impl App {
             "split" => self.calc_act(CalcAct::Split),
             "function-wizard" => self.open_function_wizard(),
             "sort" => self.dialog_action(Act::Open(Open::Sort)),
+            "more-cells" => self.more_cells(super::calc_more::More::CellsMenu),
             "cells" => self.cells_op(super::calc_cells::CellsOp::Menu),
             "insert-cells" => self.cells_op(super::calc_cells::CellsOp::Insert),
             "row-height" => self.cells_op(super::calc_cells::CellsOp::Size(true)),
@@ -171,6 +175,7 @@ impl App {
         }
         match k {
             Key::F2 if m.ctrl && !m.alt => self.open_function_wizard(),
+            Key::F3 if self.is_editing() && !m.shift && !m.ctrl && !m.alt => self.more_cells(super::calc_more::More::Names),
             Key::F9 if m.shift && !m.ctrl && !m.alt => self.trace(true),
             Key::F5 if m.shift && !m.ctrl && !m.alt => self.trace(false),
             Key::F9 => self.cells_op(super::calc_cells::CellsOp::Recalculate),

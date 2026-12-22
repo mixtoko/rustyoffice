@@ -32,7 +32,7 @@ impl Editor {
         let part = self.d(i)?.part.clone();
         self.load(i).ok()?;
         let x = self.d(i)?.x.as_deref()?;
-        let mut s = tree_of(&x.0.root)?.elems().find(|e| e.id == id)?.clone();
+        let mut s = scoped(&x.0)?.elems().find(|e| e.id == id)?.clone();
         let h = cnvpr(sites_mut(&mut s).into_iter().next()?)?.child("hlinkClick")?.clone();
         self.target_of(&part, &x.1, &h)
     }

@@ -118,7 +118,7 @@ impl ObjectFormat {
     }
 }
 fn tag(s: &str) -> Control {
-    Control::Column(150., vec![vec![Control::Label(s.into())]])
+    Control::Column(150., vec![vec![Control::Label(units::label(s))]])
 }
 fn field(id: u8) -> Control {
     Control::TextField { id, width: 70. }

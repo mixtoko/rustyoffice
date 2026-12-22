@@ -131,7 +131,7 @@ fn for_document(c: &Change) -> CharFormat {
 }
 
 /// Names of the ways of changing the case, in the order of the menu.
-const CASES: [(&str, LetterCase); 5] = [
+pub(super) const CASES: [(&str, LetterCase); 5] = [
     ("Tipo oración", LetterCase::Sentence),
     ("minúsculas", LetterCase::Lower),
     ("MAYÚSCULAS", LetterCase::Upper),

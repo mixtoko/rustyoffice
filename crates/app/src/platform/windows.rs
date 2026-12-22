@@ -280,6 +280,6 @@ pub fn own_printers() -> Option<crate::ui::printer::Printers> {
 pub fn own_trays(printer: &str) -> Option<Vec<crate::ui::printer::Tray>> {
     Some(super::print_win::trays(printer))
 }
-pub fn own_print(e: &crate::ui::printer::Submission, pages: &[layout::Page], stop: &dyn Fn() -> bool) -> Option<Result<String, crate::ui::printer::Failure>> {
+pub fn own_print(e: &crate::ui::printer::Submission, pages: &dyn layout::PageList, stop: &dyn Fn() -> bool) -> Option<Result<String, crate::ui::printer::Failure>> {
     Some(super::print_win::print(e, pages, None, stop))
 }
