@@ -35,7 +35,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Inserting a row in a CSV of 200,000 rows takes 15 ms instead of 4 seconds, and lists of more than a million cells can be sorted.
 - Amounts with a plus in a CSV (`+1.250,00`), as many banks write them, are numbers.
 - The help of the functions and their arguments is also in Galician, Basque, Dutch and Polish.
-- Undoing the first inserted row of a CSV and inserting another no longer empties the sheet.
 - Equal rows, one after another, keep their cells once: an ODS that repeats a row a million times (a column filled down to
   the end) takes a twentieth of the memory and opens ten times faster, and is saved as short as it was.
 - Formulas of an ODS that were written without a result are computed on opening.
