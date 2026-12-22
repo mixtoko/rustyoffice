@@ -34,6 +34,54 @@ impl App {
         tops.into_iter().chain(subs).find(|g| self.entries_of(Action::Menus(*g)).iter().any(|c| c.order == Some(a) && !c.off))
     }
 }
+/// RustyOffice makes the four kinds of document at the top of the menu, whatever is open; each
+/// program alone, only its own.
+#[test]
+fn new_ones_go_first() {
+    use crate::component::Component::*;
+    use crate::ui::impress::{Op, OpD};
+    let new = [Action::New, Action::NewDocument, Action::Impress(Op::NewPresentation), Action::Impress(Op::Drawing(OpD::New))];
+    for (make, alone) in APPS.into_iter().zip([Writer, Calc, Impress, Draw]) {
+        for c in [Office, alone] {
+            let mut b = Bench::new();
+            b.app.suite.component = c;
+            make(&mut b.app);
+            b.wait();
+            let v: Vec<Action> = b.app.entries_of(Action::Menus(Go::Top(0))).iter().filter_map(|c| c.order).collect();
+            if c == Office {
+                assert_eq!(v[..4], new, "{alone:?}");
+            } else {
+                assert_eq!(v[0], Action::NewCustom, "{alone:?}");
+            }
+            assert_eq!(v.iter().filter(|a| new.contains(a)).count(), if c == Office { 4 } else { 0 }, "{alone:?}");
+        }
+    }
+}
+/// What changes a picture is off without one chosen, in the four programs.
+#[test]
+fn a_picture_is_needed() {
+    use super::super::dialog::{Act, Open};
+    let order = Action::Dialog(Act::Open(Open::Picture));
+    let mut png = std::io::Cursor::new(vec![]);
+    ::image::RgbImage::from_pixel(60, 60, ::image::Rgb([200, 10, 10])).write_to(&mut png, ::image::ImageFormat::Png).unwrap();
+    for make in APPS {
+        let mut b = bench(make);
+        let k = b.app.menus_kind();
+        b.paint();
+        assert_eq!(b.app.menu_with(order), None, "{k:?}: nothing chosen");
+        b.app.paste_image(png.get_ref().clone());
+        b.paint();
+        if k == Kind::Calc {
+            b.app.sheet_view().unwrap().selected = Some(0);
+        }
+        if k == Kind::Writer {
+            let Some(View::Word(v)) = b.app.view() else { panic!() };
+            let c = v.to_screen(0, v.pages[0].objects[0].bbox);
+            assert!(b.app.press_layout(c[0] + c[2] / 2., c[1] + c[3] / 2., 1, false));
+        }
+        assert!(b.app.menu_with(order).is_some(), "{k:?}: a picture is chosen");
+    }
+}
 /// All that can be reached from an order that opens a menu, with its name.
 fn reach(b: &mut Bench, a: Action, depth: usize, v: &mut Vec<(String, Action, bool)>) {
     for c in b.app.entries_of(a) {
