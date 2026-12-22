@@ -4,6 +4,10 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
+### RustyDraw
+- Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
+  with the real size of every page instead of the largest one for all.
+
 ## [0.4.0-alpha] - 2026-12-22
 
 ### In every app

@@ -21,7 +21,7 @@ impl SlidesView {
         let canvas = [x + pw, y, (w - pw).max(1.), (h - nh).max(1.)];
         let k = ((canvas[2] - 40.) / sw).min((canvas[3] - 36.) / sh).max(0.01);
         let mw = (pw - 40.).max(20.);
-        let mh = mw * sh / sw.max(1.);
+        let mh = mw * self.cell_ratio();
         self.position = TextPos {
             panel: [x, y, pw, h],
             canvas,
@@ -77,10 +77,10 @@ impl SlidesView {
         l.rect((x + w) * e - 1., y * e, 1., h * e, t.line);
         l.push_clip(x * e, y * e, w * e, h * e);
         let (mw, mh) = s.mini;
-        let (wp, hp) = ((mw * e).round() as usize, (mh * e).round() as usize);
-        if self.thumbs_width != (wp, hp) {
+        let cell = ((mw * e).round() as usize, (mh * e).round() as usize);
+        if self.thumbs_width != cell {
             self.thumbnails.clear();
-            self.thumbs_width = (wp, hp);
+            self.thumbs_width = cell;
         }
         let n = self.num();
         let face = f.find("Carlito", false, false);
@@ -91,7 +91,9 @@ impl SlidesView {
             if ty > y + h {
                 break;
             }
-            let tx = x + 28.;
+            let num_y = ty + 12.;
+            let [tx, ty, mw, mh] = page_sizes::within([x + 28., ty, mw, mh], self.size_of(i));
+            let (wp, hp) = ((mw * e).round() as usize, (mh * e).round() as usize);
             let show = self.show(i);
             if !self.thumbnails.contains_key(&show) {
                 if let Some(p) = self.page(i, f) {
@@ -112,7 +114,7 @@ impl SlidesView {
             }
             let num = f.shape_text(&face, &(i + 1).to_string());
             let color = if self.is_picked(i) { t.accent } else if hidden { t.muted } else { t.text };
-            o.push(Command::Text { x: x + 22. - num.width * 13., y: ty + 12., size: 13., color, shape: num, rotation: 0. });
+            o.push(Command::Text { x: x + 22. - num.width * 13., y: num_y, size: 13., color, shape: num, rotation: 0. });
         }
         if let Gesture::Mini { a, moved: true, .. } = self.gesture {
             let ty = y + 10. + a as f32 * s.step - self.scroll_off - 8.;

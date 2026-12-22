@@ -35,7 +35,7 @@ const MAX_NODES: usize = 3_900_000;
 const MAX_PICTURES: usize = 256 << 20;
 
 /// The namespaces of the files written.
-pub(crate) const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" office:version="1.3""#;
+pub(crate) const NS: &str = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:loext="urn:org:documentfoundation:names:experimental:office:xmlns:loext:1.0" xmlns:ro="urn:rustyoffice:odf" office:version="1.3""#;
 
 pub struct Writer<'a> {
     opts: &'a Options<'a>,
@@ -46,6 +46,9 @@ pub struct Writer<'a> {
     /// Gradients and pictures to fill with, by what they are.
     fills: HashMap<String, String>,
     pages: String,
+    /// Sizes of the pages as they are written, and the place of each: its layout and master.
+    sizes: Vec<[String; 2]>,
+    size_index: HashMap<[String; 2], usize>,
     pictures: Vec<(String, Vec<u8>)>,
     /// Pictures already written, by stream and colour; the streams are kept so that their
     /// addresses stay theirs.
@@ -70,6 +73,10 @@ fn pt(v: f64) -> String {
     let s = format!("{v:.2}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
     format!("{}pt", if s == "-0" || s.is_empty() { "0" } else { s })
+}
+/// Name of the master page of a size.
+fn master(k: usize) -> String {
+    if k == 0 { "M".into() } else { format!("M{}", k + 1) }
 }
 fn hex(c: u32) -> String {
     format!("#{:06x}", c & 0xFF_FFFF)
@@ -169,7 +176,7 @@ fn spacing(b: &Block, width: f64) -> Vec<i32> {
 impl<'a> Writer<'a> {
     pub fn new(opts: &'a Options<'a>) -> Writer<'a> {
         #[cfg_attr(not(test), allow(unused_mut))]
-        let mut w = Writer { opts, styles: HashMap::new(), auto: String::new(), dashes: String::new(), ndash: HashMap::new(), fills: HashMap::new(), pages: String::new(), pictures: vec![], seen: HashMap::new(), kept: vec![], picture_bytes: 0, downscaled: false, nodes: 0, pages_left: 1, full: false, max_pictures: MAX_PICTURES, families: HashMap::new(), npage: 0 };
+        let mut w = Writer { opts, styles: HashMap::new(), auto: String::new(), dashes: String::new(), ndash: HashMap::new(), fills: HashMap::new(), pages: String::new(), sizes: vec![], size_index: HashMap::new(), pictures: vec![], seen: HashMap::new(), kept: vec![], picture_bytes: 0, downscaled: false, nodes: 0, pages_left: 1, full: false, max_pictures: MAX_PICTURES, families: HashMap::new(), npage: 0 };
         #[cfg(test)]
         if opts.picture_budget > 0 {
             w.max_pictures = opts.picture_budget;
@@ -604,13 +611,22 @@ impl<'a> Writer<'a> {
             return vec![];
         }
         self.nodes += n;
-        let _ = write!(self.pages, "<draw:page draw:name=\"{}\" draw:master-page-name=\"M\">{out}</draw:page>", self.npage);
+        let sheet = self.sheet(size);
+        let _ = write!(self.pages, "<draw:page draw:name=\"{}\" draw:master-page-name=\"{}\">{out}</draw:page>", self.npage, master(sheet));
         warnings.into_iter().map(|w| match w {
             "JPEG 2000, JBIG2 and fax images are not imported" => "las imágenes JPEG 2000, JBIG2 y de fax del PDF no se importan",
             _ => "algunas imágenes del PDF no se han podido leer",
         }).collect()
     }
 
+    /// Place of the layout of pages of this size.
+    fn sheet(&mut self, size: (f64, f64)) -> usize {
+        let key = [size.0, size.1].map(|v| pt(v.min(crate::MAX_SIDE)));
+        *self.size_index.entry(key).or_insert_with_key(|k| {
+            self.sizes.push(k.clone());
+            self.sizes.len() - 1
+        })
+    }
     /// Elements and attributes written so far.
     pub fn nodes(&self) -> usize {
         self.nodes
@@ -620,12 +636,19 @@ impl<'a> Writer<'a> {
         self.pages.len() + self.auto.len()
     }
 
-    pub fn finish(self, size: (f64, f64), fonts: Vec<Made>) -> Vec<u8> {
+    pub fn finish(mut self, fonts: Vec<Made>) -> Vec<u8> {
+        if self.sizes.is_empty() {
+            self.sheet((612., 792.));
+        }
+        // One master for all, repeated for each other size.
+        let (mut layouts, mut masters) = (String::new(), String::new());
+        for (k, [w, h]) in self.sizes.iter().enumerate() {
+            let _ = write!(layouts, r#"<style:page-layout style:name="PM{0}"><style:page-layout-properties fo:margin-top="0pt" fo:margin-bottom="0pt" fo:margin-left="0pt" fo:margin-right="0pt" fo:page-width="{w}" fo:page-height="{h}"/></style:page-layout>"#, k + 1);
+            let _ = write!(masters, r#"<style:master-page style:name="{}" style:page-layout-name="PM{}"{}/>"#, master(k), k + 1, if k > 0 { r#" ro:repeats="M""# } else { "" });
+        }
         let styles = format!(
-            r#"<?xml version="1.0" encoding="UTF-8"?><office:document-styles {NS}><office:styles>{}</office:styles><office:automatic-styles><style:page-layout style:name="PM1"><style:page-layout-properties fo:margin-top="0pt" fo:margin-bottom="0pt" fo:margin-left="0pt" fo:margin-right="0pt" fo:page-width="{}" fo:page-height="{}"/></style:page-layout></office:automatic-styles><office:master-styles><style:master-page style:name="M" style:page-layout-name="PM1"/></office:master-styles></office:document-styles>"#,
-            self.dashes,
-            pt(size.0),
-            pt(size.1)
+            r#"<?xml version="1.0" encoding="UTF-8"?><office:document-styles {NS}><office:styles>{}</office:styles><office:automatic-styles>{layouts}</office:automatic-styles><office:master-styles>{masters}</office:master-styles></office:document-styles>"#,
+            self.dashes
         );
         // Put together in place: the pages may be large.
         let mut content = format!(r#"<?xml version="1.0" encoding="UTF-8"?><office:document-content {NS}>{}<office:automatic-styles>"#, faces(&fonts));
