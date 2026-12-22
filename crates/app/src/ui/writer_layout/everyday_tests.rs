@@ -337,7 +337,8 @@ fn the_cursor_and_its_page_follow_a_page_break() {
 #[test]
 fn a_pasted_heading_shows_its_style_by_name() {
     let mut b = bench("");
-    b.app.paste_with("x", Some("<h2>Tema</h2>".into()));
+    b.app.paste_with("x", Some("<h2>Tema</h2><p>Texto</p>".into()));
+    b.app.key(Key::Home, Mods { ctrl: true, ..Default::default() }, None);
     b.paint();
     assert_eq!(vw(&mut b).appearance().paragraph.as_deref(), Some("Título 2"));
 }

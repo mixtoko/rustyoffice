@@ -36,6 +36,16 @@ pub(crate) fn code(l: &Workbook, i: usize, formula: &str) -> Option<String> {
     // The total of whole amounts and others with cents shows the cents.
     Some(if sort(f) == Sort::Money && !f.code().contains(['.', '¥', '?', 'E']) { with_cents(f.code()) } else { f.code().to_string() })
 }
+/// Days between two dates, or until today: a number, though it is made of dates.
+pub(crate) fn is_days(l: &Workbook, i: usize, formula: &str) -> bool {
+    matches!(parse(formula.strip_prefix('=').unwrap_or(formula)), Some(Expr::Bin("-", _, b)) if is_day(l, i, &b, 0))
+}
+fn is_day(l: &Workbook, i: usize, e: &Expr, depth: usize) -> bool {
+    match e {
+        Expr::F(n, _) if matches!(n.as_str(), "TODAY" | "NOW" | "DATE" | "EDATE" | "EOMONTH" | "WORKDAY" | "DATEVALUE") => true,
+        _ => of(l, i, e, depth + 1).is_some_and(|f| sort(f) == Sort::Date),
+    }
+}
 /// The same format code with two decimals after each number.
 fn with_cents(code: &str) -> String {
     let mut o = String::with_capacity(code.len() + 6);
@@ -66,7 +76,8 @@ fn of<'a>(l: &'a Workbook, i: usize, e: &Expr, depth: usize) -> Option<&'a Forma
     match e {
         Expr::R(r) => cells(l, i, r, None, false),
         Expr::Neg(e) => go(e),
-        Expr::Bin(op @ ("+" | "-"), a, b) => sum(*op == "-", go(a), go(b)),
+        Expr::Bin("-", _, b) if is_day(l, i, b, depth) => None,
+        Expr::Bin("+" | "-", a, b) => sum(go(a), go(b)),
         Expr::Bin("*", a, b) => product(go(a), go(b)),
         // An empty divisor may turn out to be the total of the amounts.
         Expr::Bin("/", _, b) if matches!(&**b, Expr::R(r) if empty(l, i, r)) => None,
@@ -98,10 +109,8 @@ fn of<'a>(l: &'a Workbook, i: usize, e: &Expr, depth: usize) -> Option<&'a Forma
         _ => None,
     }
 }
-fn sum<'a>(minus: bool, a: Option<&'a Format>, b: Option<&'a Format>) -> Option<&'a Format> {
+fn sum<'a>(a: Option<&'a Format>, b: Option<&'a Format>) -> Option<&'a Format> {
     match (a.map(sort), b.map(sort)) {
-        // Days between two dates, or until today.
-        (_, Some(Sort::Date)) if minus => None,
         (Some(Sort::Percent), Some(Sort::Percent)) => a,
         (Some(Sort::Percent), x) => b.filter(|_| x != Some(Sort::Figure)),
         (x, Some(Sort::Percent)) => a.filter(|_| x != Some(Sort::Figure)),
