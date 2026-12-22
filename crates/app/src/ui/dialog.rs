@@ -306,7 +306,7 @@ impl Dialog {
         self.next = Some(Box::new(Dialog::new(self.tab, what, fields, focus)));
     }
     /// Lends the dialog to its content.
-    fn with_content<T>(&mut self, f: impl FnOnce(&mut dyn Content, &mut Dialog) -> T) -> T {
+    pub(super) fn with_content<T>(&mut self, f: impl FnOnce(&mut dyn Content, &mut Dialog) -> T) -> T {
         let mut q = std::mem::replace(&mut self.what, Box::new(Empty));
         let r = f(&mut *q, self);
         self.what = q;

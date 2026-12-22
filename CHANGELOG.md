@@ -35,6 +35,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Pictures with their brightness, contrast, greys, black and white or transparency changed in Word, PowerPoint, Excel or LibreOffice are drawn so, and keep it when saved in the other family of formats. Right-click > Format Picture changes it.
 - Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without compressing it again (except progressive JPEG and a few odd sizes). The pictures of other people's documents are still drawn as Word and LibreOffice do.
 - A copied chart pastes as a chart, with its data, in RustyWriter, RustyCalc, RustyImpress and RustyDraw; other programs get a picture as before. In its own workbook it goes on reading the same cells; in another one its data goes to a new sheet.
+- **A lighter copy to send** (File menu): the pictures with 220, 150 or 96 dots per inch and without what is cropped, showing what they take before and after. The open document stays as it is.
 - A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
 - In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
 - Buttons that only show a sign (close a tab, zoom, new sheet, tab stops of the ruler, name box) say what they do under the mouse.

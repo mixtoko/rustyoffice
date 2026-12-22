@@ -3880,3 +3880,20 @@ Parte que se oculta por cada lado, en % de la imagen:	Part hidden on each side, 
 de -100 a 100	from -100 to 100
 eso no es una imagen	that is not a picture
 no puede quedar sin nada que ver	something of it has to remain visible
+Guardar una copia más ligera…	Save a Lighter Copy…
+Guardar una copia más ligera	Save a Lighter Copy
+220 puntos por pulgada (para imprimir)	220 dots per inch (for printing)
+150 puntos por pulgada (para la pantalla)	150 dots per inch (for the screen)
+96 puntos por pulgada (para el correo)	96 dots per inch (for mail)
+Dejar la que tienen	Leave it as it is
+Resolución de las imágenes	Resolution of the pictures
+Quitar lo que está recortado	Remove what is cropped
+Las imágenes ocupan	The pictures take
+En la copia ocuparán	In the copy they will take
+{} (cambian {} de {})	{} ({} of {} change)
+Las imágenes no se pueden aligerar más con estas opciones	The pictures cannot be made lighter with these options
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Copy saved in {0}: the pictures go from {1} to {2}
+Calculando…	Calculating…
+Aún se está calculando	It is still being calculated
+Este documento no tiene imágenes	This document has no pictures
+Copia guardada, pero en ese formato las imágenes no se aligeran	Copy saved, but in that format the pictures are not made lighter

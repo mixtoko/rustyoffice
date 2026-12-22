@@ -5,6 +5,9 @@ use crate::ui::file::Prompt;
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub(in crate::ui) enum Op {
     SaveCopy,
+    /// Asks how to make the pictures lighter, and then for the file.
+    Lighter,
+    SaveLighter,
     SaveAll,
     CloseAll,
     /// Reads the file again; if there are changes, asks before losing them.
@@ -22,6 +25,9 @@ pub(in crate::ui) struct State {
     pub copying: bool,
     /// What the last file written could not take.
     pub lost: Vec<String>,
+    /// The next file is written with lighter pictures; and whether it was, once written.
+    pub lighter: Option<super::lighter::Ready>,
+    pub lightened: Option<bool>,
     /// Tab in view when saving all of them began.
     back: Option<u64>,
 }
@@ -32,7 +38,7 @@ impl App {
         let Some(p) = self.tabs.get(self.current).filter(|p| matches!(p.view, View::Sheet(_) | View::Word(_) | View::Slides(_))) else { return };
         let at = v.iter().position(|o| o.order == Some(Action::SaveAs)).map_or(v.len(), |i| i + 1);
         let own = |o| Action::Shared(Cmd::File(o));
-        let mut more = vec![op("Guardar una copia…", "", own(Op::SaveCopy))];
+        let mut more = vec![op("Guardar una copia…", "", own(Op::SaveCopy)), op("Guardar una copia más ligera…", "", own(Op::Lighter))];
         if self.tabs.iter().filter(|p| p.is_modified()).count() > 1 {
             more.push(op("Guardar todo", "", own(Op::SaveAll)));
         }
@@ -54,6 +60,8 @@ impl App {
     pub(super) fn files_op(&mut self, o: Op) -> Option<WindowCommand> {
         match o {
             Op::SaveCopy => return self.save_as_for(SavePurpose::Copy),
+            Op::Lighter => self.ask_lighter(),
+            Op::SaveLighter => return self.save_as_for(SavePurpose::Lighter),
             Op::SaveAll => {
                 self.shared.files.back = self.tabs.get(self.current).map(|p| p.id);
                 return self.save_all();

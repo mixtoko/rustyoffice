@@ -3816,3 +3816,20 @@ Parte que se oculta por cada lado, en % de la imagen:	Część ukryta z każdej 
 de -100 a 100	od -100 do 100
 eso no es una imagen	to nie jest obraz
 no puede quedar sin nada que ver	jakaś część musi pozostać widoczna
+Guardar una copia más ligera…	Zapisz lżejszą kopię…
+Guardar una copia más ligera	Zapisz lżejszą kopię
+220 puntos por pulgada (para imprimir)	220 punktów na cal (do druku)
+150 puntos por pulgada (para la pantalla)	150 punktów na cal (na ekran)
+96 puntos por pulgada (para el correo)	96 punktów na cal (do poczty)
+Dejar la que tienen	Pozostaw bez zmian
+Resolución de las imágenes	Rozdzielczość obrazów
+Quitar lo que está recortado	Usuń przycięte części
+Las imágenes ocupan	Obrazy zajmują
+En la copia ocuparán	W kopii zajmą
+{} (cambian {} de {})	{} (zmieni się {} z {})
+Las imágenes no se pueden aligerar más con estas opciones	Przy tych opcjach obrazów nie da się bardziej zmniejszyć
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Kopię zapisano w {0}: obrazy zmniejszyły się z {1} do {2}
+Calculando…	Obliczanie…
+Aún se está calculando	Obliczanie jeszcze trwa
+Este documento no tiene imágenes	Ten dokument nie zawiera obrazów
+Copia guardada, pero en ese formato las imágenes no se aligeran	Kopię zapisano, ale w tym formacie obrazy nie są zmniejszane

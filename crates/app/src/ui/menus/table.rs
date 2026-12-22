@@ -179,6 +179,7 @@ const CLOSE_ALL: Row = Own("Cerrar todo", file(Fi::CloseAll));
 const SAVE: Row = Do("Guardar", Action::Save);
 const SAVE_AS: Row = Do("Guardar como…", Action::SaveAs);
 const SAVE_COPY: Row = Do("Guardar una copia…", file(Fi::SaveCopy));
+const LIGHTER: Row = Do("Guardar una copia más ligera…", file(Fi::Lighter));
 const SAVE_ALL: Row = Own("Guardar todo", file(Fi::SaveAll));
 const RELOAD: Row = Own("Recargar", file(Fi::Reload));
 const SAVE_TEMPLATE: Row = Do("Guardar como plantilla…", Action::Common(Common::SaveTemplate));
@@ -193,7 +194,7 @@ const QUIT: Row = Always("Salir", "Ctrl+Q", Action::Menus(Go::Quit));
 
 const FILE_WRITER: &[Row] = &[
     NEW, TEMPLATES, Do("Nuevas etiquetas…", opens(Open::Labels)), Do("Nuevas tarjetas de visita…", opens(Open::Cards)), OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
-    SAVE, SAVE_AS, SAVE_COPY, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
+    SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
     PDF, SIGNED_PDF, Do("Exportar a EPUB…", file(Fi::ExportEpub)), MAIL, Line,
     Always("Comparar documento…", "", wr(Wr::Compare(Task::Compare))), Always("Combinar documento…", "", wr(Wr::Compare(Task::Combine))), Line,
     PRINT, PROPERTIES, Rest, Line,
@@ -201,7 +202,7 @@ const FILE_WRITER: &[Row] = &[
 ];
 const FILE_CALC: &[Row] = &[
     NEW, TEMPLATES, OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
-    SAVE, SAVE_AS, SAVE_COPY, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
+    SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
     Always("Importar CSV…", "", data(Da::ImportCsv)), Always("Opciones al guardar como CSV…", "", data(Da::CsvOutput)), Line,
     PDF, SIGNED_PDF, MAIL, Line,
     PRINT, PROPERTIES, Rest, Line,
@@ -209,14 +210,14 @@ const FILE_CALC: &[Row] = &[
 ];
 const FILE_IMPRESS: &[Row] = &[
     NEW, TEMPLATES, OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
-    SAVE, SAVE_AS, SAVE_COPY, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
+    SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, SAVE_TEMPLATE, PASSWORD, RELOAD, Line,
     PDF, SIGNED_PDF, Do("Exportar diapositiva como PNG…", im(Im::ExportPng)), Do("Exportar diapositiva como SVG…", od(OpD::Export(true))), Do("Exportar todas como PNG…", master(OpP::PngAll)), MAIL, Line,
     PRINT, PROPERTIES, Rest, Line,
     LIBREOFFICE, Line, QUIT,
 ];
 const FILE_DRAW: &[Row] = &[
     NEW, TEMPLATES, OPEN, RECENT, CLOSE, CLOSE_ALL, Line,
-    SAVE, SAVE_AS, SAVE_COPY, SAVE_ALL, PASSWORD, RELOAD, Line,
+    SAVE, SAVE_AS, SAVE_COPY, LIGHTER, SAVE_ALL, PASSWORD, RELOAD, Line,
     PDF, SIGNED_PDF,
     Sub("Exportar como imagen", &[
         Do("Exportar como imagen…", dr(DrawCmd::ImageDialog)), Line,

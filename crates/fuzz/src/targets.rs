@@ -573,6 +573,7 @@ impl Runner {
         };
         let Ok(mut q) = Package::from_bytes(pptx.clone()) else { return false };
         let ok = presentation::read(&mut q, &mut self.fonts, &mut |_| {}).is_ok();
+        lighter(&pptx);
         if let Ok(mut e) = presentation::edit::Editor::new(pptx.clone()) {
             for i in 0..e.num().min(MAX_EACH) {
                 let _ = e.effects(i);
@@ -614,6 +615,7 @@ impl Runner {
         let Ok(n) = q.xml(&part) else { return false };
         let Ok(d) = document::Document::read(&mut q, &part, &n, &mut Default::default()) else { return false };
         let _ = layout::layout(&d, &mut self.fonts);
+        lighter(b);
         // What saving an edited copy does with it.
         let _ = odf::text::from_docx(b);
         if let Ok(r) = odf::text::to_rtf(b, &mut |_, _| None) {
@@ -740,6 +742,16 @@ fn chart_everywhere(c: &presentation::edit::ClippedChart) {
     }
 }
 
+/// The lighter copy of a document of Office: all of it can be read again.
+fn lighter(b: &[u8]) {
+    let Ok(mut q) = Package::from_bytes(b.to_vec()) else { return };
+    let o = render::lighter::Options { dpi: Some(96), drop_hidden: true };
+    if render::lighter::lighter(&mut q, &o, &[]).is_ok_and(|r| r.changed > 0) {
+        let b = q.write().expect("a lighter copy is written");
+        Package::from_bytes(b).expect("a lighter copy is read");
+    }
+}
+
 /// What inserting a picture does with it, and then drawing it.
 fn picture(b: &[u8]) -> bool {
     use render::{image_read, orientation};
@@ -759,6 +771,13 @@ fn picture(b: &[u8]) -> bool {
         // With other colours, which reads it whole and writes it again.
         let look = ooxml::picture::Look { bright: 0.2, contrast: -0.3, tone: ooxml::picture::Tone::Grey, alpha: 0.5 };
         let _ = render::look::adjusted(&std::sync::Arc::new(b.to_vec()), &look);
+        // Cropped in a slide, and then in a lighter copy.
+        let mut e = presentation::edit::Editor::blank();
+        let ext = if b.starts_with(b"\x89PNG") { "png" } else { "jpeg" };
+        if let Ok(id) = e.insert_image(0, b.to_vec(), ext, w, h) {
+            let _ = e.set_crop(0, id, [0.2, 0.1, 0.3, 0.], [10., 10., 100., 50.]);
+            lighter(&e.bytes().expect("a slide with a picture is saved"));
+        }
     }
     true
 }
