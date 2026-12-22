@@ -103,6 +103,16 @@ impl Spelling {
     }
 }
 
+impl Spelling {
+    /// With the dictionaries of another window: each is loaded once, and a word ignored or added
+    /// in one is so in all.
+    pub fn share(&mut self, o: &Spelling) {
+        self.rev = o.rev.clone();
+        self.fields.rev = Some(o.rev.clone());
+        self.autocorrect = o.autocorrect;
+    }
+}
+
 /// `$XDG_CONFIG_HOME/rustyoffice/ortografia`, next to the theme. In tests, none.
 fn settings() -> Option<PathBuf> {
     if cfg!(test) {
@@ -167,7 +177,14 @@ impl App {
         // A panic while the checker is taken must not leave it unusable.
         self.spell.rev.lock().unwrap_or_else(|e| e.into_inner())
     }
+    pub(super) fn reread_spell_settings(&mut self) {
+        let (_, auto, rules) = read_settings();
+        self.spell.autocorrect = auto;
+        self.spell.auto.rules = rules;
+        self.spell.auto.forget_tables();
+    }
     pub(super) fn save_spell_settings(&self) {
+        self.program.ask(windows::Ask::Settings(self.window));
         if let Some(p) = settings() {
             let _ = p.parent().map(std::fs::create_dir_all);
             let on = |b: bool| if b { "si" } else { "no" };

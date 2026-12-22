@@ -167,7 +167,7 @@ fn menus(c: Component, kind: Option<Kind>, keys: impl Fn(usize) -> &'static str)
         return v;
     };
     let mut n = 0;
-    let (view, help) = (tr("Ver"), tr("Ayuda"));
+    let (view, help, ours) = (tr("Ver"), tr("Ayuda"), tr("Ventana"));
     let (mut full, mut window) = (Some(full), Some(window));
     for (title, rows) in outline(k) {
         let mut items = entries(k, rows, &mut n, &keys);
@@ -177,10 +177,16 @@ fn menus(c: Component, kind: Option<Kind>, keys: impl Fn(usize) -> &'static str)
             }
             items.extend(full.take());
         }
-        let last = title == help;
-        if last {
-            v.extend(window.take());
+        if title == ours {
+            // The system adds the open windows itself.
+            if let Some(mut w) = window.take() {
+                w.items.push(Item::Rule);
+                w.items.extend(items);
+                v.push(w);
+            }
+            continue;
         }
+        let last = title == help;
         v.push(menu(title.to_string(), if last { Role::Help } else { Role::Plain }, items));
     }
     v
@@ -205,7 +211,7 @@ pub fn standard(o: Order) -> Option<&'static CStr> {
 pub fn basic_order<P: crate::window::Screen>(p: &mut P, o: Order) -> Option<WindowCommand> {
     let ctrl = Mods { ctrl: true, ..Default::default() };
     match o {
-        QUIT => p.quit(),
+        QUIT => Some(WindowCommand::Leave),
         OPEN => p.key(Key::Char('o'), ctrl, None),
         CLOSE => p.key(Key::Char('w'), ctrl, None),
         _ => None,
@@ -315,7 +321,8 @@ mod tests {
         assert!(b.app.imp.dialog.is_none());
         b.key(Key::Esc, false);
         // Quitting with changes asks.
-        assert_eq!(run(&mut b, "Salir de RustyOffice"), None);
+        assert_eq!(run(&mut b, "Salir de RustyOffice"), Some(WindowCommand::Leave));
+        assert_eq!(b.app.quit(), None);
         assert!(b.app.prompt.is_some());
     }
     /// Every entry has its own number, which gives its order back; what cannot be done is not.

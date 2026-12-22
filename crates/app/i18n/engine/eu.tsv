@@ -974,7 +974,8 @@ ese valor no es para ese campo	balio hori ez da eremu horretarako
 no hay letras para escribir ese texto en el formulario	ez dago testu hori inprimakian idazteko letrarik
 quien firmó el PDF no permite cambiarlo	PDFa sinatu zuenak ez du aldatzen uzten
 un campo del formulario no se entiende entero y no se puede cambiar sin perder algo	inprimakiaren eremu bat ez da osorik ulertzen eta ezin da aldatu zerbait galdu gabe
-un formulario cifrado no se puede rellenar todavía	zifratutako inprimaki bat ezin da oraindik bete
+los permisos del PDF no dejan rellenar el formulario	PDFaren baimenek ez dute inprimakia betetzen uzten
+el cifrado del PDF no se puede escribir	PDFaren zifratzea ezin da idatzi
 Las escalas de tiempo necesitan un libro que cuente las fechas desde 1900	Denbora-lerroek datak 1900etik zenbatzen dituen liburua behar dute
 Una escala de tiempo necesita un campo que solo tenga fechas	Denbora-lerro batek data soilik duen eremua behar du
 Todos los periodos	Aldi guztiak
