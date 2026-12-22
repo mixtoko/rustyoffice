@@ -467,13 +467,11 @@ impl Engine<'_> {
                 h += p.height;
                 n += 1;
             }
-            // A first line is not left alone, unless nothing else fits in a page.
-            if n < c.pieces.len() && part.is_none() {
+            // A first line is not left alone, unless the row is already at the top of the page.
+            if n < c.pieces.len() && part.is_none() && !forced {
                 let k = (0..n).rev().find(|k| !c.pieces[*k].tied).map_or(0, |k| k + 1);
-                if k > 0 || !forced {
-                    h -= c.pieces.range(k..n).map(|p| p.height).sum::<f32>();
-                    n = k;
-                }
+                h -= c.pieces.range(k..n).map(|p| p.height).sum::<f32>();
+                n = k;
             }
             if n == 0 && part.is_none() && !c.pieces.is_empty() {
                 return None;
