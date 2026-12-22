@@ -84,7 +84,7 @@ fn write_shape(o: &mut String, f: &Shape, attrs: Option<&str>, ctx: &mut Ctx, h:
         k => {
             // The insets that OOXML supposes; ODF has none.
             let margins = f.text.as_ref().map(|t| t.margins.unwrap_or([91_440, 45_720, 91_440, 45_720]));
-            let body = Body { margins, anchor: f.text.as_ref().and_then(|t| t.anchor).or(Some(TextAnchor::Top)), ..f.text.clone().unwrap_or_default() };
+            let body = Body { margins, anchor: f.text.as_ref().and_then(|t| t.anchor).or(Some(TextAnchor::Top)), ..f.text.as_deref().cloned().unwrap_or_default() };
             let text = f.id.filter(|_| f.text.is_some()).and_then(|i| h.text(i));
             let warp = body.warp.is_some();
             g += if warp { " draw:textarea-horizontal-align=\"center\"" } else { " draw:textarea-horizontal-align=\"justify\"" };

@@ -1079,6 +1079,19 @@ fn sheets(b: &[u8]) -> bool {
             slicers(&mut e, l.clone(), good);
         }
     }
+    // A click on each control, and all of them saved.
+    if l.sheets.iter().any(|h| !h.controls.is_empty()) {
+        if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {
+            let mut l = l.clone();
+            for i in 0..l.sheets.len().min(MAX_EACH) {
+                for (k, c) in l.sheets[i].controls.clone().iter().enumerate().take(20) {
+                    let _ = (spreadsheet::controls::place(&l.sheets[i], c), l.control_items(i, c, l.control_choice(i, c), 20), l.control_number(i, c));
+                    let _ = e.press_control(&mut l, i, k);
+                }
+            }
+            let _ = e.bytes(&l);
+        }
+    }
     // The links to other workbooks: as if they led to this one, somewhere else, and broken.
     if !l.books.is_empty() {
         if let Some(mut e) = Package::from_bytes(xlsx.clone()).ok().and_then(|q| spreadsheet::edit::Editor::from_package(q).ok()) {

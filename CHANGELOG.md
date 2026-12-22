@@ -12,6 +12,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Large presentations and drawings take less memory to open and to save as ODP and ODG.
 - A chart deleted from a slide leaves the file, with its data. If it had been copied, a piece of the copy could stay in it, broken.
 - The alternative text and the title of a group are kept between ODP and PPTX.
+- Between PPTX and ODP a lot more is kept: gradients that fade away, the fill of a group, dashes and the ends of lines, every kind of underline, hollow and shaded letters, hidden shapes, sections, the format of dates, turned text in cells, bent connectors and where they join round shapes, glow and soft edges. The ODP looks in LibreOffice as the PPTX did (margins, table borders, letters of other scripts), and what ODP cannot hold is told.
+- Shapes copied to another slide or presentation take along the XML namespaces only their slide declared. Without them, PowerPoint could call the file damaged.
+- Groups with one fill for all their shapes, outlines with formulas, and right margins of paragraphs are drawn as in PowerPoint.
 - Spaces at the end of a paragraph, or on both sides of a change of format, are kept in ODP and ODG.
 - PDF files open with what was written over their pages: filled-in form fields, marker pen, underlines, stamps and drawings, with their own look, and the notes as comments. What cannot be shown is told.
 - PDF forms can be filled in (File > Fill In the PDF Form…) and are saved in a copy, or in the PDF itself if asked; either is still a form, and filling it in again starts from what was typed. Opening one tells it. Encrypted PDFs too, if their permissions let it: what is added is encrypted as the rest. Scripts of the PDF are not run.
@@ -90,6 +93,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - XLSB workbooks with thousands of links open in about a second, not in minutes.
 - Shift+F11 inserts a sheet, as the menu and the help said.
 - A picture in the header or footer of the pages (Header and Footer > Picture…), with its size: a logo, for instance. The ones of Excel files are seen and printed too. ODS keeps one in each header and footer.
+- Check boxes, option buttons, lists, bars and buttons over the cells are drawn and printed, and a click on a check box or an option changes its cell. Buttons run nothing: macros are never run. Kept in XLSX and ODS.
 - Formulas can read other workbooks: `='[prices.xlsx]Sheet1'!B2`, or as LibreOffice writes them. A file shows the values it was saved with and never opens another one by itself; Edit > Links to Other Workbooks updates them, changes where they lead or turns them into values. Workbooks of the network are not read. Kept in XLSX and ODS.
 - Dates and amounts filled with Fill > Series, Ctrl+D, Ctrl+J or Ctrl and the handle widen their column, as those of the handle did, and do not come out as ####.
 - Charts of columns that are not together, chosen with Ctrl, as long as they have the same rows; the box with the name of the cell also takes several ranges («A1:A9;D1:D9»).
@@ -196,6 +200,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
   the style of the document is kept. They were rewritten in APA.
 - Typing in a paragraph with footnotes, in a table with them or in the text of a footnote takes about ten times less in a document
   of 300 pages, and so does Enter in a cell or a footnote.
+- Typing next to a comment, a field or a picture takes about a third of the work in a document of thousands of paragraphs.
 - Typing just after hiding the selected letters no longer fails or replaces the ones that come next.
 - The edges of the cells that have no lines are hinted on screen (View > Table boundaries), a click in the empty part of a cell stays in
   it, and Borders can be given to the whole table without selecting it.

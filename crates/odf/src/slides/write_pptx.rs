@@ -138,10 +138,11 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
         ctx.rels.set("slideLayout", &format!("../slideLayouts/slideLayout{}.xml", master_def * LAYOUTS.len() + d + 1), false);
         if !l.notes.is_empty() {
             ctx.rels.set("notesSlide", &format!("../notesSlides/notesSlide{k}.xml"), false);
-            s.part(&format!("ppt/notesSlides/notesSlide{k}.xml"), Some(&format!("{CT}.notesSlide+xml")), &notes(l, p))?;
             let mut r = Rels::default();
             r.set("notesMaster", "../notesMasters/notesMaster1.xml", false);
             r.set("slide", &format!("../slides/slide{k}.xml"), false);
+            let x = notes(l, p, &mut r);
+            s.part(&format!("ppt/notesSlides/notesSlide{k}.xml"), Some(&format!("{CT}.notesSlide+xml")), &x)?;
             s.part(&format!("ppt/notesSlides/_rels/notesSlide{k}.xml.rels"), None, &r.xml())?;
         }
         if let Some(c) = comments.get(i).and_then(|c| c.as_ref()) {
@@ -159,7 +160,11 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     pres_rels.set("tableStyles", "tableStyles.xml", false);
     let show_pr = super::show::pptx_show_pr(&p.show, p.slides.len());
     s.part("ppt/presProps.xml", Some(&format!("{CT}.presProps+xml")), &if show_pr.is_empty() { format!("{HEADER}<p:presentationPr {NS}/>") } else { format!("{HEADER}<p:presentationPr {NS}>{show_pr}</p:presentationPr>") })?;
-    s.part("ppt/tableStyles.xml", Some("application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"), &format!("{HEADER}<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}\"/>"))?;
+    // LibreOffice only knows the styles that the file says.
+    let mut known = std::collections::BTreeSet::new();
+    p.slides.iter().map(|s| &s.shapes).chain(p.masters.iter().map(|m| &m.shapes)).for_each(|s| table_styles(s, &mut known));
+    let known: String = known.iter().filter_map(|id| ooxml::table_styles::definition(id)).collect();
+    s.part("ppt/tableStyles.xml", Some("application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml"), &format!("{HEADER}<a:tblStyleLst xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" def=\"{{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}}\">{known}</a:tblStyleLst>"))?;
     let mut default = Xml(String::new(), p.lang);
     if let Some(master_def) = p.masters.first() {
         level_style(&mut default, "a:lvl1pPr", &master_def.other, &mut Ctx::new(Rels::default(), &[]));
@@ -170,7 +175,7 @@ pub fn write(p: &Pres, z: &mut Zip) -> Result<Vec<u8>, String> {
     let fonts = super::embedded::to_pptx(&p.fonts, |i| pres_rels.set("font", &format!("fonts/font{}.fntdata", i + 1), false));
     let x = format!(
         "{HEADER}<p:presentation {NS} saveSubsetFonts=\"1\"{}><p:sldMasterIdLst>{master_ids}</p:sldMasterIdLst>{notes_ids}<p:sldIdLst>{ids}</p:sldIdLst><p:sldSz cx=\"{}\" cy=\"{}\"/><p:notesSz cx=\"{nw}\" cy=\"{nh}\"/>{fonts}{}<p:defaultTextStyle>{}</p:defaultTextStyle>{}</p:presentation>",
-        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, super::guides::with_ext(super::extras::layers_ext(&p.layers, p.scale), &p.guides)
+        p.first.map_or(String::new(), |n| format!(" firstSlideNum=\"{n}\"")), p.width, p.height, super::show::pptx_custom_shows(&p.show, &rids), default.0, sections(p, super::guides::with_ext(super::extras::layers_ext(&p.layers, p.scale), &p.guides))
     );
     s.part("ppt/presentation.xml", Some(&format!("{CT}.presentation.main+xml")), &x)?;
     s.part("ppt/_rels/presentation.xml.rels", None, &pres_rels.xml())?;
@@ -228,6 +233,8 @@ struct Ctx<'m> {
     ids: HashMap<u32, u32>,
     /// Clips of the slide that say how they play, by their id in the file.
     clips: Vec<(u32, super::media::Clip)>,
+    /// Site in the file of each connection (shape and point), when it is not the same number.
+    sites: HashMap<(u32, u32), u32>,
     used: std::collections::HashSet<u32>,
     /// How many slides there are, for the links to them.
     slides: usize,
@@ -238,7 +245,7 @@ struct Ctx<'m> {
 }
 impl Ctx<'_> {
     fn new<'m>(rels: Rels, media: &'m [String]) -> Ctx<'m> {
-        Ctx { rels, media, id: 1, ids: HashMap::new(), clips: vec![], used: Default::default(), slides: 0, theme: Default::default(), area: None }
+        Ctx { rels, media, id: 1, ids: HashMap::new(), clips: vec![], sites: HashMap::new(), used: Default::default(), slides: 0, theme: Default::default(), area: None }
     }
     fn next(&mut self) -> String {
         self.id += 1;
@@ -252,6 +259,10 @@ impl Ctx<'_> {
                 if !self.ids.contains_key(&k) {
                     self.id += 1;
                     self.ids.insert(k, self.id);
+                }
+                if super::glue::sites(f).is_some() {
+                    self.sites.extend((0..4).map(|s| ((k, s), super::glue::site(f, s))));
+                    self.sites.extend((0..f.glue.len()).filter_map(|n| super::glue::connection(&f.glue, n)).map(|s| ((k, s), super::glue::site(f, s))));
                 }
             }
             if let Kind::Group(h) = &f.kind {
@@ -344,6 +355,27 @@ fn master(master_def: &Master, list: &str, ctx: &mut Ctx, p: &Pres) -> String {
     x.0
 }
 
+/// The `extLst` of the presentation with its sections.
+fn sections(p: &Pres, ext: String) -> String {
+    if p.slides.iter().all(|s| s.section.is_none()) {
+        return ext;
+    }
+    let mut v = String::new();
+    let mut open = false;
+    for (k, s) in p.slides.iter().enumerate() {
+        // Every slide has to be in one.
+        if let Some(n) = s.section.as_deref().or((k == 0).then_some("")) {
+            let _ = write!(v, "{}<p14:section name=\"{}\" id=\"{{5EC71011-0000-4000-8000-{:012X}}}\"><p14:sldIdLst>", if open { "</p14:sldIdLst></p14:section>" } else { "" }, super::dom::xml_escape(n), k + 1);
+            open = true;
+        }
+        let _ = write!(v, "<p14:sldId id=\"{}\"/>", 256 + k);
+    }
+    let v = format!("<p:ext uri=\"{{521415D9-36F7-43E2-AB2F-B90AF26B5E84}}\"><p14:sectionLst xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\">{v}</p14:sldIdLst></p14:section></p14:sectionLst></p:ext></p:extLst>");
+    match ext.strip_suffix("</p:extLst>") {
+        Some(e) => e.to_string() + &v,
+        None => format!("<p:extLst>{v}"),
+    }
+}
 fn default_pos(c: Class, p: &Pres) -> Rect {
     let (w, h) = (p.width, p.height);
     match c {
@@ -384,7 +416,6 @@ fn layout(master_def: &Master, kind: &str, name: &str, p: &Pres) -> String {
                 n.margin_left = Some(0);
                 n.indent = Some(0);
             }
-            n.align.get_or_insert(Align::Center);
             level_style(&mut x, "a:lvl1pPr", &n, &mut ctx);
             x.raw("</a:lstStyle>");
             empty_paragraph(&mut x);
@@ -442,7 +473,7 @@ fn slide(l: &Slide, d: usize, ctx: &mut Ctx, p: &Pres) -> String {
             Some(_) => " spd=\"fast\"",
             None => "",
         };
-        let adv = t.auto_ms.map(|a| format!(" advTm=\"{a}\"")).unwrap_or_default();
+        let adv = if t.no_click { " advClick=\"0\"" } else { "" }.to_string() + &t.auto_ms.map(|a| format!(" advTm=\"{a}\"")).unwrap_or_default();
         let attrs: String = t.attrs.iter().map(|(k, v)| format!(" {k}=\"{}\"", super::dom::xml_escape(v))).collect();
         let effect = if t.name.is_empty() { String::new() } else { format!("<p:{}{attrs}/>", t.name) };
         let sound = t.sound.as_ref().map(|(m, name)| format!("<p:sndAc><p:stSnd><p:snd r:embed=\"{}\" name=\"{}\"/></p:stSnd></p:sndAc>", ctx.sound(*m), super::dom::xml_escape(name))).unwrap_or_default();
@@ -485,18 +516,19 @@ fn notes_master(p: &Pres) -> String {
     x.0
 }
 
-fn notes(l: &Slide, p: &Pres) -> String {
+fn notes(l: &Slide, p: &Pres, rels: &mut Rels) -> String {
     let mut x = Xml(format!("{HEADER}<p:notes {NS}><p:cSld>"), p.lang);
     tree_start(&mut x);
-    let mut ctx = Ctx::new(Rels::default(), &[]);
+    let mut ctx = Ctx::new(std::mem::take(rels), &[]);
+    ctx.slides = p.slides.len();
     let mut m = new_placeholder(Class::SlideImage, Rect::default());
     m.bbox = Rect::default();
     shape(&mut x, &m, &mut ctx, Role::Layout);
     let mut n = new_placeholder(Class::Notes, Rect::default());
     n.empty = false;
-    n.text = Some(Body { paragraphs: l.notes.clone(), ..Default::default() });
+    n.text = Some(Box::new(Body { paragraphs: l.notes.clone(), ..Default::default() }));
     shape(&mut x, &n, &mut ctx, Role::Layout);
-    let _ = p;
+    *rels = ctx.rels;
     x.raw("</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:notes>");
     x.0
 }
@@ -602,20 +634,19 @@ fn line(x: &mut Xml, l: &Line, tag: &str) {
         let _ = write!(x.0, "<{tag}><a:noFill/></{tag}>");
         return;
     };
-    let _ = write!(x.0, "<{tag} w=\"{}\"><a:solidFill>", l.width.max(0));
+    let cap = l.cap.map_or(String::new(), |c| format!(" cap=\"{}\"", CAPS[c as usize % 3].0));
+    let _ = write!(x.0, "<{tag} w=\"{}\"{cap}><a:solidFill>", l.width.max(0));
     srgb(x, c);
     x.raw("</a:solidFill>");
-    let g = match l.dash {
-        DashStyle::Solid => "",
-        DashStyle::Point => "sysDot",
-        DashStyle::Dash => "dash",
-        DashStyle::DashDot => "dashDot",
-        DashStyle::LongDash => "lgDash",
-    };
-    if !g.is_empty() {
-        let _ = write!(x.0, "<a:prstDash val=\"{g}\"/>");
+    if let Some(d) = DASHES.iter().find(|d| d.0 == l.dash) {
+        let _ = write!(x.0, "<a:prstDash val=\"{}\"/>", d.1);
     }
-    for (k, p) in [("a:headEnd", l.begin), ("a:tailEnd", l.end)] {
+    match l.join {
+        Some(2) => x.raw("<a:miter lim=\"800000\"/>"),
+        Some(j) => _ = write!(x.0, "<a:{}/>", JOINS[j as usize % 3]),
+        None => {}
+    }
+    for (k, p, size) in [("a:headEnd", l.begin, l.heads[0]), ("a:tailEnd", l.end, l.heads[1])] {
         if let Some(p) = p {
             let t = match p {
                 ArrowHead::Triangle => "triangle",
@@ -624,7 +655,8 @@ fn line(x: &mut Xml, l: &Line, tag: &str) {
                 ArrowHead::Oval => "oval",
                 ArrowHead::Diamond => "diamond",
             };
-            let _ = write!(x.0, "<{k} type=\"{t}\"/>");
+            let size: String = [" w", " len"].iter().zip(size).filter(|s| s.1 != 0).map(|(a, s)| format!("{a}=\"{}\"", if s < 0 { "sm" } else { "lg" })).collect();
+            let _ = write!(x.0, "<{k} type=\"{t}\"{size}/>");
         }
     }
     let _ = write!(x.0, "</{tag}>");
@@ -669,7 +701,30 @@ pub(super) fn geometry(x: &mut Xml, t: &Kind) {
 fn outline(x: &mut Xml, f: &Shape) {
     match (&f.kind, super::extras::get(&f.extras, "bend")) {
         (Kind::Connector(p), Some(v)) => geometry(x, &Kind::Geom { prst: p.clone(), aj: vec![("adj1".into(), v.parse().unwrap_or(50_000))] }),
-        _ => geometry(x, &f.kind),
+        (Kind::Connector(p), None) if super::extras::get(&f.extras, "bends").is_some() => {
+            let v = super::extras::get(&f.extras, "bends").unwrap_or("");
+            geometry(x, &Kind::Geom { prst: p.clone(), aj: v.split(',').enumerate().filter_map(|(k, v)| Some((format!("adj{}", k + 1), v.parse().ok()?))).collect() });
+        }
+        _ => {
+            let begin = x.0.len();
+            geometry(x, &f.kind);
+            if let (Kind::Custom(_), Some(&[l, t, r, b])) = (&f.kind, f.area.as_deref()) {
+                let v = [("wa", "w", l), ("ha", "h", t), ("we", "w", 1. - r), ("he", "h", 1. - b)].map(|(n, of, v)| format!("<a:gd name=\"{n}\" fmla=\"*/ {of} {} 100000\"/>", (v * 100_000.).round() as i64)).concat();
+                let area = x.0.split_off(begin).replacen("<a:gdLst/>", &format!("<a:gdLst>{v}</a:gdLst>"), 1).replacen("<a:rect l=\"l\" t=\"t\" r=\"r\" b=\"b\"/>", "<a:rect l=\"wa\" t=\"ha\" r=\"we\" b=\"he\"/>", 1);
+                x.0 += &area;
+            }
+        }
+    }
+}
+
+/// The styles of the tables among some shapes.
+fn table_styles<'a>(shapes: &'a [Shape], o: &mut std::collections::BTreeSet<&'a str>) {
+    for f in shapes {
+        match &f.kind {
+            Kind::Table(t) => o.extend(t.style.as_deref()),
+            Kind::Group(h) => table_styles(h, o),
+            _ => {}
+        }
     }
 }
 
@@ -680,7 +735,7 @@ fn cxn(f: &Shape, ctx: &Ctx) -> String {
     for (k, l) in [("a:stCxn", e.begin), ("a:endCxn", e.end)] {
         if let Some((id, idx)) = l {
             if let Some(i) = ctx.ids.get(&id) {
-                let idx = if super::glue::own(idx).is_some() { idx % 1000 } else { idx };
+                let idx = ctx.sites.get(&(id, idx)).copied().unwrap_or(if super::glue::own(idx).is_some() { idx % 1000 } else { idx });
                 let _ = write!(o, "<{k} id=\"{i}\" idx=\"{idx}\"/>");
             }
         }
@@ -695,7 +750,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
     let title = super::extras::get(&f.extras, "title").map(|t| format!(" title=\"{}\"", super::dom::xml_escape(t))).unwrap_or_default();
     let slides = ctx.slides;
     let click = f.click.as_ref().filter(|_| f.clip.is_none()).and_then(|c| super::links::to_pptx(c, slides, |k, t, e| ctx.rels.set(k, t, e)));
-    let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{description}{title}{}", super::dom::xml_escape(&name), click.map_or("/>".into(), |c| format!(">{c}</p:cNvPr>")));
+    let cnv = format!("<p:cNvPr id=\"{id}\" name=\"{}\"{description}{title}{}{}", super::dom::xml_escape(&name), if f.hidden { " hidden=\"1\"" } else { "" }, click.map_or("/>".into(), |c| format!(">{c}</p:cNvPr>")));
     let mut extras = super::glue::to_extras(f);
     if let Some(e) = f.link.as_ref().filter(|_| f.text.is_some()) {
         // With a label it is not a `p:cxnSp`, which has no text.
@@ -831,7 +886,7 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                     let begin = x.0.len();
                     body(x, t, ctx, f.placeholder.is_some() && role == Role::Normal);
                     // The box of a connector turns to leave its shapes; its label does not.
-                    if let Some(i) = x.0[begin..].find("<a:bodyPr").filter(|_| f.bbox.rot != 0. && matches!(f.kind, Kind::Connector(_))) {
+                    if let Some(i) = x.0[begin..].find("<a:bodyPr").filter(|_| !t.upright && f.bbox.rot != 0. && matches!(f.kind, Kind::Connector(_))) {
                         x.0.insert_str(begin + i + 9, " upright=\"1\"");
                     }
                 }
@@ -874,7 +929,7 @@ fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &
         let _ = write!(a, " lIns=\"{}\" tIns=\"{}\" rIns=\"{}\" bIns=\"{}\"", l.max(0), tt.max(0), r.max(0), b.max(0));
     }
     if t.vertical {
-        a += if t.upwards { " vert=\"vert270\"" } else { " vert=\"vert\"" };
+        let _ = write!(a, " vert=\"{}\"", if t.upwards { "vert270" } else { t.way.unwrap_or("vert") });
     }
     a += &super::look::columns_to_pptx(t);
     match t.wrap {
@@ -889,15 +944,25 @@ fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &
             TextAnchor::Bottom => " anchor=\"b\"",
         };
     }
+    if t.centered {
+        a += " anchorCtr=\"1\"";
+    }
+    if t.turn != 0. {
+        let _ = write!(a, " rot=\"{}\"", (t.turn * 60_000.).round() as i64);
+    }
+    if t.upright {
+        a += " upright=\"1\"";
+    }
     let _ = write!(x.0, "<{bodypr}{a}>");
     if let Some(w) = &t.warp {
         x.raw(&super::fontwork::pptx(w));
     }
     match t.fitting {
-        Some(Wrap::Shrink(e)) if e < 0.999 => {
-            let _ = write!(x.0, "<a:normAutofit fontScale=\"{}\"/>", (e * 100_000.).round() as i64);
+        Some(Wrap::Shrink(e, l)) if e < 0.999 || l > 0.001 => {
+            let line = if l > 0.001 { format!(" lnSpcReduction=\"{}\"", (l * 1000.).round() as i64 * 100) } else { String::new() };
+            let _ = write!(x.0, "<a:normAutofit fontScale=\"{}\"{line}/>", (e * 1000.).round() as i64 * 100);
         }
-        Some(Wrap::Shrink(_)) => x.raw("<a:normAutofit/>"),
+        Some(Wrap::Shrink(..)) => x.raw("<a:normAutofit/>"),
         Some(Wrap::Shape) => x.raw("<a:spAutoFit/>"),
         Some(Wrap::Nothing) if !placeholder => x.raw("<a:noAutofit/>"),
         _ => {}
@@ -926,6 +991,9 @@ fn ppr(x: &mut Xml, tag: &str, p: &Paragraph, def: Option<&Char>, letters: Optio
     }
     if let Some(m) = p.margin_left {
         let _ = write!(a, " marL=\"{}\"", m.clamp(0, 51_206_400));
+    }
+    if let Some(m) = p.margin_right {
+        let _ = write!(a, " marR=\"{}\"", m.clamp(0, 51_206_400));
     }
     if let Some(s) = p.indent {
         let _ = write!(a, " indent=\"{}\"", s.clamp(-51_206_400, 51_206_400));
@@ -1046,15 +1114,22 @@ fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
     }
     let link = l.link.as_ref().zip(ctx).and_then(|(l, ctx)| super::links::to_pptx(l, ctx.slides, |k, t, e| ctx.rels.set(k, t, e)));
     let under = l.underline.and_then(|u| u.kind.and(u.color));
-    if l.color.is_none() && l.font.is_none() && link.is_none() && l.fill.is_none() && under.is_none() {
+    if l.color.is_none() && l.font.is_none() && link.is_none() && l.fill.is_none() && under.is_none() && l.outline != Some(true) && l.shadow != Some(true) && l.asian.is_none() && l.complex.is_none() {
         let _ = write!(x.0, "<{tag}{a}/>");
         return;
     }
     let _ = write!(x.0, "<{tag}{a}>");
-    if let Some(c) = &l.color {
-        x.raw("<a:solidFill>");
-        srgb(x, c);
-        x.raw("</a:solidFill>");
+    let hollow = l.outline == Some(true);
+    if hollow || l.color.is_some() {
+        x.raw(if hollow { "<a:ln w=\"9525\"><a:solidFill>" } else { "<a:solidFill>" });
+        match &l.color {
+            Some(c) => srgb(x, c),
+            None => x.raw("<a:schemeClr val=\"tx1\"/>"),
+        }
+        x.raw(if hollow { "</a:solidFill></a:ln><a:noFill/>" } else { "</a:solidFill>" });
+    }
+    if l.shadow == Some(true) {
+        x.raw("<a:effectLst><a:outerShdw blurRad=\"38100\" dist=\"38100\" dir=\"2700000\" algn=\"tl\"><a:srgbClr val=\"000000\"><a:alpha val=\"43000\"/></a:srgbClr></a:outerShdw></a:effectLst>");
     }
     if let Some(c) = l.fill {
         x.raw("<a:highlight>");
@@ -1066,9 +1141,10 @@ fn rpr(x: &mut Xml, tag: &str, l: &Char, ctx: Option<&mut Ctx>) {
         srgb(x, &Color::from_rgb(c));
         x.raw("</a:solidFill></a:uFill>");
     }
-    if let Some(f) = &l.font {
-        let f = super::dom::xml_escape(f);
-        let _ = write!(x.0, "<a:latin typeface=\"{f}\"/><a:ea typeface=\"{f}\"/><a:cs typeface=\"{f}\"/>");
+    for (k, own) in [("latin", None), ("ea", l.asian.as_ref()), ("cs", l.complex.as_ref())] {
+        if let Some(f) = own.or(l.font.as_ref()) {
+            let _ = write!(x.0, "<a:{k} typeface=\"{}\"/>", super::dom::xml_escape(f));
+        }
     }
     x.raw(&link.unwrap_or_default());
     let _ = write!(x.0, "</{tag}>");
@@ -1107,11 +1183,14 @@ fn paragraph(x: &mut Xml, p: &Paragraph, ctx: &mut Ctx) {
                 x.raw("</a:br>");
             }
             Run::Field(c, s, l) => {
+                let date;
                 let (kind, id) = match c {
                     Field::Number => ("slidenum", "{B6F15528-21DE-4FAA-801E-634DDDAF4B2B}"),
                     Field::Count => ("slidecount", "{5D2C7A56-0C5B-4B0C-8E43-7B1C5E0F9D21}"),
-                    Field::Date => ("datetime1", "{1D8BD707-D9CF-40AE-B4C6-C98DA3205C09}"),
-                    Field::Hour => ("datetime10", "{2A0A8A44-6E6B-4F7D-9C43-2B1E0E5E1A3B}"),
+                    Field::Date(n) | Field::Hour(n) => {
+                        date = format!("datetime{n}");
+                        (date.as_str(), if super::dates::is_time(*n) { "{2A0A8A44-6E6B-4F7D-9C43-2B1E0E5E1A3B}" } else { "{1D8BD707-D9CF-40AE-B4C6-C98DA3205C09}" })
+                    }
                     Field::PageName => ("slidename", "{3B360DDE-403A-4F61-87CB-A24DFB672976}"),
                     Field::File(k) => (FILE_PARTS[*k].0, "{6F7A00F0-ECDB-4B11-B633-F725D1D13621}"),
                     Field::Author => ("author", "{25C4D441-E854-42F5-BAD9-8E8D633D9C50}"),
@@ -1129,7 +1208,7 @@ fn paragraph(x: &mut Xml, p: &Paragraph, ctx: &mut Ctx) {
 }
 
 fn table(x: &mut Xml, t: &Table, ctx: &mut Ctx) {
-    let _ = write!(x.0, "<a:tbl><a:tblPr{}>{}</a:tblPr><a:tblGrid>", super::table_style::FLAGS.iter().zip(t.parts).filter(|f| f.1).map(|f| format!(" {}=\"1\"", f.0 .0)).collect::<String>(), t.style.as_ref().map(|s| format!("<a:tableStyleId>{}</a:tableStyleId>", super::dom::xml_escape(s))).unwrap_or_default());
+    let _ = write!(x.0, "<a:tbl><a:tblPr{}>{}</a:tblPr><a:tblGrid>", super::table_style::FLAGS.iter().zip(t.parts).filter(|f| f.1).map(|f| format!(" {}=\"1\"", f.0 .0)).collect::<String>(), format_args!("<a:tableStyleId>{}</a:tableStyleId>", super::dom::xml_escape(t.style.as_deref().unwrap_or(ooxml::table_styles::PLAIN))));
     // The cells say only what the style does not give.
     let style = t.style.as_ref().and_then(|s| super::table_style::definition(s, None));
     let ncols = t.cols.len();
@@ -1180,11 +1259,14 @@ fn table(x: &mut Xml, t: &Table, ctx: &mut Ctx) {
             }
             let _ = write!(x.0, "<a:tc{a}>");
             x.raw("<a:txBody>");
-            body_inner(x, &Body { margins: None, anchor: None, ..ce.body.clone() }, ctx, false, "a:bodyPr");
+            body_inner(x, &Body { margins: None, anchor: None, centered: false, vertical: false, ..ce.body.clone() }, ctx, false, "a:bodyPr");
             x.raw("</a:txBody>");
             let mut pa = String::new();
             if let Some([l, tt, rr, b]) = ce.body.margins {
                 let _ = write!(pa, " marL=\"{l}\" marR=\"{rr}\" marT=\"{tt}\" marB=\"{b}\"");
+            }
+            if ce.body.vertical {
+                let _ = write!(pa, " vert=\"{}\"", if ce.body.upwards { "vert270" } else { ce.body.way.unwrap_or("vert") });
             }
             match ce.body.anchor {
                 Some(TextAnchor::Medium) => pa += " anchor=\"ctr\"",

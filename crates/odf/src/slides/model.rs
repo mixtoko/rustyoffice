@@ -67,13 +67,74 @@ pub struct Gradient {
     pub center: (f32, f32),
 }
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+impl Gradient {
+    /// The part that falls on `part` of a straight one that goes across all of `all`.
+    pub fn section(&self, all: &Rect, part: &Rect) -> Gradient {
+        if self.radial || self.stops.len() < 2 {
+            return self.clone();
+        }
+        let (s, c) = (self.angle as f64).to_radians().sin_cos();
+        let length = |r: &Rect| (r.w as f64 * c).abs() + (r.h as f64 * s).abs();
+        let (long, own) = (length(all), length(part));
+        if long < 1. || own < 1. {
+            return self.clone();
+        }
+        let middle = |r: &Rect| (r.x as f64 + r.w as f64 / 2., r.y as f64 + r.h as f64 / 2.);
+        let (a, b) = (middle(all), middle(part));
+        let from = (0.5 + ((b.0 - a.0) * c + (b.1 - a.1) * s) / long - own / long / 2.) as f32;
+        let width = (own / long) as f32;
+        let at = |t: f32| -> Color {
+            let k = self.stops.iter().position(|p| p.0 >= t).unwrap_or(self.stops.len() - 1);
+            let (p, q) = (self.stops[k.saturating_sub(1)], self.stops[k]);
+            let f = if q.0 > p.0 { ((t - p.0) / (q.0 - p.0)).clamp(0., 1.) } else { 1. };
+            let mix = |n: u32| {
+                let (x, y) = ((p.1.rgb >> n & 0xFF) as f32, (q.1.rgb >> n & 0xFF) as f32);
+                ((x + (y - x) * f).round() as u32) << n
+            };
+            Color { rgb: mix(16) | mix(8) | mix(0), alpha: p.1.alpha + (q.1.alpha - p.1.alpha) * f }
+        };
+        let mut stops = vec![(0., at(from))];
+        stops.extend(self.stops.iter().map(|p| ((p.0 - from) / width, p.1)).filter(|p| p.0 > 0.001 && p.0 < 0.999));
+        stops.push((1., at(from + width)));
+        Gradient { stops, ..self.clone() }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum DashStyle {
+    #[default]
     Solid,
     Point,
     Dash,
     DashDot,
     LongDash,
+    /// Dots three widths apart; those of `Point` are one apart.
+    Dot,
+    LongDashDot,
+    LongDashDotDot,
+    ShortDash,
+    ShortDashDot,
+    ShortDashDotDot,
+}
+/// Each kind of dash: its name in PPTX, how many dots go after the dash, and how long the dash and
+/// the gaps are, in widths of the line.
+pub const DASHES: [(DashStyle, &str, u32, f64, f64); 10] = [
+    (DashStyle::Point, "sysDot", 0, 1., 1.),
+    (DashStyle::Dot, "dot", 0, 1., 3.),
+    (DashStyle::Dash, "dash", 0, 4., 3.),
+    (DashStyle::DashDot, "dashDot", 1, 4., 3.),
+    (DashStyle::LongDash, "lgDash", 0, 8., 3.),
+    (DashStyle::LongDashDot, "lgDashDot", 1, 8., 3.),
+    (DashStyle::LongDashDotDot, "lgDashDotDot", 2, 8., 3.),
+    (DashStyle::ShortDash, "sysDash", 0, 3., 1.),
+    (DashStyle::ShortDashDot, "sysDashDot", 1, 3., 1.),
+    (DashStyle::ShortDashDotDot, "sysDashDotDot", 2, 3., 1.),
+];
+
+/// The nearest kind to a dash `long` widths of the line, `dots` dots after it and gaps of `gap`.
+pub fn nearest_dash(dots: u32, long: f64, gap: f64) -> DashStyle {
+    let far = |d: &(DashStyle, &str, u32, f64, f64)| (d.2 as f64 - dots.min(2) as f64).abs() * 100. + (d.3 - long.min(12.)).abs() * 2. + (d.4 - gap.min(4.)).abs();
+    DASHES.iter().min_by(|a, b| far(a).total_cmp(&far(b))).map_or(DashStyle::Dash, |d| d.0)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -85,7 +146,7 @@ pub enum ArrowHead {
     Diamond,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Line {
     /// `None`: no line.
     pub color: Option<Color>,
@@ -93,7 +154,18 @@ pub struct Line {
     pub dash: DashStyle,
     pub begin: Option<ArrowHead>,
     pub end: Option<ArrowHead>,
+    /// How wide and how long each arrowhead is: -1 small, 0 medium, 1 large.
+    pub heads: [[i8; 2]; 2],
+    /// The ends of the line and the way its corners go, if said (`CAPS`, `JOINS`).
+    pub cap: Option<u8>,
+    pub join: Option<u8>,
 }
+/// LibreOffice counts a thinner line as this one to size its arrowheads.
+pub const MIN_HEADED: Emu = 25_200;
+/// Ends of a line, in PPTX and in ODF.
+pub const CAPS: [(&str, &str); 3] = [("flat", "butt"), ("rnd", "round"), ("sq", "square")];
+/// Corners of a line, with the same name in both.
+pub const JOINS: [&str; 3] = ["round", "bevel", "miter"];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Rect {
@@ -221,7 +293,8 @@ pub struct Shape {
     pub kind: Kind,
     pub fill: Option<Fill>,
     pub line: Option<Line>,
-    pub text: Option<Body>,
+    /// Apart, as `area`: most of the shapes of a large drawing have none.
+    pub text: Option<Box<Body>>,
     pub placeholder: Option<Bookmark>,
     /// Placeholder without content of its own: shows the master's prompt text.
     pub empty: bool,
@@ -239,10 +312,14 @@ pub struct Shape {
     pub look: super::look::Look,
     /// What a click on it does in the show (`links`).
     pub click: Option<String>,
+    /// Not shown, nor printed.
+    pub hidden: bool,
+    /// Where the text goes in an outline of its own: what is left on each side, from 0 to 1.
+    pub area: Option<Box<[f64; 4]>>,
 }
 impl Shape {
     pub fn fresh(kind: Kind) -> Shape {
-        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![], glue: vec![], clip: None, look: Default::default(), click: None }
+        Shape { name: String::new(), bbox: Rect::default(), kind, fill: None, line: None, text: None, placeholder: None, empty: false, description: None, id: None, link: None, extras: vec![], glue: vec![], clip: None, look: Default::default(), click: None, hidden: false, area: None }
     }
 }
 
@@ -256,15 +333,24 @@ pub enum TextAnchor {
 pub enum Wrap {
     Nothing,
     /// Font shrunk to fit (scale from 0 to 1, or 1 if unknown).
-    Shrink(f32),
+    Shrink(f32, f32),
     /// The shape grows with the text.
     Shape,
 }
+
+/// The ways of writing down of `a:bodyPr` that say more than to turn the text.
+pub const VERTICAL: [&str; 4] = ["eaVert", "wordArtVert", "wordArtVertRtl", "mongolianVert"];
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Body {
     pub paragraphs: Vec<Paragraph>,
     pub anchor: Option<TextAnchor>,
+    /// The text as a block goes in the middle, from side to side.
+    pub centered: bool,
+    /// The text stays level when its shape turns.
+    pub upright: bool,
+    /// Turned inside its shape, in degrees clockwise.
+    pub turn: f64,
     /// Left, top, right, bottom.
     pub margins: Option<[Emu; 4]>,
     pub fitting: Option<Wrap>,
@@ -275,6 +361,8 @@ pub struct Body {
     pub vertical: bool,
     /// Vertical and read upwards (`vert270`).
     pub upwards: bool,
+    /// Another way of being vertical, by its name in PPTX (`VERTICAL`): for ODF it is just that.
+    pub way: Option<&'static str>,
     /// How many columns it is in, and the gap between them.
     pub columns: Option<(u32, Emu)>,
     /// The text is bent (fontwork, WordArt); then the shape's fill and line are the letters'.
@@ -327,27 +415,31 @@ pub struct Under {
     pub color: Option<u32>,
 }
 /// Kinds of underline: PPTX, and style, type and width in ODF.
-pub const UNDERLINES: [(&str, &str, &str, &str); 6] = [
+pub const UNDERLINES: [(&str, &str, &str, &str); 17] = [
     ("sng", "solid", "single", "auto"),
     ("dbl", "solid", "double", "auto"),
     ("heavy", "solid", "single", "bold"),
     ("dotted", "dotted", "single", "auto"),
     ("dash", "dash", "single", "auto"),
     ("wavy", "wave", "single", "auto"),
+    ("dottedHeavy", "dotted", "single", "bold"),
+    ("dashHeavy", "dash", "single", "bold"),
+    ("dashLong", "long-dash", "single", "auto"),
+    ("dashLongHeavy", "long-dash", "single", "bold"),
+    ("dotDash", "dot-dash", "single", "auto"),
+    ("dotDashHeavy", "dot-dash", "single", "bold"),
+    ("dotDotDash", "dot-dot-dash", "single", "auto"),
+    ("dotDotDashHeavy", "dot-dot-dash", "single", "bold"),
+    ("wavyHeavy", "wave", "single", "bold"),
+    ("wavyDbl", "wave", "double", "auto"),
+    // Also `skip-white-space`.
+    ("words", "solid", "single", "auto"),
 ];
 impl Under {
     pub const SIMPLE: Under = Under { kind: Some("sng"), color: None };
-    /// The closest of the kinds there are.
+    /// Any other name is a simple one.
     pub fn named(s: &str) -> Option<&'static str> {
-        Some(match s {
-            "none" => return None,
-            "dbl" | "wavyDbl" => "dbl",
-            "heavy" => "heavy",
-            "dotted" | "dottedHeavy" => "dotted",
-            s if s.starts_with("dash") || s.starts_with("dot") => "dash",
-            s if s.starts_with("wavy") => "wavy",
-            _ => "sng",
-        })
+        (s != "none").then(|| UNDERLINES.iter().find(|u| u.0 == s).map_or("sng", |u| u.0))
     }
 }
 
@@ -372,6 +464,12 @@ pub struct Char {
     pub link: Option<String>,
     /// Only when it is not that of the presentation, once read.
     pub lang: Option<Lang>,
+    /// Only the outline of the letters is drawn, in their colour.
+    pub outline: Option<bool>,
+    pub shadow: Option<bool>,
+    /// The fonts of Asian and of complex scripts, if they are not the main one.
+    pub asian: Option<String>,
+    pub complex: Option<String>,
 }
 impl Char {
     /// Fills in what is missing from `o`.
@@ -379,7 +477,7 @@ impl Char {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
         }
-        c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang);
+        c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex);
     }
     /// Only what each of these letters says too: the others would inherit the rest.
     pub fn shared(mut self, runs: &[Run]) -> Char {
@@ -388,7 +486,7 @@ impl Char {
             macro_rules! c {
                 ($($k:ident),*) => {$( if c.$k.is_none() { self.$k = None; } )*};
             }
-            c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang);
+            c!(font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, link, lang, outline, shadow, asian, complex);
         }
         self
     }
@@ -399,8 +497,9 @@ pub enum Field {
     Number,
     /// How many slides there are.
     Count,
-    Date,
-    Hour,
+    /// Its format (`dates`).
+    Date(u8),
+    Hour(u8),
     /// The name of the slide.
     PageName,
     /// The name of the file: which part of it, in `FILE_PARTS`.
@@ -426,6 +525,7 @@ pub struct Paragraph {
     pub margin_left: Option<Emu>,
     /// First-line indent (negative to hang the bullet).
     pub indent: Option<Emu>,
+    pub margin_right: Option<Emu>,
     pub line_spacing: Option<Space>,
     pub before: Option<Space>,
     pub after: Option<Space>,
@@ -452,7 +552,7 @@ impl Paragraph {
         macro_rules! c {
             ($($k:ident),*) => {$( if self.$k.is_none() { self.$k = o.$k.clone(); } )*};
         }
-        c!(align, bullet, margin_left, indent, line_spacing, before, after, rtl, tabs);
+        c!(align, bullet, margin_left, indent, margin_right, line_spacing, before, after, rtl, tabs);
         self.end.overlay(&o.end);
     }
 }
@@ -519,6 +619,8 @@ pub struct Transition {
     pub attrs: Vec<(String, String)>,
     pub dur_ms: Option<u32>,
     pub auto_ms: Option<u32>,
+    /// A click does not go on to the next slide.
+    pub no_click: bool,
     /// The sound the slide comes in with, among the media, and its name.
     pub sound: Option<(usize, String)>,
 }
@@ -529,6 +631,8 @@ pub struct Slide {
     /// Its own size, when it is not that of the document (the pages of a drawing).
     pub size: Option<(Emu, Emu)>,
     pub name: Option<String>,
+    /// The name of the section that starts here.
+    pub section: Option<String>,
     pub background: Option<Fill>,
     pub shapes: Vec<Shape>,
     pub notes: Vec<Paragraph>,
@@ -646,11 +750,11 @@ pub fn shrink(f: &mut Shape, master_def: &Master) {
         macro_rules! q {
             ($o:expr, $b:expr, $($k:ident),*) => {$( if $o.$k.is_some() && $o.$k == $b.$k { $o.$k = None; } )*};
         }
-        q!(p, n, align, bullet, margin_left, indent, line_spacing, before, after);
-        q!(p.end, n.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base);
+        q!(p, n, align, bullet, margin_left, indent, margin_right, line_spacing, before, after);
+        q!(p.end, n.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, outline, shadow, asian, complex);
         for tr in &mut p.runs {
             let (Run::Text(_, l) | Run::Break(l) | Run::Field(_, _, l)) = tr;
-            q!(l, n.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base);
+            q!(l, n.end, font, size, bold, italic, underline, strike, caps, spacing, fill, color, base, outline, shadow, asian, complex);
         }
     }
 }
@@ -673,4 +777,10 @@ pub fn expand(f: &mut Shape, master_def: &Master) {
             l.overlay(&n.end);
         }
     }
+}
+/// A PDF can have hundreds of thousands of shapes: what few of them use goes apart.
+#[test]
+#[cfg(target_pointer_width = "64")]
+fn a_shape_takes_little() {
+    assert!(size_of::<Shape>() <= 640, "{}", size_of::<Shape>());
 }

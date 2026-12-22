@@ -1,0 +1,246 @@
+//! What each feature of a slide is in ODP, as LibreOffice reads it, and that it comes back.
+use super::drawing_tests::part;
+use super::tests::relayout;
+
+const RECT: &str = r#"<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>"#;
+const PLACE: &str = r#"<a:xfrm><a:off x="360000" y="360000"/><a:ext cx="3600000" cy="1800000"/></a:xfrm>"#;
+
+fn deck(shapes: &str) -> Vec<u8> {
+    let b = presentation::edit::Editor::blank().bytes().unwrap();
+    relayout(&b, &|n, x| {
+        if n != "ppt/slides/slide1.xml" {
+            return x;
+        }
+        let at = x.find("</p:spTree>").unwrap();
+        format!("{}{shapes}{}", &x[..at], &x[at..])
+    })
+}
+/// The slide in ODP (its content and its styles) and back in PPTX.
+fn both(shapes: &str) -> (String, String) {
+    let o = super::from_pptx(&deck(shapes)).unwrap().bytes;
+    let odp = part(&o, "content.xml") + &part(&o, "styles.xml");
+    (odp, part(&super::to_pptx(&o).unwrap().bytes, "ppt/slides/slide1.xml"))
+}
+fn shape(cnv: &str, pr: &str, body: &str, content: &str) -> String {
+    format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="7" name="S"{cnv}/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>{PLACE}{pr}</p:spPr><p:txBody><a:bodyPr{body}/><a:lstStyle/><a:p>{content}</a:p></p:txBody></p:sp>"#)
+}
+fn letters(rpr: &str) -> String {
+    shape("", RECT, "", &format!("<a:r>{rpr}<a:t>Words here</a:t></a:r>"))
+}
+/// Each of these is in the ODP and in the PPTX that comes back.
+fn kept(shapes: &str, odp: &[&str], pptx: &[&str]) {
+    let (o, p) = both(shapes);
+    for x in odp {
+        assert!(o.contains(x), "{x} not in the ODP: {o}");
+    }
+    for x in pptx {
+        assert!(p.contains(x), "{x} did not come back: {p}");
+    }
+}
+
+#[test]
+fn the_fill_of_a_group_is_that_of_its_shapes() {
+    let inside = shape("", &format!("{RECT}<a:grpFill/>"), "", "");
+    let g = format!(r#"<p:grpSp><p:nvGrpSpPr><p:cNvPr id="9" name="G"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="4000000" cy="4000000"/><a:chOff x="0" y="0"/><a:chExt cx="4000000" cy="4000000"/></a:xfrm><a:solidFill><a:srgbClr val="12AB34"/></a:solidFill></p:grpSpPr>{inside}</p:grpSp>"#);
+    kept(&g, &["draw:fill-color=\"#12ab34\""], &["<a:srgbClr val=\"12AB34\""]);
+}
+
+#[test]
+fn hidden_shapes_and_groups_stay_hidden() {
+    kept(&shape(r#" hidden="1""#, RECT, "", ""), &["draw:name=\"S\" drawooo:display=\"none\""], &["name=\"S\" hidden=\"1\""]);
+    let g = format!(r#"<p:grpSp><p:nvGrpSpPr><p:cNvPr id="9" name="G" hidden="1"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/>{}</p:grpSp>"#, shape("", RECT, "", ""));
+    // LibreOffice only looks at that of the shapes; coming back it is only the group's.
+    kept(&g, &["draw:name=\"G\" drawooo:display=\"none\"", "draw:name=\"S\" drawooo:display=\"none\""], &["name=\"G\" hidden=\"1\"", "name=\"S\"/>"]);
+}
+
+#[test]
+fn a_gradient_fades_stop_by_stop() {
+    let stop = |at: u32, c: &str, a: u32| format!(r#"<a:gs pos="{at}"><a:srgbClr val="{c}"><a:alpha val="{a}"/></a:srgbClr></a:gs>"#);
+    let f = |stops: String| format!(r#"{RECT}<a:gradFill><a:gsLst>{stops}</a:gsLst><a:lin ang="5400000" scaled="0"/></a:gradFill>"#);
+    let s = shape("", &f(stop(0, "FF0000", 100_000) + &stop(100_000, "0000FF", 20_000)), "", "");
+    kept(&s, &["draw:opacity-name=\"Transparencia1\"", "svg:stop-opacity=\"0.2\""], &["FF0000", "<a:srgbClr val=\"0000FF\"><a:alpha val=\"20000\"/>"]);
+    // The same all over: the plain attribute.
+    kept(&shape("", &f(stop(0, "FF0000", 50_000) + &stop(100_000, "0000FF", 50_000)), "", ""), &["draw:opacity=\"50%\""], &["<a:alpha val=\"50000\"/>"]);
+}
+
+#[test]
+fn letters_keep_what_they_look_like() {
+    kept(&letters(r#"<a:rPr><a:solidFill><a:srgbClr val="AA0000"><a:alpha val="40000"/></a:srgbClr></a:solidFill></a:rPr>"#), &["loext:opacity=\"40%\""], &["AA0000\"><a:alpha val=\"40000\"/>"]);
+    kept(&letters(r#"<a:rPr><a:ln w="9525"><a:solidFill><a:srgbClr val="AA0011"/></a:solidFill></a:ln><a:noFill/></a:rPr>"#), &["style:text-outline=\"true\"", "fo:color=\"#aa0011\""], &["<a:ln w=\"9525\"><a:solidFill><a:srgbClr val=\"AA0011\"/></a:solidFill></a:ln><a:noFill/>"]);
+    kept(&letters(r#"<a:rPr><a:effectLst><a:outerShdw blurRad="1" dist="1" dir="0"><a:srgbClr val="000000"/></a:outerShdw></a:effectLst></a:rPr>"#), &["fo:text-shadow=\"1pt 1pt\""], &["<a:outerShdw"]);
+    kept(&letters(r#"<a:rPr><a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="AA0022"/></a:gs><a:gs pos="100000"><a:srgbClr val="FFFFFF"/></a:gs></a:gsLst></a:gradFill></a:rPr>"#), &["fo:color=\"#aa0022\""], &["AA0022"]);
+    for u in ["words", "dottedHeavy", "dashLong", "dotDotDashHeavy", "wavyDbl", "wavyHeavy", "sng", "dbl", "heavy"] {
+        kept(&letters(&format!("<a:rPr u=\"{u}\"/>")), &[], &[&format!("u=\"{u}\"")]);
+    }
+}
+
+#[test]
+fn other_scripts_have_their_own_size() {
+    let s = shape("", RECT, "", r#"<a:r><a:rPr sz="3300" b="1"><a:latin typeface="Carlito"/><a:ea typeface="Noto Sans CJK JP"/></a:rPr><a:t>漢字</a:t></a:r>"#);
+    let (o, _) = both(&s);
+    for x in ["style:font-size-asian=\"33pt\"", "style:font-weight-asian=\"bold\"", "style:font-family-asian=\"'Noto Sans CJK JP'\"", "style:font-size-complex=\"33pt\""] {
+        assert!(o.contains(x), "{x}: {o}");
+    }
+    assert!(!both(&letters("<a:rPr sz=\"3300\"/>")).0.contains("size-asian"));
+}
+
+#[test]
+fn an_outline_with_formulas_and_its_text() {
+    let g = r#"<a:custGeom><a:avLst><a:gd name="a" fmla="val 25000"/></a:avLst><a:gdLst><a:gd name="x1" fmla="*/ w a 100000"/></a:gdLst><a:ahLst/><a:cxnLst/><a:rect l="x1" t="t" r="r" b="vc"/><a:pathLst><a:path><a:moveTo><a:pt x="x1" y="t"/></a:moveTo><a:lnTo><a:pt x="r" y="vc"/></a:lnTo><a:lnTo><a:pt x="x1" y="b"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom>"#;
+    let s = shape("", g, "", "<a:r><a:t>a</a:t></a:r>");
+    kept(&s, &["svg:viewBox=\"0 0 10000 5000\" draw:text-areas=\"2500 0 10000 2500\"", "M 2500 0 L 10000 2500 L 2500 5000"], &["fmla=\"*/ w 25000 100000\"", "fmla=\"*/ h 50000 100000\"", "l=\"wa\" t=\"ha\" r=\"we\" b=\"he\""]);
+}
+
+#[test]
+fn lines_with_their_ends_and_dashes() {
+    let line = |x: &str| shape("", &format!(r#"{RECT}<a:ln w="38100" cap="rnd"><a:solidFill><a:srgbClr val="010203"/></a:solidFill>{x}</a:ln>"#), "", "");
+    for d in super::model::DASHES {
+        kept(&line(&format!("<a:prstDash val=\"{}\"/>", d.1)), &[], &[&format!("<a:prstDash val=\"{}\"/>", d.1)]);
+    }
+    kept(&line(r#"<a:bevel/><a:headEnd type="triangle" w="sm" len="sm"/><a:tailEnd type="triangle" w="lg" len="lg"/>"#), &["svg:stroke-linecap=\"round\"", "draw:stroke-linejoin=\"bevel\""], &["cap=\"rnd\"", "<a:bevel/>", "<a:headEnd type=\"triangle\" w=\"sm\" len=\"sm\"/>", "<a:tailEnd type=\"triangle\" w=\"lg\" len=\"lg\"/>"]);
+    kept(&line(r#"<a:custDash><a:ds d="300000" sp="100000"/><a:ds d="100000" sp="100000"/></a:custDash>"#), &[], &["sysDashDot"]);
+}
+
+#[test]
+fn cells_with_borders_and_turned_text() {
+    let b = r#"<a:lnL w="19050"><a:solidFill><a:srgbClr val="C00000"/></a:solidFill><a:prstDash val="dash"/></a:lnL>"#;
+    let t = format!(r#"<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="4" name="T"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="0" y="0"/><a:ext cx="3600000" cy="7200000"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr/><a:tblGrid><a:gridCol w="3600000"/></a:tblGrid><a:tr h="720000"><a:tc><a:txBody><a:bodyPr/><a:p><a:r><a:t>a</a:t></a:r></a:p></a:txBody><a:tcPr vert="vert270">{b}</a:tcPr></a:tc></a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>"#);
+    // The frame is as tall as its rows: LibreOffice would stretch them.
+    kept(&t, &["fo:border-left=\"0.75pt dashed #c00000\"", "style:rotation-angle=\"90\"", "svg:height=\"2cm\""], &["vert=\"vert270\"", "<a:prstDash val=\"dash\"/>", "{2D5ABB26-0587-4C30-8999-92F81FD0307C}"]);
+    let d = t.replace("lnL", "lnTlToBr");
+    assert!(super::from_pptx(&deck(&d)).unwrap().warnings.iter().any(|w| w.contains("diagonales")));
+    assert!(super::from_pptx(&deck(&t)).unwrap().warnings.is_empty());
+    // Before, the width was written as it is: those files do not get thicker lines.
+    let odp = super::from_pptx(&deck(&t)).unwrap().bytes;
+    let old = relayout(&odp, &|n, x| if n == "meta.xml" { x.replace(&format!("RustyOffice/{}<", env!("CARGO_PKG_VERSION")), "RustyOffice<") } else { x });
+    let width = |b: &[u8]| part(&super::to_pptx(b).unwrap().bytes, "ppt/slides/slide1.xml").split("<a:lnL w=\"").nth(1).unwrap().split('"').next().unwrap().to_string();
+    assert_eq!((width(&odp), width(&old)), ("19050".into(), "9525".into()));
+}
+/// Thousands of gradients, all different, in one slide.
+#[test]
+fn many_gradients() {
+    let one = |k: u32| shape("", &format!(r#"{RECT}<a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="{k:06X}"/></a:gs><a:gs pos="100000"><a:srgbClr val="0000FF"><a:alpha val="20000"/></a:srgbClr></a:gs></a:gsLst><a:lin ang="{}" scaled="0"/></a:gradFill>"#, k * 100), "", "");
+    let b = deck(&(1..=20_000).map(one).collect::<String>());
+    let t = testdir::CpuTimer::start();
+    let x = part(&super::from_pptx(&b).unwrap().bytes, "styles.xml");
+    assert!(t.elapsed().as_secs() < 20, "{:?}", t.elapsed());
+    assert!(x.contains("draw:name=\"Degradado20000\""));
+}
+
+#[test]
+fn paragraphs_and_boxes() {
+    kept(&shape("", RECT, "", r#"<a:pPr marR="720000"/><a:r><a:t>a</a:t></a:r>"#), &["fo:margin-right=\"2cm\""], &["marR=\"720000\""]);
+    kept(&shape("", &format!("{RECT}<a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill>"), r#" rot="2700000" anchorCtr="1""#, "<a:r><a:t>a</a:t></a:r>"), &["draw:text-rotate-angle=\"-45\"", "draw:textarea-horizontal-align=\"center\""], &["rot=\"2700000\"", "anchorCtr=\"1\""]);
+    let turned = shape("", &format!("{RECT}<a:solidFill><a:srgbClr val=\"000000\"/></a:solidFill>"), r#" upright="1""#, "<a:r><a:t>a</a:t></a:r>").replace("<a:xfrm>", "<a:xfrm rot=\"5400000\">");
+    kept(&shape("", RECT, r#" vert="wordArtVert""#, "<a:r><a:t>a</a:t></a:r>"), &["style:writing-mode=\"tb-rl\""], &["vert=\"wordArtVert\""]);
+    kept(&turned, &["draw:text-rotate-angle=\"90\""], &["upright=\"1\""]);
+}
+
+#[test]
+fn a_master_says_what_powerpoint_takes_for_granted() {
+    let o = super::from_pptx(&deck("")).unwrap().bytes;
+    let x = part(&o, "styles.xml");
+    let title = &x[x.find("-title\" style:display-name").unwrap()..];
+    let title = &title[..title.find("</style:style>").unwrap()];
+    assert!(title.contains("fo:padding-left=\"0.254cm\"") && title.contains("fo:font-family"), "{title}");
+}
+
+#[test]
+fn the_space_around_the_text_that_no_style_says() {
+    let ns = r#"xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0""#;
+    let d = |own: &str| format!(r#"<office:document {ns} office:mimetype="application/vnd.oasis.opendocument.presentation"><office:styles><style:style style:name="p" style:family="graphic"><style:graphic-properties fo:padding-top="1cm" fo:padding-left="1cm"/></style:style><style:style style:name="q" style:family="graphic"/></office:styles><office:automatic-styles><style:style style:name="g" style:family="graphic"{own}</style:style></office:automatic-styles><office:master-styles/><office:body><office:presentation><draw:page><draw:rect draw:style-name="g" svg:x="1cm" svg:y="1cm" svg:width="9cm" svg:height="9cm"><text:p>a</text:p></draw:rect></draw:page></office:presentation></office:body></office:document>"#);
+    let read = |x: String| part(&super::to_pptx(x.as_bytes()).unwrap().bytes, "ppt/slides/slide1.xml");
+    let slide = |own: &str| read(d(own));
+    assert!(slide(r#" style:parent-style-name="q">"#).contains("lIns=\"0\" tIns=\"0\" rIns=\"0\" bIns=\"0\""));
+    // With no named style it has the standard one: that of the file, or that of LibreOffice.
+    assert!(slide(">").contains("lIns=\"90000\" tIns=\"45000\" rIns=\"90000\" bIns=\"45000\""));
+    assert!(read(d(">").replace("style:name=\"p\"", "style:name=\"standard\"")).contains("lIns=\"360000\" tIns=\"360000\" rIns=\"0\" bIns=\"0\""));
+    // One side here and the others where they are said.
+    assert!(slide(r#" style:parent-style-name="p"><style:graphic-properties fo:padding-left="0.5cm"/>"#).contains("lIns=\"180000\" tIns=\"360000\" rIns=\"0\" bIns=\"0\""));
+}
+
+#[test]
+fn dates_and_times_keep_their_format() {
+    let f = |n: u8| letters("").replace("<a:r><a:t>Words here</a:t></a:r>", &format!("<a:fld id=\"{{1D8BD707-D9CF-40AE-B4C6-C98DA3205C09}}\" type=\"datetime{n}\"><a:t>now</a:t></a:fld>"));
+    kept(&f(3), &["<text:date style:data-style-name=\"Fecha3\"", "<number:date-style style:name=\"Fecha3\"><number:day/><number:text> </number:text><number:month number:style=\"long\" number:textual=\"true\"/>"], &["type=\"datetime3\""]);
+    kept(&f(13), &["<text:time style:data-style-name=\"Hora13\"", "<number:am-pm/>"], &["type=\"datetime13\""]);
+}
+
+/// A presentation of three slides with sections and a slide that only goes on by itself.
+#[test]
+fn sections_and_how_a_slide_goes_on() {
+    let mut e = presentation::edit::Editor::blank();
+    e.new_slide(Some(0), 0).unwrap();
+    e.new_slide(Some(1), 0).unwrap();
+    let b = e.bytes().unwrap();
+    let ids: Vec<String> = part(&b, "ppt/presentation.xml").split("<p:sldId ").skip(1).map(|x| x.split('"').nth(1).unwrap().to_string()).collect();
+    let b = relayout(&b, &|n, x| match n {
+        "ppt/presentation.xml" => {
+            let l = |k: usize| format!("<p14:sldId id=\"{}\"/>", ids[k]);
+            let s = format!("<p:ext uri=\"{{521415D9-36F7-43E2-AB2F-B90AF26B5E84}}\"><p14:sectionLst xmlns:p14=\"http://schemas.microsoft.com/office/powerpoint/2010/main\"><p14:section name=\"One &amp; two\" id=\"{{A}}\"><p14:sldIdLst>{}{}</p14:sldIdLst></p14:section><p14:section name=\"Last\" id=\"{{B}}\"><p14:sldIdLst>{}</p14:sldIdLst></p14:section></p14:sectionLst></p:ext>", l(0), l(1), l(2));
+            if x.contains("</p:extLst>") { x.replacen("</p:extLst>", &(s + "</p:extLst>"), 1) } else { x.replacen("</p:presentation>", &format!("<p:extLst>{s}</p:extLst></p:presentation>"), 1) }
+        }
+        "ppt/slides/slide1.xml" => x.replacen("</p:sld>", "<p:transition advClick=\"0\" advTm=\"2000\"><p:vortex/></p:transition></p:sld>", 1),
+        _ => x,
+    });
+    let o = super::from_pptx(&b).unwrap();
+    assert!(o.warnings.iter().any(|w| w.contains("transiciones")), "{:?}", o.warnings);
+    let back = super::to_pptx(&o.bytes).unwrap().bytes;
+    let p = part(&back, "ppt/presentation.xml");
+    assert!(p.contains("<p14:section name=\"One &amp; two\"") && p.contains("<p14:sldId id=\"256\"/><p14:sldId id=\"257\"/></p14:sldIdLst></p14:section><p14:section name=\"Last\""), "{p}");
+    assert!(part(&back, "ppt/slides/slide1.xml").contains("advClick=\"0\" advTm=\"2000\""));
+}
+
+fn connector(prst: &str, at: &str, adjust: &str, ends: &str) -> String {
+    format!(r#"<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="20" name="C"/><p:cNvCxnSpPr>{ends}</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr><a:xfrm{at}><a:off x="4000000" y="2000000"/><a:ext cx="2000000" cy="1000000"/></a:xfrm><a:prstGeom prst="{prst}"><a:avLst>{adjust}</a:avLst></a:prstGeom><a:ln w="12700"/></p:spPr></p:cxnSp>"#)
+}
+
+#[test]
+fn connectors_keep_their_way() {
+    let g = |n: u32, v: i32| format!("<a:gd name=\"adj{n}\" fmla=\"val {v}\"/>");
+    for (prst, at, adjust) in [("bentConnector2", "", String::new()), ("bentConnector4", " rot=\"5400000\" flipV=\"1\"", g(1, 20000) + &g(2, 130000)), ("bentConnector5", " flipH=\"1\"", g(1, -20000) + &g(2, 40000) + &g(3, 120000)), ("curvedConnector4", " rot=\"16200000\"", g(1, 10) + &g(2, 20)), ("bentConnector3", " rot=\"10800000\"", g(1, 30000))] {
+        let (o, p) = both(&connector(prst, at, &adjust, ""));
+        assert!(o.contains(&format!("ro:route=\"{prst} ")), "{o}");
+        let c = &p[p.find("<p:cxnSp>").unwrap()..];
+        assert!(c.contains(&format!("<a:xfrm{at}>")) && c.contains(&format!("prst=\"{prst}\"")) && c.contains("x=\"4000") | c.contains("x=\"3999") && c.contains("<a:ext cx=\"200") | c.contains("<a:ext cx=\"199"), "{c}");
+        for a in adjust.split("/>").filter(|a| !a.is_empty()) {
+            assert!(c.contains(a), "{a}: {c}");
+        }
+    }
+    assert!(!both(&connector("bentConnector3", "", "", "")).0.contains("ro:route"));
+}
+
+#[test]
+fn connectors_join_a_round_shape_where_they_did() {
+    let round = shape("", r#"<a:prstGeom prst="ellipse"><a:avLst/></a:prstGeom>"#, "", "");
+    let to = |k: u32| round.clone() + &connector("straightConnector1", "", "", &format!("<a:stCxn id=\"7\" idx=\"{k}\"/>"));
+    // Down: 4 of 8 there, 2 of 4 in ODF.
+    kept(&to(4), &["draw:start-glue-point=\"2\""], &["idx=\"4\""]);
+    kept(&to(6), &["draw:start-glue-point=\"1\""], &["idx=\"6\""]);
+    // Between two sides it is a point of the shape.
+    kept(&to(5), &["draw:start-glue-point=\"4\"", "<draw:glue-point draw:id=\"4\" svg:x=\"3.536cm\" svg:y=\"3.536cm\"/>"], &["idx=\"5\""]);
+}
+
+#[test]
+fn a_group_gradient_goes_across_its_shapes() {
+    let half = |x: u32| format!(r#"<p:sp><p:nvSpPr><p:cNvPr id="{0}" name="H"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="{x}" y="0"/><a:ext cx="1000000" cy="1000000"/></a:xfrm>{RECT}<a:grpFill/></p:spPr></p:sp>"#, x / 1000 + 5);
+    let g = format!(r#"<p:grpSp><p:nvGrpSpPr><p:cNvPr id="4" name="G"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2000000" cy="1000000"/><a:chOff x="0" y="0"/><a:chExt cx="2000000" cy="1000000"/></a:xfrm><a:gradFill><a:gsLst><a:gs pos="0"><a:srgbClr val="000000"/></a:gs><a:gs pos="100000"><a:srgbClr val="FEFEFE"/></a:gs></a:gsLst><a:lin ang="0" scaled="0"/></a:gradFill></p:grpSpPr>{}{}</p:grpSp>"#, half(0), half(1_000_000));
+    let (_, p) = both(&g);
+    let stops: Vec<&str> = p.split("<a:gs pos=").skip(1).map(|x| x.split("val=\"").nth(1).unwrap().get(..6).unwrap()).collect();
+    assert_eq!(stops, ["000000", "7F7F7F", "7F7F7F", "FEFEFE"]);
+}
+
+#[test]
+fn effects_go_and_what_does_not_is_said() {
+    let of = |e: &str| shape("", &format!("{RECT}<a:effectLst>{e}</a:effectLst>"), "", "");
+    let glow = "<a:glow rad=\"144000\"><a:srgbClr val=\"C00000\"><a:alpha val=\"60000\"/></a:srgbClr></a:glow>";
+    kept(&of(&format!("{glow}<a:softEdge rad=\"72000\"/>")), &["loext:glow-radius=\"0.400cm\" loext:glow-color=\"#c00000\" loext:glow-transparency=\"40%\"", "loext:softedge-radius=\"0.200cm\""], &[glow, "<a:softEdge rad=\"72000\"/>"]);
+    let warned = |e: &str| super::from_pptx(&deck(&of(e))).unwrap().warnings.iter().filter(|w| w.contains("efectos")).count();
+    assert_eq!((warned(glow), warned("<a:reflection/>")), (0, 1));
+}
+
+#[test]
+fn text_made_to_fit_keeps_its_scale() {
+    let s = shape("", RECT, "", "<a:r><a:t>a</a:t></a:r>").replace("<a:bodyPr/>", "<a:bodyPr><a:normAutofit fontScale=\"70000\" lnSpcReduction=\"20000\"/></a:bodyPr>");
+    kept(&s, &["ro:font-scale=\"70\" ro:line-reduction=\"20\""], &["<a:normAutofit fontScale=\"70000\" lnSpcReduction=\"20000\"/>"]);
+}

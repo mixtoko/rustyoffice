@@ -1,7 +1,7 @@
 //! The label of a connector. PresentationML has no text in `p:cxnSp`, so a connector that is
 //! written on turns into a shape with the outline of a connector, and what its ends are glued to
 //! goes in our extension of the shape (`ends`), as `shape:site,shape:site`.
-use super::stroke::{connector, xf_of};
+use super::stroke::{cnv, connector, xf_of};
 use super::*;
 
 /// Whether an element is a connector, with a label or without.
@@ -19,21 +19,36 @@ pub(super) fn ends(s: &str) -> [Option<(u32, u8)>; 2] {
 fn ends_text(v: [Option<(u32, u8)>; 2]) -> String {
     v.map(|e| e.map_or(String::new(), |(id, k)| format!("{id}:{k}"))).join(",")
 }
-/// The ends of a connector as the file has them.
-pub(super) fn glued(e: &Elem) -> [Option<(u32, u8)>; 2] {
+/// The shapes whose connection sites are not just the middle of their sides, by their number.
+pub(super) type Sites = std::collections::HashMap<u32, &'static [(f64, f64)]>;
+pub(super) fn sites_of(root: &Elem) -> Sites {
+    let mut m = Sites::new();
+    root.walk(&mut |e| {
+        if e.is("sp") {
+            let s = e.child("spPr").and_then(|p| p.child("prstGeom")).and_then(|g| g.attr("prst")).and_then(|p| ooxml::shapes::sites(&p));
+            if let (Some(s), Some(id)) = (s, cnv(e)) {
+                m.insert(id, s);
+            }
+        }
+    });
+    m
+}
+/// The ends of a connector as the file has them, with the side of each shape.
+pub(super) fn glued(e: &Elem, sites: &Sites) -> [Option<(u32, u8)>; 2] {
     if !e.is("cxnSp") {
         return glue::attr(e, "ends").map_or([None; 2], |s| ends(&s));
     }
     let c = e.child("nvCxnSpPr").and_then(|n| n.child("cNvCxnSpPr"));
     ["stCxn", "endCxn"].map(|k| {
         let u = c?.child(k)?;
-        // Other sites of other shapes are taken as a side.
-        Some((u.attr("id")?.parse().ok()?, u.attr("idx").and_then(|i| i.parse::<u8>().ok()).unwrap_or(0) % 4))
+        let id = u.attr("id")?.parse().ok()?;
+        let idx = u.attr("idx").and_then(|i| i.parse::<u8>().ok()).unwrap_or(0);
+        Some((id, sites.get(&id).map_or(idx % 4, |s| ooxml::shapes::side_of_site(s, idx as usize))))
     })
 }
 /// Glues the ends of a connector, or lets them go.
-pub(super) fn glue_ends(a: &mut Tree, f: &mut Elem, v: [Option<(u32, u8)>; 2], pa: &str, pp: &str) {
-    if v == glued(f) {
+pub(super) fn glue_ends(a: &mut Tree, f: &mut Elem, v: [Option<(u32, u8)>; 2], sites: &Sites, pa: &str, pp: &str) {
+    if v == glued(f, sites) {
         return;
     }
     if !f.is("cxnSp") {
@@ -57,7 +72,7 @@ pub(super) fn glue_ends(a: &mut Tree, f: &mut Elem, v: [Option<(u32, u8)>; 2], p
         if let Some((id, idx)) = u {
             let mut el = a.new(&format!("{pa}:{k}"));
             el.set_attr("id", &id.to_string());
-            el.set_attr("idx", &idx.to_string());
+            el.set_attr("idx", &sites.get(&id).map_or(idx as usize, |s| ooxml::shapes::site_of_side(s, idx)).to_string());
             insert(c, el, &["cxnSpLocks", "stCxn", "endCxn", "extLst"]);
         }
     }
@@ -79,13 +94,14 @@ pub(super) fn to_shape(s: &mut Elem) {
 pub(super) fn write_on(x: &mut Tree, shape: u32, pa: &str) -> R<()> {
     let pp = x.root.prefix().to_string();
     let mut f = Editor::shape_mut(x, shape)?.clone();
-    let v = glued(&f);
+    let sites = sites_of(&x.root);
+    let v = glued(&f, &sites);
     to_shape(&mut f);
     // A plain line has no label anywhere else.
     if connector::preset_of(&f).as_deref() == Some("line") {
         connector::set_preset(&mut f, "straightConnector1");
     }
-    glue_ends(x, &mut f, v, pa, &pp);
+    glue_ends(x, &mut f, v, &sites, pa, &pp);
     *Editor::shape_mut(x, shape)? = f;
     Ok(())
 }

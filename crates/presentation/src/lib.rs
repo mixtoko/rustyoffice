@@ -460,8 +460,17 @@ pub(crate) struct Slide<'a, 'b> {
     pub shapes: Vec<ShapeView>,
     last: Option<(TextPos, Option<TextView>, Vec<Command>)>,
     look: Look,
+    /// The fill of the group being drawn, for the shapes that take it (`a:grpFill`): it spans
+    /// the whole box of the group.
+    group_fill: Option<GroupFill>,
     /// Cells of the last table drawn while editing.
     pub(crate) cells: Vec<CellView>,
+}
+
+struct GroupFill {
+    node: Node,
+    rels: Arc<Relationships>,
+    bbox: [f32; 4],
 }
 
 /// Where a shape goes.
@@ -534,6 +543,12 @@ impl Slide<'_, '_> {
     fn single_fill(&mut self, f: &Node, ph: Option<Color>, [x, y, w, h]: [f32; 4], rels: &Relationships) -> Option<Option<Paint>> {
         Some(match &*f.name {
             "noFill" => None,
+            "grpFill" => {
+                let g = self.group_fill.take()?;
+                let p = self.single_fill(&g.node, ph, g.bbox, &g.rels).flatten();
+                self.group_fill = Some(g);
+                p
+            }
             "solidFill" => self.theme.color_alpha(f, ph).map(|(c, a)| Paint::Solid(c, a as f32)),
             "gradFill" => {
                 let mut v: Vec<GradientStop> = f.child("gsLst").into_iter().flat_map(|l| l.all_items("gs")).take(100).filter_map(|g| {
@@ -722,10 +737,18 @@ impl Slide<'_, '_> {
                     let (ox, oy) = para("chOff", "x", "y", (0., 0.));
                     let (cw, ch) = para("chExt", "cx", "cy", (g.w, g.h));
                     let p = Step { ox, oy, ex: if cw > 0. { (g.w / cw).min(1e4) } else { 1. }, ey: if ch > 0. { (g.h / ch).min(1e4) } else { 1. }, x: g.x, y: g.y };
-                    // A group's fill is given to its shapes with `grpFill`; it is rare and let through.
+                    // One that takes that of its own group leaves the outer one as it was.
+                    let fill = s.child("grpSpPr").and_then(|p| p.children.iter().find(|c| matches!(&*c.name, "noFill" | "solidFill" | "gradFill" | "blipFill" | "pattFill" | "grpFill")));
+                    let outer = fill.is_none_or(|f| !f.is("grpFill")).then(|| {
+                        let own = fill.map(|f| GroupFill { node: f.clone(), rels: rels.clone(), bbox: [g.x, g.y, g.w, g.h] });
+                        std::mem::replace(&mut self.group_fill, own)
+                    });
                     let mut d = Batch::default();
                     let recorded = self.shapes.len();
                     self.tree(s, rels, p, bookmarks, depth + 1, &mut d);
+                    if let Some(f) = outer {
+                        self.group_fill = f;
+                    }
                     if g.fh || g.fv {
                         mirror(&mut d, g);
                     }
@@ -769,6 +792,7 @@ impl Slide<'_, '_> {
         let Some(g) = sp.iter().find_map(|p| position(p.child("xfrm")?)) else { return };
         let g = step.carries(g);
         let bbox = [g.x, g.y, g.w, g.h];
+        let g_size = (g.w, g.h);
         // Outline.
         let geo = sp.iter().find_map(|p| p.children.iter().find(|h| matches!(&*h.name, "prstGeom" | "custGeom")));
         let mut v: Vec<GeomPath> = match geo {
@@ -834,7 +858,8 @@ impl Slide<'_, '_> {
         if let Some(q) = shadow.filter(|_| fill.is_some() || stroke.is_some()) {
             q.draw(&v, fill.is_some(), stroke, g.rotation, &mut d.cmds);
         }
-        let pattern = sp.first().and_then(|p| p.child("pattFill")).and_then(|f| hatch::of_pattern(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, s));
+        let of_group = sp.first().and_then(|p| p.child("grpFill")).and(self.group_fill.as_ref()).map(|g| &g.node).filter(|n| n.is("pattFill"));
+        let pattern = sp.first().and_then(|p| p.child("pattFill")).or(of_group).and_then(|f| hatch::of_pattern(f.attr("prst")?, self.theme.color_alpha(f.child("fgClr")?, None)?.0, s));
         if self.m.edit {
             let picture = s.child("blipFill").or_else(|| sp.first()?.child("blipFill"));
             self.look = Look {
@@ -931,7 +956,10 @@ impl Slide<'_, '_> {
                     let t = step.carries(t);
                     [t.x, t.y, t.w, t.h]
                 }
-                None => text_box(geo.and_then(|g| g.attr("prst")).unwrap_or("rect"), bbox),
+                None => match geo.filter(|g| g.is("custGeom")).and_then(|g| geometry::custom_text_area(g, g_size.0, g_size.1)) {
+                    Some([l, t, r, b]) => [bbox[0] + l, bbox[1] + t, r - l, b - t],
+                    None => text_box(geo.and_then(|g| g.attr("prst")).unwrap_or("rect"), bbox),
+                },
             };
             if let Some(Paint::Solid(c, _)) = fill {
                 self.background = c;
@@ -1353,7 +1381,7 @@ fn single(m: &mut Engine, p: &Arc<Part>, number: i64, page_idx: &mut Page) -> Ve
     let (is_master, layout, master, theme, theme_color) = surroundings(m, p);
     let blank = theme_color.colors[1];
     m.slide = Some(p.clone());
-    let mut l = Slide { m, theme: theme_color, styles: theme, master: master.clone(), layout: layout.clone(), rels: p.rels.clone(), number, background: blank, shapes: vec![], last: None, look: Look::default(), cells: vec![] };
+    let mut l = Slide { m, theme: theme_color, styles: theme, master: master.clone(), layout: layout.clone(), rels: p.rels.clone(), number, background: blank, shapes: vec![], last: None, look: Look::default(), group_fill: None, cells: vec![] };
     let mut o = Batch::default();
     let bbox = [0., 0., page_idx.width, page_idx.height];
     // Background: that of the slide, the layout or the master.
@@ -1461,6 +1489,42 @@ mod tile_tests {
         let tiles = commands("lgCheck").iter().filter(|c| matches!(c, Command::Figure(f) if matches!(f.fill, Some(Paint::Image { .. })))).count();
         assert!(tiles > 100, "{tiles}");
         assert!(commands("ltUpDiag").len() > commands("solid").len());
+    }
+    fn drawn(shapes: &str) -> (Vec<Command>, Vec<ShapeView>) {
+        let mut q = template::fresh();
+        let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+        q.set("ppt/slides/slide1.xml", x.replacen("</p:spTree>", &format!("{shapes}</p:spTree>"), 1).into_bytes());
+        let (p, v) = edit::Editor::from_package(q).unwrap().draw(0, &mut Fonts::default()).unwrap();
+        (p.commands.clone(), v.clone())
+    }
+    /// A shape of 200 x 100 points at `x`.
+    fn figure(id: u32, x: u32, pr: &str, text: &str) -> String {
+        format!("<p:sp><p:nvSpPr><p:cNvPr id=\"{id}\" name=\"F{id}\"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"{}\" y=\"0\"/><a:ext cx=\"2540000\" cy=\"1270000\"/></a:xfrm>{pr}</p:spPr><p:txBody><a:bodyPr/><a:lstStyle/>{text}</p:txBody></p:sp>", x * 12_700)
+    }
+
+    #[test]
+    fn a_group_gradient_spans_the_group() {
+        let half = |id, x| figure(id, x, "<a:prstGeom prst=\"rect\"/><a:grpFill/>", "<a:p/>");
+        let group = |fill: &str| format!("<p:grpSp><p:nvGrpSpPr><p:cNvPr id=\"90\" name=\"G\"/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"5080000\" cy=\"1270000\"/><a:chOff x=\"0\" y=\"0\"/><a:chExt cx=\"5080000\" cy=\"1270000\"/></a:xfrm>{fill}</p:grpSpPr>{}{}</p:grpSp>", half(91, 0), half(92, 200));
+        let paints = |x: &str| drawn(x).0.into_iter().filter_map(|c| if let Command::Figure(f) = c { f.fill } else { None }).collect::<Vec<_>>();
+        let v = paints(&group("<a:gradFill><a:gsLst><a:gs pos=\"0\"><a:srgbClr val=\"FF0000\"/></a:gs><a:gs pos=\"100000\"><a:srgbClr val=\"0000FF\"/></a:gs></a:gsLst><a:lin ang=\"0\" scaled=\"0\"/></a:gradFill>"));
+        let ends: Vec<(f32, f32)> = v.iter().filter_map(|p| if let Paint::Linear { a, b, .. } = p { Some((a.0, b.0)) } else { None }).collect();
+        assert!(ends.len() == 2 && ends.iter().all(|e| e.0.abs() < 0.1 && (e.1 - 400.).abs() < 0.1), "{ends:?}");
+        // Without a fill in the group, they have none.
+        assert!(!paints(&group("")).iter().any(|p| matches!(p, Paint::Linear { .. })));
+    }
+
+    #[test]
+    fn formulas_text_area_and_right_margin() {
+        let geometry = "<a:custGeom><a:avLst/><a:gdLst><a:gd name=\"m\" fmla=\"*/ w 1 2\"/></a:gdLst><a:ahLst/><a:cxnLst/><a:rect l=\"m\" t=\"t\" r=\"r\" b=\"vc\"/><a:pathLst><a:path><a:moveTo><a:pt x=\"m\" y=\"t\"/></a:moveTo><a:lnTo><a:pt x=\"r\" y=\"b\"/></a:lnTo><a:lnTo><a:pt x=\"l\" y=\"b\"/></a:lnTo><a:close/></a:path></a:pathLst></a:custGeom><a:solidFill><a:srgbClr val=\"00FF00\"/></a:solidFill>";
+        let (c, v) = drawn(&figure(91, 0, geometry, "<a:p><a:r><a:t>a</a:t></a:r></a:p>"));
+        let top = c.iter().find_map(|c| if let Command::Figure(f) = c { f.contours.first().map(|c| c.0[0]) } else { None }).unwrap();
+        assert!((top.0 - 100.).abs() < 0.1 && top.1.abs() < 0.1, "{top:?}");
+        let area = v.last().unwrap().text.as_ref().unwrap().bbox;
+        assert!(area[0] >= 100. && area[2] <= 100. && area[3] <= 50., "{area:?}");
+        // The margin makes the lines shorter: more of them.
+        let height = |m: u32| drawn(&figure(91, 0, "<a:prstGeom prst=\"rect\"/>", &format!("<a:p><a:pPr marR=\"{m}\"/><a:r><a:t>some words that fit in two lines or so</a:t></a:r></a:p>"))).1.last().unwrap().text.as_ref().unwrap().height;
+        assert!(height(1_270_000) > height(0) * 1.4);
     }
     #[test]
     fn a_tiled_picture_covers_the_shape() {

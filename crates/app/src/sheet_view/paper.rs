@@ -106,6 +106,10 @@ impl SheetView {
             let ((_, x), (_, y)) = (ends(o.anchor, h, false), ends(o.anchor, h, true));
             until(h.height.index((y - 1.).max(0.), MAX_ROWS), h.width.index((x - 1.).max(0.), MAX_COLS));
         }
+        for c in h.controls.iter().filter(|c| c.printed) {
+            let b = spreadsheet::controls::place(h, c);
+            until(h.height.index((b[1] + b[3] - 1.).max(0.), MAX_ROWS), h.width.index((b[0] + b[2] - 1.).max(0.), MAX_COLS));
+        }
         Some(Range { f0: 0, c0: 0, f1: fi?, c1: co? })
     }
     /// Letters above the columns and numbers beside the rows of a page. Each stretch says its

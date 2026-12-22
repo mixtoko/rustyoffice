@@ -452,10 +452,31 @@ mod tests {
         for (a, b) in [("cNvSpPr", "cNvS\"p\"r"), (" name=\"", "m name=\""), (" name=\"", " a=\"\"name=\""), (" name=\"", " name=\"\" name=\"")] {
             assert!(e.paste_bytes(0, &with(a, b)).is_err(), "{b}");
         }
+        // Nor what other programs would not open.
+        assert!(e.paste_bytes(0, &with("<a:prstGeom", "<b:x/><a:prstGeom")).is_err());
         // A control character in some text goes, and the rest stays.
         assert_eq!(e.paste_bytes(0, &with(" name=\"", " name=\"\u{1}")).unwrap().len(), 1);
         let slide = part(&e.bytes().unwrap(), "ppt/slides/slide1.xml");
         assert!(!slide.contains('\u{1}'), "{slide}");
+    }
+    /// What only the slide it comes from declares goes with the shape.
+    #[test]
+    fn shapes_take_their_namespaces() {
+        let mut q = Package::from_bytes(Editor::blank().bytes().unwrap()).unwrap();
+        let x = String::from_utf8(q.part("ppt/slides/slide1.xml").unwrap()).unwrap();
+        let shape = "<p:sp><p:nvSpPr><p:cNvPr id=\"50\" name=\"F\"><a:extLst><a:ext uri=\"{1}\"><z:own z:id=\"1\"/></a:ext></a:extLst></p:cNvPr><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x=\"0\" y=\"0\"/><a:ext cx=\"99999\" cy=\"99999\"/></a:xfrm></p:spPr></p:sp></p:spTree>";
+        q.set("ppt/slides/slide1.xml", x.replacen("<p:sld ", "<p:sld xmlns:z=\"urn:z\" ", 1).replacen("</p:spTree>", shape, 1).into_bytes());
+        let mut e = Editor::from_package(q).unwrap();
+        e.new_slide(Some(0), 0).unwrap();
+        let id = e.draw(0, &mut Fonts::default()).unwrap().1.last().unwrap().id;
+        let c = e.copy(0, &[(id, [0., 0., 8., 8.])]).unwrap();
+        e.paste(1, &c).unwrap();
+        let mut other = Editor::blank();
+        other.paste_bytes(0, &e.clip_bytes(0, &c).unwrap()).unwrap();
+        for (b, n) in [(e.bytes().unwrap(), "ppt/slides/slide2.xml"), (other.bytes().unwrap(), "ppt/slides/slide1.xml")] {
+            let x = part(&b, n);
+            assert!(x.contains("<z:own") && x.contains("xmlns:z=\"urn:z\""), "{x}");
+        }
     }
     #[test]
     fn shapes_and_their_pictures_travel_to_another_presentation() {
