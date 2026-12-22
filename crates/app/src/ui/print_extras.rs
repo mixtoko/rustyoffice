@@ -13,11 +13,15 @@ impl App {
     /// if it was not yet, and then its pages are the ones that go, so that both agree.
     pub(in crate::ui) fn pdf_extras(&mut self, t: &mut Job, tagged: bool, forms: bool) {
         let is_text = matches!(self.tabs.get(self.current).map(|p| &p.view), Some(View::Word(v)) if v.slides.is_none());
+        let ui = crate::lang::lang().code();
         if is_text && !self.load_editing() {
+            // A document that cannot be edited still has its text in reading order.
+            if tagged {
+                t.op.tags = Some(Arc::new(pdf::Structure::plain(ui)));
+            }
             return;
         }
         let Some(p) = self.tabs.get(self.current) else { return };
-        let ui = crate::lang::lang().code();
         match &p.view {
             View::Word(v) if v.slides.is_none() => {
                 let Some(e) = v.editor() else { return };
