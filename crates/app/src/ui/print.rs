@@ -189,6 +189,8 @@ pub(super) struct Dialog {
     current: usize,
     selected_doc: Option<(usize, usize)>,
     workbook: Option<(Workbook, bool, usize, Option<::spreadsheet::Range>)>,
+    /// The sheets chosen at once, or the one in view.
+    chosen: Vec<usize>,
     requested_pages: u64,
     outline: Option<Outline>,
     error: Option<String>,
@@ -355,7 +357,7 @@ impl Dialog {
     fn options(&self, f: Row) -> Option<(Vec<String>, usize)> {
         let v = |s: &[&str]| s.iter().map(|x| x.to_string()).collect::<Vec<_>>();
         Some(match f {
-            Row::What => (v(&["Hoja activa", "Selección", "Todo el libro"]), self.what as usize),
+            Row::What => (v(&[if self.chosen.len() > 1 { "Hojas elegidas" } else { "Hoja activa" }, "Selección", "Todo el libro"]), self.what as usize),
             Row::Content => (
                 CONTENTS
                     .iter()
@@ -704,6 +706,10 @@ impl App {
         let first_line = font.as_ref().and_then(|f| f.size(0));
         let natural = first_line.is_some_and(|(w, h)| w > h);
         let kept = self.imp.remembered.get_or_insert_with(|| crate::settings::current().value(KEPT_KEY).map(Kept::read).unwrap_or_default()).clone();
+        let chosen = match self.view() {
+            Some(View::Sheet(v)) => v.chosen_sheets().into_iter().collect::<std::collections::BTreeSet<_>>().into_iter().collect(),
+            _ => vec![],
+        };
         let mut d = Dialog {
             mode,
             class,
@@ -722,7 +728,7 @@ impl App {
             typed_copies: false,
             interleaved: true,
             // Printing: the sheet in view; exporting: the whole workbook, as before.
-            what: if mode == Mode::Print { 0 } else { 2 },
+            what: if mode == Mode::Print || chosen.len() > 1 { 0 } else { 2 },
             content: Content::Pages,
             scopes,
             scope: Scope::All,
@@ -762,6 +768,7 @@ impl App {
             current,
             selected_doc,
             workbook,
+            chosen,
             // Unique across dialogs: late results from a closed one are ignored.
             requested_pages: stamp << 20,
             outline: None,
@@ -778,7 +785,7 @@ impl App {
         if mode == Mode::Pdf && d.comment_places().contains(&kept.comments) {
             d.comments = kept.comments;
         }
-        if d.class == Class::Sheet && d.workbook.as_ref().is_some_and(|l| l.3.is_some()) && mode == Mode::Print {
+        if d.class == Class::Sheet && d.chosen.len() < 2 && d.workbook.as_ref().is_some_and(|l| l.3.is_some()) && mode == Mode::Print {
             // With several cells selected, LibreOffice offers to print the selection.
             d.what = 1;
         }
@@ -818,6 +825,7 @@ impl App {
         let (n, em, file) = (d.requested_pages, self.sender.clone(), self.tabs.get(self.current).map(|p| p.title.clone()).unwrap_or_default());
         let sheets: Vec<usize> = match d.what {
             2 => (0..workbook.sheets.len()).filter(|i| !workbook.sheets[*i].hidden).collect(),
+            0 if !d.chosen.is_empty() => d.chosen.clone(),
             _ => vec![idx],
         };
         let only = if d.what == 1 { sel } else { None };
@@ -1088,7 +1096,11 @@ impl App {
         let origin = match (&d.font, &d.workbook) {
             (Some(f), _) => Origin::Pages(f.clone(), d.sheets.clone()),
             (None, Some((workbook, edited, idx, sel))) => {
-                let sheets = if d.what == 2 { (0..workbook.sheets.len()).filter(|i| !workbook.sheets[*i].hidden).collect() } else { vec![*idx] };
+                let sheets = match d.what {
+                    2 => (0..workbook.sheets.len()).filter(|i| !workbook.sheets[*i].hidden).collect(),
+                    0 if !d.chosen.is_empty() => d.chosen.clone(),
+                    _ => vec![*idx],
+                };
                 Origin::Workbook { workbook: workbook.clone(), edited: *edited, sheets, only: if d.what == 1 { *sel } else { None } }
             }
             _ => return None,
