@@ -110,11 +110,11 @@ impl App {
         if crate::formats::read_only(&p.path) {
             return self.save_as();
         }
-        if !p.is_modified() {
+        if !p.is_modified() && !self.damaged() {
             self.notify("No hay cambios que guardar");
             return self.after();
         }
-        let path = p.path.clone();
+        let path = self.tabs.get(self.current)?.path.clone();
         if self.changed_outside(Action::Overwrite, Action::SaveAs) {
             return None;
         }
@@ -158,6 +158,19 @@ impl App {
         self.following = following;
         if let Some(WindowCommand::SaveAs { name, .. }) = &mut r {
             *name = Path::new(&*name).with_extension(ext).to_string_lossy().into_owned();
+        }
+        r
+    }
+    /// A DOCX that other programs do not open, written so by an earlier version: saving it mends it.
+    fn damaged(&mut self) -> bool {
+        let docx = |p: &Path| p.extension().is_some_and(|e| ["docx", "docm", "dotx", "dotm"].iter().any(|x| e.eq_ignore_ascii_case(x)));
+        if !self.tabs.get(self.current).is_some_and(|p| matches!(p.view, View::Word(_)) && !p.is_loading && docx(&p.path)) || !self.load_editing() {
+            return false;
+        }
+        let Some(p) = self.tabs.get_mut(self.current) else { return false };
+        let r = if let View::Word(v) = &mut p.view { v.mend() } else { false };
+        if !r {
+            p.leave_editing();
         }
         r
     }

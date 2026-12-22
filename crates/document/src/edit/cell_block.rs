@@ -157,7 +157,7 @@ impl Editor {
             n.children.push(Child::E(r));
         }
         n.remove("tblPrEx");
-        Some(Clip(vec![n]))
+        Some(Clip(vec![n], self.part_at(sel.0.p)))
     }
     /// The table a block is in.
     fn in_common_table(&self, k: &CellBlock) -> Option<&Elem> {

@@ -444,7 +444,7 @@ impl Editor {
         let n = (1..).find(|n| !self.q.exists(&format!("{dir}/media/imagen{n}.{ext}"))).unwrap_or(1);
         let kind = if ext == "jpg" { "image/jpeg".into() } else { format!("image/{ext}") };
         self.q.refresh();
-        let part = self.part.clone();
+        let part = self.part_at(id);
         let rel = ooxml::parts::add_part(&mut self.q, &part, &format!("{dir}/media/imagen{n}.{ext}"), data, "image", &kind).map_err(err)?;
         let (w, h) = if swap_size { (before.height, before.width) } else { (before.width, before.height) };
         self.with_drawing(sel, id, |_, d| {
