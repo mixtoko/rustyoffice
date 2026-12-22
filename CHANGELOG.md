@@ -56,6 +56,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### RustyCalc
 - Pictures in a sheet can be cropped, replaced by another in the same place, made brighter, greyer or more transparent, and given an alternative text (right-click > Format Picture); the crop and colours of the file are now drawn.
 - A CSV or TSV with a single column keeps the commas, semicolons and tabs of its texts: they were read as more columns.
+- Number formats with a section for texts, as the accounting ones, keep it in ODS, and those of LibreOffice show zeros as they should.
 - What a merged range covers is no longer lost when opening an ODS, and shows again when the range is split.
 - Sheets with thousands of columns: sorting them, making a table of them or removing their rows takes tenths of a second
   instead of half a minute or hanging, and a filter put with the selection beyond the data works.
