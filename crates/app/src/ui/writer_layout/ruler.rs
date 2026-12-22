@@ -36,7 +36,19 @@ struct Para {
     right: f32,
     first: f32,
     tabs: Vec<TabStop>,
-    columns: (usize, f32, Vec<(f32, f32)>),
+    columns: (usize, f32, Vec<(f32, f32)>, bool),
+    /// Its indents and tab stops count from the right.
+    rtl: bool,
+}
+impl Para {
+    /// Where, on the page, a distance from its starting side is.
+    fn place(&self, sides: (f32, f32), v: f32) -> f32 {
+        if self.rtl { sides.1 - v } else { sides.0 + v }
+    }
+    /// The same, for its right indent, which counts from the other side.
+    fn end(&self, sides: (f32, f32)) -> f32 {
+        if self.rtl { sides.0 + self.right } else { sides.1 - self.right }
+    }
 }
 struct Dragging {
     tab: u64,
@@ -130,13 +142,16 @@ impl Dragging {
             return Moved::Margin(i, snap(m[i] + delta).clamp(0., most));
         }
         let Some(p) = &self.para else { return Moved::Nothing };
-        let width = self.sides.1 - self.sides.0;
+        // Right to left, everything is measured from the other side of the page.
+        let across = |v: f32| if p.rtl { self.page.width - v } else { v };
+        let (dx, sides) = if p.rtl { (-dx, (across(self.sides.1), across(self.sides.0))) } else { (dx, self.sides) };
+        let width = sides.1 - sides.0;
         let change = |left: f32, right: f32, first: f32| {
             let d = |v: f32, was: f32| ((v - was).abs() > 0.01).then_some(v);
             Moved::Para(ParaChange { left: d(left, p.left), right: d(right, p.right), first_line: d(first, p.first), ..Default::default() })
         };
         // It does not leave the page, nor cross the other side.
-        let least = -self.sides.0;
+        let least = -sides.0;
         let most = (width - p.right - 14.).max(least);
         match self.grab {
             Grab::FirstLine => change(p.left, p.right, snap(p.left + p.first + dx).clamp(least, most) - p.left),
@@ -146,7 +161,7 @@ impl Dragging {
             }
             Grab::Left => change(snap(p.left + dx).clamp(least, most), p.right, p.first),
             Grab::Right => {
-                let least = self.sides.1 - self.page.width;
+                let least = sides.1 - self.page.width;
                 change(p.left, snap(p.right - dx).clamp(least, (width - p.left.max(p.left + p.first) - 14.).max(least)), p.first)
             }
             Grab::Tab(_) | Grab::NewTab => {
@@ -157,7 +172,7 @@ impl Dragging {
                         (t.pos, t)
                     }
                     _ => {
-                        let pos = (self.from.0 - self.page.x) / self.page.k - self.sides.0;
+                        let pos = across((self.from.0 - self.page.x) / self.page.k) - sides.0;
                         (pos, TabStop { pos, kind: self.kind.0, decimal: self.kind.1, leader: None })
                     }
                 };
@@ -165,7 +180,7 @@ impl Dragging {
                 if (self.at.1 - self.from.1).abs() > 1.6 * SIZE_R {
                     return Moved::Tabs(v, None);
                 }
-                stop.pos = snap(was + dx).clamp(0., (self.page.width - self.sides.0).max(0.));
+                stop.pos = snap(was + dx).clamp(0., (self.page.width - sides.0).max(0.));
                 v.retain(|t| (t.pos - stop.pos).abs() >= 0.5);
                 v.push(stop);
                 v.sort_by(|a, b| a.pos.total_cmp(&b.pos));
@@ -209,11 +224,11 @@ impl App {
         let Some((p, ..)) = page.cursor.filter(|_| v.is_editing()) else { return Some((page, None)) };
         let version = v.version();
         let para = cached.filter(|c| c.tab == tab && c.version == version && c.p == p).or_else(|| {
-            let columns = v.section().map_or((1, 36., vec![]), |s| (s.columns, s.column_gap, s.column_widths.clone()));
-            let q = v.with_editor(|e| e.paragraph(p).map(|x| (x.prop.left, x.prop.right, x.prop.first_line, x.prop.tabs.clone()))).flatten()?;
-            Some(Para { tab, version, p, left: q.0, right: q.1, first: q.2, tabs: q.3, columns })
+            let columns = v.section().map_or((1, 36., vec![], false), |s| (s.columns, s.column_gap, s.column_widths.clone(), s.rtl));
+            let q = v.with_editor(|e| e.paragraph(p).map(|x| (x.prop.left, x.prop.right, x.prop.first_line, x.prop.tabs.clone(), x.prop.rtl))).flatten()?;
+            Some(Para { tab, version, p, left: q.0, right: q.1, first: q.2, tabs: q.3, columns, rtl: q.4 })
         });
-        let sides = para.as_ref().and_then(|a| v.ruled_box(&page, a.columns.0, a.columns.1, &a.columns.2));
+        let sides = para.as_ref().and_then(|a| v.ruled_box(&page, a.columns.0, a.columns.1, &a.columns.2, a.columns.3));
         self.writer_layout.ruler.para = para.clone();
         Some((page, para.zip(sides)))
     }
@@ -230,17 +245,17 @@ impl App {
         let at = |v: f32| page.x + v * page.k;
         let down = y - (self.content[1] - SIZE_R);
         let near = |v: f32, d: f32| (at(v) - x).abs() <= d;
-        let mark = para.as_ref().and_then(|(p, (a, b))| {
-            if near(a + p.left + p.first, 5.) && down < 9. {
+        let mark = para.as_ref().and_then(|(p, s)| {
+            if near(p.place(*s, p.left + p.first), 5.) && down < 9. {
                 return Some(Grab::FirstLine);
             }
-            if near(a + p.left, 5.) && down >= 9. {
+            if near(p.place(*s, p.left), 5.) && down >= 9. {
                 return Some(if down < 15. { Grab::Hanging } else { Grab::Left });
             }
-            if near(b - p.right, 5.) && down >= 9. {
+            if near(p.end(*s), 5.) && down >= 9. {
                 return Some(Grab::Right);
             }
-            p.tabs.iter().position(|t| near(a + t.pos, 4.)).map(Grab::Tab)
+            p.tabs.iter().position(|t| near(p.place(*s, t.pos), 4.)).map(Grab::Tab)
         });
         let (l, r) = (at(m[3]), at(page.width - m[1]));
         let g = match mark {
@@ -362,21 +377,21 @@ impl App {
                     });
                 }
                 Moved::Para(change) => {
-                    if let Some((p, (a, b))) = &mut para {
+                    if let Some((p, s)) = &mut para {
                         p.left = change.left.unwrap_or(p.left);
                         p.right = change.right.unwrap_or(p.right);
                         p.first = change.first_line.unwrap_or(p.first);
                         guide = Some(match d.grab {
-                            Grab::FirstLine => (false, at(*a + p.left + p.first), p.left + p.first),
-                            Grab::Right => (false, at(*b - p.right), p.right),
-                            _ => (false, at(*a + p.left), p.left),
+                            Grab::FirstLine => (false, at(p.place(*s, p.left + p.first)), p.left + p.first),
+                            Grab::Right => (false, at(p.end(*s)), p.right),
+                            _ => (false, at(p.place(*s, p.left)), p.left),
                         });
                     }
                 }
                 Moved::Tabs(v, moving) => {
-                    if let Some((p, (a, _))) = &mut para {
+                    if let Some((p, s)) = &mut para {
                         p.tabs = v;
-                        guide = moving.map(|m| (false, at(*a + m), m));
+                        guide = moving.map(|m| (false, at(p.place(*s, m)), m));
                     }
                 }
                 Moved::Nothing => {}
@@ -384,19 +399,19 @@ impl App {
         }
         let u = crate::settings::current().units();
         let m = page.margin;
-        let origin = para.as_ref().map_or(m[3], |p| p.1 .0);
+        let origin = para.as_ref().map_or(m[3], |(p, s)| p.place(*s, 0.));
         self.paint_scale(o, across, false, (page.x, page.k), page.width, (m[3], page.width - m[1]), origin, u, t);
         self.paint_scale(o, down, true, (page.y, page.k), page.height, (m[0], page.height - m[2]), m[0], u, t);
-        if let Some((p, (a, b))) = &para {
+        if let Some((p, sides)) = &para {
             let at = |v: f32| page.x + v * page.k;
             let y = across[1];
             o.push(Command::Clip { x: across[0], y, w: across[2], h: SIZE_R });
             for s in &p.tabs {
-                paint_stop(o, at(a + s.pos), y + SIZE_R - 3., (s.kind, s.decimal), t.text);
+                paint_stop(o, at(p.place(*sides, s.pos)), y + SIZE_R - 3., (s.kind, s.decimal), t.text);
             }
-            let first = at(a + p.left + p.first);
+            let first = at(p.place(*sides, p.left + p.first));
             o.push(Command::Polygon { points: vec![(first - 5., y + 1.), (first + 5., y + 1.), (first + 5., y + 3.), (first, y + 8.), (first - 5., y + 3.)], color: t.accent });
-            for (i, x) in [at(a + p.left), at(b - p.right)].into_iter().enumerate() {
+            for (i, x) in [at(p.place(*sides, p.left)), at(p.end(*sides))].into_iter().enumerate() {
                 o.push(Command::Polygon { points: vec![(x, y + 9.), (x + 5., y + 14.), (x - 5., y + 14.)], color: t.accent });
                 if i == 0 {
                     o.push(Command::Rect { x: x - 5., y: y + 15., w: 10., h: 4., color: t.accent });
@@ -494,7 +509,7 @@ mod tests {
     }
     fn drag(grab: Grab, dx: f32, dy: f32) -> Dragging {
         let stop = |pos| TabStop { pos, kind: Align::Left, decimal: false, leader: Some('.') };
-        let para = Para { tab: 1, version: None, p: 1, left: 36., right: 0., first: -18., tabs: vec![stop(72.), stop(144.)], columns: (1, 36., vec![]) };
+        let para = Para { tab: 1, version: None, p: 1, left: 36., right: 0., first: -18., tabs: vec![stop(72.), stop(144.)], columns: (1, 36., vec![], false), rtl: false };
         Dragging { tab: 1, grab, from: (300., 40.), at: (300. + dx, 40. + dy), free: true, page: page(), sides: (72., 528.), para: Some(para), kind: KINDS[2], units: Units::Inches }
     }
     fn change(d: Dragging) -> (Option<f32>, Option<f32>, Option<f32>) {
@@ -519,6 +534,21 @@ mod tests {
         let mut d = drag(Grab::Left, 19., 0.);
         d.free = false;
         assert_eq!(change(d).0, Some(54.));
+    }
+    #[test]
+    fn right_to_left_it_counts_from_the_right() {
+        let rtl = |g, dx| {
+            let mut d = drag(g, dx, 0.);
+            d.para.as_mut().unwrap().rtl = true;
+            d
+        };
+        let p = rtl(Grab::Left, 0.).para.unwrap();
+        assert_eq!((p.place((72., 528.), 36.), p.end((72., 528.))), (492., 72.));
+        // To the left, further in.
+        assert_eq!(change(rtl(Grab::Left, -18.)).0, Some(54.));
+        assert_eq!(change(rtl(Grab::Right, 20.)).1, Some(20.));
+        // Clicked at 200 points of the page: 328 from the right side of the text.
+        assert!(matches!(rtl(Grab::NewTab, 0.).moved(), Moved::Tabs(_, Some(x)) if x == 328.));
     }
     #[test]
     fn margins_leave_room() {

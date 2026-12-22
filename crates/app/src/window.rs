@@ -76,6 +76,7 @@ pub trait Screen {
         None
     }
     fn wheel_separate(&mut self, _dy: f64) {}
+    fn release_separate(&mut self) {}
     fn finish_show(&mut self) -> Option<WindowCommand> {
         None
     }
@@ -249,6 +250,9 @@ impl Screen for App {
     }
     fn click_separate(&mut self, x: f32, y: f32, right_click: bool) -> Option<WindowCommand> {
         App::click_separate(self, x, y, right_click)
+    }
+    fn release_separate(&mut self) {
+        App::release_separate(self)
     }
     fn wheel_separate(&mut self, dy: f64) {
         App::wheel_separate(self, dy)
@@ -574,6 +578,7 @@ impl<P: Screen> Frame<P> {
                     let d = rfd::FileDialog::new();
                     let r = match what {
                         crate::ui::FilesFor::Slides => d.set_title(crate::lang::tr("Importar diapositivas")).add_filter(crate::lang::tr("Presentaciones"), &["pptx", "pptm", "ppsx", "potx", "ppt", "pps", "odp", "otp", "fodp", "odg"]).pick_file().map(|f| vec![f]),
+                        crate::ui::FilesFor::Link => d.set_title(crate::lang::tr("Elegir un archivo")).pick_file().map(|f| vec![f]),
                         crate::ui::FilesFor::Album => d.set_title(crate::lang::tr("Álbum de fotos")).add_filter(crate::lang::tr("Imágenes"), crate::ui::IMAGE_EXTENSIONS).pick_files(),
                     };
                     if let Some(r) = r {
@@ -663,6 +668,10 @@ impl<P: Screen> Frame<P> {
                     _ => None,
                 };
                 self.run_request(e, o);
+            }
+            WindowEvent::MouseInput { state: ElementState::Released, button: MouseButton::Left, .. } => {
+                self.app.release_separate();
+                self.redraw();
             }
             WindowEvent::MouseWheel { delta, .. } => {
                 let dy = match delta {

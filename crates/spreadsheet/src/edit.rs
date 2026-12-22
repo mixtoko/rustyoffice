@@ -94,6 +94,8 @@ pub struct Editor {
     pub(crate) in_tables: bool,
     /// Some table may differ from its part.
     pub(crate) tables_dirty: bool,
+    /// Tables some columns are being inserted into or deleted from, as they will be.
+    pub(crate) cut: Vec<crate::Table>,
     /// The header of a table is being written: its columns are renamed.
     pub(crate) renaming: bool,
 }
@@ -155,7 +157,7 @@ impl Editor {
     }
     fn from_parts(package: Package, parts: Vec<String>, workbook_part: String) -> Editor {
         let k = vec![Changes::default(); parts.len()];
-        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, renaming: false }
+        Editor { package, csv: None, parts, workbook_part, k, styles: None, graph: None, pending_graph: None, done: vec![], undone: vec![], id: 0, next: 1, saved: 0, compute: false, moving: false, in_tables: false, tables_dirty: false, cut: vec![], renaming: false }
     }
     pub fn is_csv(&self) -> bool {
         self.csv.is_some()

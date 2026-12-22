@@ -314,7 +314,11 @@ impl App {
     pub(in super::super) fn object_options(&mut self, i: usize) -> Vec<bar::Choice> {
         let chart = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| h.objects.get(i).is_some_and(|o| matches!(o.content, Object::Chart(_))));
         if chart {
-            vec![edit_chart()]
+            let mut v = vec![edit_chart()];
+            if self.chosen_pivot_chart().is_some() {
+                v.push(op(format!("{} ▸", crate::lang::tr("Tipo de gráfico dinámico")), "", Action::Data(super::super::data::DataAction::Tool(data_tools::Tool::Table(4)))));
+            }
+            v
         } else {
             vec![]
         }
@@ -789,6 +793,9 @@ impl ChartDialog {
         match a {
             Act::Choose(TAB, i) => self.tab = i as usize % TABS.len(),
             Act::Choose(KIND, i) => {
+                if self.g.pivot.is_some() && !::spreadsheet::pivot_charts::suits(i as usize) {
+                    return Err("Ese tipo de gráfico no vale para una tabla dinámica".into());
+                }
                 let kind = i as usize % CHARTS.len();
                 // A new one that is as it came shows the best example for each kind.
                 if self.is_new() && self.g == self.was {

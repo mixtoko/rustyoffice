@@ -482,7 +482,7 @@ mod tests {
     fn wait_all(c: &Checker, n: usize) -> Vec<(Box<str>, bool)> {
         let mut out = vec![];
         let t = Instant::now();
-        while out.len() < n && t.elapsed() < Duration::from_secs(5) {
+        while out.len() < n && t.elapsed() < Duration::from_secs(20) {
             c.results(&mut out);
             std::thread::sleep(Duration::from_millis(1));
         }

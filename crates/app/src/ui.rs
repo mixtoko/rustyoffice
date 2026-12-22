@@ -38,6 +38,7 @@ mod area;
 mod arrays;
 mod equation;
 mod sheet;
+mod slicers;
 mod console;
 mod slides;
 pub(crate) use slides::sound::allow as allow_show_sounds;
@@ -1129,6 +1130,7 @@ impl App {
         self.outline_buttons();
         self.paint_over_sheet(&mut o, t);
         self.paint_pivot_charts(&mut o, t);
+        self.slicer_areas();
         self.paint_over_slides(&mut o, t);
         self.center(&mut o, t);
         self.paint_notes(&mut o, t);
@@ -1435,7 +1437,8 @@ impl App {
         let c = if vertical { [x + w, y, SCROLLBAR_WIDTH, h] } else { [x, y + h, w, SCROLLBAR_WIDTH] };
         let len = if vertical { h } else { w };
         let g = ((v / t) as f32 * len).max(28.).min(len);
-        Some((c, (p / (t - v)) as f32 * (len - g), g))
+        let p = (p / (t - v)) as f32 * (len - g);
+        Some((c, if !vertical && self.sheet_rtl() { len - g - p } else { p }, g))
     }
     fn bars(&mut self, o: &mut Vec<Command>, t: &Theme) {
         let [x, y, w, h] = self.content;
@@ -2024,6 +2027,7 @@ impl App {
         let before = self.area(self.mouse.0, self.mouse.1);
         self.mouse = (x, y);
         let now = self.area(x, y);
+        let x = if now.is_none() || self.dnd != Drag::No { self.sheet_x(x, y) } else { x };
         match self.dnd {
             Drag::WriterLayout => {
                 self.layout_drag(x, y);
@@ -2128,7 +2132,7 @@ impl App {
         self.target = target;
         // It stays where it appeared as long as it is the same one.
         if note != self.comment.as_ref().map(|c| c.0.clone()) {
-            self.comment = note.map(|n| (n, x, y));
+            self.comment = note.map(|n| (n, self.mouse.0, y));
         }
         let pen = self.pen_moves(x, y);
         (before != now || changes || pen, c)
@@ -2144,6 +2148,7 @@ impl App {
         let (Some((c, _, g)), Some((_, v, t))) = (self.handle(vertical), self.bar(vertical)) else { return };
         let (p, begin, len) = if vertical { (self.mouse.1, c[1], c[3]) } else { (self.mouse.0, c[0], c[2]) };
         let k = ((p - grab_offset - begin) / (len - g).max(1.)).clamp(0., 1.) as f64;
+        let k = if !vertical && self.sheet_rtl() { 1. - k } else { k };
         self.scroll_to(vertical, k * (t - v));
     }
     fn scroll_to(&mut self, vertical: bool, p: f64) {
@@ -2226,6 +2231,8 @@ impl App {
             }
             return self.make(a);
         }
+        let x = self.sheet_x(x, y);
+        self.pressed.0 = x;
         if inside(self.content, x, y) {
             self.focus = None;
             if times == 2 && self.double_click_chart(x, y) {
@@ -2284,9 +2291,13 @@ impl App {
         None
     }
     pub fn release(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
+        if self.ink_release() {
+            return None;
+        }
         if self.data_release(x, y) {
             return None;
         }
+        let x = self.sheet_x(x, y);
         let mut a = std::mem::replace(&mut self.dnd, Drag::No);
         match a {
             Drag::Impress => {
@@ -2448,7 +2459,10 @@ impl App {
             }
             return;
         }
-        let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (dx, dy) };
+        if self.slicer_wheel(dy) {
+            return;
+        }
+        let (dx, dy) = if m.shift && dx == 0. { (dy, 0.) } else { (if self.sheet_rtl() { -dx } else { dx }, dy) };
         if self.mouse.1 < TAB_HEIGHT && self.tabs.len() > 1 {
             return;
         }
@@ -2510,7 +2524,7 @@ impl App {
 
     pub fn key(&mut self, k: Key, m: Mods, text: Option<&str>) -> Option<WindowCommand> {
         if self.show.is_some() {
-            return self.show_key(k);
+            return self.show_key(k, m);
         }
         if let Some(r) = self.shared_panel_key(k, m, text) {
             return r;
@@ -2719,6 +2733,7 @@ impl App {
                 return self.make(a);
             }
         }
+        let k = self.sheet_arrow(k);
         let custom = match self.view() {
             Some(View::Sheet(_)) => self.sheet_key(k, m, text),
             Some(View::Word(_)) => self.word_key(k, m, text),
@@ -2880,6 +2895,9 @@ mod tests {
         }
         pub fn paint(&mut self) {
             self.app.paint(&mut self.px, 900, 600, 1.);
+        }
+        pub fn pixel(&self, x: usize, y: usize) -> u32 {
+            self.px[y * 900 + x]
         }
         pub fn click(&mut self, x: f32, y: f32) -> Option<WindowCommand> {
             self.paint();

@@ -167,6 +167,9 @@ impl SheetView {
                 p.links.push(PageLink { bbox, target: e.target.as_str().into() });
             }
         }
+        if h.rtl {
+            super::mirror::page(&mut p, (im.margin[0], im.margin[1]));
+        }
         p
     }
 }

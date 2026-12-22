@@ -799,15 +799,10 @@ impl Editor {
         if !rows && h.filter.as_ref().is_some_and(|g| !g.criteria.is_empty() && short(&g.range)) {
             return Err("Quita antes el filtro: con columnas filtradas no se pueden insertar ni eliminar columnas dentro".into());
         }
-        for t in &h.tables {
+        for t in h.tables.iter().filter(|_| rows && n < 0) {
             let r = &t.range;
-            let bad = if rows {
-                let data = (r.f0 + t.header as u32, r.f1.saturating_sub(t.totals as u32));
-                n < 0 && (t.header && (en..end).contains(&r.f0) || t.totals && (en..end).contains(&r.f1) || en <= data.0 && end > data.1 && short(r)) || n > 0 && t.totals && en == r.f1 + 1 && false
-            } else {
-                short(r)
-            };
-            if bad {
+            let data = (r.f0 + t.header as u32, r.f1.saturating_sub(t.totals as u32));
+            if t.header && (en..end).contains(&r.f0) || t.totals && (en..end).contains(&r.f1) || en <= data.0 && end > data.1 && short(r) {
                 return another("Rompería una tabla");
             }
         }
@@ -834,8 +829,17 @@ impl Editor {
                 }
             }
             what.extend(g.affected(l, &start));
-            s.operate(l, i, &op)?;
-            s.reread(l)?;
+            let run = |s: &mut Editor, l: &mut Workbook| {
+                s.operate(l, i, &op)?;
+                s.write_cut()?;
+                s.reread(l)
+            };
+            if !rows && h.tables.iter().any(|t| crate::tables_edit::cuts(t.range, en, n)) {
+                s.cutting_tables(l, i, en, n, run)?;
+                s.tidy_slicers(l)?;
+            } else {
+                run(s, l)?;
+            }
             let what: Vec<Pos> = what
                 .into_iter()
                 .filter_map(|(j, f, c)| if j == i { move_range(Range::single(f, c), &op).map(|r| (j, r.f0, r.c0)) } else { Some((j, f, c)) })
@@ -1032,13 +1036,21 @@ impl Editor {
             every.extend(what);
             s.operate(l, i, &Op::Remove)?;
             let (part, workbook) = (s.parts[i].clone(), s.workbook_part.clone());
+            // Its slicers go with it.
+            let caches: Vec<(String, String)> = l.sheets[i].objects.iter().filter_map(|o| if let crate::Content::Slicer(s) = &o.content { Some((s.cache.clone(), s.cache_part.clone())) } else { None }).collect();
+            for r in s.package.relationships(&part).into_values().filter(|r| r.kind == "slicer" && !r.external) {
+                remove_part(&mut s.package, &part, &r.target).map_err(err)?;
+            }
             remove_part(&mut s.package, &workbook, &part).map_err(err)?;
             s.sheet_xml(|v, _| {
                 v.remove(i);
             })?;
             s.renumber(i, -1)?;
             l.active = l.active.saturating_sub((l.active >= i) as usize);
+            s.drop_caches(l, &caches)?;
             s.reread(l)?;
+            // And those of its tables on other sheets.
+            s.tidy_slicers(l)?;
             let what: Vec<Pos> = every.into_iter().filter(|p| p.0 != i).map(|p| (p.0 - (p.0 > i) as usize, p.1, p.2)).filter(|p| l.sheets[p.0].cell(p.1, p.2).is_some_and(|c| c.formula)).collect();
             s.recompute(l, &what, &mut vec![]);
             Ok(())

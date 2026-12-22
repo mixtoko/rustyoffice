@@ -4,6 +4,7 @@
 use super::*;
 
 mod file_links;
+pub(super) use file_links::lines as file_link_lines;
 mod fontwork;
 mod find_format;
 mod mail;
@@ -61,7 +62,7 @@ pub(super) struct State {
     /// A QR code, ready to be put.
     qr: Option<Vec<u8>>,
     #[cfg(test)]
-    opened_outside: Option<std::path::PathBuf>,
+    pub(super) opened_outside: Option<std::path::PathBuf>,
 }
 impl State {
     /// Something here takes the keys.

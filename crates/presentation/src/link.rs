@@ -17,10 +17,12 @@ pub enum ClickAction {
     /// Another slide of the presentation, by its position.
     Slide(usize),
     Web(String),
+    /// A file, as the document names it: from its own folder, or whole.
+    File(String),
 }
 
-/// The target of an `a:hlinkClick`, if it is one that can be followed. Programs, macros and
-/// files are not.
+/// The target of an `a:hlinkClick`, if it is one that can be followed. Programs and macros
+/// are not, and files are only opened after asking.
 pub(crate) fn target(h: &Node, rels: &Relationships) -> Option<Arc<str>> {
     of(h.attr("action").unwrap_or(""), h.rel("id").and_then(|i| rels.get(i)))
 }

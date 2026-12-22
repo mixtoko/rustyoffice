@@ -714,6 +714,13 @@ impl App {
             let long = e.long(i, t.body);
             let tv = v.current_text_view().cloned().unwrap_or_default();
             let c = t.cur;
+            // In right-to-left text the arrows still go where they point.
+            let rtl = tv.checkpoints.iter().find(|h| h.para == c.p && h.begin <= c.i && c.i <= h.end).is_some_and(|h| h.shape.rtl);
+            let k = match k {
+                Key::Left if rtl => Key::Right,
+                Key::Right if rtl => Key::Left,
+                k => k,
+            };
             let fresh = match k {
                 Key::Left | Key::Right if a != b && !m.shift => {
                     if k == Key::Left {

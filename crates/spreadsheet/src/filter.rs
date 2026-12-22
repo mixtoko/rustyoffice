@@ -3,7 +3,7 @@ use crate::edit::Editor;
 use crate::{Axis, Sheet, Workbook, Range, MAX_COLS, MAX_ROWS};
 use ooxml::tree::{Tree, Elem, Child};
 use ooxml::xml::Node;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq)]
@@ -72,7 +72,7 @@ impl Condition {
     }
 }
 /// A criterion ready to test rows: the threshold of a top/bottom filter is known.
-enum Check<'a> {
+pub(crate) enum Check<'a> {
     Values(&'a BTreeSet<String>),
     Conditions(bool, &'a [Condition]),
     Threshold(bool, f64),
@@ -224,6 +224,51 @@ pub struct Choice {
     pub visible: bool,
 }
 
+/// Something worked out once for all the equal cells of a column.
+pub(crate) struct Memo<'a, T> {
+    cells: HashMap<(u8, u64, u16), T>,
+    /// Cells that keep their text each: by it.
+    texts: HashMap<(&'a str, u16), T>,
+}
+impl<T> Default for Memo<'_, T> {
+    fn default() -> Self {
+        Memo { cells: HashMap::new(), texts: HashMap::new() }
+    }
+}
+impl<'a, T: Copy> Memo<'a, T> {
+    /// What was worked out for a cell like `c`, or what `f` says now. With `style`, two cells with
+    /// different formats are not equal.
+    pub(crate) fn get(&mut self, l: &'a Workbook, h: &'a Sheet, c: Option<&crate::Cell>, style: bool, f: impl FnOnce() -> T) -> T {
+        let e = c.filter(|_| style).map_or(0, |c| c.style);
+        match c {
+            Some(c) if c.kind == crate::Kind::Inline => *self.texts.entry((l.raw(h, c), e)).or_insert_with(f),
+            c => *self.cells.entry(c.map_or((crate::Kind::Blank as u8, 0, 0), |c| (c.kind as u8, c.datum, e))).or_insert_with(f),
+        }
+    }
+}
+/// Tells which rows pass some criteria, one after another.
+pub(crate) struct Sieve<'a> {
+    l: &'a Workbook,
+    h: &'a Sheet,
+    tests: Vec<((u32, Check<'a>), Memo<'a, bool>)>,
+}
+impl<'a> Sieve<'a> {
+    pub(crate) fn new(l: &'a Workbook, h: &'a Sheet, tests: Vec<(u32, Check<'a>)>) -> Self {
+        Sieve { l, h, tests: tests.into_iter().map(|t| (t, Memo::default())).collect() }
+    }
+    pub(crate) fn passes(&mut self, f: u32) -> bool {
+        let (l, h) = (self.l, self.h);
+        self.tests.iter_mut().all(|(t, memo)| {
+            let one = || l.passes(h, f, std::slice::from_ref(&*t));
+            match t.1 {
+                Check::Values(_) | Check::Conditions(..) => memo.get(l, h, h.cell(f, t.0), true, one),
+                // A number costs nothing, and a colour may depend on the row.
+                _ => one(),
+            }
+        })
+    }
+}
+
 impl crate::Sheet {
     /// Row hidden by the filter, not by hand.
     pub fn filtered(&self, f: u32) -> bool {
@@ -277,6 +322,11 @@ impl Workbook {
             v.insert((order, n.map_or(0, |n| (n * 1e6) as i128), k), t.trim().to_string());
         }
         (v.into_iter().map(|((_, _, k), t)| Choice { visible: own.is_none_or(|p| p.contains(&k)), text: t }).collect(), missing)
+    }
+    /// The criterion of a column on one side and those of the others on the other.
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn split_tests<'a>(&self, h: &Sheet, g: &'a Filter, col: u32) -> (Vec<(u32, Check<'a>)>, Vec<(u32, Check<'a>)>) {
+        self.tests(h, g, None).into_iter().partition(|x| x.0 == col)
     }
     /// The criteria of the filter but `except`'s, ready to test rows.
     fn tests<'a>(&self, h: &Sheet, g: &'a Filter, except: Option<u32>) -> Vec<(u32, Check<'a>)> {
@@ -340,7 +390,8 @@ impl Workbook {
         let h = &self.sheets[i];
         let (a, b) = (r.f0 + 1, r.f1.min(h.used.0.max(r.f0 + 1)));
         let tests = g.map(|g| self.tests(h, g, None)).unwrap_or_default();
-        (a, b, (a..=b).map(|f| self.passes(h, f, &tests)).collect())
+        let mut sieve = Sieve::new(self, h, tests);
+        (a, b, (a..=b).map(|f| sieve.passes(f)).collect())
     }
 }
 

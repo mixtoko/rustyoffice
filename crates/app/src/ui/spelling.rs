@@ -242,7 +242,7 @@ impl App {
         let id = self.tabs.get(self.current).map_or(0, |p| p.id);
         let found = match self.view() {
             Some(View::Word(_)) => self.word_doc_word_at(x, y),
-            Some(View::Sheet(_) | View::Slides(_)) => self.other_word_at(x, y),
+            Some(View::Sheet(_) | View::Slides(_)) => self.other_word_at(self.sheet_x(x, y), y),
             _ => None,
         };
         let Some((place, word, lang)) = found else { return false };

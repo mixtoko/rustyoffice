@@ -832,7 +832,7 @@ mod tests {
         }
         x += "</p:par>";
         let e = Tree::read(x.as_bytes()).unwrap();
-        let t = std::time::Instant::now();
+        let t = testdir::CpuTimer::start();
         let v = targets_of(&e.root);
         assert!(t.elapsed() < std::time::Duration::from_secs(2), "{:?}", t.elapsed());
         assert_eq!(v.len(), MAX_TARGETS);

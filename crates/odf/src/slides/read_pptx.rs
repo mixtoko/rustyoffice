@@ -56,6 +56,7 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     l.default = pres.node.child("defaultTextStyle").cloned();
     l.p.layers = super::extras::read_layers(&pres.node);
     l.p.guides = super::guides::from_pptx(&pres.node);
+    l.p.first = pres.node.num::<i64>("firstSlideNum").filter(|n| *n != 1 && (0..=9999).contains(n));
     if let Some(core) = l.z.read("docProps/core.xml").and_then(|b| Node::read(&b).ok()) {
         l.p.title = core.child("title").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
         l.p.author = core.child("creator").map(|t| t.text.trim().to_string()).filter(|t| !t.is_empty());
@@ -850,6 +851,7 @@ impl<'z, 'b> Reader<'z, 'b> {
                         let t = r.child("t").map(|t| t.text.clone()).unwrap_or_default();
                         let field = match r.attr("type") {
                             Some("slidenum") => Some(Field::Number),
+                            Some("slidecount") => Some(Field::Count),
                             Some(x) if x.starts_with("datetime") => Some(if matches!(x, "datetime10" | "datetime11" | "datetime12" | "datetime13") { Field::Hour } else { Field::Date }),
                             _ => None,
                         };
@@ -906,6 +908,7 @@ impl<'z, 'b> Reader<'z, 'b> {
             line_spacing: spacing("lnSpc"),
             before: spacing("spcBef"),
             after: spacing("spcAft"),
+            rtl: p.attr("rtl").map(|v| matches!(v, "1" | "true")),
             ..Default::default()
         }
     }

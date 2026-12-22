@@ -13,8 +13,10 @@ mod decorations;
 mod shapes;
 pub mod overlay;
 pub mod spelling;
+mod slicers;
 mod split;
 mod multi;
+mod mirror;
 
 #[derive(Clone, Debug)]
 struct State {
@@ -40,6 +42,7 @@ pub struct SheetView {
     e: f32,
     /// Charts already prepared, by sheet, number and size.
     charts: HashMap<(usize, usize), (f32, f32, Vec<Command>)>,
+    slicers: slicers::Slicers,
     /// Conditional formatting already computed for the current sheet.
     effects: CondFormats,
     /// What the formulas of that formatting look up, for as long as the workbook is the same.
@@ -139,7 +142,7 @@ impl SheetView {
         if workbook.sheets.get(idx).is_some_and(|h| h.hidden) {
             idx = workbook.sheets.iter().position(|h| !h.hidden).unwrap_or(idx);
         }
-        let mut v = SheetView { workbook, idx, est, matches: vec![], which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None, overlay: Default::default() };
+        let mut v = SheetView { workbook, idx, est, matches: vec![], which: 0, area: [0.; 4], e: 1., charts: HashMap::new(), slicers: Default::default(), effects: Default::default(), lookups: Default::default(), partial: false, marks: vec![], fill: None, edited: false, paper: false, buttons: vec![], outline_buttons: vec![], bboxes: vec![], selected: None, ghost: None, graph: None, build_graph: false, spell: Default::default(), division_tmp: None, overlay: Default::default() };
         for i in 0..v.est.len() {
             v.restore_position(i);
         }
@@ -186,6 +189,7 @@ impl SheetView {
             }
         }
         self.charts.clear();
+        self.slicers.changed();
     }
     /// The cells have changed, or are those of another sheet.
     fn forget_effects(&mut self) {
@@ -204,6 +208,7 @@ impl SheetView {
         self.overlay.arrows.clear();
         self.forget_effects();
         self.charts.clear();
+        self.slicers.changed();
         let now = self.names();
         if now.len() != before.len() {
             let new = |h: &Arc<Sheet>| State { x: 0., y: 0., anchor: (0, 0), cur: (0, 0), others: vec![], zoom: h.zoom.clamp(0.25, 4.), sx: 0., sy: 0. };
@@ -344,6 +349,7 @@ impl SheetView {
             self.overlay.invalidate();
             self.forget_effects();
             self.charts.clear();
+            self.slicers.changed();
         }
     }
     pub fn adjacent_sheet(&mut self, d: i32) {
@@ -487,6 +493,10 @@ impl SheetView {
         self.paint_outline(&h, &g, [&ff, &mf], [&fc, &mc], &x_of, &y_of, f, &mut o, t);
         o.push(Command::EndClip);
         self.partial |= self.spell.is_missing();
+        if h.rtl {
+            mirror::commands(&mut o, area);
+            self.mirror_buttons();
+        }
         p.paint(l, &o, e, 0., 0.);
     }
 
@@ -599,7 +609,13 @@ impl SheetView {
                 decorations::data_bar(o, &m, b, px);
             }
             if let Some((k, i)) = ef.and_then(|e| e.icon) {
+                let k0 = o.len();
                 decorations::icon(o, k, i, b, px);
+                if h.rtl {
+                    // The picture itself is not turned over.
+                    let side = (b[3] - 4. * px).min(b[2] - 4. * px).min(20. * px);
+                    mirror::commands(&mut o[k0..], [b[0] + 2. * px, 0., side, 0.]);
+                }
             }
             if let Some(m) = h.sparklines.is_empty().then_some(None).unwrap_or_else(|| h.sparkline(fi, c)) {
                 decorations::sparkline(o, &l, idx, m, b, px, z);
@@ -717,7 +733,11 @@ impl SheetView {
             if x > x1 || y > y1 || x + w < x0 || y + hh < y0 || w < 1. || hh < 1. {
                 continue;
             }
+            let k0 = o.len();
             self.object(i, &ob.content, [x, y, w, hh], z, f, o);
+            if h.rtl {
+                mirror::commands(&mut o[k0..], [x, y, w, hh]);
+            }
             if !paper {
                 self.bboxes.push(([x, y, w, hh], i));
                 if self.selected == Some(i) {
@@ -836,9 +856,17 @@ impl SheetView {
         let pad = 2.5 * z;
         let indent = est.indent as f32 * 9. * z;
         let width = (b[2] - 2. * pad - indent).max(1.);
+        // As it is seen: numbers on the right, and text on the side where it begins.
         let align = match est.h {
             HAlign::General if est.rotation != 0 && tc.number.is_none() => HAlign::Left,
+            HAlign::General if tc.number.is_none() && render::bidi::starts_rtl(&text) => HAlign::Right,
             HAlign::General => tc.align,
+            a => a,
+        };
+        // A right-to-left sheet is mirrored afterwards.
+        let align = match align {
+            HAlign::Left if h.rtl => HAlign::Right,
+            HAlign::Right if h.rtl => HAlign::Left,
             a => a,
         };
         if tc.number.is_some() && est.rotation == 0 {
@@ -972,14 +1000,19 @@ impl SheetView {
                 HAlign::Center | HAlign::CenterContinuous => bx + (bw - n.width) / 2.,
                 _ => bx + pad + indent,
             };
+            let k = o.len();
             n.paint(&runs, x, y + n.asc, o);
+            if h.rtl {
+                // The whole sheet is mirrored afterwards: the words of the line keep their order.
+                mirror::commands(&mut o[k..], [x, 0., n.width, 0.]);
+            }
             if marks.is_some() {
                 positions.push((x, y + n.asc));
             }
             y += n.height();
         }
         if let Some(m) = marks.filter(|_| runs.iter().map(|t| t.text.as_str()).collect::<String>() == l.raw(h, c)) {
-            spelling::underline_misspelled(&self.spell, &m, &ls, &runs, &positions, (fi, c.col as u32), 1. / self.e, o);
+            spelling::underline_misspelled(&self.spell, &m, &ls, &runs, &positions, ((fi, c.col as u32), h.rtl), 1. / self.e, o);
         }
         if overflows {
             o.push(Command::EndClip);
@@ -1046,6 +1079,7 @@ impl SheetView {
                 }
             }
             Content::Shape(s) => shapes::draw(s, b, z, f, o),
+            Content::Slicer(s) => self.draw_slicer(i, s, b, z, f, o),
             Content::Other(n) => render::stub(o, f, x, y, w, h, n),
         }
     }
