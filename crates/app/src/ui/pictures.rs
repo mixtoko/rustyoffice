@@ -51,6 +51,15 @@ fn from_svg(b: Vec<u8>, f: &mut Fonts) -> Result<Picture, String> {
     Ok(Picture { bytes, svg: Some(b), ext: "png", size: (side(w), side(h)), note })
 }
 
+/// The page for a picture of that many pixels, in points, and where the picture goes: all the
+/// page, unless it is so long and narrow that the page has to be wider than it.
+fn page_for((w, h): (f32, f32)) -> ([f32; 2], [f32; 4]) {
+    // At 96 ppi; no side under an inch, which is the least a page takes, nor over that of an A4.
+    let k = 0.75f32.max(72. / w.min(h)).min(841.89 / w.max(h));
+    let (iw, ih) = (w * k, h * k);
+    let (pw, ph) = (iw.max(72.), ih.max(72.));
+    ([pw, ph], [(pw - iw) / 2., (ph - ih) / 2., iw, ih])
+}
 /// By its name: what `open_picture` takes.
 pub(crate) fn is_picture(path: &Path) -> bool {
     path.extension().is_some_and(|e| IMAGE_EXTENSIONS.iter().any(|x| e.eq_ignore_ascii_case(x)))
@@ -72,10 +81,7 @@ impl App {
                 return !self.tabs.is_empty();
             }
         };
-        let (w, h) = (p.size.0.max(1) as f32, p.size.1.max(1) as f32);
-        // The slide engine takes from 1 inch to 56.
-        let k = (841.89 / w.max(h)).min(0.75);
-        let (w, h) = ((w * k).max(72.), (h * k).max(72.));
+        let ([w, h], bbox) = page_for((p.size.0.max(1) as f32, p.size.1.max(1) as f32));
         self.new_drawing();
         // Saving offers its name, as ODG.
         if let (Some(t), Some(n)) = (self.tabs.last_mut(), path.file_stem()) {
@@ -88,7 +94,7 @@ impl App {
                 return Ok(());
             }
             let id = e.insert_image(0, p.bytes, p.ext, p.size.0, p.size.1)?;
-            e.set_boxes(0, &[(id, [0., 0., w, h])])
+            e.set_boxes(0, &[(id, bbox)])
         });
         // Its shapes, each one on its own.
         if svg {
@@ -117,7 +123,7 @@ mod tests {
         b.paint();
         let v = b.app.slides().unwrap();
         let (w, h) = v.sizes();
-        assert!(v.is_drawing() && (w - 2. * h).abs() < 80., "{w} {h}");
+        assert!(v.is_drawing() && (w - 2. * h).abs() < 0.1, "{w} {h}");
         assert_eq!(v.shapes().len(), 1);
         let c = v.shapes()[0].bbox;
         assert!(c[0].abs() < 0.1 && (c[2] - w).abs() < 0.1 && (c[3] - h).abs() < 0.1, "{c:?}");
@@ -134,10 +140,21 @@ mod tests {
         b.paint();
         let v = b.app.slides().unwrap();
         let (w, h) = v.sizes();
-        assert!(v.is_drawing() && (w - 2. * h).abs() < 80., "{w} {h}");
+        assert!(v.is_drawing() && (w - 2. * h).abs() < 0.1, "{w} {h}");
         let s = &v.shapes()[0].bbox;
         assert!(v.shapes().len() == 1 && s[2] < w * 0.95, "{s:?} {w}");
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_picture_is_never_stretched_on_its_page() {
+        for (w, h) in [(4000., 3000.), (16., 16.), (30_000., 1.), (1., 500.), (800., 20.)] {
+            let ([pw, ph], [x, y, iw, ih]) = page_for((w, h));
+            assert!((iw * h - ih * w).abs() <= 0.001 * iw * h, "{w} {h}: {iw} {ih}");
+            assert!(pw.min(ph) >= 72. && pw.max(ph) < 842.);
+            assert!(x >= 0. && y >= 0. && x + iw <= pw + 0.01 && y + ih <= ph + 0.01);
+        }
+        assert_eq!(page_for((4000., 2000.)).1[..2], [0., 0.]);
     }
 
     const SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40" viewBox="0 0 40 20"><rect x="10" y="5" width="20" height="10" fill="#ff0000"/><unknown/></svg>"##;
