@@ -9,8 +9,12 @@ use std::sync::Arc;
 
 /// Pixels the JBIG2 decoder goes through between two checks, about.
 const CHECK: usize = 1 << 16;
-/// Most checks for one picture: the parts of a JBIG2 page may be drawn over and over.
-const MAX_CHECKS: usize = 1024;
+/// Times its own pixels a JBIG2 picture may work (its parts can be drawn over and over), and
+/// checks any may have.
+const MAX_TIMES: usize = 4;
+const FREE_CHECKS: usize = 32;
+/// Samples each pixel beyond its own counts as: they cost much more than plain ones.
+const WEIGHT: usize = 8;
 /// Memory for a JBIG2 page with its symbols.
 const MAX_MEMORY: usize = 64 << 20;
 
@@ -80,7 +84,8 @@ pub fn decode(f: &File, s: &Stream, data: &[u8], codec: Codec, w: usize, h: usiz
             Some(o.v)
         }
         Codec::Jbig2 => {
-            let m = meter(MAX_CHECKS);
+            let most = (w * h / CHECK).saturating_mul(MAX_TIMES) + FREE_CHECKS;
+            let m = meter(most);
             let used = m.checks.clone();
             let set = hayro_jbig2::DecodeSettings { strict: false, memory_limit: Some(MAX_MEMORY), cancel: Some(hayro_jbig2::CancelHandle::new(move || m.stop())) };
             let shared = get(b"JBIG2Globals").and_then(|g| f.decode(g.as_stream()?)).map(|g| g.0);
@@ -108,8 +113,9 @@ pub fn decode(f: &File, s: &Stream, data: &[u8], codec: Codec, w: usize, h: usiz
                 }
                 Some(v)
             })();
-            // What it really worked counts against the document.
-            f.spend_samples(used.load(Ordering::Relaxed).min(MAX_CHECKS).saturating_mul(CHECK)).then_some(r).flatten()
+            // What it worked beyond its pixels, already counted, goes against the document.
+            let more = used.load(Ordering::Relaxed).min(most).saturating_mul(CHECK).saturating_sub(w * h);
+            f.spend_samples(more.saturating_mul(WEIGHT)).then_some(r).flatten()
         }
         _ => None,
     }

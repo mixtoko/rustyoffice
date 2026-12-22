@@ -245,7 +245,9 @@ pub fn picture(f: &File, s: &Stream, paint: Paint, res: Option<&Dict>, flip: (bo
         Space::Gray => 1,
         _ => 3 + comps * (space.cost() - 1),
     };
-    if w == 0 || h == 0 || !affordable_at(f, w, h, if stencil { 1 } else { comps }, weight) {
+    // (Those of fax and JBIG2 have been, to decode them.)
+    let counted = matches!(codec, Codec::Ccitt | Codec::Jbig2) && weight == 1;
+    if w == 0 || h == 0 || !counted && !affordable_at(f, w, h, if stencil { 1 } else { comps }, weight) {
         return Err("an image is too large");
     }
     let mut px = if stencil {

@@ -261,7 +261,8 @@ pub fn embedded_font(font: &[u8], key: &str, kind: &str, content: &[u8]) -> Vec<
     page("0 0 612 792", "/Font<</F 5 0 R/G 8 0 R>>", content, vec![
         format!("<</Type/Font/Subtype/TrueType/BaseFont/ABCDEF+Squares/FirstChar 97/Widths[{widths}]/Encoding/WinAnsiEncoding/FontDescriptor 6 0 R>>").into_bytes(),
         format!("<</Type/FontDescriptor/FontName/ABCDEF+Squares/Flags 32/{key} 7 0 R>>").into_bytes(),
-        stream(&format!("{kind}/Filter/FlateDecode"), &zlib(font)),
+        // Not compressed, so that the fuzzer changes the font itself.
+        stream(kind, font),
         b"<</Type/Font/Subtype/Type0/BaseFont/GHIJKL+Squares/Encoding/Identity-H/DescendantFonts[9 0 R]/ToUnicode 10 0 R>>".to_vec(),
         b"<</Type/Font/Subtype/CIDFontType2/BaseFont/GHIJKL+Squares/CIDToGIDMap/Identity/DW 600/FontDescriptor 6 0 R>>".to_vec(),
         stream("", cmap),
@@ -372,6 +373,8 @@ pub fn all() -> Vec<Vec<u8>> {
         many_trailers(4, 5000),
         tint_images(4, 1000),
         embedded_font(&squares(30), "FontFile2", "", EMBEDDED),
+        embedded_font(&fontfile::samples::cff(), "FontFile3", "/Subtype/Type1C", EMBEDDED),
+        embedded_font(&fontfile::samples::type1(false), "FontFile", "", EMBEDDED),
         many_fonts(30),
         clips(16, 41),
         patterns(),

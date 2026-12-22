@@ -8,6 +8,8 @@ mod cff;
 mod eot;
 mod names;
 mod outline;
+#[doc(hidden)]
+pub mod samples;
 mod truetype;
 mod type1;
 mod write;

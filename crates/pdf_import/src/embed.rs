@@ -404,7 +404,7 @@ impl Own {
     }
 
     fn outline(&self, f: &File, code: u32, cid: u32, c: Option<char>) -> Option<(u16, Outline)> {
-        let g = self.gid(code, cid, c).filter(|g| *g != 0 && (*g as usize) < self.program.count())?;
+        let g = self.gid(code, cid, c).filter(|g| self.real(g) && (*g as usize) < self.program.count())?;
         let mut work = GLYPH_WORK;
         let o = self.program.outline(g, &mut work);
         (f.spend(64 + GLYPH_WORK - work)).then_some(())?;
@@ -445,8 +445,16 @@ impl Own {
         }
     }
 
+    /// Not `.notdef`, which is the first one except in Type 1, where it may be any.
+    fn real(&self, g: &u16) -> bool {
+        match &*self.program {
+            Program::Type1(t) => t.name(*g) != Some(b".notdef"),
+            _ => *g != 0,
+        }
+    }
+
     fn gid(&self, code: u32, cid: u32, text: Option<char>) -> Option<u16> {
-        let some = |g: &u16| *g != 0;
+        let some = |g: &u16| self.real(g);
         match (&self.font.source.as_ref()?.codes, &*self.program) {
             (Codes::Cid { map: Some(m) }, _) => {
                 let i = cid as usize * 2;

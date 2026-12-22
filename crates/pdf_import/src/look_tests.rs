@@ -39,6 +39,17 @@ fn text_with_the_fonts_of_the_file() {
 }
 
 #[test]
+fn postscript_fonts_in_a_pdf() {
+    let two = b"BT /F 20 Tf 72 700 Td (A) Tj ET";
+    for (font, key, kind) in [(fontfile::samples::cff(), "FontFile3", "/Subtype/Type1C"), (fontfile::samples::type1(true), "FontFile", "")] {
+        let (c, x, _) = read(embedded_font(&font, key, kind, two));
+        assert!(x.contains("Squares (PDF)") && x.contains(">A<"), "{key}: {x}");
+        let f = bytes(&c.odg, "Fonts/1.ttf");
+        assert_ne!(swash::FontRef::from_index(&f, 0).unwrap().charmap().map('A'), 0, "{key}");
+    }
+}
+
+#[test]
 fn a_damaged_font_leaves_the_installed_one() {
     let mut f = squares(30);
     f.truncate(200);
