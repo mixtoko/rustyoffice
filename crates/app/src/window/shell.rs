@@ -106,6 +106,7 @@ impl<P: Screen> Frame<P> {
             number,
             app,
             sender,
+            awake: None,
             window: None,
             clipboard,
             mods: Mods::default(),

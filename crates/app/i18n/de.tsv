@@ -4006,6 +4006,12 @@ Según	Nach
 Su nombre	Seinem Namen
 Un campo ya se llama así: elige otro título	Ein Feld heißt schon so: Wählen Sie einen anderen Titel
 Vacío: el de siempre	Leer: der übliche
+Crear una presentación con el esquema	Präsentation aus der Gliederung erstellen
+Enviar el esquema a RustyWriter	Gliederung an RustyWriter senden
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Das Dokument hat keine Überschriften: Jede Überschrift 1 wird eine Folie, die Überschriften darunter und die Listen werden ihre Aufzählungspunkte
+Solo se han pasado las primeras {} diapositivas	Nur die ersten {} Folien wurden erstellt
+La presentación no tiene títulos ni viñetas que pasar	Die Präsentation hat keine Titel oder Aufzählungen zum Senden
+no hay dónde dejar el archivo	es gibt keinen Ort, um die Datei abzulegen
 Eje vertical	Vertikale Achse
 Etiquetas de datos	Datenbeschriftungen
 Todo el gráfico	Ganzes Diagramm
@@ -4014,3 +4020,5 @@ Título del eje secundario	Titel der Sekundärachse
 Título del eje vertical	Titel der vertikalen Achse
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Die Präsentation startet von selbst zu viele Videos oder Klänge: Klicken Sie auf die fehlenden
 ese archivo está abierto en otra ventana	diese Datei ist in einem anderen Fenster geöffnet
+Láser	Laser
+✓ Láser	✓ Laser

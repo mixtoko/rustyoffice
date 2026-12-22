@@ -41,6 +41,7 @@ mod app_mac;
 #[cfg(any(target_os = "macos", clip_check))]
 #[path = "platform/objc.rs"]
 mod objc;
+pub mod awake;
 pub mod rules;
 
 /// When there is no mail program that takes the file.

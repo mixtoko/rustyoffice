@@ -4006,6 +4006,12 @@ Según	Selon
 Su nombre	Son nom
 Un campo ya se llama así: elige otro título	Un champ porte déjà ce nom : choisissez un autre titre
 Vacío: el de siempre	Vide : l'habituel
+Crear una presentación con el esquema	Créer une présentation à partir du plan
+Enviar el esquema a RustyWriter	Envoyer le plan à RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Le document n'a pas de titres : chaque Titre 1 donne une diapositive, et les titres suivants et les listes, ses puces
+Solo se han pasado las primeras {} diapositivas	Seules les {} premières diapositives ont été créées
+La presentación no tiene títulos ni viñetas que pasar	La présentation n'a ni titres ni puces à envoyer
+no hay dónde dejar el archivo	il n'y a pas d'endroit où mettre le fichier
 Eje vertical	Axe vertical
 Etiquetas de datos	Étiquettes de données
 Todo el gráfico	Tout le graphique
@@ -4014,3 +4020,5 @@ Título del eje secundario	Titre de l’axe secondaire
 Título del eje vertical	Titre de l’axe vertical
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	La présentation lance trop de vidéos ou de sons d'elle-même : cliquez sur ceux qui manquent
 ese archivo está abierto en otra ventana	ce fichier est ouvert dans une autre fenêtre
+Láser	Laser
+✓ Láser	✓ Laser

@@ -3942,6 +3942,12 @@ Según	Według
 Su nombre	Nazwy
 Un campo ya se llama así: elige otro título	Pole już się tak nazywa: wybierz inny tytuł
 Vacío: el de siempre	Puste: zwykły
+Crear una presentación con el esquema	Utwórz prezentację z konspektu
+Enviar el esquema a RustyWriter	Wyślij konspekt do RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	Dokument nie ma nagłówków: każdy Nagłówek 1 to slajd, a nagłówki pod nim i listy to jego punkty
+Solo se han pasado las primeras {} diapositivas	Utworzono tylko pierwszych {} slajdów
+La presentación no tiene títulos ni viñetas que pasar	Prezentacja nie ma tytułów ani punktów do wysłania
+no hay dónde dejar el archivo	nie ma gdzie umieścić pliku
 Eje vertical	Oś pionowa
 Etiquetas de datos	Etykiety danych
 Todo el gráfico	Cały wykres
@@ -3950,3 +3956,5 @@ Título del eje secundario	Tytuł osi pomocniczej
 Título del eje vertical	Tytuł osi pionowej
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	Prezentacja sama uruchamia zbyt wiele filmów lub dźwięków: kliknij te, których brakuje
 ese archivo está abierto en otra ventana	ten plik jest otwarty w innym oknie
+Láser	Laser
+✓ Láser	✓ Laser

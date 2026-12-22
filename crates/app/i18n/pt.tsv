@@ -4006,6 +4006,12 @@ Según	Segundo
 Su nombre	O seu nome
 Un campo ya se llama así: elige otro título	Já há um campo com esse nome: escolha outro título
 Vacío: el de siempre	Vazio: o habitual
+Crear una presentación con el esquema	Criar uma apresentação com a estrutura
+Enviar el esquema a RustyWriter	Enviar a estrutura para o RustyWriter
+El documento no tiene títulos: cada Título 1 es una diapositiva, y los de debajo y las listas, sus viñetas	O documento não tem títulos: cada Título 1 é um diapositivo, e os títulos abaixo e as listas, os seus marcadores
+Solo se han pasado las primeras {} diapositivas	Só foram criados os primeiros {} diapositivos
+La presentación no tiene títulos ni viñetas que pasar	A apresentação não tem títulos nem marcadores para enviar
+no hay dónde dejar el archivo	não há onde colocar o ficheiro
 Eje vertical	Eixo vertical
 Etiquetas de datos	Etiquetas de dados
 Todo el gráfico	Todo o gráfico
@@ -4014,3 +4020,5 @@ Título del eje secundario	Título do eixo secundário
 Título del eje vertical	Título do eixo vertical
 La presentación pone en marcha demasiados vídeos o sonidos por su cuenta: pulsa sobre los que falten	A apresentação inicia sozinha demasiados vídeos ou sons: clique nos que faltarem
 ese archivo está abierto en otra ventana	esse ficheiro está aberto noutra janela
+Láser	Laser
+✓ Láser	✓ Laser
