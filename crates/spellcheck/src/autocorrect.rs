@@ -514,6 +514,30 @@ mod tests {
         }
         (text, v)
     }
+    /// Everything of up to four characters that somebody may begin a text with.
+    #[test]
+    fn short_texts_do_not_crash() {
+        const CHARS: [char; 15] = ['A', 'b', 's', 'i', 'İ', 'ß', '1', ' ', '.', ':', '"', '\'', '-', '*', '('];
+        let mut o = Options::default();
+        for (k, _) in KEYS {
+            *o.field(k).unwrap() = true;
+        }
+        for lang in ["es", "en"] {
+            let t = Table::default_value(lang);
+            for k in 0..CHARS.len().pow(4) {
+                for place in [Place::Text, Place::Cell] {
+                    let (mut text, mut k) = (String::new(), k);
+                    for _ in 0..4 {
+                        text.push(CHARS[k % CHARS.len()]);
+                        k /= CHARS.len();
+                        if let Some(x) = on_type(&text, &o, &t, lang, place, true) {
+                            text.replace_range(x.from..x.until, &x.text);
+                        }
+                    }
+                }
+            }
+        }
+    }
     fn es(s: &str) -> String {
         type_chars(s, &Options::default(), "es-ES", Place::Text).0
     }

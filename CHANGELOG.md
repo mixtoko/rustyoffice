@@ -4,9 +4,6 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 
 ## [Unreleased]
 
-### In every app
-- Typing a word of a single capital letter («Plan B», «A las cinco») no longer closes the program (with autocorrection on).
-
 ### RustyWriter
 - F5 opens the navigator, as in LibreOffice, which also moves chapters one level up or down.
 - The header and footer dialogs have three zones of several lines, with fields, and keep the letters there were.
@@ -15,6 +12,7 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - An index takes the place of the empty paragraph it is asked for in.
 - After a page break at the end of a paragraph, the cursor is shown on the page where typing goes.
 - The handles of a selected object are no longer drawn over dialogs.
+
 ### RustyDraw
 - Each page can have its own size: File > Page changes this page or all of them, ODG files keep the sizes, and a PDF opens
   with the real size of every page instead of the largest one for all.
