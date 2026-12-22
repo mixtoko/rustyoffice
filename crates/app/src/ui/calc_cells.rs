@@ -25,6 +25,8 @@ pub(in super::super) enum CellsOp {
     /// Freezes the first row (`true`) or the first column.
     FreezeFirst(bool),
     Recalculate,
+    /// All the sheets are chosen at once, or only the one in view.
+    Group(bool),
 }
 /// The entry of a menu that runs one of these.
 pub(super) fn entry(text: &'static str, keys: &'static str, a: CellsOp) -> bar::Choice {
@@ -86,6 +88,9 @@ impl App {
         if a == CellsOp::Menu {
             return self.cells_menu();
         }
+        if let CellsOp::Group(all) = a {
+            return self.group_sheets(all);
+        }
         if a == CellsOp::Recalculate {
             self.confirm_cell(0, 0);
             self.edit(|e, v| e.recalculate(&mut v.workbook));
@@ -96,7 +101,7 @@ impl App {
         }
         let Some((sheet, r, _)) = self.active() else { return };
         match a {
-            CellsOp::Menu | CellsOp::Recalculate => {}
+            CellsOp::Menu | CellsOp::Recalculate | CellsOp::Group(_) => {}
             CellsOp::Insert | CellsOp::Delete => {
                 let insert = a == CellsOp::Insert;
                 let Some((_, r, _)) = self.only_range() else { return };
@@ -115,18 +120,18 @@ impl App {
             }
             CellsOp::Optimal(true) => {
                 let v = self.spans(true);
-                self.edit(|e, w| e.heights_of(&mut w.workbook, sheet, &v, Size::Optimal));
+                self.edit_group(|e, l, i| e.heights_of(l, i, &v, Size::Optimal));
             }
             CellsOp::Optimal(false) => {
                 let v = self.spans(false);
-                self.optimal_widths(sheet, &v);
+                self.optimal_widths(&v);
             }
             CellsOp::Shift { insert, axis } => {
                 let Some((_, r, _)) = self.only_range() else { return };
                 self.internal = None;
-                self.edit(|e, v| if insert { e.insert_cells(&mut v.workbook, sheet, r, axis) } else { e.remove_cells(&mut v.workbook, sheet, r, axis) });
+                self.edit_group(|e, l, i| if insert { e.insert_cells(l, i, r, axis) } else { e.remove_cells(l, i, r, axis) });
             }
-            CellsOp::Fill(side) => self.fill_side(sheet, side),
+            CellsOp::Fill(side) => self.fill_side(side),
             CellsOp::Series => self.dialog_action(Act::Open(dialog::Open::Series)),
             CellsOp::Formulas => {
                 let on = self.sheet_view().and_then(|v| v.sheet()).is_some_and(|h| !h.show_formulas);
@@ -148,7 +153,7 @@ impl App {
         }
         let _ = r;
     }
-    fn fill_side(&mut self, sheet: usize, side: Side) {
+    fn fill_side(&mut self, side: Side) {
         let mut v = self.ranges();
         // A single row (or column) takes what is before it.
         for r in &mut v {
@@ -160,9 +165,9 @@ impl App {
                 _ => {}
             }
         }
-        self.edit(|e, w| e.fill_sides(&mut w.workbook, sheet, &v, side));
+        self.edit_group(|e, l, i| e.fill_sides(l, i, &v, side));
     }
-    pub(super) fn optimal_widths(&mut self, sheet: usize, v: &[(u32, u32)]) {
+    pub(super) fn optimal_widths(&mut self, v: &[(u32, u32)]) {
         let Some(h) = self.sheet_view().and_then(|v| v.sheet()) else { return };
         let mut f = std::mem::take(&mut self.fonts);
         // Those after the last one in use have nothing to measure.
@@ -173,11 +178,11 @@ impl App {
             .unwrap_or_default();
         self.fonts = f;
         if !w.is_empty() {
-            self.edit(|e, s| e.widths_of(&mut s.workbook, sheet, &w));
+            self.edit_group(|e, l, i| e.widths_of(l, i, &w));
         }
     }
     /// Hides rows or columns, or shows the hidden ones in the selection.
-    pub(super) fn hide_spans(&mut self, sheet: usize, rows: bool, hidden: bool) {
+    pub(super) fn hide_spans(&mut self, rows: bool, hidden: bool) {
         let mut v = self.spans(rows);
         if !hidden {
             // With a single one, the hidden ones next to it.
@@ -195,13 +200,13 @@ impl App {
                 }
             }
         }
-        self.edit(|e, w| e.show_rows(&mut w.workbook, sheet, rows, &v, !hidden));
+        self.edit_group(|e, l, i| e.show_rows(l, i, rows, &v, !hidden));
     }
     /// Deletes the selected rows or columns, together or not.
-    pub(super) fn remove_selected(&mut self, sheet: usize, rows: bool) {
+    pub(super) fn remove_selected(&mut self, rows: bool) {
         let v = self.spans(rows);
         self.internal = None;
-        if self.edit(|e, w| e.remove_spans(&mut w.workbook, sheet, if rows { Axis2::Rows } else { Axis2::Columns }, &v)).is_some() && v.len() > 1 {
+        if self.edit_group(|e, l, i| e.remove_spans(l, i, if rows { Axis2::Rows } else { Axis2::Columns }, &v)).is_some() && v.len() > 1 {
             if let Some((r, w)) = v.first().map(|x| if rows { Range { f0: x.0, f1: x.0, c0: 0, c1: MAX_COLS - 1 } } else { Range { f0: 0, f1: MAX_ROWS - 1, c0: x.0, c1: x.0 } }).zip(self.sheet_view()) {
                 w.choose(r);
             }
@@ -360,7 +365,7 @@ impl App {
     }
     /// Shortcuts of sheets that the table of the program does not have. Returns whether it was one.
     pub(super) fn cells_key(&mut self, k: Key, m: Mods) -> bool {
-        let Some((sheet, r, (f, c))) = self.active() else { return false };
+        let Some((_, r, (f, c))) = self.active() else { return false };
         match k {
             Key::Char('d') if m.ctrl && !m.alt => self.cells_op(CellsOp::Fill(Side::Down)),
             Key::Char('j') if m.ctrl && !m.alt => self.cells_op(CellsOp::Fill(Side::Right)),
@@ -390,7 +395,7 @@ impl App {
                 // The time now, as a value that does not change.
                 let now = ::spreadsheet::eval::now(false).fract();
                 let t = ooxml::format::format_value(now, "h:mm:ss", false).text;
-                self.edit(|e, v| e.write(&mut v.workbook, sheet, vec![(f, c, t)]));
+                self.edit_group(|e, l, i| e.write(l, i, vec![(f, c, t.clone())]));
             }
             _ => return false,
         }

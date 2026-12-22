@@ -1045,3 +1045,20 @@ fn letters_of_a_part_survive_ods() {
     let back = workbook(&to_xlsx(&o.bytes).unwrap().bytes);
     assert_eq!(seen(&back), want);
 }
+
+#[test]
+fn many_styles_of_cells_and_of_parts_are_cheap() {
+    let n = 40_000u32;
+    let color = |i: u32| format!("#{:06x}", i * 97 + 1);
+    let (mut auto, mut rows) = (String::new(), String::new());
+    for i in 0..n {
+        auto.push_str(&format!("<style:style style:name=\"c{i}\" style:family=\"table-cell\"><style:table-cell-properties fo:background-color=\"{0}\"/></style:style><style:style style:name=\"t{i}\" style:family=\"text\"><style:text-properties fo:color=\"{0}\"/></style:style>", color(i)));
+        rows.push_str(&format!("<table:table-row><table:table-cell table:style-name=\"c{i}\" office:value-type=\"string\"><text:p>a<text:span text:style-name=\"t{i}\">b</text:span></text:p></table:table-cell></table:table-row>"));
+    }
+    let b = ods(&auto, &format!("<table:table table:name=\"H\">{rows}</table:table>"), "", "");
+    let t = testdir::CpuTimer::start();
+    let l = workbook(&to_xlsx(&b).unwrap().bytes);
+    assert!(t.elapsed().as_secs() < 6, "{:?}", t.elapsed());
+    let x = l.sheets[0].cell(n - 1, 0).unwrap();
+    assert_eq!(l.rich_runs(x).unwrap()[1].font.color, Some((n - 1) * 97 + 1));
+}

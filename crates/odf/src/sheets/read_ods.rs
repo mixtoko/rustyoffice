@@ -134,6 +134,8 @@ struct Ods {
     sst: Sst,
     x: XlsxStyles,
     xf_cache: Map<u32>,
+    /// A cell style that has each format.
+    xf_names: HashMap<u32, String>,
     dxf_cache: HashMap<String, u32>,
     /// Format of the cell being read, and the letters of each part seen: style of the part and of its cell.
     cell_xf: u32,
@@ -234,8 +236,8 @@ impl XlsxStyles {
             b'b' => &mut self.borders,
             _ => &mut self.xfs,
         };
-        // The default fills and borders are already there.
-        if let Some(i) = v.iter().position(|x| *x == s) {
+        // The default ones are already there, the first; the rest are in `idx`.
+        if let Some(i) = v.iter().take(8).position(|x| *x == s) {
             self.idx.insert(k, i as u32);
             return i as u32;
         }
@@ -1123,6 +1125,7 @@ impl Ods {
             xf.push_str("</xf>");
         }
         let i = self.x.intern(b'x', xf);
+        self.xf_names.entry(i).or_insert_with(|| name.to_string());
         self.xf_cache.insert(name.to_string(), i);
         i
     }
@@ -1174,7 +1177,7 @@ impl Ods {
         if own.p.is_empty() {
             return None;
         }
-        let cell = self.xf_cache.iter().find(|x| *x.1 == self.cell_xf).map_or("Default", |x| x.0.as_str());
+        let cell = self.xf_names.get(&self.cell_xf).map_or("Default", |x| x.as_str());
         let mut p = self.props(cell, true);
         if own.get("font-name").is_some() || own.get("font-family").is_some() {
             p.p.remove("font-name");
