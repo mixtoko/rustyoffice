@@ -604,13 +604,15 @@ impl App {
         self.areas.clear();
         o.push(Command::Overlay { x: 0., y: 0., w: aw, h: ah, color: 0, alpha: 0.35 });
         let widths: Vec<f32> = p.buttons.iter().map(|b| self.width(b.0, SIZE, false) + 32.).collect();
-        let w = (self.width(&p.text, 17., false) + 48.).max(self.width(&p.detail, SIZE, false) + 48.).max(widths.iter().sum::<f32>() + 60.).clamp(320f32.min(aw - 10.), (aw - 10.).max(320f32.min(aw)));
-        let h = 138.;
+        let w = (self.width(&p.text, 17., false) + 48.).max(p.detail.lines().map(|s| self.width(s, SIZE, false)).fold(0., f32::max) + 48.).max(widths.iter().sum::<f32>() + 60.).clamp(320f32.min(aw - 10.), (aw - 10.).max(320f32.min(aw)));
+        let h = 138. + p.detail.lines().count().saturating_sub(1) as f32 * 20.;
         let (x, y) = ((aw - w) / 2., ((ah - h) / 2.).max(2.));
         o.push(Command::Rect { x, y, w, h, color: t.bar });
         o.extend(render::frame(x, y, w, h, 1., t.line));
         self.clipped(o, &p.text, x + 24., y + 32., w - 48., 17., t.text);
-        self.clipped(o, &p.detail, x + 24., y + 60., w - 48., SIZE, t.muted);
+        for (i, s) in p.detail.lines().enumerate() {
+            self.clipped(o, s, x + 24., y + 60. + i as f32 * 20., w - 48., SIZE, t.muted);
+        }
         let mut bx = x + w - 20.;
         for (i, (s, a)) in p.buttons.iter().enumerate().rev() {
             bx -= widths[i];

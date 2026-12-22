@@ -1,0 +1,526 @@
+# Basque arguments and help of the functions: ENGLISH|arguments|help, in the order of en.txt.
+SUM|zenbakia1;[zenbakia2];…|Zenbaki guztiak batzen ditu.
+SUMIF|barrutia;irizpidea;[batura_barrutia]|Irizpide bat betetzen duten gelaxkak batzen ditu.
+SUMIFS|batura_barrutia;irizpide_barrutia1;irizpidea1;…|Irizpide guztiak betetzen dituzten gelaxkak batzen ditu.
+SUMPRODUCT|matrizea1;[matrizea2];…|Matrizeak elementuz elementu biderkatzen ditu eta biderkadurak batzen ditu.
+SUMSQ|zenbakia1;[zenbakia2];…|Argumentuen karratuak batzen ditu.
+SUMX2MY2|x_matrizea;y_matrizea|Karratuen arteko kendurak batzen ditu.
+SUMX2PY2|x_matrizea;y_matrizea|Karratuen baturak batzen ditu.
+SUMXMY2|x_matrizea;y_matrizea|Kenduren karratuak batzen ditu.
+PRODUCT|zenbakia1;[zenbakia2];…|Zenbaki guztiak biderkatzen ditu.
+ROUND|zenbakia;digitu_kopurua|Adierazitako digitu kopurura biribiltzen du.
+ROUNDUP|zenbakia;digitu_kopurua|Zerotik urrunduz biribiltzen du.
+ROUNDDOWN|zenbakia;digitu_kopurua|Zerorantz biribiltzen du.
+MROUND|zenbakia;multiploa|Multiplo hurbilenera biribiltzen du.
+CEILING|zenbakia;esangura|Adierazitako multiplora gorantz biribiltzen du.
+FLOOR|zenbakia;esangura|Adierazitako multiplora beherantz biribiltzen du.
+CEILING.MATH|zenbakia;[esangura];[modua]|Multiplo hurbilenera gorantz biribiltzen du.
+FLOOR.MATH|zenbakia;[esangura];[modua]|Multiplo hurbilenera beherantz biribiltzen du.
+CEILING.PRECISE|zenbakia;[esangura]|Gorantz biribiltzen du, zeinua kontuan hartu gabe.
+FLOOR.PRECISE|zenbakia;[esangura]|Beherantz biribiltzen du, zeinua kontuan hartu gabe.
+ISO.CEILING|zenbakia;[esangura]|Gorantz biribiltzen du, zeinua kontuan hartu gabe.
+INT|zenbakia|Beherantz biribiltzen du osoko hurbilenera.
+TRUNC|zenbakia;[digitu_kopurua]|Soberako dezimalak kentzen ditu, biribildu gabe.
+EVEN|zenbakia|Gorantz biribiltzen du osoko bikoiti hurbilenera.
+ODD|zenbakia|Gorantz biribiltzen du osoko bakoiti hurbilenera.
+MOD|zenbakia;zatitzailea|Zatiketaren hondarra, zatitzailearen zeinuarekin.
+QUOTIENT|zenbakitzailea;izendatzailea|Zatiketaren zati osoa.
+POWER|zenbakia;berretzailea|Zenbaki bat berretzen du.
+SQRT|zenbakia|Erro karratua.
+SQRTPI|zenbakia|Zenbakia bider pi biderkaduraren erro karratua.
+EXP|zenbakia|e zenbakiaz berretuta.
+LN|zenbakia|Logaritmo naturala.
+LOG|zenbakia;[oinarria]|Logaritmoa adierazitako oinarrian (10, adierazi ezean).
+LOG10|zenbakia|10 oinarriko logaritmoa.
+PI||Pi zenbakia.
+ABS|zenbakia|Balio absolutua.
+SIGN|zenbakia|1 positiboa bada, -1 negatiboa bada, 0 zero bada.
+FACT|zenbakia|Faktoriala.
+FACTDOUBLE|zenbakia|Faktorial bikoitza.
+COMBIN|zenbakia;aukeratutako_kopurua|Errepikapenik gabeko konbinazioak.
+COMBINA|zenbakia;aukeratutako_kopurua|Errepikapenezko konbinazioak.
+PERMUT|zenbakia;aukeratutako_kopurua|Errepikapenik gabeko permutazioak.
+PERMUTATIONA|zenbakia;aukeratutako_kopurua|Errepikapenezko permutazioak.
+MULTINOMIAL|zenbakia1;[zenbakia2];…|Baturaren faktoriala zati faktorialen biderkadura.
+GCD|zenbakia1;[zenbakia2];…|Zatitzaile komunetako handiena.
+LCM|zenbakia1;[zenbakia2];…|Multiplo komunetako txikiena.
+RAND||0 eta 1 arteko ausazko zenbakia.
+RANDBETWEEN|txikiena;handiena|Bi zenbakiren arteko ausazko osokoa.
+RANDARRAY|[errenkadak];[zutabeak];[min];[max];[osokoa]|Ausazko zenbakien matrizea.
+SIN|zenbakia|Radianetan emandako angeluaren sinua.
+COS|zenbakia|Radianetan emandako angeluaren kosinua.
+TAN|zenbakia|Radianetan emandako angeluaren tangentea.
+ASIN|zenbakia|Arku sinua, radianetan.
+ACOS|zenbakia|Arku kosinua, radianetan.
+ATAN|zenbakia|Arku tangentea, radianetan.
+ATAN2|x_zenbakia;y_zenbakia|Koordenatuen arku tangentea, radianetan.
+SINH|zenbakia|Sinu hiperbolikoa.
+COSH|zenbakia|Kosinu hiperbolikoa.
+TANH|zenbakia|Tangente hiperbolikoa.
+ASINH|zenbakia|Alderantzizko sinu hiperbolikoa.
+ACOSH|zenbakia|Alderantzizko kosinu hiperbolikoa.
+ATANH|zenbakia|Alderantzizko tangente hiperbolikoa.
+COT|zenbakia|Kotangentea.
+COTH|zenbakia|Kotangente hiperbolikoa.
+ACOT|zenbakia|Arku kotangentea, radianetan.
+CSC|zenbakia|Kosekantea.
+SEC|zenbakia|Sekantea.
+RADIANS|angelua|Graduak radian bihurtzen ditu.
+DEGREES|angelua|Radianak gradu bihurtzen ditu.
+ROMAN|zenbakia;[forma]|Zenbakia zifra erromatarretan.
+ARABIC|testua|Zenbaki erromatar bat zifra arabiar bihurtzen du.
+BASE|zenbakia;oinarria;[gutxieneko_luzera]|Zenbakia beste oinarri batean idatzita.
+DECIMAL|testua;oinarria|Beste oinarri batean idatzitako zenbakia, hamartarrera pasatuta.
+SUBTOTAL|funtzio_zenbakia;erref1;[erref2];…|Beste guztizko partzialak eta iragazitako errenkadak ezikusten dituen guztizko partziala.
+AGGREGATE|funtzio_zenbakia;aukerak;erref1;[erref2];…|SUBTOTAL bezala, baina erroreak eta ezkutuko errenkadak salta ditzake.
+AVERAGE|zenbakia1;[zenbakia2];…|Batezbesteko aritmetikoa.
+AVERAGEA|balioa1;[balioa2];…|Batezbestekoa, testua 0 eta TRUE 1 gisa zenbatuta.
+AVERAGEIF|barrutia;irizpidea;[batezbesteko_barrutia]|Irizpide bat betetzen duten gelaxken batezbestekoa.
+AVERAGEIFS|batezbesteko_barrutia;irizpide_barrutia1;irizpidea1;…|Irizpide guztiak betetzen dituzten gelaxken batezbestekoa.
+COUNT|balioa1;[balioa2];…|Zenbakiak zenbatzen ditu.
+COUNTA|balioa1;[balioa2];…|Hutsik ez dauden gelaxkak zenbatzen ditu.
+COUNTBLANK|barrutia|Gelaxka hutsak zenbatzen ditu.
+COUNTIF|barrutia;irizpidea|Irizpide bat betetzen duten gelaxkak zenbatzen ditu.
+COUNTIFS|irizpide_barrutia1;irizpidea1;…|Irizpide guztiak betetzen dituzten gelaxkak zenbatzen ditu.
+MAX|zenbakia1;[zenbakia2];…|Zenbakietako handiena.
+MIN|zenbakia1;[zenbakia2];…|Zenbakietako txikiena.
+MAXA|balioa1;[balioa2];…|Handiena, testua 0 eta TRUE 1 gisa zenbatuta.
+MINA|balioa1;[balioa2];…|Txikiena, testua 0 eta TRUE 1 gisa zenbatuta.
+MAXIFS|max_barrutia;irizpide_barrutia1;irizpidea1;…|Irizpide guztiak betetzen dituzten gelaxketako handiena.
+MINIFS|min_barrutia;irizpide_barrutia1;irizpidea1;…|Irizpide guztiak betetzen dituzten gelaxketako txikiena.
+MEDIAN|zenbakia1;[zenbakia2];…|Erdiko balioa.
+MODE|zenbakia1;[zenbakia2];…|Gehien errepikatzen den balioa.
+MODE.SNGL|zenbakia1;[zenbakia2];…|Gehien errepikatzen den balioa.
+MODE.MULT|zenbakia1;[zenbakia2];…|Gehien errepikatzen diren balioak, zutabe batean.
+STDEV|zenbakia1;[zenbakia2];…|Lagin baten desbideratze estandarra.
+STDEV.S|zenbakia1;[zenbakia2];…|Lagin baten desbideratze estandarra.
+STDEV.P|zenbakia1;[zenbakia2];…|Populazio osoaren desbideratze estandarra.
+STDEVP|zenbakia1;[zenbakia2];…|Populazio osoaren desbideratze estandarra.
+STDEVA|balioa1;[balioa2];…|Lagin baten desbideratze estandarra, testuak eta balio logikoak barne.
+STDEVPA|balioa1;[balioa2];…|Populazio baten desbideratze estandarra, testuak eta balio logikoak barne.
+VAR|zenbakia1;[zenbakia2];…|Lagin baten bariantza.
+VAR.S|zenbakia1;[zenbakia2];…|Lagin baten bariantza.
+VAR.P|zenbakia1;[zenbakia2];…|Populazio osoaren bariantza.
+VARP|zenbakia1;[zenbakia2];…|Populazio osoaren bariantza.
+VARA|balioa1;[balioa2];…|Lagin baten bariantza, testuak eta balio logikoak barne.
+VARPA|balioa1;[balioa2];…|Populazio baten bariantza, testuak eta balio logikoak barne.
+AVEDEV|zenbakia1;[zenbakia2];…|Batezbestekoarekiko desbideratze absolutuen batezbestekoa.
+DEVSQ|zenbakia1;[zenbakia2];…|Desbideratzeen karratuen batura.
+GEOMEAN|zenbakia1;[zenbakia2];…|Batezbesteko geometrikoa.
+HARMEAN|zenbakia1;[zenbakia2];…|Batezbesteko harmonikoa.
+TRIMMEAN|matrizea;ehunekoa|Batezbestekoa, muturrekoak kenduta.
+KURT|zenbakia1;[zenbakia2];…|Kurtosia.
+SKEW|zenbakia1;[zenbakia2];…|Asimetria.
+LARGE|matrizea;k|k-garren baliorik handiena.
+SMALL|matrizea;k|k-garren baliorik txikiena.
+RANK|zenbakia;erref;[ordena]|Zenbakiaren postua zerrendan.
+RANK.EQ|zenbakia;erref;[ordena]|Zenbakiaren postua zerrendan; berdinketek postu onena partekatzen dute.
+RANK.AVG|zenbakia;erref;[ordena]|Zenbakiaren postua zerrendan; berdinketek batez besteko postua dute.
+PERCENTILE|matrizea;k|k-garren pertzentila, 0 eta 1 artean.
+PERCENTILE.INC|matrizea;k|k-garren pertzentila, 0 eta 1 artean, biak barne.
+PERCENTILE.EXC|matrizea;k|k-garren pertzentila, 0 eta 1 artean, biak kanpo.
+QUARTILE|matrizea;kuartila|Kuartila, 0tik 4ra.
+QUARTILE.INC|matrizea;kuartila|Kuartila, 0tik 4ra.
+QUARTILE.EXC|matrizea;kuartila|Kuartila, 1etik 3ra, muturrak kanpo.
+PERCENTRANK|matrizea;x;[esangura]|x-ren posizio erlatiboa zerrendan.
+PERCENTRANK.INC|matrizea;x;[esangura]|x-ren posizio erlatiboa zerrendan, 0tik 1era.
+PERCENTRANK.EXC|matrizea;x;[esangura]|x-ren posizio erlatiboa zerrendan, 0 eta 1 kanpo.
+CORREL|matrizea1;matrizea2|Korrelazio-koefizientea.
+PEARSON|matrizea1;matrizea2|Pearsonen korrelazio-koefizientea.
+RSQ|y_ezagunak;x_ezagunak|Korrelazio-koefizientearen karratua.
+SLOPE|y_ezagunak;x_ezagunak|Erregresio-zuzenaren malda.
+INTERCEPT|y_ezagunak;x_ezagunak|Erregresio-zuzenaren ebaki-puntua y ardatzarekin.
+STEYX|y_ezagunak;x_ezagunak|Erregresioaren errore estandarra.
+COVAR|matrizea1;matrizea2|Populazioaren kobariantza.
+COVARIANCE.P|matrizea1;matrizea2|Populazioaren kobariantza.
+COVARIANCE.S|matrizea1;matrizea2|Laginaren kobariantza.
+FORECAST|x;y_ezagunak;x_ezagunak|Erregresio-zuzenaren balioa x puntuan.
+FORECAST.LINEAR|x;y_ezagunak;x_ezagunak|Erregresio-zuzenaren balioa x puntuan.
+TREND|y_ezagunak;[x_ezagunak];[x_berriak];[konstantea]|Erregresio-zuzeneko balioak.
+FREQUENCY|datu_matrizea;tarte_matrizea|Zenbat balio dauden tarte bakoitzean.
+STANDARDIZE|x;batezbestekoa;desbideratze_est|Balio normalizatua.
+NORM.DIST|x;batezbestekoa;desbideratze_est;metatua|Banaketa normala.
+NORM.S.DIST|z;metatua|Banaketa normal estandarra.
+NORM.INV|probabilitatea;batezbestekoa;desbideratze_est|Banaketa normalaren alderantzizkoa.
+NORM.S.INV|probabilitatea|Banaketa normal estandarraren alderantzizkoa.
+NORMDIST|x;batezbestekoa;desbideratze_est;metatua|Banaketa normala.
+NORMSDIST|z|Banaketa normal estandar metatua.
+NORMINV|probabilitatea;batezbestekoa;desbideratze_est|Banaketa normalaren alderantzizkoa.
+NORMSINV|probabilitatea|Banaketa normal estandarraren alderantzizkoa.
+BINOM.DIST|arrakasta_kopurua;saiakerak;arrakasta_prob;metatua|Banaketa binomiala.
+BINOMDIST|arrakasta_kopurua;saiakerak;arrakasta_prob;metatua|Banaketa binomiala.
+POISSON.DIST|x;batezbestekoa;metatua|Poissonen banaketa.
+POISSON|x;batezbestekoa;metatua|Poissonen banaketa.
+EXPON.DIST|x;lambda;metatua|Banaketa esponentziala.
+EXPONDIST|x;lambda;metatua|Banaketa esponentziala.
+CONFIDENCE.NORM|alfa;desbideratze_est;tamaina|Batezbestekoaren konfiantza-tartearen marjina.
+CONFIDENCE|alfa;desbideratze_est;tamaina|Batezbestekoaren konfiantza-tartearen marjina.
+VLOOKUP|bilatutako_balioa;taula_matrizea;zutabe_zenbakia;[gutxi_gorabehera]|Lehen zutabean bilatzen du eta errenkada bereko balioa itzultzen du (FALSE: bat-etortze zehatza).
+HLOOKUP|bilatutako_balioa;taula_matrizea;errenkada_zenbakia;[gutxi_gorabehera]|Lehen errenkadan bilatzen du eta zutabe bereko balioa itzultzen du (FALSE: bat-etortze zehatza).
+XLOOKUP|bilatutako_balioa;bilaketa_matrizea;emaitza_matrizea;[aurkitu_ezean];[parekatze_modua];[bilaketa_modua]|Barruti batean bilatzen du eta beste bateko dagokion elementua itzultzen du.
+LOOKUP|bilatutako_balioa;bilaketa_bektorea;[emaitza_bektorea]|Zerrenda ordenatu batean bilatzen du.
+MATCH|bilatutako_balioa;bilaketa_matrizea;[parekatze_mota]|Balioaren posizioa zerrendan (0: bat-etortze zehatza).
+XMATCH|bilatutako_balioa;bilaketa_matrizea;[parekatze_modua];[bilaketa_modua]|Balioaren posizioa zerrendan.
+INDEX|matrizea;errenkada_zenbakia;[zutabe_zenbakia];[area_zenbakia]|Adierazitako errenkada eta zutabeko balioa.
+OFFSET|erreferentzia;errenkadak;zutabeak;[altuera];[zabalera]|Beste batetik desplazatutako erreferentzia.
+INDIRECT|erref_testua;[a1]|Testu gisa idatzitako erreferentzia.
+CHOOSE|indize_zenbakia;balioa1;[balioa2];…|Zerrendako balio bat aukeratzen du.
+ROW|[erreferentzia]|Errenkada-zenbakia.
+ROWS|matrizea|Errenkada kopurua.
+COLUMN|[erreferentzia]|Zutabe-zenbakia.
+COLUMNS|matrizea|Zutabe kopurua.
+ADDRESS|errenkada_zenbakia;zutabe_zenbakia;[abs_zenbakia];[a1];[orri_testua]|Erreferentzia testu gisa.
+AREAS|erreferentzia|Erreferentziako area kopurua.
+HYPERLINK|estekaren_helbidea;[izen_adierazgarria]|Helbide baterako esteka.
+FORMULATEXT|erreferentzia|Gelaxkaren formula, testu gisa.
+TRANSPOSE|matrizea|Errenkadak eta zutabeak trukatzen ditu.
+FILTER|matrizea;sartu;[hutsik_badago]|Baldintza betetzen duten errenkadak.
+SORT|matrizea;[ordena_indizea];[ordena_noranzkoa];[zutabeka]|Matrize bat ordenatzen du.
+SORTBY|matrizea;ordena_matrizea1;[ordena_noranzkoa1];…|Matrize bat beste baten balioen arabera ordenatzen du.
+UNIQUE|matrizea;[zutabeka];[behin_soilik]|Balioak errepikatu gabe.
+SEQUENCE|errenkadak;[zutabeak];[hasiera];[urratsa]|Ondoz ondoko zenbakien zerrenda.
+VSTACK|matrizea1;[matrizea2];…|Matrizeak bata bestearen azpian jartzen ditu.
+HSTACK|matrizea1;[matrizea2];…|Matrizeak bata bestearen ondoan jartzen ditu.
+TOCOL|matrizea;[ezikusi];[zutabeka_irakurri]|Matrizea zutabe bakar bihurtzen du.
+TOROW|matrizea;[ezikusi];[zutabeka_irakurri]|Matrizea errenkada bakar bihurtzen du.
+TAKE|matrizea;errenkadak;[zutabeak]|Lehen (edo azken) errenkadak eta zutabeak.
+DROP|matrizea;errenkadak;[zutabeak]|Lehen (edo azken) errenkadak eta zutabeak kentzen ditu.
+CHOOSECOLS|matrizea;zutabe_zenbakia1;[zutabe_zenbakia2];…|Adierazitako zutabeak.
+CHOOSEROWS|matrizea;errenkada_zenbakia1;[errenkada_zenbakia2];…|Adierazitako errenkadak.
+GETPIVOTDATA|datu_eremua;taula_dinamikoa;[eremua1];[elementua1];…|Taula dinamiko bateko datua.
+LEFT|testua;[karaktere_kopurua]|Lehen karaktereak.
+RIGHT|testua;[karaktere_kopurua]|Azken karaktereak.
+MID|testua;hasierako_posizioa;karaktere_kopurua|Posizio batetik aurrerako karaktereak.
+LEN|testua|Karaktere kopurua.
+FIND|bilatzeko_testua;testu_barruan;[hasierako_posizioa]|Testu baten posizioa beste baten barruan (maiuskulak bereizten ditu).
+SEARCH|bilatzeko_testua;testu_barruan;[hasierako_posizioa]|Testu baten posizioa beste baten barruan (* eta ? onartzen ditu).
+REPLACE|testu_zaharra;hasierako_posizioa;karaktere_kopurua;testu_berria|Karaktere batzuk beste batzuekin ordezten ditu.
+SUBSTITUTE|testua;testu_zaharra;testu_berria;[agerraldi_zenbakia]|Testu bat beste batekin ordezten du.
+UPPER|testua|Dena maiuskuletara pasatzen du.
+LOWER|testua|Dena minuskuletara pasatzen du.
+PROPER|testua|Hitz bakoitzaren lehen letra maiuskulaz jartzen du.
+TRIM|testua|Soberako zuriuneak kentzen ditu.
+CLEAN|testua|Inprimatzen ez diren karaktereak kentzen ditu.
+CONCATENATE|testua1;[testua2];…|Hainbat testu elkartzen ditu.
+CONCAT|testua1;[testua2];…|Testuak eta barrutiak elkartzen ditu.
+TEXTJOIN|mugatzailea;hutsak_ezikusi;testua1;[testua2];…|Testuak bereizle batekin elkartzen ditu.
+TEXT|balioa;formatu_testua|Zenbakia testu gisa, formatu batekin.
+VALUE|testua|Testua zenbaki gisa.
+NUMBERVALUE|testua;[dezimal_bereizlea];[milakoen_bereizlea]|Testua zenbaki gisa, adierazitako bereizleekin.
+REPT|testua;aldi_kopurua|Testu bat errepikatzen du.
+CHAR|zenbakia|Kode hori duen karakterea.
+CODE|testua|Lehen karakterearen kodea.
+UNICHAR|zenbakia|Zenbaki hori duen Unicode karakterea.
+UNICODE|testua|Lehen karakterearen Unicode zenbakia.
+EXACT|testua1;testua2|TRUE testuak berdin-berdinak badira.
+FIXED|zenbakia;[dezimalak];[milakorik_gabe]|Zenbaki biribildua eta formatuduna, testu gisa.
+DOLLAR|zenbakia;[dezimalak]|Zenbakia testu gisa, moneta-formatuan.
+T|balioa|Testua, edo ezer ez testua ez bada.
+TEXTBEFORE|testua;mugatzailea;[agerraldi_zenbakia];[parekatze_modua];[amaiera_parekatu];[aurkitu_ezean]|Mugatzailearen aurreko testua.
+TEXTAFTER|testua;mugatzailea;[agerraldi_zenbakia];[parekatze_modua];[amaiera_parekatu];[aurkitu_ezean]|Mugatzailearen ondorengo testua.
+TEXTSPLIT|testua;zutabe_mugatzailea;[errenkada_mugatzailea];[hutsak_ezikusi];[parekatze_modua];[bete_honekin]|Testu bat gelaxketan banatzen du.
+VALUETOTEXT|balioa;[formatua]|Balioa testu gisa.
+DATE|urtea;hilabetea;eguna|Data, urtetik, hilabetetik eta egunetik.
+DATEVALUE|data_testua|Testua data gisa.
+DAY|serie_zenbakia|Hilabeteko eguna.
+MONTH|serie_zenbakia|Hilabetea, 1etik 12ra.
+YEAR|serie_zenbakia|Urtea.
+DAYS|amaiera_data;hasiera_data|Bi dataren arteko egunak.
+DAYS360|hasiera_data;amaiera_data;[metodoa]|Bi dataren arteko egunak, 360 eguneko urtearekin.
+TODAY||Gaurko data.
+NOW||Uneko data eta ordua.
+TIME|ordua;minutua;segundoa|Ordua, orduetatik, minutuetatik eta segundoetatik.
+TIMEVALUE|ordu_testua|Testua ordu gisa.
+HOUR|serie_zenbakia|Ordua, 0tik 23ra.
+MINUTE|serie_zenbakia|Minutua, 0tik 59ra.
+SECOND|serie_zenbakia|Segundoa, 0tik 59ra.
+WEEKDAY|serie_zenbakia;[emaitza_mota]|Asteko eguna (1: igandea = 1; 2: astelehena = 1).
+WEEKNUM|serie_zenbakia;[emaitza_mota]|Urteko astearen zenbakia.
+ISOWEEKNUM|data|ISO astearen zenbakia.
+EDATE|hasiera_data;hilabeteak|Data bera, hilabete batzuk geroago edo lehenago.
+EOMONTH|hasiera_data;hilabeteak|Hilabeteko azken eguna, hilabete batzuk geroago edo lehenago.
+NETWORKDAYS|hasiera_data;amaiera_data;[jaiegunak]|Bi dataren arteko lanegunak.
+NETWORKDAYS.INTL|hasiera_data;amaiera_data;[asteburua];[jaiegunak]|Lanegunak, asteburua aukeratuta.
+WORKDAY|hasiera_data;egunak;[jaiegunak]|Lanegun batzuen ondorengo data.
+WORKDAY.INTL|hasiera_data;egunak;[asteburua];[jaiegunak]|Lanegun batzuen ondorengo data, asteburua aukeratuta.
+DATEDIF|hasiera_data;amaiera_data;unitatea|Daten arteko aldea egunetan ("d"), hilabeteetan ("m") edo urteetan ("y").
+YEARFRAC|hasiera_data;amaiera_data;[oinarria]|Bi dataren arteko urte-zatikia.
+IF|proba_logikoa;egia_bada_balioa;[gezurra_bada_balioa]|Balio bat baldintza betetzen bada, eta beste bat bestela.
+IFS|proba_logikoa1;egia_bada_balioa1;…|Betetzen den lehen baldintzaren balioa.
+IFERROR|balioa;errorea_bada_balioa|Beste balio bat, errorea badago.
+IFNA|balioa;ee_bada_balioa|Beste balio bat, emaitza #E/E bada.
+AND|logikoa1;[logikoa2];…|TRUE denak betetzen badira.
+OR|logikoa1;[logikoa2];…|TRUE bat gutxienez betetzen bada.
+XOR|logikoa1;[logikoa2];…|TRUE kopuru bakoiti bat betetzen bada.
+NOT|logikoa|Kontrakoa.
+TRUE||TRUE balioa.
+FALSE||FALSE balioa.
+SWITCH|adierazpena;balioa1;emaitza1;…;[lehenetsia]|Bat datorren lehen balioaren emaitza.
+LET|izena1;izenaren_balioa1;…;kalkulua|Balioei izenak ematen dizkie, kalkuluan erabiltzeko.
+LAMBDA|[parametroa1];…;kalkulua|Zure funtzioa, bere parametroekin eta kalkulatzen duenarekin.
+ISBLANK|balioa|TRUE hutsik badago.
+ISERROR|balioa|TRUE errore bat bada.
+ISERR|balioa|TRUE #E/E ez den errore bat bada.
+ISNA|balioa|TRUE #E/E bada.
+ISNUMBER|balioa|TRUE zenbaki bat bada.
+ISTEXT|balioa|TRUE testua bada.
+ISNONTEXT|balioa|TRUE testua ez bada.
+ISLOGICAL|balioa|TRUE balioa TRUE edo FALSE bada.
+ISREF|balioa|TRUE erreferentzia bat bada.
+ISFORMULA|erreferentzia|TRUE gelaxkak formula bat badu.
+ISEVEN|zenbakia|TRUE bikoitia bada.
+ISODD|zenbakia|TRUE bakoitia bada.
+NA||#E/E errorea.
+N|balioa|Balioa zenbaki gisa.
+TYPE|balioa|Balio mota: 1 zenbakia, 2 testua, 4 logikoa, 16 errorea, 64 matrizea.
+ERROR.TYPE|errore_balioa|Errorearen zenbakia.
+CELL|informazio_mota;[erreferentzia]|Gelaxka bati buruzko informazioa: "row", "col", "address", "contents"…
+SHEET|[balioa]|Orriaren zenbakia.
+SHEETS|[erreferentzia]|Orri kopurua.
+PMT|tasa;aldi_kopurua;ub;[eb];[mota]|Mailegu baten ordainketa.
+IPMT|tasa;aldia;aldi_kopurua;ub;[eb];[mota]|Ordainketa baten interesen zatia.
+PPMT|tasa;aldia;aldi_kopurua;ub;[eb];[mota]|Ordainketa baten kapitalaren zatia.
+CUMIPMT|tasa;aldi_kopurua;ub;hasierako_aldia;amaierako_aldia;mota|Bi aldiren artean ordaindutako interesak.
+CUMPRINC|tasa;aldi_kopurua;ub;hasierako_aldia;amaierako_aldia;mota|Bi aldiren artean ordaindutako kapitala.
+ISPMT|tasa;aldia;aldi_kopurua;ub|Aldi bateko interesak, kapitala modu konstantean amortizatuta.
+FV|tasa;aldi_kopurua;ordainketa;[ub];[mota]|Inbertsio baten etorkizuneko balioa.
+PV|tasa;aldi_kopurua;ordainketa;[eb];[mota]|Inbertsio baten uneko balioa.
+NPER|tasa;ordainketa;ub;[eb];[mota]|Ordainketa kopurua.
+RATE|aldi_kopurua;ordainketa;ub;[eb];[mota];[estimazioa]|Aldi bakoitzeko interes-tasa.
+NPV|tasa;balioa1;[balioa2];…|Aldizkako ordainketa-serie baten uneko balio garbia.
+IRR|balioak;[estimazioa]|Barne-itzulketaren tasa.
+MIRR|balioak;finantza_tasa;berrinbertsio_tasa|Barne-itzulketaren tasa aldatua.
+XNPV|tasa;balioak;datak|Edozein datatako ordainketen uneko balio garbia.
+XIRR|balioak;datak;[estimazioa]|Edozein datatako ordainketen barne-itzulketaren tasa.
+EFFECT|tasa_nominala;aldiak_urteko|Urteko interes-tasa efektiboa.
+NOMINAL|tasa_efektiboa;aldiak_urteko|Urteko interes-tasa nominala.
+PDURATION|tasa;ub;eb|Balio batera iristeko behar diren aldiak.
+RRI|aldi_kopurua;ub;eb|Inbertsio baten hazkundearen interes-tasa baliokidea.
+FVSCHEDULE|kapitala;tasen_plana|Etorkizuneko balioa, interes-tasa aldakorrekin.
+SLN|kostua;hondar_balioa;bizitza_erabilgarria|Amortizazio lineala.
+SYD|kostua;hondar_balioa;bizitza_erabilgarria;aldia|Urteen digituen baturaren araberako amortizazioa.
+DB|kostua;hondar_balioa;bizitza_erabilgarria;aldia;[hilabetea]|Saldo finko beherakorraren araberako amortizazioa.
+DDB|kostua;hondar_balioa;bizitza_erabilgarria;aldia;[faktorea]|Saldo beherakor bikoitzaren araberako amortizazioa.
+VDB|kostua;hondar_balioa;bizitza_erabilgarria;hasierako_aldia;amaierako_aldia;[faktorea];[aldaketarik_gabe]|Saldo beherakorraren araberako amortizazioa, bi aldiren artean.
+DSUM|datu_basea;eremua;irizpidea|Eremu baten batura, irizpideak betetzen dituzten errenkadetan.
+DCOUNT|datu_basea;eremua;irizpidea|Eremu bateko zenbakiak zenbatzen ditu, irizpideak betetzen dituzten errenkadetan.
+DCOUNTA|datu_basea;eremua;irizpidea|Hutsik ez dauden gelaxkak zenbatzen ditu, irizpideak betetzen dituzten errenkadetan.
+DAVERAGE|datu_basea;eremua;irizpidea|Eremu baten batezbestekoa, irizpideak betetzen dituzten errenkadetan.
+DMAX|datu_basea;eremua;irizpidea|Eremu baten baliorik handiena, irizpideak betetzen dituzten errenkadetan.
+DMIN|datu_basea;eremua;irizpidea|Eremu baten baliorik txikiena, irizpideak betetzen dituzten errenkadetan.
+DGET|datu_basea;eremua;irizpidea|Irizpideak betetzen dituen eremu bateko balio bakarra.
+CONVERT|zenbakia;unitate_honetatik;unitate_honetara|Neurri-unitateen artean bihurtzen du.
+DEC2BIN|zenbakia;[zifrak]|Hamartarretik bitarrera.
+BIN2DEC|zenbakia|Bitarretik hamartarrera.
+DEC2HEX|zenbakia;[zifrak]|Hamartarretik hamaseitarrera.
+HEX2DEC|zenbakia|Hamaseitarretik hamartarrera.
+DEC2OCT|zenbakia;[zifrak]|Hamartarretik zortzitarrera.
+OCT2DEC|zenbakia|Zortzitarretik hamartarrera.
+ACOTH|zenbakia|Alderantzizko kotangente hiperbolikoa.
+CSCH|zenbakia|Kosekante hiperbolikoa.
+SECH|zenbakia|Sekante hiperbolikoa.
+ROUNDSIG|zenbakia;zifrak|Emandako zifra esanguratsuen kopurura biribiltzen du.
+SERIESSUM|x;n;m;koefizienteak|Berretura-serie baten batura.
+MDETERM|matrizea|Matrize baten determinantea.
+MINVERSE|matrizea|Matrize baten alderantzizkoa.
+MMULT|matrizea1;matrizea2|Bi matrizeren biderkadura.
+MUNIT|dimentsioa|Emandako tamainako identitate-matrizea.
+RAND.NV||0 eta 1 arteko ausazko zenbakia, birkalkulatzean aldatzen ez dena.
+RANDBETWEEN.NV|txikiena;handiena|Bi zenbakiren arteko ausazko osokoa, birkalkulatzean aldatzen ez dena.
+RAWSUBTRACT|kenkizuna;kentzailea1;[kentzailea2];…|Kendu egiten du, biribiltze-zarata kendu gabe.
+PERCENTOF|azpimultzoa;multzo_osoa|Azpimultzo batek guztizkoaren zer zati batzen duen.
+COLOR|gorria;berdea;urdina;[alfa]|Kolore baten zenbakia, bere osagaietatik.
+BETA.DIST|x;alfa;beta;metatua;[A];[B]|Beta banaketa.
+BETA.INV|probabilitatea;alfa;beta;[A];[B]|Beta banaketa metatuaren alderantzizkoa.
+BETADIST|x;alfa;beta;[A];[B];[metatua]|Beta banaketa metatua.
+BETAINV|probabilitatea;alfa;beta;[A];[B]|Beta banaketa metatuaren alderantzizkoa.
+BINOM.DIST.RANGE|saiakerak;arrakasta_prob;arrakasta_kopurua;[arrakasta_kopurua2]|Arrakastak tarte batean egoteko probabilitatea.
+BINOM.INV|saiakerak;arrakasta_prob;alfa|Probabilitate metatua irizpidera iristen zaion arrakasta kopuru txikiena.
+CRITBINOM|saiakerak;arrakasta_prob;alfa|Probabilitate metatua irizpidera iristen zaion arrakasta kopuru txikiena.
+CHIDIST|x;askatasun_graduak|Khi karratuaren banaketaren eskuineko isatsa.
+CHIINV|probabilitatea;askatasun_graduak|Khi karratuaren banaketaren eskuineko isatsaren alderantzizkoa.
+CHISQ.DIST|x;askatasun_graduak;metatua|Khi karratuaren banaketa.
+CHISQ.DIST.RT|x;askatasun_graduak|Khi karratuaren banaketaren eskuineko isatsa.
+CHISQ.INV|probabilitatea;askatasun_graduak|Khi karratuaren banaketaren alderantzizkoa.
+CHISQ.INV.RT|probabilitatea;askatasun_graduak|Khi karratuaren banaketaren eskuineko isatsaren alderantzizkoa.
+CHISQ.TEST|benetako_barrutia;esperotako_barrutia|Khi karratuaren independentzia-proba.
+CHISQDIST|x;askatasun_graduak;[metatua]|Khi karratuaren banaketa.
+CHISQINV|probabilitatea;askatasun_graduak|Khi karratuaren banaketaren alderantzizkoa.
+CHITEST|benetako_barrutia;esperotako_barrutia|Khi karratuaren independentzia-proba.
+CONFIDENCE.T|alfa;desbideratze_est;tamaina|Batezbestekoaren konfiantza-tartea, t banaketarekin.
+F.DIST|x;askatasun_graduak1;askatasun_graduak2;[metatua]|F banaketa.
+F.DIST.RT|x;askatasun_graduak1;askatasun_graduak2|F banaketaren eskuineko isatsa.
+F.INV|probabilitatea;askatasun_graduak1;askatasun_graduak2|F banaketaren alderantzizkoa.
+F.INV.RT|probabilitatea;askatasun_graduak1;askatasun_graduak2|F banaketaren eskuineko isatsaren alderantzizkoa.
+F.TEST|matrizea1;matrizea2|Bi laginek bariantza bera izateko probabilitatea.
+FDIST|x;askatasun_graduak1;askatasun_graduak2|F banaketaren eskuineko isatsa.
+FINV|probabilitatea;askatasun_graduak1;askatasun_graduak2|F banaketaren eskuineko isatsaren alderantzizkoa.
+FTEST|matrizea1;matrizea2|Bi laginek bariantza bera izateko probabilitatea.
+FISHER|x|Fisherren transformazioa.
+FISHERINV|y|Fisherren transformazioaren alderantzizkoa.
+FORECAST.ETS|helburu_data;balioak;denbora_lerroa;[sasoikotasuna];[datuak_osatu];[agregazioa]|Etorkizuneko balioa leuntze esponentzial bidez, joera eta sasoiekin.
+FORECAST.ETS.CONFINT|helburu_data;balioak;denbora_lerroa;[konfiantza_maila];[sasoikotasuna];[datuak_osatu];[agregazioa]|Leuntze esponentzial bidezko etorkizuneko balio baten konfiantza-marjina.
+FORECAST.ETS.SEASONALITY|balioak;denbora_lerroa;[datuak_osatu];[agregazioa]|Datuetan errepikatzen den ereduaren luzera.
+FORECAST.ETS.STAT|balioak;denbora_lerroa;estatistika_mota;[sasoikotasuna];[datuak_osatu];[agregazioa]|Leuntze esponentzialaren konstanteak eta erroreak.
+FORECAST.ETS.MULT|helburu_data;balioak;denbora_lerroa;[sasoikotasuna];[datuak_osatu];[agregazioa]|FORECAST.ETS bezala, baina sasoiek batu beharrean biderkatzen dute.
+FORECAST.ETS.PI.MULT|helburu_data;balioak;denbora_lerroa;[konfiantza_maila];[sasoikotasuna];[datuak_osatu];[agregazioa]|Konfiantza-marjina, biderkatzen duten sasoiekin.
+FORECAST.ETS.STAT.MULT|balioak;denbora_lerroa;estatistika_mota;[sasoikotasuna];[datuak_osatu];[agregazioa]|Konstanteak eta erroreak, biderkatzen duten sasoiekin.
+FOURIER|matrizea;zutabeka_taldekatuta;[alderantzizkoa];[polarra];[gutxieneko_magnitudea]|Fourierren transformatu diskretua.
+GAMMA|zenbakia|Gamma funtzioa.
+GAMMA.DIST|x;alfa;beta;metatua|Gamma banaketa.
+GAMMA.INV|probabilitatea;alfa;beta|Gamma banaketa metatuaren alderantzizkoa.
+GAMMADIST|x;alfa;beta;[metatua]|Gamma banaketa.
+GAMMAINV|probabilitatea;alfa;beta|Gamma banaketa metatuaren alderantzizkoa.
+GAMMALN|x|Gamma funtzioaren logaritmo naturala.
+GAMMALN.PRECISE|x|Gamma funtzioaren logaritmo naturala.
+GAUSS|z|Batezbestekoaren eta z desbideratzeren artean egoteko probabilitatea.
+GROWTH|y_ezagunak;[x_ezagunak];[x_berriak];[konstantea]|Joera esponentzial bateko balioak.
+HYPGEOM.DIST|laginaren_arrakastak;laginaren_tamaina;populazioaren_arrakastak;populazioaren_tamaina;metatua|Banaketa hipergeometrikoa.
+HYPGEOMDIST|laginaren_arrakastak;laginaren_tamaina;populazioaren_arrakastak;populazioaren_tamaina;[metatua]|Banaketa hipergeometrikoa.
+LINEST|y_ezagunak;[x_ezagunak];[konstantea];[estatistikak]|Datuetara hobekien doitzen den zuzena edo planoa.
+LOGEST|y_ezagunak;[x_ezagunak];[konstantea];[estatistikak]|Datuetara hobekien doitzen den kurba esponentziala.
+LOGINV|probabilitatea;[batezbestekoa];[desbideratze_est]|Banaketa lognormalaren alderantzizkoa.
+LOGNORM.DIST|x;batezbestekoa;desbideratze_est;metatua|Banaketa lognormala.
+LOGNORM.INV|probabilitatea;batezbestekoa;desbideratze_est|Banaketa lognormalaren alderantzizkoa.
+LOGNORMDIST|x;[batezbestekoa];[desbideratze_est];[metatua]|Banaketa lognormal metatua.
+NEGBINOM.DIST|porrot_kopurua;arrakasta_kopurua;arrakasta_prob;metatua|Banaketa binomial negatiboa.
+NEGBINOMDIST|porrot_kopurua;arrakasta_kopurua;arrakasta_prob|Banaketa binomial negatiboa.
+PHI|x|Banaketa normal estandarraren dentsitatea.
+PROB|x_barrutia;prob_barrutia;beheko_muga;[goiko_muga]|Balio bat bi mugaren artean egoteko probabilitatea.
+SKEW.P|zenbakia1;[zenbakia2];…|Populazio osoaren asimetria.
+T.DIST|x;askatasun_graduak;metatua|Studenten t banaketa.
+T.DIST.2T|x;askatasun_graduak|Studenten t banaketaren bi isatsak.
+T.DIST.RT|x;askatasun_graduak|Studenten t banaketaren eskuineko isatsa.
+T.INV|probabilitatea;askatasun_graduak|Studenten t banaketaren alderantzizkoa.
+T.INV.2T|probabilitatea;askatasun_graduak|Studenten t banaketaren bi isatsen alderantzizkoa.
+T.TEST|matrizea1;matrizea2;isatsak;mota|Bi laginek batezbesteko bera izateko probabilitatea.
+TDIST|x;askatasun_graduak;isatsak|Studenten t banaketaren isats bat edo biak.
+TINV|probabilitatea;askatasun_graduak|Studenten t banaketaren bi isatsen alderantzizkoa.
+TTEST|matrizea1;matrizea2;isatsak;mota|Bi laginek batezbesteko bera izateko probabilitatea.
+WEIBULL|x;alfa;beta;metatua|Weibullen banaketa.
+WEIBULL.DIST|x;alfa;beta;metatua|Weibullen banaketa.
+Z.TEST|matrizea;x;[sigma]|Laginarena baino batezbesteko handiagoa izateko probabilitatea.
+ZTEST|matrizea;x;[sigma]|Laginarena baino batezbesteko handiagoa izateko probabilitatea.
+EXPAND|matrizea;[errenkadak];[zutabeak];[bete_honekin]|Matrize bat emandako tamainara zabaltzen du.
+WRAPCOLS|bektorea;elementuak_taldeko;[bete_honekin]|Errenkada edo zutabe bat hainbat zutabetan banatzen du.
+WRAPROWS|bektorea;elementuak_taldeko;[bete_honekin]|Errenkada edo zutabe bat hainbat errenkadatan banatzen du.
+TRIMRANGE|barrutia;[errenkadak_moztu];[zutabeak_moztu]|Ertzetako errenkada eta zutabe hutsak kentzen ditu.
+ASC|testua|Zabalera osoko karaktere asiarrak zabalera erdikora pasatzen ditu.
+JIS|testua|Karaktereak zabalera osoko asiar bihurtzen ditu.
+ARRAYTOTEXT|matrizea;[formatua]|Matrize baten balioak testu bakarrean.
+BAHTTEXT|zenbakia|Bahtetan emandako zenbateko bat, thailandieraz idatzita.
+ENCODEURL|testua|Web-helbide baterako prest dagoen testua.
+FINDB|bilatzeko_testua;testu_barruan;[hasierako_posizioa]|FIND bezala, karaktere asiarrak bi gisa zenbatuta.
+SEARCHB|bilatzeko_testua;testu_barruan;[hasierako_posizioa]|SEARCH bezala, karaktere asiarrak bi gisa zenbatuta.
+LEFTB|testua;[byte_kopurua]|LEFT bezala, karaktere asiarrak bi gisa zenbatuta.
+RIGHTB|testua;[byte_kopurua]|RIGHT bezala, karaktere asiarrak bi gisa zenbatuta.
+MIDB|testua;hasierako_posizioa;byte_kopurua|MID bezala, karaktere asiarrak bi gisa zenbatuta.
+LENB|testua|LEN bezala, karaktere asiarrak bi gisa zenbatuta.
+REPLACEB|testu_zaharra;hasierako_posizioa;byte_kopurua;testu_berria|REPLACE bezala, karaktere asiarrak bi gisa zenbatuta.
+REGEX|testua;adierazpena;[ordezkoa];[aukerak_edo_agerraldia]|Adierazpen erregular batekin bilatzen edo ordezten du.
+REGEXTEST|testua;eredua;[maiuskula_minuskulak]|Testuak adierazpen erregular bat duen.
+REGEXEXTRACT|testua;eredua;[emaitza_modua];[maiuskula_minuskulak]|Adierazpen erregular batekin bat datorrena.
+REGEXREPLACE|testua;eredua;ordezkoa;[agerraldia];[maiuskula_minuskulak]|Adierazpen erregular batekin bat datorrena ordezten du.
+ROT13|testua|Letra bakoitza hamahiru leku mugitzen du.
+DAYSINMONTH|data|Data baten hilabeteko egunak.
+DAYSINYEAR|data|Data baten urteko egunak.
+EASTERSUNDAY|urtea|Pazko igandearen data.
+ISLEAPYEAR|data|1 dataren urtea bisurtea bada, 0 bestela.
+MONTHS|hasiera_data;amaiera_data;mota|Bi dataren arteko hilabeteak.
+WEEKS|hasiera_data;amaiera_data;mota|Bi dataren arteko asteak.
+YEARS|hasiera_data;amaiera_data;mota|Bi dataren arteko urteak.
+WEEKSINYEAR|data|Data baten urteko asteak.
+MAP|matrizea1;[matrizea2];…;lambda|Funtzio bat aplikatzen dio balio bakoitzari.
+REDUCE|hasierako_balioa;matrizea;lambda|Matrize bat balio bakarrera murrizten du, funtzio batekin metatuz.
+SCAN|hasierako_balioa;matrizea;lambda|REDUCE bezala, tarteko balio guztiekin.
+BYROW|matrizea;lambda|Funtzio bat aplikatzen dio errenkada bakoitzari.
+BYCOL|matrizea;lambda|Funtzio bat aplikatzen dio zutabe bakoitzari.
+MAKEARRAY|errenkadak;zutabeak;lambda|Errenkadaren eta zutabearen funtzio batekin kalkulatutako matrizea.
+ISOMITTED|argumentua|LAMBDA baten aukerako argumentu bat utzi den.
+ERRORTYPE|erreferentzia|Gelaxka baten errorearen barne-zenbakia.
+INFO|mota_testua|Programari eta sistemari buruzko informazioa.
+WEBSERVICE|url|Web-helbide bateko datuak.
+FILTERXML|xml;xpath|XML testu bateko datuak.
+ACCRINT|jaulkipena;lehen_interesa;likidazioa;tasa;balio_nominala;maiztasuna;[oinarria];[kalkulu_metodoa]|Aldizkako ordainketak dituen titulu baten interes metatuak.
+ACCRINTM|jaulkipena;likidazioa;tasa;[balio_nominala];[oinarria]|Mugaegunean ordaintzen duen titulu baten interes metatuak.
+AMORDEGRC|kostua;erosketa_data;lehen_aldia;hondar_balioa;aldia;tasa;[oinarria]|Sistema frantseseko amortizazio beherakorra.
+AMORLINC|kostua;erosketa_data;lehen_aldia;hondar_balioa;aldia;tasa;[oinarria]|Sistema frantseseko amortizazio lineala.
+COUPDAYBS|likidazioa;mugaeguna;maiztasuna;[oinarria]|Kupoi-aldiko egunak likidazioaren aurretik.
+COUPDAYS|likidazioa;mugaeguna;maiztasuna;[oinarria]|Likidazioa duen kupoi-aldiko egunak.
+COUPDAYSNC|likidazioa;mugaeguna;maiztasuna;[oinarria]|Likidaziotik hurrengo kupoira arteko egunak.
+COUPNCD|likidazioa;mugaeguna;maiztasuna;[oinarria]|Likidazioaren ondorengo hurrengo kupoiaren data.
+COUPNUM|likidazioa;mugaeguna;maiztasuna;[oinarria]|Ordaintzeke dauden kupoiak.
+COUPPCD|likidazioa;mugaeguna;maiztasuna;[oinarria]|Likidazioaren aurreko kupoiaren data.
+DISC|likidazioa;mugaeguna;prezioa;amortizazio_balioa;[oinarria]|Titulu baten deskontu-tasa.
+DOLLARDE|zatikizko_prezioa;zatikia|Zatikitan emandako prezioa, dezimal gisa.
+DOLLARFR|prezio_dezimala;zatikia|Prezio dezimala, zatikitan.
+DURATION|likidazioa;mugaeguna;kupoia;errendimendua;maiztasuna;[oinarria]|Bonu baten Macaulayren iraupena, urteetan.
+MDURATION|likidazioa;mugaeguna;kupoia;errendimendua;maiztasuna;[oinarria]|Bonu baten iraupen aldatua.
+INTRATE|likidazioa;mugaeguna;inbertsioa;amortizazio_balioa;[oinarria]|Osorik inbertitutako titulu baten interes-tasa.
+ODDFPRICE|likidazioa;mugaeguna;jaulkipena;lehen_kupoia;tasa;errendimendua;amortizazio_balioa;maiztasuna;[oinarria]|Lehen aldi irregularra duen bonu baten prezioa.
+ODDFYIELD|likidazioa;mugaeguna;jaulkipena;lehen_kupoia;tasa;prezioa;amortizazio_balioa;maiztasuna;[oinarria]|Lehen aldi irregularra duen bonu baten errendimendua.
+ODDLPRICE|likidazioa;mugaeguna;azken_interesa;tasa;errendimendua;amortizazio_balioa;maiztasuna;[oinarria]|Azken aldi irregularra duen bonu baten prezioa.
+ODDLYIELD|likidazioa;mugaeguna;azken_interesa;tasa;prezioa;amortizazio_balioa;maiztasuna;[oinarria]|Azken aldi irregularra duen bonu baten errendimendua.
+PRICE|likidazioa;mugaeguna;tasa;errendimendua;amortizazio_balioa;maiztasuna;[oinarria]|Bonu baten prezioa, balio nominalaren 100 bakoitzeko.
+PRICEDISC|likidazioa;mugaeguna;deskontua;amortizazio_balioa;[oinarria]|Deskontua duen titulu baten prezioa.
+PRICEMAT|likidazioa;mugaeguna;jaulkipena;tasa;errendimendua;[oinarria]|Interesak mugaegunean ordaintzen dituen titulu baten prezioa.
+RECEIVED|likidazioa;mugaeguna;inbertsioa;deskontua;[oinarria]|Osorik inbertitutako titulu batek mugaegunean ordaintzen duena.
+TBILLEQ|likidazioa;mugaeguna;deskontua|Altxorraren letra baten errendimendua, bonu bat balitz bezala.
+TBILLPRICE|likidazioa;mugaeguna;deskontua|Altxorraren letra baten prezioa.
+TBILLYIELD|likidazioa;mugaeguna;prezioa|Altxorraren letra baten errendimendua.
+YIELD|likidazioa;mugaeguna;tasa;prezioa;amortizazio_balioa;maiztasuna;[oinarria]|Aldizkako ordainketak dituen bonu baten errendimendua.
+YIELDDISC|likidazioa;mugaeguna;prezioa;amortizazio_balioa;[oinarria]|Deskontua duen titulu baten urteko errendimendua.
+YIELDMAT|likidazioa;mugaeguna;jaulkipena;tasa;prezioa;[oinarria]|Interesak mugaegunean ordaintzen dituen titulu baten urteko errendimendua.
+DPRODUCT|datu_basea;eremua;irizpidea|Irizpideak betetzen dituzten errenkaden balioak biderkatzen ditu.
+DSTDEV|datu_basea;eremua;irizpidea|Irizpideak betetzen dituzten errenkaden lagin baten desbideratze estandarra.
+DSTDEVP|datu_basea;eremua;irizpidea|Irizpideak betetzen dituzten errenkada guztien desbideratze estandarra.
+DVAR|datu_basea;eremua;irizpidea|Irizpideak betetzen dituzten errenkaden lagin baten bariantza.
+DVARP|datu_basea;eremua;irizpidea|Irizpideak betetzen dituzten errenkada guztien bariantza.
+BESSELI|x;n|Besselen funtzio aldatua, In(x).
+BESSELJ|x;n|Besselen funtzioa, Jn(x).
+BESSELK|x;n|Besselen funtzio aldatua, Kn(x).
+BESSELY|x;n|Besselen funtzioa, Yn(x).
+BIN2HEX|zenbakia;[zifrak]|Bitarretik hamaseitarrera.
+BIN2OCT|zenbakia;[zifrak]|Bitarretik zortzitarrera.
+HEX2BIN|zenbakia;[zifrak]|Hamaseitarretik bitarrera.
+HEX2OCT|zenbakia;[zifrak]|Hamaseitarretik zortzitarrera.
+OCT2BIN|zenbakia;[zifrak]|Zortzitarretik bitarrera.
+OCT2HEX|zenbakia;[zifrak]|Zortzitarretik hamaseitarrera.
+BITAND|zenbakia1;zenbakia2|Bitez biteko ETA eragiketa.
+BITOR|zenbakia1;zenbakia2|Bitez biteko EDO eragiketa.
+BITXOR|zenbakia1;zenbakia2|Bitez biteko EDO esklusiboa.
+BITLSHIFT|zenbakia;desplazamendua|Bitak ezkerrera desplazatzen ditu.
+BITRSHIFT|zenbakia;desplazamendua|Bitak eskuinera desplazatzen ditu.
+COMPLEX|zati_erreala;zati_irudikaria;[atzizkia]|Zenbaki konplexua, bere bi zatietatik.
+DELTA|zenbakia1;[zenbakia2]|1 bi zenbakiak berdinak badira, 0 bestela.
+GESTEP|zenbakia;[urratsa]|1 zenbakia atalasera iristen bada, 0 bestela.
+ERF|beheko_muga;[goiko_muga]|Errore-funtzioa bi mugaren artean.
+ERF.PRECISE|x|Errore-funtzioa zeroren eta mugaren artean.
+ERFC|x|Errore-funtzio osagarria.
+ERFC.PRECISE|x|Errore-funtzio osagarria.
+EUROCONVERT|zenbakia;iturburua;helburua;[doitasun_osoa];[triangulazio_doitasuna]|Euroaren eta hark ordeztu zituen moneten artean bihurtzen du.
+IMABS|zenbaki_konplexua|Zenbaki konplexu baten balio absolutua.
+IMAGINARY|zenbaki_konplexua|Zenbaki konplexu baten zati irudikaria.
+IMARGUMENT|zenbaki_konplexua|Zenbaki konplexu baten angelua, radianetan.
+IMCONJUGATE|zenbaki_konplexua|Zenbaki konplexu baten konjugatua.
+IMCOS|zenbaki_konplexua|Zenbaki konplexu baten kosinua.
+IMCOSH|zenbaki_konplexua|Zenbaki konplexu baten kosinu hiperbolikoa.
+IMCOT|zenbaki_konplexua|Zenbaki konplexu baten kotangentea.
+IMCSC|zenbaki_konplexua|Zenbaki konplexu baten kosekantea.
+IMCSCH|zenbaki_konplexua|Zenbaki konplexu baten kosekante hiperbolikoa.
+IMDIV|zenbaki_konplexua1;zenbaki_konplexua2|Bi zenbaki konplexuren zatidura.
+IMEXP|zenbaki_konplexua|e zenbaki konplexu batez berretuta.
+IMLN|zenbaki_konplexua|Zenbaki konplexu baten logaritmo naturala.
+IMLOG10|zenbaki_konplexua|Zenbaki konplexu baten 10 oinarriko logaritmoa.
+IMLOG2|zenbaki_konplexua|Zenbaki konplexu baten 2 oinarriko logaritmoa.
+IMPOWER|zenbaki_konplexua;zenbakia|Zenbaki konplexu bat, erreal batez berretuta.
+IMPRODUCT|zenbaki_konplexua1;[zenbaki_konplexua2];…|Zenbaki konplexuen biderkadura.
+IMREAL|zenbaki_konplexua|Zenbaki konplexu baten zati erreala.
+IMSEC|zenbaki_konplexua|Zenbaki konplexu baten sekantea.
+IMSECH|zenbaki_konplexua|Zenbaki konplexu baten sekante hiperbolikoa.
+IMSIN|zenbaki_konplexua|Zenbaki konplexu baten sinua.
+IMSINH|zenbaki_konplexua|Zenbaki konplexu baten sinu hiperbolikoa.
+IMSQRT|zenbaki_konplexua|Zenbaki konplexu baten erro karratua.
+IMSUB|zenbaki_konplexua1;zenbaki_konplexua2|Bi zenbaki konplexuren kendura.
+IMSUM|zenbaki_konplexua1;[zenbaki_konplexua2];…|Zenbaki konplexuen batura.
+IMTAN|zenbaki_konplexua|Zenbaki konplexu baten tangentea.

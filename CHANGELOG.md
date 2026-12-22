@@ -29,6 +29,12 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Measures in every dialog are shown in the unit chosen in Preferences, which can now also be millimetres or points, and any other can be typed: «2 cm», «0.5"». What is not touched keeps its exact value.
 
 ### RustyCalc
+- A CSV is worked on like any other sheet: rows and columns inserted, removed, moved or sorted keep the letters each field had
+  in the file, dates and amounts are written as they are shown, and lines stay as wide as each other. What a CSV cannot
+  hold is said once, before saving, with the choice of an Excel or ODS file.
+- Inserting a row in a CSV of 200,000 rows takes 15 ms instead of 4 seconds, and lists of more than a million cells can be sorted.
+- Amounts with a plus in a CSV (`+1.250,00`), as many banks write them, are numbers.
+- The help of the functions and their arguments is also in Galician, Basque, Dutch and Polish.
 - Equal rows, one after another, keep their cells once: an ODS that repeats a row a million times (a column filled down to
   the end) takes a twentieth of the memory and opens ten times faster, and is saved as short as it was.
 - Formulas of an ODS that were written without a result are computed on opening.

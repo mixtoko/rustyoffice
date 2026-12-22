@@ -3771,6 +3771,10 @@ Varias de esas celdas tienen datos	Several of those cells contain data
 Al combinarlas queda una sola celda.	Merging them leaves a single cell.
 Dejar solo el primero	Keep only the first
 Juntar los textos	Join the texts
+Guardar como CSV	Save as CSV
+Guardar como Excel…	Save as Excel…
+Guardar como ODS…	Save as ODS…
+Un CSV no guarda todo lo que tiene esta hoja	A CSV does not keep everything in this sheet
 Milímetros	Millimeters
 Puntos (pt)	Points (pt)
 Pegar con el diseño de aquí	Paste with This Design
