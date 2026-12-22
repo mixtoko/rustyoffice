@@ -229,11 +229,15 @@ const DRAWING: &[Feature] = &[
     }),
 ];
 
-fn made(mut e: Editor, layout: usize, all: &[Feature]) -> Result<Vec<u8>, String> {
+fn fill(e: &mut Editor, layout: usize, all: &[Feature]) -> R {
     for (k, (name, _, _, f)) in all.iter().enumerate() {
         let i = if k == 0 { 0 } else { e.new_slide(Some(e.num() - 1), layout)? };
-        f(&mut e, i).map_err(|x| format!("{name}: {x}"))?;
+        f(e, i).map_err(|x| format!("{name}: {x}"))?;
     }
+    Ok(())
+}
+fn made(mut e: Editor, layout: usize, all: &[Feature]) -> Result<Vec<u8>, String> {
+    fill(&mut e, layout, all)?;
     e.bytes()
 }
 fn all(more: &[Feature], new: fn() -> Editor, layout: usize) -> Vec<Sample> {
@@ -246,6 +250,13 @@ fn all(more: &[Feature], new: fn() -> Editor, layout: usize) -> Vec<Sample> {
 /// One presentation per feature, and one with all of them, each in its slide.
 pub fn samples() -> Vec<Sample> {
     all(SLIDES, Editor::blank, 1)
+}
+/// The presentation with everything, not saved yet: its parts are only in the editor.
+pub fn unsaved() -> Editor {
+    let v: Vec<Feature> = BOTH.iter().chain(SLIDES).copied().collect();
+    let mut e = Editor::blank();
+    fill(&mut e, 1, &v).unwrap();
+    e
 }
 /// The same for drawings.
 pub fn drawings() -> Vec<Sample> {

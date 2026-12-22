@@ -193,7 +193,7 @@ impl App {
     /// `false`: it could not be started.
     fn check_modify(&mut self, id: u64, password: Password) -> bool {
         let Some(p) = self.tabs.iter_mut().find(|p| p.id == id) else { return false };
-        let (n, verifier, em) = (self.numbers.replace(self.numbers.get() + 1), p.modify.info.verifier.clone(), self.sender.clone());
+        let (n, verifier, em) = (self.program.number(), p.modify.info.verifier.clone(), self.sender.clone());
         let thread = move || {
             let right = verifier.is_none_or(|v| v.check(password.as_str()));
             em(Event::ModifyChecked(id, n, right.then_some(password)));

@@ -3915,6 +3915,23 @@ Parte que se oculta por cada lado, en % de la imagen:	Parte nascosta su ogni lat
 de -100 a 100	da -100 a 100
 eso no es una imagen	questa non è un’immagine
 no puede quedar sin nada que ver	deve restarne visibile una parte
+Guardar una copia más ligera…	Salva una copia più leggera…
+Guardar una copia más ligera	Salva una copia più leggera
+220 puntos por pulgada (para imprimir)	220 punti per pollice (per la stampa)
+150 puntos por pulgada (para la pantalla)	150 punti per pollice (per lo schermo)
+96 puntos por pulgada (para el correo)	96 punti per pollice (per la posta)
+Dejar la que tienen	Lasciare quella che hanno
+Resolución de las imágenes	Risoluzione delle immagini
+Quitar lo que está recortado	Rimuovere ciò che è ritagliato
+Las imágenes ocupan	Le immagini occupano
+En la copia ocuparán	Nella copia occuperanno
+{} (cambian {} de {})	{} (ne cambiano {} su {})
+Las imágenes no se pueden aligerar más con estas opciones	Con queste opzioni le immagini non possono essere alleggerite di più
+Copia guardada en {0}: las imágenes pasan de {1} a {2}	Copia salvata in {0}: le immagini passano da {1} a {2}
+Calculando…	Calcolo in corso…
+Aún se está calculando	Il calcolo è ancora in corso
+Este documento no tiene imágenes	Questo documento non contiene immagini
+Copia guardada, pero en ese formato las imágenes no se aligeran	Copia salvata, ma in quel formato le immagini non vengono alleggerite
 Agrupar el campo…	Raggruppa il campo…
 Desagrupar el campo	Separa il campo
 Agrupar un campo	Raggruppa un campo
@@ -3973,6 +3990,22 @@ Texto si no	Testo altrimenti
 Texto si se cumple	Testo se è vero
 Valor (nada: vacío)	Valore (niente: vuoto)
 es distinto de	è diverso da
+Nueva ventana	Nuova finestra
+Cerrar la ventana	Chiudi la finestra
+No se ha guardado: ese archivo está abierto en otra ventana	Non salvato: il file è aperto in un'altra finestra
+Mover el documento a otra ventana	Sposta il documento in un'altra finestra
+Mover a otra ventana	Sposta in un'altra finestra
+Ventana nueva	Nuova finestra
+No se puede mover el documento mientras hay algo en marcha con él	Impossibile spostare il documento mentre è in corso un'operazione
+No se ha movido: la otra ventana tiene un diálogo abierto	Non spostato: l'altra finestra ha una finestra di dialogo aperta
+El PDF de «{}» todavía se está haciendo	Il PDF di «{}» è ancora in fase di creazione
+«{}» todavía se está combinando	La stampa unione di «{}» è ancora in corso
+«{}» se está firmando	«{}» è in corso di firma
+Si se cierra ahora, no se termina.	Se chiudi ora, non verrà completato.
+Si se cierra ahora, se queda sin firmar.	Se chiudi ora, non verrà firmato.
+No terminarlo	Non completare
+Se cerrará cuando esté terminado	Si chiuderà al termine
+Se cerrará cuando esté firmado	Si chiuderà una volta firmato
 Empieza	Inizia
 Al acabar la presentación	Alla fine della presentazione
 Al pasar de diapositiva	Al cambio di diapositiva
@@ -4039,5 +4072,6 @@ Estándar	Standard
 Fecha (AMD)	Data (AMG)
 Fecha (DMA)	Data (GMA)
 Fecha (MDA)	Data (MGA)
+ese archivo está abierto en otra ventana	il file è aperto in un'altra finestra
 Láser	Laser
 ✓ Láser	✓ Laser

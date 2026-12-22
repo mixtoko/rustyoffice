@@ -146,6 +146,10 @@ impl App {
     pub(super) fn mail_merge_width(&self, aw: f32) -> f32 {
         if self.merge_here() { WIDTH.min(aw * 0.45).floor() } else { 0. }
     }
+    /// What stops the merge of a tab, if there is one under way.
+    pub(super) fn merging(&self, id: u64) -> Option<Arc<AtomicBool>> {
+        self.merge.as_ref().filter(|p| p.tab == id)?.work.as_ref().map(|t| t.stop.clone())
+    }
     /// Something is being read or generated.
     pub(super) fn combining(&self) -> bool {
         self.merge.as_ref().is_some_and(|p| p.loading || p.work.is_some())
@@ -460,6 +464,7 @@ impl App {
             }
             Message::Done(id, r) => {
                 let what = self.merge.as_mut().filter(|p| p.tab == id).and_then(|p| p.work.take()).map(|t| t.what);
+                let done = r.is_ok();
                 match r {
                     Ok(threads::Done::Document(ed, n)) => {
                         let k = (1..).find(|k| !self.tabs.iter().any(|p| p.title == format!("Combinado {k}"))).unwrap_or(1);
@@ -477,6 +482,7 @@ impl App {
                     Err(e) if e == "cancelado" => self.merge_note("Cancelado"),
                     Err(e) => self.merge_note(format!("No se ha podido {}: {e}", if what == Some(What::Document) { "combinar" } else { "hacer el PDF" })),
                 }
+                return self.print_ended(id, done);
             }
         }
         None
