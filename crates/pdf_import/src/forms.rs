@@ -5,7 +5,7 @@ use crate::annots::{get, rect, text};
 use crate::field_look::{clean, make, Fonts, Outlines, Show};
 use crate::file::File;
 use crate::object::{Dict, Obj, Stream};
-use crate::write::{write, Update};
+use crate::write::Update;
 use crate::{Document, Error};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;

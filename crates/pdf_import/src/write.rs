@@ -171,13 +171,6 @@ impl<'a> Update<'a> {
         Ok(n)
     }
 
-    /// Adds a new object and gives its number.
-    pub fn add(&mut self, body: Vec<u8>) -> u32 {
-        self.objs.insert(self.next, (0, body));
-        self.next += 1;
-        self.next - 1
-    }
-
     /// The file with the update after it. `salt`: something of this update, for the `/ID` of a
     /// file without one.
     pub fn finish(self, salt: &str) -> Result<(Vec<u8>, Offsets), Error> {
