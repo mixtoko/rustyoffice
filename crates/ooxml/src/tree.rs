@@ -3,7 +3,7 @@ use crate::light_sort::LightSort as _;
 use crate::xml::{unescape, local, Node, MAX_DEPTH};
 use crate::Error;
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Elem {
     /// Unique within its tree and never zero.
     pub id: u32,
@@ -13,7 +13,7 @@ pub struct Elem {
     attrs: Box<str>,
     pub children: Vec<Child>,
 }
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Child {
     E(Elem),
     /// Escaped text, CDATA, comments and processing instructions.

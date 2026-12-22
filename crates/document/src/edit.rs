@@ -317,10 +317,71 @@ fn depends_but_notes(e: &Elem) -> bool {
     if e.is("fldSimple") && e.attr("instr").is_some_and(|i| crate::merge::parse_field(&i).is_some()) {
         return e.elems().any(depends_but_notes);
     }
+    depends_by_itself(e) || e.elems().any(depends_but_notes)
+}
+fn depends_by_itself(e: &Elem) -> bool {
     matches!(
         e.local(),
         "fldChar" | "instrText" | "fldSimple" | "footnoteRef" | "endnoteRef" | "drawing" | "pict" | "object" | "sectPr" | "AlternateContent" | "sdt" | "oMath" | "oMathPara" | "commentRangeStart" | "commentRangeEnd"
-    ) || e.elems().any(depends_but_notes)
+    )
+}
+/// What a paragraph has besides text that others may depend on, in order.
+#[derive(PartialEq)]
+enum Mark<'a> {
+    /// The element as it is, with all it holds.
+    Whole(&'a Elem),
+    /// Its name and attributes: the text it holds may change.
+    Tag(&'a str, Vec<(&'a str, &'a str)>),
+}
+fn marks<'a>(e: &'a Elem, v: &mut Vec<Mark<'a>>) {
+    for x in e.elems() {
+        match x.local() {
+            "commentRangeStart" | "commentRangeEnd" | "fldSimple" | "sdt" => v.push(Mark::Tag(x.local(), x.list())),
+            "sdtPr" | "sectPr" | "footnoteRef" | "endnoteRef" => v.push(Mark::Whole(x)),
+            _ if depends_by_itself(x) => {
+                v.push(Mark::Whole(x));
+                continue;
+            }
+            _ => {}
+        }
+        marks(x, v);
+    }
+}
+/// Whether nothing opened in it stays open for what follows, or closes what was open before: the
+/// fields and the ranges of the comments.
+fn closed(e: &Elem) -> bool {
+    let (mut good, mut fields, mut open) = (true, 0, vec![]);
+    e.walk(&mut |x| match x.local() {
+        "sectPr" | "footnoteRef" | "endnoteRef" => good = false,
+        "fldChar" => match x.attr("fldCharType").as_deref() {
+            Some("begin") => fields += 1,
+            Some("end") => {
+                fields -= 1;
+                good &= fields >= 0;
+            }
+            _ => {}
+        },
+        "commentRangeStart" => open.push(x.attr("id")),
+        "commentRangeEnd" => {
+            let id = x.attr("id");
+            let n = open.len();
+            open.retain(|o| *o != id);
+            good &= open.len() < n;
+        }
+        _ => {}
+    });
+    good && fields == 0 && open.is_empty()
+}
+/// Whether from one to the other only text changes, and nothing outside depends on it: comments,
+/// fields and pictures are the same, and each one is whole in it.
+fn only_text(old: &Elem, new: &Elem) -> bool {
+    if !depends_but_notes(old) && !depends_but_notes(new) {
+        return true;
+    }
+    let (mut a, mut b) = (vec![], vec![]);
+    marks(old, &mut a);
+    marks(new, &mut b);
+    a == b && closed(old) && closed(new)
 }
 /// The notes that some blocks refer to, in order.
 fn notes_of(b: &[Block]) -> Vec<usize> {
@@ -930,7 +991,7 @@ impl Editor {
             e
         };
         let (old, new) = (&own(old), &own(new));
-        if depends_but_notes(old) || depends_but_notes(new) {
+        if !only_text(old, new) {
             return None;
         }
         let (s, b) = self.doc.sections.iter().enumerate().find_map(|(i, s)| Some((i, s.blocks.iter().position(|b| matches!(b, Block::Paragraph(p) if p.id == new.id))?)))?;
@@ -963,7 +1024,14 @@ impl Editor {
         let body = self.tree.root.child("body")?;
         let mut path = body.path(first)?;
         let top = body.at_path(&path[..1])?;
-        if path.len() < 2 || !top.is("tbl") || depends_but_notes(top) || old.iter().any(|e| depends_but_notes(e)) {
+        if path.len() < 2 || !top.is("tbl") {
+            return None;
+        }
+        let same = match (old, new) {
+            ([old], [new]) => only_text(old, new) && (!depends_but_notes(top) || closed(top)),
+            _ => !depends_but_notes(top) && !old.iter().any(|e| depends_but_notes(e)),
+        };
+        if !same {
             return None;
         }
         path.remove(0);
