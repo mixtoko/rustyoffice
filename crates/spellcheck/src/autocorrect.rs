@@ -18,14 +18,16 @@ pub struct Options {
     pub links: bool,
     /// Word completion (only in text documents): off by default, like a quiet editor.
     pub complete: bool,
+    /// «- » or «1. » start a list, and «---» draws a line (only in text documents).
+    pub lists: bool,
 }
 impl Default for Options {
     fn default() -> Self {
-        Options { sentence_case: true, two_initial_caps: true, replace: true, double_quotes: true, single_quotes: true, dashes: true, bold_underline: true, links: true, complete: false }
+        Options { sentence_case: true, two_initial_caps: true, replace: true, double_quotes: true, single_quotes: true, dashes: true, bold_underline: true, links: true, complete: false, lists: true }
     }
 }
 /// Settings keys, in the order the options dialog lists them, with their labels.
-pub const KEYS: [(&str, &str); 9] = [
+pub const KEYS: [(&str, &str); 10] = [
     ("mayuscula_frase", "Poner en mayúscula la primera letra de cada frase"),
     ("dos_mayusculas", "Corregir DOs MAyúsculas iniciales"),
     ("reemplazar", "Usar la tabla de reemplazo"),
@@ -35,6 +37,7 @@ pub const KEYS: [(&str, &str); 9] = [
     ("negrita_subrayado", "*Negrita* y _subrayado_ automáticos"),
     ("enlaces", "Reconocer direcciones web y de correo"),
     ("completar", "Completar palabras"),
+    ("listas", "Empezar una lista con «- » o «1. », y trazar una línea con «---»"),
 ];
 impl Options {
     pub fn field(&mut self, key: &str) -> Option<&mut bool> {
@@ -48,6 +51,7 @@ impl Options {
             "negrita_subrayado" => &mut self.bold_underline,
             "enlaces" => &mut self.links,
             "completar" => &mut self.complete,
+            "listas" => &mut self.lists,
             _ => return None,
         })
     }

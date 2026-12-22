@@ -6,6 +6,7 @@ pub mod names;
 pub mod pages;
 pub mod header_footer;
 pub mod catalog;
+mod help;
 pub mod wizard;
 pub mod autoinput;
 pub mod split;

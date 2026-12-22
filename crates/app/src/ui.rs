@@ -1643,7 +1643,8 @@ impl App {
         }
         if changes.is_some() {
             let a = self.button(o, "Reemplazar", bx + 4., y + 39., 28., Action::Replace(false), t);
-            self.button(o, "Todo", bx + 8. + a, y + 39., 28., Action::Replace(true), t);
+            let b = self.button(o, "Todo", bx + 8. + a, y + 39., 28., Action::Replace(true), t);
+            self.new_format_button(o, bx + 12. + a + b, y + 39., t);
         }
         self.paint_results(o, x, y + h + 4., w, t);
     }
@@ -1762,6 +1763,7 @@ impl App {
     fn close_search(&mut self) {
         (self.query, self.replacement, self.focus) = (None, None, None);
         self.shared.format = Default::default();
+        self.shared.new_format = Default::default();
         self.herr.list = None;
         self.find_again();
         for p in &mut self.tabs {

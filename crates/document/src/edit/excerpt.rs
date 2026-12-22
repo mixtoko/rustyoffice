@@ -35,7 +35,8 @@ fn cut(p: &Paragraph, from: usize, until: usize) -> Paragraph {
 impl Editor {
     /// The selection as blocks to copy.
     pub fn excerpt(&self, sel: Selection) -> Excerpt {
-        let (a, b) = self.normalized(sel);
+        let (a, b) = self.reach(sel);
+        let block = self.cell_block(a.p, b.p).map(|k| k.paragraphs().collect::<HashSet<u32>>());
         let (Some(&lo), Some(&hi)) = (self.order.get(&a.p), self.order.get(&b.p)) else { return Excerpt::default() };
         let mut out = vec![];
         let k = |p: u32| self.order.get(&p).copied();
@@ -53,6 +54,9 @@ impl Editor {
                     walk(z, &mut out);
                 }
             }
+        }
+        if let (Some(k), [Block::Table(t)]) = (block, out.as_mut_slice()) {
+            *t = super::cell_block::cut_table(t, &k);
         }
         // Part of a single paragraph is text, not a heading or a list item.
         if let [Block::Paragraph(p)] = out.as_mut_slice() {

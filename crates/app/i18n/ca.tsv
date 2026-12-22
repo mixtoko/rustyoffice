@@ -1427,7 +1427,7 @@ Opciones	Opcions
 Idioma	Llengua
 Añadir o cambiar	Afegeix o canvia
 Restaurar la tabla	Restaura la taula
-Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Enllaços i compleció: només RustyWriter. Negreta i subratllat: Writer i Impress.
+Las direcciones, el completado y las listas son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Enllaços, compleció i llistes: només RustyWriter. Negreta i subratllat: Writer i Impress.
 Poner en mayúscula la primera letra de cada frase	Posa en majúscula la primera lletra de cada frase
 Corregir DOs MAyúsculas iniciales	Corregeix DUes MAjúscules inicials
 Usar la tabla de reemplazo	Utilitza la taula de reemplaçament
@@ -3406,6 +3406,49 @@ Pon el cursor dentro de una tabla	Posa el cursor dins d'una taula
 Rango	Interval
 Total de «{}»	Total de «{}»
 Gráfico dinámico	Gràfic dinàmic
+Bajar el párrafo	Baixa el paràgraf
+Ir a la página	Vés a la pàgina
+Subir el párrafo	Puja el paràgraf
+Formato del texto reemplazado	Format del text reemplaçat
+Actualizar desde la selección	Actualitza a partir de la selecció
+Aceptar y pasar al siguiente	Accepta i vés al següent
+Rechazar y pasar al siguiente	Rebutja i vés al següent
+Ancho óptimo de las columnas	Amplada òptima de les columnes
+Caracteres	Caràcters
+Caracteres sin espacios	Caràcters sense espais
+Contar palabras	Recompte de paraules
+Contar palabras…	Recompte de paraules…
+Distinguir mayúsculas	Distingeix les majúscules
+Dónde	On
+El del documento	El del document
+Eliminar todos los comentarios	Suprimeix tots els comentaris
+Escribe un número de 1 a {}	Escriu un nombre de l’1 al {}
+Esta imagen no se puede guardar	Aquesta imatge no es pot desar
+Esta imagen no se puede voltear	Aquesta imatge no es pot capgirar
+Fila	Fila
+Guardado en {}	Desat a {}
+Guardar imagen…	Desa la imatge…
+Idioma del texto elegido…	Llengua del text seleccionat…
+Insertar filas o columnas	Insereix files o columnes
+Insertar varias filas o columnas…	Insereix diverses files o columnes…
+Ir a la página (de 1 a {})	Vés a la pàgina (de l’1 al {})
+Ir a la página…	Vés a la pàgina…
+Línea horizontal	Línia horitzontal
+Menos espacio entre párrafos	Redueix l’espai entre paràgrafs
+Más espacio entre párrafos	Augmenta l’espai entre paràgrafs
+Ninguno (no revisar)	Cap (no revisis)
+Orden ▸	Ordena ▸
+Ordenar párrafos	Ordena els paràgrafs
+Ordenar párrafos…	Ordena els paràgrafs…
+Palabras	Paraules
+Por los números del principio	Pels nombres inicials
+Párrafos	Paràgrafs
+Reemplazar imagen…	Reemplaça la imatge…
+Seleccionar ▸	Selecciona ▸
+Ver los comentarios	Mostra els comentaris
+imagen	imatge
+tecla::Arriba	Amunt
+tecla::Abajo	Avall
 Línea…	Línia…
 Calidad (1 a 100)	Qualitat (1 a 100)
 Esta página	Aquesta pàgina

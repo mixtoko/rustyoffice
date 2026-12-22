@@ -873,6 +873,15 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	Una taula no pot
 Ya hay una tabla o un nombre que se llama así	Ja hi ha una taula o un nom que es diu així
 La tabla dinámica no tiene ningún valor que dibujar	La taula dinàmica no té cap valor per dibuixar
 La tabla dinámica no tiene nombre	La taula dinàmica no té nom
+las celdas elegidas no forman un rectángulo	les cel·les seleccionades no formen un rectangle
+lo copiado tiene más columnas de las que quedan en la tabla	el que s’ha copiat té més columnes de les que queden a la taula
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	un objecte en línia amb el text no en tapa d’altres: canvia’n abans l’ajust
+ahí cambia la sección: no se puede mover al otro lado	aquí canvia la secció: no es pot moure a l’altra banda
+elige los párrafos que quieres ordenar	selecciona els paràgrafs que vols ordenar
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	selecciona paràgrafs seguits, dins d’una mateixa cel·la o quadre de text
+elige solo párrafos, sin tablas	selecciona només paràgrafs, sense taules
+tras una tabla tiene que quedar un párrafo	després d’una taula hi ha d’haver un paràgraf
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Comença una llista amb «- » o «1. », i traça una línia amb «---»
 esta forma no tiene puntos de ajuste	aquesta forma no té punts d'ajust
 Ese gráfico ya no existe	Aquest gràfic ja no existeix
 Ese tipo de gráfico no vale para una tabla dinámica	Aquest tipus de gràfic no serveix per a una taula dinàmica

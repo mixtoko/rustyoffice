@@ -1427,7 +1427,7 @@ Opciones	Opzioni
 Idioma	Lingua
 Añadir o cambiar	Aggiungi o modifica
 Restaurar la tabla	Ripristina la tabella
-Las direcciones y el completado son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Collegamenti e completamento: solo RustyWriter. Grassetto e sottolineato: Writer e Impress.
+Las direcciones, el completado y las listas son solo de RustyWriter; la negrita y el subrayado, de RustyWriter y RustyImpress.	Collegamenti, completamento ed elenchi: solo RustyWriter. Grassetto e sottolineato: Writer e Impress.
 Poner en mayúscula la primera letra de cada frase	Usa la maiuscola all'inizio di ogni frase
 Corregir DOs MAyúsculas iniciales	COrreggi la doppia MAiuscola a inizio PArola
 Usar la tabla de reemplazo	Usa la tabella delle sostituzioni
@@ -3406,6 +3406,49 @@ Pon el cursor dentro de una tabla	Metti il cursore dentro una tabella
 Rango	Intervallo
 Total de «{}»	Totale di «{}»
 Gráfico dinámico	Grafico pivot
+Bajar el párrafo	Sposta paragrafo in basso
+Ir a la página	Vai alla pagina
+Subir el párrafo	Sposta paragrafo in alto
+Formato del texto reemplazado	Formato del testo sostituito
+Actualizar desde la selección	Aggiorna dalla selezione
+Aceptar y pasar al siguiente	Accetta e passa al successivo
+Rechazar y pasar al siguiente	Rifiuta e passa al successivo
+Ancho óptimo de las columnas	Larghezza ottimale delle colonne
+Caracteres	Caratteri
+Caracteres sin espacios	Caratteri spazi esclusi
+Contar palabras	Conteggio parole
+Contar palabras…	Conteggio parole…
+Distinguir mayúsculas	Maiuscole/minuscole
+Dónde	Dove
+El del documento	Quella del documento
+Eliminar todos los comentarios	Elimina tutti i commenti
+Escribe un número de 1 a {}	Inserisci un numero da 1 a {}
+Esta imagen no se puede guardar	Questa immagine non si può salvare
+Esta imagen no se puede voltear	Questa immagine non si può capovolgere
+Fila	Riga
+Guardado en {}	Salvato in {}
+Guardar imagen…	Salva immagine…
+Idioma del texto elegido…	Lingua del testo selezionato…
+Insertar filas o columnas	Inserisci righe o colonne
+Insertar varias filas o columnas…	Inserisci più righe o colonne…
+Ir a la página (de 1 a {})	Vai alla pagina (da 1 a {})
+Ir a la página…	Vai alla pagina…
+Línea horizontal	Linea orizzontale
+Menos espacio entre párrafos	Riduci spaziatura tra paragrafi
+Más espacio entre párrafos	Aumenta spaziatura tra paragrafi
+Ninguno (no revisar)	Nessuna (non controllare)
+Orden ▸	Disponi ▸
+Ordenar párrafos	Ordina paragrafi
+Ordenar párrafos…	Ordina paragrafi…
+Palabras	Parole
+Por los números del principio	Secondo i numeri iniziali
+Párrafos	Paragrafi
+Reemplazar imagen…	Sostituisci immagine…
+Seleccionar ▸	Seleziona ▸
+Ver los comentarios	Mostra commenti
+imagen	immagine
+tecla::Arriba	Su
+tecla::Abajo	Giù
 Línea…	Linea…
 Calidad (1 a 100)	Qualità (da 1 a 100)
 Esta página	Questa pagina

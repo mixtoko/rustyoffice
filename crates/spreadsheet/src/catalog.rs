@@ -1,12 +1,10 @@
 //! Every function RustyCalc knows: name in the file and in Spanish, arguments and help.
 //! What is shown (name, arguments, help) follows the locale: [`Function::name`] and company.
+//! Arguments and help in other languages are in `help/<lang>.txt` (see `help.rs`), in this same order.
 //! Names in other languages come from `names/<lang>.txt`, parsed only for the language in use.
 use ooxml::regional::Language;
 use std::collections::HashMap;
 use std::sync::OnceLock;
-
-/// English arguments and help, one line per line of `TABLE`: `NAME|syntax|help`.
-const TABLE_EN: &str = include_str!("catalogo_en.txt");
 
 /// One line per function: english|spanish|prefix|min|max|kind|category|syntax|help.
 /// Prefix it is saved with: `-` none, `f` `_xlfn.`, `w` `_xlfn._xlws.`,
@@ -558,8 +556,6 @@ pub struct Function {
     /// Arguments separated by `;`; optional ones in brackets.
     pub syntax: &'static str,
     pub help: &'static str,
-    pub syntax_at: &'static str,
-    pub help_at: &'static str,
 }
 impl Function {
     /// It can be computed.
@@ -578,13 +574,20 @@ impl Function {
             l => local_names(l).names.get(self.id).copied().unwrap_or(self.english),
         }
     }
-    /// Arguments separated by `;`: Spanish in a Spanish locale, English in the rest
-    /// (there is no help text in other languages yet).
+    /// Arguments separated by `;`, named in that language.
+    pub fn syntax_in(&self, l: Language) -> &'static str {
+        if l == Language::Es { self.syntax } else { crate::help::texts(self.id, l).0 }
+    }
+    /// What it does, in that language.
+    pub fn help_in(&self, l: Language) -> &'static str {
+        if l == Language::Es { self.help } else { crate::help::texts(self.id, l).1 }
+    }
+    /// Arguments in the language of the locale.
     pub fn local_syntax(&self) -> &'static str {
-        if ooxml::regional::current().language == Language::Es { self.syntax } else { self.syntax_at }
+        self.syntax_in(ooxml::regional::current().language)
     }
     pub fn local_help(&self) -> &'static str {
-        if ooxml::regional::current().language == Language::Es { self.help } else { self.help_at }
+        self.help_in(ooxml::regional::current().language)
     }
     /// Separate arguments, to show which one is being typed.
     pub fn arguments(&self) -> Vec<&'static str> {
@@ -593,7 +596,7 @@ impl Function {
     }
     /// Which of the arguments is number `i` (from zero): the repeating ones (`…`) are extended.
     pub fn current_argument(&self, i: usize) -> Option<usize> {
-        // The Spanish list decides: both languages have the same shape.
+        // The Spanish list decides: every language has the same shape.
         let a: Vec<&str> = if self.syntax.is_empty() { vec![] } else { self.syntax.split(';').collect() };
         if a.is_empty() {
             return None;
@@ -623,19 +626,11 @@ struct Index {
 fn index() -> &'static Index {
     static I: OnceLock<Index> = OnceLock::new();
     I.get_or_init(|| {
-        let en: HashMap<&'static str, (&'static str, &'static str)> = TABLE_EN
-            .lines()
-            .filter_map(|l| {
-                let mut p = l.splitn(3, '|');
-                Some((p.next()?, (p.next()?, p.next()?)))
-            })
-            .collect();
         let every: Vec<Function> = TABLE
             .lines()
             .filter_map(|l| {
                 let p: Vec<&'static str> = l.split('|').collect();
                 let [english, es_name, prefix, min, max, kind, category, syntax, help] = p[..] else { return None };
-                let (syntax_at, help_at) = en.get(english).copied().unwrap_or((syntax, help));
                 Some(Function {
                     id: 0,
                     english,
@@ -653,8 +648,6 @@ fn index() -> &'static Index {
                     category: category.chars().next()?,
                     syntax,
                     help,
-                    syntax_at,
-                    help_at,
                 })
             })
             .enumerate()

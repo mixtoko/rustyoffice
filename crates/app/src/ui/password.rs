@@ -49,6 +49,8 @@ pub enum SavePurpose {
     Unrestrict,
     /// Save a copy: the tab goes on with its own file.
     Copy,
+    /// Write a picture of the document to its own file.
+    Picture,
 }
 
 impl SavePurpose {
@@ -377,6 +379,10 @@ impl App {
             SavePurpose::RemovePassword => self.save_unprotected(id, path),
             SavePurpose::Unrestrict => self.save_unrestricted(id, path),
             SavePurpose::Copy => self.save_copy_to(id, path),
+            SavePurpose::Picture => {
+                self.save_picture(id, &path);
+                None
+            }
         }
     }
     /// `save_to` for a file that is not the answer to an export to PDF still waiting for its own.

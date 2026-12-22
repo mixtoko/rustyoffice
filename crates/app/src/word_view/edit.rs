@@ -273,7 +273,7 @@ impl WordView {
         self.editing.as_ref()?.ed.copy(self.selection().ok()?)
     }
     /// Replaces the current match or all of them. Returns how many.
-    pub fn replace(&mut self, f: &mut Fonts, de: &str, a: &str, all: bool) -> Result<usize, String> {
+    pub fn replace(&mut self, f: &mut Fonts, de: &str, a: &str, look: &search::Format, all: bool) -> Result<usize, String> {
         let only = if all {
             None
         } else {
@@ -284,6 +284,7 @@ impl WordView {
         let e = self.editing.as_mut().ok_or("sin editor")?;
         e.ed.search = self.search;
         e.ed.format = self.format.clone();
+        e.ed.new_format = look.clone();
         let s = only.unwrap_or(e.ed.start());
         let (n, s) = e.ed.replace(de, a, only, (s, s))?;
         let (x, y, sel) = (self.x, self.y, self.sel);
@@ -365,7 +366,7 @@ impl WordView {
                 CharFormat::Font(s) => c.font = s.as_str().into(),
                 CharFormat::Color(k) => c.color = *k,
                 CharFormat::Background(k) => c.background = *k,
-                CharFormat::Clear => {}
+                CharFormat::Clear | CharFormat::Language(_) => {}
             }
         }
         Some(c)

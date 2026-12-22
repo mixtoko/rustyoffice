@@ -137,7 +137,7 @@ impl Editor {
         Ok(i)
     }
     /// XML with the `w` prefix written as in the styles part.
-    fn styles_xml(&mut self, i: usize, s: &str) -> Elem {
+    pub(super) fn styles_xml(&mut self, i: usize, s: &str) -> Elem {
         let pre = self.others[i].tree.root.prefix().to_string();
         let s = if pre == "w" { s.to_string() } else { s.replace("<w:", &format!("<{pre}:")).replace("</w:", &format!("</{pre}:")).replace(" w:", &format!(" {pre}:")) };
         self.tree.from_text(&s)
@@ -154,7 +154,7 @@ impl Editor {
         Ok(())
     }
     /// The element of a style and its place among the children of the root.
-    fn style_elem(&mut self, id: &str) -> R<(usize, u32, usize, Elem)> {
+    pub(super) fn style_elem(&mut self, id: &str) -> R<(usize, u32, usize, Elem)> {
         let i = self.styles_part()?;
         let r = &self.others[i].tree.root;
         let k = r.children.iter().position(|h| matches!(h, Child::E(e) if e.is("style") && e.attr("styleId").as_deref() == Some(id))).ok_or("no existe ese estilo")?;
@@ -265,7 +265,7 @@ impl Editor {
     }
     /// Applies something to the properties of each run of the selection, splitting them at its edges.
     pub(super) fn in_runs(&mut self, s: Selection, f: &mut dyn FnMut(&mut Editor, &mut Elem)) -> R<()> {
-        let (a, b) = self.normalized(s);
+        let (a, b) = self.reach(s);
         for p in self.spans((a, b)) {
             let mut fu = self.fonts(p);
             let n = len(&fu);
@@ -600,7 +600,7 @@ impl Editor {
 }
 
 /// Content of an element written with the `w` prefix.
-fn interior_w(e: &Elem) -> String {
+pub(super) fn interior_w(e: &Elem) -> String {
     let pre = e.prefix().to_string();
     let mut o = String::new();
     e.elems().for_each(|y| y.write(&mut o));

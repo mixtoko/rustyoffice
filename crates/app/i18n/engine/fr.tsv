@@ -873,6 +873,15 @@ Una tabla no puede tener fórmulas matriciales de varias celdas	Un tableau ne pe
 Ya hay una tabla o un nombre que se llama así	Il existe déjà un tableau ou un nom portant ce nom
 La tabla dinámica no tiene ningún valor que dibujar	Le tableau croisé dynamique n'a aucune valeur à représenter
 La tabla dinámica no tiene nombre	Le tableau croisé dynamique n'a pas de nom
+las celdas elegidas no forman un rectángulo	les cellules sélectionnées ne forment pas un rectangle
+lo copiado tiene más columnas de las que quedan en la tabla	le contenu copié a plus de colonnes qu’il n’en reste dans le tableau
+un objeto en la línea del texto no tapa a otros: cambia antes su ajuste	un objet aligné sur le texte n’en recouvre pas d’autres : modifiez d’abord son habillage
+ahí cambia la sección: no se puede mover al otro lado	la section change à cet endroit : impossible de passer de l’autre côté
+elige los párrafos que quieres ordenar	sélectionnez les paragraphes à trier
+elige párrafos seguidos, sin salir de una celda ni de un cuadro	sélectionnez des paragraphes consécutifs, dans une même cellule ou zone de texte
+elige solo párrafos, sin tablas	sélectionnez uniquement des paragraphes, sans tableaux
+tras una tabla tiene que quedar un párrafo	un paragraphe doit suivre un tableau
+Empezar una lista con «- » o «1. », y trazar una línea con «---»	Commencer une liste avec « - » ou « 1. », et tracer une ligne avec « --- »
 esta forma no tiene puntos de ajuste	cette forme n'a pas de points d'ajustement
 Ese gráfico ya no existe	Ce graphique n'existe plus
 Ese tipo de gráfico no vale para una tabla dinámica	Ce type de graphique ne convient pas à un tableau croisé dynamique

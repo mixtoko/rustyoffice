@@ -862,11 +862,11 @@ impl App {
     /// Replaces the found text with another.
     pub(super) fn replace(&mut self, all: bool) {
         let (Some(de), Some(a)) = (self.query.as_ref().map(|b| b.text.clone()), self.replacement.as_ref().map(|r| r.text.clone())) else { return };
+        if self.searching.is_none() && matches!(self.view(), Some(View::Word(_))) {
+            return self.word_replace(&a, all);
+        }
         if de.is_empty() || self.searching.is_some() {
             return;
-        }
-        if matches!(self.view(), Some(View::Word(_))) {
-            return self.word_replace(&a, all);
         }
         if matches!(self.view(), Some(View::Slides(_))) {
             return self.slides_replace(&a, all);
