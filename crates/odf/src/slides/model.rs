@@ -256,6 +256,23 @@ pub struct Body {
     pub upwards: bool,
     /// How many columns it is in, and the gap between them.
     pub columns: Option<(u32, Emu)>,
+    /// The text is bent (fontwork, WordArt); then the shape's fill and line are the letters'.
+    pub warp: Option<TextWarp>,
+}
+
+/// Text bent along an OOXML text warp preset.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TextWarp {
+    /// `textArchUp`, `textWave1`...
+    pub preset: String,
+    /// Adjust values in OOXML units, by name.
+    pub adj: Vec<(String, i64)>,
+    /// The ODF type, when it has no preset of its own (LibreOffice's arch left), kept as it was.
+    pub odf_type: Option<String>,
+    /// ODF `draw:text-path-mode` and `draw:text-path-scale`, as they were.
+    pub mode: Option<String>,
+    pub scale: Option<String>,
+    pub same_heights: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]

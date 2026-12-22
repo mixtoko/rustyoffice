@@ -745,15 +745,40 @@ fn shape(x: &mut Xml, f: &Shape, ctx: &mut Ctx, role: Role) {
                     geometry(x, &f.kind);
                 }
             }
-            if let Some(r) = &f.fill {
-                fill(x, r, ctx);
+            // A fontwork's fill, line and shadow are those of its letters.
+            let warp = f.text.as_ref().is_some_and(|t| t.warp.is_some());
+            let mut letters = Xml(String::new());
+            if warp {
+                // In a run the outline goes before the fill.
+                if let Some(l) = &f.line {
+                    line(&mut letters, l, "a:ln");
+                }
+                if let Some(r) = &f.fill {
+                    fill(&mut letters, r, ctx);
+                }
+            } else {
+                if let Some(r) = &f.fill {
+                    fill(x, r, ctx);
+                }
+                if let Some(l) = &f.line {
+                    line(x, l, "a:ln");
+                }
             }
-            if let Some(l) = &f.line {
-                line(x, l, "a:ln");
+            if warp {
+                letters.raw(&super::look::pptx_effects(&f.look));
+                x.raw("<a:noFill/><a:ln><a:noFill/></a:ln>");
+            } else {
+                x.raw(&super::look::pptx_effects(&f.look));
             }
-            x.raw(&super::look::pptx_effects(&f.look));
             x.raw("</p:spPr>");
             match &f.text {
+                Some(t) if warp => {
+                    let begin = x.0.len();
+                    body(x, t, ctx, false);
+                    let b = super::fontwork::paint_runs(&x.0[begin..], &letters.0);
+                    x.0.truncate(begin);
+                    x.0.push_str(&b);
+                }
                 Some(t) if !(f.empty && role == Role::Normal) => {
                     let begin = x.0.len();
                     body(x, t, ctx, f.placeholder.is_some() && role == Role::Normal);
@@ -807,6 +832,9 @@ fn body_inner(x: &mut Xml, t: &Body, ctx: &mut Ctx, placeholder: bool, bodypr: &
         };
     }
     let _ = write!(x.0, "<{bodypr}{a}>");
+    if let Some(w) = &t.warp {
+        x.raw(&super::fontwork::pptx(w));
+    }
     match t.fitting {
         Some(Wrap::Shrink(e)) if e < 0.999 => {
             let _ = write!(x.0, "<a:normAutofit fontScale=\"{}\"/>", (e * 100_000.).round() as i64);

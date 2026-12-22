@@ -12,6 +12,7 @@ pub mod svg_import;
 pub(crate) mod write_odp;
 pub(crate) mod write_pptx;
 mod geometry;
+pub(crate) mod fontwork;
 mod glue;
 mod guides;
 mod hatch;

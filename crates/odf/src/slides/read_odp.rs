@@ -812,6 +812,11 @@ impl<'a, 'b> Odp<'a, 'b> {
                 with_text(&mut f, e);
                 let g = e.child("draw:enhanced-geometry");
                 f.kind = g.map(|g| self.geometry(g, &f.bbox, p)).unwrap_or(Kind::Geom { prst: "rect".into(), aj: vec![] });
+                // Fontwork: the text is the drawing, along the paths of its type.
+                if let Some(w) = g.and_then(super::fontwork::read) {
+                    f.kind = Kind::Geom { prst: "rect".into(), aj: vec![] };
+                    f.text.get_or_insert_with(Default::default).warp = Some(w);
+                }
                 if let Some(g) = g {
                     f.bbox.fh ^= g.attr("draw:mirror-horizontal") == Some("true");
                     f.bbox.fv ^= g.attr("draw:mirror-vertical") == Some("true");

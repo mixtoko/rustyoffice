@@ -685,6 +685,17 @@ impl<'z, 'b> Reader<'z, 'b> {
             if f.placeholder.is_none() && cu.paragraphs.iter().all(|p| p.runs.is_empty()) {
                 cu.paragraphs.clear();
             }
+            if cu.warp.is_some() {
+                // The paint of a fontwork is that of its letters (of the first one that has it).
+                let rpr = tx.all_items("p").flat_map(|p| p.children.iter()).filter(|r| r.is("r")).filter_map(|r| r.child("rPr"));
+                let color = cu.paragraphs.iter().flat_map(|p| &p.runs).find_map(|r| if let Run::Text(_, l) = r { l.color } else { None });
+                let painted: Vec<&Node> = rpr.collect();
+                f.fill = painted.iter().find_map(|r| self.fill(r, c, &part.rels, None)).or(Some(Fill::Solid(color.unwrap_or(Color::from_rgb(0)))));
+                f.line = painted.iter().find_map(|r| r.child("ln")).and_then(|l| self.line(l, c, None)).or(Some(Line { color: None, width: 0, dash: DashStyle::Solid, begin: None, end: None }));
+                if let Some(d) = painted.iter().find_map(|r| super::look::shadow_of(r, &c.theme)) {
+                    f.look.shadow = Some(d);
+                }
+            }
             if !cu.paragraphs.is_empty() || f.placeholder.is_some() {
                 f.text = Some(cu);
             }
@@ -963,6 +974,12 @@ fn body_props(b: &Node, cu: &mut Body, inherited: bool) {
     }
     if cu.columns.is_none() || !inherited {
         cu.columns = super::look::columns_from_pptx(b).or(cu.columns);
+    }
+    if !inherited {
+        if let Some(w) = b.child("prstTxWarp").filter(|w| w.attr("prst").is_some_and(render::fontwork::is_warp)) {
+            let adj = w.child("avLst").into_iter().flat_map(|l| l.all_items("gd")).take(8).filter_map(|d| Some((d.attr("name")?.to_string(), d.attr("fmla")?.strip_prefix("val ")?.trim().parse::<i64>().ok()?))).collect();
+            cu.warp = Some(TextWarp { preset: w.attr("prst").unwrap_or_default().into(), adj, ..Default::default() });
+        }
     }
     if !inherited && matches!(b.attr("vert"), Some("vert" | "eaVert" | "vert270" | "wordArtVert")) {
         cu.vertical = true;
