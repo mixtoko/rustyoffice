@@ -136,11 +136,15 @@ fn what_is_mended_loses_nothing() {
     }
 }
 
+fn header() -> HeaderText {
+    HeaderText { zones: ["Cabecera".into(), String::new(), String::new()], ..Default::default() }
+}
+
 #[test]
 fn headers_and_notes_too() {
     let r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
     let (mut e, s) = start();
-    e.set_header_text(s, false, &HeaderText { zones: ["Cabecera".into(), String::new(), String::new()], more: false }).unwrap();
+    e.set_header_text(s, false, &header()).unwrap();
     let b = e.bytes().unwrap();
     let mut q = Package::from_bytes(b).unwrap();
     let rels = "word/_rels/document.xml.rels";
@@ -170,7 +174,7 @@ fn elsewhere(note: bool) -> (Editor, Selection) {
         let s = e.insert_note(s, false).unwrap();
         return (e, s);
     }
-    e.set_header_text(s, false, &HeaderText { zones: ["Cabecera".into(), String::new(), String::new()], more: false }).unwrap();
+    e.set_header_text(s, false, &header()).unwrap();
     let mut p = 0;
     for z in e.doc.sections[0].headers.iter().flatten() {
         paragraphs(z, &mut |q| p = q.id);

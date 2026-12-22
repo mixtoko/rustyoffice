@@ -25,6 +25,8 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 ### In every app
 - Everything the programs can put in a document, saved in each of their formats, is now checked as strictly as other programs read it, and opened with LibreOffice.
 - `--convert` says what the new format could not keep.
+- Photos taken with the phone on its side go in upright: the orientation in the file (EXIF) is followed when a picture is inserted, pasted, dropped or opened, without losing quality or growing. The pictures of other people's documents are still drawn as Word and LibreOffice do.
+- A picture dropped on an open document, sheet or slide is inserted where it falls, several one after another; before, it opened in another tab. Documents still open.
 - In narrow or low windows the toolbars of every app put what does not fit in a "»" menu, and dialogs, Preferences, the recent files and long menus stay within the window and scroll.
 - Buttons that only show a sign (close a tab, zoom, new sheet, tab stops of the ruler, name box) say what they do under the mouse.
 - Texts that were cut, covered or too faint in some languages, in dark mode or in small windows can be read whole: dialogs, the print preview, templates, the box to find and replace, and menu entries that are off.
@@ -63,7 +65,9 @@ All notable changes to RustyOffice are listed here. Versions follow [Semantic Ve
 - Merging cells with data asks whether to keep the first or join the texts; AutoSum skips blank rows, takes several
   columns at once and never writes over something.
 ### RustyWriter
-- A DOCX where an inserted picture had text around it, or a shape with `&` or `<` in its text, did not open in other programs. Neither did an EPUB with text in another font.
+- An EPUB with text in another font opens in other programs.
+- A DOCX that a version before 0.4.4 left so that other programs do not open it is said on opening it: saving it repairs it.
+- A paragraph that takes off the list of its style has no number, nor its indent, when it is saved as ODT or RTF.
 - Small capitals of an ODT are seen in LibreOffice.
 - The numbers that paragraphs take from their styles (clauses of a contract, numbered headings) are seen in LibreOffice when a DOCX is saved as ODT.
 - Pictures, tables and charts put in a table cell fit in it, and the page numbers of an index end where the text of its section does.

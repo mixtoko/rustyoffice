@@ -90,7 +90,9 @@ pub fn decode(b: &[u8]) -> Option<DynamicImage> {
                 return None;
             }
             // A height given after the data (DNL) gets a buffer for the highest it may be.
-            let most = (MAX_ALLOC / (w as u64 * n)).min(u16::MAX as u64) as usize;
+            // One of few bytes cannot be that high.
+            let of_data = if h == 0 { (b.len() as u64 * 4000 / w as u64).max(1) } else { u64::MAX };
+            let most = (MAX_ALLOC / (w as u64 * n)).min(u16::MAX as u64).min(of_data) as usize;
             d.set_options(jpeg_options().set_max_height(most).jpeg_set_out_colorspace(c));
             let px = d.decode().ok()?;
             let (w, h) = d.dimensions().map(|(w, h)| (w as u32, h as u32))?;

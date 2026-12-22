@@ -1213,6 +1213,7 @@ dependencies = [
  "binary",
  "document",
  "encryption",
+ "image",
  "layout",
  "odf",
  "ooxml",
@@ -1402,7 +1403,7 @@ dependencies = [
 
 [[package]]
 name = "interop"
-version = "0.4.3"
+version = "0.4.4"
 dependencies = [
  "app",
  "document",

@@ -21,6 +21,7 @@ document.workspace=true
 presentation.workspace=true
 layout.workspace=true
 render.workspace=true
+image={version="0.25",default-features=false}
 zip.workspace=true
 pdf_import.workspace=true
 signatures.workspace=true
