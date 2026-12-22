@@ -156,8 +156,8 @@ impl App {
     /// `c[1]` is the top edge if `bottom` and the bottom edge otherwise.
     #[allow(clippy::too_many_arguments)]
     fn paint_card(&mut self, o: &mut Vec<Command>, t: &Theme, f: &'static Function, n: Option<usize>, c: Rect, bottom: bool, z: Rect) {
-        let english = crate::lang::english();
-        let syntax = if english { f.syntax_at } else { f.syntax };
+        let language = crate::lang::engine_language();
+        let syntax = f.syntax_in(language);
         let args: Vec<&str> = if syntax.is_empty() { vec![] } else { syntax.split(';').collect() };
         let current = n.and_then(|n| f.current_argument(n));
         let separator = format!("{} ", ::ooxml::regional::current().separator);
@@ -185,7 +185,7 @@ impl App {
                 l.push((s, r));
             }
         }
-        let text = self.lines(if english { f.help_at } else { f.help }, c[2] - 16., 13., 4);
+        let text = self.lines(f.help_in(language), c[2] - 16., 13., 4);
         let height = lines.len() as f32 * 19. + text.len() as f32 * 17. + 14.;
         let y = if bottom { c[1] } else { (c[1] - height).max(z[1]) };
         o.push(Command::Rect { x: c[0], y, w: c[2], h: height, color: t.field });
