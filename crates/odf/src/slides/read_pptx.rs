@@ -67,8 +67,10 @@ pub fn read(z: &mut Zip) -> Result<Pres, String> {
     // One ODP master for each layout in use, and one for each master without slides.
     let mut layouts: Vec<String> = vec![];
     let mut masters: Vec<String> = vec![];
+    let mut repeats = ooxml::Repeats::default();
     for d in &ids {
-        let Some(s) = l.part(d) else {
+        let part = if repeats.too_many(d) { None } else { l.part(d) };
+        let Some(s) = part else {
             l.p.warnings.insert("alguna diapositiva está dañada y sale vacía".into());
             l.p.slides.push(Slide { show_master_shapes: true, ..Default::default() });
             continue;

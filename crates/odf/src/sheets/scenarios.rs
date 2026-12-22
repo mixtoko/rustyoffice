@@ -8,7 +8,7 @@ use ooxml::xml::Node;
 use std::fmt::Write;
 
 /// The tables of the scenarios of a sheet. `taken` has the names of all tables.
-pub(super) fn odf(n: &Node, sheet: &str, taken: &mut Vec<String>) -> String {
+pub(super) fn odf(n: &Node, sheet: &str, taken: &mut crate::names::Names) -> String {
     let mut o = String::new();
     let on = |v: Option<&str>| matches!(v, Some("1" | "true"));
     for s in n.all_items("scenario").take(250) {
@@ -20,8 +20,7 @@ pub(super) fn odf(n: &Node, sheet: &str, taken: &mut Vec<String>) -> String {
         cells.dedup_by_key(|c| (c.0, c.1));
         let base: String = s.attr("name").unwrap_or("").chars().filter(|c| !"[]*?:/\\".contains(*c)).collect();
         let base = if base.trim().is_empty() { "Escenario".to_string() } else { base };
-        let name = (1..).map(|k| if k == 1 { base.clone() } else { format!("{base}_{k}") }).find(|x| !taken.iter().any(|t| t.eq_ignore_ascii_case(x))).unwrap_or_default();
-        taken.push(name.clone());
+        let name = taken.free(base.clone(), |k| format!("{base}_{k}"));
         // Each run of cells of a column is a range.
         let mut ranges: Vec<(u32, u32, u32)> = vec![];
         let mut by_column = cells.clone();
